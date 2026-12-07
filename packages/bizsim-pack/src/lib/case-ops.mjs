@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { GrammarError, RULE } from './document.mjs';
-import { packIdentity } from './pack-id.mjs';
+import { GrammarError, RULE } from './document.ts';
+import { packIdentity } from './pack-id.ts';
 import {
   archivedReplacementHint,
   assertCaseTarget,
@@ -10,10 +10,10 @@ import {
   assertRealPath,
   assertRunSetChild,
   insidePath,
-} from './paths.mjs';
+} from './paths.ts';
 import { nowIso, withLock } from './state.mjs';
-import { parseJsonObject } from './read.mjs';
-import { isDirectoryPath } from './workspace.mjs';
+import { parseJsonObject } from './read.ts';
+import { isDirectoryPath } from './workspace.ts';
 
 const OS_SYMLINK_ROOTS = new Set([
   '/',

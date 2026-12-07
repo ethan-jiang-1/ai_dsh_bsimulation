@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
+import { findSection, parseDocument, splitRow, tableOf } from './document.ts';
 import { readState, sha256 } from './state.mjs';
-import { caseFiles, describeArtifactProblem, describeReadFailure, parseJsonObject, readJsonObject, readTextResult } from './read.mjs';
+import { caseFiles, describeArtifactProblem, describeReadFailure, parseJsonObject, readJsonObject, readTextResult } from './read.ts';
 
 /** The digest of one candidate PLAN, used by PEV-C binding. */
 export function planDigest(runDir, candidateId) {
@@ -62,7 +62,7 @@ export function basisDigest(runDir) {
   const stateRes = readJsonObject(runDir, 'state.json');
   if (stateRes.status !== 'absent') {
     if (!stateRes.ok) {
-      throw new Error(describeReadFailure(/** @type {import('./read.mjs').ReadFailure} */ (stateRes)));
+      throw new Error(describeReadFailure(/** @type {import('./read.ts').ReadFailure} */ (stateRes)));
     }
     version = readState(runDir).basis_digest_version ?? 1;
   }

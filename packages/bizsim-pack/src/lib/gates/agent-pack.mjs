@@ -1,5 +1,5 @@
 import { describeSchemaRange, isSupportedSchema } from '../compat.mjs';
-import { compareAgentPack, describeAgentPack } from '../pack-id.mjs';
+import { compareAgentPack, describeAgentPack } from '../pack-id.ts';
 import { declaredRecordVersion } from './record.mjs';
 import { readState } from '../state.mjs';
 

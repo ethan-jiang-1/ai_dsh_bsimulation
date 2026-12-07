@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseDocument, findSection, splitRow } from '../../../packages/bizsim-pack/src/lib/document.mjs';
+import { parseDocument, findSection, splitRow } from '../../../packages/bizsim-pack/src/lib/document.ts';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { freshRun, writeBasis } from '../../helpers/run.mjs';
 

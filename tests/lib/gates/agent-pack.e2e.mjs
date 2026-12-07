@@ -5,7 +5,7 @@ import path from 'node:path';
 import { assertAgentPack, checkAgentPack } from '../../../packages/bizsim-pack/src/lib/gates/agent-pack.mjs';
 import { readState, mutateState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { bsim, freshRun } from '../../helpers/run.mjs';
-import { compareAgentPack, packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.mjs';
+import { compareAgentPack, packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.ts';
 
 test('a v10 run records the pack and passes the pack gate', () => {
   const runDir = freshRun();

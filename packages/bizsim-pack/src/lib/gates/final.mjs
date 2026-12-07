@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
-import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
-import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
+import { caseFiles, finalFile, readJsonObject } from '../read.ts';
+import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
-import { GrammarError, isPlaceholderText, parseDocument, registerRows, unfencedText } from '../document.mjs';
+import { GrammarError, isPlaceholderText, parseDocument, registerRows, unfencedText } from '../document.ts';
 
 export const FINAL_SECTIONS = [
   'One-minute summary',

@@ -1,13 +1,13 @@
 import path from 'node:path';
 import { SHELL_TOOLS as HOST_SHELL_TOOLS, WRITE_TOOLS as HOST_WRITE_TOOLS } from '../../host/trace-log.mjs';
 import { planDigest } from '../digest.mjs';
-import { comparisonSet } from '../decisions.mjs';
-import { caseFiles } from '../read.mjs';
+import { comparisonSet } from '../decisions.ts';
+import { caseFiles } from '../read.ts';
 import { childSessionsForRun } from '../trace.mjs';
-import { describeSessionLookup, forEachSessionEvent, isSessionId } from '../session-log.mjs';
-import { headerValue, sectionBody, sectionTable } from '../md.mjs';
+import { describeSessionLookup, forEachSessionEvent, isSessionId } from '../session-log.ts';
+import { headerValue, sectionBody, sectionTable } from '../md.ts';
 import { readState } from '../state.mjs';
-import { iterationNumber } from '../decisions.mjs';
+import { iterationNumber } from '../decisions.ts';
 
 const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'];
 

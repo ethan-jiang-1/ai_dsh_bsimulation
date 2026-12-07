@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathOf } from '../host/trace-log.mjs';
 import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.mjs';
-import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.mjs';
-import { caseFiles, readJsonObject } from '../lib/read.mjs';
-import { expandHome } from '../lib/setup-record.mjs';
+import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.ts';
+import { caseFiles, readJsonObject } from '../lib/read.ts';
+import { expandHome } from '../lib/setup-record.ts';
 
 const WEB_TOOLS = new Set(['web_fetch', 'web_search']);
 const FROZEN_PHASES = ['reviewed', 'candidates', 'validated', 'closed'];
@@ -205,7 +205,7 @@ export function webEgressDecision(runDir, toolName, args = {}) {
   }
   if (!stateRes.ok) return null;
   const state = stateRes.value;
-  if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < 2) return null;
+  if (typeof state.run_schema_version !== 'number' || !Number.isInteger(state.run_schema_version) || state.run_schema_version < 2) return null;
 
   if (!ledgerRes.ok) {
     return denyPolicy(
@@ -222,7 +222,7 @@ export function webEgressDecision(runDir, toolName, args = {}) {
       'web access denied: governed research v1 is fetch-only; add exact URLs to research/plan.json',
     );
   }
-  if (FROZEN_PHASES.includes(state.phase)) {
+  if (typeof state.phase === 'string' && FROZEN_PHASES.includes(state.phase)) {
     return denyPolicy(
       'BIZSIM_WEB_PHASE_FROZEN',
       `web access denied: the research batch is frozen at ${state.phase}; no fetch after H1`,

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { describeSessionLookup } from '../lib/session-log.mjs';
+import { describeSessionLookup } from '../lib/session-log.ts';
 import { attachSession } from '../lib/trace.mjs';
 import { emitHostTrace } from './trace-log.mjs';
 import { isHostViewSession, resolveRunForSession, sessionOwnerOf } from './workspace.mjs';

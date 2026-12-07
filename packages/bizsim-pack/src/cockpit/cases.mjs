@@ -2,7 +2,7 @@ import path from 'node:path';
 import { briefStatus } from '../lib/brief.mjs';
 import { readQuestionSafe } from '../lib/navigation.mjs';
 import { readState } from '../lib/state.mjs';
-import { hasRunSetMarker, readRunSetEntries, runSetDir } from '../lib/workspace.mjs';
+import { hasRunSetMarker, readRunSetEntries, runSetDir } from '../lib/workspace.ts';
 import { isRunDir, pendingHitl } from './projection.mjs';
 
 /** The client-side workspace bound the cases route accepts. */

@@ -1,8 +1,8 @@
 import path from 'node:path';
-import { caseFiles } from '../read.mjs';
-import { isPlaceholderText } from '../document.mjs';
-import { headerValue, sectionBody, sectionTable } from '../md.mjs';
-import { comparisonSet } from '../decisions.mjs';
+import { caseFiles } from '../read.ts';
+import { isPlaceholderText } from '../document.ts';
+import { headerValue, sectionBody, sectionTable } from '../md.ts';
+import { comparisonSet } from '../decisions.ts';
 import { readState } from '../state.mjs';
 
 const LEVELS = ['sketch', 'draft', 'candidate'];
@@ -86,17 +86,18 @@ function checkCandidatePlan(runDir, candidate) {
   const errors = [];
   const text = files.read(file);
   const level = headerValue(text, 'plan_level');
-  if (!LEVELS.includes(level)) errors.push(`PLAN.md plan_level ${level ?? 'missing'} is not sketch|draft|candidate`);
+  const validLevel = level !== null && LEVELS.includes(level);
+  if (!validLevel) errors.push(`PLAN.md plan_level ${level ?? 'missing'} is not sketch|draft|candidate`);
 
   const required = Object.entries(TABLES).filter(([, spec]) => {
-    if (!LEVELS.includes(level)) return false;
+    if (!validLevel) return false;
     if (level === 'sketch') return spec.level === 'sketch';
     if (level === 'draft') return spec.level === 'sketch' || spec.level === 'draft';
     return true;
   });
   for (const [heading, spec] of required) checkTable(text, heading, spec.columns, errors);
 
-  if (LEVELS.includes(level) && level === 'candidate') {
+  if (validLevel && level === 'candidate') {
     const objective = sectionBody(text, 'Objective And Boundary');
     if (objective === null) errors.push('candidate plan missing ## Objective And Boundary');
     else if (badCell(objective)) errors.push('## Objective And Boundary is empty or a placeholder');

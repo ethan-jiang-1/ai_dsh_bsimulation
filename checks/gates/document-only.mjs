@@ -21,26 +21,26 @@ const TEST_SCAN_DIR = 'tests';
 
 /** Only the grammar parser and its query wrapper implement Markdown lexing. */
 export const CHANNEL_FILES = new Set([
-  'packages/bizsim-pack/src/lib/document.mjs',
-  'packages/bizsim-pack/src/lib/md.mjs',
+  'packages/bizsim-pack/src/lib/document.ts',
+  'packages/bizsim-pack/src/lib/md.ts',
 ]);
 
 /** Low-level case I/O & boundary kernels that implement contained FS primitives. */
 export const CASE_IO_KERNEL_FILES = new Set([
-  'packages/bizsim-pack/src/lib/paths.mjs',
-  'packages/bizsim-pack/src/lib/read.mjs',
-  'packages/bizsim-pack/src/lib/write.mjs',
+  'packages/bizsim-pack/src/lib/paths.ts',
+  'packages/bizsim-pack/src/lib/read.ts',
+  'packages/bizsim-pack/src/lib/write.ts',
   'packages/bizsim-pack/src/lib/state.mjs',
-  'packages/bizsim-pack/src/lib/case-tar.mjs',
+  'packages/bizsim-pack/src/lib/case-tar.ts',
   'packages/bizsim-pack/src/lib/case-ops.mjs',
-  'packages/bizsim-pack/src/lib/workspace.mjs',
+  'packages/bizsim-pack/src/lib/workspace.ts',
 ]);
 
 /** Domain 2: DSH home, deployment, host credentials, and session-log access. */
 export const DSH_HOME_DEPLOY_FILES = new Set([
   'packages/bizsim-pack/src/host/credentials.mjs',
-  'packages/bizsim-pack/src/lib/session-log.mjs',
-  'packages/bizsim-pack/src/lib/setup-record.mjs',
+  'packages/bizsim-pack/src/lib/session-log.ts',
+  'packages/bizsim-pack/src/lib/setup-record.ts',
   'packages/bizsim-pack/scripts/bsim/cli.mjs',
   'packages/bizsim-pack/scripts/bsim/env.mjs',
   'packages/bizsim-pack/scripts/bsim/commands/setup.mjs',
@@ -52,7 +52,7 @@ export const DSH_HOME_DEPLOY_FILES = new Set([
 
 /** Domain 3: Pack self-identity and shipped manifest enumeration. */
 export const PACK_META_FILES = new Set([
-  'packages/bizsim-pack/src/lib/pack-id.mjs',
+  'packages/bizsim-pack/src/lib/pack-id.ts',
 ]);
 
 /** Reviewed structural exceptions. Empty by contract (R-024). */
@@ -90,14 +90,14 @@ const RE_VERDICT = /validation_verdict:\\s\*/i;
 
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const STEM_CASE_IO_KERNEL_FILES = new Set([...CASE_IO_KERNEL_FILES].map((rel) => rel.replace(/\.mjs$/, '')));
-const STEM_DSH_HOME_DEPLOY_FILES = new Set([...DSH_HOME_DEPLOY_FILES].map((rel) => rel.replace(/\.mjs$/, '')));
-const STEM_PACK_META_FILES = new Set([...PACK_META_FILES].map((rel) => rel.replace(/\.mjs$/, '')));
-const STEM_CHANNEL_FILES = new Set([...CHANNEL_FILES].map((rel) => rel.replace(/\.mjs$/, '')));
-
 function stripScriptExt(rel) {
   return String(rel).replace(/\.(?:mjs|js|ts|tsx)$/, '');
 }
+
+const STEM_CASE_IO_KERNEL_FILES = new Set([...CASE_IO_KERNEL_FILES].map(stripScriptExt));
+const STEM_DSH_HOME_DEPLOY_FILES = new Set([...DSH_HOME_DEPLOY_FILES].map(stripScriptExt));
+const STEM_PACK_META_FILES = new Set([...PACK_META_FILES].map(stripScriptExt));
+const STEM_CHANNEL_FILES = new Set([...CHANNEL_FILES].map(stripScriptExt));
 
 function isProductFile(rel) {
   return (rel.startsWith('packages/bizsim-pack/src/') || rel.startsWith('packages/bizsim-pack/scripts/'))

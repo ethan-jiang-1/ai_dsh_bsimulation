@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { withExternalCaseOutput } from '../../packages/bizsim-pack/src/lib/case-ops.mjs';
-import { readTar, writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.mjs';
+import { readTar, writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.ts';
 import { CLI, bsim, freshRun } from '../helpers/run.mjs';
 
 function withCase() {

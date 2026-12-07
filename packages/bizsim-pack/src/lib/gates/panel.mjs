@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { isPlaceholderText, labeledLines, parseDocument, unfencedText } from '../document.mjs';
-import { sectionBody, sectionContentLines, topHeaderValue } from '../md.mjs';
-import { caseFiles } from '../read.mjs';
+import { isPlaceholderText, labeledLines, parseDocument, unfencedText } from '../document.ts';
+import { sectionBody, sectionContentLines, topHeaderValue } from '../md.ts';
+import { caseFiles } from '../read.ts';
 import { readState } from '../state.mjs';
 
 const VERDICT_KEYS = ['lens', 'verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];

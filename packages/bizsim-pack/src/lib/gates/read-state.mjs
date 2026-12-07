@@ -1,4 +1,4 @@
-import { readJsonObject } from '../read.mjs';
+import { readJsonObject } from '../read.ts';
 import { readState } from '../state.mjs';
 import { declaredRecordVersion } from './record.mjs';
 
@@ -15,7 +15,9 @@ export function readRunState(runDir) {
 export function runSchemaVersion(runDir) {
   const res = readJsonObject(runDir, 'state.json');
   if (!res.ok) return null;
-  if (Number.isInteger(res.value.run_schema_version)) return res.value.run_schema_version;
+  if (typeof res.value.run_schema_version === 'number' && Number.isInteger(res.value.run_schema_version)) {
+    return res.value.run_schema_version;
+  }
   // A version-declaring record means the state lost its version, not that the
   // run is legacy: use the record so the gates run and the mismatch is reported.
   return declaredRecordVersion(runDir) ?? 0;

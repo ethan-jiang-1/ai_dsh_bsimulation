@@ -10,7 +10,7 @@ import {
   findPresentReceipt,
   makePresentReceipt,
   readPresentReceipts,
-} from '../../../packages/bizsim-pack/src/lib/present-receipt.mjs';
+} from '../../../packages/bizsim-pack/src/lib/present-receipt.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
 import { freshRun } from '../../helpers/run.mjs';

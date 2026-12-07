@@ -22,11 +22,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { comparisonSet, DECISION_PHASES, decisionNoteValue, iterationNumber, latestDecision, retryExhausted } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { comparisonSet, DECISION_PHASES, decisionNoteValue, iterationNumber, latestDecision, retryExhausted } from '../../packages/bizsim-pack/src/lib/decisions.ts';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { DECISION_OPTIONS, decisionRejection } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
-import { validationVerdict } from '../../packages/bizsim-pack/src/lib/md.mjs';
-import { caseFiles, readJsonObject } from '../../packages/bizsim-pack/src/lib/read.mjs';
+import { validationVerdict } from '../../packages/bizsim-pack/src/lib/md.ts';
+import { caseFiles, readJsonObject } from '../../packages/bizsim-pack/src/lib/read.ts';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const argv = process.argv.slice(2);

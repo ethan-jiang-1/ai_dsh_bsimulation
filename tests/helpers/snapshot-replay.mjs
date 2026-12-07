@@ -265,7 +265,7 @@ export async function bootAndReplay(
       await onPromptSent({ base, cookie, rpc, sessionId, workspaceId, home, workspace });
     }
 
-    const { findSessionDir, resolveSessionLog, readEvents, readSessionText } = await import('../../packages/bizsim-pack/src/lib/session-log.mjs');
+    const { findSessionDir, resolveSessionLog, readEvents, readSessionText } = await import('../../packages/bizsim-pack/src/lib/session-log.ts');
     const sessionsRoot = path.join(home, 'sessions');
     const deadline = Date.now() + 90000;
     let events = [];

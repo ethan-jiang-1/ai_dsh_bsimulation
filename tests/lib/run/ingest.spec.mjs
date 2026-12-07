@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { assertContainedInbox, ingestToInbox, assertSafeTextBpBuffer, INGEST_LIMITS } from '../../../packages/bizsim-pack/src/lib/ingest.mjs';
-import { readZipEntries } from '../../../packages/bizsim-pack/src/lib/ingest-zip.mjs';
-import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.mjs';
-import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.mjs';
+import { readZipEntries } from '../../../packages/bizsim-pack/src/lib/ingest-zip.ts';
+import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts';
+import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.ts';
 import { ROOT } from '../../helpers/paths.mjs';
 
 function tempDir(prefix = 'bsim-ingest-') {

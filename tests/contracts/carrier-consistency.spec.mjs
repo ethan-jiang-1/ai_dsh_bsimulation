@@ -11,7 +11,7 @@ import { PANEL_REPORTS } from '../../packages/bizsim-pack/src/lib/gates/panel.mj
 import { REQUIRED_COLUMNS, BASIS_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/basis.mjs';
 import { GATES } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs';
-import { parseDocument, findSection } from '../../packages/bizsim-pack/src/lib/document.mjs';
+import { parseDocument, findSection } from '../../packages/bizsim-pack/src/lib/document.ts';
 
 /**
  * A machine-derived cross-carrier contract: the shipped Lead skills must name an

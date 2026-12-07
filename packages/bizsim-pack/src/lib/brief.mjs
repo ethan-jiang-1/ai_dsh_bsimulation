@@ -19,7 +19,7 @@ export {
   readBrief,
   validateBrief,
 } from './brief-core.mjs';
-export { stableStringify } from './value.mjs';
+export { stableStringify } from './value.ts';
 export { briefStatus, judgmentState, readiness } from './brief-readiness.mjs';
 export { readRegion, regionDigest, renderBriefText, writeBrief } from './brief-render.mjs';
-export { decisionRows } from './decisions.mjs';
+export { decisionRows } from './decisions.ts';

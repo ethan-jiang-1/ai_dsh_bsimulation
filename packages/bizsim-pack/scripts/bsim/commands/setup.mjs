@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { optionalText, validateFlags } from '../args.mjs';
 import { assertWorkspace, assertWorkspaceBoundary } from '../workspace.mjs';
-import { canonicalPath } from '../../../src/lib/paths.mjs';
-import { packIdentity } from '../../../src/lib/pack-id.mjs';
+import { canonicalPath } from '../../../src/lib/paths.ts';
+import { packIdentity } from '../../../src/lib/pack-id.ts';
 import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,

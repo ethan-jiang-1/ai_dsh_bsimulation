@@ -17,12 +17,12 @@ import {
   writeKernelFile,
 } from './case-ops.mjs';
 import { appendCheckLog } from './ledger.mjs';
-import { packIdentity } from './pack-id.mjs';
-import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
+import { packIdentity } from './pack-id.ts';
+import { assertCaseRoot, packRoot, templateDir } from './paths.ts';
 import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
-import { assertStructuralClean, parseDocument, startsAsBlockStructure } from './document.mjs';
-import { sectionBody } from './md.mjs';
-import { parseJsonObject } from './read.mjs';
+import { assertStructuralClean, parseDocument, startsAsBlockStructure } from './document.ts';
+import { sectionBody } from './md.ts';
+import { parseJsonObject } from './read.ts';
 import { assertContainedInbox, assertSafeTextBpBuffer } from './ingest.mjs';
 
 function isDirEmpty(dir) {

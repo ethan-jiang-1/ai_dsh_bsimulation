@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reviewRouteProblem } from '../../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { reviewRouteProblem } from '../../../packages/bizsim-pack/src/lib/decisions.ts';
 
 const decide = (overrides = {}) => reviewRouteProblem({
   target: 'closed',

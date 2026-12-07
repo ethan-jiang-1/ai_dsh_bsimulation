@@ -1,8 +1,8 @@
 import { phaseGates } from './check.mjs';
 import path from 'node:path';
-import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, retryExhausted } from './decisions.mjs';
-import { postureSummary } from './posture.mjs';
-import { caseFiles, finalFile } from './read.mjs';
+import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, retryExhausted } from './decisions.ts';
+import { postureSummary } from './posture.ts';
+import { caseFiles, finalFile } from './read.ts';
 
 /** Top-level case paths the static README map must cover. */
 export const CASE_MAP_PATHS = [
@@ -188,6 +188,7 @@ export { readQuestion, readQuestionSafe } from './run-question.mjs';
 export function deriveCompass(runDir, state = null) {
   const files = caseFiles(runDir);
   const current = state ?? JSON.parse(files.read(path.join(runDir, 'state.json')));
+  /** @type {{ reviewRoute: string | null; candidateDisposition: string | null; routeExhausted: boolean }} */
   let facts = { reviewRoute: null, candidateDisposition: null, routeExhausted: false };
   try {
     facts = { ...readCompassFacts(runDir), routeExhausted: routeExhausted(runDir) };

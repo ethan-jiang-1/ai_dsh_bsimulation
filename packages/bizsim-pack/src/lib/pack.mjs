@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { readBrief, validateBrief } from './brief.mjs';
-import { caseFiles, finalFile, readJsonObject } from './read.mjs';
-import { parseDocument, unfencedText } from './document.mjs';
-import { topHeaderValue } from './md.mjs';
+import { caseFiles, finalFile, readJsonObject } from './read.ts';
+import { parseDocument, unfencedText } from './document.ts';
+import { topHeaderValue } from './md.ts';
 import { readQuestionSafe } from './navigation.mjs';
 import { languageOf, readState } from './state.mjs';
 

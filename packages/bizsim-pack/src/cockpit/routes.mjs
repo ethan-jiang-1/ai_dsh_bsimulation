@@ -16,16 +16,16 @@ import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/w
 import { lstatOrNull } from '../lib/case-ops.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
-import { canonicalPath, packRoot } from '../lib/paths.mjs';
-import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.mjs';
-import { GrammarError, RULE } from '../lib/document.mjs';
+import { canonicalPath, packRoot } from '../lib/paths.ts';
+import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.ts';
+import { GrammarError, RULE } from '../lib/document.ts';
 import {
   assertWorkspace,
   hasDirectStateFile,
   isDirectoryPath,
   qualifiesAsRunSet,
   qualifiesAsWorkspace,
-} from '../lib/workspace.mjs';
+} from '../lib/workspace.ts';
 import { LOCALE_VALUES, readRunSettingsResult, writeRunSettings } from '../lib/run-settings.mjs';
 import { ingestToInbox } from '../lib/ingest.mjs';
 

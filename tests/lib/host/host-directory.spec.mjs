@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { apply } from '../../../packages/bizsim-pack/src/index.ts';
 import { effectiveWorkingDirOf, sessionDirectoryOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
-import { resolvePackRoot } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
+import { resolvePackRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts';
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-host-listener-'));

@@ -1,0 +1,17 @@
+schema: bizsim
+created: 2026-12-08
+skip_specs: true
+x-conforms-to:
+  - "platform/host-boundary::The pack imports only public DSH packages"
+  - "platform/host-boundary::The host half reads the effective session directory from the public service"
+  - "platform/host-boundary::The host half records a portable present receipt"
+  - "platform/host-boundary::The host half binds a session to its run bundle"
+  - "platform/host-boundary::The host half bootstraps a configurable default workspace"
+  - "platform/host-boundary::The host half emits and persists redacted bounded traces via ctx.logger"
+  - "platform/host-boundary::The host entry satisfies Cordis Loader contract and config validation"
+  - "platform/host-boundary::Fresh homes inherit model credentials within strict boundaries"
+  - "platform/distribution::The release artifact is reproducible, data-free, and single-owned"
+  - "platform/distribution::Pack identity records behavior and assets separately as one tuple"
+  - "platform/deployment::CLI commands enforce flag/target schemas and destructive guards"
+  - "platform/deployment::One workspace resolver separates workspace roots from run sets"
+x-schema-rev: 4

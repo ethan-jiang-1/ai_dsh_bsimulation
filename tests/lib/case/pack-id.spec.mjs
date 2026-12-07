@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compareAgentPack, packIdentity, shippedFiles } from '../../../packages/bizsim-pack/src/lib/pack-id.mjs';
+import { compareAgentPack, packIdentity, shippedFiles } from '../../../packages/bizsim-pack/src/lib/pack-id.ts';
 
 const PACK = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)), 'packages/bizsim-pack');
 

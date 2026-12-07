@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { packRoot } from '../lib/paths.mjs';
+import { packRoot } from '../lib/paths.ts';
 
 export const HOST_LOG_FILE = 'bizsim-host.jsonl';
 export const HOST_LOG_BACKUP_FILE = 'bizsim-host.1.jsonl';

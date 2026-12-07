@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import * as readLib from '../../../packages/bizsim-pack/src/lib/read.mjs';
-import * as valueLib from '../../../packages/bizsim-pack/src/lib/value.mjs';
+import * as readLib from '../../../packages/bizsim-pack/src/lib/read.ts';
+import * as valueLib from '../../../packages/bizsim-pack/src/lib/value.ts';
 import { BP, tempDir } from '../../helpers/paths.mjs';
 
 function makeCase() {

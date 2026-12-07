@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { caseFiles, finalFile } from '../read.mjs';
-import { sectionBody } from '../md.mjs';
+import { caseFiles, finalFile } from '../read.ts';
+import { sectionBody } from '../md.ts';
 import { readState } from '../state.mjs';
 import {
   BRIEF_SCHEMA_VERSION,
@@ -10,8 +10,8 @@ import {
   briefStatus,
 } from '../brief.mjs';
 import { V9_FINAL_SECTIONS } from './final.mjs';
-import { GrammarError, isPlaceholderText } from '../document.mjs';
-import { decisionRows } from '../decisions.mjs';
+import { GrammarError, isPlaceholderText } from '../document.ts';
+import { decisionRows } from '../decisions.ts';
 
 const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i;
 

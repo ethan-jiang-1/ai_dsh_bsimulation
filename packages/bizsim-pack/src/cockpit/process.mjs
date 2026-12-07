@@ -1,14 +1,14 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
 import { selectLatestPevLane } from './projection.mjs';
-import { caseFiles, finalFile, isArtifactReadError, parseJsonObject, readJsonObject } from '../lib/read.mjs';
+import { caseFiles, finalFile, isArtifactReadError, parseJsonObject, readJsonObject } from '../lib/read.ts';
 import { panelVerdictClass } from '../lib/gates/panel.mjs';
-import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
-import { GrammarError, parseDocument } from '../lib/document.mjs';
-import { validationVerdict } from '../lib/md.mjs';
+import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.ts';
+import { GrammarError, parseDocument } from '../lib/document.ts';
+import { validationVerdict } from '../lib/md.ts';
 import { PHASES } from '../lib/state.mjs';
 import { PHASE_LOG_GATES, phaseGates } from '../lib/check.mjs';
-import { hasSessionLog, listChildSubagents } from '../lib/session-log.mjs';
+import { hasSessionLog, listChildSubagents } from '../lib/session-log.ts';
 
 /**
  * Read-only process document for the cockpit. It reads only known bundle files,

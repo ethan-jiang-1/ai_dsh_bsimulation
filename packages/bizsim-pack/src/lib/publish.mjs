@@ -1,11 +1,11 @@
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
-import { finalFile, readJsonObject } from './read.mjs';
-import { RULE } from './document.mjs';
+import { finalFile, readJsonObject } from './read.ts';
+import { RULE } from './document.ts';
 import { assertAgentPack } from './gates/agent-pack.mjs';
-import { canonicalPath, insidePath } from './paths.mjs';
-import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './present-receipt.mjs';
-import { describeSessionLookup, findSessionEvent } from './session-log.mjs';
+import { canonicalPath, insidePath } from './paths.ts';
+import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './present-receipt.ts';
+import { describeSessionLookup, findSessionEvent } from './session-log.ts';
 import { mutateState, readState } from './state.mjs';
 import { freezeTraceSummary } from './trace.mjs';
 

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.mjs';
-import { DECISION_OPTIONS, DECISION_PHASES } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.ts';
+import { DECISION_OPTIONS, DECISION_PHASES } from '../../packages/bizsim-pack/src/lib/decisions.ts';
 import { EVIDENCE_VALUES, LOCALE_VALUES, OUTPUT_VALUES, PACE_VALUES } from '../../packages/bizsim-pack/src/lib/run-settings.mjs';
 import {
   DECISION_OPTIONS as SHARED_DECISION_OPTIONS,

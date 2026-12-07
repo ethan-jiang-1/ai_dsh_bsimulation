@@ -1,4 +1,4 @@
-import { isSessionLogName } from './session-log.mjs';
+import { isSessionLogName } from './session-log.ts';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {
@@ -10,10 +10,10 @@ import {
   withStagedCaseDir,
   writeKernelFile,
 } from './case-ops.mjs';
-import { packIdentity } from './pack-id.mjs';
-import { parseJsonObject } from './read.mjs';
+import { packIdentity } from './pack-id.ts';
+import { parseJsonObject } from './read.ts';
 import { readState, validateState } from './state.mjs';
-import { buildTar, readTar } from './case-tar.mjs';
+import { buildTar, readTar } from './case-tar.ts';
 
 export const MANIFEST_NAME = 'manifest.json';
 const MANIFEST_SCHEMA = 1;
@@ -117,6 +117,7 @@ export function importCase(archiveFile, targetDir) {
         if (file.path === MANIFEST_NAME) throw new Error('manifest must not list itself');
         if (!entries.has(file.path)) throw new Error(`manifest names a missing file: ${file.path}`);
         const data = entries.get(file.path);
+        if (!data) throw new Error(`manifest names a missing file: ${file.path}`);
         if (data.length !== file.bytes) throw new Error(`file size mismatch: ${file.path}`);
         if (sha256(data) !== file.sha256) throw new Error(`file hash mismatch: ${file.path}`);
         listed.add(file.path);
@@ -127,7 +128,9 @@ export function importCase(archiveFile, targetDir) {
       if (!entries.has('state.json') || !entries.has('RUN_RECORD.md')) {
         throw new Error('archive is not a case: state.json and RUN_RECORD.md are required');
       }
-      const stateParsed = parseJsonObject(entries.get('state.json').toString('utf8'), 'state.json');
+      const stateEntry = entries.get('state.json');
+      if (!stateEntry) throw new Error('archive is not a case: state.json and RUN_RECORD.md are required');
+      const stateParsed = parseJsonObject(stateEntry.toString('utf8'), 'state.json');
       if (!stateParsed.ok) {
         throw new Error(`archive state.json is not valid JSON: ${stateParsed.error.message}`);
       }

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MUTANTS, baselineProblems, onlySelectionErrors, suiteConfigErrors } from '../../../checks/mutants/run.mjs';
-import { packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.mjs';
+import { packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { checkFrame } from '../../../packages/bizsim-pack/src/lib/gates/frame.mjs';
-import { postureSummary } from '../../../packages/bizsim-pack/src/lib/posture.mjs';
+import { postureSummary } from '../../../packages/bizsim-pack/src/lib/posture.ts';
 import { confirmFrame, defaultBasisRow, freshRun, writeBasis, writeFrame } from '../../helpers/run.mjs';
 
 function constraint(ref = 'FC-1', id = 'B-002') {

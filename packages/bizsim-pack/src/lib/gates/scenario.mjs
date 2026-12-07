@@ -1,10 +1,10 @@
 import path from 'node:path';
-import { basisUnits, computeMetric, numericBasisValues, parseStrictNumeric } from '../calc.mjs';
-import { isPlaceholderText } from '../document.mjs';
-import { caseFiles, readJsonObject } from '../read.mjs';
-import { sectionContentLines, sectionTable } from '../md.mjs';
+import { basisUnits, computeMetric, numericBasisValues, parseStrictNumeric } from '../calc.ts';
+import { isPlaceholderText } from '../document.ts';
+import { caseFiles, readJsonObject } from '../read.ts';
+import { sectionContentLines, sectionTable } from '../md.ts';
 import { readState } from '../state.mjs';
-import { isRecord } from '../value.mjs';
+import { isRecord } from '../value.ts';
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'];
 const V6_DERIVED_COLUMNS = ['metric_id', 'formula', 'formula_ref', 'input_basis_refs', 'output', 'unit', 'time_scope'];

@@ -10,9 +10,9 @@ import {
   removePathForce,
   writeExclusiveFile,
 } from './case-ops.mjs';
-import { RUN_SET_MARKER, packRoot } from './paths.mjs';
+import { RUN_SET_MARKER, packRoot } from './paths.ts';
 import { RUN_TYPES } from './state.mjs';
-import { runSetDir } from './workspace.mjs';
+import { runSetDir } from './workspace.ts';
 
 /**
  * The input rules every case-creation path shares: a slug, a run type, and the

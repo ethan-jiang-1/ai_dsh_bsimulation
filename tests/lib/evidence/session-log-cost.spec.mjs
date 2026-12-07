@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
-import { childSessionCandidates, listChildSubagents } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { childSessionCandidates, listChildSubagents } from '../../../packages/bizsim-pack/src/lib/session-log.ts';
 import { findWorkspaceSessions, traceFacts } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.mjs';

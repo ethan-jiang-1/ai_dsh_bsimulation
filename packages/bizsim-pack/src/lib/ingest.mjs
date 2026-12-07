@@ -12,12 +12,12 @@ import {
   statOrNull,
   writeKernelFile,
 } from './case-ops.mjs';
-import { canonicalPath, dshHomeRoots, insidePath, packRoot } from './paths.mjs';
-import { assertWorkspace, runSetDir } from './workspace.mjs';
+import { canonicalPath, dshHomeRoots, insidePath, packRoot } from './paths.ts';
+import { assertWorkspace, runSetDir } from './workspace.ts';
 import { ensureRunsDir } from './case-create.mjs';
-import { parseJsonObject } from './read.mjs';
-import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from './ingest-ooxml.mjs';
-import { extractPdfText } from './ingest-pdf.mjs';
+import { parseJsonObject } from './read.ts';
+import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from './ingest-ooxml.ts';
+import { extractPdfText } from './ingest-pdf.ts';
 
 export const STANDALONE_EXTENSIONS = new Set(['.md', '.markdown', '.txt', '.docx', '.pptx', '.pdf']);
 const EXCEL_EXTENSIONS = new Set(['.xlsx', '.xls', '.xlsm', '.xlsb', '.csv', '.tsv']);

@@ -856,7 +856,7 @@ test('a missing FINAL is missing, not a containment error', () => {
 });
 
 test('appendContained refuses a symlinked leaf via O_NOFOLLOW and leaves outside targets intact', async () => {
-  const { appendContained } = await import('../../../packages/bizsim-pack/src/lib/write.mjs');
+  const { appendContained } = await import('../../../packages/bizsim-pack/src/lib/write.ts');
   const runDir = freshRun();
   const outside = path.join(path.dirname(runDir), 'outside-audit.md');
   fs.writeFileSync(outside, 'safe\n', 'utf8');

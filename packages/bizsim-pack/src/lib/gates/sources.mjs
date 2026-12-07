@@ -1,8 +1,8 @@
 import path from 'node:path';
-import { caseFiles, readJsonObject } from '../read.mjs';
-import { hasSectionContent, sectionTable } from '../md.mjs';
+import { caseFiles, readJsonObject } from '../read.ts';
+import { hasSectionContent, sectionTable } from '../md.ts';
 import { readRunState } from './read-state.mjs';
-import { parseDocument, registerRows } from '../document.mjs';
+import { parseDocument, registerRows } from '../document.ts';
 
 const KINDS = ['bp', 'local_file', 'url', 'human_statement', 'model_inference', 'tool_output'];
 const READINESS = ['evidence_ready', 'reference_only', 'missing', 'stale'];

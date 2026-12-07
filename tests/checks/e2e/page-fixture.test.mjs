@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { readSessionText } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { readSessionText } from '../../../packages/bizsim-pack/src/lib/session-log.ts';
 import { KNOWN_SESSION_EVENT_TYPES } from '../../../vendor/dsh/packages/core/session/lib/index.js';
 import { restoreReleasedV4Artifact } from '../../../vendor/dsh/packages/session/session-format-v3-to-v4/lib/index.js';
 import { ROOT } from '../../helpers/paths.mjs';

@@ -3,10 +3,10 @@ import path from 'node:path';
 import { requireDir, validateFlags } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
-import { assertCaseRoot } from '../../../src/lib/paths.mjs';
-import { caseFiles } from '../../../src/lib/read.mjs';
+import { assertCaseRoot } from '../../../src/lib/paths.ts';
+import { caseFiles } from '../../../src/lib/read.ts';
 import { readState } from '../../../src/lib/state.mjs';
-import { writeAtomic } from '../../../src/lib/write.mjs';
+import { writeAtomic } from '../../../src/lib/write.ts';
 import { expandHome, readSetup, setupProfiles } from '../env.mjs';
 import { qualifiesAsWorkspace, readRunSetEntries, runSetDir, workspaceOfInput } from '../workspace.mjs';
 

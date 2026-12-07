@@ -27,7 +27,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
-import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.ts';
 import { probePrerequisiteError, workspaceArgError, workspaceChipError } from './preflight.mjs';
 import { formatFailureTimeline, isBootWarning, writeProbeReport } from './report.mjs';
 

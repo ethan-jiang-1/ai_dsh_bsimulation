@@ -11,10 +11,10 @@
  */
 import os from 'node:os';
 import path from 'node:path';
-import { canonicalPath, dshHomeRoots, insidePath, packRoot } from '../lib/paths.mjs';
-import { isArtifactReadError } from '../lib/read.mjs';
-import { expandHome, readSetup } from '../lib/setup-record.mjs';
-import { assertWorkspace, assertWorkspaceBoundary, isDirectoryPath } from '../lib/workspace.mjs';
+import { canonicalPath, dshHomeRoots, insidePath, packRoot } from '../lib/paths.ts';
+import { isArtifactReadError } from '../lib/read.ts';
+import { expandHome, readSetup } from '../lib/setup-record.ts';
+import { assertWorkspace, assertWorkspaceBoundary, isDirectoryPath } from '../lib/workspace.ts';
 
 /** Leaf directory name for BizSim's dedicated default workspace. */
 export const DEFAULT_BSIM_WORKSPACE_DIR = 'default-bsim-workspace';

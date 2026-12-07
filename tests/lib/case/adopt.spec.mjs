@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { exportCase } from '../../../packages/bizsim-pack/src/lib/case-export.mjs';
-import { readTar } from '../../../packages/bizsim-pack/src/lib/case-tar.mjs';
+import { readTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts';
 import { freshRun } from '../../helpers/run.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 

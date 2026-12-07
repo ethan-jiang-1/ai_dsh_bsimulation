@@ -1,5 +1,5 @@
-import { isRecord } from '../lib/value.mjs';
-import { readJsonObject } from '../lib/read.mjs';
+import { isRecord } from '../lib/value.ts';
+import { readJsonObject } from '../lib/read.ts';
 
 const ANSWERS_FILE = 'human/ANSWERS.json';
 

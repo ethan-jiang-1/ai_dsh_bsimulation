@@ -22,7 +22,7 @@ Define BizSim's single publishable package manifest, bounded host compatibility 
 
 ### Requirement: The release artifact is reproducible, data-free, and single-owned
 
-`pnpm pack` SHALL emit one tarball matching `shippedFiles` (`packages/bizsim-pack/src/lib/pack-id.mjs`). The tarball SHALL carry built `lib/index.js`, `lib/client.js`, `lib/bsim-cli.js`, and `lib/types/**/*.d.ts` (never tracked in Git) plus tracked runtime assets, while excluding `src/**`, internal `scripts/bsim/`, `client/**`, `runs/`, and extra `lib/` chunks. Consumers SHALL verify `NodeNext` `.d.ts` resolution and export JSDoc.
+`pnpm pack` SHALL emit one tarball matching `shippedFiles` (`packages/bizsim-pack/src/lib/pack-id.ts`). The tarball SHALL carry built `lib/index.js`, `lib/client.js`, `lib/bsim-cli.js`, and `lib/types/**/*.d.ts` (never tracked in Git) plus tracked runtime assets, while excluding `src/**`, internal `scripts/bsim/`, `client/**`, `runs/`, and extra `lib/` chunks. Consumers SHALL verify `NodeNext` `.d.ts` resolution and export JSDoc.
 
 #### Scenario: Clean artifact matches single shipped-file owner and rejects residue
 

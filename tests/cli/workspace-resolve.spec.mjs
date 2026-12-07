@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { qualifiesAsRunSet, qualifiesAsWorkspace, resolveTarget, assertWorkspace, workspaceOfInput } from '../../packages/bizsim-pack/scripts/bsim/workspace.mjs';
+import { qualifiesAsRunSet, qualifiesAsWorkspace, resolveTarget, assertWorkspace, assertWorkspaceBoundary, workspaceOfInput } from '../../packages/bizsim-pack/scripts/bsim/workspace.mjs';
 import { tempDir } from '../helpers/paths.mjs';
 
 function tmp() {
@@ -119,10 +119,9 @@ test('a run bundle is refused as a workspace and the parent is named', () => {
 });
 
 test('the filesystem root is refused as a workspace', () => {
-  assert.throws(
-    () => assertWorkspace(path.parse(process.cwd()).root),
-    /filesystem root/,
-  );
+  const fsRoot = path.parse(process.cwd()).root;
+  assert.throws(() => assertWorkspace(fsRoot), /filesystem root/);
+  assert.throws(() => assertWorkspaceBoundary(fsRoot), /filesystem root/);
 });
 
 test('a directory that qualifies as both stays a workspace', () => {

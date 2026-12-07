@@ -6,7 +6,7 @@ import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { bsim, initViaCli, reviewedViaCli, runCliInProcess, writeCandidate } from '../../helpers/run.mjs';
-import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.ts';
 
 function atSimulated() {
   return reviewedViaCli('quick_review', ['framed', 'basis', 'simulated']);

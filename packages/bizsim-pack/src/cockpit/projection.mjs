@@ -1,17 +1,17 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
 import { isRunDir } from '../host/workspace.mjs';
-import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
+import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.ts';
 import { panelVerdictClass } from '../lib/gates/panel.mjs';
 import { basisDigest } from '../lib/digest.mjs';
-import { comparisonSet, iterationNumber, retryExhausted } from '../lib/decisions.mjs';
+import { comparisonSet, iterationNumber, retryExhausted } from '../lib/decisions.ts';
 import { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
 import { readQuestionSafe } from '../lib/navigation.mjs';
 import { phaseGates } from '../lib/check.mjs';
 import { briefStatus } from '../lib/brief.mjs';
-import { parseDocument, registerRows, tableRows } from '../lib/document.mjs';
-import { validationVerdict } from '../lib/md.mjs';
+import { parseDocument, registerRows, tableRows } from '../lib/document.ts';
+import { validationVerdict } from '../lib/md.ts';
 
 /** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
 function safeComparisonSet(runDir, errors) {

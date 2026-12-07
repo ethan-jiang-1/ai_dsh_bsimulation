@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs';
 import { sha256 } from '../../packages/bizsim-pack/src/lib/state.mjs';
-import { writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.mjs';
+import { writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.ts';
 import { importCase, MANIFEST_NAME } from '../../packages/bizsim-pack/src/lib/case-export.mjs';
 import { CORRUPT_JSON, createAdversarialWorld } from '../helpers/adversarial.mjs';
 import { bsim, runCliInProcess } from '../helpers/run.mjs';

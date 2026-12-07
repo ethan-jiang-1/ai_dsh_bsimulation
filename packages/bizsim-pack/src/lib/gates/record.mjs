@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { caseFiles } from '../read.mjs';
-import { sectionTable } from '../md.mjs';
+import { caseFiles } from '../read.ts';
+import { sectionTable } from '../md.ts';
 import { readRunState } from './read-state.mjs';
 
 const FIELDS = [

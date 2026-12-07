@@ -40,7 +40,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { expandHome } from '../lib/setup-record.mjs';
+import { expandHome } from '../lib/setup-record.ts';
 import { resolveHostHomeAndProfile } from './default-workspace.mjs';
 
 /** Credentials document name inside a harness home (`credentials-local`). */

@@ -35,7 +35,7 @@ Not verbs:
 - `cli-main.ts` — the command table and dispatcher loaded live in checkout or compiled into `lib/bsim-cli.js` when installed under `node_modules/`;
 - `env.mjs` — profile/home/workspace resolution and the shared setup record readers;
 - `profile-patch.mjs` — a small, read-only view of the profile's block-YAML patch;
-- `workspace.mjs` — a stable re-export of `src/lib/workspace.mjs` for CLI imports.
+- `workspace.mjs` — a stable re-export of `src/lib/workspace.ts` for CLI imports.
 
 Two traps this table exists to close:
 

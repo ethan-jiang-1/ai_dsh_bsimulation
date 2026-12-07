@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { parseDocument } from '../../../packages/bizsim-pack/src/lib/document.mjs';
+import { parseDocument } from '../../../packages/bizsim-pack/src/lib/document.ts';
 import { appendSourceRow, readResults, readSources, updateSourceReadiness, validatePlan, writePlan, writeResults } from '../../../packages/bizsim-pack/src/lib/research.mjs';
 import { advanceViaCli, bsim, cachedCliTemplate, initViaCli, reviewedViaCli, runCliInProcess, seedReviewed } from '../../helpers/run.mjs';
 

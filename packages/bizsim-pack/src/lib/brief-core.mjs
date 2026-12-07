@@ -1,9 +1,9 @@
 import path from 'node:path';
-import { latestDecision } from './decisions.mjs';
-import { isPlaceholderText } from './document.mjs';
-import { caseFiles } from './read.mjs';
+import { latestDecision } from './decisions.ts';
+import { isPlaceholderText } from './document.ts';
+import { caseFiles } from './read.ts';
 import { sha256 } from './state.mjs';
-import { stableStringify } from './value.mjs';
+import { stableStringify } from './value.ts';
 
 /** The authored brief schema; v9 is the schema that owns it. */
 export const BRIEF_SCHEMA = 'decision-brief/1';

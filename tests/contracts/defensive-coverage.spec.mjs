@@ -24,18 +24,18 @@ import { REGION_END, REGION_START } from '../../packages/bizsim-pack/src/lib/bri
 import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief-render.mjs';
 import { runWithNewCaseReservation, writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.mjs';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
-import { scanFences } from '../../packages/bizsim-pack/src/lib/document.mjs';
+import { scanFences } from '../../packages/bizsim-pack/src/lib/document.ts';
 import { checkBrief } from '../../packages/bizsim-pack/src/lib/gates/brief.mjs';
 import { checkFinal } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { checkScenario } from '../../packages/bizsim-pack/src/lib/gates/scenario.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { appendDecision, appendFeedback, pendingBlockRequest } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
-import { caseRelativePath, findCaseRootForFile, findPresentReceipt } from '../../packages/bizsim-pack/src/lib/present-receipt.mjs';
+import { caseRelativePath, findCaseRootForFile, findPresentReceipt } from '../../packages/bizsim-pack/src/lib/present-receipt.ts';
 import { publishRun } from '../../packages/bizsim-pack/src/lib/publish.mjs';
-import { caseFiles } from '../../packages/bizsim-pack/src/lib/read.mjs';
+import { caseFiles } from '../../packages/bizsim-pack/src/lib/read.ts';
 import { readRunSettingsResult, validateRunSettingsInput } from '../../packages/bizsim-pack/src/lib/run-settings.mjs';
-import { listChildSubagents, readSessionHeader } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
-import { appendContained, rotateRunIterationDirs } from '../../packages/bizsim-pack/src/lib/write.mjs';
+import { listChildSubagents, readSessionHeader } from '../../packages/bizsim-pack/src/lib/session-log.ts';
+import { appendContained, rotateRunIterationDirs } from '../../packages/bizsim-pack/src/lib/write.ts';
 
 const nonRoot = typeof process.getuid === 'function' ? process.getuid() !== 0 : true;
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { installPresentReceipts, recordPresentEvent } from '../../../packages/bizsim-pack/src/host/receipts.mjs';
-import { readPresentReceipts } from '../../../packages/bizsim-pack/src/lib/present-receipt.mjs';
+import { readPresentReceipts } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts';
 import { freshRun } from '../../helpers/run.mjs';
 
 const SESSION = 'session-host-0001';

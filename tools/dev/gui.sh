@@ -188,12 +188,12 @@ canonical_dir() {
 
 validate_workspace() {
   local raw="$1" out=""
-  if [ -f "$PACK/src/lib/workspace.mjs" ]; then
+  if [ -f "$PACK/src/lib/workspace.ts" ]; then
     out="$(node --input-type=module -e '
       import path from "node:path";
       import { pathToFileURL } from "node:url";
       const [rawPath, packRoot, home] = process.argv.slice(1);
-      const { assertWorkspace } = await import(pathToFileURL(path.join(packRoot, "src/lib/workspace.mjs")).href);
+      const { assertWorkspace } = await import(pathToFileURL(path.join(packRoot, "src/lib/workspace.ts")).href);
       try {
         process.stdout.write(assertWorkspace(path.resolve(rawPath), { packRoot, home }));
       } catch (error) {

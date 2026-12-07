@@ -143,7 +143,7 @@
     "packages/bizsim-pack/src/lib/brief.mjs": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/calc.mjs": {
+    "packages/bizsim-pack/src/lib/calc.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/case-adopt.mjs": {
@@ -161,7 +161,7 @@
     "packages/bizsim-pack/src/lib/case-ops.mjs": {
       "maxUncovered": 18
     },
-    "packages/bizsim-pack/src/lib/case-tar.mjs": {
+    "packages/bizsim-pack/src/lib/case-tar.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/check.mjs": {
@@ -170,13 +170,13 @@
     "packages/bizsim-pack/src/lib/compat.mjs": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/decisions.mjs": {
+    "packages/bizsim-pack/src/lib/decisions.ts": {
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/digest.mjs": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/src/lib/document.mjs": {
+    "packages/bizsim-pack/src/lib/document.ts": {
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/gates/agent-pack.mjs": {
@@ -230,13 +230,13 @@
     "packages/bizsim-pack/src/lib/gates/trace.mjs": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/ingest-ooxml.mjs": {
+    "packages/bizsim-pack/src/lib/ingest-ooxml.ts": {
       "maxUncovered": 20
     },
-    "packages/bizsim-pack/src/lib/ingest-pdf.mjs": {
+    "packages/bizsim-pack/src/lib/ingest-pdf.ts": {
       "maxUncovered": 30
     },
-    "packages/bizsim-pack/src/lib/ingest-zip.mjs": {
+    "packages/bizsim-pack/src/lib/ingest-zip.ts": {
       "maxUncovered": 13
     },
     "packages/bizsim-pack/src/lib/ingest.mjs": {
@@ -248,34 +248,34 @@
     "packages/bizsim-pack/src/lib/ledger.mjs": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/src/lib/manual.mjs": {
+    "packages/bizsim-pack/src/lib/manual.ts": {
       "maxUncovered": 5
     },
-    "packages/bizsim-pack/src/lib/md.mjs": {
+    "packages/bizsim-pack/src/lib/md.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/navigation.mjs": {
       "maxUncovered": 6
     },
-    "packages/bizsim-pack/src/lib/pack-id.mjs": {
+    "packages/bizsim-pack/src/lib/pack-id.ts": {
       "maxUncovered": 8
     },
     "packages/bizsim-pack/src/lib/pack.mjs": {
       "maxUncovered": 6
     },
-    "packages/bizsim-pack/src/lib/paths.mjs": {
+    "packages/bizsim-pack/src/lib/paths.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/posture.mjs": {
+    "packages/bizsim-pack/src/lib/posture.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/present-receipt.mjs": {
+    "packages/bizsim-pack/src/lib/present-receipt.ts": {
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/publish.mjs": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/src/lib/read.mjs": {
+    "packages/bizsim-pack/src/lib/read.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/research.mjs": {
@@ -287,10 +287,10 @@
     "packages/bizsim-pack/src/lib/run-settings.mjs": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/session-log.mjs": {
+    "packages/bizsim-pack/src/lib/session-log.ts": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/src/lib/setup-record.mjs": {
+    "packages/bizsim-pack/src/lib/setup-record.ts": {
       "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/state.mjs": {
@@ -302,30 +302,14 @@
     "packages/bizsim-pack/src/lib/trajectory-diagnose.mjs": {
       "maxUncovered": 29
     },
-    "packages/bizsim-pack/src/lib/value.mjs": {
+    "packages/bizsim-pack/src/lib/value.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/workspace.mjs": {
-      "maxUncovered": 7,
-      "ignore": {
-        "lines": [
-          157,
-          158
-        ],
-        "reason": "the create-branch filesystem-root guard is unreachable for a path that does not exist; V8 attributes its if-body to these lines in some runs (DA 319 vs 0) and flips the ledger",
-        "remove": "when the guard is removed, or a test can execute it"
-      }
+    "packages/bizsim-pack/src/lib/workspace.ts": {
+      "maxUncovered": 7
     },
-    "packages/bizsim-pack/src/lib/write.mjs": {
-      "maxUncovered": 2,
-      "ignore": {
-        "lines": [
-          163,
-          164
-        ],
-        "reason": "assertRealPath at line 141 already enforces requireDirectory: true on history/iter-<old>, making the second !historyStat.isDirectory() guard defense-in-depth unreachable",
-        "remove": "when the duplicate directory guard is removed or assertRealPath stops requiring a directory"
-      }
+    "packages/bizsim-pack/src/lib/write.ts": {
+      "maxUncovered": 2
     },
     "packages/bizsim-pack/src/shared/contracts.ts": {
       "maxUncovered": 2

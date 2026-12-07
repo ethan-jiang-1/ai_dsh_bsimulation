@@ -1,8 +1,8 @@
 import { requireDir, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
-import { basisUnits, computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
-import { describeArtifactProblem, readJsonObject } from '../../../src/lib/read.mjs';
-import { writeAtomic } from '../../../src/lib/write.mjs';
+import { basisUnits, computeMetric, numericBasisValues } from '../../../src/lib/calc.ts';
+import { describeArtifactProblem, readJsonObject } from '../../../src/lib/read.ts';
+import { writeAtomic } from '../../../src/lib/write.ts';
 
 export const calc = {
   usage: 'bsim calc <runDir>',

@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { insidePath, assertCaseTarget, assertContainedPath, archivedReplacementHint } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
+import { insidePath, assertCaseTarget, assertContainedPath, archivedReplacementHint } from '../../../packages/bizsim-pack/src/lib/paths.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { freezeTraceSummary, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
-import { readTextResult } from '../../../packages/bizsim-pack/src/lib/read.mjs';
-import { writeAtomic } from '../../../packages/bizsim-pack/src/lib/write.mjs';
+import { readTextResult } from '../../../packages/bizsim-pack/src/lib/read.ts';
+import { writeAtomic } from '../../../packages/bizsim-pack/src/lib/write.ts';
 import { tempDir } from '../../helpers/paths.mjs';
 import { BP } from '../../helpers/paths.mjs';
 

@@ -7,9 +7,9 @@ import {
   tableRows,
   registerRows,
   splitRow,
-} from '../../../packages/bizsim-pack/src/lib/document.mjs';
-import * as mdModule from '../../../packages/bizsim-pack/src/lib/md.mjs';
-import { hasLine, hasSection, sectionBody, sectionTable, topHeaderValue, headerValue } from '../../../packages/bizsim-pack/src/lib/md.mjs';
+} from '../../../packages/bizsim-pack/src/lib/document.ts';
+import * as mdModule from '../../../packages/bizsim-pack/src/lib/md.ts';
+import { hasLine, hasSection, sectionBody, sectionTable, topHeaderValue, headerValue } from '../../../packages/bizsim-pack/src/lib/md.ts';
 
 test('G1/G2: a BOM and CRLF read as one document', () => {
   const doc = parseDocument('\uFEFF# T\r\n\r\n## A\r\n\r\nbody\r\n');

@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { canonicalPath } from '../paths.mjs';
-import { caseFiles } from '../read.mjs';
-import { LOG_CANDIDATES, SUPPORTED_GENERATIONS, describeSessionLookup, summarizeSessionLog } from '../session-log.mjs';
+import { canonicalPath } from '../paths.ts';
+import { caseFiles } from '../read.ts';
+import { LOG_CANDIDATES, SUPPORTED_GENERATIONS, describeSessionLookup, summarizeSessionLog } from '../session-log.ts';
 import { readState } from '../state.mjs';
 import { childSessionsForRun } from '../trace.mjs';
 

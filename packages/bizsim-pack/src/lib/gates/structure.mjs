@@ -1,11 +1,11 @@
 import path from 'node:path';
-import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
+import { caseFiles, finalFile, readJsonObject } from '../read.ts';
 import { basisDigest } from '../digest.mjs';
-import { keyLines, normalizeLines, parseDocument } from '../document.mjs';
-import { comparisonSet } from '../decisions.mjs';
+import { keyLines, normalizeLines, parseDocument } from '../document.ts';
+import { comparisonSet } from '../decisions.ts';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
-import { postureSummary } from '../posture.mjs';
+import { postureSummary } from '../posture.ts';
 import { readQuestionSafe } from '../run-question.mjs';
 import { checkRecord } from './record.mjs';
 

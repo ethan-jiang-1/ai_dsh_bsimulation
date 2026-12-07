@@ -88,7 +88,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 ## 12. One artifact channel — fail-closed grammar and contained writes
 
-- **Invariant:** run Markdown artifacts are parsed only through `src/lib/document.mjs` + `src/lib/md.mjs` (fail-closed `G1`–`G16`, `G21`) and path-contained/written through `src/lib/paths.mjs` + `src/lib/write.mjs` (`G17`–`G20`); AST checks also forbid raw case fs I/O, silent error collapse, and unchecked JSON derefs.
+- **Invariant:** run Markdown artifacts are parsed only through `src/lib/document.ts` + `src/lib/md.ts` (fail-closed `G1`–`G16`, `G21`) and path-contained/written through `src/lib/paths.ts` + `src/lib/write.ts` (`G17`–`G20`); AST checks also forbid raw case fs I/O, silent error collapse, and unchecked JSON derefs.
 - **Owner:** [artifact-grammar](docs/architecture/artifact-grammar.md) + [run/gates spec](openspec/specs/run/gates/spec.md).
 - **Detector:** `pnpm verify` (`document-only`) + `pnpm test:mutants` + the real-gate grammar corpus.
 - **Anti-pattern:** `.split('|')` or `/^## /m` in `src/lib/`, silent partial rows on malformed tables, or uncontained case writes.

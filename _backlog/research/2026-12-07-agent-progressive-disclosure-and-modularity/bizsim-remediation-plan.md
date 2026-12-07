@@ -59,8 +59,8 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 
 ### 2.2 别乱拆（保持现状）
 
-- **纯解析深模块**：`packages/bizsim-pack/src/lib/ingest-pdf.mjs`（972L，0x）与 `ingest-ooxml.mjs`（589L，0x）——小接口、零跨模块耦合、极低热度，硬拆破坏 Locality。
-- **单一不变量内核**：`packages/bizsim-pack/src/lib/document.mjs`（654L，0x）——`CHARTER.md` §12 唯一文物文法通道。
+- **纯解析深模块**：`packages/bizsim-pack/src/lib/ingest-pdf.ts`（972L，0x）与 `ingest-ooxml.mjs`（589L，0x）——小接口、零跨模块耦合、极低热度，硬拆破坏 Locality。
+- **单一不变量内核**：`packages/bizsim-pack/src/lib/document.ts`（654L，0x）——`CHARTER.md` §12 唯一文物文法通道。
 - **完整查找矩阵**：`docs/reference/spec-trace.md`（182L / 31.5 KiB）——逐行绑定 `spec-trace.spec.mjs` 的需求证明矩阵，遵循 DSH 原则不截断、不设盲目字数上限。
 - **已受控入口与常驻护栏**：`CONTEXT-MAP.md`、`docs/README.md`、`packages/bizsim-pack/scaffold/AGENTS.md`，以及 `R-015` 保护的 Lead 建案前引导与 HITL/状态边界（不因省字破坏命题完整性或 `Evaluate total work`）。
 

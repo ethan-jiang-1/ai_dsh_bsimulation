@@ -17,7 +17,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assignLane, isSuiteFile, isVitestSuite } from '../test/lanes.mjs';
-import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
+import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPORT = path.join(ROOT, 'runtime/reports/mutants.json');
@@ -58,45 +58,45 @@ export const MUTANTS = [
   {
     id: 'M1',
     name: 'fence-blind heading',
-    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
     from: `  for (let index = 0; index < lines.length; index += 1) {
-    if (flags[index]) continue;
-    const match = visible[index].match(HEADING);`,
+    if (flags[index]) continue
+    const match = (visible[index] ?? '').match(HEADING)`,
     to: `  for (let index = 0; index < lines.length; index += 1) {
-    const match = visible[index].match(HEADING);`,
+    const match = (visible[index] ?? '').match(HEADING)`,
     suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M2',
     name: 'fence-blind table',
-    file: 'packages/bizsim-pack/src/lib/document.mjs',
-    from: `    if (flags[index] || !isTableLine(visible[index])) continue;`,
-    to: `    if (!isTableLine(visible[index])) continue;`,
-    alsoFrom: `    while (index < lines.length && !flags[index] && isTableLine(visible[index])) {`,
-    alsoTo: `    while (index < lines.length && isTableLine(visible[index])) {`,
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: `    if (flags[index] || !isTableLine(visible[index] ?? '')) continue`,
+    to: `    if (!isTableLine(visible[index] ?? '')) continue`,
+    alsoFrom: `    while (index < lines.length && !flags[index] && isTableLine(visible[index] ?? '')) {`,
+    alsoTo: `    while (index < lines.length && isTableLine(visible[index] ?? '')) {`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
     id: 'M3',
     name: 'case-sensitive header key',
-    file: 'packages/bizsim-pack/src/lib/document.mjs',
-    from: `    const key = match[1].toLowerCase();`,
-    to: `    const key = match[1];`,
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: `    const key = (match[1] ?? '').toLowerCase()`,
+    to: `    const key = match[1] ?? ''`,
     suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M4',
     name: 'header reads past a section',
-    file: 'packages/bizsim-pack/src/lib/document.mjs',
-    from: `    const section = sectionOfLine(index);
-    if (section) break;`,
-    to: `    const section = sectionOfLine(index);`,
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: `    const section = sectionOfLine(index)
+    if (section) break`,
+    to: `    const section = sectionOfLine(index)`,
     suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M5',
     name: 'duplicate heading accepted',
-    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
     from: `  if (section.ambiguous) {`,
     to: `  if (false) {`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
@@ -104,23 +104,23 @@ export const MUTANTS = [
   {
     id: 'M6',
     name: 'table width unchecked',
-    file: 'packages/bizsim-pack/src/lib/document.mjs',
-    from: `      if (cells[row].length !== width) {`,
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: `      if (rowCells.length !== width) {`,
     to: `      if (false) {`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
     id: 'M7',
     name: 'second table accepted',
-    file: 'packages/bizsim-pack/src/lib/document.mjs',
-    from: `    if (section.tables.length > 0) {`,
-    to: `    if (false) {`,
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: `      if (section.tables.length > 0) {`,
+    to: `      if (false) {`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
     id: 'M8',
     name: 'run-set root as case target',
-    file: 'packages/bizsim-pack/src/lib/paths.mjs',
+    file: 'packages/bizsim-pack/src/lib/paths.ts',
     from: `  if (path.basename(target) === 'runs') {`,
     to: `  if (false) {`,
     suite: 'tests/cli/export.e2e.mjs',
@@ -128,18 +128,18 @@ export const MUTANTS = [
   {
     id: 'M9',
     name: 'sibling-prefix containment',
-    file: 'packages/bizsim-pack/src/lib/paths.mjs',
-    from: `  const rel = path.relative(canonicalPath(parent), canonicalPath(child));
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));`,
-    to: `  return String(canonicalPath(child)).startsWith(String(canonicalPath(parent)));`,
+    file: 'packages/bizsim-pack/src/lib/paths.ts',
+    from: `  const rel = path.relative(canonicalPath(parent), canonicalPath(child))
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))`,
+    to: `  return String(canonicalPath(child)).startsWith(String(canonicalPath(parent)))`,
     suite: 'tests/cli/workspace-resolve.spec.mjs',
   },
   {
     id: 'M10',
     name: 'non-transactional document write',
-    file: 'packages/bizsim-pack/src/lib/write.mjs',
-    from: `      fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 });`,
-    to: `      fs.writeFileSync(plan.file, plan.text, { encoding: 'utf8', mode: 0o600 });`,
+    file: 'packages/bizsim-pack/src/lib/write.ts',
+    from: `      fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 })`,
+    to: `      fs.writeFileSync(plan.file, plan.text, { encoding: 'utf8', mode: 0o600 })`,
     suite: 'tests/cli/commands.spec.mjs',
   },
   {
@@ -153,7 +153,7 @@ export const MUTANTS = [
   {
     id: 'M12',
     name: 'cross-workspace receipt accepted',
-    file: 'packages/bizsim-pack/src/lib/present-receipt.mjs',
+    file: 'packages/bizsim-pack/src/lib/present-receipt.ts',
     from: `  for (const row of rows.reverse()) {`,
     to: `  for (const row of []) {`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
@@ -161,15 +161,15 @@ export const MUTANTS = [
   {
     id: 'M13',
     name: 'symlink segment unchecked',
-    file: 'packages/bizsim-pack/src/lib/paths.mjs',
-    from: `    let stat = null;\n    try {\n      stat = fs.lstatSync(cursor);\n    } catch {\n      stat = null;\n    }`,
-    to: `    let stat = null;`,
+    file: 'packages/bizsim-pack/src/lib/paths.ts',
+    from: `    let stat: fs.Stats | null = null\n    try {\n      stat = fs.lstatSync(cursor)\n    } catch {\n      stat = null\n    }`,
+    to: `    let stat: fs.Stats | null = null`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
     id: 'M14',
     name: 'transaction rollback skipped',
-    file: 'packages/bizsim-pack/src/lib/write.mjs',
+    file: 'packages/bizsim-pack/src/lib/write.ts',
     from: `    for (const plan of renamed) {`,
     to: `    for (const plan of []) {`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
@@ -187,15 +187,15 @@ export const MUTANTS = [
   {
     id: 'M16',
     name: 'shippedFiles ./ prefix dropped',
-    file: 'packages/bizsim-pack/src/lib/pack-id.mjs',
-    from: `    const pattern = String(entry).replace(/^\\.\\//, '');`,
-    to: `    const pattern = String(entry);`,
+    file: 'packages/bizsim-pack/src/lib/pack-id.ts',
+    from: `    const pattern = String(entry).replace(/^\\.\\//, '')`,
+    to: `    const pattern = String(entry)`,
     suite: 'tests/lib/case/pack-id.spec.mjs',
   },
   {
     id: 'M17',
     name: 'inline code does not hide comment markers',
-    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
     from: `      if (tick >= 0 && (start < 0 || tick < start)) {`,
     to: `      if (false) {`,
     suite: 'tests/lib/gates/grammar-combinatorial.spec.mjs',
@@ -235,17 +235,17 @@ export const MUTANTS = [
   {
     id: 'M22',
     name: 'appendContained O_NOFOLLOW dropped',
-    file: 'packages/bizsim-pack/src/lib/write.mjs',
-    from: `  const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0);`,
-    to: `  const flags = O_WRONLY | O_APPEND | O_CREAT;`,
+    file: 'packages/bizsim-pack/src/lib/write.ts',
+    from: `  const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0)`,
+    to: `  const flags = O_WRONLY | O_APPEND | O_CREAT`,
     suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M23',
     name: 'rerun history symlink guard dropped',
-    file: 'packages/bizsim-pack/src/lib/write.mjs',
-    from: `  const history = assertRealPath(runDir, path.join('history', \`iter-\${oldIteration}\`), { label: 'rerun history' }).target;`,
-    to: `  const history = path.join(runDir, 'history', \`iter-\${oldIteration}\`);`,
+    file: 'packages/bizsim-pack/src/lib/write.ts',
+    from: `  const history = assertRealPath(runDir, path.join('history', \`iter-\${oldIteration}\`), { label: 'rerun history' }).target`,
+    to: `  const history = path.join(runDir, 'history', \`iter-\${oldIteration}\`)`,
     suite: 'tests/lib/run/failure-rerun.e2e.mjs',
   },
   {
@@ -301,21 +301,21 @@ export const MUTANTS = [
   {
     id: 'M30',
     name: 'caseFiles.stat swallows G18 escape as null',
-    file: 'packages/bizsim-pack/src/lib/read.mjs',
-    from: `    stat(target) {
-      const resolved = contained(target);
+    file: 'packages/bizsim-pack/src/lib/read.ts',
+    from: `    stat(target: string): fs.Stats | null {
+      const resolved = contained(target)
       try {
-        return fs.statSync(resolved);
+        return fs.statSync(resolved)
       } catch (error) {
-        if (isMissingFsError(error)) return null;
-        throw error;
+        if (isMissingFsError(error)) return null
+        throw error
       }
     },`,
-    to: `    stat(target) {
+    to: `    stat(target: string): fs.Stats | null {
       try {
-        return fs.statSync(contained(target));
+        return fs.statSync(contained(target))
       } catch {
-        return null;
+        return null
       }
     },`,
     suite: 'tests/lib/method/read.spec.mjs',
@@ -347,9 +347,9 @@ export const MUTANTS = [
   {
     id: 'M34',
     name: 'assertNever exhaustiveness check disabled',
-    file: 'packages/bizsim-pack/src/lib/value.mjs',
-    from: `  throw new Error(\`unexpected \${context}: \${JSON.stringify(value)}\`);`,
-    to: `  return /** @type {never} */ (value);`,
+    file: 'packages/bizsim-pack/src/lib/value.ts',
+    from: `  throw new Error(\`unexpected \${context}: \${JSON.stringify(value)}\`)`,
+    to: `  return value as never`,
     suite: 'tests/lib/method/read.spec.mjs',
   },
   {
@@ -363,7 +363,7 @@ export const MUTANTS = [
   {
     id: 'M36',
     name: 'setup.json schema-1 legacy fallback disabled in readSetupRegistry',
-    file: 'packages/bizsim-pack/src/lib/setup-record.mjs',
+    file: 'packages/bizsim-pack/src/lib/setup-record.ts',
     from: `  if (value.schema === 1) {`,
     to: `  if (false && value.schema === 1) {`,
     suite: 'tests/cli/cross-consumer-dirty-home.e2e.mjs',
@@ -395,15 +395,15 @@ export const MUTANTS = [
   {
     id: 'M40',
     name: 'manualDrift folds unreadable manuals into missing',
-    file: 'packages/bizsim-pack/src/lib/manual.mjs',
-    from: `    if (result.status === 'absent') missing.push(rel);`,
-    to: `    if (result.status === 'absent' || result.status === 'unreadable') missing.push(rel);`,
+    file: 'packages/bizsim-pack/src/lib/manual.ts',
+    from: `    if (result.status === 'absent') missing.push(rel)`,
+    to: `    if (result.status === 'absent' || result.status === 'unreadable') missing.push(rel)`,
     suite: 'tests/lib/run/run.spec.mjs',
   },
   {
     id: 'M41',
     name: 'session-log forEachSessionEvent accepts non-object JSONL rows',
-    file: 'packages/bizsim-pack/src/lib/session-log.mjs',
+    file: 'packages/bizsim-pack/src/lib/session-log.ts',
     from: `      if (!event || typeof event !== 'object' || Array.isArray(event)) {`,
     to: `      if (false) {`,
     suite: 'tests/lib/evidence/session-log.spec.mjs',
@@ -559,9 +559,9 @@ export const MUTANTS = [
   {
     id: 'M59',
     name: 'ingest-pdf Td horizontal advance inserts newline instead of word space',
-    file: 'packages/bizsim-pack/src/lib/ingest-pdf.mjs',
-    from: `      if (Math.abs(ty) > 0.5) {\n        state.blockParts.push('\\n');\n      } else if (Math.abs(tx) > 0.1) {\n        maybeInsertSpaceOnAdvance(state, tx);\n      }`,
-    to: `      state.blockParts.push('\\n');`,
+    file: 'packages/bizsim-pack/src/lib/ingest-pdf.ts',
+    from: `      if (Math.abs(ty) > 0.5) {\n        state.blockParts.push('\\n')\n      } else if (Math.abs(tx) > 0.1) {\n        maybeInsertSpaceOnAdvance(state, tx)\n      }`,
+    to: `      state.blockParts.push('\\n')`,
     suite: 'tests/lib/run/ingest.spec.mjs',
   },
   {

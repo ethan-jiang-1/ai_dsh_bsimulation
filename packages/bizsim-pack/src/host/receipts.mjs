@@ -3,7 +3,7 @@ import {
   appendPresentReceipt,
   findCaseRootForFile,
   makePresentReceipt,
-} from '../lib/present-receipt.mjs';
+} from '../lib/present-receipt.ts';
 import { readState } from '../lib/state.mjs';
 import { sessionIdOf } from './session-link.mjs';
 import { emitHostTrace } from './trace-log.mjs';

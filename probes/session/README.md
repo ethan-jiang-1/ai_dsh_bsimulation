@@ -7,7 +7,7 @@
 | `session-trace-probe.mjs` | raw DSH session log contains preset, tools, persona, assistant text, turn end | answer quality or business correctness |
 
 `session-log.mjs` re-exports the product reader
-(`packages/bizsim-pack/src/lib/session-log.mjs`): it finds the canonical log
+(`packages/bizsim-pack/src/lib/session-log.ts`): it finds the canonical log
 under `$DSH_HOME/sessions`, decodes multi-frame zstd, and extracts model-visible
 facts.
 

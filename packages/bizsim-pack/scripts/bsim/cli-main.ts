@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { packRoot } from '../../src/lib/paths.mjs'
+import { packRoot } from '../../src/lib/paths.ts'
 import { assertPositionalLimit, parseCommand } from './args.mjs'
 import { brief } from './commands/brief.mjs'
 import { calc } from './commands/calc.mjs'

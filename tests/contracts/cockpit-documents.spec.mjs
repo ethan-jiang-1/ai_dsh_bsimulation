@@ -740,7 +740,7 @@ test('the Decision view and the Brief render the same pending HITL cue', async (
 
 test('DEFAULT_HITL_OPTIONS in client helpers matches server DECISION_OPTIONS 1:1', async () => {
   const { DEFAULT_HITL_OPTIONS } = await import('../../packages/bizsim-pack/src/client/contract/format.ts');
-  const { DECISION_OPTIONS } = await import('../../packages/bizsim-pack/src/lib/decisions.mjs');
+  const { DECISION_OPTIONS } = await import('../../packages/bizsim-pack/src/lib/decisions.ts');
   assert.deepEqual(DEFAULT_HITL_OPTIONS, DECISION_OPTIONS);
 });
 

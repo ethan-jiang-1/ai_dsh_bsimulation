@@ -1,9 +1,9 @@
 import path from 'node:path';
-import { caseFiles, describeReadFailure, readJsonObject } from '../read.mjs';
-import { hasSection, hasSectionContent, sectionTable } from '../md.mjs';
+import { caseFiles, describeReadFailure, readJsonObject } from '../read.ts';
+import { hasSection, hasSectionContent, sectionTable } from '../md.ts';
 import { readRunState } from './read-state.mjs';
-import { isRecord } from '../value.mjs';
-import { parseDocument, registerRows } from '../document.mjs';
+import { isRecord } from '../value.ts';
+import { parseDocument, registerRows } from '../document.ts';
 
 export const REQUIRED_COLUMNS = [
   'basis_id',

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.ts';
 import { BP, ROOT, at } from '../helpers/paths.mjs';
 
 const fixture = at('tests/fixtures/session/lead-l1.v4.jsonl');

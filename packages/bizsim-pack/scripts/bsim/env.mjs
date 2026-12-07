@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { canonicalPath, insidePath, packRoot } from '../../src/lib/paths.mjs';
+import { canonicalPath, insidePath, packRoot } from '../../src/lib/paths.ts';
 import {
   DEFAULT_PROFILE,
   SETUP_DIR,
@@ -13,7 +13,7 @@ import {
   resolveSetupProfile,
   setupPath,
   setupProfiles,
-} from '../../src/lib/setup-record.mjs';
+} from '../../src/lib/setup-record.ts';
 
 export {
   DEFAULT_PROFILE,
@@ -26,7 +26,7 @@ export {
   setupPath,
   setupProfiles,
 };
-import { packIdentity } from '../../src/lib/pack-id.mjs';
+import { packIdentity } from '../../src/lib/pack-id.ts';
 
 export const DEFAULT_PORT = 3132;
 export function globalHomeRoot() {

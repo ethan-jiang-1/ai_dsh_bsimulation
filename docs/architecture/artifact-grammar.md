@@ -63,8 +63,8 @@ applied. A rule violation is a gate failure, never a silent skip.
 | G17 | A path written in a document is relative to the case root, or absolute. Either way it must resolve **inside** the case root; containment is decided on path segments after canonicalisation, never by string prefix. | BUG-073 (run-set root), BUG-074 (cross-workspace same name), and the sibling-prefix mutant. |
 | G18 | A referenced path is resolved through `realpath` before the containment check. A symlink that leaves the case root fails with the rule id. | BUG-071. |
 
-These two rules are executed by the identity layer (`src/lib/paths.mjs` and
-`src/lib/present-receipt.mjs`), surfacing `G17` and `G18` directly.
+These two rules are executed by the identity layer (`src/lib/paths.ts` and
+`src/lib/present-receipt.ts`), surfacing `G17` and `G18` directly.
 
 ## 7. Writes
 
@@ -73,12 +73,12 @@ These two rules are executed by the identity layer (`src/lib/paths.mjs` and
 | G19 | A single-document write is atomic: write a sibling temp file, then rename. A failure leaves the previous content intact, removes any temp file, and fails naming `G19`. | BUG-070. |
 | G20 | A multi-document write is transactional: every document commits or none does. A failure restores the originals, removes temps, and fails naming `G20`. | BUG-070's cross-file variant. |
 
-Executed by the shared write layer (`src/lib/write.mjs`); callers write case
+Executed by the shared write layer (`src/lib/write.ts`); callers write case
 documents through it rather than duplicating ad-hoc temp/rename loops.
 
 ## 8. How a gate reads
 
-1. Parse once (`document.mjs`), then query: `sections`, `table(section)`,
+1. Parse once (`document.ts`), then query: `sections`, `table(section)`,
    `keys(scope)`, `header(key)`.
 2. A structural fact comes from the parsed document, never from a substring of
    the raw text.

@@ -103,7 +103,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
      - [checks/gates/static-shapes.mjs](../../../checks/gates/static-shapes.mjs)
      - [checks/gates/pack.mjs](../../../checks/gates/pack.mjs)（基线时点硬编码检查旧入口与生成 bundle）
      - [checks/release/artifact.mjs](../../../checks/release/artifact.mjs)（**高影响**：当前强制 tarball 里所有非 npm 默认文件都必须在 `git ls-files` 已跟踪集合中！如果构建产物 `lib/` 按规范进 `.gitignore`，必须修改此门禁改为校验“干净构建产物清单”）
-     - [packages/bizsim-pack/src/lib/pack-id.mjs](../../../packages/bizsim-pack/src/lib/pack-id.mjs)（`behaviorDigest` 读取 `package.json#files` 算字节摘要）
+     - [packages/bizsim-pack/src/lib/pack-id.ts](../../../packages/bizsim-pack/src/lib/pack-id.ts)（`behaviorDigest` 读取 `package.json#files` 算字节摘要）
      - [tools/build/client.mjs](../../../tools/build/client.mjs)（由手写 `rolldown` 包装向 `tsdown` 演进）
      - [tests/contracts/client-modules.spec.mjs](../../../tests/contracts/client-modules.spec.mjs)（当前只扫 `.mjs` 且锁死 400 行红线，已有 3 文件在 HEAD 爆表）
    - **已天然兼容的底座（无需推翻）**：

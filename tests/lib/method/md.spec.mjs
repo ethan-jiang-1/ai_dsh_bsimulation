@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headerValue, sectionBody, sectionTable, splitRow } from '../../../packages/bizsim-pack/src/lib/md.mjs';
+import { headerValue, sectionBody, sectionTable, splitRow } from '../../../packages/bizsim-pack/src/lib/md.ts';
 
 test('splitRow keeps an escaped pipe inside its cell', () => {
   assert.deepEqual(splitRow('| a | b \\| c | d |'), ['a', 'b \\| c', 'd']);

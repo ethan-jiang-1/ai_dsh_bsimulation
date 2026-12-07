@@ -6,9 +6,9 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceEvents, traceFacts, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
-import { summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.ts';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
-import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
+import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.ts';
 import { withHome } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
 

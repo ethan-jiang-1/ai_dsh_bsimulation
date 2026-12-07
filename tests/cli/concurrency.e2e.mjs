@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { mutateState, readState, withLock } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { appendCheckLog, pendingBlockRequest } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
-import { appendContained, writeAtomic } from '../../packages/bizsim-pack/src/lib/write.mjs';
+import { appendContained, writeAtomic } from '../../packages/bizsim-pack/src/lib/write.ts';
 import { CLI, ROOT, bsim, initViaCli } from '../helpers/run.mjs';
 
 const HOLDER = path.join(ROOT, 'tests/fixtures/lock-holder.mjs');

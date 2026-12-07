@@ -12,10 +12,10 @@ import {
 } from '../../../src/lib/case-ops.mjs';
 import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
-import { MANUAL_FILES, referenceFiles } from '../../../src/lib/manual.mjs';
+import { MANUAL_FILES, referenceFiles } from '../../../src/lib/manual.ts';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
-import { packIdentity } from '../../../src/lib/pack-id.mjs';
-import { packRoot, templateDir } from '../../../src/lib/paths.mjs';
+import { packIdentity } from '../../../src/lib/pack-id.ts';
+import { packRoot, templateDir } from '../../../src/lib/paths.ts';
 import { writeRunCli, writeRunMd, writeRunRecord } from '../../../src/lib/init.mjs';
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.mjs';
 

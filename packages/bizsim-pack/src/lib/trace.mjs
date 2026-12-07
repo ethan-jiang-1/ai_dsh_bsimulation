@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { GrammarError, normalizeLines, parseDocument, tableRows as docTableRows } from './document.mjs';
+import { GrammarError, normalizeLines, parseDocument, tableRows as docTableRows } from './document.ts';
 import { appendJournal } from './ledger.mjs';
-import { canonicalPath, insidePath, portableCaseText } from './paths.mjs';
-import { writeAtomic } from './write.mjs';
+import { canonicalPath, insidePath, portableCaseText } from './paths.ts';
+import { writeAtomic } from './write.ts';
 import {
   childSessionCandidates,
   describeSessionLookup,
@@ -12,9 +12,9 @@ import {
   sessionTimeline,
   sessionsRoot,
   summarizeSessionLog,
-} from './session-log.mjs';
+} from './session-log.ts';
 import { mutateState, readState, withLock } from './state.mjs';
-import { caseFiles, finalFile, readJsonObject } from './read.mjs';
+import { caseFiles, finalFile, readJsonObject } from './read.ts';
 
 /** One owner, one error: the fast check and the locked repeat share it. */
 function assertNoForeignOwner(state, sessionId) {
@@ -482,10 +482,12 @@ export function childSessionsForRun(runDir, leadSessionId) {
     // candidate set moved to the parent's catalog.
     if (cwdKey !== runKey && typeof summary?.workingDirectory === 'string'
       && canonicalPath(summary.workingDirectory) !== runKey) continue;
+    const headerPreset = typeof header.agentPreset === 'string' ? header.agentPreset : null;
+    const headerDepth = typeof header.delegationDepth === 'number' ? header.delegationDepth : null;
     children.push({
       id: candidate.name,
-      agentPreset: summary?.agentPreset ?? header.agentPreset ?? null,
-      delegationDepth: summary?.delegationDepth ?? header.delegationDepth ?? null,
+      agentPreset: summary?.agentPreset ?? headerPreset ?? null,
+      delegationDepth: summary?.delegationDepth ?? headerDepth ?? null,
       label: summary?.label ?? null,
       unavailable: error,
       turnEnded: summary ? Boolean(summary.turnEnded) : false,
@@ -542,7 +544,11 @@ export function freezeTraceSummary(runDir) {
   }
 }
 
-/** The frozen summary of a closed run, or null when none was taken. */
+/**
+ * The frozen summary of a closed run, or null when none was taken.
+ * @param {string} runDir
+ * @returns {Record<string, any> | null}
+ */
 export function readTraceSummary(runDir) {
   const res = readJsonObject(runDir, SUMMARY_FILE);
   if (!res.ok) return null;

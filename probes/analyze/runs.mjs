@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
-import { describeManualDrift } from '../../packages/bizsim-pack/src/lib/manual.mjs';
+import { describeManualDrift } from '../../packages/bizsim-pack/src/lib/manual.ts';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { repoRoot } from '../../checks/gates/lib.mjs';
 

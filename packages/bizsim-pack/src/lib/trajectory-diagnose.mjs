@@ -14,9 +14,9 @@ import {
   PROTECTED_ARTIFACT_RE,
   WRITE_TOOLS,
 } from '../host/trace-log.mjs';
-import { GrammarError, parseDocument, tableRows } from './document.mjs';
-import { packRoot } from './paths.mjs';
-import { caseFiles } from './read.mjs';
+import { GrammarError, parseDocument, tableRows } from './document.ts';
+import { packRoot } from './paths.ts';
+import { caseFiles } from './read.ts';
 import {
   childSessionCandidates,
   classifyTurnEnd,
@@ -25,10 +25,10 @@ import {
   readEvents,
   readSessionHeader,
   resolveSessionLog,
-} from './session-log.mjs';
+} from './session-log.ts';
 import { readState } from './state.mjs';
 import { readTraceSummary } from './trace.mjs';
-import { isRecord } from './value.mjs';
+import { isRecord } from './value.ts';
 
 const EOCD_SIG = 0x06054b50;
 const CD_SIG = 0x02014b50;

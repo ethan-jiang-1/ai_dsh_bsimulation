@@ -17,7 +17,7 @@ import {
   writeRunSettings,
 } from '../../../packages/bizsim-pack/src/lib/run-settings.mjs';
 import { RUN_TYPES } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { POSTURE_VALUES } from '../../../packages/bizsim-pack/src/lib/posture.mjs';
+import { POSTURE_VALUES } from '../../../packages/bizsim-pack/src/lib/posture.ts';
 import { at, tempDir } from '../../helpers/paths.mjs';
 
 function tempWorkspace() {

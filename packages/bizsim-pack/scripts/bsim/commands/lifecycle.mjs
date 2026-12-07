@@ -1,20 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
-import { caseFiles } from '../../../src/lib/read.mjs';
+import { caseFiles } from '../../../src/lib/read.ts';
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
 import { appendCheckLog, pendingBlockRequest } from '../../../src/lib/ledger.mjs';
-import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.mjs';
+import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.ts';
 import { freezeTraceSummary } from '../../../src/lib/trace.mjs';
-import { describeManualDrift } from '../../../src/lib/manual.mjs';
+import { describeManualDrift } from '../../../src/lib/manual.ts';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
 import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
 import { runSchemaVersion } from '../../../src/lib/gates/read-state.mjs';
-import { packRoot } from '../../../src/lib/paths.mjs';
+import { packRoot } from '../../../src/lib/paths.ts';
 import {
   assertCaseSlug,
   assertRunType,

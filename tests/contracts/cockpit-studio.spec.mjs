@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.mjs';
+import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.ts';
 import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
 import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';

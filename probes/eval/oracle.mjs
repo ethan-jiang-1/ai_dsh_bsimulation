@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { captureWorkspaceSnapshot } from '../../vendor/dsh/packages/test-support/session-snapshot/lib/index.js';
 import { runGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
-import { parseDocument, tableRows } from '../../packages/bizsim-pack/src/lib/document.mjs';
-import { readJsonObject } from '../../packages/bizsim-pack/src/lib/read.mjs';
+import { parseDocument, tableRows } from '../../packages/bizsim-pack/src/lib/document.ts';
+import { readJsonObject } from '../../packages/bizsim-pack/src/lib/read.ts';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { diagnoseRun } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import {

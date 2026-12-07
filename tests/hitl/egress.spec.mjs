@@ -10,7 +10,7 @@ import {
   shellEgressDecision,
   webEgressDecision,
 } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
-import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.mjs';
+import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts';
 import { freshRun, writeBasis } from '../helpers/run.mjs';
 
 const URL_A = 'https://example.test/a';

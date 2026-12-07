@@ -4,8 +4,8 @@ import { assertWorkspace, runSetDir } from '../workspace.mjs';
 import { assertCaseSlug, ensureRunsDir } from '../../../src/lib/case-create.mjs';
 import { copyCaseInto } from '../../../src/lib/case-adopt.mjs';
 import { listDirNames, pathExists, removePathForce, withCaseMove } from '../../../src/lib/case-ops.mjs';
-import { packRoot } from '../../../src/lib/paths.mjs';
-import { caseFiles } from '../../../src/lib/read.mjs';
+import { packRoot } from '../../../src/lib/paths.ts';
+import { caseFiles } from '../../../src/lib/read.ts';
 
 function isRun(dir) {
   return caseFiles(dir).exists('state.json');

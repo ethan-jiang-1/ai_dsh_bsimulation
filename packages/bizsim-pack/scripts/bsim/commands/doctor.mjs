@@ -3,7 +3,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateFlags } from '../args.mjs';
-import { packIdentity } from '../../../src/lib/pack-id.mjs';
+import { packIdentity } from '../../../src/lib/pack-id.ts';
 import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
@@ -24,7 +24,7 @@ import {
 } from '../env.mjs';
 import { AGENT_TEAM_PROFILE_BUNDLE } from '../env.mjs';
 
-import { workspaceOfInput } from '../../../src/lib/workspace.mjs';
+import { workspaceOfInput } from '../../../src/lib/workspace.ts';
 
 function portFree(port) {
   return new Promise((resolve) => {

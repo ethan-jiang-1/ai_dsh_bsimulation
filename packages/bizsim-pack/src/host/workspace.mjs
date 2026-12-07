@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { canonicalPath } from '../lib/paths.mjs';
-import { caseFiles, isRenderableRun } from '../lib/read.mjs';
-import { readRunSetEntries, runSetDir } from '../lib/workspace.mjs';
+import { canonicalPath } from '../lib/paths.ts';
+import { caseFiles, isRenderableRun } from '../lib/read.ts';
+import { readRunSetEntries, runSetDir } from '../lib/workspace.ts';
 
 /** The renderable-run predicate shared with the cockpit (`lib/read.mjs`). */
 export const isRunDir = isRenderableRun;

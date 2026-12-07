@@ -12,7 +12,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
-import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
+import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts';
 import { fileURLToPath } from 'node:url';
 import { makeRunner, resolveInstalledDshBin } from './smoke-run.mjs';
 import { surfaceDiff, surfaceOf } from '../../tools/evidence/surface.mjs';

@@ -40,7 +40,7 @@ import {
   syncRetiredSessions,
 } from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts';
 import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/contract/actions.ts';
-import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.ts';
 import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
 import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
 import { ProcessTab } from '../../packages/bizsim-pack/src/client/process/process.tsx';

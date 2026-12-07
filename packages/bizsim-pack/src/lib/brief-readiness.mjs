@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { parseDocument, registerRows } from './document.mjs';
+import { parseDocument, registerRows } from './document.ts';
 import { readState } from './state.mjs';
-import { caseFiles, isArtifactReadError } from './read.mjs';
+import { caseFiles, isArtifactReadError } from './read.ts';
 import {
   BRIEF_SCHEMA_VERSION,
   array,

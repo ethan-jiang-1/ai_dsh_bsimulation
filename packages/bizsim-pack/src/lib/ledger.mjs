@@ -9,16 +9,16 @@ import {
   hasDecisionTypeAt,
   latestDecision,
   retryExhausted,
-} from './decisions.mjs';
-import { parseDocument, tableRows } from './document.mjs';
+} from './decisions.ts';
+import { parseDocument, tableRows } from './document.ts';
 import { adoptionGuardsOpen } from './brief-core.mjs';
 import { planDigest } from './digest.mjs';
-import { headerValue } from './md.mjs';
+import { headerValue } from './md.ts';
 import { assertAgentPack } from './gates/agent-pack.mjs';
-import { portableCaseText } from './paths.mjs';
+import { portableCaseText } from './paths.ts';
 import { mutateState, nowIso, readState, withLock } from './state.mjs';
-import { appendContained, writeAtomic } from './write.mjs';
-import { caseFiles, describeReadFailure, readJsonObject } from './read.mjs';
+import { appendContained, writeAtomic } from './write.ts';
+import { caseFiles, describeReadFailure, readJsonObject } from './read.ts';
 
 export { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection, decisionRows, hasDecisionTypeAt, latestDecision };
 
@@ -193,7 +193,7 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
         const briefRes = readJsonObject(runDir, 'assessment/DECISION.json');
         if (!briefRes.ok) {
           if (briefRes.status !== 'absent') {
-            throw new Error(`cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(/** @type {import('./read.mjs').ReadFailure} */ (briefRes))}`);
+            throw new Error(`cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(/** @type {import('./read.ts').ReadFailure} */ (briefRes))}`);
           }
         } else {
           const open = adoptionGuardsOpen(briefRes.value);

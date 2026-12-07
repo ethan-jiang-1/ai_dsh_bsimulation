@@ -1,12 +1,13 @@
-import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
+import { findSection, parseDocument, splitRow, tableOf } from './document.ts';
 import { decisionRows } from './ledger.mjs';
-import { caseFiles, readJsonObject } from './read.mjs';
-import { writeAtomic } from './write.mjs';
+import { caseFiles, readJsonObject } from './read.ts';
+import { writeAtomic } from './write.ts';
 
 const PLAN_FILE = 'research/plan.json';
 const RESULTS_FILE = 'research/results.json';
 const SOURCES_FILE = 'basis/sources.json';
 
+/** @returns {Record<string, any>} */
 function readJson(runDir, relFile) {
   const result = readJsonObject(runDir, relFile);
   if (!result.ok) {

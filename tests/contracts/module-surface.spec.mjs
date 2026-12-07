@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as state from '../../packages/bizsim-pack/src/lib/state.mjs';
-import * as sessionLog from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+import * as sessionLog from '../../packages/bizsim-pack/src/lib/session-log.ts';
 import * as init from '../../packages/bizsim-pack/src/lib/init.mjs';
 import * as ledger from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import * as trace from '../../packages/bizsim-pack/src/lib/trace.mjs';

@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { GrammarError, RULE, keyLines, normalizeLines, parseDocument, scanStructure } from './document.mjs';
-import { assertContainedPath } from './paths.mjs';
+import { GrammarError, RULE, keyLines, normalizeLines, parseDocument, scanStructure } from './document.ts';
+import { assertContainedPath } from './paths.ts';
 import { readState } from './state.mjs';
-import { writeTransaction } from './write.mjs';
-import { caseFiles, finalFile } from './read.mjs';
-import { decisionRows } from './decisions.mjs';
+import { writeTransaction } from './write.ts';
+import { caseFiles, finalFile } from './read.ts';
+import { decisionRows } from './decisions.ts';
 import {
   BRIEF_SCHEMA,
   BRIEF_SCHEMA_VERSION,

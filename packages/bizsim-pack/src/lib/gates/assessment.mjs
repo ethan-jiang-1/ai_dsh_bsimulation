@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { decisionRows } from '../ledger.mjs';
-import { caseFiles, readJsonObject } from '../read.mjs';
-import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.mjs';
+import { caseFiles, readJsonObject } from '../read.ts';
+import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.ts';
 import { readState } from '../state.mjs';
-import { assertStructuralClean, parseDocument } from '../document.mjs';
+import { assertStructuralClean, parseDocument } from '../document.ts';
 
 const STATUSES = ['draft', 'accepted', 'revised', 'rejected'];
 const SETTLED = ['accepted', 'revised'];

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief-render.mjs';
 import { basisDigest, planDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
-import { DECISION_OPTIONS, DECISION_PHASES } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { DECISION_OPTIONS, DECISION_PHASES } from '../../packages/bizsim-pack/src/lib/decisions.ts';
 import { BASIS_SECTIONS, REQUIRED_COLUMNS as BASIS_REQUIRED_COLUMNS } from '../../packages/bizsim-pack/src/lib/gates/basis.mjs';
 import { TABLES as PLAN_TABLES } from '../../packages/bizsim-pack/src/lib/gates/plan.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';

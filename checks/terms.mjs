@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { shippedFiles } from '../packages/bizsim-pack/src/lib/pack-id.mjs';
+import { shippedFiles } from '../packages/bizsim-pack/src/lib/pack-id.ts';
 
 /**
  * Retired vocabulary. A live carrier may not reintroduce these words; the

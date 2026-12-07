@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { DEFAULT_PORT, DEFAULT_PROFILE, SETUP_DIR } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
-import { RUN_SET_MARKER } from '../../packages/bizsim-pack/src/lib/paths.mjs';
+import { RUN_SET_MARKER } from '../../packages/bizsim-pack/src/lib/paths.ts';
 
 /**
  * The volatile facts the generated install manual states. The manual's prose is

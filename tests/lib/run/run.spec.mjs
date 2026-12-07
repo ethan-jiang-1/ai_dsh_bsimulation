@@ -6,10 +6,10 @@ import path from 'node:path';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { decisionRows } from '../../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { decisionRows } from '../../../packages/bizsim-pack/src/lib/decisions.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
-import { describeManualDrift, manualDrift, referenceFiles } from '../../../packages/bizsim-pack/src/lib/manual.mjs';
-import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
+import { describeManualDrift, manualDrift, referenceFiles } from '../../../packages/bizsim-pack/src/lib/manual.ts';
+import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts';
 import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 

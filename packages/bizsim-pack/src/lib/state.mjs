@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { deriveCompass } from './navigation.mjs';
-import { packIdentity } from './pack-id.mjs';
-import { archivedReplacementHint, canonicalPath } from './paths.mjs';
-import { writeAtomic, writeTransaction } from './write.mjs';
-import { caseFiles } from './read.mjs';
+import { packIdentity } from './pack-id.ts';
+import { archivedReplacementHint, canonicalPath } from './paths.ts';
+import { writeAtomic, writeTransaction } from './write.ts';
+import { caseFiles } from './read.ts';
 
 export const PHASES = [
   'intake',

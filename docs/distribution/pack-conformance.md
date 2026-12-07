@@ -98,7 +98,7 @@ implementation-level ones are:
 
    | private copy | module | DSH service it stands in for | why unreachable |
    |---|---|---|---|
-   | session log layout, generations, zstd framing | `src/lib/session-log.mjs` | `ctx.sessionPersistence` / `ctx.sessionQuery` | `dsh` CLI has no session read |
+   | session log layout, generations, zstd framing | `src/lib/session-log.ts` | `ctx.sessionPersistence` / `ctx.sessionQuery` | `dsh` CLI has no session read |
    | profile `cordis.patch.yml` block rows | `scripts/bsim/profile-patch.mjs` | settings / `Config.volatile()` | `dsh` CLI has no config write |
    | home/profile resolution | `scripts/bsim/env.mjs` | `resolveDshHome()` / `resolveAgentsHome()` | zero-runtime-dependency pack (standalone) |
    | run receipt write | `src/host/receipts.mjs` | `ctx.fs.writeText` | no atomic append; the run is the bound working directory, not the session's header workspace |

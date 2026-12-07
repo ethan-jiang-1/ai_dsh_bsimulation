@@ -8,7 +8,7 @@ import {
   parsePosture,
   postureSummary,
   readPosture,
-} from '../../../packages/bizsim-pack/src/lib/posture.mjs';
+} from '../../../packages/bizsim-pack/src/lib/posture.ts';
 
 const TABLE = (rows) => [
   '## Run posture',

@@ -1,9 +1,9 @@
 import { requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.mjs';
-import { templateDir } from '../../../src/lib/paths.mjs';
+import { templateDir } from '../../../src/lib/paths.ts';
 import { mutateState, readState, withLock } from '../../../src/lib/state.mjs';
-import { rotateRunIterationDirs } from '../../../src/lib/write.mjs';
+import { rotateRunIterationDirs } from '../../../src/lib/write.ts';
 
 const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions'];
 

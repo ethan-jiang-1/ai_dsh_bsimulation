@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.ts';
 import { bsim, initViaCli, writeCandidate } from '../../helpers/run.mjs';
 
 function reviewedCandidatesRun(name, ids) {

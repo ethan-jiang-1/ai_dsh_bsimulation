@@ -2,8 +2,8 @@ import path from 'node:path';
 import { initRun } from '../lib/init.mjs';
 import { resolveDeliveryLanguage } from '../lib/run-settings.mjs';
 import { isDshDefaultWorkspace } from '../host/default-workspace.mjs';
-import { assertWorkspace } from '../lib/workspace.mjs';
-import { packRoot } from '../lib/paths.mjs';
+import { assertWorkspace } from '../lib/workspace.ts';
+import { packRoot } from '../lib/paths.ts';
 import { readState } from '../lib/state.mjs';
 import {
   assertCaseSlug,

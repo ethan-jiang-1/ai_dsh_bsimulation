@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { sectionBody } from './md.mjs';
-import { caseFiles } from './read.mjs';
+import { sectionBody } from './md.ts';
+import { caseFiles } from './read.ts';
 import { latestDecision } from './ledger.mjs';
 
 /** The exact H0 question from RUN.md, or the pending marker. */

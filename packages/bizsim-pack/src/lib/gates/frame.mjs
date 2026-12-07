@@ -1,11 +1,11 @@
 import path from 'node:path';
-import { caseFiles } from '../read.mjs';
-import { isPlaceholderText } from '../document.mjs';
-import { sectionBody, sectionTable } from '../md.mjs';
+import { caseFiles } from '../read.ts';
+import { isPlaceholderText } from '../document.ts';
+import { sectionBody, sectionTable } from '../md.ts';
 import { latestDecision } from '../ledger.mjs';
 import { readQuestion } from '../run-question.mjs';
 import { readState } from '../state.mjs';
-import { parsePosture } from '../posture.mjs';
+import { parsePosture } from '../posture.ts';
 
 function placeholder(value) {
   return isPlaceholderText(value);

@@ -20,7 +20,7 @@ import {
   readEvents,
   resolveSessionLog,
   summarizeSessionLog,
-} from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+} from '../../packages/bizsim-pack/src/lib/session-log.ts';
 
 function flag(name, fallback) {
   const index = process.argv.indexOf(name);

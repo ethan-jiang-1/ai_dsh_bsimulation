@@ -1,7 +1,7 @@
 import { requireDir, statusOf, validateFlags } from '../args.mjs';
 import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
-import { compareAgentPack, packIdentity } from '../../../src/lib/pack-id.mjs';
+import { compareAgentPack, packIdentity } from '../../../src/lib/pack-id.ts';
 import { mutateState, nowIso, readState, withLock } from '../../../src/lib/state.mjs';
 
 /**
