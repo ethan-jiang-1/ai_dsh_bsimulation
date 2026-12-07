@@ -90,12 +90,12 @@ The host half SHALL emit structured `bizsim:*` records (`bizsim:egress`, `bizsim
 
 ### Requirement: The host entry satisfies Cordis Loader contract and config validation
 
-`packages/bizsim-pack/src/index.js` SHALL export named `name` (`bizsim-host`), `Config`, and `apply` with NO default export (so `Loader.prototype.unwrapExports` preserves `Config`/`inject`). Invalid config types or unknown keys SHALL fail at Loader time before `apply` runs, and valid `defaultWorkspace.directoryName`, `hostLog.logDir`, and `credentials.enabled` values SHALL reach their runtime consumers under the real Loader.
+`packages/bizsim-pack/src/index.ts` (compiled to `lib/index.js` at `package.json#exports["."]`) SHALL export strictly named runtime values `name` (`bizsim-host`), `Config`, and `apply` with NO default export and NO helper exports, clearing `verify-plugin-entry-exports` debt. Unknown keys or invalid types SHALL fail in Loader before `apply`, while valid config reaches runtime consumers.
 
 #### Scenario: Real Loader rejects misconfiguration and delivers valid config
 
-- **WHEN** the Cordis Loader boots `dsh-bizsim-pack` with an unknown key or wrong-typed `credentials.enabled`, versus valid `defaultWorkspace.directoryName` and `hostLog.logDir`
-- **THEN** invalid config fails before `apply`, `unwrapExports` preserves the module namespace, and valid config reaches workspace bootstrap and host log persistence
+- **WHEN** the Cordis Loader boots `dsh-bizsim-pack` from either `packages/bizsim-pack/src/index.ts` or compiled `lib/index.js` with an unknown key or wrong-typed `credentials.enabled`, versus valid `defaultWorkspace.directoryName` and `hostLog.logDir`
+- **THEN** invalid config fails before `apply`, `unwrapExports` preserves the strict `{ name, Config, apply }` namespace with zero `default`, and valid config reaches workspace bootstrap and host log persistence
 
 ### Requirement: Fresh homes inherit model credentials within strict boundaries
 

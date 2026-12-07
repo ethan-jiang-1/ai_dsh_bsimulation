@@ -22,12 +22,12 @@ Define BizSim's single publishable package manifest, bounded host compatibility 
 
 ### Requirement: The release artifact is reproducible, data-free, and single-owned
 
-`pnpm pack` SHALL produce one tarball matching the single `shippedFiles` owner (`packages/bizsim-pack/src/lib/pack-id.mjs`, honoring bare dirs, `./`, dotfiles, and `!` exclusions). It SHALL carry `client/client.js`, host/CLI modules, preset skills, run templates, and `CHANGELOG.md`, and SHALL exclude case data (`runs/`, `runtime/`, `node_modules`, `.tgz`), `src/client/**` build inputs, and checkout-relative repo paths in shipped docs.
+`pnpm pack` SHALL emit one tarball matching `shippedFiles` (`packages/bizsim-pack/src/lib/pack-id.mjs`). The tarball SHALL carry built `lib/index.js`, `lib/client.js`, `lib/bsim-cli.js`, and `lib/types/**/*.d.ts` (never tracked in Git) plus tracked runtime assets, while excluding `src/**`, internal `scripts/bsim/`, `client/**`, `runs/`, and extra `lib/` chunks. Consumers SHALL verify `NodeNext` `.d.ts` resolution and export JSDoc.
 
 #### Scenario: Clean artifact matches single shipped-file owner and rejects residue
 
-- **WHEN** the pack is packed and audited against `shippedFiles` and `pnpm pack --dry-run --json`
-- **THEN** both file lists match exactly, required runtime/agent assets are present, and any `runs/` residue, `src/client/**` module, or repo-checkout path in a shipped doc fails the release check
+- **WHEN** `pnpm build:pack` and `pnpm pack` execute and the tarball is audited against `shippedFiles`, `git ls-files`, and the built-artifact allowlist
+- **THEN** static shipped files match tracked sources, built `lib/` entries match the allowlist without Git tracking or extra chunks, `src/**` build inputs and internal `scripts/bsim/` modules are excluded, `verify-node-next-types` and `verify-export-jsdoc` pass, and any `runs/` residue, `src/**` module, or repo-checkout path in a shipped doc fails verification
 
 ### Requirement: Profiles install and activate the release artifact cleanly
 
@@ -49,12 +49,12 @@ Installing the tarball into a clean or existing DSH `web` profile via `dsh plugi
 
 ### Requirement: Pack identity records behavior and assets separately as one tuple
 
-`packIdentity` SHALL compute deterministic `digest`, `behaviorDigest` (`package.json`, `cordis.patch.yml`, `client/`, `presets/`, `src/`, `scripts/`), and `assetsDigest` (`scaffold/`) strictly over `shippedFiles` (including dotfiles, excluding `src/client/**`). A case SHALL match the running pack only when the full tuple (`name`, `version`, selected digest, and `assetsDigest`) matches, unless explicitly accepted via `bsim accept-pack`.
+`packIdentity` SHALL compute deterministic `digest`, `behaviorDigest` (`package.json`, `cordis.patch.yml`, `lib/`, `presets/`, `scripts/`), and `assetsDigest` (`scaffold/`) strictly over `shippedFiles` (including dotfiles, excluding `src/**` and unshipped `scripts/bsim/` build inputs). A case SHALL match the running pack only when the full tuple (`name`, `version`, selected digest, and `assetsDigest`) matches, unless explicitly accepted via `bsim accept-pack`.
 
 #### Scenario: Behavior vs asset digests move independently and full tuple guards mismatch
 
-- **WHEN** `scaffold/` changes versus `presets/`/`src/` changes, or a case records a different `agent_pack.name` or `assetsDigest`
-- **THEN** `scaffold/` moves only `assetsDigest`/`digest`, `presets/` moves `behaviorDigest`/`digest`, excluded build inputs move nothing, and any tuple mismatch fails the pack gate until accepted
+- **WHEN** `scaffold/` changes versus `presets/`/`lib/`/`scripts/bsim/cli.mjs` changes, or unshipped `src/` files change without rebuilding `lib/`
+- **THEN** `scaffold/` moves only `assetsDigest`/`digest`, `presets/` or compiled `lib/` moves `behaviorDigest`/`digest`, unshipped build inputs move nothing until rebuilt, and any tuple mismatch fails the pack gate until accepted
 
 ### Requirement: Market index validates against the pinned host and matches the manifest
 

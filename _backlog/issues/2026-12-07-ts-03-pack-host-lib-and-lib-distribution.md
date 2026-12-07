@@ -100,4 +100,4 @@ type: Task
 
 ## 落地关联
 
-- change: `ts-03b-pack-lib-distribution-cutover` (proposed)
+- change: `ts-03b-pack-lib-distribution-cutover` (archived 2026-12-08)
