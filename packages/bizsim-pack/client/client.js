@@ -1296,16 +1296,15 @@ function onStoreData(fn) {
 	};
 }
 function projectionFingerprint(key) {
-	var cur = key && store[key];
-	var data = cur && cur.data;
+	var data = key && store[key] && store[key].data;
 	if (!data || data.code === "no-run" || !data.run) return "";
 	return [
 		data.run.path || "",
 		data.run.phase || "",
 		data.run.iteration != null ? String(data.run.iteration) : "",
 		data.run.updated_at || data.run.as_of || "",
-		data.readiness && data.readiness.state ? data.readiness.state : "",
-		data.ask && data.ask.hitl && data.ask.hitl.type ? data.ask.hitl.type : ""
+		data.readiness && data.readiness.state || "",
+		data.ask && data.ask.hitl && data.ask.hitl.type || ""
 	].join("|");
 }
 function getCachedProjection(sessionId) {

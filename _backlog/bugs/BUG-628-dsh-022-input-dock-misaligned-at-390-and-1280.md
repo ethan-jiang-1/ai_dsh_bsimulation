@@ -56,7 +56,7 @@ DSH `0.2.2` 在 `vendor/dsh/packages/client/ui-conversation/src/client/skeleton/
 diff --git a/packages/bizsim-pack/src/client/shell.mjs b/packages/bizsim-pack/src/client/shell.mjs
 --- a/packages/bizsim-pack/src/client/shell.mjs
 +++ b/packages/bizsim-pack/src/client/shell.mjs
-@@ -224,7 +224,7 @@ export var SHELL = {
+@@ -224,6 +224,6 @@ export var SHELL = {
        '.bsim-header-popover--start { left: 0; right: auto; }',
        '.bsim-popover-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary); padding: 2px 4px; }',
 -      '.bsim-dock { display: grid; gap: 6px; padding: 6px 10px; margin: 0 var(--dsh-composer-side-clearance, 0px) 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }',
@@ -64,7 +64,7 @@ diff --git a/packages/bizsim-pack/src/client/shell.mjs b/packages/bizsim-pack/sr
        ':where(:has(> .bsim-view), main:has(.bsim-view)) .bsim-dock { display: none; }',
        '.bsim-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }',
        '.bsim-dock-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }',
-@@ -252,8 +251,8 @@ export var SHELL = {
+@@ -252,8 +252,8 @@ export var SHELL = {
        '.bsim-hero-brand-badge { align-self: flex-start; margin-top: 2px; padding: 1px 7px 0; border: 0.5px solid var(--dsw-alias-interactive-bg-hover); border-radius: 999px; corner-shape: round; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-label-primary-bluish); font-family: var(--ds-font-family-code); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }',
        '.bsim-hero-brand-subtitle { text-align: center; text-wrap: balance; font-size: 13px; line-height: 1.5; font-weight: 400; color: var(--dsw-alias-label-secondary); max-width: 560px; }',
        '.bsim-dock-title--nowrap { flex-wrap: wrap; white-space: nowrap; }',

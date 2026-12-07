@@ -80,17 +80,9 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       return function () { dataHooks = dataHooks.filter(function (item) { return item !== fn; }); };
     }
     export function projectionFingerprint(key) {
-      var cur = key && store[key];
-      var data = cur && cur.data;
+      var data = key && store[key] && store[key].data;
       if (!data || data.code === 'no-run' || !data.run) return '';
-      return [
-        data.run.path || '',
-        data.run.phase || '',
-        data.run.iteration != null ? String(data.run.iteration) : '',
-        data.run.updated_at || data.run.as_of || '',
-        data.readiness && data.readiness.state ? data.readiness.state : '',
-        data.ask && data.ask.hitl && data.ask.hitl.type ? data.ask.hitl.type : '',
-      ].join('|');
+      return [data.run.path || '', data.run.phase || '', data.run.iteration != null ? String(data.run.iteration) : '', data.run.updated_at || data.run.as_of || '', (data.readiness && data.readiness.state) || '', (data.ask && data.ask.hitl && data.ask.hitl.type) || ''].join('|');
     }
     export function getCachedProjection(sessionId) {
       if (!sessionId) return null;
@@ -299,10 +291,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
           var nextFp = projectionFingerprint(cwd);
           if (!nextFp) return;
           if (!lastFp) { lastFp = nextFp; return; }
-          if (nextFp !== lastFp) {
-            lastFp = nextFp;
-            fetchProcess();
-          }
+          if (nextFp !== lastFp) { lastFp = nextFp; fetchProcess(); }
         });
         var focus = function () { fetchProcess(); };
         if (typeof window !== 'undefined') window.addEventListener('focus', focus);

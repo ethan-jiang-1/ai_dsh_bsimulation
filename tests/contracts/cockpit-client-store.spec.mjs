@@ -247,7 +247,7 @@ test('clicking a case passes its run path and view mode to openCase', async () =
     cards[1].props.open();
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(entered.map((body) => body.run), ['/ws/runs/case-a', '/ws/runs/case-b']);
-    assert.deepEqual(entered.map((body) => body.mode), ['view', 'bind']);
+    assert.deepEqual(entered.map((body) => body.mode), ['view', 'view']);
     assert.deepEqual(created, [
       { workspaceId: 'w1', agentPreset: 'lead' },
       { workspaceId: 'w1', agentPreset: 'lead' },

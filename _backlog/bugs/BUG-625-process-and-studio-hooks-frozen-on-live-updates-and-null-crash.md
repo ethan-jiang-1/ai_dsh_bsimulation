@@ -53,7 +53,7 @@ fix: fix-cockpit-live-reactivity-and-feedback
 diff --git a/packages/bizsim-pack/src/client/store.mjs b/packages/bizsim-pack/src/client/store.mjs
 --- a/packages/bizsim-pack/src/client/store.mjs
 +++ b/packages/bizsim-pack/src/client/store.mjs
-@@ -292,23 +279,11 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+@@ -284,20 +284,11 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
                });
              });
          };
@@ -64,10 +64,7 @@ diff --git a/packages/bizsim-pack/src/client/store.mjs b/packages/bizsim-pack/sr
 -          var nextFp = projectionFingerprint(cwd);
 -          if (!nextFp) return;
 -          if (!lastFp) { lastFp = nextFp; return; }
--          if (nextFp !== lastFp) {
--            lastFp = nextFp;
--            fetchProcess();
--          }
+-          if (nextFp !== lastFp) { lastFp = nextFp; fetchProcess(); }
 -        });
          var focus = function () { fetchProcess(); };
          if (typeof window !== 'undefined') window.addEventListener('focus', focus);
