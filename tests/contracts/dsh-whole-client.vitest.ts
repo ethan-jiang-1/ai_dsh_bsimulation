@@ -13,7 +13,7 @@ import {
 import { RemoteMock, ok, openStream } from '../../vendor/dsh/packages/test-support/remote-mock/src/index.ts';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { CASES_ID, KIND } from '../../packages/bizsim-pack/src/client/constants.mjs';
-import { setStrictPrimitivesCheck } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
+import { openCaseDocument, setStrictPrimitivesCheck } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
 import { BizSimHeroMark, openCockpitTab } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 import { resetSettings, saveSettingsDraft, updateSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
 import { resetStore, retainDecisionView } from '../../packages/bizsim-pack/src/client/store.mjs';
@@ -4143,6 +4143,87 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       await waitForCondition(() => openCaseCalls.length === 1, 2000, 'CaseDetailPane routes FINAL click via openCase/openWithDoc');
       expect(openDocCalls).toEqual([]);
       expect((openCaseCalls[0] as { opts?: { openDoc?: string } }).opts?.openDoc).toBe('deliverables/FINAL.md');
+
+      // DSH 0.2.2 show()-before-adopt() race: mounted.getSnapshot() exposes sessionId before adopt(),
+      // so initial openTab/openResource throws "no session surface is mounted". Bounded retries must
+      // emit zero console warnings while settling, yet still warn on unexpected errors (fault injection).
+      const prevWarn = console.warn;
+      const warnings: string[] = [];
+      console.warn = (...args: unknown[]) => {
+        warnings.push(args.map((a) => (a instanceof Error ? a.message : String(a))).join(' '));
+      };
+      try {
+        let adopted = false;
+        let tabAttempts = 0;
+        let resourceAttempts = 0;
+        const openedResources: string[] = [];
+        const raceSidebarRight = {
+          mounted: { getSnapshot: () => 'sess-race-022', subscribe: () => () => {} },
+          openTab: () => {
+            tabAttempts += 1;
+            if (!adopted) throw new Error('sidebarRight: no session surface is mounted');
+          },
+          openResource: (addr: string) => {
+            resourceAttempts += 1;
+            if (!adopted) throw new Error('sidebarRight: no session surface is mounted');
+            openedResources.push(addr);
+          },
+        };
+        const raceCtx = {
+          sessions: {
+            list: {
+              getSnapshot: () => ({
+                ids: ['sess-race-022'],
+                byId: {
+                  'sess-race-022': {
+                    id: 'sess-race-022',
+                    blank: false,
+                    cwd: '/ws',
+                    projections: { values: { workingDirectory: '/ws/runs/case-doc-nav', agentPreset: 'lead' } },
+                  },
+                },
+              }),
+              subscribe: () => () => {},
+            },
+          },
+          workspaces,
+          uiWorkspace: { openSession: () => {} },
+          sidebarRight: raceSidebarRight,
+        };
+        setTimeout(() => { adopted = true; }, 25);
+        await openCase(raceCtx as never, 'w1', '/ws/runs/case-doc-nav', {
+          view: true,
+          sessionId: 'sess-race-022',
+          openDoc: 'deliverables/FINAL.md',
+        });
+        await waitForCondition(() => openedResources.length === 1, 2000, 'adopted session surface opens document on retry');
+        expect(tabAttempts).toBeGreaterThanOrEqual(2);
+        // Even if tab was already marked auto-opened and openCaseDocument runs while unmounted, quietUnmounted suppresses transient noise.
+        adopted = false;
+        const preResAttempts = resourceAttempts;
+        setTimeout(() => { adopted = true; }, 25);
+        await openCase(raceCtx as never, 'w1', '/ws/runs/case-doc-nav', {
+          view: true,
+          sessionId: 'sess-race-022',
+          openDoc: 'basis/BASIS.md',
+        });
+        await waitForCondition(() => openedResources.length === 2, 2000, 'already-auto-opened session still opens second doc quietly after adopt');
+        expect(resourceAttempts).toBeGreaterThan(preResAttempts + 1);
+        expect(warnings.filter((w) => w.includes('openResource fallback'))).toEqual([]);
+
+        // Fault injection: non-race error and non-quiet call MUST still warn loudly and return false.
+        expect(openCaseDocument({
+          mounted: { getSnapshot: () => 'sess-race-022' },
+          openResource: () => { throw new Error('sidebarRight: no session surface is mounted'); },
+        }, 'sess-race-022', '/ws/runs/case-doc-nav', 'deliverables/FINAL.md', { quietUnmounted: false })).toBe(false);
+        expect(openCaseDocument({
+          mounted: { getSnapshot: () => 'sess-race-022' },
+          openResource: () => { throw new Error('resource rejected'); },
+        }, 'sess-race-022', '/ws/runs/case-doc-nav', 'deliverables/FINAL.md', { quietUnmounted: true })).toBe(false);
+        expect(warnings.filter((w) => w.includes('openResource fallback'))).toHaveLength(2);
+      } finally {
+        console.warn = prevWarn;
+      }
     } finally {
       root.unmount();
       mountEl.remove();

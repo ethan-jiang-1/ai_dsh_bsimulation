@@ -277,7 +277,7 @@ function sessionFileAddress(sessionId, filePath) {
 	var pathPart = String(filePath || "").replace(/\\/g, "/").replace(/^(?:\.\/)+/, "").split("/").map(encodeAddressSegment).join("/");
 	return "dsh-resource://file/session/" + encodeAddressSegment(String(sessionId || "")) + "/" + pathPart;
 }
-function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
+function openCaseDocument(sidebarRight, sessionId, runPath, relPath, options) {
 	if (!sidebarRight || typeof sidebarRight.openResource !== "function" || !sessionId || !runPath) return false;
 	var base = String(runPath).replace(/\/+$/, "");
 	var rel = String(relPath || "").replace(/^\/+/, "");
@@ -287,7 +287,7 @@ function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
 		sidebarRight.openResource(sessionFileAddress(sessionId, target), { preferNewPane: true });
 		return true;
 	} catch (err) {
-		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: openResource fallback", err);
+		if (!Boolean(options && options.quietUnmounted && err && typeof err.message === "string" && err.message.indexOf("no session surface is mounted") >= 0) && typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: openResource fallback", err);
 		return false;
 	}
 }
@@ -5037,7 +5037,7 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, openDoc) {
 			return;
 		}
 		var tabOk = hasAutoOpenedSession(sessionId) || tryAutoOpenCockpitTab(sidebarRight, sessionId);
-		var docOk = !openDoc || openCaseDocument(sidebarRight, sessionId, runPath, openDoc);
+		var docOk = !openDoc || tabOk && openCaseDocument(sidebarRight, sessionId, runPath, openDoc, { quietUnmounted: attemptIndex < AUTO_OPEN_DELAYS_MS.length });
 		if (tabOk && docOk) {
 			cleanup();
 			return;

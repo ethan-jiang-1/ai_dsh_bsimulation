@@ -69,7 +69,9 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, openDoc) {
       return;
     }
     var tabOk = hasAutoOpenedSession(sessionId) || tryAutoOpenCockpitTab(sidebarRight, sessionId);
-    var docOk = !openDoc || openCaseDocument(sidebarRight, sessionId, runPath, openDoc);
+    var docOk = !openDoc || (tabOk && openCaseDocument(sidebarRight, sessionId, runPath, openDoc, {
+      quietUnmounted: attemptIndex < AUTO_OPEN_DELAYS_MS.length,
+    }));
     if (tabOk && docOk) { cleanup(); return; }
     if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === 'function') {
       var delay = AUTO_OPEN_DELAYS_MS[attemptIndex++];

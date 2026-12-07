@@ -317,7 +317,7 @@ export function sessionFileAddress(sessionId, filePath) {
   return 'dsh-resource://file/session/' + encodeAddressSegment(String(sessionId || '')) + '/' + pathPart;
 }
 
-export function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
+export function openCaseDocument(sidebarRight, sessionId, runPath, relPath, options) {
   if (!sidebarRight || typeof sidebarRight.openResource !== 'function' || !sessionId || !runPath) return false;
   var base = String(runPath).replace(/\/+$/, '');
   var rel = String(relPath || '').replace(/^\/+/, '');
@@ -329,7 +329,11 @@ export function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
     sidebarRight.openResource(sessionFileAddress(sessionId, target), { preferNewPane: true });
     return true;
   } catch (err) {
-    if (typeof console !== 'undefined' && typeof console.warn === 'function') console.warn('bizsim: openResource fallback', err);
+    var isUnmountedRace = Boolean(options && options.quietUnmounted && err && typeof err.message === 'string'
+      && err.message.indexOf('no session surface is mounted') >= 0);
+    if (!isUnmountedRace && typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('bizsim: openResource fallback', err);
+    }
     return false;
   }
 }
