@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 type: Task
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:coverage-reviewer
+review_note: AC1: checks/mutants/run.ts + docs/reference/spec-trace.md + pnpm verify:fast --strict-warnings (27 gates). AC2: tools/README.md + probes/analyze/README.md + checks/gates/surface.ts (surface green). AC3: pnpm test 264 files/2531 cases + checks/test/run.ts single runner. AC4: checks/gates/language-discipline.ts + checks/quality/mjs-legacy-baseline.json (legacy empty; 3 permanent exceptions). AC5: pnpm lint 0 + pnpm dup 0 + pnpm typecheck PASS + verify-no-unknown-casts. AC6: pnpm verify --strict-warnings 29 gates + test:coverage host/client PASS + test:mutants 61/61 + test:client:whole 41 + test:page PASS; Tier B at openspec/changes/ts-04b-tools-probes-and-legacy-tests-closure/coverage-tier-b.md.
 ---
 
 # Issue: [4/4 · Phase 4] 存量维护脚本与 node:test 收敛至 tsx + Vitest 4、核销临时例外并闭环 Tier A 纪律
@@ -10,9 +14,9 @@ type: Task
 
 ### 总图定位与前置依赖（4 卡序列化推进 · 第 4/4 张 · Tier A 闭环卡）
 
-本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[跨仓对接与例外指南](../research/2026-12-07-typescript-alignment-with-vendor-dsh/cross-repo-adoption-and-exception-guide.md)、[BizSim 现状审计](../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），是 Tier A 全仓彻底对齐 `vendor/dsh` 工程纪律的**第 4 张终局收口卡**：
+本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[跨仓对接与例外指南](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/cross-repo-adoption-and-exception-guide.md)、[BizSim 现状审计](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），是 Tier A 全仓彻底对齐 `vendor/dsh` 工程纪律的**第 4 张终局收口卡**：
 
-- **硬前置依赖**：必须等待前 3 张卡全部已结归档——**Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](../_archive/issues/2026-12-07-ts-01-foundation-and-gates.md)、**Issue 2（2/4）** [2026-12-07-ts-02-client-tsx-and-domain-graph](../_archive/issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md)、**Issue 3（3/4）** [2026-12-07-ts-03-pack-host-lib-and-lib-distribution](2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md)（届时整个 `packages/bizsim-pack/` 已 100% 迁为 TS/TSX 并以 `<pack>/lib/**` 干净发布）。
+- **硬前置依赖**：必须等待前 3 张卡全部已结归档——**Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](2026-12-07-ts-01-foundation-and-gates.md)、**Issue 2（2/4）** [2026-12-07-ts-02-client-tsx-and-domain-graph](2026-12-07-ts-02-client-tsx-and-domain-graph.md)、**Issue 3（3/4）** [2026-12-07-ts-03-pack-host-lib-and-lib-distribution](2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md)（届时整个 `packages/bizsim-pack/` 已 100% 迁为 TS/TSX 并以 `<pack>/lib/**` 干净发布）。
 
 ### 核心问题（两项遗留临时例外 + 脚本/测试双轨与脚本层代码膨胀债）
 
@@ -104,4 +108,4 @@ type: Task
 ## 落地关联
 
 - change: `ts-04a-checks-and-contract-vitest-convergence` (archived 2026-12-08)
-- change: `ts-04b-tools-probes-and-legacy-tests-closure` (proposed)
+- change: `ts-04b-tools-probes-and-legacy-tests-closure` (archived 2026-12-09)
