@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const OXLINT_BIN = path.join(ROOT, 'node_modules/.bin/oxlint')
 const JSCPD_BIN = path.join(ROOT, 'node_modules/.bin/jscpd')
 
-void test('staged oxlint catches >140 char max-len and sonarjs violations while passing clean TS', () => {
+test('staged oxlint catches >140 char max-len and sonarjs violations while passing clean TS', { timeout: 120_000 }, () => {
   const tmpDir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'bsim-oxlint-staged-'))
   try {
     fs.copyFileSync(path.join(ROOT, '.oxlintrc.json'), path.join(tmpDir, '.oxlintrc.json'))
@@ -65,7 +65,7 @@ void test('staged oxlint catches >140 char max-len and sonarjs violations while 
   }
 })
 
-void test('type-aware oxlint catches floating promises on project-included TS files', () => {
+test('type-aware oxlint catches floating promises on project-included TS files', () => {
   const tmpDir = fs.mkdtempSync(path.join(ROOT, 'checks/verify/.oxlint-typeaware-probe-'))
   const probeFile = path.join(tmpDir, 'probe.ts')
   try {
@@ -84,7 +84,7 @@ void test('type-aware oxlint catches floating promises on project-included TS fi
   }
 })
 
-void test('jscpd catches >=6-line / >=60-token TS duplication and passes clean files', () => {
+test('jscpd catches >=6-line / >=60-token TS duplication and passes clean files', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-jscpd-neg-'))
   try {
     const block = [

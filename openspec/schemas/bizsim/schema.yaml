@@ -217,7 +217,7 @@ artifacts:
       suite that spawns the product, `*.entry.mjs` for a real
       browser/host/tarball entry, and `tests/checks/**/*.test.mjs` only for the
       repository policy tests. Name the red test and every regression asset in
-      this file with its suffix; `tests/checks/test/lane-ssot.test.mjs` fails
+      this file with its suffix; `tests/checks/test/lane-ssot.test.ts` fails
       if this schema, the template, and the policy disagree.
 
       End `tasks.md` with `## Delivery Record` (外部行为, 影响面, 验收面,

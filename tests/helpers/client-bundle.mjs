@@ -21,9 +21,52 @@ import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/br
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx';
 import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx';
 
+/**
+ * @typedef {Record<string, unknown> & {
+ *   onClick?: (...args: unknown[]) => unknown;
+ *   onChange?: (...args: unknown[]) => unknown;
+ *   onSubmit?: (...args: unknown[]) => unknown;
+ *   onOpen?: (...args: unknown[]) => unknown;
+ *   disabled?: boolean;
+ *   className?: string;
+ *   children?: unknown;
+ *   style?: Record<string, string | number>;
+ *   title?: string;
+ *   label?: string;
+ *   value?: string | number;
+ *   defaultValue?: string | number;
+ *   role?: string;
+ *   id?: string;
+ *   href?: string;
+ *   type?: string;
+ *   placeholder?: string;
+ *   width?: number | string;
+ *   height?: number | string;
+ *   embedded?: boolean;
+ *   readOnly?: boolean;
+ *   open?: boolean;
+ *   name?: string;
+ *   tabIndex?: number;
+ *   'aria-checked'?: boolean | string;
+ *   'aria-selected'?: boolean | string;
+ *   'aria-expanded'?: boolean | string;
+ *   'aria-label'?: string;
+ *   'aria-disabled'?: boolean | string;
+ *   'data-field'?: string;
+ *   'data-value'?: string;
+ *   'data-testid'?: string;
+ *   row?: Record<string, unknown>;
+ *   workspace?: Record<string, unknown>;
+ * }} TestProps
+ */
+/** @typedef {{ type?: string | ((props?: Record<string, unknown>) => unknown); tag?: string; props: TestProps; kids: TestNode[]; [k: string]: unknown }} TestNode */
+
 const React = ReactModule.default ?? ReactModule;
 
-/** The generated browser bundle every client contract suite reads as text. */
+/**
+ * The generated browser bundle every client contract suite reads as text.
+ * @type {string}
+ */
 export const BUNDLE = at('packages/bizsim-pack/lib/client.js');
 
 /** Real React reference (kept for bundle IIFE callers that pass `{ react }` stubs). */
@@ -32,7 +75,11 @@ export const elementReact = React;
 /** Real React reference (kept for callers transitioning off fake hookedReact stubs). */
 export const hookedReact = React;
 
-/** Build a `react/jsx-runtime` shim backed by the supplied `react` object (for bundle IIFE evaluation). */
+/**
+ * Build a `react/jsx-runtime` shim backed by the supplied `react` object (for bundle IIFE evaluation).
+ * @param {{ createElement?: typeof React.createElement; Fragment?: typeof React.Fragment }} [react]
+ * @returns {{ Fragment: typeof React.Fragment; jsx: (type: unknown, props?: Record<string, unknown>, key?: string | number) => unknown; jsxs: (type: unknown, props?: Record<string, unknown>, key?: string | number) => unknown }}
+ */
 export function jsxRuntimeFor(react = React) {
   const createEl = typeof react?.createElement === 'function' ? react.createElement : React.createElement;
   const Fragment = react?.Fragment ?? React.Fragment;
@@ -43,6 +90,10 @@ export function jsxRuntimeFor(react = React) {
   return Object.freeze({ Fragment, jsx, jsxs: jsx });
 }
 
+/**
+ * @param {unknown} node
+ * @returns {unknown[]}
+ */
 function rawChildren(node) {
   if (node === null || node === undefined || typeof node !== 'object') return [];
   if (Array.isArray(node.kids) && node.kids.length > 0) return node.kids;
@@ -55,6 +106,7 @@ function rawChildren(node) {
  * Configure host primitive bindings in the client module and return `{ apply, inject }`
  * alongside the refactored client modules that keyless contract suites exercise,
  * plus the generated bundle text for suites that assert on the shipped source.
+ * @param {{ primitives?: Record<string, unknown> | null; reset?: boolean; react?: unknown; assertReactId?: boolean }} [opts]
  */
 export function loadClientBundle({ primitives = null, reset = true } = {}) {
   const source = fs.readFileSync(BUNDLE, 'utf8');
@@ -96,6 +148,9 @@ export function loadClientBundle({ primitives = null, reset = true } = {}) {
  * Text of an element tree. The default matches the surface/client/settings
  * extractor (children only, no separator); the documents suite passes
  * `{ separator: ' ', props: true }` for its label/value/title shape.
+ * @param {unknown} node
+ * @param {{ separator?: string; props?: boolean }} [opts]
+ * @returns {string}
  */
 export function textOf(node, { separator = '', props = false } = {}) {
   if (node === null || node === undefined || typeof node === 'boolean') return '';

@@ -101,7 +101,7 @@ type: Task
 
 - change: `ts-03b-pack-lib-distribution-cutover` (archived 2026-12-08)
 - change: `ts-03a-pack-host-lib-and-cli-core` (archived 2026-12-08)
-- AC1: `packages/bizsim-pack/tsconfig.host.json` (`allowJs: false`) + `packages/bizsim-pack/src/{host,hitl,cockpit,lib}/` + `packages/bizsim-pack/scripts/bsim/` + `tests/contracts/dsh-host-contracts.spec.mjs` + `pnpm build:pack && pnpm typecheck`
+- AC1: `packages/bizsim-pack/tsconfig.host.json` (`allowJs: false`) + `packages/bizsim-pack/src/{host,hitl,cockpit,lib}/` + `packages/bizsim-pack/scripts/bsim/` + `tests/contracts/dsh-host-contracts.spec.ts` + `pnpm build:pack && pnpm typecheck`
 - AC2: `packages/bizsim-pack/src/index.ts` + `checks/gates/verify-plugin-entry-exports.ts` + `checks/gates/static-shapes.ts` + `pnpm verify --strict-warnings`
 - AC3: `packages/bizsim-pack/src/` + `packages/bizsim-pack/scripts/bsim/` + `pnpm lint && pnpm dup` + `checks/gates/complexity.ts`
 - AC4: `packages/bizsim-pack/scripts/bsim/cli.mjs` + `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` + `checks/gates/static-shapes.ts`

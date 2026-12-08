@@ -11,7 +11,7 @@
     "launcher-host-truth": {
       "label": "F2a: Launcher/setup/doctor/start host fact drift",
       "owner": "tools/dev/gui.sh + packages/bizsim-pack/scripts/bsim/commands/{setup,doctor,start}.ts",
-      "asset": "tests/checks/dev/gui-permission-mode.test.mjs + tests/cli/setup-boundaries.e2e.mjs + tests/cli/doctor-checks.e2e.mjs",
+      "asset": "tests/checks/dev/gui-permission-mode.test.ts + tests/cli/setup-boundaries.e2e.mjs + tests/cli/doctor-checks.e2e.mjs",
       "status": "covered"
     },
     "route-auth-and-binding": {
@@ -29,7 +29,7 @@
     "bilingual-numeric-strictness": {
       "label": "F4: Bilingual gate vocabulary, placeholders & numeric/unit strictness",
       "owner": "packages/bizsim-pack/src/lib/gates/* + src/lib/calc.ts + src/client/i18n/*",
-      "asset": "tests/lib/gates/bilingual-gates.spec.mjs + tests/contracts/cockpit-client.spec.mjs + tests/lib/gates/scenario.spec.mjs",
+      "asset": "tests/lib/gates/bilingual-gates.spec.mjs + tests/contracts/cockpit-client.spec.ts + tests/lib/gates/scenario.spec.mjs",
       "status": "seeded"
     },
     "per-segment-degradation": {
@@ -47,7 +47,7 @@
     "ui-async-lifecycle": {
       "label": "F7: Client Cordis dispose lifecycle, async guards & error masking",
       "owner": "packages/bizsim-pack/src/client/*",
-      "asset": "tests/contracts/cockpit-client.spec.mjs + tests/contracts/dsh-whole-client-*.vitest.ts",
+      "asset": "tests/contracts/cockpit-client.spec.ts + tests/contracts/dsh-whole-client-*.vitest.ts",
       "status": "covered"
     },
     "upgrade-migration-smoke": {

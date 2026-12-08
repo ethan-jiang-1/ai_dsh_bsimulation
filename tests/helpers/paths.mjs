@@ -4,14 +4,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-/** Repository root, independent of the process cwd (works under both Node and Vitest jsdom). */
+/**
+ * Repository root, independent of the process cwd (works under both Node and Vitest jsdom).
+ * @type {string}
+ */
 export const ROOT = process.env.BSIM_REPO_ROOT
   ? path.resolve(process.env.BSIM_REPO_ROOT)
   : typeof import.meta.dirname === 'string' && path.isAbsolute(import.meta.dirname)
     ? path.resolve(import.meta.dirname, '../..')
     : path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+/** @type {string} */
 export const BP = path.join(ROOT, 'tests/fixtures/bp/sample.md');
 
+/**
+ * Resolve path segments relative to repository root.
+ * @param {...string} parts
+ * @returns {string}
+ */
 export function at(...parts) {
   return path.join(ROOT, ...parts);
 }
@@ -19,12 +28,18 @@ export function at(...parts) {
 /**
  * A throwaway directory under the OS temp root. One helper, so a suite cannot
  * drift into its own prefix convention or forget to create the directory.
+ * @param {string} [prefix]
+ * @returns {string}
  */
 export function tempRoot(prefix = 'bsim-test-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-/** A temp root registered for cleanup after the suite. */
+/**
+ * A temp root registered for cleanup after the suite.
+ * @param {string} [prefix]
+ * @returns {string}
+ */
 export function tempDir(prefix = 'bsim-test-') {
   const dir = tempRoot(prefix);
   const registerCleanup = globalThis.__BSIM_REGISTER_CLEANUP__;
@@ -37,20 +52,33 @@ export function tempDir(prefix = 'bsim-test-') {
 }
 
 /**
- * Write a fixture file under `root`, creating parents, and return its absolute
- * path. The default empty body keeps a "touch this file" call short.
+ * Read a UTF-8 fixture file.
+ * @param {string} file
+ * @returns {string}
  */
 export function readText(file) {
   return fs.readFileSync(file, 'utf8');
 }
 
-/** Write an absolute file, creating parents; return the path. */
+/**
+ * Write an absolute file, creating parents; return the path.
+ * @param {string} file
+ * @param {string} [text]
+ * @returns {string}
+ */
 export function writeFile(file, text = '') {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text, 'utf8');
   return file;
 }
 
+/**
+ * Write a fixture file under `root`, creating parents; return its path.
+ * @param {string} root
+ * @param {string} rel
+ * @param {string} [text]
+ * @returns {string}
+ */
 export function write(root, rel, text = '') {
   const file = path.join(root, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -34,12 +34,12 @@ type: Task
 
 ## 当前情况
 
-- **截至 `2026-12-08 10:42` 实时进度（Phase 4A 加速收敛中，预计 1h 内全仓闭环）**：
+- **截至 `2026-12-08 11:55` 实时进度（Phase 4A · Wave 4A-1/2/3 已提交，剩 4A-4 收口）**：
   - **Phase 4A（`ts-04a-checks-and-contract-vitest-convergence`，进行中）**：
-    - **Wave 4A-1（`checks/` 迁 `.ts` + Vitest `--project node` 接线）**：已完成并全绿通过（`pnpm typecheck`、`pnpm lint` 0/0、`pnpm dup` 0 克隆、`baseline-guard`、`pnpm verify --strict-warnings` 29/29、`pnpm test:coverage` 263 file(s) / 2,520 case(s) + host 104 / client 43 基线全过），正在提交。
-    - **Wave 4A-2 + 4A-3（`tests/checks/` `78` + `tests/contracts/` `56` + `tests/lib/host/` `10` = `144` 份 -> Vitest 4 `.ts`）**：即将合并启动批转换与 4 路并行修型。
-    - **Wave 4A-4（全量 `61/61` 变异体提速 `--bail 1` + `pnpm test:page` + `pnpm test:entry` + 并行 subagent diff 审计 + 归档 `ts-04a`）**：待续。
-  - **Phase 4B（`ts-04b-tools-probes-and-legacy-tests-closure`，未开始）**：尚余 `tools/` `24 .mjs`（外加永久 `.sh`）、`probes/` `28 .mjs`、`snapshots/` `1 .mjs` 与剩余域 `140` 份 `tests/` 旧测试；测试树 `as unknown` 基线仍待收尾 `--prune` 核销，两项临时 `.mjs` 例外待在 4B 清零。
+    - **Wave 4A-1**：已提交 `68314a01`（`checks/` 61 `.mjs` -> 65 `.ts`，全量覆盖/门禁全绿）。
+    - **Wave 4A-2/4A-3**：`tests/checks/`（78）、`tests/contracts/`（57）、`tests/lib/host/`（10）共 144 份已迁 Vitest 4 `.ts`，`.mjs` 全部删除；`pnpm typecheck`、`pnpm lint` 0/0、`pnpm dup`、`baseline-guard`、`verify:fast` 27/27、`test:checks`（650 例）、`test:bilingual` 均绿；census 263 套件无丢失。
+    - **Wave 4A-4**：全量覆盖 + 独立审计 + 61/61 变异体 + 归档 `ts-04a` 待续。
+  - **Phase 4B（`ts-04b-tools-probes-and-legacy-tests-closure`，未开始）**：尚余 `tools/` 24、`probes/` 28、`snapshots/` 1 与 `tests/` 其余 140 份 `.mjs`；临时 `.mjs` 例外待 4B 清零。
 
 ## 未决问题
 

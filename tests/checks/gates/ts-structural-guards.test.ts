@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -33,7 +33,7 @@ import { assignLane, isSuiteFile, misdeclaration, suiteName } from '../../../che
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
-void test('verify-no-unknown-casts detects new unknown casts, rejects stale entries, and supports pruning', () => {
+test('verify-no-unknown-casts detects new unknown casts, rejects stale entries, and supports pruning', () => {
   const sample = [
     'const a = (1 as unknown) as string',
     'const b = <unknown>2',
@@ -71,7 +71,7 @@ void test('verify-no-unknown-casts detects new unknown casts, rejects stale entr
   }
 })
 
-void test('verify-plugin-entry-exports passes live repo, rejects extra exports/default, and allows Service/Error/types', () => {
+test('verify-plugin-entry-exports passes live repo, rejects extra exports/default, and allows Service/Error/types', () => {
   assert.equal(checkPluginEntryExports(ROOT).ok, true)
 
   const clean = [
@@ -103,7 +103,7 @@ void test('verify-plugin-entry-exports passes live repo, rejects extra exports/d
   assert.match(cannotExemptDefault.errors.join('\n'), new RegExp(`${PLUGIN_ENTRY_EXISTING_BASELINE}.*default export cannot be exempted`))
 })
 
-void test('verify-client-domain-graph blocks cross-domain imports, top-level reverses, cycles, and stale debt', () => {
+test('verify-client-domain-graph blocks cross-domain imports, top-level reverses, cycles, and stale debt', () => {
   assert.equal(checkClientDomainGraph(ROOT).ok, true)
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-client-graph-'))
@@ -164,7 +164,7 @@ void test('verify-client-domain-graph blocks cross-domain imports, top-level rev
   }
 })
 
-void test('baseline-guard supports .mjs -> .ts/.tsx rename continuity and blocks relaxation across renames', () => {
+test('baseline-guard supports .mjs -> .ts/.tsx rename continuity and blocks relaxation across renames', () => {
   type FileEntry = { maxUncovered: number; ignore?: { lines: number[]; reason: string; remove: string } }
   const serverFiles: Record<string, FileEntry> = { 'packages/bizsim-pack/src/lib/big.mjs': { maxUncovered: 20 } }
   const clientFiles: Record<string, FileEntry> = {
@@ -215,7 +215,7 @@ void test('baseline-guard supports .mjs -> .ts/.tsx rename continuity and blocks
   assert.match(errs, /big\.mjs::fn -> .*big\.ts::fn raised 44 -> 46/)
 })
 
-void test('lanes, product-files, complexity, document-only, hygiene, and static-shapes handle .ts/.tsx/.css files', () => {
+test('lanes, product-files, complexity, document-only, hygiene, and static-shapes handle .ts/.tsx/.css files', () => {
   assert.equal(isSuiteFile('a.spec.ts'), true)
   assert.equal(isSuiteFile('a.spec.tsx'), true)
   assert.equal(isSuiteFile('a.e2e.ts'), true)

@@ -61,7 +61,7 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 - **Seam**: `testing | gate`
 - **Rejected**: Pointing `docs/reference/spec-trace.md` `run-gates` rows or `checks/mutants/run.ts` suites at internal helper suites instead of public `runGate`/CLI seams; overlapping test suffixes (`.proc.test.mjs`, spawning subprocesses inside `.spec.mjs`); or letting `0`-test runs or skipped cases pass green.
 - **Why**: Internal helper tests stay green even when public CLI/gate wiring breaks; overlapping suffixes misclassify slow subprocess tests into fast unit lanes; silent skips mask dead suites.
-- **Instead**: Enforce non-overlapping lane suffixes (`.spec.mjs` in-process, `.e2e.mjs` subprocess, `.entry.mjs` real entry, `tests/checks/**/*.test.mjs` policy tests), `executed_tests > 0`, skip-is-red, and public-seam proof checks (`seamProofErrors`).
+- **Instead**: Enforce non-overlapping lane suffixes (`.spec.mjs` in-process, `.e2e.mjs` subprocess, `.entry.mjs` real entry, `tests/checks/**/*.test.ts` policy tests), `executed_tests > 0`, skip-is-red, and public-seam proof checks (`seamProofErrors`).
 - **Reopen when**: never: proof-seam and lane-grammar invariant (`CHARTER.md` §4, §11, `docs/engineering/testing.md`).
 - **Origin**: `2026-11-13-test-lane-grammar`, `2026-11-13-test-asset-naming`, `2026-11-14-closeout-proof-ratchet`, `2026-12-03-family-oracle-pilot` (Legacy: D127, D129, D133, D138)
 

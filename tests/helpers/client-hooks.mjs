@@ -4,7 +4,14 @@ import { loadClientBundle } from './client-bundle.mjs';
 const React = ReactModule.default ?? ReactModule;
 const ReactInternals = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
 
-/** Flatten React children (arrays, booleans, null/undefined) into a linear list. */
+/** @typedef {import('./client-bundle.mjs').TestNode} TestNode */
+/** @typedef {{ React: typeof React; render: <P = Record<string, unknown>>(Component: (props: P) => unknown, props?: P) => TestNode; dirty: () => boolean; clearDirty: () => void; dispose: () => void }} HooksRuntime */
+
+/**
+ * Flatten React children (arrays, booleans, null/undefined) into a linear list.
+ * @param {unknown} raw
+ * @returns {unknown[]}
+ */
 export function toChildArray(raw) {
   const out = [];
   const push = (item) => {
@@ -19,7 +26,11 @@ export function toChildArray(raw) {
   return out;
 }
 
-/** Read element children from either `.kids` or `.props.children` without double-counting. */
+/**
+ * Read element children from either `.kids` or `.props.children` without double-counting.
+ * @param {unknown} node
+ * @returns {unknown[]}
+ */
 export function childrenOf(node) {
   if (node === null || node === undefined || typeof node !== 'object') return [];
   if (Array.isArray(node)) return toChildArray(node);
@@ -27,7 +38,11 @@ export function childrenOf(node) {
   return toChildArray(node.props?.children);
 }
 
-/** Adapt React JSX elements `{ type, props }` so `.kids`, `.tag`, and `.props` coexist cleanly. */
+/**
+ * Adapt React JSX elements `{ type, props }` so `.kids`, `.tag`, and `.props` coexist cleanly.
+ * @param {unknown} node
+ * @returns {TestNode}
+ */
 export function normalizeTree(node) {
   if (node === null || node === undefined || typeof node === 'boolean') return node;
   if (typeof node === 'string' || typeof node === 'number') return node;
@@ -71,7 +86,13 @@ const INERT_DISPATCHER = {
   useDebugValue: () => {},
 };
 
-/** Install a temporary React 18 dispatcher on ReactCurrentDispatcher around `fn`. */
+/**
+ * Install a temporary React 18 dispatcher on ReactCurrentDispatcher around `fn`.
+ * @template T
+ * @param {Record<string, unknown>} dispatcher
+ * @param {() => T} fn
+ * @returns {T}
+ */
 export function withHookDispatcher(dispatcher, fn) {
   const holder = ReactInternals?.ReactCurrentDispatcher;
   if (!holder) return fn();
@@ -84,7 +105,12 @@ export function withHookDispatcher(dispatcher, fn) {
   }
 }
 
-/** Run `fn` with inert React hooks unless a stateful dispatcher is already active. */
+/**
+ * Run `fn` with inert React hooks unless a stateful dispatcher is already active.
+ * @template T
+ * @param {() => T} fn
+ * @returns {T}
+ */
 export function withInertHooks(fn) {
   const holder = ReactInternals?.ReactCurrentDispatcher;
   if (!holder || holder.current) return fn();
@@ -99,6 +125,8 @@ let nextHookIdSeq = 0;
  * components outside a full ReactDOM root and settle promise-driven updates.
  * Real rendering fidelity lives in `dsh-whole-client*.vitest.ts` and
  * `probes/e2e/dom-replay.mjs`.
+ * @param {{ onUseRef?: (index: number, ref: { current: unknown }) => void }} [opts]
+ * @returns {HooksRuntime}
  */
 export function hooksRuntime({ onUseRef } = {}) {
   const slotsByComponent = new Map();
@@ -249,6 +277,10 @@ export function hooksRuntime({ onUseRef } = {}) {
  * whole set while any state changed. `entries` is `[{ Component, props }]`; hook
  * state is kept per component, so a page and a composer entry can share a bundle
  * (and its store) without sharing their state slots.
+ * @param {HooksRuntime} runtime
+ * @param {Array<{ Component: (props: Record<string, unknown>) => unknown; props?: Record<string, unknown> }>} entries
+ * @param {{ steps?: number }} [opts]
+ * @returns {Promise<TestNode[]>}
  */
 export async function settleAll(runtime, entries, { steps = 16 } = {}) {
   let trees = entries.map(({ Component, props }) => runtime.render(Component, props));
@@ -261,18 +293,33 @@ export async function settleAll(runtime, entries, { steps = 16 } = {}) {
   return trees;
 }
 
-/** Render one component with `settleAll`. */
+/**
+ * Render one component with `settleAll`.
+ * @template P
+ * @param {HooksRuntime} runtime
+ * @param {(props: P) => unknown} Component
+ * @param {P} [props]
+ * @param {{ steps?: number }} [options]
+ * @returns {Promise<TestNode>}
+ */
 export async function settle(runtime, Component, props, options) {
   const [tree] = await settleAll(runtime, [{ Component, props }], options);
   return tree;
 }
 
-/** Evaluate the bundle with the shared loader and a caller-supplied React stub. */
+/**
+ * Evaluate the bundle with the shared loader and a caller-supplied React stub.
+ * @param {unknown} [React]
+ */
 export function loadBundle(React) {
   return loadClientBundle({ react: React, assertReactId: false }).exported;
 }
 
-/** A response stub for the bounded routes the settings store calls. */
+/**
+ * A response stub for the bounded routes the settings store calls.
+ * @param {{ settings: Record<string, unknown>; calls?: Array<{ url: string; method: string; body: unknown }> }} opts
+ * @returns {(url: unknown, options?: { method?: string; body?: string }) => Promise<{ ok: boolean; status: number; json: () => Promise<Record<string, unknown>> }>}
+ */
 export function stubFetch({ settings, calls = [] }) {
   return async function fetchStub(url, options = {}) {
     const method = options.method ?? 'GET';
@@ -302,6 +349,9 @@ export function stubFetch({ settings, calls = [] }) {
  *   parents (`remote`).
  * - `ctx.inject(deps, fn)` invokes `fn(childScope)` only when every dependency
  *   in `deps` is provided, granting `childScope` inject permission for `deps`.
+ * @param {Record<string, unknown>} baseCtx
+ * @param {{ declaredInject?: string[]; services?: Record<string, unknown>; associated?: Record<string, string[]> }} [opts]
+ * @returns {Record<string, unknown>}
  */
 export function guardCordisCtx(baseCtx, {
   declaredInject = [],

@@ -21,6 +21,12 @@ export const FINAL_SECTIONS = [
   'Open gaps',
 ];
 
+/**
+ * Write deliverables/FINAL.md in `runDir`.
+ * @param {string} runDir
+ * @param {{ sections?: string[] | null; body?: string }} [opts]
+ * @returns {void}
+ */
 export function writeFinal(runDir, { sections = null, body = 'The plan depends on seat pricing and cash.' } = {}) {
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']);
@@ -52,7 +58,11 @@ function setHeader(text, key, value) {
   return lines.join('\n');
 }
 
-/** Put the current iteration/digests into the evidence the gates inspect. */
+/**
+ * Put the current iteration/digests into the evidence the gates inspect.
+ * @param {string} runDir
+ * @returns {void}
+ */
 export function syncEvidenceHeaders(runDir) {
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   const iteration = String(state.iteration ?? 0);

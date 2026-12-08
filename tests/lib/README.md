@@ -46,7 +46,7 @@ lives in a lib group is still a library rule when the only public door is the
 command line.
 These suites spawn `bsim` (or a shell) instead of importing a module, so they are
 slower and they can fail for environment reasons. The list is checked against the
-source by `tests/contracts/doc-structure.spec.mjs`; a suite that starts spawning
+source by `tests/contracts/doc-structure.spec.ts`; a suite that starts spawning
 the CLI without appearing here fails the suite.
 
 - `run/adoption-guard`, `run/comparison-set`, `run/failure-rerun`,

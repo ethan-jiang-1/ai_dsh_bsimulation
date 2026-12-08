@@ -16,16 +16,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_VITEST = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../node_modules/.bin',
+  process.platform === 'win32' ? 'vitest.cmd' : 'vitest',
+);
 
 /** The two suites that own "every source module and requirement is mapped". */
 export const MAP_SUITES = [
-  'tests/contracts/doc-structure.spec.mjs',
-  'tests/contracts/spec-trace.spec.mjs',
+  'tests/contracts/doc-structure.spec.ts',
+  'tests/contracts/spec-trace.spec.ts',
 ];
 
 /** The exact command the guard runs; exported so a test can hold it still. */
-export function mapGuardPlan({ node = process.execPath, suites = MAP_SUITES } = {}) {
-  return { command: node, args: ['--test', ...suites], suites };
+export function mapGuardPlan({ vitest = DEFAULT_VITEST, suites = MAP_SUITES } = {}) {
+  return { command: vitest, args: ['run', '--config', 'vitest.config.ts', '--project', 'node', ...suites], suites };
 }
 
 /**
@@ -43,6 +50,7 @@ export function assertDocMapsGreen({ root, plan = mapGuardPlan(), run = spawnSyn
   const result = run(plan.command, plan.args, {
     cwd: root,
     encoding: 'utf8',
+    shell: process.platform === 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   if (result.status !== 0) {

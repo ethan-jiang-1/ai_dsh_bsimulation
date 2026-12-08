@@ -18,6 +18,9 @@ import { decide as decideCmd } from '../../../packages/bizsim-pack/scripts/bsim/
  * captured stdout/stderr, matching `isDirectEntry()` error handling (exit 2 +
  * `bsim: ...`). Runs the exact command parser, flag schema, and handler in ~2ms
  * without spawning a Node subprocess for every branch/error matrix cell.
+ * @param {string[]} argv
+ * @param {Record<string, string | undefined>} [envOverrides]
+ * @returns {Promise<{ status: number; stdout: string; stderr: string }>}
  */
 export async function runCliInProcess(argv, envOverrides = {}) {
   const prevEnv = {};
@@ -74,14 +77,23 @@ function cloneTemplate(templateRoot) {
   return path.join(freshRoot, 'project', 'runs', 'case-run');
 }
 
-/** Everything a `reviewed` advance needs: Basis, assessment row, scenarios. */
+/**
+ * Everything a `reviewed` advance needs: Basis, assessment row, scenarios.
+ * @param {string} runDir
+ * @returns {void}
+ */
 export function seedReviewed(runDir) {
   writeBasis(runDir);
   writeAssessment(runDir);
   writeScenarios(runDir);
 }
 
-/** Temp run bundle created through the real CLI `init` (optionally seeded). */
+/**
+ * Temp run bundle created through the real CLI `init` (optionally seeded).
+ * @param {'quick_review' | 'decision_review' | 'validation'} [type]
+ * @param {{ seed?: boolean }} [opts]
+ * @returns {string}
+ */
 export function initViaCli(type = 'quick_review', { seed = false } = {}) {
   const key = `init:${type}:${seed ? '1' : '0'}:${envCacheKey()}`;
   let templateRoot = templateCache.get(key);
@@ -103,6 +115,9 @@ export function initViaCli(type = 'quick_review', { seed = false } = {}) {
  * Build one real-CLI run bundle once per `(key, env)` inside the current test
  * process and return an isolated `fs.cpSync` clone on every call. Preserves
  * 100% real CLI artifacts without repeating multi-subprocess fixture setup.
+ * @param {string} key
+ * @param {() => string} buildRunDir
+ * @returns {string}
  */
 export function cachedCliTemplate(key, buildRunDir) {
   const cacheKey = `custom:${key}:${envCacheKey()}`;
@@ -166,6 +181,9 @@ function advanceTemplateInProcess(runDir, phases) {
  * Isolated reviewed run cloned from a single real-CLI `init` + `advance`
  * template per process. Preserves 100% real CLI artifacts while avoiding
  * repeating 6 child-process spawns inside every single test case.
+ * @param {'quick_review' | 'decision_review' | 'validation'} [type]
+ * @param {string[]} [phases]
+ * @returns {string}
  */
 export function reviewedViaCli(type = 'quick_review', phases = ['framed', 'basis', 'simulated', 'reviewed']) {
   return cachedCliTemplate(`reviewed:${type}:${phases.join(',')}`, () => {
@@ -177,6 +195,8 @@ export function reviewedViaCli(type = 'quick_review', phases = ['framed', 'basis
 /**
  * Isolated `decision_review` (or specified type) run advanced through real CLI
  * `simulated` → panel + passing PEV-A lane → `reviewed`, cached once per process.
+ * @param {'quick_review' | 'decision_review' | 'validation'} [type]
+ * @returns {string}
  */
 export function decisionReviewedViaCli(type = 'decision_review') {
   return cachedCliTemplate(`decision-reviewed:${type}`, () => {
@@ -189,7 +209,12 @@ export function decisionReviewedViaCli(type = 'decision_review') {
   });
 }
 
-/** Advance through the CLI, seeding the human decisions a happy path needs. */
+/**
+ * Advance through the CLI, seeding the human decisions a happy path needs.
+ * @param {string} runDir
+ * @param {string[]} phases
+ * @returns {string}
+ */
 export function advanceViaCli(runDir, phases) {
   for (const phase of phases) {
     if (phase === 'framed') confirmFrame(runDir);

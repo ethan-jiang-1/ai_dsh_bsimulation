@@ -5,7 +5,30 @@ import { hookedReact, loadClientBundle } from './client-bundle.mjs';
 import { childrenOf, hooksRuntime, normalizeTree, settle, withInertHooks } from './client-hooks.mjs';
 import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts';
 
-/** Flush the promise microtasks a fetch/response chain schedules. */
+/** @typedef {import('./client-bundle.mjs').TestNode} TestNode */
+/** @typedef {import('./client-hooks.mjs').HooksRuntime} HooksRuntime */
+/**
+ * @typedef {object} BootTypeDef
+ * @property {string} id
+ * @property {string} kind
+ * @property {(locale: string) => string} title
+ * @property {Array<{ title: () => string; description: () => string; icon: (props: { size: number }) => TestNode; [key: string]: unknown }>} guide
+ * @property {unknown} [key: string]
+ */
+/**
+ * @typedef {object} BootRegistration
+ * @property {string} name
+ * @property {string} [id]
+ * @property {string} [key]
+ * @property {() => string} [label]
+ * @property {(props?: Record<string, unknown>) => TestNode} component
+ * @property {unknown} [key: string]
+ */
+
+/**
+ * Flush the promise microtasks a fetch/response chain schedules.
+ * @returns {Promise<void>}
+ */
 export async function flushMicro() {
   for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
 }
@@ -13,6 +36,12 @@ export async function flushMicro() {
 export const PACKAGE = at('packages/bizsim-pack/package.json');
 export const BUNDLE = at('packages/bizsim-pack/lib/client.js');
 
+/**
+ * Find the first matching node in a rendered element tree.
+ * @param {unknown} node
+ * @param {(node: TestNode) => boolean} predicate
+ * @returns {TestNode | null}
+ */
 export function findNode(node, predicate) {
   if (node === null || node === undefined || typeof node !== 'object') return null;
   if (Array.isArray(node)) {
@@ -34,6 +63,8 @@ export function findNode(node, predicate) {
  * Expand function components into the element tree they return. TSX elements
  * store children under `props.children` and hooks inside child components run
  * under inert hook slots so pure tree assertions remain synchronous.
+ * @param {unknown} node
+ * @returns {TestNode}
  */
 export function expand(node) {
   const walk = (item) => {
@@ -53,13 +84,22 @@ export function expand(node) {
 
 export const loadBundle = () => loadClientBundle({ react: hookedReact }).exported;
 
+/**
+ * Boot the real client plugin against an in-memory DSH context.
+ * @param {string} [active]
+ */
 export function boot(active = 'zh') {
   const exported = loadBundle();
   const source = fs.readFileSync(BUNDLE, 'utf8');
+  /** @type {Array<{ id: string; kind: string; title: (locale: string) => string; guide: Array<{ title: () => string; description: () => string; icon: (props: { size: number }) => TestNode; [k: string]: unknown }>; [k: string]: unknown }>} */
   const types = [];
+  /** @type {Array<{ name: string; id?: string; key?: string; label?: () => string; component: (props?: Record<string, unknown>) => TestNode; [k: string]: unknown }>} */
   const registrations = [];
+  /** @type {Array<{ label?: unknown; dispose?: unknown }>} */
   const effects = [];
+  /** @type {string[]} */
   const cleaned = [];
+  /** @type {Record<string, Record<string, string>> | null} */
   let dictionaries = null;
   let locale = active;
   const ctx = {
@@ -107,6 +147,11 @@ export function boot(active = 'zh') {
   };
 }
 
+/**
+ * Concatenate text children across an element tree separated by spaces.
+ * @param {unknown} node
+ * @returns {string}
+ */
 export function flatText(node) {
   if (node === null || node === undefined || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
@@ -114,6 +159,12 @@ export function flatText(node) {
   return childrenOf(node).map(flatText).join(' ');
 }
 
+/**
+ * Find the first matching element node in an element tree.
+ * @param {unknown} node
+ * @param {(node: TestNode) => boolean} predicate
+ * @returns {TestNode | null}
+ */
 export function findElement(node, predicate) {
   if (!node || typeof node !== 'object') return null;
   if (Array.isArray(node)) {
@@ -131,11 +182,17 @@ export function findElement(node, predicate) {
   return null;
 }
 
+/**
+ * Boot the client harness with a stateful hooks runtime.
+ * @param {{ items?: unknown[]; byId?: Record<string, unknown>; create?: ((options: unknown) => Promise<string>) | null }} [opts]
+ */
 export function clientHarness({ items = [], byId = {}, create = null } = {}) {
   resetStore();
   const runtime = hooksRuntime();
   const { exported } = loadClientBundle({ react: runtime.React });
+  /** @type {Array<{ name: string; id?: string; key?: string; label?: () => string; component: (props?: Record<string, unknown>) => TestNode; [k: string]: unknown }>} */
   const registrations = [];
+  /** @type {{ created: unknown[]; opened: string[] }} */
   const calls = { created: [], opened: [] };
   const ctx = {
     effect: (fn) => fn(),
@@ -167,6 +224,13 @@ export function clientHarness({ items = [], byId = {}, create = null } = {}) {
   return { runtime, exported, registrations, calls };
 }
 
+/**
+ * Mount a registered tab from a client harness and settle state updates.
+ * @param {{ runtime: HooksRuntime; registrations: Array<{ key?: string; component: (props?: Record<string, unknown>) => TestNode }> }} harness
+ * @param {string} key
+ * @param {Record<string, unknown>} [props]
+ * @returns {Promise<TestNode>}
+ */
 export function mountTab(harness, key, props) {
   const registration = harness.registrations.find((entry) => entry.key === key);
   assert.ok(registration, `tab ${key} is not registered`);
@@ -191,6 +255,12 @@ export function mountTab(harness, key, props) {
   return settle(harness.runtime, element.type, element.props);
 }
 
+/**
+ * Collect rendered case-card nodes from a tree.
+ * @param {unknown} node
+ * @param {TestNode[]} [out]
+ * @returns {TestNode[]}
+ */
 export function cardNodes(node, out = []) {
   if (!node || typeof node !== 'object') return out;
   if (Array.isArray(node)) { node.forEach((child) => cardNodes(child, out)); return out; }
@@ -204,6 +274,10 @@ export const CASE_ROWS = [
   { path: '/ws/runs/case-b', isRun: true, slug: 'case-b', question: 'Q2', phase: 'reviewed', ready: 'ready', session: 'linked', sessionId: 'session-x', pending: null, updatedAt: '2026-11-13T00:00:00.000Z', error: null },
 ];
 
+/**
+ * Fake fetch handler returning canonical `CASE_ROWS` for `bizsim/cases`.
+ * @returns {(url: unknown) => Promise<{ ok: boolean; status: number; json: () => Promise<Record<string, unknown>> }>}
+ */
 export function casesFetch() {
   return async (url) => {
     if (String(url) === 'bizsim/cases') {
@@ -213,7 +287,10 @@ export function casesFetch() {
   };
 }
 
-/** A client context that only registers the slots the Decision view needs. */
+/**
+ * A client context that only registers the slots the Decision view needs.
+ * @param {Array<Record<string, unknown>>} registrations
+ */
 export function decisionContext(registrations) {
   return {
     effect: (fn) => fn(),

@@ -40,5 +40,5 @@ Dependency direction: `env`, `basis`, `assessment`, `panel`, `candidate`,
 
 Use `tempDir()`, `readText()`, and `writeFile()` from `paths.mjs`; do not define a local copy. A
 suite that needs a *miniature repository* should name its builder for what it
-builds (`fixtureRepo()`, as `tests/checks/backlog/backlog-new.test.mjs` does), not
+builds (`fixtureRepo()`, as `tests/checks/backlog/backlog-new.test.ts` does), not
 `tempRoot()`, so the shared helper and the local one cannot be confused.

@@ -52,7 +52,7 @@ Every suite declares its lane by suffix; the table lives in
 | `*.spec.mjs` | spec | `pnpm test:spec` | in-process; no child process |
 | `*.e2e.mjs` | e2e | `pnpm test:e2e` | spawn the product or a script |
 | `*.entry.mjs` | entry | `pnpm test:entry` | real browser, host, or tarball |
-| `tests/checks/**/*.test.mjs` | checks | `pnpm test:checks` | exercise the repository gates and maintenance tools |
+| `tests/checks/**/*.test.ts` | checks | `pnpm test:checks` | exercise the repository gates and maintenance tools |
 
 The cheapest lane that can falsify the claim wins. A spec suite that starts
 spawning is a misdeclaration: the runner refuses to run it — rename the file to
@@ -75,13 +75,13 @@ set of files, not a mandate to read every test.
 | trace and session log | `lib/evidence/` |
 | recorded-turn baseline | `evidence/recorded-turn.spec.mjs` |
 | pack, publish, FINAL readiness | `lib/delivery/` |
-| cockpit | `lib/cockpit/`, `contracts/cockpit-*.spec.mjs` |
+| cockpit | `lib/cockpit/`, `contracts/cockpit-*.spec.ts` |
 | bilingual UI / locale regression | `pnpm test:bilingual` (locale metadata vs dictionaries, tab/form copy, presets/reference, pack, init language) |
 | CLI surface and lifecycle | `cli/surface.e2e.mjs`, `cli/lifecycle.e2e.mjs`, `cli/runs.e2e.mjs` |
 | setup, doctor, clean | `cli/setup.e2e.mjs`, `cli/setup-data.e2e.mjs`, `installation/setup-doctor-boundaries.e2e.mjs` |
-| policy tests (gates, tools, analyzers) | `tests/checks/**/*.test.mjs`, grouped by family |
+| policy tests (gates, tools, analyzers) | `tests/checks/**/*.test.ts`, grouped by family |
 | install and release artifact | `installation/` (install logic) and `entry/` (real tarball); the real install gate is `pack-install` |
-| docs / specs / traceability | `contracts/doc-*.spec.mjs`, `contracts/spec-trace.spec.mjs`, `contracts/module-surface.spec.mjs` |
+| docs / specs / traceability | `contracts/doc-*.spec.ts`, `contracts/spec-trace.spec.ts`, `contracts/module-surface.spec.ts` |
 
 Run:
 
@@ -110,7 +110,7 @@ runs `verify` + `test:coverage` + `test:coverage:client` + `test:mutants` + `dom
 
 **Hermetic home.** `pnpm test` (and `test:coverage` / `test:bilingual`) preloads
 `checks/test/preload.ts`, so every test file gets its own empty temp `DSH_HOME`
-marked by `BSIM_TEST_HOME`; `tests/checks/test/test-home.test.mjs` fails when a test
+marked by `BSIM_TEST_HOME`; `tests/checks/test/test-home.test.ts` fails when a test
 process sees the developer's global `~/.dsh`. A test that needs session logs
 passes a home explicitly with `withHome` — never the developer's home. Running
 `node --test` directly with `DSH_HOME=~/.dsh` is refused on purpose; use an
@@ -127,7 +127,7 @@ move, or case change run `pnpm test:census`, then commit the JSON with the suite
 A new suite must also declare a lane. `checks/test/run.ts` discovers
 `tests/**` and assigns each file by suffix (or by `tests/checks/`); a file that
 matches no lane, or a unit-lane file that spawns, fails before the run.
-`tests/checks/test/suite-discovery.test.mjs` holds the pure grammar and the live
+`tests/checks/test/suite-discovery.test.ts` holds the pure grammar and the live
 tree check, so a suite written, reviewed, and never run is caught.
 
 **What the floor measures, and what it does not.** `pnpm test:coverage` scopes
@@ -144,11 +144,11 @@ inconsistently (with a reason and a removal condition); the rest of the count
 still applies. The corrupt-zstd test in `lib/evidence/trace.spec.mjs` covers the
 other side of that flake by executing the catch instead of ignoring it. Repo tooling (`checks/`, `probes/`) is measured by its own tests, not
 by this floor. The client contracts are pinned by
-`tests/contracts/client-modules.spec.mjs`, the cockpit document tests, and the
+`tests/contracts/client-modules.spec.ts`, the cockpit document tests, and the
 real-browser entry.
 Keep the `--test-coverage-include` scope in place; without it the same run counts
 the test corpus and reports a comfortable number that means nothing
-(`tests/checks/test/coverage-scope.test.mjs` fails if the scope is dropped).
+(`tests/checks/test/coverage-scope.test.ts` fails if the scope is dropped).
 
 Branch coverage is the binding constraint: the reported branch number sits a
 fraction of a point above the floor declared in `checks/quality/coverage-baseline.json`, so a change that
@@ -158,7 +158,7 @@ is restated here — `pnpm test:coverage` prints both.
 The per-group map for `lib/`: [tests/lib/README.md](lib/README.md).
 
 Which test proves which requirement: [docs/reference/spec-trace.md](../docs/reference/spec-trace.md)
-(kept 1:1 with `openspec/specs/` by `contracts/spec-trace.spec.mjs`). Recorded-session
+(kept 1:1 with `openspec/specs/` by `contracts/spec-trace.spec.ts`). Recorded-session
 replay input lives at [snapshots/session](../snapshots/session/); the synthetic
 reader fixture under `fixtures/session/` is not replay input.
 

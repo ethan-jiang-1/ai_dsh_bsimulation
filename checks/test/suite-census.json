@@ -1,131 +1,131 @@
 {
   "schema": 2,
   "suites": {
-    "tests/checks/analyze/archive-audit.test.mjs": {
+    "tests/checks/analyze/archive-audit.test.ts": {
       "lane": "checks",
       "tests": 6
     },
-    "tests/checks/analyze/backlog-audit.test.mjs": {
+    "tests/checks/analyze/backlog-audit.test.ts": {
       "lane": "checks",
       "tests": 3
     },
-    "tests/checks/analyze/dev-incident.test.mjs": {
+    "tests/checks/analyze/dev-incident.test.ts": {
       "lane": "checks",
       "tests": 4
     },
-    "tests/checks/analyze/escape-rate.test.mjs": {
+    "tests/checks/analyze/escape-rate.test.ts": {
       "lane": "checks",
       "tests": 4
     },
-    "tests/checks/analyze/run-audit.test.mjs": {
+    "tests/checks/analyze/run-audit.test.ts": {
       "lane": "checks",
       "tests": 1
     },
-    "tests/checks/analyze/surface-audit.test.mjs": {
+    "tests/checks/analyze/surface-audit.test.ts": {
       "lane": "checks",
       "tests": 3
     },
-    "tests/checks/backlog/backlog-card.test.mjs": {
+    "tests/checks/backlog/backlog-card.test.ts": {
       "lane": "checks",
       "tests": 8
     },
-    "tests/checks/backlog/backlog-move.test.mjs": {
+    "tests/checks/backlog/backlog-move.test.ts": {
       "lane": "checks",
       "tests": 11
     },
-    "tests/checks/backlog/backlog-new.test.mjs": {
+    "tests/checks/backlog/backlog-new.test.ts": {
       "lane": "checks",
       "tests": 7
     },
-    "tests/checks/backlog/prove-red.test.mjs": {
+    "tests/checks/backlog/prove-red.test.ts": {
       "lane": "checks",
       "tests": 6
     },
-    "tests/checks/dev/dev-headless.test.mjs": {
+    "tests/checks/dev/dev-headless.test.ts": {
       "lane": "checks",
       "tests": 4
     },
-    "tests/checks/dev/dev-instance.test.mjs": {
+    "tests/checks/dev/dev-instance.test.ts": {
       "lane": "checks",
       "tests": 6
     },
-    "tests/checks/dev/fresh-start.test.mjs": {
+    "tests/checks/dev/fresh-start.test.ts": {
       "lane": "checks",
       "tests": 18
     },
-    "tests/checks/dev/gui-permission-mode.test.mjs": {
+    "tests/checks/dev/gui-permission-mode.test.ts": {
       "lane": "checks",
       "tests": 12
     },
-    "tests/checks/dev/run-silent.test.mjs": {
+    "tests/checks/dev/run-silent.test.ts": {
       "lane": "checks",
       "tests": 4
     },
-    "tests/checks/dev/runtime-clean.test.mjs": {
+    "tests/checks/dev/runtime-clean.test.ts": {
       "lane": "checks",
       "tests": 3
     },
-    "tests/checks/e2e/cdp-harness.test.mjs": {
+    "tests/checks/e2e/cdp-harness.test.ts": {
       "lane": "checks",
       "tests": 12
     },
-    "tests/checks/e2e/dom-replay-geometry.test.mjs": {
+    "tests/checks/e2e/dom-replay-geometry.test.ts": {
       "lane": "checks",
       "tests": 28
     },
-    "tests/checks/e2e/e2e-preflight.test.mjs": {
+    "tests/checks/e2e/e2e-preflight.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/e2e/inspector-dump.test.mjs": {
+    "tests/checks/e2e/inspector-dump.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/e2e/page-fixture.test.mjs": {
+    "tests/checks/e2e/page-fixture.test.ts": {
       "lane": "checks",
       "tests": 2
     },
-    "tests/checks/e2e/probe-report.test.mjs": {
+    "tests/checks/e2e/probe-report.test.ts": {
       "lane": "checks",
       "tests": 9
     },
-    "tests/checks/e2e/probes-ia.test.mjs": {
+    "tests/checks/e2e/probes-ia.test.ts": {
       "lane": "checks",
       "tests": 4
     },
-    "tests/checks/eval/eval-oracle.test.mjs": {
+    "tests/checks/eval/eval-oracle.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/eval/eval-runner.test.mjs": {
+    "tests/checks/eval/eval-runner.test.ts": {
       "lane": "checks",
       "tests": 4
     },
-    "tests/checks/eval/eval-self-check.test.mjs": {
+    "tests/checks/eval/eval-self-check.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/eval/eval-stats.test.mjs": {
+    "tests/checks/eval/eval-stats.test.ts": {
       "lane": "checks",
       "tests": 4
     },
-    "tests/checks/gates/baseline-guard.test.mjs": {
+    "tests/checks/gates/baseline-guard.test.ts": {
       "lane": "checks",
       "tests": 8
     },
-    "tests/checks/gates/complexity.test.mjs": {
+    "tests/checks/gates/complexity.test.ts": {
       "lane": "checks",
       "tests": 6
     },
-    "tests/checks/gates/dependency-direction.test.mjs": {
+    "tests/checks/gates/dependency-direction.test.ts": {
       "lane": "checks",
-      "tests": 5
+      "tests": 6
     },
-    "tests/checks/gates/document-only.test.mjs": {
+    "tests/checks/gates/document-only.test.ts": {
       "lane": "checks",
       "tests": 22
     },
-    "tests/checks/gates/framework.test.mjs": {
+    "tests/checks/gates/framework.test.ts": {
       "lane": "checks",
       "tests": 13
     },
@@ -137,39 +137,39 @@
       "lane": "checks",
       "tests": 3
     },
-    "tests/checks/gates/openspec-flow.test.mjs": {
+    "tests/checks/gates/openspec-flow.test.ts": {
       "lane": "checks",
       "tests": 74
     },
-    "tests/checks/gates/readme-limitations.test.mjs": {
+    "tests/checks/gates/readme-limitations.test.ts": {
       "lane": "checks",
       "tests": 10
     },
-    "tests/checks/gates/rejected.test.mjs": {
+    "tests/checks/gates/rejected.test.ts": {
       "lane": "checks",
       "tests": 19
     },
-    "tests/checks/gates/repo-gates.test.mjs": {
+    "tests/checks/gates/repo-gates.test.ts": {
       "lane": "checks",
       "tests": 51
     },
-    "tests/checks/gates/research-shape.test.mjs": {
+    "tests/checks/gates/research-shape.test.ts": {
       "lane": "checks",
       "tests": 16
     },
-    "tests/checks/gates/schema-gate.test.mjs": {
+    "tests/checks/gates/schema-gate.test.ts": {
       "lane": "checks",
       "tests": 2
     },
-    "tests/checks/gates/static-shapes.test.mjs": {
+    "tests/checks/gates/static-shapes.test.ts": {
       "lane": "checks",
       "tests": 11
     },
-    "tests/checks/gates/surface.test.mjs": {
+    "tests/checks/gates/surface.test.ts": {
       "lane": "checks",
-      "tests": 54
+      "tests": 55
     },
-    "tests/checks/gates/terms.test.mjs": {
+    "tests/checks/gates/terms.test.ts": {
       "lane": "checks",
       "tests": 12
     },
@@ -185,131 +185,131 @@
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/openspec/archive-change.test.mjs": {
+    "tests/checks/openspec/archive-change.test.ts": {
       "lane": "checks",
       "tests": 13
     },
-    "tests/checks/openspec/archive-index.test.mjs": {
+    "tests/checks/openspec/archive-index.test.ts": {
       "lane": "checks",
       "tests": 6
     },
-    "tests/checks/openspec/map-guard.test.mjs": {
+    "tests/checks/openspec/map-guard.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/openspec/new-change.test.mjs": {
+    "tests/checks/openspec/new-change.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/openspec/openspec-config.test.mjs": {
+    "tests/checks/openspec/openspec-config.test.ts": {
       "lane": "checks",
       "tests": 9
     },
-    "tests/checks/openspec/rejected-workflow.test.mjs": {
+    "tests/checks/openspec/rejected-workflow.test.ts": {
       "lane": "checks",
       "tests": 11
     },
-    "tests/checks/openspec/status-audit.test.mjs": {
+    "tests/checks/openspec/status-audit.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/quality/coverage-gate.test.mjs": {
+    "tests/checks/quality/coverage-gate.test.ts": {
       "lane": "checks",
       "tests": 16
     },
-    "tests/checks/quality/mutants.test.mjs": {
+    "tests/checks/quality/mutants.test.ts": {
       "lane": "checks",
       "tests": 8
     },
-    "tests/checks/release/artifact-clean.test.mjs": {
+    "tests/checks/release/artifact-clean.test.ts": {
       "lane": "checks",
       "tests": 7
     },
-    "tests/checks/release/artifact-manifest.test.mjs": {
+    "tests/checks/release/artifact-manifest.test.ts": {
       "lane": "checks",
       "tests": 8
     },
-    "tests/checks/release/boot-page.test.mjs": {
+    "tests/checks/release/boot-page.test.ts": {
       "lane": "checks",
       "tests": 3
     },
-    "tests/checks/release/dist-cleanup.test.mjs": {
+    "tests/checks/release/dist-cleanup.test.ts": {
       "lane": "checks",
       "tests": 2
     },
-    "tests/checks/release/dist-refresh.test.mjs": {
+    "tests/checks/release/dist-refresh.test.ts": {
       "lane": "checks",
       "tests": 3
     },
-    "tests/checks/release/export-dist.test.mjs": {
+    "tests/checks/release/export-dist.test.ts": {
       "lane": "checks",
       "tests": 3
     },
-    "tests/checks/release/handoff.test.mjs": {
+    "tests/checks/release/handoff.test.ts": {
       "lane": "checks",
       "tests": 10
     },
-    "tests/checks/release/install-literals.test.mjs": {
+    "tests/checks/release/install-literals.test.ts": {
       "lane": "checks",
       "tests": 11
     },
-    "tests/checks/release/manual-facts.test.mjs": {
+    "tests/checks/release/manual-facts.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/release/market-index.test.mjs": {
+    "tests/checks/release/market-index.test.ts": {
       "lane": "checks",
       "tests": 7
     },
-    "tests/checks/release/release-artifact.test.mjs": {
+    "tests/checks/release/release-artifact.test.ts": {
       "lane": "checks",
       "tests": 3
     },
-    "tests/checks/release/tag-archive.test.mjs": {
+    "tests/checks/release/tag-archive.test.ts": {
       "lane": "checks",
       "tests": 2
     },
-    "tests/checks/release/tag-artifact.test.mjs": {
+    "tests/checks/release/tag-artifact.test.ts": {
       "lane": "checks",
       "tests": 6
     },
-    "tests/checks/release/tag-manifest.test.mjs": {
+    "tests/checks/release/tag-manifest.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/test/coverage-scope.test.mjs": {
+    "tests/checks/test/coverage-scope.test.ts": {
       "lane": "checks",
       "tests": 9
     },
-    "tests/checks/test/executed-guard.test.mjs": {
+    "tests/checks/test/executed-guard.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/test/lane-ssot.test.mjs": {
+    "tests/checks/test/lane-ssot.test.ts": {
       "lane": "checks",
-      "tests": 8
+      "tests": 10
     },
-    "tests/checks/test/portable-paths.test.mjs": {
+    "tests/checks/test/portable-paths.test.ts": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/test/suite-discovery.test.mjs": {
+    "tests/checks/test/suite-discovery.test.ts": {
       "lane": "checks",
       "tests": 17
     },
-    "tests/checks/test/test-home.test.mjs": {
+    "tests/checks/test/test-home.test.ts": {
       "lane": "checks",
       "tests": 2
     },
-    "tests/checks/verify/local-gates.test.mjs": {
+    "tests/checks/verify/local-gates.test.ts": {
       "lane": "checks",
       "tests": 1
     },
-    "tests/checks/verify/report-retention.test.mjs": {
+    "tests/checks/verify/report-retention.test.ts": {
       "lane": "checks",
       "tests": 1
     },
-    "tests/checks/verify/verify-entry.test.mjs": {
+    "tests/checks/verify/verify-entry.test.ts": {
       "lane": "checks",
       "tests": 5
     },
@@ -441,115 +441,115 @@
       "lane": "spec",
       "tests": 13
     },
-    "tests/contracts/agent-preset-default.spec.mjs": {
+    "tests/contracts/agent-preset-default.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
-    "tests/contracts/archive-authority.spec.mjs": {
+    "tests/contracts/archive-authority.spec.ts": {
       "lane": "spec",
       "tests": 2
     },
-    "tests/contracts/authority.spec.mjs": {
+    "tests/contracts/authority.spec.ts": {
       "lane": "spec",
       "tests": 5
     },
-    "tests/contracts/capability-guide.spec.mjs": {
+    "tests/contracts/capability-guide.spec.ts": {
       "lane": "spec",
       "tests": 5
     },
-    "tests/contracts/carrier-consistency.spec.mjs": {
+    "tests/contracts/carrier-consistency.spec.ts": {
       "lane": "spec",
       "tests": 11
     },
-    "tests/contracts/checks-layout.spec.mjs": {
+    "tests/contracts/checks-layout.spec.ts": {
       "lane": "spec",
       "tests": 5
     },
-    "tests/contracts/client-harness.spec.mjs": {
+    "tests/contracts/client-harness.spec.ts": {
       "lane": "spec",
       "tests": 2
     },
-    "tests/contracts/client-modules.spec.mjs": {
+    "tests/contracts/client-modules.spec.ts": {
       "lane": "spec",
       "tests": 6
     },
-    "tests/contracts/client-route-resolution.spec.mjs": {
+    "tests/contracts/client-route-resolution.spec.ts": {
       "lane": "spec",
       "tests": 9
     },
-    "tests/contracts/cockpit-async-interleaving.spec.mjs": {
+    "tests/contracts/cockpit-async-interleaving.spec.ts": {
       "lane": "spec",
       "tests": 10
     },
-    "tests/contracts/cockpit-cases-client.spec.mjs": {
+    "tests/contracts/cockpit-cases-client.spec.ts": {
       "lane": "spec",
       "tests": 30
     },
-    "tests/contracts/cockpit-charts-whatif.spec.mjs": {
+    "tests/contracts/cockpit-charts-whatif.spec.ts": {
       "lane": "spec",
       "tests": 16
     },
-    "tests/contracts/cockpit-client-interactions.spec.mjs": {
+    "tests/contracts/cockpit-client-interactions.spec.ts": {
       "lane": "spec",
       "tests": 11
     },
-    "tests/contracts/cockpit-client-store.spec.mjs": {
+    "tests/contracts/cockpit-client-store.spec.ts": {
       "lane": "spec",
       "tests": 18
     },
-    "tests/contracts/cockpit-client-surfaces.spec.mjs": {
+    "tests/contracts/cockpit-client-surfaces.spec.ts": {
       "lane": "spec",
       "tests": 22
     },
-    "tests/contracts/cockpit-client.spec.mjs": {
+    "tests/contracts/cockpit-client.spec.ts": {
       "lane": "spec",
-      "tests": 44
+      "tests": 43
     },
-    "tests/contracts/cockpit-documents.spec.mjs": {
+    "tests/contracts/cockpit-documents.spec.ts": {
       "lane": "spec",
       "tests": 28
     },
-    "tests/contracts/cockpit-expert-onboarding.spec.mjs": {
+    "tests/contracts/cockpit-expert-onboarding.spec.ts": {
       "lane": "spec",
       "tests": 20
     },
-    "tests/contracts/cockpit-first-screen.spec.mjs": {
+    "tests/contracts/cockpit-first-screen.spec.ts": {
       "lane": "spec",
       "tests": 6
     },
-    "tests/contracts/cockpit-intake-concierge.spec.mjs": {
+    "tests/contracts/cockpit-intake-concierge.spec.ts": {
       "lane": "spec",
       "tests": 35
     },
-    "tests/contracts/cockpit-settings-client.spec.mjs": {
+    "tests/contracts/cockpit-settings-client.spec.ts": {
       "lane": "spec",
       "tests": 41
     },
-    "tests/contracts/cockpit-shell.spec.mjs": {
+    "tests/contracts/cockpit-shell.spec.ts": {
       "lane": "spec",
       "tests": 6
     },
-    "tests/contracts/cockpit-studio.spec.mjs": {
+    "tests/contracts/cockpit-studio.spec.ts": {
       "lane": "spec",
       "tests": 16
     },
-    "tests/contracts/cockpit-surface-parity.spec.mjs": {
+    "tests/contracts/cockpit-surface-parity.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
-    "tests/contracts/cockpit-surface.spec.mjs": {
+    "tests/contracts/cockpit-surface.spec.ts": {
       "lane": "spec",
       "tests": 12
     },
-    "tests/contracts/cockpit-view-model.spec.mjs": {
+    "tests/contracts/cockpit-view-model.spec.ts": {
       "lane": "spec",
       "tests": 6
     },
-    "tests/contracts/code-view-default.spec.mjs": {
+    "tests/contracts/code-view-default.spec.ts": {
       "lane": "spec",
       "tests": 2
     },
-    "tests/contracts/data-card.spec.mjs": {
+    "tests/contracts/data-card.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
@@ -557,115 +557,115 @@
       "lane": "spec",
       "tests": 8
     },
-    "tests/contracts/defensive-coverage.spec.mjs": {
+    "tests/contracts/defensive-coverage.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
-    "tests/contracts/distribution-contract.spec.mjs": {
+    "tests/contracts/distribution-contract.spec.ts": {
       "lane": "spec",
       "tests": 8
     },
-    "tests/contracts/doc-contract.spec.mjs": {
+    "tests/contracts/doc-contract.spec.ts": {
       "lane": "spec",
       "tests": 39
     },
-    "tests/contracts/doc-structure.spec.mjs": {
+    "tests/contracts/doc-structure.spec.ts": {
       "lane": "spec",
-      "tests": 26
+      "tests": 28
     },
-    "tests/contracts/dsh-bundle-composition.spec.mjs": {
+    "tests/contracts/dsh-bundle-composition.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
-    "tests/contracts/dsh-client-contracts.spec.mjs": {
+    "tests/contracts/dsh-client-contracts.spec.ts": {
       "lane": "spec",
       "tests": 13
     },
-    "tests/contracts/dsh-host-contracts.spec.mjs": {
+    "tests/contracts/dsh-host-contracts.spec.ts": {
       "lane": "spec",
       "tests": 7
     },
-    "tests/contracts/dsh-loader-composition.spec.mjs": {
+    "tests/contracts/dsh-loader-composition.spec.ts": {
       "lane": "spec",
       "tests": 8
     },
-    "tests/contracts/dsh-plugin-lifecycle.spec.mjs": {
+    "tests/contracts/dsh-plugin-lifecycle.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
-    "tests/contracts/engine-range-authority.spec.mjs": {
+    "tests/contracts/engine-range-authority.spec.ts": {
       "lane": "spec",
       "tests": 2
     },
-    "tests/contracts/executive-language.spec.mjs": {
+    "tests/contracts/executive-language.spec.ts": {
       "lane": "spec",
       "tests": 5
     },
-    "tests/contracts/host-exports.spec.mjs": {
+    "tests/contracts/host-exports.spec.ts": {
       "lane": "spec",
       "tests": 12
     },
-    "tests/contracts/install-surface.spec.mjs": {
+    "tests/contracts/install-surface.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
-    "tests/contracts/launch-order.spec.mjs": {
+    "tests/contracts/launch-order.spec.ts": {
       "lane": "spec",
       "tests": 2
     },
-    "tests/contracts/locale-default.spec.mjs": {
+    "tests/contracts/locale-default.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
-    "tests/contracts/manual-shape.spec.mjs": {
+    "tests/contracts/manual-shape.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
-    "tests/contracts/module-surface.spec.mjs": {
+    "tests/contracts/module-surface.spec.ts": {
       "lane": "spec",
       "tests": 1
     },
-    "tests/contracts/presets.spec.mjs": {
+    "tests/contracts/presets.spec.ts": {
       "lane": "spec",
       "tests": 23
     },
-    "tests/contracts/profile-patch-writer.spec.mjs": {
+    "tests/contracts/profile-patch-writer.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
-    "tests/contracts/readme-facts.spec.mjs": {
+    "tests/contracts/readme-facts.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
-    "tests/contracts/readme-manual-commands.spec.mjs": {
+    "tests/contracts/readme-manual-commands.spec.ts": {
       "lane": "spec",
       "tests": 8
     },
-    "tests/contracts/session-trace.spec.mjs": {
+    "tests/contracts/session-trace.spec.ts": {
       "lane": "spec",
       "tests": 1
     },
-    "tests/contracts/spec-trace.spec.mjs": {
+    "tests/contracts/spec-trace.spec.ts": {
       "lane": "spec",
       "tests": 11
     },
-    "tests/contracts/stale-phrases.spec.mjs": {
+    "tests/contracts/stale-phrases.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
-    "tests/contracts/surface.spec.mjs": {
+    "tests/contracts/surface.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
-    "tests/contracts/template-skill-gate-conformance.spec.mjs": {
+    "tests/contracts/template-skill-gate-conformance.spec.ts": {
       "lane": "spec",
       "tests": 2
     },
-    "tests/contracts/tool-parity.spec.mjs": {
+    "tests/contracts/tool-parity.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
-    "tests/contracts/transcript-detail-default.spec.mjs": {
+    "tests/contracts/transcript-detail-default.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
@@ -913,43 +913,43 @@
       "lane": "spec",
       "tests": 17
     },
-    "tests/lib/host/dsh-agent-loop-host.spec.mjs": {
+    "tests/lib/host/dsh-agent-loop-host.spec.ts": {
       "lane": "spec",
       "tests": 11
     },
-    "tests/lib/host/host-apply.spec.mjs": {
+    "tests/lib/host/host-apply.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
-    "tests/lib/host/host-credentials.spec.mjs": {
+    "tests/lib/host/host-credentials.spec.ts": {
       "lane": "spec",
       "tests": 21
     },
-    "tests/lib/host/host-default-workspace.spec.mjs": {
+    "tests/lib/host/host-default-workspace.spec.ts": {
       "lane": "spec",
       "tests": 10
     },
-    "tests/lib/host/host-directory.spec.mjs": {
+    "tests/lib/host/host-directory.spec.ts": {
       "lane": "spec",
       "tests": 9
     },
-    "tests/lib/host/host-publish.spec.mjs": {
+    "tests/lib/host/host-publish.spec.ts": {
       "lane": "spec",
       "tests": 1
     },
-    "tests/lib/host/host-receipt.spec.mjs": {
+    "tests/lib/host/host-receipt.spec.ts": {
       "lane": "spec",
       "tests": 8
     },
-    "tests/lib/host/host-session-link.spec.mjs": {
+    "tests/lib/host/host-session-link.spec.ts": {
       "lane": "spec",
       "tests": 13
     },
-    "tests/lib/host/host-trace-log.spec.mjs": {
+    "tests/lib/host/host-trace-log.spec.ts": {
       "lane": "spec",
       "tests": 7
     },
-    "tests/lib/host/host-workspace.spec.mjs": {
+    "tests/lib/host/host-workspace.spec.ts": {
       "lane": "spec",
       "tests": 25
     },

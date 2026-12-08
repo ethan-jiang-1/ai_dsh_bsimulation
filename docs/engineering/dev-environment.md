@@ -52,7 +52,7 @@ tools/dev/headless.sh "task"
 
 It forces the isolated repo home (it never inherits a global `DSH_HOME`), mounts
 the store into the headless profile patch idempotently, and runs the vendored
-CLI. `tools/dev/lib/headless-store.mjs` is tested by `tests/checks/dev/dev-headless.test.mjs`.
+CLI. `tools/dev/lib/headless-store.mjs` is tested by `tests/checks/dev/dev-headless.test.ts`.
 Do not "fix" this by exporting the key or writing `~/.dsh`.
 
 ## What counts as interference

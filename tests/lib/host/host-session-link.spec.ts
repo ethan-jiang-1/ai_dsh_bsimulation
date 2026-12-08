@@ -1,0 +1,420 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import zlib from 'node:zlib'
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
+import { installSessionLink, type HostSessionLinkContext } from '../../../packages/bizsim-pack/src/host/session-link.ts'
+import { enterSession, type HostWorkspaceContext } from '../../../packages/bizsim-pack/src/host/workspace.ts'
+import { BP } from '../../helpers/paths.mjs'
+
+const EVENTS = [
+  { type: 'session', id: 'session-link-0001', agentPreset: 'lead', cwd: null },
+  { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: 'Lead.' }] } } },
+  { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }] } } },
+  { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'ok' }] } } },
+  { type: 'turn/end' },
+]
+
+function writeSessionLog(home: string, sessionId: string, workspace: string, run: string) {
+  const dir = path.join(home, 'sessions', '--group--', sessionId)
+  fs.mkdirSync(dir, { recursive: true })
+  const events: Array<Record<string, unknown>> = []
+  for (const event of EVENTS) {
+    if (event.type === 'session') {
+      events.push({ ...event, cwd: workspace })
+      events.push({ type: 'working-directory/change', data: { cwd: run } })
+    } else {
+      events.push(event)
+    }
+  }
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map(event => JSON.stringify(event)).join('\n')}\n`, 'utf8')
+}
+
+type SessionLinkHandler = (session: unknown, event?: unknown) => void
+
+function harness() {
+  const handlers = new Map<string, SessionLinkHandler>()
+  const warnings: string[] = []
+  const on: HostSessionLinkContext['on'] = (event: string, handler: SessionLinkHandler) => {
+    handlers.set(event, handler)
+  }
+  const ctx: HostSessionLinkContext = {
+    on,
+    logger: { warn: (text: string) => warnings.push(text) },
+  }
+  return { ctx, handlers, warnings }
+}
+
+/** A harness whose effective working directory can change between events. */
+function harnessWithRun(current: () => string) {
+  const handlers = new Map<string, SessionLinkHandler>()
+  const warnings: string[] = []
+  const on: HostSessionLinkContext['on'] = (event: string, handler: SessionLinkHandler) => {
+    handlers.set(event, handler)
+  }
+  const ctx: HostSessionLinkContext = {
+    on,
+    logger: { warn: (text: string) => warnings.push(text) },
+    get: (name: string) => (name === 'workingDirectory' ? { get: () => current() } : undefined),
+  }
+  return { ctx, handlers, warnings }
+}
+
+function withHome<T>(home: string, fn: () => T): T {
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    return fn()
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
+}
+
+function project() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-'))
+  const workspace = path.join(root, 'project')
+  const run = path.join(workspace, 'runs', 'case-lead')
+  fs.mkdirSync(workspace, { recursive: true })
+  initRun({ runDir: run, bpPath: BP, runType: 'decision_review', question: 'Q?' })
+  return { root, workspace, run, home: path.join(root, 'home') }
+}
+
+test('a session created on the project workspace links through the bsim writer', () => {
+  const { workspace, run, home } = project()
+  writeSessionLog(home, 'session-link-0001', workspace, run)
+  const { ctx, handlers } = harness()
+  installSessionLink(ctx)
+
+  assert.equal(typeof handlers.get('session/created'), 'function', 'the module registers one session/created handler')
+  withHome(home, () => { handlers.get('session/created')!({ header: { id: 'session-link-0001', cwd: workspace } }) })
+  assert.equal(readState(run).session_id, 'session-link-0001')
+})
+
+test('a wrong workspace or working directory stays unlinked with a warning and never throws', () => {
+  const { workspace, run, home, root } = project()
+  const elsewhere = path.join(root, 'elsewhere')
+  fs.mkdirSync(elsewhere, { recursive: true })
+  writeSessionLog(home, 'session-link-0002', elsewhere, path.join(elsewhere, 'runs', 'case-other'))
+
+  const { ctx, handlers, warnings } = harness()
+  installSessionLink(ctx)
+  withHome(home, () => {
+    handlers.get('session/created')!({ header: { id: 'session-link-0002', cwd: workspace } })
+    handlers.get('session/created')!({ header: { id: 'session-link-0003', cwd: workspace } })
+    handlers.get('session/created')!({ header: {} })
+  })
+  assert.equal(readState(run).session_id ?? null, null, 'no link without a provable workspace + run match')
+  assert.ok(warnings.length >= 2, `expected recovery warnings, got ${JSON.stringify(warnings)}`)
+})
+
+test('repeated created events attach the same session idempotently', () => {
+  const { workspace, run, home } = project()
+  writeSessionLog(home, 'session-link-0004', workspace, run)
+  const { ctx, handlers } = harness()
+  installSessionLink(ctx)
+  withHome(home, () => {
+    handlers.get('session/created')!({ header: { id: 'session-link-0004', cwd: workspace } })
+    const linked = readState(run)
+    handlers.get('session/created')!({ header: { id: 'session-link-0004', cwd: workspace } })
+    assert.equal(readState(run).revision, linked.revision, 'repeating the same id is a no-op')
+  })
+  assert.equal(readState(run).session_id, 'session-link-0004')
+})
+
+test('a different session cannot steal a run that already has an owner', () => {
+  const { workspace, run, home } = project()
+  mutateState(run, (state) => { state.session_id = 'session-owner-0001' })
+  writeSessionLog(home, 'session-second-0002', workspace, run)
+  const { ctx, handlers, warnings } = harness()
+  installSessionLink(ctx)
+
+  withHome(home, () => {
+    handlers.get('session/event')!({ header: { id: 'session-second-0002', cwd: workspace } }, { type: 'turn/start' })
+    assert.throws(
+      () => attachSession(run, 'session-second-0002'),
+      /already linked to session-owner-0001/,
+    )
+    const refused = warnings.length
+    handlers.get('session/event')!({ header: { id: 'session-second-0002', cwd: workspace } }, { type: 'turn/end' })
+    assert.equal(warnings.length, refused, 'a refused owner is settled, not retried on every event')
+  })
+
+  assert.equal(readState(run).session_id, 'session-owner-0001')
+  assert.ok(warnings.some(text => /session link refused/.test(text)), 'the auto-link reports the refusal')
+})
+
+test('a refused run does not stop a session from linking its own later case', () => {
+  const { workspace, run: owned, home } = project()
+  mutateState(owned, (state) => { state.session_id = 'session-owner-0001' })
+  const ownRun = path.join(workspace, 'runs', 'case-second')
+  let current = owned
+  const { ctx, handlers, warnings } = harnessWithRun(() => current)
+  installSessionLink(ctx)
+  writeSessionLog(home, 'session-second-0002', workspace, owned)
+  withHome(home, () => {
+    handlers.get('session/event')!({ header: { id: 'session-second-0002', cwd: workspace } }, { type: 'turn/start' })
+  })
+  assert.equal(readState(owned).session_id, 'session-owner-0001')
+  assert.ok(warnings.some(text => /session link refused/.test(text)), 'the foreign run is reported once')
+
+  initRun({ runDir: ownRun, bpPath: BP, runType: 'quick_review', question: 'Q?' })
+  writeSessionLog(home, 'session-second-0002', workspace, ownRun)
+  current = ownRun
+  withHome(home, () => {
+    handlers.get('session/event')!({ header: { id: 'session-second-0002', cwd: workspace } }, { type: 'turn/start' })
+  })
+  assert.equal(readState(ownRun).session_id, 'session-second-0002', 'a refused run must not settle the session')
+})
+
+test('a session with no case at the first event links after the case is created', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-later-'))
+  const workspace = path.join(root, 'project')
+  const run = path.join(workspace, 'runs', 'case-later')
+  const home = path.join(root, 'home')
+  fs.mkdirSync(workspace, { recursive: true })
+  writeSessionLog(home, 'session-later-0001', workspace, run)
+  const { ctx, handlers } = harness()
+  installSessionLink(ctx)
+
+  withHome(home, () => {
+    handlers.get('session/event')!({ header: { id: 'session-later-0001', cwd: workspace } }, { type: 'turn/start' })
+    assert.equal(fs.existsSync(path.join(run, 'state.json')), false, 'no case yet: nothing to link')
+    initRun({ runDir: run, bpPath: BP, runType: 'quick_review', question: 'Q?' })
+    handlers.get('session/event')!({ header: { id: 'session-later-0001', cwd: workspace } }, { type: 'turn/start' })
+  })
+
+  assert.equal(readState(run).session_id, 'session-later-0001')
+})
+
+test('a session created before its log exists links on the first session event', () => {
+  const { workspace, run, home } = project()
+  const { ctx, handlers, warnings } = harness()
+  installSessionLink(ctx)
+  const session = { header: { id: 'session-order-0001', cwd: workspace } }
+
+  // 1. session/created fires before the log is readable: stays unlinked, warns.
+  withHome(home, () => { handlers.get('session/created')!(session) })
+  assert.equal(readState(run).session_id ?? null, null)
+  assert.ok(warnings.some(text => /session link pending/.test(text)), 'the pending state is reported, not swallowed')
+
+  // 2. The log lands; the first session event retries and links.
+  writeSessionLog(home, 'session-order-0001', workspace, run)
+  withHome(home, () => { handlers.get('session/event')!(session, { type: 'turn/start' }) })
+  assert.equal(readState(run).session_id, 'session-order-0001')
+
+  // 3. Later events are no-ops (settled).
+  withHome(home, () => { handlers.get('session/event')!(session, { type: 'turn/end' }) })
+  assert.equal(readState(run).session_id, 'session-order-0001')
+})
+
+test('installSessionLink skips subagent UUIDs, deduplicates pending warnings, and attachSession reads head metadata first', () => {
+  const { workspace, run, home } = project()
+  const { ctx, handlers, warnings } = harness()
+  installSessionLink(ctx)
+
+  // 1. Bare-UUID subagent session firing 50 events must produce 0 warnings.
+  const subagentSession = { header: { id: '66666666-1111-4111-8111-111111111111', cwd: workspace } }
+  withHome(home, () => {
+    for (let i = 0; i < 50; i += 1) {
+      handlers.get('session/event')!(subagentSession, { type: 'turn/start' })
+    }
+  })
+  assert.equal(warnings.length, 0, `bare-UUID subagent must not emit link warnings: ${JSON.stringify(warnings)}`)
+
+  // 2. Corrupt Lead zstd log firing 50 events (deltas + turn/start) must warn once and not re-decompress unchanged file.
+  const badLeadId = 'session-corrupt-hotpath-1'
+  const badLogDir = path.join(home, 'sessions', '--group--', badLeadId)
+  fs.mkdirSync(badLogDir, { recursive: true })
+  const badLogFile = path.join(badLogDir, 'session.v4.jsonl.zstd')
+  fs.writeFileSync(badLogFile, Buffer.from('corrupt zstd'))
+  const badSession = { header: { id: badLeadId, cwd: workspace } }
+
+  const origReadFileSync = fs.readFileSync
+  let corruptReads = 0
+  fs.readFileSync = ((
+    target: fs.PathOrFileDescriptor,
+    options?: BufferEncoding | (fs.ObjectEncodingOptions & { flag?: string }) | null,
+  ) => {
+    if (String(target) === badLogFile) corruptReads += 1
+    return options === undefined ? origReadFileSync(target) : origReadFileSync(target, options)
+  }) as typeof fs.readFileSync
+  try {
+    withHome(home, () => {
+      for (let i = 0; i < 25; i += 1) {
+        handlers.get('session/event')!(badSession, { type: 'assistant/delta' })
+        handlers.get('session/event')!(badSession, { type: 'turn/start' })
+      }
+    })
+    assert.equal(warnings.length, 1, `corrupt log must emit 1 deduplicated warning, got ${warnings.length}`)
+    assert.ok(corruptReads <= 1, `unchanged corrupt log must not be re-read on every event (got ${corruptReads})`)
+  } finally {
+    fs.readFileSync = origReadFileSync
+  }
+
+  // Once the log file changes on disk (size/mtime changes to valid log), a later trigger event recovers and links.
+  const validBadText = `${[
+    { type: 'session', version: 4, id: badLeadId, cwd: workspace, agentPreset: 'lead' },
+    { type: 'working-directory/change', data: { cwd: run } },
+    { type: 'turn/end' },
+  ].map(e => JSON.stringify(e)).join('\n')}\n`
+  fs.writeFileSync(badLogFile, zlib.zstdCompressSync(Buffer.from(validBadText)))
+  withHome(home, () => { handlers.get('session/event')!(badSession, { type: 'turn/start' }) })
+  assert.equal(readState(run).session_id, badLeadId, 'session-link must recover and link once the log file changes')
+
+  // 2b. Symlink-cycle (ELOOP) log must never crash the session/event listener,
+  // and chmod 000 -> 644 (ctime change only) must recover on a fresh unlinked run.
+  const { workspace: ws2, run: run2, home: home2 } = project()
+  const { ctx: ctx2, handlers: handlers2 } = harness()
+  installSessionLink(ctx2)
+  const loopLeadId = 'session-eloop-hotpath-1'
+  const loopDir = path.join(home2, 'sessions', '--group--', loopLeadId)
+  fs.mkdirSync(loopDir, { recursive: true })
+  fs.symlinkSync(path.join(loopDir, 'loop-b'), path.join(loopDir, 'session.v4.jsonl'))
+  fs.symlinkSync(path.join(loopDir, 'session.v4.jsonl'), path.join(loopDir, 'loop-b'))
+  const loopSession = { header: { id: loopLeadId, cwd: ws2 } }
+  assert.doesNotThrow(() => {
+    withHome(home2, () => {
+      handlers2.get('session/event')!(loopSession, { type: 'turn/start' })
+      handlers2.get('session/event')!(loopSession, { type: 'turn/start' })
+    })
+  }, 'ELOOP log must never throw out of installSessionLink')
+
+  if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+    const permLeadId = 'session-chmod-hotpath-1'
+    const permDir = path.join(home2, 'sessions', '--group--', permLeadId)
+    fs.mkdirSync(permDir, { recursive: true })
+    const permLog = path.join(permDir, 'session.v4.jsonl')
+    fs.writeFileSync(permLog, `${[
+      { type: 'session', version: 4, id: permLeadId, cwd: ws2, agentPreset: 'lead' },
+      { type: 'working-directory/change', data: { cwd: run2 } },
+      { type: 'turn/end' },
+    ].map(e => JSON.stringify(e)).join('\n')}\n`, 'utf8')
+    const permSession = { header: { id: permLeadId, cwd: ws2 } }
+    fs.chmodSync(permLog, 0o000)
+    try {
+      withHome(home2, () => { handlers2.get('session/event')!(permSession, { type: 'turn/start' }) })
+      assert.equal(readState(run2).session_id ?? null, null)
+      fs.chmodSync(permLog, 0o644)
+      withHome(home2, () => { handlers2.get('session/event')!(permSession, { type: 'turn/start' }) })
+      assert.equal(readState(run2).session_id, permLeadId, 'chmod 000 -> 644 must invalidate pending stat fingerprint via ctimeMs')
+    } finally {
+      fs.chmodSync(permLog, 0o644)
+    }
+  }
+
+  // 3. Large Lead zstd log whose valid head frame already proves cwd + workingDirectory
+  // followed by a 2 MiB corrupt/padded tail must attach via head metadata without full decompression.
+  const { workspace: ws3, run: run3, home: home3 } = project()
+  const giantLeadId = 'session-giant-head-1'
+  const giantDir = path.join(home3, 'sessions', '--group--', giantLeadId)
+  fs.mkdirSync(giantDir, { recursive: true })
+  const giantHead = `${[
+    { type: 'session', version: 4, id: giantLeadId, cwd: ws3, agentPreset: 'lead' },
+    { type: 'working-directory/change', data: { cwd: run3 } },
+  ].map(e => JSON.stringify(e)).join('\n')}\n`
+  const giantLog = path.join(giantDir, 'session.v4.jsonl.zstd')
+  fs.writeFileSync(giantLog, Buffer.concat([zlib.zstdCompressSync(Buffer.from(giantHead)), Buffer.alloc(2 * 1024 * 1024, 0x7f)]))
+
+  withHome(home3, () => attachSession(run3, giantLeadId))
+  assert.equal(readState(run3).session_id, giantLeadId, 'attachSession must link using bounded head metadata without full decompression')
+})
+
+test('installSessionLink tolerates failing workingDirectory/logger and detaches on dispose', () => {
+  const { workspace, run, home } = project()
+  writeSessionLog(home, 'session-link-fail-1', workspace, run)
+  const { handlers } = harness()
+  const badCtx = {
+    logger: {
+      warn: () => {
+        throw new Error('logger broken')
+      },
+    },
+    get: () => {
+      throw new Error('wd broken')
+    },
+  }
+  let disposed = 0
+  const dispose = installSessionLink({
+    ...badCtx,
+    on: (event, handler) => {
+      handlers.set(event, handler)
+      return () => {
+        disposed += 1
+      }
+    },
+  })
+  withHome(home, () => {
+    assert.doesNotThrow(() => {
+      handlers.get('session/event')!({ header: { id: 'session-link-missing', cwd: workspace } }, { type: 'turn/start' })
+    })
+    assert.doesNotThrow(() => { handlers.get('session/created')!({ header: { id: 'session-link-fail-1', cwd: '/wrong/workspace' } }) })
+    mutateState(run, (draft) => {
+      draft.session_id = 'session-other-owner'
+    })
+    assert.doesNotThrow(() => { handlers.get('session/created')!({ header: { id: 'session-link-refused-1', cwd: workspace } }) })
+  })
+  dispose()
+  assert.equal(disposed, 2)
+})
+
+test('view-mode enterSession never links unlinked state.json or logs session.link.pending, and startup blank session/created skips spurious session.link.refused', async () => {
+  // 1. Unlinked case opened in view mode: neither without log (pending) nor with log (hijack)
+  // may write state.json or log session.link.* warnings.
+  const { workspace, run, home } = project()
+  assert.equal(readState(run).session_id ?? null, null)
+  let effectiveDir = workspace
+  const viewerId = 'session-view-only-1'
+  const agent = { session: { id: viewerId, header: { id: viewerId, cwd: workspace } } }
+  const handlers = new Map<string, SessionLinkHandler>()
+  const warnings: string[] = []
+  const on: HostSessionLinkContext['on'] = (event: string, handler: SessionLinkHandler) => {
+    handlers.set(event, handler)
+  }
+  const ctx: HostSessionLinkContext & HostWorkspaceContext = {
+    on,
+    logger: { warn: (text: string) => warnings.push(text) },
+    get: (name: string) => {
+      if (name === 'agents') return { get: (id: string) => (id === viewerId ? agent : null) }
+      if (name === 'workingDirectory') {
+        return {
+          get: () => effectiveDir,
+          set: async (_agent: unknown, target: string) => {
+            effectiveDir = target
+            handlers.get('session/event')?.(agent.session, { type: 'working-directory/change', data: { cwd: target } })
+            return target
+          },
+        }
+      }
+      return undefined
+    },
+  }
+  installSessionLink(ctx)
+
+  await withHome(home, async () => {
+    const res = await enterSession(ctx, { sessionId: viewerId, run, mode: 'view' })
+    assert.equal(res.error, undefined)
+    assert.equal(res.run, run)
+    assert.equal(readState(run).session_id ?? null, null, 'view-mode open without log must not link')
+    assert.equal(warnings.length, 0, `view-mode open must not log session.link.pending: ${JSON.stringify(warnings)}`)
+
+    // Flush valid viewer log + trigger a subsequent event: state.json must remain unlinked!
+    writeSessionLog(home, viewerId, workspace, run)
+    handlers.get('session/event')!(agent.session, { type: 'working-directory/change', data: { cwd: run } })
+    assert.equal(readState(run).session_id ?? null, null, 'flushed viewer log + working-directory/change must not hijack unlinked case')
+    assert.equal(warnings.length, 0, `view-mode session must never log session.link.*: ${JSON.stringify(warnings)}`)
+  })
+
+  // 2. Startup blank session/created in a workspace with 1 existing owned run must NOT log spurious session.link.refused.
+  mutateState(run, (state) => { state.session_id = 'session-real-owner-1' })
+  effectiveDir = workspace
+  const blankStartupSession = { header: { id: 'session-blank-startup-1', cwd: workspace } }
+  withHome(home, () => {
+    handlers.get('session/created')!(blankStartupSession)
+  })
+  assert.equal(warnings.length, 0, `startup blank session/created must not log spurious session.link.refused: ${JSON.stringify(warnings)}`)
+})

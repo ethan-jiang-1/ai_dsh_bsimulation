@@ -22,7 +22,7 @@ a suite or the runner.
 Faces are products, not module boundaries. A face may import another face's
 **library**; it must not import `checks/gates/index.ts` (the 21-gate aggregate),
 `checks/verify/*`, a test suite, or the test runner. The policy test
-`tests/checks/gates/dependency-direction.test.mjs` enforces this.
+`tests/checks/gates/dependency-direction.test.ts` enforces this.
 
 ## Three surfaces, one per directory
 

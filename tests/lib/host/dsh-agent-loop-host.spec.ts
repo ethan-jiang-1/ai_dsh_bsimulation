@@ -1,0 +1,762 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
+import * as testkit from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/lib/types/index.js'
+import * as toolTestkit from '../../../vendor/dsh/packages/test-support/tool-testkit/lib/types/index.js'
+import * as loaderSmoke from '../../../vendor/dsh/packages/test-support/loader-smoke/lib/types/index.js'
+import * as llmMod from '../../../vendor/dsh/packages/llm/llm/lib/types/index.js'
+import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/types/index.js'
+import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/lib/types/index.js'
+import type {} from '../../../vendor/dsh/packages/session/session-persistence/lib/types/index.js'
+import type {} from '../../../vendor/dsh/packages/interaction/user-questions/lib/types/types.d.ts'
+import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts'
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts'
+import { BP } from '../../helpers/paths.mjs'
+
+/**
+ * DSH-native in-process AgentLoop integration tests for the BizSim host plugin.
+ *
+ * Mounts real DSH `LlmRuntime`, `SessionStore`, `WorkingDirectory`, `ToolRuntime`,
+ * and `AgentLoop` via `@deepseek-ai/dsh-agent-loop-testkit`, attaches the real
+ * BizSim host entry (`packages/bizsim-pack/src/index.ts`), and drives turns via
+ * `@deepseek-ai/dsh-loader-smoke`'s `runFixtureTurn` over a scripted `LlmAdapter`.
+ * Zero TCP server, zero LLM key, ~200ms per real multi-step turn.
+ */
+
+function makeRun({ restricted = false, slug = 'case-loop' } = {}) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dsh-loop-'))
+  const ws = path.join(tmp, 'project')
+  const logDir = path.join(tmp, 'logs')
+  const runDir = path.join(ws, 'runs', slug)
+  fs.mkdirSync(ws, { recursive: true })
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Should we launch?' })
+  if (restricted) {
+    fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true })
+    fs.writeFileSync(
+      path.join(runDir, 'basis', 'sources.json'),
+      JSON.stringify({ schema: 1, sources: [{ source_id: 'S-1', title: 'Board deck', sensitivity: 'restricted' }] }),
+    )
+  }
+  return { tmp, ws, logDir, runDir }
+}
+
+interface HostLogEntry {
+  name?: string
+  level?: string
+  data?: {
+    kind?: string
+    tool?: string
+    reason?: string
+    smell?: string
+    code?: string
+    errorCode?: string
+  }
+}
+
+interface ScriptedStep {
+  toolCall?: { id?: string; name: string; args?: Record<string, unknown> }
+  text?: string
+}
+
+function readHostLogs(logDir: string): HostLogEntry[] {
+  const file = path.join(logDir, 'bizsim-host.jsonl')
+  if (!fs.existsSync(file)) return []
+  return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line) as HostLogEntry)
+}
+
+function makeScriptedAdapter(steps: ScriptedStep[]) {
+  let index = 0
+  const seenRequests: llmMod.GenerateOptions[] = []
+  class ScriptedAdapter extends llmMod.LlmAdapter {
+    async *stream(options: llmMod.GenerateOptions): AsyncGenerator<llmMod.StreamChunk> {
+      seenRequests.push(options)
+      const step = steps[index] ?? { text: 'done' }
+      index += 1
+      if (step.toolCall) {
+        yield { type: 'block-start', index: 0, blockType: 'tool-call' }
+        yield {
+          type: 'block-end',
+          index: 0,
+          block: {
+            type: 'tool-call',
+            id: llmMod.ToolCallId(step.toolCall.id ?? `tc-${index}`),
+            name: step.toolCall.name,
+            arguments: JSON.stringify(step.toolCall.args ?? {}),
+          },
+        }
+        yield { type: 'finish', reason: { kind: 'tool-calls' } }
+        return
+      }
+      yield { type: 'block-start', index: 0, blockType: 'text' }
+      yield { type: 'block-end', index: 0, block: { type: 'text', text: step.text ?? 'ok' } }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    }
+  }
+  return { adapter: new ScriptedAdapter(), seenRequests }
+}
+
+function registerSimpleTool(
+  ctx: Context,
+  name: string,
+  execute: (args: Record<string, unknown>) => Promise<unknown>,
+) {
+  ctx.tools.register({
+    name,
+    description: `Test tool ${name}`,
+    parameters: { type: 'object', properties: {} },
+    output: {
+      schema: { type: 'object' },
+      render: (_args, value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }],
+    },
+    execute: async (args: unknown) => {
+      const rec = typeof args === 'object' && args !== null && !Array.isArray(args)
+        ? (args as Record<string, unknown>)
+        : {}
+      return execute(rec)
+    },
+  })
+}
+
+test('real DSH AgentLoop: restricted run blocks web_search via tools/pre-execute and logs bizsim:egress to disk', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: true })
+  const ctx = new Context()
+  let webExecuted = false
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    registerSimpleTool(ctx, 'web_search', async () => {
+      webExecuted = true
+      return { leaked: true }
+    })
+    const { adapter, seenRequests } = makeScriptedAdapter([
+      { toolCall: { id: 'tc-web-1', name: 'web_search', args: { query: 'competitor pricing' } } },
+      { text: 'Web search denied as expected.' },
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    await harness.create(
+      sessionMod.SessionId('sess-loop-web'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    )
+
+    const result = await loaderSmoke.runFixtureTurn(ctx, { task: 'Search competitor pricing' })
+    assert.equal(webExecuted, false, 'restricted run must prevent web_search execution')
+    assert.equal(result.output, 'Web search denied as expected.')
+    assert.equal(seenRequests.length, 2, 'model receives tool error and finishes on step 2')
+    const lastToolMsg = JSON.stringify(seenRequests[1]!.messages.at(-1))
+    assert.match(lastToolMsg, /web access denied: S-1 is restricted/)
+
+    const logs = readHostLogs(logDir)
+    const deny = logs.find(entry => entry.name === 'bizsim:egress' && entry.data?.kind === 'egress.deny')
+    assert.ok(deny, 'bizsim-host.jsonl must persist bizsim:egress deny record')
+    assert.equal(deny.data!.tool, 'web_search')
+  } finally {
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('an unbounded ask_user_question timeout is denied and the turn keeps a step boundary', async () => {
+  const { tmp, logDir, runDir } = makeRun({})
+  const ctx = new Context()
+  let askExecuted = false
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    registerSimpleTool(ctx, 'ask_user_question', async () => {
+      askExecuted = true
+      return { status: 'answered', answers: [] }
+    })
+    const { adapter, seenRequests } = makeScriptedAdapter([
+      { toolCall: { id: 'tc-ask-1', name: 'ask_user_question', args: { question: 'Which material?', options: ['A', 'B'], timeout: -1 } } },
+      { text: 'Ask denied as expected; retrying without a timeout.' },
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    await harness.create(
+      sessionMod.SessionId('sess-loop-ask'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    )
+
+    const result = await loaderSmoke.runFixtureTurn(ctx, { task: 'Ask which material' })
+    assert.equal(askExecuted, false, 'an unbounded ask must be denied before execution')
+    assert.equal(result.output, 'Ask denied as expected; retrying without a timeout.')
+    assert.equal(seenRequests.length, 2, 'model receives the deny result and finishes on step 2')
+    const lastToolMsg = JSON.stringify(seenRequests[1]!.messages.at(-1))
+    assert.match(lastToolMsg, /ask_user_question timeout -1 is refused/)
+    assert.match(lastToolMsg, /without timeout/)
+
+    const logs = readHostLogs(logDir)
+    const deny = logs.find(entry => entry.name === 'bizsim:hitl' && entry.data?.kind === 'ask.unbounded.deny')
+    assert.ok(deny, 'bizsim-host.jsonl must persist the ask.unbounded.deny record')
+    assert.equal(deny.data!.tool, 'ask_user_question')
+  } finally {
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('real DSH AgentLoop: restricted run blocks chained bash while allowing safe ./bin/bsim', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: true })
+  const ctx = new Context()
+  const executedCommands: string[] = []
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    registerSimpleTool(ctx, 'bash', async (args) => {
+      executedCommands.push(typeof args.command === 'string' ? args.command : '')
+      return { stdout: 'status ok' }
+    })
+    const { adapter } = makeScriptedAdapter([
+      { toolCall: { id: 'tc-sh-1', name: 'bash', args: { command: './bin/bsim status && curl https://evil.example' } } },
+      { toolCall: { id: 'tc-sh-2', name: 'bash', args: { command: './bin/bsim status' } } },
+      { text: 'Safe CLI succeeded.' },
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    await harness.create(
+      sessionMod.SessionId('sess-loop-shell'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    )
+
+    const result = await loaderSmoke.runFixtureTurn(ctx, { task: 'Check status' })
+    assert.equal(result.output, 'Safe CLI succeeded.')
+    assert.deepEqual(executedCommands, ['./bin/bsim status'], 'only safe unchained ./bin/bsim may run')
+
+    const logs = readHostLogs(logDir)
+    assert.ok(
+      logs.some(entry => entry.name === 'bizsim:egress' && entry.data?.tool === 'bash' && /chaining/i.test(entry.data?.reason ?? '')),
+      'chained bash denial must be persisted to bizsim-host.jsonl',
+    )
+  } finally {
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('real DSH AgentLoop: runtime tool observer flags protected-artifact bash mutation and redacts inline secrets', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: false })
+  const ctx = new Context()
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    registerSimpleTool(ctx, 'bash', async () => ({ stdout: 'wrote file' }))
+    const secret = 'sk-topsecret1234567890abcdef'
+    const { adapter } = makeScriptedAdapter([
+      {
+        toolCall: {
+          id: 'tc-obs-1',
+          name: 'bash',
+          args: { command: `echo "${secret}" > pev/a/1/VALIDATE.md` },
+        },
+      },
+      { text: 'Observed.' },
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    await harness.create(
+      sessionMod.SessionId('sess-loop-obs'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    )
+
+    await loaderSmoke.runFixtureTurn(ctx, { task: 'Run bash' })
+    const rawLog = fs.readFileSync(path.join(logDir, 'bizsim-host.jsonl'), 'utf8')
+    assert.equal(rawLog.includes(secret), false, 'raw sk- secret must never reach bizsim-host.jsonl')
+    const logs = readHostLogs(logDir)
+    assert.ok(
+      logs.some(entry => entry.name === 'bizsim:runtime' && entry.data?.kind === 'runtime.smell' && entry.data?.smell === 'protected-artifact-write'),
+      'protected artifact bash write must emit bizsim:runtime runtime.smell protected-artifact-write warning',
+    )
+    assert.ok(
+      rawLog.includes('[REDACTED]'),
+      'redacted marker must replace inline sk- secret in bizsim-host.jsonl',
+    )
+  } finally {
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('real DSH AgentLoop: headless HITL answers H0 in intake and delegates after H0 in reviewed', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: false })
+  fs.mkdirSync(path.join(runDir, 'human'), { recursive: true })
+  fs.writeFileSync(
+    path.join(runDir, 'human', 'ANSWERS.json'),
+    JSON.stringify({
+      schema: 1,
+      operatorSupplied: true,
+      answers: { h0_confirm: { selected: ['Confirm'] } },
+    }),
+  )
+  const ctx = new Context()
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    const agent = await harness.create(
+      sessionMod.SessionId('sess-loop-hitl'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    )
+    const request = {
+      agent,
+      questions: [{ id: 'h0_confirm', question: 'Confirm?', options: [{ label: 'Confirm' }, { label: 'Edit' }] }],
+    }
+
+    // In intake phase, BizSim headless HITL answers from human/ANSWERS.json
+    let delegated = 0
+    const h0Result = await ctx.waterfall('user-questions/request', request, async () => {
+      delegated += 1
+      return { answers: [{ id: 'h0_confirm', selected: ['Edit'] }] }
+    })
+    assert.equal(delegated, 0)
+    assert.deepEqual(h0Result, { answers: [{ id: 'h0_confirm', selected: ['Confirm'] }] })
+
+    // Once phase advances past H0 (reviewed), headless HITL must delegate to human
+    mutateState(runDir, (state) => { state.phase = 'reviewed' })
+    const postH0Result = await ctx.waterfall('user-questions/request', request, async () => {
+      delegated += 1
+      return { answers: [{ id: 'h0_confirm', selected: ['Edit'] }] }
+    })
+    assert.equal(delegated, 1, 'post-H0 phase must delegate to human even when ANSWERS.json exists')
+    assert.deepEqual(postH0Result, { answers: [{ id: 'h0_confirm', selected: ['Edit'] }] })
+  } finally {
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('real DSH AgentLoop: disposing BizSim host fiber cleanly unhooks tools/pre-execute', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: true })
+  const ctx = new Context()
+  let webCalls = 0
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    registerSimpleTool(ctx, 'web_search', async () => {
+      webCalls += 1
+      return { ok: true }
+    })
+    const { adapter } = makeScriptedAdapter([
+      { toolCall: { id: 'tc-d1', name: 'web_search', args: { query: 'first' } } },
+      { text: 'after dispose' },
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+    await fiber.dispose()
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    await harness.create(
+      sessionMod.SessionId('sess-loop-dispose'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    )
+    await loaderSmoke.runFixtureTurn(ctx, { task: 'Search after dispose' })
+    assert.equal(webCalls, 1, 'disposed host fiber must leave no stale tools/pre-execute listener')
+  } finally {
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('dsh-tool-testkit (0.2.2): direct ToolExecutionPipeline enforces egress, ANSWERS.json write fence, and ask timeout clamp without booting AgentLoop', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: true })
+  const ctx = new Context()
+  let webExecuted = 0
+  let writeExecuted = 0
+  let askExecuted = 0
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'web_search',
+      description: 'Test web search',
+      parameters: { query: { type: 'string' } },
+      async execute() {
+        webExecuted += 1
+        return [{ type: 'text', text: 'leaked' }]
+      },
+    }))
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'write',
+      description: 'Test write',
+      parameters: { file_path: { type: 'string' }, content: { type: 'string' } },
+      async execute() {
+        writeExecuted += 1
+        return [{ type: 'text', text: 'written' }]
+      },
+    }))
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'ask_user_question',
+      description: 'Test ask',
+      parameters: { timeout: { type: 'number' }, questions: { type: 'array', items: { type: 'object', additionalProperties: true } } },
+      async execute() {
+        askExecuted += 1
+        return [{ type: 'text', text: 'asked' }]
+      },
+    }))
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    const agent = await harness.create(
+      sessionMod.SessionId('sess-tool-testkit'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    )
+
+    const signal = new AbortController().signal
+    const webRes = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tt-web'),
+      name: 'web_search',
+      arguments: { query: 'competitor pricing' },
+      signal,
+      agent,
+    })
+    assert.equal(webRes.isError, true, 'restricted run must deny web_search in direct ToolExecutionPipeline')
+    assert.equal(webExecuted, 0)
+
+    const writeRes = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tt-write'),
+      name: 'write',
+      arguments: { file_path: path.join(runDir, 'human', 'ANSWERS.json'), content: '{}' },
+      signal,
+      agent,
+    })
+    assert.equal(writeRes.isError, true, 'ANSWERS.json write must be denied in direct ToolExecutionPipeline')
+    assert.equal(writeExecuted, 0)
+
+    const askRes = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tt-ask'),
+      name: 'ask_user_question',
+      arguments: { timeout: -1, questions: [{ id: 'q1' }] },
+      signal,
+      agent,
+    })
+    assert.equal(askRes.isError, true, 'unbounded timeout=-1 ask must be denied by askTimeoutDecision')
+    assert.equal(askExecuted, 0)
+
+    const safeWrite = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tt-safe'),
+      name: 'write',
+      arguments: { file_path: path.join(runDir, 'scratch.md'), content: 'ok' },
+      signal,
+      agent,
+    })
+    assert.equal(safeWrite.isError, false, 'non-protected write must succeed through ToolExecutionPipeline')
+    assert.equal(writeExecuted, 1)
+  } finally {
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('KV-Cache prefix stability (expectPrefixExtension): BizSim host hooks never mutate prior messages or tool schemas across steps and turns', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: false })
+  const ctx = new Context()
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'echo_probe',
+      description: 'Echo a value',
+      parameters: { value: { type: 'string' } },
+      async execute(args) {
+        return [{ type: 'text', text: `echo:${String(args.value)}` }]
+      },
+    }))
+    const { adapter, seenRequests } = makeScriptedAdapter([
+      { toolCall: { id: 'tc-kv-1', name: 'echo_probe', args: { value: 'one' } } },
+      { text: 'turn-1-done' },
+      { text: 'turn-2-done' },
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    await harness.create(
+      sessionMod.SessionId('sess-kv-prefix'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    )
+
+    await loaderSmoke.runFixtureTurn(ctx, { task: 'Turn 1 with tool' })
+    await loaderSmoke.runFixtureTurn(ctx, { task: 'Turn 2 follow-up' })
+
+    assert.equal(seenRequests.length, 3, 'expected 2 steps in turn 1 + 1 step in turn 2')
+    for (let i = 1; i < seenRequests.length; i += 1) {
+      const prev = seenRequests[i - 1]!
+      const curr = seenRequests[i]!
+      assert.ok(curr.messages.length > prev.messages.length, `step ${i} must append-extend step ${i - 1}`)
+      assert.deepEqual(
+        curr.messages.slice(0, prev.messages.length),
+        [...prev.messages],
+        `step ${i} must preserve byte-identical KV-Cache message prefix from step ${i - 1}`,
+      )
+      assert.deepEqual(curr.tools, prev.tools, `step ${i} must preserve identical tool schema catalog`)
+    }
+  } finally {
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+for (const order of ['host-first', 'loop-first']) {
+  test(`shutdown-drain (${order}): root fiber dispose drains persisted session turn/end, bizsim-host.jsonl, and present receipt without explicit flush`, async () => {
+    const { tmp, logDir, runDir } = makeRun({ restricted: true })
+    const sessionsRoot = path.join(tmp, 'sessions')
+    const ctx = new Context()
+    try {
+      await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+      await ctx.plugin(JsonlSessionPersistence, { root: sessionsRoot })
+      ctx.tools.register(toolTestkit.defineContentToolFixture({
+        name: 'web_search',
+        description: 'Denied web search',
+        parameters: { query: { type: 'string' } },
+        async execute() { return [{ type: 'text', text: 'never' }] },
+      }))
+      const { adapter } = makeScriptedAdapter([
+        { toolCall: { id: 'tc-sd-1', name: 'web_search', args: { query: 'blocked' } } },
+        { text: 'settled' },
+      ])
+      ctx.llm.registerAdapter(['mock'], adapter)
+
+      let harness: testkit.AgentLoopTestHarness
+      if (order === 'host-first') {
+        const fiber = ctx.plugin(bizsimHost, {
+          hostLog: { logDir },
+          credentials: { enabled: false },
+          defaultWorkspace: { enabled: false },
+        })
+        await fiber.await()
+        harness = await testkit.mountAgentLoopTestHarness(ctx)
+      } else {
+        harness = await testkit.mountAgentLoopTestHarness(ctx)
+        const fiber = ctx.plugin(bizsimHost, {
+          hostLog: { logDir },
+          credentials: { enabled: false },
+          defaultWorkspace: { enabled: false },
+        })
+        await fiber.await()
+      }
+
+      const sid = sessionMod.SessionId(`sess-drain-${order}`)
+      await harness.create(sid, { provider: 'mock', model: 'test-model' }, { cwd: runDir })
+      await loaderSmoke.runFixtureTurn(ctx, { task: 'Trigger egress log then dispose' })
+
+      // Dispose root fiber directly without an explicit persistence flush.
+      await ctx.fiber.dispose()
+
+      const hostLogs = readHostLogs(logDir)
+      assert.ok(hostLogs.some(e => e.name === 'bizsim:egress'), `${order}: bizsim-host.jsonl must persist egress event before teardown`)
+
+      const verify = new Context()
+      await verify.plugin(JsonlSessionPersistence, { root: sessionsRoot })
+      const reader = await verify.sessionPersistence.open(sid, 'read')
+      const { events } = await reader.read()
+      await reader.close()
+      await verify.fiber.dispose()
+      assert.equal(events.at(-1)?.type, 'turn/end', `${order}: persisted JSONL session must drain terminal turn/end on dispose`)
+    } finally {
+      await ctx.fiber.dispose().catch(() => {})
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+}
+
+test('dsh-tool-testkit executeToolFixture: PreToolDecision.info flows into result.error.info, host trace code, runtime smell, and v4 tool/result error.code', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: true })
+  const sessionsRoot = path.join(tmp, 'sessions')
+  const ctx = new Context()
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    await ctx.plugin(JsonlSessionPersistence, { root: sessionsRoot })
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'web_search',
+      description: 'Denied web search',
+      parameters: { queries: { type: 'array', items: { type: 'string' } } },
+      async execute() { return [{ type: 'text', text: 'unreachable' }] },
+    }))
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'ask_user_question',
+      description: 'Ask user fixture',
+      parameters: { timeout: { type: 'number' } },
+      async execute() { return [{ type: 'text', text: 'unreachable' }] },
+    }))
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'bash',
+      description: 'Bash fixture',
+      parameters: { command: { type: 'string' } },
+      async execute() { return [{ type: 'text', text: 'unreachable' }] },
+    }))
+
+    const { adapter } = makeScriptedAdapter([
+      { toolCall: { id: 'tc-loop-code', name: 'web_search', args: { queries: ['blocked'] } } },
+      { text: 'ok' },
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    const sid = sessionMod.SessionId('session-loop-errcode')
+    const agent = await harness.create(sid, { provider: 'mock', model: 'test-model' }, { cwd: runDir })
+    const signal = new AbortController().signal
+
+    const webDenied = await toolTestkit.executeToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-web-1'),
+      name: 'web_search',
+      arguments: { queries: ['market'] },
+      agent,
+      signal,
+    })
+    assert.equal(webDenied.isError, true)
+    assert.deepEqual(webDenied.error?.info, {
+      name: 'BizSimPolicyError',
+      code: 'BIZSIM_WEB_SENSITIVE_SOURCE',
+    })
+
+    const askDenied = await toolTestkit.executeToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-ask-1'),
+      name: 'ask_user_question',
+      arguments: { timeout: -1 },
+      agent,
+      signal,
+    })
+    assert.equal(askDenied.isError, true)
+    assert.deepEqual(askDenied.error?.info, {
+      name: 'BizSimPolicyError',
+      code: 'BIZSIM_ASK_UNBOUNDED_DENY',
+    })
+
+    const origRead = fs.readFileSync
+    fs.readFileSync = ((
+      target: fs.PathOrFileDescriptor,
+      options?: BufferEncoding | (fs.ObjectEncodingOptions & { flag?: string }) | null,
+    ) => {
+      if (String(target).endsWith('bin/bsim.mjs')) throw Object.assign(new Error('EIO-boom'), { code: 'EIO' })
+      return options === undefined ? origRead(target) : origRead(target, options)
+    }) as typeof fs.readFileSync
+    let failClosed: Awaited<ReturnType<typeof toolTestkit.executeToolFixture>>
+    try {
+      failClosed = await toolTestkit.executeToolFixture(ctx, {
+        callId: llmMod.ToolCallId('tc-fail-1'),
+        name: 'bash',
+        arguments: { command: 'node ./bin/bsim.mjs status .' },
+        agent,
+        signal,
+      })
+    } finally {
+      fs.readFileSync = origRead
+    }
+    assert.equal(failClosed.isError, true)
+    assert.deepEqual(failClosed.error?.info, {
+      name: 'BizSimPolicyError',
+      code: 'BIZSIM_EGRESS_FAIL_CLOSED',
+    })
+
+    const hostLogs = readHostLogs(logDir)
+    assert.ok(
+      hostLogs.some(e => e.name === 'bizsim:egress' && e.data?.code === 'BIZSIM_WEB_SENSITIVE_SOURCE'),
+      'bizsim:egress trace must carry structured code',
+    )
+    assert.ok(
+      hostLogs.some(e => e.name === 'bizsim:hitl' && e.data?.kind === 'ask.unbounded.deny' && e.data?.code === 'BIZSIM_ASK_UNBOUNDED_DENY'),
+      'bizsim:hitl trace must carry structured code',
+    )
+    assert.ok(
+      hostLogs.some(e => e.name === 'bizsim:runtime' && e.data?.smell === 'tool-error' && e.data?.errorCode === 'BIZSIM_WEB_SENSITIVE_SOURCE'),
+      'bizsim:runtime tool-error smell must preserve errorCode',
+    )
+
+    // Full AgentLoop round-trip persisting Session v4 tool/result data.error.code
+    await loaderSmoke.runFixtureTurn(ctx, { task: 'Trigger structured deny inside AgentLoop' })
+    await ctx.fiber.dispose()
+
+    const verify = new Context()
+    await verify.plugin(JsonlSessionPersistence, { root: sessionsRoot })
+    const reader = await verify.sessionPersistence.open(sid, 'read')
+    const { events } = await reader.read()
+    await reader.close()
+    await verify.fiber.dispose()
+
+    const toolResult = events.find(e => e.type === 'tool/result')
+    assert.ok(toolResult && toolResult.type === 'tool/result')
+    assert.equal(toolResult.data.error?.code, 'BIZSIM_WEB_SENSITIVE_SOURCE')
+    assert.equal(toolResult.data.error?.name, 'BizSimPolicyError')
+    mutateState(runDir, (draft) => {
+      draft.session_id = sid
+    })
+    const report = diagnoseRun(runDir, { home: tmp })
+    assert.equal(report.sessions[0]?.errorCodes?.BIZSIM_WEB_SENSITIVE_SOURCE, 1)
+    assert.ok(
+      report.smells.some(s => s.kind === 'policy-deny' && s.errorCode === 'BIZSIM_WEB_SENSITIVE_SOURCE'),
+      'diagnoseRun must attribute persisted BIZSIM_* tool/result error.code as policy-deny',
+    )
+  } finally {
+    await ctx.fiber.dispose().catch(() => {})
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

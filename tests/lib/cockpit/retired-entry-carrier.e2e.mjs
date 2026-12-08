@@ -13,7 +13,7 @@ import { EN } from '../../../packages/bizsim-pack/src/client/contract/dictionari
  * ledger may name the retired entry; a live carrier may not.
  *
  * Three files must name the token to assert its absence: this suite,
- * `tests/contracts/cockpit-client.spec.mjs` (the documented-tabs test), and
+ * `tests/contracts/cockpit-client.spec.ts` (the documented-tabs test), and
  * `probes/e2e/journey.mjs` (the empty-state hint check). A spec requirement may
  * quote it in a negative rule; every other spec line is scanned.
  *
@@ -27,8 +27,8 @@ const EXCLUDED = (rel) => rel.startsWith('_backlog/')
   || rel.startsWith('openspec/rejected/')
   || rel === 'packages/bizsim-pack/CHANGELOG.md'
   || rel === 'tests/lib/cockpit/retired-entry-carrier.e2e.mjs'
-  || rel === 'tests/contracts/cockpit-client.spec.mjs'
-  || rel === 'tests/contracts/cockpit-client-store.spec.mjs'
+  || rel === 'tests/contracts/cockpit-client.spec.ts'
+  || rel === 'tests/contracts/cockpit-client-store.spec.ts'
   || rel === 'probes/e2e/journey.mjs';
 
 test('the retired entry has no live carrier', () => {

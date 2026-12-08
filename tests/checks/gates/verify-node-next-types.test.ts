@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { test } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { checkNodeNextTypes } from '../../../checks/gates/verify-node-next-types.ts'
 
@@ -28,7 +28,7 @@ function makeFixturePack(): string {
   return tmp
 }
 
-void test('verify-node-next-types fails RED when declarations are missing', () => {
+test('verify-node-next-types fails RED when declarations are missing', () => {
   const tmp = makeFixturePack()
   try {
     const res = checkNodeNextTypes(tmp)
@@ -39,7 +39,7 @@ void test('verify-node-next-types fails RED when declarations are missing', () =
   }
 })
 
-void test('verify-node-next-types fails RED on extensionless relative specifiers and bare .. in .d.ts', () => {
+test('verify-node-next-types fails RED on extensionless relative specifiers and bare .. in .d.ts', () => {
   const tmp = makeFixturePack()
   try {
     const typesSrc = path.join(tmp, 'packages/bizsim-pack/lib/types/src')
@@ -59,7 +59,7 @@ void test('verify-node-next-types fails RED on extensionless relative specifiers
   }
 })
 
-void test('verify-node-next-types fails RED when .d.ts references non-shipped .mjs/.mts/.d.mts declaration', () => {
+test('verify-node-next-types fails RED when .d.ts references non-shipped .mjs/.mts/.d.mts declaration', () => {
   const tmp = makeFixturePack()
   try {
     const typesSrc = path.join(tmp, 'packages/bizsim-pack/lib/types/src')
@@ -74,7 +74,7 @@ void test('verify-node-next-types fails RED when .d.ts references non-shipped .m
   }
 })
 
-void test('verify-node-next-types fails RED when NodeNext consumer typecheck hits broken declaration type', () => {
+test('verify-node-next-types fails RED when NodeNext consumer typecheck hits broken declaration type', { timeout: 120_000 }, () => {
   const tmp = makeFixturePack()
   try {
     const typesSrc = path.join(tmp, 'packages/bizsim-pack/lib/types/src')
@@ -90,7 +90,7 @@ void test('verify-node-next-types fails RED when NodeNext consumer typecheck hit
   }
 })
 
-void test('verify-node-next-types passes GREEN on valid NodeNext declarations and real repo', () => {
+test('verify-node-next-types passes GREEN on valid NodeNext declarations and real repo', { timeout: 120_000 }, () => {
   const tmp = makeFixturePack()
   try {
     const typesSrc = path.join(tmp, 'packages/bizsim-pack/lib/types/src')

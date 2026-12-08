@@ -6,7 +6,7 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 # BizSim 实测体检（2026-12-07 快照 · 基线 `4beb17f6`）
 
 > **适用范围**：BizSim 本仓实例（Repo-Specific · 时点快照，基线提交 `4beb17f6`），按 [dsh-plugin-general-playbook.md](dsh-plugin-general-playbook.md) 第 5 节四维盘点协议实测。
-> **采集手段**：复用本仓既有 `pnpm probe:surface-audit`（`probes/analyze/surface-audit.mjs`）与 `tools/evidence/surface.mjs`，叠加全仓分面扫描、`git log -n 80`（基线 `4beb17f6`）热点税统计与 `node --test tests/contracts/client-modules.spec.mjs` 实跑。所有数值为时点快照，**复述前须重跑核对**。
+> **采集手段**：复用本仓既有 `pnpm probe:surface-audit`（`probes/analyze/surface-audit.mjs`）与 `tools/evidence/surface.mjs`，叠加全仓分面扫描、`git log -n 80`（基线 `4beb17f6`）热点税统计与 `node --test tests/contracts/client-modules.spec.ts` 实跑。所有数值为时点快照，**复述前须重跑核对**。
 
 ---
 
@@ -46,11 +46,11 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 | 热点税排名 | 频次 (近 80 提交) | 文件 | 体量 | 热点税 (`频次×KiB`) | 活跃态与根因说明 |
 |---|---|---|---|---|---|
 | **#1** | **16x** | 原 `dsh-whole-client.vitest.ts`（已拆分为 `tests/contracts/dsh-whole-client-*.vitest.ts`） | **4,491L / 192.6 KiB**（38 `it()`） | **3,082 KiB** | **高活跃**：`docs/engineering/testing.md` 冻结了旧 fake-`ctx` 套件，把所有新 UI 回归汇流于此，而原 `whole-client.vitest.config.ts` 第 25 行**曾硬编码这唯一 1 个文件** |
-| **#2** | 5x | `tests/contracts/cockpit-cases-client.spec.mjs` | 2,209L / 100.8 KiB | 504 KiB | **已冻结遗留套件**（`testing.md` 禁新增用例，仅维护既有断言；被 `docs/reference/spec-trace.md` 2 行直引） |
-| **#3** | 4x | `tests/contracts/cockpit-settings-client.spec.mjs` | 2,233L / 105.5 KiB | 422 KiB | **已冻结遗留套件**（被 `docs/reference/spec-trace.md` 1 行直引） |
+| **#2** | 5x | `tests/contracts/cockpit-cases-client.spec.ts` | 2,209L / 100.8 KiB | 504 KiB | **已冻结遗留套件**（`testing.md` 禁新增用例，仅维护既有断言；被 `docs/reference/spec-trace.md` 2 行直引） |
+| **#3** | 4x | `tests/contracts/cockpit-settings-client.spec.ts` | 2,233L / 105.5 KiB | 422 KiB | **已冻结遗留套件**（被 `docs/reference/spec-trace.md` 1 行直引） |
 | **#4** | **4x** | `probes/e2e/dom-replay.mjs` | **1,947L / 94.0 KiB** | **376 KiB** | **高活跃**：同为 `testing.md` 指定的新交互/几何回归落点，单次 `a63c6d69` 即净增 367 行，混装 CDP 底座、纯几何评估器与多端回放 |
-| **#5** | 7x | `tests/contracts/cockpit-client.spec.mjs` | 1,040L / 53.4 KiB | 373 KiB | 注册/字典/多表层契约混编 |
-| **#6** | 5x | `tests/contracts/cockpit-intake-concierge.spec.mjs` | 1,478L / 62.7 KiB | 314 KiB | 多条入案路径状态机测试混编 |
+| **#5** | 7x | `tests/contracts/cockpit-client.spec.ts` | 1,040L / 53.4 KiB | 373 KiB | 注册/字典/多表层契约混编 |
+| **#6** | 5x | `tests/contracts/cockpit-intake-concierge.spec.ts` | 1,478L / 62.7 KiB | 314 KiB | 多条入案路径状态机测试混编 |
 
 > **关键根因结论**：原 `dsh-whole-client.vitest.ts` 独占 **3,082 KiB** 热点税（约为第 2 名的 **6 倍**），且与 `probes/e2e/dom-replay.mjs` 一起构成当前唯二仍在持续膨胀的交互回归落点；而 `cockpit-cases-client.spec.mjs` 与 `cockpit-settings-client.spec.mjs` 已被 `docs/engineering/testing.md` 冻结，治理优先级应严格低于前两者。
 
@@ -61,9 +61,9 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 
 ### 2.3 实证发现 C — `src/client/` 400 行硬线已当场击穿并诱发 CSS 压行
 
-`tests/contracts/client-modules.spec.mjs` 强制 `packages/bizsim-pack/src/client/` 下每个 `.mjs` `<= 400` 行，在基线 `4beb17f6` 上实测呈现三项硬证据：
+`tests/contracts/client-modules.spec.ts` 强制 `packages/bizsim-pack/src/client/` 下每个 `.mjs` `<= 400` 行，在基线 `4beb17f6` 上实测呈现三项硬证据：
 
-1. **三份活跃 `.mjs` 已击穿红线（实跑 `node --test tests/contracts/client-modules.spec.mjs` 当前直接 RED）**：`helpers.mjs`（**446L**）、`store.mjs`（**413L**）、`surfaces/doc-actions.mjs`（**402L**），另有 **17 个 `.mjs`** 紧贴 **300–400 行**（含 `registration.mjs` 399L、`brief.mjs` 397L、`quickstart.mjs` 396L），39 个 `.mjs` 中超过一半（20/39）挤在悬崖边。
+1. **三份活跃 `.mjs` 已击穿红线（实跑 `node --test tests/contracts/client-modules.spec.ts` 当前直接 RED）**：`helpers.mjs`（**446L**）、`store.mjs`（**413L**）、`surfaces/doc-actions.mjs`（**402L**），另有 **17 个 `.mjs`** 紧贴 **300–400 行**（含 `registration.mjs` 399L、`brief.mjs` 397L、`quickstart.mjs` 396L），39 个 `.mjs` 中超过一半（20/39）挤在悬崖边。
 2. **横向压行畸变集中在 JS 字符串承载的 CSS**：原 `shell.mjs` 仅 309 行却达 **34.3 KiB**（~114 B/行，63 行 >160ch，最长单行 L290 达 **1,160 字符**），前 5 条超长行（1,160 / 430 / 414 / 393 / 363 字符）全部是单引号 JS 字符串包裹的 CSS 规则。**这也意味着照搬 `vendor/dsh/.oxlintrc.json` 带 `ignoreStrings: true` 的 `@stylistic/max-len` 无法捕获 `shell.mjs` 压行，必须把样式本身从压缩字符串中解放出来**。
 3. **浅切片与高热度叠加**：中英字典被迫机械拆成主文件（`dictionaries-en.mjs` 383L / `dictionaries-zh.mjs` 383L）与 `-intake` 碎片；且 `src/client/` 恰是生产源码最热区（近 80 提交：`quickstart.mjs` 8x、`ambient.mjs` 7x、`shell.mjs` 6x、`cases.mjs` 6x、`store.mjs` 5x、`brief.mjs` 5x）。
 
@@ -96,4 +96,4 @@ BizSim **已自带**只读探针 `pnpm probe:surface-audit`（`probes/analyze/su
 
 - **入口层**：行数仍在 `doc-contract.spec.mjs` 预算内（`AGENTS.md` 55/100L、`CHARTER.md` 134/135L、`CONTEXT-MAP.md` <=80L、`docs/README.md` <=130L、`scaffold/AGENTS.md` <=60L/500 词），但 `AGENTS.md` 字节已达 `surface-audit.mjs` 上限的 **98.0%**，`CHARTER.md` 仅余 1 行。
 - **真偏肥的二跳操作/流程载体**：`openspec/methods/bug-fix.md`（479L / 24.6 KiB）、`docs/engineering/dev-environment.md`（351L / 19.9 KiB）、`docs/engineering/testing.md`（232L / 22.9 KiB）、`packages/bizsim-pack/README.md`（382L / 21.9 KiB），以及 `.agents/skills/` 下 6 个 OpenSpec 技能合计 `94.0 KiB`（`.agents/skills/openspec-explore/SKILL.md` 356L / 22.9 KiB）。
-- **明确豁免的完整查找矩阵**：`docs/reference/spec-trace.md`（182L / 31.5 KiB）是受 `tests/contracts/spec-trace.spec.mjs` 逐行验证的“需求→证明”完整追溯矩阵，依 `vendor/dsh` `2026-07-04-doc-tiers-and-budgets.md` 原则**不应盲目压缩或截断**，仅在查找无关组成本显著升高时才按领域拆表。
+- **明确豁免的完整查找矩阵**：`docs/reference/spec-trace.md`（182L / 31.5 KiB）是受 `tests/contracts/spec-trace.spec.ts` 逐行验证的“需求→证明”完整追溯矩阵，依 `vendor/dsh` `2026-07-04-doc-tiers-and-budgets.md` 原则**不应盲目压缩或截断**，仅在查找无关组成本显著升高时才按领域拆表。

@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -8,12 +8,12 @@ import { checkLanguageDiscipline, languageDisciplineProblems } from '../../../ch
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
-void test('live repository passes language-discipline gate', () => {
+test('live repository passes language-discipline gate', () => {
   const res = checkLanguageDiscipline(ROOT)
   assert.equal(res.ok, true, res.errors.join('; '))
 })
 
-void test('languageDisciplineProblems rejects new .mjs files, stale legacy entries, and unauthorized permanent paths', () => {
+test('languageDisciplineProblems rejects new .mjs files, stale legacy entries, and unauthorized permanent paths', () => {
   const baseline = {
     format: 1,
     permanentJs: [
@@ -50,7 +50,7 @@ void test('languageDisciplineProblems rejects new .mjs files, stale legacy entri
   assert.match(badPerm.join('\n'), /unauthorized permanentJs entry tools\/dev\/bad\.mjs/)
 })
 
-void test('checkLanguageDiscipline fails in an isolated root when an untracked .mjs appears', () => {
+test('checkLanguageDiscipline fails in an isolated root when an untracked .mjs appears', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-lang-disc-'))
   try {
     fs.mkdirSync(path.join(tmp, 'checks/quality'), { recursive: true })

@@ -1,0 +1,899 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { createElement, type ReactNode } from 'react'
+import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.ts'
+import { buildStudioDetail, type StudioDetail as ServerStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts'
+import {
+  registerCockpitRoutes,
+  type CockpitRouteRequest,
+  type CockpitRouteResponse,
+} from '../../packages/bizsim-pack/src/cockpit/routes.ts'
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
+import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/contract/what-if-calc.ts'
+import { WhatIfLab, decisionDocument } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
+import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
+import { BasisRefChip } from '../../packages/bizsim-pack/src/client/decision/charts.tsx'
+import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx'
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts'
+import type { ProcessViewState } from '../../packages/bizsim-pack/src/client/contract/store.ts'
+import type { StudioViewState } from '../../packages/bizsim-pack/src/client/contract/studio-store.ts'
+import type { ProcessDetail, StudioData, Translator } from '../../packages/bizsim-pack/src/client/contract/types.ts'
+import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
+import { textOf as sharedTextOf, type TestNode, type TestProps } from '../helpers/client-bundle.mjs'
+import { childrenOf, hooksRuntime, normalizeTree, settle, withInertHooks } from '../helpers/client-hooks.mjs'
+import { expand } from '../helpers/cockpit-client-fixture.mjs'
+import { BP, tempDir } from '../helpers/paths.mjs'
+import { writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.ts'
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
+
+interface RawNode {
+  type?: unknown
+  tag?: string
+  props?: TestProps
+  kids?: unknown[]
+}
+
+const t: Translator = key => key
+const textOf = (node: unknown): string => sharedTextOf(node, { separator: ' ', props: true })
+
+function isRawNode(value: unknown): value is RawNode {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function findAll(node: unknown, predicate: (node: RawNode) => boolean, out: RawNode[] = []): RawNode[] {
+  if (!isRawNode(node)) {
+    if (Array.isArray(node)) {
+      for (const child of node) findAll(child, predicate, out)
+    }
+    return out
+  }
+  if (predicate(node)) out.push(node)
+  for (const child of childrenOf(node)) findAll(child, predicate, out)
+  return out
+}
+
+function jsonRes(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
+function urlText(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input
+  if (input instanceof URL) return input.href
+  return input.url
+}
+
+function toClientStudio(s: ServerStudioDetail): StudioData {
+  return {
+    ...s,
+    verdicts: s.verdicts.map(v => ({ ...v, confidence: v.confidence ?? undefined })),
+  }
+}
+
+function seedStudioCase() {
+  const root = tempDir('bsim-studio-')
+  const ws = path.join(root, 'ws-studio')
+  const runDir = path.join(ws, 'runs', 'case-studio')
+  fs.mkdirSync(path.join(ws, 'runs'), { recursive: true })
+  writeRunSetMarker(path.join(ws, 'runs'))
+  initRun({ runDir, bpPath: BP, runType: 'decision_review' })
+  fs.writeFileSync(path.join(runDir, 'basis/sources.json'), JSON.stringify({
+    sources: [
+      { source_id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', readiness: 'evidence_ready', sensitivity: 'internal' },
+    ],
+  }), 'utf8')
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    items: [
+      { basis_id: 'B-001', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', route_or_revisit: 'none', value: '600000', unit: 'EUR' },
+      { basis_id: 'B-002', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', route_or_revisit: 'none', value: '45000', unit: 'EUR' },
+      { basis_id: 'B-003', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'scenario_material', use_mode: 'scenario', status: 'conditional', route_or_revisit: 'human_now', value: '120', unit: 'studios' },
+      { basis_id: 'B-004', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'sensitivity', status: 'missing', route_or_revisit: 'human_now', value: '232', unit: 'EUR' },
+    ],
+  }), 'utf8')
+  fs.writeFileSync(path.join(runDir, 'basis/BASIS.md'), [
+    '# Basis',
+    '',
+    '## Readiness Summary',
+    '',
+    'Ready for pilot check.',
+    '',
+    '## Basis Items',
+    '',
+    '| basis_id | label | role | source_ref | value_kind | value | unit | materiality | use_mode | status | route_or_revisit |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
+    '| B-001 | Opening cash | bp_number | SRC-1 | number | 600000 | EUR | decision_critical | base | usable | none |',
+    '| B-002 | Monthly burn | bp_number | SRC-1 | number | 45000 | EUR | decision_critical | base | usable | none |',
+    '| B-003 | Target customers | bp_number | SRC-1 | number | 120 | studios | scenario_material | scenario | conditional | human_now |',
+    '| B-004 | Monthly ARPU | bp_number | SRC-1 | number | 232 | EUR | decision_critical | sensitivity | missing | human_now |',
+  ].join('\n'), 'utf8')
+  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
+    derived: [
+      { metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-002' }, output: 13.33, unit: 'months', time_scope: 'month 0' },
+      { metric_id: 'M-REV', formula_ref: 'calc.revenue.v1', inputs: { customers: 'B-003', arpu: 'B-004' }, output: 27840, unit: 'EUR', time_scope: 'month 12' },
+    ],
+  }), 'utf8')
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), [
+    '# Scenarios',
+    '',
+    '## Driver Tree',
+    '',
+    '| driver_id | formula | input_basis_refs |',
+    '|---|---|---|',
+    '| DRV-1 | cash / burn | B-001, B-002 |',
+    '',
+    '## Derived Metrics',
+    '',
+    '| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |',
+    '|---|---|---|---|---|---|---|',
+    '| M-RUNWAY | cash / burn | calc.runway.v1 | B-001, B-002 | 13.33 | months | month 0 |',
+    '| M-REV | customers * arpu | calc.revenue.v1 | B-003, B-004 | 27840 | EUR | month 12 |',
+    '',
+    '## Scenario Matrix',
+    '',
+    '| scenario | outputs | delta | trigger | human_owner |',
+    '|---|---|---|---|---|',
+    '| base | 119264 EUR | 0 | churn <= 2.5% | founder |',
+    '| upside | 248400 EUR | +129136 EUR | studios >= 160 | sales |',
+    '| downside | -42100 EUR | -161364 EUR | churn >= 5% | cfo |',
+  ].join('\n'), 'utf8')
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
+  for (const [seat, verdict, conf, dissent] of [
+    ['cfo', 'oppose', 4, 'Cap burn at 13.3k/mo'],
+    ['cmo', 'conditional', 3, 'Need 15 customer interviews'],
+    ['ops', 'conditional', 4, 'Cap pilot at 50 studios'],
+    ['buyer', 'support', 3, ''],
+  ]) {
+    fs.writeFileSync(path.join(runDir, `panel/verdicts/${seat}.json`), JSON.stringify({
+      lens: seat,
+      verdict,
+      confidence: conf,
+      top_strengths: [`${seat} strength`],
+      top_risks: [`${seat} risk`],
+      must_answer: [`${seat} question`],
+      kill_criteria: [`${seat} kill`],
+      basis_refs: ['B-001'],
+      ...(dissent ? { dissent_note: dissent } : {}),
+    }), 'utf8')
+  }
+  return runDir
+}
+
+test('what-if-calc.ts mirrors calc.mjs closed formulas exactly and hides missing models', () => {
+  assert.deepEqual(Object.keys(WHAT_IF_FORMULAS).sort(), Object.keys(FORMULAS).sort())
+  const vectors: Array<readonly [string, Record<string, number>]> = [
+    ['calc.revenue.v1', { customers: 120, arpu: 232 }],
+    ['calc.cac.v1', { spend: 50400, customers: 120 }],
+    ['calc.ltv.v1', { arpu: 232, margin: 0.82, lifetime_months: 40 }],
+    ['calc.runway.v1', { cash: 600000, monthly_burn: 45000 }],
+    ['calc.human_efficiency.v1', { revenue: 1200000, headcount: 6 }],
+  ]
+  for (const [ref, params] of vectors) {
+    assert.deepEqual(computeWhatIfMetric(ref, params), computeMetric(ref, params), `${ref} mismatch`)
+  }
+  assert.equal(computeWhatIfMetric('calc.unknown.v1', { a: 1 }), null)
+  assert.equal(computeWhatIfMetric('calc.runway.v1', { cash: 100, monthly_burn: 0 }), null)
+  assert.deepEqual(extractWhatIfDrivers(null), [])
+  assert.deepEqual(extractWhatIfDrivers({ model: { derived: [{ formula_ref: 'calc.custom.v9', inputs: { x: 'B-1' } }], numericBasis: { 'B-1': 10 } } }), [])
+})
+
+test('buildStudioDetail and detail=studio route return bounded visuals without changing default projection', () => {
+  const runDir = seedStudioCase()
+  try {
+    const state = readState(runDir)
+    const studio = buildStudioDetail(runDir, state)
+    assert.equal(studio.schema, 'bizsim-studio/1')
+    assert.equal(studio.basis.counts.total, 4)
+    assert.equal(studio.basis.counts.usable, 2)
+    assert.equal(studio.basis.items.find(i => i.id === 'B-001')?.label, 'Opening cash')
+    assert.equal(studio.sources[0]?.id, 'SRC-1')
+    assert.equal(studio.model.derived.length, 2)
+    assert.equal(studio.model.numericBasis['B-001'], 600000)
+    assert.equal(studio.scenarios.length, 3)
+    assert.equal(studio.verdicts.length, 4)
+    assert.deepEqual(studio.errors, [])
+
+    type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
+    const routes = new Map<string, RouteHandler>()
+    registerCockpitRoutes({
+      connection: { requestRejection: () => undefined },
+      webServer: { register: (r) => { routes.set(r.path, r.handler); return () => {} } },
+    })
+    const invoke = (url: string): { status: number; json: Record<string, unknown> } => {
+      const out = { status: 0, body: '' }
+      const handler = routes.get('/bizsim/projection')
+      assert.ok(handler, 'projection route must be registered')
+      void handler({ url }, {
+        writeHead: (s) => { out.status = s },
+        end: (b) => { out.body = b ?? '' },
+      })
+      const parsed: unknown = JSON.parse(out.body)
+      assert.ok(isRecord(parsed), 'route response must be a JSON object')
+      return { status: out.status, json: parsed }
+    }
+    const std = invoke(`bizsim/projection?run=${encodeURIComponent(runDir)}`)
+    const stu = invoke(`bizsim/projection?run=${encodeURIComponent(runDir)}&detail=studio`)
+    assert.equal(std.status, 200)
+    assert.equal(stu.status, 200)
+    assert.equal(std.json.schema, undefined)
+    assert.equal(stu.json.schema, 'bizsim-studio/1')
+    assert.deepEqual(buildProjection(runDir).brief, std.json.brief)
+
+    // Corrupt model.json and delete panel/verdicts -> degrades cleanly, never throws
+    fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), '{bad-json', 'utf8')
+    fs.rmSync(path.join(runDir, 'panel/verdicts'), { recursive: true, force: true })
+    const degraded = buildStudioDetail(runDir, state)
+    assert.equal(degraded.schema, 'bizsim-studio/1')
+    assert.deepEqual(degraded.model.derived, [])
+    assert.deepEqual(degraded.verdicts, [])
+    assert.ok(degraded.errors.length >= 1)
+  } finally {
+    fs.rmSync(runDir, { recursive: true, force: true })
+  }
+})
+
+interface MockHoverCardProps {
+  inline?: boolean
+  grouped?: boolean
+  anchor?: ReactNode
+  content?: ReactNode
+}
+
+interface MockHoverGroupProps {
+  className?: string
+  children?: ReactNode
+}
+
+test('decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,grouped), and draft-only WhatIfLab', async () => {
+  const hoverCalls: Array<{ inline: unknown; grouped: unknown; anchor: unknown; content: unknown }> = []
+  const runtime = hooksRuntime()
+  const MockHoverCard = (props: MockHoverCardProps) => {
+    hoverCalls.push({ inline: props.inline, grouped: props.grouped, anchor: props.anchor, content: props.content })
+    return createElement(
+      'span',
+      { className: 'mock-hc', 'data-inline': props.inline, 'data-grouped': props.grouped },
+      props.anchor,
+      props.content,
+    )
+  }
+  const MockHoverGroup = (props: MockHoverGroupProps) => createElement('div', { className: props.className }, props.children)
+  setDshPrimitives({ HoverCard: MockHoverCard, HoverCardGroup: MockHoverGroup })
+
+  const drafts: string[] = []
+  const views: Array<{ view: string; arg: string }> = []
+  const p = {
+    run: { id: 'case-dach', as_of: '2026-11-28T00:00:00.000Z' },
+    brief: {
+      call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'pilot only', owner: 'Founder', clock: 'before signing' },
+      crux: [{ claim: 'cash is tight', why: 'fixed burn', refs: ['B-001'] }],
+      change: [
+        { variable: 'burn', current: '45k', threshold: '<50k', effect: '-148000', unit: 'EUR', period: '12m', source: 'B-002' },
+        { variable: 'churn', current: 'unknown', threshold: 'n/a', effect: '', unit: 'EUR', period: '12m', source: 'B-004', not_computed: 'missing baseline churn' },
+      ],
+      against: { dissent: [{ lens: 'cfo', claim: 'cap burn', what_would_resolve: 'committed funding' }], red_team: [] },
+      gaps: [{ gap: 'WTP survey', critical: true, owner: 'analyst', route: 'interviews', due: '12-05' }],
+      ask: { question: 'Approve pilot?', options: [{ label: 'Conditional go', protocol_option: 'conditional_go', consequence: 'cap 13.3k' }], recommended: 'conditional_go' },
+      instrument: { not_done: '' },
+    },
+    process: { steps: [{ id: 'basis', state: 'ran' }] },
+    provenance: { sources: ['SRC-1'] },
+    reliability: { evidence: { total: 4, usable: 2, conditional: 1, missing: 1, conflicting: 0 }, panel: { seats: 4, state: 'ok' }, validation: { state: 'pass' } },
+    audit: { dids: 1, decisions: 1 },
+    final: { path: 'deliverables/FINAL.md', exists: true },
+    errors: [],
+    legacy: false,
+  }
+  const studio = {
+    schema: 'bizsim-studio/1',
+    basis: {
+      counts: { total: 4, usable: 2, conditional: 1, missing: 1, conflicting: 0 },
+      items: [
+        { id: 'B-001', label: 'Opening cash', value: '600000', unit: 'EUR', scope: 'month 0', status: 'usable', materiality: 'decision_critical', source_ref: 'SRC-1' },
+        { id: 'B-002', label: 'Monthly burn', value: '45000', unit: 'EUR', scope: 'monthly', status: 'usable', materiality: 'decision_critical', source_ref: 'SRC-1' },
+      ],
+      truncated: false,
+    },
+    sources: [{ id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', readiness: 'evidence_ready', sensitivity: 'internal' }],
+    model: {
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-002' }, output: 13.33, unit: 'months' }],
+      numericBasis: { 'B-001': 600000, 'B-002': 45000 },
+    },
+    scenarios: [{ scenario: 'base', outputs: '119264 EUR', delta: '0', trigger: 'churn <= 2.5%', human_owner: 'founder' }],
+    verdicts: [{ lens: 'cfo', verdict: 'oppose', bucket: 'oppose', confidence: 4, top_strengths: ['margin'], top_risks: ['burn'], kill_criteria: ['churn > 4.5%'], dissent_note: 'cap spend' }],
+    criteria: [{ id: 'DP-1', label: 'Protect runway' }],
+    errors: [],
+  }
+
+  const expandTree = async (node: unknown): Promise<TestNode> => {
+    if (node === null || node === undefined || typeof node !== 'object') return normalizeTree(node)
+    if (Array.isArray(node)) return normalizeTree(await Promise.all(node.map(expandTree)))
+    const raw = normalizeTree(node)
+    const kids = childrenOf(raw)
+    if (typeof raw.type === 'function') {
+      const merged = kids.length ? { ...raw.props, children: kids } : raw.props
+      return expandTree(await settle(runtime, raw.type, merged))
+    }
+    return {
+      ...raw,
+      props: { ...raw.props },
+      kids: await Promise.all(kids.map(expandTree)),
+    }
+  }
+
+  try {
+    const rawTree = await settle(runtime, decisionDocument, {
+      t,
+      p,
+      studio,
+      cwd: '/tmp/case-dach',
+      inputActions: { setDraft: (text: string) => { drafts.push(text) } },
+      openView: (view: string, arg: string) => { views.push({ view, arg }) },
+      openDocument: () => true,
+    })
+    const tree = await expandTree(rawTree)
+    const out = textOf(tree)
+    assert.match(out, /studio\.whatIfReadOnly/)
+    assert.match(out, /13\.33/)
+    assert.match(out, /missing baseline churn/)
+    assert.match(out, /cap spend/)
+    assert.ok(hoverCalls.length >= 1, 'HoverCard used for B-* refs')
+    assert.ok(hoverCalls.every(c => c.inline === true && c.grouped === true), 'HoverCard must set inline:true and grouped:true')
+    const svgs = findAll(tree, n => n.type === 'svg')
+    assert.ok(svgs.length >= 1, 'SensitivityTornado renders SVG bar')
+
+    const askBtn = findAll(tree, n => n.type === 'button' && textOf(n).includes('studio.whatIfAsk'))[0]
+    assert.ok(askBtn?.props?.onClick, 'renders What-If Ask button')
+    askBtn.props.onClick()
+    assert.equal(drafts.length, 1)
+    assert.deepEqual(views, [{ view: 'chat', arg: '' }])
+  } finally {
+    runtime.dispose()
+    setDshPrimitives(null)
+  }
+})
+
+test('buildStudioDetail derives readable basis label fallback and strips Markdown syntax in scenarios', () => {
+  const runDir = seedStudioCase()
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    items: [
+      { basis_id: 'B-1', role: 'bp_claim', source_ref: 'SRC-1', value_kind: 'statement', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'medium', route_or_revisit: 'none', value: 'Industrial vision equipment B2B sales', unit: 'unit', time_scope: 'Y1', frame_ref: '' },
+      { basis_id: 'B-2', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', route_or_revisit: 'none', value: '36', unit: '%', time_scope: 'Y1', frame_ref: '' },
+      { basis_id: 'B-3', label: 'Explicit cash reserve', role: 'assumption', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'medium', route_or_revisit: 'none', value: '500', unit: 'k CNY', time_scope: 'Y1', frame_ref: '' },
+    ],
+  }), 'utf8')
+  fs.writeFileSync(path.join(runDir, 'basis/BASIS.md'), [
+    '# Basis',
+    '',
+    '## Readiness Summary',
+    '',
+    '| readiness_class | basis_refs | safe_summary | route_or_revisit |',
+    '|---|---|---|---|',
+    '| core | B-1..B-3 | ready | none |',
+    '',
+    '## Basis Items',
+    '',
+    '| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| B-1 | bp_claim | SRC-1 | statement | Industrial vision equipment B2B sales | unit | Y1 | decision_critical | base | usable | medium | none |  |',
+    '| B-2 | bp_number | SRC-1 | number | 36 | % | Y1 | decision_critical | base | usable | high | none |  |',
+    '| B-3 | assumption | SRC-1 | number | 500 | k CNY | Y1 | decision_critical | base | usable | medium | none |  |',
+  ].join('\n'), 'utf8')
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), [
+    '# Scenarios',
+    '',
+    '## Driver Tree',
+    '',
+    '| driver_id | formula | input_basis_refs |',
+    '|---|---|---|',
+    '| DRV-1 | margin | B-2 |',
+    '',
+    '## Scenario Matrix',
+    '',
+    '| scenario | 进入结构 | 关键差异 | trigger | human_owner |',
+    '|---|---|---|---|---|',
+    '| **base** | 单国**非独家代理 / 按项目授权**先行（B-10 补齐前不签独家，见 DP-4），首年 3 台，OA 60 天，渠道折扣 20%，**可撤性不是结构属性而是合同条款约束必须保留退出通道** | **轻资产**；渠道后毛利 `20.0%`，**合规摊销暂记 0**，δ=25% 降至 14.7% | churn <= 2.5% | `founder` |',
+  ].join('\n'), 'utf8')
+
+  const studio = buildStudioDetail(runDir)
+  assert.ok(studio.basis.items.every(item => typeof item.label === 'string' && item.label.trim().length > 0), 'every basis item must carry non-empty label')
+  const b0 = studio.basis.items[0]
+  const b1 = studio.basis.items[1]
+  const b2 = studio.basis.items[2]
+  assert.ok(b0 && b1 && b2)
+  assert.equal(b2.label, 'Explicit cash reserve')
+  assert.match(b0.label, /Industrial vision equipment B2B sales/)
+  assert.match(b1.label, /36/)
+  assert.equal(studio.scenarios.length, 1)
+  const sc0 = studio.scenarios[0]
+  assert.ok(sc0)
+  assert.equal(sc0.scenario, 'base')
+  assert.ok(sc0.delta.length > 0, 'Chinese 关键差异 column must populate delta')
+  assert.doesNotMatch(sc0.outputs, /\*\*|__|`/)
+  assert.doesNotMatch(sc0.delta, /\*\*|__|`/)
+  assert.match(sc0.delta, /轻资产/)
+  assert.equal(sc0.human_owner, 'founder')
+})
+
+test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities localize cleanly in zh and en', () => {
+  setDshPrimitives({
+    HoverCard: (props: MockHoverCardProps) => createElement('span', {}, props.anchor, props.content),
+    HoverCardGroup: (props: MockHoverGroupProps) => createElement('div', {}, props.children),
+  })
+  const trFrom = (dict: Record<string, string>): Translator =>
+    key => (Object.prototype.hasOwnProperty.call(dict, key) ? (dict[key] ?? key) : key)
+
+  const p = {
+    run: { id: 'case-i18n', path: '/ws/runs/case-i18n', as_of: '2026-12-03T00:00:00Z' },
+    brief: {
+      call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'ok' },
+      crux: [],
+      change: [],
+      against: { dissent: [], red_team: [] },
+      gaps: [{ gap: 'B2B 续约率缺失', critical: true, owner: '分析师', route: '访谈', due: '下周' }],
+      ask: { question: '批准试点？', options: [] },
+      instrument: { not_done: '' },
+    },
+    process: { steps: [] },
+    provenance: { sources: [] },
+    reliability: { evidence: { total: 1, usable: 1, conditional: 0, missing: 0, conflicting: 0 } },
+    audit: { dids: 0, decisions: 0 },
+    final: { exists: false },
+  }
+  const d = {
+    scope: { kind: 'human', counts: { user: 1, operator: 0 } },
+    phases: [],
+    gates: [],
+    verdicts: [],
+    pev: {
+      iteration: 'PEV-1',
+      verdict: 'fail',
+      findings: { total: 4, minor: 1, major: 2, critical: 1 },
+      items: [
+        { id: 'F-1', severity: 'CRITICAL', summary: '高风险缺口' },
+        { id: 'F-2', severity: 'MAJOR', summary: '口径偏差' },
+        { id: 'F-3', severity: 'MINOR', summary: '措辞不清' },
+        { id: 'F-4', severity: 'CUSTOM_NOTE', summary: '未知级别保留回退' },
+      ],
+    },
+    hitl: [],
+    checks: { total: 0, shown: 0, rows: [] },
+  }
+
+  const zhT = trFrom(ZH)
+  const enT = trFrom(EN)
+
+  const zhStudioText = textOf(expand(decisionDocument({ t: zhT, p, studio: {}, locale: 'zh' })))
+  assert.doesNotMatch(zhStudioText, /\(critical\)/, `Decision Studio zh must not render raw (critical): ${zhStudioText}`)
+  assert.match(zhStudioText, /\(关键\)/)
+
+  const matCases: Array<readonly [string, string, string]> = [
+    ['decision_critical', '决定性', 'Decision-critical'],
+    ['scenario_material', '情景关键', 'Scenario-material'],
+    ['supporting', '支撑性', 'Supporting'],
+  ]
+  for (const [mat, zhLabel, enLabel] of matCases) {
+    const basisMap = { 'B-1': { id: 'B-1', label: 'Cash', value: '100', status: 'usable', materiality: mat } }
+    const zhChip = textOf(expand(BasisRefChip({ t: zhT, refId: 'B-1', basisMap, sourceMap: {} })))
+    const enChip = textOf(expand(BasisRefChip({ t: enT, refId: 'B-1', basisMap, sourceMap: {} })))
+    assert.ok(!zhChip.includes(mat) && zhChip.includes(zhLabel), `BasisRefChip zh must translate ${mat} -> ${zhLabel}, got: ${zhChip}`)
+    assert.ok(!enChip.includes(mat) && enChip.includes(enLabel), `BasisRefChip en must translate ${mat} -> ${enLabel}, got: ${enChip}`)
+  }
+
+  const zhProcText = textOf(expand(processDocument({ t: zhT, p, d, locale: () => 'zh' })))
+  assert.doesNotMatch(zhProcText, /\b(minor|major|critical)\b/i, `Process PEV zh must not render raw English severities: ${zhProcText}`)
+  assert.match(zhProcText, /1 轻微 \/ 2 重要 \/ 1 关键/)
+  assert.match(zhProcText, /F-1 关键 —/)
+  assert.match(zhProcText, /F-2 重要 —/)
+  assert.match(zhProcText, /F-3 轻微 —/)
+  assert.match(zhProcText, /F-4 CUSTOM_NOTE —/)
+  setDshPrimitives(null)
+})
+
+test('WhatIfLab resets stale slider overrides when switching runPath while preserving same-case polling updates', async () => {
+  const runtime = hooksRuntime()
+  const studioA = {
+    basis: { items: [{ id: 'B-1', label: 'Cash', unit: 'EUR' }, { id: 'B-2', label: 'Burn', unit: 'EUR' }] },
+    model: {
+      numericBasis: { 'B-1': 1000, 'B-2': 100 },
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' } }],
+    },
+  }
+  const studioB = {
+    basis: { items: [{ id: 'B-1', label: 'Cash', unit: 'EUR' }, { id: 'B-2', label: 'Burn', unit: 'EUR' }] },
+    model: {
+      numericBasis: { 'B-1': 100, 'B-2': 10 },
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' } }],
+    },
+  }
+  const findSlider = (node: unknown, driverId: string): RawNode | null =>
+    findAll(node, n => n.type === 'input' && n.props?.['data-driver'] === driverId)[0] ?? null
+  try {
+    const treeA = await settle(runtime, WhatIfLab, { t, studio: studioA, runPath: '/ws/runs/case-a', basisMap: {}, sourceMap: {} })
+    const sliderA = findSlider(treeA, 'B-1')
+    assert.ok(sliderA?.props?.onChange, 'slider B-1 must render for case-a')
+    sliderA.props.onChange({ target: { value: '1400' } })
+    const updatedA = await settle(runtime, WhatIfLab, { t, studio: studioA, runPath: '/ws/runs/case-a', basisMap: {}, sourceMap: {} })
+    assert.ok(textOf(updatedA).includes('14 months'), 'same-case poll keeps modified 14 months KPI')
+
+    await settle(runtime, WhatIfLab, { t, studio: studioB, runPath: '/ws/runs/case-b', basisMap: {}, sourceMap: {} })
+    const afterSwitchB = await settle(runtime, WhatIfLab, { t, studio: studioB, runPath: '/ws/runs/case-b', basisMap: {}, sourceMap: {} })
+    const sliderB = findSlider(afterSwitchB, 'B-1')
+    assert.ok(sliderB, 'slider B-1 must render for case-b')
+    assert.equal(sliderB.props?.value, '100', 'switching runPath must reset stale override from case-a')
+  } finally {
+    runtime.dispose()
+  }
+})
+
+test('BUG-565: briefDocument and decisionDocument merge p.ask.recorded so AskOptions renders view.recorded badge', () => {
+  setDshPrimitives(null)
+  try {
+    const proj = {
+      run: { id: 'case-rec', path: '/ws/runs/case-rec', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z' },
+      readiness: { state: 'ready' },
+      brief: {
+        call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'ok' },
+        crux: [], gaps: [], against: {},
+        ask: {
+          question: 'Select path',
+          recommended: 'Opt A',
+          options: [
+            { label: 'Opt A', protocol_option: 'opt_a' },
+            { label: 'Opt B', protocol_option: 'opt_b' },
+          ],
+        },
+      },
+      ask: { hitl: null, recorded: { option: 'opt_b', owner: 'founder', note: 'approved' } },
+      process: { steps: [] },
+      final: { exists: false },
+      errors: [],
+      missing: [],
+    }
+    const briefTxt = textOf(expand(briefDocument({ t, p: proj, cwd: '/ws', sessionId: null })))
+    const decisionTxt = textOf(expand(decisionDocument({ t, p: proj, studio: {}, cwd: '/ws' })))
+    assert.match(briefTxt, /view\.recorded/, 'briefDocument must render recorded badge when p.ask.recorded is present')
+    assert.match(decisionTxt, /view\.recorded/, 'decisionDocument must render recorded badge when p.ask.recorded is present')
+  } finally {
+    setDshPrimitives(null)
+  }
+})
+
+test('BUG-569: DecisionView surfaces studioView.error and studio.errors warnings visibly instead of swallowing failures', async () => {
+  const runtime = hooksRuntime()
+  const { resetStore } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
+  const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/decision/decision-studio.tsx')
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    const s = urlText(url)
+    if (s.includes('detail=studio')) {
+      return jsonRes({ error: 'studio boom' }, 500)
+    }
+    return jsonRes({
+      run: { id: 'case-s', path: '/ws/runs/case-s', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z' },
+      readiness: { state: 'ready' },
+      brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [], ask: { question: 'Q', options: [] }, against: {} },
+      errors: [],
+      missing: [],
+    })
+  }
+  try {
+    const tree = await settle(runtime, DecisionView, { sessionId: 's-err', cwd: '/ws', t, locale: 'en' })
+    const txt = textOf(tree)
+    assert.match(txt, /studio\.loadError|studio\.partialError/, 'DecisionView must visibly warn when detail=studio fails 500')
+  } finally {
+    globalThis.fetch = prevFetch
+    runtime.dispose()
+    resetStore()
+  }
+  const partialTree = decisionDocument({
+    t,
+    p: { run: { id: 'c', path: '/ws/runs/c' }, brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: {} } },
+    studio: { errors: ['scenarios/model.json: bad unit'] },
+  })
+  assert.match(textOf(partialTree), /studio\.partialError|bad unit/, 'decisionDocument must surface non-empty studio.errors')
+})
+
+test('BUG-564: buildStudioDetail validates formula input units and fails closed without rescaling', () => {
+  const runDir = seedStudioCase()
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    items: [
+      { basis_id: 'B-1', label: 'Cash', role: 'assumption', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', value: 500, unit: 'kEUR' },
+      { basis_id: 'B-2', label: 'Burn', role: 'assumption', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', value: 50000, unit: 'EUR/month' },
+    ],
+  }), 'utf8')
+  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
+    derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' }, output: 0.01 }],
+  }), 'utf8')
+  const studio = buildStudioDetail(runDir)
+  assert.equal(studio.model.derived.length, 0, 'mismatched kEUR vs EUR/month derived entry must be rejected')
+  assert.ok(studio.errors.some(e => /mismatched|unit/i.test(e)), `studio.errors must record unit validation failure (got ${studio.errors.join('; ')})`)
+})
+
+test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches and readonly resumePendingInChat callbacks', async () => {
+  const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/decision/decision-studio.tsx')
+  const runtime = hooksRuntime()
+  const { entry: storeEntry, resetStore } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    const s = urlText(url)
+    if (s.includes('s-runset')) return jsonRes({ code: 'run-set-as-workspace', workspace: '/ws' }, 400)
+    if (s.includes('s-legacy')) return jsonRes({ run: { id: 'old', path: '/ws/runs/old' }, legacy: true, final: { exists: false } })
+    if (s.includes('s-nr')) {
+      return jsonRes({
+        run: { id: 'c2', path: '/ws/runs/c2' },
+        readiness: { state: 'not_ready' },
+        ask: { hitl: { type: 'basis_authorize', question: 'Authorize?' } },
+        provenance: { sources: ['bp'] },
+        process: { steps: [] },
+      })
+    }
+    return jsonRes({ code: 'no-run' })
+  }
+  const expandTree = (node: unknown): TestNode => expand(node)
+  try {
+    const noWs = await settle(runtime, DecisionView, { t, locale: 'en' })
+    assert.match(textOf(expandTree(noWs)), /brief\.noWorkspace/)
+
+    storeEntry('session:s-runset').failure = { code: 'run-set-as-workspace', status: 400, workspace: '/ws' }
+    storeEntry('session:s-runset').loading = false
+    const runSetTree = await settle(runtime, DecisionView, { sessionId: 's-runset', cwd: '/ws/runs', t, locale: 'en' })
+    assert.match(textOf(expandTree(runSetTree)), /brief\.runSet/)
+
+    storeEntry('session:s-nocase').data = { code: 'no-run' }
+    storeEntry('session:s-nocase').loading = false
+    const noCaseTree = await settle(runtime, DecisionView, { sessionId: 's-nocase', cwd: '/ws', t, locale: 'en' })
+    assert.match(textOf(expandTree(noCaseTree)), /brief\.noCase/)
+
+    storeEntry('session:s-legacy').data = { run: { id: 'old', path: '/ws/runs/old' }, legacy: true, final: { exists: false } }
+    storeEntry('session:s-legacy').loading = false
+    const legacyTree = await settle(runtime, DecisionView, { sessionId: 's-legacy', cwd: '/ws', t, locale: 'en' })
+    assert.match(textOf(expandTree(legacyTree)), /brief\.legacy/)
+
+    const resumed: Array<{ kind: string; rp: string | null; h: { type: string; question: string } }> = []
+    const hitl = { type: 'basis_authorize', question: 'Authorize?' }
+    const docTree = expand(decisionDocument({
+      t,
+      cwd: '/ws',
+      readonly: true,
+      onResumePendingCase: (rp, h) => { resumed.push({ kind: 'doc', rp, h }) },
+      p: {
+        run: { id: 'c', path: '/ws/runs/c' },
+        ask: { hitl },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: { hitl } },
+      },
+    }))
+    const docBtn = findAll(docTree, n => typeof n.props?.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0]
+    assert.ok(docBtn?.props?.onClick, 'readonly decisionDocument with pending HITL renders resumePendingInChat button')
+    docBtn.props.onClick()
+
+    const nrTree = expand(decisionDocument({
+      t,
+      cwd: '/ws',
+      readonly: true,
+      onResumePendingCase: (rp, h) => { resumed.push({ kind: 'notReady', rp, h }) },
+      p: {
+        run: { id: 'c2', path: '/ws/runs/c2' },
+        readiness: { state: 'not_ready' },
+        ask: { hitl },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: { hitl } },
+      },
+    }))
+    const nrBtn = findAll(nrTree, n => typeof n.props?.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0]
+    if (nrBtn?.props?.onClick) nrBtn.props.onClick()
+    assert.ok(resumed.some(r => r.kind === 'doc' && r.rp === '/ws/runs/c'))
+
+    // Also render DecisionView with a not_ready store entry to cover the briefNotReady branch inside DecisionView
+    storeEntry('session:s-nr').data = {
+      run: { id: 'c2', path: '/ws/runs/c2' },
+      readiness: { state: 'not_ready' },
+      ask: { hitl },
+      provenance: { sources: ['bp'] },
+      process: { steps: [] },
+    }
+    storeEntry('session:s-nr').loading = false
+    const nrView = await settle(runtime, DecisionView, {
+      sessionId: 's-nr',
+      cwd: '/ws',
+      t,
+      locale: 'en',
+      session: { blank: true },
+      onResumePendingCase: (rp, h) => { resumed.push({ kind: 'nrView', rp, h }) },
+    })
+    const nrViewBtn = findAll(nrView, n => typeof n.props?.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0]
+    assert.ok(nrViewBtn?.props?.onClick, 'readonly not_ready DecisionView renders resumePendingInChat button')
+    nrViewBtn.props.onClick()
+    assert.ok(resumed.some(r => r.kind === 'nrView' && r.rp === '/ws/runs/c2'))
+  } finally {
+    globalThis.fetch = prevFetch
+    runtime.dispose()
+    resetStore()
+  }
+})
+
+test('UX v8 (3/3): buildStudioDetail returns readable derived metric labels, WhatIfLab renders friendly KPI labels with tooltips, and Decision Desk headlines run.question with localized audit labels', () => {
+  const runDir = seedStudioCase()
+  try {
+    // Default fallback labels when neither model.json nor SCENARIOS.md declares label
+    const studioDefault = buildStudioDetail(runDir)
+    assert.equal(studioDefault.model.derived.length, 2)
+    assert.equal(studioDefault.model.derived[0]?.label, 'Cash runway')
+    assert.equal(studioDefault.model.derived[1]?.label, 'Revenue')
+
+    // Explicit authored label in model.json & SCENARIOS.md Derived Metrics table wins
+    fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
+      derived: [
+        { metric_id: 'M-RUNWAY', label: '现金跑道（月）', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-002' }, output: 13.33, unit: 'months', time_scope: 'month 0' },
+        { metric_id: 'M-REV', formula_ref: 'calc.revenue.v1', inputs: { customers: 'B-003', arpu: 'B-004' }, output: 27840, unit: 'EUR', time_scope: 'month 12' },
+      ],
+    }), 'utf8')
+    fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), [
+      '# Scenarios',
+      '',
+      '## Derived Metrics',
+      '',
+      '| metric_id | label | formula | formula_ref | input_basis_refs | output | unit | time_scope |',
+      '|---|---|---|---|---|---|---|---|',
+      '| M-RUNWAY | Fallback runway | cash / burn | calc.runway.v1 | B-001, B-002 | 13.33 | months | month 0 |',
+      '| M-REV | **首年**月营收 | customers * arpu | calc.revenue.v1 | B-003, B-004 | 27840 | EUR | month 12 |',
+    ].join('\n'), 'utf8')
+    const studioAuthored = buildStudioDetail(runDir)
+    assert.equal(studioAuthored.model.derived[0]?.label, '现金跑道（月）')
+    assert.equal(studioAuthored.model.derived[1]?.label, '首年月营收')
+
+    // Client WhatIfLab + decisionDocument in zh
+    const tZh: Translator = key => ZH[key] ?? key
+    const tEn: Translator = key => EN[key] ?? key
+    const clientStudioDefault = toClientStudio(studioDefault)
+    const clientStudioAuthored = toClientStudio(studioAuthored)
+    const kpiTreeZh = withInertHooks(() => WhatIfLab({ t: tZh, studio: clientStudioDefault, runPath: runDir }))
+    const kpiLabelsZh = findAll(kpiTreeZh, n => n.props?.className === 'bsim-kpi-label')
+    assert.equal(kpiLabelsZh.length, 2)
+    assert.equal(sharedTextOf(kpiLabelsZh[0]), '资金跑道', 'zh WhatIfLab localizes default runway formula cleanly')
+    assert.equal(kpiLabelsZh[0]?.props?.title, 'M-RUNWAY (calc.runway.v1)', 'raw metric_id and formula_ref move to title tooltip')
+    assert.equal(sharedTextOf(kpiLabelsZh[1]), '营收规模')
+
+    const kpiTreeCustom = withInertHooks(() => WhatIfLab({ t: tZh, studio: clientStudioAuthored, runPath: runDir }))
+    const kpiLabelsCustom = findAll(kpiTreeCustom, n => n.props?.className === 'bsim-kpi-label')
+    assert.equal(sharedTextOf(kpiLabelsCustom[0]), '现金跑道（月）', 'authored custom label wins over default formula label')
+    assert.equal(sharedTextOf(kpiLabelsCustom[1]), '首年月营收')
+
+    const docZh = decisionDocument({
+      t: tZh,
+      cwd: runDir,
+      studio: clientStudioDefault,
+      p: {
+        run: { id: 'case-coffee-pilot', question: '是否先开 3 家试点门店验证复购？', as_of: '2026-12-06T00:00:00.000Z' },
+        brief: {
+          call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'pilot first' },
+          crux: [], change: [], against: { dissent: [], red_team: [] }, gaps: [], ask: { question: 'Q', options: [] },
+        },
+        process: { steps: [{ id: 'basis', state: 'ran' }] },
+        provenance: { sources: ['SRC-1'] },
+        audit: { dids: 5, decisions: 2 },
+        final: { path: 'deliverables/FINAL.md', exists: true },
+        errors: [],
+      },
+    })
+    const docTextZh = sharedTextOf(docZh, { separator: ' ', props: false })
+    assert.match(docTextZh, /是否先开 3 家试点门店验证复购？/, 'Decision Desk topbar headlines run.question')
+    assert.match(docTextZh, /已核实判断: 5/, 'Decision Desk localizes D-ID count')
+    assert.match(docTextZh, /人类决策记录: 2/, 'Decision Desk localizes DEC count')
+    assert.doesNotMatch(docTextZh, /\bD-ID:\s*5|\bDEC:\s*2/, 'raw D-ID:/DEC: prefixes do not leak into visible text')
+    const auditDid = findAll(docZh, n => n.props?.title === 'D-ID')[0]
+    const auditDec = findAll(docZh, n => n.props?.title === 'DEC')[0]
+    assert.ok(auditDid && auditDec, 'D-ID and DEC preserved on title tooltips')
+
+    const docEn = decisionDocument({
+      t: tEn,
+      cwd: runDir,
+      studio: clientStudioDefault,
+      p: {
+        run: { id: 'case-coffee-pilot', question: 'Pilot 3 stores first?', as_of: '2026-12-06T00:00:00.000Z' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'clear' }, crux: [], change: [], against: {}, gaps: [], ask: { question: 'Q', options: [] } },
+        process: { steps: [] }, provenance: { sources: [] }, audit: { dids: 3, decisions: 1 }, final: { exists: false }, errors: [],
+      },
+    })
+    const docTextEn = sharedTextOf(docEn, { separator: ' ', props: false })
+    assert.match(docTextEn, /Settled judgments: 3/)
+    assert.match(docTextEn, /Human decisions: 1/)
+  } finally {
+    fs.rmSync(runDir, { recursive: true, force: true })
+  }
+})
+
+// BUG-625 regression
+test('useProcess and useStudio refresh when projection advances without polling storms and ProcessTab tolerates missing checks or pev.findings', async () => {
+  const { load: loadProjection, resetStore, useProcess } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
+  const { useStudio } = await import('../../packages/bizsim-pack/src/client/contract/studio-store.ts')
+  resetStore()
+  const runtime = hooksRuntime()
+  const origFetch = globalThis.fetch
+  let projUpdatedAt = '2026-12-07T01:00:00Z'
+  let projPhase = 'frame'
+  let processFetches = 0
+  let studioFetches = 0
+
+  globalThis.fetch = async (url) => {
+    const s = urlText(url)
+    if (s.includes('detail=process')) {
+      processFetches += 1
+      return jsonRes({
+        phase: projPhase,
+        run: { id: 'c1', path: '/ws/runs/c1' },
+        checks: { total: processFetches, shown: processFetches, rows: [] },
+        steps: [],
+      })
+    }
+    if (s.includes('detail=studio')) {
+      studioFetches += 1
+      return jsonRes({
+        schema: 1,
+        basis: { items: [], counts: { total: studioFetches } },
+        verdicts: [],
+        scenarios: [],
+      })
+    }
+    return jsonRes({
+      run: { id: 'c1', path: '/ws/runs/c1', phase: projPhase, iteration: 1, updated_at: projUpdatedAt },
+      readiness: { state: 'not_ready' },
+    })
+  }
+
+  const procBox: { current: ProcessViewState | null } = { current: null }
+  const studioBox: { current: StudioViewState | null } = { current: null }
+  const Harness = () => {
+    procBox.current = useProcess('session:s-live')
+    studioBox.current = useStudio('session:s-live')
+    return null
+  }
+  try {
+    await settle(runtime, Harness, {})
+    assert.equal(processFetches, 1)
+    assert.equal(studioFetches, 1)
+
+    // 1. Same projection fingerprint on 2s poll must NOT trigger extra fetches.
+    loadProjection('session:s-live')
+    await settle(runtime, Harness, {})
+    loadProjection('session:s-live')
+    await settle(runtime, Harness, {})
+    assert.equal(processFetches, 1, 'unchanged projection fingerprint must not refetch process')
+    assert.equal(studioFetches, 1, 'unchanged projection fingerprint must not refetch studio')
+
+    // 2. Advancing projection phase / updated_at MUST refresh both useProcess and useStudio.
+    projPhase = 'scenarios'
+    projUpdatedAt = '2026-12-07T01:05:00Z'
+    loadProjection('session:s-live')
+    await settle(runtime, Harness, {})
+    assert.equal(processFetches, 2, 'useProcess must refresh when live projection advances')
+    assert.equal(studioFetches, 2, 'useStudio must refresh when live projection advances')
+    const procData = procBox.current?.data
+    assert.equal(isRecord(procData) ? procData.phase : undefined, 'scenarios')
+    assert.equal(studioBox.current?.data?.basis?.counts?.total, 2)
+
+    // 3. ProcessTab tolerates missing d.checks and d.pev.findings without throwing TypeError.
+    const badDetail: ProcessDetail = {
+      phases: [],
+      pev: { iteration: 1, verdict: 'pass', items: [] },
+      conditions: [],
+    }
+    Reflect.set(badDetail, 'checks', null)
+    if (badDetail.pev) Reflect.set(badDetail.pev, 'findings', null)
+    assert.doesNotThrow(() => {
+      processDocument({
+        t: k => EN[k] ?? k,
+        p: { run: { id: 'c1', path: '/ws/runs/c1', phase: 'frame' }, final: { exists: false } },
+        d: badDetail,
+      })
+    }, 'processDocument must not throw when checks or pev.findings is missing')
+  } finally {
+    globalThis.fetch = origFetch
+    runtime.dispose()
+    resetStore()
+  }
+})

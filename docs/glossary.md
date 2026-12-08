@@ -109,7 +109,7 @@ The registered terms are the two tables above; this page is their single home.
 The terms gate (`checks/terms.ts`) fails a live carrier that uses a retired
 word; a line that registers a retirement carries the `term-policy` marker and is
 skipped. Every word in the gate's list must appear on the register line below;
-`tests/checks/gates/terms.test.mjs` fails when the gate knows a word the register does
+`tests/checks/gates/terms.test.ts` fails when the gate knows a word the register does
 not.
 
 Retired (do not reintroduce): `plugin product`, `plugin-as-product` (and `插件产品`, `产品型插件`), `product profile` (and `产品 profile`, `入口 profile`), `workspace-as-product`, `data plane` / `data-plane` / `six data layers` / `p2 project content` / `p4 configuration` / `h-plane` / `P2` / `P4` / `H-plane` as a classification, `l2 topology` / `L2 topology`, `四个空间` / `五个家` / `内容家`, and the composite `产品形态`. <!-- term-policy: retirement register -->

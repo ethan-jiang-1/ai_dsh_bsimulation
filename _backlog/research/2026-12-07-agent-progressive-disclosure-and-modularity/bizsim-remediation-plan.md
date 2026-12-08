@@ -14,7 +14,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 
 ### Slot 1 — 运行时载体、预算与宿主原语基座
 - **载体**：`packages/bizsim-pack/presets/`（5 角色 patch + 11 个 skill）、`packages/bizsim-pack/scaffold/`、`packages/bizsim-pack/cordis.patch.yml`。
-- **既有门禁与探针**：`tests/contracts/presets.spec.mjs`（6,200 / 16,500 / 2,200 B 上限）；`tests/contracts/doc-contract.spec.mjs`（`scaffold/AGENTS.md` ≤ 60L / 500 词）；`probes/analyze/surface-audit.mjs`（`pnpm probe:surface-audit`，已监控 5 大 >4KB 热点上限、KV-cache 风险与 DSH 溢写/剪枝配置）；`openspec/rejected/agent.md`（`R-015`/`R-018`）。
+- **既有门禁与探针**：`tests/contracts/presets.spec.ts`（6,200 / 16,500 / 2,200 B 上限）；`tests/contracts/doc-contract.spec.ts`（`scaffold/AGENTS.md` ≤ 60L / 500 词）；`probes/analyze/surface-audit.mjs`（`pnpm probe:surface-audit`，已监控 5 大 >4KB 热点上限、KV-cache 风险与 DSH 溢写/剪枝配置）；`openspec/rejected/agent.md`（`R-015`/`R-018`）。
 - **宿主原语基座**：`vendor/dsh/packages/bundle/base/cordis.patch.yml`（`dsh-base`）已默认挂载 `agent-instructions`、`tool-skill`、`spill-local`、`spill-policy`（`12500`）、`compaction-tool-result-pruner`（`8192/4096/1024`）、`compaction-image-offload`、`tool-fs`（`presets/lead/preset.patch.yml` 亦显式配置了 `agent-instructions` 与 `tool-skill`）；**禁止在本仓重造截断/溢写轮子**。
 
 ### Slot 2 — 开发文档、权威层与入口守卫
@@ -28,7 +28,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
   - 原 `whole-client.vitest.config.ts`（第 25 行硬编码了单文件 `dsh-whole-client.vitest.ts`，拆为 `tests/contracts/dsh-whole-client-*.vitest.ts` 后已并入根 `vitest.config.ts`，同步更新 `tests/contracts/README.md` 与 `docs/engineering/testing.md`）；
   - `checks/test/lanes.ts` + `checks/test/suite-census.json`（仅管 `node:test` 四车道，拆 `.spec.mjs` 须跑 `pnpm test:census` 并同步 `docs/reference/spec-trace.md` 与 `tests/contracts/README.md`）；
   - `R-051`（`checks/`=judge、`probes/`=show、`tools/`=operate）、`R-052`（公共 seam 证明与 `executed_tests > 0`）、`R-053`（禁松动 `checks/quality/complexity-budget.json`、`checks/quality/coverage-baseline.json`、`checks/mutants/baseline.json`、`checks/test/suite-census.json`）；
-  - 客户端改模块边界同步更新 `packages/bizsim-pack/src/client/README.md` 与 `pnpm build:client`（400 行预算出自 `tests/contracts/client-modules.spec.mjs` 与 `src/client/README.md`，并非 `R-NNN` 禁区）。
+  - 客户端改模块边界同步更新 `packages/bizsim-pack/src/client/README.md` 与 `pnpm build:client`（400 行预算出自 `tests/contracts/client-modules.spec.ts` 与 `src/client/README.md`，并非 `R-NNN` 禁区）。
 
 ### Slot 4 — 运行时行为评测与规则代谢
 - **载体与原语**：`openspec/policies/agent-eval-and-harness.md` 与 `vendor/dsh/` 原生回放/快照原语。
@@ -47,10 +47,10 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 3. **`packages/bizsim-pack/src/client/` 400 行悬崖与 CSS 压行（3 份 `.mjs` 当前已 RED + 17 份贴线 + `shell.mjs` 1,160ch，P0 #3）**
    - **合流动作**：`dsh-find-simplifications` + **`/improve-codebase-architecture` + `/codebase-design`**：
      - 将 `shell.mjs` 内联在 JS 字符串里的 CSS 提取为多行格式化的独立样式模块/资源（注意 `vendor/dsh/.oxlintrc.json` 的 `@stylistic/max-len` 带 `ignoreStrings: true`，无法捕获 JS 字符串内 CSS，必须靠样式独立格式化治本）；
-     - 修订 `tests/contracts/client-modules.spec.mjs` 与 `packages/bizsim-pack/src/client/README.md` 的 400 行一刀切红线，改为“逻辑代码行宽 + 样式格式分离 + `README.md` 模块图 + 职责内聚”组合守卫，顺带解开 `helpers.mjs`/`store.mjs`/`doc-actions.mjs` 爆红与字典浅拆。
+     - 修订 `tests/contracts/client-modules.spec.ts` 与 `packages/bizsim-pack/src/client/README.md` 的 400 行一刀切红线，改为“逻辑代码行宽 + 样式格式分离 + `README.md` 模块图 + 职责内聚”组合守卫，顺带解开 `helpers.mjs`/`store.mjs`/`doc-actions.mjs` 爆红与字典浅拆。
 4. **运行时贴顶载体与二跳操作文档（五大热点 94%–98% 满 + `bug-fix.md` / `dev-environment.md` / `.agents/skills/openspec-explore/SKILL.md`，P1）**
    - **合流动作**：先跑 **`/retro`** 取证真实摩擦，再组合 **`/writing-for-agents`** + DSH `dsh-doc-writing` / `dsh-prose-standard` / `dsh-trim-cot-leakage` / `agent-experience` / `dsh-doc` 41 行路由样板：
-     - **Consumer B**：展开 `packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md`（18L / 2,680 B）过密单行补清完成判据；按 `zh`/`en` 分支披露 `COMMUNICATION.md`（同步更新 `tests/contracts/presets.spec.mjs` 与 `doc-contract.spec.mjs` 的引用断言）；删 `OPERATIONS.md` 中可从 `bsim --help` 现查的重复命令；按 `agent-eval-and-harness.md` 对 `presets/lead/preset.patch.yml` 做 `Stress-test & Strip` 代谢。
+     - **Consumer B**：展开 `packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md`（18L / 2,680 B）过密单行补清完成判据；按 `zh`/`en` 分支披露 `COMMUNICATION.md`（同步更新 `tests/contracts/presets.spec.ts` 与 `doc-contract.spec.mjs` 的引用断言）；删 `OPERATIONS.md` 中可从 `bsim --help` 现查的重复命令；按 `agent-eval-and-harness.md` 对 `presets/lead/preset.patch.yml` 做 `Stress-test & Strip` 代谢。
      - **Consumer B 宿主边界校正**：① **不对 Lead 启用 `ctx.tools.restrict()` 按阶段切工具**（Lead 仅 ~14 工具，中途改目录会破坏 KV-cache）；② `dsh-agent-instructions` 仅在第一方 `read`/`write`/`edit` 触达且文件名命中 `instructionFileCandidates`（`AGENTS.md`/`CLAUDE.md`/`CURRENT.md`）时按触达注入，shell 命令与 `reference/*.md` 不触发，仅当确实需要按子目录（如 `candidates/`）触达注入指令时才考虑。
      - **Consumer A**：按 **Relocate → Condense** 给 `AGENTS.md`（7,054/7,200 B）与 `CHARTER.md`（134/135L）腾出 ≥5% 余量；对 `openspec/methods/bug-fix.md`（479L）、`docs/engineering/dev-environment.md`（351L）和 `.agents/skills/openspec-explore/SKILL.md`（356L）做主干+分支指针下沉。
 5. **低频/冻结结构债与 Consumer A 观测缺口（P2，遵循 YAGNI）**
@@ -68,7 +68,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 
 ## 3. 分期推进排期（P0 / P1 / P2）与并发前提
 
-> **当前并发前提**：`fix-dsh-022-cockpit-round3` 的核心代码提交（`a63c6d69`、`4beb17f6`）已落在当前分支，但 `openspec/changes/fix-dsh-022-cockpit-round3/` 与 `BUG-630..641` 卡片尚未归档，且 `helpers.mjs`/`store.mjs`/`doc-actions.mjs` 已触红 `tests/contracts/client-modules.spec.mjs`。**须先决定是随 Round 3 收尾一并处理 400L 悬崖，还是归档 Round 3 后立刻立卡启动 P0**。
+> **当前并发前提**：`fix-dsh-022-cockpit-round3` 的核心代码提交（`a63c6d69`、`4beb17f6`）已落在当前分支，但 `openspec/changes/fix-dsh-022-cockpit-round3/` 与 `BUG-630..641` 卡片尚未归档，且 `helpers.mjs`/`store.mjs`/`doc-actions.mjs` 已触红 `tests/contracts/client-modules.spec.ts`。**须先决定是随 Round 3 收尾一并处理 400L 悬崖，还是归档 Round 3 后立刻立卡启动 P0**。
 
 1. **P0 — 拆活跃热点巨石 + 解开 `src/client/` 400 行悬崖**
    - 顺序：① `dsh-whole-client.vitest.ts`（改 `whole-client.vitest.config.ts` + 抽共享装配 + 按域拆 `.vitest.ts`）；② `src/client/` 400L 规则修订与 `shell.mjs` CSS 解压；③ `probes/e2e/dom-replay.mjs` 底座/评估器/场景解耦。
@@ -84,7 +84,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 
 ## 4. 等待人类拍板的 4 个开放问题
 
-1. **400 行悬崖的立即处置（最紧迫）**：当前 `helpers.mjs`（446L）、`store.mjs`（413L）、`doc-actions.mjs`（402L）已让 `tests/contracts/client-modules.spec.mjs` 标红——是否在 Round 3 收尾前直接启动 400L 规则修订 + `shell.mjs` CSS 分离，还是先临时拆分让 Round 3 归档后再统一改规则？
+1. **400 行悬崖的立即处置（最紧迫）**：当前 `helpers.mjs`（446L）、`store.mjs`（413L）、`doc-actions.mjs`（402L）已让 `tests/contracts/client-modules.spec.ts` 标红——是否在 Round 3 收尾前直接启动 400L 规则修订 + `shell.mjs` CSS 分离，还是先临时拆分让 Round 3 归档后再统一改规则？
 2. **P0 首张改造卡顺序**：Round 3 归档后，先拆 `dsh-whole-client.vitest.ts`（3,082 KiB 热点税 #1）还是先把 `probes/e2e/dom-replay.mjs`（1,947L）与它合并到同一期 P0 切片？
 3. **P1 取证节奏**：在改 `bug-fix.md`、`dev-environment.md` 与 `COMMUNICATION.md`/`OPERATIONS.md` 前，是否先对刚结束的 Round 3 会话跑一次 `/retro` 以实证真卡点？
 4. **Skill 升格时机**：是否按 [skill-graduation-blueprint.md](skill-graduation-blueprint.md) 先在 BizSim 与另一个兄弟 DSH 仓跑通一轮四维体检（并验证便携 `<skill-dir>/scripts/scan-surfaces.mjs`），过完 3 条实证门槛后再抽成全局 User-invoked Skill？

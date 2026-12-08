@@ -8,13 +8,13 @@
 
 ## 2. Wave 4A-2 — Migrate All `78` `tests/checks/` Suites to Vitest 4 (`.test.ts`)
 
-- [ ] 2.1 Migrate all `73` `.test.mjs` and `5` `node:test` `.test.ts` suites under `tests/checks/` (all 11 families) to strict `.test.ts` under Vitest `--project node`, preserving `node:assert/strict` assertions and converting `t.skip` / `t.after` cleanly.
-- [ ] 2.2 Update `tests/checks/README.md`, `checks/mutants/run.ts` (`M21, M27, M31, M32, M33, M37, M38`), `package.json` (`test:bilingual`), `openspec/schemas/bizsim/schema.yaml`, `docs/`, `checks/quality/mjs-legacy-baseline.json`, and `checks/test/suite-census.json`; add same-stem `.mjs -> .ts` negative control in `surface.test.ts`; verify `pnpm test:checks`, `pnpm verify:fast`, `pnpm lint`, `pnpm typecheck`, `pnpm check:baseline-guard -- --base 9d61da5f`.
+- [x] 2.1 Migrate all `73` `.test.mjs` and `5` `node:test` `.test.ts` suites under `tests/checks/` (all 11 families) to strict `.test.ts` under Vitest `--project node`, preserving `node:assert/strict` assertions and converting `t.skip` / `t.after` cleanly.
+- [x] 2.2 Update `tests/checks/README.md`, `checks/mutants/run.ts` (`M21, M27, M31, M32, M33, M37, M38`), `package.json` (`test:bilingual`), `openspec/schemas/bizsim/schema.yaml`, `docs/`, `checks/quality/mjs-legacy-baseline.json`, and `checks/test/suite-census.json`; add same-stem `.mjs -> .ts` negative control in `surface.test.ts`; verify `pnpm test:checks`, `pnpm verify:fast`, `pnpm lint`, `pnpm typecheck`, `pnpm check:baseline-guard -- --base 9d61da5f`.
 
 ## 3. Wave 4A-3 — Migrate `tests/contracts/` (`.mjs` -> `.ts`) & `tests/lib/host/` to Vitest 4
 
-- [ ] 3.1 Migrate all `56` `.spec.mjs` suites in `tests/contracts/` (completing `63/63` `.ts`) and all `10` `.spec.mjs` suites in `tests/lib/host/` to strict `.spec.ts` on Vitest 4 (`client` vs `node` projects).
-- [ ] 3.2 Update `tools/openspec/map-guard.mjs`, `checks/mutants/run.ts`, `package.json` (`test:bilingual`), `tests/contracts/README.md`, `docs/reference/spec-trace.md`, `docs/engineering/testing.md`, `checks/quality/mjs-legacy-baseline.json`, and `checks/test/suite-census.json`; verify `pnpm test:coverage`, `pnpm test:coverage:client`, `pnpm test:client:whole`, `pnpm test:bilingual`, `pnpm verify --strict-warnings`.
+- [x] 3.1 Migrate all `56` `.spec.mjs` suites in `tests/contracts/` (completing `63/63` `.ts`) and all `10` `.spec.mjs` suites in `tests/lib/host/` to strict `.spec.ts` on Vitest 4 (`client` vs `node` projects).
+- [x] 3.2 Update `tools/openspec/map-guard.mjs`, `checks/mutants/run.ts`, `package.json` (`test:bilingual`), `tests/contracts/README.md`, `docs/reference/spec-trace.md`, `docs/engineering/testing.md`, `checks/quality/mjs-legacy-baseline.json`, and `checks/test/suite-census.json`; verify `pnpm test:coverage`, `pnpm test:coverage:client`, `pnpm test:client:whole`, `pnpm test:bilingual`, `pnpm verify --strict-warnings`.
 
 ## 4. Wave 4A-4 — Full Mutant Proof, Independent Audit & Clean Settlement
 

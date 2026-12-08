@@ -44,7 +44,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
 1. **`--ignoreConfig` 切断了与 `vendor/dsh` 真实类型的连线**：`static-shapes.mjs` 硬编码 `--ignoreConfig` 绕开根 `tsconfig.json`，仅带 `--types node` 扫描产品 `.mjs`/`.js`——产品源码里调用 `ctx`、`MarkdownText`、`ToolResultNode`、`SessionObservation` 时对宿主真类型**完全盲视**。
 2. **`--noImplicitAny false` 让“未标类型即 `any`”合法化**：虽然打开了 `--strictNullChecks`，但未写 JSDoc 的参数/返回值/组件 props 全部静默退化为 `any`；`packages/bizsim-pack/src/client/` 时点 39 文件仅 12 条 JSDoc 标签（其中 7 条还是 `@type {any}`，包括原 `react.mjs` 与原 `dsh-primitives.mjs`），实效接近零类型检查。
 3. **同一文件列表连续跑两遍 `tsc` 的冗余开销**：`STRICT_FILES = checkedFiles(repoRoot())` 与 `strictTargets = checked` 完全重合，导致每次 `pnpm typecheck` / `pnpm verify` 先用 `strictNullChecks: false` 跑一遍全量 140 个文件，紧接着再用 `strictNullChecks: true` 原地再跑一遍。
-4. **外置类型桥只能保虚拟探针，管不到产品源码每一行**：为了弥补 `checkJs` 盲区，仓库曾维护[type-redirects](../../../docs/reference/surface-redirects.md)所列原 `dsh-client-bridge.d.ts`、`dsh-host-bridge.d.ts` 与 [tests/contracts/dsh-client-contracts.spec.mjs](../../../tests/contracts/dsh-client-contracts.spec.mjs)（529L）/[dsh-host-contracts.spec.mjs](../../../tests/contracts/dsh-host-contracts.spec.mjs)（164L）里的虚拟编译探针与 AST 导出匹配。它们能拦截“桥声明本身和 `vendor/dsh` 不兼容”，却**管不住产品源码写错字段名或漏传 prop**。
+4. **外置类型桥只能保虚拟探针，管不到产品源码每一行**：为了弥补 `checkJs` 盲区，仓库曾维护[type-redirects](../../../docs/reference/surface-redirects.md)所列原 `dsh-client-bridge.d.ts`、`dsh-host-bridge.d.ts` 与 [tests/contracts/dsh-client-contracts.spec.ts](../../../tests/contracts/dsh-client-contracts.spec.ts)（529L）/[dsh-host-contracts.spec.mjs](../../../tests/contracts/dsh-host-contracts.spec.ts)（164L）里的虚拟编译探针与 AST 导出匹配。它们能拦截“桥声明本身和 `vendor/dsh` 不兼容”，却**管不住产品源码写错字段名或漏传 prop**。
 
 ### 2.5 对照 `vendor/dsh` 全套工程基线的工具链与脚本缺口
 
@@ -60,7 +60,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
 直接用 [`vendor/dsh`](../../../vendor/dsh/AGENTS.md) 同款规则与工具在当前基线干跑测绘，本仓每项待对齐缺口均已精确定量：
 
 1. **插件入口导出门禁（`verify-plugin-entry-exports`）**：[packages/bizsim-pack/src/index.ts](../../../packages/bizsim-pack/src/index.ts)（快照时为 JS 入口）除了 `name`、`Config`、`apply` 外，曾多导出了一个辅助函数 `sessionDirectoryOf(ctx, agent)`——迁 TS 时已下沉进内部模块 `host/workspace`（清零存量豁免项）。
-2. **Client 域单向分层门禁（`verify-client-domain-graph`）与旧 400L 压行后遗症**：扫描 `packages/bizsim-pack/src/client/`（39 文件）实测存在 **16 条跨 `surfaces/` 子域互调**（包括直接循环依赖 `brief.mjs` <-> `decision-studio.mjs`）以及 **4 条顶层非装配文件反向引用 `surfaces/`**（`helpers.mjs` 调 `intake-actions.mjs` 与 `viewer-lock.mjs`；`enhancements.mjs` 调 `intake-actions.mjs` 与 `quickstart.mjs`）。同时，[tests/contracts/client-modules.spec.mjs](../../../tests/contracts/client-modules.spec.mjs) 的 400 行死红线把 **19 个 Client 文件硬逼在 352–399 行贴线压行**（`registration.mjs` 399L、`helpers.mjs` 398L、`cases.mjs` 398L、`brief.mjs` 397L、`quickstart.mjs` 396L）。
+2. **Client 域单向分层门禁（`verify-client-domain-graph`）与旧 400L 压行后遗症**：扫描 `packages/bizsim-pack/src/client/`（39 文件）实测存在 **16 条跨 `surfaces/` 子域互调**（包括直接循环依赖 `brief.mjs` <-> `decision-studio.mjs`）以及 **4 条顶层非装配文件反向引用 `surfaces/`**（`helpers.mjs` 调 `intake-actions.mjs` 与 `viewer-lock.mjs`；`enhancements.mjs` 调 `intake-actions.mjs` 与 `quickstart.mjs`）。同时，[tests/contracts/client-modules.spec.ts](../../../tests/contracts/client-modules.spec.ts) 的 400 行死红线把 **19 个 Client 文件硬逼在 352–399 行贴线压行**（`registration.mjs` 399L、`helpers.mjs` 398L、`cases.mjs` 398L、`brief.mjs` 397L、`quickstart.mjs` 396L）。
 3. **禁止新增 `unknown` 断言（`verify-no-unknown-casts`）**：全仓当前仅 `tests/` 的 `.ts` 文件中有 **25 处** `as unknown`（产品包与脚本为 **0 处**），可零摩擦冻结起步。
 4. **重复代码（`.jscpd.json` `60 tokens / 6 lines / mild`）**：用 `vendor/dsh` 原版配置干跑，产品包（`packages/bizsim-pack/src` + `packages/bizsim-pack/scripts`）仅 **`10` 处精确克隆（`118L, 0.64%`，`63ms`）**；维护脚本（`checks/`/`tools/`/`probes/`）存在 **`43` 处精确克隆（`379L, 1.16%`）**。
 5. **公开 API JSDoc（`verify-export-jsdoc`）**：按 `vendor/dsh` 真实 `restrictedPackages` 语义（本包 `package.json#exports` 未暴露 `./src/*`），只需覆盖公开导出入口（`sessionDirectoryOf` 内移后待补项近乎归零；无需给 628 个内部导出全部补写 `@param/@returns`）。
@@ -105,7 +105,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
      - [checks/release/artifact.ts](../../../checks/release/artifact.ts)（**高影响**：当前强制 tarball 里所有非 npm 默认文件都必须在 `git ls-files` 已跟踪集合中！如果构建产物 `lib/` 按规范进 `.gitignore`，必须修改此门禁改为校验“干净构建产物清单”）
      - [packages/bizsim-pack/src/lib/pack-id.ts](../../../packages/bizsim-pack/src/lib/pack-id.ts)（`behaviorDigest` 读取 `package.json#files` 算字节摘要）
      - [tools/build/client.mjs](../../../tools/build/client.mjs)（由手写 `rolldown` 包装向 `tsdown` 演进）
-     - [tests/contracts/client-modules.spec.mjs](../../../tests/contracts/client-modules.spec.mjs)（当前只扫 `.mjs` 且锁死 400 行红线，已有 3 文件在 HEAD 爆表）
+     - [tests/contracts/client-modules.spec.ts](../../../tests/contracts/client-modules.spec.ts)（当前只扫 `.mjs` 且锁死 400 行红线，已有 3 文件在 HEAD 爆表）
    - **已天然兼容的底座（无需推翻）**：
      - [checks/gates/hygiene.ts](../../../checks/gates/hygiene.ts) 已把 `packages/*/lib/` 和 `*.tsbuildinfo` 列为构建产物，且禁止直接入库；
      - [checks/gates/host-boundary.ts](../../../checks/gates/host-boundary.ts) 已同时扫描 `.mjs|.js|.ts|.tsx`；

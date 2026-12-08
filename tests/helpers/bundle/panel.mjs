@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/**
+ * Write panel artifacts in `runDir`.
+ * @param {string} runDir
+ * @param {number[]} [verdicts]
+ * @returns {void}
+ */
 export function writePanel(runDir, verdicts = [0, 1, 2]) {
   fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
   const runId = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).run_id;
@@ -48,6 +54,14 @@ export function writePanel(runDir, verdicts = [0, 1, 2]) {
   }
 }
 
+/**
+ * Write a PEV lane iteration in `runDir`.
+ * @param {string} runDir
+ * @param {string} laneRel
+ * @param {number} iteration
+ * @param {'pass' | 'fail'} verdict
+ * @returns {void}
+ */
 export function writePevLane(runDir, laneRel, iteration, verdict) {
   const lane = path.join(runDir, laneRel, `iter-${iteration}`);
   fs.mkdirSync(lane, { recursive: true });

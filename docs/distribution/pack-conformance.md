@@ -128,7 +128,7 @@ implementation-level ones are:
    run's procedure is version-bound ([R-011](../../openspec/rejected/platform.md#r-011)). The expression is anchored at the
    profile root: the bundle layer mounts at `<profile>/`, so the installed pack
    is `<profile>/node_modules/<pack>` and the path is deliberately relative to
-   it, not to the patch file. `tests/contracts/presets.spec.mjs` resolves the
+   it, not to the patch file. `tests/contracts/presets.spec.ts` resolves the
    same expression under that layout. A user's own method has exactly two
    extension points: the run's `AGENTS.md` / method snapshot, or a profile-level
    `@deepseek-ai/dsh-skill-filesystem` row with `includeDefaultRoots: true` or
@@ -149,13 +149,13 @@ implementation-level ones are:
 
 | Claim | Evidence |
 |---|---|
-| Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.ts` + `tests/checks/gates/framework.test.mjs` |
-| Tarball contents / tracked surface | `checks/release/artifact.ts` + `tests/checks/release/release-artifact.test.mjs` + `tests/checks/release/artifact-clean.test.mjs` |
+| Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.ts` + `tests/checks/gates/framework.test.ts` |
+| Tarball contents / tracked surface | `checks/release/artifact.ts` + `tests/checks/release/release-artifact.test.ts` + `tests/checks/release/artifact-clean.test.ts` |
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.ts` + `pack-install` |
-| Market index is a valid format-1 document | `tests/checks/release/market-index.test.mjs` (pinned host `parseMarketIndex`) |
-| Generated manual repeats the release facts | `tests/checks/release/manual-facts.test.mjs` + `checks/gates/release.ts` digest row |
+| Market index is a valid format-1 document | `tests/checks/release/market-index.test.ts` (pinned host `parseMarketIndex`) |
+| Generated manual repeats the release facts | `tests/checks/release/manual-facts.test.ts` + `checks/gates/release.ts` digest row |
 | Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.ts` (boot) + `pack-install` |
-| Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.spec.mjs` :: every preset bundledSkillDir resolves to a real skill root |
+| Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.spec.ts` :: every preset bundledSkillDir resolves to a real skill root |
 | Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |
 | closed vs published | `tests/lib/delivery/publish.spec.mjs` |
 | run isolation | `tests/lib/run/isolation.e2e.mjs` |
@@ -164,13 +164,13 @@ implementation-level ones are:
 | Effective preset = last seat selection | `tests/lib/evidence/replay.spec.mjs`, `tests/lib/evidence/trace.spec.mjs` |
 | Restricted run fences the shell to the run CLI | `tests/hitl/egress.spec.mjs` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.e2e.mjs` |
-| host effective directory | `tests/lib/host/host-directory.spec.mjs` |
+| host effective directory | `tests/lib/host/host-directory.spec.ts` |
 | Home/data/doctor boundaries | `tests/installation/home-resolution.spec.mjs`, `setup-doctor-boundaries.e2e.mjs` |
 | Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.ts` shared smoke + `tests/installation/setup-doctor-boundaries.e2e.mjs` |
 | Workspace/run resolver/session containment | `tests/installation/case-boundaries.e2e.mjs` |
-| Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.mjs` + `tests/contracts/doc-contract.spec.mjs` |
+| Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.mjs` + `tests/contracts/doc-contract.spec.ts` |
 | Setup record per profile | `tests/cli/setup-data.e2e.mjs` + `tests/installation/setup-doctor-boundaries.e2e.mjs` |
-| Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/evidence/present-receipt.spec.mjs`, `tests/lib/host/host-receipt.spec.mjs`, `tests/lib/delivery/publish.spec.mjs` |
+| Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/evidence/present-receipt.spec.mjs`, `tests/lib/host/host-receipt.spec.ts`, `tests/lib/delivery/publish.spec.mjs` |
 | BP provenance note (basename, digest, no machine path) | `tests/lib/run/bp-source.spec.mjs` |
 | Schema compatibility / accept / migrate | `tests/lib/case/compat.e2e.mjs`, `tests/lib/case/pack-id.spec.mjs`, `tests/lib/gates/agent-pack.e2e.mjs` |
 | Session-log adapter / canonical path | `tests/lib/evidence/session-adapter.e2e.mjs`, `tests/lib/evidence/session-log.spec.mjs` |

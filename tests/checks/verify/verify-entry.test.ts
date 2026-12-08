@@ -1,0 +1,83 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { runAllGates, type GateEntry } from '../../../checks/gates/index.ts'
+import { ROOT } from '../../helpers/run.mjs'
+
+test('a crashing gate is reported, not thrown past the report writer', () => {
+  const gates: readonly GateEntry[] = [
+    ['broken', () => { throw new Error('boom') }],
+    ['fine', () => ({ ok: true, errors: [], warnings: ['note'] })],
+  ]
+  const result = runAllGates(ROOT, gates)
+  assert.equal(result.ok, false, 'a crashed gate makes the run red')
+  const broken = result.results.find(gate => gate.name === 'broken')
+  assert.ok(broken)
+  assert.equal(broken.crashed, true)
+  assert.match(broken.errors[0] ?? '', /gate crashed: boom/)
+  assert.equal(typeof broken.durationMs, 'number')
+  const fine = result.results.find(gate => gate.name === 'fine')
+  assert.ok(fine)
+  assert.equal(fine.ok, true)
+  assert.deepEqual(result.warnings, ['fine: note'])
+})
+
+test('gate errors are prefixed with the gate name and ok mirrors them', () => {
+  const gates: readonly GateEntry[] = [
+    ['a', () => ({ ok: false, errors: ['first'], warnings: [] })],
+    ['b', () => ({ ok: true, errors: [], warnings: [] })],
+  ]
+  const result = runAllGates(ROOT, gates)
+  assert.equal(result.ok, false)
+  assert.deepEqual(result.errors, ['a: first'])
+  assert.equal(result.results.length, 2)
+})
+
+test('the verify entry writes a report that names crashes and its own finish time', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'checks/verify/verify.ts'), 'utf8')
+  assert.match(source, /crashedGates/, 'the report names crashed gates')
+  assert.match(source, /finishedAt/, 'the report stamps when it finished')
+  assert.match(source, /runtime\/reports\/verify/, 'the report lands in a durable local path')
+  const index = fs.readFileSync(path.join(ROOT, 'checks/gates/index.ts'), 'utf8')
+  assert.match(index, /gate crashed/, 'the aggregator converts a throw into a result')
+})
+
+test('verify --strict-warnings turns warnings into failure and summary surfaces warning count', async () => {
+  const { evaluateVerifyOutcome, formatVerifySummary } = await import('../../../checks/verify/verify.ts')
+  assert.equal(typeof evaluateVerifyOutcome, 'function')
+  assert.equal(typeof formatVerifySummary, 'function')
+
+  const warned = {
+    ok: true,
+    results: [{ name: 'hygiene', ok: true }, { name: 'terms', ok: true }],
+    errors: [],
+    warnings: ['hygiene: synthetic warning'],
+    skipped: [],
+  }
+  const relaxed = evaluateVerifyOutcome(warned, { argv: [], env: {} })
+  assert.equal(relaxed.ok, true)
+  assert.match(formatVerifySummary(warned, relaxed, 'runtime/reports/verify/r.json'), /1 warning\(s\)/)
+
+  const strictFlag = evaluateVerifyOutcome(warned, { argv: ['--strict-warnings'], env: {} })
+  assert.equal(strictFlag.ok, false)
+  assert.equal(strictFlag.warningFailure, true)
+  assert.match(formatVerifySummary(warned, strictFlag, 'runtime/reports/verify/r.json'), /strict warning/)
+
+  const strictEnv = evaluateVerifyOutcome(warned, { argv: [], env: { VERIFY_STRICT_WARNINGS: '1' } })
+  assert.equal(strictEnv.ok, false)
+})
+
+test('dev-loop gate table aligns with pre-push hook, CI dsh-page checkout depth, and single-command vendor:build', () => {
+  const prePush = fs.readFileSync(path.join(ROOT, 'tools/dev/hooks/pre-push'), 'utf8')
+  const devLoop = fs.readFileSync(path.join(ROOT, 'docs/engineering/dev-loop.md'), 'utf8')
+  for (const cmd of ['pnpm verify --strict-warnings', 'pnpm test:coverage', 'pnpm test:mutants', 'pnpm test:client:whole', 'pnpm test:page']) {
+    assert.ok(prePush.includes(cmd), `pre-push should invoke ${cmd}`)
+    assert.ok(devLoop.includes(cmd), `docs/engineering/dev-loop.md should document ${cmd}`)
+  }
+  const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/release-canary.yml'), 'utf8')
+  const dshPageBlock = workflow.slice(workflow.indexOf('  dsh-page:'))
+  assert.match(dshPageBlock, /fetch-depth:\s*0\b/, 'dsh-page must fetch full history so multi-commit PR diffs against $BASE never fail')
+  const vendorBuild = fs.readFileSync(path.join(ROOT, 'tools/dev/vendor-build.sh'), 'utf8')
+  assert.match(vendorBuild, /CI=true pnpm --dir "\$VENDOR" install --frozen-lockfile --pm-on-fail=ignore/, 'vendor-build.sh should auto-install missing vendor deps for single-command cold start')
+})

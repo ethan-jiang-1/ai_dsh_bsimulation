@@ -24,7 +24,7 @@ export const LANES: readonly LaneSpec[] = [
     id: 'checks',
     describe: 'the repository policy tests (gates, tools, probes)',
     owner: 'tests/checks/',
-    suffix: '.test.mjs',
+    suffix: '.test.ts',
     suffixes: ['.test.mjs', '.test.ts', '.test.tsx'],
     required: true,
   },

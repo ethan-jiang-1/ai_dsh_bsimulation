@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** A candidate directory with a full draft-level plan and current headers. */
+/**
+ * A candidate directory with a full draft-level plan and current headers.
+ * @param {string} runDir
+ * @param {string} [id]
+ * @returns {string}
+ */
 export function writeCandidate(runDir, id = 'C1') {
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   const dir = path.join(runDir, 'candidates', id);

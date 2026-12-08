@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { test } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { checkExportJsdoc, collectExportJsdocViolations } from '../../../checks/gates/verify-export-jsdoc.ts'
 
@@ -18,7 +18,7 @@ function makeFixtureRepo(files: Readonly<Record<string, string>>): string {
   return tmp
 }
 
-void test('verify-export-jsdoc rejects undocumented exported interface, const, and callable tags', () => {
+test('verify-export-jsdoc rejects undocumented exported interface, const, and callable tags', () => {
   const tmp = makeFixtureRepo({
     'packages/bizsim-pack/package.json': JSON.stringify({
       name: 'dsh-bizsim-pack',
@@ -61,7 +61,7 @@ void test('verify-export-jsdoc rejects undocumented exported interface, const, a
   }
 })
 
-void test('verify-export-jsdoc exempts Cordis protocol exports and non-exported internals', () => {
+test('verify-export-jsdoc exempts Cordis protocol exports and non-exported internals', () => {
   const tmp = makeFixtureRepo({
     'packages/bizsim-pack/package.json': JSON.stringify({
       name: 'dsh-bizsim-pack',
@@ -115,7 +115,7 @@ void test('verify-export-jsdoc exempts Cordis protocol exports and non-exported 
   }
 })
 
-void test('verify-export-jsdoc fails closed on unresolved exports and checks .tsx lib exports', () => {
+test('verify-export-jsdoc fails closed on unresolved exports and checks .tsx lib exports', () => {
   const tmpMissing = makeFixtureRepo({
     'packages/bizsim-pack/package.json': JSON.stringify({
       name: 'dsh-bizsim-pack',
@@ -154,7 +154,7 @@ void test('verify-export-jsdoc fails closed on unresolved exports and checks .ts
   }
 })
 
-void test('verify-export-jsdoc passes GREEN on repository packages', () => {
+test('verify-export-jsdoc passes GREEN on repository packages', () => {
   const violations = collectExportJsdocViolations(ROOT)
   assert.deepEqual(violations, [])
 })

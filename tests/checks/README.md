@@ -15,7 +15,7 @@ groups each: `quality/` proves `checks/quality/` and `checks/mutants/`, and
 No flat suites and no nested suites: one suite lives one level deep, in exactly
 one family.
 
-This map is enforced by `tests/contracts/checks-layout.spec.mjs` and by the
+This map is enforced by `tests/contracts/checks-layout.spec.ts` and by the
 `doc-maps` gate. The layout guard also proves the rule can go red: a flat suite,
 an unknown family, a nested suite, and a missing map row are all rejected.
 

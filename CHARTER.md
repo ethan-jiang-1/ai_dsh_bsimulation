@@ -62,7 +62,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** `AGENTS.md` routes; load the narrow doc for the task; review snapshots are history.
 - **Owner:** [AGENTS](AGENTS.md) + [docs/README](docs/README.md).
-- **Detector:** `tests/contracts/doc-contract.spec.mjs` + `checks/gates/process.ts`.
+- **Detector:** `tests/contracts/doc-contract.spec.ts` + `checks/gates/process.ts`.
 - **Anti-pattern:** a review in "Read first", one rule repeated across carriers, or an unlinked policy.
 
 ## 9. Long-lived runs are snapshots, not frozen truth
@@ -76,12 +76,12 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** every user-facing string in the cockpit client bundle is a `bizsim` dictionary key present in both `zh` and `en`; no literal copy; a new key ships both locales in the same change.
 - **Owner:** [cockpit-copy](docs/architecture/cockpit-copy.md).
-- **Detector:** `tests/contracts/cockpit-client.spec.mjs`.
+- **Detector:** `tests/contracts/cockpit-client.spec.ts`.
 - **Anti-pattern:** a literal `Cases`/`案件`, a single-locale key, or an unresolved `tr` key.
 
 ## 11. Lane grammar — explore at the top, demote the defense
 
-- **Invariant:** `.spec.mjs` in-process, `.e2e.mjs` spawns the product, `.entry.mjs` real entry, `tests/checks/**/*.test.mjs` policy tests (no overlap). Use live E2E to discover cross-layer risks, never as the default regression home; demote every finding to the cheapest deterministic seam using `vendor/dsh` production runtimes (`SlotRegistry`, `cordis-plugin-include`, Cordis HMR `dispose()`, `dsh-llm-replay`) instead of fake runtimes or repeated-spawn E2E.
+- **Invariant:** `.spec.mjs` in-process, `.e2e.mjs` spawns the product, `.entry.mjs` real entry, `tests/checks/**/*.test.ts` policy tests (no overlap). Use live E2E to discover cross-layer risks, never as the default regression home; demote every finding to the cheapest deterministic seam using `vendor/dsh` production runtimes (`SlotRegistry`, `cordis-plugin-include`, Cordis HMR `dispose()`, `dsh-llm-replay`) instead of fake runtimes or repeated-spawn E2E.
 - **Owner:** [docs/engineering/testing.md](docs/engineering/testing.md#explore-at-the-top-demote-the-defense) + `checks/test/lanes.ts`.
 - **Detector:** `suite-discovery.test.mjs`, `dsh-plugin-lifecycle.spec.mjs`, `dsh-bundle-composition.spec.mjs`, `pnpm test:mutants`, `dom-replay.mjs`.
 - **Anti-pattern:** `*.proc.test.mjs`; blocking CI on exploratory browser/LLM scripts; fake React/fake `ctx` where DSH's real runtime runs in-process; repeating multi-process CLI fixture setup per test.
@@ -97,7 +97,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** `checks/` judges, `probes/` shows, `tools/` operates; each root states its face, what it holds and what it refuses on its own first screen and in the contract, and every group carries its root's verb or a registered exception.
 - **Owner:** [surfaces](docs/engineering/surfaces.md) + [surface-redirects](docs/reference/surface-redirects.md).
-- **Detector:** `pnpm verify` (`surface`); negatives in `tests/checks/gates/surface.test.mjs`.
+- **Detector:** `pnpm verify` (`surface`); negatives in `tests/checks/gates/surface.test.ts`.
 - **Anti-pattern:** a face named without a holds/refuses statement, an unclassified group, a gate whose scan root no longer exists, or a retired path with no redirect row.
 
 ## 14. Agent evaluation and harness metabolism stay honest and DSH-native

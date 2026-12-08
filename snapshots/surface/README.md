@@ -14,6 +14,6 @@ the clean-install composition (`dsh --profile bizsim --dump-config` row ids).
 - **Review**: every re-record is a human diff review. The surface is the
   assembled transcript analogue we can produce keylessly; a recorded model turn
   is `recorded-turn-baseline`, blocked on a signed-in model.
-- **Never** edit this file by hand. `tests/contracts/surface.spec.mjs` compares
+- **Never** edit this file by hand. `tests/contracts/surface.spec.ts` compares
   the pack half with the repo source on every `pnpm test`; the composition half
   is checked by the clean install.

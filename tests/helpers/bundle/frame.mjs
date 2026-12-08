@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bsim } from './env.mjs';
 
-/** A filled H0 frame; the negative tests write their own broken variants. */
+/**
+ * A filled H0 frame; the negative tests write their own broken variants.
+ * @param {string} runDir
+ * @returns {void}
+ */
 export function writeFrame(runDir) {
   fs.writeFileSync(
     path.join(runDir, 'frame/GOAL.md'),
@@ -66,7 +70,11 @@ export function writeFrame(runDir) {
   );
 }
 
-/** A filled H0 frame plus a confirmed frame_run, for happy-path advances. */
+/**
+ * A filled H0 frame plus a confirmed frame_run, for happy-path advances.
+ * @param {string} runDir
+ * @returns {void}
+ */
 export function confirmFrame(runDir) {
   writeFrame(runDir);
   const result = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']);

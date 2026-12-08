@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/**
+ * Write BASIS.md, sources.json, and basis.json in `runDir`.
+ * @param {string} runDir
+ * @param {string[][]} [rows]
+ * @returns {void}
+ */
 export function writeBasis(runDir, rows = [defaultBasisRow()]) {
   fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true });
   const bpSha = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).bp_sha256;
@@ -65,6 +71,10 @@ export function writeBasis(runDir, rows = [defaultBasisRow()]) {
   );
 }
 
+/**
+ * @param {string} [id]
+ * @returns {string[]}
+ */
 export function defaultBasisRow(id = 'B-001') {
   return [id, 'bp_number', 'SRC-1', 'number', '120', 'EUR', 'month 1-12', 'decision_critical', 'base', 'usable', 'medium', 'none', ''];
 }

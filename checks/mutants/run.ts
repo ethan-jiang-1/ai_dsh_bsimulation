@@ -253,7 +253,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/contract/store.ts',
     from: '          if (!alive || !isCurrent(seq, storeGeneration, token)) return\n          setView({ loading: false, data, error: null })',
     to: '          if (!alive) return\n          setView({ loading: false, data, error: null })',
-    suite: 'tests/contracts/cockpit-async-interleaving.spec.mjs',
+    suite: 'tests/contracts/cockpit-async-interleaving.spec.ts',
   },
   {
     id: 'M21',
@@ -261,7 +261,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'checks/gates/document-only.ts',
     from: '    if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw, bindings)',
     to: '    if (false && isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw, bindings)',
-    suite: 'tests/checks/gates/document-only.test.mjs',
+    suite: 'tests/checks/gates/document-only.test.ts',
   },
   {
     id: 'M22',
@@ -309,7 +309,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'checks/gates/document-only.ts',
     from: '    if (isListedDestructive && !hasDestructiveFlag) {',
     to: '    if (false && isListedDestructive && !hasDestructiveFlag) {',
-    suite: 'tests/checks/gates/document-only.test.mjs',
+    suite: 'tests/checks/gates/document-only.test.ts',
   },
   {
     id: 'M28',
@@ -357,7 +357,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'checks/gates/document-only.ts',
     from: '    checkSilentErrorCollapse(sourceFile, rel, raw)',
     to: '    /* mutant: skip checkSilentErrorCollapse */',
-    suite: 'tests/checks/gates/document-only.test.mjs',
+    suite: 'tests/checks/gates/document-only.test.ts',
   },
   {
     id: 'M32',
@@ -365,7 +365,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'checks/gates/document-only.ts',
     from: '    checkUncheckedJsonDeref(sourceFile, rel, raw)',
     to: '    /* mutant: skip checkUncheckedJsonDeref */',
-    suite: 'tests/checks/gates/document-only.test.mjs',
+    suite: 'tests/checks/gates/document-only.test.ts',
   },
   {
     id: 'M33',
@@ -373,7 +373,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'checks/gates/static-shapes.ts',
     from: '    ...(strictNullChecks ? [\'--strictNullChecks\', \'true\'] : []),',
     to: '    /* mutant: skip strictNullChecks */',
-    suite: 'tests/checks/gates/static-shapes.test.mjs',
+    suite: 'tests/checks/gates/static-shapes.test.ts',
   },
   {
     id: 'M34',
@@ -405,7 +405,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'checks/gates/document-only.ts',
     from: '        } else if (!catchThrowsUnknown(block)) {',
     to: '        } else if (false) {',
-    suite: 'tests/checks/gates/document-only.test.mjs',
+    suite: 'tests/checks/gates/document-only.test.ts',
   },
   {
     id: 'M38',
@@ -413,7 +413,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'checks/gates/document-only.ts',
     from: '        if (base && ts.isIdentifier(base) && unchecked.has(base.text)) {',
     to: '        if (false) {',
-    suite: 'tests/checks/gates/document-only.test.mjs',
+    suite: 'tests/checks/gates/document-only.test.ts',
   },
   {
     id: 'M39',
@@ -459,7 +459,7 @@ export const MUTANTS: MutantSpec[] = [
     to: `  const digits = normalized.replace(/[^0-9.+-]/g, '')
   if (!digits) return null
   const num = Number(digits)`,
-    suite: 'tests/contracts/cockpit-charts-whatif.spec.mjs',
+    suite: 'tests/contracts/cockpit-charts-whatif.spec.ts',
   },
   {
     id: 'M44',
@@ -467,7 +467,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/contract/studio.css',
     from: '.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }',
     to: '.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }',
-    suite: 'tests/contracts/cockpit-charts-whatif.spec.mjs',
+    suite: 'tests/contracts/cockpit-charts-whatif.spec.ts',
   },
   {
     id: 'M45',
@@ -475,7 +475,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/registration.tsx',
     from: '      if (typeof disposeStyles === \'function\') disposeStyles()',
     to: '      /* leaked style on dispose */',
-    suite: 'tests/contracts/dsh-plugin-lifecycle.spec.mjs',
+    suite: 'tests/contracts/dsh-plugin-lifecycle.spec.ts',
   },
   {
     id: 'M46',
@@ -505,7 +505,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/hitl/egress.ts',
     from: '  if (SHELL_CHAIN.test(command)) {',
     to: '  if (false && SHELL_CHAIN.test(command)) {',
-    suite: 'tests/lib/host/dsh-agent-loop-host.spec.mjs',
+    suite: 'tests/lib/host/dsh-agent-loop-host.spec.ts',
   },
   {
     id: 'M49',
@@ -513,7 +513,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/hitl/answers.ts',
     from: '  if (!phase || ![\'intake\', \'framed\'].includes(phase)) return null',
     to: '  if (false && (!phase || ![\'intake\', \'framed\'].includes(phase))) return null',
-    suite: 'tests/lib/host/dsh-agent-loop-host.spec.mjs',
+    suite: 'tests/lib/host/dsh-agent-loop-host.spec.ts',
   },
   {
     id: 'M50',
@@ -521,7 +521,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/host/trace-log.ts',
     from: 'export function isProtectedBashWrite(command: unknown): boolean {\n  if (typeof command !== \'string\' || !PROTECTED_PATH_IN_CMD_RE.test(command)) return false',
     to: 'export function isProtectedBashWrite(command: unknown): boolean {\n  if (true || typeof command !== \'string\' || !PROTECTED_PATH_IN_CMD_RE.test(command)) return false',
-    suite: 'tests/lib/host/dsh-agent-loop-host.spec.mjs',
+    suite: 'tests/lib/host/dsh-agent-loop-host.spec.ts',
   },
   {
     id: 'M51',
@@ -529,7 +529,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/host/default-workspace.ts',
     from: '  if (candidate === RESERVED_DSH_DEFAULT_DIR) {',
     to: '  if (false && candidate === RESERVED_DSH_DEFAULT_DIR) {',
-    suite: 'tests/lib/host/host-default-workspace.spec.mjs',
+    suite: 'tests/lib/host/host-default-workspace.spec.ts',
   },
   {
     id: 'M52',
@@ -537,7 +537,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/cockpit/studio.ts',
     from: 'function stripInlineMarkdown(value: unknown): string {\n  return asText(value)',
     to: 'function stripInlineMarkdown(value: unknown): string {\n  if (true) return asText(value).trim()\n  return asText(value)',
-    suite: 'tests/contracts/cockpit-studio.spec.mjs',
+    suite: 'tests/contracts/cockpit-studio.spec.ts',
   },
   {
     id: 'M53',
@@ -569,7 +569,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/contract/intake-actions.tsx',
     from: '      const span = inputActions.captureInsertion()\n      if (span && inputActions.insertText(refLine, span) !== false) return true',
     to: '      if (inputActions.insertText(refLine) !== false) return true',
-    suite: 'tests/contracts/cockpit-intake-concierge.spec.mjs',
+    suite: 'tests/contracts/cockpit-intake-concierge.spec.ts',
   },
   {
     id: 'M57',
@@ -577,7 +577,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/decision/decision-studio.tsx',
     from: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n    }',
     to: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n    }',
-    suite: 'tests/contracts/cockpit-studio.spec.mjs',
+    suite: 'tests/contracts/cockpit-studio.spec.ts',
   },
   {
     id: 'M58',
@@ -585,7 +585,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/expert/tool-views.tsx',
     from: '  props.openFile(runPath ? `${runPath}/${artifactRel}` : artifactRel)',
     to: '  props.openFile(artifactRel)',
-    suite: 'tests/contracts/cockpit-expert-onboarding.spec.mjs',
+    suite: 'tests/contracts/cockpit-expert-onboarding.spec.ts',
   },
   {
     id: 'M59',
@@ -601,7 +601,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/contract/view-model.ts',
     from: '  readonly_resumable_hitl: Object.freeze({\n    mode: \'readonly_resumable_hitl\',\n    readonly: true,\n    lockComposer: true,\n    canDraft: false,\n    canResumePendingHitl: true,',
     to: '  readonly_resumable_hitl: Object.freeze({\n    mode: \'readonly_resumable_hitl\',\n    readonly: true,\n    lockComposer: true,\n    canDraft: false,\n    canResumePendingHitl: false,',
-    suite: 'tests/contracts/cockpit-view-model.spec.mjs',
+    suite: 'tests/contracts/cockpit-view-model.spec.ts',
   },
   {
     id: 'M61',
@@ -609,7 +609,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/contract/view-model.ts',
     from: '  const canShowRecommendation = Boolean(\n    proj && !proj.legacy && (hasReadiness\n      ? (readinessState === \'ready\' || readinessState === \'ready_with_gaps\')\n      : Boolean(opts.allowImplicitReadiness)),\n  )',
     to: '  const canShowRecommendation = Boolean(proj)',
-    suite: 'tests/contracts/cockpit-view-model.spec.mjs',
+    suite: 'tests/contracts/cockpit-view-model.spec.ts',
   },
 ]
 
@@ -633,7 +633,7 @@ function runSuite(suite: string): boolean {
     const project = vitestProjectOf(ROOT, suite) ?? 'client'
     const result = spawnSync(
       resolveVitestBin(),
-      ['run', '--config', path.join(ROOT, 'vitest.config.ts'), '--project', project, suite],
+      ['run', '--bail', '1', '--config', path.join(ROOT, 'vitest.config.ts'), '--project', project, suite],
       { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' },
     )
     return result.status === 0
