@@ -81,13 +81,13 @@ type: Task
 
 ## 验收标准
 
-- [ ] **AC1（产品包剩余 100 文件全迁严格可擦除 `.ts`）**：Host `16` + `src/lib/` `60` + `scripts/bsim/` `24` 全部迁为严格可擦除 `.ts`，通过 `tsconfig.host.json`（含零隐式 `any`）校验；退役 `dsh-host-bridge.d.ts`；产品包除 2 项永久例外外零残留 `.mjs`。
-- [ ] **AC2（入口导出清零债务）**：`sessionDirectoryOf` 从包入口下沉，`verify-plugin-entry-exports` 在零历史债务白名单下直接全绿，严格符合 `R-008` 零 `export default`。
-- [ ] **AC3（产品包克隆清零与风格/复杂度合标）**：产品包全部 `10` 处 `.jscpd.json` 克隆清零；全包源码 100% 通过 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.mjs` 棘轮。
-- [ ] **AC4（两项永久例外严格边界化）**：`packages/bizsim-pack/scripts/bsim/cli.mjs` 收敛为双模转发薄壳（安装态指向 `<pack>/lib/bsim-cli.js`）；`packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` 在零包内依赖下通过独立 `node` 运行测试，体量冻结不膨胀。
-- [ ] **AC5（生成物撤出 Git 与发布切点一次性通过）**：原客户端生成物与 `<pack>/lib/**` 不在 Git 跟踪内且 `hygiene` 禁止入库；`package.json`、`checks/gates/pack.mjs`、`checks/release/artifact.mjs`、`pack-id`、`tools/release/export-dist.mjs` 与 `openspec/specs/platform/distribution/spec.md` / `host-boundary/spec.md` 同步更新并通过隔离 `dsh plugin add` 裸 `node` 烟测（禁用 `tsx`）。
-- [ ] **AC6（消费端 `.d.ts` 与公开导出校验上线）**：`verify-node-next-types` 与 `verify-export-jsdoc`（遵循 `vendor/dsh` `restrictedPackages` 语义）注册进 `pnpm verify` 并各自通过先红后绿负例单测。
-- [ ] **AC7（全链覆盖率、变异体与两步干净结算）**：`coverage-baseline.json`（`101` Host + `39` Client，`branchFloor >= 85.5`）与 `checks/mutants/run.mjs`（`61/61` 变异击杀）全绿，`pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:mutants && pnpm test:client:whole && pnpm test:page && pnpm export-dist` 全部通过，`vendor/dsh/` 零改动。
+- [x] **AC1（产品包剩余 100 文件全迁严格可擦除 `.ts`）**：Host `16` + `src/lib/` `60` + `scripts/bsim/` `24` 全部迁为严格可擦除 `.ts`，通过 `tsconfig.host.json`（含零隐式 `any`）校验；退役 `dsh-host-bridge.d.ts`；产品包除 2 项永久例外外零残留 `.mjs`。
+- [x] **AC2（入口导出清零债务）**：`sessionDirectoryOf` 从包入口下沉，`verify-plugin-entry-exports` 在零历史债务白名单下直接全绿，严格符合 `R-008` 零 `export default`。
+- [x] **AC3（产品包克隆清零与风格/复杂度合标）**：产品包全部 `10` 处 `.jscpd.json` 克隆清零；全包源码 100% 通过 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.mjs` 棘轮。
+- [x] **AC4（两项永久例外严格边界化）**：`packages/bizsim-pack/scripts/bsim/cli.mjs` 收敛为双模转发薄壳（安装态指向 `<pack>/lib/bsim-cli.js`）；`packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` 在零包内依赖下通过独立 `node` 运行测试，体量冻结不膨胀。
+- [x] **AC5（生成物撤出 Git 与发布切点一次性通过）**：原客户端生成物与 `<pack>/lib/**` 不在 Git 跟踪内且 `hygiene` 禁止入库；`package.json`、`checks/gates/pack.mjs`、`checks/release/artifact.mjs`、`pack-id`、`tools/release/export-dist.mjs` 与 `openspec/specs/platform/distribution/spec.md` / `host-boundary/spec.md` 同步更新并通过隔离 `dsh plugin add` 裸 `node` 烟测（禁用 `tsx`）。
+- [x] **AC6（消费端 `.d.ts` 与公开导出校验上线）**：`verify-node-next-types` 与 `verify-export-jsdoc`（遵循 `vendor/dsh` `restrictedPackages` 语义）注册进 `pnpm verify` 并各自通过先红后绿负例单测。
+- [x] **AC7（全链覆盖率、变异体与两步干净结算）**：`coverage-baseline.json`（`101` Host + `39` Client，`branchFloor >= 85.5`）与 `checks/mutants/run.mjs`（`61/61` 变异击杀）全绿，`pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:mutants && pnpm test:client:whole && pnpm test:page && pnpm export-dist` 全部通过，`vendor/dsh/` 零改动。
 
 ## Change map
 
@@ -101,4 +101,11 @@ type: Task
 ## 落地关联
 
 - change: `ts-03b-pack-lib-distribution-cutover` (archived 2026-12-08)
-- change: `ts-03a-pack-host-lib-and-cli-core` (proposed)
+- change: `ts-03a-pack-host-lib-and-cli-core` (archived 2026-12-08)
+- AC1: `packages/bizsim-pack/tsconfig.host.json` (`allowJs: false`) + `packages/bizsim-pack/src/{host,hitl,cockpit,lib}/` + `packages/bizsim-pack/scripts/bsim/` + `tests/contracts/dsh-host-contracts.spec.mjs` + `pnpm build:pack && pnpm typecheck`
+- AC2: `packages/bizsim-pack/src/index.ts` + `checks/gates/verify-plugin-entry-exports.mjs` + `checks/gates/static-shapes.mjs` + `pnpm verify --strict-warnings`
+- AC3: `packages/bizsim-pack/src/` + `packages/bizsim-pack/scripts/bsim/` + `pnpm lint && pnpm dup` + `checks/gates/complexity.mjs`
+- AC4: `packages/bizsim-pack/scripts/bsim/cli.mjs` + `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` + `checks/gates/static-shapes.mjs`
+- AC5: `.gitignore` + `checks/gates/hygiene.mjs` + `checks/release/artifact.mjs` + `tests/entry/pack-install.entry.mjs` + `pnpm test:entry`
+- AC6: `checks/gates/verify-node-next-types.ts` + `checks/gates/verify-export-jsdoc.ts` + `pnpm verify --strict-warnings`
+- AC7: `checks/quality/coverage-baseline.json` + `checks/mutants/baseline.json` + `checks/release/artifact-manifest.json` + `pnpm test:coverage && pnpm test:client:whole && pnpm test:bilingual && pnpm test:page && pnpm test:mutants && pnpm export-dist`
