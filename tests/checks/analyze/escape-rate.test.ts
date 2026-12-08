@@ -73,7 +73,7 @@ test('analyzeBugEscapes computes denominator, severity, barrier, regression lane
     'cli e2e test missed empty target',
     '',
     '## 修好判据',
-    '- 永久回归: tests/cli/export.e2e.mjs :: rejects empty target',
+    '- 永久回归: tests/cli/export.e2e.ts :: rejects empty target',
   ].join('\n'))
 
   write(root, '_backlog/bugs/BUG-004-live.md', [

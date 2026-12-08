@@ -11,7 +11,7 @@
     "launcher-host-truth": {
       "label": "F2a: Launcher/setup/doctor/start host fact drift",
       "owner": "tools/dev/gui.sh + packages/bizsim-pack/scripts/bsim/commands/{setup,doctor,start}.ts",
-      "asset": "tests/checks/dev/gui-permission-mode.test.ts + tests/cli/setup-boundaries.e2e.mjs + tests/cli/doctor-checks.e2e.mjs",
+      "asset": "tests/checks/dev/gui-permission-mode.test.ts + tests/cli/setup-boundaries.e2e.ts + tests/cli/doctor-checks.e2e.ts",
       "status": "covered"
     },
     "route-auth-and-binding": {
@@ -41,7 +41,7 @@
     "case-writer-lock": {
       "label": "F6: Case writer lock claim, coverage & TOCTOU safety",
       "owner": "packages/bizsim-pack/src/lib/state.ts + src/lib/case-ops.ts + scripts/bsim/commands/*",
-      "asset": "tests/cli/concurrency.e2e.mjs",
+      "asset": "tests/cli/concurrency.e2e.ts",
       "status": "covered"
     },
     "ui-async-lifecycle": {
@@ -53,7 +53,7 @@
     "upgrade-migration-smoke": {
       "label": "F8: Pack upgrade/migration & compat smoke integrity",
       "owner": "checks/release/upgrade-smoke.ts + packages/bizsim-pack/src/lib/migrate.mjs",
-      "asset": "checks/release/upgrade-smoke.ts + tests/cli/lifecycle.e2e.mjs",
+      "asset": "checks/release/upgrade-smoke.ts + tests/cli/lifecycle.e2e.ts",
       "status": "covered"
     }
   },

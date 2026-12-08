@@ -132,20 +132,20 @@ test('the helper fence follows an internal suite moved outside tests/lib', () =>
   fs.mkdirSync(path.dirname(trace), { recursive: true })
   const row = (proof: string): string => `| run-gates | PEV gate requires a passing verdict | ${proof} |\n`
   try {
-    fs.writeFileSync(trace, row('`tests/cli/env.spec.mjs` :: resolveHome follows flags, env, and the default'))
+    fs.writeFileSync(trace, row('`tests/cli/env.spec.ts` :: resolveHome follows flags, env, and the default'))
     const moved = seamProofErrors(tmp)
     assert.equal(moved.length, 1, moved.join('; '))
     assert.match(moved[0] ?? '', /tests\/cli\/env\.spec\.mjs/)
 
-    fs.writeFileSync(trace, row('`tests/cli/calc.e2e.mjs` :: a public CLI proof'))
+    fs.writeFileSync(trace, row('`tests/cli/calc.e2e.ts` :: a public CLI proof'))
     assert.deepEqual(seamProofErrors(tmp), [])
 
     fs.writeFileSync(trace, row('`tests/lib/method/calc.spec.mjs` :: an internal helper'))
     assert.equal(seamProofErrors(tmp).length, 1)
 
-    assert.deepEqual(internalHelperSuites('tests/cli/env.spec.mjs'), ['tests/cli/env.spec.mjs'])
+    assert.deepEqual(internalHelperSuites('tests/cli/env.spec.ts'), ['tests/cli/env.spec.ts'])
     assert.deepEqual(internalHelperSuites('tests/lib/method/calc.spec.mjs'), ['tests/lib/method/calc.spec.mjs'])
-    assert.deepEqual(internalHelperSuites('tests/cli/calc.e2e.mjs'), [])
+    assert.deepEqual(internalHelperSuites('tests/cli/calc.e2e.ts'), [])
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

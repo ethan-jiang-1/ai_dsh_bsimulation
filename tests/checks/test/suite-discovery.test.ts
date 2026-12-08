@@ -79,7 +79,7 @@ test('an e2e suite that never spawns is a misdeclaration', () => {
     'does not spawn the product',
   )
   assert.equal(
-    misdeclaration('tests/cli/calc.e2e.mjs', 'export const value = 1;'),
+    misdeclaration('tests/cli/calc.e2e.ts', 'export const value = 1;'),
     'does not spawn the product',
   )
   assert.equal(

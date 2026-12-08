@@ -159,24 +159,24 @@ implementation-level ones are:
 | Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.ts`, `tests/lib/case/portability.e2e.ts` |
 | closed vs published | `tests/lib/delivery/publish.spec.ts` |
 | run isolation | `tests/lib/run/isolation.e2e.ts` |
-| Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.mjs`; installed artifact: `checks/release/profile-smoke.ts` + `tag-smoke.ts` |
+| Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.ts`; installed artifact: `checks/release/profile-smoke.ts` + `tag-smoke.ts` |
 | Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.spec.ts` |
 | Effective preset = last seat selection | `tests/lib/evidence/replay.spec.ts`, `tests/lib/evidence/trace.spec.ts` |
 | Restricted run fences the shell to the run CLI | `tests/hitl/egress.spec.ts` |
-| Setup home roots (whitelist diff) | `tests/cli/setup-data.e2e.mjs` |
+| Setup home roots (whitelist diff) | `tests/cli/setup-data.e2e.ts` |
 | host effective directory | `tests/lib/host/host-directory.spec.ts` |
 | Home/data/doctor boundaries | `tests/installation/home-resolution.spec.ts`, `setup-doctor-boundaries.e2e.mjs` |
 | Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.ts` shared smoke + `tests/installation/setup-doctor-boundaries.e2e.ts` |
 | Workspace/run resolver/session containment | `tests/installation/case-boundaries.e2e.ts` |
-| Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.mjs` + `tests/contracts/doc-contract.spec.ts` |
-| Setup record per profile | `tests/cli/setup-data.e2e.mjs` + `tests/installation/setup-doctor-boundaries.e2e.ts` |
+| Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.ts` + `tests/contracts/doc-contract.spec.ts` |
+| Setup record per profile | `tests/cli/setup-data.e2e.ts` + `tests/installation/setup-doctor-boundaries.e2e.ts` |
 | Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/evidence/present-receipt.spec.ts`, `tests/lib/host/host-receipt.spec.ts`, `tests/lib/delivery/publish.spec.ts` |
 | BP provenance note (basename, digest, no machine path) | `tests/lib/run/bp-source.spec.ts` |
 | Schema compatibility / accept / migrate | `tests/lib/case/compat.e2e.ts`, `tests/lib/case/pack-id.spec.ts`, `tests/lib/gates/agent-pack.e2e.ts` |
 | Session-log adapter / canonical path | `tests/lib/evidence/session-adapter.e2e.ts`, `tests/lib/evidence/session-log.spec.ts` |
-| Workspace resolution / DSH-owned guards | `tests/cli/setup-data.e2e.mjs`, `tests/lib/case/portability.e2e.ts` |
-| Export/import tar and manifest | `tests/lib/case/case-tar.spec.ts`, `tests/cli/export.e2e.mjs` |
-| Archive/restore/purge | `tests/cli/archive.e2e.mjs` |
+| Workspace resolution / DSH-owned guards | `tests/cli/setup-data.e2e.ts`, `tests/lib/case/portability.e2e.ts` |
+| Export/import tar and manifest | `tests/lib/case/case-tar.spec.ts`, `tests/cli/export.e2e.ts` |
+| Archive/restore/purge | `tests/cli/archive.e2e.ts` |
 
 Live page/model turns are **controlled observations**, not CI gates. `pnpm
 verify` includes `pack-install` (keyless); a real model turn is separate.

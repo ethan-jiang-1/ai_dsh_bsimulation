@@ -71,14 +71,14 @@ set of files, not a mandate to read every test.
 | run state, phases, decisions, settings | `lib/run/` |
 | gates and artifact shape | `lib/gates/` |
 | Basis, sources, scenarios, research | `lib/gates/sources.spec.ts`, `lib/gates/scenario.spec.ts`, `lib/method/calc.spec.ts`, `lib/method/research.e2e.ts`, `hitl/egress.spec.ts` |
-| case identity, portability, export | `lib/case/`, `cli/export.e2e.mjs` |
+| case identity, portability, export | `lib/case/`, `cli/export.e2e.ts` |
 | trace and session log | `lib/evidence/` |
 | recorded-turn baseline | `evidence/recorded-turn.spec.ts` |
 | pack, publish, FINAL readiness | `lib/delivery/` |
 | cockpit | `lib/cockpit/`, `contracts/cockpit-*.spec.ts` |
 | bilingual UI / locale regression | `pnpm test:bilingual` (locale metadata vs dictionaries, tab/form copy, presets/reference, pack, init language) |
-| CLI surface and lifecycle | `cli/surface.e2e.mjs`, `cli/lifecycle.e2e.mjs`, `cli/runs.e2e.mjs` |
-| setup, doctor, clean | `cli/setup.e2e.mjs`, `cli/setup-data.e2e.mjs`, `installation/setup-doctor-boundaries.e2e.ts` |
+| CLI surface and lifecycle | `cli/surface.e2e.ts`, `cli/lifecycle.e2e.ts`, `cli/runs.e2e.ts` |
+| setup, doctor, clean | `cli/setup.e2e.ts`, `cli/setup-data.e2e.ts`, `installation/setup-doctor-boundaries.e2e.ts` |
 | policy tests (gates, tools, analyzers) | `tests/checks/**/*.test.ts`, grouped by family |
 | install and release artifact | `installation/` (install logic) and `entry/` (real tarball); the real install gate is `pack-install` |
 | docs / specs / traceability | `contracts/doc-*.spec.ts`, `contracts/spec-trace.spec.ts`, `contracts/module-surface.spec.ts` |

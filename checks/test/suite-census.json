@@ -317,131 +317,131 @@
       "lane": "checks",
       "tests": 5
     },
-    "tests/cli/adopt.e2e.mjs": {
+    "tests/cli/adopt.e2e.ts": {
       "lane": "e2e",
       "tests": 14
     },
-    "tests/cli/adversarial-matrix.e2e.mjs": {
+    "tests/cli/adversarial-matrix.e2e.ts": {
       "lane": "e2e",
       "tests": 5
     },
-    "tests/cli/archive.e2e.mjs": {
+    "tests/cli/archive.e2e.ts": {
       "lane": "e2e",
       "tests": 11
     },
-    "tests/cli/brief.e2e.mjs": {
+    "tests/cli/brief.e2e.ts": {
       "lane": "e2e",
       "tests": 3
     },
-    "tests/cli/calc.e2e.mjs": {
+    "tests/cli/calc.e2e.ts": {
       "lane": "e2e",
       "tests": 4
     },
-    "tests/cli/case-creation.e2e.mjs": {
+    "tests/cli/case-creation.e2e.ts": {
       "lane": "e2e",
       "tests": 8
     },
-    "tests/cli/command-arity.e2e.mjs": {
+    "tests/cli/command-arity.e2e.ts": {
       "lane": "e2e",
       "tests": 1
     },
-    "tests/cli/command-matrix.spec.mjs": {
+    "tests/cli/command-matrix.spec.ts": {
       "lane": "spec",
       "tests": 5
     },
-    "tests/cli/commands-errors.e2e.mjs": {
+    "tests/cli/commands-errors.e2e.ts": {
       "lane": "e2e",
       "tests": 5
     },
-    "tests/cli/commands-errors.spec.mjs": {
+    "tests/cli/commands-errors.spec.ts": {
       "lane": "spec",
       "tests": 18
     },
-    "tests/cli/commands.spec.mjs": {
+    "tests/cli/commands.spec.ts": {
       "lane": "spec",
       "tests": 20
     },
-    "tests/cli/concurrency.e2e.mjs": {
+    "tests/cli/concurrency.e2e.ts": {
       "lane": "e2e",
       "tests": 15
     },
-    "tests/cli/cross-consumer-dirty-home.e2e.mjs": {
+    "tests/cli/cross-consumer-dirty-home.e2e.ts": {
       "lane": "e2e",
       "tests": 7
     },
-    "tests/cli/doctor-checks.e2e.mjs": {
+    "tests/cli/doctor-checks.e2e.ts": {
       "lane": "e2e",
       "tests": 4
     },
-    "tests/cli/doctor.e2e.mjs": {
+    "tests/cli/doctor.e2e.ts": {
       "lane": "e2e",
       "tests": 2
     },
-    "tests/cli/env.spec.mjs": {
+    "tests/cli/env.spec.ts": {
       "lane": "spec",
       "tests": 6
     },
-    "tests/cli/export.e2e.mjs": {
+    "tests/cli/export.e2e.ts": {
       "lane": "e2e",
       "tests": 16
     },
-    "tests/cli/frame-decision.e2e.mjs": {
+    "tests/cli/frame-decision.e2e.ts": {
       "lane": "e2e",
       "tests": 5
     },
-    "tests/cli/ingest-init.spec.mjs": {
+    "tests/cli/ingest-init.spec.ts": {
       "lane": "spec",
       "tests": 2
     },
-    "tests/cli/init-workspace.e2e.mjs": {
+    "tests/cli/init-workspace.e2e.ts": {
       "lane": "e2e",
       "tests": 11
     },
-    "tests/cli/lifecycle.e2e.mjs": {
+    "tests/cli/lifecycle.e2e.ts": {
       "lane": "e2e",
       "tests": 7
     },
-    "tests/cli/read-path.e2e.mjs": {
+    "tests/cli/read-path.e2e.ts": {
       "lane": "e2e",
       "tests": 9
     },
-    "tests/cli/resolver.e2e.mjs": {
+    "tests/cli/resolver.e2e.ts": {
       "lane": "e2e",
       "tests": 10
     },
-    "tests/cli/runs.e2e.mjs": {
+    "tests/cli/runs.e2e.ts": {
       "lane": "e2e",
       "tests": 19
     },
-    "tests/cli/setup-boundaries.e2e.mjs": {
+    "tests/cli/setup-boundaries.e2e.ts": {
       "lane": "e2e",
       "tests": 3
     },
-    "tests/cli/setup-data.e2e.mjs": {
+    "tests/cli/setup-data.e2e.ts": {
       "lane": "e2e",
       "tests": 16
     },
-    "tests/cli/setup.e2e.mjs": {
+    "tests/cli/setup.e2e.ts": {
       "lane": "e2e",
       "tests": 35
     },
-    "tests/cli/start.e2e.mjs": {
+    "tests/cli/start.e2e.ts": {
       "lane": "e2e",
       "tests": 9
     },
-    "tests/cli/surface.e2e.mjs": {
+    "tests/cli/surface.e2e.ts": {
       "lane": "e2e",
       "tests": 31
     },
-    "tests/cli/target-argument.e2e.mjs": {
+    "tests/cli/target-argument.e2e.ts": {
       "lane": "e2e",
       "tests": 2
     },
-    "tests/cli/uninstall.e2e.mjs": {
+    "tests/cli/uninstall.e2e.ts": {
       "lane": "e2e",
       "tests": 9
     },
-    "tests/cli/workspace-resolve.spec.mjs": {
+    "tests/cli/workspace-resolve.spec.ts": {
       "lane": "spec",
       "tests": 13
     },

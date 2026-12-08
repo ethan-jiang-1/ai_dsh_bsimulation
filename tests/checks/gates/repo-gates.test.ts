@@ -726,7 +726,7 @@ test('the parity table is required and its rows name evidence', () => {
     '',
   ].join('\n')
   const all = [
-    '| P1 | a | b | c | yes | `tests/cli/resolver.e2e.mjs` |',
+    '| P1 | a | b | c | yes | `tests/cli/resolver.e2e.ts` |',
     '| P2 | a | b | c | no | `checks/gates/pack.mjs` |',
     '| P3 | a | b | c | yes | `tools/dev/env.sh` |',
     '| P4 | a | b | c | yes | `checks/release/profile-smoke.mjs` |',
@@ -737,7 +737,7 @@ test('the parity table is required and its rows name evidence', () => {
   assert.deepEqual(checkDevParity(root).errors, [])
   write(root, 'tools/dev/README.md', readme(all.slice(0, 5)))
   assert.match(checkDevParity(root).errors.join('\n'), /missing row P6/)
-  write(root, 'tools/dev/README.md', readme([(all[0] ?? '').replace('`tests/cli/resolver.e2e.mjs`', 'somewhere'), ...all.slice(1)]))
+  write(root, 'tools/dev/README.md', readme([(all[0] ?? '').replace('`tests/cli/resolver.e2e.ts`', 'somewhere'), ...all.slice(1)]))
   assert.match(checkDevParity(root).errors.join('\n'), /no evidence/)
   write(root, 'tools/dev/README.md', '# dev\n')
   assert.match(checkDevParity(root).errors.join('\n'), /no "## Dev\/product parity" section/)

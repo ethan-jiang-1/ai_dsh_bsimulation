@@ -154,7 +154,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/paths.ts',
     from: '  if (path.basename(target) === \'runs\') {',
     to: '  if (false) {',
-    suite: 'tests/cli/export.e2e.mjs',
+    suite: 'tests/cli/export.e2e.ts',
   },
   {
     id: 'M9',
@@ -163,7 +163,7 @@ export const MUTANTS: MutantSpec[] = [
     from: `  const rel = path.relative(canonicalPath(parent), canonicalPath(child))
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))`,
     to: '  return String(canonicalPath(child)).startsWith(String(canonicalPath(parent)))',
-    suite: 'tests/cli/workspace-resolve.spec.mjs',
+    suite: 'tests/cli/workspace-resolve.spec.ts',
   },
   {
     id: 'M10',
@@ -171,7 +171,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/write.ts',
     from: '      fs.writeFileSync(plan.tmp, plan.text, { encoding: \'utf8\', mode: 0o600 })',
     to: '      fs.writeFileSync(plan.file, plan.text, { encoding: \'utf8\', mode: 0o600 })',
-    suite: 'tests/cli/commands.spec.mjs',
+    suite: 'tests/cli/commands.spec.ts',
   },
   {
     id: 'M11',
@@ -213,7 +213,7 @@ export const MUTANTS: MutantSpec[] = [
     to: '    if (next === undefined || next.trim() === \'\' || isKnownFlag) {\n      flags[key] = true\n      continue\n    }',
     alsoFrom: '    if (typeof value === \'boolean\') throw missingValueError(key, spec)',
     alsoTo: '    if (typeof value === \'boolean\') continue',
-    suite: 'tests/cli/command-matrix.spec.mjs',
+    suite: 'tests/cli/command-matrix.spec.ts',
   },
   {
     id: 'M16',
@@ -285,7 +285,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/case-ops.ts',
     from: '    assertRealPath(targetAnchor ?? path.dirname(resolvedTarget), resolvedTarget, { label: targetLabel })',
     to: '    /* mutant: skip assertRealPath */',
-    suite: 'tests/cli/adopt.e2e.mjs',
+    suite: 'tests/cli/adopt.e2e.ts',
   },
   {
     id: 'M25',
@@ -293,7 +293,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/case-ops.ts',
     from: '  assertNoOutputParentSymlinks(target, label)',
     to: '  /* mutant: skip parent symlink guard */',
-    suite: 'tests/cli/export.e2e.mjs',
+    suite: 'tests/cli/export.e2e.ts',
   },
   {
     id: 'M26',
@@ -319,7 +319,7 @@ export const MUTANTS: MutantSpec[] = [
         ? path.dirname(path.dirname(path.dirname(candidate)))
         : path.dirname(path.dirname(candidate)),`,
     to: '      targetAnchor: path.dirname(path.dirname(candidate)),',
-    suite: 'tests/cli/adversarial-matrix.e2e.mjs',
+    suite: 'tests/cli/adversarial-matrix.e2e.ts',
   },
   {
     id: 'M29',
@@ -397,7 +397,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/setup-record.ts',
     from: '  if (value.schema === 1) {',
     to: '  if (false && value.schema === 1) {',
-    suite: 'tests/cli/cross-consumer-dirty-home.e2e.mjs',
+    suite: 'tests/cli/cross-consumer-dirty-home.e2e.ts',
   },
   {
     id: 'M37',
@@ -445,7 +445,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/digest.ts',
     from: '  if (stateRes.status !== \'absent\') {',
     to: '  if (false && stateRes.status !== \'absent\') {',
-    suite: 'tests/cli/adversarial-matrix.e2e.mjs',
+    suite: 'tests/cli/adversarial-matrix.e2e.ts',
   },
   {
     id: 'M43',

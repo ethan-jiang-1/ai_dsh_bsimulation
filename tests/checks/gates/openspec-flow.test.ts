@@ -1361,7 +1361,7 @@ test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at
     '| Capability | Requirement | Proof |',
     '|---|---|---|',
     '| run-gates | The artifact grammar is one contract | `tests/lib/gates/artifact-gates.spec.mjs` :: grammar rules |',
-    '| run-gates | The calculator has a public door | `tests/cli/calc.e2e.mjs` :: calc is registered |',
+    '| run-gates | The calculator has a public door | `tests/cli/calc.e2e.ts` :: calc is registered |',
   ].join('\n'))
   write(root, 'checks/mutants/run.ts', 'export const MUTANTS = [\n  { id: \'M1\', suite: \'tests/lib/gates/artifact-gates.spec.mjs\' },\n];\n')
   assert.deepEqual(seamProofErrors(root), [])
