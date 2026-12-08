@@ -559,7 +559,7 @@
     },
     "tests/contracts/defensive-coverage.spec.ts": {
       "lane": "spec",
-      "tests": 4
+      "tests": 5
     },
     "tests/contracts/distribution-contract.spec.ts": {
       "lane": "spec",

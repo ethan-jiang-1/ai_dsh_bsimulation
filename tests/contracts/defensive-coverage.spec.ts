@@ -1,4 +1,4 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -60,6 +60,26 @@ function makeCase(
   initRun({ runDir, bpPath: BP, runType })
   return { ws, runDir }
 }
+
+test('a run-set marker created by a racing init is kept, never rewritten', () => {
+  const runs = path.join(tempDir(), 'runs')
+  fs.mkdirSync(runs, { recursive: true })
+  const marker = writeRunSetMarker(runs)
+  const before = fs.readFileSync(marker, 'utf8')
+  fs.rmSync(marker)
+  fs.writeFileSync(marker, before, { mode: 0o600 })
+  // The racing writer lands between the first lstat and the exclusive create:
+  // the first lstat still reports the marker absent, the exclusive write hits EEXIST.
+  vi.spyOn(fs, 'lstatSync').mockImplementationOnce(() => {
+    throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+  })
+  try {
+    assert.equal(writeRunSetMarker(runs), marker)
+  } finally {
+    vi.restoreAllMocks()
+  }
+  assert.equal(fs.readFileSync(marker, 'utf8'), before, 'the existing marker is not re-dated')
+})
 
 test('calc, digest, document, brief, final, ledger, and read defensive branches reject malformed case artifacts', () => {
   const root = tempDir('bsim-def-host-')
