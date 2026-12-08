@@ -20,7 +20,7 @@ recorded-turn baseline promised by
 | workspace | a registered dev workspace (tokenized as `{{cwd}}`) |
 
 The turn was driven over the Web RPC by
-`probes/session/lead-turn-probe.mjs` (no page), with
+`probes/session/lead-turn-probe.ts` (no page), with
 `session-persistence-jsonl` set to `compression: none` so the log is plaintext.
 The answer and its model-visible surface (Lead persona, 23 tools including
 `panelist`, `validator`, `present`) were read from the product session reader.

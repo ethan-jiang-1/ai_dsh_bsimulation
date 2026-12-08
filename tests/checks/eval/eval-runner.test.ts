@@ -4,32 +4,14 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { computeEvalSetSha, loadEvalCases } from '../../../probes/eval/fixtures.mjs'
-import { main as evalMain, resolveCredentialConfig, runLiveEval, runSelfCheck } from '../../../probes/eval/run.mjs'
+import { computeEvalSetSha, loadEvalCases } from '../../../probes/eval/fixtures.ts'
+import { main as evalMain, resolveCredentialConfig, runLiveEval, runSelfCheck } from '../../../probes/eval/run.ts'
 import { ROOT } from '../../helpers/paths.mjs'
 
-interface SelfCheckResult {
-  ok: boolean
-  sliceCount: number
-  oracleCheck: { ok: boolean }
-  selfCompare: { ok: boolean }
-  replay: {
-    mode: string
-    persistedVersion: number
-    finalResponse: string
-    leadToolsCount: number
-    validatorToolsCount: number
-  }
-  sliceChecks: Array<{ caseId: string; noopScore: number; goldScore: number; mb: number }>
-}
-
-const runEvalSelfCheck = runSelfCheck as () => Promise<SelfCheckResult>
-const runEvalCases = loadEvalCases as () => Array<{ id: string; category: string; metamorphGroup?: string }>
-
-const RUNNER = path.join(ROOT, 'probes/eval/run.mjs')
+const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
 
 test('stage-slice suite covers 15-20 slices across all 7 categories, counter-examples, and metamorphic variants', () => {
-  const cases = runEvalCases()
+  const cases = loadEvalCases()
   assert.ok(cases.length >= 15 && cases.length <= 20, `expected 15..20 slices, got ${cases.length}`)
   const categories = new Set(cases.map(c => c.category))
   for (const required of [
@@ -68,11 +50,11 @@ test('--list and --compare report expected exit codes cleanly', async () => {
   const listRes = spawnSync(process.execPath, [RUNNER, '--list', '--json'], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(listRes.status, 0)
   const listJson = JSON.parse(listRes.stdout) as { count: number }
-  assert.equal(listJson.count, runEvalCases().length)
+  assert.equal(listJson.count, loadEvalCases().length)
 
   const dashedListRes = spawnSync(process.execPath, [RUNNER, '--', '--list', '--json'], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(dashedListRes.status, 0)
-  assert.equal((JSON.parse(dashedListRes.stdout) as { count: number }).count, runEvalCases().length)
+  assert.equal((JSON.parse(dashedListRes.stdout) as { count: number }).count, loadEvalCases().length)
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-cmp-cli-'))
   try {
@@ -110,7 +92,7 @@ test('--list and --compare report expected exit codes cleanly', async () => {
 })
 
 test('runSelfCheck calibrates all 19 slices (No-op=0, Gold=1) and runs keyless DeepSeekHarness replay', { timeout: 180_000 }, async () => {
-  const res = await runEvalSelfCheck()
+  const res = await runSelfCheck()
   assert.equal(res.ok, true)
   assert.equal(res.sliceCount, 19)
   assert.equal(res.oracleCheck.ok, true)

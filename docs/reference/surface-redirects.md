@@ -119,6 +119,11 @@ source paths, which the link gate already exempts.
 | `checks/verify/openspec.mjs` | `checks/verify/openspec.ts` |
 | `checks/verify/typecheck.mjs` | `checks/verify/typecheck.ts` |
 | `checks/verify/verify.mjs` | `checks/verify/verify.ts` |
+| `probes/eval/run.mjs` | `probes/eval/run.ts` |
+| `probes/eval/stats.mjs` | `probes/eval/stats.ts` |
+| `probes/session/follow-probe.mjs` | `probes/session/follow-probe.ts` |
+| `probes/session/lead-turn-probe.mjs` | `probes/session/lead-turn-probe.ts` |
+| `probes/session/session-trace-probe.mjs` | `probes/session/session-trace-probe.ts` |
 
 A directory row covers everything under it: `checks/openspec/new-change.mjs` is
 `tools/openspec/new-change.ts`, and `dev/hooks/pre-commit` is

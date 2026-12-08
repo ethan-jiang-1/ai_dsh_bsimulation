@@ -2,11 +2,11 @@
 
 | Probe | Proves | Does not prove |
 |---|---|---|
-| `lead-turn-probe.mjs` | a real turn from the Web RPC, read with the product session reader (preset, cwd, tools, system persona, assistant text) | a turn without a connected Web client, or the page |
-| `follow-probe.mjs` | headless `session/follow` mux drives a real turn (no UI) | answer quality or business correctness |
-| `session-trace-probe.mjs` | raw DSH session log contains preset, tools, persona, assistant text, turn end | answer quality or business correctness |
+| `lead-turn-probe.ts` | a real turn from the Web RPC, read with the product session reader (preset, cwd, tools, system persona, assistant text) | a turn without a connected Web client, or the page |
+| `follow-probe.ts` | headless `session/follow` mux drives a real turn (no UI) | answer quality or business correctness |
+| `session-trace-probe.ts` | raw DSH session log contains preset, tools, persona, assistant text, turn end | answer quality or business correctness |
 
-`session-log.mjs` re-exports the product reader
+`session-log.ts` re-exports the product reader
 (`packages/bizsim-pack/src/lib/session-log.ts`): it finds the canonical log
 under `$DSH_HOME/sessions`, decodes multi-frame zstd, and extracts model-visible
 facts.
@@ -17,11 +17,11 @@ DSH_HOME="$PWD/runtime/harness-home" pnpm -s dsh --profile bizsim --port 3132 --
 
 # headless driver: follow + prompt + wait for turn/end
 DSH_HOME="$PWD/runtime/harness-home" \
-  node --import tsx/esm probes/session/follow-probe.mjs --port 3132 --token <token>
+  node --import tsx/esm probes/session/follow-probe.ts --port 3132 --token <token>
 
 # read a real session log
 DSH_HOME="$PWD/runtime/harness-home" \
-  node probes/session/session-trace-probe.mjs --session session-…
+  node probes/session/session-trace-probe.ts --session session-…
 ```
 
 The raw session log is the execution trace; these probes only read it.

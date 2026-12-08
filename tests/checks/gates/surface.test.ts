@@ -47,6 +47,8 @@ const GROUPS = `## Groups
 | \`checks/test/\` | 非面 |
 | \`probes/analyze/\` | show |
 | \`probes/e2e/\` | show |
+| \`probes/eval/\` | show |
+| \`probes/session/\` | show |
 | \`tools/backlog/\` | operate |
 | \`tools/build/\` | operate |
 | \`tools/dev/\` | operate |

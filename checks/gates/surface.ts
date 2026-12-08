@@ -100,6 +100,11 @@ const MIGRATED_IN_PLACE: readonly string[] = [
   'checks/verify/openspec.mjs',
   'checks/verify/typecheck.mjs',
   'checks/verify/verify.mjs',
+  'probes/eval/run.mjs',
+  'probes/eval/stats.mjs',
+  'probes/session/follow-probe.mjs',
+  'probes/session/lead-turn-probe.mjs',
+  'probes/session/session-trace-probe.mjs',
 ]
 
 export const RETIRED_PREFIXES: string[] = [

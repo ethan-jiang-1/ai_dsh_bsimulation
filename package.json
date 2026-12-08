@@ -24,7 +24,7 @@
     "probe:escape-rate": "tsx probes/analyze/escape-rate.ts",
     "probe:dev-incident": "tsx probes/analyze/dev-incident.ts",
     "probe:inspector": "node probes/e2e/inspector-dump.mjs",
-    "probe:eval": "node probes/eval/run.mjs",
+    "probe:eval": "tsx probes/eval/run.ts",
     "probe:surface-audit": "tsx probes/analyze/surface-audit.ts",
     "probe:consistency": "node probes/e2e/consistency.mjs",
     "probe:trajectory": "tsx probes/analyze/trajectory.ts",

@@ -143,7 +143,7 @@ browser profiles and caches to `runtime/cache/`, non-default workspaces to
 | `reports/` | `rolling` | `checks/verify/verify.ts`, `checks/test/run.ts`, `checks/mutants/run.ts`, `tools/evidence/surface.ts` | Keep failed verify reports + latest 10 successful ones (`pruneReports`) |
 | `logs/` | `rolling` | `tools/dev/run-silent.sh` | Keep recent 7 days (up to 40 newest logs); older logs are safe to prune |
 | `e2e/` | `evidence` | `probes/e2e/*` | Screenshots and JSON reports only (never Chrome profiles); prune uncited runs manually |
-| `evals/` | `evidence` | `probes/eval/run.mjs` | Local L3.5 eval reports; prune older unreferenced runs |
+| `evals/` | `evidence` | `probes/eval/run.ts` | Local L3.5 eval reports; prune older unreferenced runs |
 | `explore/` | `task` | bug-hunt / exploration charters (`<topic>-<YYYY-MM-DD>/`) | Keep `SESSION.md`, `repro/`, `evidence/` while live; `--strip-explore-homes` drops heavy simulated `home/` trees |
 | `cache/` | `disposable` | `probes/e2e/*` (`chrome/*`), local caches | **100% disposable**; safe to wipe whenever no probe is running |
 | `tmp/` | `disposable` | `tools/backlog/prove-red.ts`, `probes/e2e/dsh-page.mjs`, `probes/e2e/journey.mjs` | Short-lived worktrees, patches, scratch dirs (`<topic>/`); TTL 7 days |

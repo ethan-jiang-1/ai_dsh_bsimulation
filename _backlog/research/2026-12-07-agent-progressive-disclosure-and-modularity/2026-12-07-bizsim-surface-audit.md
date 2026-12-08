@@ -57,7 +57,7 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 ### 2.2 实证发现 B — 阶段突发型的控制面与运维巨石
 
 - `checks/gates/openspec.ts`：**1,912L / 83.0 KiB / 51 函数**，承载 schema 版本、rejected 校验、YAML 解析、`conforms-to`、Delivery Record 对账与证明边界检查，被 `checks/`、`tools/`、`tests/` 共 **11 个文件直接导入**。在近 80 次偏 cockpit/DSH 0.2.2 的提交中为 `0x`，但在前期 `openspec/rejected` 治理波次中曾集中高频改动（属**治理波次突发型巨石**）。
-- 其余超 700L 非产品脚本：`probes/e2e/journey.mjs`（1,019L）、`checks/gates/document-only.ts`（849L）、`tools/dev/gui.sh`（844L）、`probes/eval/run.mjs`（764L）、`checks/mutants/run.ts`（726L）、`tools/dev/lib/dev-instance.ts`（716L）。
+- 其余超 700L 非产品脚本：`probes/e2e/journey.mjs`（1,019L）、`checks/gates/document-only.ts`（849L）、`tools/dev/gui.sh`（844L）、`probes/eval/run.ts`（764L）、`checks/mutants/run.ts`（726L）、`tools/dev/lib/dev-instance.ts`（716L）。
 
 ### 2.3 实证发现 C — `src/client/` 400 行硬线已当场击穿并诱发 CSS 压行
 

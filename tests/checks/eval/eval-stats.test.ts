@@ -8,22 +8,12 @@ import {
   summarizeSliceTrials,
   summarizeTrialUsage,
   validateEvalManifest,
-} from '../../../probes/eval/stats.mjs'
+} from '../../../probes/eval/stats.ts'
 
-interface CompareResult {
-  ok: boolean
-  mOldCount: number
-  conditionalNfr: number
-  retryMaskingWarnings: unknown[]
-  blockingRegression: boolean
-  coreNegativeFlips: string[]
-  metamorphDivergence: unknown[]
-}
-
-const runCompareEvalRuns = compareEvalRuns as (
-  baseline: { cases: unknown[] },
-  candidate: { cases: unknown[] },
-) => CompareResult
+// The integer guard exists for untyped callers; the typed signature cannot
+// express a boolean, so the invalid-input cases go through this view.
+const passAtKUntyped = passAtK as (n: unknown, c: unknown, k: unknown) => number
+const passPowKUntyped = passPowK as (n: unknown, c: unknown, k: unknown) => number
 
 test('passAtK and passPowK compute exact unbiased probabilities and reject invalid inputs', () => {
   assert.equal(passAtK(3, 0, 1), 0)
@@ -34,8 +24,8 @@ test('passAtK and passPowK compute exact unbiased probabilities and reject inval
   assert.equal(passPowK(5, 3, 2), 0.3)
   assert.equal(passAtK(5, 3, 2), 0.9)
 
-  assert.throws(() => passAtK(true, 1, 1), TypeError)
-  assert.throws(() => passPowK(3, false, 1), TypeError)
+  assert.throws(() => passAtKUntyped(true, 1, 1), TypeError)
+  assert.throws(() => passPowKUntyped(3, false, 1), TypeError)
   assert.throws(() => passAtK(3, 4, 1), RangeError)
   assert.throws(() => passPowK(3, 2, 4), RangeError)
 })
@@ -131,7 +121,7 @@ test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph 
       summarizeSliceTrials(sliceMetaB, mkTrials([true, true, true])),
     ],
   }
-  const okCmp = runCompareEvalRuns(baseline, candOk)
+  const okCmp = compareEvalRuns(baseline, candOk)
   assert.equal(okCmp.ok, true)
   assert.equal(okCmp.mOldCount, 3)
   assert.equal(okCmp.conditionalNfr, 0)
@@ -146,7 +136,7 @@ test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph 
       summarizeSliceTrials(sliceMetaB, mkTrials([true, false, true])),
     ],
   }
-  const badCmp = runCompareEvalRuns(baseline, candBad)
+  const badCmp = compareEvalRuns(baseline, candBad)
   assert.equal(badCmp.ok, false)
   assert.equal(badCmp.blockingRegression, true)
   assert.ok(badCmp.coreNegativeFlips.includes('c-core'))
@@ -161,7 +151,7 @@ test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph 
       summarizeSliceTrials(sliceMetaB, mkTrials([true, true, true])),
     ],
   }
-  const mineCmp = runCompareEvalRuns(baseline, candGlobalMine)
+  const mineCmp = compareEvalRuns(baseline, candGlobalMine)
   assert.equal(mineCmp.ok, false)
   assert.equal(mineCmp.blockingRegression, true)
   assert.ok(mineCmp.coreNegativeFlips.includes('c-std'))
@@ -169,7 +159,7 @@ test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph 
   // Case set mismatch -> blocks
   const c0 = candOk.cases[0]
   assert.ok(c0)
-  const mismatch = runCompareEvalRuns(baseline, { cases: [c0] })
+  const mismatch = compareEvalRuns(baseline, { cases: [c0] })
   assert.equal(mismatch.ok, false)
   assert.equal(mismatch.blockingRegression, true)
 })

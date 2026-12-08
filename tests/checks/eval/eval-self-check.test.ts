@@ -7,7 +7,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { ROOT } from '../../helpers/paths.mjs'
 
-const RUNNER = path.join(ROOT, 'probes/eval/run.mjs')
+const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
 
 // The keyless self-check is the only eval entry that needs no credentials, so a
 // silent hang there costs an explorer a whole session with no verdict. Two runs
