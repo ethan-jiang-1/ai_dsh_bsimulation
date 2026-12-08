@@ -114,6 +114,7 @@ root names are not.
 | `tools/build/` | operate |
 | `tools/evidence/` | operate |
 | `tools/release/` | operate |
+| `tools/lib/` | 非面 |
 
 ## Adding an entry
 
@@ -184,6 +185,7 @@ what keeps the table from becoming a second copy of the tree.
 | `checks/test/*` | not a surface | the `pnpm test` runner, lane grammar, preload, census — a pipeline that lives with the judge it serves |
 | `checks/report/*` | not a surface | the JUnit reporter |
 | `tools/dev/env.sh` | not a surface | a sourced environment: it has a shebang, but it is never started as an entry |
+| `tools/lib/*` | not a surface | shared implementation the operate scripts import (the `--name value` flag reader); it is never started as an entry |
 
 One row is cross-surface on purpose: `dom-replay` is consumed by CI. The other
 cross-surface relationship is a write, not a row: `tools/release/export-dist.mjs`

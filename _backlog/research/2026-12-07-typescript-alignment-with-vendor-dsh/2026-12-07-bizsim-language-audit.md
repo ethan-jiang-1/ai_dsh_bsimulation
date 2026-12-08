@@ -104,7 +104,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
      - [checks/gates/pack.ts](../../../checks/gates/pack.ts)（基线时点硬编码检查旧入口与生成 bundle）
      - [checks/release/artifact.ts](../../../checks/release/artifact.ts)（**高影响**：当前强制 tarball 里所有非 npm 默认文件都必须在 `git ls-files` 已跟踪集合中！如果构建产物 `lib/` 按规范进 `.gitignore`，必须修改此门禁改为校验“干净构建产物清单”）
      - [packages/bizsim-pack/src/lib/pack-id.ts](../../../packages/bizsim-pack/src/lib/pack-id.ts)（`behaviorDigest` 读取 `package.json#files` 算字节摘要）
-     - [tools/build/client.mjs](../../../tools/build/client.mjs)（由手写 `rolldown` 包装向 `tsdown` 演进）
+     - [tools/build/client.ts](../../../tools/build/client.ts)（由手写 `rolldown` 包装向 `tsdown` 演进）
      - [tests/contracts/client-modules.spec.ts](../../../tests/contracts/client-modules.spec.ts)（当前只扫 `.mjs` 且锁死 400 行红线，已有 3 文件在 HEAD 爆表）
    - **已天然兼容的底座（无需推翻）**：
      - [checks/gates/hygiene.ts](../../../checks/gates/hygiene.ts) 已把 `packages/*/lib/` 和 `*.tsbuildinfo` 列为构建产物，且禁止直接入库；

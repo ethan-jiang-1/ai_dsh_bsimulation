@@ -46,7 +46,9 @@ const GROUPS = `## Groups
 | \`checks/verify/\` | judge |
 | \`checks/test/\` | 非面 |
 | \`probes/e2e/\` | show |
+| \`tools/build/\` | operate |
 | \`tools/dev/\` | operate |
+| \`tools/evidence/\` | operate |
 | \`tools/release/\` | operate |
 `
 

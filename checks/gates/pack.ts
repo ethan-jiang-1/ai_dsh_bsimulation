@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { errorMessage, errorStderrOrMessage, exists } from './lib.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const BUILD_CLIENT_SCRIPT = path.join(REPO_ROOT, 'tools/build/client.mjs')
+const BUILD_CLIENT_SCRIPT = path.join(REPO_ROOT, 'tools/build/client.ts')
 const FALLBACK_PLATFORM_MODULES = [
   'react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@deepseek-ai/cordis',
   'zod', '@tanstack/react-virtual',

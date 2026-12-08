@@ -9,7 +9,16 @@ export const ROOT_FACES: Record<string, string> = { checks: 'judge', probes: 'sh
 export const CONTRACT_FILE = 'docs/engineering/surfaces.md'
 export const REDIRECT_FILE = 'docs/reference/surface-redirects.md'
 
-const MIGRATED_CHECKS_MJS: readonly string[] = [
+/**
+ * Scripts renamed `.mjs` -> `.ts` in place (same directory, same stem). Each
+ * entry is also a redirect row in `docs/reference/surface-redirects.md`; the
+ * two lists are checked against each other so a rename cannot be registered in
+ * only one place.
+ */
+const MIGRATED_IN_PLACE: readonly string[] = [
+  'tools/build/client.mjs',
+  'tools/evidence/project-session.mjs',
+  'tools/evidence/surface.mjs',
   'checks/gates/baseline-guard.mjs',
   'checks/gates/language-discipline.mjs',
   'checks/gates/root.mjs',
@@ -88,14 +97,14 @@ export const RETIRED_PREFIXES: string[] = [
   'checks/release/manual-facts.mjs',
   'probes/cdp/',
   'probes/session/preset-mount-probe.mjs',
-  ...MIGRATED_CHECKS_MJS,
+  ...MIGRATED_IN_PLACE,
 ]
 
 export const RETIRED_TARGETS: Record<string, string> = {
   'checks/release/export-dist.mjs': 'tools/release/export-dist.mjs',
   'checks/release/market-index.mjs': 'tools/release/market-index.mjs',
   'checks/release/manual-facts.mjs': 'tools/release/manual-facts.mjs',
-  ...Object.fromEntries(MIGRATED_CHECKS_MJS.map(oldPath => [oldPath, `${oldPath.slice(0, -4)}.ts`])),
+  ...Object.fromEntries(MIGRATED_IN_PLACE.map(oldPath => [oldPath, `${oldPath.slice(0, -4)}.ts`])),
 }
 
 const FROZEN_ROOTS = ['openspec/changes/archive', '_backlog/_archive']

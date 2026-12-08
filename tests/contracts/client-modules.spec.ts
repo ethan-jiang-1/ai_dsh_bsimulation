@@ -9,7 +9,7 @@ import { at } from '../helpers/paths.mjs'
 import { elementReact, jsxRuntimeFor } from '../helpers/client-bundle.mjs'
 import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts'
 import { hasDshPrimitives, setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
-import { buildClient } from '../../tools/build/client.mjs'
+import { buildClient } from '../../tools/build/client.ts'
 
 const DIR = at('packages/bizsim-pack/src/client')
 const BUNDLE = at('packages/bizsim-pack/lib/client.js')

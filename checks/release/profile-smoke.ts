@@ -12,7 +12,7 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
 import { createVendorDshWrapper, makeRunner, resolveInstalledDshBin } from './smoke-run.ts'
-import { surfaceDiff, surfaceOf } from '../../tools/evidence/surface.mjs'
+import { readSurface, surfaceDiff, surfaceOf } from '../../tools/evidence/surface.ts'
 import { assertSingleWriter } from './single-writer.ts'
 import { bootPayloadProblems } from './boot-page.ts'
 
@@ -370,7 +370,7 @@ try {
     process.stdout.write(`surface: recorded ${path.relative(root, surfaceFile)} (${Object.keys(surface.presets).length} presets, ${rowCount} rows)\n`)
   } else {
     if (!fs.existsSync(surfaceFile)) throw new Error(`surface snapshot missing: ${path.relative(root, surfaceFile)}; run profile-smoke --record-surface`)
-    const drift = surfaceDiff(JSON.parse(fs.readFileSync(surfaceFile, 'utf8')), surface)
+    const drift = surfaceDiff(readSurface(surfaceFile), surface)
     if (drift.length > 0) {
       throw new Error(`assembled surface drifted from the snapshot:\n${drift.map(line => `  - ${line}`).join('\n')}`)
     }

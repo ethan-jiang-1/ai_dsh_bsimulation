@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build, type InlineConfig } from 'tsdown'
-import { buildClient } from './client.mjs'
+import { buildClient } from './client.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const DEFAULT_PACK = path.join(ROOT, 'packages/bizsim-pack')

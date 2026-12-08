@@ -104,3 +104,4 @@ type: Task
 ## 落地关联
 
 - change: `ts-04a-checks-and-contract-vitest-convergence` (archived 2026-12-08)
+- change: `ts-04b-tools-probes-and-legacy-tests-closure` (proposed)

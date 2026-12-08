@@ -2,7 +2,7 @@
 
 ## 1. Script layer, small slices (each slice green and committed)
 
-- [ ] 1.1 Migrate `tools/build/client.mjs`, `tools/evidence/*.mjs`, and the `snapshots/` script to strict `.ts`; register redirects; verify `pnpm typecheck && pnpm lint && pnpm dup && pnpm verify:fast --strict-warnings`.
+- [x] 1.1 Migrate `tools/build/client.ts`, `tools/evidence/project-session.ts`, and `tools/evidence/surface.ts` to strict `.ts` (the `snapshots/` `.mjs` is a byte-identical recorded copy of the permanent scaffold shell and is not renamed); share `tools/lib/cli-flags.ts`; register redirects in `docs/reference/surface-redirects.md` and `checks/gates/surface.ts`; verify `pnpm typecheck && pnpm lint && pnpm dup && pnpm verify:fast --strict-warnings`.
 - [ ] 1.2 Migrate `tools/release/*.mjs`; verify the release suites `tests/checks/release` stay green.
 - [ ] 1.3 Migrate `tools/backlog/*.mjs` and `tools/openspec/*.mjs`; verify `tests/checks/backlog` and `tests/checks/openspec` stay green.
 - [ ] 1.4 Migrate `tools/dev/*.mjs` and `tools/dev/lib/*.mjs`; verify `tests/checks/dev` stays green.

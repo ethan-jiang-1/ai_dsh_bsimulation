@@ -36,6 +36,9 @@ source paths, which the link gate already exempts.
 | `probes/cdp/` | `probes/e2e/` |
 | `probes/session/preset-mount-probe.mjs` | `probes/e2e/dsh-page.mjs` (replaced; run `pnpm test:page:dsh`) |
 | `checks/gates/archive-status.mjs` | `checks/gates/archive-status.ts` |
+| `tools/build/client.mjs` | `tools/build/client.ts` |
+| `tools/evidence/project-session.mjs` | `tools/evidence/project-session.ts` |
+| `tools/evidence/surface.mjs` | `tools/evidence/surface.ts` |
 | `checks/gates/baseline-guard.mjs` | `checks/gates/baseline-guard.ts` |
 | `checks/gates/language-discipline.mjs` | `checks/gates/language-discipline.ts` |
 | `checks/gates/root.mjs` | `checks/gates/root.ts` |
