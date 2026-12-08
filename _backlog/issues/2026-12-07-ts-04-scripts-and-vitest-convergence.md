@@ -34,9 +34,16 @@ type: Task
 
 ## 当前情况
 
-- **截至 `2026-12-08 12:45` 实时进度（Phase 4A 完成并归档，Phase 4B 待启动）**：
-  - **Phase 4A（`ts-04a-checks-and-contract-vitest-convergence`）**：已完成。`checks/` 65 `.ts`、`tests/checks/`(78) + `tests/contracts/`(57) + `tests/lib/host/`(10) 迁 Vitest 4 `.ts`；`pnpm test:coverage` 全绿（host 104 / client 43 文件）、61/61 变异体击杀、独立审计 PASS（无阻塞项）、`vendor/dsh` 与 `packages/bizsim-pack` 零改动、各基线零放松。
-  - **Phase 4B（`ts-04b-tools-probes-and-legacy-tests-closure`，未开始）**：尚余 `tools/` 24、`probes/` 28、`snapshots/` 1 与 `tests/` 其余 116 套件 `.mjs`；两项临时 `.mjs` 例外待 4B 清零。
+- **截至 `2026-12-08 13:35` 实时进度（Phase 4A 完成并归档；Phase 4B 已探明范围与阻塞，尚未落地）**：
+  - **Phase 4A（`ts-04a-checks-and-contract-vitest-convergence`）**：已完成并归档于 `fb951e05`。`checks/` 65 `.ts`、`tests/checks/`(78) + `tests/contracts/`(57) + `tests/lib/host/`(10) 迁 Vitest 4 `.ts`；`pnpm test:coverage` 全绿（host 104 / client 43 文件）、61/61 变异体击杀、独立审计 PASS、`vendor/dsh` 与 `packages/bizsim-pack` 零改动、各基线零放松。
+  - **Phase 4B（`ts-04b-tools-probes-and-legacy-tests-closure`，未开始）**：尚余 `tools/` 24、`probes/` 28、`snapshots/` 1 与 `tests/` 其余 116 套件 `.mjs`（连 helpers 20 与 fixture 1，共 193 份）；两项临时 `.mjs` 例外待 4B 清零。
+  - **一次全量改名试做的结论（已回滚，工作区停在 `fb951e05` 全绿）**：193 份一次性 `.mjs` → `.ts` 后 `tsc -p tsconfig.scripts.json` 报 **3967 错 / 182 文件**（`TS7006` 隐式 any 参数占 1481）。教训：**不要一次性全量改名**——`typecheck` 是提交门禁，全量改名会让工作区在全部类型化完成前无法提交。应按下述波次逐波改名并当波提交。
+  - **已探明的三个坑（下次开工直接避开）**：
+    1. **helpers 是关键路径**：`tests/helpers/` 在 4A 是带 JSDoc 类型的 `.mjs`；改成 `.ts` 后 JSDoc 不再参与类型检查，helper 全部退化为隐式 any，并级联污染 `tests/contracts/`(384 错) 与 `tests/lib/`。**先类型化 helpers，可一次消掉大片下游错误。** 另注意 helper 里的 `test.after(...)` 是 `node:test` API，Vitest 无此方法，必须改走 `afterAll` / 进程退出清理。
+    2. **`oxlint --fix` 去分号会制造语法破损**：同一行内的两条语句（如 `{ clearTimeout(timer) resolve() }`）去掉分号后变成语法错误。`--fix` 之后必须重跑 `tsc` 修复，且约定一行一条语句。
+    3. **退役双跑器会打断子进程覆盖率（实测）**：Node 跑器 + `--experimental-test-coverage` 能统计子进程（一次 `bsim --help` 即让 `scripts/bsim/args.ts` LH=89、`cli-main.ts` LH=90、`env.ts` LH=123）；Vitest v8 provider 对同样子进程一律 **LH=0**。47 份 e2e 靠子进程跑 CLI，直接退役会让 host 基线（104 文件 / 分支 85.5）失守。
+  - **子进程覆盖率桥的可行方案（供 4B 设计采纳）**：产品 CLI 子进程继续用**原生 `node`**（Node 24 原生擦除类型，保持字节偏移）而非 `tsx`；在 Vitest `node` 工程的 setup 里注入 `NODE_V8_COVERAGE` 目录让子进程继承；跑完读取该目录的 V8 JSON，用 `node:module` 的 `stripTypeScriptTypes` 复现子进程实际执行的代码、交 `ast-v8-to-istanbul`（已随 `@vitest/coverage-v8` 在库内）转 istanbul，再并入现有 LCOV 合并。**不要用 tsx 转译后的代码做偏移映射**，否则覆盖率会静默错位。
+  - **建议波次（每波自带门禁全绿并提交）**：① 脚本层小片（`tools/build`、`tools/evidence`、`tools/release`、`snapshots`）；② `tools/backlog` + `tools/openspec` + `tools/dev`；③ `probes/`（e2e 与 analyze/eval/session 分两波）；④ helpers；⑤ 覆盖率桥 + 按域迁 `tests/`（每域一波）；⑥ 退役双跑器、核销两项临时例外、Tier B 缺口报告。改名波次同步登记 `docs/reference/surface-redirects.md` 与对应 README，并从 `checks/quality/mjs-legacy-baseline.json` 摘除已迁条目。
 
 ## 未决问题
 
