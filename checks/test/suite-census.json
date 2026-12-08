@@ -977,83 +977,83 @@
       "lane": "e2e",
       "tests": 11
     },
-    "tests/lib/run/adoption-guard.e2e.mjs": {
+    "tests/lib/run/adoption-guard.e2e.ts": {
       "lane": "e2e",
       "tests": 3
     },
-    "tests/lib/run/bp-source.spec.mjs": {
+    "tests/lib/run/bp-source.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
-    "tests/lib/run/comparison-set.e2e.mjs": {
+    "tests/lib/run/comparison-set.e2e.ts": {
       "lane": "e2e",
       "tests": 12
     },
-    "tests/lib/run/failure-rerun.e2e.mjs": {
+    "tests/lib/run/failure-rerun.e2e.ts": {
       "lane": "e2e",
       "tests": 10
     },
-    "tests/lib/run/h2-no-candidate.e2e.mjs": {
+    "tests/lib/run/h2-no-candidate.e2e.ts": {
       "lane": "e2e",
       "tests": 5
     },
-    "tests/lib/run/human-control.e2e.mjs": {
+    "tests/lib/run/human-control.e2e.ts": {
       "lane": "e2e",
       "tests": 11
     },
-    "tests/lib/run/ingest.spec.mjs": {
+    "tests/lib/run/ingest.spec.ts": {
       "lane": "spec",
       "tests": 33
     },
-    "tests/lib/run/isolation.e2e.mjs": {
+    "tests/lib/run/isolation.e2e.ts": {
       "lane": "e2e",
       "tests": 2
     },
-    "tests/lib/run/lock-internals.spec.mjs": {
+    "tests/lib/run/lock-internals.spec.ts": {
       "lane": "spec",
       "tests": 13
     },
-    "tests/lib/run/navigation.e2e.mjs": {
+    "tests/lib/run/navigation.e2e.ts": {
       "lane": "e2e",
       "tests": 11
     },
-    "tests/lib/run/on-demand.e2e.mjs": {
+    "tests/lib/run/on-demand.e2e.ts": {
       "lane": "e2e",
       "tests": 7
     },
-    "tests/lib/run/paths.spec.mjs": {
+    "tests/lib/run/paths.spec.ts": {
       "lane": "spec",
       "tests": 9
     },
-    "tests/lib/run/permissions.spec.mjs": {
+    "tests/lib/run/permissions.spec.ts": {
       "lane": "spec",
       "tests": 1
     },
-    "tests/lib/run/phase-graph.spec.mjs": {
+    "tests/lib/run/phase-graph.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
-    "tests/lib/run/posture.spec.mjs": {
+    "tests/lib/run/posture.spec.ts": {
       "lane": "spec",
       "tests": 13
     },
-    "tests/lib/run/review-route.spec.mjs": {
+    "tests/lib/run/review-route.spec.ts": {
       "lane": "spec",
       "tests": 5
     },
-    "tests/lib/run/run-record.spec.mjs": {
+    "tests/lib/run/run-record.spec.ts": {
       "lane": "spec",
       "tests": 7
     },
-    "tests/lib/run/run-settings.spec.mjs": {
+    "tests/lib/run/run-settings.spec.ts": {
       "lane": "spec",
       "tests": 18
     },
-    "tests/lib/run/run.spec.mjs": {
+    "tests/lib/run/run.spec.ts": {
       "lane": "spec",
       "tests": 29
     },
-    "tests/lib/run/state.e2e.mjs": {
+    "tests/lib/run/state.e2e.ts": {
       "lane": "e2e",
       "tests": 20
     }

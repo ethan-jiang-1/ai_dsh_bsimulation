@@ -97,26 +97,6 @@
     "tests/lib/method/document.spec.mjs",
     "tests/lib/method/md.spec.mjs",
     "tests/lib/method/read.spec.mjs",
-    "tests/lib/method/research.e2e.mjs",
-    "tests/lib/run/adoption-guard.e2e.mjs",
-    "tests/lib/run/bp-source.spec.mjs",
-    "tests/lib/run/comparison-set.e2e.mjs",
-    "tests/lib/run/failure-rerun.e2e.mjs",
-    "tests/lib/run/h2-no-candidate.e2e.mjs",
-    "tests/lib/run/human-control.e2e.mjs",
-    "tests/lib/run/ingest.spec.mjs",
-    "tests/lib/run/isolation.e2e.mjs",
-    "tests/lib/run/lock-internals.spec.mjs",
-    "tests/lib/run/navigation.e2e.mjs",
-    "tests/lib/run/on-demand.e2e.mjs",
-    "tests/lib/run/paths.spec.mjs",
-    "tests/lib/run/permissions.spec.mjs",
-    "tests/lib/run/phase-graph.spec.mjs",
-    "tests/lib/run/posture.spec.mjs",
-    "tests/lib/run/review-route.spec.mjs",
-    "tests/lib/run/run-record.spec.mjs",
-    "tests/lib/run/run-settings.spec.mjs",
-    "tests/lib/run/run.spec.mjs",
-    "tests/lib/run/state.e2e.mjs"
+    "tests/lib/method/research.e2e.mjs"
   ]
 }

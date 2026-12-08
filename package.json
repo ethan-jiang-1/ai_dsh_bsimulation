@@ -35,7 +35,7 @@
     "test:entry": "tsx checks/test/run.ts --lane entry --allow-empty",
     "test:checks": "tsx checks/test/run.ts --lane checks",
     "test:census": "tsx checks/test/census.ts",
-    "test:bilingual": "vitest run --config vitest.config.ts --project node tests/checks/release/market-index.test.ts tests/contracts/locale-default.spec.ts tests/contracts/executive-language.spec.ts && node --import ./checks/test/preload.ts --test --test-reporter=spec tests/lib/delivery/pack.e2e.mjs tests/lib/run/state.e2e.mjs tests/cli/case-creation.e2e.mjs && vitest run --config vitest.config.ts --project client tests/contracts/cockpit-client.spec.ts",
+    "test:bilingual": "vitest run --config vitest.config.ts --project node tests/checks/release/market-index.test.ts tests/contracts/locale-default.spec.ts tests/contracts/executive-language.spec.ts tests/lib/run/state.e2e.ts && node --import ./checks/test/preload.ts --test --test-reporter=spec tests/lib/delivery/pack.e2e.mjs tests/cli/case-creation.e2e.mjs && vitest run --config vitest.config.ts --project client tests/contracts/cockpit-client.spec.ts",
     "pretest:coverage": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test:coverage": "tsx checks/test/run.ts --all --coverage",
     "test:coverage:client": "tsx checks/test/run.ts --all --coverage --client",

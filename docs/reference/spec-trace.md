@@ -19,7 +19,7 @@ block instead of scanning the whole table.
 | agent/orchestration | Phase summaries and human checkpoints follow structured interaction cards | `tests/contracts/carrier-consistency.spec.ts` :: lead carriers and pinned replay schemas enforce five-line phase briefs and single-card human checkpoints |
 | agent/orchestration | Full runs delegate through fixed subagent roles with isolated tool faces | `tests/contracts/presets.spec.ts` :: the Lead mounts four fixed role tools and no team rows |
 | agent/orchestration | Lead maintains one durable run goal that yields at human checkpoints | `tests/contracts/carrier-consistency.spec.ts` :: lead preset and pinned replay schemas enforce one durable run goal that yields on pending human checkpoints |
-| agent/orchestration | Start skill binds cwd and creates the case from the read BP at H0 | `tests/lib/run/run-settings.spec.mjs` :: the start skill sets the working directory before the bind |
+| agent/orchestration | Start skill binds cwd and creates the case from the read BP at H0 | `tests/lib/run/run-settings.spec.ts` :: the start skill sets the working directory before the bind |
 | agent/orchestration | Subagent collaboration enforces one-way messaging and role write boundaries | `tests/contracts/carrier-consistency.spec.ts` :: all five presets enforce worker tool isolation, one-way messaging, and validator EXECUTE isolation |
 | agent/orchestration | Case manual and shipped skills stay self-contained and machine-aligned with CLI and gates | `tests/contracts/carrier-consistency.spec.ts` :: all eleven skills and shipped scaffold manuals align with registered CLI commands, gates, and stay self-contained |
 | agent/orchestration | Prompt-named reference files resolve for the phase that reads them | `tests/contracts/presets.spec.ts` :: every reference/... path named by a preset prompt resolves in the installed pack, or is explicitly declared run-relative with its pre-case fallback |
@@ -27,7 +27,7 @@ block instead of scanning the whole table.
 | agent/orchestration | Checkpoint asks stay on the preset's bounded timed budget | `tests/contracts/presets.spec.ts` :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout |
 | artifacts/assessment | D-ID rows declare settlement | `tests/lib/gates/did-settlement.e2e.mjs` :: a settled D-ID needs evidence_ready and a real reviewer |
 | artifacts/assessment | Only settled D-IDs support a conclusion | `tests/lib/gates/did-settlement.e2e.mjs` :: a draft D-ID in the core conclusion fails |
-| artifacts/basis | Every run owns one Basis ledger | `tests/lib/run/run.spec.mjs` :: init creates a structurally valid run |
+| artifacts/basis | Every run owns one Basis ledger | `tests/lib/run/run.spec.ts` :: init creates a structurally valid run |
 | artifacts/basis | Basis rows declare role, use, and readiness | `tests/lib/gates/artifact-gates.spec.mjs` :: basis gate names an unknown role, materiality, and use_mode instead of silently disabling its critical rules |
 | artifacts/basis | Every Basis source has an id and a ledger | `tests/lib/gates/sources.spec.mjs` :: SRC-1 is the BP: a drifted sha256, a non-bp kind, or an absent SRC-1 fails the sources gate |
 | artifacts/basis | Source readiness and sensitivity are declared | `tests/lib/gates/sources.spec.mjs` :: the Markdown Sources view rejects an unknown kind, readiness, or sensitivity, including secret |
@@ -58,7 +58,7 @@ block instead of scanning the whole table.
 | artifacts/scenarios | Deterministic calculator validates numeric Basis inputs | `tests/lib/method/calc.spec.mjs` :: computeMetric rejects null, empty string, boolean, and array parameters as not numeric |
 | cockpit/projection | Single host projection store stays read-only and race-safe | `tests/lib/cockpit/cockpit.e2e.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
 | cockpit/projection | Process projection narrates phases, gate state, and child subagents read-only | `tests/lib/cockpit/cockpit-process.spec.mjs` :: closed published run with earlier check:brief FAIL does not render blocked |
-| cockpit/projection | Run settings validate, serialize, persist per workspace, and resolve to posture | `tests/lib/run/run-settings.spec.mjs` :: a POST carrying an unknown enum value is refused and leaves the file unchanged |
+| cockpit/projection | Run settings validate, serialize, persist per workspace, and resolve to posture | `tests/lib/run/run-settings.spec.ts` :: a POST carrying an unknown enum value is refused and leaves the file unchanged |
 | cockpit/projection | FINAL route and native document previews stay contained and consistent | `tests/lib/cockpit/cockpit.e2e.mjs` :: process and brief agree with the final route on a symlinked FINAL |
 | cockpit/projection | Default BizSim workspace supports settings while generic default workspace offers one-click switch | `tests/contracts/cockpit-settings-client.spec.ts` :: default-bsim-workspace supports run-settings + locale sync and default-workspace offers one-click switch |
 | run/protocol | A case move joins the writer lock | `tests/cli/concurrency.e2e.mjs` :: archive waits for a live writer lock and never moves a bundle under it |
@@ -122,7 +122,7 @@ block instead of scanning the whole table.
 | run/evidence | Trajectory diagnosis analyzes a run's session tree read-only | `tests/lib/evidence/trajectory-diagnose.spec.mjs` :: diagnoseRun isolates its workspace bucket, computes per-role ledger, detects smells/projection drift, and correlates host logs |
 | run/evidence | Child-session discovery is bounded by the parent session | `tests/lib/evidence/session-log-cost.spec.mjs` :: a child outside the parent catalogue is not discovered |
 | run/gates | PEV gate requires a passing verdict with hook coverage | `tests/lib/gates/pev-contract.e2e.mjs` :: PEV gate rejects empty hooks, missing results, and a failing hook under pass |
-| run/gates | Advance enforces phase acceptance gates and adoption guards | `tests/lib/run/adoption-guard.e2e.mjs` :: corrupt or null DECISION.json fails closed on adoption |
+| run/gates | Advance enforces phase acceptance gates and adoption guards | `tests/lib/run/adoption-guard.e2e.ts` :: corrupt or null DECISION.json fails closed on adoption |
 | run/gates | bsim check evaluates one named gate and audits failures | `tests/cli/surface.e2e.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
 | run/gates | Trace gate requires provable turn provenance and goal completion | `tests/lib/evidence/trace.spec.mjs` :: trace gate requires a completed run goal at close |
 | run/gates | Publishing requires a contained present record and audits failures | `tests/lib/delivery/publish.spec.mjs` :: G17/G18: publish rejects a cross-workspace receipt or escaping symlink receipt naming its rule id |
@@ -132,39 +132,39 @@ block instead of scanning the whole table.
 | run/gates | PEV gate enforces disposition, validator identity, attempt cap, and anti-tamper | `tests/lib/gates/pev-contract.e2e.mjs` :: PEV-A PLAN template placeholders round-trip cleanly and pev gate detects Lead tampering with VALIDATE.md |
 | run/gates | Artifact grammar parses document structure fail-closed | `tests/lib/gates/grammar-corpus.spec.mjs` :: every invalid document fails its real gate with the rule id it declares |
 | run/gates | Case artifact reads stay contained and fail closed on wrong file kinds | `tests/lib/gates/adversarial-matrix.spec.mjs` :: checkBasis fails closed when state.json is corrupt or symlink-escaped even with valid BASIS artifacts |
-| run/gates | Manual drift covers every shipped reference file and distinguishes unreadable files | `tests/lib/run/run.spec.mjs` :: manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing |
-| run/gates | Derived CURRENT.md compass is singular, complete, and gate-aligned | `tests/lib/run/state.e2e.mjs` :: CURRENT.md fails when the Question or posture diverges and when a field repeats |
+| run/gates | Manual drift covers every shipped reference file and distinguishes unreadable files | `tests/lib/run/run.spec.ts` :: manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing |
+| run/gates | Derived CURRENT.md compass is singular, complete, and gate-aligned | `tests/lib/run/state.e2e.ts` :: CURRENT.md fails when the Question or posture diverges and when a field repeats |
 | run/legacy | Unversioned legacy runs keep filtered gates without migration | `tests/cli/frame-decision.e2e.mjs` :: a legacy run without H0 confirm stays pending and cannot advance |
-| run/legacy | v8 runs keep phase-aware structure without brief artifacts | `tests/lib/run/on-demand.e2e.mjs` :: a v8 run keeps its structure gate without the brief |
-| run/legacy | v8 runs keep their frame and on-demand artifact boundaries | `tests/lib/run/on-demand.e2e.mjs` :: a v8 init has no later-phase real artifacts |
-| run/legacy | v7 runs keep their 19-file structure gate and root shims | `tests/lib/run/on-demand.e2e.mjs` :: the reference move keeps the v7 root shims beside reference/ |
+| run/legacy | v8 runs keep phase-aware structure without brief artifacts | `tests/lib/run/on-demand.e2e.ts` :: a v8 run keeps its structure gate without the brief |
+| run/legacy | v8 runs keep their frame and on-demand artifact boundaries | `tests/lib/run/on-demand.e2e.ts` :: a v8 init has no later-phase real artifacts |
+| run/legacy | v7 runs keep their 19-file structure gate and root shims | `tests/lib/run/on-demand.e2e.ts` :: the reference move keeps the v7 root shims beside reference/ |
 | run/legacy | v8 runs keep the twelve-section FINAL contract | `tests/lib/gates/brief.e2e.mjs` :: a v8 FINAL keeps the twelve-section list and needs no region |
 | run/lifecycle | Run-set listing and derived index use case language without selecting a latest | `tests/cli/runs.e2e.mjs` :: list shows every run without selecting a latest |
-| run/lifecycle | A run's identity record is write-once | `tests/lib/run/run-record.spec.mjs` :: init writes a matching identity record and a versioned state |
-| run/lifecycle | Rerun executes an atomic material iteration with collision rollback | `tests/lib/run/failure-rerun.e2e.mjs` :: rerun leaves iteration directories untouched and retryable when state/compass commit fails |
+| run/lifecycle | A run's identity record is write-once | `tests/lib/run/run-record.spec.ts` :: init writes a matching identity record and a versioned state |
+| run/lifecycle | Rerun executes an atomic material iteration with collision rollback | `tests/lib/run/failure-rerun.e2e.ts` :: rerun leaves iteration directories untouched and retryable when state/compass commit fails |
 | run/lifecycle | A case records its agent pack and migrates or accepts compat explicitly | `tests/lib/case/compat.e2e.mjs` :: migrate-case copies forward and never rewrites the source |
 | run/lifecycle | Case entry and discovery are relocatable outside DSH-owned roots | `tests/lib/case/portability.e2e.mjs` :: a moved case runs with BSIM_PACK and names a bad one |
 | run/lifecycle | Export and import transfer verifiable cases without DSH session logs or pointers | `tests/cli/export.e2e.mjs` :: export writes a manifest-first tar with hashes and no session log |
 | run/lifecycle | Archive, restore, and purge are explicit real-directory operations | `tests/lib/case/case-archive.spec.mjs` :: archive refuses a symlinked .archive destination |
 | run/lifecycle | Case operations use contained I/O channels and reject invalid paths | `tests/lib/gates/artifact-gates.spec.mjs` :: appendContained refuses a symlinked leaf via O_NOFOLLOW and leaves outside targets intact |
 | run/lifecycle | CLI commands report missing, unreadable, malformed, or non-object artifacts by name | `tests/cli/adversarial-matrix.e2e.mjs` :: calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError |
-| run/lifecycle | Intake ingest copies and converts closed-format documents or directories into a workspace inbox | `tests/lib/run/ingest.spec.mjs` :: ingestToInbox handles multi-file directories safely: converts docs, skips Excel/symlinks, flags scanned PDFs, and enforces caps & sensitive roots |
+| run/lifecycle | Intake ingest copies and converts closed-format documents or directories into a workspace inbox | `tests/lib/run/ingest.spec.ts` :: ingestToInbox handles multi-file directories safely: converts docs, skips Excel/symlinks, flags scanned PDFs, and enforces caps & sensitive roots |
 | run/lifecycle | Case init guards binary BPs and atomically freezes a staged inbox into input materials | `tests/cli/ingest-init.spec.mjs` :: bsim ingest stages a DOCX and bsim init --inbox freezes input/materials and cleans up _inbox-* |
 | run/protocol | Phases advance only through bsim | `tests/cli/surface.e2e.mjs` :: advance refuses a phase jump and leaves state unchanged |
-| run/protocol | state.json has one atomic writer with bounded lock wait | `tests/lib/run/state.e2e.mjs` :: mutateState does not commit state.json when deriving CURRENT.md fails |
+| run/protocol | state.json has one atomic writer with bounded lock wait | `tests/lib/run/state.e2e.ts` :: mutateState does not commit state.json when deriving CURRENT.md fails |
 | run/protocol | BP and Basis are frozen with source provenance and digest fail-closed | `tests/cli/adversarial-matrix.e2e.mjs` :: bsim digest refuses corrupt state.json and non-object sources.json |
 | run/protocol | Headless HITL answers are run-scoped and fail closed | `tests/hitl/hitl.spec.ts` :: headless HITL fails closed when the answer file is absent |
-| run/protocol | Decisions carry provenance, unique ids, and machine-first ordering | `tests/lib/run/human-control.e2e.mjs` :: a note cannot shadow the recorded basis_digest |
-| run/protocol | H2 disposition is recorded at the review route | `tests/lib/run/h2-no-candidate.e2e.mjs` :: a no-candidate finalize H2 accepts all four dispositions |
+| run/protocol | Decisions carry provenance, unique ids, and machine-first ordering | `tests/lib/run/human-control.e2e.ts` :: a note cannot shadow the recorded basis_digest |
+| run/protocol | H2 disposition is recorded at the review route | `tests/lib/run/h2-no-candidate.e2e.ts` :: a no-candidate finalize H2 accepts all four dispositions |
 | run/protocol | H0 writes a confirmed frame and verbatim question | `tests/cli/lifecycle.e2e.mjs` :: a structural single-line question is refused or read back verbatim after H0 confirm |
-| run/protocol | The Basis is authorized before simulation | `tests/lib/run/human-control.e2e.mjs` :: a stale Basis authorization fails and a matching one passes |
-| run/protocol | The review route is a human decision | `tests/lib/run/human-control.e2e.mjs` :: the review gate requires a non-stop route at reviewed |
-| run/protocol | Decision options are finite and phase-bound | `tests/lib/run/human-control.e2e.mjs` :: unknown options and wrong phases append no row |
-| run/protocol | Candidate decisions are finite and name a real candidate | `tests/lib/run/comparison-set.e2e.mjs` :: retry reconfirmation opens after an owner PLAN revision, with unchanged membership |
-| run/protocol | A block is a human-routed control state | `tests/lib/run/failure-rerun.e2e.mjs` :: only a human block_disposition changes the blocked status |
-| run/protocol | Feedback carries a finite route | `tests/lib/run/failure-rerun.e2e.mjs` :: feedback routes are finite |
+| run/protocol | The Basis is authorized before simulation | `tests/lib/run/human-control.e2e.ts` :: a stale Basis authorization fails and a matching one passes |
+| run/protocol | The review route is a human decision | `tests/lib/run/human-control.e2e.ts` :: the review gate requires a non-stop route at reviewed |
+| run/protocol | Decision options are finite and phase-bound | `tests/lib/run/human-control.e2e.ts` :: unknown options and wrong phases append no row |
+| run/protocol | Candidate decisions are finite and name a real candidate | `tests/lib/run/comparison-set.e2e.ts` :: retry reconfirmation opens after an owner PLAN revision, with unchanged membership |
+| run/protocol | A block is a human-routed control state | `tests/lib/run/failure-rerun.e2e.ts` :: only a human block_disposition changes the blocked status |
+| run/protocol | Feedback carries a finite route | `tests/lib/run/failure-rerun.e2e.ts` :: feedback routes are finite |
 | run/protocol | Public research runs only from an approved frozen batch with provenance | `tests/cli/cross-consumer-dirty-home.e2e.mjs` :: webEgressDecision denies null-JSON research/plan.json without throwing |
-| run/protocol | Case compass, entry skill, and bounded entry are derived from state | `tests/lib/run/navigation.e2e.mjs` :: the compass is derived, route-aware, and byte-identical |
+| run/protocol | Case compass, entry skill, and bounded entry are derived from state | `tests/lib/run/navigation.e2e.ts` :: the compass is derived, route-aware, and byte-identical |
 | run/protocol | A case records its delivery language | `tests/cli/case-creation.e2e.mjs` :: init resolves the interface locale, records its provenance, and warns on the default |
 | run/protocol | A run declares a closed-enum run posture | `tests/lib/gates/frame-binding.spec.mjs` :: a v11 frame without a posture table fails |
 

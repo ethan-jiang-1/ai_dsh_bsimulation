@@ -277,7 +277,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/write.ts',
     from: '  const history = assertRealPath(runDir, path.join(\'history\', `iter-${oldIteration}`), { label: \'rerun history\' }).target',
     to: '  const history = path.join(runDir, \'history\', `iter-${oldIteration}`)',
-    suite: 'tests/lib/run/failure-rerun.e2e.mjs',
+    suite: 'tests/lib/run/failure-rerun.e2e.ts',
   },
   {
     id: 'M24',
@@ -429,7 +429,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/manual.ts',
     from: '    if (result.status === \'absent\') missing.push(rel)',
     to: '    if (result.status === \'absent\' || result.status === \'unreadable\') missing.push(rel)',
-    suite: 'tests/lib/run/run.spec.mjs',
+    suite: 'tests/lib/run/run.spec.ts',
   },
   {
     id: 'M41',
@@ -593,7 +593,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/ingest-pdf.ts',
     from: '      if (Math.abs(ty) > 0.5) {\n        state.blockParts.push(\'\\n\')\n      } else if (Math.abs(tx) > 0.1) {\n        maybeInsertSpaceOnAdvance(state, tx)\n      }',
     to: '      state.blockParts.push(\'\\n\')',
-    suite: 'tests/lib/run/ingest.spec.mjs',
+    suite: 'tests/lib/run/ingest.spec.ts',
   },
   {
     id: 'M60',

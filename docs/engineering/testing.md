@@ -106,7 +106,7 @@ omission is then a reviewed decision instead of a silent gap.
 | # | Rung | Sees | This repository's asset |
 |---|---|---|---|
 | 1 | 导出形态守卫 | the Loader drops the namespace, `inject` disappears, a default export shadows named ones | `tests/contracts/client-modules.spec.ts` (client), `tests/contracts/host-exports.spec.ts` (host) |
-| 2 | 行为 spec | local rules, boundaries, error paths, exact limits | `tests/lib/run/phase-graph.spec.mjs`, `tests/contracts/spec-trace.spec.ts`, `tests/hitl/hitl.spec.ts` |
+| 2 | 行为 spec | local rules, boundaries, error paths, exact limits | `tests/lib/run/phase-graph.spec.ts`, `tests/contracts/spec-trace.spec.ts`, `tests/hitl/hitl.spec.ts` |
 | 3 | 注册生命周期 | a contribution outlives its fiber, a built-in is removed by dispose | `tests/contracts/dsh-plugin-lifecycle.spec.ts`, `tests/lib/host/dsh-agent-loop-host.spec.ts` |
 | 4 | REAL composition | the plugin fails under the real Loader, a config flag never reaches its consumer, the published artifact cannot boot | `tests/contracts/dsh-loader-composition.spec.ts` (in-process real Loader), `tests/entry/pack-install.entry.ts`, the `pack-install` gate (tarball → profile → `--dump-config` → boot) |
 | 5 | 组装转录 | the model never received the prompt/tool face, or the persisted transcript drifted | `snapshots/session/` via `tests/evidence/recorded-turn-replay.e2e.ts`; 缺口: no recorded tool-calling turn yet |

@@ -1,6 +1,6 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { PHASES, TRANSITIONS, deriveCurrent, isTransitionAllowed } from '../../../packages/bizsim-pack/src/lib/state.ts';
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { PHASES, TRANSITIONS, deriveCurrent, isTransitionAllowed } from '../../../packages/bizsim-pack/src/lib/state.ts'
 
 function state(overrides = {}) {
   return {
@@ -18,43 +18,47 @@ function state(overrides = {}) {
     created_at: '2026-10-22T00:00:00.000Z',
     updated_at: '2026-10-22T00:00:00.000Z',
     ...overrides,
-  };
+  }
 }
 
 test('every ordered phase pair matches the transition table', () => {
   for (const from of PHASES) {
-    assert.ok(Array.isArray(TRANSITIONS[from]), `no transition row for ${from}`);
+    const row = TRANSITIONS[from]
+    assert.ok(row, `no transition row for ${from}`)
     for (const to of PHASES) {
       assert.equal(
         isTransitionAllowed(from, to),
-        TRANSITIONS[from].includes(to),
+        row.includes(to),
         `${from} -> ${to} disagrees with the table`,
-      );
+      )
     }
-    for (const to of TRANSITIONS[from]) assert.ok(PHASES.includes(to), `${from} points at unknown phase ${to}`);
+    for (const to of row) assert.ok((PHASES as readonly string[]).includes(to), `${from} points at unknown phase ${to}`)
   }
-});
+})
 
 test('every phase is reachable from intake', () => {
-  const seen = new Set(['intake']);
-  const queue = ['intake'];
+  const seen = new Set(['intake'])
+  const queue = ['intake']
   while (queue.length > 0) {
-    const from = queue.shift();
-    for (const to of TRANSITIONS[from]) {
-      if (seen.has(to)) continue;
-      seen.add(to);
-      queue.push(to);
+    const from = queue.shift()
+    if (from === undefined) break
+    const row = TRANSITIONS[from]
+    assert.ok(row, `no transition row for ${from}`)
+    for (const to of row) {
+      if (seen.has(to)) continue
+      seen.add(to)
+      queue.push(to)
     }
   }
-  assert.deepEqual([...seen].sort(), [...PHASES].sort());
-});
+  assert.deepEqual([...seen].sort(), [...PHASES].sort())
+})
 
 test('every phase has a next action, so CURRENT never falls back', () => {
   for (const phase of PHASES) {
-    const text = deriveCurrent(state({ phase }));
-    assert.doesNotMatch(text, /No next action defined/, `phase ${phase} has no next action`);
+    const text = deriveCurrent(state({ phase }))
+    assert.doesNotMatch(text, /No next action defined/, `phase ${phase} has no next action`)
   }
-});
+})
 
 test('CURRENT for one state is a stable projection', () => {
   const text = deriveCurrent(state({
@@ -64,7 +68,7 @@ test('CURRENT for one state is a stable projection', () => {
     active_decision: 'DEC-002',
     session_id: 'session-golden-0001',
     basis_digest: 'b'.repeat(64),
-  }));
+  }))
   assert.equal(text, [
     '# CURRENT',
     '',
@@ -93,5 +97,5 @@ test('CURRENT for one state is a stable projection', () => {
     '- H0: framing; H1: assessment review; H2: candidate disposition.',
     '- Do not ask mid-phase. Ordinary gaps become assumptions, branches, or backlog.',
     '',
-  ].join('\n'));
-});
+  ].join('\n'))
+})
