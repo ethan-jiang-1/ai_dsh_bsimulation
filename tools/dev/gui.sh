@@ -70,7 +70,7 @@ cli_mode=""
 dsh_bin=""
 WEB_DIST="${BSIM_WEB_DIST:-$ROOT/vendor/dsh/apps/web/dist/index.html}"
 INSPECTOR_PATCH="${BSIM_INSPECTOR_PATCH:-$ROOT/vendor/dsh/packages/experimental/inspector-profile/cordis.patch.yml}"
-DEV_INSTANCE="$ROOT/tools/dev/lib/dev-instance.mjs"
+DEV_INSTANCE="$ROOT/tools/dev/lib/dev-instance.ts"
 
 say() { printf 'tools/dev/gui.sh: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
@@ -164,7 +164,7 @@ if [ "$force_source" = "1" ] && [ -n "$dsh_bin" ]; then
 fi
 
 [ -f "$ROOT/tools/dev/env.sh" ] || die "missing tools/dev/env.sh"
-[ -f "$DEV_INSTANCE" ] || die "missing tools/dev/lib/dev-instance.mjs"
+[ -f "$DEV_INSTANCE" ] || die "missing tools/dev/lib/dev-instance.ts"
 command -v node >/dev/null 2>&1 || die "node is required"
 command -v pnpm >/dev/null 2>&1 || die "pnpm is required"
 command -v curl >/dev/null 2>&1 || die "curl is required"

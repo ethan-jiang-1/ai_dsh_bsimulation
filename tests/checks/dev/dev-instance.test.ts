@@ -64,9 +64,9 @@ function makeTempGuiRoot({ childListener = false } = {}) {
   fs.mkdirSync(path.join(temp, 'project'), { recursive: true })
   fs.copyFileSync(path.join(ROOT, 'tools/dev/gui.sh'), path.join(temp, 'tools/dev/gui.sh'))
   fs.copyFileSync(path.join(ROOT, 'tools/dev/env.sh'), path.join(temp, 'tools/dev/env.sh'))
-  const libSrc = path.join(ROOT, 'tools/dev/lib/dev-instance.mjs')
+  const libSrc = path.join(ROOT, 'tools/dev/lib/dev-instance.ts')
   if (fs.existsSync(libSrc)) {
-    fs.copyFileSync(libSrc, path.join(temp, 'tools/dev/lib/dev-instance.mjs'))
+    fs.copyFileSync(libSrc, path.join(temp, 'tools/dev/lib/dev-instance.ts'))
   }
   fs.chmodSync(path.join(temp, 'tools/dev/gui.sh'), 0o755)
   fs.writeFileSync(path.join(temp, 'vendor/dsh/apps/cli/src/bin.ts'), '// placeholder\n')
@@ -190,7 +190,7 @@ function makeRestrictedPathWithoutLsofAndSs(dir: string): string {
 }
 
 test('parseGuiState unescapes bash printf %q values and assertIsolatedHome blocks global home', async () => {
-  const { assertIsolatedHome, globalDshHome, parseGuiState } = await import('../../../tools/dev/lib/dev-instance.mjs')
+  const { assertIsolatedHome, globalDshHome, parseGuiState } = await import('../../../tools/dev/lib/dev-instance.ts')
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-state-parse-'))
   try {
     const stateFile = path.join(tmp, 'gui.state')
@@ -220,7 +220,7 @@ test('parseGuiState unescapes bash printf %q values and assertIsolatedHome block
 })
 
 test('AC1: checkPidOwnsPort attributes child listener under ps EPERM via isolated DSH_HOME', async () => {
-  const { checkPidOwnsPort } = await import('../../../tools/dev/lib/dev-instance.mjs')
+  const { checkPidOwnsPort } = await import('../../../tools/dev/lib/dev-instance.ts')
   const runCheckPidOwnsPort = checkPidOwnsPort as (opts: {
     pid: number
     port: number
@@ -429,7 +429,7 @@ test('AC2: gui.sh blocks cold start on ghost session.lock holder by default and 
 })
 
 test('AC2: reapGhostLockHolders refuses unattributed or port-3080 holders', async () => {
-  const { reapGhostLockHolders } = await import('../../../tools/dev/lib/dev-instance.mjs')
+  const { reapGhostLockHolders } = await import('../../../tools/dev/lib/dev-instance.ts')
   const runReap = reapGhostLockHolders as (opts: {
     home?: string
     stateFile?: string
@@ -477,7 +477,7 @@ test('AC2: reapGhostLockHolders refuses unattributed or port-3080 holders', asyn
 })
 
 test('AC3: missing lsof/ss sets safeToSignal=false and prevents gui.sh stop from signaling reused PID', async (ctx) => {
-  const { checkPidOwnsPort, inspectHomeLocksAndProcesses } = await import('../../../tools/dev/lib/dev-instance.mjs')
+  const { checkPidOwnsPort, inspectHomeLocksAndProcesses } = await import('../../../tools/dev/lib/dev-instance.ts')
   const runCheckPidOwnsPort = checkPidOwnsPort as (opts: {
     pid: number
     port: number

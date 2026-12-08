@@ -17,6 +17,9 @@ export const REDIRECT_FILE = 'docs/reference/surface-redirects.md'
  */
 const MIGRATED_IN_PLACE: readonly string[] = [
   'tools/backlog/card.mjs',
+  'tools/dev/acceptance-setup.mjs',
+  'tools/dev/lib/dev-instance.mjs',
+  'tools/dev/runtime-clean.mjs',
   'tools/backlog/move.mjs',
   'tools/backlog/new.mjs',
   'tools/backlog/prove-red.mjs',

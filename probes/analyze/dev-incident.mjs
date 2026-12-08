@@ -14,7 +14,7 @@ import {
   assertIsolatedHome,
   canonicalPath,
   inspectHomeLocksAndProcesses,
-} from '../../tools/dev/lib/dev-instance.mjs';
+} from '../../tools/dev/lib/dev-instance.ts';
 import { fetchInspectorSnapshot } from '../e2e/inspector-dump.mjs';
 
 const SENSITIVE_KEY_RE = /token|secret|password|passwd|api[-_]?key|authorization|cookie|credential/i;

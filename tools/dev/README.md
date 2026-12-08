@@ -8,10 +8,10 @@
 | `run-silent.sh` | output-backpressure wrapper (`✓ <label>` on pass; `<=40` lines stderr + `runtime/logs/<label>.log` on fail) |
 | `gui.sh` | `pnpm dev:gui`: one-command dev GUI; same install/start path as a user, reuse-first, state in `runtime/gui.state`; guards against ghost `session.lock` holders (`--reap-ghosts` to clean verified isolated-home ghosts) and sandbox `ps` limits |
 | `headless.sh` | canonical one-shot headless entry: mounts the local credential store into the isolated headless profile, then runs the pinned CLI; refuses a `DSH_HOME` outside `runtime/` |
-| `acceptance-setup.mjs` | prepares a real acceptance case (candidate-retry walkthrough) in `runtime/workspaces/acceptance` and prints the checklist; it writes persistent state, so it lives here, not under `probes/` |
-| `runtime-clean.mjs` | `pnpm runtime:status` / `pnpm runtime:clean`: inventories `runtime/` slots, flags unregistered orphans and doc citations, and safely prunes `runtime/cache/`, stale `runtime/tmp/`, and old `runtime/logs/` (dry-run by default; pass `--apply`) |
-| `lib/dev-instance.mjs` | shared pure-Node helper for `runtime/gui.state` parsing, sandbox-safe `pid <-> port` attribution, and isolated `DSH_HOME` `session.lock` holder inspection/reaping; tested by `tests/checks/dev/dev-instance.test.ts` |
-| `lib/headless-store.mjs` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev/dev-headless.test.ts` |
+| `acceptance-setup.ts` | prepares a real acceptance case (candidate-retry walkthrough) in `runtime/workspaces/acceptance` and prints the checklist; it writes persistent state, so it lives here, not under `probes/` |
+| `runtime-clean.ts` | `pnpm runtime:status` / `pnpm runtime:clean`: inventories `runtime/` slots, flags unregistered orphans and doc citations, and safely prunes `runtime/cache/`, stale `runtime/tmp/`, and old `runtime/logs/` (dry-run by default; pass `--apply`) |
+| `lib/dev-instance.ts` | shared pure-Node helper for `runtime/gui.state` parsing, sandbox-safe `pid <-> port` attribution, and isolated `DSH_HOME` `session.lock` holder inspection/reaping; tested by `tests/checks/dev/dev-instance.test.ts` |
+| `lib/headless-store.ts` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev/dev-headless.test.ts` |
 | `vendor-build.sh` | full host/client build via upstream `build:artifacts` + manifest entry check (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |
 | `hooks/pre-commit` | fast local gate: `pnpm verify:fast` on every commit |
 | `hooks/pre-push` | full `pnpm verify` + `pnpm test` + `pnpm test:mutants` before anything leaves the machine |

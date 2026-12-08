@@ -52,7 +52,7 @@ tools/dev/headless.sh "task"
 
 It forces the isolated repo home (it never inherits a global `DSH_HOME`), mounts
 the store into the headless profile patch idempotently, and runs the vendored
-CLI. `tools/dev/lib/headless-store.mjs` is tested by `tests/checks/dev/dev-headless.test.ts`.
+CLI. `tools/dev/lib/headless-store.ts` is tested by `tests/checks/dev/dev-headless.test.ts`.
 Do not "fix" this by exporting the key or writing `~/.dsh`.
 
 ## What counts as interference
@@ -149,7 +149,7 @@ pnpm dev:gui --check             # readiness only; no server
 It records `runtime/gui.state` (pid, port, token URL, workspace; gitignored) and
 prints the token URL. A healthy recorded server is reused as-is, so the launcher
 never starts a second host on the dev home and the URL stays stable; `--restart`
-replaces it. When `ps` is restricted by a caller sandbox (`EPERM`), `tools/dev/lib/dev-instance.mjs`
+replaces it. When `ps` is restricted by a caller sandbox (`EPERM`), `tools/dev/lib/dev-instance.ts`
 falls back to `lsof` open-handle attribution inside `runtime/harness-home` before
 reusing or stopping a recorded server, and refuses to signal any PID whose port ownership
 cannot be safely verified. Before spawning a new server, `gui.sh` also checks

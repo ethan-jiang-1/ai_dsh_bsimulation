@@ -180,10 +180,6 @@
     "tests/lib/run/run-record.spec.mjs",
     "tests/lib/run/run-settings.spec.mjs",
     "tests/lib/run/run.spec.mjs",
-    "tests/lib/run/state.e2e.mjs",
-    "tools/dev/acceptance-setup.mjs",
-    "tools/dev/lib/dev-instance.mjs",
-    "tools/dev/lib/headless-store.mjs",
-    "tools/dev/runtime-clean.mjs"
+    "tests/lib/run/state.e2e.mjs"
   ]
 }

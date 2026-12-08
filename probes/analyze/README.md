@@ -118,7 +118,7 @@ KV-Cache prefix invalidation risks. Always exits 0 unless CLI flags are invalid.
 pnpm probe:dev-incident -- [--json] [--strict] [--with-inspector] [--with-network] [--window-min 15]
 ```
 
-Read-only (`show` surface). Reuses `tools/dev/lib/dev-instance.mjs` to correlate
+Read-only (`show` surface). Reuses `tools/dev/lib/dev-instance.ts` to correlate
 `runtime/gui.state`, live processes (separating `recorded` vs `ghosts`), active
 `$DSH_HOME/sessions/**/session.lock` holders/conflicts, recent sessions, and
 redacted alerts from `runtime/gui.log`, `startup-*.log`, and `bizsim-host.jsonl`

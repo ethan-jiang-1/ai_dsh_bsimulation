@@ -20,5 +20,5 @@ if [ -z "${DSH_PERMISSION_MODE:-}" ] && [ -f "$repo/runtime/dev-permission-mode"
   DSH_PERMISSION_MODE="$(sed -n '1{s/[[:space:]]//g;p;q;}' "$repo/runtime/dev-permission-mode")"
   export DSH_PERMISSION_MODE
 fi
-node "$repo/tools/dev/lib/headless-store.mjs" --home "$DSH_HOME" >/dev/null
+node "$repo/tools/dev/lib/headless-store.ts" --home "$DSH_HOME" >/dev/null
 exec pnpm -s dsh --profile headless "$@"
