@@ -29,7 +29,7 @@ fails an empty product file list for this reason.
 
 `static-shapes` checks shipped `.mjs`/`.js`/`.ts`/`.tsx` modules (excluding the
 generated `lib/client.js` bundle and vendor): a single `--strictNullChecks` pass over
-legacy `.mjs`/`.js` files plus `tsc -b packages/bizsim-pack` and `tsc --noEmit -p tsconfig.scripts.json`.
+the closed-set `.mjs` exceptions plus `tsc -b packages/bizsim-pack` and `tsc --noEmit -p tsconfig.scripts.json`.
 Runtime validators stay the authority; `pnpm typecheck` runs this check without the other gates.
 
 `node-next-types` (`checks/gates/verify-node-next-types.ts`) verifies that
@@ -38,8 +38,9 @@ and compile cleanly inside an external ESM project with `module: NodeNext` and `
 `export-jsdoc` (`checks/gates/verify-export-jsdoc.ts`) enforces JSDoc descriptions on exported
 declarations plus `@param` / `@returns` tags on exported functions reachable from `package.json#exports`.
 
-`language-discipline` locks the closed-set `.mjs`/`.js` exception and legacy list
-(`checks/quality/mjs-legacy-baseline.json`), rejecting any new `.mjs` file or stale migrated legacy entry.
+`language-discipline` locks the closed-set `.mjs`/`.js` exceptions
+(`checks/quality/mjs-legacy-baseline.json`): a new `.mjs`, an unauthorized
+"permanent" path, and any revived `legacy` entry are all red.
 `verify-no-unknown-casts` freezes existing `as unknown` assertions by AST fingerprint
 (`checks/quality/no-unknown-casts.baseline.json`, `--prune` to shrink).
 `verify-plugin-entry-exports` enforces Loader-only exports (`name`/`inject`/`Config`/`apply`, zero `export default`, temporary debt in `checks/quality/plugin-entry-exports.baseline.json`).

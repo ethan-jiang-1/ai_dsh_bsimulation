@@ -21,8 +21,7 @@
     "_backlog/**",
     "**/*.js",
     "**/*.mjs",
-    "**/*.config.ts",
-    "checks/types/**"
+    "**/*.config.ts"
   ],
   "overrides": [
     {

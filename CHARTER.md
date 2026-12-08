@@ -84,7 +84,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 - **Invariant:** `.spec.ts` in-process, `.e2e.ts` spawns the product, `.entry.ts` real entry, `tests/checks/**/*.test.ts` policy tests (no overlap). Use live E2E to discover cross-layer risks, never as the default regression home; demote every finding to the cheapest deterministic seam using `vendor/dsh` production runtimes (`SlotRegistry`, `cordis-plugin-include`, Cordis HMR `dispose()`, `dsh-llm-replay`) instead of fake runtimes or repeated-spawn E2E.
 - **Owner:** [docs/engineering/testing.md](docs/engineering/testing.md#explore-at-the-top-demote-the-defense) + `checks/test/lanes.ts`.
 - **Detector:** `suite-discovery.test.ts`, `dsh-plugin-lifecycle.spec.ts`, `dsh-bundle-composition.spec.ts`, `pnpm test:mutants`, `dom-replay.ts`.
-- **Anti-pattern:** `*.proc.test.mjs`; blocking CI on exploratory browser/LLM scripts; fake React/fake `ctx` where DSH's real runtime runs in-process; repeating multi-process CLI fixture setup per test.
+- **Anti-pattern:** `*.proc.test.ts`; blocking CI on exploratory browser/LLM scripts; fake React/fake `ctx` where DSH's real runtime runs in-process; repeating multi-process CLI fixture setup per test.
 
 ## 12. One artifact channel — fail-closed grammar and contained writes
 

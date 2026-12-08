@@ -40,7 +40,7 @@ jobs:
       - run: pnpm build:pack
       - run: pnpm verify --strict-warnings
       # Single-pass coverage collects both host + client source modules into lcov.info,
-      # and posttest:coverage enforces both host (85.5%) and client (66%) gates.
+      # and posttest:coverage enforces both host (82%) and client (66%) gates.
       - run: pnpm test:coverage
       - if: matrix.os == 'ubuntu-latest'
         run: pnpm test:mutants

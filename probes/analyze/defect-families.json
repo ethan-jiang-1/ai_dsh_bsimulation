@@ -5,7 +5,7 @@
     "projection-writer-sync": {
       "label": "F1: Reader duplicates writer acceptance/state rules",
       "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/lib/navigation.ts",
-      "asset": "tests/lib/cockpit/consistency-oracle.spec.mjs + probes/e2e/consistency.ts",
+      "asset": "tests/lib/cockpit/consistency-oracle.spec.ts + probes/e2e/consistency.ts",
       "status": "seeded"
     },
     "launcher-host-truth": {
@@ -17,25 +17,25 @@
     "route-auth-and-binding": {
       "label": "F2b: Cockpit route auth & write-boundary enforcement",
       "owner": "packages/bizsim-pack/src/cockpit/routes.ts",
-      "asset": "tests/lib/cockpit/routes-adversarial.spec.mjs + tests/lib/cockpit/cockpit.e2e.mjs",
+      "asset": "tests/lib/cockpit/routes-adversarial.spec.ts + tests/lib/cockpit/cockpit.e2e.ts",
       "status": "covered"
     },
     "bounded-session-scan": {
       "label": "F3: Session discovery & bounded head-read tolerance",
       "owner": "packages/bizsim-pack/src/lib/session-log.ts + src/lib/trace.ts",
-      "asset": "tests/lib/evidence/session-log-cost.spec.mjs",
+      "asset": "tests/lib/evidence/session-log-cost.spec.ts",
       "status": "seeded"
     },
     "bilingual-numeric-strictness": {
       "label": "F4: Bilingual gate vocabulary, placeholders & numeric/unit strictness",
       "owner": "packages/bizsim-pack/src/lib/gates/* + src/lib/calc.ts + src/client/i18n/*",
-      "asset": "tests/lib/gates/bilingual-gates.spec.mjs + tests/contracts/cockpit-client.spec.ts + tests/lib/gates/scenario.spec.mjs",
+      "asset": "tests/lib/gates/bilingual-gates.spec.ts + tests/contracts/cockpit-client.spec.ts + tests/lib/gates/scenario.spec.ts",
       "status": "seeded"
     },
     "per-segment-degradation": {
       "label": "F5: Per-segment symlink containment & read-route isolation",
       "owner": "packages/bizsim-pack/src/cockpit/{process,routes}.ts",
-      "asset": "tests/lib/cockpit/cockpit-process.spec.mjs",
+      "asset": "tests/lib/cockpit/cockpit-process.spec.ts",
       "status": "covered"
     },
     "case-writer-lock": {
@@ -52,7 +52,7 @@
     },
     "upgrade-migration-smoke": {
       "label": "F8: Pack upgrade/migration & compat smoke integrity",
-      "owner": "checks/release/upgrade-smoke.ts + packages/bizsim-pack/src/lib/migrate.mjs",
+      "owner": "checks/release/upgrade-smoke.ts + packages/bizsim-pack/src/lib/case-ops.ts",
       "asset": "checks/release/upgrade-smoke.ts + tests/cli/lifecycle.e2e.ts",
       "status": "covered"
     }

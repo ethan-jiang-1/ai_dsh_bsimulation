@@ -42,7 +42,6 @@ _dist/*
 # Local agent/tool state (not repo content)
 .pi/
 .cache/
-.turbo/
 
 # Build metadata
 *.tsbuildinfo
@@ -66,6 +65,4 @@ _backlog/**/evidence/**/*.snapshot.md
 .DS_Store
 .vscode/
 .idea/
-_tmp/
-_cache/
 coverage/

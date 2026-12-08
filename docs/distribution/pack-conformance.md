@@ -139,7 +139,7 @@ implementation-level ones are:
    fixed `tool-subagent` instances. The official
    `@deepseek-ai/dsh-experimental-agent-team-profile` still conflicts because it
    disables `tool-subagent*`, which those role tools need. `bsim setup`, `bsim
-   doctor`, and `bsim start` share one predicate (`env.mjs:agentTeamOwnerConflict`)
+   doctor`, and `bsim start` share one predicate (`env.ts:agentTeamOwnerConflict`)
    and refuse the combination on every path they control ([R-004](../../openspec/rejected/platform.md#r-004)); the refusal
    stays as an incompatible tool face rather than Agent Teams row ownership. The
    one path it cannot hook is the host's own install moment; a profile built that way
@@ -165,7 +165,7 @@ implementation-level ones are:
 | Restricted run fences the shell to the run CLI | `tests/hitl/egress.spec.ts` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.e2e.ts` |
 | host effective directory | `tests/lib/host/host-directory.spec.ts` |
-| Home/data/doctor boundaries | `tests/installation/home-resolution.spec.ts`, `setup-doctor-boundaries.e2e.mjs` |
+| Home/data/doctor boundaries | `tests/installation/home-resolution.spec.ts`, `setup-doctor-boundaries.e2e.ts` |
 | Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.ts` shared smoke + `tests/installation/setup-doctor-boundaries.e2e.ts` |
 | Workspace/run resolver/session containment | `tests/installation/case-boundaries.e2e.ts` |
 | Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.ts` + `tests/contracts/doc-contract.spec.ts` |

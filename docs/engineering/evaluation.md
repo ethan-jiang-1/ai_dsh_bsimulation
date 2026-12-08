@@ -29,7 +29,7 @@ Mutation kill-rate baseline lives in `checks/mutants/baseline.json` (`pnpm test:
 
 A fresh checkout with the pinned submodule and local pnpm store passes
 `pnpm install --frozen-lockfile` + `pnpm verify` (auto-discovers an installed `dsh` on `PATH`, or set `DSH_BIN=/path/to/dsh`) +
-`pnpm export-dist` without a vendored Web build. Running `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including `client-modules.spec.ts`, `dsh-bundle-composition.spec.ts`, `dsh-plugin-lifecycle.spec.ts`, `recorded-turn*.mjs`, and `trajectory-interrupted.spec.mjs`) or `pnpm test:client:whole` requires the vendored DSH build first (`CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh`; cached in CI by `vendor/MANIFEST.json`).
+`pnpm export-dist` without a vendored Web build. Running `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including `client-modules.spec.ts`, `dsh-bundle-composition.spec.ts`, `dsh-plugin-lifecycle.spec.ts`, `recorded-turn*.ts`, and `trajectory-interrupted.spec.ts`) or `pnpm test:client:whole` requires the vendored DSH build first (`CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh`; cached in CI by `vendor/MANIFEST.json`).
 
 | Step | Command |
 |---|---|

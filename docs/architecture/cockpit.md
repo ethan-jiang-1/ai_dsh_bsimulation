@@ -88,20 +88,20 @@ registry row whose path is a run is legacy and is not a project workspace.
   **Process** omits duplicated `gaps`/`trigger` and localizes subagent role
   names; **Settings** arranges options in a compact two-column card-radio grid.
 - **Live Expert Room & Scoped Onboarding (`tool.call.toolview`, `conversation.input.dock`, `document.actions`)**:
-  `surfaces/tool-views.mjs` registers keyed role cards for `analyst`,
+  `expert/tool-views.tsx` registers keyed role cards for `analyst`,
   `critic`, `panelist`, and `validator` (live `DshTextShimmer` progress via
   `useSessions`, safe relative artifact opening, child `subagentchat` navigation,
-  and cached-only `panelist` verdict tags); `surfaces/quickstart.mjs` offers a
+  and cached-only `panelist` verdict tags); `intake/quickstart.tsx` offers a
   dismissible 3-scenario draft starter exclusively on blank Lead sessions with
-  empty drafts; `surfaces/doc-actions.mjs` adds Back-to-brief and `FINAL.md`
+  empty drafts; `doc-actions/doc-actions.tsx` adds Back-to-brief and `FINAL.md`
   `writeClipboard` Copy one-pager actions strictly for case file paths.
 - **Full-width Decision Studio (`conversation.view`: `Decision Desk` / `决策台`)**:
-  rendered in `surfaces/decision-studio.mjs` and `surfaces/charts.mjs` with lazy
+  rendered in `decision/decision-studio.tsx` and `decision/charts.tsx` with lazy
   `useStudio` (`detail=studio`), rendering up to 1120px multi-column visual layout
   (dual-column Hero + `EvidenceCoverageBar`, `--dsw-*` SVG `SensitivityTornado`,
   4-seat `PanelSpectrumMatrix`, Scenario Matrix, `B-*`/`SRC-*` `DshHoverCard`
   provenance with `inline: true, grouped: true`, and isomorphic local read-only
-  `WhatIfLab` mirroring the 5 registered `calc.mjs` `FORMULAS` with draft-only
+  `WhatIfLab` mirroring the 5 registered `contract/what-if-calc.ts` `FORMULAS` with draft-only
   `inputActions.setDraft` + `openView('chat', '')` handoff). When `model.derived`
   is absent or unmatched, `WhatIfLab` stays hidden cleanly.
 - **Left-sidebar `Cases` Master-Detail hub (`sidebar.panellist` + `main`)**:
@@ -131,7 +131,7 @@ registry row whose path is a run is legacy and is not a project workspace.
 - **Visual system**: one token-only `bizsim-` stylesheet injected by
   `apply(ctx)` (no hex, `0.5px` neutral hairlines, `--dsw-radius-*` corners,
   `--dsw-alias-state-error-primary`, `color-mix` / `-tertiary` soft fills, and
-  `--dsw-alias-link`) paired with `dsh-primitives.mjs` wrapping shell-static
+  `--dsw-alias-link`) paired with `contract/dsh-primitives.tsx` wrapping shell-static
   `@deepseek-ai/dsh-client-ui-primitives` (zero runtime npm dep; HTML fallback
   when absent). `FINAL.md` and case evidence artifacts open in DSH native
   `ui-sidebar-documentpreview` via `ctx.sidebarRight.openResource` when bound,

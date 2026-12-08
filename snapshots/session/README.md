@@ -49,8 +49,8 @@ stream.
 Project a newly recorded log (or re-project an old one) to the fixture shape:
 
 ```sh
-node tools/evidence/project-session.mjs --in <session.vN.jsonl> --drop <event,type,...>
-node tools/evidence/project-session.mjs --in <session.vN.jsonl> --check
+node tools/evidence/project-session.ts --in <session.vN.jsonl> --drop <event,type,...>
+node tools/evidence/project-session.ts --in <session.vN.jsonl> --check
 ```
 
 The tool refuses to write if the projection would touch an `assistant/message`

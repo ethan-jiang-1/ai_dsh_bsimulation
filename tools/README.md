@@ -10,8 +10,8 @@ re-run or converged, never "waived". That is the whole difference from
 | Group | Mode | Role |
 |---|---|---|
 | [dev/](dev/README.md) | run + act | the tracked developer environment: `env.sh` isolation, the dev GUI wrapper, the headless entry, the hooks, the profile overlays, the vendor build |
-| [`backlog/`](backlog/) | act | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, the frontmatter/card model, the card templates, and `prove-red.mjs` (`pnpm backlog:prove-red`) |
-| [`openspec/`](openspec/) | act | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`) with its pre-archive doc-map guard, archive index (`pnpm openspec:index`) and `delta.mjs` |
+| [`backlog/`](backlog/) | act | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, the frontmatter/card model, the card templates, and `prove-red.ts` (`pnpm backlog:prove-red`) |
+| [`openspec/`](openspec/) | act | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`) with its pre-archive doc-map guard, archive index (`pnpm openspec:index`) and `delta.ts` |
 | [`build/`](build/) | act | `pnpm build:pack` / `pnpm build:client` (`pack.ts` + `client.ts`) — compiles host ESM bundles, CLI bundle, `.d.ts` declarations, and browser `packages/bizsim-pack/lib/client.js` into gitignored `packages/bizsim-pack/lib/` |
 | [`evidence/`](evidence/) | act | the assembled model-visible surface model and diff (`surfaceOf`/`surfaceDiff`); records a scratch copy under `runtime/`, while the tracked `snapshots/surface/assembled.json` is written only by `checks/release/profile-smoke.ts --record-surface`. `project-session.ts` projects one recorded session log to DSH's fixture fixed point (`{{system}}`/`{{tools}}`, typed identities) and refuses to touch an `assistant/message` replay script |
 | [`lib/`](lib/) | not a surface | shared implementation for the operate scripts, never an entry: `cli-flags.ts` (the `--name value` flag reader every CLI here uses), `errors.ts` (`errorMessageOf`), `json.ts` (`readJson` / `readJsonOrNull`) |

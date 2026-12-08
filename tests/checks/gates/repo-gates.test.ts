@@ -34,6 +34,29 @@ test('root gate catches a removed notes layer', () => {
   expectError(checkRoot(root), /notes\/ exists/, 'notes')
 })
 
+test('root gate catches a package.json script that names a vanished file', () => {
+  const root = tempRoot()
+  write(root, 'tests/live.spec.ts', '// live\n')
+  write(root, 'package.json', JSON.stringify({
+    scripts: {
+      ok: 'tsx tests/live.spec.ts',
+      stale: 'node --test tests/gone.e2e.mjs',
+    },
+  }))
+  expectError(checkRoot(root), /script "stale" names a missing path: tests\/gone\.e2e\.mjs/, 'root')
+
+  // A glob, a placeholder, and an environment variable are not nameable files.
+  write(root, 'tools/dev/run-silent.sh', '#!/usr/bin/env bash\n')
+  write(root, 'package.json', JSON.stringify({
+    scripts: {
+      ok: 'tsx tests/live.spec.ts',
+      glob: 'tsx tests/**/*.spec.ts',
+      tpl: 'bash tools/dev/run-silent.sh <label> tsx tests/live.spec.ts',
+    },
+  }))
+  assert.deepEqual(checkRoot(root).errors.filter(error => error.startsWith('package.json script')), [])
+})
+
 test('docs-links ignores expected output and every dependency tree, at any depth', () => {
   // A dependency's README is not this repository's carrier, and a pinned
   // `*.expected.md` is data: a prompt legitimately quotes paths that resolve

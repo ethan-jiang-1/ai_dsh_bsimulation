@@ -11,8 +11,9 @@ as it was recorded. So a historical reference to a moved path is **correct
 history and a dead end at the same time**. This table is the bridge: read the old
 path, look it up, open the new one.
 
-Scope is the 2026-11-16 surface migration and the follow-up placements it
-exposed on 2026-11-17. Older drift (the `.test.mjs` →
+Scope is the 2026-11-16 surface migration, the follow-up placements it
+exposed on 2026-11-17, and the archived-change date prefix (an archived card
+keeps naming `openspec/changes/<id>/`; the directory moved under `archive/`). Older drift (the `.test.mjs` →
 `.spec.mjs` lane rename, the `tests/lib/core/` flattening, and earlier retired
 tooling) predates it and is out of scope here; those references are historical
 source paths, which the link gate already exempts.

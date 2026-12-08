@@ -151,7 +151,7 @@
     },
     "tests/checks/gates/repo-gates.test.ts": {
       "lane": "checks",
-      "tests": 51
+      "tests": 52
     },
     "tests/checks/gates/research-shape.test.ts": {
       "lane": "checks",

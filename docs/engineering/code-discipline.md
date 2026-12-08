@@ -12,7 +12,7 @@ Every new file in this repository defaults to strict TypeScript / TSX / CSS Modu
 | Rule | Layer | Mandatory Standard | Enforcement |
 |---|---|---|---|
 | **R1** | Host / Shared / CLI internals (`packages/bizsim-pack/src/`, `scripts/`) | Strict `.ts` inheriting `vendor/dsh/tsconfig.base.json` (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`); `paths: {}`; builds to gitignored `packages/bizsim-pack/lib/` | `tsc -b packages/bizsim-pack`, `verify-plugin-entry-exports` |
-| **R2** | Web Client UI & Styles (`packages/bizsim-pack/src/client/`) | `.tsx` / `.ts` (`jsx: "react-jsx"` using `PLATFORM_MODULES` `react/jsx-runtime`) + multi-line `*.module.css` (`lightningcss` `data-plugin` scoped styles); zero `createElement`/`h()`/`var` or inline CSS-in-JS | `tsconfig.client.json`, `verify-client-domain-graph`, Oxlint `react` hooks |
+| **R2** | Web Client UI & Styles (`packages/bizsim-pack/src/client/`) | `.tsx` / `.ts` (`jsx: "react-jsx"` using `PLATFORM_MODULES` `react/jsx-runtime`) + multi-line `.css` / `*.module.css` stylesheets (`rolldown` + `lightningcss`, injected as scoped `<style data-plugin>` and removed on `dispose()`); zero `createElement`/`h()`/`var` and no CSS-in-JS stylesheet blocks (small `CSSProperties` token objects for dynamic layout remain) | `tsconfig.client.json`, `verify-client-domain-graph`, Oxlint `react` hooks |
 | **R3** | Test Suites (`tests/`) | Vitest 4 (`*.spec.ts`, `*.spec.tsx`, `*.e2e.ts`, `*.entry.ts`, `*.test.ts`) with `pool: 'forks'`, `--no-webstorage`, single-React `resolve.alias`, and `@vitest/coverage-v8` | `checks/test/lanes.ts`, `checks/quality/baseline-guard.ts` |
 | **R4** | Maintenance Scripts (`checks/`, `tools/`, `probes/`, `snapshots/`) | `.ts` executed via `tsx` / `node --import tsx/esm`; typechecked under root `tsconfig.scripts.json` | `tsc --noEmit -p tsconfig.scripts.json`, `language-discipline` |
 | **R5** | Oxlint + Pre-commit | `.oxlintrc.json` mirrors `vendor/dsh` (`categories.correctness: "off"`, `typeAware: true`, `sonarjs`, `@stylistic`, test-only relaxations, `react/rules-of-hooks` + `exhaustive-deps`, exact `packages/bizsim-pack/lib/**` ignore); `.oxlintrc.staged.json` runs on staged `.ts`/`.tsx` in `pre-commit` | `pnpm lint`, `pnpm lint:staged`, `tools/dev/hooks/pre-commit` |
@@ -22,14 +22,13 @@ Every new file in this repository defaults to strict TypeScript / TSX / CSS Modu
 
 ## 2. Closed-Set Exceptions (`checks/quality/mjs-legacy-baseline.json`)
 
-**Zero new `.mjs`/`.js` files are permitted anywhere in the repository** outside the closed baseline enforced by `checks/gates/language-discipline.ts`:
+**Zero new `.mjs`/`.js` files are permitted anywhere in the repository** outside the closed baseline enforced by `checks/gates/language-discipline.ts` (the retired Phase 4 transitional lists are void: reviving a `legacy` entry is red):
 
 | Exception | Scope | Class & Reason | Guard & Exit Condition |
 |---|---|---|---|
-| **1. CLI thin forwarder** | `packages/bizsim-pack/scripts/bsim/cli.mjs` | Permanent — external relative path contract (`./bin/bsim`, skills, docs) | Converged to 2-line forwarder to `<pack>/lib/bsim-cli.js`; internal CLI modules are `.ts` |
+| **1. CLI thin forwarder** | `packages/bizsim-pack/scripts/bsim/cli.mjs` | Permanent — external relative path contract (`./bin/bsim`, skills, docs) | Dual-mode forwarder: source checkout loads `scripts/bsim/cli-main.ts`, installed profile loads `<pack>/lib/bsim-cli.js`; internal CLI modules are `.ts` |
 | **2. Zero-build case runner** | `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` | Permanent Class C — copied into standalone user case directories without `node_modules`/`tsx` | Frozen compact single-file runner verified in bare `node` |
 | **3. POSIX shell helpers** | `tools/dev/env.sh` and existing `tools/dev/*.sh` | Permanent Class B — `source` mutates parent shell env (`DSH_HOME`) | Only operations impossible in a child process remain `.sh` |
-| **5. Legacy `.mjs` scripts** | Listed in `mjs-legacy-baseline.json` `legacy` | Temporary Phase 4 exit — existing `checks/`/`tools/`/`probes/` scripts | Zero new `.mjs` allowed; pruned batch-by-batch as scripts migrate to `.ts` + `tsx` |
 
 ## 3. Anti-Bloat & Code Length Discipline (No Artificial `max-lines`)
 
