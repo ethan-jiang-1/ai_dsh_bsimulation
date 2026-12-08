@@ -150,6 +150,34 @@ test('mergeLcovTexts does not double the denominator when runtimes number branch
   assert.equal(lcovTotals(cold).brh, 0)
 })
 
+test('mergeLcovTexts measures lines on the most precise report and still sums hits', () => {
+  // Node lists every line of the file (2 = a type-only line); V8/istanbul lists only executable lines.
+  const nodeLcov = [
+    'SF:packages/bizsim-pack/src/host/x.ts',
+    'DA:1,0',
+    'DA:2,0',
+    'DA:3,4',
+    'DA:4,0',
+    'end_of_record',
+  ].join('\n')
+  const vitestLcov = [
+    'SF:packages/bizsim-pack/src/host/x.ts',
+    'DA:1,2',
+    'DA:3,1',
+    'DA:4,0',
+    'end_of_record',
+  ].join('\n')
+  const merged = mergeLcovTexts('/repo', [nodeLcov, vitestLcov])
+  assert.doesNotMatch(merged, /^DA:2,/m, 'a line only the verbose reporter lists is not executable')
+  assert.match(merged, /^DA:1,2$/m)
+  assert.match(merged, /^DA:3,5$/m, 'hits still sum across runtimes')
+  assert.match(merged, /^DA:4,0$/m, 'a line no runtime executed stays uncovered')
+  assert.deepEqual(
+    { lf: lcovTotals(merged).lf, lh: lcovTotals(merged).lh },
+    { lf: 3, lh: 2 },
+  )
+})
+
 test('the precise branch ratchets live in the baseline, not a decimal Node threshold', () => {
   // Node truncates decimal thresholds and aggregates across scopes; the gate owns 85.5 (host) and 66 (client).
   const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'checks/quality/coverage-baseline.json'), 'utf8')) as {

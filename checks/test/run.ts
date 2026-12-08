@@ -145,8 +145,9 @@ const sameKeys = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.
 const hitCount = (values: Iterable<number | null>): number => [...values].filter(hits => typeof hits === 'number' && hits > 0).length
 
 /**
- * Combine one file's per-runtime LCOV entries. Line hits always sum (line numbers
- * are runtime-neutral). Branch and function identity is runtime-specific: when
+ * Combine one file's per-runtime LCOV entries. Line hits sum over the executable line
+ * set of the most precise report (line numbers are runtime-neutral, the set of lines a
+ * runtime lists is not). Branch and function identity is runtime-specific: when
  * every runtime reports the same keys the hits sum; when the key sets diverge
  * (Node's and Vitest's V8 reporters number blocks and anonymous functions
  * differently) summing would count the same source branch twice and inflate the
@@ -158,8 +159,15 @@ function combineLcovRuntimes(perText: Array<Map<string, MergedLcovFile>>): Map<s
   for (const file of files) {
     const entries = perText.map(map => map.get(file)).filter((entry): entry is MergedLcovFile => entry !== undefined)
     const lines = new Map<number, number>()
+    // The most precise report (fewest listed lines: V8/istanbul reports only executable
+    // lines, Node's reporter lists every line of the file) defines the executable set;
+    // hits still sum across every runtime, so a line any runtime executed stays covered.
+    const precise = entries.reduce((best, entry) => (entry.lines.size < best.lines.size ? entry : best))
+    for (const lineNo of precise.lines.keys()) lines.set(lineNo, 0)
     for (const entry of entries) {
-      for (const [lineNo, hits] of entry.lines) lines.set(lineNo, (lines.get(lineNo) ?? 0) + hits)
+      for (const [lineNo, hits] of entry.lines) {
+        if (lines.has(lineNo)) lines.set(lineNo, (lines.get(lineNo) ?? 0) + hits)
+      }
     }
     const fnKeySets = entries.map(entry => new Set([...entry.fnLines.keys(), ...entry.fnHits.keys()]))
     const brKeySets = entries.map(entry => new Set(entry.branches.keys()))
@@ -744,7 +752,6 @@ function main(): void {
     const lcovInputs: string[] = []
     if (nodeTargets.length > 0 && fs.existsSync(nodeLcovPath)) {
       lcovInputs.push(fs.readFileSync(nodeLcovPath, 'utf8'))
-      fs.rmSync(nodeLcovPath, { force: true })
     }
     if (fs.existsSync(vitestLcovPath)) {
       lcovInputs.push(fs.readFileSync(vitestLcovPath, 'utf8'))

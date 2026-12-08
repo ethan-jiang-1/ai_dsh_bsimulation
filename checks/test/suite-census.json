@@ -279,7 +279,7 @@
     },
     "tests/checks/test/coverage-scope.test.ts": {
       "lane": "checks",
-      "tests": 10
+      "tests": 11
     },
     "tests/checks/test/executed-guard.test.ts": {
       "lane": "checks",
