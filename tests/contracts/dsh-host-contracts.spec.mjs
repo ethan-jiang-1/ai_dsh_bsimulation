@@ -49,6 +49,7 @@ function compileVirtualHostProbe(probeName, probeSource) {
 
 test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contracts (PreToolDecision, WebServer, WebRoute, WorkingDirectoryService, WorkspaceController, InspectorService)', () => {
   const okDiags = compileVirtualHostProbe('__host-probe-ok.ts', `
+    import type { Context as CordisContext } from '@deepseek-ai/cordis';
     import type { Session, SessionStore } from '../../vendor/dsh/packages/core/session/lib/types/index.d.ts';
     import type { Agent, AgentRegistry } from '../../vendor/dsh/packages/core/agent/lib/types/index.d.ts';
     import type {
@@ -60,12 +61,14 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
     } from '../../vendor/dsh/packages/core/tools/lib/types/contracts.d.ts';
     import type { ToolsService } from '../../vendor/dsh/packages/core/tools/lib/types/index.d.ts';
     import type {} from '../../vendor/dsh/packages/core/tools/lib/types/events.d.ts';
+    import type { AskUserQuestionAnswer } from '../../vendor/dsh/packages/interaction/user-questions/lib/types/types.d.ts';
     import type { WebRoute, WebServer } from '../../vendor/dsh/packages/host/webserver/lib/types/index.d.ts';
     import type { WorkingDirectoryService } from '../../vendor/dsh/packages/session/working-directory/lib/types/index.d.ts';
     import type { WorkspaceController, WorkspaceValue } from '../../vendor/dsh/packages/api/workspace-controller/lib/types/index.d.ts';
     import type { InspectorService } from '../../vendor/dsh/packages/experimental/inspector/lib/types/shared/service.d.ts';
     import type { InspectorJsonValue } from '../../vendor/dsh/packages/experimental/inspector/lib/types/shared/json.d.ts';
     import { Config, apply, name, type HostContext } from '../../packages/bizsim-pack/src/index.ts';
+    import { readHeadlessAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.ts';
     import {
       answersWriteDecision,
       askTimeoutDecision,
@@ -82,6 +85,8 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
       | ReturnType<typeof webEgressDecision>
     >;
 
+    export type AssertCordisContextAssignable<T extends HostContext = CordisContext> = T;
+    export type AssertAnswerBatchAssignable<T extends AskUserQuestionAnswer = NonNullable<ReturnType<typeof readHeadlessAnswerBatch>>> = T;
     export type AssertPolicyDenyAssignable<T extends PreToolDecision = PolicyDenyDecision> = T;
     export type AssertEgressReturnAssignable<T extends PreToolDecision = EgressReturn> = T;
     export type AssertWebServerAssignable<T extends CockpitWebServerLike = WebServer> = T;
@@ -95,6 +100,7 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
       workingDirectory: WorkingDirectoryService,
       workspaceController: WorkspaceController,
       webServer: WebServer,
+      cordisCtx: CordisContext,
       hostCtx: HostContext,
       toolsService: ToolsService,
       execution: ToolExecution,
@@ -109,6 +115,8 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
         ?? answersWriteDecision('/run', 'write', {})
         ?? shellEgressDecision('/run', 'bash', {})
         ?? webEgressDecision('/run', 'web_fetch', {});
+      const batch = readHeadlessAnswerBatch('/run', []);
+      const answerPin: AssertAnswerBatchAssignable | null = batch;
       const decision: PreToolDecision = deny ?? { kind: 'allow' };
       const pinPolicy: AssertPolicyDenyAssignable = deny ?? {
         kind: 'deny',
@@ -116,6 +124,7 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
         info: { name: 'BizSimPolicyError', code: 'BIZSIM_WEB_LOCALHOST_DENIED' },
       };
       const pinReturn: AssertEgressReturnAssignable = pinPolicy;
+      const ctxAsHost: AssertCordisContextAssignable = cordisCtx;
       const serverAsLike: AssertWebServerAssignable = webServer;
       const disposeRoutes: () => void = registerCockpitRoutes({ webServer: serverAsLike }, {});
       const route: WebRoute = {
@@ -129,6 +138,7 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
         kind: 'egress.deny',
         code: pinPolicy.info.code,
       });
+      apply(ctxAsHost);
       apply(hostCtx);
       return {
         name,
@@ -136,6 +146,7 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
         agent,
         sessionStore,
         agentRegistry,
+        answerPin,
         decision,
         pinPolicy,
         pinReturn,

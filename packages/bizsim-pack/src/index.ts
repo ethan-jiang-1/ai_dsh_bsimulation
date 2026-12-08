@@ -11,7 +11,9 @@ import {
   askTimeoutDecision,
   shellEgressDecision,
   webEgressDecision,
+  type PolicyDenyDecision,
 } from './hitl/egress.ts'
+import { BIZSIM_ERROR_CODES } from './shared/contracts.ts'
 import { registerCockpitRoutes, type CockpitWebServerLike } from './cockpit/routes.ts'
 import { installCredentialInheritance } from './host/credentials.ts'
 import { installDefaultWorkspaceBootstrap } from './host/default-workspace.ts'
@@ -197,7 +199,7 @@ export interface HostChildContext {
   /** Optional webServer service registered on the child Context. */
   readonly webServer?: CockpitWebServerLike | undefined
   /** Register a disposable effect inside the injected scope. */
-  readonly effect: (fn: () => (() => void) | void, label?: string) => void
+  readonly effect: (fn: () => () => void, label?: string) => unknown
 }
 
 function isPlainRecord(input: unknown): input is Record<string, unknown> {
@@ -393,11 +395,7 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
     const runDir = sessionDirectoryOf(ctx, exec.agent)
     if (typeof runDir !== 'string') return next()
     const cwd = effectiveWorkingDirOf(ctx, exec.agent) ?? runDir
-    let decision: {
-      kind: string
-      reason: unknown
-      info: { name: string; code: unknown }
-    } | null = null
+    let decision: PolicyDenyDecision | null = null
     try {
       decision = answersWriteDecision(runDir, toolName, toolArgs, { cwd })
         ?? shellEgressDecision(runDir, toolName, toolArgs, { cwd })
@@ -409,7 +407,7 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
         reason: `tool execution denied: egress guard failed closed (${detail})`,
         info: {
           name: 'BizSimPolicyError',
-          code: 'BIZSIM_EGRESS_FAIL_CLOSED',
+          code: BIZSIM_ERROR_CODES.EGRESS_FAIL_CLOSED,
         },
       }
     }

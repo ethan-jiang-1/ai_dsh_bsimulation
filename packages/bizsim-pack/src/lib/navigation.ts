@@ -1,10 +1,9 @@
-import path from 'node:path'
 import { phaseGates } from './check.ts'
 import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, retryExhausted } from './decisions.ts'
 import { postureSummary } from './posture.ts'
-import { caseFiles, finalFile } from './read.ts'
+import { finalFile } from './read.ts'
 import { readQuestion, readQuestionSafe } from './run-question.ts'
-import type { RunState } from './state.ts'
+import { readState, type RunState } from './state.ts'
 
 export { readQuestion, readQuestionSafe }
 
@@ -205,8 +204,7 @@ function reviewedGate(state: RunState, facts: CompassFacts = {}): CompassGateTar
 
 /** Derived case compass; never authority; never a second writer. */
 export function deriveCompass(runDir: string, state: RunState | null = null): string {
-  const files = caseFiles(runDir)
-  const current = state ?? (JSON.parse(files.read(path.join(runDir, 'state.json'))) as RunState)
+  const current = state ?? readState(runDir)
   let facts: { reviewRoute: string | null; candidateDisposition: string | null; routeExhausted: boolean } = {
     reviewRoute: null,
     candidateDisposition: null,

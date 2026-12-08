@@ -4,16 +4,14 @@ import { lstatOrNull } from './case-ops.ts'
 import { parseJsonObject } from './read.ts'
 import { DEFAULT_LANGUAGE, assertLanguage, type RunLanguage } from './state.ts'
 import { asText, errorCodeOf, errorMessageOf, isRecord } from './value.ts'
+import { EVIDENCE_VALUES, LOCALE_VALUES, OUTPUT_VALUES, PACE_VALUES } from '../shared/contracts.ts'
 import { runSetDir } from './workspace.ts'
+
+export { EVIDENCE_VALUES, LOCALE_VALUES, OUTPUT_VALUES, PACE_VALUES }
 
 /** The workspace default settings file; `_*` is run-set meta. */
 export const RUN_SETTINGS_FILE = '_run-settings.json'
 export const SETTINGS_FIELDS = ['pace', 'evidence', 'output'] as const
-export const PACE_VALUES = ['auto', 'fast', 'medium', 'slow', 'custom'] as const
-export const EVIDENCE_VALUES = ['auto', 'bp_only', 'public_research', 'internal_data', 'named_human', 'custom'] as const
-export const OUTPUT_VALUES = ['auto', 'brief', 'one_pager', 'board_memo', 'custom'] as const
-/** The interface locale the client last observed; not a page control. */
-export const LOCALE_VALUES: readonly string[] = ['zh', 'en']
 /** Values H0 derives instead of copying into a posture column. */
 export const DERIVED_SETTINGS_VALUES = ['auto', 'custom'] as const
 

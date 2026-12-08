@@ -21,6 +21,7 @@ import type { DecisionBrief } from '../lib/brief-core.ts'
 import { parseDocument, registerRows, tableRows } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
 import { errorMessageOf, isRecord } from '../lib/value.ts'
+import type { ProjectionStep } from '../shared/contracts.ts'
 
 /** Minimal run-state shape read by `pendingHitl` and PEV lane inspection. */
 export interface ProjectionRunState extends DecisionRejectionState {
@@ -69,10 +70,7 @@ interface PanelStatsSummary {
 }
 
 /** Step evidence presence entry in `projection.process.steps`. */
-export interface ProcessStepEvidence {
-  readonly id: string
-  readonly state: string
-}
+export type ProcessStepEvidence = ProjectionStep
 
 /** Complete read-only cockpit projection payload (`buildProjection`). */
 export interface RunProjection {

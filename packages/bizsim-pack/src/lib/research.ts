@@ -159,6 +159,35 @@ export function validatePlan(plan: unknown): plan is ResearchPlan {
   return true
 }
 
+function normalizeResultEntry(entry: Record<string, unknown>): ResearchResultEntry {
+  return {
+    ...entry,
+    source_id: asText(entry.source_id),
+    url: asText(entry.url),
+    retrieved_at: asText(entry.retrieved_at),
+    sha256: asText(entry.sha256),
+    license: asText(entry.license),
+    freshness: asText(entry.freshness),
+    quality: asText(entry.quality),
+    note: typeof entry.note === 'string' ? entry.note : undefined,
+  }
+}
+
+function normalizeSourceEntry(entry: Record<string, unknown>): SourceEntry {
+  return {
+    ...entry,
+    source_id: asText(entry.source_id),
+    kind: asText(entry.kind),
+    locator: asText(entry.locator),
+    owner: asText(entry.owner),
+    sha256: asText(entry.sha256),
+    readiness: asText(entry.readiness),
+    sensitivity: asText(entry.sensitivity),
+    note: typeof entry.note === 'string' ? entry.note : undefined,
+    reviewed_by: typeof entry.reviewed_by === 'string' ? entry.reviewed_by : undefined,
+  }
+}
+
 /** Read `research/results.json` or return an empty schema-1 container when absent. */
 export function readResults(runDir: string): ResearchResults {
   const files = caseFiles(runDir)
@@ -166,7 +195,7 @@ export function readResults(runDir: string): ResearchResults {
   const data = readJson(runDir, RESULTS_FILE)
   return {
     schema: typeof data.schema === 'number' ? data.schema : 1,
-    results: Array.isArray(data.results) ? (data.results as ResearchResultEntry[]) : [],
+    results: Array.isArray(data.results) ? data.results.filter(isRecord).map(normalizeResultEntry) : [],
   }
 }
 
@@ -193,7 +222,7 @@ export function readSources(runDir: string): SourcesLedger {
   return {
     ...data,
     schema: typeof data.schema === 'number' ? data.schema : undefined,
-    sources: Array.isArray(data.sources) ? (data.sources as SourceEntry[]) : [],
+    sources: Array.isArray(data.sources) ? data.sources.filter(isRecord).map(normalizeSourceEntry) : [],
   }
 }
 
