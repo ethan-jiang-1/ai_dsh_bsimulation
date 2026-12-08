@@ -565,7 +565,10 @@ function processDirectory(source: SafeSourceRoot, inboxDir: string, limits: Inge
       ...converted.meta,
       markdown: converted.markdown,
     }
-    files.push(record)
+    // The public record carries metadata; the converted body stays in memory
+    // for the BP digest and on disk at `extracted/*.md`, never in the manifest.
+    const { markdown: _markdown, ...publicRecord } = record
+    files.push(publicRecord)
     convertedItems.push(record)
   }
 

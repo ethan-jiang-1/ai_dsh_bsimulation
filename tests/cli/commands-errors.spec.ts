@@ -260,3 +260,30 @@ test('feedback accepts --foo and --help as valued flag strings without triggerin
   assert.equal(followedByKnownFlag.status, 2)
   assert.match(followedByKnownFlag.stderr, /missing --text/)
 })
+
+test('status on a missing run names the run instead of a lock temp file', async () => {
+  const missing = path.join(tempDir(), 'no-such-run')
+  const result = await runCliInProcess(['status', missing])
+  assert.equal(result.status, 2)
+  assert.match(result.stderr, /not a run directory/)
+  assert.ok(!/\.bsim\.lock\.tmp-/.test(result.stderr), `internal lock path leaked: ${result.stderr}`)
+  // An existing non-run directory keeps its distinct, actionable message.
+  const empty = tempDir()
+  const emptyResult = await runCliInProcess(['status', empty])
+  assert.equal(emptyResult.status, 2)
+  assert.match(emptyResult.stderr, /state\.json missing/)
+})
+
+test('every bsim command printed in the run playbook executes', async () => {
+  const runDir = freshRun()
+  // The documented composite repair form: `bsim check <run> --gate basis/sources`.
+  const composite = await runCliInProcess(['check', runDir, '--gate', 'basis/sources'])
+  assert.notEqual(composite.status, 2, composite.stderr)
+  assert.doesNotMatch(composite.stderr, /unknown gate/)
+  const single = await runCliInProcess(['check', runDir, '--gate', 'basis'])
+  assert.notEqual(single.status, 2, single.stderr)
+  // Unknown names still refuse, and the composite never accepts one.
+  const unknown = await runCliInProcess(['check', runDir, '--gate', 'basis/nope'])
+  assert.equal(unknown.status, 2)
+  assert.match(unknown.stderr, /unknown gate/)
+})

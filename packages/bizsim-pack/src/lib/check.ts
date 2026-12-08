@@ -198,6 +198,20 @@ export function runGate(runDir: string, gate: string): RunGateResult {
       legacy: result.parts.filter(part => part.legacy).map(part => part.name),
     }
   }
+  // A documented composite (`basis/sources`, and the comma form) runs every
+  // named gate in order, so the playbook's repair row is executable as printed.
+  const composite = gate.split(/[/,+]/).map(part => part.trim()).filter(Boolean)
+  if (composite.length > 1) {
+    for (const name of composite) {
+      if (!CHECKS[name]) throw new Error(`unknown gate: ${gate}`)
+    }
+    const result = evaluate(runDir, composite, version)
+    return {
+      gate,
+      ...result,
+      legacy: result.parts.filter(part => part.legacy).map(part => part.name),
+    }
+  }
   if (!CHECKS[gate]) throw new Error(`unknown gate: ${gate}`)
   return { gate, ...evaluateGate(runDir, gate, version) }
 }

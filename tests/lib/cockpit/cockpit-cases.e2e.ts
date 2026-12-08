@@ -573,8 +573,9 @@ test('the settings route answers an unreadable file as a read failure', async ()
   const result = await callRoute(settingsHandler(), {
     url: '/bizsim/run-settings?workspace=' + encodeURIComponent(workspace),
   })
-  assert.equal(result.status, 500, JSON.stringify(result.body))
+  assert.equal(result.status, 400, JSON.stringify(result.body))
   assert.equal(result.body.code, 'settings-unreadable')
+  assert.ok(!String(result.body.error).includes(file), 'the absolute settings path must not leak')
   assert.equal(fs.readFileSync(file, 'utf8'), '{"v":1,"pace":"slow",', 'the read must not rewrite the file')
 })
 

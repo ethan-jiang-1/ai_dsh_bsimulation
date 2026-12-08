@@ -104,12 +104,22 @@ function send(res: CockpitRouteResponse, status: number, body: unknown, type = '
 function runFrom(req: CockpitRouteRequest): string | null {
   const url = new URL(req.url ?? '/', 'http://localhost')
   const value = url.searchParams.get('run')
+  if (!value) return null
+  // A read route accepts an absolute run bundle or an absolute workspace; a
+  // relative value is never resolved against the server cwd (the contract
+  // refuses it as `not-a-run`, and `isRunDir` below answers 404 for it).
+  if (!path.isAbsolute(value)) return value
   // The client sends the session cwd (the workspace). A workspace path is not a
   // run bundle, so resolve the session's run from it: the single-run rule keeps
   // today's client working without it ever learning a run path.
-  if (value && isDirectoryPath(value) && !hasDirectStateFile(value)) {
+  if (isDirectoryPath(value) && !hasDirectStateFile(value)) {
     const resolved = resolveRunForSession({ header: { cwd: value } }, {})
     if (resolved.run) return resolved.run
+    // A linked single run is still the only case in this workspace: the route is
+    // read-only, so naming it beats a bare `not-a-run` for a documented
+    // workspace-shaped request.
+    const runs = 'runs' in resolved && Array.isArray(resolved.runs) ? resolved.runs : []
+    if (runs.length === 1 && typeof runs[0] === 'string') return runs[0]
   }
   return value
 }
@@ -147,7 +157,12 @@ function symlinkedRunRefusal(run: string): { readonly error: string; readonly co
   return null
 }
 
-function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+  const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
+  if (method !== 'GET' && method !== 'HEAD') {
+    send(res, 405, { error: 'projection is a read-only route; use GET', code: 'method-not-allowed' })
+    return
+  }
   const url = new URL(req.url ?? '/', 'http://localhost')
   const onRunSet = runSetRefusal(req)
   if (onRunSet) {
@@ -172,6 +187,15 @@ function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): v
     send(res, 400, symRefusal)
     return
   }
+  // A damaged state is a data condition, not a bad request: name the artifact
+  // and keep the parser/errno text in the host log instead of the response.
+  try {
+    readState(run)
+  } catch (error) {
+    emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.projection', run, detail: 'state', message: errorMessageOf(error) })
+    send(res, 400, { error: 'state.json is unreadable; repair the case and refresh', code: 'state-unreadable' })
+    return
+  }
   try {
     if (detail === 'process') {
       send(res, 200, buildProcessDetail(run, readState(run)))
@@ -183,11 +207,12 @@ function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): v
     }
     send(res, 200, buildProjection(run))
   } catch (error) {
-    send(res, 400, { error: errorMessageOf(error) })
+    emitHostTrace(ctx, 'bizsim:cockpit', 'error', { kind: 'cockpit.projection', run, detail: detail ?? 'brief', message: errorMessageOf(error) })
+    send(res, 400, { error: 'the projection could not be built; repair the case and refresh', code: 'projection-unreadable' })
   }
 }
 
-function finalRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+function finalRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void {
   const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
   if (method !== 'GET') {
     send(res, 405, { error: 'FINAL is a read-only route; use GET', code: 'method-not-allowed' })
@@ -222,7 +247,12 @@ function finalRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
       send(res, 400, { error: 'FINAL.md is not a readable regular file inside the case; a symlink, directory, or special file is refused', code: 'symlink-final' })
       return
     }
-    throw error
+    // An unreadable `deliverables/` (EACCES, EISDIR, a vanished path) is a
+    // data condition: answer the route's own coded refusal instead of throwing
+    // to the host's last-resort handler, which turns it into an empty 400.
+    emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.final', run, message: errorMessageOf(error) })
+    send(res, 400, { error: 'deliverables/FINAL.md is unreadable; repair the case and refresh', code: 'unreadable-final' })
+    return
   }
   if (!file.exists) {
     send(res, 404, { error: 'FINAL.md not found', code: 'no-final' })
@@ -477,7 +507,16 @@ function runSettingsRoute(
         const workspace = workspaceOfRequest(ctx, url, null, defaultWorkspaceConfig)
         const result = readRunSettingsResult(workspace)
         if (!result.ok) {
-          send(res, 500, { error: result.error, code: result.code })
+          // A damaged settings file is a user-fixable data condition, not a
+          // server fault: answer a portable artifact-named refusal and keep the
+          // parser/errno text in the host log.
+          emitHostTrace(ctx, 'bizsim:cockpit', 'warn', {
+            kind: 'cockpit.run-settings',
+            workspace,
+            code: result.code,
+            message: result.error,
+          })
+          send(res, 400, { error: 'runs/_run-settings.json is unreadable; repair or delete it and retry', code: result.code })
           return
         }
         send(res, 200, { settings: result.settings })
@@ -658,12 +697,12 @@ export function registerCockpitRoutes(
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/projection',
-      handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, projectionRoute)),
+      handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, (req, res) => { projectionRoute(ctx, req, res) })),
     }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/final',
-      handler: observeRouteErrors(ctx, '/bizsim/final', bindRoute(ctx, finalRoute)),
+      handler: observeRouteErrors(ctx, '/bizsim/final', bindRoute(ctx, (req, res) => { finalRoute(ctx, req, res) })),
     }),
     ctx.webServer.register({
       kind: 'exact',

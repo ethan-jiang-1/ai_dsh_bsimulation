@@ -531,6 +531,9 @@ export function withLock<T>(runDir: string, fn: () => T): T {
       if (code === 'ENOENT') {
         const archived = archivedReplacementHint(dir)
         if (archived) throw new Error(archived)
+        // The lock is created inside the run directory: a missing directory is
+        // "not a run", not an errno on an internal `.bsim.lock.tmp-*` path.
+        throw new Error(`not a run directory: ${dir} (state.json and RUN_RECORD.md required)`)
       }
       if (code !== 'EEXIST') throw error
       reclaimStaleLock(lock)

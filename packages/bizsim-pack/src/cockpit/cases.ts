@@ -1,9 +1,10 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { briefStatus } from '../lib/brief.ts'
 import { readQuestionSafe } from '../lib/navigation.ts'
 import { readState, type RunState } from '../lib/state.ts'
 import { errorCodeOf, errorMessageOf } from '../lib/value.ts'
-import { hasRunSetMarker, readRunSetEntries, runSetDir } from '../lib/workspace.ts'
+import { hasRunSetMarker, qualifiesAsRunSet, qualifiesAsWorkspace, readRunSetEntries, runSetDir } from '../lib/workspace.ts'
 import { isRunDir, pendingHitl } from './projection.ts'
 
 /** The client-side workspace bound the cases route accepts. */
@@ -39,6 +40,10 @@ export interface WorkspaceCasesRow {
   readonly error?: string | undefined
   readonly legacyRun?: boolean | undefined
   readonly isDefaultWorkspace?: boolean | undefined
+  /** The posted path is a run set, not a project workspace. */
+  readonly runSet?: boolean | undefined
+  /** The project workspace a run set belongs to (its parent). */
+  readonly workspace?: string | undefined
 }
 
 /** The derived readiness state & optional call recommendation, or nulls when unreadable. */
@@ -109,6 +114,11 @@ function readCase(pathValue: string): CaseRunRow {
 
 /**
  * Read one client-posted project workspace and its runs.
+ *
+ * A workspace whose `runs` directory cannot be read (permissions, a dead mount)
+ * degrades to its own error row instead of failing the whole batch: the other
+ * workspaces' cases must still render. A symlinked or non-directory run set
+ * stays a refusal — that is a payload/exposure problem, not a read failure.
  */
 function readWorkspace(pathValue: unknown, defaultWorkspaceDir: string | null = null): WorkspaceCasesRow {
   if (typeof pathValue !== 'string') {
@@ -121,10 +131,23 @@ function readWorkspace(pathValue: unknown, defaultWorkspaceDir: string | null = 
   if (isRunDir(dir)) {
     return { path: dir, isWorkspace: false, runs: [], legacyRun: true }
   }
+  // A run set opened as a workspace is the one input the read model used to
+  // misread: name it (and the project it belongs to) instead of answering an
+  // empty workspace, matching `/bizsim/projection`'s `run-set-as-workspace`.
+  if (qualifiesAsRunSet(dir) && !qualifiesAsWorkspace(dir)) {
+    return { path: dir, isWorkspace: false, runs: [], runSet: true, workspace: path.dirname(dir) }
+  }
   // The run set is a real directory inside the workspace; `runSetDir` refuses a
   // symlink or non-directory, and `readCases` lets that refusal reach the route.
   const runsDir = runSetDir(dir)
-  const entries = readRunSetEntries(runsDir)
+  let entries: fs.Dirent[]
+  try {
+    entries = readRunSetEntries(runsDir)
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code !== 'EACCES' && code !== 'EPERM' && code !== 'EIO') throw error
+    return { path: dir, isWorkspace: true, runs: [], error: 'runs directory is unreadable' }
+  }
   const runs = entries
     .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
     .map(entry => path.join(runsDir, entry.name))

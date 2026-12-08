@@ -41,6 +41,8 @@ export interface EnterSessionResult {
   readonly retired?: readonly string[] | undefined
   readonly reset?: string | undefined
   readonly error?: string | undefined
+  /** A machine-readable refusal code the routes forward to the client. */
+  readonly code?: string | undefined
 }
 
 export type HostWorkspaceContext = HostLoggerContext
@@ -516,14 +518,19 @@ async function resetSessionWorkspace(
     : null)
   const workspace = canonicalOrNull(rawWs)
   if (!workspace || isRunDir(workspace)) return { error: 'workspace is required for mode=reset and must not be a run directory' }
+  // `reset` is a write: a session with no live agent cannot be moved, so answer
+  // the same refusal bind/view give instead of a 200 for an effect that did not
+  // happen (a dormant persisted session hits this too).
+  if (!agentRec) return { error: `session ${sessionId} has no live agent`, code: 'no-live-agent' }
   const rawService = hostService(ctx, 'workingDirectory')
   const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
-  if (agent && service && typeof service.set === 'function') {
-    try {
-      await service.set(agent, workspace)
-    } catch (error) {
-      return { error: `could not reset workingDirectory to ${workspace}: ${errorMessageOf(error)}` }
-    }
+  if (!service || typeof service.set !== 'function') {
+    return { error: 'workingDirectory service is unavailable', code: 'no-working-directory' }
+  }
+  try {
+    await service.set(agentRec, workspace)
+  } catch (error) {
+    return { error: `could not reset workingDirectory to ${workspace}: ${errorMessageOf(error)}` }
   }
   return { run: null, reset: workspace }
 }

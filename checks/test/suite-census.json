@@ -355,7 +355,7 @@
     },
     "tests/cli/commands-errors.spec.ts": {
       "lane": "spec",
-      "tests": 18
+      "tests": 21
     },
     "tests/cli/commands.spec.ts": {
       "lane": "spec",
@@ -808,6 +808,10 @@
     "tests/lib/cockpit/routes-adversarial.spec.ts": {
       "lane": "spec",
       "tests": 19
+    },
+    "tests/lib/cockpit/routes-contract-hardening.spec.ts": {
+      "lane": "spec",
+      "tests": 12
     },
     "tests/lib/delivery/pack.e2e.ts": {
       "lane": "e2e",

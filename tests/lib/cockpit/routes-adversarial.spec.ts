@@ -132,15 +132,17 @@ test('POST /bizsim/run-settings persists to real disk _run-settings.json and rej
   assert.equal(okRead.status, 200)
   assert.equal(okRead.json?.settings?.pace, 'fast')
 
-  // Corrupt JSON on disk must fail loudly with 500 settings-unreadable (never silent defaults).
+  // Corrupt JSON on disk must fail loudly with a portable coded refusal (never
+  // silent defaults, never a 500 that implies a server fault, never the path).
   fs.writeFileSync(settingsFile, '{corrupt json', 'utf8')
   const corruptRead = await callRoute(routes, '/bizsim/run-settings', {
     method: 'GET',
     query: `workspace=${encodeURIComponent(project)}`,
   })
-  assert.equal(corruptRead.status, 500)
+  assert.equal(corruptRead.status, 400)
   assert.equal(corruptRead.json?.code, 'settings-unreadable')
-  assert.ok(traceRecords.some(r => r.name === 'bizsim:cockpit' && r.level === 'error'))
+  assert.ok(!String(corruptRead.json?.error).includes(settingsFile), 'the absolute settings path must not leak')
+  assert.ok(traceRecords.some(r => r.name === 'bizsim:cockpit' && r.level === 'warn'))
 })
 
 test('/bizsim/final refuses symlink escape and /bizsim/projection refuses run-set-as-workspace and traversal', async () => {
