@@ -46,15 +46,15 @@ export interface CockpitRouteRequest {
 /** Minimal HTTP response contract written by cockpit route handlers. */
 export interface CockpitRouteResponse {
   writeHead: (statusCode: number, headers?: Readonly<Record<string, string>>) => unknown
-  end: (body?: unknown) => unknown
+  end: (body?: string) => unknown
 }
 
 /** DSH `webServer` service registration contract consumed by `registerCockpitRoutes`. */
 export interface CockpitWebServerLike {
   readonly register: (spec: {
-    readonly kind: string
+    readonly kind: 'exact' | 'prefix'
     readonly path: string
-    readonly handler: (req: CockpitRouteRequest, res: CockpitRouteResponse) => unknown
+    readonly handler: (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
   }) => () => void
 }
 
@@ -77,7 +77,7 @@ export interface CockpitRouteContext extends HostLoggerContext {
   readonly connection?: { readonly requestRejection?: ((req: CockpitRouteRequest) => unknown) | undefined } | undefined
 }
 
-type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => unknown
+type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
 
 interface AgentsServiceLike {
   readonly get?: ((id: string) => unknown) | undefined

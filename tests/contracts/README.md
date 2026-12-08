@@ -51,7 +51,7 @@ policy suites stay under `tests/checks/`.
 | `doc-structure.spec.mjs` | docs page shape, read-when, See also, the lib/helper maps, and inline test paths |
 | `dsh-bundle-composition.spec.mjs` | `cordis.patch.yml` composes over real upstream DSH bundles via `applyEntryPatches` with zero unmatched ids |
 | `dsh-client-contracts.spec.mjs` | every `dshIcon`, `PRIMITIVES` access, DSH client service call/arity, recursive `SlotMap` slot signature, and host `Config` schema matches real `vendor/dsh` contracts |
-| `dsh-host-contracts.spec.mjs` | TS compiler host contract bridge (`checks/types/dsh-host-bridge.d.ts`) pins real `vendor/dsh` host `.d.ts` shapes (`PreToolDecision`, `WebRoute`, `WorkingDirectoryService`, `WorkspaceController`, `InspectorService`) and enforces optional-only `inspector` access |
+| `dsh-host-contracts.spec.mjs` | TS compiler host contract checks compile live host `.ts` modules directly against real `vendor/dsh` `.d.ts` shapes (`PreToolDecision`, `WebRoute`, `WebServer`, `WorkingDirectoryService`, `WorkspaceController`, `InspectorService`) and enforce optional-only `inspector` access |
 | `dsh-loader-composition.spec.mjs` | the `bizsim-hitl-answerer` row boots through the real Loader from a `cordis.yml`: its `Config` reaches the workspace leaf and the host log, and a wrong-typed or unknown key fails the load |
 | `dsh-plugin-lifecycle.spec.mjs` | shipped client and host entries mount into real DSH `SlotRegistry` / Cordis `Context` and clean up completely on HMR dispose |
 | `host-exports.spec.mjs` | the host module keeps `name`/`Config`/`apply` with no default export and survives `unwrapExports`; the `Config` predicate rejects a wrong type, an unknown key, a path leaf, and a non-string log dir |

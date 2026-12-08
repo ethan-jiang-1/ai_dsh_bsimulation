@@ -2,18 +2,18 @@
 
 ## Why
 
-After `ts-03b` (`1/2`) established compiled `lib/` distribution, dual-mode `cli.mjs` forwarding, and zero-debt `src/index.ts`, the remaining 99 internal modules in `packages/bizsim-pack/` (`src/host/`, `src/hitl/`, `src/cockpit/`, `src/lib/`, `scripts/bsim/` internals) still live as loose `.mjs` checked with `--noImplicitAny false`, carry 11 `.jscpd.json` exact code clones, and rely on an out-of-tree `checks/types/dsh-host-bridge.d.ts` facade instead of strict compiled `.ts` against `vendor/dsh` peer types and `<pack>/src/shared/` DTOs.
+After `ts-03b` (`1/2`) established compiled `lib/` distribution, dual-mode `cli.mjs` forwarding, and zero-debt `src/index.ts`, the remaining 99 internal modules in `packages/bizsim-pack/` (`src/host/`, `src/hitl/`, `src/cockpit/`, `src/lib/`, `scripts/bsim/` internals) still live as loose `.mjs` checked with `--noImplicitAny false`, carry 11 `.jscpd.json` exact code clones, and rely on an out-of-tree `dsh-host-bridge.d.ts` facade instead of strict compiled `.ts` against `vendor/dsh` peer types and `<pack>/src/shared/` DTOs.
 
 ## 可观察断言
 
 - 入口: `pnpm build:pack && pnpm typecheck && pnpm lint && pnpm dup && pnpm verify --strict-warnings`
-- 看到: Zero internal `.mjs` modules remain in `packages/bizsim-pack/` outside the 2 permanent exceptions (`scripts/bsim/cli.mjs`, `scaffold/templates/run/bin/bsim.mjs`), `tsconfig.host.json` compiles with `allowJs: false` under strict TypeScript, `checks/types/dsh-host-bridge.d.ts` is retired, `pnpm lint` and `pnpm dup` report 0 warnings/errors and 0 clones, `coverage-baseline.json` + `complexity-budget.json` stay non-relaxed, and `61/61` mutants kill cleanly.
+- 看到: Zero internal `.mjs` modules remain in `packages/bizsim-pack/` outside the 2 permanent exceptions (`scripts/bsim/cli.mjs`, `scaffold/templates/run/bin/bsim.mjs`), `tsconfig.host.json` compiles with `allowJs: false` under strict TypeScript, `dsh-host-bridge.d.ts` is retired, `pnpm lint` and `pnpm dup` report 0 warnings/errors and 0 clones, `coverage-baseline.json` + `complexity-budget.json` stay non-relaxed, and `61/61` mutants kill cleanly.
 - 反例: Re-introducing an internal `.mjs` file fails `language-discipline`; loosening a type check or adding `as unknown as` / `@ts-ignore` fails `verify-no-unknown-casts` / `static-shapes`; duplicating blocks fails `pnpm dup`; relaxing coverage or missing a mutant fails `baseline-guard` / `test:mutants`.
 
 ## What Changes
 
 - Bottom-up migrate all remaining 99 internal `.mjs` modules (`src/lib/` 60, `src/host/` 6, `src/hitl/` 2, `src/cockpit/` 7, `scripts/bsim/` 24) to strict erasable `.ts` (`noImplicitAny`, `strictNullChecks`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`), removing every replaced `.mjs` file and flipping `packages/bizsim-pack/tsconfig.host.json` to `allowJs: false`.
-- Connect host/cockpit/CLI modules directly to `packages/bizsim-pack/src/shared/` DTOs and real `@deepseek-ai/*` peer types, updating `tests/contracts/dsh-host-contracts.spec.mjs` to validate host exports directly and retiring `checks/types/dsh-host-bridge.d.ts` + `checks/types/tsconfig.host-bridge.json`.
+- Connect host/cockpit/CLI modules directly to `packages/bizsim-pack/src/shared/` DTOs and real `@deepseek-ai/*` peer types, updating `tests/contracts/dsh-host-contracts.spec.mjs` to validate host exports directly and retiring `dsh-host-bridge.d.ts` + `tsconfig.host-bridge.json`.
 - Eliminate all 11 `.jscpd.json` clones across `packages/bizsim-pack/`, satisfy `oxlint` (`typeAware: true`, `@stylistic/max-len: 140`) and `checks/gates/complexity.mjs`, preserve `CHARTER.md` §12 `document-only` single-writer boundaries, and update `coverage-baseline.json`, `mjs-legacy-baseline.json`, `checks/mutants/run.mjs`, gates, tests, and docs cleanly.
 - 明确不做：不迁移两项永久 `.mjs` 例外（`packages/bizsim-pack/scripts/bsim/cli.mjs` 与 `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`）、不动任何 `vendor/dsh/` 文件（`R-001`）、不新增包外运行时 `dependencies`（`R-003`）、不放松任何基线（`R-053`）。
 

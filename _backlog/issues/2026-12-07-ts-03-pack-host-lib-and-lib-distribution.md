@@ -31,7 +31,7 @@ type: Task
 分两个边界清晰的 OpenSpec 变更（先在 Change 1 切出 `<pack>/lib/**` 编译产物与发布边界，消除 Node 24 `node_modules/` `.ts` 阻断并清入口导出债务；再在 Change 2 迁完剩余 99 个 `.mjs` 模块与消零克隆）彻底完结产品包迁移：
 
 1. **Change 1（`ts-03b-pack-lib-distribution-cutover`，`1/2`，`class: protected`）**：建成 `<pack>/tsdown.config.ts` 两段式构建（`tsc -b` 产 `<pack>/lib/types/` → `tsdown` 产 `<pack>/lib/index.js`、`lib/bsim-cli.js`，`tools/build/client.mjs` 产 `<pack>/lib/client.js`）；迁出 `src/index.ts` 并下沉 `sessionDirectoryOf` 令 `verify-plugin-entry-exports` 归零债务；将 `packages/bizsim-pack/scripts/bsim/cli.mjs` 收敛为双模薄壳（安装态 `node_modules/` 或 `BSIM_CLI_FORCE_LIB=1` 走 `lib/bsim-cli.js`，源码检出态走 `scripts/bsim/cli-main.ts` 以保留实时 V8 覆盖率与变异测试）；将客户端生成的 `client.js` 与 `<pack>/lib/**` 彻底撤出 Git，重塑 `artifact.mjs` / `pack.mjs` / `pack-id` / `export-dist` 与受控 Spec；上线 `verify-node-next-types` 与 `verify-export-jsdoc`；以裸 `node`（禁用 `tsx`）通过隔离 `dsh plugin add` 安装烟测与发布验包全绿。
-2. **Change 2（`ts-03a-pack-host-lib-and-cli-core`，`2/2`，`class: contract`）**：剩余 `99` 个产品包核心 `.mjs` 模块（`src/host/` 6 + `src/hitl/` 2 + `src/cockpit/` 7 + `src/lib/` 60 + `scripts/bsim/` 24）全部迁入严格**可擦除（erasable）`.ts`**，退役 `checks/types/dsh-host-bridge.d.ts`；消零产品包全部 `10` 处 `.jscpd.json` 克隆；打通 `<pack>/src/shared/` 前后端同源 DTO；保持 `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`（永久例外 #2：案件独立零构建运行器，体量冻结 ~130L）在独立 `node` 下运行，同时守住 `61/61` 变异体与 Host 覆盖率棘轮。
+2. **Change 2（`ts-03a-pack-host-lib-and-cli-core`，`2/2`，`class: contract`）**：剩余 `99` 个产品包核心 `.mjs` 模块（`src/host/` 6 + `src/hitl/` 2 + `src/cockpit/` 7 + `src/lib/` 60 + `scripts/bsim/` 24）全部迁入严格**可擦除（erasable）`.ts`**，退役 `dsh-host-bridge.d.ts`；消零产品包全部 `10` 处 `.jscpd.json` 克隆；打通 `<pack>/src/shared/` 前后端同源 DTO；保持 `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`（永久例外 #2：案件独立零构建运行器，体量冻结 ~130L）在独立 `node` 下运行，同时守住 `61/61` 变异体与 Host 覆盖率棘轮。
 
 ## 当前情况
 
@@ -64,7 +64,7 @@ type: Task
 
 4. **自底向上迁移剩余 `99` 个 `.mjs` 模块（Host `15` + Lib `60` + CLI 内部 `24`）至严格可擦除 `.ts`**：
    - 将 `src/host/`、`src/hitl/`、`src/cockpit/`、`src/lib/`、`scripts/bsim/` 内部模块全部迁为 `.ts`（`tsconfig.host.json` 关闭 `allowJs` 强制严格检查，遵守可擦除语法）；
-   - 直连 `@deepseek-ai/cordis`、`@deepseek-ai/dsh-session-query`、`@deepseek-ai/dsh-host-webserver` 真实 `.d.ts`，让前后端共享 `<pack>/src/shared/` DTO 与错误码，退役 `checks/types/dsh-host-bridge.d.ts`；
+   - 直连 `@deepseek-ai/cordis`、`@deepseek-ai/dsh-session-query`、`@deepseek-ai/dsh-host-webserver` 真实 `.d.ts`，让前后端共享 `<pack>/src/shared/` DTO 与错误码，退役 `dsh-host-bridge.d.ts`；
    - 严守 `CHARTER.md` §12 `document-only` 单一写入通道与 `R-030`：所有外部输入先接 `unknown` 并过运行时校验器收窄；保持 `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`（永久例外 #2，~130L）零依赖运行且配独立双跑窄测试。
 5. **清零产品包代码膨胀与克隆债务 + 守住覆盖率与变异基线**：
    - 消除产品包内全部 `10` 处 `.jscpd.json` 精确克隆，确保整个 `packages/bizsim-pack/src/` 与 `scripts/bsim/` 在 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.mjs`（单函数圈复杂度 `<= 40`）下零报错；
@@ -81,7 +81,7 @@ type: Task
 
 ## 验收标准
 
-- [ ] **AC1（产品包剩余 100 文件全迁严格可擦除 `.ts`）**：Host `16` + `src/lib/` `60` + `scripts/bsim/` `24` 全部迁为严格可擦除 `.ts`，通过 `tsconfig.host.json`（含零隐式 `any`）校验；退役 `checks/types/dsh-host-bridge.d.ts`；产品包除 2 项永久例外外零残留 `.mjs`。
+- [ ] **AC1（产品包剩余 100 文件全迁严格可擦除 `.ts`）**：Host `16` + `src/lib/` `60` + `scripts/bsim/` `24` 全部迁为严格可擦除 `.ts`，通过 `tsconfig.host.json`（含零隐式 `any`）校验；退役 `dsh-host-bridge.d.ts`；产品包除 2 项永久例外外零残留 `.mjs`。
 - [ ] **AC2（入口导出清零债务）**：`sessionDirectoryOf` 从包入口下沉，`verify-plugin-entry-exports` 在零历史债务白名单下直接全绿，严格符合 `R-008` 零 `export default`。
 - [ ] **AC3（产品包克隆清零与风格/复杂度合标）**：产品包全部 `10` 处 `.jscpd.json` 克隆清零；全包源码 100% 通过 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.mjs` 棘轮。
 - [ ] **AC4（两项永久例外严格边界化）**：`packages/bizsim-pack/scripts/bsim/cli.mjs` 收敛为双模转发薄壳（安装态指向 `<pack>/lib/bsim-cli.js`）；`packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` 在零包内依赖下通过独立 `node` 运行测试，体量冻结不膨胀。
@@ -94,7 +94,7 @@ type: Task
 - change_count: 2
 - changes: `ts-03b-pack-lib-distribution-cutover`, `ts-03a-pack-host-lib-and-cli-core`
 - carried_by: none
-- why_this_many: Change 1 executes the `class: protected` distribution cutover (`lib/` build outputs out of Git, `tsc -b` + `tsdown` single-entry outputs, `src/index.ts` entry debt zeroing, dual-mode `cli.mjs` forwarding shell, `artifact.mjs`/`pack.mjs`/`pack-id`/`behaviorDigest`, `platform/distribution` & `platform/host-boundary` specs, `verify-node-next-types`/`verify-export-jsdoc`, and isolated bare-`node` tarball install proof); Change 2 migrates all remaining 99 internal modules (`src/host/`, `src/hitl/`, `src/cockpit/`, `src/lib/`, `scripts/bsim/` internals) to strict erasable `.ts`, retires `checks/types/dsh-host-bridge.d.ts`, eliminates all 10 `.jscpd.json` clones, and preserves 100% coverage/mutant ratchets.
+- why_this_many: Change 1 executes the `class: protected` distribution cutover (`lib/` build outputs out of Git, `tsc -b` + `tsdown` single-entry outputs, `src/index.ts` entry debt zeroing, dual-mode `cli.mjs` forwarding shell, `artifact.mjs`/`pack.mjs`/`pack-id`/`behaviorDigest`, `platform/distribution` & `platform/host-boundary` specs, `verify-node-next-types`/`verify-export-jsdoc`, and isolated bare-`node` tarball install proof); Change 2 migrates all remaining 99 internal modules (`src/host/`, `src/hitl/`, `src/cockpit/`, `src/lib/`, `scripts/bsim/` internals) to strict erasable `.ts`, retires `dsh-host-bridge.d.ts`, eliminates all 10 `.jscpd.json` clones, and preserves 100% coverage/mutant ratchets.
 - not_split_because: Isolating Change 1 keeps the `class: protected` `behaviorDigest` and tarball-surface cutover single-shot and unblocks Node 24 `node_modules/` tarball execution (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` in `pack-install`) before the remaining 99 `.mjs` files become `.ts`; grouping Change 2 avoids splitting interdependent Host (`host`/`cockpit`/`hitl`), shared-kernel (`lib/`), and CLI internals across tiny boundaries.
 - landing_order: `ts-03b-pack-lib-distribution-cutover` (1/2, `class: protected` — must land first because Node 24 rejects `.ts` imports inside `node_modules/` when `pack-install` runs installed `cli.mjs` under bare `node`) -> `ts-03a-pack-host-lib-and-cli-core` (2/2, `class: contract`)
 

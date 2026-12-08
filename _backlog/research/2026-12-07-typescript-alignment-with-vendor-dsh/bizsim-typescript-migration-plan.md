@@ -75,7 +75,7 @@ intent: 将跨仓语言宪法的 5 个本地适配槽位填入 BizSim 本仓，�
 - **核心动作**：
   - 将原 JS 入口中多导出的 `sessionDirectoryOf(ctx, agent)` 下沉至内部模块，实现 **`verify-plugin-entry-exports` 零历史债务白名单一次通过**；
   - 直连 `@deepseek-ai/cordis`、`@deepseek-ai/dsh-session-query`、`@deepseek-ai/dsh-host-webserver` 真实 `.d.ts`，彻底封死 `BUG-503`/`BUG-575`/`BUG-631` 类接口漂移与分类法误比；
-  - `tsdown` 同时输出 `<pack>/lib/index.js` + `lib/client.js`，退役 [checks/types/dsh-host-bridge.d.ts](../../../checks/types/dsh-host-bridge.d.ts)，`pnpm verify` 中的隔离包安装烟测全程全绿。
+  - `tsdown` 同时输出 `<pack>/lib/index.js` + `lib/client.js`，退役已记入 [surface-redirects](../../../docs/reference/surface-redirects.md) 的原 `dsh-host-bridge.d.ts`，`pnpm verify` 中的隔离包安装烟测全程全绿。
 
 ### Phase 3：领域纯核（60 文件）+ `bsim` CLI 内部（24 模块）迁 `.ts` + 上线发布类型校验
 - **3A 核心优先**：`state`、`document`、`paths`、`write`、`pack-id`、`session-log`、`compat` 与 `scripts/bsim/` 内部 24 模块先迁 `.ts`；CLI 打包至 `<pack>/lib/bsim-cli.js`，保持 `packages/bizsim-pack/scripts/bsim/cli.mjs` 为 2 行转发壳。

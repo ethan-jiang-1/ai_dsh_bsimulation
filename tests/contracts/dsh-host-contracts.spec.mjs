@@ -9,19 +9,24 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(path.join(ROOT, 'package.json'));
 const ts = require('typescript');
 
-let cachedHostConfig = null;
+const HOST_CONTRACT_OPTIONS = {
+  target: ts.ScriptTarget.ES2024,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  noEmit: true,
+  strict: true,
+  skipLibCheck: true,
+  allowImportingTsExtensions: true,
+  rewriteRelativeImportExtensions: false,
+  typeRoots: [path.join(ROOT, 'node_modules/@types')],
+  types: ['node'],
+};
+
 let cachedHostProgram = null;
 
 function compileVirtualHostProbe(probeName, probeSource) {
-  if (!cachedHostConfig) {
-    const cfgPath = path.join(ROOT, 'checks/types/tsconfig.host-bridge.json');
-    const read = ts.readConfigFile(cfgPath, ts.sys.readFile);
-    assert.equal(read.error, undefined, 'tsconfig.host-bridge.json must load cleanly');
-    cachedHostConfig = ts.parseJsonConfigFileContent(read.config, ts.sys, path.dirname(cfgPath));
-  }
-  const parsed = cachedHostConfig;
-  const virtualPath = path.join(ROOT, 'checks/types', probeName).replaceAll('\\', '/');
-  const baseHost = ts.createCompilerHost(parsed.options, true);
+  const virtualPath = path.join(ROOT, 'tests/contracts', probeName).replaceAll('\\', '/');
+  const baseHost = ts.createCompilerHost(HOST_CONTRACT_OPTIONS, true);
   const host = {
     ...baseHost,
     fileExists: (fileName) => fileName.replaceAll('\\', '/') === virtualPath || baseHost.fileExists(fileName),
@@ -33,7 +38,7 @@ function compileVirtualHostProbe(probeName, probeSource) {
       return baseHost.getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile);
     },
   };
-  const program = ts.createProgram([...parsed.fileNames, virtualPath], parsed.options, host, cachedHostProgram ?? undefined);
+  const program = ts.createProgram([virtualPath], HOST_CONTRACT_OPTIONS, host, cachedHostProgram ?? undefined);
   cachedHostProgram = program;
   return ts.getPreEmitDiagnostics(program).map((d) => ({
     code: d.code,
@@ -42,47 +47,116 @@ function compileVirtualHostProbe(probeName, probeSource) {
   }));
 }
 
-test('real vendor/dsh host TS bridge compiles cleanly and pins PreToolDecision, WebRoute, WorkingDirectoryService, WorkspaceController, and InspectorService', () => {
+test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contracts (PreToolDecision, WebServer, WebRoute, WorkingDirectoryService, WorkspaceController, InspectorService)', () => {
   const okDiags = compileVirtualHostProbe('__host-probe-ok.ts', `
+    import type { Session, SessionStore } from '../../vendor/dsh/packages/core/session/lib/types/index.d.ts';
+    import type { Agent, AgentRegistry } from '../../vendor/dsh/packages/core/agent/lib/types/index.d.ts';
     import type {
-      AssertPolicyDenyAssignable,
-      BizSimDshHostBridge,
-      BizSimPolicyDenyDecision,
-      InspectorService,
       PreToolDecision,
-      WebRoute,
-    } from './dsh-host-bridge.d.ts';
+      ToolErrorInfo,
+      ToolExecution,
+      ToolExecutionResult,
+      ToolFailure,
+    } from '../../vendor/dsh/packages/core/tools/lib/types/contracts.d.ts';
+    import type { ToolsService } from '../../vendor/dsh/packages/core/tools/lib/types/index.d.ts';
+    import type {} from '../../vendor/dsh/packages/core/tools/lib/types/events.d.ts';
+    import type { WebRoute, WebServer } from '../../vendor/dsh/packages/host/webserver/lib/types/index.d.ts';
+    import type { WorkingDirectoryService } from '../../vendor/dsh/packages/session/working-directory/lib/types/index.d.ts';
+    import type { WorkspaceController, WorkspaceValue } from '../../vendor/dsh/packages/api/workspace-controller/lib/types/index.d.ts';
+    import type { InspectorService } from '../../vendor/dsh/packages/experimental/inspector/lib/types/shared/service.d.ts';
+    import type { InspectorJsonValue } from '../../vendor/dsh/packages/experimental/inspector/lib/types/shared/json.d.ts';
+    import { Config, apply, name, type HostContext } from '../../packages/bizsim-pack/src/index.ts';
+    import {
+      answersWriteDecision,
+      askTimeoutDecision,
+      shellEgressDecision,
+      webEgressDecision,
+      type PolicyDenyDecision,
+    } from '../../packages/bizsim-pack/src/hitl/egress.ts';
+    import { registerCockpitRoutes, type CockpitWebServerLike } from '../../packages/bizsim-pack/src/cockpit/routes.ts';
+
+    type EgressReturn = NonNullable<
+      | ReturnType<typeof askTimeoutDecision>
+      | ReturnType<typeof answersWriteDecision>
+      | ReturnType<typeof shellEgressDecision>
+      | ReturnType<typeof webEgressDecision>
+    >;
+
+    export type AssertPolicyDenyAssignable<T extends PreToolDecision = PolicyDenyDecision> = T;
+    export type AssertEgressReturnAssignable<T extends PreToolDecision = EgressReturn> = T;
+    export type AssertWebServerAssignable<T extends CockpitWebServerLike = WebServer> = T;
 
     export function verifyHostContracts(
-      b: BizSimDshHostBridge,
-      session: BizSimDshHostBridge['session'],
+      session: Session,
+      sessionStore: SessionStore,
+      agent: Agent,
+      agentRegistry: AgentRegistry,
       inspector: InspectorService,
+      workingDirectory: WorkingDirectoryService,
+      workspaceController: WorkspaceController,
+      webServer: WebServer,
+      hostCtx: HostContext,
+      toolsService: ToolsService,
+      execution: ToolExecution,
+      result: ToolExecutionResult,
+      failure: ToolFailure,
+      errorInfo: ToolErrorInfo,
+      workspaceValue: WorkspaceValue,
+      jsonValue: InspectorJsonValue,
     ) {
-      const deny: BizSimPolicyDenyDecision = {
+      const deny: PolicyDenyDecision | null =
+        askTimeoutDecision('ask_user_question', { timeout: -1 })
+        ?? answersWriteDecision('/run', 'write', {})
+        ?? shellEgressDecision('/run', 'bash', {})
+        ?? webEgressDecision('/run', 'web_fetch', {});
+      const decision: PreToolDecision = deny ?? { kind: 'allow' };
+      const pinPolicy: AssertPolicyDenyAssignable = deny ?? {
         kind: 'deny',
         reason: 'tool execution denied',
         info: { name: 'BizSimPolicyError', code: 'BIZSIM_WEB_LOCALHOST_DENIED' },
       };
-      const decision: PreToolDecision = deny;
-      const pin: AssertPolicyDenyAssignable = deny;
+      const pinReturn: AssertEgressReturnAssignable = pinPolicy;
+      const serverAsLike: AssertWebServerAssignable = webServer;
+      const disposeRoutes: () => void = registerCockpitRoutes({ webServer: serverAsLike }, {});
       const route: WebRoute = {
         kind: 'exact',
         path: '/bizsim/projection',
         handler: (_req, res) => { res.end('{}'); },
       };
-      const cwd: string = b.workingDirectory.get(session);
-      const createWorkspace = b.workspaceController.create({ path: cwd });
+      const cwd: string = workingDirectory.get(session);
+      const createWorkspace = workspaceController.create({ path: cwd });
       inspector.publish('bizsim:egress', {
         kind: 'egress.deny',
-        code: deny.info.code,
+        code: pinPolicy.info.code,
       });
-      return { decision, pin, route, cwd, createWorkspace };
+      apply(hostCtx);
+      return {
+        name,
+        Config,
+        agent,
+        sessionStore,
+        agentRegistry,
+        decision,
+        pinPolicy,
+        pinReturn,
+        disposeRoutes,
+        route,
+        cwd,
+        createWorkspace,
+        toolsService,
+        execution,
+        result,
+        failure,
+        errorInfo,
+        workspaceValue,
+        jsonValue,
+      };
     }
   `);
-  assert.deepEqual(okDiags, [], `valid DSH host TS bridge probe must have 0 diagnostics:\n${JSON.stringify(okDiags, null, 2)}`);
+  assert.deepEqual(okDiags, [], `valid DSH host contract probe must have 0 diagnostics:\n${JSON.stringify(okDiags, null, 2)}`);
 
   const badDenyCode = compileVirtualHostProbe('__host-probe-bad-deny-code.ts', `
-    import type { PreToolDecision } from './dsh-host-bridge.d.ts';
+    import type { PreToolDecision } from '../../vendor/dsh/packages/core/tools/lib/types/contracts.d.ts';
     export const invalidCode: PreToolDecision = {
       kind: 'deny',
       reason: 'denied',
@@ -95,7 +169,7 @@ test('real vendor/dsh host TS bridge compiles cleanly and pins PreToolDecision, 
   );
 
   const badDenyMissingReason = compileVirtualHostProbe('__host-probe-bad-deny-reason.ts', `
-    import type { PreToolDecision } from './dsh-host-bridge.d.ts';
+    import type { PreToolDecision } from '../../vendor/dsh/packages/core/tools/lib/types/contracts.d.ts';
     export const missingReason: PreToolDecision = {
       kind: 'deny',
     };
@@ -106,7 +180,7 @@ test('real vendor/dsh host TS bridge compiles cleanly and pins PreToolDecision, 
   );
 
   const badInspector = compileVirtualHostProbe('__host-probe-bad-inspector.ts', `
-    import type { InspectorService } from './dsh-host-bridge.d.ts';
+    import type { InspectorService } from '../../vendor/dsh/packages/experimental/inspector/lib/types/shared/service.d.ts';
     export function badPublish(inspector: InspectorService) {
       inspector.publish(123, { ok: true });
     }
@@ -117,7 +191,7 @@ test('real vendor/dsh host TS bridge compiles cleanly and pins PreToolDecision, 
   );
 
   const badRouteKind = compileVirtualHostProbe('__host-probe-bad-route.ts', `
-    import type { WebRoute } from './dsh-host-bridge.d.ts';
+    import type { WebRoute } from '../../vendor/dsh/packages/host/webserver/lib/types/index.d.ts';
     export const badRoute: WebRoute = {
       kind: 'wildcard',
       path: '/bizsim/projection',
@@ -130,7 +204,7 @@ test('real vendor/dsh host TS bridge compiles cleanly and pins PreToolDecision, 
   );
 });
 
-test('host plugin entry and host modules import zero vendor/dsh internals and never require optional inspector in inject', () => {
+test('host plugin entry and host modules remain pure TypeScript, import zero vendor/dsh internals, and never require optional inspector in inject', () => {
   const hostDir = path.join(ROOT, 'packages/bizsim-pack/src/host');
   const hostFiles = [
     path.join(ROOT, 'packages/bizsim-pack/src/index.ts'),
@@ -141,6 +215,7 @@ test('host plugin entry and host modules import zero vendor/dsh internals and ne
   ];
 
   for (const file of hostFiles) {
+    assert.equal(file.endsWith('.mjs'), false, `${path.relative(ROOT, file)} must not remain .mjs`);
     const src = fs.readFileSync(file, 'utf8');
     const kind = file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
     const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, kind);

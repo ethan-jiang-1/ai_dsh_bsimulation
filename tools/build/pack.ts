@@ -67,8 +67,7 @@ function emitDeclarations(packDir: string): void {
     fs.writeFileSync(tmpConfig, `${JSON.stringify({
       extends: path.join(ROOT, 'vendor/dsh/tsconfig.base.json'),
       compilerOptions: {
-        allowJs: true,
-        checkJs: false,
+        allowJs: false,
         composite: false,
         incremental: false,
         declarationMap: false,
@@ -82,9 +81,7 @@ function emitDeclarations(packDir: string): void {
       include: [
         path.join(packDir, 'host-env.d.ts'),
         path.join(packDir, 'src/**/*.ts'),
-        path.join(packDir, 'src/**/*.mjs'),
         path.join(packDir, 'scripts/**/*.ts'),
-        path.join(packDir, 'scripts/**/*.mjs'),
       ],
       exclude: [path.join(packDir, 'src/client/**'), path.join(packDir, 'lib/**')],
     }, null, 2)}\n`, 'utf8')

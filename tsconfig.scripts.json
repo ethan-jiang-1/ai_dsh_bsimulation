@@ -24,7 +24,6 @@
     "tests/**/*.tsx"
   ],
   "exclude": [
-    "checks/types/**",
     "vitest.config.ts",
     "vendor/**"
   ]

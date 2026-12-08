@@ -28,8 +28,7 @@ source paths, which the link gate already exempts.
 | `checks/build/` | `tools/build/` |
 | `checks/evidence/` | `tools/evidence/` |
 | `checks/gates/ledger-routing.mjs` | `checks/gates/rejected.mjs` (replaced; run `pnpm verify:fast`) |
-| `checks/types/tsconfig.client-bridge.json` | `checks/verify/typecheck.mjs` (replaced; run `pnpm typecheck`) |
-| `checks/types/dsh-client-bridge.d.ts` | `checks/verify/typecheck.mjs` (replaced; run `pnpm typecheck`) |
+| `checks/types/` | `checks/verify/` (retired client/host TS bridges; run `pnpm typecheck`) |
 | `checks/test/whole-client.vitest.config.ts` | `checks/test/run-whole-client.mjs` (replaced; run `pnpm test:client:whole`) |
 | `checks/release/export-dist.mjs` | `tools/release/export-dist.mjs` |
 | `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |

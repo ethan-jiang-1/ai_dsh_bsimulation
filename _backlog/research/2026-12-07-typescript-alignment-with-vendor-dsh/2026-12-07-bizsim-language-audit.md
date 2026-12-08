@@ -44,7 +44,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
 1. **`--ignoreConfig` 切断了与 `vendor/dsh` 真实类型的连线**：`static-shapes.mjs` 硬编码 `--ignoreConfig` 绕开根 `tsconfig.json`，仅带 `--types node` 扫描产品 `.mjs`/`.js`——产品源码里调用 `ctx`、`MarkdownText`、`ToolResultNode`、`SessionObservation` 时对宿主真类型**完全盲视**。
 2. **`--noImplicitAny false` 让“未标类型即 `any`”合法化**：虽然打开了 `--strictNullChecks`，但未写 JSDoc 的参数/返回值/组件 props 全部静默退化为 `any`；`packages/bizsim-pack/src/client/` 时点 39 文件仅 12 条 JSDoc 标签（其中 7 条还是 `@type {any}`，包括原 `react.mjs` 与原 `dsh-primitives.mjs`），实效接近零类型检查。
 3. **同一文件列表连续跑两遍 `tsc` 的冗余开销**：`STRICT_FILES = checkedFiles(repoRoot())` 与 `strictTargets = checked` 完全重合，导致每次 `pnpm typecheck` / `pnpm verify` 先用 `strictNullChecks: false` 跑一遍全量 140 个文件，紧接着再用 `strictNullChecks: true` 原地再跑一遍。
-4. **外置类型桥只能保虚拟探针，管不到产品源码每一行**：为了弥补 `checkJs` 盲区，仓库曾维护[type-redirects](../../../docs/reference/surface-redirects.md)所列原 `dsh-client-bridge.d.ts`、[checks/types/dsh-host-bridge.d.ts](../../../checks/types/dsh-host-bridge.d.ts) 与 [tests/contracts/dsh-client-contracts.spec.mjs](../../../tests/contracts/dsh-client-contracts.spec.mjs)（529L）/[dsh-host-contracts.spec.mjs](../../../tests/contracts/dsh-host-contracts.spec.mjs)（164L）里的虚拟编译探针与 AST 导出匹配。它们能拦截“桥声明本身和 `vendor/dsh` 不兼容”，却**管不住产品源码写错字段名或漏传 prop**。
+4. **外置类型桥只能保虚拟探针，管不到产品源码每一行**：为了弥补 `checkJs` 盲区，仓库曾维护[type-redirects](../../../docs/reference/surface-redirects.md)所列原 `dsh-client-bridge.d.ts`、`dsh-host-bridge.d.ts` 与 [tests/contracts/dsh-client-contracts.spec.mjs](../../../tests/contracts/dsh-client-contracts.spec.mjs)（529L）/[dsh-host-contracts.spec.mjs](../../../tests/contracts/dsh-host-contracts.spec.mjs)（164L）里的虚拟编译探针与 AST 导出匹配。它们能拦截“桥声明本身和 `vendor/dsh` 不兼容”，却**管不住产品源码写错字段名或漏传 prop**。
 
 ### 2.5 对照 `vendor/dsh` 全套工程基线的工具链与脚本缺口
 

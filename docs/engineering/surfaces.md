@@ -100,7 +100,6 @@ root names are not.
 | `checks/verify/` | judge |
 | `checks/gates/` | judge |
 | `checks/quality/` | judge |
-| `checks/types/` | judge |
 | `checks/mutants/` | judge |
 | `checks/release/` | judge |
 | `checks/test/` | 非面 |

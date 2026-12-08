@@ -1,8 +1,7 @@
 {
   "extends": "../../vendor/dsh/tsconfig.base.json",
   "compilerOptions": {
-    "allowJs": true,
-    "checkJs": false,
+    "allowJs": false,
     "declarationMap": false,
     "emitDeclarationOnly": true,
     "rootDir": ".",
@@ -15,9 +14,7 @@
   "include": [
     "host-env.d.ts",
     "src/**/*.ts",
-    "src/**/*.mjs",
-    "scripts/**/*.ts",
-    "scripts/**/*.mjs"
+    "scripts/**/*.ts"
   ],
   "exclude": ["src/client/**", "lib/**"]
 }

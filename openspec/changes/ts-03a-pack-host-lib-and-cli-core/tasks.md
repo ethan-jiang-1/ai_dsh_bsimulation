@@ -22,7 +22,7 @@
 
 ## 5. Wave 5 — `allowJs: false`, Bridge Retirement & Clean Settlement
 
-- [ ] 5.1 Flip `packages/bizsim-pack/tsconfig.host.json` to `allowJs: false`, retire `checks/types/dsh-host-bridge.d.ts` + `checks/types/tsconfig.host-bridge.json`, update `tests/contracts/dsh-host-contracts.spec.mjs` to validate host `.ts` modules directly against `vendor/dsh` `.d.ts` contracts, and verify zero clones/lint errors/debt.
+- [ ] 5.1 Flip `packages/bizsim-pack/tsconfig.host.json` to `allowJs: false`, retire `dsh-host-bridge.d.ts` + `tsconfig.host-bridge.json`, update `tests/contracts/dsh-host-contracts.spec.mjs` to validate host `.ts` modules directly against `vendor/dsh` `.d.ts` contracts, and verify zero clones/lint errors/debt.
 - [ ] 5.2 Complete independent review, run full verification (`pnpm build:pack`, `pnpm typecheck`, `pnpm lint`, `pnpm dup`, `pnpm check:baseline-guard`, `pnpm verify --strict-warnings`, `pnpm test:coverage`, `pnpm test:coverage:client`, `pnpm test:client:whole`, `pnpm test:bilingual`, `pnpm test:page`, `pnpm test:entry`, `pnpm test:mutants`), and perform two-step clean settlement.
 
 ## 6. Sighting
