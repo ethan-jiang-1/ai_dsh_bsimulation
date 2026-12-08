@@ -10,6 +10,16 @@ export const CONTRACT_FILE = 'docs/engineering/surfaces.md'
 export const REDIRECT_FILE = 'docs/reference/surface-redirects.md'
 
 const MIGRATED_CHECKS_MJS: readonly string[] = [
+  'checks/gates/baseline-guard.mjs',
+  'checks/gates/language-discipline.mjs',
+  'checks/gates/root.mjs',
+  'checks/gates/verify-plugin-entry-exports.mjs',
+  'checks/release/boot-page.mjs',
+  'checks/release/handoff.mjs',
+  'checks/release/single-writer.mjs',
+  'checks/release/tag-archive.mjs',
+  'checks/release/tag-artifact.mjs',
+  'checks/release/tag-manifest.mjs',
   'checks/gates/archive-status.mjs',
   'checks/gates/complexity.mjs',
   'checks/gates/dev-isolation.mjs',

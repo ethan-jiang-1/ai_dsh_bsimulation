@@ -36,6 +36,16 @@ source paths, which the link gate already exempts.
 | `probes/cdp/` | `probes/e2e/` |
 | `probes/session/preset-mount-probe.mjs` | `probes/e2e/dsh-page.mjs` (replaced; run `pnpm test:page:dsh`) |
 | `checks/gates/archive-status.mjs` | `checks/gates/archive-status.ts` |
+| `checks/gates/baseline-guard.mjs` | `checks/gates/baseline-guard.ts` |
+| `checks/gates/language-discipline.mjs` | `checks/gates/language-discipline.ts` |
+| `checks/gates/root.mjs` | `checks/gates/root.ts` |
+| `checks/gates/verify-plugin-entry-exports.mjs` | `checks/gates/verify-plugin-entry-exports.ts` |
+| `checks/release/boot-page.mjs` | `checks/release/boot-page.ts` |
+| `checks/release/handoff.mjs` | `checks/release/handoff.ts` |
+| `checks/release/single-writer.mjs` | `checks/release/single-writer.ts` |
+| `checks/release/tag-archive.mjs` | `checks/release/tag-archive.ts` |
+| `checks/release/tag-artifact.mjs` | `checks/release/tag-artifact.ts` |
+| `checks/release/tag-manifest.mjs` | `checks/release/tag-manifest.ts` |
 | `checks/gates/complexity.mjs` | `checks/gates/complexity.ts` |
 | `checks/gates/dev-isolation.mjs` | `checks/gates/dev-isolation.ts` |
 | `checks/gates/dev-parity.mjs` | `checks/gates/dev-parity.ts` |

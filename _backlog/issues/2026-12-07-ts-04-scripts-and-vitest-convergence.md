@@ -34,12 +34,9 @@ type: Task
 
 ## 当前情况
 
-- **截至 `2026-12-08 11:55` 实时进度（Phase 4A · Wave 4A-1/2/3 已提交，剩 4A-4 收口）**：
-  - **Phase 4A（`ts-04a-checks-and-contract-vitest-convergence`，进行中）**：
-    - **Wave 4A-1**：已提交 `68314a01`（`checks/` 61 `.mjs` -> 65 `.ts`，全量覆盖/门禁全绿）。
-    - **Wave 4A-2/4A-3**：`tests/checks/`（78）、`tests/contracts/`（57）、`tests/lib/host/`（10）共 144 份已迁 Vitest 4 `.ts`，`.mjs` 全部删除；`pnpm typecheck`、`pnpm lint` 0/0、`pnpm dup`、`baseline-guard`、`verify:fast` 27/27、`test:checks`（650 例）、`test:bilingual` 均绿；census 263 套件无丢失。
-    - **Wave 4A-4**：全量覆盖 + 独立审计 + 61/61 变异体 + 归档 `ts-04a` 待续。
-  - **Phase 4B（`ts-04b-tools-probes-and-legacy-tests-closure`，未开始）**：尚余 `tools/` 24、`probes/` 28、`snapshots/` 1 与 `tests/` 其余 140 份 `.mjs`；临时 `.mjs` 例外待 4B 清零。
+- **截至 `2026-12-08 12:45` 实时进度（Phase 4A 完成并归档，Phase 4B 待启动）**：
+  - **Phase 4A（`ts-04a-checks-and-contract-vitest-convergence`）**：已完成。`checks/` 65 `.ts`、`tests/checks/`(78) + `tests/contracts/`(57) + `tests/lib/host/`(10) 迁 Vitest 4 `.ts`；`pnpm test:coverage` 全绿（host 104 / client 43 文件）、61/61 变异体击杀、独立审计 PASS（无阻塞项）、`vendor/dsh` 与 `packages/bizsim-pack` 零改动、各基线零放松。
+  - **Phase 4B（`ts-04b-tools-probes-and-legacy-tests-closure`，未开始）**：尚余 `tools/` 24、`probes/` 28、`snapshots/` 1 与 `tests/` 其余 116 套件 `.mjs`；两项临时 `.mjs` 例外待 4B 清零。
 
 ## 未决问题
 
@@ -81,7 +78,7 @@ type: Task
 
 ## 验收标准
 
-- [ ] **AC1（4A · `checks/` 全量 `.ts` + 变异/红绿适配）**：`checks/` `57` 份脚本全部迁为 `.ts` 并以 `tsx` 稳定运行，`checks/mutants/` 与 `pnpm backlog:prove-red` 完整支持 Vitest，所有改名路径登记 `docs/reference/surface-redirects.md` 与 `checks/README.md`，`R-051` 单动词与 `surface` 门禁全绿。
+- [x] **AC1（4A · `checks/` 全量 `.ts` + 变异/红绿适配）**：`checks/` `57` 份脚本全部迁为 `.ts` 并以 `tsx` 稳定运行，`checks/mutants/` 与 `pnpm backlog:prove-red` 完整支持 Vitest，所有改名路径登记 `docs/reference/surface-redirects.md` 与 `checks/README.md`，`R-051` 单动词与 `surface` 门禁全绿。
 - [ ] **AC2（4B · `tools/` / `probes/` / `snapshots/` 全量 `.ts`）**：`tools/` `24`、`probes/` `28`、`snapshots/` `1` 全部迁为 `.ts` + `tsx`（仅保留 `.sh` 永久例外），长探针按职责拆清且全部路径在对应 `README.md` 与 `surface-redirects.md` 可解析。
 - [ ] **AC3（全仓测试收敛 Vitest 4 与旧跑器退场）**：`279` 份存量 `node:test` 测试全部迁入 Vitest 4 并退役双跑器，`47` 份子进程 e2e 在 `pool: 'forks'` 下稳定通过；车道互斥契约（`CHARTER.md` §11、`docs/engineering/testing.md`、`openspec/schemas/bizsim/schema.yaml`）、用例总计数与 `61/61` 变异击杀率全部守住。
 - [ ] **AC4（临时例外核销与永久闭集锁定）**：语言纪律守卫与 `<repo>/docs/engineering/code-discipline.md` 核销两项临时例外，**全仓锁死仅存 3 项永久闭集例外**（`packages/bizsim-pack/scripts/bsim/cli.mjs` 2 行壳、`packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`、`tools/dev/env.sh` 及既有 `.sh`），经负例测试验证越界 `.mjs` 必红。
@@ -99,4 +96,4 @@ type: Task
 
 ## 落地关联
 
-- change: `ts-04a-checks-and-contract-vitest-convergence` (in progress — Wave 4A-1 verified & committing; entering combined Wave 4A-2+4A-3)
+- change: `ts-04a-checks-and-contract-vitest-convergence` (archived 2026-12-08)
