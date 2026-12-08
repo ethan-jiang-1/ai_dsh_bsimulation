@@ -19,7 +19,7 @@
  * `message.source.replayState` included — must be byte-identical before and
  * after, or the tool exits non-zero without writing. `--check` only reports
  * whether the input already is a fixed point (the same rule
- * `tests/evidence/snapshot-manifests.spec.mjs` enforces on every committed
+ * `tests/evidence/snapshot-manifests.spec.ts` enforces on every committed
  * fixture).
  */
 import fs from 'node:fs'

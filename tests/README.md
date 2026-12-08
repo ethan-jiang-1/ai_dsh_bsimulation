@@ -70,15 +70,15 @@ set of files, not a mandate to read every test.
 |---|---|
 | run state, phases, decisions, settings | `lib/run/` |
 | gates and artifact shape | `lib/gates/` |
-| Basis, sources, scenarios, research | `lib/gates/sources.spec.mjs`, `lib/gates/scenario.spec.mjs`, `lib/method/calc.spec.mjs`, `lib/method/research.e2e.mjs`, `hitl/egress.spec.mjs` |
+| Basis, sources, scenarios, research | `lib/gates/sources.spec.mjs`, `lib/gates/scenario.spec.mjs`, `lib/method/calc.spec.mjs`, `lib/method/research.e2e.mjs`, `hitl/egress.spec.ts` |
 | case identity, portability, export | `lib/case/`, `cli/export.e2e.mjs` |
 | trace and session log | `lib/evidence/` |
-| recorded-turn baseline | `evidence/recorded-turn.spec.mjs` |
+| recorded-turn baseline | `evidence/recorded-turn.spec.ts` |
 | pack, publish, FINAL readiness | `lib/delivery/` |
 | cockpit | `lib/cockpit/`, `contracts/cockpit-*.spec.ts` |
 | bilingual UI / locale regression | `pnpm test:bilingual` (locale metadata vs dictionaries, tab/form copy, presets/reference, pack, init language) |
 | CLI surface and lifecycle | `cli/surface.e2e.mjs`, `cli/lifecycle.e2e.mjs`, `cli/runs.e2e.mjs` |
-| setup, doctor, clean | `cli/setup.e2e.mjs`, `cli/setup-data.e2e.mjs`, `installation/setup-doctor-boundaries.e2e.mjs` |
+| setup, doctor, clean | `cli/setup.e2e.mjs`, `cli/setup-data.e2e.mjs`, `installation/setup-doctor-boundaries.e2e.ts` |
 | policy tests (gates, tools, analyzers) | `tests/checks/**/*.test.ts`, grouped by family |
 | install and release artifact | `installation/` (install logic) and `entry/` (real tarball); the real install gate is `pack-install` |
 | docs / specs / traceability | `contracts/doc-*.spec.ts`, `contracts/spec-trace.spec.ts`, `contracts/module-surface.spec.ts` |

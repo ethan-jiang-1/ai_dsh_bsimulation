@@ -40,7 +40,7 @@ node "${DSH_PROFILE_DIR:-$DSH_HOME/profiles/bizsim}/node_modules/dsh-bizsim-pack
   (`normalizeWorkspaceText` in `tests/helpers/snapshot-replay.ts`), the same
   trade DSH makes for its session fixtures.
 
-`tests/evidence/snapshot-scenarios.e2e.mjs` replays this scenario and compares
-the whole tree; `tests/evidence/snapshot-manifests.spec.mjs` guards the fixture
+`tests/evidence/snapshot-scenarios.e2e.ts` replays this scenario and compares
+the whole tree; `tests/evidence/snapshot-manifests.spec.ts` guards the fixture
 shape. Refresh `workspace.expected/` only by re-running the harvest and
 reviewing the diff — never by hand.

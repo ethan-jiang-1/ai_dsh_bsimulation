@@ -47,7 +47,7 @@ tools are `{{tools}}`, the cwd is `{{cwd}}`, and identities are typed tokens
 (`{{session:N}}`, `{{rpc:N}}`, `{{message:N}}`). A reasoning signature inside
 `replayState` is replay script, not an identity, and is left as recorded.
 Project with `node tools/evidence/project-session.mjs` — never by hand — and
-let `tests/evidence/snapshot-manifests.spec.mjs` assert the idempotence on
+let `tests/evidence/snapshot-manifests.spec.ts` assert the idempotence on
 every fixture; that guard has an inline-prompt negative control.
 
 ## The request sidecar

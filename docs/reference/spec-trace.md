@@ -35,7 +35,7 @@ block instead of scanning the whole table.
 | artifacts/basis | The Basis digest covers the source ledger | `tests/lib/gates/sources.spec.mjs` :: a v2 digest ignores a readiness-only flip on a 7-column Sources table |
 | artifacts/basis | Basis constraints cite the H0 frame | `tests/lib/gates/frame-binding.spec.mjs` :: a constraint and a preference resolve to the H0 frame |
 | artifacts/basis | Captured research is a reference-only source until accepted | `tests/lib/method/research.e2e.mjs` :: captured research is reference-only until a human accepts it |
-| artifacts/basis | A restricted run fences the shell | `tests/hitl/egress.spec.mjs` :: a restricted run fences the shell to the case CLI |
+| artifacts/basis | A restricted run fences the shell | `tests/hitl/egress.spec.ts` :: a restricted run fences the shell to the case CLI |
 | artifacts/candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/gates/candidate-plan.e2e.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | artifacts/decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | artifacts/decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
@@ -153,7 +153,7 @@ block instead of scanning the whole table.
 | run/protocol | Phases advance only through bsim | `tests/cli/surface.e2e.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run/protocol | state.json has one atomic writer with bounded lock wait | `tests/lib/run/state.e2e.mjs` :: mutateState does not commit state.json when deriving CURRENT.md fails |
 | run/protocol | BP and Basis are frozen with source provenance and digest fail-closed | `tests/cli/adversarial-matrix.e2e.mjs` :: bsim digest refuses corrupt state.json and non-object sources.json |
-| run/protocol | Headless HITL answers are run-scoped and fail closed | `tests/hitl/hitl.spec.mjs` :: headless HITL fails closed when the answer file is absent |
+| run/protocol | Headless HITL answers are run-scoped and fail closed | `tests/hitl/hitl.spec.ts` :: headless HITL fails closed when the answer file is absent |
 | run/protocol | Decisions carry provenance, unique ids, and machine-first ordering | `tests/lib/run/human-control.e2e.mjs` :: a note cannot shadow the recorded basis_digest |
 | run/protocol | H2 disposition is recorded at the review route | `tests/lib/run/h2-no-candidate.e2e.mjs` :: a no-candidate finalize H2 accepts all four dispositions |
 | run/protocol | H0 writes a confirmed frame and verbatim question | `tests/cli/lifecycle.e2e.mjs` :: a structural single-line question is refused or read back verbatim after H0 confirm |

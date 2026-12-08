@@ -553,7 +553,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/scripts/bsim/commands/doctor.ts',
     from: '  const hasPack = bundles.includes(\'dsh-bizsim-pack\')',
     to: '  const hasPack = true',
-    suite: 'tests/installation/setup-doctor-boundaries.e2e.mjs',
+    suite: 'tests/installation/setup-doctor-boundaries.e2e.ts',
   },
   {
     id: 'M55',

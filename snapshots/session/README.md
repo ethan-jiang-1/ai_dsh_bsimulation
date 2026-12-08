@@ -14,7 +14,7 @@ input and live under `tests/fixtures/session/` (`lead-l1.v4.jsonl`).
 [`lead-bsim-init/`](lead-bsim-init/README.md) is `recording: authored`: one Lead
 turn that calls `bash` to run the real `bsim init`, with the whole landed tree
 committed as `workspace.expected/`. It borrows `lead-short`'s request sidecars
-(same preset) and is replayed by `tests/evidence/snapshot-scenarios.e2e.mjs`,
+(same preset) and is replayed by `tests/evidence/snapshot-scenarios.e2e.ts`,
 which iterates every scenario directory that carries a `snapshot.yml`.
 
 ## lead-short — the recorded-turn baseline
@@ -23,8 +23,8 @@ which iterates every scenario directory that carries a `snapshot.yml`.
 2026-11-13 from the Web profile and projected to a normalization fixed point:
 `{{system}}`/`{{tools}}` tokens, typed identities, no telemetry events. Its
 title page carries the provenance, the replay recipe, and the refresh rules;
-`tests/evidence/recorded-turn.spec.mjs` pins the fixture shape and
-`tests/evidence/snapshot-manifests.spec.mjs` asserts the fixed point.
+`tests/evidence/recorded-turn.spec.ts` pins the fixture shape and
+`tests/evidence/snapshot-manifests.spec.ts` asserts the fixed point.
 
 `lead-short/snapshot.yml` declares the scenario for DSH's closed manifest parser
 (profile `web`, `recording: live`, header class `lead` as the pin owner).
@@ -39,7 +39,7 @@ out of the pin.
 Refresh the sidecars from today's assembly — never hand-edit them:
 
 ```sh
-BSIM_SNAPSHOT_REFRESH=1 node --import ./checks/test/preload.ts --test tests/evidence/recorded-turn-replay.e2e.mjs
+BSIM_SNAPSHOT_REFRESH=1 node --import ./checks/test/preload.ts --test tests/evidence/recorded-turn-replay.e2e.ts
 ```
 
 The mode writes all three sidecars and prints their paths; review the diff

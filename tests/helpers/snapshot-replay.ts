@@ -90,7 +90,7 @@ export interface ReplayResult {
   cwd: string | undefined
   events: SessionEvent[]
   initialWorkspace: unknown
-  latestLogs: unknown
+  latestLogs: unknown[]
   logPath: string
   logText: string
   persistedVersion: unknown

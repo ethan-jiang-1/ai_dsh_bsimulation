@@ -57,7 +57,7 @@ type: Task
    - 同步更新 `packages/bizsim-pack/package.json`（`main`/`exports`/`types`/`files`、`R-003` 零三方 runtime 依赖不变）、`checks/gates/pack.ts`、`checks/release/artifact.ts`、`src/lib/pack-id.ts`（`SURFACE` / `BEHAVIOR_SURFACE` 切到 `lib/` 与 `scripts/`）、`tools/release/export-dist.ts`，以及 `openspec/specs/platform/distribution/spec.md` 与 `openspec/specs/platform/host-boundary/spec.md` 增量。
 3. **上线 `verify-node-next-types` 与 `verify-export-jsdoc` + 隔离安装真入口验包**：
    - 在 `checks/gates/` 注册 `verify-node-next-types.ts`（外部 `NodeNext` 项目消费 `<pack>/lib/types/` `.d.ts`）与 `verify-export-jsdoc.ts`（严格按 `vendor/dsh` `restrictedPackages` 语义：未暴露 `./src/*` 时只验 `manifest.exports` 公开导出并豁免 `name`/`inject`/`Config`/`apply`/`reusable`），各自配先红后绿 `.test.ts` 负例单测；
-   - 用**纯裸 `node`（禁用 `tsx`）**跑通隔离 `dsh plugin add` 烟测（`pack-install` 门禁 + `tests/entry/pack-install.entry.mjs`）、`pnpm verify --strict-warnings`、`pnpm test:coverage`、`pnpm test:mutants`、`pnpm test:client:whole`、`pnpm test:page` 与两步干净结算。
+   - 用**纯裸 `node`（禁用 `tsx`）**跑通隔离 `dsh plugin add` 烟测（`pack-install` 门禁 + `tests/entry/pack-install.entry.ts`）、`pnpm verify --strict-warnings`、`pnpm test:coverage`、`pnpm test:mutants`、`pnpm test:client:whole`、`pnpm test:page` 与两步干净结算。
 
 ### 第二阶段 · Change 2：`ts-03a-pack-host-lib-and-cli-core`（`2/2`，`class: contract`，剩余 99 模块全迁 TS 与克隆清债）
 
@@ -105,6 +105,6 @@ type: Task
 - AC2: `packages/bizsim-pack/src/index.ts` + `checks/gates/verify-plugin-entry-exports.ts` + `checks/gates/static-shapes.ts` + `pnpm verify --strict-warnings`
 - AC3: `packages/bizsim-pack/src/` + `packages/bizsim-pack/scripts/bsim/` + `pnpm lint && pnpm dup` + `checks/gates/complexity.ts`
 - AC4: `packages/bizsim-pack/scripts/bsim/cli.mjs` + `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` + `checks/gates/static-shapes.ts`
-- AC5: `.gitignore` + `checks/gates/hygiene.ts` + `checks/release/artifact.ts` + `tests/entry/pack-install.entry.mjs` + `pnpm test:entry`
+- AC5: `.gitignore` + `checks/gates/hygiene.ts` + `checks/release/artifact.ts` + `tests/entry/pack-install.entry.ts` + `pnpm test:entry`
 - AC6: `checks/gates/verify-node-next-types.ts` + `checks/gates/verify-export-jsdoc.ts` + `pnpm verify --strict-warnings`
 - AC7: `checks/quality/coverage-baseline.json` + `checks/mutants/baseline.json` + `checks/release/artifact-manifest.json` + `pnpm test:coverage && pnpm test:client:whole && pnpm test:bilingual && pnpm test:page && pnpm test:mutants && pnpm export-dist`

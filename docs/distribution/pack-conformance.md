@@ -162,14 +162,14 @@ implementation-level ones are:
 | Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.mjs`; installed artifact: `checks/release/profile-smoke.ts` + `tag-smoke.ts` |
 | Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.spec.mjs` |
 | Effective preset = last seat selection | `tests/lib/evidence/replay.spec.mjs`, `tests/lib/evidence/trace.spec.mjs` |
-| Restricted run fences the shell to the run CLI | `tests/hitl/egress.spec.mjs` |
+| Restricted run fences the shell to the run CLI | `tests/hitl/egress.spec.ts` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.e2e.mjs` |
 | host effective directory | `tests/lib/host/host-directory.spec.ts` |
-| Home/data/doctor boundaries | `tests/installation/home-resolution.spec.mjs`, `setup-doctor-boundaries.e2e.mjs` |
-| Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.ts` shared smoke + `tests/installation/setup-doctor-boundaries.e2e.mjs` |
-| Workspace/run resolver/session containment | `tests/installation/case-boundaries.e2e.mjs` |
+| Home/data/doctor boundaries | `tests/installation/home-resolution.spec.ts`, `setup-doctor-boundaries.e2e.mjs` |
+| Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.ts` shared smoke + `tests/installation/setup-doctor-boundaries.e2e.ts` |
+| Workspace/run resolver/session containment | `tests/installation/case-boundaries.e2e.ts` |
 | Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.mjs` + `tests/contracts/doc-contract.spec.ts` |
-| Setup record per profile | `tests/cli/setup-data.e2e.mjs` + `tests/installation/setup-doctor-boundaries.e2e.mjs` |
+| Setup record per profile | `tests/cli/setup-data.e2e.mjs` + `tests/installation/setup-doctor-boundaries.e2e.ts` |
 | Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/evidence/present-receipt.spec.mjs`, `tests/lib/host/host-receipt.spec.ts`, `tests/lib/delivery/publish.spec.mjs` |
 | BP provenance note (basename, digest, no machine path) | `tests/lib/run/bp-source.spec.mjs` |
 | Schema compatibility / accept / migrate | `tests/lib/case/compat.e2e.mjs`, `tests/lib/case/pack-id.spec.mjs`, `tests/lib/gates/agent-pack.e2e.mjs` |

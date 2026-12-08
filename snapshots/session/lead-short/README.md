@@ -42,7 +42,7 @@ was exported; the same `lead-turn-probe` returned `BIZSIM-LEAD-RECORD-OK` from
 the recorded stream. That is the keyless proof, not a static read.
 
 Since 2026-11-21 the keyless replay is automated and re-runnable:
-`tests/evidence/recorded-turn-replay.e2e.mjs` boots the vendored DSH source CLI
+`tests/evidence/recorded-turn-replay.e2e.ts` boots the vendored DSH source CLI
 on a fresh temp home, installs the live pack, mounts `@deepseek-ai/dsh-llm-replay`
 over this fixture, drives one turn over the Web RPC, and asserts the regenerated
 lead surface and the recorded answer. It uses the vendored source CLI — the npm
@@ -67,8 +67,8 @@ that `llm-replay` expands and the reasoning signature in
 `message.source.replayState` are byte-identical to the recording — is never
 rewritten; the projection tool refuses to write otherwise.
 
-`tests/evidence/recorded-turn.spec.mjs` pins this shape;
-`tests/evidence/snapshot-manifests.spec.mjs` asserts the fixture is a fixed
+`tests/evidence/recorded-turn.spec.ts` pins this shape;
+`tests/evidence/snapshot-manifests.spec.ts` asserts the fixture is a fixed
 point (`scrub(x) === x` and `redact([x])[0] === x`) with an inline-prompt
 negative control.
 
