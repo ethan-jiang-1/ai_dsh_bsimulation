@@ -16,6 +16,7 @@ Not every script in `probes/e2e/` is a gate. Only `dom-replay.ts` blocks CI; eve
 | `cockpit-shot.ts` | **On-demand screenshot probe** | `tsx probes/e2e/cockpit-shot.ts …` | Built Web client + Chrome | Captures guide screenshots per cockpit view |
 | `session.ts` | **On-demand live-turn probe** | `tsx probes/e2e/session.ts …` | Built Web client + Chrome + model | Sends one real model turn and joins UI text to the session log |
 | `cdp-harness.ts`, `preflight.ts`, `report.ts` | Shared helpers | imported by probes | — | Reusable isolated-DSH + Chrome exploratory CDP driver (`openExploratorySession`, atomic `--remote-debugging-port=0`, `status >= 400` capture, 4-in-1 oracle), prerequisite checks, and dated JSON report writer |
+| `dom-replay-geometry.ts` | Pure geometry evaluators | imported by `dom-replay.ts`, `cdp-harness.ts`, `tests/checks/e2e/` | — | Rectangle-in, verdict-out checks (dock alignment, popover bounds, error visibility, interactive nesting, composer/doc-actions geometry); no Chrome, DOM, or filesystem, so the policy tests prove red on injected fixtures without launching a browser |
 | `shared.ts` | Shared plumbing | imported by probes | — | CLI flag readers, JSON readers, child-process groups, token/CDP discovery, Cookie exchange, and the CDP WebSocket session every page driver reuses |
 | `ws.d.ts` | Ambient types | `tsconfig.scripts.json` | — | Minimal `declare module 'ws'` surface for the CDP sockets (the workspace has `ws` but no `@types/ws`) |
 

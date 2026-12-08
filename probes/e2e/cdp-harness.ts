@@ -17,7 +17,7 @@ import { formatScalar, repoRoot } from '../../checks/gates/lib.ts'
 import { resolveInstalledDshBin } from '../../checks/release/smoke-run.ts'
 import { assertIsolatedHome } from '../../tools/dev/lib/dev-instance.ts'
 import { redactIncidentText, redactIncidentValue } from '../analyze/dev-incident.ts'
-import { evaluateDockAlignment, evaluatePopoverBounds } from './dom-replay.ts'
+import { evaluateDockAlignment, evaluatePopoverBounds } from './dom-replay-geometry.ts'
 import { fetchInspectorSnapshot } from './inspector-dump.ts'
 import { connectPage, parseSetCookies, readNumber, readRecord, sleep, stopGroup, type CdpPage } from './shared.ts'
 
