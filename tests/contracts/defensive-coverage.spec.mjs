@@ -326,25 +326,32 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
   }
 
   // init.ts cleans staging directory on failure inside inbox copy
-  const badInboxWs = path.join(root, 'ws-init-rollback');
-  const badInboxDir = path.join(badInboxWs, 'runs/_inbox-broken');
-  write(badInboxWs, 'runs/_inbox-broken/BP.md', '# Broken BP\n');
-  write(badInboxWs, 'runs/_inbox-broken/manifest.json', JSON.stringify({ schema: 1 }));
-  fs.mkdirSync(path.join(badInboxDir, 'extracted'), { recursive: true });
-  fs.symlinkSync(BP, path.join(badInboxDir, 'extracted/escape.md'));
-  assert.throws(
-    () => initRun({
-      runDir: path.join(badInboxWs, 'runs/case-rollback'),
-      inboxDir: badInboxDir,
-      runType: 'quick_review',
-      question: 'Does init rollback clean staging?',
-    }),
-    /symlink/i,
-  );
-  assert.equal(
-    fs.readdirSync(path.join(badInboxWs, 'runs')).some((name) => name.startsWith('.case-rollback.init-')),
-    false,
-  );
+  if (nonRoot) {
+    const badInboxWs = path.join(root, 'ws-init-rollback');
+    const badInboxDir = path.join(badInboxWs, 'runs/_inbox-broken');
+    write(badInboxWs, 'runs/_inbox-broken/BP.md', '# Broken BP\n');
+    write(badInboxWs, 'runs/_inbox-broken/manifest.json', JSON.stringify({ schema: 1 }));
+    const blockedExtracted = write(badInboxWs, 'runs/_inbox-broken/extracted/secret.md', 'secret\n');
+    fs.chmodSync(blockedExtracted, 0o000);
+    try {
+      assert.throws(
+        () => initRun({
+          runDir: path.join(badInboxWs, 'runs/case-rollback'),
+          inboxDir: badInboxDir,
+          runType: 'quick_review',
+          question: 'Does init rollback clean staging?',
+        }),
+        /EACCES|EPERM/,
+      );
+      assert.equal(
+        fs.readdirSync(path.join(badInboxWs, 'runs')).some((name) => name.startsWith('.case-rollback.init-')),
+        false,
+      );
+      assert.equal(fs.existsSync(path.join(badInboxWs, 'runs/case-rollback')), false);
+    } finally {
+      fs.chmodSync(blockedExtracted, 0o600);
+    }
+  }
 
   // run-settings.ts
   assert.throws(() => validateRunSettingsInput({ v: 2 }), /unsupported settings version/);
