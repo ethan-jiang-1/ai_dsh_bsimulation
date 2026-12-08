@@ -89,7 +89,7 @@ Run:
 pnpm test            # every lane, one process; works from any cwd
 pnpm test:spec       # the cheap lane (milliseconds per file)
 pnpm test:e2e        # the suites that spawn the product
-pnpm test:bilingual  # fast zh/en regression: dictionaries, tab/form copy, presets, pack (~3s)
+pnpm test:bilingual  # fast zh/en regression: dictionaries, tab/form copy, presets, pack, case creation
 pnpm test:coverage   # same suite; total branch floor and per-file ledger in checks/quality/coverage-baseline.json
 ```
 
