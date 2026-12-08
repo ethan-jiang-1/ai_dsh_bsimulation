@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../../checks/gates/lib.mjs';
+import { repoRoot } from '../../checks/gates/lib.ts';
 
 const MARKET = {
   title: { en: 'BizSim DSH plugins', zh: 'BizSim DSH 插件' },

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pruneReports } from '../../../checks/gates/lib.mjs';
+import { pruneReports } from '../../../checks/gates/lib.ts';
 import { tempDir } from '../../helpers/paths.mjs';
 
 function report(dir, name, ok, ageMs) {

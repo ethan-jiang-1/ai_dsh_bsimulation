@@ -90,7 +90,7 @@ the platform default as one branch among several.
 
 ## Enforcement
 
-`pnpm verify` runs `checks/gates/hygiene.mjs`, which rejects:
+`pnpm verify` runs `checks/gates/hygiene.ts`, which rejects:
 
 - tracked files under local runtime paths (`runtime/`, `runs/`, `.dsh/`,
   `.agents/`, `.pi/`, `node_modules/`, caches);
@@ -140,7 +140,7 @@ browser profiles and caches to `runtime/cache/`, non-default workspaces to
 | `gui.state` | `session` | `tools/dev/gui.sh`, `probes/e2e/journey.mjs` | Recorded dev GUI PID/URL; never auto-delete while GUI runs |
 | `gui.log` | `rolling` | `tools/dev/gui.sh` | Dev GUI stdout/stderr log; protected while GUI PID is live |
 | `workspaces/` | `workspace` | `tools/dev/acceptance-setup.mjs`, `probes/e2e/journey.mjs`, `probes/e2e/decision-signedin.mjs` | Non-default workspaces and local fixtures (`acceptance/`, `e2e-operator/`, `e2e-fixtures/`, `page-decision/`); manual delete only |
-| `reports/` | `rolling` | `checks/verify/verify.mjs`, `checks/test/run.mjs`, `checks/mutants/run.mjs`, `tools/evidence/surface.mjs` | Keep failed verify reports + latest 10 successful ones (`pruneReports`) |
+| `reports/` | `rolling` | `checks/verify/verify.ts`, `checks/test/run.ts`, `checks/mutants/run.ts`, `tools/evidence/surface.mjs` | Keep failed verify reports + latest 10 successful ones (`pruneReports`) |
 | `logs/` | `rolling` | `tools/dev/run-silent.sh` | Keep recent 7 days (up to 40 newest logs); older logs are safe to prune |
 | `e2e/` | `evidence` | `probes/e2e/*` | Screenshots and JSON reports only (never Chrome profiles); prune uncited runs manually |
 | `evals/` | `evidence` | `probes/eval/run.mjs` | Local L3.5 eval reports; prune older unreferenced runs |

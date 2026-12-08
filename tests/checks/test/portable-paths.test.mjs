@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isSuiteFile } from '../../../checks/test/lanes.mjs';
+import { isSuiteFile } from '../../../checks/test/lanes.ts';
 
 const root = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const URL_PATHNAME_AFTER_IMPORT_META = new RegExp('new URL\\([^)]*import\\.meta\\.url[^)]*\\)\\.pathname');

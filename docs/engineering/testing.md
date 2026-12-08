@@ -28,11 +28,11 @@ template project it into the landing contract, and
 `tests/checks/test/lane-ssot.test.mjs` fails if the three disagree.
 
 The assembled surface is recorded from a clean tarball install
-(`node checks/release/profile-smoke.mjs --record-surface`) and checked by the
+(`tsx checks/release/profile-smoke.ts --record-surface`) and checked by the
 `pack-install` gate; its diff is reviewed, never auto-accepted. A recorded
 replay turn needs a signed-in model and is carried by `recorded-turn-baseline`.
 
-`pnpm test` runs every lane. The runner (`checks/test/run.mjs`) is the only
+`pnpm test` runs every lane. The runner (`checks/test/run.ts`) is the only
 entry: it discovers the tree, assigns each suite to exactly one lane, and refuses
 an orphan, a lane with no owner, or a spec suite that spawns. Rename the
 file — do not silence the runner. An empty lane is a visible state and must name
@@ -148,7 +148,7 @@ Live E2E exploration (isolated dev GUI + real Chrome + real cases, driven via `p
    - **Host / model / hook / trace / recovery seams:** mock only the expensive outer boundary (LLM stream/network via `vendor/dsh` `dsh-llm-replay` with `childFiles`+`paceMs` multi-role routing in `tests/evidence/subagent-replay.e2e.mjs`, `overrideFile` `hang`+`readyFile` barriers, `dsh-llm-mock-server` HTTP/SSE fault recovery + `summarizeSessionLog`/`diagnoseRun` closure in `tests/evidence/llm-fault-recovery.e2e.mjs`, `dsh-tool-testkit`, or `dsh-agent-loop-testkit` with KV-cache prefix extension and dual-order `shutdown-drain`), pin live Host TypeScript modules directly against real `vendor/dsh` `.d.ts` contracts via `tests/contracts/dsh-host-contracts.spec.mjs`, and lock model-visible preset tool sets via `tests/contracts/tool-parity.spec.mjs`.
    - **Boundary stays intact:** `vendor/dsh` remains strictly read-only, and shipped `packages/bizsim-pack/` code never imports `vendor/dsh` (`host-boundary` gate).
 3. **Browser determinism tripwires (DSH Web E2E discipline):** the thin real-browser checks that remain (`dom-replay.mjs`, `dsh-page.mjs`, exploratory probes) MUST fail on any uncaught `pageerror`, `web boot: warning` console diagnostic, or client SSE disconnect/gap-repair console warning (so auto-reconnect never masks a broken wire); forbid `networkidle` (SSE streams stay open) and bare `sleep()` waits — synchronize on observable DOM/network state or host `whenIdle()`; anchor interactions on ARIA roles, `data-*`, and visible text paired with authoritative host/disk state.
-4. **Verify the world and kill a mutant:** UI toast/screenshot text never proves a write succeeded — assert the real file (`state.json`, `_run-settings.json`, session log). Every new high-value defense proves red→green via `prove-red` or a mutant in `checks/mutants/run.mjs`.
+4. **Verify the world and kill a mutant:** UI toast/screenshot text never proves a write succeeded — assert the real file (`state.json`, `_run-settings.json`, session log). Every new high-value defense proves red→green via `prove-red` or a mutant in `checks/mutants/run.ts`.
 5. **Eliminate repeated-spawn fixture tax:** `.e2e.mjs` tests CLI entry contracts only. When multiple cases need the same CLI-prepared phase, clone one real-CLI template per process (`reviewedViaCli`) instead of spawning 6 child processes per test case.
 
 ## Class graduation and the exploratory exit
@@ -163,11 +163,11 @@ Exploration ends at the class boundary, not at a card count or a timebox: when
 the same mechanism has already yielded a sibling in the same class, stop probing,
 name the copy/obligation, and open one carrier (issue → OpenSpec change) that
 removes it. The closeout is the archived change plus its wiring mutant in
-`checks/mutants/run.mjs`; no new standing ledger or gate is added.
+`checks/mutants/run.ts`; no new standing ledger or gate is added.
 
 ## Kill-rate baseline
 
-`pnpm test:mutants` injects the canonical defect corpus registered in `checks/mutants/run.mjs` (`pnpm test:mutants --list`, tracked in `checks/mutants/baseline.json` — covering grammar fence-blindness, header/table shape, path/symlink containment, transactional rollback, CLI flag coercion, shipped surface globs, and comment-marker escapes), runs the narrowest gate/CLI suite
+`pnpm test:mutants` injects the canonical defect corpus registered in `checks/mutants/run.ts` (`pnpm test:mutants --list`, tracked in `checks/mutants/baseline.json` — covering grammar fence-blindness, header/table shape, path/symlink containment, transactional rollback, CLI flag coercion, shipped surface globs, and comment-marker escapes), runs the narrowest gate/CLI suite
 that should notice each, and restores the file with `git checkout`. It refuses a
 dirty tree and runs at pre-push, CI (`keyless`), and `release:smoke`, not on every commit.
 
@@ -196,8 +196,8 @@ and a ratio gate would invite splitting tests to fit a number.
 ## Defect escape attribution, baseline guard, and anti-flake rules
 
 - **Defect escape attribution (`show`):** run `pnpm probe:escape-rate` (`--days`, `--json`) to inspect archived and live bug attribution (`## 本该红的检查`, `- 永久回归:`, escaped barriers, and lane share) instead of quoting static backlog counts or investing tests by gut feel.
-- **Baseline anti-relaxation guard:** `checks/quality/baseline-guard.mjs` (`pnpm check:baseline-guard -- --base <ref>`) and the registered `baseline-guard` gate in `pnpm verify` guard `coverage-baseline.json`, `suite-census.json`, `mutants/baseline.json`, and `complexity-budget.json` against silent loosening (lowered branch floors, raised uncovered limits, net test deletions, mutant count drops/survivors, or raised complexity debt). Any deliberate relaxation requires independent review.
-- **Non-empty test execution:** `checks/test/run.mjs` asserts `executedTests > 0` on every non-empty run; an empty suite file or unmatched `--test-name-pattern` exits non-zero even if `node --test` reports zero failures.
+- **Baseline anti-relaxation guard:** `checks/quality/baseline-guard.ts` (`pnpm check:baseline-guard -- --base <ref>`) and the registered `baseline-guard` gate in `pnpm verify` guard `coverage-baseline.json`, `suite-census.json`, `mutants/baseline.json`, and `complexity-budget.json` against silent loosening (lowered branch floors, raised uncovered limits, net test deletions, mutant count drops/survivors, or raised complexity debt). Any deliberate relaxation requires independent review.
+- **Non-empty test execution:** `checks/test/run.ts` asserts `executedTests > 0` on every non-empty run; an empty suite file or unmatched `--test-name-pattern` exits non-zero even if `node --test` reports zero failures.
 - **Probe evidence independence & honest closeout:** Any probe cited as evidence MUST carry a committed `known-bad` fixture proving the probe itself fails on the defect class (a probe written inside a fix cannot serve as that fix's sole end-to-end proof). Delivery Records write `未执行的检查: none` only when every required full suite actually ran; otherwise they name each unrun required suite explicitly.
 - **Anti-flake iron law:** never hide flakiness with bare `sleep()` delays, blind retry loops, loosened assertions, or blanket serialization. Synchronize on observable DOM, filesystem, or host `whenIdle()` state and fix the race or deterministic boundary.
 

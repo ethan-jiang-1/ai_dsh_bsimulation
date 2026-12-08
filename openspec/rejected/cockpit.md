@@ -4,7 +4,7 @@
 
 Rejected Web UI, client-plugin, host-projection, and browser-bundling designs
 for the `cockpit` domain (`cockpit/projection`, `cockpit/ui`). Enforced by
-`checks/gates/rejected.mjs`.
+`checks/gates/rejected.ts`.
 
 ## Active
 

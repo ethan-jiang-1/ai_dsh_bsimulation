@@ -17,9 +17,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { repoRoot } from '../../checks/gates/lib.mjs';
-import { packDriftedPastCommit } from '../../checks/release/artifact-manifest.mjs';
-import { handoffReport } from '../../checks/release/handoff.mjs';
+import { repoRoot } from '../../checks/gates/lib.ts';
+import { packDriftedPastCommit } from '../../checks/release/artifact-manifest.ts';
+import { handoffReport } from '../../checks/release/handoff.ts';
 
 const root = repoRoot();
 const json = process.argv.slice(2).includes('--json');

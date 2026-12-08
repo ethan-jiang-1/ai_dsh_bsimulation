@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
-import { repoRoot } from '../../checks/gates/lib.mjs';
+import { repoRoot } from '../../checks/gates/lib.ts';
 import { parseGuiState } from '../../tools/dev/lib/dev-instance.mjs';
 import { redactIncidentText, redactIncidentValue } from '../analyze/dev-incident.mjs';
 

@@ -21,7 +21,7 @@ import {
   skipSpecsRuntimeErrors,
   specPollutionFindings,
   testTitles,
-} from '../../../checks/gates/openspec.mjs';
+} from '../../../checks/gates/openspec.ts';
 import { execFileSync } from 'node:child_process';
 import { tempRoot, write } from '../../helpers/paths.mjs';
 
@@ -1265,7 +1265,7 @@ test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at
   ].join('\n'));
   write(
     root,
-    'checks/mutants/run.mjs',
+    'checks/mutants/run.ts',
     `export const MUTANTS = [\n  { suite: "./tests/lib/method/document.spec.mjs", id: "M1" },\n  { id: 'M2', suite: 'tests/lib/gates/artifact-gates.spec.mjs' },\n];\n`,
   );
   const errors = seamProofErrors(root);
@@ -1280,7 +1280,7 @@ test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at
     '| run-gates | The artifact grammar is one contract | `tests/lib/gates/artifact-gates.spec.mjs` :: grammar rules |',
     '| run-gates | The calculator has a public door | `tests/cli/calc.e2e.mjs` :: calc is registered |',
   ].join('\n'));
-  write(root, 'checks/mutants/run.mjs', `export const MUTANTS = [\n  { id: 'M1', suite: 'tests/lib/gates/artifact-gates.spec.mjs' },\n];\n`);
+  write(root, 'checks/mutants/run.ts', `export const MUTANTS = [\n  { id: 'M1', suite: 'tests/lib/gates/artifact-gates.spec.mjs' },\n];\n`);
   assert.deepEqual(seamProofErrors(root), []);
 
   // A composite proof hides a second suite after the first; every path counts.

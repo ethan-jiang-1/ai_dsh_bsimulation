@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../../checks/gates/lib.mjs';
+import { repoRoot } from '../../checks/gates/lib.ts';
 import { permanentRegression, readCard, redGreenEvidence } from './card.mjs';
 
 function run(command, args, cwd) {
@@ -74,7 +74,7 @@ export function selectRunner(root, file, title) {
     return {
       kind: 'node-test',
       command: process.execPath,
-      args: ['--import', './checks/test/preload.mjs', '--test', '--test-name-pattern', pattern, normalized],
+      args: ['--import', './checks/test/preload.ts', '--test', '--test-name-pattern', pattern, normalized],
       needsVendorSymlink: false,
     };
   }

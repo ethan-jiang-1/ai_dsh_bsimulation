@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLOW, MAX_PACK_LINT_ALLOW, checkDocumentOnly, scannedFiles, violationsIn } from '../../../checks/gates/document-only.mjs';
+import { ALLOW, MAX_PACK_LINT_ALLOW, checkDocumentOnly, scannedFiles, violationsIn } from '../../../checks/gates/document-only.ts';
 import { ROOT } from '../../helpers/run.mjs';
 
 test('a table-row scan in any src/lib module is named, including Probe P4 pipe regexes', () => {

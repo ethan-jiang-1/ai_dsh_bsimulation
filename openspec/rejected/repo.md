@@ -5,7 +5,7 @@
 Rejected repository-governance, OpenSpec control-plane, testing-lane, and
 maintenance-surface designs for the `repo` governance domain (rules excluded
 from `openspec/specs/` by controlled rebaseline). Enforced by
-`checks/gates/rejected.mjs`.
+`checks/gates/rejected.ts`.
 
 ## Active
 
@@ -13,7 +13,7 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 - **Seam**: `gate`
 - **Rejected**: Turning on `--strictNullChecks` globally across all 110+ product files in one noisy commit, or letting `tsc --checkJs` replace runtime validators as the behavioral authority.
 - **Why**: Big-bang strictness generates huge churn mixing behavioral risk with type annotations, while TypeScript static types cannot validate untrusted runtime files/JSON/Markdown on disk.
-- **Instead**: Ratchet `--strictNullChecks` over the core host/CLI/lib/client floor (`STRICT_FILES` in `checks/gates/static-shapes.mjs`) while runtime gates/validators remain authoritative.
+- **Instead**: Ratchet `--strictNullChecks` over the core host/CLI/lib/client floor (`STRICT_FILES` in `checks/gates/static-shapes.ts`) while runtime gates/validators remain authoritative.
 - **Reopen when**: Remaining product modules shrink enough to join `STRICT_FILES` incrementally without churn.
 - **Origin**: `2026-11-04-static-shape-gate`, `2026-11-23-strict-null-brand-ratchet` (Legacy: D103, D110)
 
@@ -53,13 +53,13 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 - **Seam**: `governance`
 - **Rejected**: Keeping mixed judge/show/operate scripts inside `checks/` (such as audit probes, backlog/openspec scaffolders, or release writers), or skipping `docs/reference/surface-redirects.md` / `RETIRED_PREFIXES` when retiring a maintenance path.
 - **Why**: Readers and hooks cannot tell which command blocks CI (`judge`), which only shows evidence (`show`), and which mutates state (`operate`), leading to accidental side effects and broken archive pointers.
-- **Instead**: Enforce one verb per maintenance root (`checks/`=judge, `probes/`=show, `tools/`=operate), keep root README first-screen holds/refuses declarations synchronized via `checks/gates/surface.mjs`, and record every retired maintenance path in `surface-redirects.md`.
+- **Instead**: Enforce one verb per maintenance root (`checks/`=judge, `probes/`=show, `tools/`=operate), keep root README first-screen holds/refuses declarations synchronized via `checks/gates/surface.ts`, and record every retired maintenance path in `surface-redirects.md`.
 - **Reopen when**: never: maintenance-surface contract (`CHARTER.md` §13, `docs/engineering/surfaces.md`).
 - **Origin**: `2026-11-17-redirect-identity`, `docs/engineering/surfaces.md` (Legacy: D140, D141, D142, D143)
 
 ### <a id="r-052"></a>R-052 — Proving public `run-gates` contracts with internal helper suites or skipping tests silently
 - **Seam**: `testing | gate`
-- **Rejected**: Pointing `docs/reference/spec-trace.md` `run-gates` rows or `checks/mutants/run.mjs` suites at internal helper suites instead of public `runGate`/CLI seams; overlapping test suffixes (`.proc.test.mjs`, spawning subprocesses inside `.spec.mjs`); or letting `0`-test runs or skipped cases pass green.
+- **Rejected**: Pointing `docs/reference/spec-trace.md` `run-gates` rows or `checks/mutants/run.ts` suites at internal helper suites instead of public `runGate`/CLI seams; overlapping test suffixes (`.proc.test.mjs`, spawning subprocesses inside `.spec.mjs`); or letting `0`-test runs or skipped cases pass green.
 - **Why**: Internal helper tests stay green even when public CLI/gate wiring breaks; overlapping suffixes misclassify slow subprocess tests into fast unit lanes; silent skips mask dead suites.
 - **Instead**: Enforce non-overlapping lane suffixes (`.spec.mjs` in-process, `.e2e.mjs` subprocess, `.entry.mjs` real entry, `tests/checks/**/*.test.mjs` policy tests), `executed_tests > 0`, skip-is-red, and public-seam proof checks (`seamProofErrors`).
 - **Reopen when**: never: proof-seam and lane-grammar invariant (`CHARTER.md` §4, §11, `docs/engineering/testing.md`).
@@ -101,13 +101,13 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 - **Seam**: `testing | governance`
 - **Rejected**: Hardcoding lists of CLI verbs or gates inside adversarial chaos tests instead of auto-enumerating `COMMANDS`/`GATES`, or allowing arbitrary nested subdirectories / single-file asset folders under `_backlog/research/<thread>/`.
 - **Why**: Hardcoded test arrays silently miss newly added verbs and gates; unbounded research folder hierarchies degrade into an ungoverned `notes/` sprawl.
-- **Instead**: Auto-enumerate `COMMANDS`/`GATES` in adversarial suites and close `_backlog/research/<thread>/` at one optional level (`candidates/`, `diagrams/`, `ux/` with >= 2 asset files), enforced by `checks/gates/research.mjs`.
-- **Reopen when**: A deliberate research-shelf schema change adds a new named group in `checks/gates/research.mjs` and `_backlog/research/README.md`.
+- **Instead**: Auto-enumerate `COMMANDS`/`GATES` in adversarial suites and close `_backlog/research/<thread>/` at one optional level (`candidates/`, `diagrams/`, `ux/` with >= 2 asset files), enforced by `checks/gates/research.ts`.
+- **Reopen when**: A deliberate research-shelf schema change adds a new named group in `checks/gates/research.ts` and `_backlog/research/README.md`.
 - **Origin**: `2026-11-23-adversarial-fs-matrix`, `2026-11-14-research-thread-depth`, `2026-10-30-research-shelf-gate` (Legacy: D87, D136)
 
 ### <a id="r-058"></a>R-058 — Reintroducing retired distribution vocabulary or gating `CHARTER.md` with verbose tables
 - **Seam**: `governance`
-- **Rejected**: Reintroducing retired vocabulary listed in `docs/glossary.md` (`checks/terms.mjs`), or pasting verbose multi-column policy tables (such as the 5-rung evidence ladder) directly into `CHARTER.md`.
+- **Rejected**: Reintroducing retired vocabulary listed in `docs/glossary.md` (`checks/terms.ts`), or pasting verbose multi-column policy tables (such as the 5-rung evidence ladder) directly into `CHARTER.md`.
 - **Why**: Retired vocabulary blurs DSH's six-axis distribution model; stuffing tables into `CHARTER.md` violates its role as a compact invariant index (`<= 135` lines in `doc-contract.spec.mjs`).
 - **Instead**: Keep `docs/glossary.md` as the sole coined/retired vocabulary ledger (`terms` gate) and keep `CHARTER.md` a concise index pointing each invariant to its owning doc and detector.
 - **Reopen when**: never: vocabulary and disclosure-budget invariant (`CHARTER.md` §8).

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkResearchShape } from '../../../checks/gates/research.mjs';
+import { checkResearchShape } from '../../../checks/gates/research.ts';
 import { tempRoot, write } from '../../helpers/paths.mjs';
 
 function titlePage(heading, {

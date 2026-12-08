@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runAllGates } from '../../../checks/gates/index.mjs';
+import { runAllGates } from '../../../checks/gates/index.ts';
 import { ROOT } from '../../helpers/paths.mjs';
 
 test('runAllGates can skip a named gate and reports it', () => {

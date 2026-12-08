@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { repoRoot } from '../../../checks/gates/lib.mjs';
-import { checkOpenSpec, cliVersionWarning, declaredCliVersion } from '../../../checks/gates/openspec.mjs';
+import { repoRoot } from '../../../checks/gates/lib.ts';
+import { checkOpenSpec, cliVersionWarning, declaredCliVersion } from '../../../checks/gates/openspec.ts';
 
 const root = repoRoot();
 

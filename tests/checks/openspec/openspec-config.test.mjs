@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { repoRoot } from '../../../checks/gates/lib.mjs';
+import { repoRoot } from '../../../checks/gates/lib.ts';
 
 const run = promisify(execFile);
 const root = repoRoot();

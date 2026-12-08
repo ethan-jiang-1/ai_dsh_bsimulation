@@ -4,32 +4,32 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { analyzeComplexity } from '../../../checks/gates/complexity.mjs'
-import { checkDocsLinks } from '../../../checks/gates/docs-links.mjs'
-import { scannedFiles, violationsIn } from '../../../checks/gates/document-only.mjs'
-import { checkHygiene, runtimeSlotViolations } from '../../../checks/gates/hygiene.mjs'
-import { checkedFiles, productFiles } from '../../../checks/gates/product-files.mjs'
-import { checkStaticShapes } from '../../../checks/gates/static-shapes.mjs'
+import { analyzeComplexity } from '../../../checks/gates/complexity.ts'
+import { checkDocsLinks } from '../../../checks/gates/docs-links.ts'
+import { scannedFiles, violationsIn } from '../../../checks/gates/document-only.ts'
+import { checkHygiene, runtimeSlotViolations } from '../../../checks/gates/hygiene.ts'
+import { checkedFiles, productFiles } from '../../../checks/gates/product-files.ts'
+import { checkStaticShapes } from '../../../checks/gates/static-shapes.ts'
 import {
   CLIENT_DOMAIN_BASELINE_PATH,
   analyzeClientDomainGraph,
   checkClientDomainGraph,
   clientDomainGraphProblems,
-} from '../../../checks/gates/verify-client-domain-graph.mjs'
+} from '../../../checks/gates/verify-client-domain-graph.ts'
 import {
   UNKNOWN_CASTS_BASELINE_PATH,
   checkNoUnknownCasts,
   countUnknownCasts,
   findUnknownCasts,
   noUnknownCastProblems,
-} from '../../../checks/gates/verify-no-unknown-casts.mjs'
+} from '../../../checks/gates/verify-no-unknown-casts.ts'
 import {
   PLUGIN_ENTRY_EXISTING_BASELINE,
   analyzePluginEntryExports,
   checkPluginEntryExports,
-} from '../../../checks/gates/verify-plugin-entry-exports.mjs'
-import { baselineRelaxationProblems } from '../../../checks/quality/baseline-guard.mjs'
-import { assignLane, isSuiteFile, misdeclaration, suiteName } from '../../../checks/test/lanes.mjs'
+} from '../../../checks/gates/verify-plugin-entry-exports.ts'
+import { baselineRelaxationProblems } from '../../../checks/quality/baseline-guard.ts'
+import { assignLane, isSuiteFile, misdeclaration, suiteName } from '../../../checks/test/lanes.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 

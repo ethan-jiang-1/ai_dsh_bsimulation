@@ -8,7 +8,7 @@ import { FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.t
 import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev.ts';
 import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.ts';
 import { FORMULAS } from '../../packages/bizsim-pack/src/lib/calc.ts';
-import { loadRejectedCorpus, MAX_DOMAIN_BYTES } from '../../checks/gates/rejected.mjs';
+import { loadRejectedCorpus, MAX_DOMAIN_BYTES } from '../../checks/gates/rejected.ts';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
@@ -276,7 +276,7 @@ test('the README no-workspace row names only entrances that accept the flag', ()
 test('the entry chain keeps its disclosure budget', () => {
   const budgets = {
     // Root AGENTS.md stays slim (<=100 lines) for KV-cache and instruction hygiene;
-    // matches checks/gates/process.mjs. Compress before raising again.
+    // matches checks/gates/process.ts. Compress before raising again.
     'AGENTS.md': 100,
     'README.md': 130,
     // CHARTER grew by the test-lane invariant (§11, R-052), compressed to five

@@ -173,4 +173,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node checks/release/windows-canary.mjs
+      - run: node checks/release/windows-canary.ts

@@ -14,7 +14,7 @@
  * (it needs a credential).
  *
  * The tracked `snapshots/surface/assembled.json` has one writer:
- * `node checks/release/profile-smoke.mjs --record-surface`, because it records
+ * `tsx checks/release/profile-smoke.ts --record-surface`, because it records
  * from a clean tarball install. This CLI records a scratch copy under
  * `runtime/` by default; pass `--out` for a deliberate destination.
  */
@@ -224,7 +224,7 @@ function main() {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, text);
     process.stdout.write(`surface: wrote ${path.relative(ROOT, out)} (${Object.keys(surface.presets).length} presets, ${surface.composition?.ids.length ?? 0} rows)\n`);
-    if (out !== DEFAULT_OUT) process.stdout.write('surface: tracked snapshot is recorded by checks/release/profile-smoke.mjs --record-surface\n');
+    if (out !== DEFAULT_OUT) process.stdout.write('surface: tracked snapshot is recorded by checks/release/profile-smoke.ts --record-surface\n');
   }
   if (check) {
     if (!fs.existsSync(out)) {

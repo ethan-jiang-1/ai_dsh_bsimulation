@@ -18,9 +18,9 @@ type: Task
 
 1. **仓内维护脚本仍停在 `.mjs`，未像 `vendor/dsh/scripts/`（`385 .ts + 2 .mts`, `94.8%` TS）那样收编进 TS 体系**：
    - `checks/`（`57 .mjs`）、`tools/`（`24 .mjs`）、`probes/`（`28 .mjs`）及 `snapshots/`（`1 .mjs`）合计 `110` 份 `.mjs`（`27,651L` 维护脚本）仍列为 Phase 0 的临时过渡例外 #5；
-   - 该层累积了 **`43` 处 `.jscpd.json` 精确克隆**（`379L, 1.16%`）、`123` 行超 `140` 字符长行，且包括 `probes/e2e/dom-replay.mjs`（`1,947L`；若此前尚未单拆）与 `checks/gates/openspec.mjs`（`1,912L`）在内的多份控制/探针巨石需要按职责模块化拆清、统一接入 `tsx` 调度（借鉴 `vendor/dsh/scripts/run-gates.ts` + `parallelism.ts`）。
+   - 该层累积了 **`43` 处 `.jscpd.json` 精确克隆**（`379L, 1.16%`）、`123` 行超 `140` 字符长行，且包括 `probes/e2e/dom-replay.mjs`（`1,947L`；若此前尚未单拆）与 `checks/gates/openspec.ts`（`1,912L`）在内的多份控制/探针巨石需要按职责模块化拆清、统一接入 `tsx` 调度（借鉴 `vendor/dsh/scripts/run-gates.ts` + `parallelism.ts`）。
 2. **测试树双跑器长期撕裂（`node:test` vs Vitest 4）**：
-   - 存量 `tests/` 共有 `279` 份 `.mjs`（`257` 套正式用例 / `2,733` 条断言，`74,338L`）仍由 `checks/test/run.mjs` 以 `node --test` 跑在临时过渡例外 #4 下，并锁着 `checks/mutants/run.mjs` 的 `51` 个服务端变异体与 `25` 处存量 `as unknown` 测试基线；
+   - 存量 `tests/` 共有 `279` 份 `.mjs`（`257` 套正式用例 / `2,733` 条断言，`74,338L`）仍由 `checks/test/run.ts` 以 `node --test` 跑在临时过渡例外 #4 下，并锁着 `checks/mutants/run.ts` 的 `51` 个服务端变异体与 `25` 处存量 `as unknown` 测试基线；
    - 但实盘盘点表明：`279` 份测试中有 **`258/279`（92.5%）仅使用标准 `node:assert/strict`**、`0` 份使用 `node:test` `mock.*`，仅 `9` 份用到 `t.test`/`t.after`/`t.mock`，`47` 份启动子进程——迁至 Vitest 4 可直接保留 `node:assert/strict`，无需机械重写 `2,733` 条断言。
 
 ### 期望结果
@@ -34,9 +34,12 @@ type: Task
 
 ## 当前情况
 
-- `checks/` `57 .mjs`（含 `checks/gates/`、`checks/verify/`、`checks/quality/`、`checks/release/`、`checks/mutants/`、`checks/test/`）、`tools/` `24 .mjs`（加 `5 .sh` + `2` 无后缀 hook）、`probes/` `28 .mjs`、`snapshots/` `1 .mjs`；脚本层存量 `.jscpd.json` 克隆 `43` 处（`379L, 1.16%`）；
-- `tests/` `279 .mjs`（`257` 套 / `2,733` 测试）分属 `spec` / `e2e` / `entry` / `checks` 四个非重叠车道，受 `checks/test/suite-census.json` 与 `checks/quality/baseline-guard.mjs` 守卫（`R-052`/`R-053`）；`47` 份子进程用例需在 Vitest `pool: 'forks'` 下保持隔离临时目录与不撞端口；
-- 测试树 `as unknown` 基线为 `25` 处（全在测试 `.ts` 内）。
+- **截至 `2026-12-08 10:42` 实时进度（Phase 4A 加速收敛中，预计 1h 内全仓闭环）**：
+  - **Phase 4A（`ts-04a-checks-and-contract-vitest-convergence`，进行中）**：
+    - **Wave 4A-1（`checks/` 迁 `.ts` + Vitest `--project node` 接线）**：已完成并全绿通过（`pnpm typecheck`、`pnpm lint` 0/0、`pnpm dup` 0 克隆、`baseline-guard`、`pnpm verify --strict-warnings` 29/29、`pnpm test:coverage` 263 file(s) / 2,520 case(s) + host 104 / client 43 基线全过），正在提交。
+    - **Wave 4A-2 + 4A-3（`tests/checks/` `78` + `tests/contracts/` `56` + `tests/lib/host/` `10` = `144` 份 -> Vitest 4 `.ts`）**：即将合并启动批转换与 4 路并行修型。
+    - **Wave 4A-4（全量 `61/61` 变异体提速 `--bail 1` + `pnpm test:page` + `pnpm test:entry` + 并行 subagent diff 审计 + 归档 `ts-04a`）**：待续。
+  - **Phase 4B（`ts-04b-tools-probes-and-legacy-tests-closure`，未开始）**：尚余 `tools/` `24 .mjs`（外加永久 `.sh`）、`probes/` `28 .mjs`、`snapshots/` `1 .mjs` 与剩余域 `140` 份 `tests/` 旧测试；测试树 `as unknown` 基线仍待收尾 `--prune` 核销，两项临时 `.mjs` 例外待在 4B 清零。
 
 ## 未决问题
 
@@ -93,3 +96,7 @@ type: Task
 - why_this_many: Splitting Phase 4 into 4A (`checks/` + core contracts/host/checks tests + mutant/prove-red Vitest adaptation) and 4B (`tools/`/`probes/`/`snapshots/` + remaining legacy `node:test` suites + retiring dual-runner & closing temporary `.mjs` exceptions) separates verification-plane self-hosting from bulk tooling/test convergence so `checks/` can validate 4B under TypeScript + Vitest first.
 - not_split_because: Splitting per directory or per suite inside 4A or 4B would multiply `surface-redirects.md`, `suite-census.json`, and `testing.md` churn across dozens of review rounds without independent value.
 - landing_order: `ts-04a-checks-and-contract-vitest-convergence` (1/2, guarded seam — touches `checks/gates/`, requires `review: user` or independent `reviewer: subagent:<id>`) -> `ts-04b-tools-probes-and-legacy-tests-closure` (2/2, guarded seam — touches `CHARTER.md` and `checks/gates/`, requires `review: user` or independent `reviewer: subagent:<id>`)
+
+## 落地关联
+
+- change: `ts-04a-checks-and-contract-vitest-convergence` (in progress — Wave 4A-1 verified & committing; entering combined Wave 4A-2+4A-3)

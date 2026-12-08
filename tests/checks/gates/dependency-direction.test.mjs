@@ -6,7 +6,7 @@ import { ROOT } from '../../helpers/paths.mjs';
 
 /**
  * Faces are products, not module boundaries. A face may import another face's
- * library, but it must not import the judge aggregate (`checks/gates/index.mjs`
+ * library, but it must not import the judge aggregate (`checks/gates/index.ts`
  * pulls all 21 gates), a verify entry, a test suite, or the test runner. A
  * maintenance entry may import a `tests/helpers` fixture — that is the shared
  * fixture layer — but never an oracle suite. A test suite may import anything,
@@ -16,8 +16,8 @@ import { ROOT } from '../../helpers/paths.mjs';
  * the tree, and this policy suite already owns the tree's shape checks.
  */
 const IMPORT = /from\s+'([^']+)'|import\(\s*'([^']+)'\s*\)/g;
-const SUITE = /\.(?:spec|e2e|entry|test)\.mjs$/;
-const AGGREGATES = new Set(['checks/gates/index.mjs', 'checks/test/run.mjs']);
+const SUITE = /\.(?:spec|e2e|entry|test)\.(?:mjs|ts|tsx)$/;
+const AGGREGATES = new Set(['checks/gates/index.ts', 'checks/test/run.ts']);
 
 function targetOf(rel, spec) {
   if (!spec.startsWith('.')) return null;
@@ -48,7 +48,7 @@ function liveProblems() {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name !== 'node_modules') walk(full);
-      } else if (entry.name.endsWith('.mjs')) {
+      } else if (entry.name.endsWith('.mjs') || entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
         const rel = path.relative(ROOT, full).split(path.sep).join('/');
         problems.push(...directionProblems(rel, fs.readFileSync(full, 'utf8')));
       }
@@ -59,30 +59,30 @@ function liveProblems() {
 }
 
 test('a show analyzer imports the kernel, not the 21-gate aggregate', () => {
-  assert.deepEqual(directionProblems('probes/analyze/runs.mjs', "import { repoRoot } from '../../checks/gates/index.mjs';"), [
-    'probes/analyze/runs.mjs imports the judge aggregate checks/gates/index.mjs; import a library instead',
+  assert.deepEqual(directionProblems('probes/analyze/runs.mjs', "import { repoRoot } from '../../checks/gates/index.ts';"), [
+    'probes/analyze/runs.mjs imports the judge aggregate checks/gates/index.ts; import a library instead',
   ]);
-  assert.deepEqual(directionProblems('probes/analyze/runs.mjs', "import { repoRoot } from '../../checks/gates/lib.mjs';"), []);
+  assert.deepEqual(directionProblems('probes/analyze/runs.mjs', "import { repoRoot } from '../../checks/gates/lib.ts';"), []);
 });
 
 test('an entry does not import a verify entry, a suite, or the runner', () => {
   assert.match(
-    directionProblems('tools/dev/gui.mjs', "import { runAllGates } from '../../checks/verify/verify.mjs';").join('\n'),
-    /imports the judge aggregate checks\/verify\/verify\.mjs/,
+    directionProblems('tools/dev/gui.mjs', "import { runAllGates } from '../../checks/verify/verify.ts';").join('\n'),
+    /imports the judge aggregate checks\/verify\/verify\.ts/,
   );
   assert.match(
-    directionProblems('checks/release/windows-canary.mjs', "import { x } from '../../tests/lib/run/run.spec.mjs';").join('\n'),
+    directionProblems('checks/release/windows-canary.ts', "import { x } from '../../tests/lib/run/run.spec.mjs';").join('\n'),
     /imports the suite tests\/lib\/run\/run\.spec\.mjs/,
   );
   assert.match(
-    directionProblems('probes/e2e/session.mjs', "import { x } from '../../checks/test/run.mjs';").join('\n'),
-    /imports the judge aggregate checks\/test\/run\.mjs/,
+    directionProblems('probes/e2e/session.mjs', "import { x } from '../../checks/test/run.ts';").join('\n'),
+    /imports the judge aggregate checks\/test\/run\.ts/,
   );
 });
 
 test('the fixture layer stays importable from an entry', () => {
   assert.deepEqual(
-    directionProblems('checks/release/windows-canary.mjs', "import { makeFakeDsh } from '../../tests/helpers/fake-dsh.mjs';"),
+    directionProblems('checks/release/windows-canary.ts', "import { makeFakeDsh } from '../../tests/helpers/fake-dsh.mjs';"),
     [],
   );
 });

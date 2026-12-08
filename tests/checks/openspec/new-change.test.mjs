@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { repoRoot } from '../../../checks/gates/lib.mjs';
-import { checkChangeShape } from '../../../checks/gates/openspec.mjs';
+import { repoRoot } from '../../../checks/gates/lib.ts';
+import { checkChangeShape } from '../../../checks/gates/openspec.ts';
 
 const root = repoRoot();
 

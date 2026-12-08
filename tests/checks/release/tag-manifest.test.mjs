@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tagHeadProblems, tagManifestProblems } from '../../../checks/release/tag-manifest.mjs';
+import { tagHeadProblems, tagManifestProblems } from '../../../checks/release/tag-manifest.ts';
 
 function goodManifest(overrides = {}) {
   return {

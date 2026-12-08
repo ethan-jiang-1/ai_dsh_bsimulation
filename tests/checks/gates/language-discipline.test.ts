@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkLanguageDiscipline, languageDisciplineProblems } from '../../../checks/gates/language-discipline.mjs'
+import { checkLanguageDiscipline, languageDisciplineProblems } from '../../../checks/gates/language-discipline.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 

@@ -1,20 +1,20 @@
 # checks — the judge surface
 
-> 面：judge。**装**：会红、且有人（hook / CI / 验收）据此放行或退回的裁决入口——注册门禁与其谓词、聚合 verify、覆盖率与变异基线、release 裁决半。**不装**：只出报表不裁决的分析器（→ `probes/analyze/`）、任何写盘动作（脚手架 / 生成器 / 发布 act，→ `tools/`）、产品源码与 case 数据。管道件（`test/` runner、`report/` reporter）与数据（`terms.mjs`、`quality/*.json`）跟消费者住，不算面。规则与例外 = [surfaces](../docs/engineering/surfaces.md)。
+> 面：judge。**装**：会红、且有人（hook / CI / 验收）据此放行或退回的裁决入口——注册门禁与其谓词、聚合 verify、覆盖率与变异基线、release 裁决半。**不装**：只出报表不裁决的分析器（→ `probes/analyze/`）、任何写盘动作（脚手架 / 生成器 / 发布 act，→ `tools/`）、产品源码与 case 数据。管道件（`test/` runner、`report/` reporter）与数据（`terms.ts`、`quality/*.json`）跟消费者住，不算面。规则与例外 = [surfaces](../docs/engineering/surfaces.md)。
 
 | Dir / file | Role |
 |---|---|
-| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, the Oxlint runner (`run-oxlint.ts` invoked by `pnpm lint` / `pnpm lint:staged`), and the bridge alone in `verify/openspec.mjs` (`pnpm openspec:check`) |
-| `gates/` | registered gates (`GATE_LIST`): root, terms, vendor, pack, pack-artifact, pack-install, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, node-next-types, export-jsdoc, complexity, baseline-guard, language-discipline, verify-no-unknown-casts, verify-plugin-entry-exports, verify-client-domain-graph, docs-links, readme-limitations, doc-maps, surface, rejected, document-only, release, openspec. Registry and order: `checks/gates/index.mjs`; helpers: `index.mjs`, `lib.mjs`, `product-files.mjs`, `research.mjs`, `archive-status.mjs`. `pack-artifact`/`pack-install` are implemented in `release/` |
-| `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`, `mjs-legacy-baseline.json`, `no-unknown-casts.baseline.json`, `plugin-entry-exports.baseline.json`, `client-domain-graph.baseline.json`), the per-file coverage checker (`coverage-gate.mjs`), and the baseline anti-relaxation predicate/CLI (`baseline-guard.mjs`); the coverage entry is `verify/coverage.mjs` |
-| `release/` | the verdict half of the release machinery: `pack-artifact` (`artifact.mjs`), `pack-install` (`install.mjs`), `profile-smoke.mjs`, `preflight.mjs`, `single-writer.mjs`, `home-canary-smoke.mjs`, `tag-smoke.mjs`, `upgrade-smoke.mjs`, `windows-canary.mjs`, the tag-verdict modules, `tag-archive.mjs` (the git-ref reader the tag smoke uses), `handoff.mjs` (the handoff four-tuple verdict the `tools/release/handoff.mjs` printer composes), `boot-page.mjs` (the served-document assertion the clean-profile smoke makes), and the recorded `artifact-manifest.json`. The operate half (export/refresh/cleanup/market/manual-facts/handoff) lives in [`tools/release/`](../tools/release/) |
-| `test/` | `pnpm test` runner (`run.mjs`), lane grammar (`lanes.mjs`), hermetic-home preload (`preload.mjs`), and the temp-home guard (`home.mjs`); a pipeline piece, not a surface |
+| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, the Oxlint runner (`run-oxlint.ts` invoked by `pnpm lint` / `pnpm lint:staged`), and the bridge alone in `verify/openspec.ts` (`pnpm openspec:check`) |
+| `gates/` | registered gates (`GATE_LIST`): root, terms, vendor, pack, pack-artifact, pack-install, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, node-next-types, export-jsdoc, complexity, baseline-guard, language-discipline, verify-no-unknown-casts, verify-plugin-entry-exports, verify-client-domain-graph, docs-links, readme-limitations, doc-maps, surface, rejected, document-only, release, openspec. Registry and order: `checks/gates/index.ts`; helpers: `index.ts`, `lib.ts`, `product-files.ts`, `research.ts`, `archive-status.ts`, `ts-ast.ts`. `pack-artifact`/`pack-install` are implemented in `release/` |
+| `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`, `mjs-legacy-baseline.json`, `no-unknown-casts.baseline.json`, `plugin-entry-exports.baseline.json`, `client-domain-graph.baseline.json`), the per-file coverage checker (`coverage-gate.ts`), and the baseline anti-relaxation predicate/CLI (`baseline-guard.ts`); the coverage entry is `verify/coverage.ts` |
+| `release/` | the verdict half of the release machinery: `pack-artifact` (`artifact.ts`), `pack-install` (`install.ts`), `profile-smoke.ts`, `preflight.ts`, `single-writer.ts`, `home-canary-smoke.ts`, `tag-smoke.ts`, `upgrade-smoke.ts`, `windows-canary.ts`, the tag-verdict modules, `tag-archive.ts` (the git-ref reader the tag smoke uses), `handoff.ts` (the handoff four-tuple verdict the `tools/release/handoff.mjs` printer composes), `boot-page.ts` (the served-document assertion the clean-profile smoke makes), and the recorded `artifact-manifest.json`. The operate half (export/refresh/cleanup/market/manual-facts/handoff) lives in [`tools/release/`](../tools/release/) |
+| `test/` | `pnpm test` runner (`run.ts`), lane grammar (`lanes.ts`), hermetic-home preload (`preload.ts`), and the temp-home guard (`home.ts`); a pipeline piece, not a surface |
 | `mutants/` | `pnpm test:mutants` — the recorded kill-rate baseline (`baseline.json`: run commit, pack digest, every defect); `--list` prints the live set |
-| `report/` | `junit.mjs`, the JUnit reporter that attributes each case to its test file; a pipeline piece, not a surface |
-| `terms.mjs` | the retired/registered term registry the `terms` gate reads |
+| `report/` | `junit.ts`, the JUnit reporter that attributes each case to its test file; a pipeline piece, not a surface |
+| `terms.ts` | the retired/registered term registry the `terms` gate reads |
 
 The keyless suite stops at L0. L1 (page + real turn) lives in
-`probes/e2e/session.mjs`; L2's keyless install half is `profile-smoke.mjs` (the
+`probes/e2e/session.mjs`; L2's keyless install half is `profile-smoke.ts` (the
 first half of `pnpm run release:smoke`) and the real model turn is a controlled
 observation, not a repository gate.
 See [docs/engineering/evaluation.md](../docs/engineering/evaluation.md).
@@ -57,7 +57,7 @@ what it holds (`装：`) and what it refuses (`不装：`); every direct group m
 classified in `## Groups` with its root's verb, or be `非面` with an exception row;
 and every [surface-redirects](../docs/reference/surface-redirects.md) row must lead from a path
 that is gone to one that exists. The retired-prefix list is a gate input in
-`checks/gates/surface.mjs` and must agree with the ledger both ways.
+`checks/gates/surface.ts` and must agree with the ledger both ways.
 
 The gate also reads the frozen layer: a backticked file or directory token under a
 face root that is gone from disk must be covered by a row, unless it is named in
@@ -73,7 +73,7 @@ so the gate cannot pass by scanning nothing. Negative tests:
 `doc-maps` keeps the hand-written directory maps equal to the tree: every direct
 child of a mapped directory must be named in its README (a backticked token or a
 link), every named directory must resolve, and `checks/README.md` must name every
-registered gate. The map list is `MAPS` in `checks/gates/doc-maps.mjs`: the four
+registered gate. The map list is `MAPS` in `checks/gates/doc-maps.ts`: the four
 maintenance roots, their mapped groups, `tests/`, `tests/checks/`,
 `tests/contracts/`, `tests/helpers/`, `tests/lib/`, `snapshots/`, and the pack's
 `scripts/bsim/` and `src/client/`. A missing map or an empty child set fails; the red fixture lives
@@ -83,7 +83,7 @@ A ledger entry may carry a reviewed `ignore` (`lines`, `reason`, `remove`): a
 line V8 attributes to a dead `if` body in some runs and not others would
 otherwise flip the count at the boundary. It is not a budget — every other
 uncovered line still counts against `maxUncovered`, and an ignored line that
-becomes covered is harmless. `workspace.mjs` uses it for the unreachable
+becomes covered is harmless. `workspace.ts` uses it for the unreachable
 create-branch root guard; the reason and removal condition live in the JSON.
 
 `test:coverage` writes `runtime/reports/test/lcov.info`; `posttest:coverage` runs
@@ -101,7 +101,7 @@ lines.
 
 `pnpm verify` writes `runtime/reports/verify/<ISO>.json` and `latest.json`;
 `pnpm test` writes `runtime/reports/test/junit.xml` through
-`checks/report/junit.mjs`, which attributes each case to its test file. Both
+`checks/report/junit.ts`, which attributes each case to its test file. Both
 are local evidence, not tracked artifacts. Verify reports keep every failure
 and the latest ten successes. A fast verify records
 `skipped: ["pack-artifact", "pack-install"]` in the report and prints `SKIP`.
@@ -130,7 +130,7 @@ build, evidence, and home-path content (see
 tag aligned with both (see
 [docs/distribution/release.md](../docs/distribution/release.md)). The `openspec` gate runs
 `openspec schema validate bizsim`, `openspec validate --all --strict`, and the
-change/card shape checks in `checks/gates/openspec.mjs`; its negative tests live
+change/card shape checks in `checks/gates/openspec.ts`; its negative tests live
 in `tests/checks/gates/openspec-flow.test.mjs`, and the archive-index checker has its
 own tests in `tests/checks/openspec/archive-index.test.mjs`. Only a version mismatch is a
 warning; a missing CLI, a red schema, a red validate, or a malformed change/card

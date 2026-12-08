@@ -20,7 +20,7 @@ objects; this page never means those.
 a suite or the runner.
 
 Faces are products, not module boundaries. A face may import another face's
-**library**; it must not import `checks/gates/index.mjs` (the 21-gate aggregate),
+**library**; it must not import `checks/gates/index.ts` (the 21-gate aggregate),
 `checks/verify/*`, a test suite, or the test runner. The policy test
 `tests/checks/gates/dependency-direction.test.mjs` enforces this.
 
@@ -220,9 +220,9 @@ The tree was converged from `checks/` + `probes/` + `dev/` to `checks/` +
 `probes/` + `tools/` on 2026-11-16. The moves are mechanical; the traps are not,
 and they are recorded here so the next repo pays once:
 
-- **Gate inputs are paths, not imports.** `checks/gates/root.mjs` lists a required
-  file, `checks/gates/dev-isolation.mjs` scans a directory list, `checks/gates/doc-maps.mjs`
-  holds the README map, and `checks/gates/docs-links.mjs` holds the scan roots.
+- **Gate inputs are paths, not imports.** `checks/gates/root.ts` lists a required
+  file, `checks/gates/dev-isolation.ts` scans a directory list, `checks/gates/doc-maps.ts`
+  holds the README map, and `checks/gates/docs-links.ts` holds the scan roots.
   A move that updates the tree but not these four leaves gates that **pass by
   scanning nothing** — worse than a red one. `dev-isolation` did exactly that
   before its roots were fixed.

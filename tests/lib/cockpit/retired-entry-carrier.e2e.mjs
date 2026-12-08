@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { at } from '../../helpers/paths.mjs';
-import { discoverSpecFiles } from '../../../checks/gates/lib.mjs';
+import { discoverSpecFiles } from '../../../checks/gates/lib.ts';
 import { EN } from '../../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
 
 /**

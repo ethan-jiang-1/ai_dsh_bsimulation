@@ -13,7 +13,7 @@ import {
   misdeclaration,
   skippedByFile,
   testCount,
-} from '../../../checks/test/lanes.mjs';
+} from '../../../checks/test/lanes.ts';
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
@@ -104,7 +104,7 @@ test('every lane has a command, and the entry lane declares its empty owner', ()
     assert.equal(typeof script, 'string', `package.json has no test:${id}`);
     assert.match(script, new RegExp(`--lane ${id}`), `test:${id} must select its lane through the runner`);
   }
-  assert.match(String(pkg.scripts?.test), /checks\/test\/run\.mjs --all/);
+  assert.match(String(pkg.scripts?.test), /checks\/test\/run\.ts --all/);
   const entry = LANES.find((lane) => lane.id === 'entry');
   assert.equal(entry.emptyOk, true);
   assert.ok(entry.emptyOwner, 'an empty lane must name its owner');
@@ -172,15 +172,15 @@ test('single-lane inner loop warns on suite-census drift without blocking, while
     fs.mkdirSync(path.join(root, 'checks/test'), { recursive: true });
     fs.mkdirSync(path.join(root, 'checks/report'), { recursive: true });
     fs.mkdirSync(path.join(root, 'tests/checks'), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, 'checks/test/preload.mjs'), path.join(root, 'checks/test/preload.mjs'));
-    fs.copyFileSync(path.join(ROOT, 'checks/test/home.mjs'), path.join(root, 'checks/test/home.mjs'));
-    fs.copyFileSync(path.join(ROOT, 'checks/report/junit.mjs'), path.join(root, 'checks/report/junit.mjs'));
+    fs.copyFileSync(path.join(ROOT, 'checks/test/preload.ts'), path.join(root, 'checks/test/preload.ts'));
+    fs.copyFileSync(path.join(ROOT, 'checks/test/home.ts'), path.join(root, 'checks/test/home.ts'));
+    fs.copyFileSync(path.join(ROOT, 'checks/report/junit.ts'), path.join(root, 'checks/report/junit.ts'));
     fs.writeFileSync(path.join(root, 'tests/checks/sample.test.mjs'), "import test from 'node:test';\ntest('one', () => {});\ntest('two', () => {});\n");
     fs.writeFileSync(
       path.join(root, 'checks/test/suite-census.json'),
       `${JSON.stringify({ schema: 2, suites: { 'tests/checks/sample.test.mjs': { lane: 'checks', tests: 1 } } }, null, 2)}\n`,
     );
-    const runner = path.join(ROOT, 'checks/test/run.mjs');
+    const runner = path.join(ROOT, 'checks/test/run.ts');
     const env = { ...process.env, BSIM_TEST_ROOT: root };
 
     const single = spawnSync(process.execPath, [runner, '--lane', 'checks'], { cwd: root, encoding: 'utf8', env });

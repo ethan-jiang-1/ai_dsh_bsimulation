@@ -1,4 +1,4 @@
-import '../../checks/test/preload.mjs'
+import '../../checks/test/preload.ts'
 import { afterAll, beforeEach } from 'vitest'
 import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
 

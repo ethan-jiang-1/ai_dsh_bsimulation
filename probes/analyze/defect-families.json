@@ -52,8 +52,8 @@
     },
     "upgrade-migration-smoke": {
       "label": "F8: Pack upgrade/migration & compat smoke integrity",
-      "owner": "checks/release/upgrade-smoke.mjs + packages/bizsim-pack/src/lib/migrate.mjs",
-      "asset": "checks/release/upgrade-smoke.mjs + tests/cli/lifecycle.e2e.mjs",
+      "owner": "checks/release/upgrade-smoke.ts + packages/bizsim-pack/src/lib/migrate.mjs",
+      "asset": "checks/release/upgrade-smoke.ts + tests/cli/lifecycle.e2e.mjs",
       "status": "covered"
     }
   },

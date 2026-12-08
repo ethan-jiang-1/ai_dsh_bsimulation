@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkReadmeLimitations, NO_LIMITATIONS } from '../../../checks/gates/readme-limitations.mjs';
+import { checkReadmeLimitations, NO_LIMITATIONS } from '../../../checks/gates/readme-limitations.ts';
 
 /**
  * The pack is a plugin: what its tests cannot prove has to be written down.

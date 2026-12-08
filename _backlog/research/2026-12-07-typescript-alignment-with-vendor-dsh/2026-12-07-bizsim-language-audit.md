@@ -39,7 +39,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
 
 ## 2. 当前 `pnpm typecheck` 的四大「假严格」盲区
 
-[package.json](../../../package.json) 早已安装 `typescript ^6.0.3`、`tsdown ^0.22.2`、`tsx ^4` 与全部 `@deepseek-ai/dsh-*` `workspace:*` 包，且根 [tsconfig.json](../../../tsconfig.json) 已继承 [vendor/dsh/tsconfig.base.json](../../../vendor/dsh/tsconfig.base.json)；但 [checks/verify/typecheck.mjs](../../../checks/verify/typecheck.mjs) 实际调度的 [checks/gates/static-shapes.mjs](../../../checks/gates/static-shapes.mjs) 存在四个结构性盲区：
+[package.json](../../../package.json) 早已安装 `typescript ^6.0.3`、`tsdown ^0.22.2`、`tsx ^4` 与全部 `@deepseek-ai/dsh-*` `workspace:*` 包，且根 [tsconfig.json](../../../tsconfig.json) 已继承 [vendor/dsh/tsconfig.base.json](../../../vendor/dsh/tsconfig.base.json)；但 [checks/verify/typecheck.ts](../../../checks/verify/typecheck.ts) 实际调度的 [checks/gates/static-shapes.ts](../../../checks/gates/static-shapes.ts) 存在四个结构性盲区：
 
 1. **`--ignoreConfig` 切断了与 `vendor/dsh` 真实类型的连线**：`static-shapes.mjs` 硬编码 `--ignoreConfig` 绕开根 `tsconfig.json`，仅带 `--types node` 扫描产品 `.mjs`/`.js`——产品源码里调用 `ctx`、`MarkdownText`、`ToolResultNode`、`SessionObservation` 时对宿主真类型**完全盲视**。
 2. **`--noImplicitAny false` 让“未标类型即 `any`”合法化**：虽然打开了 `--strictNullChecks`，但未写 JSDoc 的参数/返回值/组件 props 全部静默退化为 `any`；`packages/bizsim-pack/src/client/` 时点 39 文件仅 12 条 JSDoc 标签（其中 7 条还是 `@type {any}`，包括原 `react.mjs` 与原 `dsh-primitives.mjs`），实效接近零类型检查。
@@ -89,26 +89,26 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
 1. **`packages/bizsim-pack/scripts/bsim/cli.mjs` 与 `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` 的双 CLI 契约不能破**
    - [packages/bizsim-pack/scripts/bsim/cli.mjs](../../../packages/bizsim-pack/scripts/bsim/cli.mjs) 被 [packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs](../../../packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs)、[src/lib/init.ts](../../../packages/bizsim-pack/src/lib/init.ts)、[src/hitl/egress.ts](../../../packages/bizsim-pack/src/hitl/egress.ts)、[presets/lead/skills/start/SKILL.md](../../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、`checks/release/*` 以及历史 case 内的 `./bin/bsim` 固定寻址。
    - **约束**：内部命令树可全面迁 `.ts` 并打包至 `<pack>/lib/bsim-cli.js`，但 `packages/bizsim-pack/scripts/bsim/cli.mjs` 必须永久保留为薄转发 `.mjs` 壳（`export { COMMANDS, main }` + CLI 自执行转发）；随 case 模板拷走的 `scaffold/templates/run/bin/bsim.mjs` 必须永远保持零构建纯 `.mjs`。
-2. **`checks/mutants/run.mjs` 的 61 个变异体直改源码跑 `node --test`**
-   - [checks/mutants/run.mjs](../../../checks/mutants/run.mjs) 共定义 **61 个**规范变异体（51 个 Host/Lib/CLI/Gate + **10 个 Client 变异体**：`M20`、`M35`、`M43`、`M44`、`M45`、`M56`、`M57`、`M58`、`M60`、`M61`），通过直接改写目标源码后跑 `node --test <suite>` 杀变。
+2. **`checks/mutants/run.ts` 的 61 个变异体直改源码跑 `node --test`**
+   - [checks/mutants/run.ts](../../../checks/mutants/run.ts) 共定义 **61 个**规范变异体（51 个 Host/Lib/CLI/Gate + **10 个 Client 变异体**：`M20`、`M35`、`M43`、`M44`、`M45`、`M56`、`M57`、`M58`、`M60`、`M61`），通过直接改写目标源码后跑 `node --test <suite>` 杀变。
    - **约束**：Host/Lib/CLI 只要遵守 **Node 24 可擦除 `.ts` 语法**，变异Runner无需编译即可继续秒杀；但当 `src/client/` 迁往 `.tsx` + `.module.css` 时，这 10 个 Client 变异体（以及 `M44` 对应的 `studio-styles.mjs` 样式变异）必须切换为调用 Vitest 跑器。
-3. **`baseline-guard.mjs` 4 张反松弛基线账本的后缀改名冲击**
-   - [checks/quality/baseline-guard.mjs](../../../checks/quality/baseline-guard.mjs) 锁死了四份文件：[checks/quality/coverage-baseline.json](../../../checks/quality/coverage-baseline.json)（101 host + 39 client）、[checks/quality/complexity-budget.json](../../../checks/quality/complexity-budget.json)（2 条 allow key）、[checks/test/suite-census.json](../../../checks/test/suite-census.json) 与 [checks/mutants/baseline.json](../../../checks/mutants/baseline.json)。
-   - **约束**：若文件从 `.mjs` 改为 `.ts`/`.tsx` 而 `baseline-guard.mjs` 不认识“后缀改名等价”，新增 `.ts`/`.tsx` 会被按 `NEW_FILE_MAX_UNCOVERED`（host `8` / client `12`）强卡，复杂函数 allow key 也会失配；迁移前必须给基线守卫补后缀迁移映射或记录净覆盖不降的显式基线同步。
+3. **`baseline-guard.ts` 4 张反松弛基线账本的后缀改名冲击**
+   - [checks/quality/baseline-guard.ts](../../../checks/quality/baseline-guard.ts) 锁死了四份文件：[checks/quality/coverage-baseline.json](../../../checks/quality/coverage-baseline.json)（101 host + 39 client）、[checks/quality/complexity-budget.json](../../../checks/quality/complexity-budget.json)（2 条 allow key）、[checks/test/suite-census.json](../../../checks/test/suite-census.json) 与 [checks/mutants/baseline.json](../../../checks/mutants/baseline.json)。
+   - **约束**：若文件从 `.mjs` 改为 `.ts`/`.tsx` 而 `baseline-guard.ts` 不认识“后缀改名等价”，新增 `.ts`/`.tsx` 会被按 `NEW_FILE_MAX_UNCOVERED`（host `8` / client `12`）强卡，复杂函数 allow key 也会失配；迁移前必须给基线守卫补后缀迁移映射或记录净覆盖不降的显式基线同步。
 4. **需要同步演进的门禁清单 vs 已兼容的现成底座**
    - **必须联动改的门禁与脚本（9 处）**：
-     - [checks/gates/product-files.mjs](../../../checks/gates/product-files.mjs)（当前只收 `/\.(mjs|js)$/` 与 `.mjs`）
-     - [checks/gates/complexity.mjs](../../../checks/gates/complexity.mjs)（当前用 `ts.ScriptKind.JS` 解析）
-     - [checks/gates/document-only.mjs](../../../checks/gates/document-only.mjs)（`CHANNEL_FILES` / `CASE_IO_KERNEL_FILES` / `DSH_HOME_DEPLOY_FILES` / `PACK_META_FILES` 硬编码 `.mjs` 集合，且用 `ts.ScriptKind.JS` 解析）
-     - [checks/gates/static-shapes.mjs](../../../checks/gates/static-shapes.mjs)
-     - [checks/gates/pack.mjs](../../../checks/gates/pack.mjs)（基线时点硬编码检查旧入口与生成 bundle）
-     - [checks/release/artifact.mjs](../../../checks/release/artifact.mjs)（**高影响**：当前强制 tarball 里所有非 npm 默认文件都必须在 `git ls-files` 已跟踪集合中！如果构建产物 `lib/` 按规范进 `.gitignore`，必须修改此门禁改为校验“干净构建产物清单”）
+     - [checks/gates/product-files.ts](../../../checks/gates/product-files.ts)（当前只收 `/\.(mjs|js)$/` 与 `.mjs`）
+     - [checks/gates/complexity.ts](../../../checks/gates/complexity.ts)（当前用 `ts.ScriptKind.JS` 解析）
+     - [checks/gates/document-only.ts](../../../checks/gates/document-only.ts)（`CHANNEL_FILES` / `CASE_IO_KERNEL_FILES` / `DSH_HOME_DEPLOY_FILES` / `PACK_META_FILES` 硬编码 `.mjs` 集合，且用 `ts.ScriptKind.JS` 解析）
+     - [checks/gates/static-shapes.ts](../../../checks/gates/static-shapes.ts)
+     - [checks/gates/pack.ts](../../../checks/gates/pack.ts)（基线时点硬编码检查旧入口与生成 bundle）
+     - [checks/release/artifact.ts](../../../checks/release/artifact.ts)（**高影响**：当前强制 tarball 里所有非 npm 默认文件都必须在 `git ls-files` 已跟踪集合中！如果构建产物 `lib/` 按规范进 `.gitignore`，必须修改此门禁改为校验“干净构建产物清单”）
      - [packages/bizsim-pack/src/lib/pack-id.ts](../../../packages/bizsim-pack/src/lib/pack-id.ts)（`behaviorDigest` 读取 `package.json#files` 算字节摘要）
      - [tools/build/client.mjs](../../../tools/build/client.mjs)（由手写 `rolldown` 包装向 `tsdown` 演进）
      - [tests/contracts/client-modules.spec.mjs](../../../tests/contracts/client-modules.spec.mjs)（当前只扫 `.mjs` 且锁死 400 行红线，已有 3 文件在 HEAD 爆表）
    - **已天然兼容的底座（无需推翻）**：
-     - [checks/gates/hygiene.mjs](../../../checks/gates/hygiene.mjs) 已把 `packages/*/lib/` 和 `*.tsbuildinfo` 列为构建产物，且禁止直接入库；
-     - [checks/gates/host-boundary.mjs](../../../checks/gates/host-boundary.mjs) 已同时扫描 `.mjs|.js|.ts|.tsx`；
+     - [checks/gates/hygiene.ts](../../../checks/gates/hygiene.ts) 已把 `packages/*/lib/` 和 `*.tsbuildinfo` 列为构建产物，且禁止直接入库；
+     - [checks/gates/host-boundary.ts](../../../checks/gates/host-boundary.ts) 已同时扫描 `.mjs|.js|.ts|.tsx`；
      - [vitest.config.ts](../../../vitest.config.ts) 已跑通 `standardDecoratorPlugin` + `jsdom` + Vitest；
      - [package.json](../../../package.json) 已锁定 `typescript ^6.0.3`、`tsdown ^0.22.2`、`tsx ^4` 与全部 DSH `workspace:*`。
 5. **与 `openspec/rejected/` 既有宪章红线完全自洽**

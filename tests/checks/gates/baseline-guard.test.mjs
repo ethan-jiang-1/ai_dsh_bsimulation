@@ -10,7 +10,7 @@ import {
   baselineRelaxationProblems,
   checkBaselineGuard,
   staticBaselineProblems,
-} from '../../../checks/quality/baseline-guard.mjs';
+} from '../../../checks/quality/baseline-guard.ts';
 import { ROOT } from '../../helpers/paths.mjs';
 
 function sampleBaselines() {
@@ -252,12 +252,12 @@ test('checkBaselineGuard compares against git baseRef and supports explicit allo
 });
 
 test('baseline-guard CLI exits 0 on pass/--help, 1 on diff relaxation, and 2 on invalid options', () => {
-  const cli = path.join(ROOT, 'checks/quality/baseline-guard.mjs');
+  const cli = path.join(ROOT, 'checks/quality/baseline-guard.ts');
   const runCli = (args, cwd = ROOT) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
 
   const help = runCli(['--help']);
   assert.equal(help.status, 0);
-  assert.match(help.stdout, /baseline-guard\.mjs/);
+  assert.match(help.stdout, /baseline-guard\.ts/);
 
   const ok = runCli(['--', '--base', 'HEAD', '--json']);
   assert.equal(ok.status, 0, ok.stderr);

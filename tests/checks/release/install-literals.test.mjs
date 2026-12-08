@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installLiteralProblems, checkRelease, packInstallBlockProblems, setupHintProblems } from '../../../checks/gates/release.mjs';
+import { installLiteralProblems, checkRelease, packInstallBlockProblems, setupHintProblems } from '../../../checks/gates/release.ts';
 import { ROOT } from '../../helpers/run.mjs';
 
 const packReadme = () => fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/README.md'), 'utf8');
@@ -143,7 +143,7 @@ test('checkRelease routes a stale carrier through the release gate on a fixture 
 });
 
 test('upgrade-smoke uses non-ts --dsh wrapper and migrates inside workspace runs/', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'checks/release/upgrade-smoke.mjs'), 'utf8');
+  const source = fs.readFileSync(path.join(ROOT, 'checks/release/upgrade-smoke.ts'), 'utf8');
   assert.doesNotMatch(
     source,
     /['"]--dsh['"],\s*path\.join\([^)]*bin\.ts['"]\)/,

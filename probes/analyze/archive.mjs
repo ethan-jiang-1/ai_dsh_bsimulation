@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../../checks/gates/lib.mjs';
+import { repoRoot } from '../../checks/gates/lib.ts';
 
 const DELIVERY_FIELDS = ['外部行为', '影响面', '实际跑了什么', '未执行的检查'];
 

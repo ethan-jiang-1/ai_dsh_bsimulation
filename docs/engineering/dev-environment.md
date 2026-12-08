@@ -310,7 +310,7 @@ Which launch paths honor the local file:
 
 The file is the dev convenience; the environment variable is the contract
 ([base patch](../../vendor/dsh/packages/bundle/base/cordis.patch.yml) reads
-`DSH_PERMISSION_MODE`). `checks/release/profile-smoke.mjs` sets
+`DSH_PERMISSION_MODE`). `checks/release/profile-smoke.ts` sets
 `DSH_PERMISSION_MODE=workspace-write` for its children, so a developer's local
 full-access default can never turn the install gate into a full-access run — the
 green still means "the tarball works under the product default".
@@ -337,7 +337,7 @@ lsof -tiTCP:3080          # the global GUI must still be the same process
 pnpm verify               # includes the dev-isolation gate
 ```
 
-The `dev-isolation` gate in `checks/gates/dev-isolation.mjs` checks the forced
+The `dev-isolation` gate in `checks/gates/dev-isolation.ts` checks the forced
 `DSH_HOME`, the documented contract, and that repo scripts do not reference
 `~/.dsh` or port 3080.
 

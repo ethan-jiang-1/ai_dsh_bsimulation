@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../helpers/run.mjs';
-import { checkTerms } from '../../checks/terms.mjs';
+import { checkTerms } from '../../checks/terms.ts';
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 

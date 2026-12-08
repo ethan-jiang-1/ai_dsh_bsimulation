@@ -59,7 +59,7 @@ resolves through the checkout, so it sees the pack's own `node_modules` and any
 untracked file, while the tarball ships only `files`. Anything you claim about
 an install is collected with a tarball (or a registry version), never with
 `link:`. The `pack-artifact` and `pack-install` gates and
-`checks/release/profile-smoke.mjs` are the evidence path.
+`checks/release/profile-smoke.ts` are the evidence path.
 
 `bsim doctor --profile <p> --workspace <dir>` checks the installed pack, the
 official Agent Teams profile refusal (it disables the fixed role tools), the workspace, and the version before a first run.

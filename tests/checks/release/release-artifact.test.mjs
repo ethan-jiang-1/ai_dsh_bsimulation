@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { artifactViolations } from '../../../checks/release/artifact.mjs';
+import { artifactViolations } from '../../../checks/release/artifact.ts';
 
 const valid = [
   'package.json', 'cordis.patch.yml', 'LICENSE',

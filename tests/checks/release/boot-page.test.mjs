@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLIENT_ENTRY, bootPayloadProblems } from '../../../checks/release/boot-page.mjs';
+import { CLIENT_ENTRY, bootPayloadProblems } from '../../../checks/release/boot-page.ts';
 
 const page = (body, status = 200) => ({ status, body });
 

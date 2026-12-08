@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.ts';
 import { describeManualDrift } from '../../packages/bizsim-pack/src/lib/manual.ts';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
-import { repoRoot } from '../../checks/gates/lib.mjs';
+import { repoRoot } from '../../checks/gates/lib.ts';
 
 export function auditRuns(root = repoRoot()) {
   const runsDir = path.join(root, 'runs');

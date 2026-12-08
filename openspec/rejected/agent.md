@@ -4,7 +4,7 @@
 
 Rejected orchestration designs, forbidden model-visible prompt/skill patterns,
 and eliminated role-topology routes for the `agent` domain
-(`agent/orchestration`). Enforced by `checks/gates/rejected.mjs`.
+(`agent/orchestration`). Enforced by `checks/gates/rejected.ts`.
 
 ## Active
 

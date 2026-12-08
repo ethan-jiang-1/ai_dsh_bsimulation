@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isSuiteFile, spawnsProcess, suiteName } from '../../checks/test/lanes.mjs';
+import { isSuiteFile, spawnsProcess, suiteName } from '../../checks/test/lanes.ts';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));

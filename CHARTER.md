@@ -30,7 +30,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 ## 4. A proof names the assertion and matches the public seam
 
 - **Invariant:** every requirement in `docs/reference/spec-trace.md` points at a test that goes red if the requirement regressed and exercises that capability's public entry (`runGate` or CLI for `run-gates`, never an internal helper suite — the former `core/` subjects, matched by name under `tests/lib/`); mutant baselines follow the same rule.
-- **Owner:** [spec-trace](docs/reference/spec-trace.md) + `checks/gates/openspec.mjs` (`seamProofErrors`).
+- **Owner:** [spec-trace](docs/reference/spec-trace.md) + `checks/gates/openspec.ts` (`seamProofErrors`).
 - **Limit:** the guard checks proof existence and seam layer, not semantic strength of every THEN; `pnpm test:mutants` narrows that gap on canonical defects.
 - **Anti-pattern:** proving a `run-gates` rule or mutant only against an internal helper suite, or a substring that proves a nearby behavior.
 - **Policy:** [evidence and claims](openspec/policies/evidence-and-claims.md).
@@ -54,7 +54,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** one issue maps to the fewest bounded changes (`skip_specs` never touches `packages/bizsim-pack/src/`); `Delivery Record.影响面` reconciles bidirectionally with git diff; closing an issue itemizes every `AC1..ACn` coordinate and uses independent review on guarded seams; `openspec/` is the single four-quadrant authority (`specs/`, `rejected/`, `triggers.md`, `policies/`) with zero parallel decision ledger outside `openspec/`.
 - **Owner:** [issues-to-openspec](openspec/methods/issues-to-openspec.md) + [_backlog/AGENTS.md](_backlog/AGENTS.md) + [openspec/AGENTS.md](openspec/AGENTS.md) + [openspec/rejected](openspec/rejected/README.md).
-- **Detector:** `pnpm openspec:check` + `pnpm openspec:archive` + `checks/gates/rejected.mjs` + the archive audit.
+- **Detector:** `pnpm openspec:check` + `pnpm openspec:archive` + `checks/gates/rejected.ts` + the archive audit.
 - **Anti-pattern:** `skip_specs: true` on runtime code, phantom untouched files in `影响面`, unreconciled `AC` items, author self-review on a `gate`/`protocol`/`state` closeout, or reviving a second decision ledger under `docs/`.
 - **Policy:** [simple reliable control](openspec/policies/simple-reliable-control.md).
 
@@ -62,7 +62,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** `AGENTS.md` routes; load the narrow doc for the task; review snapshots are history.
 - **Owner:** [AGENTS](AGENTS.md) + [docs/README](docs/README.md).
-- **Detector:** `tests/contracts/doc-contract.spec.mjs` + `checks/gates/process.mjs`.
+- **Detector:** `tests/contracts/doc-contract.spec.mjs` + `checks/gates/process.ts`.
 - **Anti-pattern:** a review in "Read first", one rule repeated across carriers, or an unlinked policy.
 
 ## 9. Long-lived runs are snapshots, not frozen truth
@@ -82,7 +82,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 ## 11. Lane grammar — explore at the top, demote the defense
 
 - **Invariant:** `.spec.mjs` in-process, `.e2e.mjs` spawns the product, `.entry.mjs` real entry, `tests/checks/**/*.test.mjs` policy tests (no overlap). Use live E2E to discover cross-layer risks, never as the default regression home; demote every finding to the cheapest deterministic seam using `vendor/dsh` production runtimes (`SlotRegistry`, `cordis-plugin-include`, Cordis HMR `dispose()`, `dsh-llm-replay`) instead of fake runtimes or repeated-spawn E2E.
-- **Owner:** [docs/engineering/testing.md](docs/engineering/testing.md#explore-at-the-top-demote-the-defense) + `checks/test/lanes.mjs`.
+- **Owner:** [docs/engineering/testing.md](docs/engineering/testing.md#explore-at-the-top-demote-the-defense) + `checks/test/lanes.ts`.
 - **Detector:** `suite-discovery.test.mjs`, `dsh-plugin-lifecycle.spec.mjs`, `dsh-bundle-composition.spec.mjs`, `pnpm test:mutants`, `dom-replay.mjs`.
 - **Anti-pattern:** `*.proc.test.mjs`; blocking CI on exploratory browser/LLM scripts; fake React/fake `ctx` where DSH's real runtime runs in-process; repeating multi-process CLI fixture setup per test.
 

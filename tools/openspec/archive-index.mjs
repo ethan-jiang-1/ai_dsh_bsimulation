@@ -12,8 +12,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../../checks/gates/lib.mjs';
-import { loadRejectedCorpus, mentionsChangeId } from '../../checks/gates/rejected.mjs';
+import { repoRoot } from '../../checks/gates/lib.ts';
+import { loadRejectedCorpus, mentionsChangeId } from '../../checks/gates/rejected.ts';
 import { deltaCounts } from './delta.mjs';
 
 const INDEX_REL = 'openspec/changes/archive/INDEX.md';

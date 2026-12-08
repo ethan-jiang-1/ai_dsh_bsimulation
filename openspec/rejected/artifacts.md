@@ -5,7 +5,7 @@
 Rejected modeling, calculation, provenance, and deliverable-rendering designs
 for the `artifacts` domain (`artifacts/basis`, `artifacts/scenarios`,
 `artifacts/assessment`, `artifacts/candidate-plan`, `artifacts/expert-panel`,
-`artifacts/decision-brief`). Enforced by `checks/gates/rejected.mjs`.
+`artifacts/decision-brief`). Enforced by `checks/gates/rejected.ts`.
 
 ## Active
 

@@ -5,18 +5,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../../helpers/paths.mjs';
-import { executedTestSummary, writeCensus } from '../../../checks/test/lanes.mjs';
+import { executedTestSummary, writeCensus } from '../../../checks/test/lanes.ts';
 
-const RUNNER = path.join(ROOT, 'checks/test/run.mjs');
+const RUNNER = path.join(ROOT, 'checks/test/run.ts');
 
 function makeRunnerFixture(suiteSource) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-executed-guard-'));
   fs.mkdirSync(path.join(root, 'checks/test'), { recursive: true });
   fs.mkdirSync(path.join(root, 'checks/report'), { recursive: true });
   fs.mkdirSync(path.join(root, 'tests/checks'), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'checks/test/preload.mjs'), path.join(root, 'checks/test/preload.mjs'));
-  fs.copyFileSync(path.join(ROOT, 'checks/test/home.mjs'), path.join(root, 'checks/test/home.mjs'));
-  fs.copyFileSync(path.join(ROOT, 'checks/report/junit.mjs'), path.join(root, 'checks/report/junit.mjs'));
+  fs.copyFileSync(path.join(ROOT, 'checks/test/preload.ts'), path.join(root, 'checks/test/preload.ts'));
+  fs.copyFileSync(path.join(ROOT, 'checks/test/home.ts'), path.join(root, 'checks/test/home.ts'));
+  fs.copyFileSync(path.join(ROOT, 'checks/report/junit.ts'), path.join(root, 'checks/report/junit.ts'));
   fs.writeFileSync(path.join(root, 'tests/checks/sample.test.mjs'), suiteSource, 'utf8');
   writeCensus(root);
   return root;
@@ -36,7 +36,7 @@ test('executedTestSummary parses total, skipped, and executed testcase counts', 
   assert.deepEqual(executedTestSummary('<testsuites tests="0" failures="0" time="0"/>'), { total: 0, skipped: 0, executed: 0 });
 });
 
-test('checks/test/run.mjs fails non-zero when a suite file executes zero tests', () => {
+test('checks/test/run.ts fails non-zero when a suite file executes zero tests', () => {
   const root = makeRunnerFixture('// empty suite with zero test() definitions\nexport const empty = true;\n');
   try {
     const res = spawnSync(process.execPath, [RUNNER, '--lane', 'checks'], {
@@ -51,7 +51,7 @@ test('checks/test/run.mjs fails non-zero when a suite file executes zero tests',
   }
 });
 
-test('checks/test/run.mjs fails non-zero when --test-name-pattern matches zero tests', () => {
+test('checks/test/run.ts fails non-zero when --test-name-pattern matches zero tests', () => {
   const root = makeRunnerFixture("import test from 'node:test';\ntest('real check', () => {});\n");
   try {
     const ok = spawnSync(process.execPath, [RUNNER, '--lane', 'checks'], {
@@ -74,7 +74,7 @@ test('checks/test/run.mjs fails non-zero when --test-name-pattern matches zero t
   }
 });
 
-test('checks/test/run.mjs reports suite before() hook failure in JUnit and deletes stale JUnit XML', () => {
+test('checks/test/run.ts reports suite before() hook failure in JUnit and deletes stale JUnit XML', () => {
   const root = makeRunnerFixture(
     "import { describe, before, it } from 'node:test';\ndescribe('hook suite', () => { before(() => { throw new Error('hook boom'); }); it('leaf', () => {}); });\n",
   );

@@ -20,10 +20,10 @@ type: Task
 1. **Host/Lib/CLI 仍停留在宽松 `.mjs`/`.js` 与类型漂移风险中**：产品包待迁移核心文件（Host 入口 + `src/host/` + `src/hitl/` + `src/cockpit/` 共 `16` 文件 `4,869L`；领域纯核 `src/lib/` `60` 文件；CLI `scripts/bsim/` `24` 模块，合计 `23,592L`）仍跑在 `checkJs --noImplicitAny false` 下；`BUG-503`、`BUG-575`、`BUG-631` 均暴露出真实宿主 `.d.ts` 与跨端 DTO 漂移盲区。
 2. **入口导出膨胀与产品包代码克隆未清零**：
    - Host 入口原 `index.js` 除 `{ name, Config, apply }` 外额外导出了 `sessionDirectoryOf(ctx, agent)`（违反 `vendor/dsh` 入口极简化纪律 `verify-plugin-entry-exports`）；
-   - 产品包内仍存 `10` 处 `.jscpd.json` 精确克隆（`118L, 0.64%`），需在迁 `.ts` 时顺手消冗收口，继续遵守 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.mjs` 圈复杂度棘轮。
+   - 产品包内仍存 `10` 处 `.jscpd.json` 精确克隆（`118L, 0.64%`），需在迁 `.ts` 时顺手消冗收口，继续遵守 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.ts` 圈复杂度棘轮。
 3. **Node 24 运行时硬边界与“打包生成物入库”倒挂**：
-   - Node 24 对 `node_modules/**/*.ts` 实行硬件拦截（`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`），实证 `pack-install`（`checks/release/profile-smoke.mjs`）会通过裸 `node` 运行安装到 `node_modules/` 下的 `cli.mjs`——一旦任何随包文件导入 `.ts` 就会在 `node_modules/` 下立刻报错；因此**发布产物切点（`lib/*.js` + `tsc -b`）必须先于 99 个内部 `.mjs` 迁 `.ts` 落地**；
-   - 本仓原先因 `checks/release/artifact.mjs` 写死“非 npm 默认 tarball 文件必须全在 `git ls-files`”，才被迫把 `10,858L` 的客户端生成 bundle（`client.js`）塞进 Git。一旦编译产出 `<pack>/lib/**`，生成物绝不能入库，必须一次性改造 `checks/release/artifact.mjs`、`checks/gates/pack.mjs`、`packages/bizsim-pack/src/lib/pack-id.ts`、`packages/bizsim-pack/package.json` 及受控契约 `openspec/specs/platform/distribution/spec.md`、`openspec/specs/platform/host-boundary/spec.md`。
+   - Node 24 对 `node_modules/**/*.ts` 实行硬件拦截（`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`），实证 `pack-install`（`checks/release/profile-smoke.ts`）会通过裸 `node` 运行安装到 `node_modules/` 下的 `cli.mjs`——一旦任何随包文件导入 `.ts` 就会在 `node_modules/` 下立刻报错；因此**发布产物切点（`lib/*.js` + `tsc -b`）必须先于 99 个内部 `.mjs` 迁 `.ts` 落地**；
+   - 本仓原先因 `checks/release/artifact.ts` 写死“非 npm 默认 tarball 文件必须全在 `git ls-files`”，才被迫把 `10,858L` 的客户端生成 bundle（`client.js`）塞进 Git。一旦编译产出 `<pack>/lib/**`，生成物绝不能入库，必须一次性改造 `checks/release/artifact.ts`、`checks/gates/pack.ts`、`packages/bizsim-pack/src/lib/pack-id.ts`、`packages/bizsim-pack/package.json` 及受控契约 `openspec/specs/platform/distribution/spec.md`、`openspec/specs/platform/host-boundary/spec.md`。
 4. **缺消费端声明与公开导出纪律门禁**：尚未对产品包启用 `vendor/dsh` 的 `verify-node-next-types` 与 `verify-export-jsdoc`（严格按上游 `restrictedPackages` 语义：未暴露 `./src/*` 时只验 `manifest.exports` 公开导出并豁免协议槽）。
 
 ### 期望结果
@@ -35,14 +35,13 @@ type: Task
 
 ## 当前情况
 
-- 原 Host 入口（`index.js`）与 `src/host/` 6、`src/hitl/` 2、`src/cockpit/` 7（共 `16` 文件 `4,869L`）及 `src/lib/` `60` 文件 + `scripts/bsim/` `24` 文件（`18,723L`）待切为严格 `.ts`；
-- 原 Host 入口（`index.js`）额外导出了 `sessionDirectoryOf`，记在 `checks/quality/plugin-entry-exports.baseline.json` 中待清零；
-- `checks/quality/coverage-baseline.json` 锁死 Host 覆盖率与 `branchFloor: 85.5`；`checks/mutants/run.mjs` 全部 `61` 个变异体需持续 100% 击杀；
-- 此前客户端生成的 `client.js`（`10,858L`）因 `artifact.mjs` 要求留在 Git 中，`pack-id.ts` 的 `SURFACE` 与 `BEHAVIOR_SURFACE` 绑定旧目录结构；`openspec/specs/platform/distribution/spec.md` 与 `openspec/specs/platform/host-boundary/spec.md` 为 `class: protected`。
+- **工程侧已 100% 落地且两份 OpenSpec 变更均已归档**（`ts-03b-pack-lib-distribution-cutover` @ `7f01b0eb`、`ts-03a-pack-host-lib-and-cli-core` @ `9d61da5f`）；
+- `packages/bizsim-pack/` 源码除两项永久例外（`scripts/bsim/cli.mjs` 双模转发薄壳、`scaffold/templates/run/bin/bsim.mjs`）外已全量迁为严格可擦除 `.ts`（Host/Lib/CLI/Shared）与 `.tsx`（Client），入口导出债务清零、`10` 处包内克隆清零；
+- `AC1`–`AC7` 全部 `[x]` 完成并记录了 `61/61` 变异基线与 `_dist/` 发布清单对齐。
 
 ## 未决问题
 
-无；将客户端生成的 `client.js` 与 `<pack>/lib/**` 撤出 Git 并一次性升级 `artifact.mjs` / `pack-id` 已由用户拍板，Change 1（`ts-03b`）涉及 `platform/distribution` 与 `platform/host-boundary` 受控契约（`behaviorDigest` 指纹面切换），按 `openspec/AGENTS.md` 为 `class: protected` 并走 `review: user`。
+无工程未决项；因 Change 1（`ts-03b`）属于 `class: protected`，按 `tools/backlog/card.mjs` 规则本卡停留在 `待落地`，仅等待人类维护者 `review: user` 签收以关单为 `已结` 并归档入 `_backlog/_archive/issues/`。
 
 ## 下一步
 
@@ -54,8 +53,8 @@ type: Task
    - 将 CLI 命令表拆入 `packages/bizsim-pack/scripts/bsim/cli-main.ts`，把 `packages/bizsim-pack/scripts/bsim/cli.mjs` 缩为双模转发薄壳（`node_modules/` 安装态或 `BSIM_CLI_FORCE_LIB=1` 或缺少源码时加载 `lib/bsim-cli.js`，源码检出态加载 `scripts/bsim/cli-main.ts` 以保留实时覆盖率与变异测试；`--which` 始终输出 `scripts/bsim/cli.mjs`）。
 2. **建成 `tsc -b` + `tsdown` 两段式构建与撤出生成物入库**：
    - 执行 `tsc -b packages/bizsim-pack` 发射 `.d.ts` 至 `<pack>/lib/types/`，由 `<pack>/tsdown.config.ts`（2 个独立单入口配置，禁止共享 chunk）打包出 `<pack>/lib/index.js`（ESM，`platform: 'node'`，`external: [/^@deepseek-ai\//]`，无 `export default`）与 `<pack>/lib/bsim-cli.js`（ESM），再由 `tools/build/client.mjs` 输出 `<pack>/lib/client.js`；
-   - 从 Git 移除原跟踪的生成客户端 bundle，确保 `<pack>/lib/**` 在 `.gitignore` 与 `checks/gates/hygiene.mjs` 禁入库，并给 `.gitattributes` / `hygiene` 保持零构建物入库；
-   - 同步更新 `packages/bizsim-pack/package.json`（`main`/`exports`/`types`/`files`、`R-003` 零三方 runtime 依赖不变）、`checks/gates/pack.mjs`、`checks/release/artifact.mjs`、`src/lib/pack-id.ts`（`SURFACE` / `BEHAVIOR_SURFACE` 切到 `lib/` 与 `scripts/`）、`tools/release/export-dist.mjs`，以及 `openspec/specs/platform/distribution/spec.md` 与 `openspec/specs/platform/host-boundary/spec.md` 增量。
+   - 从 Git 移除原跟踪的生成客户端 bundle，确保 `<pack>/lib/**` 在 `.gitignore` 与 `checks/gates/hygiene.ts` 禁入库，并给 `.gitattributes` / `hygiene` 保持零构建物入库；
+   - 同步更新 `packages/bizsim-pack/package.json`（`main`/`exports`/`types`/`files`、`R-003` 零三方 runtime 依赖不变）、`checks/gates/pack.ts`、`checks/release/artifact.ts`、`src/lib/pack-id.ts`（`SURFACE` / `BEHAVIOR_SURFACE` 切到 `lib/` 与 `scripts/`）、`tools/release/export-dist.mjs`，以及 `openspec/specs/platform/distribution/spec.md` 与 `openspec/specs/platform/host-boundary/spec.md` 增量。
 3. **上线 `verify-node-next-types` 与 `verify-export-jsdoc` + 隔离安装真入口验包**：
    - 在 `checks/gates/` 注册 `verify-node-next-types.ts`（外部 `NodeNext` 项目消费 `<pack>/lib/types/` `.d.ts`）与 `verify-export-jsdoc.ts`（严格按 `vendor/dsh` `restrictedPackages` 语义：未暴露 `./src/*` 时只验 `manifest.exports` 公开导出并豁免 `name`/`inject`/`Config`/`apply`/`reusable`），各自配先红后绿 `.test.ts` 负例单测；
    - 用**纯裸 `node`（禁用 `tsx`）**跑通隔离 `dsh plugin add` 烟测（`pack-install` 门禁 + `tests/entry/pack-install.entry.mjs`）、`pnpm verify --strict-warnings`、`pnpm test:coverage`、`pnpm test:mutants`、`pnpm test:client:whole`、`pnpm test:page` 与两步干净结算。
@@ -67,7 +66,7 @@ type: Task
    - 直连 `@deepseek-ai/cordis`、`@deepseek-ai/dsh-session-query`、`@deepseek-ai/dsh-host-webserver` 真实 `.d.ts`，让前后端共享 `<pack>/src/shared/` DTO 与错误码，退役 `dsh-host-bridge.d.ts`；
    - 严守 `CHARTER.md` §12 `document-only` 单一写入通道与 `R-030`：所有外部输入先接 `unknown` 并过运行时校验器收窄；保持 `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`（永久例外 #2，~130L）零依赖运行且配独立双跑窄测试。
 5. **清零产品包代码膨胀与克隆债务 + 守住覆盖率与变异基线**：
-   - 消除产品包内全部 `10` 处 `.jscpd.json` 精确克隆，确保整个 `packages/bizsim-pack/src/` 与 `scripts/bsim/` 在 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.mjs`（单函数圈复杂度 `<= 40`）下零报错；
+   - 消除产品包内全部 `10` 处 `.jscpd.json` 精确克隆，确保整个 `packages/bizsim-pack/src/` 与 `scripts/bsim/` 在 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.ts`（单函数圈复杂度 `<= 40`）下零报错；
    - 通过 `baseline-guard.mjs` 后缀改名追踪核验全部 Host/CLI 文件覆盖率与 `61/61` 变异体击杀不退化，`vendor/dsh/` 零改动。
 
 ## 方案与取舍
@@ -83,11 +82,11 @@ type: Task
 
 - [x] **AC1（产品包剩余 100 文件全迁严格可擦除 `.ts`）**：Host `16` + `src/lib/` `60` + `scripts/bsim/` `24` 全部迁为严格可擦除 `.ts`，通过 `tsconfig.host.json`（含零隐式 `any`）校验；退役 `dsh-host-bridge.d.ts`；产品包除 2 项永久例外外零残留 `.mjs`。
 - [x] **AC2（入口导出清零债务）**：`sessionDirectoryOf` 从包入口下沉，`verify-plugin-entry-exports` 在零历史债务白名单下直接全绿，严格符合 `R-008` 零 `export default`。
-- [x] **AC3（产品包克隆清零与风格/复杂度合标）**：产品包全部 `10` 处 `.jscpd.json` 克隆清零；全包源码 100% 通过 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.mjs` 棘轮。
+- [x] **AC3（产品包克隆清零与风格/复杂度合标）**：产品包全部 `10` 处 `.jscpd.json` 克隆清零；全包源码 100% 通过 `oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）与 `checks/gates/complexity.ts` 棘轮。
 - [x] **AC4（两项永久例外严格边界化）**：`packages/bizsim-pack/scripts/bsim/cli.mjs` 收敛为双模转发薄壳（安装态指向 `<pack>/lib/bsim-cli.js`）；`packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` 在零包内依赖下通过独立 `node` 运行测试，体量冻结不膨胀。
-- [x] **AC5（生成物撤出 Git 与发布切点一次性通过）**：原客户端生成物与 `<pack>/lib/**` 不在 Git 跟踪内且 `hygiene` 禁止入库；`package.json`、`checks/gates/pack.mjs`、`checks/release/artifact.mjs`、`pack-id`、`tools/release/export-dist.mjs` 与 `openspec/specs/platform/distribution/spec.md` / `host-boundary/spec.md` 同步更新并通过隔离 `dsh plugin add` 裸 `node` 烟测（禁用 `tsx`）。
+- [x] **AC5（生成物撤出 Git 与发布切点一次性通过）**：原客户端生成物与 `<pack>/lib/**` 不在 Git 跟踪内且 `hygiene` 禁止入库；`package.json`、`checks/gates/pack.ts`、`checks/release/artifact.ts`、`pack-id`、`tools/release/export-dist.mjs` 与 `openspec/specs/platform/distribution/spec.md` / `host-boundary/spec.md` 同步更新并通过隔离 `dsh plugin add` 裸 `node` 烟测（禁用 `tsx`）。
 - [x] **AC6（消费端 `.d.ts` 与公开导出校验上线）**：`verify-node-next-types` 与 `verify-export-jsdoc`（遵循 `vendor/dsh` `restrictedPackages` 语义）注册进 `pnpm verify` 并各自通过先红后绿负例单测。
-- [x] **AC7（全链覆盖率、变异体与两步干净结算）**：`coverage-baseline.json`（`101` Host + `39` Client，`branchFloor >= 85.5`）与 `checks/mutants/run.mjs`（`61/61` 变异击杀）全绿，`pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:mutants && pnpm test:client:whole && pnpm test:page && pnpm export-dist` 全部通过，`vendor/dsh/` 零改动。
+- [x] **AC7（全链覆盖率、变异体与两步干净结算）**：`coverage-baseline.json`（`101` Host + `39` Client，`branchFloor >= 85.5`）与 `checks/mutants/run.ts`（`61/61` 变异击杀）全绿，`pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:mutants && pnpm test:client:whole && pnpm test:page && pnpm export-dist` 全部通过，`vendor/dsh/` 零改动。
 
 ## Change map
 
@@ -103,9 +102,9 @@ type: Task
 - change: `ts-03b-pack-lib-distribution-cutover` (archived 2026-12-08)
 - change: `ts-03a-pack-host-lib-and-cli-core` (archived 2026-12-08)
 - AC1: `packages/bizsim-pack/tsconfig.host.json` (`allowJs: false`) + `packages/bizsim-pack/src/{host,hitl,cockpit,lib}/` + `packages/bizsim-pack/scripts/bsim/` + `tests/contracts/dsh-host-contracts.spec.mjs` + `pnpm build:pack && pnpm typecheck`
-- AC2: `packages/bizsim-pack/src/index.ts` + `checks/gates/verify-plugin-entry-exports.mjs` + `checks/gates/static-shapes.mjs` + `pnpm verify --strict-warnings`
-- AC3: `packages/bizsim-pack/src/` + `packages/bizsim-pack/scripts/bsim/` + `pnpm lint && pnpm dup` + `checks/gates/complexity.mjs`
-- AC4: `packages/bizsim-pack/scripts/bsim/cli.mjs` + `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` + `checks/gates/static-shapes.mjs`
-- AC5: `.gitignore` + `checks/gates/hygiene.mjs` + `checks/release/artifact.mjs` + `tests/entry/pack-install.entry.mjs` + `pnpm test:entry`
+- AC2: `packages/bizsim-pack/src/index.ts` + `checks/gates/verify-plugin-entry-exports.ts` + `checks/gates/static-shapes.ts` + `pnpm verify --strict-warnings`
+- AC3: `packages/bizsim-pack/src/` + `packages/bizsim-pack/scripts/bsim/` + `pnpm lint && pnpm dup` + `checks/gates/complexity.ts`
+- AC4: `packages/bizsim-pack/scripts/bsim/cli.mjs` + `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` + `checks/gates/static-shapes.ts`
+- AC5: `.gitignore` + `checks/gates/hygiene.ts` + `checks/release/artifact.ts` + `tests/entry/pack-install.entry.mjs` + `pnpm test:entry`
 - AC6: `checks/gates/verify-node-next-types.ts` + `checks/gates/verify-export-jsdoc.ts` + `pnpm verify --strict-warnings`
 - AC7: `checks/quality/coverage-baseline.json` + `checks/mutants/baseline.json` + `checks/release/artifact-manifest.json` + `pnpm test:coverage && pnpm test:client:whole && pnpm test:bilingual && pnpm test:page && pnpm test:mutants && pnpm export-dist`

@@ -36,7 +36,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
 | real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
 | real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh (tested on rc.5) + Chrome; no model; green on 2026-11-03 (renders the case document in a real host; CI runs it on dispatch only) |
-| model-visible surface | `../snapshots/surface/assembled.json` | `pnpm verify` (`pack-install`) | temp `DSH_HOME` + real tarball + `--dump-config`; no model; re-record with `node checks/release/profile-smoke.mjs --record-surface` |
+| model-visible surface | `../snapshots/surface/assembled.json` | `pnpm verify` (`pack-install`) | temp `DSH_HOME` + real tarball + `--dump-config`; no model; re-record with `tsx checks/release/profile-smoke.ts --record-surface` |
 
 The fake hooks runtime (`helpers/client-hooks.mjs`) is a data-flow harness, not a
 renderer: its tests are `accepted-contract consistency`, not the `ui` seam's
@@ -96,7 +96,7 @@ pnpm test:coverage   # same suite; total branch floor and per-file ledger in che
 Both commands write a JUnit report to `runtime/reports/test/junit.xml` (local,
 gitignored); `pnpm verify` writes `runtime/reports/verify/<ISO>.json`.
 
-The JUnit reporter is `checks/report/junit.mjs`, not Node's built-in one, for
+The JUnit reporter is `checks/report/junit.ts`, not Node's built-in one, for
 one reason: attribution. A case carries `classname="<test file>"` and each
 file is its own `<testsuite>`, so a red run answers "which file do I open?"
 without grepping the suite. Node's built-in reporter stamps every case
@@ -109,7 +109,7 @@ runs `verify` + `test:coverage` + `test:coverage:client` + `test:mutants` + `dom
 `pnpm verify`; the test suite does not re-run it.
 
 **Hermetic home.** `pnpm test` (and `test:coverage` / `test:bilingual`) preloads
-`checks/test/preload.mjs`, so every test file gets its own empty temp `DSH_HOME`
+`checks/test/preload.ts`, so every test file gets its own empty temp `DSH_HOME`
 marked by `BSIM_TEST_HOME`; `tests/checks/test/test-home.test.mjs` fails when a test
 process sees the developer's global `~/.dsh`. A test that needs session logs
 passes a home explicitly with `withHome` — never the developer's home. Running
@@ -124,7 +124,7 @@ and static `test(` count (a `.test(` method call or a fixture string also counts
 it is a drift detector, not the run's case count); after an intentional add,
 move, or case change run `pnpm test:census`, then commit the JSON with the suite.
 
-A new suite must also declare a lane. `checks/test/run.mjs` discovers
+A new suite must also declare a lane. `checks/test/run.ts` discovers
 `tests/**` and assigns each file by suffix (or by `tests/checks/`); a file that
 matches no lane, or a unit-lane file that spawns, fails before the run.
 `tests/checks/test/suite-discovery.test.mjs` holds the pure grammar and the live

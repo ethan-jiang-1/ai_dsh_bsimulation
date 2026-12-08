@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { checkPack, checkWorkspace, checkProcess, checkVendor } from '../../../checks/gates/index.mjs';
+import { checkPack, checkWorkspace, checkProcess, checkVendor } from '../../../checks/gates/index.ts';
 import { BP, ROOT, at } from '../../helpers/paths.mjs';
 
 const root = ROOT;

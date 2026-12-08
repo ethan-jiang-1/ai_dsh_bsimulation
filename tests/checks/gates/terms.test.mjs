@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from '../../helpers/run.mjs';
-import { REGISTERED_TERMS, RETIRED_TERMS, checkTerms, retiredHits } from '../../../checks/terms.mjs';
+import { REGISTERED_TERMS, RETIRED_TERMS, checkTerms, retiredHits } from '../../../checks/terms.ts';
 
 function fixture({ bad = '', policy = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-terms-'));

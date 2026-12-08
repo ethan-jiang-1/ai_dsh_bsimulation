@@ -27,14 +27,65 @@ source paths, which the link gate already exempts.
 | `checks/openspec/` | `tools/openspec/` |
 | `checks/build/` | `tools/build/` |
 | `checks/evidence/` | `tools/evidence/` |
-| `checks/gates/ledger-routing.mjs` | `checks/gates/rejected.mjs` (replaced; run `pnpm verify:fast`) |
+| `checks/gates/ledger-routing.mjs` | `checks/gates/rejected.ts` (replaced; run `pnpm verify:fast`) |
 | `checks/types/` | `checks/verify/` (retired client/host TS bridges; run `pnpm typecheck`) |
-| `checks/test/whole-client.vitest.config.ts` | `checks/test/run-whole-client.mjs` (replaced; run `pnpm test:client:whole`) |
+| `checks/test/whole-client.vitest.config.ts` | `checks/test/run-whole-client.ts` (replaced; run `pnpm test:client:whole`) |
 | `checks/release/export-dist.mjs` | `tools/release/export-dist.mjs` |
 | `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |
 | `checks/release/manual-facts.mjs` | `tools/release/manual-facts.mjs` |
 | `probes/cdp/` | `probes/e2e/` |
 | `probes/session/preset-mount-probe.mjs` | `probes/e2e/dsh-page.mjs` (replaced; run `pnpm test:page:dsh`) |
+| `checks/gates/archive-status.mjs` | `checks/gates/archive-status.ts` |
+| `checks/gates/complexity.mjs` | `checks/gates/complexity.ts` |
+| `checks/gates/dev-isolation.mjs` | `checks/gates/dev-isolation.ts` |
+| `checks/gates/dev-parity.mjs` | `checks/gates/dev-parity.ts` |
+| `checks/gates/doc-maps.mjs` | `checks/gates/doc-maps.ts` |
+| `checks/gates/docs-links.mjs` | `checks/gates/docs-links.ts` |
+| `checks/gates/document-only.mjs` | `checks/gates/document-only.ts` |
+| `checks/gates/host-boundary.mjs` | `checks/gates/host-boundary.ts` |
+| `checks/gates/hygiene.mjs` | `checks/gates/hygiene.ts` |
+| `checks/gates/index.mjs` | `checks/gates/index.ts` |
+| `checks/gates/lib.mjs` | `checks/gates/lib.ts` |
+| `checks/gates/openspec.mjs` | `checks/gates/openspec.ts` |
+| `checks/gates/pack.mjs` | `checks/gates/pack.ts` |
+| `checks/gates/process.mjs` | `checks/gates/process.ts` |
+| `checks/gates/product-files.mjs` | `checks/gates/product-files.ts` |
+| `checks/gates/readme-limitations.mjs` | `checks/gates/readme-limitations.ts` |
+| `checks/gates/rejected.mjs` | `checks/gates/rejected.ts` |
+| `checks/gates/release.mjs` | `checks/gates/release.ts` |
+| `checks/gates/research.mjs` | `checks/gates/research.ts` |
+| `checks/gates/static-shapes.mjs` | `checks/gates/static-shapes.ts` |
+| `checks/gates/surface.mjs` | `checks/gates/surface.ts` |
+| `checks/gates/terms.mjs` | `checks/gates/terms.ts` |
+| `checks/gates/vendor.mjs` | `checks/gates/vendor.ts` |
+| `checks/gates/verify-client-domain-graph.mjs` | `checks/gates/verify-client-domain-graph.ts` |
+| `checks/gates/verify-no-unknown-casts.mjs` | `checks/gates/verify-no-unknown-casts.ts` |
+| `checks/gates/workspace.mjs` | `checks/gates/workspace.ts` |
+| `checks/mutants/run.mjs` | `checks/mutants/run.ts` |
+| `checks/quality/baseline-guard.mjs` | `checks/quality/baseline-guard.ts` |
+| `checks/quality/coverage-gate.mjs` | `checks/quality/coverage-gate.ts` |
+| `checks/release/artifact-manifest.mjs` | `checks/release/artifact-manifest.ts` |
+| `checks/release/artifact.mjs` | `checks/release/artifact.ts` |
+| `checks/release/home-canary-smoke.mjs` | `checks/release/home-canary-smoke.ts` |
+| `checks/release/install.mjs` | `checks/release/install.ts` |
+| `checks/release/preflight.mjs` | `checks/release/preflight.ts` |
+| `checks/release/profile-smoke.mjs` | `checks/release/profile-smoke.ts` |
+| `checks/release/smoke-run.mjs` | `checks/release/smoke-run.ts` |
+| `checks/release/tag-smoke.mjs` | `checks/release/tag-smoke.ts` |
+| `checks/release/upgrade-smoke.mjs` | `checks/release/upgrade-smoke.ts` |
+| `checks/release/windows-canary.mjs` | `checks/release/windows-canary.ts` |
+| `checks/report/junit.mjs` | `checks/report/junit.ts` |
+| `checks/terms.mjs` | `checks/terms.ts` |
+| `checks/test/census.mjs` | `checks/test/census.ts` |
+| `checks/test/home.mjs` | `checks/test/home.ts` |
+| `checks/test/lanes.mjs` | `checks/test/lanes.ts` |
+| `checks/test/preload.mjs` | `checks/test/preload.ts` |
+| `checks/test/run-whole-client.mjs` | `checks/test/run-whole-client.ts` |
+| `checks/test/run.mjs` | `checks/test/run.ts` |
+| `checks/verify/coverage.mjs` | `checks/verify/coverage.ts` |
+| `checks/verify/openspec.mjs` | `checks/verify/openspec.ts` |
+| `checks/verify/typecheck.mjs` | `checks/verify/typecheck.ts` |
+| `checks/verify/verify.mjs` | `checks/verify/verify.ts` |
 
 A directory row covers everything under it: `checks/openspec/new-change.mjs` is
 `tools/openspec/new-change.mjs`, and `dev/hooks/pre-commit` is
@@ -76,7 +127,7 @@ frozen layer are out of scope: that layer is history, not a live carrier.
 
 ## Retired document ledgers
 
-- `docs/reference/decisions.md` and `docs/reference/decision-homes.md` were retired in favor of the four-quadrant OpenSpec single authority: positive contracts live in `openspec/specs/`, rejected routes and forbidden seams live in [openspec/rejected/](../../openspec/rejected/README.md) (`R-001..R-NNN`), deferred scope lives in [openspec/triggers.md](../../openspec/triggers.md), and cross-cutting invariants live in [CHARTER.md](../../CHARTER.md) + `openspec/policies/`. Resurrecting either file fails the `rejected` gate (`checks/gates/rejected.mjs`).
+- `docs/reference/decisions.md` and `docs/reference/decision-homes.md` were retired in favor of the four-quadrant OpenSpec single authority: positive contracts live in `openspec/specs/`, rejected routes and forbidden seams live in [openspec/rejected/](../../openspec/rejected/README.md) (`R-001..R-NNN`), deferred scope lives in [openspec/triggers.md](../../openspec/triggers.md), and cross-cutting invariants live in [CHARTER.md](../../CHARTER.md) + `openspec/policies/`. Resurrecting either file fails the `rejected` gate (`checks/gates/rejected.ts`).
 
 ## See also
 

@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { localDate, repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
+import { localDate, repoRoot, resolveChange } from '../../checks/gates/lib.ts';
 import { assertDocMapsGreen } from './map-guard.mjs';
 import {
   checkOpenSpec,
@@ -27,12 +27,12 @@ import {
   resolveChangeModifiedFiles,
   resolveCli,
   skipSpecsRuntimeErrors,
-} from '../../checks/gates/openspec.mjs';
+} from '../../checks/gates/openspec.ts';
 import { renderArchiveIndex } from './archive-index.mjs';
-import { checkHygiene } from '../../checks/gates/hygiene.mjs';
-import { checkRejected } from '../../checks/gates/rejected.mjs';
-import { checkTerms } from '../../checks/gates/terms.mjs';
-import { statusAuditErrors } from '../../checks/gates/archive-status.mjs';
+import { checkHygiene } from '../../checks/gates/hygiene.ts';
+import { checkRejected } from '../../checks/gates/rejected.ts';
+import { checkTerms } from '../../checks/gates/terms.ts';
+import { statusAuditErrors } from '../../checks/gates/archive-status.ts';
 import { findCard, linkCard, moveCard } from '../backlog/move.mjs';
 import { field, namedChangesOf, readCard, reviewErrors, section } from '../backlog/card.mjs';
 

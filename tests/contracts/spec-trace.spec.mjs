@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GATE_LIST } from '../../checks/gates/index.mjs';
-import { discoverSpecFiles } from '../../checks/gates/lib.mjs';
-import { MUTANTS } from '../../checks/mutants/run.mjs';
-import { internalHelperSuites, proofTitleErrors, seamProofErrors, testTitles } from '../../checks/gates/openspec.mjs';
+import { GATE_LIST } from '../../checks/gates/index.ts';
+import { discoverSpecFiles } from '../../checks/gates/lib.ts';
+import { MUTANTS } from '../../checks/mutants/run.ts';
+import { internalHelperSuites, proofTitleErrors, seamProofErrors, testTitles } from '../../checks/gates/openspec.ts';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const GATE_NAMES = new Set(GATE_LIST.map(([name]) => name));

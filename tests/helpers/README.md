@@ -9,6 +9,7 @@ seam can be read independently.
 | `run.mjs` | the flat re-export surface every `tests/lib` suite imports; the builders live under `bundle/` |
 | `whole-client-harness.ts` | shared `composeBizSimWebRoster`, `makeBizSimFetchStub`, `makeWholeClientMock`, `createBizSimClientModule`, typed `readWholeClientCtx`, and `waitForCondition` for split `dsh-whole-client-*.vitest.ts` suites |
 | `vitest-client-setup.ts` | Vitest `client` project setup registering global `React` and clean JSX runtime defaults for migrated `.spec` suites |
+| `vitest-node-setup.ts` | Vitest `node` project setup loading `checks/test/preload.ts` and wiring `afterAll` cleanup registration |
 | `adversarial.mjs` | shared adversarial-world builder (symlink placements, corrupt JSON corpus, ambient & outside byte-hash canaries) |
 | `brief.mjs` | `sampleBrief(runDir)` — a complete v9 brief every run type accepts |
 | `client-bundle.mjs` | the generated client bundle text plus an element-only React stub for client contract suites |

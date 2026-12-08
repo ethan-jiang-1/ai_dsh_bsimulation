@@ -1,0 +1,758 @@
+#!/usr/bin/env node
+/**
+ * The kill-rate baseline: inject one canonical defect at a time and run the
+ * narrowest suite that should notice it. A survivor is a hole in the assets,
+ * not a product statement — it says "this suite did not distinguish".
+ *
+ *   tsx checks/mutants/run.ts            # run all, exit 1 on a survivor
+ *   tsx checks/mutants/run.ts --list
+ *   tsx checks/mutants/run.ts --only M2
+ *   tsx checks/mutants/run.ts --record-baseline   # refresh checks/mutants/baseline.json
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { assignLane, isSuiteFile, isVitestSuite, vitestProjectOf } from '../test/lanes.ts'
+import { formatScalar } from '../gates/lib.ts'
+import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const REPORT = path.join(ROOT, 'runtime/reports/mutants.json')
+const BASELINE = path.join(ROOT, 'checks/mutants/baseline.json')
+
+export interface MutantSpec {
+  id: string
+  name: string
+  file: string
+  from: string
+  to: string
+  alsoFrom?: string
+  alsoTo?: string
+  suite: string
+}
+
+export interface MutantBaselineShape {
+  format?: unknown
+  at?: unknown
+  commit?: unknown
+  packDigest?: unknown
+  durationMs?: unknown
+  total?: unknown
+  killed?: unknown
+  survivors?: unknown
+}
+
+export function baselineProblems({
+  baseline,
+  mutants,
+  packDigest,
+}: {
+  baseline?: unknown
+  mutants?: unknown
+  packDigest?: string | null
+} = {}): { errors: string[]; warnings: string[] } {
+  const errors: string[] = []
+  const warnings: string[] = []
+  if (!baseline || typeof baseline !== 'object') {
+    return { errors: ['missing checks/mutants/baseline.json; run pnpm test:mutants --record-baseline'], warnings }
+  }
+  const b = baseline as MutantBaselineShape
+  if (b.format !== 1) errors.push(`baseline format is ${formatScalar(b.format, 'missing')}, expected 1`)
+  const commit = typeof b.commit === 'string' ? b.commit : ''
+  if (!/^[0-9a-f]{40}$/.test(commit)) errors.push('baseline does not name its run commit')
+  const baselineDigest = typeof b.packDigest === 'string' ? b.packDigest : ''
+  if (!/^[0-9a-f]{64}$/.test(baselineDigest)) errors.push('baseline does not name the pack digest it measured')
+  if (!Array.isArray(mutants)) return { errors, warnings }
+  const total = typeof b.total === 'number' ? b.total : Number(b.total)
+  const killed = typeof b.killed === 'number' ? b.killed : Number(b.killed)
+  if (b.total !== mutants.length) {
+    errors.push(
+      `baseline records ${formatScalar(b.total, 'missing')} mutants, run.ts defines ${mutants.length}; run pnpm test:mutants --record-baseline`,
+    )
+  }
+  if (b.killed !== b.total) {
+    const surviving = Number.isFinite(total) && Number.isFinite(killed) ? total - killed : 'unknown'
+    errors.push(`baseline records ${String(surviving)} surviving mutant(s); a recorded baseline is all-killed`)
+  }
+  if (Array.isArray(b.survivors) && Number.isFinite(total) && Number.isFinite(killed) && b.survivors.length !== total - killed) {
+    errors.push('baseline survivors[] does not match killed/total')
+  }
+  if (packDigest && baselineDigest && packDigest !== baselineDigest) {
+    warnings.push(`the pack changed since the mutation baseline (${commit.slice(0, 8)}); re-run pnpm test:mutants --record-baseline when the affected suites move`)
+  }
+  return { errors, warnings }
+}
+
+/** One defect per grammar/identity rule the 2026-11-14 audit found. */
+export const MUTANTS: MutantSpec[] = [
+  {
+    id: 'M1',
+    name: 'fence-blind heading',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: `  for (let index = 0; index < lines.length; index += 1) {
+    if (flags[index]) continue
+    const match = (visible[index] ?? '').match(HEADING)`,
+    to: `  for (let index = 0; index < lines.length; index += 1) {
+    const match = (visible[index] ?? '').match(HEADING)`,
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+  },
+  {
+    id: 'M2',
+    name: 'fence-blind table',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: '    if (flags[index] || !isTableLine(visible[index] ?? \'\')) continue',
+    to: '    if (!isTableLine(visible[index] ?? \'\')) continue',
+    alsoFrom: '    while (index < lines.length && !flags[index] && isTableLine(visible[index] ?? \'\')) {',
+    alsoTo: '    while (index < lines.length && isTableLine(visible[index] ?? \'\')) {',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M3',
+    name: 'case-sensitive header key',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: '    const key = (match[1] ?? \'\').toLowerCase()',
+    to: '    const key = match[1] ?? \'\'',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+  },
+  {
+    id: 'M4',
+    name: 'header reads past a section',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: `    const section = sectionOfLine(index)
+    if (section) break`,
+    to: '    const section = sectionOfLine(index)',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+  },
+  {
+    id: 'M5',
+    name: 'duplicate heading accepted',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: '  if (section.ambiguous) {',
+    to: '  if (false) {',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M6',
+    name: 'table width unchecked',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: '      if (rowCells.length !== width) {',
+    to: '      if (false) {',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M7',
+    name: 'second table accepted',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: '      if (section.tables.length > 0) {',
+    to: '      if (false) {',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M8',
+    name: 'run-set root as case target',
+    file: 'packages/bizsim-pack/src/lib/paths.ts',
+    from: '  if (path.basename(target) === \'runs\') {',
+    to: '  if (false) {',
+    suite: 'tests/cli/export.e2e.mjs',
+  },
+  {
+    id: 'M9',
+    name: 'sibling-prefix containment',
+    file: 'packages/bizsim-pack/src/lib/paths.ts',
+    from: `  const rel = path.relative(canonicalPath(parent), canonicalPath(child))
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))`,
+    to: '  return String(canonicalPath(child)).startsWith(String(canonicalPath(parent)))',
+    suite: 'tests/cli/workspace-resolve.spec.mjs',
+  },
+  {
+    id: 'M10',
+    name: 'non-transactional document write',
+    file: 'packages/bizsim-pack/src/lib/write.ts',
+    from: '      fs.writeFileSync(plan.tmp, plan.text, { encoding: \'utf8\', mode: 0o600 })',
+    to: '      fs.writeFileSync(plan.file, plan.text, { encoding: \'utf8\', mode: 0o600 })',
+    suite: 'tests/cli/commands.spec.mjs',
+  },
+  {
+    id: 'M11',
+    name: 'panel fence-blind report',
+    file: 'packages/bizsim-pack/src/lib/gates/panel.ts',
+    from: '  const body = sectionBody(text, label)',
+    to: '  const body = text.split(\'\\n\').find(line => line.trim().startsWith(\'##\') && line.includes(label)) ?? null',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M12',
+    name: 'cross-workspace receipt accepted',
+    file: 'packages/bizsim-pack/src/lib/present-receipt.ts',
+    from: '  for (const row of rows.reverse()) {',
+    to: '  for (const row of []) {',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M13',
+    name: 'symlink segment unchecked',
+    file: 'packages/bizsim-pack/src/lib/paths.ts',
+    from: '    let stat: fs.Stats | null = null\n    try {\n      stat = fs.lstatSync(cursor)\n    } catch {\n      stat = null\n    }',
+    to: '    let stat: fs.Stats | null = null',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M14',
+    name: 'transaction rollback skipped',
+    file: 'packages/bizsim-pack/src/lib/write.ts',
+    from: '    for (const plan of renamed) {',
+    to: '    for (const plan of []) {',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M15',
+    name: 'valueless flag coerced to boolean',
+    file: 'packages/bizsim-pack/scripts/bsim/args.ts',
+    from: '    if (next === undefined || next.trim() === \'\' || isKnownFlag) {\n      throw missingValueError(key, spec)\n    }',
+    to: '    if (next === undefined || next.trim() === \'\' || isKnownFlag) {\n      flags[key] = true\n      continue\n    }',
+    alsoFrom: '    if (typeof value === \'boolean\') throw missingValueError(key, spec)',
+    alsoTo: '    if (typeof value === \'boolean\') continue',
+    suite: 'tests/cli/command-matrix.spec.mjs',
+  },
+  {
+    id: 'M16',
+    name: 'shippedFiles ./ prefix dropped',
+    file: 'packages/bizsim-pack/src/lib/pack-id.ts',
+    from: '    const pattern = String(entry).replace(/^\\.\\//, \'\')',
+    to: '    const pattern = String(entry)',
+    suite: 'tests/lib/case/pack-id.spec.mjs',
+  },
+  {
+    id: 'M17',
+    name: 'inline code does not hide comment markers',
+    file: 'packages/bizsim-pack/src/lib/document.ts',
+    from: '      if (tick >= 0 && (start < 0 || tick < start)) {',
+    to: '      if (false) {',
+    suite: 'tests/lib/gates/grammar-combinatorial.spec.mjs',
+  },
+  {
+    id: 'M18',
+    name: 'finalRoute containment removed',
+    file: 'packages/bizsim-pack/src/cockpit/routes.ts',
+    from: '    file = finalFile(run)',
+    to: '    file = { path: path.join(run, \'deliverables/FINAL.md\'), exists: true, isFile: true }',
+    suite: 'tests/lib/cockpit/cockpit.e2e.mjs',
+  },
+  {
+    id: 'M19',
+    name: 'cockpit verdict truncated to human',
+    file: 'packages/bizsim-pack/src/cockpit/process.ts',
+    from: '      verdict = validationVerdict(text)',
+    to: '      verdict = (String(text).match(/validation_verdict:\\s*([a-z]+)/i) || [])[1] || null',
+    suite: 'tests/lib/cockpit/cockpit-process.spec.mjs',
+  },
+  {
+    id: 'M20',
+    name: 'useProcess sequence guard removed',
+    file: 'packages/bizsim-pack/src/client/contract/store.ts',
+    from: '          if (!alive || !isCurrent(seq, storeGeneration, token)) return\n          setView({ loading: false, data, error: null })',
+    to: '          if (!alive) return\n          setView({ loading: false, data, error: null })',
+    suite: 'tests/contracts/cockpit-async-interleaving.spec.mjs',
+  },
+  {
+    id: 'M21',
+    name: 'case-domain raw fs default-deny disabled',
+    file: 'checks/gates/document-only.ts',
+    from: '    if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw, bindings)',
+    to: '    if (false && isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw, bindings)',
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
+  {
+    id: 'M22',
+    name: 'appendContained O_NOFOLLOW dropped',
+    file: 'packages/bizsim-pack/src/lib/write.ts',
+    from: '  const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0)',
+    to: '  const flags = O_WRONLY | O_APPEND | O_CREAT',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+  },
+  {
+    id: 'M23',
+    name: 'rerun history symlink guard dropped',
+    file: 'packages/bizsim-pack/src/lib/write.ts',
+    from: '  const history = assertRealPath(runDir, path.join(\'history\', `iter-${oldIteration}`), { label: \'rerun history\' }).target',
+    to: '  const history = path.join(runDir, \'history\', `iter-${oldIteration}`)',
+    suite: 'tests/lib/run/failure-rerun.e2e.mjs',
+  },
+  {
+    id: 'M24',
+    name: 'withCaseMove target real-path check dropped',
+    file: 'packages/bizsim-pack/src/lib/case-ops.ts',
+    from: '    assertRealPath(targetAnchor ?? path.dirname(resolvedTarget), resolvedTarget, { label: targetLabel })',
+    to: '    /* mutant: skip assertRealPath */',
+    suite: 'tests/cli/adopt.e2e.mjs',
+  },
+  {
+    id: 'M25',
+    name: 'withExternalCaseOutput parent symlink check dropped',
+    file: 'packages/bizsim-pack/src/lib/case-ops.ts',
+    from: '  assertNoOutputParentSymlinks(target, label)',
+    to: '  /* mutant: skip parent symlink guard */',
+    suite: 'tests/cli/export.e2e.mjs',
+  },
+  {
+    id: 'M26',
+    name: 'transferCaseIdentity preserves foreign session pointer',
+    file: 'packages/bizsim-pack/src/lib/case-ops.ts',
+    from: '    session_id: null,',
+    to: '    session_id: state.session_id ?? null,',
+    suite: 'tests/lib/case/case-export.spec.mjs',
+  },
+  {
+    id: 'M27',
+    name: 'destructive: true enforcement disabled in document-only',
+    file: 'checks/gates/document-only.ts',
+    from: '    if (isListedDestructive && !hasDestructiveFlag) {',
+    to: '    if (false && isListedDestructive && !hasDestructiveFlag) {',
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
+  {
+    id: 'M28',
+    name: 'importCase workspace anchor dropped',
+    file: 'packages/bizsim-pack/src/lib/case-export.ts',
+    from: `      targetAnchor: path.basename(path.dirname(candidate)) === 'runs'
+        ? path.dirname(path.dirname(path.dirname(candidate)))
+        : path.dirname(path.dirname(candidate)),`,
+    to: '      targetAnchor: path.dirname(path.dirname(candidate)),',
+    suite: 'tests/cli/adversarial-matrix.e2e.mjs',
+  },
+  {
+    id: 'M29',
+    name: 'cockpit finalRoute symlink containment catch removed',
+    file: 'packages/bizsim-pack/src/cockpit/routes.ts',
+    from: '    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {',
+    to: '    if (false) {',
+    suite: 'tests/lib/gates/adversarial-matrix.spec.mjs',
+  },
+  {
+    id: 'M30',
+    name: 'caseFiles.stat swallows G18 escape as null',
+    file: 'packages/bizsim-pack/src/lib/read.ts',
+    from: `    stat(target: string): fs.Stats | null {
+      const resolved = contained(target)
+      try {
+        return fs.statSync(resolved)
+      } catch (error) {
+        if (isMissingFsError(error)) return null
+        throw error
+      }
+    },`,
+    to: `    stat(target: string): fs.Stats | null {
+      try {
+        return fs.statSync(contained(target))
+      } catch {
+        return null
+      }
+    },`,
+    suite: 'tests/lib/method/read.spec.mjs',
+  },
+  {
+    id: 'M31',
+    name: 'no-silent-error-collapse AST rule disabled',
+    file: 'checks/gates/document-only.ts',
+    from: '    checkSilentErrorCollapse(sourceFile, rel, raw)',
+    to: '    /* mutant: skip checkSilentErrorCollapse */',
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
+  {
+    id: 'M32',
+    name: 'no-unchecked-json-deref AST rule disabled',
+    file: 'checks/gates/document-only.ts',
+    from: '    checkUncheckedJsonDeref(sourceFile, rel, raw)',
+    to: '    /* mutant: skip checkUncheckedJsonDeref */',
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
+  {
+    id: 'M33',
+    name: 'strictNullChecks ratchet disabled in static-shapes',
+    file: 'checks/gates/static-shapes.ts',
+    from: '    ...(strictNullChecks ? [\'--strictNullChecks\', \'true\'] : []),',
+    to: '    /* mutant: skip strictNullChecks */',
+    suite: 'tests/checks/gates/static-shapes.test.mjs',
+  },
+  {
+    id: 'M34',
+    name: 'assertNever exhaustiveness check disabled',
+    file: 'packages/bizsim-pack/src/lib/value.ts',
+    from: '  throw new Error(`unexpected ${context}: ${JSON.stringify(value)}`)',
+    to: '  return value as never',
+    suite: 'tests/lib/method/read.spec.mjs',
+  },
+  {
+    id: 'M35',
+    name: 'corrupt case row Open button remains enabled in CaseCard',
+    file: 'packages/bizsim-pack/src/client/cases/case-card.tsx',
+    from: '<DshButton type="button" disabled variant="ghost" size="sm" className="bsim-ml-auto">',
+    to: '<DshButton type="button" disabled={false} variant="ghost" size="sm" className="bsim-ml-auto">',
+    suite: 'tests/lib/cockpit/reachability.spec.mjs',
+  },
+  {
+    id: 'M36',
+    name: 'setup.json schema-1 legacy fallback disabled in readSetupRegistry',
+    file: 'packages/bizsim-pack/src/lib/setup-record.ts',
+    from: '  if (value.schema === 1) {',
+    to: '  if (false && value.schema === 1) {',
+    suite: 'tests/cli/cross-consumer-dirty-home.e2e.mjs',
+  },
+  {
+    id: 'M37',
+    name: 'partial-catch tail fallthrough check disabled in document-only',
+    file: 'checks/gates/document-only.ts',
+    from: '        } else if (!catchThrowsUnknown(block)) {',
+    to: '        } else if (false) {',
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
+  {
+    id: 'M38',
+    name: 'multi-statement JSON.parse deref check disabled in document-only',
+    file: 'checks/gates/document-only.ts',
+    from: '        if (base && ts.isIdentifier(base) && unchecked.has(base.text)) {',
+    to: '        if (false) {',
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
+  {
+    id: 'M39',
+    name: 'assessment gate sourceLedger swallows corrupt or non-object sources.json',
+    file: 'packages/bizsim-pack/src/lib/gates/assessment.ts',
+    from: '    if (result.status !== \'absent\') {',
+    to: '    if (false) {',
+    suite: 'tests/lib/gates/sources.spec.mjs',
+  },
+  {
+    id: 'M40',
+    name: 'manualDrift folds unreadable manuals into missing',
+    file: 'packages/bizsim-pack/src/lib/manual.ts',
+    from: '    if (result.status === \'absent\') missing.push(rel)',
+    to: '    if (result.status === \'absent\' || result.status === \'unreadable\') missing.push(rel)',
+    suite: 'tests/lib/run/run.spec.mjs',
+  },
+  {
+    id: 'M41',
+    name: 'session-log forEachSessionEvent accepts non-object JSONL rows',
+    file: 'packages/bizsim-pack/src/lib/session-log.ts',
+    from: '      if (!event || typeof event !== \'object\' || Array.isArray(event)) {',
+    to: '      if (false) {',
+    suite: 'tests/lib/evidence/session-log.spec.mjs',
+  },
+  {
+    id: 'M42',
+    name: 'basisDigest ignores corrupt state.json via stateRes check bypass',
+    file: 'packages/bizsim-pack/src/lib/digest.ts',
+    from: '  if (stateRes.status !== \'absent\') {',
+    to: '  if (false && stateRes.status !== \'absent\') {',
+    suite: 'tests/cli/adversarial-matrix.e2e.mjs',
+  },
+  {
+    id: 'M43',
+    name: 'charts parseEffect concatenates unrelated digits in prose',
+    file: 'packages/bizsim-pack/src/client/decision/charts.tsx',
+    from: `  const match = normalized.match(EFFECT_PATTERN)
+  if (!match) return null
+  const sign = match[1] === '-' ? '-' : ''
+  const mult = match[3] ? (EFFECT_MULTIPLIERS[match[3].toLowerCase()] ?? 1) : 1
+  const num = Number(\`\${sign}\${match[2] ?? ''}\`) * mult`,
+    to: `  const digits = normalized.replace(/[^0-9.+-]/g, '')
+  if (!digits) return null
+  const num = Number(digits)`,
+    suite: 'tests/contracts/cockpit-charts-whatif.spec.mjs',
+  },
+  {
+    id: 'M44',
+    name: 'studio-styles reintroduces nowrap overflow on sensitivity value',
+    file: 'packages/bizsim-pack/src/client/contract/studio.css',
+    from: '.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }',
+    to: '.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }',
+    suite: 'tests/contracts/cockpit-charts-whatif.spec.mjs',
+  },
+  {
+    id: 'M45',
+    name: 'client registration leaks injected styles on HMR dispose',
+    file: 'packages/bizsim-pack/src/client/registration.tsx',
+    from: '      if (typeof disposeStyles === \'function\') disposeStyles()',
+    to: '      /* leaked style on dispose */',
+    suite: 'tests/contracts/dsh-plugin-lifecycle.spec.mjs',
+  },
+  {
+    id: 'M46',
+    name: 'cockpit projection route skips run-set-as-workspace refusal',
+    file: 'packages/bizsim-pack/src/cockpit/routes.ts',
+    from: `function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  const onRunSet = runSetRefusal(req)
+  if (onRunSet) {`,
+    to: `function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  const onRunSet = runSetRefusal(req)
+  if (false && onRunSet) {`,
+    suite: 'tests/lib/cockpit/routes-adversarial.spec.mjs',
+  },
+  {
+    id: 'M47',
+    name: 'host enterSession allows cross-workspace run binding',
+    file: 'packages/bizsim-pack/src/host/workspace.ts',
+    from: '  if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }',
+    to: '  if (false && !runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }',
+    suite: 'tests/lib/cockpit/routes-adversarial.spec.mjs',
+  },
+  {
+    id: 'M48',
+    name: 'hitl shellEgressDecision skips shell chaining guard on restricted runs',
+    file: 'packages/bizsim-pack/src/hitl/egress.ts',
+    from: '  if (SHELL_CHAIN.test(command)) {',
+    to: '  if (false && SHELL_CHAIN.test(command)) {',
+    suite: 'tests/lib/host/dsh-agent-loop-host.spec.mjs',
+  },
+  {
+    id: 'M49',
+    name: 'hitl readHeadlessAnswerBatch skips H0 phase gate after framed',
+    file: 'packages/bizsim-pack/src/hitl/answers.ts',
+    from: '  if (!phase || ![\'intake\', \'framed\'].includes(phase)) return null',
+    to: '  if (false && (!phase || ![\'intake\', \'framed\'].includes(phase))) return null',
+    suite: 'tests/lib/host/dsh-agent-loop-host.spec.mjs',
+  },
+  {
+    id: 'M50',
+    name: 'host trace-log isProtectedBashWrite misses protected artifact shell mutation',
+    file: 'packages/bizsim-pack/src/host/trace-log.ts',
+    from: 'export function isProtectedBashWrite(command: unknown): boolean {\n  if (typeof command !== \'string\' || !PROTECTED_PATH_IN_CMD_RE.test(command)) return false',
+    to: 'export function isProtectedBashWrite(command: unknown): boolean {\n  if (true || typeof command !== \'string\' || !PROTECTED_PATH_IN_CMD_RE.test(command)) return false',
+    suite: 'tests/lib/host/dsh-agent-loop-host.spec.mjs',
+  },
+  {
+    id: 'M51',
+    name: 'host default-workspace validateLeafName allows reserved default-workspace',
+    file: 'packages/bizsim-pack/src/host/default-workspace.ts',
+    from: '  if (candidate === RESERVED_DSH_DEFAULT_DIR) {',
+    to: '  if (false && candidate === RESERVED_DSH_DEFAULT_DIR) {',
+    suite: 'tests/lib/host/host-default-workspace.spec.mjs',
+  },
+  {
+    id: 'M52',
+    name: 'cockpit studio stripInlineMarkdown leaves raw Markdown emphasis unstripped',
+    file: 'packages/bizsim-pack/src/cockpit/studio.ts',
+    from: 'function stripInlineMarkdown(value: unknown): string {\n  return asText(value)',
+    to: 'function stripInlineMarkdown(value: unknown): string {\n  if (true) return asText(value).trim()\n  return asText(value)',
+    suite: 'tests/contracts/cockpit-studio.spec.mjs',
+  },
+  {
+    id: 'M53',
+    name: 'trajectory-diagnose findZipEocd accepts non-ZIP buffer instead of throwing',
+    file: 'packages/bizsim-pack/src/lib/trajectory-diagnose.ts',
+    from: '  throw new Error(`not a valid ZIP archive: ${zipPath}`)',
+    to: '  return 0',
+    suite: 'tests/lib/evidence/trajectory-diagnose.spec.mjs',
+  },
+  {
+    id: 'M54',
+    name: 'bsim doctor treats unselected dsh-bizsim-pack as selected',
+    file: 'packages/bizsim-pack/scripts/bsim/commands/doctor.ts',
+    from: '  const hasPack = bundles.includes(\'dsh-bizsim-pack\')',
+    to: '  const hasPack = true',
+    suite: 'tests/installation/setup-doctor-boundaries.e2e.mjs',
+  },
+  {
+    id: 'M55',
+    name: 'projection pendingHitl hides candidate_selection after build_alternatives',
+    file: 'packages/bizsim-pack/src/cockpit/projection.ts',
+    from: '    if (type === \'candidate_selection\') return latest.option === \'revise\' || latest.option === \'build_alternatives\'',
+    to: '    if (type === \'candidate_selection\') return latest.option === \'revise\'',
+    suite: 'tests/lib/cockpit/consistency-oracle.spec.mjs',
+  },
+  {
+    id: 'M56',
+    name: 'intake-actions insertReferenceIntoComposer omits captureInsertion TokenSpan',
+    file: 'packages/bizsim-pack/src/client/contract/intake-actions.tsx',
+    from: '      const span = inputActions.captureInsertion()\n      if (span && inputActions.insertText(refLine, span) !== false) return true',
+    to: '      if (inputActions.insertText(refLine) !== false) return true',
+    suite: 'tests/contracts/cockpit-intake-concierge.spec.mjs',
+  },
+  {
+    id: 'M57',
+    name: 'decision-studio WhatIfLab skips overrides reset when switching runPath',
+    file: 'packages/bizsim-pack/src/client/decision/decision-studio.tsx',
+    from: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n    }',
+    to: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n    }',
+    suite: 'tests/contracts/cockpit-studio.spec.mjs',
+  },
+  {
+    id: 'M58',
+    name: 'tool-views openExpertArtifact drops runPath prefix on openFile fallback',
+    file: 'packages/bizsim-pack/src/client/expert/tool-views.tsx',
+    from: '  props.openFile(runPath ? `${runPath}/${artifactRel}` : artifactRel)',
+    to: '  props.openFile(artifactRel)',
+    suite: 'tests/contracts/cockpit-expert-onboarding.spec.mjs',
+  },
+  {
+    id: 'M59',
+    name: 'ingest-pdf Td horizontal advance inserts newline instead of word space',
+    file: 'packages/bizsim-pack/src/lib/ingest-pdf.ts',
+    from: '      if (Math.abs(ty) > 0.5) {\n        state.blockParts.push(\'\\n\')\n      } else if (Math.abs(tx) > 0.1) {\n        maybeInsertSpaceOnAdvance(state, tx)\n      }',
+    to: '      state.blockParts.push(\'\\n\')',
+    suite: 'tests/lib/run/ingest.spec.mjs',
+  },
+  {
+    id: 'M60',
+    name: 'view-model sessionCapabilities drops resumable HITL handoff on readonly_resumable_hitl',
+    file: 'packages/bizsim-pack/src/client/contract/view-model.ts',
+    from: '  readonly_resumable_hitl: Object.freeze({\n    mode: \'readonly_resumable_hitl\',\n    readonly: true,\n    lockComposer: true,\n    canDraft: false,\n    canResumePendingHitl: true,',
+    to: '  readonly_resumable_hitl: Object.freeze({\n    mode: \'readonly_resumable_hitl\',\n    readonly: true,\n    lockComposer: true,\n    canDraft: false,\n    canResumePendingHitl: false,',
+    suite: 'tests/contracts/cockpit-view-model.spec.mjs',
+  },
+  {
+    id: 'M61',
+    name: 'view-model deriveCaseViewModel leaks recommendation on not_ready and legacy runs',
+    file: 'packages/bizsim-pack/src/client/contract/view-model.ts',
+    from: '  const canShowRecommendation = Boolean(\n    proj && !proj.legacy && (hasReadiness\n      ? (readinessState === \'ready\' || readinessState === \'ready_with_gaps\')\n      : Boolean(opts.allowImplicitReadiness)),\n  )',
+    to: '  const canShowRecommendation = Boolean(proj)',
+    suite: 'tests/contracts/cockpit-view-model.spec.mjs',
+  },
+]
+
+function git(args: readonly string[]): SpawnSyncReturns<string> {
+  return spawnSync('git', [...args], { cwd: ROOT, encoding: 'utf8' })
+}
+
+function cleanTree(): boolean {
+  const status = git(['status', '--porcelain', '-uno'])
+  return status.status === 0 && status.stdout.trim() === ''
+}
+
+function resolveVitestBin(): string {
+  return process.platform === 'win32'
+    ? path.join(ROOT, 'node_modules', '.bin', 'vitest.cmd')
+    : path.join(ROOT, 'node_modules', '.bin', 'vitest')
+}
+
+function runSuite(suite: string): boolean {
+  if (isVitestSuite(ROOT, suite)) {
+    const project = vitestProjectOf(ROOT, suite) ?? 'client'
+    const result = spawnSync(
+      resolveVitestBin(),
+      ['run', '--config', path.join(ROOT, 'vitest.config.ts'), '--project', project, suite],
+      { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' },
+    )
+    return result.status === 0
+  }
+  const result = spawnSync(process.execPath, ['--test', suite], { cwd: ROOT, encoding: 'utf8' })
+  return result.status === 0
+}
+
+export function suiteConfigErrors(mutants: readonly MutantSpec[], root: string = ROOT): string[] {
+  const errors: string[] = []
+  for (const mutant of mutants) {
+    const rel = mutant.suite.replaceAll('\\', '/').replace(/^\.\//, '')
+    let stat: fs.Stats | null = null
+    try {
+      stat = fs.statSync(path.join(root, rel))
+    } catch {
+      stat = null
+    }
+    if (!stat?.isFile()) {
+      errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a regular file: ${rel}`)
+      continue
+    }
+    if (!isSuiteFile(rel) || !assignLane(rel).lane) {
+      errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a suite file: ${rel}`)
+    }
+  }
+  return errors
+}
+
+export function onlySelectionErrors(argv: readonly string[], mutants: readonly MutantSpec[] = MUTANTS): string[] {
+  const index = argv.indexOf('--only')
+  if (index < 0) return []
+  const value = argv[index + 1]
+  if (!value || value.startsWith('--')) return ['--only needs a mutant id']
+  if (!mutants.some(mutant => mutant.id === value)) return [`unknown mutant id: ${value}`]
+  return []
+}
+
+function apply(mutant: MutantSpec): string | null {
+  const file = path.join(ROOT, mutant.file)
+  const source = fs.readFileSync(file, 'utf8')
+  const pairs: Array<[string, string]> = [[mutant.from, mutant.to]]
+  if (mutant.alsoFrom !== undefined && mutant.alsoTo !== undefined) pairs.push([mutant.alsoFrom, mutant.alsoTo])
+  for (const [from] of pairs) {
+    const count = source.split(from).length - 1
+    if (count !== 1) return `expected one occurrence of the mutation site in ${mutant.file}, found ${count}`
+  }
+  let next = source
+  for (const [from, to] of pairs) next = next.replace(from, to)
+  fs.writeFileSync(file, next, 'utf8')
+  return null
+}
+
+function main(): number {
+  const argv = process.argv.slice(2)
+  if (argv.includes('--list')) {
+    for (const mutant of MUTANTS) process.stdout.write(`${mutant.id} ${mutant.name}\n`)
+    return 0
+  }
+  const selectionErrors = onlySelectionErrors(argv)
+  if (selectionErrors.length > 0) {
+    process.stdout.write('mutants: invalid mutant selection\n')
+    for (const error of selectionErrors) process.stdout.write(`  ${error}\n`)
+    return 2
+  }
+  const only = argv.includes('--only') ? (argv[argv.indexOf('--only') + 1] ?? null) : null
+  const record = argv.includes('--record-baseline')
+  if (record && only) {
+    process.stdout.write('mutants: --record-baseline needs the full set, not --only (a baseline names every defect)\n')
+    return 2
+  }
+  if (!cleanTree()) {
+    process.stdout.write('mutants: the tree is dirty; commit or stash first (a mutant is restored with git checkout)\n')
+    return 2
+  }
+  const startedAt = Date.now()
+  const startedCommit = git(['rev-parse', 'HEAD']).stdout.trim()
+  const startedDigest = packIdentity(path.join(ROOT, 'packages/bizsim-pack')).digest
+  const selected = MUTANTS.filter(entry => !only || entry.id === only)
+  const configErrors = suiteConfigErrors(selected)
+  if (configErrors.length > 0) {
+    process.stdout.write('mutants: invalid mutant configuration\n')
+    for (const error of configErrors) process.stdout.write(`  ${error}\n`)
+    return 2
+  }
+  const results: Array<MutantSpec & { result: 'INVALID' | 'SURVIVED' | 'KILLED'; detail: string }> = []
+  for (const mutant of selected) {
+    const problem = apply(mutant)
+    if (problem) {
+      results.push({ ...mutant, result: 'INVALID', detail: problem })
+      git(['checkout', '--', mutant.file])
+      continue
+    }
+    const passed = runSuite(mutant.suite)
+    git(['checkout', '--', mutant.file])
+    results.push({ ...mutant, result: passed ? 'SURVIVED' : 'KILLED', detail: mutant.suite })
+  }
+  const killed = results.filter(entry => entry.result === 'KILLED').length
+  process.stdout.write(`mutants: ${killed}/${results.length} killed\n`)
+  for (const entry of results) {
+    process.stdout.write(`${entry.result.padEnd(9)} ${entry.id} ${entry.name} (${entry.detail})\n`)
+  }
+  fs.mkdirSync(path.dirname(REPORT), { recursive: true })
+  fs.writeFileSync(REPORT, `${JSON.stringify({ at: new Date().toISOString(), killed, total: results.length, results }, null, 2)}\n`)
+  if (record) {
+    const baseline = {
+      format: 1,
+      at: new Date().toISOString(),
+      commit: startedCommit,
+      packDigest: startedDigest,
+      durationMs: Date.now() - startedAt,
+      total: results.length,
+      killed,
+      survivors: results.filter(entry => entry.result !== 'KILLED').map(entry => entry.id),
+    }
+    fs.writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`)
+    process.stdout.write(`mutants: baseline written to ${path.relative(ROOT, BASELINE)} (${baseline.commit.slice(0, 8)}, ${baseline.killed}/${baseline.total})\n`)
+  }
+  return killed === results.length ? 0 : 1
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main()

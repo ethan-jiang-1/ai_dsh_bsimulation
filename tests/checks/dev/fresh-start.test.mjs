@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { ROOT } from '../../helpers/run.mjs';
-import { writeCensus } from '../../../checks/test/lanes.mjs';
+import { writeCensus } from '../../../checks/test/lanes.ts';
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const bash = (args, options = {}) => spawnSync('bash', args, { encoding: 'utf8', timeout: 60000, ...options });
@@ -133,7 +133,7 @@ test('the fresh-clone fallback is documented', () => {
 });
 
 test('the full gate has the same installed-DSH fallback as the dev GUI', () => {
-  const source = read('checks/release/profile-smoke.mjs');
+  const source = read('checks/release/profile-smoke.ts');
   assert.match(source, /DSH_BIN|resolveInstalledDshBin/);
   assert.match(source, /vendor\/dsh\/apps\/web\/dist\/index\.html/);
   assert.match(source, /pnpm vendor:build/);
@@ -236,7 +236,7 @@ test('dev env.sh unsets BSIM_HOME and host home resolution avoids cross-home spl
 });
 
 test('resolveInstalledDshBin finds PATH dsh while skipping directories and checkout shims, and live docs carry no type -P bashism', async () => {
-  const { resolveInstalledDshBin } = await import('../../../checks/release/smoke-run.mjs');
+  const { resolveInstalledDshBin } = await import('../../../checks/release/smoke-run.ts');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dsh-path-'));
   try {
     const repoDir = path.join(tmp, 'repo');
@@ -687,7 +687,7 @@ test('test runners fail fast with exact vendor-build recovery when vendored DSH 
     const binDir = path.join(root, 'node_modules/.bin');
     fs.mkdirSync(binDir, { recursive: true });
     fs.writeFileSync(path.join(binDir, binName), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
-    const whole = spawnSync(process.execPath, [path.join(ROOT, 'checks/test/run-whole-client.mjs')], {
+    const whole = spawnSync(process.execPath, [path.join(ROOT, 'checks/test/run-whole-client.ts')], {
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, BSIM_TEST_ROOT: root },
@@ -701,7 +701,7 @@ test('test runners fail fast with exact vendor-build recovery when vendored DSH 
     fs.mkdirSync(path.join(root, 'tests/contracts'), { recursive: true });
     fs.writeFileSync(path.join(root, 'tests/contracts/sample.spec.mjs'), "import test from 'node:test';\ntest('ok', () => {});\n");
     writeCensus(root);
-    const runner = spawnSync(process.execPath, [path.join(ROOT, 'checks/test/run.mjs'), '--lane', 'spec'], {
+    const runner = spawnSync(process.execPath, [path.join(ROOT, 'checks/test/run.ts'), '--lane', 'spec'], {
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, BSIM_TEST_ROOT: root },

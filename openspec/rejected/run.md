@@ -4,7 +4,7 @@
 
 Rejected state-machine, session-binding, evidence-discovery, and product-gate
 designs for the `run` domain (`run/protocol`, `run/lifecycle`, `run/evidence`,
-`run/gates`, `run/legacy`). Enforced by `checks/gates/rejected.mjs`.
+`run/gates`, `run/legacy`). Enforced by `checks/gates/rejected.ts`.
 
 ## Active
 

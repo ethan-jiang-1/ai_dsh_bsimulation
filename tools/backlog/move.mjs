@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
+import { repoRoot, resolveChange } from '../../checks/gates/lib.ts';
 import {
   STATES, TERMINAL, REVIEWED, acceptanceIds, landingLines, namedChangesOf, parseChangeMap, readCard, redGreenErrors, reviewErrors, section,
 } from './card.mjs';

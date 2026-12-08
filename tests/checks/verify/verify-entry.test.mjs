@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { runAllGates } from '../../../checks/gates/index.mjs';
+import { runAllGates } from '../../../checks/gates/index.ts';
 import { ROOT } from '../../helpers/run.mjs';
 
 test('a crashing gate is reported, not thrown past the report writer', () => {
@@ -32,16 +32,16 @@ test('gate errors are prefixed with the gate name and ok mirrors them', () => {
 });
 
 test('the verify entry writes a report that names crashes and its own finish time', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'checks/verify/verify.mjs'), 'utf8');
+  const source = fs.readFileSync(path.join(ROOT, 'checks/verify/verify.ts'), 'utf8');
   assert.match(source, /crashedGates/, 'the report names crashed gates');
   assert.match(source, /finishedAt/, 'the report stamps when it finished');
   assert.match(source, /runtime\/reports\/verify/, 'the report lands in a durable local path');
-  const index = fs.readFileSync(path.join(ROOT, 'checks/gates/index.mjs'), 'utf8');
+  const index = fs.readFileSync(path.join(ROOT, 'checks/gates/index.ts'), 'utf8');
   assert.match(index, /gate crashed/, 'the aggregator converts a throw into a result');
 });
 
 test('verify --strict-warnings turns warnings into failure and summary surfaces warning count', async () => {
-  const { evaluateVerifyOutcome, formatVerifySummary } = await import('../../../checks/verify/verify.mjs');
+  const { evaluateVerifyOutcome, formatVerifySummary } = await import('../../../checks/verify/verify.ts');
   assert.equal(typeof evaluateVerifyOutcome, 'function');
   assert.equal(typeof formatVerifySummary, 'function');
 

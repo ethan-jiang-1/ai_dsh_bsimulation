@@ -169,7 +169,7 @@ Every value a release can change is rendered from
 range, baseline, digest, profile name, and port. Prose stays in the template;
 changing a fact is one edit, and `tests/checks/release/manual-facts.test.mjs` fails when
 the tracked manual stops repeating it. The artifact manifest is generated from
-the same pack by `checks/release/artifact-manifest.mjs`.
+the same pack by `checks/release/artifact-manifest.ts`.
 
 ## The artifact
 
@@ -246,11 +246,11 @@ offline channel after publication; the registry becomes the main path.
 
 ## What the gate checks
 
-`checks/gates/release.mjs` (versions/tags/manual) and `checks/gates/pack.mjs`
+`checks/gates/release.ts` (versions/tags/manual) and `checks/gates/pack.ts`
 (manifest metadata, `engines.dsh`, files surface, presets/skills) plus
-`checks/release/artifact.mjs` (tarball shape),
-`checks/release/artifact-manifest.mjs` (manual/manifest/tarball agreement),
-`checks/release/tag-artifact.mjs` (the current version's tag and the working tree
+`checks/release/artifact.ts` (tarball shape),
+`checks/release/artifact-manifest.ts` (manual/manifest/tarball agreement),
+`checks/release/tag-artifact.ts` (the current version's tag and the working tree
 record the same artifact), and
 `tools/release/dirty-guard.mjs` (the `export-dist` preflight).
 

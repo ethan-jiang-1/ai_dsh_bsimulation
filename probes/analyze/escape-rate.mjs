@@ -11,8 +11,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { localDate, repoRoot } from '../../checks/gates/lib.mjs';
-import { assignLane } from '../../checks/test/lanes.mjs';
+import { localDate, repoRoot } from '../../checks/gates/lib.ts';
+import { assignLane } from '../../checks/test/lanes.ts';
 import { parseHeader, permanentRegression, permanentRegressionFiles, section } from '../../tools/backlog/card.mjs';
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs';
 

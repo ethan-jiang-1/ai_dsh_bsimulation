@@ -109,7 +109,7 @@ test('compareAgentPack distinguishes match, mismatch, and unpinned', () => {
 
 /**
  * `shippedFiles` is the single owner of the pack's shipped surface, shared by
- * `packIdentity` and `checks/terms.mjs`. These fixtures exercise the edges that
+ * `packIdentity` and `checks/terms.ts`. These fixtures exercise the edges that
  * previously forked into two copies: bare directory entries, `./` prefixes,
  * dotfiles, and ordered `!` exclusions/re-inclusions.
  */

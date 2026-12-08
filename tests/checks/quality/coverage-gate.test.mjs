@@ -4,7 +4,7 @@ import {
   baselineFrom,
   coverageProblems,
   parseLcov,
-} from '../../../checks/quality/coverage-gate.mjs';
+} from '../../../checks/quality/coverage-gate.ts';
 
 function lcov(entries) {
   return entries.map((entry) => [

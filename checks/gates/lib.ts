@@ -1,0 +1,336 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+export interface ChangeLocation {
+  id: string
+  name: string
+  path: string
+  archived: boolean
+  date: string | null
+}
+
+export interface DiscoveredSpecFile {
+  capability: string
+  file: string
+}
+
+export interface GateOutcome {
+  ok: boolean
+  errors: string[]
+  warnings?: string[]
+  skipped?: string[]
+  [key: string]: unknown
+}
+
+/** Return the repository root directory containing `checks/gates/`. */
+export function repoRoot(): string {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+}
+
+export function exists(p: string): boolean {
+  return fs.existsSync(p)
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export function errorStderrOrMessage(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const rec = error as { stderr?: unknown; message?: unknown }
+    if (typeof rec.stderr === 'string' && rec.stderr.trim() !== '') return rec.stderr.trim()
+    if (typeof rec.message === 'string' && rec.message.trim() !== '') return rec.message.trim()
+  }
+  return String(error)
+}
+
+export function errorExitStatus(error: unknown): number | null {
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = (error as { status?: unknown }).status
+    return typeof status === 'number' ? status : null
+  }
+  return null
+}
+
+export function errorCode(error: unknown): string | null {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code
+    return typeof code === 'string' ? code : null
+  }
+  return null
+}
+
+/**
+ * The local calendar date as `YYYY-MM-DD`.
+ *
+ * `toISOString()` is UTC: a card created or archived at 04:25 in Shanghai was
+ * dated to the previous UTC day. The backlog ledger is a human work ledger, so
+ * it follows the local day; pass `now` to make the rule testable.
+ */
+export function localDate(now: Date = new Date()): string {
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+export function has(text: string, needle: string): boolean {
+  return text.includes(needle)
+}
+
+export function formatScalar(value: unknown, fallback = ''): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === null || value === undefined || typeof value === 'symbol' || typeof value === 'function') return fallback
+  return JSON.stringify(value)
+}
+
+/**
+ * Resolve a change id to its directory, whether it is active or archived.
+ * OpenSpec dates an archive as `YYYY-MM-DD-<id>`; the stem must stay usable
+ * for `backlog:move` after `openspec archive` renames the directory.
+ */
+export function resolveChange(root: string, id: unknown): ChangeLocation | null {
+  const clean = typeof id === 'string' || typeof id === 'number' ? String(id).replaceAll('`', '').trim() : ''
+  if (!clean) return null
+  const changes = path.join(root, 'openspec/changes')
+  const active = path.join(changes, clean)
+  if (exists(active) && fs.statSync(active).isDirectory()) {
+    return { id: clean, name: clean, path: active, archived: false, date: null }
+  }
+  const archive = path.join(changes, 'archive')
+  if (!exists(archive)) return null
+  for (const name of fs.readdirSync(archive).sort()) {
+    if (name !== clean && !name.endsWith(`-${clean}`)) continue
+    const dir = path.join(archive, name)
+    if (!fs.statSync(dir).isDirectory()) continue
+    const date = /^(\d{4}-\d{2}-\d{2})-/.exec(name)?.[1] ?? null
+    return { id: clean, name, path: dir, archived: true, date }
+  }
+  return null
+}
+
+export function readJson(p: string): unknown {
+  return JSON.parse(fs.readFileSync(p, 'utf8'))
+}
+
+export function git(root: string, args: readonly string[]): string {
+  return execFileSync('git', [...args], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+}
+
+export function walk(dir: string, out: string[] = []): string[] {
+  if (!exists(dir)) return out
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'runs' || entry.name === 'runtime') {
+      continue
+    }
+    const p = path.join(dir, entry.name)
+    if (entry.isDirectory()) walk(p, out)
+    else out.push(p)
+  }
+  return out
+}
+
+/**
+ * Discover every `spec.md` under `specsDir` recursively — supporting both flat
+ * `<capability>/spec.md` and nested `<domain>/<capability>/spec.md` paths —
+ * sorted deterministically by POSIX capability path.
+ */
+export function discoverSpecFiles(specsDir: string): DiscoveredSpecFile[] {
+  if (!exists(specsDir)) return []
+  const entries: DiscoveredSpecFile[] = []
+  for (const raw of fs.readdirSync(specsDir, { recursive: true })) {
+    const rel = String(raw)
+    if (path.basename(rel) !== 'spec.md') continue
+    const capability = rel.split(path.sep).slice(0, -1).join('/')
+    if (!capability) continue
+    entries.push({ capability, file: path.join(specsDir, rel) })
+  }
+  return entries.sort((a, b) => a.capability.localeCompare(b.capability))
+}
+
+/**
+ * Drop ```diff (or ~~~diff) blocks before prose/token scans so reverse patches stay stored data.
+ */
+export function stripDiffFences(text: string): string {
+  const lines = text.split('\n')
+  const out: string[] = []
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    const open = /^(`{3,}|~{3,})diff[ \t]*$/.exec(line)
+    if (!open) {
+      out.push(line)
+      continue
+    }
+    const fence = open[1] ?? ''
+    const marker = fence[0] ?? '`'
+    const close = new RegExp(`^${marker}{${fence.length},}[ \\t]*$`)
+    let j = i + 1
+    while (j < lines.length && !close.test(lines[j] ?? '')) j += 1
+    if (j >= lines.length) {
+      out.push(line)
+      continue
+    }
+    i = j
+  }
+  return out.join('\n')
+}
+
+/**
+ * Strip JavaScript/TypeScript comments while keeping string, template, and regex literals intact.
+ */
+export function stripSourceComments(text: string): string {
+  const src = text
+  const REGEX_PRECEDERS = new Set('(,=:[!&|?{};+-*%~^<>'.split(''))
+  const REGEX_KEYWORDS = new Set([
+    'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'case', 'do', 'else', 'yield', 'await',
+  ])
+  let out = ''
+  let i = 0
+  let significant = ''
+  let word = ''
+  const keep = (value: string): void => {
+    out += value
+    i += value.length
+  }
+  while (i < src.length) {
+    const ch = src[i] ?? ''
+    const next = src[i + 1] ?? ''
+    if (ch === '/' && next === '/') {
+      while (i < src.length && src[i] !== '\n') i += 1
+      continue
+    }
+    if (ch === '/' && next === '*') {
+      i += 2
+      while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i += 1
+      i += 2
+      out += ' '
+      continue
+    }
+    if (ch === '/' && (significant === '' || REGEX_PRECEDERS.has(significant) || REGEX_KEYWORDS.has(word))) {
+      keep('/')
+      let inClass = false
+      while (i < src.length) {
+        const c = src[i] ?? ''
+        if (c === '\\') {
+          keep(src.slice(i, i + 2))
+          continue
+        }
+        if (c === '[') inClass = true
+        else if (c === ']') inClass = false
+        else if (c === '/' && !inClass) {
+          keep('/')
+          break
+        } else if (c === '\n') {
+          break
+        }
+        keep(c)
+      }
+      significant = '/'
+      word = ''
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      keep(ch)
+      const quote = ch
+      while (i < src.length) {
+        const c = src[i] ?? ''
+        if (c === '\\') {
+          keep(src.slice(i, i + 2))
+          continue
+        }
+        keep(c)
+        if (c === quote) break
+      }
+      significant = quote
+      word = ''
+      continue
+    }
+    keep(ch)
+    if (!/\s/.test(ch)) {
+      if (/\w/.test(ch)) word += ch
+      else {
+        significant = ch
+        word = ''
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * The regular files a glob matches (`fs.globSync` filtered to regular files only).
+ */
+export function globFiles(pattern: string): string[] {
+  let matches: string[] = []
+  try {
+    matches = fs.globSync(pattern)
+  } catch {
+    return []
+  }
+  return matches.filter((file) => {
+    try {
+      return fs.statSync(file).isFile()
+    } catch {
+      return false
+    }
+  })
+}
+
+/**
+ * Keep every failed verify report and the most recent successful ones (`latest.json` never pruned).
+ */
+export function pruneReports(dir: string, { keepSuccess = 10 }: { keepSuccess?: number } = {}): string[] {
+  if (!exists(dir)) return []
+  const files = fs.readdirSync(dir).filter(name => name.endsWith('.json') && name !== 'latest.json')
+  const keep = new Set<string>()
+  const successes: Array<{ file: string; mtime: number }> = []
+  for (const file of files) {
+    let report: unknown
+    try {
+      report = readJson(path.join(dir, file))
+    } catch {
+      keep.add(file)
+      continue
+    }
+    if (report && typeof report === 'object' && 'ok' in report && (report as { ok?: unknown }).ok === true) {
+      successes.push({ file, mtime: fs.statSync(path.join(dir, file)).mtimeMs })
+    } else {
+      keep.add(file)
+    }
+  }
+  successes
+    .sort((a, b) => b.mtime - a.mtime)
+    .slice(0, keepSuccess)
+    .forEach(entry => keep.add(entry.file))
+  const removed: string[] = []
+  for (const file of files) {
+    if (keep.has(file)) continue
+    fs.rmSync(path.join(dir, file), { force: true })
+    removed.push(file)
+  }
+  return removed
+}
+
+/** Split a GFM table row on unescaped pipes; `\|` stays inside one cell. */
+export function splitLedgerRow(line: string): string[] {
+  const body = line.trim().replace(/^\|/, '').replace(/\|$/, '')
+  const cells: string[] = []
+  let current = ''
+  for (let index = 0; index < body.length; index += 1) {
+    const char = body[index] ?? ''
+    if (char === '\\' && body[index + 1] === '|') {
+      current += '|'
+      index += 1
+      continue
+    }
+    if (char === '|') {
+      cells.push(current.trim())
+      current = ''
+      continue
+    }
+    current += char
+  }
+  cells.push(current.trim())
+  return cells
+}

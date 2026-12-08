@@ -5,20 +5,20 @@
  *
  *   node probes/analyze/rejected.mjs [--domain <d>] [--seam <s>] [--cap <domain/cap>] [--json]
  *
- * This is a show-face reporter, not a gate: `checks/gates/rejected.mjs` owns
+ * This is a show-face reporter, not a gate: `checks/gates/rejected.ts` owns
  * parsing and validation.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { exists, repoRoot, splitLedgerRow } from '../../checks/gates/lib.mjs';
+import { exists, repoRoot, splitLedgerRow } from '../../checks/gates/lib.ts';
 import {
   ALLOWED_SEAMS,
   REJECTED_DOMAINS,
   expectedRejectedDomains,
   loadRejectedCorpus,
   seamTokens,
-} from '../../checks/gates/rejected.mjs';
+} from '../../checks/gates/rejected.ts';
 
 const SEPARATOR_CELL = /^:?-{3,}:?$/;
 const TRIGGER_ID_RE = /\bT-\d{3,}\b/g;
@@ -46,7 +46,7 @@ export function readActiveTriggers(root = repoRoot()) {
 
 /**
  * Query active rejected routes and their linked active triggers.
- * Shares `checks/gates/rejected.mjs#loadRejectedCorpus` as the sole parser.
+ * Shares `checks/gates/rejected.ts#loadRejectedCorpus` as the sole parser.
  */
 export function queryRejected(root = repoRoot(), { domain = null, seam = null, cap = null } = {}) {
   const domains = expectedRejectedDomains(root);

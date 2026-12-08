@@ -68,8 +68,8 @@ the documents still describe the product path first.
 | P1 | run-local `bin/bsim` resolution | `BSIM_PACK`, then the pack installed under `DSH_HOME` whose version the case records, then the `bsim` on `PATH` | the same order (no checkout branch) | yes — a moved run resolves the pack its record names; both resolvers must pick the **same** branch | `tests/cli/resolver.e2e.mjs`; `bsim --which` |
 | P2 | install shape | `link:./packages/bizsim-pack` for edit-and-reload | `name@version` from a registry, or a tarball | **no** for release claims — a linked install exposes the checkout (including its `node_modules`); the tarball ships only `files` | `pack-artifact` + `pack-install` gates; `docs/engineering/plugin-authoring.md` |
 | P3 | runtime and home | vendored tree: built `<dsh>/lib/bin.js` when present, tsx source fallback, or installed `dsh` via `--dsh-bin` when the vendor Web build is absent, under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `tools/dev/env.sh` |
-| P4 | rebuild | `rm -rf runtime/harness-home/profiles/<p>` | `dsh plugin add/remove` then restart | yes — but the incremental path is what users hit, so `profile-smoke` exercises it | `checks/release/profile-smoke.mjs` |
-| P5 | `bsim setup --dsh` | an explicit wrapper path | the `dsh` on `PATH` | yes — CI has no installed CLI | `checks/release/profile-smoke.mjs` |
+| P4 | rebuild | `rm -rf runtime/harness-home/profiles/<p>` | `dsh plugin add/remove` then restart | yes — but the incremental path is what users hit, so `profile-smoke` exercises it | `checks/release/profile-smoke.ts` |
+| P5 | `bsim setup --dsh` | an explicit wrapper path | the `dsh` on `PATH` | yes — CI has no installed CLI | `checks/release/profile-smoke.ts` |
 | P6 | overlays | `tools/dev/overlays/*.yml` passed with `--patch` | none | yes — a green run **with an overlay** is not a product result; re-collect it without one | `docs/engineering/repo-hygiene.md` |
 
 Two rules follow from the table:

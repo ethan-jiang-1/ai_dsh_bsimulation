@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { STRICT_FILES, checkStaticShapes, checkedFiles, productFiles } from '../../../checks/gates/static-shapes.mjs';
+import { STRICT_FILES, checkStaticShapes, checkedFiles, productFiles } from '../../../checks/gates/static-shapes.ts';
 import { ROOT } from '../../helpers/run.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 

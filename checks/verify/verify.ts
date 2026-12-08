@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { runAllGates, repoRoot } from '../gates/index.ts'
+import { pruneReports } from '../gates/lib.ts'
+
+export interface VerifyGateResultLike {
+  name?: string | undefined
+  ok?: boolean | undefined
+  errors?: string[] | undefined
+  warnings?: string[] | undefined
+  crashed?: boolean | undefined
+}
+
+export interface VerifyResultLike {
+  ok: boolean
+  errors?: string[] | undefined
+  warnings?: string[] | undefined
+  skipped?: string[] | undefined
+  results?: VerifyGateResultLike[] | undefined
+}
+
+export interface VerifyOutcome {
+  ok: boolean
+  strictWarnings: boolean
+  warningFailure: boolean
+  warningsCount: number
+}
+
+export function evaluateVerifyOutcome(
+  result: VerifyResultLike,
+  { argv = [], env = process.env }: { argv?: readonly string[]; env?: NodeJS.ProcessEnv } = {},
+): VerifyOutcome {
+  const strictWarnings = argv.includes('--strict-warnings') || env.VERIFY_STRICT_WARNINGS === '1'
+  const warningsCount = result.warnings?.length ?? 0
+  const warningFailure = strictWarnings && warningsCount > 0
+  return {
+    ok: result.ok && !warningFailure,
+    strictWarnings,
+    warningFailure,
+    warningsCount,
+  }
+}
+
+export function formatVerifySummary(result: VerifyResultLike, outcome: VerifyOutcome, reportRel: string): string {
+  const skippedList = result.skipped ?? []
+  const skipped = skippedList.length > 0 ? `; skipped ${skippedList.join(', ')}` : ''
+  const gateResults = result.results ?? []
+  const crashed = gateResults
+    .filter(gate => gate.crashed)
+    .map(gate => gate.name ?? 'unknown')
+  if (outcome.ok) {
+    const warns = outcome.warningsCount > 0 ? `, ${outcome.warningsCount} warning(s)` : ''
+    return `verify: PASS (${gateResults.length} gates${warns}${skipped}); report ${reportRel}`
+  }
+  const parts = [`${result.errors?.length ?? 0} error(s)`]
+  if (outcome.warningFailure) parts.push(`${outcome.warningsCount} strict warning(s)`)
+  if (crashed.length > 0) parts.push(`crashed gates: ${crashed.join(', ')}`)
+  return `verify: FAIL (${parts.join('; ')}); report ${reportRel}`
+}
+
+function main(): void {
+  const root = repoRoot()
+  const argv = process.argv.slice(2)
+  const skip = argv.includes('--skip-pack') ? ['pack-artifact', 'pack-install'] : []
+  const result = runAllGates(root, null, { skip })
+  const outcome = evaluateVerifyOutcome(result, { argv, env: process.env })
+
+  for (const gate of result.results) {
+    const status = gate.ok ? 'PASS' : 'FAIL'
+    process.stdout.write(`${status} ${gate.name}\n`)
+    for (const error of gate.errors) process.stdout.write(`  - ${error}\n`)
+    for (const warning of gate.warnings ?? []) process.stdout.write(`  ! ${warning}\n`)
+  }
+  if (result.skipped.length > 0) process.stdout.write(`SKIP ${result.skipped.join(', ')} (fast local gate)\n`)
+
+  // A failed verify must leave a durable row, not only terminal scrollback. The
+  // report is local (runtime/ is gitignored) and survives a later rerun.
+  const reports = path.join(root, 'runtime/reports/verify')
+  fs.mkdirSync(reports, { recursive: true })
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const crashed = result.results.filter(gate => gate.crashed).map(gate => gate.name)
+  const report = {
+    ok: outcome.ok,
+    command: 'pnpm verify',
+    argv,
+    strictWarnings: outcome.strictWarnings,
+    warningFailure: outcome.warningFailure,
+    startedAt: stamp,
+    finishedAt: new Date().toISOString(),
+    crashedGates: crashed,
+    skipped: result.skipped,
+    errors: result.errors,
+    warnings: result.warnings,
+    gates: result.results,
+  }
+  const reportFile = path.join(reports, `${stamp}.json`)
+  fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`)
+  fs.writeFileSync(path.join(reports, 'latest.json'), `${JSON.stringify({ ...report, reportFile }, null, 2)}\n`)
+  pruneReports(reports)
+
+  process.stdout.write(`\n${formatVerifySummary(result, outcome, path.relative(root, reportFile))}\n`)
+  process.exitCode = outcome.ok ? 0 : 1
+}
+
+const isMain = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isMain) main()

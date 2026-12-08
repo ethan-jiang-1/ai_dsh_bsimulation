@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handoffReport } from '../../../checks/release/handoff.mjs';
+import { handoffReport } from '../../../checks/release/handoff.ts';
 
 const SHA = 'eb1989a719f0028e412457888f8155099b80d5fc63eec82f5822286f6a66186e';
 const manifest = { name: 'dsh-bizsim-pack', version: '0.5.6', engines: { dsh: '>=0.2.1-rc.5 <0.3.0' } };

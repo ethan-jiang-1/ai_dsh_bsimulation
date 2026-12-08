@@ -11,8 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseRuntimeSlots } from '../../checks/gates/hygiene.mjs';
-import { exists, repoRoot } from '../../checks/gates/lib.mjs';
+import { parseRuntimeSlots } from '../../checks/gates/hygiene.ts';
+import { exists, repoRoot } from '../../checks/gates/lib.ts';
 
 const PROTECTED_SLOTS = new Set([
   'harness-home',

@@ -26,5 +26,5 @@ routine test update.
 (presets, skill descriptions, client inject, clean-install composition). It is
 the cheap early-warning pin — recorded from `--dump-config`, no boot — while the
 `session/` sidecars are the authoritative "what reached the model" pin. Record it
-with `node checks/release/profile-smoke.mjs --record-surface`; the
+with `tsx checks/release/profile-smoke.ts --record-surface`; the
 `pack-install` gate checks it. See [surface/README](surface/README.md).

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyzeComplexity, checkComplexity } from '../../../checks/gates/complexity.mjs';
+import { analyzeComplexity, checkComplexity } from '../../../checks/gates/complexity.ts';
 import { tempDir } from '../../helpers/paths.mjs';
 
 function tmp() {

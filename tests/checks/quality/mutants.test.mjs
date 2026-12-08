@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MUTANTS, baselineProblems, onlySelectionErrors, suiteConfigErrors } from '../../../checks/mutants/run.mjs';
+import { MUTANTS, baselineProblems, onlySelectionErrors, suiteConfigErrors } from '../../../checks/mutants/run.ts';
 import { packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -89,7 +89,7 @@ test('the tracked mutation baseline names every defect and its run', () => {
 
 test('a baseline that lags the mutant list is an error, not a silent count', () => {
   const { errors } = baselineProblems({ baseline: { ...goodBaseline, total: MUTANTS.length - 1, killed: MUTANTS.length - 1 }, mutants: MUTANTS });
-  assert.match(errors.join('; '), new RegExp(`records ${MUTANTS.length - 1} mutants, run\\.mjs defines ${MUTANTS.length}`));
+  assert.match(errors.join('; '), new RegExp(`records ${MUTANTS.length - 1} mutants, run\\.ts defines ${MUTANTS.length}`));
 });
 
 test('a recorded survivor is an error: a baseline is all-killed', () => {

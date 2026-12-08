@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { localDate, repoRoot } from '../../checks/gates/lib.mjs';
+import { localDate, repoRoot } from '../../checks/gates/lib.ts';
 
 const KINDS = ['issue', 'bug', 'research'];
 const TYPES = ['Feature', 'Task', '未定'];

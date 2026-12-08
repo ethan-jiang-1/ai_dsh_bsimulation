@@ -35,7 +35,7 @@ artifacts:
         entry, earliest capture layer.
 
       Envelope limit: at most 2 capabilities, 4 added/modified requirements, and
-      6 total A+M+R blocks (`checks/gates/openspec.mjs` rejects larger deltas).
+      6 total A+M+R blocks (`checks/gates/openspec.ts` rejects larger deltas).
 
       IMPORTANT — Two-step narrow capability discovery (do not guess paths):
       1. Read the Capability Catalog in `openspec/CAPABILITIES.md`
@@ -206,13 +206,13 @@ artifacts:
       evidence coordinates: what the change can break, why the chosen lane is
       the lowest one that sees it (name the cheaper rung and why it is blind),
       and which rung of `docs/engineering/testing.md` "Evidence ladder for the
-      pack" it aimed at. `checks/gates/openspec.mjs` rejects an empty or
+      pack" it aimed at. `checks/gates/openspec.ts` rejects an empty or
       placeholder value at `x-schema-rev >= 3`; older revisions are not
       retroactively red. The reasoning behind the rung lives in the policy, not
       here.
 
       **Test assets name their lane by suffix.** The naming SSOT is
-      `docs/engineering/testing.md`; the runner (`checks/test/run.mjs`)
+      `docs/engineering/testing.md`; the runner (`checks/test/run.ts`)
       enforces it. Use `*.spec.mjs` for an in-process suite, `*.e2e.mjs` for a
       suite that spawns the product, `*.entry.mjs` for a real
       browser/host/tarball entry, and `tests/checks/**/*.test.mjs` only for the

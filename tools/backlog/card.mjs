@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { exists, resolveChange } from '../../checks/gates/lib.mjs';
+import { exists, resolveChange } from '../../checks/gates/lib.ts';
 import { parseFrontmatter } from './frontmatter.mjs';
 
 export const CARD_POOLS = [

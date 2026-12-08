@@ -68,7 +68,7 @@ intent: <这份材料回答什么 / 为什么存在>
   实施复核。
 - **子目录闭集**：题目录下只允许 `candidates/`（草稿，不是材料，不查 frontmatter）、
   `diagrams/`、`ux/`（资产组，≥2 个非隐藏文件，不放 `.md`）。其他目录、资产组里的 `.md`、
-  资产组再嵌套目录都是错误；新增一个组要同时改 `checks/gates/research.mjs` 与本页。
+  资产组再嵌套目录都是错误；新增一个组要同时改 `checks/gates/research.ts` 与本页。
   单文件资产组拍平到题目录；二进制资产按仓库 hygiene 规则不入库，题名页按组点名即可。
 - **消费者与产出的卡**：消费者 = 谁委托 / 使用这轮研究；产出的卡 = 研究结束后由它长出来的
   issue / bug 卡。两者都写相对链接，没有就写 —。卡正文里再链回题名页，形成双向可回溯。
@@ -114,7 +114,7 @@ DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes �
 - `pnpm backlog:status` 的 `Research threads` 段按目录列题、状态与 `candidates/`；`candidates/`
   与二进制资产不算材料。
 - 形状由 `pnpm openspec:check` 校验，规则体在
-  [`checks/gates/research.mjs`](../../checks/gates/research.mjs)：活跃区要求 frontmatter
+  [`checks/gates/research.ts`](../../checks/gates/research.ts)：活跃区要求 frontmatter
   `status/opened`、五条 banner、`已定性` 的结论、材料 `topic/intent`；两个 shelf 都查
   索引↔目录双向、题目录子目录闭集（`candidates/` / `diagrams/` / `ux/`）与资产组 ≥2 文件；
   归档区对旧格式保留三行头回退。门禁只证形状，不证证据质量。

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { at } from '../../helpers/paths.mjs';
-import { LANES } from '../../../checks/test/lanes.mjs';
-import { LADDER_FIELDS, LADDER_RUNGS } from '../../../checks/gates/openspec.mjs';
+import { LANES } from '../../../checks/test/lanes.ts';
+import { LADDER_FIELDS, LADDER_RUNGS } from '../../../checks/gates/openspec.ts';
 
 const POLICY = at('docs/engineering/testing.md');
 const SCHEMA = at('openspec/schemas/bizsim/schema.yaml');

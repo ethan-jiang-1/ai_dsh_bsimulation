@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { artifactViolations, isAllowedBuiltArtifact, trackedPackFiles } from '../../../checks/release/artifact.mjs';
+import { artifactViolations, isAllowedBuiltArtifact, trackedPackFiles } from '../../../checks/release/artifact.ts';
 
 const builtArtifacts = [
   'lib/index.js', 'lib/bsim-cli.js', 'lib/client.js', 'lib/types/src/index.d.ts',

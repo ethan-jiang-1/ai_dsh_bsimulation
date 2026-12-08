@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { discoverSpecFiles } from '../../checks/gates/lib.mjs';
+import { discoverSpecFiles } from '../../checks/gates/lib.ts';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const GUIDE = path.join(root, 'openspec/CAPABILITIES.md');

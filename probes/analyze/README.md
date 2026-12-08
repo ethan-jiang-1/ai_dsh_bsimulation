@@ -81,7 +81,7 @@ pnpm openspec:rejected -- --cap agent/orchestration
 ```
 
 Read-only (`show` surface). Queries active `R-NNN` guardrails from
-`openspec/rejected/<domain>.md` (reusing `checks/gates/rejected.mjs` as the
+`openspec/rejected/<domain>.md` (reusing `checks/gates/rejected.ts` as the
 sole parser) and joins active `T-NNN` rows cited from `openspec/triggers.md`.
 `tools/openspec/new-change.mjs` also calls `queryRejected` to print a compact
 domain briefing when scaffolding a change. Exits 0 on valid queries and 2 on

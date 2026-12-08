@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { closeout } from '../../../tools/openspec/archive-change.mjs';
-import { unrunEvidenceErrors } from '../../../checks/gates/openspec.mjs';
+import { unrunEvidenceErrors } from '../../../checks/gates/openspec.ts';
 import { tempRoot, write } from '../../helpers/paths.mjs';
 
 function card(root, id, changes, status = '待落地') {

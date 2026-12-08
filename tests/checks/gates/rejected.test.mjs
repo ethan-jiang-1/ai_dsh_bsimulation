@@ -10,7 +10,7 @@ import {
   loadRejectedCorpus,
   mentionsChangeId,
   parseRejectedVolume,
-} from '../../../checks/gates/rejected.mjs';
+} from '../../../checks/gates/rejected.ts';
 import { ROOT, tempRoot, write } from '../../helpers/paths.mjs';
 
 const CONSTITUTION = `# Rejected routes — constitution

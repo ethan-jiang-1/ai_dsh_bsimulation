@@ -21,7 +21,7 @@ import {
   parseRuntimeSlots,
   releaseViolations,
   runtimeSlotViolations,
-} from '../../../checks/gates/index.mjs';
+} from '../../../checks/gates/index.ts';
 import { tempDir, tempRoot, write } from '../../helpers/paths.mjs';
 
 function expectError(result, pattern, label) {
@@ -736,9 +736,9 @@ test('the parity table is required and its rows name evidence', () => {
 
   // Negative & positive control: vendor/dsh install command drift across carriers
   write(root, 'tools/dev/README.md', readme(all));
-  write(root, 'checks/test/run.mjs', "const hint = 'pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh';\n");
-  expectError(checkDevParity(root), /checks\/test\/run\.mjs:1:.*--pm-on-fail=ignore/, 'bare vendor install');
-  write(root, 'checks/test/run.mjs', "const hint = 'CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh';\n");
+  write(root, 'checks/test/run.ts', "const hint = 'pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh';\n");
+  expectError(checkDevParity(root), /checks\/test\/run\.ts:1:.*--pm-on-fail=ignore/, 'bare vendor install');
+  write(root, 'checks/test/run.ts', "const hint = 'CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh';\n");
   assert.deepEqual(checkDevParity(root).errors, []);
 });
 

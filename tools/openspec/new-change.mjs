@@ -12,9 +12,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
-import { conformsToErrors } from '../../checks/gates/openspec.mjs';
-import { expectedRejectedDomains } from '../../checks/gates/rejected.mjs';
+import { repoRoot, resolveChange } from '../../checks/gates/lib.ts';
+import { conformsToErrors } from '../../checks/gates/openspec.ts';
+import { expectedRejectedDomains } from '../../checks/gates/rejected.ts';
 import { formatRejectedReport, queryRejected } from '../../probes/analyze/rejected.mjs';
 import { readCard } from '../backlog/card.mjs';
 import { linkCard } from '../backlog/move.mjs';

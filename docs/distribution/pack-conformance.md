@@ -51,9 +51,9 @@ generated run-local resolver; it is not an install or launch entry
 | Check | Hard failure? | Our proof |
 |---|---|---|
 | Entry form (`apply`, no mixed default) | load-time break | `src/index.ts` (built to `lib/index.js`) exports `apply`; host row loads it |
-| Patch exists/parses; `dsh.bundle.patch` | install skip/reject | `checks/gates/pack.mjs` + `pnpm pack` |
+| Patch exists/parses; `dsh.bundle.patch` | install skip/reject | `checks/gates/pack.ts` + `pnpm pack` |
 | Self-contained entry/client/patch | post-install break | `pack-artifact` + `pack-install` |
-| `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` has a floor and a tested upper bound; `pack.mjs` requires the bound, the pinned host, exact patch-to-`peerDependencies` parity, and root `devDependencies` workspace mirroring |
+| `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` has a floor and a tested upper bound; `pack.ts` requires the bound, the pinned host, exact patch-to-`peerDependencies` parity, and root `devDependencies` workspace mirroring |
 | Declared `Config` validates | row skipped | Host half exports standard-schema `Config` (`src/index.ts` / `lib/index.js`: `hostLog`, `credentials`, `defaultWorkspace`, validated by `dsh-loader-composition.spec.mjs`); presets are static rows |
 | Display metadata | quality only | `icon.svg` + `locale/*.json` checked by pack gate |
 
@@ -149,24 +149,24 @@ implementation-level ones are:
 
 | Claim | Evidence |
 |---|---|
-| Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.mjs` + `tests/checks/gates/framework.test.mjs` |
-| Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release/release-artifact.test.mjs` + `tests/checks/release/artifact-clean.test.mjs` |
-| Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `pack-install` |
+| Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.ts` + `tests/checks/gates/framework.test.mjs` |
+| Tarball contents / tracked surface | `checks/release/artifact.ts` + `tests/checks/release/release-artifact.test.mjs` + `tests/checks/release/artifact-clean.test.mjs` |
+| Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.ts` + `pack-install` |
 | Market index is a valid format-1 document | `tests/checks/release/market-index.test.mjs` (pinned host `parseMarketIndex`) |
-| Generated manual repeats the release facts | `tests/checks/release/manual-facts.test.mjs` + `checks/gates/release.mjs` digest row |
-| Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.mjs` (boot) + `pack-install` |
+| Generated manual repeats the release facts | `tests/checks/release/manual-facts.test.mjs` + `checks/gates/release.ts` digest row |
+| Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.ts` (boot) + `pack-install` |
 | Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.spec.mjs` :: every preset bundledSkillDir resolves to a real skill root |
 | Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |
 | closed vs published | `tests/lib/delivery/publish.spec.mjs` |
 | run isolation | `tests/lib/run/isolation.e2e.mjs` |
-| Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.mjs`; installed artifact: `checks/release/profile-smoke.mjs` + `tag-smoke.mjs` |
+| Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.mjs`; installed artifact: `checks/release/profile-smoke.ts` + `tag-smoke.ts` |
 | Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.spec.mjs` |
 | Effective preset = last seat selection | `tests/lib/evidence/replay.spec.mjs`, `tests/lib/evidence/trace.spec.mjs` |
 | Restricted run fences the shell to the run CLI | `tests/hitl/egress.spec.mjs` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.e2e.mjs` |
 | host effective directory | `tests/lib/host/host-directory.spec.mjs` |
 | Home/data/doctor boundaries | `tests/installation/home-resolution.spec.mjs`, `setup-doctor-boundaries.e2e.mjs` |
-| Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.mjs` shared smoke + `tests/installation/setup-doctor-boundaries.e2e.mjs` |
+| Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.ts` shared smoke + `tests/installation/setup-doctor-boundaries.e2e.mjs` |
 | Workspace/run resolver/session containment | `tests/installation/case-boundaries.e2e.mjs` |
 | Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.mjs` + `tests/contracts/doc-contract.spec.mjs` |
 | Setup record per profile | `tests/cli/setup-data.e2e.mjs` + `tests/installation/setup-doctor-boundaries.e2e.mjs` |

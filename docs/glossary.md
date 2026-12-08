@@ -106,7 +106,7 @@ change freely.
 ## Terminology ledger
 
 The registered terms are the two tables above; this page is their single home.
-The terms gate (`checks/terms.mjs`) fails a live carrier that uses a retired
+The terms gate (`checks/terms.ts`) fails a live carrier that uses a retired
 word; a line that registers a retirement carries the `term-policy` marker and is
 skipped. Every word in the gate's list must appear on the register line below;
 `tests/checks/gates/terms.test.mjs` fails when the gate knows a word the register does

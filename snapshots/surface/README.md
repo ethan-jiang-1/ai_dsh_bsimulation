@@ -5,7 +5,7 @@ each preset's patch text, every skill's `description`, the client inject list,
 the resident-prompt byte ledger (`sizes`: patch, catalog, on-demand bodies), and
 the clean-install composition (`dsh --profile bizsim --dump-config` row ids).
 
-- **Record**: `node checks/release/profile-smoke.mjs --record-surface`. It packs
+- **Record**: `tsx checks/release/profile-smoke.ts --record-surface`. It packs
   the tree, installs the tarball into a temporary `DSH_HOME`, and reads the
   installed pack plus the real `--dump-config`; never the developer's home.
 - **Check**: the same script without the flag (the `pack-install` gate runs it).

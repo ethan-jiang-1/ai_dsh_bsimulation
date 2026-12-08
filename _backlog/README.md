@@ -56,7 +56,7 @@ commands live in [AGENTS.md](AGENTS.md). Do not copy them here.
   instead of scanning the ledger. Do not hand-maintain an index.
 - **Research shape:** shelf root holds only `README.md`; every thread has a title
   page; the title page names every root-level `.md` material; the shelf index
-  names every thread. `checks/gates/research.mjs` owns the rules.
+  names every thread. `checks/gates/research.ts` owns the rules.
 
 ## Archive
 

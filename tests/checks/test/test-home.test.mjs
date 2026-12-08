@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { isAmbientHome, TEST_HOME_ENV } from '../../../checks/test/home.mjs';
+import { isAmbientHome, TEST_HOME_ENV } from '../../../checks/test/home.ts';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -37,7 +37,7 @@ test('a test process never runs against the developer global home', () => {
   }
   const child = spawnSync(
     process.execPath,
-    ['--import', './checks/test/preload.mjs', '-e', 'process.stdout.write(String(process.env.OPENROUTER_API_KEY ?? ""))'],
+    ['--import', './checks/test/preload.ts', '-e', 'process.stdout.write(String(process.env.OPENROUTER_API_KEY ?? ""))'],
     { cwd: REPO_ROOT, env: { ...process.env, OPENROUTER_API_KEY: 'sk-ambient-leak' }, encoding: 'utf8' },
   );
   assert.equal(child.status, 0, child.stderr);

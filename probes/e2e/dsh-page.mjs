@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../../tests/helpers/run.mjs';
 import { readSessionText } from '../../packages/bizsim-pack/src/lib/session-log.ts';
-import { resolveInstalledDshBin } from '../../checks/release/smoke-run.mjs';
+import { resolveInstalledDshBin } from '../../checks/release/smoke-run.ts';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const flag = (name, fallback) => {

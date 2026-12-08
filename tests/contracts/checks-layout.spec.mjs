@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isSuiteFile } from '../../checks/test/lanes.mjs';
+import { isSuiteFile } from '../../checks/test/lanes.ts';
 
 /**
  * `tests/checks` is the policy-test lane, not a mirror of `checks/`. Its direct

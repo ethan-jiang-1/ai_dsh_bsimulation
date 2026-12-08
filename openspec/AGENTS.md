@@ -39,7 +39,7 @@ plus the `skillsScope` record, not the manual.
 - **验证对账:** `Delivery Record` reports what ran, `验收面` (L0–L4/none), `证据等级`,
   and reconciles `影响面` with actual changed files (no phantom untouched files, no omitted core files);
   issue `--close` itemizes every `ACk: <coordinate>`; skipped checks are named, never hidden.
-- **证明层级:** `run-gates` rows in `docs/reference/spec-trace.md` and `checks/mutants/run.mjs` suites must target
+- **证明层级:** `run-gates` rows in `docs/reference/spec-trace.md` and `checks/mutants/run.ts` suites must target
   public gate/CLI suites, never an internal helper suite (matched by basename anywhere under `tests/`; `tests/cli/*.e2e.mjs` is the public CLI exception).
 - **卡关闭 ≠ 批准:** `待落地` is not authorization; `protected` needs human `Approval` before apply.
 - **review level:** `protected → user`, `contract with a delta → agent|user`,

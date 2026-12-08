@@ -5,7 +5,7 @@
 Rejected architecture routes, forbidden host/packaging seams, and eliminated
 deployment alternatives for the `platform` domain (`platform/host-boundary`,
 `platform/distribution`, `platform/deployment`). Enforced by
-`checks/gates/rejected.mjs`.
+`checks/gates/rejected.ts`.
 
 ## Active
 
@@ -93,7 +93,7 @@ deployment alternatives for the `platform` domain (`platform/host-boundary`,
 - **Seam**: `distribution`
 - **Rejected**: Overwriting `_dist/dsh-bizsim-pack-<version>.tgz` with different bytes after version tag `<version>` exists, declaring unbounded `engines.dsh` (`*` / `>=` with no upper bound), or copying OAuth/sign-in `records` during fresh-home credential inheritance.
 - **Why**: Destroys release reproducibility (`one tag = one artifact`), lets untested breaking DSH majors install silently, and leaks interactive sign-in session tokens across isolated homes.
-- **Instead**: Bump version before re-cutting any tagged tarball (`checks/gates/release.mjs`), keep `engines.dsh` bounded to tested DSH versions, and restrict credential inheritance strictly to unresolved one-way `refs:` without touching sign-in `records`.
+- **Instead**: Bump version before re-cutting any tagged tarball (`checks/gates/release.ts`), keep `engines.dsh` bounded to tested DSH versions, and restrict credential inheritance strictly to unresolved one-way `refs:` without touching sign-in `records`.
 - **Reopen when**: never: release integrity and credential containment invariant.
 - **Origin**: `2026-10-26-dist-export`, `2026-11-28-credentials-ledger-and-doctor-honesty`, `docs/distribution/release.md` (Legacy: D64, D98, D126, D144)
 

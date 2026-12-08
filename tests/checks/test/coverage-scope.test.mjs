@@ -3,17 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../../helpers/paths.mjs';
-import { lcovTotals, mergeLcovTexts } from '../../../checks/test/run.mjs';
+import { lcovTotals, mergeLcovTexts } from '../../../checks/test/run.ts';
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const command = String(pkg.scripts['test:coverage'] ?? '');
 // The coverage flags moved out of package.json into the one test runner; this
 // test follows the flags to their new home instead of asserting a command string.
-const runner = fs.readFileSync(path.join(ROOT, 'checks/test/run.mjs'), 'utf8');
+const runner = fs.readFileSync(path.join(ROOT, 'checks/test/run.ts'), 'utf8');
 const vitestCfg = fs.readFileSync(path.join(ROOT, 'vitest.config.ts'), 'utf8');
 
 test('the coverage command delegates to the test runner', () => {
-  assert.match(command, /checks\/test\/run\.mjs --all --coverage/, 'test:coverage must run every lane through the runner');
+  assert.match(command, /checks\/test\/run\.ts --all --coverage/, 'test:coverage must run every lane through the runner');
 });
 
 test('the coverage floor measures the shipped pack, not the test corpus', () => {
@@ -44,17 +44,31 @@ test('the coverage floor measures the shipped pack, not the test corpus', () => 
   );
   assert.match(
     vitestCfg,
-    /include:\s*\['packages\/bizsim-pack\/src\/\{client,shared\}\/\*\*\/\*\.\{mjs,js,ts,tsx\}'\]/,
-    'vitest coverage must scope instrumentation to the client and shared source halves',
+    /packages\/bizsim-pack\/src\/\{client,shared\}\/\*\*\/\*\.\{mjs,js,ts,tsx\}/,
+    'vitest coverage must scope client-only instrumentation to the client and shared source halves',
   );
   assert.match(
     vitestCfg,
-    /exclude:\s*\[[^\]]*'packages\/bizsim-pack\/lib\/\*\*'/,
+    /packages\/bizsim-pack\/src\/\*\*\/\*\.\{mjs,js,ts,tsx\}/,
+    'vitest full coverage mode must scope instrumentation to the product source tree',
+  );
+  assert.match(
+    vitestCfg,
+    /exclude:\s*vitestCoverageExclude/,
     'vitest coverage must exclude the generated client bundle',
   );
-  assert.doesNotMatch(
+  assert.match(
     vitestCfg,
-    /coverage:\s*\{[^}]*include:[^\n]*tests\//s,
+    /const vitestCoverageExclude = \[[^\]]*'packages\/bizsim-pack\/lib\/\*\*'/s,
+    'vitest coverage exclude list must keep the generated client bundle excluded',
+  );
+  const coverageBlock = vitestCfg.slice(
+    vitestCfg.indexOf('const vitestCoverageInclude'),
+    vitestCfg.indexOf('const vitestCoverageExclude'),
+  );
+  assert.doesNotMatch(
+    coverageBlock,
+    /tests\//,
     'vitest coverage must never instrument the test corpus',
   );
   assert.match(String(pkg.scripts['test:coverage:client'] ?? ''), /--coverage --client/);
@@ -112,8 +126,8 @@ test('the precise branch ratchets live in the baseline, not a decimal Node thres
 
 test('the per-file coverage gate runs both host and client scopes after a single coverage run', () => {
   const post = String(pkg.scripts['posttest:coverage'] ?? '');
-  assert.match(post, /checks\/verify\/coverage\.mjs/, 'a coverage run must end with the host baseline check');
-  assert.match(post, /checks\/verify\/coverage\.mjs --client --lcov runtime\/reports\/test\/lcov\.info/, 'a single coverage pass must also enforce the client baseline');
+  assert.match(post, /checks\/verify\/coverage\.ts/, 'a coverage run must end with the host baseline check');
+  assert.match(post, /checks\/verify\/coverage\.ts --client --lcov runtime\/reports\/test\/lcov\.info/, 'a single coverage pass must also enforce the client baseline');
   assert.match(runner, /runtime\/reports\/test\/lcov\.info/, 'coverage must emit the lcov the gate reads');
 });
 

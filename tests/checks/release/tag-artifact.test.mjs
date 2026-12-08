@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../../helpers/run.mjs';
-import { taggedArtifactProblems } from '../../../checks/release/tag-artifact.mjs';
+import { taggedArtifactProblems } from '../../../checks/release/tag-artifact.ts';
 
 const artifact = {
   format: 1,

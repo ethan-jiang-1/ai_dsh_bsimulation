@@ -39,7 +39,7 @@ out of the pin.
 Refresh the sidecars from today's assembly — never hand-edit them:
 
 ```sh
-BSIM_SNAPSHOT_REFRESH=1 node --import ./checks/test/preload.mjs --test tests/evidence/recorded-turn-replay.e2e.mjs
+BSIM_SNAPSHOT_REFRESH=1 node --import ./checks/test/preload.ts --test tests/evidence/recorded-turn-replay.e2e.mjs
 ```
 
 The mode writes all three sidecars and prints their paths; review the diff

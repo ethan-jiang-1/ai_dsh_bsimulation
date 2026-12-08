@@ -17,7 +17,7 @@ import {
   RETIRED_PREFIXES,
   RETIRED_TARGETS,
   sectionRows,
-} from '../../../checks/gates/surface.mjs';
+} from '../../../checks/gates/surface.ts';
 import { tempRoot, write } from '../../helpers/paths.mjs';
 
 function expectError(result, pattern, label) {
@@ -39,6 +39,10 @@ const GROUPS = `## Groups
 | Group | Face |
 |---|---|
 | \`checks/gates/\` | judge |
+| \`checks/mutants/\` | judge |
+| \`checks/quality/\` | judge |
+| \`checks/release/\` | judge |
+| \`checks/report/\` | 非面 |
 | \`checks/verify/\` | judge |
 | \`checks/test/\` | 非面 |
 | \`probes/e2e/\` | show |
@@ -50,6 +54,7 @@ const EXCEPTIONS = `## Exceptions
 
 | Path | Surface | Why |
 |---|---|---|
+| \`checks/report/*\` | not a surface | the reporter |
 | \`checks/test/*\` | not a surface | the runner |
 `;
 
@@ -57,13 +62,13 @@ const declaration = (face) => `> 面：${face}。**装**：things。**不装**�
 
 /** A move keeps the row's kind and (for a file) its name: dir → dir, file → same basename. */
 /** The one real row that changes its name: its product is the gate, not a moved module. */
-const RENAMED_TARGET = 'checks/gates/archive-status.mjs';
+const RENAMED_TARGET = 'checks/gates/archive-status.ts';
 const PRESET_MOUNT_PREFIX = 'probes/session/preset-mount-probe.mjs';
 const PRESET_MOUNT_TARGET = 'probes/e2e/dsh-page.mjs';
 const LEDGER_ROUTING_PREFIX = 'checks/gates/ledger-routing.mjs';
-const LEDGER_ROUTING_TARGET = 'checks/gates/rejected.mjs';
+const LEDGER_ROUTING_TARGET = 'checks/gates/rejected.ts';
 const WHOLE_CLIENT_CFG_PREFIX = 'checks/test/whole-client.vitest.config.ts';
-const WHOLE_CLIENT_RUNNER_TARGET = 'checks/test/run-whole-client.mjs';
+const WHOLE_CLIENT_RUNNER_TARGET = 'checks/test/run-whole-client.ts';
 const targetOf = (prefix) => (prefix.endsWith('/')
   ? `probes/e2e/moved_${prefix.slice(0, -1).replaceAll('/', '_')}`
   : RETIRED_TARGETS[prefix]
@@ -80,7 +85,7 @@ const referenceOf = (prefix) => (prefix.endsWith('/') ? `${prefix}entry.mjs` : p
 const ALL_REFERENCES = RETIRED_PREFIXES.map((p) => `\`${referenceOf(p)}\``).join(' ');
 
 const RENAMED_PREFIX = 'tools/openspec/status-audit.mjs';
-const RENAMED_ROW = '| `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.mjs` — retired CLI; run `pnpm openspec:check` |';
+const RENAMED_ROW = '| `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.ts` — retired CLI; run `pnpm openspec:check` |';
 const TEST_PREFIXES = [...RETIRED_PREFIXES, RENAMED_PREFIX];
 
 function validRoot({ withRenamed = false } = {}) {
@@ -110,14 +115,14 @@ function validRoot({ withRenamed = false } = {}) {
   }
   // The renamed row's successor command: its entry statically imports the target.
   write(root, 'package.json', JSON.stringify({ scripts: {
-    'openspec:check': 'node checks/test/successor.mjs',
+    'openspec:check': 'tsx checks/test/successor.mjs',
     'test:page:dsh': 'node probes/e2e/dsh-page.mjs',
-    'verify:fast': 'node checks/gates/rejected.mjs',
-    typecheck: 'node checks/verify/typecheck.mjs',
-    'test:client:whole': 'node checks/test/run-whole-client.mjs',
+    'verify:fast': 'tsx checks/gates/rejected.ts',
+    typecheck: 'tsx checks/verify/typecheck.ts',
+    'test:client:whole': 'tsx checks/test/run-whole-client.ts',
     test: 'node checks/test/entry.mjs',
   } }, null, 2));
-  write(root, 'checks/test/hop.mjs', "import '../gates/archive-status.mjs';\n");
+  write(root, 'checks/test/hop.mjs', "import '../gates/archive-status.ts';\n");
   write(root, 'checks/test/successor.mjs', "import './hop.mjs';\n");
   // Both frozen roots exist and reference every retired prefix, so the ledger is
   // exercised rather than passing over an empty scan.
@@ -153,9 +158,9 @@ test('an exception row may name an entry', () => {
 
 test('an exception row naming a library is red, not documentation', () => {
   const root = validRoot();
-  write(root, 'checks/terms.mjs', '// data only\n');
-  editContract(root, '| `checks/test/*` | not a surface | the runner |', '| `checks/test/*` | not a surface | the runner |\n| `checks/terms.mjs` | not a surface | data |');
-  expectError(checkSurface(root), /checks\/terms\.mjs names a non-entry/, 'library row');
+  write(root, 'checks/terms.ts', '// data only\n');
+  editContract(root, '| `checks/test/*` | not a surface | the runner |', '| `checks/test/*` | not a surface | the runner |\n| `checks/terms.ts` | not a surface | data |');
+  expectError(checkSurface(root), /checks\/terms\.ts names a non-entry/, 'library row');
 });
 
 test('an exception glob that matches nothing is red', () => {
@@ -224,7 +229,7 @@ test('a renamed redirect row names the successor command, not any pnpm script', 
   const root = validRoot({ withRenamed: true });
   assert.deepEqual(checkSurface(root, { retiredPrefixes: TEST_PREFIXES }).errors, [], 'the declared successor passes');
   editRedirects(root, 'run `pnpm openspec:check`', 'run `pnpm test`');
-  expectError(checkSurface(root, { retiredPrefixes: TEST_PREFIXES }), /does not run checks\/gates\/archive-status\.mjs/, 'a defined but unrelated script');
+  expectError(checkSurface(root, { retiredPrefixes: TEST_PREFIXES }), /does not run checks\/gates\/archive-status\.ts/, 'a defined but unrelated script');
 });
 
 test('a missing redirect ledger is a failure', () => {
@@ -405,9 +410,9 @@ test('a Groups row naming a vanished group is caught', () => {
 
 test('a Groups row naming a file is caught', () => {
   const root = validRoot();
-  write(root, 'checks/terms.mjs', '// data\n');
-  editContract(root, '| `checks/test/` | 非面 |', '| `checks/terms.mjs` | 非面 |\n| `checks/test/` | 非面 |');
-  expectError(checkSurface(root), /names checks\/terms.mjs\/, which is not a directory/, 'file as group');
+  write(root, 'checks/terms.ts', '// data\n');
+  editContract(root, '| `checks/test/` | 非面 |', '| `checks/terms.ts` | 非面 |\n| `checks/test/` | 非面 |');
+  expectError(checkSurface(root), /names checks\/terms.ts\/, which is not a directory/, 'file as group');
 });
 
 test('an asterisk typo in a Groups row is not silently normalised away', () => {
@@ -609,7 +614,7 @@ test('coverage judges the disk, not the prefix list', () => {
 
 test('exceptionCovers handles globs, parent globs and file rows', () => {
   assert.equal(exceptionCovers('`checks/test/*`', 'checks/test'), true);
-  assert.equal(exceptionCovers('`checks/report/junit.mjs`', 'checks/report'), true);
+  assert.equal(exceptionCovers('`checks/report/junit.ts`', 'checks/report'), true);
   assert.equal(exceptionCovers('`checks/*`', 'checks/test'), true);
   assert.equal(exceptionCovers('`checks/quality/*.json`', 'checks/quality'), true);
   assert.equal(exceptionCovers('`probes/e2e/report.mjs`', 'checks/report'), false);

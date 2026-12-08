@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { queryRejected, formatRejectedReport } from '../../../probes/analyze/rejected.mjs';
-import { designRejectedErrors, checkChangeShape } from '../../../checks/gates/openspec.mjs';
+import { designRejectedErrors, checkChangeShape } from '../../../checks/gates/openspec.ts';
 import { closeout } from '../../../tools/openspec/archive-change.mjs';
 import { ROOT, tempRoot, write } from '../../helpers/paths.mjs';
 

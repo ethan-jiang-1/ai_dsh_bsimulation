@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
-import { discoverVitestSuites } from './checks/test/lanes.mjs'
+import { discoverVitestSuitesByProject } from './checks/test/lanes.ts'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
 const ROOT = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url)))
@@ -57,6 +57,21 @@ const sharedServer = {
   },
 }
 
+const coverageScopeAll = process.env.BSIM_COVERAGE_SCOPE === 'all'
+const vitestCoverageInclude = coverageScopeAll
+  ? [
+    'packages/bizsim-pack/src/**/*.{mjs,js,ts,tsx}',
+    'packages/bizsim-pack/scripts/bsim/**/*.{mjs,js,ts,tsx}',
+  ]
+  : ['packages/bizsim-pack/src/{client,shared}/**/*.{mjs,js,ts,tsx}']
+const vitestCoverageExclude = [
+  'packages/bizsim-pack/lib/**',
+  ...(coverageScopeAll ? ['packages/bizsim-pack/scaffold/**', 'packages/bizsim-pack/scripts/bsim/cli.mjs'] : []),
+  '**/bsim-data-*/**',
+  '**/*.d.ts',
+  '**/*.css',
+]
+
 export default defineConfig({
   plugins: [vendorSourcePlugin(), pathsPlugin(), standardDecoratorPlugin()],
   resolve: sharedResolve,
@@ -68,8 +83,8 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['lcovonly'],
       reportsDirectory: 'runtime/reports/test/vitest-coverage',
-      include: ['packages/bizsim-pack/src/{client,shared}/**/*.{mjs,js,ts,tsx}'],
-      exclude: ['packages/bizsim-pack/lib/**', '**/bsim-data-*/**', '**/*.d.ts', '**/*.css'],
+      include: vitestCoverageInclude,
+      exclude: vitestCoverageExclude,
     },
     projects: [
       {
@@ -84,7 +99,21 @@ export default defineConfig({
           execArgv: vitestExecArgv,
           pool: 'forks',
           testTimeout: 60000,
-          include: discoverVitestSuites(ROOT),
+          include: discoverVitestSuitesByProject(ROOT, 'client'),
+        },
+      },
+      {
+        plugins: [vendorSourcePlugin(), pathsPlugin(), standardDecoratorPlugin()],
+        resolve: sharedResolve,
+        server: sharedServer,
+        test: {
+          name: 'node',
+          environment: 'node',
+          setupFiles: ['tests/helpers/vitest-node-setup.ts'],
+          execArgv: vitestExecArgv,
+          pool: 'forks',
+          testTimeout: 60000,
+          include: discoverVitestSuitesByProject(ROOT, 'node'),
         },
       },
       {
