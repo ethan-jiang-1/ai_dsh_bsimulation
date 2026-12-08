@@ -11,7 +11,7 @@ import {
   parseDevToolsListeningUrl,
   readDiskOracle,
   startIsolatedDsh,
-} from '../../../probes/e2e/cdp-harness.mjs'
+} from '../../../probes/e2e/cdp-harness.ts'
 
 interface AuthCookieClient {
   cookie: string
@@ -53,8 +53,8 @@ interface FourInOneInput {
   } | null
 }
 
-const runStartIsolatedDsh = startIsolatedDsh as (opts?: { dshHome?: string | undefined }) => ReturnType<typeof startIsolatedDsh>
-const runAllocateFreePort = allocateFreePort as () => Promise<number>
+const runStartIsolatedDsh = startIsolatedDsh
+const runAllocateFreePort = allocateFreePort
 const runExchangeAuthCookie = exchangeAuthCookie as (tokenUrl: string) => Promise<AuthCookieClient>
 const runReadDiskOracle = readDiskOracle as (opts: { dshHome: string; workspace?: string }) => DiskOracleResult
 const runBuildFourInOneOracle = buildFourInOneOracle as (opts: FourInOneInput) => { ok: boolean; problems: string[] }

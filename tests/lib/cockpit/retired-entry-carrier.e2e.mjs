@@ -14,7 +14,7 @@ import { EN } from '../../../packages/bizsim-pack/src/client/contract/dictionari
  *
  * Three files must name the token to assert its absence: this suite,
  * `tests/contracts/cockpit-client.spec.ts` (the documented-tabs test), and
- * `probes/e2e/journey.mjs` (the empty-state hint check). A spec requirement may
+ * `probes/e2e/journey.ts` (the empty-state hint check). A spec requirement may
  * quote it in a negative rule; every other spec line is scanned.
  *
  * This is an e2e suite because it runs `git ls-files`; a spec suite may not
@@ -29,7 +29,7 @@ const EXCLUDED = (rel) => rel.startsWith('_backlog/')
   || rel === 'tests/lib/cockpit/retired-entry-carrier.e2e.mjs'
   || rel === 'tests/contracts/cockpit-client.spec.ts'
   || rel === 'tests/contracts/cockpit-client-store.spec.ts'
-  || rel === 'probes/e2e/journey.mjs';
+  || rel === 'probes/e2e/journey.ts';
 
 test('the retired entry has no live carrier', () => {
   const specText = fs.readFileSync(at('openspec/specs/cockpit/ui/spec.md'), 'utf8');

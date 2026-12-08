@@ -8,7 +8,7 @@ import {
   evaluateInteractiveNesting,
   evaluateOcclusionChecks,
   evaluatePopoverBounds,
-} from '../../../probes/e2e/dom-replay.mjs'
+} from '../../../probes/e2e/dom-replay.ts'
 
 interface GeometryVerdict {
   ok: boolean

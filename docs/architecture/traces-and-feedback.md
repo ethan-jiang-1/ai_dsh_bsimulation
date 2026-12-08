@@ -105,11 +105,11 @@ subagent sessions). Symptoms are evidence of what happened, not a verdict.
 ## Known gaps
 
 - No dedicated replay UI; live observation is the DSH Web UI,
-  `probes/e2e/session.mjs` (start GUI + Chrome, drive a turn, assert the page's
+  `probes/e2e/session.ts` (start GUI + Chrome, drive a turn, assert the page's
   session matches the log's workspace `cwd`, screenshot the completed answer),
   `probes/session/` (headless turn + raw trace), and
-  `probes/e2e/dsh-page.mjs` / `probes/e2e/dom-replay.mjs` (keyless page/DOM render + screenshot).
-- Page replay is a dev probe, not a gate: `probes/e2e/page-replay.mjs` opens an
+  `probes/e2e/dsh-page.ts` / `probes/e2e/dom-replay.ts` (keyless page/DOM render + screenshot).
+- Page replay is a dev probe, not a gate: `probes/e2e/page-replay.ts` opens an
   existing sidebar session and its Decision view, then screenshots the rendered
   projection with no prompt and no model. It refuses a legacy, error, not-ready,
   or no-workspace surface, and matches `--expect` inside the rendered

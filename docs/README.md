@@ -58,7 +58,7 @@ Workspace (<project>/runs/case-*/)  ──►  state.json (bsim-only) + Markdown
 | How does a card become an OpenSpec change and archive? | [openspec/AGENTS](../openspec/AGENTS.md) · [issues-to-openspec](../openspec/methods/issues-to-openspec.md) · [bug-fix](../openspec/methods/bug-fix.md) |
 | Which routes are explicitly rejected / forbidden? | [openspec/rejected](../openspec/rejected/README.md) (`R-NNN` per domain) |
 | Which deferred decisions can re-open? | [openspec/triggers](../openspec/triggers.md) |
-| How do I see the real page or a real turn? | Keyless: `node probes/e2e/dsh-page.mjs` (auto-discovers `dsh` on `PATH`, or `--dsh-bin /path/to/dsh`); turn: `node probes/e2e/session.mjs` |
+| How do I see the real page or a real turn? | Keyless: `node probes/e2e/dsh-page.ts` (auto-discovers `dsh` on `PATH`, or `--dsh-bin /path/to/dsh`); turn: `node probes/e2e/session.ts` |
 | How do I start the plugin and hand over a URL? | [dev-environment — Launch protocol](engineering/dev-environment.md#launch-protocol-agents) |
 | How does a recipient install the pack? | [README#install](../README.md#install-in-five-minutes) · [`_dist/安装手册.md`](../_dist/安装手册.md) |
 | How do I read the OpenSpec archive? | [STATUS.md](../openspec/changes/archive/STATUS.md) · [INDEX.md](../openspec/changes/archive/INDEX.md) (`pnpm openspec:index`) |

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { decisionSurfaceError, probePrerequisiteError, workspaceArgError, workspaceChipError } from '../../../probes/e2e/preflight.mjs'
-import { resolveSignedInWorkspace } from '../../../probes/e2e/decision-signedin.mjs'
+import { decisionSurfaceError, probePrerequisiteError, workspaceArgError, workspaceChipError } from '../../../probes/e2e/preflight.ts'
+import { resolveSignedInWorkspace } from '../../../probes/e2e/decision-signedin.ts'
 
 test('a named workspace must exist and be a directory', () => {
   assert.equal(workspaceArgError(null), null)

@@ -2,20 +2,22 @@
 
 ## Probe tiers & entry points
 
-Not every script in `probes/e2e/` is a gate. Only `dom-replay.mjs` blocks CI; every other file here is either a manual real-page gate or an on-demand diagnostic / exploration driver:
+Not every script in `probes/e2e/` is a gate. Only `dom-replay.ts` blocks CI; every other file here is either a manual real-page gate or an on-demand diagnostic / exploration driver:
 
 | Script | Tier | Command | Needs | Role |
 |---|---|---|---|---|
-| `dom-replay.mjs` | **CI blocking gate** (`judge` exception) | `pnpm test:page` | Chrome only (no DSH, no model) | Single headless Chrome CDP session (`--remote-debugging-port=0`) verifying Decision DOM/copy, Settings composer React mount, 390px/1280px `--dsh-composer-side-clearance` dock alignment (`evaluateDockAlignment`), popover viewport bounds (`evaluatePopoverBounds`), and dark+coarse-pointer `anchoredPanels` stress checks (`evaluateErrorVisibility`, `evaluateInteractiveNesting`) |
-| `dsh-page.mjs` | **Manual real-page gate** | `pnpm test:page:dsh` | npm `dsh` + Chrome (no model) | Isolated profile + DSH 0.2.2 synthetic case (`session-p3a`) verifying cold `bizsim/projection`, `SessionHeaderChip`, `CaseProgressDock`, and `noPageErrors`/`noSseWarnings` tripwires |
-| `page-replay.mjs` | **On-demand exploration probe** | `node probes/e2e/page-replay.mjs …` | Built Web client + Chrome (no model) | Replays an existing session's Decision/Cases view and captures `exceptions` + `sseWarnings` |
-| `inspector-dump.mjs` | **On-demand diagnostic probe** (`show`) | `pnpm probe:inspector` | Running dev GUI with `--inspector` (no model) | Fetches DSH 0.2.2 `DSHInspector.getSources` / `DSHInspector.getCordisTree` snapshot (plus optional `--with-network` CDP Network summary) over Inspector HTTP/CDP, redacts tokens, and prints Cordis fiber/slot/service JSON |
-| `consistency.mjs` | **On-demand exploration probe** | `pnpm probe:consistency -- --workspace <dir>` | Nothing (no browser, no host, no model) | Reads every case's `state.json` against the host's own projection reader and reports where they disagree (blocked run shown answerable, closed run asking, legacy brief with a confident ask) |
-| `journey.mjs` | **On-demand exploration probe** | `node probes/e2e/journey.mjs …` | Running dev GUI + Chrome CDP | Walks named multi-case UI journeys for discovery radar |
-| `decision-signedin.mjs` | **Controlled observation** | `pnpm test:page:decision` | Signed-in dev home + Chrome | Opens the real Decision view against a signed-in provider home |
-| `cockpit-shot.mjs` | **On-demand screenshot probe** | `node probes/e2e/cockpit-shot.mjs …` | Built Web client + Chrome | Captures guide screenshots per cockpit view |
-| `session.mjs` | **On-demand live-turn probe** | `node probes/e2e/session.mjs …` | Built Web client + Chrome + model | Sends one real model turn and joins UI text to the session log |
-| `cdp-harness.mjs`, `preflight.mjs`, `report.mjs` | Shared helpers | imported by probes | — | Reusable isolated-DSH + Chrome exploratory CDP driver (`openExploratorySession`, atomic `--remote-debugging-port=0`, `status >= 400` capture, 4-in-1 oracle), prerequisite checks, and dated JSON report writer |
+| `dom-replay.ts` | **CI blocking gate** (`judge` exception) | `pnpm test:page` | Chrome only (no DSH, no model) | Single headless Chrome CDP session (`--remote-debugging-port=0`) verifying Decision DOM/copy, Settings composer React mount, 390px/1280px `--dsh-composer-side-clearance` dock alignment (`evaluateDockAlignment`), popover viewport bounds (`evaluatePopoverBounds`), and dark+coarse-pointer `anchoredPanels` stress checks (`evaluateErrorVisibility`, `evaluateInteractiveNesting`) |
+| `dsh-page.ts` | **Manual real-page gate** | `pnpm test:page:dsh` | npm `dsh` + Chrome (no model) | Isolated profile + DSH 0.2.2 synthetic case (`session-p3a`) verifying cold `bizsim/projection`, `SessionHeaderChip`, `CaseProgressDock`, and `noPageErrors`/`noSseWarnings` tripwires |
+| `page-replay.ts` | **On-demand exploration probe** | `tsx probes/e2e/page-replay.ts …` | Built Web client + Chrome (no model) | Replays an existing session's Decision/Cases view and captures `exceptions` + `sseWarnings` |
+| `inspector-dump.ts` | **On-demand diagnostic probe** (`show`) | `pnpm probe:inspector` | Running dev GUI with `--inspector` (no model) | Fetches DSH 0.2.2 `DSHInspector.getSources` / `DSHInspector.getCordisTree` snapshot (plus optional `--with-network` CDP Network summary) over Inspector HTTP/CDP, redacts tokens, and prints Cordis fiber/slot/service JSON |
+| `consistency.ts` | **On-demand exploration probe** | `pnpm probe:consistency -- --workspace <dir>` | Nothing (no browser, no host, no model) | Reads every case's `state.json` against the host's own projection reader and reports where they disagree (blocked run shown answerable, closed run asking, legacy brief with a confident ask) |
+| `journey.ts` | **On-demand exploration probe** | `tsx probes/e2e/journey.ts …` | Running dev GUI + Chrome CDP | Walks named multi-case UI journeys for discovery radar |
+| `decision-signedin.ts` | **Controlled observation** | `pnpm test:page:decision` | Signed-in dev home + Chrome | Opens the real Decision view against a signed-in provider home |
+| `cockpit-shot.ts` | **On-demand screenshot probe** | `tsx probes/e2e/cockpit-shot.ts …` | Built Web client + Chrome | Captures guide screenshots per cockpit view |
+| `session.ts` | **On-demand live-turn probe** | `tsx probes/e2e/session.ts …` | Built Web client + Chrome + model | Sends one real model turn and joins UI text to the session log |
+| `cdp-harness.ts`, `preflight.ts`, `report.ts` | Shared helpers | imported by probes | — | Reusable isolated-DSH + Chrome exploratory CDP driver (`openExploratorySession`, atomic `--remote-debugging-port=0`, `status >= 400` capture, 4-in-1 oracle), prerequisite checks, and dated JSON report writer |
+| `shared.ts` | Shared plumbing | imported by probes | — | CLI flag readers, JSON readers, child-process groups, token/CDP discovery, Cookie exchange, and the CDP WebSocket session every page driver reuses |
+| `ws.d.ts` | Ambient types | `tsconfig.scripts.json` | — | Minimal `declare module 'ws'` surface for the CDP sockets (the workspace has `ws` but no `@types/ws`) |
 
 > For zero-browser 66-plugin DSH Web + BizSim client assembly (slot wiring, locale switching, Cases navigation, `RemoteMock.assertNoUnmatched()`, and HMR `dispose()`), run `pnpm test:client:whole` (`tests/contracts/dsh-whole-client-*.vitest.ts`) instead of launching Chrome.
 
@@ -28,7 +30,7 @@ no-model view regression, use `tests/contracts/cockpit-documents.spec.ts`
 (document-layer replay).
 
 ```sh
-node probes/e2e/session.mjs --out runtime/e2e/turn.png
+tsx probes/e2e/session.ts --out runtime/e2e/turn.png
 ```
 
 It starts the dev GUI itself (with the documented `dev-fullaccess` and
@@ -92,8 +94,8 @@ the page turn belongs to that workspace and preset. An empty workspace still
 proves the page path, not a product run. What it does not prove: answer quality,
 a fresh-clone build, or a human review.
 
-Two helpers are shared, not drivers: `preflight.mjs` holds the prerequisite and
-workspace checks the page drivers call before they type, and `report.mjs` writes
+Two helpers are shared, not drivers: `preflight.ts` holds the prerequisite and
+workspace checks the page drivers call before they type, and `report.ts` writes
 the JSON report and its dated copies.
 
 Artifacts always land next to `--out`: the JSON report as `report.json`, a
@@ -108,7 +110,7 @@ still evidence: the report carries the failure text and a screenshot.
 
 ## Browser journeys (no model)
 
-`journey.mjs` reuses a running dev GUI and a Chrome DevTools endpoint and walks
+`journey.ts` reuses a running dev GUI and a Chrome DevTools endpoint and walks
 named journeys over real cases: boot/tabs, the cases home, closed/blocked/
 reviewed/legacy/not-ready/malformed briefs, FINAL containment, process
 narration, the run-set refusal, a no-case session, a settings write, the
@@ -118,7 +120,7 @@ Each journey records one screenshot and a JSON report; a `KNOWN` row names a
 filed bug.
 
 ```sh
-node probes/e2e/journey.mjs --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
+tsx probes/e2e/journey.ts --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
   --workspace runtime/workspaces/e2e-operator/project --out runtime/e2e/journey
 ```
 
@@ -129,13 +131,13 @@ it sends no model turn and writes no run file.
 
 ## Model-free page replay
 
-`page-replay.mjs` opens an **existing** session in the page, switches to its
+`page-replay.ts` opens an **existing** session in the page, switches to its
 `Decision` view, and screenshots the rendered projection. It sends no prompt and
 calls no model, so it can reproduce a UI/projection regression without provider
 access:
 
 ```sh
-node probes/e2e/page-replay.mjs \
+tsx probes/e2e/page-replay.ts \
   --workspace runs/case-<v9> \
   --session "<sidebar session title>" \
   --expect "Conditional go" \
@@ -164,21 +166,21 @@ brief rendered. The expectation is matched inside the rendered `.bsim-doc`
 surface, and a successful report carries `surface: "document"`. The probe opens
 `Search sessions`, clicks that row, clicks `决策`/`Decision`, waits for
 `--expect`, and writes `report.json` plus the PNG. It does not create a session;
-use `session.mjs` (or the page) when a new turn is actually required. The
+use `session.ts` (or the page) when a new turn is actually required. The
 document-layer replay
 [`tests/contracts/cockpit-documents.spec.ts`](../../tests/contracts/cockpit-documents.spec.ts)
 covers the Brief/Decision/Process trees in `pnpm test`.
 
 ## Real DOM replay (no DSH, no model)
 
-`dom-replay.mjs` renders the actual client `decisionDocument` with
+`dom-replay.ts` renders the actual client `decisionDocument` with
 React/ReactDOMServer, loads the result in headless Chrome, and asserts the DOM
 (`.bsim-doc`, the case id, the recommendation, no `undefined`). It writes
 `replay.html`, `report.json`, and a PNG.
 
 ```sh
 pnpm test:page
-# or: node probes/e2e/dom-replay.mjs --out runtime/e2e/dom/replay.png
+# or: tsx probes/e2e/dom-replay.ts --out runtime/e2e/dom/replay.png
 ```
 
 It needs Chrome only; it does not start DSH or call a model, and it uses the
@@ -192,7 +194,7 @@ DOM/CSS of the document, not DSH slot hydration. CI runs it as `dom-smoke`.
 pnpm test:page:decision
 ```
 
-`decision-signedin.mjs` uses a signed-in dev home (`runtime/harness-home` by default) and the
+`decision-signedin.ts` uses a signed-in dev home (`runtime/harness-home` by default) and the
 project workspace `runtime/workspaces/page-decision/project`; it creates a fixture case,
 opens the real page's BizSim tab, binds the live session to the run, and
 requires the rendered `.bsim-doc` to carry the decision call. It needs provider
@@ -203,12 +205,12 @@ restores it in a `finally`; the temporary nested case is removed.
 
 ## Cockpit guide screenshot (no model)
 
-`cockpit-shot.mjs` opens the real Cases / BizSim surface and screenshots the cockpit
+`cockpit-shot.ts` opens the real Cases / BizSim surface and screenshots the cockpit
 (`--view cases|brief|process|settings|decision`); it is a controlled observation, not a gate.
 
 ## Real DSH page (P3a, no model)
 
-`dsh-page.mjs` creates an isolated `bsim setup` home/profile, a synthetic case,
+`dsh-page.ts` creates an isolated `bsim setup` home/profile, a synthetic case,
 and a sanitized session log/cache, then opens the **real DSH page** and asserts
 the Decision document. It does not use a model or credentials.
 
@@ -216,7 +218,7 @@ the Decision document. It does not use a model or credentials.
 pnpm test:page:dsh
 ```
 
-`dsh-page.mjs` resolves the installed npm `dsh` executable directly from `process.env.PATH` (skipping the checkout and ignoring any interactive shell function defined by `source tools/dev/env.sh`); pass `--dsh-bin /path/to/dsh` or set `DSH_BIN` to target a specific binary.
+`dsh-page.ts` resolves the installed npm `dsh` executable directly from `process.env.PATH` (skipping the checkout and ignoring any interactive shell function defined by `source tools/dev/env.sh`); pass `--dsh-bin /path/to/dsh` or set `DSH_BIN` to target a specific binary.
 
 It needs the npm `dsh` executable and Chrome. The probe writes
 `runtime/e2e/dsh-page/report.json`, `dsh-page-report.json` and a full-page

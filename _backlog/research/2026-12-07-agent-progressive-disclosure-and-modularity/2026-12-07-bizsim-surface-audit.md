@@ -30,7 +30,7 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 | `C5` 包 CLI 与元文件 (`packages/bizsim-pack/scripts/bsim/` 等) | A/B | 32 | 4,129 | 172.4 | 3 / 0 | `packages/bizsim-pack/scripts/bsim/commands/doctor.ts` (457L / 19.3 KiB) |
 | `D1` 门禁层 (`checks/`) | A | 66 | 13,064 | 518.7 | 14 / 5 | `checks/gates/openspec.ts` (1,912L / 83.0 KiB / 51 函数) |
 | `D2` 运维工具 (`tools/`) | A | 36 | 6,452 | 255.1 | 6 / 5 | `tools/dev/gui.sh` (844L / 31.4 KiB) |
-| `D3` 探针层 (`probes/`) | A | 53 | 12,509 | 532.4 | 15 / 9 | `probes/e2e/dom-replay.mjs` (**1,947L / 94.0 KiB**) |
+| `D3` 探针层 (`probes/`) | A | 53 | 12,509 | 532.4 | 15 / 9 | `probes/e2e/dom-replay.ts` (**1,947L / 94.0 KiB**) |
 | `D4` 回归测试 (`tests/`) | A | 358 | 80,305 | 3,593.9 | 74 / 34 | 原 `dsh-whole-client.vitest.ts` (**4,491L / 192.6 KiB**) |
 
 **归档足迹（受 `openspec/triggers.md` 中 `T-033` 追踪）**：`openspec/changes/archive/`（2,502 文件 / 6.48 MiB 内容字节）+ `_backlog/_archive/`（1,012 文件 / 8.66 MiB）= **3,514 文件 / 15.14 MiB**，已达 `T-033` 4,000 文件告警线的 **87.9%**。仓根 `.rgignore` 已屏蔽两处归档对 `rg` 的扫描，但不屏蔽全树目录遍历。
@@ -48,16 +48,16 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 | **#1** | **16x** | 原 `dsh-whole-client.vitest.ts`（已拆分为 `tests/contracts/dsh-whole-client-*.vitest.ts`） | **4,491L / 192.6 KiB**（38 `it()`） | **3,082 KiB** | **高活跃**：`docs/engineering/testing.md` 冻结了旧 fake-`ctx` 套件，把所有新 UI 回归汇流于此，而原 `whole-client.vitest.config.ts` 第 25 行**曾硬编码这唯一 1 个文件** |
 | **#2** | 5x | `tests/contracts/cockpit-cases-client.spec.ts` | 2,209L / 100.8 KiB | 504 KiB | **已冻结遗留套件**（`testing.md` 禁新增用例，仅维护既有断言；被 `docs/reference/spec-trace.md` 2 行直引） |
 | **#3** | 4x | `tests/contracts/cockpit-settings-client.spec.ts` | 2,233L / 105.5 KiB | 422 KiB | **已冻结遗留套件**（被 `docs/reference/spec-trace.md` 1 行直引） |
-| **#4** | **4x** | `probes/e2e/dom-replay.mjs` | **1,947L / 94.0 KiB** | **376 KiB** | **高活跃**：同为 `testing.md` 指定的新交互/几何回归落点，单次 `a63c6d69` 即净增 367 行，混装 CDP 底座、纯几何评估器与多端回放 |
+| **#4** | **4x** | `probes/e2e/dom-replay.ts` | **1,947L / 94.0 KiB** | **376 KiB** | **高活跃**：同为 `testing.md` 指定的新交互/几何回归落点，单次 `a63c6d69` 即净增 367 行，混装 CDP 底座、纯几何评估器与多端回放 |
 | **#5** | 7x | `tests/contracts/cockpit-client.spec.ts` | 1,040L / 53.4 KiB | 373 KiB | 注册/字典/多表层契约混编 |
 | **#6** | 5x | `tests/contracts/cockpit-intake-concierge.spec.ts` | 1,478L / 62.7 KiB | 314 KiB | 多条入案路径状态机测试混编 |
 
-> **关键根因结论**：原 `dsh-whole-client.vitest.ts` 独占 **3,082 KiB** 热点税（约为第 2 名的 **6 倍**），且与 `probes/e2e/dom-replay.mjs` 一起构成当前唯二仍在持续膨胀的交互回归落点；而 `cockpit-cases-client.spec.mjs` 与 `cockpit-settings-client.spec.mjs` 已被 `docs/engineering/testing.md` 冻结，治理优先级应严格低于前两者。
+> **关键根因结论**：原 `dsh-whole-client.vitest.ts` 独占 **3,082 KiB** 热点税（约为第 2 名的 **6 倍**），且与 `probes/e2e/dom-replay.ts` 一起构成当前唯二仍在持续膨胀的交互回归落点；而 `cockpit-cases-client.spec.mjs` 与 `cockpit-settings-client.spec.mjs` 已被 `docs/engineering/testing.md` 冻结，治理优先级应严格低于前两者。
 
 ### 2.2 实证发现 B — 阶段突发型的控制面与运维巨石
 
 - `checks/gates/openspec.ts`：**1,912L / 83.0 KiB / 51 函数**，承载 schema 版本、rejected 校验、YAML 解析、`conforms-to`、Delivery Record 对账与证明边界检查，被 `checks/`、`tools/`、`tests/` 共 **11 个文件直接导入**。在近 80 次偏 cockpit/DSH 0.2.2 的提交中为 `0x`，但在前期 `openspec/rejected` 治理波次中曾集中高频改动（属**治理波次突发型巨石**）。
-- 其余超 700L 非产品脚本：`probes/e2e/journey.mjs`（1,019L）、`checks/gates/document-only.ts`（849L）、`tools/dev/gui.sh`（844L）、`probes/eval/run.ts`（764L）、`checks/mutants/run.ts`（726L）、`tools/dev/lib/dev-instance.ts`（716L）。
+- 其余超 700L 非产品脚本：`probes/e2e/journey.ts`（1,019L）、`checks/gates/document-only.ts`（849L）、`tools/dev/gui.sh`（844L）、`probes/eval/run.ts`（764L）、`checks/mutants/run.ts`（726L）、`tools/dev/lib/dev-instance.ts`（716L）。
 
 ### 2.3 实证发现 C — `src/client/` 400 行硬线已当场击穿并诱发 CSS 压行
 

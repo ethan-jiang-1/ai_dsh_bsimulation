@@ -182,10 +182,10 @@ test('selectRunner routes spec/vitest/dom-replay regressions and rejects unsuppo
   assert.equal(nodeTsRunner.needsVendorSymlink, false)
   assert.ok(nodeTsRunner.args.includes('tests/checks/gates/sample.test.ts'))
 
-  const domRunner = selectRunner('/repo', 'probes/e2e/dom-replay.mjs', 'surfaceMatrix')
+  const domRunner = selectRunner('/repo', 'probes/e2e/dom-replay.ts', 'surfaceMatrix')
   assert.equal(domRunner.kind, 'dom-replay')
   assert.equal(domRunner.needsVendorSymlink, false)
-  assert.deepEqual(domRunner.args, ['probes/e2e/dom-replay.mjs', '--only', 'surfaceMatrix'])
+  assert.deepEqual(domRunner.args, ['probes/e2e/dom-replay.ts', '--only', 'surfaceMatrix'])
 
   const escRunner = selectRunner('/repo', 'tests/contracts/dsh-whole-client.vitest.ts', 'locks readonly (BUG-548/591)')
   assert.ok(escRunner.args.includes('locks readonly \\(BUG-548/591\\)'))

@@ -14,7 +14,7 @@
 | `terms.ts` | the retired/registered term registry the `terms` gate reads |
 
 The keyless suite stops at L0. L1 (page + real turn) lives in
-`probes/e2e/session.mjs`; L2's keyless install half is `profile-smoke.ts` (the
+`probes/e2e/session.ts`; L2's keyless install half is `profile-smoke.ts` (the
 first half of `pnpm run release:smoke`) and the real model turn is a controlled
 observation, not a repository gate.
 See [docs/engineering/evaluation.md](../docs/engineering/evaluation.md).

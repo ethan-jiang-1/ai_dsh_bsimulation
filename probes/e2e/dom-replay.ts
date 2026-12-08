@@ -3,7 +3,7 @@
  * Model-free real-DOM replay: render the actual client decision document with
  * React/ReactDOMServer, load it in headless Chrome, and assert the DOM.
  *
- *   node probes/e2e/dom-replay.mjs [--out runtime/e2e/dom/replay.png]
+ *   tsx probes/e2e/dom-replay.ts [--out runtime/e2e/dom/replay.png]
  *       [--chrome <path>] [--timeout-ms 60000] [--locale zh|en]
  *
  * This is a browser gate, not part of `pnpm test`: it needs Chrome only. It does
@@ -11,75 +11,311 @@
  * The document is rendered through the client's own `ctx.locale.register`
  * dictionaries, so a missing key or a copy regression fails here.
  */
-import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import WebSocket from 'ws';
-import { writeProbeReport } from './report.mjs';
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
+import vm from 'node:vm'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import WebSocket from 'ws'
+import { formatScalar } from '../../checks/gates/lib.ts'
+import { writeProbeReport } from './report.ts'
+import { flag, rawText, readRecord, sleep, stopChrome } from './shared.ts'
 
-const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const flag = (name, fallback) => {
-  const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] ?? fallback : fallback;
-};
-const out = path.resolve(flag('--out', 'runtime/e2e/dom/replay.png'));
-const timeoutMs = Number(flag('--timeout-ms', '60000'));
-const active = flag('--locale', 'zh');
-const dark = process.argv.includes('--dark');
-const VALID_VIEWS = ['doc', 'settings', 'studioNarrow', 'composerNarrow390', 'surfaceMatrix', 'casesMobileError', 'docActionsCompact390', 'anchoredPanels'];
-const hasOnlyFlag = process.argv.includes('--only');
-const onlyView = hasOnlyFlag ? flag('--only', '') : null;
-if (hasOnlyFlag && (!onlyView || !VALID_VIEWS.includes(onlyView) || onlyView.startsWith('--'))) {
-  process.stderr.write(`--only must be one of ${VALID_VIEWS.join(', ')}; got ${JSON.stringify(onlyView)}\n`);
-  process.exit(1);
+/** One parsed JSON object, read field by field. */
+type JsonRecord = Record<string, unknown>
+
+/** Locate one pnpm-installed package directory (repo store first, then vendored). */
+function findPnpmPackage(prefix: string): string | null {
+  const store = path.join(ROOT, 'node_modules/.pnpm')
+  const vendor = path.join(ROOT, 'vendor/dsh/node_modules/.pnpm')
+  const locate = (dir: string): string | null => {
+    if (!fs.existsSync(dir)) return null
+    const name = fs.readdirSync(dir).find(entry => entry.startsWith(prefix))
+    return name ? path.join(dir, name, 'node_modules', prefix.replace(/@.*$/, '')) : null
+  }
+  return locate(store) ?? locate(vendor)
 }
-if (!['zh', 'en'].includes(active)) throw new Error(`--locale must be zh or en, got ${active}`);
+
+/** A React module namespace, reduced to the element factory this probe calls. */
+interface ReactModule {
+  createElement: (type: unknown, props?: Record<string, unknown> | null, ...children: unknown[]) => unknown
+  Fragment?: unknown
+}
+
+/** A replay verdict, printed as one report section. */
+interface ReplayReport {
+  ok: boolean
+  [key: string]: unknown
+}
+
+/** One replay's report file and screenshot. */
+interface ReplayOutput {
+  report: ReplayReport
+  png: string
+}
+
+/** The pure geometry verdict every evaluator returns. */
+export interface GeometryVerdict {
+  ok: boolean
+  problems: string[]
+}
+
+/** One toolbar/doc-action button rectangle, as the page measured it. */
+export interface GeometryButtonRect {
+  label?: string | undefined
+  left?: number | undefined
+  right?: number | undefined
+  top?: number | undefined
+  bottom?: number | undefined
+  width?: number | undefined
+  height?: number | undefined
+  scrollWidth?: number | undefined
+  clientWidth?: number | undefined
+}
+
+/** A fully measured button (all edges present). */
+interface MeasuredButtonRect {
+  label?: string | undefined
+  left: number
+  right: number
+  top: number
+  bottom: number
+  width: number
+  height: number
+  scrollWidth?: number | undefined
+  clientWidth?: number | undefined
+}
+
+/** One card/header dimension pair (missing fields mean "not measured"). */
+interface GeometryBoxDims {
+  clientWidth?: number | undefined
+  scrollWidth?: number | undefined
+  right?: number | undefined
+  top?: number | undefined
+  bottom?: number | undefined
+}
+
+/** One menu/popover rectangle. */
+export interface GeometryMenuRect {
+  name?: string | undefined
+  left?: number | undefined
+  right?: number | undefined
+  top?: number | undefined
+  bottom?: number | undefined
+  width?: number | undefined
+  height?: number | undefined
+  items?: number | undefined
+}
+
+/** The surface-matrix page's geometry telemetry. */
+interface SurfaceMatrixGeom {
+  matrixReady?: string | null
+  docOverflow?: boolean
+  docScrollWidth?: number
+  innerWidth?: number
+  cardOverflows?: unknown[]
+  overlapButtons?: string[]
+  occlusionSamplesCount?: number
+  occludedControls?: OcclusionHit[]
+  dshInput?: { present?: boolean; wrapBorderTop?: string; inputBorderTop?: string; contained?: boolean } | null
+  pageErrors?: string[]
+  textSample?: string
+}
+
+/** The surface-matrix page's focus-retention telemetry. */
+interface SurfaceMatrixFocus {
+  initialExpanded?: unknown
+  afterEnterExpanded?: unknown
+  afterEnterHasFocus?: unknown
+  afterEscapeExpanded?: unknown
+  afterEscapeFocusReturned?: unknown
+}
+
+/** The mobile Cases page's measured error banner. */
+interface MeasuredDetailError {
+  width?: number
+  height?: number
+  left?: number
+  right?: number
+  text?: string
+}
+
+/** The mobile Cases page's telemetry. */
+interface CasesMobileMetrics {
+  error?: string | null
+  detailError?: MeasuredDetailError | null
+  docOverflow?: boolean
+  masterHidden?: boolean
+  closeBtnHit?: boolean
+  pageErrors?: string[]
+}
+
+/** The compact doc-actions page's telemetry. */
+interface DocActionsMetrics {
+  error?: string | null
+  headerClientW?: number
+  headerScrollW?: number
+  menuRect?: GeometryMenuRect | null
+  menuItemHit?: boolean
+  statusRect?: GeometryMenuRect | null
+  pageErrors?: string[]
+}
+
+/** The anchored-panels page's telemetry. */
+interface AnchoredPanelsMetrics {
+  error?: string | null
+  popovers?: GeometryMenuRect[]
+  alerts?: ErrorAlertRect[]
+  nesting?: InteractiveNestingViolation[]
+  darkMatched?: boolean
+  coarseMatched?: boolean
+  pageErrors?: string[]
+}
+
+/** The shared report prefix every multi-viewport replay prints. */
+function multiViewportReportBase(ok: boolean, htmlFile: string): ReplayReport {
+  return { ok, locale: active, html: path.relative(ROOT, htmlFile) }
+}
+
+/** Measure the narrow and wide viewports of one replay page. */
+async function measureBothViewports<T extends { png: string; report: { ok: boolean } }>(
+  measureViewport: (options: MeasureViewportOptions) => Promise<T>,
+  narrowTag: string,
+): Promise<{ narrow: T; wide: T }> {
+  const narrow = await measureViewport({ width: 390, height: 820, tag: narrowTag })
+  const wide = await measureViewport({ width: 1280, height: 800, tag: '1280' })
+  return { narrow, wide }
+}
+
+/** The shared report envelope for one 390x820 replay view. */
+function singleViewportOutput(
+  pngFile: string,
+  checks: Record<string, boolean>,
+  metrics: unknown,
+  view: RenderViewResult,
+  extras: { media?: string; problems?: readonly string[] } = {},
+): ReplayOutput {
+  return {
+    png: pngFile,
+    report: {
+      ok: Object.values(checks).every(Boolean),
+      viewport: '390x820',
+      ...(extras.media ? { media: extras.media } : {}),
+      checks,
+      metrics,
+      ...(extras.problems ? { problems: [...extras.problems] } : {}),
+      exceptions: view.exceptions,
+    },
+  }
+}
+
+/** Parse one page-written JSON attribute; a missing or corrupt value reads as null. */
+function parseMetrics(value: unknown): unknown {
+  if (typeof value !== 'string' || value === '') return null
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+/** One `elementFromPoint` hit sample. */
+export interface OcclusionHit {
+  label?: string | undefined
+  tag?: string | undefined
+  cx?: number | undefined
+  cy?: number | undefined
+  sameOrContained?: boolean | undefined
+  hitTag?: string | undefined
+}
+
+/** One interactive-nesting violation. */
+export interface InteractiveNestingViolation {
+  childTag?: string | undefined
+  ancestorTag?: string | undefined
+  label?: string | undefined
+}
+
+/** One rendered error/alert banner. */
+export interface ErrorAlertRect {
+  label?: string | undefined
+  display?: string | undefined
+  visibility?: string | undefined
+  opacity?: number | undefined
+  width?: number | undefined
+  height?: number | undefined
+  text?: string | undefined
+  left?: number | undefined
+  right?: number | undefined
+  top?: number | undefined
+  bottom?: number | undefined
+}
+
+/** A dock surface rect paired with its name. */
+export interface DockRect {
+  name?: string | undefined
+  left?: number | undefined
+  right?: number | undefined
+  width?: number | undefined
+}
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
+
+const out = path.resolve(flag('--out', 'runtime/e2e/dom/replay.png'))
+const timeoutMs = Number(flag('--timeout-ms', '60000'))
+const active = flag('--locale', 'zh')
+const dark = process.argv.includes('--dark')
+const VALID_VIEWS: readonly string[] = ['doc', 'settings', 'studioNarrow', 'composerNarrow390', 'surfaceMatrix', 'casesMobileError', 'docActionsCompact390', 'anchoredPanels']
+const hasOnlyFlag = process.argv.includes('--only')
+const onlyView = hasOnlyFlag ? flag('--only', '') : null
+if (hasOnlyFlag && (!onlyView || !VALID_VIEWS.includes(onlyView) || onlyView.startsWith('--'))) {
+  process.stderr.write(`--only must be one of ${VALID_VIEWS.join(', ')}; got ${JSON.stringify(onlyView)}\n`)
+  process.exit(1)
+}
+if (!['zh', 'en'].includes(active)) throw new Error(`--locale must be zh or en, got ${active}`)
 // The clock starts here, before the client is loaded and before Chrome is
 // spawned. Both report stamps used to be adjacent `new Date()` calls at write
 // time, so every run claimed a duration of ~1ms and the number could never be
 // used to tell a slow run from a fast one.
-const startedAt = Date.now();
+const startedAt = Date.now()
 const chromeBin = flag('--chrome', process.env.CHROME_PATH ?? process.env.CHROME_BIN ?? (process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  : process.platform === 'win32' ? 'chrome.exe' : 'google-chrome'));
+  : process.platform === 'win32' ? 'chrome.exe' : 'google-chrome'))
 
-function resolveReact() {
-  const root = path.join(ROOT, 'node_modules/.pnpm');
-  const vendor = path.join(ROOT, 'vendor/dsh/node_modules/.pnpm');
-  const find = (store, prefix) => {
-    if (!fs.existsSync(store)) return null;
-    const name = fs.readdirSync(store).find((entry) => entry.startsWith(prefix));
-    return name ? path.join(store, name, 'node_modules', prefix.replace(/@.*$/, '')) : null;
-  };
-  const react = find(root, 'react@') ?? find(vendor, 'react@');
-  const reactDom = find(root, 'react-dom@') ?? find(vendor, 'react-dom@');
-  if (!react || !reactDom) throw new Error(`React/ReactDOM not found under node_modules/.pnpm or vendor/dsh; run pnpm install`);
-  return { react: createRequire(path.join(ROOT, 'package.json'))(react), reactDom };
+function resolveReact(): { react: ReactModule; reactDom: string } {
+  const react = findPnpmPackage('react@')
+  const reactDom = findPnpmPackage('react-dom@')
+  if (!react || !reactDom) throw new Error('React/ReactDOM not found under node_modules/.pnpm or vendor/dsh; run pnpm install')
+  return { react: createRequire(path.join(ROOT, 'package.json'))(react) as ReactModule, reactDom }
 }
 
-const CLIENT_SOURCE = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/lib/client.js'), 'utf8');
+const CLIENT_SOURCE = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/lib/client.js'), 'utf8')
 
-function clientModule(React) {
-  const source = CLIENT_SOURCE;
-  let factory = null;
-  const window = { __ModuleLoader__: { load: ({ factory: loaded }) => { factory = loaded; } } };
-  const jsxRuntime = createRequire(path.join(ROOT, 'package.json'))('react/jsx-runtime');
-  const require = (id) => {
-    if (id === 'react') return React;
-    if (id === 'react/jsx-runtime') return jsxRuntime;
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return {};
-    throw new Error(`unexpected client require: ${id}`);
-  };
-  new Function('window', 'document', 'require', source)(window, {}, require);
-  if (!factory) throw new Error('client factory was not registered');
-  return factory(require);
+type ClientRequire = (id: string) => unknown
+type ClientFactory = (require: ClientRequire) => unknown
+
+function clientModule(React: ReactModule): { apply: (context: unknown) => void } {
+  const source = CLIENT_SOURCE
+  const loader: { factory: ClientFactory | null } = { factory: null }
+  const window = { __ModuleLoader__: { load: ({ factory: loaded }: { factory: ClientFactory }) => { loader.factory = loaded } } }
+  const jsxRuntime: unknown = createRequire(path.join(ROOT, 'package.json'))('react/jsx-runtime')
+  const require: ClientRequire = (id) => {
+    if (id === 'react') return React
+    if (id === 'react/jsx-runtime') return jsxRuntime
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}
+    throw new Error(`unexpected client require: ${id}`)
+  }
+  const runClient = vm.compileFunction(source, ['window', 'document', 'require']) as (...args: unknown[]) => void
+  runClient(window, {}, require)
+  const registered = loader.factory
+  if (!registered) throw new Error('client factory was not registered')
+  return registered(require) as { apply: (context: unknown) => void }
 }
 
-function clientFactoryScript(primitivesExpr = '{}') {
+function clientFactoryScript(primitivesExpr = '{}'): string {
   return [
     'var jsxRuntime = (function () {',
     '  function jsx(type, props, key) {',
@@ -94,13 +330,31 @@ function clientFactoryScript(primitivesExpr = '{}') {
     `  if (id === '@deepseek-ai/dsh-client-ui-primitives') return ${primitivesExpr};`,
     "  throw new Error('unexpected require: ' + id);",
     '});',
-  ].join('\n  ');
+  ].join('\n  ')
 }
 
-async function loadClientSsrModules() {
-  const rootReq = createRequire(path.join(ROOT, 'package.json'));
-  const viteEntry = createRequire(rootReq.resolve('vitest/package.json')).resolve('vite');
-  const { createServer } = await import(pathToFileURL(viteEntry).href);
+/** The subset of the Vite dev server this probe drives. */
+interface ViteServerLike {
+  ssrLoadModule: (modulePath: string) => Promise<Record<string, unknown>>
+  close: () => Promise<void>
+}
+
+/** The real client modules the replay pages mount. */
+interface ClientSsrModules {
+  briefDocument: unknown
+  studioDecisionDocument: unknown
+  CockpitShell: unknown
+  SURFACE_CSS: string
+  CaseDocActions: unknown
+}
+
+async function loadClientSsrModules(): Promise<ClientSsrModules> {
+  const rootReq = createRequire(path.join(ROOT, 'package.json'))
+  const viteEntry = createRequire(rootReq.resolve('vitest/package.json')).resolve('vite')
+  const viteModule = (await import(pathToFileURL(viteEntry).href)) as {
+    createServer: (options: Record<string, unknown>) => Promise<ViteServerLike>
+  }
+  const { createServer } = viteModule
   const vite = await createServer({
     configFile: false,
     root: ROOT,
@@ -108,23 +362,23 @@ async function loadClientSsrModules() {
     appType: 'custom',
     logLevel: 'silent',
     esbuild: { jsx: 'automatic' },
-  });
+  })
   try {
     const [briefMod, studioMod, shellMod, docActionsMod] = await Promise.all([
       vite.ssrLoadModule('/packages/bizsim-pack/src/client/decision/brief.tsx'),
       vite.ssrLoadModule('/packages/bizsim-pack/src/client/decision/decision-studio.tsx'),
       vite.ssrLoadModule('/packages/bizsim-pack/src/client/contract/shell.tsx'),
       vite.ssrLoadModule('/packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx'),
-    ]);
+    ])
     return {
       briefDocument: briefMod.briefDocument,
       studioDecisionDocument: studioMod.decisionDocument,
       CockpitShell: shellMod.CockpitShell,
-      SURFACE_CSS: shellMod.SURFACE_CSS,
+      SURFACE_CSS: typeof shellMod.SURFACE_CSS === 'string' ? shellMod.SURFACE_CSS : '',
       CaseDocActions: docActionsMod.CaseDocActions,
-    };
+    }
   } finally {
-    await vite.close();
+    await vite.close()
   }
 }
 
@@ -134,26 +388,29 @@ async function loadClientSsrModules() {
  * path the host uses, minus rendering; a stub translator here would let a
  * missing key pass (the 2026-11-02 audit found exactly that).
  */
-function registeredDictionaries(client) {
-  let dictionaries = null;
-  const noop = () => () => {};
+type DictionaryMap = Record<string, Record<string, string>>
+
+function registeredDictionaries(client: { apply: (context: unknown) => void }): DictionaryMap {
+  const state: { dictionaries: DictionaryMap | null } = { dictionaries: null }
+  const noop = (): (() => void) => () => {}
   const ctx = {
-    effect: (fn) => fn(),
+    effect: (fn: () => unknown) => fn(),
     locale: {
-      bind: () => (key, fallback) => {
-        const value = dictionaries?.[active]?.[key];
-        return value === undefined ? (fallback ?? key) : value;
+      bind: () => (key: string, fallback?: string): string => {
+        const value = state.dictionaries?.[active]?.[key]
+        return value === undefined ? (fallback ?? key) : value
       },
-      register: (_namespace, registered) => { dictionaries = registered; return () => {}; },
+      register: (_namespace: string, registered: DictionaryMap) => { state.dictionaries = registered; return () => {} },
       getLocale: () => ({ id: active }),
     },
     get: () => undefined,
     sidebarRightTabs: { register: noop },
-    slots: { inject: (_name, callback) => callback(), register: noop },
-  };
-  client.apply(ctx);
-  if (!dictionaries || !dictionaries[active]) throw new Error(`client registered no ${active} dictionary`);
-  return dictionaries;
+    slots: { inject: (_name: string, callback: () => unknown) => callback(), register: noop },
+  }
+  client.apply(ctx)
+  const dictionaries = state.dictionaries
+  if (!dictionaries || !dictionaries[active]) throw new Error(`client registered no ${active} dictionary`)
+  return dictionaries
 }
 
 /**
@@ -161,7 +418,7 @@ function registeredDictionaries(client) {
  * every token the surface CSS reads so the screenshot exercises product rules,
  * not a test-only table override.
  */
-function themeCss(isDark) {
+function themeCss(isDark: boolean): string {
   return isDark
     ? `
 :root {
@@ -236,48 +493,53 @@ body { margin: 0; background: #14161a; color: #f1f3f5; font-family: system-ui, -
   --dsw-radius-lg: 12px;
 }
 body { margin: 0; background: #fff; color: #111; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-`;
+`
 }
-const THEME = themeCss(dark);
+const THEME = themeCss(dark)
 
 /** The UMD build of a React package, so the page mounts real React in Chrome. */
-function umdSource(prefix, file) {
-  const locate = (store) => {
-    if (!fs.existsSync(store)) return null;
-    const name = fs.readdirSync(store).find((entry) => entry.startsWith(prefix));
-    return name ? path.join(store, name, 'node_modules', prefix.replace(/@.*$/, '')) : null;
-  };
-  const dir = locate(path.join(ROOT, 'node_modules/.pnpm')) ?? locate(path.join(ROOT, 'vendor/dsh/node_modules/.pnpm'));
-  if (!dir) throw new Error(`${prefix} not found under node_modules/.pnpm or vendor/dsh; run pnpm install`);
-  const target = path.join(dir, 'umd', file);
-  if (!fs.existsSync(target)) throw new Error(`no UMD build at ${target}`);
-  return fs.readFileSync(target, 'utf8');
+function umdSource(prefix: string, file: string): string {
+  const dir = findPnpmPackage(prefix)
+  if (!dir) throw new Error(`${prefix} not found under node_modules/.pnpm or vendor/dsh; run pnpm install`)
+  const target = path.join(dir, 'umd', file)
+  if (!fs.existsSync(target)) throw new Error(`no UMD build at ${target}`)
+  return fs.readFileSync(target, 'utf8')
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** One CDP send/evaluate pair exposed to `afterNavigate` hooks. */
+type SendFn = (method: string, params?: Record<string, unknown>) => Promise<unknown>
+type EvaluateFn = (expression: string) => Promise<unknown>
 
-function allocatePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address();
-      const port = typeof addr === 'object' && addr ? addr.port : 0;
-      server.close((err) => (err ? reject(err) : resolve(port)));
-    });
-  });
+/** One emulated-media descriptor. */
+interface EmulatedMedia {
+  media?: string
+  features?: Array<{ name: string; value: string }>
 }
 
-async function stopChrome(child) {
-  if (!child || child.exitCode !== null || child.signalCode !== null) return;
-  const exited = new Promise((resolve) => child.once('exit', resolve));
-  try { child.kill('SIGTERM'); } catch { /* gone */ }
-  const timer = setTimeout(() => {
-    try { child.kill('SIGKILL'); } catch { /* gone */ }
-  }, 2000);
-  timer.unref?.();
-  await exited;
-  clearTimeout(timer);
+/** One page render request. */
+interface RenderViewOptions {
+  htmlFile: string
+  pngFile: string
+  width: number
+  height: number
+  waitUntil?: string | null
+  waitTimeoutMs?: number
+  emulateMedia?: EmulatedMedia | null
+  afterNavigate?: ((session: { send: SendFn; evaluate: EvaluateFn }) => Promise<unknown>) | null
+}
+
+/** One page render result. */
+interface RenderViewResult {
+  ok: boolean
+  dom: string
+  after: unknown
+  exceptions: string[]
+  stderr: string
+}
+
+/** The shared Chrome session handed to each replay. */
+interface ChromeSession {
+  renderView: (options: RenderViewOptions) => Promise<RenderViewResult>
 }
 
 /**
@@ -285,136 +547,163 @@ async function stopChrome(child) {
  * checks (`doc`, `settings`, `studioNarrow`), cutting process spawns from 3 to 1
  * while capturing real `Runtime.exceptionThrown` page errors per view.
  */
-async function withChromeSession(fn) {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-chrome-'));
-  const stderrChunks = [];
-  let boundPort = 0;
+async function withChromeSession<T>(fn: (session: ChromeSession) => Promise<T>): Promise<T> {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-chrome-'))
+  const stderrChunks: string[] = []
+  let boundPort = 0
   const child = spawn(chromeBin, [
     '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
     '--remote-debugging-port=0',
     `--user-data-dir=${profile}`,
     'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => {
-    stderrChunks.push(chunk);
+  ], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const stderr = child.stderr
+  stderr.setEncoding('utf8')
+  stderr.on('data', (chunk: string | Buffer) => {
+    stderrChunks.push(typeof chunk === 'string' ? chunk : chunk.toString('utf8'))
     if (!boundPort) {
-      const m = stderrChunks.join('').match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\/devtools\/browser\//i);
-      if (m) boundPort = Number(m[1]);
+      const m = stderrChunks.join('').match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\/devtools\/browser\//i)
+      if (m) boundPort = Number(m[1])
     }
-  });
-  let spawnError = null;
-  child.on('error', (err) => { spawnError = err; });
+  })
+  const spawnGuard: { error: Error | null } = { error: null }
+  child.on('error', (err) => { spawnGuard.error = err })
 
-  let ws = null;
+  let ws: WebSocket | null = null
   try {
-    const deadline = Date.now() + Math.min(timeoutMs, 30000);
-    let page = null;
+    const deadline = Date.now() + Math.min(timeoutMs, 30000)
+    let page: { webSocketDebuggerUrl: string } | null = null
     while (Date.now() < deadline && !page) {
-      if (spawnError) throw spawnError;
+      if (spawnGuard.error) throw spawnGuard.error
       if (child.exitCode !== null) {
-        throw new Error(`Chrome exited early (${child.exitCode}): ${stderrChunks.join('').slice(-400)}`);
+        throw new Error(`Chrome exited early (${child.exitCode}): ${stderrChunks.join('').slice(-400)}`)
       }
       if (boundPort > 0) {
         try {
-          const res = await fetch(`http://127.0.0.1:${boundPort}/json/list`);
+          const res = await fetch(`http://127.0.0.1:${boundPort}/json/list`)
           if (res.ok) {
-            const targets = await res.json();
-            page = targets.find((target) => target.type === 'page' && target.webSocketDebuggerUrl) ?? null;
+            const listed: unknown = await res.json()
+            const targets = Array.isArray(listed) ? listed.map(readRecord).filter((item): item is JsonRecord => item !== null) : []
+            const hit = targets.find(target => target.type === 'page' && typeof target.webSocketDebuggerUrl === 'string')
+            const targetWsUrl = typeof hit?.webSocketDebuggerUrl === 'string' ? hit.webSocketDebuggerUrl : null
+            page = targetWsUrl ? { webSocketDebuggerUrl: targetWsUrl } : null
           }
         } catch { /* starting */ }
       }
-      if (!page) await sleep(50);
+      if (!page) await sleep(50)
     }
-    if (!page) throw new Error(`Chrome CDP did not answer (stderr: ${stderrChunks.join('').slice(-300)})`);
+    if (!page) throw new Error(`Chrome CDP did not answer (stderr: ${stderrChunks.join('').slice(-300)})`)
 
-    ws = new WebSocket(page.webSocketDebuggerUrl);
-    const pending = new Map();
-    const loadWaiters = [];
-    let viewExceptions = [];
-    let nextId = 0;
-    ws.on('message', (raw) => {
-      const msg = JSON.parse(String(raw));
-      if (msg.id && pending.has(msg.id)) {
-        const entry = pending.get(msg.id);
-        pending.delete(msg.id);
-        if (msg.error) entry.reject(new Error(msg.error.message));
-        else entry.resolve(msg.result);
+    ws = new WebSocket(page.webSocketDebuggerUrl)
+    const socket = ws
+    const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
+    const loadWaiters: Array<() => void> = []
+    let viewExceptions: string[] = []
+    let nextId = 0
+    socket.on('message', (raw) => {
+      const msg = readRecord(JSON.parse(rawText(raw)))
+      if (!msg) return
+      const id = typeof msg.id === 'number' ? msg.id : null
+      if (id !== null && pending.has(id)) {
+        const entry = pending.get(id)
+        pending.delete(id)
+        if (!entry) return
+        const error = readRecord(msg.error)
+        if (error) entry.reject(new Error(typeof error.message === 'string' ? error.message : 'CDP error'))
+        else entry.resolve(msg.result)
       } else if (msg.method === 'Page.loadEventFired') {
-        while (loadWaiters.length > 0) loadWaiters.shift()();
+        while (loadWaiters.length > 0) loadWaiters.shift()?.()
       } else if (msg.method === 'Runtime.exceptionThrown') {
-        viewExceptions.push(msg.params?.exceptionDetails?.exception?.description ?? msg.params?.exceptionDetails?.text ?? 'exception');
+        const details = readRecord(readRecord(msg.params)?.exceptionDetails)
+        const exception = readRecord(details?.exception)
+        viewExceptions.push(typeof exception?.description === 'string'
+          ? exception.description
+          : typeof details?.text === 'string' ? details.text : 'exception')
       }
-    });
-    await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
-    const send = (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++nextId;
-      pending.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-    const evaluate = async (expression) =>
-      (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
+    })
+    await new Promise<void>((resolve, reject) => { socket.once('open', () => { resolve() }); socket.once('error', reject) })
+    const send: SendFn = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++nextId
+      pending.set(id, { resolve, reject })
+      socket.send(JSON.stringify({ id, method, params }))
+    })
+    const evaluate: EvaluateFn = async (expression) => {
+      const response = readRecord(await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }))
+      return readRecord(response?.result)?.value
+    }
 
-    await send('Page.enable');
-    await send('Runtime.enable');
+    await send('Page.enable')
+    await send('Runtime.enable')
 
-    const renderView = async ({ htmlFile, pngFile, width, height, waitUntil = null, waitTimeoutMs = 3000, emulateMedia = null, afterNavigate = null }) => {
-      viewExceptions = [];
+    const renderView = async ({
+      htmlFile,
+      pngFile,
+      width,
+      height,
+      waitUntil = null,
+      waitTimeoutMs = 3000,
+      emulateMedia = null,
+      afterNavigate = null,
+    }: RenderViewOptions): Promise<RenderViewResult> => {
+      viewExceptions = []
       await send('Emulation.setDeviceMetricsOverride', {
         width,
         height,
         deviceScaleFactor: 1,
-        mobile: Boolean(emulateMedia?.features?.some((f) => f.name === 'pointer' && f.value === 'coarse')),
-      });
+        mobile: Boolean(emulateMedia?.features?.some(f => f.name === 'pointer' && f.value === 'coarse')),
+      })
       if (emulateMedia) {
-        await send('Emulation.setEmulatedMedia', emulateMedia);
-        if (emulateMedia.features?.some((f) => f.name === 'pointer' && f.value === 'coarse')) {
-          await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        await send('Emulation.setEmulatedMedia', { media: emulateMedia.media, features: emulateMedia.features })
+        if (emulateMedia.features?.some(f => f.name === 'pointer' && f.value === 'coarse')) {
+          await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
         }
       }
       try {
-        const loaded = new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error(`Timed out loading ${path.basename(htmlFile)}`)), Math.min(timeoutMs, 15000));
-          loadWaiters.push(() => { clearTimeout(timer); resolve(); });
-        });
-        await send('Page.navigate', { url: pathToFileURL(htmlFile).href });
-        await loaded;
+        const loaded = new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() =>{  reject(new Error(`Timed out loading ${path.basename(htmlFile)}`)) }, Math.min(timeoutMs, 15000))
+          loadWaiters.push(() => { clearTimeout(timer); resolve() })
+        })
+        await send('Page.navigate', { url: pathToFileURL(htmlFile).href })
+        await loaded
         if (waitUntil) {
-          const untilDeadline = Date.now() + waitTimeoutMs;
+          const untilDeadline = Date.now() + waitTimeoutMs
           while (Date.now() < untilDeadline) {
-            if (await evaluate(waitUntil)) break;
-            await sleep(20);
+            if (await evaluate(waitUntil)) break
+            await sleep(20)
           }
         }
-        const after = typeof afterNavigate === 'function' ? await afterNavigate({ send, evaluate }) : null;
-        const dom = String(await evaluate('document.documentElement.outerHTML') ?? '');
-        const shot = await send('Page.captureScreenshot', { format: 'png' });
-        fs.writeFileSync(pngFile, Buffer.from(shot.data, 'base64'));
+        const after = typeof afterNavigate === 'function' ? await afterNavigate({ send, evaluate }) : null
+        const domRaw = await evaluate('document.documentElement.outerHTML')
+        const dom = typeof domRaw === 'string' ? domRaw : formatScalar(domRaw)
+        const shot = readRecord(await send('Page.captureScreenshot', { format: 'png' }))
+        const shotData = shot?.data
+        if (typeof shotData !== 'string') throw new Error('Page.captureScreenshot returned no data')
+        fs.writeFileSync(pngFile, Buffer.from(shotData, 'base64'))
         return {
           ok: true,
           dom,
           after,
           exceptions: viewExceptions.slice(),
           stderr: stderrChunks.join('').split('\n').slice(-3).join('\n'),
-        };
+        }
       } finally {
         if (emulateMedia) {
-          await send('Emulation.setEmulatedMedia', { media: '', features: [] }).catch(() => {});
-          await send('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {});
+          await send('Emulation.setEmulatedMedia', { media: '', features: [] }).catch(() => {})
+          await send('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {})
         }
       }
-    };
+    }
 
-    return await fn({ renderView });
+    return await fn({ renderView })
   } finally {
     try {
       if (ws?.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ id: 999999, method: 'Browser.close', params: {} }));
-        ws.close();
+        ws.send(JSON.stringify({ id: 999999, method: 'Browser.close', params: {} }))
+        ws.close()
       }
     } catch { /* ignore */ }
-    await stopChrome(child);
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 50 });
+    await stopChrome(child)
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 50 })
   }
 }
 
@@ -426,11 +715,48 @@ async function withChromeSession(fn) {
  * button a constant label and the entry keeps saying "settings" while the file
  * says `fast`.
  */
-async function settingsReplay({ css, expected, renderView }) {
-  const dir = path.dirname(out);
-  const htmlFile = path.join(dir, `replay-settings-${active}.html`);
-  const png = out.replace(/\.png$/, `-settings-${active}.png`);
-  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+/** The shared replay input: the surface CSS and the Chrome session's renderer. */
+interface ReplayOptions {
+  css: string
+  renderView: (options: RenderViewOptions) => Promise<RenderViewResult>
+}
+
+/** One measured viewport request inside a replay. */
+interface MeasureViewportOptions {
+  width: number
+  height: number
+  tag?: string
+}
+
+/** The composer-narrow page's measurement payload. */
+interface ComposerMeasurePayload {
+  error?: string | null
+  docHeader?: GeometryBoxDims | null
+  docButtons?: GeometryButtonRect[]
+  docMenu?: GeometryMenuRect | null
+  viewportWidth?: number | undefined
+  composerRect?: { left?: number; right?: number; width?: number } | null
+  dockRects?: DockRect[]
+  popovers?: GeometryMenuRect[]
+  buttons?: GeometryButtonRect[]
+  menu?: GeometryMenuRect | null | undefined
+  dockMounted?: boolean
+  progressDockMounted?: boolean
+  v7CardCount?: number
+  v7MinHeight?: number
+  blankCardFit?: boolean
+  heroOptionsMounted?: boolean
+  blankToolbarClean?: boolean
+  importMounted?: boolean
+  headerPopoverFlippedStart?: boolean
+  pageErrors?: string[]
+}
+
+async function settingsReplay({ css, expected, renderView }: ReplayOptions & { expected: unknown }): Promise<ReplayOutput> {
+  const dir = path.dirname(out)
+  const htmlFile = path.join(dir, `replay-settings-${active}.html`)
+  const png = out.replace(/\.png$/, `-settings-${active}.png`)
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script')
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head>
 <body><div id="root"></div>
 <script>${umdSource('react@', 'react.production.min.js')}</script>
@@ -495,9 +821,9 @@ async function settingsReplay({ css, expected, renderView }) {
     useSessions: function (select) { return select({ byId: { 's-fixture': { cwd: '/fixture/ws' } } }); },
   }));
 })();
-</script></body></html>`;
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(htmlFile, html);
+</script></body></html>`
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(htmlFile, html)
   const view = await renderView({
     htmlFile,
     pngFile: png,
@@ -505,22 +831,22 @@ async function settingsReplay({ css, expected, renderView }) {
     height: 200,
     waitUntil: `Boolean(document.body && document.body.innerText.includes(${JSON.stringify(expected)}))`,
     waitTimeoutMs: 3000,
-  });
-  const dom = view.dom;
+  })
+  const dom = view.dom
   const visible = dom
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&[a-z]+;/gi, ' ')
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(png),
     mounted: dom.includes('bsim-button'),
-    showsRecordedPace: visible.includes(expected),
+    showsRecordedPace: visible.includes(formatScalar(expected)),
     noPageErrors: view.exceptions.length === 0,
     noUndefined: !/undefined|\[object Object\]/.test(visible),
-  };
+  }
   const report = {
     ok: Object.values(checks).every(Boolean),
     locale: active,
@@ -530,8 +856,8 @@ async function settingsReplay({ css, expected, renderView }) {
     checks,
     exceptions: view.exceptions,
     stderr: view.stderr,
-  };
-  return { report, png };
+  }
+  return { report, png }
 }
 
 /**
@@ -550,9 +876,17 @@ async function studioNarrowReplay({
   studioDecisionDocument,
   CockpitShell,
   CaseDocActions,
-}) {
+}: ReplayOptions & {
+  renderToStaticMarkup: (element: unknown) => string
+  React: ReactModule
+  t: (key: string, fallback?: string) => string
+  projection: { brief?: Record<string, unknown> | null; [key: string]: unknown }
+  studioDecisionDocument: unknown
+  CockpitShell: unknown
+  CaseDocActions: unknown
+}): Promise<ReplayOutput> {
   const proseBrief = {
-    ...projection.brief,
+    ...(projection.brief ?? {}),
     change: [
       {
         variable: '境外定金比例',
@@ -573,7 +907,7 @@ async function studioNarrowReplay({
         source: 'B-2',
       },
     ],
-  };
+  }
   const studio = {
     schema: 'bizsim-studio/1',
     basis: {
@@ -592,28 +926,28 @@ async function studioNarrowReplay({
     verdicts: [],
     criteria: [],
     errors: [],
-  };
+  }
   const node = React.createElement(studioDecisionDocument, {
     t,
     p: { ...projection, brief: proseBrief },
     studio,
     cwd: '/fixture/case-fixture',
     locale: active,
-  });
-  const surface = React.createElement(CockpitShell, { kind: 'decision' }, node);
-  const markup = renderToStaticMarkup(surface);
+  })
+  const surface = React.createElement(CockpitShell, { kind: 'decision' }, node)
+  const markup = renderToStaticMarkup(surface)
   const docActionsMarkup = renderToStaticMarkup(
     React.createElement(CaseDocActions, {
       t,
       absolutePath: '/fixture/workspaces/acme-series-a/deep/nested/project/runs/case-acme-2026/deliverables/FINAL.md',
       sidebarRight: { openTab: () => {} },
     }),
-  );
+  )
   const headerCss = `
 .dsh-desktop-doc-header { display: flex; flex: 0 0 auto; gap: 4px; align-items: center; box-sizing: border-box; height: 38px; padding: 0 6px 0 16px; width: 400px; overflow: hidden; border: 1px solid var(--dsw-alias-border-l3); margin-top: 8px; }
 .dsh-doc-title { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; overflow: hidden; font-size: 12px; white-space: nowrap; margin-right: 12px; }
 .dsh-host-tool { flex: none; padding: 2px 6px; font-size: 12px; }
-`;
+`
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}${headerCss}</style></head><body><div id="pane" style="width:505px;box-sizing:border-box;">${markup}<div class="dsh-desktop-doc-header"><div class="dsh-doc-title">/fixture/workspaces/acme-series-a/deep/nested/project/runs/case-acme-2026/deliverables/FINAL.md</div><div style="display:contents">${docActionsMarkup}</div><button type="button" class="dsh-host-tool">⋯</button></div></div><script>
 (function () {
   var pageErrors = [];
@@ -644,12 +978,12 @@ async function studioNarrowReplay({
   document.body.setAttribute('data-studio-sens-svgs', String(svgs));
   document.body.setAttribute('data-page-errors', pageErrors.join('|'));
 })();
-</script></body></html>`;
-  const dir = path.dirname(out);
-  const htmlFile = path.join(dir, `replay-studio-narrow-${active}.html`);
-  const png = out.replace(/\.png$/, `-studio-narrow-${active}.png`);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(htmlFile, html);
+</script></body></html>`
+  const dir = path.dirname(out)
+  const htmlFile = path.join(dir, `replay-studio-narrow-${active}.html`)
+  const png = out.replace(/\.png$/, `-studio-narrow-${active}.png`)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(htmlFile, html)
   const view = await renderView({
     htmlFile,
     pngFile: png,
@@ -657,18 +991,22 @@ async function studioNarrowReplay({
     height: 1200,
     waitUntil: "Boolean(document.body && document.body.hasAttribute('data-studio-overflows'))",
     waitTimeoutMs: 2000,
-  });
-  const dom = view.dom;
-  const overflowAttr = /data-studio-overflows="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
-  const svgCountAttr = /data-studio-sens-svgs="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
-  const pageErrorsAttr = /data-page-errors="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
-  const desktopDocAttr = /data-desktop-doc-header="([^"]*)"/.exec(dom)?.[1] ?? null;
+  })
+  const dom = view.dom
+  const overflowAttr = /data-studio-overflows="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr'
+  const svgCountAttr = /data-studio-sens-svgs="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr'
+  const pageErrorsAttr = /data-page-errors="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr'
+  const desktopDocAttr = /data-desktop-doc-header="([^"]*)"/.exec(dom)?.[1] ?? null
   const desktopDocParsed = desktopDocAttr
-    ? JSON.parse(desktopDocAttr.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'))
-    : null;
+    ? JSON.parse(desktopDocAttr.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')) as {
+      header?: GeometryBoxDims
+      buttons?: GeometryButtonRect[]
+      menu?: GeometryMenuRect | null
+    }
+    : null
   const desktopDocGeom = desktopDocParsed
     ? evaluateDocActionsGeometry({ ...desktopDocParsed, minButtons: 2 })
-    : { ok: false, problems: ['missing desktop doc header telemetry'] };
+    : { ok: false, problems: ['missing desktop doc header telemetry'] }
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(png),
@@ -678,7 +1016,7 @@ async function studioNarrowReplay({
     onlyScalarSensSvg: svgCountAttr === '1',
     noPageErrors: pageErrorsAttr === '' && view.exceptions.length === 0,
     noUndefined: !/undefined|\[object Object\]|NaN/.test(dom),
-  };
+  }
   return {
     report: {
       ok: Object.values(checks).every(Boolean),
@@ -693,7 +1031,7 @@ async function studioNarrowReplay({
       stderr: view.stderr,
     },
     png,
-  };
+  }
 }
 
 /**
@@ -701,41 +1039,61 @@ async function studioNarrowReplay({
  * Exported so policy tests under `tests/checks/e2e/` can prove red on injected
  * overlap, overflow, and viewport-clipping fixtures without launching Chrome.
  */
-export function evaluateComposerGeometry({ card, buttons = [], menu = null, viewportWidth = 390, requireMenu = true } = {}) {
-  const problems = [];
+export function evaluateComposerGeometry({
+  card = null,
+  buttons = [],
+  menu = null,
+  viewportWidth = 390,
+  requireMenu = true,
+}: {
+  card?: GeometryBoxDims | null | undefined
+  buttons?: readonly GeometryButtonRect[] | undefined
+  menu?: GeometryMenuRect | null | undefined
+  viewportWidth?: number | undefined
+  requireMenu?: boolean | undefined
+} = {}): GeometryVerdict {
+  const problems: string[] = []
   if (!card || typeof card.clientWidth !== 'number' || typeof card.scrollWidth !== 'number') {
-    problems.push('missing composer card dimensions');
+    problems.push('missing composer card dimensions')
   } else if (card.clientWidth <= 10) {
-    problems.push(`composer card collapsed: clientWidth=${card.clientWidth}`);
+    problems.push(`composer card collapsed: clientWidth=${card.clientWidth}`)
   } else if (card.scrollWidth > card.clientWidth + 2) {
-    problems.push(`composer card overflows horizontally: scrollWidth=${card.scrollWidth} > clientWidth=${card.clientWidth}`);
+    problems.push(`composer card overflows horizontally: scrollWidth=${card.scrollWidth} > clientWidth=${card.clientWidth}`)
   }
-  const visible = buttons.filter((b) => b && b.width > 1 && b.height > 1);
+  const visible = buttons.filter((button): button is MeasuredButtonRect => typeof button.width === 'number'
+    && typeof button.height === 'number'
+    && typeof button.left === 'number'
+    && typeof button.right === 'number'
+    && typeof button.top === 'number'
+    && typeof button.bottom === 'number'
+    && button.width > 1
+    && button.height > 1)
   if (visible.length < 3) {
-    problems.push(`expected >= 3 visible toolbar buttons, got ${visible.length}`);
+    problems.push(`expected >= 3 visible toolbar buttons, got ${visible.length}`)
   }
   for (let i = 0; i < visible.length; i += 1) {
     for (let j = i + 1; j < visible.length; j += 1) {
-      const a = visible[i];
-      const b = visible[j];
-      const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-      const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      const a = visible[i]
+      const b = visible[j]
+      if (!a || !b) continue
+      const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+      const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
       if (overlapX > 1 && overlapY > 1) {
         problems.push(
           `toolbar button overlap (${overlapX.toFixed(1)}x${overlapY.toFixed(1)}px): "${a.label || i}" vs "${b.label || j}"`,
-        );
+        )
       }
     }
   }
   if (!menu) {
-    if (requireMenu) problems.push('pace menu did not mount after clicking .bsim-pace-toggle');
+    if (requireMenu) problems.push('pace menu did not mount after clicking .bsim-pace-toggle')
   } else {
-    if (menu.left < -1) problems.push(`pace menu clips left viewport edge: left=${menu.left}`);
-    if (menu.right > viewportWidth + 1) {
-      problems.push(`pace menu clips right viewport edge: right=${menu.right} > viewportWidth=${viewportWidth}`);
+    if (typeof menu.left === 'number' && menu.left < -1) problems.push(`pace menu clips left viewport edge: left=${menu.left}`)
+    if (typeof menu.right === 'number' && menu.right > viewportWidth + 1) {
+      problems.push(`pace menu clips right viewport edge: right=${menu.right} > viewportWidth=${viewportWidth}`)
     }
   }
-  return { ok: problems.length === 0, problems };
+  return { ok: problems.length === 0, problems }
 }
 
 /**
@@ -743,49 +1101,64 @@ export function evaluateComposerGeometry({ card, buttons = [], menu = null, view
  * headers (BUG-577): verifies header overflow-freedom and that every doc-action
  * button stays within the split header & viewport bounds without clipping.
  */
-export function evaluateDocActionsGeometry({ header, buttons = [], minButtons = 1, menu = null, viewportWidth = 390 } = {}) {
-  const problems = [];
+export function evaluateDocActionsGeometry({
+  header = null,
+  buttons = [],
+  minButtons = 1,
+  menu = null,
+  viewportWidth = 390,
+}: {
+  header?: GeometryBoxDims | null | undefined
+  buttons?: readonly GeometryButtonRect[] | undefined
+  minButtons?: number | undefined
+  menu?: GeometryMenuRect | null | undefined
+  viewportWidth?: number | undefined
+} = {}): GeometryVerdict {
+  const problems: string[] = []
   if (!header || typeof header.clientWidth !== 'number' || typeof header.scrollWidth !== 'number') {
-    problems.push('missing split doc header dimensions');
+    problems.push('missing split doc header dimensions')
   } else if (header.clientWidth <= 10) {
-    problems.push(`split doc header collapsed: clientWidth=${header.clientWidth}`);
+    problems.push(`split doc header collapsed: clientWidth=${header.clientWidth}`)
   } else if (header.scrollWidth > header.clientWidth + 2) {
-    problems.push(`split doc header overflows horizontally: scrollWidth=${header.scrollWidth} > clientWidth=${header.clientWidth}`);
+    problems.push(`split doc header overflows horizontally: scrollWidth=${header.scrollWidth} > clientWidth=${header.clientWidth}`)
   }
-  const boundRight = header && typeof header.right === 'number' ? Math.min(viewportWidth, header.right) : viewportWidth;
+  const boundRight = header && typeof header.right === 'number' ? Math.min(viewportWidth, header.right) : viewportWidth
   if (buttons.length < minButtons) {
-    problems.push(`expected >= ${minButtons} doc action buttons, got ${buttons.length}`);
+    problems.push(`expected >= ${minButtons} doc action buttons, got ${buttons.length}`)
   }
   for (let i = 0; i < buttons.length; i += 1) {
-    const b = buttons[i];
-    if (!b || b.width <= 1 || b.height <= 1) {
-      problems.push(`doc action button collapsed: "${b?.label || i}"`);
-      continue;
+    const b = buttons[i]
+    if (!b || typeof b.width !== 'number' || typeof b.height !== 'number'
+      || typeof b.left !== 'number' || typeof b.right !== 'number'
+      || typeof b.top !== 'number' || typeof b.bottom !== 'number'
+      || b.width <= 1 || b.height <= 1) {
+      problems.push(`doc action button collapsed: "${b?.label || i}"`)
+      continue
     }
-    if (b.left < -1) problems.push(`doc action "${b.label || i}" clips left edge: left=${b.left}`);
+    if (b.left < -1) problems.push(`doc action "${b.label || i}" clips left edge: left=${b.left}`)
     if (b.right > boundRight + 1) {
-      problems.push(`doc action "${b.label || i}" clips right edge: right=${b.right} > boundRight=${boundRight}`);
+      problems.push(`doc action "${b.label || i}" clips right edge: right=${b.right} > boundRight=${boundRight}`)
     }
     if (typeof header?.top === 'number' && b.top < header.top - 1) {
-      problems.push(`doc action "${b.label || i}" overflows header top: top=${b.top} < headerTop=${header.top}`);
+      problems.push(`doc action "${b.label || i}" overflows header top: top=${b.top} < headerTop=${header.top}`)
     }
     if (typeof header?.bottom === 'number' && b.bottom > header.bottom + 1) {
-      problems.push(`doc action "${b.label || i}" overflows header bottom: bottom=${b.bottom} > headerBottom=${header.bottom}`);
+      problems.push(`doc action "${b.label || i}" overflows header bottom: bottom=${b.bottom} > headerBottom=${header.bottom}`)
     }
     if (typeof b.scrollWidth === 'number' && typeof b.clientWidth === 'number' && b.scrollWidth > b.clientWidth + 1) {
-      problems.push(`doc action "${b.label || i}" label truncated: scrollWidth=${b.scrollWidth} > clientWidth=${b.clientWidth}`);
+      problems.push(`doc action "${b.label || i}" label truncated: scrollWidth=${b.scrollWidth} > clientWidth=${b.clientWidth}`)
     }
   }
   if (menu) {
-    if (menu.left < -1) problems.push(`doc actions menu clips left viewport: left=${menu.left}`);
-    if (menu.right > viewportWidth + 1) {
-      problems.push(`doc actions menu clips right viewport: right=${menu.right} > viewportWidth=${viewportWidth}`);
+    if (typeof menu.left === 'number' && menu.left < -1) problems.push(`doc actions menu clips left viewport: left=${menu.left}`)
+    if (typeof menu.right === 'number' && menu.right > viewportWidth + 1) {
+      problems.push(`doc actions menu clips right viewport: right=${menu.right} > viewportWidth=${viewportWidth}`)
     }
-    if ((menu.items || 0) < 2) {
-      problems.push(`expected >= 2 doc actions in menu, got ${menu.items || 0}`);
+    if ((menu.items ?? 0) < 2) {
+      problems.push(`expected >= 2 doc actions in menu, got ${menu.items ?? 0}`)
     }
   }
-  return { ok: problems.length === 0, problems };
+  return { ok: problems.length === 0, problems }
 }
 
 /**
@@ -793,14 +1166,14 @@ export function evaluateDocActionsGeometry({ header, buttons = [], minButtons = 
  * collected on interactive controls so z-index overlays, sticky wrappers, or
  * adjacent chrome cannot silently intercept clicks (DSH 0.2.2 occlusion guard).
  */
-export function evaluateOcclusionChecks(hits = []) {
-  const problems = [];
+export function evaluateOcclusionChecks(hits: readonly OcclusionHit[] = []): GeometryVerdict {
+  const problems: string[] = []
   for (const hit of hits) {
-    if (!hit.sameOrContained) {
-      problems.push(`control "${hit.label || hit.tag}" occluded at (${Math.round(hit.cx)},${Math.round(hit.cy)}) by ${hit.hitTag || 'none'}`);
+    if (hit.sameOrContained !== true) {
+      problems.push(`control "${hit.label || hit.tag || ''}" occluded at (${Math.round(hit.cx ?? 0)},${Math.round(hit.cy ?? 0)}) by ${hit.hitTag || 'none'}`)
     }
   }
-  return { ok: problems.length === 0, problems };
+  return { ok: problems.length === 0, problems }
 }
 
 /**
@@ -808,111 +1181,141 @@ export function evaluateOcclusionChecks(hits = []) {
  * and CaseProgressDock `.bsim-dock`) consume DSH 0.2.2 `--dsh-composer-side-clearance`
  * so their left/right box edges stay aligned with `[data-composer-card]`.
  */
-export function evaluateDockAlignment({ composer, docks = [], maxDeltaPx = 2 } = {}) {
-  const problems = [];
-  const composerWidth = composer ? (composer.width ?? (composer.right - composer.left)) : 0;
+export function evaluateDockAlignment({
+  composer = null,
+  docks = [],
+  maxDeltaPx = 2,
+}: {
+  composer?: { left?: number | undefined; right?: number | undefined; width?: number | undefined } | null | undefined
+  docks?: readonly DockRect[] | undefined
+  maxDeltaPx?: number | undefined
+} = {}): GeometryVerdict {
+  const problems: string[] = []
+  const composerWidth = composer
+    ? (typeof composer.width === 'number'
+      ? composer.width
+      : (composer.right ?? 0) - (composer.left ?? 0))
+    : 0
   if (!composer || typeof composer.left !== 'number' || typeof composer.right !== 'number' || composerWidth <= 10) {
-    problems.push('missing or collapsed [data-composer-card] rect for dock alignment');
-    return { ok: false, problems };
+    problems.push('missing or collapsed [data-composer-card] rect for dock alignment')
+    return { ok: false, problems }
   }
-  if (!Array.isArray(docks) || docks.length === 0) {
-    problems.push('expected >= 1 mounted dock surface for alignment check, got 0');
-    return { ok: false, problems };
+  if (docks.length === 0) {
+    problems.push('expected >= 1 mounted dock surface for alignment check, got 0')
+    return { ok: false, problems }
   }
   for (const dock of docks) {
-    const name = dock?.name || 'dock';
-    const dockWidth = dock ? (dock.width ?? (dock.right - dock.left)) : 0;
-    if (!dock || typeof dock.left !== 'number' || typeof dock.right !== 'number' || dockWidth <= 10) {
-      problems.push(`dock "${name}" missing or collapsed for alignment check`);
-      continue;
+    const name = dock.name || 'dock'
+    const dockWidth = dock.width ?? (dock.right ?? 0) - (dock.left ?? 0)
+    if (typeof dock.left !== 'number' || typeof dock.right !== 'number' || dockWidth <= 10) {
+      problems.push(`dock "${name}" missing or collapsed for alignment check`)
+      continue
     }
-    const leftDelta = Math.abs(dock.left - composer.left);
-    const rightDelta = Math.abs(dock.right - composer.right);
+    const leftDelta = Math.abs(dock.left - composer.left)
+    const rightDelta = Math.abs(dock.right - composer.right)
     if (leftDelta > maxDeltaPx) {
-      problems.push(`dock "${name}" left edge misaligned with composer (delta=${leftDelta.toFixed(1)}px: ${dock.left.toFixed(1)} vs ${composer.left.toFixed(1)})`);
+      problems.push(`dock "${name}" left edge misaligned with composer (delta=${leftDelta.toFixed(1)}px: ${dock.left.toFixed(1)} vs ${composer.left.toFixed(1)})`)
     }
     if (rightDelta > maxDeltaPx) {
-      problems.push(`dock "${name}" right edge misaligned with composer (delta=${rightDelta.toFixed(1)}px: ${dock.right.toFixed(1)} vs ${composer.right.toFixed(1)})`);
+      problems.push(`dock "${name}" right edge misaligned with composer (delta=${rightDelta.toFixed(1)}px: ${dock.right.toFixed(1)} vs ${composer.right.toFixed(1)})`)
     }
   }
-  return { ok: problems.length === 0, problems };
+  return { ok: problems.length === 0, problems }
 }
 
 /**
  * Verify that every mounted floating popover/menu stays completely inside the
  * visible viewport with safe horizontal clearance (`[marginPx, viewportWidth - marginPx]`).
  */
-export function evaluatePopoverBounds({ popovers = [], viewportWidth = 390, marginPx = 4 } = {}) {
-  const problems = [];
-  if (!Array.isArray(popovers) || popovers.length === 0) {
-    problems.push('expected >= 1 open popover for bounds check, got 0');
-    return { ok: false, problems };
+export function evaluatePopoverBounds({
+  popovers = [],
+  viewportWidth = 390,
+  marginPx = 4,
+}: {
+  popovers?: readonly GeometryMenuRect[] | undefined
+  viewportWidth?: number | undefined
+  marginPx?: number | undefined
+} = {}): GeometryVerdict {
+  const problems: string[] = []
+  if (popovers.length === 0) {
+    problems.push('expected >= 1 open popover for bounds check, got 0')
+    return { ok: false, problems }
   }
   for (const popover of popovers) {
-    const name = popover?.name || 'popover';
-    const width = popover ? (popover.width ?? (popover.right - popover.left)) : 0;
-    if (!popover || typeof popover.left !== 'number' || typeof popover.right !== 'number' || width <= 10) {
-      problems.push(`popover "${name}" missing or collapsed`);
-      continue;
+    const name = popover.name || 'popover'
+    const width = popover.width ?? (popover.right ?? 0) - (popover.left ?? 0)
+    if (typeof popover.left !== 'number' || typeof popover.right !== 'number' || width <= 10) {
+      problems.push(`popover "${name}" missing or collapsed`)
+      continue
     }
     if (popover.left < marginPx - 1) {
-      problems.push(`popover "${name}" clips left viewport margin: left=${popover.left} < ${marginPx}`);
+      problems.push(`popover "${name}" clips left viewport margin: left=${popover.left} < ${marginPx}`)
     }
     if (popover.right > viewportWidth - marginPx + 1) {
-      problems.push(`popover "${name}" clips right viewport margin: right=${popover.right} > ${viewportWidth - marginPx}`);
+      problems.push(`popover "${name}" clips right viewport margin: right=${popover.right} > ${viewportWidth - marginPx}`)
     }
   }
-  return { ok: problems.length === 0, problems };
+  return { ok: problems.length === 0, problems }
 }
 
 /**
  * Pure deterministic visibility evaluator for rendered error/alert banners:
  * ensures errors never collapse, hide behind zero opacity/visibility, or clip offscreen.
  */
-export function evaluateErrorVisibility({ alerts = [], viewportWidth = 390, viewportHeight = 820, requireAlert = true } = {}) {
-  const problems = [];
-  if (!Array.isArray(alerts) || alerts.length === 0) {
-    if (requireAlert) problems.push('expected >= 1 visible error/alert banner, got 0');
-    return { ok: problems.length === 0, problems };
+export function evaluateErrorVisibility({
+  alerts = [],
+  viewportWidth = 390,
+  viewportHeight = 820,
+  requireAlert = true,
+}: {
+  alerts?: readonly ErrorAlertRect[] | undefined
+  viewportWidth?: number | undefined
+  viewportHeight?: number | undefined
+  requireAlert?: boolean | undefined
+} = {}): GeometryVerdict {
+  const problems: string[] = []
+  if (alerts.length === 0) {
+    if (requireAlert) problems.push('expected >= 1 visible error/alert banner, got 0')
+    return { ok: problems.length === 0, problems }
   }
   for (const a of alerts) {
-    const label = a?.label || 'alert';
-    if (!a || a.display === 'none' || a.visibility === 'hidden' || Number(a.opacity ?? 1) <= 0) {
-      problems.push(`error banner "${label}" hidden via style`);
-      continue;
+    const label = a.label || 'alert'
+    if (a.display === 'none' || a.visibility === 'hidden' || (a.opacity ?? 1) <= 0) {
+      problems.push(`error banner "${label}" hidden via style`)
+      continue
     }
     if ((a.width ?? 0) <= 10 || (a.height ?? 0) <= 10) {
-      problems.push(`error banner "${label}" collapsed (${a.width}x${a.height})`);
+      problems.push(`error banner "${label}" collapsed (${a.width ?? 0}x${a.height ?? 0})`)
     }
-    if (!String(a.text ?? '').trim()) {
-      problems.push(`error banner "${label}" rendered empty text`);
+    if ((a.text ?? '').trim() === '') {
+      problems.push(`error banner "${label}" rendered empty text`)
     }
     if (typeof a.left === 'number' && a.left < -1) {
-      problems.push(`error banner "${label}" clips left viewport: left=${a.left}`);
+      problems.push(`error banner "${label}" clips left viewport: left=${a.left}`)
     }
     if (typeof a.right === 'number' && a.right > viewportWidth + 1) {
-      problems.push(`error banner "${label}" clips right viewport: right=${a.right} > ${viewportWidth}`);
+      problems.push(`error banner "${label}" clips right viewport: right=${a.right} > ${viewportWidth}`)
     }
     if (typeof a.top === 'number' && a.top < -1) {
-      problems.push(`error banner "${label}" clips top viewport: top=${a.top}`);
+      problems.push(`error banner "${label}" clips top viewport: top=${a.top}`)
     }
     if (typeof a.bottom === 'number' && a.bottom > viewportHeight + 1) {
-      problems.push(`error banner "${label}" clips bottom viewport: bottom=${a.bottom} > ${viewportHeight}`);
+      problems.push(`error banner "${label}" clips bottom viewport: bottom=${a.bottom} > ${viewportHeight}`)
     }
   }
-  return { ok: problems.length === 0, problems };
+  return { ok: problems.length === 0, problems }
 }
 
 /**
  * Fail if any interactive element (`button`, `a[href]`, `input`, `select`, `textarea`)
  * is nested inside another interactive control or interactive `<label>` wrapper.
  */
-export function evaluateInteractiveNesting(violations = []) {
-  const problems = [];
-  for (const v of Array.isArray(violations) ? violations : []) {
-    problems.push(`interactive nesting: <${v.childTag || 'unknown'}> inside <${v.ancestorTag || 'unknown'}> (${v.label || 'control'})`);
+export function evaluateInteractiveNesting(violations: readonly InteractiveNestingViolation[] = []): GeometryVerdict {
+  const problems: string[] = []
+  for (const v of violations) {
+    problems.push(`interactive nesting: <${v.childTag || 'unknown'}> inside <${v.ancestorTag || 'unknown'}> (${v.label || 'control'})`)
   }
-  return { ok: problems.length === 0, problems };
+  return { ok: problems.length === 0, problems }
 }
 
 /**
@@ -924,8 +1327,8 @@ export function evaluateInteractiveNesting(violations = []) {
  * overflow, pairwise zero button overlap (BUG-433), dock edge alignment (BUG-628),
  * and popover viewport bounds including left-edge header flip (BUG-434 / BUG-629).
  */
-async function composerNarrow390Replay({ css, renderView }) {
-  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+async function composerNarrow390Replay({ css, renderView }: ReplayOptions): Promise<ReplayOutput> {
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script')
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
 .dsh-header-bar-edge { padding: 6px 8px 0; box-sizing: border-box; }
 .dsh-shell-col { width: 100%; max-width: 744px; margin: 0 auto; --dsh-composer-side-clearance: 16px; --dsh-composer-dock-inset: 8px; padding: 12px 0; box-sizing: border-box; }
@@ -1170,15 +1573,15 @@ async function composerNarrow390Replay({ css, renderView }) {
   }
   setTimeout(clickAndMeasure, 60);
 })();
-</script></body></html>`;
+</script></body></html>`
 
-  const dir = path.dirname(out);
-  const htmlFile = path.join(dir, `replay-composer-390-${active}.html`);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(htmlFile, html);
+  const dir = path.dirname(out)
+  const htmlFile = path.join(dir, `replay-composer-390-${active}.html`)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(htmlFile, html)
 
-  const measureViewport = async ({ width, height, tag }) => {
-    const png = tag ? out.replace(/\.png$/, `-composer-${tag}-${active}.png`) : out.replace(/\.png$/, `-composer-390-${active}.png`);
+  const measureViewport = async ({ width, height, tag }: MeasureViewportOptions) => {
+    const png = tag ? out.replace(/\.png$/, `-composer-${tag}-${active}.png`) : out.replace(/\.png$/, `-composer-390-${active}.png`)
     const view = await renderView({
       htmlFile,
       pngFile: png,
@@ -1186,44 +1589,50 @@ async function composerNarrow390Replay({ css, renderView }) {
       height,
       waitUntil: "Boolean(document.body && document.body.hasAttribute('data-composer-390'))",
       waitTimeoutMs: 3500,
-    });
-    const attrMatch = /data-composer-390="([^"]*)"/.exec(view.dom);
-    const raw = attrMatch
+    })
+    const attrMatch = /data-composer-390="([^"]*)"/.exec(view.dom)
+    const raw = attrMatch?.[1]
       ? attrMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-      : null;
-    const measured = raw ? JSON.parse(raw) : null;
+      : null
+    const measured = raw ? JSON.parse(raw) as ComposerMeasurePayload : null
     const geom = measured && !measured.error
       ? evaluateComposerGeometry(measured)
-      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
+      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] }
     const docGeom = measured && !measured.error
-      ? evaluateDocActionsGeometry({ header: measured.docHeader, buttons: measured.docButtons, minButtons: 1, menu: measured.docMenu, viewportWidth: measured.viewportWidth })
-      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
+      ? evaluateDocActionsGeometry({
+        header: measured.docHeader,
+        buttons: measured.docButtons,
+        minButtons: 1,
+        menu: measured.docMenu,
+        viewportWidth: measured.viewportWidth,
+      })
+      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] }
     const dockGeom = measured && !measured.error
       ? evaluateDockAlignment({ composer: measured.composerRect, docks: measured.dockRects })
-      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
+      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] }
     const popoverGeom = measured && !measured.error
       ? evaluatePopoverBounds({ popovers: measured.popovers, viewportWidth: measured.viewportWidth })
-      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
-    const allProblems = [...geom.problems, ...docGeom.problems, ...dockGeom.problems, ...popoverGeom.problems];
+      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] }
+    const allProblems = [...geom.problems, ...docGeom.problems, ...dockGeom.problems, ...popoverGeom.problems]
     const checks = {
       exit: view.ok,
       screenshot: fs.existsSync(png),
       dockMounted: Boolean(measured && measured.dockMounted),
       progressDockMounted: Boolean(measured && measured.progressDockMounted),
-      v7CardTouchSafe: Boolean(measured && measured.v7CardCount === 3 && measured.v7MinHeight >= 44 && measured.blankCardFit),
+      v7CardTouchSafe: Boolean(measured && measured.v7CardCount === 3 && (measured.v7MinHeight ?? 0) >= 44 && measured.blankCardFit),
       heroOptionsMounted: Boolean(measured && measured.heroOptionsMounted),
       blankToolbarClean: Boolean(measured && measured.blankToolbarClean),
       importMounted: Boolean(measured && measured.importMounted),
-      toolbarMeasured: Boolean(measured && measured.buttons && measured.buttons.length >= 4),
+      toolbarMeasured: Boolean(measured?.buttons && measured.buttons.length >= 4),
       menuMeasured: Boolean(measured && measured.menu),
-      docMenuMeasured: Boolean(measured && measured.docMenu && measured.docMenu.items >= 2),
+      docMenuMeasured: Boolean(measured?.docMenu && (measured.docMenu.items ?? 0) >= 2),
       headerPopoverFlippedStart: Boolean(measured && measured.headerPopoverFlippedStart),
       geometryClean: geom.ok,
       docActionsClean: docGeom.ok,
       dockAligned: dockGeom.ok,
       popoversWithinViewport: popoverGeom.ok,
-      noPageErrors: (!measured || measured.pageErrors.length === 0) && view.exceptions.length === 0,
-    };
+      noPageErrors: (!measured || (measured.pageErrors ?? []).length === 0) && view.exceptions.length === 0,
+    }
     return {
       png,
       problems: allProblems,
@@ -1239,17 +1648,14 @@ async function composerNarrow390Replay({ css, renderView }) {
         exceptions: view.exceptions,
         stderr: view.stderr,
       },
-    };
-  };
+    }
+  }
 
-  const narrow = await measureViewport({ width: 390, height: 820, tag: '' });
-  const wide = await measureViewport({ width: 1280, height: 800, tag: '1280' });
-  const ok = narrow.report.ok && wide.report.ok;
+  const { narrow, wide } = await measureBothViewports(measureViewport, '')
+  const ok = narrow.report.ok && wide.report.ok
   return {
     report: {
-      ok,
-      locale: active,
-      html: path.relative(ROOT, htmlFile),
+      ...multiViewportReportBase(ok, htmlFile),
       screenshot: narrow.report.screenshot,
       problems: [...narrow.problems, ...wide.problems],
       checks: {
@@ -1264,7 +1670,7 @@ async function composerNarrow390Replay({ css, renderView }) {
       stderr: narrow.report.stderr || wide.report.stderr,
     },
     png: narrow.png,
-  };
+  }
 }
 
 /**
@@ -1273,8 +1679,8 @@ async function composerNarrow390Replay({ css, renderView }) {
  * focus retention), degraded Process error banner, and CaseCard at both 390x820 and
  * 1280x800 in one Chrome CDP session.
  */
-async function surfaceMatrixReplay({ css, renderView }) {
-  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+async function surfaceMatrixReplay({ css, renderView }: ReplayOptions): Promise<ReplayOutput> {
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script')
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }
@@ -1428,15 +1834,15 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
   window.__surfaceMatrixErrors = pageErrors;
   document.body.setAttribute('data-matrix-ready', 'mounted');
 })();
-</script></body></html>`;
+</script></body></html>`
 
-  const dir = path.dirname(out);
-  const htmlFile = path.join(dir, `replay-surface-matrix-${active}.html`);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(htmlFile, html);
+  const dir = path.dirname(out)
+  const htmlFile = path.join(dir, `replay-surface-matrix-${active}.html`)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(htmlFile, html)
 
-  const measureViewport = async ({ width, height, tag }) => {
-    const png = out.replace(/\.png$/, `-surface-matrix-${tag}-${active}.png`);
+  const measureViewport = async ({ width, height, tag }: MeasureViewportOptions) => {
+    const png = out.replace(/\.png$/, `-surface-matrix-${tag}-${active}.png`)
     const view = await renderView({
       htmlFile,
       pngFile: png,
@@ -1445,28 +1851,28 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
       waitUntil: "Boolean(document.querySelector('#matrix-settings .dsh-input-wrap > input') && document.querySelector('#matrix-brief [aria-expanded]') && document.querySelector('#matrix-process .bsim-state--error') && document.querySelector('#matrix-cases .bsim-case'))",
       waitTimeoutMs: 4000,
       afterNavigate: async ({ send, evaluate }) => {
-        const waitForDom = async (expr, ms = 2000) => {
-          const end = Date.now() + ms;
+        const waitForDom = async (expr: string, ms = 2000): Promise<boolean> => {
+          const end = Date.now() + ms
           while (Date.now() < end) {
-            if (await evaluate(expr)) return true;
-            await sleep(15);
+            if (await evaluate(expr)) return true
+            await sleep(15)
           }
-          return false;
-        };
-        await send('Page.bringToFront');
-        await waitForDom("Boolean(document.querySelector('#matrix-brief [aria-expanded]'))");
-        const initialExpanded = await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded')");
-        await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.focus()");
-        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r' });
-        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
-        await waitForDom("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded') === 'true'");
-        const afterEnterExpanded = await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded')");
-        const afterEnterHasFocus = await evaluate("document.activeElement !== document.body && document.activeElement === document.querySelector('#matrix-brief [aria-expanded]')");
-        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
-        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
-        await waitForDom("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded') === 'false'");
-        const afterEscapeExpanded = await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded')");
-        const afterEscapeFocusReturned = await evaluate("document.activeElement === document.querySelector('#matrix-brief [aria-expanded]')");
+          return false
+        }
+        await send('Page.bringToFront')
+        await waitForDom("Boolean(document.querySelector('#matrix-brief [aria-expanded]'))")
+        const initialExpanded = await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded')")
+        await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.focus()")
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r' })
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 })
+        await waitForDom("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded') === 'true'")
+        const afterEnterExpanded = await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded')")
+        const afterEnterHasFocus = await evaluate("document.activeElement !== document.body && document.activeElement === document.querySelector('#matrix-brief [aria-expanded]')")
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
+        await waitForDom("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded') === 'false'")
+        const afterEscapeExpanded = await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded')")
+        const afterEscapeFocusReturned = await evaluate("document.activeElement === document.querySelector('#matrix-brief [aria-expanded]')")
         const geom = await evaluate(`(() => {
           const cards = Array.from(document.querySelectorAll('.bsim-matrix-card')).map((el) => ({
             id: el.id,
@@ -1531,7 +1937,7 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
             pageErrors: window.__surfaceMatrixErrors || [],
             textSample: (document.body.innerText || ''),
           };
-        })()`);
+        })()`)
         return {
           focus: {
             initialExpanded,
@@ -1541,25 +1947,28 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
             afterEscapeFocusReturned,
           },
           geom,
-        };
+        }
       },
-    });
-    const after = view.after;
-    const g = after?.geom;
-    const f = after?.focus;
+    })
+    const after = view.after as { geom?: SurfaceMatrixGeom; focus?: SurfaceMatrixFocus } | null
+    const g = after?.geom
+    const f = after?.focus
     const checks = {
       exit: view.ok,
       screenshot: fs.existsSync(png),
       zeroDocOverflow: Boolean(g && !g.docOverflow),
-      zeroCardOverflow: Boolean(g && g.cardOverflows.length === 0),
-      pairwiseZeroOverlap: Boolean(g && g.overlapButtons.length === 0),
-      zeroControlOcclusion: Boolean(g && g.occlusionSamplesCount > 0 && evaluateOcclusionChecks(g.occludedControls).ok),
-      dshInputSingleBorderContained: Boolean(g && g.dshInput.present && parseFloat(g.dshInput.wrapBorderTop) > 0 && parseFloat(g.dshInput.inputBorderTop) === 0 && g.dshInput.contained),
+      zeroCardOverflow: Boolean(g && (g.cardOverflows ?? []).length === 0),
+      pairwiseZeroOverlap: Boolean(g && (g.overlapButtons ?? []).length === 0),
+      zeroControlOcclusion: Boolean(g && (g.occlusionSamplesCount ?? 0) > 0 && evaluateOcclusionChecks(g.occludedControls ?? []).ok),
+      dshInputSingleBorderContained: g?.dshInput?.present === true
+        && parseFloat(g.dshInput.wrapBorderTop ?? '') > 0
+        && parseFloat(g.dshInput.inputBorderTop ?? '') === 0
+        && g.dshInput.contained === true,
       askOptionsEnterExpandsAndKeepsFocus: Boolean(f && f.initialExpanded === 'false' && f.afterEnterExpanded === 'true' && f.afterEnterHasFocus === true),
       askOptionsEscapeCollapsesAndRestoresFocus: Boolean(f && f.afterEscapeExpanded === 'false' && f.afterEscapeFocusReturned === true),
-      noPageErrors: Boolean(g && g.pageErrors.length === 0) && view.exceptions.length === 0,
-      noUndefined: Boolean(g && !/undefined|\[object Object\]|NaN/.test(g.textSample)),
-    };
+      noPageErrors: Boolean(g && (g.pageErrors ?? []).length === 0) && view.exceptions.length === 0,
+      noUndefined: Boolean(g && !/undefined|\[object Object\]|NaN/.test(g.textSample ?? '')),
+    }
     return {
       png,
       report: {
@@ -1570,17 +1979,14 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
         after,
         exceptions: view.exceptions,
       },
-    };
-  };
+    }
+  }
 
-  const narrow = await measureViewport({ width: 390, height: 820, tag: '390' });
-  const wide = await measureViewport({ width: 1280, height: 800, tag: '1280' });
-  const ok = narrow.report.ok && wide.report.ok;
+  const { narrow, wide } = await measureBothViewports(measureViewport, '390')
+  const ok = narrow.report.ok && wide.report.ok
   return {
     report: {
-      ok,
-      locale: active,
-      html: path.relative(ROOT, htmlFile),
+      ...multiViewportReportBase(ok, htmlFile),
       screenshot: wide.report.screenshot,
       checks: {
         narrow390: narrow.report.ok,
@@ -1594,11 +2000,11 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
       stderr: '',
     },
     png: wide.png,
-  };
+  }
 }
 
-async function casesMobileErrorReplay({ css, renderView }) {
-  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+async function casesMobileErrorReplay({ css, renderView }: ReplayOptions): Promise<ReplayOutput> {
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script')
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
 html, body, #root { margin: 0; padding: 0; height: 100%; width: 100%; }
 </style></head><body><div id="root"></div>
@@ -1751,12 +2157,12 @@ html, body, #root { margin: 0; padding: 0; height: 100%; width: 100%; }
   }
   setTimeout(function () { stepSelect(0); }, 30);
 })();
-</script></body></html>`;
-  const dir = path.dirname(out);
-  const htmlFile = path.join(dir, `replay-cases-mobile-390-${active}.html`);
-  const pngFile = out.replace(/\.png$/, `-cases-mobile-390-${active}.png`);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(htmlFile, html);
+</script></body></html>`
+  const dir = path.dirname(out)
+  const htmlFile = path.join(dir, `replay-cases-mobile-390-${active}.html`)
+  const pngFile = out.replace(/\.png$/, `-cases-mobile-390-${active}.png`)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(htmlFile, html)
   const view = await renderView({
     htmlFile,
     pngFile,
@@ -1765,34 +2171,30 @@ html, body, #root { margin: 0; padding: 0; height: 100%; width: 100%; }
     waitUntil: "Boolean(document.body && document.body.hasAttribute('data-cases-mobile-390'))",
     waitTimeoutMs: 5000,
     afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-cases-mobile-390')"),
-  });
-  let m = null;
-  try { m = view.after ? JSON.parse(view.after) : null; } catch { m = null; }
-  const de = m?.detailError;
+  })
+  const m = parseMetrics(view.after) as CasesMobileMetrics | null
+  const de = m?.detailError
+  const detailErrorVisible = Boolean(de
+    && typeof de.width === 'number' && de.width > 20
+    && typeof de.height === 'number' && de.height > 15
+    && typeof de.left === 'number' && de.left >= -1
+    && typeof de.right === 'number' && de.right <= 391
+    && typeof de.text === 'string' && de.text.includes('enter-boom-390'))
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(pngFile),
     hasMetrics: Boolean(m && !m.error),
     zeroDocOverflow: Boolean(m && !m.docOverflow),
     masterHidden: Boolean(m && m.masterHidden),
-    detailErrorVisible: Boolean(de && de.width > 20 && de.height > 15 && de.left >= -1 && de.right <= 391 && de.text.includes('enter-boom-390')),
+    detailErrorVisible,
     closeBtnHit: Boolean(m && m.closeBtnHit),
     noPageErrors: Boolean(m && Array.isArray(m.pageErrors) && m.pageErrors.length === 0) && view.exceptions.length === 0,
-  };
-  return {
-    png: pngFile,
-    report: {
-      ok: Object.values(checks).every(Boolean),
-      viewport: '390x820',
-      checks,
-      metrics: m,
-      exceptions: view.exceptions,
-    },
-  };
+  }
+  return singleViewportOutput(pngFile, checks, m, view)
 }
 
-async function docActionsCompact390Replay({ css, renderView }) {
-  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+async function docActionsCompact390Replay({ css, renderView }: ReplayOptions): Promise<ReplayOutput> {
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script')
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
 html, body { margin: 0; padding: 0; width: 390px; }
 .dsh-preview-frame { width: 390px; height: 320px; overflow: hidden; box-sizing: border-box; background: var(--dsw-alias-bg-base); }
@@ -1903,12 +2305,12 @@ html, body { margin: 0; padding: 0; width: 390px; }
   }
   setTimeout(function () { openAndMeasure(0); }, 30);
 })();
-</script></body></html>`;
-  const dir = path.dirname(out);
-  const htmlFile = path.join(dir, `replay-doc-actions-390-${active}.html`);
-  const pngFile = out.replace(/\.png$/, `-doc-actions-390-${active}.png`);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(htmlFile, html);
+</script></body></html>`
+  const dir = path.dirname(out)
+  const htmlFile = path.join(dir, `replay-doc-actions-390-${active}.html`)
+  const pngFile = out.replace(/\.png$/, `-doc-actions-390-${active}.png`)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(htmlFile, html)
   const view = await renderView({
     htmlFile,
     pngFile,
@@ -1917,31 +2319,30 @@ html, body { margin: 0; padding: 0; width: 390px; }
     waitUntil: "Boolean(document.body && document.body.hasAttribute('data-doc-compact-390'))",
     waitTimeoutMs: 5000,
     afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-doc-compact-390')"),
-  });
-  let m = null;
-  try { m = view.after ? JSON.parse(view.after) : null; } catch { m = null; }
-  const mr = m?.menuRect;
-  const sr = m?.statusRect;
+  })
+  const m = parseMetrics(view.after) as DocActionsMetrics | null
+  const mr = m?.menuRect
+  const sr = m?.statusRect
+  const menuInsideViewport = Boolean(mr
+    && typeof mr.width === 'number' && mr.width > 60
+    && typeof mr.left === 'number' && mr.left >= 0
+    && typeof mr.right === 'number' && mr.right <= 390)
+  const statusVisibleInsideViewport = Boolean(sr
+    && typeof sr.width === 'number' && sr.width > 10
+    && typeof sr.height === 'number' && sr.height > 10
+    && typeof sr.left === 'number' && sr.left >= 0
+    && typeof sr.right === 'number' && sr.right <= 390)
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(pngFile),
     hasMetrics: Boolean(m && !m.error),
-    headerNoHorizontalOverflow: Boolean(m && m.headerClientW > 10 && m.headerScrollW <= m.headerClientW + 1),
-    menuInsideViewport: Boolean(mr && mr.width > 60 && mr.left >= 0 && mr.right <= 390),
+    headerNoHorizontalOverflow: Boolean(m && (m.headerClientW ?? 0) > 10 && (m.headerScrollW ?? 0) <= (m.headerClientW ?? 0) + 1),
+    menuInsideViewport,
     menuItemHit: Boolean(m && m.menuItemHit),
-    statusVisibleInsideViewport: Boolean(sr && sr.width > 10 && sr.height > 10 && sr.left >= 0 && sr.right <= 390),
+    statusVisibleInsideViewport,
     noPageErrors: Boolean(m && Array.isArray(m.pageErrors) && m.pageErrors.length === 0) && view.exceptions.length === 0,
-  };
-  return {
-    png: pngFile,
-    report: {
-      ok: Object.values(checks).every(Boolean),
-      viewport: '390x820',
-      checks,
-      metrics: m,
-      exceptions: view.exceptions,
-    },
-  };
+  }
+  return singleViewportOutput(pngFile, checks, m, view)
 }
 
 /**
@@ -1949,10 +2350,10 @@ html, body { margin: 0; padding: 0; width: 390px; }
  * opens left-edge header chip and right-edge doc/settings popovers at 390x820 and
  * verifies error alert visibility, interactive nesting freedom, and dark+coarse media matching.
  */
-async function anchoredPanelsStressReplay({ surfaceCss, renderView }) {
-  const darkThemeCss = themeCss(true);
-  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
-  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${String(surfaceCss)}${darkThemeCss}
+async function anchoredPanelsStressReplay({ surfaceCss, renderView }: { surfaceCss: string; renderView: ReplayOptions['renderView'] }): Promise<ReplayOutput> {
+  const darkThemeCss = themeCss(true)
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script')
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${surfaceCss}${darkThemeCss}
 .edge-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px; box-sizing: border-box; width: 100%; }
 </style></head><body>
 <div class="edge-bar">
@@ -2085,12 +2486,12 @@ async function anchoredPanelsStressReplay({ surfaceCss, renderView }) {
   }
   setTimeout(function () { measure(0); }, 30);
 })();
-</script></body></html>`;
-  const dir = path.dirname(out);
-  const htmlFile = path.join(dir, `replay-anchored-panels-${active}.html`);
-  const pngFile = out.replace(/\.png$/, `-anchored-panels-${active}.png`);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(htmlFile, html);
+</script></body></html>`
+  const dir = path.dirname(out)
+  const htmlFile = path.join(dir, `replay-anchored-panels-${active}.html`)
+  const pngFile = out.replace(/\.png$/, `-anchored-panels-${active}.png`)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(htmlFile, html)
   const view = await renderView({
     htmlFile,
     pngFile,
@@ -2105,12 +2506,11 @@ async function anchoredPanelsStressReplay({ surfaceCss, renderView }) {
     waitUntil: "Boolean(document.body && document.body.hasAttribute('data-anchored-panels'))",
     waitTimeoutMs: 5000,
     afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-anchored-panels')"),
-  });
-  let m = null;
-  try { m = view.after ? JSON.parse(view.after) : null; } catch { m = null; }
-  const popCheck = m ? evaluatePopoverBounds({ popovers: m.popovers, viewportWidth: 390 }) : { ok: false, problems: ['missing metrics'] };
-  const alertCheck = m ? evaluateErrorVisibility({ alerts: m.alerts, viewportWidth: 390, viewportHeight: 820 }) : { ok: false, problems: ['missing metrics'] };
-  const nestCheck = m ? evaluateInteractiveNesting(m.nesting) : { ok: false, problems: ['missing metrics'] };
+  })
+  const m = parseMetrics(view.after) as AnchoredPanelsMetrics | null
+  const popCheck = m ? evaluatePopoverBounds({ popovers: m.popovers, viewportWidth: 390 }) : { ok: false, problems: ['missing metrics'] }
+  const alertCheck = m ? evaluateErrorVisibility({ alerts: m.alerts, viewportWidth: 390, viewportHeight: 820 }) : { ok: false, problems: ['missing metrics'] }
+  const nestCheck = m ? evaluateInteractiveNesting(m.nesting) : { ok: false, problems: ['missing metrics'] }
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(pngFile),
@@ -2120,29 +2520,25 @@ async function anchoredPanelsStressReplay({ surfaceCss, renderView }) {
     errorVisibility: alertCheck.ok,
     interactiveNestingFree: nestCheck.ok,
     noPageErrors: Boolean(m && Array.isArray(m.pageErrors) && m.pageErrors.length === 0) && view.exceptions.length === 0,
-  };
-  return {
-    png: pngFile,
-    report: {
-      ok: Object.values(checks).every(Boolean),
-      viewport: '390x820',
-      media: 'dark+coarse',
-      checks,
-      metrics: m,
-      problems: [...popCheck.problems, ...alertCheck.problems, ...nestCheck.problems],
-      exceptions: view.exceptions,
-    },
-  };
+  }
+  return singleViewportOutput(pngFile, checks, m, view, {
+    media: 'dark+coarse',
+    problems: [...popCheck.problems, ...alertCheck.problems, ...nestCheck.problems],
+  })
 }
 
 async function run() {
-  const { react: React, reactDom } = resolveReact();
-  const { renderToStaticMarkup } = createRequire(path.join(ROOT, 'package.json'))(path.join(reactDom, 'server.js'));
-  const client = clientModule(React);
-  const dictionaries = registeredDictionaries(client);
-  const dictionary = dictionaries[active];
-  const t = (key, fallback) => dictionary[key] ?? fallback ?? key;
-  const brief = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/brief/valid.json'), 'utf8'));
+  const { react: React, reactDom } = resolveReact()
+  const reactDomServer = createRequire(path.join(ROOT, 'package.json'))(path.join(reactDom, 'server.js')) as {
+    renderToStaticMarkup: (element: unknown) => string
+  }
+  const { renderToStaticMarkup } = reactDomServer
+  const client = clientModule(React)
+  const dictionaries = registeredDictionaries(client)
+  const dictionary = dictionaries[active]
+  if (!dictionary) throw new Error(`client registered no ${active} dictionary`)
+  const t = (key: string, fallback?: string): string => dictionary[key] ?? fallback ?? key
+  const brief = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/brief/valid.json'), 'utf8')) as Record<string, unknown>
   const projection = {
     run: {
       id: 'case-fixture',
@@ -2162,29 +2558,29 @@ async function run() {
     final: { path: 'deliverables/FINAL.md', exists: true },
     ask: null,
     legacy: false,
-  };
+  }
   const {
     briefDocument,
     studioDecisionDocument,
     CockpitShell,
     SURFACE_CSS,
     CaseDocActions,
-  } = await loadClientSsrModules();
-  const document = React.createElement(briefDocument, { t, p: projection, cwd: '/fixture/case-fixture', locale: active });
-  const surface = React.createElement(CockpitShell, { kind: 'decision' }, document);
-  const css = String(SURFACE_CSS) + THEME;
-  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head><body>${renderToStaticMarkup(surface)}</body></html>`;
-  const dir = path.dirname(out);
-  fs.mkdirSync(dir, { recursive: true });
-  const htmlFile = path.join(dir, `replay-${active}.html`);
-  fs.writeFileSync(htmlFile, html);
+  } = await loadClientSsrModules()
+  const document = React.createElement(briefDocument, { t, p: projection, cwd: '/fixture/case-fixture', locale: active })
+  const surface = React.createElement(CockpitShell, { kind: 'decision' }, document)
+  const css = SURFACE_CSS + THEME
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head><body>${renderToStaticMarkup(surface)}</body></html>`
+  const dir = path.dirname(out)
+  fs.mkdirSync(dir, { recursive: true })
+  const htmlFile = path.join(dir, `replay-${active}.html`)
+  fs.writeFileSync(htmlFile, html)
 
-  const expected = String(dictionary['settings.entryWith'] ?? '{entry} · {pace}')
-    .replace('{entry}', String(dictionary['settings.entry'] ?? 'settings'))
-    .replace('{pace}', String(dictionary['settings.pace.fast'] ?? 'fast'));
+  const expected = (dictionary['settings.entryWith'] ?? '{entry} · {pace}')
+    .replace('{entry}', dictionary['settings.entry'] ?? 'settings')
+    .replace('{pace}', dictionary['settings.pace.fast'] ?? 'fast')
 
-  const want = (viewName) => !onlyView || onlyView === viewName;
-  const { docView, settings, studioNarrow, composerNarrow390, surfaceMatrix, casesMobileError, docActionsCompact390, anchoredPanels } = await withChromeSession(async ({ renderView }) => ({
+  const want = (viewName: string): boolean => !onlyView || onlyView === viewName
+  const sessionResult = await withChromeSession(async ({ renderView }) => ({
     docView: want('doc') ? await renderView({ htmlFile, pngFile: out, width: 900, height: 1800 }) : null,
     settings: want('settings') ? await settingsReplay({ css, expected, renderView }) : null,
     studioNarrow: want('studioNarrow') ? await studioNarrowReplay({
@@ -2203,18 +2599,22 @@ async function run() {
     casesMobileError: want('casesMobileError') ? await casesMobileErrorReplay({ css, renderView }) : null,
     docActionsCompact390: want('docActionsCompact390') ? await docActionsCompact390Replay({ css, renderView }) : null,
     anchoredPanels: want('anchoredPanels') ? await anchoredPanelsStressReplay({ surfaceCss: SURFACE_CSS, renderView }) : null,
-  }));
+  }))
+  const {
+    docView, settings, studioNarrow, composerNarrow390, surfaceMatrix,
+    casesMobileError, docActionsCompact390, anchoredPanels,
+  } = sessionResult
 
-  let checks = null;
-  let leaked = [];
+  let checks: Record<string, boolean> | null = null
+  let leaked: string[] = []
   if (docView) {
-    const dom = docView.dom;
+    const dom = docView.dom
     const visible = dom
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
       .replace(/<[^>]+>/g, ' ')
-      .replace(/&[a-z]+;/gi, ' ');
-    leaked = Object.keys(dictionary).filter((key) => key.includes('.') && visible.includes(key));
+      .replace(/&[a-z]+;/gi, ' ')
+    leaked = Object.keys(dictionary).filter(key => key.includes('.') && visible.includes(key))
     checks = {
       exit: docView.ok,
       screenshot: fs.existsSync(out),
@@ -2227,7 +2627,7 @@ async function run() {
       relativeTime: !visible.includes('2026-10-28T00:00:00.000Z'),
       noPageErrors: docView.exceptions.length === 0,
       noUndefined: !/undefined|\[object Object\]/.test(dom),
-    };
+    }
   }
   const report = {
     ok: (!checks || Object.values(checks).every(Boolean))
@@ -2261,13 +2661,13 @@ async function run() {
     leaked,
     exceptions: docView ? docView.exceptions : (surfaceMatrix ? surfaceMatrix.report.exceptions : []),
     stderr: docView ? docView.stderr : '',
-  };
-  const files = writeProbeReport(out, report);
-  if (!report.ok) {
-    throw new Error(`real DOM replay failed: ${JSON.stringify({ checks, settings: settings?.report.checks, studioNarrow: studioNarrow?.report.checks, composerNarrow390: composerNarrow390?.report.checks, surfaceMatrix: surfaceMatrix?.report, casesMobileError: casesMobileError?.report, docActionsCompact390: docActionsCompact390?.report, anchoredPanels: anchoredPanels?.report })} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
   }
-  process.stdout.write(`${JSON.stringify({ ...report, report: path.relative(ROOT, files.latest) }, null, 2)}\n`);
+  const files = writeProbeReport(out, report)
+  if (!report.ok) {
+    throw new Error(`real DOM replay failed: ${JSON.stringify({ checks, settings: settings?.report.checks, studioNarrow: studioNarrow?.report.checks, composerNarrow390: composerNarrow390?.report.checks, surfaceMatrix: surfaceMatrix?.report, casesMobileError: casesMobileError?.report, docActionsCompact390: docActionsCompact390?.report, anchoredPanels: anchoredPanels?.report })} leaked=${JSON.stringify(leaked)}; ${report.stderr}`)
+  }
+  process.stdout.write(`${JSON.stringify({ ...report, report: path.relative(ROOT, files.latest) }, null, 2)}\n`)
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) await run();
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isMain) await run()

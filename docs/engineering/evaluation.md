@@ -16,7 +16,7 @@ remains human-owned (CHARTER §6).
 | Face | Proves | Owner | Evidence status | Evidence class | Minimum check |
 |---|---|---|---|---|---|
 | L0 structure | repo/pack/preset/docs structure | [checks](../../checks/README.md) | R&D green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` (single-pass; `posttest:coverage` checks both host and client) holds the per-file uncovered ledger and branch floors in `checks/quality/coverage-baseline.json` |
-| L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../../probes/e2e/README.md) | R&D green (live model turn is a controlled observation) | controlled observation | Keyless real host: `node probes/e2e/dsh-page.mjs` (npm `dsh` on `PATH` or `--dsh-bin`; Chrome; no model); real turn: `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.mjs`; static DOM smoke: `probes/e2e/dom-replay.mjs`; headless turn without a page: `probes/session/follow-probe.ts`. |
+| L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../../probes/e2e/README.md) | R&D green (live model turn is a controlled observation) | controlled observation | Keyless real host: `node probes/e2e/dsh-page.ts` (npm `dsh` on `PATH` or `--dsh-bin`; Chrome; no model); real turn: `node probes/e2e/session.ts` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.ts`; static DOM smoke: `probes/e2e/dom-replay.ts`; headless turn without a page: `probes/session/follow-probe.ts`. |
 | L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` records a second isolated deployment | [release](../distribution/release.md) | R&D green | deterministic test | `pnpm verify` (`pack-install` gate: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor, and served boot payload assertion for `dsh-bizsim-pack/client.js`); `pnpm handoff` prints the four-tuple. |
 | L3 domain | Basis/scenario/panel/PEV contracts hold | [tests](../../tests/README.md) | R&D green | deterministic test | Keyless contract suites + fixture BP (`pnpm test`). |
 | L3.5 agent eval | BizSim multi-agent stage slices hold across repeated isolated turns without process-redline (`Minefield`), `Mb > 0` collateral, retry-masking, or `ECG` failures | [probes/eval](../../probes/eval/README.md) | R&D green (keyless calibration); live model run is a controlled observation | controlled observation | Keyless oracle, fixture, and DSH replay smoke: `pnpm probe:eval -- --self-check`; credentialed `DeepSeekHarness` eval (`repeat >= 3`, skips cleanly when uncredentialed): `pnpm probe:eval`. Never substitutes for L4 / [T-023](../../openspec/triggers.md). |
@@ -54,7 +54,7 @@ Every acceptance item declares one:
 
 A `ui`, `skill`, or `protocol` seam may claim `deterministic test` only when a
 real-entry assertion runs in CI: the real client mounted in a browser
-(`probes/e2e/dom-replay.mjs`, the `dom-smoke` job) or a real host page. A fixture
+(`probes/e2e/dom-replay.ts`, the `dom-smoke` job) or a real host page. A fixture
 mount, a text assertion on a skill file, or a fake hooks runtime is
 `accepted-contract consistency` — it proves the contract, not the entry.
 
@@ -80,7 +80,7 @@ pnpm openspec:check
 pnpm openspec:index                    # after archive: regenerate archive/INDEX.md
 pnpm probe:eval -- --self-check        # keyless L3.5 oracle + replay smoke
 pnpm probe:eval                        # L3.5 DeepSeekHarness slices (skips if no key)
-node probes/e2e/session.mjs            # real page + real turn; not a keyless gate
+node probes/e2e/session.ts            # real page + real turn; not a keyless gate
 ```
 
 ## Feedback and trace loop

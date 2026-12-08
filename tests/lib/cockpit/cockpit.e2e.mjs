@@ -715,7 +715,9 @@ test('consistency probe exits 1 with failing === 1 on tests/fixtures/consistency
   const res = spawnSync(
     process.execPath,
     [
-      path.join(ROOT, 'probes/e2e/consistency.mjs'),
+      '--import',
+      'tsx/esm',
+      path.join(ROOT, 'probes/e2e/consistency.ts'),
       '--workspace',
       path.join(ROOT, 'tests/fixtures/consistency-known-bad'),
       '--json',

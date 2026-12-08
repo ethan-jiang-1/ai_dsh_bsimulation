@@ -29,7 +29,7 @@ intent: 将跨仓语言宪法的 5 个本地适配槽位填入 BizSim 本仓，�
 | **Slot 2 — 构建产物与发包验包口径** | 基线期 [packages/bizsim-pack/lib/client.js](../../../packages/bizsim-pack/lib/client.js) 的前身 `client.js` 曾直接入库；[checks/release/artifact.ts](../../../checks/release/artifact.ts) 原强卡“tarball 非 npm 默认文件必须全在 `git ls-files`”；[checks/gates/hygiene.ts](../../../checks/gates/hygiene.ts) 忽略 `packages/*/lib/` | 对齐 `vendor/dsh`：**撤出生成物入库**（`packages/*/lib/` 进 `.gitignore`），演进 `checks/release/artifact.ts`、`checks/gates/pack.ts` 与 `pack-id.mjs` 为“**干净构建 + 产物清单白名单 + 隔离 `dsh plugin add` 安装烟测**”，并接入 `verify-node-next-types` |
 | **Slot 3 — 测试、覆盖率与变异基线迁移槽** | 存量 `tests/` 含 `279 .mjs`（`74,338L`；`node:test`，其中 `258/279` 仅用纯 `node:assert/strict`、`0` 用 `mock.*`）+ `2 .ts`（Vitest `4,804L`）；[checks/quality/baseline-guard.ts](../../../checks/quality/baseline-guard.ts) 锁死 `coverage-baseline.json`（101 host + 39 client，含 `NEW_FILE_MAX_UNCOVERED`）、`complexity-budget.json`、`suite-census.json` 与 61 个变异体（含 10 个 Client 变异体），守 [`R-052`](../../../openspec/rejected/repo.md#r-052) / [`R-053`](../../../openspec/rejected/repo.md#r-053) | 在 `baseline-guard.ts` 加入**后缀改名等价追踪**（`.mjs → .ts/.tsx` 延续同一基线键，防新文件门槛误杀）；建立根目录对齐 [`vendor/dsh/vitest.config.ts`](../../../vendor/dsh/vitest.config.ts) 的 Vitest 4 底座（`pool: 'forks'`、`--no-webstorage`、`standardDecoratorPlugin()`、单实例 React `resolve.alias`）；10 个 Client 变异体切 Vitest；存量 `node:test` 保留 `node:assert/strict` 分阶段收敛到 Vitest（Tier B 100% 覆盖单独排期） |
 | **Slot 4 — 存量脚本与例外登记台账** | `checks/` 57 `.mjs` + `tools/` 24 `.mjs` + 5 `.sh` + 2 无后缀 hook + `probes/` 28 `.mjs`（合计 `109 .mjs + 3 .ts`，`27,818L`） | 按下节 §3 锁定全仓闭集例外表：**仅 3 类永久物理/合同约束 + 2 类带退场条件的过渡批**；自 Phase 0 起**任何新增产品代码、测试、门禁、工具或探针禁止开 `.mjs`** |
-| **Slot 5 — 仓级治理流程与热点协同** | 本仓改动经 `_backlog/issues/` → `pnpm openspec:new` → 变更单归档流转；当前分支 [tests/contracts/client-modules.spec.ts](../../../tests/contracts/client-modules.spec.ts) 400 行红线把 19 个 Client 文件逼成 352–399L 贴线压行且已有 3 份触红，同时 `src/client/` 存在 16 条跨 `surfaces` 引用 + 4 条反向引用，[whole-client](../../../tests/contracts/dsh-whole-client-assembly.vitest.ts)（原 `4,491L`）正在模块化调研 P0 清单中 | 将 Phase 0 与 Phase 1 拆为独立可验证垂直切片，`Phase 1` 直接与 [bizsim-remediation-plan.md](../2026-12-07-agent-progressive-disclosure-and-modularity/bizsim-remediation-plan.md) 的 P0 Client 项合并，用 `vendor/dsh` 的 `verify-client-domain-graph` + `@stylistic/max-len: 140` + `*.module.css` 取代 400 行死红线（`probes/e2e/dom-replay.mjs` 独立开卡以守 `R-049`） |
+| **Slot 5 — 仓级治理流程与热点协同** | 本仓改动经 `_backlog/issues/` → `pnpm openspec:new` → 变更单归档流转；当前分支 [tests/contracts/client-modules.spec.ts](../../../tests/contracts/client-modules.spec.ts) 400 行红线把 19 个 Client 文件逼成 352–399L 贴线压行且已有 3 份触红，同时 `src/client/` 存在 16 条跨 `surfaces` 引用 + 4 条反向引用，[whole-client](../../../tests/contracts/dsh-whole-client-assembly.vitest.ts)（原 `4,491L`）正在模块化调研 P0 清单中 | 将 Phase 0 与 Phase 1 拆为独立可验证垂直切片，`Phase 1` 直接与 [bizsim-remediation-plan.md](../2026-12-07-agent-progressive-disclosure-and-modularity/bizsim-remediation-plan.md) 的 P0 Client 项合并，用 `vendor/dsh` 的 `verify-client-domain-graph` + `@stylistic/max-len: 140` + `*.module.css` 取代 400 行死红线（`probes/e2e/dom-replay.ts` 独立开卡以守 `R-049`） |
 
 ---
 
@@ -68,7 +68,7 @@ intent: 将跨仓语言宪法的 5 个本地适配槽位填入 BizSim 本仓，�
   - 废除 [tests/contracts/client-modules.spec.ts](../../../tests/contracts/client-modules.spec.ts) 的 400 行硬红线，改由 **`verify-client-domain-graph` + `@stylistic/max-len: 140` + `*.module.css` + `.jscpd.json`** 照抄 `vendor/dsh` 结构防线（不另造 500–550 行新上限）；
   - 将 [shell.tsx](../../../packages/bizsim-pack/src/client/contract/shell.tsx) 与原 `studio-styles.mjs` 的样式全部拆入 `*.module.css` / CSS 样式表（经 `lightningcss` 输出 `data-plugin` 样式注入并对接 DSH HMR `removeOwnedStyles`）；
   - 删除全局 `setReact` hack（原 `react.mjs`），组件迁 `<pack>/src/client/**/*.tsx` 直用 `PLATFORM_MODULES` 内置 `react/jsx-runtime`；
-  - 拆分并发改写 [tests/contracts/dsh-whole-client-*.vitest.ts](../../../tests/contracts/dsh-whole-client-assembly.vitest.ts) 为多份 `.vitest.ts`/`.spec.ts`，将 10 个 Client 变异体切至 Vitest，退役[重定向表中](../../../docs/reference/surface-redirects.md)的原 `dsh-client-bridge.d.ts`（`probes/e2e/dom-replay.mjs` 独立开卡以守 `R-049`）。
+  - 拆分并发改写 [tests/contracts/dsh-whole-client-*.vitest.ts](../../../tests/contracts/dsh-whole-client-assembly.vitest.ts) 为多份 `.vitest.ts`/`.spec.ts`，将 10 个 Client 变异体切至 Vitest，退役[重定向表中](../../../docs/reference/surface-redirects.md)的原 `dsh-client-bridge.d.ts`（`probes/e2e/dom-replay.ts` 独立开卡以守 `R-049`）。
 
 ### Phase 2：Host 入口 + DSH 耦合层 16 文件迁 `.ts`（打通两端共享 DTO）
 - **范围**：[packages/bizsim-pack/src/index.ts](../../../packages/bizsim-pack/src/index.ts) + `src/host/`（6 文件）+ `src/hitl/`（2 文件）+ `src/cockpit/`（7 文件）= 4,869L 迁入 `<pack>/src/{index,host,hitl,cockpit}/**/*.ts`（遵守可擦除语法与 `R-008` 零 `export default`）。
@@ -119,7 +119,7 @@ intent: 将跨仓语言宪法的 5 个本地适配槽位填入 BizSim 本仓，�
 ## 6. 与并行「渐进披露与模块化治理」调研的协同排期
 
 - 在 Phase 1 启动 Client TSX 改造前，同步消费 [bizsim-remediation-plan.md](../2026-12-07-agent-progressive-disclosure-and-modularity/bizsim-remediation-plan.md) 的 P0 Client 清单（`helpers.mjs`、`store.mjs`、`doc-actions.mjs`、`shell.mjs` 与 `dsh-whole-client.vitest.ts`），把“减行数/抽 CSS/解环”与“改 TSX + 强类型 Props + `verify-client-domain-graph`”在**同一次改动树内一次做完**；
-- 模块化调研中另一个 P0 热点 `probes/e2e/dom-replay.mjs`（1,947L）保留独立开卡拆分并在 Phase 4（或触达即迁时）一并转 `.ts`，避免撑破 Phase 1 的 `R-049` 变更信封。
+- 模块化调研中另一个 P0 热点 `probes/e2e/dom-replay.ts`（1,947L）保留独立开卡拆分并在 Phase 4（或触达即迁时）一并转 `.ts`，避免撑破 Phase 1 的 `R-049` 变更信封。
 
 ---
 
@@ -130,6 +130,6 @@ intent: 将跨仓语言宪法的 5 个本地适配槽位填入 BizSim 本仓，�
 2. **Q2（构建产物是否按 `vendor/dsh` 口径撤出 Git，`checks/release/artifact.ts` 改验干净构建清单？）**：
    - **Owner 推荐（YES）**：将原 `client.js` 及未来 `<pack>/lib/**`（含 [packages/bizsim-pack/lib/client.js](../../../packages/bizsim-pack/lib/client.js)）移出 Git 跟踪，同步升级 `checks/release/artifact.ts`、`checks/gates/pack.ts` 与 `pack-id.mjs` 验干净构建产物和隔离安装烟测。
 3. **Q3（Phase 1 是否与模块化调研 P0 合并成同一张首发改造卡？）**：
-   - **Owner 推荐（合并 Client 项，剥离 `dom-replay.mjs`）**：把 39 个客户端文件、16 条跨 `surfaces` 引用、`shell.mjs` CSS-in-JS 抽离与 `dsh-whole-client.vitest.ts` 拆分合入同一期垂直切片一次完成，`probes/e2e/dom-replay.mjs` 单立一卡以守 `R-049`。
+   - **Owner 推荐（合并 Client 项，剥离 `dom-replay.mjs`）**：把 39 个客户端文件、16 条跨 `surfaces` 引用、`shell.mjs` CSS-in-JS 抽离与 `dsh-whole-client.vitest.ts` 拆分合入同一期垂直切片一次完成，`probes/e2e/dom-replay.ts` 单立一卡以守 `R-049`。
 4. **Q4（Phase 4 存量 109 份 `.mjs` 脚本与 279 份 `node:test` 测试的收敛节奏）**：
    - **Owner 推荐（Tier A 分 4A/4B 收口 + Tier B 延后）**：锁定“**Phase 0 起零新增 `.mjs`**”，Phase 1–3 先用 ~`11.5–17` 人日打穿整个产品包 `packages/bizsim-pack/`，随后开 Phase 4（4A 核心门禁/高频测试专场 + 4B 稳态旧域触达即迁分批清零），全部产品 TS 落地后再单独评估启动 Tier B。

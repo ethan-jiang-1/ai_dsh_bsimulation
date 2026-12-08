@@ -17,7 +17,7 @@ import {
   type DevDeps,
   type LocksReport,
 } from '../../tools/dev/lib/dev-instance.ts'
-import { fetchInspectorSnapshot } from '../e2e/inspector-dump.mjs'
+import { fetchInspectorSnapshot, type InspectionSummary } from '../e2e/inspector-dump.ts'
 
 /** One log file's tail and alert lines; both already redacted. */
 export interface IncidentLogSummary {
@@ -54,10 +54,7 @@ export interface IncidentInspector {
   ok: boolean
   mode?: string
   error?: string
-  summary?: {
-    host?: { sourceId?: string; connection?: { state?: string } }
-    clientCount?: number
-  }
+  summary?: InspectionSummary | null
 }
 
 export interface DevIncidentSnapshot {
@@ -403,7 +400,7 @@ export function formatDevIncidentReport(snapshot: DevIncidentSnapshot): string {
   if (snapshot.inspector) {
     if (snapshot.inspector.ok) {
       const h = snapshot.inspector.summary?.host
-      lines.push(`Inspector (${snapshot.inspector.mode}): ok host=${h?.sourceId ?? 'unknown'} state=${h?.connection?.state ?? 'unknown'} clients=${snapshot.inspector.summary?.clientCount ?? 0}`)
+      lines.push(`Inspector (${snapshot.inspector.mode}): ok host=${h?.sourceId ?? 'unknown'} state=${h?.connection.state ?? 'unknown'} clients=${snapshot.inspector.summary?.clientCount ?? 0}`)
     } else {
       lines.push(`Inspector: unavailable (${redactIncidentText(snapshot.inspector.error ?? 'disconnected')})`)
     }
@@ -441,7 +438,7 @@ export async function collectDevIncidentSnapshotWithInspector(
       stateFile: fs.existsSync(resolvedState) ? resolvedState : '',
       timeoutMs: options.inspectorTimeoutMs ?? 3000,
       withNetwork: Boolean(options.withNetwork),
-    }) as IncidentInspector
+    })
   } catch (err) {
     inspector = {
       ok: false,

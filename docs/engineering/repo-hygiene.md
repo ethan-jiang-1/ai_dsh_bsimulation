@@ -134,19 +134,19 @@ browser profiles and caches to `runtime/cache/`, non-default workspaces to
 | Slot | Class | Owner | Retention |
 |---|---|---|---|
 | `harness-home/` | `persistent` | `tools/dev/env.sh`, `tools/dev/headless.sh` | Never auto-delete (`DSH_HOME`, profiles, sessions, credentials) |
-| `default-bsim-workspace/` | `workspace` | `tools/dev/gui.sh`, `probes/e2e/consistency.mjs` | Never auto-delete (default dev run set) |
+| `default-bsim-workspace/` | `workspace` | `tools/dev/gui.sh`, `probes/e2e/consistency.ts` | Never auto-delete (default dev run set) |
 | `smoke-workspace/` | `workspace` | `tools/dev/headless.sh` / smoke runs | Local smoke workspace; never auto-delete if holding cases |
 | `dev-permission-mode` | `persistent` | `tools/dev/env.sh`, `tools/dev/gui.sh`, `tools/dev/headless.sh` | Local host file-policy override; never auto-delete |
-| `gui.state` | `session` | `tools/dev/gui.sh`, `probes/e2e/journey.mjs` | Recorded dev GUI PID/URL; never auto-delete while GUI runs |
+| `gui.state` | `session` | `tools/dev/gui.sh`, `probes/e2e/journey.ts` | Recorded dev GUI PID/URL; never auto-delete while GUI runs |
 | `gui.log` | `rolling` | `tools/dev/gui.sh` | Dev GUI stdout/stderr log; protected while GUI PID is live |
-| `workspaces/` | `workspace` | `tools/dev/acceptance-setup.ts`, `probes/e2e/journey.mjs`, `probes/e2e/decision-signedin.mjs` | Non-default workspaces and local fixtures (`acceptance/`, `e2e-operator/`, `e2e-fixtures/`, `page-decision/`); manual delete only |
+| `workspaces/` | `workspace` | `tools/dev/acceptance-setup.ts`, `probes/e2e/journey.ts`, `probes/e2e/decision-signedin.ts` | Non-default workspaces and local fixtures (`acceptance/`, `e2e-operator/`, `e2e-fixtures/`, `page-decision/`); manual delete only |
 | `reports/` | `rolling` | `checks/verify/verify.ts`, `checks/test/run.ts`, `checks/mutants/run.ts`, `tools/evidence/surface.ts` | Keep failed verify reports + latest 10 successful ones (`pruneReports`) |
 | `logs/` | `rolling` | `tools/dev/run-silent.sh` | Keep recent 7 days (up to 40 newest logs); older logs are safe to prune |
 | `e2e/` | `evidence` | `probes/e2e/*` | Screenshots and JSON reports only (never Chrome profiles); prune uncited runs manually |
 | `evals/` | `evidence` | `probes/eval/run.ts` | Local L3.5 eval reports; prune older unreferenced runs |
 | `explore/` | `task` | bug-hunt / exploration charters (`<topic>-<YYYY-MM-DD>/`) | Keep `SESSION.md`, `repro/`, `evidence/` while live; `--strip-explore-homes` drops heavy simulated `home/` trees |
 | `cache/` | `disposable` | `probes/e2e/*` (`chrome/*`), local caches | **100% disposable**; safe to wipe whenever no probe is running |
-| `tmp/` | `disposable` | `tools/backlog/prove-red.ts`, `probes/e2e/dsh-page.mjs`, `probes/e2e/journey.mjs` | Short-lived worktrees, patches, scratch dirs (`<topic>/`); TTL 7 days |
+| `tmp/` | `disposable` | `tools/backlog/prove-red.ts`, `probes/e2e/dsh-page.ts`, `probes/e2e/journey.ts` | Short-lived worktrees, patches, scratch dirs (`<topic>/`); TTL 7 days |
 | `archive/` | `archive` | manual operator moves | Retired local data moved out of tracked paths; never auto-delete |
 
 ## Reclaiming local runtime & archive search hygiene

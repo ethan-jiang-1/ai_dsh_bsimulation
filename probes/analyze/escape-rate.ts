@@ -126,7 +126,7 @@ function classifyFileLane(file: unknown): string {
   const normalized = formatScalar(file).replaceAll('\\', '/').replace(/^\.\//, '')
   if (!normalized) return 'untagged'
   if (/\.vitest\.ts$/i.test(normalized)) return 'wholeClient'
-  if (normalized === 'probes/e2e/dom-replay.mjs') return 'entry'
+  if (normalized === 'probes/e2e/dom-replay.ts') return 'entry'
   const assigned = assignLane(normalized)
   if (assigned.lane) return assigned.lane.id
   if (/^checks\/mutants\//.test(normalized)) return 'mutant'

@@ -18,7 +18,7 @@ type: Task
 
 1. **仓内维护脚本仍停在 `.mjs`，未像 `vendor/dsh/scripts/`（`385 .ts + 2 .mts`, `94.8%` TS）那样收编进 TS 体系**：
    - `checks/`（`57 .mjs`）、`tools/`（`24 .mjs`）、`probes/`（`28 .mjs`）及 `snapshots/`（`1 .mjs`）合计 `110` 份 `.mjs`（`27,651L` 维护脚本）仍列为 Phase 0 的临时过渡例外 #5；
-   - 该层累积了 **`43` 处 `.jscpd.json` 精确克隆**（`379L, 1.16%`）、`123` 行超 `140` 字符长行，且包括 `probes/e2e/dom-replay.mjs`（`1,947L`；若此前尚未单拆）与 `checks/gates/openspec.ts`（`1,912L`）在内的多份控制/探针巨石需要按职责模块化拆清、统一接入 `tsx` 调度（借鉴 `vendor/dsh/scripts/run-gates.ts` + `parallelism.ts`）。
+   - 该层累积了 **`43` 处 `.jscpd.json` 精确克隆**（`379L, 1.16%`）、`123` 行超 `140` 字符长行，且包括 `probes/e2e/dom-replay.ts`（`1,947L`；若此前尚未单拆）与 `checks/gates/openspec.ts`（`1,912L`）在内的多份控制/探针巨石需要按职责模块化拆清、统一接入 `tsx` 调度（借鉴 `vendor/dsh/scripts/run-gates.ts` + `parallelism.ts`）。
 2. **测试树双跑器长期撕裂（`node:test` vs Vitest 4）**：
    - 存量 `tests/` 共有 `279` 份 `.mjs`（`257` 套正式用例 / `2,733` 条断言，`74,338L`）仍由 `checks/test/run.ts` 以 `node --test` 跑在临时过渡例外 #4 下，并锁着 `checks/mutants/run.ts` 的 `51` 个服务端变异体与 `25` 处存量 `as unknown` 测试基线；
    - 但实盘盘点表明：`279` 份测试中有 **`258/279`（92.5%）仅使用标准 `node:assert/strict`**、`0` 份使用 `node:test` `mock.*`，仅 `9` 份用到 `t.test`/`t.after`/`t.mock`，`47` 份启动子进程——迁至 Vitest 4 可直接保留 `node:assert/strict`，无需机械重写 `2,733` 条断言。
@@ -64,7 +64,7 @@ type: Task
 ### 第二阶段 · Change 2：`ts-04b-tools-probes-and-legacy-tests-closure`（Phase 4B · 剩余脚本/测试收口与核销临时例外）
 
 3. **迁移 `tools/`、`probes/`、`snapshots/` 至 `.ts` + 按职责拆清超长探针/门禁**：
-   - 迁移 `tools/` `24`、`probes/` `28`（包括 `probes/e2e/dom-replay.mjs` 若此前未拆则顺手按“CDP 底座 / 纯几何评估器 / 回放场景”三层拆清，更新 `probes/e2e/README.md`）与 `snapshots/` `1` 至 `.ts`，保持 `tools/dev/env.sh` 与既有 `.sh` 作为永久例外 #3；
+   - 迁移 `tools/` `24`、`probes/` `28`（包括 `probes/e2e/dom-replay.ts` 若此前未拆则顺手按“CDP 底座 / 纯几何评估器 / 回放场景”三层拆清，更新 `probes/e2e/README.md`）与 `snapshots/` `1` 至 `.ts`，保持 `tools/dev/env.sh` 与既有 `.sh` 作为永久例外 #3；
    - 全部改名路径登记进 `docs/reference/surface-redirects.md`、`tools/README.md`、`probes/README.md`（守 `surface` 与 `doc-maps`），**将脚本层 `43` 处 `.jscpd.json` 克隆全部清零（全仓克隆归零）**。
 4. **分域迁移剩余全部存量 `node:test` 测试至 Vitest 4 并退役双跑器**：
    - 按域迁移 `tests/lib/`、`tests/cli/`、`tests/hitl/`、`tests/evidence/`、`tests/installation/`、`tests/entry/`，保留 `node:assert/strict` 与非重叠车道命名契约（`*.spec.ts` / `*.e2e.ts` / `*.entry.ts` / `<repo>/tests/checks/**/*.test.ts`）；

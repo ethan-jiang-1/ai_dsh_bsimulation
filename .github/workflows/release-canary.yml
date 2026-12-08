@@ -63,7 +63,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:pack
-      - run: node probes/e2e/dom-replay.mjs --out runtime/e2e/dom/replay.png
+      - run: pnpm exec tsx probes/e2e/dom-replay.ts --out runtime/e2e/dom/replay.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -131,7 +131,7 @@ jobs:
             tools/build \
             packages/bizsim-pack/cordis.patch.yml \
             packages/bizsim-pack/package.json \
-            probes/e2e/dsh-page.mjs \
+            probes/e2e/dsh-page.ts \
             .github/workflows/release-canary.yml | grep -q .; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else

@@ -130,7 +130,7 @@ bash tools/dev/vendor-build.sh
 
 `bash tools/dev/gui.sh --check` prints the launch readiness without starting a server.
 The page probe uses the same `PATH` resolution automatically:
-`node probes/e2e/dsh-page.mjs` (or pass `--dsh-bin /path/to/dsh`).
+`node probes/e2e/dsh-page.ts` (or pass `--dsh-bin /path/to/dsh`).
 For the build details and `--dsh-bin` fallback when the vendored Web build is skipped, see
 [tools/dev/README](../../tools/dev/README.md#vendor-full-build-webpreview).
 

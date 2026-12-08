@@ -34,13 +34,25 @@ source paths, which the link gate already exempts.
 | `checks/release/market-index.mjs` | `tools/release/market-index.ts` (replaced; run `pnpm market:index`) |
 | `checks/release/manual-facts.mjs` | `tools/release/manual-facts.ts` (replaced; run `pnpm export-dist`) |
 | `probes/cdp/` | `probes/e2e/` |
-| `probes/session/preset-mount-probe.mjs` | `probes/e2e/dsh-page.mjs` (replaced; run `pnpm test:page:dsh`) |
+| `probes/session/preset-mount-probe.mjs` | `probes/e2e/dsh-page.ts` (replaced; run `pnpm test:page:dsh`) |
 | `checks/gates/archive-status.mjs` | `checks/gates/archive-status.ts` |
 | `probes/analyze/archive.mjs` | `probes/analyze/archive.ts` |
 | `probes/analyze/dev-incident.mjs` | `probes/analyze/dev-incident.ts` |
 | `probes/analyze/escape-rate.mjs` | `probes/analyze/escape-rate.ts` |
 | `probes/analyze/rejected.mjs` | `probes/analyze/rejected.ts` |
 | `probes/analyze/trajectory.mjs` | `probes/analyze/trajectory.ts` |
+| `probes/e2e/cdp-harness.mjs` | `probes/e2e/cdp-harness.ts` |
+| `probes/e2e/cockpit-shot.mjs` | `probes/e2e/cockpit-shot.ts` |
+| `probes/e2e/consistency.mjs` | `probes/e2e/consistency.ts` |
+| `probes/e2e/decision-signedin.mjs` | `probes/e2e/decision-signedin.ts` |
+| `probes/e2e/dom-replay.mjs` | `probes/e2e/dom-replay.ts` |
+| `probes/e2e/dsh-page.mjs` | `probes/e2e/dsh-page.ts` |
+| `probes/e2e/inspector-dump.mjs` | `probes/e2e/inspector-dump.ts` |
+| `probes/e2e/journey.mjs` | `probes/e2e/journey.ts` |
+| `probes/e2e/page-replay.mjs` | `probes/e2e/page-replay.ts` |
+| `probes/e2e/preflight.mjs` | `probes/e2e/preflight.ts` |
+| `probes/e2e/report.mjs` | `probes/e2e/report.ts` |
+| `probes/e2e/session.mjs` | `probes/e2e/session.ts` |
 | `tools/dev/acceptance-setup.mjs` | `tools/dev/acceptance-setup.ts` |
 | `tools/dev/lib/dev-instance.mjs` | `tools/dev/lib/dev-instance.ts` |
 | `tools/dev/runtime-clean.mjs` | `tools/dev/runtime-clean.ts` |

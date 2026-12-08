@@ -2,7 +2,7 @@
 /**
  * Live UI evidence for the cockpit, without a model turn.
  *
- *   node probes/e2e/cockpit-shot.mjs --workspace runs/<slug> [--out runtime/e2e/cases.png]
+ *   tsx probes/e2e/cockpit-shot.ts --workspace runs/<slug> [--out runtime/e2e/cases.png]
  *     [--view cases|brief|process|settings|decision] [--width 1280] [--height 820] [--dark]
  *
  * Starts the real Web GUI on the isolated dev home, opens the requested
@@ -16,202 +16,171 @@
  * case and selects the corresponding `.bsim-seg-tab` inside BizSim. It never
  * sends a message, so no provider key is needed.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import net from 'node:net';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import WebSocket from 'ws';
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { errorMessage, formatScalar } from '../../checks/gates/lib.ts'
+import { connectPageAt, flag, portFree, readRecord, sleep, spawnGroup, type ProbeChild } from './shared.ts'
 
-const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const flag = (name, fallback) => {
-  const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] ?? fallback : fallback;
-};
-const workspace = path.resolve(flag('--workspace', 'runs/case-live-e2e'));
-const out = path.resolve(flag('--out', 'runtime/e2e/cases.png'));
-const view = flag('--view', 'cases');
-const width = Number(flag('--width', '1280'));
-const height = Number(flag('--height', '820'));
-const dark = process.argv.includes('--dark');
-const reportOut = path.resolve(flag('--json-out', `${out.replace(/\.png$/i, '')}.json`));
-const port = Number(flag('--port', '3151'));
-const cdpPort = Number(flag('--cdp-port', '9233'));
-const dshHome = path.resolve(flag('--dsh-home', 'runtime/harness-home'));
-const chromeBin = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
+
+/** A child process plus the streamed output this probe accumulates. */
+interface LaunchedChild extends ProbeChild {
+  output: string
+}
+
+/** One CDP target as `/json/list` reports it. */
+interface CdpTarget {
+  type: string | undefined
+  webSocketDebuggerUrl: string | undefined
+  url: string | undefined
+}
+
+function readTarget(value: unknown): CdpTarget {
+  const record = readRecord(value)
+  return {
+    type: typeof record?.type === 'string' ? record.type : undefined,
+    webSocketDebuggerUrl: typeof record?.webSocketDebuggerUrl === 'string' ? record.webSocketDebuggerUrl : undefined,
+    url: typeof record?.url === 'string' ? record.url : undefined,
+  }
+}
+
+const workspace = path.resolve(flag('--workspace', 'runs/case-live-e2e'))
+const out = path.resolve(flag('--out', 'runtime/e2e/cases.png'))
+const view = flag('--view', 'cases')
+const width = Number(flag('--width', '1280'))
+const height = Number(flag('--height', '820'))
+const dark = process.argv.includes('--dark')
+const reportOut = path.resolve(flag('--json-out', `${out.replace(/\.png$/i, '')}.json`))
+const port = Number(flag('--port', '3151'))
+const cdpPort = Number(flag('--cdp-port', '9233'))
+const dshHome = path.resolve(flag('--dsh-home', 'runtime/harness-home'))
+const chromeBin = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 // Hard budget: this probe is evidence-gathering, never a gate. Exit loudly
 // instead of hanging when the GUI or CDP never becomes reachable.
-const BUDGET_MS = Number(flag('--budget-ms', '240000'));
+const BUDGET_MS = Number(flag('--budget-ms', '240000'))
 const budget = setTimeout(() => {
-  console.error(`cockpit-shot: budget ${BUDGET_MS}ms exceeded; stopping`);
+  console.error(`cockpit-shot: budget ${BUDGET_MS}ms exceeded; stopping`)
   for (const child of children) {
-    try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ }
+    if (child.pid === undefined) continue
+    try { process.kill(-child.pid, 'SIGTERM') } catch { /* already gone */ }
   }
-  process.exit(2);
-}, BUDGET_MS);
-budget.unref();
+  process.exit(2)
+}, BUDGET_MS)
+budget.unref()
 
-function portFree(value) {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.once('error', () => resolve(false));
-    server.once('listening', () => server.close(() => resolve(true)));
-    server.listen(value, '127.0.0.1');
-  });
+const children: LaunchedChild[] = []
+function launch(command: string, args: string[], env: NodeJS.ProcessEnv = {}): LaunchedChild {
+  const child = spawnGroup(command, args, { cwd: ROOT, env: { ...process.env, ...env } }) as LaunchedChild
+  if (!child.stdout || !child.stderr) throw new Error(`${path.basename(command)} has no stdio pipes`)
+  child.output = ''
+  child.stdout.on('data', (chunk: string | Buffer) => { child.output += typeof chunk === 'string' ? chunk : chunk.toString('utf8') })
+  child.stderr.on('data', (chunk: string | Buffer) => { child.output += typeof chunk === 'string' ? chunk : chunk.toString('utf8') })
+  children.push(child)
+  return child
 }
 
-const children = [];
-function launch(command, args, env = {}) {
-  const child = spawn(command, args, {
-    cwd: ROOT,
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, ...env },
-  });
-  child.stdout.setEncoding('utf8');
-  child.stderr.setEncoding('utf8');
-  child.output = '';
-  child.stdout.on('data', (chunk) => { child.output += chunk; });
-  child.stderr.on('data', (chunk) => { child.output += chunk; });
-  children.push(child);
-  return child;
-}
-
-function stopAll() {
+function stopAll(): void {
   for (const child of children) {
-    try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ }
+    if (child.pid === undefined) continue
+    try { process.kill(-child.pid, 'SIGTERM') } catch { /* already gone */ }
   }
 }
 
-async function waitForUrl(child, timeoutMs = 120000) {
-  const started = Date.now();
+async function waitForUrl(child: LaunchedChild, timeoutMs = 120000): Promise<string> {
+  const started = Date.now()
   while (Date.now() - started < timeoutMs) {
-    const match = child.output.match(/http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9._-]+/);
-    if (match) return match[0];
-    if ((Date.now() - started) % 15000 < 300) console.log(`  waiting url… captured ${child.output.length} chars`);
-    if (child.exitCode !== null) throw new Error(`server exited: ${child.output.slice(-400)}`);
-    await sleep(300);
+    const match = child.output.match(/http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9._-]+/)
+    if (match) return match[0]
+    if ((Date.now() - started) % 15000 < 300) console.log(`  waiting url… captured ${child.output.length} chars`)
+    if (child.exitCode !== null) throw new Error(`server exited: ${child.output.slice(-400)}`)
+    await sleep(300)
   }
-  throw new Error(`no token URL: ${child.output.slice(-400)}`);
+  throw new Error(`no token URL: ${child.output.slice(-400)}`)
 }
 
-async function cdpTargets(port_) {
+async function cdpTargets(port_: number): Promise<CdpTarget[]> {
   // Node's fetch has no default timeout: a half-open CDP port would hang the
   // probe forever, so bound every discovery request.
-  const response = await fetch(`http://127.0.0.1:${port_}/json/list`, { signal: AbortSignal.timeout(2000) });
-  return response.json();
+  const response = await fetch(`http://127.0.0.1:${port_}/json/list`, { signal: AbortSignal.timeout(2000) })
+  const parsed: unknown = await response.json()
+  return Array.isArray(parsed) ? parsed.map(readTarget) : []
 }
 
-let profileDir = null;
+let profileDir = null
 try {
-  console.log('step: ports');
-  if (!(await portFree(port))) throw new Error(`port ${port} busy`);
-  if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} busy`);
-  console.log('step: ports free');
-  fs.mkdirSync(path.dirname(out), { recursive: true });
+  console.log('step: ports')
+  if (!(await portFree(port))) throw new Error(`port ${port} busy`)
+  if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} busy`)
+  console.log('step: ports free')
+  fs.mkdirSync(path.dirname(out), { recursive: true })
 
   const server = launch(process.execPath, [
     '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts',
     '--profile', 'bizsim', '--port', String(port), '--no-open',
-  ], { DSH_HOME: dshHome });
-  console.log('step: server launched');
-  const url = await waitForUrl(server);
-  console.log('step: url ready');
+  ], { DSH_HOME: dshHome })
+  console.log('step: server launched')
+  const url = await waitForUrl(server)
+  console.log('step: url ready')
 
   // A fresh profile per run: a reused one restores the previous window, its
   // open BizSim tab, and an already-open sidebar, which makes every selector
   // below depend on the last run instead of on the page.
-  const chromeRoot = path.join(ROOT, 'runtime/cache/chrome');
-  fs.mkdirSync(chromeRoot, { recursive: true });
-  profileDir = fs.mkdtempSync(path.join(chromeRoot, 'shot-'));
+  const chromeRoot = path.join(ROOT, 'runtime/cache/chrome')
+  fs.mkdirSync(chromeRoot, { recursive: true })
+  profileDir = fs.mkdtempSync(path.join(chromeRoot, 'shot-'))
   const chrome = launch(chromeBin, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-crash-reporter',
     '--disable-extensions', '--disable-component-extensions-with-background-pages',
     `--user-data-dir=${profileDir}`,
     `--remote-debugging-port=${cdpPort}`, `--window-size=${width},${height}`,
     'about:blank',
-  ]);
-  console.log('step: chrome launched');
-  let targets = [];
+  ])
+  console.log('step: chrome launched')
+  let targets: CdpTarget[] = []
   for (let i = 0; i < 40; i += 1) {
-    try { targets = await cdpTargets(cdpPort); if (targets.some((t) => t.webSocketDebuggerUrl)) break; } catch { /* not up yet */ }
-    await sleep(300);
+    try { targets = await cdpTargets(cdpPort); if (targets.some(t => t.webSocketDebuggerUrl)) break } catch { /* not up yet */ }
+    await sleep(300)
   }
   // A reused Chrome profile can expose extension background pages; only a
   // real page target can be navigated and screenshotted.
-  const page = targets.find((target) => target.type === 'page' && target.webSocketDebuggerUrl && /^(about:blank|https?:)/.test(target.url))
-    ?? targets.find((target) => target.type === 'page' && target.webSocketDebuggerUrl);
-  if (!page) throw new Error(`no CDP page target (chrome said: ${(chrome.output || '').slice(-300)})`);
-  console.log('step: cdp target', page.url);
-
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('CDP socket did not open')), 15000);
-    ws.once('open', () => { clearTimeout(timer); resolve(); });
-    ws.once('error', (error) => { clearTimeout(timer); reject(error); });
-  });
-  let seq = 0;
-  const pending = new Map();
-  ws.on('message', (raw) => {
-    const message = JSON.parse(raw.toString());
-    if (message.id && pending.has(message.id)) {
-      const { resolve, reject } = pending.get(message.id);
-      pending.delete(message.id);
-      if (message.error) reject(new Error(message.error.message));
-      else resolve(message.result);
-    }
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    seq += 1;
-    const id = seq;
-    const timer = setTimeout(() => {
-      pending.delete(id);
-      reject(new Error(`CDP ${method} timed out`));
-    }, 20000);
-    pending.set(id, {
-      resolve: (value) => { clearTimeout(timer); resolve(value); },
-      reject: (error) => { clearTimeout(timer); reject(error); },
-    });
-    ws.send(JSON.stringify({ id, method, params }));
-  });
-  const evaluate = async (expression) => {
-    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (result.exceptionDetails) {
-      const detail = result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? 'evaluate failed';
-      throw new Error(detail.split('\n').slice(0, 3).join(' | '));
-    }
-    return result.result?.value;
-  };
-
-  await send('Page.enable');
-  await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+  const page = targets.find(target => target.type === 'page' && target.webSocketDebuggerUrl && /^(about:blank|https?:)/.test(target.url ?? ''))
+    ?? targets.find(target => target.type === 'page' && target.webSocketDebuggerUrl)
+  if (!page) throw new Error(`no CDP page target (chrome said: ${(chrome.output || '').slice(-300)})`)
+  console.log('step: cdp target', page.url)
+  const { ws, send, evaluate } = await connectPageAt(`http://127.0.0.1:${cdpPort}`, { timeoutMs: 20000, throwOnException: true })
+  const evaluateText = async (expression: string): Promise<string> => {
+    const value = await evaluate(expression)
+    return typeof value === 'string' ? value : formatScalar(value)
+  }
+  await send('Page.enable')
+  await send('Runtime.enable')
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 })
   // Pin the scheme instead of inheriting the machine's: a dark desktop must not
   // turn a "light" capture dark, because the page follows the browser.
   await send('Emulation.setEmulatedMedia', {
     media: 'screen',
     features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }],
-  });
-  console.log(`step: cdp ready, navigating (${width}x${height}, ${dark ? 'dark' : 'light'})`);
-  await send('Page.navigate', { url });
-  console.log('step: navigated');
+  })
+  console.log(`step: cdp ready, navigating (${width}x${height}, ${dark ? 'dark' : 'light'})`)
+  await send('Page.navigate', { url })
+  console.log('step: navigated')
 
-  const isRunPath = path.basename(path.dirname(workspace)) === 'runs';
-  const projectWorkspace = isRunPath ? path.dirname(path.dirname(workspace)) : workspace;
-  const wanted = path.basename(projectWorkspace);
-  const wantedCase = path.basename(workspace);
+  const isRunPath = path.basename(path.dirname(workspace)) === 'runs'
+  const projectWorkspace = isRunPath ? path.dirname(path.dirname(workspace)) : workspace
+  const wanted = path.basename(projectWorkspace)
+  const wantedCase = path.basename(workspace)
   for (let i = 0; i < 60; i += 1) {
-    const ready = await evaluate(`Boolean(document.querySelector('button, [role=button]'))`);
-    if (ready) break;
-    await sleep(500);
+    const ready = await evaluate('Boolean(document.querySelector(\'button, [role=button]\'))')
+    if (ready) break
+    await sleep(500)
   }
 
   // Select the workspace through the page's own picker.
-  const picked = await evaluate(`(async () => {
+  const picked = await evaluateText(`(async () => {
     const wanted = ${JSON.stringify(wanted)};
-    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
     // Already selected: the chip carries the workspace name.
     const chip = document.querySelector('[aria-label="选择工作区"], [aria-label="Select workspace"]');
     if (chip && (chip.textContent || '').trim() === wanted) return 'already-selected';
@@ -238,10 +207,10 @@ try {
     items[items.length - 1].click();
     await sleep(2000);
     return 'picked';
-  })()`);
-  console.log('workspace:', picked);
+  })()`)
+  console.log('workspace:', picked)
   if (picked === 'no-picker' || picked.startsWith('no-item:')) {
-    throw new Error(`workspace picker failed (${wanted}): ${picked}`);
+    throw new Error(`workspace picker failed (${wanted}): ${picked}`)
   }
 
   // Close any open menu before looking for the tab.
@@ -250,7 +219,7 @@ try {
     document.body.click();
     await new Promise((resolve) => setTimeout(resolve, 600));
     return 'closed';
-  })()`);
+  })()`)
 
   if (process.argv.includes('--dump')) {
     const labels = await evaluate(`JSON.stringify([...document.querySelectorAll('button,[role=button],a,[aria-label]')]
@@ -261,35 +230,37 @@ try {
         text: (el.textContent || '').trim().slice(0, 40),
       }))
       .filter((row) => row.aria || row.title || row.text)
-      .slice(0, 60))`);
-    console.log('DUMP', labels);
-    const shot0 = await send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(out, Buffer.from(shot0.data, 'base64'));
-    console.log('screenshot:', out);
-    ws.close();
-    clearTimeout(budget);
-    stopAll();
-    clearTimeout(budget);
-    process.exit(0);
+      .slice(0, 60))`)
+    console.log('DUMP', labels)
+    const shot0 = readRecord(await send('Page.captureScreenshot', { format: 'png' }))
+    const shot0Data = shot0?.data
+    if (typeof shot0Data !== 'string') throw new Error('Page.captureScreenshot returned no data')
+    fs.writeFileSync(out, Buffer.from(shot0Data, 'base64'))
+    console.log('screenshot:', out)
+    ws.close()
+    clearTimeout(budget)
+    stopAll()
+    clearTimeout(budget)
+    process.exit(0)
   }
 
   // The right sidebar starts collapsed; its toggle is the only way to the tabs.
-  const sidebar = await evaluate(`(async () => {
+  const sidebar = await evaluateText(`(async () => {
     if (document.querySelector('[data-sidebar-right-tab], [data-bizsim-shell="cockpit"], [aria-label="收起右侧边栏"], [aria-label="Collapse right sidebar"]')) return 'already-open';
     const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
     if (!toggle) return 'no-toggle';
     toggle.click();
     await new Promise((resolve) => setTimeout(resolve, 1500));
     return 'opened';
-  })()`);
-  console.log('right sidebar:', sidebar);
-  if (sidebar === 'no-toggle') throw new Error('right sidebar toggle not found');
+  })()`)
+  console.log('right sidebar:', sidebar)
+  if (sidebar === 'no-toggle') throw new Error('right sidebar toggle not found')
 
   // Open left-sidebar Cases hub directly (sidebar.panellist); right-sidebar
   // hosts the unified BizSim tab with Brief / Process / Settings SegmentedTabs.
   if (view === 'cases' || view === 'process' || view === 'settings') {
-    const openedCases = await evaluate(`(async () => {
-      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const openedCases = await evaluateText(`(async () => {
+      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
       const entry = [...document.querySelectorAll('button, [role=button], a, [role=tab], [aria-label]')]
         .filter((el) => /^(案件|Cases)$/i.test((el.getAttribute('aria-label') || el.textContent || '').trim()));
       if (entry.length === 0) return 'no-cases-panellist';
@@ -299,15 +270,15 @@ try {
       return document.querySelectorAll('.bsim-case').length > 0 ? 'cases-visible'
         : body.includes('会话未挂接') || body.includes('Session not linked') ? 'unlinked-visible'
         : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
-    })()`);
-    console.log('cases hub:', openedCases);
-    if (openedCases === 'no-cases-panellist') throw new Error('cases panellist entry not found');
+    })()`)
+    console.log('cases hub:', openedCases)
+    if (openedCases === 'no-cases-panellist') throw new Error('cases panellist entry not found')
   }
 
   // Right-pane unified BizSim tab (Brief / Process / Run settings SegmentedTabs).
   if (view === 'brief') {
-    const picked = await evaluate(`(async () => {
-      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const picked = await evaluateText(`(async () => {
+      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
       const minLeft = window.innerWidth * 0.35;
       const openBizsimRight = async () => {
         if (document.querySelector('[data-bizsim-shell="cockpit"]')) return 'already-open';
@@ -335,16 +306,16 @@ try {
         return 'opened:guide';
       };
       return openBizsimRight();
-    })()`);
-    console.log('extra view:', picked);
-    if (picked === 'no-bizsim-entry') throw new Error('BizSim right-sidebar entry not found');
+    })()`)
+    console.log('extra view:', picked)
+    if (picked === 'no-bizsim-entry') throw new Error('BizSim right-sidebar entry not found')
   }
 
   // Live failure path for the entry: submit an empty form and record what the
   // page says. This is evidence of the preflight's wording, not of correctness.
   if (view === 'new' && process.argv.includes('--try-submit')) {
-    const result = await evaluate(`(async () => {
-      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const result = await evaluateText(`(async () => {
+      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
       const submit = [...document.querySelectorAll('button, [role=button]')]
         .find((el) => /^(创建并开始|Create and start)$/.test((el.textContent || '').trim()));
       if (!submit) return 'no-submit';
@@ -352,15 +323,15 @@ try {
       await sleep(1500);
       const body = document.body.innerText || '';
       return 'after-submit:' + body.replace(/\\s+/g, ' ').slice(-500);
-    })()`);
-    console.log('submit:', result);
+    })()`)
+    console.log('submit:', result)
   }
 
   // The Decision view is a *conversation* view (a main-area tab), not a right-pane
   // tab. Reaching it is the only way to see what a session with no case shows.
   if (view === 'decision') {
-    const opened = await evaluate(`(async () => {
-      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const opened = await evaluateText(`(async () => {
+      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
       const isDecision = (el) => /^(决策|Decision)$/.test((el.textContent || '').trim());
       let tabs = [...document.querySelectorAll('[role=tab], button, [role=button], a, li')].filter(isDecision);
       if (tabs.length === 0) {
@@ -381,22 +352,22 @@ try {
       tabs[tabs.length - 1].click();
       await sleep(3000);
       return 'decision-open';
-    })()`);
-    console.log('decision view:', opened);
-    if (opened.startsWith('no-decision-tab:')) throw new Error(`Decision tab not found: ${opened}`);
+    })()`)
+    console.log('decision view:', opened)
+    if (opened.startsWith('no-decision-tab:')) throw new Error(`Decision tab not found: ${opened}`)
   }
 
   // Optional section switch inside unified BizSim right-sidebar SegmentedTabs.
   if (view === 'process' || view === 'settings') {
     // A lingering workspace popover would swallow the row click.
     for (let i = 0; i < 2; i += 1) {
-      await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
-      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
-      await sleep(400);
+      await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
+      await sleep(400)
     }
-    const sectionPattern = view === 'settings' ? '设置|推演设置|Run settings|Settings' : '过程|Process';
-    const openedRow = await evaluate(`(async () => {
-      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const sectionPattern = view === 'settings' ? '设置|推演设置|Run settings|Settings' : '过程|Process'
+    const openedRow = await evaluateText(`(async () => {
+      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
       const wanted = ${JSON.stringify(wantedCase)};
       const cards = [...document.querySelectorAll('.bsim-case')]
         .filter((el) => (el.textContent || '').includes(wanted));
@@ -407,11 +378,11 @@ try {
       openBtn.click();
       await sleep(2500);
       return 'opened-case';
-    })()`);
-    let detail = openedRow;
+    })()`)
+    let detail = openedRow
     if (openedRow === 'opened-case') {
-      detail = await evaluate(`(async () => {
-      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      detail = await evaluateText(`(async () => {
+      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
       const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
       if (toggle) {
         toggle.click();
@@ -463,46 +434,49 @@ try {
       seg.click();
       await sleep(1500);
       return ${JSON.stringify(view)} + '-open';
-      })()`);
+      })()`)
     }
-    console.log('section view:', detail);
+    console.log('section view:', detail)
     if (detail === 'no-case-row' || detail === 'no-open-button' || detail.startsWith('no-seg-tab:')) {
-      throw new Error(`section view ${view} failed: ${detail}`);
+      throw new Error(`section view ${view} failed: ${detail}`)
     }
   }
 
   // Record what a human actually sees: tokens are evidence of absence only.
-  const visible = await evaluate(`(() => {
+  const visible = await evaluateText(`(() => {
     const text = document.body.innerText || '';
     const tokens = text.match(/check:[a-z-]+|\\bPASS\\b|\\bFAIL\\b/g) || [];
     return JSON.stringify({ tokens, text: text.replace(/\\s+/g, ' ').slice(0, 6000) });
-  })()`);
-  const seen = JSON.parse(visible);
+  })()`)
+  const seen = readRecord(JSON.parse(visible))
+  const tokens = Array.isArray(seen?.tokens) ? seen.tokens.filter((token): token is string => typeof token === 'string') : []
   const report = {
     workspace: wantedCase,
     view,
     width,
     height,
     dark,
-    tokens: seen.tokens,
-    tokenKinds: [...new Set(seen.tokens)].sort(),
-    text: seen.text,
-  };
-  fs.mkdirSync(path.dirname(reportOut), { recursive: true });
-  fs.writeFileSync(reportOut, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-  console.log(`tokens: ${report.tokens.length}${report.tokens.length ? ` (${report.tokenKinds.join(', ')})` : ''}`);
-  console.log('report:', reportOut);
+    tokens,
+    tokenKinds: [...new Set(tokens)].sort(),
+    text: typeof seen?.text === 'string' ? seen.text : '',
+  }
+  fs.mkdirSync(path.dirname(reportOut), { recursive: true })
+  fs.writeFileSync(reportOut, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
+  console.log(`tokens: ${report.tokens.length}${report.tokens.length ? ` (${report.tokenKinds.join(', ')})` : ''}`)
+  console.log('report:', reportOut)
 
-  const shot = await send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
-  console.log('screenshot:', out);
-  ws.close();
-  clearTimeout(budget);
+  const shot = readRecord(await send('Page.captureScreenshot', { format: 'png' }))
+  const shotData = shot?.data
+  if (typeof shotData !== 'string') throw new Error('Page.captureScreenshot returned no data')
+  fs.writeFileSync(out, Buffer.from(shotData, 'base64'))
+  console.log('screenshot:', out)
+  ws.close()
+  clearTimeout(budget)
 } catch (error) {
-  console.error(`cockpit-shot failed: ${error.message}`);
-  process.exitCode = 1;
+  console.error(`cockpit-shot failed: ${errorMessage(error)}`)
+  process.exitCode = 1
 } finally {
-  stopAll();
-  clearTimeout(budget);
-  if (profileDir) fs.rmSync(profileDir, { recursive: true, force: true });
+  stopAll()
+  clearTimeout(budget)
+  if (profileDir) fs.rmSync(profileDir, { recursive: true, force: true })
 }

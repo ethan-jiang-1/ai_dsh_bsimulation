@@ -6,8 +6,8 @@ import { EN } from '../../../packages/bizsim-pack/src/client/contract/dictionari
 const readProbe = (name: string): string => fs.readFileSync(new URL(`../../../probes/e2e/${name}`, import.meta.url), 'utf8')
 
 test('journey and cockpit-shot probes target unified Cases panellist and BizSim SegmentedTabs', () => {
-  const journey = readProbe('journey.mjs')
-  const shot = readProbe('cockpit-shot.mjs')
+  const journey = readProbe('journey.ts')
+  const shot = readProbe('cockpit-shot.ts')
   const readme = readProbe('README.md')
 
   // Retired four-tab right-sidebar labels must not gate boot or tab navigation
@@ -24,7 +24,7 @@ test('journey and cockpit-shot probes target unified Cases panellist and BizSim 
 })
 
 test('dom-replay en copy matches dictionary recommendation.no_go and includes theme radius and dark tokens', () => {
-  const domReplay = readProbe('dom-replay.mjs')
+  const domReplay = readProbe('dom-replay.ts')
 
   assert.equal(EN['recommendation.no_go'], 'No-go')
   assert.doesNotMatch(domReplay, /visible\.includes\('No go'\)/, 'dom-replay --locale en must not assert retired unhyphenated No go')
@@ -36,9 +36,9 @@ test('dom-replay en copy matches dictionary recommendation.no_go and includes th
 })
 
 test('e2e probes handle auto-opened right tabs, scoped BizSim focus, and .bsim-cases-page', () => {
-  const pageReplay = readProbe('page-replay.mjs')
-  const journey = readProbe('journey.mjs')
-  const shot = readProbe('cockpit-shot.mjs')
+  const pageReplay = readProbe('page-replay.ts')
+  const journey = readProbe('journey.ts')
+  const shot = readProbe('cockpit-shot.ts')
 
   // page-replay must handle an already-open Start or BizSim right-sidebar tab when data-dockkit-add-tab is hidden
   assert.doesNotMatch(
@@ -59,7 +59,7 @@ test('e2e probes handle auto-opened right tabs, scoped BizSim focus, and .bsim-c
   assert.match(journey, /\.bsim-segmented \[role="tab"\]/, 'journey targets native DSH SegmentedTabs [role="tab"] alongside .bsim-seg-tab fallback')
   assert.match(
     journey,
-    /shellText\(kind\)[\s\S]{0,240}\.bsim-cases-page/,
+    /shellText\(kind(?:: string)?\)[\s\S]{0,240}\.bsim-cases-page/,
     'journey shellText queries .bsim-cases-page for cases container',
   )
 
@@ -72,8 +72,8 @@ test('e2e probes handle auto-opened right tabs, scoped BizSim focus, and .bsim-c
 })
 
 test('journey J4/J5/J9/J13 selectors and cockpit-shot run-path workspace resolution match HEAD', () => {
-  const journey = readProbe('journey.mjs')
-  const shot = readProbe('cockpit-shot.mjs')
+  const journey = readProbe('journey.ts')
+  const shot = readProbe('cockpit-shot.ts')
 
   const j4 = journey.slice(journey.indexOf("id: 'J4'"), journey.indexOf("id: 'J5'"))
   const j5 = journey.slice(journey.indexOf("id: 'J5'"), journey.indexOf("id: 'J6'"))

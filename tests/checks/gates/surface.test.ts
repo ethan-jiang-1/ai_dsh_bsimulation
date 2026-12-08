@@ -73,7 +73,7 @@ const declaration = (face: string): string => (
 /** The one real row that changes its name: its product is the gate, not a moved module. */
 const RENAMED_TARGET = 'checks/gates/archive-status.ts'
 const PRESET_MOUNT_PREFIX = 'probes/session/preset-mount-probe.mjs'
-const PRESET_MOUNT_TARGET = 'probes/e2e/dsh-page.mjs'
+const PRESET_MOUNT_TARGET = 'probes/e2e/dsh-page.ts'
 const LEDGER_ROUTING_PREFIX = 'checks/gates/ledger-routing.mjs'
 const LEDGER_ROUTING_TARGET = 'checks/gates/rejected.ts'
 const WHOLE_CLIENT_CFG_PREFIX = 'checks/test/whole-client.vitest.config.ts'
@@ -139,7 +139,7 @@ function validRoot({ withRenamed = false } = {}): string {
   // The renamed row's successor command: its entry statically imports the target.
   write(root, 'package.json', JSON.stringify({ scripts: {
     'openspec:check': 'tsx checks/test/successor.mjs',
-    'test:page:dsh': 'node probes/e2e/dsh-page.mjs',
+    'test:page:dsh': 'node probes/e2e/dsh-page.ts',
     'verify:fast': 'tsx checks/gates/rejected.ts',
     typecheck: 'tsx checks/verify/typecheck.ts',
     'test:client:whole': 'tsx checks/test/run-whole-client.ts',
@@ -176,8 +176,8 @@ test('a valid minimal tree passes with no warnings', () => {
 
 test('an exception row may name an entry', () => {
   const root = validRoot()
-  write(root, 'probes/e2e/dom-replay.mjs', '#!/usr/bin/env node\n// CI probe\n')
-  editContract(root, '| `checks/test/*` | not a surface | the runner |', '| `checks/test/*` | not a surface | the runner |\n| `probes/e2e/dom-replay.mjs` | judge | CI runs it |')
+  write(root, 'probes/e2e/dom-replay.ts', '#!/usr/bin/env node\n// CI probe\n')
+  editContract(root, '| `checks/test/*` | not a surface | the runner |', '| `checks/test/*` | not a surface | the runner |\n| `probes/e2e/dom-replay.ts` | judge | CI runs it |')
   assert.deepEqual(checkSurface(root).errors, [])
 })
 

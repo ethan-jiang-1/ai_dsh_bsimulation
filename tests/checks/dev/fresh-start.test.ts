@@ -279,7 +279,7 @@ test('resolveInstalledDshBin finds PATH dsh while skipping directories and check
     'docs/engineering/testing.md',
     'probes/README.md',
     'probes/e2e/README.md',
-    'probes/e2e/dsh-page.mjs',
+    'probes/e2e/dsh-page.ts',
     'tools/dev/README.md',
     'tools/dev/gui.sh',
     '.github/workflows/release-canary.yml',

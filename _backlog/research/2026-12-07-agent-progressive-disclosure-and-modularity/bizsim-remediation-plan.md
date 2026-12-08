@@ -42,7 +42,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 
 1. **原 `dsh-whole-client.vitest.ts`（4,491L / 16x / 3,082 KiB 热点税，P0 #1）**
    - **合流动作**：先用 `dsh-find-simplifications` 清理重复断言与冗余装配 → 再用 **`/improve-codebase-architecture`（显式点名此文件）+ `/codebase-design`** 抽出共享 DSH `TestClient`/`RemoteMock` 深模块（`tests/helpers/whole-client-harness.ts`，登记进 `tests/helpers/README.md`）→ 退役原 `whole-client.vitest.config.ts` 并转由根 `vitest.config.ts` 按正交 UI 契约域拆为 `tests/contracts/dsh-whole-client-*.vitest.ts`，同步更新 `tests/contracts/README.md` 与 `docs/engineering/testing.md`。
-2. **`probes/e2e/dom-replay.mjs`（1,947L / 4x / 376 KiB 热点税，活跃增长，P0 #2）**
+2. **`probes/e2e/dom-replay.ts`（1,947L / 4x / 376 KiB 热点税，活跃增长，P0 #2）**
    - **合流动作**：`dsh-find-simplifications` + **`/improve-codebase-architecture` + `/codebase-design`**：剥离 Chrome/CDP 生命周期底座与纯函数几何评估器（`evaluateComposerGeometry` 等），按回放场景解耦，并同步更新 `probes/e2e/README.md`。
 3. **`packages/bizsim-pack/src/client/` 400 行悬崖与 CSS 压行（3 份 `.mjs` 当前已 RED + 17 份贴线 + `shell.mjs` 1,160ch，P0 #3）**
    - **合流动作**：`dsh-find-simplifications` + **`/improve-codebase-architecture` + `/codebase-design`**：
@@ -54,7 +54,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
      - **Consumer B 宿主边界校正**：① **不对 Lead 启用 `ctx.tools.restrict()` 按阶段切工具**（Lead 仅 ~14 工具，中途改目录会破坏 KV-cache）；② `dsh-agent-instructions` 仅在第一方 `read`/`write`/`edit` 触达且文件名命中 `instructionFileCandidates`（`AGENTS.md`/`CLAUDE.md`/`CURRENT.md`）时按触达注入，shell 命令与 `reference/*.md` 不触发，仅当确实需要按子目录（如 `candidates/`）触达注入指令时才考虑。
      - **Consumer A**：按 **Relocate → Condense** 给 `AGENTS.md`（7,054/7,200 B）与 `CHARTER.md`（134/135L）腾出 ≥5% 余量；对 `openspec/methods/bug-fix.md`（479L）、`docs/engineering/dev-environment.md`（351L）和 `.agents/skills/openspec-explore/SKILL.md`（356L）做主干+分支指针下沉。
 5. **低频/冻结结构债与 Consumer A 观测缺口（P2，遵循 YAGNI）**
-   - **治理波次突发/低频巨石**（下次改动到该域时优先顺手拆，避免无谓搅动）：`checks/gates/openspec.ts`（1,912L / 11 调用方，**保留 `checks/gates/openspec.ts` 作单一公共导出门面**，仅拆私有子模块）、`checks/gates/document-only.ts`（849L）、`probes/e2e/journey.mjs`（1,019L）、`tools/dev/gui.sh`（844L）、`packages/bizsim-pack/src/cockpit/routes.ts`（720L）、`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（813L）。
+   - **治理波次突发/低频巨石**（下次改动到该域时优先顺手拆，避免无谓搅动）：`checks/gates/openspec.ts`（1,912L / 11 调用方，**保留 `checks/gates/openspec.ts` 作单一公共导出门面**，仅拆私有子模块）、`checks/gates/document-only.ts`（849L）、`probes/e2e/journey.ts`（1,019L）、`tools/dev/gui.sh`（844L）、`packages/bizsim-pack/src/cockpit/routes.ts`（720L）、`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（813L）。
    - **冻结遗留测试**（`cockpit-cases-client.spec.mjs`、`cockpit-settings-client.spec.mjs`）：仅在不得不大量修改旧断言时才拆，且须同步 `checks/test/suite-census.json`、`docs/reference/spec-trace.md` 与 `tests/contracts/README.md`。
 
 ### 2.2 别乱拆（保持现状）
@@ -71,7 +71,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 > **当前并发前提**：`fix-dsh-022-cockpit-round3` 的核心代码提交（`a63c6d69`、`4beb17f6`）已落在当前分支，但 `openspec/changes/fix-dsh-022-cockpit-round3/` 与 `BUG-630..641` 卡片尚未归档，且 `helpers.mjs`/`store.mjs`/`doc-actions.mjs` 已触红 `tests/contracts/client-modules.spec.ts`。**须先决定是随 Round 3 收尾一并处理 400L 悬崖，还是归档 Round 3 后立刻立卡启动 P0**。
 
 1. **P0 — 拆活跃热点巨石 + 解开 `src/client/` 400 行悬崖**
-   - 顺序：① `dsh-whole-client.vitest.ts`（改 `whole-client.vitest.config.ts` + 抽共享装配 + 按域拆 `.vitest.ts`）；② `src/client/` 400L 规则修订与 `shell.mjs` CSS 解压；③ `probes/e2e/dom-replay.mjs` 底座/评估器/场景解耦。
+   - 顺序：① `dsh-whole-client.vitest.ts`（改 `whole-client.vitest.config.ts` + 抽共享装配 + 按域拆 `.vitest.ts`）；② `src/client/` 400L 规则修订与 `shell.mjs` CSS 解压；③ `probes/e2e/dom-replay.ts` 底座/评估器/场景解耦。
    - 通道：立 `Task` issue → `pnpm openspec:new ... --conforms-to`（守 `R-049`/`R-052`/`R-053`）→ `dsh-find-simplifications` + `/improve-codebase-architecture` + `/codebase-design` → `/implement` 或 `/to-spec` → `/to-tickets` → `/implement-spec`。
 2. **P1 — 双侧渐进披露与五大贴顶热点减压**
    - 起手：Round 3 归档后跑一轮 **`/retro`** 实证真实上下文卡点 → 组合 `/writing-for-agents` + DSH `dsh-doc-writing` / `dsh-prose-standard` / `dsh-trim-cot-leakage` / `agent-experience` 治理 `AGENTS.md`、`bug-fix.md`、`dev-environment.md`、`.agents/skills/openspec-explore/SKILL.md` 及运行时 `simulate/SKILL.md`、`COMMUNICATION.md`、`OPERATIONS.md`、`lead/preset.patch.yml`。
@@ -85,6 +85,6 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 ## 4. 等待人类拍板的 4 个开放问题
 
 1. **400 行悬崖的立即处置（最紧迫）**：当前 `helpers.mjs`（446L）、`store.mjs`（413L）、`doc-actions.mjs`（402L）已让 `tests/contracts/client-modules.spec.ts` 标红——是否在 Round 3 收尾前直接启动 400L 规则修订 + `shell.mjs` CSS 分离，还是先临时拆分让 Round 3 归档后再统一改规则？
-2. **P0 首张改造卡顺序**：Round 3 归档后，先拆 `dsh-whole-client.vitest.ts`（3,082 KiB 热点税 #1）还是先把 `probes/e2e/dom-replay.mjs`（1,947L）与它合并到同一期 P0 切片？
+2. **P0 首张改造卡顺序**：Round 3 归档后，先拆 `dsh-whole-client.vitest.ts`（3,082 KiB 热点税 #1）还是先把 `probes/e2e/dom-replay.ts`（1,947L）与它合并到同一期 P0 切片？
 3. **P1 取证节奏**：在改 `bug-fix.md`、`dev-environment.md` 与 `COMMUNICATION.md`/`OPERATIONS.md` 前，是否先对刚结束的 Round 3 会话跑一次 `/retro` 以实证真卡点？
 4. **Skill 升格时机**：是否按 [skill-graduation-blueprint.md](skill-graduation-blueprint.md) 先在 BizSim 与另一个兄弟 DSH 仓跑通一轮四维体检（并验证便携 `<skill-dir>/scripts/scan-surfaces.mjs`），过完 3 条实证门槛后再抽成全局 User-invoked Skill？

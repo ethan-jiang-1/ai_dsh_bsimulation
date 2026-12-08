@@ -39,7 +39,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** a failed check, turn, or publish leaves a durable row or report; an end-to-end claim names screenshot, report, session id, and project-workspace + bound-run match.
 - **Owner:** [traces-and-feedback](docs/architecture/traces-and-feedback.md).
-- **Detector:** `probes/e2e/session.mjs` report + `bsim trace`.
+- **Detector:** `probes/e2e/session.ts` report + `bsim trace`.
 - **Anti-pattern:** stdout-only evidence, overwriting the only failure report, or showing another run's session as this run's symptoms.
 
 ## 6. Humans own the decisions; operator is not human

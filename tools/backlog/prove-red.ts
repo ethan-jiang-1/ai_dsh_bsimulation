@@ -106,7 +106,7 @@ export function selectRunner(root: string, file: string, title: string): RunnerS
       needsVendorSymlink: false,
     }
   }
-  if (normalized === 'probes/e2e/dom-replay.mjs') {
+  if (normalized === 'probes/e2e/dom-replay.ts') {
     return {
       kind: 'dom-replay',
       command: process.execPath,

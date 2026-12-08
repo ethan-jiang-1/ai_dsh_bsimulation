@@ -12,18 +12,6 @@
     "tools/dev/vendor-build.sh"
   ],
   "legacy": [
-    "probes/e2e/cdp-harness.mjs",
-    "probes/e2e/cockpit-shot.mjs",
-    "probes/e2e/consistency.mjs",
-    "probes/e2e/decision-signedin.mjs",
-    "probes/e2e/dom-replay.mjs",
-    "probes/e2e/dsh-page.mjs",
-    "probes/e2e/inspector-dump.mjs",
-    "probes/e2e/journey.mjs",
-    "probes/e2e/page-replay.mjs",
-    "probes/e2e/preflight.mjs",
-    "probes/e2e/report.mjs",
-    "probes/e2e/session.mjs",
     "snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/bin/bsim.mjs",
     "tests/cli/adopt.e2e.mjs",
     "tests/cli/adversarial-matrix.e2e.mjs",

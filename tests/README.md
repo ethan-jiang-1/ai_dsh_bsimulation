@@ -16,7 +16,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `helpers/` | shared run builder, fixtures, CLI runner ([helpers/README](helpers/README.md)); `snapshot-replay.mjs` boots the real host and replays one committed session fixture keylessly |
 | `fixtures/bp/` | sample BP for keyless runs |
 | `fixtures/brief/` | the v9 brief corpus: valid, hollow, and circular documents ([brief/README](fixtures/brief/README.md)) |
-| `fixtures/consistency-known-bad/` | portable 3-case workspace fixture (`case-clean`, `case-superseded`, `case-bad`) proving `probes/e2e/consistency.mjs` flags bad cases (`failing: 1`, `exit 1`) |
+| `fixtures/consistency-known-bad/` | portable 3-case workspace fixture (`case-clean`, `case-superseded`, `case-bad`) proving `probes/e2e/consistency.ts` flags bad cases (`failing: 1`, `exit 1`) |
 | `fixtures/page/` | sanitized session log/cache for the real DSH page probe ([page/README](fixtures/page/README.md)) |
 | `fixtures/session/` | synthetic session-log fixtures that exercise the keyless trace **reader** only (`lead-l1.v4.jsonl`); recorded-session replay input lives in `snapshots/session/`, not here |
 | `fixtures/grammar/` | one valid document per artifact and one invalid document per grammar rule, each declaring `<!-- expect: Gnn -->` |
@@ -34,13 +34,13 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | installation logic | `installation/` | `pnpm test` | temp `DSH_HOME`; a fake `dsh`, not a real install |
 | policy | `checks/` | `pnpm test` | temp repo fixtures; one family per subject group |
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
-| real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
-| real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh (tested on rc.5) + Chrome; no model; green on 2026-11-03 (renders the case document in a real host; CI runs it on dispatch only) |
+| real DOM | `../probes/e2e/dom-replay.ts` | `pnpm test:page` | Chrome only; no DSH/model |
+| real DSH page | `../probes/e2e/dsh-page.ts` | `pnpm test:page:dsh` | npm dsh (tested on rc.5) + Chrome; no model; green on 2026-11-03 (renders the case document in a real host; CI runs it on dispatch only) |
 | model-visible surface | `../snapshots/surface/assembled.json` | `pnpm verify` (`pack-install`) | temp `DSH_HOME` + real tarball + `--dump-config`; no model; re-record with `tsx checks/release/profile-smoke.ts --record-surface` |
 
 The fake hooks runtime (`helpers/client-hooks.mjs`) is a data-flow harness, not a
 renderer: its tests are `accepted-contract consistency`, not the `ui` seam's
-deterministic proof. The real-entry proof is `probes/e2e/dom-replay.mjs`.
+deterministic proof. The real-entry proof is `probes/e2e/dom-replay.ts`.
 
 ## Lanes
 
@@ -59,7 +59,7 @@ spawning is a misdeclaration: the runner refuses to run it — rename the file t
 `*.e2e.mjs`. The suffixes mirror DSH's `.spec` / `.e2e` / `.test` vocabulary and do
 not overlap, so the name alone selects the lane.
 `entry` has one tarball install; the client browser entry runs in CI via
-`dom-smoke` (`probes/e2e/dom-replay.mjs`, while `dsh-page` is dispatch-only), so `pnpm test` stays browser-free.
+`dom-smoke` (`probes/e2e/dom-replay.ts`, while `dsh-page` is dispatch-only), so `pnpm test` stays browser-free.
 
 ## Find the suite
 

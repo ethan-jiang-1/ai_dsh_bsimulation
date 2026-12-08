@@ -5,7 +5,7 @@
     "projection-writer-sync": {
       "label": "F1: Reader duplicates writer acceptance/state rules",
       "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/lib/navigation.ts",
-      "asset": "tests/lib/cockpit/consistency-oracle.spec.mjs + probes/e2e/consistency.mjs",
+      "asset": "tests/lib/cockpit/consistency-oracle.spec.mjs + probes/e2e/consistency.ts",
       "status": "seeded"
     },
     "launcher-host-truth": {

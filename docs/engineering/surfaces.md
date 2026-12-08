@@ -181,7 +181,7 @@ what keeps the table from becoming a second copy of the tree.
 
 | Path | Surface | Why |
 |---|---|---|
-| `probes/e2e/dom-replay.mjs` | **judge** (CI exception) | the `dom-smoke` job in `.github/workflows/release-canary.yml` runs it on every push, pull request, or manual dispatch, and [evaluation.md](evaluation.md) names it as one of the two entries that may claim `deterministic test` for a `ui` seam |
+| `probes/e2e/dom-replay.ts` | **judge** (CI exception) | the `dom-smoke` job in `.github/workflows/release-canary.yml` runs it on every push, pull request, or manual dispatch, and [evaluation.md](evaluation.md) names it as one of the two entries that may claim `deterministic test` for a `ui` seam |
 | `checks/test/*` | not a surface | the `pnpm test` runner, lane grammar, preload, census — a pipeline that lives with the judge it serves |
 | `checks/report/*` | not a surface | the JUnit reporter |
 | `tools/dev/env.sh` | not a surface | a sourced environment: it has a shebang, but it is never started as an entry |

@@ -10,7 +10,7 @@
 ## 2. Show plane
 
 - [~] 2.1 Migrate `probes/analyze/`, `probes/eval/`, `probes/session/` to `.ts`; `probes/analyze/` done (8 modules + shared `cli-io.ts`); `probes/eval/` and `probes/session/` pending. Verify `tests/checks/analyze` and `tests/checks/eval`.
-- [ ] 2.2 Migrate `probes/e2e/` to `.ts` without restructuring; verify `tests/checks/e2e` and a load smoke for each module.
+- [x] 2.2 Migrate `probes/e2e/` to `.ts` without restructuring; verify `tests/checks/e2e` and a load smoke for each module. Done in wave 7: 12 modules typed over a shared `probes/e2e/shared.ts`, `pnpm test:page` green on real Chrome, `probes/e2e/ws.d.ts` types the untyped `ws` runtime.
 
 ## 3. Helpers and the child-coverage bridge
 
@@ -51,4 +51,4 @@
 
 ## Deviation Register
 
-- The card's original step 3 asked to split `probes/e2e/dom-replay.mjs` into three layers while migrating it. This change migrates it without restructuring: the split is a separate refactor with its own evidence, and bundling it would enlarge an already large wave. Recorded here rather than silently dropped.
+- The card's original step 3 asked to split `probes/e2e/dom-replay.ts` into three layers while migrating it. This change migrates it without restructuring: the split is a separate refactor with its own evidence, and bundling it would enlarge an already large wave. Recorded here rather than silently dropped.

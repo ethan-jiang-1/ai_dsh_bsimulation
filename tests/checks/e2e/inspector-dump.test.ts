@@ -7,39 +7,8 @@ import {
   fetchInspectorSnapshot,
   parseCliArgs,
   summarizeCordisTree,
-} from '../../../probes/e2e/inspector-dump.mjs'
+} from '../../../probes/e2e/inspector-dump.ts'
 
-interface SessionSummary {
-  schemaVersion: number
-  host: {
-    sourceId: string
-    connection: { state: string }
-    revision: number
-    fiberCount: number
-    contextCount: number
-  } | null
-  clientCount: number
-  connectedClientCount: number
-  clients: Array<{
-    fiberCount: number
-    connection: { state: string; reason?: string }
-  }>
-}
-
-interface InspectorSnapshotResult {
-  ok: boolean
-  mode: string
-  sources: unknown[]
-  summary: { host: { sourceId: string; fiberCount: number }; clientCount: number }
-  network?: { enabled: boolean; count: number; failedCount: number }
-}
-
-const runFetchInspectorSnapshot = fetchInspectorSnapshot as (opts: {
-  url?: string
-  inspectorUrl?: string
-  withNetwork?: boolean
-  networkSettleMs?: number
-}) => Promise<InspectorSnapshotResult>
 
 function encodeWsTextFrame(text: string): Buffer {
   const payload = Buffer.from(text, 'utf8')
@@ -194,7 +163,7 @@ test('parseCliArgs parses inspector-dump flags and rejects invalid options', () 
 
 test('summarizeCordisTree summarizes real DSH CordisRuntimeTree host and client realms', () => {
   const tree = sampleTree()
-  const summary = summarizeCordisTree(tree) as SessionSummary
+  const summary = summarizeCordisTree(tree)
   assert.ok(summary.host)
   const [c0, c1] = summary.clients
   assert.ok(c0 && c1)
@@ -321,12 +290,12 @@ test('fetchInspectorSnapshot connects through DSH Web token -> cookie -> bootstr
       res.writeHead(404).end('not found')
     },
   }, async ({ baseUrl }) => {
-    const snap = await runFetchInspectorSnapshot({ url: `${baseUrl}/?token=secret-boot-token-123` })
+    const snap = await fetchInspectorSnapshot({ url: `${baseUrl}/?token=secret-boot-token-123` })
     assert.equal(snap.ok, true)
     assert.equal(snap.mode, 'dsh-web-cdp')
     assert.equal(snap.sources.length, 2)
-    assert.equal(snap.summary.host.fiberCount, 2)
-    assert.equal(snap.summary.clientCount, 2)
+    assert.equal(snap.summary?.host?.fiberCount, 2)
+    assert.equal(snap.summary?.clientCount, 2)
     const serialized = JSON.stringify(snap)
     assert.doesNotMatch(serialized, /secret-boot-token-123/, 'must redact URL token')
     assert.doesNotMatch(serialized, /sk-should-be-redacted/, 'must redact bootstrap secrets')
@@ -350,13 +319,13 @@ test('fetchInspectorSnapshot connects directly to Inspector HTTP /json/list + CD
       res.writeHead(404).end('not found')
     },
   }, async ({ baseUrl }) => {
-    const direct = await runFetchInspectorSnapshot({ inspectorUrl: baseUrl })
+    const direct = await fetchInspectorSnapshot({ inspectorUrl: baseUrl })
     assert.equal(direct.ok, true)
     assert.equal(direct.mode, 'inspector-direct')
-    assert.equal(direct.summary.host.sourceId, 'host-0')
+    assert.equal(direct.summary?.host?.sourceId, 'host-0')
 
     await assert.rejects(
-      runFetchInspectorSnapshot({ url: `${baseUrl}/` }),
+      fetchInspectorSnapshot({ url: `${baseUrl}/` }),
       /--inspector|not mounted|503/i,
     )
   })
@@ -375,7 +344,7 @@ test('fetchInspectorSnapshot --with-network enables CDP Network domain, counts f
       res.writeHead(404).end('not found')
     },
   }, async ({ baseUrl }) => {
-    const snap = await runFetchInspectorSnapshot({ inspectorUrl: baseUrl, withNetwork: true, networkSettleMs: 30 })
+    const snap = await fetchInspectorSnapshot({ inspectorUrl: baseUrl, withNetwork: true, networkSettleMs: 30 })
     assert.equal(snap.ok, true)
     assert.equal(snap.network?.enabled, true)
     assert.equal(snap.network?.count, 1)
