@@ -16,7 +16,7 @@ import WebSocket from 'ws';
 import { repoRoot } from '../../checks/gates/lib.ts';
 import { resolveInstalledDshBin } from '../../checks/release/smoke-run.ts';
 import { assertIsolatedHome } from '../../tools/dev/lib/dev-instance.ts';
-import { redactIncidentText, redactIncidentValue } from '../analyze/dev-incident.mjs';
+import { redactIncidentText, redactIncidentValue } from '../analyze/dev-incident.ts';
 import { evaluateDockAlignment, evaluatePopoverBounds } from './dom-replay.mjs';
 import { fetchInspectorSnapshot } from './inspector-dump.mjs';
 import { isBootWarning } from './report.mjs';

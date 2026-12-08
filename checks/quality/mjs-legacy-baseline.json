@@ -12,14 +12,6 @@
     "tools/dev/vendor-build.sh"
   ],
   "legacy": [
-    "probes/analyze/archive.mjs",
-    "probes/analyze/backlog.mjs",
-    "probes/analyze/dev-incident.mjs",
-    "probes/analyze/escape-rate.mjs",
-    "probes/analyze/rejected.mjs",
-    "probes/analyze/runs.mjs",
-    "probes/analyze/surface-audit.mjs",
-    "probes/analyze/trajectory.mjs",
     "probes/e2e/cdp-harness.mjs",
     "probes/e2e/cockpit-shot.mjs",
     "probes/e2e/consistency.mjs",

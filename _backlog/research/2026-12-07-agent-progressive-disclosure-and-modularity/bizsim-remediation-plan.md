@@ -14,7 +14,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 
 ### Slot 1 — 运行时载体、预算与宿主原语基座
 - **载体**：`packages/bizsim-pack/presets/`（5 角色 patch + 11 个 skill）、`packages/bizsim-pack/scaffold/`、`packages/bizsim-pack/cordis.patch.yml`。
-- **既有门禁与探针**：`tests/contracts/presets.spec.ts`（6,200 / 16,500 / 2,200 B 上限）；`tests/contracts/doc-contract.spec.ts`（`scaffold/AGENTS.md` ≤ 60L / 500 词）；`probes/analyze/surface-audit.mjs`（`pnpm probe:surface-audit`，已监控 5 大 >4KB 热点上限、KV-cache 风险与 DSH 溢写/剪枝配置）；`openspec/rejected/agent.md`（`R-015`/`R-018`）。
+- **既有门禁与探针**：`tests/contracts/presets.spec.ts`（6,200 / 16,500 / 2,200 B 上限）；`tests/contracts/doc-contract.spec.ts`（`scaffold/AGENTS.md` ≤ 60L / 500 词）；`probes/analyze/surface-audit.ts`（`pnpm probe:surface-audit`，已监控 5 大 >4KB 热点上限、KV-cache 风险与 DSH 溢写/剪枝配置）；`openspec/rejected/agent.md`（`R-015`/`R-018`）。
 - **宿主原语基座**：`vendor/dsh/packages/bundle/base/cordis.patch.yml`（`dsh-base`）已默认挂载 `agent-instructions`、`tool-skill`、`spill-local`、`spill-policy`（`12500`）、`compaction-tool-result-pruner`（`8192/4096/1024`）、`compaction-image-offload`、`tool-fs`（`presets/lead/preset.patch.yml` 亦显式配置了 `agent-instructions` 与 `tool-skill`）；**禁止在本仓重造截断/溢写轮子**。
 
 ### Slot 2 — 开发文档、权威层与入口守卫
@@ -77,7 +77,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
    - 起手：Round 3 归档后跑一轮 **`/retro`** 实证真实上下文卡点 → 组合 `/writing-for-agents` + DSH `dsh-doc-writing` / `dsh-prose-standard` / `dsh-trim-cot-leakage` / `agent-experience` 治理 `AGENTS.md`、`bug-fix.md`、`dev-environment.md`、`.agents/skills/openspec-explore/SKILL.md` 及运行时 `simulate/SKILL.md`、`COMMUNICATION.md`、`OPERATIONS.md`、`lead/preset.patch.yml`。
    - 验收：过 `presets.spec.mjs`、`doc-contract.spec.mjs`、`pnpm probe:surface-audit`，运行时提示词按 `agent-eval-and-harness.md` 做 `repeat >= 3` 与首轮 prompt token 对比。
 3. **P2 — 补齐 Consumer A 观测探针与按需治理冷巨石**
-   - 观测补齐：既有 `probes/analyze/surface-audit.mjs` 已覆盖 Consumer B，P2 只需在 `probes/analyze/` 补 1 个只读 **Consumer A** 探针（代码/测试/文档体量 × Git 热点税 × 行密度 + `T-033` 归档足迹，登记进 `probes/analyze/README.md`，严守 `R-051` 仅作 `show`）；持续盯紧 `T-033`（当前 3,514 / 4,000 文件，87.9%）。
+   - 观测补齐：既有 `probes/analyze/surface-audit.ts` 已覆盖 Consumer B，P2 只需在 `probes/analyze/` 补 1 个只读 **Consumer A** 探针（代码/测试/文档体量 × Git 热点税 × 行密度 + `T-033` 归档足迹，登记进 `probes/analyze/README.md`，严守 `R-051` 仅作 `show`）；持续盯紧 `T-033`（当前 3,514 / 4,000 文件，87.9%）。
    - 冷巨石治理：在下次触及治理门禁或驾驶舱路由时，顺手按门面模式拆分 `checks/gates/openspec.ts`、`routes.mjs`、`trajectory-diagnose.mjs` 等。
 
 ---

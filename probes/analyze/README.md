@@ -2,11 +2,11 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
-Read-only reports over repository artifacts — `runs.mjs`, `trajectory.mjs`, `backlog.mjs`, `archive.mjs`, `rejected.mjs`, `escape-rate.mjs`, `surface-audit.mjs`, `dev-incident.mjs`. None
+Read-only reports over repository artifacts — `runs.ts`, `trajectory.ts`, `backlog.ts`, `archive.ts`, `rejected.ts`, `escape-rate.ts`, `surface-audit.ts`, `dev-incident.ts`, plus the shared `cli-io.ts` EPIPE listener. None
 is a registered gate and none is scheduled by `pnpm test`, but the `openspec`
-gate calls `auditArchive` from `archive.mjs`, so an incomplete archive record
+gate calls `auditArchive` from `archive.ts`, so an incomplete archive record
 can make `pnpm verify` red. The CLI forms still exit 0 unless their `--strict`
-form is asked for a defect; `backlog.mjs`, `rejected.mjs`, `escape-rate.mjs`, and `surface-audit.mjs` are read-only reports.
+form is asked for a defect; `backlog.ts`, `rejected.ts`, `escape-rate.ts`, and `surface-audit.ts` are read-only reports.
 
 ## Multi-role trajectory diagnosis
 
@@ -31,8 +31,8 @@ when smells or consistency mismatches are found.
 ## Run bundles
 
 ```sh
-node probes/analyze/runs.mjs           # report, exit 0
-node probes/analyze/runs.mjs --strict  # exit 1 on an invalid bundle or state
+node probes/analyze/runs.ts           # report, exit 0
+node probes/analyze/runs.ts --strict  # exit 1 on an invalid bundle or state
 ```
 
 Read-only. It classifies every directory under `runs/` (skipping `_*`):
@@ -51,8 +51,8 @@ independence, PEV input isolation, and FINAL provenance.
 ## Backlog intake
 
 ```sh
-node probes/analyze/backlog.mjs         # human report
-node probes/analyze/backlog.mjs --json  # machine report
+node probes/analyze/backlog.ts         # human report
+node probes/analyze/backlog.ts --json  # machine report
 ```
 
 `pnpm backlog:status` runs the same script. It lists live issues/bugs with the
@@ -62,8 +62,8 @@ next action, active triggers, and in-flight changes. It reports shape; the
 ## Archived changes
 
 ```sh
-node probes/analyze/archive.mjs           # report, exit 0
-node probes/analyze/archive.mjs --strict  # exit 1 on an incomplete record
+node probes/analyze/archive.ts           # report, exit 0
+node probes/analyze/archive.ts --strict  # exit 1 on an incomplete record
 ```
 
 `pnpm openspec:audit` runs the same script. It checks every directory under

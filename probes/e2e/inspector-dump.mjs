@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { repoRoot } from '../../checks/gates/lib.ts';
 import { parseGuiState } from '../../tools/dev/lib/dev-instance.ts';
-import { redactIncidentText, redactIncidentValue } from '../analyze/dev-incident.mjs';
+import { redactIncidentText, redactIncidentValue } from '../analyze/dev-incident.ts';
 
 function countTreeNodes(root) {
   let contextCount = 0;

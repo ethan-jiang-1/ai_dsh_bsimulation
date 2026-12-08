@@ -9,7 +9,7 @@ import {
   diagnoseRun,
   formatDiagnosisReport,
 } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
-import { runCli } from '../../../probes/analyze/trajectory.mjs';
+import { runCli } from '../../../probes/analyze/trajectory.ts';
 import { newState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 
 function makeTempDir(prefix = 'bizsim-traj-diag-') {

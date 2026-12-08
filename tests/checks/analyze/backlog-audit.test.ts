@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { auditBacklog } from '../../../probes/analyze/backlog.mjs'
+import { auditBacklog } from '../../../probes/analyze/backlog.ts'
 import { tempRoot, write } from '../../helpers/paths.mjs'
 
 interface BacklogCardSummary {

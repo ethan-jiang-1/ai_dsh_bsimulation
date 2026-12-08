@@ -5,8 +5,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ROOT } from '../../helpers/run.mjs'
+import type { DevIncidentSnapshot } from '../../../probes/analyze/dev-incident.ts'
 
-const PROBE = path.join(ROOT, 'probes/analyze/dev-incident.mjs')
+const PROBE = path.join(ROOT, 'probes/analyze/dev-incident.ts')
 
 interface SpawnedOrphan {
   pid: number
@@ -97,7 +98,7 @@ test('AC1: probe separates recorded GUI from same-home ghost and rejects global 
 })
 
 test('AC2: probe surfaces session.lock contention, redacts log window alerts, enforces --strict, and degrades explicitly when lsof is missing', async () => {
-  const { collectDevIncidentSnapshot, formatDevIncidentReport } = await import('../../../probes/analyze/dev-incident.mjs')
+  const { collectDevIncidentSnapshot, formatDevIncidentReport } = await import('../../../probes/analyze/dev-incident.ts')
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-incident-ac2-'))
   const home = path.join(tmp, 'harness-home')
   const stateFile = path.join(tmp, 'gui.state')
@@ -205,7 +206,7 @@ test('AC3: probe is strictly read-only on empty isolated home and does not touch
 })
 
 test('AC4: --with-inspector degrades softly when inspector is absent and attaches redacted snapshot when live', async () => {
-  const { collectDevIncidentSnapshotWithInspector, formatDevIncidentReport } = await import('../../../probes/analyze/dev-incident.mjs')
+  const { collectDevIncidentSnapshotWithInspector, formatDevIncidentReport } = await import('../../../probes/analyze/dev-incident.ts')
   type WithInspectorFn = (opts: {
     home?: string
     stateFile?: string
@@ -213,7 +214,7 @@ test('AC4: --with-inspector degrades softly when inspector is absent and attache
     withInspector?: boolean
     inspectorPort?: number
     inspectorTimeoutMs?: number
-  }) => Promise<{ inspector?: { ok: boolean } | null }>
+  }) => Promise<DevIncidentSnapshot>
   const runCollectWithInspector = collectDevIncidentSnapshotWithInspector as WithInspectorFn
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-incident-ac4-'))
   const home = path.join(tmp, 'harness-home')

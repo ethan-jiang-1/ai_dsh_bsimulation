@@ -6,7 +6,7 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 # BizSim 实测体检（2026-12-07 快照 · 基线 `4beb17f6`）
 
 > **适用范围**：BizSim 本仓实例（Repo-Specific · 时点快照，基线提交 `4beb17f6`），按 [dsh-plugin-general-playbook.md](dsh-plugin-general-playbook.md) 第 5 节四维盘点协议实测。
-> **采集手段**：复用本仓既有 `pnpm probe:surface-audit`（`probes/analyze/surface-audit.mjs`）与 `tools/evidence/surface.ts`，叠加全仓分面扫描、`git log -n 80`（基线 `4beb17f6`）热点税统计与 `node --test tests/contracts/client-modules.spec.ts` 实跑。所有数值为时点快照，**复述前须重跑核对**。
+> **采集手段**：复用本仓既有 `pnpm probe:surface-audit`（`probes/analyze/surface-audit.ts`）与 `tools/evidence/surface.ts`，叠加全仓分面扫描、`git log -n 80`（基线 `4beb17f6`）热点税统计与 `node --test tests/contracts/client-modules.spec.ts` 实跑。所有数值为时点快照，**复述前须重跑核对**。
 
 ---
 
@@ -75,7 +75,7 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 
 ### 3.1 实证发现 D — 既有 `surface-audit` 已覆盖 Consumer B，五大热点全部贴顶 94%–98%
 
-BizSim **已自带**只读探针 `pnpm probe:surface-audit`（`probes/analyze/surface-audit.mjs`），持续审计 `snapshots/surface/assembled.json`、根 `AGENTS.md`、`presets/`/`scaffold/`、KV-cache 前缀风险及 `dsh-base` 原生 `spill-policy`（`maxInlineTokens=12500`）与 `tool-result-pruner`（`8192 / 4096 / 1024`）。结合 `tools/evidence/surface.ts` 实测如下：
+BizSim **已自带**只读探针 `pnpm probe:surface-audit`（`probes/analyze/surface-audit.ts`），持续审计 `snapshots/surface/assembled.json`、根 `AGENTS.md`、`presets/`/`scaffold/`、KV-cache 前缀风险及 `dsh-base` 原生 `spill-policy`（`maxInlineTokens=12500`）与 `tool-result-pruner`（`8192 / 4096 / 1024`）。结合 `tools/evidence/surface.ts` 实测如下：
 
 | 载体 | 实测字节 | 既有天花板（来源） | 占比 / 余量 |
 |---|---|---|---|

@@ -24,7 +24,7 @@ import { flag, flagValues } from '../lib/cli-flags.ts'
 import { errorMessageOf } from '../lib/errors.ts'
 import type { Card, Pool } from './card.ts'
 import { setFrontmatter } from './frontmatter.ts'
-import { auditBacklog } from '../../probes/analyze/backlog.mjs'
+import { auditBacklog } from '../../probes/analyze/backlog.ts'
 
 const POOLS: readonly Pool[] = ['issues', 'bugs', 'research']
 const REVIEW_KEYS = ['review', 'reviewed', 'reviewer', 'review_note']

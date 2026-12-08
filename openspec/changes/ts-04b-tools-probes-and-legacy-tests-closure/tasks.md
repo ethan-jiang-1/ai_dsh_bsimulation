@@ -9,7 +9,7 @@
 
 ## 2. Show plane
 
-- [ ] 2.1 Migrate `probes/analyze/`, `probes/eval/`, `probes/session/` to `.ts`; verify `tests/checks/analyze` and `tests/checks/eval`.
+- [~] 2.1 Migrate `probes/analyze/`, `probes/eval/`, `probes/session/` to `.ts`; `probes/analyze/` done (8 modules + shared `cli-io.ts`); `probes/eval/` and `probes/session/` pending. Verify `tests/checks/analyze` and `tests/checks/eval`.
 - [ ] 2.2 Migrate `probes/e2e/` to `.ts` without restructuring; verify `tests/checks/e2e` and a load smoke for each module.
 
 ## 3. Helpers and the child-coverage bridge

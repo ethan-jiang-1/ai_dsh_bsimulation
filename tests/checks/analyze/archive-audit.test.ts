@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { auditArchive } from '../../../probes/analyze/archive.mjs'
+import { auditArchive } from '../../../probes/analyze/archive.ts'
 import { tempRoot } from '../../helpers/paths.mjs'
 
 function writeTasks(root: string, name: string, text: string): void {

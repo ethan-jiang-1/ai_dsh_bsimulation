@@ -45,6 +45,7 @@ const GROUPS = `## Groups
 | \`checks/report/\` | 非面 |
 | \`checks/verify/\` | judge |
 | \`checks/test/\` | 非面 |
+| \`probes/analyze/\` | show |
 | \`probes/e2e/\` | show |
 | \`tools/backlog/\` | operate |
 | \`tools/build/\` | operate |
@@ -130,7 +131,7 @@ function validRoot({ withRenamed = false } = {}): string {
   for (const [dir, face] of [['checks', 'judge'], ['probes', 'show'], ['tools', 'operate']] as const) {
     write(root, `${dir}/README.md`, `# ${dir}\n\n${declaration(face)}\n`)
   }
-  for (const group of ['checks/gates', 'checks/verify', 'checks/test', 'probes/e2e', 'tools/backlog', 'tools/build', 'tools/dev', 'tools/evidence', 'tools/openspec', 'tools/release']) {
+  for (const group of ['checks/gates', 'checks/verify', 'checks/test', 'probes/analyze', 'probes/e2e', 'tools/backlog', 'tools/build', 'tools/dev', 'tools/evidence', 'tools/openspec', 'tools/release']) {
     write(root, `${group}/entry.mjs`, '// entry\n')
   }
   // The renamed row's successor command: its entry statically imports the target.

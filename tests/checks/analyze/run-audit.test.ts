@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { auditRuns } from '../../../probes/analyze/runs.mjs'
+import { auditRuns } from '../../../probes/analyze/runs.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { BP } from '../../helpers/paths.mjs'
 

@@ -36,6 +36,11 @@ source paths, which the link gate already exempts.
 | `probes/cdp/` | `probes/e2e/` |
 | `probes/session/preset-mount-probe.mjs` | `probes/e2e/dsh-page.mjs` (replaced; run `pnpm test:page:dsh`) |
 | `checks/gates/archive-status.mjs` | `checks/gates/archive-status.ts` |
+| `probes/analyze/archive.mjs` | `probes/analyze/archive.ts` |
+| `probes/analyze/dev-incident.mjs` | `probes/analyze/dev-incident.ts` |
+| `probes/analyze/escape-rate.mjs` | `probes/analyze/escape-rate.ts` |
+| `probes/analyze/rejected.mjs` | `probes/analyze/rejected.ts` |
+| `probes/analyze/trajectory.mjs` | `probes/analyze/trajectory.ts` |
 | `tools/dev/acceptance-setup.mjs` | `tools/dev/acceptance-setup.ts` |
 | `tools/dev/lib/dev-instance.mjs` | `tools/dev/lib/dev-instance.ts` |
 | `tools/dev/runtime-clean.mjs` | `tools/dev/runtime-clean.ts` |

@@ -17,7 +17,7 @@ import { flagValues } from '../lib/cli-flags.ts'
 import { repoRoot, resolveChange } from '../../checks/gates/lib.ts'
 import { conformsToErrors } from '../../checks/gates/openspec.ts'
 import { expectedRejectedDomains } from '../../checks/gates/rejected.ts'
-import { formatRejectedReport, queryRejected } from '../../probes/analyze/rejected.mjs'
+import { formatRejectedReport, queryRejected } from '../../probes/analyze/rejected.ts'
 import { readCard } from '../backlog/card.ts'
 import { linkCard } from '../backlog/move.ts'
 

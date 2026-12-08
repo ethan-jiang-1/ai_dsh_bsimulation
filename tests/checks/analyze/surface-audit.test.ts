@@ -4,29 +4,14 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { auditModelSurface, formatSurfaceAuditText } from '../../../probes/analyze/surface-audit.mjs'
+import { auditModelSurface, formatSurfaceAuditText } from '../../../probes/analyze/surface-audit.ts'
 import { ROOT } from '../../helpers/paths.mjs'
 
-interface SurfaceAuditReport {
-  assembledSnapshot: { present: boolean; presets: unknown[] }
-  rootAgents: { lines: number } | null
-  dshPrimitives: {
-    available: boolean
-    spillPolicy: { maxInlineTokens: number | null } | null
-    toolResultPruner: { thresholdChars: number | null } | null
-  }
-  hotspots: Array<{ relPath: string; bytes: number }>
-  budgetViolations: Array<{ relPath: string }>
-  kvCacheRisks: Array<{ kind: string }>
-  summary: { status: string; kvCacheRiskCount: number; budgetViolationCount: number }
-}
 
-const runAuditModelSurface = auditModelSurface as (rootDir: string) => Promise<SurfaceAuditReport>
-
-const SCRIPT = path.join(ROOT, 'probes/analyze/surface-audit.mjs')
+const SCRIPT = path.join(ROOT, 'probes/analyze/surface-audit.ts')
 
 test('auditModelSurface inspects live surface, DSH spill/pruner primitives, and clean root AGENTS budget', async () => {
-  const report = await runAuditModelSurface(ROOT)
+  const report = await auditModelSurface(ROOT)
   assert.equal(report.assembledSnapshot.present, true)
   assert.ok(report.assembledSnapshot.presets.length >= 5)
   assert.ok(report.rootAgents)
@@ -55,7 +40,7 @@ test('auditModelSurface detects >4KB hotspots, unbudgeted surface violations, an
       path.join(tmp, 'packages/bizsim-pack/presets/lead/skills/sample/SKILL.md'),
       `# Huge Skill\nUse Date.now() when formatting.\n${'x'.repeat(4500)}\n`,
     )
-    const report = await runAuditModelSurface(tmp)
+    const report = await auditModelSurface(tmp)
     assert.equal(report.summary.status, 'warn')
     assert.ok(report.hotspots.some(h => h.relPath.endsWith('SKILL.md') && h.bytes > 4096))
     assert.ok(report.budgetViolations.some(v => v.relPath.endsWith('SKILL.md')))

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { auditArchive } from '../../probes/analyze/archive.mjs'
+import { auditArchive } from '../../probes/analyze/archive.ts'
 import { archiveIndexErrors } from '../../tools/openspec/archive-index.ts'
 import { statusAuditErrors } from './archive-status.ts'
 import { deltaCounts } from '../../tools/openspec/delta.ts'

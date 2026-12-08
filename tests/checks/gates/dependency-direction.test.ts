@@ -61,10 +61,10 @@ function liveProblems(): string[] {
 }
 
 test('a show analyzer imports the kernel, not the 21-gate aggregate', () => {
-  assert.deepEqual(directionProblems('probes/analyze/runs.mjs', "import { repoRoot } from '../../checks/gates/index.ts';"), [
-    'probes/analyze/runs.mjs imports the judge aggregate checks/gates/index.ts; import a library instead',
+  assert.deepEqual(directionProblems('probes/analyze/runs.ts', "import { repoRoot } from '../../checks/gates/index.ts';"), [
+    'probes/analyze/runs.ts imports the judge aggregate checks/gates/index.ts; import a library instead',
   ])
-  assert.deepEqual(directionProblems('probes/analyze/runs.mjs', "import { repoRoot } from '../../checks/gates/lib.ts';"), [])
+  assert.deepEqual(directionProblems('probes/analyze/runs.ts', "import { repoRoot } from '../../checks/gates/lib.ts';"), [])
 })
 
 test('an entry does not import a verify entry, a suite, or the runner', () => {

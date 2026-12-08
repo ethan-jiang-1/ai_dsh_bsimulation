@@ -4,7 +4,7 @@ import {
   analyzeBugEscapes,
   formatEscapeReport,
   runCli,
-} from '../../../probes/analyze/escape-rate.mjs'
+} from '../../../probes/analyze/escape-rate.ts'
 import { ROOT, tempRoot, write } from '../../helpers/paths.mjs'
 
 interface EscapeFamilyItem {
@@ -15,10 +15,7 @@ interface EscapeFamilyItem {
   asset?: string
 }
 
-const runEscapeCli = runCli as (
-  argv?: string[],
-  io?: { stdout: { write: (chunk: string) => void }; stderr: { write: (chunk: string) => void } },
-) => number
+const runEscapeCli = runCli
 
 test('analyzeBugEscapes computes denominator, severity, barrier, regression lanes, and windowing', () => {
   const root = tempRoot()
@@ -130,7 +127,7 @@ test('analyzeBugEscapes computes denominator, severity, barrier, regression lane
   assert.equal(report.all.lanes.e2e, 1)
   assert.equal(report.all.lanes.wholeClient, 2)
   assert.equal(report.all.lanes.untagged, 2)
-  const barriers = report.all.barriers as Record<string, number>
+  const barriers = report.all.barriers
   assert.equal(barriers['containment-and-fs'], 1)
   assert.equal(barriers['cli-and-e2e'], 1)
   assert.equal(barriers['client-and-host-ui'], 2)
@@ -171,7 +168,7 @@ test('escape-rate CLI exits 0 on text/--json/--help and exits 2 on bad flags', (
 
   const help = run(['--help'])
   assert.equal(help.status, 0)
-  assert.match(help.stdout, /escape-rate\.mjs/)
+  assert.match(help.stdout, /escape-rate\.ts/)
 
   const badDays = run(['--days', '0'])
   assert.equal(badDays.status, 2)

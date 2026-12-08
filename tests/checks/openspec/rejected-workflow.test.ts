@@ -3,17 +3,12 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { queryRejected, formatRejectedReport } from '../../../probes/analyze/rejected.mjs'
+import { queryRejected, formatRejectedReport, type RejectedQuery } from '../../../probes/analyze/rejected.ts'
 import { designRejectedErrors, checkChangeShape } from '../../../checks/gates/openspec.ts'
 import { closeout } from '../../../tools/openspec/archive-change.ts'
 import { ROOT, tempRoot, write } from '../../helpers/paths.mjs'
 
-interface RejectedQueryResult {
-  ok: boolean
-  error?: string
-  entries: Array<{ id: string }>
-  triggers: Array<{ id: string }>
-}
+type RejectedQueryResult = RejectedQuery
 
 const runQueryRejected = queryRejected as (
   root: string,
@@ -141,8 +136,8 @@ test('queryRejected filters by domain, seam, and capability and joins linked act
   assert.match(missingCorpus.error ?? '', /missing openspec\/rejected/i)
 })
 
-test('probes/analyze/rejected.mjs CLI supports --domain, --seam, --json, --help and rejects bad flags', () => {
-  const cli = path.join(ROOT, 'probes/analyze/rejected.mjs')
+test('probes/analyze/rejected.ts CLI supports --domain, --seam, --json, --help and rejects bad flags', () => {
+  const cli = path.join(ROOT, 'probes/analyze/rejected.ts')
   const runCli = (args: string[]) => spawnSync(process.execPath, [cli, ...args], { cwd: ROOT, encoding: 'utf8' })
 
   const help = runCli(['--help'])
