@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { at } from '../helpers/paths.mjs';
-import { advance, init, publish, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
-import { block, decide, feedback, session, trace } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.mjs';
-import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.mjs';
-import { setup } from '../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs';
+import { advance, init, publish, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts';
+import { block, decide, feedback, session, trace } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts';
+import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.ts';
+import { setup } from '../../packages/bizsim-pack/scripts/bsim/commands/setup.ts';
 import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/compat.ts';
-import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.mjs';
+import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.ts';
 import { freshRun, runCliInProcess } from '../helpers/run.mjs';
 
 function tempDir() {

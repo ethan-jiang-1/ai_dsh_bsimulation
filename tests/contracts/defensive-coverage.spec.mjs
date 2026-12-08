@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import { BP, tempDir, write } from '../helpers/paths.mjs';
 
 import { calc } from '../../packages/bizsim-pack/scripts/bsim/commands/calc.ts';
-import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.mjs';
+import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.ts';
 import { removeSetup, writeSetup } from '../../packages/bizsim-pack/scripts/bsim/env.ts';
 import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.ts';
 import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts';

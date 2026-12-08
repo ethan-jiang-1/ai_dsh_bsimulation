@@ -35,7 +35,7 @@
     "packages/bizsim-pack/scripts/bsim/commands/compat.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/scripts/bsim/commands/doctor.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/doctor.ts": {
       "maxUncovered": 6
     },
     "packages/bizsim-pack/scripts/bsim/commands/export.ts": {
@@ -44,13 +44,13 @@
     "packages/bizsim-pack/scripts/bsim/commands/ingest.ts": {
       "maxUncovered": 9
     },
-    "packages/bizsim-pack/scripts/bsim/commands/ledger.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/ledger.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/scripts/bsim/commands/migrate.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/migrate.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/scripts/bsim/commands/pack.ts": {
@@ -59,19 +59,19 @@
     "packages/bizsim-pack/scripts/bsim/commands/rerun.ts": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/scripts/bsim/commands/research.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/research.ts": {
       "maxUncovered": 7
     },
-    "packages/bizsim-pack/scripts/bsim/commands/runs.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/runs.ts": {
       "maxUncovered": 3
     },
-    "packages/bizsim-pack/scripts/bsim/commands/setup.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/setup.ts": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/scripts/bsim/commands/start.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/start.ts": {
       "maxUncovered": 7
     },
-    "packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/uninstall.ts": {
       "maxUncovered": 8
     },
     "packages/bizsim-pack/scripts/bsim/env.ts": {

@@ -23,8 +23,8 @@ import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief.ts';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
-import { advance as advanceCmd } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
-import { decide as decideCmd } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.mjs';
+import { advance as advanceCmd } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts';
+import { decide as decideCmd } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts';
 import { ensureBrief, sampleBrief, writeBriefFile } from '../helpers/brief.mjs';
 import { BP, confirmFrame, syncEvidenceHeaders, writeAssessment, writeBasis, writeCandidate, writePanel, writePevLane, writeScenarios } from '../helpers/run.mjs';
 

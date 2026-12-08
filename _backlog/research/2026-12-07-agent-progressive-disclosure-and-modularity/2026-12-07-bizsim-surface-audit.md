@@ -27,7 +27,7 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 | `C1` 客户端源码 (`packages/bizsim-pack/src/client/`，时点快照 39 `.mjs` + `README.md`) | A | 40 | 10,280 | 512.0 | 20 / 0 | 原 `helpers.mjs` (**446L** / 19.5 KiB) |
 | `C2` 宿主扩展 (`packages/bizsim-pack/src/host/`) | A | 6 | 1,886 | 78.1 | 3 / 0 | `packages/bizsim-pack/src/host/workspace.ts` (484L / 19.9 KiB) |
 | `C4` 包内核心库/驾驶舱/HITL (`packages/bizsim-pack/src/`) | A | 71 | 18,579 | 725.0 | 22 / 12 | `packages/bizsim-pack/src/lib/ingest-pdf.ts` (972L / 32.9 KiB) |
-| `C5` 包 CLI 与元文件 (`packages/bizsim-pack/scripts/bsim/` 等) | A/B | 32 | 4,129 | 172.4 | 3 / 0 | `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` (457L / 19.3 KiB) |
+| `C5` 包 CLI 与元文件 (`packages/bizsim-pack/scripts/bsim/` 等) | A/B | 32 | 4,129 | 172.4 | 3 / 0 | `packages/bizsim-pack/scripts/bsim/commands/doctor.ts` (457L / 19.3 KiB) |
 | `D1` 门禁层 (`checks/`) | A | 66 | 13,064 | 518.7 | 14 / 5 | `checks/gates/openspec.mjs` (1,912L / 83.0 KiB / 51 函数) |
 | `D2` 运维工具 (`tools/`) | A | 36 | 6,452 | 255.1 | 6 / 5 | `tools/dev/gui.sh` (844L / 31.4 KiB) |
 | `D3` 探针层 (`probes/`) | A | 53 | 12,509 | 532.4 | 15 / 9 | `probes/e2e/dom-replay.mjs` (**1,947L / 94.0 KiB**) |

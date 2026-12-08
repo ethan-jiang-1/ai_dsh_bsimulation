@@ -519,9 +519,9 @@ export const MUTANTS = [
   {
     id: 'M54',
     name: 'bsim doctor treats unselected dsh-bizsim-pack as selected',
-    file: 'packages/bizsim-pack/scripts/bsim/commands/doctor.mjs',
-    from: `  const hasPack = bundles.includes('dsh-bizsim-pack');`,
-    to: `  const hasPack = true;`,
+    file: 'packages/bizsim-pack/scripts/bsim/commands/doctor.ts',
+    from: `  const hasPack = bundles.includes('dsh-bizsim-pack')`,
+    to: `  const hasPack = true`,
     suite: 'tests/installation/setup-doctor-boundaries.e2e.mjs',
   },
   {

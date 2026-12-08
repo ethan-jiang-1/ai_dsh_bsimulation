@@ -43,11 +43,11 @@ export const DSH_HOME_DEPLOY_FILES = new Set([
   'packages/bizsim-pack/src/lib/setup-record.ts',
   'packages/bizsim-pack/scripts/bsim/cli.mjs',
   'packages/bizsim-pack/scripts/bsim/env.ts',
-  'packages/bizsim-pack/scripts/bsim/commands/setup.mjs',
-  'packages/bizsim-pack/scripts/bsim/commands/doctor.mjs',
+  'packages/bizsim-pack/scripts/bsim/commands/setup.ts',
+  'packages/bizsim-pack/scripts/bsim/commands/doctor.ts',
   'packages/bizsim-pack/scripts/bsim/commands/clean.ts',
-  'packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs',
-  'packages/bizsim-pack/scripts/bsim/commands/start.mjs',
+  'packages/bizsim-pack/scripts/bsim/commands/uninstall.ts',
+  'packages/bizsim-pack/scripts/bsim/commands/start.ts',
 ]);
 
 /** Domain 3: Pack self-identity and shipped manifest enumeration. */

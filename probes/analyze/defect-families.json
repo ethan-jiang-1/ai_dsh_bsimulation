@@ -10,7 +10,7 @@
     },
     "launcher-host-truth": {
       "label": "F2a: Launcher/setup/doctor/start host fact drift",
-      "owner": "tools/dev/gui.sh + packages/bizsim-pack/scripts/bsim/commands/{setup,doctor,start}.mjs",
+      "owner": "tools/dev/gui.sh + packages/bizsim-pack/scripts/bsim/commands/{setup,doctor,start}.ts",
       "asset": "tests/checks/dev/gui-permission-mode.test.mjs + tests/cli/setup-boundaries.e2e.mjs + tests/cli/doctor-checks.e2e.mjs",
       "status": "covered"
     },

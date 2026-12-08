@@ -7,7 +7,7 @@ import { installLiteralProblems, checkRelease, packInstallBlockProblems, setupHi
 import { ROOT } from '../../helpers/run.mjs';
 
 const packReadme = () => fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/README.md'), 'utf8');
-const setupSource = () => fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/commands/setup.mjs'), 'utf8');
+const setupSource = () => fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/commands/setup.ts'), 'utf8');
 
 test('the published install block uses the installed dsh, not the checkout wrapper', () => {
   assert.deepEqual(packInstallBlockProblems({ readmeText: packReadme() }), []);

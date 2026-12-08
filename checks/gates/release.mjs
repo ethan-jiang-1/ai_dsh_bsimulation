@@ -167,18 +167,18 @@ export function setupHintProblems({ setupText }) {
   const problems = [];
   const noRow = text.split('\n').find((line) => line.includes('is not a profile layer'));
   if (!noRow || !/dsh plugin --profile/.test(noRow) || !/\badd\b/.test(noRow)) {
-    problems.push('setup.mjs no-row error does not name the supported install (`dsh plugin --profile <p> add <spec>`)');
+    problems.push('setup.ts no-row error does not name the supported install (`dsh plugin --profile <p> add <spec>`)');
   }
   const link = text.split('\n').find((line) => /^\s*\['link'/.test(line));
   if (!link) {
-    problems.push('setup.mjs has no removed `link` hint row');
+    problems.push('setup.ts has no removed `link` hint row');
     return problems;
   }
   if (!/<tarball-or-registry>|file:<tarball>|dsh-bizsim-pack@/.test(link)) {
-    problems.push('setup.mjs `link` hint names no supported user install (tarball or registry spec)');
+    problems.push('setup.ts `link` hint names no supported user install (tarball or registry spec)');
   }
   if (!/development/i.test(link)) {
-    problems.push('setup.mjs `link` hint does not mark the link form as development-only');
+    problems.push('setup.ts `link` hint does not mark the link form as development-only');
   }
   return problems;
 }
@@ -317,7 +317,7 @@ export function checkRelease(root, { skip = [] } = {}) {
     // The pack README ships (npm-unconditional) and the CLI hints are user-facing:
     // both must name the supported install, not only the checkout form.
     errors.push(...packInstallBlockProblems({ readmeText: readText(path.join('packages', 'bizsim-pack', 'README.md')) }));
-    errors.push(...setupHintProblems({ setupText: readText(path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'commands', 'setup.mjs')) }));
+    errors.push(...setupHintProblems({ setupText: readText(path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'commands', 'setup.ts')) }));
     // The clean-clone lag gate: the tracked record names its cut commit. The pack
     // is packed deterministically from its tracked source, so a source diff past
     // that cut means the recorded SHA-256 describes a stale tree — even when the

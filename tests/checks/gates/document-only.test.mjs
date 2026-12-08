@@ -105,7 +105,7 @@ test('a bare case read or write in any case-domain module fails no-raw-case-fs',
     /no-raw-case-fs/,
   );
   assert.deepEqual(
-    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/scripts/bsim/commands/setup.mjs'),
+    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/scripts/bsim/commands/setup.ts'),
     [],
     'DSH-home/deployment domain modules are excluded from no-raw-case-fs',
   );
@@ -133,7 +133,7 @@ test('AST domain rules ignore comments and catch TOCTOU, destructive ambient def
     '}',
   ].join('\n');
   assert.match(
-    violationsIn(toctou, 'packages/bizsim-pack/scripts/bsim/commands/setup.mjs').join('; '),
+    violationsIn(toctou, 'packages/bizsim-pack/scripts/bsim/commands/setup.ts').join('; '),
     /no-exists-before-write-toctou/,
   );
 
@@ -160,7 +160,7 @@ test('AST domain rules ignore comments and catch TOCTOU, destructive ambient def
 
   const rmdirToctou = 'function f(d) { if (fs.existsSync(d)) fs.rmdirSync(d); }\n';
   assert.match(
-    violationsIn(rmdirToctou, 'packages/bizsim-pack/scripts/bsim/commands/setup.mjs').join('; '),
+    violationsIn(rmdirToctou, 'packages/bizsim-pack/scripts/bsim/commands/setup.ts').join('; '),
     /no-exists-before-write-toctou/,
   );
 
@@ -182,7 +182,7 @@ test('line-level reasoned exemptions pass while unreasoned or stale exemptions f
     "const raw = fs.readFileSync(externalPath, 'utf8');",
   ].join('\n');
   assert.deepEqual(
-    violationsIn(reasoned, 'packages/bizsim-pack/scripts/bsim/commands/research.mjs'),
+    violationsIn(reasoned, 'packages/bizsim-pack/scripts/bsim/commands/research.ts'),
     [],
   );
 
@@ -191,7 +191,7 @@ test('line-level reasoned exemptions pass while unreasoned or stale exemptions f
     "const raw = fs.readFileSync(externalPath, 'utf8');",
   ].join('\n');
   assert.match(
-    violationsIn(unreasoned, 'packages/bizsim-pack/scripts/bsim/commands/research.mjs').join('; '),
+    violationsIn(unreasoned, 'packages/bizsim-pack/scripts/bsim/commands/research.ts').join('; '),
     /bizsim-lint-allow.*reason/i,
   );
 

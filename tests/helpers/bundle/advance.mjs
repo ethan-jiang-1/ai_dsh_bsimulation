@@ -10,8 +10,8 @@ import { confirmFrame } from './frame.mjs';
 import { syncEvidenceHeaders } from './final.mjs';
 import { writePanel, writePevLane } from './panel.mjs';
 import { main as cliMain } from '../../../packages/bizsim-pack/scripts/bsim/cli-main.ts';
-import { advance as advanceCmd } from '../../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
-import { decide as decideCmd } from '../../../packages/bizsim-pack/scripts/bsim/commands/ledger.mjs';
+import { advance as advanceCmd } from '../../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts';
+import { decide as decideCmd } from '../../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts';
 
 /**
  * In-process invocation of the real CLI `main(raw)` entry with isolated env and

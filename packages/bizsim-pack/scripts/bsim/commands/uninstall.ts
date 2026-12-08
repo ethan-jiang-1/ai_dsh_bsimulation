@@ -1,7 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { optionalText, validateFlags } from '../args.ts';
-import { hasBlockRow, removeRows } from '../profile-patch.ts';
+import fs from 'node:fs'
+import path from 'node:path'
+import { optionalText, validateFlags, type CliCommand } from '../args.ts'
+import { hasBlockRow, removeRows } from '../profile-patch.ts'
 import {
   DEFAULT_PROFILE,
   isGlobalHome,
@@ -10,10 +10,10 @@ import {
   removeSetup,
   resolveHome,
   writeProfilePatch,
-} from '../env.ts';
+} from '../env.ts'
 
 /** The exact blocks 0.3.x `bsim setup` wrote for a dedicated profile. */
-function legacyRows(home) {
+function legacyRows(home: string): Map<string, string> {
   return new Map([
     ['workspace-controller', `- id: workspace-controller
   name: '@deepseek-ai/dsh-api-workspace-controller'
@@ -29,13 +29,14 @@ function legacyRows(home) {
     preference: zh`],
     ['ui-trajectory', `- id: ui-trajectory
   disabled: true`],
-  ]);
+  ])
 }
 
-function list(values) {
-  return values.length > 0 ? values.join(', ') : '(none)';
+function list(values: readonly string[]): string {
+  return values.length > 0 ? values.join(', ') : '(none)'
 }
 
+/** CLI command for `bsim uninstall --home <dir> [--profile <name>] [--legacy-rows] [--allow-global] [--json]`. */
 export const uninstall = {
   usage: 'bsim uninstall --home <dir> [--profile <name>] [--legacy-rows] [--allow-global] [--json]',
   destructive: true,
@@ -48,40 +49,40 @@ export const uninstall = {
     json: { type: 'boolean' },
   },
   run({ flags }) {
-    validateFlags(flags, uninstall.flags);
+    validateFlags(flags, uninstall.flags)
     // The target home is explicit: a fallback to the ambient home would delete a
     // record the caller never named.
     if (typeof flags.home !== 'string' || flags.home.trim() === '') {
-      throw new Error('missing --home <dir>; the target home must be explicit');
+      throw new Error('missing --home <dir>; the target home must be explicit')
     }
-    const home = resolveHome(flags);
+    const home = resolveHome(flags)
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
-      throw new Error('refusing to change the global DSH home; pass --allow-global only if this home is the intended target');
+      throw new Error('refusing to change the global DSH home; pass --allow-global only if this home is the intended target')
     }
-    const profile = optionalText(flags, 'profile', DEFAULT_PROFILE);
-    profileDir(home, profile);
+    const profile = optionalText(flags, 'profile', DEFAULT_PROFILE)
+    profileDir(home, profile)
     if (fs.existsSync(home) && !fs.statSync(home).isDirectory()) {
-      throw new Error(`home ${home} is not a directory`);
+      throw new Error(`home ${home} is not a directory`)
     }
 
-    const legacy = flags['legacy-rows'] === true;
-    let rowsRemoved = [];
-    let rowsKept = [];
-    let patch = null;
+    const legacy = flags['legacy-rows'] === true
+    let rowsRemoved: string[] = []
+    let rowsKept: string[] = []
+    let patch: string | null = null
     if (legacy) {
-      const current = readProfilePatch(home, profile);
-      patch = current.file;
-      const canonical = legacyRows(home);
+      const current = readProfilePatch(home, profile)
+      patch = current.file
+      const canonical = legacyRows(home)
       if (current.text.trim() !== '') {
-        const outcome = removeRows(current.text, (id, block) => canonical.get(id) === block);
-        rowsRemoved = outcome.removed;
-        rowsKept = [...canonical.keys()].filter((id) => !outcome.removed.includes(id) && hasBlockRow(outcome.text, id));
-        if (rowsRemoved.length > 0) writeProfilePatch(current.file, outcome.text);
+        const outcome = removeRows(current.text, (id, block) => canonical.get(id) === block)
+        rowsRemoved = outcome.removed
+        rowsKept = [...canonical.keys()].filter(id => !outcome.removed.includes(id) && hasBlockRow(outcome.text, id))
+        if (rowsRemoved.length > 0) writeProfilePatch(current.file, outcome.text)
       }
     }
 
-    const setupRecord = removeSetup(home, profile).removed.length > 0 ? 'removed' : 'absent';
-    const pluginRemoveCommand = `dsh plugin --profile ${profile} remove dsh-bizsim-pack`;
+    const setupRecord = removeSetup(home, profile).removed.length > 0 ? 'removed' : 'absent'
+    const pluginRemoveCommand = `dsh plugin --profile ${profile} remove dsh-bizsim-pack`
     const payload = {
       home,
       profile,
@@ -89,11 +90,11 @@ export const uninstall = {
       ...(legacy ? { patch, rowsRemoved, rowsKept } : {}),
       setupRecord,
       pluginRemoveCommand,
-    };
+    }
 
     if (flags.json === true) {
-      process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-      return 0;
+      process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`)
+      return 0
     }
     process.stdout.write([
       `uninstall: ${home}`,
@@ -109,7 +110,7 @@ export const uninstall = {
       pluginRemoveCommand,
       'runs, sessions, workspace files, and the profile patch were not touched.',
       '',
-    ].join('\n'));
-    return 0;
+    ].join('\n'))
+    return 0
   },
-};
+} satisfies CliCommand

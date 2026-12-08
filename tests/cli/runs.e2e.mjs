@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { listRuns } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.mjs';
+import { listRuns } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.ts';
 import { spawnSync } from 'node:child_process';
 import { BP, CLI, bsim, writeAssessment, writeBasis, writePanel, writeScenarios } from '../helpers/run.mjs';
 import { makeLegacy } from '../helpers/legacy.mjs';

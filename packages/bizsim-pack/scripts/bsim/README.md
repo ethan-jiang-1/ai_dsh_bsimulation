@@ -9,10 +9,10 @@ always named after the verb**. This table is that mapping.
 
 | Module | Verbs |
 |---|---|
-| `ledger.mjs` | block, decide, feedback, session, trace |
-| `lifecycle.mjs` | advance, init, publish, status |
+| `ledger.ts` | block, decide, feedback, session, trace |
+| `lifecycle.ts` | advance, init, publish, status |
 | `archive.ts` | archive, purge, restore |
-| `runs.mjs` | digest, index, list |
+| `runs.ts` | digest, index, list |
 | `export.ts` | export, import |
 | `adopt.ts` | adopt |
 | `brief.ts` | brief |
@@ -20,15 +20,15 @@ always named after the verb**. This table is that mapping.
 | `check.ts` | check |
 | `clean.ts` | clean |
 | `compat.ts` | accept-pack |
-| `doctor.mjs` | doctor |
+| `doctor.ts` | doctor |
 | `ingest.ts` | ingest |
-| `migrate.mjs` | migrate-case |
+| `migrate.ts` | migrate-case |
 | `pack.ts` | pack |
 | `rerun.ts` | rerun |
-| `research.mjs` | research |
-| `setup.mjs` | setup |
-| `start.mjs` | start |
-| `uninstall.mjs` | uninstall |
+| `research.ts` | research |
+| `setup.ts` | setup |
+| `start.ts` | start |
+| `uninstall.ts` | uninstall |
 
 Not verbs:
 
@@ -39,10 +39,10 @@ Not verbs:
 
 Two traps this table exists to close:
 
-- **`bsim trace` lives in `ledger.mjs`.** `src/lib/trace.ts` is the library that
+- **`bsim trace` lives in `ledger.ts`.** `src/lib/trace.ts` is the library that
   derives the projection, not the command. Searching for "trace" reaches the
   library first and stops there.
-- **`bsim status` lives in `lifecycle.mjs`**, not in `runs.mjs` with `list`/`index`.
+- **`bsim status` lives in `lifecycle.ts`**, not in `runs.ts` with `list`/`index`.
   The split is "phases and publishing" versus "reading the run set".
 
 [tests/contracts/doc-structure.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/doc-structure.spec.mjs) keeps the table equal to `COMMANDS` +
@@ -50,7 +50,7 @@ the imports, so a new verb that skips this page fails the suite.
 
 ## Adding a verb
 
-1. Implement it in `commands/<group>.mjs` (or a new module when it is its own
+1. Implement it in `commands/<group>.ts` (or a new module when it is its own
    safety boundary, as `migrate` and `clean` are).
 2. Add one entry to `COMMANDS` in `cli-main.ts`.
 3. Add the row here — the guard fails without it.

@@ -33,7 +33,7 @@ test('exactly one module writes the user profile patch', () => {
   walk(PACK);
   assert.deepEqual(
     callers,
-    ['packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs'],
+    ['packages/bizsim-pack/scripts/bsim/commands/uninstall.ts'],
     'the profile patch has one sanctioned writer (bsim uninstall --legacy-rows); a second call site needs a D-line, not a commit',
   );
 });
