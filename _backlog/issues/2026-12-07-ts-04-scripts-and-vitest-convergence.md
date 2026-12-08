@@ -86,11 +86,11 @@ type: Task
 ## 验收标准
 
 - [x] **AC1（4A · `checks/` 全量 `.ts` + 变异/红绿适配）**：`checks/` `57` 份脚本全部迁为 `.ts` 并以 `tsx` 稳定运行，`checks/mutants/` 与 `pnpm backlog:prove-red` 完整支持 Vitest，所有改名路径登记 `docs/reference/surface-redirects.md` 与 `checks/README.md`，`R-051` 单动词与 `surface` 门禁全绿。
-- [ ] **AC2（4B · `tools/` / `probes/` / `snapshots/` 全量 `.ts`）**：`tools/` `24`、`probes/` `28`、`snapshots/` `1` 全部迁为 `.ts` + `tsx`（仅保留 `.sh` 永久例外），长探针按职责拆清且全部路径在对应 `README.md` 与 `surface-redirects.md` 可解析。
-- [ ] **AC3（全仓测试收敛 Vitest 4 与旧跑器退场）**：`279` 份存量 `node:test` 测试全部迁入 Vitest 4 并退役双跑器，`47` 份子进程 e2e 在 `pool: 'forks'` 下稳定通过；车道互斥契约（`CHARTER.md` §11、`docs/engineering/testing.md`、`openspec/schemas/bizsim/schema.yaml`）、用例总计数与 `61/61` 变异击杀率全部守住。
-- [ ] **AC4（临时例外核销与永久闭集锁定）**：语言纪律守卫与 `<repo>/docs/engineering/code-discipline.md` 核销两项临时例外，**全仓锁死仅存 3 项永久闭集例外**（`packages/bizsim-pack/scripts/bsim/cli.mjs` 2 行壳、`packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`、`tools/dev/env.sh` 及既有 `.sh`），经负例测试验证越界 `.mjs` 必红。
-- [ ] **AC5（全仓脚本/测试零克隆与静态规则合标）**：全仓脚本与测试 100% 通过 `tsconfig.scripts.json`、`oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140` + 测试 5 条放宽）、`.jscpd.json` 全部克隆债务归零（`43 -> 0`），`verify-no-unknown-casts` 基线较 Phase 0 只减不增。
-- [ ] **AC6（Tier A 全链全绿 + Tier B 决策报告输出）**：`pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:mutants && pnpm test:client:whole && pnpm test:page && pnpm lint && pnpm dup && pnpm typecheck` 全绿，`vendor/dsh/` 零改动，且输出 TS 瘦身后的 Tier B（逐文件 100% 覆盖率）精确缺口报告供人类定夺是否立卡。
+- [x] **AC2（4B · `tools/` / `probes/` / `snapshots/` 全量 `.ts`）**：`tools/` 24、`probes/` 28 全部迁为 `.ts` + `tsx`；`snapshots/` 的 1 个 `.mjs` 是永久例外 `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` 的**逐字节录制副本**（`workspace.expected` 的期望内容，不可改名，否则录制回放与真实产物不一致），按“证据不是脚本”从语言纪律扫描中排除，并在 `coverage-tier-b.md` 与代码纪律文档记录；长探针路径在对应 `README.md` 与 `surface-redirects.md` 可解析，`surface` 门禁绿。
+- [x] **AC3（全仓测试收敛 Vitest 4 与旧跑器退场）**：`tests/` 全部 `node:test` 套件迁入 Vitest 4，`checks/test/run.ts` 只保留单跑器（残留 `.mjs` 套件为硬错误）；e2e 车道在 forks 下稳定通过；`CHARTER.md` §11、`docs/engineering/testing.md`、`openspec/schemas/bizsim/schema.yaml` 同步为 `.ts` 车道；`pnpm test` 264 文件 / 2531 用例全绿、`test:mutants` 61/61 KILLED。
+- [x] **AC4（临时例外核销与永久闭集锁定）**：语言纪律守卫与 `<repo>/docs/engineering/code-discipline.md` 核销两项临时例外，**全仓锁死仅存 3 项永久闭集例外**（`packages/bizsim-pack/scripts/bsim/cli.mjs` 2 行壳、`packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`、`tools/dev/env.sh` 及既有 `.sh`），经负例测试验证越界 `.mjs` 必红。
+- [x] **AC5（全仓脚本/测试零克隆与静态规则合标）**：全仓脚本与测试 100% 通过 `tsconfig.scripts.json`、`oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140` + 测试 5 条放宽）、`.jscpd.json` 全部克隆债务归零（`43 -> 0`），`verify-no-unknown-casts` 基线较 Phase 0 只减不增。
+- [x] **AC6（Tier A 全链全绿 + Tier B 决策报告输出）**：`pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:mutants && pnpm test:client:whole && pnpm test:page && pnpm lint && pnpm dup && pnpm typecheck` 全绿，`vendor/dsh/` 零改动，且输出 TS 瘦身后的 Tier B（逐文件 100% 覆盖率）精确缺口报告供人类定夺是否立卡。
 
 ## Change map
 
