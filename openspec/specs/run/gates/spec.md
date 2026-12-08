@@ -26,7 +26,12 @@ Own the product-side `bsim check` and phase-advance gate contracts: PEV verdict/
 
 ### Requirement: bsim check evaluates one named gate and audits failures
 
-`bsim check` SHALL require `--gate` (`all`/`full` evaluate every gate; missing `--gate` exits non-zero) and print `PASS` only when all evaluated gates pass. A failing standalone `bsim check` SHALL acquire the run lock before appending one `check:<gate> | FAIL` row to `logs/checks.md` without altering `state.json` or `CURRENT.md` (reporting lock timeout on stderr without changing exit code 1); a passing check SHALL stay lock-free and silent.
+`bsim check` SHALL require `--gate` (`all`/`full` evaluate every gate; missing
+`--gate` exits non-zero) and print `PASS` only when all evaluated gates pass. A
+failing standalone check SHALL acquire the run lock before appending one
+`check:<gate> | FAIL` row to `logs/checks.md` without altering `state.json` or
+`CURRENT.md`; a passing check stays lock-free and silent. A gate SHALL fail on
+the shape its requirement forbids, and every failure SHALL be data.
 
 #### Scenario: Failing standalone check appends audit row while passing check stays silent
 
@@ -37,6 +42,16 @@ Own the product-side `bsim check` and phase-advance gate contracts: PEV verdict/
 
 - **WHEN** `.bsim.lock` is held by another writer beyond `BSIM_LOCK_WAIT_MS` versus released within budget during a failing `bsim check`, or held during a passing `bsim check`
 - **THEN** timeout reports the lock owner on stderr without writing `logs/checks.md`, waiting within budget appends one complete row, and passing checks exit 0 without waiting
+
+#### Scenario: A gate goes red on placeholders, unresolved ids, and wrong file kinds
+
+- **WHEN** a required prose section is a placeholder block or a cell is `TBD`; a
+  `- Gate:` line disagrees with `phaseGates`; a driver cites an undeclared
+  `B-*`; two source views disagree; the record repeats `run_id`; an H2 option is
+  outside the enum; a plan level is illegal at the phase; a `strong_oppose`
+  verdict surfaces no H1 option; or an artifact is a directory
+- **THEN** the owning gate fails naming the section/row/field/option/artifact,
+  and the message carries no kernel errno or `gate crashed:` prefix
 
 ### Requirement: Trace gate requires provable turn provenance and goal completion
 
@@ -103,12 +118,24 @@ All case Markdown documents SHALL be parsed through one fail-closed channel gove
 
 ### Requirement: Case artifact reads stay contained and fail closed on wrong file kinds
 
-Every case document read SHALL resolve via realpath below the canonical case root (`G17` on relative escape, `G18` on escaping symlink; internal symlinks allowed; absent files report missing). Required structure paths SHALL exist strictly as regular files (except `panel/verdicts` and `candidates/<id>/pev/c` directories), failing cleanly on directory swaps, and `checkBasis` SHALL fail closed with `state:` errors on corrupt, missing, or escaped `state.json`.
+A gate that reads a case artifact SHALL report a wrong file kind (a directory or
+an unreadable entry) as data naming the artifact, SHALL NOT surface a kernel
+errno or a `gate crashed:` prefix, and SHALL NOT throw to the caller. Grammar and
+containment violations keep their `GNN` rules; a missing artifact keeps its
+missing notice.
 
 #### Scenario: Escaping symlinks, directory-for-file swaps, and corrupt state.json fail closed
 
-- **WHEN** a gate reads a symlink escaping the case, encounters a directory at `RUN.md`/`CURRENT.md`, or runs `checkBasis` with corrupt/escaped `state.json`
-- **THEN** the gate fails naming `G17`/`G18`, the wrong file kind, or the `state:` error without crashing
+- **WHEN** a required artifact is a symlink escaping the case, a directory where a
+  file belongs, or `state.json` is corrupt
+- **THEN** the gate fails naming `G17`/`G18`, the wrong file kind, or the
+  `state:` error, and the call does not throw
+
+#### Scenario: An artifact swapped for a directory
+
+- **WHEN** a required artifact path is a directory instead of a regular file
+- **THEN** the gate fails with `<artifact> is a directory, not a regular file`
+  and the error carries no errno, no absolute path, and no `crashed` prefix
 
 ### Requirement: Manual drift covers every shipped reference file and distinguishes unreadable files
 
@@ -121,9 +148,21 @@ The run-manual drift check SHALL derive its expected file set dynamically from `
 
 ### Requirement: Derived CURRENT.md compass is singular, complete, and gate-aligned
 
-`CURRENT.md` SHALL carry each derived field line at most once, SHALL match the case's derived `## Question` and `posture`, and its `- Gate:` line SHALL match the exact gate set returned by `phaseGates(run_type, target)` with no duplicate gate list in navigation.
+`CURRENT.md` SHALL carry each derived field line once and SHALL match the case's
+derived question, posture, phase, status, language, iteration, schema, active
+decision and active candidate. Its `- Gate:` line SHALL equal the exact gate set
+`phaseGates(run_type, target)` derives for the case's phase (or the documented
+decision-step text), so a weakened or edited line fails `structure`.
 
 #### Scenario: Repeated field, forged posture/question, or drifted Gate line fails structure
 
-- **WHEN** `CURRENT.md` duplicates `- phase:`, alters `posture` or `## Question`, or disagrees with `phaseGates`
+- **WHEN** `CURRENT.md` repeats a derived field, forges its posture or question,
+  or its `- Gate:` line disagrees with `phaseGates`
 - **THEN** `bsim check --gate structure` fails naming the drift
+
+#### Scenario: A weakened Gate line
+
+- **WHEN** a reviewed-phase `CURRENT.md` advertises only `structure` instead of
+  the derived set, or deletes the `- Gate:` line
+- **THEN** `bsim check --gate structure` fails naming the drift, and a correct
+  line passes

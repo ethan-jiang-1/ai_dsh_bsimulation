@@ -98,7 +98,9 @@ or the documented payload, nothing in between.**
   `BUG-649-session-enter-reset-noop-200`,
   `BUG-650-intake-response-carries-markdown`,
   `BUG-651-workspace-run-404-linked-single-run`,
-  `BUG-652-relative-run-path-served`
+  `BUG-652-relative-run-path-served`,
+  `BUG-653-bsim-status-missing-run-raw-enoent`,
+  `BUG-654-run-playbook-check-gate-slash`
 - why_this_many: one contract family — "a route response is a coded refusal or
   the documented payload" — applied to one owner file set; splitting it would
   land the same helper/refusal vocabulary ten times.
