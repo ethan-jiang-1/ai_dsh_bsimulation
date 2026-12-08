@@ -34,9 +34,9 @@ type: Task
 
 ## 当前情况
 
-- **截至 `2026-12-08 13:35` 实时进度（Phase 4A 完成并归档；Phase 4B 已探明范围与阻塞，尚未落地）**：
+- **截至 `2026-12-08 16:15` 实时进度（Phase 4A 完成并归档；Phase 4B 已落地 wave 1–2，10/193 文件已迁）**：
   - **Phase 4A（`ts-04a-checks-and-contract-vitest-convergence`）**：已完成并归档于 `fb951e05`。`checks/` 65 `.ts`、`tests/checks/`(78) + `tests/contracts/`(57) + `tests/lib/host/`(10) 迁 Vitest 4 `.ts`；`pnpm test:coverage` 全绿（host 104 / client 43 文件）、61/61 变异体击杀、独立审计 PASS、`vendor/dsh` 与 `packages/bizsim-pack` 零改动、各基线零放松。
-  - **Phase 4B（`ts-04b-tools-probes-and-legacy-tests-closure`，未开始）**：尚余 `tools/` 24、`probes/` 28、`snapshots/` 1 与 `tests/` 其余 116 套件 `.mjs`（连 helpers 20 与 fixture 1，共 193 份）；两项临时 `.mjs` 例外待 4B 清零。
+  - **Phase 4B（`ts-04b-tools-probes-and-legacy-tests-closure`，进行中；wave 1 @ `d58bbd0a`、wave 2 @ `09dd819e`）**：`tools/build/client.ts`、`tools/evidence/{project-session,surface}.ts` 与 `tools/release/` 7 个模块已迁严格 `.ts`（10 个），共享 `tools/lib/{cli-flags,json,errors}.ts`；`typecheck` / `lint` / `dup` / `verify:fast --strict-warnings`（27 gates）与 `tests/checks`（78 files / 652 cases）、release 子域（14 files / 73 cases）全绿。尚余 `tools/` 14（backlog 5、openspec 5、dev 4）、`probes/` 28、`snapshots/` 1 与 `tests/` 140 个 `.mjs`（含 helpers 20、fixture 1），合计 183 份；两项临时 `.mjs` 例外待 4B 收尾清零。
   - **一次全量改名试做的结论（已回滚，工作区停在 `fb951e05` 全绿）**：193 份一次性 `.mjs` → `.ts` 后 `tsc -p tsconfig.scripts.json` 报 **3967 错 / 182 文件**（`TS7006` 隐式 any 参数占 1481）。教训：**不要一次性全量改名**——`typecheck` 是提交门禁，全量改名会让工作区在全部类型化完成前无法提交。应按下述波次逐波改名并当波提交。
   - **已探明的三个坑（下次开工直接避开）**：
     1. **helpers 是关键路径**：`tests/helpers/` 在 4A 是带 JSDoc 类型的 `.mjs`；改成 `.ts` 后 JSDoc 不再参与类型检查，helper 全部退化为隐式 any，并级联污染 `tests/contracts/`(384 错) 与 `tests/lib/`。**先类型化 helpers，可一次消掉大片下游错误。** 另注意 helper 里的 `test.after(...)` 是 `node:test` API，Vitest 无此方法，必须改走 `afterAll` / 进程退出清理。
