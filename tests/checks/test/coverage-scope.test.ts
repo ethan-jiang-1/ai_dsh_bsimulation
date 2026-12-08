@@ -119,6 +119,37 @@ test('mergeLcovTexts union-merges duplicate SF entries and normalizes absolute p
   })
 })
 
+test('mergeLcovTexts does not double the denominator when runtimes number branches differently', () => {
+  const nodeLcov = [
+    'SF:packages/bizsim-pack/src/lib/x.ts',
+    'FN:1,alpha',
+    'FNDA:1,alpha',
+    'BRDA:3,0,0,1',
+    'BRDA:3,0,1,0',
+    'DA:1,1',
+    'end_of_record',
+  ].join('\n')
+  // Same two source branches, but a different block numbering and anonymous function name.
+  const vitestLcov = [
+    'SF:packages/bizsim-pack/src/lib/x.ts',
+    'FN:1,(anonymous_0)',
+    'FNDA:0,(anonymous_0)',
+    'BRDA:3,5,0,0',
+    'BRDA:3,5,1,0',
+    'DA:1,2',
+    'end_of_record',
+  ].join('\n')
+  const merged = mergeLcovTexts('/repo', [nodeLcov, vitestLcov])
+  assert.deepEqual(lcovTotals(merged), {
+    lf: 1, lh: 1, brf: 2, brh: 1, fnf: 1, fnh: 1,
+    linePct: 100, branchPct: 50, functionPct: 100,
+  })
+  assert.match(merged, /^DA:1,3$/m, 'line hits still sum across runtimes')
+  // A branch nobody covered stays uncovered: the best-of rule never invents hits.
+  const cold = mergeLcovTexts('/repo', [nodeLcov.replace('BRDA:3,0,0,1', 'BRDA:3,0,0,0'), vitestLcov])
+  assert.equal(lcovTotals(cold).brh, 0)
+})
+
 test('the precise branch ratchets live in the baseline, not a decimal Node threshold', () => {
   // Node truncates decimal thresholds and aggregates across scopes; the gate owns 85.5 (host) and 66 (client).
   const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'checks/quality/coverage-baseline.json'), 'utf8')) as {

@@ -141,6 +141,55 @@ interface MergedLcovFile {
   branches: Map<string, number | null>
 }
 
+const sameKeys = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every(key => b.has(key))
+const hitCount = (values: Iterable<number | null>): number => [...values].filter(hits => typeof hits === 'number' && hits > 0).length
+
+/**
+ * Combine one file's per-runtime LCOV entries. Line hits always sum (line numbers
+ * are runtime-neutral). Branch and function identity is runtime-specific: when
+ * every runtime reports the same keys the hits sum; when the key sets diverge
+ * (Node's and Vitest's V8 reporters number blocks and anonymous functions
+ * differently) summing would count the same source branch twice and inflate the
+ * denominator, so the runtime with the most hits for that file is kept instead.
+ */
+function combineLcovRuntimes(perText: Array<Map<string, MergedLcovFile>>): Map<string, MergedLcovFile> {
+  const files = new Set(perText.flatMap(map => [...map.keys()]))
+  const out = new Map<string, MergedLcovFile>()
+  for (const file of files) {
+    const entries = perText.map(map => map.get(file)).filter((entry): entry is MergedLcovFile => entry !== undefined)
+    const lines = new Map<number, number>()
+    for (const entry of entries) {
+      for (const [lineNo, hits] of entry.lines) lines.set(lineNo, (lines.get(lineNo) ?? 0) + hits)
+    }
+    const fnKeySets = entries.map(entry => new Set([...entry.fnLines.keys(), ...entry.fnHits.keys()]))
+    const brKeySets = entries.map(entry => new Set(entry.branches.keys()))
+    const fnAligned = fnKeySets.every(set => sameKeys(set, fnKeySets[0] ?? set))
+    const brAligned = brKeySets.every(set => sameKeys(set, brKeySets[0] ?? set))
+    const bestFn = entries.reduce((best, entry) => (hitCount(entry.fnHits.values()) > hitCount(best.fnHits.values()) ? entry : best))
+    const bestBr = entries.reduce((best, entry) => (hitCount(entry.branches.values()) > hitCount(best.branches.values()) ? entry : best))
+    const merged: MergedLcovFile = { fnLines: new Map(), fnHits: new Map(), lines, branches: new Map() }
+    for (const entry of fnAligned ? entries : [bestFn]) {
+      for (const [name, lineNo] of entry.fnLines) {
+        const prev = merged.fnLines.get(name)
+        if (prev === undefined || lineNo < prev) merged.fnLines.set(name, lineNo)
+      }
+      for (const [name, hits] of entry.fnHits) merged.fnHits.set(name, (merged.fnHits.get(name) ?? 0) + hits)
+    }
+    for (const entry of brAligned ? entries : [bestBr]) {
+      for (const [key, hits] of entry.branches) {
+        const prev = merged.branches.get(key)
+        if (hits === null) {
+          if (prev === undefined) merged.branches.set(key, null)
+        } else {
+          merged.branches.set(key, (typeof prev === 'number' ? prev : 0) + hits)
+        }
+      }
+    }
+    out.set(file, merged)
+  }
+  return out
+}
+
 /**
  * Union-merge multiple LCOV reports keyed by normalized repo-relative `SF:` paths.
  * Sums `DA:`/`FNDA:`/`BRDA:` hit counts across runtimes instead of overwriting duplicate `SF:` entries.
@@ -153,8 +202,10 @@ export function mergeLcovTexts(
     excludePrefixes = ['packages/bizsim-pack/client/', 'packages/bizsim-pack/lib/'],
   }: { prefix?: string; excludePrefixes?: string[] } = {},
 ): string {
-  const byFile = new Map<string, MergedLcovFile>()
+  const perText: Array<Map<string, MergedLcovFile>> = []
   for (const text of texts) {
+    const byFileOfText = new Map<string, MergedLcovFile>()
+    perText.push(byFileOfText)
     let current: MergedLcovFile | null = null
     for (const raw of text.split('\n')) {
       const line = raw.trim()
@@ -165,12 +216,12 @@ export function mergeLcovTexts(
           current = null
           continue
         }
-        const existing = byFile.get(sf)
+        const existing = byFileOfText.get(sf)
         if (existing) {
           current = existing
         } else {
           current = { fnLines: new Map(), fnHits: new Map(), lines: new Map(), branches: new Map() }
-          byFile.set(sf, current)
+          byFileOfText.set(sf, current)
         }
         continue
       }
@@ -220,6 +271,7 @@ export function mergeLcovTexts(
     }
   }
 
+  const byFile = combineLcovRuntimes(perText)
   const chunks: string[] = []
   for (const file of [...byFile.keys()].sort()) {
     const entry = byFile.get(file)
