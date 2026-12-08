@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 type: Task
+review: user
+reviewed: 2026-12-08
+reviewer: human:bowhead
+review_note: human maintainer confirmed closeout: AC1-AC7 all done, ts-03b/ts-03a archived. AC7's 85.5 branch floor was true under the former dual-runner instrument; ts-04b later re-derived it to 82 with independent review (see ts-04b archive). No engineering item remains open.
 ---
 
 # Issue: [3/4 · Phase 2+3] 产品包 Host/Lib/CLI 全迁 TS、入口与克隆清零及 lib 产物撤出 Git 发布切点收口
@@ -10,10 +14,10 @@ type: Task
 
 ### 总图定位与前置依赖（4 卡序列化推进 · 第 3/4 张）
 
-本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[BizSim 现状审计](../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），负责打穿整个产品包 `packages/bizsim-pack/` 并一次性完成发布面与 `lib/` 产物切点：
+本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[BizSim 现状审计](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），负责打穿整个产品包 `packages/bizsim-pack/` 并一次性完成发布面与 `lib/` 产物切点：
 
-- **硬前置依赖**：必须等待 **Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](../_archive/issues/2026-12-07-ts-01-foundation-and-gates.md) 与 **Issue 2（2/4）** [2026-12-07-ts-02-client-tsx-and-domain-graph](../_archive/issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md)（`<pack>/src/shared/` 与 Client TSX 均已归档）之后启动。
-- **下游解锁**：本卡收口后，产品包 100% 完成对齐 `vendor/dsh`；仅剩仓内脚本与旧测试在 **Issue 4（4/4）** [2026-12-07-ts-04-scripts-and-vitest-convergence](../_archive/issues/2026-12-07-ts-04-scripts-and-vitest-convergence.md) 收尾。
+- **硬前置依赖**：必须等待 **Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](2026-12-07-ts-01-foundation-and-gates.md) 与 **Issue 2（2/4）** [2026-12-07-ts-02-client-tsx-and-domain-graph](2026-12-07-ts-02-client-tsx-and-domain-graph.md)（`<pack>/src/shared/` 与 Client TSX 均已归档）之后启动。
+- **下游解锁**：本卡收口后，产品包 100% 完成对齐 `vendor/dsh`；仅剩仓内脚本与旧测试在 **Issue 4（4/4）** [2026-12-07-ts-04-scripts-and-vitest-convergence](2026-12-07-ts-04-scripts-and-vitest-convergence.md) 收尾。
 
 ### 核心问题（Host/Lib/CLI 语言与发布切点四大缺口）
 
