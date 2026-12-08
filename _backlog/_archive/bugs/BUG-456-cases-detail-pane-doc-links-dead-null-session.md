@@ -87,6 +87,6 @@ diff --git a/packages/bizsim-pack/src/client/surfaces/cases.mjs b/packages/bizsi
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-cases-hub-and-doc-actions/`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-cases-hub-and-doc-actions/`
 - Code: `packages/bizsim-pack/src/client/surfaces/cases.mjs`, `packages/bizsim-pack/src/client/primitives.mjs`, `packages/bizsim-pack/src/client/surfaces/brief.mjs`, `packages/bizsim-pack/client/client.js`
 - Tests: `tests/contracts/cockpit-cases-client.spec.mjs`

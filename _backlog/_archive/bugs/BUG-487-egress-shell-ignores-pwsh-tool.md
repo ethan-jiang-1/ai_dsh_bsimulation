@@ -83,7 +83,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-egress-fence-containment/`
+- `openspec/changes/archive/2026-12-04-fix-egress-fence-containment/`
 - `packages/bizsim-pack/src/hitl/egress.mjs` (`shellEgressDecision`)
 - `packages/bizsim-pack/src/host/trace-log.mjs` (`SHELL_TOOLS`)
 - `tests/hitl/egress.spec.mjs`

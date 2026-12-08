@@ -74,6 +74,6 @@ for (const s of ["+10万元/月", "+50万人民币", "+6个月", "+50k/mo", "+20
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-settings-whatif-and-surfaces/`
 - `packages/bizsim-pack/src/client/surfaces/charts.mjs` (`parseEffect`)
 - `tests/contracts/cockpit-charts-whatif.spec.mjs`

@@ -67,7 +67,7 @@ review_note: backlog:prove-red BUG-453-cases-new-allows-write-into-dsh-default-w
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-route-guards-and-projections/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-route-guards-and-projections/proposal.md`
 - `packages/bizsim-pack/src/cockpit/new-case.mjs`
 - `packages/bizsim-pack/src/host/default-workspace.mjs`
 - `tests/lib/cockpit/routes-adversarial.spec.mjs`

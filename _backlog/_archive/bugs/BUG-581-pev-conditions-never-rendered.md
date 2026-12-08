@@ -91,7 +91,7 @@ index 18c8a105..4546c3e5 100644
 ## 修复关联
 
 - owner：`packages/bizsim-pack/src/client/primitives.mjs`、`packages/bizsim-pack/src/client/surfaces/{brief,process}.mjs`、`tests/contracts/cockpit-documents.spec.mjs`。
-- fix change：`openspec/changes/fix-cockpit-process-cases-and-projection-truth/`。
+- fix change：`openspec/changes/archive/2026-12-05-fix-cockpit-process-cases-and-projection-truth/`。
 
 ## 修复关联
 

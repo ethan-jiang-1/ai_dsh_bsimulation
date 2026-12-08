@@ -112,7 +112,7 @@ index 9417f88a..ff576b05 100644
 ## 修复关联
 
 - `tests/checks/eval/eval-self-check.test.mjs`：sealed-store 毒药 + 删掉公告断言
-- `openspec/changes/eval-isolation-observes-store/`：fix change（`skip_specs`，test-only）
+- `openspec/changes/archive/2026-12-01-eval-isolation-observes-store/`：fix change（`skip_specs`，test-only）
 - 被观察的实现：`probes/eval/run.mjs` 的 `process.env.DSH_HOME = isolatedHome`
   （BUG-334 已落地，本条不改它）
 - 扫过未改：`self-check reaches a verdict inside its budget`、`--list` 用例保持绿色；

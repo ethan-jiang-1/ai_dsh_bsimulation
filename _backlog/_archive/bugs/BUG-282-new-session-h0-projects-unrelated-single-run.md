@@ -105,7 +105,7 @@ index 2e16af6d..ba938372 100644
 
 ## 修复关联
 
-- `openspec/changes/session-single-run-ownership-guard/`
+- `openspec/changes/archive/2026-11-27-session-single-run-ownership-guard/`
 - `packages/bizsim-pack/src/host/workspace.mjs`（`resolveRunForSession`、`allowSingle`、owner 匹配）
 - `packages/bizsim-pack/src/cockpit/routes.mjs`（`bindRoute` 传入 `allowSingle: false`）
 - `tests/lib/host/host-workspace.spec.mjs`、`tests/lib/cockpit/cockpit.e2e.mjs`（回归测试；`runFrom` / `sessionDirectoryOf` 保持 `allowSingle: true` 兼容无会话工作区查询）

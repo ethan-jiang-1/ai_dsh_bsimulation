@@ -93,7 +93,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-skills-and-pevc-template-alignment/`
+- `openspec/changes/archive/2026-12-04-fix-skills-and-pevc-template-alignment/`
 - `packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md`
 - `packages/bizsim-pack/src/lib/ledger.mjs` (`resolveDispositionCandidate`)
 - `tests/contracts/presets.spec.mjs`

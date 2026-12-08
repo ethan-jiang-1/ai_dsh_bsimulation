@@ -99,7 +99,7 @@ console.log(await inheritCredentials(
 
 ## 修复关联
 
-- `openspec/changes/fix-host-config-and-credential-home/`
+- `openspec/changes/archive/2026-12-04-fix-host-config-and-credential-home/`
 - `packages/bizsim-pack/src/host/credentials.mjs` (`inheritCredentials`)
 - `packages/bizsim-pack/src/host/default-workspace.mjs` (`resolveHostHomeAndProfile`)
 - `packages/bizsim-pack/src/lib/setup-record.mjs` (`expandHome`)

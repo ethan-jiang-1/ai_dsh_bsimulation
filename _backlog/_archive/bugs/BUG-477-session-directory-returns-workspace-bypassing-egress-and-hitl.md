@@ -104,7 +104,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- fix change: `openspec/changes/fix-host-session-directory-and-receipts/proposal.md`
+- fix change: `openspec/changes/archive/2026-12-04-fix-host-session-directory-and-receipts/proposal.md`
 - `packages/bizsim-pack/src/index.js`
 - `tests/lib/host/host-directory.spec.mjs`
 - 扫过同类位置：`packages/bizsim-pack/src/host/workspace.mjs` (`resolveRunForSession` 已正确校验 `isRunDir`)。

@@ -62,6 +62,6 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs export <runDir> --out /tmp/out.ta
 
 ## 修复关联
 
-- `openspec/changes/fix-case-tar-long-cjk-paths/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-case-tar-long-cjk-paths/proposal.md`
 - `packages/bizsim-pack/src/lib/case-tar.mjs`
 - `tests/lib/case/case-tar.spec.mjs`

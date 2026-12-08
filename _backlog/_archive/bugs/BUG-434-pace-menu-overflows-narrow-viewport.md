@@ -110,5 +110,5 @@ review_note: backlog:prove-red BUG RED then GREEN; archived in 2026-12-04-fix-co
 
 - 代码: `packages/bizsim-pack/src/client/surfaces/settings.mjs`, `packages/bizsim-pack/src/client/shell.mjs`
 - 回归测试: `tests/contracts/cockpit-settings-client.spec.mjs`, `tests/contracts/cockpit-shell.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
 - 同类位置检查: `bsim-header-popover` 已使用 `right: 0`；`.bsim-pace-menu` 同时增加 `max-width: calc(100vw - 16px)` 与动态 `.bsim-pace-menu--end` 右对齐翻转。

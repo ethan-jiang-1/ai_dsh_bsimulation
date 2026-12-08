@@ -73,7 +73,7 @@ diff --git a/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs b/packages
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-cases-hub-and-doc-actions/`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-cases-hub-and-doc-actions/`
 - Code: `packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`, `packages/bizsim-pack/client/client.js`
 - Tests: `tests/contracts/cockpit-expert-onboarding.spec.mjs`
 - Adjacent boundary checked: `packages/bizsim-pack/src/cockpit/cases.mjs` (`!startsWith('.') && !startsWith('_')`)

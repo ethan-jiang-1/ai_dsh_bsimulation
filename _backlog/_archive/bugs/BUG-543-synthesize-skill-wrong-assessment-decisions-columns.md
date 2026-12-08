@@ -87,6 +87,6 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 修复关联
 
-- Change: `openspec/changes/fix-skill-and-template-gate-schema`
+- Change: `openspec/changes/archive/2026-12-05-fix-skill-and-template-gate-schema`
 - Implementation: `packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md`
 - Regression: `tests/contracts/presets.spec.mjs`

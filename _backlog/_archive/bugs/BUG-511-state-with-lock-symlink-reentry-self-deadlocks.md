@@ -95,7 +95,7 @@ try {
 
 ## 修复关联
 
-- `openspec/changes/fix-state-lock-canonical-reentry/`
+- `openspec/changes/archive/2026-12-04-fix-state-lock-canonical-reentry/`
 - `packages/bizsim-pack/src/lib/state.mjs` (`withLock`)
 - `packages/bizsim-pack/src/lib/paths.mjs` (`canonicalPath`)
 - `tests/lib/run/lock-internals.spec.mjs`

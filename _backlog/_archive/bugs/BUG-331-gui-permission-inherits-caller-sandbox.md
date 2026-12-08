@@ -291,7 +291,7 @@ diff --git a/tools/dev/gui.sh b/tools/dev/gui.sh
   记录值优先/没有字段不猜）
 - `tests/checks/dev/fresh-start.test.mjs`：真实 start 之后断言 state 里写下了
   `GUI_PERMISSION_EFFECTIVE`
-- `openspec/changes/gui-permission-effective/`：fix change（`skip_specs`，tooling-only）
+- `openspec/changes/archive/2026-12-01-gui-permission-effective/`：fix change（`skip_specs`，tooling-only）
 - `docs/engineering/dev-environment.md`：`permissionEffective` 与"请求 vs 实际断面"
 - `_backlog/issues/2026-12-01-danger-full-access-inherits-caller-profile.md`：宿主侧缺口
 - 扫过未改：vendor 的 `danger-full-access` 语义、四种 mode 的校验、`--check` 的既有行

@@ -96,6 +96,6 @@ node -e "import('./packages/bizsim-pack/src/cockpit/projection.mjs').then(m=>con
 
 ## 修复关联
 
-- fix change: `openspec/changes/projection-decision-authority`
+- fix change: `openspec/changes/archive/2026-12-02-projection-decision-authority`
 - 落地: `packages/bizsim-pack/src/cockpit/projection.mjs`（`pendingHitl` 的终态由 writer 谓词给出）、`refusal()`（exhausted 先于 resume 文案）
 - 扫过的同类位置: `refusal()` 的 blocked 早退分支此前遮蔽了 retry-cap 文案，同一 change 内一并修好（`cockpit.e2e.mjs` 的 retry-exhausted 用例由红转绿）

@@ -108,7 +108,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-case-import-calc-cli-and-patch/`
+- `openspec/changes/archive/2026-12-04-fix-case-import-calc-cli-and-patch/`
 - `packages/bizsim-pack/src/lib/case-export.mjs` (`importCase`)
 - `packages/bizsim-pack/src/lib/state.mjs` (`validateState`)
 - `tests/lib/case/case-export.spec.mjs`

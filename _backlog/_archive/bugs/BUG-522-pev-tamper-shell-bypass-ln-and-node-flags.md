@@ -117,6 +117,6 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-run-protocol-and-gate-enforcement/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-run-protocol-and-gate-enforcement/proposal.md`
 - `packages/bizsim-pack/src/lib/gates/pev.mjs` (`SHELL_MUTATE`, `mutatingValidateToolCall`, `checkLeadValidateTampering`)
 - `tests/lib/gates/pev-contract.e2e.mjs`

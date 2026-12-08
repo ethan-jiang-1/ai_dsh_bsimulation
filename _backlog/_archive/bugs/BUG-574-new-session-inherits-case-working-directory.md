@@ -89,7 +89,7 @@ review_note: backlog:prove-red BUG-574 RED then GREEN
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-case-session-liveness-and-viewer-isolation`
 - Primary owners: `packages/bizsim-pack/src/host/workspace.mjs` (`enterSession` `mode: 'reset'`), `packages/bizsim-pack/src/client/viewer-tabs.mjs` (`currentTabViewer`, `isSelfViewer`), `packages/bizsim-pack/src/client/surfaces/actions.mjs` (`resolveTargetWorkspace`, `resetLandedSessionIfNeeded`, `wrapUiWorkspace`), `packages/bizsim-pack/src/client/registration.mjs` (`startNewLeadSimulation`), `packages/bizsim-pack/client/client.js`
 - Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-574: new session from a case viewer starts on the project workspace, not the case run`) + `tests/lib/host/host-workspace.spec.mjs` (`enterSession mode=reset`)
 - Preserved adjacent guards: `BUG-563` external `retainedBy.mainView > 0` / cross-tab viewers, `BUG-557` proxy cleanup & whole-client single-retire invariant

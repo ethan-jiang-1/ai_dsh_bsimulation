@@ -102,7 +102,7 @@ recordPresentEvent({
 
 ## 修复关联
 
-- fix change: `openspec/changes/fix-host-session-directory-and-receipts/proposal.md`
+- fix change: `openspec/changes/archive/2026-12-04-fix-host-session-directory-and-receipts/proposal.md`
 - `packages/bizsim-pack/src/host/receipts.mjs`
 - `tests/lib/host/host-receipt.spec.mjs`
 - 扫过同类位置：`installPresentReceipts` 外层已包 `try/catch` 降级日志。

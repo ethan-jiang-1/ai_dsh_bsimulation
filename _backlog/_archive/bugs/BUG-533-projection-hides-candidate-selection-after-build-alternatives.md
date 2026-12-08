@@ -113,6 +113,6 @@ fs.rmSync(d, { recursive: true, force: true });
 
 ## 修复关联
 
-- Change: `openspec/changes/fix-cockpit-projection-and-route-parity`
+- Change: `openspec/changes/archive/2026-12-05-fix-cockpit-projection-and-route-parity`
 - Implementation: `packages/bizsim-pack/src/cockpit/projection.mjs` (`pendingHitl`), `probes/e2e/consistency.mjs` (`oracleProblems`)
 - Regression: `tests/lib/cockpit/consistency-oracle.spec.mjs`

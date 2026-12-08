@@ -175,7 +175,7 @@ console.log(res);
 
 ## 修复关联
 
-- `openspec/changes/fix-brief-validation-and-render-safety/`
+- `openspec/changes/archive/2026-12-04-fix-brief-validation-and-render-safety/`
 - `packages/bizsim-pack/src/lib/brief-core.mjs` (`validateChange`, `validateAgainst`, `validateProvenance`, `validateBrief`)
 - `packages/bizsim-pack/src/lib/brief-readiness.mjs` (`readiness`, `briefStatus`)
 - `packages/bizsim-pack/src/lib/brief-render.mjs` (`writeBrief`)

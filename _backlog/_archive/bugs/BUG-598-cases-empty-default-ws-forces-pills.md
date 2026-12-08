@@ -122,7 +122,7 @@ index 76d636f9..29810ca1 100644
 
 ## 修复关联
 
-- Fix change: `openspec/changes/fix-cases-empty-default-workspace-noise`
+- Fix change: `openspec/changes/archive/2026-12-06-fix-cases-empty-default-workspace-noise`
 - `packages/bizsim-pack/src/client/cases.mjs`
 - `packages/bizsim-pack/src/client/surfaces/cases.mjs`
 - `packages/bizsim-pack/src/cockpit/cases.mjs`

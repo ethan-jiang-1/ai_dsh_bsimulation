@@ -103,6 +103,6 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-hitl-answer-integrity/`
+- `openspec/changes/archive/2026-12-04-fix-hitl-answer-integrity/`
 - `packages/bizsim-pack/src/hitl/answers.mjs` (`readOperatorAnswerBatch`)
 - `tests/hitl/hitl.spec.mjs`

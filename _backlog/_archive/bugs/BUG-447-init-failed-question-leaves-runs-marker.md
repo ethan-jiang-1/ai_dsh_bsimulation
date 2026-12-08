@@ -67,7 +67,7 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs init \
 
 ## 修复关联
 
-- `openspec/changes/fix-init-atomicity-before-runs-marker/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-init-atomicity-before-runs-marker/proposal.md`
 - `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`
 - `packages/bizsim-pack/src/lib/init.mjs`
 - `tests/cli/init-workspace.e2e.mjs`

@@ -86,6 +86,6 @@ review_note: backlog:prove-red BUG-588-h1-card-lists-unrecordable-options RED th
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-hitl-visibility-and-option-binding`
 - Primary owners: `packages/bizsim-pack/src/client/helpers.mjs` (`askWithRecorded`, `allowedHitlOptions`), `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `packages/bizsim-pack/client/client.js`
 - Permanent regression: `tests/contracts/cockpit-documents.spec.mjs` (`a pending review_route only renders recordable protocol options`)

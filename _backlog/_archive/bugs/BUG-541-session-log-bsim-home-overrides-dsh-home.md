@@ -122,7 +122,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-host-session-isolation-and-home-priority/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-host-session-isolation-and-home-priority/proposal.md`
 - `packages/bizsim-pack/src/lib/session-log.mjs` (`configuredHome`)
 - `packages/bizsim-pack/src/lib/gates/pev.mjs` (`checkValidatorEvidence`)
 - `packages/bizsim-pack/src/lib/paths.mjs` (`dshHome`)

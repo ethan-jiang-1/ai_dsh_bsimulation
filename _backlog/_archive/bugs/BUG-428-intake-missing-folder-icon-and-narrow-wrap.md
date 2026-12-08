@@ -85,7 +85,7 @@ P2 视觉与图标名检查面：原单元测试未校验 `dshIcon` 参数名是
 
 ## 修复关联
 
-- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`
 - `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`
 - `packages/bizsim-pack/src/client/shell.mjs`

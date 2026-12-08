@@ -88,5 +88,5 @@ review_note: backlog:prove-red BUG RED then GREEN; archived in 2026-12-04-fix-co
 
 - 代码: `packages/bizsim-pack/src/client/shell.mjs`, `packages/bizsim-pack/client/client.js`
 - 回归测试: `tests/contracts/cockpit-shell.spec.mjs`, `tests/contracts/cockpit-surface.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
 - 同类位置检查: DSH `vendor/dsh` 只读，`[data-composer-card]` 全部规则经 `SURFACE_CSS` 注入，窄视口 `dom-replay` 已跑通。

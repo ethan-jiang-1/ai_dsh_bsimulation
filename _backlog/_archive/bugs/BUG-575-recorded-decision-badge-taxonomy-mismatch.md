@@ -80,7 +80,7 @@ review_note: backlog:prove-red BUG-575-recorded-decision-badge-taxonomy-mismatch
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-hitl-visibility-and-option-binding`
 - Primary owners: `packages/bizsim-pack/src/client/helpers.mjs` (`askOptions` `unmatchedRecorded`), `packages/bizsim-pack/src/client/primitives.mjs` (`AskOptions`), `packages/bizsim-pack/client/client.js`
 - Permanent regression: `tests/contracts/cockpit-client.spec.mjs` (`recorded candidate_disposition renders as a recorded row instead of vanishing`)
 - Preserved: `BUG-565` in-row recorded tagging when `recorded.option` matches an ask option

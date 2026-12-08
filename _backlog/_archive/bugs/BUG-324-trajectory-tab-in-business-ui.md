@@ -135,5 +135,5 @@ index a51c2ece..f86a160b 100644
 ## 修复关联
 
 - fix: `pack-hides-tab-chrome`
-- 系统路径: `packages/bizsim-pack/cordis.patch.yml`（chrome 隐藏块新增 `ui-trajectory` 行 + 注释补全类枚举）；恢复的契约 `openspec/changes/pack-hides-tab-chrome/specs/platform/deployment/spec.md`（ADDED "The pack bundle patch hides host-only tab chrome"，owner = 包层）
+- 系统路径: `packages/bizsim-pack/cordis.patch.yml`（chrome 隐藏块新增 `ui-trajectory` 行 + 注释补全类枚举）；恢复的契约 `openspec/changes/archive/2026-11-30-pack-hides-tab-chrome/specs/platform/deployment/spec.md`（ADDED "The pack bundle patch hides host-only tab chrome"，owner = 包层）
 - 同类扫过: 组合结果里全部 `ui-*`/`entry-*` 行扫过——其余 host 行均为功能面（设置、附件、问答、审批等），不属于 tab chrome 类；`uninstall.mjs` 的 `legacyRows` 已按 0.3.x 原文幂等删除该行（既有测试覆盖，不动）；dev profile（`runtime/harness-home`）属本地运行态，随下一次 pack 安装/组合自动获得该行，不逐 profile 手补（那正是被废止的 per-entry 义务）。

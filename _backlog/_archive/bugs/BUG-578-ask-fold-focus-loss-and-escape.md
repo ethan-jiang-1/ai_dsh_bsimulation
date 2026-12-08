@@ -127,4 +127,4 @@ index 7c20881f..7601899f 100644
 ## 修复关联
 
 - owner：`packages/bizsim-pack/src/client/primitives.mjs`、`packages/bizsim-pack/src/client/dsh-primitives.mjs`、`tests/contracts/cockpit-client.spec.mjs`。
-- fix change：`openspec/changes/fix-cockpit-narrow-layout-and-keyboard-focus/`。
+- fix change：`openspec/changes/archive/2026-12-05-fix-cockpit-narrow-layout-and-keyboard-focus/`。

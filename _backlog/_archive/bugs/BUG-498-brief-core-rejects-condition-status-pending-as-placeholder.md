@@ -95,6 +95,6 @@ console.log(res.errors.filter((e) => e.includes("pending")));
 
 ## 修复关联
 
-- `openspec/changes/fix-brief-validation-and-render-safety/`
+- `openspec/changes/archive/2026-12-04-fix-brief-validation-and-render-safety/`
 - `packages/bizsim-pack/src/lib/brief-core.mjs` (`validatePlaceholders`)
 - `tests/lib/gates/brief.e2e.mjs`

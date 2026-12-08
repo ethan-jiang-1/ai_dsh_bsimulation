@@ -78,7 +78,7 @@ review_note: backlog:prove-red BUG-426-quickstart-excel-attachment-blind RED the
 
 ## 修复关联
 
-- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`
 - `packages/bizsim-pack/src/client/registration.mjs`
 - `tests/contracts/cockpit-intake-concierge.spec.mjs`

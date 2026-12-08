@@ -175,6 +175,6 @@ try {
 
 ## 修复关联
 
-- `openspec/changes/fix-publish-migrated-reconciliation/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-publish-migrated-reconciliation/proposal.md`
 - `packages/bizsim-pack/src/lib/publish.mjs` (`presentedFinal`, `isPresentedFinal`)
 - `tests/lib/delivery/publish.spec.mjs`

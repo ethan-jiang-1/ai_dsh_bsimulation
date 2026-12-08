@@ -91,7 +91,7 @@ console.log("EUR/year both:", validateMetricUnits("calc.runway.v1", { cash: "EUR
 
 ## 修复关联
 
-- `openspec/changes/fix-case-import-calc-cli-and-patch/`
+- `openspec/changes/archive/2026-12-04-fix-case-import-calc-cli-and-patch/`
 - `packages/bizsim-pack/src/lib/calc.mjs` (`SCALE_PATTERNS`, `validateMetricUnits`)
 - `tests/lib/method/calc.spec.mjs`
 - `tests/helpers/bundle/basis.mjs`

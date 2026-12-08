@@ -69,6 +69,6 @@ import { extractPdfText } from "./packages/bizsim-pack/src/lib/ingest-pdf.mjs";
 
 ## 修复关联
 
-- `openspec/changes/fix-pdf-extraction-fidelity/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-pdf-extraction-fidelity/proposal.md`
 - `packages/bizsim-pack/src/lib/ingest-pdf.mjs`
 - `tests/lib/run/ingest.spec.mjs`

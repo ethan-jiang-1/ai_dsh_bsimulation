@@ -95,6 +95,6 @@ node --test --test-name-pattern="authenticated write route" tests/lib/cockpit/ro
 
 ## 修复关联
 
-- fix change: `openspec/changes/cockpit-route-authorization`
+- fix change: `openspec/changes/archive/2026-12-03-cockpit-route-authorization`
 - 落地: `packages/bizsim-pack/src/cockpit/routes.mjs`（`callerRefusal` + `observeRouteErrors` 的 write 分支，8 条路由共用）、`docs/architecture/cockpit.md`（8 条路由与写侧规则）
 - 扫过的同类位置: 读路由保持文档化的本地行为（根集合归既有 issue）；10 个 fake-ctx 测试夹具补上 accepting `connection`，对抗套件补上 refusing 与 missing 两种

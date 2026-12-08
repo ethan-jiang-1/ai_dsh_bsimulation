@@ -175,7 +175,7 @@ index 8d37e3b7..804e6852 100644
 
 ## 修复关联
 
-- Fix change: `openspec/changes/fix-directory-picker-timeout-classification`
+- Fix change: `openspec/changes/archive/2026-12-05-fix-directory-picker-timeout-classification`
 - 共享超时预算与错误分类：`packages/bizsim-pack/src/client/async-guard.mjs`
 - 选择器动作与错误分类：`packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`
 - Cases 空态选择器超时与不可用映射：`packages/bizsim-pack/src/client/surfaces/cases.mjs`

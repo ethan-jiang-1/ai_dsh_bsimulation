@@ -138,7 +138,7 @@ index 805f45a9..91c20789 100644
 
 <!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
      同时点名 fix change，以及扫过或有意留下的同类位置。 -->
-- OpenSpec fix change: `openspec/changes/fix-pev-tamper-redirect-false-positive`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-pev-tamper-redirect-false-positive`
 - Repair target: `packages/bizsim-pack/src/lib/gates/pev.mjs` (`SHELL_REDIRECT_VALIDATE`, `shellCommandText`, `mutatingValidateToolCall`)
 - Permanent regression: `tests/lib/gates/gates.spec.mjs` (`BUG-586: a read-only cat/sed with 2>/dev/null mentioning VALIDATE.md is not tampering`)
 - Audited sibling: `packages/bizsim-pack/src/host/trace-log.mjs` (`SHELL_REDIRECT_PROTECTED_RE` already ignores `/dev/null` and `>&` redirects; left untouched)

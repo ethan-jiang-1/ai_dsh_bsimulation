@@ -199,5 +199,5 @@ for (const d of extractWhatIfDrivers(studio)) {
 
 - 代码: `packages/bizsim-pack/src/client/what-if-calc.mjs` (`driverBounds` 对齐 `base ± k * step`), `packages/bizsim-pack/client/client.js`
 - 回归测试: `tests/contracts/cockpit-charts-whatif.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-studio-whatif-and-tornado-math/` (commit `3d135c58`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-studio-whatif-and-tornado-math/` (commit `3d135c58`)
 - 同类位置检查: 客户端仅 `WhatIfLab` 渲染 `<input type="range">` 滑块。

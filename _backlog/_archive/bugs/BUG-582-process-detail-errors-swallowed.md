@@ -113,7 +113,7 @@ index 55712881..004a367f 100644
 ## 修复关联
 
 - owner：`packages/bizsim-pack/src/client/surfaces/process.mjs`、`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`、`tests/contracts/cockpit-documents.spec.mjs`。
-- fix change：`openspec/changes/fix-cockpit-process-cases-and-projection-truth/`。
+- fix change：`openspec/changes/archive/2026-12-05-fix-cockpit-process-cases-and-projection-truth/`。
 
 <!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
      同时点名 fix change，以及扫过或有意留下的同类位置。 -->

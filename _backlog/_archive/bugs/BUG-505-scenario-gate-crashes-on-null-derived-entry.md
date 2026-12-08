@@ -98,7 +98,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-artifact-grammar-and-gate-fail-closed/`
+- `openspec/changes/archive/2026-12-04-fix-artifact-grammar-and-gate-fail-closed/`
 - `packages/bizsim-pack/src/lib/gates/scenario.mjs` (`checkDerivedV6`)
 - `packages/bizsim-pack/src/lib/value.mjs` (`isRecord`)
 - `tests/lib/gates/scenario.spec.mjs`

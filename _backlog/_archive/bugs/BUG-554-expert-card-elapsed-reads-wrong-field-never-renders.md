@@ -75,7 +75,7 @@ review_note: backlog:prove-red BUG-554-expert-card-elapsed-reads-wrong-field-nev
 
 ## 修复关联
 
-- `openspec/changes/fix-expert-room-host-contracts/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-expert-room-host-contracts/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/tool-views.mjs`
 - `packages/bizsim-pack/client/client.js`
 - `tests/contracts/cockpit-expert-onboarding.spec.mjs`

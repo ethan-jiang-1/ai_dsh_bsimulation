@@ -84,6 +84,6 @@ review_note: backlog:prove-red BUG-589-decision-studio-missing-hitl-cue RED then
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-hitl-visibility-and-option-binding`
 - Primary owners: `packages/bizsim-pack/src/client/surfaces/decision-studio.mjs` (`decisionDocument`), `packages/bizsim-pack/src/client/helpers.mjs` (`nextStepLabel`), `packages/bizsim-pack/client/client.js`
 - Permanent regression: `tests/contracts/cockpit-documents.spec.mjs` (`the Decision view and the Brief render the same pending HITL cue`)

@@ -309,7 +309,7 @@ index abf9baf9..56c2447e 100644
 
 ## 修复关联
 
-- Fix change: `openspec/changes/fix-readonly-viewer-surface-isolation`
+- Fix change: `openspec/changes/archive/2026-12-06-fix-readonly-viewer-surface-isolation`
 - 单一守卫：`packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`（`canShowBlankIntake` + `ImportFolderEntry`）
 - 同族扫面：`packages/bizsim-pack/src/client/surfaces/quickstart.mjs`（`QuickstartDock` + `HeroOptionsEntry`）
 - `packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs`（`isViewSession` + `subscribeViewSessions`）

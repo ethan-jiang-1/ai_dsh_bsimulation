@@ -124,7 +124,7 @@ review_note: backlog:prove-red BUG-458 RED then GREEN; 282/282 host/cockpit test
 
 ## 修复关联
 
-- `openspec/changes/fix-host-session-binding-and-receipts/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-host-session-binding-and-receipts/proposal.md`
 - `packages/bizsim-pack/src/host/workspace.mjs`
 - `packages/bizsim-pack/src/cockpit/routes.mjs`
 - `tests/lib/host/host-workspace.spec.mjs`

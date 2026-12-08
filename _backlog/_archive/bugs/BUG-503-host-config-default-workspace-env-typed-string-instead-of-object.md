@@ -86,7 +86,7 @@ console.log("object env:", Config["~standard"].validate({ defaultWorkspace: { en
 
 ## 修复关联
 
-- `openspec/changes/fix-host-config-and-credential-home/`
+- `openspec/changes/archive/2026-12-04-fix-host-config-and-credential-home/`
 - `packages/bizsim-pack/src/index.js` (`Config['~standard'].validate`)
 - `packages/bizsim-pack/src/host/default-workspace.mjs` (`installDefaultWorkspaceBootstrap`)
 - `tests/contracts/host-exports.spec.mjs` (`Config rejects string defaultWorkspace.env ...`)

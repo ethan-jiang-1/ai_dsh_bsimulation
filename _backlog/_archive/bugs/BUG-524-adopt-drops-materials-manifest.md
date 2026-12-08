@@ -145,7 +145,7 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-case-io-containment-and-transfer/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-case-io-containment-and-transfer/proposal.md`
 - `packages/bizsim-pack/src/lib/case-adopt.mjs` (`copyCaseInto`)
 - `packages/bizsim-pack/src/lib/case-ops.mjs` (`countRegularTree`, `copyCaseFiltered`)
 - `tests/lib/case/adopt.spec.mjs`

@@ -111,7 +111,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-artifact-grammar-and-gate-fail-closed/`
+- `openspec/changes/archive/2026-12-04-fix-artifact-grammar-and-gate-fail-closed/`
 - `packages/bizsim-pack/src/lib/gates/structure.mjs` (`compassErrors`, `compassValue`)
 - `packages/bizsim-pack/src/lib/document.mjs` (`normalizeLines`)
 - `tests/lib/gates/artifact-gates.spec.mjs`

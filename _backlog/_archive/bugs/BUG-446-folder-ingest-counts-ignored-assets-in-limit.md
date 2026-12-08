@@ -73,6 +73,6 @@ review_note: backlog:prove-red BUG-446-folder-ingest-counts-ignored-assets-in-li
 
 ## 修复关联
 
-- `openspec/changes/fix-ooxml-and-folder-ingest-fidelity/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-ooxml-and-folder-ingest-fidelity/proposal.md`
 - `packages/bizsim-pack/src/lib/ingest.mjs`
 - `tests/lib/run/ingest.spec.mjs`

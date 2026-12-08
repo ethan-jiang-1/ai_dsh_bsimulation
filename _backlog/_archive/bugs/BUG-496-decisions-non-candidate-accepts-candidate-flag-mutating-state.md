@@ -82,6 +82,6 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-decisions-phase-and-comparison-set/`
+- `openspec/changes/archive/2026-12-04-fix-decisions-phase-and-comparison-set/`
 - `packages/bizsim-pack/src/lib/ledger.mjs` (`appendDecision`)
 - `tests/lib/run/comparison-set.e2e.mjs`

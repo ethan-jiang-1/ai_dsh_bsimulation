@@ -113,7 +113,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-brief-validation-and-render-safety/`
+- `openspec/changes/archive/2026-12-04-fix-brief-validation-and-render-safety/`
 - `packages/bizsim-pack/src/lib/brief-core.mjs` (`checkScalarLines`)
 - `packages/bizsim-pack/src/lib/brief-render.mjs` (`writeBrief`)
 - `tests/lib/gates/brief.e2e.mjs`

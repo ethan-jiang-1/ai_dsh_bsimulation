@@ -89,7 +89,7 @@ try {
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-settings-whatif-and-surfaces/`
 - `packages/bizsim-pack/src/client/surfaces/brief.mjs` (`Brief`)
 - `packages/bizsim-pack/src/client/surfaces/decision-studio.mjs` (`DecisionView`)
 - `tests/contracts/cockpit-client.spec.mjs`

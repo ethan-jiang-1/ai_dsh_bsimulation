@@ -86,6 +86,6 @@ try {
 
 ## 修复关联
 
-- `openspec/changes/fix-run-protocol-and-gate-enforcement/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-run-protocol-and-gate-enforcement/proposal.md`
 - `packages/bizsim-pack/src/lib/ledger.mjs` (`cell`)
 - `tests/lib/gates/artifact-gates.spec.mjs`

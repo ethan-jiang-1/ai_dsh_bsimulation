@@ -78,7 +78,7 @@ review_note: backlog:prove-red BUG-431 RED then GREEN; archived with fix-intake-
 
 ## 修复关联
 
-- `openspec/changes/fix-intake-ingest-format-fidelity/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-intake-ingest-format-fidelity/proposal.md`
 - `packages/bizsim-pack/src/lib/ingest-ooxml.mjs`
 - `packages/bizsim-pack/src/lib/ingest.mjs`
 - `tests/lib/run/ingest.spec.mjs`

@@ -88,6 +88,6 @@ console.log("Verified via headless Chromium DOM: before={1400 EUR, 14 months}, a
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-settings-whatif-and-surfaces/`
 - `packages/bizsim-pack/src/client/surfaces/decision-studio.mjs` (`WhatIfLab`, `decisionDocument`)
 - `tests/contracts/cockpit-studio.spec.mjs`

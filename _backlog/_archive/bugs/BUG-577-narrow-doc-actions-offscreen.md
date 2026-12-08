@@ -72,4 +72,4 @@ diff --git b/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs a/packages
 ## 修复关联
 
 - owner：`packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`、`packages/bizsim-pack/src/client/studio-styles.mjs`、`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`、`probes/e2e/dom-replay.mjs`、`tests/contracts/cockpit-client.spec.mjs`、`tests/checks/e2e/dom-replay-geometry.test.mjs`。
-- fix change：`openspec/changes/fix-cockpit-narrow-layout-and-keyboard-focus/`。
+- fix change：`openspec/changes/archive/2026-12-05-fix-cockpit-narrow-layout-and-keyboard-focus/`。

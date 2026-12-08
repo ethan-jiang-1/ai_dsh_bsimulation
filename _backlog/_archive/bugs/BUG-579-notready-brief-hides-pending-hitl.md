@@ -81,6 +81,6 @@ review_note: backlog:prove-red BUG-579-notready-brief-hides-pending-hitl RED the
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-hitl-visibility-and-option-binding`
 - Primary owners: `packages/bizsim-pack/src/client/surfaces/brief.mjs` (`briefNotReady`), `packages/bizsim-pack/src/client/primitives.mjs` (`AskOptions` safe `useState` fallback), `packages/bizsim-pack/src/client/helpers.mjs` (`nextStepLabel`), `packages/bizsim-pack/client/client.js`
 - Permanent regression: `tests/contracts/cockpit-documents.spec.mjs` (`not-ready brief with a pending frame_run HITL names the decision and its options`)

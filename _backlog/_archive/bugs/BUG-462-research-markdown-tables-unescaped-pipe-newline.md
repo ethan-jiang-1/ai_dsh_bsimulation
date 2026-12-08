@@ -107,5 +107,5 @@ import { parseDocument } from "./packages/bizsim-pack/src/lib/document.mjs";
 
 - 代码: `packages/bizsim-pack/src/lib/research.mjs` (`escapeMdCell` + `tableRow` 统一应用于 `writePlan`、`writeResults`、`sourceRow`)
 - 回归测试: `tests/lib/method/research.e2e.mjs`
-- OpenSpec fix change: `openspec/changes/fix-research-markdown-table-escaping/` (commit `6df20a10`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-research-markdown-table-escaping/` (commit `6df20a10`)
 - 同类位置检查: `packages/bizsim-pack/src/lib/ledger.mjs` 和 `packages/bizsim-pack/src/lib/brief-render.mjs` 已有 `cell()` 转义；`updateSourceReadiness` 从 `splitRow` 读取已转义单元格故保持 `lines[i]` 不重复转义。

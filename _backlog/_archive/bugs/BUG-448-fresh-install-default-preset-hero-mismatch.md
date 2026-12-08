@@ -139,5 +139,5 @@ review_note: backlog:prove-red BUG-448 RED then GREEN; 183/183 cockpit tests + w
 
 - 代码: `packages/bizsim-pack/src/client/helpers.mjs`, `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`, `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`
 - 回归测试: `tests/contracts/cockpit-intake-concierge.spec.mjs`, `tests/contracts/dsh-whole-client.vitest.ts`
-- OpenSpec fix change: `openspec/changes/fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
 - 同类位置检查: `ImportFolderEntry` 在非 Lead 默认预设下保持隐藏；`BizSimHeroMark` 对接 `registration.mjs` 时通过 `trackPreset: true` 订阅 `heroLeadState`。

@@ -92,6 +92,6 @@ review_note: backlog:prove-red BUG-430..431 RED then GREEN; real Chrome ZH+EN BP
 
 ## 修复关联
 
-- `openspec/changes/fix-intake-ingest-format-fidelity/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-intake-ingest-format-fidelity/proposal.md`
 - `packages/bizsim-pack/src/lib/ingest-pdf.mjs`
 - `tests/lib/run/ingest.spec.mjs`

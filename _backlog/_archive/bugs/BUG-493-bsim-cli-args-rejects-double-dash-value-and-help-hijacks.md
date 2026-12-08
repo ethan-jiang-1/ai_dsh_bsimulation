@@ -121,7 +121,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-case-import-calc-cli-and-patch/`
+- `openspec/changes/archive/2026-12-04-fix-case-import-calc-cli-and-patch/`
 - `packages/bizsim-pack/scripts/bsim/args.mjs` (`parseCommand`)
 - `packages/bizsim-pack/scripts/bsim/cli.mjs` (`isHelpRequest`, `main`)
 - `tests/cli/commands-errors.e2e.mjs`

@@ -207,7 +207,7 @@ index 0cf0e80a..e90d185c 100644
 
 ## 修复关联
 
-- Fix change: `openspec/changes/fix-pending-question-commercial-headline`
+- Fix change: `openspec/changes/archive/2026-12-06-fix-pending-question-commercial-headline`
 - 单一商业标题格式化：`packages/bizsim-pack/src/client/cases.mjs`（`caseQuestion`）
 - `packages/bizsim-pack/src/client/primitives.mjs`（`SurfaceHeader` `levelTitle`）
 - `packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs`

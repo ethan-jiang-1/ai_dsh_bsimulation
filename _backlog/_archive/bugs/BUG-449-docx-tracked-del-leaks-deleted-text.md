@@ -68,6 +68,6 @@ const xml = Buffer.from(`<w:document xmlns:w="http://schemas.openxmlformats.org/
 
 ## 修复关联
 
-- `openspec/changes/fix-ooxml-and-folder-ingest-fidelity/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-ooxml-and-folder-ingest-fidelity/proposal.md`
 - `packages/bizsim-pack/src/lib/ingest-ooxml.mjs`
 - `tests/lib/run/ingest.spec.mjs`

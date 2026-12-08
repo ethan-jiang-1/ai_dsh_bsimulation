@@ -77,6 +77,6 @@ review_note: backlog:prove-red BUG-593-cases-session-linked-tag-stale RED then G
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-case-session-liveness-and-viewer-isolation`
 - Primary owners: `packages/bizsim-pack/src/client/cases.mjs` (`isLinkedSessionLive`, `sessionLivenessOf`), `packages/bizsim-pack/src/client/surfaces/{cases,actions}.mjs`, `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `packages/bizsim-pack/client/client.js`
 - Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-593: a dead linked session is not labelled linked in Cases`)

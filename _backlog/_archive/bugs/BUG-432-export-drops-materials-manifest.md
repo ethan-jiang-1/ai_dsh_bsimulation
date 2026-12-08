@@ -71,6 +71,6 @@ review_note: backlog:prove-red BUG-432 RED then GREEN; export/import roundtrip v
 
 ## 修复关联
 
-- `openspec/changes/fix-export-preserve-materials-manifest/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-export-preserve-materials-manifest/proposal.md`
 - `packages/bizsim-pack/src/lib/case-export.mjs`
 - `tests/lib/case/case-export.spec.mjs`

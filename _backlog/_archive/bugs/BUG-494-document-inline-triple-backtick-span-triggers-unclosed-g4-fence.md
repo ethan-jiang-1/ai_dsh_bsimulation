@@ -79,6 +79,6 @@ console.log(parseDocument("```foo```\nhello\n").issues);
 
 ## 修复关联
 
-- `openspec/changes/fix-artifact-grammar-and-gate-fail-closed/`
+- `openspec/changes/archive/2026-12-04-fix-artifact-grammar-and-gate-fail-closed/`
 - `packages/bizsim-pack/src/lib/document.mjs` (`scanStructure`)
 - `tests/lib/method/document.spec.mjs`

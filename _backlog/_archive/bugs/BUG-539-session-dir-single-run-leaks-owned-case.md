@@ -94,7 +94,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-host-session-isolation-and-home-priority/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-host-session-isolation-and-home-priority/proposal.md`
 - `packages/bizsim-pack/src/host/workspace.mjs` (`resolveRunForSession`)
 - `packages/bizsim-pack/src/host/session-link.mjs` (`installSessionLink`)
 - `tests/lib/host/host-workspace.spec.mjs`

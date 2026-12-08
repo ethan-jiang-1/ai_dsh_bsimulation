@@ -91,6 +91,6 @@ console.log({ res, exists: fs.existsSync(`${runDir}/logs/present.jsonl`) }); // 
 
 ## 修复关联
 
-- `openspec/changes/fix-host-session-binding-and-receipts/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-host-session-binding-and-receipts/proposal.md`
 - `packages/bizsim-pack/src/host/receipts.mjs`
 - `tests/lib/host/host-receipt.spec.mjs`

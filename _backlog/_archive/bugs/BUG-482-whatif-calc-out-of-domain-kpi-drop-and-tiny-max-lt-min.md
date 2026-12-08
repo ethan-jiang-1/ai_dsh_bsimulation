@@ -114,6 +114,6 @@ console.log("1e-13:", extractWhatIfDrivers({
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-settings-whatif-and-surfaces/`
 - `packages/bizsim-pack/src/client/what-if-calc.mjs` (`roundCoord`, `extractWhatIfDrivers`)
 - `tests/contracts/cockpit-charts-whatif.spec.mjs`

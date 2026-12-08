@@ -90,5 +90,5 @@ console.log({ pickedCalled, res });
 
 - 代码: `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs` (`importFolderForSession` + `intakeErrorKey`)
 - 回归测试: `tests/contracts/cockpit-intake-concierge.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
 - 同类位置检查: `SettingsTab` 与 `/pace` 均已具备空工作区守卫。

@@ -143,7 +143,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-settings-whatif-and-surfaces/`
 - `packages/bizsim-pack/src/lib/run-settings.mjs` (`writeRunSettings`)
 - `packages/bizsim-pack/src/client/enhancements.mjs` (`/pace`)
 - `packages/bizsim-pack/src/client/surfaces/settings.mjs` (`SettingsEntry.choosePace`)

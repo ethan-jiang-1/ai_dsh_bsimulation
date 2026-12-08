@@ -79,6 +79,6 @@ console.log(shellEgressDecision("<case-with-secret-source>", "bash", { command: 
 
 ## 修复关联
 
-- `openspec/changes/fix-egress-shell-fence-hardening/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-egress-shell-fence-hardening/proposal.md`
 - `packages/bizsim-pack/src/hitl/egress.mjs`
 - `tests/hitl/egress.spec.mjs`

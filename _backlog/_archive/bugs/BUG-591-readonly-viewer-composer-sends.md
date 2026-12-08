@@ -73,6 +73,6 @@ review_note: backlog:prove-red BUG-591-readonly-viewer-composer-sends RED then G
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-case-session-liveness-and-viewer-isolation`
 - Primary owners: `packages/bizsim-pack/src/client/surfaces/actions.mjs` (`installReadOnlyViewerComposerLock` via DSH `conversation.blocks`), `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs` (`viewer.composerBlocked`), `packages/bizsim-pack/client/client.js`
 - Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-591: a read-only case viewer locks the composer via conversation.blocks until retired or non-blank`)

@@ -148,7 +148,7 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-run-protocol-and-gate-enforcement/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-run-protocol-and-gate-enforcement/proposal.md`
 - `packages/bizsim-pack/src/lib/decisions.mjs` (`DECISION_PHASES`, `decisionRejection`)
 - `packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md`
 - `tests/lib/gates/comparison-round.e2e.mjs`

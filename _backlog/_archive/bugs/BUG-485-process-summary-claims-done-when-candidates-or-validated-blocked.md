@@ -99,6 +99,6 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-settings-whatif-and-surfaces/`
 - `packages/bizsim-pack/src/cockpit/process.mjs` (`summaryOf`)
 - `tests/lib/cockpit/cockpit-process.spec.mjs`

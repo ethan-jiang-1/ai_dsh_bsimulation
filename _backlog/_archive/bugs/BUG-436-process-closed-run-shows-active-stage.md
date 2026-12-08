@@ -73,6 +73,6 @@ review_note: backlog:prove-red BUG-436-process-closed-run-shows-active-stage RED
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-route-guards-and-projections/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-route-guards-and-projections/proposal.md`
 - `packages/bizsim-pack/src/cockpit/process.mjs`
 - `tests/lib/cockpit/cockpit-process.spec.mjs`

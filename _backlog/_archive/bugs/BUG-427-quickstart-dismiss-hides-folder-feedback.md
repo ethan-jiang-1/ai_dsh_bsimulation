@@ -68,6 +68,6 @@ review_note: backlog:prove-red BUG-427-quickstart-dismiss-hides-folder-feedback 
 
 ## 修复关联
 
-- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`
 - `tests/contracts/cockpit-intake-concierge.spec.mjs`

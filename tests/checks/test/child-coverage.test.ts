@@ -9,7 +9,25 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { childCoverageLcov, isCoverageSubject, scriptPathOf, v8ScriptsOf } from '../../../checks/test/child-coverage.ts'
+import {
+  childCoverageLcov,
+  isCoverageSubject,
+  resetChildCoverageDir,
+  scriptPathOf,
+  v8ScriptsOf,
+} from '../../../checks/test/child-coverage.ts'
+
+test('resetChildCoverageDir empties the spool so a finished run leaves no V8 dumps behind', () => {
+  const dir = tempRoot()
+  try {
+    fs.writeFileSync(path.join(dir, 'a.json'), '{}')
+    fs.mkdirSync(path.join(dir, 'nested'))
+    resetChildCoverageDir(dir)
+    assert.deepEqual(fs.readdirSync(dir), [])
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 function tempRoot(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-child-cov-test-'))

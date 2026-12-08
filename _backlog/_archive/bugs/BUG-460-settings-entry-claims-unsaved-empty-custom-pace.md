@@ -79,5 +79,5 @@ console.log(settingsEntryLabel(t, { settings: { pace: "custom", pace_text: "" },
 
 - 代码: `packages/bizsim-pack/src/client/surfaces/settings.mjs` (`settingsEntryLabel`), `packages/bizsim-pack/src/client/settings.mjs` (`settingsSnapshot` 导出 `persisted`)
 - 回归测试: `tests/contracts/cockpit-settings-client.spec.mjs`, `tests/contracts/cockpit-client.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
 - 同类位置检查: `evidence` 与 `output` 分组不渲染到输入框标签；`settingsForSave` 已有同构回退逻辑。

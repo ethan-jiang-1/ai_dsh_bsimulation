@@ -83,6 +83,6 @@ console.log("openMainPanel:", typeof LayoutController.prototype.openMainPanel);
 
 ## 修复关联
 
-- Change: `openspec/changes/fix-cockpit-client-dsh-host-contracts`
+- Change: `openspec/changes/archive/2026-12-05-fix-cockpit-client-dsh-host-contracts`
 - Implementation: `packages/bizsim-pack/src/client/registration.mjs` (`openCasesHub`), `packages/bizsim-pack/src/client/enhancements.mjs` (`registerCommands`), `packages/bizsim-pack/client/client.js`
 - Regression: `tests/contracts/cockpit-client.spec.mjs`

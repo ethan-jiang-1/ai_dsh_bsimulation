@@ -77,4 +77,4 @@ diff --git b/packages/bizsim-pack/src/client/settings.mjs a/packages/bizsim-pack
 ## 修复关联
 
 - owner：`packages/bizsim-pack/src/client/settings.mjs`、`packages/bizsim-pack/src/client/surfaces/settings.mjs`、`tests/contracts/cockpit-settings-client.spec.mjs`。
-- fix change：`openspec/changes/fix-settings-validation-and-cross-tab-sync/`。
+- fix change：`openspec/changes/archive/2026-12-05-fix-settings-validation-and-cross-tab-sync/`。

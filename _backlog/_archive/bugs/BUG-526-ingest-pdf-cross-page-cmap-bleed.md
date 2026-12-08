@@ -126,6 +126,6 @@ console.log(JSON.stringify(extractPdfText(pdfBuf)));
 
 ## 修复关联
 
-- `openspec/changes/fix-pdf-cmap-page-isolation/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-pdf-cmap-page-isolation/proposal.md`
 - `packages/bizsim-pack/src/lib/ingest-pdf.mjs` (`parseFontDictIntoMap`, `resolvePageFontCMaps`, `extractPdfText`)
 - `tests/lib/run/ingest.spec.mjs`

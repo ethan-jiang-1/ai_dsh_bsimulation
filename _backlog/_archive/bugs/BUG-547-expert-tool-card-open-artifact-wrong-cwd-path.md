@@ -158,6 +158,6 @@ console.log("ExpertToolCard openFile called with:", JSON.stringify(opened));
 
 ## 修复关联
 
-- Change: `openspec/changes/fix-cockpit-client-dsh-host-contracts`
+- Change: `openspec/changes/archive/2026-12-05-fix-cockpit-client-dsh-host-contracts`
 - Implementation: `packages/bizsim-pack/src/client/surfaces/tool-views.mjs` (`ExpertToolCard`, `registerExpertToolViews`), `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/client/client.js`
 - Regression: `tests/contracts/cockpit-expert-onboarding.spec.mjs`

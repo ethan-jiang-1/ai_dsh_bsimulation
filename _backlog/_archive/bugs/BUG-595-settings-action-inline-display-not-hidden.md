@@ -74,7 +74,7 @@ index a9ef9db7..933998e3 100644
 
 ## 修复关联
 
-- Fix change: `openspec/changes/fix-settings-action-chrome-hiding`
+- Fix change: `openspec/changes/archive/2026-12-06-fix-settings-action-chrome-hiding`
 - `packages/bizsim-pack/src/client/shell.mjs`（同文件其余 `[data-slot="..."]` 规则已逐一扫面，仅 `settings.action` 直接命中带内联 `display: contents` 的容器）
 - `packages/bizsim-pack/client/client.js`
 - `tests/contracts/dsh-whole-client.vitest.ts`

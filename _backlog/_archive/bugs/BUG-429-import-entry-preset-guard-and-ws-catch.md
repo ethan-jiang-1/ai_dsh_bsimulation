@@ -79,7 +79,7 @@ P2 边界与异常注入检查面：未对 `ImportFolderEntry` 施加与 `Quicks
 
 ## 修复关联
 
-- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`
 - `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`
 - `packages/bizsim-pack/src/client/registration.mjs`

@@ -77,6 +77,6 @@ console.log(sorted.active.map((x) => x.row.slug));
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-settings-whatif-and-surfaces/`
 - `packages/bizsim-pack/src/client/cases.mjs` (`groupCases`)
 - `tests/contracts/cockpit-client.spec.mjs`

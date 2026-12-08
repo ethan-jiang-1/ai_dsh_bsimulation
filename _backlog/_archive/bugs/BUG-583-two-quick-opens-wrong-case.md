@@ -93,6 +93,6 @@ review_note: backlog:prove-red BUG-583-two-quick-opens-wrong-case RED then GREEN
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-case-session-liveness-and-viewer-isolation`
 - Primary owners: `packages/bizsim-pack/src/client/surfaces/actions.mjs` (`openGeneration` in `openCase`), `packages/bizsim-pack/src/client/surfaces/cases.mjs` (`disableOpen` while `opening.id !== null`), `packages/bizsim-pack/client/client.js`
 - Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-583: a stale case open cannot activate over the latest one`)

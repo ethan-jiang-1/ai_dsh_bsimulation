@@ -279,7 +279,7 @@
     },
     "tests/checks/test/child-coverage.test.ts": {
       "lane": "checks",
-      "tests": 4
+      "tests": 5
     },
     "tests/checks/test/coverage-scope.test.ts": {
       "lane": "checks",

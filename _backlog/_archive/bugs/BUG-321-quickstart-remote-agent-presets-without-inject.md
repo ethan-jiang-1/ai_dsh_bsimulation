@@ -143,6 +143,6 @@ diff --git a/packages/bizsim-pack/src/client/registration.mjs b/packages/bizsim-
 
 ## 修复关联
 
-- fix change: `openspec/changes/quickstart-remote-agent-presets-inject`
+- fix change: `openspec/changes/archive/2026-11-29-quickstart-remote-agent-presets-inject`
 - 落地文件: `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/enhancements.mjs`, `packages/bizsim-pack/client/client.js`, `tests/helpers/client-hooks.mjs`, `tests/contracts/cockpit-expert-onboarding.spec.mjs`, `tests/contracts/dsh-whole-client.vitest.ts`, `checks/test/suite-census.json`
 - 同类清扫: 已全量扫描 `packages/bizsim-pack/src/client/` 全部 `remote.*` 与 `ctx.get(...)` 调用点，将同源的 `enhancements.mjs` 中 `remote.workspaceFiles` 与 `remote.agentPresets` 一并收口至显式 Cordis 子服务 `ctx.inject`。

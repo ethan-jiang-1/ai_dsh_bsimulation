@@ -86,7 +86,7 @@ review_note: backlog:prove-red BUG-590-communication-template-h2-recommended RED
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-hitl-visibility-and-option-binding`
 - Primary owner: `packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md`
 - Permanent regression: `tests/contracts/executive-language.spec.mjs` (`the H2 card template in zh and en omits Recommended`)
 - Preserved: H0/H1/Exception `(Recommended)` templates in `COMMUNICATION.md` and `OPERATIONS.md` H2 rule

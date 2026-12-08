@@ -100,6 +100,6 @@ console.log(JSON.stringify(findBlockRow(crlfPatch, "bar")));
 
 ## 修复关联
 
-- `openspec/changes/fix-case-import-calc-cli-and-patch/`
+- `openspec/changes/archive/2026-12-04-fix-case-import-calc-cli-and-patch/`
 - `packages/bizsim-pack/scripts/bsim/profile-patch.mjs` (`splitLines`, `findBlockRow`, `splitRows`, `removeRows`)
 - `tests/installation/profile-patch.spec.mjs`

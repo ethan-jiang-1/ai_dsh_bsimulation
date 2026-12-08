@@ -332,7 +332,7 @@ index f4dc3b75..230b2c77 100644
 - `packages/bizsim-pack/src/lib/trace.mjs`：`findWorkspaceSessions` 先读头再决定是否
   `summarizeSessionLog`（只为 cwd 命中本 run/workspace 的日志付整份代价）
 - `tests/lib/evidence/session-log-cost.spec.mjs`：具名回归
-- `openspec/changes/session-head-read-bounded/`：fix change（`skip_specs`，conforms
+- `openspec/changes/archive/2026-12-01-session-head-read-bounded/`：fix change（`skip_specs`，conforms
   `run/evidence::Trace projection identifies Lead preset and child sessions with portable paths`）
 - 未并组：候选数量上界的契约问题仍在
   [_backlog/issues/2026-12-01-session-child-discovery-contract.md](../../issues/2026-12-01-session-child-discovery-contract.md)

@@ -99,6 +99,6 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-cockpit-route-guards-and-projections/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-cockpit-route-guards-and-projections/proposal.md`
 - `packages/bizsim-pack/src/cockpit/routes.mjs`
 - `tests/lib/cockpit/routes-adversarial.spec.mjs`

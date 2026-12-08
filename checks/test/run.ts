@@ -679,6 +679,10 @@ async function main(): Promise<void> {
         : ['packages/bizsim-pack/src/client/', 'packages/bizsim-pack/lib/'],
     })
     fs.writeFileSync(finalLcovPath, mergedLcov, 'utf8')
+    // The merged lcov is the artifact; the per-process V8 dumps are not.
+    // One run spawns hundreds of CLI children, so leaving the spool behind
+    // costs hundreds of megabytes until the next run resets it.
+    if (childV8Dir) resetChildCoverageDir(childV8Dir)
     if (!options.client) thresholdErrors = combinedThresholdErrors(mergedLcov)
   }
 

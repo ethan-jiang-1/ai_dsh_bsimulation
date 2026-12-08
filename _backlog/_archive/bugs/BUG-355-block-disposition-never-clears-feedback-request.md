@@ -115,6 +115,6 @@ node --test --test-name-pattern="a recorded block_disposition" tests/lib/cockpit
 
 ## 修复关联
 
-- fix change: `openspec/changes/projection-decision-authority`
+- fix change: `openspec/changes/archive/2026-12-02-projection-decision-authority`
 - 落地: `packages/bizsim-pack/src/lib/ledger.mjs`（`appendDecision` 在同一把锁内先写应答行；`pendingBlockRequest` 只认 `source=system` 的 `block_disposition` 行）
 - 扫过的同类位置: `projection.mjs::refusal` 通过 `pendingBlockRequest` 自动获益，未另加分支

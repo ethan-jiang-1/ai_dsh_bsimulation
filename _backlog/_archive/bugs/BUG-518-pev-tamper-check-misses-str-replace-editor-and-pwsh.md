@@ -129,7 +129,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-pev-gate-coverage-and-tamper/`
+- `openspec/changes/archive/2026-12-04-fix-pev-gate-coverage-and-tamper/`
 - `packages/bizsim-pack/src/lib/gates/pev.mjs` (`mutatingValidateToolCall`)
 - `packages/bizsim-pack/src/host/trace-log.mjs` (`WRITE_TOOLS`, `SHELL_TOOLS`)
 - `tests/lib/gates/pev-contract.e2e.mjs`

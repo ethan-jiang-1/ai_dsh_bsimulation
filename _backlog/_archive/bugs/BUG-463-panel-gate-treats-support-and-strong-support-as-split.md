@@ -82,5 +82,5 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs check <runDir> --gate panel
 
 - 代码: `packages/bizsim-pack/src/lib/gates/panel.mjs` (`checkChairConsistency` 改用 `panelVerdictClass` 聚合同一极性阵营 `support`/`strong_support` 与 `oppose`/`strong_oppose`)
 - 回归测试: `tests/lib/gates/gates.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-panel-gate-consistency/` (commit `1fe75ea3`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-panel-gate-consistency/` (commit `1fe75ea3`)
 - 同类位置检查: `matchesUnanimousVerdict` 中 `strong_support`/`strong_oppose`/`conditional` 同极性规则已核对，跨阵营组合（如 `support`+`conditional`、`support`+`oppose`）因 `buckets.length > 1` 仍走分歧路径。

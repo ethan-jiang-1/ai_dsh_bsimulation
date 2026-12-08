@@ -77,6 +77,6 @@ review_note: backlog:prove-red BUG-425..429 RED then GREEN; live GUI & whole-cli
 
 ## 修复关联
 
-- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
+- `openspec/changes/archive/2026-12-04-fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`
 - `tests/contracts/cockpit-intake-concierge.spec.mjs`

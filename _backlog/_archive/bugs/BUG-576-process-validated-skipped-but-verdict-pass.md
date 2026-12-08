@@ -113,4 +113,4 @@ index f0e45720..fb2497c6 100644
 ## 修复关联
 
 - owner：`packages/bizsim-pack/src/cockpit/process.mjs`、`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`、`tests/contracts/cockpit-documents.spec.mjs`。
-- fix change：`openspec/changes/fix-cockpit-process-cases-and-projection-truth/`。
+- fix change：`openspec/changes/archive/2026-12-05-fix-cockpit-process-cases-and-projection-truth/`。

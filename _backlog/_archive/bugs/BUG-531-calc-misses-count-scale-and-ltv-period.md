@@ -107,6 +107,6 @@ console.log("ltv with EUR/year + months:", computeMetric("calc.ltv.v1", { arpu: 
 
 ## 修复关联
 
-- `openspec/changes/fix-calc-count-scale-and-ltv-period/proposal.md`
+- `openspec/changes/archive/2026-12-05-fix-calc-count-scale-and-ltv-period/proposal.md`
 - `packages/bizsim-pack/src/lib/calc.mjs` (`COUNT_BASE_PIN`, `validateMetricUnits`)
 - `tests/lib/method/calc.spec.mjs`

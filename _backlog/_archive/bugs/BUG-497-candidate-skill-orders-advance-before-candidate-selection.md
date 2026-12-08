@@ -79,7 +79,7 @@ console.log(decisionRejection(null, { phase: "candidates", status: "draft_by_age
 
 ## 修复关联
 
-- `openspec/changes/fix-skills-and-pevc-template-alignment/`
+- `openspec/changes/archive/2026-12-04-fix-skills-and-pevc-template-alignment/`
 - `packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md` (`## Route`)
 - `packages/bizsim-pack/src/lib/decisions.mjs` (`DECISION_PHASES`)
 - `tests/contracts/presets.spec.mjs`

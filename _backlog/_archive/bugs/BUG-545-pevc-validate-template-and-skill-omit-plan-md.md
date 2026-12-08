@@ -117,6 +117,6 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 修复关联
 
-- Change: `openspec/changes/fix-skill-and-template-gate-schema`
+- Change: `openspec/changes/archive/2026-12-05-fix-skill-and-template-gate-schema`
 - Implementation: `packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/VALIDATE.template.md`, `packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`, `packages/bizsim-pack/presets/validator/preset.patch.yml`
 - Regression: `tests/contracts/presets.spec.mjs`

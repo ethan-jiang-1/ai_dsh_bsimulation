@@ -181,5 +181,5 @@ review_note: backlog:prove-red BUG-439 RED then GREEN; 14/14 charts/studio + who
 
 - 代码: `packages/bizsim-pack/src/client/what-if-calc.mjs`, `packages/bizsim-pack/client/client.js`
 - 回归测试: `tests/contracts/cockpit-charts-whatif.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-studio-whatif-and-tornado-math/` (commit `3d135c58`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-studio-whatif-and-tornado-math/` (commit `3d135c58`)
 - 同类位置检查: `computeWhatIfMetric` 与服务端 `src/lib/calc.mjs` 定义域规则已核对一致。

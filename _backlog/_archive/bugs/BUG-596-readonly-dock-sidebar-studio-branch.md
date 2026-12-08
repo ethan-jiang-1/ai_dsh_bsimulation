@@ -183,7 +183,7 @@ index bca364fd..697bba46 100644
 
 ## 修复关联
 
-- Fix change: `openspec/changes/fix-readonly-viewer-surface-isolation`
+- Fix change: `openspec/changes/archive/2026-12-06-fix-readonly-viewer-surface-isolation`
 - `packages/bizsim-pack/src/client/surfaces/ambient.mjs`
 - `packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs`
 - `packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs`

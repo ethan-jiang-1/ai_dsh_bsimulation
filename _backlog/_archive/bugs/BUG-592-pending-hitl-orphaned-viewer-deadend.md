@@ -88,7 +88,7 @@ review_note: backlog:prove-red BUG-592-pending-hitl-orphaned-viewer-deadend RED 
 
 ## 修复关联
 
-- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- OpenSpec fix change: `openspec/changes/archive/2026-12-05-fix-case-session-liveness-and-viewer-isolation`
 - Primary owners: `packages/bizsim-pack/src/client/helpers.mjs` (`hasResumablePendingHitl`), `packages/bizsim-pack/src/client/surfaces/actions.mjs` (`resumePendingCaseInChat`), `packages/bizsim-pack/src/client/surfaces/{ambient,brief,decision-studio}.mjs`, `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `packages/bizsim-pack/client/client.js`
 - Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-592: a pending HITL with a dead linked session offers a way to open and answer it`)
 - Preserved boundaries: `BUG-562` non-HITL readonly brief omits CTA; `R-020` never rewrites `state.session_id`; `R-037` never writes case files from UI

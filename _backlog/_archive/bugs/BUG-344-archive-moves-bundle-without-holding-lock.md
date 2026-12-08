@@ -107,6 +107,6 @@ node runtime/explore/c6-2026-12-02/repro/repro-ghost.mjs 40
 
 ## 修复关联
 
-- fix change: `openspec/changes/case-lock-authority`
+- fix change: `openspec/changes/archive/2026-12-02-case-lock-authority`
 - 落地: `packages/bizsim-pack/src/lib/case-archive.mjs`（`archiveCase` 的 check+rename 进入 `withLock`，并在 rename 后删除随包搬走的 `.bsim.lock`）
 - 扫过的同类位置: `restoreCase` / `purgeCase` 同样不持锁，已立 `BUG-358` 由独立 change 处理（本 change 不顺手改）

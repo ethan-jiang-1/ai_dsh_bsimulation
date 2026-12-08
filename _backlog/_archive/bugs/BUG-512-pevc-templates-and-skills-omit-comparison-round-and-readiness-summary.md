@@ -116,7 +116,7 @@ console.log({
 
 ## 修复关联
 
-- `openspec/changes/fix-skills-and-pevc-template-alignment/`
+- `openspec/changes/archive/2026-12-04-fix-skills-and-pevc-template-alignment/`
 - `packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md`
 - `packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`
 - `packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/PLAN.template.md`

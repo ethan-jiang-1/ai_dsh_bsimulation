@@ -134,6 +134,6 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 修复关联
 
-- `openspec/changes/fix-ledger-column-and-pattern-matching/`
+- `openspec/changes/archive/2026-12-04-fix-ledger-column-and-pattern-matching/`
 - `packages/bizsim-pack/src/lib/research.mjs` (`updateSourceReadiness`, `appendSourceRow`, `sourceRow`)
 - `tests/lib/method/research.e2e.mjs`

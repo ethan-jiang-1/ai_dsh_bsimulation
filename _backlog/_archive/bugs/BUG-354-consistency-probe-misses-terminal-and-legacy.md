@@ -90,6 +90,6 @@ node --test --test-name-pattern="the oracle" tests/lib/cockpit/consistency-oracl
 
 ## 修复关联
 
-- fix change: `openspec/changes/projection-decision-authority`
+- fix change: `openspec/changes/archive/2026-12-02-projection-decision-authority`
 - 落地: `probes/e2e/consistency.mjs` 与 `tests/lib/cockpit/consistency-oracle.spec.mjs`（`oracleProblems` 问 `decisionRejection`，删除 legacy 豁免）
 - 扫过的同类位置: 探针的 `blocked` / `closed` 两条判定保留；`node probes/e2e/consistency.mjs --workspace runtime/explore/c1-2026-12-02/ws` 由 11/12 变为 12/12

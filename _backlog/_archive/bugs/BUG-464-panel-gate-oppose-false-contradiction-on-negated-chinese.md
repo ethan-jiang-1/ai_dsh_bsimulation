@@ -100,5 +100,5 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs check <runDir> --gate panel
 
 - 代码: `packages/bizsim-pack/src/lib/gates/panel.mjs` (`hasUnnegatedChineseSupport` 按 `ZH_CLAUSE_SPLIT` 分句并检查 `ZH_CLAUSE_NEGATION` / `ZH_IMMEDIATE_NEGATION`)
 - 回归测试: `tests/lib/gates/gates.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-panel-gate-consistency/` (commit `6717de43`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-panel-gate-consistency/` (commit `6717de43`)
 - 同类位置检查: `UNANIMOUS_AGREEMENT` 其余规则（`support`、`strong_support`、`conditional`）已检查，均无同类长距离负向后瞻误伤问题。

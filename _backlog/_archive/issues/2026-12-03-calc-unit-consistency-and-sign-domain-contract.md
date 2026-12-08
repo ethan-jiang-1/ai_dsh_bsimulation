@@ -52,5 +52,5 @@ review_note: APPROVE by independent subagent; calc.mjs unit/scale/period and sig
 ## 落地关联
 
 - change: `calc-unit-and-domain-guards` (archived 2026-12-03)
-- AC1: `openspec/changes/calc-unit-and-domain-guards/specs/artifacts/scenarios/spec.md` (`Deterministic calculator validates numeric Basis inputs`)
+- AC1: `openspec/changes/archive/2026-12-03-calc-unit-and-domain-guards/specs/artifacts/scenarios/spec.md` (`Deterministic calculator validates numeric Basis inputs`)
 - AC2: `tests/lib/method/calc.spec.mjs` + `tests/lib/gates/scenario.spec.mjs` + `tests/cli/calc.e2e.mjs` + `tests/contracts/cockpit-charts-whatif.spec.mjs` (40/40 pass)

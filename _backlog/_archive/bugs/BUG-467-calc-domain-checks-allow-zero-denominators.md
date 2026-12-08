@@ -93,5 +93,5 @@ for (const [ref, args] of [
 
 - 代码: `packages/bizsim-pack/src/lib/calc.mjs` (`DOMAIN_CHECKS` 对 `calc.cac.v1`、`calc.runway.v1`、`calc.human_efficiency.v1` 分母改为 `<= 0`)
 - 回归测试: `tests/lib/method/calc.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-calc-zero-denominator-domains/` (commit `edcf0c26`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-calc-zero-denominator-domains/` (commit `edcf0c26`)
 - 同类位置检查: 客户端同构计算 `packages/bizsim-pack/src/client/what-if-calc.mjs` 已检查为 `<= 0` / `> 0`；`calc.revenue.v1` 和 `calc.ltv.v1` 无除数分母，保持 `>= 0`。

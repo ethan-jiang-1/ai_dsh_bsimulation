@@ -91,5 +91,5 @@ console.log({ k200: parseEffect("+200k"), m1_5: parseEffect("+1.5M"), wan50: par
 
 - 代码: `packages/bizsim-pack/src/client/surfaces/charts.mjs` (`parseEffect` + `EFFECT_MULTIPLIERS`), `packages/bizsim-pack/client/client.js`
 - 回归测试: `tests/contracts/cockpit-charts-whatif.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-studio-whatif-and-tornado-math/` (commit `ab3c82b1`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-studio-whatif-and-tornado-math/` (commit `ab3c82b1`)
 - 同类位置检查: `SensitivityTornado` 排序与条宽计算均复用 `parseEffect`，无其他副本。

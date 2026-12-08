@@ -114,5 +114,5 @@ console.log("finalDraft=", JSON.stringify(draft));
 
 - 代码: `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs` (`insertReferenceIntoComposer`)
 - 回归测试: `tests/contracts/cockpit-intake-concierge.spec.mjs`
-- OpenSpec fix change: `openspec/changes/fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
+- OpenSpec fix change: `openspec/changes/archive/2026-12-04-fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
 - 同类位置检查: `QuickstartDock` 模板动作仅在 `!hasDraft` 时显示，不存在覆盖非空草稿路径。
