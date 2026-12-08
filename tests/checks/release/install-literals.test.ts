@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { installLiteralProblems, checkRelease, packInstallBlockProblems, setupHintProblems } from '../../../checks/gates/release.ts'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 
 const packReadme = () => fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/README.md'), 'utf8')
 const setupSource = () => fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/commands/setup.ts'), 'utf8')

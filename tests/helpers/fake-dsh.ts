@@ -1,14 +1,14 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import fs from 'node:fs'
+import path from 'node:path'
 
 /**
  * The smallest DSH stand-in the deployment tests need: version, profile
  * creation, and `plugin add`. It copies the real pack so packIdentity/doctor
  * exercise the actual surface without requiring a built host in every test.
  */
-export function makeFakeDsh(root, pack) {
-  const file = path.join(root, 'dsh.mjs');
-  const version = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8')).version;
+export function makeFakeDsh(root: string, pack: string): string {
+  const file = path.join(root, 'dsh.mjs')
+  const version = (JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8')) as { version?: string }).version
   const source = `#!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,8 +43,8 @@ if (args[0] === 'plugin' && args.includes('add')) {
   process.exit(0);
 }
 process.exit(0);
-`;
-  fs.writeFileSync(file, source, 'utf8');
-  fs.chmodSync(file, 0o755);
-  return file;
+`
+  fs.writeFileSync(file, source, 'utf8')
+  fs.chmodSync(file, 0o755)
+  return file
 }

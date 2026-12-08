@@ -6,9 +6,9 @@ import { spawn } from 'node:child_process';
 import { mutateState, readState, withLock } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { appendCheckLog, pendingBlockRequest } from '../../packages/bizsim-pack/src/lib/ledger.ts';
 import { appendContained, writeAtomic } from '../../packages/bizsim-pack/src/lib/write.ts';
-import { CLI, ROOT, bsim, initViaCli } from '../helpers/run.mjs';
+import { CLI, ROOT, bsim, initViaCli } from '../helpers/run.ts';
 
-const HOLDER = path.join(ROOT, 'tests/fixtures/lock-holder.mjs');
+const HOLDER = path.join(ROOT, 'tests/fixtures/lock-holder.ts');
 const HOLD_MS = 3200;
 
 /** Start the holder and resolve once it actually owns the lock. */

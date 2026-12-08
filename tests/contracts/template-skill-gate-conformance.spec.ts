@@ -12,9 +12,9 @@ import { TABLES as PLAN_TABLES } from '../../packages/bizsim-pack/src/lib/gates/
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.ts'
 import { mutateState, readState, writeCurrent } from '../../packages/bizsim-pack/src/lib/state.ts'
-import { sampleBrief } from '../helpers/brief.mjs'
-import { confirmFrame, writeBasis, writeFrame, writeScenarios } from '../helpers/run.mjs'
-import { BP, ROOT } from '../helpers/paths.mjs'
+import { sampleBrief } from '../helpers/brief.ts'
+import { confirmFrame, writeBasis, writeFrame, writeScenarios } from '../helpers/run.ts'
+import { BP, ROOT } from '../helpers/paths.ts'
 
 const TEMPLATE_ROOT = path.join(ROOT, 'packages/bizsim-pack/scaffold/templates/run')
 const PRESETS_ROOT = path.join(ROOT, 'packages/bizsim-pack/presets')

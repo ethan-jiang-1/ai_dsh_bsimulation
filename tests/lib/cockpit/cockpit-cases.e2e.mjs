@@ -8,9 +8,9 @@ import { Readable } from 'node:stream';
 import { MAX_CASE_PATHS, readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.ts';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
-import { BP } from '../../helpers/paths.mjs';
-import { bsim } from '../../helpers/run.mjs';
-import { fileHashes } from '../../helpers/hash.mjs';
+import { BP } from '../../helpers/paths.ts';
+import { bsim } from '../../helpers/run.ts';
+import { fileHashes } from '../../helpers/hash.ts';
 
 function makeRun(name, question) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-'));

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { COMMANDS, main as cliMain } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs';
-import { freshRun, runCliInProcess } from '../helpers/run.mjs';
+import { freshRun, runCliInProcess } from '../helpers/run.ts';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-command-matrix-'));

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { MANIFEST_NAME, exportCase, importCase } from '../../../packages/bizsim-pack/src/lib/case-export.ts';
 import { readTar, writeTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts';
-import { freshRun } from '../../helpers/run.mjs';
+import { freshRun } from '../../helpers/run.ts';
 
 function caseDir() {
   const runDir = freshRun();

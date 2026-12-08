@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { type Card, parseChangeMap, permanentRegression, readCard, redGreenErrors, reviewErrors } from '../../../tools/backlog/card.ts'
 import { parseFrontmatter, setFrontmatter } from '../../../tools/backlog/frontmatter.ts'
-import { tempRoot, write } from '../../helpers/paths.mjs'
+import { tempRoot, write } from '../../helpers/paths.ts'
 
 function change(root: string, id: string, { klass = 'contract', skip = false, delta = true } = {}): void {
   const dir = path.join(root, 'openspec/changes', id)

@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { at } from '../helpers/paths.mjs'
+import { at } from '../helpers/paths.ts'
 
 const PRESETS = ['lead', 'analyst', 'critic', 'panelist', 'validator']
 const PRESET_DIR = at('packages/bizsim-pack/presets')

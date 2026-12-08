@@ -6,8 +6,8 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { freshRun, writeAssessment, writeBasis } from '../../helpers/run.mjs';
-import { readText, writeFile } from '../../helpers/paths.mjs';
+import { freshRun, writeAssessment, writeBasis } from '../../helpers/run.ts';
+import { readText, writeFile } from '../../helpers/paths.ts';
 
 function read(runDir, rel) {
   return fs.readFileSync(path.join(runDir, rel), 'utf8');

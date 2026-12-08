@@ -11,7 +11,7 @@ import {
   checkBaselineGuard,
   staticBaselineProblems,
 } from '../../../checks/quality/baseline-guard.ts'
-import { ROOT } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
 
 interface CoverageFileRule {
   maxUncovered: number

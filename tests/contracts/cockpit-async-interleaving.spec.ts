@@ -8,7 +8,7 @@ import { openCase } from '../../packages/bizsim-pack/src/client/contract/actions
 import type { ClientPluginContext, WorkspacesService } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/intake/quickstart.tsx'
 import { setOptionalRemote, type RemoteAgentPresetsLike } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
-import { hooksRuntime, settle } from '../helpers/client-hooks.mjs'
+import { hooksRuntime, settle } from '../helpers/client-hooks.ts'
 
 interface Deferred<T> {
   promise: Promise<T>

@@ -12,7 +12,7 @@ import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.ts';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
 import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.ts';
 import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceFacts, traceRun } from '../../../packages/bizsim-pack/src/lib/trace.ts';
-import { freshRun, withHome, writePevLane } from '../../helpers/run.mjs';
+import { freshRun, withHome, writePevLane } from '../../helpers/run.ts';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 
 const events = [

@@ -11,7 +11,7 @@ import {
   syncEvidenceHeaders,
   writeCandidate,
   writePevLane,
-} from '../../helpers/run.mjs';
+} from '../../helpers/run.ts';
 
 function atReviewed() {
   return decisionReviewedViaCli('decision_review');

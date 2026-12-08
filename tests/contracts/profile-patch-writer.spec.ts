@@ -25,7 +25,7 @@ test('exactly one module writes the user profile patch', () => {
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) { walk(full); continue }
       if (!/\.(mjs|js|ts|tsx)$/.test(entry.name)) continue
-      if (path.basename(full) === 'env.mjs' || path.basename(full) === 'env.ts') continue // the definition itself
+      if (path.basename(full) === 'env.ts') continue // the definition itself
       const text = fs.readFileSync(full, 'utf8')
       if (/\bwriteProfilePatch\s*\(/.test(text)) callers.push(path.relative(ROOT, full))
     }

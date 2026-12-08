@@ -9,7 +9,7 @@ import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/st
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
 import { installSessionLink, type HostSessionLinkContext } from '../../../packages/bizsim-pack/src/host/session-link.ts'
 import { enterSession, type HostWorkspaceContext } from '../../../packages/bizsim-pack/src/host/workspace.ts'
-import { BP } from '../../helpers/paths.mjs'
+import { BP } from '../../helpers/paths.ts'
 
 const EVENTS = [
   { type: 'session', id: 'session-link-0001', agentPreset: 'lead', cwd: null },

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { checkFrame } from '../../../packages/bizsim-pack/src/lib/gates/frame.ts';
 import { postureSummary } from '../../../packages/bizsim-pack/src/lib/posture.ts';
-import { confirmFrame, defaultBasisRow, freshRun, writeBasis, writeFrame } from '../../helpers/run.mjs';
+import { confirmFrame, defaultBasisRow, freshRun, writeBasis, writeFrame } from '../../helpers/run.ts';
 
 function constraint(ref = 'FC-1', id = 'B-002') {
   return [id, 'constraint', 'SRC-1', 'statement', 'budget cap', 'EUR', 'FY', 'decision_critical', 'base', 'usable', 'high', 'none', ref];

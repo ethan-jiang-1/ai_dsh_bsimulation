@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 
 const gui = (args: string[], env: Record<string, string> = {}) => spawnSync('bash', ['tools/dev/gui.sh', ...args], {
   cwd: ROOT,

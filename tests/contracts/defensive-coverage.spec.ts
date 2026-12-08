@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
-import { BP, tempDir, write } from '../helpers/paths.mjs'
+import { BP, tempDir, write } from '../helpers/paths.ts'
 
 import { calc } from '../../packages/bizsim-pack/scripts/bsim/commands/calc.ts'
 import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.ts'

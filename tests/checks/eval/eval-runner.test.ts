@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { computeEvalSetSha, loadEvalCases } from '../../../probes/eval/fixtures.ts'
 import { main as evalMain, resolveCredentialConfig, runLiveEval, runSelfCheck } from '../../../probes/eval/run.ts'
-import { ROOT } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
 
 const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
 

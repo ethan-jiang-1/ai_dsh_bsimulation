@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runGate, runGates, phaseGates } from '../../../packages/bizsim-pack/src/lib/check.ts';
-import { freshRun, writeAssessment, writeBasis, writePanel, writeScenarios } from '../../helpers/run.mjs';
-import { makeLegacy } from '../../helpers/legacy.mjs';
+import { freshRun, writeAssessment, writeBasis, writePanel, writeScenarios } from '../../helpers/run.ts';
+import { makeLegacy } from '../../helpers/legacy.ts';
 
 /** Turn an initialized run into a pre-version legacy bundle. */
 test('init writes a matching identity record and a versioned state', () => {

@@ -7,9 +7,9 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.ts';
 import { expectedPendingHitl, judge, oracleProblems } from '../../../probes/e2e/consistency.ts';
-import { writeBasis } from '../../helpers/run.mjs';
+import { writeBasis } from '../../helpers/run.ts';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
-import { BP, ROOT } from '../../helpers/paths.mjs';
+import { BP, ROOT } from '../../helpers/paths.ts';
 
 function makeRun(name, runType = 'decision_review') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-oracle-'));

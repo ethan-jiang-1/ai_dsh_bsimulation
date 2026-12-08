@@ -1,7 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { runAllGates, type GateEntry } from '../../../checks/gates/index.ts'
-import { ROOT } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
 
 test('runAllGates can skip a named gate and reports it', () => {
   const gates: readonly GateEntry[] = [

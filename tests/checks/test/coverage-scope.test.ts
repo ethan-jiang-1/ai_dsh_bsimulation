@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
 import { lcovTotals, mergeLcovTexts } from '../../../checks/test/run.ts'
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {

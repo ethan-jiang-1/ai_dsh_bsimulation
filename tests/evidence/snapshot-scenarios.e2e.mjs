@@ -13,8 +13,8 @@ import {
   captureWorkspaceSnapshot,
   normalizeWorkspaceText,
   readFixture,
-} from '../helpers/snapshot-replay.mjs';
-import { at, tempDir } from '../helpers/paths.mjs';
+} from '../helpers/snapshot-replay.ts';
+import { at, tempDir } from '../helpers/paths.ts';
 
 /**
  * Every recorded-session scenario under `snapshots/session/`, replayed keylessly

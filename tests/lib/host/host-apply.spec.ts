@@ -4,7 +4,7 @@ import { apply, Config, type HostContext } from '../../../packages/bizsim-pack/s
 import { sessionDirectoryOf } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import fs from 'node:fs'
 import path from 'node:path'
-import { tempDir } from '../../helpers/paths.mjs'
+import { tempDir } from '../../helpers/paths.ts'
 
 test('the host half wires the present receipt and its existing listeners', () => {
   const listeners: Array<{ name: string; fn: (...args: never[]) => unknown }> = []

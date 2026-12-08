@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { exportCase } from '../../../packages/bizsim-pack/src/lib/case-export.ts';
 import { readTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts';
-import { freshRun } from '../../helpers/run.mjs';
-import { tempDir } from '../../helpers/paths.mjs';
+import { freshRun } from '../../helpers/run.ts';
+import { tempDir } from '../../helpers/paths.ts';
 
 const LIB = new URL('../../../packages/bizsim-pack/src/lib/case-adopt.ts', import.meta.url);
 

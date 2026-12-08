@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { CLI, bsim as runBsim } from '../helpers/run.mjs';
-import { tempDir } from '../helpers/paths.mjs';
+import { CLI, bsim as runBsim } from '../helpers/run.ts';
+import { tempDir } from '../helpers/paths.ts';
 
 
 function tmp() {

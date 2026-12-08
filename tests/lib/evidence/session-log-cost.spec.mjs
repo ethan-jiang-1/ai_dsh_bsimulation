@@ -11,8 +11,8 @@ import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-di
 import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
-import { freshRun, withHome, writePevLane } from '../../helpers/run.mjs';
-import { BP, writeFile } from '../../helpers/paths.mjs';
+import { freshRun, withHome, writePevLane } from '../../helpers/run.ts';
+import { BP, writeFile } from '../../helpers/paths.ts';
 
 /** The parent's own durable record of a direct child (DSH's subagent/catalog event). */
 function writeParentLog(groupDir, parentId, childIds, { mode = 'one-shot' } = {}) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { at } from '../../helpers/paths.mjs'
+import { at } from '../../helpers/paths.ts'
 import { LANES, discoverVitestSuitesByProject, vitestProjectOf } from '../../../checks/test/lanes.ts'
 import { LADDER_FIELDS, LADDER_RUNGS } from '../../../checks/gates/openspec.ts'
 

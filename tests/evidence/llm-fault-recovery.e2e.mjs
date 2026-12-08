@@ -6,8 +6,8 @@ import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { mutateState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.ts';
 import { diagnoseRun } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
-import { bootAndReplay, captureWorkspaceSnapshot } from '../helpers/snapshot-replay.mjs';
-import { BP, tempDir } from '../helpers/paths.mjs';
+import { bootAndReplay, captureWorkspaceSnapshot } from '../helpers/snapshot-replay.ts';
+import { BP, tempDir } from '../helpers/paths.ts';
 
 /**
  * unit-blind-spot: real HTTP/SSE wire faults (partial disconnect, 429 rate

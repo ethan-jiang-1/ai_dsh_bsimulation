@@ -1,7 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.ts'
-import { at } from '../helpers/paths.mjs'
+import { at } from '../helpers/paths.ts'
 
 const fixture = at('tests/fixtures/session/lead-l1.v4.jsonl')
 

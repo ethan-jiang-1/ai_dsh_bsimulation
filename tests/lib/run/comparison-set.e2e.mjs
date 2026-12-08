@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.ts';
-import { bsim, initViaCli, writeCandidate } from '../../helpers/run.mjs';
+import { bsim, initViaCli, writeCandidate } from '../../helpers/run.ts';
 
 function reviewedCandidatesRun(name, ids) {
   const runDir = initViaCli('decision_review');
@@ -182,7 +182,7 @@ test('concurrent set answers on one run stay serialized to exactly one row', asy
 test('a decide writer with a lock-wait budget wider than the hold still lands exactly one row', async () => {
   const runDir = reviewedCandidatesRun('run', ['C1', 'C2']);
   const { spawn } = await import('node:child_process');
-  const holderPath = fileURLToPath(new URL('../../fixtures/lock-holder.mjs', import.meta.url));
+  const holderPath = fileURLToPath(new URL('../../fixtures/lock-holder.ts', import.meta.url));
   const holder = spawn(process.execPath, [holderPath, runDir, '2500'], { stdio: ['ignore', 'pipe', 'pipe'] });
   await new Promise((resolve, reject) => {
     let out = '';

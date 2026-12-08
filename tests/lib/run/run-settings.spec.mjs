@@ -18,7 +18,7 @@ import {
 } from '../../../packages/bizsim-pack/src/lib/run-settings.ts';
 import { RUN_TYPES } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { POSTURE_VALUES } from '../../../packages/bizsim-pack/src/lib/posture.ts';
-import { at, tempDir } from '../../helpers/paths.mjs';
+import { at, tempDir } from '../../helpers/paths.ts';
 
 function tempWorkspace() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-run-settings-'));

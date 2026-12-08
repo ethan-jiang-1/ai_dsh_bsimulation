@@ -8,8 +8,8 @@ import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts';
 import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts';
-import { withHome } from '../../helpers/run.mjs';
-import { BP } from '../../helpers/paths.mjs';
+import { withHome } from '../../helpers/run.ts';
+import { BP } from '../../helpers/paths.ts';
 
 const bp = BP;
 const SESSION = 'session-publish-0001';

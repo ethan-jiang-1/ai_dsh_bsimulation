@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { at } from '../helpers/paths.mjs';
+import { at } from '../helpers/paths.ts';
 
 /**
  * The recorded-session tree is an asset with rules (snapshots/AGENTS.md): one
@@ -161,7 +161,7 @@ test('the replay composition disables the title LLM before it can race the curso
   // later chunk, so DSH disables it in every replay composition. The guard reads
   // the replay driver's own patch rows instead of a prose claim; the driver is
   // the shared helper every snapshot suite boots through.
-  const driver = fs.readFileSync(at('tests/helpers/snapshot-replay.mjs'), 'utf8');
+  const driver = fs.readFileSync(at('tests/helpers/snapshot-replay.ts'), 'utf8');
   assert.match(driver, /- id: session-title-llm[\s\S]{0,80}disabled: true/, 'the replay patch must disable session-title-llm');
 });
 

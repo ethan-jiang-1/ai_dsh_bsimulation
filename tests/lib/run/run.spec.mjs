@@ -11,7 +11,7 @@ import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { describeManualDrift, manualDrift, referenceFiles } from '../../../packages/bizsim-pack/src/lib/manual.ts';
 import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts';
 import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.mjs';
+import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.ts';
 
 function freshRun(type = 'stress_test') {
   return makeRun({ type });

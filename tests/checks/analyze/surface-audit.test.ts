@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { auditModelSurface, formatSurfaceAuditText } from '../../../probes/analyze/surface-audit.ts'
-import { ROOT } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
 
 
 const SCRIPT = path.join(ROOT, 'probes/analyze/surface-audit.ts')

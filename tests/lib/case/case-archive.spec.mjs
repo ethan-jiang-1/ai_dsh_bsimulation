@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AUDIT_FILE, archiveCase, purgeCase, restoreCase } from '../../../packages/bizsim-pack/src/lib/case-archive.ts';
-import { freshRun } from '../../helpers/run.mjs';
+import { freshRun } from '../../helpers/run.ts';
 
 function caseDir() {
   const runDir = freshRun();

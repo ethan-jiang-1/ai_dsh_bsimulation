@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT } from '../helpers/run.mjs'
+import { ROOT } from '../helpers/run.ts'
 
 const MANUAL = fs.readFileSync(path.join(ROOT, '_dist/安装手册.md'), 'utf8')
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 import { taggedArtifactProblems } from '../../../checks/release/tag-artifact.ts'
 
 type TaggedArtifactRecord = {

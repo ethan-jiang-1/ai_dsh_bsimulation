@@ -11,7 +11,7 @@ import {
   webEgressDecision,
 } from '../../packages/bizsim-pack/src/hitl/egress.ts';
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts';
-import { freshRun, writeBasis } from '../helpers/run.mjs';
+import { freshRun, writeBasis } from '../helpers/run.ts';
 
 const URL_A = 'https://example.test/a';
 const URL_B = 'https://example.test/b';

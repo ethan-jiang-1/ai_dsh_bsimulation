@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { tempDir } from '../helpers/paths.mjs';
-import { bsim as runBsim } from '../helpers/run.mjs';
+import { tempDir } from '../helpers/paths.ts';
+import { bsim as runBsim } from '../helpers/run.ts';
 
 function bsim(args, env = {}) {
   return runBsim(args, { DSH_HOME: '', ...env });

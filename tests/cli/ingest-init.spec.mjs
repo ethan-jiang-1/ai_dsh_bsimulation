@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { runCliInProcess } from '../helpers/run.mjs';
+import { runCliInProcess } from '../helpers/run.ts';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 
 function tempDir(prefix = 'bsim-ingest-cli-') {

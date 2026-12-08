@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bsim, initViaCli, writeFinal } from '../../helpers/run.mjs';
+import { bsim, initViaCli, writeFinal } from '../../helpers/run.ts';
 
 function reviewedFinalizeRun(name) {
   const runDir = initViaCli('decision_review');

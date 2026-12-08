@@ -5,7 +5,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { type SpawnSyncOptionsWithStringEncoding, spawn, spawnSync } from 'node:child_process'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 import { writeCensus } from '../../../checks/test/lanes.ts'
 
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8')
@@ -50,7 +50,7 @@ function freshRoot() {
   fs.chmodSync(path.join(temp, 'tools/dev/gui.sh'), 0o755)
   fs.writeFileSync(path.join(temp, 'vendor/dsh/apps/cli/src/bin.ts'), '// fresh-clone placeholder\n')
   fs.writeFileSync(path.join(temp, 'packages/bizsim-pack/package.json'), '{"name":"dsh-bizsim-pack"}\n')
-  const fake = path.join(temp, 'fake-dsh.mjs')
+  const fake = path.join(temp, 'fake-dsh.ts')
   fs.writeFileSync(fake, `#!/usr/bin/env node
 import fs from 'node:fs';
 import http from 'node:http';

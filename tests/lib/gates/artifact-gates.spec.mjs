@@ -13,8 +13,8 @@ import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.ts';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.ts';
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts';
-import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeCandidate, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.mjs';
-import { BP, at } from '../../helpers/paths.mjs';
+import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeCandidate, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.ts';
+import { BP, at } from '../../helpers/paths.ts';
 
 const bp = BP;
 const FINAL_SECTIONS = V9_FINAL_SECTIONS.filter((section) => section !== 'Open gaps');

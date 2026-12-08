@@ -7,8 +7,8 @@ import * as gateModule from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { GATES, phaseGates, runGate, runGates } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts';
-import { withHome, workspaceOf, writePevLane } from '../../helpers/run.mjs';
-import { at, BP } from '../../helpers/paths.mjs';
+import { withHome, workspaceOf, writePevLane } from '../../helpers/run.ts';
+import { at, BP } from '../../helpers/paths.ts';
 
 const bp = BP;
 

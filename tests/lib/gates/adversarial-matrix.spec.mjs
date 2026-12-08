@@ -5,8 +5,8 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { GATES, runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.ts';
-import { CORRUPT_JSON, createAdversarialWorld } from '../../helpers/adversarial.mjs';
-import { writeBasis } from '../../helpers/run.mjs';
+import { CORRUPT_JSON, createAdversarialWorld } from '../../helpers/adversarial.ts';
+import { writeBasis } from '../../helpers/run.ts';
 
 function makeResponseCapture() {
   return {

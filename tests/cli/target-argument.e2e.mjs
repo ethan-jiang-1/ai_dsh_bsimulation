@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { tempDir } from '../helpers/paths.mjs';
-import { bsim } from '../helpers/run.mjs';
+import { tempDir } from '../helpers/paths.ts';
+import { bsim } from '../helpers/run.ts';
 
 function tmp() {
   return tempDir('bsim-target-');

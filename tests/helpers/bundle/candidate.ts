@@ -1,5 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import fs from 'node:fs'
+import path from 'node:path'
+import { readStateDoc } from './state-doc.ts'
 
 /**
  * A candidate directory with a full draft-level plan and current headers.
@@ -7,10 +8,10 @@ import path from 'node:path';
  * @param {string} [id]
  * @returns {string}
  */
-export function writeCandidate(runDir, id = 'C1') {
-  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
-  const dir = path.join(runDir, 'candidates', id);
-  fs.mkdirSync(dir, { recursive: true });
+export function writeCandidate(runDir: string, id = 'C1'): string {
+  const state = readStateDoc(runDir)
+  const dir = path.join(runDir, 'candidates', id)
+  fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(
     path.join(dir, 'PLAN.md'),
     [
@@ -61,6 +62,6 @@ export function writeCandidate(runDir, id = 'C1') {
       '',
     ].join('\n'),
     'utf8',
-  );
-  return dir;
+  )
+  return dir
 }

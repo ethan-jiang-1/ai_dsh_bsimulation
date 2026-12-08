@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bootAndReplay, captureWorkspaceSnapshot } from '../helpers/snapshot-replay.mjs';
-import { at, tempDir } from '../helpers/paths.mjs';
+import { bootAndReplay, captureWorkspaceSnapshot } from '../helpers/snapshot-replay.ts';
+import { at, tempDir } from '../helpers/paths.ts';
 
 /**
  * unit-blind-spot: deterministic mid-stream cancellation (`hang` + `readyFile`

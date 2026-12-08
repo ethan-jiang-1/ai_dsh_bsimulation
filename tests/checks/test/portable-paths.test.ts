@@ -41,7 +41,7 @@ const REPO_PATH_FROM_CWD = new RegExp('path\\.resolve\\(\\s*[\'"]?(packages|test
 /**
  * A repo path resolved against `process.cwd()` passes from the repository root
  * and fails from an IDE/temp cwd, which is exactly the "works from any cwd"
- * promise in tests/README. Use `at(...)` from tests/helpers/paths.mjs.
+ * promise in tests/README. Use `at(...)` from tests/helpers/paths.ts.
  */
 test('tests do not resolve repo paths from the process cwd', () => {
   const failures: string[] = []

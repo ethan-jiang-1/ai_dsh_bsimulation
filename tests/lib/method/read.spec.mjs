@@ -5,7 +5,7 @@ import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import * as readLib from '../../../packages/bizsim-pack/src/lib/read.ts';
 import * as valueLib from '../../../packages/bizsim-pack/src/lib/value.ts';
-import { BP, tempDir } from '../../helpers/paths.mjs';
+import { BP, tempDir } from '../../helpers/paths.ts';
 
 function makeCase() {
   const root = tempDir('bsim-read-spec-');

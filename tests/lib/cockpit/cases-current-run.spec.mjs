@@ -2,8 +2,8 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { CaseCard, Cases } from '../../../packages/bizsim-pack/src/client/cases/case-card.tsx';
 import { Cases as CasesView } from '../../../packages/bizsim-pack/src/client/cases/cases.tsx';
-import { childrenOf, hooksRuntime, settle } from '../../helpers/client-hooks.mjs';
-import { tempDir } from '../../helpers/paths.mjs';
+import { childrenOf, hooksRuntime, settle } from '../../helpers/client-hooks.ts';
+import { tempDir } from '../../helpers/paths.ts';
 
 const EN_T = (key) => key;
 

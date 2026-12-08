@@ -18,7 +18,7 @@ import {
   RETIRED_TARGETS,
   sectionRows,
 } from '../../../checks/gates/surface.ts'
-import { tempRoot, write } from '../../helpers/paths.mjs'
+import { tempRoot, write } from '../../helpers/paths.ts'
 
 function expectError(result: { ok: boolean; errors: readonly string[] }, pattern: RegExp, label?: string): void {
   assert.equal(result.ok, false, `${label} must go red`)

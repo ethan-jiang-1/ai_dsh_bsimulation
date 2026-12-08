@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 import { manualFacts, requiredManualFacts } from '../../../tools/release/manual-facts.ts'
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack')

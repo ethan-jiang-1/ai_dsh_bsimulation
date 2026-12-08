@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { bsim } from '../../helpers/run.mjs';
-import { BP } from '../../helpers/paths.mjs';
+import { bsim } from '../../helpers/run.ts';
+import { BP } from '../../helpers/paths.ts';
 
 function twoCases() {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-isolation-'));

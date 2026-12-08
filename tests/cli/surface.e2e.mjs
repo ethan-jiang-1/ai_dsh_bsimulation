@@ -22,7 +22,7 @@ import {
   writePanel,
   writePevLane,
   writeScenarios,
-} from '../helpers/run.mjs';
+} from '../helpers/run.ts';
 
 function tempRun(type = 'quick_review') {
   return initViaCli(type);

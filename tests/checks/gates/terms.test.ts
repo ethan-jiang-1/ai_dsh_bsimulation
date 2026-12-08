@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 import { REGISTERED_TERMS, RETIRED_TERMS, checkTerms, retiredHits } from '../../../checks/terms.ts'
 
 function fixture({ bad = '', policy = false } = {}) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bsim, initViaCli, writeBasis, writeScenarios } from '../helpers/run.mjs';
+import { bsim, initViaCli, writeBasis, writeScenarios } from '../helpers/run.ts';
 
 test('bsim calc writes model outputs and never writes state', () => {
   const runDir = initViaCli('quick_review');

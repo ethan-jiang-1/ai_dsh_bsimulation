@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { bsim, freshRun, ROOT } from '../../helpers/run.mjs';
+import { bsim, freshRun, ROOT } from '../../helpers/run.ts';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
 

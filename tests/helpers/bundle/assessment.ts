@@ -1,6 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { ensureBrief } from '../brief.mjs';
+import fs from 'node:fs'
+import path from 'node:path'
+import { ensureBrief } from '../brief.ts'
+import { readStateDoc } from './state-doc.ts'
 
 /**
  * Write ASSESSMENT.md and DECISIONS.md in `runDir`.
@@ -8,9 +9,9 @@ import { ensureBrief } from '../brief.mjs';
  * @param {string[][]} [rows]
  * @returns {void}
  */
-export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {
-  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true });
-  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+export function writeAssessment(runDir: string, rows: string[][] = [defaultDecisionRow()]): void {
+  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true })
+  const state = readStateDoc(runDir)
   fs.writeFileSync(
     path.join(runDir, 'assessment/ASSESSMENT.md'),
     [
@@ -29,17 +30,17 @@ export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {
       '',
     ].join('\n'),
     'utf8',
-  );
+  )
   const header = [
     '| D-ID | claim / judgment | basis_refs | evidence_refs | confidence | impact | status | reviewer | plan_effect |',
     '|---|---|---|---|---|---|---|---|---|',
-  ];
+  ]
   fs.writeFileSync(
     path.join(runDir, 'assessment/DECISIONS.md'),
-    ['# Decision register (D-*)', '', ...header, ...rows.map((row) => `| ${row.join(' | ')} |`), ''].join('\n'),
+    ['# Decision register (D-*)', '', ...header, ...rows.map(row => `| ${row.join(' | ')} |`), ''].join('\n'),
     'utf8',
-  );
-  if (Number.isInteger(state.run_schema_version) && state.run_schema_version >= 9) ensureBrief(runDir);
+  )
+  if (Number.isInteger(state.run_schema_version) && (state.run_schema_version ?? 0) >= 9) ensureBrief(runDir)
 }
 
 /**
@@ -47,7 +48,7 @@ export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {
  * @returns {string[]}
  */
 export function defaultDecisionRow(id = 'D-001') {
-  return [id, 'Seat pricing holds at 120', 'B-001', 'SRC-1', 'medium', 'high', 'accepted', 'human:founder', 'base'];
+  return [id, 'Seat pricing holds at 120', 'B-001', 'SRC-1', 'medium', 'high', 'accepted', 'human:founder', 'base']
 }
 
 export const SCENARIOS = `# Scenarios
@@ -72,16 +73,16 @@ export const SCENARIOS = `# Scenarios
 | upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |
 
 ## Notes
-`;
+`
 
 /**
  * Write SCENARIOS.md and scenarios/model.json in `runDir`.
  * @param {string} runDir
  * @returns {void}
  */
-export function writeScenarios(runDir) {
-  fs.mkdirSync(path.join(runDir, 'scenarios'), { recursive: true });
-  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), SCENARIOS, 'utf8');
+export function writeScenarios(runDir: string): void {
+  fs.mkdirSync(path.join(runDir, 'scenarios'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), SCENARIOS, 'utf8')
   fs.writeFileSync(
     path.join(runDir, 'scenarios/model.json'),
     `${JSON.stringify({
@@ -98,5 +99,5 @@ export function writeScenarios(runDir) {
       }],
     }, null, 2)}\n`,
     'utf8',
-  );
+  )
 }

@@ -9,8 +9,8 @@ import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { freezeTraceSummary, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.ts';
 import { readTextResult } from '../../../packages/bizsim-pack/src/lib/read.ts';
 import { writeAtomic } from '../../../packages/bizsim-pack/src/lib/write.ts';
-import { tempDir } from '../../helpers/paths.mjs';
-import { BP } from '../../helpers/paths.mjs';
+import { tempDir } from '../../helpers/paths.ts';
+import { BP } from '../../helpers/paths.ts';
 
 function scratch() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-path-'));

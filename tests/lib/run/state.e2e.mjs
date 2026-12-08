@@ -20,8 +20,8 @@ import {
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { phaseGates, runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { deriveCompass, nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.ts';
-import { bsim, confirmFrame, freshRun, initViaCli } from '../../helpers/run.mjs';
-import { at } from '../../helpers/paths.mjs';
+import { bsim, confirmFrame, freshRun, initViaCli } from '../../helpers/run.ts';
+import { at } from '../../helpers/paths.ts';
 
 test('phase graph has no accidental skips', () => {
   assert.deepEqual(Object.keys(TRANSITIONS), PHASES);

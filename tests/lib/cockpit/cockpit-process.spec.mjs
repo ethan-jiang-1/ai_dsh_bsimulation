@@ -9,10 +9,10 @@ import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/proje
 import { buildStudioDetail } from '../../../packages/bizsim-pack/src/cockpit/studio.ts';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.ts';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { freshRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.mjs';
-import { writeFile } from '../../helpers/paths.mjs';
+import { freshRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.ts';
+import { writeFile } from '../../helpers/paths.ts';
 import { writeExhaustedCandidate } from './fixtures.mjs';
-import { fileHashes } from '../../helpers/hash.mjs';
+import { fileHashes } from '../../helpers/hash.ts';
 
 
 function processRun({ phase = 'closed', runType = 'decision_review', checkRows = 6 } = {}) {

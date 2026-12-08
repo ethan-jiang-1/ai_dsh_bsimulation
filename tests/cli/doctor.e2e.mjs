@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bsim } from '../helpers/run.mjs';
+import { bsim } from '../helpers/run.ts';
 
 function brokenRunSet() {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-doctor-'));

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { assertSessionFixtureVersion } from '../../vendor/dsh/packages/test-support/session-snapshot/lib/index.js';
-import { at } from '../helpers/paths.mjs';
+import { at } from '../helpers/paths.ts';
 
 /**
  * Static fixture-shape contract. It pins the projected `session.v4.jsonl`

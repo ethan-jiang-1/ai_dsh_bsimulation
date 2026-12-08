@@ -27,10 +27,10 @@ import { ProcessTab } from '../../../packages/bizsim-pack/src/client/process/pro
 import { CaseCard } from '../../../packages/bizsim-pack/src/client/cases/case-card.tsx';
 import { Cases } from '../../../packages/bizsim-pack/src/client/cases/cases.tsx';
 import { SettingsTab } from '../../../packages/bizsim-pack/src/client/settings/settings.tsx';
-import { loadClientBundle, textOf } from '../../helpers/client-bundle.mjs';
-import { childrenOf, hooksRuntime, withHookDispatcher, withInertHooks } from '../../helpers/client-hooks.mjs';
-import { BP } from '../../helpers/run.mjs';
-import { at, tempDir, writeFile } from '../../helpers/paths.mjs';
+import { loadClientBundle, textOf } from '../../helpers/client-bundle.ts';
+import { childrenOf, hooksRuntime, withHookDispatcher, withInertHooks } from '../../helpers/client-hooks.ts';
+import { BP } from '../../helpers/run.ts';
+import { at, tempDir, writeFile } from '../../helpers/paths.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { writeExhaustedCandidate } from './fixtures.mjs';
 

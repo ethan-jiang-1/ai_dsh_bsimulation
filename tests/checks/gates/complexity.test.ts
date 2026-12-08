@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { analyzeComplexity, checkComplexity } from '../../../checks/gates/complexity.ts'
-import { tempDir } from '../../helpers/paths.mjs'
+import { tempDir } from '../../helpers/paths.ts'
 
 function tmp() {
   return tempDir('bsim-cx-')

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bsim, freshRun, workspaceOf } from '../helpers/run.mjs';
+import { bsim, freshRun, workspaceOf } from '../helpers/run.ts';
 
 function withCase() {
   const runDir = freshRun();

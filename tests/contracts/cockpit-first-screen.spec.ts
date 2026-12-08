@@ -1,7 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { at } from '../helpers/paths.mjs'
+import { at } from '../helpers/paths.ts'
 import { projectionState } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 
 const BUNDLE = at('packages/bizsim-pack/lib/client.js')

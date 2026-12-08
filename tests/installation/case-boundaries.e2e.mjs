@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { validateState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { describeSessionLookup, findSessionDir } from '../../packages/bizsim-pack/src/lib/session-log.ts';
-import { bsim, BP, ROOT } from '../helpers/run.mjs';
+import { bsim, BP, ROOT } from '../helpers/run.ts';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
 

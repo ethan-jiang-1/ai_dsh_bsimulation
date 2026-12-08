@@ -19,8 +19,8 @@ import { WHAT_IF_FORMULAS, computeWhatIfMetric, evaluateWhatIf, extractWhatIfDri
 import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts'
 import { STUDIO_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx'
 import { EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado, parseEffect } from '../../packages/bizsim-pack/src/client/decision/charts.tsx'
-import { childrenOf } from '../helpers/client-hooks.mjs'
-import { textOf } from '../helpers/client-bundle.mjs'
+import { childrenOf } from '../helpers/client-hooks.ts'
+import { textOf } from '../helpers/client-bundle.ts'
 
 import type { StudioData, StudioDerivedEntry } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 

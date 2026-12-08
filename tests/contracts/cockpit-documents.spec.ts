@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { loadClientBundle, textOf as sharedTextOf, type TestProps } from '../helpers/client-bundle.mjs'
-import { childrenOf, hooksRuntime, settle, withInertHooks } from '../helpers/client-hooks.mjs'
+import { loadClientBundle, textOf as sharedTextOf, type TestProps } from '../helpers/client-bundle.ts'
+import { childrenOf, hooksRuntime, settle, withInertHooks } from '../helpers/client-hooks.ts'
 import { AskOptions } from '../../packages/bizsim-pack/src/client/contract/primitives.tsx'
 import type {
   AskOptionItem,
@@ -24,7 +24,7 @@ import type { CaseRunRow as ServerCaseRunRow } from '../../packages/bizsim-pack/
 import { buildProcessDetail, type ProcessDetail as ServerProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.ts'
 import { buildProjection, type RunProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
-import { BP, at } from '../helpers/paths.mjs'
+import { BP, at } from '../helpers/paths.ts'
 
 const BUNDLE = at('packages', 'bizsim-pack', 'lib', 'client.js')
 const t: Translator = key => (key === 'brief.final' ? 'FINAL' : key)

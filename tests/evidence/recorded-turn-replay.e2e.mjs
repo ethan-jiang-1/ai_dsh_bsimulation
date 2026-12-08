@@ -6,12 +6,12 @@ import {
   VOLATILE_PROMPT_MARKER,
   bootAndReplay,
   captureWorkspaceSnapshot,
-} from '../helpers/snapshot-replay.mjs';
-import { at, tempDir } from '../helpers/paths.mjs';
+} from '../helpers/snapshot-replay.ts';
+import { at, tempDir } from '../helpers/paths.ts';
 
 /**
  * Keyless runtime replay of the recorded Lead turn (`lead-short`). The driver
- * lives in `tests/helpers/snapshot-replay.mjs`; this suite owns the assertions:
+ * lives in `tests/helpers/snapshot-replay.ts`; this suite owns the assertions:
  * the regenerated model-visible surface read from the on-disk session log must
  * match the pin owner's three sidecars verbatim, the recorded answer must be
  * served by the replay mount (negative control: break the mount), and the

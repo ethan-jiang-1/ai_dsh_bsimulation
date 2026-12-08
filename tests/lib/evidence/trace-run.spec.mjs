@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { attachSession, findWorkspaceSessions, traceFacts, traceRun } from '../../../packages/bizsim-pack/src/lib/trace.ts';
-import { freshRun, withHome } from '../../helpers/run.mjs';
+import { freshRun, withHome } from '../../helpers/run.ts';
 
 test('traceRun projects symptoms from a real session log', () => {
   const runDir = freshRun({ type: 'quick_review' });

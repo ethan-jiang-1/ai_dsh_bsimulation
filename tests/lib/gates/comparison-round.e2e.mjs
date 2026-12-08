@@ -5,8 +5,8 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { at } from '../../helpers/paths.mjs';
-import { advanceViaCli, bsim, confirmFrame, initViaCli, seedReviewed, writeCandidate, writePanel, writePevLane } from '../../helpers/run.mjs';
+import { at } from '../../helpers/paths.ts';
+import { advanceViaCli, bsim, confirmFrame, initViaCli, seedReviewed, writeCandidate, writePanel, writePevLane } from '../../helpers/run.ts';
 
 function candidatesPhaseRun(ids) {
   const runDir = initViaCli('decision_review');

@@ -5,7 +5,7 @@ import { test } from 'vitest'
 import { readSessionText } from '../../../packages/bizsim-pack/src/lib/session-log.ts'
 import { KNOWN_SESSION_EVENT_TYPES } from '../../../vendor/dsh/packages/core/session/lib/index.js'
 import { restoreReleasedV4Artifact } from '../../../vendor/dsh/packages/session/session-format-v3-to-v4/lib/index.js'
-import { ROOT } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
 
 const LOG_PATH = path.join(ROOT, 'tests/fixtures/page/session.v4.jsonl.zstd')
 const CACHE_PATH = path.join(ROOT, 'tests/fixtures/page/session-cache.json')

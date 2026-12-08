@@ -20,7 +20,7 @@ import { deriveCompass } from '../../packages/bizsim-pack/src/lib/navigation.ts'
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { readState, mutateState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { errorMessageOf } from '../lib/errors.ts'
-import { bsim, writeBasis, writeCandidate, writeFrame, writePanel, writePevLane, writeScenarios, writeAssessment } from '../../tests/helpers/run.mjs'
+import { bsim, writeBasis, writeCandidate, writeFrame, writePanel, writePevLane, writeScenarios, writeAssessment } from '../../tests/helpers/run.ts'
 
 interface RegistryRow {
   path?: string

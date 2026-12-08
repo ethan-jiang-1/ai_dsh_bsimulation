@@ -6,8 +6,8 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { BP } from '../../helpers/paths.mjs';
-import { writeBasis } from '../../helpers/run.mjs';
+import { BP } from '../../helpers/paths.ts';
+import { writeBasis } from '../../helpers/run.ts';
 
 const bp = BP;
 const FILLED = `# Scenarios

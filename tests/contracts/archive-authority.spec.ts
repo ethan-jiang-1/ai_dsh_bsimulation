@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT } from '../helpers/run.mjs'
+import { ROOT } from '../helpers/run.ts'
 
 /**
  * A live page may cite `openspec/rejected/` (`R-NNN`) or a current spec. An

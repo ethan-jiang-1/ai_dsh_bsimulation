@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { statusAuditErrors } from '../../../checks/gates/archive-status.ts'
-import { ROOT } from '../../helpers/paths.mjs'
-import { tempRoot, write } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
+import { tempRoot, write } from '../../helpers/paths.ts'
 
 const BANNER = `> **Archive status: partially superseded (2026-10-30).** History, not current
 > authority. The old clause moved; the surviving rule stays. See [STATUS.md](../STATUS.md).

@@ -12,8 +12,8 @@ import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { DECISION_OPTIONS, DECISION_PHASES } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.ts';
-import { ROOT, freshRun, initViaCli, reviewedViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
-import { fileHashes } from '../../helpers/hash.mjs';
+import { ROOT, freshRun, initViaCli, reviewedViaCli, workspaceOf, writeFinal } from '../../helpers/run.ts';
+import { fileHashes } from '../../helpers/hash.ts';
 import { writeExhaustedCandidate } from './fixtures.mjs';
 
 function reviewedRun() {

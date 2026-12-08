@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { at, tempDir } from '../../helpers/paths.mjs'
+import { at, tempDir } from '../../helpers/paths.ts'
 import {
   DEFAULT_BSIM_WORKSPACE_DIR,
   DEFAULT_BSIM_WORKSPACE_TITLE,

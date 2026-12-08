@@ -22,7 +22,7 @@ import {
   testTitles,
 } from '../../../checks/gates/openspec.ts'
 import { execFileSync } from 'node:child_process'
-import { tempRoot, write } from '../../helpers/paths.mjs'
+import { tempRoot, write } from '../../helpers/paths.ts'
 
 interface ProposalOptions {
   sourceIssue?: string

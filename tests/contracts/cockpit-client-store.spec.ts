@@ -1,7 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { loadClientBundle, textOf, type TestNode, type TestProps } from '../helpers/client-bundle.mjs'
-import { childrenOf, hooksRuntime, settle, settleAll, withInertHooks } from '../helpers/client-hooks.mjs'
+import { loadClientBundle, textOf, type TestNode, type TestProps } from '../helpers/client-bundle.ts'
+import { childrenOf, hooksRuntime, settle, settleAll, withInertHooks } from '../helpers/client-hooks.ts'
 import {
   boot,
   cardNodes,
@@ -12,7 +12,7 @@ import {
   flatText,
   flushMicro,
   mountTab,
-} from '../helpers/cockpit-client-fixture.mjs'
+} from '../helpers/cockpit-client-fixture.ts'
 import { entry, load, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import { RunSetState } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx'
 import type {

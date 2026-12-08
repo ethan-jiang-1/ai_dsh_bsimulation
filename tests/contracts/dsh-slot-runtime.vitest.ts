@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { SlotTestRuntime } from '../../vendor/dsh/packages/test-support/client-runtime/lib/types/index.js'
 import { CASES_ID, ID as COCKPIT_TAB_ID } from '../../packages/bizsim-pack/src/client/contract/constants.ts'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
-import { createInMemoryHostFetch } from '../helpers/in-memory-host-fetch.mjs'
+import { createInMemoryHostFetch } from '../helpers/in-memory-host-fetch.ts'
 import { createBizSimClientModule, fc } from '../helpers/whole-client-harness.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')

@@ -8,7 +8,7 @@ import { buildProjection, pendingHitl } from '../../../packages/bizsim-pack/src/
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { appendDecision, appendFeedback, decisionRejection, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
-import { BP } from '../../helpers/paths.mjs';
+import { BP } from '../../helpers/paths.ts';
 
 function makeRun(name, runType = 'quick_review') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-blocked-'));

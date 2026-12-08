@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 import { buildMarketIndex, inlineIcon, type LocaleMeta, type MarketIndex, type PackManifestForIndex } from '../../../tools/release/market-index.ts'
 
 /** The committed locale files carry a full `meta` block; the assertions below compare against it. */

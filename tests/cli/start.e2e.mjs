@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { at, tempDir } from '../helpers/paths.mjs';
+import { at, tempDir } from '../helpers/paths.ts';
 
 const CLI = path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
 function bsim(args, env = {}, cwd = undefined) {

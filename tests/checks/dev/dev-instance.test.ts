@@ -5,7 +5,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { type SpawnSyncOptionsWithStringEncoding, spawn, spawnSync } from 'node:child_process'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 
 interface DevInstanceDeps {
   isAlive?: (pid: number) => boolean
@@ -104,7 +104,7 @@ process.on('SIGTERM', closeAll);
 process.on('SIGINT', closeAll);
 `)
 
-  const fake = path.join(temp, 'fake-dsh.mjs')
+  const fake = path.join(temp, 'fake-dsh.ts')
   fs.writeFileSync(fake, `#!/usr/bin/env node
 import fs from 'node:fs';
 import http from 'node:http';

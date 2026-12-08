@@ -12,7 +12,7 @@ import {
   syncEvidenceHeaders,
   writeCandidate,
   writePevLane,
-} from '../../helpers/run.mjs';
+} from '../../helpers/run.ts';
 
 function atSimulated(type = 'stress_test') {
   return reviewedViaCli(type, ['framed', 'basis', 'simulated']);

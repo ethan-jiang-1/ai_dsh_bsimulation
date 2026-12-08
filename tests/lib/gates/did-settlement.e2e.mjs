@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
-import { bsim, reviewedViaCli, writeFinal } from '../../helpers/run.mjs';
+import { bsim, reviewedViaCli, writeFinal } from '../../helpers/run.ts';
 
 function atReviewed() {
   return reviewedViaCli('quick_review');

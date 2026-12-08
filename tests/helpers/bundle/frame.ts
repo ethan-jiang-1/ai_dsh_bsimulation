@@ -1,13 +1,13 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { bsim } from './env.mjs';
+import fs from 'node:fs'
+import path from 'node:path'
+import { bsim } from './env.ts'
 
 /**
  * A filled H0 frame; the negative tests write their own broken variants.
  * @param {string} runDir
  * @returns {void}
  */
-export function writeFrame(runDir) {
+export function writeFrame(runDir: string): void {
   fs.writeFileSync(
     path.join(runDir, 'frame/GOAL.md'),
     [
@@ -61,13 +61,13 @@ export function writeFrame(runDir) {
       '',
     ].join('\n'),
     'utf8',
-  );
-  const runFile = path.join(runDir, 'RUN.md');
+  )
+  const runFile = path.join(runDir, 'RUN.md')
   fs.writeFileSync(
     runFile,
     fs.readFileSync(runFile, 'utf8').replace('TBD in H0.', 'Should the plan hold?'),
     'utf8',
-  );
+  )
 }
 
 /**
@@ -75,8 +75,8 @@ export function writeFrame(runDir) {
  * @param {string} runDir
  * @returns {void}
  */
-export function confirmFrame(runDir) {
-  writeFrame(runDir);
-  const result = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']);
-  if (result.status !== 0) throw new Error(`frame_run: ${result.stderr}`);
+export function confirmFrame(runDir: string): void {
+  writeFrame(runDir)
+  const result = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator'])
+  if (result.status !== 0) throw new Error(`frame_run: ${result.stderr}`)
 }

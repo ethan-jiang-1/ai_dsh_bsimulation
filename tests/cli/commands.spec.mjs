@@ -12,7 +12,7 @@ import { status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecyc
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts';
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts';
 import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.ts';
-import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios, bsim } from '../helpers/run.mjs';
+import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios, bsim } from '../helpers/run.ts';
 
 test('calc names a missing dir, a missing model, and a missing formula input', () => {
   assert.throws(() => calc.run({ positional: ['calc'], flags: {} }), /missing run directory/);

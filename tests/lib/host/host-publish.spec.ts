@@ -8,8 +8,8 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { readPresentReceipts } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
-import { withHome } from '../../helpers/run.mjs'
-import { BP } from '../../helpers/paths.mjs'
+import { withHome } from '../../helpers/run.ts'
+import { BP } from '../../helpers/paths.ts'
 
 const SESSION = 'session-host-publish-0001'
 

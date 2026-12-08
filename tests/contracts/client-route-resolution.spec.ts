@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import ts from 'typescript'
-import { at } from '../helpers/paths.mjs'
+import { at } from '../helpers/paths.ts'
 
 /**
  * Browser-face client route-resolution guard (adapted from DSH 0.2.2

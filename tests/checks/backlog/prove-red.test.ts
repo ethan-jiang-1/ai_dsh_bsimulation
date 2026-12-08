@@ -6,7 +6,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.ts'
 import { redGreenEvidence } from '../../../tools/backlog/card.ts'
-import { ROOT, write } from '../../helpers/paths.mjs'
+import { ROOT, write } from '../../helpers/paths.ts'
 
 interface ProveRedResult {
   ok: boolean

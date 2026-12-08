@@ -22,8 +22,8 @@ import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { FINAL_SECTIONS, V9_FINAL_SECTIONS, checkFinal } from '../../../packages/bizsim-pack/src/lib/gates/final.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { bsim, freshRun, writeAssessment, writeBasis, writeFinal, writePanel, writePevLane, writeScenarios } from '../../helpers/run.mjs';
-import { ensureBrief, sampleBrief, writeBriefFile } from '../../helpers/brief.mjs';
+import { bsim, freshRun, writeAssessment, writeBasis, writeFinal, writePanel, writePevLane, writeScenarios } from '../../helpers/run.ts';
+import { ensureBrief, sampleBrief, writeBriefFile } from '../../helpers/brief.ts';
 
 function assessedRun(type = 'quick_review') {
   const runDir = freshRun({ type });

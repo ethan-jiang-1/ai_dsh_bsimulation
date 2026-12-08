@@ -19,9 +19,9 @@ import {
   writePanel,
   writePevLane,
   writeScenarios,
-} from '../../helpers/run.mjs';
-import { sampleBrief } from '../../helpers/brief.mjs';
-import { writeFile } from '../../helpers/paths.mjs';
+} from '../../helpers/run.ts';
+import { sampleBrief } from '../../helpers/brief.ts';
+import { writeFile } from '../../helpers/paths.ts';
 
 function makePanelRun(verdicts, { language = 'zh', fullwidthBrief = false } = {}) {
   const runDir = freshRun({ type: 'stress_test', language });

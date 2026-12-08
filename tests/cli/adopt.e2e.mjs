@@ -6,8 +6,8 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts';
-import { BP, tempDir } from '../helpers/paths.mjs';
-import { bsim as runBsim, CLI } from '../helpers/run.mjs';
+import { BP, tempDir } from '../helpers/paths.ts';
+import { bsim as runBsim, CLI } from '../helpers/run.ts';
 
 function bsim(args, env = {}) {
   return runBsim(args, { DSH_HOME: '', ...env });

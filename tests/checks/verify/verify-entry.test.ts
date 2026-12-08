@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { runAllGates, type GateEntry } from '../../../checks/gates/index.ts'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 
 test('a crashing gate is reported, not thrown past the report writer', () => {
   const gates: readonly GateEntry[] = [

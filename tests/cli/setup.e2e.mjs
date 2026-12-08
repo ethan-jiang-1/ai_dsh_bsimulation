@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { bsim, ROOT, runCliInProcess } from '../helpers/run.mjs';
+import { bsim, ROOT, runCliInProcess } from '../helpers/run.ts';
 import { resolveHome } from '../../packages/bizsim-pack/scripts/bsim/env.ts';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');

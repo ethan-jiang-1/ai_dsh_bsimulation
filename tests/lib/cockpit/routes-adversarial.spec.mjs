@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { writeRunSetMarker } from '../../../packages/bizsim-pack/src/lib/case-create.ts';
-import { BP, tempDir } from '../../helpers/paths.mjs';
+import { BP, tempDir } from '../../helpers/paths.ts';
 
 function makeRouter(extras = {}) {
   const routes = new Map();

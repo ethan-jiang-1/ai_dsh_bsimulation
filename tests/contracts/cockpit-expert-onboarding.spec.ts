@@ -31,9 +31,9 @@ import {
   matchCaseDocPath,
 } from '../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx'
 import type { PartialArguments as PartialArgumentsClass } from '../../vendor/dsh/packages/util/values/src/partial-json.ts'
-import { childrenOf, guardCordisCtx, hooksRuntime, normalizeTree, withInertHooks } from '../helpers/client-hooks.mjs'
-import { textOf as sharedTextOf, type TestProps } from '../helpers/client-bundle.mjs'
-import { at } from '../helpers/paths.mjs'
+import { childrenOf, guardCordisCtx, hooksRuntime, normalizeTree, withInertHooks } from '../helpers/client-hooks.ts'
+import { textOf as sharedTextOf, type TestProps } from '../helpers/client-bundle.ts'
+import { at } from '../helpers/paths.ts'
 
 const dshConvReal = fs.realpathSync(at('node_modules/@deepseek-ai/dsh-client-ui-conversation'))
 const partialJsonMod: unknown = await import(
@@ -1233,7 +1233,7 @@ test('ExpertToolCard and helpers exercise PartialArguments value fallback, trave
 
     // Populate passiveBySession via /bizsim/cases so ExpertToolCard resolves cachedRunPathOf passive branch
     const { useCases } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
-    const { settle } = await import('../helpers/client-hooks.mjs')
+    const { settle } = await import('../helpers/client-hooks.ts')
     const workspaces = { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }] }), subscribe: () => () => {} } }
     const CasesTrigger = () => { useCases(workspaces, 1, 's-tv'); return null }
     await settle(runtime, CasesTrigger, {})
@@ -1352,7 +1352,7 @@ test('ExpertToolCard reactively reveals artifact open button and panelist verdic
   const { load: loadProjection } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
   const { useStudio } = await import('../../packages/bizsim-pack/src/client/contract/studio-store.ts')
   const { EN } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts')
-  const { settle } = await import('../helpers/client-hooks.mjs')
+  const { settle } = await import('../helpers/client-hooks.ts')
   resetStore()
   const runtime = hooksRuntime()
   const origFetch = globalThis.fetch

@@ -1,5 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import fs from 'node:fs'
+import path from 'node:path'
 import {
   REGION_END,
   REGION_START,
@@ -7,12 +7,12 @@ import {
   readBrief,
   renderBriefText,
   writeBrief,
-} from '../../packages/bizsim-pack/src/lib/brief.ts';
-import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
+} from '../../packages/bizsim-pack/src/lib/brief.ts'
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 
 /** A complete v9 brief; every run type accepts this depth. */
-export function sampleBrief(runDir, overrides = {}) {
-  const state = readState(runDir);
+export function sampleBrief(runDir: string, overrides: Record<string, unknown> = {}) {
+  const state = readState(runDir)
   const base = {
     schema: 'decision-brief/1',
     call: {
@@ -102,36 +102,36 @@ export function sampleBrief(runDir, overrides = {}) {
       source_iteration: state.iteration,
       source_basis_digest: state.basis_digest,
     },
-  };
-  return { ...base, ...overrides };
+  }
+  return { ...base, ...overrides }
 }
 
-export function writeBriefFile(runDir, brief) {
-  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true });
-  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), `${JSON.stringify(brief, null, 2)}\n`, 'utf8');
-  return brief;
+export function writeBriefFile(runDir: string, brief: unknown): unknown {
+  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
+  return brief
 }
 
 /** Ensure a rendered brief exists; safe to call twice. */
-export function ensureBrief(runDir, overrides = {}) {
-  const file = path.join(runDir, 'assessment/DECISION.json');
-  if (!fs.existsSync(file)) writeBriefFile(runDir, sampleBrief(runDir, overrides));
-  const assessment = path.join(runDir, 'assessment/ASSESSMENT.md');
-  fs.mkdirSync(path.dirname(assessment), { recursive: true });
-  let text = fs.existsSync(assessment) ? fs.readFileSync(assessment, 'utf8') : '# Assessment\n';
+export function ensureBrief(runDir: string, overrides: Record<string, unknown> = {}) {
+  const file = path.join(runDir, 'assessment/DECISION.json')
+  if (!fs.existsSync(file)) writeBriefFile(runDir, sampleBrief(runDir, overrides))
+  const assessment = path.join(runDir, 'assessment/ASSESSMENT.md')
+  fs.mkdirSync(path.dirname(assessment), { recursive: true })
+  let text = fs.existsSync(assessment) ? fs.readFileSync(assessment, 'utf8') : '# Assessment\n'
   if (!text.includes(REGION_START)) {
-    text = `${text.trimEnd()}\n\n${REGION_START}\n${REGION_END}\n`;
-    fs.writeFileSync(assessment, text, 'utf8');
+    text = `${text.trimEnd()}\n\n${REGION_START}\n${REGION_END}\n`
+    fs.writeFileSync(assessment, text, 'utf8')
   }
-  const result = writeBrief(runDir);
-  if (!result.ok) throw new Error(`ensureBrief: ${result.errors.join('; ')}`);
-  return readBrief(runDir).brief;
+  const result = writeBrief(runDir)
+  if (!result.ok) throw new Error(`ensureBrief: ${result.errors.join('; ')}`)
+  return readBrief(runDir).brief
 }
 
-export function briefBlock(runDir) {
-  const { brief } = readBrief(runDir);
-  if (!brief) throw new Error('briefBlock: no assessment/DECISION.json');
-  return renderBriefText(brief, briefDigest(runDir, brief));
+export function briefBlock(runDir: string): string {
+  const { brief } = readBrief(runDir)
+  if (!brief) throw new Error('briefBlock: no assessment/DECISION.json')
+  return renderBriefText(brief, briefDigest(runDir, brief))
 }
 
-export { briefDigest, REGION_END, REGION_START };
+export { briefDigest, REGION_END, REGION_START }

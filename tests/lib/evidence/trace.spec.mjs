@@ -9,8 +9,8 @@ import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSumm
 import { summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.ts';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
 import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.ts';
-import { withHome } from '../../helpers/run.mjs';
-import { BP } from '../../helpers/paths.mjs';
+import { withHome } from '../../helpers/run.ts';
+import { BP } from '../../helpers/paths.ts';
 
 const bp = BP;
 

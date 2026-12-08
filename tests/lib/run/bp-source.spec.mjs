@@ -6,7 +6,7 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { BP } from '../../helpers/paths.mjs';
+import { BP } from '../../helpers/paths.ts';
 
 function freshRun() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bp-source-'));

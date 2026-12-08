@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bsim, initViaCli } from '../helpers/run.mjs';
+import { bsim, initViaCli } from '../helpers/run.ts';
 
 test('brief --json reports readiness and --write renders', () => {
   const runDir = initViaCli('quick_review', { seed: true });

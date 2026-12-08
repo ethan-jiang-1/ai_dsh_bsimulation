@@ -1,5 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import fs from 'node:fs'
+import path from 'node:path'
+import { readStateDoc } from './state-doc.ts'
 
 /**
  * Write BASIS.md, sources.json, and basis.json in `runDir`.
@@ -7,14 +8,14 @@ import path from 'node:path';
  * @param {string[][]} [rows]
  * @returns {void}
  */
-export function writeBasis(runDir, rows = [defaultBasisRow()]) {
-  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true });
-  const bpSha = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).bp_sha256;
+export function writeBasis(runDir: string, rows: string[][] = [defaultBasisRow()]): void {
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true })
+  const bpSha = readStateDoc(runDir).bp_sha256
   const header = [
     '| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
-  ];
-  const body = rows.map((row) => `| ${row.join(' | ')} |`);
+  ]
+  const body = rows.map(row => `| ${row.join(' | ')} |`)
   fs.writeFileSync(
     path.join(runDir, 'basis/BASIS.md'),
     [
@@ -45,7 +46,7 @@ export function writeBasis(runDir, rows = [defaultBasisRow()]) {
       '',
     ].join('\n'),
     'utf8',
-  );
+  )
   fs.writeFileSync(
     path.join(runDir, 'basis/sources.json'),
     `${JSON.stringify({
@@ -62,13 +63,13 @@ export function writeBasis(runDir, rows = [defaultBasisRow()]) {
       }],
     }, null, 2)}\n`,
     'utf8',
-  );
-  const keys = ['basis_id', 'role', 'source_ref', 'value_kind', 'value', 'unit', 'time_scope', 'materiality', 'use_mode', 'status', 'confidence', 'route_or_revisit', 'frame_ref'];
+  )
+  const keys = ['basis_id', 'role', 'source_ref', 'value_kind', 'value', 'unit', 'time_scope', 'materiality', 'use_mode', 'status', 'confidence', 'route_or_revisit', 'frame_ref']
   fs.writeFileSync(
     path.join(runDir, 'basis/basis.json'),
-    `${JSON.stringify({ schema_version: 1, items: rows.map((row) => Object.fromEntries(keys.map((key, index) => [key, row[index] ?? '']))) }, null, 2)}\n`,
+    `${JSON.stringify({ schema_version: 1, items: rows.map(row => Object.fromEntries(keys.map((key, index) => [key, row[index] ?? '']))) }, null, 2)}\n`,
     'utf8',
-  );
+  )
 }
 
 /**
@@ -76,5 +77,5 @@ export function writeBasis(runDir, rows = [defaultBasisRow()]) {
  * @returns {string[]}
  */
 export function defaultBasisRow(id = 'B-001') {
-  return [id, 'bp_number', 'SRC-1', 'number', '120', 'EUR', 'month 1-12', 'decision_critical', 'base', 'usable', 'medium', 'none', ''];
+  return [id, 'bp_number', 'SRC-1', 'number', '120', 'EUR', 'month 1-12', 'decision_critical', 'base', 'usable', 'medium', 'none', '']
 }

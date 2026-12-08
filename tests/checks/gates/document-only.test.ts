@@ -1,7 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { ALLOW, MAX_PACK_LINT_ALLOW, checkDocumentOnly, scannedFiles, violationsIn } from '../../../checks/gates/document-only.ts'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 
 test('a table-row scan in any src/lib module is named, including Probe P4 pipe regexes', () => {
   const source = "export function checkX(text) {\n  if (!text.split('\\n').some((l) => l.trim().startsWith('|'))) return;\n}\n"

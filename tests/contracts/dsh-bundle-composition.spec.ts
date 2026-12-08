@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import { at } from '../helpers/paths.mjs'
+import { at } from '../helpers/paths.ts'
 
 interface BundleEntry {
   id?: string

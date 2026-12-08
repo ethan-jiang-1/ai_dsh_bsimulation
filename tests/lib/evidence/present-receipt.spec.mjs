@@ -13,7 +13,7 @@ import {
 } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts';
-import { freshRun } from '../../helpers/run.mjs';
+import { freshRun } from '../../helpers/run.ts';
 
 const SESSION = 'session-receipt-0001';
 

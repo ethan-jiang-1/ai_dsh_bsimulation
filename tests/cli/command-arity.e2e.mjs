@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bsim } from '../helpers/run.mjs';
+import { bsim } from '../helpers/run.ts';
 
 /**
  * Direct-entry subprocess smoke for positional arity enforcement; the full

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { checkPack, checkWorkspace, checkProcess, checkVendor } from '../../../checks/gates/index.ts'
-import { ROOT } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
 
 interface PackPkgJson {
   peerDependencies: Record<string, unknown>

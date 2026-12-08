@@ -13,7 +13,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.e2e.mjs` holds the command/flag surface |
 | `entry/` | one real tarball install into a temp profile; the low-level install gate is `pack-install` in `pnpm verify` |
 | `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries; the real tarball entry lives in `entry/` |
-| `helpers/` | shared run builder, fixtures, CLI runner ([helpers/README](helpers/README.md)); `snapshot-replay.mjs` boots the real host and replays one committed session fixture keylessly |
+| `helpers/` | shared run builder, fixtures, CLI runner ([helpers/README](helpers/README.md)); `snapshot-replay.ts` boots the real host and replays one committed session fixture keylessly |
 | `fixtures/bp/` | sample BP for keyless runs |
 | `fixtures/brief/` | the v9 brief corpus: valid, hollow, and circular documents ([brief/README](fixtures/brief/README.md)) |
 | `fixtures/consistency-known-bad/` | portable 3-case workspace fixture (`case-clean`, `case-superseded`, `case-bad`) proving `probes/e2e/consistency.ts` flags bad cases (`failing: 1`, `exit 1`) |
@@ -38,7 +38,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | real DSH page | `../probes/e2e/dsh-page.ts` | `pnpm test:page:dsh` | npm dsh (tested on rc.5) + Chrome; no model; green on 2026-11-03 (renders the case document in a real host; CI runs it on dispatch only) |
 | model-visible surface | `../snapshots/surface/assembled.json` | `pnpm verify` (`pack-install`) | temp `DSH_HOME` + real tarball + `--dump-config`; no model; re-record with `tsx checks/release/profile-smoke.ts --record-surface` |
 
-The fake hooks runtime (`helpers/client-hooks.mjs`) is a data-flow harness, not a
+The fake hooks runtime (`helpers/client-hooks.ts`) is a data-flow harness, not a
 renderer: its tests are `accepted-contract consistency`, not the `ui` seam's
 deterministic proof. The real-entry proof is `probes/e2e/dom-replay.ts`.
 
@@ -116,7 +116,7 @@ passes a home explicitly with `withHome` — never the developer's home. Running
 `node --test` directly with `DSH_HOME=~/.dsh` is refused on purpose; use an
 isolated home or the `pnpm test` entry.
 
-Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
+Every file resolves fixtures from `tests/helpers/paths.ts`, never from
 `process.cwd()`. A new suite must keep that property.
 
 The discovered set is tracked in `checks/test/suite-census.json` by path, lane,

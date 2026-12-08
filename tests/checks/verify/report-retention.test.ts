@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pruneReports } from '../../../checks/gates/lib.ts'
-import { tempDir } from '../../helpers/paths.mjs'
+import { tempDir } from '../../helpers/paths.ts'
 
 function report(dir: string, name: string, ok: boolean, ageMs: number): void {
   const file = path.join(dir, name)

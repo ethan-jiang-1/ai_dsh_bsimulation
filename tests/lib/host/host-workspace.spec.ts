@@ -17,9 +17,9 @@ import {
   type CockpitRouteRequest,
   type CockpitRouteResponse,
 } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
-import { freshRun } from '../../helpers/run.mjs'
+import { freshRun } from '../../helpers/run.ts'
 import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
-import { tempDir } from '../../helpers/paths.mjs'
+import { tempDir } from '../../helpers/paths.ts'
 
 function tmp() {
   return tempDir('bsim-hostws-')

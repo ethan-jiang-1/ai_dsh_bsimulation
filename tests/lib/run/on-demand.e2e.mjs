@@ -16,7 +16,7 @@ import {
   writePanel,
   writePevLane,
   writeScenarios,
-} from '../../helpers/run.mjs';
+} from '../../helpers/run.ts';
 
 const LATER = [
   'basis/BASIS.md',

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { installPresentReceipts, recordPresentEvent, type PresentSkipNotice } from '../../../packages/bizsim-pack/src/host/receipts.ts'
 import { readPresentReceipts } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
-import { freshRun } from '../../helpers/run.mjs'
+import { freshRun } from '../../helpers/run.ts'
 
 const SESSION = 'session-host-0001'
 

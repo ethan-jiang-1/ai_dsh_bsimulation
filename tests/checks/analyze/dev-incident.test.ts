@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 import type { DevIncidentSnapshot } from '../../../probes/analyze/dev-incident.ts'
 
 const PROBE = path.join(ROOT, 'probes/analyze/dev-incident.ts')

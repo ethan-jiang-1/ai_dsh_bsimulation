@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ROOT } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
 import { executedTestSummary, writeCensus } from '../../../checks/test/lanes.ts'
 
 const RUNNER = path.join(ROOT, 'checks/test/run.ts')

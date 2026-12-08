@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { at } from '../helpers/paths.mjs'
+import { at } from '../helpers/paths.ts'
 
 interface YamlTypeApi {
   new (tag: string, opts: { kind: string; construct: (data: unknown) => string }): unknown

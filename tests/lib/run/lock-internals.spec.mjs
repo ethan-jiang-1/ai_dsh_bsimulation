@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { mutateState, newState, readState, validateState, withLock } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
-import { BP } from '../../helpers/paths.mjs';
+import { BP } from '../../helpers/paths.ts';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-lock-internals-'));

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { bsim, CLI, freshRun, initViaCli } from '../helpers/run.mjs';
+import { bsim, CLI, freshRun, initViaCli } from '../helpers/run.ts';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-command-e2e-'));

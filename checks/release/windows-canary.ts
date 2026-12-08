@@ -8,7 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { makeFakeDsh } from '../../tests/helpers/fake-dsh.mjs'
+import { makeFakeDsh } from '../../tests/helpers/fake-dsh.ts'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const pack = path.join(root, 'packages/bizsim-pack')

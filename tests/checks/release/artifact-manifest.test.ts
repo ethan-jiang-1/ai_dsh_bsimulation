@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { artifactManifestProblems, artifactSourceLagProblems, packDriftedPastCommit } from '../../../checks/release/artifact-manifest.ts'
-import { ROOT } from '../../helpers/run.mjs'
+import { ROOT } from '../../helpers/run.ts'
 
 const manifest = { name: 'dsh-bizsim-pack', version: '0.5.3' }
 const good = {

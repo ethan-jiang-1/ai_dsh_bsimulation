@@ -13,9 +13,9 @@ import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts';
 import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts';
-import { briefBlock } from '../../helpers/brief.mjs';
-import { BP, at } from '../../helpers/paths.mjs';
-import { confirmFrame, freshRun, withHome, writeAssessment, writeBasis, writeFinal, writePanel, writeScenarios } from '../../helpers/run.mjs';
+import { briefBlock } from '../../helpers/brief.ts';
+import { BP, at } from '../../helpers/paths.ts';
+import { confirmFrame, freshRun, withHome, writeAssessment, writeBasis, writeFinal, writePanel, writeScenarios } from '../../helpers/run.ts';
 
 /**
  * The grammar corpus runs every document through the real gate (`runGate`) and

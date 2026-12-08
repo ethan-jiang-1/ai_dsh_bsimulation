@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { archiveIndexErrors, renderArchiveIndex } from '../../../tools/openspec/archive-index.ts'
-import { tempRoot } from '../../helpers/paths.mjs'
+import { tempRoot } from '../../helpers/paths.ts'
 
 function archive(root: string, name: string, why: string): void {
   const dir = path.join(root, 'openspec/changes/archive', name)

@@ -21,7 +21,7 @@ import {
   releaseViolations,
   runtimeSlotViolations,
 } from '../../../checks/gates/index.ts'
-import { tempDir, tempRoot, write } from '../../helpers/paths.mjs'
+import { tempDir, tempRoot, write } from '../../helpers/paths.ts'
 
 function expectError(result: { ok: boolean; errors: readonly string[] }, pattern: RegExp, label?: string): void {
   assert.equal(result.ok, false, `${label} must go red`)

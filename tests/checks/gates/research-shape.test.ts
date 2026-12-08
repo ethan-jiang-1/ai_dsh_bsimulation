@@ -1,7 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { checkResearchShape } from '../../../checks/gates/research.ts'
-import { tempRoot, write } from '../../helpers/paths.mjs'
+import { tempRoot, write } from '../../helpers/paths.ts'
 
 interface TitlePageOptions {
   status?: string

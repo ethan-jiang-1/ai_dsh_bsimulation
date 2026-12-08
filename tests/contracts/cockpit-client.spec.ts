@@ -6,10 +6,10 @@ import path from 'node:path'
 import type * as ts from 'typescript'
 import { PHASES, RUN_TYPES } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { DECISION_TYPES } from '../../packages/bizsim-pack/src/lib/ledger.ts'
-import { ROOT, at } from '../helpers/paths.mjs'
-import { textOf, type TestNode, type TestProps } from '../helpers/client-bundle.mjs'
-import { hooksRuntime, settle, type HooksRuntime } from '../helpers/client-hooks.mjs'
-import { BUNDLE, PACKAGE, boot, expand, findNode, flatText, flushMicro, loadBundle } from '../helpers/cockpit-client-fixture.mjs'
+import { ROOT, at } from '../helpers/paths.ts'
+import { textOf, type TestNode, type TestProps } from '../helpers/client-bundle.ts'
+import { hooksRuntime, settle, type HooksRuntime } from '../helpers/client-hooks.ts'
+import { BUNDLE, PACKAGE, boot, expand, findNode, flatText, flushMicro, loadBundle } from '../helpers/cockpit-client-fixture.ts'
 import {
   getCachedProjection,
   hasAutoOpenedSession,

@@ -37,7 +37,7 @@ node "${DSH_PROFILE_DIR:-$DSH_HOME/profiles/bizsim}/node_modules/dsh-bizsim-pack
   instead, so no path is unaccounted for.
 - **Typed tokens, not raw bytes.** Timestamps and the pack digests move on every
   run and every pack edit; the oracle keeps the structure and tokens the values
-  (`normalizeWorkspaceText` in `tests/helpers/snapshot-replay.mjs`), the same
+  (`normalizeWorkspaceText` in `tests/helpers/snapshot-replay.ts`), the same
   trade DSH makes for its session fixtures.
 
 `tests/evidence/snapshot-scenarios.e2e.mjs` replays this scenario and compares

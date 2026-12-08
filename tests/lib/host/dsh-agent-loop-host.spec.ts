@@ -16,7 +16,7 @@ import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts'
-import { BP } from '../../helpers/paths.mjs'
+import { BP } from '../../helpers/paths.ts'
 
 /**
  * DSH-native in-process AgentLoop integration tests for the BizSim host plugin.

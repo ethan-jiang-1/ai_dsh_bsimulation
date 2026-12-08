@@ -8,7 +8,7 @@ import { registerCockpitRoutes } from "../../../packages/bizsim-pack/src/cockpit
 import { Readable } from "node:stream";
 import { readQuestion } from '../../../packages/bizsim-pack/src/lib/navigation.ts';
 import { fileURLToPath } from 'node:url';
-import { fileHashes } from '../../helpers/hash.mjs';
+import { fileHashes } from '../../helpers/hash.ts';
 
 const BP = '# BP\n\nA test business plan.\n';
 

@@ -18,9 +18,9 @@ import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/
 import type { ClientPluginContext, InputActions, InputSnapshot, Translator } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import type { ProjectionData } from '../../packages/bizsim-pack/src/shared/contracts.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
-import { childrenOf, hooksRuntime, normalizeTree, settle, withInertHooks } from '../helpers/client-hooks.mjs'
-import { textOf as sharedTextOf, type TestProps } from '../helpers/client-bundle.mjs'
-import { ROOT } from '../helpers/paths.mjs'
+import { childrenOf, hooksRuntime, normalizeTree, settle, withInertHooks } from '../helpers/client-hooks.ts'
+import { textOf as sharedTextOf, type TestProps } from '../helpers/client-bundle.ts'
+import { ROOT } from '../helpers/paths.ts'
 
 interface RawNode {
   type?: unknown

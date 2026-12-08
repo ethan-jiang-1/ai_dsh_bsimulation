@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { withExternalCaseOutput } from '../../packages/bizsim-pack/src/lib/case-ops.ts';
 import { readTar, writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.ts';
-import { CLI, bsim, freshRun } from '../helpers/run.mjs';
+import { CLI, bsim, freshRun } from '../helpers/run.ts';
 
 function withCase() {
   const runDir = freshRun();

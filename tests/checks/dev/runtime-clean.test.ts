@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { cleanRuntime, inspectRuntime } from '../../../tools/dev/runtime-clean.ts'
-import { tempRoot, write } from '../../helpers/paths.mjs'
+import { tempRoot, write } from '../../helpers/paths.ts'
 
 interface CleanRuntimeResult {
   apply: boolean

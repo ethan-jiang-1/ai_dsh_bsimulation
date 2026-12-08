@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT } from '../../helpers/paths.mjs'
+import { ROOT } from '../../helpers/paths.ts'
 
 /**
  * Faces are products, not module boundaries. A face may import another face's
@@ -113,14 +113,14 @@ test('double-quoted imports and TS lane suffixes are enforced', () => {
     )
   }
   assert.deepEqual(
-    directionProblems('checks/release/windows-canary.ts', 'import { makeFakeDsh } from "../../tests/helpers/fake-dsh.mjs"'),
+    directionProblems('checks/release/windows-canary.ts', 'import { makeFakeDsh } from "../../tests/helpers/fake-dsh.ts"'),
     [],
   )
 })
 
 test('the fixture layer stays importable from an entry', () => {
   assert.deepEqual(
-    directionProblems('checks/release/windows-canary.ts', "import { makeFakeDsh } from '../../tests/helpers/fake-dsh.mjs';"),
+    directionProblems('checks/release/windows-canary.ts', "import { makeFakeDsh } from '../../tests/helpers/fake-dsh.ts';"),
     [],
   )
 })

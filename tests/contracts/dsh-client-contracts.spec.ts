@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'vitest'
 import ts from 'typescript'
-import { ROOT } from '../helpers/paths.mjs'
+import { ROOT } from '../helpers/paths.ts'
 import { dshIcon, setDshPrimitives, setStrictPrimitivesCheck } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
 
 const CLIENT_SRC_DIR = path.join(ROOT, 'packages/bizsim-pack/src/client')

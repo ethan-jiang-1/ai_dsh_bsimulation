@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readEvents, readSessionHeader, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.ts';
-import { ROOT } from '../../helpers/paths.mjs';
+import { ROOT } from '../../helpers/paths.ts';
 
 const FIXTURE = path.join(ROOT, 'tests/fixtures/session/lead-l1.v4.jsonl');
 

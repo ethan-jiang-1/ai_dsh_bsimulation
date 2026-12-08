@@ -11,7 +11,7 @@ import {
   mentionsChangeId,
   parseRejectedVolume,
 } from '../../../checks/gates/rejected.ts'
-import { ROOT, tempRoot, write } from '../../helpers/paths.mjs'
+import { ROOT, tempRoot, write } from '../../helpers/paths.ts'
 
 const CONSTITUTION = `# Rejected routes — constitution
 

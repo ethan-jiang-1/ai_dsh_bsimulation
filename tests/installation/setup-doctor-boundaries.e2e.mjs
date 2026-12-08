@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { makeFakeDsh } from '../helpers/fake-dsh.mjs';
-import { bsim, ROOT } from '../helpers/run.mjs';
+import { makeFakeDsh } from '../helpers/fake-dsh.ts';
+import { bsim, ROOT } from '../helpers/run.ts';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
 

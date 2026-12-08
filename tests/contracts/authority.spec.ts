@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT } from '../helpers/paths.mjs'
+import { ROOT } from '../helpers/paths.ts'
 
 const root = ROOT
 const read = (rel: string): string => fs.readFileSync(path.join(root, rel), 'utf8')

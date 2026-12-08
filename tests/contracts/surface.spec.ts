@@ -1,7 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { at } from '../helpers/paths.mjs'
+import { at } from '../helpers/paths.ts'
 import { surfaceDiff, surfaceOf } from '../../tools/evidence/surface.ts'
 
 const SNAPSHOT = at('snapshots/surface/assembled.json')

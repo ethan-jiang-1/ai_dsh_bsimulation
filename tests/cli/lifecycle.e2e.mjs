@@ -16,7 +16,7 @@ import {
   writePevLane,
   BP,
   confirmFrame,
-} from '../helpers/run.mjs';
+} from '../helpers/run.ts';
 import { readQuestion, readQuestionSafe } from '../../packages/bizsim-pack/src/lib/navigation.ts';
 
 test('a compliant quick_review reaches closed', () => {

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { queryRejected, formatRejectedReport, type RejectedQuery } from '../../../probes/analyze/rejected.ts'
 import { designRejectedErrors, checkChangeShape } from '../../../checks/gates/openspec.ts'
 import { closeout } from '../../../tools/openspec/archive-change.ts'
-import { ROOT, tempRoot, write } from '../../helpers/paths.mjs'
+import { ROOT, tempRoot, write } from '../../helpers/paths.ts'
 
 type RejectedQueryResult = RejectedQuery
 

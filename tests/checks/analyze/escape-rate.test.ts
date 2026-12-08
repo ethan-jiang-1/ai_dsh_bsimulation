@@ -5,7 +5,7 @@ import {
   formatEscapeReport,
   runCli,
 } from '../../../probes/analyze/escape-rate.ts'
-import { ROOT, tempRoot, write } from '../../helpers/paths.mjs'
+import { ROOT, tempRoot, write } from '../../helpers/paths.ts'
 
 interface EscapeFamilyItem {
   family: string

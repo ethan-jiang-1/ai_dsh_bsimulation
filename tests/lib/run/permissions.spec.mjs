@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { freshRun } from '../../helpers/run.mjs';
+import { freshRun } from '../../helpers/run.ts';
 
 const posix = process.platform !== 'win32';
 

@@ -15,8 +15,8 @@ import {
   stubFetch,
   withInertHooks,
   type HooksRuntime,
-} from '../helpers/client-hooks.mjs'
-import { textOf as sharedTextOf, type TestNode } from '../helpers/client-bundle.mjs'
+} from '../helpers/client-hooks.ts'
+import { textOf as sharedTextOf, type TestNode } from '../helpers/client-bundle.ts'
 import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitRouteResponse, type RegisterCockpitRoutesOptions } from '../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts'
 import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'

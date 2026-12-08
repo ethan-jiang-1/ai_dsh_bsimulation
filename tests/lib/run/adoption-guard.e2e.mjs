@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bsim, initViaCli, writeCandidate } from '../../helpers/run.mjs';
-import { ensureBrief, sampleBrief } from '../../helpers/brief.mjs';
+import { bsim, initViaCli, writeCandidate } from '../../helpers/run.ts';
+import { ensureBrief, sampleBrief } from '../../helpers/brief.ts';
 import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts';
 
 function validatedSingleMemberRun() {

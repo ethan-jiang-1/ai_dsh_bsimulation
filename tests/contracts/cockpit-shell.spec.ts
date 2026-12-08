@@ -2,9 +2,9 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createElement } from 'react'
-import { at } from '../helpers/paths.mjs'
-import { loadClientBundle } from '../helpers/client-bundle.mjs'
-import { normalizeTree } from '../helpers/client-hooks.mjs'
+import { at } from '../helpers/paths.ts'
+import { loadClientBundle } from '../helpers/client-bundle.ts'
+import { normalizeTree } from '../helpers/client-hooks.ts'
 import { SURFACE_CSS as SOURCE_SURFACE_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx'
 
 // The bundle is a browser module; evaluate the loader wrapper with a React stub

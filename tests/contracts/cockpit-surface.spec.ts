@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { loadClientBundle, textOf, type TestNode } from '../helpers/client-bundle.mjs'
-import { hooksRuntime, normalizeTree, settle, settleAll } from '../helpers/client-hooks.mjs'
+import { loadClientBundle, textOf, type TestNode } from '../helpers/client-bundle.ts'
+import { hooksRuntime, normalizeTree, settle, settleAll } from '../helpers/client-hooks.ts'
 import { apply } from '../../packages/bizsim-pack/src/client/index.ts'
 import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
 import { TOKENS } from '../../packages/bizsim-pack/src/client/contract/style.ts'
@@ -14,7 +14,7 @@ import { SessionHeaderChip } from '../../packages/bizsim-pack/src/client/ambient
 import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.ts'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
-import { BP } from '../helpers/paths.mjs'
+import { BP } from '../helpers/paths.ts'
 
 type TestComponent = (props?: Record<string, unknown>) => unknown
 interface RegisteredSlot {

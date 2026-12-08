@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { computeMetric, FORMULAS, numericBasisValues } from '../../../packages/bizsim-pack/src/lib/calc.ts';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
-import { freshRun, writeBasis, writeScenarios } from '../../helpers/run.mjs';
+import { freshRun, writeBasis, writeScenarios } from '../../helpers/run.ts';
 
 test('the registered formulas compute their declared values', () => {
   assert.equal(computeMetric('calc.revenue.v1', { customers: 2, arpu: 10 }).value, 20);

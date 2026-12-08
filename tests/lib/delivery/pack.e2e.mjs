@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts';
-import { bsim, freshRun, initViaCli } from '../../helpers/run.mjs';
+import { bsim, freshRun, initViaCli } from '../../helpers/run.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
-import { ensureBrief } from '../../helpers/brief.mjs';
-import { writeFile } from '../../helpers/paths.mjs';
-import { fileHashes } from '../../helpers/hash.mjs';
+import { ensureBrief } from '../../helpers/brief.ts';
+import { writeFile } from '../../helpers/paths.ts';
+import { fileHashes } from '../../helpers/hash.ts';
 
 const BRIEF = {
   schema: 'decision-brief/1',
