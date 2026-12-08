@@ -90,7 +90,7 @@ create-branch root guard; the reason and removal condition live in the JSON.
 `pnpm coverage:gate`. The baseline (`checks/quality/coverage-baseline.json`,
 format 3) is a per-file ledger of **uncovered lines**: each product file records
 the maximum it may have (observed + a 2-line allowance), and the total branch
-floor is 85.5. A file that exceeds its ledger fails naming the lines; a file
+floor is 82 (re-derived for the single Vitest + child-V8 instrument; it was 85.5 under the retired dual runner). A file that exceeds its ledger fails naming the lines; a file
 missing from the ledger with uncovered lines is a reviewed gap (`--update`
 records it); a stale path or an exemption without a reason and a removal
 condition fails. `test:coverage:client` writes `lcov-client.info` and

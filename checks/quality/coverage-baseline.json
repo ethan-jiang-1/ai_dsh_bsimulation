@@ -1,6 +1,6 @@
 {
   "format": 3,
-  "branchFloor": 85.5,
+  "branchFloor": 82,
   "clientBranchFloor": 66,
   "lineAllowance": 2,
   "clientLineAllowance": 5,
@@ -9,73 +9,73 @@
       "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/cli-main.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 2
     },
     "packages/bizsim-pack/scripts/bsim/cli.mjs": {
-      "maxUncovered": 4
+      "maxUncovered": 5
     },
     "packages/bizsim-pack/scripts/bsim/commands/adopt.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 20
     },
     "packages/bizsim-pack/scripts/bsim/commands/archive.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/scripts/bsim/commands/brief.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/scripts/bsim/commands/calc.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/commands/check.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/scripts/bsim/commands/clean.ts": {
-      "maxUncovered": 3
+      "maxUncovered": 7
     },
     "packages/bizsim-pack/scripts/bsim/commands/compat.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 12
     },
     "packages/bizsim-pack/scripts/bsim/commands/doctor.ts": {
-      "maxUncovered": 6
+      "maxUncovered": 40
     },
     "packages/bizsim-pack/scripts/bsim/commands/export.ts": {
-      "maxUncovered": 3
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/scripts/bsim/commands/ingest.ts": {
-      "maxUncovered": 9
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/scripts/bsim/commands/ledger.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 7
     },
     "packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 12
     },
     "packages/bizsim-pack/scripts/bsim/commands/migrate.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 20
     },
     "packages/bizsim-pack/scripts/bsim/commands/pack.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/commands/rerun.ts": {
-      "maxUncovered": 4
-    },
-    "packages/bizsim-pack/scripts/bsim/commands/research.ts": {
-      "maxUncovered": 7
-    },
-    "packages/bizsim-pack/scripts/bsim/commands/runs.ts": {
       "maxUncovered": 3
     },
+    "packages/bizsim-pack/scripts/bsim/commands/research.ts": {
+      "maxUncovered": 16
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/runs.ts": {
+      "maxUncovered": 30
+    },
     "packages/bizsim-pack/scripts/bsim/commands/setup.ts": {
-      "maxUncovered": 4
-    },
-    "packages/bizsim-pack/scripts/bsim/commands/start.ts": {
-      "maxUncovered": 7
-    },
-    "packages/bizsim-pack/scripts/bsim/commands/uninstall.ts": {
       "maxUncovered": 8
     },
+    "packages/bizsim-pack/scripts/bsim/commands/start.ts": {
+      "maxUncovered": 29
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/uninstall.ts": {
+      "maxUncovered": 28
+    },
     "packages/bizsim-pack/scripts/bsim/env.ts": {
-      "maxUncovered": 6
+      "maxUncovered": 17
     },
     "packages/bizsim-pack/scripts/bsim/profile-patch.ts": {
       "maxUncovered": 12
@@ -87,19 +87,19 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/cockpit/cases.ts": {
-      "maxUncovered": 10
+      "maxUncovered": 8
     },
     "packages/bizsim-pack/src/cockpit/new-case.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/cockpit/process.ts": {
-      "maxUncovered": 10
+      "maxUncovered": 7
     },
     "packages/bizsim-pack/src/cockpit/projection.ts": {
-      "maxUncovered": 11
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/cockpit/routes.ts": {
-      "maxUncovered": 12
+      "maxUncovered": 8
     },
     "packages/bizsim-pack/src/cockpit/studio.ts": {
       "maxUncovered": 2
@@ -114,31 +114,31 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/host/default-workspace.ts": {
-      "maxUncovered": 15
-    },
-    "packages/bizsim-pack/src/host/receipts.ts": {
-      "maxUncovered": 4
-    },
-    "packages/bizsim-pack/src/host/session-link.ts": {
-      "maxUncovered": 8
-    },
-    "packages/bizsim-pack/src/host/trace-log.ts": {
-      "maxUncovered": 14
-    },
-    "packages/bizsim-pack/src/host/workspace.ts": {
       "maxUncovered": 7
     },
+    "packages/bizsim-pack/src/host/receipts.ts": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/host/session-link.ts": {
+      "maxUncovered": 6
+    },
+    "packages/bizsim-pack/src/host/trace-log.ts": {
+      "maxUncovered": 10
+    },
+    "packages/bizsim-pack/src/host/workspace.ts": {
+      "maxUncovered": 8
+    },
     "packages/bizsim-pack/src/index.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/brief-core.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 8
     },
     "packages/bizsim-pack/src/lib/brief-readiness.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/brief-render.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/brief.ts": {
       "maxUncovered": 2
@@ -150,10 +150,10 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/case-archive.ts": {
-      "maxUncovered": 5
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/case-create.ts": {
-      "maxUncovered": 0
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/case-export.ts": {
       "maxUncovered": 2
@@ -171,16 +171,16 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/decisions.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 7
     },
     "packages/bizsim-pack/src/lib/digest.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/document.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 3
     },
     "packages/bizsim-pack/src/lib/gates/agent-pack.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 3
     },
     "packages/bizsim-pack/src/lib/gates/assessment.ts": {
       "maxUncovered": 6
@@ -192,22 +192,22 @@
       "maxUncovered": 8
     },
     "packages/bizsim-pack/src/lib/gates/brief.ts": {
-      "maxUncovered": 7
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/gates/final.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/gates/frame.ts": {
-      "maxUncovered": 3
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/gates/panel.ts": {
-      "maxUncovered": 8
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/lib/gates/pev.ts": {
-      "maxUncovered": 3
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/lib/gates/plan.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 3
     },
     "packages/bizsim-pack/src/lib/gates/read-state.ts": {
       "maxUncovered": 2
@@ -219,97 +219,97 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/gates/scenario.ts": {
-      "maxUncovered": 8
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/gates/sources.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/gates/structure.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/gates/trace.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/ingest-ooxml.ts": {
-      "maxUncovered": 20
+      "maxUncovered": 18
     },
     "packages/bizsim-pack/src/lib/ingest-pdf.ts": {
-      "maxUncovered": 30
+      "maxUncovered": 25
     },
     "packages/bizsim-pack/src/lib/ingest-zip.ts": {
-      "maxUncovered": 13
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/lib/ingest.ts": {
-      "maxUncovered": 14
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/init.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 3
     },
     "packages/bizsim-pack/src/lib/ledger.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 36
     },
     "packages/bizsim-pack/src/lib/manual.ts": {
-      "maxUncovered": 5
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/md.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/navigation.ts": {
-      "maxUncovered": 6
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/pack-id.ts": {
-      "maxUncovered": 8
+      "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/pack.ts": {
-      "maxUncovered": 6
+      "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/paths.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/posture.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 3
     },
     "packages/bizsim-pack/src/lib/present-receipt.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/publish.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 3
     },
     "packages/bizsim-pack/src/lib/read.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/lib/research.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 3
     },
     "packages/bizsim-pack/src/lib/run-question.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 3
     },
     "packages/bizsim-pack/src/lib/run-settings.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/session-log.ts": {
-      "maxUncovered": 4
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/setup-record.ts": {
       "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/state.ts": {
-      "maxUncovered": 5
+      "maxUncovered": 18
     },
     "packages/bizsim-pack/src/lib/trace.ts": {
-      "maxUncovered": 9
+      "maxUncovered": 8
     },
     "packages/bizsim-pack/src/lib/trajectory-diagnose.ts": {
-      "maxUncovered": 29
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/lib/value.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/workspace.ts": {
-      "maxUncovered": 7
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/lib/write.ts": {
-      "maxUncovered": 2
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/shared/contracts.ts": {
       "maxUncovered": 2

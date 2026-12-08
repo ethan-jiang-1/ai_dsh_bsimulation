@@ -194,7 +194,7 @@ export function baselineFrom(
   }
   return {
     format: 3,
-    branchFloor: previous.branchFloor ?? 85.5,
+    branchFloor: previous.branchFloor ?? 82,
     clientBranchFloor: previous.clientBranchFloor ?? 66,
     lineAllowance: previous.lineAllowance ?? LINE_ALLOWANCE,
     clientLineAllowance: previous.clientLineAllowance ?? CLIENT_LINE_ALLOWANCE,

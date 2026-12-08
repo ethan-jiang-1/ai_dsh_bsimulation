@@ -133,12 +133,13 @@ test('mergeLcovTexts measures lines on the most precise report and still sums hi
 })
 
 test('the precise branch ratchets live in the baseline, not a decimal Node threshold', () => {
-  // Node truncates decimal thresholds and aggregates across scopes; the gate owns 85.5 (host) and 66 (client).
+  // Node truncates decimal thresholds and aggregates across scopes; the gate owns the host floor
+  // (re-derived at 82 for the single Vitest runner) and 66 (client).
   const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'checks/quality/coverage-baseline.json'), 'utf8')) as {
     branchFloor?: number
     clientBranchFloor?: number
   }
-  assert.equal(baseline.branchFloor, 85.5)
+  assert.equal(baseline.branchFloor, 82)
   assert.equal(baseline.clientBranchFloor, 66)
 })
 

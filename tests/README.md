@@ -138,7 +138,7 @@ half is measured by `pnpm test:coverage:client` (`src/client/**`,
 it. Generated artifacts under `packages/bizsim-pack/lib/` (`lib/client.js`, `lib/index.js`, `lib/bsim-cli.js`) are **not**
 instrumented; its modules are. The printed percentages are context, not the
 gate: each file records how many uncovered lines it may have (observed + a
-2-line allowance; 5 for the client), and the total branch floor is 85.5 host /
+2-line allowance; 5 for the client), and the total branch floor is 82 host (re-derived for the single runner; 85.5 under the retired dual runner) /
 66 client. A reviewed `ignore` list may name a dead line V8 attributes
 inconsistently (with a reason and a removal condition); the rest of the count
 still applies. The corrupt-zstd test in `lib/evidence/trace.spec.ts` covers the
