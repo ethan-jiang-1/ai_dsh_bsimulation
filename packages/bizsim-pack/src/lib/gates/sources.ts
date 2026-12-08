@@ -72,15 +72,22 @@ function checkBpBinding(sources: readonly Record<string, unknown>[], state: RunS
   if (bp.sha256 !== expected) errors.push('SRC-1 sha256 does not match state.bp_sha256')
 }
 
-function checkLedger(runDir: string, errors: string[], state: RunState): Set<string> {
+interface LedgerResult {
+  readonly ids: Set<string>
+  readonly byId: Map<string, Record<string, unknown>>
+}
+
+function checkLedger(runDir: string, errors: string[], state: RunState): LedgerResult {
+  const empty: LedgerResult = { ids: new Set(), byId: new Map() }
   const data = readJson(runDir, 'basis/sources.json', errors, 'basis/sources.json')
-  if (!data) return new Set()
+  if (!data) return empty
   if (data.schema !== 1) errors.push('basis/sources.json schema must be 1')
   if (!Array.isArray(data.sources) || data.sources.length === 0) {
     errors.push('basis/sources.json needs a non-empty sources array')
-    return new Set()
+    return empty
   }
   const ids = new Set<string>()
+  const byId = new Map<string, Record<string, unknown>>()
   const validSources: Record<string, unknown>[] = []
   for (const [index, source] of data.sources.entries()) {
     const label = isRecord(source) && typeof source.source_id === 'string' ? source.source_id : `sources[${index}]`
@@ -95,6 +102,7 @@ function checkLedger(runDir: string, errors: string[], state: RunState): Set<str
       errors.push(`${label} is duplicated`)
     } else {
       ids.add(source.source_id)
+      byId.set(source.source_id, source)
     }
     for (const key of SOURCE_COLUMNS) {
       const val = source[key]
@@ -103,10 +111,16 @@ function checkLedger(runDir: string, errors: string[], state: RunState): Set<str
     checkSourceFields(errors, label, source, '')
   }
   checkBpBinding(validSources, state, errors)
-  return ids
+  return { ids, byId }
 }
 
-function checkSourceTable(runDir: string, ids: ReadonlySet<string>, errors: string[], state: RunState): void {
+function checkSourceTable(
+  runDir: string,
+  ids: ReadonlySet<string>,
+  byId: ReadonlyMap<string, Record<string, unknown>>,
+  errors: string[],
+  state: RunState,
+): void {
   const files = caseFiles(runDir)
   const file = path.join(runDir, 'basis/BASIS.md')
   if (!files.exists(file)) {
@@ -152,6 +166,17 @@ function checkSourceTable(runDir: string, ids: ReadonlySet<string>, errors: stri
       sensitivity: cell(row, 'sensitivity'),
       sha256: cell(row, 'sha256'),
     }, ' in ## Sources')
+    // Two views, one source: every declared field must agree (one shared predicate).
+    const json = byId.get(id)
+    if (json) {
+      for (const field of ['kind', 'locator', 'owner', 'readiness', 'sensitivity', 'sha256']) {
+        const markdown = cell(row, field)
+        const ledger = asText(json[field]).trim()
+        if (markdown && ledger && markdown !== ledger) {
+          errors.push(`${id} ${field} disagrees between ## Sources (${markdown}) and basis/sources.json (${ledger})`)
+        }
+      }
+    }
   }
   for (const id of ids) if (!markdownIds.has(id)) errors.push(`${id} is missing from ## Sources`)
   for (const id of markdownIds) if (!ids.has(id)) errors.push(`${id} is missing from basis/sources.json`)
@@ -257,10 +282,10 @@ export function checkSources(runDir: string): GateCheckResult {
   if (res.early !== undefined) return res.early
   const { state } = res
   const errors: string[] = []
-  const ids = checkLedger(runDir, errors, state)
-  checkSourceTable(runDir, ids, errors, state)
+  const ledger = checkLedger(runDir, errors, state)
+  checkSourceTable(runDir, ledger.ids, ledger.byId, errors, state)
   checkCoverage(runDir, errors)
-  checkBasisRefs(runDir, ids, errors)
-  checkDecisionRefs(runDir, ids, errors)
+  checkBasisRefs(runDir, ledger.ids, errors)
+  checkDecisionRefs(runDir, ledger.ids, errors)
   return { ok: errors.length === 0, errors }
 }

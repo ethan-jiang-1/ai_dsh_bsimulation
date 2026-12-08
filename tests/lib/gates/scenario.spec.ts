@@ -16,7 +16,7 @@ const FILLED = `# Scenarios
 
 | driver_id | formula / relation | input_basis_refs | output | unit | time_scope | sensitivity |
 |---|---|---|---|---|---|---|
-| D1 | D2 x 10 | B-001, B-002 | 100 | EUR | month 1-12 | none |
+| D1 | D2 x 10 | B-001 | 100 | EUR | month 1-12 | none |
 
 ## Derived Metrics
 
@@ -83,7 +83,7 @@ test('driver without a formula fails', () => {
 
 test('driver without a B-* reference fails', () => {
   const runDir = freshRun()
-  write(runDir, FILLED.replace('B-001, B-002', 'no basis'))
+  write(runDir, FILLED.replace('B-001', 'no basis'))
   const result = runGate(runDir, 'scenario')
   assert.equal(result.ok, false)
   assert.match(result.errors.join('; '), /basis ref/)

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { caseFiles } from '../read.ts'
-import { isPlaceholderText } from '../document.ts'
+import { isPlaceholderBlock, isPlaceholderText } from '../document.ts'
 import { sectionBody, sectionTable } from '../md.ts'
 import { latestDecision } from '../ledger.ts'
 import { readQuestion } from '../run-question.ts'
@@ -98,7 +98,7 @@ export function checkFrame(runDir: string): GateCheckResult {
     for (const heading of FRAME_SECTIONS) {
       const body = sectionBody(text, heading)
       if (body === null) errors.push(`frame missing ## ${heading}`)
-      else if (placeholder(body)) errors.push(`frame ## ${heading} is empty or a placeholder`)
+      else if (placeholder(body) || isPlaceholderBlock(body)) errors.push(`frame ## ${heading} is empty or a placeholder`)
     }
     for (const table of FRAME_TABLES) {
       checkTable(text, table.heading, table.idPattern, table.fields, errors, { required: table.required })

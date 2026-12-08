@@ -156,6 +156,12 @@ function checkChairConsistency(text: string, verdicts: readonly unknown[], error
     errors.push('PANEL consensus must indicate mixed/split (or Chinese 分歧) when the verdicts differ')
   }
   if (isNoDissent(dissent)) errors.push('PANEL dissent is none while the verdicts differ')
+  // A blocking verdict must leave the human a route (expert-panel spec): the
+  // panel report has to surface an H1 option for more evidence, rerun, or
+  // conditional progression.
+  if (values.includes('strong_oppose') && !/evidence|rerun|re-?run|conditional|证据|重跑|有条件/.test(text.toLowerCase())) {
+    errors.push('PANEL has a strong_oppose verdict but surfaces no H1 option (more evidence, rerun, or conditional progression)')
+  }
 }
 
 /**

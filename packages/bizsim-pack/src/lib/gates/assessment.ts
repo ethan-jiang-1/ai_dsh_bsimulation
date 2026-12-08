@@ -2,6 +2,7 @@ import path from 'node:path'
 import { decisionRows } from '../ledger.ts'
 import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.ts'
+import { isPlaceholderBlock } from '../document.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
 import { assertStructuralClean, parseDocument, type DocumentTable } from '../document.ts'
@@ -164,9 +165,9 @@ export function checkAssessment(runDir: string): GateCheckResult {
   if (!files.exists(assessment)) return { ok: false, errors: ['missing assessment/ASSESSMENT.md'] }
   const text = files.read(assessment)
   if (!hasSection(text, '## Core conclusion')) errors.push('missing ## Core conclusion')
-  else if (!hasSectionContent(text, 'Core conclusion')) errors.push('## Core conclusion is empty')
+  else if (!hasSectionContent(text, 'Core conclusion') || isPlaceholderBlock(sectionBody(text, 'Core conclusion'))) errors.push('## Core conclusion is empty or a placeholder')
   if (!hasSection(text, '## Human decisions needed')) errors.push('missing ## Human decisions needed')
-  else if (!hasSectionContent(text, 'Human decisions needed')) errors.push('## Human decisions needed is empty')
+  else if (!hasSectionContent(text, 'Human decisions needed') || isPlaceholderBlock(sectionBody(text, 'Human decisions needed'))) errors.push('## Human decisions needed is empty or a placeholder')
 
   let state: RunState | null = null
   try {

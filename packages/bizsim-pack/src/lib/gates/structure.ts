@@ -5,6 +5,7 @@ import { keyLines, normalizeLines, parseDocument } from '../document.ts'
 import { comparisonSet } from '../decisions.ts'
 import { hasDecisionTypeAt } from '../ledger.ts'
 import { stateSchemaVersion } from '../compat.ts'
+import { phaseGates } from './phase-gates.ts'
 import { readState, sha256, type RunState } from '../state.ts'
 import { postureSummary } from '../posture.ts'
 import { readQuestionSafe } from '../run-question.ts'
@@ -61,6 +62,23 @@ function compassValue(text: string, field: string): string | null {
     if (match?.[1] !== undefined) return match[1].trim()
   }
   return null
+}
+
+/** The exact `- Gate:` text the writer derives for this state, or null when the
+ * runtime branch depends on facts the compass does not carry (reviewed). */
+function expectedGateLine(state: RunState): string | null {
+  if (state.status === 'blocked' || state.status === 'superseded') return 'none (decision step; see `reference/PHASES.md`)'
+  let target: string | null = null
+  if (state.phase === 'intake') target = 'framed'
+  else if (state.phase === 'framed') target = 'basis'
+  else if (state.phase === 'basis') target = 'simulated'
+  else if (state.phase === 'simulated') target = 'reviewed'
+  else if (state.phase === 'candidates') target = 'validated'
+  else if (state.phase === 'validated') target = 'closed'
+  if (target === null) return null
+  const gates = phaseGates(state.run_type, target)
+  const text = gates.length ? gates.map(name => `\`${name}\``).join(' + ') : 'none'
+  return `${target}: ${text}`
 }
 
 /** CURRENT.md must agree with every field it derives from state (BUG-142). */
@@ -121,6 +139,18 @@ function compassErrors(compass: string, state: RunState, runDir: string): string
   const status = compassValue(compass, 'status')
   if ((status !== null && !status.endsWith(` (${state.status})`)) || (status === null && versionedRun)) {
     errors.push('CURRENT.md is not derived from state.json (status mismatch)')
+  }
+  // The `- Gate:` line is the operator's only statement of what a phase advance
+  // will enforce; a weakened or edited line must go red (CHARTER §3).
+  const gateRow = keyLines(parseDocument(compass)).find(row => row.key === 'gate')
+  const gateLine = gateRow === undefined ? null : gateRow.value.trim()
+  if (gateLine === null) {
+    if (versionedRun) errors.push('CURRENT.md is missing the Gate line')
+  } else {
+    const expected = expectedGateLine(state)
+    if (expected !== null && gateLine !== expected) {
+      errors.push(`CURRENT.md Gate line is not derived from state.json (expected ${expected}, got ${gateLine})`)
+    }
   }
   return errors
 }

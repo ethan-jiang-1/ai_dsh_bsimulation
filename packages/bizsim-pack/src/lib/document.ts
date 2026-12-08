@@ -393,6 +393,23 @@ export function isPlaceholderText(value: unknown): boolean {
   return normalized === '' || BARE_PLACEHOLDER.test(normalized)
 }
 
+/**
+ * True when a whole section body carries nothing but placeholders: every
+ * non-empty line is a bare `TBD`/`TODO`/`...`, or the body is only a table
+ * (prose where prose is required). The single-line predicate is not enough:
+ * a required prose section can be "filled" with a list of placeholders.
+ */
+export function isPlaceholderBlock(value: unknown, options: { readonly allowTable?: boolean | undefined } = {}): boolean {
+  const lines = asText(value).split('\n').map(line => line.trim()).filter(line => line !== '')
+  if (lines.length === 0) return true
+  // A table is data in a table-shaped section (a readiness summary) and a
+  // placeholder in a prose section (an objective).
+  if (options.allowTable !== true && lines.every(line => isTableLine(line))) return true
+  const narrative = lines.filter(line => !isTableLine(line))
+  if (narrative.length === 0) return false
+  return narrative.every(line => isPlaceholderText(line))
+}
+
 function isTableLine(line: string): boolean {
   return line.trim().startsWith('|')
 }

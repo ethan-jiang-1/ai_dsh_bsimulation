@@ -185,7 +185,19 @@ export function caseFiles(runDir: string): CaseFilesHandle {
       return fs.existsSync(contained(target))
     },
     read(target: string): string {
-      return fs.readFileSync(contained(target), 'utf8')
+      const resolved = contained(target)
+      try {
+        return fs.readFileSync(resolved, 'utf8')
+      } catch (error) {
+        // A directory or a permission failure is data the gate names, never a
+        // kernel errno the operator has to decode (CHARTER §3).
+        const code = errorCodeOf(error)
+        const kind = code === 'EISDIR' ? 'a directory' : code === 'EACCES' || code === 'EPERM' ? 'unreadable' : null
+        if (kind !== null) {
+          throw Object.assign(new Error(`${target}: is ${kind}, not a regular file`), { code, syscall: 'read' })
+        }
+        throw error
+      }
     },
     /**
      * The entry kind of a contained path: `file`, `dir`, `other`, or `missing`.

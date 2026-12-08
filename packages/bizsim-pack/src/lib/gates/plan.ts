@@ -107,6 +107,15 @@ function checkCandidatePlan(runDir: string, candidate: string): string[] {
   const level = headerValue(text, 'plan_level')
   const validLevel = level !== null && (LEVELS as readonly string[]).includes(level)
   if (!validLevel) errors.push(`PLAN.md plan_level ${level ?? 'missing'} is not sketch|draft|candidate`)
+  // A sketch is a pre-comparison convenience; the validated boundary requires
+  // the full plan matrix (artifacts/candidate-plan spec).
+  if (validLevel && level === 'sketch') {
+    let phase: string | null = null
+    try { phase = readState(runDir).phase } catch { phase = null }
+    if (phase === 'validated' || phase === 'closed') {
+      errors.push(`PLAN.md plan_level sketch is not accepted at ${phase}; declare draft or candidate`)
+    }
+  }
 
   const required = Object.entries(TABLES).filter(([, spec]) => {
     if (!validLevel) return false

@@ -57,7 +57,7 @@ export const SCENARIOS = `# Scenarios
 
 | driver_id | formula / relation | input_basis_refs | output | unit | time_scope | sensitivity |
 |---|---|---|---|---|---|---|
-| D1 | D2 x 10 | B-001, B-002 | 100 | EUR | month 1-12 | none |
+| D1 | D2 x 10 | B-001 | 100 | EUR | month 1-12 | none |
 
 ## Derived Metrics
 

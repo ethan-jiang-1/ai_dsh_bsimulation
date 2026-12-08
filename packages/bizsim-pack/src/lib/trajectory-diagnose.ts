@@ -921,6 +921,22 @@ export function diagnoseRun(runDir: string, options: DiagnoseOptions = {}): Traj
     ? loadBucketTree(state.session_id, sessionsDir)
     : { lead: null, children: [], scannedBuckets: 0 }
   const smells: DiagnosticSmell[] = []
+  // A run that names a session but has no readable log has no provenance to
+  // judge: say so instead of reporting a clean, empty report (BUG-667).
+  if (state.session_id && tree.lead === null) {
+    smells.push({
+      kind: 'unreadable-session',
+      detail: `session ${state.session_id} has no readable log under ${sessionsDir ?? '(no DSH_HOME)'}; the trajectory could not be judged`,
+    })
+  }
+  // A run that names a session but has no readable log has no provenance to
+  // judge: say so instead of reporting a clean, empty report (BUG-667).
+  if (state.session_id && tree.lead === null) {
+    smells.push({
+      kind: 'unreadable-session',
+      detail: `session ${state.session_id} has no readable log under ${sessionsDir ?? '(no DSH_HOME)'}; the trajectory could not be judged`,
+    })
+  }
   const checkRows = detectGateThrashing(resolvedRun, smells)
   const consistency = checkProjectionConsistency(resolvedRun, state, tree.lead, tree.children, home, {
     buildProcess: options.buildProcess,

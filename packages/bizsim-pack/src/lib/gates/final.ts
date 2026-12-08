@@ -184,7 +184,10 @@ function checkFinalOutcome(
 ): void {
   if (!disposition) return
   const expected = OUTCOME[disposition.option]
-  if (!expected) return
+  if (!expected) {
+    errors.push(`FINAL cannot derive an outcome: the H2 option "${disposition.option}" is not adopt|revise|alternative|reject`)
+    return
+  }
   const outcome = topHeaderValue(text, 'outcome_kind')
   if (!outcome) errors.push(`FINAL needs - outcome_kind: ${expected}`)
   else if (outcome !== expected) errors.push(`FINAL outcome_kind ${outcome} does not match the disposition ${disposition.option} (${expected})`)

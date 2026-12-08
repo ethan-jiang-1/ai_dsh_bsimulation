@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { caseFiles, describeReadFailure, readJsonObject } from '../read.ts'
-import { hasSection, hasSectionContent, sectionTable } from '../md.ts'
+import { hasSection, hasSectionContent, sectionBody, sectionTable } from '../md.ts'
 import { stateSchemaVersion } from '../compat.ts'
-import { parseDocument, registerRows, type DocumentTable } from '../document.ts'
+import { isPlaceholderBlock, parseDocument, registerRows, type DocumentTable } from '../document.ts'
 import { asText, isRecord } from '../value.ts'
 import { readRunState, type GateCheckResult } from './read-state.ts'
 
@@ -212,7 +212,7 @@ export function checkBasis(runDir: string): GateCheckResult {
   }
   const text = files.read(basis)
   if (!hasSection(text, '## Readiness Summary')) errors.push('missing ## Readiness Summary')
-  else if (!hasSectionContent(text, 'Readiness Summary')) errors.push('## Readiness Summary has no data rows')
+  else if (!hasSectionContent(text, 'Readiness Summary') || isPlaceholderBlock(sectionBody(text, 'Readiness Summary'), { allowTable: true })) errors.push('## Readiness Summary has no readable rows')
 
   const markdownIds = new Set<string>()
   const markdownRows = new Map<string, string[]>()

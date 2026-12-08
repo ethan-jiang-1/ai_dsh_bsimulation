@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { basisUnits, computeMetric, numericBasisValues, parseStrictNumeric, type ComputeMetricResult } from '../calc.ts'
 import { isPlaceholderText } from '../document.ts'
-import { caseFiles } from '../read.ts'
+import { caseFiles, readJsonObject } from '../read.ts'
 import { sectionContentLines, sectionTable } from '../md.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
@@ -234,7 +234,7 @@ function checkDerivedLegacy(text: string, errors: string[]): void {
   }
 }
 
-function checkDriverTree(text: string, errors: string[]): void {
+function checkDriverTree(text: string, errors: string[], knownBasis: ReadonlySet<string> | null = null): void {
   const drivers = sectionTable(text, 'Driver Tree')
   if (!drivers) {
     errors.push('missing ## Driver Tree table')
@@ -253,7 +253,23 @@ function checkDriverTree(text: string, errors: string[]): void {
     const name = idCol >= 0 && row[idCol] ? row[idCol] : '?'
     if (!row[formulaCol]) errors.push(`driver ${name} has no formula`)
     if (!/B-\d+/.test(row[refsCol] ?? '')) errors.push(`driver ${name} has no B-* basis ref`)
+    for (const ref of (row[refsCol] ?? '').match(/B-\d+/g) ?? []) {
+      if (knownBasis !== null && !knownBasis.has(ref)) errors.push(`driver ${name} cites unknown basis id ${ref}`)
+    }
   }
+}
+
+/** The basis ids the frozen ledger declares, or an empty list when unreadable. */
+function basisIdsOf(runDir: string): string[] {
+  const result = readJsonObject(runDir, 'basis/basis.json')
+  if (!result.ok) return []
+  const items = result.value.items
+  if (!Array.isArray(items)) return []
+  const ids: string[] = []
+  for (const item of items) {
+    if (isRecord(item) && typeof item.basis_id === 'string') ids.push(item.basis_id)
+  }
+  return ids
 }
 
 function checkScenarioMatrix(text: string, errors: string[]): void {
@@ -289,8 +305,8 @@ function checkScenarioMatrix(text: string, errors: string[]): void {
   }
   rows.forEach((row, index) => {
     const name = names[index] || `row ${index + 1}`
-    if (!row[triggerCol]) errors.push(`scenario ${name} has no trigger`)
-    if (!row[ownerCol]) errors.push(`scenario ${name} has no human_owner`)
+    if (!row[triggerCol] || isPlaceholderText(row[triggerCol])) errors.push(`scenario ${name} has no trigger`)
+    if (!row[ownerCol] || isPlaceholderText(row[ownerCol])) errors.push(`scenario ${name} has no human_owner`)
   })
 }
 
@@ -310,7 +326,15 @@ export function checkScenario(runDir: string): GateCheckResult {
   }
   const v6 = stateSchemaVersion(state) >= 6
 
-  checkDriverTree(text, errors)
+  let knownBasis: ReadonlySet<string> | null = null
+  try {
+    const ids = new Set<string>()
+    for (const id of basisIdsOf(runDir)) ids.add(id)
+    knownBasis = ids
+  } catch {
+    knownBasis = null
+  }
+  checkDriverTree(text, errors, knownBasis)
   if (v6) checkDerivedV6(runDir, text, errors)
   else checkDerivedLegacy(text, errors)
   checkScenarioMatrix(text, errors)

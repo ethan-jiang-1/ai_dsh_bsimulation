@@ -8,6 +8,7 @@ import { checkFrame } from './gates/frame.ts'
 import { checkPanel } from './gates/panel.ts'
 import { checkPev } from './gates/pev.ts'
 import { checkPlan } from './gates/plan.ts'
+import { GATE_MIN_SCHEMA, gateApplies } from './gates/phase-gates.ts'
 import { runSchemaVersion, type GateCheckResult } from './gates/read-state.ts'
 import { checkRecord } from './gates/record.ts'
 import { checkReview } from './gates/review.ts'
@@ -15,10 +16,11 @@ import { checkScenario } from './gates/scenario.ts'
 import { checkSources } from './gates/sources.ts'
 import { checkStructure } from './gates/structure.ts'
 import { checkTrace } from './gates/trace.ts'
-import { RUN_SCHEMA_VERSION } from './state.ts'
 import { errorMessageOf } from './value.ts'
+import { isArtifactReadError } from './read.ts'
 
 export type { GateCheckResult } from './gates/read-state.ts'
+export { phaseGates } from './gates/phase-gates.ts'
 
 const CHECKS: Readonly<Record<string, (runDir: string) => GateCheckResult>> = {
   structure: checkStructure,
@@ -39,28 +41,11 @@ const CHECKS: Readonly<Record<string, (runDir: string) => GateCheckResult>> = {
   trace: checkTrace,
 }
 
-/**
- * The minimum run-contract version each gate needs. A gate absent here applies
- * to every run, including a legacy one. I2–I7 add their gates with a higher
- * version; the value is the run contract version, not a package version.
- */
-const GATE_MIN_SCHEMA: Readonly<Record<string, number>> = {
-  record: 1,
-  sources: 2,
-  frame: 3,
-  authorize: 3,
-  review: 3,
-  plan: 7,
-  brief: 9,
-}
-
 /** Every gate, in reporting order. `all` and `full` are one alias pair. */
 const GATE_NAMES = Object.keys(CHECKS)
 
 /** Every checkable gate name plus `all` and `full` aliases. */
 export const GATES: readonly string[] = [...GATE_NAMES, 'all', 'full']
-
-const PANEL_RUN_TYPES = ['stress_test', 'decision_review']
 
 export interface NamedGateResult extends GateCheckResult {
   readonly name: string
@@ -86,32 +71,6 @@ export interface RunGateResult {
 }
 
 /**
- * True when the gate belongs to the run's contract. A missing state (`null`)
- * does not skip anything: the gate must fail on the missing state, not report
- * a legacy pass.
- */
-function gateApplies(gate: string, version: number | null | undefined): boolean {
-  if (version === null || version === undefined) return true
-  return (GATE_MIN_SCHEMA[gate] ?? 0) <= version
-}
-
-/**
- * One table: what every run needs to enter a phase, and what a long run adds.
- * `quick_review` never adds the long lanes; panel and PEV-A only exist for
- * `stress_test` and `decision_review`.
- */
-const PHASE_GATES: Readonly<Record<string, { readonly all: readonly string[]; readonly long?: readonly string[] }>> = {
-  intake: { all: [] },
-  framed: { all: ['frame'] },
-  basis: { all: [] },
-  simulated: { all: ['basis', 'sources', 'authorize'] },
-  reviewed: { all: ['authorize', 'structure', 'brief', 'assessment', 'scenario'], long: ['panel', 'pev'] },
-  candidates: { all: ['review'] },
-  validated: { all: ['structure', 'pev', 'plan'] },
-  closed: { all: ['authorize', 'structure', 'brief', 'record', 'final', 'review'], long: ['panel', 'pev'] },
-}
-
-/**
  * The append-only `logs/checks.md` gate strings each phase's rail shows. This is
  * the one vocabulary for the cockpit: `check:<gate>` for a standalone check and
  * `advance:<phase>` for a phase advance, plus the fixed `init`/`publish` rows.
@@ -125,18 +84,6 @@ export const PHASE_LOG_GATES: Readonly<Record<string, readonly string[]>> = {
   candidates: ['check:plan', 'advance:candidates'],
   validated: ['check:final', 'advance:validated'],
   closed: ['check:final', 'check:brief', 'check:record', 'check:trace', 'publish', 'advance:closed'],
-}
-
-/**
- * Gates a run must pass to enter `target`, derived from its run type and the
- * run's contract version. A gate above the version is filtered out; it is not
- * silently passed.
- */
-export function phaseGates(runType: string, target: string, version: number | null = RUN_SCHEMA_VERSION): string[] {
-  const row = PHASE_GATES[target]
-  if (!row) return []
-  const gates = PANEL_RUN_TYPES.includes(runType) ? [...row.all, ...(row.long ?? [])] : [...row.all]
-  return gates.filter(name => gateApplies(name, version))
 }
 
 function legacyResult(name: string, version: number | null | undefined): NamedGateResult {
@@ -157,8 +104,10 @@ function evaluateGate(runDir: string, name: string, version: number | null): Nam
   try {
     return { name, ...check(runDir) }
   } catch (error) {
-    // A grammar violation is a failed gate with its rule id, not a crash.
+    // A grammar violation or a classified artifact read is a failed gate with
+    // its artifact named, not a crash.
     if (error instanceof Error && error.name === 'GrammarError') return { name, ok: false, errors: [error.message] }
+    if (isArtifactReadError(error)) return { name, ok: false, errors: [errorMessageOf(error)] }
     // Any other throw is a malformed artifact or a bug: still a failed gate.
     return { name, ok: false, errors: [`gate crashed: ${errorMessageOf(error)}`] }
   }

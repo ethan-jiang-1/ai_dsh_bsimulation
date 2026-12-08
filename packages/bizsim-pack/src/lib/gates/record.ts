@@ -50,7 +50,17 @@ export function checkRecord(runDir: string): GateCheckResult {
   const table = sectionTable(files.read(file), 'Identity')
   if (!table) return { ok: false, errors: ['RUN_RECORD.md missing ## Identity table'] }
 
-  const data = new Map(table.data.map(row => [row[0], row[1]]))
+  // A duplicated identity field hides a divergence from the reader: fail it
+  // instead of letting a Map keep the last row.
+  const data = new Map<string, string>()
+  for (const row of table.data) {
+    const key = row[0] ?? ''
+    if (data.has(key)) continue
+    data.set(key, row[1] ?? '')
+  }
+  const duplicates = table.data
+    .map(row => row[0] ?? '')
+    .filter((key, index, all) => key !== '' && all.indexOf(key) !== index)
   const expected: Record<string, string | undefined> = {
     run_id: state.run_id,
     run_schema_version: String(state.run_schema_version),
@@ -72,6 +82,7 @@ export function checkRecord(runDir: string): GateCheckResult {
     }
   }
   const errors: string[] = []
+  for (const key of new Set(duplicates)) errors.push(`RUN_RECORD.md Identity repeats the ${key} row`)
   for (const field of required) {
     const actual = data.get(field)
     if (actual !== expected[field]) errors.push(`RUN_RECORD.${field} is ${actual ?? 'missing'}, expected ${expected[field]}`)

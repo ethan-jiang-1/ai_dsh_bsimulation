@@ -814,7 +814,7 @@ test('traceRun renders active goal details and findWorkspaceSessions skips corru
     fs.rmSync(decFile)
     fs.mkdirSync(decFile, { recursive: true })
     try {
-      assert.throws(() => withHome(home, () => traceRun(runDir)), /EISDIR/)
+      assert.throws(() => withHome(home, () => traceRun(runDir)), /is a directory, not a regular file/)
     } finally {
       fs.rmSync(decFile, { recursive: true, force: true })
       fs.writeFileSync(decFile, decText, 'utf8')
