@@ -27,7 +27,16 @@ const flag = (name: string, fallback: string | null): string | null => {
   const index = rest.indexOf(name)
   return index >= 0 ? rest[index + 1] ?? fallback : fallback
 }
-const values = (name: string): string[] => flagValues(rest, name)
+const values = (name: string): string[] => {
+  try {
+    return flagValues(rest, name)
+  } catch {
+    // Keep this command's own contract: a repeatable flag with no value is a
+    // usage error with exit 2, not an unhandled exception.
+    console.error(`missing value for ${name}`)
+    process.exit(2)
+  }
+}
 const has = (name: string): boolean => rest.includes(name)
 
 if (!changeId || changeId.startsWith('-')) {
