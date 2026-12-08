@@ -108,7 +108,7 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 ### <a id="r-058"></a>R-058 — Reintroducing retired distribution vocabulary or gating `CHARTER.md` with verbose tables
 - **Seam**: `governance`
 - **Rejected**: Reintroducing retired vocabulary listed in `docs/glossary.md` (`checks/terms.ts`), or pasting verbose multi-column policy tables (such as the 5-rung evidence ladder) directly into `CHARTER.md`.
-- **Why**: Retired vocabulary blurs DSH's six-axis distribution model; stuffing tables into `CHARTER.md` violates its role as a compact invariant index (`<= 135` lines in `doc-contract.spec.mjs`).
+- **Why**: Retired vocabulary blurs DSH's six-axis distribution model; stuffing tables into `CHARTER.md` violates its role as a compact invariant index (`<= 135` lines in `doc-contract.spec.ts`).
 - **Instead**: Keep `docs/glossary.md` as the sole coined/retired vocabulary ledger (`terms` gate) and keep `CHARTER.md` a concise index pointing each invariant to its owning doc and detector.
 - **Reopen when**: never: vocabulary and disclosure-budget invariant (`CHARTER.md` §8).
 - **Origin**: `2026-11-02-distribution-contract`, `2026-11-30-dsh-test-doctrine-internalization` (Legacy: D93, D149)

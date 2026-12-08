@@ -99,4 +99,4 @@ and the client README how-to — four carriers, one owner; do not add a fifth.
 
 - The cockpit surfaces: [cockpit](cockpit.md)
 - The locale default & polite-guest rule: [host-boundary spec](../../openspec/specs/platform/host-boundary/spec.md) · [R-005](../../openspec/rejected/platform.md#r-005)
-- The bundle tests: [cockpit-client.spec.mjs](../../tests/contracts/cockpit-client.spec.ts)
+- The bundle tests: [cockpit-client.spec.ts](../../tests/contracts/cockpit-client.spec.ts)

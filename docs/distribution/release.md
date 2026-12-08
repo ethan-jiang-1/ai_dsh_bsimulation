@@ -60,7 +60,7 @@ Current install and lifecycle facts are owned by
   pending. `bsim setup` only records the deployment after the pack is already a
   profile layer. The manifest declares `engines.dsh: ">=0.2.2-rc.5 <0.3.0"`,
   `license`, `repository`, and no `bin`.
-- **Gates:** `pnpm verify` runs `pack-artifact` and `pack-install` (`profile-smoke.mjs`
+- **Gates:** `pnpm verify` runs `pack-artifact` and `pack-install` (`profile-smoke.ts`
   + standalone setup/doctor). On a fresh clone without the vendored Web build,
   `pack-install` auto-discovers an installed `dsh` on `PATH` (or set `DSH_BIN=/path/to/dsh`), or run `pnpm vendor:build` first.
 

@@ -42,7 +42,7 @@ and eliminated role-topology routes for the `agent` domain
 
 ### <a id="r-018"></a>R-018 — Hand-maintained shadow command/gate allowlists in carrier-consistency tests or translating structural Markdown headings
 - **Seam**: `skill | gate`
-- **Rejected**: Hardcoding shadow lists of `bsim` CLI commands or gate names inside `carrier-consistency.spec.mjs`, or translating structural Markdown headings / field keys / IDs (`## Decision brief`, `B-*`, `D-*`, `SRC-*`) into Chinese on `zh` runs.
+- **Rejected**: Hardcoding shadow lists of `bsim` CLI commands or gate names inside `carrier-consistency.spec.ts`, or translating structural Markdown headings / field keys / IDs (`## Decision brief`, `B-*`, `D-*`, `SRC-*`) into Chinese on `zh` runs.
 - **Why**: Shadow allowlists silently drift the moment a CLI verb or gate is added or renamed; translating structural headings/IDs breaks deterministic artifact parsers and bilingual cross-gate parity.
 - **Instead**: Import real `COMMANDS` and `GATES` directly from `packages/bizsim-pack` in carrier-consistency tests, and keep prose localized (`zh`/`en`) while structural headings and identifiers remain English.
 - **Reopen when**: never: single-truth carrier and bilingual contract invariant.

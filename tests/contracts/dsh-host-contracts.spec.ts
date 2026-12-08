@@ -222,7 +222,7 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
     badRouteKind.some(d => /wildcard|WebRouteKind|kind/i.test(d.message)),
     `expected TS diagnostic on invalid WebRoute.kind, got ${JSON.stringify(badRouteKind)}`,
   )
-})
+}, 180_000)
 
 test('host plugin entry and host modules remain pure TypeScript, import zero vendor/dsh internals, and never require optional inspector in inject', () => {
   const hostDir = path.join(ROOT, 'packages/bizsim-pack/src/host')

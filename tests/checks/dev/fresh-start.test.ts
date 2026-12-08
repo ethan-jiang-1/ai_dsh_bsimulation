@@ -709,7 +709,7 @@ test('test runners fail fast with exact vendor-build recovery when vendored DSH 
     assert.match(whole.stderr, /vendor[\\/]dsh[\\/]vendor[\\/]include[\\/]lib[\\/]index\.js/)
     assert.match(whole.stderr, /bash tools\/dev\/vendor-build\.sh/)
 
-    // 2. checks/test/run.mjs --lane spec fails fast listing missing vendor libs and recovery command
+    // 2. checks/test/run.ts --lane spec fails fast listing missing vendor libs and recovery command
     fs.mkdirSync(path.join(root, 'checks/test'), { recursive: true })
     fs.mkdirSync(path.join(root, 'tests/contracts'), { recursive: true })
     fs.writeFileSync(path.join(root, 'tests/contracts/sample.spec.mjs'), "import test from 'node:test';\ntest('ok', () => {});\n")

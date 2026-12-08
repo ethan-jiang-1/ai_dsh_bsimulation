@@ -162,7 +162,7 @@ tool guard must justify its token cost and carry a retirement trigger. See
 - **Warrant and refute every rule.** Any new `AGENTS.md`, preset, or skill clause
   records the failure it prevents, its mechanical detector, and the condition under
   which it can be deleted. Root `AGENTS.md` is capped at the disclosure budget
-  enforced by `checks/gates/process.ts` and `doc-contract.spec.mjs`.
+  enforced by `checks/gates/process.ts` and `doc-contract.spec.ts`.
 - **Stress-test & Strip.** On base-model upgrades or major skill edits, ablate legacy
   instruction crutches, verify with `pnpm probe:eval -- --self-check` and
   over-refusal counter-examples (`sec-counterexample-*`), and delete any rule whose
