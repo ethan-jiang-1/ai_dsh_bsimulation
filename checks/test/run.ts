@@ -676,7 +676,7 @@ async function main(): Promise<void> {
       prefix: options.client ? 'packages/bizsim-pack/src/client/' : 'packages/bizsim-pack/',
       excludePrefixes: options.client
         ? ['packages/bizsim-pack/lib/']
-        : ['packages/bizsim-pack/src/client/', 'packages/bizsim-pack/src/shared/', 'packages/bizsim-pack/lib/'],
+        : ['packages/bizsim-pack/src/client/', 'packages/bizsim-pack/lib/'],
     })
     fs.writeFileSync(finalLcovPath, mergedLcov, 'utf8')
     if (!options.client) thresholdErrors = combinedThresholdErrors(mergedLcov)

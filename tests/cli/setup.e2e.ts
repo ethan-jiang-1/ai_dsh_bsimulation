@@ -128,7 +128,17 @@ function temp({ pack = true, patch = '', cli = 'file', dependency = true, preset
  * Hold one loopback port for the duration of `fn`. A port already in use is the
  * same condition, so the test does not depend on the host being idle there.
  */
+const portLocks = new Map<number, Promise<unknown>>()
+
+/** Serialize tests that occupy the same fixed dev port; a second hold would race the first's release. */
 async function withPortBusy(port: number, fn: () => Promise<unknown>): Promise<unknown> {
+  const previous = portLocks.get(port) ?? Promise.resolve()
+  const run = previous.catch(() => {}).then(() => holdPort(port, fn))
+  portLocks.set(port, run)
+  return run
+}
+
+async function holdPort(port: number, fn: () => Promise<unknown>): Promise<unknown> {
   const server = net.createServer()
   let held = false
   try {
