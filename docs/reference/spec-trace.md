@@ -57,6 +57,9 @@ block instead of scanning the whole table.
 | artifacts/scenarios | Derived metrics use a registered formula | `tests/lib/method/calc.spec.ts` :: the registered formulas compute their declared values |
 | artifacts/scenarios | Deterministic calculator validates numeric Basis inputs | `tests/lib/method/calc.spec.ts` :: computeMetric rejects null, empty string, boolean, and array parameters as not numeric |
 | cockpit/projection | Single host projection store stays read-only and race-safe | `tests/lib/cockpit/cockpit.e2e.ts` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
+| cockpit/projection | Read-route failures are coded, portable refusals | `tests/lib/cockpit/routes-contract-hardening.spec.ts` :: damaged state answers a coded portable refusal instead of a raw parser or errno string |
+| cockpit/projection | Session enter reports the effect it achieved | `tests/lib/cockpit/routes-contract-hardening.spec.ts` :: a reset against a session with no live agent reports the refusal instead of success |
+| cockpit/projection | Intake import answers metadata, not document bodies | `tests/lib/cockpit/routes-contract-hardening.spec.ts` :: intake import answers metadata only and does not persist document bodies in the manifest |
 | cockpit/projection | Process projection narrates phases, gate state, and child subagents read-only | `tests/lib/cockpit/cockpit-process.spec.ts` :: closed published run with earlier check:brief FAIL does not render blocked |
 | cockpit/projection | Run settings validate, serialize, persist per workspace, and resolve to posture | `tests/lib/run/run-settings.spec.ts` :: a POST carrying an unknown enum value is refused and leaves the file unchanged |
 | cockpit/projection | FINAL route and native document previews stay contained and consistent | `tests/lib/cockpit/cockpit.e2e.ts` :: process and brief agree with the final route on a symlinked FINAL |
