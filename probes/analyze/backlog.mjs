@@ -11,8 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot, resolveChange } from '../../checks/gates/lib.ts';
-import { namedChangesOf, readCard } from '../../tools/backlog/card.mjs';
-import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs';
+import { namedChangesOf, readCard } from '../../tools/backlog/card.ts';
+import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts';
 
 function issueNext(card) {
   if (card.status === '需要人') return `blocked on ${card.blockedBy ?? 'a human'}`;

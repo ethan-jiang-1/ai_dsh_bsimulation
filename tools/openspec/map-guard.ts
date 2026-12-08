@@ -13,26 +13,50 @@
  * gate: the suites are the detector; this only moves them to the moment the
  * fact is created, where the author still has the context to fix it.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 const DEFAULT_VITEST = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../node_modules/.bin',
   process.platform === 'win32' ? 'vitest.cmd' : 'vitest',
-);
+)
 
 /** The two suites that own "every source module and requirement is mapped". */
-export const MAP_SUITES = [
+export const MAP_SUITES: readonly string[] = [
   'tests/contracts/doc-structure.spec.ts',
   'tests/contracts/spec-trace.spec.ts',
-];
+]
+
+/** The exact command a plan runs; a test injects a stub with the same shape. */
+export interface MapGuardPlan {
+  command: string
+  args: string[]
+  suites: readonly string[]
+}
+
+/** What a guard run reports back; the child's own status plus its captured streams. */
+export interface MapGuardRunResult {
+  status: number | null
+  stdout?: string | Buffer | undefined
+  stderr?: string | Buffer | undefined
+}
+
+/** A child runner (injectable so the refusal path needs no stale repo). */
+export type MapGuardRun = (
+  command: string,
+  args: readonly string[],
+  options: { cwd: string; encoding: 'utf8'; shell: boolean; stdio: ['ignore', 'pipe', 'pipe'] },
+) => MapGuardRunResult
 
 /** The exact command the guard runs; exported so a test can hold it still. */
-export function mapGuardPlan({ vitest = DEFAULT_VITEST, suites = MAP_SUITES } = {}) {
-  return { command: vitest, args: ['run', '--config', 'vitest.config.ts', '--project', 'node', ...suites], suites };
+export function mapGuardPlan({ vitest = DEFAULT_VITEST, suites = MAP_SUITES }: {
+  vitest?: string
+  suites?: readonly string[]
+} = {}): MapGuardPlan {
+  return { command: vitest, args: ['run', '--config', 'vitest.config.ts', '--project', 'node', ...suites], suites }
 }
 
 /**
@@ -40,26 +64,34 @@ export function mapGuardPlan({ vitest = DEFAULT_VITEST, suites = MAP_SUITES } = 
  * are red. `run` is injectable so the refusal path is testable without a repo
  * whose maps are actually stale.
  */
-export function assertDocMapsGreen({ root, plan = mapGuardPlan(), run = spawnSync } = {}) {
-  if (!root) throw new Error('map guard needs a repository root');
-  for (const suite of plan.suites ?? MAP_SUITES) {
+export function assertDocMapsGreen({
+  root,
+  plan = mapGuardPlan(),
+  run = spawnSync,
+}: {
+  root: string
+  plan?: MapGuardPlan
+  run?: MapGuardRun
+}): MapGuardRunResult {
+  if (!root) throw new Error('map guard needs a repository root')
+  for (const suite of plan.suites) {
     if (!fs.existsSync(path.join(root, suite))) {
-      throw new Error(`cannot archive: the doc-map suite ${suite} is missing; restore it before closing a change`);
+      throw new Error(`cannot archive: the doc-map suite ${suite} is missing; restore it before closing a change`)
     }
   }
-  const result = run(plan.command, plan.args, {
+  const result = run(plan.command, [...plan.args], {
     cwd: root,
     encoding: 'utf8',
     shell: process.platform === 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  })
   if (result.status !== 0) {
-    const tail = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim().split('\n').slice(-20).join('\n');
+    const tail = `${String(result.stdout ?? '')}\n${String(result.stderr ?? '')}`.trim().split('\n').slice(-20).join('\n')
     throw new Error(
       'cannot archive: the doc maps are stale — every new source module and requirement '
       + 'needs its map row in packages/bizsim-pack/src/README.md or docs/reference/spec-trace.md '
       + `(pnpm test:spec)\n${tail}`,
-    );
+    )
   }
-  return result;
+  return result
 }

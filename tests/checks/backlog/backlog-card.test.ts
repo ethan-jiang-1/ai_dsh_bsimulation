@@ -2,8 +2,8 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { parseChangeMap, permanentRegression, readCard, redGreenErrors, reviewErrors } from '../../../tools/backlog/card.mjs'
-import { parseFrontmatter, setFrontmatter } from '../../../tools/backlog/frontmatter.mjs'
+import { type Card, parseChangeMap, permanentRegression, readCard, redGreenErrors, reviewErrors } from '../../../tools/backlog/card.ts'
+import { parseFrontmatter, setFrontmatter } from '../../../tools/backlog/frontmatter.ts'
 import { tempRoot, write } from '../../helpers/paths.mjs'
 
 function change(root: string, id: string, { klass = 'contract', skip = false, delta = true } = {}): void {
@@ -14,12 +14,20 @@ function change(root: string, id: string, { klass = 'contract', skip = false, de
   if (delta) write(root, `openspec/changes/${id}/specs/run-protocol/spec.md`, '## ADDED Requirements\n\n### Requirement: x\n\nText.\n')
 }
 
-function issueCard(changes = ['change-a']) {
+function issueCard(changes = ['change-a']): Card {
   return {
+    id: 'card-1',
+    file: '',
     pool: 'issues',
+    text: '',
     fm: { status: '已结', opened: '2026-10-22', type: 'Task' },
-    map: { changes, carriedBy: null },
-    header: { status: '已结' },
+    fmErrors: [],
+    hasFrontmatter: true,
+    map: {
+      body: '', count: null, changes, carriedBy: null,
+      whyThisMany: null, notSplitBecause: null, landingOrder: null,
+    },
+    header: { status: '已结', type: null, created: null, severity: null, fix: null, head: '', legacy: false },
   }
 }
 
@@ -106,7 +114,7 @@ test('skip_specs and 0-change cards may skip with a reason', () => {
     review: 'skipped', reviewed: '2026-10-22', review_note: 'docs/tooling only',
   }), [])
 
-  const zero = { pool: 'issues', fm: { status: '已结' }, map: { changes: [], carriedBy: null }, header: { status: '已结' } }
+  const zero = issueCard([])
   assert.deepEqual(reviewErrors(root, zero, {
     review: 'skipped', reviewed: '2026-10-22', review_note: 'direct edit',
   }), [])

@@ -41,7 +41,7 @@ type: Task
 
 ## 未决问题
 
-无工程未决项；因 Change 1（`ts-03b`）属于 `class: protected`，按 `tools/backlog/card.mjs` 规则本卡停留在 `待落地`，仅等待人类维护者 `review: user` 签收以关单为 `已结` 并归档入 `_backlog/_archive/issues/`。
+无工程未决项；因 Change 1（`ts-03b`）属于 `class: protected`，按 `tools/backlog/card.ts` 规则本卡停留在 `待落地`，仅等待人类维护者 `review: user` 签收以关单为 `已结` 并归档入 `_backlog/_archive/issues/`。
 
 ## 下一步
 

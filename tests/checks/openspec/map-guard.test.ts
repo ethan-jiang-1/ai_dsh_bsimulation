@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MAP_SUITES, assertDocMapsGreen, mapGuardPlan } from '../../../tools/openspec/map-guard.mjs'
+import { MAP_SUITES, assertDocMapsGreen, mapGuardPlan } from '../../../tools/openspec/map-guard.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -70,7 +70,7 @@ test('a missing suite is named, not silently skipped', () => {
 })
 
 test('the archive CLI runs the guard before it renames the change', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'tools/openspec/archive-change.mjs'), 'utf8')
+  const source = fs.readFileSync(path.join(ROOT, 'tools/openspec/archive-change.ts'), 'utf8')
   const guard = source.indexOf('assertDocMapsGreen({ root })')
   const rename = source.indexOf('const result = closeout(root, {')
   assert.ok(guard > 0, 'archive-change must call the map guard')

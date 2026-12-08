@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs'
+import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
 
 export const RESEARCH_SHELVES = ['_backlog/research', '_backlog/_archive/research'] as const
 export const TITLE_LINES = ['问题：', '消费者：', '产出的卡：'] as const

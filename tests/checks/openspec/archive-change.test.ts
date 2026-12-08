@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { closeout } from '../../../tools/openspec/archive-change.mjs'
+import { closeout } from '../../../tools/openspec/archive-change.ts'
 import { unrunEvidenceErrors } from '../../../checks/gates/openspec.ts'
 import { tempRoot, write } from '../../helpers/paths.mjs'
 

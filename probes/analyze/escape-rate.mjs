@@ -13,8 +13,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { localDate, repoRoot } from '../../checks/gates/lib.ts';
 import { assignLane } from '../../checks/test/lanes.ts';
-import { parseHeader, permanentRegression, permanentRegressionFiles, section } from '../../tools/backlog/card.mjs';
-import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs';
+import { parseHeader, permanentRegression, permanentRegressionFiles, section } from '../../tools/backlog/card.ts';
+import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts';
 
 const DEFAULT_DAYS = 30;
 const SEVERITY_ORDER = ['P0', 'P1', 'P2', 'P3', 'unknown'];

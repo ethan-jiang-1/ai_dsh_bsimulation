@@ -1736,7 +1736,7 @@ test('new-change CLI --conforms-to rejects unknown targets fail-closed before cr
   const repo = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)))
   assert.throws(
     () => execFileSync('node', [
-      path.join(repo, 'tools/openspec/new-change.mjs'),
+      path.join(repo, 'tools/openspec/new-change.ts'),
       'tmp-nonexistent-conforms-check',
       '--no-issue',
       '--conforms-to',

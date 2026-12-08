@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { queryRejected, formatRejectedReport } from '../../../probes/analyze/rejected.mjs'
 import { designRejectedErrors, checkChangeShape } from '../../../checks/gates/openspec.ts'
-import { closeout } from '../../../tools/openspec/archive-change.mjs'
+import { closeout } from '../../../tools/openspec/archive-change.ts'
 import { ROOT, tempRoot, write } from '../../helpers/paths.mjs'
 
 interface RejectedQueryResult {
@@ -369,7 +369,7 @@ test('backlog:move emits non-blocking advisory when ready card has no rejected-r
     '- landing_order: 1/1',
     '',
   ].join('\n'))
-  const moveCli = path.join(ROOT, 'tools/backlog/move.mjs')
+  const moveCli = path.join(ROOT, 'tools/backlog/move.ts')
   const res1 = spawnSync(process.execPath, [moveCli, '2026-12-04-no-check', '--status', '待落地'], {
     cwd: root,
     encoding: 'utf8',
@@ -494,7 +494,7 @@ test('new-change prints domain rejected guardrails, emits x-schema-rev 4, and re
 
   const ok = spawnSync(
     process.execPath,
-    ['tools/openspec/new-change.mjs', 'ui-tweak', '--no-issue', '--no-spec', '--domain', 'cockpit'],
+    ['tools/openspec/new-change.ts', 'ui-tweak', '--no-issue', '--no-spec', '--domain', 'cockpit'],
     { cwd: tmp, encoding: 'utf8' },
   )
   assert.equal(ok.status, 0, ok.stderr)
@@ -506,7 +506,7 @@ test('new-change prints domain rejected guardrails, emits x-schema-rev 4, and re
 
   const tip = spawnSync(
     process.execPath,
-    ['tools/openspec/new-change.mjs', 'misc-cleanup', '--no-issue', '--no-spec'],
+    ['tools/openspec/new-change.ts', 'misc-cleanup', '--no-issue', '--no-spec'],
     { cwd: tmp, encoding: 'utf8' },
   )
   assert.equal(tip.status, 0, tip.stderr)
@@ -514,7 +514,7 @@ test('new-change prints domain rejected guardrails, emits x-schema-rev 4, and re
 
   const bad = spawnSync(
     process.execPath,
-    ['tools/openspec/new-change.mjs', 'bad-dom', '--no-issue', '--no-spec', '--domain', 'bogus'],
+    ['tools/openspec/new-change.ts', 'bad-dom', '--no-issue', '--no-spec', '--domain', 'bogus'],
     { cwd: tmp, encoding: 'utf8' },
   )
   assert.equal(bad.status, 2)

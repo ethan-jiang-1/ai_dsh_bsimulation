@@ -146,7 +146,7 @@ browser profiles and caches to `runtime/cache/`, non-default workspaces to
 | `evals/` | `evidence` | `probes/eval/run.mjs` | Local L3.5 eval reports; prune older unreferenced runs |
 | `explore/` | `task` | bug-hunt / exploration charters (`<topic>-<YYYY-MM-DD>/`) | Keep `SESSION.md`, `repro/`, `evidence/` while live; `--strip-explore-homes` drops heavy simulated `home/` trees |
 | `cache/` | `disposable` | `probes/e2e/*` (`chrome/*`), local caches | **100% disposable**; safe to wipe whenever no probe is running |
-| `tmp/` | `disposable` | `tools/backlog/prove-red.mjs`, `probes/e2e/dsh-page.mjs`, `probes/e2e/journey.mjs` | Short-lived worktrees, patches, scratch dirs (`<topic>/`); TTL 7 days |
+| `tmp/` | `disposable` | `tools/backlog/prove-red.ts`, `probes/e2e/dsh-page.mjs`, `probes/e2e/journey.mjs` | Short-lived worktrees, patches, scratch dirs (`<topic>/`); TTL 7 days |
 | `archive/` | `archive` | manual operator moves | Retired local data moved out of tracked paths; never auto-delete |
 
 ## Reclaiming local runtime & archive search hygiene

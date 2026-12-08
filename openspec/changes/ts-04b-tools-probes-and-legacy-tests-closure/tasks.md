@@ -4,7 +4,7 @@
 
 - [x] 1.1 Migrate `tools/build/client.ts`, `tools/evidence/project-session.ts`, and `tools/evidence/surface.ts` to strict `.ts` (the `snapshots/` `.mjs` is a byte-identical recorded copy of the permanent scaffold shell and is not renamed); share `tools/lib/cli-flags.ts`; register redirects in `docs/reference/surface-redirects.md` and `checks/gates/surface.ts`; verify `pnpm typecheck && pnpm lint && pnpm dup && pnpm verify:fast --strict-warnings`.
 - [x] 1.2 Migrate the seven `tools/release/` scripts to strict `.ts` (manifest/artifact/vendor JSON read through `tools/lib/json.ts`); verify the release suites `tests/checks/release` stay green.
-- [ ] 1.3 Migrate `tools/backlog/*.mjs` and `tools/openspec/*.mjs`; verify `tests/checks/backlog` and `tests/checks/openspec` stay green.
+- [x] 1.3 Migrate the `tools/backlog/` and `tools/openspec/` scripts to strict `.ts`, sharing the `tools/lib/cli-flags.ts` readers; verify `tests/checks/backlog` and `tests/checks/openspec` stay green.
 - [ ] 1.4 Migrate `tools/dev/*.mjs` and `tools/dev/lib/*.mjs`; verify `tests/checks/dev` stays green.
 
 ## 2. Show plane

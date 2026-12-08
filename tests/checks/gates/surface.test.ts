@@ -46,9 +46,11 @@ const GROUPS = `## Groups
 | \`checks/verify/\` | judge |
 | \`checks/test/\` | 非面 |
 | \`probes/e2e/\` | show |
+| \`tools/backlog/\` | operate |
 | \`tools/build/\` | operate |
 | \`tools/dev/\` | operate |
 | \`tools/evidence/\` | operate |
+| \`tools/openspec/\` | operate |
 | \`tools/release/\` | operate |
 `
 
@@ -128,7 +130,7 @@ function validRoot({ withRenamed = false } = {}): string {
   for (const [dir, face] of [['checks', 'judge'], ['probes', 'show'], ['tools', 'operate']] as const) {
     write(root, `${dir}/README.md`, `# ${dir}\n\n${declaration(face)}\n`)
   }
-  for (const group of ['checks/gates', 'checks/verify', 'checks/test', 'probes/e2e', 'tools/dev', 'tools/release']) {
+  for (const group of ['checks/gates', 'checks/verify', 'checks/test', 'probes/e2e', 'tools/backlog', 'tools/build', 'tools/dev', 'tools/evidence', 'tools/openspec', 'tools/release']) {
     write(root, `${group}/entry.mjs`, '// entry\n')
   }
   // The renamed row's successor command: its entry statically imports the target.
@@ -440,7 +442,7 @@ test('a missing Groups table is caught', () => {
 test('an empty Groups table is caught even when the roots have no groups', () => {
   const root = validRoot()
   editContract(root, GROUPS, '## Groups\n\n| Group | Face |\n|---|---|\n')
-  for (const group of ['checks/gates', 'checks/verify', 'checks/test', 'probes/e2e', 'tools/dev', 'tools/release']) {
+  for (const group of ['checks/gates', 'checks/verify', 'checks/test', 'probes/e2e', 'tools/backlog', 'tools/build', 'tools/dev', 'tools/evidence', 'tools/openspec', 'tools/release']) {
     fs.rmSync(path.join(root, group), { recursive: true })
   }
   expectError(checkSurface(root), /Groups table is empty/, 'empty classification')

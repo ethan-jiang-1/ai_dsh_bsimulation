@@ -16,3 +16,15 @@ export function flag(argv: readonly string[], name: string, fallback: string | n
   if (!value || value.startsWith('--')) throw new Error(`missing value for ${name}`)
   return value
 }
+
+/** Every value of a repeatable `--name value` flag, in argument order. */
+export function flagValues(argv: readonly string[], name: string): string[] {
+  const values: string[] = []
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] !== name) continue
+    const value = argv[i + 1]
+    if (!value || value.startsWith('--')) throw new Error(`missing value for ${name}`)
+    values.push(value)
+  }
+  return values
+}

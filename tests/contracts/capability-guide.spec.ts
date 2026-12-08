@@ -62,7 +62,7 @@ test('no wired file still locates the Capability Catalog in issues-to-openspec.m
     'openspec/AGENTS.md',
     'openspec/config.yaml',
     'openspec/schemas/bizsim/schema.yaml',
-    'tools/openspec/new-change.mjs',
+    'tools/openspec/new-change.ts',
     'openspec/methods/issues-to-openspec.md',
     'openspec/methods/README.md',
   ]) {

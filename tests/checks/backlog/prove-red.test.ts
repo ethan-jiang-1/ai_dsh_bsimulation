@@ -4,8 +4,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.mjs'
-import { redGreenEvidence } from '../../../tools/backlog/card.mjs'
+import { matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.ts'
+import { redGreenEvidence } from '../../../tools/backlog/card.ts'
 import { ROOT, write } from '../../helpers/paths.mjs'
 
 interface ProveRedResult {

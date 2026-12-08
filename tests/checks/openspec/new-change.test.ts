@@ -19,7 +19,7 @@ test('the scaffolder --no-issue source_issue passes the shape gate', () => {
     fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'))
     fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir')
 
-    execFileSync(process.execPath, ['tools/openspec/new-change.mjs', 'probe', '--no-issue', '--no-spec'], {
+    execFileSync(process.execPath, ['tools/openspec/new-change.ts', 'probe', '--no-issue', '--no-spec'], {
       cwd: tmp,
       encoding: 'utf8',
     })
@@ -69,7 +69,7 @@ x
 - x
 `, 'utf8')
     assert.throws(
-      () => execFileSync(process.execPath, ['tools/openspec/new-change.mjs', 'probe', '--issue', 'card', '--no-spec'], {
+      () => execFileSync(process.execPath, ['tools/openspec/new-change.ts', 'probe', '--issue', 'card', '--no-spec'], {
         cwd: tmp,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -123,7 +123,7 @@ y
 - not_split_because: one landing
 - landing_order: 1/1
 `, 'utf8')
-    execFileSync(process.execPath, ['tools/openspec/new-change.mjs', 'probe', '--issue', 'card', '--no-spec'], {
+    execFileSync(process.execPath, ['tools/openspec/new-change.ts', 'probe', '--issue', 'card', '--no-spec'], {
       cwd: tmp,
       encoding: 'utf8',
     })
@@ -178,7 +178,7 @@ p
     fs.writeFileSync(path.join(tmp, '_backlog/bugs/bug-b.md'), bug('b'), 'utf8')
 
     execFileSync(process.execPath, [
-      'tools/openspec/new-change.mjs', 'probe', '--issue', 'bug-a', '--carried', 'bug-b', '--no-spec',
+      'tools/openspec/new-change.ts', 'probe', '--issue', 'bug-a', '--carried', 'bug-b', '--no-spec',
     ], { cwd: tmp, encoding: 'utf8' })
 
     for (const id of ['bug-a', 'bug-b']) {

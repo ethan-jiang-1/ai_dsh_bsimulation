@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { archiveIndexErrors, renderArchiveIndex } from '../../../tools/openspec/archive-index.mjs'
+import { archiveIndexErrors, renderArchiveIndex } from '../../../tools/openspec/archive-index.ts'
 import { tempRoot } from '../../helpers/paths.mjs'
 
 function archive(root: string, name: string, why: string): void {

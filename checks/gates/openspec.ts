@@ -2,13 +2,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { auditArchive } from '../../probes/analyze/archive.mjs'
-import { archiveIndexErrors } from '../../tools/openspec/archive-index.mjs'
+import { archiveIndexErrors } from '../../tools/openspec/archive-index.ts'
 import { statusAuditErrors } from './archive-status.ts'
-import { deltaCounts } from '../../tools/openspec/delta.mjs'
+import { deltaCounts } from '../../tools/openspec/delta.ts'
 import { discoverSpecFiles, errorMessage, exists, repoRoot, resolveChange, stripSourceComments } from './lib.ts'
 import { expectedRejectedDomains, loadRejectedCorpus, mentionsChangeId } from './rejected.ts'
 import {
+  type Card,
   acceptanceIds,
+  cardIdOf,
   extractDeclaredPaths,
   field,
   isGenericPlaceholder,
@@ -25,8 +27,8 @@ import {
   section,
   STATES,
   tokens,
-} from '../../tools/backlog/card.mjs'
-import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs'
+} from '../../tools/backlog/card.ts'
+import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
 import { checkResearchShape } from './research.ts'
 
 const PROPOSAL_SECTIONS = [
@@ -1437,7 +1439,7 @@ export function checkChangeShape(
   }
   const changedFiles = options.changedFiles !== undefined
     ? options.changedFiles
-    : (resolveChangeModifiedFiles(root, changeDir) as string[] | null)
+    : (resolveChangeModifiedFiles(root, changeDir))
   if (tasks) {
     for (const error of impactReconciliationErrors(tasks, changedFiles, { root })) errors.push(error)
   }
@@ -1584,15 +1586,17 @@ export function checkCardShape(root: string, file: string): string[] {
   const text = fs.readFileSync(file, 'utf8')
   const parsed = parseFrontmatter(text) as { data: Record<string, string | undefined>; head?: string; errors?: string[] } | null
   if (!parsed) return ['missing frontmatter (run `pnpm backlog:new` or migrate this card)']
-  const pool = String(poolOf(file))
+  const pool = poolOf(file)
   const archived = file.replaceAll('\\', '/').includes('/_backlog/_archive/')
   const fm = parsed.data
-  const card = {
+  const card: Card = {
+    id: cardIdOf(file),
     file,
     pool,
     text,
     fm,
     fmErrors: parsed.errors ?? [],
+    hasFrontmatter: true,
     map: parseChangeMap(text),
     header: {
       status: fm.status ?? null,
@@ -1600,7 +1604,7 @@ export function checkCardShape(root: string, file: string): string[] {
       created: fm.opened ?? null,
       severity: fm.severity ?? null,
       fix: fm.fix ?? null,
-      head: parsed.head,
+      head: parsed.head ?? '',
       legacy: false,
     },
   }
@@ -1615,7 +1619,7 @@ export function checkCardShape(root: string, file: string): string[] {
   if (fm.blocked_by && status !== '需要人') errors.push('blocked_by is only valid at 需要人')
   if (status === '需要人' && !(fm.blocked_by ?? '').trim()) errors.push('需要人 needs blocked_by: human:<name>')
   const hasReview = ['review', 'reviewed', 'reviewer', 'review_note'].some(key => fm[key])
-  const reviewedStates = (REVIEWED as Record<string, readonly string[] | undefined>)[pool] ?? []
+  const reviewedStates = pool ? (REVIEWED as Record<string, readonly string[] | undefined>)[pool] ?? [] : []
   if (hasReview && (!status || !reviewedStates.includes(status))) {
     errors.push('review fields are only valid at a reviewed terminal state')
   }
@@ -1638,7 +1642,7 @@ export function checkCardShape(root: string, file: string): string[] {
           if (!hasContent(text, '验收标准')) errors.push('待落地 needs ## 验收标准')
           if (!hasContent(text, '方案与取舍')) errors.push('待落地 needs ## 方案与取舍')
           const opened = (fm.opened ?? '').trim()
-          if (opened >= '2026-11-14' && Number(map.count) >= 1 && (acceptanceIds(text) as string[]).length === 0) {
+          if (opened >= '2026-11-14' && Number(map.count) >= 1 && (acceptanceIds(text)).length === 0) {
             errors.push('待落地 issue opened >= 2026-11-14 with owned changes requires numbered AC1..ACn items in ## 验收标准')
           }
         }
@@ -1648,7 +1652,7 @@ export function checkCardShape(root: string, file: string): string[] {
     }
     if (status === '已结') {
       for (const error of reviewErrors(root, card)) errors.push(error)
-      const named = namedChangesOf(card) as string[]
+      const named = namedChangesOf(card)
       for (const id of named) {
         const change = resolveChange(root, id)
         if (!change) errors.push(`named change not found: ${id}`)

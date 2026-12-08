@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { findCard, moveCard } from '../../../tools/backlog/move.mjs'
+import { findCard, moveCard } from '../../../tools/backlog/move.ts'
 import { tempRoot, write } from '../../helpers/paths.mjs'
 
 interface MoveCardOptions {

@@ -36,6 +36,14 @@ source paths, which the link gate already exempts.
 | `probes/cdp/` | `probes/e2e/` |
 | `probes/session/preset-mount-probe.mjs` | `probes/e2e/dsh-page.mjs` (replaced; run `pnpm test:page:dsh`) |
 | `checks/gates/archive-status.mjs` | `checks/gates/archive-status.ts` |
+| `tools/backlog/card.mjs` | `tools/backlog/card.ts` |
+| `tools/backlog/move.mjs` | `tools/backlog/move.ts` |
+| `tools/backlog/new.mjs` | `tools/backlog/new.ts` |
+| `tools/backlog/prove-red.mjs` | `tools/backlog/prove-red.ts` |
+| `tools/openspec/archive-change.mjs` | `tools/openspec/archive-change.ts` |
+| `tools/openspec/archive-index.mjs` | `tools/openspec/archive-index.ts` |
+| `tools/openspec/map-guard.mjs` | `tools/openspec/map-guard.ts` |
+| `tools/openspec/new-change.mjs` | `tools/openspec/new-change.ts` |
 | `tools/build/client.mjs` | `tools/build/client.ts` |
 | `tools/release/export-dist.mjs` | `tools/release/export-dist.ts` |
 | `tools/release/handoff.mjs` | `tools/release/handoff.ts` |
@@ -105,7 +113,7 @@ source paths, which the link gate already exempts.
 | `checks/verify/verify.mjs` | `checks/verify/verify.ts` |
 
 A directory row covers everything under it: `checks/openspec/new-change.mjs` is
-`tools/openspec/new-change.mjs`, and `dev/hooks/pre-commit` is
+`tools/openspec/new-change.ts`, and `dev/hooks/pre-commit` is
 `tools/dev/hooks/pre-commit`. The `checks/release/` rows are per file because that
 directory still exists — only its act half moved.
 

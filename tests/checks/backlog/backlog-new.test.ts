@@ -25,7 +25,7 @@ function fixtureRepo() {
 }
 
 function run(tmp: string, args: string[]): string {
-  return execFileSync(process.execPath, ['tools/backlog/new.mjs', ...args], {
+  return execFileSync(process.execPath, ['tools/backlog/new.ts', ...args], {
     cwd: tmp,
     encoding: 'utf8',
   })

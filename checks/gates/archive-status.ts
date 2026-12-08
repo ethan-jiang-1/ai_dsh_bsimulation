@@ -1,6 +1,6 @@
 /**
  * Audit `openspec/changes/archive/STATUS.md`, the hand-written reading map of
- * the archive. Consumed by the `openspec` gate and `tools/openspec/archive-change.mjs`.
+ * the archive. Consumed by the `openspec` gate and `tools/openspec/archive-change.ts`.
  */
 import fs from 'node:fs'
 import path from 'node:path'

@@ -48,6 +48,7 @@ export function readActiveTriggers(root = repoRoot()) {
  * Query active rejected routes and their linked active triggers.
  * Shares `checks/gates/rejected.ts#loadRejectedCorpus` as the sole parser.
  */
+/** @param {string} [root] @param {{domain?: string|null, seam?: string|null, cap?: string|null}} [options] */
 export function queryRejected(root = repoRoot(), { domain = null, seam = null, cap = null } = {}) {
   const domains = expectedRejectedDomains(root);
   const rawDomain = domain ? String(domain).trim() : null;
@@ -148,6 +149,7 @@ export function queryRejected(root = repoRoot(), { domain = null, seam = null, c
 }
 
 /** Format a query result for terminal reading (`compact: true` for `openspec:new` briefing). */
+/** @param {any} result @param {{compact?: boolean}} [options] */
 export function formatRejectedReport(result, { compact = false } = {}) {
   if (!result?.ok) return `openspec:rejected: ${result?.error ?? 'invalid query'}\n`;
   const parts = [];
