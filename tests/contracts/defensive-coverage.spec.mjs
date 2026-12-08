@@ -233,11 +233,48 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
   const casesRows = readCases([badCasesWs]);
   assert.equal(casesRows[0].runs[0].ready, 'not_ready');
 
-  // cockpit/studio.ts degrades corrupt scenarios/model.json cleanly
+  // cockpit/studio.ts degrades corrupt scenarios/model.json and mismatched units cleanly
   const { runDir: badStudioDir } = makeCase(root, 'badstudio');
   write(badStudioDir, 'scenarios/model.json', '{bad-json');
   const badStudio = buildStudioDetail(badStudioDir);
   assert.ok(badStudio.errors.some((err) => err.includes('scenarios/model.json')));
+  const { runDir: badUnitStudioDir } = makeCase(root, 'badunitstudio');
+  write(badUnitStudioDir, 'basis/basis.json', JSON.stringify({
+    items: [
+      {
+        basis_id: 'B-1',
+        label: 'Cash',
+        role: 'assumption',
+        source_ref: 'SRC-1',
+        value_kind: 'number',
+        materiality: 'decision_critical',
+        use_mode: 'base',
+        status: 'usable',
+        confidence: 'high',
+        value: 500,
+        unit: 'kEUR',
+      },
+      {
+        basis_id: 'B-2',
+        label: 'Burn',
+        role: 'assumption',
+        source_ref: 'SRC-1',
+        value_kind: 'number',
+        materiality: 'decision_critical',
+        use_mode: 'base',
+        status: 'usable',
+        confidence: 'high',
+        value: 50000,
+        unit: 'EUR/month',
+      },
+    ],
+  }));
+  write(badUnitStudioDir, 'scenarios/model.json', JSON.stringify({
+    derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' }, output: 0.01 }],
+  }));
+  const badUnitStudio = buildStudioDetail(badUnitStudioDir);
+  assert.equal(badUnitStudio.model.derived.length, 0);
+  assert.ok(badUnitStudio.errors.some((err) => err.includes('scenarios/model.json M-RUNWAY')));
 
   // present-receipt.mjs
   assert.throws(() => caseRelativePath(null, '/x'), /TypeError|path/i);

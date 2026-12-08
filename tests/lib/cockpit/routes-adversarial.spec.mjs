@@ -825,4 +825,15 @@ test('/bizsim/session/enter handles mode=retire/reset validation, ENOENT canonic
   });
   assert.equal(setFail.status, 400);
   assert.match(setFail.json?.error ?? '', /could not reset workingDirectory/);
+
+  assert.throws(() => registerCockpitRoutes({}), /webServer service is unavailable/);
+  const { routes: agentsThrowRoutes } = makeRouter({
+    get: (name) => (name === 'agents' ? { get: () => { throw new Error('agents unavailable'); } } : undefined),
+  });
+  const throwingCases = await callRoute(agentsThrowRoutes, '/bizsim/cases', {
+    method: 'POST',
+    body: { paths: [project], session: 's-boom' },
+  });
+  assert.equal(throwingCases.status, 200);
+  assert.equal(throwingCases.json?.currentRun, null);
 });
