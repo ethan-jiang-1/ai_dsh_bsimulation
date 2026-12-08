@@ -11,7 +11,5 @@
     "tools/dev/run-silent.sh",
     "tools/dev/vendor-build.sh"
   ],
-  "legacy": [
-    "snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/bin/bsim.mjs"
-  ]
+  "legacy": []
 }

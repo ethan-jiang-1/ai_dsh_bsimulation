@@ -11,16 +11,16 @@ decoration, not evidence.
 
 | Lane | Suffix / path | Command | What it may do | Budget |
 |---|---|---|---|---|
-| spec | `*.spec.mjs` | `pnpm test:spec` | in-process; no child process | milliseconds |
-| e2e | `*.e2e.mjs` | `pnpm test:e2e` | spawn the product or a script | seconds |
-| entry | `*.entry.mjs` | `pnpm test:entry` | real browser, host, or tarball | one per seam |
+| spec | `*.spec.ts` | `pnpm test:spec` | in-process; no child process | milliseconds |
+| e2e | `*.e2e.ts` | `pnpm test:e2e` | spawn the product or a script | seconds |
+| entry | `*.entry.ts` | `pnpm test:entry` | real browser, host, or tarball | one per seam |
 | checks | `tests/checks/**/*.test.ts` | `pnpm test:checks` | exercise the repository gates and maintenance tools; subject-grouped | seconds |
 
 This is a CHARTER invariant (§11). The suffixes mirror DSH's vocabulary (`.spec`, `.e2e`, `.test` for its
 `node --test` policy suites) and do not overlap: the name alone selects the
-lane, without a runner. Future evidence keeps the same shape — `*.snapshot.mjs`
-for recorded replay, `*.expected.e2e.mjs` for owner-local expected output,
-`*.perf.mjs` / `*.stress.mjs` / `*.bench.mjs` for diagnostics that never enter a
+lane, without a runner. Future evidence keeps the same shape — `*.snapshot.ts`
+for recorded replay, `*.expected.e2e.ts` for owner-local expected output,
+`*.perf.ts` / `*.stress.ts` / `*.bench.ts` for diagnostics that never enter a
 required lane. They are reserved names, not lanes, until the assets exist.
 
 This table is the SSOT. `openspec/schemas/bizsim/schema.yaml` and the tasks
@@ -139,7 +139,7 @@ Every OpenSpec change records the answer in its Delivery Record: `失败类`,
 **Finding a defect end-to-end does not mean the regression test belongs end-to-end.**
 Live E2E exploration (isolated dev GUI + real Chrome + real cases, driven via `probes/e2e/cdp-harness.ts` to capture DOM geometry, `bizsim-host.jsonl`, workspace/settings disk files, and optional `--inspector` snapshots together) is a discovery radar for cross-layer failures that unit tests miss (CSS blowout, UI-vs-disk drift, DSH slot/chrome conflicts, async races). Once a real defect or blindspot is confirmed, demote the defense down the cheapest-real-seam ladder:
 
-1. **Demote in strict order:** `*.spec.mjs` (millisecond in-process logic, adversarial routes, read-only fixtures, targeted mutant) → model-free real-DOM geometry (`probes/e2e/dom-replay.ts`, only when the browser layout engine itself is the seam) → thin `*.e2e.mjs` / `*.entry.mjs` (CLI exit code, stderr, tarball install). Never leave exploratory browser or live-model scripts in blocking PR gates.
+1. **Demote in strict order:** `*.spec.ts` (millisecond in-process logic, adversarial routes, read-only fixtures, targeted mutant) → model-free real-DOM geometry (`probes/e2e/dom-replay.ts`, only when the browser layout engine itself is the seam) → thin `*.e2e.ts` / `*.entry.ts` (CLI exit code, stderr, tarball install). Never leave exploratory browser or live-model scripts in blocking PR gates.
 2. **Reuse `vendor/dsh` production runtimes instead of hand-rolling fakes:**
    - **Client slots, collapse & HMR lifecycle:** mount `lib/client.js` and `createClient` into real DSH `SlotRegistry` (`ui-renderer/lib/client.js`), `SlotCore` (`ui-slots`), and `@deepseek-ai/cordis` `Context` (`tests/contracts/dsh-plugin-lifecycle.spec.ts`); every host/client plugin registration must prove zero leaks on `fiber.dispose()`, clean withdrawal on host slot collapse, and automatic re-registration on redeclaration. Assert user-visible behavior (ARIA role, visible copy, state effects) rather than CSS class names or internal hook counts.
    - **Bundle / chrome-hiding composition:** compose `packages/bizsim-pack/cordis.patch.yml` over upstream DSH `base` + `web-app` bundles through real `cordis-plugin-include` (`applyEntryPatches` + `entryListSchema`, `tests/contracts/dsh-bundle-composition.spec.ts`) so upstream row renames fail in milliseconds.
@@ -187,7 +187,7 @@ mutant id: a missing value or an unknown id exits 2 without running a mutation.
 
 `pnpm test` prints test time per lane at the end of a run. Read it as a question,
 not a gate: a lane that dominates the run is where each added case costs the most
-review time and flake surface. For every new `*.e2e.mjs` suite, its header states
+review time and flake surface. For every new `*.e2e.ts` suite, its header states
 one line — `unit-blind-spot: <why the spec lane cannot see this>` — the same
 sentence the OpenSpec `选层理由` asks for. Distribution is checked by review, not
 by a threshold: a repo whose product is a CLI correctly carries a large e2e share,
@@ -197,7 +197,7 @@ and a ratio gate would invite splitting tests to fit a number.
 
 - **Defect escape attribution (`show`):** run `pnpm probe:escape-rate` (`--days`, `--json`) to inspect archived and live bug attribution (`## 本该红的检查`, `- 永久回归:`, escaped barriers, and lane share) instead of quoting static backlog counts or investing tests by gut feel.
 - **Baseline anti-relaxation guard:** `checks/quality/baseline-guard.ts` (`pnpm check:baseline-guard -- --base <ref>`) and the registered `baseline-guard` gate in `pnpm verify` guard `coverage-baseline.json`, `suite-census.json`, `mutants/baseline.json`, and `complexity-budget.json` against silent loosening (lowered branch floors, raised uncovered limits, net test deletions, mutant count drops/survivors, or raised complexity debt). Any deliberate relaxation requires independent review.
-- **Non-empty test execution:** `checks/test/run.ts` asserts `executedTests > 0` on every non-empty run; an empty suite file or unmatched `--test-name-pattern` exits non-zero even if `node --test` reports zero failures.
+- **Non-empty test execution:** `checks/test/run.ts` asserts `executedTests > 0` on every non-empty run; an empty suite file or unmatched `--test-name-pattern` exits non-zero even if the runner reports zero failures.
 - **Probe evidence independence & honest closeout:** Any probe cited as evidence MUST carry a committed `known-bad` fixture proving the probe itself fails on the defect class (a probe written inside a fix cannot serve as that fix's sole end-to-end proof). Delivery Records write `未执行的检查: none` only when every required full suite actually ran; otherwise they name each unrun required suite explicitly.
 - **Anti-flake iron law:** never hide flakiness with bare `sleep()` delays, blind retry loops, loosened assertions, or blanket serialization. Synchronize on observable DOM, filesystem, or host `whenIdle()` state and fix the race or deterministic boundary.
 

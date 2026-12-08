@@ -31,51 +31,50 @@ test('a glob inside a fixture is not a comment for the census', () => {
 })
 
 test('the suffix grammar assigns each file to exactly one lane', () => {
-  assert.equal(assignLane('tests/lib/run/run.spec.mjs').lane?.id, 'spec')
-  assert.equal(assignLane('tests/lib/run/run.e2e.mjs').lane?.id, 'e2e')
-  assert.equal(assignLane('tests/entry/client.entry.mjs').lane?.id, 'entry')
-  assert.equal(assignLane('tests/checks/gates.spec.mjs').lane?.id, 'checks')
-  assert.equal(assignLane('tests/checks/gates/surface.test.mjs').lane?.id, 'checks')
+  assert.equal(assignLane('tests/lib/run/run.spec.ts').lane?.id, 'spec')
+  assert.equal(assignLane('tests/lib/run/run.e2e.ts').lane?.id, 'e2e')
+  assert.equal(assignLane('tests/entry/client.entry.ts').lane?.id, 'entry')
+  assert.equal(assignLane('tests/checks/gates.spec.ts').lane?.id, 'checks')
   assert.equal(assignLane('tests/checks/gates/surface.test.ts').lane?.id, 'checks')
-  // The checks lane is path-owned, but its suffix is fixed: a .spec.mjs in that
+  assert.equal(assignLane('tests/checks/gates/surface.test.ts').lane?.id, 'checks')
+  // The checks lane is path-owned, but its suffix is fixed: a .spec.ts in that
   // path is a misdeclaration, not a second way to spell a policy test.
-  assert.equal(assignLane('tests/checks/gates/surface.spec.mjs').lane?.id, 'checks')
+  assert.equal(assignLane('tests/checks/gates/surface.spec.ts').lane?.id, 'checks')
   assert.equal(assignLane('tests/README.md').orphan, true)
 })
 
-test('a .test.mjs outside tests/checks is an orphan, not a policy suite', () => {
+test('a .test.ts outside tests/checks is an orphan, not a policy suite', () => {
   // CHARTER §11: the lane is path-owned, so the suffix alone cannot smuggle a
   // policy test into tests/cli, tests/lib, or the repo root. The runner fails
   // the orphan before it can run or enter the census.
-  for (const rel of ['tests/cli/x.test.mjs', 'tests/lib/run/x.test.mjs', 'tests/x.test.mjs', 'tests/contracts/x.test.mjs']) {
+  for (const rel of ['tests/cli/x.test.ts', 'tests/lib/run/x.test.ts', 'tests/x.test.ts', 'tests/contracts/x.test.ts']) {
     assert.equal(assignLane(rel).orphan, true, `${rel} must not join the checks lane`)
   }
 })
 
 test('a spec that spawns is a misdeclaration, in code or through a helper', () => {
-  assert.equal(misdeclaration('tests/lib/a.spec.mjs', "import { spawnSync } from 'node:child_process'"), 'imports child_process')
-  assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'const r = bsim(["--help"])'), 'calls bsim()')
-  assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'advanceViaCli(dir, ["framed"])'), 'calls advanceViaCli()')
+  assert.equal(misdeclaration('tests/lib/a.spec.ts', "import { spawnSync } from 'node:child_process'"), 'imports child_process')
+  assert.equal(misdeclaration('tests/lib/a.spec.ts', 'const r = bsim(["--help"])'), 'calls bsim()')
+  assert.equal(misdeclaration('tests/lib/a.spec.ts', 'advanceViaCli(dir, ["framed"])'), 'calls advanceViaCli()')
   // A shared driver that boots the real host is a spawn door too, even though
   // the suite body never mentions `spawn`: the lane follows the product.
-  assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'await bootAndReplay(home, workspace)'), 'calls bootAndReplay()')
+  assert.equal(misdeclaration('tests/lib/a.spec.ts', 'await bootAndReplay(home, workspace)'), 'calls bootAndReplay()')
   // Comments are stripped: quoting the pattern is not spawning.
-  assert.equal(misdeclaration('tests/lib/a.spec.mjs', '// spawnSync("node")'), null)
+  assert.equal(misdeclaration('tests/lib/a.spec.ts', '// spawnSync("node")'), null)
   // The e2e lane exists precisely for this; the same body is legal there.
-  assert.equal(misdeclaration('tests/lib/a.e2e.mjs', "import { spawnSync } from 'node:child_process'"), null)
+  assert.equal(misdeclaration('tests/lib/a.e2e.ts', "import { spawnSync } from 'node:child_process'"), null)
   // The checks lane keeps the policy-test suffix.
-  assert.equal(misdeclaration('tests/checks/a.test.mjs', 'const r = bsim(["--help"])'), null)
   assert.equal(misdeclaration('tests/checks/a.test.ts', 'const r = bsim(["--help"])'), null)
-  assert.equal(misdeclaration('tests/checks/gates/surface.test.mjs', 'const r = bsim(["--help"])'), null)
+  assert.equal(misdeclaration('tests/checks/a.test.ts', 'const r = bsim(["--help"])'), null)
   assert.equal(misdeclaration('tests/checks/gates/surface.test.ts', 'const r = bsim(["--help"])'), null)
-  assert.equal(misdeclaration('tests/checks/a.spec.mjs', ''), 'a checks suite must end .test.mjs')
+  assert.equal(misdeclaration('tests/checks/gates/surface.test.ts', 'const r = bsim(["--help"])'), null)
   assert.equal(misdeclaration('tests/checks/a.spec.ts', ''), 'a checks suite must end .test.ts or .test.tsx')
-  assert.equal(misdeclaration('tests/checks/gates/surface.spec.mjs', ''), 'a checks suite must end .test.mjs')
+  assert.equal(misdeclaration('tests/checks/gates/surface.spec.ts', ''), 'a checks suite must end .test.ts or .test.tsx')
 })
 
 test('an e2e suite that never spawns is a misdeclaration', () => {
   assert.equal(
-    misdeclaration('tests/lib/method/md.e2e.mjs', 'export const value = 1;'),
+    misdeclaration('tests/lib/method/md.e2e.ts', 'export const value = 1;'),
     'does not spawn the product',
   )
   assert.equal(
@@ -83,15 +82,15 @@ test('an e2e suite that never spawns is a misdeclaration', () => {
     'does not spawn the product',
   )
   assert.equal(
-    misdeclaration('tests/lib/method/md.e2e.mjs', '// bsim(["--help"])'),
+    misdeclaration('tests/lib/method/md.e2e.ts', '// bsim(["--help"])'),
     'does not spawn the product',
   )
   assert.equal(
-    misdeclaration('tests/lib/method/md.e2e.mjs', "import { spawnSync } from 'node:child_process'"),
+    misdeclaration('tests/lib/method/md.e2e.ts', "import { spawnSync } from 'node:child_process'"),
     null,
   )
   assert.equal(
-    misdeclaration('tests/evidence/x.e2e.mjs', "import { bootAndReplay } from '../helpers/snapshot-replay.mjs'\nawait bootAndReplay(home, workspace, { fixture });"),
+    misdeclaration('tests/evidence/x.e2e.ts', "import { bootAndReplay } from '../helpers/snapshot-replay.mjs'\nawait bootAndReplay(home, workspace, { fixture });"),
     null,
   )
 })
@@ -125,7 +124,7 @@ test('the live tree matches the tracked suite census', () => {
 test('a removed suite, a lane change, or a new suite fails against the census', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suite-census-'))
   const censusFile = path.join(root, 'checks/test/suite-census.json')
-  const suite = path.join(root, 'tests/lib/a.spec.mjs')
+  const suite = path.join(root, 'tests/lib/a.spec.ts')
   fs.mkdirSync(path.dirname(suite), { recursive: true })
   fs.mkdirSync(path.dirname(censusFile), { recursive: true })
   fs.writeFileSync(suite, "test('a', () => {});\n")
@@ -133,19 +132,19 @@ test('a removed suite, a lane change, or a new suite fails against the census', 
     fs.writeFileSync(censusFile, `${JSON.stringify({ schema: 2, suites }, null, 2)}\n`)
   }
   try {
-    writeCensus({ 'tests/lib/a.spec.mjs': { lane: 'spec', tests: 1 } })
+    writeCensus({ 'tests/lib/a.spec.ts': { lane: 'spec', tests: 1 } })
     assert.deepEqual(censusErrors(root), [])
 
-    writeCensus({ 'tests/lib/a.spec.mjs': { lane: 'e2e', tests: 1 } })
-    assert.match(censusErrors(root).join('; '), /suite changed lane: tests\/lib\/a\.spec\.mjs \(census e2e, live spec\)/)
+    writeCensus({ 'tests/lib/a.spec.ts': { lane: 'e2e', tests: 1 } })
+    assert.match(censusErrors(root).join('; '), /suite changed lane: tests\/lib\/a\.spec\.ts \(census e2e, live spec\)/)
 
     fs.rmSync(suite)
-    writeCensus({ 'tests/lib/a.spec.mjs': { lane: 'spec', tests: 1 } })
-    assert.match(censusErrors(root).join('; '), /suite missing from the live tree: tests\/lib\/a\.spec\.mjs \(lane spec\)/)
+    writeCensus({ 'tests/lib/a.spec.ts': { lane: 'spec', tests: 1 } })
+    assert.match(censusErrors(root).join('; '), /suite missing from the live tree: tests\/lib\/a\.spec\.ts \(lane spec\)/)
 
     fs.writeFileSync(suite, "test('a', () => {});\n")
     writeCensus({})
-    assert.match(censusErrors(root).join('; '), /suite is not in the tracked census: tests\/lib\/a\.spec\.mjs \(lane spec\)/)
+    assert.match(censusErrors(root).join('; '), /suite is not in the tracked census: tests\/lib\/a\.spec\.ts \(lane spec\)/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -155,23 +154,23 @@ test("the census pins each suite's case count", () => {
   assert.deepEqual(censusErrors(ROOT), [], 'the live census must carry every suite and count')
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'census-count-'))
-  const suite = path.join(root, 'tests/lib/a.spec.mjs')
+  const suite = path.join(root, 'tests/lib/a.spec.ts')
   const censusFile = path.join(root, 'checks/test/suite-census.json')
   fs.mkdirSync(path.dirname(suite), { recursive: true })
   fs.mkdirSync(path.dirname(censusFile), { recursive: true })
   fs.writeFileSync(suite, "test('a', () => {});\ntest('b', () => {});\n")
-  fs.writeFileSync(censusFile, `${JSON.stringify({ schema: 2, suites: { 'tests/lib/a.spec.mjs': { lane: 'spec', tests: 1 } } }, null, 2)}\n`)
+  fs.writeFileSync(censusFile, `${JSON.stringify({ schema: 2, suites: { 'tests/lib/a.spec.ts': { lane: 'spec', tests: 1 } } }, null, 2)}\n`)
   try {
     const errors = censusErrors(root)
-    assert.match(errors.join('; '), /suite test count changed: tests\/lib\/a\.spec\.mjs \(census 1, live 2\)/)
+    assert.match(errors.join('; '), /suite test count changed: tests\/lib\/a\.spec\.ts \(census 1, live 2\)/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
 
 test('a skipped case is visible: the JUnit skip counter names the file', () => {
-  const xml = '<testsuites><testsuite name="tests/lib/a.spec.mjs"><testcase name="x" classname="tests/lib/a.spec.mjs" time="0.1"><skipped/></testcase><testcase name="y" classname="tests/lib/a.spec.mjs" time="0.1"/></testsuite></testsuites>'
-  assert.deepEqual([...skippedByFile(xml)], [['tests/lib/a.spec.mjs', 1]])
+  const xml = '<testsuites><testsuite name="tests/lib/a.spec.ts"><testcase name="x" classname="tests/lib/a.spec.ts" time="0.1"><skipped/></testcase><testcase name="y" classname="tests/lib/a.spec.ts" time="0.1"/></testsuite></testsuites>'
+  assert.deepEqual([...skippedByFile(xml)], [['tests/lib/a.spec.ts', 1]])
 })
 
 test('single-lane inner loop warns on suite-census drift without blocking, while --all and --list still fail exit 2', async () => {
@@ -184,10 +183,15 @@ test('single-lane inner loop warns on suite-census drift without blocking, while
     fs.copyFileSync(path.join(ROOT, 'checks/test/preload.ts'), path.join(root, 'checks/test/preload.ts'))
     fs.copyFileSync(path.join(ROOT, 'checks/test/home.ts'), path.join(root, 'checks/test/home.ts'))
     fs.copyFileSync(path.join(ROOT, 'checks/report/junit.ts'), path.join(root, 'checks/report/junit.ts'))
-    fs.writeFileSync(path.join(root, 'tests/checks/sample.test.mjs'), "import test from 'node:test';\ntest('one', () => {});\ntest('two', () => {});\n")
+    fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir')
+    fs.writeFileSync(
+      path.join(root, 'vitest.config.ts'),
+      "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { projects: [{ test: { name: 'node', include: ['tests/**/*.test.ts'], environment: 'node' } }] } })\n",
+    )
+    fs.writeFileSync(path.join(root, 'tests/checks/sample.test.ts'), "import { test } from 'vitest';\ntest('one', () => {});\ntest('two', () => {});\n")
     fs.writeFileSync(
       path.join(root, 'checks/test/suite-census.json'),
-      `${JSON.stringify({ schema: 2, suites: { 'tests/checks/sample.test.mjs': { lane: 'checks', tests: 1 } } }, null, 2)}\n`,
+      `${JSON.stringify({ schema: 2, suites: { 'tests/checks/sample.test.ts': { lane: 'checks', tests: 1 } } }, null, 2)}\n`,
     )
     const runner = path.join(ROOT, 'checks/test/run.ts')
     const env = { ...process.env, BSIM_TEST_ROOT: root }

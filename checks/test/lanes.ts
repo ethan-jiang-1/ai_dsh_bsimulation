@@ -30,21 +30,21 @@ export const LANES: readonly LaneSpec[] = [
   },
   {
     id: 'spec',
-    suffix: '.spec.mjs',
+    suffix: '.spec.ts',
     suffixes: ['.spec.mjs', '.spec.ts', '.spec.tsx'],
     describe: 'in-process; no child process',
     required: true,
   },
   {
     id: 'e2e',
-    suffix: '.e2e.mjs',
+    suffix: '.e2e.ts',
     suffixes: ['.e2e.mjs', '.e2e.ts', '.e2e.tsx'],
     describe: 'spawns the product',
     required: true,
   },
   {
     id: 'entry',
-    suffix: '.entry.mjs',
+    suffix: '.entry.ts',
     suffixes: ['.entry.mjs', '.entry.ts', '.entry.tsx'],
     describe: 'real browser, host, or tarball',
     required: true,
@@ -207,7 +207,7 @@ export function misdeclaration(rel: string, text: string): string | null {
   if (!lane) return null
   if (lane.id === 'checks') {
     if (!lane.suffixes.some(suffix => rel.endsWith(suffix))) {
-      return rel.endsWith('.mjs') ? 'a checks suite must end .test.mjs' : 'a checks suite must end .test.ts or .test.tsx'
+      return 'a checks suite must end .test.ts or .test.tsx'
     }
   }
   const body = stripComments(text)
@@ -276,6 +276,8 @@ export function suiteTimeByLane(xml: string): Map<string, number> {
 
 /** Map a JUnit classname (repo-relative path) to its lane id, or null. */
 export function laneOf(rel: string): LaneSpec['id'] | null {
+  const legacy = rel.replace(/\.(spec|e2e|entry|test)\.mjs$/, '.$1.ts')
+  if (legacy !== rel) return laneOf(legacy)
   const placed = assignLane(rel)
   return placed.lane ? placed.lane.id : null
 }

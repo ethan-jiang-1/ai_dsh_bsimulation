@@ -99,7 +99,7 @@ test('vitestProjectOf routes suites cleanly across whole-client, client, node, a
     writeSuite(tmp, 'tests/contracts/ui.spec.tsx', 'export const ok = true\n')
     writeSuite(tmp, 'tests/contracts/client-import.spec.ts', "import { test } from 'vitest'\nimport { x } from '../../packages/bizsim-pack/src/client/view.tsx'\n")
     writeSuite(tmp, 'tests/contracts/commented-client.spec.ts', "import { test } from 'vitest'\n// from '../../packages/bizsim-pack/src/client/view.tsx'\n")
-    writeSuite(tmp, 'tests/lib/legacy.spec.mjs', "import test from 'node:test'\n")
+    writeSuite(tmp, 'tests/lib/legacy.spec.ts', "import test from 'node:test'\n")
 
     assert.equal(vitestProjectOf(tmp, 'tests/contracts/dsh-whole-client.vitest.ts'), 'whole-client')
     assert.equal(vitestProjectOf(tmp, 'tests/contracts/dsh-slot-runtime.vitest.tsx'), 'whole-client')
@@ -108,7 +108,7 @@ test('vitestProjectOf routes suites cleanly across whole-client, client, node, a
     assert.equal(vitestProjectOf(tmp, 'tests/contracts/ui.spec.tsx'), 'client')
     assert.equal(vitestProjectOf(tmp, 'tests/contracts/client-import.spec.ts'), 'client')
     assert.equal(vitestProjectOf(tmp, 'tests/contracts/commented-client.spec.ts'), 'node')
-    assert.equal(vitestProjectOf(tmp, 'tests/lib/legacy.spec.mjs'), null)
+    assert.equal(vitestProjectOf(tmp, 'tests/lib/legacy.spec.ts'), null)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
@@ -120,7 +120,7 @@ test('discoverVitestSuitesByProject partitions discovered vitest suites by proje
     writeSuite(tmp, 'tests/contracts/client-ui.spec.ts', "import { test } from 'vitest'\nimport { mountClient } from '../helpers/client-harness.ts'\n")
     writeSuite(tmp, 'tests/contracts/node-core.spec.ts', "import { test } from 'vitest'\n")
     writeSuite(tmp, 'tests/contracts/dsh-whole-client.vitest.ts', "import { test } from 'vitest'\n")
-    writeSuite(tmp, 'tests/lib/legacy.spec.mjs', "import test from 'node:test'\n")
+    writeSuite(tmp, 'tests/lib/legacy.spec.ts', "import test from 'node:test'\n")
 
     assert.deepEqual(discoverVitestSuitesByProject(tmp, 'client'), ['tests/contracts/client-ui.spec.ts'])
     assert.deepEqual(discoverVitestSuitesByProject(tmp, 'node'), ['tests/contracts/node-core.spec.ts'])

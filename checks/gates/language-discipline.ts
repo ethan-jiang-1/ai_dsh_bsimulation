@@ -13,6 +13,8 @@ const EXCLUDED_PREFIXES = [
   'openspec/',
   '_backlog/',
   'packages/bizsim-pack/lib/',
+  // Recorded expected workspaces are evidence (the scaffold shell's byte copy), not repo scripts.
+  'snapshots/',
 ]
 
 export const PERMANENT_JS_EXCEPTIONS = new Set([
@@ -124,6 +126,9 @@ export function languageDisciplineProblems(liveFiles: readonly string[], baselin
   }
   for (const rel of permShSet) {
     if (!liveSet.has(rel)) errors.push(`${BASELINE_FILE}: missing permanentSh file on disk: ${rel}`)
+  }
+  if (legacy.length > 0) {
+    errors.push(`${BASELINE_FILE}: legacy entries are retired with the node:test fork; author in .ts or add a permanent exception (${legacy.join(', ')})`)
   }
   for (const rel of legacySet) {
     if (permJsSet.has(rel) || permShSet.has(rel)) {

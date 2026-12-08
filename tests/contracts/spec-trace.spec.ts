@@ -135,12 +135,12 @@ test('the helper fence follows an internal suite moved outside tests/lib', () =>
     fs.writeFileSync(trace, row('`tests/cli/env.spec.ts` :: resolveHome follows flags, env, and the default'))
     const moved = seamProofErrors(tmp)
     assert.equal(moved.length, 1, moved.join('; '))
-    assert.match(moved[0] ?? '', /tests\/cli\/env\.spec\.mjs/)
+    assert.match(moved[0] ?? '', /tests\/cli\/env\.spec\.ts/)
 
     fs.writeFileSync(trace, row('`tests/cli/calc.e2e.ts` :: a public CLI proof'))
     assert.deepEqual(seamProofErrors(tmp), [])
 
-    fs.writeFileSync(trace, row('`tests/lib/method/calc.spec.mjs` :: an internal helper'))
+    fs.writeFileSync(trace, row('`tests/lib/method/calc.spec.ts` :: an internal helper'))
     assert.equal(seamProofErrors(tmp).length, 1)
 
     assert.deepEqual(internalHelperSuites('tests/cli/env.spec.ts'), ['tests/cli/env.spec.ts'])

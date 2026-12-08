@@ -13,7 +13,7 @@ test('live repository passes language-discipline gate', () => {
   assert.equal(res.ok, true, res.errors.join('; '))
 })
 
-test('languageDisciplineProblems rejects new .mjs files, stale legacy entries, and unauthorized permanent paths', () => {
+test('languageDisciplineProblems rejects new .mjs files, revived legacy lists, and unauthorized permanent paths', () => {
   const baseline = {
     format: 1,
     permanentJs: [
@@ -21,14 +21,10 @@ test('languageDisciplineProblems rejects new .mjs files, stale legacy entries, a
       'packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs',
     ],
     permanentSh: ['tools/dev/env.sh'],
-    legacy: ['checks/gates/root.mjs', 'tests/lib/old.spec.mjs'],
+    legacy: [] as string[],
   }
 
-  const live = [
-    ...baseline.permanentJs,
-    ...baseline.permanentSh,
-    ...baseline.legacy,
-  ]
+  const live = [...baseline.permanentJs, ...baseline.permanentSh]
   assert.deepEqual(languageDisciplineProblems(live, baseline), [])
 
   const withNewMjs = languageDisciplineProblems([...live, 'tools/new-helper.mjs'], baseline)
@@ -37,11 +33,9 @@ test('languageDisciplineProblems rejects new .mjs files, stale legacy entries, a
   const withNewTestMjs = languageDisciplineProblems([...live, 'tests/lib/new-case.spec.mjs'], baseline)
   assert.match(withNewTestMjs.join('\n'), /new non-TypeScript file is forbidden \(tests\/lib\/new-case\.spec\.mjs\)/)
 
-  const staleLegacy = languageDisciplineProblems(
-    live.filter(rel => rel !== 'tests/lib/old.spec.mjs'),
-    baseline,
-  )
-  assert.match(staleLegacy.join('\n'), /stale legacy entry tests\/lib\/old\.spec\.mjs no longer exists/)
+  // The legacy list is retired with the node:test fork: reviving it is red.
+  const revivedLegacy = languageDisciplineProblems(live, { ...baseline, legacy: ['tests/lib/old.spec.mjs'] })
+  assert.match(revivedLegacy.join('\n'), /legacy entries are retired/)
 
   const badPerm = languageDisciplineProblems(
     [...live, 'tools/dev/bad.mjs'],

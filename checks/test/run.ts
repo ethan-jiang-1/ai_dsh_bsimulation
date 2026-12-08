@@ -4,9 +4,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
-  JUNIT,
   LANES,
-  PRELOAD,
   discover,
   censusErrors,
   executedTestSummary,
@@ -30,23 +28,6 @@ const ROOT = process.env.BSIM_TEST_ROOT
 const REPORTS = path.join(ROOT, 'runtime/reports/test')
 
 const COVERAGE_THRESHOLDS = { lines: 90, branches: 80, functions: 90 }
-const NODE_COVERAGE_SCOPE = [
-  '--experimental-test-coverage',
-  '--test-coverage-include=packages/bizsim-pack/**',
-  '--test-coverage-exclude=**/bsim-data-*/**',
-  '--test-coverage-exclude=packages/bizsim-pack/lib/**',
-]
-const COVERAGE = [
-  ...NODE_COVERAGE_SCOPE,
-  `--test-coverage-lines=${COVERAGE_THRESHOLDS.lines}`,
-  `--test-coverage-branches=${COVERAGE_THRESHOLDS.branches}`,
-  `--test-coverage-functions=${COVERAGE_THRESHOLDS.functions}`,
-]
-const CLIENT_COVERAGE = [
-  '--experimental-test-coverage',
-  '--test-coverage-include=packages/bizsim-pack/src/client/**',
-]
-
 interface CliOptions {
   all: boolean
   lanes: string[]
@@ -208,7 +189,7 @@ export function mergeLcovTexts(
   texts: string[],
   {
     prefix = 'packages/bizsim-pack/',
-    excludePrefixes = ['packages/bizsim-pack/client/', 'packages/bizsim-pack/lib/'],
+    excludePrefixes = ['packages/bizsim-pack/lib/'],
   }: { prefix?: string; excludePrefixes?: string[] } = {},
 ): string {
   const perText: Array<Map<string, MergedLcovFile>> = []
@@ -429,53 +410,6 @@ interface ChildRunResult {
   wall: number
 }
 
-function runNode(files: string[], {
-  coverage,
-  junitFile,
-  lcovFile,
-  clean = false,
-  splitWithVitest = false,
-  testNamePattern = null,
-}: {
-  coverage: boolean
-  junitFile: string
-  lcovFile: string
-  clean?: boolean
-  splitWithVitest?: boolean
-  testNamePattern?: string | null
-}): ChildRunResult {
-  const tsxFiles = files.filter(file => file.endsWith('.tsx'))
-  if (tsxFiles.length > 0) {
-    throw new Error(`node --test cannot run .tsx suites directly: ${tsxFiles.join(', ')}`)
-  }
-  const args = [
-    '--import', `./${PRELOAD}`,
-    '--test',
-    '--test-reporter=spec', '--test-reporter-destination=stdout',
-    `--test-reporter=./${JUNIT}`, `--test-reporter-destination=${junitFile}`,
-  ]
-  if (testNamePattern) args.push(`--test-name-pattern=${testNamePattern}`)
-  if (coverage) {
-    const flags = clean
-      ? CLIENT_COVERAGE
-      : splitWithVitest
-        ? [
-          ...NODE_COVERAGE_SCOPE,
-          '--test-coverage-exclude=packages/bizsim-pack/src/client/**',
-          '--test-coverage-exclude=packages/bizsim-pack/src/shared/**',
-        ]
-        : COVERAGE
-    args.push('--test-reporter=lcov', `--test-reporter-destination=${lcovFile}`)
-    args.push(...flags)
-  }
-  args.push(...files)
-  const started = Date.now()
-  const childEnv = { ...process.env }
-  delete childEnv.NODE_TEST_CONTEXT
-  const result = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: childEnv })
-  return { status: result.status ?? 1, signal: result.signal ?? null, wall: (Date.now() - started) / 1000 }
-}
-
 function runVitest(files: string[], {
   coverage,
   clientOnly = false,
@@ -677,29 +611,24 @@ async function main(): Promise<void> {
   fs.rmSync(junitPath, { force: true })
 
   const vitestAll = targets.filter(rel => isVitestSuite(ROOT, rel))
-  const nodeAll = targets.filter(rel => !isVitestSuite(ROOT, rel))
+  const legacyTargets = targets.filter(rel => !isVitestSuite(ROOT, rel))
+  if (legacyTargets.length > 0) {
+    fail(`these suites still run under the retired node:test runner: ${legacyTargets.join(', ')}`)
+    return
+  }
   const vitestClientTargets = vitestAll.filter(rel => vitestProjectOf(ROOT, rel) === 'client')
-  const clientVitestOnly = options.client && vitestClientTargets.length > 0
   const vitestTargets = options.client ? vitestClientTargets : vitestAll
-  const nodeTargets = clientVitestOnly ? [] : nodeAll
-  const activeTargets = [...nodeTargets, ...vitestTargets]
+  const activeTargets = vitestTargets
 
   const finalLcovRel = options.client ? 'runtime/reports/test/lcov-client.info' : 'runtime/reports/test/lcov.info'
   const finalLcovPath = path.join(ROOT, finalLcovRel)
-  const nodeLcovRel = 'runtime/reports/test/lcov-node.info'
-  const nodeLcovPath = path.join(ROOT, nodeLcovRel)
   const vitestLcovPath = path.join(ROOT, 'runtime/reports/test/vitest-coverage/lcov.info')
   if (options.coverage) {
     fs.rmSync(finalLcovPath, { force: true })
-    fs.rmSync(nodeLcovPath, { force: true })
     fs.rmSync(vitestLcovPath, { force: true })
   }
 
-  const nodeJunitRel = vitestTargets.length > 0 ? 'runtime/reports/test/junit-node.tmp.xml' : junitFile
-  const vitestJunitRel = nodeTargets.length > 0 ? 'runtime/reports/test/junit-vitest.tmp.xml' : junitFile
-  const nodeJunitPath = path.join(ROOT, nodeJunitRel)
-  const vitestJunitPath = path.join(ROOT, vitestJunitRel)
-  fs.rmSync(nodeJunitPath, { force: true })
+  const vitestJunitPath = path.join(ROOT, junitFile)
   fs.rmSync(vitestJunitPath, { force: true })
 
   let status = 0
@@ -707,31 +636,13 @@ async function main(): Promise<void> {
   const missingReports: string[] = []
   const reports: string[] = []
 
-  if (nodeTargets.length > 0) {
-    const nodeRun = runNode(nodeTargets, {
-      coverage: options.coverage,
-      junitFile: nodeJunitRel,
-      lcovFile: vitestTargets.length > 0 ? nodeLcovRel : finalLcovRel,
-      clean: options.client,
-      splitWithVitest: vitestTargets.length > 0,
-      testNamePattern: options.testNamePattern,
-    })
-    totalWall += nodeRun.wall
-    if (nodeRun.status !== 0) status = nodeRun.status
-    if (fs.existsSync(nodeJunitPath)) {
-      reports.push(fs.readFileSync(nodeJunitPath, 'utf8'))
-    } else {
-      missingReports.push(nodeJunitRel)
-    }
-  }
-
   const childV8Dir = options.coverage && !options.client ? childCoverageDir(ROOT) : null
   if (childV8Dir) resetChildCoverageDir(childV8Dir)
   if (vitestTargets.length > 0) {
     const vitestRun = runVitest(vitestTargets, {
       coverage: options.coverage,
       clientOnly: options.client,
-      junitFile: vitestJunitRel,
+      junitFile,
       testNamePattern: options.testNamePattern,
       childV8Dir,
     })
@@ -740,26 +651,15 @@ async function main(): Promise<void> {
     if (fs.existsSync(vitestJunitPath)) {
       reports.push(normalizeVitestJunit(ROOT, fs.readFileSync(vitestJunitPath, 'utf8')))
     } else {
-      missingReports.push(vitestJunitRel)
+      missingReports.push(junitFile)
     }
   }
 
-  if (nodeTargets.length > 0 && vitestTargets.length > 0) {
-    fs.rmSync(nodeJunitPath, { force: true })
-    fs.rmSync(vitestJunitPath, { force: true })
-    if (reports.length > 0) {
-      fs.writeFileSync(junitPath, mergeJunitReports(reports), 'utf8')
-    }
-  } else if (vitestTargets.length > 0 && reports[0]) {
-    fs.writeFileSync(junitPath, reports[0], 'utf8')
-  }
+  if (reports[0]) fs.writeFileSync(junitPath, reports[0], 'utf8')
 
   let thresholdErrors: string[] = []
   if (options.coverage && vitestTargets.length > 0) {
     const lcovInputs: string[] = []
-    if (nodeTargets.length > 0 && fs.existsSync(nodeLcovPath)) {
-      lcovInputs.push(fs.readFileSync(nodeLcovPath, 'utf8'))
-    }
     if (fs.existsSync(vitestLcovPath)) {
       lcovInputs.push(fs.readFileSync(vitestLcovPath, 'utf8'))
     }
@@ -774,6 +674,9 @@ async function main(): Promise<void> {
     }
     const mergedLcov = mergeLcovTexts(ROOT, lcovInputs, {
       prefix: options.client ? 'packages/bizsim-pack/src/client/' : 'packages/bizsim-pack/',
+      excludePrefixes: options.client
+        ? ['packages/bizsim-pack/lib/']
+        : ['packages/bizsim-pack/src/client/', 'packages/bizsim-pack/src/shared/', 'packages/bizsim-pack/lib/'],
     })
     fs.writeFileSync(finalLcovPath, mergedLcov, 'utf8')
     if (!options.client) thresholdErrors = combinedThresholdErrors(mergedLcov)

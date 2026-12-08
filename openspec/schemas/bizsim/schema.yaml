@@ -213,9 +213,9 @@ artifacts:
 
       **Test assets name their lane by suffix.** The naming SSOT is
       `docs/engineering/testing.md`; the runner (`checks/test/run.ts`)
-      enforces it. Use `*.spec.mjs` for an in-process suite, `*.e2e.mjs` for a
-      suite that spawns the product, `*.entry.mjs` for a real
-      browser/host/tarball entry, and `tests/checks/**/*.test.mjs` only for the
+      enforces it. Use `*.spec.ts` for an in-process suite, `*.e2e.ts` for a
+      suite that spawns the product, `*.entry.ts` for a real
+      browser/host/tarball entry, and `tests/checks/**/*.test.ts` only for the
       repository policy tests. Name the red test and every regression asset in
       this file with its suffix; `tests/checks/test/lane-ssot.test.ts` fails
       if this schema, the template, and the policy disagree.

@@ -29,7 +29,6 @@ Every new file in this repository defaults to strict TypeScript / TSX / CSS Modu
 | **1. CLI thin forwarder** | `packages/bizsim-pack/scripts/bsim/cli.mjs` | Permanent — external relative path contract (`./bin/bsim`, skills, docs) | Converged to 2-line forwarder to `<pack>/lib/bsim-cli.js`; internal CLI modules are `.ts` |
 | **2. Zero-build case runner** | `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` | Permanent Class C — copied into standalone user case directories without `node_modules`/`tsx` | Frozen compact single-file runner verified in bare `node` |
 | **3. POSIX shell helpers** | `tools/dev/env.sh` and existing `tools/dev/*.sh` | Permanent Class B — `source` mutates parent shell env (`DSH_HOME`) | Only operations impossible in a child process remain `.sh` |
-| **4. Legacy `.mjs` tests** | Listed in `mjs-legacy-baseline.json` `legacy` | Temporary Phase 4 exit — existing `node:test` suites | Zero new `.mjs` allowed; every migrated suite must be pruned from baseline |
 | **5. Legacy `.mjs` scripts** | Listed in `mjs-legacy-baseline.json` `legacy` | Temporary Phase 4 exit — existing `checks/`/`tools/`/`probes/` scripts | Zero new `.mjs` allowed; pruned batch-by-batch as scripts migrate to `.ts` + `tsx` |
 
 ## 3. Anti-Bloat & Code Length Discipline (No Artificial `max-lines`)
