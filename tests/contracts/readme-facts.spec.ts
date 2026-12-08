@@ -11,7 +11,7 @@ const packReadme = read('packages/bizsim-pack/README.md')
 const srcReadme = read('packages/bizsim-pack/src/README.md')
 const clientReadme = read('packages/bizsim-pack/src/client/README.md')
 const routes = read('packages/bizsim-pack/src/cockpit/routes.ts')
-const exportDist = read('tools/release/export-dist.mjs')
+const exportDist = read('tools/release/export-dist.ts')
 const manual = read('_dist/安装手册.md')
 
 test('the root README repeats the release version, tarball, and DSH range', () => {

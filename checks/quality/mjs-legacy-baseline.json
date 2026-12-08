@@ -194,13 +194,6 @@
     "tools/openspec/archive-index.mjs",
     "tools/openspec/delta.mjs",
     "tools/openspec/map-guard.mjs",
-    "tools/openspec/new-change.mjs",
-    "tools/release/dirty-guard.mjs",
-    "tools/release/dist-cleanup.mjs",
-    "tools/release/dist-refresh.mjs",
-    "tools/release/export-dist.mjs",
-    "tools/release/handoff.mjs",
-    "tools/release/manual-facts.mjs",
-    "tools/release/market-index.mjs"
+    "tools/openspec/new-change.mjs"
   ]
 }

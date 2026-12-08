@@ -26,11 +26,11 @@ Phase 4A (`1/2`, archived at `fb951e05`) moved the verification plane (`checks/`
 
 ### Modified Capabilities
 
-- none
+- `platform/distribution` — two normative requirements name the release tools by path and executor; the delta corrects both to the migrated `.ts` path and `tsx` (`tools/release/manual-facts.ts`, `tsx tools/release/market-index.ts`).
 
 ## Impact
 
-- Owner files: `tools/`, `probes/`, `snapshots/`, `tests/helpers/`, `tests/lib/`, `tests/cli/`, `tests/hitl/`, `tests/evidence/`, `tests/installation/`, `tests/entry/`, `checks/test/run.ts`, `checks/test/lanes.ts`, `checks/gates/language-discipline.ts`, `checks/quality/mjs-legacy-baseline.json`, `vitest.config.ts`, `package.json`, `docs/reference/surface-redirects.md`, `docs/engineering/testing.md`, `docs/engineering/code-discipline.md`, `CHARTER.md`, `openspec/schemas/bizsim/schema.yaml`
+- Owner files: `openspec/changes/ts-04b-tools-probes-and-legacy-tests-closure/specs/platform/distribution/spec.md`, `tools/`, `probes/`, `snapshots/`, `tests/helpers/`, `tests/lib/`, `tests/cli/`, `tests/hitl/`, `tests/evidence/`, `tests/installation/`, `tests/entry/`, `checks/test/run.ts`, `checks/test/lanes.ts`, `checks/gates/language-discipline.ts`, `checks/quality/mjs-legacy-baseline.json`, `vitest.config.ts`, `package.json`, `docs/reference/surface-redirects.md`, `docs/engineering/testing.md`, `docs/engineering/code-discipline.md`, `CHARTER.md`, `openspec/schemas/bizsim/schema.yaml`
 - Compatibility: The shipped package and `vendor/dsh/` stay untouched; CLI flags, probe output, verify/JUnit report shapes, mutant IDs `M1..M61`, and every baseline file stay backwards-compatible. The two permanent `.mjs` shells and the existing `.sh` entry points keep working unchanged.
 - Acceptance: `pnpm typecheck`, `pnpm lint`, `pnpm dup`, `pnpm check:baseline-guard`, `pnpm verify --strict-warnings`, `pnpm test:coverage`, `pnpm test:coverage:client`, `pnpm test:client:whole`, `pnpm test:page`, `pnpm test:mutants` (`61/61`) all pass with zero `vendor/dsh/` and zero `packages/bizsim-pack/**` diffs.
 

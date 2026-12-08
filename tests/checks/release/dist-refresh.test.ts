@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { refreshDist } from '../../../tools/release/dist-refresh.mjs'
+import { refreshDist } from '../../../tools/release/dist-refresh.ts'
 
 const PACK = 'dsh-bizsim-pack'
 const TARBALL = `${PACK}-0.5.4.tgz`

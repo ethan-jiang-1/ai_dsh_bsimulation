@@ -1298,10 +1298,10 @@ test('a Delivery Record must name a modified release gate or release act', () =>
   // (`tools/release/`) were outside the hand-maintained core set.
   const omitted = impactReconciliationErrors(
     applied,
-    ['docs/README.md', 'checks/release/artifact.mjs', 'tools/release/export-dist.mjs'],
+    ['docs/README.md', 'checks/release/artifact.mjs', 'tools/release/export-dist.ts'],
   )
   assert.match(omitted.join('; '), /omits modified core file `checks\/release\/artifact\.mjs`/)
-  assert.match(omitted.join('; '), /omits modified core file `tools\/release\/export-dist\.mjs`/)
+  assert.match(omitted.join('; '), /omits modified core file `tools\/release\/export-dist\.ts`/)
 
   // A narrow directory declaration covers the act's directory; a doc-only change
   // is not core; the whole face is still too broad to declare.

@@ -30,13 +30,17 @@ source paths, which the link gate already exempts.
 | `checks/gates/ledger-routing.mjs` | `checks/gates/rejected.ts` (replaced; run `pnpm verify:fast`) |
 | `checks/types/` | `checks/verify/` (retired client/host TS bridges; run `pnpm typecheck`) |
 | `checks/test/whole-client.vitest.config.ts` | `checks/test/run-whole-client.ts` (replaced; run `pnpm test:client:whole`) |
-| `checks/release/export-dist.mjs` | `tools/release/export-dist.mjs` |
-| `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |
-| `checks/release/manual-facts.mjs` | `tools/release/manual-facts.mjs` |
+| `checks/release/export-dist.mjs` | `tools/release/export-dist.ts` (replaced; run `pnpm export-dist`) |
+| `checks/release/market-index.mjs` | `tools/release/market-index.ts` (replaced; run `pnpm market:index`) |
+| `checks/release/manual-facts.mjs` | `tools/release/manual-facts.ts` (replaced; run `pnpm export-dist`) |
 | `probes/cdp/` | `probes/e2e/` |
 | `probes/session/preset-mount-probe.mjs` | `probes/e2e/dsh-page.mjs` (replaced; run `pnpm test:page:dsh`) |
 | `checks/gates/archive-status.mjs` | `checks/gates/archive-status.ts` |
 | `tools/build/client.mjs` | `tools/build/client.ts` |
+| `tools/release/export-dist.mjs` | `tools/release/export-dist.ts` |
+| `tools/release/handoff.mjs` | `tools/release/handoff.ts` |
+| `tools/release/manual-facts.mjs` | `tools/release/manual-facts.ts` |
+| `tools/release/market-index.mjs` | `tools/release/market-index.ts` |
 | `tools/evidence/project-session.mjs` | `tools/evidence/project-session.ts` |
 | `tools/evidence/surface.mjs` | `tools/evidence/surface.ts` |
 | `checks/gates/baseline-guard.mjs` | `checks/gates/baseline-guard.ts` |

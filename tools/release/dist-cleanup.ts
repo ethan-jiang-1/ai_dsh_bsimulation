@@ -5,6 +5,6 @@
  * handoff file and must survive a refused refresh, so it is never a target even
  * when the name starts with the pack name.
  */
-export function staleDistTarballs(names, { packName }) {
-  return names.filter((name) => name.startsWith(`${packName}-`) && name.endsWith('.tgz'));
+export function staleDistTarballs(names: string[], { packName }: { packName: string }): string[] {
+  return names.filter(name => name.startsWith(`${packName}-`) && name.endsWith('.tgz'))
 }

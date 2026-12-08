@@ -91,7 +91,7 @@ implementation-level ones are:
    no `lib/` build, and the manifest stays publish-ready (no `private`, with
    `author`, `keywords`, a bounded `engines.dsh`). Publishing is the human
    step in [release](release.md); the market index is generated from the
-   same manifest by `tools/release/market-index.mjs`.
+   same manifest by `tools/release/market-index.ts`.
 4. **Five DSH format adapters.** Most run outside the Host process where
    in-process services are unreachable, plus one detached source-store reader
    during boot:

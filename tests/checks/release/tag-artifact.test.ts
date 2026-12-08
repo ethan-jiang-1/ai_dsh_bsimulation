@@ -89,6 +89,6 @@ test('the repository follows its own rule for the current version', () => {
 })
 
 test('export-dist applies the identity guard', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'tools/release/export-dist.mjs'), 'utf8')
+  const source = fs.readFileSync(path.join(ROOT, 'tools/release/export-dist.ts'), 'utf8')
   assert.match(source, /taggedArtifactProblems/, 'export-dist does not apply the artifact identity rule')
 })

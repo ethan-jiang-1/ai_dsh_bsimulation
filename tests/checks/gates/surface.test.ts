@@ -90,6 +90,12 @@ const referenceOf = (prefix: string): string => (prefix.endsWith('/') ? `${prefi
 const RENAMED_PREFIX = 'tools/openspec/status-audit.mjs'
 const RENAMED_ROW = '| `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.ts` — retired CLI; run `pnpm openspec:check` |'
 const TEST_PREFIXES = [...RETIRED_PREFIXES, RENAMED_PREFIX]
+/** The `checks/release/` tools moved to `tools/release/*.ts`: the name changed, so each row names its successor command. */
+const RELEASE_EXPORT_PREFIX = 'checks/release/export-dist.mjs'
+const RELEASE_MARKET_PREFIX = 'checks/release/market-index.mjs'
+const RELEASE_MANUAL_PREFIX = 'checks/release/manual-facts.mjs'
+const RELEASE_EXPORT_ROW = '| `checks/release/export-dist.mjs` | `tools/release/export-dist.ts` (replaced; run `pnpm export-dist`) |'
+const RELEASE_MARKET_ROW = '| `checks/release/market-index.mjs` | `tools/release/market-index.ts` (replaced; run `pnpm market:index`) |'
 
 function validRoot({ withRenamed = false } = {}): string {
   const prefixes = withRenamed ? TEST_PREFIXES : RETIRED_PREFIXES
@@ -103,12 +109,21 @@ function validRoot({ withRenamed = false } = {}): string {
         ? ' (replaced; run `pnpm verify:fast`)'
         : p === WHOLE_CLIENT_CFG_PREFIX
           ? ' (replaced; run `pnpm test:client:whole`)'
-          : '')
+          : p === RELEASE_EXPORT_PREFIX
+            ? ' (replaced; run `pnpm export-dist`)'
+            : p === RELEASE_MARKET_PREFIX
+              ? ' (replaced; run `pnpm market:index`)'
+              : p === RELEASE_MANUAL_PREFIX
+                ? ' (replaced; run `pnpm export-dist`)'
+                : '')
   const rows = prefixes.map(p => `| \`${p}\` | \`${targetOf(p)}\`${note(p)} |`).join('\n')
   write(root, 'docs/reference/surface-redirects.md', `# redirects\n\n## Redirects\n\n| Retired path | Current path |\n|---|---|\n${rows}\n`)
   for (const prefix of prefixes) {
     const target = targetOf(prefix)
-    write(root, prefix.endsWith('/') ? `${target}/keep.mjs` : target, '// moved\n')
+    // A row that names a command must point at a file that command reaches: the
+    // release handoff tool imports its fact source.
+    const body = target === 'tools/release/export-dist.ts' ? "import './manual-facts.ts'\n" : '// moved\n'
+    write(root, prefix.endsWith('/') ? `${target}/keep.mjs` : target, body)
   }
   for (const [dir, face] of [['checks', 'judge'], ['probes', 'show'], ['tools', 'operate']] as const) {
     write(root, `${dir}/README.md`, `# ${dir}\n\n${declaration(face)}\n`)
@@ -123,6 +138,8 @@ function validRoot({ withRenamed = false } = {}): string {
     'verify:fast': 'tsx checks/gates/rejected.ts',
     typecheck: 'tsx checks/verify/typecheck.ts',
     'test:client:whole': 'tsx checks/test/run-whole-client.ts',
+    'export-dist': 'tsx tools/release/export-dist.ts',
+    'market:index': 'tsx tools/release/market-index.ts',
     test: 'node checks/test/entry.mjs',
   } }, null, 2))
   write(root, 'checks/test/hop.mjs', "import '../gates/archive-status.ts';\n")
@@ -208,14 +225,14 @@ test('a same-basename redirect target must be the current product', () => {
   write(root, 'tools/dev/market-index.mjs', '// a different file with the same name\n')
   editRedirects(
     root,
-    '| `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |',
+    RELEASE_MARKET_ROW,
     '| `checks/release/market-index.mjs` | `tools/dev/market-index.mjs` |',
   )
   expectError(
     checkSurface(root),
     new RegExp(
       'market-index\\.mjs redirects to tools/dev/market-index\\.mjs, '
-      + 'which is not its declared current product \\(tools/release/market-index\\.mjs\\)',
+      + 'which is not its declared current product \\(tools/release/market-index\\.ts\\)',
     ),
     'same-name fake',
   )
@@ -239,14 +256,14 @@ test('a .mjs -> .ts migration row pointing at the wrong .ts target fails with an
   write(root, 'checks/release/export-dist.ts', '// wrong ts target\n')
   editRedirects(
     root,
-    '| `checks/release/export-dist.mjs` | `tools/release/export-dist.mjs` |',
+    RELEASE_EXPORT_ROW,
     '| `checks/release/export-dist.mjs` | `checks/release/export-dist.ts` |',
   )
   expectError(
     checkSurface(root),
     new RegExp(
       'export-dist\\.mjs redirects to checks/release/export-dist\\.ts, '
-      + 'which is not its declared current product \\(tools/release/export-dist\\.mjs\\)',
+      + 'which is not its declared current product \\(tools/release/export-dist\\.ts\\)',
     ),
     'wrong .ts target for .mjs -> .ts row',
   )
@@ -518,7 +535,7 @@ test("a redirect row must point at the retired entry's current product, not any 
   write(fileRoot, 'moved/checks_release/other.mjs', '// other\n')
   editRedirects(
     fileRoot,
-    '| `checks/release/export-dist.mjs` | `tools/release/export-dist.mjs` |',
+    RELEASE_EXPORT_ROW,
     '| `checks/release/export-dist.mjs` | `moved/checks_release/other.mjs` |',
   )
   expectError(checkSurface(fileRoot), /does not keep its name/, 'file row -> different name')

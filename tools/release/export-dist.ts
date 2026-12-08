@@ -2,97 +2,107 @@
 // Export the handoff directory: _dist/<tarball> + _dist/安装手册.md.
 // The tarball is ignored; the manual is the only tracked file. The manual is
 // generated from the manifest and the pinned host tag, never hand-edited.
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { checkPackArtifact } from '../../checks/release/artifact.ts';
-import { artifactManifestFor } from '../../checks/release/artifact-manifest.ts';
-import { dirtyTreeProblem } from './dirty-guard.mjs';
-import { refreshDist } from './dist-refresh.mjs';
-import { manualFacts } from './manual-facts.mjs';
-import { taggedArtifactProblems } from '../../checks/release/tag-artifact.ts';
-import { repoRoot } from '../../checks/gates/lib.ts';
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { readJson } from '../lib/json.ts'
+import { checkPackArtifact } from '../../checks/release/artifact.ts'
+import { artifactManifestFor } from '../../checks/release/artifact-manifest.ts'
+import { dirtyTreeProblem } from './dirty-guard.ts'
+import { refreshDist } from './dist-refresh.ts'
+import { manualFacts } from './manual-facts.ts'
+import { taggedArtifactProblems } from '../../checks/release/tag-artifact.ts'
+import { errorStderrOrMessage, repoRoot } from '../../checks/gates/lib.ts'
 
-const root = repoRoot();
-const allowDirty = process.argv.includes('--allow-dirty');
-let status = '';
+const root = repoRoot()
+// The two JSON shapes this command reads: the pack manifest and the pinned vendor record.
+const asPackManifest = (value: unknown): PackManifestForExport => value as PackManifestForExport
+const asVendorManifest = (value: unknown): VendorManifest => value as VendorManifest
+const allowDirty = process.argv.includes('--allow-dirty')
+let status = ''
 try {
-  status = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
+  status = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })
 } catch (error) {
-  console.error(`export-dist: cannot read git status: ${String(error.stderr ?? error.message).trim()}`);
-  process.exit(2);
+  console.error(`export-dist: cannot read git status: ${errorStderrOrMessage(error)}`)
+  process.exit(2)
 }
-const dirty = dirtyTreeProblem(status, allowDirty);
+const dirty = dirtyTreeProblem(status, allowDirty)
 if (dirty) {
-  console.error(`export-dist: ${dirty}`);
-  process.exit(2);
+  console.error(`export-dist: ${dirty}`)
+  process.exit(2)
 }
-const pack = path.join(root, 'packages/bizsim-pack');
-const dist = path.join(root, '_dist');
-const manualName = '安装手册.md';
-const manifest = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8'));
-const vendor = JSON.parse(fs.readFileSync(path.join(root, 'vendor/MANIFEST.json'), 'utf8'));
-const headCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-const tarballName = `${manifest.name}-${manifest.version}.tgz`;
-const date = new Date().toISOString().slice(0, 10);
+const pack = path.join(root, 'packages/bizsim-pack')
+const dist = path.join(root, '_dist')
+const manualName = '安装手册.md'
+interface PackManifestForExport { name: string; version: string; engines?: { dsh?: string; node?: string } }
+interface VendorManifest { tag: string; commit?: string }
+
+const manifest = readJson(path.join(pack, 'package.json'), asPackManifest)
+const vendor = readJson(path.join(root, 'vendor/MANIFEST.json'), asVendorManifest)
+const headCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
+const tarballName = `${manifest.name}-${manifest.version}.tgz`
+const date = new Date().toISOString().slice(0, 10)
 
 const packBuild = spawnSync(process.execPath, [path.join(root, 'tools/build/pack.ts')], {
   cwd: root,
   encoding: 'utf8',
   stdio: ['ignore', 'pipe', 'pipe'],
   timeout: 300000,
-});
+})
 if (packBuild.status !== 0) {
-  console.error(`export-dist: pnpm build:pack failed:\n${(packBuild.stderr ?? packBuild.stdout ?? '').trim()}`);
-  process.exit(2);
+  console.error(`export-dist: pnpm build:pack failed:\n${(packBuild.stderr || packBuild.stdout || '').trim()}`)
+  process.exit(2)
 }
 
-const artifact = checkPackArtifact(root);
+const artifact = checkPackArtifact(root)
 if (!artifact.ok) {
-  console.error(`export-dist: artifact shape failed:\n${artifact.errors.join('\n')}`);
-  process.exit(2);
+  console.error(`export-dist: artifact shape failed:\n${artifact.errors.join('\n')}`)
+  process.exit(2)
 }
 
-const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-dist-'));
-const discardStage = () => fs.rmSync(stage, { recursive: true, force: true });
+const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-dist-'))
+const discardStage = (): void => {
+  fs.rmSync(stage, { recursive: true, force: true })
+}
 const packed = spawnSync('pnpm', ['pack', '--pack-destination', stage], {
   cwd: pack,
   encoding: 'utf8',
   stdio: ['ignore', 'pipe', 'pipe'],
   timeout: 300000,
-});
+})
 if (packed.status !== 0) {
-  discardStage();
-  console.error(`export-dist: pnpm pack failed:\n${(packed.stderr ?? '').trim()}`);
-  process.exit(2);
+  discardStage()
+  console.error(`export-dist: pnpm pack failed:\n${packed.stderr.trim()}`)
+  process.exit(2)
 }
-const stagedTarball = path.join(stage, tarballName);
+const stagedTarball = path.join(stage, tarballName)
 if (!fs.existsSync(stagedTarball)) {
-  discardStage();
-  console.error(`export-dist: pnpm pack did not produce ${stagedTarball}`);
-  process.exit(2);
+  discardStage()
+  console.error(`export-dist: pnpm pack did not produce ${stagedTarball}`)
+  process.exit(2)
 }
-const artifactManifest = artifactManifestFor({ manifest, tarballPath: stagedTarball, vendorTag: vendor.tag, commit: headCommit });
+const artifactManifest = artifactManifestFor({ manifest, tarballPath: stagedTarball, vendorTag: vendor.tag, commit: headCommit })
 // One version, one artifact: a tagged version may only be re-cut when the bytes
 // match the tag's record. Otherwise bump the version; a released version is not
 // a moving target.
 const taggedArtifact = (() => {
   try {
-    return JSON.parse(execFileSync('git', ['show', `${manifest.version}:checks/release/artifact-manifest.json`], {
+    const text = execFileSync('git', ['show', `${manifest.version}:checks/release/artifact-manifest.json`], {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-    }));
+    })
+    return JSON.parse(text) as Record<string, unknown>
   } catch {
-    return null;
+    return null
   }
-})();
-const identity = taggedArtifact
+})()
+const identity: { errors: string[]; warnings: string[] } = taggedArtifact
   ? taggedArtifactProblems({ tag: manifest.version, taggedArtifact, worktreeArtifact: artifactManifest })
-  : { errors: [], warnings: [] };
-for (const warning of identity.warnings ?? []) console.error(`export-dist: warning: ${warning}`);
-let applied;
+  : { errors: [], warnings: [] }
+for (const warning of identity.warnings) console.error(`export-dist: warning: ${warning}`)
+let applied: ReturnType<typeof refreshDist>
 try {
   // Validation happens before the destination is touched: a refused re-cut
   // preserves the existing tarball instead of deleting the only handoff file.
@@ -102,25 +112,25 @@ try {
     tarballName,
     packName: manifest.name,
     taggedProblems: identity,
-  });
+  })
 } finally {
-  discardStage();
+  discardStage()
 }
 if (!applied.ok) {
-  console.error(`export-dist: refusing to re-cut ${manifest.version}:`);
-  for (const problem of applied.errors) console.error(`  - ${problem}`);
+  console.error(`export-dist: refusing to re-cut ${manifest.version}:`)
+  for (const problem of applied.errors) console.error(`  - ${problem}`)
   if (applied.preserved) {
-    console.error(`export-dist: preserved ${path.relative(root, applied.preserved)}`);
+    console.error(`export-dist: preserved ${path.relative(root, applied.preserved)}`)
   } else {
-    console.error(`export-dist: no existing ${tarballName} was present`);
+    console.error(`export-dist: no existing ${tarballName} was present`)
   }
-  process.exit(2);
+  process.exit(2)
 }
 fs.writeFileSync(
   path.join(root, 'checks/release/artifact-manifest.json'),
   `${JSON.stringify(artifactManifest, null, 2)}\n`,
-);
-const tarball = path.join(dist, tarballName);
+)
+const tarball = path.join(dist, tarballName)
 
 const facts = manualFacts({
   manifest,
@@ -128,7 +138,7 @@ const facts = manualFacts({
   date,
   tarballPath: tarball,
   indexAvailable: fs.existsSync(path.join(root, 'market-index.json')),
-});
+})
 
 const discover = facts.indexAvailable
   ? `### 4.4 从市场安装（Discover）
@@ -145,7 +155,7 @@ registry 上真实存在的版本。`
 
 本版本还没有可托管的 \`market-index.json\`，Discover 里暂时没有可添加的索引源。
 发布第一个 registry 版本时生成索引，再按“插件 → 自定义插件市场 → 发现 → 添加索引源”
-的顺序加入。索引只列 registry 上真实存在的版本，因此它随发布一起出现。`;
+的顺序加入。索引只列 registry 上真实存在的版本，因此它随发布一起出现。`
 
 const manual = `# ${facts.name} 安装手册
 
@@ -411,7 +421,7 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 ---
 
 本手册由 \`pnpm export-dist\` 生成；版本、安装包名、验证基线、CLI 路径由 \`pnpm verify\` 校验，请勿手改。
-`;
+`
 
-fs.writeFileSync(path.join(dist, manualName), manual, 'utf8');
-console.log(`export-dist: ${facts.tarball} + ${manualName} → _dist/; checks/release/artifact-manifest.json updated`);
+fs.writeFileSync(path.join(dist, manualName), manual, 'utf8')
+console.log(`export-dist: ${facts.tarball} + ${manualName} → _dist/; checks/release/artifact-manifest.json updated`)

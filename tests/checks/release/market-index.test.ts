@@ -5,60 +5,28 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ROOT } from '../../helpers/run.mjs'
-import { buildMarketIndex, inlineIcon } from '../../../tools/release/market-index.mjs'
+import { buildMarketIndex, inlineIcon, type LocaleMeta, type MarketIndex, type PackManifestForIndex } from '../../../tools/release/market-index.ts'
 
-interface PackManifest {
-  name: string
-  version: string
-  engines: { node?: string | undefined; dsh?: string | undefined }
-  author?: string | undefined
-  repository: { url: string; directory?: string | undefined }
+/** The committed locale files carry a full `meta` block; the assertions below compare against it. */
+interface CommittedLocaleMeta extends LocaleMeta { meta: { title: string; description: string } }
+
+/** The committed manifest carries `engines.dsh` and `repository.url`; the assertions below read them. */
+interface CommittedPackManifest extends PackManifestForIndex {
+  engines: { dsh: string; node?: string }
+  repository: { url: string; directory?: string }
 }
 
-interface MarketLocales {
-  en: { meta: { title: string; description: string } }
-  zh: { meta: { title: string; description: string } }
-}
-
-interface MarketPlugin {
-  name: string
-  title: { en: string; zh?: string }
-  description?: { en: string; zh?: string }
-  icon?: string
-  author?: string
-  repository?: { url: string }
-  metadata: { category: string; labels: string[] }
-  'dist-tags': { latest: string }
-  versions: Array<{ version: string; engines: { dsh: string }; source: { type: string } }>
-}
-
-interface MarketIndexDoc {
-  plugins: MarketPlugin[]
-  metadata: {
-    categories: Record<string, { title: { en: string; zh: string } }>
-    labels: Record<string, { title: { en: string; zh: string } }>
-    sortKeys: { published: { order: string; title: { en: string } } }
-  }
-}
-
-const makeMarketIndex = buildMarketIndex as (opts: {
-  manifest: PackManifest
-  locales?: MarketLocales | undefined
-  publishedAt?: number | undefined
-  registry?: string | undefined
-  icon?: string | undefined
-}) => MarketIndexDoc
-
+// The tool owns the document's type; the assertions below read it through those committed fields.
 const PACK = path.join(ROOT, 'packages/bizsim-pack')
-const manifest = JSON.parse(fs.readFileSync(path.join(PACK, 'package.json'), 'utf8')) as PackManifest
+const manifest = JSON.parse(fs.readFileSync(path.join(PACK, 'package.json'), 'utf8')) as CommittedPackManifest
 const locales = {
-  en: JSON.parse(fs.readFileSync(path.join(PACK, 'locale', 'en.json'), 'utf8')) as MarketLocales['en'],
-  zh: JSON.parse(fs.readFileSync(path.join(PACK, 'locale', 'zh.json'), 'utf8')) as MarketLocales['zh'],
+  en: JSON.parse(fs.readFileSync(path.join(PACK, 'locale', 'en.json'), 'utf8')) as CommittedLocaleMeta,
+  zh: JSON.parse(fs.readFileSync(path.join(PACK, 'locale', 'zh.json'), 'utf8')) as CommittedLocaleMeta,
 }
 const VALIDATOR = path.join(ROOT, 'vendor/dsh/packages/util/plugin-market-index/src/index.ts')
 
 /** Run the pinned host's own index validator against a document (source via tsx). */
-function validateWithHost(document: MarketIndexDoc): { plugins: number; target: { spec: string } } {
+function validateWithHost(document: MarketIndex): { plugins: number; target: { spec: string } } {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-market-')), 'index.json')
   fs.writeFileSync(file, JSON.stringify(document))
   const script = `
@@ -81,14 +49,14 @@ function validateWithHost(document: MarketIndexDoc): { plugins: number; target: 
 }
 
 test('a generated index validates against the pinned host and installs a version', () => {
-  const index = makeMarketIndex({ manifest, locales, publishedAt: 1762000000 })
+  const index = buildMarketIndex({ manifest, locales, publishedAt: 1762000000 })
   const checked = validateWithHost(index)
   assert.equal(checked.plugins, 1)
   assert.deepEqual(checked.target, { spec: `${manifest.name}@${manifest.version}` })
 })
 
 test('the listed version copies the manifest engine range and names npm as its source', () => {
-  const index = makeMarketIndex({ manifest, locales, publishedAt: 1762000000 })
+  const index = buildMarketIndex({ manifest, locales, publishedAt: 1762000000 })
   const plugin = index.plugins[0]
   assert.ok(plugin)
   assert.equal(plugin.name, manifest.name)
@@ -101,7 +69,7 @@ test('the listed version copies the manifest engine range and names npm as its s
 
 test('the index carries an inline icon and declared market metadata', () => {
   const icon = inlineIcon(path.join(PACK, 'icon.svg'))
-  const index = makeMarketIndex({ manifest, locales, publishedAt: 1762000000, icon })
+  const index = buildMarketIndex({ manifest, locales, publishedAt: 1762000000, icon })
   const plugin = index.plugins[0]
   assert.ok(plugin)
   assert.match(plugin.icon ?? '', /^data:image\/svg\+xml;base64,/)
@@ -113,7 +81,7 @@ test('the index carries an inline icon and declared market metadata', () => {
 })
 
 test('the index carries the localized title and description the market shows', () => {
-  const index = makeMarketIndex({ manifest, locales, publishedAt: 1762000000 })
+  const index = buildMarketIndex({ manifest, locales, publishedAt: 1762000000 })
   const plugin = index.plugins[0]
   assert.ok(plugin)
   assert.equal(plugin.title.en, locales.en.meta.title)
@@ -124,7 +92,7 @@ test('the index carries the localized title and description the market shows', (
 test('a committed market-index.json matches the manifest when it exists', () => {
   const file = path.join(ROOT, 'market-index.json')
   if (!fs.existsSync(file)) return
-  const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as MarketIndexDoc
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as MarketIndex
   validateWithHost(doc)
   const plugin = doc.plugins.find(item => item.name === manifest.name)
   assert.ok(plugin, 'market-index.json does not list the pack')
@@ -134,11 +102,12 @@ test('a committed market-index.json matches the manifest when it exists', () => 
 })
 
 test('a manifest without engines.dsh cannot be listed', () => {
-  const bare = { ...manifest, engines: { node: manifest.engines.node } }
-  assert.throws(() => makeMarketIndex({ manifest: bare, locales, publishedAt: 1762000000 }), /engines\.dsh/)
+  // Present but with no `dsh` entry: the check must refuse it rather than fall back to `node`.
+  const bare: PackManifestForIndex = { ...manifest, engines: { dsh: undefined } }
+  assert.throws(() => buildMarketIndex({ manifest: bare, locales, publishedAt: 1762000000 }), /engines\.dsh/)
 })
 
 test('a missing or non-integer publish time is refused', () => {
-  assert.throws(() => makeMarketIndex({ manifest, locales, publishedAt: 1.5 }), /publishedAt/)
-  assert.throws(() => makeMarketIndex({ manifest, locales }), /publishedAt/)
+  assert.throws(() => buildMarketIndex({ manifest, locales, publishedAt: 1.5 }), /publishedAt/)
+  assert.throws(() => buildMarketIndex({ manifest, locales }), /publishedAt/)
 })

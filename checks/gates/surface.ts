@@ -17,6 +17,10 @@ export const REDIRECT_FILE = 'docs/reference/surface-redirects.md'
  */
 const MIGRATED_IN_PLACE: readonly string[] = [
   'tools/build/client.mjs',
+  'tools/release/export-dist.mjs',
+  'tools/release/handoff.mjs',
+  'tools/release/manual-facts.mjs',
+  'tools/release/market-index.mjs',
   'tools/evidence/project-session.mjs',
   'tools/evidence/surface.mjs',
   'checks/gates/baseline-guard.mjs',
@@ -101,9 +105,9 @@ export const RETIRED_PREFIXES: string[] = [
 ]
 
 export const RETIRED_TARGETS: Record<string, string> = {
-  'checks/release/export-dist.mjs': 'tools/release/export-dist.mjs',
-  'checks/release/market-index.mjs': 'tools/release/market-index.mjs',
-  'checks/release/manual-facts.mjs': 'tools/release/manual-facts.mjs',
+  'checks/release/export-dist.mjs': 'tools/release/export-dist.ts',
+  'checks/release/market-index.mjs': 'tools/release/market-index.ts',
+  'checks/release/manual-facts.mjs': 'tools/release/manual-facts.ts',
   ...Object.fromEntries(MIGRATED_IN_PLACE.map(oldPath => [oldPath, `${oldPath.slice(0, -4)}.ts`])),
 }
 

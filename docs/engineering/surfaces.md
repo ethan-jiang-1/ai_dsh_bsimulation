@@ -58,7 +58,7 @@ CHARTER §13; the detector is `pnpm verify` (`surface`).
 |---|---|---|---|---|
 | `checks/` | judge | verdict entries: the registered gates and their predicates, the aggregate `verify`, the coverage and mutation baselines, the release verdict half | an analyzer that only prints (→ `probes/analyze/`); anything that writes state — scaffolders, generators, release actions (→ `tools/`); product source and case data | pipeline `test/` and `report/`; `terms.mjs`, `quality/*.json`, `release/artifact-manifest.json` are data, not entries |
 | `probes/` | show | evidence entries: live composition and session probes (`e2e/`, `session/`) plus read-only analyzers over repository artifacts (`analyze/`) | a verdict that blocks a change (→ `checks/`); any write to disk (→ `tools/`); a suite the `pnpm test` runner schedules (→ `tests/`) | `e2e/dom-replay.mjs` is judge because CI consumes it; helpers and the `session-log` re-export are not surfaces |
-| `tools/` | operate | persistent-state entries: the dev environment (`tools/dev/`, run), card and change scaffolders, the client generator, the surface recorder, the release act half | a read-only verdict (→ `checks/`); a report or screenshot (→ `probes/`); an oracle suite (→ `tests/`) | `tools/dev/env.sh` is sourced configuration, not an entry; `tools/release/dirty-guard.mjs` is a guard function |
+| `tools/` | operate | persistent-state entries: the dev environment (`tools/dev/`, run), card and change scaffolders, the client generator, the surface recorder, the release act half | a read-only verdict (→ `checks/`); a report or screenshot (→ `probes/`); an oracle suite (→ `tests/`) | `tools/dev/env.sh` is sourced configuration, not an entry; `tools/release/dirty-guard.ts` is a guard function |
 
 `tests/` is the oracle layer, not a fourth face: the runner schedules it and it
 serves all three. Sourced configuration (`tools/dev/env.sh`, the overlays) is not
@@ -185,10 +185,10 @@ what keeps the table from becoming a second copy of the tree.
 | `checks/test/*` | not a surface | the `pnpm test` runner, lane grammar, preload, census — a pipeline that lives with the judge it serves |
 | `checks/report/*` | not a surface | the JUnit reporter |
 | `tools/dev/env.sh` | not a surface | a sourced environment: it has a shebang, but it is never started as an entry |
-| `tools/lib/*` | not a surface | shared implementation the operate scripts import (the `--name value` flag reader); it is never started as an entry |
+| `tools/lib/*` | not a surface | shared implementation the operate scripts import (flag reader, error message, JSON reader); it is never started as an entry |
 
 One row is cross-surface on purpose: `dom-replay` is consumed by CI. The other
-cross-surface relationship is a write, not a row: `tools/release/export-dist.mjs`
+cross-surface relationship is a write, not a row: `tools/release/export-dist.ts`
 writes the record the `release` gate reads. Anything else that needs a
 cross-surface explanation is a signal to re-read the judgment, not to add a row.
 
@@ -213,7 +213,7 @@ exception to it. `artifact-manifest.ts` does contain `packDriftedPastCommit`,
 which shells out to `git diff`/`status` — read-only queries, not writes.
 
 What *is* data is `artifact-manifest.json`, the recorded cut. An operate tool
-(`tools/release/export-dist.mjs`) writes it and the `release` gate reads it; that
+(`tools/release/export-dist.ts`) writes it and the `release` gate reads it; that
 one-way dependency is registered in the exception table above.
 
 ## What the migration cost
