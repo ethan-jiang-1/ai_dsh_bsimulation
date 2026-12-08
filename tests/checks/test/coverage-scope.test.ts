@@ -146,7 +146,7 @@ test('the precise branch ratchets live in the baseline, not a decimal Node thres
 test('the per-file coverage gate runs both host and client scopes after a single coverage run', () => {
   const post = pkg.scripts?.['posttest:coverage'] ?? ''
   assert.match(post, /checks\/verify\/coverage\.ts/, 'a coverage run must end with the host baseline check')
-  assert.match(post, /checks\/verify\/coverage\.ts --client --lcov runtime\/reports\/test\/lcov\.info/, 'a single coverage pass must also enforce the client baseline')
+  assert.match(post, /checks\/verify\/coverage\.ts --client --lcov runtime\/reports\/test\/vitest-coverage\/lcov\.info/, 'a single coverage pass must also enforce the client baseline')
   assert.match(runner, /runtime\/reports\/test\/lcov\.info/, 'coverage must emit the lcov the gate reads')
 })
 

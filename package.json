@@ -39,7 +39,7 @@
     "pretest:coverage": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test:coverage": "tsx checks/test/run.ts --all --coverage",
     "test:coverage:client": "tsx checks/test/run.ts --all --coverage --client",
-    "posttest:coverage": "tsx checks/verify/coverage.ts && tsx checks/verify/coverage.ts --client --lcov runtime/reports/test/lcov.info",
+    "posttest:coverage": "tsx checks/verify/coverage.ts && tsx checks/verify/coverage.ts --client --lcov runtime/reports/test/vitest-coverage/lcov.info",
     "posttest:coverage:client": "tsx checks/verify/coverage.ts --client",
     "dev:gui": "bash tools/dev/gui.sh",
     "runtime:status": "tsx tools/dev/runtime-clean.ts --status",
