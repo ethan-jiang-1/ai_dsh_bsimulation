@@ -70,7 +70,7 @@ set of files, not a mandate to read every test.
 |---|---|
 | run state, phases, decisions, settings | `lib/run/` |
 | gates and artifact shape | `lib/gates/` |
-| Basis, sources, scenarios, research | `lib/gates/sources.spec.mjs`, `lib/gates/scenario.spec.mjs`, `lib/method/calc.spec.mjs`, `lib/method/research.e2e.mjs`, `hitl/egress.spec.ts` |
+| Basis, sources, scenarios, research | `lib/gates/sources.spec.ts`, `lib/gates/scenario.spec.ts`, `lib/method/calc.spec.ts`, `lib/method/research.e2e.ts`, `hitl/egress.spec.ts` |
 | case identity, portability, export | `lib/case/`, `cli/export.e2e.mjs` |
 | trace and session log | `lib/evidence/` |
 | recorded-turn baseline | `evidence/recorded-turn.spec.ts` |
@@ -141,7 +141,7 @@ gate: each file records how many uncovered lines it may have (observed + a
 2-line allowance; 5 for the client), and the total branch floor is 85.5 host /
 66 client. A reviewed `ignore` list may name a dead line V8 attributes
 inconsistently (with a reason and a removal condition); the rest of the count
-still applies. The corrupt-zstd test in `lib/evidence/trace.spec.mjs` covers the
+still applies. The corrupt-zstd test in `lib/evidence/trace.spec.ts` covers the
 other side of that flake by executing the catch instead of ignoring it. Repo tooling (`checks/`, `probes/`) is measured by its own tests, not
 by this floor. The client contracts are pinned by
 `tests/contracts/client-modules.spec.ts`, the cockpit document tests, and the

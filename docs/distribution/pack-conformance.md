@@ -156,12 +156,12 @@ implementation-level ones are:
 | Generated manual repeats the release facts | `tests/checks/release/manual-facts.test.ts` + `checks/gates/release.ts` digest row |
 | Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.ts` (boot) + `pack-install` |
 | Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.spec.ts` :: every preset bundledSkillDir resolves to a real skill root |
-| Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |
-| closed vs published | `tests/lib/delivery/publish.spec.mjs` |
+| Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.ts`, `tests/lib/case/portability.e2e.ts` |
+| closed vs published | `tests/lib/delivery/publish.spec.ts` |
 | run isolation | `tests/lib/run/isolation.e2e.ts` |
 | Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.mjs`; installed artifact: `checks/release/profile-smoke.ts` + `tag-smoke.ts` |
-| Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.spec.mjs` |
-| Effective preset = last seat selection | `tests/lib/evidence/replay.spec.mjs`, `tests/lib/evidence/trace.spec.mjs` |
+| Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.spec.ts` |
+| Effective preset = last seat selection | `tests/lib/evidence/replay.spec.ts`, `tests/lib/evidence/trace.spec.ts` |
 | Restricted run fences the shell to the run CLI | `tests/hitl/egress.spec.ts` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.e2e.mjs` |
 | host effective directory | `tests/lib/host/host-directory.spec.ts` |
@@ -170,12 +170,12 @@ implementation-level ones are:
 | Workspace/run resolver/session containment | `tests/installation/case-boundaries.e2e.ts` |
 | Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.mjs` + `tests/contracts/doc-contract.spec.ts` |
 | Setup record per profile | `tests/cli/setup-data.e2e.mjs` + `tests/installation/setup-doctor-boundaries.e2e.ts` |
-| Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/evidence/present-receipt.spec.mjs`, `tests/lib/host/host-receipt.spec.ts`, `tests/lib/delivery/publish.spec.mjs` |
+| Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/evidence/present-receipt.spec.ts`, `tests/lib/host/host-receipt.spec.ts`, `tests/lib/delivery/publish.spec.ts` |
 | BP provenance note (basename, digest, no machine path) | `tests/lib/run/bp-source.spec.ts` |
-| Schema compatibility / accept / migrate | `tests/lib/case/compat.e2e.mjs`, `tests/lib/case/pack-id.spec.mjs`, `tests/lib/gates/agent-pack.e2e.mjs` |
-| Session-log adapter / canonical path | `tests/lib/evidence/session-adapter.e2e.mjs`, `tests/lib/evidence/session-log.spec.mjs` |
-| Workspace resolution / DSH-owned guards | `tests/cli/setup-data.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |
-| Export/import tar and manifest | `tests/lib/case/case-tar.spec.mjs`, `tests/cli/export.e2e.mjs` |
+| Schema compatibility / accept / migrate | `tests/lib/case/compat.e2e.ts`, `tests/lib/case/pack-id.spec.ts`, `tests/lib/gates/agent-pack.e2e.ts` |
+| Session-log adapter / canonical path | `tests/lib/evidence/session-adapter.e2e.ts`, `tests/lib/evidence/session-log.spec.ts` |
+| Workspace resolution / DSH-owned guards | `tests/cli/setup-data.e2e.mjs`, `tests/lib/case/portability.e2e.ts` |
+| Export/import tar and manifest | `tests/lib/case/case-tar.spec.ts`, `tests/cli/export.e2e.mjs` |
 | Archive/restore/purge | `tests/cli/archive.e2e.mjs` |
 
 Live page/model turns are **controlled observations**, not CI gates. `pnpm

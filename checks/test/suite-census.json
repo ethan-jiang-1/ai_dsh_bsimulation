@@ -729,191 +729,191 @@
       "lane": "e2e",
       "tests": 8
     },
-    "tests/lib/case/adopt.spec.mjs": {
+    "tests/lib/case/adopt.spec.ts": {
       "lane": "spec",
       "tests": 6
     },
-    "tests/lib/case/case-archive.spec.mjs": {
+    "tests/lib/case/case-archive.spec.ts": {
       "lane": "spec",
       "tests": 20
     },
-    "tests/lib/case/case-export.spec.mjs": {
+    "tests/lib/case/case-export.spec.ts": {
       "lane": "spec",
       "tests": 13
     },
-    "tests/lib/case/case-tar.spec.mjs": {
+    "tests/lib/case/case-tar.spec.ts": {
       "lane": "spec",
       "tests": 6
     },
-    "tests/lib/case/compat.e2e.mjs": {
+    "tests/lib/case/compat.e2e.ts": {
       "lane": "e2e",
       "tests": 13
     },
-    "tests/lib/case/pack-id.spec.mjs": {
+    "tests/lib/case/pack-id.spec.ts": {
       "lane": "spec",
       "tests": 12
     },
-    "tests/lib/case/portability.e2e.mjs": {
+    "tests/lib/case/portability.e2e.ts": {
       "lane": "e2e",
       "tests": 9
     },
-    "tests/lib/case/shipped-surface.e2e.mjs": {
+    "tests/lib/case/shipped-surface.e2e.ts": {
       "lane": "e2e",
       "tests": 1
     },
-    "tests/lib/cockpit/brief-readiness.spec.mjs": {
+    "tests/lib/cockpit/brief-readiness.spec.ts": {
       "lane": "spec",
       "tests": 7
     },
-    "tests/lib/cockpit/cases-current-run.spec.mjs": {
+    "tests/lib/cockpit/cases-current-run.spec.ts": {
       "lane": "spec",
       "tests": 1
     },
-    "tests/lib/cockpit/cockpit-blocked.spec.mjs": {
+    "tests/lib/cockpit/cockpit-blocked.spec.ts": {
       "lane": "spec",
       "tests": 13
     },
-    "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
+    "tests/lib/cockpit/cockpit-cases.e2e.ts": {
       "lane": "e2e",
       "tests": 22
     },
-    "tests/lib/cockpit/cockpit-process.spec.mjs": {
+    "tests/lib/cockpit/cockpit-process.spec.ts": {
       "lane": "spec",
       "tests": 58
     },
-    "tests/lib/cockpit/cockpit.e2e.mjs": {
+    "tests/lib/cockpit/cockpit.e2e.ts": {
       "lane": "e2e",
       "tests": 35
     },
-    "tests/lib/cockpit/consistency-oracle.spec.mjs": {
+    "tests/lib/cockpit/consistency-oracle.spec.ts": {
       "lane": "spec",
       "tests": 19
     },
-    "tests/lib/cockpit/intake-import.spec.mjs": {
+    "tests/lib/cockpit/intake-import.spec.ts": {
       "lane": "spec",
       "tests": 2
     },
-    "tests/lib/cockpit/new-case.e2e.mjs": {
+    "tests/lib/cockpit/new-case.e2e.ts": {
       "lane": "e2e",
       "tests": 22
     },
-    "tests/lib/cockpit/reachability.spec.mjs": {
+    "tests/lib/cockpit/reachability.spec.ts": {
       "lane": "spec",
       "tests": 7
     },
-    "tests/lib/cockpit/retired-entry-carrier.e2e.mjs": {
+    "tests/lib/cockpit/retired-entry-carrier.e2e.ts": {
       "lane": "e2e",
       "tests": 4
     },
-    "tests/lib/cockpit/routes-adversarial.spec.mjs": {
+    "tests/lib/cockpit/routes-adversarial.spec.ts": {
       "lane": "spec",
       "tests": 19
     },
-    "tests/lib/delivery/pack.e2e.mjs": {
+    "tests/lib/delivery/pack.e2e.ts": {
       "lane": "e2e",
       "tests": 22
     },
-    "tests/lib/delivery/publish.spec.mjs": {
+    "tests/lib/delivery/publish.spec.ts": {
       "lane": "spec",
       "tests": 26
     },
-    "tests/lib/evidence/present-receipt.spec.mjs": {
+    "tests/lib/evidence/present-receipt.spec.ts": {
       "lane": "spec",
       "tests": 10
     },
-    "tests/lib/evidence/replay.spec.mjs": {
+    "tests/lib/evidence/replay.spec.ts": {
       "lane": "spec",
       "tests": 4
     },
-    "tests/lib/evidence/session-adapter.e2e.mjs": {
+    "tests/lib/evidence/session-adapter.e2e.ts": {
       "lane": "e2e",
       "tests": 4
     },
-    "tests/lib/evidence/session-log-cost.spec.mjs": {
+    "tests/lib/evidence/session-log-cost.spec.ts": {
       "lane": "spec",
       "tests": 14
     },
-    "tests/lib/evidence/session-log.spec.mjs": {
+    "tests/lib/evidence/session-log.spec.ts": {
       "lane": "spec",
       "tests": 28
     },
-    "tests/lib/evidence/trace-run.spec.mjs": {
+    "tests/lib/evidence/trace-run.spec.ts": {
       "lane": "spec",
       "tests": 3
     },
-    "tests/lib/evidence/trace.spec.mjs": {
+    "tests/lib/evidence/trace.spec.ts": {
       "lane": "spec",
       "tests": 36
     },
-    "tests/lib/evidence/trajectory-diagnose.spec.mjs": {
+    "tests/lib/evidence/trajectory-diagnose.spec.ts": {
       "lane": "spec",
       "tests": 8
     },
-    "tests/lib/evidence/trajectory-interrupted.spec.mjs": {
+    "tests/lib/evidence/trajectory-interrupted.spec.ts": {
       "lane": "spec",
       "tests": 1
     },
-    "tests/lib/gates/adversarial-matrix.spec.mjs": {
+    "tests/lib/gates/adversarial-matrix.spec.ts": {
       "lane": "spec",
       "tests": 5
     },
-    "tests/lib/gates/agent-pack.e2e.mjs": {
+    "tests/lib/gates/agent-pack.e2e.ts": {
       "lane": "e2e",
       "tests": 4
     },
-    "tests/lib/gates/artifact-gates.spec.mjs": {
+    "tests/lib/gates/artifact-gates.spec.ts": {
       "lane": "spec",
       "tests": 53
     },
-    "tests/lib/gates/bilingual-gates.spec.mjs": {
+    "tests/lib/gates/bilingual-gates.spec.ts": {
       "lane": "spec",
       "tests": 9
     },
-    "tests/lib/gates/brief.e2e.mjs": {
+    "tests/lib/gates/brief.e2e.ts": {
       "lane": "e2e",
       "tests": 41
     },
-    "tests/lib/gates/candidate-plan.e2e.mjs": {
+    "tests/lib/gates/candidate-plan.e2e.ts": {
       "lane": "e2e",
       "tests": 8
     },
-    "tests/lib/gates/comparison-round.e2e.mjs": {
+    "tests/lib/gates/comparison-round.e2e.ts": {
       "lane": "e2e",
       "tests": 6
     },
-    "tests/lib/gates/did-settlement.e2e.mjs": {
+    "tests/lib/gates/did-settlement.e2e.ts": {
       "lane": "e2e",
       "tests": 14
     },
-    "tests/lib/gates/frame-binding.spec.mjs": {
+    "tests/lib/gates/frame-binding.spec.ts": {
       "lane": "spec",
       "tests": 16
     },
-    "tests/lib/gates/gates.spec.mjs": {
+    "tests/lib/gates/gates.spec.ts": {
       "lane": "spec",
       "tests": 17
     },
-    "tests/lib/gates/grammar-combinatorial.spec.mjs": {
+    "tests/lib/gates/grammar-combinatorial.spec.ts": {
       "lane": "spec",
       "tests": 11
     },
-    "tests/lib/gates/grammar-corpus.spec.mjs": {
+    "tests/lib/gates/grammar-corpus.spec.ts": {
       "lane": "spec",
       "tests": 9
     },
-    "tests/lib/gates/iteration-binding.e2e.mjs": {
+    "tests/lib/gates/iteration-binding.e2e.ts": {
       "lane": "e2e",
       "tests": 7
     },
-    "tests/lib/gates/pev-contract.e2e.mjs": {
+    "tests/lib/gates/pev-contract.e2e.ts": {
       "lane": "e2e",
       "tests": 8
     },
-    "tests/lib/gates/scenario.spec.mjs": {
+    "tests/lib/gates/scenario.spec.ts": {
       "lane": "spec",
       "tests": 17
     },
-    "tests/lib/gates/sources.spec.mjs": {
+    "tests/lib/gates/sources.spec.ts": {
       "lane": "spec",
       "tests": 17
     },
@@ -957,23 +957,23 @@
       "lane": "spec",
       "tests": 25
     },
-    "tests/lib/method/calc.spec.mjs": {
+    "tests/lib/method/calc.spec.ts": {
       "lane": "spec",
       "tests": 14
     },
-    "tests/lib/method/document.spec.mjs": {
+    "tests/lib/method/document.spec.ts": {
       "lane": "spec",
       "tests": 22
     },
-    "tests/lib/method/md.spec.mjs": {
+    "tests/lib/method/md.spec.ts": {
       "lane": "spec",
       "tests": 5
     },
-    "tests/lib/method/read.spec.mjs": {
+    "tests/lib/method/read.spec.ts": {
       "lane": "spec",
       "tests": 5
     },
-    "tests/lib/method/research.e2e.mjs": {
+    "tests/lib/method/research.e2e.ts": {
       "lane": "e2e",
       "tests": 11
     },

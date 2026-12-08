@@ -14,6 +14,6 @@ The negative corpus for the v9 `brief` gate. Each file is a whole
 
 The four probes themselves (`assessment`, `panel`, `scenario`, `final` on a
 hollow copy of `runs/sample-3`) are reproduced by the existing artifact
-gates in `tests/lib/gates/artifact-gates.spec.mjs`; this corpus is the brief-level
+gates in `tests/lib/gates/artifact-gates.spec.ts`; this corpus is the brief-level
 fixture the `brief` gate reads. `runs/sample-1` is the legacy fixture and is not
 rewritten.

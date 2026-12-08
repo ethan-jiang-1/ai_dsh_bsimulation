@@ -1,0 +1,1205 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
+import { readRegion } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { appendDecision, appendFeedback, decisionRows, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
+import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
+import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.ts'
+import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.ts'
+import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
+import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeCandidate, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.ts'
+import { BP, at } from '../../helpers/paths.ts'
+import type { RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+
+interface BasisJson {
+  items: Array<{ materiality?: string; status?: string; route_or_revisit?: string; role?: string; [key: string]: unknown }>
+}
+
+const bp = BP
+const FINAL_SECTIONS = V9_FINAL_SECTIONS.filter(section => section !== 'Open gaps')
+
+function freshRun({ type = 'quick_review' } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-artifact-'))
+  const runDir = path.join(root, 'run')
+  initRun({ runDir, bpPath: bp, runType: type })
+  return runDir
+}
+
+/** H2 is only legal at the review route; seed the row there. */
+function seedDisposition(runDir: string) {
+  mutateState(runDir, (state) => {
+    state.phase = 'reviewed'
+  })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+}
+
+function writtenVerdict(overrides = {}) {
+  return {
+    verdict: 'conditional',
+    confidence: 3,
+    top_strengths: ['strength'],
+    top_risks: ['risk'],
+    must_answer: ['question'],
+    kill_criteria: ['kill'],
+    basis_refs: ['B-001'],
+    ...overrides,
+  }
+}
+
+interface PanelVerdictInput {
+  verdict: string
+  confidence: number
+  top_strengths: string[]
+  top_risks: string[]
+  must_answer: string[]
+  kill_criteria: string[]
+  basis_refs: string[]
+}
+
+function writePanel(runDir: string, verdicts: PanelVerdictInput[]) {
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Panel rubric\n', 'utf8')
+  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n\nConsensus: conditional.\nDissent: ops.\nConditions: pilot below 10% churn.\nUnanswered: who owns renewal?\n', 'utf8');
+  ['cfo', 'cmo', 'ops'].forEach((lens, index) => {
+    fs.writeFileSync(path.join(runDir, `panel/verdicts/${lens}.json`), JSON.stringify({ lens, ...verdicts[index] }), 'utf8')
+  })
+}
+
+/** Overwrite the scaffold brief with a filled one (the template's own fields). */
+function writeFilledBrief(runDir: string) {
+  fs.writeFileSync(
+    path.join(runDir, 'panel/brief.md'),
+    [
+      '# Panel brief (frozen)',
+      '',
+      `- Run: ${(JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState).run_id}`,
+      '- Decision question: price the second year?',
+      '- Basis summary (B-* refs): B-001 seats at 120',
+      '- Scenario table (S-* refs): base, upside',
+      '- Red-team summary: churn understated',
+      '- Questions for every panelist: what kills this?',
+      '- Lens: cfo / cmo / ops',
+      '- Allowed files: BASIS.md, SCENARIOS.md',
+      '- Output path: `panel/verdicts/<lens>.json`',
+      '',
+    ].join('\n'),
+    'utf8',
+  )
+}
+
+test('final gate requires the open gaps section', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: FINAL_SECTIONS })
+  const missing = runGate(runDir, 'final')
+  assert.equal(missing.ok, false)
+  assert.match(missing.errors.join('; '), /Open gaps/)
+
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  const complete = runGate(runDir, 'final')
+  assert.equal(complete.ok, true, complete.errors.join('; '))
+})
+
+test('panel gate requires top strengths and must-answer questions', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  assert.equal(runGate(runDir, 'panel').ok, true)
+
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ top_strengths: undefined }), writtenVerdict()])
+  const missingStrength = runGate(runDir, 'panel')
+  assert.equal(missingStrength.ok, false)
+  assert.match(missingStrength.errors.join('; '), /top_strengths/)
+
+  writePanel(runDir, [writtenVerdict({ must_answer: undefined }), writtenVerdict(), writtenVerdict()])
+  const missingQuestion = runGate(runDir, 'panel')
+  assert.equal(missingQuestion.ok, false)
+  assert.match(missingQuestion.errors.join('; '), /must_answer/)
+})
+
+test('final gate rejects an empty evidence map', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  const body = [...FINAL_SECTIONS, 'Open gaps']
+    .map(section => (section === 'Evidence map' ? `## ${section}\n` : `## ${section}\n\nCited B-001.`))
+    .join('\n\n')
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `# FINAL\n\n${body}\n`, 'utf8')
+
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false, 'an empty evidence map must not satisfy the final gate')
+  assert.match(result.errors.join('; '), /Evidence map/)
+})
+
+test('panel gate fails when the rubric is removed', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  fs.rmSync(path.join(runDir, 'panel/RUBRIC.md'))
+  const result = runGate(runDir, 'panel')
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /panel\/RUBRIC\.md/)
+})
+
+test('an empty PANEL.md fails the panel gate', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n', 'utf8')
+  const result = runGate(runDir, 'panel')
+  assert.equal(result.ok, false, 'a PANEL.md with only a heading must not pass')
+  assert.match(result.errors.join('; '), /consensus|dissent|conditions|unanswered/)
+})
+
+test('a heading-style PANEL.md passes, but a placeholder report fails', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  const panel = path.join(runDir, 'panel/PANEL.md')
+  fs.writeFileSync(panel, [
+    '# PANEL',
+    '',
+    '## Consensus',
+    'conditional: proceed with conditions.',
+    '',
+    '## Dissent',
+    'ops expects churn above plan.',
+    '',
+    '## Conditions',
+    'pilot below 10% churn.',
+    '',
+    '## Unanswered',
+    'who owns renewal?',
+    '',
+  ].join('\n'), 'utf8')
+  const headingStyle = runGate(runDir, 'panel')
+  assert.equal(headingStyle.ok, true, headingStyle.errors.join('; '))
+
+  fs.writeFileSync(panel, [
+    '# PANEL',
+    '',
+    '## Consensus',
+    'TBD',
+    '',
+    '## Dissent',
+    'ops.',
+    '',
+    '## Conditions',
+    'pilot.',
+    '',
+    '## Unanswered',
+    'who?',
+    '',
+  ].join('\n'), 'utf8')
+  const placeholder = runGate(runDir, 'panel')
+  assert.equal(placeholder.ok, false)
+  assert.match(placeholder.errors.join('; '), /consensus/)
+})
+
+test('panel gate rejects an unfilled brief', () => {
+  const runDir = freshRun()
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  fs.writeFileSync(path.join(runDir, 'panel/brief.md'), '# Panel brief\n\n- Run: \n', 'utf8')
+  const scaffold = runGate(runDir, 'panel')
+  assert.equal(scaffold.ok, false, 'a brief nobody filled must not pass')
+  assert.match(scaffold.errors.join('; '), /unfilled field|no labeled fields/)
+
+  writeFilledBrief(runDir)
+  const filled = runGate(runDir, 'panel')
+  assert.equal(filled.ok, true, filled.errors.join('; '))
+})
+
+test('panel gate rejects content-free verdicts', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ top_strengths: [], basis_refs: [] }), writtenVerdict()])
+  const hollow = runGate(runDir, 'panel')
+  assert.equal(hollow.ok, false, 'keys without content must not pass')
+  assert.match(hollow.errors.join('; '), /cmo\.json: top_strengths/)
+  assert.match(hollow.errors.join('; '), /cmo\.json: basis_refs/)
+
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ verdict: '', confidence: 'high' }), writtenVerdict()])
+  const untyped = runGate(runDir, 'panel')
+  assert.equal(untyped.ok, false)
+  assert.match(untyped.errors.join('; '), /cmo\.json: verdict/)
+  assert.match(untyped.errors.join('; '), /cmo\.json: confidence/)
+
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ kill_criteria: [] }), writtenVerdict()])
+  const noKill = runGate(runDir, 'panel')
+  assert.equal(noKill.ok, true, 'an empty kill_criteria is honest, not hollow')
+})
+
+test('basis gate names every structural hole', () => {
+  const runDir = freshRun()
+
+  // No Basis Items table at all.
+  fs.writeFileSync(path.join(runDir, 'basis/BASIS.md'), '# Basis\n\n## Readiness Summary\n', 'utf8')
+  const noTable = runGate(runDir, 'basis')
+  assert.equal(noTable.ok, false)
+  assert.match(noTable.errors.join('; '), /missing ## Basis Items table/)
+
+  // Table present but the source_ref column is gone.
+  fs.writeFileSync(
+    path.join(runDir, 'basis/BASIS.md'),
+    ['# Basis', '', '## Basis Items', '', '| basis_id | role |', '|---|---|', '| B-001 | bp_number |', '', '## Readiness Summary', ''].join('\n'),
+    'utf8',
+  )
+  const noColumns = runGate(runDir, 'basis')
+  assert.equal(noColumns.ok, false)
+  assert.match(noColumns.errors.join('; '), /needs a source_ref column/)
+
+  // A row whose id is not B-* and whose source_ref is empty.
+  fs.writeFileSync(
+    path.join(runDir, 'basis/BASIS.md'),
+    [
+      '# Basis', '',
+      '## Basis Items', '',
+      '| basis_id | role | source_ref |', '|---|---|---|', '| X-9 | bp_number |  |', '',
+      '## Readiness Summary', '',
+    ].join('\n'),
+    'utf8',
+  )
+  const badRow = runGate(runDir, 'basis')
+  assert.equal(badRow.ok, false)
+  assert.match(badRow.errors.join('; '), /Basis row "X-9" has no B-\* basis_id/)
+  assert.match(badRow.errors.join('; '), /X-9 has no source_ref/)
+
+  // basis.json missing, then unparseable.
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), '{}\n', 'utf8')
+  fs.rmSync(path.join(runDir, 'basis/basis.json'))
+  const noJson = runGate(runDir, 'basis')
+  assert.equal(noJson.ok, false)
+  assert.match(noJson.errors.join('; '), /missing basis\/basis\.json/)
+
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), '{oops', 'utf8')
+  const badJson = runGate(runDir, 'basis')
+  assert.equal(badJson.ok, false)
+  assert.match(badJson.errors.join('; '), /basis\.json: /)
+})
+
+test('scenario gate names a missing tree, matrix, or column set', () => {
+  const runDir = freshRun()
+
+  // Matrix only: the Driver Tree table is gone.
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n\n## Scenario Matrix\n\n| scenario | trigger | human_owner |\n|---|---|---|\n| base | t | founder |\n| up | t | founder |\n', 'utf8')
+  const noTree = runGate(runDir, 'scenario')
+  assert.equal(noTree.ok, false)
+  assert.match(noTree.errors.join('; '), /missing ## Driver Tree table/)
+
+  // Tree only: the matrix is gone.
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n\n## Driver Tree\n\n| driver_id | formula / relation | input_basis_refs |\n|---|---|---|\n| D1 | x | B-001 |\n', 'utf8')
+  const noMatrix = runGate(runDir, 'scenario')
+  assert.equal(noMatrix.ok, false)
+  assert.match(noMatrix.errors.join('; '), /missing ## Scenario Matrix table/)
+
+  // Tree without the formula column; matrix without the trigger column.
+  fs.writeFileSync(
+    path.join(runDir, 'scenarios/SCENARIOS.md'),
+    [
+      '# Scenarios', '',
+      '## Driver Tree', '',
+      '| driver_id | input_basis_refs |', '|---|---|', '| D1 | B-001 |', '',
+      '## Scenario Matrix', '',
+      '| scenario | human_owner |', '|---|---|', '| base | founder |', '| up | founder |', '',
+    ].join('\n'),
+    'utf8',
+  )
+  const noColumns = runGate(runDir, 'scenario')
+  assert.equal(noColumns.ok, false)
+  assert.match(noColumns.errors.join('; '), /Driver Tree needs formula and input_basis_refs columns/)
+  assert.match(noColumns.errors.join('; '), /Scenario Matrix needs scenario, trigger, and human_owner columns/)
+})
+
+test('assessment gate fails when the decision register is gone', () => {
+  const runDir = freshRun()
+  fs.writeFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), '# Assessment\n\n## Core conclusion\n\nx\n\n## Human decisions needed\n\ny\n', 'utf8')
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISIONS.md'), '# Decision register\n', 'utf8')
+  fs.rmSync(path.join(runDir, 'assessment/DECISIONS.md'))
+  const result = runGate(runDir, 'assessment')
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /missing assessment\/DECISIONS\.md/)
+})
+
+test('structure gate fails on an unreadable state and on an early FINAL', () => {
+  const runDir = freshRun()
+
+  fs.writeFileSync(path.join(runDir, 'state.json'), '{not json', 'utf8')
+  const unreadable = runGate(runDir, 'structure')
+  assert.equal(unreadable.ok, false)
+  assert.match(unreadable.errors.join('; '), /^state: /)
+
+  // A valid fresh run (state restored by init semantics): rewrite via re-init dir.
+  const runDir2 = freshRun()
+  fs.mkdirSync(path.join(runDir2, 'deliverables'), { recursive: true })
+  fs.writeFileSync(path.join(runDir2, 'deliverables/FINAL.md'), '# FINAL\n', 'utf8')
+  const early = runGate(runDir2, 'structure')
+  assert.equal(early.ok, false)
+  assert.match(early.errors.join('; '), /FINAL\.md exists before reviewed/)
+})
+
+test('final gate notices Evidence map mentioned but not headed', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  const sections = [...FINAL_SECTIONS, 'Open gaps'].filter(section => section !== 'Evidence map')
+  const body = sections.map(section => `## ${section}\n\nCited B-001.`).join('\n\n')
+  // The phrase appears in prose, so the substring check passes, but no
+  // `## Evidence map` heading exists.
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `# FINAL\n\n${body}\n\nSee the evidence map above.\n`, 'utf8')
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /Evidence map/)
+})
+
+test('final gate rejects section names listed only in prose', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  const names = [...FINAL_SECTIONS, 'Open gaps'].filter(section => section !== 'Evidence map')
+  fs.writeFileSync(
+    path.join(runDir, 'deliverables/FINAL.md'),
+    `# FINAL\n\nThis brief covers: ${names.join(', ')}.\n\n## Evidence map\n\nB-001\n`,
+    'utf8',
+  )
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false, 'a prose list is not a set of sections')
+  assert.match(result.errors.join('; '), /missing section: Decision brief/)
+})
+
+test('panel gate rejects an empty brief and wrong-typed verdicts', () => {
+  const runDir = freshRun()
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  fs.writeFileSync(path.join(runDir, 'panel/brief.md'), '', 'utf8')
+  const empty = runGate(runDir, 'panel')
+  assert.equal(empty.ok, false)
+  assert.match(empty.errors.join('; '), /no labeled fields/)
+
+  writeFilledBrief(runDir)
+  writePanel(runDir, [
+    writtenVerdict(),
+    writtenVerdict({ top_strengths: 'not an array', top_risks: {}, must_answer: null, basis_refs: 42 }),
+    writtenVerdict(),
+  ])
+  const wrongTypes = runGate(runDir, 'panel')
+  assert.equal(wrongTypes.ok, false)
+  assert.match(wrongTypes.errors.join('; '), /top_strengths must be an array/)
+  assert.match(wrongTypes.errors.join('; '), /top_risks must be an array/)
+  assert.match(wrongTypes.errors.join('; '), /must_answer must be an array/)
+  assert.match(wrongTypes.errors.join('; '), /basis_refs must be an array/)
+
+  writePanel(runDir, [
+    writtenVerdict(),
+    writtenVerdict({ top_strengths: ['   '], top_risks: [{}], basis_refs: ['  '] }),
+    writtenVerdict(),
+  ])
+  const hollow = runGate(runDir, 'panel')
+  assert.equal(hollow.ok, false)
+  assert.match(hollow.errors.join('; '), /top_strengths has no content/)
+  assert.match(hollow.errors.join('; '), /top_risks has no content/)
+  assert.match(hollow.errors.join('; '), /basis_refs has no content/)
+})
+
+test('final gate rejects an H2 row recorded before the review route', () => {
+  const runDir = freshRun()
+  fs.appendFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    '| DEC-900 | candidate_disposition | intake | adopt | none | user | confirmed | old |\n',
+    'utf8',
+  )
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false, 'an intake-recorded H2 row must not satisfy the final gate')
+  assert.match(result.errors.join('; '), /recorded at reviewed or validated/)
+})
+
+test('final gate requires a real DEC reference and non-empty open gaps', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  const valid = runGate(runDir, 'final')
+  assert.equal(valid.ok, true, valid.errors.join('; '))
+
+  const file = path.join(runDir, 'deliverables/FINAL.md')
+  const text = fs.readFileSync(file, 'utf8')
+  fs.writeFileSync(file, text.replace('DEC-001 adopted.', 'No decision yet.'), 'utf8')
+  const noDec = runGate(runDir, 'final')
+  assert.equal(noDec.ok, false)
+  assert.match(noDec.errors.join('; '), /no DEC-\* reference/)
+
+  fs.writeFileSync(file, text.replace('DEC-001 adopted.', 'DEC-999 adopted.'), 'utf8')
+  const ghost = runGate(runDir, 'final')
+  assert.equal(ghost.ok, false)
+  assert.match(ghost.errors.join('; '), /DEC-999.*not in decisions/)
+
+  fs.writeFileSync(file, text.replace('## Open gaps\n\nnone', '## Open gaps\n\n'), 'utf8')
+  const noGaps = runGate(runDir, 'final')
+  assert.equal(noGaps.ok, false)
+  assert.match(noGaps.errors.join('; '), /Open gaps is empty/)
+})
+
+test('panel gate requires the brief to name Basis and scenario inputs', () => {
+  const runDir = freshRun()
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  const brief = path.join(runDir, 'panel/brief.md')
+  const runId = (JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState).run_id
+  const base = ['# Panel brief', '', `- Run: ${runId}`, '- Decision question: y', '- Basis summary: seats', '- Scenario table: two cases', ''].join('\n')
+
+  fs.writeFileSync(brief, base, 'utf8')
+  const noBasis = runGate(runDir, 'panel')
+  assert.equal(noBasis.ok, false)
+  assert.match(noBasis.errors.join('; '), /B-\* Basis input/)
+
+  fs.writeFileSync(brief, base.replace('seats', 'B-001 seats'), 'utf8')
+  const noScenario = runGate(runDir, 'panel')
+  assert.equal(noScenario.ok, false)
+  assert.match(noScenario.errors.join('; '), /scenario input/)
+
+  fs.writeFileSync(brief, base.replace('seats', 'B-001 seats').replace('two cases', 'base and upside'), 'utf8')
+  const filled = runGate(runDir, 'panel')
+  assert.equal(filled.ok, true, filled.errors.join('; '))
+})
+
+test('the authorize gate rejects a mismatched basis digest and accepts the matching one', () => {
+  const runDir = freshRun()
+  mutateState(runDir, (state) => { state.phase = 'basis' })
+  writeBasis(runDir)
+  const digest = basisDigest(runDir)
+  appendDecision(runDir, {
+    type: 'basis_authorize',
+    option: 'approve',
+    owner: 'operator',
+    digest: 'b'.repeat(64),
+  })
+  const bad = checkAuthorize(runDir)
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join('; '), /does not match the current basisDigest/)
+
+  appendDecision(runDir, {
+    type: 'basis_authorize',
+    option: 'approve',
+    owner: 'operator',
+    digest,
+  })
+  const good = checkAuthorize(runDir)
+  assert.equal(good.ok, true, good.errors.join('; '))
+})
+
+test('a heading inside a fenced block does not satisfy the gate', () => {
+  // structure: a stale CURRENT plus a fenced phase line must not pass
+  const structured = freshRun()
+  confirmFrame(structured)
+  mutateState(structured, (state) => { state.phase = 'framed' })
+  const current = path.join(structured, 'CURRENT.md')
+  const stale = fs.readFileSync(current, 'utf8').replace('- phase: framed', '- phase: intake')
+  fs.writeFileSync(current, `${stale}\n\`\`\`\n- phase: framed\n\`\`\`\n`, 'utf8')
+  assert.equal(runGate(structured, 'structure').ok, false, 'a fenced phase line satisfied structure')
+
+  // assessment: a fenced heading is not a section
+  const assessed = freshRun()
+  writeAssessment(assessed)
+  writeScenarios(assessed)
+  const assessment = path.join(assessed, 'assessment/ASSESSMENT.md')
+  fs.writeFileSync(
+    assessment,
+    fs.readFileSync(assessment, 'utf8').replace('## Core conclusion', '\`\`\`\n## Core conclusion\n\`\`\`'),
+    'utf8',
+  )
+  assert.equal(runGate(assessed, 'assessment').ok, false, 'a fenced heading satisfied assessment')
+
+  // basis: a fenced readiness heading is not a section
+  const based = freshRun()
+  writeBasis(based)
+  const basis = path.join(based, 'basis/BASIS.md')
+  fs.writeFileSync(
+    basis,
+    fs.readFileSync(basis, 'utf8').replace('## Readiness Summary', '\`\`\`\n## Readiness Summary\n\`\`\`'),
+    'utf8',
+  )
+  assert.equal(runGate(based, 'basis').ok, false, 'a fenced heading satisfied basis')
+})
+
+test('outcome_kind must be in the top identity block, not a section body', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  const file = path.join(runDir, 'deliverables/FINAL.md')
+  const text = fs.readFileSync(file, 'utf8')
+  const moved = text.replace('\n- outcome_kind: adopted\n', '\n').replace('## Open gaps\n\nnone', '## Open gaps\n\n- outcome_kind: adopted')
+  fs.writeFileSync(file, moved, 'utf8')
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false, 'a section-body outcome line satisfied the identity header')
+  assert.match(result.errors.join('; '), /outcome_kind/)
+  assert.match(result.errors.join('; '), /\bG16\b/)
+})
+
+test('the residual PEV header and RUN.md question cases stay gate-level', () => {
+  // The corpus absorbs the frame/basis/assessment/panel/final cases; these two
+  // residuals cover a gate (pev) and a target (frame/RUN.md) it does not reach.
+  const pevRun = freshRun({ type: 'stress_test' })
+  writeBasis(pevRun)
+  writeScenarios(pevRun)
+  writeAssessment(pevRun)
+  writePevLane(pevRun, 'pev/a', 1, 'pass')
+  const validateFile = path.join(pevRun, 'pev/a/iter-1/VALIDATE.md')
+  const validValidate = fs.readFileSync(validateFile, 'utf8')
+
+  fs.writeFileSync(
+    validateFile,
+    validValidate.replace('validation_verdict: pass', 'validation_verdict: pass\nValidation_Verdict: fail'),
+    'utf8',
+  )
+  const dupVerdict = runGate(pevRun, 'pev')
+  assert.equal(dupVerdict.ok, false)
+  assert.match(dupVerdict.errors.join('; '), /\bG15\b/)
+
+  fs.writeFileSync(
+    validateFile,
+    `${validValidate.replace('validation_verdict: pass\n', '')}\n## Notes\n\nvalidation_verdict: pass\n`,
+    'utf8',
+  )
+  const bodyVerdict = runGate(pevRun, 'pev')
+  assert.equal(bodyVerdict.ok, false)
+  assert.match(bodyVerdict.errors.join('; '), /\bG16\b/)
+
+  fs.writeFileSync(validateFile, `${validValidate}\n## Notes\n\nvalidation_verdict: fail\n`, 'utf8')
+  const bothVerdicts = runGate(pevRun, 'pev')
+  assert.equal(bothVerdicts.ok, false)
+  assert.match(bothVerdicts.errors.join('; '), /\bG16\b/)
+
+  const frameRun = freshRun()
+  confirmFrame(frameRun)
+  const runMdFile = path.join(frameRun, 'RUN.md')
+  fs.writeFileSync(runMdFile, '# RUN\n\n## Decision question\n\n```\nShould we launch?\n```\n', 'utf8')
+  assert.equal(runGate(frameRun, 'frame').ok, false, 'fenced decision question in RUN.md must fail frame')
+})
+
+/** Replace one section's body, keeping its heading and the following sections. */
+function setSectionBody(file: string, heading: string, body: string) {
+  const text = fs.readFileSync(file, 'utf8')
+  const start = text.indexOf(`## ${heading}\n`)
+  assert.notEqual(start, -1, `## ${heading} is not in ${file}`)
+  const headEnd = start + `## ${heading}\n`.length
+  const next = text.indexOf('\n## ', headEnd)
+  fs.writeFileSync(file, `${text.slice(0, headEnd)}\n${body}\n${next === -1 ? '' : text.slice(next)}`, 'utf8')
+}
+
+test('assessment rejects an empty or fenced required section', () => {
+  const runDir = freshRun()
+  writeBasis(runDir)
+  writeAssessment(runDir)
+  const file = path.join(runDir, 'assessment/ASSESSMENT.md')
+  assert.equal(runGate(runDir, 'assessment').ok, true, 'the fixture must start green')
+
+  setSectionBody(file, 'Core conclusion', '')
+  const empty = runGate(runDir, 'assessment')
+  assert.equal(empty.ok, false, 'an empty Core conclusion must not satisfy the assessment gate')
+  assert.match(empty.errors.join('; '), /Core conclusion/)
+
+  setSectionBody(file, 'Core conclusion', '```\nthe plan holds\n```')
+  const fenced = runGate(runDir, 'assessment')
+  assert.equal(fenced.ok, false, 'a fenced Core conclusion must not satisfy the assessment gate')
+
+  setSectionBody(file, 'Core conclusion', '---')
+  assert.equal(runGate(runDir, 'assessment').ok, false, 'a horizontal rule is not content')
+
+  setSectionBody(file, 'Human decisions needed', '```\napprove the base case\n```')
+  const fencedHuman = runGate(runDir, 'assessment')
+  assert.equal(fencedHuman.ok, false, 'a fenced Human decisions needed must not satisfy the assessment gate')
+  assert.match(fencedHuman.errors.join('; '), /Human decisions/)
+})
+
+test('basis rejects an empty Readiness Summary', () => {
+  const runDir = freshRun()
+  writeBasis(runDir)
+  const file = path.join(runDir, 'basis/BASIS.md')
+  assert.equal(runGate(runDir, 'basis').ok, true, 'the fixture must start green')
+
+  setSectionBody(file, 'Readiness Summary', '| readiness_class | basis_refs | safe_summary | route_or_revisit |\n|---|---|---|---|')
+  const scaffold = runGate(runDir, 'basis')
+  assert.equal(scaffold.ok, false, 'a header-only Readiness Summary must not satisfy the basis gate')
+  assert.match(scaffold.errors.join('; '), /Readiness Summary/)
+})
+
+test('final rejects an empty or fenced required section', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir)
+  const file = path.join(runDir, 'deliverables/FINAL.md')
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture must start green')
+
+  setSectionBody(file, 'Risks and triggers', '')
+  const empty = runGate(runDir, 'final')
+  assert.equal(empty.ok, false, 'an empty Risks and triggers must not satisfy the final gate')
+  assert.match(empty.errors.join('; '), /Risks and triggers/)
+
+  setSectionBody(file, '90-day actions', '```\n```')
+  const fenced = runGate(runDir, 'final')
+  assert.equal(fenced.ok, false, 'a fenced 90-day actions must not satisfy the final gate')
+})
+
+test('panel rejects a heading-only or table-only report', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  const panel = path.join(runDir, 'panel/PANEL.md')
+  assert.equal(runGate(runDir, 'panel').ok, true, 'the fixture must start green')
+
+  const withConsensus = (consensus: string) => [
+    '# PANEL',
+    '',
+    '## Consensus',
+    consensus,
+    '',
+    '## Dissent',
+    'ops expects churn above plan.',
+    '',
+    '## Conditions',
+    'pilot below 10% churn.',
+    '',
+    '## Unanswered',
+    'who owns renewal?',
+    '',
+  ].join('\n')
+
+  fs.writeFileSync(panel, withConsensus('### none today'), 'utf8')
+  const headingOnly = runGate(runDir, 'panel')
+  assert.equal(headingOnly.ok, false, 'a heading-only Consensus must not satisfy the panel gate')
+  assert.match(headingOnly.errors.join('; '), /consensus/i)
+
+  fs.writeFileSync(panel, withConsensus('| lens | view |\n|---|---|'), 'utf8')
+  const tableOnly = runGate(runDir, 'panel')
+  assert.equal(tableOnly.ok, false, 'a table-header-only Consensus must not satisfy the panel gate')
+})
+
+test('panel/brief.md Run must match state.run_id', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  assert.equal(runGate(runDir, 'panel').ok, true, 'the fixture is bound to the run')
+  const brief = path.join(runDir, 'panel/brief.md')
+  fs.writeFileSync(brief, fs.readFileSync(brief, 'utf8').replace(/^- Run: .*$/m, '- Run: another-run'), 'utf8')
+  const result = runGate(runDir, 'panel')
+  assert.equal(result.ok, false, 'a brief for another run must fail')
+  assert.match(result.errors.join('; '), /run/i)
+})
+
+test('PANEL consensus and dissent agree with the verdicts', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  const panel = path.join(runDir, 'panel/PANEL.md')
+  const sections = (consensus: string, dissent: string) => [
+    '# PANEL', '', '## Consensus', consensus, '', '## Dissent', dissent, '',
+    '## Conditions', 'pilot below 10% churn.', '', '## Unanswered', 'who owns renewal?', '',
+  ].join('\n')
+
+  fs.writeFileSync(panel, sections('conditional: proceed with conditions.', 'none'), 'utf8')
+  assert.equal(runGate(runDir, 'panel').ok, true, 'unanimous conditional with no dissent passes')
+
+  fs.writeFileSync(panel, sections('approve: all good.', 'none'), 'utf8')
+  const wrong = runGate(runDir, 'panel')
+  assert.equal(wrong.ok, false, 'a consensus the verdicts do not support must fail')
+  assert.match(wrong.errors.join('; '), /consensus/i)
+
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ verdict: 'oppose' }), writtenVerdict()])
+  fs.writeFileSync(panel, sections('split: two of three conditional.', 'cfo argues for oppose.'), 'utf8')
+  assert.equal(runGate(runDir, 'panel').ok, true, 'a split panel with dissent passes')
+  fs.writeFileSync(panel, sections('split: two of three conditional.', 'none'), 'utf8')
+  assert.equal(runGate(runDir, 'panel').ok, false, 'a split panel may not claim no dissent')
+})
+
+test('a required section is not satisfied by a deeper heading', () => {
+  const runDir = freshRun()
+  writeBasis(runDir)
+  const file = path.join(runDir, 'basis/BASIS.md')
+  const text = fs.readFileSync(file, 'utf8').replace('## Basis Items', '### Basis Items')
+  fs.writeFileSync(file, text, 'utf8')
+  const result = runGate(runDir, 'basis')
+  assert.equal(result.ok, false, 'a ### heading satisfied the required ## section')
+  assert.match(result.errors.join('; '), /Basis Items/)
+})
+
+test('the panel brief template exists and the skill names its required labels', () => {
+  const tmpl = fs.readFileSync(at('packages/bizsim-pack/scaffold/templates/run/panel/brief.template.md'), 'utf8')
+  for (const label of ['- Run', '- Question', '- Basis', '- Scenarios']) {
+    assert.match(tmpl, new RegExp(label.replace('- ', '^\\s*- '), 'm'), `the brief template lacks ${label}`)
+  }
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md'), 'utf8')
+  for (const name of ['brief.md', '- Run', '- Basis', '- Scenarios']) {
+    assert.match(skill, new RegExp(name.replace(/[-]/g, '\\-')), `the simulate skill does not name ${name}`)
+  }
+})
+
+test('a fresh case can write the ASSESSMENT brief region from the shipped scaffold', () => {
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md'), 'utf8')
+  assert.match(skill, /<!-- bizsim:brief:start -->/)
+  assert.match(skill, /<!-- bizsim:brief:end -->/)
+  const document = `# Assessment\n\n${skill.match(/<!-- bizsim:brief:start -->[\s\S]*?<!-- bizsim:brief:end -->/)![0]}\n`
+  const region = readRegion(document)
+  assert.notEqual(region, null, 'the shipped skeleton is not a readable region')
+  assert.equal(readRegion('# Assessment\n\n## Decision brief\n'), null, 'a heading without the markers is not a region')
+})
+
+test('the basis skill names every section and column the gate requires', () => {
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/basis/SKILL.md'), 'utf8')
+  assert.match(skill, /## Readiness Summary/)
+  const requiredColumns = ['basis_id', 'role', 'source_ref', 'value_kind', 'materiality', 'use_mode', 'status', 'route_or_revisit']
+  for (const column of requiredColumns) {
+    assert.match(skill, new RegExp(column), `the basis skill does not name ${column}`)
+  }
+  for (const column of ['readiness_class', 'basis_refs', 'safe_summary', 'route_or_revisit']) {
+    assert.match(skill, new RegExp(column), `the basis skill does not name ${column}`)
+  }
+})
+
+test('the final gate refuses a FINAL outside the case', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture must start green')
+
+  const outside = path.join(path.dirname(runDir), 'outside-deliverables')
+  fs.renameSync(path.join(runDir, 'deliverables'), outside)
+  fs.symlinkSync(outside, path.join(runDir, 'deliverables'), 'dir')
+
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false, 'a FINAL outside the case must not pass the gate')
+  assert.match(result.errors.join('; '), /G18/)
+})
+
+test('an in-case symlinked FINAL is not delivered', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture must start green')
+
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md')
+  const copy = path.join(runDir, 'deliverables/FINAL-real.md')
+  fs.copyFileSync(finalPath, copy)
+  fs.rmSync(finalPath)
+  fs.symlinkSync(copy, finalPath)
+
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false, 'a symlinked FINAL is not a deliverable even when the target is inside')
+  assert.match(result.errors.join('; '), /G18/)
+})
+
+test('a brief symlink outside the case fails G18', () => {
+  const runDir = freshRun()
+  writeBasis(runDir)
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  assert.equal(runGate(runDir, 'brief').ok, true, 'the fixture must start green')
+
+  const file = path.join(runDir, 'assessment/DECISION.json')
+  const outside = path.join(path.dirname(runDir), 'outside-brief.json')
+  fs.renameSync(file, outside)
+  fs.symlinkSync(outside, file)
+
+  const result = runGate(runDir, 'brief')
+  assert.equal(result.ok, false, 'an outside brief must not pass the gate')
+  assert.match(result.errors.join('; '), /G18/)
+})
+
+test('a basis symlink outside the case fails G18', () => {
+  const runDir = freshRun()
+  writeBasis(runDir)
+  assert.equal(runGate(runDir, 'basis').ok, true, 'the fixture must start green')
+
+  const file = path.join(runDir, 'basis/BASIS.md')
+  const outside = path.join(path.dirname(runDir), 'outside-basis.md')
+  fs.renameSync(file, outside)
+  fs.symlinkSync(outside, file)
+
+  const result = runGate(runDir, 'basis')
+  assert.equal(result.ok, false, 'an outside basis must not pass the gate')
+  assert.match(result.errors.join('; '), /G18/)
+})
+
+test('a case-internal symlink still reads', () => {
+  const runDir = freshRun()
+  writeBasis(runDir)
+  const file = path.join(runDir, 'basis/BASIS.md')
+  const copy = path.join(runDir, 'basis/BASIS-copy.md')
+  fs.copyFileSync(file, copy)
+  fs.rmSync(file)
+  fs.symlinkSync(copy, file)
+
+  const result = runGate(runDir, 'basis')
+  assert.equal(result.ok, true, `a case-internal symlink must read: ${result.errors.join('; ')}`)
+})
+
+test('an evidence path leaving the case fails G17', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  const outside = path.join(path.dirname(runDir), 'outside-evidence.md')
+  fs.writeFileSync(outside, 'outside evidence\n', 'utf8')
+  const file = path.join(runDir, 'deliverables/FINAL.md')
+  const text = fs.readFileSync(file, 'utf8').replace(
+    '| summary | B-001 | none | DEC-001 | BP |',
+    '| summary | B-001 | none | DEC-001 | ../outside-evidence.md |',
+  )
+  fs.writeFileSync(file, text, 'utf8')
+
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false, 'an evidence path outside the case must not pass')
+  assert.match(result.errors.join('; '), /G17/)
+})
+
+test('a missing FINAL is missing, not a containment error', () => {
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  fs.rmSync(path.join(runDir, 'deliverables/FINAL.md'), { force: true })
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /missing deliverables\/FINAL\.md/)
+  assert.doesNotMatch(result.errors.join('; '), /G1[78]/)
+})
+
+test('appendContained refuses a symlinked leaf via O_NOFOLLOW and leaves outside targets intact', async () => {
+  const { appendContained } = await import('../../../packages/bizsim-pack/src/lib/write.ts')
+  const runDir = freshRun()
+  const outside = path.join(path.dirname(runDir), 'outside-audit.md')
+  fs.writeFileSync(outside, 'safe\n', 'utf8')
+  const insideTarget = path.join(runDir, 'logs/checks.md')
+  fs.rmSync(insideTarget, { force: true })
+  fs.symlinkSync(outside, insideTarget)
+
+  assert.throws(
+    () => appendContained(runDir, 'logs/checks.md', 'leaked\n', { rejectSymlinks: false }),
+    /G18|symlink|ELOOP/i,
+  )
+  assert.equal(fs.readFileSync(outside, 'utf8'), 'safe\n')
+
+  const inCaseReal = path.join(runDir, 'logs/checks-real.md')
+  fs.writeFileSync(inCaseReal, 'in-case\n', 'utf8')
+  const inCaseLink = path.join(runDir, 'logs/checks-link.md')
+  fs.symlinkSync(inCaseReal, inCaseLink)
+  assert.throws(
+    () => appendContained(runDir, 'logs/checks-link.md', 'via-link\n', { rejectSymlinks: false }),
+    /G18|symlink|ELOOP/i,
+  )
+  assert.equal(fs.readFileSync(inCaseReal, 'utf8'), 'in-case\n')
+
+  const dirLeaf = path.join(runDir, 'logs/dir-leaf.md')
+  fs.mkdirSync(dirLeaf, { recursive: true })
+  assert.throws(
+    () => appendContained(runDir, 'logs/dir-leaf.md', 'nope\n'),
+    /G19|EISDIR|regular file/i,
+  )
+})
+
+
+test('basis gate names an unknown role, materiality, and use_mode instead of silently disabling its critical rules', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeFrame(runDir)
+  writeBasis(runDir, [defaultBasisRow()])
+  const healthy = runGate(runDir, 'basis')
+  assert.equal(healthy.ok, true, healthy.errors.join('; '))
+
+  // A materiality variant must not slip past the decision-critical routing rule.
+  const critical = defaultBasisRow('B-002')
+  critical[7] = 'Decision_Critical'
+  critical[9] = 'missing'
+  critical[11] = 'none'
+  writeBasis(runDir, [defaultBasisRow(), critical])
+  const routing = runGate(runDir, 'basis')
+  assert.equal(routing.ok, false)
+  assert.match(routing.errors.join('; '), /B-002 has unknown materiality "Decision_Critical"/)
+
+  // A role variant must not slip past the frame_ref requirement.
+  const role = defaultBasisRow('B-003')
+  role[1] = 'Constraint'
+  writeBasis(runDir, [defaultBasisRow(), role])
+  const roles = runGate(runDir, 'basis')
+  assert.equal(roles.ok, false)
+  assert.match(roles.errors.join('; '), /B-003 has unknown role "Constraint"/)
+
+  // A use_mode variant is a spelling error, not a mode.
+  const mode = defaultBasisRow('B-004')
+  mode[8] = 'Base'
+  writeBasis(runDir, [defaultBasisRow(), mode])
+  const modes = runGate(runDir, 'basis')
+  assert.equal(modes.ok, false)
+  assert.match(modes.errors.join('; '), /B-004 has unknown use_mode "Base"/)
+
+  // A padded value is legal after trimming and must still trigger its rule.
+  writeBasis(runDir, [defaultBasisRow(), defaultBasisRow('B-006')])
+  const jsonFile = path.join(runDir, 'basis/basis.json')
+  const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8')) as BasisJson
+  data.items[1]!.materiality = ' decision_critical '
+  data.items[1]!.status = 'missing'
+  data.items[1]!.route_or_revisit = 'none'
+  fs.writeFileSync(jsonFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
+  const padded = runGate(runDir, 'basis')
+  assert.equal(padded.ok, false, 'a padded decision_critical still triggers the routing rule')
+  assert.match(padded.errors.join('; '), /B-006 is decision_critical missing but its route is not human_now or hard_stop/)
+
+  // Every legal enum value still passes.
+  const legal = defaultBasisRow('B-005')
+  legal[1] = 'market_fact'
+  legal[7] = 'supporting'
+  legal[8] = 'sensitivity'
+  writeBasis(runDir, [defaultBasisRow(), legal])
+  const ok = runGate(runDir, 'basis')
+  assert.equal(ok.ok, true, ok.errors.join('; '))
+})
+
+test('pev gate still requires a Next section when the Disposition table is absent', () => {
+  const runDir = freshRun({ type: 'stress_test' })
+  writeBasis(runDir)
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  writePevLane(runDir, 'pev/a', 1, 'fail')
+  const disposition = path.join(runDir, 'pev/a/iter-1/DISPOSITION.md')
+  fs.writeFileSync(disposition, '# DISPOSITION\n\nA failed lane still owes a next step.\n', 'utf8')
+  const result = runGate(runDir, 'pev')
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /pev\/a\/iter-1: DISPOSITION\.md has no ## Next/)
+})
+
+test('structure fails when a required path is a directory instead of a regular file', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  const healthy = runGate(runDir, 'structure')
+  assert.equal(healthy.ok, true, healthy.errors.join('; '))
+
+  for (const rel of ['RUN.md', 'RUN_RECORD.md', 'frame/GOAL.md', 'CURRENT.md']) {
+    const target = path.join(runDir, rel)
+    const saved = fs.readFileSync(target, 'utf8')
+    fs.rmSync(target)
+    fs.mkdirSync(target)
+    const result = runGate(runDir, 'structure')
+    assert.equal(result.ok, false, `${rel} as a directory fails the gate`)
+    assert.match(result.errors.join('; '), new RegExp(`${rel.replace(/\./g, '\\.')} is a directory`), rel)
+    fs.rmdirSync(target)
+    fs.writeFileSync(target, saved, 'utf8')
+  }
+})
+
+test('panel needs three distinct lenses, not three files', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  writeFilledBrief(runDir)
+  writePanel(runDir, [
+    writtenVerdict({ lens: 'cfo' }),
+    writtenVerdict({ lens: 'cfo' }),
+    writtenVerdict({ lens: 'cfo' }),
+  ])
+  const result = runGate(runDir, 'panel')
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /panel needs >=3 distinct lenses; found cfo, cfo, cfo/)
+
+  writePanel(runDir, [
+    writtenVerdict({ lens: 'cfo' }),
+    writtenVerdict({ lens: 'cmo' }),
+    writtenVerdict({ lens: 'ops' }),
+  ])
+  const ok = runGate(runDir, 'panel')
+  assert.equal(ok.ok, true, ok.errors.join('; '))
+})
+
+test('a verdict outside the panel vocabulary fails the panel gate', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  writeFilledBrief(runDir)
+  writePanel(runDir, [
+    writtenVerdict({ lens: 'cfo', verdict: 'mostly_yes' }),
+    writtenVerdict({ lens: 'cmo' }),
+    writtenVerdict({ lens: 'ops' }),
+  ])
+  const result = runGate(runDir, 'panel')
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /cfo\.json: verdict "mostly_yes" is not support\|strong_support\|conditional\|oppose\|strong_oppose/)
+})
+
+test('the two Basis views must agree on every declared field', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  const healthy = runGate(runDir, 'basis')
+  assert.equal(healthy.ok, true, healthy.errors.join('; '))
+
+  const jsonFile = path.join(runDir, 'basis/basis.json')
+  const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8')) as BasisJson
+  data.items[0]!.role = 'market_fact'
+  fs.writeFileSync(jsonFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
+  const drifted = runGate(runDir, 'basis')
+  assert.equal(drifted.ok, false)
+  assert.match(drifted.errors.join('; '), /B-001 basis\.json role "market_fact" != Basis Items "bp_number"/)
+})
+
+test('pev rejects two lane directories that name the same numeric iteration', () => {
+  const runDir = freshRun({ type: 'stress_test' })
+  writeBasis(runDir)
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  const duplicate = path.join(runDir, 'pev/a/iter-01')
+  fs.cpSync(path.join(runDir, 'pev/a/iter-1'), duplicate, { recursive: true })
+  const result = runGate(runDir, 'pev')
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /are the same iteration/)
+  fs.rmSync(duplicate, { recursive: true, force: true })
+  const ok = runGate(runDir, 'pev')
+  assert.equal(ok.ok, true, ok.errors.join('; '))
+})
+
+test('structure gate handles missing status line and malformed GOAL.md or RUN.md during compass check', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const currentFile = path.join(runDir, 'CURRENT.md')
+  const current = fs.readFileSync(currentFile, 'utf8').replace(/^- status: .*$/m, '')
+  fs.writeFileSync(currentFile, current, 'utf8')
+  // Unclosed fences in GOAL.md and RUN.md exercise postureSummary/readQuestionSafe error tolerance.
+  fs.writeFileSync(path.join(runDir, 'frame/GOAL.md'), '```unclosed\n', 'utf8')
+  fs.writeFileSync(path.join(runDir, 'RUN.md'), '```unclosed\n', 'utf8')
+
+  const res = runGate(runDir, 'structure')
+  assert.equal(res.ok, false)
+  assert.match(res.errors.join('; '), /status mismatch/)
+
+  // A pre-v8 versioned run does not list frame/GOAL.md in LEGACY_REQUIRED, so a
+  // directory at frame/GOAL.md reaches compassErrors and makes postureSummary
+  // throw EISDIR (deterministically exercising structure.mjs posture catch).
+  const statePath = path.join(runDir, 'state.json')
+  const st = JSON.parse(fs.readFileSync(statePath, 'utf8')) as RunState & Record<string, unknown>
+  st.run_schema_version = 7
+  fs.writeFileSync(statePath, `${JSON.stringify(st, null, 2)}\n`, 'utf8')
+  const goalPath = path.join(runDir, 'frame/GOAL.md')
+  fs.rmSync(goalPath)
+  fs.mkdirSync(goalPath)
+  const res2 = runGate(runDir, 'structure')
+  assert.equal(res2.ok, false)
+  assert.match(res2.errors.join('; '), /status mismatch/)
+})
+
+test('structure gate requires PLAN.md and pev/c for multi-candidate comparison sets and renderDecisionPack includes candidate pev/c verdicts', () => {
+  // BUG-423: 2-candidate comparison set (active_candidate=null, comparison_round=1) at validated phase
+  const runDir = freshRun({ type: 'decision_review' })
+  writeFrame(runDir)
+  confirmFrame(runDir)
+  writeBasis(runDir)
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Rubric\n', 'utf8')
+  fs.writeFileSync(path.join(runDir, 'panel/brief.md'), '# Brief\n', 'utf8')
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  writeCandidate(runDir, 'C1')
+  writeCandidate(runDir, 'C2')
+  writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass')
+  writePevLane(runDir, 'candidates/C2/pev/c', 1, 'pass')
+  mutateState(runDir, (state) => { state.phase = 'reviewed' })
+  appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: ['C1', 'C2'] as never })
+  mutateState(runDir, (state) => {
+    state.phase = 'validated'
+    state.active_candidate = null
+    state.comparison_round = 1
+    state.basis_digest = basisDigest(runDir)
+  })
+
+  // Pack must include pev/a and candidate PEV-C lanes (including dot-containing IDs like C1.1)
+  writeCandidate(runDir, 'C1.1')
+  writePevLane(runDir, 'candidates/C1.1/pev/c', 1, 'pass')
+  const pack = renderDecisionPack(runDir)
+  assert.match(pack.markdown, /pev\/a/, 'pack Validation appendix must preserve pev/a')
+  assert.match(pack.markdown, /candidates\/C1\/pev\/c/, 'pack Validation appendix must include C1 PEV-C')
+  assert.match(pack.markdown, /candidates\/C2\/pev\/c/, 'pack Validation appendix must include C2 PEV-C')
+  assert.match(pack.markdown, /candidates\/C1\.1\/pev\/c/, 'pack Validation appendix must include dot-containing candidate IDs')
+
+  // Clean 2-candidate validated run passes structure gate
+  const clean = runGate(runDir, 'structure')
+  assert.equal(clean.ok, true, `clean 2-candidate validated run should pass structure: ${clean.errors.join('; ')}`)
+
+  // Removing candidates/C2/PLAN.md and candidates/C2/pev/c must FAIL structure gate even though active_candidate is null
+  fs.rmSync(path.join(runDir, 'candidates/C2/PLAN.md'))
+  fs.rmSync(path.join(runDir, 'candidates/C2/pev/c'), { recursive: true, force: true })
+  const missing = runGate(runDir, 'structure')
+  assert.equal(missing.ok, false, 'deleting multi-candidate PLAN.md and pev/c must fail structure gate')
+  assert.match(missing.errors.join('; '), /candidates\/C2\/PLAN\.md/)
+  assert.match(missing.errors.join('; '), /candidates\/C2\/pev\/c/)
+
+  // Corrupt decisions/DECISIONS.md under comparison_round >= 1 must fail closed rather than skipping candidate checks
+  fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), '```md\nunclosed fence\n', 'utf8')
+  const corruptLedger = runGate(runDir, 'structure')
+  assert.equal(corruptLedger.ok, false, 'corrupt DECISIONS.md under comparison_round >= 1 must fail structure gate')
+  assert.match(corruptLedger.errors.join('; '), /decisions\/DECISIONS\.md/)
+})
+
+test('checkStructure detects Question mismatch and scalar tampering in CRLF CURRENT.md', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const compassFile = path.join(runDir, 'CURRENT.md')
+  const original = fs.readFileSync(compassFile, 'utf8')
+  const tampered = original
+    .replace(/(## Question\r?\n\r?\n)[^\r\n]+/, '$1TAMPERED QUESTION?')
+    .replace(/\r?\n/g, '\r\n')
+  fs.writeFileSync(compassFile, tampered, 'utf8')
+  const mismatch = runGate(runDir, 'structure')
+  assert.equal(mismatch.ok, false)
+  assert.match(mismatch.errors.join('; '), /CURRENT\.md Question is not derived/)
+
+  const deletedSection = original
+    .replace(/## Question[\s\S]*?(?=## )/, '')
+    .replace(/\r?\n/g, '\r\n')
+  fs.writeFileSync(compassFile, deletedSection, 'utf8')
+  const missingQ = runGate(runDir, 'structure')
+  assert.equal(missingQ.ok, false)
+  assert.match(missingQ.errors.join('; '), /CURRENT\.md Question/)
+})
+
+test('appendDecision and appendFeedback preserve backslash-pipe sequences without corrupting G11 tables', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  appendDecision(runDir, {
+    type: 'frame_run',
+    option: 'confirm',
+    note: 'ratio a\\|b ok',
+    authorizeCandidates: false,
+  })
+  appendFeedback(runDir, {
+    source: 'human',
+    text: 'check x\\|y note',
+    evidence: 'path\\|1',
+  })
+  const rows = decisionRows(runDir)
+  assert.equal(rows.length, 1)
+  assert.match(rows[0]!.note, /ratio a\\\\\\\|b ok/)
+  assert.equal(pendingBlockRequest(runDir), null)
+  const frameResult = runGate(runDir, 'frame')
+  assert.equal(frameResult.errors.filter(e => /\bG1[01]\b/.test(e)).length, 0, frameResult.errors.join('; '))
+})
+
+test('checkFinal rejects FINAL when region brief_digest is missing or non-hex', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  seedDisposition(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  const written = writeBrief(runDir)
+  assert.equal(written.ok, true, (written as { errors?: string[] }).errors?.join('; '))
+  assert.equal(runGate(runDir, 'final').ok, true, runGate(runDir, 'final').errors.join('; '))
+
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md')
+  const original = fs.readFileSync(finalPath, 'utf8')
+
+  fs.writeFileSync(finalPath, original.replace(/- brief_digest: [a-f0-9]{64}/, '- brief_digest: FORGED_NON_HEX'), 'utf8')
+  const nonHex = runGate(runDir, 'final')
+  assert.equal(nonHex.ok, false, 'non-hex brief_digest in FINAL must fail final gate')
+  assert.match(nonHex.errors.join('; '), /brief digest does not match/)
+
+  fs.writeFileSync(finalPath, original.replace(/- brief_digest: [a-f0-9]{64}\n?/, ''), 'utf8')
+  const missingDigest = runGate(runDir, 'final')
+  assert.equal(missingDigest.ok, false, 'missing brief_digest in FINAL must fail final gate')
+  assert.match(missingDigest.errors.join('; '), /brief digest does not match/)
+})

@@ -95,7 +95,7 @@ export const MUTANTS: MutantSpec[] = [
     const match = (visible[index] ?? '').match(HEADING)`,
     to: `  for (let index = 0; index < lines.length; index += 1) {
     const match = (visible[index] ?? '').match(HEADING)`,
-    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.ts',
   },
   {
     id: 'M2',
@@ -105,7 +105,7 @@ export const MUTANTS: MutantSpec[] = [
     to: '    if (!isTableLine(visible[index] ?? \'\')) continue',
     alsoFrom: '    while (index < lines.length && !flags[index] && isTableLine(visible[index] ?? \'\')) {',
     alsoTo: '    while (index < lines.length && isTableLine(visible[index] ?? \'\')) {',
-    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.ts',
   },
   {
     id: 'M3',
@@ -113,7 +113,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/document.ts',
     from: '    const key = (match[1] ?? \'\').toLowerCase()',
     to: '    const key = match[1] ?? \'\'',
-    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.ts',
   },
   {
     id: 'M4',
@@ -122,7 +122,7 @@ export const MUTANTS: MutantSpec[] = [
     from: `    const section = sectionOfLine(index)
     if (section) break`,
     to: '    const section = sectionOfLine(index)',
-    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.ts',
   },
   {
     id: 'M5',
@@ -130,7 +130,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/document.ts',
     from: '  if (section.ambiguous) {',
     to: '  if (false) {',
-    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.ts',
   },
   {
     id: 'M6',
@@ -138,7 +138,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/document.ts',
     from: '      if (rowCells.length !== width) {',
     to: '      if (false) {',
-    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.ts',
   },
   {
     id: 'M7',
@@ -146,7 +146,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/document.ts',
     from: '      if (section.tables.length > 0) {',
     to: '      if (false) {',
-    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.ts',
   },
   {
     id: 'M8',
@@ -179,7 +179,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/gates/panel.ts',
     from: '  const body = sectionBody(text, label)',
     to: '  const body = text.split(\'\\n\').find(line => line.trim().startsWith(\'##\') && line.includes(label)) ?? null',
-    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.ts',
   },
   {
     id: 'M12',
@@ -187,7 +187,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/present-receipt.ts',
     from: '  for (const row of rows.reverse()) {',
     to: '  for (const row of []) {',
-    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.ts',
   },
   {
     id: 'M13',
@@ -195,7 +195,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/paths.ts',
     from: '    let stat: fs.Stats | null = null\n    try {\n      stat = fs.lstatSync(cursor)\n    } catch {\n      stat = null\n    }',
     to: '    let stat: fs.Stats | null = null',
-    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.ts',
   },
   {
     id: 'M14',
@@ -203,7 +203,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/write.ts',
     from: '    for (const plan of renamed) {',
     to: '    for (const plan of []) {',
-    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.ts',
   },
   {
     id: 'M15',
@@ -221,7 +221,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/pack-id.ts',
     from: '    const pattern = String(entry).replace(/^\\.\\//, \'\')',
     to: '    const pattern = String(entry)',
-    suite: 'tests/lib/case/pack-id.spec.mjs',
+    suite: 'tests/lib/case/pack-id.spec.ts',
   },
   {
     id: 'M17',
@@ -229,7 +229,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/document.ts',
     from: '      if (tick >= 0 && (start < 0 || tick < start)) {',
     to: '      if (false) {',
-    suite: 'tests/lib/gates/grammar-combinatorial.spec.mjs',
+    suite: 'tests/lib/gates/grammar-combinatorial.spec.ts',
   },
   {
     id: 'M18',
@@ -237,7 +237,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/cockpit/routes.ts',
     from: '    file = finalFile(run)',
     to: '    file = { path: path.join(run, \'deliverables/FINAL.md\'), exists: true, isFile: true }',
-    suite: 'tests/lib/cockpit/cockpit.e2e.mjs',
+    suite: 'tests/lib/cockpit/cockpit.e2e.ts',
   },
   {
     id: 'M19',
@@ -245,7 +245,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/cockpit/process.ts',
     from: '      verdict = validationVerdict(text)',
     to: '      verdict = (String(text).match(/validation_verdict:\\s*([a-z]+)/i) || [])[1] || null',
-    suite: 'tests/lib/cockpit/cockpit-process.spec.mjs',
+    suite: 'tests/lib/cockpit/cockpit-process.spec.ts',
   },
   {
     id: 'M20',
@@ -269,7 +269,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/write.ts',
     from: '  const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0)',
     to: '  const flags = O_WRONLY | O_APPEND | O_CREAT',
-    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.ts',
   },
   {
     id: 'M23',
@@ -301,7 +301,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/case-ops.ts',
     from: '    session_id: null,',
     to: '    session_id: state.session_id ?? null,',
-    suite: 'tests/lib/case/case-export.spec.mjs',
+    suite: 'tests/lib/case/case-export.spec.ts',
   },
   {
     id: 'M27',
@@ -327,7 +327,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/cockpit/routes.ts',
     from: '    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {',
     to: '    if (false) {',
-    suite: 'tests/lib/gates/adversarial-matrix.spec.mjs',
+    suite: 'tests/lib/gates/adversarial-matrix.spec.ts',
   },
   {
     id: 'M30',
@@ -349,7 +349,7 @@ export const MUTANTS: MutantSpec[] = [
         return null
       }
     },`,
-    suite: 'tests/lib/method/read.spec.mjs',
+    suite: 'tests/lib/method/read.spec.ts',
   },
   {
     id: 'M31',
@@ -381,7 +381,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/value.ts',
     from: '  throw new Error(`unexpected ${context}: ${JSON.stringify(value)}`)',
     to: '  return value as never',
-    suite: 'tests/lib/method/read.spec.mjs',
+    suite: 'tests/lib/method/read.spec.ts',
   },
   {
     id: 'M35',
@@ -389,7 +389,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/cases/case-card.tsx',
     from: '<DshButton type="button" disabled variant="ghost" size="sm" className="bsim-ml-auto">',
     to: '<DshButton type="button" disabled={false} variant="ghost" size="sm" className="bsim-ml-auto">',
-    suite: 'tests/lib/cockpit/reachability.spec.mjs',
+    suite: 'tests/lib/cockpit/reachability.spec.ts',
   },
   {
     id: 'M36',
@@ -421,7 +421,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/gates/assessment.ts',
     from: '    if (result.status !== \'absent\') {',
     to: '    if (false) {',
-    suite: 'tests/lib/gates/sources.spec.mjs',
+    suite: 'tests/lib/gates/sources.spec.ts',
   },
   {
     id: 'M40',
@@ -437,7 +437,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/session-log.ts',
     from: '      if (!event || typeof event !== \'object\' || Array.isArray(event)) {',
     to: '      if (false) {',
-    suite: 'tests/lib/evidence/session-log.spec.mjs',
+    suite: 'tests/lib/evidence/session-log.spec.ts',
   },
   {
     id: 'M42',
@@ -489,7 +489,7 @@ export const MUTANTS: MutantSpec[] = [
   const url = new URL(req.url ?? '/', 'http://localhost')
   const onRunSet = runSetRefusal(req)
   if (false && onRunSet) {`,
-    suite: 'tests/lib/cockpit/routes-adversarial.spec.mjs',
+    suite: 'tests/lib/cockpit/routes-adversarial.spec.ts',
   },
   {
     id: 'M47',
@@ -497,7 +497,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/host/workspace.ts',
     from: '  if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }',
     to: '  if (false && !runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }',
-    suite: 'tests/lib/cockpit/routes-adversarial.spec.mjs',
+    suite: 'tests/lib/cockpit/routes-adversarial.spec.ts',
   },
   {
     id: 'M48',
@@ -545,7 +545,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/lib/trajectory-diagnose.ts',
     from: '  throw new Error(`not a valid ZIP archive: ${zipPath}`)',
     to: '  return 0',
-    suite: 'tests/lib/evidence/trajectory-diagnose.spec.mjs',
+    suite: 'tests/lib/evidence/trajectory-diagnose.spec.ts',
   },
   {
     id: 'M54',
@@ -561,7 +561,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/cockpit/projection.ts',
     from: '    if (type === \'candidate_selection\') return latest.option === \'revise\' || latest.option === \'build_alternatives\'',
     to: '    if (type === \'candidate_selection\') return latest.option === \'revise\'',
-    suite: 'tests/lib/cockpit/consistency-oracle.spec.mjs',
+    suite: 'tests/lib/cockpit/consistency-oracle.spec.ts',
   },
   {
     id: 'M56',
