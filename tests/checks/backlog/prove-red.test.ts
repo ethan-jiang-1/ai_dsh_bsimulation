@@ -94,12 +94,12 @@ p
 
 ## 修好判据
 
-- 永久回归: tests/guard.spec.mjs :: a guard bites
+- 永久回归: tests/guard.spec.ts :: a guard bites
 
 ## 红绿证据
 
-- 先红: \`node --test\` -> not ok
-- 后绿: \`node --test\` -> pass
+- 先红: \`pnpm exec vitest run\` -> not ok
+- 后绿: \`pnpm exec vitest run\` -> pass
 - 变异: \`pnpm backlog:prove-red bug-guard\`
 
 \`\`\`diff
@@ -113,18 +113,24 @@ ${patch}
 }
 
 function repo() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-prove-red-'))
+  // realpath so Vitest's root and the suite filter agree through /var -> /private/var.
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'bsim-prove-red-'))
   execFileSync('git', ['init', '-q'], { cwd: root })
   execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: root })
   execFileSync('git', ['config', 'user.name', 'test'], { cwd: root })
   write(root, 'guard.mjs', 'export const guard = true;\n')
-  write(root, 'tests/guard.spec.mjs', [
-    "import test from 'node:test';",
-    "import assert from 'node:assert/strict';",
-    "import { guard } from '../guard.mjs';",
-    "test('a guard bites', () => assert.equal(guard, true));",
+  write(root, '.gitignore', 'node_modules/\n')
+  write(root, 'vitest.config.ts', "export default { test: { environment: 'node' } }\n")
+  write(root, 'tests/guard.spec.ts', [
+    "import { test } from 'vitest'",
+    "import assert from 'node:assert/strict'",
+    "import { guard } from '../guard.mjs'",
+    "test('a guard bites', () => assert.equal(guard, true))",
     '',
   ].join('\n'))
+  // The temp repo resolves Vitest (and the suite's `vitest` import) through the
+  // real checkout's node_modules; prove-red mirrors it into the throwaway worktree.
+  fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir')
   execFileSync('git', ['add', '-A'], { cwd: root })
   execFileSync('git', ['commit', '-qm', 'fix'], { cwd: root })
   write(root, '_backlog/bugs/bug-guard.md', card())
@@ -136,7 +142,7 @@ test('prove-red applies the reverse patch for RED and the clean tree for GREEN',
   try {
     const result = runProveRed(root, 'bug-guard')
     assert.equal(result.ok, true)
-    assert.equal(result.test.file, 'tests/guard.spec.mjs')
+    assert.equal(result.test.file, 'tests/guard.spec.ts')
     assert.match(result.red.first, /a guard bites/)
     assert.equal(result.green.status, 0)
     const listed = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: root, encoding: 'utf8' })
@@ -160,11 +166,12 @@ test('prove-red refuses dirty code and a missing reverse patch', () => {
   }
 })
 
-test('selectRunner routes spec/vitest/dom-replay regressions and rejects unsupported files', () => {
-  const specRunner = selectRunner('/repo', 'tests/contracts/foo.spec.mjs', 'my case')
-  assert.equal(specRunner.kind, 'node-test')
-  assert.equal(specRunner.needsVendorSymlink, false)
-  assert.deepEqual(specRunner.args, ['--test', '--test-name-pattern', 'my case', 'tests/contracts/foo.spec.mjs'])
+test('selectRunner routes vitest/dom-replay regressions and rejects retired .mjs suites', () => {
+  // The node:test fork is retired: a `.mjs` target can no longer be routed.
+  assert.throws(
+    () => selectRunner('/repo', 'tests/contracts/foo.spec.mjs', 'my case'),
+    /unsupported permanent regression runner/,
+  )
 
   const vitestRunner = selectRunner('/repo', 'tests/contracts/dsh-whole-client.vitest.ts', 'real journey')
   assert.equal(vitestRunner.kind, 'vitest')
@@ -175,12 +182,12 @@ test('selectRunner routes spec/vitest/dom-replay regressions and rejects unsuppo
   const vitestTsRunner = selectRunner(ROOT, 'tests/checks/gates/language-discipline.test.ts', 'live repository passes')
   assert.equal(vitestTsRunner.kind, 'vitest')
   assert.equal(vitestTsRunner.needsVendorSymlink, true)
-  assert.ok(vitestTsRunner.args.includes(path.join(ROOT, 'tests/checks/gates/language-discipline.test.ts')))
+  assert.ok(vitestTsRunner.args.includes('tests/checks/gates/language-discipline.test.ts'))
 
-  const nodeTsRunner = selectRunner('/repo', 'tests/checks/gates/sample.test.ts', 'node-test ts case')
-  assert.equal(nodeTsRunner.kind, 'node-test')
-  assert.equal(nodeTsRunner.needsVendorSymlink, false)
-  assert.ok(nodeTsRunner.args.includes('tests/checks/gates/sample.test.ts'))
+  const tsRunner = selectRunner('/repo', 'tests/checks/gates/sample.test.ts', 'ts case')
+  assert.equal(tsRunner.kind, 'vitest')
+  assert.equal(tsRunner.needsVendorSymlink, true)
+  assert.ok(tsRunner.args.includes('tests/checks/gates/sample.test.ts'))
 
   const domRunner = selectRunner('/repo', 'probes/e2e/dom-replay.ts', 'surfaceMatrix')
   assert.equal(domRunner.kind, 'dom-replay')

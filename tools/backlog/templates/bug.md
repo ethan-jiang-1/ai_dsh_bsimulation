@@ -46,7 +46,7 @@ family: none
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
 

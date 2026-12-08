@@ -546,7 +546,8 @@ export function permanentRegression(text: string): PermanentRegression | null {
 }
 
 const REGRESSION_FILE_PATTERN = new RegExp(
-  '(?:tests|checks)/[A-Za-z0-9_./-]+\\.(?:spec\\.mjs|e2e\\.mjs|entry\\.mjs|test\\.mjs|vitest\\.ts|mjs)',
+  '(?:tests|checks)/[A-Za-z0-9_./-]+\\.(?:spec|e2e|entry|test|vitest)\\.(?:mjs|ts|tsx)'
+  + '|(?:tests|checks)/[A-Za-z0-9_./-]+\\.mjs',
   'g',
 )
 

@@ -29,7 +29,7 @@ export interface RunResult {
 
 /** The test process that owns a `file :: title` regression. */
 export interface RunnerSpec {
-  kind: 'vitest' | 'node-test' | 'dom-replay'
+  kind: 'vitest' | 'dom-replay'
   command: string
   args: string[]
   needsVendorSymlink: boolean
@@ -49,15 +49,10 @@ export interface ProveRedResult {
 }
 
 function run(command: string, args: readonly string[], cwd: string): RunResult {
-  // A test runner sets NODE_TEST_CONTEXT for its children; a nested
-  // `node --test` refuses to run files when it is forwarded. The probe's child
-  // is an independent test process, so it must start without that context.
-  const env = { ...process.env }
-  delete env.NODE_TEST_CONTEXT
   const result = spawnSync(command, args, {
     cwd,
     encoding: 'utf8',
-    env,
+    env: process.env,
     shell: process.platform === 'win32' && /\.cmd$/i.test(command),
   })
   const errorNote = result.error ? `${result.error.message}\n` : ''
@@ -77,33 +72,28 @@ export function escapeRegex(text: unknown): string {
 
 /**
  * Resolve which test runner executes `file :: title` so `prove-red` supports
- * Node test suites, Vitest 66-plugin whole-client suites, and single-Chrome
- * `dom-replay.mjs --only <view>` regressions without forcing UI fixes back
- * into fake-stub `.spec.mjs` files.
+ * Vitest lane suites and single-Chrome `dom-replay.ts --only <view>`
+ * regressions without forcing UI fixes back into fake-stub suites.
+ *
+ * Every lane suite is Vitest since the node:test fork was retired; a `.mjs`
+ * target is unsupported rather than silently routed to a runner that no
+ * longer exists.
  */
 export function selectRunner(root: string, file: string, title: string): RunnerSpec {
   const normalized = normalizeRel(file)
   const pattern = escapeRegex(title)
   if (/\.(?:vitest|spec|e2e|entry|test)\.(?:ts|tsx)$/i.test(normalized)) {
-    const absFile = path.join(root, normalized)
-    const importsVitest = fs.existsSync(absFile)
-      && /from\s+['"]vitest['"]/.test(fs.readFileSync(absFile, 'utf8'))
-    if (/\.vitest\.(?:ts|tsx)$/i.test(normalized) || normalized.endsWith('.tsx') || importsVitest) {
-      const binName = process.platform === 'win32' ? 'vitest.cmd' : 'vitest'
-      const vitestBin = path.join(root, 'node_modules/.bin', binName)
-      const configPath = path.join(root, 'vitest.config.ts')
-      return {
-        kind: 'vitest',
-        command: vitestBin,
-        args: ['run', '--config', configPath, '-t', pattern, absFile],
-        needsVendorSymlink: true,
-      }
-    }
+    const binName = process.platform === 'win32' ? 'vitest.cmd' : 'vitest'
+    const vitestBin = path.join(root, 'node_modules/.bin', binName)
+    const configPath = path.join(root, 'vitest.config.ts')
     return {
-      kind: 'node-test',
-      command: process.execPath,
-      args: ['--import', './checks/test/preload.ts', '--test', '--test-name-pattern', pattern, normalized],
-      needsVendorSymlink: false,
+      kind: 'vitest',
+      command: vitestBin,
+      // Pass the repo-relative path: Vitest compares filters textually after
+      // realpath'ing its root, so an absolute path through a symlinked tmpdir
+      // (macOS `/var` -> `/private/var`) would silently match nothing.
+      args: ['run', '--config', configPath, '-t', pattern, normalized],
+      needsVendorSymlink: true,
     }
   }
   if (normalized === 'probes/e2e/dom-replay.ts') {
@@ -111,14 +101,6 @@ export function selectRunner(root: string, file: string, title: string): RunnerS
       kind: 'dom-replay',
       command: process.execPath,
       args: [normalized, '--only', title],
-      needsVendorSymlink: false,
-    }
-  }
-  if (/\.(?:spec|e2e|entry|test)\.mjs$/i.test(normalized)) {
-    return {
-      kind: 'node-test',
-      command: process.execPath,
-      args: ['--test', '--test-name-pattern', pattern, normalized],
       needsVendorSymlink: false,
     }
   }
@@ -147,15 +129,12 @@ export function vitestCounts(out: unknown): { passed: number; failed: number; sk
 }
 
 export function matchesFailure(red: { kind: RunnerSpec['kind']; out: string }, title: string): boolean {
-  if (red.kind === 'vitest') {
-    const counts = vitestCounts(red.out)
-    return (counts.failed > 0 || red.out.includes('FAIL') || red.out.includes('×') || red.out.includes('AssertionError'))
-      && red.out.includes(title)
-  }
   if (red.kind === 'dom-replay') {
     return red.out.includes(title) || /failed|Error/i.test(red.out)
   }
-  return (red.out.includes('not ok') || red.out.includes('✖') || /\bfail\s+[1-9]/.test(red.out)) && red.out.includes(title)
+  const counts = vitestCounts(red.out)
+  return (counts.failed > 0 || red.out.includes('FAIL') || red.out.includes('×') || red.out.includes('AssertionError'))
+    && red.out.includes(title)
 }
 
 function linkWorktreeSupport(root: string, worktree: string, needsVendorSymlink: boolean): void {

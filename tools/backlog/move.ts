@@ -11,7 +11,7 @@
  * Research threads: 调研中 → 已定性 (archive stays `git mv` + index)
  *
  * A terminal issue/bug is archived by this command. A review record is required
- * at the terminal gate; its level comes from the change class (see card.mjs).
+ * at the terminal gate; its level comes from the change class (see card.ts).
  */
 import fs from 'node:fs'
 import path from 'node:path'

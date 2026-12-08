@@ -18,6 +18,11 @@ export type VitestProject = 'whole-client' | 'client' | 'node'
 /**
  * The test lane grammar: one file belongs to exactly one lane, and the suffix
  * names the evidence.
+ *
+ * The `.mjs` entries are discovery-only aliases: the retired node:test fork
+ * left historical cards naming `.spec.mjs` suites, so the walker still sees one
+ * if it ever reappears and `checks/test/run.ts` rejects it as a hard error.
+ * The authored suffix is always `.ts`/`.tsx`.
  */
 export const LANES: readonly LaneSpec[] = [
   {
