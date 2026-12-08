@@ -15,7 +15,7 @@
 ## 3. Helpers and the child-coverage bridge
 
 - [ ] 3.1 Type `tests/helpers/**` (JSDoc becomes real types; replace the `node:test`-only `test.after` fallback) and re-measure the downstream error count in `tests/contracts/` and `tests/lib/`.
-- [ ] 3.2 Land the child-process coverage bridge (`NODE_V8_COVERAGE` inheritance + `stripTypeScriptTypes` + `ast-v8-to-istanbul` into the existing LCOV merge) with a red-first test proving a spawned CLI contributes non-zero coverage.
+- [x] 3.2 Land the child-process coverage bridge (`NODE_V8_COVERAGE` inheritance + `stripTypeScriptTypes` + `ast-v8-to-istanbul` into the existing LCOV merge) with a red-first test proving a spawned CLI contributes non-zero coverage. `checks/test/child-coverage.ts` + `tests/helpers/vitest-node-setup.ts` + `run.ts`; `tests/checks/test/child-coverage.test.ts` spawns a real TS child and asserts hit/missed/branch lines.
 
 ## 4. Remaining suite domains, one wave per domain
 

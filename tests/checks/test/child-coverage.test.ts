@@ -1,0 +1,86 @@
+/**
+ * The child-process coverage bridge. These tests run a real Node child that
+ * imports a `.ts` module, so the assertion is about V8 offsets and type
+ * stripping in the same way the CLI children exercise them — not a stub.
+ */
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { childCoverageLcov, isCoverageSubject, scriptPathOf, v8ScriptsOf } from '../../../checks/test/child-coverage.ts'
+
+function tempRoot(): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-child-cov-test-'))
+}
+
+function writeChild(root: string): { child: string; covDir: string } {
+  fs.writeFileSync(path.join(root, 'helper.ts'), [
+    'export function hit(value: number): number {',
+    '  if (value > 1) return value * 2',
+    '  return 0',
+    '}',
+    '',
+    'export function missed(): number {',
+    '  return 42',
+    '}',
+    '',
+  ].join('\n'))
+  fs.writeFileSync(path.join(root, 'child.ts'), [
+    "import { hit } from './helper.ts'",
+    '',
+    'console.log(hit(2))',
+    '',
+  ].join('\n'))
+  const covDir = path.join(root, 'v8')
+  fs.mkdirSync(covDir, { recursive: true })
+  return { child: path.join(root, 'child.ts'), covDir }
+}
+
+test('a spawned TypeScript child contributes real line and branch coverage', async () => {
+  const root = tempRoot()
+  try {
+    const { child, covDir } = writeChild(root)
+    const env: NodeJS.ProcessEnv = { ...process.env, NODE_V8_COVERAGE: covDir }
+    delete env.NODE_TEST_CONTEXT
+    const run = spawnSync(process.execPath, [child], { cwd: root, env, encoding: 'utf8' })
+    assert.equal(run.status, 0, run.stderr)
+    const lcov = await childCoverageLcov({ v8Dir: covDir, root, includePrefix: '' })
+    assert.match(lcov, /SF:helper\.ts/, 'the child helper is in the report')
+    assert.match(lcov, /DA:2,1/, 'the executed branch line is covered')
+    assert.match(lcov, /DA:7,0/, 'the unexecuted function line is not covered')
+    assert.match(lcov, /BRDA:2,/, 'branch data survives the conversion')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a missing or empty V8 directory yields no lcov instead of throwing', async () => {
+  const root = tempRoot()
+  try {
+    assert.equal(await childCoverageLcov({ v8Dir: path.join(root, 'absent'), root, includePrefix: '' }), '')
+    const empty = path.join(root, 'empty')
+    fs.mkdirSync(empty)
+    assert.equal(await childCoverageLcov({ v8Dir: empty, root, includePrefix: '' }), '')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('only host subjects are converted', () => {
+  assert.equal(isCoverageSubject('packages/bizsim-pack/scripts/bsim/args.ts'), true)
+  assert.equal(isCoverageSubject('packages/bizsim-pack/src/lib/paths.ts'), true)
+  assert.equal(isCoverageSubject('packages/bizsim-pack/lib/index.js'), false)
+  assert.equal(isCoverageSubject('node_modules/ws/index.js'), false)
+  assert.equal(isCoverageSubject('tests/cli/export.e2e.ts'), false)
+  assert.equal(isCoverageSubject('packages/bizsim-pack/README.md'), false)
+})
+
+test('V8 documents and script urls are read defensively', () => {
+  assert.deepEqual(v8ScriptsOf(null), [])
+  assert.deepEqual(v8ScriptsOf({ result: 'nope' }), [])
+  assert.deepEqual(v8ScriptsOf({ result: [{ url: 3 }, { url: 'file:///x.ts', functions: [] }] }).map(s => s.url), ['file:///x.ts'])
+  assert.equal(scriptPathOf('node:internal/x', '/repo'), null)
+  assert.equal(scriptPathOf('file:///repo/a/b.ts', '/repo'), 'a/b.ts')
+})

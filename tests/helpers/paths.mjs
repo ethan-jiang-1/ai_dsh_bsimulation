@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
 
 /**
  * Repository root, independent of the process cwd (works under both Node and Vitest jsdom).
@@ -42,12 +41,12 @@ export function tempRoot(prefix = 'bsim-test-') {
  */
 export function tempDir(prefix = 'bsim-test-') {
   const dir = tempRoot(prefix);
+  const cleanup = () => fs.rmSync(dir, { recursive: true, force: true });
   const registerCleanup = globalThis.__BSIM_REGISTER_CLEANUP__;
-  if (typeof registerCleanup === 'function') {
-    registerCleanup(() => fs.rmSync(dir, { recursive: true, force: true }));
-  } else {
-    test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  }
+  if (typeof registerCleanup === 'function') registerCleanup(cleanup);
+  // A `node:test`-only fallback imported the runner into the jsdom client
+  // bundle (Vite cannot bundle `node:test`); process exit covers that lane.
+  else process.once('exit', cleanup);
   return dir;
 }
 

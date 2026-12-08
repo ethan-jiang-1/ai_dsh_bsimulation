@@ -30,7 +30,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 | `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `map-guard`, `new-change`, `openspec-config`, `rejected-workflow`, `status-audit` |
 | `quality/` | `checks/quality/` + `checks/mutants/` | `coverage-gate`, `mutants` |
 | `release/` | `checks/release/` + `tools/release/` | `artifact-clean`, `artifact-manifest`, `boot-page`, `dist-cleanup`, `dist-refresh`, `export-dist`, `handoff`, `install-literals`, `manual-facts`, `market-index`, `release-artifact`, `tag-archive`, `tag-artifact`, `tag-manifest` |
-| `test/` | `checks/test/` | `coverage-scope`, `executed-guard`, `lane-ssot`, `portable-paths`, `suite-discovery`, `test-home` |
+| `test/` | `checks/test/` | `child-coverage`, `coverage-scope`, `executed-guard`, `lane-ssot`, `portable-paths`, `suite-discovery`, `test-home` |
 | `verify/` | `checks/verify/` | `local-gates`, `report-retention`, `verify-entry` |
 
 Run the lane with `pnpm test:checks`. The suite census is

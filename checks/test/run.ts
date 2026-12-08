@@ -19,6 +19,7 @@ import {
   type LaneSpec,
 } from './lanes.ts'
 import { errorMessage } from '../gates/lib.ts'
+import { childCoverageDir, resetChildCoverageDir, safeChildCoverageLcov } from './child-coverage.ts'
 
 const THIS_FILE = fileURLToPath(import.meta.url)
 const RUNNER_REPO = path.resolve(path.dirname(THIS_FILE), '../..')
@@ -480,11 +481,13 @@ function runVitest(files: string[], {
   clientOnly = false,
   junitFile,
   testNamePattern = null,
+  childV8Dir = null,
 }: {
   coverage: boolean
   clientOnly?: boolean
   junitFile: string
   testNamePattern?: string | null
+  childV8Dir?: string | null
 }): ChildRunResult {
   const binName = process.platform === 'win32' ? 'vitest.cmd' : 'vitest'
   const localBin = path.join(ROOT, 'node_modules/.bin', binName)
@@ -512,6 +515,7 @@ function runVitest(files: string[], {
   delete childEnv.NODE_TEST_CONTEXT
   if (coverage) {
     childEnv.BSIM_COVERAGE_SCOPE = !clientOnly && projects.includes('node') ? 'all' : 'client'
+    if (childV8Dir) childEnv.BSIM_CHILD_COVERAGE_DIR = childV8Dir
   }
   const result = spawnSync(vitestBin, args, {
     cwd: ROOT,
@@ -536,7 +540,7 @@ function skipErrors(junitPath: string): string[] {
   return errors
 }
 
-function main(): void {
+async function main(): Promise<void> {
   let options: CliOptions
   try {
     options = parse(process.argv.slice(2))
@@ -721,12 +725,15 @@ function main(): void {
     }
   }
 
+  const childV8Dir = options.coverage && !options.client ? childCoverageDir(ROOT) : null
+  if (childV8Dir) resetChildCoverageDir(childV8Dir)
   if (vitestTargets.length > 0) {
     const vitestRun = runVitest(vitestTargets, {
       coverage: options.coverage,
       clientOnly: options.client,
       junitFile: vitestJunitRel,
       testNamePattern: options.testNamePattern,
+      childV8Dir,
     })
     totalWall += vitestRun.wall
     if (vitestRun.status !== 0 && status === 0) status = vitestRun.status
@@ -755,6 +762,15 @@ function main(): void {
     }
     if (fs.existsSync(vitestLcovPath)) {
       lcovInputs.push(fs.readFileSync(vitestLcovPath, 'utf8'))
+    }
+    if (childV8Dir) {
+      const child = await safeChildCoverageLcov({ v8Dir: childV8Dir, root: ROOT })
+      if (child.error) {
+        process.stderr.write(`test: child coverage conversion failed: ${child.error}\n`)
+        process.exitCode = 1
+        return
+      }
+      if (child.lcov) lcovInputs.push(child.lcov)
     }
     const mergedLcov = mergeLcovTexts(ROOT, lcovInputs, {
       prefix: options.client ? 'packages/bizsim-pack/src/client/' : 'packages/bizsim-pack/',
@@ -814,4 +830,4 @@ function isMainModule(): boolean {
   }
 }
 
-if (isMainModule()) main()
+if (isMainModule()) void main()
