@@ -13,10 +13,11 @@ test('the manual uninstall command carries the required home', () => {
   assert.ok(!/[^-\w]uninstall --profile bizsim/.test(manual), 'no uninstall without --home')
 })
 
-test('the pack tarball ships the changelog the release doc promises', () => {
+test('the release doc does not promise a changelog the tarball cannot carry', () => {
   const manifest = JSON.parse(read('packages/bizsim-pack/package.json')) as { files?: string[] }
-  assert.ok((manifest.files ?? []).includes('CHANGELOG.md'), 'files lists CHANGELOG.md')
-  assert.ok(fs.existsSync(path.join(root, 'packages/bizsim-pack/CHANGELOG.md')))
+  assert.ok(!(manifest.files ?? []).includes('CHANGELOG.md'), 'a dated record is not a runtime carrier')
+  assert.ok(read('docs/distribution/release.md').includes('not in the tarball'))
+  assert.ok(fs.existsSync(path.join(root, 'packages/bizsim-pack/CHANGELOG.md')), 'the notes still live in the repo')
 })
 
 test('the publish contract describes the shipped lib artifact', () => {

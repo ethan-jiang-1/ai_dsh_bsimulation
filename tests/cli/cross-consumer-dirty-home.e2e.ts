@@ -177,7 +177,7 @@ test('legacy-homes corpus materializes cleanly for v7 bundles, schema-1 setup, s
   assert.equal(runAsWs.legacyRun, true)
 })
 
-test('unreadable runs directory EACCES fails closed across bsim list, readCases, and /bizsim/cases', async () => {
+test('an unreadable runs directory degrades its own row across bsim list, readCases, and /bizsim/cases', async () => {
   const work = tempDir('bsim-eacces-runs-')
   const ws = path.join(work, 'ws')
   const runsDir = path.join(ws, 'runs')
@@ -190,11 +190,10 @@ test('unreadable runs directory EACCES fails closed across bsim list, readCases,
     assert.notEqual(listRes.status, 0)
     assert.match(listRes.stderr, /EACCES|permission/i)
 
-    assert.throws(
-      () => readCases([ws]),
-      /EACCES|permission/i,
-      'readCases must propagate EACCES instead of returning isWorkspace: false',
-    )
+    const [row] = readCases([ws])
+    assert.equal(row?.isWorkspace, true, 'the workspace keeps its identity')
+    assert.equal(row?.runs.length, 0)
+    assert.equal(row?.error, 'runs directory is unreadable', 'one unreadable workspace degrades its own row')
 
     const handlers = new Map<string, unknown>()
     registerCockpitRoutes({
@@ -216,8 +215,9 @@ test('unreadable runs directory EACCES fails closed across bsim list, readCases,
     }
     assert.ok(handler, 'the cases route is registered')
     await handler(req, res)
-    assert.equal(statusCode, 400)
-    assert.match((JSON.parse(rawBody) as { error?: string }).error ?? '', /EACCES|permission/i)
+    assert.equal(statusCode, 200, rawBody)
+    const body = JSON.parse(rawBody) as { cases?: Array<{ error?: string | null }> }
+    assert.equal(body.cases?.[0]?.error, 'runs directory is unreadable')
   } finally {
     fs.chmodSync(runsDir, 0o755)
   }

@@ -48,7 +48,7 @@ test('the manual uninstalls before removing the package', () => {
   const end = MANUAL.indexOf('## 十、故障排查', start)
   assert.ok(start >= 0 && end > start, 'manual is missing ## 九、卸载与数据')
   const section = MANUAL.slice(start, end)
-  const uninstall = section.indexOf('uninstall --profile')
+  const uninstall = section.indexOf('uninstall --home')
   const remove = section.indexOf('remove dsh-bizsim-pack')
   assert.ok(uninstall >= 0 && remove >= 0, 'manual uninstall section is missing the uninstall pair')
   assert.ok(uninstall < remove, 'the manual removes the package before it can run the data CLI')

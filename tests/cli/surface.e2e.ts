@@ -465,14 +465,15 @@ test('a failed check on a missing run leaves no directory', async () => {
   assert.equal(fs.existsSync(missing), false, 'a checker must not create a run-shaped path to audit a typo')
 })
 
-test('a gate that hits an fs error is a FAIL with an audit row', async () => {
+test('a gate that hits a directory artifact is a data FAIL with an audit row', async () => {
   const runDir = tempRun()
   const basis = path.join(runDir, 'basis/BASIS.md')
   fs.mkdirSync(basis)
   const result = await runCliInProcess(['check', runDir, '--gate', 'basis'])
   assert.equal(result.status, 1)
   assert.match(result.stdout, /^FAIL basis/m)
-  assert.match(result.stdout, /gate crashed|EISDIR/)
+  assert.match(result.stdout, /is a directory, not a regular file/)
+  assert.ok(!/gate crashed|EISDIR/.test(result.stdout), 'no internal errno or crash prefix')
   const checks = fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8')
   assert.match(checks, /\| check:basis \| FAIL \|/)
 })

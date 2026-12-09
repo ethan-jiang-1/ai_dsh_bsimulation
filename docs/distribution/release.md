@@ -181,7 +181,9 @@ pnpm --dir packages/bizsim-pack pack
 The `pack-artifact` gate runs `pnpm pack --dry-run --json` and rejects a missing
 client/cockpit/HITL, a run/runtime path, a nested tarball, a stale filename, or
 an untracked file under the declared surface. The tarball also carries
-`CHANGELOG.md`: the upgrade notes a person reads before reinstalling. The
+`CHANGELOG.md` lives in the repository, not in the tarball: the release gate refuses a
+dated record as a runtime carrier, so the upgrade notes are read from the repo (or this
+manual's version section) before reinstalling. The
 expected set comes from `git ls-files`; a modified tracked file still counts as
 tracked, so the clean-tree rule is enforced by `export-dist`'s separate dirty
 check, not by `pack-artifact` alone.

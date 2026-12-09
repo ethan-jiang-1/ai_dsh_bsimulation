@@ -431,7 +431,7 @@
     },
     "tests/cli/surface.e2e.ts": {
       "lane": "e2e",
-      "tests": 31
+      "tests": 32
     },
     "tests/cli/target-argument.e2e.ts": {
       "lane": "e2e",

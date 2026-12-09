@@ -310,7 +310,7 @@ DSH 原生首启的访问门是 token：无 token 401，带 token 303 + 30 天 H
 
 装好的标志（先看界面，再看配置）：
 
-1. Start 页/右侧栏出现 **BizSim Cockpit**（含 \`简报\` / \`过程\` / \`推演设置\` 分段），左侧栏出现 **案件** 入口，会话内提供 **决策** 视图；
+1. Start 页/右侧栏出现 **BizSim** 座舱标签页（含 \`简报\` / \`过程\` / \`推演设置\` 分段），左侧栏出现 **案件** 入口，会话内提供 **决策** 视图；
    创建推演后的会话显示 **BizSim Lead** preset。（注：\`cordis.patch.yml\` 默认以 \`ui-plugin-manager: disabled: true\` 隐藏侧栏 Plugins 页；如需恢复，在 \`<profile>/cordis.patch.yml\` 添加 \`- id: ui-plugin-manager\` + \`disabled: false\`。）
 2. 真启动一次：stderr 没有 \`did not activate\` / \`skipping profile bundle\`。
 
