@@ -487,7 +487,7 @@ test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities
 
   const zhProcText = textOf(expand(processDocument({ t: zhT, p, d, locale: () => 'zh' })))
   assert.doesNotMatch(zhProcText, /\b(minor|major|critical)\b/i, `Process PEV zh must not render raw English severities: ${zhProcText}`)
-  assert.match(zhProcText, /1 轻微 \/ 2 重要 \/ 1 关键/)
+  assert.match(zhProcText, /轻微 1 \/ 重要 2 \/ 关键 1/)
   assert.match(zhProcText, /F-1 关键 —/)
   assert.match(zhProcText, /F-2 重要 —/)
   assert.match(zhProcText, /F-3 轻微 —/)

@@ -38,7 +38,7 @@ assumptions, branches, or backlog.
 | Run type | Roster |
 |---|---|
 | `quick_review` | Lead + analyst ×2 + critic |
-| `stress_test` | Lead + analyst ×3 + critic + panelist ×3 + PEV-A |
+| `stress_test` | Lead + analyst ×3 + critic + panelist ×3 + validator (PEV-A) |
 | `decision_review` | above + panelist ×5 + PEV-C + validator |
 
 A role earns a preset only for an authority boundary, context isolation, a
@@ -60,7 +60,8 @@ via final output/`subagent-settled` without `bash sleep` polling); Lead owns
 - `frame_run`, `basis_authorize`, and `review_route` have finite options and
   fixed phases. `basis_authorize approve` needs the digest printed by
   `./bin/bsim digest <run>`. An unknown option or a wrong phase writes no row.
-- `candidate_selection` is `select|build_alternatives|revise` at `reviewed`;
+- `candidate_selection` is `select|build_alternatives|revise` at `reviewed` and at
+  `candidates` (the retry reconfirmation);
   `select` needs a `candidates/<id>/` directory. `candidate_disposition` is
   `adopt|revise|alternative|reject`; a `decision_review` disposition applies to
   `active_candidate`, and a non-candidate run records `none`.
