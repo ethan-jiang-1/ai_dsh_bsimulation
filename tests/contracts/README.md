@@ -3,9 +3,10 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-One `.spec.ts` suite per subject, all in the spec lane: in-process, no child
-process, no model, no browser; the whole-client `.vitest.ts` suites are listed at
-the end of the table. Together they assert the **written and shipped contract** — the pack's assembled surface, the install and distribution
+Sixty-one `.spec.ts` suites, one subject each, all in the spec lane: in-process,
+no child process, no model, no browser; the whole-client `.vitest.ts` suites are
+listed at the end of the table. They assert the **written and shipped
+contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
 tables. They are not policy tests for the maintenance tools; those live in
 [tests/checks](../checks/README.md).

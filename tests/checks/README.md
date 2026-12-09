@@ -26,11 +26,11 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 | `dev/` | `tools/dev/` | `dev-headless`, `dev-instance`, `fresh-start`, `gui-permission-mode`, `run-silent`, `runtime-clean` |
 | `e2e/` | `probes/e2e/` | `cdp-harness`, `dom-replay-geometry`, `e2e-preflight`, `inspector-dump`, `page-fixture`, `probe-report`, `probes-ia` |
 | `eval/` | `probes/eval/` | `eval-oracle`, `eval-runner`, `eval-self-check`, `eval-stats` |
-| `gates/` | `checks/gates/` | `baseline-guard`, `complexity`, `dependency-direction`, `document-only`, `framework`, `language-discipline`, `lint-and-dup`, `openspec-flow`, `readme-limitations`, `rejected`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `terms`, `ts-structural-guards`, `verify-export-jsdoc`, `verify-node-next-types` |
+| `gates/` | `checks/gates/` | `baseline-guard`, `complexity`, `dependency-direction`, `doc-maps`, `document-only`, `framework`, `language-discipline`, `lint`, `lint-and-dup`, `openspec-flow`, `readme-limitations`, `rejected`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `surface-source`, `terms`, `ts-structural-guards`, `verify-export-jsdoc`, `verify-node-next-types` |
 | `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `map-guard`, `new-change`, `openspec-config`, `rejected-workflow`, `status-audit` |
 | `quality/` | `checks/quality/` + `checks/mutants/` | `coverage-gate`, `mutants` |
 | `release/` | `checks/release/` + `tools/release/` | `artifact-clean`, `artifact-manifest`, `boot-page`, `dist-cleanup`, `dist-refresh`, `export-dist`, `handoff`, `install-literals`, `manual-facts`, `market-index`, `release-artifact`, `tag-archive`, `tag-artifact`, `tag-manifest` |
-| `test/` | `checks/test/` | `child-coverage`, `coverage-scope`, `executed-guard`, `lane-ssot`, `portable-paths`, `suite-discovery`, `test-home` |
+| `test/` | `checks/test/` | `child-coverage`, `coverage-scope`, `executed-guard`, `lane-ssot`, `mutant-lock`, `portable-paths`, `suite-discovery`, `test-home` |
 | `verify/` | `checks/verify/` | `local-gates`, `report-retention`, `verify-entry` |
 
 Run the lane with `pnpm test:checks`. The suite census is
