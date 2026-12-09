@@ -15,7 +15,6 @@ Methods are on-demand procedures. Read only the one the task or skill names.
 | `candidate` | candidate route after H1 `candidates` | `candidates/<id>/PLAN.md`, `candidates/DISPOSITION.md` |
 | `deliver` | H2 and the decision brief | `deliverables/FINAL.md` |
 
-Each method lives as the skill of that name in the preset that owns it
-(`packages/bizsim-pack/presets/<preset>/skills/<method>/SKILL.md`); this page is
-a pointer, not a second copy. If a method is missing, record the gap in
+Each method lives as the skill of that name in the preset that owns it; this
+page is a pointer, not a second copy. If a method is missing, record the gap in
 `human/FEEDBACK.md` and the journal rather than inventing one silently.
