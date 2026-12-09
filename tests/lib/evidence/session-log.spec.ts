@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { childSessionCandidates, describeSessionLookup, findSessionDir, findSessionEvent, forEachSessionEvent, hasSessionLog, listChildSubagents, readEvents, readSessionHeader, readSessionText, resolveSessionLog, sessionTimeline, sessionsRoot, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.ts'
+import { childSessionCandidates, describeSessionLookup, findSessionDir, findSessionEvent, forEachSessionEvent, hasSessionLog, listChildSubagents, readEvents, readSessionHeader, readSessionTailText, readSessionText, resolveSessionLog, sessionTimeline, sessionsRoot, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.ts'
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts'
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts'
 import { checkTrace } from '../../../packages/bizsim-pack/src/lib/gates/trace.ts'
@@ -721,4 +721,54 @@ test('session-log skips corrupt head lines, tolerates non-text content shapes, s
     fs.rmSync(subHome, { recursive: true, force: true })
     fs.rmSync(v3Group, { recursive: true, force: true })
   }
+})
+
+
+test('findSessionDir rethrows a real root-scan failure instead of hiding it', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-session-'))
+  const original = fs.readdirSync
+  try {
+    Reflect.set(fs, 'readdirSync', () => {
+      throw Object.assign(new Error('virtual io failure'), { code: 'EIO' })
+    })
+    assert.throws(() => findSessionDir('session-find-failure', root), /virtual io failure/)
+  } finally {
+    Reflect.set(fs, 'readdirSync', original)
+  }
+})
+
+test('findSessionDir rethrows a real stat failure on a candidate directory', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-session-'))
+  fs.mkdirSync(path.join(root, 'group-a'))
+  const original = fs.statSync
+  try {
+    Reflect.set(fs, 'statSync', (target: fs.PathLike): fs.Stats => {
+      if (String(target).includes('session-stat-failure')) {
+        throw Object.assign(new Error('virtual stat failure'), { code: 'EIO' })
+      }
+      return original(target)
+    })
+    assert.throws(() => findSessionDir('session-stat-failure', root), /virtual stat failure/)
+  } finally {
+    Reflect.set(fs, 'statSync', original)
+  }
+})
+
+test('the session tail tolerates a missing file, a directory, and a torn trailing frame', () => {
+  const missing = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-session-')), 'missing.log')
+  assert.equal(readSessionTailText(missing), '')
+  // A directory opens but cannot be read; the tail reader must not throw.
+  assert.equal(readSessionTailText(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-session-'))), '')
+
+  const file = tempFile('session.v4.jsonl.zstd')
+  const frame = zlib.zstdCompressSync(Buffer.from(body))
+  const magic = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
+  fs.writeFileSync(file, Buffer.concat([frame, magic, Buffer.alloc(20)]))
+  assert.equal(readSessionTailText(file), '')
+})
+
+test('sessionTimeline names a team member event', () => {
+  const file = tempFile('session.v4.jsonl')
+  fs.writeFileSync(file, `${JSON.stringify({ type: 'team/member', data: { member: { name: 'analyst' } } })}\n`)
+  assert.equal(sessionTimeline(file)[0]?.detail, 'analyst')
 })

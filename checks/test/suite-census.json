@@ -875,7 +875,7 @@
     },
     "tests/lib/evidence/session-log.spec.ts": {
       "lane": "spec",
-      "tests": 28
+      "tests": 32
     },
     "tests/lib/evidence/trace-run.spec.ts": {
       "lane": "spec",
