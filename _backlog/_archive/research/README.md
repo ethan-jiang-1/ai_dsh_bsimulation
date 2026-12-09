@@ -83,10 +83,12 @@
 | [2026-10-28-executive-ux/](2026-10-28-executive-ux/README.md) · 管理者 UX 方案 — 从工程控制台到决策台 | 不读工程日志的管理者，怎样看懂判断、风险、缺口与下一步？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 | [2026-10-28-executive-ux-live/](2026-10-28-executive-ux-live/README.md) · Executive UX — live checks | 管理者 UX 的五层表达在真实页面上是否兑现？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 
-## 设计与演进（10）
+## 设计与演进（12）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-07-typescript-alignment-with-vendor-dsh/](2026-12-07-typescript-alignment-with-vendor-dsh/README.md) · 编程语言选型与 TypeScript 对齐 vendor/dsh 调研 | 在 JS/TS/MJS 多形态并存的生态下，DSH 插件仓各层应如何定语言规矩以对齐 `vendor/dsh` 的 TypeScript 工程体系，如何彻底理顺 TS 与 JS/MJS 互调、DSH 插件系统与运行时的耦合，以及 BizSim 应如何低风险增量落地？ | 4 份 | [2026-12-07-ts-01-foundation-and-gates](../issues/2026-12-07-ts-01-foundation-and-gates.md) → [ts-02](../issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md) → [ts-03](../issues/2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md) → [ts-04](../issues/2026-12-07-ts-04-scripts-and-vitest-convergence.md)（均已结） | 2026-12-09 |
+| [2026-12-07-agent-progressive-disclosure-and-modularity/](2026-12-07-agent-progressive-disclosure-and-modularity/README.md) · 双智能体渐进披露与模块化治理调研 | DSH 插件仓的长代码与长文档卡在哪个智能体/哪一层，如何合流 Matt skills、`vendor/dsh` 原生方法与本地门禁治理，并沉淀跨仓手册与 Skill？ | 4 份 | [2026-12-07-ts-02-client-tsx-and-domain-graph](../issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md)（P0 Client 项合流，已结） | 2026-12-09 |
 | [2026-12-06-dsh-0-2-2-upgrade-assessment/](2026-12-06-dsh-0-2-2-upgrade-assessment/README.md) · DSH 0.2.2-rc.5 升级可行性与彻底迁移评估 | 是否应立刻升级全局 DSH 到 0.2.2，以及将 vendor/dsh 与 bizsim-pack 从 0.2.1-rc.5 升级到 0.2.2-rc.5 的风险、障碍与迁移路线是什么？ | 1 份 | [2026-12-06-dsh-0-2-2-migration](../issues/2026-12-06-dsh-0-2-2-migration.md)（已结） | 2026-12-07 |
 | [2026-12-06-single-role-preset-surface/](2026-12-06-single-role-preset-surface/README.md) · 单角色零选择预设：默认直进 BizSim Lead 并隐藏预设下拉 | BizSim 只有唯一面向用户的入口角色（BizSim Lead），如何在不改 vendor/dsh 的前提下实现无需用户选择预设的「零选择（Zero-Choice）」体验？ | 1 份 | [single-role-zero-choice-preset](../issues/2026-12-06-single-role-zero-choice-preset.md)（已结） | 2026-12-06 |
 | [2026-10-27-case-export-archive-design/](2026-10-27-case-export-archive-design/README.md) · Case export / archive / retention — design notes | 一个 case 离开 DSH 之后怎样带走、保留多久、谁能读？ | 1 份 | — | 2026-10-29 |

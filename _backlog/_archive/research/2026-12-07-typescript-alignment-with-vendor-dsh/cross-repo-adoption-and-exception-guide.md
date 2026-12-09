@@ -49,15 +49,15 @@ intent: 横向对照 vendor/dsh 与四个兄弟 DSH 插件仓的语言工程成�
 4. Host 入口只导出命名 `{ name, inject?, Config, apply }`，Client 用 TSX + `*.module.css` + `data-plugin` HMR 自动回收。
 5. `<repo>/vitest.config.ts` 锁定 `pool: 'forks'`、`--no-webstorage`、`standardDecoratorPlugin()`、`vite-tsconfig-paths`、以及单实例 React `resolve.alias`。
 6. `<repo>/.oxlintrc.json`（`typeAware: true` + `sonarjs` + `@stylistic`，精确排除 `<pack>/lib/**`）与 `.oxlintrc.staged.json`（`typeAware: false`），通过 `tsx` 包装接入 `pre-commit`；`pre-push` 接 `typecheck`。
-7. 仓内 `checks/`、`tools/`、`probes/` 全部以 `.ts` 起步，经 `tsx` 运行，对齐 [`vendor/dsh/scripts/run-gates.ts`](../../../vendor/dsh/scripts/run-gates.ts)。
+7. 仓内 `checks/`、`tools/`、`probes/` 全部以 `.ts` 起步，经 `tsx` 运行，对齐 [`vendor/dsh/scripts/run-gates.ts`](../../../../vendor/dsh/scripts/run-gates.ts)。
 8. 直接挂入六项 TS 程序/结构门禁（`verify-plugin-entry-exports`、`verify-no-unknown-casts`、`verify-node-next-types`、`verify-export-jsdoc`、`jscpd`、`verify-client-domain-graph`）。
 
 ### 起点 B — 产品包已 TS，但门禁/测试/脚本还停在“半对齐”的仓（如当前 `company` / `deep_research` / `assistant`）
 
 按 4 步补齐后半段，**无需推翻现有 `packages/*` 代码**：
 
-1. **先补 `oxlint` 全家桶与 `pre-commit` 分级**：用 [`vendor/dsh/.oxlintrc.json`](../../../vendor/dsh/.oxlintrc.json) + [`.oxlintrc.staged.json`](../../../vendor/dsh/.oxlintrc.staged.json) 替换仅开 correctness 的配置；对旧夹具先按精确路径排除并在新代码强制零 `any`、零 floating-promise、完整 `@stylistic`/`sonarjs`。
-2. **补上 AST 级语义棘轮**：落地 [`verify-no-unknown-casts.ts`](../../../vendor/dsh/scripts/verify-no-unknown-casts.ts) 冻结现有 `as unknown` 基线（只删不加），同步加上 `verify-plugin-entry-exports` 与 `verify-node-next-types`。
+1. **先补 `oxlint` 全家桶与 `pre-commit` 分级**：用 [`vendor/dsh/.oxlintrc.json`](../../../../vendor/dsh/.oxlintrc.json) + [`.oxlintrc.staged.json`](../../../../vendor/dsh/.oxlintrc.staged.json) 替换仅开 correctness 的配置；对旧夹具先按精确路径排除并在新代码强制零 `any`、零 floating-promise、完整 `@stylistic`/`sonarjs`。
+2. **补上 AST 级语义棘轮**：落地 [`verify-no-unknown-casts.ts`](../../../../vendor/dsh/scripts/verify-no-unknown-casts.ts) 冻结现有 `as unknown` 基线（只删不加），同步加上 `verify-plugin-entry-exports` 与 `verify-node-next-types`。
 3. **测试与脚本立「停血线 + 逐步迁移」**：任何新增测试一律 Vitest `.ts`/`.tsx`、新增脚本一律 `.ts` 走 `tsx`；存量 `.mjs` 测试与脚本按高频改动区分批改写为 `.ts` 纳入 `tsconfig` 与 `oxlint` 射程。
 4. **收口 Client UI 遗产**：仍有手写 `createElement` 或字符串 CSS 的文件拆成 `.tsx` + `.module.css`，连入 `lightningcss` 的 `data-plugin` 卸载机制。
 
@@ -76,7 +76,7 @@ intent: 横向对照 vendor/dsh 与四个兄弟 DSH 插件仓的语言工程成�
 每个兄弟仓在动手立项前，都可零修改、5 分钟内按以下 5 步算出本仓真实的 Tier A 与 Tier B 成本账单：
 
 1. **三层体量盘点**：分别统计 `<pack>/src/` + `<pack>/scripts/`、`<repo>/tests/`、以及维护脚本目录（`checks/`/`tools/`/`probes/`）的文件数、行数与扩展名分布——注意**只排除 `<pack>/lib/**`、`node_modules/`、`vendor/`、`runtime/`，严禁写 `**/lib/**`**（避免误删 `<pack>/src/lib/` 与 `<repo>/tools/lib/`）。
-2. **只读干跑 `vendor/dsh` 完整版 `oxlint`**：临时拼一份指向 `vendor/dsh/node_modules/{eslint-plugin-sonarjs,@stylistic/eslint-plugin}` 与 [`vendor/dsh/.oxlintrc.json`](../../../vendor/dsh/.oxlintrc.json) 相同规则集合的配置，在只读模式（`--format json`）跑完产品包与测试，把诊断拆成 4 个桶：可 `--fix` 自动修的 `@stylistic`、需人工折行的 `@stylistic/max-len`、`sonarjs` 重复/死分支、以及高危类型感知缺陷（`no-floating-promises`、`no-unsafe-*`、`unbound-method`、`no-deprecated` 等）。
+2. **只读干跑 `vendor/dsh` 完整版 `oxlint`**：临时拼一份指向 `vendor/dsh/node_modules/{eslint-plugin-sonarjs,@stylistic/eslint-plugin}` 与 [`vendor/dsh/.oxlintrc.json`](../../../../vendor/dsh/.oxlintrc.json) 相同规则集合的配置，在只读模式（`--format json`）跑完产品包与测试，把诊断拆成 4 个桶：可 `--fix` 自动修的 `@stylistic`、需人工折行的 `@stylistic/max-len`、`sonarjs` 重复/死分支、以及高危类型感知缺陷（`no-floating-promises`、`no-unsafe-*`、`unbound-method`、`no-deprecated` 等）。
 3. **只读干跑 `vendor/dsh` 标准 `jscpd`**：以 `--min-tokens 60 --min-lines 6 --mode mild` 分开扫描「产品包（排除测试与 `<pack>/lib/**`）」与「仓内脚本目录」，区分产品债与一次性探针债。
 4. **其余 4 项结构/语义门禁盘点**：统计待冻结的 `as unknown` / `<unknown>` 基线条数；核对插件根入口是否多导出除 `name`/`inject`/`Config`/`apply`/Service/Error 之外的值；扫描 `<pack>/src/client/` 的跨子域互相导入条数与反向导入；按 `restrictedPackages` 口径（`package.json#exports` 无 `./src/*` 时只看公开导出）盘点公开 JSDoc 缺口。
 5. **独立评估 Tier B 覆盖率与测试迁移复杂度**：单独统计当前覆盖率门槛与 `vendor/dsh` 逐文件 `100%` 门槛的未覆盖行差距；并扫描存量 `node:test` 文件中 `t.test`/`t.mock`/`mock.method` 与 `child_process` 的使用比例（若绝大多数只用 `node:test` + `node:assert/strict`，迁 Vitest 无需重写断言）。
@@ -98,7 +98,7 @@ intent: 横向对照 vendor/dsh 与四个兄弟 DSH 插件仓的语言工程成�
 ### 3.2 四类常见伪借口（明确判为「不构成非常特别的原因」）
 
 1. **伪借口 1：“脚本写 `.mjs` 启动快，`tsx` 会拖慢开发和钩子。”**
-   - **驳回理由**：[`vendor/dsh/scripts/`](../../../vendor/dsh/scripts/run-gates.ts) 跑着 385 个 `.ts` 脚本，CLI 与 hook 通过 ESM-only `tsx/esm` 与无项目 `.oxlintrc.staged.json` 保持秒级响应。把“启动慢”当借口，真实后果是让 100+ 门禁和运维脚本长期裸奔在无完整 TS 类型保护的状态下。若存量很大，只准登记为**带退出条件的 Phase 4 过渡项**，**绝不准作为新开 `.mjs` 脚本的永久理由**。
+   - **驳回理由**：[`vendor/dsh/scripts/`](../../../../vendor/dsh/scripts/run-gates.ts) 跑着 385 个 `.ts` 脚本，CLI 与 hook 通过 ESM-only `tsx/esm` 与无项目 `.oxlintrc.staged.json` 保持秒级响应。把“启动慢”当借口，真实后果是让 100+ 门禁和运维脚本长期裸奔在无完整 TS 类型保护的状态下。若存量很大，只准登记为**带退出条件的 Phase 4 过渡项**，**绝不准作为新开 `.mjs` 脚本的永久理由**。
 2. **伪借口 2：“`oxlint-tsgolint` / `sonarjs` / `@stylistic` 规则太多太严，我们只开基础 `oxlint` 几条。”**
    - **驳回理由**：`oxlint` Go 类型分析在 `vendor/dsh` 数千文件仓上全量仅约 8 秒；`typescript/no-floating-promises`、`no-misused-promises`、`switch-exhaustiveness-check` 和 `sonarjs` 重复分支检查正是 AI 协同编码最高频的防呆防线。正确解法是**全开规则 + 对历史遗留文件设精确到指纹/路径的收敛基线**，绝不能整组阉割规则。
 3. **伪借口 3：“现有代码加点 JSDoc + `checkJs` 也能查，不必动文件后缀改成 `.ts`。”**
@@ -106,4 +106,4 @@ intent: 横向对照 vendor/dsh 与四个兄弟 DSH 插件仓的语言工程成�
 4. **伪借口 4：“手写 `React.createElement` + 字符串 CSS 比配 `tsx` 和 `lightningcss` 简单。”**
    - **驳回理由**：DSH `PLATFORM_MODULES` 已经原生内置 `react/jsx-runtime`，TSX 零胶水直连；`lightningcss` 同时解决 CSS 作用域隔离、编译期模块类型提示以及 HMR `removeOwnedStyles(id)` 自动清样式，手工拼接 CSS 字符串只会把 400 行逻辑文件撑成数万字节的不可读巨石。
 5. **伪借口 5：“用单文件 400 行死红线来防止文件膨胀，比 `vendor/dsh` 的域分层门禁更简单直接。”**
-   - **驳回理由**：`vendor/dsh` 源码中位数仅 98 行且**全仓零 `max-lines` 限制**。死卡单文件行数只会把组件逼成 399 行贴线压行、把字典硬劈两半，却拦不住跨模块循环依赖（例如某仓客户端曾同时出现 19 个贴线压行文件与 16 条跨子域互相引用）。正确做法是直接照抄 [`verify-client-domain-graph.ts`](../../../vendor/dsh/scripts/verify-client-domain-graph.ts) + [`verify-plugin-entry-exports.ts`](../../../vendor/dsh/scripts/verify-plugin-entry-exports.ts) + `@stylistic/max-len: 140` + `*.module.css` + `jscpd`。
+   - **驳回理由**：`vendor/dsh` 源码中位数仅 98 行且**全仓零 `max-lines` 限制**。死卡单文件行数只会把组件逼成 399 行贴线压行、把字典硬劈两半，却拦不住跨模块循环依赖（例如某仓客户端曾同时出现 19 个贴线压行文件与 16 条跨子域互相引用）。正确做法是直接照抄 [`verify-client-domain-graph.ts`](../../../../vendor/dsh/scripts/verify-client-domain-graph.ts) + [`verify-plugin-entry-exports.ts`](../../../../vendor/dsh/scripts/verify-plugin-entry-exports.ts) + `@stylistic/max-len: 140` + `*.module.css` + `jscpd`。

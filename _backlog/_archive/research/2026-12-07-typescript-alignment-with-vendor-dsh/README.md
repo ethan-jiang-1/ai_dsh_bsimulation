@@ -10,10 +10,10 @@ review_note: 用户确认以 vendor/dsh 为默认基准确立语言与代码长�
 # 编程语言选型与 TypeScript 对齐 vendor/dsh 调研：在 JS/TS/MJS 多形态并存的生态下，DSH 插件仓应如何以完全借鉴 vendor/dsh 为默认宪法定规矩，并将极少数例外显性化，指导本仓与各兄弟仓低风险落地？
 
 > 问题：在 JS/TS/MJS 多形态并存的生态下，DSH 插件仓各层应如何定语言规矩以对齐 vendor/dsh 的 TypeScript 工程体系，如何彻底理顺 TS 与 JS/MJS 互调、DSH 插件系统与运行时的耦合，以及 BizSim 应如何低风险增量落地？
-> 消费者：[2026-12-07-ts-01-foundation-and-gates](../../_archive/issues/2026-12-07-ts-01-foundation-and-gates.md)、[2026-12-07-ts-02-client-tsx-and-domain-graph](../../_archive/issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md)、[2026-12-07-ts-03-pack-host-lib-and-lib-distribution](../../_archive/issues/2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md)、[2026-12-07-ts-04-scripts-and-vitest-convergence](../../_archive/issues/2026-12-07-ts-04-scripts-and-vitest-convergence.md)
-> 产出的卡：[2026-12-07-ts-01-foundation-and-gates](../../_archive/issues/2026-12-07-ts-01-foundation-and-gates.md)（1/4 · Phase 0）→ [2026-12-07-ts-02-client-tsx-and-domain-graph](../../_archive/issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md)（2/4 · Phase 1）→ [2026-12-07-ts-03-pack-host-lib-and-lib-distribution](../../_archive/issues/2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md)（3/4 · Phase 2+3）→ [2026-12-07-ts-04-scripts-and-vitest-convergence](../../_archive/issues/2026-12-07-ts-04-scripts-and-vitest-convergence.md)（4/4 · Phase 4）
+> 消费者：[2026-12-07-ts-01-foundation-and-gates](../issues/2026-12-07-ts-01-foundation-and-gates.md)、[2026-12-07-ts-02-client-tsx-and-domain-graph](../issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md)、[2026-12-07-ts-03-pack-host-lib-and-lib-distribution](../issues/2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md)、[2026-12-07-ts-04-scripts-and-vitest-convergence](../issues/2026-12-07-ts-04-scripts-and-vitest-convergence.md)
+> 产出的卡：[2026-12-07-ts-01-foundation-and-gates](../issues/2026-12-07-ts-01-foundation-and-gates.md)（1/4 · Phase 0）→ [2026-12-07-ts-02-client-tsx-and-domain-graph](../issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md)（2/4 · Phase 1）→ [2026-12-07-ts-03-pack-host-lib-and-lib-distribution](../issues/2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md)（3/4 · Phase 2+3）→ [2026-12-07-ts-04-scripts-and-vitest-convergence](../issues/2026-12-07-ts-04-scripts-and-vitest-convergence.md)（4/4 · Phase 4）
 > 结论：全仓按 Tier A 100% 借鉴 vendor/dsh 确立语言与代码反膨胀纪律（全线 TS/TSX + *.module.css + Vitest 4 + tsx 脚本 + Oxlint 全家桶 + 六项结构/语义门禁，不设人工 max-lines 改用域分层/入口极简/max-len: 140/jscpd/圈复杂度控长，仅留 3 永久 + 2 过渡闭集例外），拆为 4 张自包含有序 Issue（Phase 0→4，约 16.5–25 人日）增量落地；Tier B 逐文件 100% 覆盖待产品包 TS 收口后再定。
-> 归档：—
+> 归档：2026-12-09
 
 ## 阅读分流（先跨仓泛化、后单仓特化）
 
