@@ -129,6 +129,47 @@ test('BUG-711: evidence links surface open failures and the brief banner separat
   assert.match(textOf(finalAfter), /doc\.openFailed/, 'the refused FINAL click shows the refusal')
 })
 
+test('BUG-711: a document-open that throws degrades like a refusal, never a dead click (fault injection)', async () => {
+  const throwingOpen = (): boolean => { throw new Error('viewer crashed') }
+
+  // 1) FinalLink: a throwing viewer is caught, warned, and shown as a refusal.
+  const finalRuntime = hooksRuntime()
+  const finalProps = {
+    finalExists: true,
+    sessionId: 'session-1',
+    runPath: '/ws/runs/case-a',
+    label: 'final',
+    failedLabel: 'doc.openFailed',
+    openDocument: throwingOpen,
+  }
+  const finalTree = await settle(finalRuntime, FinalLink, finalProps)
+  const anchor = findNode(finalTree, node => node.type === 'a')
+  assert.ok(anchor, 'the FINAL link renders')
+  let prevented = false
+  anchor.props?.onClick?.({ preventDefault: () => { prevented = true } })
+  assert.equal(prevented, true, 'the click is still owned when the viewer throws')
+  const finalAfter = await settle(finalRuntime, FinalLink, finalProps)
+  assert.match(textOf(finalAfter), /doc\.openFailed/, 'a throwing viewer shows the refusal, not a blank pane')
+
+  // 2) EvidenceFooter: a throwing evidence open marks the clicked document failed.
+  const evidenceRuntime = hooksRuntime()
+  const evidenceProps = {
+    t,
+    sessionId: 'session-1',
+    runPath: '/ws/runs/case-a',
+    finalExists: false,
+    finalLabel: 'final',
+    steps: [{ id: 'basis', state: 'ran' }],
+    openDocument: throwingOpen,
+  }
+  const evidenceBefore = await settle(evidenceRuntime, EvidenceFooter, evidenceProps)
+  const evidenceButton = findNode(evidenceBefore, node => typeof node.props?.onClick === 'function' && textOf(node) === 'doc.basis')
+  assert.ok(evidenceButton, 'the evidence button renders')
+  await evidenceButton.props?.onClick?.({})
+  const evidenceAfter = await settle(evidenceRuntime, EvidenceFooter, evidenceProps)
+  assert.match(textOf(evidenceAfter), /doc\.openFailed/, 'a throwing evidence open shows the refusal alert')
+})
+
 test('BUG-711: the projection keeps a parse failure out of readErrors and a real read failure in it', async () => {
   const fs = await import('node:fs')
   const os = await import('node:os')
