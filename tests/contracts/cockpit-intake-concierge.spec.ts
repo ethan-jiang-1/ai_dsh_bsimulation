@@ -588,7 +588,7 @@ test('briefNotReady renders a live active-run progress card with business questi
     createClient(runtime.React, { Button: mockButton, Tag: mockTag, StateDot: mockStateDot })
     const t = zhT
     const p: ProjectionData = {
-      run: { id: 'case-coffee', path: '/ws/runs/case-coffee', phase: 'basis', question: '是否在上海核心商圈开设精品咖啡旗舰店？' },
+      run: { id: 'case-coffee', path: '/ws/runs/case-coffee', phase: 'basis', type: 'quick_review', question: '是否在上海核心商圈开设精品咖啡旗舰店？' },
       readiness: { state: 'not_ready' },
       process: {
         steps: [
@@ -608,7 +608,7 @@ test('briefNotReady renders a live active-run progress card with business questi
     assert.match(txt, /是否在上海核心商圈开设精品咖啡旗舰店/, 'live card surfaces the business question')
     const stepRail = findAll(tree, n => n.props?.className === 'bsim-live-steps')
     assert.equal(stepRail.length, 1, 'live card renders active step progress rail')
-    assert.equal(findAll(stepRail[0], n => n.props?.className === 'bsim-dock-step').length, 3, 'n/a step excluded from live rail')
+    assert.equal(findAll(stepRail[0], n => n.props?.className === 'bsim-dock-step').length, 4, 'the not-applicable review stage of a quick review is excluded from the live rail')
 
     // Verify right-sidebar additive guide is promoted to order: 5 (R-041 compliant)
     const registeredTabs: Array<Record<string, unknown>> = []

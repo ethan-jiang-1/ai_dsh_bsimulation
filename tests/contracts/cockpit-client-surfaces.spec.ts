@@ -1572,3 +1572,48 @@ test('CaseDocActions compact clamp offsets clip bounds and setTimedStatus clears
     restoreWin()
   }
 })
+
+test('CaseProgressDock strip shows the five stages and always answers whether the human is needed', async () => {
+  const { CaseProgressDock } = await import('../../packages/bizsim-pack/src/client/ambient/ambient.tsx')
+  const runtime = hooksRuntime()
+  resetStore()
+  const restoreWin = stubGlobal('window', { innerWidth: 1280, addEventListener: () => {}, removeEventListener: () => {} })
+  createClient(runtime.React, {
+    Button: (p: Record<string, unknown>) => createElement('button', { type: 'button', onClick: p.onClick }, p.children as ReactNode),
+    Tag: (p: Record<string, unknown>) => createElement('span', { className: 'mock-tag' }, p.children as ReactNode),
+    StateDot: (p: Record<string, unknown>) => createElement('span', { className: 'mock-dot', 'data-state': p.state }),
+    MenuSurface: (p: Record<string, unknown>) => createElement('div', { className: p.className as string }, p.children as ReactNode),
+  })
+  try {
+    // one session per projection: the dock caches its snapshot per session
+    const render = async (sid: string, data: ProjectionData): Promise<string> => {
+      const live = entry(`session:${sid}`)
+      live.started = true
+      live.loading = false
+      live.data = data
+      const dockProps = { t: (k: string) => ZH_DICT[k] ?? k, sessionId: sid, session: { id: sid, blank: false, cwd: '/ws' } }
+      return JSON.stringify(expandTree(await settle(runtime, CaseProgressDock, dockProps)))
+    }
+    const working = await render('s-spine-a', {
+      run: { id: 'c-spine', path: '/ws/runs/c-spine', phase: 'simulated', type: 'decision_review', question: 'Q?' },
+      readiness: { state: 'not_ready' },
+      process: { steps: [{ id: 'panel', state: 'missing' }, { id: 'pev-a', state: 'missing' }] },
+      ask: { hitl: null },
+    })
+    for (const label of ['确认问题', '整理依据', '推演测算', '专家会审', '定案交付']) assert.ok(working.includes(label), `strip shows ${label}`)
+    assert.ok(working.includes('推演中 · 暂不需要你'), 'no pending decision says nothing is needed from the human')
+    assert.ok(!working.includes('等你：'), 'no pending decision shows no waiting tag')
+    const waiting = await render('s-spine-b', {
+      run: { id: 'c-spine', path: '/ws/runs/c-spine', phase: 'framed', type: 'decision_review', question: 'Q?' },
+      readiness: { state: 'not_ready' },
+      process: { steps: [] },
+      ask: { hitl: { type: 'basis_authorize' } },
+    })
+    assert.ok(waiting.includes('等你：依据授权'), 'a pending decision names what the human is asked, in the glossary word')
+    assert.ok(!waiting.includes('暂不需要你'), 'a pending decision never says nothing is needed')
+  } finally {
+    runtime.dispose()
+    resetStore()
+    restoreWin()
+  }
+})

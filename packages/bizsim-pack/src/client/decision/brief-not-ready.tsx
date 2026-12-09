@@ -4,6 +4,7 @@ import { nextStepLabel } from '../contract/format.ts'
 import { renderCaseGuardState } from '../contract/helpers.tsx'
 import { AskOptions, FinalLink, LiveStepStrip, NotReadyTechDetails, StateBox, Tag, missingCategoryKey } from '../contract/primitives.tsx'
 import { text, tr } from '../contract/style.ts'
+import { deriveStageSpine } from '../contract/stage-spine.ts'
 import {
   asList,
   type BriefPreviewRenderProps,
@@ -108,8 +109,7 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
   const phase = p.run?.phase ? tr(t, `phase.${p.run.phase}`, p.run.phase) : null
   const isLive = !props.readonly && Boolean(p.run?.phase && p.run.phase !== 'closed')
   const question = typeof p.run?.question === 'string' && p.run.question.trim() ? p.run.question.trim() : null
-  const rawSteps = asList(p.process?.steps)
-  const liveSteps = rawSteps.filter(step => step.state !== 'n/a')
+  const liveSteps = deriveStageSpine(p).steps.filter(step => step.state !== 'n/a')
   const canDraft = vm.canDraftInComposer
   const canResumePending = vm.canResumeInChat
   const pendingHitl = vm.pendingHitl

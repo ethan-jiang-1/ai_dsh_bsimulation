@@ -1,5 +1,6 @@
 export const ZH_INTAKE: Record<string, string> = {
   'hero.subtitle': '把商业计划或资料文件夹交给我，自动算清账、找漏洞、出决策简报',
+  'hero.roadmap': '交材料 → 先给你看路线再开工 → 中途几处请你拍板 → 拿到决策简报',
   'intake.title': '商业推演幕僚接待台',
   'intake.singleHint': '一份计划书（Word / PDF / PPT / MD / TXT）：直接拖入输入框，或点左下角 + 选文件',
   'intake.folderHint': '多份文件组成内容：',

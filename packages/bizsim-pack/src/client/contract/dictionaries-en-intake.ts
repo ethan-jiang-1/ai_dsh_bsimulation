@@ -1,5 +1,6 @@
 export const EN_INTAKE: Record<string, string> = {
   'hero.subtitle': 'Drop a business plan or project folder — I will model the numbers, stress-test assumptions, and draft a decision brief',
+  'hero.roadmap': 'Hand over the material → see the route before work starts → decide at a few points along the way → get the decision brief',
   'intake.title': 'Executive Intake Desk',
   'intake.singleHint': 'Single plan (Word / PDF / PPT / MD / TXT): drop into the box or use + to attach a file',
   'intake.folderHint': 'Multiple files together:',

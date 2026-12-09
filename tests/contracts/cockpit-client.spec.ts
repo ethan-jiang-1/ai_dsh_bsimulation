@@ -913,7 +913,7 @@ test('Ambient perception slots render read-only BizSim status and return null on
   })
   const mod = { apply, inject }
   const readyProj = {
-    run: { id: 'case-1', path: '/ws/runs/case-1', as_of: '2026-11-26T00:00:00Z' },
+    run: { id: 'case-1', path: '/ws/runs/case-1', phase: 'simulated', type: 'decision_review', as_of: '2026-11-26T00:00:00Z' },
     readiness: { state: 'ready' },
     brief: {
       call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'solid' },
@@ -1032,7 +1032,7 @@ test('Ambient perception slots render read-only BizSim status and return null on
     const dTree = await settle(runtime, dEl.type, dEl.props)
     assert.ok(dTree && (dTree.props?.className ?? '').includes('bsim-dock'))
     const dText = textOf(expandAll(dTree), { props: true })
-    assert.match(dText, /基准.*情景.*评估.*评审/, 'CaseProgressDock renders localized Chinese labels for real process.steps')
+    assert.match(dText, /确认问题.*整理依据.*推演测算.*专家会审/, 'CaseProgressDock renders the localized five-stage spine for a real run phase')
     assert.doesNotMatch(dText, /\b(scenario|assessment|panel|pev-a)\b|验证/, 'n/a step excluded and zero raw English step IDs leaked in zh mode')
     const loadedDicts = boundDicts as { en?: Record<string, string> } | null
     assert.ok(loadedDicts?.en?.['step.pev-a'], 'EN dictionary defines step.pev-a')

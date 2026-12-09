@@ -151,6 +151,9 @@ export function BizSimHeroMark(props: {
         {showSubtitle
           ? <span className="bsim-hero-brand-subtitle">{tr(t, 'hero.subtitle')}</span>
           : null}
+        {showSubtitle
+          ? <span className="bsim-hero-brand-subtitle">{tr(t, 'hero.roadmap')}</span>
+          : null}
       </span>
     </span>
   )

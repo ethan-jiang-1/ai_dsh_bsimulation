@@ -17,7 +17,7 @@ No case exists yet; create nothing before human confirmation. Pre-case CLI (not 
 
 2. **Triage** in plain manager language via `ask_user_question` (never pass `timeout`; the 600s timed budget handles pending):
    - **Doc only**: summarize key numbers, propose 2-3 decision angles (recommended first).
-   - **Idea only**: ask up to 3 plain questions (target/offer, key numbers/budget, core decision, or offer a bounded benchmark draft) to freeze `input/BP.md` (banter creates no case).
+   - **Idea only**: ask up to 3 plain-language questions (target/offer, key numbers/budget, core decision, or offer a bounded benchmark draft) to freeze `input/BP.md` (banter creates no case).
    - **Doc + question ready**: go straight to Step 4.
 
 3. **Extract & resolve settings**: one-line question, horizon, SM/FC/DP, owner, non-goals, risk posture, top 3 unknowns. Read `<workspace>/runs/_run-settings.json` if present:

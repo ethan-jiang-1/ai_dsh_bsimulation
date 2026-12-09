@@ -1,0 +1,33 @@
+# Tasks
+
+## 1. Spine
+
+- [x] 1.1 Red test first: `tests/contracts/stage-spine.spec.ts` (.spec lane) is red while `client/contract/stage-spine.ts` does not exist
+- [x] 1.2 `stage-spine.ts`, the dock and the not-ready rail use it; the dock shows the need tag
+- [x] 1.3 Dictionaries zh/en (stages, need tags, roadmap line, Basis word) and the hero roadmap line
+- [x] 1.4 Existing fixtures that relied on raw steps now carry a real phase/type; dock render test added; client map, README, census updated; `client.js` rebuilt
+
+## 2. Sighting
+
+- [x] 2.1 Real entry: render `CaseProgressDock` over a live and a waiting projection through the real component; record the labels seen
+- [x] 2.2 Falsifier: map `reviewed` to Decide for a full run; `stage-spine.spec.ts` must go red; restore it
+
+## Delivery Record
+
+- 外部行为: 输入框上方进度条与未就绪简报显示五段（确认问题·整理依据·推演测算·专家会审·定案交付；快速复核无「专家会审」）；有待决时标签「等你：<决策名>」，无待决时「推演中 · 暂不需要你」；zh 的 Basis 三条词条改「推演依据/依据授权」；首屏副标题下新增一行路线预告。
+- 影响面: `packages/bizsim-pack/src/client/contract/stage-spine.ts`, `packages/bizsim-pack/src/client/ambient/ambient.tsx`, `packages/bizsim-pack/src/client/decision/brief-not-ready.tsx`, `packages/bizsim-pack/src/client/contract/helpers.tsx`, `packages/bizsim-pack/src/client/contract/dictionaries-zh.ts`, `packages/bizsim-pack/src/client/contract/dictionaries-en.ts`, `packages/bizsim-pack/src/client/contract/dictionaries-zh-intake.ts`, `packages/bizsim-pack/src/client/contract/dictionaries-en-intake.ts`, `packages/bizsim-pack/src/client/README.md`, `packages/bizsim-pack/presets/lead/skills/start/SKILL.md`, `tests/contracts/stage-spine.spec.ts`, `tests/contracts/cockpit-client-surfaces.spec.ts`, `tests/contracts/cockpit-client.spec.ts`, `tests/contracts/cockpit-intake-concierge.spec.ts`, `tests/contracts/README.md`, `checks/test/suite-census.json`, `snapshots/surface/assembled.json`, `_backlog/issues/2026-12-09-kickoff-briefing-and-stage-spine.md`, `openspec/changes/stage-spine-copy/`
+- 验收面: L0
+- 证据等级: deterministic test
+- 失败类: browser / rule drift
+- 选层理由: the derivation is a pure function and the labels are dictionary rows; a keyless `.spec` over the pure function plus a component render with mocked DSH primitives is the lowest rung that sees a wrong mapping or a missing tag. A real browser rung exists but was not run.
+- 台阶: 1
+- 实际跑了什么: `pnpm typecheck` (PASS); `pnpm test` 全量 2662 例，2659 PASS，3 个 settle 类红（mutants 摘要基线、artifact 记录、release 载体，均因 `packages/bizsim-pack` 源码已动而待 `pnpm export-dist` + `pnpm test:mutants --record-baseline`，见 Deviation Register）; `pnpm test:spec` 136 套件在修复后全绿（除上述 settle 类外无红）; `pnpm -C packages/bizsim-pack build` 重建 `client.js`; `openspec validate --all --strict` (19/19 PASS)
+- 证据坐标: `tests/contracts/stage-spine.spec.ts` (4: 全表映射、需要人、降级、词典与一词一义), `tests/contracts/cockpit-client-surfaces.spec.ts :: CaseProgressDock strip shows the five stages…`, `tests/contracts/cockpit-client.spec.ts` (词典键完整/无 CJK 字面量、Ambient dock), `tests/contracts/cockpit-intake-concierge.spec.ts`, `tests/contracts/client-modules.spec.ts`
+- 先红检查: `tests/contracts/stage-spine.spec.ts` 在 `stage-spine.ts` 不存在时导入即红；falsifier: 把 `reviewed` 在完整运行下映射成 Decide，`the stage spine maps every run phase, run type and review progress onto the five stages` 红，还原后 4/4 绿
+- 未执行的检查: 真实浏览器/dev GUI 目视观察（未采集）；`pnpm test:coverage`、`pnpm test:mutants`（pre-push/CI 档，待 settle）；`pnpm verify`（含 pack-artifact/pack-install）待 settle 后
+
+## Deviation Register
+
+- 2026-12-09 | Existing fixtures were updated because they relied on raw evidence steps with no run phase: `cockpit-client.spec.ts` (ambient fixture now carries `phase: 'simulated'`, dock expectation is the five stages) and `cockpit-intake-concierge.spec.ts` (live rail fixture is a quick review, four visible stages). Both are the intended behaviour change, not weakened assertions.
+- 2026-12-09 | `start/SKILL.md`: restored the phrase `up to 3 plain-language questions` that change A's compaction had dropped; `cockpit-intake-concierge.spec.ts` (client project) caught it, and change A's commit had only run the node project. Landing place: this change.
+- 2026-12-09 | `docs/reference/spec-trace.md` row for the new requirement is added in the archive commit (the archive map guard runs before the delta merges).

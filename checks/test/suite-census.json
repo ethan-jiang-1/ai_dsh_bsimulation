@@ -527,7 +527,7 @@
     },
     "tests/contracts/cockpit-client-surfaces.spec.ts": {
       "lane": "spec",
-      "tests": 22
+      "tests": 23
     },
     "tests/contracts/cockpit-client.spec.ts": {
       "lane": "spec",
@@ -696,6 +696,10 @@
     "tests/contracts/spec-trace.spec.ts": {
       "lane": "spec",
       "tests": 11
+    },
+    "tests/contracts/stage-spine.spec.ts": {
+      "lane": "spec",
+      "tests": 4
     },
     "tests/contracts/stale-phrases.spec.ts": {
       "lane": "spec",

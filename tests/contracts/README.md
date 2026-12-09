@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Sixty-two `.spec.ts` suites, one subject each, all in the spec lane: in-process,
+Sixty-three `.spec.ts` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser; the whole-client `.vitest.ts` suites are
 listed at the end of the table. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
@@ -69,6 +69,7 @@ policy suites stay under `tests/checks/`.
 | `engine-range-authority.spec.ts` | the distribution spec and the shipped manifest name the same engine range |
 | `executive-language.spec.ts` | the five presets carry the case-language rule |
 | `kickoff-briefing.spec.ts` | the start skill and communication reference open with a ≤12-line five-stage briefing before the first card, ban internal words, and count phase briefs as n/5 |
+| `stage-spine.spec.ts` | the progress strip derives the five stages from phase, run type, and review progress, says whether the human is needed, and the Basis has one Chinese word |
 | `install-surface.spec.ts` | the README opens its install section with the three host commands |
 | `launch-order.spec.ts` | the dev launcher performs only the native DSH order |
 | `locale-default.spec.ts` | the bundle sets a Chinese locale base that a profile or user preference overrides |

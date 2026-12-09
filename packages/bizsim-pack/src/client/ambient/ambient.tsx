@@ -5,9 +5,8 @@ import { DshButton, DshMenuSurface, DshStateDot, DshTag, shouldFlipPopover, useP
 import { openCockpitTab, toneForReadiness, toneForRecommendation } from '../contract/format.ts'
 import { LiveStepStrip } from '../contract/primitives.tsx'
 import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../contract/store.ts'
-import { text, tr } from '../contract/style.ts'
+import { text, tr, trParams } from '../contract/style.ts'
 import {
-  asList,
   type OpenDocumentFn,
   type ProjectionData,
   type ProjectionViewState,
@@ -18,6 +17,7 @@ import {
   type TagTone,
   type Translator,
 } from '../contract/types.ts'
+import { deriveStageSpine } from '../contract/stage-spine.ts'
 import { deriveCaseViewModel } from '../contract/view-model.ts'
 
 let latestTurnBySession: Record<string, number> = {}
@@ -287,10 +287,12 @@ export function CaseProgressDock(props: {
     )
   }
 
-  const rawSteps = asList(p.process?.steps)
-  const steps = rawSteps.filter(step => step.state !== 'n/a')
+  const spine = deriveStageSpine(p)
+  const steps = spine.steps.filter(step => step.state !== 'n/a')
   const summary = callSummaryTag(t, p)
-  const hitl = p.ask?.hitl?.type ? tr(t, `hitl.${p.ask.hitl.type}`, p.ask.hitl.type) : null
+  const hitl = p.ask?.hitl?.type
+    ? trParams(t, 'ambient.needYou', { label: tr(t, `hitl.${p.ask.hitl.type}`, p.ask.hitl.type) })
+    : null
   return (
     <div className="bsim-dock">
       <div className="bsim-dock-head">
@@ -301,6 +303,7 @@ export function CaseProgressDock(props: {
           </strong>
           <DshTag tone={summary.tone}>{summary.label}</DshTag>
           {hitl ? <DshTag tone="warn">{hitl}</DshTag> : null}
+          {!hitl && spine.need === 'running' ? <DshTag tone="neutral">{tr(t, 'ambient.needNone')}</DshTag> : null}
         </span>
         <div className="bsim-dock-actions">
           {props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
