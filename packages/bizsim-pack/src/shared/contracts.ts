@@ -278,6 +278,8 @@ export interface ProjectionData {
     checks?: number | undefined
   } | undefined
   errors?: readonly string[] | undefined
+  /** The subset of `errors` that came from an unreadable artifact, not a gate. */
+  readErrors?: readonly string[] | undefined
 }
 
 export interface RunSettingsDto {

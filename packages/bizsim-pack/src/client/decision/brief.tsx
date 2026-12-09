@@ -16,7 +16,7 @@ import {
 } from '../contract/primitives.tsx'
 import { CockpitShell } from '../contract/shell.tsx'
 import { cwdKey, useProjection } from '../contract/store.ts'
-import { reliabilityText, reversibilityLabel, text, tr } from '../contract/style.ts'
+import { fill, reliabilityText, reversibilityLabel, text, tr } from '../contract/style.ts'
 import type {
   BriefPreviewRenderProps,
   CaseWorkspaceGroupRow,
@@ -190,6 +190,17 @@ export interface BriefDocumentProps extends BriefPreviewRenderProps {
   onOpenDecision?: (() => void) | undefined
 }
 
+/** The artifacts named by gate errors, unique and order-stable ("human/FEEDBACK.md"). */
+export function gateFileNames(errors: readonly string[]): string {
+  const names: string[] = []
+  for (const line of errors) {
+    const name = line.split(':')[0]?.trim() ?? ''
+    if (!name || names.includes(name)) continue
+    names.push(name)
+  }
+  return names.join(' · ')
+}
+
 export function briefDocument(props: BriefDocumentProps): ReactElement {
   const t = props.t
   const p = props.p
@@ -237,6 +248,13 @@ export function briefDocument(props: BriefDocumentProps): ReactElement {
   return (
     <div className="bsim-doc">
       {degraded ? <div className="bsim-state bsim-state--error" style={{ marginBottom: 10 }}>{tr(t, 'brief.degraded')}</div> : null}
+      {!degraded && vm.errors.gate.length
+        ? (
+          <div className="bsim-state bsim-state--error" style={{ marginBottom: 10 }}>
+            {fill(tr(t, 'brief.gateErrors'), { files: gateFileNames(vm.errors.gate) })}
+          </div>
+        )
+        : null}
       <section className={`bsim-hero${heroTone}`}>
         <div className="bsim-hero-meta">
           {recommendation ? <Tag tone={toneForRecommendation(call.recommendation)}>{recommendation}</Tag> : null}

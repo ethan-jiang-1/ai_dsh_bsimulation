@@ -30,6 +30,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-client.spec.ts` | the pack declares its client bundle, package edges, bilingual dictionaries, canonical enum completeness, AST hardcoded-English UI literal guard, ambient slots, and dispose cleanup |
 | `cockpit-client-store.spec.ts` | client projection store polling, session-binding, latest-wins race guards, and FINAL links |
 | `cockpit-client-interactions.spec.ts` | `openCase`/`createNewCase` error fallbacks, `ui-primitives` delegation, `CockpitHub` tabs, optional `commandUi`/`shortcuts`, and popovers |
+| `cockpit-ui-failure.spec.ts` | BUG-711: a refused document click stays visible, and the brief banner separates read failures from content-gate errors |
 | `cockpit-client-surfaces.spec.ts` | `Brief`/`DecisionView`/`ProcessTab`/`SettingsTab` rendering fallbacks, read-only viewer guards, narrow doc actions, and helper branches |
 | `cockpit-documents.spec.ts` | the brief, decision and process documents render without a fetch or a model |
 | `cockpit-expert-onboarding.spec.ts` | `tool.call.toolview`, 4-guard `QuickstartDock`, path-scoped `CaseDocActions`, and H1/H2 Brief highlight |

@@ -75,33 +75,51 @@ export interface FinalLinkProps {
   finalExists?: boolean | undefined
   openDocument?: OpenDocumentFn | undefined
   label: string
+  /** The already-translated refusal shown when the viewer cannot open the file. */
+  failedLabel?: string | undefined
 }
 
 export function FinalLink(props: FinalLinkProps): ReactElement | null {
+  const [failed, setFailed] = useState(false)
   if (props.finalExists !== true) return null
   const sessionId = props.sessionId
   const runPath = props.runPath
   const openDoc = props.openDocument
+  // With a viewer available the click is owned here so a refusal is visible;
+  // without one the plain href stays the documented fallback.
   const handleClick = openDoc && sessionId && runPath
     ? (event: { preventDefault?: () => void }): void => {
-      if (openDoc(sessionId, runPath, props.docPath ?? 'deliverables/FINAL.md')) {
-        if (typeof event.preventDefault === 'function') event.preventDefault()
+      if (typeof event.preventDefault === 'function') event.preventDefault()
+      let opened = false
+      try {
+        opened = openDoc(sessionId, runPath, props.docPath ?? 'deliverables/FINAL.md')
+      } catch (err: unknown) {
+        if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+          console.warn('bizsim: final open failed', err)
+        }
+        opened = false
       }
+      setFailed(!opened)
     }
     : undefined
   return (
-    <a
-      className="bsim-link"
-      title={props.docPath ?? 'deliverables/FINAL.md'}
-      href={sessionId && !props.preferRunHref
-        ? `bizsim/final?session=${encodeURIComponent(sessionId)}`
-        : `bizsim/final?run=${encodeURIComponent(props.cwd ?? '')}`}
-      target="_blank"
-      rel="noreferrer"
-      onClick={handleClick}
-    >
-      {props.label}
-    </a>
+    <span className="bsim-link-wrap">
+      <a
+        className="bsim-link"
+        title={props.docPath ?? 'deliverables/FINAL.md'}
+        href={sessionId && !props.preferRunHref
+          ? `bizsim/final?session=${encodeURIComponent(sessionId)}`
+          : `bizsim/final?run=${encodeURIComponent(props.cwd ?? '')}`}
+        target="_blank"
+        rel="noreferrer"
+        onClick={handleClick}
+      >
+        {props.label}
+      </a>
+      {failed
+        ? <span className="bsim-note bsim-doc-failed" role="alert">{props.failedLabel ?? 'doc.openFailed'}</span>
+        : null}
+    </span>
   )
 }
 
@@ -118,6 +136,7 @@ export interface EvidenceFooterProps {
 }
 
 export function EvidenceFooter(props: EvidenceFooterProps): ReactElement | null {
+  const [failedKey, setFailedKey] = useState<string | null>(null)
   const steps = asList(props.steps)
   const sessionId = props.sessionId
   const runPath = props.runPath
@@ -138,6 +157,7 @@ export function EvidenceFooter(props: EvidenceFooterProps): ReactElement | null 
           finalExists={finalExists}
           openDocument={openDoc}
           label={props.finalLabel}
+          failedLabel={props.t ? tr(props.t, 'doc.openFailed') : undefined}
         />
         {docs.length
           ? (
@@ -150,7 +170,17 @@ export function EvidenceFooter(props: EvidenceFooterProps): ReactElement | null 
                   size="sm"
                   title={doc.rel}
                   onClick={() => {
-                    if (openDoc && sessionId && runPath) openDoc(sessionId, runPath, doc.rel)
+                    if (!openDoc || !sessionId || !runPath) return
+                    let opened = false
+                    try {
+                      opened = openDoc(sessionId, runPath, doc.rel)
+                    } catch (err: unknown) {
+                      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+                        console.warn('bizsim: evidence open failed', err)
+                      }
+                      opened = false
+                    }
+                    setFailedKey(opened ? null : doc.rel)
                   }}
                 >
                   {props.t ? tr(props.t, doc.key) : doc.key}
@@ -160,6 +190,9 @@ export function EvidenceFooter(props: EvidenceFooterProps): ReactElement | null 
           )
           : null}
       </div>
+      {failedKey && props.t
+        ? <div className="bsim-state bsim-state--error bsim-doc-failed" role="alert">{tr(props.t, 'doc.openFailed')}</div>
+        : null}
     </div>
   )
 }

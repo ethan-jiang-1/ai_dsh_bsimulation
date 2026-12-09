@@ -103,6 +103,7 @@ export function renderCaseGuardState(opts: {
           finalExists={opts.finalExists}
           openDocument={opts.openDocument}
           label={tr(t, 'brief.final')}
+          failedLabel={tr(t, 'doc.openFailed')}
         />
       </StateBox>
     )

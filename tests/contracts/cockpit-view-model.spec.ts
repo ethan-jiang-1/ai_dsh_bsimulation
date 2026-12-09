@@ -204,11 +204,14 @@ test('deriveCaseViewModel unifies status precedence, recommendation suppression,
   assert.deepEqual(readyVm.conditions, [{ id: 'C-detail', text: 'detail wins' }])
   assert.deepEqual(readyVm.errors, {
     projection: ['DECISION.md warning'],
+    read: [],
+    gate: ['DECISION.md warning'],
     process: ['trace error'],
     studio: ['calc warn'],
     studioLoad: true,
   })
-  assert.equal(readyVm.degraded, true)
+  // BUG-711: a gate complaint degrades the view without claiming a read failure.
+  assert.equal(readyVm.degraded, false)
 })
 
 test('createLatestAction enforces latest-wins suppression, cancel(), timeout recovery, and error fault tolerance', async () => {

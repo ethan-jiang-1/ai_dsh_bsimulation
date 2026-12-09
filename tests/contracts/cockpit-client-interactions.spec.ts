@@ -331,11 +331,11 @@ test('sessionFileAddress encodes DSH resource URIs and FinalLink/DocLink prefer 
     opts: { preferNewPane: true },
   })
 
-  // Fallback when openResource throws
+  // BUG-711: a throwing viewer is a visible refusal, never a raw-route fallback.
   ctx.sidebarRight.openResource = () => { throw new Error('boom') }
   let preventedOnThrow = false
   callHandler(link.props.onClick, { preventDefault: () => { preventedOnThrow = true } })
-  assert.equal(preventedOnThrow, false, 'failing openResource falls back to /bizsim/final href')
+  assert.equal(preventedOnThrow, true, 'a failing viewer is owned by the click, not the href')
 })
 
 test('createClient delegates Button/Tag/StateDot/MarkdownText to React.forwardRef and React.memo DSH ui-primitives and falls back cleanly', async () => {

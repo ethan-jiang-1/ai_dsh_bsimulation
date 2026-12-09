@@ -92,6 +92,7 @@ function CaseDetailPane(props: {
           finalExists={p.final?.exists === true}
           openDocument={openDetailDocument}
           label={tr(t, 'brief.final')}
+          failedLabel={tr(t, 'doc.openFailed')}
         />
       </StateBox>
     )

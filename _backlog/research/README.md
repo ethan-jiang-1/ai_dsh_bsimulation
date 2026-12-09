@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [证据文档链接的空面板](2026-12-10-evidence-doc-link-empty/README.md) | 决策评审面板底部 5 个链接点开为空：内容被删还是状态假象？ | —（用户直接发起） | 同名材料 1 份（复现矩阵 + 历史卡族） |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

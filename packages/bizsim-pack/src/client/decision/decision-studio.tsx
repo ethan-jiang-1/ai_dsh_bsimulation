@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { caseQuestion } from '../contract/cases.ts'
 import { DshButton, DshHoverCardGroup, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../contract/dsh-primitives.tsx'
 import { localeOf, nextStepLabel, relativeTime, toneForRecommendation } from '../contract/format.ts'
+import { gateFileNames } from './brief.tsx'
 import { objectRows, renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
 import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Section, Tag } from '../contract/primitives.tsx'
 import { cwdKey, retainDecisionView, useProjection } from '../contract/store.ts'
 import { useStudio } from '../contract/studio-store.ts'
-import { reliabilityText, reversibilityLabel, text, tr } from '../contract/style.ts'
+import { fill, reliabilityText, reversibilityLabel, text, tr } from '../contract/style.ts'
 import {
   isArrayOf,
   type DissentRow,
@@ -308,6 +309,13 @@ export function decisionDocument(props: DecisionDocumentProps): ReactElement {
   return (
     <DshHoverCardGroup className={`bsim-studio ${studioStyles.studioSurface}`}>
       {vm.degraded ? <div className="bsim-state bsim-state--error">{tr(t, 'brief.degraded')}</div> : null}
+      {!vm.degraded && vm.errors.gate.length
+        ? (
+          <div className="bsim-state bsim-state--error">
+            {fill(tr(t, 'brief.gateErrors'), { files: gateFileNames(vm.errors.gate) })}
+          </div>
+        )
+        : null}
       {vm.errors.studioLoad ? <div className="bsim-state bsim-state--error">{tr(t, 'studio.loadError')}</div> : null}
       {vm.errors.studio.length
         ? <div className="bsim-state bsim-state--error">{tr(t, 'studio.partialError') + vm.errors.studio.join('; ')}</div>
@@ -329,6 +337,7 @@ export function decisionDocument(props: DecisionDocumentProps): ReactElement {
             finalExists={vm.finalExists}
             openDocument={props.openDocument}
             label={tr(t, 'brief.final')}
+            failedLabel={tr(t, 'doc.openFailed')}
           />
           <StudioChatButtons
             t={t}

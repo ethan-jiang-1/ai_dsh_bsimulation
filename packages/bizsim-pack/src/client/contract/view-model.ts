@@ -144,6 +144,10 @@ export interface CaseViewModel {
   conditions: ValidationCondition[]
   errors: {
     projection: string[]
+    /** Artifacts the projection could not read: the only class the read banner names. */
+    read: string[]
+    /** Content/gate complaints: a degraded view, but never "files failed to read". */
+    gate: string[]
     process: string[]
     studio: string[]
     studioLoad: boolean
@@ -211,6 +215,8 @@ export function deriveCaseViewModel(options?: {
     : (proj?.process && isArrayOf(proj.process.conditions) ? proj.process.conditions : [])
   const conditions = rawConditions.filter(Boolean)
   const projErrors = normalizeErrors(proj?.errors)
+  const readErrors = normalizeErrors(proj?.readErrors).filter(error => projErrors.includes(error))
+  const gateErrors = projErrors.filter(error => !readErrors.includes(error))
   const procErrors = normalizeErrors(processDetail?.errors)
   const studioErrors = normalizeErrors(studioDetail?.errors)
   const ws = viewState.kind === 'run-set' ? viewState.workspace : null
@@ -232,11 +238,13 @@ export function deriveCaseViewModel(options?: {
     conditions,
     errors: {
       projection: projErrors,
+      read: readErrors,
+      gate: gateErrors,
       process: procErrors,
       studio: studioErrors,
       studioLoad: Boolean(opts.studioError),
     },
-    degraded: projErrors.length > 0,
+    degraded: readErrors.length > 0,
     runPath: proj?.run?.path ?? null,
     finalExists: proj?.final?.exists === true,
     canDraftInComposer: capabilities.canDraft && typeof opts.inputActions?.setDraft === 'function',

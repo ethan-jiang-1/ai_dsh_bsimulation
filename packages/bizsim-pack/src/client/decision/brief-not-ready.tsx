@@ -92,6 +92,7 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
           finalExists={finalExists}
           openDocument={props.openDocument}
           label={tr(t, 'brief.final')}
+          failedLabel={tr(t, 'doc.openFailed')}
         />
       </StateBox>
     )
@@ -185,6 +186,7 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
         finalExists={finalExists}
         openDocument={props.openDocument}
         label={tr(t, 'brief.final')}
+        failedLabel={tr(t, 'doc.openFailed')}
       />
     </StateBox>
   )

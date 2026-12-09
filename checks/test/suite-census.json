@@ -573,6 +573,10 @@
       "lane": "spec",
       "tests": 12
     },
+    "tests/contracts/cockpit-ui-failure.spec.ts": {
+      "lane": "spec",
+      "tests": 1
+    },
     "tests/contracts/cockpit-view-model.spec.ts": {
       "lane": "spec",
       "tests": 6

@@ -134,6 +134,13 @@ export interface RunProjection {
   readonly session: 'linked' | 'unlinked'
   readonly legacy: boolean
   readonly errors: string[]
+  /**
+   * The subset of `errors` caused by an artifact that could not be read
+   * (missing permission, damaged JSON, an unreadable FINAL). Content/gate
+   * errors stay out of this list, so a view can name the failure truthfully
+   * instead of calling every gate complaint a read failure.
+   */
+  readonly readErrors: string[]
 }
 
 /** Push one error line if not already recorded. */
@@ -610,21 +617,26 @@ export function buildProjection(runDir: string): RunProjection {
   const status = briefStatus(runDir)
   const readiness = status.readiness
   const brief = readiness.state === 'legacy' ? null : (status.brief ?? null)
-  const errors = status.errors.filter(error => /^assessment\/DECISION\.json:|^state:/.test(error))
+  const gateErrors = status.errors.filter(error => /^assessment\/DECISION\.json:|^state:/.test(error))
+  // Read failures are collected apart from the gate/readiness errors: the page
+  // must be able to say "a file could not be read" only when that is true.
+  const readErrors: string[] = []
   const sources = sourceIds(runDir)
-  if (sources === null) errors.push('basis/sources.json: unreadable or malformed')
-  const record = safeLatestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'], errors)
+  if (sources === null) readErrors.push('basis/sources.json: unreadable or malformed')
+  const record = safeLatestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'], readErrors)
   let hitl: PendingHitlPrompt | null = null
   try {
-    hitl = pendingHitl(runDir, state, errors)
+    hitl = pendingHitl(runDir, state, readErrors)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    pushUniqueError(readErrors, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
   }
-  const panel = panelStats(runDir, errors)
+  const panel = panelStats(runDir, readErrors)
+  const errors: string[] = []
+  for (const line of gateErrors) pushUniqueError(errors, line)
   const rawQuestion = readQuestionSafe(runDir)
   const question = rawQuestion && rawQuestion !== '(H0 pending)' ? rawQuestion : null
-  return {
+  const payload: RunProjection = {
     run: {
       id: state.run_id,
       path: path.resolve(runDir),
@@ -641,8 +653,8 @@ export function buildProjection(runDir: string): RunProjection {
     missing: readiness.missing,
     process: {
       level: processLevel(state.run_type),
-      steps: processEvidence(runDir, state, panel, errors),
-      refusals: refusal(runDir, errors, state),
+      steps: processEvidence(runDir, state, panel, readErrors),
+      refusals: refusal(runDir, readErrors, state),
       gates: phaseGates(state.run_type, state.phase),
       conditions: brief?.instrument?.validation?.conditions ?? [],
     },
@@ -659,16 +671,21 @@ export function buildProjection(runDir: string): RunProjection {
       reviewed_by: record?.owner ?? null,
       as_of: state.updated_at,
     },
-    reliability: reliability(runDir, state, errors, panel),
+    reliability: reliability(runDir, state, readErrors, panel),
     audit: {
-      dids: countTableRows(runDir, errors, 'assessment/DECISIONS.md', /^D-\d+$/),
+      dids: countTableRows(runDir, readErrors, 'assessment/DECISIONS.md', /^D-\d+$/),
       sources: sources?.length ?? 0,
-      decisions: countTableRows(runDir, errors, 'decisions/DECISIONS.md', /^DEC-\d+$/),
-      checks: countTableRows(runDir, errors, 'logs/checks.md'),
+      decisions: countTableRows(runDir, readErrors, 'decisions/DECISIONS.md', /^DEC-\d+$/),
+      checks: countTableRows(runDir, readErrors, 'logs/checks.md'),
     },
-    final: finalProjection(runDir, errors),
+    final: finalProjection(runDir, readErrors),
     session: state.session_id ? 'linked' : 'unlinked',
     legacy: readiness.state === 'legacy',
     errors,
+    readErrors,
   }
+  // Every helper above has run by now; the combined list keeps its legacy
+  // meaning (all errors) while `readErrors` names the read subset.
+  for (const line of readErrors) pushUniqueError(errors, line)
+  return payload
 }
