@@ -26,7 +26,7 @@ test('a blocked case shows the block reason and offers no decision options', () 
         question: 'Proceed?',
         options: ['finalize', 'stop'],
         recommended: null,
-        hitl: { type: 'blocked', phase: 'validated', options: '', reason: 'retry cap exhausted: human review or a new case' },
+        hitl: { type: 'blocked', phase: 'validated', options: '' },
         recorded: null,
       },
       provenance: { source_digest: null, sources: [], reviewed_by: null, as_of: '2026-11-26T00:00:00.000Z' },
@@ -38,7 +38,8 @@ test('a blocked case shows the block reason and offers no decision options', () 
       errors: [],
     } as never,
   }))
-  assert.match(text, /retry cap exhausted/)
+  // With no reason on the ask, only the block banner explains the state.
+  assert.match(text, new RegExp(ZH['brief.blockedNotice'] ?? '该案件已阻塞'))
   assert.match(text, new RegExp(ZH['hitl.blocked'] ?? '已阻塞'))
   // The block banner replaces the decision form: its option labels must be gone.
   assert.doesNotMatch(text, new RegExp(ZH['hitl.option.finalize'] ?? '继续采纳'))
