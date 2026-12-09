@@ -4,10 +4,10 @@
   "language": "zh",
   "run_schema_version": 11,
   "basis_digest_version": 2,
-  "created_with": "dsh-bizsim-pack@0.6.0",
+  "created_with": "dsh-bizsim-pack@0.6.1",
   "agent_pack": {
     "name": "dsh-bizsim-pack",
-    "version": "0.6.0",
+    "version": "0.6.1",
     "digest": "{{digest}}",
     "behaviorDigest": "{{digest}}",
     "assetsDigest": "{{digest}}"
