@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BizSim · 先交底再动手 — 体验原型</title>
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+  <div class="lab">
+    <span class="lab-badge">体验原型 · 不是产品代码</span>
+    <div class="seg" id="modeSeg">
+      <button data-mode="v8" class="bad">现状 v8（真实会话复现）</button>
+      <button data-mode="next">交底版（方案 A + B）</button>
+    </div>
+    <div class="seg" id="speedSeg">
+      <button data-speed="0.5">慢</button>
+      <button data-speed="1">1×</button>
+      <button data-speed="2">2×</button>
+      <button data-speed="5">5×</button>
+    </div>
+    <button class="lab-btn" id="skipBtn">⏭ 快进到下一张卡</button>
+    <button class="lab-btn" id="restartBtn">↺ 重来</button>
+    <span class="clock" id="clock">会话时间 <b>00:00</b></span>
+  </div>
+
+  <div class="shell">
+    <aside class="side">
+      <div class="brand"><span class="mark"></span>BizSim</div>
+      <div class="side-item on">＋ 新推演</div>
+      <div class="side-label">最近</div>
+      <div class="side-item" id="sideSession">（发送后出现）</div>
+      <div class="side-label">案件库</div>
+      <div class="side-item">社区咖啡 · 历史</div>
+    </aside>
+
+    <main class="chat">
+      <div class="chat-head"><span class="mark" style="width:14px;height:14px;border-width:1.5px"></span><span id="chatTitle">新会话</span></div>
+      <div class="flow" id="flow"><div class="col" id="col"></div></div>
+      <div class="bottom">
+        <div class="col">
+          <div class="dock" id="dock" hidden></div>
+          <div class="composer">
+            <textarea id="draft" aria-label="输入框"></textarea>
+            <button class="send" id="sendBtn" title="发送">↑</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="notes">
+      <div class="notes-tabs">
+        <button data-tab="live" class="on">边看边解释</button>
+        <button data-tab="chain">我的思考链</button>
+      </div>
+      <div class="notes-body" id="notesLive"><div class="notes-empty">点下方输入框右侧的 ↑ 发送示例 BP，开始回放。<br><br>右边会随着对话出现「为什么」：红色 = 现状的问题，绿色 = 交底版的设计理由。点任一条可跳到对应位置。</div></div>
+      <div class="notes-body chain" id="notesChain" hidden></div>
+    </aside>
+  </div>
+
+  <script src="prototype.js"></script>
+</body>
+</html>
