@@ -1,25 +1,29 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: locale-copy-truth
 family: locale-copy-truth
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-locale-copy
+review_note: backlog:prove-red BUG-697-pev-findings-counter-ungrammatical RED (x see tests/contracts/locale-copy-truth.spec.ts); GREEN (tests/contracts/locale-copy-truth.spec.ts)
 ---
 
-# BUG-700: the zh document action names the action
+# BUG-697: the PEV summary is one template with a classifier
 
 ## 症状
 
-zh `docActions.copyFinal` is `一页纸` while en is `Copy`; the button flips to `已复制` after the click, so the zh label never names the copy action.
+The PEV line assembles an iteration prefix and five fragments, so zh renders "1 · 发现 3 (1 轻微 / 0 重要 / 2 关键)" (no measure word or predicate) and en "1 · findings 3 (…)" with a lowercase label.
 
 ## 根因
 
-The zh value names the artifact instead of the action. Change it to `复制一页纸`; the tooltip keeps the artifact description. Boundary: the copied/failed/empty labels and the en copy are unchanged.
+The assembly spreads the sentence across `process.findings`, `process.minor/major/critical`, and a bare iteration prefix. One placeholder template (`process.pevSummary`) owns the whole sentence. Boundary: the verdict tag and the findings counts are unchanged.
 
 ## 复现
 
 ```sh
-zh UI: open deliverables/FINAL.md -> the document action bar shows "一页纸".
+Open Process -> PEV section on a case with iteration 1 and three findings.
 ```
 
 ## 本该红的检查
@@ -30,19 +34,19 @@ The client harness asserts key parity and AST prose rules but not the assembled 
 
 - 编组: cluster
 - 共同契约: every rendered sentence is one template in both locales, and a timestamp uses the locale its copy resolves to.
-- 同组: BUG-695, BUG-696, BUG-697, BUG-698, BUG-699, BUG-701, BUG-702, BUG-703
+- 同组: BUG-695, BUG-696, BUG-698, BUG-699, BUG-700, BUG-701, BUG-702, BUG-703
 - primary: BUG-695
 
 ## 修好判据
 
-Permanent regression: `zh renders "复制一页纸" -> "已复制"; en stays "Copy" -> "Copied".`
-- 永久回归: `tests/contracts/locale-copy-truth.spec.ts` :: `the zh document action names the action`
+Permanent regression: `zh renders "第 1 轮验证：3 条发现（轻微 1 / 重要 0 / 关键 2）" and en "Iteration 1: 3 findings (1 minor / 0 major / 2 critical)".`
+- 永久回归: `tests/contracts/locale-copy-truth.spec.ts` :: `the PEV summary is one template with a classifier`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts --project client -t "the zh document action names the action" tests/contracts/locale-copy-truth.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts --project client -t "the PEV summary is one template with a classifier" tests/contracts/locale-copy-truth.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-700`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-697`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/cases/cases.tsx a/packages/bizsim-pack/src/client/cases/cases.tsx
@@ -240,4 +244,4 @@ index bbfa2c5a..5f9cf63d 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/client/contract/dictionaries-zh-intake.ts`, `tests/contracts/locale-copy-truth.spec.ts`
+`packages/bizsim-pack/src/client/process/process.tsx`, `tests/contracts/locale-copy-truth.spec.ts`

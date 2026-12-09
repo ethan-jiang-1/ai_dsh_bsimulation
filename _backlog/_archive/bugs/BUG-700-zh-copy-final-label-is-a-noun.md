@@ -1,25 +1,29 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: locale-copy-truth
 family: locale-copy-truth
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-locale-copy
+review_note: backlog:prove-red BUG-700-zh-copy-final-label-is-a-noun RED (x see tests/contracts/locale-copy-truth.spec.ts); GREEN (tests/contracts/locale-copy-truth.spec.ts)
 ---
 
-# BUG-702: the empty-case hint has no stray spaces inside the sentence
+# BUG-700: the zh document action names the action
 
 ## 症状
 
-`brief.noCaseHint` reads `从 案件 打开一个，…` — the only zh value in either dictionary with spaces between CJK characters.
+zh `docActions.copyFinal` is `一页纸` while en is `Copy`; the button flips to `已复制` after the click, so the zh label never names the copy action.
 
 ## 根因
 
-A template that once interpolated a label kept its spaces. Remove them: `从案件打开一个，…`. Boundary: the sentence meaning and the en value are unchanged.
+The zh value names the artifact instead of the action. Change it to `复制一页纸`; the tooltip keeps the artifact description. Boundary: the copied/failed/empty labels and the en copy are unchanged.
 
 ## 复现
 
 ```sh
-zh UI: open a session with no case -> the Brief hint reads "从 案件 打开一个…".
+zh UI: open deliverables/FINAL.md -> the document action bar shows "一页纸".
 ```
 
 ## 本该红的检查
@@ -30,19 +34,19 @@ The client harness asserts key parity and AST prose rules but not the assembled 
 
 - 编组: cluster
 - 共同契约: every rendered sentence is one template in both locales, and a timestamp uses the locale its copy resolves to.
-- 同组: BUG-695, BUG-696, BUG-697, BUG-698, BUG-699, BUG-700, BUG-701, BUG-703
+- 同组: BUG-695, BUG-696, BUG-697, BUG-698, BUG-699, BUG-701, BUG-702, BUG-703
 - primary: BUG-695
 
 ## 修好判据
 
-Permanent regression: `The zh hint contains no CJK-to-CJK space.`
-- 永久回归: `tests/contracts/locale-copy-truth.spec.ts` :: `the empty-case hint has no stray spaces inside the sentence`
+Permanent regression: `zh renders "复制一页纸" -> "已复制"; en stays "Copy" -> "Copied".`
+- 永久回归: `tests/contracts/locale-copy-truth.spec.ts` :: `the zh document action names the action`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts --project client -t "the empty-case hint has no stray spaces inside the sentence" tests/contracts/locale-copy-truth.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts --project client -t "the zh document action names the action" tests/contracts/locale-copy-truth.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-702`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-700`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/cases/cases.tsx a/packages/bizsim-pack/src/client/cases/cases.tsx
@@ -240,4 +244,4 @@ index bbfa2c5a..5f9cf63d 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/client/contract/dictionaries-zh.ts`, `tests/contracts/locale-copy-truth.spec.ts`
+`packages/bizsim-pack/src/client/contract/dictionaries-zh-intake.ts`, `tests/contracts/locale-copy-truth.spec.ts`

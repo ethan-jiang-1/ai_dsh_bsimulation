@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: locale-copy-truth
 family: locale-copy-truth
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-locale-copy
+review_note: backlog:prove-red BUG-703-en-pev-verdict-badge-lowercase RED (x see tests/contracts/locale-copy-truth.spec.ts); GREEN (tests/contracts/locale-copy-truth.spec.ts)
 ---
 
 # BUG-703: the en PEV verdict badge is a label, not a lowercase fragment

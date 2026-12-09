@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: locale-copy-truth
 family: locale-copy-truth
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-locale-copy
+review_note: backlog:prove-red BUG-698-reliability-validation-stray-space RED (x see tests/contracts/locale-copy-truth.spec.ts); GREEN (tests/contracts/locale-copy-truth.spec.ts)
 ---
 
 # BUG-698: the zh reliability clause keeps the verb and result adjacent

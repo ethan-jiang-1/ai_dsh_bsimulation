@@ -1,25 +1,29 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: locale-copy-truth
 family: locale-copy-truth
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-locale-copy
+review_note: backlog:prove-red BUG-701-locals-timestamp-mixed-language RED (x see tests/contracts/locale-copy-truth.spec.ts); GREEN (tests/contracts/locale-copy-truth.spec.ts)
 ---
 
-# BUG-695: the cases footer places the count inside the sentence
+# BUG-701: a timestamp uses the locale its copy is rendered in
 
 ## 症状
 
-`cases.notRun` carries no placeholder and both Cases call sites concatenate `` `${label}: ${count}` ``, so zh renders "另有工作区不是案件: 2" and en "Other workspaces are not cases: 2" — a backwards clause and an ASCII colon no translator can place.
+`relativeTime` passes the raw host locale (`ja`) to `Intl.RelativeTimeFormat` while `tr()` has already fallen back to the English dictionary, so the Decision Desk renders "As of 3日前" — mixed-language.
 
 ## 根因
 
-The dictionary value owns no `{n}` and `cases.tsx` builds the line with string concatenation instead of `fill`. The count belongs inside the sentence (zh `另有 {n} 个工作区不是案件`, en `{n} other workspaces are not cases`). Boundary: the conditional visibility and the grouped footer stay unchanged; only the assembled sentence changes.
+The formatter uses the host tag instead of the locale the copy resolves to (zh/en). Resolve any non-zh tag to `en` so copy and time agree. Boundary: zh and en users keep their current relative text; the absolute-date fallback is unchanged.
 
 ## 复现
 
 ```sh
-zh UI: Cases page with a non-case workspace -> the footer reads "另有工作区不是案件: 1".
+Set DSH language to 日本語 and open the Decision Desk: "As of 3日前".
 ```
 
 ## 本该红的检查
@@ -30,19 +34,19 @@ The client harness asserts key parity and AST prose rules but not the assembled 
 
 - 编组: cluster
 - 共同契约: every rendered sentence is one template in both locales, and a timestamp uses the locale its copy resolves to.
-- 同组: BUG-696, BUG-697, BUG-698, BUG-699, BUG-700, BUG-701, BUG-702, BUG-703
+- 同组: BUG-695, BUG-696, BUG-697, BUG-698, BUG-699, BUG-700, BUG-702, BUG-703
 - primary: BUG-695
 
 ## 修好判据
 
-Permanent regression: `Both dictionaries carry `{n}` and both call sites use `fill`, rendering "另有 2 个工作区不是案件" / "2 other workspaces are not cases".`
-- 永久回归: `tests/contracts/locale-copy-truth.spec.ts` :: `the cases footer places the count inside the sentence`
+Permanent regression: `For ja/es/fr/de/ru/pt the relative text matches the en form, and zh keeps 天.`
+- 永久回归: `tests/contracts/locale-copy-truth.spec.ts` :: `a timestamp uses the locale its copy is rendered in`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts --project client -t "the cases footer places the count inside the sentence" tests/contracts/locale-copy-truth.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts --project client -t "a timestamp uses the locale its copy is rendered in" tests/contracts/locale-copy-truth.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-695`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-701`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/cases/cases.tsx a/packages/bizsim-pack/src/client/cases/cases.tsx
@@ -240,4 +244,4 @@ index bbfa2c5a..5f9cf63d 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/client/cases/cases.tsx`, `tests/contracts/locale-copy-truth.spec.ts`
+`packages/bizsim-pack/src/client/contract/format.ts`, `tests/contracts/locale-copy-truth.spec.ts`
