@@ -132,5 +132,6 @@ index 0965275d..413bc7de 100644
 - `packages/bizsim-pack/src/client/contract/view-model.ts`（`degraded` 分类）
 - `packages/bizsim-pack/src/cockpit/projection.ts`（`errors` 分类：读取失败 vs 门禁）
 - `tests/contracts/cockpit-ui-failure.spec.ts`（待建）
+- 独立复核：subagent 复核 PASS-WITH-FINDINGS；finding 1–4 已在 `6287885a` 之后修掉并补投影级用例；finding 5（`decision-studio.tsx` Scenarios 卡、`charts.tsx` BASIS chip 仍静默）留作同类后续位置。
 - 研究：[证据文档链接的空面板](../research/2026-12-10-evidence-doc-link-empty/README.md)
 - 计划 fix change：`evidence-doc-open-failure-visibility`（实现启动时 `openspec:new ... --issue BUG-711`，落地前 `fix:` 保持 `none`）

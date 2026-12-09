@@ -128,3 +128,43 @@ test('BUG-711: evidence links surface open failures and the brief banner separat
   const finalAfter = await settle(finalRuntime, FinalLink, finalProps)
   assert.match(textOf(finalAfter), /doc\.openFailed/, 'the refused FINAL click shows the refusal')
 })
+
+test('BUG-711: the projection keeps a parse failure out of readErrors and a real read failure in it', async () => {
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const nodePath = await import('node:path')
+  const { buildProjection } = await import('../../packages/bizsim-pack/src/cockpit/projection.ts')
+  const { initRun } = await import('../../packages/bizsim-pack/src/lib/init.ts')
+  const { BP } = await import('../helpers/paths.ts')
+
+  // A content-gate (G12) makes the feedback document unparseable; that is not a read failure.
+  const gateDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'bsim-711-gate-'))
+  initRun({ runDir: gateDir, bpPath: BP, runType: 'quick_review' })
+  fs.writeFileSync(nodePath.join(gateDir, 'human/FEEDBACK.md'), '# Feedback\n\n| a | b |\n| x | y |\n', 'utf8')
+  const gateProjection = buildProjection(gateDir)
+  assert.deepEqual(gateProjection.readErrors, [], 'a parse failure never claims a read failure')
+  assert.ok(gateProjection.errors.some(line => line.includes('human/FEEDBACK.md')), 'the gate error still names the file')
+
+  // A directory where a table file is expected is an fs read failure, not a gate.
+  const readDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'bsim-711-read-'))
+  initRun({ runDir: readDir, bpPath: BP, runType: 'quick_review' })
+  fs.rmSync(nodePath.join(readDir, 'logs/checks.md'), { force: true })
+  fs.mkdirSync(nodePath.join(readDir, 'logs/checks.md'))
+  const readProjection = buildProjection(readDir)
+  assert.ok(readProjection.readErrors.length > 0, 'an unreadable artifact lands in readErrors')
+  for (const line of readProjection.readErrors) assert.ok(readProjection.errors.includes(line), 'readErrors stays a subset of errors')
+})
+
+test('BUG-711: the gate banner interpolates the offending file name', async () => {
+  const runtime = hooksRuntime()
+  const translator = (key: string) => key === 'brief.gateErrors' ? 'gate=({files})' : key
+  const tree = await settle(runtime, briefDocument, {
+    t: translator,
+    p: projection(['human/FEEDBACK.md: G12: x'], []),
+    cwd: '/ws',
+    sessionId: 'session-1',
+    openDocument: () => true,
+  })
+  const text = textOf(tree)
+  assert.match(text, /gate=\(human\/FEEDBACK\.md\)/, 'the banner names the file')
+})

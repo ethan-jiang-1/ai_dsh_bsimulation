@@ -166,6 +166,13 @@ function noteArtifact(sink: string[], error: unknown, line: string): void {
   else pushUniqueError(sink, line)
 }
 
+/** Record one known content/parse failure without an error object. */
+function noteContent(sink: string[], line: string): void {
+  const gate = (sink as ArtifactSink).gate
+  if (gate) pushUniqueError(gate, line)
+  else pushUniqueError(sink, line)
+}
+
 /** Push one error line if not already recorded. */
 export function pushUniqueError(errors: string[], line: string): void {
   if (!errors.includes(line)) errors.push(line)
@@ -240,7 +247,7 @@ export function basisStats(runDir: string, errors: string[]): BasisStatusCounts 
   const res = readJsonObject(runDir, 'basis/basis.json')
   if (res.status === 'absent') return null
   if (!res.ok) {
-    pushUniqueError(errors, `basis/basis.json: ${res.error.message}`)
+    noteArtifact(errors, res.error, `basis/basis.json: ${res.error.message}`)
     return null
   }
   return basisCounts(res.value.items)
@@ -264,7 +271,7 @@ function panelStats(runDir: string, errors: string[]): PanelStatsSummary | null 
   for (const name of names) {
     const res = readJsonObject(runDir, path.join('panel/verdicts', name))
     if (!res.ok) {
-      pushUniqueError(errors, `panel/verdicts/${name}: ${res.error.message}`)
+      noteArtifact(errors, res.error, `panel/verdicts/${name}: ${res.error.message}`)
       invalid += 1
       continue
     }
@@ -474,7 +481,7 @@ function finalProjection(runDir: string, errors: string[]): { readonly path: str
   try {
     return { path: 'deliverables/FINAL.md', exists: finalFile(runDir).isFile }
   } catch (error) {
-    errors.push(`deliverables/FINAL.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `deliverables/FINAL.md: ${errorMessageOf(error)}`)
     return { path: 'deliverables/FINAL.md', exists: false }
   }
 }
@@ -642,13 +649,14 @@ export function buildProjection(runDir: string): RunProjection {
   const brief = readiness.state === 'legacy' ? null : (status.brief ?? null)
   // Every readiness/content complaint is a gate error; missing artifacts are
   // reported through `readiness.missing` and stay out of this list.
-  const gateErrors = status.errors.filter(error => !/^brief: missing /.test(error))
+  const statusReadErrors = status.readErrors ?? []
+  const gateErrors = status.errors.filter(error => !/^brief: missing /.test(error) && !statusReadErrors.includes(error))
   // Read failures are collected apart from the gate/readiness errors: the page
   // must be able to say "a file could not be read" only when that is true.
-  const readErrors: ArtifactSink = []
+  const readErrors: ArtifactSink = [...statusReadErrors]
   readErrors.gate = gateErrors
   const sources = sourceIds(runDir)
-  if (sources === null) readErrors.push('basis/sources.json: unreadable or malformed')
+  if (sources === null) noteContent(readErrors, 'basis/sources.json: unreadable or malformed')
   const record = safeLatestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'], readErrors)
   let hitl: PendingHitlPrompt | null = null
   try {

@@ -33,6 +33,8 @@ export interface ReadinessSummary {
 export interface BriefStatusResult {
   readonly ok: boolean
   readonly errors: string[]
+  /** The subset of `errors` caused by an fs read, not a grammar/parse failure. */
+  readonly readErrors?: string[] | undefined
   readonly readiness: ReadinessSummary
   readonly digest?: string | null
   readonly brief?: DecisionBrief | null
@@ -189,9 +191,13 @@ export function briefStatus(runDir: string): BriefStatusResult {
   let brief: DecisionBrief | null = null
   try { ({ brief } = readBrief(runDir)) } catch (error) {
     const message = errorMessageOf(error)
+    const line = `assessment/DECISION.json: ${message}`
+    // A parse failure is a content error; only an fs failure is a read failure.
+    const grammar = Boolean(error && typeof error === 'object' && 'name' in error && (error as { name?: unknown }).name === 'GrammarError')
     return {
       ok: false,
-      errors: [`assessment/DECISION.json: ${message}`],
+      errors: [line],
+      readErrors: isArtifactReadError(error) && !grammar ? [line] : [],
       readiness: readiness(runDir, { state, brief: null, briefError: message }),
       brief: null,
       digest: null,

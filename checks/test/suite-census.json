@@ -575,7 +575,7 @@
     },
     "tests/contracts/cockpit-ui-failure.spec.ts": {
       "lane": "spec",
-      "tests": 1
+      "tests": 3
     },
     "tests/contracts/cockpit-view-model.spec.ts": {
       "lane": "spec",
