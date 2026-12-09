@@ -24,7 +24,7 @@ test('a blocked case shows the block reason and offers no decision options', () 
       process: { level: 'decision', steps: [], refusals: ['retry cap exhausted'], gates: [], conditions: [] },
       ask: {
         question: 'Proceed?',
-        options: [{ label: 'Defer', consequence: 'protect cash', protocol_option: 'finalize' }],
+        options: ['finalize', 'stop'],
         recommended: null,
         hitl: { type: 'blocked', phase: 'validated', options: '', reason: 'retry cap exhausted: human review or a new case' },
         recorded: null,
@@ -40,9 +40,9 @@ test('a blocked case shows the block reason and offers no decision options', () 
   }))
   assert.match(text, /retry cap exhausted/)
   assert.match(text, new RegExp(ZH['hitl.blocked'] ?? '已阻塞'))
-  // The block banner replaces the decision form: its option label must be gone.
-  assert.doesNotMatch(text, /Defer/)
-  assert.doesNotMatch(text, /protect cash/)
+  // The block banner replaces the decision form: its option labels must be gone.
+  assert.doesNotMatch(text, new RegExp(ZH['hitl.option.finalize'] ?? '继续采纳'))
+  assert.doesNotMatch(text, new RegExp(ZH['hitl.option.stop'] ?? '停'))
 })
 
 test('a legacy case is labelled and offers no new decision', () => {
