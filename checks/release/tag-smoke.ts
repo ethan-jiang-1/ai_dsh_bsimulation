@@ -8,7 +8,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { makeRunner } from './smoke-run.ts'
 import { readPackArchive } from './tag-archive.ts'
@@ -37,6 +37,28 @@ try {
   const extracted = spawnSync('tar', ['-x', '-C', source], { input: archive, encoding: 'utf8' })
   if (extracted.status !== 0) throw new Error(`git archive extract failed: ${extracted.stderr.trim()}`)
   const pack = path.join(source, 'packages/bizsim-pack')
+  // `readPackArchive` carries the pack subtree only. The build still needs the
+  // vendor tree the tag pins and the workspace dependency tree; reconstruct the
+  // first from the submodule and link the second, so the historical source is
+  // built against its own DSH rather than whatever the checkout has today.
+  const vendorDir = path.join(source, 'vendor/dsh')
+  fs.mkdirSync(vendorDir, { recursive: true })
+  const vendorSHA = execFileSync('git', ['ls-tree', tag, 'vendor/dsh'], {
+    cwd: root,
+    encoding: 'utf8',
+  }).trim().split(/\s+/)[2]
+  if (!vendorSHA) throw new Error(`tag ${tag} has no vendor/dsh gitlink`)
+  const vendorArchive = execFileSync('git', ['-C', path.join(root, 'vendor/dsh'), 'archive', vendorSHA], {
+    cwd: root,
+    encoding: 'buffer',
+    maxBuffer: 512 * 1024 * 1024,
+  })
+  const vendorExtract = spawnSync('tar', ['-x', '-C', vendorDir], { input: vendorArchive })
+  if (vendorExtract.status !== 0) {
+    throw new Error(`tag ${tag} pins vendor ${vendorSHA}, which this checkout cannot archive: ${vendorExtract.stderr.toString().trim() || 'tar failed'}`)
+  }
+  fs.symlinkSync(path.join(root, 'node_modules'), path.join(source, 'node_modules'), 'dir')
+  fs.mkdirSync(path.join(source, 'runtime/cache'), { recursive: true })
   const manifest = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8')) as {
     name: string
     version: string
@@ -47,7 +69,10 @@ try {
     run(process.execPath, [path.join(root, 'tools/build/pack.ts'), '--pack-dir', pack], {}, root)
   }
 
-  run('pnpm', ['pack', '--pack-destination', tmp], {}, pack)
+  // The extracted tag is a historical tree without node_modules; the build
+  // above used the repository toolchain. Do not re-run the pack lifecycle here:
+  // `prepack --check` would need devDependencies this tree intentionally lacks.
+  run('pnpm', ['pack', '--config.ignore-scripts=true', '--pack-destination', tmp], {}, pack)
   const tarball = path.join(tmp, `${manifest.name}-${manifest.version}.tgz`)
   if (!fs.existsSync(tarball)) throw new Error(`pnpm pack from tag ${tag} produced no tarball`)
 

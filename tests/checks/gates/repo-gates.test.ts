@@ -897,3 +897,10 @@ test('hygiene gate catches a run directory created at the repository root', () =
   fs.mkdirSync(path.join(root, 'case-null'))
   expectError(checkHygiene(root), /repository root contains run directories \(case-null\)/)
 })
+
+test('hygiene gate catches a run set created at the repository root', () => {
+  const root = tempRoot()
+  fs.mkdirSync(path.join(root, 'runs'))
+  fs.writeFileSync(path.join(root, 'runs', '_run-settings.json'), '{}\n')
+  expectError(checkHygiene(root), /repository root contains runs\//)
+})

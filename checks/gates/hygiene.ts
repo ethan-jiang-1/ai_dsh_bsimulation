@@ -264,6 +264,12 @@ export function checkHygiene(root: string): { ok: boolean; errors: string[]; war
   if (strayRuns.length > 0) {
     errors.push(`repository root contains run directories (${strayRuns.join(', ')}); runs belong under a project's runs/`)
   }
+  // `runs/` at the root is the same failure as a `case-*` directory: a session
+  // resolved the repository as its workspace. The dev run set is
+  // runtime/default-bsim-workspace/runs/; a product workspace is a project.
+  if (fs.existsSync(path.join(root, 'runs'))) {
+    errors.push('repository root contains runs/; the repo root is not a workspace (use runtime/default-bsim-workspace or a project workspace)')
+  }
 
   if (exists(path.join(root, 'checks/test/suite-census.json')) || exists(path.join(root, 'tests'))) {
     errors.push(...censusErrors(root))
