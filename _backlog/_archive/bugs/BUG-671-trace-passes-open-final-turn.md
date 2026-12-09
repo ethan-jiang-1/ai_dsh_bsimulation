@@ -1,31 +1,35 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: session-trace-binding-and-publication
 family: session-trace-contract
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-session
+review_note: backlog:prove-red BUG-671-trace-passes-open-final-turn RED (x see tests/lib/host/session-trace-contract.spec.ts); GREEN (tests/lib/host/session-trace-contract.spec.ts)
 ---
 
-# BUG-673: a stale recorded owner can be relinked to the live session
+# BUG-671: an open final turn fails the trace gate instead of passing as completed
 
 ## 症状
 
-sessionOwnerOf (host/workspace.ts:220-232) returns any non-empty state.session_id and neither assertNoForeignOwner, validateEnterTarget(mode 'bind') nor enterSession ever checks whether that session exists. Verified with state.session_id = session-gone-0001 and a valid new session bound to the case's directory: the auto-link logs 'run ... is already linked to session-gone-0001; session-new-0001 stays unlinked', POST /bizsim/session/enter bind answers 400 with the same refusal, and `bsim session <run> --id <new>` throws the same refusal - all three documented paths dead-end while the gate demands a DSH_HOME that no longer exists. The same wedge is produced whenever a session moves on: enterSession(mode 'bind') permits moving a session that is already another run's owner to a new run, leaving the first run pinned to it. The only way out is the destructive adopt-into-a-new-directory path (case-ops.ts:584-610 clears session_id).
+turnEnded and lastTurnOutcome are only assigned when a turn boundary event is visited, so they keep the values of the previous turn when the final turn never ended. Verified A/B: a Lead log ending in turn/start turn 2 with no closer reports lastTurnOutcome 'end' and checkTrace returns ok:true with zero errors; adding only the interrupted closer (which DSH writes on resume, not in the stored log) flips the same fixture to 'last turn ended as interrupted, not turn/end'.
 
-契约：packages/bizsim-pack/src/lib/trace.ts:107-112 'assertNoForeignOwner ... run is already linked to ...; refusing to relink it to ...' keeps an owner it never resolves; packages/bizsim-pack/src/host/workspace.ts:451-453 refuses mode=bind for the same owner; lib/gates/trace.ts:78-80 offers only 'set DSH_HOME to the home that ran this session'
+契约：packages/bizsim-pack/src/lib/session-log.ts:716-717 'lastTurnOutcome = turn.outcome' / 'turnEnded = turn.completed' consumed by packages/bizsim-pack/src/lib/gates/trace.ts:111-113 'if (summary.lastTurnOutcome !== \'end\') errors.push(...)'
 
-影响：A copied/archived case, a pruned runtime home (`pnpm runtime:clean` wipes runtime/harness-home/sessions) or a moved session leaves the run permanently linked to a session that cannot produce its trace: auto-link refuses, the cockpit bind refuses, the CLI refuses, and the gate stays red with advice ('set DSH_HOME') that does not apply. The dev workspace is already in this state (e.g. runtime/default-bsim-workspace/runs/case-h2 -> session-d97c1be4-... whose log is gone).
+影响：A Lead that crashed/was killed mid-turn (the exact case the vendor's interrupted marker exists for) passes the trace gate and gets a TRACE.md with 'turns/steps' and no warning, so an unfinished case can be closed, published and archived on false evidence. Child sessions inherit the same blind spot through ChildSessionRecord.turnEnded/lastTurnOutcome.
 
 ## 根因
 
-期望：A recorded owner whose session has no log anywhere in the configured DSH home is treated as an unverifiable link: report it explicitly and allow the documented relink (or emit a coded stale-owner refusal naming the repair), the same way attachSession refuses to *write* an unverifiable session ('refusing to link an unverified session', trace.ts:121-124).
+期望：A log whose last turn is still open (turn/start with no turn/end) reports turnEnded=false / no completed last turn, so the gate fails and TRACE.md says the turn is incomplete. DSH 0.2.2 makes this state explicit: turn/end reason 'interrupted' exists for crash-orphaned turns and session-query synthesizes it on cold reads, i.e. the stored log does not contain it (vendor/dsh/packages/core/session/src/types.ts:221-227).
 
-本卡在 2026-12-09 的 RE-03 探索（独立 session/trace 审计）中定位：触发与边界见 `packages/bizsim-pack/src/lib/trace.ts:108`；修复需保持相邻入口（bind/view/reset、traceRun、findWorkspaceSessions、publish）的既有行为，反向补丁见下。
+本卡在 2026-12-09 的 RE-03 探索（独立 session/trace 审计）中定位：触发与边界见 `packages/bizsim-pack/src/lib/session-log.ts:717`；修复需保持相邻入口（bind/view/reset、traceRun、findWorkspaceSessions、publish）的既有行为，反向补丁见下。
 
 ## 复现
 
 ```sh
-npx tsx /tmp/audit/exp11.mts: run with state.session_id='session-gone-0001'; home contains only session-new-0001 whose log proves cwd=ws and working-directory=case-run. Observed: gate errors ['session log not found for session-gone-0001 ... set DSH_HOME to the home that ran this session'], 'bsim session --id NEW => run is already linked to session-gone-0001; refusing to relink it to session-new-0001', enter(bind) => {error:'run ... is already linked to session-gone-0001; refusing to bind session-new-0001'}, final session_id unchanged.
+npx tsx /tmp/audit/exp10.mts -> 'checkTrace ok = true' with 'errors = []' for a full quick_review fixture (lead + analyst/critic children, tools header, feedback file) whose lead log ends at 'turn/start turn 2, step/start'. Control npx tsx /tmp/audit/exp10b.mts (identical plus turn/end {kind:'interrupted'}) -> 'checkTrace ok = false', ['last turn ended as interrupted, not turn/end'].
 ```
 
 ## 本该红的检查
@@ -36,19 +40,19 @@ npx tsx /tmp/audit/exp11.mts: run with state.session_id='session-gone-0001'; hom
 
 - 编组: cluster
 - 共同契约: 一个会话只能绑定它真实所在的 run；trace/receipt 只认已提交的绑定，且从不把未读日志当作通过。
-- 同组: BUG-668, BUG-669, BUG-670, BUG-671, BUG-672, BUG-674
+- 同组: BUG-668, BUG-669, BUG-670, BUG-672, BUG-673, BUG-674
 - primary: BUG-669
 
 ## 修好判据
 
-永久回归断言：`a stale recorded owner can be relinked to the live session`；相邻入口保持既有行为。
-- 永久回归: `tests/lib/host/session-trace-contract.spec.ts` :: `a stale recorded owner can be relinked to the live session`
+永久回归断言：`an open final turn fails the trace gate instead of passing as completed`；相邻入口保持既有行为。
+- 永久回归: `tests/lib/host/session-trace-contract.spec.ts` :: `an open final turn fails the trace gate instead of passing as completed`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a stale recorded owner can be relinked to the live session" tests/lib/host/session-trace-contract.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "an open final turn fails the trace gate instead of passing as completed" tests/lib/host/session-trace-contract.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-673`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-671`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
@@ -378,4 +382,4 @@ index 25fb6e70..a6c27971 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/lib/trace.ts:108`, `tests/lib/host/session-trace-contract.spec.ts`
+`packages/bizsim-pack/src/lib/session-log.ts:717`, `tests/lib/host/session-trace-contract.spec.ts`

@@ -1,31 +1,35 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: session-trace-binding-and-publication
 family: session-trace-contract
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-session
+review_note: backlog:prove-red BUG-672-torn-zstd-tail-breaks-publish-reconcile RED (x see tests/lib/host/session-trace-contract.spec.ts); GREEN (tests/lib/host/session-trace-contract.spec.ts)
 ---
 
-# BUG-674: orphan listing includes the session that works in the run now
+# BUG-672: a torn trailing frame keeps the committed frames readable
 
 ## 症状
 
-The head-only prefilter drops any session whose first 64 events end with a working-directory/change to a different run, without reading the rest of the log. Verified with a session whose head wd is case-a and whose final wd is case-b: findWorkspaceSessions(case-b) returns [] (the session that works in case-b is invisible), while findWorkspaceSessions(case-a) also returns [] (correctly excluded by the full summary). The session therefore appears in no workspace listing at all.
+scanFrames is called without allowTruncated on whole-file reads, so one incomplete trailing frame rejects the entire log ('bad zstd framing'): summarizeSessionLog/readSessionText/findSessionEvent all throw, while readHeadFrames (head path) tolerates the same tail. In publish, the resulting read error is converted into accept('receipt-only; session log unreadable'), which also skips accept()'s stale-state expect guard that every other accept call passes.
 
-契约：packages/bizsim-pack/src/lib/trace.ts:498 'if (headerKey !== runKey && typeof headWorking === \'string\' && canonicalPath(headWorking) !== runKey) continue' discards the candidate before summarizeSessionLog; advertised as the recovery by lib/gates/trace.ts:74 'bsim trace <run> --orphans lists candidates'
+契约：packages/bizsim-pack/src/lib/session-log.ts:220 'const stop = (): ... | null => (allowTruncated && frames.length > 0 ? frames : null)' with allowTruncated=false and :261 'if (!frames) throw new Error(\'bad zstd framing\')'; consumed by packages/bizsim-pack/src/lib/publish.ts:137 'if (!found.ok) return accept(runDir, \'receipt-only; session log unreadable\', state)'
 
-影响：The trace gate tells the operator to find the session with `--orphans`; on a cold/unresumed session that listing prints 'no unlinked sessions in this workspace' although the only valid candidate is on disk, so the case cannot be linked through the documented path (and the same listing is what feeds `bsim session`).
+影响：A log that DSH reads and repairs is reported as 'session log unreadable: bad zstd framing' by `bsim check` and `bsim trace` (symptoms and timeline lost), and publish - the terminal status write - then publishes the run on any receipt row naming deliverables/FINAL.md with no reconciliation. Verified A/B: the same stale receipt (seq 999, no such present event) is refused when the log is whole and accepted (status accepted_working_view) when only the last frame is truncated, i.e. truncating the evidence file is what makes the forged/stale receipt pass.
 
 ## 根因
 
-期望：A session whose last committed working-directory/change is this run is listed as a candidate (the same rule the full-summary branch at :511-512 applies).
+期望：Complete frames before a torn final frame stay readable (DSH's own scanner returns {frames, tornStart} and repairs the tail - vendor/dsh/packages/session/session-persistence-jsonl/src/zstd.ts:33-57, generation.ts tornTruncateTo), so trace/publish still see every committed event and a receipt must still reconcile with them.
 
-本卡在 2026-12-09 的 RE-03 探索（独立 session/trace 审计）中定位：触发与边界见 `packages/bizsim-pack/src/lib/trace.ts:498`；修复需保持相邻入口（bind/view/reset、traceRun、findWorkspaceSessions、publish）的既有行为，反向补丁见下。
+本卡在 2026-12-09 的 RE-03 探索（独立 session/trace 审计）中定位：触发与边界见 `packages/bizsim-pack/src/lib/session-log.ts:261`；修复需保持相邻入口（bind/view/reset、traceRun、findWorkspaceSessions、publish）的既有行为，反向补丁见下。
 
 ## 复现
 
 ```sh
-npx tsx /tmp/audit/exp12.mts (workspace with runs/case-a and runs/case-b; session log: session(cwd=ws), wd->case-a, 100 filler events, wd->case-b). Observed: 'orphans for runB (the run the session works in now): []' and 'orphans for runA (the run it left): []'.
+npx tsx /tmp/audit/exp9.mts. Built a closed run + receipt {seq:999, path:deliverables/FINAL.md}, log frames: session/wd(complete), presented seq 1 + turn/end(complete), session/title(torn). Observed 'whole: refused: ... does not reconcile with the session log ...' vs 'torn: PUBLISHED status=accepted_working_view'; both variants linked via attachSession (which uses the head path). npx tsx /tmp/audit/exp7.mts shows summarize/readSessionText throw 'bad zstd framing' on the same bytes where DSH's scanZstdFrames returns frames=2, tornStart=181.
 ```
 
 ## 本该红的检查
@@ -36,19 +40,19 @@ npx tsx /tmp/audit/exp12.mts (workspace with runs/case-a and runs/case-b; sessio
 
 - 编组: cluster
 - 共同契约: 一个会话只能绑定它真实所在的 run；trace/receipt 只认已提交的绑定，且从不把未读日志当作通过。
-- 同组: BUG-668, BUG-669, BUG-670, BUG-671, BUG-672, BUG-673
+- 同组: BUG-668, BUG-669, BUG-670, BUG-671, BUG-673, BUG-674
 - primary: BUG-669
 
 ## 修好判据
 
-永久回归断言：`orphan listing includes the session that works in the run now`；相邻入口保持既有行为。
-- 永久回归: `tests/lib/host/session-trace-contract.spec.ts` :: `orphan listing includes the session that works in the run now`
+永久回归断言：`a torn trailing frame keeps the committed frames readable`；相邻入口保持既有行为。
+- 永久回归: `tests/lib/host/session-trace-contract.spec.ts` :: `a torn trailing frame keeps the committed frames readable`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "orphan listing includes the session that works in the run now" tests/lib/host/session-trace-contract.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a torn trailing frame keeps the committed frames readable" tests/lib/host/session-trace-contract.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-674`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-672`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
@@ -378,4 +382,4 @@ index 25fb6e70..a6c27971 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/lib/trace.ts:498`, `tests/lib/host/session-trace-contract.spec.ts`
+`packages/bizsim-pack/src/lib/session-log.ts:261`, `tests/lib/host/session-trace-contract.spec.ts`

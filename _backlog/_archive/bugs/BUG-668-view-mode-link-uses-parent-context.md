@@ -1,31 +1,35 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: session-trace-binding-and-publication
 family: session-trace-contract
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-session
+review_note: backlog:prove-red BUG-668-view-mode-link-uses-parent-context RED (x see tests/lib/host/session-trace-contract.spec.ts); GREEN (tests/lib/host/session-trace-contract.spec.ts)
 ---
 
-# BUG-672: a torn trailing frame keeps the committed frames readable
+# BUG-668: a read-only viewer mark is visible from every Cordis context in the process
 
 ## 症状
 
-scanFrames is called without allowTruncated on whole-file reads, so one incomplete trailing frame rejects the entire log ('bad zstd framing'): summarizeSessionLog/readSessionText/findSessionEvent all throw, while readHeadFrames (head path) tolerates the same tail. In publish, the resulting read error is converted into accept('receipt-only; session log unreadable'), which also skips accept()'s stale-state expect guard that every other accept call passes.
+The mark lives in hostViewSessionsByCtx, a WeakMap keyed by Context object identity (workspace.ts:349-359). enterSession/markHostViewSession run on the ctx.inject(['webServer'], child => registerCockpitRoutes(child)) child context (index.ts:353-355 -> cockpit/routes.ts:824 -> workspace.ts:602), while installSessionLink(ctx) and its listener hold the parent host context (index.ts:347). Cordis gives ctx.inject a distinct Context (verified: child === root is false, child.get still resolves services), so isHostViewSession(parentCtx, id) reads a different Set and returns false. The viewer's working-directory/change then auto-links the run.
 
-契约：packages/bizsim-pack/src/lib/session-log.ts:220 'const stop = (): ... | null => (allowTruncated && frames.length > 0 ? frames : null)' with allowTruncated=false and :261 'if (!frames) throw new Error(\'bad zstd framing\')'; consumed by packages/bizsim-pack/src/lib/publish.ts:137 'if (!found.ok) return accept(runDir, \'receipt-only; session log unreadable\', state)'
+契约：packages/bizsim-pack/src/host/workspace.ts:362 'Record a session as a read-only viewer in host memory so session-link never claims ownership.' read by packages/bizsim-pack/src/host/session-link.ts:95 'isHostViewSession(ctx, sessionId)'
 
-影响：A log that DSH reads and repairs is reported as 'session log unreadable: bad zstd framing' by `bsim check` and `bsim trace` (symptoms and timeline lost), and publish - the terminal status write - then publishes the run on any receipt row naming deliverables/FINAL.md with no reconciliation. Verified A/B: the same stale receipt (seq 999, no such present event) is refused when the log is whole and accepted (status accepted_working_view) when only the last frame is truncated, i.e. truncating the evidence file is what makes the forged/stale receipt pass.
+影响：A draft/unlinked case opened read-only in the cockpit is claimed by the viewer session: state.session_id becomes the blank viewer, the real Lead session that later works the case is refused ('run is already linked to <viewer>; refusing to bind'), and TRACE.md/the trace gate then evaluate the viewer's empty log (no assistant message, no turn/end, no lead tool face), leaving the case unpublishable. The same split also makes clearHostViewSession/retirePriorViewers' view bookkeeping inconsistent with the linker.
 
 ## 根因
 
-期望：Complete frames before a torn final frame stay readable (DSH's own scanner returns {frames, tornStart} and repairs the tail - vendor/dsh/packages/session/session-persistence-jsonl/src/zstd.ts:33-57, generation.ts tornTruncateTo), so trace/publish still see every committed event and a receipt must still reconcile with them.
+期望：A session marked at enterSession(mode:'view') is skipped by the session-link listener for the lifetime of the mark, so a read-only view never writes state.session_id (the repo test 'view-mode enterSession never links unlinked state.json' asserts exactly this).
 
-本卡在 2026-12-09 的 RE-03 探索（独立 session/trace 审计）中定位：触发与边界见 `packages/bizsim-pack/src/lib/session-log.ts:261`；修复需保持相邻入口（bind/view/reset、traceRun、findWorkspaceSessions、publish）的既有行为，反向补丁见下。
+本卡在 2026-12-09 的 RE-03 探索（独立 session/trace 审计）中定位：触发与边界见 `packages/bizsim-pack/src/host/workspace.ts:349`；修复需保持相邻入口（bind/view/reset、traceRun、findWorkspaceSessions、publish）的既有行为，反向补丁见下。
 
 ## 复现
 
 ```sh
-npx tsx /tmp/audit/exp9.mts. Built a closed run + receipt {seq:999, path:deliverables/FINAL.md}, log frames: session/wd(complete), presented seq 1 + turn/end(complete), session/title(torn). Observed 'whole: refused: ... does not reconcile with the session log ...' vs 'torn: PUBLISHED status=accepted_working_view'; both variants linked via attachSession (which uses the head path). npx tsx /tmp/audit/exp7.mts shows summarize/readSessionText throw 'bad zstd framing' on the same bytes where DSH's scanZstdFrames returns frames=2, tornStart=181.
+npx tsx /tmp/audit/exp5.mts (fixture: /tmp run with state.session_id null, viewer log header on disk; installSessionLink on ctx A, enterSession on a distinct ctx B as index.ts does). Observed: enterSession(view) -> {run: <case>} with session_id null, then after the persisted working-directory/change plus one later session event, state.session_id === 'session-viewer-0001' and no refusal is logged. The repo test passes only because it hands the same ctx object to both calls (tests/lib/host/host-session-link.spec.ts:396,399).
 ```
 
 ## 本该红的检查
@@ -36,19 +40,19 @@ npx tsx /tmp/audit/exp9.mts. Built a closed run + receipt {seq:999, path:deliver
 
 - 编组: cluster
 - 共同契约: 一个会话只能绑定它真实所在的 run；trace/receipt 只认已提交的绑定，且从不把未读日志当作通过。
-- 同组: BUG-668, BUG-669, BUG-670, BUG-671, BUG-673, BUG-674
+- 同组: BUG-669, BUG-670, BUG-671, BUG-672, BUG-673, BUG-674
 - primary: BUG-669
 
 ## 修好判据
 
-永久回归断言：`a torn trailing frame keeps the committed frames readable`；相邻入口保持既有行为。
-- 永久回归: `tests/lib/host/session-trace-contract.spec.ts` :: `a torn trailing frame keeps the committed frames readable`
+永久回归断言：`a read-only viewer mark is visible from every Cordis context in the process`；相邻入口保持既有行为。
+- 永久回归: `tests/lib/host/session-trace-contract.spec.ts` :: `a read-only viewer mark is visible from every Cordis context in the process`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a torn trailing frame keeps the committed frames readable" tests/lib/host/session-trace-contract.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a read-only viewer mark is visible from every Cordis context in the process" tests/lib/host/session-trace-contract.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-672`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-668`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
@@ -378,4 +382,4 @@ index 25fb6e70..a6c27971 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/lib/session-log.ts:261`, `tests/lib/host/session-trace-contract.spec.ts`
+`packages/bizsim-pack/src/host/workspace.ts:349`, `tests/lib/host/session-trace-contract.spec.ts`

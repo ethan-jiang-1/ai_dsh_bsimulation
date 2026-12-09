@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: session-trace-binding-and-publication
 family: session-trace-contract
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-session
+review_note: backlog:prove-red BUG-669 RED (x attachSession refuses a session whose last working directory is another run); GREEN (tests/lib/host/session-trace-contract.spec.ts)
 ---
 
 # BUG-669: attachSession refuses a session whose last working directory is another run

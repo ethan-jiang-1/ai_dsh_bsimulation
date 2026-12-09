@@ -1,31 +1,35 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: session-trace-binding-and-publication
 family: session-trace-contract
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-session
+review_note: backlog:prove-red BUG-674-orphan-listing-omits-current-session RED (x see tests/lib/host/session-trace-contract.spec.ts); GREEN (tests/lib/host/session-trace-contract.spec.ts)
 ---
 
-# BUG-671: an open final turn fails the trace gate instead of passing as completed
+# BUG-674: orphan listing includes the session that works in the run now
 
 ## 症状
 
-turnEnded and lastTurnOutcome are only assigned when a turn boundary event is visited, so they keep the values of the previous turn when the final turn never ended. Verified A/B: a Lead log ending in turn/start turn 2 with no closer reports lastTurnOutcome 'end' and checkTrace returns ok:true with zero errors; adding only the interrupted closer (which DSH writes on resume, not in the stored log) flips the same fixture to 'last turn ended as interrupted, not turn/end'.
+The head-only prefilter drops any session whose first 64 events end with a working-directory/change to a different run, without reading the rest of the log. Verified with a session whose head wd is case-a and whose final wd is case-b: findWorkspaceSessions(case-b) returns [] (the session that works in case-b is invisible), while findWorkspaceSessions(case-a) also returns [] (correctly excluded by the full summary). The session therefore appears in no workspace listing at all.
 
-契约：packages/bizsim-pack/src/lib/session-log.ts:716-717 'lastTurnOutcome = turn.outcome' / 'turnEnded = turn.completed' consumed by packages/bizsim-pack/src/lib/gates/trace.ts:111-113 'if (summary.lastTurnOutcome !== \'end\') errors.push(...)'
+契约：packages/bizsim-pack/src/lib/trace.ts:498 'if (headerKey !== runKey && typeof headWorking === \'string\' && canonicalPath(headWorking) !== runKey) continue' discards the candidate before summarizeSessionLog; advertised as the recovery by lib/gates/trace.ts:74 'bsim trace <run> --orphans lists candidates'
 
-影响：A Lead that crashed/was killed mid-turn (the exact case the vendor's interrupted marker exists for) passes the trace gate and gets a TRACE.md with 'turns/steps' and no warning, so an unfinished case can be closed, published and archived on false evidence. Child sessions inherit the same blind spot through ChildSessionRecord.turnEnded/lastTurnOutcome.
+影响：The trace gate tells the operator to find the session with `--orphans`; on a cold/unresumed session that listing prints 'no unlinked sessions in this workspace' although the only valid candidate is on disk, so the case cannot be linked through the documented path (and the same listing is what feeds `bsim session`).
 
 ## 根因
 
-期望：A log whose last turn is still open (turn/start with no turn/end) reports turnEnded=false / no completed last turn, so the gate fails and TRACE.md says the turn is incomplete. DSH 0.2.2 makes this state explicit: turn/end reason 'interrupted' exists for crash-orphaned turns and session-query synthesizes it on cold reads, i.e. the stored log does not contain it (vendor/dsh/packages/core/session/src/types.ts:221-227).
+期望：A session whose last committed working-directory/change is this run is listed as a candidate (the same rule the full-summary branch at :511-512 applies).
 
-本卡在 2026-12-09 的 RE-03 探索（独立 session/trace 审计）中定位：触发与边界见 `packages/bizsim-pack/src/lib/session-log.ts:717`；修复需保持相邻入口（bind/view/reset、traceRun、findWorkspaceSessions、publish）的既有行为，反向补丁见下。
+本卡在 2026-12-09 的 RE-03 探索（独立 session/trace 审计）中定位：触发与边界见 `packages/bizsim-pack/src/lib/trace.ts:498`；修复需保持相邻入口（bind/view/reset、traceRun、findWorkspaceSessions、publish）的既有行为，反向补丁见下。
 
 ## 复现
 
 ```sh
-npx tsx /tmp/audit/exp10.mts -> 'checkTrace ok = true' with 'errors = []' for a full quick_review fixture (lead + analyst/critic children, tools header, feedback file) whose lead log ends at 'turn/start turn 2, step/start'. Control npx tsx /tmp/audit/exp10b.mts (identical plus turn/end {kind:'interrupted'}) -> 'checkTrace ok = false', ['last turn ended as interrupted, not turn/end'].
+npx tsx /tmp/audit/exp12.mts (workspace with runs/case-a and runs/case-b; session log: session(cwd=ws), wd->case-a, 100 filler events, wd->case-b). Observed: 'orphans for runB (the run the session works in now): []' and 'orphans for runA (the run it left): []'.
 ```
 
 ## 本该红的检查
@@ -36,19 +40,19 @@ npx tsx /tmp/audit/exp10.mts -> 'checkTrace ok = true' with 'errors = []' for a 
 
 - 编组: cluster
 - 共同契约: 一个会话只能绑定它真实所在的 run；trace/receipt 只认已提交的绑定，且从不把未读日志当作通过。
-- 同组: BUG-668, BUG-669, BUG-670, BUG-672, BUG-673, BUG-674
+- 同组: BUG-668, BUG-669, BUG-670, BUG-671, BUG-672, BUG-673
 - primary: BUG-669
 
 ## 修好判据
 
-永久回归断言：`an open final turn fails the trace gate instead of passing as completed`；相邻入口保持既有行为。
-- 永久回归: `tests/lib/host/session-trace-contract.spec.ts` :: `an open final turn fails the trace gate instead of passing as completed`
+永久回归断言：`orphan listing includes the session that works in the run now`；相邻入口保持既有行为。
+- 永久回归: `tests/lib/host/session-trace-contract.spec.ts` :: `orphan listing includes the session that works in the run now`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "an open final turn fails the trace gate instead of passing as completed" tests/lib/host/session-trace-contract.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "orphan listing includes the session that works in the run now" tests/lib/host/session-trace-contract.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-671`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-674`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
@@ -378,4 +382,4 @@ index 25fb6e70..a6c27971 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/lib/session-log.ts:717`, `tests/lib/host/session-trace-contract.spec.ts`
+`packages/bizsim-pack/src/lib/trace.ts:498`, `tests/lib/host/session-trace-contract.spec.ts`
