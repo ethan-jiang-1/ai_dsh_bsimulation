@@ -43,7 +43,7 @@ Workspace (<project>/runs/case-*/)  ──►  state.json (bsim-only) + Markdown
 - **`engineering/`** — How the repo is developed, tested, and judged:
   - [dev-loop](engineering/dev-loop.md) — inner loop, gate tiers, intent carriers, closeout
   - [dev-environment](engineering/dev-environment.md) & [plugin-authoring](engineering/plugin-authoring.md) — isolated `DSH_HOME`, dev GUI, patch/preset rules
-  - [repo-hygiene](engineering/repo-hygiene.md) & [code-discipline](engineering/code-discipline.md) — tracked vs local rules, language & anti-bloat standards
+  - [repo-hygiene](engineering/repo-hygiene.md) & [code-discipline](engineering/code-discipline.md) — tracked vs local rules, the frozen root layout registry, language & anti-bloat standards
   - [testing](engineering/testing.md), [evaluation](engineering/evaluation.md), [surfaces](engineering/surfaces.md) — lanes/mutants, L0–L4 faces, `checks`/`probes`/`tools` contract
 - **`reference/`** — Lookup ledgers (not narrative reading):
   - [spec-trace](reference/spec-trace.md) — requirement → proof table (1:1 with `openspec/specs/`)

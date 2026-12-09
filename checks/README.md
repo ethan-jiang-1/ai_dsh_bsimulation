@@ -94,6 +94,15 @@ maintenance roots, their mapped groups, `tests/`, `tests/checks/`,
 `scripts/bsim/` and `src/client/`. A missing map or an empty child set fails; the red fixture lives
 in `tests/checks/gates/repo-gates.test.ts`.
 
+`root` keeps the repository root a closed set: it parses the
+`## Root layout registry` table in [repo-hygiene](../docs/engineering/repo-hygiene.md#root-layout-registry),
+compares it both ways with the top-level entries of `git ls-files`, rejects an
+untracked root entry that is neither registered nor ignored, and refuses a row
+whose `Decision` is not `human:<YYYY-MM-DD>`. A new top-level file or directory
+is a human decision, never an agent's placement; the gate records that decision
+but cannot prove who supplied it, so a green gate is never a human decision.
+Package-script paths and the retired notes layer are checked in the same gate.
+
 A ledger entry may carry a reviewed `ignore` (`lines`, `reason`, `remove`): a
 line V8 attributes to a dead `if` body in some runs and not others would
 otherwise flip the count at the boundary. It is not a budget — every other

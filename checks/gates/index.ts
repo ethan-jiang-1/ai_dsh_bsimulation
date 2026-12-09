@@ -22,7 +22,7 @@ import { checkPackInstall } from '../release/install.ts'
 import { checkProcess } from './process.ts'
 import { checkReadmeLimitations } from './readme-limitations.ts'
 import { checkRelease, distManualProblems, releaseViolations } from './release.ts'
-import { checkRoot } from './root.ts'
+import { checkRoot, parseRootLayout } from './root.ts'
 import { checkStaticShapes } from './static-shapes.ts'
 import { checkSurface } from './surface.ts'
 import { checkSurfaceSource } from './surface-source.ts'
@@ -40,6 +40,7 @@ import { checkExportJsdoc } from './verify-export-jsdoc.ts'
 export {
   repoRoot,
   checkRoot,
+  parseRootLayout,
   checkTerms,
   checkVendor,
   checkPack,

@@ -116,6 +116,14 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 - **Detector:** `pnpm verify` (`language-discipline`, `verify-no-unknown-casts`, `verify-plugin-entry-exports`, `verify-client-domain-graph`, `complexity`, `static-shapes`), `pnpm lint`, `pnpm dup`, and `tools/dev/hooks/pre-commit`.
 - **Anti-pattern:** opening new `.mjs` outside the closed registry, `as unknown` growth, entry export leaks, cross-sibling client imports, `**/lib/**` lint ignore globs, or skipping runtime boundary validation.
 
+## 16. The tracked root is a closed set
+
+- **Invariant:** every tracked top-level entry is registered with a human decision in the [root layout registry](docs/engineering/repo-hygiene.md#root-layout-registry); a new root file or directory is a human decision, never an agent's placement.
+- **Owner:** [repo-hygiene](docs/engineering/repo-hygiene.md).
+- **Detector:** `pnpm verify` (`root`); negatives in `tests/checks/gates/repo-gates.test.ts`.
+- **Limit:** the gate verifies a recorded `human:<date>` decision, not who supplied it; an agent must stop and ask, and a green gate is never a human decision.
+- **Anti-pattern:** a scratch directory or notes file at the root, a "temporary" root entry, or a registry row an agent dated without a human answer.
+
 ## See also
 
 - Where each kind of fact lives: [docs/README](docs/README.md) · Policies: [openspec/policies](openspec/policies/) · Done criteria: [evaluation](docs/engineering/evaluation.md)

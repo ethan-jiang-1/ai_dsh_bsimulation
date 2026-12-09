@@ -120,6 +120,57 @@ the pre-commit hook, and pre-push runs the full `pnpm verify` + `pnpm test` +
 `pnpm test:mutants`, so
 the feedback arrives before the remote — not in a later cleanup pass.
 
+## Root layout registry
+
+The tracked root is a **closed set**. `pnpm verify` runs the `root` gate
+(`checks/gates/root.ts`), which parses the table below as the single source of
+truth: a tracked top-level entry without a row is red, a row git no longer
+tracks is red, an untracked entry at the root that is neither registered nor
+ignored is red, and every row must carry `human:<YYYY-MM-DD>` as its decision.
+
+A new top-level entry is a **human decision**, not a file placement. The root is
+every reader's first screen and every agent's working map, and a directory added
+for one task becomes permanent furniture; a "temporary" root entry is not
+temporary. If a task seems to need one, stop and ask the user. Only after a
+human agrees, add the row with the date of that decision — an agent must never
+write that date on its own. Local-only material stays local and ignored; it
+never earns a row.
+
+| Entry | Role | Decision |
+|---|---|---|
+| `.editorconfig` | editor defaults | `human:2026-12-09` |
+| `.gitattributes` | line endings and binary rules | `human:2026-12-09` |
+| `.github/` | CI workflows | `human:2026-12-09` |
+| `.gitignore` | tracked / local boundary | `human:2026-12-09` |
+| `.gitmodules` | vendor submodule pin | `human:2026-12-09` |
+| `.jscpd.json` | clone detection config | `human:2026-12-09` |
+| `.mailmap` | commit author map | `human:2026-12-09` |
+| `.npmrc` | package manager settings | `human:2026-12-09` |
+| `.oxlintrc.json` | lint config | `human:2026-12-09` |
+| `.oxlintrc.staged.json` | staged-lint config | `human:2026-12-09` |
+| `.rgignore` | archive search exclusions | `human:2026-12-09` |
+| `AGENTS.md` | agent entry chain | `human:2026-12-09` |
+| `CHARTER.md` | invariant index | `human:2026-12-09` |
+| `CONTEXT-MAP.md` | fact-location map | `human:2026-12-09` |
+| `README.md` | product front page | `human:2026-12-09` |
+| `_backlog/` | intent ledger | `human:2026-12-09` |
+| `_dist/` | tracked handoff (install manual) | `human:2026-12-09` |
+| `checks/` | judge surface (gates) | `human:2026-12-09` |
+| `docs/` | derived guides | `human:2026-12-09` |
+| `openspec/` | contract authority | `human:2026-12-09` |
+| `package.json` | root scripts and dependencies | `human:2026-12-09` |
+| `packages/` | pack source, the only publish unit | `human:2026-12-09` |
+| `pnpm-lock.yaml` | dependency lock | `human:2026-12-09` |
+| `pnpm-workspace.yaml` | workspace graph | `human:2026-12-09` |
+| `probes/` | show surface (observations) | `human:2026-12-09` |
+| `snapshots/` | frozen observations | `human:2026-12-09` |
+| `tests/` | oracle suites | `human:2026-12-09` |
+| `tools/` | operate surface | `human:2026-12-09` |
+| `tsconfig.json` | root TypeScript config | `human:2026-12-09` |
+| `tsconfig.scripts.json` | scripts TypeScript config | `human:2026-12-09` |
+| `vendor/` | pinned host submodule | `human:2026-12-09` |
+| `vitest.config.ts` | test runner config | `human:2026-12-09` |
+
 ## Runtime slot registry
 
 `runtime/` is 100% gitignored (no tracked placeholders or rules live inside it).

@@ -18,8 +18,8 @@ DSH-native BizSim plugin: a BP goes in; a governed what-if simulation, expert pa
 
 ## Layout & workflow
 
-`vendor/dsh/` pinned submodule · `packages/bizsim-pack/` only publish unit (presets/skills/scaffold/bsim/client) · `_dist/` tarball + tracked `安装手册.md` · `tools/` (operate) · `checks/` (judge) · `probes/` (show) · `tests/` · `snapshots/` · `docs/` · `_backlog/` (intent) · `openspec/` (contract) · `runtime/` (gitignored dev home and run set; the repo root is not a workspace).
-No `notes/`, `_backlog/plans/`, or parallel `docs/` decision ledger. `openspec/` is the single four-quadrant authority (`specs/` What, `rejected/` Rejected routes, `triggers.md` Deferred, `policies/` cross-cutting); single-change reasoning lives in `openspec/changes/<id>/design.md`, and surfaces are declared in [surfaces](docs/engineering/surfaces.md).
+`vendor/dsh/` pinned submodule · `packages/bizsim-pack/` only publish unit (presets/skills/scaffold/bsim/client) · `_dist/` tarball + tracked `安装手册.md` · `tools/` (operate) · `checks/` (judge) · `probes/` (show) · `tests/` · `snapshots/` · `docs/` · `_backlog/` (intent) · `openspec/` (contract) · `runtime/` (gitignored dev home; the repo root is not a workspace).
+The tracked root is frozen: a new top-level entry needs a human decision ([registry](docs/engineering/repo-hygiene.md)). No `notes/`, `_backlog/plans/`, or parallel `docs/` decision ledger. `openspec/` is the single four-quadrant authority (`specs/`, `rejected/`, `triggers.md`, `policies/`); single-change reasoning lives in `openspec/changes/<id>/design.md`, and surfaces are declared in [surfaces](docs/engineering/surfaces.md).
 
 ```text
 研究 → 定性/ready (`待落地`) → 落地 (system change + evidence) → 审查/验收 → 归档
@@ -37,13 +37,13 @@ bash tools/dev/run-silent.sh <label> <cmd...>   # 1-line pass; tail<=40 stderr +
 pnpm probe:eval -- --self-check / probe:escape-rate / probe:surface-audit / probe:trajectory / probe:dev-incident
 pnpm backlog:status / backlog:new / backlog:move / openspec:rejected / openspec:new / openspec:archive
 pnpm dev:gui / tools/dev/gui.sh --dsh-bin dsh / export-dist / handoff / bsim --help
-pnpm runtime:status / runtime:clean -- --apply   # inventory/prune runtime/ per docs/engineering/repo-hygiene.md slots
+pnpm runtime:status / runtime:clean -- --apply   # inventory/prune runtime/ per repo-hygiene slots
 ```
 
 ## Rules
 
 - **Vendor is strictly read-only (iron law).** Never edit, patch, fork, cherry-pick, stage gitlink drift, or leave dirty/untracked files in `vendor/dsh/` (record host gaps in `_backlog/issues/`). Any adjustment to `vendor/dsh/` (including version/commit bumps) is permitted **only** upon an explicit, deterministic human instruction, and **only** via clean upstream sync (enforced by `checks/gates/vendor.ts` + pre-commit hook).
-- **DSH-first & native launch order.** Use preset/bundle/session/tools/client slots (`vendor/dsh` owns install/profile/launch: profile → install → launch, wrapped by `tools/dev/gui.sh`); see [distribution/contract](docs/distribution/contract.md).
+- **DSH-first & native launch order.** Use preset/bundle/session/tools/client slots (`vendor/dsh` owns the install/profile/launch order, wrapped by `tools/dev/gui.sh`); see [distribution/contract](docs/distribution/contract.md).
 - **Isolated dev home.** Run with `source tools/dev/env.sh` (`DSH_HOME=runtime/harness-home`). Never write `~/.dsh`, run global `dsh plugin` installs, or bind port `3080` without explicit user authorization ([dev-environment](docs/engineering/dev-environment.md)).
 - **Portable by default.** Track only fresh-clone build/test/review needs; keep `runtime/`, a workspace's `runs/`, `.dsh/`, `.agents/`, `.pi/`, logs, and evidence local; never hardcode one OS/shell/Chrome path ([repo-hygiene](docs/engineering/repo-hygiene.md)).
 - **One handoff, version, and tag.** Only `_dist/安装手册.md` tracked in `_dist/`. `packages/bizsim-pack/package.json` owns version (root mirrors it; release tag omits `v`; `--at-head` required at release). See [release](docs/distribution/release.md).

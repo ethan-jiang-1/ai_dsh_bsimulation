@@ -1,5 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
@@ -17,6 +18,7 @@ import {
   distManualProblems,
   hygieneViolations,
   localMarkdownLinks,
+  parseRootLayout,
   parseRuntimeSlots,
   releaseViolations,
   runtimeSlotViolations,
@@ -55,6 +57,146 @@ test('root gate catches a package.json script that names a vanished file', () =>
     },
   }))
   assert.deepEqual(checkRoot(root).errors.filter(error => error.startsWith('package.json script')), [])
+})
+
+type RootLayoutRow = readonly [entry: string, role: string, decision?: string]
+
+/** The registered root of the gate fixture; every staged top-level entry has a row. */
+const LAYOUT_ROWS: readonly RootLayoutRow[] = [
+  ['AGENTS.md', 'agent entry chain'],
+  ['README.md', 'product front page'],
+  ['CONTEXT-MAP.md', 'fact-location map'],
+  ['package.json', 'root scripts'],
+  ['pnpm-workspace.yaml', 'workspace graph'],
+  ['tsconfig.json', 'TypeScript config'],
+  ['vitest.config.ts', 'test runner config'],
+  ['.gitignore', 'tracked / local boundary'],
+  ['tools/', 'operate surface'],
+  ['checks/', 'judge surface'],
+  ['docs/', 'derived guides'],
+]
+
+function rootLayoutDoc(rows: readonly RootLayoutRow[]): string {
+  return [
+    '# Repo hygiene',
+    '',
+    '## Root layout registry',
+    '',
+    '| Entry | Role | Decision |',
+    '|---|---|---|',
+    ...rows.map(([entry, role, decision]) => `| \`${entry}\` | ${role} | \`${decision ?? 'human:2026-12-09'}\` |`),
+    '',
+  ].join('\n')
+}
+
+/** Process env without hook `GIT_*` overrides, so a fixture git call cannot hit the real index. */
+function fixtureEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env }
+  delete env.GIT_DIR
+  delete env.GIT_WORK_TREE
+  delete env.GIT_INDEX_FILE
+  delete env.GIT_COMMON_DIR
+  delete env.GIT_OBJECT_DIRECTORY
+  delete env.GIT_ALTERNATE_OBJECT_DIRECTORIES
+  delete env.GIT_PREFIX
+  return env
+}
+
+/** Run git in a temp repo under the scrubbed environment. */
+function gitIn(root: string, args: readonly string[]): void {
+  execFileSync('git', [...args], { cwd: root, stdio: 'ignore', env: fixtureEnv() })
+}
+
+/** A temp repo whose staged root is exactly the registered set. */
+function layoutRoot(): string {
+  const root = tempDir()
+  write(root, 'AGENTS.md', '# agents\n')
+  write(root, 'README.md', '# readme\n')
+  write(root, 'CONTEXT-MAP.md', '# map\n')
+  write(root, 'package.json', JSON.stringify({ scripts: {} }))
+  write(root, 'pnpm-workspace.yaml', 'packages: []\n')
+  write(root, 'tsconfig.json', '{}\n')
+  write(root, 'vitest.config.ts', '// runner\n')
+  write(root, '.gitignore', 'runtime/\n')
+  write(root, 'tools/dev/env.sh', '#!/usr/bin/env bash\n')
+  write(root, 'checks/verify/verify.ts', '// verify\n')
+  write(root, 'docs/engineering/repo-hygiene.md', rootLayoutDoc(LAYOUT_ROWS))
+  gitIn(root, ['init', '-q'])
+  gitIn(root, ['add', '-A'])
+  return root
+}
+
+test('root gate freezes the tracked top level behind a human decision', () => {
+  const root = layoutRoot()
+  assert.deepEqual(checkRoot(root).errors, [])
+
+  // A staged root entry that no row names is red: the root is not a scratch pad.
+  write(root, 'weird.md', '# weird\n')
+  gitIn(root, ['add', 'weird.md'])
+  expectError(checkRoot(root), /unregistered root entry weird\.md: .*ask a human/, 'unregistered root entry')
+
+  // A row is not enough: the decision must be a human authorization date.
+  write(root, 'docs/engineering/repo-hygiene.md', rootLayoutDoc([...LAYOUT_ROWS, ['weird.md', 'scratch', 'agent:2026-12-09']]))
+  expectError(checkRoot(root), /weird\.md needs Decision human:<YYYY-MM-DD>/, 'decision is not human')
+
+  write(root, 'docs/engineering/repo-hygiene.md', rootLayoutDoc([...LAYOUT_ROWS, ['weird.md', 'scratch']]))
+  assert.deepEqual(checkRoot(root).errors, [])
+
+  // A stray untracked directory is red until it is registered or ignored as local.
+  write(root, 'scratch/note.md', '# scratch\n')
+  expectError(checkRoot(root), /untracked root entry scratch: /, 'untracked root entry')
+  write(root, '.gitignore', 'runtime/\nscratch/\n')
+  assert.deepEqual(checkRoot(root).errors, [])
+})
+
+test('root gate rejects a stale registry row and a wrong kind marker', () => {
+  const root = layoutRoot()
+  const registry = 'docs/engineering/repo-hygiene.md'
+
+  write(root, registry, rootLayoutDoc([...LAYOUT_ROWS, ['ghost/', 'invented directory']]))
+  expectError(checkRoot(root), /root layout registry names ghost\/, which git does not track/, 'stale row')
+
+  const wrongKind = LAYOUT_ROWS.map(([entry, role]): readonly [string, string] => entry === 'tools/' ? ['tools', role] : [entry, role])
+  write(root, registry, rootLayoutDoc(wrongKind))
+  expectError(checkRoot(root), /root layout entry tools is a directory; write it with a trailing slash/, 'wrong kind')
+})
+
+test('root gate fails closed when the root layout registry is missing or empty', () => {
+  const root = layoutRoot()
+  const registry = 'docs/engineering/repo-hygiene.md'
+
+  fs.rmSync(path.join(root, registry))
+  expectError(checkRoot(root), /missing docs\/engineering\/repo-hygiene\.md \(the root layout registry\)/, 'missing registry')
+
+  write(root, registry, '# Repo hygiene\n')
+  expectError(checkRoot(root), /missing the "## Root layout registry" section/, 'missing section')
+  write(root, registry, '## Root layout registry\n\nno table here\n')
+  expectError(checkRoot(root), /root layout registry has no table/, 'empty table')
+  write(root, registry, rootLayoutDoc([]))
+  expectError(checkRoot(root), /root layout registry has no rows/, 'empty registry')
+})
+
+test('root layout registry rejects malformed rows, duplicates, and placeholders', () => {
+  const registry = (rows: readonly string[]): string => [
+    '# Repo hygiene',
+    '',
+    '## Root layout registry',
+    '',
+    '| Entry | Role | Decision |',
+    '|---|---|---|',
+    ...rows,
+    '',
+  ].join('\n')
+  const errorsOf = (text: string): string => parseRootLayout(text).errors.join('\n')
+
+  assert.match(errorsOf(registry(['| `a/` | role | `human:2026-12-09` |', '| `a/` | role | `human:2026-12-09` |'])), /repeats a\//)
+  assert.match(errorsOf(registry(['| `bad name` | role | `human:2026-12-09` |'])), /invalid entry/)
+  assert.match(errorsOf(registry(['| `a/` | role |'])), /has 2 column\(s\), expected 3/)
+  assert.match(errorsOf(registry(['| `a/` | | `human:2026-12-09` |'])), /a\/ needs a real Role/)
+  assert.match(errorsOf(registry(['| `a/` | role | `TBD` |'])), /a\/ needs Decision human:/)
+  assert.match(errorsOf(registry(['| `a/` | role | `human:2026-13-45` |'])), /a\/ needs Decision human:/)
+  assert.match(errorsOf('## Root layout registry\n\n| A | B | C |\n|---|---|---|\n'), /header must be/)
+  assert.match(parseRootLayout('# nothing\n').errors.join('\n'), /missing the "## Root layout registry" section/)
 })
 
 test('docs-links ignores expected output and every dependency tree, at any depth', () => {
