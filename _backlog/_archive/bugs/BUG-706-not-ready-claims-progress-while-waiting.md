@@ -1,20 +1,24 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: brief-and-cases-state-honesty
 family: brief-state-honesty
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-client-ts
+review_note: backlog:prove-red BUG-706-not-ready-claims-progress-while-waiting RED (x see the named regression); GREEN (tests/contracts/cockpit-state-honesty.spec.ts)
 ---
 
-# BUG-704: a blocked case shows the block reason and offers no decision options
+# BUG-706: a not-ready run waiting on a human says so instead of claiming progress
 
 ## 症状
 
-a blocked case shows the block reason and offers no decision options
+a not-ready run waiting on a human says so instead of claiming progress
 
 ## 根因
 
-见 `packages/bizsim-pack/src/client/decision/brief.tsx`：投影里的状态（blocked / legacy / 等待人工）齐全，但渲染层把它们与“可继续推进”混为一谈，于是隐藏了阻塞原因、仍给出无效拍板项，或把等待说成推进中。
+见 `packages/bizsim-pack/src/client/decision/brief-not-ready.tsx`：投影里的状态（blocked / legacy / 等待人工）齐全，但渲染层把它们与“可继续推进”混为一谈，于是隐藏了阻塞原因、仍给出无效拍板项，或把等待说成推进中。
 
 ## 复现
 
@@ -28,19 +32,19 @@ a blocked case shows the block reason and offers no decision options
 
 - 编组: cluster
 - 共同契约: 投影里的终态与等待态必须在 UI 上如实呈现，并且不再提供无效的拍板项。
-- 同组: BUG-705, BUG-706, BUG-707, BUG-708
+- 同组: BUG-704, BUG-705, BUG-707, BUG-708
 - primary: BUG-704
 
 ## 修好判据
 
-永久回归断言：a blocked case shows the block reason and offers no decision options
-- 永久回归: `tests/contracts/cockpit-state-honesty.spec.ts` :: `a blocked case shows the block reason and offers no decision options`
+永久回归断言：a not-ready run waiting on a human says so instead of claiming progress
+- 永久回归: `tests/contracts/cockpit-state-honesty.spec.ts` :: `a not-ready run waiting on a human says so instead of claiming progress`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a blocked case shows the block reason and offers no decision options" tests/contracts/cockpit-state-honesty.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a not-ready run waiting on a human says so instead of claiming progress" tests/contracts/cockpit-state-honesty.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-704`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-706`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/dictionaries-en.ts a/packages/bizsim-pack/src/client/contract/dictionaries-en.ts
@@ -181,4 +185,4 @@ index 35946ebf..18a387c6 100644
 ```
 ## 修复关联
 
-`packages/bizsim-pack/src/client/decision/brief.tsx`
+`packages/bizsim-pack/src/client/decision/brief-not-ready.tsx`

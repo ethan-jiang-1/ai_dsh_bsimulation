@@ -1,16 +1,20 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: brief-and-cases-state-honesty
 family: brief-state-honesty
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-client-ts
+review_note: backlog:prove-red BUG-704 RED (x a blocked case shows the block reason and offers no decision options); GREEN (tests/contracts/cockpit-state-honesty.spec.ts)
 ---
 
-# BUG-705: a legacy case is labelled and offers no new decision
+# BUG-704: a blocked case shows the block reason and offers no decision options
 
 ## 症状
 
-a legacy case is labelled and offers no new decision
+a blocked case shows the block reason and offers no decision options
 
 ## 根因
 
@@ -28,19 +32,19 @@ a legacy case is labelled and offers no new decision
 
 - 编组: cluster
 - 共同契约: 投影里的终态与等待态必须在 UI 上如实呈现，并且不再提供无效的拍板项。
-- 同组: BUG-704, BUG-706, BUG-707, BUG-708
+- 同组: BUG-705, BUG-706, BUG-707, BUG-708
 - primary: BUG-704
 
 ## 修好判据
 
-永久回归断言：a legacy case is labelled and offers no new decision
-- 永久回归: `tests/contracts/cockpit-state-honesty.spec.ts` :: `a legacy case is labelled and offers no new decision`
+永久回归断言：a blocked case shows the block reason and offers no decision options
+- 永久回归: `tests/contracts/cockpit-state-honesty.spec.ts` :: `a blocked case shows the block reason and offers no decision options`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a legacy case is labelled and offers no new decision" tests/contracts/cockpit-state-honesty.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a blocked case shows the block reason and offers no decision options" tests/contracts/cockpit-state-honesty.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-705`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-704`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/dictionaries-en.ts a/packages/bizsim-pack/src/client/contract/dictionaries-en.ts

@@ -1,24 +1,28 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: brief-and-cases-state-honesty
 family: brief-state-honesty
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-client-ts
+review_note: backlog:prove-red BUG-705-legacy-brief-offers-a-new-decision RED (x see the named regression); GREEN (tests/contracts/cockpit-state-honesty.spec.ts)
 ---
 
-# BUG-708: a closed case with an unreadable decisions ledger is attributed, not shown healthy
+# BUG-705: a legacy case is labelled and offers no new decision
 
 ## 症状
 
-a closed case with an unreadable decisions ledger is attributed, not shown healthy
+a legacy case is labelled and offers no new decision
 
 ## 根因
 
-见 `packages/bizsim-pack/src/cockpit/cases.ts`：投影里的状态（blocked / legacy / 等待人工）齐全，但渲染层把它们与“可继续推进”混为一谈，于是隐藏了阻塞原因、仍给出无效拍板项，或把等待说成推进中。
+见 `packages/bizsim-pack/src/client/decision/brief.tsx`：投影里的状态（blocked / legacy / 等待人工）齐全，但渲染层把它们与“可继续推进”混为一谈，于是隐藏了阻塞原因、仍给出无效拍板项，或把等待说成推进中。
 
 ## 复现
 
-真实入口是 Cases / Brief / Process；永久回归见 `tests/lib/cockpit/cases-ledger-attribution.spec.ts`。
+真实入口是 Cases / Brief / Process；永久回归见 `tests/contracts/cockpit-state-honesty.spec.ts`。
 
 ## 本该红的检查
 
@@ -28,19 +32,19 @@ a closed case with an unreadable decisions ledger is attributed, not shown healt
 
 - 编组: cluster
 - 共同契约: 投影里的终态与等待态必须在 UI 上如实呈现，并且不再提供无效的拍板项。
-- 同组: BUG-704, BUG-705, BUG-706, BUG-707
+- 同组: BUG-704, BUG-706, BUG-707, BUG-708
 - primary: BUG-704
 
 ## 修好判据
 
-永久回归断言：a closed case with an unreadable decisions ledger is attributed, not shown healthy
-- 永久回归: `tests/lib/cockpit/cases-ledger-attribution.spec.ts` :: `a closed case with an unreadable decisions ledger is attributed, not shown healthy`
+永久回归断言：a legacy case is labelled and offers no new decision
+- 永久回归: `tests/contracts/cockpit-state-honesty.spec.ts` :: `a legacy case is labelled and offers no new decision`
 
 ## 红绿证据
 
-- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a closed case with an unreadable decisions ledger is attributed, not shown healthy" tests/lib/cockpit/cases-ledger-attribution.spec.ts` 失败
+- 先红: 反向补丁下 `pnpm exec vitest run --config vitest.config.ts -t "a legacy case is labelled and offers no new decision" tests/contracts/cockpit-state-honesty.spec.ts` 失败
 - 后绿: 同一命令在当前树通过
-- 变异: `pnpm backlog:prove-red BUG-708`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-705`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/dictionaries-en.ts a/packages/bizsim-pack/src/client/contract/dictionaries-en.ts
@@ -181,4 +185,4 @@ index 35946ebf..18a387c6 100644
 ```
 ## 修复关联
 
-`packages/bizsim-pack/src/cockpit/cases.ts`
+`packages/bizsim-pack/src/client/decision/brief.tsx`

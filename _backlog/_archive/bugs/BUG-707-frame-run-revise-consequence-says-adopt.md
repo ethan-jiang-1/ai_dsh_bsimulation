@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: brief-and-cases-state-honesty
 family: brief-state-honesty
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:audit-client-ts
+review_note: backlog:prove-red BUG-707-frame-run-revise-consequence-says-adopt RED (x see the named regression); GREEN (tests/contracts/cockpit-state-honesty.spec.ts)
 ---
 
 # BUG-707: the frame_run revise option describes its own checkpoint
