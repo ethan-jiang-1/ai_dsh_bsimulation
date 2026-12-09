@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P2
 fix: lead-reading-surface
 family: none
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:bug710-reviewer
+review_note: backlog:prove-red BUG-710 RED then GREEN (final reverse patch over 909b624c, cfaedd71, 2093eb76). Independent read-only review (subagent bug710-reviewer): pass-with-fixes, no CRITICAL; M1 (template taught H2 options while H1 review_route is pending) and M2 (cause wording: the persona's general read rule existed and was ignored 59 times; the fix is a more specific restatement) fixed before archive; minors m1-m10 addressed. Mechanical checks on the settled tree: pnpm verify, pnpm test (282 files / 2665 cases), test:coverage + posttest, test:mutants baseline, typecheck, lint. Carrier proof only — whether a model obeys the boundary is uncollected (live n>=3); residue parked as T-034..T-036.
 ---
 
 # BUG-710: Lead 靠 grep/sed 读自家 CLI 源码来学 DECISION.json 字段
