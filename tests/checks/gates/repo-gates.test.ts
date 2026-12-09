@@ -11,6 +11,7 @@ import {
   checkHygiene,
   checkHostBoundary,
   checkPack,
+  checkPackInstall,
   checkProcess,
   checkRoot,
   checkVendor,
@@ -1045,4 +1046,11 @@ test('hygiene gate catches a run set created at the repository root', () => {
   fs.mkdirSync(path.join(root, 'runs'))
   fs.writeFileSync(path.join(root, 'runs', '_run-settings.json'), '{}\n')
   expectError(checkHygiene(root), /repository root contains runs\//)
+})
+
+test('pack-install gate fails closed when its smoke entry is missing', () => {
+  const root = tempRoot()
+  const result = checkPackInstall(root)
+  assert.equal(result.ok, false, 'a missing install-smoke producer must not read as a pass')
+  assert.match(result.errors.join('\n'), /profile\/standalone smoke failed/)
 })

@@ -111,7 +111,7 @@
     },
     "tests/checks/gates/baseline-guard.test.ts": {
       "lane": "checks",
-      "tests": 8
+      "tests": 9
     },
     "tests/checks/gates/complexity.test.ts": {
       "lane": "checks",
@@ -133,6 +133,10 @@
       "lane": "checks",
       "tests": 13
     },
+    "tests/checks/gates/gate-red-proofs.test.ts": {
+      "lane": "checks",
+      "tests": 9
+    },
     "tests/checks/gates/language-discipline.test.ts": {
       "lane": "checks",
       "tests": 3
@@ -140,6 +144,10 @@
     "tests/checks/gates/lint-and-dup.test.ts": {
       "lane": "checks",
       "tests": 3
+    },
+    "tests/checks/gates/lint-ruleset.test.ts": {
+      "lane": "checks",
+      "tests": 4
     },
     "tests/checks/gates/lint.test.ts": {
       "lane": "checks",
@@ -159,7 +167,7 @@
     },
     "tests/checks/gates/repo-gates.test.ts": {
       "lane": "checks",
-      "tests": 58
+      "tests": 59
     },
     "tests/checks/gates/research-shape.test.ts": {
       "lane": "checks",
@@ -171,7 +179,7 @@
     },
     "tests/checks/gates/static-shapes.test.ts": {
       "lane": "checks",
-      "tests": 11
+      "tests": 13
     },
     "tests/checks/gates/surface-source.test.ts": {
       "lane": "checks",

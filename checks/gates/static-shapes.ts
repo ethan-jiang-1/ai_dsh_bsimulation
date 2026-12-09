@@ -86,11 +86,22 @@ function runTscProject(root: string, tsc: string, projectArgs: readonly string[]
   return collectTscErrors(result, prefix)
 }
 
+/**
+ * Inline escape hatches this repo does not allow. A waiver belongs in a ledger
+ * (`coverage-baseline.json` `ignore`, `complexity-budget.json`, the closed-set
+ * baselines), where it is reviewable as data — never as a comment that silences
+ * a rule the author does not have to name.
+ */
 const FORBIDDEN_SUPPRESSION = new RegExp(
   [
     String.raw`\/\/\s*@ts-(?:ignore|expect-error|nocheck)\b`,
     String.raw`\/\*\s*eslint-disable\b`,
     String.raw`\/\/\s*eslint-disable(?:-next-line|-line)?\b`,
+    String.raw`\/\*\s*oxlint-disable\b`,
+    String.raw`\/\/\s*oxlint-disable(?:-next-line|-line)?\b`,
+    String.raw`\/\*\s*v8\s+ignore\b`,
+    String.raw`\/\/\s*v8\s+ignore\b`,
+    String.raw`(?:\/\/|\/\*)\s*jscpd:ignore-(?:start|stop)\b`,
   ].join('|'),
 )
 
@@ -102,7 +113,10 @@ function findSuppressionErrors(root: string, files: readonly string[]): string[]
     const lines = fs.readFileSync(abs, 'utf8').split('\n')
     for (let i = 0; i < lines.length; i += 1) {
       if (FORBIDDEN_SUPPRESSION.test(lines[i] ?? '')) {
-        errors.push(`static-shapes: forbidden type/lint suppression at ${rel}:${i + 1}`)
+        errors.push(
+          `static-shapes: forbidden type/lint suppression at ${rel}:${i + 1}`
+          + ' (a waiver belongs in a ledger entry with a reason, not an inline directive)',
+        )
       }
     }
   }

@@ -11,6 +11,7 @@ import {
   checkBaselineGuard,
   staticBaselineProblems,
 } from '../../../checks/quality/baseline-guard.ts'
+import { GATE_LIST } from '../../../checks/gates/index.ts'
 import { ROOT } from '../../helpers/paths.ts'
 
 interface CoverageFileRule {
@@ -376,4 +377,76 @@ test('baselineRelaxationProblems tracks 3-layer client move continuity and rejec
   assert.match(errs, /cases\.mjs -> .*contract\/cases\.ts\): maxUncovered raised 6 -> 7/)
   assert.match(errs, /surfaces\/cases\.mjs -> .*cases\/cases\.tsx\): maxUncovered raised 17 -> 18/)
   assert.match(errs, /surfaces\/actions\.mjs -> .*contract\/actions\.ts\): maxUncovered raised 30 -> 31/)
+})
+
+test('the registered baseline-guard gate fails a relaxed baseline without an explicit --base', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-entry-'))
+  const savedEnv = {
+    base: process.env.BSIM_BASELINE_BASE,
+    pr: process.env.GITHUB_BASE_REF,
+    relax: process.env.BSIM_ALLOW_BASELINE_RELAX,
+  }
+  delete process.env.BSIM_BASELINE_BASE
+  delete process.env.GITHUB_BASE_REF
+  delete process.env.BSIM_ALLOW_BASELINE_RELAX
+  try {
+    const git = (args: readonly string[]): string =>
+      execFileSync('git', args, { cwd: tmp, encoding: 'utf8', stdio: 'pipe' })
+    git(['init'])
+    git(['config', 'user.email', 'test@example.com'])
+    git(['config', 'user.name', 'Test'])
+
+    const base = sampleBaselines()
+    for (const [key, rel] of Object.entries(BASELINE_PATHS) as Array<[keyof SampleBaselines, string]>) {
+      const abs = path.join(tmp, rel)
+      fs.mkdirSync(path.dirname(abs), { recursive: true })
+      fs.writeFileSync(abs, `${JSON.stringify(base[key], null, 2)}\n`, 'utf8')
+    }
+    git(['add', '-A'])
+    git(['commit', '-m', 'base'])
+
+    const relaxed = structuredClone(base.coverage)
+    const relaxedFile = relaxed.files['packages/bizsim-pack/src/lib/a.mjs']
+    assert.ok(relaxedFile)
+    relaxedFile.maxUncovered = 44
+    fs.writeFileSync(path.join(tmp, BASELINE_PATHS.coverage), `${JSON.stringify(relaxed, null, 2)}\n`, 'utf8')
+
+    const entry = GATE_LIST.find(([name]) => name === 'baseline-guard')
+    assert.ok(entry, 'baseline-guard must stay registered in GATE_LIST')
+
+    // The registered shape: the registry calls the gate with no options at all.
+    const red = entry[1](tmp)
+    assert.equal(red.ok, false, 'the registered gate must compare the working tree against the committed baseline')
+    assert.match(red.errors.join('\n'), /maxUncovered raised 4 -> 44/)
+
+    // A recorded reason still downgrades to a warning (CI --strict-warnings keeps it red).
+    process.env.BSIM_ALLOW_BASELINE_RELAX = 'approved by the baseline owner'
+    const waived = entry[1](tmp)
+    assert.equal(waived.ok, true, waived.errors.join('; '))
+    assert.match((waived.warnings ?? []).join('\n'), /acknowledged \(approved by the baseline owner\)/)
+    delete process.env.BSIM_ALLOW_BASELINE_RELAX
+
+    // Without git the comparison cannot run; that must be a named warning, never a silent pass.
+    const noGit = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-nogit-'))
+    try {
+      for (const [key, rel] of Object.entries(BASELINE_PATHS) as Array<[keyof SampleBaselines, string]>) {
+        const abs = path.join(noGit, rel)
+        fs.mkdirSync(path.dirname(abs), { recursive: true })
+        fs.writeFileSync(abs, `${JSON.stringify(base[key], null, 2)}\n`, 'utf8')
+      }
+      const bare = entry[1](noGit)
+      assert.equal(bare.ok, true, bare.errors.join('; '))
+      assert.match((bare.warnings ?? []).join('\n'), /no git base/)
+    } finally {
+      fs.rmSync(noGit, { recursive: true, force: true })
+    }
+  } finally {
+    if (savedEnv.base === undefined) delete process.env.BSIM_BASELINE_BASE
+    else process.env.BSIM_BASELINE_BASE = savedEnv.base
+    if (savedEnv.pr === undefined) delete process.env.GITHUB_BASE_REF
+    else process.env.GITHUB_BASE_REF = savedEnv.pr
+    if (savedEnv.relax === undefined) delete process.env.BSIM_ALLOW_BASELINE_RELAX
+    else process.env.BSIM_ALLOW_BASELINE_RELAX = savedEnv.relax
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })

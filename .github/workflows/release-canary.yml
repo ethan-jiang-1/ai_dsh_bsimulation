@@ -34,6 +34,9 @@ jobs:
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh
       - run: pnpm build:pack
+      - name: Fetch the pull-request base for the baseline ratchet
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
       - run: pnpm verify --strict-warnings
       # Single-pass coverage collects both host + client source modules into lcov.info,
       # and posttest:coverage enforces both host (82%) and client (66%) gates.

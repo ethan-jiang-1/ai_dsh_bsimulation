@@ -155,3 +155,25 @@ test('the shape gate rejects broad @ts-ignore, @ts-expect-error, @ts-nocheck, an
   assert.match(res.errors.join('\n'), /forbidden type\/lint suppression at suppressed\.mjs:1/)
   assert.match(res.errors.join('\n'), /forbidden type\/lint suppression at suppressed\.mjs:3/)
 })
+
+test('the shape gate rejects oxlint-disable, v8 ignore, and jscpd ignore directives', () => {
+  const root = tmp()
+  const lines = [
+    '// oxlint-disable-next-line sonarjs/no-identical-functions',
+    '// oxlint-disable-line typescript/no-floating-promises',
+    '// oxlint-disable',
+    '/* oxlint-disable */',
+    '/* v8 ignore next */',
+    '/* v8 ignore start */',
+    '/* jscpd:ignore-start */',
+    '// jscpd:ignore-stop',
+    'export const value = 1;',
+  ]
+  fs.writeFileSync(path.join(root, 'suppressed.mjs'), `${lines.join('\n')}\n`)
+  const res = checkStaticShapes(root, { files: ['suppressed.mjs'], types: [] })
+  assert.equal(res.ok, false)
+  for (const line of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    assert.match(res.errors.join('\n'), new RegExp(`forbidden type/lint suppression at suppressed\\.mjs:${line}\\b`))
+  }
+  assert.equal(res.errors.some(error => /suppressed\.mjs:9/.test(error)), false, 'a clean line stays clean')
+})

@@ -509,7 +509,45 @@ export function baselineRelaxationProblems(
   return errors
 }
 
-/** Repository gate entry: checks static invariants and optional `--base` diff. */
+/** Where the delta-comparison base came from, so the report can name it. */
+export interface BaselineBase {
+  ref: string | null
+  source: 'explicit' | 'pull-request' | 'head' | 'none'
+}
+
+function gitRefExists(root: string, ref: string): boolean {
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'ignore', 'ignore'],
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Resolve the base the working tree is compared against: an explicit request,
+ * the pull-request base CI checked out, or the last commit. Returns `null` only
+ * when no git checkout exists; the caller turns that into a warning because an
+ * unrun comparison must never read as a pass.
+ */
+export function resolveBaselineBase(root: string, explicit: string | null = null): BaselineBase {
+  const requested = (explicit ?? '').trim()
+  if (requested) return { ref: requested, source: 'explicit' }
+  const pullRequestBase = (process.env.GITHUB_BASE_REF ?? '').trim()
+  if (pullRequestBase) {
+    for (const candidate of [`origin/${pullRequestBase}`, pullRequestBase]) {
+      if (gitRefExists(root, candidate)) return { ref: candidate, source: 'pull-request' }
+    }
+  }
+  if (gitRefExists(root, 'HEAD')) return { ref: 'HEAD', source: 'head' }
+  return { ref: null, source: 'none' }
+}
+
+/** Repository gate entry: checks static invariants and the delta against a base. */
 export function checkBaselineGuard(
   root: string = repoRoot(),
   { baseRef = null, allowRelax = null }: { baseRef?: string | null; allowRelax?: string | null } = {},
@@ -524,7 +562,8 @@ export function checkBaselineGuard(
   }
   errors.push(...staticBaselineProblems(current))
 
-  const effectiveBase = baseRef ?? ((process.env.BSIM_BASELINE_BASE ?? '').trim() || null)
+  const resolution = resolveBaselineBase(root, baseRef ?? ((process.env.BSIM_BASELINE_BASE ?? '').trim() || null))
+  const effectiveBase = resolution.ref
   const relaxReason = (allowRelax ?? process.env.BSIM_ALLOW_BASELINE_RELAX ?? '').trim() || null
 
   if (effectiveBase) {
@@ -547,6 +586,10 @@ export function checkBaselineGuard(
         }
       }
     }
+  } else {
+    warnings.push(
+      'no git base resolved; the delta comparison did not run (set BSIM_BASELINE_BASE or run inside a git checkout)',
+    )
   }
 
   return { ok: errors.length === 0, errors, warnings }

@@ -62,6 +62,7 @@ export function formatVerifySummary(result: VerifyResultLike, outcome: VerifyOut
 }
 
 function main(): void {
+  const startedAt = new Date()
   const root = repoRoot()
   const mutation = activeMutantRun(root)
   if (mutation) {
@@ -86,16 +87,22 @@ function main(): void {
   // report is local (runtime/ is gitignored) and survives a later rerun.
   const reports = path.join(root, 'runtime/reports/verify')
   fs.mkdirSync(reports, { recursive: true })
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const stamp = startedAt.toISOString().replace(/[:.]/g, '-')
   const crashed = result.results.filter(gate => gate.crashed).map(gate => gate.name)
+  // Wall clock plus the per-gate sum: the pair is the cost ledger. The file name
+  // keeps the same stamp shape, but `startedAt` is now when the run began.
+  const finishedAt = new Date()
+  const gatesMs = result.results.reduce((sum, gate) => sum + gate.durationMs, 0)
   const report = {
     ok: outcome.ok,
     command: 'pnpm verify',
     argv,
     strictWarnings: outcome.strictWarnings,
     warningFailure: outcome.warningFailure,
-    startedAt: stamp,
-    finishedAt: new Date().toISOString(),
+    startedAt: startedAt.toISOString(),
+    finishedAt: finishedAt.toISOString(),
+    durationMs: finishedAt.getTime() - startedAt.getTime(),
+    gatesMs,
     crashedGates: crashed,
     skipped: result.skipped,
     errors: result.errors,
