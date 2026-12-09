@@ -19,10 +19,11 @@ function proj(
   type: string,
   steps: Array<[string, string]> = [],
   hitl: string | null = null,
+  refusals: string[] = [],
 ): ProjectionData {
   return {
     run: { id: 'case-x', phase, type },
-    process: { steps: steps.map(([id, state]) => ({ id, state })) },
+    process: { steps: steps.map(([id, state]) => ({ id, state })), refusals },
     ask: hitl ? { hitl: { type: hitl } } : null,
   }
 }
@@ -40,7 +41,8 @@ test('the stage spine maps every run phase, run type and review progress onto th
     ['simulated', full, missing, ['ran', 'ran', 'active', 'missing', 'missing']],
     ['simulated', full, panelRan, ['ran', 'ran', 'ran', 'active', 'missing']],
     ['simulated', full, pevRunning, ['ran', 'ran', 'ran', 'active', 'missing']],
-    ['reviewed', full, panelRan, ['ran', 'ran', 'ran', 'active', 'missing']],
+    // the route (H1) is answered and nothing is pending: the finalize/H2 work is Decide
+    ['reviewed', full, panelRan, ['ran', 'ran', 'ran', 'ran', 'active']],
     ['candidates', full, panelRan, ['ran', 'ran', 'ran', 'ran', 'active']],
     ['validated', full, panelRan, ['ran', 'ran', 'ran', 'ran', 'active']],
     ['closed', full, panelRan, ['ran', 'ran', 'ran', 'ran', 'ran']],
@@ -57,9 +59,23 @@ test('the stage spine maps every run phase, run type and review progress onto th
   assert.deepEqual(deriveStageSpine(proj('basis', full)).steps.map(step => step.id), STAGE_IDS.map(id => `stage.${id}`))
 })
 
+test('the stage spine keeps Review active only while the route choice is open, and Decide covers finalize and H2', () => {
+  const review = (hitl: string | null, refusals: string[] = []): string[] =>
+    STAGE_STATES(proj('reviewed', 'decision_review', [['panel', 'ran'], ['pev-a', 'ran']], hitl, refusals))
+  assert.deepEqual(review('review_route'), ['ran', 'ran', 'ran', 'active', 'missing'])
+  assert.deepEqual(review('candidate_selection'), ['ran', 'ran', 'ran', 'ran', 'active'])
+  assert.deepEqual(review('candidate_disposition'), ['ran', 'ran', 'ran', 'ran', 'active'])
+  assert.deepEqual(review(null, ['review_route: stop']), ['ran', 'ran', 'ran', 'active', 'missing'])
+  assert.equal(deriveStageSpine(proj('reviewed', 'decision_review', [], 'candidate_disposition')).need, 'you')
+  // back-edges from the candidate route return to Review only when the route is asked again
+  assert.deepEqual(STAGE_STATES(proj('validated', 'decision_review', [['panel', 'ran']])), ['ran', 'ran', 'ran', 'ran', 'active'])
+})
+
 test('the stage spine says whether the human is needed now', () => {
   assert.equal(deriveStageSpine(proj('simulated', 'decision_review')).need, 'running')
-  assert.equal(deriveStageSpine(proj('framed', 'decision_review', [], 'basis_authorize')).need, 'you')
+  assert.equal(deriveStageSpine(proj('basis', 'decision_review', [], 'basis_authorize')).need, 'you')
+  assert.equal(deriveStageSpine(proj('reviewed', 'decision_review', [], null, ['review_route: stop'])).need, 'stopped')
+  assert.equal(deriveStageSpine(proj('reviewed', 'decision_review', [], null, ['block requested: a human must record block_disposition'])).need, 'you')
   assert.equal(deriveStageSpine(proj('reviewed', 'decision_review', [], 'review_route')).need, 'you')
   assert.equal(deriveStageSpine(proj('closed', 'decision_review')).need, 'done')
   const blocked = deriveStageSpine(proj('simulated', 'decision_review', [['panel', 'missing']], 'blocked'))
@@ -79,7 +95,7 @@ test('both dictionaries name the five stages, the need tags and the roadmap line
   const en: Record<string, string> = { ...EN, ...EN_INTAKE }
   assert.deepEqual(STAGE_IDS.map(id => zh[`step.stage.${id}`]), ['确认问题', '整理依据', '推演测算', '专家会审', '定案交付'])
   assert.deepEqual(STAGE_IDS.map(id => en[`step.stage.${id}`]), ['Frame', 'Basis', 'Simulate', 'Review', 'Decide'])
-  for (const key of ['ambient.needNone', 'ambient.needYou', 'hero.roadmap']) {
+  for (const key of ['ambient.needNone', 'ambient.needYou', 'ambient.needYouAny', 'ambient.needStopped', 'hero.roadmap']) {
     assert.ok(zh[key] && en[key], `${key} must exist in both languages`)
   }
   assert.match(zh['ambient.needNone'] ?? '', /暂不需要你/u)

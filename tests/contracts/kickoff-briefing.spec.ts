@@ -30,24 +30,35 @@ test('the start skill opens with a human sentence and a kickoff briefing before 
   const start = read(START)
   const opening = start.indexOf('Opening line')
   const briefing = start.indexOf('Kickoff briefing')
-  const h0Card = start.indexOf('Ask one H0 card')
+  const h0Card = start.lastIndexOf('Ask one H0 card')
+  const triage = start.indexOf('Triage')
   assert.ok(opening >= 0, 'start skill has no opening-line step')
   assert.ok(briefing > opening, 'start skill has no kickoff-briefing step after the opening line')
   assert.ok(h0Card > briefing, 'the kickoff briefing must come before the H0 card step')
+  assert.ok(triage > opening && triage < briefing, 'triage questions sit between the opening line and the briefing')
+  assert.match(start.slice(triage, briefing), /not decision cards/u, 'triage must be declared exempt from the first-card rule, so the order is explicit')
   for (const name of [...STAGES_ZH, STAGES_EN.join(' · ')]) {
     assert.ok(start.includes(name), `start skill does not name the stage ${name}`)
   }
   assert.match(start, /需要你/u, 'start skill does not mark which stages need the human')
   assert.match(start, /12 lines/u, 'start skill does not cap the briefing at 12 lines')
+  for (const label of ['You decide', 'What I see first', 'needs you', 'Frame · Basis · Simulate · Review · Decide']) {
+    assert.ok(start.includes(label), `a pre-case English run has no "${label}" in the start skill`)
+  }
+  assert.match(start, /Got it\./u, 'start skill has no English opening line')
 })
 
 test('the start skill puts findings before the card and bans internal words before the case exists', () => {
   const start = read(START)
   assert.match(start, /我先看到的/u, 'start skill does not require a findings line before the card')
-  assert.match(start, /确认问题.*推演深度.*证据范围/su, 'start skill does not give the H0 card plain-language headers')
+  assert.match(start, /`header` 确认问题 \/ "Frame" \(never `H0`/u, 'start skill does not give the H0 card a plain-language header')
+  // the ban is one sentence; every word must sit inside it, not merely appear somewhere in the skill
+  const ban = start.slice(start.indexOf('Before the case exists never write'), start.indexOf('Read material'))
+  assert.ok(ban.length > 0, 'start skill has no pre-case ban sentence')
   for (const word of PRE_CASE_BANNED) {
-    assert.ok(start.includes(word), `start skill does not ban "${word}" before the case exists`)
+    assert.ok(ban.includes(word), `the pre-case ban sentence does not list "${word}"`)
   }
+  assert.match(start, /first `todo_write`: the five stage names/iu, 'start skill does not seed the todo list with the five stages')
   assert.match(start, /推演依据/u, 'start skill does not pin the Basis word')
 })
 
@@ -60,6 +71,7 @@ test('the communication reference carries the kickoff briefing in both languages
   for (const name of STAGES_ZH) assert.ok(zh.includes(name), `Chinese briefing misses stage ${name}`)
   for (const name of STAGES_EN) assert.ok(en.includes(name), `English briefing misses stage ${name}`)
   assert.match(zh, /需要你/u, 'Chinese briefing does not mark the human stages')
+  assert.match(comm, /不写[^\n]*"基座"/u, 'the communication reference does not ban 基座')
   assert.match(en, /needs you/iu, 'English briefing does not mark the human stages')
 })
 

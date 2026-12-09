@@ -9,8 +9,11 @@ import type { ProjectionData, ProjectionStep } from './types.ts'
 export const STAGE_IDS = ['frame', 'basis', 'simulate', 'review', 'decide'] as const
 export type StageId = typeof STAGE_IDS[number]
 
-/** `you`: a human decision is pending; `running`: nothing is needed from the human; `done`: the run is closed. */
-export type SpineNeed = 'you' | 'running' | 'done'
+/**
+ * `you`: a human decision is pending (or a refusal needs a human); `running`: nothing is needed from the human;
+ * `stopped`: the human chose to stop at the route choice; `done`: the run is closed.
+ */
+export type SpineNeed = 'you' | 'running' | 'stopped' | 'done'
 
 export interface StageSpine {
   /** Strip steps with ids `stage.<id>`; the raw evidence steps for a phase this map does not know. */
@@ -27,13 +30,14 @@ function started(steps: readonly ProjectionStep[], id: string): boolean {
 }
 
 /** Index of the stage in progress; `STAGE_IDS.length` when the run is closed; -1 for an unknown phase. */
-function currentStage(phase: string, quick: boolean, steps: readonly ProjectionStep[]): number {
+function currentStage(phase: string, quick: boolean, steps: readonly ProjectionStep[], hitl: string | null, stopped: boolean): number {
   switch (phase) {
     case 'intake': return 0
     case 'framed':
     case 'basis': return 1
     case 'simulated': return !quick && (started(steps, 'panel') || started(steps, 'pev-a')) ? REVIEW : 2
-    case 'reviewed': return quick ? DECIDE : REVIEW
+    // The route choice (H1) is the last Review act; once it is answered the finalize/H2 work is Decide.
+    case 'reviewed': return !quick && (hitl === 'review_route' || hitl === 'blocked' || stopped) ? REVIEW : DECIDE
     case 'candidates':
     case 'validated': return DECIDE
     case 'closed': return STAGE_IDS.length
@@ -45,9 +49,17 @@ export function deriveStageSpine(p: ProjectionData | null | undefined): StageSpi
   const phase = p?.run?.phase ?? ''
   const rawSteps = p?.process?.steps ?? []
   const hitl = p?.ask?.hitl?.type ?? null
-  const need: SpineNeed = phase === 'closed' ? 'done' : hitl ? 'you' : 'running'
+  const refusals = p?.process?.refusals ?? []
+  const stopped = refusals.includes('review_route: stop')
+  const need: SpineNeed = phase === 'closed'
+    ? 'done'
+    : hitl
+      ? 'you'
+      : stopped
+        ? 'stopped'
+        : refusals.length > 0 ? 'you' : 'running'
   const quick = p?.run?.type === 'quick_review'
-  const current = currentStage(phase, quick, rawSteps)
+  const current = currentStage(phase, quick, rawSteps, hitl, stopped)
   if (current < 0) return { steps: rawSteps.filter(step => step.state !== 'n/a'), need }
   const steps = STAGE_IDS.map((id, index): ProjectionStep => {
     const state = quick && index === REVIEW

@@ -183,6 +183,7 @@ test('BizSimHeroMark renders calm bilingual manager subtitle without internal ja
       const tree = renderFull(runtime.render(BizSimHeroMark, { t, size: 34 }))
       const txt = textOf(tree)
       assert.match(txt, expectRe)
+      assert.ok(txt.includes(dict['hero.roadmap'] ?? '<missing>'), 'the first screen previews the route under the subtitle')
       assert.doesNotMatch(txt, /\b(H0|SRC-1|Lead)\b/)
     }
   } finally {

@@ -14,10 +14,10 @@ Non-goals: changing the eight-phase Process tab (an audit view), the decision st
 
 ## Decisions
 
-- **Pure derivation, no new read.** `deriveStageSpine(projection)` in `client/contract/stage-spine.ts` maps `run.phase` × `run.type` × `process.steps` (panel / pev-a started) × `ask.hitl` to five strip steps and a need (`you` / `running` / `done`). Mapping: intake → Frame; framed, basis → Basis; simulated → Simulate, or Review once the panel or PEV-A has started; reviewed → Review (Decide for a quick review); candidates, validated → Decide; closed → all done. A quick review marks Review not applicable. A pending `blocked` decision marks the active stage blocked.
+- **Pure derivation, no new read.** `deriveStageSpine(projection)` in `client/contract/stage-spine.ts` maps `run.phase` × `run.type` × `process.steps` (panel / pev-a started) × `ask.hitl` to five strip steps and a need (`you` / `running` / `done`). Mapping: intake → Frame; framed, basis → Basis; simulated → Simulate, or Review once the panel or PEV-A has started; reviewed → Review only while the route choice (H1) is pending, blocked, or the human stopped there, otherwise Decide (the finalize route and the H2 adoption card both live at `reviewed`, so the phase alone cannot say Review vs Decide); candidates, validated → Decide; closed → all done. A quick review marks Review not applicable. A pending `blocked` decision marks the active stage blocked.
 - **Step ids `stage.<id>`** so the existing `LiveStepStrip` label lookup (`step.<id>`) resolves to new keys `step.stage.*` without colliding with the audit view's `step.basis`. `LiveStepStrip` itself is unchanged.
 - **Unknown phase degrades, never throws.** A projection whose phase is not one of the eight (legacy or malformed) keeps the previous behaviour: the raw evidence steps. An absent run yields no steps.
-- **Need tag.** Pending decision → `等你：<existing hitl label>` (`ambient.needYou` with `{label}`); none and not closed → `ambient.needNone`; closed → no tag (the dock already shows the deliverable state). The existing `hitl.*` labels are already plain; only the Basis authorization word changes.
+- **Need tag.** Pending decision → `等你：<existing hitl label>` (`ambient.needYou` with `{label}`); a refusal that needs a human with no pending card → `ambient.needYouAny`; the route answered `stop` (projection refusal `review_route: stop`) → `ambient.needStopped`, never "in progress"; none and not closed → `ambient.needNone`; closed → no tag (the dock already shows the deliverable state). The existing `hitl.*` labels are already plain; only the Basis authorization word changes.
 - **One word for the Basis.** Chinese `phase.basis`, `step.basis`, `hitl.basis_authorize` say 推演依据 / 依据授权. 「基准情景」「较基准」 in the decision studio mean a baseline scenario and stay. The `terms` gate only scans Markdown and cannot tell the two meanings apart, so the guarantee is a dictionary contract test, not a gate change (`checks/gates/` is a review-guarded seam this change does not need to touch).
 - **Roadmap line.** `hero.roadmap` renders as a second subtitle span beside `hero.subtitle` under the same guard (`showSubtitle`), so it appears exactly where the subtitle does and is hidden by the same CSS rule when a read-only case is open. It promises no count of decisions: the real number varies with research and route.
 
@@ -31,7 +31,8 @@ Non-goals: changing the eight-phase Process tab (an audit view), the decision st
 ## Risks / Trade-offs
 
 - The strip no longer shows per-artifact progress (scenario / assessment / panel dots); that detail remains in the Process tab. Accepted: one vocabulary beats three.
-- Stage boundaries are a judgment (e.g. `reviewed` is Review because the route choice is still pending); the full table is pinned by `stage-spine.spec.ts`.
+- Stage boundaries are a judgment; the table (including finalize, adoption, stop and the candidate back-edge) is pinned by `stage-spine.spec.ts`.
+- A superseded run is not distinguishable in the projection (it exposes no run status), so its strip shows no pending decision and reads "in progress"; making that honest needs a projection field and is outside this change. A rerun resets the strip to the Basis stage with no iteration indicator, and Review starts only once a panel verdict or PEV-A iteration exists.
 - Not observed in a real browser here; component-level render tests only.
 
 ## Migration Plan

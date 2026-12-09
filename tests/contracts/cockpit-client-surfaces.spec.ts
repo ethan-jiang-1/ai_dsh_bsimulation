@@ -1586,12 +1586,12 @@ test('CaseProgressDock strip shows the five stages and always answers whether th
   })
   try {
     // one session per projection: the dock caches its snapshot per session
-    const render = async (sid: string, data: ProjectionData): Promise<string> => {
+    const render = async (sid: string, data: ProjectionData, dict: Record<string, string> = ZH_DICT): Promise<string> => {
       const live = entry(`session:${sid}`)
       live.started = true
       live.loading = false
       live.data = data
-      const dockProps = { t: (k: string) => ZH_DICT[k] ?? k, sessionId: sid, session: { id: sid, blank: false, cwd: '/ws' } }
+      const dockProps = { t: (k: string) => dict[k] ?? k, sessionId: sid, session: { id: sid, blank: false, cwd: '/ws' } }
       return JSON.stringify(expandTree(await settle(runtime, CaseProgressDock, dockProps)))
     }
     const working = await render('s-spine-a', {
@@ -1601,16 +1601,38 @@ test('CaseProgressDock strip shows the five stages and always answers whether th
       ask: { hitl: null },
     })
     for (const label of ['确认问题', '整理依据', '推演测算', '专家会审', '定案交付']) assert.ok(working.includes(label), `strip shows ${label}`)
-    assert.ok(working.includes('推演中 · 暂不需要你'), 'no pending decision says nothing is needed from the human')
+    assert.ok(working.includes('进行中 · 暂不需要你'), 'no pending decision says nothing is needed from the human')
     assert.ok(!working.includes('等你：'), 'no pending decision shows no waiting tag')
     const waiting = await render('s-spine-b', {
-      run: { id: 'c-spine', path: '/ws/runs/c-spine', phase: 'framed', type: 'decision_review', question: 'Q?' },
+      run: { id: 'c-spine', path: '/ws/runs/c-spine', phase: 'basis', type: 'decision_review', question: 'Q?' },
       readiness: { state: 'not_ready' },
       process: { steps: [] },
       ask: { hitl: { type: 'basis_authorize' } },
     })
     assert.ok(waiting.includes('等你：依据授权'), 'a pending decision names what the human is asked, in the glossary word')
     assert.ok(!waiting.includes('暂不需要你'), 'a pending decision never says nothing is needed')
+    const waitingEn = await render('s-spine-e', {
+      run: { id: 'c-spine', path: '/ws/runs/c-spine', phase: 'basis', type: 'decision_review', question: 'Q?' },
+      readiness: { state: 'not_ready' },
+      process: { steps: [] },
+      ask: { hitl: { type: 'basis_authorize' } },
+    }, EN_DICT)
+    assert.ok(waitingEn.includes('Waiting for you: basis authorization'), 'the English dock names the pending decision')
+    for (const label of ['Frame', 'Basis', 'Simulate', 'Review', 'Decide']) assert.ok(waitingEn.includes(label), `English strip shows ${label}`)
+    const closed = await render('s-spine-c', {
+      run: { id: 'c-spine', path: '/ws/runs/c-spine', phase: 'closed', type: 'decision_review', question: 'Q?' },
+      readiness: { state: 'ready' },
+      process: { steps: [] },
+      ask: { hitl: null },
+    })
+    assert.ok(!closed.includes('暂不需要你') && !closed.includes('等你'), 'a closed case shows no need tag')
+    const stopped = await render('s-spine-d', {
+      run: { id: 'c-spine', path: '/ws/runs/c-spine', phase: 'reviewed', type: 'decision_review', question: 'Q?' },
+      readiness: { state: 'not_ready' },
+      process: { steps: [], refusals: ['review_route: stop'] },
+      ask: { hitl: null },
+    })
+    assert.ok(stopped.includes('已停在路线选择') && !stopped.includes('暂不需要你'), 'a run stopped at the route choice never claims to be working')
   } finally {
     runtime.dispose()
     resetStore()

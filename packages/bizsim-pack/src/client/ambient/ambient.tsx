@@ -292,7 +292,7 @@ export function CaseProgressDock(props: {
   const summary = callSummaryTag(t, p)
   const hitl = p.ask?.hitl?.type
     ? trParams(t, 'ambient.needYou', { label: tr(t, `hitl.${p.ask.hitl.type}`, p.ask.hitl.type) })
-    : null
+    : spine.need === 'you' ? tr(t, 'ambient.needYouAny') : null
   return (
     <div className="bsim-dock">
       <div className="bsim-dock-head">
@@ -304,6 +304,7 @@ export function CaseProgressDock(props: {
           <DshTag tone={summary.tone}>{summary.label}</DshTag>
           {hitl ? <DshTag tone="warn">{hitl}</DshTag> : null}
           {!hitl && spine.need === 'running' ? <DshTag tone="neutral">{tr(t, 'ambient.needNone')}</DshTag> : null}
+          {spine.need === 'stopped' ? <DshTag tone="neutral">{tr(t, 'ambient.needStopped')}</DshTag> : null}
         </span>
         <div className="bsim-dock-actions">
           {props.sidebarRight && typeof props.sidebarRight.openTab === 'function'

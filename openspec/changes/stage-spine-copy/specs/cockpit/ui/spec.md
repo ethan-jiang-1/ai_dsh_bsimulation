@@ -11,10 +11,15 @@ The conversation progress strip and the not-ready brief SHALL show the five stag
 - **WHEN** a projection's phase, run type, and panel/PEV step states are derived
 - **THEN** each of the eight phases lands on exactly one active stage (review is not applicable for a quick review), a pending decision of type `blocked` marks the active stage blocked, and an unknown phase falls back to the raw evidence steps instead of throwing
 
+#### Scenario: Finalize, adoption, and a stopped route land on the right stage
+
+- **WHEN** a full run is at `reviewed` with the route choice pending, with the route answered (finalize or candidate selection, adoption pending), and with the route answered `stop`
+- **THEN** Review is active only while the route choice is open or the run stopped there, Decide is active once the route is answered, and the stopped run reports a stopped need instead of claiming to be working
+
 #### Scenario: The dock answers whether the human is needed
 
 - **WHEN** the dock renders a live case with a pending decision, with no pending decision, and with a closed case
-- **THEN** it shows a waiting tag with the decision's plain name, a "working, nothing needed from you" tag, and no tag respectively
+- **THEN** it shows a waiting tag with the decision's plain name, an "in progress, nothing needed from you" tag, and no tag respectively
 
 #### Scenario: One word for the Basis and a route preview on the first screen
 
