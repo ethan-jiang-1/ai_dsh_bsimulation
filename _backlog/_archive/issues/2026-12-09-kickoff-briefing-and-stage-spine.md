@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-09
 type: Feature
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:7ba4686d-aaa5-4881-81c4-18740c336dd8
+review_note: Independent read-only reviewer verdict pass-with-fixes; M1-M5 fixed in 11d9b152. AC1: tests/contracts/kickoff-briefing.spec.ts (carrier-level only; live n>=3 trajectories uncollected). AC2: tests/contracts/kickoff-briefing.spec.ts findings-before-card + plain H0 header. AC3: tests/contracts/stage-spine.spec.ts dictionary one-word-one-meaning + kickoff-briefing.spec.ts bans 基座 (narrowed: terms gate untouched). AC4: tests/contracts/stage-spine.spec.ts full phase mapping + cockpit-client-surfaces.spec.ts dock tags. AC5: probes/analyze/surface-audit.ts R-015 resident ceilings unchanged, on-demand ceilings raised and recorded. AC6: git diff has no new slot/route/component/state file, vendor/dsh untouched. AC7: tests/contracts/kickoff-briefing.spec.ts n/5 phase-brief header. Triggers scanned, none fire (T-028 needs a minor release; this is untagged 0.6.1). Not collected: live probe:trajectory n>=3, real-browser observation. No tag, no push.
 ---
 
 # Issue: 先交底再动手：开场交底话术 + 五段路标对齐
@@ -85,4 +89,4 @@ A 触及 `protocol` seam（Lead skill + 沟通协议），关卡需 `review: use
 ## 落地关联
 
 - change: `kickoff-briefing-script` (archived 2026-12-09)
-- change: `stage-spine-copy` (proposed)
+- change: `stage-spine-copy` (archived 2026-12-09)

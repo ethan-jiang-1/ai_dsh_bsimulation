@@ -85,7 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-09-kickoff-roadmap-ux/](2026-12-09-kickoff-roadmap-ux/README.md) | 用户把 BP 丢进去后为什么不知所措？能否不大改现有 UI，只靠「先交底、再动手」的对话脚本加最小的路标/文案对齐，把推演全程变得可预期？ | 用户直接委托 | kickoff-roadmap-ux.md、2026-12-09-live-session-autopsy.md |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

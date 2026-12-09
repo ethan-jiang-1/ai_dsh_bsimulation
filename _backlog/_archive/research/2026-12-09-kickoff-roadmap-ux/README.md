@@ -1,15 +1,19 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-12-09
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:7ba4686d-aaa5-4881-81c4-18740c336dd8
+review_note: 独立只读复核针对产出卡的两个变更（kickoff-briefing-script、stage-spine-copy）给出 pass-with-fixes，修复已落；本题的根因诊断由这两项变更的证据复用，未单独向用户确认三问（默认值见结论）；活体 n≥3 轨迹与真实浏览器观察未采集
 ---
 
 # kickoff-roadmap-ux：用户把 BP 丢进去后为什么不知所措？能否不大改现有 UI，只靠「先交底、再动手」的对话脚本加最小的路标/文案对齐，把推演全程变得可预期？
 
 > 问题：用户把 BP 丢进去后为什么不知所措？能否不大改现有 UI，只靠「先交底、再动手」的对话脚本加最小的路标/文案对齐，把推演全程变得可预期？
-> 消费者：用户 2026-12-09 直接委托（「丢进问题后不知所措，先说脉络再动手」）；尚无 issue
-> 产出的卡：—
-> 结论：—
-> 归档：—
+> 消费者：用户 2026-12-09 直接委托（「丢进问题后不知所措，先说脉络再动手」）；已由 issue [kickoff-briefing-and-stage-spine](../../issues/2026-12-09-kickoff-briefing-and-stage-spine.md) 消费
+> 产出的卡：[kickoff-briefing-and-stage-spine](../../issues/2026-12-09-kickoff-briefing-and-stage-spine.md)（已结）、[BUG-710](../../../bugs/BUG-710-lead-reads-cli-source-for-decision-json.md)（Lead 翻自家 CLI 源码，调查中）
+> 结论：「不知所措」的主因是 Lead 开场不交底、先拍板后给依据、同一概念多个叫法，而不是界面缺件；以「先交底再动手」（A 只改 Lead 话术 + B 进度条/文案对齐五段）落地，不加新面板；默认值：五段名采纳、A+B 同一 issue 两个变更、Lead 翻源码另立 BUG-710。
+> 归档：2026-12-09
 
 ## 材料
 

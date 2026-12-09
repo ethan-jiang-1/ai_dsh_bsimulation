@@ -10,7 +10,7 @@ family: none
 
 ## 症状
 
-一次真实 Lead 会话（`session-e2448af5`，证据见 `_backlog/research/2026-12-09-kickoff-roadmap-ux/2026-12-09-live-session-autopsy.md` 与 `kickoff-roadmap-ux.md` §8）在约 1903 s 之后，为写 `assessment/DECISION.json` 而对自家 `lib/bsim-cli.js` 反复 `grep`/`sed`（≥8 次，工具描述为英文），用读源码的方式学字段结构。预期：`synthesize`/`deliver` 技能或 `bsim` 自身给出可直接照抄的结构，Lead 不需要读 CLI 源码；`agent/orchestration` 要求 Lead 只读工作区、附件库与人类给定路径（该需求针对宿主 home 树，这里读的是安装包内文件，未被覆盖）。用户在界面上能看到这些读源码动作，也拖慢了出简报的时间。
+一次真实 Lead 会话（`session-e2448af5`，证据见 `_backlog/_archive/research/2026-12-09-kickoff-roadmap-ux/2026-12-09-live-session-autopsy.md` 与 `kickoff-roadmap-ux.md` §8）在约 1903 s 之后，为写 `assessment/DECISION.json` 而对自家 `lib/bsim-cli.js` 反复 `grep`/`sed`（≥8 次，工具描述为英文），用读源码的方式学字段结构。预期：`synthesize`/`deliver` 技能或 `bsim` 自身给出可直接照抄的结构，Lead 不需要读 CLI 源码；`agent/orchestration` 要求 Lead 只读工作区、附件库与人类给定路径（该需求针对宿主 home 树，这里读的是安装包内文件，未被覆盖）。用户在界面上能看到这些读源码动作，也拖慢了出简报的时间。
 
 本卡只记症状：根因、复现与修法尚未调查（未判定是技能缺结构说明，还是 `bsim brief` 的错误提示不够自解释）。
 

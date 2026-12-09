@@ -129,6 +129,7 @@
 | [2026-11-14-governance-ratchet/](2026-11-14-governance-ratchet/README.md) · 治理棘轮与产物底座：为什么 16 个门禁全绿仍能归档半截子实现 | 为什么 artifact-grammar 在门禁全绿下仍缩水穿透，宪章、流程与 Gate 该怎样换成不贴膏药的真棘轮 | 2 份 | [governance-and-grammar-ratchet](../issues/2026-11-14-governance-and-grammar-ratchet.md) | 2026-11-16 |
 | [2026-11-15-subdir-vocabulary/](2026-11-15-subdir-vocabulary/README.md) · 源码树与测试树的分组词汇 | 源码树与测试树应各自拆出哪些子目录、按什么轴切，才能让同一个概念在两棵树里同名，并让「按名字找东西」这条路可被一条守卫检验？ | 2 份 | [lib-group-vocabulary](../issues/2026-11-15-lib-group-vocabulary.md)；下游 [test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（仅阶段 3，已被取代） | 2026-11-16 |
 | [2026-11-15-test-tree-carrier-mirror/](2026-11-15-test-tree-carrier-mirror/README.md) · 测试树与源码树如何对应 | 测试子目录应如何与源码 carrier 对应，才能在红灯、模块名或动词名处一次找到证明它的文件？ | 2 份 | [test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（仍活跃：阶段 0–2 待落地） | 2026-11-16 |
+| [2026-12-09-kickoff-roadmap-ux/](2026-12-09-kickoff-roadmap-ux/README.md) · 丢进 BP 后不知所措：先交底再动手 | 用户把 BP 丢进去后为什么不知所措？能否不大改现有 UI，只靠「先交底、再动手」的对话脚本加最小的路标/文案对齐，把推演全程变得可预期？ | 3 份 | [kickoff-briefing-and-stage-spine](../issues/2026-12-09-kickoff-briefing-and-stage-spine.md)（已结）、[BUG-710](../../bugs/BUG-710-lead-reads-cli-source-for-decision-json.md)（调查中） | 2026-12-09 |
 
 ## 维护
 
