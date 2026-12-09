@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-09
 severity: P2
 fix: lead-reading-surface
@@ -101,16 +101,198 @@ P2。**space**：没有任何检查面覆盖「Lead 的读取面」——载体�
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: 把下面的反向补丁（只含修复，不含测试）打在 HEAD 上，`pnpm exec vitest run --config vitest.config.ts --project node tests/contracts/lead-reading-surface.spec.ts tests/contracts/template-skill-gate-conformance.spec.ts` 3 条失败：`the manual must place the installed pack's code outside the reading surface`、`assessment/DECISION.template.json must ship: the brief gate has no schema instance for the Lead to copy`、`synthesize/SKILL.md must point the Lead at the shipped DECISION template`（修复之前在未改动的树上实测到同样三条）
+- 后绿: 同一命令在当前树 4/4 通过
+- 变异: `pnpm backlog:prove-red BUG-710-lead-reads-cli-source-for-decision-json` -> RED 后 GREEN（2026-12-09 实测）（跑第一条永久回归）；第二条永久回归的反向红见上，另有单点变异：去掉模板的 `call.owner`、把 `recommendation` 的枚举清单改窄、删掉技能指针——各自红在对应断言
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
+index e4af043a..0bb8ab51 100644
+--- b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
++++ a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
+@@ -31,10 +31,8 @@ conclusion` citation must be a settled D-ID.
+ For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
+ 
+ 1. Write `assessment/DECISION.json` with `call`, `criteria`, `crux`, `change`,
+-   `against`, `gaps`, `instrument`, `ask`, and `provenance`. Start from
+-   `assessment/DECISION.template.json`: replace every `<...>` (an enum
+-   placeholder lists the allowed values); an unfilled copy fails the gate.
+-   Name the row fields: `against.dissent[]` uses `lens` + `claim` + `what_would_resolve`
++   `against`, `gaps`, `instrument`, `ask`, and `provenance`. Name the row
++   fields: `against.dissent[]` uses `lens` + `claim` + `what_would_resolve`
+    (or `resolved_by`); `against.red_team[]` uses `failure_mode` +
+    `kill_criterion`; `change[]` uses `current` + `source` (or `reason`);
+    `gaps[].route` omits repeating `route_kind:`. Decisions belong in
+diff --git b/packages/bizsim-pack/scaffold/AGENTS.md a/packages/bizsim-pack/scaffold/AGENTS.md
+index a82c5651..3947a272 100644
+--- b/packages/bizsim-pack/scaffold/AGENTS.md
++++ a/packages/bizsim-pack/scaffold/AGENTS.md
+@@ -6,7 +6,7 @@ files here are.
+ ## Start here
+ 1. Read `CURRENT.md` — it is also injected as a workspace instruction.
+ 2. Load the entry skill it names with the `skill` tool; if it says `none`, stop.
+-3. Read only what the skill names, not the pack's code. Do not scan the tree.
++3. Read only the files that skill names. Do not scan the tree.
+ 4. If lost, read `README.md` (case map) or `reference/PHASES.md` (contract).
+ `CURRENT.md` is derived; `state.json` is machine state; the skill is the
+ procedure. Do not infer the phase from the directory listing.
+diff --git b/packages/bizsim-pack/scaffold/templates/run/assessment/DECISION.template.json a/packages/bizsim-pack/scaffold/templates/run/assessment/DECISION.template.json
+deleted file mode 100644
+index 051757f3..00000000
+--- b/packages/bizsim-pack/scaffold/templates/run/assessment/DECISION.template.json
++++ /dev/null
+@@ -1,116 +0,0 @@
+-{
+-  "schema": "decision-brief/1",
+-  "call": {
+-    "recommendation": "<go|conditional_go|no_go|insufficient_evidence>",
+-    "confidence": "<low|medium|high>",
+-    "confidence_reason": "<one line: what bounds the confidence>",
+-    "owner": "<who decides>",
+-    "clock": "<decision deadline or trigger; required unless quick_review>",
+-    "reversibility": "<one_way|two_way|not_declared>",
+-    "review_date": "<when to re-review; required for decision_review>",
+-    "trigger": "<what reopens the question; required when recommendation is no_go>"
+-  },
+-  "criteria": {
+-    "used": ["<criterion actually applied>"],
+-    "risk_posture": "<named posture; needed when used is empty outside quick_review>",
+-    "opposite_branch": "<the branch not taken, and why>"
+-  },
+-  "crux": [
+-    {
+-      "id": "<K1>",
+-      "claim": "<one testable claim>",
+-      "why": "<why it decides>",
+-      "status": "<verified|not_verified|rejected>",
+-      "refs": ["<B-* or evidence file; verified needs refs or formula_ref>"],
+-      "formula_ref": "<optional: registered formula id>",
+-      "falsifier": "<what observation would break it; stress_test needs one>",
+-      "owner": "<who checks it>",
+-      "route": "<how it gets checked>"
+-    }
+-  ],
+-  "change": [
+-    {
+-      "variable": "<driver>",
+-      "current": "<number or text>",
+-      "unit": "<unit>",
+-      "period": "<period>",
+-      "effect": "<number>",
+-      "effect_kind": "<delta|ending_cash|level|ratio|duration>",
+-      "threshold": "<number or decision rule; needed outside quick_review>",
+-      "verification_step": "<or how the row is verified>",
+-      "not_computed": "<boolean>",
+-      "reason": "<reason when not_computed is true>",
+-      "source": "<B-* or SRC-*>"
+-    }
+-  ],
+-  "against": {
+-    "dissent": [
+-      {
+-        "lens": "<lens>",
+-        "claim": "<the disagreement>",
+-        "what_would_resolve": "<what evidence resolves it>"
+-      }
+-    ],
+-    "red_team": [
+-      {
+-        "failure_mode": "<failure mode>",
+-        "kill_criterion": "<the criterion that stops the plan>"
+-      }
+-    ]
+-  },
+-  "gaps": [
+-    {
+-      "gap": "<missing input>",
+-      "critical": "<boolean>",
+-      "impact": "<what it conditions>",
+-      "owner": "<who closes it>",
+-      "route": "<action; an evidence route never names the candidate decision>",
+-      "route_kind": "<evidence|decision>",
+-      "due": "<date>"
+-    }
+-  ],
+-  "instrument": {
+-    "inputs": "<what went in>",
+-    "analysis": "<what was run>",
+-    "panel": {
+-      "nature": "<who reviewed>",
+-      "confidence": "<number>",
+-      "scale": "<scale>"
+-    },
+-    "validation": {
+-      "assessment": "<PEV-A result, or not run>",
+-      "candidate": "<PEV-C result, or not run>",
+-      "conditions": [
+-        {
+-          "id": "<condition id>",
+-          "severity": "<major|critical|minor>",
+-          "status": "<satisfied|open>",
+-          "text": "<the condition>"
+-        }
+-      ]
+-    },
+-    "not_done": "<what was not done>"
+-  },
+-  "ask": {
+-    "question": "<the decision question>",
+-    "options": [
+-      {
+-        "label": "<option>",
+-        "consequence": "<what choosing it does>",
+-        "protocol_option": "<adopt|revise|alternative|reject>"
+-      },
+-      {
+-        "label": "<option>",
+-        "consequence": "<what choosing it does>",
+-        "protocol_option": "<adopt|revise|alternative|reject>"
+-      }
+-    ],
+-    "recommended": "<label of one option; null for no recommendation>"
+-  },
+-  "provenance": {
+-    "as_of": "<ISO instant>",
+-    "decisions_recorded": ["<DEC-*>"],
+-    "source_iteration": "<integer>",
+-    "source_basis_digest": "<64-hex or null>"
+-  }
+-}
+diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+index 50d3c0a6..1aeea03e 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
++++ a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+@@ -92,8 +92,7 @@ via final output/`subagent-settled` without `bash sleep` polling); Lead owns
+ 
+ ## Decision brief (v9+)
+ 
+-A v9+ case (`run_schema_version >= 9`) authors `assessment/DECISION.json` as the only brief; start
+-from the shipped `assessment/DECISION.template.json`. The blocks are
++A v9+ case (`run_schema_version >= 9`) authors `assessment/DECISION.json` as the only brief. The blocks are
+ `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`,
+ and `provenance`; the `brief` gate and the `decision-brief` spec own the fields.
+ Each rendered row names its fields: `against.dissent[]` uses `lens`, `claim`,
+diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md a/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md
+index 8f16eb5b..0b3486b0 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md
++++ a/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md
+@@ -3,9 +3,6 @@
+ Three rules: **file as interface**, **content = done** (presence is necessary,
+ not sufficient), **template = schema instance**. A gate may check presence; the
+ Lead owns the content. A phase minimum here is a contract, not a green check.
+-**The pack's code is not a reading surface**: `lib/`, `src/`, and `scripts/`
+-implement the gates; a skill, a `*.template.*` file, or the gate's `check`
+-message states every field.
+ 
+ | Phase | Entry skill | Read | Produce | Gate to next | Next |
+ |---|---|---|---|---|---|
 ```
 
 ## 修复关联
 
 <!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
      同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+
+`packages/bizsim-pack/scaffold/AGENTS.md`, `packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md`, `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`, `packages/bizsim-pack/scaffold/templates/run/assessment/DECISION.template.json`, `packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md`, `tests/contracts/lead-reading-surface.spec.ts`, `tests/contracts/template-skill-gate-conformance.spec.ts`, `tests/lib/run/on-demand.e2e.ts`；fix change `lead-reading-surface`。
+
+扫过并有意留下的同类位置：`assessment/DECISIONS.md` 登记规则的读取——列与规则已在 `synthesize` 技能写明并由一致性套件钉住，由手册边界覆盖，不加模板；Lead persona 的限定句——R-015 无字节余量，且案件手册覆盖同样的回合；trajectory smell 与英文工具描述——不同契约或需要新的检查空间，另开 issue；活体 n≥3（模型是否服从边界）未采集。
