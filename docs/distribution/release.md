@@ -42,11 +42,11 @@ Current install and lifecycle facts are owned by
 [README#install](../../README.md#install-in-five-minutes) and
 [distribution/contract](contract.md).
 
-- **Working cut vs tag:** `0.5.6` is the last tagged release (its artifact record is
-  frozen). Both `package.json` files declare `0.6.0` (untagged working cut),
-  `_dist/` is rebuilt from the cut commit named by
-  `checks/release/artifact-manifest.json`, and the next release tags `0.6.0` in
-  the same commit as its artifact record. `pnpm release:tag-manifest <ver> --at-head`
+- **Working cut vs tag:** `0.6.0` is the tagged release (`0.5.6` was the previous
+  one; its artifact record is frozen). Both `package.json` files declare
+  `0.6.0`, and `_dist/` is rebuilt from the cut commit named by
+  `checks/release/artifact-manifest.json`; a release tags that cut, and a later
+  re-cut needs a new version. `pnpm release:tag-manifest <ver> --at-head`
   enforces that a release tag sits at HEAD at cut time (without `--at-head`, an
   ancestor tag passes after release).
 - **Compatibility:** `BSIM_CASES`, `--data`, and `casesRoot` were removed in

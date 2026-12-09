@@ -35,7 +35,7 @@ dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.6.0.tgz   # 2) local 
 dsh --profile bizsim --port 3132   # 3) start; keep the explicit --port (dsh default: 3080)
 ```
 
-The tarball is the file you received, or `_dist/` after `pnpm export-dist` from the handoff commit (gitignored). A re-cut of a tagged version is refused and preserves the existing tarball; `0.6.0` is the untagged cut for DSH `0.2.2-rc.5` that follows `0.5.6`.
+The tarball is the file you received, or `_dist/` after `pnpm export-dist` from the handoff commit (gitignored). A re-cut of a tagged version is refused and preserves the existing tarball; `0.6.0` is the tagged release for DSH `0.2.2-rc.5`; a re-cut needs a new version.
 The manual pins its name and SHA-256; the **Plugins** page (before BizSim hides it on restart) takes the same path.
 In a source checkout, `pnpm handoff` prints the four values a receiver must match
 (commit, tarball, SHA-256, host range) and fails when the pack moved past the cut.
@@ -117,7 +117,7 @@ rules and commands are in those three, not here. On a fresh clone without the ve
 
 ## Status
 
-0.6.0. The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `0.6.0` is the untagged working cut targeting DSH `0.2.2-rc.5` (`Node >=24.9.0`); `0.5.6` is the last tagged release and keeps its own artifact record ([release](docs/distribution/release.md)). `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`, and a clean clone reproduces the same digest with `pnpm export-dist`; `pnpm handoff` prints the four-tuple. The surface is Web-only.
+0.6.0. The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `0.6.0` is the tagged release targeting DSH `0.2.2-rc.5` (`Node >=24.9.0`); `0.5.6` was the previous tagged release and keeps its own artifact record ([release](docs/distribution/release.md)). `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`, and a clean clone reproduces the same digest with `pnpm export-dist`; `pnpm handoff` prints the four-tuple. The surface is Web-only.
 The 2026-12-07 evidence records the keyless gates, the real page probe, and the client-half boot assertion; the live model turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/engineering/evaluation.md), [release](docs/distribution/release.md). This section is the only current-status copy; evaluation owns the evidence classes and `release.md` owns the release mechanics. The artifact describes its cut commit, not the `0.5.5` tag; a release re-cuts under a new tag.
 
 ## Non-goals

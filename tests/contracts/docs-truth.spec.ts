@@ -41,8 +41,8 @@ test('the publish contract counts every disabled row', () => {
 })
 
 test('the status section names the real last tagged release', () => {
-  assert.ok(read('README.md').includes('`0.5.6` is the last tagged release'))
-  assert.ok(read('docs/distribution/release.md').includes('`0.5.6` is the last tagged release'))
+  assert.ok(read('README.md').includes('`0.6.0` is the tagged release'))
+  assert.ok(read('docs/distribution/release.md').includes('`0.6.0` is the tagged release'))
 })
 
 test('the documented doctor check passes on a setup install', () => {
