@@ -6,6 +6,7 @@
   "types": "./lib/types/src/index.d.ts",
   "description": "DSH-native business-plan simulation: a BP in, a governed what-if simulation, expert panel, and decision brief out.",
   "files": [
+    "CHANGELOG.md",
     "presets/**",
     "scaffold/**",
     "scripts/bsim/cli.mjs",

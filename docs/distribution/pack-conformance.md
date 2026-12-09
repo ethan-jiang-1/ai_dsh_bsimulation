@@ -24,7 +24,7 @@ Our pack therefore ships:
   `agent-preset-registry`), Chinese locale base (`preference: zh`), compact
   work-details and usage base (`transcriptView: compact`,
   `performanceUsage: compact`), and code-view off base (`enabled: false` on
-  `ui-settings`, keeping `ui-open-in-app` enabled), and hides 25 host-only Web
+  `ui-settings`, keeping `ui-open-in-app` enabled), and hides 28 host-only Web
   UI and developer chrome rows (`ui-agent-preset`, `ui-permission`,
   `ui-plugin-manager`, `ui-schedule`, `entry-customization`,
   `ui-sidebar-terminal`, `ui-trajectory`, `ui-goal`, `ui-plan`, `ui-jobs`,
@@ -87,8 +87,9 @@ implementation-level ones are:
 2. **Copied run manual/reference.** Read-only snapshots of the run contract for
    old/portable runs; `agent_pack` + the manual-drift warning prevent them from
    being treated as current authority.
-3. **Source-mode tarball.** All runtime files are runnable `.js`/`.mjs`; there is
-   no `lib/` build, and the manifest stays publish-ready (no `private`, with
+3. **Shipped `lib/` artifact.** The runtime is the prebuilt ESM bundle + type
+   declarations (`lib/index.js`, `lib/bsim-cli.js`, `lib/client.js`, `lib/types/`);
+   the manifest stays publish-ready (no `private`, with
    `author`, `keywords`, a bounded `engines.dsh`). Publishing is the human
    step in [release](release.md); the market index is generated from the
    same manifest by `tools/release/market-index.ts`.
@@ -193,7 +194,7 @@ it. Revisit the schema route if the host fixes the proxy.
 
 - [ ] `pnpm verify` (it prints the gate count) and `pnpm test` green; `pnpm release:preflight --previous-ref <ref>` green on macOS/Linux.
 - [ ] `pnpm run release:smoke` green; `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>` green; `pnpm export-dist` regenerates `_dist/` and only its manual is tracked.
-- [ ] `pnpm pack --dry-run` contains icon/locale/preset patches/client/HITL.
+- [ ] `pnpm --dir packages/bizsim-pack pack --dry-run` contains icon/locale/preset patches/client/HITL.
 - [ ] `bsim doctor --profile <p> --workspace <dir>` clean; one-of-two resolved.
 - [ ] README Data/Compatibility still matches the code; `engines.dsh` is bounded to the tested host line.
 - [ ] No run data, secrets, or absolute machine paths in the tarball.

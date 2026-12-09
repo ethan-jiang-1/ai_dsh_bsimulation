@@ -32,7 +32,7 @@ Flow:
 1. H0: fill `frame/GOAL.md` (including `## Run posture`) and `RUN.md`
    `## Decision question`, record `frame_run confirm`, → `framed`
 2. Basis + source ledger → record `basis_authorize approve` with
-   `./bin/bsim digest` → `simulated`
+   `./bin/bsim digest .` → `simulated`
 3. simulation + red team + panel + PEV-A + `assessment/DECISION.json` → `reviewed`
 4. H1: record `review_route finalize / candidates / stop`
 5. `candidate_selection` (`--candidate <id>` or `--candidates <id,id,...>`) +
@@ -133,7 +133,7 @@ standard repair order:
 | `basis` / `sources` | `basis/BASIS.md`, `basis/sources.json` | fix the rows; `bsim check --gate basis/sources` |
 | `authorize` | `decisions/DECISIONS.md` | `basis_authorize approve --digest "$(bsim digest)"` |
 | `assessment` | `assessment/DECISIONS.md` | settle D-IDs/evidence; `bsim check --gate assessment` |
-| `scenario` | `scenarios/SCENARIOS.md`, `model.json` | fix inputs/rows; `bsim calc`; recheck |
+| `scenario` | `scenarios/SCENARIOS.md`, `model.json` | fix inputs/rows; `bsim calc .`; recheck |
 | `pev` / `plan` | `pev/**`, `candidates/C*/PLAN.md` | fix the lane/plan; recheck |
 | `final` | `deliverables/FINAL.md` | fix sections/outcome/source map; recheck |
 

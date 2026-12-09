@@ -39,8 +39,9 @@ means changing any one of them does not require forking DSH.
 
 The product's data CLI (`bsim`) is an **operator tool**, not a launch entry and
 not an install channel. It reads and writes the run set under the user's
-project; it never starts a server, never installs the pack, and never edits a
-profile patch. It may create the bare web profile when it is missing. `bsim start` is a thin bootstrap: it resolves the workspace, sets
+project; it never starts a server and never installs the pack. Its one
+profile-patch write is the documented `bsim uninstall --legacy-rows` cleanup of
+the retired 0.3.x rows. It may create the bare web profile when it is missing. `bsim start` is a thin bootstrap: it resolves the workspace, sets
 `BSIM_WORKSPACE`, and spawns `dsh --profile bizsim` (forwarding signals and exit status). The only supported launch
 is the named profile.
 

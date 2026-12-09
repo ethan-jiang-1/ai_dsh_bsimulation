@@ -15,7 +15,7 @@ the Electron application.
 | Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `bizsim-hitl-answerer` host row plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. Full-run roles are fixed subagent tools inside the Lead preset; the pack inserts no Agent Teams rows. |
 | Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. The bundle supplies overridable base defaults (`agent-preset-registry` `default: lead`, `locale` `preference: zh`, `ui-chat` `transcriptView: compact` + `performanceUsage: compact`, `ui-settings` `enabled: false` while keeping `ui-open-in-app`) and hides 28 non-business UI/developer/host chrome rows (`ui-agent-preset`, `ui-agent-team`, `ui-brand-official`, `skill-office`, `ui-permission`, `ui-goal`, `ui-skill`, `ui-sidebar-files`, developer Settings panels, etc.) so a profile patch or user Settings always wins; it never writes user profile files or sets a workspace row. |
 | Prerequisites | DSH `>=0.2.2-rc.5 <0.3.0` (declared as `engines.dsh`), Node `>=24.9.0`, pnpm available to DSH. |
-| How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p> --no-port` exits 0; the Start page and right sidebar have **BizSim Cockpit** (`Brief` / `Process` / `Run settings` segments), the left sidebar has **Cases**, a session has the **Decision** view, and a run's session shows the BizSim Lead preset. |
+| How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p> --workspace <project> --no-port` exits 0; the Start page and right sidebar have **BizSim** cockpit tab (`Brief` / `Process` / `Run settings` segments), the left sidebar has **Cases**, a session has the **Decision** view, and a run's session shows the BizSim Lead preset. |
 | Where does configuration live? | Defaults that ship with the bundle live in `cordis.patch.yml`; user changes live in the profile's `cordis.patch.yml`; `bsim setup` may create the bare web profile when it is missing, but it never installs the pack or writes a profile row. There is no second settings store. |
 | Upgrade and rollback? | Reinstall the newer artifact and restart the profile. DSH has no command-level rollback: rollback is reinstalling the older version; record the current version first. |
 | Uninstall removes what? | `bsim uninstall` deletes the deployment record; `--legacy-rows` also removes the four rows 0.3.x wrote. `dsh plugin remove` removes the package and its layer. Runs, sessions, and your project files are never removed. |
@@ -197,7 +197,7 @@ is, not what the UI should prefer.
 | `validator` | independent PEV verdict |
 
 `finance` is not a preset in v1; add it only when a calculator tool face is
-required (see [decisions](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/reference/decisions.md) D3 and [openspec/triggers.md](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/openspec/triggers.md) T-001).
+required (see [presets](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/openspec/specs/agent/orchestration/spec.md) and [openspec/triggers.md](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/openspec/triggers.md) T-001).
 Resident context stays bounded: each role patch carries only its core persona
 boundary and skill catalog summaries (`lead` patch `<= 6,200 B`, total patches
 `<= 16,500 B`, total catalog `<= 2,200 B`), while detailed phase procedures and
@@ -236,7 +236,7 @@ the deployment record without touching a case:
 
 Deferred work:
 
-- Source-mode: no `lib/` build and no npm publish yet.
+- Shipped artifact: prebuilt `lib/` bundles + declarations; npm publish is pending.
 - Web-only: the `desktop` profile belongs to the Electron application, so both
   the install documentation and `bsim setup` refuse it.
 - No automatic case retention/prune; `history/` and `logs/` remain user-controlled.

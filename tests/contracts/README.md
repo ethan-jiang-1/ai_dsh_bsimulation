@@ -86,3 +86,5 @@ policy suites stay under `tests/checks/`.
 - Which suite proves which requirement: [docs/reference/spec-trace.md](../../docs/reference/spec-trace.md)
 - The lane grammar: [docs/engineering/testing.md](../../docs/engineering/testing.md)
 - The policy lane: [tests/checks](../checks/README.md)
+
+- `docs-truth.spec.ts` — printed commands and artifact facts match the shipped tree.

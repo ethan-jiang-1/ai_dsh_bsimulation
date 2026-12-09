@@ -577,6 +577,10 @@
       "lane": "spec",
       "tests": 28
     },
+    "tests/contracts/docs-truth.spec.ts": {
+      "lane": "spec",
+      "tests": 14
+    },
     "tests/contracts/dsh-bundle-composition.spec.ts": {
       "lane": "spec",
       "tests": 4

@@ -10,7 +10,7 @@ the git tag, and the tarball. They must agree.
 | `packages/bizsim-pack/package.json` → `version` | **canonical** | the only version you edit |
 | `package.json` → `version` | mirror | must equal the pack version |
 | git tag | release name | exactly the same string, **no `v` prefix**, annotated |
-| `dsh-bizsim-pack-<version>.tgz` | artifact | produced by `pnpm pack` from that commit |
+| `dsh-bizsim-pack-<version>.tgz` | artifact | produced by `pnpm --dir packages/bizsim-pack pack` from that commit |
 
 `vendor/MANIFEST.json` → `tag` is the pinned **DSH host**
 (`dsh-v0.2.2-rc.5`), a different project. Never compare it with this repo's
@@ -42,7 +42,7 @@ Current install and lifecycle facts are owned by
 [README#install](../../README.md#install-in-five-minutes) and
 [distribution/contract](contract.md).
 
-- **Working cut vs tag:** `0.5.5` is the last tagged release (its artifact record is
+- **Working cut vs tag:** `0.5.6` is the last tagged release (its artifact record is
   frozen). Both `package.json` files declare `0.6.0` (untagged working cut),
   `_dist/` is rebuilt from the cut commit named by
   `checks/release/artifact-manifest.json`, and the next release tags `0.6.0` in

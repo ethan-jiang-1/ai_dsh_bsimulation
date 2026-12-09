@@ -44,7 +44,7 @@ After a CLI install, restart the profile (stop/start); membership is read at sta
 `dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. A new DSH home inherits missing credential references from `~/.dsh` (or `$BSIM_CREDENTIALS_HOME`) once into `$DSH_HOME/.credentials.yaml` (`0600`); `BSIM_INHERIT_CREDENTIALS=0` turns it off, a launch env key prevents initial copy into an empty store, and once stored in `.credentials.yaml` the file entry outranks `process.env` until cleared in Settings. Start a **new session** in your project workspace and paste the BP; the Lead creates the run.
 
 Installed signs: Start page/right sidebar has
-**BizSim Cockpit** (`Brief`/`简报`, `Process`/`过程`, and `Run settings`/`推演设置` segments), left sidebar has **Cases** (`案件`), and a session has the **Decision** (`决策`) view; a
+**BizSim** cockpit tab (`Brief`/`简报`, `Process`/`过程`, and `Run settings`/`推演设置` segments), left sidebar has **Cases** (`案件`), and a session has the **Decision** (`决策`) view; a
 run's session shows the **BizSim Lead** preset; no `did not activate` on startup stderr. (BizSim hides the **Plugins** sidebar item by default via `ui-plugin-manager: disabled: true` in `cordis.patch.yml`; set `disabled: false` in `<profile>/cordis.patch.yml` to restore it.) Check:
 
 ```sh
@@ -117,7 +117,7 @@ rules and commands are in those three, not here. On a fresh clone without the ve
 
 ## Status
 
-0.6.0. The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `0.6.0` is the untagged working cut targeting DSH `0.2.2-rc.5` (`Node >=24.9.0`); `0.5.5` is the last tagged release and keeps its own artifact record ([release](docs/distribution/release.md)). `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`, and a clean clone reproduces the same digest with `pnpm export-dist`; `pnpm handoff` prints the four-tuple. The surface is Web-only.
+0.6.0. The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `0.6.0` is the untagged working cut targeting DSH `0.2.2-rc.5` (`Node >=24.9.0`); `0.5.6` is the last tagged release and keeps its own artifact record ([release](docs/distribution/release.md)). `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`, and a clean clone reproduces the same digest with `pnpm export-dist`; `pnpm handoff` prints the four-tuple. The surface is Web-only.
 The 2026-12-07 evidence records the keyless gates, the real page probe, and the client-half boot assertion; the live model turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/engineering/evaluation.md), [release](docs/distribution/release.md). This section is the only current-status copy; evaluation owns the evidence classes and `release.md` owns the release mechanics. The artifact describes its cut commit, not the `0.5.5` tag; a release re-cuts under a new tag.
 
 ## Non-goals
