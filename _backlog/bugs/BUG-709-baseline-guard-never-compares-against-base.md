@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-09
 severity: P1
 fix: gate-ledger-self-proof
