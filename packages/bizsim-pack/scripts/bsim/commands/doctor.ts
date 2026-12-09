@@ -361,10 +361,14 @@ function checkInstalledPack({
       add('pack-installed', true, installedVersion)
       const patchProblems = bundlePatchProblems(installed, parsed)
       const patchCount = Array.isArray(parsed.dsh?.bundle?.patch) ? parsed.dsh.bundle.patch.length : 0
+      // A pack that declares patches but is missing one is broken (error); a
+      // manifest with no declaration is suspicious but may be a minimal install,
+      // so it warns instead of failing the whole deployment check.
       add(
         'bundle-patches',
         patchProblems.length === 0,
         patchProblems.length === 0 ? `${patchCount} bundle patch files present` : patchProblems.join('; '),
+        patchCount === 0 ? 'warning' : 'error',
       )
       const current = currentPack().identity
       if (installedVersion !== current.version) {

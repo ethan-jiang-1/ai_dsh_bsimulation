@@ -75,7 +75,7 @@
   },
   "scripts": {
     "build": "node ../../tools/build/pack.ts",
-    "prepack": "node ../../tools/build/pack.ts --quiet",
+    "prepack": "node ../../tools/build/pack.ts --check --quiet",
     "bsim": "node scripts/bsim/cli.mjs"
   },
   "license": "MIT",
