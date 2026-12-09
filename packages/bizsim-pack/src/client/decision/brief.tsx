@@ -231,7 +231,9 @@ export function briefDocument(props: BriefDocumentProps): ReactElement {
   const hitlType = p.ask?.hitl?.type ?? null
   const hitlFocus = hitlType === 'H1' || hitlType === 'H2' || hitlType === 'review_route'
     || hitlType === 'candidate_selection' || hitlType === 'candidate_disposition'
-  const focusClass = hitlFocus ? 'bsim-section--highlight' : undefined
+  const blocked = hitlType === 'blocked'
+  const legacy = Boolean(p.legacy)
+  const focusClass = hitlFocus || blocked ? 'bsim-section--highlight' : undefined
   return (
     <div className="bsim-doc">
       {degraded ? <div className="bsim-state bsim-state--error" style={{ marginBottom: 10 }}>{tr(t, 'brief.degraded')}</div> : null}
@@ -312,17 +314,27 @@ export function briefDocument(props: BriefDocumentProps): ReactElement {
           : <Paragraph muted>{tr(t, 'brief.noGaps')}</Paragraph>}
       </Section>
       <Section title={tr(t, 'brief.ask')} className={focusClass}>
-        {hitlFocus
+        {blocked
           ? (
             <div className="bsim-hitl-cue">
-              <Tag tone="warn">{tr(t, `hitl.${hitlType}`, hitlType)}</Tag>
-              <span className="bsim-note" style={{ margin: 0 }}>{tr(t, 'brief.hitlFocus')}</span>
+              <Tag tone="warn">{tr(t, 'hitl.blocked')}</Tag>
+              <span className="bsim-note" style={{ margin: 0 }}>{text(p.ask?.hitl?.reason, '') || tr(t, 'brief.blockedNotice')}</span>
             </div>
           )
-          : null}
+          : hitlFocus
+            ? (
+              <div className="bsim-hitl-cue">
+                <Tag tone="warn">{tr(t, `hitl.${hitlType}`, hitlType)}</Tag>
+                <span className="bsim-note" style={{ margin: 0 }}>{tr(t, 'brief.hitlFocus')}</span>
+              </div>
+            )
+            : null}
+        {legacy ? <p className="bsim-note">{tr(t, 'brief.legacyNotice')}</p> : null}
         <div className="bsim-ask">
           <p className="bsim-ask-question">{text(ask.question, '')}</p>
-          <AskOptions t={t} ask={ask} footnote={props.readonly || ask.recorded ? null : tr(t, 'brief.answer')} />
+          {blocked || legacy
+            ? null
+            : <AskOptions t={t} ask={ask} footnote={props.readonly || ask.recorded ? null : tr(t, 'brief.answer')} />}
           {vm.canResumeInChat && vm.pendingHitl?.type
             ? (
               <div className="bsim-notready-actions">

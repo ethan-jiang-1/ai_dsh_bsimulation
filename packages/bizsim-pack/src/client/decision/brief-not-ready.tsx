@@ -126,7 +126,7 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
       </div>
       {question ? <p className="bsim-live-question">{question}</p> : null}
       <LiveStepStrip t={t} steps={liveSteps} className="bsim-live-steps" />
-      <p className="bsim-notready-lead">{tr(t, 'brief.notReadyLead')}</p>
+      <p className="bsim-notready-lead">{tr(t, isLive && pendingHitl ? 'brief.notReadyWaiting' : 'brief.notReadyLead')}</p>
       <ul className="bsim-notready-list">
         {humanItems.map(key => <li key={key}>{tr(t, key)}</li>)}
       </ul>

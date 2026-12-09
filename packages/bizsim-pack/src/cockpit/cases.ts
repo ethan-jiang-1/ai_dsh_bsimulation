@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { briefStatus } from '../lib/brief.ts'
+import { comparisonSet } from '../lib/decisions.ts'
+import { isArtifactReadError } from '../lib/read.ts'
 import { readQuestionSafe } from '../lib/navigation.ts'
 import { readState, type RunState } from '../lib/state.ts'
 import { errorCodeOf, errorMessageOf } from '../lib/value.ts'
@@ -84,6 +86,14 @@ function readCase(pathValue: string): CaseRunRow {
   let pending = null
   if (state) {
     const ledgerErrors: string[] = []
+    // Read the ledger for every run: a closed case with a corrupt DECISIONS.md
+    // must not look healthy just because no pending ask reads it.
+    try {
+      comparisonSet(runDir)
+    } catch (failure) {
+      if (isArtifactReadError(failure)) ledgerErrors.push(`decisions/DECISIONS.md: ${errorMessageOf(failure)}`)
+      else throw failure
+    }
     try {
       pending = pendingHitl(runDir, state, ledgerErrors)
     } catch (failure) {

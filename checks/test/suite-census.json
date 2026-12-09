@@ -533,6 +533,10 @@
       "lane": "spec",
       "tests": 6
     },
+    "tests/contracts/cockpit-state-honesty.spec.ts": {
+      "lane": "spec",
+      "tests": 4
+    },
     "tests/contracts/cockpit-studio.spec.ts": {
       "lane": "spec",
       "tests": 16
@@ -778,6 +782,10 @@
       "tests": 7
     },
     "tests/lib/cockpit/cases-current-run.spec.ts": {
+      "lane": "spec",
+      "tests": 1
+    },
+    "tests/lib/cockpit/cases-ledger-attribution.spec.ts": {
       "lane": "spec",
       "tests": 1
     },
