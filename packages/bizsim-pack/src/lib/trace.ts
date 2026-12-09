@@ -8,6 +8,7 @@ import {
   childSessionCandidates,
   describeSessionLookup,
   readSessionHeader,
+  readSessionTailText,
   resolveSessionLog,
   sessionTimeline,
   sessionsRoot,
@@ -103,6 +104,17 @@ function workspaceKeysOf(runDir: string): WorkspaceKeys {
   }
 }
 
+/**
+ * A recorded owner with a configured home but no log anywhere in it cannot be
+ * verified (a copied case, a pruned runtime home). Without a configured home we
+ * cannot tell, so the strict refusal stands.
+ */
+function isUnverifiableOwner(owner: unknown): boolean {
+  if (typeof owner !== 'string' || owner === '') return false
+  const lookup = describeSessionLookup(owner)
+  return lookup.home !== null && lookup.log === null
+}
+
 /** One owner, one error: the fast check and the locked repeat share it. */
 function assertNoForeignOwner(state: RunState, sessionId: string): void {
   if (typeof state.session_id === 'string' && state.session_id !== '' && state.session_id !== sessionId) {
@@ -124,30 +136,19 @@ export function attachSession(runDir: string, sessionId: string): RunState {
     )
   }
   if (lookup.log) {
-    // Bound hot-path attachSession to the log head when header cwd and
-    // working-directory/change already appear in the opening frames; fall back
-    // to summarizeSessionLog only when the head does not carry workingDirectory.
+    // The binding must follow the session's *last committed* working directory,
+    // not its opening frames: a session that moved to another run and back (or
+    // just moved) must not be accepted from the head alone.
     let cwd: string | null = null
     let workingDirectory: string | null = null
     try {
-      const head = readSessionHeader(lookup.log, { includeWorkingDirectory: true })
-      cwd = typeof head.header?.cwd === 'string' ? head.header.cwd : null
-      workingDirectory = typeof head.workingDirectory === 'string' ? head.workingDirectory : null
+      const summary = summarizeSessionLog(lookup.log)
+      cwd = summary.cwd
+      workingDirectory = summary.workingDirectory
     } catch (error) {
       throw new Error(`cannot read ${lookup.log}: ${errorMessageOf(error)}`)
     }
     const { runPath, workspace, runKey: canonicalRun, workspaceKey: canonicalWorkspace } = workspaceKeysOf(runDir)
-    const needFull = !cwd || !workingDirectory || canonicalPath(workingDirectory) !== canonicalRun
-    if (needFull && (!cwd || canonicalPath(cwd) === canonicalWorkspace)) {
-      let summary: SessionSummary
-      try {
-        summary = summarizeSessionLog(lookup.log)
-      } catch (error) {
-        throw new Error(`cannot read ${lookup.log}: ${errorMessageOf(error)}`)
-      }
-      cwd = summary.cwd
-      workingDirectory = summary.workingDirectory
-    }
     if (!cwd) {
       throw new Error(`session ${sessionId} has no session.cwd; cannot prove it belongs to ${runPath}`)
     }
@@ -174,12 +175,21 @@ export function attachSession(runDir: string, sessionId: string): RunState {
   }
   const current = readState(runDir)
   if (current.session_id === sessionId) return current
-  assertNoForeignOwner(current, sessionId)
+  // A recorded owner with no log anywhere in this home cannot be verified: it is
+  // a stale link (a copied case, a pruned runtime home), so the documented relink
+  // must be allowed instead of wedging every path.
+  if (lookup.log !== null && isUnverifiableOwner(current.session_id)) {
+    // fall through to the locked mutation, which overwrites the stale owner
+  } else {
+    assertNoForeignOwner(current, sessionId)
+  }
   const state = mutateState(runDir, (draft) => {
     // The fast check above reads outside the lock. Repeat it inside the
     // mutation so two concurrent binds cannot both observe an unbound run and
-    // let the later writer replace the earlier owner.
-    assertNoForeignOwner(draft, sessionId)
+    // let the later writer replace the earlier owner. A stale owner (no log in
+    // this home) is the one case the relink must replace, not refuse.
+    const stale = draft.session_id !== sessionId && isUnverifiableOwner(draft.session_id) && lookup.log !== null
+    if (!stale) assertNoForeignOwner(draft, sessionId)
     draft.session_id = sessionId
   })
   appendJournal(runDir, 'lead', `session linked: ${sessionId}`)
@@ -212,6 +222,25 @@ function finalLine(runDir: string): string {
 }
 
 /** Read-only facts behind the trace: state, the resolved log, its symptoms. */
+/** The last working directory a bounded tail of this log commits, or null. */
+function tailWorkingDirectory(log: string): string | null {
+  const text = readSessionTailText(log)
+  if (!text) return null
+  let found: string | null = null
+  for (const line of text.split('\n')) {
+    if (!line.includes('working-directory/change')) continue
+    try {
+      const parsed: unknown = JSON.parse(line)
+      const data = isRecord(parsed) ? parsed.data : null
+      const cwd = isRecord(data) && typeof data.cwd === 'string' ? data.cwd : null
+      if (cwd) found = canonicalPath(cwd)
+    } catch {
+      /* a torn line is skipped */
+    }
+  }
+  return found
+}
+
 export function traceFacts(runDir: string): TraceFactsResult {
   const state = readState(runDir)
   const lookup = state.session_id ? describeSessionLookup(state.session_id) : null
@@ -252,7 +281,12 @@ export function traceFacts(runDir: string): TraceFactsResult {
     logError,
     // The ambient cwd of a D90 session is the project workspace, not the run;
     // only a cwd outside that workspace (and outside the legacy run) is foreign.
-    cwdMismatch: Boolean(summary?.cwd && !legacyCwd && !onWorkspace),
+    // A session whose committed working directory is another run is foreign too,
+    // even when its cwd is this workspace.
+    cwdMismatch: Boolean(
+      (summary?.cwd && !legacyCwd && !onWorkspace)
+      || (summary?.workingDirectory && canonicalPath(summary.workingDirectory) !== canonicalPath(runDir)),
+    ),
   }
 }
 
@@ -495,9 +529,16 @@ export function findWorkspaceSessions(
         if (headerCwd === null) continue
         const headerKey = canonicalPath(headerCwd)
         if (headerKey !== runKey && headerKey !== workspaceKey) continue
-        if (headerKey !== runKey && typeof headWorking === 'string' && canonicalPath(headWorking) !== runKey) {
-          continue
-        }
+        // The head can name another run while the session works in this one now;
+        // a bounded tail read decides without paying for the whole log.
+        // The last committed working directory decides; the head may name this
+        // run and the tail another (or the reverse).
+        const tailKey = tailWorkingDirectory(log)
+        if (tailKey !== null && tailKey !== runKey) continue
+        // An unreadable tail falls back to the head: a head that names another
+        // run excludes the session, while a head with no working directory stays
+        // a workspace candidate (R-020).
+        if (tailKey === null && typeof headWorking === 'string' && canonicalPath(headWorking) !== runKey) continue
         try {
           summary = summarizeSessionLog(log)
         } catch (cause) {

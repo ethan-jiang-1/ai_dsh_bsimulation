@@ -253,11 +253,62 @@ function decompressZstdFrames(raw: Buffer, frames: readonly (readonly [number, n
   return Buffer.concat(frames.map(([start, end]) => zlib.zstdDecompressSync(raw.subarray(start, end))))
 }
 
+/**
+ * The last committed lines of a session log, bounded.
+ *
+ * A session can move after it was created, so the head cannot decide which run
+ * it works in now. Reading the whole log for every candidate would reintroduce
+ * the slow-home cost (BUG-335), so this reads a bounded tail: the last whole
+ * zstd frame for a compressed log, or the last chunk for a plain `.jsonl`.
+ * A torn or unreadable tail returns '' and the caller keeps its head decision.
+ */
+export function readSessionTailText(logPath: string, windowBytes = 128 * 1024): string {
+  let fd: number
+  try {
+    fd = fs.openSync(logPath, 'r')
+  } catch {
+    return ''
+  }
+  try {
+    const size = fs.fstatSync(fd).size
+    const length = Math.min(windowBytes, size)
+    if (length <= 0) return ''
+    const start = size - length
+    const buf = Buffer.alloc(length)
+    fs.readSync(fd, buf, 0, length, start)
+    if (!/\.zstd$/.test(logPath)) return buf.toString('utf8')
+    if (typeof zlib.zstdDecompressSync !== 'function') return ''
+    // The window may start mid-frame; a zstd frame always starts with its magic.
+    const starts: number[] = []
+    for (let index = 0; index + 4 <= buf.length; index += 1) {
+      if (buf.readUInt32LE(index) === ZSTD_MAGIC) starts.push(index)
+    }
+    const last = starts.at(-1)
+    if (last === undefined) return ''
+    let frame = buf.subarray(last)
+    // The tail may be cut by a crash: keep the longest prefix that decompresses.
+    for (let attempt = 0; attempt < 4 && frame.length > 8; attempt += 1) {
+      try {
+        return zlib.zstdDecompressSync(frame).toString('utf8')
+      } catch {
+        frame = frame.subarray(0, frame.length - 1)
+      }
+    }
+    return ''
+  } catch {
+    return ''
+  } finally {
+    fs.closeSync(fd)
+  }
+}
+
 export function readSessionText(logPath: string): string {
   const raw = fs.readFileSync(logPath)
   if (!/\.zstd$/.test(logPath)) return raw.toString('utf8')
   if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable')
-  const frames = scanFrames(raw)
+  // A crash can leave the last frame half-written; DSH's own scanner returns the
+  // complete frames and repairs the tail, so a torn tail must not blind the log.
+  const frames = scanFrames(raw, { allowTruncated: true })
   if (!frames) throw new Error('bad zstd framing')
   return decompressZstdFrames(raw, frames).toString('utf8')
 }
@@ -331,7 +382,7 @@ export function forEachSessionEvent(logPath: string, visit: SessionEventVisitor)
   } else {
     const raw = fs.readFileSync(logPath)
     if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable')
-    const frames = scanFrames(raw)
+    const frames = scanFrames(raw, { allowTruncated: true })
     if (!frames) throw new Error('bad zstd framing')
     const decoder = new StringDecoder('utf8')
     for (const [start, end] of frames) {
@@ -710,6 +761,10 @@ export function summarizeSessionLog(logPath: string): SessionSummary {
       assistantText += `\n${text}`
       if (assistantText.length > MAX_SUMMARY_TEXT) assistantText = assistantText.slice(-MAX_SUMMARY_TEXT)
       if (text) lastAssistant = text.slice(0, 240)
+    }
+    if (type === 'turn/start') {
+      turnEnded = false
+      lastTurnOutcome = null
     }
     const turn = classifyTurnEnd(type, data)
     if (turn) {

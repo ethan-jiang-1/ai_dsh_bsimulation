@@ -129,6 +129,9 @@ test('repeated created events attach the same session idempotently', () => {
 test('a different session cannot steal a run that already has an owner', () => {
   const { workspace, run, home } = project()
   mutateState(run, (state) => { state.session_id = 'session-owner-0001' })
+  // The owner is verifiable (its log works in this run), so the guard must hold;
+  // an unverifiable owner is the stale case the documented relink may replace.
+  writeSessionLog(home, 'session-owner-0001', workspace, run)
   writeSessionLog(home, 'session-second-0002', workspace, run)
   const { ctx, handlers, warnings } = harness()
   installSessionLink(ctx)

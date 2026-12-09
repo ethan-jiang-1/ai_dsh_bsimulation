@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, isRenderableRun } from '../lib/read.ts'
+import { describeSessionLookup } from '../lib/session-log.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
 import { hostService, type HostLoggerContext } from './trace-log.ts'
@@ -346,42 +347,28 @@ export async function retirePriorViewers(
   return retired
 }
 
-const hostViewSessionsByCtx = new WeakMap<object, Set<string>>()
-const fallbackViewSessions = new Set<string>()
-
-function viewSessionSetFor(ctx: unknown): Set<string> {
-  if (ctx && typeof ctx === 'object') {
-    let set = hostViewSessionsByCtx.get(ctx)
-    if (!set) {
-      set = new Set()
-      hostViewSessionsByCtx.set(ctx, set)
-    }
-    return set
-  }
-  return fallbackViewSessions
-}
+// Session ids are unique in one host process; the mark must be visible from the
+// context that mounts the routes and the context that owns the session-link
+// listener (they are different Cordis children), so it cannot be keyed by
+// Context identity.
+const hostViewSessions = new Set<string>()
 
 /** Record a session as a read-only viewer in host memory so session-link never claims ownership. */
-export function markHostViewSession(ctx: unknown, sessionId: unknown): void {
+export function markHostViewSession(_ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
-  viewSessionSetFor(ctx).add(sessionId)
+  hostViewSessions.add(sessionId)
 }
 
 /** Clear read-only viewer status once a session binds, resets, or retires. */
-export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
+export function clearHostViewSession(_ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
-  if (ctx && typeof ctx === 'object') {
-    hostViewSessionsByCtx.get(ctx)?.delete(sessionId)
-    return
-  }
-  fallbackViewSessions.delete(sessionId)
+  hostViewSessions.delete(sessionId)
 }
 
 /** True when the host opened this session in read-only view mode on the given Context. */
-export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
+export function isHostViewSession(_ctx: unknown, sessionId: unknown): boolean {
   if (typeof sessionId !== 'string' || sessionId === '') return false
-  if (ctx && typeof ctx === 'object') return hostViewSessionsByCtx.get(ctx)?.has(sessionId) ?? false
-  return fallbackViewSessions.has(sessionId)
+  return hostViewSessions.has(sessionId)
 }
 
 function lastWorkingDirectoryChange(events: readonly unknown[]): unknown {
@@ -451,7 +438,15 @@ function validateEnterTarget(
     return { error: errorMessageOf(error) }
   }
   if (mode === 'bind' && owner && owner !== sessionId) {
-    return { error: `run ${run} is already linked to ${owner}; refusing to bind ${sessionId}` }
+    // An owner whose log is nowhere in this home cannot be verified (a copied
+    // case or a pruned runtime home); the documented relink must be allowed so
+    // the case can be traced again instead of staying wedged.
+    const lookup = describeSessionLookup(owner)
+    const requested = describeSessionLookup(sessionId)
+    const stale = lookup.home !== null && lookup.log === null && requested.log !== null
+    if (!stale) {
+      return { error: `run ${run} is already linked to ${owner}; refusing to bind ${sessionId}` }
+    }
   }
   return { owner }
 }

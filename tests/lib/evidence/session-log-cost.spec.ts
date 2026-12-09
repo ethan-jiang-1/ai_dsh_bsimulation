@@ -249,7 +249,10 @@ test('findWorkspaceSessions filters other-run workspace sessions from head metad
     assert.equal(otherFullReads, 0, `other-run zstd log must not be fully read/decompressed (got ${otherFullReads})`)
     assert.deepEqual(found.map(s => s.id).sort(), [corruptId, ownId].sort(),
       'runA session and frame-2-corrupt workspace session should be returned under includeUnreadable: true, excluding other-run session')
-    assert.ok(found.find(s => s.id === corruptId)?.error, 'frame-2-corrupt workspace session must carry error')
+    // A torn/corrupt tail is repaired (DSH reads the committed frames), so the
+    // session is attributable without an error; a wholly unreadable log still
+    // carries one (covered by the not-zstd case below).
+    assert.equal(found.find(s => s.id === corruptId)?.error ?? null, null)
   } finally {
     fs.readFileSync = origReadFileSync
     fs.rmSync(home, { recursive: true, force: true })

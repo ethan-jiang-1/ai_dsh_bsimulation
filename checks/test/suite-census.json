@@ -965,6 +965,10 @@
       "lane": "spec",
       "tests": 25
     },
+    "tests/lib/host/session-trace-contract.spec.ts": {
+      "lane": "spec",
+      "tests": 7
+    },
     "tests/lib/method/calc.spec.ts": {
       "lane": "spec",
       "tests": 14

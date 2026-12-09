@@ -1,6 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {
   enterSession,
@@ -500,7 +501,25 @@ test('persisted session without live agent resolves projection and bind after re
   assert.equal(enterRes.error, undefined)
   assert.equal(enterRes.run, owned)
 
-  const foreignEnter = await enterSession(ctx, { sessionId: 'session-blank', run: owned, mode: 'bind' })
+  // A verifiable owner (its log exists in this home and works in the run) is not
+  // stealable by a blank session.
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-host-ws-home-'))
+  const logDir = path.join(home, 'sessions', '--group--', 'session-p3a')
+  fs.mkdirSync(logDir, { recursive: true })
+  fs.writeFileSync(path.join(logDir, 'session.v4.jsonl'), `${[
+    JSON.stringify({ type: 'session', id: 'session-p3a', cwd: ws }),
+    JSON.stringify({ type: 'working-directory/change', data: { cwd: owned } }),
+    JSON.stringify({ type: 'turn/end' }),
+  ].join('\n')}\n`, 'utf8')
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  let foreignEnter
+  try {
+    foreignEnter = await enterSession(ctx, { sessionId: 'session-blank', run: owned, mode: 'bind' })
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+  }
   assert.match(foreignEnter.error!, /already linked/)
   assert.ok(disposedCount >= 3, 'observeSession handles must always be disposed')
 })
