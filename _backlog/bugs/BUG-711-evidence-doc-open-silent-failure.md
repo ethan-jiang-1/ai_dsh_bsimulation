@@ -73,6 +73,58 @@ P1 缺陷，漏在「可见性/失败面」：现有 `tests/contracts/cockpit-*.
 - 兜底不误导：`完整决策简报` 在 `openDocument` 失败时不得把用户丢到裸 `/bizsim/final?...` 页面。
 - 边界保持：健康宿主上五个入口仍然就地打开同一批文件，`process.steps` 的 `ran` 语义不变。
 
+## 红绿证据
+
+- 先红: 反向补丁下 `npx vitest run --config vitest.config.ts tests/contracts/cockpit-ui-failure.spec.ts` -> `AssertionError: a refused open shows the refusal at the click site`
+- 后绿: 同一命令在当前树 -> pass（1 文件 1 用例；`tests/contracts/cockpit` 19 文件 292 用例全绿）
+- 变异: `pnpm backlog:prove-red BUG-711`（反向补丁见下；只回退两个判定点，保留新测试）
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/contract/primitives.tsx b/packages/bizsim-pack/src/client/contract/primitives.tsx
+index 50bf166a..2cb0fc5e 100644
+--- a/packages/bizsim-pack/src/client/contract/primitives.tsx
++++ b/packages/bizsim-pack/src/client/contract/primitives.tsx
+@@ -116,9 +116,6 @@ export function FinalLink(props: FinalLinkProps): ReactElement | null {
+       >
+         {props.label}
+       </a>
+-      {failed
+-        ? <span className="bsim-note bsim-doc-failed" role="alert">{props.failedLabel ?? 'doc.openFailed'}</span>
+-        : null}
+     </span>
+   )
+ }
+@@ -190,9 +187,6 @@ export function EvidenceFooter(props: EvidenceFooterProps): ReactElement | null
+           )
+           : null}
+       </div>
+-      {failedKey && props.t
+-        ? <div className="bsim-state bsim-state--error bsim-doc-failed" role="alert">{tr(props.t, 'doc.openFailed')}</div>
+-        : null}
+     </div>
+   )
+ }
+diff --git a/packages/bizsim-pack/src/client/contract/view-model.ts b/packages/bizsim-pack/src/client/contract/view-model.ts
+index 0965275d..413bc7de 100644
+--- a/packages/bizsim-pack/src/client/contract/view-model.ts
++++ b/packages/bizsim-pack/src/client/contract/view-model.ts
+@@ -239,12 +239,12 @@ export function deriveCaseViewModel(options?: {
+     errors: {
+       projection: projErrors,
+       read: readErrors,
+-      gate: gateErrors,
++      gate: [],
+       process: procErrors,
+       studio: studioErrors,
+       studioLoad: Boolean(opts.studioError),
+     },
+-    degraded: readErrors.length > 0,
++    degraded: projErrors.length > 0,
+     runPath: proj?.run?.path ?? null,
+     finalExists: proj?.final?.exists === true,
+     canDraftInComposer: capabilities.canDraft && typeof opts.inputActions?.setDraft === 'function',
+```
+
 ## 修复关联
 
 - `packages/bizsim-pack/src/client/contract/primitives.tsx`（`EvidenceFooter` / `FinalLink` 的失败态）
