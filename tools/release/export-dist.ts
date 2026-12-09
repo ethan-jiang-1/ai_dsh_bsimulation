@@ -356,7 +356,7 @@ bundle 成员变化要重启 profile；安装成功后**没有命令级回滚**�
 ## 九、卸载与数据
 
 \`\`\`sh
-${facts.cli} uninstall --profile ${facts.profile}   # 只删部署记录
+${facts.cli} uninstall --home "$DSH_HOME" --profile ${facts.profile}   # 只删部署记录
 dsh plugin --profile ${facts.profile} remove ${facts.name}
 \`\`\`
 
@@ -364,7 +364,7 @@ dsh plugin --profile ${facts.profile} remove ${facts.name}
 从 0.3.x 升级上来的 profile 还会带 4 行旧默认值，需要清一次：
 
 \`\`\`sh
-${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
+${facts.cli} uninstall --home "$DSH_HOME" --profile ${facts.profile} --legacy-rows
 \`\`\`
 
 它只删仍与 0.3.x 写入值逐字一致的 \`workspace-controller\`、\`agent-preset-registry\`、
