@@ -254,6 +254,17 @@ export function checkHygiene(root: string): { ok: boolean; errors: string[]; war
     }
   }
 
+  // The repository root is not a workspace: a `case-*` directory here means a
+  // run was created in the wrong place (or a probe leaked its fixture). Runs
+  // live under a project's `runs/`, which is gitignored.
+  const strayRuns = fs.readdirSync(root, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && /^case-/.test(entry.name))
+    .map(entry => entry.name)
+    .sort()
+  if (strayRuns.length > 0) {
+    errors.push(`repository root contains run directories (${strayRuns.join(', ')}); runs belong under a project's runs/`)
+  }
+
   if (exists(path.join(root, 'checks/test/suite-census.json')) || exists(path.join(root, 'tests'))) {
     errors.push(...censusErrors(root))
   }

@@ -891,3 +891,9 @@ test('hygiene gate enforces suite-census alignment when tests/ or suite-census.j
   expectError(checkHygiene(root), /suite test count changed: tests\/sample\.spec\.mjs/, 'hygiene census drift')
 })
 
+
+test('hygiene gate catches a run directory created at the repository root', () => {
+  const root = tempRoot()
+  fs.mkdirSync(path.join(root, 'case-null'))
+  expectError(checkHygiene(root), /repository root contains run directories \(case-null\)/)
+})

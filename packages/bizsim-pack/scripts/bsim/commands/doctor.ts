@@ -320,6 +320,23 @@ function checkProfileSurface({
   return { dir }
 }
 
+/**
+ * The installed pack must carry every patch its manifest declares.
+ *
+ * `dsh plugin add` copies the tarball; if a preset patch or `cordis.patch.yml`
+ * was omitted by a bad build, the profile still starts and the row or preset
+ * just never composes. Name the missing file instead of leaving that silent.
+ */
+export function bundlePatchProblems(installed: string, manifest: PackageManifestJson): string[] {
+  const raw = manifest.dsh?.bundle?.patch
+  const patches = Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === 'string') : []
+  if (patches.length === 0) {
+    return ['installed pack declares no dsh.bundle.patch; its presets and host row will not compose']
+  }
+  const missing = patches.filter(entry => !isFile(path.join(installed, entry.replace(/^\.\//, ''))))
+  return missing.length === 0 ? [] : [`installed pack is missing bundle patch files: ${missing.join(', ')}`]
+}
+
 function checkInstalledPack({
   home,
   profile,
@@ -342,6 +359,13 @@ function checkInstalledPack({
       installedVersion = typeof parsed.version === 'string' ? parsed.version : asText(parsed.version)
       const installedIdentity = packIdentity(installed)
       add('pack-installed', true, installedVersion)
+      const patchProblems = bundlePatchProblems(installed, parsed)
+      const patchCount = Array.isArray(parsed.dsh?.bundle?.patch) ? parsed.dsh.bundle.patch.length : 0
+      add(
+        'bundle-patches',
+        patchProblems.length === 0,
+        patchProblems.length === 0 ? `${patchCount} bundle patch files present` : patchProblems.join('; '),
+      )
       const current = currentPack().identity
       if (installedVersion !== current.version) {
         add('pack-version', false, `profile has ${installedVersion}, this bsim is ${current.version}`, 'warning')

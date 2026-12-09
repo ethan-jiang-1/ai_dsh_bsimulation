@@ -43,7 +43,10 @@ export interface PackageManifestJson {
   readonly name?: unknown
   readonly version?: unknown
   readonly dependencies?: Readonly<Record<string, unknown>> | undefined
-  readonly dsh?: { readonly profile?: { readonly bundles?: readonly unknown[] | undefined } | undefined } | undefined
+  readonly dsh?: {
+    readonly profile?: { readonly bundles?: readonly unknown[] | undefined } | undefined
+    readonly bundle?: { readonly patch?: readonly unknown[] | undefined } | undefined
+  } | undefined
   readonly [key: string]: unknown
 }
 
