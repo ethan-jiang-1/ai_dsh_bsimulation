@@ -481,11 +481,21 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M46',
     name: 'cockpit projection route skips run-set-as-workspace refusal',
     file: 'packages/bizsim-pack/src/cockpit/routes.ts',
-    from: `function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+    from: `function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+  const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
+  if (method !== 'GET' && method !== 'HEAD') {
+    send(res, 405, { error: 'projection is a read-only route; use GET', code: 'method-not-allowed' })
+    return
+  }
   const url = new URL(req.url ?? '/', 'http://localhost')
   const onRunSet = runSetRefusal(req)
   if (onRunSet) {`,
-    to: `function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+    to: `function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+  const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
+  if (method !== 'GET' && method !== 'HEAD') {
+    send(res, 405, { error: 'projection is a read-only route; use GET', code: 'method-not-allowed' })
+    return
+  }
   const url = new URL(req.url ?? '/', 'http://localhost')
   const onRunSet = runSetRefusal(req)
   if (false && onRunSet) {`,

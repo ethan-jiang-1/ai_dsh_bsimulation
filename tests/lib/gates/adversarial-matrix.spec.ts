@@ -137,6 +137,16 @@ test('cockpit read routes fail closed cleanly on symlinks, run sets, dir collisi
   // Also test corrupted runs/_run-settings.json (returns 500 machine error without crashing handler).
   fs.writeFileSync(path.join(world.fixtureWs, 'runs', '_run-settings.json'), '{"truncated":', 'utf8')
 
+  // The symlinked FINAL has its own refusal code: a broad catch-all would still
+  // answer 400 without leaking, so the code is what proves containment was seen.
+  {
+    const handler = handlers.get('/bizsim/final')
+    assert.ok(handler)
+    const res = makeResponseCapture()
+    await handler(fakeReq('GET', `/bizsim/final?run=${encodeURIComponent(world.runDir)}`, null), res)
+    assert.match(res.body, /"code":"symlink-final"/)
+  }
+
   for (const [method, url, body] of routes) {
     const pathname = url.split('?')[0] ?? ''
     const handler = handlers.get(pathname)
