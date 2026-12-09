@@ -39,7 +39,7 @@ The same proof is not repeated at every step:
 |---|---|---|
 | commit | `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`) | cheap structure signal; the pack surface is proven at push/CI |
 | push | `pnpm export-dist` (when `packages/bizsim-pack/**` moved) + `pnpm verify --strict-warnings` + `pnpm test:coverage` + `pnpm test:mutants` + `pnpm test:client:whole` (+ `pnpm test:page` when `src/client`/`client`/`src/cockpit` moved) | CI-parity full proof (`posttest:coverage` + 0 warnings + kill-rate + whole-client + path-scoped DOM geometry) before remote |
-| CI | `vendor-build` (cached by `vendor/MANIFEST.json`) + `verify --strict-warnings` + single-pass `test:coverage` (host + client floors) + `test:mutants` + `dom-smoke` + `whole-client` + path-scoped `dsh-page` + optional `windows` canary | the exhaustive cross-OS, whole-client, and headless-browser record |
+| CI | `vendor-build` (cached by `vendor/MANIFEST.json`) + `verify --strict-warnings` + single-pass `test:coverage` (host + client floors) + `test:mutants` + `dom-smoke` + `whole-client` + path-scoped `dsh-page` + optional `windows` canary | the macOS CI record (plus the optional Windows canary): whole-client and headless-browser included |
 
 Two-step clean-tree closeout when `packages/bizsim-pack/**` moved (because `export-dist` and `test:mutants --record-baseline` require a clean tree): commit the verified change + `test:census` first, then run `pnpm export-dist && pnpm test:mutants --record-baseline` and commit the refreshed baselines. Whenever adding defensive `try/catch` or guard branches in shipped files, ship the fault-injection test (or delete unreachable dead alternatives) in the same change so `coverage-baseline.json` headroom is never silently consumed.
 

@@ -73,7 +73,7 @@ proves the code path, not model behavior; label it as such.
 |---|---|---|
 | Host `present` → `logs/present.jsonl` → `publish` | `tests/lib/host/host-publish.spec.ts` (real host `apply`, fake event bus) | a real model turn chose to call `present` |
 | previous release → current run | `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>` (real historical pack) | a user's live deployment/upgrade |
-| Linux | `.github/workflows/release-canary.yml` (`ubuntu-latest`: `pnpm verify` + `pnpm test`) | not run on this macOS host; CI is the evidence |
+| CI (macOS) | `.github/workflows/release-canary.yml` (`macos-latest`: `pnpm verify` + `pnpm test`) | the Windows canary stays optional; no Linux runner is provisioned |
 | Windows paths | optional `release:windows-canary` + non-blocking CI job | anything on Windows; not a release blocker |
 
 A pre-workspace release (`0.1.x`) puts its cases directly under `cases/`, which the
@@ -108,8 +108,8 @@ mechanic check; it is not a historical compatibility claim.
 1. Pick the number (semver; the pack is the publish unit).
 2. Bump **both** `package.json` versions to the same string in one commit.
 3. Run `pnpm release:preflight --previous-ref <previous-release-ref>`. The
-   optional Windows canary is non-blocking (`--with-windows`); Linux is the
-   `ubuntu-latest` CI job.
+   optional Windows canary is non-blocking (`--with-windows`); the required CI
+   job runs on `macos-latest`.
 4. Commit as `Release X.Y.Z`.
 5. Tag the release commit: `git tag -a X.Y.Z -m "BizSim on DSH X.Y.Z"`.
 6. **Before pushing**, verify the tag is an installable artifact, not just a
