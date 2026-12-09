@@ -6,7 +6,7 @@ files here are.
 ## Start here
 1. Read `CURRENT.md` — it is also injected as a workspace instruction.
 2. Load the entry skill it names with the `skill` tool; if it says `none`, stop.
-3. Read only the files that skill names. Do not scan the tree.
+3. Read only what the skill names, not the pack's code. Do not scan the tree.
 4. If lost, read `README.md` (case map) or `reference/PHASES.md` (contract).
 `CURRENT.md` is derived; `state.json` is machine state; the skill is the
 procedure. Do not infer the phase from the directory listing.

@@ -1,0 +1,116 @@
+{
+  "schema": "decision-brief/1",
+  "call": {
+    "recommendation": "<go|conditional_go|no_go|insufficient_evidence>",
+    "confidence": "<low|medium|high>",
+    "confidence_reason": "<one line: what bounds the confidence>",
+    "owner": "<who decides>",
+    "clock": "<decision deadline or trigger; required unless quick_review>",
+    "reversibility": "<one_way|two_way|not_declared>",
+    "review_date": "<when to re-review; required for decision_review>",
+    "trigger": "<what reopens the question; required when recommendation is no_go>"
+  },
+  "criteria": {
+    "used": ["<criterion actually applied>"],
+    "risk_posture": "<named posture; needed when used is empty outside quick_review>",
+    "opposite_branch": "<the branch not taken, and why>"
+  },
+  "crux": [
+    {
+      "id": "<K1>",
+      "claim": "<one testable claim>",
+      "why": "<why it decides>",
+      "status": "<verified|not_verified|rejected>",
+      "refs": ["<B-* or evidence file; verified needs refs or formula_ref>"],
+      "formula_ref": "<optional: registered formula id>",
+      "falsifier": "<what observation would break it; stress_test needs one>",
+      "owner": "<who checks it>",
+      "route": "<how it gets checked>"
+    }
+  ],
+  "change": [
+    {
+      "variable": "<driver>",
+      "current": "<number or text>",
+      "unit": "<unit>",
+      "period": "<period>",
+      "effect": "<number>",
+      "effect_kind": "<delta|ending_cash|level|ratio|duration>",
+      "threshold": "<number or decision rule; needed outside quick_review>",
+      "verification_step": "<or how the row is verified>",
+      "not_computed": "<boolean>",
+      "reason": "<reason when not_computed is true>",
+      "source": "<B-* or SRC-*>"
+    }
+  ],
+  "against": {
+    "dissent": [
+      {
+        "lens": "<lens>",
+        "claim": "<the disagreement>",
+        "what_would_resolve": "<what evidence resolves it>"
+      }
+    ],
+    "red_team": [
+      {
+        "failure_mode": "<failure mode>",
+        "kill_criterion": "<the criterion that stops the plan>"
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "gap": "<missing input>",
+      "critical": "<boolean>",
+      "impact": "<what it conditions>",
+      "owner": "<who closes it>",
+      "route": "<action; an evidence route never names the candidate decision>",
+      "route_kind": "<evidence|decision>",
+      "due": "<date>"
+    }
+  ],
+  "instrument": {
+    "inputs": "<what went in>",
+    "analysis": "<what was run>",
+    "panel": {
+      "nature": "<who reviewed>",
+      "confidence": "<number>",
+      "scale": "<scale>"
+    },
+    "validation": {
+      "assessment": "<PEV-A result, or not run>",
+      "candidate": "<PEV-C result, or not run>",
+      "conditions": [
+        {
+          "id": "<condition id>",
+          "severity": "<major|critical|minor>",
+          "status": "<satisfied|open>",
+          "text": "<the condition>"
+        }
+      ]
+    },
+    "not_done": "<what was not done>"
+  },
+  "ask": {
+    "question": "<the decision question>",
+    "options": [
+      {
+        "label": "<option>",
+        "consequence": "<what choosing it does>",
+        "protocol_option": "<adopt|revise|alternative|reject>"
+      },
+      {
+        "label": "<option>",
+        "consequence": "<what choosing it does>",
+        "protocol_option": "<adopt|revise|alternative|reject>"
+      }
+    ],
+    "recommended": "<label of one option; null for no recommendation>"
+  },
+  "provenance": {
+    "as_of": "<ISO instant>",
+    "decisions_recorded": ["<DEC-*>"],
+    "source_iteration": "<integer>",
+    "source_basis_digest": "<64-hex or null>"
+  }
+}

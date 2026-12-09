@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-09
+skip_specs: true
+x-conforms-to:
+  - "agent/orchestration::The Lead reads and searches only the workspace, the attachment store, and human-given paths"
+  - "agent/orchestration::Shipped carriers stay aligned with phase and gate contracts"
+  - "artifacts/decision-brief::The brief carries the required depth by run type"
+x-schema-rev: 4

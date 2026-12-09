@@ -3,6 +3,9 @@
 Three rules: **file as interface**, **content = done** (presence is necessary,
 not sufficient), **template = schema instance**. A gate may check presence; the
 Lead owns the content. A phase minimum here is a contract, not a green check.
+**The pack's code is not a reading surface**: `lib/`, `src/`, and `scripts/`
+implement the gates; a skill, a `*.template.*` file, or the gate's `check`
+message states every field.
 
 | Phase | Entry skill | Read | Produce | Gate to next | Next |
 |---|---|---|---|---|---|

@@ -653,6 +653,10 @@
       "lane": "spec",
       "tests": 2
     },
+    "tests/contracts/lead-reading-surface.spec.ts": {
+      "lane": "spec",
+      "tests": 1
+    },
     "tests/contracts/locale-copy-truth.spec.ts": {
       "lane": "spec",
       "tests": 10
@@ -711,7 +715,7 @@
     },
     "tests/contracts/template-skill-gate-conformance.spec.ts": {
       "lane": "spec",
-      "tests": 2
+      "tests": 8
     },
     "tests/contracts/tool-parity.spec.ts": {
       "lane": "spec",

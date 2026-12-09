@@ -92,7 +92,8 @@ via final output/`subagent-settled` without `bash sleep` polling); Lead owns
 
 ## Decision brief (v9+)
 
-A v9+ case (`run_schema_version >= 9`) authors `assessment/DECISION.json` as the only brief. The blocks are
+A v9+ case (`run_schema_version >= 9`) authors `assessment/DECISION.json` as the only brief; start
+from the shipped `assessment/DECISION.template.json`. The blocks are
 `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`,
 and `provenance`; the `brief` gate and the `decision-brief` spec own the fields.
 Each rendered row names its fields: `against.dissent[]` uses `lens`, `claim`,

@@ -31,8 +31,10 @@ conclusion` citation must be a settled D-ID.
 For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
 
 1. Write `assessment/DECISION.json` with `call`, `criteria`, `crux`, `change`,
-   `against`, `gaps`, `instrument`, `ask`, and `provenance`. Name the row
-   fields: `against.dissent[]` uses `lens` + `claim` + `what_would_resolve`
+   `against`, `gaps`, `instrument`, `ask`, and `provenance`. Start from
+   `assessment/DECISION.template.json`: replace every `<...>` (an enum
+   placeholder lists the allowed values); an unfilled copy fails the gate.
+   Name the row fields: `against.dissent[]` uses `lens` + `claim` + `what_would_resolve`
    (or `resolved_by`); `against.red_team[]` uses `failure_mode` +
    `kill_criterion`; `change[]` uses `current` + `source` (or `reason`);
    `gaps[].route` omits repeating `route_kind:`. Decisions belong in

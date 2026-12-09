@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.ts'
 import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief-render.ts'
+import { validateBrief } from '../../packages/bizsim-pack/src/lib/brief-core.ts'
 import { basisDigest, planDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { DECISION_OPTIONS, DECISION_PHASES } from '../../packages/bizsim-pack/src/lib/decisions.ts'
 import { BASIS_SECTIONS, REQUIRED_COLUMNS as BASIS_REQUIRED_COLUMNS } from '../../packages/bizsim-pack/src/lib/gates/basis.ts'
@@ -409,7 +410,138 @@ test('shipped ASSESSMENT, panel, PEV-A, CANDIDATE, PEV-C, and FINAL templates pa
   }
 })
 
+type RunType = 'quick_review' | 'stress_test' | 'decision_review'
+
+const DECISION_TEMPLATE = 'assessment/DECISION.template.json'
+const RUN_TYPES: readonly RunType[] = ['quick_review', 'stress_test', 'decision_review']
+
+/** Enum fields whose template placeholder lists the allowed values; compared with the gate's own message. */
+const DECISION_ENUM_FIELDS = [
+  'call.recommendation',
+  'call.confidence',
+  'call.reversibility',
+  'crux.0.status',
+  'change.0.effect_kind',
+  'gaps.0.route_kind',
+  'instrument.validation.conditions.0.severity',
+] as const
+
+/**
+ * Fill every `<...>` placeholder of the shipped template with a value the gate accepts, taking the first
+ * alternative of an enum list so the instance is valid for the strictest run type. Nothing here encodes
+ * the gate's rules: `validateBrief` is the authority.
+ */
+interface TemplateSlot {
+  holder: Record<string, unknown>
+  key: string | number
+}
+
+function fillDecisionTemplate(
+  template: unknown,
+  ctx: { state: { iteration: number; basis_digest: string | null }; decisions: string[] },
+): unknown {
+  const one = (raw: string): unknown => {
+    if (!/^<.*>$/.test(raw)) return raw
+    const body = (raw.slice(1, -1).split(';')[0] ?? '').trim()
+    if (body === 'DEC-*') return ctx.decisions
+    if (body.includes('|')) return (body.split('|')[0] ?? '').trim()
+    switch (body) {
+      case 'integer': return ctx.state.iteration
+      case '64-hex or null': return ctx.state.basis_digest
+      case 'ISO instant': return '2026-01-01T00:00:00Z'
+      case 'number': return 3
+      case 'boolean': return false
+      default: return 'sample'
+    }
+  }
+  const walk = (value: unknown): unknown => {
+    if (typeof value === 'string') return one(value)
+    if (Array.isArray(value)) {
+      // a one-row `["<DEC-*>"]` stands for the whole confirmed set
+      const only: unknown = value[0]
+      if (value.length === 1 && typeof only === 'string' && /^<DEC-\*>$/.test(only)) return ctx.decisions
+      return value.map(item => walk(item))
+    }
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v)]))
+    }
+    return value
+  }
+  return walk(template)
+}
+
+function templateSlot(root: Record<string, unknown>, dotted: string): TemplateSlot {
+  const parts = dotted.split('.')
+  const key = parts.pop() ?? ''
+  let holder: Record<string, unknown> = root
+  for (const part of parts) holder = holder[part] as Record<string, unknown>
+  return { holder, key: /^\d+$/.test(key) ? Number(key) : key }
+}
+
+test('the shipped DECISION template instantiates into a brief every run type accepts and its enum lists match the gate\'s own messages', () => {
+  const templatePath = path.join(TEMPLATE_ROOT, DECISION_TEMPLATE)
+  assert.ok(fs.existsSync(templatePath), `${DECISION_TEMPLATE} must ship: the brief gate has no schema instance for the Lead to copy`)
+  const rawText = fs.readFileSync(templatePath, 'utf8')
+  const template = JSON.parse(rawText) as Record<string, unknown>
+
+  const { root, runDir, digest } = makeTempRun('decision_review')
+  try {
+    const state = readState(runDir)
+    const decisions = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8').match(/DEC-\d+/g) ?? []
+    assert.ok(decisions.length > 0, 'the temp run must carry confirmed ledger decisions')
+    const ctx = { state: { iteration: state.iteration, basis_digest: state.basis_digest ?? null }, decisions }
+    const filled = fillDecisionTemplate(template, ctx) as Record<string, unknown>
+
+    // 1. Unfilled, the template is refused as a placeholder copy — for every run type.
+    for (const runType of RUN_TYPES) {
+      const raw = validateBrief(template, { runType, state })
+      assert.equal(raw.errors.length > 0, true, `${runType}: an unfilled DECISION template must not pass the brief gate`)
+      assert.ok(raw.errors.some(error => /placeholder value/.test(error)), `${runType}: the unfilled template must be refused as placeholders`)
+    }
+
+    // 2. Filled, it is a complete instance of the gate — for every run type, against the run's own state.
+    for (const runType of RUN_TYPES) {
+      const result = validateBrief(filled, { runType, state })
+      assert.deepEqual(result.errors, [], `${runType}: the filled DECISION template must satisfy every rule the brief gate enforces`)
+    }
+
+    // 3. Each enum list the template teaches equals what the gate itself prints for that field.
+    for (const field of DECISION_ENUM_FIELDS) {
+      const placeholder = String(templateSlot(template, field).holder[templateSlot(template, field).key])
+      assert.match(placeholder, /^<[^<>]*\|[^<>]*>$/, `${field}: the template must list the allowed values as <a|b|c>`)
+      const taught = new Set((placeholder.slice(1, -1).split(';')[0] ?? '').split('|').map(value => value.trim()))
+      const probe = structuredClone(filled)
+      const slot = templateSlot(probe, field)
+      slot.holder[slot.key] = '__not_a_value__'
+      const gateField = field.replace(/\.(\d+)\./g, '[$1].')
+      const message = validateBrief(probe, { runType: 'decision_review', state }).errors
+        .find(error => error.startsWith(`${gateField}: must be `))
+      assert.ok(message, `${field}: an invalid value must make the gate print the allowed values`)
+      const allowed = new Set(message.slice(`${gateField}: must be `.length).split('|').map(value => value.trim()))
+      assert.deepEqual(taught, allowed, `${field}: the template's enum list drifted from the gate's own message`)
+    }
+
+    // 4. Through the real gate: the instantiated template plus the ASSESSMENT template pass `brief`; the raw copy fails.
+    writeDecisionsRegister(runDir, 'DEC-001')
+    fs.writeFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), instantiateAssessmentTemplate(digest), 'utf8')
+    fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), `${JSON.stringify(filled, null, 2)}\n`, 'utf8')
+    const rendered = writeBrief(runDir)
+    const renderProblem = rendered.ok ? '' : rendered.errors.join('; ')
+    assert.equal(rendered.ok, true, `the instantiated DECISION template must render: ${renderProblem}`)
+    const briefPass = runGate(runDir, 'brief')
+    assert.equal(briefPass.ok, true, `the instantiated DECISION template failed the real brief gate: ${briefPass.errors.join('; ')}`)
+    fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), rawText, 'utf8')
+    const rawGate = runGate(runDir, 'brief')
+    assert.equal(rawGate.ok, false, 'an unfilled copy of DECISION.template.json must fail the real brief gate')
+    assert.ok(rawGate.errors.some(error => /placeholder value/.test(error)), 'the real gate must refuse the unfilled template as placeholders')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('shipped Lead and Validator SKILL.md files align required columns, paths, and phase order with real gate contracts', () => {
+  const synthTemplateSkill = readSkill('lead/skills/synthesize/SKILL.md')
+  assert.ok(synthTemplateSkill.includes('assessment/DECISION.template.json'), 'synthesize/SKILL.md must point the Lead at the shipped DECISION template')
   // 1. basis/SKILL.md vs gates/basis.mjs REQUIRED_COLUMNS, BASIS_SECTIONS, and advance-before-authorize order
   const basisSkill = readSkill('lead/skills/basis/SKILL.md')
   for (const col of BASIS_REQUIRED_COLUMNS) {

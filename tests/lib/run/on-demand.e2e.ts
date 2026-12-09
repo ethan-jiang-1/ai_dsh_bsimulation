@@ -58,6 +58,7 @@ test('a v8 init has no later-phase real artifacts', () => {
     'work/market.template.md',
     'candidates/CANDIDATE.template.md',
     'deliverables/FINAL.template.md',
+    'assessment/DECISION.template.json',
     'panel/verdict.template.json',
     'pev/a/PLAN.template.md',
     'human/ANSWERS.example.json',
