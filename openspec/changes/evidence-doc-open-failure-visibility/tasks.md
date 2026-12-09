@@ -25,7 +25,7 @@
 - 台阶: 3
 - 实际跑了什么: `pnpm typecheck`；`npx vitest run tests/contracts/cockpit`（19 文件 292 用例）；`tests/lib/cockpit`（14 文件 173 用例）；`pnpm build:client`；`tools/dev/gui.sh --restart` + `probe-click.ts` 截图。
 - 证据坐标: `tests/contracts/cockpit-ui-failure.spec.ts`；`runtime/e2e/after-fix.png`、`runtime/e2e/after-fix-doc.png`。
-- 先红检查: 下节「红绿证据」（`pnpm backlog:prove-red BUG-711`）。
+- 先红检查: `pnpm backlog:prove-red BUG-711-evidence-doc-open-silent-failure` -> RED（`AssertionError: a refused open shows the refusal at the click site`）then GREEN。
 - 未执行的检查: 未跑 `pnpm test:spec` 全量（只跑 cockpit 相关套件）与 `probe:surface-audit`；`pnpm verify:fast` 已跑。
 
 ## Deviation Register

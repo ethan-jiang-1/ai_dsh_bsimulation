@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-10
 severity: P1
 fix: evidence-doc-open-failure-visibility
