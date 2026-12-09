@@ -6,6 +6,19 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.6.1 — 2026-12-09
+
+- **Lead opens every simulation with a kickoff briefing.** The `start` skill says one plain
+  sentence first, then posts a ≤12-line briefing before the first checkpoint card: the decision,
+  quick findings, and five stages (确认问题 · 整理依据 · 推演测算 · 专家会审 · 定案交付 / Frame ·
+  Basis · Simulate · Review · Decide) marked with where the human is needed. Pre-case wording bans
+  internal words; phase briefs are headed `n/5`; the basis authorization card no longer prints the
+  digest. Carrier-level proof only — live model trajectories are not collected.
+- **One five-stage progress strip.** The dock and the not-ready brief derive the same five stages
+  from existing projection fields and always say whether the human is needed ("等你：…", "进行中 ·
+  暂不需要你", or stopped at the route choice). Chinese copy calls the Basis 推演依据 everywhere
+  (was 基准); the first screen previews the route in one line. Not observed in a real browser.
+
 ## 0.6.0 — 2026-12-06
 
 - **Migrated host baseline to DSH `dsh-v0.2.2-rc.5` and Node `>=24.9.0`.**

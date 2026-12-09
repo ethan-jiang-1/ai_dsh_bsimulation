@@ -43,8 +43,8 @@ Current install and lifecycle facts are owned by
 [distribution/contract](contract.md).
 
 - **Working cut vs tag:** `0.6.0` is the tagged release (`0.5.6` was the previous
-  one; its artifact record is frozen). Both `package.json` files declare
-  `0.6.0`, and `_dist/` is rebuilt from the cut commit named by
+  one; its artifact record is frozen). Both `package.json` files now declare the
+  untagged working cut `0.6.1`, and `_dist/` is rebuilt from the cut commit named by
   `checks/release/artifact-manifest.json`; a release tags that cut, and a later
   re-cut needs a new version. `pnpm release:tag-manifest <ver> --at-head`
   enforces that a release tag sits at HEAD at cut time (without `--at-head`, an
