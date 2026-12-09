@@ -83,27 +83,49 @@ git checkout -- checks/quality/coverage-baseline.json
 ```diff
 --- a/checks/quality/baseline-guard.ts
 +++ b/checks/quality/baseline-guard.ts
-@@ -562,8 +562,7 @@
+@@ -579,12 +579,7 @@
    }
    errors.push(...staticBaselineProblems(current))
  
--  const resolution = resolveBaselineBase(root, baseRef ?? ((process.env.BSIM_BASELINE_BASE ?? '').trim() || null))
+-  const resolution = resolveBaselineBase(
+-    root,
+-    baseRef ?? ((process.env.BSIM_BASELINE_BASE ?? '').trim() || null),
+-    { autodetect },
+-  )
 -  const effectiveBase = resolution.ref
 +  const effectiveBase = baseRef ?? ((process.env.BSIM_BASELINE_BASE ?? '').trim() || null)
    const relaxReason = (allowRelax ?? process.env.BSIM_ALLOW_BASELINE_RELAX ?? '').trim() || null
  
    if (effectiveBase) {
-@@ -586,10 +585,6 @@
+@@ -607,25 +602,9 @@
          }
        }
      }
+-  } else if (resolution.source === 'pull-request-missing') {
+-    warnings.push(
+-      `the pull-request base "${(process.env.GITHUB_BASE_REF ?? '').trim()}" is not in this checkout, so the delta `
+-      + 'comparison would compare the merged commit with itself; fetch it (git fetch origin $GITHUB_BASE_REF)',
+-    )
 -  } else {
 -    warnings.push(
 -      'no git base resolved; the delta comparison did not run (set BSIM_BASELINE_BASE or run inside a git checkout)',
 -    )
-   }
+-  }
+-
+-  return {
+-    ok: errors.length === 0,
+-    errors,
+-    warnings,
+-    // The report says what was compared, so a green run cannot hide "nothing".
+-    base: resolution.ref,
+-    baseSource: resolution.source,
+-  }
++  }
++
++  return { ok: errors.length === 0, errors, warnings }
+ }
  
-   return { ok: errors.length === 0, errors, warnings }
+ interface ParsedGuardCli {
 ```
 
 ## 修复关联
