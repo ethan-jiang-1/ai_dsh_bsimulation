@@ -25,6 +25,7 @@ block instead of scanning the whole table.
 | agent/orchestration | Prompt-named reference files resolve for the phase that reads them | `tests/contracts/presets.spec.ts` :: every reference/... path named by a preset prompt resolves in the installed pack, or is explicitly declared run-relative with its pre-case fallback |
 | agent/orchestration | The Lead reads and searches only the workspace, the attachment store, and human-given paths | `tests/lib/evidence/trajectory-diagnose.spec.ts` :: a recorded Lead turn that searches the host home tree is flagged and an attachment and workspace only turn is clean |
 | agent/orchestration | Checkpoint asks stay on the preset's bounded timed budget | `tests/contracts/presets.spec.ts` :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout |
+| agent/orchestration | The Lead opens every simulation with a kickoff briefing before the first decision card | `tests/contracts/kickoff-briefing.spec.ts` :: the start skill opens with a human sentence and a kickoff briefing before the H0 card |
 | artifacts/assessment | D-ID rows declare settlement | `tests/lib/gates/did-settlement.e2e.ts` :: a settled D-ID needs evidence_ready and a real reviewer |
 | artifacts/assessment | Only settled D-IDs support a conclusion | `tests/lib/gates/did-settlement.e2e.ts` :: a draft D-ID in the core conclusion fails |
 | artifacts/basis | Every run owns one Basis ledger | `tests/lib/run/run.spec.ts` :: init creates a structurally valid run |

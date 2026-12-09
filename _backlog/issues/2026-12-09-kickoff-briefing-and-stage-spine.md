@@ -84,4 +84,4 @@ A 触及 `protocol` seam（Lead skill + 沟通协议），关卡需 `review: use
 
 ## 落地关联
 
-- change: `kickoff-briefing-script` (proposed)
+- change: `kickoff-briefing-script` (archived 2026-12-09)
