@@ -143,6 +143,29 @@ export interface RunProjection {
   readonly readErrors: string[]
 }
 
+
+/**
+ * A sink for artifact failures that carries its sibling gate list.
+ *
+ * Most helpers read documents; a parse (`GrammarError`) is a content error the
+ * gate class owns, while an fs failure is a true read failure. The array carries
+ * the gate list so the helper signatures stay one-sink.
+ */
+interface ArtifactSink extends Array<string> {
+  gate?: string[] | undefined
+}
+
+function isGrammarError(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && 'name' in error && (error as { name?: unknown }).name === 'GrammarError')
+}
+
+/** Record one caught artifact failure into its class, if the sink names one. */
+function noteArtifact(sink: string[], error: unknown, line: string): void {
+  const gate = (sink as ArtifactSink).gate
+  if (gate && isGrammarError(error)) pushUniqueError(gate, line)
+  else pushUniqueError(sink, line)
+}
+
 /** Push one error line if not already recorded. */
 export function pushUniqueError(errors: string[], line: string): void {
   if (!errors.includes(line)) errors.push(line)
@@ -154,7 +177,7 @@ export function safeComparisonSet(runDir: string, errors: string[]): string[] | 
     return comparisonSet(runDir)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
     return null
   }
 }
@@ -166,7 +189,7 @@ export function safeRetryExhausted(runDir: string, members: readonly string[] | 
     return retryExhausted(runDir, members)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `candidates: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `candidates: ${errorMessageOf(error)}`)
     return false
   }
 }
@@ -177,7 +200,7 @@ function safeLatestDecision(runDir: string, type: string, phases: readonly strin
     return latestDecision(runDir, type, phases)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
     return null
   }
 }
@@ -193,7 +216,7 @@ function countTableRows(runDir: string, errors: string[], rel: string, matcher: 
     return tableRows(doc).length
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `${rel}: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `${rel}: ${errorMessageOf(error)}`)
     return 0
   }
 }
@@ -233,7 +256,7 @@ function panelStats(runDir: string, errors: string[]): PanelStatsSummary | null 
     names = files.list(dir).filter(name => name.endsWith('.json'))
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `panel/verdicts: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `panel/verdicts: ${errorMessageOf(error)}`)
     return { seats: 0, invalid: 0, unreadable: true, distribution }
   }
   let seats = 0
@@ -294,7 +317,7 @@ export function selectLatestPevLane(
       exists = files.exists(dir)
     } catch (error) {
       if (!isArtifactReadError(error)) throw error
-      pushUniqueError(errors, `${label}: ${errorMessageOf(error)}`)
+      noteArtifact(errors, error, `${label}: ${errorMessageOf(error)}`)
       continue
     }
     if (!exists) continue
@@ -306,7 +329,7 @@ export function selectLatestPevLane(
         .sort((left, right) => left.num - right.num)
     } catch (error) {
       if (!isArtifactReadError(error)) throw error
-      pushUniqueError(errors, `${label}: ${errorMessageOf(error)}`)
+      noteArtifact(errors, error, `${label}: ${errorMessageOf(error)}`)
       continue
     }
     const newest = names[names.length - 1]
@@ -326,7 +349,7 @@ export function selectLatestPevLane(
       }
     } catch (error) {
       if (!isArtifactReadError(error)) throw error
-      pushUniqueError(errors, `${file}: ${errorMessageOf(error)}`)
+      noteArtifact(errors, error, `${file}: ${errorMessageOf(error)}`)
     }
     inspected.push({
       dir,
@@ -395,7 +418,7 @@ function hasIteration(files: CaseFilesHandle, dir: string, rel: string, errors: 
     return files.list(dir).some(name => /^iter-\d+$/.test(name))
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `${rel}: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `${rel}: ${errorMessageOf(error)}`)
     return false
   }
 }
@@ -407,7 +430,7 @@ function evidenceState(files: CaseFilesHandle, runDir: string, rel: string, want
     kind = files.kind(path.join(runDir, rel))
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `${rel}: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `${rel}: ${errorMessageOf(error)}`)
     return 'unreadable'
   }
   if (kind === 'missing') return 'missing'
@@ -486,7 +509,7 @@ export function pendingHitl(runDir: string, state: ProjectionRunState, errors: s
   }
   const noteArtifactError = (error: unknown): void => {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
   }
   const due = (type: string): boolean => {
     let latest
@@ -587,7 +610,7 @@ function refusal(runDir: string, errors: string[], state: { readonly status?: st
     block = pendingBlockRequest(runDir)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `human/FEEDBACK.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `human/FEEDBACK.md: ${errorMessageOf(error)}`)
   }
   if (block) return ['block requested: a human must record block_disposition']
   let route = null
@@ -595,7 +618,7 @@ function refusal(runDir: string, errors: string[], state: { readonly status?: st
     route = latestDecision(runDir, 'review_route')
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
   }
   if (route?.option === 'stop') return ['review_route: stop']
   if (exhausted) {
@@ -617,10 +640,13 @@ export function buildProjection(runDir: string): RunProjection {
   const status = briefStatus(runDir)
   const readiness = status.readiness
   const brief = readiness.state === 'legacy' ? null : (status.brief ?? null)
-  const gateErrors = status.errors.filter(error => /^assessment\/DECISION\.json:|^state:/.test(error))
+  // Every readiness/content complaint is a gate error; missing artifacts are
+  // reported through `readiness.missing` and stay out of this list.
+  const gateErrors = status.errors.filter(error => !/^brief: missing /.test(error))
   // Read failures are collected apart from the gate/readiness errors: the page
   // must be able to say "a file could not be read" only when that is true.
-  const readErrors: string[] = []
+  const readErrors: ArtifactSink = []
+  readErrors.gate = gateErrors
   const sources = sourceIds(runDir)
   if (sources === null) readErrors.push('basis/sources.json: unreadable or malformed')
   const record = safeLatestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'], readErrors)
@@ -632,8 +658,10 @@ export function buildProjection(runDir: string): RunProjection {
     pushUniqueError(readErrors, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
   }
   const panel = panelStats(runDir, readErrors)
+  // Gate lines can also arrive while the payload below reads documents (a parse
+  // failure lands in the sink's gate sibling), so the union is composed after.
   const errors: string[] = []
-  for (const line of gateErrors) pushUniqueError(errors, line)
+  const readFailures: string[] = []
   const rawQuestion = readQuestionSafe(runDir)
   const question = rawQuestion && rawQuestion !== '(H0 pending)' ? rawQuestion : null
   const payload: RunProjection = {
@@ -682,10 +710,15 @@ export function buildProjection(runDir: string): RunProjection {
     session: state.session_id ? 'linked' : 'unlinked',
     legacy: readiness.state === 'legacy',
     errors,
-    readErrors,
+    readErrors: readFailures,
   }
   // Every helper above has run by now; the combined list keeps its legacy
   // meaning (all errors) while `readErrors` names the read subset.
-  for (const line of readErrors) pushUniqueError(errors, line)
+  for (const line of readErrors) {
+    if (gateErrors.includes(line)) continue
+    pushUniqueError(readFailures, line)
+  }
+  for (const line of gateErrors) pushUniqueError(errors, line)
+  for (const line of readFailures) pushUniqueError(errors, line)
   return payload
 }
