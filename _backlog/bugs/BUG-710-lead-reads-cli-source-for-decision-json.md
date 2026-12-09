@@ -120,10 +120,11 @@ P2。**space**：没有任何检查面覆盖「Lead 的读取面」——载体�
 ## 红绿证据
 
 - 先红: 把下面的反向补丁（只含修复，不含测试）打在 HEAD 上，`pnpm exec vitest run --config vitest.config.ts --project node tests/contracts/lead-reading-surface.spec.ts tests/contracts/template-skill-gate-conformance.spec.ts` 3 条失败：`the manual must place the installed pack's code outside the reading surface`、`assessment/DECISION.template.json must ship: the brief gate has no schema instance for the Lead to copy`、`synthesize/SKILL.md must point the Lead at the shipped DECISION template`（修复之前在未改动的树上实测到同样三条）
-- 后绿: 同一命令在当前树 4/4 通过
+- 后绿: 同一命令在当前树 4/4 通过（反向补丁覆盖全部三个修复提交：`909b624c`、`cfaedd71`、`2093eb76`；独立评审 pass-with-fixes，M1/M2 已在归档前修复）
 - 变异: `pnpm backlog:prove-red BUG-710-lead-reads-cli-source-for-decision-json` -> RED 后 GREEN（2026-12-09 实测）（跑第一条永久回归）；第二条永久回归的反向红见上，另有单点变异：去掉模板的 `call.owner`、把 `recommendation` 的枚举清单改窄、删掉技能指针——各自红在对应断言
 
 ```diff
+
 diff --git b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
 index e4af043a..0bb8ab51 100644
 --- b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
@@ -156,7 +157,7 @@ index a82c5651..3947a272 100644
  procedure. Do not infer the phase from the directory listing.
 diff --git b/packages/bizsim-pack/scaffold/templates/run/assessment/DECISION.template.json a/packages/bizsim-pack/scaffold/templates/run/assessment/DECISION.template.json
 deleted file mode 100644
-index 051757f3..00000000
+index 645cbe97..00000000
 --- b/packages/bizsim-pack/scaffold/templates/run/assessment/DECISION.template.json
 +++ /dev/null
 @@ -1,116 +0,0 @@
@@ -168,7 +169,7 @@ index 051757f3..00000000
 -    "confidence_reason": "<one line: what bounds the confidence>",
 -    "owner": "<who decides>",
 -    "clock": "<decision deadline or trigger; required unless quick_review>",
--    "reversibility": "<one_way|two_way|not_declared>",
+-    "reversibility": "<one_way|two_way|not_declared; not_declared only for quick_review>",
 -    "review_date": "<when to re-review; required for decision_review>",
 -    "trigger": "<what reopens the question; required when recommendation is no_go>"
 -  },
@@ -183,7 +184,7 @@ index 051757f3..00000000
 -      "claim": "<one testable claim>",
 -      "why": "<why it decides>",
 -      "status": "<verified|not_verified|rejected>",
--      "refs": ["<B-* or evidence file; verified needs refs or formula_ref>"],
+-      "refs": ["<B-* or evidence file; verified needs refs or formula_ref; decision_review needs refs or owner+route>"],
 -      "formula_ref": "<optional: registered formula id>",
 -      "falsifier": "<what observation would break it; stress_test needs one>",
 -      "owner": "<who checks it>",
@@ -259,18 +260,18 @@ index 051757f3..00000000
 -      {
 -        "label": "<option>",
 -        "consequence": "<what choosing it does>",
--        "protocol_option": "<adopt|revise|alternative|reject>"
+-        "protocol_option": "<finalize|candidates|stop; review_route options, the checkpoint pending when this brief is first written (candidates only for decision_review)>"
 -      },
 -      {
 -        "label": "<option>",
 -        "consequence": "<what choosing it does>",
--        "protocol_option": "<adopt|revise|alternative|reject>"
+-        "protocol_option": "<finalize|candidates|stop; review_route options, the checkpoint pending when this brief is first written (candidates only for decision_review)>"
 -      }
 -    ],
 -    "recommended": "<label of one option; null for no recommendation>"
 -  },
 -  "provenance": {
--    "as_of": "<ISO instant>",
+-    "as_of": "<ISO instant; UTC with seconds, shaped YYYY-MM-DDTHH:MM:SSZ>",
 -    "decisions_recorded": ["<DEC-*>"],
 -    "source_iteration": "<integer>",
 -    "source_basis_digest": "<64-hex or null>"
@@ -291,7 +292,7 @@ index 50d3c0a6..1aeea03e 100644
  and `provenance`; the `brief` gate and the `decision-brief` spec own the fields.
  Each rendered row names its fields: `against.dissent[]` uses `lens`, `claim`,
 diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md a/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md
-index 8f16eb5b..0b3486b0 100644
+index 70f11e87..0b3486b0 100644
 --- b/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md
 +++ a/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md
 @@ -3,9 +3,6 @@
@@ -299,11 +300,12 @@ index 8f16eb5b..0b3486b0 100644
  not sufficient), **template = schema instance**. A gate may check presence; the
  Lead owns the content. A phase minimum here is a contract, not a green check.
 -**The pack's code is not a reading surface**: `lib/`, `src/`, and `scripts/`
--implement the gates; a skill, a `*.template.*` file, or the gate's `check`
--message states every field.
+-implement the gates; skills and `*.template.*` files are the contract, and a
+-gate's `check` message names what it rejects; follow it.
  
  | Phase | Entry skill | Read | Produce | Gate to next | Next |
  |---|---|---|---|---|---|
+
 ```
 
 ## 修复关联
