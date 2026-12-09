@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Sixty-one `.spec.ts` suites, one subject each, all in the spec lane: in-process,
+Sixty-two `.spec.ts` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -87,6 +87,7 @@ policy suites stay under `tests/checks/`.
 - The lane grammar: [docs/engineering/testing.md](../../docs/engineering/testing.md)
 - The policy lane: [tests/checks](../checks/README.md)
 
+- `locale-copy-truth.spec.ts` — every rendered sentence is one template and the clock speaks the copy's language.
 - `cockpit-state-honesty.spec.ts` — blocked/legacy/waiting projection states render as they are.
 - `docs-truth.spec.ts` — printed commands and artifact facts match the shipped tree.
 - `preset-instruction-truth.spec.ts` — preset/skill/scaffold instructions match the shipped CLI, gates, and tool face.
