@@ -69,7 +69,7 @@ A 触及 `protocol` seam（Lead skill + 沟通协议），关卡需 `review: use
 
 - AC1 开场交底（载体级）：`start` 技能与 `COMMUNICATION.md` 规定「第一张卡之前的开场交底」固定形状（≤12 行、五段、标注需要用户的步骤），并把 H0 前禁用词清单（`CURRENT.md`、技能名、`schema`、哈希、`fixture`、`H0/H1/H2`、`PEV`、`gate`、「基座」）写入；由 keyless 契约测试断言，中英同形。**活体 n≥3 真实运行的轨迹通过率：未采集**，需要已登录模型，不由本卡声称。
 - AC2 先依据后拍板：`start` 技能要求有快速发现时先展示、再弹 H0 卡；卡头用人话（确认问题/推演深度/证据范围），不写 `H0`；由契约测试断言载体文字。
-- AC3 一词一义：`terms` 门禁拒绝客户端文案与 `COMMUNICATION.md` 以「基准/基座」指代 Basis；zh/en 词典成对（`step.basis`、`phase.basis`、`hitl.basis_authorize`）。
+- AC3 一词一义：客户端词典契约测试断言 Basis 词条（`step.basis`、`phase.basis`、`hitl.basis_authorize`）zh 用「依据」、不用「基准」，且 zh/en 成对；载体契约测试（变更 A）断言 `start` 技能禁用「基座」。`terms` 门禁与 `checks/gates/` 不改（门禁只扫 Markdown，改它会触及 gate seam；「基准」在决策台里另有「基准情景」的正当含义，不能按字面全禁）。
 - AC4 进度条：keyless spec 覆盖「`run.phase` × 过程步骤状态 → 五段」全表，快速复核把「专家会审」标不适用；并覆盖「有待决 HITL → 人话标签」「无待决 → 推演中 · 暂不需要你」。
 - AC5 预算：R-015 字节预算（lead ≤ 6,200 B、总 ≤ 16,500 B、skill 目录 ≤ 2,200 B）保持，现有预算测试绿。
 - AC6 不加面：diff 不含新 slot 注册、新路由、新组件文件、新状态文件；`vendor/dsh` 零改动。
@@ -81,3 +81,7 @@ A 触及 `protocol` seam（Lead skill + 沟通协议），关卡需 `review: use
 - why_this_many: 两条独立能力契约——`agent/orchestration`（Lead 话术/技能载体）与 `cockpit/ui`（进度条映射与词典），各有自己的 delta 与验收，B 不依赖 A 即可落地并验证。
 - not_split_because: 不按文件/层拆；A 内的 start 技能、COMMUNICATION、preset 指针同属一条「开场交底」行为；B 内的五段映射、待决提示、词典同属一条「路标」行为。
 - landing_order: kickoff-briefing-script → stage-spine-copy
+
+## 落地关联
+
+- change: `kickoff-briefing-script` (proposed)

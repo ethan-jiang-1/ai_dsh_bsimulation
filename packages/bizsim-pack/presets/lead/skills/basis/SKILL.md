@@ -58,9 +58,10 @@ Rules:
 - Advance the phase to `basis` before authorizing:
   `./bin/bsim advance <run> --to basis`.
 - Authorize the material basis before simulation, as its own control Ask
-  outside the H0/H1/H2 checkpoint cards. First compute and show the current
-  digest and a material summary (B-* row count, decision-critical gaps and
-  their routes), then ask one independent native `ask_user_question` whose only
+  outside the H0/H1/H2 checkpoint cards. First compute the current
+  digest (keep it for the record; never write the hash in the card or any message)
+  and show a plain-word material summary under the stage name 整理依据 (how many
+  basis items, which decision-critical gaps and their routes), then ask one independent native `ask_user_question` whose only
   question is whether the user approves this exact Basis snapshot. Record the
   approval only after an explicit approve answer; a pending, skipped, or
   timed-out answer writes no row — re-ask or stop instead of assuming consent:

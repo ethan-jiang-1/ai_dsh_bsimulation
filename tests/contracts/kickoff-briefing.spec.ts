@@ -1,0 +1,76 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { at } from '../helpers/paths.ts'
+
+// Carrier-level proof for the kickoff briefing (issue 2026-12-09-kickoff-briefing-and-stage-spine, change A).
+// Static prose checks prove the shipped carriers say the right thing; they say nothing about whether a model
+// follows them — that needs live trajectories (`probe:trajectory`, n>=3), which this suite does not claim.
+const START = at('packages/bizsim-pack/presets/lead/skills/start/SKILL.md')
+const COMM = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md')
+const LEAD = at('packages/bizsim-pack/presets/lead/preset.patch.yml')
+
+const STAGES_ZH = ['确认问题', '整理依据', '推演测算', '专家会审', '定案交付']
+const STAGES_EN = ['Frame', 'Basis', 'Simulate', 'Review', 'Decide']
+const PRE_CASE_BANNED = ['CURRENT.md', 'schema', 'fixture', 'H0/H1/H2', 'PEV', 'gate', '基座']
+
+const read = (file: string): string => fs.readFileSync(file, 'utf8')
+
+function fencedBlockAfter(text: string, heading: string): string {
+  const start = text.indexOf(heading)
+  assert.ok(start >= 0, `missing heading ${heading}`)
+  const open = text.indexOf('```text', start)
+  assert.ok(open >= 0, `no text block after ${heading}`)
+  const close = text.indexOf('```', open + 7)
+  assert.ok(close > open, `unterminated text block after ${heading}`)
+  return text.slice(open + 7, close).trim()
+}
+
+test('the start skill opens with a human sentence and a kickoff briefing before the H0 card', () => {
+  const start = read(START)
+  const opening = start.indexOf('Opening line')
+  const briefing = start.indexOf('Kickoff briefing')
+  const h0Card = start.indexOf('Ask one H0 card')
+  assert.ok(opening >= 0, 'start skill has no opening-line step')
+  assert.ok(briefing > opening, 'start skill has no kickoff-briefing step after the opening line')
+  assert.ok(h0Card > briefing, 'the kickoff briefing must come before the H0 card step')
+  for (const name of [...STAGES_ZH, STAGES_EN.join(' · ')]) {
+    assert.ok(start.includes(name), `start skill does not name the stage ${name}`)
+  }
+  assert.match(start, /需要你/u, 'start skill does not mark which stages need the human')
+  assert.match(start, /12 lines/u, 'start skill does not cap the briefing at 12 lines')
+})
+
+test('the start skill puts findings before the card and bans internal words before the case exists', () => {
+  const start = read(START)
+  assert.match(start, /我先看到的/u, 'start skill does not require a findings line before the card')
+  assert.match(start, /确认问题.*推演深度.*证据范围/su, 'start skill does not give the H0 card plain-language headers')
+  for (const word of PRE_CASE_BANNED) {
+    assert.ok(start.includes(word), `start skill does not ban "${word}" before the case exists`)
+  }
+  assert.match(start, /推演依据/u, 'start skill does not pin the Basis word')
+})
+
+test('the communication reference carries the kickoff briefing in both languages within 12 lines', () => {
+  const comm = read(COMM)
+  const zh = fencedBlockAfter(comm, '## 0. 开场交底')
+  const en = fencedBlockAfter(comm, '### 8.0 Kickoff briefing')
+  assert.ok(zh.split('\n').length <= 12, `Chinese kickoff briefing exceeds 12 lines (${zh.split('\n').length})`)
+  assert.ok(en.split('\n').length <= 12, `English kickoff briefing exceeds 12 lines (${en.split('\n').length})`)
+  for (const name of STAGES_ZH) assert.ok(zh.includes(name), `Chinese briefing misses stage ${name}`)
+  for (const name of STAGES_EN) assert.ok(en.includes(name), `English briefing misses stage ${name}`)
+  assert.match(zh, /需要你/u, 'Chinese briefing does not mark the human stages')
+  assert.match(en, /needs you/iu, 'English briefing does not mark the human stages')
+})
+
+test('the phase brief header counts the five stages, in both languages', () => {
+  const comm = read(COMM)
+  assert.match(comm, /【第 \d\/5 步 · [^】]+完成】/u, 'Chinese phase brief header is not n/5')
+  assert.match(comm, /\[Step \d\/5 · [^\]]+ complete\]/u, 'English phase brief header is not n/5')
+  assert.doesNotMatch(comm, /\d\/6/u, 'a six-step count survived in the communication reference')
+})
+
+test('the Lead persona points at the kickoff briefing without breaking the resident budget', () => {
+  const lead = read(LEAD)
+  assert.match(lead, /开场交底/u, 'Lead persona does not point at the kickoff briefing')
+})

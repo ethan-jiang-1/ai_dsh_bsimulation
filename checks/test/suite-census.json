@@ -645,6 +645,10 @@
       "lane": "spec",
       "tests": 4
     },
+    "tests/contracts/kickoff-briefing.spec.ts": {
+      "lane": "spec",
+      "tests": 5
+    },
     "tests/contracts/launch-order.spec.ts": {
       "lane": "spec",
       "tests": 2

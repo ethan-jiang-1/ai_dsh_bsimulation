@@ -90,7 +90,8 @@ export const SURFACE_HOTSPOT_CEILINGS: Record<string, number> = {
   'AGENTS.md': 7200,
   'packages/bizsim-pack/presets/lead/preset.patch.yml': 6200,
   'packages/bizsim-pack/presets/lead/skills/basis/SKILL.md': 4300,
-  'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md': 8000,
+  'packages/bizsim-pack/presets/lead/skills/start/SKILL.md': 5400,
+  'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md': 10400,
   'packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md': 11200,
   'packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md': 5200,
 }

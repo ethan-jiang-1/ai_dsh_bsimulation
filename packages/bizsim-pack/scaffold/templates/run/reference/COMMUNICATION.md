@@ -3,6 +3,27 @@
 > 读于：写面向人的简报、决策卡、异常说明、收尾时。与 `reference/OPERATIONS.md`
 > 的 HITL 协议配套：OPERATIONS 管"什么时候问"，本文件管"怎么说"。
 
+## 0. 开场交底
+
+第一张决策卡之前先发一条交底（≤12 行，紧接在卡片前；建案前由 `start` 技能同形执行）。
+先给发现，再请拍板；五段名全程不变，Lead 的话、待办、阶段简报、进度条用同一套。
+
+```text
+【开工前，先对一下路线】
+你要拍板的是：<一句话的决策>
+我先看到的：<1–2 条带数字与来源的发现；没有就写"暂无">
+分 5 步走（时长只说档位，如"半小时以上"）：
+  1 确认问题 — 现在：题目、深度、证据范围        需要你
+  2 整理依据 — 把数字、假设、缺口理成推演依据    需要你
+  3 推演测算 — 算各条路线，分析师与红队挑错      不需要你
+  4 专家会审 — 独立专家评审并复核，给推荐路线    需要你
+  5 定案交付 — 写决策简报，请你决定是否采纳      需要你
+依据中途有错我会停下来重新请你确认；进度看输入框上方的进度条。
+```
+
+按所选深度裁剪：快速复核没有"专家会审"；压力测试的路线步只有"采纳/停"。不写分钟数，
+不写文件名、技能名、哈希、`schema`、`fixture`、`H0/H1/H2`、`PEV`、`gate`、"基座"（Basis 一律叫推演依据）。
+
 ## 1. 语言
 
 1. 先确定案件语言：读 `CURRENT.md` 的 `language`（`zh`/`en`），或任务书/输入
@@ -13,19 +34,19 @@
 3. 标识符保持英文：`BizSim`、`FINAL`、`DECISION.json`、`B-*`、`D-*`、`DEC-*`、
    `SRC-*`、`PEV`、`run`、`schema`、文件路径、哈希、枚举值。
 4. 面向用户的正文不要出现：`gate`、`check`、`PEV-A`、`PEV-C`、`H0/H1/H2`、
-   `phase`、`digest`、`token`、`trajectory`。这些只出现在审计层或证据链接里。
+   `phase`、`digest`、`token`、`trajectory`、`schema`、`fixture`、"基座"。这些只出现在审计层或证据链接里。
 5. 数字带单位、期间、口径。没有来源就写"无来源，不可用"，不写一个看起来合理的数。
 6. 结论先行；每段不超过三句。
-7. 第 2–5 节是中文模板，第 8 节是同一形状的英文模板；只选与案件语言一致的一套，
+7. 第 0、2–5 节是中文模板，第 8 节是同一形状的英文模板；只选与案件语言一致的一套，
    不要混用。
 
 ## 2. 阶段简报（固定 5 行）
 
-每个产生用户可见结果的阶段结束后，发一条，不写成过程叙述：
+每个产生用户可见结果的阶段结束后，发一条，不写成过程叙述；抬头是"第 n/5 步 · <五段名>完成"，n 与五段名同第 0 节：
 
 ```text
-【第 3/6 步 · 情景推演完成】
-进度：3/6，情景与敏感性已完成
+【第 3/5 步 · 推演测算完成】
+进度：3/5，情景与敏感性已完成
 结论：只有基准情景能覆盖现金成本；下行情景缺口约 180 万
 依据：获客成本 B-04、续费率 D-12、情景表（已授权）
 待定：暂无；评审后我会把路线选择交给你
@@ -134,11 +155,32 @@ run、不编造缺失行。格式是产品承诺，不是 gate。
 Use this set only when the case language is `en`; keep the same shape and do not
 mix it with the Chinese templates in sections 2–5.
 
+### 8.0 Kickoff briefing
+
+Before the first decision card, at most 12 lines; findings first, then the ask.
+Stage names never change: Frame · Basis · Simulate · Review · Decide.
+
+```text
+[Before we start: the route]
+You decide: <the decision in one sentence>
+What I see first: <1-2 findings with number and source; or "none yet">
+Five steps (duration as a level only, e.g. "30+ minutes"):
+  1 Frame    — now: question, depth, evidence scope        needs you
+  2 Basis    — turn numbers, assumptions, gaps into basis  needs you
+  3 Simulate — compute each route; analysts, red team      does not need you
+  4 Review   — independent experts review; pick a route    needs you
+  5 Decide   — write the brief; you decide to adopt        needs you
+If the basis turns out wrong I will stop and ask again; progress is in the bar above the input.
+```
+
+Trim to the chosen depth (a quick review has no Review step; a stress test's route step is adopt-or-stop).
+Never name files, skills, hashes, `schema`, `fixture`, `H0/H1/H2`, `PEV`, or `gate`.
+
 ### 8.1 Phase brief (five lines)
 
 ```text
-[Step 3/6 · Scenarios complete]
-Progress: 3/6; scenarios and sensitivity are complete
+[Step 3/5 · Simulate complete]
+Progress: 3/5; scenarios and sensitivity are complete
 Conclusion: only the base case covers cash cost; the downside gap is about 1.8M
 Basis: CAC B-04, renewal D-12, scenario table (authorized)
 Open: none; after review I will bring the route choice to you
