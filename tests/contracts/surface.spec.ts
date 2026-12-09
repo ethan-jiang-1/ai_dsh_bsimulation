@@ -2,10 +2,10 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { at } from '../helpers/paths.ts'
-import { surfaceDiff, surfaceOf } from '../../tools/evidence/surface.ts'
+import { surfaceDiff } from '../../tools/evidence/surface.ts'
+import { surfaceSourceProblems } from '../../checks/gates/surface-source.ts'
 
 const SNAPSHOT = at('snapshots/surface/assembled.json')
-const PACK = at('packages/bizsim-pack')
 
 interface PresetSizeLedger {
   patchBytes: number
@@ -32,13 +32,9 @@ function read(): SurfaceSnapshot {
 }
 
 test('the recorded surface matches the pack the tarball ships', () => {
-  const snapshot = read()
-  const surface = surfaceOf({ packRoot: PACK })
-  assert.equal(snapshot.format, 1)
-  assert.deepEqual(snapshot.pack, surface.pack, 'pack identity changed; re-record the surface')
-  assert.deepEqual(snapshot.client, surface.client, 'the client inject list changed')
-  assert.deepEqual(snapshot.presets, surface.presets, 'a preset patch or a skill description changed')
-  assert.deepEqual(snapshot.sizes, surface.sizes, 'the resident-prompt byte ledger moved')
+  // One comparison, shared with the `surface-source` gate: this spec and the
+  // commit tier must not be able to disagree about what "changed".
+  assert.deepEqual(surfaceSourceProblems(at('.')), [])
 })
 
 test('the prompt byte ledger is one number per preset and adds up', () => {

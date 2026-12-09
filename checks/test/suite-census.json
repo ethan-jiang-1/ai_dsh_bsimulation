@@ -121,6 +121,10 @@
       "lane": "checks",
       "tests": 6
     },
+    "tests/checks/gates/doc-maps.test.ts": {
+      "lane": "checks",
+      "tests": 5
+    },
     "tests/checks/gates/document-only.test.ts": {
       "lane": "checks",
       "tests": 22
@@ -134,6 +138,10 @@
       "tests": 3
     },
     "tests/checks/gates/lint-and-dup.test.ts": {
+      "lane": "checks",
+      "tests": 3
+    },
+    "tests/checks/gates/lint.test.ts": {
       "lane": "checks",
       "tests": 3
     },
@@ -151,7 +159,7 @@
     },
     "tests/checks/gates/repo-gates.test.ts": {
       "lane": "checks",
-      "tests": 52
+      "tests": 53
     },
     "tests/checks/gates/research-shape.test.ts": {
       "lane": "checks",
@@ -164,6 +172,10 @@
     "tests/checks/gates/static-shapes.test.ts": {
       "lane": "checks",
       "tests": 11
+    },
+    "tests/checks/gates/surface-source.test.ts": {
+      "lane": "checks",
+      "tests": 7
     },
     "tests/checks/gates/surface.test.ts": {
       "lane": "checks",
@@ -263,7 +275,7 @@
     },
     "tests/checks/release/release-artifact.test.ts": {
       "lane": "checks",
-      "tests": 3
+      "tests": 7
     },
     "tests/checks/release/tag-archive.test.ts": {
       "lane": "checks",
@@ -292,6 +304,10 @@
     "tests/checks/test/lane-ssot.test.ts": {
       "lane": "checks",
       "tests": 10
+    },
+    "tests/checks/test/mutant-lock.test.ts": {
+      "lane": "checks",
+      "tests": 5
     },
     "tests/checks/test/portable-paths.test.ts": {
       "lane": "checks",
@@ -944,6 +960,10 @@
     "tests/lib/gates/sources.spec.ts": {
       "lane": "spec",
       "tests": 17
+    },
+    "tests/lib/host/doctor-bundle-patches.spec.ts": {
+      "lane": "spec",
+      "tests": 4
     },
     "tests/lib/host/dsh-agent-loop-host.spec.ts": {
       "lane": "spec",

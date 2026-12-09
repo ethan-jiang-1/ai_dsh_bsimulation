@@ -25,10 +25,12 @@ import { checkRelease, distManualProblems, releaseViolations } from './release.t
 import { checkRoot } from './root.ts'
 import { checkStaticShapes } from './static-shapes.ts'
 import { checkSurface } from './surface.ts'
+import { checkSurfaceSource } from './surface-source.ts'
 import { checkTerms } from './terms.ts'
 import { checkVendor } from './vendor.ts'
 import { checkWorkspace } from './workspace.ts'
 import { checkLanguageDiscipline } from './language-discipline.ts'
+import { checkLint } from './lint.ts'
 import { checkNoUnknownCasts } from './verify-no-unknown-casts.ts'
 import { checkPluginEntryExports } from './verify-plugin-entry-exports.ts'
 import { checkClientDomainGraph } from './verify-client-domain-graph.ts'
@@ -50,6 +52,7 @@ export {
   checkHostBoundary,
   checkStaticShapes,
   checkSurface,
+  checkSurfaceSource,
   checkComplexity,
   checkBaselineGuard,
   checkDocsLinks,
@@ -61,6 +64,7 @@ export {
   checkReadmeLimitations,
   checkRelease,
   checkLanguageDiscipline,
+  checkLint,
   checkNoUnknownCasts,
   checkPluginEntryExports,
   checkClientDomainGraph,
@@ -109,6 +113,9 @@ export const GATE_LIST: GateEntry[] = [
   ['pack', checkPack],
   ['pack-artifact', checkPackArtifact],
   ['pack-install', checkPackInstall],
+  // The cheap half of pack-install: a preset/skill/client edit that was not
+  // re-recorded fails at commit time, not at push time.
+  ['surface-source', checkSurfaceSource],
   ['workspace', checkWorkspace],
   ['process', checkProcess],
   ['dev-isolation', checkDevIsolation],
@@ -121,6 +128,7 @@ export const GATE_LIST: GateEntry[] = [
   ['complexity', root => checkComplexity(root)],
   ['baseline-guard', root => checkBaselineGuard(root)],
   ['language-discipline', checkLanguageDiscipline],
+  ['lint', root => checkLint(root)],
   ['verify-no-unknown-casts', root => checkNoUnknownCasts(root)],
   ['verify-plugin-entry-exports', checkPluginEntryExports],
   ['verify-client-domain-graph', checkClientDomainGraph],

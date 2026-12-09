@@ -5,7 +5,7 @@
 | Dir / file | Role |
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, the Oxlint runner (`run-oxlint.ts` invoked by `pnpm lint` / `pnpm lint:staged`), and the bridge alone in `verify/openspec.ts` (`pnpm openspec:check`) |
-| `gates/` | registered gates (`GATE_LIST`): root, terms, vendor, pack, pack-artifact, pack-install, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, node-next-types, export-jsdoc, complexity, baseline-guard, language-discipline, verify-no-unknown-casts, verify-plugin-entry-exports, verify-client-domain-graph, docs-links, readme-limitations, doc-maps, surface, rejected, document-only, release, openspec. Registry and order: `checks/gates/index.ts`; helpers: `index.ts`, `lib.ts`, `product-files.ts`, `research.ts`, `archive-status.ts`, `ts-ast.ts`. `pack-artifact`/`pack-install` are implemented in `release/` |
+| `gates/` | registered gates (`GATE_LIST`): root, terms, vendor, pack, pack-artifact, pack-install, surface-source, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, node-next-types, export-jsdoc, complexity, baseline-guard, language-discipline, lint, verify-no-unknown-casts, verify-plugin-entry-exports, verify-client-domain-graph, docs-links, readme-limitations, doc-maps, surface, rejected, document-only, release, openspec. Registry and order: `checks/gates/index.ts`; helpers: `index.ts`, `lib.ts`, `product-files.ts`, `research.ts`, `archive-status.ts`, `ts-ast.ts`. `pack-artifact`/`pack-install` are implemented in `release/` |
 | `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`, `mjs-legacy-baseline.json`, `no-unknown-casts.baseline.json`, `plugin-entry-exports.baseline.json`, `client-domain-graph.baseline.json`), the per-file coverage checker (`coverage-gate.ts`), and the baseline anti-relaxation predicate/CLI (`baseline-guard.ts`); the coverage entry is `verify/coverage.ts` |
 | `release/` | the verdict half of the release machinery: `pack-artifact` (`artifact.ts`), `pack-install` (`install.ts`), `profile-smoke.ts`, `preflight.ts`, `single-writer.ts`, `home-canary-smoke.ts`, `tag-smoke.ts`, `upgrade-smoke.ts`, `windows-canary.ts`, the tag-verdict modules, `tag-archive.ts` (the git-ref reader the tag smoke uses), `handoff.ts` (the handoff four-tuple verdict the `tools/release/handoff.ts` printer composes), `boot-page.ts` (the served-document assertion the clean-profile smoke makes), and the recorded `artifact-manifest.json`. The operate half (export/refresh/cleanup/market/manual-facts/handoff) lives in [`tools/release/`](../tools/release/) |
 | `test/` | `pnpm test` runner (`run.ts`), lane grammar (`lanes.ts`), hermetic-home preload (`preload.ts`), and the temp-home guard (`home.ts`); a pipeline piece, not a surface |
@@ -37,6 +37,12 @@ Runtime validators stay the authority; `pnpm typecheck` runs this check without 
 and compile cleanly inside an external ESM project with `module: NodeNext` and `moduleResolution: NodeNext`.
 `export-jsdoc` (`checks/gates/verify-export-jsdoc.ts`) enforces JSDoc descriptions on exported
 declarations plus `@param` / `@returns` tags on exported functions reachable from `package.json#exports`.
+
+`lint` runs the same Oxlint wrapper as `pnpm lint` over the same seven roots.
+It exists because the command used to be the only consumer: a lint error could
+sit on the tree while every gate stayed green. The gate spawns
+`checks/verify/run-oxlint.ts`, so the command and the gate cannot disagree; a
+failing file is named with its rule and line.
 
 `language-discipline` locks the closed-set `.mjs`/`.js` exceptions
 (`checks/quality/mjs-legacy-baseline.json`): a new `.mjs`, an unauthorized
@@ -70,6 +76,14 @@ frozen layer are history and out of scope. A row with no frozen reference is a
 still a real move. A missing or empty input fails, including an absent frozen root,
 so the gate cannot pass by scanning nothing. Negative tests:
 `tests/checks/gates/surface.test.ts`.
+
+`surface-source` is the cheap half of `pack-install`: the recorded
+`snapshots/surface/assembled.json` pack half (presets, skill catalog, client
+inject list, prompt byte ledger) must match the working tree, and the comparison
+is `surfaceDiff` from `tools/evidence/surface.ts` — the same function the release
+smoke and `tests/contracts/surface.spec.ts` use. A preset edit without a
+re-record fails `pnpm verify:fast` in seconds; the composition half stays with
+`pack-install`. Negative test: `tests/checks/gates/surface-source.test.ts`.
 
 `doc-maps` keeps the hand-written directory maps equal to the tree: every direct
 child of a mapped directory must be named in its README (a backticked token or a

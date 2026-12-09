@@ -3,9 +3,9 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Sixty-one `.spec.ts` suites, one subject each, all in the spec lane: in-process,
-no child process, no model, no browser. They assert the **written and shipped
-contract** — the pack's assembled surface, the install and distribution
+One `.spec.ts` suite per subject, all in the spec lane: in-process, no child
+process, no model, no browser; the whole-client `.vitest.ts` suites are listed at
+the end of the table. Together they assert the **written and shipped contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
 tables. They are not policy tests for the maintenance tools; those live in
 [tests/checks](../checks/README.md).
@@ -39,6 +39,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-first-screen.spec.ts` | the first screen keeps the unified intake statement ([R-039](../../openspec/rejected/cockpit.md#r-039)) in both locales |
 | `cockpit-settings-client.spec.ts` | the composer entry records the active locale through the browser route |
 | `cockpit-shell.spec.ts` | the cockpit shell fills the pane and owns its scroll |
+| `cockpit-state-honesty.spec.ts` | a blocked case shows the block reason and offers no decision options; a legacy case is labelled; a not-ready run says it waits on a human |
 | `cockpit-studio.spec.ts` | `detail=studio` projection, `what-if-calc.ts` formula isomorphism, and Decision Studio components |
 | `cockpit-surface-parity.spec.ts` | cross-surface real-React parity & structural ARIA accessibility (`assertAccessibleMarkup`) oracle over canonical disk cases (`Cases`, `Brief`, `Decision Studio`, `Process`) in `zh` and `en` |
 | `cockpit-surface.spec.ts` | `askOptions` lists every option with recommended and recorded flags |
@@ -49,12 +50,15 @@ policy suites stay under `tests/checks/`.
 | `distribution-contract.spec.ts` | guide 68 names the six distribution axes with an owner each |
 | `doc-contract.spec.ts` | every documented `--gate` list equals the gate registry |
 | `doc-structure.spec.ts` | docs page shape, read-when, See also, the lib/helper maps, and inline test paths |
+| `docs-truth.spec.ts` | the shipped docs name real paths, commands, counts, and the one artifact form |
 | `dsh-bundle-composition.spec.ts` | `cordis.patch.yml` composes over real upstream DSH bundles via `applyEntryPatches` with zero unmatched ids |
 | `dsh-client-contracts.spec.ts` | every `dshIcon`, `PRIMITIVES` access, DSH client service call/arity, recursive `SlotMap` slot signature, and host `Config` schema matches real `vendor/dsh` contracts |
 | `dsh-host-contracts.spec.ts` | TS compiler host contract checks compile live host `.ts` modules directly against real `vendor/dsh` `.d.ts` shapes (`PreToolDecision`, `WebRoute`, `WebServer`, `WorkingDirectoryService`, `WorkspaceController`, `InspectorService`) and enforce optional-only `inspector` access |
 | `dsh-loader-composition.spec.ts` | the `bizsim-hitl-answerer` row boots through the real Loader from a `cordis.yml`: its `Config` reaches the workspace leaf and the host log, and a wrong-typed or unknown key fails the load |
 | `dsh-plugin-lifecycle.spec.ts` | shipped client and host entries mount into real DSH `SlotRegistry` / Cordis `Context` and clean up completely on HMR dispose |
 | `host-exports.spec.ts` | the host module keeps `name`/`Config`/`apply` with no default export and survives `unwrapExports`; the `Config` predicate rejects a wrong type, an unknown key, a path leaf, and a non-string log dir |
+| `locale-copy-truth.spec.ts` | every rendered sentence is one template and the clock speaks the copy's language |
+| `preset-instruction-truth.spec.ts` | the model-visible preset text offers only the routes and skills the CLI actually ships |
 | `dsh-slot-runtime.vitest.ts` | in-memory `SlotTestRuntime` + live `registerCockpitRoutes` HTTP adapter (`in-memory-host-fetch.mjs`), HTTP 400 fail-closed UI checks, and multi-property `fast-check` route/state invariants (`pnpm test:client:whole`) |
 | `dsh-whole-client-assembly.vitest.ts` | whole-client DSH `webApp` + BizSim assembly (`pnpm test:client:whole`, Vitest + `jsdom` + `RemoteMock`): 66-plugin mount, disabled chrome rows, live `locale` switch, `Cases` nav, closed-world slots, `denied-access` mode, clean dispose |
 | `dsh-whole-client-cases.vitest.ts` | whole-client BizSim cases & viewer reuse lifecycle (`pnpm test:client:whole`): workspace archive/delete guards, search/filter/sort, error banners, preview routing (`brief` vs `Studio`), `installViewerReuseGuard` |
@@ -87,7 +91,3 @@ policy suites stay under `tests/checks/`.
 - The lane grammar: [docs/engineering/testing.md](../../docs/engineering/testing.md)
 - The policy lane: [tests/checks](../checks/README.md)
 
-- `locale-copy-truth.spec.ts` — every rendered sentence is one template and the clock speaks the copy's language.
-- `cockpit-state-honesty.spec.ts` — blocked/legacy/waiting projection states render as they are.
-- `docs-truth.spec.ts` — printed commands and artifact facts match the shipped tree.
-- `preset-instruction-truth.spec.ts` — preset/skill/scaffold instructions match the shipped CLI, gates, and tool face.

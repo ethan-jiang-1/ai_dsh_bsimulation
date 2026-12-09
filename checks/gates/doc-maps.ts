@@ -7,6 +7,13 @@ export interface DocMapEntry {
   dir: string
   dirs: boolean
   files: boolean
+  /**
+   * The map is a table index, not just prose: every direct child needs its own
+   * `| \`name\` |` row, and every such row must name a real child. Prose
+   * mentions do not satisfy it — a name dropped from the table is a reader
+   * losing the pointer, even while the filename survives elsewhere.
+   */
+  table?: boolean
 }
 
 export const MAPS: DocMapEntry[] = [
@@ -17,7 +24,7 @@ export const MAPS: DocMapEntry[] = [
   { file: 'probes/session/README.md', dir: 'probes/session', dirs: false, files: true },
   { file: 'tests/README.md', dir: 'tests', dirs: true, files: false },
   { file: 'tests/checks/README.md', dir: 'tests/checks', dirs: true, files: true },
-  { file: 'tests/contracts/README.md', dir: 'tests/contracts', dirs: false, files: true },
+  { file: 'tests/contracts/README.md', dir: 'tests/contracts', dirs: false, files: true, table: true },
   { file: 'tests/lib/README.md', dir: 'tests/lib', dirs: true, files: false },
   { file: 'tests/helpers/README.md', dir: 'tests/helpers', dirs: true, files: true },
   { file: 'tools/README.md', dir: 'tools', dirs: true, files: true },
@@ -52,6 +59,35 @@ export function mapChildren(root: string, map: DocMapEntry): string[] | null {
     else if (entry.isFile() && map.files) children.push(entry.name)
   }
   return children.sort()
+}
+
+/** First-column backticked names in Markdown table rows (`| \`name\` | ...`). */
+export function tableRowNames(text: string): string[] {
+  const names: string[] = []
+  for (const line of text.split('\n')) {
+    const match = /^\|\s*`([^`]+)`\s*\|/.exec(line)
+    if (match?.[1]) names.push(match[1].trim())
+  }
+  return names
+}
+
+/**
+ * A table map is an index: every child has a row, every row names a child.
+ * A prose mention elsewhere in the file is not a row.
+ */
+function tableIndexProblems(file: string, text: string, children: readonly string[]): string[] {
+  const errors: string[] = []
+  const rows = tableRowNames(text)
+  const seen = new Set<string>()
+  for (const row of rows) {
+    if (seen.has(row)) errors.push(`${file}: table repeats ${row}`)
+    seen.add(row)
+    if (!children.includes(row)) errors.push(`${file}: table row ${row} names no entry in the mapped directory`)
+  }
+  for (const child of children) {
+    if (!seen.has(child)) errors.push(`${file}: table does not index ${child}`)
+  }
+  return errors
 }
 
 function named(tokens: readonly string[], child: string): boolean {
@@ -123,6 +159,7 @@ export function mapProblems(
     for (const child of children) {
       if (!named(tokens, child)) errors.push(`${map.file}: does not name ${child}`)
     }
+    if (map.table) errors.push(...tableIndexProblems(map.file, text, children))
     errors.push(...staleDirs(root, map, tokens))
   }
   const checks = path.join(root, 'checks/README.md')

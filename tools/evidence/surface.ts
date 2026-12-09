@@ -221,6 +221,9 @@ export function surfaceDiff(expected: Surface, actual: Surface): string[] {
       problems.push(`preset ${role}: skill catalog changed`)
     }
   }
+  if (JSON.stringify(expected.sizes) !== JSON.stringify(actual.sizes)) {
+    problems.push('prompt byte ledger changed')
+  }
   if (JSON.stringify(expected.composition) !== JSON.stringify(actual.composition)) {
     problems.push('runtime composition changed')
   }

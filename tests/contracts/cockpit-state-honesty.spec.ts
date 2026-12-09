@@ -8,11 +8,11 @@ import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/br
 import { expand, flatText } from '../helpers/cockpit-client-fixture.ts'
 
 const t = (key: string): string => ZH[key] ?? EN[key] ?? key
-const render = (node: unknown): string => flatText(expand(node as never))
+const render = (node: unknown): string => flatText(expand(node))
 
 test('a blocked case shows the block reason and offers no decision options', () => {
   const text = render(briefDocument({
-    t: t as never,
+    t: t,
     cwd: '/ws',
     sessionId: 's-blocked',
     readonly: true,
@@ -48,7 +48,7 @@ test('a blocked case shows the block reason and offers no decision options', () 
 
 test('a legacy case is labelled and offers no new decision', () => {
   const text = render(briefDocument({
-    t: t as never,
+    t: t,
     cwd: '/ws',
     sessionId: 's-legacy',
     readonly: true,
