@@ -17,16 +17,23 @@ const EXPECTED_LIB_JS = new Set(['index.js', 'bsim-cli.js', 'client.js'])
 interface PackBuildOptions {
   readonly packDir: string
   readonly check: boolean
+  /** Suppress the success summary so a lifecycle hook (`prepack --json`) keeps stdout parseable. */
+  readonly quiet: boolean
 }
 
 function parseArgs(argv: readonly string[]): PackBuildOptions {
   let packDir = DEFAULT_PACK
   let check = false
+  let quiet = false
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--') continue
     if (arg === '--check') {
       check = true
+      continue
+    }
+    if (arg === '--quiet') {
+      quiet = true
       continue
     }
     if (arg === '--pack-dir') {
@@ -40,7 +47,7 @@ function parseArgs(argv: readonly string[]): PackBuildOptions {
     }
     throw new Error(`pack: unknown argument ${arg}`)
   }
-  return { packDir, check }
+  return { packDir, check, quiet }
 }
 
 function cleanOutputs(libDir: string): void {
@@ -174,11 +181,13 @@ if (isMain) {
   try {
     const opts = parseArgs(process.argv.slice(2))
     await buildPack(opts)
-    process.stdout.write(
-      opts.check
-        ? `pack: fresh (${path.relative(ROOT, opts.packDir) || '.'}/lib)\n`
-        : `pack: built lib/{index.js,bsim-cli.js,client.js,types/**} in ${path.relative(ROOT, opts.packDir) || '.'}\n`,
-    )
+    if (!opts.quiet) {
+      process.stdout.write(
+        opts.check
+          ? `pack: fresh (${path.relative(ROOT, opts.packDir) || '.'}/lib)\n`
+          : `pack: built lib/{index.js,bsim-cli.js,client.js,types/**} in ${path.relative(ROOT, opts.packDir) || '.'}\n`,
+      )
+    }
   } catch (error: unknown) {
     const detail = error instanceof Error ? error.message : String(error)
     process.stderr.write(`${detail}\n`)

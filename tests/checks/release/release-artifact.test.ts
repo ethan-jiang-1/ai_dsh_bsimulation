@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { artifactViolations } from '../../../checks/release/artifact.ts'
+import { artifactViolations, declaredTargetProblems } from '../../../checks/release/artifact.ts'
 
 const valid = [
   'package.json', 'cordis.patch.yml', 'LICENSE',
@@ -45,4 +45,42 @@ test('a mismatched tarball name fails', () => {
     version: '0.1.0',
   })
   assert.match(errors.join('\n'), /tarball filename/)
+})
+
+const REAL_MANIFEST = {
+  files: [
+    'presets/**', 'scaffold/**', 'scripts/bsim/cli.mjs', 'lib/index.js',
+    'lib/bsim-cli.js', 'lib/client.js', 'lib/types/**/*.d.ts', 'cordis.patch.yml',
+    'LICENSE', 'icon.svg', 'locale/*.json',
+  ],
+  main: './lib/index.js',
+  types: './lib/types/src/index.d.ts',
+  exports: {
+    '.': { types: './lib/types/src/index.d.ts', default: './lib/index.js' },
+    './package.json': './package.json',
+    './client': './lib/client.js',
+    './locale/*.json': './locale/*.json',
+    './icon': './icon.svg',
+  },
+}
+
+test('every declared files/exports target resolves inside the tarball', () => {
+  assert.deepEqual(declaredTargetProblems(REAL_MANIFEST, valid), [])
+})
+
+test('a build that omitted lib/ fails the declared-target check', () => {
+  const files = valid.filter(file => !file.startsWith('lib/'))
+  const errors = declaredTargetProblems(REAL_MANIFEST, files)
+  assert.match(errors.join('\n'), /files entry lib\/index\.js is missing/)
+  assert.match(errors.join('\n'), /main target \.\/lib\/index\.js is missing/)
+})
+
+test('a files glob that matches nothing is a broken promise', () => {
+  const files = valid.filter(file => !file.startsWith('scaffold/'))
+  assert.match(declaredTargetProblems(REAL_MANIFEST, files).join('\n'), /files entry scaffold\/\*\* matches nothing/)
+})
+
+test('a missing exports leaf is named', () => {
+  const files = valid.filter(file => file !== 'icon.svg')
+  assert.match(declaredTargetProblems(REAL_MANIFEST, files).join('\n'), /exports target \.\/icon\.svg is missing/)
 })

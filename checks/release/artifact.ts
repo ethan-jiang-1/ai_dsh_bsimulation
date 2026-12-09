@@ -28,6 +28,67 @@ const DECLARED_FILES = new Set(['package.json', 'cordis.patch.yml', 'LICENSE', '
 const NPM_UNCONDITIONAL = new Set(['package.json', 'README.md', 'LICENSE'])
 const EXPECTED_LIB_JS = new Set(['lib/index.js', 'lib/bsim-cli.js', 'lib/client.js'])
 
+/** Expand a package `files` glob into a matcher (`**` spans segments, `*` one). */
+export function filesGlobRegExp(glob: string): RegExp {
+  const segments = glob.replace(/^\.\//, '').split('/')
+  let pattern = '^'
+  segments.forEach((segment, index) => {
+    const last = index === segments.length - 1
+    if (segment === '**') {
+      pattern += last ? '.*' : '(?:[^/]+/)*'
+      return
+    }
+    pattern += segment.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '[^/]*')
+    if (!last) pattern += '/'
+  })
+  return new RegExp(`${pattern}$`)
+}
+
+/**
+ * Every declared entry must resolve inside the tarball.
+ *
+ * `files` and `exports` are the package's public promise; a build that silently
+ * omitted `lib/` would still produce a tarball, and npm would still accept it.
+ * This checks the declaration against the packed list rather than trusting that
+ * the build ran.
+ */
+export function declaredTargetProblems(manifest: unknown, files: readonly string[]): string[] {
+  const errors: string[] = []
+  const record = (manifest ?? {}) as Record<string, unknown>
+  if (typeof record !== 'object' || Array.isArray(record)) return ['package.json is not an object']
+  const set = new Set(files)
+  const declared = Array.isArray(record.files) ? record.files.filter((entry): entry is string => typeof entry === 'string') : []
+  if (declared.length === 0) errors.push('package.json declares no files list; the packed surface would be implicit')
+  for (const entry of declared) {
+    if (entry.includes('*')) {
+      const matcher = filesGlobRegExp(entry)
+      if (!files.some(file => matcher.test(file))) errors.push(`files entry ${entry} matches nothing in the tarball`)
+      continue
+    }
+    const rel = entry.replace(/^\.\//, '')
+    if (!set.has(rel)) errors.push(`files entry ${entry} is missing from the tarball`)
+  }
+  for (const key of ['main', 'types', 'icon', 'browser'] as const) {
+    const value = record[key]
+    if (typeof value !== 'string') continue
+    const rel = value.replace(/^\.\//, '')
+    if (!set.has(rel)) errors.push(`${key} target ${value} is missing from the tarball`)
+  }
+  const exportsField = record.exports
+  const collect = (value: unknown): string[] => {
+    if (typeof value === 'string') return [value]
+    if (Array.isArray(value)) return value.flatMap(collect)
+    if (value && typeof value === 'object') return Object.values(value).flatMap(collect)
+    return []
+  }
+  for (const target of collect(exportsField)) {
+    if (!target.startsWith('./') || target.includes('*')) continue
+    const rel = target.slice(2)
+    if (!set.has(rel)) errors.push(`exports target ${target} is missing from the tarball`)
+  }
+  return [...new Set(errors)]
+}
+
 export function isAllowedBuiltArtifact(rel: string): boolean {
   return EXPECTED_LIB_JS.has(rel)
     || (rel.startsWith('lib/types/') && rel.endsWith('.d.ts'))
@@ -229,6 +290,15 @@ export function checkPackArtifact(root: string): { ok: boolean; errors: string[]
     tracked,
     docs,
   })
+  let manifest: unknown = null
+  try {
+    manifest = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8'))
+  } catch (error) {
+    errors.push(`cannot read packages/bizsim-pack/package.json: ${errorMessage(error)}`)
+  }
+  if (manifest !== null) {
+    errors.push(...declaredTargetProblems(manifest, entry.files.map(file => file.path ?? '').filter(Boolean)))
+  }
   return {
     ok: errors.length === 0,
     errors,
