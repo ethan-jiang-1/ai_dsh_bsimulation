@@ -146,6 +146,24 @@ export function shippedFiles(root: string, manifest: Readonly<Record<string, unk
   return shipped
 }
 
+/**
+ * Manifest fields that describe how the package was built, not what it installs.
+ *
+ * `pnpm pack` rewrites the packed manifest and drops `scripts` once a lifecycle
+ * hook (our `prepack`) has run, so hashing the raw object would report a real
+ * install as an identity change. `devDependencies` never reach a consumer.
+ */
+const BUILD_ONLY_MANIFEST_KEYS: ReadonlySet<string> = new Set(['scripts', 'devDependencies'])
+
+function identityManifest(manifest: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const projected: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(manifest)) {
+    if (BUILD_ONLY_MANIFEST_KEYS.has(key)) continue
+    projected[key] = value
+  }
+  return projected
+}
+
 function digestOf(
   root: string,
   manifest: Readonly<Record<string, unknown>>,
@@ -160,7 +178,7 @@ function digestOf(
   for (const rel of kept) {
     hash.update(rel, 'utf8')
     hash.update('\0')
-    if (rel === 'package.json') hash.update(stableStringify(manifest))
+    if (rel === 'package.json') hash.update(stableStringify(identityManifest(manifest)))
     else hash.update(fs.readFileSync(path.join(root, rel)))
     hash.update('\0')
   }

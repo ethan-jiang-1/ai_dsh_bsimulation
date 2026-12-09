@@ -332,13 +332,16 @@ if (requiredLib.length > 0) {
   throw new Error(`missing pack build output (${requiredLib.join(', ')}); run pnpm build:pack before release:profile`)
 }
 
-const packBefore = packHash()
 let failed = false
 try {
   run('pnpm', ['pack', '--pack-destination', tmp], {}, pack)
   const pkg = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8')) as { version: string }
   const tarball = path.join(tmp, `dsh-bizsim-pack-${pkg.version}.tgz`)
   if (!fs.existsSync(tarball)) throw new Error(`pack did not produce ${tarball}`)
+  // `prepack` builds lib/ inside the pack directory; snapshot after it, so the
+  // invariant stays "install/setup did not write into the pack", not "the pack
+  // lifecycle did not build".
+  const packBefore = packHash()
   const env = { DSH_HOME: home }
   dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env)
   dsh(['plugin', '--profile', 'bizsim', 'add', `file:${tarball}`], env)

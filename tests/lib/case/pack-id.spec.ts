@@ -177,3 +177,21 @@ test('shippedFiles always ships the manifest and the readme/license when present
     'src/a.mjs',
   ])
 })
+
+test('build-only manifest fields are not part of the installed identity', () => {
+  const root = copyPack()
+  const before = packIdentity(root)
+  const file = path.join(root, 'package.json')
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+  // pnpm drops `scripts` from the packed manifest after prepack runs; a consumer
+  // never sees either field, so neither may move the identity.
+  manifest.scripts = { ...(manifest.scripts as object | undefined), extra: 'echo hi' }
+  manifest.devDependencies = { ...(manifest.devDependencies as object | undefined), extra: '1.0.0' }
+  fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
+  assert.deepEqual(packIdentity(root), before)
+
+  // A runtime fact still moves it.
+  manifest.dsh = { ...(manifest.dsh as object | undefined), client: { platform: 'web', inject: ['@changed'] } }
+  fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
+  assert.notEqual(packIdentity(root).digest, before.digest)
+})
