@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { assignLane, isSuiteFile, isVitestSuite, vitestProjectOf } from '../test/lanes.ts'
 import { formatScalar } from '../gates/lib.ts'
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
+import { acquireMutantLock, mutantLockMessage, readMutantLock, releaseMutantLock } from './lock.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const REPORT = path.join(ROOT, 'runtime/reports/mutants.json')
@@ -697,6 +698,15 @@ function apply(mutant: MutantSpec): string | null {
   return null
 }
 
+/** The tracked file a mutant currently holds, for an interrupt-time restore. */
+let inFlightFile: string | null = null
+
+function restoreInFlight(): void {
+  if (!inFlightFile) return
+  git(['checkout', '--', inFlightFile])
+  inFlightFile = null
+}
+
 function main(): number {
   const argv = process.argv.slice(2)
   if (argv.includes('--list')) {
@@ -729,40 +739,72 @@ function main(): number {
     for (const error of configErrors) process.stdout.write(`  ${error}\n`)
     return 2
   }
-  const results: Array<MutantSpec & { result: 'INVALID' | 'SURVIVED' | 'KILLED'; detail: string }> = []
-  for (const mutant of selected) {
-    const problem = apply(mutant)
-    if (problem) {
-      results.push({ ...mutant, result: 'INVALID', detail: problem })
-      git(['checkout', '--', mutant.file])
-      continue
+  const lock = acquireMutantLock(ROOT, startedCommit)
+  if (!lock) {
+    const held = readMutantLock(ROOT)
+    process.stdout.write(`mutants: ${held ? mutantLockMessage(held) : 'another mutation run holds the lock'}\n`)
+    return 2
+  }
+  // An interrupted run must restore the file it was holding: the lock is
+  // advisory, but a half-applied mutant in the tree is not.
+  const onSignal = (signal: NodeJS.Signals): void => {
+    const held = inFlightFile
+    restoreInFlight()
+    releaseMutantLock(ROOT)
+    process.stdout.write(`mutants: ${signal}; restored ${held ?? 'no file'}\n`)
+    process.exit(signal === 'SIGINT' ? 130 : 143)
+  }
+  process.once('SIGINT', onSignal)
+  process.once('SIGTERM', onSignal)
+  try {
+    const results: Array<MutantSpec & { result: 'INVALID' | 'SURVIVED' | 'KILLED'; detail: string }> = []
+    for (const mutant of selected) {
+      const problem = apply(mutant)
+      if (problem) {
+        results.push({ ...mutant, result: 'INVALID', detail: problem })
+        git(['checkout', '--', mutant.file])
+        continue
+      }
+      inFlightFile = mutant.file
+      let passed = false
+      try {
+        passed = runSuite(mutant.suite)
+      } finally {
+        restoreInFlight()
+      }
+      results.push({ ...mutant, result: passed ? 'SURVIVED' : 'KILLED', detail: mutant.suite })
     }
-    const passed = runSuite(mutant.suite)
-    git(['checkout', '--', mutant.file])
-    results.push({ ...mutant, result: passed ? 'SURVIVED' : 'KILLED', detail: mutant.suite })
-  }
-  const killed = results.filter(entry => entry.result === 'KILLED').length
-  process.stdout.write(`mutants: ${killed}/${results.length} killed\n`)
-  for (const entry of results) {
-    process.stdout.write(`${entry.result.padEnd(9)} ${entry.id} ${entry.name} (${entry.detail})\n`)
-  }
-  fs.mkdirSync(path.dirname(REPORT), { recursive: true })
-  fs.writeFileSync(REPORT, `${JSON.stringify({ at: new Date().toISOString(), killed, total: results.length, results }, null, 2)}\n`)
-  if (record) {
-    const baseline = {
-      format: 1,
-      at: new Date().toISOString(),
-      commit: startedCommit,
-      packDigest: startedDigest,
-      durationMs: Date.now() - startedAt,
-      total: results.length,
-      killed,
-      survivors: results.filter(entry => entry.result !== 'KILLED').map(entry => entry.id),
+    if (!cleanTree()) {
+      process.stdout.write('mutants: the tree is dirty after the run; refusing to record a baseline\n')
+      return 2
     }
-    fs.writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`)
-    process.stdout.write(`mutants: baseline written to ${path.relative(ROOT, BASELINE)} (${baseline.commit.slice(0, 8)}, ${baseline.killed}/${baseline.total})\n`)
+    const killed = results.filter(entry => entry.result === 'KILLED').length
+    process.stdout.write(`mutants: ${killed}/${results.length} killed\n`)
+    for (const entry of results) {
+      process.stdout.write(`${entry.result.padEnd(9)} ${entry.id} ${entry.name} (${entry.detail})\n`)
+    }
+    fs.mkdirSync(path.dirname(REPORT), { recursive: true })
+    fs.writeFileSync(REPORT, `${JSON.stringify({ at: new Date().toISOString(), killed, total: results.length, results }, null, 2)}\n`)
+    if (record) {
+      const baseline = {
+        format: 1,
+        at: new Date().toISOString(),
+        commit: startedCommit,
+        packDigest: startedDigest,
+        durationMs: Date.now() - startedAt,
+        total: results.length,
+        killed,
+        survivors: results.filter(entry => entry.result !== 'KILLED').map(entry => entry.id),
+      }
+      fs.writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`)
+      process.stdout.write(`mutants: baseline written to ${path.relative(ROOT, BASELINE)} (${baseline.commit.slice(0, 8)}, ${baseline.killed}/${baseline.total})\n`)
+    }
+    return killed === results.length ? 0 : 1
+  } finally {
+    process.off('SIGINT', onSignal)
+    process.off('SIGTERM', onSignal)
+    releaseMutantLock(ROOT)
   }
-  return killed === results.length ? 0 : 1
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main()

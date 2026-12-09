@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runAllGates, repoRoot } from '../gates/index.ts'
 import { pruneReports } from '../gates/lib.ts'
+import { activeMutantRun, mutantLockMessage } from '../mutants/lock.ts'
 
 export interface VerifyGateResultLike {
   name?: string | undefined
@@ -62,6 +63,12 @@ export function formatVerifySummary(result: VerifyResultLike, outcome: VerifyOut
 
 function main(): void {
   const root = repoRoot()
+  const mutation = activeMutantRun(root)
+  if (mutation) {
+    process.stderr.write(`verify: ${mutantLockMessage(mutation)}\n`)
+    process.exitCode = 2
+    return
+  }
   const argv = process.argv.slice(2)
   const skip = argv.includes('--skip-pack') ? ['pack-artifact', 'pack-install'] : []
   const result = runAllGates(root, null, { skip })

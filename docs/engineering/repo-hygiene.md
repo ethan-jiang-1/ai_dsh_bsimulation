@@ -139,6 +139,7 @@ browser profiles and caches to `runtime/cache/`, non-default workspaces to
 | `dev-permission-mode` | `persistent` | `tools/dev/env.sh`, `tools/dev/gui.sh`, `tools/dev/headless.sh` | Local host file-policy override; never auto-delete |
 | `gui.state` | `session` | `tools/dev/gui.sh`, `probes/e2e/journey.ts` | Recorded dev GUI PID/URL; never auto-delete while GUI runs |
 | `gui.log` | `rolling` | `tools/dev/gui.sh` | Dev GUI stdout/stderr log; protected while GUI PID is live |
+| `mutants.lock` | `disposable` | `checks/mutants/run.ts` | Removed at run end; a lock whose pid is dead is cleared by the next caller |
 | `workspaces/` | `workspace` | `tools/dev/acceptance-setup.ts`, `probes/e2e/journey.ts`, `probes/e2e/decision-signedin.ts` | Non-default workspaces and local fixtures (`acceptance/`, `e2e-operator/`, `e2e-fixtures/`, `page-decision/`); manual delete only |
 | `reports/` | `rolling` | `checks/verify/verify.ts`, `checks/test/run.ts`, `checks/mutants/run.ts`, `tools/evidence/surface.ts` | Keep failed verify reports + latest 10 successful ones (`pruneReports`) |
 | `logs/` | `rolling` | `tools/dev/run-silent.sh` | Keep recent 7 days (up to 40 newest logs); older logs are safe to prune |

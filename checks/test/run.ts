@@ -17,6 +17,7 @@ import {
   type LaneSpec,
 } from './lanes.ts'
 import { errorMessage } from '../gates/lib.ts'
+import { activeMutantRun, mutantLockMessage } from '../mutants/lock.ts'
 import { childCoverageDir, resetChildCoverageDir, safeChildCoverageLcov } from './child-coverage.ts'
 
 const THIS_FILE = fileURLToPath(import.meta.url)
@@ -475,6 +476,12 @@ function skipErrors(junitPath: string): string[] {
 }
 
 async function main(): Promise<void> {
+  const mutation = activeMutantRun(ROOT)
+  if (mutation) {
+    process.stderr.write(`test: ${mutantLockMessage(mutation)}\n`)
+    process.exitCode = 2
+    return
+  }
   let options: CliOptions
   try {
     options = parse(process.argv.slice(2))
