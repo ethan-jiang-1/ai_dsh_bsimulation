@@ -14,13 +14,13 @@ panel、PEV、advance、plan……卡面所指的 DECISION.json 只占 9 次。�
 ## 可观察断言
 
 - 入口: 一个已绑定案件的 Lead 回合——案件手册 `AGENTS.md` 作为 workspace 指令每回合注入；以及 `synthesize` 技能第 1 步（写 `assessment/DECISION.json`）
-- 看到: 手册第 3 步写明「只读技能点名的内容，不读安装包的代码」；`reference/PHASES.md` 把门禁的 `check` 提示定为每个字段的陈述；`assessment/DECISION.template.json` 随每个新案发布，其枚举清单与门禁自己的提示逐项一致
+- 看到: 手册第 3 步写明「只读技能点名的内容，不读安装包的代码」；`reference/PHASES.md` 写明缺字段时跟着门禁的 `check` 提示走；`assessment/DECISION.template.json` 随每个新案发布，其枚举清单逐项对得上各自的唯一来源（门禁提示 / `DECISION_OPTIONS`）
 - 反例: 把手册第 3 步改回原句，或删掉 PHASES.md 的规则段 → `tests/contracts/lead-reading-surface.spec.ts` 红；删掉模板 / 去掉一个受校验字段 / 改窄一个枚举清单 → `tests/contracts/template-skill-gate-conformance.spec.ts` 中对应测试红
 
 ## What Changes
 
 - 案件手册 `scaffold/AGENTS.md` 第 3 步：`Read only what the skill names, not the pack's code. Do not scan the tree.`（入口预算 60 行 / 500 词之内：60 / 499）
-- `reference/PHASES.md` 规则段新增一句：包的代码不是读取面——`lib/`、`src/`、`scripts/` 是门的实现；技能、`*.template.*` 或门的 `check` 提示陈述每个字段
+- `reference/PHASES.md` 规则段新增一句：包的代码不是读取面——`lib/`、`src/`、`scripts/` 是门的实现；技能与 `*.template.*` 是契约，门禁的 `check` 提示点名它拒绝什么，照着改
 - 新模板 `assessment/DECISION.template.json`（brief 门的样例实例：占位符列出合法枚举值与必填条件），`synthesize` 技能与 `reference/OPERATIONS.md` 指向它；`bsim init` 整树拷贝随带
 - 明确不做：不改任何门禁的规则或提示文字；不改 Lead persona（R-015 常驻字节预算只有 76 B 余量，也不该动）；不调大案件手册的入口预算；不新增 trajectory smell（新测试/探针空间，另开 issue）；不为其它产物补模板或把「每条门禁都发布模板」写成契约（另开 issue 决定）；不声称模型会服从——活体行为未采集
 

@@ -415,16 +415,27 @@ type RunType = 'quick_review' | 'stress_test' | 'decision_review'
 const DECISION_TEMPLATE = 'assessment/DECISION.template.json'
 const RUN_TYPES: readonly RunType[] = ['quick_review', 'stress_test', 'decision_review']
 
-/** Enum fields whose template placeholder lists the allowed values; compared with the gate's own message. */
-const DECISION_ENUM_FIELDS = [
-  'call.recommendation',
-  'call.confidence',
-  'call.reversibility',
-  'crux.0.status',
-  'change.0.effect_kind',
-  'gaps.0.route_kind',
-  'instrument.validation.conditions.0.severity',
-] as const
+/** Every `<a|b|c>` placeholder in the template, as a dotted path (array indexes are numeric segments). */
+function enumPlaceholders(value: unknown, prefix = '', out: string[] = []): string[] {
+  if (typeof value === 'string') {
+    if (/^<[^<>]*\|[^<>]*>$/.test(value)) out.push(prefix)
+    return out
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item: unknown, index: number) => { enumPlaceholders(item, `${prefix}.${index}`, out) })
+    return out
+  }
+  if (value && typeof value === 'object') {
+    for (const [key, nested] of Object.entries(value)) enumPlaceholders(nested, prefix ? `${prefix}.${key}` : key, out)
+  }
+  return out
+}
+
+/** The values an enum placeholder teaches: the alternatives before any `;` hint. */
+function taughtValues(template: Record<string, unknown>, field: string): Set<string> {
+  const placeholder = String(templateSlot(template, field).holder[templateSlot(template, field).key])
+  return new Set((placeholder.slice(1, -1).split(';')[0] ?? '').split('|').map(value => value.trim()))
+}
 
 /**
  * Fill every `<...>` placeholder of the shipped template with a value the gate accepts, taking the first
@@ -505,11 +516,22 @@ test('the shipped DECISION template instantiates into a brief every run type acc
       assert.deepEqual(result.errors, [], `${runType}: the filled DECISION template must satisfy every rule the brief gate enforces`)
     }
 
-    // 3. Each enum list the template teaches equals what the gate itself prints for that field.
-    for (const field of DECISION_ENUM_FIELDS) {
-      const placeholder = String(templateSlot(template, field).holder[templateSlot(template, field).key])
-      assert.match(placeholder, /^<[^<>]*\|[^<>]*>$/, `${field}: the template must list the allowed values as <a|b|c>`)
-      const taught = new Set((placeholder.slice(1, -1).split(';')[0] ?? '').split('|').map(value => value.trim()))
+    // 3. Every enum list the template teaches is checked against the single owner of that field:
+    //    checkpoint options against DECISION_OPTIONS, gate enums against the gate's own message.
+    const enumFields = enumPlaceholders(template)
+    const isCheckpointOption = (field: string): boolean => /^ask\.options\.\d+\.protocol_option$/.test(field)
+    const checkpointOwned = enumFields.filter(isCheckpointOption)
+    assert.ok(checkpointOwned.length >= 2, 'the template must teach the protocol option of at least two ask options')
+    for (const field of checkpointOwned) {
+      // The brief is first written before the reviewed advance, while the route choice is the pending checkpoint.
+      assert.deepEqual(
+        taughtValues(template, field),
+        new Set(DECISION_OPTIONS.review_route ?? []),
+        `${field}: the template must list the review_route options, the checkpoint pending when the brief is first written`,
+      )
+    }
+    const gateOwned = enumFields.filter(field => !isCheckpointOption(field) && field !== 'instrument.validation.conditions.0.status')
+    for (const field of gateOwned) {
       const probe = structuredClone(filled)
       const slot = templateSlot(probe, field)
       slot.holder[slot.key] = '__not_a_value__'
@@ -518,7 +540,26 @@ test('the shipped DECISION template instantiates into a brief every run type acc
         .find(error => error.startsWith(`${gateField}: must be `))
       assert.ok(message, `${field}: an invalid value must make the gate print the allowed values`)
       const allowed = new Set(message.slice(`${gateField}: must be `.length).split('|').map(value => value.trim()))
-      assert.deepEqual(taught, allowed, `${field}: the template's enum list drifted from the gate's own message`)
+      assert.deepEqual(taughtValues(template, field), allowed, `${field}: the template's enum list drifted from the gate's own message`)
+    }
+
+    // 3b. Every condition a hint names is a real gate rule: break it and the gate names that field.
+    type Json = Record<string, unknown>
+    const row = (list: unknown, index: number): Json => (list as Json[])[index] as Json
+    const conditions: Array<[string, (brief: Json) => void, RegExp]> = [
+      ['a no_go needs a reopen trigger', (brief) => { (brief.call as Json).recommendation = 'no_go'; delete (brief.call as Json).trigger }, /^call\.trigger:/],
+      ['a declared criterion or risk posture is needed outside quick_review', (brief) => { (brief.criteria as Json).used = []; delete (brief.criteria as Json).risk_posture }, /^criteria\.used:/],
+      ['a not_computed row needs a reason', (brief) => { const change = row(brief.change, 0); change.not_computed = true; change.reason = '' }, /^change\[0\]\.reason:/],
+      ['not_declared reversibility is refused outside quick_review', (brief) => { (brief.call as Json).reversibility = 'not_declared' }, /^call\.reversibility:/],
+      ['a not_verified crux needs an owner or a route', (brief) => { const crux = row(brief.crux, 0); crux.status = 'not_verified'; delete crux.owner; delete crux.route }, /^crux\[0\]\.owner:/],
+    ]
+    for (const [claim, mutate, expected] of conditions) {
+      const probe = structuredClone(filled)
+      mutate(probe)
+      assert.ok(
+        validateBrief(probe, { runType: 'decision_review', state }).errors.some(error => expected.test(error)),
+        `the template hint "${claim}" must name a real gate rule`,
+      )
     }
 
     // 4. Through the real gate: the instantiated template plus the ASSESSMENT template pass `brief`; the raw copy fails.

@@ -10,9 +10,9 @@ and the tarball name.
 
 - **The Lead's reading surface is bounded, and the decision brief ships a schema instance.** A recorded
   run read the installed pack's own implementation ~59 times to learn what each gate enforces (BUG-710).
-  The case manual now says the pack's code is not a reading surface, the phase contract names the gate's
-  `check` message as the statement of every field, and `assessment/DECISION.template.json` gives the Lead a
-  copyable instance of the brief gate (its enum lists are tested against the gate's own messages). Carrier
+  The case manual now says the pack's code is not a reading surface, the phase contract tells the Lead to
+  follow the gate's `check` message when it rejects a field, and `assessment/DECISION.template.json` gives the Lead a
+  copyable instance of the brief gate (its enum lists are tested against the gate's own messages and `DECISION_OPTIONS`). Carrier
   proof only — whether a model obeys the boundary is not collected.
 - **Lead opens every simulation with a kickoff briefing.** The `start` skill says one plain
   sentence first, then posts a ≤12-line briefing before the first checkpoint card: the decision,

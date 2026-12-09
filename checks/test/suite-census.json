@@ -715,7 +715,7 @@
     },
     "tests/contracts/template-skill-gate-conformance.spec.ts": {
       "lane": "spec",
-      "tests": 8
+      "tests": 11
     },
     "tests/contracts/tool-parity.spec.ts": {
       "lane": "spec",

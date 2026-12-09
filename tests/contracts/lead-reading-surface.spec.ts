@@ -36,13 +36,15 @@ test("the case manual keeps the Lead's reads inside the case and the phase contr
   for (const dir of ['`lib/`', '`src/`', '`scripts/`']) {
     assert.ok(phases.includes(dir), `reference/PHASES.md must name the pack code directory ${dir}`)
   }
-  assert.match(phases, /gate's `check`\s+message states every field|`check` message states every field/, 'the phase contract must name the gate message as the statement of every field')
+  assert.match(phases, /gate's `check`\s+message names what it rejects/, 'the phase contract must point a rejected field at the gate message')
 
-  // 3. Boundary: executing the CLI from the pack path stays allowed; no Lead skill points at its code.
+  // 3. Boundary: executing the CLI from the pack path stays allowed; no Lead skill points at any other pack code path.
   const start = read(`${LEAD_SKILLS}/start/SKILL.md`)
   assert.match(start, /scripts\/bsim\/cli\.mjs/, 'the start skill still executes the pre-case CLI from the installed pack')
+  const packCodePath = /(?:lib|src|scripts)\/[A-Za-z0-9_./-]+/g
   for (const name of fs.readdirSync(LEAD_SKILLS)) {
     const skill = read(`${LEAD_SKILLS}/${name}/SKILL.md`)
-    assert.doesNotMatch(skill, /lib\/bsim-cli\.js|src\/lib\/|scripts\/bsim\/commands/, `lead/skills/${name} points the model at the pack implementation`)
+    const offending = [...skill.matchAll(packCodePath)].map(match => match[0]).filter(path => path !== 'scripts/bsim/cli.mjs')
+    assert.deepEqual(offending, [], `lead/skills/${name} points the model at the pack implementation: ${offending.join(', ')}`)
   }
 })
