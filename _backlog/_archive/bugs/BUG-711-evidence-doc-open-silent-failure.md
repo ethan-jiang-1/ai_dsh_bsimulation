@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-10
 severity: P1
 fix: evidence-doc-open-failure-visibility
 family: none
+review: agent
+reviewed: 2026-12-10
+reviewer: subagent:agent-1
+review_note: backlog:prove-red BUG-711 RED (AssertionError: a refused open shows the refusal at the click site) then GREEN; 独立复核 PASS-WITH-FINDINGS，finding 1-4 已修并补投影级用例，finding 5 记为同类后续位置
 ---
 
 # BUG-711: 证据/交付文档链接失败时静默或显示成空白，且门禁错误被说成文件读取失败
