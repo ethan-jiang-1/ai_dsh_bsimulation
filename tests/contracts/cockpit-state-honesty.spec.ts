@@ -40,8 +40,9 @@ test('a blocked case shows the block reason and offers no decision options', () 
   }))
   assert.match(text, /retry cap exhausted/)
   assert.match(text, new RegExp(ZH['hitl.blocked'] ?? '已阻塞'))
-  assert.doesNotMatch(text, new RegExp(ZH['hitl.option.finalize'] ?? '继续采纳'))
-  assert.doesNotMatch(text, /修订后重新进入该检查点/)
+  // The block banner replaces the decision form: its option label must be gone.
+  assert.doesNotMatch(text, /Defer/)
+  assert.doesNotMatch(text, /protect cash/)
 })
 
 test('a legacy case is labelled and offers no new decision', () => {
