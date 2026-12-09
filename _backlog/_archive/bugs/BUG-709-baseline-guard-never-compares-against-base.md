@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-09
 severity: P1
 fix: gate-ledger-self-proof
 family: none
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:gate-reviewer
+review_note: 独立复核 subagent:gate-reviewer 判 PASS-WITH-NOTES，四条发现已修；backlog:prove-red RED -> GREEN（反向补丁令注册入口红测失败，干净树通过）
 ---
 
 # BUG-709: baseline-guard gate never compares against a base, so every protected baseline is self-signable

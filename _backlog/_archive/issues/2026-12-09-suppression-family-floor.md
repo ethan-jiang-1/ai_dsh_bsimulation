@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-09
 type: Task
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:gate-reviewer
+review_note: 随 gate-ledger-self-proof 落地并归档；AC 坐标见卡内 ## 落地关联；独立复核 subagent:gate-reviewer 判 PASS-WITH-NOTES（四条发现已修）
 ---
 
 # Issue: Close the three suppression families the forbidden-shape gate still lets through
@@ -87,4 +91,9 @@ type: Task
 
 ## 落地关联
 
-- change: `gate-ledger-self-proof` (proposed)
+- change: `gate-ledger-self-proof` (archived 2026-12-09)
+- AC1: `checks/gates/static-shapes.ts` 的 `FORBIDDEN_SUPPRESSION` 覆盖七形态
+- AC2: `tests/checks/gates/static-shapes.test.ts` :: the shape gate rejects oxlint-disable, v8 ignore, and jscpd ignore directives
+- AC3: 端到端复核（人工跑，已回滚）：`packages/bizsim-pack/src/lib/manual.ts` 写一行 `oxlint-disable-next-line` -> 门禁红并指名 `manual.ts:91`
+- AC4: `pnpm verify` 的 `static-shapes` 门（产品与客户端两根实测 0 处；其余四根按 `## 未决问题 3` 显式排除）
+- AC5: `checks/gates/static-shapes.ts` 的报错文案（只给「豁免进账本」契约，不给消警模板）

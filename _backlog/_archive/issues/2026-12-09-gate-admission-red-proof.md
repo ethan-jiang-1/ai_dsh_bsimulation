@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-09
 type: Task
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:gate-reviewer
+review_note: 随 gate-ledger-self-proof 落地并归档；AC 坐标见卡内 ## 落地关联；独立复核 subagent:gate-reviewer 判 PASS-WITH-NOTES（四条发现已修）
 ---
 
 # Issue: Make gate admission carry its own red proof
@@ -85,4 +89,9 @@ push 的成本翻倍以上，而收益（证明每条红证真的会红）有 80
 
 ## 落地关联
 
-- change: `gate-ledger-self-proof` (proposed)
+- change: `gate-ledger-self-proof` (archived 2026-12-09)
+- AC1: `checks/quality/gate-red-proofs.json` + `tests/checks/gates/gate-red-proofs.test.ts` :: the ledger covers the registry in both directions
+- AC2: `tests/checks/gates/gate-red-proofs.test.ts` :: a pointer that names no declared title fails, and a substring is not proof
+- AC3: `tests/checks/gates/gate-red-proofs.test.ts` :: a gate without a red proof fails, and an orphan row fails；另两条负测覆盖孤儿行与共用红证
+- AC4: 31/31 门全部登记，无占位
+- AC5: 失败信息同时点名 `pnpm test:census` 与红证登记两处

@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-09
 type: Task
+review: agent
+reviewed: 2026-12-09
+reviewer: subagent:gate-reviewer
+review_note: 随 gate-ledger-self-proof 落地并归档；AC 坐标见卡内 ## 落地关联；独立复核 subagent:gate-reviewer 判 PASS-WITH-NOTES（四条发现已修）
 ---
 
 # Issue: Fingerprint the Oxlint rule set so a silent severity downgrade cannot pass
@@ -77,4 +81,9 @@ type: Task
 
 ## 落地关联
 
-- change: `gate-ledger-self-proof` (proposed)
+- change: `gate-ledger-self-proof` (archived 2026-12-09)
+- AC1: `checks/quality/lint-ruleset.baseline.json` + `tests/checks/gates/lint-ruleset.test.ts` :: the Oxlint rule set matches the tracked severity ledger
+- AC2: `tests/checks/gates/lint-ruleset.test.ts` :: `overrideRuleCounts` 断言 `[69, 6, 6, 2, 8, 10]`
+- AC3: `pnpm exec vitest run --config vitest.config.ts tests/checks/gates/lint-ruleset.test.ts`（override[0] 增 `no-unsafe-assignment: warn` 时红，已回滚）
+- AC4: `checks/test/suite-census.json` 279 套件；`pnpm test:checks` 85 文件 / 702 用例全绿
+- AC5: 该测试只读 `.oxlintrc.json`，`pnpm lint` 的通过面零改动
