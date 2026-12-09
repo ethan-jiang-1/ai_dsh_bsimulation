@@ -68,7 +68,10 @@ export function relativeTime(iso?: string | null, locale?: string, now?: number)
   const current = typeof now === 'number' ? now : Date.now()
   const diff = time - current
   const abs = Math.abs(diff)
-  const formatter = new Intl.RelativeTimeFormat(locale || 'zh', { numeric: 'auto' })
+  // Copy falls back to `en` for any locale the dictionaries do not ship, so the
+  // timestamp must use the same resolved locale instead of the raw host tag.
+  const resolved = !locale || locale.toLowerCase().startsWith('zh') ? 'zh' : 'en'
+  const formatter = new Intl.RelativeTimeFormat(resolved, { numeric: 'auto' })
   if (abs < 45000) return formatter.format(0, 'second')
   const minutes = Math.round(diff / 60000)
   if (Math.abs(minutes) < 60) return formatter.format(minutes, 'minute')

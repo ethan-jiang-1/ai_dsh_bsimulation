@@ -124,7 +124,7 @@ export const ZH_INTAKE: Record<string, string> = {
   'docActions.menuTitle': '文档操作菜单',
   'docActions.backToBrief': '简报',
   'docActions.backToBriefTitle': '回到决策简报',
-  'docActions.copyFinal': '一页纸',
+  'docActions.copyFinal': '复制一页纸',
   'docActions.copyFinalTitle': '复制一页纸决策摘要',
   'docActions.copied': '已复制',
   'docActions.copyFailed': '复制失败',

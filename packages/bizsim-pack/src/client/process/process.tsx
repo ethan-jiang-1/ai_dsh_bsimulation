@@ -16,7 +16,7 @@ import {
 import { subagentChatAddress } from '../contract/process-labels.ts'
 import { CockpitShell } from '../contract/shell.tsx'
 import { cwdKey, useProcess, useProjection } from '../contract/store.ts'
-import { exceptionText, summaryText, tr, trParams, verdictLabel } from '../contract/style.ts'
+import { exceptionText, fill, summaryText, tr, trParams, verdictLabel } from '../contract/style.ts'
 import {
   asList,
   type HubSectionViewProps,
@@ -248,10 +248,13 @@ export function processDocument(props: {
                 {tr(t, `process.verdict.${d.pev.verdict ?? ''}`, d.pev.verdict || '—')}
               </Tag>
               <span className="bsim-note" style={{ margin: 0 }}>
-                {`${d.pev.iteration} · ${tr(t, 'process.findings')} ${findings.total ?? 0}`
-                  + ` (${findings.minor ?? 0} ${tr(t, 'process.minor', 'minor')}`
-                  + ` / ${findings.major ?? 0} ${tr(t, 'process.major', 'major')}`
-                  + ` / ${findings.critical ?? 0} ${tr(t, 'process.critical', 'critical')})`}
+                {fill(tr(t, 'process.pevSummary'), {
+                  iteration: String(d.pev.iteration),
+                  total: findings.total ?? 0,
+                  minor: findings.minor ?? 0,
+                  major: findings.major ?? 0,
+                  critical: findings.critical ?? 0,
+                })}
               </span>
             </div>
             {d.pev.items?.length

@@ -455,7 +455,7 @@ export function Cases(props: CasesProps): ReactElement {
         {switchingDefault.error ? <p className="bsim-state bsim-state--error">{`${tr(t, 'settings.switchFailed')}: ${switchingDefault.error}`}</p> : null}
         {picking.canceled ? <p className="bsim-note">{tr(t, 'cases.pickCanceled')}</p> : null}
         {picking.error ? <p className="bsim-state bsim-state--error">{`${tr(t, 'cases.pickFailed')}: ${picking.error}`}</p> : null}
-        {joined.notRun && hasAbnormalEmptyRow ? <p className="bsim-note">{`${tr(t, 'cases.notRun')}: ${joined.notRun}`}</p> : null}
+        {joined.notRun && hasAbnormalEmptyRow ? <p className="bsim-note">{fill(tr(t, 'cases.notRun'), { n: joined.notRun })}</p> : null}
       </div>,
       false,
     )
@@ -563,7 +563,7 @@ export function Cases(props: CasesProps): ReactElement {
         </div>
         {view.error ? <div className="bsim-state bsim-state--error" style={{ marginBottom: 10 }}>{tr(t, 'cases.error')}{retryButton}</div> : null}
         {opening.error ? <div className="bsim-state bsim-state--error" style={{ marginBottom: 10 }}>{`${tr(t, 'cases.openFailed')}: ${opening.error}`}</div> : null}
-        {joined.notRun ? <p className="bsim-note">{`${tr(t, 'cases.notRun')}: ${joined.notRun}`}</p> : null}
+        {joined.notRun ? <p className="bsim-note">{fill(tr(t, 'cases.notRun'), { n: joined.notRun })}</p> : null}
         {filtered.length === 0 ? <StateBox>{tr(t, 'cases.noMatches')}</StateBox> : null}
         {renderGroup('needsYou', tr(t, 'cases.needsYou'), groups.needsYou)}
         {renderGroup('active', tr(t, 'cases.active'), groups.active)}

@@ -621,6 +621,10 @@
       "lane": "spec",
       "tests": 2
     },
+    "tests/contracts/locale-copy-truth.spec.ts": {
+      "lane": "spec",
+      "tests": 10
+    },
     "tests/contracts/locale-default.spec.ts": {
       "lane": "spec",
       "tests": 3
