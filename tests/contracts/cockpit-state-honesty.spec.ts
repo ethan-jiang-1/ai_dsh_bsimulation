@@ -19,7 +19,7 @@ test('a blocked case shows the block reason and offers no decision options', () 
     p: {
       run: { id: 'case-blocked', path: '/ws/runs/case-blocked', type: 'decision_review', phase: 'validated', question: 'Proceed?', iteration: 0, schema: 11, updated_at: '2026-11-26T00:00:00.000Z', as_of: '2026-11-26T00:00:00.000Z' },
       readiness: { state: 'ready_with_gaps', completeness: 'complete', evidence: 'ok', judgments: 'settled', missing: [] },
-      brief: { call: { recommendation: 'no_go' }, crux: [], change: [], against: null, gaps: [] },
+      brief: { call: { recommendation: 'no_go' }, crux: [], change: [], against: null, gaps: [], ask: { question: 'Proceed?', options: ['finalize', 'stop'], recommended: null } },
       missing: [],
       process: { level: 'decision', steps: [], refusals: ['retry cap exhausted'], gates: [], conditions: [] },
       ask: {
