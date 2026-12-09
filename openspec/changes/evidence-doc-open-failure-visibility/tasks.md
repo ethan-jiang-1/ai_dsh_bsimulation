@@ -17,7 +17,7 @@
 ## Delivery Record
 
 - 外部行为: 纯门禁投影不再谎称读取失败；点击被拒时按钮下出现拒绝文案；FINAL 不再裸路由兜底。
-- 影响面: `packages/bizsim-pack/src/cockpit/projection.ts`、`packages/bizsim-pack/src/shared/contracts.ts`、`packages/bizsim-pack/src/client/contract/view-model.ts`、`packages/bizsim-pack/src/client/contract/primitives.tsx`、`packages/bizsim-pack/src/client/contract/helpers.tsx`、`packages/bizsim-pack/src/client/cases/cases.tsx`、`packages/bizsim-pack/src/client/decision/brief.tsx`、`packages/bizsim-pack/src/client/decision/brief-not-ready.tsx`、`packages/bizsim-pack/src/client/decision/decision-studio.tsx`、`packages/bizsim-pack/src/client/contract/dictionaries-zh.ts`、`packages/bizsim-pack/src/client/contract/dictionaries-en.ts`、`tests/contracts/cockpit-ui-failure.spec.ts`、`tests/contracts/README.md`、`checks/test/suite-census.json`。
+- 影响面: `packages/bizsim-pack/src/cockpit/projection.ts`、`packages/bizsim-pack/src/shared/contracts.ts`、`packages/bizsim-pack/src/client/contract/view-model.ts`、`packages/bizsim-pack/src/client/contract/primitives.tsx`、`packages/bizsim-pack/src/client/contract/helpers.tsx`、`packages/bizsim-pack/src/client/cases/cases.tsx`、`packages/bizsim-pack/src/client/decision/brief.tsx`、`packages/bizsim-pack/src/client/decision/brief-not-ready.tsx`、`packages/bizsim-pack/src/client/decision/decision-studio.tsx`、`packages/bizsim-pack/src/client/contract/dictionaries-zh.ts`、`packages/bizsim-pack/src/client/contract/dictionaries-en.ts`、`tests/contracts/cockpit-ui-failure.spec.ts`、`tests/contracts/README.md`、`checks/test/suite-census.json`、`checks/release/artifact-manifest.json`、`_dist/安装手册.md`。
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: UI 语义/协议字段新增
