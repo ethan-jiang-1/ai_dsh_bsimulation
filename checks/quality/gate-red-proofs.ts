@@ -64,6 +64,7 @@ export function gateRedProofProblems(
   }
   const entries = proofs as Record<string, unknown>
   const registered = new Set(gateNames)
+  const owners = new Map<string, string>()
   for (const name of gateNames) {
     if (!(name in entries)) {
       problems.push(
@@ -83,10 +84,19 @@ export function gateRedProofProblems(
       problems.push(`${GATE_RED_PROOFS}: ${name} must read "<path> :: <test title>" (got ${JSON.stringify(raw)})`)
       continue
     }
-    if (!proof.file.startsWith('tests/')) {
+    if (!proof.file.startsWith('tests/') || proof.file.split('/').includes('..')) {
       problems.push(`${GATE_RED_PROOFS}: ${name} proof must live under tests/ (got ${proof.file})`)
       continue
     }
+    const seen = owners.get(proof.file + ' :: ' + proof.title)
+    if (seen !== undefined) {
+      problems.push(
+        `${GATE_RED_PROOFS}: ${name} reuses the proof already registered by ${seen} (${proof.file} :: ${proof.title}); `
+        + 'one test proving two gates proves neither',
+      )
+      continue
+    }
+    owners.set(proof.file + ' :: ' + proof.title, name)
     const absolute = path.join(root, proof.file)
     if (!fs.existsSync(absolute)) {
       problems.push(`${GATE_RED_PROOFS}: ${name} names a missing suite ${proof.file}`)

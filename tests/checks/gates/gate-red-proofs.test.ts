@@ -63,3 +63,15 @@ test('a malformed ledger fails closed instead of passing vacuously', () => {
     title: 'a :: b',
   })
 })
+
+test('two gates may not share one red proof, and a proof may not escape tests/', () => {
+  const proofs = (tracked() as { proofs: Record<string, string> }).proofs
+  const [first, second] = GATE_NAMES
+  assert.ok(first && second)
+  const shared = proofs[first] ?? ''
+  const borrowed = { proofs: { ...proofs, [second]: shared } }
+  assert.match(gateRedProofProblems(borrowed, GATE_NAMES, ROOT).join('\n'), /reuses the proof already registered by/)
+
+  const escaping = { proofs: { ...proofs, [first]: 'tests/../checks/gates/static-shapes.ts :: any' } }
+  assert.match(gateRedProofProblems(escaping, GATE_NAMES, ROOT).join('\n'), /must live under tests\//)
+})

@@ -5,6 +5,7 @@ import path from 'node:path'
 import {
   LINT_RULESET_BASELINE,
   normalizeRuleset,
+  overrideRuleCounts,
   readLiveRuleset,
   rulesetProblems,
 } from '../../../checks/quality/lint-ruleset.ts'
@@ -23,6 +24,11 @@ test('the Oxlint rule set matches the tracked severity ledger', () => {
 test('the ledger records every override with its rules, so a downgrade is visible in review', () => {
   const live = readLiveRuleset(ROOT)
   assert.ok(live.overrides.length > 0, 'an empty rule set proves nothing')
+  assert.deepEqual(
+    overrideRuleCounts(live),
+    [69, 6, 6, 2, 8, 10],
+    'adding or removing a rule changes an override count; update the ledger with an independent review',
+  )
   for (const [index, override] of live.overrides.entries()) {
     assert.ok(Object.keys(override.rules).length > 0, `override[${index}] (${override.files}) records no rules`)
   }

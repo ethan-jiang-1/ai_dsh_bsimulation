@@ -24,6 +24,7 @@ export interface Ruleset {
 export const LINT_RULESET_BASELINE = 'checks/quality/lint-ruleset.baseline.json'
 
 const LEVELS = new Set(['error', 'warn', 'off'])
+const RANK: Record<string, number> = { error: 2, warn: 1, off: 0 }
 
 function levelOf(raw: unknown): string {
   const value = Array.isArray(raw) ? (raw as unknown[])[0] : raw
@@ -81,7 +82,7 @@ export function rulesetProblems(tracked: unknown, live: Ruleset): string[] {
     const trackedOverride = recorded[index] ?? {}
     const liveOverride = live.overrides[index]
     if (!liveOverride) continue
-    const trackedFiles = filesOf(trackedOverride.files).replaceAll(', ', ', ')
+    const trackedFiles = filesOf(trackedOverride.files)
     if (trackedFiles !== liveOverride.files) {
       problems.push(
         `override[${index}]: scope moved\n    tracked: ${trackedFiles}\n    live:    ${liveOverride.files}`,
@@ -101,9 +102,15 @@ export function rulesetProblems(tracked: unknown, live: Ruleset): string[] {
         problems.push(`override[${index}] (${liveOverride.files}): rule removed ${name} (${before})`)
         continue
       }
-      const verb = LEVELS.has(before) && LEVELS.has(after) && after === 'off' ? 'downgraded' : 'changed'
+      const lowered = LEVELS.has(before) && LEVELS.has(after) && (RANK[after] ?? 0) < (RANK[before] ?? 0)
+      const verb = lowered ? 'downgraded' : 'raised'
       problems.push(`override[${index}] (${liveOverride.files}): rule ${verb} ${name} ${before} -> ${after}`)
     }
   }
   return problems
+}
+
+/** Per-override rule counts, in file order — the size half of the ledger. */
+export function overrideRuleCounts(ruleset: Ruleset): number[] {
+  return ruleset.overrides.map(override => Object.keys(override.rules).length)
 }

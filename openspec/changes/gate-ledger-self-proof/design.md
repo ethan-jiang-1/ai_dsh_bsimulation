@@ -35,8 +35,10 @@
    理由：判定本身（`baselineRelaxationProblems`）已被单测钉住，改它等于动已验证的部分；缺的是入口的选择逻辑。
 2. **warning 而不是静默跳过。** 与 `--strict-warnings` 组合后，CI 仍然红、本地仍可快跑。这样"没有 base"不会变成
    新的免检条。
-3. **指纹取最小面。** 每个 override 只对"规则名 → 0/1/2（过滤 off）+ 键排序"做 SHA-256，并另断言条目数
-   （69/6/6/2/8/10）。不对整份 JSON 做哈希：注释、键序、`$schema` 的变化不应变红。
+3. **账本取最小面，且逐规则可读。** 不存哈希：`checks/quality/lint-ruleset.baseline.json` 按 override 记录
+   "规则名 → error/warn/off"，比对时打印出"哪一条 override 的哪一条规则、从什么变成什么"。另断言每个 override
+   的规则条目数（69/6/6/2/8/10），规则增删同样红。不对整份 JSON 做哈希：注释、键序、`$schema` 的变化不应变红；
+   也不存不透明摘要——review 时需要看见具体规则，而不是一个 64 位串。
 4. **红证账本是数据，不是注册表签名。** `GATE_LIST` 保持二元组；证据放在 `checks/quality/` 的一份 JSON 里，
    由 policy test 读 `GATE_LIST` **自动枚举**并双向校验（缺一项红、孤儿红），指针按 `path :: title` 精确匹配。
    理由：R-018/R-057 都指向"不要手写第二份门禁清单"；双向校验让它成为账而不是影子清单。

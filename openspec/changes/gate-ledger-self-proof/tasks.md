@@ -17,7 +17,7 @@
 
 ## 2. 规则集指纹（lint-rule-set-fingerprint）
 
-- [x] 2.1 先红：新增 policy test，对 `.oxlintrc.json` 每个 override 计算"规则名 → 0/1/2、过滤 off、键排序"的 SHA-256 并与常量比对，同时断言条目数 69/6/6/2/8/10；把任一规则由 `error` 改 `warn` 时该测试必红。
+- [x] 2.1 先红：新增 policy test，读 `checks/quality/lint-ruleset.baseline.json` 并与 `.oxlintrc.json` 逐 override、逐规则比等级（增/删/降级都红，打印 override、规则、新旧等级），同时断言每个 override 的条目数 69/6/6/2/8/10。
 - [x] 2.2 常量与失败信息：失败时打印 override 名、规则键、新旧等级。
 - [x] 2.3 `pnpm test:census` 更新 `checks/test/suite-census.json`。
 
@@ -46,7 +46,7 @@
 ## Delivery Record
 
 - 外部行为: 放宽任一受保护账本 → `pnpm verify` 红（默认与 `HEAD` 比对，CI 与 PR base 比对）；降级规则集 severity → `pnpm test:checks` 红并指名 override/规则/新旧等级；贴 `oxlint-disable` / `v8 ignore` / `jscpd:ignore` → `pnpm verify` 红；注册门禁缺红证或红证指向不存在的 title → `pnpm test:checks` 红。
-- 影响面: `.github/workflows/release-canary.yml`、`checks/README.md`、`checks/gates/static-shapes.ts`、`checks/quality/baseline-guard.ts`、`checks/quality/gate-red-proofs.json`、`checks/quality/gate-red-proofs.ts`、`checks/quality/lint-ruleset.baseline.json`、`checks/quality/lint-ruleset.ts`、`checks/test/suite-census.json`、`checks/verify/verify.ts`、`docs/engineering/testing.md`、`tests/checks/gates/baseline-guard.test.ts`、`tests/checks/gates/gate-red-proofs.test.ts`、`tests/checks/gates/lint-ruleset.test.ts`、`tests/checks/gates/repo-gates.test.ts`、`tests/checks/gates/static-shapes.test.ts`
+- 影响面: `.github/workflows/release-canary.yml`、`checks/README.md`、`checks/gates/static-shapes.ts`、`checks/quality/baseline-guard.ts`、`checks/quality/gate-red-proofs.json`、`checks/quality/gate-red-proofs.ts`、`checks/quality/lint-ruleset.baseline.json`、`checks/quality/lint-ruleset.ts`、`checks/test/suite-census.json`、`checks/verify/verify.ts`、`docs/engineering/testing.md`、`tests/checks/gates/baseline-guard.test.ts`、`tests/checks/gates/gate-red-proofs.test.ts`、`tests/checks/gates/lint-ruleset.test.ts`、`tests/checks/gates/repo-gates.test.ts`、`tests/checks/gates/static-shapes.test.ts`；记录面（不进 reconcile）：`openspec/changes/gate-ledger-self-proof/`、`_backlog/bugs/BUG-709-baseline-guard-never-compares-against-base.md`、`_backlog/bugs/README.md`（BUG 计数器）、`_backlog/issues/2026-12-09-lint-rule-set-fingerprint.md`、`_backlog/issues/2026-12-09-suppression-family-floor.md`、`_backlog/issues/2026-12-09-gate-admission-red-proof.md`、`_backlog/research/2026-12-09-gate-network-effectiveness-and-economics/`（3 份材料）
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: rule drift（门禁判定被静默放宽）；CLI exit（`pnpm verify` / `pnpm check:baseline-guard` 的退出码）；false-positive（合法账本更新未带 reason 时变红，属预期摩擦）
@@ -54,9 +54,11 @@
 - 台阶: n/a（repo 治理面，不进 pack evidence ladder）
 - 实际跑了什么: `pnpm verify:fast`（29 门全绿）、`pnpm test:checks`（85 文件 / 700 用例全绿）、`pnpm test:census`（279 套件）、`pnpm backlog:prove-red BUG-709-...`（先红后绿）
 - 证据坐标: `runtime/reports/verify/2026-12-09T07-16-49-883Z.json`（29 门 PASS）；`runtime/reports/test/junit-checks.xml`（700 用例）
-- 先红检查: `tests/checks/gates/baseline-guard.test.ts` :: `the registered baseline-guard gate fails a relaxed baseline without an explicit --base`（实现前 `true !== false`）；`tests/checks/gates/gate-red-proofs.test.ts`（账本缺失时红）；`tests/checks/gates/lint-ruleset.test.ts`（账本缺失时红）；`tests/checks/gates/static-shapes.test.ts` 三族 fixture（扩展前红）
+- 先红检查: `tests/checks/gates/baseline-guard.test.ts` :: `the registered baseline-guard gate fails a relaxed baseline without an explicit --base`（实现前 `true !== false`）；`gate-red-proofs.test.ts` 与 `lint-ruleset.test.ts` 在账本缺失时红；`static-shapes.test.ts` 三族 fixture 在扩展前红。端到端复核（人工跑、已回滚）：把 `no-unsafe-assignment` 加入 override[0] 并降为 `warn` → 规则集测试红；在 `packages/bizsim-pack/src/lib/manual.ts` 临时写一行 `// oxlint-disable-next-line sonarjs/no-identical-functions` → `static-shapes` 红并指名 `manual.ts:91`
 - 未执行的检查: `pnpm test:spec`、`pnpm test:e2e`、`pnpm test:coverage`、`pnpm test:mutants`（本 change 未触达产品运行时与 pack 源码；pre-push 会全量跑）
 
 ## Deviation Register
 
-- none: 无偏离；实现与 proposal/design 一致，未改动任何 tier、pack 源码或 vendor/dsh
+- 偏离 1（lint 卡 AC1）：验收写的是"SHA-256 指纹常量"，实现改为逐规则等级账本 `checks/quality/lint-ruleset.baseline.json`。理由：review 时要看见"哪条规则从 error 变成 off"，一个 64 位串给不出这个信息；约束力相同（比对仍是精确相等），另按 AC2 补了逐 override 条目数断言。design Decision 3 已按实现改写。
+- 偏离 2（抑制族 AC4）：验收写的"六根 0 处"实际只有产品与客户端两根被扫描。理由：其余四根的 fixture 有意内嵌这些指令（本门禁自己的测试即一例），扫进去是误报机器。`checks/README.md` 已写明范围，issue 的未决问题 3 已答。
+- 未偏离：tier 顺序、`packages/bizsim-pack/**`、`vendor/dsh/**` 零改动

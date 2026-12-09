@@ -450,3 +450,42 @@ test('the registered baseline-guard gate fails a relaxed baseline without an exp
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('a declared pull-request base that is missing warns instead of comparing HEAD with itself', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-pr-'))
+  const savedPr = process.env.GITHUB_BASE_REF
+  try {
+    const base = sampleBaselines()
+    for (const [key, rel] of Object.entries(BASELINE_PATHS) as Array<[keyof SampleBaselines, string]>) {
+      const abs = path.join(tmp, rel)
+      fs.mkdirSync(path.dirname(abs), { recursive: true })
+      fs.writeFileSync(abs, `${JSON.stringify(base[key], null, 2)}\n`, 'utf8')
+    }
+    const git = (args: readonly string[]): string =>
+      execFileSync('git', args, { cwd: tmp, encoding: 'utf8', stdio: 'pipe' })
+    git(['init'])
+    git(['config', 'user.email', 'test@example.com'])
+    git(['config', 'user.name', 'Test'])
+    git(['add', '-A'])
+    git(['commit', '-m', 'base'])
+
+    process.env.GITHUB_BASE_REF = 'main-that-was-never-fetched'
+    const result = checkBaselineGuard(tmp, {})
+    assert.equal(result.ok, true, result.errors.join('; '))
+    assert.match((result.warnings ?? []).join('\n'), /pull-request base "main-that-was-never-fetched" is not in this checkout/)
+    assert.equal(result.baseSource, 'pull-request-missing')
+    delete process.env.GITHUB_BASE_REF
+
+    const detected = checkBaselineGuard(tmp, {})
+    assert.equal(detected.base, 'HEAD', 'a git checkout still resolves HEAD by default')
+    assert.equal(detected.baseSource, 'head')
+
+    const noDetect = checkBaselineGuard(tmp, { autodetect: false })
+    assert.equal(noDetect.base, null, 'an explicit --root must not borrow this checkout HEAD')
+    assert.match((noDetect.warnings ?? []).join('\n'), /no git base resolved/)
+  } finally {
+    if (savedPr === undefined) delete process.env.GITHUB_BASE_REF
+    else process.env.GITHUB_BASE_REF = savedPr
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

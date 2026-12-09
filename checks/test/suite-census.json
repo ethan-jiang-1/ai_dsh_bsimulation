@@ -111,7 +111,7 @@
     },
     "tests/checks/gates/baseline-guard.test.ts": {
       "lane": "checks",
-      "tests": 9
+      "tests": 10
     },
     "tests/checks/gates/complexity.test.ts": {
       "lane": "checks",
@@ -135,7 +135,7 @@
     },
     "tests/checks/gates/gate-red-proofs.test.ts": {
       "lane": "checks",
-      "tests": 9
+      "tests": 10
     },
     "tests/checks/gates/language-discipline.test.ts": {
       "lane": "checks",

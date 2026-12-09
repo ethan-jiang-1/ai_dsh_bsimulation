@@ -22,6 +22,8 @@ See [docs/engineering/evaluation.md](../docs/engineering/evaluation.md).
 A gate must be able to go red. If a new gate has never caught a violation, it is
 decorative. Reports list only checks actually run.
 
+`static-shapes` scans the shipped product and client surface for inline escape hatches (`packages/bizsim-pack/src`, `packages/bizsim-pack/client`); the other source roots are out of scope because their fixtures embed the forbidden directives on purpose (the gate's own probe suite is one), so scanning them would be a false-positive machine rather than a control.
+
 A gate keeps two ledgers beside its data: `checks/quality/lint-ruleset.baseline.json` records every
 Oxlint rule at its level, so lowering one rule from `error` to `off` is a reviewable diff instead of
 a quieter tree; `checks/quality/gate-red-proofs.json` names, for every `GATE_LIST` entry, one test that

@@ -512,7 +512,7 @@ export function baselineRelaxationProblems(
 /** Where the delta-comparison base came from, so the report can name it. */
 export interface BaselineBase {
   ref: string | null
-  source: 'explicit' | 'pull-request' | 'head' | 'none'
+  source: 'explicit' | 'pull-request' | 'pull-request-missing' | 'head' | 'none'
 }
 
 function gitRefExists(root: string, ref: string): boolean {
@@ -530,18 +530,31 @@ function gitRefExists(root: string, ref: string): boolean {
 
 /**
  * Resolve the base the working tree is compared against: an explicit request,
- * the pull-request base CI checked out, or the last commit. Returns `null` only
- * when no git checkout exists; the caller turns that into a warning because an
- * unrun comparison must never read as a pass.
+ * the pull-request base CI fetched, or the last commit.
+ *
+ * `autodetect: false` (the CLI with an explicit `--root`) skips the guesswork:
+ * pointing the guard at another tree must not borrow this checkout's `HEAD`.
+ *
+ * Returns `null` when nothing resolves, and the caller turns that into a
+ * warning — an unrun comparison must never read as a pass. A set `GITHUB_BASE_REF`
+ * that resolves to nothing is reported separately: CI believes it compares
+ * against the pull-request base, and a silent fallback there would compare the
+ * merged commit with itself.
  */
-export function resolveBaselineBase(root: string, explicit: string | null = null): BaselineBase {
+export function resolveBaselineBase(
+  root: string,
+  explicit: string | null = null,
+  { autodetect = true }: { autodetect?: boolean } = {},
+): BaselineBase {
   const requested = (explicit ?? '').trim()
   if (requested) return { ref: requested, source: 'explicit' }
+  if (!autodetect) return { ref: null, source: 'none' }
   const pullRequestBase = (process.env.GITHUB_BASE_REF ?? '').trim()
   if (pullRequestBase) {
     for (const candidate of [`origin/${pullRequestBase}`, pullRequestBase]) {
       if (gitRefExists(root, candidate)) return { ref: candidate, source: 'pull-request' }
     }
+    return { ref: null, source: 'pull-request-missing' }
   }
   if (gitRefExists(root, 'HEAD')) return { ref: 'HEAD', source: 'head' }
   return { ref: null, source: 'none' }
@@ -550,7 +563,11 @@ export function resolveBaselineBase(root: string, explicit: string | null = null
 /** Repository gate entry: checks static invariants and the delta against a base. */
 export function checkBaselineGuard(
   root: string = repoRoot(),
-  { baseRef = null, allowRelax = null }: { baseRef?: string | null; allowRelax?: string | null } = {},
+  {
+    baseRef = null,
+    allowRelax = null,
+    autodetect = true,
+  }: { baseRef?: string | null; allowRelax?: string | null; autodetect?: boolean } = {},
 ): GateOutcome {
   const errors: string[] = []
   const warnings: string[] = []
@@ -562,7 +579,11 @@ export function checkBaselineGuard(
   }
   errors.push(...staticBaselineProblems(current))
 
-  const resolution = resolveBaselineBase(root, baseRef ?? ((process.env.BSIM_BASELINE_BASE ?? '').trim() || null))
+  const resolution = resolveBaselineBase(
+    root,
+    baseRef ?? ((process.env.BSIM_BASELINE_BASE ?? '').trim() || null),
+    { autodetect },
+  )
   const effectiveBase = resolution.ref
   const relaxReason = (allowRelax ?? process.env.BSIM_ALLOW_BASELINE_RELAX ?? '').trim() || null
 
@@ -586,13 +607,25 @@ export function checkBaselineGuard(
         }
       }
     }
+  } else if (resolution.source === 'pull-request-missing') {
+    warnings.push(
+      `the pull-request base "${(process.env.GITHUB_BASE_REF ?? '').trim()}" is not in this checkout, so the delta `
+      + 'comparison would compare the merged commit with itself; fetch it (git fetch origin $GITHUB_BASE_REF)',
+    )
   } else {
     warnings.push(
       'no git base resolved; the delta comparison did not run (set BSIM_BASELINE_BASE or run inside a git checkout)',
     )
   }
 
-  return { ok: errors.length === 0, errors, warnings }
+  return {
+    ok: errors.length === 0,
+    errors,
+    warnings,
+    // The report says what was compared, so a green run cannot hide "nothing".
+    base: resolution.ref,
+    baseSource: resolution.source,
+  }
 }
 
 interface ParsedGuardCli {
@@ -646,7 +679,7 @@ function main(): number {
     )
     return 0
   }
-  const result = checkBaselineGuard(opts.root ?? repoRoot(), opts)
+  const result = checkBaselineGuard(opts.root ?? repoRoot(), { ...opts, autodetect: opts.root === null })
   const warns = result.warnings ?? []
   if (opts.json) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)

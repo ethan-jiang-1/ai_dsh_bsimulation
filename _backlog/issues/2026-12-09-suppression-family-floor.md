@@ -39,6 +39,10 @@ type: Task
 3. **扫描范围**：`static-shapes` 今天扫哪些根？要确认 `tests/`、`probes/`、`snapshots/` 都在内——否则
    "六根 0 处"这个数字只是扫描面太窄的产物。
 
+   **答案（落地时确认）**：只有 `packages/bizsim-pack/src` 与 `packages/bizsim-pack/client`。其余四根不扫，
+   因为它们的探针 fixture 有意内嵌这些指令（本门禁自己的测试就是其中一例），扫进去等于造一台误报机器。
+   因此本卡的"六根 0 处"应读作"产品与客户端根 0 处"，`checks/README.md` 已按此口径写明。
+
 ## 下一步
 
 1. 定案未决 1–3；2. 落 `gate-ledger-self-proof` 的同一 change（0 change，carried_by）；
@@ -66,7 +70,7 @@ type: Task
 - AC2: 每一族至少一条 fixture：在临时根写入一行探针，断言门禁返回 `ok === false`，错误信息带文件名与行号。
 - AC3: 反向自证：在真实产品文件里临时加一行 `// oxlint-disable-next-line sonarjs/no-identical-functions`，
   `pnpm verify` 红；撤回后绿。
-- AC4: 不得因新增禁止面而使现有六根变红（当前 0 处，落地后仍 0 处）。
+- AC4: 不得因新增禁止面而使现有产品与客户端根变红（落地时实测两处为 0；其余四根按 `## 未决问题 3` 显式排除）。
 - AC5: 报错文案只给行为契约（"豁免请登记进账本"），不给可复制的消警模板——避免重演
   FAQ 里"报错建议教坏人"的假修。
 
