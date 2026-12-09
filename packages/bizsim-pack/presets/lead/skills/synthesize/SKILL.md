@@ -59,6 +59,8 @@ A v8 or earlier case skips steps 1–3 and keeps its twelve-section FINAL.
 
 At `reviewed`, record the H1 route:
 `./bin/bsim decide <run> --type review_route --option <finalize|candidates|stop>`.
+`candidates` is legal only for `decision_review`; on `quick_review`/`stress_test`
+offer `finalize|stop`.
 If `finalize`, load `deliver`; if `candidates`, load `candidate`; if `stop`, stay
 at `reviewed`. Each checkpoint is one card: for a run without candidates, the H1 answer records
 `review_route`, and `deliver` asks a separate H2 `candidate_disposition` card. Do not record H2, write FINAL, or publish from this

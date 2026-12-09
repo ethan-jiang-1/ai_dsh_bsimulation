@@ -633,6 +633,10 @@
       "lane": "spec",
       "tests": 1
     },
+    "tests/contracts/preset-instruction-truth.spec.ts": {
+      "lane": "spec",
+      "tests": 8
+    },
     "tests/contracts/presets.spec.ts": {
       "lane": "spec",
       "tests": 23

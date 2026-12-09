@@ -88,3 +88,4 @@ policy suites stay under `tests/checks/`.
 - The policy lane: [tests/checks](../checks/README.md)
 
 - `docs-truth.spec.ts` — printed commands and artifact facts match the shipped tree.
+- `preset-instruction-truth.spec.ts` — preset/skill/scaffold instructions match the shipped CLI, gates, and tool face.
