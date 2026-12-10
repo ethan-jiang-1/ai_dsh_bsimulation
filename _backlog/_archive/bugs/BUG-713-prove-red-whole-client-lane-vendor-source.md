@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-10
 severity: P2
 fix: prove-red-vendor-source-mapping
 family: none
+review: agent
+reviewed: 2026-12-10
+reviewer: subagent:bug713-reviewer
+review_note: Independent read-only review (subagent bug713-reviewer): APPROVE WITH NITS; nits closed in a4145e05 (the regression now drives the plugin seam from a symlinked importer instead of only the mapping function; Delivery Record names the two CI-only suites it did not run; design records the one widening and states R-053 as the census-increase rule). pnpm backlog:prove-red BUG-713-... RED -> GREEN; pnpm verify --strict-warnings 31 gates; pnpm test 283 files / 2670 cases; pnpm test:checks 85 files / 703 cases; pnpm typecheck; pnpm lint.
 ---
 
 # BUG-713: prove-red 在 whole-client lane 跑不起：worktree 内 vendor 源码路径映射失效，加载了构建产物
