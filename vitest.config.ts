@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
 import { discoverVitestSuitesByProject } from './checks/test/lanes.ts'
-import { vendorTypesToSource } from './checks/test/vendor-source.ts'
+import { vendorSourcePlugin } from './checks/test/vendor-source.ts'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
 const ROOT = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url)))
@@ -14,17 +14,6 @@ const DSH = fs.realpathSync(path.join(ROOT, 'vendor/dsh'))
 if (!process.env.BSIM_REPO_ROOT) process.env.BSIM_REPO_ROOT = ROOT
 
 const pathsPlugin = () => tsconfigPaths({ projects: [path.join(DSH, 'tsconfig.base.json')] })
-
-const vendorSourcePlugin = () => ({
-  name: 'bsim-vendor-dsh-types-to-src',
-  enforce: 'pre' as const,
-  resolveId(source: string, importer?: string) {
-    if (!importer || !source.includes('/lib/types/') || !source.endsWith('.js')) return null
-    const baseDir = fs.existsSync(importer) ? path.dirname(fs.realpathSync(importer)) : path.dirname(importer)
-    const resolved = source.startsWith('.') ? path.resolve(baseDir, source) : source
-    return vendorTypesToSource(resolved, DSH)
-  },
-})
 
 const sharedResolve = {
   dedupe: ['react', 'react-dom'],
@@ -60,7 +49,7 @@ const vitestCoverageExclude = [
 ]
 
 export default defineConfig({
-  plugins: [vendorSourcePlugin(), pathsPlugin(), standardDecoratorPlugin()],
+  plugins: [vendorSourcePlugin(DSH), pathsPlugin(), standardDecoratorPlugin()],
   resolve: sharedResolve,
   server: sharedServer,
   test: {
@@ -75,7 +64,7 @@ export default defineConfig({
     },
     projects: [
       {
-        plugins: [vendorSourcePlugin(), pathsPlugin(), standardDecoratorPlugin()],
+        plugins: [vendorSourcePlugin(DSH), pathsPlugin(), standardDecoratorPlugin()],
         resolve: sharedResolve,
         server: sharedServer,
         test: {
@@ -90,7 +79,7 @@ export default defineConfig({
         },
       },
       {
-        plugins: [vendorSourcePlugin(), pathsPlugin(), standardDecoratorPlugin()],
+        plugins: [vendorSourcePlugin(DSH), pathsPlugin(), standardDecoratorPlugin()],
         resolve: sharedResolve,
         server: sharedServer,
         test: {
@@ -104,7 +93,7 @@ export default defineConfig({
         },
       },
       {
-        plugins: [vendorSourcePlugin(), pathsPlugin(), standardDecoratorPlugin()],
+        plugins: [vendorSourcePlugin(DSH), pathsPlugin(), standardDecoratorPlugin()],
         resolve: sharedResolve,
         server: sharedServer,
         test: {
@@ -122,7 +111,7 @@ export default defineConfig({
         },
       },
       {
-        plugins: [vendorSourcePlugin(), pathsPlugin(), standardDecoratorPlugin()],
+        plugins: [vendorSourcePlugin(DSH), pathsPlugin(), standardDecoratorPlugin()],
         resolve: sharedResolve,
         server: sharedServer,
         test: {

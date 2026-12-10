@@ -29,3 +29,23 @@ export function vendorTypesToSource(resolved: string, dsh: string): string | nul
   }
   return null
 }
+
+/**
+ * The Vite plugin the three Vitest projects share: resolve a vendor
+ * `lib/types/**.js` import to the source module it types.
+ *
+ * Exported (rather than inline in `vitest.config.ts`) so the regression can drive
+ * the real seam with a symlinked importer, not just the mapping function.
+ */
+export function vendorSourcePlugin(dsh: string) {
+  return {
+    name: 'bsim-vendor-dsh-types-to-src',
+    enforce: 'pre' as const,
+    resolveId(source: string, importer?: string): string | null {
+      if (!importer || !source.includes('/lib/types/') || !source.endsWith('.js')) return null
+      const baseDir = fs.existsSync(importer) ? path.dirname(fs.realpathSync(importer)) : path.dirname(importer)
+      const resolved = source.startsWith('.') ? path.resolve(baseDir, source) : source
+      return vendorTypesToSource(resolved, dsh)
+    },
+  }
+}

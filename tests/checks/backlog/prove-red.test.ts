@@ -6,7 +6,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.ts'
 import { redGreenEvidence } from '../../../tools/backlog/card.ts'
-import { vendorTypesToSource } from '../../../checks/test/vendor-source.ts'
+import { vendorSourcePlugin, vendorTypesToSource } from '../../../checks/test/vendor-source.ts'
 import { ROOT, write } from '../../helpers/paths.ts'
 
 interface ProveRedResult {
@@ -216,9 +216,10 @@ test('vitestCounts parses ANSI-colored Vitest 4 Tests summary lines', () => {
 
 test('a symlinked vendor prefix maps a types import to the same source as the checkout', () => {
   // BUG-713: prove-red builds its worktree under `runtime/tmp` and symlinks
-  // `vendor/dsh` into it, so the same import resolves through the worktree prefix
-  // while the vendored checkout is the real path. Without realpath on both sides
-  // the mapping misses and Vitest loads the built `lib/` artifact instead.
+  // `vendor/dsh` into it, so the importer and its target resolve through the
+  // worktree prefix while the vendored checkout is the real path. Drive the
+  // plugin seam the way Vitest does, not just the mapping function: a fix that
+  // skips realpath on either side falls through to the built `lib/` artifact.
   const base = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'bsim-vendor-map-'))
   try {
     const dsh = path.join(base, 'vendor/dsh')
@@ -235,10 +236,22 @@ test('a symlinked vendor prefix maps a types import to the same source as the ch
     fs.symlinkSync(dsh, path.join(worktree, 'vendor/dsh'), 'dir')
     const throughWorktree = path.join(worktree, 'vendor/dsh/packages/test-support/client-runtime/lib/types/index.js')
 
+    // The helper maps the symlinked prefix and the real path to the same source.
     assert.equal(vendorTypesToSource(throughWorktree, dsh), fs.realpathSync(source))
     assert.equal(vendorTypesToSource(built, dsh), fs.realpathSync(source))
     assert.equal(vendorTypesToSource(path.join(base, 'outside/lib/types/index.js'), dsh), null)
     assert.equal(vendorTypesToSource(path.join(pkg, 'lib/types/missing.js'), dsh), null)
+
+    // The plugin is the seam Vitest calls: a relative import from a file that
+    // really lives in the worktree resolves through the symlink.
+    const importer = path.join(worktree, 'tests/regression.vitest.ts')
+    fs.mkdirSync(path.dirname(importer), { recursive: true })
+    fs.writeFileSync(importer, '')
+    const plugin = vendorSourcePlugin(dsh)
+    const resolve = (specifier: string, from: string): string | null => plugin.resolveId(specifier, from)
+    assert.equal(resolve('../../vendor/dsh/packages/test-support/client-runtime/lib/types/index.js', importer), fs.realpathSync(source))
+    assert.equal(resolve('@deepseek-ai/dsh-client-ui-renderer/client', importer), null)
+    assert.equal(resolve('../../vendor/dsh/packages/test-support/client-runtime/lib/types/index.js', ''), null)
   } finally {
     fs.rmSync(base, { recursive: true, force: true })
   }

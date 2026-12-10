@@ -14,7 +14,7 @@
   （`tools/backlog/prove-red.ts` › `linkWorktreeSupport`）。
 - Checked rejected: `R-050`（bug 必须走 fix change + prove-red）、`R-051`（`tools/` 只做 operate，判定不进
   `checks/`；本 change 改的是测试配置的解析件，不是判定）、`R-052`（skip-is-red；回归必须真的执行）、
-  `R-053`（tier 顺序不变）。均不冲突。
+  `R-053`（`suite-census.json` 不得被静默放宽——本 change 的 6→7 是随新增用例的一次真实增加，不是放宽）。均不冲突。
 
 ## Goals / Non-Goals
 
@@ -28,8 +28,10 @@
 - **两侧都 realpath 再比较。** `vendorTypesToSource(resolved, dsh)` 先 `fs.realpathSync`（文件不存在时保持原样），
   再判 `<dsh>/packages/` 前缀。根目录下 realpath 是恒等，行为不变；worktree 下 `<worktree>/vendor/dsh/...`
   归一到真实 checkout，前缀命中，映射回 `src/`。
-- **把映射收进一个函数。** `vitest.config.ts` 的三个 project 共用同一个 `vendorSourcePlugin`，内联逻辑无法被
-  单测覆盖；抽出 `checks/test/vendor-source.ts` 后，配置与回归测试消费同一实现（single home）。
+- **把映射与插件一起收进一个模块。** `vitest.config.ts` 的五个 project 共用同一个 `vendorSourcePlugin`，内联时
+  插件本体的解析行为无法被单测覆盖；把它与 `vendorTypesToSource` 一起放进 `checks/test/vendor-source.ts` 后，
+  配置与回归测试消费同一实现（single home），回归可以按 Vitest 的方式用「软链里的 importer + 相对 specifier」
+  驱动真正的接缝，而不只是调用映射函数。
 - **永久回归用临时目录里的软链，而不是真 worktree。** 真 worktree 会写 `.git/worktrees` 且依赖 node_modules，
   在 policy test 里成本与副作用都过高；软链前缀与被解析目标的形状才是缺陷本体，用两个临时目录即可复现
   （RED 时是断言失败，不是 import 崩溃）。
@@ -46,7 +48,9 @@
 
 ## Risks / Trade-offs
 
-- 风险: realpath 会让指向 vendor 之外的软链路径（若有）落回未命中；这是期望行为（目录外不映射）。
+- 行为增量: 任何**穿过软链落到** `<checkout>/packages/<pkg>/lib/types/*.js` 的路径（例如指向 vendored 包的
+  `node_modules` 链接）现在会映射到源码，此前不会；这正是插件的意图，也是 `design` 必须写明的一处放宽。
+  反方向仍然 fail-closed：真实路径不在 `<checkout>/packages/` 之下时不映射。
 - 风险: 每次命中都多一次 `existsSync` + `realpathSync`；映射只发生在 `/lib/types/` 的 `.js` 导入上，量小。
 - Trade-off: 单测覆盖的是解析函数而不是真实 vitest 解析链；worktree 的真实链路由本轮手工实跑与 prove-red 补齐。
 
