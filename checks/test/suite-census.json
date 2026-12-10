@@ -39,7 +39,7 @@
     },
     "tests/checks/backlog/prove-red.test.ts": {
       "lane": "checks",
-      "tests": 6
+      "tests": 7
     },
     "tests/checks/dev/dev-headless.test.ts": {
       "lane": "checks",

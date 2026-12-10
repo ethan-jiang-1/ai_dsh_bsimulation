@@ -6,6 +6,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.ts'
 import { redGreenEvidence } from '../../../tools/backlog/card.ts'
+import { vendorTypesToSource } from '../../../checks/test/vendor-source.ts'
 import { ROOT, write } from '../../helpers/paths.ts'
 
 interface ProveRedResult {
@@ -211,4 +212,34 @@ test('vitestCounts parses ANSI-colored Vitest 4 Tests summary lines', () => {
   assert.deepEqual(vitestCounts(ansiOut), { passed: 1, failed: 0, skipped: 13 })
   const failAnsi = '      \x1b[2mTests \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m \x1b[2m|\x1b[22m \x1b[33m13 skipped\x1b[39m \x1b[2m(14)\x1b[22m'
   assert.deepEqual(vitestCounts(failAnsi), { passed: 0, failed: 1, skipped: 13 })
+})
+
+test('a symlinked vendor prefix maps a types import to the same source as the checkout', () => {
+  // BUG-713: prove-red builds its worktree under `runtime/tmp` and symlinks
+  // `vendor/dsh` into it, so the same import resolves through the worktree prefix
+  // while the vendored checkout is the real path. Without realpath on both sides
+  // the mapping misses and Vitest loads the built `lib/` artifact instead.
+  const base = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'bsim-vendor-map-'))
+  try {
+    const dsh = path.join(base, 'vendor/dsh')
+    const pkg = path.join(dsh, 'packages/test-support/client-runtime')
+    fs.mkdirSync(path.join(pkg, 'src'), { recursive: true })
+    fs.mkdirSync(path.join(pkg, 'lib/types'), { recursive: true })
+    const source = path.join(pkg, 'src/index.ts')
+    fs.writeFileSync(source, 'export const ok = true\n')
+    const built = path.join(pkg, 'lib/types/index.js')
+    fs.writeFileSync(built, 'window.__ModuleLoader__.load({})\n')
+
+    const worktree = path.join(base, 'worktree')
+    fs.mkdirSync(path.join(worktree, 'vendor'), { recursive: true })
+    fs.symlinkSync(dsh, path.join(worktree, 'vendor/dsh'), 'dir')
+    const throughWorktree = path.join(worktree, 'vendor/dsh/packages/test-support/client-runtime/lib/types/index.js')
+
+    assert.equal(vendorTypesToSource(throughWorktree, dsh), fs.realpathSync(source))
+    assert.equal(vendorTypesToSource(built, dsh), fs.realpathSync(source))
+    assert.equal(vendorTypesToSource(path.join(base, 'outside/lib/types/index.js'), dsh), null)
+    assert.equal(vendorTypesToSource(path.join(pkg, 'lib/types/missing.js'), dsh), null)
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
 })

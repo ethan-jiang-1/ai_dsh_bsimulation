@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
 import { discoverVitestSuitesByProject } from './checks/test/lanes.ts'
+import { vendorTypesToSource } from './checks/test/vendor-source.ts'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
 const ROOT = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url)))
@@ -21,21 +22,7 @@ const vendorSourcePlugin = () => ({
     if (!importer || !source.includes('/lib/types/') || !source.endsWith('.js')) return null
     const baseDir = fs.existsSync(importer) ? path.dirname(fs.realpathSync(importer)) : path.dirname(importer)
     const resolved = source.startsWith('.') ? path.resolve(baseDir, source) : source
-    const normalized = resolved.split(path.sep).join('/')
-    const dshNorm = DSH.split(path.sep).join('/')
-    const prefix = `${dshNorm}/packages/`
-    if (!normalized.startsWith(prefix)) return null
-    const rest = normalized.slice(prefix.length)
-    const marker = '/lib/types/'
-    const idx = rest.indexOf(marker)
-    if (idx < 0) return null
-    const pkgRel = rest.slice(0, idx)
-    const subRel = rest.slice(idx + marker.length, -3)
-    for (const ext of ['.ts', '.tsx']) {
-      const candidate = path.join(DSH, 'packages', pkgRel, 'src', `${subRel}${ext}`)
-      if (fs.existsSync(candidate)) return candidate
-    }
-    return null
+    return vendorTypesToSource(resolved, DSH)
   },
 })
 

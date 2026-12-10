@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-12-10
 severity: P2
-fix: none
+fix: prove-red-vendor-source-mapping
 family: none
 ---
 
