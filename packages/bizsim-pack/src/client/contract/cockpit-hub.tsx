@@ -51,6 +51,9 @@ export function CockpitHub(props: CockpitHubProps): ReactElement {
   const tabInfo = typeof props.useTabInfo === 'function' ? props.useTabInfo() : null
   const nav = readNavigation(props, tabInfo)
   const [section, setSection] = useState<HubSection>(nav.section)
+  // The right-sidebar tab cannot switch the conversation view (BUG-712), so a
+  // draft handoff is acknowledged in place instead of pretending it jumped.
+  const [draftFilled, setDraftFilled] = useState(false)
   const sessionInfo = props.useSessions
     ? props.useSessions(s => (s.byId && props.sessionId ? s.byId[props.sessionId] : undefined))
     : undefined
@@ -78,7 +81,11 @@ export function CockpitHub(props: CockpitHubProps): ReactElement {
   const effectiveSection: HubSection = section === 'process' || section === 'settings' ? section : 'brief'
   const isSecondary = effectiveSection === 'settings'
   const secondaryTitle = tr(t, 'settings.title')
-  const childProps: HubSectionViewProps = { ...props, embedded: true }
+  useEffect(() => { setDraftFilled(false) }, [p?.run?.id])
+  const draftAck = props.openView === undefined
+    ? { filled: draftFilled, onFilled: () => { setDraftFilled(true) } }
+    : undefined
+  const childProps: HubSectionViewProps = { ...props, embedded: true, ...(draftAck ? { draftAck } : {}) }
   const { BriefComponent, ProcessComponent, SettingsComponent } = props
   let activePanel: ReactElement | null = null
   if (effectiveSection === 'process') {

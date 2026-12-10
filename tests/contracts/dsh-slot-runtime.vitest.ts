@@ -9,6 +9,7 @@ import { CASES_ID, ID as COCKPIT_TAB_ID } from '../../packages/bizsim-pack/src/c
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
 import { createInMemoryHostFetch } from '../helpers/in-memory-host-fetch.ts'
 import { createBizSimClientModule, fc } from '../helpers/whole-client-harness.ts'
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BP = path.join(ROOT, 'tests/fixtures/bp/sample.md')
@@ -101,6 +102,7 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     locale?: 'zh' | 'en'
     createCase?: boolean
     failCases?: boolean
+    bindRun?: boolean
   }) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-slot-rt-'))
     const home = path.join(tmp, 'home')
@@ -114,7 +116,16 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
 
     const inMem = createInMemoryHostFetch({
       defaultWorkspace: { directoryName: 'workspace', home },
-      workingDirectory: { get: () => ws },
+      workingDirectory: { get: () => (options?.bindRun ? runDir : ws) },
+      ...(options?.bindRun
+        ? {
+          agents: {
+            get: (id: string) => id === '11111111-1111-4111-8111-111111111111'
+              ? { session: { header: { cwd: ws }, projectionValues: { workingDirectory: runDir, agentPreset: 'lead' } } }
+              : null,
+          },
+        }
+        : {}),
     }) as {
       fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<{
         status: number
@@ -165,7 +176,14 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     })
     await runtime.sessions.add({
       id: sessionId,
-      summary: { displayTitle: 'Case Alpha', updatedAt: 1000, cwd: ws },
+      summary: {
+        displayTitle: 'Case Alpha',
+        updatedAt: 1000,
+        cwd: ws,
+        ...(options?.bindRun
+          ? { blank: false, agentPreset: 'lead', projectionValues: { workingDirectory: runDir, agentPreset: 'lead' } }
+          : {}),
+      } as never,
     })
     const sessionRef = runtime.sessions.retain(sessionId as never)
 
@@ -215,6 +233,38 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     expect(tabView.container).toBeTruthy()
     expect(casesView.container.textContent).not.toContain('cases.title')
     expect(tabView.container.textContent).not.toContain('tab.title')
+  })
+
+  it('BUG-712: the not-ready draft CTA writes the draft and shows an inline confirmation instead of promising a view jump', async () => {
+    const { runtime, sessionRef } = await mountWithRealHost({ locale: 'zh', bindRun: true })
+    const drafts: string[] = []
+    const submitted: string[] = []
+    const tabView = runtime.renderSlot('sidebar.right.pane.tab' as never, {
+      inputActions: {
+        setDraft: (text: string) => { drafts.push(text) },
+        submit: () => { submitted.push('submitted') },
+      },
+    }, { session: sessionRef, entryKey: COCKPIT_TAB_ID })
+
+    let cta: HTMLButtonElement | null = null
+    for (let i = 0; i < 20 && !cta; i += 1) {
+      await flushUi(25)
+      await runtime.flush()
+      cta = [...tabView.container.querySelectorAll('button')]
+        .find(b => (b.textContent ?? '').includes(ZH['brief.askInChat'] ?? '\u0000')) ?? null
+    }
+    expect(cta, 'the draft CTA renders with its dictionary label').toBeTruthy()
+    expect(tabView.container.textContent, 'the CTA never promises a view switch it cannot perform')
+      .not.toMatch(/带到对话|Continue in chat/)
+
+    cta!.click()
+    await flushUi(25)
+    await runtime.flush()
+
+    expect(drafts.length, 'the CTA writes exactly one composer draft').toBe(1)
+    expect(submitted, 'the CTA never auto-sends').toEqual([])
+    expect(tabView.container.textContent, 'the click is observable in the panel it happened in')
+      .toContain(ZH['brief.draftReady'] ?? '\u0000')
   })
 
   it('enforces real HTTP 400 fail-closed validation on write routes and surfaces fault state cleanly in SlotTestRuntime', async () => {

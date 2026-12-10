@@ -25,6 +25,7 @@ export function renderCaseStatusOrNotReady(opts: {
   openDocument?: OpenDocumentFn | undefined
   inputActions?: InputActions | null | undefined
   openView?: ((view: string, arg: string) => void) | undefined
+  draftAck?: { readonly filled: boolean; readonly onFilled: () => void } | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
 }): ReactElement | null {
   const guardBody = renderCaseGuardState({
@@ -49,6 +50,7 @@ export function renderCaseStatusOrNotReady(opts: {
     openDocument: opts.openDocument,
     inputActions: isBlankViewer ? null : opts.inputActions,
     openView: opts.openView,
+    draftAck: opts.draftAck,
     onResumePendingCase: opts.onResumePendingCase,
   })
 }
@@ -60,6 +62,7 @@ export function objectRows<T extends object>(value: unknown): T[] {
 }
 
 export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
+  const draftAck = props.draftAck ?? null
   const t = props.t
   const p = props.p
   const missing = asList(p.missing)
@@ -169,11 +172,16 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
               size="sm"
               onClick={() => {
                 props.inputActions?.setDraft?.(tr(t, 'brief.notReadyDraft'))
-                props.openView?.('chat', '')
+                // The full-width Decision view gets a real `openView` from the host;
+                // the right-sidebar tab does not (BUG-712), so it acknowledges inline
+                // instead of pretending the view changed.
+                if (typeof props.openView === 'function') props.openView('chat', '')
+                else draftAck?.onFilled()
               }}
             >
               {tr(t, 'brief.askInChat')}
             </DshButton>
+            {draftAck?.filled ? <p className="bsim-note" role="status">{tr(t, 'brief.draftReady')}</p> : null}
           </div>
         )
         : null}

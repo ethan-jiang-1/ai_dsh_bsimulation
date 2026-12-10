@@ -1,10 +1,9 @@
 ---
-status: 需要人
+status: 修就绪
 opened: 2026-12-10
 severity: P2
-fix: none
+fix: cockpit-brief-cta-honest-ack
 family: none
-blocked_by: human:project-owner
 ---
 
 # BUG-712: 右栏 Brief 页签的「带到对话去补齐」不跳转：宿主没有向页签暴露「切换对话视图」的公开接缝
@@ -59,15 +58,25 @@ pnpm exec vitest run --config vitest.config.ts tests/contracts/dsh-slot-runtime.
 
 ## 修好判据
 
-本卡当前**无法在 pack 内落修**，判据取决于人的选择（见下）。三条候选，任一决定后本卡再回 `修就绪`：
+**Owner 决定（用户授权本卡按长线判断处置）**：契约只要求「draft CTA」，不要求切视图；因此**不伪造跳转**，改为让承诺与能力一致。
 
-- **A. 按宿主缺口走**：在 `_backlog/issues/` 记 vendor 缺口；等 vendor bump 暴露选视图服务后，pack 侧一行接线，永久回归断言「点击后可见视图 = chat」。
-- **B. 改契约（产品决定）**：承认右栏页签无法切换对话视图，把 CTA 降级为「写草稿 + 明确告知草稿已就绪」（可见反馈），并同步 `docs/architecture/cockpit.md` 与 `cockpit/ui` spec 的 draft CTA 描述。
-- **C. 移除该 CTA**：右栏只读呈现缺口，引导用户从左侧对话或全宽决策台操作。
-
-**不做**：继续调用 `uiConversation.binding().activate()` 冒充跳转——评审已证其无效，本轮代码与测试已全部回退。
+- 永久回归: `tests/contracts/dsh-slot-runtime.vitest.ts` :: BUG-712: the not-ready draft CTA writes the draft and shows an inline confirmation instead of promising a view jump
+- boundary：
+  - 全宽 Decision view（宿主下发 `openView`）保持真跳转，不显示确认；
+  - 只读面 / Cases 预览不渲染 CTA（BUG-562 回归保持绿）；
+  - 点击仍只写草稿、不发送；重复点击幂等；切换案件清空确认。
+- 记入宿主的缺口（不阻塞本修复）：右栏页签拿不到换视图接缝；宿主一旦暴露，`openView` 分支已就位，自动恢复真跳转。
 
 ## 红绿证据
+
+- 先红: `pnpm exec vitest run --config vitest.config.ts tests/contracts/dsh-slot-runtime.vitest.ts -t "BUG-712"` -> `AssertionError: the CTA never promises a view switch it cannot perform`（旧文案「带到对话去补齐」）
+- 后绿: 同命令 -> `Tests 1 passed`；整文件 4 passed；`cockpit-documents.spec.ts` 28、`cockpit-client-surfaces.spec.ts` 19、`cockpit-client.spec.ts` 38；`pnpm typecheck`、`pnpm lint` 通过
+- 变异: 见下（`backlog:prove-red` 因 BUG-713 该 lane 跑不起，用手工反向补丁）
+
+## 首次尝试（已撤销）
+
+第一版修复用 `uiConversation.binding().activate()` 冒充跳转，commit `d46a3d1b` 已整体回退：独立评审证明 `activate` 不写会话 store 的 `view`、对已激活 target 直接早退，可见视图不会变。保留此记录以免后人重走。
+
 
 本轮曾按「补 `openView`」的方向落修（commit `d46a3d1b`），回归在真实槽位运行时上红→绿。但该修复经独立评审（`reviewer-712`）判定 **BLOCK**：断言只针对 hand-written stub 的 `activate` 调用，而宿主 `activate` 不改可见视图——即「测试绿了但用户仍看不到跳转」。
 

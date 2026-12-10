@@ -420,6 +420,7 @@ export interface HubSectionViewProps {
   openDocument?: OpenDocumentFn | undefined
   openResource?: OpenResourceFn | undefined
   openView?: ((view: string, arg: string) => void) | undefined
+  draftAck?: { readonly filled: boolean; readonly onFilled: () => void } | undefined
   onUseDefaultWorkspace?: (() => Promise<unknown> | void) | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
 }
@@ -434,6 +435,7 @@ export interface BriefPreviewRenderProps {
   openDocument?: OpenDocumentFn | undefined
   openView?: ((view: string, arg: string) => void) | undefined
   inputActions?: InputActions | null | undefined
+  draftAck?: { readonly filled: boolean; readonly onFilled: () => void } | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
 }
 
