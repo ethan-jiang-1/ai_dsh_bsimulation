@@ -5,7 +5,7 @@ import { RULE } from './document.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
 import { canonicalPath, insidePath } from './paths.ts'
 import { findPresentReceipt, findReceiptContainmentError, receiptPath, type PresentReceiptRow } from './present-receipt.ts'
-import { describeSessionLookup, findSessionEvent, type SessionEventRecord } from './session-log.ts'
+import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
 import { stateSchemaVersion } from './compat.ts'
 import { mutateState, readState, type RunState } from './state.ts'
 import { freezeTraceSummary } from './trace.ts'
@@ -181,7 +181,7 @@ export function publishRun(runDir: string): RunState {
     fail(
       runDir,
       `cannot publish: no matching receipt at ${receiptFile}; session ${state.session_id} `
-        + `uses an unsupported log generation (${lookup.unsupported.join(', ')}); this pack supports v4/v3`,
+        + `uses an unsupported log generation (${lookup.unsupported.join(', ')}); this pack supports ${SUPPORTED_GENERATIONS.join('/')}`,
     )
   }
   fail(

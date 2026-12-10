@@ -343,16 +343,41 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
   fs.mkdirSync(path.join(pubBadReceiptDir, 'logs/present.jsonl'), { recursive: true })
   assert.throws(() => publishRun(pubBadReceiptDir), /unreadable|directory/i)
 
-  const { runDir: pubV2Dir } = makeCase(root, 'pubv2')
-  const v2Home = path.join(root, 'v2-home')
-  write(v2Home, 'sessions/ws-group/session-v5-old/session.v5.jsonl', '{"type":"session"}\n')
-  const v2State = { ...pubState, session_id: 'session-v5-old' }
-  fs.writeFileSync(path.join(pubV2Dir, 'state.json'), JSON.stringify(v2State))
-  write(pubV2Dir, 'deliverables/FINAL.md', '# Final\n')
   const prevDshHome = process.env.DSH_HOME
-  process.env.DSH_HOME = v2Home
   try {
-    assert.throws(() => publishRun(pubV2Dir), /unsupported log generation/)
+    for (const [slug, sessionId, files, expectedGen] of [
+      ['pubv5', 'session-v5-old', ['session.v5.jsonl'], 'v5'],
+      ['pubv3', 'session-v3-old', ['session.v3.jsonl'], 'v3'],
+      ['pubv4v5', 'session-v4-v5', ['session.v4.jsonl', 'session.v5.jsonl'], 'v5'],
+    ] as const) {
+      const { runDir: pubGenDir } = makeCase(root, slug)
+      const genHome = path.join(root, `${slug}-home`)
+      for (const fileName of files) {
+        write(genHome, `sessions/ws-group/${sessionId}/${fileName}`, '{"type":"session"}\n')
+      }
+      fs.writeFileSync(path.join(pubGenDir, 'state.json'), JSON.stringify({ ...pubState, session_id: sessionId }))
+      write(pubGenDir, 'deliverables/FINAL.md', '# Final\n')
+      process.env.DSH_HOME = genHome
+      assert.throws(
+        () => publishRun(pubGenDir),
+        new RegExp(`unsupported log generation \\(${expectedGen}\\); this pack supports v4\\b`),
+      )
+    }
+
+    // DSH-migrated {v3, v4} directory resolves v4 and publishes via its deliverables/presented event.
+    const { runDir: pubMigDir } = makeCase(root, 'pubv3v4')
+    const migHome = path.join(root, 'pubv3v4-home')
+    const migSession = 'session-v3-v4-migrated'
+    write(migHome, `sessions/ws-group/${migSession}/session.v3.jsonl`, '{"type":"session"}\n')
+    const finalPath = write(pubMigDir, 'deliverables/FINAL.md', '# Final\n')
+    write(migHome, `sessions/ws-group/${migSession}/session.v4.jsonl`, [
+      JSON.stringify({ type: 'session', id: migSession, cwd: path.dirname(path.dirname(pubMigDir)) }),
+      JSON.stringify({ type: 'deliverables/presented', seq: 2, data: { files: [finalPath] } }),
+    ].join('\n') + '\n')
+    fs.writeFileSync(path.join(pubMigDir, 'state.json'), JSON.stringify({ ...pubState, session_id: migSession }))
+    process.env.DSH_HOME = migHome
+    const published = publishRun(pubMigDir)
+    assert.equal(published.status, 'accepted_working_view')
   } finally {
     if (prevDshHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevDshHome

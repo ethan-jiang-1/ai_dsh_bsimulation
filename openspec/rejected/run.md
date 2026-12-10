@@ -36,7 +36,7 @@ designs for the `run` domain (`run/protocol`, `run/lifecycle`, `run/evidence`,
 - **Seam**: `protocol | gate`
 - **Rejected**: Scanning all of `$DSH_HOME/sessions` as a fallback when a parent session directory is missing, scanning only the parent's bucket without reading `subagent/catalog`, or capping candidate sessions by most-recent-N mtime.
 - **Why**: Whole-home scans took minutes on multi-GB homes; mtime caps still `stat` the whole home while silently dropping legitimate older children and making verdicts wall-clock-order dependent.
-- **Instead**: Discover local children authoritatively from the parent log's `subagent/catalog` events (falling back strictly to the parent's single bucket only for pre-catalog legacy logs, and returning empty when the parent log is absent).
+- **Instead**: Discover local children strictly from the parent v4 log's `subagent/catalog` events (zero workspace-bucket scanning; returning empty when the parent log is absent, corrupt, or has no catalog entries).
 - **Reopen when**: DSH introduces an indexed parent->child query API that replaces reading parent `subagent/catalog` events.
 - **Origin**: `2026-12-02-bounded-child-discovery`, `openspec/specs/run/evidence/spec.md`
 

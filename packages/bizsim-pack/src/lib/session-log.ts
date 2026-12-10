@@ -6,7 +6,8 @@ import { insidePath } from './paths.ts'
 import { asText, isRecord } from './value.ts'
 
 /** Newest first; a generation is a contract with the DSH session format. */
-export const SUPPORTED_GENERATIONS = ['v4', 'v3'] as const
+export const SUPPORTED_GENERATIONS = ['v4'] as const
+const SUPPORTED_GENERATION_SET: ReadonlySet<string> = new Set(SUPPORTED_GENERATIONS)
 export const LOG_CANDIDATES = SUPPORTED_GENERATIONS.flatMap(generation => [
   `session.${generation}.jsonl.zstd`,
   `session.${generation}.jsonl`,
@@ -144,48 +145,70 @@ export function findSessionDir(sessionId: string, root: string = sessionsRoot())
       if (isProbeFsError(error)) continue
       throw error
     }
-    if (resolveSessionLog(dir) || unsupportedIn(dir).length > 0) return dir
+    const found = inspectSessionDir(dir)
+    if (found.log || found.unsupported.length > 0) return dir
     if (fallback === null) fallback = dir
   }
   return fallback
 }
 
-export function resolveSessionLog(dir: string): string | null {
-  for (const name of LOG_CANDIDATES) {
-    const candidate = path.join(dir, name)
-    try {
-      if (!fs.statSync(candidate).isFile() || !insidePath(dir, candidate)) continue
-      return candidate
-    } catch (error) {
-      if (isProbeFsError(error)) continue
-      throw error
-    }
-  }
-  return null
+function parseLogGeneration(name: string): { label: string; version: number } | null {
+  const match = LOG_NAME.exec(name)
+  if (!match?.[1]) return null
+  const version = Number(match[1].slice(1))
+  return Number.isSafeInteger(version) ? { label: match[1], version } : null
 }
 
 /**
- * Describe where a session log would be found. Never throws when DSH_HOME is
- * unset: the caller needs to report the path it searched, not a stack trace.
+ * Inspect one session directory using DSH's highest-generation rule
+ * (`resolveGenerationInDirectory`): DSH retains immutable historical files
+ * (`session.v3.jsonl[.zstd]`) beside a migrated `session.v4.jsonl[.zstd]`
+ * successor, so only the numerically highest contained canonical generation is
+ * authoritative. If that generation is supported (`v4`), return its preferred
+ * file with `unsupported: []`; otherwise fail closed (`log: null`) naming it.
  */
-function unsupportedIn(dir: string | null): string[] {
-  if (!dir) return []
+function inspectSessionDir(dir: string | null): { log: string | null; unsupported: string[] } {
+  if (!dir) return { log: null, unsupported: [] }
   let names: string[]
   try {
     names = fs.readdirSync(dir)
   } catch (error) {
-    if (isProbeFsError(error)) return []
+    if (isProbeFsError(error)) return { log: null, unsupported: [] }
     throw error
   }
-  const seen = new Set<string>()
+  let highestVersion = -1
+  let highestLabel: string | null = null
+  const byVersion = new Map<number, string[]>()
   for (const name of names) {
-    const match = name.match(LOG_NAME)
-    const gen = match?.[1]
-    if (gen && !SUPPORTED_GENERATIONS.includes(gen as (typeof SUPPORTED_GENERATIONS)[number])) {
-      seen.add(gen)
+    const parsed = parseLogGeneration(name)
+    if (!parsed) continue
+    const candidate = path.join(dir, name)
+    try {
+      if (!fs.statSync(candidate).isFile() || !insidePath(dir, candidate)) continue
+    } catch (error) {
+      if (isProbeFsError(error)) continue
+      throw error
+    }
+    const list = byVersion.get(parsed.version)
+    if (list) list.push(name)
+    else byVersion.set(parsed.version, [name])
+    if (parsed.version > highestVersion) {
+      highestVersion = parsed.version
+      highestLabel = parsed.label
     }
   }
-  return [...seen].sort()
+  if (highestLabel === null) return { log: null, unsupported: [] }
+  if (!SUPPORTED_GENERATION_SET.has(highestLabel)) {
+    return { log: null, unsupported: [highestLabel] }
+  }
+  const files = byVersion.get(highestVersion) ?? []
+  const preferred = LOG_CANDIDATES.find(name => files.includes(name))
+  return preferred ? { log: path.join(dir, preferred), unsupported: [] } : { log: null, unsupported: [highestLabel] }
+}
+
+/** Resolve the authoritative supported session log file inside `dir`, or null. */
+export function resolveSessionLog(dir: string): string | null {
+  return inspectSessionDir(dir).log
 }
 
 /**
@@ -193,8 +216,8 @@ function unsupportedIn(dir: string | null): string[] {
  * unset or when the sessions directory is unreadable: the caller needs to
  * report the path it searched (or fall back to frozen/receipt evidence), not
  * crash on a bare EACCES/ENOTDIR.
- * `unsupported` names a generation this pack cannot read, so the caller can
- * fail loud instead of reporting "not found".
+ * `unsupported` names the highest canonical generation when this pack cannot
+ * read it, so the caller fails loud instead of reporting "not found".
  */
 export function describeSessionLookup(sessionId: string): SessionLookupDescription {
   const home = configuredHome()
@@ -203,7 +226,8 @@ export function describeSessionLookup(sessionId: string): SessionLookupDescripti
   }
   const sessions = path.resolve(home, 'sessions')
   const dir = findSessionDir(sessionId, sessions)
-  return { home, sessions, dir, log: dir ? resolveSessionLog(dir) : null, unsupported: unsupportedIn(dir) }
+  const { log, unsupported } = inspectSessionDir(dir)
+  return { home, sessions, dir, log, unsupported }
 }
 
 const ZSTD_MAGIC = 0xfd2fb528
@@ -828,44 +852,24 @@ function configuredSessionsRoot(): string | null {
   return home === '' ? null : path.resolve(home, 'sessions')
 }
 
-function realChildDirs(dir: string): { name: string; dir: string }[] {
-  try {
-    return fs.readdirSync(dir, { withFileTypes: true })
-      .filter(entry => entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith('.'))
-      .map(entry => ({ name: entry.name, dir: path.join(dir, entry.name) }))
-  } catch (error) {
-    if (isProbeFsError(error)) return []
-    throw error
-  }
-}
-
-function sessionLogGeneration(logPath: string): string | null {
-  const match = path.basename(logPath).match(LOG_NAME)
-  return match?.[1] ?? null
-}
-
 /**
- * The parent's own account of its direct children, read from the parent log.
+ * The parent's own account of its direct children, read from the parent v4 log.
  *
- * DSH appends one `subagent/catalog` event per local child when the child is
- * created (`@deepseek-ai/dsh-subagent`'s `establishCatalogChild`), and v3->v4
- * migration backfills historical children into `subagent/catalog`, so every DSH
- * v4 log is catalog-authoritative: zero `subagent/catalog` events means zero
- * children, never "scan the whole workspace bucket" (BUG-345). Only pre-catalog
- * legacy v3 logs without any catalog events fall back to the parent's bucket.
- * External entries name a child that has no session in this home.
+ * DSH v4 appends one `subagent/catalog` event per local child when the child is
+ * created (`@deepseek-ai/dsh-subagent`'s `establishCatalogChild`), so
+ * `subagent/catalog` is unconditionally authoritative: zero catalog events means
+ * zero children, and an absent or corrupt parent log stays bounded instead of
+ * scanning the workspace bucket. External entries name a child that has no
+ * session in this home.
  */
-function readParentCatalog(dir: string): { ids: string[]; authoritative: boolean } {
+function readParentCatalog(dir: string): string[] {
   const log = resolveSessionLog(dir)
-  if (!log) return { ids: [], authoritative: true }
-  const isV4 = sessionLogGeneration(log) === 'v4'
+  if (!log) return []
   try {
     const ids: string[] = []
     const seen = new Set<string>()
-    const catalogState = { present: false }
     forEachSessionEvent(log, (event) => {
       if (event.type !== 'subagent/catalog') return true
-      catalogState.present = true
       if (!isRecord(event.data) || event.data.mode === 'external') return true
       const id = typeof event.data.childId === 'string' ? event.data.childId.trim() : ''
       if (!isSessionId(id) || seen.has(id)) return true
@@ -873,21 +877,17 @@ function readParentCatalog(dir: string): { ids: string[]; authoritative: boolean
       ids.push(id)
       return true
     })
-    return { ids, authoritative: catalogState.present || isV4 }
+    return ids
   } catch {
-    // A corrupt v4 log stays bounded (never scans the workspace bucket); only a
-    // pre-catalog v3 log falls back to the parent's bucket.
-    return { ids: [], authoritative: isV4 }
+    // bizsim-lint-allow no-silent-error-collapse: corrupt/unreadable parent v4 log returns no catalog ids instead of scanning siblings
+    return []
   }
 }
 
 /**
- * The candidate child sessions of one parent, bounded to what the parent itself
- * accounts for: on DSH v4 (catalog-authoritative) and any log carrying
- * `subagent/catalog`, strictly the child ids its own log catalogues; only for a
- * pre-catalog legacy v3 log with no catalog at all, the siblings in the parent's
- * project bucket. A parent outside this home has no candidates: the home is not
- * this case's history, so the listing never enumerates it (BUG-335, BUG-345).
+ * The candidate child sessions of one parent, strictly bounded to the non-external
+ * child ids recorded in the parent log's `subagent/catalog` events. Never scans
+ * the parent's workspace bucket or the sessions home (BUG-335, BUG-345).
  */
 export function childSessionCandidates(
   parentSessionId: unknown,
@@ -896,16 +896,12 @@ export function childSessionCandidates(
   if (typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir) return []
   const parentDir = findSessionDir(parentSessionId, sessionsDir)
   if (!parentDir) return []
-  const catalog = readParentCatalog(parentDir)
-  if (catalog.authoritative) {
-    const out: { name: string; dir: string }[] = []
-    for (const id of catalog.ids) {
-      const dir = findSessionDir(id, sessionsDir)
-      if (dir) out.push({ name: id, dir })
-    }
-    return out
+  const out: { name: string; dir: string }[] = []
+  for (const id of readParentCatalog(parentDir)) {
+    const dir = findSessionDir(id, sessionsDir)
+    if (dir) out.push({ name: id, dir })
   }
-  return realChildDirs(path.dirname(parentDir)).filter(entry => entry.name !== parentSessionId && isSessionId(entry.name))
+  return out
 }
 
 function readSubagentMeta(sessionId: string, dir: string, root: string): SessionMetaMutable | null {
@@ -942,8 +938,9 @@ export function hasSessionLog(
 
 /**
  * List bounded direct child subagent sessions for `parentSessionId`. Candidates
- * come from the parent (its catalog, else its bucket), never from the whole home;
- * a corrupt or unreadable child log skips that entry instead of failing the list.
+ * come strictly from the parent's `subagent/catalog` events, never from the
+ * workspace bucket or sessions home; a corrupt or unreadable child log skips
+ * that entry instead of failing the list.
  */
 export function listChildSubagents(
   parentSessionId: unknown,

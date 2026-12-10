@@ -683,23 +683,45 @@ test('session-log skips corrupt head lines, tolerates non-text content shapes, s
   const listed = listChildSubagents(parentId, { sessionsDir: path.join(subHome, 'sessions') })
   assert.deepEqual(listed, [], 'corrupt child zstd log is skipped cleanly')
 
-  const v3Group = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-v3-eio-'))
-  const v3Bucket = path.join(v3Group, '--bkt--')
-  const v3Parent = path.join(v3Bucket, 'session-v3-1')
-  fs.mkdirSync(v3Parent, { recursive: true })
-  fs.writeFileSync(path.join(v3Parent, 'session.v3.jsonl'), `${JSON.stringify({ type: 'session', id: 'session-v3-1' })}\n`, 'utf8')
+  const corruptParentId = 'session-corrupt-parent-1'
+  fs.mkdirSync(path.join(group, corruptParentId), { recursive: true })
+  fs.writeFileSync(path.join(group, corruptParentId, 'session.v4.jsonl.zstd'), 'not zstd')
+  assert.deepEqual(
+    childSessionCandidates(corruptParentId, { sessionsDir: path.join(subHome, 'sessions') }),
+    [],
+    'corrupt parent zstd log stays bounded with zero candidates',
+  )
 
   const origStat = fs.statSync
   const origReaddir = fs.readdirSync
   try {
     Object.assign(fs, {
       statSync: (target: fs.PathLike, ...args: unknown[]) => {
-        if (String(target).endsWith('session.v4.jsonl.zstd')) throw Object.assign(new Error('EIO'), { code: 'EIO' })
+        if (String(target).endsWith('session.v4.jsonl')) throw Object.assign(new Error('EIO'), { code: 'EIO' })
         return Reflect.apply(origStat, fs, [target, ...args]) as fs.Stats
       },
     })
     assert.throws(() => resolveSessionLog(path.join(group, parentId)), /EIO/)
     Object.assign(fs, { statSync: origStat })
+
+    const migratedId = 'session-migrated-v3-v4'
+    const migratedDir = path.join(group, migratedId)
+    fs.mkdirSync(migratedDir, { recursive: true })
+    fs.writeFileSync(path.join(migratedDir, 'session.v3.jsonl'), `${JSON.stringify({ type: 'session', id: migratedId })}\n`, 'utf8')
+    fs.writeFileSync(path.join(migratedDir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', id: migratedId })}\n`, 'utf8')
+    const migratedLookup = withHome(subHome, () => describeSessionLookup(migratedId))
+    assert.equal(migratedLookup.log, path.join(migratedDir, 'session.v4.jsonl'))
+    assert.deepEqual(migratedLookup.unsupported, [], 'DSH-migrated {v3, v4} directory must resolve v4 without flagging retained v3')
+
+    const futureId = 'session-migrated-v4-v5'
+    const futureDir = path.join(group, futureId)
+    fs.mkdirSync(futureDir, { recursive: true })
+    fs.writeFileSync(path.join(futureDir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', id: futureId })}\n`, 'utf8')
+    fs.writeFileSync(path.join(futureDir, 'session.v5.jsonl'), `${JSON.stringify({ type: 'session', id: futureId })}\n`, 'utf8')
+    assert.equal(resolveSessionLog(futureDir), null, '{v4, v5} directory must fail closed rather than reading stale v4')
+    const futureLookup = withHome(subHome, () => describeSessionLookup(futureId))
+    assert.equal(futureLookup.log, null)
+    assert.deepEqual(futureLookup.unsupported, ['v5'])
 
     const emptyLogDir = path.join(group, 'session-only-v5')
     fs.mkdirSync(emptyLogDir, { recursive: true })
@@ -708,18 +730,10 @@ test('session-log skips corrupt head lines, tolerates non-text content shapes, s
       return Reflect.apply(origReaddir, fs, [target, ...args]) as string[]
     }) as typeof fs.readdirSync
     assert.throws(() => findSessionDir('session-only-v5', path.join(subHome, 'sessions')), /EIO/)
-    fs.readdirSync = origReaddir
-
-    fs.readdirSync = ((target: fs.PathLike, ...args: unknown[]) => {
-      if (String(target) === v3Bucket && (args[0] as { withFileTypes?: unknown } | undefined)?.withFileTypes) throw Object.assign(new Error('EIO'), { code: 'EIO' })
-      return Reflect.apply(origReaddir, fs, [target, ...args]) as string[]
-    }) as typeof fs.readdirSync
-    assert.throws(() => childSessionCandidates('session-v3-1', { sessionsDir: v3Group }), /EIO/)
   } finally {
     Object.assign(fs, { statSync: origStat })
     fs.readdirSync = origReaddir
     fs.rmSync(subHome, { recursive: true, force: true })
-    fs.rmSync(v3Group, { recursive: true, force: true })
   }
 })
 

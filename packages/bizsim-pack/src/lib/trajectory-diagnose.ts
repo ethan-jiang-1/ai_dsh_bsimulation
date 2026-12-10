@@ -18,12 +18,10 @@ import { GrammarError, parseDocument, tableRows } from './document.ts'
 import { packRoot } from './paths.ts'
 import { caseFiles } from './read.ts'
 import {
-  childSessionCandidates,
   classifyTurnEnd,
   findSessionDir,
   isSessionId,
   readEvents,
-  readSessionHeader,
   resolveSessionLog,
   type SessionEventRecord,
 } from './session-log.ts'
@@ -72,7 +70,6 @@ interface SessionMetaState {
   origin: string | null
   delegationDepth: number
   cwd: string | null
-  hasCatalog: boolean
 }
 
 export interface AnalyzedSession extends SessionMetaState {
@@ -365,7 +362,6 @@ function applySessionMetaEvent(
   } else if (type === 'subagent/descriptor' && typeof data.label === 'string') {
     meta.label = data.label
   } else if (type === 'subagent/catalog') {
-    meta.hasCatalog = true
     const mode = typeof data.mode === 'string' ? data.mode.trim() : null
     const childId = typeof data.childId === 'string' ? data.childId.trim() : ''
     if (childId && mode !== 'external') {
@@ -471,7 +467,6 @@ function analyzeSession(events: readonly SessionEventRecord[], fallbackId = 'unk
     origin: null,
     delegationDepth: 0,
     cwd: null,
-    hasCatalog: false,
   }
   const catalogChildren: CatalogChildRef[] = []
   const toolsExposed = new Set<string>()
@@ -801,8 +796,7 @@ function readHostEventsInWindow(
 }
 
 /**
- * Discover child sessions from the Lead's catalog (authoritative on DSH v4),
- * falling back via childSessionCandidates only for pre-catalog v3 logs.
+ * Discover child sessions strictly from the Lead's `subagent/catalog` events.
  */
 function loadBucketTree(
   leadId: string,
@@ -815,29 +809,12 @@ function loadBucketTree(
   const lead = analyzeSession(readEvents(leadLog), leadId)
   const catalogIds = new Set(lead.catalogChildren.map(c => c.childId).filter(id => isSessionId(id) && id !== leadId))
   const children: AnalyzedSession[] = []
-  if (lead.hasCatalog) {
-    for (const childId of catalogIds) {
-      const childDir = findSessionDir(childId, sessionsDir)
-      if (!childDir) continue
-      const childLog = resolveSessionLog(childDir)
-      if (!childLog) continue
-      try { children.push(analyzeSession(readEvents(childLog), childId)) } catch { /* skip unreadable cataloged child log */ }
-    }
-    children.sort((a, b) => (a.firstTime ?? 0) - (b.firstTime ?? 0))
-    return { lead, children, scannedBuckets: 1 }
-  }
-  for (const candidate of childSessionCandidates(leadId, { sessionsDir })) {
-    const childLog = resolveSessionLog(candidate.dir)
+  for (const childId of catalogIds) {
+    const childDir = findSessionDir(childId, sessionsDir)
+    if (!childDir) continue
+    const childLog = resolveSessionLog(childDir)
     if (!childLog) continue
-    try {
-      // Bounded head filter before full decompression (BUG-347) for legacy v3 bucket candidates.
-      const header = readSessionHeader(childLog)
-      if (!header || header.parentSession !== leadId) continue
-      const child = analyzeSession(readEvents(childLog), candidate.name)
-      if (child.parentSession === leadId) children.push(child)
-    } catch {
-      /* skip unreadable child log */
-    }
+    try { children.push(analyzeSession(readEvents(childLog), childId)) } catch { /* skip unreadable cataloged child log */ }
   }
   children.sort((a, b) => (a.firstTime ?? 0) - (b.firstTime ?? 0))
   return { lead, children, scannedBuckets: 1 }

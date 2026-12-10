@@ -575,11 +575,10 @@ export function findWorkspaceSessions(
 
 /**
  * Child sessions of one linked Lead, filtered by `parentSession` and
- * `origin: subagent`. Candidates come from the parent session's own catalog (its
- * bucket only when the log has no catalog), so the read is bounded by this case
- * rather than by the DSH home. A readable header with an unreadable body is
- * returned as `unavailable`, not omitted; the caller decides whether that is a
- * warning.
+ * `origin: subagent`. Candidates come strictly from the parent session's own
+ * `subagent/catalog` events, so the read is bounded by this case rather than by
+ * the DSH home. A readable header with an unreadable body is returned as
+ * `unavailable`, not omitted; the caller decides whether that is a warning.
  */
 export function childSessionsForRun(runDir: string, leadSessionId: unknown): ChildSessionRecord[] {
   if (typeof leadSessionId !== 'string' || leadSessionId.trim() === '') return []
