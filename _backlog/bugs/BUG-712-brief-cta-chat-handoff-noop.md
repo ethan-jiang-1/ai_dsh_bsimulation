@@ -89,7 +89,10 @@ P2，仍回答：
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts tests/contracts/dsh-slot-runtime.vitest.ts -t "BUG-712"` -> `AssertionError: the CTA activates the chat view through the host conversation service: expected [] to deeply equal [ 'chat' ]`（`Tests 1 failed | 1 passed`：boundary 用例当时就是绿的）
 - 后绿: 同一命令 -> `Tests 2 passed | 3 skipped`；整文件 `Tests 5 passed`；`cockpit-documents.spec.ts` 28 passed、`cockpit-client-surfaces.spec.ts` 19 passed；`pnpm typecheck` / `pnpm lint` 通过
-- 变异: `pnpm backlog:prove-red BUG-712-brief-cta-chat-handoff-noop`
+- 变异: `pnpm backlog:prove-red BUG-712-brief-cta-chat-handoff-noop` —— **当前跑不起**：工具在一次性 worktree 里加载了 vendor 构建件，suite import 即崩（0 test）。工具链缺陷已单独立卡 [BUG-713](../bugs/BUG-713-prove-red-whole-client-lane-vendor-source.md)。变异证据由手工等价实验代替（2026-12-10 实跑，`git apply` 卡内反向补丁 → 跑 → `git checkout --` 还原）：
+  - 手工红：在未修的树上跑同一命令 → `expected [] to deeply equal [ 'chat' ]`；
+  - 手工绿：修复后同命令 → `Tests 2 passed`；
+  - 反向补丁见下；`git apply` 后同命令 → `Tests 1 failed | 1 passed`（红于同一契约断言），`git checkout --` 还原后 → `Tests 2 passed`。
 
 **第二个丢弃点**（同一机制的第二处断点，非第二个根因）：`Brief` 组件调用 `renderCaseStatusOrNotReady` 时也漏了 `openView`——Decision view 那条路由 `decision-studio.tsx` 转发，所以只有右栏页签这条路径丢两处。两处同属「handoff 从注册处到未就绪卡片」这一条链路，一并修、同一个回归覆盖。
 
