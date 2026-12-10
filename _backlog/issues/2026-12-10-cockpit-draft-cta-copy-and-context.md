@@ -7,7 +7,7 @@ blocked_by: human:project-owner
 
 # Issue: 右栏简报草稿 CTA 的文案与出现时机需产品决定
 
-上游：[BUG-712](../bugs/BUG-712-brief-cta-chat-handoff-noop.md) 修「按钮不跳转」（契约违反）。本卡是产品决定：文案与出现时机。决定人：项目 Owner（用户授权，2026-12-10）。
+上游：[BUG-712](../_archive/bugs/BUG-712-brief-cta-chat-handoff-noop.md) 修「按钮不跳转」（契约违反）。本卡是产品决定：文案与出现时机。决定人：项目 Owner（用户授权，2026-12-10）。
 
 ## 问题与期望结果
 
@@ -19,7 +19,7 @@ blocked_by: human:project-owner
 
 - `brief.askInChat`：zh「带到对话去补齐」/ en `Continue in chat`——zh 是内部视角词，zh/en 语义不对齐。
 - `briefNotReady` 对任何 `not_ready` 的 `live_case` 渲染该按钮；BUG-712 复现显示它与待回答 HITL（「是否按当前问题与边界启动推演？」）并排，而预填话术是「检查缺什么」，与回答 HITL 不符。
-- **前提已变**：[BUG-712](../bugs/BUG-712-brief-cta-chat-handoff-noop.md) 经独立评审定论——右栏页签**拿不到**「切换对话视图」的公开接缝，`uiConversation.binding().activate()` 不等价于跳转（不改可见视图）。因此本卡的决定必须连带回答「这个 CTA 还承诺什么」。
+- **前提已变**：[BUG-712](../_archive/bugs/BUG-712-brief-cta-chat-handoff-noop.md) 经独立评审定论——右栏页签**拿不到**「切换对话视图」的公开接缝，`uiConversation.binding().activate()` 不等价于跳转（不改可见视图）。因此本卡的决定必须连带回答「这个 CTA 还承诺什么」。
 
 ## 未决问题
 

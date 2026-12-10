@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-10
 severity: P2
 fix: cockpit-brief-cta-honest-ack
 family: none
+review: agent
+reviewed: 2026-12-10
+reviewer: subagent:reviewer-712b
+review_note: reviewer-712b APPROVE WITH NITS (nits closed in 4d7a68be). pnpm backlog:prove-red BUG-712-brief-cta-chat-handoff-noop cannot run on this lane (BUG-713: the worktree loads the built vendor bundle and the suite dies at import, 0 tests); equivalent manual mutation from the card's reverse patch: git apply -> RED (expected [] to deeply equal ['chat'] on the withdrawn attempt) and, for the landed remedy, RED (the CTA never promises a view switch) then GREEN after restore.
 ---
 
 # BUG-712: 右栏 Brief 页签的「带到对话去补齐」不跳转：宿主没有向页签暴露「切换对话视图」的公开接缝
