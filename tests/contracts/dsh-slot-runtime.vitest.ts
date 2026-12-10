@@ -256,6 +256,8 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     expect(cta, 'the draft CTA renders with its dictionary label').toBeTruthy()
     expect(tabView.container.textContent, 'the CTA never promises a view switch it cannot perform')
       .not.toMatch(/带到对话|Continue in chat/)
+    expect(tabView.container.textContent, 'no acknowledgement is shown before the click')
+      .not.toContain(ZH['brief.draftReady'] ?? '\u0000')
 
     cta!.click()
     await flushUi(25)
@@ -265,6 +267,12 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     expect(submitted, 'the CTA never auto-sends').toEqual([])
     expect(tabView.container.textContent, 'the click is observable in the panel it happened in')
       .toContain(ZH['brief.draftReady'] ?? '\u0000')
+
+    cta!.click()
+    await flushUi(25)
+    await runtime.flush()
+    expect(drafts.length, 'a repeat click writes the draft again and stays harmless').toBe(2)
+    expect(submitted, 'a repeat click still never sends').toEqual([])
   })
 
   it('enforces real HTTP 400 fail-closed validation on write routes and surfaces fault state cleanly in SlotTestRuntime', async () => {

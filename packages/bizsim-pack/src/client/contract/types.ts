@@ -420,9 +420,15 @@ export interface HubSectionViewProps {
   openDocument?: OpenDocumentFn | undefined
   openResource?: OpenResourceFn | undefined
   openView?: ((view: string, arg: string) => void) | undefined
-  draftAck?: { readonly filled: boolean; readonly onFilled: () => void } | undefined
+  draftAck?: DraftAck | undefined
   onUseDefaultWorkspace?: (() => Promise<unknown> | void) | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
+}
+
+/** In-panel acknowledgement that a draft was handed to the composer (no view jump). */
+export interface DraftAck {
+  readonly filled: boolean
+  readonly onFilled: () => void
 }
 
 export interface BriefPreviewRenderProps {
@@ -435,7 +441,7 @@ export interface BriefPreviewRenderProps {
   openDocument?: OpenDocumentFn | undefined
   openView?: ((view: string, arg: string) => void) | undefined
   inputActions?: InputActions | null | undefined
-  draftAck?: { readonly filled: boolean; readonly onFilled: () => void } | undefined
+  draftAck?: DraftAck | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
 }
 

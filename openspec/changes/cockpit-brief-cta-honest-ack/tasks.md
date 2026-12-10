@@ -26,15 +26,19 @@
   - `packages/bizsim-pack/src/client/contract/dictionaries-en.ts`
   - `tests/contracts/dsh-slot-runtime.vitest.ts`
   - `_backlog/bugs/BUG-712-brief-cta-chat-handoff-noop.md`
-- 验收面: L1
+- 验收面: L0
 - 证据等级: deterministic test
 - 失败类: client loader / 槽位 props 与文案（不涉及 schema、prompt、persistence、CLI exit）
 - 选层理由: 缺陷是「这个槽位到底给不给 openView」，只有真实 `SlotTestRuntime` 的槽位派发能看见；组件级测试（`cockpit-documents.spec.ts`）自己手写 `openView`，对这一类天生盲
 - 台阶: 3（真实 DSH 运行时、进程内、无浏览器）
-- 实际跑了什么: `dsh-slot-runtime.vitest.ts` 4 passed、`cockpit-documents.spec.ts` 28 passed、`cockpit-client-surfaces.spec.ts` 19 passed、`cockpit-client.spec.ts` 38 passed、`pnpm typecheck`、`pnpm lint`
+- 实际跑了什么: `dsh-slot-runtime.vitest.ts` 4 passed、`cockpit-documents.spec.ts` 28 passed、`cockpit-client-surfaces.spec.ts` 19 passed、`cockpit-client.spec.ts` 38 passed、`pnpm typecheck`、`pnpm lint`、`pnpm openspec:check`、`pnpm verify:fast`（29 gates）
 - 证据坐标: `tests/contracts/dsh-slot-runtime.vitest.ts` :: `BUG-712: the not-ready draft CTA writes the draft and shows an inline confirmation instead of promising a view jump`
 - 先红检查: 未修树上同命令红于 `the CTA never promises a view switch it cannot perform`（旧文案仍承诺跳转）
 - 未执行的检查: `pnpm verify --strict-warnings`（全量门）、`pnpm test`（全量套件）、`pnpm test:coverage`、`pnpm test:mutants`、`pnpm export-dist`（`backlog:prove-red` 因 BUG-713 无法在本 lane 执行，变异以手工 `git apply` 反向补丁代替并记入卡）
+
+## Deliberate call
+
+- 全宽 Decision view 上同一句标签现在**欠承诺**（它填完还会真的跳过去）。这是有意的：宁可少说，也不为两个面各造一句文案；该面的真实行为仍由宿主 `openView` 提供。
 
 ## Deviation Register
 

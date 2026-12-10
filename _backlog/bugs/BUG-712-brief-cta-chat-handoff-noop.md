@@ -65,7 +65,7 @@ pnpm exec vitest run --config vitest.config.ts tests/contracts/dsh-slot-runtime.
   - 全宽 Decision view（宿主下发 `openView`）保持真跳转，不显示确认；
   - 只读面 / Cases 预览不渲染 CTA（BUG-562 回归保持绿）；
   - 点击仍只写草稿、不发送；重复点击幂等；切换案件清空确认。
-- 记入宿主的缺口（不阻塞本修复）：右栏页签拿不到换视图接缝；宿主一旦暴露，`openView` 分支已就位，自动恢复真跳转。
+- 记入宿主的缺口（不阻塞本修复）：右栏页签拿不到换视图接缝。宿主一旦向页签下发 `openView`，`CockpitHub` 会停止供 `draftAck`、`Brief` 会把 `openView` 转进卡片，同一按钮自动恢复真跳转，无需改代码（`brief.tsx` 的转发与 `cockpit-hub.tsx` 的判定都在本次修复中就位）。
 
 ## 红绿证据
 
@@ -73,18 +73,29 @@ pnpm exec vitest run --config vitest.config.ts tests/contracts/dsh-slot-runtime.
 - 后绿: 同命令 -> `Tests 1 passed`；整文件 4 passed；`cockpit-documents.spec.ts` 28、`cockpit-client-surfaces.spec.ts` 19、`cockpit-client.spec.ts` 38；`pnpm typecheck`、`pnpm lint` 通过
 - 变异: 见下（`backlog:prove-red` 因 BUG-713 该 lane 跑不起，用手工反向补丁）
 
+- 反向补丁（`git apply` 后同命令必须变红）：
+
+```diff
+--- a/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx
++++ b/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx
+@@
+-                if (typeof props.openView === 'function') props.openView('chat', '')
+-                else draftAck?.onFilled()
++                props.openView?.('chat', '')
+@@
+-            {draftAck?.filled
+-              ? <p className="bsim-note" role="status" style={{ margin: 0 }}>{tr(t, 'brief.draftReady')}</p>
+-              : null}
+```
+
 ## 首次尝试（已撤销）
 
-第一版修复用 `uiConversation.binding().activate()` 冒充跳转，commit `d46a3d1b` 已整体回退：独立评审证明 `activate` 不写会话 store 的 `view`、对已激活 target 直接早退，可见视图不会变。保留此记录以免后人重走。
-
-
-本轮曾按「补 `openView`」的方向落修（commit `d46a3d1b`），回归在真实槽位运行时上红→绿。但该修复经独立评审（`reviewer-712`）判定 **BLOCK**：断言只针对 hand-written stub 的 `activate` 调用，而宿主 `activate` 不改可见视图——即「测试绿了但用户仍看不到跳转」。
-
-依据 R-050（每个 bug 必须有可复现的 prove-red RED→GREEN 语义证据），该 commit 的代码与测试**已全部回退**，`packages/bizsim-pack` 与修复前逐字相同。`已落修` 的证据不成立，故本卡转入 `需要人`。
+第一版修复用 `uiConversation.binding().activate()` 冒充跳转（commit `d46a3d1b`），已整体回退：独立评审证明 `activate` 不写会话 store 的 `view`、对已激活 target 直接早退，可见视图不会变。记此以免重走。
 
 ## 修复关联
 
-- fix change: none（`openspec/changes/cockpit-brief-tab-chat-handoff/` 已撤销：该方向被证无效，未归档、未写 specs）。
-- 回退提交：pack 与测试恢复到 `d46a3d1b^` 的内容（见下一个提交）。
+- fix change: `cockpit-brief-cta-honest-ack`（本次）。
+- 回退提交：`cb6143a2` 把 pack 与测试恢复到 `d46a3d1b^` 的内容。
 - 相邻卡：BUG-713（`prove-red` 在 whole-client lane 跑不起，导致本卡无法走工具化变异）。
-- 需要人决定：上面的 A / B / C。
+- 独立评审：`reviewer-712b`（APPROVE WITH NITS），四条已修：`Brief` 未转发 `openView`、卡片与 frontmatter 自相矛盾、boundary 无测试、验收面层级标错。
+- 宿主缺口（不阻塞本卡）：右栏页签拿不到换视图接缝；宿主一旦下发 `openView`，本卡的两处接线（`cockpit-hub.tsx` 的 `draftAck` 判定、`brief.tsx` 的转发）会让同一按钮自动恢复真跳转。

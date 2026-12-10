@@ -65,6 +65,6 @@
 ## Routing
 
 - class: contract
-- single home: `docs/architecture/cockpit.md`（Cockpit surfaces 的 handoff 描述——修复后该描述只适用于 `conversation.view`）
+- single home: `openspec/specs/cockpit/ui/spec.md`（draft CTA 的 requirement 就是这一行为的权威；`docs/architecture/cockpit.md` 的 `openView` 描述只适用于 `conversation.view`，本次未改它，因为它描述的不是这个面）
 - discovery entry: `AGENTS.md` → cockpit surfaces；缺陷卡 `BUG-712`。
 - earliest capture layer: 客户端契约测试（`tests/contracts/dsh-slot-runtime.vitest.ts`）。

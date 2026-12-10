@@ -181,7 +181,9 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
             >
               {tr(t, 'brief.askInChat')}
             </DshButton>
-            {draftAck?.filled ? <p className="bsim-note" role="status">{tr(t, 'brief.draftReady')}</p> : null}
+            {draftAck?.filled
+              ? <p className="bsim-note" role="status" style={{ margin: 0 }}>{tr(t, 'brief.draftReady')}</p>
+              : null}
           </div>
         )
         : null}

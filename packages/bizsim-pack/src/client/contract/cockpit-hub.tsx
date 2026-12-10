@@ -52,8 +52,9 @@ export function CockpitHub(props: CockpitHubProps): ReactElement {
   const nav = readNavigation(props, tabInfo)
   const [section, setSection] = useState<HubSection>(nav.section)
   // The right-sidebar tab cannot switch the conversation view (BUG-712), so a
-  // draft handoff is acknowledged in place instead of pretending it jumped.
-  const [draftFilled, setDraftFilled] = useState(false)
+  // draft handoff is acknowledged in place. Keyed by run id, so switching cases
+  // clears it without an extra effect.
+  const [draftFilledFor, setDraftFilledFor] = useState<string | null>(null)
   const sessionInfo = props.useSessions
     ? props.useSessions(s => (s.byId && props.sessionId ? s.byId[props.sessionId] : undefined))
     : undefined
@@ -81,9 +82,9 @@ export function CockpitHub(props: CockpitHubProps): ReactElement {
   const effectiveSection: HubSection = section === 'process' || section === 'settings' ? section : 'brief'
   const isSecondary = effectiveSection === 'settings'
   const secondaryTitle = tr(t, 'settings.title')
-  useEffect(() => { setDraftFilled(false) }, [p?.run?.id])
+  const runId = p?.run?.id ?? ''
   const draftAck = props.openView === undefined
-    ? { filled: draftFilled, onFilled: () => { setDraftFilled(true) } }
+    ? { filled: draftFilledFor === runId, onFilled: () => { setDraftFilledFor(runId) } }
     : undefined
   const childProps: HubSectionViewProps = { ...props, embedded: true, ...(draftAck ? { draftAck } : {}) }
   const { BriefComponent, ProcessComponent, SettingsComponent } = props
