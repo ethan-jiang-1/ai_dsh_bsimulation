@@ -35,12 +35,12 @@ Advancing to `closed` SHALL set status `closed_unpublished` until `bsim publish`
 
 ### Requirement: Session-log adapter reads supported generations safely and skips corrupt JSONL rows
 
-Session-log access SHALL use one adapter supporting the declared DSH session-log generations (`v3`/`v4`), failing explicitly naming supported generations on unknown generations (such as `session.v5.jsonl`). Streaming readers (`forEachSessionEvent`, `firstSessionEvent`) SHALL skip valid-JSON non-object rows (`null`, booleans, numbers, strings, arrays) toward `skippedLines` without crashing summary, timeline, or lookup callers.
+Session-log access SHALL use one adapter supporting DSH generation `v4`, selecting the numerically highest canonical generation per directory and failing closed naming `v4` whenever that highest generation is unsupported (e.g. `v3`-only, `v5`). Streaming readers (`forEachSessionEvent`, `firstSessionEvent`) SHALL skip non-object JSONL rows (`null`, scalars, arrays) toward `skippedLines` without crashing.
 
 #### Scenario: Unknown generation fails explicitly while non-object JSONL rows skip safely
 
-- **WHEN** a session directory contains only `session.v5.jsonl`, or a valid log mixes `null`/`123`/`[]` JSONL lines among event objects
-- **THEN** unsupported generations fail naming `v3`/`v4`, while non-object lines are counted as skipped without throwing `TypeError`
+- **WHEN** a session directory contains only `session.v3.jsonl`, `session.v5.jsonl`, or `{v4, v5}`, or a DSH-migrated `{v3, v4}` directory exists, or a valid `v4` log mixes `null`/`123`/`[]` JSONL lines among event objects
+- **THEN** unsupported highest generations fail naming `v4`, `{v3, v4}` resolves `v4` cleanly, and non-object lines are counted as skipped without throwing `TypeError`
 
 ### Requirement: Trace projection identifies Lead preset and child sessions with portable paths
 
@@ -74,24 +74,19 @@ Multi-role trajectory diagnosis (`diagnoseRun` / `diagnoseExportZip`) SHALL anal
 - **WHEN** the diagnosis inspects a recorded Lead turn, and the runtime observer inspects the same command shapes live
 - **THEN** a shell search rooted in the host home tree outside the known roots (workspace, run, attachment/DSH home, the pack itself) is reported as `host-home-fishing`, a read of the pack's own shipped files under `node_modules/dsh-bizsim-pack` (outside its `src/`) is not source-tree fishing, and both surfaces answer through one shared predicate set
 
-### Requirement: Child-session discovery is bounded by the parent session
+### Requirement: Child-session discovery is strictly bound to the parent v4 catalog
 
-Session-log child discovery SHALL take its candidate set from the parent session's own record and SHALL NOT enumerate the sessions home. On DSH format v4 parent logs, `subagent/catalog` events SHALL be authoritative (zero catalog events yields no candidates without scanning the parent's workspace bucket). Only pre-catalog legacy DSH v3 logs carrying no catalog events MAY fall back to the parent's workspace bucket. An absent or logless parent SHALL yield no discovered children.
+Session-log child discovery SHALL take its candidate set strictly from the parent v4 log's `subagent/catalog` events and SHALL NOT enumerate the parent's workspace bucket or the sessions home. Zero `subagent/catalog` events, a corrupt parent log, a retired generation, or an absent/logless parent SHALL yield no discovered children without scanning sibling directories.
 
 #### Scenario: Catalogue-bound discovery ignores the rest of the home
 
 - **WHEN** a home holds one parent whose catalog names one child, plus a matching uncatalogued sibling and a matching child in another bucket
 - **THEN** only the catalogued child is listed, and an unrelated bucket that cannot be read does not fail the discovery
 
-#### Scenario: A childless DSH v4 parent opens zero sibling logs in its workspace bucket
+#### Scenario: A childless, corrupt, or retired-generation parent opens zero sibling logs
 
-- **WHEN** a DSH v4 parent session carries no `subagent/catalog` events inside a workspace bucket containing many sibling sessions
-- **THEN** child discovery returns no candidates and opens zero sibling logs in the bucket across trace, subagent listing, and trajectory diagnosis
-
-#### Scenario: A pre-catalog legacy DSH v3 parent retains single-bucket fallback
-
-- **WHEN** a legacy DSH v3 parent session carries no `subagent/catalog` events alongside a v3 child session in the same workspace bucket
-- **THEN** child discovery falls back to the parent's single workspace bucket and finds that v3 child without scanning unrelated buckets
+- **WHEN** a DSH v4 parent carries no `subagent/catalog` events, has a corrupt log, or only carries a retired `session.v3.jsonl` inside a workspace bucket containing many sibling sessions
+- **THEN** child discovery returns no candidates and opens zero sibling logs across trace, subagent listing, and trajectory diagnosis
 
 #### Scenario: A catalogued child in another bucket is found by id
 

@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-10
 type: Task
+review: agent
+reviewed: 2026-12-10
+reviewer: subagent:b8eeaf0a-ffca-44be-bbb8-c6fbfeaa1b9b
+review_note: AC1: session-log.ts SUPPORTED_GENERATIONS=[v4] + inspectSessionDir + catalog-only childSessionCandidates (tests/lib/evidence/session-log-cost.spec.ts, session-log.spec.ts); AC2: publish.ts uses SUPPORTED_GENERATIONS + trajectory-diagnose.ts catalog-only loadBucketTree (tests/contracts/defensive-coverage.spec.ts, trajectory-diagnose.spec.ts); AC3: run/evidence spec delta + rejected/run.md R-022 + {v3}/{v5}/{v3,v4}/{v4,v5} tests (tests/lib/evidence/session-adapter.e2e.ts); AC4: typecheck/lint/verify:fast 29/29 + 171 targeted tests + 1393 test:spec + independent review PASS
 ---
 
 # Issue: Drop legacy DSH v3 session-log support and bucket-scan fallback
@@ -57,4 +61,4 @@ Per explicit rolling-forward user direction (2026-12-10), drop legacy DSH `v3` s
 
 ## 落地关联
 
-- change: `drop-legacy-v3-session-support` (proposed)
+- change: `drop-legacy-v3-session-support` (archived 2026-12-10)
