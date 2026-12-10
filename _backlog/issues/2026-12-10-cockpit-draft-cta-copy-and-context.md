@@ -1,7 +1,8 @@
 ---
-status: 待落地
+status: 需要人
 opened: 2026-12-10
 type: Feature
+blocked_by: human:project-owner
 ---
 
 # Issue: 右栏简报草稿 CTA 的文案与出现时机需产品决定
@@ -18,10 +19,16 @@ type: Feature
 
 - `brief.askInChat`：zh「带到对话去补齐」/ en `Continue in chat`——zh 是内部视角词，zh/en 语义不对齐。
 - `briefNotReady` 对任何 `not_ready` 的 `live_case` 渲染该按钮；BUG-712 复现显示它与待回答 HITL（「是否按当前问题与边界启动推演？」）并排，而预填话术是「检查缺什么」，与回答 HITL 不符。
+- **前提已变**：[BUG-712](../bugs/BUG-712-brief-cta-chat-handoff-noop.md) 经独立评审定论——右栏页签**拿不到**「切换对话视图」的公开接缝，`uiConversation.binding().activate()` 不等价于跳转（不改可见视图）。因此本卡的决定必须连带回答「这个 CTA 还承诺什么」。
 
 ## 未决问题
 
-（已决，见下。）
+**Q0（新增，阻塞性）**：BUG-712 的 A/B/C 选哪条？它决定本卡是否还有意义：
+- A 等宿主补接缝 → 本卡按原决定执行（文案 + HITL 时隐藏）。
+- B 降级为「写草稿 + 可见反馈」→ 文案必须改成不承诺跳转（如「把问题填进输入框」），且需要一次可见反馈（toast/行内提示）——这是新契约，需要 spec delta。
+- C 移除 CTA → 本卡作废（`不修` 或并入 B 的 delta）。
+
+Q1/Q2 见下（仍有效，但与 Q0 绑定）。
 
 ## 方案与取舍
 

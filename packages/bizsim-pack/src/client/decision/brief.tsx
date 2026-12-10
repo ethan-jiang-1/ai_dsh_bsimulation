@@ -151,7 +151,6 @@ export function Brief(props: BriefProps): ReactElement {
     sessionId: props.sessionId,
     openDocument: props.openDocument,
     inputActions: props.inputActions,
-    openView: props.openView,
     onResumePendingCase: props.onResumePendingCase,
   }) ?? briefDocument({
     t,

@@ -101,8 +101,6 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     locale?: 'zh' | 'en'
     createCase?: boolean
     failCases?: boolean
-    bindRun?: boolean
-    omitUiConversation?: boolean
   }) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-slot-rt-'))
     const home = path.join(tmp, 'home')
@@ -116,16 +114,7 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
 
     const inMem = createInMemoryHostFetch({
       defaultWorkspace: { directoryName: 'workspace', home },
-      workingDirectory: { get: () => (options?.bindRun ? runDir : ws) },
-      ...(options?.bindRun
-        ? {
-          agents: {
-            get: (id: string) => id === '11111111-1111-4111-8111-111111111111'
-              ? { session: { header: { cwd: ws }, projectionValues: { workingDirectory: runDir, agentPreset: 'lead' } } }
-              : null,
-          },
-        }
-        : {}),
+      workingDirectory: { get: () => ws },
     }) as {
       fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<{
         status: number
@@ -164,16 +153,6 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     } as never)
 
     const sessionId = '11111111-1111-4111-8111-111111111111'
-    const activatedViews: string[] = []
-    if (!options?.omitUiConversation) {
-      runtime.ctx.provide('uiConversation', {
-        binding: (id: string) => ({
-          activate: (target: string) => {
-            if (id === sessionId) activatedViews.push(target)
-          },
-        }),
-      } as never)
-    }
     await runtime.workspaces.update((draft) => {
       draft.items = [
         {
@@ -186,14 +165,7 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     })
     await runtime.sessions.add({
       id: sessionId,
-      summary: {
-        displayTitle: 'Case Alpha',
-        updatedAt: 1000,
-        cwd: ws,
-        ...(options?.bindRun
-          ? { blank: false, agentPreset: 'lead', projectionValues: { workingDirectory: runDir, agentPreset: 'lead' } }
-          : {}),
-      } as never,
+      summary: { displayTitle: 'Case Alpha', updatedAt: 1000, cwd: ws },
     })
     const sessionRef = runtime.sessions.retain(sessionId as never)
 
@@ -213,7 +185,7 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
       fs.rmSync(tmp, { recursive: true, force: true })
     })
 
-    return { runtime, locale, sessionRef, sessionId, ws, home, runDir, inMem, activatedViews }
+    return { runtime, locale, sessionRef, sessionId, ws, home, runDir, inMem }
   }
 
   it('mounts real client slots over SlotTestRuntime backed by real registerCockpitRoutes', async () => {
@@ -243,45 +215,6 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     expect(tabView.container).toBeTruthy()
     expect(casesView.container.textContent).not.toContain('cases.title')
     expect(tabView.container.textContent).not.toContain('tab.title')
-  })
-
-  async function clickNotReadyDraftCta(
-    runtime: Awaited<ReturnType<typeof mountWithRealHost>>['runtime'],
-    sessionRef: Awaited<ReturnType<typeof mountWithRealHost>>['sessionRef'],
-  ) {
-    const drafts: string[] = []
-    const submitted: string[] = []
-    const tabView = runtime.renderSlot('sidebar.right.pane.tab' as never, {
-      inputActions: {
-        setDraft: (text: string) => { drafts.push(text) },
-        submit: () => { submitted.push('submitted') },
-      },
-    }, { session: sessionRef, entryKey: COCKPIT_TAB_ID })
-    let cta: HTMLButtonElement | null = null
-    for (let i = 0; i < 20 && !cta; i += 1) {
-      await flushUi(25)
-      await runtime.flush()
-      cta = tabView.container.querySelector<HTMLButtonElement>('.bsim-notready-actions button')
-    }
-    expect(cta, 'the not-ready draft CTA renders in the right-sidebar Brief tab').toBeTruthy()
-    cta!.click()
-    await runtime.flush()
-    return { drafts, submitted }
-  }
-
-  it('BUG-712: not-ready draft CTA in the right-sidebar Brief tab hands the user back to the chat view', async () => {
-    const { runtime, sessionRef, activatedViews } = await mountWithRealHost({ locale: 'zh', bindRun: true })
-    const { drafts, submitted } = await clickNotReadyDraftCta(runtime, sessionRef)
-    expect(drafts.length, 'clicking the CTA writes exactly one composer draft').toBe(1)
-    expect(submitted, 'the CTA never auto-sends').toEqual([])
-    expect(activatedViews, 'the CTA activates the chat view through the host conversation service').toEqual(['chat'])
-  })
-
-  it('BUG-712 boundary: without the uiConversation service the CTA click degrades safely to draft-only', async () => {
-    const { runtime, sessionRef } = await mountWithRealHost({ locale: 'zh', bindRun: true, omitUiConversation: true })
-    const { drafts, submitted } = await clickNotReadyDraftCta(runtime, sessionRef)
-    expect(drafts.length, 'the draft is still written on a minimal host').toBe(1)
-    expect(submitted).toEqual([])
   })
 
   it('enforces real HTTP 400 fail-closed validation on write routes and surfaces fault state cleanly in SlotTestRuntime', async () => {
