@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-10
 severity: P2
 fix: cockpit-brief-cta-honest-ack
@@ -94,7 +94,7 @@ pnpm exec vitest run --config vitest.config.ts tests/contracts/dsh-slot-runtime.
 
 ## 修复关联
 
-- fix change: `cockpit-brief-cta-honest-ack`（本次）。
+- fix change: `cockpit-brief-cta-honest-ack`（本次）。系统路径：`packages/bizsim-pack/src/client/decision/brief-not-ready.tsx`（CTA 与确认）、`packages/bizsim-pack/src/client/contract/cockpit-hub.tsx`（`draftAck` 状态与判定）、`packages/bizsim-pack/src/client/decision/brief.tsx`（`openView`/`draftAck` 转发）、`tests/contracts/dsh-slot-runtime.vitest.ts`（永久回归）。
 - 回退提交：`cb6143a2` 把 pack 与测试恢复到 `d46a3d1b^` 的内容。
 - 相邻卡：BUG-713（`prove-red` 在 whole-client lane 跑不起，导致本卡无法走工具化变异）。
 - 独立评审：`reviewer-712b`（APPROVE WITH NITS），四条已修：`Brief` 未转发 `openView`、卡片与 frontmatter 自相矛盾、boundary 无测试、验收面层级标错。
