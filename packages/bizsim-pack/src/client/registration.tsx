@@ -124,6 +124,18 @@ export function apply(ctx: ClientPluginContext): void {
   const resumePendingInChat = (runPath: string | null, hitl: { type: string; question: string }): Promise<unknown> => (
     resumePendingCaseInChat(ctx, runPath, hitl, t)
   )
+  // BUG-712: `openView` is an owner prop of `conversation.view` only; the cockpit
+  // tab (`sidebar.right.pane.tab`) never receives it from the host. Derive the
+  // chat handoff from the optional `uiConversation` service (R-041: ctx.get, not
+  // top-level inject) so every tab surface shares one supply point.
+  const openConversationView = (sessionId: string | undefined, view: string): void => {
+    if (!sessionId || view !== 'chat') return
+    const uiConversation = (typeof ctx.get === 'function' ? ctx.get('uiConversation') : undefined) as
+      | { binding?: (id: string) => { activate?: (target: string) => void } | undefined }
+      | undefined
+    const binding = typeof uiConversation?.binding === 'function' ? uiConversation.binding(sessionId) : undefined
+    if (binding && typeof binding.activate === 'function') binding.activate(view)
+  }
 
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => (
     ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, (props: Partial<CockpitHubProps>) => (
@@ -136,6 +148,7 @@ export function apply(ctx: ClientPluginContext): void {
         openResource={openResource}
         onUseDefaultWorkspace={switchToDefaultWorkspace}
         onResumePendingCase={resumePendingInChat}
+        openView={(view: string) => { openConversationView(props.sessionId, view) }}
         BriefComponent={Brief}
         ProcessComponent={ProcessTab}
         SettingsComponent={SettingsTab}
