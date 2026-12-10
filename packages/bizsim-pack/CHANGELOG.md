@@ -6,7 +6,34 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.6.2 — 2026-12-10
+
+- **Evidence reads only DSH `v4` session logs, and child sessions come only from
+  `subagent/catalog`.** The pack drops legacy `v3` support: `SUPPORTED_GENERATIONS` is
+  `['v4']`, a v3-only session directory is reported unsupported and fails closed in
+  `bsim check --gate trace` and `bsim publish` ("this pack supports v4"), and the
+  workspace-bucket fallback that guessed child sessions from sibling directories is
+  gone from `session-log.ts` and `trajectory-diagnose.ts`. The pinned host migrates
+  older session logs itself; copy an old session before citing it as evidence.
+- **The right-sidebar Brief CTA promises only what it can perform.** The `not_ready`
+  card's action said it would take the question to the chat, but that pane never
+  receives the host's `openView`, so clicking only wrote a draft and nothing visibly
+  changed (BUG-712). It now fills the composer under a label that says so
+  (「把问题填进输入框」/ "Fill the question into the composer") and acknowledges the
+  click inside the panel that owns it (keyed by run id, rendered only where the host
+  supplies no `openView`); the full-width Decision view keeps the real jump. The
+  recorded dependency on DSH's file-view channel is unchanged. The first attempt
+  (`uiConversation.binding().activate()` as a stand-in for `openView`) was blocked in
+  review and reverted before landing.
+
 ## 0.6.1 — 2026-12-09
+
+- **Brief evidence links say why they cannot open.** The five Brief entries
+  (`完整决策简报 / 证据依据 / 情景测算 / 综合评估 / 专家评审录`) now show a refusal under
+  the button when the session pane is absent or the host is unreachable, instead of
+  doing nothing or leaving a bare `Failed to fetch`; a content-gate error is named as
+  such rather than reported as "部分文件读取失败" (BUG-711). This landed in the 0.6.1
+  tree before its tag and was missing from these notes.
 
 - **The Lead's reading surface is bounded, and the decision brief ships a schema instance.** A recorded
   run read the installed pack's own implementation ~59 times to learn what each gate enforces (BUG-710).
