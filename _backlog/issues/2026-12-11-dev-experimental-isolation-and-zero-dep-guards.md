@@ -67,3 +67,7 @@ type: Task
 - why_this_many: 发行包实验包零依赖门禁（`platform/distribution` + `platform/host-boundary` delta）与 `tools/dev/gui.sh` 开发态实验插件防串用修复及排障文档对齐共同守卫同一核心不变量（实验包严格仅限开发态按需挂载、零泄漏进发行包与普通 dev 会话），改动规模紧凑（零触碰发包运行态代码），单件变更即可完整评审、验证与归档。
 - not_split_because: 不按文件/目录机械拆分门禁与 dev 脚本（避免变更工厂），且两者共享同一独立复核边界（因触及 `checks/gates/` 整体走独立复核）。
 - landing_order: 1) dev-experimental-isolation-hardening
+
+## 落地关联
+
+- change: `dev-experimental-isolation-hardening` (proposed)
