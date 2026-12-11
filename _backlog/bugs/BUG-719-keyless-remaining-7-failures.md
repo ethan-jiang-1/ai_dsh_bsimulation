@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-11
 severity: P1
-fix: none
+fix: canary-test-prerequisites
 family: none
 ---
 
@@ -20,19 +20,23 @@ BUG-718（缓存不含 `native/system/packages/*/bin`，宿主起不来）修复
 
 ## 根因
 
-未定。已排除：
+**已定位。** 7 条分为三种原因：
 
-- ~~原生 addon 缺失~~（BUG-718 已修，该报错消失）。
-- ~~浅克隆~~（BUG-716 已修，`verify` 已能在 CI 上通过）。
-- ~~CI=true~~（本机实测对 `dsh-agent-loop-host.spec.ts` 无影响）。
-- ~~单个 suite 的覆盖率插桩~~（本机带 `--coverage` 跑同一 suite 11/11 通过）。
+1. **5 条：CI 上没有 `dsh` 二进制**（4 条 `setup refuses/rejects …` + 1 条 `a refused --create …`）。
+   报错统一是 `dsh not found; install DSH or pass --dsh <path> (or set DSH_BIN)`，而断言等的是
+   `inside the DSH home` / `Agent Teams` / `not a profile layer` / `without @deepseek-ai/dsh-web-app`——即用例
+   根本没走到被断言的行为。`keyless` 只做 `pnpm install` 与构建，PATH 上没有 `dsh`；本地机器有全局安装，所以本地绿。
+2. **1 条：`prove-red applies the reverse patch …`**。该用例在一次性 worktree 里提交，runner 没有 committer identity，
+   提交失败，反向补丁输出为空（`Input: ''`），断言 `/a guard bites/` 失败。
+3. **1 条：`the live tests/checks tree is subject-grouped and mapped`**。我新增的
+   `tests/checks/release/windows-canary-spawn.test.ts` 没登记进 `tests/checks/README.md` 地图——**本卡的自身回归**。
 
-待区分：
+**mechanism**：CI 的 job 与本地开发环境之间存在未声明的依赖（宿主二进制、git 身份），job 在「缺依赖」时
+仍然运行并让用例以错误的理由失败；而目录地图是手写清单，新增 suite 时必须同步。
 
-1. 覆盖率数字本身：CI 只覆盖 14.5% 的 pack 源文件，本地却曾达到门槛以上——差异可能在
-   `BSIM_COVERAGE_SCOPE=all` 下哪些 lane 真正加载了模块（7 个失败 suite 未加载会拉低，但 14% 远低于 7/284 的比例）。
-2. 7 个失败的共同点（是否为同一宿主启动路径或同一 fixture）。
-3. runner 环境（临时目录、HOME、并发）。
+**boundary**：`dom-smoke`/`whole-client`/`dsh-page` 不跑这些用例；本地环境两样都有。
+
+**falsifier**：给 `keyless` 装上 pinned `dsh` 与 committer identity、并补上地图行之后，这 7 条应转绿。
 
 ## 复现
 
@@ -55,12 +59,41 @@ BUG-718（缓存不含 `native/system/packages/*/bin`，宿主起不来）修复
 
 ## 修好判据
 
-待定（先取 7 个失败的名称与共同点，再决定）。
+- 永久回归: `tests/checks/release/canary-job-prerequisites.test.ts :: BUG-719: the verify job provisions the host binary and a committer identity`
+- boundary：`dom-smoke`/`whole-client`/`dsh-page` 不跑这些用例，不受影响；本地 `pnpm test` 保持全绿。
 
 ## 红绿证据
 
-待定。
+- 先红: 旧 job（无 `dsh`、无 git 身份）-> `BUG-719` 用例红（`keyless` must install the pinned host binary）
+- 后绿: 同一命令 -> 5 passed（含新增用例）
+- 变异: `pnpm backlog:prove-red BUG-719-keyless-remaining-7-failures`（反向补丁见下）
+
+```diff
+diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-canary.yml
+index 32561139..8288bcf0 100644
+--- b/.github/workflows/release-canary.yml
++++ a/.github/workflows/release-canary.yml
+@@ -43,17 +43,6 @@ jobs:
+         run: bash tools/dev/vendor-build.sh
+       - name: Install the root workspace last
+         run: pnpm install --frozen-lockfile
+-      # BUG-719: the CLI fixtures and `pack-install` need a real `dsh` on PATH; a
+-      # bare checkout only has `pnpm dsh`, so setup/create refusals reported
+-      # "dsh not found" instead of the behaviour under test.
+-      - name: Install the pinned DSH for the CLI fixtures
+-        run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
+-      # `prove-red` commits inside a throwaway worktree; a runner with no
+-      # committer identity fails there and the proof returns empty output.
+-      - name: Give the runner a git identity for worktree proofs
+-        run: |
+-          git config --global user.name "canary"
+-          git config --global user.email "canary@example.invalid"
+       - run: pnpm build:pack
+       - name: Fetch the pull-request base for the baseline ratchet
+         if: github.event_name == 'pull_request'
+```
 
 ## 修复关联
 
-待定。
+fix change `canary-test-prerequisites`；系统路径 `.github/workflows/release-canary.yml`（`keyless` 的 dsh 安装与
+git 身份）、`tests/checks/README.md`（地图行）与 `tests/checks/release/canary-job-prerequisites.test.ts`。
