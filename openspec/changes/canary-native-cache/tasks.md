@@ -14,7 +14,7 @@
 
 ## Delivery Record
 
-- 外部行为: 缓存命中时 vendored 宿主仍可启动；`keyless` 不再有 22 个连锁失败
+- 外部行为: 缓存命中时 vendored 宿主仍可启动；`keyless` 的失败从 22 降到 7（addon 报错消失）
 - 影响面: `.github/workflows/release-canary.yml`, `tests/checks/release/canary-job-prerequisites.test.ts`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
@@ -24,7 +24,7 @@
 - 实际跑了什么: `pnpm exec vitest run tests/checks/release/canary-job-prerequisites.test.ts`（旧配置 1 failed → 新配置 4 passed）; `pnpm test:census`
 - 证据坐标: 见上一条命令输出；远端 run 48710475079 attempt 2 的 keyless 日志
 - 先红检查: `AssertionError: each of the three vendored-build caches must carry packages/*/bin`
-- 未执行的检查: `pnpm verify`（完整）；修复后的 `keyless` 绿（需下一次 CI）
+- 未执行的检查: `pnpm verify`（完整）；`keyless` 的完全绿（剩余 7 条与覆盖率门槛见 BUG-719）
 
 ## Deviation Register
 

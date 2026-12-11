@@ -10,7 +10,7 @@
 ## 可观察断言
 
 - 入口: `release-canary` 的 `keyless` job。
-- 看到: `pnpm test:coverage` 越过（不再有 `Cannot find module …/system.node` 与 22 个失败）。
+- 看到: `keyless` 的 `Cannot find module …/system.node` 消失，失败数从 22 降到 7（run 48718939629）；剩余 7 条与覆盖率门槛由 BUG-719 承载，本 change 不声称 `keyless` 已绿。
 - 反例: 把缓存路径里的 `packages/*/bin` 去掉，`tests/checks/release/canary-job-prerequisites.test.ts` 的
   `BUG-718` 用例必须变红（已实测）。
 
@@ -36,7 +36,7 @@
 - Owner files: `.github/workflows/release-canary.yml`、`tests/checks/release/canary-job-prerequisites.test.ts`、
   `checks/test/suite-census.json`。
 - Compatibility: 只影响 CI 缓存内容与键；本地不受影响。
-- Acceptance: 守卫先红后绿；`keyless` 在远端 run 上越过 `test:coverage`。
+- Acceptance: 守卫先红后绿；远端 run 上 addon 报错消失、失败 22→7。
 
 ## Decomposition
 
