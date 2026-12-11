@@ -253,6 +253,10 @@
       "lane": "checks",
       "tests": 3
     },
+    "tests/checks/release/canary-job-prerequisites.test.ts": {
+      "lane": "checks",
+      "tests": 3
+    },
     "tests/checks/release/dist-cleanup.test.ts": {
       "lane": "checks",
       "tests": 2

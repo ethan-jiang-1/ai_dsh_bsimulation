@@ -18,7 +18,11 @@ jobs:
         with:
           node-version: 24
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
+      # BUG-715: the vendored workspace must be installed before the root workspace.
+      # The root install is what links the vendored packages at the root store, so
+      # keeping it last is what leaves the test tree with a single copy of React.
+      - name: Install the vendored DSH dependencies
+        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
       - name: Cache vendored DSH build artifacts
         id: vendor-build-cache
         uses: actions/cache@v4
@@ -32,7 +36,9 @@ jobs:
           key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
-        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh
+        run: bash tools/dev/vendor-build.sh
+      - name: Install the root workspace last
+        run: pnpm install --frozen-lockfile
       - run: pnpm build:pack
       - name: Fetch the pull-request base for the baseline ratchet
         if: github.event_name == 'pull_request'
@@ -59,7 +65,28 @@ jobs:
         with:
           node-version: 24
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
+      # BUG-714: the DOM smoke loads the vendored client packages through their
+      # `lib/` entries, which are local build outputs. Without this the job dies at
+      # module resolution before any assertion runs.
+      - name: Install the vendored DSH dependencies
+        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
+      - name: Cache vendored DSH build artifacts
+        id: vendor-build-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/dsh/vendor/*/lib
+            vendor/dsh/packages/*/*/lib
+            vendor/dsh/apps/*/lib
+            vendor/dsh/apps/web/dist
+            vendor/dsh/native/system/prebuilds
+          key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+      - name: Build vendored DSH artifacts
+        if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+        run: bash tools/dev/vendor-build.sh
+      # BUG-715: the root install stays last so the test tree has one React copy.
+      - name: Install the root workspace last
+        run: pnpm install --frozen-lockfile
       - run: pnpm build:pack
       - run: pnpm exec tsx probes/e2e/dom-replay.ts --out runtime/e2e/dom/replay.png
       - uses: actions/upload-artifact@v4
@@ -80,8 +107,10 @@ jobs:
         with:
           node-version: 24
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
+      # BUG-715: vendored install first, root install last — the root install links
+      # the vendored packages at the root store, leaving one React in the test tree.
+      - name: Install the vendored DSH dependencies
+        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
       - name: Cache vendored DSH build artifacts
         id: vendor-build-cache
         uses: actions/cache@v4
@@ -96,6 +125,8 @@ jobs:
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh
+      - name: Install the root workspace last
+        run: pnpm install --frozen-lockfile
       - run: pnpm test:client:whole
 
   dsh-page:

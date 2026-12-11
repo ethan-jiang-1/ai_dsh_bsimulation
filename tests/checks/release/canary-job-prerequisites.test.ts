@@ -1,0 +1,83 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { ROOT } from '../../helpers/run.ts'
+
+/**
+ * Durable guard for the two canary wiring defects fixed in `ci-canary-determinism`:
+ *
+ * - BUG-714: a job whose command loads vendored `lib/` entries must build them first.
+ * - BUG-715: the root workspace install must come last, because that install is what
+ *   links the vendored packages at the root store. Reverse the order and the test
+ *   tree carries a second React, where `use-sync-external-store`'s `require('react')`
+ *   lands on the other copy and hooks read a null dispatcher.
+ *
+ * The workflow is parsed with a line scan rather than a YAML dependency: the shape
+ * under test is "which `run:` lines a job declares, in order", and every step here
+ * is a plain `run:` on a single line.
+ */
+const WORKFLOW = path.join(ROOT, '.github/workflows/release-canary.yml')
+
+interface Step { readonly line: number; readonly run: string }
+
+function jobRuns(source: string): Map<string, Step[]> {
+  const jobs = new Map<string, Step[]>()
+  let current: Step[] | null = null
+  const lines = source.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ''
+    const job = /^ {2}([A-Za-z][A-Za-z0-9-]*):$/.exec(line)
+    if (job) {
+      current = []
+      jobs.set(job[1] as string, current)
+      continue
+    }
+    if (!current) continue
+    const inline = /^ {6}- run: (.+)$/.exec(line)
+    const keyed = /^ {8}run: (.+)$/.exec(line)
+    const command = inline?.[1] ?? keyed?.[1]
+    if (command) current.push({ line: i + 1, run: command.trim() })
+  }
+  return jobs
+}
+
+const source = fs.readFileSync(WORKFLOW, 'utf8')
+const jobs = jobRuns(source)
+
+const needsVendoredArtifacts: ReadonlyArray<{ job: string; command: RegExp }> = [
+  { job: 'keyless', command: /pnpm verify --strict-warnings/ },
+  { job: 'whole-client', command: /pnpm test:client:whole/ },
+  { job: 'dom-smoke', command: /dom-replay\.ts/ },
+]
+
+const indexOf = (steps: readonly Step[], pattern: RegExp): number =>
+  steps.findIndex(step => pattern.test(step.run))
+
+test('BUG-714: every canary job that needs vendored artifacts builds them before its command', () => {
+  for (const { job, command } of needsVendoredArtifacts) {
+    const steps = jobs.get(job)
+    assert.ok(steps, `the workflow has no \`${job}\` job`)
+    const commandAt = indexOf(steps, command)
+    assert.ok(commandAt >= 0, `\`${job}\` no longer runs its command (${command})`)
+    const installAt = indexOf(steps, /--dir vendor\/dsh install/)
+    assert.ok(installAt >= 0, `\`${job}\` must install the vendored DSH dependencies (BUG-714)`)
+    const buildAt = indexOf(steps, /tools\/dev\/vendor-build\.sh/)
+    assert.ok(buildAt >= 0, `\`${job}\` must build the vendored DSH artifacts (BUG-714)`)
+    assert.ok(installAt < commandAt, `\`${job}\` installs the vendored tree after its command`)
+    assert.ok(buildAt < commandAt, `\`${job}\` builds the vendored tree after its command`)
+  }
+})
+
+test('BUG-715: the canary installs the root workspace after the vendored tree', () => {
+  for (const { job } of needsVendoredArtifacts) {
+    const steps = jobs.get(job)
+    assert.ok(steps, `the workflow has no \`${job}\` job`)
+    const rootAt = indexOf(steps, /^pnpm install --frozen-lockfile$/)
+    const installAt = indexOf(steps, /--dir vendor\/dsh install/)
+    const buildAt = indexOf(steps, /tools\/dev\/vendor-build\.sh/)
+    assert.ok(rootAt >= 0, `\`${job}\` must install the root workspace`)
+    assert.ok(installAt < rootAt, `\`${job}\` must install the vendored tree before the root workspace (BUG-715)`)
+    assert.ok(buildAt < rootAt, `\`${job}\` must build the vendored tree before the root install (BUG-715)`)
+  }
+})
