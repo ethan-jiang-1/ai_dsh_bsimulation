@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-10
 type: Feature
+review: agent
+reviewed: 2026-12-11
+reviewer: agent
+review_note: AC1: tests/contracts/dsh-slot-runtime.vitest.ts（HITL 并存时不渲染 draft CTA，先红后绿实测）。AC2: tests/contracts/dsh-slot-runtime.vitest.ts（BUG-712 用例，点击只写草稿、不发送）。AC3: packages/bizsim-pack/src/client/contract/dictionaries-zh.ts（未改动，双语键对齐，5/5 通过）。AC4: tests/contracts/dsh-slot-runtime.vitest.ts（同一槽位回归覆盖 HITL 路径仍可见）
 ---
 
 # Issue: 右栏简报草稿 CTA 的出现时机（HITL 优先）
 
-上游：[BUG-712](../_archive/bugs/BUG-712-brief-cta-chat-handoff-noop.md) 修「按钮不跳转」（契约违反）。
+上游：[BUG-712](../bugs/BUG-712-brief-cta-chat-handoff-noop.md) 修「按钮不跳转」（契约违反）。
 本卡是产品决定。决定人：项目 Owner（用户授权，2026-12-10）。
 
 > **2026-12-11 更新**：原卡同时包含「文案」与「出现时机」两个子句。文案子句已由 BUG-712 的落修
@@ -81,4 +85,4 @@ B 的结论对本卡的影响：**CTA 不再承诺跳转**，所以原决定里�
 
 ## 落地关联
 
-- change: `cockpit-draft-cta-hitl-precedence` (proposed)
+- change: `cockpit-draft-cta-hitl-precedence` (archived 2026-12-11)

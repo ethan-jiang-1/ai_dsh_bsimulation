@@ -17,17 +17,18 @@ The client SHALL mount one unified, read-only, session-local right-sidebar tab (
 
 ### Requirement: Decision view and brief surface present evidence, countercase, and HITL cues
 
-The client SHALL register one session-local Decision view preferring
-`run.question` in its topbar, rendering friendly What-If KPI labels, localized
-audit counts, executive brief, countercase, gaps, and next step. Active
-`not_ready` runs SHALL render live progress; active pending HITL asks in `Brief`
-SHALL show a read-only return-to-chat cue; and `Process` SHALL omit duplicated
-`gaps` and `trigger` sections while localizing subagent roles.
+The client SHALL register one session-local Decision view preferring `run.question`
+in its topbar, with friendly What-If KPI labels, localized audit counts, executive
+brief, countercase, gaps, and next step. Active `not_ready` runs SHALL render live
+progress, and their draft CTA SHALL render only while no HITL ask is pending; a
+pending HITL ask SHALL take its place with a read-only return-to-chat cue.
+`Process` SHALL omit duplicated `gaps` and `trigger` sections while localizing
+subagent roles.
 
 #### Scenario: Brief surface preserves currency signs, explains human gaps, and highlights pending H1/H2
 
 - **WHEN** the Decision view or right-sidebar Brief renders a ready brief with currency `$` amounts, an unreadable brief, an active in-progress `not_ready` brief, or a pending H1/H2 ask
-- **THEN** currency `$` signs stay intact, unreadable briefs are named explicitly, active `not_ready` briefs render a live in-progress card with phase rail, business question summary, human gaps, draft CTA, and folded technical details, and pending H1/H2 asks highlight decision sections
+- **THEN** currency `$` signs stay intact, unreadable briefs are named explicitly, active `not_ready` briefs render a live in-progress card with phase rail, business question summary, human gaps, a draft CTA only while no HITL ask is pending, and folded technical details, and pending H1/H2 asks highlight decision sections
 
 #### Scenario: Commercial Decision Desk, deduplicated Process, and read-only HITL return cue
 
@@ -41,6 +42,11 @@ SHALL show a read-only return-to-chat cue; and `Process` SHALL omit duplicated
 - **THEN** the Brief names the block reason and drops the decision options, the
   legacy case carries a read-only notice and drops the decision options, and the
   waiting run says it waits for the answer instead of claiming progress
+
+#### Scenario: One next step while a HITL answer is pending
+
+- **WHEN** an active `not_ready` run in the right-sidebar `Brief` has a pending HITL ask and a writable composer
+- **THEN** the card renders the HITL answer path (options or the read-only return cue) and does not render the draft CTA, so the case offers exactly one next step
 
 ### Requirement: Client uses DSH native primitives, brand identity, and accessible responsive layout
 
