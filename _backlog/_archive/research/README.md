@@ -84,10 +84,11 @@
 | [2026-10-28-executive-ux/](2026-10-28-executive-ux/README.md) · 管理者 UX 方案 — 从工程控制台到决策台 | 不读工程日志的管理者，怎样看懂判断、风险、缺口与下一步？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 | [2026-10-28-executive-ux-live/](2026-10-28-executive-ux-live/README.md) · Executive UX — live checks | 管理者 UX 的五层表达在真实页面上是否兑现？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 
-## 设计与演进（13）
+## 设计与演进（14）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-11-dev-experimental-isolation-hardening/](2026-12-11-dev-experimental-isolation-hardening/README.md) · 开发态实验插件隔离与发布零依赖加固可借鉴性评估 | `ai_dsh_assitant` 的开发态实验插件隔离加固方案（动态实验包门禁、dev 实例账本防串用、排障手册对齐）对 BizSim 是否有必要借鉴？哪些应落、哪些不照搬？ | 1 份 | [2026-12-11-dev-experimental-isolation-and-zero-dep-guards](../issues/2026-12-11-dev-experimental-isolation-and-zero-dep-guards.md)（已结） | 2026-12-12 |
 | [2026-12-07-typescript-alignment-with-vendor-dsh/](2026-12-07-typescript-alignment-with-vendor-dsh/README.md) · 编程语言选型与 TypeScript 对齐 vendor/dsh 调研 | 在 JS/TS/MJS 多形态并存的生态下，DSH 插件仓各层应如何定语言规矩以对齐 `vendor/dsh` 的 TypeScript 工程体系，如何彻底理顺 TS 与 JS/MJS 互调、DSH 插件系统与运行时的耦合，以及 BizSim 应如何低风险增量落地？ | 4 份 | [2026-12-07-ts-01-foundation-and-gates](../issues/2026-12-07-ts-01-foundation-and-gates.md) → [ts-02](../issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md) → [ts-03](../issues/2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md) → [ts-04](../issues/2026-12-07-ts-04-scripts-and-vitest-convergence.md)（均已结） | 2026-12-09 |
 | [2026-12-09-gate-network-effectiveness-and-economics/](2026-12-09-gate-network-effectiveness-and-economics/README.md) · 门禁与回归资产的效力边界：对标 DSH《质量门禁 / 限制 / 绕过》 | 把 DSH 的门禁网络与 1,732 处抑制标记当镜子：我们的 31 门 + 回归资产处在哪一档，哪些纪律该抄、哪些结构抄了会亏、绕过缺口在哪、时间账对不对？ | 2 份 | [BUG-709](../bugs/BUG-709-baseline-guard-never-compares-against-base.md)、[lint-rule-set-fingerprint](../issues/2026-12-09-lint-rule-set-fingerprint.md)、[suppression-family-floor](../issues/2026-12-09-suppression-family-floor.md)、[gate-admission-red-proof](../issues/2026-12-09-gate-admission-red-proof.md)（均已修/已结） | 2026-12-09 |
 | [2026-12-07-agent-progressive-disclosure-and-modularity/](2026-12-07-agent-progressive-disclosure-and-modularity/README.md) · 双智能体渐进披露与模块化治理调研 | DSH 插件仓的长代码与长文档卡在哪个智能体/哪一层，如何合流 Matt skills、`vendor/dsh` 原生方法与本地门禁治理，并沉淀跨仓手册与 Skill？ | 4 份 | [2026-12-07-ts-02-client-tsx-and-domain-graph](../issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md)（P0 Client 项合流，已结） | 2026-12-09 |

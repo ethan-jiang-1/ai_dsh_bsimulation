@@ -13,7 +13,7 @@ review_note: 对照 ai_dsh_assitant 隔离加固方案与本仓源码/门禁/gui
 > 消费者：[2026-12-11-dev-experimental-isolation-and-zero-dep-guards.md](../../issues/2026-12-11-dev-experimental-isolation-and-zero-dep-guards.md)
 > 产出的卡：[2026-12-11-dev-experimental-isolation-and-zero-dep-guards.md](../../issues/2026-12-11-dev-experimental-isolation-and-zero-dep-guards.md)
 > 结论：有必要借鉴——实锤 5 条发行包实验包门禁盲区、`tools/dev/gui.sh` 反向/双向实例串用 Bug（含 `captureFetch: true` 明文抓包残留）与 2 处排障文档漂移；不照搬拆包 `debug.overlay.yml`、JSON 账本重写与 `notes/` 层，已立 issue 卡推进。
-> 归档：—
+> 归档：2026-12-12
 
 ## 材料
 

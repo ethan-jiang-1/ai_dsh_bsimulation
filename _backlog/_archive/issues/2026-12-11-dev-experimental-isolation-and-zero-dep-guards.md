@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-11
 type: Task
+review: agent
+reviewed: 2026-12-12
+reviewer: subagent:e9aedb71-5884-46b7-a4db-288fba71e40c
+review_note: AC1: checks/gates/lib.ts + framework.test.ts; AC2: checks/gates/pack.ts + framework.test.ts; AC3: checks/gates/host-boundary.ts + repo-gates.test.ts; AC4: tools/dev/gui.sh + gui-permission-mode.test.ts + fresh-start.test.ts; AC5: docs/engineering/dev-environment.md + tools/dev/README.md; verify --strict-warnings 31/31 PASS; pnpm test 285/285 (2683 cases) PASS
 ---
 
 # Issue: 开发态实验插件隔离防串用与发行包全量实验包零依赖门禁加固
@@ -70,4 +74,4 @@ type: Task
 
 ## 落地关联
 
-- change: `dev-experimental-isolation-hardening` (proposed)
+- change: `dev-experimental-isolation-hardening` (archived 2026-12-12)
