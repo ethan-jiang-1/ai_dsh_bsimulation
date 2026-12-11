@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.ts'
+import { firstFailure, matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.ts'
 import { redGreenEvidence } from '../../../tools/backlog/card.ts'
 import { vendorSourcePlugin, vendorTypesToSource } from '../../../checks/test/vendor-source.ts'
 import { ROOT, write } from '../../helpers/paths.ts'
@@ -212,6 +212,16 @@ test('vitestCounts parses ANSI-colored Vitest 4 Tests summary lines', () => {
   assert.deepEqual(vitestCounts(ansiOut), { passed: 1, failed: 0, skipped: 13 })
   const failAnsi = '      \x1b[2mTests \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m \x1b[2m|\x1b[22m \x1b[33m13 skipped\x1b[39m \x1b[2m(14)\x1b[22m'
   assert.deepEqual(vitestCounts(failAnsi), { passed: 0, failed: 1, skipped: 13 })
+})
+
+test('firstFailure reads a colored vitest failure line', () => {
+  // The keyless reporter wraps the marker: `\x1b[31m   \x1b[31m×\x1b[31m <title>`.
+  // Without the strip, trim() leaves the escape and the line-start check misses it.
+  const colored = ' \x1b[31m   \x1b[31m×\x1b[31m a guard bites\x1b[39m\x1b[33m 12ms\x1b[39m'
+  assert.match(firstFailure(colored), /a guard bites/)
+  assert.match(firstFailure(' × a guard bites'), /a guard bites/)
+  assert.match(firstFailure('not ok 1 - a guard bites'), /a guard bites/)
+  assert.equal(firstFailure('      \x1b[2mTests \x1b[22m \x1b[31m1 failed\x1b[39m'), '')
 })
 
 test('a symlinked vendor prefix maps a types import to the same source as the checkout', () => {

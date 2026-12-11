@@ -70,18 +70,20 @@ BUG-718（缓存不含 `native/system/packages/*/bin`，宿主起不来）修复
 
 ```diff
 diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-canary.yml
-index 32561139..8288bcf0 100644
 --- b/.github/workflows/release-canary.yml
 +++ a/.github/workflows/release-canary.yml
-@@ -43,17 +43,6 @@ jobs:
+@@ -43,20 +43,6 @@ jobs:
          run: bash tools/dev/vendor-build.sh
        - name: Install the root workspace last
          run: pnpm install --frozen-lockfile
--      # BUG-719: the CLI fixtures and `pack-install` need a real `dsh` on PATH; a
--      # bare checkout only has `pnpm dsh`, so setup/create refusals reported
--      # "dsh not found" instead of the behaviour under test.
+-      # BUG-719: fixtures resolve `dsh` through DSH_BIN. Install the pin off PATH.
+-      # `npm install -g` (run 48722964774) put a stock `dsh` on PATH and the same
+-      # job's eval replay then reported a missing `bash` tool.
 -      - name: Install the pinned DSH for the CLI fixtures
--        run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
+-        run: |
+-          npm install -g --prefix "$RUNNER_TEMP/dsh-host" @deepseek-ai/dsh@0.2.2-rc.5
+-          test -x "$RUNNER_TEMP/dsh-host/bin/dsh"
+-          echo "DSH_BIN=$RUNNER_TEMP/dsh-host/bin/dsh" >> "$GITHUB_ENV"
 -      # `prove-red` commits inside a throwaway worktree; a runner with no
 -      # committer identity fails there and the proof returns empty output.
 -      - name: Give the runner a git identity for worktree proofs

@@ -172,8 +172,12 @@ function patchPaths(patch: string): string[] {
   return [...paths]
 }
 
-function firstFailure(out: string): string {
-  return out.split('\n').find(line => /^(?:not ok\b|[✖×]\s)/.test(line.trim()))?.trim() ?? ''
+export function firstFailure(out: string): string {
+  // GitHub Actions colors the default reporter even when stdout is a pipe, so the
+  // failure marker arrives as `\x1b[31m×\x1b[31m`. Strip SGR before the line-start check;
+  // `vitestCounts` already does this for the summary line.
+  const clean = out.replace(ANSI_SGR_RE, '')
+  return clean.split('\n').find(line => /^(?:not ok\b|[✖×]\s)/.test(line.trim()))?.trim() ?? ''
 }
 
 export function proveRed(root: string, id: string, { keep = false }: { keep?: boolean } = {}): ProveRedResult {
