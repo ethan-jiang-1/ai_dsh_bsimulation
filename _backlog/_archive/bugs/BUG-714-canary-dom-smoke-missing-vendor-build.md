@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-11
 severity: P1
 fix: ci-canary-determinism
 family: none
+review: agent
+reviewed: 2026-12-11
+reviewer: subagent:ci-reviewer
+review_note: backlog:prove-red BUG-714-canary-dom-smoke-missing-vendor-build RED then GREEN; dom-smoke 在 run 48708918179 转 success
 ---
 
 # BUG-714: canary dom-smoke 未构建 vendored 包导致入口无法解析
