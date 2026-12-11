@@ -31,10 +31,12 @@ test("the case manual keeps the Lead's reads inside the case and the phase contr
   assert.match(rule, /not the pack'?s code/, "the manual must place the installed pack's code outside the reading surface")
 
   // 2. The phase contract says what the code is for and where a field contract is stated instead.
+  // The installed pack ships `lib/` and `scripts/`; `src/` is repository-only and
+  // must not appear in a shipped document (the packed-doc gate enforces that).
   const phases = read(PHASES)
   assert.match(phases, /pack'?s code is not a reading surface/i, 'reference/PHASES.md must state the boundary as a phase rule')
-  for (const dir of ['`lib/`', '`src/`', '`scripts/`']) {
-    assert.ok(phases.includes(dir), `reference/PHASES.md must name the pack code directory ${dir}`)
+  for (const dir of ['`lib/`', '`scripts/`']) {
+    assert.ok(phases.includes(dir), `reference/PHASES.md must name the installed pack code directory ${dir}`)
   }
   assert.match(phases, /gate's `check`\s+message names what it rejects/, 'the phase contract must point a rejected field at the gate message')
 
