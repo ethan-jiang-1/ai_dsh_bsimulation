@@ -61,7 +61,7 @@ Error: spawnSync <runner-temp>/bizsim-windows-7gik9/dsh.mjs EFTYPE
 ## 修好判据
 
 - 永久回归: `tests/checks/release/windows-canary-spawn.test.ts :: BUG-717: the Windows canary spawns the .mjs script through node, not as a program`
-- boundary：macOS 上的 `pnpm verify` 不受影响；`continue-on-error` 语义不变。
+- boundary：`continue-on-error` 语义不变；macOS 上完整 `pnpm verify` 本次**未跑**，不能声称不受影响（只跑了守卫与 `verify:fast`）。
 
 ## 红绿证据
 

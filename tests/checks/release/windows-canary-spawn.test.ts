@@ -16,15 +16,15 @@ const CANARY = path.join(ROOT, 'checks/release/windows-canary.ts')
 
 test('BUG-717: the Windows canary spawns the .mjs script through node, not as a program', () => {
   const source = fs.readFileSync(CANARY, 'utf8')
-  const directSpawns = [...source.matchAll(/execFileSync\(\s*dsh\s*,/g)]
-  assert.deepEqual(
-    directSpawns.map(match => match[0]),
-    [],
-    'the canary must not execute the generated .mjs directly (Windows reports EFTYPE)',
-  )
-  assert.match(
-    source,
-    /execFileSync\(\s*process\.execPath\s*,\s*\[\s*dsh\s*,/,
-    'the canary must spawn the generated .mjs through process.execPath',
-  )
+  // Broader than one identifier: every child-process launch in this file must name
+  // `process.execPath`, because a generated `.mjs` is data on Windows, not a program.
+  const launches = [...source.matchAll(/\b(?:execFileSync|spawnSync|execFile|spawn)\(\s*([^,\n]+)/g)]
+  assert.ok(launches.length > 0, 'the canary spawns nothing; this guard would be vacuous')
+  for (const [call, firstArg] of launches.map(match => [match[0], (match[1] ?? '').trim()])) {
+    assert.equal(
+      firstArg,
+      'process.execPath',
+      `the canary must spawn through process.execPath, not \`${firstArg}\` (${call})`,
+    )
+  }
 })
