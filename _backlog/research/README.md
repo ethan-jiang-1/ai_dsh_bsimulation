@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-11-dev-experimental-isolation-hardening/](2026-12-11-dev-experimental-isolation-hardening/README.md) | ai_dsh_assitant 的开发态实验插件隔离加固方案（动态实验包门禁、dev 实例账本防串用、排障手册对齐）对 BizSim 是否有必要借鉴？哪些应落、哪些不照搬？ | [2026-12-11-dev-experimental-isolation-and-zero-dep-guards](../issues/2026-12-11-dev-experimental-isolation-and-zero-dep-guards.md) | [dev-experimental-isolation-hardening.md](2026-12-11-dev-experimental-isolation-hardening/dev-experimental-isolation-hardening.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
