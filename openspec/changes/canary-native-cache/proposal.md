@@ -3,7 +3,7 @@
 ## Why
 
 `keyless` 在 CI 上稳定出现 22 个失败、覆盖率跌到 8.52%–14.55%，而同一 commit 本地 node 24 的
-`pnpm test` 是 264/2673 全绿。根因是 vendored 构建缓存：路径列表里没有
+`pnpm test` 是 284 files / 2673 cases 全绿。根因是 vendored 构建缓存：路径列表里没有
 `vendor/dsh/native/system/packages/*/bin`（被 gitignore 的构建产物），缓存命中时构建被跳过，
 `system.node` 从未落地，所有启动 vendored 宿主的用例连锁失败。
 

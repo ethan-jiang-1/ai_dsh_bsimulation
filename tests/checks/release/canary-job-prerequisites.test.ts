@@ -123,11 +123,15 @@ test('BUG-716: every canary job that runs verify checks out full history', () =>
 
 test('BUG-718: the vendored build cache carries the native addon binary', () => {
   // `vendor/dsh/native/system/packages/*/bin/` is gitignored build output. A cache
-  // hit skips the build, so that path must be in the cache or every host-spawning
-  // test dies on a missing `system.node` (22 failures, coverage collapse).
-  const lists = source.match(/^ {12}vendor\/dsh\/native\/system\/(?<path>.*)$/gm) ?? []
-  const cached = lists.filter(line => line.trim() === 'vendor/dsh/native/system/packages/*/bin')
-  assert.equal(cached.length, 3, 'each of the three vendored-build caches must carry packages/*/bin')
-  const keys = source.match(/key: vendor-build-v\d+-/g) ?? []
-  assert.equal(keys.length, 3, 'the cache key must carry a version so a widened path list is not served by a stale cache')
+  // hit skips the build, so that path must be inside the cache block or every
+  // host-spawning test dies on a missing `system.node` (22 failures, coverage collapse).
+  const commentsStripped = withoutComments(source)
+  const blocks = [...commentsStripped.matchAll(/uses: actions\/cache@v4(?<body>[\s\S]*?)(?=\n {6}- |\n {2}[a-z])/g)]
+    .map(match => match.groups?.body ?? '')
+  assert.equal(blocks.length, 3, 'expected three vendored-build caches')
+  for (const body of blocks) {
+    assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/bin/, 'each cache must carry the addon bin directory')
+    assert.match(body, /key: vendor-build-v2-/, 'each cache key must be the bumped version, so a stale v1 cache is not served')
+  }
+  assert.doesNotMatch(commentsStripped, /restore-keys/, 'a restore-keys fallback would defeat the key bump')
 })

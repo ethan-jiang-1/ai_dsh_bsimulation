@@ -32,7 +32,7 @@
 ## Risks / Trade-offs
 
 - 缓存体积增加（约一个 addon 二进制，几十 KB）。
-- 若上游把 addon 产物挪到别的目录，守卫需要同步更新（已写明于测试注释）。
+- 若上游把 addon 产物挪到别的目录，守卫需同步更新。
 
 ## Migration Plan
 
