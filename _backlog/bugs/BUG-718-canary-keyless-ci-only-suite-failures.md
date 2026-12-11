@@ -6,7 +6,7 @@ fix: canary-native-cache
 family: canary-executes-declared-gates
 ---
 
-# BUG-718: keyless 在 CI 上 22 个用例失败并拖垮覆盖率
+# BUG-718: keyless 缓存命中时缺少原生 addon（22 个 CI-only 失败的主因）
 
 ## 症状
 
@@ -21,6 +21,11 @@ family: canary-executes-declared-gates
 参照：<https://github.com/ethan-jiang-1/ai_dsh_bsimulation/actions/runs/48710475079>（keyless job）。
 
 失败清单（CI 日志，按耗时分两类）：
+
+修复后复跑（run 48718939629）：**22 failed → 7 failed**，`Cannot find module …/system.node` 消失。
+即其中 15 条由本卡的 addon 缺失造成；剩余 7 条与覆盖率崩塌另立 BUG-719。
+
+原清单（22 条）分两类：
 
 **A. 60 秒超时（宿主/回放类 e2e，共 12 条）**：
 `a different recorded tool-call lands a different world`、`breaking the replay mount goes red`、
