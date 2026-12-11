@@ -164,7 +164,7 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
           </div>
         )
         : null}
-      {canDraft
+      {canDraft && !pendingHitl
         ? (
           <div className="bsim-notready-actions">
             <DshButton

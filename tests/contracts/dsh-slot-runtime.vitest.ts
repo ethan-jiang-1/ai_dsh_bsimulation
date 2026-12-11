@@ -103,6 +103,8 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     createCase?: boolean
     failCases?: boolean
     bindRun?: boolean
+    blockedRun?: boolean
+    runPhase?: string
   }) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-slot-rt-'))
     const home = path.join(tmp, 'home')
@@ -112,6 +114,33 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     fs.mkdirSync(ws, { recursive: true })
     if (options?.createCase !== false) {
       initRun({ runDir, bpPath: BP, runType: 'quick_review' })
+    }
+    if (options?.runPhase) {
+      // A run past `intake` has no automatic frame_run ask, so the not-ready card's
+      // own next step ("what is missing") is the only thing on offer.
+      const file = path.join(runDir, 'state.json')
+      const state = JSON.parse(fs.readFileSync(file, 'utf8')) as { phase?: string }
+      state.phase = options.runPhase
+      fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+    }
+    if (options?.blockedRun) {
+      // A terminal block is a pending HITL ask: the single writer recorded it, so the
+      // card must offer that answer and nothing competing beside it.
+      const file = path.join(runDir, 'state.json')
+      const state = JSON.parse(fs.readFileSync(file, 'utf8')) as { status?: string }
+      state.status = 'blocked'
+      fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+      fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true })
+      fs.writeFileSync(
+        path.join(runDir, 'decisions/DECISIONS.md'),
+        [
+          '| decision_id | type | node | option | candidate_id | owner | status | note |',
+          '|---|---|---|---|---|---|---|---|',
+          '| DEC-003 | block_disposition | validated | block | none | user | confirmed | human chose block |',
+          '',
+        ].join('\n'),
+        'utf8',
+      )
     }
 
     const inMem = createInMemoryHostFetch({
@@ -236,7 +265,7 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
   })
 
   it('BUG-712: the not-ready draft CTA writes the draft and shows an inline confirmation instead of promising a view jump', async () => {
-    const { runtime, sessionRef } = await mountWithRealHost({ locale: 'zh', bindRun: true })
+    const { runtime, sessionRef } = await mountWithRealHost({ locale: 'zh', bindRun: true, runPhase: 'simulated' })
     const drafts: string[] = []
     const submitted: string[] = []
     const tabView = runtime.renderSlot('sidebar.right.pane.tab' as never, {
@@ -273,6 +302,30 @@ describe('SlotTestRuntime + real in-memory registerCockpitRoutes integration', (
     await runtime.flush()
     expect(drafts.length, 'a repeat click writes the draft again and stays harmless').toBe(2)
     expect(submitted, 'a repeat click still never sends').toEqual([])
+  })
+
+  it('the not-ready card offers one next step: a pending HITL takes the draft CTA\'s place', async () => {
+    const { runtime, sessionRef } = await mountWithRealHost({ locale: 'zh', bindRun: true, blockedRun: true })
+    const drafts: string[] = []
+    const tabView = runtime.renderSlot('sidebar.right.pane.tab' as never, {
+      inputActions: {
+        setDraft: (text: string) => { drafts.push(text) },
+        submit: () => {},
+      },
+    }, { session: sessionRef, entryKey: COCKPIT_TAB_ID })
+
+    for (let i = 0; i < 20; i += 1) {
+      await flushUi(25)
+      await runtime.flush()
+    }
+
+    const draftLabel = ZH['brief.askInChat'] ?? '\u0000'
+    const cta = [...tabView.container.querySelectorAll('button')]
+      .find(button => (button.textContent ?? '').includes(draftLabel)) ?? null
+    expect(cta, 'a pending HITL must not compete with the draft CTA').toBeNull()
+    expect(tabView.container.textContent, 'the HITL path stays visible')
+      .toContain(ZH['hitl.blocked'] ?? '\u0000')
+    expect(drafts, 'nothing is drafted on the human\'s behalf').toEqual([])
   })
 
   it('enforces real HTTP 400 fail-closed validation on write routes and surfaces fault state cleanly in SlotTestRuntime', async () => {

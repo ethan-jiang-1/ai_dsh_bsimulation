@@ -78,3 +78,7 @@ B 的结论对本卡的影响：**CTA 不再承诺跳转**，所以原决定里�
 
 `pnpm openspec:new cockpit-draft-cta-hitl-precedence --issue 2026-12-10-cockpit-draft-cta-copy-and-context`
 （写 MODIFIED requirement，不是 `--no-spec`）。
+
+## 落地关联
+
+- change: `cockpit-draft-cta-hitl-precedence` (proposed)
