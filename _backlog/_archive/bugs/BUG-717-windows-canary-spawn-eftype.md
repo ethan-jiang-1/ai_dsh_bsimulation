@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-11
 severity: P2
 fix: windows-canary-spawn
 family: none
+review: agent
+reviewed: 2026-12-11
+reviewer: subagent:win-reviewer
+review_note: backlog:prove-red BUG-717 RED then GREEN; 守卫在旧 spawn 上变红、修复后绿；独立评审 subagent:win-reviewer PASS（加强守卫与边界措辞已修）
 ---
 
 # BUG-717: Windows canary 无法 spawn 生成的 dsh.mjs
