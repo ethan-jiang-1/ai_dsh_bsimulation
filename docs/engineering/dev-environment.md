@@ -159,10 +159,7 @@ is passed. A cold start picks the first free port from 3132, waits for the
 URL, and runs `dsh --profile bizsim --port <n> --no-open` (built CLI when
 present) with `BSIM_WORKSPACE` set (defaulting to the gitignored
 `runtime/default-bsim-workspace` so dev runs do not pollute the repository root
-or host `~/Documents`; pass `--workspace <dir>` to override). The install step
-runs only when the profile or its link is missing. `--overlays` adds the two
-dev-only overlays; a launch with them is not product evidence (P6). `--json`
-prints one object, including `mode` (`built`, `source`, or `external`).
+or host `~/Documents`; pass `--workspace <dir>` to override). The install step runs only when the profile or its link is missing. `--overlays` adds the two dev-only overlays and `--inspector` mounts DSH's experimental `inspector-profile` (which enables plaintext `captureFetch: true` request-header capture); neither is product evidence (P6), and `gui.sh` refuses to reuse a recorded server across `--inspector`, `--overlays`, or explicit `--permission-mode` / `--dsh-bin` switches so plain runs never inherit dev overlays or plaintext capture. `--json` prints one object, including `mode` (`built`, `source`, or `external`) and optional `inspector` / `overlays` booleans.
 
 `bash tools/dev/gui.sh <args>` is the same script without the pnpm wrapper; scripted
 agents use it (about 0.1s on reuse vs about 0.5s through pnpm, and pnpm's first
@@ -322,8 +319,8 @@ probe for cross-subagent smells and projection checks:
 
 | Symptom | Step 1 — DSH native tool | Step 2 — BizSim tool |
 |---|---|---|
-| Single turn slow, tool error, TTFT/args inspection | Open the Web session's **Trajectory** tab (`ui-trajectory`) for the turn/step timeline and record inspector — the composed BizSim profile hides it by default, so engineers re-enable it with a `- id: ui-trajectory` + `disabled: false` row in the profile patch | In dev, launch `bash tools/dev/gui.sh --inspector` to opt-in mount DSH's `inspector-profile` (`inspector` + `session-inspector` + `client-ui-stats`) via `--patch` without touching the shipped pack, then run `pnpm probe:inspector` to export a sanitized JSON snapshot of Cordis fibers, slots, and services |
-| Hand off a broken run for offline forensics | Type **`/export`** in the Web chat to download `dsh-session-<id>.zip` (Lead + all descendants + attachments) | Run `pnpm probe:trajectory -- --zip <export.zip> [--json]` (no `$DSH_HOME` needed) |
+| Single turn slow, tool error, TTFT/args inspection | Open the Web session's **Trajectory** tab (`ui-trajectory`) for the turn/step timeline and record inspector — the composed BizSim profile hides it by default, so engineers re-enable it with a `- id: ui-trajectory` + `disabled: false` row in the profile patch | In dev, launch `bash tools/dev/gui.sh --inspector` to opt-in mount DSH's `inspector-profile` (`inspector` + `session-inspector` + `client-ui-stats`) via `--patch` without touching the shipped pack (note: enables plaintext `captureFetch: true`, so plain `gui.sh` replaces it instead of reusing), then run `pnpm probe:inspector` to export a sanitized JSON snapshot of Cordis fibers, slots, and services |
+| Hand off a broken run for offline forensics | The composed BizSim profile disables `session-log-download` by default; engineers re-enable `- id: session-log-download` + `disabled: false` in the profile patch to use **`/export`** in Web chat (`dsh-session-<id>.zip` with Lead + descendants + attachments) | Run `pnpm probe:trajectory -- --zip <export.zip> [--json]` (no `$DSH_HOME` needed), or run `DSH_HOME="$PWD/runtime/harness-home" pnpm probe:trajectory -- --run <runDir>` directly without `/export` |
 | Suspected role-boundary edit, `sleep` polling, gate thrashing, or Cockpit panel drift | Inspect `bsim trace <run>` and native `sessionStats` | Run `DSH_HOME="$PWD/runtime/harness-home" pnpm probe:trajectory -- --run <runDir>` to check the full subagent tree, smells, `logs/checks.md`, and raw ↔ summary ↔ Cockpit consistency |
 | Web boot or plugin-load failure | Read DSH's `$DSH_HOME/logs/startup-*.log` | Run `bsim doctor` to verify profile, pack, and workspace setup |
 | Suspected `/bizsim/*` 4xx/5xx refusal, egress denial, or runtime smell | Check DSH DevTools / Network (`inspector-profile`) and Cordis `ctx.logger.buffer` | Inspect `$DSH_HOME/logs/bizsim-host.jsonl` (redacted rotating JSONL written via `ctx.logger.exporter()`; auto-sliced by `probe:trajectory`) |

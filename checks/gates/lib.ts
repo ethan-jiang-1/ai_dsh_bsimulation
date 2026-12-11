@@ -334,3 +334,81 @@ export function splitLedgerRow(line: string): string[] {
   cells.push(current.trim())
   return cells
 }
+
+/** Result of dynamically scanning `vendor/dsh/packages/experimental`. */
+export interface ExperimentalPackageCorpus {
+  packages: string[]
+  errors: string[]
+  source: string
+}
+
+/** Normalize a bare or subpath package specifier to its root npm package name. */
+export function toRootPackageName(spec: string): string {
+  const trimmed = spec.trim()
+  const parts = trimmed.split('/')
+  if (trimmed.startsWith('@') && parts.length >= 2) return `${parts[0] ?? ''}/${parts[1] ?? ''}`
+  return parts[0] ?? trimmed
+}
+
+function isDir(target: string): boolean {
+  try {
+    return fs.statSync(target).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function resolveExperimentalRoot(root: string, explicitRoot?: string): { dir: string | null; error: string | null } {
+  if (explicitRoot !== undefined) {
+    return isDir(explicitRoot)
+      ? { dir: explicitRoot, error: null }
+      : { dir: null, error: `missing experimental packages directory: ${explicitRoot}` }
+  }
+  const localVendor = path.join(root, 'vendor/dsh')
+  const localExp = path.join(localVendor, 'packages/experimental')
+  if (isDir(localExp)) return { dir: localExp, error: null }
+  if (exists(localVendor) || path.resolve(root) === repoRoot()) {
+    return {
+      dir: null,
+      error: 'missing vendor/dsh/packages/experimental (run git submodule update --init --recursive)',
+    }
+  }
+  // Minimal synthetic test fixtures omit vendor/dsh/; fall back to the live repository submodule.
+  const fallback = path.join(repoRoot(), 'vendor/dsh/packages/experimental')
+  return isDir(fallback)
+    ? { dir: fallback, error: null }
+    : { dir: null, error: 'missing vendor/dsh/packages/experimental (run git submodule update --init --recursive)' }
+}
+
+/**
+ * Dynamically collect every package name declared under `vendor/dsh/packages/experimental`.
+ * Fails closed when the directory is absent or yields zero packages.
+ */
+export function collectVendorExperimentalPackages(
+  root: string,
+  options: { experimentalRoot?: string } = {},
+): ExperimentalPackageCorpus {
+  const { dir, error } = resolveExperimentalRoot(root, options.experimentalRoot)
+  if (!dir) return { packages: [], errors: [error ?? 'missing vendor/dsh/packages/experimental'], source: '' }
+  const errors: string[] = []
+  const names = new Set<string>()
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+    const pkgPath = path.join(dir, entry.name, 'package.json')
+    if (!exists(pkgPath)) continue
+    try {
+      const parsed: unknown = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+      const name = parsed && typeof parsed === 'object' && 'name' in parsed
+        ? (parsed as { name?: unknown }).name
+        : undefined
+      if (typeof name === 'string' && name.trim() !== '') names.add(name.trim())
+    } catch (err) {
+      errors.push(`invalid JSON in ${path.relative(root, pkgPath)}: ${errorMessage(err)}`)
+    }
+  }
+  const packages = [...names].sort()
+  if (packages.length === 0) {
+    errors.push(`vendor/dsh/packages/experimental yielded 0 packages (empty experimental corpus at ${dir})`)
+  }
+  return { packages, errors, source: dir }
+}

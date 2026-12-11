@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { errorMessage, errorStderrOrMessage, exists } from './lib.ts'
+import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, toRootPackageName } from './lib.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BUILD_CLIENT_SCRIPT = path.join(REPO_ROOT, 'tools/build/client.ts')
@@ -74,17 +74,94 @@ function readJsonObject(
   }
 }
 
+const DEP_SECTIONS = ['dependencies', 'optionalDependencies', 'devDependencies', 'peerDependencies'] as const
+const RETIRED_AGENT_TEAM_RE = /^@deepseek-ai\/dsh-experimental-.*agent-team/
+const BLOCK_SCALAR_HEADER_RE = /:\s*[|>](?:[+-]\d*|\d+[+-]?)?\s*(?:#.*)?$/
+const PATCH_NAME_RE = /(?:^|[\s,{])['"]?name['"]?\s*:\s*['"]?(@deepseek-ai\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*)['"]?/g
+
+function stripUnquotedComment(line: string): string {
+  let quote: '"' | "'" | null = null
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+    if (quote) {
+      if (ch === quote && line[i - 1] !== '\\') quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (ch === '#' && (i === 0 || /\s/.test(line[i - 1] ?? ''))) {
+      return line.slice(0, i)
+    }
+  }
+  return line
+}
+
+function collectPatchHostPackages(patchText: string): string[] {
+  const found: string[] = []
+  let blockScalarIndent: number | null = null
+  for (const rawLine of patchText.split('\n')) {
+    const trimmed = rawLine.trim()
+    const indent = rawLine.length - rawLine.trimStart().length
+    if (blockScalarIndent !== null) {
+      if (trimmed === '' || indent > blockScalarIndent) continue
+      blockScalarIndent = null
+    }
+    if (trimmed === '' || trimmed.startsWith('#')) continue
+    if (BLOCK_SCALAR_HEADER_RE.test(rawLine)) {
+      blockScalarIndent = indent
+      continue
+    }
+    const clean = stripUnquotedComment(rawLine)
+    for (const match of clean.matchAll(PATCH_NAME_RE)) {
+      if (match[1]) found.push(toRootPackageName(match[1]))
+    }
+  }
+  return found
+}
+
+function checkManifestDependenciesForForbidden(
+  manifest: Record<string, unknown>,
+  label: 'pack' | 'root',
+  experimentalSet: ReadonlySet<string>,
+  errors: string[],
+): void {
+  for (const sectionName of DEP_SECTIONS) {
+    const sec = isPlainObject(manifest[sectionName]) ? manifest[sectionName] : {}
+    for (const pkg of Object.keys(sec).sort()) {
+      if (RETIRED_AGENT_TEAM_RE.test(pkg)) {
+        errors.push(`${label} ${sectionName} retains retired ${pkg}`)
+      }
+      if (experimentalSet.has(toRootPackageName(pkg))) {
+        errors.push(`${label} ${sectionName} forbids experimental package ${pkg}`)
+      }
+    }
+  }
+}
+
+function checkExperimentalList(
+  specs: readonly string[],
+  fieldLabel: string,
+  experimentalSet: ReadonlySet<string>,
+  errors: string[],
+): void {
+  for (const pkg of specs) {
+    if (experimentalSet.has(pkg)) {
+      errors.push(`${fieldLabel} forbids experimental package ${pkg}`)
+    }
+  }
+}
+
 export function checkPack(root: string): { ok: boolean; errors: string[] } {
   const errors: string[] = []
+  const experimental = collectVendorExperimentalPackages(root)
+  errors.push(...experimental.errors)
+  const experimentalSet = new Set(experimental.packages)
   const pack = path.join(root, 'packages/bizsim-pack')
   const manifestPath = path.join(pack, 'package.json')
   const manifest = readJsonObject(manifestPath, 'packages/bizsim-pack/package.json', errors)
   if (!manifest) return { ok: false, errors }
 
-  const toRootPkg = (spec: string): string => {
-    const parts = spec.split('/')
-    return spec.startsWith('@') && parts.length >= 2 ? `${parts[0] ?? ''}/${parts[1] ?? ''}` : spec
-  }
+  const toRootPkg = toRootPackageName
 
   const dshField = isPlainObject(manifest.dsh) ? manifest.dsh : undefined
   const bundleField = dshField && isPlainObject(dshField.bundle) ? dshField.bundle : undefined
@@ -103,11 +180,14 @@ export function checkPack(root: string): { ok: boolean; errors: string[] } {
       errors.push(`bundle patch missing: ${rel}`)
       continue
     }
-    for (const line of fs.readFileSync(patchPath, 'utf8').split('\n')) {
-      if (/^\s*#/.test(line)) continue
-      const match = /\bname:\s*['"]?(@deepseek-ai\/[a-z0-9-]+(?:\/[a-z0-9-]+)*)['"]?/.exec(line)
-      if (!match?.[1]) continue
-      mountedHostPkgs.add(toRootPkg(match[1]))
+    for (const pkg of collectPatchHostPackages(fs.readFileSync(patchPath, 'utf8'))) {
+      mountedHostPkgs.add(pkg)
+      if (RETIRED_AGENT_TEAM_RE.test(pkg)) {
+        errors.push(`bundle patch ${rel} retains retired ${pkg}`)
+      }
+      if (experimentalSet.has(pkg)) {
+        errors.push(`bundle patch ${rel} mounts forbidden experimental package ${pkg}`)
+      }
     }
   }
 
@@ -177,14 +257,7 @@ export function checkPack(root: string): { ok: boolean; errors: string[] } {
     if (typeof meta?.description !== 'string' || meta.description.trim() === '') errors.push(`locale/${locale}.json meta.description missing`)
   }
 
-  for (const sectionName of ['dependencies', 'devDependencies', 'peerDependencies'] as const) {
-    const sec = isPlainObject(manifest[sectionName]) ? manifest[sectionName] : {}
-    for (const pkg of Object.keys(sec).sort()) {
-      if (/^@deepseek-ai\/dsh-experimental-.*agent-team/.test(pkg)) {
-        errors.push(`pack ${sectionName} retains retired ${pkg}`)
-      }
-    }
-  }
+  checkManifestDependenciesForForbidden(manifest, 'pack', experimentalSet, errors)
 
   if (!isPlainObject(manifest.peerDependencies)) {
     errors.push('peerDependencies must be an object')
@@ -217,6 +290,7 @@ export function checkPack(root: string): { ok: boolean; errors: string[] } {
     errors.push('dsh.client.inject must be a non-empty array of non-empty strings')
   }
   const clientInject = validInject ? rawInject.map(toRootPkg) : []
+  checkExperimentalList(clientInject, 'dsh.client.inject', experimentalSet, errors)
 
   const rawExternal = clientField?.external
   let clientExternal: string[] = []
@@ -238,6 +312,7 @@ export function checkPack(root: string): { ok: boolean; errors: string[] } {
         }
       }
       clientExternal = rawExternal.map(toRootPkg)
+      checkExperimentalList(clientExternal, 'dsh.client.external', experimentalSet, errors)
     }
   }
 
@@ -293,14 +368,7 @@ export function checkPack(root: string): { ok: boolean; errors: string[] } {
       errors.push('root package.json devDependencies must be an object')
     }
     const rootDevDeps = isPlainObject(rootPkg.devDependencies) ? rootPkg.devDependencies : {}
-    for (const sectionName of ['dependencies', 'devDependencies', 'peerDependencies'] as const) {
-      const sec = isPlainObject(rootPkg[sectionName]) ? rootPkg[sectionName] : {}
-      for (const pkg of Object.keys(sec).sort()) {
-        if (/^@deepseek-ai\/dsh-experimental-.*agent-team/.test(pkg)) {
-          errors.push(`root ${sectionName} retains retired ${pkg}`)
-        }
-      }
-    }
+    checkManifestDependenciesForForbidden(rootPkg, 'root', experimentalSet, errors)
     const mirrored = new Set([
       ...Object.keys(peers),
       ...clientInject,

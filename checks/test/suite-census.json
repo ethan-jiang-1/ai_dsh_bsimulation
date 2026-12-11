@@ -51,11 +51,11 @@
     },
     "tests/checks/dev/fresh-start.test.ts": {
       "lane": "checks",
-      "tests": 18
+      "tests": 19
     },
     "tests/checks/dev/gui-permission-mode.test.ts": {
       "lane": "checks",
-      "tests": 12
+      "tests": 13
     },
     "tests/checks/dev/run-silent.test.ts": {
       "lane": "checks",
@@ -131,7 +131,7 @@
     },
     "tests/checks/gates/framework.test.ts": {
       "lane": "checks",
-      "tests": 13
+      "tests": 15
     },
     "tests/checks/gates/gate-red-proofs.test.ts": {
       "lane": "checks",
@@ -167,7 +167,7 @@
     },
     "tests/checks/gates/repo-gates.test.ts": {
       "lane": "checks",
-      "tests": 59
+      "tests": 60
     },
     "tests/checks/gates/research-shape.test.ts": {
       "lane": "checks",

@@ -204,3 +204,22 @@ test('status --json reports inspector=true only when recorded with GUI_INSPECTOR
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('status --json reports overlays=true only when GUI_OVERLAYS=1 and keeps legacy state compatible', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-gui-ovl-'))
+  try {
+    const withOverlays = writeState(dir, { GUI_OVERLAYS: '1' })
+    const out = gui(['status', '--json'], { BSIM_GUI_STATE: withOverlays, BSIM_GUI_PROBE_DIR: dir })
+    const payload = JSON.parse(out.stdout.trim().split('\n').at(-1) ?? '{}') as { overlays?: boolean; inspector?: boolean }
+    assert.equal(payload.overlays, true)
+    assert.equal('inspector' in payload, false)
+
+    const legacy = writeState(dir)
+    const legacyOut = gui(['status', '--inspector', '--overlays', '--json'], { BSIM_GUI_STATE: legacy, BSIM_GUI_PROBE_DIR: dir })
+    const legacyPayload = JSON.parse(legacyOut.stdout.trim().split('\n').at(-1) ?? '{}') as { overlays?: boolean; inspector?: boolean }
+    assert.equal('overlays' in legacyPayload, false, 'status must not leak CLI --overlays onto legacy state')
+    assert.equal('inspector' in legacyPayload, false, 'status must not leak CLI --inspector onto legacy state')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

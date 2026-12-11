@@ -87,6 +87,11 @@ if (args.includes('--port')) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('bad port');
   const server = http.createServer((req, res) => {
     const url = String(req.url || '/').split('?')[0];
+    if (url === '/__args') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(args));
+      return;
+    }
     if (url === '/bizsim/workspace') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ workspace: process.env.BSIM_FAKE_REPORTED_WS || process.env.BSIM_WORKSPACE || process.cwd() }));
@@ -725,6 +730,121 @@ test('test runners fail fast with exact vendor-build recovery when vendored DSH 
     assert.match(runner.stderr, /bash tools\/dev\/vendor-build\.sh/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('gui launcher enforces symmetric reuse isolation for --inspector, --overlays, and explicit --permission-mode', async (ctx) => {
+  if (process.platform === 'win32' || !has('bash') || !has('curl')) {
+    ctx.skip('needs bash and curl')
+    return
+  }
+  const { temp, fake } = freshRoot()
+  const pack = path.join(temp, 'packages/bizsim-pack')
+  const ws = path.join(temp, 'project')
+  const stateFile = path.join(temp, 'runtime/sym.state')
+  const fakeInspPatch = path.join(temp, 'runtime/fake-inspector.patch.yml')
+  fs.mkdirSync(path.join(temp, 'runtime'), { recursive: true })
+  fs.writeFileSync(fakeInspPatch, '- insert: []\n')
+  const port = await freePort()
+  const env = {
+    ...process.env,
+    BSIM_TEST_PACK: pack,
+    BSIM_GUI_STATE: stateFile,
+    BSIM_INSPECTOR_PATCH: fakeInspPatch,
+  }
+  interface GuiOut { status: string; pid: number; port: number; url: string; inspector?: boolean; overlays?: boolean; permission: string }
+  const runGui = (extra: string[]): GuiOut => {
+    const res = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', ws, '--port', String(port), '--json', ...extra,
+    ], { cwd: temp, env })
+    assert.equal(res.status, 0, res.stderr || res.stdout)
+    return JSON.parse(res.stdout.trim().split('\n').at(-1) ?? '{}') as GuiOut
+  }
+  const fetchArgs = async (url: string): Promise<string[]> => {
+    const base = url.split('?')[0] ?? url
+    const res = await fetch(`${base}__args`)
+    return await res.json() as string[]
+  }
+  const isDead = (pid: number): boolean => {
+    try { process.kill(pid, 0); return false } catch { return true }
+  }
+  try {
+    // A: Start with --inspector
+    const hostA = runGui(['--inspector'])
+    assert.equal(hostA.status, 'started')
+    assert.equal(hostA.inspector, true)
+    assert.ok((await fetchArgs(hostA.url)).includes(fakeInspPatch))
+
+    // B: Plain start MUST NOT reuse --inspector host (reverse isolation)
+    const hostB = runGui([])
+    assert.equal(hostB.status, 'started', 'plain start must replace --inspector instance instead of reusing it')
+    assert.notEqual(hostB.pid, hostA.pid)
+    assert.equal(hostB.inspector, undefined)
+    assert.equal(isDead(hostA.pid), true, `prior --inspector pid ${hostA.pid} must be stopped`)
+    assert.equal((await fetchArgs(hostB.url)).includes(fakeInspPatch), false)
+
+    // C: Second plain start MUST hit hot reuse (no regression to fast path)
+    const hostC = runGui([])
+    assert.equal(hostC.status, 'reused')
+    assert.equal(hostC.pid, hostB.pid)
+
+    // D: Plain -> --overlays MUST replace; --overlays -> plain MUST replace
+    const hostD = runGui(['--overlays'])
+    assert.equal(hostD.status, 'started', '--overlays must replace plain instance')
+    assert.notEqual(hostD.pid, hostB.pid)
+    assert.equal(hostD.overlays, true)
+    assert.ok((await fetchArgs(hostD.url)).includes('tools/dev/overlays/dev-fullaccess.yml'))
+
+    const hostE = runGui([])
+    assert.equal(hostE.status, 'started', 'plain start must replace --overlays instance')
+    assert.notEqual(hostE.pid, hostD.pid)
+    assert.equal(hostE.overlays, undefined)
+    assert.equal((await fetchArgs(hostE.url)).includes('tools/dev/overlays/dev-fullaccess.yml'), false)
+
+    // E: Explicit --permission-mode mismatch MUST replace, while plain call without flag keeps reusing recorded permission
+    const hostF = runGui(['--permission-mode', 'danger-full-access'])
+    assert.equal(hostF.status, 'started')
+    assert.equal(hostF.permission, 'danger-full-access')
+    const hostFReuse = runGui([])
+    assert.equal(hostFReuse.status, 'reused', 'plain start without explicit --permission-mode keeps reusing healthy host')
+    assert.equal(hostFReuse.pid, hostF.pid)
+    const hostG = runGui(['--permission-mode', 'workspace-write'])
+    assert.equal(hostG.status, 'started', 'explicit --permission-mode mismatch must replace host')
+    assert.notEqual(hostG.pid, hostF.pid)
+    assert.equal(hostG.permission, 'workspace-write')
+
+    // F: Legacy state file lacking GUI_INSPECTOR / GUI_OVERLAYS / GUI_DSH_BIN keeps reusing cleanly on plain start
+    const legacyState = fs.readFileSync(stateFile, 'utf8')
+      .split('\n')
+      .filter(line => !line.startsWith('GUI_INSPECTOR=') && !line.startsWith('GUI_OVERLAYS=') && !line.startsWith('GUI_DSH_BIN='))
+      .join('\n')
+    fs.writeFileSync(stateFile, legacyState)
+    const legacyReuse = runGui([])
+    assert.equal(legacyReuse.status, 'reused', 'legacy gui.state without GUI_INSPECTOR/GUI_OVERLAYS/GUI_DSH_BIN must remain reusable')
+    assert.equal(legacyReuse.pid, hostG.pid)
+
+    // G: Explicit --dsh-bin replaces recorded non-external GUI_MODE and switching to another --dsh-bin path replaces host
+    const builtState = fs.readFileSync(stateFile, 'utf8').replace(/^GUI_MODE=external$/m, 'GUI_MODE=built')
+    fs.writeFileSync(stateFile, builtState)
+    const hostH = runGui([])
+    assert.equal(hostH.status, 'started', 'explicit --dsh-bin must replace non-external GUI_MODE host')
+    assert.notEqual(hostH.pid, hostG.pid)
+
+    const fakeAlt = path.join(temp, 'fake-dsh-alt.ts')
+    fs.copyFileSync(fake, fakeAlt)
+    fs.chmodSync(fakeAlt, 0o755)
+    const altRes = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fakeAlt,
+      '--workspace', ws, '--port', String(port), '--json',
+    ], { cwd: temp, env })
+    assert.equal(altRes.status, 0, altRes.stderr || altRes.stdout)
+    const hostI = JSON.parse(altRes.stdout.trim().split('\n').at(-1) ?? '{}') as GuiOut
+    assert.equal(hostI.status, 'started', 'switching to a different --dsh-bin path must replace recorded external host')
+    assert.notEqual(hostI.pid, hostH.pid)
+  } finally {
+    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
+    fs.rmSync(temp, { recursive: true, force: true })
   }
 })
 

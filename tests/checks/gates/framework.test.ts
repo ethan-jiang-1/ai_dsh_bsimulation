@@ -4,9 +4,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { checkPack, checkWorkspace, checkProcess, checkVendor } from '../../../checks/gates/index.ts'
+import { collectVendorExperimentalPackages } from '../../../checks/gates/lib.ts'
 import { ROOT } from '../../helpers/paths.ts'
 
 interface PackPkgJson {
+  dependencies?: Record<string, unknown>
+  optionalDependencies?: Record<string, unknown>
+  devDependencies?: Record<string, unknown>
   peerDependencies: Record<string, unknown>
   dsh: {
     bundle: { patch: unknown[] }
@@ -15,6 +19,9 @@ interface PackPkgJson {
 }
 
 interface RootPkgJson {
+  dependencies?: Record<string, unknown>
+  optionalDependencies?: Record<string, unknown>
+  peerDependencies?: Record<string, unknown>
   devDependencies: Record<string, unknown>
 }
 
@@ -403,6 +410,126 @@ test('pre-commit hook refuses staged vendor/dsh gitlink and dirty vendor/dsh wor
       ),
       'pre-commit must reject dirty vendor/dsh worktree',
     )
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('collectVendorExperimentalPackages reads dynamic upstream corpus including non-prefix packages and fails closed', async () => {
+  const os = await import('node:os')
+  const live = collectVendorExperimentalPackages(root)
+  assert.deepEqual(live.errors, [])
+  assert.ok(live.packages.length >= 60, `expected >=60 experimental packages, got ${live.packages.length}`)
+  assert.ok(live.packages.includes('@deepseek-ai/dsh-experimental-inspector'))
+  assert.ok(live.packages.includes('@deepseek-ai/dsh-cua'), 'non-prefix experimental package dsh-cua must be discovered')
+  assert.ok(live.packages.includes('@deepseek-ai/dsh-tool-ralph'), 'non-prefix experimental package dsh-tool-ralph must be discovered')
+
+  const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-empty-exp-'))
+  try {
+    const empty = collectVendorExperimentalPackages(root, { experimentalRoot: emptyDir })
+    assert.equal(empty.packages.length, 0)
+    assert.match(empty.errors.join('; '), /yielded 0 packages|empty experimental corpus/i)
+
+    const missing = collectVendorExperimentalPackages(root, { experimentalRoot: path.join(emptyDir, 'missing') })
+    assert.equal(missing.packages.length, 0)
+    assert.match(missing.errors.join('; '), /missing.*experimental/i)
+  } finally {
+    fs.rmSync(emptyDir, { recursive: true, force: true })
+  }
+})
+
+test('checkPack rejects dynamically discovered experimental packages across manifest, patches, client fields, and root', async () => {
+  const os = await import('node:os')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pack-exp-'))
+  try {
+    fs.cpSync(path.join(root, 'packages/bizsim-pack'), path.join(tmp, 'packages/bizsim-pack'), {
+      recursive: true,
+      filter: src => !src.includes('node_modules'),
+    })
+    fs.copyFileSync(path.join(root, 'package.json'), path.join(tmp, 'package.json'))
+    fs.mkdirSync(path.join(tmp, 'vendor'), { recursive: true })
+    fs.copyFileSync(path.join(root, 'vendor/MANIFEST.json'), path.join(tmp, 'vendor/MANIFEST.json'))
+
+    const packPkgPath = path.join(tmp, 'packages/bizsim-pack/package.json')
+    const rootPkgPath = path.join(tmp, 'package.json')
+    const patchPath = path.join(tmp, 'packages/bizsim-pack/cordis.patch.yml')
+    const leadPatchPath = path.join(tmp, 'packages/bizsim-pack/presets/lead/preset.patch.yml')
+    const origPackPkg = fs.readFileSync(packPkgPath, 'utf8')
+    const origRootPkg = fs.readFileSync(rootPkgPath, 'utf8')
+    const origPatch = fs.readFileSync(patchPath, 'utf8')
+    const origLeadPatch = fs.readFileSync(leadPatchPath, 'utf8')
+
+    // 1. YAML comment + block-scalar prose (incl. |2- indent+chomp header) mentioning experimental pkg must NOT false-positive
+    fs.writeFileSync(patchPath, `${origPatch}\n# note: never mount @deepseek-ai/dsh-cua\n`)
+    fs.writeFileSync(
+      leadPatchPath,
+      origLeadPatch
+        .replace('prefix: |-\n', 'prefix: |-\n                name: @deepseek-ai/dsh-tool-ralph\n')
+        + '\n# extra block scalar shape\n- id: prose-only\n  config:\n    note: |2-\n      name: @deepseek-ai/dsh-webhook\n',
+    )
+    const proseClean = checkPack(tmp)
+    assert.equal(proseClean.ok, true, `comments/prose must not trigger false positives: ${proseClean.errors.join('; ')}`)
+    fs.writeFileSync(patchPath, origPatch)
+    fs.writeFileSync(leadPatchPath, origLeadPatch)
+
+    // 2. Experimental packages across patch (incl. flow mapping & quoted key), all 4 dep sections, client fields, and root -> RED
+    fs.writeFileSync(
+      patchPath,
+      `${origPatch}\n- id: bad-exp\n  "name": '@deepseek-ai/dsh-cua'\n- { id: bad-flow, name: '@deepseek-ai/dsh-webhook' }\n`,
+    )
+    const pkgWithExp = JSON.parse(origPackPkg) as PackPkgJson
+    pkgWithExp.dependencies = { '@deepseek-ai/dsh-action-cards': '>=0.2.2-rc.5' }
+    pkgWithExp.devDependencies = { '@deepseek-ai/dsh-terminal-panel': '>=0.2.2-rc.5' }
+    pkgWithExp.peerDependencies['@deepseek-ai/dsh-cua'] = '>=0.2.2-rc.5'
+    pkgWithExp.optionalDependencies = { '@deepseek-ai/dsh-tool-ralph': '>=0.2.2-rc.5' }
+    pkgWithExp.dsh.client.inject = [...pkgWithExp.dsh.client.inject, '@deepseek-ai/dsh-experimental-client-ui-stats']
+    pkgWithExp.dsh.client.external = ['@deepseek-ai/dsh-client-ui-action-cards']
+    fs.writeFileSync(packPkgPath, `${JSON.stringify(pkgWithExp, null, 2)}\n`)
+    const rootWithExp = JSON.parse(origRootPkg) as RootPkgJson
+    rootWithExp.dependencies = { '@deepseek-ai/dsh-hook-protocol': 'workspace:*' }
+    rootWithExp.optionalDependencies = { '@deepseek-ai/dsh-skill-badge': 'workspace:*' }
+    rootWithExp.peerDependencies = { '@deepseek-ai/dsh-tool-session-query': 'workspace:*' }
+    rootWithExp.devDependencies['@deepseek-ai/dsh-cua'] = 'workspace:*'
+    rootWithExp.devDependencies['@deepseek-ai/dsh-experimental-client-ui-stats'] = 'workspace:*'
+    rootWithExp.devDependencies['@deepseek-ai/dsh-client-ui-action-cards'] = 'workspace:*'
+    fs.writeFileSync(rootPkgPath, `${JSON.stringify(rootWithExp, null, 2)}\n`)
+
+    const res = checkPack(tmp)
+    assert.equal(res.ok, false)
+    const msg = res.errors.join('\n')
+    assert.match(msg, /bundle patch .*cordis\.patch\.yml.*experimental.*@deepseek-ai\/dsh-cua/i)
+    assert.match(msg, /bundle patch .*cordis\.patch\.yml.*experimental.*@deepseek-ai\/dsh-webhook/i)
+    assert.match(msg, /pack dependencies forbids experimental package @deepseek-ai\/dsh-action-cards/i)
+    assert.match(msg, /pack devDependencies forbids experimental package @deepseek-ai\/dsh-terminal-panel/i)
+    assert.match(msg, /pack peerDependencies forbids experimental package @deepseek-ai\/dsh-cua/i)
+    assert.match(msg, /pack optionalDependencies forbids experimental package @deepseek-ai\/dsh-tool-ralph/i)
+    assert.match(msg, /dsh\.client\.inject forbids experimental package @deepseek-ai\/dsh-experimental-client-ui-stats/i)
+    assert.match(msg, /dsh\.client\.external forbids experimental package @deepseek-ai\/dsh-client-ui-action-cards/i)
+    assert.match(msg, /root dependencies forbids experimental package @deepseek-ai\/dsh-hook-protocol/i)
+    assert.match(msg, /root optionalDependencies forbids experimental package @deepseek-ai\/dsh-skill-badge/i)
+    assert.match(msg, /root peerDependencies forbids experimental package @deepseek-ai\/dsh-tool-session-query/i)
+    assert.match(msg, /root devDependencies forbids experimental package @deepseek-ai\/dsh-cua/i)
+
+    // 3. Experimental package inside a preset patch (presets/lead/preset.patch.yml) -> RED
+    fs.writeFileSync(patchPath, origPatch)
+    fs.writeFileSync(packPkgPath, origPackPkg)
+    fs.writeFileSync(rootPkgPath, origRootPkg)
+    fs.writeFileSync(leadPatchPath, `${origLeadPatch}\n          - id: bad-tool\n            name: '@deepseek-ai/dsh-tool-ralph'\n`)
+    const presetRes = checkPack(tmp)
+    assert.equal(presetRes.ok, false)
+    assert.match(presetRes.errors.join('\n'), /preset\.patch\.yml.*experimental.*@deepseek-ai\/dsh-tool-ralph/i)
+
+    // 4. Empty vendor/dsh/packages/experimental or non-dir vendor/dsh inside fixture fails closed
+    fs.writeFileSync(leadPatchPath, origLeadPatch)
+    fs.writeFileSync(path.join(tmp, 'vendor/dsh'), 'not-a-directory\n')
+    const fileVendor = checkPack(tmp)
+    assert.equal(fileVendor.ok, false)
+    assert.match(fileVendor.errors.join('\n'), /missing vendor\/dsh\/packages\/experimental/i)
+    fs.unlinkSync(path.join(tmp, 'vendor/dsh'))
+    fs.mkdirSync(path.join(tmp, 'vendor/dsh/packages/experimental'), { recursive: true })
+    const emptyCorpus = checkPack(tmp)
+    assert.equal(emptyCorpus.ok, false)
+    assert.match(emptyCorpus.errors.join('\n'), /yielded 0 packages|empty experimental corpus/i)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

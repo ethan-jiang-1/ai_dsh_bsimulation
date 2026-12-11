@@ -4,7 +4,7 @@
 
 ### Requirement: The pack manifest declares publishable metadata and bounded host compatibility
 
-`packages/bizsim-pack/package.json` SHALL declare publishable metadata (no `private`, no `bin`, no `dsh.compatibility.dshReleases`), `engines.dsh` as `>=0.2.2-rc.5 <0.3.0`, and `engines.node` as `>=24.9.0`. `peerDependencies` and root `devDependencies` SHALL mirror mounted patches and `dsh.client.inject`, while excluding `experimental-*agent-team*` and every package in `vendor/dsh/packages/experimental/*/package.json` across manifest, patches, client fields, and root `package.json`.
+`packages/bizsim-pack/package.json` SHALL declare publishable metadata (no `private`, `bin`, or `dsh.compatibility.dshReleases`), `engines.dsh` as `>=0.2.2-rc.5 <0.3.0`, and `engines.node` as `>=24.9.0`. `peerDependencies` and root `devDependencies` SHALL mirror mounted `@deepseek-ai/*` patches and `dsh.client.inject` while excluding `experimental-*agent-team*` and all packages under `vendor/dsh/packages/experimental/` across manifests, patches, and client fields.
 
 #### Scenario: Publishable manifest, bounded range, and exact dependency mirroring
 

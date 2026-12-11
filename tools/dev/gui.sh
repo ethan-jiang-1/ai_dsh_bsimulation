@@ -65,6 +65,7 @@ json=0
 overlays=0
 inspector=0
 permission_mode=""
+permission_mode_set=0
 force_source=0
 cli_mode=""
 dsh_bin=""
@@ -90,7 +91,7 @@ while [ $# -gt 0 ]; do
     --inspector) inspector=1; shift ;;
     --source) force_source=1; shift ;;
     --dsh-bin) [ $# -ge 2 ] || die "--dsh-bin needs a value"; dsh_bin="$2"; shift 2 ;;
-    --permission-mode) [ $# -ge 2 ] || die "--permission-mode needs a value"; permission_mode="$2"; shift 2 ;;
+    --permission-mode) [ $# -ge 2 ] || die "--permission-mode needs a value"; permission_mode="$2"; permission_mode_set=1; shift 2 ;;
     --no-reuse) reuse=0; shift ;;
     --reap-ghosts) reap_ghosts=1; shift ;;
     --verify) verify=1; shift ;;
@@ -351,6 +352,9 @@ read_state() {
   GUI_MODE=""
   GUI_PERMISSION=""
   GUI_PERMISSION_EFFECTIVE=""
+  GUI_INSPECTOR=""
+  GUI_OVERLAYS=""
+  GUI_DSH_BIN=""
   GUI_STARTED=""
   GUI_GROUP=""
   [ -f "$STATE" ] || return 1
@@ -559,7 +563,7 @@ emit() {
   local status="$1" url="$2" p="$3" pid="$4" perm="${5:-${GUI_PERMISSION:-$permission_mode}}"
   perm="${perm:-workspace-write}"
   if [ "$json" = "1" ]; then
-    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" GUI_EFFECTIVE_PRESENT="${permission_effective:+1}" GUI_PERMISSION_EFFECTIVE_VALUE="$permission_effective" GUI_INSPECTOR_VALUE="${GUI_INSPECTOR:-$inspector}" node -e '
+    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" GUI_EFFECTIVE_PRESENT="${permission_effective:+1}" GUI_PERMISSION_EFFECTIVE_VALUE="$permission_effective" GUI_INSPECTOR_VALUE="${GUI_INSPECTOR:-0}" GUI_OVERLAYS_VALUE="${GUI_OVERLAYS:-0}" node -e '
       const o = {
         status: process.env.GUI_STATUS,
         url: process.env.GUI_URL_VALUE,
@@ -571,6 +575,7 @@ emit() {
       };
       if (process.env.GUI_EFFECTIVE_PRESENT) o.permissionEffective = process.env.GUI_PERMISSION_EFFECTIVE_VALUE;
       if (process.env.GUI_INSPECTOR_VALUE === "1") o.inspector = true;
+      if (process.env.GUI_OVERLAYS_VALUE === "1") o.overlays = true;
       process.stdout.write(JSON.stringify(o) + "\n");
     '
     return 0
@@ -626,10 +631,27 @@ start_server() {
       fi
       if [ -n "$recorded_ws" ] && [ "$recorded_ws" = "$target_ws" ] && healthy; then
         if [ "$force_source" = "1" ] && [ "${GUI_MODE:-source}" != "source" ]; then
-          say "recorded GUI uses the built CLI; --source starts a tsx server"
+          say "recorded GUI uses the ${GUI_MODE:-built} CLI; --source starts a tsx server"
           replaced_reason=1
-        elif [ "$inspector" = "1" ] && [ "${GUI_INSPECTOR:-0}" != "1" ]; then
-          say "recorded GUI lacks --inspector; starting a new server with inspector-profile"
+        elif [ -n "$dsh_bin" ] && { [ "${GUI_MODE:-source}" != "external" ] || { [ -n "${GUI_DSH_BIN:-}" ] && [ "$dsh_bin" != "$GUI_DSH_BIN" ]; }; }; then
+          say "recorded GUI uses ${GUI_MODE:-source} CLI (${GUI_DSH_BIN:-builtin}); --dsh-bin $dsh_bin starts a new server"
+          replaced_reason=1
+        elif [ "$inspector" != "${GUI_INSPECTOR:-0}" ]; then
+          if [ "$inspector" = "1" ]; then
+            say "recorded GUI lacks --inspector; starting a new server with inspector-profile"
+          else
+            say "recorded GUI has --inspector; starting a clean server without inspector-profile"
+          fi
+          replaced_reason=1
+        elif [ "$overlays" != "${GUI_OVERLAYS:-0}" ]; then
+          if [ "$overlays" = "1" ]; then
+            say "recorded GUI lacks --overlays; starting a new server with dev overlays"
+          else
+            say "recorded GUI has --overlays; starting a clean server without dev overlays"
+          fi
+          replaced_reason=1
+        elif [ "$permission_mode_set" = "1" ] && [ "$permission_mode" != "${GUI_PERMISSION:-}" ]; then
+          say "recorded GUI uses permission ${GUI_PERMISSION:-unknown}; --permission-mode $permission_mode starts a new server"
           replaced_reason=1
         else
           workspace="$recorded_ws"
@@ -746,10 +768,17 @@ start_server() {
     printf 'GUI_PERMISSION=%s\n' "$permission_mode"
     printf 'GUI_PERMISSION_EFFECTIVE=%s\n' "$permission_effective"
     printf 'GUI_INSPECTOR=%s\n' "$inspector"
+    printf 'GUI_OVERLAYS=%s\n' "$overlays"
+    if [ -n "$dsh_bin" ]; then
+      printf 'GUI_DSH_BIN=%q\n' "$dsh_bin"
+    fi
     printf 'GUI_STARTED=%q\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'GUI_GROUP=1\n'
   } >"$STATE.tmp"
   mv "$STATE.tmp" "$STATE"
+  GUI_INSPECTOR="$inspector"
+  GUI_OVERLAYS="$overlays"
+  GUI_DSH_BIN="$dsh_bin"
 
   if [ "$verify" = "1" ]; then
     if ! verify_gui "$url" "$workspace"; then
