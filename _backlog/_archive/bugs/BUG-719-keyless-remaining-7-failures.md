@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-11
 severity: P1
 fix: canary-test-prerequisites
 family: none
+review: agent
+reviewed: 2026-12-12
+reviewer: subagent:bug719-review
+review_note: backlog:prove-red BUG-719-keyless-remaining-7-failures RED then GREEN (independent review PASS)
 ---
 
 # BUG-719: keyless 修好原生 addon 后仍有 7 个 CI-only 失败
