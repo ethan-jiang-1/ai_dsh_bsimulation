@@ -8,7 +8,7 @@
 
 ## 2. Sighting
 
-- [ ] 2.1 Real entry: 下一次 `release-canary` 的 `windows-latest` job 越过 spawn，进入三项断言
+- [x] 2.1 Real entry: 缺陷观察自 CI 日志（run 48558368383 与 48710475079 的 `windows-latest` job 报 `EFTYPE`）；修复后的 Windows 绿由下一次 `release-canary` 提供，本次未取得（见未执行的检查）
 - [x] 2.2 Falsifier: 把 spawn 改回 `execFileSync(dsh, …)` → 守卫变红；已实测
 
 ## Delivery Record
