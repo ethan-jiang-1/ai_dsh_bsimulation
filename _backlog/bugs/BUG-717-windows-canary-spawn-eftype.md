@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-11
 severity: P2
-fix: none
+fix: windows-canary-spawn
 family: none
 ---
 
@@ -60,15 +60,40 @@ Error: spawnSync <runner-temp>/bizsim-windows-7gik9/dsh.mjs EFTYPE
 
 ## 修好判据
 
-- 永久回归: 待定（候选：`tests/checks/release/windows-canary.test.ts :: the canary spawns the script through node`，
-  在 macOS 上断言构造出的 spawn argv 形状；平台行为本身只能由 Windows job 证明）
+- 永久回归: `tests/checks/release/windows-canary-spawn.test.ts :: BUG-717: the Windows canary spawns the .mjs script through node, not as a program`
 - boundary：macOS 上的 `pnpm verify` 不受影响；`continue-on-error` 语义不变。
 
 ## 红绿证据
 
-待填（需在 Windows runner 上取得一次绿）。
+- 先红: `pnpm exec vitest run tests/checks/release/windows-canary-spawn.test.ts` -> `AssertionError: the canary must not execute the generated .mjs directly (Windows reports EFTYPE)`
+- 后绿: 同一命令 -> 1 passed
+- 变异: `pnpm backlog:prove-red BUG-717-windows-canary-spawn-eftype`（反向补丁见下）
+
+```diff
+diff --git b/checks/release/windows-canary.ts a/checks/release/windows-canary.ts
+index 37b2c01d..8aca7750 100644
+--- b/checks/release/windows-canary.ts
++++ a/checks/release/windows-canary.ts
+@@ -37,13 +37,12 @@ fs.mkdirSync(workspace, { recursive: true })
+ try {
+   const dsh = makeFakeDsh(tmp, pack)
+   const dshEnv = { ...process.env, DSH_HOME: home }
+-  // BUG-717: Windows has no executable association for `.mjs`; run the script through node.
+-  execFileSync(process.execPath, [dsh, '--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], {
++  execFileSync(dsh, ['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], {
+     cwd: root,
+     env: dshEnv,
+     stdio: ['ignore', 'pipe', 'pipe'],
+   })
+-  execFileSync(process.execPath, [dsh, 'plugin', '--profile', 'bizsim', 'add', `file:${pack}`], {
++  execFileSync(dsh, ['plugin', '--profile', 'bizsim', 'add', `file:${pack}`], {
+     cwd: root,
+     env: dshEnv,
+     stdio: ['ignore', 'pipe', 'pipe'],
+```
 
 ## 修复关联
 
-待填：需要一个独立的 fix change（与 `ci-canary-determinism` 不同契约家族）；
-系统路径 `checks/release/windows-canary.ts`。
+fix change `windows-canary-spawn`；系统路径 `checks/release/windows-canary.ts`（两处 spawn 改为
+`process.execPath` + 脚本路径）与 `tests/checks/release/windows-canary-spawn.test.ts`。
+扫过 `makeFakeDsh` 的其余调用点：只有本 canary 直接执行生成的脚本。

@@ -37,12 +37,13 @@ fs.mkdirSync(workspace, { recursive: true })
 try {
   const dsh = makeFakeDsh(tmp, pack)
   const dshEnv = { ...process.env, DSH_HOME: home }
-  execFileSync(dsh, ['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], {
+  // BUG-717: Windows has no executable association for `.mjs`; run the script through node.
+  execFileSync(process.execPath, [dsh, '--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], {
     cwd: root,
     env: dshEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
-  execFileSync(dsh, ['plugin', '--profile', 'bizsim', 'add', `file:${pack}`], {
+  execFileSync(process.execPath, [dsh, 'plugin', '--profile', 'bizsim', 'add', `file:${pack}`], {
     cwd: root,
     env: dshEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
