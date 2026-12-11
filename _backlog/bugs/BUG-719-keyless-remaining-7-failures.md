@@ -69,16 +69,15 @@ BUG-718（缓存不含 `native/system/packages/*/bin`，宿主起不来）修复
 - 变异: `pnpm backlog:prove-red BUG-719-keyless-remaining-7-failures`（反向补丁见下）
 
 ```diff
-diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-canary.yml
---- b/.github/workflows/release-canary.yml
-+++ a/.github/workflows/release-canary.yml
-@@ -43,22 +43,6 @@ jobs:
+diff --git a/.github/workflows/release-canary.yml b/.github/workflows/release-canary.yml
+--- a/.github/workflows/release-canary.yml
++++ b/.github/workflows/release-canary.yml
+@@ -43,21 +43,6 @@ jobs:
          run: bash tools/dev/vendor-build.sh
        - name: Install the root workspace last
          run: pnpm install --frozen-lockfile
 -      # BUG-719: fixtures resolve `dsh` through DSH_BIN. Point it at the vendored
--      # build. `npm install -g` of @deepseek-ai/dsh (run 48722964774), even off
--      # PATH, is a stock host whose eval replay then reports a missing `bash` tool.
+-      # build so those cases reach the behavior they assert.
 -      - name: Point CLI fixtures at the vendored DSH
 -        run: |
 -          mkdir -p "$RUNNER_TEMP/dsh-vendored"
