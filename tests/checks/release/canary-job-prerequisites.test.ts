@@ -120,3 +120,14 @@ test('BUG-716: every canary job that runs verify checks out full history', () =>
     assert.match(withoutComments(block), /fetch-depth:\s*0/, `\`${job}\` runs verify on a shallow clone (BUG-716)`)
   }
 })
+
+test('BUG-718: the vendored build cache carries the native addon binary', () => {
+  // `vendor/dsh/native/system/packages/*/bin/` is gitignored build output. A cache
+  // hit skips the build, so that path must be in the cache or every host-spawning
+  // test dies on a missing `system.node` (22 failures, coverage collapse).
+  const lists = source.match(/^ {12}vendor\/dsh\/native\/system\/(?<path>.*)$/gm) ?? []
+  const cached = lists.filter(line => line.trim() === 'vendor/dsh/native/system/packages/*/bin')
+  assert.equal(cached.length, 3, 'each of the three vendored-build caches must carry packages/*/bin')
+  const keys = source.match(/key: vendor-build-v\d+-/g) ?? []
+  assert.equal(keys.length, 3, 'the cache key must carry a version so a widened path list is not served by a stale cache')
+})
