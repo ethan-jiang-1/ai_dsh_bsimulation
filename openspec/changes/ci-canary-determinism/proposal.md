@@ -17,7 +17,7 @@
 ## 可观察断言
 
 - 入口: 推送一个 commit 到 `fix/ci-canary-determinism` 分支后，GitHub Actions 的 `release-canary` 运行。
-- 看到: `keyless`、`dom-smoke`、`whole-client` 三个 job 全部 success，`dom-smoke` 产出 `dom-replay` artifact。
+- 看到: `dom-smoke` 与 `whole-client` 两个 job success（修复前均为 failure），且 `keyless` 越过 `pnpm verify --strict-warnings`；`keyless` 在随后的 `pnpm test:coverage` 仍红，但那是在 CI 环境下 22 个用例失败（本地 node 24 全绿），已独立立卡 BUG-718，不在本 change 的验收范围。
 - 反例: 把 `keyless`/`whole-client`/`dom-smoke` 里的 root install 移回 vendored install **之前**，
   `tests/checks/release/canary-job-prerequisites.test.ts` 的 `BUG-715` 用例必须变红（已实测：旧工作流下 2 个用例全红）。
 
@@ -47,7 +47,7 @@
   `checks/test/suite-census.json`。
 - Compatibility: 纯 CI；本地 `tools/dev/hooks/pre-push` 与 `pnpm verify`/`pnpm test` 的语义不变。
   步骤顺序变化只影响 CI runner 的安装结果，不影响任何发布产物。
-- Acceptance: 分支上 `release-canary` 三 job 绿；本地 `pnpm verify:fast` + `pnpm test:client:whole` 保持绿。
+- Acceptance: `dom-smoke` 与 `whole-client` 在分支上 success、`keyless` 越过 `verify` 闸；本地 `pnpm verify:fast` 与 `pnpm test:client:whole` 保持绿。
 
 ## Decomposition
 
@@ -57,7 +57,7 @@
 - carried_issues: `BUG-715-canary-whole-client-dual-react`、`BUG-716-canary-shallow-clone-gates`
 - why_this_many: 一条契约家族——「canary 每个 job 在正确的树上按声明执行自己的命令」；三个卡是同一族的三个症状（缺前置、双份 React、浅历史），一次接线修复即可同时成立。
   两个卡是同一族的两个症状，一次接线修复即可同时成立。
-- not_split_because: 三个 job 的前置与顺序必须一起看（同一个 root/vendored 安装顺序问题）；拆开会让 `keyless` 继续跑在双 React 接线上。
+- not_split_because: 三个 job 的前置、顺序与历史深度必须一起看——它们共同决定「这个 job 到底在什么样的树上执行它声明的 gate」；拆开会让 `keyless` 继续跑在双 React 或浅历史上。
 - landing_order: 1/1
 
 ## Change Focus

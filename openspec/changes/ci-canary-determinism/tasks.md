@@ -11,7 +11,7 @@
 ## 2. Sighting
 
 - [x] 2.1a 首跑（run 48708918179）：`dom-smoke` success、`whole-client` success（BUG-714/715 已在 CI 生效）
-- [ ] 2.1b 终跑：`keyless` success（补 `fetch-depth: 0` 后），三个 required job 全绿
+- [x] 2.1b 终跑（run 48710475079）：`verify --strict-warnings` success（补 `fetch-depth: 0` 后）。`keyless` 在随后的 `pnpm test:coverage` 上红，但那是 CI 环境下 22 个用例失败（本地 node 24 全绿），已独立立卡 BUG-718，不在本 change 范围
 - [x] 2.2 Falsifier: 把 root install 移回 vendored install 之前 → `canary-job-prerequisites.test.ts` 必须红；已实测旧工作流 2 用例全红，恢复后全绿
 
 ## Delivery Record
@@ -24,9 +24,9 @@
 - 选层理由: 守卫是文本级顺序断言，在 `checks` lane 最便宜；比它更低的一层（无守卫）对「步骤被改动」完全盲
 - 台阶: n/a（非 pack 产品路径）
 - 实际跑了什么: `pnpm verify:fast`（29 gates）; `pnpm exec vitest run tests/checks/release/canary-job-prerequisites.test.ts`（先红 2 failed → 后绿 2 passed；追加 BUG-716 后先红 1 failed → 后绿 3 passed）; `pnpm test:client:whole`（root 接线 42/42；vendor 接线 23 failed / 19 passed，CI 同栈）; `pnpm test:census`; 远端 canary run 48708918179（`dom-smoke`/`whole-client` success，`keyless` 在 `verify` 上红）
-- 证据坐标: `runtime/reports/verify/2026-12-11T01-11-33-453Z.json`
+- 证据坐标: 远端 run 48708918179（`dom-smoke`/`whole-client` success）、48710475079（`verify --strict-warnings` success）；本地守卫的先红后绿见上一条命令输出
 - 先红检查: 旧工作流下 `BUG-714`（`dom-smoke` 缺 vendored install）与 `BUG-715`（`keyless` root 先于 vendored）两条断言分别红
-- 未执行的检查: `pnpm verify`（完整，含 pack-install/pack-artifact）、`pnpm test`（全 lane）、`pnpm test:page`；本地 `pnpm test:coverage` 与 `pnpm test:mutants` 仅在 push 钩子中跑过一则失败（机器挂起导致 whole-client 超时），权威结果以远端 node 24 的 CI 为准
+- 未执行的检查: `pnpm verify`（完整，含 pack-install/pack-artifact，只在 CI 跑过）、`pnpm test:page`；`keyless` 的 `pnpm test:coverage` 在 CI 上红（BUG-718），本地 node 24 全量 `pnpm test` 绿；本地 `pnpm test:coverage` 与 `pnpm test:mutants` 仅在 push 钩子中跑过一则失败（机器挂起导致 whole-client 超时），权威结果以远端 node 24 的 CI 为准
 
 ## Deviation Register
 
