@@ -68,8 +68,8 @@ TypeError: Cannot read properties of null (reading 'useRef')
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: none: 一个安装顺序机制，一条规则（测试树只应有一份 React）
+- 编组: cluster
+- 共同契约: canary 每个 job 必须在正确的树上执行它声明的 gate（前置与树形都对）
 - 同组: none
 - 不并组: BUG-714（dom-smoke 缺 vendored 构建）——同一 run，但缺的是步骤而非双份模块；两卡可同 change 落地，不共享契约规则
 

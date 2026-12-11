@@ -54,10 +54,10 @@
 - source_issue: `BUG-714-canary-dom-smoke-missing-vendor-build`
 - change_count: 1
 - this_change: ci-canary-determinism
-- carried_issues: `BUG-715-canary-whole-client-dual-react`
-- why_this_many: 一条契约家族——「canary 每个 job 在干净 checkout 上按声明执行自己的命令，且测试树只有一份 React」；
+- carried_issues: `BUG-715-canary-whole-client-dual-react`、`BUG-716-canary-shallow-clone-gates`
+- why_this_many: 一条契约家族——「canary 每个 job 在正确的树上按声明执行自己的命令」；三个卡是同一族的三个症状（缺前置、双份 React、浅历史），一次接线修复即可同时成立。
   两个卡是同一族的两个症状，一次接线修复即可同时成立。
-- not_split_because: 两个 job 的步骤必须一起看（同一个 root/vendored 安装顺序问题）；拆开会让 `keyless` 继续跑在双 React 接线上。
+- not_split_because: 三个 job 的前置与顺序必须一起看（同一个 root/vendored 安装顺序问题）；拆开会让 `keyless` 继续跑在双 React 接线上。
 - landing_order: 1/1
 
 ## Change Focus

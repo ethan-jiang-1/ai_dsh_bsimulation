@@ -11,9 +11,12 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
+      # BUG-716: `surface` treats every retired path as tracked on a shallow repo,
+      # and the change-impact resolution looks its baseline up with `git log`.
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24

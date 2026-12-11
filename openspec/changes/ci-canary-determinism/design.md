@@ -7,6 +7,8 @@
 | BUG-714 | `dom-smoke` job 缺 vendored install/build | `dom-replay.ts` 解析 `@deepseek-ai/dsh-client-ui-primitives` 失败 | `tests/checks/release/canary-job-prerequisites.test.ts :: BUG-714: every canary job that needs vendored artifacts builds them before its command` |
 | BUG-715 | root install 先于 vendored install | 测试树两份 React，`useRef` 读到 null dispatcher | `tests/checks/release/canary-job-prerequisites.test.ts :: BUG-715: the canary installs the root workspace after the vendored tree` |
 
+| BUG-716 | `keyless` 以浅克隆跑 `verify` | `surface`/`openspec` 在缺历史的树上误判 | `tests/checks/release/canary-job-prerequisites.test.ts :: BUG-716: every canary job that runs verify checks out full history` |
+
 ## Context
 
 - 受影响 owner：`.github/workflows/release-canary.yml`（三个 job 的步骤顺序与前置）。

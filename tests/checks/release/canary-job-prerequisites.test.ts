@@ -45,6 +45,27 @@ function jobRuns(source: string): Map<string, Step[]> {
 const source = fs.readFileSync(WORKFLOW, 'utf8')
 const jobs = jobRuns(source)
 
+/** The raw lines of each job, so a check can assert non-`run:` keys such as `with: fetch-depth`. */
+function jobBlocks(input: string): Map<string, string> {
+  const blocks = new Map<string, string>()
+  let name: string | null = null
+  let lines: string[] = []
+  for (const line of input.split('\n')) {
+    const job = /^ {2}([A-Za-z][A-Za-z0-9-]*):$/.exec(line)
+    if (job) {
+      if (name) blocks.set(name, lines.join('\n'))
+      name = job[1] as string
+      lines = [line]
+      continue
+    }
+    if (name) lines.push(line)
+  }
+  if (name) blocks.set(name, lines.join('\n'))
+  return blocks
+}
+
+const blocks = jobBlocks(source)
+
 const needsVendoredArtifacts: ReadonlyArray<{ job: string; command: RegExp }> = [
   { job: 'keyless', command: /pnpm verify --strict-warnings/ },
   { job: 'whole-client', command: /pnpm test:client:whole/ },
@@ -79,5 +100,18 @@ test('BUG-715: the canary installs the root workspace after the vendored tree', 
     assert.ok(rootAt >= 0, `\`${job}\` must install the root workspace`)
     assert.ok(installAt < rootAt, `\`${job}\` must install the vendored tree before the root workspace (BUG-715)`)
     assert.ok(buildAt < rootAt, `\`${job}\` must build the vendored tree before the root install (BUG-715)`)
+  }
+})
+
+test('BUG-716: every canary job that runs verify checks out full history', () => {
+  // Both `surface` (everTracked() assumes "tracked" on a shallow repo) and the
+  // change-impact resolution (`git log --diff-filter=A`) read history; on a shallow
+  // clone they silently reach the wrong verdict instead of failing loudly.
+  const verifyJobs = [...jobs].filter(([, steps]) => steps.some(step => /pnpm verify/.test(step.run)))
+  assert.ok(verifyJobs.length > 0, 'no canary job runs `pnpm verify`')
+  for (const [job] of verifyJobs) {
+    const block = blocks.get(job)
+    assert.ok(block, `the workflow has no \`${job}\` job`)
+    assert.match(block, /fetch-depth:\s*0/, `\`${job}\` runs verify on a shallow clone (BUG-716)`)
   }
 })

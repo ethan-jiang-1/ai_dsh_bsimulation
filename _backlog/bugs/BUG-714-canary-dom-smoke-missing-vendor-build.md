@@ -63,8 +63,8 @@ The package may have incorrect main/module/exports specified in its package.json
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: none: 一个 job 的步骤缺一个前置，单一机制
+- 编组: cluster
+- 共同契约: canary 每个 job 必须在正确的树上执行它声明的 gate（前置与树形都对）
 - 同组: none
 - 不并组: BUG-715（whole-client 双 React）——同一 run 的邻居，但机制不同（安装顺序导致的模块双份），不共享同一契约规则，分别落
 
