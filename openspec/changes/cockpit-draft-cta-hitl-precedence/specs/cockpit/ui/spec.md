@@ -2,14 +2,13 @@
 
 ### Requirement: Decision view and brief surface present evidence, countercase, and HITL cues
 
-The client SHALL register one session-local Decision view preferring
-`run.question` in its topbar, rendering friendly What-If KPI labels, localized
-audit counts, executive brief, countercase, gaps, and next step. Active
-`not_ready` runs SHALL render live progress; their draft CTA SHALL render only
-when the run has no pending HITL ask, because a pending ask is that run's next
-step; active pending HITL asks in `Brief` SHALL take the draft CTA's place with a
-read-only return-to-chat cue; and `Process` SHALL omit duplicated `gaps` and
-`trigger` sections while localizing subagent roles.
+The client SHALL register one session-local Decision view preferring `run.question`
+in its topbar, with friendly What-If KPI labels, localized audit counts, executive
+brief, countercase, gaps, and next step. Active `not_ready` runs SHALL render live
+progress, and their draft CTA SHALL render only while no HITL ask is pending; a
+pending HITL ask SHALL take its place with a read-only return-to-chat cue.
+`Process` SHALL omit duplicated `gaps` and `trigger` sections while localizing
+subagent roles.
 
 #### Scenario: Brief surface preserves currency signs, explains human gaps, and highlights pending H1/H2
 
