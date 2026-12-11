@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-11
 severity: P1
-fix: none
-family: none
+fix: canary-native-cache
+family: canary-executes-declared-gates
 ---
 
 # BUG-718: keyless 在 CI 上 22 个用例失败并拖垮覆盖率
@@ -43,19 +43,22 @@ family: none
 
 ## 根因
 
-**未定**。已排除的候选：
+**已定位。** 症状是**原生 addon 缺失**，不是测试逻辑错：
 
-- ~~node 版本~~：本地 node 24 全量 `pnpm test` 全绿（284/2673），CI 也是 node 24。
-- ~~接线（安装顺序/双 React/浅克隆）~~：BUG-714/715/716 修复后，同 run 的 `verify --strict-warnings` 已 success，
-  且 `dom-smoke`/`whole-client` 均 success。
+```text
+Error: Cannot find module '…/vendor/dsh/native/system/packages/darwin-arm64/bin/system.node'
+```
 
-尚待区分的候选（按代价排序）：
+**trigger**：`keyless`（及另外两个 job）的 `vendor-build` 缓存命中。
 
-1. **vendored 构建缓存陈旧**：本次 run 的 `Build vendored DSH artifacts` 步骤被**跳过**（cache hit），
-   keyless 用的 `lib/`、`apps/web/dist`、`native/system/prebuilds` 来自缓存；宿主类 e2e 恰好是在启动 vendored host 时 60 秒挂住。
-   本机的构建产物是本地重建的，不受此影响。
-2. **runner 环境差异**：CI 上的临时目录、权限、沙箱、`~` 归属与本地不同，setup/生命周期类用例对这类差异敏感。
-3. **并发/资源**：CI 上 e2e 占 74.5% 时长（887s/1190s），60 秒超时可能是排队而非逻辑。
+**mechanism**：缓存路径列表包含 `vendor/dsh/native/system/prebuilds`，但**不含** `vendor/dsh/native/system/packages/*/bin`；
+后者是 vendored 子模块里被 gitignore 的构建产物（`native/system/.gitignore: packages/*/bin/`）。
+缓存命中时 `Build vendored DSH artifacts` 被跳过，于是 `system.node` 从未落地；所有需要启动 vendored 宿主的用例
+（回放、mock-server、self-check、setup/shutdown）随之失败：12 条 60 秒超时 + 10 条快速失败，覆盖率因模块未加载跌到 8.52%/14.55%。
+
+**boundary**：`dom-smoke`/`whole-client` 不启动该宿主，故一直绿；本地树有该二进制（2026-12-06 构建），故本地全绿。
+
+**falsifier**：把 `packages/*/bin` 加进缓存路径并给缓存键升版后，同 commit 的 `keyless` 应越过 `test:coverage`。
 
 ## 复现
 
@@ -81,12 +84,52 @@ CI 专属复现（本地不成立）：
 
 ## 修好判据
 
-待定（先在 CI 上区分「缓存陈旧」与「runner 环境差异」：删除 `vendor-build-*` 缓存重跑一次；若转为绿则根因是缓存，
-需要把 cache key 绑到更完整的指纹上）。
+- 永久回归: `tests/checks/release/canary-job-prerequisites.test.ts :: BUG-718: the vendored build cache carries the native addon binary`
+- boundary：三个 job 的缓存都要带上该路径；`dom-smoke`/`whole-client` 不启动宿主，行为不变；
+  缓存键升到 v2，避免旧缓存继续命中。
 
 ## 红绿证据
 
-待定。
+- 先红: 旧工作流（缓存路径缺 `packages/*/bin`）-> `BUG-718` 用例红（`each of the three vendored-build caches must carry packages/*/bin`）
+- 后绿: 同一命令 -> 4 passed
+- 变异: `pnpm backlog:prove-red BUG-718-canary-keyless-ci-only-suite-failures`（反向补丁见下）
+
+```diff
+diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-canary.yml
+index 8288bcf0..311758c9 100644
+--- b/.github/workflows/release-canary.yml
++++ a/.github/workflows/release-canary.yml
+@@ -36,8 +36,7 @@ jobs:
+             vendor/dsh/apps/*/lib
+             vendor/dsh/apps/web/dist
+             vendor/dsh/native/system/prebuilds
+-            vendor/dsh/native/system/packages/*/bin
+-          key: vendor-build-v2-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
++          key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+       - name: Build vendored DSH artifacts
+         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+         run: bash tools/dev/vendor-build.sh
+@@ -84,8 +83,7 @@ jobs:
+             vendor/dsh/apps/*/lib
+             vendor/dsh/apps/web/dist
+             vendor/dsh/native/system/prebuilds
+-            vendor/dsh/native/system/packages/*/bin
+-          key: vendor-build-v2-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
++          key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+       - name: Build vendored DSH artifacts
+         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+         run: bash tools/dev/vendor-build.sh
+@@ -126,8 +124,7 @@ jobs:
+             vendor/dsh/apps/*/lib
+             vendor/dsh/apps/web/dist
+             vendor/dsh/native/system/prebuilds
+-            vendor/dsh/native/system/packages/*/bin
+-          key: vendor-build-v2-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
++          key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+       - name: Build vendored DSH artifacts
+         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+         run: bash tools/dev/vendor-build.sh
+```
 
 ## 修复关联
 
