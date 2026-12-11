@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-11
 severity: P1
 fix: canary-native-cache
@@ -133,4 +133,6 @@ index 8288bcf0..311758c9 100644
 
 ## 修复关联
 
-待定。
+fix change `canary-native-cache`；系统路径 `.github/workflows/release-canary.yml`（三处缓存的 `path` 与 `key`）
+与 `tests/checks/release/canary-job-prerequisites.test.ts`（`BUG-718` 用例）。扫过三个 job：`keyless`、`whole-client`、
+`dom-smoke` 的缓存都需要该路径，已一起改。
