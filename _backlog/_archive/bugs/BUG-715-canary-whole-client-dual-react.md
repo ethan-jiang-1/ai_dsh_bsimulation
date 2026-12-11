@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-11
 severity: P1
 fix: ci-canary-determinism
 family: none
+review: agent
+reviewed: 2026-12-11
+reviewer: subagent:ci-reviewer
+review_note: backlog:prove-red BUG-715-canary-whole-client-dual-react RED then GREEN; whole-client 在 run 48708918179 转 success
 ---
 
 # BUG-715: canary whole-client 在双份 React 下 hooks 失效

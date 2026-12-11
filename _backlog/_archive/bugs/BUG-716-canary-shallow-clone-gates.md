@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-11
 severity: P1
 fix: ci-canary-determinism
 family: canary-executes-declared-gates
+review: agent
+reviewed: 2026-12-11
+reviewer: subagent:ci-reviewer
+review_note: backlog:prove-red BUG-716-canary-shallow-clone-gates RED then GREEN; keyless 在 run 48710475079 越过 verify 闸
 ---
 
 # BUG-716: canary 在浅克隆上跑历史依赖的 gate
