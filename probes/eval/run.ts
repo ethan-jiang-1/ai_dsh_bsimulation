@@ -370,7 +370,7 @@ async function runDshReplaySmoke(): Promise<ReplaySmokeReport> {
     }
     for (const requiredTool of ['ask_user_question', 'present', 'bash', 'read']) {
       if (!leadRun.surface.toolNames.includes(requiredTool)) {
-        throw new Error(`replay lead request/header missing tool "${requiredTool}"`)
+        throw new Error(`replay lead request/header missing tool "${requiredTool}"; tools=[${leadRun.surface.toolNames.join(', ')}]`)
       }
     }
 

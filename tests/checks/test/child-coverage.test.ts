@@ -74,6 +74,58 @@ test('a spawned TypeScript child contributes real line and branch coverage', asy
   }
 })
 
+test('a later child adds the branch the first dump left uncovered', async () => {
+  const root = tempRoot()
+  try {
+    fs.writeFileSync(path.join(root, 'helper.ts'), [
+      'export function hit(value: number): number {',
+      '  if (value > 1) return value * 2',
+      '  return 0',
+      '}',
+      '',
+    ].join('\n'))
+    const shallow = path.join(root, 'shallow')
+    const deep = path.join(root, 'deep')
+    fs.mkdirSync(shallow)
+    fs.mkdirSync(deep)
+    runHit(root, shallow, 'low.ts', 'hit(0)')
+    runHit(root, deep, 'high.ts', 'hit(2)')
+    const covDir = path.join(root, 'v8')
+    fs.mkdirSync(covDir)
+    copyCoverageJson(shallow, covDir, '00-')
+    copyCoverageJson(deep, covDir, '01-')
+    const lcov = await childCoverageLcov({ v8Dir: covDir, root, includePrefix: '' })
+    const taken = [...lcov.matchAll(/^BRDA:2,\d+,\d+,(\d+|-)$/gm)].map(match => match[1] ?? '')
+    assert.ok(
+      taken.length >= 2 && taken.every(count => Number(count) > 0),
+      `both arms of hit() must survive the merge, got ${taken.join(',') || 'none'}\n${lcov}`,
+    )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+function runHit(root: string, covDir: string, fileName: string, call: string): void {
+  fs.writeFileSync(path.join(root, fileName), [
+    "import { hit } from './helper.ts'",
+    '',
+    `console.log(${call})`,
+    '',
+  ].join('\n'))
+  const env: NodeJS.ProcessEnv = { ...process.env, NODE_V8_COVERAGE: covDir }
+  delete env.NODE_TEST_CONTEXT
+  const run = spawnSync(process.execPath, [path.join(root, fileName)], { cwd: root, env, encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stderr)
+}
+
+function copyCoverageJson(from: string, to: string, prefix: string): void {
+  const names = fs.readdirSync(from).filter(name => name.endsWith('.json'))
+  assert.ok(names.length > 0, `no V8 dump in ${from}`)
+  for (const name of names) {
+    fs.copyFileSync(path.join(from, name), path.join(to, `${prefix}${name}`))
+  }
+}
+
 test('a missing or empty V8 directory yields no lcov instead of throwing', async () => {
   const root = tempRoot()
   try {

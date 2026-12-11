@@ -15,7 +15,7 @@
 ## Delivery Record
 
 - 外部行为: `keyless` 显式提供宿主二进制与提交身份；新增 suite 进入目录地图
-- 影响面: `.github/workflows/release-canary.yml`, `tests/checks/README.md`, `tests/checks/release/canary-job-prerequisites.test.ts`, `checks/test/suite-census.json`, `tools/backlog/prove-red.ts`
+- 影响面: `.github/workflows/release-canary.yml`, `tests/checks/README.md`, `tests/checks/release/canary-job-prerequisites.test.ts`, `checks/test/suite-census.json`, `checks/test/child-coverage.ts`, `tools/backlog/prove-red.ts`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: CI 环境缺失依赖 / 目录地图漂移

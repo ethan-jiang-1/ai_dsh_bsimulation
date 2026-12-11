@@ -36,7 +36,7 @@ BUG-718（缓存不含 `native/system/packages/*/bin`，宿主起不来）修复
 
 **boundary**：`dom-smoke`/`whole-client`/`dsh-page` 不跑这些用例；本地环境两样都有。
 
-**falsifier**：给 `keyless` 装上 pinned `dsh` 与 committer identity、并补上地图行之后，这 7 条应转绿。
+**falsifier**：给 `keyless` 的 `DSH_BIN` 指向 vendored CLI（registry 安装会丢掉 `bash`）、加上 committer identity，并补上地图行之后，这 7 条应转绿。
 
 ## 复现
 
@@ -72,18 +72,20 @@ BUG-718（缓存不含 `native/system/packages/*/bin`，宿主起不来）修复
 diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-canary.yml
 --- b/.github/workflows/release-canary.yml
 +++ a/.github/workflows/release-canary.yml
-@@ -43,20 +43,6 @@ jobs:
+@@ -43,22 +43,6 @@ jobs:
          run: bash tools/dev/vendor-build.sh
        - name: Install the root workspace last
          run: pnpm install --frozen-lockfile
--      # BUG-719: fixtures resolve `dsh` through DSH_BIN. Install the pin off PATH.
--      # `npm install -g` (run 48722964774) put a stock `dsh` on PATH and the same
--      # job's eval replay then reported a missing `bash` tool.
--      - name: Install the pinned DSH for the CLI fixtures
+-      # BUG-719: fixtures resolve `dsh` through DSH_BIN. Point it at the vendored
+-      # build. `npm install -g` of @deepseek-ai/dsh (run 48722964774), even off
+-      # PATH, is a stock host whose eval replay then reports a missing `bash` tool.
+-      - name: Point CLI fixtures at the vendored DSH
 -        run: |
--          npm install -g --prefix "$RUNNER_TEMP/dsh-host" @deepseek-ai/dsh@0.2.2-rc.5
--          test -x "$RUNNER_TEMP/dsh-host/bin/dsh"
--          echo "DSH_BIN=$RUNNER_TEMP/dsh-host/bin/dsh" >> "$GITHUB_ENV"
+-          mkdir -p "$RUNNER_TEMP/dsh-vendored"
+-          printf '%s\n' '#!/usr/bin/env bash' 'exec node "$GITHUB_WORKSPACE/vendor/dsh/apps/cli/lib/bin.js" "$@"' > "$RUNNER_TEMP/dsh-vendored/dsh"
+-          chmod +x "$RUNNER_TEMP/dsh-vendored/dsh"
+-          test -x "$RUNNER_TEMP/dsh-vendored/dsh"
+-          echo "DSH_BIN=$RUNNER_TEMP/dsh-vendored/dsh" >> "$GITHUB_ENV"
 -      # `prove-red` commits inside a throwaway worktree; a runner with no
 -      # committer identity fails there and the proof returns empty output.
 -      - name: Give the runner a git identity for worktree proofs
@@ -97,5 +99,5 @@ diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-ca
 
 ## 修复关联
 
-fix change `canary-test-prerequisites`；系统路径 `.github/workflows/release-canary.yml`（`keyless` 的 dsh 安装与
+fix change `canary-test-prerequisites`；系统路径 `.github/workflows/release-canary.yml`（`keyless` 的 vendored `DSH_BIN` 与
 git 身份）、`tests/checks/README.md`（地图行）与 `tests/checks/release/canary-job-prerequisites.test.ts`。

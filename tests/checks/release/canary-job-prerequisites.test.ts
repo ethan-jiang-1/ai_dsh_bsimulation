@@ -137,13 +137,15 @@ test('BUG-718: the vendored build cache carries the native addon binary', () => 
 })
 
 test('BUG-719: the verify job provisions the host binary and a committer identity', () => {
-  // CLI fixtures and `pack-install` resolve `dsh` via DSH_BIN. The pin stays off
-  // PATH: a global install on this job made the eval replay drop `bash`.
-  // `prove-red` also commits inside a throwaway worktree, so the runner needs
-  // a committer identity.
+  // CLI fixtures and `pack-install` resolve `dsh` via DSH_BIN. That binary is the
+  // vendored build: installing @deepseek-ai/dsh from the registry, even off PATH,
+  // is a stock host and the eval replay then drops `bash`. The wrapper stays off
+  // PATH. `prove-red` also commits inside a throwaway worktree, so the runner
+  // needs a committer identity.
   const block = withoutComments(blocks.get('keyless') ?? '')
-  assert.match(block, /npm install -g --prefix "\$RUNNER_TEMP\/dsh-host" @deepseek-ai\/dsh@/, '`keyless` must install the pinned host binary off PATH (BUG-719)')
-  assert.match(block, /DSH_BIN=\$RUNNER_TEMP\/dsh-host\/bin\/dsh/, '`keyless` must publish that binary as DSH_BIN (BUG-719)')
-  assert.doesNotMatch(block, /GITHUB_PATH/, '`keyless` must not put the pinned dsh on PATH (BUG-719)')
+  assert.match(block, /vendor\/dsh\/apps\/cli\/lib\/bin\.js/, '`keyless` must run the vendored CLI (BUG-719)')
+  assert.match(block, /DSH_BIN=\$RUNNER_TEMP\/dsh-vendored\/dsh/, '`keyless` must publish that wrapper as DSH_BIN (BUG-719)')
+  assert.doesNotMatch(block, /npm install -g/, '`keyless` must not install a stock dsh (BUG-719)')
+  assert.doesNotMatch(block, /GITHUB_PATH/, '`keyless` must not put the vendored dsh on PATH (BUG-719)')
   assert.match(block, /git config --global user\.email/, '`keyless` must give the runner a committer identity (BUG-719)')
 })

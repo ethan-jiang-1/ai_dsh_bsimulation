@@ -11,6 +11,10 @@
  * `stripTypeScriptTypes` (strip mode preserves byte offsets), converts the
  * ranges to Istanbul data, and renders LCOV so the existing LCOV union merge
  * (`mergeLcovTexts`) can fold it into the report the coverage gate reads.
+ *
+ * Dumps of the same file are summed before that conversion. The directory is
+ * read in filename order, and a `--help` process can sort ahead of the process
+ * that actually ran the lines; keeping only the first dump drops the rest.
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -123,6 +127,131 @@ async function loadConverterStack(): Promise<{
   }
 }
 
+/** One V8 function range (`startOffset` / `endOffset` / `count`). */
+interface V8Range {
+  startOffset: number
+  endOffset: number
+  count: number
+}
+
+/** One V8 function entry inside a script dump. */
+interface V8Function {
+  functionName: string
+  isBlockCoverage: boolean
+  ranges: V8Range[]
+}
+
+/** A script whose counts are ready to convert once. */
+interface PendingScript {
+  url: string
+  functions: V8Function[]
+}
+
+/** Narrow one raw V8 function, or reject a record the converter cannot trust. */
+function asV8Function(value: unknown): V8Function | null {
+  if (typeof value !== 'object' || value === null) return null
+  const record = value as { functionName?: unknown; isBlockCoverage?: unknown; ranges?: unknown }
+  if (typeof record.functionName !== 'string' || typeof record.isBlockCoverage !== 'boolean' || !Array.isArray(record.ranges)) {
+    return null
+  }
+  const ranges: V8Range[] = []
+  for (const item of record.ranges) {
+    if (typeof item !== 'object' || item === null) return null
+    const range = item as { startOffset?: unknown; endOffset?: unknown; count?: unknown }
+    if (typeof range.startOffset !== 'number' || typeof range.endOffset !== 'number' || typeof range.count !== 'number') {
+      return null
+    }
+    ranges.push({ startOffset: range.startOffset, endOffset: range.endOffset, count: range.count })
+  }
+  return { functionName: record.functionName, isBlockCoverage: record.isBlockCoverage, ranges }
+}
+
+/** The function list of a script, or null when it is empty or malformed. */
+function functionsOf(script: V8Script): V8Function[] | null {
+  if (script.functions.length === 0) return null
+  const functions: V8Function[] = []
+  for (const item of script.functions) {
+    const fn = asV8Function(item)
+    if (!fn) return null
+    functions.push(fn)
+  }
+  return functions
+}
+
+/** True when two function entries describe the same ranges and can share counts. */
+function sameFunctionShape(left: V8Function, right: V8Function): boolean {
+  if (left.functionName !== right.functionName || left.isBlockCoverage !== right.isBlockCoverage) return false
+  if (left.ranges.length !== right.ranges.length) return false
+  return left.ranges.every((range, index) => {
+    const other = right.ranges[index]
+    return other !== undefined && range.startOffset === other.startOffset && range.endOffset === other.endOffset
+  })
+}
+
+/** True when two dumps of one script line up function-for-function. */
+function alignedFunctions(left: readonly V8Function[], right: readonly V8Function[]): boolean {
+  return left.length === right.length && left.every((fn, index) => {
+    const other = right[index]
+    return other !== undefined && sameFunctionShape(fn, other)
+  })
+}
+
+/** Add the execution counts of an aligned dump onto the ranges already kept. */
+function sumAlignedFunctions(left: readonly V8Function[], right: readonly V8Function[]): V8Function[] {
+  return left.map((fn, index) => {
+    const other = right[index]
+    return {
+      functionName: fn.functionName,
+      isBlockCoverage: fn.isBlockCoverage,
+      ranges: fn.ranges.map((range, rangeIndex) => ({
+        startOffset: range.startOffset,
+        endOffset: range.endOffset,
+        count: range.count + (other?.ranges[rangeIndex]?.count ?? 0),
+      })),
+    }
+  })
+}
+
+/** Fold one script into the bucket for its file. A different shape stays separate. */
+function absorbScript(bucket: PendingScript[], script: V8Script): void {
+  const functions = functionsOf(script)
+  if (!functions) return
+  for (const pending of bucket) {
+    if (!alignedFunctions(pending.functions, functions)) continue
+    pending.functions = sumAlignedFunctions(pending.functions, functions)
+    return
+  }
+  bucket.push({ url: script.url, functions })
+}
+
+/** Group every host subject in the spool by repo-relative path. */
+function collectPendingScripts(
+  v8Dir: string,
+  root: string,
+  includePrefix: string,
+  excluded: readonly string[],
+): Map<string, PendingScript[]> {
+  const grouped = new Map<string, PendingScript[]>()
+  if (!fs.existsSync(v8Dir)) return grouped
+  for (const name of fs.readdirSync(v8Dir)) {
+    if (!name.endsWith('.json')) continue
+    let document: unknown
+    try {
+      document = JSON.parse(fs.readFileSync(path.join(v8Dir, name), 'utf8'))
+    } catch {
+      continue
+    }
+    for (const script of v8ScriptsOf(document)) {
+      const rel = scriptPathOf(script.url, root)
+      if (!rel || !isCoverageSubject(rel, { includePrefix, excluded })) continue
+      const bucket = grouped.get(rel) ?? []
+      absorbScript(bucket, script)
+      if (bucket.length > 0) grouped.set(rel, bucket)
+    }
+  }
+  return grouped
+}
+
 export interface ChildCoverageOptions {
   /** Directory the children wrote `coverage-*.json` into. */
   v8Dir: string
@@ -144,52 +273,55 @@ export async function childCoverageLcov({
   includePrefix = DEFAULT_INCLUDE_PREFIX,
   excluded = DEFAULT_EXCLUDED_SEGMENTS,
 }: ChildCoverageOptions): Promise<string> {
-  if (!fs.existsSync(v8Dir)) return ''
+  const pending = collectPendingScripts(v8Dir, root, includePrefix, excluded)
+  if (pending.size === 0) return ''
   const stack = await loadConverterStack()
   const coverageMap = stack.coverage.createCoverageMap({})
-  const seen = new Set<string>()
   const absoluteToRel = new Map<string, string>()
-  for (const name of fs.readdirSync(v8Dir)) {
-    if (!name.endsWith('.json')) continue
-    let document: unknown
+  for (const [rel, scripts] of pending) {
+    const absolute = path.join(root, rel)
+    let source: string
     try {
-      document = JSON.parse(fs.readFileSync(path.join(v8Dir, name), 'utf8'))
+      source = fs.readFileSync(absolute, 'utf8')
     } catch {
       continue
     }
-    for (const script of v8ScriptsOf(document)) {
-      const rel = scriptPathOf(script.url, root)
-      if (!rel || seen.has(rel) || !isCoverageSubject(rel, { includePrefix, excluded })) continue
-      const absolute = path.join(root, rel)
-      let source: string
+    // Strip mode keeps byte offsets: the V8 ranges stay valid on the source.
+    const code = stripTypeScriptTypes(source, { mode: 'strip' })
+    let ast: unknown
+    try {
+      ast = await stack.vite.parseAstAsync(code)
+    } catch {
+      // A file the converter cannot parse is reported as missing coverage by
+      // the baseline, never silently mapped to a wrong line.
+      continue
+    }
+    let converted = false
+    for (const script of scripts) {
       try {
-        source = fs.readFileSync(absolute, 'utf8')
-      } catch {
-        continue
-      }
-      // Strip mode keeps byte offsets: the V8 ranges stay valid on the source.
-      const code = stripTypeScriptTypes(source, { mode: 'strip' })
-      try {
-        const ast = await stack.vite.parseAstAsync(code)
-        const data = await stack.convert.convert({ ast, code, coverage: script, wrapperLength: 0 })
+        const data = await stack.convert.convert({
+          ast,
+          code,
+          coverage: { url: script.url, functions: script.functions },
+          wrapperLength: 0,
+        })
         coverageMap.merge(stack.coverage.createCoverageMap(data))
-        absoluteToRel.set(absolute, rel)
-        try {
-          // macOS temp roots are symlinked (`/var` -> `/private/var`): record
-          // both spellings so the rendered SF line resolves to a known file.
-          absoluteToRel.set(fs.realpathSync(absolute), rel)
-        } catch {
-          // the original spelling is enough when realpath cannot resolve it.
-        }
-        seen.add(rel)
+        converted = true
       } catch {
-        // A file the converter cannot parse is reported as missing coverage by
-        // the baseline, never silently mapped to a wrong line.
         continue
       }
     }
+    if (!converted) continue
+    absoluteToRel.set(absolute, rel)
+    try {
+      // macOS temp roots are symlinked (`/var` -> `/private/var`): record
+      // both spellings so the rendered SF line resolves to a known file.
+      absoluteToRel.set(fs.realpathSync(absolute), rel)
+    } catch {
+      // the original spelling is enough when realpath cannot resolve it.
+    }
   }
-  if (seen.size === 0) return ''
+  if (absoluteToRel.size === 0) return ''
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-child-cov-'))
   try {
     const context = stack.report.createContext({ dir: outDir, coverageMap })
