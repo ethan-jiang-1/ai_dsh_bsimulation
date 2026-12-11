@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-11
 severity: P1
 fix: canary-native-cache
 family: canary-executes-declared-gates
+review: agent
+reviewed: 2026-12-11
+reviewer: subagent:cache-reviewer
+review_note: backlog:prove-red BUG-718 RED then GREEN; 远端 run 48718939629 上 addon 报错消失、失败 22→7（剩余附 BUG-719）；独立评审 subagent:cache-reviewer PASS，nits 已修
 ---
 
 # BUG-718: keyless 缓存命中时缺少原生 addon（22 个 CI-only 失败的主因）
