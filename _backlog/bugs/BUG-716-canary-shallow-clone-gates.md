@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-11
 severity: P1
 fix: ci-canary-determinism
@@ -36,7 +36,8 @@ FAIL openspec
   （"假定它曾被跟踪"），于是归档文件里提到的已退役 `probes/lib/` 被当成现存行，报「which no row covers」；
   同一函数对 `fc375e4f` 的 `git cat-file` 也因缺少对象而告警（`--strict-warnings` 下升级为红）。
 - `tools/backlog/card.ts` 的 `resolveChangeModifiedFiles()` 用 `git log --diff-filter=A` 定位 change 的诞生提交；
-  浅克隆里那条提交不存在，解析退化为空/工作树口径，`skip_specs` 的可修改面因此判错，报出整份 shipped pack 面。
+  浅克隆的边界提交被当成 root commit，`diff-tree --root` 于是列出整个树，`skip_specs` 的"被改动面"变成整份 shipped pack。
+  （修正：早先写成"解析退化为空"是错的——空集不会产生该报错。）
 
 **boundary**：完整历史（本机、任何 `fetch-depth: 0` 的 job）下两 gate 都正常；`whole-client`/`dom-smoke` 不跑 `verify`，不受影响。
 `dsh-page` job 已经显式写了 `fetch-depth: 0`——同一文件里已有一个正确样本。
@@ -72,9 +73,29 @@ FAIL openspec
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run tests/checks/release/canary-job-prerequisites.test.ts` 在未加 `fetch-depth: 0` 的工作流上 → `BUG-716` 用例红
-- 后绿: 同一命令 → 3 passed
-- 变异: `pnpm backlog:prove-red BUG-716-canary-shallow-clone-gates`
+- 先红: `pnpm exec vitest run --config vitest.config.ts tests/checks/release/canary-job-prerequisites.test.ts` -> `keyless` 无 `fetch-depth: 0` -> `BUG-716` 用例红（AssertionError: `keyless` runs verify on a shallow clone）
+- 后绿: 同一命令 -> 3 passed
+- 变异: `pnpm backlog:prove-red BUG-716-canary shallow clone gates`（反向补丁见下，即把工作流改回旧接线）
+
+```diff
+diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-canary.yml
+index 311758c9..c4e926ee 100644
+--- b/.github/workflows/release-canary.yml
++++ a/.github/workflows/release-canary.yml
+@@ -11,12 +11,9 @@ jobs:
+     runs-on: macos-latest
+     timeout-minutes: 30
+     steps:
+-      # BUG-716: `surface` treats every retired path as tracked on a shallow repo,
+-      # and the change-impact resolution looks its baseline up with `git log`.
+       - uses: actions/checkout@v4
+         with:
+           submodules: recursive
+-          fetch-depth: 0
+       - uses: actions/setup-node@v4
+         with:
+           node-version: 24
+```
 
 ## 修复关联
 

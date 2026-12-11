@@ -66,6 +66,10 @@ function jobBlocks(input: string): Map<string, string> {
 
 const blocks = jobBlocks(source)
 
+/** Comments are not configuration: a `# fetch-depth: 0` line must not satisfy a check. */
+const withoutComments = (block: string): string =>
+  block.split('\n').filter(line => !line.trim().startsWith('#')).join('\n')
+
 const needsVendoredArtifacts: ReadonlyArray<{ job: string; command: RegExp }> = [
   { job: 'keyless', command: /pnpm verify --strict-warnings/ },
   { job: 'whole-client', command: /pnpm test:client:whole/ },
@@ -85,6 +89,7 @@ test('BUG-714: every canary job that needs vendored artifacts builds them before
     assert.ok(installAt >= 0, `\`${job}\` must install the vendored DSH dependencies (BUG-714)`)
     const buildAt = indexOf(steps, /tools\/dev\/vendor-build\.sh/)
     assert.ok(buildAt >= 0, `\`${job}\` must build the vendored DSH artifacts (BUG-714)`)
+    assert.doesNotMatch(withoutComments(blocks.get(job) ?? ''), /^\s+if:\s*false\b/m, `\`${job}\` disables a step; a disabled prerequisite proves nothing`)
     assert.ok(installAt < commandAt, `\`${job}\` installs the vendored tree after its command`)
     assert.ok(buildAt < commandAt, `\`${job}\` builds the vendored tree after its command`)
   }
@@ -112,6 +117,6 @@ test('BUG-716: every canary job that runs verify checks out full history', () =>
   for (const [job] of verifyJobs) {
     const block = blocks.get(job)
     assert.ok(block, `the workflow has no \`${job}\` job`)
-    assert.match(block, /fetch-depth:\s*0/, `\`${job}\` runs verify on a shallow clone (BUG-716)`)
+    assert.match(withoutComments(block), /fetch-depth:\s*0/, `\`${job}\` runs verify on a shallow clone (BUG-716)`)
   }
 })

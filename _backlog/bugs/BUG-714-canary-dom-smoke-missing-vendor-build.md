@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-11
 severity: P1
 fix: ci-canary-determinism
@@ -65,8 +65,8 @@ The package may have incorrect main/module/exports specified in its package.json
 
 - 编组: cluster
 - 共同契约: canary 每个 job 必须在正确的树上执行它声明的 gate（前置与树形都对）
-- 同组: none
-- 不并组: BUG-715（whole-client 双 React）——同一 run 的邻居，但机制不同（安装顺序导致的模块双份），不共享同一契约规则，分别落
+- 同组: BUG-715、BUG-716
+- 不并组: BUG-717（Windows spawn EFTYPE）——平台可执行性，与「在正确的树上跑 gate」无关
 
 ## 修好判据
 
@@ -75,13 +75,45 @@ The package may have incorrect main/module/exports specified in its package.json
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: 待填（先补 gate 测试，在未补步骤的 workflow 上应红）
-- 后绿: 待填
-- 变异: `pnpm backlog:prove-red BUG-714-canary-dom-smoke-missing-vendor-build`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts tests/checks/release/canary-job-prerequisites.test.ts` -> `dom-smoke` 缺 vendored install/build -> `BUG-714` 用例红（AssertionError: `dom-smoke` must install the vendored DSH dependencies）
+- 后绿: 同一命令 -> 3 passed
+- 变异: `pnpm backlog:prove-red BUG-714-canary dom smoke missing vendor build`（反向补丁见下，即把工作流改回旧接线）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-canary.yml
+index c4e926ee..a917376d 100644
+--- b/.github/workflows/release-canary.yml
++++ a/.github/workflows/release-canary.yml
+@@ -65,28 +59,7 @@ jobs:
+         with:
+           node-version: 24
+       - run: corepack enable
+-      # BUG-714: the DOM smoke loads the vendored client packages through their
+-      # `lib/` entries, which are local build outputs. Without this the job dies at
+-      # module resolution before any assertion runs.
+-      - name: Install the vendored DSH dependencies
+-        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
+-      - name: Cache vendored DSH build artifacts
+-        id: vendor-build-cache
+-        uses: actions/cache@v4
+-        with:
+-          path: |
+-            vendor/dsh/vendor/*/lib
+-            vendor/dsh/packages/*/*/lib
+-            vendor/dsh/apps/*/lib
+-            vendor/dsh/apps/web/dist
+-            vendor/dsh/native/system/prebuilds
+-          key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+-      - name: Build vendored DSH artifacts
+-        if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+-        run: bash tools/dev/vendor-build.sh
+-      # BUG-715: the root install stays last so the test tree has one React copy.
+-      - name: Install the root workspace last
+-        run: pnpm install --frozen-lockfile
++      - run: pnpm install --frozen-lockfile
+       - run: pnpm build:pack
+       - run: pnpm exec tsx probes/e2e/dom-replay.ts --out runtime/e2e/dom/replay.png
+       - uses: actions/upload-artifact@v4
 ```
 
 ## 修复关联

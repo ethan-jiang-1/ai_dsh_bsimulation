@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-11
 severity: P1
 fix: ci-canary-determinism
@@ -70,23 +70,71 @@ TypeError: Cannot read properties of null (reading 'useRef')
 
 - 编组: cluster
 - 共同契约: canary 每个 job 必须在正确的树上执行它声明的 gate（前置与树形都对）
-- 同组: none
-- 不并组: BUG-714（dom-smoke 缺 vendored 构建）——同一 run，但缺的是步骤而非双份模块；两卡可同 change 落地，不共享契约规则
+- 同组: BUG-714、BUG-716
+- 不并组: BUG-717（Windows spawn EFTYPE）——平台可执行性，与「在正确的树上跑 gate」无关
 
 ## 修好判据
 
-- 永久回归: `tests/checks/release/canary-job-prerequisites.test.ts :: the canary builds the vendored tree before the root install`
+- 永久回归: `tests/checks/release/canary-job-prerequisites.test.ts :: BUG-715: the canary installs the root workspace after the vendored tree`
 - boundary：本机现有接线（root install 收尾）下 `pnpm test:client:whole` 继续 42/42；`unit`/`client` lane 不受影响。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: 待填（复现建立后填）
-- 后绿: 待填
-- 变异: `pnpm backlog:prove-red BUG-715-canary-whole-client-dual-react`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts tests/checks/release/canary-job-prerequisites.test.ts` -> `keyless` root install 先于 vendored -> `BUG-715` 用例红（AssertionError: `keyless` must install the vendored tree before the root workspace）
+- 后绿: 同一命令 -> 3 passed
+- 变异: `pnpm backlog:prove-red BUG-715-canary whole client dual react`（反向补丁见下，即把工作流改回旧接线）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-canary.yml
+index c4e926ee..a917376d 100644
+--- b/.github/workflows/release-canary.yml
++++ a/.github/workflows/release-canary.yml
+@@ -18,11 +18,7 @@ jobs:
+         with:
+           node-version: 24
+       - run: corepack enable
+-      # BUG-715: the vendored workspace must be installed before the root workspace.
+-      # The root install is what links the vendored packages at the root store, so
+-      # keeping it last is what leaves the test tree with a single copy of React.
+-      - name: Install the vendored DSH dependencies
+-        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
++      - run: pnpm install --frozen-lockfile
+       - name: Cache vendored DSH build artifacts
+         id: vendor-build-cache
+         uses: actions/cache@v4
+@@ -36,9 +32,7 @@ jobs:
+           key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+       - name: Build vendored DSH artifacts
+         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+-        run: bash tools/dev/vendor-build.sh
+-      - name: Install the root workspace last
+-        run: pnpm install --frozen-lockfile
++        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh
+       - run: pnpm build:pack
+       - name: Fetch the pull-request base for the baseline ratchet
+         if: github.event_name == 'pull_request'
+@@ -107,10 +80,8 @@ jobs:
+         with:
+           node-version: 24
+       - run: corepack enable
+-      # BUG-715: vendored install first, root install last — the root install links
+-      # the vendored packages at the root store, leaving one React in the test tree.
+-      - name: Install the vendored DSH dependencies
+-        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
++      - run: pnpm install --frozen-lockfile
++      - run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
+       - name: Cache vendored DSH build artifacts
+         id: vendor-build-cache
+         uses: actions/cache@v4
+@@ -125,8 +96,6 @@ jobs:
+       - name: Build vendored DSH artifacts
+         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+         run: bash tools/dev/vendor-build.sh
+-      - name: Install the root workspace last
+-        run: pnpm install --frozen-lockfile
+       - run: pnpm test:client:whole
+ 
+   dsh-page:
 ```
 
 ## 修复关联
