@@ -134,6 +134,10 @@ The page probe uses the same `PATH` resolution automatically:
 For the build details and `--dsh-bin` fallback when the vendored Web build is skipped, see
 [tools/dev/README](../../tools/dev/README.md#vendor-full-build-webpreview).
 
+The same `lib/` build is required before `pnpm verify`: the `pack` gate reads
+`packages/bizsim-pack/lib/` (gitignored). Run `pnpm build:pack` once after
+install; `pnpm export-dist` also builds it before packing.
+
 ```sh
 pnpm dev:gui                    # reuse the recorded server, else start one
 pnpm dev:gui --workspace ~/my-project

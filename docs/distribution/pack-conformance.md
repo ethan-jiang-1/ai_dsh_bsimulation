@@ -155,7 +155,7 @@ implementation-level ones are:
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.ts` + `pack-install` |
 | Market index is a valid format-1 document | `tests/checks/release/market-index.test.ts` (pinned host `parseMarketIndex`) |
 | Generated manual repeats the release facts | `tests/checks/release/manual-facts.test.ts` + `checks/gates/release.ts` digest row |
-| Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.ts` (boot) + `pack-install` |
+| Real activation (boot, port accepts, `/bizsim/workspace` 200 with the expected workspace, no activation error) | `checks/release/profile-smoke.ts` (boot + route) + `pack-install` |
 | Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.spec.ts` :: every preset bundledSkillDir resolves to a real skill root |
 | Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.ts`, `tests/lib/case/portability.e2e.ts` |
 | closed vs published | `tests/lib/delivery/publish.spec.ts` |

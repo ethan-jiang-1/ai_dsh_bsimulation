@@ -253,6 +253,10 @@
       "lane": "checks",
       "tests": 3
     },
+    "tests/checks/release/boot-workspace.test.ts": {
+      "lane": "checks",
+      "tests": 4
+    },
     "tests/checks/release/canary-job-prerequisites.test.ts": {
       "lane": "checks",
       "tests": 7
@@ -287,7 +291,7 @@
     },
     "tests/checks/release/release-artifact.test.ts": {
       "lane": "checks",
-      "tests": 7
+      "tests": 8
     },
     "tests/checks/release/tag-archive.test.ts": {
       "lane": "checks",

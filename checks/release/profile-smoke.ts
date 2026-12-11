@@ -15,6 +15,7 @@ import { createVendorDshWrapper, makeRunner, resolveInstalledDshBin } from './sm
 import { readSurface, surfaceDiff, surfaceOf } from '../../tools/evidence/surface.ts'
 import { assertSingleWriter } from './single-writer.ts'
 import { bootPayloadProblems } from './boot-page.ts'
+import { workspaceRouteProblems } from './boot-workspace.ts'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 process.env.DSH_PERMISSION_MODE = 'workspace-write'
@@ -93,19 +94,48 @@ function waitForPort(port: number, child: ChildProcess, output: () => string, ti
   })
 }
 
-async function bootPage(url: string, timeoutMs = 15000): Promise<{ status: number; body: string }> {
+interface BootPageResult {
+  readonly status: number
+  readonly body: string
+  readonly cookie?: string | undefined
+}
+
+function cookieHeader(headers: Headers): string {
+  return headers.getSetCookie()
+    .map(entry => entry.split(';')[0] ?? '')
+    .filter(Boolean)
+    .join('; ')
+}
+
+async function bootPage(url: string, timeoutMs = 15000): Promise<BootPageResult> {
   const signal = (): AbortSignal => AbortSignal.timeout(timeoutMs)
   const first = await fetch(url, { redirect: 'manual', signal: signal() })
+  const firstCookie = cookieHeader(first.headers)
   if (first.status < 300 || first.status >= 400) {
-    return { status: first.status, body: await first.text() }
+    return { status: first.status, body: await first.text(), ...(firstCookie ? { cookie: firstCookie } : {}) }
   }
   const location = first.headers.get('location') ?? '/'
-  const cookie = first.headers.getSetCookie().map(entry => entry.split(';')[0]).join('; ')
   const second = await fetch(new URL(location, url), {
-    headers: cookie ? { cookie } : {},
+    headers: firstCookie ? { cookie: firstCookie } : {},
     signal: signal(),
   })
-  return { status: second.status, body: await second.text() }
+  const cookie = [firstCookie, cookieHeader(second.headers)].filter(Boolean).join('; ')
+  return { status: second.status, body: await second.text(), ...(cookie ? { cookie } : {}) }
+}
+
+async function fetchWorkspaceRoute(url: string, cookie: string | undefined): Promise<{ status: number; body: unknown }> {
+  const base = url.split('?')[0] ?? url
+  const response = await fetch(new URL('/bizsim/workspace', base), {
+    headers: cookie ? { cookie } : {},
+    signal: AbortSignal.timeout(15000),
+  })
+  const text = await response.text()
+  try {
+    const body: unknown = JSON.parse(text)
+    return { status: response.status, body }
+  } catch {
+    return { status: response.status, body: text }
+  }
 }
 
 async function waitForBootUrl(getOutput: () => string, port: number, timeoutMs = 10000): Promise<string> {
@@ -122,6 +152,8 @@ async function waitForBootUrl(getOutput: () => string, port: number, timeoutMs =
 
 async function bootProfile(homeDir: string): Promise<void> {
   const port = 3200 + (process.pid % 200)
+  const bootWorkspace = path.join(tmp, 'boot-workspace')
+  fs.mkdirSync(bootWorkspace, { recursive: true })
   const sourceCli = path.join(root, 'vendor/dsh/apps/cli/src/bin.ts')
   if (!resolvedDshBin && !fs.existsSync(vendorWeb)) {
     throw new Error(
@@ -141,6 +173,7 @@ async function bootProfile(homeDir: string): Promise<void> {
         DSH_HOME: homeDir,
         BSIM_INHERIT_CREDENTIALS: '0',
         BSIM_AUTO_DEFAULT_WORKSPACE: '0',
+        BSIM_WORKSPACE: bootWorkspace,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
@@ -170,7 +203,10 @@ async function bootProfile(homeDir: string): Promise<void> {
       })
       page = await bootPage(url)
     }
-    const problems = bootPayloadProblems(page)
+    const problems = [
+      ...bootPayloadProblems(page),
+      ...workspaceRouteProblems(await fetchWorkspaceRoute(url, page.cookie), bootWorkspace),
+    ]
     if (problems.length > 0) {
       throw new Error(`${problems.join('; ')} (${url})`)
     }
@@ -379,7 +415,7 @@ try {
     }
   }
   await bootProfile(home)
-  process.stdout.write(`profile smoke: PASS (${rows} rows, identity stable, home=${home})\n`)
+  process.stdout.write(`profile smoke: PASS (${rows} rows, identity stable, cockpit /bizsim/workspace 200, home=${home})\n`)
   sharedSmoke(tarball)
   standaloneSmoke(tarball)
   if (packHash() !== packBefore) throw new Error('install/setup wrote into the pack directory')

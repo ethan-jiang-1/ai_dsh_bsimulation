@@ -106,6 +106,10 @@ export function isDeclaredSurface(rel: string): boolean {
 const CLIENT_BUNDLE = 'lib/client.js'
 const REPO_ONLY = /(^|\/)(docs|tests|checks|tools|openspec|_backlog|packages|runtime|vendor|snapshots)\//
 const REPO_ONLY_ANY = /(^|[\s(（"'`=:])(docs|tests|checks|tools|openspec|_backlog|packages|runtime|vendor|snapshots)\//
+// `src/` is a repository-only build input, but a shipped declaration can
+// legitimately contain it inside `lib/types/src/…`; require the token to begin
+// with the repository path, not merely contain a `/src/` segment.
+const REPO_ONLY_SRC = /(^|[\s(（"'`=:])(?:\.\/)?src\//
 
 export interface PackedDocEntry {
   rel: string
@@ -121,14 +125,14 @@ function packedDocProblems(files: readonly string[], docs: readonly PackedDocEnt
     for (const match of prose.matchAll(/`([^`\n]+)`/g)) {
       const token = (match[1] ?? '').trim()
       if (/^(https?:|mailto:)/.test(token)) continue
-      if (REPO_ONLY.test(token) || REPO_ONLY_ANY.test(token)) {
+      if (REPO_ONLY.test(token) || REPO_ONLY_ANY.test(token) || REPO_ONLY_SRC.test(token)) {
         problems.push(`packed ${rel} names repository-only path \`${token}\`; a shipped document addresses an installed reader`)
       }
     }
     for (const match of prose.matchAll(/\]\(([^)]+)\)/g)) {
       const target = (match[1] ?? '').split('#')[0] ?? ''
       if (/^(https?:|mailto:)/.test(target)) continue
-      if (REPO_ONLY.test(target)) problems.push(`packed ${rel} links repository-only path \`${target}\``)
+      if (REPO_ONLY.test(target) || REPO_ONLY_SRC.test(target)) problems.push(`packed ${rel} links repository-only path \`${target}\``)
     }
   }
   return problems

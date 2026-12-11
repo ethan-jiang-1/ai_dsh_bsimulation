@@ -34,7 +34,7 @@ The only publish unit. It contains:
   `analyst`, `critic`, `panelist`, `validator`;
 - `scaffold/` — run manual, reference, and run templates (pack assets, not a workspace);
 - `scripts/bsim/` — the product CLI (`setup/doctor/init/status/list/index/digest/calc/check/advance/decide/block/session/feedback/trace/publish/brief/pack/rerun/research/export/import/archive/restore/purge/accept-pack/migrate-case/adopt/start/clean/uninstall`; `bsim --help` is the canonical list);
-- `src/` — host half (thin), pure libraries, and the prebuilt cockpit client;
+- `lib/` — prebuilt host half, data CLI bundle, and cockpit client;
 - `LICENSE` — MIT.
 
 ## Install (DSH-native, three commands)

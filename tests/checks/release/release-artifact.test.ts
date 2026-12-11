@@ -47,6 +47,27 @@ test('a mismatched tarball name fails', () => {
   assert.match(errors.join('\n'), /tarball filename/)
 })
 
+test('a shipped doc that names repository-only src/ fails; a shipped lib/types path does not', () => {
+  const files = [...valid, 'README.md'].map(file => ({ path: file }))
+  const shape = {
+    files,
+    filename: 'dsh-bizsim-pack-0.1.0.tgz',
+    name: 'dsh-bizsim-pack',
+    version: '0.1.0',
+  }
+  const srcDoc = artifactViolations({
+    ...shape,
+    docs: [{ rel: 'README.md', text: '- `src/` — host half, pure libraries, and the cockpit client' }],
+  })
+  assert.match(srcDoc.join('\n'), /packed README\.md names repository-only path `src\/`/)
+
+  const typesDoc = artifactViolations({
+    ...shape,
+    docs: [{ rel: 'README.md', text: 'declarations at `lib/types/src/index.d.ts`' }],
+  })
+  assert.deepEqual(typesDoc, [])
+})
+
 const REAL_MANIFEST = {
   files: [
     'presets/**', 'scaffold/**', 'scripts/bsim/cli.mjs', 'lib/index.js',

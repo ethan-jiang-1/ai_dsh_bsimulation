@@ -135,7 +135,7 @@ async function verifyPackOutputs(packDir: string): Promise<void> {
   ]
   for (const file of required) {
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
-      throw new Error(`pack: missing built artifact ${path.relative(packDir, file)}`)
+      throw new Error(`pack: missing built artifact ${path.relative(packDir, file)}; run pnpm build:pack`)
     }
   }
   for (const entry of fs.readdirSync(libDir, { withFileTypes: true })) {

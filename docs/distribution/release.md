@@ -62,7 +62,7 @@ Current install and lifecycle facts are owned by
   `license`, `repository`, and no `bin`.
 - **Gates:** `pnpm verify` runs `pack-artifact` and `pack-install` (`profile-smoke.ts`
   + standalone setup/doctor). On a fresh clone without the vendored Web build,
-  `pack-install` auto-discovers an installed `dsh` on `PATH` (or set `DSH_BIN=/path/to/dsh`), or run `pnpm vendor:build` first.
+  `pack-install` auto-discovers an installed `dsh` on `PATH` (or set `DSH_BIN=/path/to/dsh`); run `pnpm vendor:build` for the test suites and `pnpm build:pack` for the pack gates.
 
 ## Pre-release evidence (simulation first)
 

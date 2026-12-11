@@ -17,7 +17,7 @@ remains human-owned (CHARTER §6).
 |---|---|---|---|---|---|
 | L0 structure | repo/pack/preset/docs structure | [checks](../../checks/README.md) | R&D green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` (single-pass; `posttest:coverage` checks both host and client) holds the per-file uncovered ledger and branch floors in `checks/quality/coverage-baseline.json` |
 | L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../../probes/e2e/README.md) | R&D green (live model turn is a controlled observation) | controlled observation | Keyless real host: `node probes/e2e/dsh-page.ts` (npm `dsh` on `PATH` or `--dsh-bin`; Chrome; no model); real turn: `node probes/e2e/session.ts` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.ts`; static DOM smoke: `probes/e2e/dom-replay.ts`; headless turn without a page: `probes/session/follow-probe.ts`. |
-| L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` records a second isolated deployment | [release](../distribution/release.md) | R&D green | deterministic test | `pnpm verify` (`pack-install` gate: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor, and served boot payload assertion for `dsh-bizsim-pack/client.js`); `pnpm handoff` prints the four-tuple. |
+| L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` records a second isolated deployment | [release](../distribution/release.md) | R&D green | deterministic test | `pnpm verify` (`pack-install` gate: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor, served boot payload assertion for `dsh-bizsim-pack/client.js`, and a `/bizsim/workspace` 200 with the expected workspace proving the host row is ACTIVE); `pnpm handoff` prints the four-tuple. |
 | L3 domain | Basis/scenario/panel/PEV contracts hold | [tests](../../tests/README.md) | R&D green | deterministic test | Keyless contract suites + fixture BP (`pnpm test`). |
 | L3.5 agent eval | BizSim multi-agent stage slices hold across repeated isolated turns without process-redline (`Minefield`), `Mb > 0` collateral, retry-masking, or `ECG` failures | [probes/eval](../../probes/eval/README.md) | R&D green (keyless calibration); live model run is a controlled observation | controlled observation | Keyless oracle, fixture, and DSH replay smoke: `pnpm probe:eval -- --self-check`; credentialed `DeepSeekHarness` eval (`repeat >= 3`, skips cleanly when uncredentialed): `pnpm probe:eval`. Never substitutes for L4 / [T-023](../../openspec/triggers.md). |
 | L4 delivery | a real BP produces a reviewable brief | [T-023](../../openspec/triggers.md) | release gate; not collected | human review | Human walkthrough on the workspace-entry baseline (T-023); an agent/operator run never substitutes. |
@@ -28,7 +28,7 @@ Mutation kill-rate baseline lives in `checks/mutants/baseline.json` (`pnpm test:
 ### Clean-clone baseline
 
 A fresh checkout with the pinned submodule and local pnpm store passes
-`pnpm install --frozen-lockfile` + `pnpm verify` (auto-discovers an installed `dsh` on `PATH`, or set `DSH_BIN=/path/to/dsh`) +
+`pnpm install --frozen-lockfile` + `pnpm build:pack` + `pnpm verify` (auto-discovers an installed `dsh` on `PATH`, or set `DSH_BIN=/path/to/dsh`) +
 `pnpm export-dist` without a vendored Web build. Running `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including `client-modules.spec.ts`, `dsh-bundle-composition.spec.ts`, `dsh-plugin-lifecycle.spec.ts`, `recorded-turn*.ts`, and `trajectory-interrupted.spec.ts`) or `pnpm test:client:whole` requires the vendored DSH build first (`CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh`; cached in CI by `vendor/MANIFEST.json`).
 
 | Step | Command |
@@ -36,6 +36,7 @@ A fresh checkout with the pinned submodule and local pnpm store passes
 | clone | `git clone --no-hardlinks <repo> <tmp>` |
 | submodule | `git submodule update --init --recursive` |
 | install | `pnpm install --frozen-lockfile` |
+| build pack | `pnpm build:pack` |
 | verify | `pnpm verify` |
 | export | `pnpm export-dist` |
 
