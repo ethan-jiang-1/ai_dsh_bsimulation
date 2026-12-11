@@ -15,7 +15,7 @@
 ## Delivery Record
 
 - 外部行为: 未就绪简报卡片在存在待答 HITL 时不再渲染 draft CTA，只保留 HITL 回答路径
-- 影响面: `packages/bizsim-pack/src/client/decision/brief-not-ready.tsx`, `tests/contracts/dsh-slot-runtime.vitest.ts`, `openspec/specs/cockpit/ui/spec.md`
+- 影响面: `packages/bizsim-pack/src/client/decision/brief-not-ready.tsx`, `tests/contracts/dsh-slot-runtime.vitest.ts`, `checks/mutants/baseline.json`, `checks/release/artifact-manifest.json`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: 客户端渲染条件 / 交互竞争
