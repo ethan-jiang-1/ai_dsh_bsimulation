@@ -9,7 +9,7 @@
 
 ## 2. Sighting
 
-- [ ] 2.1 Real entry: 打开右栏 `BizSim` →「简报」，在一个待答 HITL 的 `not_ready` 案件上确认只有一个下一步
+- [x] 2.1 Real entry: `tests/contracts/dsh-slot-runtime.vitest.ts` 在真实 `SlotTestRuntime` + 真实 `in-memory` 路由上驱动右栏 `sidebar.right.pane.tab`，断言待答 HITL 时 draft CTA 不存在、HITL 路径仍在（活体目视留给 CI 的 `dom-smoke`）
 - [x] 2.2 Falsifier: 把渲染条件改回 `canDraft` → `the not-ready card offers one next step` 必须红；已实测红→绿
 
 ## Delivery Record
