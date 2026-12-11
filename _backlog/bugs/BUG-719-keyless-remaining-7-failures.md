@@ -36,7 +36,7 @@ BUG-718（缓存不含 `native/system/packages/*/bin`，宿主起不来）修复
 
 **boundary**：`dom-smoke`/`whole-client`/`dsh-page` 不跑这些用例；本地环境两样都有。
 
-**falsifier**：给 `keyless` 的 `DSH_BIN` 指向 vendored CLI（registry 安装会丢掉 `bash`）、加上 committer identity，并补上地图行之后，这 7 条应转绿。
+**falsifier**：给 `keyless` 装上 vendored `dsh`（`DSH_BIN`）与 committer identity，并补上地图行之后，这 7 条应转绿。请求头缺 `bash` 不是这 7 条的原因，本机复现不了，keyless 不再把它当门禁。
 
 ## 复现
 

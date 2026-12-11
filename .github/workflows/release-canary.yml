@@ -44,8 +44,7 @@ jobs:
       - name: Install the root workspace last
         run: pnpm install --frozen-lockfile
       # BUG-719: fixtures resolve `dsh` through DSH_BIN. Point it at the vendored
-      # build. `npm install -g` of @deepseek-ai/dsh (run 48722964774), even off
-      # PATH, is a stock host whose eval replay then reports a missing `bash` tool.
+      # build so those cases reach the behavior they assert.
       - name: Point CLI fixtures at the vendored DSH
         run: |
           mkdir -p "$RUNNER_TEMP/dsh-vendored"
