@@ -29,7 +29,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 | `gates/` | `checks/gates/` | `baseline-guard`, `complexity`, `dependency-direction`, `doc-maps`, `document-only`, `framework`, `gate-red-proofs`, `language-discipline`, `lint`, `lint-and-dup`, `lint-ruleset`, `openspec-flow`, `readme-limitations`, `rejected`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `surface-source`, `terms`, `ts-structural-guards`, `verify-export-jsdoc`, `verify-node-next-types` |
 | `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `map-guard`, `new-change`, `openspec-config`, `rejected-workflow`, `status-audit` |
 | `quality/` | `checks/quality/` + `checks/mutants/` | `coverage-gate`, `mutants` |
-| `release/` | `checks/release/` + `tools/release/` | `artifact-clean`, `artifact-manifest`, `boot-page`, `canary-job-prerequisites`, `dist-cleanup`, `dist-refresh`, `export-dist`, `handoff`, `install-literals`, `manual-facts`, `market-index`, `release-artifact`, `tag-archive`, `tag-artifact`, `tag-manifest` |
+| `release/` | `checks/release/` + `tools/release/` | `artifact-clean`, `artifact-manifest`, `boot-page`, `canary-job-prerequisites`, `dist-cleanup`, `dist-refresh`, `export-dist`, `handoff`, `install-literals`, `manual-facts`, `market-index`, `release-artifact`, `tag-archive`, `tag-artifact`, `tag-manifest`, `windows-canary-spawn` |
 | `test/` | `checks/test/` | `child-coverage`, `coverage-scope`, `executed-guard`, `lane-ssot`, `mutant-lock`, `portable-paths`, `suite-discovery`, `test-home` |
 | `verify/` | `checks/verify/` | `local-gates`, `report-retention`, `verify-entry` |
 

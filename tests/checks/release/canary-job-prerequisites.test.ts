@@ -135,3 +135,12 @@ test('BUG-718: the vendored build cache carries the native addon binary', () => 
   }
   assert.doesNotMatch(commentsStripped, /restore-keys/, 'a restore-keys fallback would defeat the key bump')
 })
+
+test('BUG-719: the verify job provisions the host binary and a committer identity', () => {
+  // The CLI fixtures and `pack-install` resolve a real `dsh` on PATH, and `prove-red`
+  // commits inside a throwaway worktree. A bare checkout has neither, so those
+  // suites failed with "dsh not found" / empty proof output instead of asserting.
+  const block = withoutComments(blocks.get('keyless') ?? '')
+  assert.match(block, /npm install -g @deepseek-ai\/dsh@/, '`keyless` must install the pinned host binary (BUG-719)')
+  assert.match(block, /git config --global user\.email/, '`keyless` must give the runner a committer identity (BUG-719)')
+})
