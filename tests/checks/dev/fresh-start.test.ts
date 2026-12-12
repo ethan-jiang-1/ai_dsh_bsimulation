@@ -17,6 +17,23 @@ function has(command: string): boolean {
   return result.status === 0 && result.stdout.trim() !== ''
 }
 
+/**
+ * Ports this worker has already handed out.
+ *
+ * `freePort` probes by binding, then closes, and only then returns the number —
+ * so the port is free again before the caller binds it. Two vitest forks
+ * probing the same range therefore win the same port: calling `freePort()`
+ * twice back to back returns the same number 40 times out of 40. That is the
+ * `EADDRINUSE 127.0.0.1:3132` the canary's coverage run hit (run 48935536240).
+ *
+ * A process-wide reservation does not close the window against *another*
+ * process, so `gui.sh` still runs its own `find_port` on whatever it is given.
+ * What this does guarantee is that no two cases in this file — the ones that
+ * pass an explicit `--port` and then assert on that exact number — can claim
+ * one port between them.
+ */
+const reservedPorts = new Set<number>()
+
 function freePort(startAt = 3132): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = (port: number): void => {
@@ -24,9 +41,16 @@ function freePort(startAt = 3132): Promise<number> {
         reject(new Error(`no free dev port between ${startAt} and 3162`))
         return
       }
+      if (reservedPorts.has(port)) {
+        probe(port + 1)
+        return
+      }
       const server = net.createServer()
       server.once('error', () => { probe(port + 1) })
-      server.listen(port, '127.0.0.1', () => server.close(() => { resolve(port) }))
+      server.listen(port, '127.0.0.1', () => server.close(() => {
+        reservedPorts.add(port)
+        resolve(port)
+      }))
     }
     probe(startAt)
   })

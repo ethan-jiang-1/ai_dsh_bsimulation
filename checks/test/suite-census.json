@@ -343,7 +343,7 @@
     },
     "tests/checks/release/windows-canary-spawn.test.ts": {
       "lane": "checks",
-      "tests": 1
+      "tests": 3
     },
     "tests/checks/test/child-coverage.test.ts": {
       "lane": "checks",

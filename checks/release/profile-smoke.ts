@@ -150,8 +150,37 @@ async function waitForBootUrl(getOutput: () => string, port: number, timeoutMs =
   return `http://127.0.0.1:${port}/`
 }
 
+/**
+ * Ask the OS for a loopback port that is free right now.
+ *
+ * The previous choice was `3200 + (process.pid % 200)`: a fixed 200-port window
+ * keyed on the pid, so two smoke processes whose pids differ by a multiple of
+ * 200 claim the same port, and any other process already holding one is never
+ * noticed. Binding port 0 lets the kernel pick a free port, which is the only
+ * way to get a number that is free at the moment of the answer.
+ *
+ * The number is still released before the child binds it — that window is
+ * inherent to handing a port to another process — but it removes the
+ * self-inflicted collisions between smoke runs.
+ */
+function reserveLoopbackPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      if (address === null || typeof address === 'string') {
+        server.close(() => { reject(new Error('could not read the reserved loopback port')) })
+        return
+      }
+      const { port } = address
+      server.close(() => { resolve(port) })
+    })
+  })
+}
+
 async function bootProfile(homeDir: string): Promise<void> {
-  const port = 3200 + (process.pid % 200)
+  const port = await reserveLoopbackPort()
   const bootWorkspace = path.join(tmp, 'boot-workspace')
   fs.mkdirSync(bootWorkspace, { recursive: true })
   const sourceCli = path.join(root, 'vendor/dsh/apps/cli/src/bin.ts')

@@ -30,6 +30,32 @@ function run(args: readonly string[], env: NodeJS.ProcessEnv = {}): string {
   })
 }
 
+/**
+ * Compare two paths that were normalized the same way.
+ *
+ * `bsim setup` records `path.resolve(--workspace)` and does not resolve
+ * symlinks or Windows 8.3 short names. `fs.realpathSync` does both, and on
+ * win32 it can also return the `\\?\`-prefixed extended-length form — so
+ * comparing one against the other fails on a path that is byte-for-byte the
+ * same directory. The canary reported this on every run, naming a `<TEMP>`
+ * path that looked correct because the recorded side was the plain form:
+ *
+ *   Error: setup recorded <TEMP>\bizsim-windows-XXXX\project 空格
+ *
+ * The recorded value was correct; the comparison mixed two normalizations.
+ * Resolve both sides so the assertion compares identity, not spelling.
+ */
+function sameDirectory(a: string, b: string): boolean {
+  const real = (target: string): string => {
+    try {
+      return fs.realpathSync(target)
+    } catch {
+      return path.resolve(target)
+    }
+  }
+  return real(a) === real(b)
+}
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-windows-'))
 const home = path.join(tmp, 'home with space')
 const workspace = path.join(tmp, 'project 空格')
@@ -51,8 +77,10 @@ try {
   const setup = JSON.parse(run(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json'])) as {
     workspace?: { path?: string }
   }
-  if (!setup.workspace?.path || path.resolve(setup.workspace.path) !== fs.realpathSync(workspace)) {
-    throw new Error(`setup recorded ${setup.workspace?.path ?? '(missing)'}`)
+  if (!setup.workspace?.path || !sameDirectory(setup.workspace.path, workspace)) {
+    throw new Error(
+      `setup recorded ${setup.workspace?.path ?? '(missing)'}; expected ${fs.realpathSync(workspace)}`,
+    )
   }
   if (!fs.existsSync(path.join(home, 'bizsim/setup.json'))) throw new Error('setup record missing')
 

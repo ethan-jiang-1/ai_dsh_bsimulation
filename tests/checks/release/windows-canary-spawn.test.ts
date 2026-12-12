@@ -28,3 +28,32 @@ test('BUG-717: the Windows canary spawns the .mjs script through node, not as a 
     )
   }
 })
+
+test('the canary compares workspace paths through one normalization', () => {
+  // `bsim setup` records `path.resolve(--workspace)`; `fs.realpathSync` resolves
+  // symlinks and 8.3 names and on win32 may add the `\\?\` prefix. Comparing one
+  // against the other failed on every run (60 of 60) even though the recorded
+  // value was correct — the canary is `continue-on-error`, so it was zero signal.
+  // Source scan for the same reason as BUG-717: the defect only exists on win32.
+  const source = fs.readFileSync(CANARY, 'utf8')
+  assert.doesNotMatch(
+    source,
+    /path\.resolve\(\s*setup\.workspace\?\.path\s*\)\s*!==\s*fs\.realpathSync/,
+    'the canary must not compare a resolved path against a realpath',
+  )
+  assert.match(source, /sameDirectory\(/, 'the canary must compare through the shared helper')
+})
+
+test('sameDirectory resolves both sides before comparing', () => {
+  // The helper's behaviour is platform-neutral, but the module runs its canary
+  // at import time and exits on non-win32, so it is asserted as source rather
+  // than imported — the same reason BUG-717 is a source scan.
+  const source = fs.readFileSync(CANARY, 'utf8')
+  assert.match(source, /function sameDirectory\(a: string, b: string\): boolean/)
+  assert.match(source, /return real\(a\) === real\(b\)/, 'both sides must go through the same resolver')
+  assert.match(
+    source,
+    /const real = \(target: string\): string => \{\s*try \{\s*return fs\.realpathSync\(target\)/,
+    'a missing path must fall back to path.resolve rather than throwing',
+  )
+})
