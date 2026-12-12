@@ -1,5 +1,6 @@
 import { errorStderrOrMessage } from '../gates/lib.ts'
 import { artifactManifestProblems, type ArtifactManifestRecord, type PackManifestLike } from './artifact-manifest.ts'
+import { evidenceBaselineOf, evidenceCollectedAtOf, pageEvidenceProblems } from './page-evidence.ts'
 
 const SHA = /^[0-9a-f]{64}$/
 const COMMIT = /^[0-9a-f]{40}$/
@@ -19,6 +20,12 @@ export interface HandoffReportInput {
   vendorTag: string | null | undefined
   vendorCommit: string | null | undefined
   head: string | null | undefined
+  /** Parsed page-evidence record; null when the release act has not collected one. */
+  pageEvidence?: unknown
+  /** Repository-relative evidence path, so a failure names the file to regenerate. */
+  pageEvidencePath?: string | null | undefined
+  /** Clock for the freshness window; tests pin it. */
+  now?: number
   git?: boolean
   dirty?: boolean
   extraTarballs?: string[]
@@ -34,6 +41,7 @@ export interface HandoffFacts {
   baseline: string | null
   vendorCommit: string | null
   host: string | null
+  evidence: { collectedAt: string; baseline: string | null } | null
 }
 
 export interface HandoffReportResult {
@@ -55,6 +63,9 @@ export function handoffReport({
   vendorTag,
   vendorCommit,
   head,
+  pageEvidence = null,
+  pageEvidencePath = null,
+  now,
   git = true,
   dirty = false,
   extraTarballs = [],
@@ -107,6 +118,10 @@ export function handoffReport({
     )
   }
 
+  const evidenceProblems = pageEvidenceProblems(pageEvidence, { baseline: vendorTag ?? null, now })
+  const evidenceLocation = pageEvidencePath ?? 'runtime/reports/e2e/page-evidence.json'
+  errors.push(...evidenceProblems.map(problem => `${evidenceLocation}: ${problem}`))
+
   if (tarball && artifact) {
     if (tarball.name !== expectedTarball) {
       errors.push(`tarball ${JSON.stringify(tarball.name)} != expected ${JSON.stringify(expectedTarball)}`)
@@ -142,6 +157,12 @@ export function handoffReport({
       baseline: artifact?.baseline ?? null,
       vendorCommit: vendorCommit ?? null,
       host: vendorTag ?? null,
+      evidence: pageEvidence === null || pageEvidence === undefined
+        ? null
+        : {
+          collectedAt: evidenceCollectedAtOf(pageEvidence) ?? '',
+          baseline: evidenceBaselineOf(pageEvidence),
+        },
     },
   }
 }

@@ -18,6 +18,8 @@ import { errorCode, errorMessage } from '../../checks/gates/lib.ts'
 import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../../tests/helpers/run.ts'
 import { readSessionText } from '../../packages/bizsim-pack/src/lib/session-log.ts'
 import { resolveInstalledDshBin } from '../../checks/release/smoke-run.ts'
+import { PAGE_EVIDENCE_PATH, PAGE_EVIDENCE_VERSION } from '../../checks/release/page-evidence.ts'
+import { readJsonOrNull } from '../../tools/lib/json.ts'
 import { flag, optionalFlag } from './shared.ts'
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
@@ -74,6 +76,7 @@ function readNumber(value: unknown, fallback: number): number {
 
 const dshBin = flag('--dsh-bin', process.env.DSH_BIN || resolveInstalledDshBin(process.env, ROOT) || '')
 const out = path.resolve(flag('--out', 'runtime/e2e/dsh-page/replay.png'))
+const evidenceFile = path.resolve(optionalFlag('--evidence') ?? path.join(ROOT, PAGE_EVIDENCE_PATH))
 const keep = process.argv.includes('--keep')
 const explicitHome = optionalFlag('--dsh-home')
 const explicitWorkspace = optionalFlag('--workspace')
@@ -259,9 +262,16 @@ function main(): void {
     noSseWarnings: Array.isArray(report?.sseWarnings) && report.sseWarnings.length === 0,
     noBootWarnings: Array.isArray(report?.bootWarnings) && report.bootWarnings.length === 0,
   }
+  const vendor = readJsonOrNull(path.join(ROOT, 'vendor/MANIFEST.json'), (value: unknown) => value as { tag?: unknown })
   const summary = {
+    version: PAGE_EVIDENCE_VERSION,
     ok: Object.values(checks).every(Boolean),
     mode: 'dsh-page',
+    host: {
+      baseline: typeof vendor?.tag === 'string' ? vendor.tag : null,
+      dsh: path.basename(dshBin),
+    },
+    evidence: path.relative(ROOT, evidenceFile),
     startedAt: new Date(startedAt).toISOString(),
     finishedAt: new Date().toISOString(),
     root: path.relative(ROOT, root),
@@ -278,6 +288,8 @@ function main(): void {
   const summaryFile = path.join(path.dirname(out), 'dsh-page-report.json')
   fs.mkdirSync(path.dirname(summaryFile), { recursive: true })
   fs.writeFileSync(summaryFile, `${JSON.stringify(summary, null, 2)}\n`)
+  fs.mkdirSync(path.dirname(evidenceFile), { recursive: true })
+  fs.writeFileSync(evidenceFile, `${JSON.stringify(summary, null, 2)}\n`)
   const datedDir = path.join(path.dirname(out), 'dsh-page-reports')
   fs.mkdirSync(datedDir, { recursive: true })
   fs.writeFileSync(

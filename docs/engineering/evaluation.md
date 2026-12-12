@@ -16,8 +16,8 @@ remains human-owned (CHARTER §6).
 | Face | Proves | Owner | Evidence status | Evidence class | Minimum check |
 |---|---|---|---|---|---|
 | L0 structure | repo/pack/preset/docs structure | [checks](../../checks/README.md) | R&D green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` (single-pass; `posttest:coverage` checks both host and client) holds the per-file uncovered ledger and branch floors in `checks/quality/coverage-baseline.json` |
-| L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../../probes/e2e/README.md) | R&D green (live model turn is a controlled observation) | controlled observation | Keyless real host: `node probes/e2e/dsh-page.ts` (npm `dsh` on `PATH` or `--dsh-bin`; Chrome; no model); real turn: `node probes/e2e/session.ts` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.ts`; static DOM smoke: `probes/e2e/dom-replay.ts`; headless turn without a page: `probes/session/follow-probe.ts`. |
-| L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` records a second isolated deployment | [release](../distribution/release.md) | R&D green | deterministic test | `pnpm verify` (`pack-install` gate: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor, served boot payload assertion for `dsh-bizsim-pack/client.js`, and a `/bizsim/workspace` 200 with the expected workspace proving the host row is ACTIVE); `pnpm handoff` prints the four-tuple. |
+| L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../../probes/e2e/README.md) | R&D green (live model turn is a controlled observation) | controlled observation | Keyless real host: `node probes/e2e/dsh-page.ts` (npm `dsh` on `PATH` or `--dsh-bin`; Chrome; no model) writes `runtime/reports/e2e/page-evidence.json` (version, pinned baseline, per-check booleans), validated by `pnpm release:page-evidence` and required by `pnpm handoff`; real turn: `node probes/e2e/session.ts` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.ts`; static DOM smoke: `probes/e2e/dom-replay.ts`; headless turn without a page: `probes/session/follow-probe.ts`. |
+| L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` records a second isolated deployment | [release](../distribution/release.md) | R&D green | deterministic test | `pnpm verify` (`pack-install` gate: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor, served boot payload assertion for `dsh-bizsim-pack/client.js`, and a `/bizsim/workspace` 200 with the expected workspace proving the host row is ACTIVE); `pnpm handoff` prints the four-tuple plus the page-evidence record. |
 | L3 domain | Basis/scenario/panel/PEV contracts hold | [tests](../../tests/README.md) | R&D green | deterministic test | Keyless contract suites + fixture BP (`pnpm test`). |
 | L3.5 agent eval | BizSim multi-agent stage slices hold across repeated isolated turns without process-redline (`Minefield`), `Mb > 0` collateral, retry-masking, or `ECG` failures | [probes/eval](../../probes/eval/README.md) | R&D green (keyless calibration); live model run is a controlled observation | controlled observation | Keyless oracle, fixture, and DSH replay smoke: `pnpm probe:eval -- --self-check`; credentialed `DeepSeekHarness` eval (`repeat >= 3`, skips cleanly when uncredentialed): `pnpm probe:eval`. Never substitutes for L4 / [T-023](../../openspec/triggers.md). |
 | L4 delivery | a real BP produces a reviewable brief | [T-023](../../openspec/triggers.md) | release gate; not collected | human review | Human walkthrough on the workspace-entry baseline (T-023); an agent/operator run never substitutes. |
@@ -43,9 +43,10 @@ vendor install/build is part of the baseline rather than a test-only extra.
 | verify | `pnpm verify` |
 | export | `pnpm export-dist` |
 
-`pnpm bootstrap` runs the same install/build/vendor sequence as one command,
-probing which parts already exist and ending with `verify:fast`; `--check`
-prints the plan. It refuses Node below 24.9.
+`pnpm bootstrap` runs the same sequence as one command: it inits the submodule
+when missing, installs the vendored tree before the root workspace (the order the
+table and CI already require), builds what is missing, and ends with
+`verify:fast`; `--check` prints the plan. It refuses Node below 24.9.
 
 `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including
 `client-modules.spec.ts`, `dsh-bundle-composition.spec.ts`,

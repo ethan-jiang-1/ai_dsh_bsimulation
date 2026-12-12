@@ -21,6 +21,7 @@ import { repoRoot } from '../../checks/gates/lib.ts'
 import { packDriftedPastCommit } from '../../checks/release/artifact-manifest.ts'
 import type { ArtifactManifestRecord, PackManifestLike } from '../../checks/release/artifact-manifest.ts'
 import { handoffReport, type HandoffReportInput, type HandoffTarballInfo } from '../../checks/release/handoff.ts'
+import { PAGE_EVIDENCE_PATH, readPageEvidence } from '../../checks/release/page-evidence.ts'
 import { errorMessageOf } from '../lib/errors.ts'
 import { readJsonOrNull } from '../lib/json.ts'
 
@@ -44,6 +45,13 @@ const manualPath = path.join(root, '_dist/安装手册.md')
 const manualText = fs.existsSync(manualPath) ? fs.readFileSync(manualPath, 'utf8') : null
 const expectedTarball = packManifest ? `${packManifest.name}-${packManifest.version}.tgz` : null
 const dist = path.join(root, '_dist')
+const evidenceFlag = (() => {
+  const index = process.argv.indexOf('--evidence')
+  return index >= 0 ? process.argv[index + 1] ?? null : null
+})()
+const evidencePath = evidenceFlag ?? PAGE_EVIDENCE_PATH
+const evidenceFile = path.isAbsolute(evidencePath) ? evidencePath : path.join(root, evidencePath)
+const pageEvidence = readPageEvidence(evidenceFile)
 
 const hasGit = fs.existsSync(path.join(root, '.git'))
 let head: string | null = null
@@ -82,6 +90,9 @@ const handoffInput: HandoffReportInput = {
   vendorTag: vendor?.tag,
   vendorCommit: vendor?.commit,
   head,
+  pageEvidence,
+  pageEvidencePath: path.relative(root, evidenceFile),
+  now: Date.now(),
   git: hasGit,
   dirty,
   extraTarballs,
@@ -103,6 +114,7 @@ process.stdout.write(
   + `${tarball ? '' : '  [absent]'}\n`,
 )
 process.stdout.write(`  host     engines.dsh ${facts.enginesDsh ?? '(none)'}  pinned ${facts.baseline ?? '(none)'} @ ${(facts.vendorCommit ?? '').slice(0, 12)}\n`)
+process.stdout.write(`  evidence ${facts.evidence ? `${facts.evidence.collectedAt} @ ${facts.evidence.baseline ?? '(none)'}` : '(none)'}\n`)
 process.stdout.write('  install  dsh --profile bizsim --from-default-profile web --dump-config\n')
 process.stdout.write(`           dsh plugin --profile bizsim add /path/to/${facts.tarball}\n`)
 for (const warning of report.warnings) process.stdout.write(`  ! ${warning}\n`)

@@ -24,7 +24,7 @@ function flag(name: string): string | null {
 const previousRef = flag('--previous-ref')
 if (has('--list')) {
   process.stdout.write(
-    'preflight steps: verify, test (or coverage), openspec:check, openspec:audit, '
+    'preflight steps: page-evidence, verify, test (or coverage), openspec:check, openspec:audit, '
     + 'release:smoke, release:home-canary, release:upgrade-smoke, historical upgrade, '
     + 'optional windows canary, optional export-dist\n',
   )
@@ -67,6 +67,9 @@ if (previousRef) {
 }
 
 const steps: Array<[string, string[]]> = [
+  // Page evidence is the L1 face a release claims; refuse to start the long
+  // matrix when the recorded observation is missing or stale.
+  ['page-evidence', ['release:page-evidence']],
   ['verify', ['verify']],
   ...(has('--skip-coverage') ? [['test', ['test']] as [string, string[]]] : [['test:coverage', ['test:coverage']] as [string, string[]]]),
   ['openspec:check', ['openspec:check']],

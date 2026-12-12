@@ -6,33 +6,47 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readJson } from '../lib/json.ts'
+import { readJson, readJsonOrNull } from '../lib/json.ts'
 import { checkPackArtifact } from '../../checks/release/artifact.ts'
 import { artifactManifestFor } from '../../checks/release/artifact-manifest.ts'
 import { dirtyTreeProblem } from './dirty-guard.ts'
 import { refreshDist } from './dist-refresh.ts'
 import { manualFacts } from './manual-facts.ts'
 import { assertSupportedNode } from '../dev/require-node.ts'
-import { taggedArtifactProblems } from '../../checks/release/tag-artifact.ts'
+import { artifactFieldProblems, taggedArtifactProblems } from '../../checks/release/tag-artifact.ts'
 import { errorStderrOrMessage, repoRoot } from '../../checks/gates/lib.ts'
 
 assertSupportedNode()
 const root = repoRoot()
+// `--check` reproduces the bytes without touching `_dist/` or the tracked manifest.
+const checkOnly = process.argv.includes('--check')
 // The two JSON shapes this command reads: the pack manifest and the pinned vendor record.
 const asPackManifest = (value: unknown): PackManifestForExport => value as PackManifestForExport
 const asVendorManifest = (value: unknown): VendorManifest => value as VendorManifest
 const allowDirty = process.argv.includes('--allow-dirty')
-let status = ''
-try {
-  status = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })
-} catch (error) {
-  console.error(`export-dist: cannot read git status: ${errorStderrOrMessage(error)}`)
-  process.exit(2)
-}
-const dirty = dirtyTreeProblem(status, allowDirty)
-if (dirty) {
-  console.error(`export-dist: ${dirty}`)
-  process.exit(2)
+if (!checkOnly) {
+  let status = ''
+  try {
+    status = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })
+  } catch (error) {
+    console.error(`export-dist: cannot read git status: ${errorStderrOrMessage(error)}`)
+    process.exit(2)
+  }
+  const dirty = dirtyTreeProblem(status, allowDirty)
+  if (dirty) {
+    console.error(`export-dist: ${dirty}`)
+    process.exit(2)
+  }
+} else {
+  // Only the pack bytes matter for reproduction; docs edits elsewhere are fine.
+  const packStatus = execFileSync('git', ['status', '--porcelain', '--', 'packages/bizsim-pack'], {
+    cwd: root,
+    encoding: 'utf8',
+  }).trim()
+  if (packStatus !== '') {
+    console.error(`export-dist --check: packages/bizsim-pack is dirty; the bytes cannot match a committed cut:\n${packStatus}`)
+    process.exit(2)
+  }
 }
 const pack = path.join(root, 'packages/bizsim-pack')
 const dist = path.join(root, '_dist')
@@ -104,6 +118,31 @@ const identity: { errors: string[]; warnings: string[] } = taggedArtifact
   ? taggedArtifactProblems({ tag: manifest.version, taggedArtifact, worktreeArtifact: artifactManifest })
   : { errors: [], warnings: [] }
 for (const warning of identity.warnings) console.error(`export-dist: warning: ${warning}`)
+if (checkOnly) {
+  const trackedPath = path.join(root, 'checks/release/artifact-manifest.json')
+  const tracked = readJsonOrNull(trackedPath, (value: unknown) => value as Record<string, unknown>)
+  const trackedProblems = tracked
+    ? artifactFieldProblems({
+      expected: tracked,
+      actual: artifactManifest,
+      prefix: 'checks/release/artifact-manifest.json',
+      expectedLabel: 'in the tracked record',
+      actualLabel: 'rebuilt from the current tree',
+      remedy: 'run pnpm export-dist to refresh it',
+    })
+    : ['checks/release/artifact-manifest.json is missing or unreadable; run pnpm export-dist']
+  const problems = [...identity.errors, ...trackedProblems]
+  const tagSha = typeof taggedArtifact?.sha256 === 'string' ? taggedArtifact.sha256 : '(none)'
+  discardStage()
+  if (problems.length === 0) {
+    process.stdout.write(`export-dist --check: PASS (${tarballName} ${artifactManifest.sha256} matches ${manifest.version})\n`)
+    process.stdout.write(`  tag ${manifest.version} ${tagSha}\n`)
+  } else {
+    process.stderr.write(`export-dist --check: FAIL (${tarballName})\n`)
+    for (const problem of problems) process.stderr.write(`  - ${problem}\n`)
+  }
+  process.exit(problems.length === 0 ? 0 : 1)
+}
 let applied: ReturnType<typeof refreshDist>
 try {
   // Validation happens before the destination is touched: a refused re-cut

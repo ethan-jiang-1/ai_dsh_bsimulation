@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+/**
+ * Page-evidence verdict: the machine-readable record a real DSH page probe
+ * leaves behind, and the freshness/shape rules a release act requires.
+ *
+ * The probe (`probes/e2e/dsh-page.ts`) writes `runtime/reports/e2e/page-evidence.json`;
+ * `pnpm handoff` and `pnpm release:preflight` read it through this module. This is
+ * a release-act verdict, not a `GATE_LIST` gate: the evidence lives under the
+ * gitignored `runtime/`, so a clean clone must stay green without it.
+ *
+ *   tsx checks/release/page-evidence.ts [--check] [--evidence <path>] [--max-age-days N] [--json]
+ */
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { repoRoot } from '../gates/lib.ts'
+import { readJsonOrNull } from '../../tools/lib/json.ts'
+
+/** The only evidence schema this module reads. */
+export const PAGE_EVIDENCE_VERSION = 1
+/** Repository-relative location the probe writes and the release act reads. */
+export const PAGE_EVIDENCE_PATH = 'runtime/reports/e2e/page-evidence.json'
+/** A page observation older than this is not evidence for today's UI. */
+export const PAGE_EVIDENCE_MAX_AGE_DAYS = 14
+/** Clock skew tolerated before a timestamp counts as "from the future". */
+const FUTURE_TOLERANCE_MS = 5 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export interface PageEvidenceOptions {
+  /** Pinned host tag (`vendor/MANIFEST.json`); when set, the record must match it. */
+  readonly baseline?: string | null | undefined
+  /** Clock used for freshness; defaults to now. */
+  readonly now?: number | undefined
+  readonly maxAgeDays?: number | undefined
+}
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+
+/** The host baseline a record names, or null when it names none. */
+export function evidenceBaselineOf(record: unknown): string | null {
+  const host = asRecord(asRecord(record)?.host)
+  return typeof host?.baseline === 'string' && host.baseline.trim() !== '' ? host.baseline : null
+}
+
+/** The collection time a record names, or null when it is missing/malformed. */
+export function evidenceCollectedAtOf(record: unknown): string | null {
+  const finishedAt = asRecord(record)?.finishedAt
+  if (typeof finishedAt !== 'string' || !Number.isFinite(Date.parse(finishedAt))) return null
+  return finishedAt
+}
+
+/**
+ * Judge one page-evidence record against the current tree.
+ * @param record - parsed JSON (null/undefined when the file is absent)
+ * @param options - pinned baseline, clock, and freshness window
+ * @returns one message per problem; an empty array means the record is usable
+ */
+export function pageEvidenceProblems(record: unknown, options: PageEvidenceOptions = {}): string[] {
+  const parsed = asRecord(record)
+  if (!parsed) return ['page evidence is missing or not a JSON object; run `pnpm test:page:dsh` to collect it']
+  const problems: string[] = []
+  if (parsed.version !== PAGE_EVIDENCE_VERSION) {
+    problems.push(`page evidence version ${String(parsed.version)} != ${PAGE_EVIDENCE_VERSION}; regenerate it with \`pnpm test:page:dsh\``)
+  }
+  if (parsed.mode !== 'dsh-page') {
+    problems.push(`page evidence mode ${JSON.stringify(parsed.mode)} is not "dsh-page"; regenerate it with \`pnpm test:page:dsh\``)
+  }
+  if (parsed.ok !== true) {
+    problems.push('page evidence records a failed run; rerun `pnpm test:page:dsh`')
+  }
+  problems.push(...checkProblems(parsed.checks))
+  problems.push(...freshnessProblems(parsed.finishedAt, options))
+  problems.push(...baselineProblems(parsed.host, options.baseline))
+  return problems
+}
+
+function checkProblems(value: unknown): string[] {
+  const checks = asRecord(value)
+  if (!checks || Object.keys(checks).length === 0) {
+    return ['page evidence has no checks; a record without assertions proves nothing']
+  }
+  const failed = Object.entries(checks).filter(([, passed]) => passed !== true).map(([name]) => name)
+  return failed.length === 0
+    ? []
+    : [`page evidence check(s) failed: ${failed.join(', ')}; rerun \`pnpm test:page:dsh\``]
+}
+
+function freshnessProblems(finishedAt: unknown, options: PageEvidenceOptions): string[] {
+  if (typeof finishedAt !== 'string' || !Number.isFinite(Date.parse(finishedAt))) {
+    return [`page evidence finishedAt is not an ISO timestamp: ${JSON.stringify(finishedAt)}`]
+  }
+  const collected = Date.parse(finishedAt)
+  const now = options.now ?? Date.now()
+  if (collected > now + FUTURE_TOLERANCE_MS) {
+    return [`page evidence finishedAt is in the future (${finishedAt}); the collection clock is wrong`]
+  }
+  const maxAgeDays = options.maxAgeDays ?? PAGE_EVIDENCE_MAX_AGE_DAYS
+  const ageDays = Math.floor((now - collected) / DAY_MS)
+  if (ageDays > maxAgeDays) {
+    return [`page evidence is ${String(ageDays)} days old (max ${String(maxAgeDays)}); rerun \`pnpm test:page:dsh\``]
+  }
+  return []
+}
+
+function baselineProblems(host: unknown, baseline: string | null | undefined): string[] {
+  if (typeof baseline !== 'string' || baseline.trim() === '') return []
+  const collected = evidenceBaselineOf({ host })
+  if (!collected) return ['page evidence names no host baseline; regenerate it with `pnpm test:page:dsh`']
+  return collected === baseline
+    ? []
+    : [`page evidence was collected against ${collected} but vendor/MANIFEST.json pins ${baseline}; rerun \`pnpm test:page:dsh\``]
+}
+
+/** Read and parse one evidence file; missing or malformed JSON returns null. */
+export function readPageEvidence(file: string): unknown {
+  return readJsonOrNull(file, (value: unknown) => value)
+}
+
+/** The pinned host tag a caller should pass as `baseline`. */
+export function pinnedBaseline(root: string): string | null {
+  const manifest = readJsonOrNull(path.join(root, 'vendor/MANIFEST.json'), (value: unknown) => asRecord(value))
+  const tag = manifest?.tag
+  return typeof tag === 'string' && tag.trim() !== '' ? tag : null
+}
+
+function flag(name: string): string | null {
+  const index = process.argv.indexOf(name)
+  return index >= 0 ? (process.argv[index + 1] ?? null) : null
+}
+
+function main(): void {
+  const root = repoRoot()
+  const evidencePath = flag('--evidence') ?? PAGE_EVIDENCE_PATH
+  const maxAge = Number(flag('--max-age-days') ?? PAGE_EVIDENCE_MAX_AGE_DAYS)
+  const baseline = pinnedBaseline(root)
+  const file = path.isAbsolute(evidencePath) ? evidencePath : path.join(root, evidencePath)
+  const record = readPageEvidence(file)
+  const problems = pageEvidenceProblems(record, { baseline, maxAgeDays: Number.isFinite(maxAge) ? maxAge : PAGE_EVIDENCE_MAX_AGE_DAYS })
+  if (process.argv.includes('--json')) {
+    process.stdout.write(`${JSON.stringify({
+      ok: problems.length === 0,
+      path: path.relative(root, file),
+      collectedAt: evidenceCollectedAtOf(record),
+      baseline,
+      problems,
+    }, null, 2)}\n`)
+  } else if (problems.length === 0) {
+    process.stdout.write(`page-evidence: PASS (${evidenceCollectedAtOf(record)}, baseline ${baseline ?? '(none)'}, ${path.relative(root, file)})\n`)
+  } else {
+    process.stdout.write(`page-evidence: FAIL (${path.relative(root, file)})\n`)
+    for (const problem of problems) process.stdout.write(`  - ${problem}\n`)
+  }
+  if (problems.length > 0) process.exitCode = 1
+}
+
+const isMain = process.argv[1] !== undefined
+  && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isMain) main()

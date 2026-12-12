@@ -129,9 +129,11 @@ bash tools/dev/vendor-build.sh
 ```
 
 `bash tools/dev/gui.sh --check` prints the launch readiness without starting a server.
-For the same fresh-clone sequence as one command, `pnpm bootstrap` probes
-`node_modules`, the pack `lib/`, and the vendor Web build, runs only the missing
-steps, then `verify:fast`; `--check` prints the plan. It refuses Node below 24.9.
+For the same fresh-clone sequence as one command, `pnpm bootstrap` probes the
+`vendor/dsh` submodule, the vendored dependencies, `node_modules`, the pack
+`lib/`, and the vendor Web build, runs only the missing steps in dependency order
+(submodule → vendored install → root install → builds), then `verify:fast`;
+`--check` prints the plan. It refuses Node below 24.9.
 The page probe uses the same `PATH` resolution automatically:
 `node probes/e2e/dsh-page.ts` (or pass `--dsh-bin /path/to/dsh`).
 For the build details and `--dsh-bin` fallback when the vendored Web build is skipped, see

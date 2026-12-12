@@ -113,7 +113,7 @@ If it does not cover the problem, open an issue in this repository.
 
 [AGENTS.md](AGENTS.md) is the agent entry; [dev-loop](docs/engineering/dev-loop.md)
 is the human dev loop; [docs/README](docs/README.md) is the architecture backbone. The repo
-rules and commands are in those three, not here. On a fresh clone, `pnpm bootstrap` runs the install/build/vendor sequence (use `--check` to preview; `lib/` is gitignored), then `pnpm verify` automatically uses an installed `dsh` for the install gate (or set `DSH_BIN=/path/to/dsh`; see [dev-env](docs/engineering/dev-environment.md)).
+rules and commands are in those three, not here. On a fresh clone, `pnpm bootstrap` inits the pinned submodule, installs the vendored tree before the root workspace, builds, and ends with `verify:fast` (use `--check` to preview; `lib/` is gitignored). Then `pnpm verify` automatically uses an installed `dsh` for the install gate (or set `DSH_BIN=/path/to/dsh`; see [dev-env](docs/engineering/dev-environment.md)).
 
 ## Status
 
@@ -121,8 +121,8 @@ rules and commands are in those three, not here. On a fresh clone, `pnpm bootstr
 `0.6.2` is the tagged release; `0.6.1` was the previous release.
 <!-- release-status:end -->
 
-The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`, and a clean clone reproduces the same digest with `pnpm export-dist`; `pnpm handoff` prints the four-tuple. The surface is Web-only.
-The 2026-12-12 evidence records the keyless gates, the real page probe, the client-half boot assertion, and the installed-profile `/bizsim/workspace` route probe; the live model turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/engineering/evaluation.md), [release](docs/distribution/release.md). This section is the only current-status copy; evaluation owns the evidence classes and `release.md` owns the release mechanics. The artifact describes its cut commit, not the release tag; a later re-cut needs a new version.
+The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`; `pnpm export-dist -- --check` reproduces the bytes in a temp directory and compares them with the tag record without writing `_dist/`. `pnpm handoff` prints the four-tuple plus the page-evidence record it requires. The surface is Web-only.
+The real page probe writes `runtime/reports/e2e/page-evidence.json` (schema version, pinned host baseline, per-check booleans); `pnpm release:page-evidence` validates it and `pnpm handoff` refuses a missing or stale record. The 2026-12-12 evidence also records the keyless gates, the client-half boot assertion, and the installed-profile `/bizsim/workspace` route probe; the live model turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/engineering/evaluation.md), [release](docs/distribution/release.md). This section is the only current-status copy; evaluation owns the evidence classes and `release.md` owns the release mechanics. The artifact describes its cut commit, not the release tag; a later re-cut needs a new version.
 
 ## Non-goals
 

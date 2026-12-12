@@ -59,6 +59,9 @@ jobs:
           git config --global user.name "canary"
           git config --global user.email "canary@example.invalid"
       - run: pnpm build:pack
+      # The README claims a clean clone reproduces the cut tarball byte for byte;
+      # pack to a temp directory and compare against the tag's record, writing nothing.
+      - run: pnpm export-dist -- --check
       - name: Fetch the pull-request base for the baseline ratchet
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags --depth=1 origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
@@ -205,11 +208,17 @@ jobs:
         run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
       - if: steps.filter.outputs.run == 'true'
         run: pnpm test:page:dsh
+      # The probe wrote runtime/reports/e2e/page-evidence.json; this is the same
+      # verdict `pnpm handoff` applies, so CI proves the record is usable.
+      - if: steps.filter.outputs.run == 'true'
+        run: pnpm release:page-evidence
       - uses: actions/upload-artifact@v4
         if: always() && steps.filter.outputs.run == 'true'
         with:
           name: dsh-page
-          path: runtime/e2e/dsh-page/
+          path: |
+            runtime/e2e/dsh-page/
+            runtime/reports/e2e/page-evidence.json
 
   windows:
     name: windows data-path canary (optional, non-blocking)

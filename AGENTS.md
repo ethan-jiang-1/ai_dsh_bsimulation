@@ -30,7 +30,7 @@ Tracks: `issue` (`推敲中 → 待落地 → 已结`), `bug` (`调查中 → �
 ## Commands
 ```sh
 git submodule update --init --recursive && pnpm install
-pnpm bootstrap                    # fresh clone: Node guard + install/build (+ vendor Web if absent) + verify:fast
+pnpm bootstrap                    # fresh clone: Node guard + submodule + vendored install before root install + build (+ vendor Web if absent) + verify:fast
 source tools/dev/env.sh            # DSH_HOME=runtime/harness-home; hooks + bare dsh
 pnpm vendor:build                  # once on fresh clone; before pnpm test/verify
 pnpm build:pack                    # once on fresh clone; before pnpm verify

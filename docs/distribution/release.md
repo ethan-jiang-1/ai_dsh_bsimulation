@@ -18,9 +18,10 @@ version.
 
 ## Handoff
 
-A handoff is a **four-tuple**, not a directory: the commit, the tarball, its
-SHA-256, and the tested host range. `pnpm handoff` prints it and refuses a tree
-whose tracked record no longer describes the pack:
+A handoff is a **four-tuple plus one record**, not a directory: the commit, the
+tarball, its SHA-256, the tested host range, and the real-page evidence record.
+`pnpm handoff` prints them and refuses a tree whose tracked record no longer
+describes the pack:
 
 ```sh
 pnpm handoff          # human block; exit 1 when blocked
@@ -28,7 +29,12 @@ pnpm handoff --json   # the same verdict as data
 ```
 
 It checks the artifact record, the manual rows, the cut-commit lag, the tarball
-hash when the file is present, and `engines.dsh`. The tarball is gitignored, so
+hash when the file is present, `engines.dsh`, and the page evidence. The evidence
+lives at `runtime/reports/e2e/page-evidence.json` (gitignored, written by
+`pnpm test:page:dsh`): schema version, pinned host baseline, every probe check,
+and timestamps. `pnpm release:page-evidence` validates it standalone; a missing,
+failed, stale (older than 14 days), or wrong-baseline record blocks the handoff
+and names the collecting command. The tarball is gitignored, so
 its absence is a warning, not a failure; a stale record is an error, because
 that is the handoff a receiver cannot reproduce. The `release` gate keeps the
 same verdict on every `pnpm verify`; this command exists so the receiver gets
@@ -93,8 +99,8 @@ override, when the previous artifact is known:
 pnpm run release:upgrade-smoke -- --ref <previous-release-ref>
 ```
 
-The whole preflight is one command; it refuses a dirty tree and fail-fasts. It
-runs `test:coverage` by default (the same suite plus the floors); with
+The whole preflight is one command; it refuses a dirty tree and fail-fasts,
+starting with the page-evidence verdict. It runs `test:coverage` by default (the same suite plus the floors); with
 `--skip-coverage` it runs `test` instead:
 
 ```sh
@@ -179,7 +185,14 @@ the same pack by `checks/release/artifact-manifest.ts`.
 ```sh
 pnpm --dir packages/bizsim-pack pack
 # dsh-bizsim-pack-<version>.tgz
+pnpm export-dist -- --check   # reproduce the cut bytes in a temp dir; writes nothing
 ```
+
+`--check` builds the pack, packs to a temporary directory, and compares the
+result field by field with the tag's recorded artifact (name, version, tarball,
+bytes, SHA-256, host baseline). It never rewrites `_dist/` or
+`checks/release/artifact-manifest.json`, so it is safe on a clean checkout and
+runs in CI after `pnpm build:pack`.
 
 The `pack-artifact` gate runs `pnpm pack --dry-run --json` and rejects a missing
 client/cockpit/HITL, a run/runtime path, a nested tarball, a stale filename, or

@@ -24,6 +24,18 @@ const manualText = [
   '',
 ].join('\n')
 const tarball = { name: 'dsh-bizsim-pack-0.5.6.tgz', bytes: 260682, sha256: SHA }
+const NOW = Date.parse('2026-12-11T12:00:00.000Z')
+const evidence = {
+  version: 1,
+  mode: 'dsh-page',
+  ok: true,
+  startedAt: '2026-12-11T11:58:00.000Z',
+  finishedAt: '2026-12-11T11:59:00.000Z',
+  checks: { exit: true, report: true, surface: true, start: true, screenshot: true },
+  screenshot: 'runtime/e2e/dsh-page/replay.png',
+  host: { baseline: 'dsh-v0.2.1-rc.5', dsh: 'dsh' },
+}
+const EVIDENCE_PATH = 'runtime/reports/e2e/page-evidence.json'
 
 const base = {
   manifest,
@@ -34,6 +46,9 @@ const base = {
   vendorTag: 'dsh-v0.2.1-rc.5',
   vendorCommit: 'b830ec950faba0a46dda564be3e2d854afed94f1',
   head: '7e127cdd4ed0aa1cb5ef4436f3f4f0e68c414ba7',
+  pageEvidence: evidence,
+  pageEvidencePath: EVIDENCE_PATH,
+  now: NOW,
 }
 
 test('an aligned tree is READY and prints the four-tuple', () => {
@@ -50,6 +65,7 @@ test('an aligned tree is READY and prints the four-tuple', () => {
     baseline: 'dsh-v0.2.1-rc.5',
     vendorCommit: 'b830ec950faba0a46dda564be3e2d854afed94f1',
     host: 'dsh-v0.2.1-rc.5',
+    evidence: { collectedAt: '2026-12-11T11:59:00.000Z', baseline: 'dsh-v0.2.1-rc.5' },
   })
 })
 
@@ -107,4 +123,28 @@ test('a missing pack manifest is named, not a crash', () => {
   const report = handoffReport({ ...base, manifest: null, artifact: null })
   assert.equal(report.ok, false)
   assert.match(report.errors.join('\n'), /packages\/bizsim-pack\/package\.json is missing or unreadable/)
+})
+
+test('a handoff without page evidence is blocked and names the collecting command', () => {
+  const report = handoffReport({ ...base, pageEvidence: null })
+  assert.equal(report.ok, false)
+  assert.match(report.errors.join('\n'), /page-evidence\.json/)
+  assert.match(report.errors.join('\n'), /pnpm test:page:dsh/)
+  assert.equal(report.facts.evidence, null)
+})
+
+test('stale page evidence blocks the handoff even when the tarball is aligned', () => {
+  const report = handoffReport({
+    ...base,
+    pageEvidence: { ...evidence, finishedAt: '2026-11-01T00:00:00.000Z' },
+    now: Date.parse('2026-12-12T12:00:00.000Z'),
+  })
+  assert.equal(report.ok, false)
+  assert.match(report.errors.join('\n'), /days old/)
+})
+
+test('evidence collected against another host baseline is refused', () => {
+  const report = handoffReport({ ...base, pageEvidence: { ...evidence, host: { baseline: 'dsh-v0.2.2-rc.5' } } })
+  assert.equal(report.ok, false)
+  assert.match(report.errors.join('\n'), /dsh-v0\.2\.2-rc\.5/)
 })

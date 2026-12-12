@@ -43,7 +43,7 @@
     },
     "tests/checks/dev/bootstrap.test.ts": {
       "lane": "checks",
-      "tests": 4
+      "tests": 8
     },
     "tests/checks/dev/dev-headless.test.ts": {
       "lane": "checks",
@@ -275,7 +275,7 @@
     },
     "tests/checks/release/canary-job-prerequisites.test.ts": {
       "lane": "checks",
-      "tests": 7
+      "tests": 9
     },
     "tests/checks/release/clean-clone-docs.test.ts": {
       "lane": "checks",
@@ -291,11 +291,11 @@
     },
     "tests/checks/release/export-dist.test.ts": {
       "lane": "checks",
-      "tests": 3
+      "tests": 5
     },
     "tests/checks/release/handoff.test.ts": {
       "lane": "checks",
-      "tests": 10
+      "tests": 13
     },
     "tests/checks/release/install-literals.test.ts": {
       "lane": "checks",
@@ -312,6 +312,10 @@
     "tests/checks/release/pack-build-error.test.ts": {
       "lane": "checks",
       "tests": 1
+    },
+    "tests/checks/release/page-evidence.test.ts": {
+      "lane": "checks",
+      "tests": 11
     },
     "tests/checks/release/release-artifact.test.ts": {
       "lane": "checks",

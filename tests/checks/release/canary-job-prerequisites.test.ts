@@ -149,3 +149,27 @@ test('BUG-719: the verify job provisions the host binary and a committer identit
   assert.doesNotMatch(block, /GITHUB_PATH/, '`keyless` must not put the vendored dsh on PATH (BUG-719)')
   assert.match(block, /git config --global user\.email/, '`keyless` must give the runner a committer identity (BUG-719)')
 })
+
+test('the clean-clone digest check runs after the pack build, before verify', () => {
+  const steps = jobs.get('keyless')
+  assert.ok(steps, 'the workflow has no `keyless` job')
+  const buildAt = indexOf(steps, /pnpm build:pack/)
+  const checkAt = indexOf(steps, /pnpm export-dist -- --check/)
+  const verifyAt = indexOf(steps, /pnpm verify --strict-warnings/)
+  assert.ok(buildAt >= 0, '`keyless` must build the pack before reproducing it')
+  assert.ok(checkAt >= 0, '`keyless` must reproduce the cut tarball (export-dist --check)')
+  assert.ok(verifyAt >= 0, '`keyless` must still run the strict verify gate')
+  assert.ok(buildAt < checkAt, '`export-dist --check` needs the built pack')
+  assert.ok(checkAt < verifyAt, 'reproduction should fail before the long verify matrix')
+})
+
+test('the real page job validates and uploads the same evidence handoff reads', () => {
+  const steps = jobs.get('dsh-page')
+  assert.ok(steps, 'the workflow has no `dsh-page` job')
+  const probeAt = indexOf(steps, /pnpm test:page:dsh/)
+  const checkAt = indexOf(steps, /pnpm release:page-evidence/)
+  assert.ok(probeAt >= 0, '`dsh-page` must run the page probe')
+  assert.ok(checkAt >= 0, '`dsh-page` must validate the evidence it produced')
+  assert.ok(probeAt < checkAt, 'the evidence must exist before it is validated')
+  assert.match(blocks.get('dsh-page') ?? '', /runtime\/reports\/e2e\/page-evidence\.json/, 'the evidence artifact must be uploaded')
+})
