@@ -19,6 +19,7 @@ import {
 import { errorMessage } from '../gates/lib.ts'
 import { activeMutantRun, mutantLockMessage } from '../mutants/lock.ts'
 import { childCoverageDir, resetChildCoverageDir, safeChildCoverageLcov } from './child-coverage.ts'
+import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
 const THIS_FILE = fileURLToPath(import.meta.url)
 const RUNNER_REPO = path.resolve(path.dirname(THIS_FILE), '../..')
@@ -476,6 +477,7 @@ function skipErrors(junitPath: string): string[] {
 }
 
 async function main(): Promise<void> {
+  assertSupportedNode()
   const mutation = activeMutantRun(ROOT)
   if (mutation) {
     process.stderr.write(`test: ${mutantLockMessage(mutation)}\n`)

@@ -12,9 +12,11 @@ import { artifactManifestFor } from '../../checks/release/artifact-manifest.ts'
 import { dirtyTreeProblem } from './dirty-guard.ts'
 import { refreshDist } from './dist-refresh.ts'
 import { manualFacts } from './manual-facts.ts'
+import { assertSupportedNode } from '../dev/require-node.ts'
 import { taggedArtifactProblems } from '../../checks/release/tag-artifact.ts'
 import { errorStderrOrMessage, repoRoot } from '../../checks/gates/lib.ts'
 
+assertSupportedNode()
 const root = repoRoot()
 // The two JSON shapes this command reads: the pack manifest and the pinned vendor record.
 const asPackManifest = (value: unknown): PackManifestForExport => value as PackManifestForExport

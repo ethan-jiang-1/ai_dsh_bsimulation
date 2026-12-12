@@ -692,12 +692,16 @@ test('dsh-tool-testkit executeToolFixture: PreToolDecision.info flows into resul
     })
 
     const origRead = fs.readFileSync
+    const read = origRead as (
+      target: fs.PathOrFileDescriptor,
+      options?: BufferEncoding | (fs.ObjectEncodingOptions & { flag?: string }) | null,
+    ) => string | Buffer
     fs.readFileSync = ((
       target: fs.PathOrFileDescriptor,
       options?: BufferEncoding | (fs.ObjectEncodingOptions & { flag?: string }) | null,
     ) => {
       if (String(target).endsWith('bin/bsim.mjs')) throw Object.assign(new Error('EIO-boom'), { code: 'EIO' })
-      return options === undefined ? origRead(target) : origRead(target, options)
+      return options === undefined ? read(target) : read(target, options)
     }) as typeof fs.readFileSync
     let failClosed: Awaited<ReturnType<typeof toolTestkit.executeToolFixture>>
     try {

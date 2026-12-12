@@ -9,6 +9,7 @@
     "node": ">=24.9.0"
   },
   "scripts": {
+    "preinstall": "node -e \"const v=process.versions.node;const [a,b]=v.split('.').map(Number);if(a<24||(a===24&&b<9)){console.error('Node >=24.9.0 is required; current '+v+'; use nvm use 24.23.0');process.exit(1)}\"",
     "verify": "tsx checks/verify/verify.ts",
     "verify:fast": "tsx checks/verify/verify.ts --skip-pack",
     "typecheck": "tsx checks/verify/typecheck.ts",
@@ -106,7 +107,7 @@
     "@deepseek-ai/dsh-tool-web": "workspace:*",
     "@fission-ai/openspec": "2.1.1",
     "@stylistic/eslint-plugin": "^5.10.0",
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.0.0",
     "@types/react": "~18.3.1",
     "@types/react-dom": "~18.3.0",
     "@vitest/coverage-v8": "^4.1.11",

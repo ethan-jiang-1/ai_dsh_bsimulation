@@ -57,6 +57,10 @@
       "lane": "checks",
       "tests": 13
     },
+    "tests/checks/dev/node-version.test.ts": {
+      "lane": "checks",
+      "tests": 3
+    },
     "tests/checks/dev/run-silent.test.ts": {
       "lane": "checks",
       "tests": 4

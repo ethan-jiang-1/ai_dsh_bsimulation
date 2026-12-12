@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { checkStaticShapes } from '../gates/static-shapes.ts'
 import { repoRoot } from '../gates/lib.ts'
+import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
+assertSupportedNode()
 const root = repoRoot()
 const result = checkStaticShapes(root)
 for (const error of result.errors) process.stderr.write(`${error}\n`)

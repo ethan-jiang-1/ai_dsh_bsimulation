@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { runAllGates, repoRoot } from '../gates/index.ts'
 import { pruneReports } from '../gates/lib.ts'
 import { activeMutantRun, mutantLockMessage } from '../mutants/lock.ts'
+import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
 export interface VerifyGateResultLike {
   name?: string | undefined
@@ -62,6 +63,7 @@ export function formatVerifySummary(result: VerifyResultLike, outcome: VerifyOut
 }
 
 function main(): void {
+  assertSupportedNode()
   const startedAt = new Date()
   const root = repoRoot()
   const mutation = activeMutantRun(root)

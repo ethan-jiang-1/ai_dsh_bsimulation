@@ -238,13 +238,17 @@ test('installSessionLink skips subagent UUIDs, deduplicates pending warnings, an
   const badSession = { header: { id: badLeadId, cwd: workspace } }
 
   const origReadFileSync = fs.readFileSync
+  const read = origReadFileSync as (
+    target: fs.PathOrFileDescriptor,
+    options?: BufferEncoding | (fs.ObjectEncodingOptions & { flag?: string }) | null,
+  ) => string | Buffer
   let corruptReads = 0
   fs.readFileSync = ((
     target: fs.PathOrFileDescriptor,
     options?: BufferEncoding | (fs.ObjectEncodingOptions & { flag?: string }) | null,
   ) => {
     if (String(target) === badLogFile) corruptReads += 1
-    return options === undefined ? origReadFileSync(target) : origReadFileSync(target, options)
+    return options === undefined ? read(target) : read(target, options)
   }) as typeof fs.readFileSync
   try {
     withHome(home, () => {

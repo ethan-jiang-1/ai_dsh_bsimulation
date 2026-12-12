@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build, type InlineConfig } from 'tsdown'
 import { buildClient } from './client.ts'
+import { assertSupportedNode } from '../dev/require-node.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const DEFAULT_PACK = path.join(ROOT, 'packages/bizsim-pack')
@@ -179,6 +180,7 @@ export async function buildPack(options: { packDir?: string; check?: boolean } =
 const isMain = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
 if (isMain) {
   try {
+    assertSupportedNode()
     const opts = parseArgs(process.argv.slice(2))
     await buildPack(opts)
     if (!opts.quiet) {

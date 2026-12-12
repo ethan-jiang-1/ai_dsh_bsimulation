@@ -2,7 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
+assertSupportedNode()
 const ROOT = process.env.BSIM_TEST_ROOT
   ? path.resolve(process.env.BSIM_TEST_ROOT)
   : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')

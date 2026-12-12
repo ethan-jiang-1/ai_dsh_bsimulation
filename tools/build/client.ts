@@ -10,6 +10,7 @@
  */
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
+import { assertSupportedNode } from '../dev/require-node.ts'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -311,6 +312,7 @@ export async function buildClient({ entryFile = ENTRY }: { entryFile?: string } 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  assertSupportedNode()
   const argv = process.argv.slice(2)
   const checkOnly = argv.includes('--check')
   const rootFlagIndex = argv.indexOf('--root')

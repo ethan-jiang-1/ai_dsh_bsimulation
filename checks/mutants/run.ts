@@ -17,6 +17,7 @@ import { assignLane, isSuiteFile, isVitestSuite, vitestProjectOf } from '../test
 import { formatScalar } from '../gates/lib.ts'
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
 import { acquireMutantLock, mutantLockMessage, readMutantLock, releaseMutantLock } from './lock.ts'
+import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const REPORT = path.join(ROOT, 'runtime/reports/mutants.json')
@@ -716,6 +717,7 @@ function restoreInFlight(): void {
 }
 
 function main(): number {
+  assertSupportedNode()
   const argv = process.argv.slice(2)
   if (argv.includes('--list')) {
     for (const mutant of MUTANTS) process.stdout.write(`${mutant.id} ${mutant.name}\n`)

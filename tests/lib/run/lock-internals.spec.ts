@@ -287,7 +287,10 @@ test('readState handles concurrent read disappearance and mutateState uses defau
   )
 
   const stateFile = path.join(runDir, 'state.json')
-  const origReadFileSync = fs.readFileSync
+  const origReadFileSync = fs.readFileSync as (
+    target: PathOrFileDescriptor,
+    options?: BufferEncoding | null,
+  ) => string | Buffer
   const patchedReadFileSync = (target: PathOrFileDescriptor, options?: BufferEncoding | null): string | Buffer => {
     if (String(target) === stateFile) {
       throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
