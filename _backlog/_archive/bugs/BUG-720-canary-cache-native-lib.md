@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: canary-cache-native-lib
 family: none
+review: agent
+reviewed: 2026-12-13
+reviewer: subagent:reviewer
+review_note: 独立复核 PASS (subagent:reviewer, aff2b0a2; nits closed in f4770e7e)。修复: 三个缓存块补 native/system/packages/*/lib，key v2->v3；守卫测试锁路径与 key。backlog:prove-red BUG-720 RED -> GREEN；本机 verify 31 gates、test 2743 pass；远端 run 49006087748 与 49009171590（一次 flake 重跑后）keyless success；windows 可选非阻塞仍红 (T-019)。
 ---
 
 # BUG-720: canary-cache-native-lib
