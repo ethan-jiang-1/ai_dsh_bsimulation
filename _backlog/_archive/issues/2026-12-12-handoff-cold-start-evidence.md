@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-12
 type: Task
+review: agent
+reviewed: 2026-12-12
+reviewer: subagent:reviewer
+review_note: 独立复核 PASS (subagent:reviewer, HEAD 8e6bde10; behavior reviewed at 01c5e0d1, final delta docs/test only). AC1: tests/checks/dev/bootstrap.test.ts (10 tests; cold-clone plan inits the submodule and installs vendored deps before the root workspace); AC2: tests/checks/release/page-evidence.test.ts + runtime/reports/e2e/page-evidence.json (observed 0.2.2-rc.5); AC3: tests/checks/release/handoff.test.ts + `pnpm handoff` (BLOCKED without evidence, READY with it); AC4: tests/checks/release/export-dist.test.ts + `pnpm export-dist -- --check` (PASS, sha b079d4e1); AC5: runtime/reports/verify/2026-12-12T14-53-19-630Z.json (31 gates) + `pnpm test` 2742 pass. Residual: version normalization accepts only the dsh-prefix/v spellings; coverage and mutants were not re-run.
 ---
 
 # Issue: Handoff: cold-clone bootstrap, page evidence, digest reproduction
@@ -61,4 +65,4 @@ none
 
 ## 落地关联
 
-- change: `handoff-cold-start-evidence` (proposed)
+- change: `handoff-cold-start-evidence` (archived 2026-12-12)
