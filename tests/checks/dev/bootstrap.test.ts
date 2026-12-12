@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { ROOT } from '../../helpers/run.ts'
 import os from 'node:os'
 import path from 'node:path'
-import { readBootstrapState, selectBootstrapSteps } from '../../../tools/dev/bootstrap.ts'
+import { formatBootstrapPlan, readBootstrapState, selectBootstrapSteps } from '../../../tools/dev/bootstrap.ts'
 
 const plan = (state: Parameters<typeof selectBootstrapSteps>[0]): string[] =>
   selectBootstrapSteps(state).map(step => `${step.label}:${step.command.join(' ')}`)
@@ -82,9 +82,10 @@ test('the bootstrap package script runs before dependencies exist', () => {
 })
 
 test('the vendored install carries CI=true so a non-interactive install cannot prompt', () => {
-  const step = selectBootstrapSteps({ submodule: true, vendorDeps: false, nodeModules: true, packLib: true, vendorWeb: true })
-    .find(entry => entry.label === 'install vendored DSH dependencies')
+  const steps = selectBootstrapSteps({ submodule: true, vendorDeps: false, nodeModules: true, packLib: true, vendorWeb: true })
+  const step = steps.find(entry => entry.label === 'install vendored DSH dependencies')
   assert.deepEqual(step?.env, { CI: 'true' })
+  assert.match(formatBootstrapPlan(steps, { check: true }).join('\n'), /CI=true pnpm --dir vendor\/dsh install/)
 })
 
 test('the documented entry runs under node without the pack toolchain', () => {

@@ -33,7 +33,8 @@ hash when the file is present, `engines.dsh`, and the page evidence. The evidenc
 lives at `runtime/reports/e2e/page-evidence.json` (gitignored, written by
 `pnpm test:page:dsh`): schema version, pinned host baseline, the observed `dsh --version`, every probe
 check, and timestamps. `pnpm release:page-evidence` validates it standalone; a missing,
-failed, stale (older than 14 days), or wrong-baseline record blocks the handoff
+failed, stale (older than 14 days), wrong-baseline, or wrong-observed-version
+record blocks the handoff
 and names the collecting command. The tarball is gitignored, so
 its absence is a warning, not a failure; a stale record is an error, because
 that is the handoff a receiver cannot reproduce. The `release` gate keeps the

@@ -26,7 +26,7 @@
 - [x] 4.1 `pnpm test:census` 登记新 suite；`README.md` 交接/复现句子对齐
 - [x] 4.2 跑 `pnpm verify:fast`、`pnpm test:checks`、`pnpm test:docs`、`pnpm lint`、`pnpm typecheck`、`pnpm openspec:check`
 - [x] 4.3 跑 `pnpm verify`（含 pack-install）、`pnpm export-dist -- --check`、真实 `pnpm test:page:dsh` + `pnpm release:page-evidence`
-- [ ] 4.4 独立子代理复核 + 归档（`pnpm openspec:archive ... --review agent --reviewer subagent:<id>`）
+- [x] 4.4 独立子代理复核 + 归档（`pnpm openspec:archive ... --review agent --reviewer subagent:<id>`）
 
 ## 5. Sighting
 
@@ -44,7 +44,7 @@
 - 台阶: n/a（非 pack 产品路径）
 - 实际跑了什么: `pnpm test`（294 files / 2742 cases PASS；首轮在并行负载下 1 例证据回放超时，单独复跑与安静复跑均绿）；`pnpm test:checks`（96 files / 776 cases PASS）；`pnpm test:docs`（138 PASS）；`pnpm verify`（31 gates PASS，含 pack-artifact/pack-install，2026-12-12T14:53:19Z）；`pnpm verify:fast`（PASS）；`pnpm openspec:check`（PASS）；`pnpm test:census`；`pnpm exec tsc --noEmit -p tsconfig.scripts.json`；`pnpm test:client:whole`（43 PASS）；`pnpm export-dist -- --check`（PASS，sha256 `b079d4e1…` = tag 记录）；`pnpm test:page:dsh`（PASS，12 checks，写出 page-evidence 含 observed host version）；`pnpm release:page-evidence`（PASS）；`pnpm handoff`（缺证据时 exit 1 并点名文件与命令；采集后 READY，打印 evidence 行）；`pnpm dup`（0 新增克隆）
 - 证据坐标: `runtime/reports/verify/2026-12-12T14-53-19-630Z.json`；`runtime/reports/test/junit.xml`（2742 pass）；`runtime/reports/test/docs.json`；`runtime/reports/e2e/page-evidence.json`（2026-12-12T14:35:45.435Z，baseline `dsh-v0.2.2-rc.5`，observed `0.2.2-rc.5`）；`pnpm export-dist -- --check` 终端输出（PASS / tag sha 一致）
-- 先红检查: bootstrap 计划测试在实现前 6/6 红（旧计划无 submodule/vendored 步骤、命令无 `pnpm` 前缀）；另做四次反向注入：短路 `page-evidence` 的 `ok` 分支 → 2 failed，重命名 `--check` 的 PASS 串 → 1 failed，短路 handoff 的证据判定 → 3 failed，读回后全绿
+- 先红检查: bootstrap 计划测试在实现前 6/6 红（旧计划无 submodule/vendored 步骤、命令无 `pnpm` 前缀）；另做四次反向注入：短路 `page-evidence` 的 `ok` 分支 → 2 failed，重命名 `--check` 的 PASS 串 → 1 failed，短路 handoff 的证据判定 → 3 failed，读回后全绿；复核后补的 missing-pin / missing-version / 9.9.9 mismatch / normalization / CLI version / handoff `vendorTag: null` 守卫均以断言覆盖
 - 未执行的检查: `pnpm test:coverage`（本机两次尝试都超出运行窗口，产品覆盖率门禁与本次改动面无关）；`pnpm test:mutants`（改动不含 `packages/bizsim-pack/**`，未重录 baseline）
 
 ## Deviation Register
