@@ -102,19 +102,59 @@ test('packageJsonScriptsOnly distinguishes scripts from contract fields on a rea
   }
 })
 
-test('build, release, vendor, lock, and unknown paths fail safe to the full matrix', () => {
+test('build, vendor, lock, and unknown paths fail safe to the full matrix', () => {
   for (const path of [
     'package.json',
     'pnpm-lock.yaml',
-    '.github/workflows/release-canary.yml',
     'vendor/MANIFEST.json',
     '_dist/安装手册.md',
-    'checks/release/artifact.ts',
-    'tools/release/export-dist.ts',
+    'tools/build/pack.ts',
+    'vitest.config.ts',
+    'checks/mutants/run.ts',
+    'checks/quality/coverage-gate.ts',
     'unknown-root/file.txt',
   ]) {
     const plan = selectPrePushPlan([path])
     assert.equal(plan.profile, 'full', path)
     assert.deepEqual(names(plan), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
   }
+})
+
+test('release/quality judge surface and CI wiring run the full gate without the pack matrix', () => {
+  // `test:coverage` and `test:mutants` measure `packages/bizsim-pack/**` only, and
+  // `test:client:whole` assembles the client bundle, so none of the three observes
+  // a change under `checks/`, `tools/`, or `.github/`. The release lane keeps what
+  // does observe them: every gate (`pack-artifact` and `pack-install` included)
+  // plus the checks-lane policy suites.
+  for (const path of [
+    '.github/workflows/release-canary.yml',
+    'checks/release/artifact.ts',
+    'checks/release/artifact-manifest.json',
+    'checks/quality/coverage-baseline.json',
+    'checks/mutants/baseline.json',
+    'tools/release/export-dist.ts',
+  ]) {
+    const plan = selectPrePushPlan([path])
+    assert.equal(plan.profile, 'release', path)
+    assert.deepEqual(names(plan), ['verify --strict-warnings', 'test:checks'], path)
+  }
+})
+
+test('a recorded baseline no longer costs the whole local matrix', () => {
+  // Recording a mutation or coverage baseline is a housekeeping commit: the
+  // ratchet it moves is enforced by `baseline-guard` inside `verify --strict-warnings`,
+  // so the release lane still proves it. What it no longer pays for is coverage
+  // and mutation runs that cannot see `checks/`.
+  const plan = selectPrePushPlan(['checks/mutants/baseline.json'])
+  assert.equal(plan.profile, 'release')
+  assert.ok(!names(plan).includes('test:mutants'), 'recording a baseline must not re-run the mutation suite')
+  assert.ok(!names(plan).includes('test:coverage'))
+})
+
+test('a pack change still pays for the whole matrix', () => {
+  // The narrowing is scoped to paths the matrix cannot observe; the pack itself is
+  // exactly what coverage and mutation testing measure.
+  const plan = selectPrePushPlan(['packages/bizsim-pack/src/lib/document.ts'])
+  assert.equal(plan.profile, 'pack')
+  assert.deepEqual(names(plan), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
 })

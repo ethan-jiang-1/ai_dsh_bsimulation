@@ -16,7 +16,7 @@ import { assertSupportedNode } from './require-node.ts'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 /** The lane the router selected. */
-export type PrePushProfile = 'empty' | 'docs' | 'checks' | 'tests' | 'pack' | 'full'
+export type PrePushProfile = 'empty' | 'docs' | 'checks' | 'tests' | 'release' | 'pack' | 'full'
 
 /** One pre-push decision: what to run and why. */
 export interface PrePushPlan {
@@ -33,11 +33,38 @@ const FULL_COMMANDS: readonly (readonly string[])[] = [
   ['test:client:whole'],
 ]
 
+/**
+ * The release lane: the full gate matrix plus the checks-lane suites, and
+ * nothing else.
+ *
+ * `test:coverage` and `test:mutants` measure `packages/bizsim-pack/**` only
+ * (`vitest.config.ts` sets the coverage `include` to the pack; `checks/mutants/run.ts`
+ * targets pack sources plus one `checks/release/boot-workspace.ts`), and
+ * `test:client:whole` assembles the client bundle. None of the three observes a
+ * change under `checks/`, `tools/`, or `.github/`, so running them for such a
+ * change spends the long tail of the matrix on a path it cannot see.
+ *
+ * What the release lane keeps is what does observe those paths: `verify
+ * --strict-warnings` runs every gate including `pack-artifact` and
+ * `pack-install`, and `test:checks` runs the `tests/checks/**` policy suites
+ * that cover the judge surface itself.
+ */
+const RELEASE_COMMANDS: readonly (readonly string[])[] = [
+  ['verify', '--strict-warnings'],
+  ['test:checks'],
+]
+
 const FAST = ['verify:fast'] as const
 const DOCS = ['test:docs'] as const
 const CHECKS = ['test:checks'] as const
 const ALL_TESTS = ['test'] as const
 
+/**
+ * Paths whose change can move what a gate, build, or install proof concludes.
+ *
+ * These keep the whole matrix: they decide which code runs, which dependencies
+ * resolve, or which artifact the release claims.
+ */
 const FULL_PATHS = [
   /^pnpm-lock\.yaml$/,
   /^pnpm-workspace\.yaml$/,
@@ -46,15 +73,32 @@ const FULL_PATHS = [
   /^\.gitattributes$/,
   /^tsconfig[^/]*\.json$/,
   /^vitest\.config\.ts$/,
-  /^\.github\//,
   /^vendor\//,
   /^_dist\//,
+  /^tools\/build\//,
+  /^checks\/mutants\/run\.ts$/,
+  /^checks\/quality\/coverage-gate\.ts$/,
+]
+
+/**
+ * Paths that decide a release or quality verdict without being measured by the
+ * matrix.
+ *
+ * A change here can move a gate's verdict — that is why the full `verify` and the
+ * checks lane still run — but coverage and mutation testing do not observe
+ * `checks/`, `tools/`, or `.github/`, so those two steps would only add their
+ * fixed cost. `.github/` is here rather than in `FULL_PATHS` for a second
+ * reason: a workflow edit used to cost a full local matrix, which priced fixing
+ * CI at the same level as shipping a pack change.
+ */
+const RELEASE_PATHS = [
+  /^\.github\//,
   /^checks\/release\//,
   /^checks\/quality\//,
   /^checks\/mutants\//,
-  /^tools\/build\//,
   /^tools\/release\//,
 ]
+
 const PACK_PATH = /^packages\/bizsim-pack\//
 const TEST_PATH = /^(?:tests\/(?!checks\/)|snapshots\/)/
 const CHECK_PATH = /^(?:checks\/|tools\/(?!build\/|release\/)|probes\/|tests\/checks\/|_backlog\/|openspec\/)/
@@ -93,10 +137,18 @@ export function selectPrePushPlan(
   const scriptsOnly = packageJson && options.packageJsonScriptsOnly === true
 
   if (hasAny(FULL_PATHS) || (packageJson && !scriptsOnly)) {
-    return fullPlan(['build, release, vendor, lock, quality, or non-script package.json input moved'], page)
+    return fullPlan(['build, vendor, lock, coverage-input, or non-script package.json input moved'], page)
   }
   if (has(PACK_PATH)) {
     return fullPlan(['pack source moved'], page, 'pack')
+  }
+  if (hasAny(RELEASE_PATHS)) {
+    return {
+      profile: 'release',
+      commands: RELEASE_COMMANDS,
+      page,
+      reasons: ['release/quality judge surface or CI wiring moved; coverage and mutants do not observe these paths'],
+    }
   }
   if (has(TEST_PATH)) {
     return { profile: 'tests', commands: [FAST, ALL_TESTS], page: false, reasons: ['test or snapshot moved'] }
