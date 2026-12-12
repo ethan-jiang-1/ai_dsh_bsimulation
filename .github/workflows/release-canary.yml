@@ -5,6 +5,19 @@ on:
   pull_request:
   workflow_dispatch:
 
+# One run per ref at a time, and a newer push replaces an older run.
+#
+# Measured on the last 60 runs: the same commit was triggered 2-3 times as
+# separate push events (sha 33011828 ran 3 times; 47630516542 and 47630516552
+# started in the same second on the same sha). Each duplicate paid the full
+# preamble, and a superseded run kept burning runner minutes until it was
+# cancelled or finished. Cancelling in progress is safe here because every job
+# is a verdict on the tree, not a deployment: a newer run on the same ref
+# observes the same or newer source.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   keyless:
     name: keyless (macos-latest)
@@ -24,6 +37,18 @@ jobs:
       # BUG-715: the vendored workspace must be installed before the root workspace.
       # The root install is what links the vendored packages at the root store, so
       # keeping it last is what leaves the test tree with a single copy of React.
+      # `.npmrc` pins `store-dir=.pnpm-store`, so the vendored and root installs
+      # share one content-addressed store (both resolve to `.pnpm-store/v11`).
+      # Without caching it, every job re-downloads the whole dependency graph:
+      # measured ~55-73 s for the vendored install plus ~39-52 s for the root
+      # install, per job, on every run. A restore costs seconds.
+      - name: Cache the pnpm store
+        uses: actions/cache@v4
+        with:
+          path: .pnpm-store
+          key: pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml', '.npmrc') }}
+          restore-keys: |
+            pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Install the vendored DSH dependencies
         run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
       - name: Cache vendored DSH build artifacts
@@ -38,7 +63,7 @@ jobs:
             vendor/dsh/native/system/prebuilds
             vendor/dsh/native/system/packages/*/bin
             vendor/dsh/native/system/packages/*/lib
-          key: vendor-build-v3-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+          key: vendor-build-v4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh
@@ -97,6 +122,18 @@ jobs:
       # BUG-714: the DOM smoke loads the vendored client packages through their
       # `lib/` entries, which are local build outputs. Without this the job dies at
       # module resolution before any assertion runs.
+      # `.npmrc` pins `store-dir=.pnpm-store`, so the vendored and root installs
+      # share one content-addressed store (both resolve to `.pnpm-store/v11`).
+      # Without caching it, every job re-downloads the whole dependency graph:
+      # measured ~55-73 s for the vendored install plus ~39-52 s for the root
+      # install, per job, on every run. A restore costs seconds.
+      - name: Cache the pnpm store
+        uses: actions/cache@v4
+        with:
+          path: .pnpm-store
+          key: pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml', '.npmrc') }}
+          restore-keys: |
+            pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Install the vendored DSH dependencies
         run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
       - name: Cache vendored DSH build artifacts
@@ -111,7 +148,7 @@ jobs:
             vendor/dsh/native/system/prebuilds
             vendor/dsh/native/system/packages/*/bin
             vendor/dsh/native/system/packages/*/lib
-          key: vendor-build-v3-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+          key: vendor-build-v4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh
@@ -146,6 +183,18 @@ jobs:
       - run: corepack enable
       # BUG-715: vendored install first, root install last — the root install links
       # the vendored packages at the root store, leaving one React in the test tree.
+      # `.npmrc` pins `store-dir=.pnpm-store`, so the vendored and root installs
+      # share one content-addressed store (both resolve to `.pnpm-store/v11`).
+      # Without caching it, every job re-downloads the whole dependency graph:
+      # measured ~55-73 s for the vendored install plus ~39-52 s for the root
+      # install, per job, on every run. A restore costs seconds.
+      - name: Cache the pnpm store
+        uses: actions/cache@v4
+        with:
+          path: .pnpm-store
+          key: pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml', '.npmrc') }}
+          restore-keys: |
+            pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Install the vendored DSH dependencies
         run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
       - name: Cache vendored DSH build artifacts
@@ -160,7 +209,7 @@ jobs:
             vendor/dsh/native/system/prebuilds
             vendor/dsh/native/system/packages/*/bin
             vendor/dsh/native/system/packages/*/lib
-          key: vendor-build-v3-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+          key: vendor-build-v4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh

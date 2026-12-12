@@ -121,19 +121,79 @@ test('BUG-716: every canary job that runs verify checks out full history', () =>
   }
 })
 
+/**
+ * The `actions/cache@v4` bodies in the workflow, one per cache block.
+ *
+ * The workflow carries two unrelated caches: the vendored build artifacts
+ * (`vendor-build-vN-…`) and the pnpm store (`pnpm-store-vN-…`). Callers select
+ * by key prefix, so adding a third kind of cache does not silently weaken a
+ * guard that used to count blocks.
+ */
+function cacheBodies(input: string): string[] {
+  const stripped = withoutComments(input)
+  return [...stripped.matchAll(/uses: actions\/cache@v4(?<body>[\s\S]*?)(?=\n {6}- |\n {2}[a-z])/g)]
+    .map(match => match.groups?.body ?? '')
+}
+
+const vendoredBuildCaches = (input: string): string[] =>
+  cacheBodies(input).filter(body => /key: vendor-build-v/.test(body))
+
+const pnpmStoreCaches = (input: string): string[] =>
+  cacheBodies(input).filter(body => /key: pnpm-store-v/.test(body))
+
 test('BUG-718: the vendored build cache carries the native addon binary', () => {
   // `vendor/dsh/native/system/packages/*/bin/` is gitignored build output. A cache
   // hit skips the build, so that path must be inside the cache block or every
   // host-spawning test dies on a missing `system.node` (22 failures, coverage collapse).
-  const commentsStripped = withoutComments(source)
-  const blocks = [...commentsStripped.matchAll(/uses: actions\/cache@v4(?<body>[\s\S]*?)(?=\n {6}- |\n {2}[a-z])/g)]
-    .map(match => match.groups?.body ?? '')
+  const blocks = vendoredBuildCaches(source)
   assert.equal(blocks.length, 3, 'expected three vendored-build caches')
   for (const body of blocks) {
     assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/bin/, 'each cache must carry the addon bin directory')
-    assert.match(body, /key: vendor-build-v3-/, 'each cache key must be the bumped version, so a stale cache is not served')
+    assert.match(body, /key: vendor-build-v4-/, 'each cache key must be the bumped version, so a stale cache is not served')
   }
-  assert.doesNotMatch(commentsStripped, /restore-keys/, 'a restore-keys fallback would defeat the key bump')
+  // A restore-keys fallback on the *build* cache would let a v3 entry restore the
+  // incomplete tree the v4 bump exists to retire. The pnpm store cache is a
+  // different matter and is allowed one.
+  for (const body of blocks) {
+    assert.doesNotMatch(body, /restore-keys/, 'a restore-keys fallback would defeat the vendored-build key bump')
+  }
+})
+
+test('the vendored build cache key covers every input that changes its output', () => {
+  // A key that omits an input serves a stale tree. `runner.arch` and the Node
+  // version decide which native binary is built; the vendored lockfile decides
+  // which dependency versions land in `lib/`. `vendor/MANIFEST.json` alone does
+  // not move when the submodule's own lockfile changes.
+  for (const body of vendoredBuildCaches(source)) {
+    assert.match(body, /runner\.arch/, 'the key must include the architecture')
+    assert.match(body, /vendor\/dsh\/pnpm-lock\.yaml/, 'the key must include the vendored lockfile')
+    assert.match(body, /node24/, 'the key must include the Node version')
+  }
+})
+
+test('every job that installs dependencies caches the shared pnpm store', () => {
+  // `.npmrc` pins `store-dir=.pnpm-store`, so the vendored and root installs
+  // share one content-addressed store. Without caching it each job re-downloads
+  // the whole graph: ~55-73 s vendored plus ~39-52 s root, per job, per run.
+  const blocks = pnpmStoreCaches(source)
+  assert.equal(blocks.length, 3, 'expected three pnpm store caches, one per installing job')
+  for (const body of blocks) {
+    assert.match(body, /path: \.pnpm-store/, 'the cache must cover the repo-local store')
+    assert.match(body, /runner\.arch/, 'the key must include the architecture')
+    assert.match(body, /vendor\/dsh\/pnpm-lock\.yaml/, 'the key must include the vendored lockfile')
+    assert.match(body, /pnpm-lock\.yaml/, 'the key must include the root lockfile')
+  }
+})
+
+test('duplicate runs on one ref are cancelled rather than paid for twice', () => {
+  // Measured on the last 60 runs: sha 33011828 ran three times, and 47630516542
+  // and 47630516552 started in the same second on the same sha. Each duplicate
+  // paid the full preamble. Every job here is a verdict on the tree, never a
+  // deployment, so a newer run on the same ref supersedes an older one.
+  const top = source.slice(0, source.indexOf('\njobs:'))
+  assert.match(top, /^concurrency:/m, 'the workflow must declare a concurrency group')
+  assert.match(top, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}/, 'the group must be per workflow and ref')
+  assert.match(top, /cancel-in-progress: true/, 'a superseded run must be cancelled')
 })
 
 test('BUG-719: the verify job provisions the host binary and a committer identity', () => {
@@ -178,13 +238,11 @@ test('BUG-720: every vendored-build cache carries the native addon JS output', (
   // `@deepseek-ai/node-addon-system` is a workspace link to `native/system/packages/entry`.
   // Its `lib/` is a tsc artifact: a cache that carries only `bin/` restores a tree whose
   // host rows cannot import, and `pack-install` then fails with `sessionPersistence` pending.
-  const commentsStripped = withoutComments(source)
-  const blocks = [...commentsStripped.matchAll(/uses: actions\/cache@v4(?<body>[\s\S]*?)(?=\n {6}- |\n {2}[a-z])/g)]
-    .map(match => match.groups?.body ?? '')
+  const blocks = vendoredBuildCaches(source)
   assert.equal(blocks.length, 3, 'expected three vendored-build caches')
   for (const body of blocks) {
     assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/lib/, 'each cache must carry the native addon JS output')
-    assert.match(body, /key: vendor-build-v3-/, 'the key must be bumped so a v2 cache cannot restore the incomplete tree')
+    assert.match(body, /key: vendor-build-v4-/, 'the key must be bumped so a v3 cache cannot restore the incomplete tree')
   }
 })
 

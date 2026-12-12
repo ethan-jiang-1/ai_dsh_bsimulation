@@ -275,7 +275,7 @@
     },
     "tests/checks/release/canary-job-prerequisites.test.ts": {
       "lane": "checks",
-      "tests": 11
+      "tests": 16
     },
     "tests/checks/release/clean-clone-docs.test.ts": {
       "lane": "checks",
