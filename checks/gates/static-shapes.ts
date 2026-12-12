@@ -43,8 +43,15 @@ function collectTscErrors(result: SpawnSyncReturns<string>, prefix = ''): string
   return errors
 }
 
-function runTsc(
-  root: string,
+/**
+ * The `tsc` argv for a file-list check.
+ *
+ * Both the synchronous and the asynchronous runner build their argv here, so the
+ * `strictNullChecks` ratchet exists in exactly one place. M33 mutates that line
+ * and asserts a single occurrence: duplicating the argv for the async twin made
+ * the site appear twice and the mutant reported INVALID (run 49026865409).
+ */
+function tscFileArgs(
   tsc: string,
   files: readonly string[],
   { types = ['node'], strictNullChecks = false }: { types?: readonly string[]; strictNullChecks?: boolean } = {},
@@ -68,8 +75,16 @@ function runTsc(
   ]
   if (types.length > 0) args.push('--types', types.join(','))
   args.push(...files)
+  return args
+}
 
-  const result = spawnSync(process.execPath, args, {
+function runTsc(
+  root: string,
+  tsc: string,
+  files: readonly string[],
+  options: { types?: readonly string[]; strictNullChecks?: boolean } = {},
+): string[] {
+  const result = spawnSync(process.execPath, tscFileArgs(tsc, files, options), {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
@@ -130,30 +145,13 @@ function runTscAsync(
   root: string,
   tsc: string,
   files: readonly string[],
-  { types = ['node'], strictNullChecks = false }: { types?: readonly string[]; strictNullChecks?: boolean } = {},
+  options: { types?: readonly string[]; strictNullChecks?: boolean } = {},
 ): Promise<string[]> {
-  const args = [
-    tsc,
-    '--ignoreConfig',
-    '--noEmit',
-    '--allowJs',
-    '--checkJs',
-    '--strict', 'false',
-    ...(strictNullChecks ? ['--strictNullChecks', 'true'] : []),
-    '--noImplicitAny', 'false',
-    '--noUnusedLocals',
-    '--noUnusedParameters',
-    '--skipLibCheck',
-    '--allowImportingTsExtensions',
-    '--module', 'nodenext',
-    '--moduleResolution', 'nodenext',
-    '--target', 'es2022',
-  ]
-  if (types.length > 0) args.push('--types', types.join(','))
-  args.push(...files)
-
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(process.execPath, tscFileArgs(tsc, files, options), {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
     let stdout = ''
     let stderr = ''
     child.stdout.setEncoding('utf8')
