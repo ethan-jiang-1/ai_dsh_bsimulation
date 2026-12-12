@@ -113,7 +113,7 @@ If it does not cover the problem, open an issue in this repository.
 
 [AGENTS.md](AGENTS.md) is the agent entry; [dev-loop](docs/engineering/dev-loop.md)
 is the human dev loop; [docs/README](docs/README.md) is the architecture backbone. The repo
-rules and commands are in those three, not here. On a fresh clone without the vendored Web build, run `pnpm build:pack` once (`lib/` is gitignored), then `pnpm verify` automatically uses an installed `dsh` on `PATH` (or set `DSH_BIN=/path/to/dsh`; see [dev-env](docs/engineering/dev-environment.md)).
+rules and commands are in those three, not here. On a fresh clone, run `pnpm vendor:build` and `pnpm build:pack` once (`lib/` is gitignored), then `pnpm verify` automatically uses an installed `dsh` for the install gate (or set `DSH_BIN=/path/to/dsh`; see [dev-env](docs/engineering/dev-environment.md)).
 
 ## Status
 

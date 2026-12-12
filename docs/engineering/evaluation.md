@@ -27,18 +27,27 @@ Mutation kill-rate baseline lives in `checks/mutants/baseline.json` (`pnpm test:
 
 ### Clean-clone baseline
 
-A fresh checkout with the pinned submodule and local pnpm store passes
-`pnpm install --frozen-lockfile` + `pnpm build:pack` + `pnpm verify` (auto-discovers an installed `dsh` on `PATH`, or set `DSH_BIN=/path/to/dsh`) +
-`pnpm export-dist` without a vendored Web build. Running `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including `client-modules.spec.ts`, `dsh-bundle-composition.spec.ts`, `dsh-plugin-lifecycle.spec.ts`, `recorded-turn*.ts`, and `trajectory-interrupted.spec.ts`) or `pnpm test:client:whole` requires the vendored DSH build first (`CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh`; cached in CI by `vendor/MANIFEST.json`).
+A fresh checkout with the pinned submodule and local pnpm store passes this
+sequence. The installed-`dsh` fallback covers `pack-install`; `static-shapes`,
+`lint`, and `docs-links` still need the vendored DSH build artifacts, so the
+vendor install/build is part of the baseline rather than a test-only extra.
 
 | Step | Command |
 |---|---|
 | clone | `git clone --no-hardlinks <repo> <tmp>` |
 | submodule | `git submodule update --init --recursive` |
 | install | `pnpm install --frozen-lockfile` |
+| vendor deps | `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore` |
+| vendor build | `bash tools/dev/vendor-build.sh` |
 | build pack | `pnpm build:pack` |
 | verify | `pnpm verify` |
 | export | `pnpm export-dist` |
+
+`pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including
+`client-modules.spec.ts`, `dsh-bundle-composition.spec.ts`,
+`dsh-plugin-lifecycle.spec.ts`, `recorded-turn*.ts`, and
+`trajectory-interrupted.spec.ts`) and `pnpm test:client:whole` use the same
+vendored build; the table above is the single sequence.
 
 ## Four inequalities
 

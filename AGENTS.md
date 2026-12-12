@@ -31,7 +31,7 @@ Tracks: `issue` (`推敲中 → 待落地 → 已结`), `bug` (`调查中 → �
 ```sh
 git submodule update --init --recursive && pnpm install
 source tools/dev/env.sh            # DSH_HOME=runtime/harness-home; hooks + bare dsh
-pnpm vendor:build                  # once on fresh clone; before pnpm test
+pnpm vendor:build                  # once on fresh clone; before pnpm test/verify
 pnpm build:pack                    # once on fresh clone; before pnpm verify
 pnpm verify / verify:fast / test / test:spec / openspec:check / lint / dup / typecheck
 bash tools/dev/run-silent.sh <label> <cmd...>   # 1-line pass; tail<=40 stderr; log runtime/logs/<label>.log

@@ -117,7 +117,7 @@ bash tools/dev/gui.sh --dsh-bin dsh --verify
 ```
 
 `--dsh-bin dsh` walks `PATH` directly (skipping the checkout and shell functions), or takes an explicit `/path/to/dsh`.
-The full gate (`pnpm verify`) automatically resolves an installed `dsh` from `PATH` when `vendor/dsh/apps/web/dist/index.html` is absent (or accepts `DSH_BIN=/path/to/dsh`). Without either a vendored Web build or an installed `dsh`, `pack-install` stops with an actionable error instead of a missing `clientModules` service.
+The `pack-install` half of `pnpm verify` automatically resolves an installed `dsh` from `PATH` when `vendor/dsh/apps/web/dist/index.html` is absent (or accepts `DSH_BIN=/path/to/dsh`). Without either a vendored Web build or an installed `dsh`, `pack-install` stops with an actionable error instead of a missing `clientModules` service. That fallback does not cover `static-shapes`, `lint`, or `docs-links`: they still need the vendored DSH build (`bash tools/dev/vendor-build.sh`, after installing the vendor dependencies).
 
 `pnpm test` is not covered by that fallback: `client-modules.spec` imports the
 built loader, so a fresh clone without the vendor build stops with the runner's
@@ -136,7 +136,9 @@ For the build details and `--dsh-bin` fallback when the vendored Web build is sk
 
 The same `lib/` build is required before `pnpm verify`: the `pack` gate reads
 `packages/bizsim-pack/lib/` (gitignored). Run `pnpm build:pack` once after
-install; `pnpm export-dist` also builds it before packing.
+install; `pnpm export-dist` also builds it before packing. The vendored DSH
+build above is also required; the clean-clone table in
+[evaluation](evaluation.md#clean-clone-baseline) is the single sequence.
 
 ```sh
 pnpm dev:gui                    # reuse the recorded server, else start one
