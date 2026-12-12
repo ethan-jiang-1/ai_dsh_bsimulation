@@ -67,14 +67,14 @@ jobs:
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh
+      - name: Install the root workspace last
+        run: pnpm install --frozen-lockfile
       # A cache hit restores a hand-listed set of build directories. When that
       # list drifts, the tree is missing an entry and the failure surfaces far
       # downstream as `combined line coverage 7.00% is below 90%` (run 48720831164).
       # Assert the vendored entries first, so an environment gap reads as one.
       - name: Assert the vendored build artifacts landed
         run: node --import tsx/esm checks/release/vendor-artifacts.ts
-      - name: Install the root workspace last
-        run: pnpm install --frozen-lockfile
       # BUG-719: fixtures resolve `dsh` through DSH_BIN. Point it at the vendored
       # build so those cases reach the behavior they assert.
       - name: Point CLI fixtures at the vendored DSH
@@ -152,15 +152,15 @@ jobs:
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh
+      # BUG-715: the root install stays last so the test tree has one React copy.
+      - name: Install the root workspace last
+        run: pnpm install --frozen-lockfile
       # A cache hit restores a hand-listed set of build directories. When that
       # list drifts, the tree is missing an entry and the failure surfaces far
       # downstream as `combined line coverage 7.00% is below 90%` (run 48720831164).
       # Assert the vendored entries first, so an environment gap reads as one.
       - name: Assert the vendored build artifacts landed
         run: node --import tsx/esm checks/release/vendor-artifacts.ts
-      # BUG-715: the root install stays last so the test tree has one React copy.
-      - name: Install the root workspace last
-        run: pnpm install --frozen-lockfile
       - run: pnpm build:pack
       - run: pnpm exec tsx probes/e2e/dom-replay.ts --out runtime/e2e/dom/replay.png
       - uses: actions/upload-artifact@v4
@@ -213,14 +213,14 @@ jobs:
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh
+      - name: Install the root workspace last
+        run: pnpm install --frozen-lockfile
       # A cache hit restores a hand-listed set of build directories. When that
       # list drifts, the tree is missing an entry and the failure surfaces far
       # downstream as `combined line coverage 7.00% is below 90%` (run 48720831164).
       # Assert the vendored entries first, so an environment gap reads as one.
       - name: Assert the vendored build artifacts landed
         run: node --import tsx/esm checks/release/vendor-artifacts.ts
-      - name: Install the root workspace last
-        run: pnpm install --frozen-lockfile
       - run: pnpm test:client:whole
 
   dsh-page:

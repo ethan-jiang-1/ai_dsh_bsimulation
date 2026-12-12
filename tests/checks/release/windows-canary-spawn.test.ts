@@ -44,16 +44,28 @@ test('the canary compares workspace paths through one normalization', () => {
   assert.match(source, /sameDirectory\(/, 'the canary must compare through the shared helper')
 })
 
-test('sameDirectory resolves both sides before comparing', () => {
+test('sameDirectory compares identity, not spelling', () => {
   // The helper's behaviour is platform-neutral, but the module runs its canary
   // at import time and exits on non-win32, so it is asserted as source rather
   // than imported — the same reason BUG-717 is a source scan.
+  //
+  // Resolving both sides was tried first and is wrong: on win32 `realpathSync`
+  // answers with the 8.3 short name (`RUNNER~1` for `runneradmin`), so it turns
+  // the expected side into the short spelling while setup's recorded side keeps
+  // the long one. `dev`/`ino` is the only comparison that does not depend on how
+  // a name is spelled.
   const source = fs.readFileSync(CANARY, 'utf8')
   assert.match(source, /function sameDirectory\(a: string, b: string\): boolean/)
-  assert.match(source, /return real\(a\) === real\(b\)/, 'both sides must go through the same resolver')
+  assert.match(source, /fs\.statSync\(target\)/, 'identity must come from stat, not from a path spelling')
+  assert.match(source, /\$\{stat\.dev\}:\$\{stat\.ino\}/, 'the comparison key must be device plus inode')
+  assert.doesNotMatch(
+    source,
+    /return real\(a\) === real\(b\)/,
+    'resolving both sides still fails when realpath itself changes the spelling',
+  )
   assert.match(
     source,
-    /const real = \(target: string\): string => \{\s*try \{\s*return fs\.realpathSync\(target\)/,
-    'a missing path must fall back to path.resolve rather than throwing',
+    /if \(stat\.ino !== 0\) return/,
+    'a filesystem that reports no inode must fall back rather than compare two empty identities',
   )
 })

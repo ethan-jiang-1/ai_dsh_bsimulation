@@ -274,3 +274,22 @@ test('every job that consumes vendored artifacts asserts them first', () => {
     assert.doesNotMatch(step[0], /^\s+if:/m, `\`${job}\` must not condition the precheck on the cache result`)
   }
 })
+
+test('the precheck runs after the root install that provides tsx', () => {
+  // The check is a TypeScript module run with `node --import tsx/esm`, and `tsx`
+  // is a root devDependency. Placed before the root install it died with
+  // `Cannot find package 'tsx'` (run 49026088065, whole-client) — the assertion
+  // is fine but its own dependency is not installed yet.
+  for (const { job } of needsVendoredArtifacts) {
+    const steps = jobs.get(job)
+    assert.ok(steps, `the workflow has no \`${job}\` job`)
+    const precheckAt = indexOf(steps, /checks\/release\/vendor-artifacts\.ts/)
+    const rootAt = indexOf(steps, /^pnpm install --frozen-lockfile$/)
+    assert.ok(precheckAt >= 0, `\`${job}\` must run the precheck`)
+    assert.ok(rootAt >= 0, `\`${job}\` must install the root workspace`)
+    assert.ok(
+      rootAt < precheckAt,
+      `\`${job}\` must install the root workspace before the precheck, which needs tsx from it`,
+    )
+  }
+})

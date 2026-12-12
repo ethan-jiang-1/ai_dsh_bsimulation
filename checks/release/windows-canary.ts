@@ -31,29 +31,36 @@ function run(args: readonly string[], env: NodeJS.ProcessEnv = {}): string {
 }
 
 /**
- * Compare two paths that were normalized the same way.
+ * Whether two paths name the same directory, compared by identity.
  *
- * `bsim setup` records `path.resolve(--workspace)` and does not resolve
- * symlinks or Windows 8.3 short names. `fs.realpathSync` does both, and on
- * win32 it can also return the `\\?\`-prefixed extended-length form — so
- * comparing one against the other fails on a path that is byte-for-byte the
- * same directory. The canary reported this on every run, naming a `<TEMP>`
- * path that looked correct because the recorded side was the plain form:
+ * `bsim setup` records `path.resolve(--workspace)` and resolves nothing, so its
+ * value keeps the long user name (`<USERPROFILE>\…`). `fs.realpathSync` on
+ * win32 answers with the 8.3 short name (`<USERPROFILE>` spelled `RUNNER~1`)
+ * and may prefix `\\?\`, so comparing one against the other failed on every run.
+ * Resolving both sides does not help: realpath is the very thing that produces
+ * the short name, so it turns the expected side into `RUNNER~1` while setup's
+ * recorded side stays the long spelling:
  *
- *   Error: setup recorded <TEMP>\bizsim-windows-XXXX\project 空格
+ *   Error: setup recorded <TEMP>\bizsim-windows-XXXX\project 空格;
+ *          expected <TEMP>\bizsim-windows-XXXX\project 空格   (different spelling)
  *
- * The recorded value was correct; the comparison mixed two normalizations.
- * Resolve both sides so the assertion compares identity, not spelling.
+ * Both spellings are one directory. `statSync` reports the same `dev`/`ino` for
+ * them, which is the only comparison that does not depend on how a name is
+ * spelled. Non-win32 keeps the same helper; `ino` is stable there too.
  */
 function sameDirectory(a: string, b: string): boolean {
-  const real = (target: string): string => {
+  const identity = (target: string): string => {
     try {
+      const stat = fs.statSync(target)
+      // `ino` can be 0 on some filesystems; fall back to the resolved spelling
+      // so an unhelpful identity never reports a false match.
+      if (stat.ino !== 0) return `${stat.dev}:${stat.ino}`
       return fs.realpathSync(target)
     } catch {
-      return path.resolve(target)
+      return `unresolvable:${path.resolve(target)}`
     }
   }
-  return real(a) === real(b)
+  return identity(a) === identity(b)
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-windows-'))
@@ -79,7 +86,7 @@ try {
   }
   if (!setup.workspace?.path || !sameDirectory(setup.workspace.path, workspace)) {
     throw new Error(
-      `setup recorded ${setup.workspace?.path ?? '(missing)'}; expected ${fs.realpathSync(workspace)}`,
+      `setup recorded ${setup.workspace?.path ?? '(missing)'}; expected ${workspace}`,
     )
   }
   if (!fs.existsSync(path.join(home, 'bizsim/setup.json'))) throw new Error('setup record missing')
