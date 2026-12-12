@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runAllGates, repoRoot } from '../gates/index.ts'
+import { runAllGates, runAllGatesConcurrently, repoRoot, type RunAllGatesResult } from '../gates/index.ts'
 import { pruneReports } from '../gates/lib.ts'
 import { activeMutantRun, mutantLockMessage } from '../mutants/lock.ts'
 import { assertSupportedNode } from '../../tools/dev/require-node.ts'
@@ -74,50 +74,61 @@ function main(): void {
   }
   const argv = process.argv.slice(2)
   const skip = argv.includes('--skip-pack') ? ['pack-artifact', 'pack-install'] : []
-  const result = runAllGates(root, null, { skip })
-  const outcome = evaluateVerifyOutcome(result, { argv, env: process.env })
+  const sequential = argv.includes('--sequential')
+  const finish = (result: RunAllGatesResult): void => {
+    const outcome = evaluateVerifyOutcome(result, { argv, env: process.env })
 
-  for (const gate of result.results) {
-    const status = gate.ok ? 'PASS' : 'FAIL'
-    process.stdout.write(`${status} ${gate.name}\n`)
-    for (const error of gate.errors) process.stdout.write(`  - ${error}\n`)
-    for (const warning of gate.warnings ?? []) process.stdout.write(`  ! ${warning}\n`)
+    for (const gate of result.results) {
+      const status = gate.ok ? 'PASS' : 'FAIL'
+      process.stdout.write(`${status} ${gate.name}\n`)
+      for (const error of gate.errors) process.stdout.write(`  - ${error}\n`)
+      for (const warning of gate.warnings ?? []) process.stdout.write(`  ! ${warning}\n`)
+    }
+    if (result.skipped.length > 0) process.stdout.write(`SKIP ${result.skipped.join(', ')} (fast local gate)\n`)
+
+    // A failed verify must leave a durable row, not only terminal scrollback. The
+    // report is local (runtime/ is gitignored) and survives a later rerun.
+    const reports = path.join(root, 'runtime/reports/verify')
+    fs.mkdirSync(reports, { recursive: true })
+    const stamp = startedAt.toISOString().replace(/[:.]/g, '-')
+    const crashed = result.results.filter(gate => gate.crashed).map(gate => gate.name)
+    // Wall clock plus the per-gate sum: the pair is the cost ledger. The file name
+    // keeps the same stamp shape, but `startedAt` is now when the run began.
+    const finishedAt = new Date()
+    const gatesMs = result.results.reduce((sum, gate) => sum + gate.durationMs, 0)
+    const report = {
+      ok: outcome.ok,
+      command: 'pnpm verify',
+      argv,
+      strictWarnings: outcome.strictWarnings,
+      warningFailure: outcome.warningFailure,
+      startedAt: startedAt.toISOString(),
+      finishedAt: finishedAt.toISOString(),
+      durationMs: finishedAt.getTime() - startedAt.getTime(),
+      gatesMs,
+      crashedGates: crashed,
+      skipped: result.skipped,
+      errors: result.errors,
+      warnings: result.warnings,
+      gates: result.results,
+    }
+    const reportFile = path.join(reports, `${stamp}.json`)
+    fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`)
+    fs.writeFileSync(path.join(reports, 'latest.json'), `${JSON.stringify({ ...report, reportFile }, null, 2)}\n`)
+    pruneReports(reports)
+
+    process.stdout.write(`\n${formatVerifySummary(result, outcome, path.relative(root, reportFile))}\n`)
+    process.exitCode = outcome.ok ? 0 : 1
   }
-  if (result.skipped.length > 0) process.stdout.write(`SKIP ${result.skipped.join(', ')} (fast local gate)\n`)
 
-  // A failed verify must leave a durable row, not only terminal scrollback. The
-  // report is local (runtime/ is gitignored) and survives a later rerun.
-  const reports = path.join(root, 'runtime/reports/verify')
-  fs.mkdirSync(reports, { recursive: true })
-  const stamp = startedAt.toISOString().replace(/[:.]/g, '-')
-  const crashed = result.results.filter(gate => gate.crashed).map(gate => gate.name)
-  // Wall clock plus the per-gate sum: the pair is the cost ledger. The file name
-  // keeps the same stamp shape, but `startedAt` is now when the run began.
-  const finishedAt = new Date()
-  const gatesMs = result.results.reduce((sum, gate) => sum + gate.durationMs, 0)
-  const report = {
-    ok: outcome.ok,
-    command: 'pnpm verify',
-    argv,
-    strictWarnings: outcome.strictWarnings,
-    warningFailure: outcome.warningFailure,
-    startedAt: startedAt.toISOString(),
-    finishedAt: finishedAt.toISOString(),
-    durationMs: finishedAt.getTime() - startedAt.getTime(),
-    gatesMs,
-    crashedGates: crashed,
-    skipped: result.skipped,
-    errors: result.errors,
-    warnings: result.warnings,
-    gates: result.results,
+  if (sequential) {
+    finish(runAllGates(root, null, { skip }))
+    return
   }
-  const reportFile = path.join(reports, `${stamp}.json`)
-  fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`)
-  fs.writeFileSync(path.join(reports, 'latest.json'), `${JSON.stringify({ ...report, reportFile }, null, 2)}\n`)
-  pruneReports(reports)
-
-  process.stdout.write(`\n${formatVerifySummary(result, outcome, path.relative(root, reportFile))}\n`)
-  process.exitCode = outcome.ok ? 0 : 1
+  runAllGatesConcurrently(root, null, { skip }).then(finish, (error: unknown) => {
+    process.stderr.write(`verify: ${error instanceof Error ? error.message : String(error)}\n`)
+    process.exitCode = 2
+  })
 }
 
 const isMain = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)

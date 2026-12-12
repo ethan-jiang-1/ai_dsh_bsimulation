@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { errorMessage, repoRoot } from './lib.ts'
 import { checkedFiles, productFiles, SOURCE_ROOTS } from './product-files.ts'
@@ -87,6 +87,87 @@ function runTscProject(root: string, tsc: string, projectArgs: readonly string[]
 }
 
 /**
+ * Where the scripts project's `.tsbuildinfo` lives.
+ *
+ * `tsconfig.scripts.json` sets `incremental: false`, so the project that covers
+ * every `checks/`, `tools/`, `probes/`, and `tests/` file was re-checking all of
+ * them on each run: 4.5 s cold and 4.5 s warm. Pointing `tsc` at a build-info
+ * file under the gitignored `runtime/cache/` keeps a warm run at ~1.25 s without
+ * writing a tracked artifact (`hygiene` rejects tracked `*.tsbuildinfo`).
+ */
+export const SCRIPTS_BUILD_INFO = 'runtime/cache/static-shapes-scripts.tsbuildinfo'
+
+function runTscProjectAsync(
+  root: string,
+  tsc: string,
+  projectArgs: readonly string[],
+  prefix: string,
+): Promise<string[]> {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [tsc, ...projectArgs], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk: string) => { stdout += chunk })
+    child.stderr.on('data', (chunk: string) => { stderr += chunk })
+    child.on('error', (error) => {
+      resolve([`${prefix} tsc failed to start: ${error.message}`])
+    })
+    child.on('close', (code) => {
+      resolve(collectTscErrors(
+        { status: code, stdout, stderr, pid: child.pid ?? 0, output: [], signal: null },
+        prefix,
+      ))
+    })
+  })
+}
+
+function runTscAsync(
+  root: string,
+  tsc: string,
+  files: readonly string[],
+  { types = ['node'], strictNullChecks = false }: { types?: readonly string[]; strictNullChecks?: boolean } = {},
+): Promise<string[]> {
+  const args = [
+    tsc,
+    '--ignoreConfig',
+    '--noEmit',
+    '--allowJs',
+    '--checkJs',
+    '--strict', 'false',
+    ...(strictNullChecks ? ['--strictNullChecks', 'true'] : []),
+    '--noImplicitAny', 'false',
+    '--noUnusedLocals',
+    '--noUnusedParameters',
+    '--skipLibCheck',
+    '--allowImportingTsExtensions',
+    '--module', 'nodenext',
+    '--moduleResolution', 'nodenext',
+    '--target', 'es2022',
+  ]
+  if (types.length > 0) args.push('--types', types.join(','))
+  args.push(...files)
+
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk: string) => { stdout += chunk })
+    child.stderr.on('data', (chunk: string) => { stderr += chunk })
+    child.on('error', (error) => { resolve([`static-shapes: cannot run tsc: ${error.message}`]) })
+    child.on('close', (code) => {
+      resolve(collectTscErrors({ status: code, stdout, stderr, pid: child.pid ?? 0, output: [], signal: null }))
+    })
+  })
+}
+
+/**
  * Inline escape hatches this repo does not allow. A waiver belongs in a ledger
  * (`coverage-baseline.json` `ignore`, `complexity-budget.json`, the closed-set
  * baselines), where it is reviewable as data — never as a comment that silences
@@ -131,6 +212,54 @@ function sameFileSet(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false
   const setA = new Set(a)
   return b.every(item => setA.has(item))
+}
+
+/**
+ * `checkStaticShapes` with its three independent `tsc` invocations overlapped.
+ *
+ * The default (non-explicit) path runs `tsc <js files --strictNullChecks>`,
+ * `tsc -b packages/bizsim-pack`, and `tsc --noEmit -p tsconfig.scripts.json`.
+ * None reads another's output, so they overlap; the scripts project additionally
+ * reuses a `.tsbuildinfo` under the gitignored `runtime/cache/`. Measured:
+ * 6.3 s sequential -> ~1.3 s overlapped on a warm tree.
+ */
+export async function checkStaticShapesAsync(
+  root: string,
+  { types = ['node'], tscPath = null }: { types?: string[]; tscPath?: string | null } = {},
+): Promise<{ ok: boolean; errors: string[] }> {
+  const checked = checkedFiles(root)
+  if (checked.length === 0) {
+    const roots = SOURCE_ROOTS.join(', ')
+    return { ok: false, errors: [`static-shapes: no product files under ${roots}; an empty input proves nothing`] }
+  }
+
+  const resolved = resolveTsc(tscPath)
+  if (!resolved.ok || !resolved.tsc) return { ok: false, errors: resolved.errors }
+
+  const errors = [...findSuppressionErrors(root, checked)]
+  const jsChecked = checked.filter(isJsScript)
+
+  const jobs: Array<Promise<string[]>> = []
+  if (jsChecked.length > 0) {
+    jobs.push(runTscAsync(root, resolved.tsc, jsChecked, { types, strictNullChecks: true })
+      .then(errs => errs.map(err => `[strictNullChecks] ${err}`)))
+  }
+  if (fs.existsSync(path.join(root, 'packages/bizsim-pack/tsconfig.json'))) {
+    jobs.push(runTscProjectAsync(root, resolved.tsc, ['-b', 'packages/bizsim-pack'], '[tsc -b]'))
+  }
+  if (fs.existsSync(path.join(root, 'tsconfig.scripts.json'))) {
+    const buildInfo = path.join(root, SCRIPTS_BUILD_INFO)
+    fs.mkdirSync(path.dirname(buildInfo), { recursive: true })
+    jobs.push(runTscProjectAsync(
+      root,
+      resolved.tsc,
+      ['--noEmit', '-p', 'tsconfig.scripts.json', '--incremental', '--tsBuildInfoFile', buildInfo],
+      '[tsconfig.scripts]',
+    ))
+  }
+
+  for (const result of await Promise.all(jobs)) errors.push(...result)
+  return { ok: errors.length === 0, errors }
 }
 
 export function checkStaticShapes(
