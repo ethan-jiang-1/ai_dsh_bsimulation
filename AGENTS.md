@@ -30,10 +30,11 @@ Tracks: `issue` (`推敲中 → 待落地 → 已结`), `bug` (`调查中 → �
 ## Commands
 ```sh
 git submodule update --init --recursive && pnpm install
+pnpm bootstrap                    # fresh clone: Node guard + install/build (+ vendor Web if absent) + verify:fast
 source tools/dev/env.sh            # DSH_HOME=runtime/harness-home; hooks + bare dsh
 pnpm vendor:build                  # once on fresh clone; before pnpm test/verify
 pnpm build:pack                    # once on fresh clone; before pnpm verify
-pnpm verify / verify:fast / test / test:spec / openspec:check / lint / dup / typecheck
+pnpm verify / verify:fast / test / test:spec / test:docs / openspec:check / lint / dup / typecheck
 bash tools/dev/run-silent.sh <label> <cmd...>   # 1-line pass; tail<=40 stderr; log runtime/logs/<label>.log
 pnpm probe:eval -- --self-check / probe:escape-rate / probe:surface-audit / probe:trajectory / probe:dev-incident
 pnpm backlog:status / backlog:new / backlog:move / openspec:rejected / openspec:new / openspec:archive

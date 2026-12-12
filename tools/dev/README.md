@@ -9,6 +9,7 @@
 | `gui.sh` | `pnpm dev:gui`: one-command dev GUI; same install/start path as a user, reuse-first, state in `runtime/gui.state`; guards against ghost `session.lock` holders (`--reap-ghosts` to clean verified isolated-home ghosts) and sandbox `ps` limits |
 | `headless.sh` | canonical one-shot headless entry: mounts the local credential store into the isolated headless profile, then runs the pinned CLI; refuses a `DSH_HOME` outside `runtime/` |
 | `acceptance-setup.ts` | prepares a real acceptance case (candidate-retry walkthrough) in `runtime/workspaces/acceptance` and prints the checklist; it writes persistent state, so it lives here, not under `probes/` |
+| `bootstrap.ts` | `pnpm bootstrap`: Node guard, install if `node_modules` is absent, build the pack if `lib/` is absent, build the vendor Web if it is absent, then `verify:fast`; `--check` prints the plan |
 | `runtime-clean.ts` | `pnpm runtime:status` / `pnpm runtime:clean`: inventories `runtime/` slots, flags unregistered orphans and doc citations, and safely prunes `runtime/cache/`, stale `runtime/tmp/`, and old `runtime/logs/` (dry-run by default; pass `--apply`) |
 | `lib/dev-instance.ts` | shared pure-Node helper for `runtime/gui.state` parsing, sandbox-safe `pid <-> port` attribution, and isolated `DSH_HOME` `session.lock` holder inspection/reaping; tested by `tests/checks/dev/dev-instance.test.ts` |
 | `lib/headless-store.ts` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev/dev-headless.test.ts` |
@@ -42,7 +43,7 @@ bash tools/dev/gui.sh --check                 # readiness; no server
 ## Local gate tiers
 
 - **commit** — `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`).
-- **push** — `tools/dev/pre-push.ts` selects the lane: docs → `verify:fast` + `test:spec`; checks/tools → `verify:fast` + `test:checks`; tests → `verify:fast` + `test`; pack/release/build/vendor/lock/unknown → full `verify` + `test:coverage` + `test:mutants` + `test:client:whole`; CI runs the full matrix.
+- **push** — `tools/dev/pre-push.ts` selects the lane: docs → `verify:fast` + `test:docs`; checks/tools → `verify:fast` + `test:checks`; tests → `verify:fast` + `test`; pack/release/build/vendor/lock/unknown → full `verify` + `test:coverage` + `test:mutants` + `test:client:whole`; CI runs the full matrix.
 - **install** — the real tarball install is `pack-install` in `pnpm verify`;
   the test suite does not re-run it.
 

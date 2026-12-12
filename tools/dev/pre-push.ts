@@ -33,7 +33,7 @@ const FULL_COMMANDS: readonly (readonly string[])[] = [
 ]
 
 const FAST = ['verify:fast'] as const
-const SPEC = ['test:spec'] as const
+const DOCS = ['test:docs'] as const
 const CHECKS = ['test:checks'] as const
 const ALL_TESTS = ['test'] as const
 
@@ -101,11 +101,11 @@ export function selectPrePushPlan(
   }
   if (has(CHECK_PATH)) {
     const commands: (readonly string[])[] = [FAST, CHECKS]
-    if (has(DOC_PATH)) commands.push(SPEC)
+    if (has(DOC_PATH)) commands.push(DOCS)
     return { profile: 'checks', commands, page: false, reasons: ['checks/tools/probes moved'] }
   }
   if (has(DOC_PATH)) {
-    return { profile: 'docs', commands: [FAST, SPEC], page: false, reasons: ['docs/contract prose moved'] }
+    return { profile: 'docs', commands: [FAST, DOCS], page: false, reasons: ['docs/contract prose moved'] }
   }
   return fullPlan(['unrecognized path; fail safe'], page)
 }

@@ -23,7 +23,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 |---|---|---|
 | `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `dev-incident`, `escape-rate`, `run-audit`, `surface-audit` |
 | `backlog/` | `tools/backlog/` | `backlog-card`, `backlog-move`, `backlog-new`, `prove-red` |
-| `dev/` | `tools/dev/` | `dev-headless`, `dev-instance`, `fresh-start`, `gui-permission-mode`, `node-version`, `pre-push`, `run-silent`, `runtime-clean` |
+| `dev/` | `tools/dev/` | `bootstrap`, `dev-headless`, `dev-instance`, `fresh-start`, `gui-permission-mode`, `node-version`, `pre-push`, `run-silent`, `runtime-clean` |
 | `e2e/` | `probes/e2e/` | `cdp-harness`, `dom-replay-geometry`, `e2e-preflight`, `inspector-dump`, `page-fixture`, `probe-report`, `probes-ia` |
 | `eval/` | `probes/eval/` | `eval-oracle`, `eval-runner`, `eval-self-check`, `eval-stats` |
 | `gates/` | `checks/gates/` | `baseline-guard`, `complexity`, `dependency-direction`, `doc-maps`, `document-only`, `framework`, `gate-red-proofs`, `language-discipline`, `lint`, `lint-and-dup`, `lint-ruleset`, `openspec-flow`, `readme-limitations`, `rejected`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `surface-source`, `terms`, `ts-structural-guards`, `verify-export-jsdoc`, `verify-node-next-types` |

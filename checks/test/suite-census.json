@@ -41,6 +41,10 @@
       "lane": "checks",
       "tests": 8
     },
+    "tests/checks/dev/bootstrap.test.ts": {
+      "lane": "checks",
+      "tests": 4
+    },
     "tests/checks/dev/dev-headless.test.ts": {
       "lane": "checks",
       "tests": 4

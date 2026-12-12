@@ -43,6 +43,10 @@ vendor install/build is part of the baseline rather than a test-only extra.
 | verify | `pnpm verify` |
 | export | `pnpm export-dist` |
 
+`pnpm bootstrap` runs the same install/build/vendor sequence as one command,
+probing which parts already exist and ending with `verify:fast`; `--check`
+prints the plan. It refuses Node below 24.9.
+
 `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including
 `client-modules.spec.ts`, `dsh-bundle-composition.spec.ts`,
 `dsh-plugin-lifecycle.spec.ts`, `recorded-turn*.ts`, and
