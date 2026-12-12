@@ -184,5 +184,6 @@ test('BUG-720: every vendored-build cache carries the native addon JS output', (
   assert.equal(blocks.length, 3, 'expected three vendored-build caches')
   for (const body of blocks) {
     assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/lib/, 'each cache must carry the native addon JS output')
+    assert.match(body, /key: vendor-build-v3-/, 'the key must be bumped so a v2 cache cannot restore the incomplete tree')
   }
 })

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P1
 fix: canary-cache-native-lib
@@ -45,21 +45,54 @@ sandbox (...): failed to import: ... node-addon-system/lib/index.js
 
 ## 修好判据
 
-- 永久回归: `tests/checks/release/canary-job-prerequisites.test.ts` :: BUG-720 every vendored-build cache carries the native addon JS output and the bumped key
+- 永久回归: `tests/checks/release/canary-job-prerequisites.test.ts` :: BUG-720: every vendored-build cache carries the native addon JS output
 - boundary: `pnpm verify`（本机完整构建）保持绿；`pack-install` 在本机仍 PASS；三个 job 的 install/build 顺序断言不变；`vendor/dsh` 无任何修改。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/checks/release/canary-job-prerequisites.test.ts` -> 2 failed / 6 passed（缓存块缺 `native/system/packages/*/lib`、key 仍是 v2）
+- 后绿: 同一命令 -> 8 passed
+- 变异: `pnpm backlog:prove-red BUG-720-canary-cache-native-lib`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/.github/workflows/release-canary.yml a/.github/workflows/release-canary.yml
+index b7195c66..f0e363a2 100644
+--- b/.github/workflows/release-canary.yml
++++ a/.github/workflows/release-canary.yml
+@@ -37,8 +37,7 @@ jobs:
+             vendor/dsh/apps/web/dist
+             vendor/dsh/native/system/prebuilds
+             vendor/dsh/native/system/packages/*/bin
+-            vendor/dsh/native/system/packages/*/lib
+-          key: vendor-build-v3-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
++          key: vendor-build-v2-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+       - name: Build vendored DSH artifacts
+         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+         run: bash tools/dev/vendor-build.sh
+@@ -104,8 +103,7 @@ jobs:
+             vendor/dsh/apps/web/dist
+             vendor/dsh/native/system/prebuilds
+             vendor/dsh/native/system/packages/*/bin
+-            vendor/dsh/native/system/packages/*/lib
+-          key: vendor-build-v3-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
++          key: vendor-build-v2-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+       - name: Build vendored DSH artifacts
+         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+         run: bash tools/dev/vendor-build.sh
+@@ -147,8 +145,7 @@ jobs:
+             vendor/dsh/apps/web/dist
+             vendor/dsh/native/system/prebuilds
+             vendor/dsh/native/system/packages/*/bin
+-            vendor/dsh/native/system/packages/*/lib
+-          key: vendor-build-v3-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
++          key: vendor-build-v2-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+       - name: Build vendored DSH artifacts
+         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+         run: bash tools/dev/vendor-build.sh
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- 系统路径: `.github/workflows/release-canary.yml`（三个缓存块）、`tests/checks/release/canary-job-prerequisites.test.ts`（BUG-720 守卫）、`checks/test/suite-census.json`（suite 计数 9→10）、`checks/release/profile-smoke.ts`（诊断，`b685a23b`）
+- fix change: `canary-cache-native-lib`
+- 扫过同类位置: `vendor/dsh/native/system/packages/*/lib`（entry 与平台包）；`native/system/lib` 不存在，故不缓存；`vendor/dsh/packages/*/*/lib`、`apps/*/lib`、`native/system/prebuilds`、`packages/*/bin` 原有项保留

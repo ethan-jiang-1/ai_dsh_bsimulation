@@ -193,7 +193,7 @@ browser profiles and caches to `runtime/cache/`, non-default workspaces to
 | `gui.log` | `rolling` | `tools/dev/gui.sh` | Dev GUI stdout/stderr log; protected while GUI PID is live |
 | `mutants.lock` | `disposable` | `checks/mutants/run.ts` | Removed at run end; a lock whose pid is dead is cleared by the next caller |
 | `workspaces/` | `workspace` | `tools/dev/acceptance-setup.ts`, `probes/e2e/journey.ts`, `probes/e2e/decision-signedin.ts` | Non-default workspaces and local fixtures (`acceptance/`, `e2e-operator/`, `e2e-fixtures/`, `page-decision/`); manual delete only |
-| `reports/` | `rolling` | `checks/verify/verify.ts`, `checks/test/run.ts`, `checks/mutants/run.ts`, `tools/evidence/surface.ts` | Keep failed verify reports + latest 10 successful ones (`pruneReports`) |
+| `reports/` | `rolling` | `checks/verify/verify.ts`, `checks/test/run.ts`, `checks/mutants/run.ts`, `checks/release/profile-smoke.ts` (boot log on failure), `tools/evidence/surface.ts` | Keep failed verify reports + latest 10 successful ones (`pruneReports`) |
 | `logs/` | `rolling` | `tools/dev/run-silent.sh` | Keep recent 7 days (up to 40 newest logs); older logs are safe to prune |
 | `e2e/` | `evidence` | `probes/e2e/*` | Screenshots and JSON reports only (never Chrome profiles); prune uncited runs manually |
 | `evals/` | `evidence` | `probes/eval/run.ts` | Local L3.5 eval reports; prune older unreferenced runs |

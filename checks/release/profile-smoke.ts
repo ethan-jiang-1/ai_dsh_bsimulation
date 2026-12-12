@@ -196,9 +196,13 @@ async function bootProfile(homeDir: string): Promise<void> {
     if (fatal.length > 0) {
       // Keep the line that matched, not only the tail: a failed row prints before
       // the pending cascade that follows it, so a tail slice hides the cause.
-      const logDir = path.join(root, 'runtime/reports')
-      fs.mkdirSync(logDir, { recursive: true })
-      fs.writeFileSync(path.join(logDir, 'profile-smoke-boot.log'), output)
+      try {
+        const logDir = path.join(root, 'runtime/reports')
+        fs.mkdirSync(logDir, { recursive: true })
+        fs.writeFileSync(path.join(logDir, 'profile-smoke-boot.log'), output)
+      } catch (error) {
+        process.stderr.write(`profile smoke: cannot save the boot log (${String(error)})\n`)
+      }
       throw new Error(`boot reported an activation error:\n${fatal.join('\n')}\n--- tail ---\n${output.slice(-1200)}`)
     }
     const url = await waitForBootUrl(() => output, port)

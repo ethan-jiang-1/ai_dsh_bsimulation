@@ -28,7 +28,7 @@
 
 ## Impact
 
-- Owner files: `.github/workflows/release-canary.yml`、`tests/checks/release/canary-job-prerequisites.test.ts`。
+- Owner files: `.github/workflows/release-canary.yml`、`tests/checks/release/canary-job-prerequisites.test.ts`、`checks/test/suite-census.json`、`docs/engineering/repo-hygiene.md`。
 - Compatibility: 只影响 CI 缓存命中效率；本机完整构建与非缓存 run 不变；首次 v3 run 会重新构建 vendored artifacts（时间换完整性）。
 - Acceptance: BUG-720 的永久回归 + 远端 `keyless` 绿；本机 `pnpm verify` 保持 31 门禁。
 
