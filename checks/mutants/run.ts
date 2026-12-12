@@ -622,6 +622,14 @@ export const MUTANTS: MutantSpec[] = [
     to: '  const canShowRecommendation = Boolean(proj)',
     suite: 'tests/contracts/cockpit-view-model.spec.ts',
   },
+  {
+    id: 'M62',
+    name: 'boot-workspace ignores a non-200 cockpit route',
+    file: 'checks/release/boot-workspace.ts',
+    from: '  if (response.status !== 200) {',
+    to: '  if (false && response.status !== 200) {',
+    suite: 'tests/checks/release/boot-workspace.test.ts',
+  },
 ]
 
 function git(args: readonly string[]): SpawnSyncReturns<string> {

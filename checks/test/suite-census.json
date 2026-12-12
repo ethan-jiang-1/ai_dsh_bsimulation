@@ -261,6 +261,10 @@
       "lane": "checks",
       "tests": 7
     },
+    "tests/checks/release/clean-clone-docs.test.ts": {
+      "lane": "checks",
+      "tests": 2
+    },
     "tests/checks/release/dist-cleanup.test.ts": {
       "lane": "checks",
       "tests": 2
@@ -288,6 +292,10 @@
     "tests/checks/release/market-index.test.ts": {
       "lane": "checks",
       "tests": 7
+    },
+    "tests/checks/release/pack-build-error.test.ts": {
+      "lane": "checks",
+      "tests": 1
     },
     "tests/checks/release/release-artifact.test.ts": {
       "lane": "checks",

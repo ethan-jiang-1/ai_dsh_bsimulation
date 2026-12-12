@@ -66,6 +66,12 @@ test('a shipped doc that names repository-only src/ fails; a shipped lib/types p
     docs: [{ rel: 'README.md', text: 'declarations at `lib/types/src/index.d.ts`' }],
   })
   assert.deepEqual(typesDoc, [])
+
+  const srcLink = artifactViolations({
+    ...shape,
+    docs: [{ rel: 'README.md', text: 'see [source](src/index.ts)' }],
+  })
+  assert.match(srcLink.join('\n'), /packed README\.md links repository-only path `src\/index\.ts`/)
 })
 
 const REAL_MANIFEST = {
