@@ -151,6 +151,47 @@ type: Task
 - not_split_because: 落地边界按"独立能力 / 独立落地 / 复核边界"划成子卡，不按文件或层拆分；本卡不承载任何 change。
 - landing_order: 子卡 A（冻结区成本）与 B（CI 环境正确性）优先 —— 前者止住成本增长，后者止住假红；C、D、E 随后；F 可并行。
 
+## CI 实测验证（2026-12-13，run `49028579151`，sha `2e38c356`）
+
+**5/5 job 全绿**，含此前 60/60 红的 windows canary：
+
+```
+windows canary: PASS (spaces/Unicode, setup/doctor --data, list/index, local resolver, migrate, clean)
+```
+
+### keyless 各步前后对照（秒）
+
+| 步骤 | 前（`49011804833`） | 后（`49028579151`） |
+|---|---|---|
+| Install the vendored DSH dependencies | 73 | **43** |
+| Install the root workspace last | 50 | **29** |
+| `pnpm verify --strict-warnings` | 76 | **33** |
+| `pnpm test:coverage` | 581 | **351** |
+| `pnpm test:mutants` | 317 | **204** |
+| keyless 墙钟 | 1195 | **734** |
+
+verify 从 76s 降到 33s 是 WP1 的直接结果（CLI/tsc 并行 + incremental）；coverage/mutants 的下降是 store 缓存与并发 gate 的复合效果。
+
+### 逐项实证
+
+| 结论 | 证据 |
+|---|---|
+| `concurrency` 生效 | 同一 sha `6cd382b3` 只有 **1** 个 run（此前同 sha 会出现 2–3 个） |
+| vendor 缓存 key v4 生效 | `Cache hit for: vendor-build-v4-macOS-ARM64-node24-…` |
+| Windows canary 修复生效 | `windows canary: PASS`（`dev`/`ino` 身份比较） |
+| vendor 产物自检生效 | `Assert the vendored build artifacts landed` 0s 通过，且守卫负测试已验证 |
+
+### 过程中由 CI 暴露并修掉的三个自身回归
+
+1. **自检依赖未安装的 `tsx`**（run `49026088065`，whole-client 红）：自检是 TS 模块，用 `node --import tsx/esm` 跑，但步骤排在 root install 之前。移后 + 加顺序守卫。
+2. **M33 变异位点重复**（run `49026865409`，keyless 红 `61/62`）：`checkStaticShapesAsync` 复制了 `runTsc` 的 argv，使 M33 断言的"唯一出现"失效。抽 `tscFileArgs` 共享；本地复验 `62/62 KILLED`。
+3. **Windows 归一化方向错**：第一版"两边都 realpath"无效——realpath 正是产生 8.3 短名的那个。改 `dev`/`ino` 身份比较。
+
+### 未证 / 仍需观察
+
+- **pnpm store 缓存首次是 miss**（key 首次创建，`Cache the pnpm store` 耗时 1s 但仍下载了依赖）。第二次 run 才命中，**install 43s/29s 的降幅并非全部来自 store 缓存**。需再观察一次 run 才能确认 store 缓存的独立收益。
+- `keyless` 墙钟 734s 中 `coverage`(351) + `mutants`(204) 仍占 76%，未拆 job（WP3 明确不做，runner 分钟会翻倍）。
+
 ## 验收标准
 
 本卡（根因定性与拆分决定）：
