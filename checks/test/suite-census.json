@@ -43,7 +43,7 @@
     },
     "tests/checks/dev/bootstrap.test.ts": {
       "lane": "checks",
-      "tests": 9
+      "tests": 10
     },
     "tests/checks/dev/dev-headless.test.ts": {
       "lane": "checks",
@@ -295,7 +295,7 @@
     },
     "tests/checks/release/handoff.test.ts": {
       "lane": "checks",
-      "tests": 13
+      "tests": 14
     },
     "tests/checks/release/install-literals.test.ts": {
       "lane": "checks",
@@ -315,7 +315,7 @@
     },
     "tests/checks/release/page-evidence.test.ts": {
       "lane": "checks",
-      "tests": 12
+      "tests": 16
     },
     "tests/checks/release/release-artifact.test.ts": {
       "lane": "checks",

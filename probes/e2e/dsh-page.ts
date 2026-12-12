@@ -77,9 +77,6 @@ function readNumber(value: unknown, fallback: number): number {
 const dshBin = flag('--dsh-bin', process.env.DSH_BIN || resolveInstalledDshBin(process.env, ROOT) || '')
 const out = path.resolve(flag('--out', 'runtime/e2e/dsh-page/replay.png'))
 const evidenceFile = path.resolve(optionalFlag('--evidence') ?? path.join(ROOT, PAGE_EVIDENCE_PATH))
-// A crashed run must not leave the previous passing record behind: the release
-// act would read a fresh timestamp that this run never produced.
-fs.rmSync(evidenceFile, { force: true })
 const keep = process.argv.includes('--keep')
 const explicitHome = optionalFlag('--dsh-home')
 const explicitWorkspace = optionalFlag('--workspace')
@@ -187,6 +184,10 @@ function writeSession(home: string, project: string, caseDir: string): void {
 }
 
 function main(): void {
+  // A crashed run must not leave the previous passing record behind. Discard it
+  // only after the argument checks above have passed: a bad invocation should
+  // explain itself before it touches the last valid evidence.
+  fs.rmSync(evidenceFile, { force: true })
   const temporaryRoot = !explicitHome
   const tmpRoot = path.join(ROOT, 'runtime/tmp')
   if (temporaryRoot) fs.mkdirSync(tmpRoot, { recursive: true })

@@ -81,6 +81,12 @@ test('the bootstrap package script runs before dependencies exist', () => {
   assert.equal(pkg.scripts.bootstrap, 'node tools/dev/bootstrap.ts', 'bootstrap must not need tsx from node_modules on a cold clone')
 })
 
+test('the vendored install carries CI=true so a non-interactive install cannot prompt', () => {
+  const step = selectBootstrapSteps({ submodule: true, vendorDeps: false, nodeModules: true, packLib: true, vendorWeb: true })
+    .find(entry => entry.label === 'install vendored DSH dependencies')
+  assert.deepEqual(step?.env, { CI: 'true' })
+})
+
 test('the documented entry runs under node without the pack toolchain', () => {
   const result = spawnSync(process.execPath, [path.join(ROOT, 'tools/dev/bootstrap.ts'), '--check'], {
     cwd: ROOT,

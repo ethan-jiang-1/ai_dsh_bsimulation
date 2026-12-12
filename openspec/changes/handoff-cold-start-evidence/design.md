@@ -27,13 +27,13 @@
 
 **D1 · bootstrap 是可测的纯计划 + 执行器。** `selectBootstrapSteps` 接受 `{ submodule, vendorDeps, nodeModules, packLib, vendorWeb }`，按 submodule → vendored install → root install → pack build → vendor build → `verify:fast` 排序。步骤携带完整 argv（`git submodule update --init --recursive`、`pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`、`pnpm install ...`、`pnpm build:pack`、`pnpm vendor:build`、`pnpm verify:fast`），执行器按 argv[0] 选择可执行文件。理由：顺序是 CI 已经证明的（`BUG-715`），bootstrap 只是把它写进同一条命令；纯函数让"冷克隆计划"有确定性测试，而不是再靠 fake-dsh 合成树。
 
-**D2 · 证据是一份带版本的 JSON，判定是一个纯函数。** `checks/release/page-evidence.ts` 定义 `PAGE_EVIDENCE_VERSION = 1`、canonical 路径 `runtime/reports/e2e/page-evidence.json`、默认有效期 14 天。`pageEvidenceProblems(record, { baseline, now, maxAgeDays })` 检查：对象形状、`version`、`mode === 'dsh-page'`、`ok === true`、`checks` 全部为真且非空、`finishedAt` 可解析且不在未来、年龄、`host.baseline` 等于 `vendor/MANIFEST.json` 的 tag。探针写同一份 schema；消费点只调用该函数，不复制字段名或阈值。
+**D2 · 证据是一份带版本的 JSON，判定是一个纯函数。** `checks/release/page-evidence.ts` 定义 `PAGE_EVIDENCE_VERSION = 1`、canonical 路径 `runtime/reports/e2e/page-evidence.json`、默认有效期 14 天。`pageEvidenceProblems(record, { baseline, now, maxAgeDays })` 检查：对象形状、`version`、`mode === 'dsh-page'`、`ok === true`、`checks` 全部为真且非空、`finishedAt` 可解析且不在未来、年龄（毫秒比较）、`host.baseline` 等于 `vendor/MANIFEST.json` 的 tag、`host.version` 是探针实际观察到的 CLI 版本并与 tag 归一化后相等。探针写同一份 schema；消费点只调用该函数，不复制字段名或阈值。
 
 **D3 · 证据由 release act 消费，不由 `GATE_LIST` 消费。** `pnpm handoff` 与 `pnpm release:preflight` 读取证据并拒绝缺失/过期；`pnpm verify` 继续对干净克隆成立。理由：证据来自本地 `runtime/`，放进每提交门禁会让干净克隆必红或被迫用 `.skip` 弱化；release act 才是"声称可交付"的时点，且 `handoff` 已经承担 tarball 四元组裁决。CI 的 `dsh-page` job 产出并上传证据，`keyless` 不读它。
 
 **D4 · `export-dist --check` 复用写盘路径的同一套计算，只去掉落盘。** 它执行 `build:pack`（只写 gitignored `lib/`）→ `pnpm pack --pack-destination <tmp>` → `artifactManifestFor` → 与 `git show <version>:checks/release/artifact-manifest.json` 及工作树 manifest 逐字段比对（复用 `taggedArtifactProblems`）。它不改 `_dist/`、不改 tracked manifest、不重切 tag。理由：与真实导出共享 `artifactManifestFor`/`taggedArtifactProblems`，不会出现"检查用的算法"和"导出用的算法"两套。
 
-**D5 · 页面证据的宿主基线取 `vendor/MANIFEST.json` 的 tag，而不是 `dsh --version` 的字符串。** 基线已经是仓库的钉定事实（`engines.dsh`、artifact manifest 都引用它），避免解析 CLI 版本格式。
+**D5 · 基线是钉定事实，观察值是探针实测，两者必须对得上。** `host.baseline` 取 `vendor/MANIFEST.json` 的 tag（`engines.dsh`、artifact manifest 已经引用它），`host.version` 记录探针实际运行的 `dsh --version`。判定要求归一化后相等（去掉外层 `dsh ` 前缀与 `v`），因此：复制 tag 不会让一次跑在别的宿主上的探针变成证据；`vendor/MANIFEST.json` 缺失时 release act 直接拒绝（fail closed），而不是跳过比较。
 
 ## Alternatives
 

@@ -31,8 +31,8 @@ pnpm handoff --json   # the same verdict as data
 It checks the artifact record, the manual rows, the cut-commit lag, the tarball
 hash when the file is present, `engines.dsh`, and the page evidence. The evidence
 lives at `runtime/reports/e2e/page-evidence.json` (gitignored, written by
-`pnpm test:page:dsh`): schema version, pinned host baseline, every probe check,
-and timestamps. `pnpm release:page-evidence` validates it standalone; a missing,
+`pnpm test:page:dsh`): schema version, pinned host baseline, the observed `dsh --version`, every probe
+check, and timestamps. `pnpm release:page-evidence` validates it standalone; a missing,
 failed, stale (older than 14 days), or wrong-baseline record blocks the handoff
 and names the collecting command. The tarball is gitignored, so
 its absence is a warning, not a failure; a stale record is an error, because

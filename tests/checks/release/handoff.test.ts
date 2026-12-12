@@ -148,3 +148,9 @@ test('evidence collected against another host baseline is refused', () => {
   assert.equal(report.ok, false)
   assert.match(report.errors.join('\n'), /dsh-v0\.2\.2-rc\.5/)
 })
+
+test('handoff fails closed when the pinned host baseline cannot be read', () => {
+  const report = handoffReport({ ...base, vendorTag: null })
+  assert.equal(report.ok, false)
+  assert.match(report.errors.join('\n'), /pinned host baseline/)
+})

@@ -82,7 +82,10 @@ export function readBootstrapState(root: string = ROOT): BootstrapState {
 
 /** Render the plan the runner would execute; `--check` prints the same lines. */
 export function formatBootstrapPlan(steps: readonly BootstrapStep[], { check = false }: { check?: boolean } = {}): string[] {
-  return steps.map(step => `bootstrap: ${check ? 'would ' : ''}${step.label} (\`${step.command.join(' ')}\`)`)
+  return steps.map((step) => {
+    const env = step.env ? `${Object.entries(step.env).map(([key, value]) => `${key}=${value}`).join(' ')} ` : ''
+    return `bootstrap: ${check ? 'would ' : ''}${step.label} (\`${env}${step.command.join(' ')}\`)`
+  })
 }
 
 /** Windows runs `pnpm.cmd`; every other program name resolves as-is. */

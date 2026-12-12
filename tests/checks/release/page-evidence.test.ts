@@ -95,6 +95,7 @@ test('the CLI exits non-zero on failed, stale, or foreign-baseline evidence and 
     assert.equal(run({ ...fresh, ok: false }), 1)
     assert.equal(run({ ...fresh, finishedAt: '2020-01-01T00:00:00.000Z' }), 1)
     assert.equal(run({ ...fresh, host: { ...fresh.host, baseline: 'dsh-v0.0.0' } }), 1)
+    assert.equal(run({ ...fresh, host: { ...fresh.host, version: '9.9.9' } }), 1)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -107,4 +108,25 @@ test('release:preflight runs the page-evidence verdict before verify', () => {
   assert.ok(evidenceAt >= 0, 'preflight no longer checks page evidence')
   assert.ok(verifyAt >= 0, 'preflight no longer runs verify')
   assert.ok(evidenceAt < verifyAt, 'page evidence must fail before the long verify matrix')
+})
+
+test('a missing pin fails closed instead of skipping the baseline comparison', () => {
+  assert.match(problems(record(), { baseline: null }), /pinned host baseline/)
+})
+
+test('a record that omits the observed host version is refused', () => {
+  assert.match(problems(record({ host: { baseline: BASELINE } })), /observed host version/)
+})
+
+test('an observed host version that differs from the pin is refused with both values', () => {
+  const text = problems(record({ host: { baseline: BASELINE, version: '9.9.9' } }))
+  assert.match(text, /9\.9\.9/)
+  assert.match(text, /0\.2\.2-rc\.5/)
+})
+
+test('version spellings that name the same release are normalized', () => {
+  assert.deepEqual(
+    pageEvidenceProblems(record({ host: { baseline: BASELINE, version: 'dsh v0.2.2-rc.5' } }), { baseline: BASELINE, now: NOW }),
+    [],
+  )
 })

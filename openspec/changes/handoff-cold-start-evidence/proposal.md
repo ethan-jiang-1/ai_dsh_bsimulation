@@ -11,7 +11,7 @@ L1 接手体检（视角 A，`01e150f9`）把三处"要猜一次才能继续"的
 ## 可观察断言
 
 - 入口: `pnpm bootstrap --check`（源码树首跑计划）、`pnpm test:page:dsh` + `pnpm release:page-evidence`（真页面证据）、`pnpm handoff`（交接裁决）、`pnpm export-dist -- --check`（tarball 复现）。
-- 看到: 缺子模块的树上，bootstrap 计划第一行是 `git submodule update --init --recursive`，且 vendored 依赖安装排在 root install 之前；页面探针写出一份带 `version`/宿主基线/时间戳的 `runtime/reports/e2e/page-evidence.json`，`release:page-evidence` 与 `pnpm handoff` 对缺失、失败、过期、宿主不符分别报具名错误；`export-dist -- --check` 在临时目录打包并逐字段比对 tag 记录，不写 `_dist/` 或 tracked manifest。
+- 看到: 缺子模块的树上，bootstrap 计划第一行是 `git submodule update --init --recursive`，且 vendored 依赖安装排在 root install 之前；页面探针写出一份带 `version`/宿主基线/实测宿主版本/时间戳的 `runtime/reports/e2e/page-evidence.json`，`release:page-evidence` 与 `pnpm handoff` 对缺失、失败、过期、宿主不符分别报具名错误；`export-dist -- --check` 在临时目录打包并逐字段比对 tag 记录，不写 `_dist/` 或 tracked manifest。
 - 反例: 把 `readBootstrapState` 的 `submodule` 探测删掉，或把 `pageEvidenceProblems` 的 `ok`/基线分支短路，或让 `export-dist --check` 改写 tracked manifest——对应 `tests/checks/dev/bootstrap.test.ts`、`tests/checks/release/page-evidence.test.ts`、`tests/checks/release/handoff.test.ts`、`tests/checks/release/export-dist.test.ts` 立即变红。
 
 ## What Changes
@@ -19,7 +19,7 @@ L1 接手体检（视角 A，`01e150f9`）把三处"要猜一次才能继续"的
 - `tools/dev/bootstrap.ts`：`BootstrapState` 增加 `submodule` 与 `vendorDeps`；步骤模型改为可执行 argv（`pnpm`/`git`/`pnpm --dir`）；顺序改为 submodule → vendored install → root install → pack build → vendor build → `verify:fast`；`--check` 打印同一计划。
 - `tests/checks/dev/bootstrap.test.ts`：覆盖缺子模块、缺 vendor 依赖、暖树、单缺 pack/vendor Web 五类计划。
 - 新增 `checks/release/page-evidence.ts`：`pageEvidenceProblems(record, { baseline, now, maxAgeDays })` 的纯判定 + 只读 CLI（`--check [--evidence <path>] [--max-age-days N]`）；默认读 `runtime/reports/e2e/page-evidence.json`。
-- `probes/e2e/dsh-page.ts`：summary 增加 `version: 1` 与 `host: { baseline, dsh }`，并写 canonical evidence 文件（`--evidence` 可覆盖）。
+- `probes/e2e/dsh-page.ts`：summary 增加 `version: 1` 与 `host: { baseline, version, dsh }`（`version` 来自实测 `dsh --version`），并写 canonical evidence 文件（`--evidence` 可覆盖）；开跑前清除旧 evidence，崩溃不会留下上一轮的新鲜记录。
 - `tools/release/handoff.ts` + `checks/release/handoff.ts`：handoff verdict 读取页面证据，缺失/失败/过期/基线不符并入 `errors`；成功时打印 `evidence` 行。
 - `checks/release/preflight.ts`：增加 `page-evidence` 步骤（在 `verify` 之前 fail-fast）。
 - `tools/release/export-dist.ts`：新增 `--check`，只打包到临时目录，复用 `artifactManifestFor` + `taggedArtifactProblems` 比对 tag 记录与工作树记录；不写 `_dist/` 与 tracked manifest。

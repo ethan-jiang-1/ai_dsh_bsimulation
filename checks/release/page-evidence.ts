@@ -108,6 +108,11 @@ export function pinnedVersionOf(baseline: string): string {
   return baseline.replace(/^dsh-v/, '')
 }
 
+/** Accept the spellings `dsh --version` wrappers emit for the same release. */
+export function normalizeDshVersion(value: string): string {
+  return value.trim().replace(/^dsh\s+/i, '').replace(/^v(?=\d)/, '')
+}
+
 function baselineProblems(host: unknown, baseline: string | null | undefined): string[] {
   // A release act must fail closed: without the pin there is nothing to compare
   // the observation against, and deleting vendor/MANIFEST.json would otherwise
@@ -126,7 +131,7 @@ function baselineProblems(host: unknown, baseline: string | null | undefined): s
   const observed = asRecord(host)?.version
   if (typeof observed !== 'string' || observed.trim() === '') {
     problems.push('page evidence names no observed host version; regenerate it with `pnpm test:page:dsh`')
-  } else if (observed !== pinnedVersionOf(baseline)) {
+  } else if (normalizeDshVersion(observed) !== normalizeDshVersion(pinnedVersionOf(baseline))) {
     problems.push(`page evidence was collected on dsh ${observed} but ${baseline} pins ${pinnedVersionOf(baseline)}; rerun \`pnpm test:page:dsh\``)
   }
   return problems
