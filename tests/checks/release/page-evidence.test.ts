@@ -18,7 +18,7 @@ const record = (overrides: Record<string, unknown> = {}): Record<string, unknown
   finishedAt: '2026-12-11T12:00:00.000Z',
   checks: { exit: true, report: true, surface: true, start: true, screenshot: true },
   screenshot: 'runtime/e2e/dsh-page/replay.png',
-  host: { baseline: BASELINE, dsh: 'dsh' },
+  host: { baseline: BASELINE, version: '0.2.2-rc.5', dsh: 'dsh' },
   ...overrides,
 })
 
@@ -53,7 +53,7 @@ test('an empty checks object proves nothing', () => {
 
 test('evidence older than the window is stale and names both ages', () => {
   const text = problems(record({ finishedAt: '2026-11-01T00:00:00.000Z' }))
-  assert.match(text, /41 days/)
+  assert.match(text, /42 days/)
   assert.match(text, /14/)
 })
 
@@ -71,7 +71,9 @@ test('a non-ISO finishedAt is refused rather than coerced', () => {
   assert.match(problems(record({ finishedAt: 'yesterday' })), /finishedAt/)
 })
 
-test('the CLI exits non-zero on a failed record and zero on a passing one', () => {
+test('the CLI exits non-zero on failed, stale, or foreign-baseline evidence and zero on a passing one', () => {
+  const pinned = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor/MANIFEST.json'), 'utf8')) as { tag: string }
+  const version = pinned.tag.replace(/^dsh-v/, '')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-page-evidence-'))
   const cli = path.join(ROOT, 'checks/release/page-evidence.ts')
   const run = (record: unknown): number => {
@@ -83,11 +85,26 @@ test('the CLI exits non-zero on a failed record and zero on a passing one', () =
     })
     return result.status ?? -1
   }
+  const fresh = {
+    ...record(),
+    finishedAt: new Date().toISOString(),
+    host: { baseline: pinned.tag, version, dsh: process.execPath },
+  }
   try {
-    assert.equal(run(record({ host: { baseline: 'dsh-v0.2.2-rc.5' } })), 0)
-    assert.equal(run(record({ ok: false, host: { baseline: 'dsh-v0.2.2-rc.5' } })), 1)
-    assert.equal(run(record({ host: { baseline: 'dsh-v0.2.2-rc.5' }, finishedAt: '2020-01-01T00:00:00.000Z' })), 1)
+    assert.equal(run(fresh), 0)
+    assert.equal(run({ ...fresh, ok: false }), 1)
+    assert.equal(run({ ...fresh, finishedAt: '2020-01-01T00:00:00.000Z' }), 1)
+    assert.equal(run({ ...fresh, host: { ...fresh.host, baseline: 'dsh-v0.0.0' } }), 1)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('release:preflight runs the page-evidence verdict before verify', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'checks/release/preflight.ts'), 'utf8')
+  const evidenceAt = source.indexOf("'release:page-evidence'")
+  const verifyAt = source.indexOf("['verify', ['verify']]")
+  assert.ok(evidenceAt >= 0, 'preflight no longer checks page evidence')
+  assert.ok(verifyAt >= 0, 'preflight no longer runs verify')
+  assert.ok(evidenceAt < verifyAt, 'page evidence must fail before the long verify matrix')
 })

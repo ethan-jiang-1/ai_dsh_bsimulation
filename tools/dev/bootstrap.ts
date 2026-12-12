@@ -20,6 +20,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export interface BootstrapStep {
   readonly label: string
   readonly command: readonly string[]
+  /** Extra environment for this step (the vendored install is a CI install). */
+  readonly env?: Readonly<Record<string, string>> | undefined
 }
 
 /** Inputs the bootstrap probes before choosing steps. */
@@ -52,6 +54,7 @@ export function selectBootstrapSteps(state: BootstrapState): BootstrapStep[] {
     steps.push({
       label: 'install vendored DSH dependencies',
       command: ['pnpm', '--dir', 'vendor/dsh', 'install', '--frozen-lockfile', '--pm-on-fail=ignore'],
+      env: { CI: 'true' },
     })
   }
   if (!state.nodeModules) {
@@ -98,7 +101,7 @@ function main(): void {
   for (const step of steps) {
     const [program, ...args] = step.command
     if (program === undefined) continue
-    const result = spawnSync(executableOf(program), args, { cwd: ROOT, stdio: 'inherit', env: process.env })
+    const result = spawnSync(executableOf(program), args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...step.env } })
     if (result.status !== 0) process.exit(result.status ?? 1)
   }
 }

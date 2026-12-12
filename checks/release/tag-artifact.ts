@@ -76,3 +76,52 @@ export function taggedArtifactProblems({
   }))
   return { errors, warnings }
 }
+
+/**
+ * The read-only reproduction verdict: rebuild bytes must equal both the tag's
+ * record and the tracked record, so `--check` and a real export cannot disagree.
+ * @param tag - the version whose tag record is the reference
+ * @param taggedArtifact - the record at that tag (null when the version is untagged)
+ * @param trackedArtifact - the record currently in `checks/release/artifact-manifest.json`
+ * @param rebuilt - the record produced from the current tree
+ * @returns errors that block, warnings that explain an accepted fallback
+ */
+export function distCheckProblems({
+  tag,
+  taggedArtifact,
+  trackedArtifact,
+  rebuilt,
+}: {
+  tag: string
+  taggedArtifact: Record<string, unknown> | null | undefined
+  trackedArtifact: unknown
+  rebuilt: ArtifactIdentityFields
+}): { errors: string[]; warnings: string[] } {
+  const errors: string[] = []
+  const warnings: string[] = []
+  if (!taggedArtifact) {
+    warnings.push(`tag ${tag}: no checks/release/artifact-manifest.json at the tag; the tracked record was compared instead`)
+  } else {
+    errors.push(...artifactFieldProblems({
+      expected: taggedArtifact,
+      actual: rebuilt,
+      prefix: `tag ${tag}`,
+      expectedLabel: 'at the tag',
+      actualLabel: 'rebuilt from the current tree',
+      remedy: 'the tagged bytes are not reproducible; fix the build before handing off',
+    }))
+  }
+  if (!trackedArtifact || typeof trackedArtifact !== 'object' || Array.isArray(trackedArtifact)) {
+    errors.push('checks/release/artifact-manifest.json is missing or unreadable; run pnpm export-dist')
+  } else {
+    errors.push(...artifactFieldProblems({
+      expected: trackedArtifact,
+      actual: rebuilt,
+      prefix: 'checks/release/artifact-manifest.json',
+      expectedLabel: 'in the tracked record',
+      actualLabel: 'rebuilt from the current tree',
+      remedy: 'run pnpm export-dist to refresh it',
+    }))
+  }
+  return { errors, warnings }
+}

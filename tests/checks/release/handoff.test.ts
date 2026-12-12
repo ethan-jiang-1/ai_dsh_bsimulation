@@ -33,7 +33,7 @@ const evidence = {
   finishedAt: '2026-12-11T11:59:00.000Z',
   checks: { exit: true, report: true, surface: true, start: true, screenshot: true },
   screenshot: 'runtime/e2e/dsh-page/replay.png',
-  host: { baseline: 'dsh-v0.2.1-rc.5', dsh: 'dsh' },
+  host: { baseline: 'dsh-v0.2.1-rc.5', version: '0.2.1-rc.5', dsh: 'dsh' },
 }
 const EVIDENCE_PATH = 'runtime/reports/e2e/page-evidence.json'
 

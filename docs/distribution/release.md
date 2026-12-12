@@ -37,8 +37,10 @@ failed, stale (older than 14 days), or wrong-baseline record blocks the handoff
 and names the collecting command. The tarball is gitignored, so
 its absence is a warning, not a failure; a stale record is an error, because
 that is the handoff a receiver cannot reproduce. The `release` gate keeps the
-same verdict on every `pnpm verify`; this command exists so the receiver gets
-the exact bytes and the two install commands without reading three files.
+tarball half of this verdict on every `pnpm verify`; page evidence is a
+release-act input only (it lives under the gitignored `runtime/`). This command
+exists so the receiver gets the exact bytes and the two install commands
+without reading three files.
 
 ## Current state
 
@@ -185,14 +187,16 @@ the same pack by `checks/release/artifact-manifest.ts`.
 ```sh
 pnpm --dir packages/bizsim-pack pack
 # dsh-bizsim-pack-<version>.tgz
-pnpm export-dist -- --check   # reproduce the cut bytes in a temp dir; writes nothing
+pnpm export-dist -- --check   # reproduce the cut bytes in a temp dir; writes nothing tracked
 ```
 
 `--check` builds the pack, packs to a temporary directory, and compares the
 result field by field with the tag's recorded artifact (name, version, tarball,
 bytes, SHA-256, host baseline). It never rewrites `_dist/` or
 `checks/release/artifact-manifest.json`, so it is safe on a clean checkout and
-runs in CI after `pnpm build:pack`.
+runs in CI after `pnpm build:pack`. An untagged version has no tag record: the
+check then prints a warning and compares only the tracked record, so a version
+bump stays green until the tag exists.
 
 The `pack-artifact` gate runs `pnpm pack --dry-run --json` and rejects a missing
 client/cockpit/HITL, a run/runtime path, a nested tarball, a stale filename, or

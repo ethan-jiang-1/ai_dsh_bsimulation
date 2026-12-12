@@ -1,6 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { ROOT } from '../../helpers/run.ts'
 import os from 'node:os'
 import path from 'node:path'
@@ -78,4 +79,14 @@ test('readBootstrapState treats the submodule slot as missing until the host tre
 test('the bootstrap package script runs before dependencies exist', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
   assert.equal(pkg.scripts.bootstrap, 'node tools/dev/bootstrap.ts', 'bootstrap must not need tsx from node_modules on a cold clone')
+})
+
+test('the documented entry runs under node without the pack toolchain', () => {
+  const result = spawnSync(process.execPath, [path.join(ROOT, 'tools/dev/bootstrap.ts'), '--check'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 60_000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /verify:fast/)
 })

@@ -13,7 +13,7 @@ import { dirtyTreeProblem } from './dirty-guard.ts'
 import { refreshDist } from './dist-refresh.ts'
 import { manualFacts } from './manual-facts.ts'
 import { assertSupportedNode } from '../dev/require-node.ts'
-import { artifactFieldProblems, taggedArtifactProblems } from '../../checks/release/tag-artifact.ts'
+import { distCheckProblems, taggedArtifactProblems } from '../../checks/release/tag-artifact.ts'
 import { errorStderrOrMessage, repoRoot } from '../../checks/gates/lib.ts'
 
 assertSupportedNode()
@@ -121,17 +121,9 @@ for (const warning of identity.warnings) console.error(`export-dist: warning: ${
 if (checkOnly) {
   const trackedPath = path.join(root, 'checks/release/artifact-manifest.json')
   const tracked = readJsonOrNull(trackedPath, (value: unknown) => value as Record<string, unknown>)
-  const trackedProblems = tracked
-    ? artifactFieldProblems({
-      expected: tracked,
-      actual: artifactManifest,
-      prefix: 'checks/release/artifact-manifest.json',
-      expectedLabel: 'in the tracked record',
-      actualLabel: 'rebuilt from the current tree',
-      remedy: 'run pnpm export-dist to refresh it',
-    })
-    : ['checks/release/artifact-manifest.json is missing or unreadable; run pnpm export-dist']
-  const problems = [...identity.errors, ...trackedProblems]
+  const verdict = distCheckProblems({ tag: manifest.version, taggedArtifact, trackedArtifact: tracked, rebuilt: artifactManifest })
+  for (const warning of verdict.warnings) process.stderr.write(`export-dist --check: warning: ${warning}\n`)
+  const problems = verdict.errors
   const tagSha = typeof taggedArtifact?.sha256 === 'string' ? taggedArtifact.sha256 : '(none)'
   discardStage()
   if (problems.length === 0) {

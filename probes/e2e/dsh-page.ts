@@ -77,6 +77,9 @@ function readNumber(value: unknown, fallback: number): number {
 const dshBin = flag('--dsh-bin', process.env.DSH_BIN || resolveInstalledDshBin(process.env, ROOT) || '')
 const out = path.resolve(flag('--out', 'runtime/e2e/dsh-page/replay.png'))
 const evidenceFile = path.resolve(optionalFlag('--evidence') ?? path.join(ROOT, PAGE_EVIDENCE_PATH))
+// A crashed run must not leave the previous passing record behind: the release
+// act would read a fresh timestamp that this run never produced.
+fs.rmSync(evidenceFile, { force: true })
 const keep = process.argv.includes('--keep')
 const explicitHome = optionalFlag('--dsh-home')
 const explicitWorkspace = optionalFlag('--workspace')
@@ -104,6 +107,12 @@ function run(command: string, args: string[], options: { env?: NodeJS.ProcessEnv
   if (result.status !== 0) {
     throw new Error(`${path.basename(command)} ${args.join(' ')} failed (${result.status})\n${result.stdout}\n${result.stderr}`)
   }
+}
+
+/** The observed host version, or null when the binary cannot report one. */
+function dshVersionOf(bin: string): string | null {
+  const result = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 60_000 })
+  return result.status === 0 && typeof result.stdout === 'string' ? result.stdout.trim() : null
 }
 
 function dshProjectKey(cwd: string): string {
@@ -269,7 +278,8 @@ function main(): void {
     mode: 'dsh-page',
     host: {
       baseline: typeof vendor?.tag === 'string' ? vendor.tag : null,
-      dsh: path.basename(dshBin),
+      version: dshVersionOf(dshBin),
+      dsh: dshBin,
     },
     evidence: path.relative(ROOT, evidenceFile),
     startedAt: new Date(startedAt).toISOString(),

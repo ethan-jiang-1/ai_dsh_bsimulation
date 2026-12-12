@@ -36,9 +36,9 @@ vendor install/build is part of the baseline rather than a test-only extra.
 |---|---|
 | clone | `git clone --no-hardlinks <repo> <tmp>` |
 | submodule | `git submodule update --init --recursive` |
-| install | `pnpm install --frozen-lockfile` |
 | vendor deps | `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore` |
 | vendor build | `bash tools/dev/vendor-build.sh` |
+| install | `pnpm install --frozen-lockfile` |
 | build pack | `pnpm build:pack` |
 | verify | `pnpm verify` |
 | export | `pnpm export-dist` |

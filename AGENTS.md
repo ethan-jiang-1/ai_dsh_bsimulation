@@ -29,8 +29,10 @@ Tracks: `issue` (`推敲中 → 待落地 → 已结`), `bug` (`调查中 → �
 
 ## Commands
 ```sh
-git submodule update --init --recursive && pnpm install
-pnpm bootstrap                    # fresh clone: Node guard + submodule + vendored install before root install + build (+ vendor Web if absent) + verify:fast
+git submodule update --init --recursive
+CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore   # before the root install (BUG-715)
+pnpm install
+pnpm bootstrap                    # one command for the sequence above: Node guard + submodule + vendored-first install + build + verify:fast
 source tools/dev/env.sh            # DSH_HOME=runtime/harness-home; hooks + bare dsh
 pnpm vendor:build                  # once on fresh clone; before pnpm test/verify
 pnpm build:pack                    # once on fresh clone; before pnpm verify

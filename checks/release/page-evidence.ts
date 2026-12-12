@@ -95,20 +95,41 @@ function freshnessProblems(finishedAt: unknown, options: PageEvidenceOptions): s
     return [`page evidence finishedAt is in the future (${finishedAt}); the collection clock is wrong`]
   }
   const maxAgeDays = options.maxAgeDays ?? PAGE_EVIDENCE_MAX_AGE_DAYS
-  const ageDays = Math.floor((now - collected) / DAY_MS)
-  if (ageDays > maxAgeDays) {
+  const ageMs = now - collected
+  if (ageMs > maxAgeDays * DAY_MS) {
+    const ageDays = Math.ceil(ageMs / DAY_MS)
     return [`page evidence is ${String(ageDays)} days old (max ${String(maxAgeDays)}); rerun \`pnpm test:page:dsh\``]
   }
   return []
 }
 
+/** The CLI version a pinned baseline names (`dsh-v0.2.2-rc.5` -> `0.2.2-rc.5`). */
+export function pinnedVersionOf(baseline: string): string {
+  return baseline.replace(/^dsh-v/, '')
+}
+
 function baselineProblems(host: unknown, baseline: string | null | undefined): string[] {
-  if (typeof baseline !== 'string' || baseline.trim() === '') return []
+  // A release act must fail closed: without the pin there is nothing to compare
+  // the observation against, and deleting vendor/MANIFEST.json would otherwise
+  // turn every recorded page run into "evidence".
+  if (typeof baseline !== 'string' || baseline.trim() === '') {
+    return ['page evidence cannot be checked without a pinned host baseline; vendor/MANIFEST.json is missing or unreadable']
+  }
+  const problems: string[] = []
   const collected = evidenceBaselineOf({ host })
-  if (!collected) return ['page evidence names no host baseline; regenerate it with `pnpm test:page:dsh`']
-  return collected === baseline
-    ? []
-    : [`page evidence was collected against ${collected} but vendor/MANIFEST.json pins ${baseline}; rerun \`pnpm test:page:dsh\``]
+  if (!collected) problems.push('page evidence names no host baseline; regenerate it with `pnpm test:page:dsh`')
+  else if (collected !== baseline) {
+    problems.push(`page evidence was collected against ${collected} but vendor/MANIFEST.json pins ${baseline}; rerun \`pnpm test:page:dsh\``)
+  }
+  // The record must name the host that actually ran, not a copy of the pin:
+  // otherwise a probe against a stock dsh can claim the pinned baseline.
+  const observed = asRecord(host)?.version
+  if (typeof observed !== 'string' || observed.trim() === '') {
+    problems.push('page evidence names no observed host version; regenerate it with `pnpm test:page:dsh`')
+  } else if (observed !== pinnedVersionOf(baseline)) {
+    problems.push(`page evidence was collected on dsh ${observed} but ${baseline} pins ${pinnedVersionOf(baseline)}; rerun \`pnpm test:page:dsh\``)
+  }
+  return problems
 }
 
 /** Read and parse one evidence file; missing or malformed JSON returns null. */
