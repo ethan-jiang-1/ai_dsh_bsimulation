@@ -187,3 +187,32 @@ test('BUG-720: every vendored-build cache carries the native addon JS output', (
     assert.match(body, /key: vendor-build-v3-/, 'the key must be bumped so a v2 cache cannot restore the incomplete tree')
   }
 })
+
+test('every job that consumes vendored artifacts asserts them first', () => {
+  // BUG-718 and BUG-720 were the same failure twice: a cache hit restored a tree
+  // missing one build directory, and the gap surfaced downstream as
+  // `combined line coverage 7.00% is below 90%` (run 48720831164) rather than as
+  // the environment fault it was. Both were fixed by adding a path to a
+  // hand-maintained cache list, so the list can drift again. The precheck is what
+  // makes the next drift read as an environment gap instead of a quality verdict,
+  // and it must run whether or not the cache hit — a hit is exactly when the
+  // build was skipped.
+  for (const { job } of needsVendoredArtifacts) {
+    const steps = jobs.get(job)
+    assert.ok(steps, `the workflow has no \`${job}\` job`)
+    const precheckAt = indexOf(steps, /checks\/release\/vendor-artifacts\.ts/)
+    assert.ok(precheckAt >= 0, `\`${job}\` must assert the vendored build artifacts landed`)
+    const buildAt = indexOf(steps, /tools\/dev\/vendor-build\.sh/)
+    const commandAt = indexOf(steps, needsVendoredArtifacts.find(item => item.job === job)?.command ?? /$^/)
+    assert.ok(precheckAt > buildAt, `\`${job}\` must assert after the build-or-cache decision`)
+    assert.ok(precheckAt < commandAt, `\`${job}\` must assert before the command that consumes the artifacts`)
+  }
+  // The precheck itself must not be conditional: skipping it on a cache hit is
+  // precisely the case it exists for.
+  for (const [job] of needsVendoredArtifacts.map(item => [item.job] as const)) {
+    const block = withoutComments(blocks.get(job) ?? '')
+    const step = /- name: Assert the vendored build artifacts landed\n(?<rest>[^\n]*\n){0,3}/.exec(block)
+    assert.ok(step, `\`${job}\` must keep the named precheck step`)
+    assert.doesNotMatch(step[0], /^\s+if:/m, `\`${job}\` must not condition the precheck on the cache result`)
+  }
+})

@@ -275,7 +275,7 @@
     },
     "tests/checks/release/canary-job-prerequisites.test.ts": {
       "lane": "checks",
-      "tests": 10
+      "tests": 11
     },
     "tests/checks/release/clean-clone-docs.test.ts": {
       "lane": "checks",
@@ -336,6 +336,10 @@
     "tests/checks/release/tag-manifest.test.ts": {
       "lane": "checks",
       "tests": 5
+    },
+    "tests/checks/release/vendor-artifacts.test.ts": {
+      "lane": "checks",
+      "tests": 9
     },
     "tests/checks/release/windows-canary-spawn.test.ts": {
       "lane": "checks",
