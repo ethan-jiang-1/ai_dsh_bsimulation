@@ -33,7 +33,7 @@ export interface BootstrapState {
  */
 export function selectBootstrapSteps(state: BootstrapState): BootstrapStep[] {
   const steps: BootstrapStep[] = []
-  if (!state.nodeModules) steps.push({ label: 'install dependencies', command: ['install', '--frozen-lockfile'] })
+  if (!state.nodeModules) steps.push({ label: 'install dependencies', command: ['install', '--frozen-lockfile', '--store-dir=.pnpm-store'] })
   if (!state.packLib) steps.push({ label: 'build the pack', command: ['build:pack'] })
   if (!state.vendorWeb) steps.push({ label: 'build the vendored DSH', command: ['vendor:build'] })
   steps.push({ label: 'fast repository gates', command: ['verify:fast'] })

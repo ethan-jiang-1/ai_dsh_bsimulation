@@ -43,7 +43,7 @@ bash tools/dev/gui.sh --check                 # readiness; no server
 ## Local gate tiers
 
 - **commit** — `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`).
-- **push** — `tools/dev/pre-push.ts` selects the lane: docs → `verify:fast` + `test:docs`; checks/tools/probes + `_backlog`/`openspec` → `verify:fast` + `test:checks` (+ `test:docs` when prose also moved); tests → `verify:fast` + `test`; pack/release/build/vendor/lock/unknown → full `verify` + `test:coverage` + `test:mutants` + `test:client:whole`; CI runs the full matrix.
+- **push** — `tools/dev/pre-push.ts` selects the lane: docs → `verify:fast` + `test:docs`; checks/tools/probes + `_backlog`/`openspec` → `verify:fast` + `test:checks` (+ `test:docs` when prose also moved); tests → `verify:fast` + `test`; root `package.json` scripts-only → `verify:fast` + `test:checks`; pack/release/build/vendor/lock/unknown → full `verify` + `test:coverage` + `test:mutants` + `test:client:whole`; CI runs the full matrix.
 - **install** — the real tarball install is `pack-install` in `pnpm verify`;
   the test suite does not re-run it.
 

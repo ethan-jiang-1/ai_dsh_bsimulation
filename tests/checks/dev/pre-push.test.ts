@@ -1,6 +1,10 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { selectPrePushPlan } from '../../../tools/dev/pre-push.ts'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { packageJsonScriptsOnly, selectPrePushPlan } from '../../../tools/dev/pre-push.ts'
 
 const names = (plan: ReturnType<typeof selectPrePushPlan>): string[] =>
   plan.commands.map(command => command.join(' '))
@@ -51,6 +55,51 @@ test('pack source keeps the full local matrix and adds the page probe only for U
   const ui = selectPrePushPlan(['packages/bizsim-pack/src/client/registration.tsx'])
   assert.equal(ui.profile, 'pack')
   assert.equal(ui.page, true)
+})
+
+test('a scripts-only root package.json change runs checks; any contract change stays full', () => {
+  const scripts = selectPrePushPlan(['package.json'], { packageJsonScriptsOnly: true })
+  assert.equal(scripts.profile, 'checks')
+  assert.deepEqual(names(scripts), ['verify:fast', 'test:checks'])
+
+  const mixed = selectPrePushPlan(['package.json', 'README.md'], { packageJsonScriptsOnly: true })
+  assert.equal(mixed.profile, 'checks')
+  assert.deepEqual(names(mixed), ['verify:fast', 'test:checks', 'test:docs'])
+
+  for (const options of [undefined, { packageJsonScriptsOnly: false }]) {
+    const full = selectPrePushPlan(['package.json'], options)
+    assert.equal(full.profile, 'full')
+    assert.deepEqual(names(full), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
+  }
+})
+
+test('packageJsonScriptsOnly distinguishes scripts from contract fields on a real git history', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pre-push-'))
+  const git = (args: string[]): void => {
+    const result = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], {
+      cwd: tmp,
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 0, result.stderr)
+  }
+  const write = (body: Record<string, unknown>): void => {
+    fs.writeFileSync(path.join(tmp, 'package.json'), `${JSON.stringify(body, null, 2)}\n`)
+  }
+  try {
+    git(['init'])
+    write({ name: 'x', version: '0.0.0', scripts: { a: 'true' } })
+    git(['add', 'package.json'])
+    git(['commit', '-m', 'one'])
+    write({ name: 'x', version: '0.0.0', scripts: { a: 'true', b: 'true' } })
+    git(['commit', '-am', 'scripts'])
+    assert.equal(packageJsonScriptsOnly('HEAD~1', tmp), true)
+
+    write({ name: 'x', version: '0.0.1', scripts: { a: 'true', b: 'true' } })
+    git(['commit', '-am', 'version'])
+    assert.equal(packageJsonScriptsOnly('HEAD~1', tmp), false)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })
 
 test('build, release, vendor, lock, and unknown paths fail safe to the full matrix', () => {

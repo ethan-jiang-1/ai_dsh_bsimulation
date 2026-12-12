@@ -7,7 +7,7 @@ const plan = (state: Parameters<typeof selectBootstrapSteps>[0]): string[] =>
 
 test('a fresh tree installs, builds the pack, builds the vendor Web, then runs the fast gates', () => {
   assert.deepEqual(plan({ nodeModules: false, packLib: false, vendorWeb: false }), [
-    'install dependencies:install --frozen-lockfile',
+    'install dependencies:install --frozen-lockfile --store-dir=.pnpm-store',
     'build the pack:build:pack',
     'build the vendored DSH:vendor:build',
     'fast repository gates:verify:fast',

@@ -53,6 +53,10 @@
       "lane": "checks",
       "tests": 6
     },
+    "tests/checks/dev/docs-lane.test.ts": {
+      "lane": "checks",
+      "tests": 3
+    },
     "tests/checks/dev/fresh-start.test.ts": {
       "lane": "checks",
       "tests": 19
@@ -67,7 +71,7 @@
     },
     "tests/checks/dev/pre-push.test.ts": {
       "lane": "checks",
-      "tests": 7
+      "tests": 9
     },
     "tests/checks/dev/run-silent.test.ts": {
       "lane": "checks",
@@ -315,7 +319,7 @@
     },
     "tests/checks/release/release-status.test.ts": {
       "lane": "checks",
-      "tests": 1
+      "tests": 3
     },
     "tests/checks/release/tag-archive.test.ts": {
       "lane": "checks",

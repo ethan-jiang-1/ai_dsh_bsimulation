@@ -4,21 +4,28 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ROOT } from '../../helpers/paths.ts'
+import { readStatusBlock, releaseStatusLine, replaceStatusBlock } from '../../../tools/release/status.ts'
 
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
-test('the status section names the real last tagged release', () => {
+test('the generated status block names the real last two tagged releases', () => {
   const tags = execFileSync('git', ['tag', '--list', '0.*', '--sort=-v:refname'], {
     cwd: ROOT,
     encoding: 'utf8',
-  }).trim().split('\n').filter(Boolean)
+  }).trim().split('\n').filter(tag => /^\d+\.\d+\.\d+$/.test(tag))
   const latest = tags[0]
   assert.ok(latest, 'no release tags found')
-  assert.match(latest, /^\d+\.\d+\.\d+$/, `latest tag is not semver: ${latest}`)
+  const previous = tags.find(tag => tag !== latest) ?? null
+  const expected = releaseStatusLine(latest, previous)
   for (const rel of ['README.md', 'docs/distribution/release.md']) {
-    assert.ok(
-      read(rel).includes(`\`${latest}\` is the tagged release`),
-      `${rel} must name the latest tagged release ${latest}`,
-    )
+    assert.equal(readStatusBlock(read(rel)), expected, `${rel} must carry the generated status block`)
   }
+})
+
+test('replaceStatusBlock changes only the marked block', () => {
+  const text = 'before\n<!-- release-status:start -->\nold\n<!-- release-status:end -->\nafter\n'
+  assert.equal(
+    replaceStatusBlock(text, 'new'),
+    'before\n<!-- release-status:start -->\nnew\n<!-- release-status:end -->\nafter\n',
+  )
 })

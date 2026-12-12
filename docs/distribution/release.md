@@ -42,11 +42,14 @@ Current install and lifecycle facts are owned by
 [README#install](../../README.md#install-in-five-minutes) and
 [distribution/contract](contract.md).
 
-- **Tag vs previous:** `0.6.2` is the tagged release (`0.6.1` was the previous
-  one; its artifact record is frozen). Both `package.json` files declare `0.6.2`,
-  and `_dist/` is built from the cut commit named by
+- **Tag vs previous:** the generated block below; both `package.json` files
+  declare the current version, and `_dist/` is built from the cut commit named by
   `checks/release/artifact-manifest.json`; the release tag carries that cut, and a
-  later re-cut needs a new version. `pnpm release:tag-manifest <ver> --at-head`
+  later re-cut needs a new version.
+
+<!-- release-status:start -->
+`0.6.2` is the tagged release; `0.6.1` was the previous release.
+<!-- release-status:end --> `pnpm release:tag-manifest <ver> --at-head`
   enforces that a release tag sits at HEAD at cut time (without `--at-head`, an
   ancestor tag passes after release).
 - **Compatibility:** `BSIM_CASES`, `--data`, and `casesRoot` were removed in
@@ -107,7 +110,7 @@ mechanic check; it is not a historical compatibility claim.
 
 1. Pick the number (semver; the pack is the publish unit).
 2. Bump **both** `package.json` versions to the same string in one commit.
-3. Run `pnpm release:preflight --previous-ref <previous-release-ref>`. The
+3. Run `pnpm release:status` to regenerate the README/release status block; commit the block with the release. Run `pnpm release:preflight --previous-ref <previous-release-ref>`. The
    optional Windows canary is non-blocking (`--with-windows`); the required CI
    job runs on `macos-latest`.
 4. Commit as `Release X.Y.Z`.

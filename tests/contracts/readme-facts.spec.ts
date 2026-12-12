@@ -17,7 +17,7 @@ const manual = read('_dist/安装手册.md')
 test('the root README repeats the release version, tarball, and DSH range', () => {
   assert.match(readme, new RegExp(`dsh-bizsim-pack-${manifest.version.replaceAll('.', '\\.')}\\.tgz`))
   assert.ok(readme.includes(`DSH \`${manifest.engines.dsh}\``), 'README DSH range must equal engines.dsh')
-  assert.match(readme, new RegExp(`^${manifest.version}\\.`, 'm'), 'README Status must start with the pack version')
+  assert.ok(readme.includes(`\`${manifest.version}\` is the tagged release`), 'README Status must carry the generated tag/version')
   assert.match(readme, /dsh plugin --profile bizsim add \/path\/to\/dsh-bizsim-pack-[\d.]+\.tgz/)
 })
 

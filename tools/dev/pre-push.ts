@@ -8,6 +8,7 @@
  * matrix, and pack/release/build/vendor changes keep the full local proof.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
+import { isDeepStrictEqual } from 'node:util'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertSupportedNode } from './require-node.ts'
@@ -38,7 +39,6 @@ const CHECKS = ['test:checks'] as const
 const ALL_TESTS = ['test'] as const
 
 const FULL_PATHS = [
-  /^package\.json$/,
   /^pnpm-lock\.yaml$/,
   /^pnpm-workspace\.yaml$/,
   /^\.npmrc$/,
@@ -80,7 +80,7 @@ function fullPlan(reasons: readonly string[], page: boolean, profile: 'full' | '
  */
 export function selectPrePushPlan(
   changedPaths: readonly string[],
-  options: { page?: boolean } = {},
+  options: { page?: boolean; packageJsonScriptsOnly?: boolean } = {},
 ): PrePushPlan {
   const paths = normalizePaths(changedPaths)
   if (paths.length === 0) {
@@ -89,9 +89,11 @@ export function selectPrePushPlan(
   const has = (re: RegExp): boolean => paths.some(rel => re.test(rel))
   const hasAny = (res: readonly RegExp[]): boolean => paths.some(rel => res.some(re => re.test(rel)))
   const page = options.page ?? paths.some(rel => UI_PATH.test(rel))
+  const packageJson = paths.includes('package.json')
+  const scriptsOnly = packageJson && options.packageJsonScriptsOnly === true
 
-  if (hasAny(FULL_PATHS)) {
-    return fullPlan(['build, release, vendor, lock, or quality input moved'], page)
+  if (hasAny(FULL_PATHS) || (packageJson && !scriptsOnly)) {
+    return fullPlan(['build, release, vendor, lock, quality, or non-script package.json input moved'], page)
   }
   if (has(PACK_PATH)) {
     return fullPlan(['pack source moved'], page, 'pack')
@@ -99,10 +101,15 @@ export function selectPrePushPlan(
   if (has(TEST_PATH)) {
     return { profile: 'tests', commands: [FAST, ALL_TESTS], page: false, reasons: ['test or snapshot moved'] }
   }
-  if (has(CHECK_PATH)) {
+  if (has(CHECK_PATH) || scriptsOnly) {
     const commands: (readonly string[])[] = [FAST, CHECKS]
     if (has(DOC_PATH)) commands.push(DOCS)
-    return { profile: 'checks', commands, page: false, reasons: ['checks/tools/probes moved'] }
+    return {
+      profile: 'checks',
+      commands,
+      page: false,
+      reasons: [scriptsOnly ? 'root package.json scripts only' : 'checks/tools/probes moved'],
+    }
   }
   if (has(DOC_PATH)) {
     return { profile: 'docs', commands: [FAST, DOCS], page: false, reasons: ['docs/contract prose moved'] }
@@ -110,40 +117,71 @@ export function selectPrePushPlan(
   return fullPlan(['unrecognized path; fail safe'], page)
 }
 
-/** Read the changed paths from git, or null when git cannot answer (fail safe). */
-export function changedPaths(cwd: string = ROOT): string[] | null {
-  const git = (args: readonly string[]): string => execFileSync('git', args, {
+function gitOut(cwd: string, args: readonly string[]): string {
+  return execFileSync('git', args, {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
+}
+
+/** Resolve the merge base with the upstream (or a local fallback) for this push. */
+export function changedBase(cwd: string = ROOT): string | null {
   try {
-    let base: string | null = null
     for (const candidate of ['@{u}', 'origin/main', 'main']) {
       try {
-        git(['rev-parse', '--verify', '--quiet', candidate])
-        base = candidate
-        break
+        gitOut(cwd, ['rev-parse', '--verify', '--quiet', candidate])
+        return gitOut(cwd, ['merge-base', candidate, 'HEAD'])
       } catch {
         /* try the next base */
       }
     }
+    gitOut(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD~1'])
+    return gitOut(cwd, ['rev-parse', 'HEAD~1'])
+  } catch {
+    return null
+  }
+}
+
+/** Read the changed paths from git, or null when git cannot answer (fail safe). */
+export function changedPaths(cwd: string = ROOT, base: string | null = changedBase(cwd)): string[] | null {
+  try {
     const diff = base
-      ? git(['diff', '--name-only', `${base}...HEAD`])
+      ? gitOut(cwd, ['diff', '--name-only', `${base}..HEAD`])
       : (() => {
         try {
-          return git(['diff', '--name-only', 'HEAD~1'])
+          return gitOut(cwd, ['diff', '--name-only', 'HEAD~1'])
         } catch {
-          return git(['show', '--name-only', '--pretty=format:', 'HEAD'])
+          return gitOut(cwd, ['show', '--name-only', '--pretty=format:', 'HEAD'])
         }
       })()
-    const status = git(['status', '--porcelain']).split('\n').filter(Boolean).map((line) => {
+    const status = gitOut(cwd, ['status', '--porcelain']).split('\n').filter(Boolean).map((line) => {
       const raw = line.slice(3).trim()
       return raw.includes(' -> ') ? raw.split(' -> ').pop() ?? raw : raw
     })
     return [...diff.split('\n').filter(Boolean), ...status]
   } catch {
     return null
+  }
+}
+
+/**
+ * True only when the root package.json diff is confined to `scripts`.
+ * Any dependency/version/engine or pack-contract field keeps the full matrix.
+ */
+export function packageJsonScriptsOnly(base: string | null, cwd: string = ROOT): boolean {
+  if (!base) return false
+  try {
+    if (gitOut(cwd, ['status', '--porcelain', '--', 'package.json']) !== '') return false
+    const read = (ref: string): Record<string, unknown> => JSON.parse(gitOut(cwd, ['show', `${ref}:package.json`])) as Record<string, unknown>
+    const strip = (pkg: Record<string, unknown>): Record<string, unknown> => {
+      const copy = { ...pkg }
+      delete copy.scripts
+      return copy
+    }
+    return isDeepStrictEqual(strip(read(base)), strip(read('HEAD')))
+  } catch {
+    return false
   }
 }
 
@@ -175,10 +213,12 @@ function main(): void {
   const argv = process.argv.slice(2)
   const print = argv.includes('--print') || argv.includes('--dry-run')
   const forceFull = argv.includes('--full')
-  const changed = forceFull ? null : changedPaths()
+  const base = forceFull ? null : changedBase()
+  const changed = forceFull ? null : changedPaths(ROOT, base)
+  const scriptsOnly = changed !== null && changed.includes('package.json') ? packageJsonScriptsOnly(base) : false
   const plan = changed === null
     ? fullPlan(['--full or no git answer'], false)
-    : selectPrePushPlan(changed)
+    : selectPrePushPlan(changed, { packageJsonScriptsOnly: scriptsOnly })
   printPlan(plan, changed?.length ?? 0)
   if (print) return
   const status = runPlan(plan)
