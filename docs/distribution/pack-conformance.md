@@ -193,6 +193,7 @@ it. Revisit the schema route if the host fixes the proxy.
 ## 6. Publishing checklist
 
 - [ ] `pnpm verify` (it prints the gate count) and `pnpm test` green; `pnpm release:preflight --previous-ref <ref>` green on macOS (the CI platform); the optional Windows canary stays non-blocking.
+- [ ] `pnpm release:page-evidence` green on a record collected against the pinned host (the probe writes it; `pnpm handoff` refuses a missing, failed, stale, or wrong-baseline/version record).
 - [ ] `pnpm run release:smoke` green; `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>` green; `pnpm export-dist` regenerates `_dist/` and only its manual is tracked.
 - [ ] `pnpm --dir packages/bizsim-pack pack --dry-run` contains icon/locale/preset patches/client/HITL.
 - [ ] `bsim doctor --profile <p> --workspace <dir>` clean; one-of-two resolved.

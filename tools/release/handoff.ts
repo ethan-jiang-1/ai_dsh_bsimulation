@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Print the handoff four-tuple and fail when the tree is not what the manual
+ * Print the handoff facts (tarball identity plus page evidence) and fail when the tree is not what the manual
  * and artifact manifest describe.
  *
  *   pnpm handoff            # human block; exit 1 when blocked
