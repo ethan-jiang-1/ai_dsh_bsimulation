@@ -131,7 +131,7 @@ test('BUG-718: the vendored build cache carries the native addon binary', () => 
   assert.equal(blocks.length, 3, 'expected three vendored-build caches')
   for (const body of blocks) {
     assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/bin/, 'each cache must carry the addon bin directory')
-    assert.match(body, /key: vendor-build-v2-/, 'each cache key must be the bumped version, so a stale v1 cache is not served')
+    assert.match(body, /key: vendor-build-v3-/, 'each cache key must be the bumped version, so a stale cache is not served')
   }
   assert.doesNotMatch(commentsStripped, /restore-keys/, 'a restore-keys fallback would defeat the key bump')
 })
@@ -172,4 +172,17 @@ test('the real page job validates and uploads the same evidence handoff reads', 
   assert.ok(checkAt >= 0, '`dsh-page` must validate the evidence it produced')
   assert.ok(probeAt < checkAt, 'the evidence must exist before it is validated')
   assert.match(blocks.get('dsh-page') ?? '', /runtime\/reports\/e2e\/page-evidence\.json/, 'the evidence artifact must be uploaded')
+})
+
+test('BUG-720: every vendored-build cache carries the native addon JS output', () => {
+  // `@deepseek-ai/node-addon-system` is a workspace link to `native/system/packages/entry`.
+  // Its `lib/` is a tsc artifact: a cache that carries only `bin/` restores a tree whose
+  // host rows cannot import, and `pack-install` then fails with `sessionPersistence` pending.
+  const commentsStripped = withoutComments(source)
+  const blocks = [...commentsStripped.matchAll(/uses: actions\/cache@v4(?<body>[\s\S]*?)(?=\n {6}- |\n {2}[a-z])/g)]
+    .map(match => match.groups?.body ?? '')
+  assert.equal(blocks.length, 3, 'expected three vendored-build caches')
+  for (const body of blocks) {
+    assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/lib/, 'each cache must carry the native addon JS output')
+  }
 })
