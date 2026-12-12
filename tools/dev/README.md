@@ -15,7 +15,8 @@
 | `vendor-build.sh` | full host/client build via upstream `build:artifacts` + manifest entry check (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |
 | `hooks/pre-commit` | fast local gate: `pnpm verify:fast` on every commit |
 | `require-node.ts` | shared Node `>=24.9.0` guard: direct-node entry points exit 2 with the version and the `nvm use` fix; `preinstall` carries the same check |
-| `hooks/pre-push` | full `pnpm verify` + `pnpm test:coverage` + `pnpm test:mutants` + `pnpm test:client:whole` before anything leaves the machine |
+| `pre-push.ts` | path-scoped pre-push router (pure selector + lane commands); docs/tooling/test-only changes skip coverage/mutants/whole-client, pack/release/build/vendor/lock/unknown changes keep the full matrix |
+| `hooks/pre-push` | invokes `tools/dev/pre-push.ts`; CI still owns the full matrix |
 | `overlays/` | one-off profile patches (not persisted); the permission default also has a launch switch: `gui.sh --permission-mode` / `runtime/dev-permission-mode` (see [dev-environment](../../docs/engineering/dev-environment.md#permission-mode-of-the-dev-host)) |
 | `overlays/dev-fullaccess.yml` | dev-only permission default for this macOS Seatbelt failure; never for a real BP |
 | `overlays/dev-openrouter.yml` | dev-only provider fallback; never part of the pack |
@@ -41,7 +42,7 @@ bash tools/dev/gui.sh --check                 # readiness; no server
 ## Local gate tiers
 
 - **commit** — `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`).
-- **push** — `pnpm verify` + `pnpm test` + `pnpm test:mutants`; CI runs `verify` + `test:coverage`.
+- **push** — `tools/dev/pre-push.ts` selects the lane: docs → `verify:fast` + `test:spec`; checks/tools → `verify:fast` + `test:checks`; tests → `verify:fast` + `test`; pack/release/build/vendor/lock/unknown → full `verify` + `test:coverage` + `test:mutants` + `test:client:whole`; CI runs the full matrix.
 - **install** — the real tarball install is `pack-install` in `pnpm verify`;
   the test suite does not re-run it.
 

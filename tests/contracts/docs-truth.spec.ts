@@ -40,10 +40,6 @@ test('the publish contract counts every disabled row', () => {
   assert.equal(count, 28)
 })
 
-test('the status section names the real last tagged release', () => {
-  assert.ok(read('README.md').includes('`0.6.2` is the tagged release'))
-  assert.ok(read('docs/distribution/release.md').includes('`0.6.2` is the tagged release'))
-})
 
 test('the documented doctor check passes on a setup install', () => {
   const doc = read('packages/bizsim-pack/README.md')

@@ -68,11 +68,15 @@ test('verify --strict-warnings turns warnings into failure and summary surfaces 
   assert.equal(strictEnv.ok, false)
 })
 
-test('dev-loop gate table aligns with pre-push hook, CI dsh-page checkout depth, and single-command vendor:build', () => {
+test('dev-loop gate table aligns with the pre-push router, CI dsh-page checkout depth, and single-command vendor:build', () => {
   const prePush = fs.readFileSync(path.join(ROOT, 'tools/dev/hooks/pre-push'), 'utf8')
+  const router = fs.readFileSync(path.join(ROOT, 'tools/dev/pre-push.ts'), 'utf8')
   const devLoop = fs.readFileSync(path.join(ROOT, 'docs/engineering/dev-loop.md'), 'utf8')
-  for (const cmd of ['pnpm verify --strict-warnings', 'pnpm test:coverage', 'pnpm test:mutants', 'pnpm test:client:whole', 'pnpm test:page']) {
-    assert.ok(prePush.includes(cmd), `pre-push should invoke ${cmd}`)
+  assert.match(prePush, /tools\/dev\/pre-push\.ts/, 'pre-push must invoke the router')
+  assert.ok(devLoop.includes('pnpm verify --strict-warnings'), 'dev-loop must document the full verify command')
+  assert.match(router, /'verify', '--strict-warnings'/, 'router must carry the full verify command')
+  for (const cmd of ['test:coverage', 'test:mutants', 'test:client:whole', 'test:page']) {
+    assert.ok(router.includes(`'${cmd}'`), `pre-push router should invoke ${cmd}`)
     assert.ok(devLoop.includes(cmd), `docs/engineering/dev-loop.md should document ${cmd}`)
   }
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/release-canary.yml'), 'utf8')

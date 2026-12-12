@@ -116,9 +116,10 @@ When a new local artifact type appears, change its `.gitignore` entry **and** it
 `hygiene` check in the same commit, with a negative test. A rule that lives only
 in a document regresses the next time someone runs `git add -A`; a rule the
 gate cannot express is a review question, not a rule. `pnpm verify:fast` runs in
-the pre-commit hook, and pre-push runs the full `pnpm verify` + `pnpm test` +
-`pnpm test:mutants`, so
-the feedback arrives before the remote — not in a later cleanup pass.
+the pre-commit hook; `tools/dev/pre-push.ts` runs the lane that matches the
+changed surface (the full `pnpm verify` + `pnpm test:coverage` + `pnpm test:mutants`
+for pack/release/build changes), so the feedback arrives before the remote — not
+in a later cleanup pass.
 
 ## Root layout registry
 

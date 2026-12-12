@@ -61,6 +61,10 @@
       "lane": "checks",
       "tests": 3
     },
+    "tests/checks/dev/pre-push.test.ts": {
+      "lane": "checks",
+      "tests": 6
+    },
     "tests/checks/dev/run-silent.test.ts": {
       "lane": "checks",
       "tests": 4
@@ -304,6 +308,10 @@
     "tests/checks/release/release-artifact.test.ts": {
       "lane": "checks",
       "tests": 8
+    },
+    "tests/checks/release/release-status.test.ts": {
+      "lane": "checks",
+      "tests": 1
     },
     "tests/checks/release/tag-archive.test.ts": {
       "lane": "checks",
@@ -635,7 +643,7 @@
     },
     "tests/contracts/docs-truth.spec.ts": {
       "lane": "spec",
-      "tests": 14
+      "tests": 13
     },
     "tests/contracts/dsh-bundle-composition.spec.ts": {
       "lane": "spec",

@@ -38,7 +38,7 @@ The same proof is not repeated at every step:
 | Stage | Runs | Why |
 |---|---|---|
 | commit | `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`) | cheap structure signal; the pack surface is proven at push/CI |
-| push | `pnpm export-dist` (when `packages/bizsim-pack/**` moved) + `pnpm verify --strict-warnings` + `pnpm test:coverage` + `pnpm test:mutants` + `pnpm test:client:whole` (+ `pnpm test:page` when `src/client`/`client`/`src/cockpit` moved) | CI-parity full proof (`posttest:coverage` + 0 warnings + kill-rate + whole-client + path-scoped DOM geometry) before remote |
+| push | `tools/dev/pre-push.ts` selects by path: docs/contract → `verify:fast` + `test:spec`; checks/tools/probes → `verify:fast` + `test:checks`; tests/snapshots → `verify:fast` + `test`; pack/release/build/vendor/lock/unknown → full `pnpm verify --strict-warnings` + `test:coverage` + `test:mutants` + `test:client:whole` (+ `test:page` for UI). `pnpm export-dist` is still required when `packages/bizsim-pack/**` moved. | the local lane is scoped to the changed surface; CI still owns the full matrix (`posttest:coverage` + 0 warnings + kill-rate + whole-client + path-scoped DOM geometry) |
 | CI | `vendor-build` (cached by `vendor/MANIFEST.json`) + `verify --strict-warnings` + single-pass `test:coverage` (host + client floors) + `test:mutants` + `dom-smoke` + `whole-client` + path-scoped `dsh-page` + optional `windows` canary | the macOS CI record (plus the optional Windows canary): whole-client and headless-browser included |
 
 Two-step clean-tree closeout when `packages/bizsim-pack/**` moved (because `export-dist` and `test:mutants --record-baseline` require a clean tree): commit the verified change + `test:census` first, then run `pnpm export-dist && pnpm test:mutants --record-baseline` and commit the refreshed baselines. Whenever adding defensive `try/catch` or guard branches in shipped files, ship the fault-injection test (or delete unreachable dead alternatives) in the same change so `coverage-baseline.json` headroom is never silently consumed.
@@ -50,9 +50,11 @@ skipped gates and is not the full gate; do not report it as one.
 
 DSH's rule is the opposite shape — pre-push runs only a typecheck, CI owns the
 full matrix — because a large monorepo cannot afford a repeat per push. This repo
-is small enough that a full local proof costs minutes, so pre-push keeps the whole
-suite. Both readings share one principle: **do not re-run a check that already
-passed for the same tree, and never present a subset as the full gate.**
+is small enough to run a local lane, but a full matrix on every prose edit is
+waste; `tools/dev/pre-push.ts` keeps the full local proof for pack/release/build
+changes and narrows docs/tooling/test-only changes. CI remains the full proof.
+Both readings share one principle: **do not re-run a check that already passed
+for the same tree, and never present a subset as the full gate.**
 
 ## Intent carriers
 

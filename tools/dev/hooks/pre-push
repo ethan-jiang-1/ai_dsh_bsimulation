@@ -1,28 +1,8 @@
 #!/usr/bin/env bash
-# Full local gate before anything leaves the machine. CI repeats verify, test,
-# and coverage; this hook is the local backstop for a fast pre-commit.
+# Path-scoped local pre-push. The router keeps the full matrix for pack,
+# release, build, vendor, lock, and unknown changes; docs/tooling/test-only
+# changes run the narrow lane. CI still owns the full matrix.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
-
-pnpm verify --strict-warnings
-pnpm test:coverage
-pnpm test:mutants
-pnpm test:client:whole
-
-changed_ui_files() {
-  if git rev-parse --verify --quiet '@{u}' >/dev/null 2>&1; then
-    git diff --name-only '@{u}...HEAD'
-  else
-    base=$(git merge-base HEAD main 2>/dev/null || git rev-parse --verify --quiet 'HEAD~1' 2>/dev/null || true)
-    if [[ -n "$base" ]]; then
-      git diff --name-only "$base..HEAD"
-    fi
-  fi
-  git diff --name-only
-  git diff --cached --name-only
-}
-
-if changed_ui_files | grep -Eq '^packages/bizsim-pack/(src/client|client|src/cockpit)/'; then
-  pnpm test:page
-fi
+exec pnpm exec tsx tools/dev/pre-push.ts "$@"
