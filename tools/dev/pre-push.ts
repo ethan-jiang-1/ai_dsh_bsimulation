@@ -57,7 +57,7 @@ const FULL_PATHS = [
 ]
 const PACK_PATH = /^packages\/bizsim-pack\//
 const TEST_PATH = /^(?:tests\/(?!checks\/)|snapshots\/)/
-const CHECK_PATH = /^(?:checks\/|tools\/(?!build\/|release\/)|probes\/|tests\/checks\/)/
+const CHECK_PATH = /^(?:checks\/|tools\/(?!build\/|release\/)|probes\/|tests\/checks\/|_backlog\/|openspec\/)/
 const DOC_PATH = /^(?:docs\/|AGENTS\.md$|README\.md$|CHARTER\.md$|CONTEXT-MAP\.md$|_backlog\/|openspec\/|.*\.md$)/
 const UI_PATH = /^packages\/bizsim-pack\/(?:src\/client\/|src\/cockpit\/|client\/)/
 

@@ -12,7 +12,7 @@ test('an empty change set only runs the fast gate', () => {
 })
 
 test('docs and contract prose run fast + the spec contracts', () => {
-  const plan = selectPrePushPlan(['README.md', 'docs/engineering/dev-loop.md', 'openspec/specs/platform/distribution/spec.md'])
+  const plan = selectPrePushPlan(['README.md', 'docs/engineering/dev-loop.md'])
   assert.equal(plan.profile, 'docs')
   assert.deepEqual(names(plan), ['verify:fast', 'test:docs'])
   assert.equal(plan.page, false)
@@ -26,6 +26,14 @@ test('checks/tooling run fast + the checks lane; mixed docs add the spec contrac
   const mixed = selectPrePushPlan(['checks/gates/surface.ts', 'AGENTS.md'])
   assert.equal(mixed.profile, 'checks')
   assert.deepEqual(names(mixed), ['verify:fast', 'test:checks', 'test:docs'])
+})
+
+test('governance cards and openspec contracts run checks plus docs, not the docs-only lane', () => {
+  for (const path of ['_backlog/issues/x.md', 'openspec/specs/x/spec.md']) {
+    const plan = selectPrePushPlan([path])
+    assert.equal(plan.profile, 'checks', path)
+    assert.deepEqual(names(plan), ['verify:fast', 'test:checks', 'test:docs'])
+  }
 })
 
 test('test-only changes run the full test runner without coverage or mutants', () => {

@@ -67,7 +67,7 @@
     },
     "tests/checks/dev/pre-push.test.ts": {
       "lane": "checks",
-      "tests": 6
+      "tests": 7
     },
     "tests/checks/dev/run-silent.test.ts": {
       "lane": "checks",
