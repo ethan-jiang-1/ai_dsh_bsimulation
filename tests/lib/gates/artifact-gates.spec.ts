@@ -1386,3 +1386,17 @@ test('final resolves D-ID status by header and refuses a rejected judgment', () 
   assert.match(result.errors.join('; '), /D-001/)
   assert.match(result.errors.join('; '), /rejected/)
 })
+
+// BUG-775 regression (panel half)
+test('a panel verdict failure names its file once, never as a bare basename plus full path', () => {
+  const runDir = freshRun()
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()] as never)
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts/cfo.json'), '{"lens":', 'utf8')
+
+  const result = runGate(runDir, 'panel')
+  assert.equal(result.ok, false)
+  const lines = result.errors.join('\n')
+  assert.match(lines, /panel\/verdicts\/cfo\.json is not valid JSON/)
+  assert.doesNotMatch(lines, /cfo\.json: panel\/verdicts\/cfo\.json/)
+  assert.doesNotMatch(lines, /Unexpected end of JSON input/)
+})

@@ -252,17 +252,33 @@ export function checkPanel(runDir: string): GateCheckResult {
     const verdicts: unknown[] = []
     const lenses: string[] = []
     for (const file of names) {
+      const rel = `panel/verdicts/${file}`
+      let raw: string
       try {
-        const parsed: unknown = JSON.parse(files.read(path.join(dir, file)))
-        if (!isRecord(parsed)) {
-          errors.push(`${file}: verdict must be a JSON object`)
-          continue
-        }
-        verdicts.push(parsed.verdict)
-        if (typeof parsed.lens === 'string' && parsed.lens.trim() !== '') lenses.push(parsed.lens.trim().toLowerCase())
+        raw = files.read(path.join(dir, file))
+      } catch (error) {
+        // The read error already names the artifact; prefixing the basename again
+        // produced `cfo.json: panel/verdicts/cfo.json: …` (BUG-775).
+        errors.push(errorMessageOf(error))
+        continue
+      }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        errors.push(`${rel} is not valid JSON`)
+        continue
+      }
+      if (!isRecord(parsed)) {
+        errors.push(`${rel}: verdict must be a JSON object`)
+        continue
+      }
+      verdicts.push(parsed.verdict)
+      if (typeof parsed.lens === 'string' && parsed.lens.trim() !== '') lenses.push(parsed.lens.trim().toLowerCase())
+      try {
         errors.push(...checkVerdict(file, parsed))
       } catch (error) {
-        errors.push(`${file}: ${errorMessageOf(error)}`)
+        errors.push(`${rel}: ${errorMessageOf(error)}`)
       }
     }
     // A seat is its lens, not its filename: three copies of one lens are one seat.
