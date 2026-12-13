@@ -35,6 +35,7 @@
 - Re-run the shell in a sandbox to observe writes: rejected — the gate is deterministic and offline, and a sampler cannot cover `cd` forms.
 - Loosen the substring check to split the payload on non-alphanumerics: rejected — it would attribute a read that merely mentions the lane (`cat pev/a/iter-1/VALIDATE.md`) as a write, which the BUG-586 matrix forbids.
 - Keep two readers: rejected — the fence and the gate would drift.
+- Promote to openspec/rejected/: no (R-021/R-023 already own session-log provenance and the human-owned write fence)
 
 ## Risks / Trade-offs
 
