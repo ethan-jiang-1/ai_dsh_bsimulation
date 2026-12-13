@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: lifecycle-transaction-integrity
@@ -53,6 +53,31 @@ gate-space：decision 的「账本与 state 原子提交」面；现有测试用
 
 - 永久回归: `tests/cli/commands.spec.ts` :: `a decide whose compass derivation fails leaves no decision row and no state change`
 - 边界: 正常 decide 的成功路径、以及已记录决定的读取不变。
+
+## 红绿证据
+
+- 先红: `frame/GOAL.md` 换成目录后 decide 报失败，但 `DECISIONS.md` 已多出 DEC-002 行（实测；`pnpm backlog:prove-red BUG-768-decide-partial-write` 在一次性 worktree 里应用下列反向补丁后复现）
+- 后绿: `tests/cli/commands.spec.ts :: a decide whose compass derivation fails leaves no decision row and no state change` 通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-768-decide-partial-write` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/ledger.ts a/packages/bizsim-pack/src/lib/ledger.ts
+index 7b840b16..a6d0776e 100644
+--- b/packages/bizsim-pack/src/lib/ledger.ts
++++ a/packages/bizsim-pack/src/lib/ledger.ts
+@@ -22,3 +22,2 @@ import { PHASES, mutateState, nowIso, readState, withLock, type RunState } from
+ import { appendContained, writeAtomic } from './write.ts'
+-import { deriveCompass } from './navigation.ts'
+ import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
+@@ -375,7 +374,2 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
+     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`
+-    // The compass is derived inside the state commit, which runs after this row is
+-    // written; if the compass cannot be derived the command fails with the row
+-    // already on disk and the next advance honors a decision that failed
+-    // (BUG-768). Prove derivability first, then write.
+-    deriveCompass(runDir, state)
+     appendContained(runDir, 'decisions/DECISIONS.md', row)
+```
 
 ## 修复关联
 

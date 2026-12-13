@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
 fix: lifecycle-transaction-integrity
@@ -47,8 +47,35 @@ gate-space：所有状态写者的 pack-gate 一致性；BUG-723 只修了 `bsim
 
 ## 修好判据
 
-- 永久回归: `tests/cli/commands.spec.ts` :: `bsim session refuses a mismatched or unsupported case before writing state`
+- 永久回归: `tests/cli/commands.spec.ts` :: `session refuses a pack-mismatched case before writing state`
 - 边界: 正常 pack 的 session 链接、已链接案件的重链不变。
+
+## 红绿证据
+
+- 先红: pack 不匹配的案件仍被 `bsim session` 链接成功（`Missing expected exception`）（实测；`pnpm backlog:prove-red BUG-773-session-bypasses-pack-gate` 在一次性 worktree 里应用下列反向补丁后复现）
+- 后绿: `tests/cli/commands.spec.ts :: session refuses a pack-mismatched case before writing state` 通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-773-session-bypasses-pack-gate` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+index 6856be49..eb6d8b72 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+@@ -4,3 +4,2 @@ import { readState, withLock } from '../../../src/lib/state.ts'
+ import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.ts'
+-import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+ import { asText, errorMessageOf } from '../../../src/lib/value.ts'
+@@ -47,8 +46,3 @@ export const session = {
+     validateFlags(flags, session.flags)
+-    const runDir = requireDir(positional[1])
+-    // Every writer runs the same preconditions; `advance`/`decide`/`publish`/
+-    // `rerun`/`accept-pack` refuse a mismatched or unsupported pack, and this
+-    // writer reaches `mutateState` without that guard (BUG-773).
+-    assertAgentPack(runDir)
+-    const state = attachSession(runDir, requireText(flags, 'id'))
++    const state = attachSession(requireDir(positional[1]), requireText(flags, 'id'))
+     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`)
+```
 
 ## 修复关联
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
 fix: lifecycle-transaction-integrity
@@ -46,6 +46,28 @@ gate-space：research plan 的终端状态守卫；BUG-733 关注批准链，没
 
 - 永久回归: `tests/cli/commands.spec.ts` :: `research plan refuses terminal or blocked cases`
 - 边界: draft 阶段的计划写入（含 `bsim research plan` 的合法外部文件）不变。
+
+## 红绿证据
+
+- 先红: blocked / superseded 案件上 `research plan` 仍 exit 0 并改写 `research/plan.json`（实测；`pnpm backlog:prove-red BUG-779-research-plan-terminal-write` 在一次性 worktree 里应用下列反向补丁后复现）
+- 后绿: `tests/cli/commands.spec.ts :: research plan refuses terminal or blocked cases` 通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-779-research-plan-terminal-write` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/research.ts a/packages/bizsim-pack/scripts/bsim/commands/research.ts
+index 62eb3dd1..e83f80b3 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/research.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/research.ts
+@@ -53,8 +53,2 @@ const plan = {
+       assertAgentPack(runDir)
+-      // A terminal or blocked case must not have its artifact set rewritten;
+-      // `approve`/`record`/`accept` are all phase-bound, `plan` was not (BUG-779).
+-      const status = readState(runDir).status
+-      if (status === 'blocked' || status === 'superseded' || readState(runDir).phase === 'closed') {
+-        throw new Error(`research plan refused: case is ${status === 'blocked' || status === 'superseded' ? status : 'closed'}`)
+-      }
+       writePlan(runDir, data)
+```
 
 ## 修复关联
 

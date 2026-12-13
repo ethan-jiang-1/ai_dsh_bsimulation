@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
 fix: lifecycle-transaction-integrity
@@ -47,6 +47,28 @@ gate-space：publish 的每个拒绝分支都留审计行；现有测试只覆�
 
 - 永久回归: `tests/lib/delivery/publish.spec.ts` :: `every publish refusal appends exactly one FAIL row`
 - 边界: 成功 publish 仍写一条 PASS；状态不变。
+
+## 红绿证据
+
+- 先红: blocked/superseded 案件上 `publish` 被拒但 `logs/checks.md` 一行未增（`blocked: exactly one audit row`）（实测；`pnpm backlog:prove-red BUG-774-publish-refusal-no-audit` 在一次性 worktree 里应用下列反向补丁后复现）
+- 后绿: `tests/lib/delivery/publish.spec.ts :: every publish refusal appends exactly one FAIL row` 通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-774-publish-refusal-no-audit` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
+index af7763d8..9762f154 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
+@@ -301,7 +298,3 @@ export const publish = {
+     if (current.status === 'blocked' || current.status === 'superseded') {
+-      // Every publish refusal appends exactly one FAIL row without changing
+-      // status; `publishRun`'s own refusals do, this early branch did not (BUG-774).
+-      const message = `cannot publish a ${current.status} run`
+-      appendCheckLog(runDir, 'publish', false, message)
+-      throw new Error(message)
++      throw new Error(`cannot publish a ${current.status} run`)
+     }
+```
 
 ## 修复关联
 

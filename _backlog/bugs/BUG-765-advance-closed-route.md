@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: lifecycle-transaction-integrity
@@ -46,8 +46,29 @@ gate-space：同相 repair 的 route 前提；BUG-747 的测试只覆盖 process
 
 ## 修好判据
 
-- 永久回归: `tests/cli/commands.spec.ts` :: `re-advancing a closed candidates-route decision_review is an idempotent repair`
+- 永久回归: `tests/lib/run/review-route.spec.ts` :: `re-entering the phase the run is already in is an idempotent repair`
 - 边界: 真正的非法 route/phase 组合仍拒绝；quick_review 的 repair 不变。
+
+## 红绿证据
+
+- 先红: `target: closed, phase: closed` 经 candidates 路线返回拒绝（`the same-phase repair is allowed` 断言失败）（实测；`pnpm backlog:prove-red BUG-765-advance-closed-route` 在一次性 worktree 里应用下列反向补丁后复现）
+- 后绿: `tests/lib/run/review-route.spec.ts :: re-entering the phase the run is already in is an idempotent repair` 通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-765-advance-closed-route` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/decisions.ts a/packages/bizsim-pack/src/lib/decisions.ts
+index 6516e4ac..b12308ad 100644
+--- b/packages/bizsim-pack/src/lib/decisions.ts
++++ a/packages/bizsim-pack/src/lib/decisions.ts
+@@ -169,7 +169,3 @@ export function reviewRouteProblem({ target, runType, runSchemaVersion, phase, r
+   if (option === 'candidates') {
+-    // A same-phase re-entry is the documented idempotent repair: `advance` passes
+-    // the *current* phase, so requiring `validated` refused every repair on a
+-    // closed run (BUG-765). A real cross-phase close still needs validated.
+     if (phase === 'validated' && runType === 'decision_review') return null
+-    if (phase === target && runType === 'decision_review') return null
+     return 'review_route candidates can close only after a validated decision_review'
+```
 
 ## 修复关联
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
 fix: lifecycle-transaction-integrity
@@ -48,8 +48,32 @@ gate-space：advance 的提交原子性；BUG-768 是 decide 的同一 contract�
 
 ## 修好判据
 
-- 永久回归: `tests/cli/lifecycle.e2e.ts` :: `a failed audit append never reports a transition that committed`
+- 永久回归: `tests/cli/commands.spec.ts` :: `a failed audit append never reports a transition that committed`
 - 边界: 正常 advance 的 PASS 行、compass 字节、revision 不变。
+
+## 红绿证据
+
+- 先红: `logs/checks.md` 换成目录后 `advance --to basis` 仍把 phase 提交为 basis，而命令 exit 2（实测；`pnpm backlog:prove-red BUG-780-advance-audit-atomicity` 在一次性 worktree 里应用下列反向补丁后复现）
+- 后绿: `tests/cli/commands.spec.ts :: a failed audit append never reports a transition that committed` 通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-780-advance-audit-atomicity` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
+index af7763d8..9762f154 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
+@@ -264,6 +264,2 @@ export const advance = {
+     }
+-    // The audit row is part of the commit, not a follow-up: appending after the
+-    // state write left a committed transition reported as a failure, with no
+-    // retry that could ever reach success (BUG-780).
+-    appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate')
+     const next = mutateState(runDir, (draft) => {
+@@ -285,2 +281,3 @@ export const advance = {
+     if (target === 'closed') freezeTraceSummary(runDir)
++    appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate')
+     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
+```
 
 ## 修复关联
 
