@@ -845,9 +845,9 @@ export function violationsIn(
   source: string,
   rel: string,
   allow: Record<string, Array<{ id: string }>> = ALLOW,
-  options: { extraSources?: ReadonlyArray<{ source: string; rel: string }> } = {},
+  options: { extraSources?: ReadonlyArray<{ source: string; rel: string }>; sourceFile?: ts.SourceFile } = {},
 ): string[] {
-  const sourceFile = parseTsSourceFile(rel, source)
+  const sourceFile = options.sourceFile ?? parseTsSourceFile(rel, source)
   const { allows, errors: malformErrors } = parseLineAllows(sourceFile, source, rel)
   const raw: Violation[] = []
 
@@ -902,7 +902,7 @@ export function checkDocumentOnly(
     const source = fs.readFileSync(path.join(root, rel), 'utf8')
     const sourceFile = parseTsSourceFile(rel, source)
     packLintAllowCount += parseLineAllows(sourceFile, source, rel).allows.length
-    errors.push(...violationsIn(source, rel))
+    errors.push(...violationsIn(source, rel, ALLOW, { sourceFile }))
     collectExportedPredicates(sourceFile, rel, predicates)
   }
   if (Number.isInteger(maxPackLintAllow) && packLintAllowCount > maxPackLintAllow) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs'
 import { createRequire, isBuiltin } from 'node:module'
-import { execFileSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -51,22 +51,44 @@ function parseArgs(argv: readonly string[]): PackBuildOptions {
   return { packDir, check, quiet }
 }
 
-function cleanOutputs(libDir: string): void {
-  fs.rmSync(libDir, { recursive: true, force: true })
+function cleanNonTypeOutputs(libDir: string): void {
   fs.mkdirSync(libDir, { recursive: true })
+  for (const entry of fs.readdirSync(libDir, { withFileTypes: true })) {
+    if (entry.name === 'types' && entry.isDirectory()) continue
+    fs.rmSync(path.join(libDir, entry.name), { recursive: true, force: true })
+  }
 }
 
-function emitDeclarations(packDir: string): void {
+function runTscAsync(args: readonly string[], cwd: string): Promise<void> {
   const tsc = require.resolve('typescript/bin/tsc')
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [tsc, ...args], {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk: string) => { stdout += chunk })
+    child.stderr.on('data', (chunk: string) => { stderr += chunk })
+    child.on('error', reject)
+    child.on('close', (code) => {
+      if (code === 0) resolve()
+      else reject(new Error((stderr || stdout || `tsc exited ${String(code)}`).trim()))
+    })
+  })
+}
+
+async function emitDeclarationsAsync(packDir: string): Promise<void> {
   const vendorBase = path.resolve(packDir, '../../vendor/dsh/tsconfig.base.json')
   const tsconfigHost = path.join(packDir, 'tsconfig.host.json')
   if (fs.existsSync(vendorBase) && fs.existsSync(tsconfigHost)) {
-    execFileSync(process.execPath, [tsc, '-b', tsconfigHost, '--force'], {
-      cwd: packDir,
-      stdio: 'pipe',
-      encoding: 'utf8',
-      maxBuffer: 16 * 1024 * 1024,
-    })
+    const mainDts = path.join(packDir, 'lib/types/src/index.d.ts')
+    const buildInfo = path.join(ROOT, 'runtime/cache/tsconfig.host.tsbuildinfo')
+    const canIncremental = fs.existsSync(mainDts) && fs.existsSync(buildInfo)
+    const args = canIncremental ? ['-b', tsconfigHost] : ['-b', tsconfigHost, '--force']
+    await runTscAsync(args, packDir)
     return
   }
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-pack-dts-'))
@@ -93,12 +115,7 @@ function emitDeclarations(packDir: string): void {
       ],
       exclude: [path.join(packDir, 'src/client/**'), path.join(packDir, 'lib/**')],
     }, null, 2)}\n`, 'utf8')
-    execFileSync(process.execPath, [tsc, '-p', tmpConfig], {
-      cwd: packDir,
-      stdio: 'pipe',
-      encoding: 'utf8',
-      maxBuffer: 16 * 1024 * 1024,
-    })
+    await runTscAsync(['-p', tmpConfig], packDir)
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
@@ -126,7 +143,10 @@ function nodeBundleConfig(packDir: string, name: string, entryRel: string): Inli
   }
 }
 
-async function verifyPackOutputs(packDir: string): Promise<void> {
+async function verifyPackOutputs(
+  packDir: string,
+  { expectedClient }: { expectedClient?: string } = {},
+): Promise<void> {
   const libDir = path.join(packDir, 'lib')
   const required = [
     path.join(libDir, 'index.js'),
@@ -148,15 +168,15 @@ async function verifyPackOutputs(packDir: string): Promise<void> {
   if (/\bexport\s+default\b/.test(indexText)) {
     throw new Error('pack: lib/index.js must not contain a default export (R-008)')
   }
-  const expectedClient = await buildClient({ entryFile: path.join(packDir, 'src/client/index.ts') })
+  const resolvedClient = expectedClient ?? await buildClient({ entryFile: path.join(packDir, 'src/client/index.ts') })
   const actualClient = fs.readFileSync(path.join(libDir, 'client.js'), 'utf8')
-  if (actualClient !== expectedClient) {
+  if (actualClient !== resolvedClient) {
     throw new Error('pack: lib/client.js is stale against src/client/**; run pnpm build:pack')
   }
 }
 
 /**
- * Cleanly compile declaration types (`tsc -p tsconfig.host.json`), single-entry
+ * Compile declaration types (`tsc -b tsconfig.host.json`), single-entry
  * Node ESM bundles (`lib/index.js`, `lib/bsim-cli.js`), and the browser client
  * bundle (`lib/client.js`) for a pack directory.
  * @param options - Optional target pack directory and `--check` verification mode.
@@ -168,13 +188,15 @@ export async function buildPack(options: { packDir?: string; check?: boolean } =
     await verifyPackOutputs(packDir)
     return
   }
-  cleanOutputs(libDir)
-  emitDeclarations(packDir)
-  await build(nodeBundleConfig(packDir, 'index', 'src/index.ts'))
-  await build(nodeBundleConfig(packDir, 'bsim-cli', 'scripts/bsim/cli-main.ts'))
-  const clientCode = await buildClient({ entryFile: path.join(packDir, 'src/client/index.ts') })
+  cleanNonTypeOutputs(libDir)
+  const [, , , clientCode] = await Promise.all([
+    emitDeclarationsAsync(packDir),
+    build(nodeBundleConfig(packDir, 'index', 'src/index.ts')),
+    build(nodeBundleConfig(packDir, 'bsim-cli', 'scripts/bsim/cli-main.ts')),
+    buildClient({ entryFile: path.join(packDir, 'src/client/index.ts') }),
+  ])
   fs.writeFileSync(path.join(libDir, 'client.js'), clientCode, 'utf8')
-  await verifyPackOutputs(packDir)
+  await verifyPackOutputs(packDir, { expectedClient: clientCode })
 }
 
 const isMain = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url

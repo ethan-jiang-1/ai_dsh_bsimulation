@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
 assertSupportedNode()
-const oxlintCli = fileURLToPath(new URL('../../node_modules/oxlint/bin/oxlint', import.meta.url))
+/** Resolved path to the workspace Oxlint CLI entrypoint. */
+export const oxlintCli = fileURLToPath(new URL('../../node_modules/oxlint/bin/oxlint', import.meta.url))
 const MAX_CAPTURED_OUTPUT_BYTES = 64 * 1024 * 1024
 const FIX_FLAGS = new Set(['--fix', '--fix-dangerously', '--fix-suggestions'])
 const LOCAL_PARALLELISM_CAP = 8

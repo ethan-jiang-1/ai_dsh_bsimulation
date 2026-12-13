@@ -1,6 +1,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
+  ASYNC_GATE_LIST,
+  GATE_LIST,
   runAllGates,
   runAllGatesConcurrently,
   SEQUENTIAL_GATES,
@@ -81,4 +83,34 @@ test('the concurrent runner honours skip and keeps the pack chain sequential', a
   assert.deepEqual(result.results.map(gate => gate.name), ['pack', 'pack-artifact', 'other'])
   // The chain stays ordered; the independent gate may land anywhere.
   assert.deepEqual(order.filter(name => name.startsWith('pack')), ['pack', 'pack-artifact'])
+})
+
+test('ASYNC_GATE_LIST mirrors GATE_LIST names in declaration order', () => {
+  assert.deepEqual(
+    ASYNC_GATE_LIST.map(([name]) => name),
+    GATE_LIST.map(([name]) => name),
+  )
+})
+
+test('concurrent runner launches async-first gates ahead of sync gates and records true sync durationMs', async () => {
+  const started: string[] = []
+  const gates: readonly AsyncGateEntry[] = [
+    ['hygiene', () => {
+      started.push('hygiene')
+      return { ok: true, errors: [] }
+    }],
+    ['lint', async () => {
+      started.push('lint')
+      await new Promise(resolve => setTimeout(resolve, 100))
+      return { ok: true, errors: [] }
+    }],
+  ]
+  const result = await runAllGatesConcurrently(ROOT, gates)
+  assert.deepEqual(started, ['lint', 'hygiene'])
+  assert.deepEqual(result.results.map(gate => gate.name), ['hygiene', 'lint'])
+  const syncGate = result.results.find(gate => gate.name === 'hygiene')
+  const asyncGate = result.results.find(gate => gate.name === 'lint')
+  assert.ok(syncGate && asyncGate)
+  assert.ok(syncGate.durationMs < 50, `sync gate durationMs (${syncGate.durationMs}) should not include async sibling`)
+  assert.ok(asyncGate.durationMs >= 80, `async gate durationMs (${asyncGate.durationMs}) should reflect its await`)
 })

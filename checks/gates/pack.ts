@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, toRootPackageName } from './lib.ts'
+import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, spawnCommandAsync, toRootPackageName } from './lib.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BUILD_CLIENT_SCRIPT = path.join(REPO_ROOT, 'tools/build/client.ts')
@@ -151,7 +151,11 @@ function checkExperimentalList(
   }
 }
 
-export function checkPack(root: string): { ok: boolean; errors: string[] } {
+function checkPackStatic(root: string): {
+  errors: string[]
+  checkClientBundle: boolean
+  earlyReturn: boolean
+} {
   const errors: string[] = []
   const experimental = collectVendorExperimentalPackages(root)
   errors.push(...experimental.errors)
@@ -159,7 +163,7 @@ export function checkPack(root: string): { ok: boolean; errors: string[] } {
   const pack = path.join(root, 'packages/bizsim-pack')
   const manifestPath = path.join(pack, 'package.json')
   const manifest = readJsonObject(manifestPath, 'packages/bizsim-pack/package.json', errors)
-  if (!manifest) return { ok: false, errors }
+  if (!manifest) return { errors, checkClientBundle: false, earlyReturn: true }
 
   const toRootPkg = toRootPackageName
 
@@ -349,17 +353,7 @@ export function checkPack(root: string): { ok: boolean; errors: string[] } {
   if (isRegularFile(hostBundle) && /\bexport\s+default\b/.test(fs.readFileSync(hostBundle, 'utf8'))) {
     errors.push('lib/index.js must not contain a default export')
   }
-  if (isRegularFile(clientEntry) && isRegularFile(clientBundle)) {
-    try {
-      execFileSync(process.execPath, [BUILD_CLIENT_SCRIPT, '--check', '--root', root], {
-        cwd: root,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-    } catch (error) {
-      errors.push(errorStderrOrMessage(error) || 'lib/client.js freshness check failed')
-    }
-  }
+  const checkClientBundle = isRegularFile(clientEntry) && isRegularFile(clientBundle)
 
   const rootManifestPath = path.join(root, 'package.json')
   const rootPkg = readJsonObject(rootManifestPath, 'package.json', errors)
@@ -413,6 +407,40 @@ export function checkPack(root: string): { ok: boolean; errors: string[] } {
           errors.push(`${role}/${skill}/SKILL.md description must start with "Use "`)
         }
       }
+    }
+  }
+  return { errors, checkClientBundle, earlyReturn: false }
+}
+
+export function checkPack(root: string): { ok: boolean; errors: string[] } {
+  const { errors, checkClientBundle, earlyReturn } = checkPackStatic(root)
+  if (earlyReturn) return { ok: false, errors }
+  if (checkClientBundle) {
+    try {
+      execFileSync(process.execPath, [BUILD_CLIENT_SCRIPT, '--check', '--root', root], {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (error) {
+      errors.push(errorStderrOrMessage(error) || 'lib/client.js freshness check failed')
+    }
+  }
+  return { ok: errors.length === 0, errors }
+}
+
+/** Asynchronous twin of {@link checkPack} so client freshness check overlaps with other gates. */
+export async function checkPackAsync(root: string): Promise<{ ok: boolean; errors: string[] }> {
+  const { errors, checkClientBundle, earlyReturn } = checkPackStatic(root)
+  if (earlyReturn) return { ok: false, errors }
+  if (checkClientBundle) {
+    const res = await spawnCommandAsync(
+      process.execPath,
+      [BUILD_CLIENT_SCRIPT, '--check', '--root', root],
+      { cwd: root, env: { ...process.env, NODE_V8_COVERAGE: '' } },
+    )
+    if (res.error || res.status !== 0) {
+      errors.push(res.stderr.trim() || res.stdout.trim() || res.error?.message || 'lib/client.js freshness check failed')
     }
   }
   return { ok: errors.length === 0, errors }

@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
-import { errorMessage, repoRoot } from './lib.ts'
+import { errorMessage, gitLsFiles, repoRoot } from './lib.ts'
 
 const BASELINE_FILE = 'checks/quality/mjs-legacy-baseline.json'
 
@@ -35,11 +34,7 @@ function isTrackableScriptOrShell(rel: string): boolean {
 /** Collect all tracked + untracked-non-ignored legacy JS/MJS/CJS/SH files in repo. */
 export function scanScriptAndShellFiles(root: string): string[] {
   if (fs.existsSync(path.join(root, '.git'))) {
-    const raw = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
-      cwd: root,
-      encoding: 'utf8',
-      maxBuffer: 16 * 1024 * 1024,
-    })
+    const raw = gitLsFiles(root, ['ls-files', '--cached', '--others', '--exclude-standard', '-z'])
     return [...new Set(raw.split('\0').filter(Boolean).map(p => p.replaceAll('\\', '/')).filter(isTrackableScriptOrShell))]
       .filter((rel) => {
         try {

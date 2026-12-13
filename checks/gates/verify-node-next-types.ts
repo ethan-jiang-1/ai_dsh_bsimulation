@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { spawnCommandAsync } from './lib.ts'
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(import.meta.url)
@@ -157,20 +158,16 @@ function linkPackIntoConsumer(packDir: string, pkgName: string, nodeModules: str
   }
 }
 
-/**
- * Verify that `packages/bizsim-pack` declaration outputs exist, contain zero
- * extensionless relative specifiers, and typecheck cleanly inside a temporary
- * external ESM consumer project configured with `module: NodeNext` and
- * `moduleResolution: NodeNext`.
- * @param root - Repository root directory to inspect.
- * @returns Gate pass/fail status with diagnostic errors.
- */
-export function checkNodeNextTypes(root: string = DEFAULT_ROOT): NodeNextTypesResult {
+type PreparedNodeNextTypes =
+  | { readonly done: true; readonly result: NodeNextTypesResult }
+  | { readonly done: false; readonly tmp: string; readonly tsconfigPath: string; readonly tsc: string; readonly errors: string[] }
+
+function prepareNodeNextTypesConsumer(root: string): PreparedNodeNextTypes {
   const errors: string[] = []
   const packDir = path.join(root, PACK_REL)
   const manifestPath = path.join(packDir, 'package.json')
   if (!fs.existsSync(manifestPath)) {
-    return { ok: false, errors: [`node-next-types: missing ${PACK_REL}/package.json`] }
+    return { done: true, result: { ok: false, errors: [`node-next-types: missing ${PACK_REL}/package.json`] } }
   }
 
   let manifest: PackageManifest
@@ -178,16 +175,16 @@ export function checkNodeNextTypes(root: string = DEFAULT_ROOT): NodeNextTypesRe
     manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as PackageManifest
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error)
-    return { ok: false, errors: [`node-next-types: cannot parse ${PACK_REL}/package.json: ${msg}`] }
+    return { done: true, result: { ok: false, errors: [`node-next-types: cannot parse ${PACK_REL}/package.json: ${msg}`] } }
   }
 
   if (!manifest.name) {
-    return { ok: false, errors: [`node-next-types: ${PACK_REL}/package.json missing name`] }
+    return { done: true, result: { ok: false, errors: [`node-next-types: ${PACK_REL}/package.json missing name`] } }
   }
 
   const targets = declarationTargets(manifest)
   if (targets.length === 0) {
-    return { ok: false, errors: [`node-next-types: ${PACK_REL}/package.json declares no types output`] }
+    return { done: true, result: { ok: false, errors: [`node-next-types: ${PACK_REL}/package.json declares no types output`] } }
   }
 
   const missingTargets = targets.filter(rel => !fs.existsSync(path.join(packDir, rel)))
@@ -195,22 +192,22 @@ export function checkNodeNextTypes(root: string = DEFAULT_ROOT): NodeNextTypesRe
     for (const rel of missingTargets) {
       errors.push(`node-next-types: missing ${PACK_REL}/${rel.replace(/^\.\//, '')}; run pnpm build:pack`)
     }
-    return { ok: false, errors }
+    return { done: true, result: { ok: false, errors } }
   }
 
   const extensionErrors = findExtensionlessDeclarationSpecifiers(root)
   if (extensionErrors.length > 0) {
-    return { ok: false, errors: extensionErrors }
+    return { done: true, result: { ok: false, errors: extensionErrors } }
   }
 
   const specifiers = publicTypeSpecifiers(manifest)
   if (specifiers.length === 0) {
-    return { ok: false, errors: [`node-next-types: ${PACK_REL}/package.json exposes zero public type specifiers`] }
+    return { done: true, result: { ok: false, errors: [`node-next-types: ${PACK_REL}/package.json exposes zero public type specifiers`] } }
   }
 
   const tsc = resolveTscBin()
   if (!tsc) {
-    return { ok: false, errors: ['node-next-types: cannot resolve typescript/bin/tsc'] }
+    return { done: true, result: { ok: false, errors: ['node-next-types: cannot resolve typescript/bin/tsc'] } }
   }
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-node-next-types-'))
@@ -220,7 +217,8 @@ export function checkNodeNextTypes(root: string = DEFAULT_ROOT): NodeNextTypesRe
     linkPackIntoConsumer(packDir, manifest.name, nodeModules, root)
 
     fs.writeFileSync(path.join(tmp, 'package.json'), `${JSON.stringify({ type: 'module', private: true }, null, 2)}\n`)
-    fs.writeFileSync(path.join(tmp, 'tsconfig.json'), `${JSON.stringify({
+    const tsconfigPath = path.join(tmp, 'tsconfig.json')
+    fs.writeFileSync(tsconfigPath, `${JSON.stringify({
       compilerOptions: {
         target: 'es2024',
         module: 'NodeNext',
@@ -259,22 +257,62 @@ export function checkNodeNextTypes(root: string = DEFAULT_ROOT): NodeNextTypesRe
       }
     }
     fs.writeFileSync(path.join(tmp, 'index.ts'), `${importLines.join('\n')}\n`)
+    return { done: false, tmp, tsconfigPath, tsc, errors }
+  } catch (error) {
+    fs.rmSync(tmp, { recursive: true, force: true })
+    throw error
+  }
+}
 
+function consumerFailureMessage(stdout: string, stderr: string, fallback: string): string {
+  const detail = `${stdout}\n${stderr}`.trim() || fallback
+  return `node-next-types: NodeNext consumer typecheck failed:\n${detail}`
+}
+
+/**
+ * Verify that `packages/bizsim-pack` declaration outputs exist, contain zero
+ * extensionless relative specifiers, and typecheck cleanly inside a temporary
+ * external ESM consumer project configured with `module: NodeNext` and
+ * `moduleResolution: NodeNext`.
+ * @param root - Repository root directory to inspect.
+ * @returns Gate pass/fail status with diagnostic errors.
+ */
+export function checkNodeNextTypes(root: string = DEFAULT_ROOT): NodeNextTypesResult {
+  const prep = prepareNodeNextTypesConsumer(root)
+  if (prep.done) return prep.result
+  try {
     try {
-      execFileSync(process.execPath, [tsc, '-p', path.join(tmp, 'tsconfig.json'), '--pretty', 'false'], {
-        cwd: tmp,
+      execFileSync(process.execPath, [prep.tsc, '-p', prep.tsconfigPath, '--pretty', 'false'], {
+        cwd: prep.tmp,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
         maxBuffer: 16 * 1024 * 1024,
       })
     } catch (error: unknown) {
       const out = error as { stdout?: string; stderr?: string; message?: string }
-      const detail = `${out.stdout ?? ''}\n${out.stderr ?? ''}`.trim() || out.message || 'tsc failed'
-      errors.push(`node-next-types: NodeNext consumer typecheck failed:\n${detail}`)
+      prep.errors.push(consumerFailureMessage(out.stdout ?? '', out.stderr ?? '', out.message ?? 'tsc failed'))
     }
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true })
+    fs.rmSync(prep.tmp, { recursive: true, force: true })
   }
+  return { ok: prep.errors.length === 0, errors: prep.errors }
+}
 
-  return { ok: errors.length === 0, errors }
+/** Asynchronous twin of {@link checkNodeNextTypes} so `tsc` overlaps with other gates. */
+export async function checkNodeNextTypesAsync(root: string = DEFAULT_ROOT): Promise<NodeNextTypesResult> {
+  const prep = prepareNodeNextTypesConsumer(root)
+  if (prep.done) return prep.result
+  try {
+    const res = await spawnCommandAsync(
+      process.execPath,
+      [prep.tsc, '-p', prep.tsconfigPath, '--pretty', 'false'],
+      { cwd: prep.tmp },
+    )
+    if (res.error || res.status !== 0) {
+      prep.errors.push(consumerFailureMessage(res.stdout, res.stderr, res.error?.message ?? 'tsc failed'))
+    }
+  } finally {
+    fs.rmSync(prep.tmp, { recursive: true, force: true })
+  }
+  return { ok: prep.errors.length === 0, errors: prep.errors }
 }

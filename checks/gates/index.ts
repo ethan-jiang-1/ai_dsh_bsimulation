@@ -1,4 +1,4 @@
-import { repoRoot } from './lib.ts'
+import { beginVerifyCache, endVerifyCache, repoRoot } from './lib.ts'
 import { checkBaselineGuard } from './baseline-guard.ts'
 import { checkComplexity } from './complexity.ts'
 import { checkDevIsolation } from './dev-isolation.ts'
@@ -16,9 +16,9 @@ import {
 } from './hygiene.ts'
 import { checkRejected } from './rejected.ts'
 import { checkOpenSpec, checkOpenSpecAsync } from './openspec.ts'
-import { checkPack } from './pack.ts'
-import { checkPackArtifact } from '../release/artifact.ts'
-import { checkPackInstall } from '../release/install.ts'
+import { checkPack, checkPackAsync } from './pack.ts'
+import { checkPackArtifact, checkPackArtifactAsync } from '../release/artifact.ts'
+import { checkPackInstall, checkPackInstallAsync } from '../release/install.ts'
 import { checkProcess } from './process.ts'
 import { checkReadmeLimitations } from './readme-limitations.ts'
 import { checkRelease, distManualProblems, releaseViolations } from './release.ts'
@@ -30,11 +30,11 @@ import { checkTerms } from './terms.ts'
 import { checkVendor } from './vendor.ts'
 import { checkWorkspace } from './workspace.ts'
 import { checkLanguageDiscipline } from './language-discipline.ts'
-import { checkLint } from './lint.ts'
+import { checkLint, checkLintAsync } from './lint.ts'
 import { checkNoUnknownCasts } from './verify-no-unknown-casts.ts'
 import { checkPluginEntryExports } from './verify-plugin-entry-exports.ts'
 import { checkClientDomainGraph } from './verify-client-domain-graph.ts'
-import { checkNodeNextTypes } from './verify-node-next-types.ts'
+import { checkNodeNextTypes, checkNodeNextTypesAsync } from './verify-node-next-types.ts'
 import { checkExportJsdoc } from './verify-export-jsdoc.ts'
 
 export {
@@ -44,8 +44,11 @@ export {
   checkTerms,
   checkVendor,
   checkPack,
+  checkPackAsync,
   checkPackArtifact,
+  checkPackArtifactAsync,
   checkPackInstall,
+  checkPackInstallAsync,
   checkWorkspace,
   checkProcess,
   checkDevIsolation,
@@ -68,10 +71,12 @@ export {
   checkRelease,
   checkLanguageDiscipline,
   checkLint,
+  checkLintAsync,
   checkNoUnknownCasts,
   checkPluginEntryExports,
   checkClientDomainGraph,
   checkNodeNextTypes,
+  checkNodeNextTypesAsync,
   checkExportJsdoc,
   hygieneViolations,
   localMarkdownLinks,
@@ -110,7 +115,10 @@ export interface RunAllGatesResult {
 }
 
 /** A gate may be synchronous or asynchronous; both shapes run through the same aggregator. */
-export type MaybeAsyncGate = (root: string, opts?: { skip?: readonly string[] }) => GateOutput | Promise<GateOutput>
+export type MaybeAsyncGate = (
+  root: string,
+  opts?: { skip?: readonly string[]; fast?: boolean },
+) => GateOutput | Promise<GateOutput>
 
 /** An async gate entry keeps the same tuple shape as `GateEntry`. */
 export type AsyncGateEntry = readonly [string, MaybeAsyncGate]
@@ -173,15 +181,26 @@ export const GATE_LIST: GateEntry[] = [
   ['openspec', root => checkOpenSpec(root)],
 ]
 
+const ASYNC_TWINS: Readonly<Record<string, MaybeAsyncGate>> = {
+  pack: root => checkPackAsync(root),
+  'pack-artifact': root => checkPackArtifactAsync(root),
+  'pack-install': root => checkPackInstallAsync(root),
+  'static-shapes': root => checkStaticShapesAsync(root),
+  'node-next-types': root => checkNodeNextTypesAsync(root),
+  lint: (root, opts) => checkLintAsync(root, { nativeOnly: opts?.fast === true }),
+  openspec: root => checkOpenSpecAsync(root),
+}
+
+const ASYNC_FIRST_GATES = new Set(Object.keys(ASYNC_TWINS))
+
 /**
- * The concurrent gate list: identical entries, except `openspec` uses the async
- * twin so its two paid CLI invocations overlap.
+ * The concurrent gate list: identical names and declaration order to
+ * `GATE_LIST`, substituting async subprocess twins for subprocess-bound gates.
  */
-export const ASYNC_GATE_LIST: AsyncGateEntry[] = [
-  ...GATE_LIST.filter(([name]) => name !== 'openspec' && name !== 'static-shapes') as AsyncGateEntry[],
-  ['static-shapes', root => checkStaticShapesAsync(root)],
-  ['openspec', root => checkOpenSpecAsync(root)],
-]
+export const ASYNC_GATE_LIST: AsyncGateEntry[] = GATE_LIST.map(([name, fn]) => [
+  name,
+  ASYNC_TWINS[name] ?? fn,
+])
 
 export function runAllGates(
   root: string = repoRoot(),
@@ -191,26 +210,30 @@ export function runAllGates(
   const all = gateList ?? GATE_LIST
   const skipped = skip.filter(name => all.some(([gate]) => gate === name))
   const gates = all.filter(([name]) => !skip.includes(name))
-  const results = gates.map(([name, fn]) => {
-    const started = Date.now()
-    try {
-      const out = name === 'release' ? fn(root, { skip }) : fn(root)
-      return { ...out, name, durationMs: Date.now() - started }
-    } catch (error) {
-      return crashedResult(name, error, started)
-    }
-  })
-  return assemble(results, skipped)
+  beginVerifyCache(root)
+  try {
+    const results = gates.map(([name, fn]) => {
+      const started = Date.now()
+      try {
+        const out = name === 'release' ? fn(root, { skip }) : fn(root)
+        return { ...out, name, durationMs: Date.now() - started }
+      } catch (error) {
+        return crashedResult(name, error, started)
+      }
+    })
+    return assemble(results, skipped)
+  } finally {
+    endVerifyCache()
+  }
 }
 
 /**
  * The concurrent twin of `runAllGates`.
  *
- * Gates keep their own synchronous bodies — the parallelism comes from running
- * independent entries at once rather than from rewriting them — but the
- * aggregator awaits each one, so a gate that spawns children overlaps with the
- * rest instead of serializing behind them. Results stay in `GATE_LIST` order, so
- * a concurrent run reports identically to a sequential one.
+ * Subprocess-backed gates start first so their child trees run in parallel
+ * while the main thread works through the synchronous in-process gates;
+ * synchronous gates record their duration immediately instead of queuing on a
+ * microtask behind siblings. Results stay in declaration order.
  *
  * Entries run against the same tree at the same time, so no gate may depend on
  * another gate's side effects. The one real dependency chain is
@@ -219,36 +242,84 @@ export function runAllGates(
  */
 export const SEQUENTIAL_GATES: readonly string[] = ['pack', 'pack-artifact', 'pack-install']
 
+function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
+  return typeof value === 'object' && value !== null && 'then' in value && typeof value.then === 'function'
+}
+
+function startGateEntry(
+  [name, fn]: AsyncGateEntry,
+  root: string,
+  opts: { skip: readonly string[]; fast: boolean },
+): GateRunResult | Promise<GateRunResult> {
+  const started = Date.now()
+  try {
+    const raw = fn(root, opts)
+    if (isPromiseLike(raw)) {
+      return raw.then(
+        out => ({ ...out, name, durationMs: Date.now() - started }),
+        (error: unknown) => crashedResult(name, error, started),
+      )
+    }
+    return { ...raw, name, durationMs: Date.now() - started }
+  } catch (error) {
+    return crashedResult(name, error, started)
+  }
+}
+
 export async function runAllGatesConcurrently(
   root: string = repoRoot(),
   gateList: readonly AsyncGateEntry[] | null = null,
-  { skip = [] }: { skip?: readonly string[] } = {},
+  { skip = [], fast = false }: { skip?: readonly string[]; fast?: boolean } = {},
 ): Promise<RunAllGatesResult> {
   const all = gateList ?? ASYNC_GATE_LIST
   const skipped = skip.filter(name => all.some(([gate]) => gate === name))
   const gates = all.filter(([name]) => !skip.includes(name))
   const sequential = gates.filter(([name]) => SEQUENTIAL_GATES.includes(name))
   const concurrent = gates.filter(([name]) => !SEQUENTIAL_GATES.includes(name))
-
-  const runOne = async ([name, fn]: AsyncGateEntry): Promise<GateRunResult> => {
-    const started = Date.now()
-    try {
-      const out = await (name === 'release' ? fn(root, { skip }) : fn(root))
-      return { ...out, name, durationMs: Date.now() - started }
-    } catch (error) {
-      return crashedResult(name, error, started)
-    }
-  }
+  const orderedConcurrent = [
+    ...concurrent.filter(([name]) => ASYNC_FIRST_GATES.has(name)),
+    ...concurrent.filter(([name]) => !ASYNC_FIRST_GATES.has(name)),
+  ]
 
   const byName = new Map<string, GateRunResult>()
-  await Promise.all([
-    (async () => {
-      for (const entry of sequential) byName.set(entry[0], await runOne(entry))
-    })(),
-    ...concurrent.map(async (entry) => {
-      byName.set(entry[0], await runOne(entry))
-    }),
-  ])
+  const pending: Promise<void>[] = []
+  const runOpts = { skip, fast }
+
+  beginVerifyCache(root)
+  try {
+    const runSequential = async (): Promise<void> => {
+      for (const entry of sequential) {
+        const outcome = startGateEntry(entry, root, runOpts)
+        const settled = isPromiseLike(outcome) ? await outcome : outcome
+        byName.set(entry[0], settled)
+      }
+    }
+    if (sequential.length > 0) {
+      pending.push(runSequential())
+    }
+
+    let lastYield = Date.now()
+    for (const entry of orderedConcurrent) {
+      const outcome = startGateEntry(entry, root, runOpts)
+      if (isPromiseLike(outcome)) {
+        pending.push(outcome.then((settled) => {
+          byName.set(entry[0], settled)
+        }))
+        continue
+      }
+      byName.set(entry[0], outcome)
+      // Yield periodically while async chains (e.g. pack -> pack-artifact -> pack-install)
+      // are awaiting child transitions so they advance without waiting for every sync gate.
+      if (pending.length > 0 && Date.now() - lastYield >= 50) {
+        await new Promise<void>(resolve => setImmediate(resolve))
+        lastYield = Date.now()
+      }
+    }
+
+    await Promise.all(pending)
+  } finally {
+    endVerifyCache()
+  }
 
   const ordered = gates
     .map(([name]) => byName.get(name))

@@ -1,10 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { errorMessage, repoRoot } from './lib.ts'
+import { errorMessage, gitLsFiles, repoRoot } from './lib.ts'
+import { parseTsSourceFile } from './ts-ast.ts'
 
 export const UNKNOWN_CASTS_BASELINE_PATH = 'checks/quality/no-unknown-casts.baseline.json'
 
@@ -46,7 +46,7 @@ function assertsUnknown(type: ts.TypeNode): boolean {
 /** Find all direct `as unknown` or `<unknown>` casts (including unions containing `unknown`) in one source file. */
 export function findUnknownCasts(file: string, text: string): UnknownCastFinding[] {
   const normalized = file.replaceAll('\\', '/')
-  const source = ts.createSourceFile(normalized, text, ts.ScriptTarget.Latest, true)
+  const source = parseTsSourceFile(normalized, text)
   const casts: UnknownCastFinding[] = []
   const visit = (node: ts.Node): void => {
     if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
@@ -73,11 +73,7 @@ export function scanUnknownCasts(root: string): UnknownCastFinding[] {
   let candidates: string[]
   if (fs.existsSync(path.join(root, '.git'))) {
     candidates = [...new Set(
-      execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
-        cwd: root,
-        encoding: 'utf8',
-        maxBuffer: 16 * 1024 * 1024,
-      })
+      gitLsFiles(root, ['ls-files', '--cached', '--others', '--exclude-standard', '-z'])
         .split('\0')
         .filter(Boolean)
         .map(file => file.replaceAll('\\', '/'))

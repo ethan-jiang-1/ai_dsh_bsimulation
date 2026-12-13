@@ -5,7 +5,7 @@ import { auditArchive } from '../../probes/analyze/archive.ts'
 import { archiveIndexErrors } from '../../tools/openspec/archive-index.ts'
 import { statusAuditErrors } from './archive-status.ts'
 import { deltaCounts } from '../../tools/openspec/delta.ts'
-import { discoverSpecFiles, errorMessage, exists, repoRoot, resolveChange, stripSourceComments } from './lib.ts'
+import { discoverSpecFiles, errorMessage, exists, repoRoot, resolveChange, spawnCommandAsync, stripSourceComments } from './lib.ts'
 import { expectedRejectedDomains, loadRejectedCorpus, mentionsChangeId } from './rejected.ts'
 import {
   type Card,
@@ -1891,21 +1891,21 @@ export async function checkOpenSpecAsync(
   const warnings: string[] = []
   const cli = resolveCli(root)
 
-  try {
-    const version = execFileSync(cli, ['--version'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
-    const versionWarning = cliVersionWarning(root, version)
-    if (versionWarning) warnings.push(versionWarning)
-  } catch {
-    errors.push('openspec CLI not found; run `pnpm install` (the CLI is a pinned devDependency)')
-  }
-
-  if (errors.length === 0) {
-    errors.push(...await runOpenspecCliPair(
+  const [versionRes, pairErrors] = await Promise.all([
+    spawnCommandAsync(cli, ['--version'], { cwd: root }),
+    runOpenspecCliPair(
       root,
       cli,
       { args: ['schema', 'validate', 'bizsim'], label: 'openspec schema validate bizsim' },
       { args: ['validate', '--all', '--strict'], label: 'openspec validate --all --strict' },
-    ))
+    ),
+  ])
+  if (versionRes.error || versionRes.status !== 0) {
+    errors.push('openspec CLI not found; run `pnpm install` (the CLI is a pinned devDependency)')
+  } else {
+    const versionWarning = cliVersionWarning(root, versionRes.stdout.trim())
+    if (versionWarning) warnings.push(versionWarning)
+    errors.push(...pairErrors)
   }
 
   return finishOpenSpec(root, errors, warnings, skipArchiveIndex)

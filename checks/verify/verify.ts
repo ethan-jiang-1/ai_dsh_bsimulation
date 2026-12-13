@@ -125,7 +125,7 @@ function main(): void {
     finish(runAllGates(root, null, { skip }))
     return
   }
-  runAllGatesConcurrently(root, null, { skip }).then(finish, (error: unknown) => {
+  runAllGatesConcurrently(root, null, { skip, fast: skip.includes('pack-artifact') }).then(finish, (error: unknown) => {
     process.stderr.write(`verify: ${error instanceof Error ? error.message : String(error)}\n`)
     process.exitCode = 2
   })

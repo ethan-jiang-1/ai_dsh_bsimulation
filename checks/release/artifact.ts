@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { errorMessage, errorStderrOrMessage, stripDiffFences } from '../gates/lib.ts'
+import { errorMessage, errorStderrOrMessage, spawnCommandAsync, stripDiffFences } from '../gates/lib.ts'
 
 const REQUIRED = [
   'package.json',
@@ -248,20 +248,10 @@ interface PackDryRunEntry {
   version?: string | undefined
 }
 
-/** Pack the current tree in dry-run mode and inspect the declared surface. */
-export function checkPackArtifact(root: string): { ok: boolean; errors: string[]; files?: string[]; tracked?: string[] } {
-  const pack = path.join(root, 'packages/bizsim-pack')
-  let output: string
-  try {
-    output = execFileSync('pnpm', ['pack', '--dry-run', '--json'], {
-      cwd: pack,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 120000,
-    })
-  } catch (error) {
-    return { ok: false, errors: [`npm pack --dry-run failed: ${errorStderrOrMessage(error)}`] }
-  }
+function evaluatePackArtifactOutput(
+  pack: string,
+  output: string,
+): { ok: boolean; errors: string[]; files?: string[]; tracked?: string[] } {
   let parsed: unknown
   try {
     parsed = JSON.parse(output)
@@ -309,4 +299,41 @@ export function checkPackArtifact(root: string): { ok: boolean; errors: string[]
     files: entry.files.map(file => file.path ?? '').filter(Boolean),
     tracked: [...tracked],
   }
+}
+
+/** Pack the current tree in dry-run mode and inspect the declared surface. */
+export function checkPackArtifact(root: string): { ok: boolean; errors: string[]; files?: string[]; tracked?: string[] } {
+  const pack = path.join(root, 'packages/bizsim-pack')
+  const pnpmBin = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+  let output: string
+  try {
+    output = execFileSync(pnpmBin, ['pack', '--dry-run', '--json'], {
+      cwd: pack,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 120000,
+      shell: process.platform === 'win32',
+    })
+  } catch (error) {
+    return { ok: false, errors: [`npm pack --dry-run failed: ${errorStderrOrMessage(error)}`] }
+  }
+  return evaluatePackArtifactOutput(pack, output)
+}
+
+/** Asynchronous twin of {@link checkPackArtifact}. */
+export async function checkPackArtifactAsync(
+  root: string,
+): Promise<{ ok: boolean; errors: string[]; files?: string[]; tracked?: string[] }> {
+  const pack = path.join(root, 'packages/bizsim-pack')
+  const pnpmBin = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+  const res = await spawnCommandAsync(pnpmBin, ['pack', '--dry-run', '--json'], {
+    cwd: pack,
+    timeoutMs: 120000,
+    shell: process.platform === 'win32',
+  })
+  if (res.error || res.timedOut || res.status !== 0) {
+    const detail = res.stderr.trim() || res.stdout.trim() || res.error?.message || `exit ${String(res.status ?? res.signal)}`
+    return { ok: false, errors: [`npm pack --dry-run failed: ${detail}`] }
+  }
+  return evaluatePackArtifactOutput(pack, res.stdout)
 }

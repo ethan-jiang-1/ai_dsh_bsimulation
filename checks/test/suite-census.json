@@ -167,7 +167,7 @@
     },
     "tests/checks/gates/lint.test.ts": {
       "lane": "checks",
-      "tests": 3
+      "tests": 5
     },
     "tests/checks/gates/openspec-flow.test.ts": {
       "lane": "checks",
@@ -379,7 +379,7 @@
     },
     "tests/checks/verify/local-gates.test.ts": {
       "lane": "checks",
-      "tests": 5
+      "tests": 7
     },
     "tests/checks/verify/report-retention.test.ts": {
       "lane": "checks",

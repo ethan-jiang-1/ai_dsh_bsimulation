@@ -1,7 +1,42 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+
+interface VerifyRunCache {
+  readonly root: string
+  readonly gitOut: Map<string, string>
+  readonly experimental: Map<string, ExperimentalPackageCorpus>
+}
+
+let activeVerifyCache: VerifyRunCache | null = null
+const verifyCacheResets = new Set<() => void>()
+
+/** Register a cleanup hook invoked when a verify cache scope opens or closes. */
+export function registerVerifyCacheReset(reset: () => void): void {
+  verifyCacheResets.add(reset)
+}
+
+/** True while a {@link beginVerifyCache} scope is active. */
+export function isVerifyCacheActive(): boolean {
+  return activeVerifyCache !== null
+}
+
+/** Enable a scoped per-run cache across gate calls (cleared by {@link endVerifyCache}). */
+export function beginVerifyCache(root: string): void {
+  activeVerifyCache = {
+    root: path.resolve(root),
+    gitOut: new Map(),
+    experimental: new Map(),
+  }
+  for (const reset of verifyCacheResets) reset()
+}
+
+/** Clear the scoped per-run verify cache. */
+export function endVerifyCache(): void {
+  activeVerifyCache = null
+  for (const reset of verifyCacheResets) reset()
+}
 
 export interface ChangeLocation {
   id: string
@@ -115,7 +150,96 @@ export function readJson(p: string): unknown {
 }
 
 export function git(root: string, args: readonly string[]): string {
-  return execFileSync('git', [...args], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  const canCache = args.includes('ls-files') && activeVerifyCache?.root === path.resolve(root)
+  const key = canCache ? `trim:${args.join('\0')}` : ''
+  if (canCache && activeVerifyCache) {
+    const cached = activeVerifyCache.gitOut.get(key)
+    if (cached !== undefined) return cached
+  }
+  const out = execFileSync('git', [...args], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  if (canCache && activeVerifyCache) activeVerifyCache.gitOut.set(key, out)
+  return out
+}
+
+/** Execute `git ls-files` without trimming trailing NUL delimiters, sharing per-run cache when active. */
+export function gitLsFiles(root: string, args: readonly string[]): string {
+  const canCache = activeVerifyCache?.root === path.resolve(root)
+  const key = canCache ? `raw:${args.join('\0')}` : ''
+  if (canCache && activeVerifyCache) {
+    const cached = activeVerifyCache.gitOut.get(key)
+    if (cached !== undefined) return cached
+  }
+  const out = execFileSync('git', [...args], {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 16 * 1024 * 1024,
+  })
+  if (canCache && activeVerifyCache) activeVerifyCache.gitOut.set(key, out)
+  return out
+}
+
+export interface AsyncSpawnResult {
+  readonly status: number | null
+  readonly signal: NodeJS.Signals | null
+  readonly stdout: string
+  readonly stderr: string
+  readonly error?: Error | undefined
+  readonly timedOut?: boolean | undefined
+}
+
+/** Run a child command asynchronously without blocking the event loop. */
+export function spawnCommandAsync(
+  command: string,
+  args: readonly string[],
+  options: {
+    cwd?: string
+    env?: NodeJS.ProcessEnv
+    timeoutMs?: number
+    shell?: boolean
+  } = {},
+): Promise<AsyncSpawnResult> {
+  return new Promise((resolve) => {
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    let timedOut = false
+    const child = spawn(command, [...args], {
+      cwd: options.cwd,
+      env: options.env,
+      shell: options.shell,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const timer = options.timeoutMs && options.timeoutMs > 0
+      ? setTimeout(() => {
+        timedOut = true
+        child.kill('SIGKILL')
+      }, options.timeoutMs)
+      : null
+    const finish = (result: AsyncSpawnResult): void => {
+      if (settled) return
+      settled = true
+      if (timer) clearTimeout(timer)
+      resolve(result)
+    }
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk: string) => { stdout += chunk })
+    child.stderr.on('data', (chunk: string) => { stderr += chunk })
+    child.on('error', (error) => {
+      finish({ status: null, signal: null, stdout, stderr, error, timedOut })
+    })
+    child.on('close', (status, signal) => {
+      finish({
+        status,
+        signal,
+        stdout,
+        stderr,
+        ...(timedOut ? { error: new Error(`command timed out after ${String(options.timeoutMs)}ms`) } : {}),
+        timedOut,
+      })
+    })
+  })
 }
 
 export function walk(dir: string, out: string[] = []): string[] {
@@ -388,6 +512,14 @@ export function collectVendorExperimentalPackages(
   root: string,
   options: { experimentalRoot?: string } = {},
 ): ExperimentalPackageCorpus {
+  const canCache = options.experimentalRoot === undefined && activeVerifyCache?.root === path.resolve(root)
+  const cacheKey = canCache ? path.resolve(root) : ''
+  if (canCache && activeVerifyCache) {
+    const cached = activeVerifyCache.experimental.get(cacheKey)
+    if (cached) {
+      return { packages: [...cached.packages], errors: [...cached.errors], source: cached.source }
+    }
+  }
   const { dir, error } = resolveExperimentalRoot(root, options.experimentalRoot)
   if (!dir) return { packages: [], errors: [error ?? 'missing vendor/dsh/packages/experimental'], source: '' }
   const errors: string[] = []
@@ -410,5 +542,9 @@ export function collectVendorExperimentalPackages(
   if (packages.length === 0) {
     errors.push(`vendor/dsh/packages/experimental yielded 0 packages (empty experimental corpus at ${dir})`)
   }
-  return { packages, errors, source: dir }
+  const corpus: ExperimentalPackageCorpus = { packages, errors, source: dir }
+  if (canCache && activeVerifyCache) {
+    activeVerifyCache.experimental.set(cacheKey, corpus)
+  }
+  return { packages: [...corpus.packages], errors: [...corpus.errors], source: corpus.source }
 }
