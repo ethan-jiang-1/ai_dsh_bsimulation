@@ -28,6 +28,7 @@
 
 - Reset the plan to `draft` on rerun: rejected — the human's approval is a whole-case decision, not an iteration one.
 - Copy the whole ledger: rejected — the per-iteration ledger must be fresh (BUG-737's contract).
+- Promote to openspec/rejected/: no (R-023/R-029 already own the HITL write surface and human approval ownership)
 
 ## Risks / Trade-offs
 

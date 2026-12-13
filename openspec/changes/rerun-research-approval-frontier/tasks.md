@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: a confirmed research approval survives an iteration rotation, so web access and the plan file stay consistent.
-- 影响面: `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `tests/cli/commands.spec.ts`
+- 影响面: `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `tests/cli/commands.spec.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: rotation dropping a whole-case fact

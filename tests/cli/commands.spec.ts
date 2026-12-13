@@ -13,6 +13,7 @@ import { decide } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
+import { research } from '../../packages/bizsim-pack/scripts/bsim/commands/research.ts'
 import { rerun } from '../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts'
 import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.ts'
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts'
@@ -587,4 +588,52 @@ test('bsim migrate-case updates panel/brief.md Run identity so migrated reviewed
   migrateCase.run({ positional: ['migrate-case', lower, lowerTarget], flags: {} })
   assert.match(fs.readFileSync(path.join(lowerTarget, 'panel/brief.md'), 'utf8'), /^- run: case-lower$/m)
   assert.equal(check.run({ positional: ['check', lowerTarget], flags: { gate: 'panel' } }), 0, 'a lower-case binding still passes')
+})
+
+// BUG-749 regression
+test('bsim rerun keeps a confirmed research_approve row (or resets the plan to draft) so web egress stays consistent', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  writeBasis(runDir)
+  confirmFrame(runDir)
+  advance.run({ positional: ['advance', runDir], flags: { to: 'framed' } })
+  advance.run({ positional: ['advance', runDir], flags: { to: 'basis' } })
+  const planFile = path.join(runDir, 'research/plan.json')
+  fs.mkdirSync(path.dirname(planFile), { recursive: true })
+  fs.writeFileSync(planFile, JSON.stringify({
+    schema: 1,
+    plan_id: 'RP-1',
+    gap_basis_refs: ['B-001'],
+    purpose: 'does the market hold?',
+    urls: [{ url: 'https://example.com/pricing', purpose: 'pricing fact' }],
+    limits: { max_requests: 1, timeout_ms: 10000 },
+    output_handling: 'metadata and hash only',
+    status: 'draft',
+  }, null, 2))
+  research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } })
+  research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1', owner: 'operator' } })
+  const approvedPlan = JSON.parse(fs.readFileSync(planFile, 'utf8')) as { status?: string; approved_by?: string | null }
+  assert.equal(approvedPlan.status, 'approved', 'the plan is approved before rerun')
+  // Rerun is a later-phase operation; the fixture only needs the control state.
+  const stateFile = path.join(runDir, 'state.json')
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { phase: string }
+  state.phase = 'reviewed'
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`)
+
+  rerun.run({ positional: ['rerun', runDir], flags: { reason: 'next round' } })
+
+  const ledger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')) as { status?: string; approved_by?: string | null }
+  const ledgerHasApproval = /\|\s*DEC-\d+\s*\|\s*research_approve\s*\|[^\n]*\|\s*approve\s*\|/.test(ledger)
+  const planIsApproved = plan.status === 'approved' && typeof plan.approved_by === 'string'
+  // Consistency: either both say approved, or neither does (the plan is re-approvable).
+  assert.equal(
+    ledgerHasApproval,
+    planIsApproved,
+    `plan and ledger must agree after rerun (ledger=${String(ledgerHasApproval)}, plan=${String(planIsApproved)})`,
+  )
+  if (!ledgerHasApproval) {
+    assert.equal(plan.status, 'draft', 'a reset plan is re-approvable')
+    assert.equal(plan.approved_by, null)
+    assert.equal(research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1', owner: 'operator' } }), 0, 'the operator can re-approve')
+  }
 })

@@ -35,11 +35,14 @@ export const rerun = {
       const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir())
       let next
       try {
-        // H0 provenance is a whole-case fact: the per-iteration ledger is fresh,
-        // but the confirmed frame row travels with the case so `--gate frame`
-        // and `--gate all` keep meaning what they say (BUG-737).
-        for (const line of archivedDecisionLines(runDir, old, 'frame_run')) {
-          appendContained(runDir, 'decisions/DECISIONS.md', `${line}\n`)
+        // Whole-case facts travel with the case: the per-iteration ledger is
+        // fresh, but the confirmed frame row and any confirmed research approval
+        // stay true across iterations, so `--gate frame`, `--gate all`, and the
+        // web-egress ledger check keep meaning what they say (BUG-737/749).
+        for (const type of ['frame_run', 'research_approve'] as const) {
+          for (const line of archivedDecisionLines(runDir, old, type)) {
+            appendContained(runDir, 'decisions/DECISIONS.md', `${line}\n`)
+          }
         }
         next = mutateState(runDir, (draft) => {
           draft.iteration = old + 1
