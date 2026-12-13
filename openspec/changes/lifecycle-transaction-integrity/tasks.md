@@ -74,3 +74,14 @@ Next attempt should add the export to the pinned surface first, put the audit on
 Each of those makes `logs/checks.md` unwritable (or its parent) and asserts on the *old* failure shape: the transition aborts, the phase stays, and the FAIL row is appended by the handler. Writing `checks.md` inside the state transaction changes both the error and whether a row exists, so the contracts those tests pin need to be re-read before the helper can land — not adjusted to fit it.
 
 **Next attempt must:** read those four tests first, decide which behaviour the contract actually wants when the audit sink is unwritable (refuse the transition, or commit without the row and report it), and only then wire the helper. The helper itself is written and its atomicity proof works; the blocker is the four contracts downstream of it.
+
+## Round 48: the terminal predicate, measured
+
+Tried to graduate the terminal/blocked predicate into one owner (`terminalRunProblem` in `state.ts`, used by `decisionRejection` and `writePlan`). Reverted after five iterations, each revealing something the current code depends on:
+
+1. `decisionRejection`'s type is narrower than `RunState`, so the predicate's parameter must be structural (`{ phase?, status? }`), not `Pick<RunState, …>`.
+2. **`block_disposition` must stay exempt**: a blocked run has to accept `block_disposition resume|supersede`, so a blanket terminal predicate breaks the recovery path (`defensive-coverage.spec.ts: "already blocked"`).
+3. Existing surfaces assert the *wording*: `a closed run rejects a new decision` wants `/closed run/`, and `navigation.e2e.ts` derives next-action advice from `decisionRejection`'s sentences.
+4. `state.ts`'s export list is pinned in `module-surface.spec.ts`.
+
+**Conclusion:** this predicate is not a private helper — its sentences are load-bearing for navigation advice and for several e2e contracts. Graduating it needs a wording-preserving refactor (same strings, one owner) plus the `block_disposition` exemption, and the four message assertions read first. Landing it as a "cleanup" is how the recovery path breaks.
