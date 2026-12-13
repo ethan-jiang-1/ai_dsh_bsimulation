@@ -54,7 +54,9 @@ export function CaseCard(props: CaseCardProps): ReactElement {
         onClick={select}
         onKeyDown={handleKeyDown}
       >
-        <p className="bsim-case-question-title" title={row.error}>{errorHint}</p>
+        {/* The raw parser text is data, not the sentence a person reads: it stays
+            in a detail attribute while the tooltip says what to do (BUG-777). */}
+        <p className="bsim-case-question-title" title={errorHint} data-detail={row.error}>{errorHint}</p>
         <div className="bsim-case-head">
           {props.showWorkspace
             ? <span className="bsim-case-ws-pill">{text(workspace.title, text(workspace.workspaceId, ''))}</span>
