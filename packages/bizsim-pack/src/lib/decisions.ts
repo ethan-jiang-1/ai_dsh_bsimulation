@@ -167,7 +167,11 @@ export function reviewRouteProblem({ target, runType, runSchemaVersion, phase, r
     return null
   }
   if (option === 'candidates') {
+    // A same-phase re-entry is the documented idempotent repair: `advance` passes
+    // the *current* phase, so requiring `validated` refused every repair on a
+    // closed run (BUG-765). A real cross-phase close still needs validated.
     if (phase === 'validated' && runType === 'decision_review') return null
+    if (phase === target && runType === 'decision_review') return null
     return 'review_route candidates can close only after a validated decision_review'
   }
   if (option !== 'finalize') return `review_route is ${option ?? 'missing'}, not finalize`

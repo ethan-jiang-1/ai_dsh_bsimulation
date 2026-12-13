@@ -50,3 +50,21 @@ test('every other run closes only on a finalize route', () => {
   assert.match(decide({ route: null }) ?? '', /review_route is missing, not finalize/)
   assert.match(decide({ route: { option: 'stop' } }) ?? '', /not finalize/)
 })
+
+// BUG-765 regression
+test('re-entering the phase the run is already in is an idempotent repair', () => {
+  // `advance` hands `reviewRouteProblem` the *current* phase, so a same-phase
+  // re-entry (target === phase === closed) could never satisfy "candidates close
+  // only after a validated review" and the documented repair was always refused
+  // (BUG-765). A real cross-phase close is still refused.
+  assert.equal(
+    decide({ target: 'closed', phase: 'closed', route: { option: 'candidates' } }),
+    null,
+    'the same-phase repair is allowed',
+  )
+  assert.match(
+    decide({ target: 'closed', phase: 'reviewed', route: { option: 'candidates' } }) ?? '',
+    /can close only after a validated/,
+    'a real cross-phase close stays refused',
+  )
+})
