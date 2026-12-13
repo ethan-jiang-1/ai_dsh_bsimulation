@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: pev-validate-path-attribution
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer6
+review_note: reviewer6 residual should-fix closed after its round-3 review (shutil primitives + xxd); pnpm backlog:prove-red BUG-741 RED then GREEN on the regenerated patch; 24-probe gate matrix green
 ---
 
 # BUG-741: PEV 门禁防 Lead 篡改 VALIDATE.md 校验可被 bash workdir 参数或 cd <lane> 命令绕过
