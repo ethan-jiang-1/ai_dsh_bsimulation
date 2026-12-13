@@ -2,6 +2,7 @@
  * Isomorphic fail-closed registries for simulation methods (`what-if`, ...).
  * Zero `node:*` imports.
  */
+import { MULTI_PERIOD_CASHFLOW_SHARED_METHOD } from './multi-period-cashflow.ts'
 import {
   DEFAULT_SIMULATION_METHOD,
   DEFAULT_SIMULATION_METHOD_VERSION,
@@ -96,7 +97,10 @@ export function createSharedMethodRegistry(
   })
 }
 
-const DEFAULT_SHARED_REGISTRY = createSharedMethodRegistry([WHAT_IF_SHARED_METHOD])
+const DEFAULT_SHARED_REGISTRY = createSharedMethodRegistry([
+  WHAT_IF_SHARED_METHOD,
+  MULTI_PERIOD_CASHFLOW_SHARED_METHOD,
+])
 
 /** Register a simulation method into the shared default registry (fails closed on duplicate). */
 export function registerSharedSimulationMethod(method: SharedSimulationMethod): SharedSimulationMethod {

@@ -1,0 +1,433 @@
+/**
+ * Node-side runtime implementation for Method #2 (`multi-period-cashflow`):
+ * CLI calculation (`scenarios/timeseries.json`), `scenario` gate conservation & parity checks,
+ * bounded Cockpit Studio projection, and `explain` reference descriptions.
+ */
+import path from 'node:path'
+import {
+  CASHFLOW_METRIC_LABELS,
+  CASHFLOW_SCHEMA,
+  collectCashflowBasisRefs,
+  evaluateCashflowModel,
+  MULTI_PERIOD_CASHFLOW_METHOD_ID,
+  MULTI_PERIOD_CASHFLOW_METHOD_VERSION,
+  roundCashflow2,
+  validateCashflowUnitConsistency,
+  type CashflowComputedStrategy,
+  type CashflowPeriodInput,
+  type CashflowPeriodUnit,
+  type CashflowResolvedAnchors,
+  type CashflowStrategyInput,
+  type CashflowTimeseriesInput,
+  type StudioCashflowData,
+  type StudioCashflowStrategy,
+} from '../../shared/methods/multi-period-cashflow.ts'
+import { basisUnits, numericBasisValues } from '../calc.ts'
+import type { GateCheckResult } from '../gates/read-state.ts'
+import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
+import type { RunState } from '../state.ts'
+import { errorMessageOf, isRecord } from '../value.ts'
+import { writeAtomic } from '../write.ts'
+import {
+  checkScenarioMatrix,
+  clipStudioText,
+  createStudioModelProjector,
+} from './studio-helpers.ts'
+import type {
+  MethodCalcMetricOutput,
+  MethodCalcResult,
+  NodeSimulationMethod,
+} from './types.ts'
+
+const CASHFLOW_FILE = 'scenarios/timeseries.json'
+const STUDIO_STRATEGY_CAP = 8
+const EPSILON = 0.01
+
+const EXPLAIN_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  'cf.min_cash.v1': 'Minimum ending cash balance across all horizon periods (currency)',
+  'cf.cash_trough_period.v1': 'First period index achieving minimum ending cash balance (period_unit)',
+  'cf.peak_funding_need.v1': 'max(0, safety_buffer - min_cash): peak external capital needed to avoid falling below buffer (currency)',
+  'cf.payback_period.v1': 'First period where cumulative net cash flow recovers from any dip and turns >= 0, or null if unrecovered (period_unit)',
+  'cf.cumulative_net_cash.v1': 'Sum of per-period net_cash_flow across the forecast horizon (currency)',
+  'cf.ending_cash.v1': 'Cash balance at the final period of the horizon (currency)',
+  'cf.tco_total.v1': 'Total cumulative cost of ownership across cogs + fixed_opex + variable_spend + capex (currency)',
+  'bizsim-timeseries/1': 'scenarios/timeseries.json contract: { schema: "bizsim-timeseries/1", currency, period_unit: "month"|"quarter", horizon_periods: 3..60, opening_cash_basis_ref: "B-*", strategies: [{ id: "base", periods: [...] }] }',
+}
+
+function asOptionalFiniteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+function parsePeriodInputs(rawPeriods: unknown, strategyId: string): CashflowPeriodInput[] {
+  if (!Array.isArray(rawPeriods)) {
+    throw new Error(`strategy ${strategyId}.periods must be an array of period objects { t, revenue, gross_margin|cogs, fixed_opex }`)
+  }
+  return rawPeriods.map((entry, index) => {
+    if (!isRecord(entry)) {
+      throw new Error(`strategy ${strategyId}.periods[${index}] must be an object`)
+    }
+    return {
+      t: typeof entry.t === 'number' ? entry.t : Number.NaN,
+      revenue: typeof entry.revenue === 'number' ? entry.revenue : Number.NaN,
+      ...(entry.gross_margin !== undefined ? { gross_margin: asOptionalFiniteNumber(entry.gross_margin) ?? Number.NaN } : {}),
+      ...(entry.cogs !== undefined ? { cogs: asOptionalFiniteNumber(entry.cogs) ?? Number.NaN } : {}),
+      fixed_opex: typeof entry.fixed_opex === 'number' ? entry.fixed_opex : Number.NaN,
+      ...(entry.variable_spend !== undefined ? { variable_spend: asOptionalFiniteNumber(entry.variable_spend) ?? Number.NaN } : {}),
+      ...(entry.capex !== undefined ? { capex: asOptionalFiniteNumber(entry.capex) ?? Number.NaN } : {}),
+      ...(entry.ar_days !== undefined ? { ar_days: asOptionalFiniteNumber(entry.ar_days) ?? Number.NaN } : {}),
+      ...(entry.ap_days !== undefined ? { ap_days: asOptionalFiniteNumber(entry.ap_days) ?? Number.NaN } : {}),
+    }
+  })
+}
+
+function parseTimeseriesDocument(raw: Record<string, unknown>): CashflowTimeseriesInput {
+  const schema = typeof raw.schema === 'string' ? raw.schema : ''
+  const currency = typeof raw.currency === 'string' ? raw.currency : ''
+  const rawPeriodUnit = raw.period_unit
+  if (rawPeriodUnit !== 'month' && rawPeriodUnit !== 'quarter') {
+    throw new Error(
+      `scenarios/timeseries.json period_unit must be "month" or "quarter" (got ${String(rawPeriodUnit)})`,
+    )
+  }
+  const periodUnit: CashflowPeriodUnit = rawPeriodUnit
+  const horizonPeriods = typeof raw.horizon_periods === 'number' ? raw.horizon_periods : Number.NaN
+  const openingCashBasisRef = typeof raw.opening_cash_basis_ref === 'string' ? raw.opening_cash_basis_ref : ''
+  const safetyBufferBasisRef = typeof raw.safety_buffer_basis_ref === 'string'
+    ? raw.safety_buffer_basis_ref
+    : undefined
+
+  if (!Array.isArray(raw.strategies)) {
+    throw new Error('scenarios/timeseries.json strategies must be an array containing a "base" strategy')
+  }
+  const strategies: CashflowStrategyInput[] = raw.strategies.map((entry, index) => {
+    if (!isRecord(entry)) {
+      throw new Error(`scenarios/timeseries.json strategies[${index}] must be an object`)
+    }
+    const id = typeof entry.id === 'string' ? entry.id : ''
+    const basisRefs = Array.isArray(entry.basis_refs)
+      ? entry.basis_refs.filter((r): r is string => typeof r === 'string')
+      : undefined
+    return {
+      id,
+      ...(typeof entry.label === 'string' ? { label: entry.label } : {}),
+      ...(basisRefs ? { basis_refs: basisRefs } : {}),
+      periods: parsePeriodInputs(entry.periods, id || `[${index}]`),
+    }
+  })
+
+  return {
+    schema: schema as CashflowTimeseriesInput['schema'],
+    currency,
+    period_unit: periodUnit,
+    horizon_periods: horizonPeriods,
+    opening_cash_basis_ref: openingCashBasisRef,
+    ...(safetyBufferBasisRef !== undefined ? { safety_buffer_basis_ref: safetyBufferBasisRef } : {}),
+    ...(asOptionalFiniteNumber(raw.opening_cash) !== undefined ? { opening_cash: asOptionalFiniteNumber(raw.opening_cash) } : {}),
+    ...(asOptionalFiniteNumber(raw.safety_buffer) !== undefined ? { safety_buffer: asOptionalFiniteNumber(raw.safety_buffer) } : {}),
+    strategies,
+  }
+}
+
+function resolveAnchorsFromMaps(
+  input: CashflowTimeseriesInput,
+  basisValues: Readonly<Record<string, number>>,
+  basisUnitMap: Readonly<Record<string, string>>,
+): CashflowResolvedAnchors {
+  const openingRef = input.opening_cash_basis_ref
+  if (!Object.hasOwn(basisValues, openingRef)) {
+    throw new Error(`opening_cash_basis_ref ${openingRef} is missing or non-numeric in basis/basis.json`)
+  }
+  const openingCash = basisValues[openingRef] ?? Number.NaN
+  let safetyBuffer = 0
+  if (input.safety_buffer_basis_ref) {
+    if (!Object.hasOwn(basisValues, input.safety_buffer_basis_ref)) {
+      throw new Error(
+        `safety_buffer_basis_ref ${input.safety_buffer_basis_ref} is missing or non-numeric in basis/basis.json`,
+      )
+    }
+    safetyBuffer = basisValues[input.safety_buffer_basis_ref] ?? 0
+  } else if (input.safety_buffer !== undefined) {
+    safetyBuffer = input.safety_buffer
+  }
+
+  const allRefs = collectCashflowBasisRefs(input)
+  for (const ref of allRefs) {
+    if (!Object.hasOwn(basisValues, ref)) {
+      throw new Error(`referenced basis_ref ${ref} is missing or non-numeric in basis/basis.json`)
+    }
+  }
+  const unitErrors = validateCashflowUnitConsistency(input.currency, input.period_unit, basisUnitMap, allRefs)
+  if (unitErrors.length > 0) {
+    throw new Error(unitErrors.join('; '))
+  }
+  return { opening_cash: openingCash, safety_buffer: safetyBuffer }
+}
+
+function loadBasisMaps(runDir: string): {
+  readonly values: Record<string, number>
+  readonly units: Record<string, string>
+} {
+  const basisRes = readJsonObject(runDir, 'basis/basis.json')
+  if (!basisRes.ok) {
+    throw new Error(
+      basisRes.status === 'absent'
+        ? 'basis/basis.json is missing; this run has not reached the basis phase'
+        : describeArtifactProblem('basis/basis.json', basisRes),
+    )
+  }
+  return {
+    values: Object.fromEntries(numericBasisValues(basisRes.value.items)),
+    units: Object.fromEntries(basisUnits(basisRes.value.items)),
+  }
+}
+
+function buildCalcOutputs(
+  strategies: readonly CashflowComputedStrategy[],
+  currency: string,
+  periodUnit: CashflowPeriodUnit,
+): MethodCalcMetricOutput[] {
+  const outputs: MethodCalcMetricOutput[] = []
+  for (const strategy of strategies) {
+    const { summary } = strategy
+    outputs.push(
+      { metric_id: `${strategy.id}.min_cash`, formula_ref: 'cf.min_cash.v1', value: summary.min_cash, unit: currency },
+      { metric_id: `${strategy.id}.cash_trough_period`, formula_ref: 'cf.cash_trough_period.v1', value: summary.cash_trough_period, unit: periodUnit },
+      { metric_id: `${strategy.id}.peak_funding_need`, formula_ref: 'cf.peak_funding_need.v1', value: summary.peak_funding_need, unit: currency },
+    )
+    if (summary.payback_period !== null) {
+      outputs.push({
+        metric_id: `${strategy.id}.payback_period`,
+        formula_ref: 'cf.payback_period.v1',
+        value: summary.payback_period,
+        unit: periodUnit,
+      })
+    }
+    outputs.push(
+      { metric_id: `${strategy.id}.cumulative_net_cash`, formula_ref: 'cf.cumulative_net_cash.v1', value: summary.cumulative_net_cash, unit: currency },
+      { metric_id: `${strategy.id}.ending_cash`, formula_ref: 'cf.ending_cash.v1', value: summary.ending_cash, unit: currency },
+      { metric_id: `${strategy.id}.tco_total`, formula_ref: 'cf.tco_total.v1', value: summary.tco_total, unit: currency },
+    )
+  }
+  return outputs
+}
+
+/** Execute `multi-period-cashflow` deterministic calculations against `scenarios/timeseries.json`. */
+export function runCashflowCalc(
+  runDir: string,
+  { write = true }: { readonly write?: boolean | undefined } = {},
+): MethodCalcResult {
+  const tsRes = readJsonObject(runDir, CASHFLOW_FILE)
+  if (!tsRes.ok) {
+    throw new Error(
+      tsRes.status === 'absent'
+        ? `${CASHFLOW_FILE} is missing; author a "${CASHFLOW_SCHEMA}" document for multi-period-cashflow runs`
+        : describeArtifactProblem(CASHFLOW_FILE, tsRes),
+    )
+  }
+  const input = parseTimeseriesDocument(tsRes.value)
+  const { values, units } = loadBasisMaps(runDir)
+  const anchors = resolveAnchorsFromMaps(input, values, units)
+  const evaluated = evaluateCashflowModel(input, anchors)
+
+  if (write) {
+    const rawStrategies = Array.isArray(tsRes.value.strategies) ? tsRes.value.strategies : []
+    const byId = new Map(evaluated.strategies.map(s => [s.id, s]))
+    tsRes.value.opening_cash = evaluated.opening_cash
+    tsRes.value.safety_buffer = evaluated.safety_buffer
+    for (const rawStrategy of rawStrategies) {
+      if (!isRecord(rawStrategy) || typeof rawStrategy.id !== 'string') continue
+      const match = byId.get(rawStrategy.id.trim().toLowerCase())
+      if (!match) continue
+      rawStrategy.computed = {
+        series: match.series,
+        summary: match.summary,
+      }
+    }
+    writeAtomic(runDir, CASHFLOW_FILE, `${JSON.stringify(tsRes.value, null, 2)}\n`)
+  }
+
+  return {
+    method: MULTI_PERIOD_CASHFLOW_METHOD_ID,
+    outputs: buildCalcOutputs(evaluated.strategies, evaluated.currency, evaluated.period_unit),
+    modelPath: CASHFLOW_FILE,
+  }
+}
+
+function closeEnough(actual: unknown, expected: number): boolean {
+  return typeof actual === 'number' && Number.isFinite(actual) && Math.abs(actual - expected) <= EPSILON
+}
+
+function verifyStoredStrategy(
+  rawStrategy: Record<string, unknown>,
+  expected: CashflowComputedStrategy,
+  openingCash: number,
+  errors: string[],
+): void {
+  const computed = rawStrategy.computed
+  if (!isRecord(computed) || !Array.isArray(computed.series) || !isRecord(computed.summary)) {
+    errors.push(`strategy ${expected.id} is missing computed.{series, summary}; run bsim calc`)
+    return
+  }
+  if (computed.series.length !== expected.series.length) {
+    errors.push(`strategy ${expected.id} computed.series length ${computed.series.length} != ${expected.series.length}`)
+    return
+  }
+
+  let prevEndingCash = openingCash
+  const rawSeries: readonly unknown[] = computed.series
+  for (let i = 0; i < expected.series.length; i += 1) {
+    const exp = expected.series[i]
+    const rawRow: unknown = rawSeries[i]
+    if (!exp || !isRecord(rawRow)) {
+      errors.push(`strategy ${expected.id} computed.series[${i}] must be an object`)
+      return
+    }
+    const storedNet = rawRow.net_cash_flow
+    const storedEnd = rawRow.ending_cash
+    if (typeof storedNet === 'number' && typeof storedEnd === 'number') {
+      const conserved = roundCashflow2(prevEndingCash + storedNet)
+      if (Math.abs(storedEnd - conserved) > EPSILON) {
+        errors.push(`strategy ${expected.id} period ${exp.t} ending_cash ${storedEnd} breaks cash conservation (${prevEndingCash} + ${storedNet} = ${conserved})`)
+      }
+    }
+    for (const key of ['gross_profit', 'ebitda', 'working_capital_delta', 'net_cash_flow', 'ending_cash'] as const) {
+      if (!closeEnough(rawRow[key], exp[key])) {
+        errors.push(`strategy ${expected.id} period ${exp.t} ${key} ${String(rawRow[key])} != computed ${exp[key]}`)
+      }
+    }
+    prevEndingCash = typeof storedEnd === 'number' ? storedEnd : exp.ending_cash
+  }
+
+  const summary = computed.summary
+  for (const key of ['min_cash', 'cash_trough_period', 'peak_funding_need', 'cumulative_net_cash', 'ending_cash', 'tco_total'] as const) {
+    if (!closeEnough(summary[key], expected.summary[key])) {
+      errors.push(`strategy ${expected.id} summary.${key} ${String(summary[key])} != computed ${expected.summary[key]}`)
+    }
+  }
+  if (summary.payback_period !== expected.summary.payback_period) {
+    errors.push(`strategy ${expected.id} summary.payback_period ${String(summary.payback_period)} != computed ${String(expected.summary.payback_period)}`)
+  }
+}
+
+/** Validate `scenarios/SCENARIOS.md` and `scenarios/timeseries.json` for `multi-period-cashflow`. */
+export function checkCashflowScenario(runDir: string, _state: RunState | null): GateCheckResult {
+  const files = caseFiles(runDir)
+  const errors: string[] = []
+  const mdPath = path.join(runDir, 'scenarios/SCENARIOS.md')
+  let matrixNames = new Set<string>()
+  if (!files.exists(mdPath)) {
+    errors.push('missing scenarios/SCENARIOS.md')
+  } else {
+    matrixNames = checkScenarioMatrix(files.read(mdPath), errors)
+  }
+
+  const tsRes = readJsonObject(runDir, CASHFLOW_FILE)
+  if (!tsRes.ok) {
+    errors.push(
+      tsRes.status === 'absent'
+        ? `missing ${CASHFLOW_FILE}`
+        : describeArtifactProblem(CASHFLOW_FILE, tsRes),
+    )
+    return { ok: false, errors }
+  }
+
+  try {
+    const input = parseTimeseriesDocument(tsRes.value)
+    const { values, units } = loadBasisMaps(runDir)
+    const anchors = resolveAnchorsFromMaps(input, values, units)
+    const evaluated = evaluateCashflowModel(input, anchors)
+
+    if (input.opening_cash !== undefined && Math.abs(input.opening_cash - evaluated.opening_cash) > EPSILON) {
+      errors.push(`timeseries.json opening_cash ${input.opening_cash} != Basis ${input.opening_cash_basis_ref} (${evaluated.opening_cash})`)
+    }
+    if (
+      input.safety_buffer_basis_ref
+      && input.safety_buffer !== undefined
+      && Math.abs(input.safety_buffer - evaluated.safety_buffer) > EPSILON
+    ) {
+      errors.push(`timeseries.json safety_buffer ${input.safety_buffer} != Basis ${input.safety_buffer_basis_ref} (${evaluated.safety_buffer})`)
+    }
+
+    const rawStrategies = Array.isArray(tsRes.value.strategies) ? tsRes.value.strategies : []
+    const rawById = new Map<string, Record<string, unknown>>()
+    for (const rawStrategy of rawStrategies) {
+      if (isRecord(rawStrategy) && typeof rawStrategy.id === 'string') {
+        rawById.set(rawStrategy.id.trim().toLowerCase(), rawStrategy)
+      }
+    }
+    for (const strategy of evaluated.strategies) {
+      if (files.exists(mdPath) && !matrixNames.has(strategy.id)) {
+        errors.push(`Scenario Matrix is missing strategy row for "${strategy.id}"`)
+      }
+      const rawStrategy = rawById.get(strategy.id)
+      if (rawStrategy) verifyStoredStrategy(rawStrategy, strategy, evaluated.opening_cash, errors)
+    }
+  } catch (error) {
+    errors.push(`${CASHFLOW_FILE}: ${errorMessageOf(error)}`)
+  }
+  return { ok: errors.length === 0, errors }
+}
+
+/** Project bounded read-only `StudioCashflowData` into `MethodStudioModel.extra.cashflow`. */
+export const buildCashflowStudioModel: NodeSimulationMethod['buildStudioModel'] = createStudioModelProjector(
+  MULTI_PERIOD_CASHFLOW_METHOD_ID,
+  CASHFLOW_FILE,
+  ({ doc, numericBasis, unitMap, normalize }) => {
+    const input = parseTimeseriesDocument(doc)
+    const anchors = resolveAnchorsFromMaps(input, numericBasis, unitMap)
+    const evaluated = evaluateCashflowModel(input, anchors)
+    const inputPeriodsById = new Map(input.strategies.map(s => [s.id.trim().toLowerCase(), s.periods]))
+    const referencedNumeric: Record<string, number> = {}
+    for (const ref of collectCashflowBasisRefs(input)) {
+      const val = numericBasis[ref]
+      if (val !== undefined) referencedNumeric[ref] = val
+    }
+    const strategies: StudioCashflowStrategy[] = evaluated.strategies
+      .slice(0, STUDIO_STRATEGY_CAP)
+      .map(strategy => ({
+        id: strategy.id,
+        label: clipStudioText(normalize(strategy.label), 64) || strategy.id,
+        basis_refs: strategy.basis_refs,
+        periods: inputPeriodsById.get(strategy.id) ?? [],
+        series: strategy.series,
+        summary: strategy.summary,
+      }))
+
+    const cashflow: StudioCashflowData = {
+      schema: CASHFLOW_SCHEMA,
+      currency: evaluated.currency,
+      period_unit: evaluated.period_unit,
+      horizon_periods: evaluated.horizon_periods,
+      opening_cash: evaluated.opening_cash,
+      opening_cash_basis_ref: input.opening_cash_basis_ref,
+      safety_buffer: evaluated.safety_buffer,
+      ...(input.safety_buffer_basis_ref ? { safety_buffer_basis_ref: input.safety_buffer_basis_ref } : {}),
+      strategies,
+    }
+    return {
+      method: MULTI_PERIOD_CASHFLOW_METHOD_ID,
+      derived: [],
+      numericBasis: referencedNumeric,
+      extra: { cashflow },
+    }
+  },
+)
+
+/** Explain one `cf.*.v1` formula identifier or `bizsim-timeseries/1` artifact contract, or `null`. */
+export function explainCashflowRef(ref: string): string | null {
+  const detail = EXPLAIN_DESCRIPTIONS[ref]
+  if (!detail) return null
+  const label = CASHFLOW_METRIC_LABELS[ref]
+  return label ? `${label}: ${ref} — ${detail}` : `${ref}: ${detail}`
+}
+
+/** Registered Node-side implementation for `multi-period-cashflow` v1. */
+export const MULTI_PERIOD_CASHFLOW_NODE_METHOD: NodeSimulationMethod = {
+  id: MULTI_PERIOD_CASHFLOW_METHOD_ID,
+  version: MULTI_PERIOD_CASHFLOW_METHOD_VERSION,
+  requiredScenarioFiles: ['scenarios/SCENARIOS.md', CASHFLOW_FILE],
+  runCalc: runCashflowCalc,
+  checkScenario: checkCashflowScenario,
+  buildStudioModel: buildCashflowStudioModel,
+  explain: explainCashflowRef,
+}

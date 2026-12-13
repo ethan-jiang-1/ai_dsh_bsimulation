@@ -85,7 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-13-extensible-bizsim-framework-and-agent-legibility/](2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md) | 如何将本仓隐性定制知识充分显性化，并基于 DSH 原生插件与编排原语，把治理内核与具体商业模拟方法解耦，以低摩擦支持 What-If 之外的多范式 BP 商业模拟与 Fresh Agent 后续定制？ | [Wave 1（已结）](../_archive/issues/2026-12-13-customization-legibility-and-formula-single-source.md) · [Wave 2（已结）](../_archive/issues/2026-12-13-simulation-method-registry-and-host-service.md) · [Wave 3](../issues/2026-12-13-multi-period-cashflow-simulation-method.md) · [Wave 4](../issues/2026-12-13-dsh-typed-tools-for-simulation-loop.md) | 2 份（架构方案 + 源码验真与 4 张 Issue 蓝图） |
+| [2026-12-13-extensible-bizsim-framework-and-agent-legibility/](2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md) | 如何将本仓隐性定制知识充分显性化，并基于 DSH 原生插件与编排原语，把治理内核与具体商业模拟方法解耦，以低摩擦支持 What-If 之外的多范式 BP 商业模拟与 Fresh Agent 后续定制？ | [Wave 1（已结）](../_archive/issues/2026-12-13-customization-legibility-and-formula-single-source.md) · [Wave 2（已结）](../_archive/issues/2026-12-13-simulation-method-registry-and-host-service.md) · [Wave 3（已结）](../_archive/issues/2026-12-13-multi-period-cashflow-simulation-method.md) · [Wave 4](../issues/2026-12-13-dsh-typed-tools-for-simulation-loop.md) | 2 份（架构方案 + 源码验真与 4 张 Issue 蓝图） |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

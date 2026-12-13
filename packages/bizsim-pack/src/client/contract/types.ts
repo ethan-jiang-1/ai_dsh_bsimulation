@@ -1,4 +1,4 @@
-import type { CSSProperties, ComponentType, ReactNode, RefObject } from 'react'
+import type { CSSProperties, ComponentType, ReactElement, ReactNode, RefObject } from 'react'
 import type {
   AskOptionItem,
   AskSpec,
@@ -17,6 +17,10 @@ import type {
   SensitivityRow,
   ValidationCondition,
 } from '../../shared/contracts.ts'
+
+import type { StudioCashflowData, StudioCashflowStrategy } from '../../shared/methods/multi-period-cashflow.ts'
+
+export type { StudioCashflowData, StudioCashflowStrategy }
 
 export type Translator = (key: string, fallback?: string) => string
 
@@ -334,11 +338,34 @@ export interface StudioData {
   model?: {
     derived?: readonly StudioDerivedEntry[] | undefined
     numericBasis?: Readonly<Record<string, number>> | undefined
+    cashflow?: StudioCashflowData | undefined
   } | undefined
   verdicts?: readonly StudioVerdictRow[] | undefined
   scenarios?: readonly StudioScenarioRow[] | undefined
   criteria?: readonly { id?: string | undefined; label?: string | undefined }[] | undefined
   errors?: readonly string[] | undefined
+}
+
+/** Shared props passed to every registered Cockpit Studio simulation lab component. */
+export interface StudioLabProps {
+  t: Translator
+  studio?: StudioData | null | undefined
+  basisMap?: Readonly<Record<string, StudioBasisItem>> | undefined
+  sourceMap?: Readonly<Record<string, StudioSourceItem>> | undefined
+  sessionId?: string | null | undefined
+  runPath?: string | null | undefined
+  openDocument?: OpenDocumentFn | undefined
+  inputActions?: InputActions | null | undefined
+  openView?: ((view: string, arg: string) => void) | undefined
+}
+
+/** Component signature for one method-specific Studio lab view. */
+export type StudioLabComponent = (props: StudioLabProps) => ReactElement | null
+
+/** Registry entry associating a Studio lab component with its applicability check. */
+export interface StudioLabEntry {
+  readonly component: StudioLabComponent
+  readonly hasData: (studio?: StudioData | null) => boolean
 }
 
 export interface CaseRunRow {

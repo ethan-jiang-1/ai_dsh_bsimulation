@@ -2,6 +2,7 @@ import path from 'node:path'
 import { panelVerdictClass } from '../lib/gates/panel.ts'
 import { getNodeSimulationMethod } from '../lib/methods/registry.ts'
 import { clipStudioText as clip, readSectionTableSafe } from '../lib/methods/studio-helpers.ts'
+import type { StudioCashflowData } from '../shared/methods/multi-period-cashflow.ts'
 import type { StudioDerivedMetric } from '../lib/methods/types.ts'
 import { columnIndex } from '../lib/md.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
@@ -11,7 +12,7 @@ import { asText, errorMessageOf, isRecord } from '../lib/value.ts'
 import { basisCounts, type BasisStatusCounts } from './basis-counts.ts'
 import { pushUniqueError } from './projection.ts'
 
-export type { StudioDerivedMetric }
+export type { StudioCashflowData, StudioDerivedMetric }
 
 const CAPS = {
   basis: 60,
@@ -97,6 +98,7 @@ export interface StudioDetail {
   readonly model: {
     readonly derived: StudioDerivedMetric[]
     readonly numericBasis: Record<string, number>
+    readonly cashflow?: StudioCashflowData | undefined
   }
   readonly scenarios: StudioScenarioRow[]
   readonly verdicts: StudioVerdictItem[]
@@ -329,6 +331,12 @@ function readCriteria(runDir: string, errors: string[]): StudioCriterionItem[] {
   return out
 }
 
+function isStudioCashflowData(value: unknown): value is StudioCashflowData {
+  return isRecord(value)
+    && value.schema === 'bizsim-timeseries/1'
+    && Array.isArray(value.strategies)
+}
+
 /**
  * Read-only bounded studio projection (`bizsim-studio/1`); never writes state.
  */
@@ -352,6 +360,8 @@ export function buildStudioDetail(runDir: string, state: RunState | null = null)
     errors,
     { normalizeText: stripInlineMarkdown },
   )
+  const cashflowExtra = modelResult.extra?.cashflow
+  const cashflow = isStudioCashflowData(cashflowExtra) ? cashflowExtra : undefined
   const scenarios = readScenarios(runDir, errors)
   const verdicts = readVerdicts(runDir, errors)
   const criteria = readCriteria(runDir, errors)
@@ -363,6 +373,7 @@ export function buildStudioDetail(runDir: string, state: RunState | null = null)
     model: {
       derived: modelResult.derived,
       numericBasis: modelResult.numericBasis,
+      ...(cashflow ? { cashflow } : {}),
     },
     scenarios,
     verdicts,

@@ -223,9 +223,9 @@ test('all five presets enforce worker tool isolation, one-way messaging, and val
   )
 })
 
-test('all eleven skills and shipped scaffold manuals align with registered CLI commands, gates, and stay self-contained', () => {
+test('all twelve skills and shipped scaffold manuals align with registered CLI commands, gates, and stay self-contained', () => {
   const skills = walkMarkdown(PRESETS_DIR).filter(file => path.basename(file) === 'SKILL.md')
-  assert.equal(skills.length, 11, `expected 11 shipped skills across 5 presets, found ${skills.length}`)
+  assert.equal(skills.length, 12, `expected 12 shipped skills across 5 presets, found ${skills.length}`)
 
   for (const file of skills) {
     const rel = path.relative(ROOT, file)

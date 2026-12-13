@@ -37,8 +37,8 @@ Do not add a module for a helper that one file uses twice.
 
 | Dir | Role |
 |---|---|
-| `shared/` | `contracts.ts` (enums, error codes, DTOs), `what-if.ts` (isomorphic calculator formulas & unit validators), `shared/methods/` (`types.ts`, `what-if.ts`, `registry.ts`: isomorphic simulation method metadata & declaration validators); zero `node:*` imports |
-| `lib/methods/` | `types.ts`, `studio-helpers.ts`, `what-if.ts`, `registry.ts` (Node-side simulation method execution, `scenario`/`structure` gate dispatch, Studio model projection, and `explain` registry) |
+| `shared/` | `contracts.ts` (enums, error codes, DTOs), `what-if.ts` (isomorphic calculator formulas & unit validators), `shared/methods/` (`types.ts`, `what-if.ts`, `multi-period-cashflow.ts`, `registry.ts`: isomorphic simulation method engines, metadata & declaration validators); zero `node:*` imports |
+| `lib/methods/` | `types.ts`, `studio-helpers.ts`, `what-if.ts`, `multi-period-cashflow.ts`, `registry.ts` (Node-side simulation method execution, `scenario`/`structure` gate dispatch, Studio model projection, and `explain` registry) |
 | `cockpit/` | `projection.ts` (read model), `routes.ts` (nine routes: four read-only + four write + settings), `cases.ts`, `process.ts`, `studio.ts`, `basis-counts.ts` |
 | `hitl/` | `answers.ts` (run-scoped H0 answers), `egress.ts` (restricted/secret source guard) |
 | `host/` | `bizsim-service.ts` (`ctx.provide('bizsim', service)` zero-dependency host service facade), `receipts.ts` (host half writes `logs/present.jsonl`), `session-link.ts` (auto-links a `session/created` event through the bsim writer), `workspace.ts` (resolves and binds the session's run bundle), `default-workspace.ts` (fresh-home `default-bsim-workspace` bootstrap and idempotent registration via `workspaceRegistry`), `credentials.ts` (boot-time credential inheritance from the user's default home; missing-only, never boot-blocking), `trace-log.ts` (DSH-native `ctx.logger('bizsim:...')` trace emitter, redacted rotating `ctx.logger.exporter()` sink to `$DSH_HOME/logs/bizsim-host.jsonl`, and read-only finalized tool-result runtime smell observer) |

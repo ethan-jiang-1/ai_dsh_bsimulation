@@ -58,6 +58,10 @@
           "description": "Use when a new BP arrives and the Lead must run H0 — write the frame, choose run type, confirm scope, and surface the top gaps before any simulation."
         },
         {
+          "name": "multi-period-cashflow",
+          "description": "Use when a case uses multi-period-cashflow to model 3-60 period cashflows, troughs, payback, and strategy TCO in scenarios/timeseries.json."
+        },
+        {
           "name": "simulate",
           "description": "Use when the Basis is ready and the Lead must assemble the fixed worker roster, run domain analysis, red team, panel, and PEV-A, then synthesize the assessment."
         },
@@ -106,9 +110,9 @@
       },
       "lead": {
         "patchBytes": 5717,
-        "skillCatalogBytes": 1103,
-        "skillBodyBytes": 25410,
-        "skills": 7
+        "skillCatalogBytes": 1263,
+        "skillBodyBytes": 27600,
+        "skills": 8
       },
       "panelist": {
         "patchBytes": 2299,
@@ -125,9 +129,9 @@
     },
     "totals": {
       "patchBytes": 16071,
-      "skillCatalogBytes": 1693,
-      "skillBodyBytes": 29676,
-      "skills": 11
+      "skillCatalogBytes": 1853,
+      "skillBodyBytes": 31866,
+      "skills": 12
     }
   },
   "composition": {

@@ -42,11 +42,15 @@ import { freshRun, writeAssessment, writeBasis, writeScenarios } from '../../hel
 test('shared and node simulation method registries register what-if, reject duplicate and unknown methods, and preserve v7-v11 read-only compatibility', () => {
   // 1. Live default registries expose what-if v1 across shared and Node layers.
   assert.equal(hasSimulationMethod('what-if'), true)
+  assert.equal(hasSimulationMethod('multi-period-cashflow'), true)
   assert.equal(hasNodeSimulationMethod('what-if'), true)
+  assert.equal(hasNodeSimulationMethod('multi-period-cashflow'), true)
   assert.equal(getSharedSimulationMethod('what-if').version, 1)
+  assert.equal(getSharedSimulationMethod('multi-period-cashflow').version, 1)
   assert.equal(getNodeSimulationMethod('what-if').version, 1)
-  assert.ok(listSharedSimulationMethods().some(m => m.id === 'what-if'))
-  assert.ok(listNodeSimulationMethods().some(m => m.id === 'what-if'))
+  assert.equal(getNodeSimulationMethod('multi-period-cashflow').version, 1)
+  assert.deepEqual(listSharedSimulationMethods().map(m => m.id), ['multi-period-cashflow', 'what-if'])
+  assert.deepEqual(listNodeSimulationMethods().map(m => m.id), ['multi-period-cashflow', 'what-if'])
   assert.equal(assertSimulationMethodId('what-if'), 'what-if')
 
   // 2. Fail-closed registry invariants on isolated registries.

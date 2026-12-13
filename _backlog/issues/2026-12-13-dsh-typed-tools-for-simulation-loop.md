@@ -17,7 +17,7 @@ type: Feature
 
 ### 期望结果
 
-在 [Wave 2（已结）](../_archive/issues/2026-12-13-simulation-method-registry-and-host-service.md) `ctx.bizsim` 服务与 [Wave 3](2026-12-13-multi-period-cashflow-simulation-method.md) 多方法验证完成后，在宿主插件为 Lead 模拟内循环暴露最小、Thin Adapter 形态的 3 个 DSH Typed Tools：
+在 [Wave 2（已结）](../_archive/issues/2026-12-13-simulation-method-registry-and-host-service.md) `ctx.bizsim` 服务与 [Wave 3（已结）](../_archive/issues/2026-12-13-multi-period-cashflow-simulation-method.md) 多方法验证完成后，在宿主插件为 Lead 模拟内循环暴露最小、Thin Adapter 形态的 3 个 DSH Typed Tools：
 1. **`bizsim_calc`、`bizsim_state`、`bizsim_check` 三个结构化工具**：通过零依赖 `ctx.tools.register(rawDef, { when })` 注册，100% 委托给 `ctx.bizsim`（保证与 `bsim` CLI 同构单源逻辑、零商业逻辑分叉），结构化 JSON Schema 同时兼容 `what-if` 与 `multi-period-cashflow` 两种方法。
 2. **条件挂载 + 单调防御纵深隔离（严格守卫 `R-014`）**：
    - 可见性 predicate `when`：仅当会话归属预设为 `lead` 且当前工作区存在活跃 BizSim 案例时才暴露上述 3 个工具（普通问答或其它工作区零污染）；

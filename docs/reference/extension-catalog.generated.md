@@ -10,7 +10,7 @@
 |---|---|---|
 | `analyst` | 2799 | `domain-analysis` |
 | `critic` | 2820 | `red-team` |
-| `lead` | 5718 | `basis`, `candidate`, `deliver`, `intake`, `simulate`, `start`, `synthesize` |
+| `lead` | 5718 | `basis`, `candidate`, `deliver`, `intake`, `multi-period-cashflow`, `simulate`, `start`, `synthesize` |
 | `panelist` | 2300 | `panel-review` |
 | `validator` | 2439 | `pev-validate` |
 
@@ -28,6 +28,7 @@
 
 | Method ID | Version | Status | Shared engine | Host / CLI engine | Formulas |
 |---|---|---|---|---|---|
+| `multi-period-cashflow` | v1 | active | `packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts` | `packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts` | `cf.min_cash.v1`, `cf.cash_trough_period.v1`, `cf.peak_funding_need.v1`, `cf.payback_period.v1`, `cf.cumulative_net_cash.v1`, `cf.ending_cash.v1`, `cf.tco_total.v1` |
 | `what-if` | v1 | active (default) | `packages/bizsim-pack/src/shared/methods/what-if.ts` | `packages/bizsim-pack/src/lib/methods/what-if.ts` | `calc.cac.v1`, `calc.human_efficiency.v1`, `calc.ltv.v1`, `calc.revenue.v1`, `calc.runway.v1` |
 
 ## Product Run Gates (`bsim check`)

@@ -26,10 +26,10 @@ import {
 } from '../contract/types.ts'
 import { deriveCaseViewModel } from '../contract/view-model.ts'
 import { BasisRefChip, EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado } from './charts.tsx'
-import { STUDIO_LABS, WhatIfLab, resolveStudioLab } from './studio-labs.tsx'
+import { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab } from './studio-labs.tsx'
 import studioStyles from './decision-studio.module.css'
 
-export { STUDIO_LABS, WhatIfLab, resolveStudioLab }
+export { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab }
 
 function indexById<T extends { id?: string | undefined }>(items?: readonly T[]): Record<string, T> {
   const map: Record<string, T> = {}

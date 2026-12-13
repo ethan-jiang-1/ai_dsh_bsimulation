@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { MULTI_PERIOD_CASHFLOW_METHOD_ID } from '../../shared/methods/multi-period-cashflow.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { DshButton } from '../contract/dsh-primitives.tsx'
 import { Tag } from '../contract/primitives.tsx'
 import { tr } from '../contract/style.ts'
 import type {
-  InputActions,
-  OpenDocumentFn,
-  StudioBasisItem,
   StudioData,
-  StudioSourceItem,
-  Translator,
+  StudioLabComponent,
+  StudioLabEntry,
+  StudioLabProps,
 } from '../contract/types.ts'
 import {
   buildWhatIfDraft,
@@ -17,30 +16,12 @@ import {
   extractWhatIfDrivers,
   formatWhatIfMetricLabel,
 } from '../contract/what-if-calc.ts'
+import { CashflowLab, hasCashflowLabData } from './cashflow-lab.tsx'
 import { BasisRefChip } from './charts.tsx'
 import studioStyles from './decision-studio.module.css'
 
-/** Shared props passed to every registered Cockpit Studio simulation lab component. */
-export interface StudioLabProps {
-  t: Translator
-  studio?: StudioData | null | undefined
-  basisMap?: Readonly<Record<string, StudioBasisItem>> | undefined
-  sourceMap?: Readonly<Record<string, StudioSourceItem>> | undefined
-  sessionId?: string | null | undefined
-  runPath?: string | null | undefined
-  openDocument?: OpenDocumentFn | undefined
-  inputActions?: InputActions | null | undefined
-  openView?: ((view: string, arg: string) => void) | undefined
-}
-
-/** Component signature for one method-specific Studio lab view. */
-export type StudioLabComponent = (props: StudioLabProps) => ReactElement | null
-
-/** Registry entry associating a Studio lab component with its applicability check. */
-export interface StudioLabEntry {
-  readonly component: StudioLabComponent
-  readonly hasData: (studio?: StudioData | null) => boolean
-}
+export { CashflowLab }
+export type { StudioLabComponent, StudioLabEntry, StudioLabProps }
 
 /** Read-only interactive What-If sensitivity lab rendered inside Decision Studio. */
 export function WhatIfLab(props: StudioLabProps): ReactElement | null {
@@ -154,6 +135,10 @@ export const STUDIO_LABS: Readonly<Record<string, StudioLabEntry>> = {
   [DEFAULT_SIMULATION_METHOD]: {
     component: WhatIfLab,
     hasData: (studio?: StudioData | null): boolean => extractWhatIfDrivers(studio).length > 0,
+  },
+  [MULTI_PERIOD_CASHFLOW_METHOD_ID]: {
+    component: CashflowLab,
+    hasData: hasCashflowLabData,
   },
 }
 

@@ -13,7 +13,7 @@ import {
 } from '../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/contract/what-if-calc.ts'
-import { STUDIO_LABS, WhatIfLab, decisionDocument, resolveStudioLab } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
+import { CashflowLab, STUDIO_LABS, WhatIfLab, decisionDocument, resolveStudioLab } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
 import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 import { BasisRefChip } from '../../packages/bizsim-pack/src/client/decision/charts.tsx'
 import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx'
@@ -911,4 +911,198 @@ test('STUDIO_LABS dispatches WhatIfLab for what-if and legacy omitted methods an
   const detail = buildStudioDetail(runDir)
   assert.equal(detail.method, 'what-if')
   assert.equal(STUDIO_LABS['what-if']?.hasData(toClientStudio(detail)), true)
+  assert.strictEqual(STUDIO_LABS['multi-period-cashflow']?.component, CashflowLab)
+})
+
+function assertLabelledRangesAndNamedButtons(html: string, label: string): void {
+  assert.doesNotMatch(html, /<label\b[^>]*>(?:(?!<\/label>)[\s\S])*?<button\b/i, `${label}: button nested inside <label>`)
+  assert.doesNotMatch(html, /<button\b[^>]*>(?:(?!<\/button>)[\s\S])*?<(?:button|a\s+href|input)\b/i, `${label}: nested interactive control inside <button>`)
+  for (const match of html.matchAll(/<input\b([^>]*)>/gi)) {
+    const attrs = match[1] ?? ''
+    if (/type\s*=\s*["']hidden["']/i.test(attrs)) continue
+    const idMatch = /\bid\s*=\s*["']([^"']+)["']/i.exec(attrs)
+    const hasForLabel = idMatch?.[1] ? new RegExp(`<label\\b[^>]*\\bfor\\s*=\\s*["']${idMatch[1]}["']`, 'i').test(html) : false
+    const hasAriaLabel = /\baria-label(?:ledby)?\s*=\s*["'][^"']+["']/i.test(attrs)
+    assert.ok(hasForLabel || hasAriaLabel, `${label}: input missing accessible label: ${match[0]}`)
+  }
+}
+
+test('STUDIO_LABS dispatches CashflowLab for multi-period-cashflow with bilingual accessible curves and read-only lever recalculation', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
+
+  const basePeriods = [1, 2, 3, 4].map(t => ({
+    t,
+    revenue: 100000 + t * 50000,
+    gross_margin: 0.6,
+    fixed_opex: 80000,
+    capex: t === 1 ? 250000 : 0,
+  }))
+  const pilotPeriods = [1, 2, 3, 4].map(t => ({
+    t,
+    revenue: 90000 + t * 40000,
+    gross_margin: 0.62,
+    fixed_opex: 55000,
+    capex: t === 1 ? 100000 : 0,
+  }))
+  const evaluated = evaluateCashflowModel({
+    schema: 'bizsim-timeseries/1',
+    currency: 'EUR',
+    period_unit: 'quarter',
+    horizon_periods: 4,
+    opening_cash_basis_ref: 'B-001',
+    safety_buffer_basis_ref: 'B-002',
+    strategies: [
+      { id: 'base', label: 'Full Rollout', basis_refs: ['B-001', 'B-002'], periods: basePeriods },
+      { id: 'pilot', label: 'City Pilot', basis_refs: ['B-001', 'B-002'], periods: pilotPeriods },
+    ],
+  }, { opening_cash: 400000, safety_buffer: 120000 })
+
+  const studio: StudioData = {
+    method: 'multi-period-cashflow',
+    basis: {
+      counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 },
+      items: [
+        { id: 'B-001', label: 'Opening Cash', value: '400000', unit: 'EUR', status: 'usable' },
+        { id: 'B-002', label: 'Safety Buffer', value: '120000', unit: 'EUR', status: 'usable' },
+      ],
+    },
+    sources: [{ id: 'SRC-1', locator: 'input/BP.md' }],
+    model: {
+      derived: [],
+      numericBasis: { 'B-001': 400000, 'B-002': 120000 },
+      cashflow: {
+        schema: 'bizsim-timeseries/1',
+        currency: 'EUR',
+        period_unit: 'quarter',
+        horizon_periods: 4,
+        opening_cash: 400000,
+        opening_cash_basis_ref: 'B-001',
+        safety_buffer: 120000,
+        safety_buffer_basis_ref: 'B-002',
+        strategies: evaluated.strategies.map((s, idx) => ({
+          ...s,
+          periods: idx === 0 ? basePeriods : pilotPeriods,
+        })),
+      },
+    },
+    scenarios: [{ scenario: 'base', outputs: 'Q1 trough', trigger: 'buffer < 120k', human_owner: 'cfo' }],
+    verdicts: [],
+    criteria: [],
+    errors: [],
+  }
+
+  assert.equal(STUDIO_LABS['multi-period-cashflow']?.hasData(studio), true)
+  const drafts: string[] = []
+  const views: Array<{ view: string; arg: string }> = []
+  for (const [locale, dict, expectedTitle] of [
+    ['zh', ZH, '多期现金流与 TCO 交互试算'],
+    ['en', EN, 'Multi-Period Cashflow & TCO Lab'],
+  ] as const) {
+    const t: Translator = key => dict[key] ?? key
+    const html = renderToStaticMarkup(createElement(decisionDocument, {
+      t,
+      studio,
+      locale,
+      cwd: '/tmp/cf-case',
+      inputActions: { setDraft: text => drafts.push(text) },
+      openView: (view, arg) => views.push({ view, arg }),
+      p: {
+        run: { id: 'case-cf', question: 'Launch pilot or full rollout?', as_of: '2026-12-13T00:00:00.000Z' },
+        brief: {
+          call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'buffer pressure' },
+          crux: [], change: [], against: {}, gaps: [], ask: { question: 'Route?', options: [] },
+        },
+        process: { steps: [] },
+        provenance: { sources: ['SRC-1'] },
+        audit: { dids: 1, decisions: 0 },
+        final: { exists: false },
+        errors: [],
+      },
+    }))
+    const decoded = html.replaceAll('&amp;', '&')
+    assert.ok(decoded.includes(expectedTitle), `${locale}: missing CashflowLab title`)
+    assert.ok(decoded.includes('<svg'), `${locale}: missing CashflowLab SVG chart`)
+    assert.ok(decoded.includes('Full Rollout') && decoded.includes('City Pilot'), `${locale}: missing strategy rows`)
+    assert.ok(decoded.includes(locale === 'zh' ? '第1季' : 'Q1'), `${locale}: missing localized period tokens`)
+    assertLabelledRangesAndNamedButtons(html, `CashflowLab (${locale})`)
+  }
+
+  // Interactive read-only slider change recomputes metrics without modifying external files and enables draft Ask.
+  const runtime = hooksRuntime()
+  try {
+    const tree = await settle(runtime, CashflowLab, {
+      t: (key: string) => EN[key] ?? key,
+      studio,
+      runPath: '/tmp/cf-case',
+      inputActions: { setDraft: (text: string) => drafts.push(text) },
+      openView: (view: string, arg: string) => views.push({ view, arg }),
+    })
+    const sliders = findAll(tree, n => n.type === 'input' && n.props?.type === 'range')
+    assert.equal(sliders.length, 3, 'CashflowLab must mount 3 sensitivity sliders')
+    const revSlider = sliders[0]
+    assert.ok(revSlider && typeof revSlider.props?.onChange === 'function')
+    ;(revSlider.props.onChange as (ev: { target: { value: string } }) => void)({ target: { value: '120' } })
+    const updatedTree = await settle(runtime, CashflowLab, {
+      t: (key: string) => EN[key] ?? key,
+      studio,
+      runPath: '/tmp/cf-case',
+      inputActions: { setDraft: (text: string) => drafts.push(text) },
+      openView: (view: string, arg: string) => views.push({ view, arg }),
+    })
+    const boosted = evaluateCashflowModel({
+      schema: 'bizsim-timeseries/1',
+      currency: 'EUR',
+      period_unit: 'quarter',
+      horizon_periods: 4,
+      opening_cash_basis_ref: 'B-001',
+      safety_buffer_basis_ref: 'B-002',
+      strategies: [
+        { id: 'base', label: 'Full Rollout', periods: basePeriods },
+        { id: 'pilot', label: 'City Pilot', periods: pilotPeriods },
+      ],
+    }, { opening_cash: 400000, safety_buffer: 120000 }, { revenueScale: 1.2 })
+    const expectedMin = (boosted.strategies[0]?.summary.min_cash ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
+    assert.ok(sharedTextOf(updatedTree).includes(expectedMin), 'slider recalculation must match shared evaluateCashflowModel')
+
+    const askBtn = findAll(updatedTree, n => typeof n.props?.onClick === 'function' && sharedTextOf(n).includes('Ask in chat'))[0]
+    assert.ok(askBtn && typeof askBtn.props?.onClick === 'function')
+    askBtn.props.onClick()
+    assert.equal(drafts.length, 1)
+    assert.match(drafts[0] ?? '', /120%/)
+    assert.deepEqual(views[0], { view: 'chat', arg: '' })
+
+    // Reset button restores 100% levers cleanly; switching runPath also resets state; bad data renders error note cleanly.
+    const resetBtn = findAll(updatedTree, n => typeof n.props?.onClick === 'function' && sharedTextOf(n).includes('Reset baseline'))[0]
+    assert.ok(resetBtn && typeof resetBtn.props?.onClick === 'function')
+    resetBtn.props.onClick()
+    const resetTree = await settle(runtime, CashflowLab, {
+      t: (key: string) => EN[key] ?? key,
+      studio,
+      runPath: '/tmp/cf-case',
+    })
+    assert.equal(sharedTextOf(resetTree).includes('100%'), true)
+
+    await settle(runtime, CashflowLab, {
+      t: (key: string) => EN[key] ?? key,
+      studio,
+      runPath: '/tmp/cf-case-next',
+    })
+
+    const brokenStudio: StudioData = {
+      ...studio,
+      model: {
+        ...studio.model,
+        cashflow: studio.model?.cashflow ? { ...studio.model.cashflow, horizon_periods: 1 } : undefined,
+      },
+    }
+    const errTree = await settle(runtime, CashflowLab, {
+      t: (key: string) => EN[key] ?? key,
+      studio: brokenStudio,
+      runPath: '/tmp/cf-case-broken',
+    })
+    assert.match(sharedTextOf(errTree), /3\.\.60/)
+  } finally {
+    runtime.dispose()
+  }
 })

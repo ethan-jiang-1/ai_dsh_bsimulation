@@ -257,6 +257,9 @@
     "packages/bizsim-pack/src/lib/md.ts": {
       "maxUncovered": 2
     },
+    "packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts": {
+      "maxUncovered": 8
+    },
     "packages/bizsim-pack/src/lib/methods/registry.ts": {
       "maxUncovered": 2
     },
@@ -328,6 +331,9 @@
     },
     "packages/bizsim-pack/src/shared/contracts.ts": {
       "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts": {
+      "maxUncovered": 8
     },
     "packages/bizsim-pack/src/shared/methods/registry.ts": {
       "maxUncovered": 2
@@ -444,6 +450,9 @@
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/decision/brief.tsx": {
+        "maxUncovered": 8
+      },
+      "packages/bizsim-pack/src/client/decision/cashflow-lab.tsx": {
         "maxUncovered": 8
       },
       "packages/bizsim-pack/src/client/decision/charts.tsx": {

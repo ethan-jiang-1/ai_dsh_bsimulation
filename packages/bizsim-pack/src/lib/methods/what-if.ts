@@ -15,21 +15,25 @@ import {
   type ComputeMetricResult,
 } from '../calc.ts'
 import { stateSchemaVersion } from '../compat.ts'
-import { isPlaceholderText } from '../document.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import { columnIndex, sectionContentLines, sectionTable } from '../md.ts'
 import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
 import type { RunState } from '../state.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import { writeAtomic } from '../write.ts'
-import { clipStudioText, readSectionTableSafe } from './studio-helpers.ts'
+import {
+  checkScenarioMatrix,
+  clipStudioText,
+  createStudioModelProjector,
+  exactColumn,
+  isPlaceholderReason,
+  readSectionTableSafe,
+} from './studio-helpers.ts'
 import type {
   MethodCalcMetricOutput,
   MethodCalcResult,
-  MethodStudioModel,
   NodeSimulationMethod,
   StudioDerivedMetric,
-  StudioModelBuildOptions,
 } from './types.ts'
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'] as const
@@ -50,14 +54,6 @@ interface MetricMdMeta {
   readonly formula_ref?: string | undefined
   readonly unit?: string | undefined
   readonly time_scope?: string | undefined
-}
-
-function exactColumn(headers: readonly string[], ...names: string[]): number {
-  for (const name of names) {
-    const index = headers.indexOf(name)
-    if (index >= 0) return index
-  }
-  return -1
 }
 
 function colOf(row: readonly string[], columns: Readonly<Record<string, number>>, name: string): string {
@@ -155,12 +151,6 @@ function checkDerivedRow(
   else if (jsonOutput !== computed.value) {
     errors.push(`derived metric ${id} model.json output ${jsonOutput} != computed ${computed.value}`)
   }
-}
-
-function isPlaceholderReason(value: unknown): boolean {
-  const trimmed = asText(value).trim()
-  if (isPlaceholderText(trimmed) || /\b(?:tbd|todo)\b/i.test(trimmed)) return true
-  return /^(?:none|无|暂无)$/i.test(trimmed.replace(/[.!。！]+$/g, '').trim())
 }
 
 function isScenarioModel(value: unknown): value is ScenarioModelData {
@@ -299,44 +289,6 @@ function basisIdsOf(runDir: string): string[] {
   return ids
 }
 
-function checkScenarioMatrix(text: string, errors: string[]): void {
-  const matrix = sectionTable(text, 'Scenario Matrix')
-  if (!matrix) {
-    errors.push('missing ## Scenario Matrix table')
-    return
-  }
-  const scenarioCol = exactColumn(matrix.headers, 'scenario')
-  const triggerCol = exactColumn(matrix.headers, 'trigger')
-  const ownerCol = exactColumn(matrix.headers, 'human_owner')
-  const reasonCol = exactColumn(matrix.headers, 'no_alternative_reason')
-  if (scenarioCol < 0 || triggerCol < 0 || ownerCol < 0) {
-    errors.push('Scenario Matrix needs scenario, trigger, and human_owner columns')
-    return
-  }
-  const rows = matrix.data.filter(row => row.some(cell => cell !== ''))
-  const names = rows.map(row => (row[scenarioCol] ?? '').replace(/\*/g, '').trim().toLowerCase())
-  const seenNames = new Set<string>()
-  names.forEach((name, index) => {
-    if (!name) { errors.push(`Scenario Matrix row ${index + 1} has no scenario name`); return }
-    if (seenNames.has(name)) errors.push(`Scenario Matrix has duplicate scenario row: ${name}`)
-    else seenNames.add(name)
-  })
-  if (!seenNames.has('base')) errors.push('Scenario Matrix has no base row')
-  if (seenNames.size === 1 && seenNames.has('base')) {
-    if (reasonCol < 0) errors.push('base-only Scenario Matrix needs a no_alternative_reason column')
-    else {
-      const baseRow = rows.find((_, index) => names[index] === 'base')
-      const reason = (baseRow?.[reasonCol] ?? '').trim()
-      if (!reason || isPlaceholderReason(reason)) errors.push('base-only Scenario Matrix needs a non-placeholder no_alternative_reason value')
-    }
-  }
-  rows.forEach((row, index) => {
-    const name = names[index] || `row ${index + 1}`
-    if (!row[triggerCol] || isPlaceholderText(row[triggerCol])) errors.push(`scenario ${name} has no trigger`)
-    if (!row[ownerCol] || isPlaceholderText(row[ownerCol])) errors.push(`scenario ${name} has no human_owner`)
-  })
-}
-
 /** Execute `what-if` deterministic calculations for `scenarios/model.json`. */
 export function runWhatIfCalc(
   runDir: string,
@@ -429,95 +381,84 @@ function deriveMetricLabel(
 }
 
 /** Project read-only `what-if` derived metrics and numeric Basis subset for Decision Studio. */
-export function buildWhatIfStudioModel(
-  runDir: string,
-  numericBasis: Readonly<Record<string, number>>,
-  unitMap: Readonly<Record<string, string>>,
-  errors: string[],
-  options: StudioModelBuildOptions = {},
-): MethodStudioModel {
-  const normalize = options.normalizeText ?? ((v: unknown): string => asText(v).replace(/\s+/g, ' ').trim())
-  const res = readJsonObject(runDir, 'scenarios/model.json')
-  if (res.status === 'absent') {
-    return { method: DEFAULT_SIMULATION_METHOD, derived: [], numericBasis: {} }
-  }
-  if (!res.ok) {
-    errors.push(`scenarios/model.json: ${res.error.message}`)
-    return { method: DEFAULT_SIMULATION_METHOD, derived: [], numericBasis: {} }
-  }
-  const table = readSectionTableSafe(runDir, 'scenarios/SCENARIOS.md', 'Derived Metrics', errors)
-  const mdById = new Map<string, MetricMdMeta>()
-  if (table) {
-    const idCol = table.headers.indexOf('metric_id')
-    const labelCol = ['label', 'name', 'title', 'metric_name', 'description', '指标', '指标名称', '名称']
-      .map(h => columnIndex(table.headers, h))
-      .find(idx => idx >= 0) ?? -1
-    const refCol = table.headers.indexOf('formula_ref')
-    const unitCol = table.headers.indexOf('unit')
-    const scopeCol = table.headers.indexOf('time_scope')
-    if (idCol >= 0) {
-      for (const row of table.data) {
-        const id = clipStudioText(row[idCol], 64)
-        if (!id) continue
-        mdById.set(id, {
-          label: labelCol >= 0 ? clipStudioText(normalize(row[labelCol]), 80) : '',
-          formula_ref: refCol >= 0 ? clipStudioText(row[refCol], 64) : '',
-          unit: unitCol >= 0 ? clipStudioText(row[unitCol], 32) : '',
-          time_scope: scopeCol >= 0 ? clipStudioText(row[scopeCol], 64) : '',
-        })
+export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = createStudioModelProjector(
+  DEFAULT_SIMULATION_METHOD,
+  'scenarios/model.json',
+  ({ runDir, doc, numericBasis, unitMap, errors, normalize }) => {
+    const table = readSectionTableSafe(runDir, 'scenarios/SCENARIOS.md', 'Derived Metrics', errors)
+    const mdById = new Map<string, MetricMdMeta>()
+    if (table) {
+      const idCol = table.headers.indexOf('metric_id')
+      const labelCol = ['label', 'name', 'title', 'metric_name', 'description', '指标', '指标名称', '名称']
+        .map(h => columnIndex(table.headers, h))
+        .find(idx => idx >= 0) ?? -1
+      const refCol = table.headers.indexOf('formula_ref')
+      const unitCol = table.headers.indexOf('unit')
+      const scopeCol = table.headers.indexOf('time_scope')
+      if (idCol >= 0) {
+        for (const row of table.data) {
+          const id = clipStudioText(row[idCol], 64)
+          if (!id) continue
+          mdById.set(id, {
+            label: labelCol >= 0 ? clipStudioText(normalize(row[labelCol]), 80) : '',
+            formula_ref: refCol >= 0 ? clipStudioText(row[refCol], 64) : '',
+            unit: unitCol >= 0 ? clipStudioText(row[unitCol], 32) : '',
+            time_scope: scopeCol >= 0 ? clipStudioText(row[scopeCol], 64) : '',
+          })
+        }
       }
     }
-  }
-  const rawDerived = Array.isArray(res.value.derived) ? res.value.derived : []
-  const derived: StudioDerivedMetric[] = []
-  const referencedNumeric: Record<string, number> = {}
-  for (const entry of rawDerived) {
-    if (!isRecord(entry)) continue
-    const metricId = clipStudioText(entry.metric_id ?? '', 64)
-    const md: MetricMdMeta = mdById.get(metricId) ?? {}
-    const formulaRef = clipStudioText(entry.formula_ref || md.formula_ref || '', 64)
-    if (!Object.prototype.hasOwnProperty.call(FORMULAS, formulaRef)) continue
-    const formula = FORMULAS[formulaRef]
-    if (!formula) continue
-    const inputs = entry.inputs
-    if (!isRecord(inputs)) continue
-    const mapped: Record<string, string> = {}
-    const inputUnits: Record<string, string> = {}
-    let validInputs = true
-    for (const param of formula.params) {
-      const refId = clipStudioText(inputs[param] ?? '', 48)
-      if (!refId || !(refId in numericBasis)) {
-        validInputs = false
-        break
+    const rawDerived = Array.isArray(doc.derived) ? doc.derived : []
+    const derived: StudioDerivedMetric[] = []
+    const referencedNumeric: Record<string, number> = {}
+    for (const entry of rawDerived) {
+      if (!isRecord(entry)) continue
+      const metricId = clipStudioText(entry.metric_id ?? '', 64)
+      const md: MetricMdMeta = mdById.get(metricId) ?? {}
+      const formulaRef = clipStudioText(entry.formula_ref || md.formula_ref || '', 64)
+      if (!Object.prototype.hasOwnProperty.call(FORMULAS, formulaRef)) continue
+      const formula = FORMULAS[formulaRef]
+      if (!formula) continue
+      const inputs = entry.inputs
+      if (!isRecord(inputs)) continue
+      const mapped: Record<string, string> = {}
+      const inputUnits: Record<string, string> = {}
+      let validInputs = true
+      for (const param of formula.params) {
+        const refId = clipStudioText(inputs[param] ?? '', 48)
+        if (!refId || !(refId in numericBasis)) {
+          validInputs = false
+          break
+        }
+        mapped[param] = refId
+        inputUnits[param] = unitMap[refId] ?? ''
       }
-      mapped[param] = refId
-      inputUnits[param] = unitMap[refId] ?? ''
+      if (!validInputs) continue
+      try {
+        validateMetricUnits(formulaRef, inputUnits)
+      } catch (error) {
+        errors.push(`scenarios/model.json ${metricId || formulaRef}: ${errorMessageOf(error)}`)
+        continue
+      }
+      for (const refId of Object.values(mapped)) {
+        const refNum = numericBasis[refId]
+        if (refNum !== undefined) referencedNumeric[refId] = refNum
+      }
+      const outputNum = parseStrictNumeric(entry.output)
+      derived.push({
+        metric_id: metricId || formulaRef,
+        label: deriveMetricLabel(entry, md, formulaRef, metricId, normalize),
+        formula_ref: formulaRef,
+        inputs: mapped,
+        output: outputNum !== null ? outputNum : null,
+        unit: clipStudioText(entry.unit || md.unit || formula.unit, 32),
+        time_scope: clipStudioText(entry.time_scope || md.time_scope || '', 64),
+      })
+      if (derived.length >= STUDIO_DERIVED_CAP) break
     }
-    if (!validInputs) continue
-    try {
-      validateMetricUnits(formulaRef, inputUnits)
-    } catch (error) {
-      errors.push(`scenarios/model.json ${metricId || formulaRef}: ${errorMessageOf(error)}`)
-      continue
-    }
-    for (const refId of Object.values(mapped)) {
-      const refNum = numericBasis[refId]
-      if (refNum !== undefined) referencedNumeric[refId] = refNum
-    }
-    const outputNum = parseStrictNumeric(entry.output)
-    derived.push({
-      metric_id: metricId || formulaRef,
-      label: deriveMetricLabel(entry, md, formulaRef, metricId, normalize),
-      formula_ref: formulaRef,
-      inputs: mapped,
-      output: outputNum !== null ? outputNum : null,
-      unit: clipStudioText(entry.unit || md.unit || formula.unit, 32),
-      time_scope: clipStudioText(entry.time_scope || md.time_scope || '', 64),
-    })
-    if (derived.length >= STUDIO_DERIVED_CAP) break
-  }
-  return { method: DEFAULT_SIMULATION_METHOD, derived, numericBasis: referencedNumeric }
-}
+    return { method: DEFAULT_SIMULATION_METHOD, derived, numericBasis: referencedNumeric }
+  },
+)
 
 /** Explain a `what-if` formula identifier in human-readable form, or `null` when unknown. */
 export function explainWhatIfRef(ref: string): string | null {

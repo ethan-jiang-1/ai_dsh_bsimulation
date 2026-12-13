@@ -1,19 +1,23 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-13
 type: Feature
+review: user
+reviewed: 2026-12-13
+reviewer: human:user
+review_note: AC1: shared/methods/multi-period-cashflow.ts + lib/methods/multi-period-cashflow.ts + bsim init/calc (tests/lib/method/multi-period-cashflow.spec.ts); AC2: checkCashflowScenario + checkStructure + validateBrief cf.*.v1 + explainCashflowRef (tests/lib/method/multi-period-cashflow.spec.ts); AC3: client/decision/cashflow-lab.tsx + STUDIO_LABS + bilingual zh/en + token CSS + a11y (tests/contracts/cockpit-studio.spec.ts); AC4: presets/lead/skills/multi-period-cashflow/SKILL.md + snapshots + catalog:gen + what-if zero regression
 ---
 
 # Issue: 落地第二商业模拟范式 multi-period-cashflow（多期经营现金流与路径/TCO 对比）
 
-> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
+> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
 
 ## 问题与期望结果
 
 ### 问题
 
 1. **真实 BP 评审高频遇到单点 What-If 无法表达的时间维问题**：例如现金断流峰值期（`cash_trough_period`）、最低现金谷底（`min_cash`）、回本周期（`payback_period`）、扩编与资本开支爬坡、应收/应付账款与流失率滞后，以及跨路线分阶段投入的 TCO 对比。
-2. **仅凭单一方法无法证明扩展框架真实正交**：[Wave 2（已结）](../_archive/issues/2026-12-13-simulation-method-registry-and-host-service.md) 抽取了 `SimulationMethod` 契约，但只有在治理内核零修改的前提下接入一个数据形状与视图完全不同的第二个具体方法，才能验证该抽象不是为 `what-if` 量身定做的假扩展。
+2. **仅凭单一方法无法证明扩展框架真实正交**：[Wave 2（已结）](./2026-12-13-simulation-method-registry-and-host-service.md) 抽取了 `SimulationMethod` 契约，但只有在治理内核零修改的前提下接入一个数据形状与视图完全不同的第二个具体方法，才能验证该抽象不是为 `what-if` 量身定做的假扩展。
 
 ### 期望结果
 
@@ -33,17 +37,15 @@ type: Feature
 
 1. Round 2 已在研究材料 `2026-12-13-technical-seam-and-issue-blueprint.md` §四 给出 `multi-period-cashflow` 的最小输入数据形状、核心派生指标定义、门禁条目及双语 Cockpit 组件结构草图。
 2. `packages/bizsim-pack/src/lib/brief-core.ts` 对 `DECISION.json#crux[].formula_ref` 仅验证非空字符串，已天然允许引用本方法的派生指标。
-3. 本卡依赖 [Wave 2 Issue（已结）](../_archive/issues/2026-12-13-simulation-method-registry-and-host-service.md) 提供的三层同构 `SimulationMethod` 接口与 `state.json` v12 `simulation.method` 声明。
+3. 本卡依赖 [Wave 2 Issue（已结）](./2026-12-13-simulation-method-registry-and-host-service.md) 提供的三层同构 `SimulationMethod` 接口与 `state.json` v12 `simulation.method` 声明。
 
 ## 未决问题
 
-1. **前置依赖未落地**：需等待 Wave 2 归档以拿到稳定的 `SimulationMethod` 接口签名与 `STUDIO_LABS` 注册 props。
-2. **时间粒度范围**：确认 v1 是否默认仅开放月度（`period_unit: "month"`，12–36 期）或同时允许季度（`"quarter"`，4–12 期），且两种粒度不可在同一案例内混用（严格守 `R-033`）。
-3. **技能字节预算余量**：确认新增按需技能条目的 catalog 摘要不会触及 `R-015` `2,200 B` catalog 上限。
+- 无（Wave 2 已归档并给出稳定 `SimulationMethod` 三层契约与 `STUDIO_LABS` 注册口；支持 `period_unit: "month" | "quarter"`、`horizon_periods` `3..60` 且单案例禁混用周期与币种；`skillCatalogBytes` 现值 `1693 B`，新增 Lead 按需技能后仍远低于 `2200 B` 上限）。
 
 ## 下一步
 
-待 Wave 2 归档后，核对 `SimulationMethod` 注册口与技能目录余量、拍板时间粒度范围，将本卡推进至 `待落地` 并发起 OpenSpec 变更 `multi-period-cashflow-simulation-method`。
+Wave 2 已归档，将本卡推进至 `待落地` 并发起 OpenSpec 变更 `multi-period-cashflow-simulation-method` 完成实施与归档。
 
 ## 方案与取舍
 
@@ -68,3 +70,7 @@ type: Feature
 - why_this_many: 1 vertical-slice contract change proves the SimulationMethod extension seam end-to-end across pure math, product gate, projection, Studio lab, and Lead skill
 - not_split_because: Splitting engine, gate, and Studio lab would introduce a half-registered method that fails end-to-end verification and leaves the UI incapable of rendering a multi-period case
 - landing_order: Wave 3 of 4 (after 2026-12-13-simulation-method-registry-and-host-service; validates multi-method architecture before Wave 4 Typed Tool exposure)
+
+## 落地关联
+
+- change: `multi-period-cashflow-simulation-method` (archived 2026-12-13)
