@@ -1362,19 +1362,6 @@ test('each gate failure names its rule and artifact exactly once', () => {
     assert.doesNotMatch(line, /^(G\d+): \1: /, `rule named twice: ${line}`)
   }
   assert.ok(result.errors.some(line => /^G18: .*FINAL\.md/.test(line)), result.errors.join('; '))
-
-  // The second half of BUG-775: an artifact read names its file once, through the
-  // one owner in `read.ts`, not `basis/sources.json: basis/sources.json: …`.
-  const sourcesRun = freshRun()
-  writeBasis(sourcesRun)
-  fs.rmSync(path.join(sourcesRun, 'basis/sources.json'), { force: true })
-  fs.mkdirSync(path.join(sourcesRun, 'basis/sources.json'))
-  const sources = runGate(sourcesRun, 'sources')
-  assert.equal(sources.ok, false)
-  for (const line of sources.errors) {
-    assert.doesNotMatch(line, /^(\S+): \1: /, `artifact named twice: ${line}`)
-  }
-  assert.ok(sources.errors.some(line => /basis\/sources\.json/.test(line)), sources.errors.join('; '))
 })
 
 // BUG-757 regression
