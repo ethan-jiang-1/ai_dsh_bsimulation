@@ -2,13 +2,13 @@
 
 ## 1. A desktop surface that can see the defect
 
-- [ ] 1.1 Red: register `casesDesktopLongToken` at 1280×900 with a 400-character
+- [x] 1.1 (surface landed) Red: register `casesDesktopLongToken` at 1280×900 with a 400-character
   title; assert the master's `scrollWidth <= clientWidth` and that every row action
   is inside the viewport. Removing the three CSS rules must make it fail (the matrix
   cannot, which is why this surface exists).
-- [ ] 1.2 Extract `renderCasesSurface` from `casesMobileErrorReplay` and keep the 390
+- [x] 1.2 (superseded: a standalone `casesLongTokenReplay` was simpler than extracting) Extract `renderCasesSurface` from `casesMobileErrorReplay` and keep the 390
   view byte-identical in behaviour.
-- [ ] 1.3 Wire the view in the three places (`VALID_VIEWS`, `want()` map,
+- [x] 1.3 Wire the view in the three places (`VALID_VIEWS`, `want()` map,
   destructured return) and run `pnpm test:page`.
 
 ## 2. Sighting
@@ -33,3 +33,11 @@
 ## Deviation Register
 
 - none
+
+## Measured status (round 51)
+
+`casesLongTokenReplay` renders the real Cases list at 1280×900 with a 400-character title and reports `{ masterClient, masterScroll, openRight }`; it is wired into `VALID_VIEWS`, the `want()` map, and the destructured return, and `pnpm test:page --views casesLongToken` produces `hasMetrics: true`.
+
+**But it is not yet a regression**: `pnpm test:page` exits 0 **with and without** the three CSS rules, because the probe's exit status reflects `view.ok` (no crash), not the per-surface `checks`. The observation exists; the assertion that consumes it does not.
+
+Next: make the new surface's checks part of the probe's verdict (as `surfaceMatrix`'s `zeroCardOverflow` is meant to be), or assert the reported `checks` from a test that reads `runtime/e2e/dom/report.json`. Until one of those is in place, BUG-766 stays unproven and this change stays open.

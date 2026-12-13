@@ -180,7 +180,7 @@ const out = path.resolve(flag('--out', 'runtime/e2e/dom/replay.png'))
 const timeoutMs = Number(flag('--timeout-ms', '60000'))
 const active = flag('--locale', 'zh')
 const dark = process.argv.includes('--dark')
-const VALID_VIEWS: readonly string[] = ['doc', 'settings', 'studioNarrow', 'cashflowLab', 'composerNarrow390', 'surfaceMatrix', 'casesMobileError', 'docActionsCompact390', 'anchoredPanels']
+const VALID_VIEWS: readonly string[] = ['doc', 'settings', 'studioNarrow', 'cashflowLab', 'composerNarrow390', 'surfaceMatrix', 'casesMobileError', 'casesLongToken', 'docActionsCompact390', 'anchoredPanels']
 const hasOnlyFlag = process.argv.includes('--only')
 const onlyView = hasOnlyFlag ? flag('--only', '') : null
 if (hasOnlyFlag && (!onlyView || !VALID_VIEWS.includes(onlyView) || onlyView.startsWith('--'))) {
@@ -1958,6 +1958,158 @@ html, body, #root { margin: 0; padding: 0; height: 100%; width: 100%; }
   return singleViewportOutput(pngFile, checks, m, view)
 }
 
+/**
+ * The desktop Cases list with one unbreakable token.
+ *
+ * This is the only surface that can observe BUG-766: `.bsim-list` is a grid, so an
+ * item that keeps `min-width:auto` takes the widest token's min-content width, the
+ * track widens, and every row's action leaves the viewport. The matrix cannot show
+ * it (its title paragraph is line-clamped and its wrapper already sets
+ * `min-width:0`), which is why this view renders the real list at 1280 instead.
+ */
+async function casesLongTokenReplay({ css, renderView }: ReplayOptions): Promise<ReplayOutput> {
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script')
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
+html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
+</style></head><body><div id="root"></div>
+<script>${umdSource('react@', 'react.production.min.js')}</script>
+<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
+<script>${source}</script>
+<script>
+(function () {
+  var React = window.React;
+  var pageErrors = [];
+  window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
+  var casesComp = null;
+  var ctx = {
+    effect: function (fn) { return fn(); },
+    locale: {
+      bind: function () { return function (key, fallback) { return fallback === undefined ? key : fallback; }; },
+      register: function () { return function () {}; },
+      getLocale: function () { return { id: '${active}' }; },
+    },
+    get: function () { return undefined; },
+    sidebarRightTabs: { register: function () { return function () {}; } },
+    slots: {
+      inject: function (_name, cb) { return cb(); },
+      register: function (def, comp) {
+        if (def && def.name === 'main' && def.key === 'dsh-bizsim-cases') casesComp = comp;
+        return function () {};
+      },
+    },
+    sessions: {
+      create: function () { return Promise.resolve('s-long'); },
+      list: { getSnapshot: function () { return { byId: {} }; } },
+    },
+    sidebarRight: { openTab: function () {} },
+    workspaces: {
+      archiveSession: function () { return Promise.resolve(); },
+      list: {
+        getSnapshot: function () { return { items: [{ workspaceId: 'ws-1', id: 'ws-1', path: '/fixture/ws', title: 'Workspace' }], phase: 'ready', state: 'idle', error: null }; },
+        subscribe: function () { return function () {}; },
+      },
+    },
+  };
+  window.fetch = function (url) {
+    var u = String(url);
+    if (u.indexOf('bizsim/cases') >= 0) {
+      return Promise.resolve({
+        ok: true, status: 200,
+        json: function () {
+          return Promise.resolve({
+            currentRun: null,
+            cases: [{ path: '/fixture/ws', isWorkspace: true, runs: [{
+              path: '/fixture/ws/runs/case-long',
+              isRun: true,
+              slug: 'case-long',
+              question: Array(401).join('x'),
+              phase: 'reviewed',
+              updatedAt: '2026-12-07T00:00:00Z',
+              ready: 'ready',
+              session: 'unlinked',
+              sessionId: null,
+              pending: null,
+              error: null,
+            }] }],
+          });
+        },
+      });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({}); } });
+  };
+  ${clientFactoryScript()}
+  client.apply(ctx);
+  if (!casesComp) {
+    document.body.setAttribute('data-cases-long-token', JSON.stringify({ error: 'no cases component', pageErrors: pageErrors }));
+    return;
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(casesComp, {
+    t: function (key, fallback) { return fallback === undefined ? key : fallback; },
+    locale: '${active}',
+    workspaces: ctx.workspaces,
+    openCase: function () { return Promise.resolve(); },
+  }));
+  function measure(n) {
+    var master = document.querySelector('.bsim-cases-master');
+    if (!master) {
+      if (n < 60) return setTimeout(function () { measure(n + 1); }, 25);
+      document.body.setAttribute('data-cases-long-token', JSON.stringify({ error: 'no .bsim-cases-master', pageErrors: pageErrors }));
+      return;
+    }
+    var openRight = 0;
+    Array.prototype.forEach.call(master.querySelectorAll('.bsim-case button'), function (btn) {
+      var r = btn.getBoundingClientRect();
+      if (r.width > 1 && r.height > 1) openRight = Math.max(openRight, r.right);
+    });
+    document.body.setAttribute('data-cases-long-token', JSON.stringify({
+      masterClient: master.clientWidth,
+      masterScroll: master.scrollWidth,
+      openRight: openRight,
+      innerWidth: window.innerWidth,
+      pageErrors: pageErrors,
+    }));
+  }
+  measure(0);
+})();
+</script></body></html>`
+  const dir = path.dirname(out)
+  const htmlFile = out.replace(/\.png$/, `-cases-long-token-${active}.html`)
+  const pngFile = out.replace(/\.png$/, `-cases-long-token-${active}.png`)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(htmlFile, html)
+  const view = await renderView({
+    htmlFile,
+    pngFile,
+    width: 1280,
+    height: 900,
+    waitUntil: "Boolean(document.body && document.body.hasAttribute('data-cases-long-token'))",
+    waitTimeoutMs: 5000,
+    afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-cases-long-token')"),
+  })
+  interface LongTokenMetrics {
+    masterClient?: number
+    masterScroll?: number
+    openRight?: number
+    pageErrors?: string[]
+    error?: string
+  }
+  const m = parseMetrics(view.after) as LongTokenMetrics | null
+  const masterClient = typeof m?.masterClient === 'number' ? m.masterClient : null
+  const masterScroll = typeof m?.masterScroll === 'number' ? m.masterScroll : null
+  const openRight = typeof m?.openRight === 'number' ? m.openRight : null
+  const checks = {
+    exit: view.ok,
+    screenshot: fs.existsSync(pngFile),
+    hasMetrics: Boolean(m && !m.error),
+    zeroMasterOverflow: masterClient !== null && masterScroll !== null && masterScroll <= masterClient + 2,
+    actionsInsideViewport: masterClient !== null && openRight !== null && openRight <= masterClient + 2,
+    noPageErrors: Boolean(m && Array.isArray(m.pageErrors) && m.pageErrors.length === 0) && view.exceptions.length === 0,
+  }
+  return singleViewportOutput(pngFile, checks, m, view)
+}
+
 async function docActionsCompact390Replay({ css, renderView }: ReplayOptions): Promise<ReplayOutput> {
   const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script')
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
@@ -2372,6 +2524,7 @@ async function run() {
     composerNarrow390: want('composerNarrow390') ? await composerNarrow390Replay({ css, renderView }) : null,
     surfaceMatrix: want('surfaceMatrix') ? await surfaceMatrixReplay({ css, renderView }) : null,
     casesMobileError: want('casesMobileError') ? await casesMobileErrorReplay({ css, renderView }) : null,
+    casesLongToken: want('casesLongToken') ? await casesLongTokenReplay({ css, renderView }) : null,
     docActionsCompact390: want('docActionsCompact390') ? await docActionsCompact390Replay({ css, renderView }) : null,
     anchoredPanels: want('anchoredPanels') ? await anchoredPanelsStressReplay({ surfaceCss: SURFACE_CSS, renderView }) : null,
   }))
