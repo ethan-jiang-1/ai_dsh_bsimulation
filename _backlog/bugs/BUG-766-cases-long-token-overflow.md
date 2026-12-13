@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
@@ -47,7 +47,8 @@ gate-space：`dom-replay.ts` 的 geometry 语料没有「无空格 token」的�
 
 ## 修好判据
 
-- 永久回归: `probes/e2e/dom-replay.ts` :: `casesLongToken`（真实 client.js 挂载，断言 Cases master 无横向溢出且每行 打开 在视口内）
+- 永久回归: `tests/checks/e2e/dom-replay-geometry.test.ts` :: `a list card that an unbreakable token widened is reported, a contained one is not`
+  （真机几何由 `probes/e2e/dom-replay.ts` 的矩阵面提供：Cases 卡片含一行 400 字符 question，`evaluateCardOverflow` 判定是否溢出）
 - 边界: 390/1280 既有所有 surface 断言保持绿；正常标题布局不变。
 
 ## 红绿证据
