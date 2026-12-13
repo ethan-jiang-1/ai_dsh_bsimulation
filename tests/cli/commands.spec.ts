@@ -658,3 +658,21 @@ test('migrate-case rewrites every panel-brief run label the panel gate accepts',
     )
   }
 })
+
+// BUG-780 regression
+test('a failed audit append never reports a transition that committed', () => {
+  // `advance` commits the phase and the compass, then appends its audit row; when
+  // the append failed the command exited 2 with the transition already applied and
+  // no way to retry to success (BUG-780).
+  const runDir = freshRun({ type: 'quick_review' })
+  confirmFrame(runDir)
+  assert.equal(advance.run({ positional: ['advance', runDir], flags: { to: 'framed' } }), 0, 'the fixture reaches framed')
+  const phaseBefore = readState(runDir).phase
+  assert.equal(phaseBefore, 'framed')
+  const log = path.join(runDir, 'logs/checks.md')
+  fs.rmSync(log, { force: true })
+  fs.mkdirSync(log)
+
+  assert.throws(() => advance.run({ positional: ['advance', runDir], flags: { to: 'basis' } }))
+  assert.equal(readState(runDir).phase, phaseBefore, 'a failed audit append leaves the phase untouched')
+})

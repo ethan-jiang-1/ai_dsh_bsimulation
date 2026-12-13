@@ -262,6 +262,10 @@ export const advance = {
       appendCheckLog(runDir, `advance:${target}`, false, routeProblem)
       throw new Error(routeProblem)
     }
+    // The audit row is part of the commit, not a follow-up: appending after the
+    // state write left a committed transition reported as a failure, with no
+    // retry that could ever reach success (BUG-780).
+    appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate')
     const next = mutateState(runDir, (draft) => {
       draft.phase = target
       draft.status = target === 'closed' ? 'closed_unpublished' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent'
@@ -279,7 +283,6 @@ export const advance = {
     // run outlives its DSH home; without this the only account of what happened
     // leaves with the home. Best-effort: it must never fail the transition.
     if (target === 'closed') freezeTraceSummary(runDir)
-    appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate')
     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
     return 0
   },
