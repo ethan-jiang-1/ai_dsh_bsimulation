@@ -292,6 +292,40 @@ function shellCommandText(rawInput: unknown, fallbackPayload: string): string {
   return fallbackPayload
 }
 
+/** Normalize one target path to a case-relative `a/b` form. */
+function normalizeTargetPath(value: string): string {
+  const normalized = path.posix.normalize(value.replaceAll('\\', '/'))
+  return normalized.replace(/\/{2,}/g, '/')
+}
+
+/**
+ * The paths a structured write tool names, normalized.
+ *
+ * The serialized payload is not a path: it is JSON, so a target written as
+ * `pev/a/iter-1/./VALIDATE.md` never equals the literal lane path, and an
+ * unrelated write whose *body* mentions the path is not a write to it (BUG-750).
+ */
+function writeToolTargets(input: unknown): string[] {
+  const out: string[] = []
+  const record = isRecord(input) ? input : {}
+  // Tool schemas spell the target `file_path`, `path`, or `Path`; compare keys
+  // case-insensitively so a schema rename cannot silently un-target the audit.
+  const targetKeys = new Set(['file_path', 'filepath', 'path', 'file', 'target'])
+  for (const [key, value] of Object.entries(record)) {
+    if (!targetKeys.has(key.toLowerCase())) continue
+    if (typeof value === 'string' && value.trim() !== '') out.push(normalizeTargetPath(value.trim()))
+  }
+  const patchText = record.input ?? record.patch ?? record.diff
+  if (typeof patchText === 'string') {
+    for (const line of patchText.split('\n')) {
+      const match = /^\*\*\* (?:Add|Update|Delete) File:\s*(.+)$/.exec(line.trim())
+        ?? /^\*\*\* Move to:\s*(.+)$/.exec(line.trim())
+      if (match?.[1] !== undefined) out.push(normalizeTargetPath(match[1].trim()))
+    }
+  }
+  return out
+}
+
 function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCall | null {
   if (event.type !== 'tool/call') return null
   const data = isRecord(event.data) ? event.data : {}
@@ -305,7 +339,7 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
   if ((lower === 'str_replace_editor' && strReplaceCommand !== 'view')
     || WRITE_TOOLS.has(lower)
     || /^(write|edit|patch|replace)/.test(lower)) {
-    return { tool: name || 'write', payload }
+    return { tool: name || 'write', payload, targets: writeToolTargets(rawInput) }
   }
   if (SHELL_TOOLS.has(lower)) {
     const cmdText = shellCommandText(rawInput, payload)
@@ -358,14 +392,15 @@ function checkLeadValidateTampering(cache: LeadPevEvidenceCache, rel: string, er
   const laneLower = rel.replaceAll('\\', '/').toLowerCase()
   let matchedTool: string | null = null
   for (const call of cache.mutatingCalls) {
-    // A shell call is attributed by its resolved write targets only: its payload
-    // can name the file as a *source* (`cp VALIDATE.md /tmp/out`), which is a
-    // read the BUG-586 matrix requires to pass (BUG-741).
-    if (!SHELL_TOOLS.has(call.tool.toLowerCase()) && call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool
-    // A resolved target names the file even when the payload split the path.
+    // Every mutation is attributed by its resolved write targets, never by the
+    // serialized payload: the payload names a *source* in `cp VALIDATE.md /tmp/x`
+    // (a read the BUG-586 matrix requires to pass) and names the file in the
+    // body of an unrelated write (BUG-741, BUG-750).
     for (const target of call.targets ?? []) {
       const normalized = path.posix.normalize(target.replaceAll('\\', '/')).toLowerCase()
-      if (normalized.endsWith('/validate.md') && normalized.includes(laneLower)) matchedTool = call.tool
+      if (normalized === validateLower || (normalized.endsWith('/validate.md') && normalized.includes(laneLower))) {
+        matchedTool = call.tool
+      }
     }
   }
   if (matchedTool) errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`)
@@ -523,6 +558,14 @@ export function checkPev(runDir: string): GateCheckResult {
       if (!files.exists(path.join(iterDir, file))) errors.push(`missing ${lane.rel}/${newest}/${file}`)
     }
     checkPevEvidence({ rel: `${lane.rel}/${newest}`, iterDir, runDir, state, errors, notes, leadCache })
+    // The tamper rule is about the Lead's log, not about which iteration is
+    // current: rewriting an earlier VALIDATE.md hides as much as rewriting the
+    // newest one, and the contract has no "latest round only" clause (BUG-756).
+    for (const entry of valid) {
+      if (entry.name === newest) continue
+      if (!files.exists(path.join(lane.dir, entry.name, 'VALIDATE.md'))) continue
+      checkLeadValidateTampering(leadCache, `${lane.rel}/${entry.name}`, errors)
+    }
     const validate = path.join(iterDir, 'VALIDATE.md')
     if (files.exists(validate)) {
       const verdict = readVerdict(files.read(validate))

@@ -1,0 +1,11 @@
+schema: bizsim
+created: 2026-12-14
+skip_specs: true
+x-conforms-to:
+  - "run/protocol::state.json has one atomic writer with bounded lock wait"
+  - "run/protocol::Headless HITL answers are run-scoped and fail closed"
+  - "run/gates::PEV gate enforces disposition, validator identity, attempt cap, and anti-tamper"
+  - "run/gates::Publishing requires a contained present record and audits failures"
+  - "run/gates::bsim check evaluates one named gate and audits failures"
+  - "run/protocol::Public research runs only from an approved frozen batch with provenance"
+x-schema-rev: 4

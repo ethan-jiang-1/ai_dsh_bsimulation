@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathsOf } from '../host/trace-log.ts'
 import { researchApprovalOf } from '../lib/research.ts'
-import { plainOperands, shellPipelines, shellStatements } from '../lib/shell.ts'
+import { plainOperands, redirectTargets, shellPipelines, shellStatements } from '../lib/shell.ts'
 import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.ts'
 import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.ts'
 import { caseFiles, readJsonObject } from '../lib/read.ts'
@@ -210,6 +210,36 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
       + 'record decisions with bsim decide',
   },
   {
+    rel: 'state.json',
+    code: BIZSIM_ERROR_CODES.STATE_WRITE_DENIED,
+    shellTarget: '(?:^|[\\s=<>|;&(])state\\.json(?:$|[\\s=<>|;&)])',
+    reason: 'state write denied: state.json is the run\'s single state authority and is written by bsim only',
+  },
+  {
+    rel: 'CURRENT.md',
+    code: BIZSIM_ERROR_CODES.STATE_WRITE_DENIED,
+    shellTarget: '(?:^|[\\s=<>|;&(])current\\.md(?:$|[\\s=<>|;&)])',
+    reason: 'state write denied: CURRENT.md is derived from state.json by bsim and cannot be written directly',
+  },
+  {
+    rel: 'RUN_RECORD.md',
+    code: BIZSIM_ERROR_CODES.STATE_WRITE_DENIED,
+    shellTarget: '(?:^|[\\s=<>|;&(])run_record\\.md(?:$|[\\s=<>|;&)])',
+    reason: 'state write denied: RUN_RECORD.md is the run\'s write-once identity record and is written by bsim only',
+  },
+  {
+    rel: 'logs/checks.md',
+    code: BIZSIM_ERROR_CODES.STATE_WRITE_DENIED,
+    shellTarget: 'checks\\.md',
+    reason: 'state write denied: logs/checks.md is the product\'s own gate audit and cannot be appended by agents',
+  },
+  {
+    rel: 'logs/present.jsonl',
+    code: BIZSIM_ERROR_CODES.STATE_WRITE_DENIED,
+    shellTarget: 'present\\.jsonl',
+    reason: 'state write denied: logs/present.jsonl is the host\'s present receipt and cannot be minted by an agent',
+  },
+  {
     rel: 'bin/bsim',
     code: BIZSIM_ERROR_CODES.CLI_WRAPPER_WRITE_DENIED,
     shellTarget: '\\bbin\\/bsim(?:\\.mjs|\\.cmd)?\\b',
@@ -232,16 +262,35 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
   },
 ]
 
-const REDIRECT_TOKEN = /^(\d*)(>>?|<)(.*)$/
 /** A command that does not mutate its arguments. A statement naming a protected
  * path is allowed only when its head is one of these and it carries no redirect. */
 const READ_ONLY_COMMANDS = new Set([
   'cat', 'head', 'tail', 'less', 'more', 'grep', 'egrep', 'fgrep', 'rg', 'wc', 'ls', 'stat', 'file',
   'diff', 'cmp', 'strings', 'od', 'xxd', 'jq', 'sha256sum', 'shasum', 'md5', 'md5sum', 'du', 'tree',
-  'test', '[', 'find', 'dirname', 'basename', 'realpath', 'readlink',
+  'test', '[', 'find', 'dirname', 'basename', 'realpath', 'readlink', 'cd', 'pushd', 'popd',
 ])
 /** Read-only git subcommands; a `git checkout`/`restore`/`rm` is not one of them. */
 const READ_ONLY_GIT = new Set(['diff', 'log', 'status', 'show', 'grep', 'ls-files', 'cat-file', 'blame', 'rev-parse'])
+/** `git` options that take the next word as their value, so it is not the subcommand. */
+const GIT_GLOBAL_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env', '--exec-path', '--upload-pack'])
+
+/**
+ * The git subcommand, skipping the global options that precede it.
+ *
+ * `git -C . diff <path>` runs `diff`, but taking the first non-flag word made
+ * `-C`'s directory look like the subcommand, so a read became `unknown` and was
+ * denied (BUG-772).
+ */
+function gitSubcommand(args: readonly string[]): string {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? ''
+    if (GIT_GLOBAL_VALUE.has(arg)) { index += 1; continue }
+    if (/^--[^=]+=/.test(arg)) continue
+    if (arg.startsWith('-')) continue
+    return arg
+  }
+  return ''
+}
 /** Prefixes that wrap a command without changing what it runs. */
 const WRAPPER_PREFIXES = new Set(['env', 'command', 'builtin', 'exec', 'sudo', 'time', 'nohup', 'nice', 'ionice'])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell'])
@@ -394,21 +443,9 @@ const SCRIPT_WRITE_PRIMITIVE = new RegExp(
 type MutationVerdict = 'read' | 'write' | 'unknown'
 
 /** True when a redirect target (not its source) names a protected path. */
+/** True when one statement's redirect target names a protected path. */
 function redirectWritesProtected(words: readonly string[]): boolean {
-  for (let index = 0; index < words.length; index += 1) {
-    const match = REDIRECT_TOKEN.exec(words[index] ?? '')
-    if (!match) continue
-    // `<` reads the file; only `>`, `>>`, and `>|` write it.
-    if ((match[2] ?? '').startsWith('<')) continue
-    const inline = (match[3] ?? '').trim()
-    if (inline !== '') {
-      if (!inline.startsWith('&') && mentionsProtectedPath(inline)) return true
-      continue
-    }
-    const next = words[index + 1] ?? ''
-    if (next !== '' && !next.startsWith('&') && mentionsProtectedPath(next)) return true
-  }
-  return false
+  return redirectTargets(words).some(target => mentionsProtectedPath(target))
 }
 
 const SOURCE_ONLY_HEADS = new Set(['cp', 'dd'])
@@ -428,7 +465,15 @@ const INTERPRETER_HEADS = new Set(['node', 'nodejs', 'deno', 'python', 'python3'
 /** The case CLI's human-approval writer is closed to agents; other subcommands are governed. */
 function caseCliVerdict(args: readonly string[]): MutationVerdict {
   const sub = args.filter(arg => !arg.startsWith('-'))
-  return sub[0] === 'research' && sub[1] === 'approve' ? 'write' : 'read'
+  if (sub[0] === 'research' && sub[1] === 'approve') return 'write'
+  // A research approval is a human decision with one writer: `bsim decide`
+  // accepts the same `research_approve` record, so the fence must deny that
+  // spelling too or the authority has two doors (BUG-771).
+  const researchApproval = args.some((arg, index) => (arg === '--type'
+    ? args[index + 1] === 'research_approve'
+    : arg === '--type=research_approve'))
+  if (sub[0] === 'decide' && researchApproval) return 'write'
+  return 'read'
 }
 
 /** `sed`/`perl`/`ruby`: an in-place flag writes the file operand; an inline script is judged by its primitives. */
@@ -450,7 +495,11 @@ function copyVerdict(args: readonly string[]): MutationVerdict {
   const ofTarget = operands.find(arg => arg.startsWith('of='))?.slice(3) ?? ''
   if (ofTarget !== '' && mentionsProtectedPath(ofTarget)) return 'write'
   const explicitDir = targetDirectoryOf(args)
-  if (explicitDir !== '' && mentionsProtectedPath(explicitDir)) return 'write'
+  if (explicitDir !== '') {
+    // `cp -t <dir> <src>...`: the target directory holds the destination and
+    // every other operand is a source, so a protected operand is a copy out.
+    return mentionsProtectedPath(explicitDir) ? 'write' : 'read'
+  }
   const destination = [...operands].reverse().find(arg => !arg.startsWith('if=') && !arg.startsWith('-'))
   // `cp <protected> /tmp/plan.json` is a copy out (the name survives, the parent
   // changes); only a destination inside a protected directory — or with no
@@ -479,7 +528,7 @@ function classifyStatement(words: readonly string[]): MutationVerdict {
   if (redirectWritesProtected(words)) return 'write'
   if (CASE_CLI_BASENAMES.has(head)) return caseCliVerdict(args)
   if (head === 'git') {
-    const sub = args.find(arg => !arg.startsWith('-')) ?? ''
+    const sub = gitSubcommand(args)
     if (!READ_ONLY_GIT.has(sub)) return 'unknown'
     const target = outputTargetOf(head, args, words)
     return target !== null && mentionsProtectedPath(target) ? 'write' : 'read'
@@ -504,10 +553,29 @@ function classifyStatement(words: readonly string[]): MutationVerdict {
 
 /** `find` is a read unless it deletes or executes. */
 function findVerdict(args: readonly string[]): MutationVerdict {
-  return args.some(arg => /^-(?:delete|exec|execdir|ok|okdir|fprint|fls)$/.test(arg)) ? 'unknown' : 'read'
+  return args.some(arg => /^-(?:delete|exec|execdir|ok|okdir|fprint|fprint0|fprintf|fls)$/.test(arg)) ? 'unknown' : 'read'
 }
 
 /** True when one statement may write a protected path. */
+/** A token a literal matcher cannot turn into one path: a glob, variable, or brace list. */
+const UNRESOLVABLE_TOKEN = /[*?[\]{}]|\$\{?[A-Za-z_(]/
+
+/**
+ * True when a statement a matcher cannot resolve may still write somewhere.
+ *
+ * The shell fence reads strings, not a shell: an unexpanded glob or variable in
+ * a write target (`> hum*\/ANSWERS.jso?`, `rm $f`) names no protected path until
+ * the shell expands it. Only writes fail closed here, so ordinary reads with a
+ * wildcard (`grep -n foo *.md`, `find . -name '*.md'`) stay allowed (BUG-752).
+ */
+function writesUnresolvableTarget(statement: readonly string[]): boolean {
+  const unresolved = (word: string): boolean => word !== '' && UNRESOLVABLE_TOKEN.test(word)
+  if (redirectTargets(statement).some(unresolved)) return true
+  const { head, args } = statementHead(statement)
+  if (!DESTRUCTIVE_HEADS.has(head) && head !== 'tee' && head !== 'dd') return false
+  return plainOperands(args).some(unresolved)
+}
+
 function statementTouchesProtected(statement: readonly string[]): boolean {
   // A statement whose only mention is a `<` redirect source is a read, not a
   // write: drop the source operand before asking whether it names a target.
@@ -515,6 +583,7 @@ function statementTouchesProtected(statement: readonly string[]): boolean {
     if (!/^<?$/.test(word) && !/^\d*<$/.test(word)) return true
     return index < 0
   })
+  if (writesUnresolvableTarget(statement) && classifyStatement(withoutSources) !== 'read') return true
   const mentions = mentionsProtectedPath(statement.join(' '))
     || mentionsProtectedPath(withoutSources.join(' '))
   if (!mentions) return false
@@ -553,10 +622,42 @@ function shellCommandTouchesProtected(command: string, depth = 0): boolean {
   return false
 }
 
+/** `DSH_HOME=<dir> bsim ...`: the product's own home, re-pointed by the caller. */
+const HOME_ASSIGNMENT = /\b(?:dsh_home|bsim_home|bizsim_home)\s*=/
+
+/**
+ * True when one statement re-points the product home and then runs the case CLI.
+ *
+ * Publish resolves the present evidence from the home it is given, so an agent
+ * that can choose the home can also choose a home where the session log is
+ * missing and a standalone receipt is trusted (BUG-755).
+ */
+function envDoctoredCaseCli(command: string): boolean {
+  for (const statement of shellStatements(command)) {
+    const text = statement.join(' ').toLowerCase()
+    if (!HOME_ASSIGNMENT.test(text)) continue
+    const names = statement.map(word => word.replace(/^.*[/\\]/, '').toLowerCase().replace(/=.*$/, ''))
+    if (names.some(name => CASE_CLI_BASENAMES.has(name))) return true
+  }
+  return false
+}
+
 /** The deny a shell call earns, in the protected list's order. */
 function shellMutationOf(command: string): { readonly code: string; readonly reason: string } | null {
-  if (!shellCommandTouchesProtected(command)) return null
   const lower = command.toLowerCase()
+  if (/\bbsim(?:\.mjs)?\b[^;&|\n]*\bdecide\b[^;&|\n]*\bresearch_approve\b/.test(lower)) {
+    return {
+      code: BIZSIM_ERROR_CODES.HITL_SHELL_WRITE_DENIED,
+      reason: 'HITL write denied: research approval is a human decision; an agent may run bsim research plan, not record the approval',
+    }
+  }
+  if (envDoctoredCaseCli(command)) {
+    return {
+      code: BIZSIM_ERROR_CODES.STATE_WRITE_DENIED,
+      reason: 'policy denied: re-pointing DSH_HOME/BSIM_HOME before the case CLI chooses the evidence the run is judged on',
+    }
+  }
+  if (!shellCommandTouchesProtected(command)) return null
   if (/\bbsim(?:\.mjs)?\b[^;&|\n]*\bresearch\s+approve\b/.test(lower)) {
     return {
       code: BIZSIM_ERROR_CODES.HITL_SHELL_WRITE_DENIED,

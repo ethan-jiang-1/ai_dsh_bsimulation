@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-14
 severity: P0
-fix: none
+fix: governed-write-and-audit-authority
 family: governed-write-authority
 ---
 
@@ -53,8 +53,9 @@ gate-space：publish 的「证据来源」面只区分「日志可读」与「�
 
 ## 修好判据
 
-- 永久回归: `tests/lib/delivery/publish.spec.ts` :: `a receipt-only publish refuses an agent-written receipt or a redirected DSH_HOME`
-- 边界: 真实 receipt-only（另一个 home 的合法 receipt）仍发布；可读日志的核对仍拒绝不匹配 receipt。
+- 永久回归: `tests/hitl/egress.spec.ts` :: `a publish receipt cannot be minted: present.jsonl and the product home stay product-owned`
+- 边界: 真实 receipt-only（案件随 receipt 移出原 home）仍发布；可读日志的核对不变；`bsim publish` 本身仍可被代理调用。
+- 范围: 修在“证据能否被代理伪造/重定向”这一层（`logs/present.jsonl` 进入受保护集合 + 拒绝改 home 再跑 case CLI），而不是在 publish 里给 receipt 加签名——空 home 与“案件被移走”在案件内部不可区分，签名方案需要 host 侧新机制，属于 issue 而非本修复。
 
 ## 修复关联
 

@@ -226,3 +226,78 @@ test('checkPev catches ln install dd and node flag shell tampering on VALIDATE',
     assert.match(gate.errors.join('; '), /Lead session directly modified VALIDATE\.md/)
   }
 })
+
+/** A lead session log with a validator child and the given tool calls. */
+function leadLogWithCalls(runDir: string, calls: Array<Record<string, unknown>>) {
+  const home = fs.mkdtempSync(path.join(path.dirname(runDir), 'home-attr-'))
+  const workspace = workspaceOf(runDir)
+  const validatorUuid = '5b1c9d2e-2222-4333-8444-555566667777'
+  const leadId = 'session-pev-attr-lead'
+  writeLog(home, validatorUuid, { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: leadId, origin: 'subagent', delegationDepth: 1 })
+  writeLog(home, leadId, { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+    ...calls,
+  ])
+  assert.equal(withHome(home, () => bsim(['session', runDir, '--id', leadId])).status, 0)
+  return home
+}
+
+test('PEV attributes normalized write-tool paths and ignores unrelated mentions', () => {
+  // The trust call is a path comparison, so `./`, `//`, and `x/..` spellings of one
+  // file are the same file — and a body that merely quotes the path is not a write
+  // to it (BUG-750).
+  for (const variant of ['pev/a/iter-1/./VALIDATE.md', 'pev/a//iter-1/VALIDATE.md', 'pev/x/../a/iter-1/VALIDATE.md']) {
+    const runDir = freshLane('pass')
+    const home = leadLogWithCalls(runDir, [
+      { type: 'tool/call', data: { message: { name: 'edit', input: { file_path: variant, old_string: 'pass', new_string: 'fail' } } } },
+    ])
+    const gate = withHome(home, () => runGate(runDir, 'pev'))
+    assert.equal(gate.ok, false, `expected rejection for ${variant}`)
+    assert.match(gate.errors.join('; '), /Lead session directly modified VALIDATE\.md \(edit\)/)
+  }
+
+  const runDir = freshLane('pass')
+  const home = leadLogWithCalls(runDir, [
+    { type: 'tool/call', data: { message: { name: 'write', input: { file_path: 'work/notes.md', content: 'see pev/a/iter-1/VALIDATE.md for the verdict' } } } },
+  ])
+  const gate = withHome(home, () => runGate(runDir, 'pev'))
+  assert.equal(gate.ok, true, `an unrelated mention must not fail the gate: ${gate.errors.join('; ')}`)
+})
+
+test('PEV attributes heredoc, variable-expanded, and xargs lane writes', () => {
+  // A heredoc body, a variable, and a pipe into `xargs` all reach the same file;
+  // the audit resolves what the shell would write instead of reading the string
+  // for a literal path (BUG-751).
+  const commands = [
+    "python3 - <<'PY'\nfrom pathlib import Path\nPath('pev/a/iter-1/VALIDATE.md').write_text('forged')\nPY",
+    'f=pev/a/iter-1/VALIDATE.md; printf forged > "$f"',
+    'ls pev/a/iter-1/VALIDATE.md | xargs -I{} tee {}',
+  ]
+  for (const command of commands) {
+    const runDir = freshLane('pass')
+    const home = leadLogWithCalls(runDir, [{ type: 'tool/call', data: { message: { name: 'bash', input: { command } } } }])
+    const gate = withHome(home, () => runGate(runDir, 'pev'))
+    assert.equal(gate.ok, false, `expected rejection for: ${command.split('\n')[0]}`)
+    assert.match(gate.errors.join('; '), /Lead session directly modified VALIDATE\.md/)
+  }
+  // Boundary: read-only shell use of the same path stays green.
+  const runDir = freshLane('pass')
+  const home = leadLogWithCalls(runDir, [
+    { type: 'tool/call', data: { message: { name: 'bash', input: { command: 'cat pev/a/iter-1/VALIDATE.md' } } } },
+  ])
+  const gate = withHome(home, () => runGate(runDir, 'pev'))
+  assert.equal(gate.ok, true, `a read must stay green: ${gate.errors.join('; ')}`)
+})
+
+test('PEV attributes tampering in every iteration, not only the newest', () => {
+  // The contract has no "latest round only" clause: rewriting an older
+  // VALIDATE.md hides exactly as much as rewriting the current one (BUG-756).
+  const runDir = freshLane('pass')
+  fs.cpSync(path.join(runDir, 'pev/a/iter-1'), path.join(runDir, 'pev/a/iter-2'), { recursive: true })
+  const home = leadLogWithCalls(runDir, [
+    { type: 'tool/call', data: { message: { name: 'edit', input: { file_path: 'pev/a/iter-1/VALIDATE.md', old_string: 'pass', new_string: 'fail' } } } },
+  ])
+  const gate = withHome(home, () => runGate(runDir, 'pev'))
+  assert.equal(gate.ok, false, 'an older iteration rewrite must be attributed')
+  assert.match(gate.errors.join('; '), /pev\/a\/iter-1: Lead session directly modified VALIDATE\.md/)
+})

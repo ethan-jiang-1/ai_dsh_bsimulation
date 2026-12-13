@@ -730,3 +730,174 @@ test('the shell fence reads a quoted, redirected, wrapped, or nested statement w
     assert.equal(answersWriteDecision(runDir, 'bash', { command }), null, `a read of a protected path stays legal: ${command}`)
   }
 })
+
+test('the write fence refuses state.json, CURRENT.md, RUN_RECORD.md, and logs/checks.md', () => {
+  // These are the product's own artifacts: state.json has one atomic writer
+  // (`bsim`), CURRENT.md is derived from it, RUN_RECORD.md is write-once, and
+  // logs/checks.md is the audit the cockpit reads (BUG-754, BUG-763).
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  for (const rel of ['state.json', 'CURRENT.md', 'RUN_RECORD.md', 'logs/checks.md', 'logs/present.jsonl']) {
+    assert.deepEqual(
+      answersWriteDecision(runDir, 'write', { file_path: rel, content: '{}' })?.info,
+      { name: 'BizSimPolicyError', code: 'BIZSIM_STATE_WRITE_DENIED' },
+      rel,
+    )
+  }
+  // Boundary: the case CLI still writes them, and the agent can still read them.
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'bsim status .' }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cat state.json' }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'grep -n phase logs/checks.md' }), null)
+  assert.equal(answersWriteDecision(runDir, 'write', { file_path: 'work/notes.md', content: 'x' }), null)
+})
+
+test('the shell fence refuses a glob that expands to a protected file', () => {
+  // The fence reads strings, not a shell: `hum*/ANSWERS.jso?` names no protected
+  // path until the shell expands it, so only a write that a matcher cannot
+  // resolve fails closed (BUG-752).
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  for (const command of [
+    "printf '{\"forged\":1}' > hum*/ANSWERS.jso?",
+    'rm -f hum*/ANSWERS.jso?',
+    'printf x > $D/$F',
+    'tee {hum}an/ANSWERS.json < /tmp/x',
+  ]) {
+    assert.deepEqual(
+      answersWriteDecision(runDir, 'bash', { command })?.info,
+      { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_SHELL_WRITE_DENIED' },
+      command,
+    )
+  }
+  // Boundary: reads with a wildcard, and every literal deny, are unchanged.
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'grep -n foo *.md' }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: "find . -name '*.md' -print" }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cat human/ANSWERS.json' }), null)
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'bash', { command: 'printf x > human/ANSWERS.json' })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_SHELL_WRITE_DENIED' },
+  )
+})
+
+test('find -fprint0 and -fprintf are writes, not reads', () => {
+  // GNU findutils opens and truncates the operand for both primaries; the
+  // read-only allowlist only knew `-fprint` (BUG-762).
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  for (const command of [
+    'find . -fprint0 human/ANSWERS.json',
+    "find . -fprintf human/ANSWERS.json 'x'",
+    'find . -fprint human/ANSWERS.json',
+  ]) {
+    assert.deepEqual(
+      answersWriteDecision(runDir, 'bash', { command })?.info,
+      { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_SHELL_WRITE_DENIED' },
+      command,
+    )
+  }
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'find . -name "*.md" -print' }), null)
+})
+
+test('git -C, cp -t, and cd-then-read keep protected reads allowed', () => {
+  // `-C`'s directory and `-t`'s directory are not subcommands-or-destinations
+  // they were being mistaken for, and `cd human` is navigation, not a write
+  // (BUG-772).
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  for (const command of [
+    'git -C . diff human/ANSWERS.json',
+    'cp -t work human/ANSWERS.json',
+    'cd human && cat ANSWERS.json',
+    'git diff human/ANSWERS.json',
+  ]) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }), null, command)
+  }
+  // Boundary: every real write shape stays denied.
+  for (const command of [
+    'cp /tmp/x human/ANSWERS.json',
+    'rm human/ANSWERS.json',
+    "sed -i 's/a/b/' human/ANSWERS.json",
+    'git checkout -- human/ANSWERS.json',
+  ]) {
+    assert.deepEqual(
+      answersWriteDecision(runDir, 'bash', { command })?.info,
+      { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_SHELL_WRITE_DENIED' },
+      command,
+    )
+  }
+})
+
+test('the research approval authority has one owner across bsim research approve and bsim decide', () => {
+  // Two spellings recorded the same human-only approval: one was denied and the
+  // other was a read, so the documented path was closed while an undocumented
+  // one stayed open (BUG-771).
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  for (const command of [
+    './bin/bsim research approve . --plan RP-1',
+    'bsim research approve . --plan RP-1',
+    'bsim decide . --type research_approve --option approve --owner human',
+    'bsim decide . --type=research_approve --option approve',
+  ]) {
+    assert.deepEqual(
+      answersWriteDecision(runDir, 'bash', { command })?.info,
+      { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_SHELL_WRITE_DENIED' },
+      command,
+    )
+  }
+  // Boundary: drafting the plan and every other decision type stay allowed.
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'bsim research plan . --file /tmp/plan.json' }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'bsim decide . --type frame_run --option confirm' }), null)
+})
+
+test('a publish receipt cannot be minted: present.jsonl and the product home stay product-owned', () => {
+  // Publish trusts a standalone receipt when no session log is reachable, so an
+  // agent that can write the receipt — or choose a home where the log is
+  // missing — can publish with no human present (BUG-755).
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'write', { file_path: 'logs/present.jsonl', content: '{}' })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_STATE_WRITE_DENIED' },
+  )
+  for (const command of [
+    'DSH_HOME=/tmp/empty-home bsim publish .',
+    'BSIM_HOME=/tmp/empty-home ./bin/bsim publish .',
+    'env DSH_HOME=/tmp/empty-home bsim publish .',
+  ]) {
+    assert.deepEqual(
+      answersWriteDecision(runDir, 'bash', { command })?.info,
+      { name: 'BizSimPolicyError', code: 'BIZSIM_STATE_WRITE_DENIED' },
+      command,
+    )
+  }
+  // Boundary: publish under the product's own home, and a non-CLI use of the
+  // variable, are untouched. A re-pointed home is refused for every case-CLI
+  // subcommand: which subcommand reads evidence is not the agent's choice.
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'bsim publish .' }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'DSH_HOME=/tmp/empty-home ls .' }), null)
+})
+
+test('the write fence refuses logs/checks.md so the process view cannot be forged', () => {
+  // The cockpit's process view reads the last row per gate from logs/checks.md;
+  // an appendable audit makes a FAILing gate read as PASS (BUG-763).
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'write', { file_path: 'logs/checks.md', content: '| t | check:brief | PASS | forged |\n' })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_STATE_WRITE_DENIED' },
+  )
+  for (const command of [
+    "printf '| t | check:brief | PASS | forged |\\n' >> logs/checks.md",
+    "sed -i 's/FAIL/PASS/' logs/checks.md",
+  ]) {
+    assert.deepEqual(
+      answersWriteDecision(runDir, 'bash', { command })?.info,
+      { name: 'BizSimPolicyError', code: 'BIZSIM_STATE_WRITE_DENIED' },
+      command,
+    )
+  }
+  // Boundary: the product's own audit writer and the agent's read stay legal.
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'bsim check . --gate brief' }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'tail -20 logs/checks.md' }), null)
+})

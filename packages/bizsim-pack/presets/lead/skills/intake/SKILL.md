@@ -32,8 +32,10 @@ description: Use when a new BP arrives and the Lead must run H0 — write the fr
    `purpose`, `urls` (exact https), `limits`, and `output_handling`. Write it
    with `./bin/bsim research plan <run> --file <plan.json>` once `B-*` ids exist
    (before `basis_authorize`); at H0 include the draft in the H0 card but
-   approve it only after `basis`. Then record
-   `./bin/bsim research approve <run> --plan <plan_id>` after human approval.
+   approve it only after `basis`. The approval itself is human-only: ask the
+   human to record it, or record it from outside the session — the fence denies
+   `bsim research approve` and `bsim decide --type research_approve` to agents,
+   so do not run either, and do not re-spell the approval another way.
    Do not fetch before approval; `web_search` is unavailable and `web_fetch` is
    exact-URL only.
 6. Ask one H0 card with: run type, decision question, the frame summary (success

@@ -103,6 +103,20 @@ const WRITE_PRIMITIVE = new RegExp([
   '|open\\s*\\([^)]*[\\u0027"][wax+]',
 ].join(''))
 
+/** Every redirect target in one statement: a `<` source is a read, `>&N` a descriptor. */
+export function redirectTargets(statement: readonly string[]): string[] {
+  const out: string[] = []
+  for (let index = 0; index < statement.length; index += 1) {
+    const match = REDIRECT_TOKEN.exec(statement[index] ?? '')
+    if (!match) continue
+    if ((match[2] ?? '').startsWith('<')) continue
+    const inline = (match[3] ?? '').trim()
+    const target = inline !== '' ? inline : (statement[index + 1] ?? '')
+    if (target !== '' && !target.startsWith('&')) out.push(target)
+  }
+  return out
+}
+
 /**
  * Every path a shell statement writes, resolved against the statement's own
  * working directory (`cd <dir> && …`) or the caller's base.
@@ -118,8 +132,32 @@ const WRITE_PRIMITIVE = new RegExp([
 export function shellWriteTargets(command: string, baseDir: string): string[] {
   const targets: string[] = []
   let cwd = baseDir.replaceAll('\\', '/').replace(/\/+$/, '')
-  const resolve = (target: string): string => path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
+  /** `NAME=value` seen earlier in this command, so `> "$f"` can be resolved. */
+  const vars = new Map<string, string>()
+  const expand = (text: string): string => text.replace(
+    /\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
+    (whole: string, braced?: string, bare?: string): string => vars.get(braced ?? bare ?? '') ?? whole,
+  )
+  const resolve = (raw: string): string => {
+    const target = expand(raw)
+    return path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
+  }
+  // A heredoc body is an inline program: `python3 - <<'PY' … Path("…").write_text(…)`
+  // writes exactly like `python3 -c`, so its literals are targets (BUG-751).
+  for (const body of heredocBodies(command)) {
+    if (!WRITE_PRIMITIVE.test(body)) continue
+    for (const literal of quotedPathLiterals(body)) targets.push(resolve(literal))
+  }
+  // `ls <path> | xargs -I{} tee {}`: the path reaches the writer on stdin, so a
+  // consumer stage adopts the paths named to its left (BUG-751).
+  for (const stage of pipelineConsumers(command)) {
+    for (const literal of stage.sources) targets.push(resolve(literal))
+  }
   for (const statement of shellStatements(command.replaceAll('\\', '/'))) {
+    for (const word of statement) {
+      const assignment = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(word)
+      if (assignment?.[1] !== undefined) vars.set(assignment[1], expand(assignment[2] ?? ''))
+    }
     const head = (statement[0] ?? '').toLowerCase().replace(/^.*\//, '')
     if (head === 'cd') {
       const next = plainOperands(statement.slice(1))[0]
@@ -127,14 +165,7 @@ export function shellWriteTargets(command: string, baseDir: string): string[] {
       continue
     }
     // Every redirect target is a write; a `<` source is a read.
-    for (let index = 0; index < statement.length; index += 1) {
-      const match = REDIRECT_TOKEN.exec(statement[index] ?? '')
-      if (!match) continue
-      if ((match[2] ?? '').startsWith('<')) continue
-      const inline = (match[3] ?? '').trim()
-      const target = inline !== '' ? inline : (statement[index + 1] ?? '')
-      if (target !== '' && !target.startsWith('&')) targets.push(resolve(target))
-    }
+    for (const target of redirectTargets(statement)) targets.push(resolve(target))
     const args = statement.slice(1)
     // `bash -c '<script>'` runs another command; `node -e '<script>'` holds the
     // paths as literals. Both must contribute their writes (BUG-741 class).
@@ -174,6 +205,54 @@ export function shellWriteTargets(command: string, baseDir: string): string[] {
     }
   }
   return targets
+}
+
+const HEREDOC_MARKER = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g
+
+/** The bodies of every heredoc in one command, in order. */
+function heredocBodies(command: string): string[] {
+  const bodies: string[] = []
+  const lines = command.split('\n')
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? ''
+    HEREDOC_MARKER.lastIndex = 0
+    const marker = HEREDOC_MARKER.exec(line)
+    const delimiter = marker?.[2]
+    if (delimiter === undefined) continue
+    const body: string[] = []
+    for (index += 1; index < lines.length; index += 1) {
+      if ((lines[index] ?? '').trim() === delimiter) break
+      body.push(lines[index] ?? '')
+    }
+    bodies.push(body.join('\n'))
+  }
+  return bodies
+}
+
+/** Path-shaped string literals in one script body. */
+function quotedPathLiterals(text: string): string[] {
+  const out: string[] = []
+  for (const match of text.matchAll(/(['"])([^'"\n]+)\1/g)) {
+    const value = match[2] ?? ''
+    if (value !== '' && (value.includes('/') || /\.[A-Za-z0-9]+$/.test(value))) out.push(value)
+  }
+  return out
+}
+
+/** A stage that consumes stdin destructively, plus the paths named to its left. */
+function pipelineConsumers(command: string): Array<{ readonly sources: string[] }> {
+  const parts = command.split('\n').flatMap(line => line.split(/(?<!\|)\|(?!\|)/))
+  if (parts.length < 2) return []
+  const consumers: Array<{ readonly sources: string[] }> = []
+  for (let index = 1; index < parts.length; index += 1) {
+    const stage = (parts[index] ?? '').trim()
+    const head = (stage.split(/\s+/)[0] ?? '').toLowerCase().replace(/^.*\//, '')
+    if (!['xargs', 'tee', 'rm', 'mv', 'cp', 'sed', 'dd', 'install', 'touch'].includes(head)) continue
+    const sources = parts.slice(0, index).flatMap(part => quotedPathLiterals(part)
+      .concat((part.match(/(?:^|\s)([^\s|;&'"]+\/[^\s|;&'"]*)/g) ?? []).map(token => token.trim())))
+    if (sources.length > 0) consumers.push({ sources })
+  }
+  return consumers
 }
 
 /**

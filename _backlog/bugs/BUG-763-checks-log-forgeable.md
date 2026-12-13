@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-14
 severity: P1
-fix: none
+fix: governed-write-and-audit-authority
 family: governed-write-authority
 ---
 
@@ -51,8 +51,9 @@ gate-space：cockpit 证据文件的写权限面；BUG-744/745 只处理读取�
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/egress.spec.ts` :: `the write fence refuses logs/checks.md and the process view ignores agent-appended rows`
+- 永久回归: `tests/hitl/egress.spec.ts` :: `the write fence refuses logs/checks.md so the process view cannot be forged`
 - 边界: `bsim check`/`advance` 的正常审计 append 保持；缺失 checks.md 的既有处理不变。
+- 范围: 只做“写不进去”，不改 process 的读模型——该文件没有可认证的作者标记，读侧无法区分行是谁写的；真正的边界是让代理写不进（`logs/checks.md` 进入受保护集合），而不是在读取端猜作者。
 
 ## 修复关联
 

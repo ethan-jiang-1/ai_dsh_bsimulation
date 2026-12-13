@@ -80,11 +80,17 @@ function runsIn(workspace: unknown): RunsInResult {
   if (typeof workspace !== 'string' || workspace.trim() === '') return { cases: [], unreadable: false }
   try {
     const root = runSetDir(workspace)
-    const cases = readRunSetEntries(root)
+    const dirs = readRunSetEntries(root)
       .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
       .map(entry => path.join(root, entry.name))
-      .filter(dir => isRunDir(dir))
-    return { cases, unreadable: false }
+    const cases = dirs.filter(dir => isRunDir(dir))
+    // A case that lost `state.json` or `RUN_RECORD.md` is not an absent case: its
+    // directory is still here and still ownable by a fence, so the run set is
+    // what cannot be determined. Failing closed keeps `rm state.json` from
+    // turning the whole case out of scope (BUG-753).
+    const damaged = dirs.some(dir => !isRunDir(dir) && (path.basename(dir).startsWith('case-')
+      || ['state.json', 'RUN_RECORD.md'].some(marker => lstatOrNull(path.join(dir, marker)) !== null)))
+    return { cases, unreadable: damaged }
   } catch (error) {
     const code = errorCodeOf(error) ?? ''
     if (code === 'ENOENT' || code === 'ENOTDIR') return { cases: [], unreadable: false }
