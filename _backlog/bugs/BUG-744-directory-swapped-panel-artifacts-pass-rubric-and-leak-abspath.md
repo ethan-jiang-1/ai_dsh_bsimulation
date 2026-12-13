@@ -51,13 +51,13 @@ family: artifact-file-kind-preflight
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/gates/artifact-gates.spec.ts -t "directory-swapped panel/RUBRIC"` -> FAIL `AssertionError: a directory-swapped panel/RUBRIC.md must fail the panel gate`（目录被当作有效 rubric 通过；PANEL.md 为目录时错误信息带宿主绝对路径）
-- 后绿: 同一命令 -> 1 passed（RUBRIC/PANEL 目录替换均以 `panel/<rel> is a directory, not a regular file` 拒绝，报错不含宿主路径；普通文件仍通过；`caseFiles.read` 报 run-relative 路径）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/gates/artifact-gates.spec.ts -t "directory-swapped panel/RUBRIC"` -> FAIL `AssertionError: a directory-swapped panel/RUBRIC.md must fail the panel gate`
+- 后绿: 同一命令 -> 1 passed（RUBRIC/PANEL 目录替换均以 `panel/<rel> is a directory, not a regular file` 拒绝且不含宿主路径；`basis`/`sources` 直接读 JSON 的门也改为具名诊断而非 EISDIR；普通文件仍通过）
 - 变异: `pnpm backlog:prove-red BUG-744-directory-swapped-panel-artifacts-pass-rubric-and-leak-abspath`（反向补丁见下：恢复 exists 判定与绝对路径诊断）
 
 ```diff
 diff --git a/packages/bizsim-pack/src/lib/brief-render.ts b/packages/bizsim-pack/src/lib/brief-render.ts
-index 3c05c39a..eb4c9eea 100644
+index db694255..eb4c9eea 100644
 --- a/packages/bizsim-pack/src/lib/brief-render.ts
 +++ b/packages/bizsim-pack/src/lib/brief-render.ts
 @@ -277,11 +277,9 @@ function targetProblem(runDir: string, file: string): string | null {
@@ -74,14 +74,17 @@ index 3c05c39a..eb4c9eea 100644
    try {
      // bizsim-lint-allow no-raw-case-fs: W_OK precheck after assertContainedPath(rejectSymlinks) and the regular-file check
      fs.accessSync(file, fs.constants.W_OK)
-@@ -344,10 +342,7 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
+@@ -344,13 +342,7 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
    }
    const targets = [assessmentPath(runDir)]
    const final = finalFile(runDir)
 -  // "present but not a regular file" is a preflight failure, not an absent
 -  // document to skip: silently committing the other two would hide it (BUG-745).
    if (final.isFile) targets.push(final.path)
--  else if (final.exists) return { ok: false, errors: ['deliverables/FINAL.md is not a regular file'] }
+-  else if (final.exists) {
+-    const problem = caseFiles(runDir).requireFile(final.path)
+-    return { ok: false, errors: [problem ?? 'deliverables/FINAL.md is not a regular file'] }
+-  }
    const decisionFile = briefPath(runDir)
    const problems = [...targets, decisionFile]
      .map(file => targetProblem(runDir, file))
@@ -125,10 +128,10 @@ index bc591773..22fa30a7 100644
    return { ok: errors.length === 0, errors }
  }
 diff --git a/packages/bizsim-pack/src/lib/read.ts b/packages/bizsim-pack/src/lib/read.ts
-index 814c8ec9..08d0d7d8 100644
+index c0f440d1..185d0451 100644
 --- a/packages/bizsim-pack/src/lib/read.ts
 +++ b/packages/bizsim-pack/src/lib/read.ts
-@@ -196,47 +196,11 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+@@ -203,47 +203,11 @@ export function caseFiles(runDir: string): CaseFilesHandle {
          const code = errorCodeOf(error)
          const kind = code === 'EISDIR' ? 'a directory' : code === 'EACCES' || code === 'EPERM' ? 'unreadable' : null
          if (kind !== null) {

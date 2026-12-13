@@ -52,15 +52,15 @@ family: host-write-egress-fence
 ## 红绿证据
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/dsh-agent-loop-host.spec.ts -t "self-approve research"` -> FAIL `agents must not write the research plan  true !== false`
-- 后绿: 同一命令 -> 1 passed（两种写工具均被拒、未获批 URL 不放行、无账本行的 approved 计划不放行；人类记录 `research_approve` 后同一 URL 可抓取）
-- 变异: `pnpm backlog:prove-red BUG-733-agent-self-approves-research-plan-bypassing-web-egress`（反向补丁见下）
+- 后绿: 同一命令 -> 1 passed（写工具被拒、未获批 URL 不放行、无账本行的 approved 计划不放行；人类记录 `research_approve` 后放行；`bsim research approve` 经 shell 亦被拒）
+- 变异: `pnpm backlog:prove-red BUG-733-agent-self-approves-research-plan-bypassing-web-egress`（反向补丁见下：计划文件移出保护表、去掉账本判定）
 
 ```diff
 diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
-index 2b2e2767..5d7632c3 100644
+index f9d1592e..ddb5e850 100644
 --- a/packages/bizsim-pack/src/hitl/egress.ts
 +++ b/packages/bizsim-pack/src/hitl/egress.ts
-@@ -194,13 +194,6 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
+@@ -195,13 +195,6 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
      shellCode: BIZSIM_ERROR_CODES.HITL_SHELL_WRITE_DENIED,
      reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents',
    },
@@ -74,7 +74,7 @@ index 2b2e2767..5d7632c3 100644
    {
      rel: 'decisions/DECISIONS.md',
      code: BIZSIM_ERROR_CODES.DECISIONS_WRITE_DENIED,
-@@ -710,15 +703,6 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
+@@ -773,15 +766,6 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
        `web access denied: research plan is ${asText(plan.status, 'unapproved')}, not approved`,
      )
    }

@@ -45,13 +45,13 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/gates/gates.spec.ts -t "workdir or cd into lane"` -> FAIL `AssertionError: a bash write of VALIDATE.md must fail the pev gate (workdir)`（`workdir` 形式写入未被归属）
-- 后绿: 同一命令 -> 1 passed（直接路径、workdir、cd 三种写入均判为篡改；同样位置的只读 `cat`/`sed -n` 仍通过）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/gates/gates.spec.ts -t "workdir or cd into lane"` -> FAIL `a bash write of VALIDATE.md must fail the pev gate (workdir)`（`workdir` 形式写入未被归属）
+- 后绿: 同一命令 -> 1 passed（直接路径、`workdir`、`./` 段、`cd`、嵌套 `bash -c`、`node -e`/`python3 -c` 的写入均归属；只读 `cat`/`sed -n`/copy-out/`tee <` 仍放行）
 - 变异: `pnpm backlog:prove-red BUG-741-pev-lead-tamper-check-bypassed-by-bash-workdir-or-cd`（反向补丁见下：恢复仅按 payload 子串归属）
 
 ```diff
 diff --git a/packages/bizsim-pack/src/lib/gates/pev.ts b/packages/bizsim-pack/src/lib/gates/pev.ts
-index 038bc7bb..6bffc499 100644
+index 6749d559..6bffc499 100644
 --- a/packages/bizsim-pack/src/lib/gates/pev.ts
 +++ b/packages/bizsim-pack/src/lib/gates/pev.ts
 @@ -9,7 +9,6 @@ import { describeSessionLookup, forEachSessionEvent, isSessionId, type SessionEv
@@ -94,19 +94,23 @@ index 038bc7bb..6bffc499 100644
    }
    return null
  }
-@@ -355,15 +338,9 @@ function checkLeadValidateTampering(cache: LeadPevEvidenceCache, rel: string, er
+@@ -355,18 +338,9 @@ function checkLeadValidateTampering(cache: LeadPevEvidenceCache, rel: string, er
      return
    }
    const validateLower = `${rel}/VALIDATE.md`.replaceAll('\\', '/').toLowerCase()
 -  const laneLower = rel.replaceAll('\\', '/').toLowerCase()
    let matchedTool: string | null = null
    for (const call of cache.mutatingCalls) {
-     if (call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool
+-    // A shell call is attributed by its resolved write targets only: its payload
+-    // can name the file as a *source* (`cp VALIDATE.md /tmp/out`), which is a
+-    // read the BUG-586 matrix requires to pass (BUG-741).
+-    if (!SHELL_TOOLS.has(call.tool.toLowerCase()) && call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool
 -    // A resolved target names the file even when the payload split the path.
 -    for (const target of call.targets ?? []) {
--      const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
+-      const normalized = path.posix.normalize(target.replaceAll('\\', '/')).toLowerCase()
 -      if (normalized.endsWith('/validate.md') && normalized.includes(laneLower)) matchedTool = call.tool
 -    }
++    if (call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool
    }
    if (matchedTool) errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`)
  }

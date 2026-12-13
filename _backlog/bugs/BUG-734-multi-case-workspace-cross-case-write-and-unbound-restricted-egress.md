@@ -53,15 +53,15 @@ family: host-write-egress-fence
 ## 红绿证据
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/dsh-agent-loop-host.spec.ts -t "cross-case ANSWERS"` -> FAIL `a session must not write a sibling case ANSWERS.json  true !== false`
-- 后绿: 同一命令 -> 1 passed（兄弟案件写入被拒；未绑定会话在含受限案件的工作区不放行 web 与 shell；无案件工作区仍放行）
-- 变异: `pnpm backlog:prove-red BUG-734-multi-case-workspace-cross-case-write-and-unbound-restricted-egress`（反向补丁见下）
+- 后绿: 同一命令 -> 1 passed（兄弟案件写入被拒；未绑定会话在含受限案件的工作区不放行 web/shell；不可读 run set 下 shell 写入 `runs/` 被拒；无案件工作区仍放行）
+- 变异: `pnpm backlog:prove-red BUG-734-multi-case-workspace-cross-case-write-and-unbound-restricted-egress`（反向补丁见下：围栏退回单 run、未绑定放行）
 
 ```diff
 diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
-index 2b2e2767..e9a7cc5d 100644
+index f9d1592e..b0c8affc 100644
 --- a/packages/bizsim-pack/src/hitl/egress.ts
 +++ b/packages/bizsim-pack/src/hitl/egress.ts
-@@ -577,25 +577,8 @@ export function answersWriteDecision(
+@@ -640,25 +640,8 @@ export function answersWriteDecision(
    args: unknown = {},
    options: { readonly cwd?: string | null | undefined } = {},
  ): PolicyDenyDecision | null {
@@ -88,7 +88,7 @@ index 2b2e2767..e9a7cc5d 100644
    if (dirs.length === 0) return null
    const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
      ? options.cwd
-@@ -623,23 +606,8 @@ export function answersWriteDecision(
+@@ -686,23 +669,8 @@ export function answersWriteDecision(
  /** Decide whether a `web_fetch` or `web_search` call is permitted by run posture and `research/plan.json`. */
  export function webEgressDecision(scope: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
    if (!WEB_TOOLS.has(toolName)) return null

@@ -49,13 +49,13 @@ family: artifact-file-kind-preflight
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "directory-swapped deliverables"` -> FAIL `AssertionError: Missing expected exception: a directory-swapped FINAL.md must fail the preflight`（目录化的 FINAL 被静默跳过，另两份照常提交）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "directory-swapped deliverables"` -> FAIL `AssertionError: Missing expected exception: a directory-swapped FINAL.md must fail the preflight`
 - 后绿: 同一命令 -> 1 passed（FINAL/ASSESSMENT 目录替换均在预检期以相对路径诊断拒绝，两份文档字节不变；三份合法常规文件仍原子提交）
 - 变异: `pnpm backlog:prove-red BUG-745-bsim-brief-write-skips-dir-final-and-preflight-misses-dir-assessment`（反向补丁见下：恢复 `isFile` 跳过与 exists/W_OK 预检）
 
 ```diff
 diff --git a/packages/bizsim-pack/src/lib/brief-render.ts b/packages/bizsim-pack/src/lib/brief-render.ts
-index 3c05c39a..eb4c9eea 100644
+index db694255..eb4c9eea 100644
 --- a/packages/bizsim-pack/src/lib/brief-render.ts
 +++ b/packages/bizsim-pack/src/lib/brief-render.ts
 @@ -277,11 +277,9 @@ function targetProblem(runDir: string, file: string): string | null {
@@ -72,14 +72,17 @@ index 3c05c39a..eb4c9eea 100644
    try {
      // bizsim-lint-allow no-raw-case-fs: W_OK precheck after assertContainedPath(rejectSymlinks) and the regular-file check
      fs.accessSync(file, fs.constants.W_OK)
-@@ -344,10 +342,7 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
+@@ -344,13 +342,7 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
    }
    const targets = [assessmentPath(runDir)]
    const final = finalFile(runDir)
 -  // "present but not a regular file" is a preflight failure, not an absent
 -  // document to skip: silently committing the other two would hide it (BUG-745).
    if (final.isFile) targets.push(final.path)
--  else if (final.exists) return { ok: false, errors: ['deliverables/FINAL.md is not a regular file'] }
+-  else if (final.exists) {
+-    const problem = caseFiles(runDir).requireFile(final.path)
+-    return { ok: false, errors: [problem ?? 'deliverables/FINAL.md is not a regular file'] }
+-  }
    const decisionFile = briefPath(runDir)
    const problems = [...targets, decisionFile]
      .map(file => targetProblem(runDir, file))
@@ -123,10 +126,10 @@ index bc591773..22fa30a7 100644
    return { ok: errors.length === 0, errors }
  }
 diff --git a/packages/bizsim-pack/src/lib/read.ts b/packages/bizsim-pack/src/lib/read.ts
-index 814c8ec9..08d0d7d8 100644
+index c0f440d1..185d0451 100644
 --- a/packages/bizsim-pack/src/lib/read.ts
 +++ b/packages/bizsim-pack/src/lib/read.ts
-@@ -196,47 +196,11 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+@@ -203,47 +203,11 @@ export function caseFiles(runDir: string): CaseFilesHandle {
          const code = errorCodeOf(error)
          const kind = code === 'EISDIR' ? 'a directory' : code === 'EACCES' || code === 'EPERM' ? 'unreadable' : null
          if (kind !== null) {
