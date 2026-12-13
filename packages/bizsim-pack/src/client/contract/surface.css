@@ -54,8 +54,11 @@
 .bsim-skeleton { display: grid; gap: 8px; padding: 6px 0; }
 .bsim-skeleton-line { height: 10px; border-radius: 999px; corner-shape: round; background: var(--dsw-alias-label-shimmer); opacity: 0.45; animation: bsim-pulse 1.4s ease-in-out infinite; }
 @keyframes bsim-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.65; } }
-.bsim-list { display: grid; gap: 10px; }
-.bsim-case { border: 0.5px solid transparent; border-radius: var(--dsw-radius-md); padding: 12px 14px; background: transparent; cursor: pointer; transition: background 120ms, border-color 120ms; }
+/* A grid item keeps `min-width:auto`, so the widest unbreakable token sets the
+   column width and pushes every row action off-screen; the explicit minmax(0,…)
+   track plus a zero min-width lets the row shrink and wrap instead (BUG-766). */
+.bsim-list { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.bsim-case { min-width: 0; border: 0.5px solid transparent; border-radius: var(--dsw-radius-md); padding: 12px 14px; background: transparent; cursor: pointer; transition: background 120ms, border-color 120ms; }
 .bsim-case:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .bsim-case-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .bsim-case-row > button, .bsim-case-row > .bsim-ml-auto { flex-shrink: 0; white-space: nowrap; }
@@ -104,7 +107,7 @@
 .bsim-verdict:first-child { border-top: 0; }
 .bsim-ml-auto { margin-left: auto; }
 .bsim-menu-surface { background: var(--dsw-alias-bg-module-platform); }
-.bsim-case-question-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bsim-case-question-title { overflow-wrap: anywhere; word-break: break-word; margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .bsim-case-ws-pill { display: inline-flex; align-items: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 999px; corner-shape: round; padding: 1px 8px; font-size: 11px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); border: 0.5px solid var(--dsw-alias-border-l2); }
 .bsim-notready-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .bsim-notready-lead { margin: 0 0 6px; font-size: 12px; color: var(--dsw-alias-label-primary); font-weight: 500; }
