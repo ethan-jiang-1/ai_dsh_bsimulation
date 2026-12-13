@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P0
 fix: brief-basis-digest-binding
@@ -49,11 +49,11 @@ family: none
 - 变异: `pnpm backlog:prove-red BUG-739-null-source-basis-digest-bypasses-brief-freshness-gate`（反向补丁见下：恢复 `!== null` 短路）
 
 ```diff
-diff --git b/packages/bizsim-pack/src/lib/brief-core.ts a/packages/bizsim-pack/src/lib/brief-core.ts
+diff --git a/packages/bizsim-pack/src/lib/brief-core.ts b/packages/bizsim-pack/src/lib/brief-core.ts
 index b904d9d5..4441a775 100644
---- b/packages/bizsim-pack/src/lib/brief-core.ts
-+++ a/packages/bizsim-pack/src/lib/brief-core.ts
-@@ -404,14 +404,13 @@ function validateProvenance(
+--- a/packages/bizsim-pack/src/lib/brief-core.ts
++++ b/packages/bizsim-pack/src/lib/brief-core.ts
+@@ -404,13 +404,12 @@
    }
    if (provenance.source_basis_digest !== null && !/^[a-f0-9]{64}$/.test(text(provenance.source_basis_digest))) {
      fail('provenance.source_basis_digest', 'must be null or 64 hex')
@@ -74,7 +74,6 @@ index b904d9d5..4441a775 100644
 +    fail('provenance.source_basis_digest', `${text(provenance.source_basis_digest)} does not match state ${state.basis_digest}`)
    }
  }
- 
 ```
 
 ## 修复关联
