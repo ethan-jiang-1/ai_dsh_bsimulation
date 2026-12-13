@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: an incomplete or gate-rejected brief renders as `degraded: true` with its validation errors named, and a case scalar can no longer inject a heading, quote, bullet, or fence into the page.
-- 影响面: `packages/bizsim-pack/src/lib/pack.ts`, `tests/lib/delivery/pack.e2e.ts`; window also names the neighbouring changes' files: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `tests/hitl/egress.spec.ts`
+- 影响面: `packages/bizsim-pack/src/lib/pack.ts`, `tests/lib/delivery/pack.e2e.ts`; window also names the neighbouring changes' files: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `tests/hitl/egress.spec.ts`, `packages/bizsim-pack/src/README.md`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: rule drift (a degrade filter that hides errors) / structure injection (a scalar starting page syntax)
