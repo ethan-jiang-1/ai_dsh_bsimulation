@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { caseFiles, readJsonObject } from '../read.ts'
+import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
 import { hasSectionContent, sectionTable } from '../md.ts'
 import { parseDocument, registerRows } from '../document.ts'
 import type { RunState } from '../state.ts'
@@ -25,11 +25,13 @@ function sourceTokens(value: unknown): string[] {
   return [...asText(value).matchAll(/SRC-\d+/g)].map(match => match[0])
 }
 
-function readJson(runDir: string, relFile: string, errors: string[], label: string): Record<string, unknown> | null {
+function readJson(runDir: string, relFile: string, errors: string[]): Record<string, unknown> | null {
   const result = readJsonObject(runDir, relFile)
   if (!result.ok) {
-    if (result.status === 'absent') errors.push(`missing ${label}`)
-    else errors.push(`${label}: ${result.error.message || result.status}`)
+    // `read.ts` owns the sentence that names an artifact and its failure class;
+    // prefixing the label here produced `basis/sources.json: basis/sources.json: …`
+    // (BUG-775).
+    errors.push(describeArtifactProblem(relFile, result))
     return null
   }
   return result.value
@@ -79,7 +81,7 @@ interface LedgerResult {
 
 function checkLedger(runDir: string, errors: string[], state: RunState): LedgerResult {
   const empty: LedgerResult = { ids: new Set(), byId: new Map() }
-  const data = readJson(runDir, 'basis/sources.json', errors, 'basis/sources.json')
+  const data = readJson(runDir, 'basis/sources.json', errors)
   if (!data) return empty
   if (data.schema !== 1) errors.push('basis/sources.json schema must be 1')
   if (!Array.isArray(data.sources) || data.sources.length === 0) {
