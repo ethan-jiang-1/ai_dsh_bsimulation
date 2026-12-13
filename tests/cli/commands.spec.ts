@@ -676,3 +676,20 @@ test('a failed audit append never reports a transition that committed', () => {
   assert.throws(() => advance.run({ positional: ['advance', runDir], flags: { to: 'basis' } }))
   assert.equal(readState(runDir).phase, phaseBefore, 'a failed audit append leaves the phase untouched')
 })
+
+// BUG-768 regression
+test('a decide whose compass derivation fails leaves no decision row and no state change', () => {
+  // `appendDecision` wrote the ledger row before `mutateState`, so a decide the
+  // command reported as failed was still honored by the next `advance` (BUG-768).
+  const runDir = freshRun({ type: 'decision_review' })
+  confirmFrame(runDir)
+  const withRow = readState(runDir)
+  const goal = path.join(runDir, 'frame/GOAL.md')
+  fs.rmSync(goal, { force: true })
+  fs.mkdirSync(goal)
+
+  assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'frame_run', option: 'confirm' } }))
+  const rows = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
+  assert.doesNotMatch(rows, /^\| DEC-002 /m, 'no decision row survives a failed commit')
+  assert.deepEqual(readState(runDir), withRow, 'state is untouched')
+})

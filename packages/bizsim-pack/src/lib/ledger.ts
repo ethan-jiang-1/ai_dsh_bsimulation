@@ -372,8 +372,9 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
       })
     }
     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`
-    appendContained(runDir, 'decisions/DECISIONS.md', row)
-    mutateState(runDir, (next) => {
+    // The state commit derives the compass and can fail; the ledger row must not
+    // exist if it does. Commit first, then append the row it records (BUG-768).
+    const committed = mutateState(runDir, (next) => {
       next.active_decision = id
       // A multi-member set is the H1 fact; the single-slot active candidate is
       // only set by a one-member selection (the legacy single-candidate path).
@@ -397,7 +398,9 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
         next.status = 'human_review_needed'
       }
     })
-    return id
+
+    appendContained(runDir, 'decisions/DECISIONS.md', row)
+    return committed
   })
 }
 
