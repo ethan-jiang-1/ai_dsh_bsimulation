@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: adopt-guard-fail-closed
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer5
+review_note: reviewer5 VERDICT approve; pnpm backlog:prove-red BUG-740-adopt-fails-open-on-missing-decision-json-and-crashes-on-null-condition RED then GREEN
 ---
 
 # BUG-740: H2 bsim decide adopt 在 v12 缺失 assessment/DECISION.json 时 fail-open 放行，且 conditions 含 null 时抛出未捕获 TypeError
