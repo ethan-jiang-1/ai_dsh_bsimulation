@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-14
+skip_specs: true
+x-conforms-to:
+  - "run/gates::Case artifact reads stay contained and fail closed on wrong file kinds"
+  - "artifacts/decision-brief::The brief writer commits all documents or none"
+x-schema-rev: 4

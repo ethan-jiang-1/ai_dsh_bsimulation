@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-12-13
 severity: P1
-fix: none
+fix: artifact-file-kind-preflight
 family: artifact-file-kind-preflight
 ---
 

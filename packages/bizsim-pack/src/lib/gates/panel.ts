@@ -229,7 +229,8 @@ export function checkPanel(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   const errors: string[] = []
   for (const rel of ['panel/RUBRIC.md', 'panel/brief.md', 'panel/PANEL.md']) {
-    if (!files.exists(path.join(runDir, rel))) errors.push(`missing ${rel}`)
+    const problem = files.requireFile(path.join(runDir, rel))
+    if (problem !== null) errors.push(problem)
   }
   let runId: string | null = null
   try {
@@ -238,11 +239,12 @@ export function checkPanel(runDir: string): GateCheckResult {
     runId = null
   }
   const briefPath = path.join(runDir, 'panel/brief.md')
-  if (files.exists(briefPath)) errors.push(...checkBrief(files.read(briefPath), runId))
+  if (files.kind(briefPath) === 'file') errors.push(...checkBrief(files.read(briefPath), runId))
   const panelPath = path.join(runDir, 'panel/PANEL.md')
-  if (files.exists(panelPath)) errors.push(...checkPanelReport(files.read(panelPath)))
+  const panelReadable = files.kind(panelPath) === 'file'
+  if (panelReadable) errors.push(...checkPanelReport(files.read(panelPath)))
   const dir = path.join(runDir, 'panel/verdicts')
-  if (!files.exists(dir)) {
+  if (files.kind(dir) !== 'dir') {
     errors.push('missing panel/verdicts/')
   } else {
     const names = files.list(dir).filter(file => file.endsWith('.json'))
@@ -267,7 +269,7 @@ export function checkPanel(runDir: string): GateCheckResult {
     if (new Set(lenses).size < 3) {
       errors.push(`panel needs >=3 distinct lenses; found ${lenses.join(', ') || 'none'}`)
     }
-    if (files.exists(panelPath)) checkChairConsistency(files.read(panelPath), verdicts, errors)
+    if (panelReadable) checkChairConsistency(files.read(panelPath), verdicts, errors)
   }
   return { ok: errors.length === 0, errors }
 }

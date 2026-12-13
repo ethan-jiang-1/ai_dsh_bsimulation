@@ -277,11 +277,13 @@ function targetProblem(runDir: string, file: string): string | null {
   } catch (error) {
     return errorMessageOf(error)
   }
+  // A target must be an existing writable *regular* file: a directory passes
+  // `exists` and `W_OK` but can never be replaced atomically (BUG-745).
+  const regular = caseFiles(runDir).requireFile(file)
+  if (regular !== null) return regular
   const rel = path.relative(runDir, file)
-  // bizsim-lint-allow no-raw-case-fs: existence/writable precheck after assertContainedPath(rejectSymlinks)
-  if (!fs.existsSync(file)) return `${rel} is missing`
   try {
-    // bizsim-lint-allow no-raw-case-fs: W_OK precheck after assertContainedPath(rejectSymlinks)
+    // bizsim-lint-allow no-raw-case-fs: W_OK precheck after assertContainedPath(rejectSymlinks) and the regular-file check
     fs.accessSync(file, fs.constants.W_OK)
   } catch {
     return `${rel} is not writable`
@@ -342,7 +344,10 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
   }
   const targets = [assessmentPath(runDir)]
   const final = finalFile(runDir)
+  // "present but not a regular file" is a preflight failure, not an absent
+  // document to skip: silently committing the other two would hide it (BUG-745).
   if (final.isFile) targets.push(final.path)
+  else if (final.exists) return { ok: false, errors: ['deliverables/FINAL.md is not a regular file'] }
   const decisionFile = briefPath(runDir)
   const problems = [...targets, decisionFile]
     .map(file => targetProblem(runDir, file))

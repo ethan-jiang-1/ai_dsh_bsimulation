@@ -16,6 +16,7 @@ import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.t
 import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeCandidate, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.ts'
 import { BP, at } from '../../helpers/paths.ts'
 import { ensureBrief } from '../../helpers/brief.ts'
+import { caseFiles } from '../../../packages/bizsim-pack/src/lib/read.ts'
 import type { RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 
 interface BasisJson {
@@ -1205,4 +1206,49 @@ test('checkFinal rejects FINAL when region brief_digest is missing or non-hex', 
   const missingDigest = runGate(runDir, 'final')
   assert.equal(missingDigest.ok, false, 'missing brief_digest in FINAL must fail final gate')
   assert.match(missingDigest.errors.join('; '), /brief digest does not match/)
+})
+
+// BUG-744 regression
+test('directory-swapped panel/RUBRIC.md fails panel gate and caseFiles.read reports relative artifact path without leaking host absolute path', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()])
+  assert.equal(runGate(runDir, 'panel').ok, true, 'the control panel passes')
+  const escape = runDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+  for (const rel of ['panel/RUBRIC.md', 'panel/PANEL.md']) {
+    const target = path.join(runDir, rel)
+    const original = fs.readFileSync(target, 'utf8')
+    fs.rmSync(target)
+    fs.mkdirSync(target)
+    try {
+      const gate = runGate(runDir, 'panel')
+      assert.equal(gate.ok, false, `a directory-swapped ${rel} must fail the panel gate`)
+      const text = gate.errors.join('; ')
+      assert.match(text, new RegExp(`${rel.replace(/\//g, '\\/')} is a directory, not a regular file`))
+      assert.doesNotMatch(text, new RegExp(escape), `the diagnostic must not leak the host path: ${text}`)
+    } finally {
+      fs.rmSync(target, { recursive: true, force: true })
+      fs.writeFileSync(target, original)
+    }
+  }
+
+  // The shared reader attributes a directory to the artifact, not the host path.
+  const dir = path.join(runDir, 'panel/RUBRIC.md')
+  const rubricText = fs.readFileSync(dir, 'utf8')
+  fs.rmSync(dir)
+  fs.mkdirSync(dir)
+  try {
+    assert.throws(
+      () => caseFiles(runDir).read(dir),
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        return /panel\/RUBRIC\.md: is a directory, not a regular file/.test(message) && !message.includes(runDir)
+      },
+      'caseFiles.read must report the run-relative artifact',
+    )
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.writeFileSync(dir, rubricText)
+  }
 })

@@ -500,3 +500,54 @@ test('bsim decide adopt fails closed on missing DECISION.json at v12 and rejects
   fs.rmSync(briefFile)
   assert.throws(adopt, /assessment\/DECISION\.json/, 'a missing current-schema brief must fail closed')
 })
+
+// BUG-745 regression
+test('bsim brief --write preflight rejects directory-swapped deliverables/FINAL.md and assessment/ASSESSMENT.md atomically', () => {
+  const runDir = reviewedDecisionCase()
+  ensureBrief(runDir)
+  const assessment = path.join(runDir, 'assessment/ASSESSMENT.md')
+  const final = path.join(runDir, 'deliverables/FINAL.md')
+  const decision = path.join(runDir, 'assessment/DECISION.json')
+  if (!fs.existsSync(final)) writeFinal(runDir)
+  const documentSnapshot = (): string[] => [assessment, decision].map(file => fs.readFileSync(file, 'utf8'))
+  const before = documentSnapshot()
+
+  // A directory where FINAL.md belongs is a preflight failure, not an absent file.
+  const finalBody = fs.readFileSync(final, 'utf8')
+  fs.rmSync(final)
+  fs.mkdirSync(final)
+  try {
+    assert.throws(
+      () => brief.run({ positional: ['brief', runDir], flags: { write: true } }),
+      /deliverables\/FINAL\.md (?:is not a regular file|is a directory, not a regular file)/,
+      'a directory-swapped FINAL.md must fail the preflight',
+    )
+    assert.deepEqual(documentSnapshot(), before, 'a refused write leaves the documents unchanged')
+    assert.ok(fs.lstatSync(final).isDirectory(), 'the refusal leaves the swapped entry alone')
+  } finally {
+    fs.rmSync(final, { recursive: true, force: true })
+    fs.writeFileSync(final, finalBody, 'utf8')
+  }
+
+  // A directory where ASSESSMENT.md belongs fails the same preflight, by relative path.
+  const assessmentBody = fs.readFileSync(assessment, 'utf8')
+  fs.rmSync(assessment)
+  fs.mkdirSync(assessment)
+  try {
+    assert.throws(
+      () => brief.run({ positional: ['brief', runDir], flags: { write: true } }),
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        return /assessment\/ASSESSMENT\.md is a directory, not a regular file/.test(message) && !message.includes(runDir)
+      },
+      'a directory-swapped ASSESSMENT.md must fail the preflight without leaking the host path',
+    )
+    assert.equal(fs.readFileSync(decision, 'utf8'), before[1], 'the brief is untouched on refusal')
+  } finally {
+    fs.rmSync(assessment, { recursive: true, force: true })
+    fs.writeFileSync(assessment, assessmentBody, 'utf8')
+  }
+
+  // Boundary: the writable regular files still commit.
+  assert.equal(brief.run({ positional: ['brief', runDir], flags: { write: true } }), 0)
+})

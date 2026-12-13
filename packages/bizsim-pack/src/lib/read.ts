@@ -48,6 +48,7 @@ export interface CaseFilesHandle {
   exists: (target: string) => boolean
   read: (target: string) => string
   kind: (target: string) => 'file' | 'dir' | 'other' | 'missing' | 'unreadable'
+  requireFile: (target: string) => string | null
   stat: (target: string) => fs.Stats | null
   list: (target: string) => string[]
   dirents: (target: string) => fs.Dirent[]
@@ -190,14 +191,32 @@ export function caseFiles(runDir: string): CaseFilesHandle {
         return fs.readFileSync(resolved, 'utf8')
       } catch (error) {
         // A directory or a permission failure is data the gate names, never a
-        // kernel errno the operator has to decode (CHARTER §3).
+        // kernel errno the operator has to decode (CHARTER §3), and never a
+        // host path: the diagnostic carries the run-relative artifact (BUG-744).
         const code = errorCodeOf(error)
         const kind = code === 'EISDIR' ? 'a directory' : code === 'EACCES' || code === 'EPERM' ? 'unreadable' : null
         if (kind !== null) {
-          throw Object.assign(new Error(`${target}: is ${kind}, not a regular file`), { code, syscall: 'read' })
+          const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+          throw Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
         }
         throw error
       }
+    },
+    /**
+     * The regular-file diagnostic a gate reports for a target: `null` when the
+     * entry is a file, otherwise the sentence to name. One reader, so a gate,
+     * the brief writer, and a projection agree on what a missing directory-swap
+     * looks like (BUG-744/745).
+     */
+    requireFile(target: string): string | null {
+      const resolved = contained(target)
+      const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+      const kind = this.kind(resolved)
+      if (kind === 'file') return null
+      if (kind === 'missing') return `${shown} is missing`
+      if (kind === 'dir') return `${shown} is a directory, not a regular file`
+      if (kind === 'unreadable') return `${shown} is unreadable, not a regular file`
+      return `${shown} is not a regular file`
     },
     /**
      * The entry kind of a contained path: `file`, `dir`, `other`, or `missing`.
