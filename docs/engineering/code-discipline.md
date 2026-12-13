@@ -20,7 +20,7 @@ Every new file in this repository defaults to strict TypeScript / TSX / CSS Modu
 | **R7** | Runtime Validation (`R-030`) | Trust static TypeScript inside typed in-process seams; treat all untrusted external inputs (CLI argv, disk JSON/Markdown, HTTP bodies, plugin `Config['~standard']`) as `unknown` and narrow via runtime validators | `checks/gates/document-only.ts`, runtime validator specs |
 | **R8** | Source vs Artifact Plane | In-repo development & Vitest read authoritative `<pack>/src/` directly; installed `dsh plugin add` runtime executes compiled JS artifacts in bare `node` without `tsx` | `vitest.config.ts`, `pack-install` |
 
-## 2. Closed-Set Exceptions (`checks/quality/mjs-legacy-baseline.json`)
+## 2. Closed-Set Exceptions (`checks/gates/language-discipline.ts`)
 
 **Zero new `.mjs`/`.js` files are permitted anywhere in the repository** outside the closed baseline enforced by `checks/gates/language-discipline.ts` (the retired Phase 4 transitional lists are void: reviving a `legacy` entry is red):
 
@@ -44,7 +44,7 @@ When splitting large modules, split along independent mutable state machines or 
 
 ## 4. Tier A vs Tier B Coverage Boundary
 
-- **Tier A (Active Target)**: Full alignment with `vendor/dsh` TypeScript/TSX/CSS Modules, Vitest 4, `tsx` scripts, Oxlint type-aware + `sonarjs` + `@stylistic`, and structural gates while preserving BizSim's per-file uncovered-line and branch-floor ratchets (`checks/quality/coverage-baseline.json`, with suffix-rename continuity in `checks/quality/baseline-guard.ts`).
+- **Tier A (Active Target)**: Full alignment with `vendor/dsh` TypeScript/TSX/CSS Modules, Vitest 4, `tsx` scripts, Oxlint type-aware + `sonarjs` + `@stylistic`, and structural gates while preserving BizSim's per-file uncovered-line and branch-floor ratchets (`checks/quality/coverage-baseline.json`, guarded by `checks/quality/baseline-guard.ts`).
 - **Tier B (Deferred Assessment)**: Closing all remaining per-file uncovered lines toward `vendor/dsh`'s `100%` per-file bar is audited and scoped separately after TypeScript migration eliminates defensive dead branches.
 
 ## See also

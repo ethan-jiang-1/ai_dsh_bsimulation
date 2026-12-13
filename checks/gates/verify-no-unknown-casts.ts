@@ -119,39 +119,9 @@ export function countUnknownCasts(casts: readonly UnknownCastFinding[]): Unknown
   )
 }
 
-function readBaseline(root: string): { data?: UnknownCastsBaseline; error?: string } {
-  const file = path.join(root, UNKNOWN_CASTS_BASELINE_PATH)
-  if (!fs.existsSync(file)) return { error: `verify-no-unknown-casts: missing ${UNKNOWN_CASTS_BASELINE_PATH}` }
-  let value: unknown
-  try {
-    value = JSON.parse(fs.readFileSync(file, 'utf8'))
-  } catch (error) {
-    return { error: `verify-no-unknown-casts: invalid JSON (${errorMessage(error)})` }
-  }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { error: 'verify-no-unknown-casts: baseline must be a file-to-counts object' }
-  }
-  const out: UnknownCastsBaseline = {}
-  for (const [rel, rawCounts] of Object.entries(value as Record<string, unknown>)) {
-    if (!isSource(rel) || rel.startsWith('/') || rel.includes('\\') || rel.split('/').includes('..')
-      || !rawCounts || typeof rawCounts !== 'object' || Array.isArray(rawCounts) || Object.keys(rawCounts).length === 0) {
-      return { error: `verify-no-unknown-casts: invalid baseline entry: ${rel}` }
-    }
-    const counts: Record<string, number> = {}
-    for (const [fp, count] of Object.entries(rawCounts as Record<string, unknown>)) {
-      if (!/^[a-f0-9]{64}$/.test(fp) || typeof count !== 'number' || !Number.isSafeInteger(count) || count <= 0) {
-        return { error: `verify-no-unknown-casts: invalid baseline count: ${rel}:${fp}` }
-      }
-      counts[fp] = count
-    }
-    out[rel] = counts
-  }
-  return { data: out }
-}
-
 export function noUnknownCastProblems(
   casts: readonly UnknownCastFinding[],
-  baseline: UnknownCastsBaseline,
+  baseline: UnknownCastsBaseline = {},
 ): { errors: string[]; added: UnknownCastFinding[]; stale: string[] } {
   const remaining = structuredClone(baseline)
   const added: UnknownCastFinding[] = []
@@ -182,11 +152,9 @@ export function noUnknownCastProblems(
 
 export function checkNoUnknownCasts(
   root: string = repoRoot(),
-  { prune = false }: { prune?: boolean } = {},
-): { ok: boolean; errors: string[]; count?: number; pruned?: number } {
-  const loaded = readBaseline(root)
-  if (loaded.error !== undefined || !loaded.data) {
-    return { ok: false, errors: [loaded.error ?? 'verify-no-unknown-casts: unreadable baseline'] }
+): { ok: boolean; errors: string[]; count?: number } {
+  if (fs.existsSync(path.join(root, UNKNOWN_CASTS_BASELINE_PATH))) {
+    return { ok: false, errors: [`verify-no-unknown-casts: retired zero-debt baseline ${UNKNOWN_CASTS_BASELINE_PATH} must not be recreated`] }
   }
   let casts: UnknownCastFinding[]
   try {
@@ -194,19 +162,13 @@ export function checkNoUnknownCasts(
   } catch (error) {
     return { ok: false, errors: [errorMessage(error)] }
   }
-  const { errors, added, stale } = noUnknownCastProblems(casts, loaded.data)
-  if (prune && added.length === 0 && stale.length > 0) {
-    const current = countUnknownCasts(casts)
-    fs.writeFileSync(path.join(root, UNKNOWN_CASTS_BASELINE_PATH), `${JSON.stringify(current, null, 2)}\n`, 'utf8')
-    return { ok: true, errors: [], pruned: stale.length, count: casts.length }
-  }
+  const { errors } = noUnknownCastProblems(casts, {})
   return { ok: errors.length === 0, errors, count: casts.length }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  const prune = process.argv.includes('--prune')
-  const res = checkNoUnknownCasts(repoRoot(), { prune })
+  const res = checkNoUnknownCasts(repoRoot())
   for (const err of res.errors) process.stderr.write(`${err}\n`)
-  if (res.ok) process.stdout.write(`verify-no-unknown-casts: PASS (${String(res.count ?? 0)} existing)\n`)
+  if (res.ok) process.stdout.write(`verify-no-unknown-casts: PASS (${String(res.count ?? 0)} casts)\n`)
   process.exitCode = res.ok ? 0 : 1
 }

@@ -4,7 +4,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkLanguageDiscipline, languageDisciplineProblems } from '../../../checks/gates/language-discipline.ts'
+import {
+  PERMANENT_JS_EXCEPTIONS,
+  PERMANENT_SH_EXCEPTIONS,
+  checkLanguageDiscipline,
+  languageDisciplineProblems,
+} from '../../../checks/gates/language-discipline.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -47,32 +52,24 @@ test('languageDisciplineProblems rejects new .mjs files, revived legacy lists, a
 test('checkLanguageDiscipline fails in an isolated root when an untracked .mjs appears', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-lang-disc-'))
   try {
-    fs.mkdirSync(path.join(tmp, 'checks/quality'), { recursive: true })
-    fs.mkdirSync(path.join(tmp, 'packages/bizsim-pack/scripts/bsim'), { recursive: true })
-    fs.mkdirSync(path.join(tmp, 'packages/bizsim-pack/scaffold/templates/run/bin'), { recursive: true })
-    fs.mkdirSync(path.join(tmp, 'tools/dev'), { recursive: true })
-
-    fs.writeFileSync(path.join(tmp, 'packages/bizsim-pack/scripts/bsim/cli.mjs'), '// cli\n')
-    fs.writeFileSync(path.join(tmp, 'packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs'), '// bin\n')
-    fs.writeFileSync(path.join(tmp, 'tools/dev/env.sh'), '#!/usr/bin/env bash\n')
-    fs.writeFileSync(
-      path.join(tmp, 'checks/quality/mjs-legacy-baseline.json'),
-      JSON.stringify({
-        format: 1,
-        permanentJs: [
-          'packages/bizsim-pack/scripts/bsim/cli.mjs',
-          'packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs',
-        ],
-        permanentSh: ['tools/dev/env.sh'],
-        legacy: [],
-      }),
-    )
+    for (const rel of [...PERMANENT_JS_EXCEPTIONS, ...PERMANENT_SH_EXCEPTIONS]) {
+      const abs = path.join(tmp, rel)
+      fs.mkdirSync(path.dirname(abs), { recursive: true })
+      fs.writeFileSync(abs, rel.endsWith('.sh') ? '#!/usr/bin/env bash\n' : '// entry\n')
+    }
     assert.deepEqual(checkLanguageDiscipline(tmp), { ok: true, errors: [] })
 
     fs.writeFileSync(path.join(tmp, 'tools/rogue.mjs'), 'export const x = 1\n')
     const fail = checkLanguageDiscipline(tmp)
     assert.equal(fail.ok, false)
     assert.match(fail.errors.join('\n'), /new non-TypeScript file is forbidden \(tools\/rogue\.mjs\)/)
+    fs.rmSync(path.join(tmp, 'tools/rogue.mjs'))
+
+    fs.mkdirSync(path.join(tmp, 'checks/quality'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, 'checks/quality/mjs-legacy-baseline.json'), '{}')
+    const retired = checkLanguageDiscipline(tmp)
+    assert.equal(retired.ok, false)
+    assert.match(retired.errors.join('\n'), /retired baseline.*must not be recreated/)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

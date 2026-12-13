@@ -7,27 +7,24 @@ import { ROOT } from '../../helpers/paths.ts'
 import {
   LANES,
   assignLane,
-  censusErrors,
   discover,
   laneViolations,
   misdeclaration,
   skippedByFile,
-  testCount,
+  stripComments,
 } from '../../../checks/test/lanes.ts'
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
   scripts?: Record<string, string>
 }
 
-test('a glob inside a fixture is not a comment for the census', () => {
-  // The same stripper feeds the case count; a glob string used to swallow the
-  // following tests and undercount a suite (BUG-104).
+test('a glob inside a fixture is not a comment for stripComments', () => {
+  // Comments are stripped before inspecting lane predicates; a glob string must
+  // not swallow subsequent test declarations (BUG-104).
   const source = "const t = 'checks/probe/*.mjs';\ntest('a', () => {});\ntest('b', () => {});\n/* a later real comment */\n"
-  assert.equal(testCount(source), 2)
-  // A real block comment does not count.
-  assert.equal(testCount("/* test('hidden', () => {}) */\ntest('visible', () => {});"), 1)
-  // A regex literal with quotes must not hide a following case either.
-  assert.equal(testCount("const r = /['\"]/g;\n/* test('hidden', () => {}) */\ntest('real', () => {});"), 1)
+  assert.equal((stripComments(source).match(/\btest\s*\(/g) ?? []).length, 2)
+  assert.equal((stripComments("/* test('hidden', () => {}) */\ntest('visible', () => {});").match(/\btest\s*\(/g) ?? []).length, 1)
+  assert.equal((stripComments("const r = /['\"]/g;\n/* test('hidden', () => {}) */\ntest('real', () => {});").match(/\btest\s*\(/g) ?? []).length, 1)
 })
 
 test('the suffix grammar assigns each file to exactly one lane', () => {
@@ -116,70 +113,19 @@ test('every lane has a command, and the entry lane declares its empty owner', ()
   assert.ok(entry.emptyOwner, 'an empty lane must name its owner')
 })
 
-test('the live tree matches the tracked suite census', () => {
-  const errors = censusErrors(ROOT)
-  assert.deepEqual(errors, [], errors.join('\n'))
-})
-
-test('a removed suite, a lane change, or a new suite fails against the census', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suite-census-'))
-  const censusFile = path.join(root, 'checks/test/suite-census.json')
-  const suite = path.join(root, 'tests/lib/a.spec.ts')
-  fs.mkdirSync(path.dirname(suite), { recursive: true })
-  fs.mkdirSync(path.dirname(censusFile), { recursive: true })
-  fs.writeFileSync(suite, "test('a', () => {});\n")
-  const writeCensus = (suites: Record<string, { lane: string; tests: number }>): void => {
-    fs.writeFileSync(censusFile, `${JSON.stringify({ schema: 2, suites }, null, 2)}\n`)
-  }
-  try {
-    writeCensus({ 'tests/lib/a.spec.ts': { lane: 'spec', tests: 1 } })
-    assert.deepEqual(censusErrors(root), [])
-
-    writeCensus({ 'tests/lib/a.spec.ts': { lane: 'e2e', tests: 1 } })
-    assert.match(censusErrors(root).join('; '), /suite changed lane: tests\/lib\/a\.spec\.ts \(census e2e, live spec\)/)
-
-    fs.rmSync(suite)
-    writeCensus({ 'tests/lib/a.spec.ts': { lane: 'spec', tests: 1 } })
-    assert.match(censusErrors(root).join('; '), /suite missing from the live tree: tests\/lib\/a\.spec\.ts \(lane spec\)/)
-
-    fs.writeFileSync(suite, "test('a', () => {});\n")
-    writeCensus({})
-    assert.match(censusErrors(root).join('; '), /suite is not in the tracked census: tests\/lib\/a\.spec\.ts \(lane spec\)/)
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true })
-  }
-})
-
-test("the census pins each suite's case count", () => {
-  assert.deepEqual(censusErrors(ROOT), [], 'the live census must carry every suite and count')
-
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'census-count-'))
-  const suite = path.join(root, 'tests/lib/a.spec.ts')
-  const censusFile = path.join(root, 'checks/test/suite-census.json')
-  fs.mkdirSync(path.dirname(suite), { recursive: true })
-  fs.mkdirSync(path.dirname(censusFile), { recursive: true })
-  fs.writeFileSync(suite, "test('a', () => {});\ntest('b', () => {});\n")
-  fs.writeFileSync(censusFile, `${JSON.stringify({ schema: 2, suites: { 'tests/lib/a.spec.ts': { lane: 'spec', tests: 1 } } }, null, 2)}\n`)
-  try {
-    const errors = censusErrors(root)
-    assert.match(errors.join('; '), /suite test count changed: tests\/lib\/a\.spec\.ts \(census 1, live 2\)/)
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true })
-  }
-})
-
 test('a skipped case is visible: the JUnit skip counter names the file', () => {
   const xml = '<testsuites><testsuite name="tests/lib/a.spec.ts"><testcase name="x" classname="tests/lib/a.spec.ts" time="0.1"><skipped/></testcase><testcase name="y" classname="tests/lib/a.spec.ts" time="0.1"/></testsuite></testsuites>'
   assert.deepEqual([...skippedByFile(xml)], [['tests/lib/a.spec.ts', 1]])
 })
 
-test('single-lane inner loop warns on suite-census drift without blocking, while --all and --list still fail exit 2', async () => {
+test('runner runs --list and --lane checks cleanly without suite-census.json and fails on lane misdeclaration', async () => {
   const { spawnSync } = await import('node:child_process')
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-census-mode-'))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-no-census-'))
   try {
     fs.mkdirSync(path.join(root, 'checks/test'), { recursive: true })
     fs.mkdirSync(path.join(root, 'checks/report'), { recursive: true })
     fs.mkdirSync(path.join(root, 'tests/checks'), { recursive: true })
+    fs.mkdirSync(path.join(root, 'tests/contracts'), { recursive: true })
     fs.copyFileSync(path.join(ROOT, 'checks/test/preload.ts'), path.join(root, 'checks/test/preload.ts'))
     fs.copyFileSync(path.join(ROOT, 'checks/test/home.ts'), path.join(root, 'checks/test/home.ts'))
     fs.copyFileSync(path.join(ROOT, 'checks/report/junit.ts'), path.join(root, 'checks/report/junit.ts'))
@@ -188,24 +134,24 @@ test('single-lane inner loop warns on suite-census drift without blocking, while
       path.join(root, 'vitest.config.ts'),
       "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { projects: [{ test: { name: 'node', include: ['tests/**/*.test.ts'], environment: 'node' } }] } })\n",
     )
-    fs.writeFileSync(path.join(root, 'tests/checks/sample.test.ts'), "import { test } from 'vitest';\ntest('one', () => {});\ntest('two', () => {});\n")
-    fs.writeFileSync(
-      path.join(root, 'checks/test/suite-census.json'),
-      `${JSON.stringify({ schema: 2, suites: { 'tests/checks/sample.test.ts': { lane: 'checks', tests: 1 } } }, null, 2)}\n`,
-    )
+    fs.writeFileSync(path.join(root, 'tests/checks/sample.test.ts'), "import { test } from 'vitest';\ntest('one', () => {});\n")
+    fs.writeFileSync(path.join(root, 'tests/contracts/sample.spec.ts'), "import { test } from 'vitest';\ntest('spec', () => {});\n")
     const runner = path.join(ROOT, 'checks/test/run.ts')
     const env = { ...process.env, BSIM_TEST_ROOT: root }
 
-    const single = spawnSync(process.execPath, [runner, '--lane', 'checks'], { cwd: root, encoding: 'utf8', env })
-    assert.equal(single.status, 0, `single lane should warn and run, got ${single.status}: ${single.stderr}`)
-    assert.match(single.stderr, /WARN.*suite census/i)
+    const listed = spawnSync(process.execPath, [runner, '--list'], { cwd: root, encoding: 'utf8', env })
+    assert.equal(listed.status, 0, `--list must pass cleanly without suite-census.json: ${listed.stderr}`)
+    assert.match(listed.stdout, /checks: 1 file\(s\)/)
+    assert.match(listed.stdout, /spec: 1 file\(s\)/)
 
-    const all = spawnSync(process.execPath, [runner, '--all'], { cwd: root, encoding: 'utf8', env })
-    assert.equal(all.status, 2, `--all must stay hard-blocking on census drift: ${all.stderr}`)
+    const laneOk = spawnSync(process.execPath, [runner, '--lane', 'checks'], { cwd: root, encoding: 'utf8', env })
+    assert.equal(laneOk.status, 0, `--lane checks must pass cleanly without suite-census.json: ${laneOk.stderr}`)
 
-    const list = spawnSync(process.execPath, [runner, '--list'], { cwd: root, encoding: 'utf8', env })
-    assert.equal(list.status, 2, `--list must stay hard-blocking on census drift: ${list.stderr}`)
+    fs.writeFileSync(path.join(root, 'tests/contracts/bad.spec.ts'), "import { spawnSync } from 'node:child_process';\nvoid spawnSync;\n")
+    const bad = spawnSync(process.execPath, [runner, '--all'], { cwd: root, encoding: 'utf8', env })
+    assert.equal(bad.status, 2)
+    assert.match(bad.stderr, /lane grammar is broken/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
-})
+}, 90000)

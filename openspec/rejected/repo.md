@@ -67,7 +67,7 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 
 ### <a id="r-053"></a>R-053 — Cached local smoke-report reuse, advisory-only per-file coverage, or silent baseline relaxation
 - **Seam**: `testing | gate`
-- **Rejected**: Caching and reusing stale local `pack-install` smoke reports across commits, keeping advisory-only per-file coverage warnings instead of hard ratchets, duplicating tarball install proofs in `pnpm test` alongside `pack-install`, or relaxing `coverage-baseline.json` / `suite-census.json` / `mutants/baseline.json` / `complexity-budget.json` inside unrelated feature diffs.
+- **Rejected**: Caching and reusing stale local `pack-install` smoke reports across commits, keeping advisory-only per-file coverage warnings instead of hard ratchets, duplicating tarball install proofs in `pnpm test` alongside `pack-install`, or relaxing `coverage-baseline.json` / `mutants/baseline.json` / `complexity-budget.json` inside unrelated feature diffs.
 - **Why**: Cached smoke reuse hides real tarball regressions; advisory coverage lets uncovered debt grow silently; same-context baseline relaxation defeats regression ratchets.
 - **Instead**: Run `lint:staged` + `verify:commit` on commit, fast path-scoped local proof on push (`verify --strict-warnings` + `test:spec` + `test:client:whole` on pack changes; opt-in full matrix via `pnpm verify:ci`), and full `verify --strict-warnings` + `test:coverage` + `test:mutants` in CI; keep `pack-install` as the sole install proof; ratchet per-file uncovered lines and complexity debt down only (`baseline-guard`).
 - **Reopen when**: never: tiered-gate and baseline-honesty invariant (`CHARTER.md` §14, `openspec/policies/agent-eval-and-harness.md`).

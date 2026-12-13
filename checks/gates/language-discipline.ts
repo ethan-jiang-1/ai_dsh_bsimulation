@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { errorMessage, gitLsFiles, repoRoot } from './lib.ts'
+import { gitLsFiles, repoRoot } from './lib.ts'
 
 const BASELINE_FILE = 'checks/quality/mjs-legacy-baseline.json'
 
@@ -22,6 +22,21 @@ export const PERMANENT_JS_EXCEPTIONS = new Set([
 ])
 
 export const PERMANENT_SH_PREFIX = 'tools/dev/'
+
+export const PERMANENT_SH_EXCEPTIONS = new Set([
+  'tools/dev/env.sh',
+  'tools/dev/gui.sh',
+  'tools/dev/headless.sh',
+  'tools/dev/run-silent.sh',
+  'tools/dev/vendor-build.sh',
+])
+
+const DEFAULT_LANGUAGE_BASELINE: Required<LanguageDisciplineBaseline> = {
+  format: 1,
+  permanentJs: [...PERMANENT_JS_EXCEPTIONS],
+  permanentSh: [...PERMANENT_SH_EXCEPTIONS],
+  legacy: [],
+}
 
 function isIgnored(rel: string): boolean {
   return EXCLUDED_PREFIXES.some(prefix => rel.startsWith(prefix))
@@ -66,20 +81,13 @@ export interface LanguageDisciplineBaseline {
   legacy?: unknown
 }
 
-function readBaseline(root: string): { data?: unknown; error?: string } {
-  const file = path.join(root, BASELINE_FILE)
-  if (!fs.existsSync(file)) return { error: `language-discipline: missing ${BASELINE_FILE}` }
-  try {
-    return { data: JSON.parse(fs.readFileSync(file, 'utf8')) }
-  } catch (error) {
-    return { error: `language-discipline: invalid JSON in ${BASELINE_FILE}: ${errorMessage(error)}` }
-  }
-}
-
 /**
  * Validate live script/shell paths against the closed exception + legacy baseline.
  */
-export function languageDisciplineProblems(liveFiles: readonly string[], baseline: unknown): string[] {
+export function languageDisciplineProblems(
+  liveFiles: readonly string[],
+  baseline: unknown = DEFAULT_LANGUAGE_BASELINE,
+): string[] {
   const baseObj = baseline as LanguageDisciplineBaseline | null
   if (!baseObj || typeof baseObj !== 'object' || baseObj.format !== 1) {
     return [`${BASELINE_FILE}: expected format 1 baseline`]
@@ -142,12 +150,13 @@ export function languageDisciplineProblems(liveFiles: readonly string[], baselin
 }
 
 export function checkLanguageDiscipline(root: string = repoRoot()): { ok: boolean; errors: string[] } {
-  const loaded = readBaseline(root)
-  if (loaded.error !== undefined) return { ok: false, errors: [loaded.error] }
+  if (fs.existsSync(path.join(root, BASELINE_FILE))) {
+    return { ok: false, errors: [`language-discipline: retired baseline ${BASELINE_FILE} must not be recreated`] }
+  }
   const liveFiles = scanScriptAndShellFiles(root)
   if (liveFiles.length === 0) {
     return { ok: false, errors: ['language-discipline: discovered 0 script/shell files (empty scan cannot pass)'] }
   }
-  const errors = languageDisciplineProblems(liveFiles, loaded.data)
+  const errors = languageDisciplineProblems(liveFiles, DEFAULT_LANGUAGE_BASELINE)
   return { ok: errors.length === 0, errors }
 }

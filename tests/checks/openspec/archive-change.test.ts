@@ -504,4 +504,5 @@ test('closeout aborts on structureFn failure and surfaces pack settlement guidan
   })
   assert.match(ok.settlementNotice ?? '', /export-dist/)
   assert.match(ok.settlementNotice ?? '', /test:mutants --record-baseline/)
+  assert.match(ok.settlementNotice ?? '', /verify --strict-warnings/)
 })

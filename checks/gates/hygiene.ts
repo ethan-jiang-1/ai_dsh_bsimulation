@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { exists, git, walk } from './lib.ts'
-import { censusErrors } from '../test/lanes.ts'
 
 const LOCAL_DIRS = [
   /^runtime\//,
@@ -271,8 +270,8 @@ export function checkHygiene(root: string): { ok: boolean; errors: string[]; war
     errors.push('repository root contains runs/; the repo root is not a workspace (use runtime/default-bsim-workspace or a project workspace)')
   }
 
-  if (exists(path.join(root, 'checks/test/suite-census.json')) || exists(path.join(root, 'tests'))) {
-    errors.push(...censusErrors(root))
+  if (exists(path.join(root, 'checks/test/suite-census.json'))) {
+    errors.push('checks/test/suite-census.json is retired; remove it')
   }
 
   if (!exists(path.join(root, '.git'))) {

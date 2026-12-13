@@ -28,10 +28,7 @@ Use it when **all** are true:
 - an owner file / capability is identifiable;
 - a human has approved the change scope when the change is `protected`.
 
-If the card is still `推敲中`/`调查中`/`需要人`, stay in `_backlog`. If the work is
-pure implementation, tests, wording, or a decision, use `change_count: 0` and
-close the card with `- change: none (<reason>)`; a routed tooling/docs change is
-**1** with `schema: bizsim` + `skip_specs: true`.
+If the card is still `推敲中`/`调查中`/`需要人`, stay in `_backlog`. Pure implementation, tests, wording, formatting, CI/tooling maintenance, or a decision (that does not alter product specs, shipped pack contracts, or `protected` surfaces) may use `change_count: 0` with itemized evidence on the card and close with `- change: none (<reason>)`; formally routed or guarded maintenance contracts use **1** change with `schema: bizsim` + `skip_specs: true`.
 
 ## Step 1 — ready the card
 
@@ -71,7 +68,7 @@ Do this **after** the capability is identified and **before** writing any
 
 | Outcome | Changes | Action |
 |---|---|---|
-| No OpenSpec-managed change: direct edit, test, wording, formatting, a decision (issues only) | **0** | No change directory. Record the direct edit or decision in `## 落地关联` as `- change: none (<reason>)` when the card closes. A bug never takes this row: it needs a fix change, using `skip_specs: true` for test/tooling-only work. A routed tooling/docs change is **1**, not 0. |
+| No OpenSpec-managed change: direct edit, test, wording, formatting, non-contract CI/tooling maintenance, or a decision (issues only) | **0** | No change directory. Record the direct edit or decision in `## 落地关联` as `- change: none (<reason>)` with itemized `ACk: <coordinate>` evidence when the card closes. A bug never takes this row: it needs a fix change, using `skip_specs: true` for test/tooling-only work. Formally routed or guarded maintenance contracts use **1**. |
 | One observable behavior owned by one capability | **1** | Default. One proposal, one delta spec, one landing. |
 | Several independently landable observable behaviors, or a prerequisite + dependent change | **N** | Exceptional. Each change needs its own proposal, delta spec, approval, and landing order. |
 
@@ -189,9 +186,7 @@ bug's `fix` to the same change; each card keeps its own red→green.
 state. The change's own lifecycle is
 [openspec/AGENTS.md](../AGENTS.md).
 
-**The change lives in git from birth.** Commit the filled change directory at
-creation (open), again at landing, and once more at archive — one change per
-commit, never two changes folded into one.
+**The change lives in git cleanly.** You may commit at open, landing, and archive separately, or land and archive a single bounded change together in one clean commit — never fold two independent changes into one commit.
 
 Do not create the change directory by hand: `.openspec.yaml` is what `openspec
 status` and `archive` read. Shapes are owned by

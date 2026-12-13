@@ -6,7 +6,7 @@
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`), the commit gate `pnpm verify:commit`, the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, the Oxlint runner (`run-oxlint.ts` invoked by `pnpm lint` / `pnpm lint:staged`), and the bridge alone in `verify/openspec.ts` (`pnpm openspec:check`) |
 | `gates/` | registered gates (`GATE_LIST`): root, terms, vendor, pack, pack-artifact, pack-install, surface-source, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, node-next-types, export-jsdoc, complexity, baseline-guard, language-discipline, lint, verify-no-unknown-casts, verify-plugin-entry-exports, verify-client-domain-graph, docs-links, readme-limitations, doc-maps, surface, rejected, document-only, release, openspec. Registry and order: `checks/gates/index.ts`; helpers: `index.ts`, `lib.ts`, `product-files.ts`, `research.ts`, `archive-status.ts`, `ts-ast.ts`. `pack-artifact`/`pack-install` are implemented in `release/` |
-| `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`, `mjs-legacy-baseline.json`, `no-unknown-casts.baseline.json`, `plugin-entry-exports.baseline.json`, `client-domain-graph.baseline.json`, `lint-ruleset.baseline.json`, `gate-red-proofs.json`), the per-file coverage checker (`coverage-gate.ts`), the baseline anti-relaxation predicate/CLI (`baseline-guard.ts`), the Oxlint severity ledger predicate (`lint-ruleset.ts`), and the gate → red-proof predicate (`gate-red-proofs.ts`); the coverage entry is `verify/coverage.ts` |
+| `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`, `lint-ruleset.baseline.json`, `gate-red-proofs.json`), the per-file coverage checker (`coverage-gate.ts`), the baseline anti-relaxation predicate/CLI (`baseline-guard.ts`), the Oxlint severity ledger predicate (`lint-ruleset.ts`), and the gate → red-proof predicate (`gate-red-proofs.ts`); the coverage entry is `verify/coverage.ts` |
 | `release/` | the verdict half of the release machinery: `pack-artifact` (`artifact.ts`), `pack-install` (`install.ts`), `profile-smoke.ts`, `preflight.ts`, `single-writer.ts`, `home-canary-smoke.ts`, `tag-smoke.ts`, `upgrade-smoke.ts`, `windows-canary.ts`, the tag-verdict modules, `tag-archive.ts` (the git-ref reader the tag smoke uses), `handoff.ts` (the handoff identity verdict the `tools/release/handoff.ts` printer composes: tarball four-tuple plus the page-evidence record), `status.ts` (the generated README/release status block), `page-evidence.ts` (the real-page evidence verdict `pnpm handoff` and `release:preflight` consume), `boot-page.ts` (the served-document assertion the clean-profile smoke makes), `boot-workspace.ts` (the cockpit-route assertion that proves the installed host row is ACTIVE), and the recorded `artifact-manifest.json`. The operate half (export/refresh/cleanup/market/manual-facts/handoff) lives in [`tools/release/`](../tools/release/) |
 | `test/` | `pnpm test` runner (`run.ts`), lane grammar (`lanes.ts`), the checked docs-lane runner (`run-docs.ts` + `docs-suites.ts`), hermetic-home preload (`preload.ts`), and the temp-home guard (`home.ts`); a pipeline piece, not a surface |
 | `mutants/` | `pnpm test:mutants` — the recorded kill-rate baseline (`baseline.json`: run commit, pack digest, every defect); `--list` prints the live set |
@@ -52,13 +52,14 @@ sit on the tree while every gate stayed green. The gate spawns
 `checks/verify/run-oxlint.ts`, so the command and the gate cannot disagree; a
 failing file is named with its rule and line.
 
-`language-discipline` locks the closed-set `.mjs`/`.js` exceptions
-(`checks/quality/mjs-legacy-baseline.json`): a new `.mjs`, an unauthorized
-"permanent" path, and any revived `legacy` entry are all red.
-`verify-no-unknown-casts` freezes existing `as unknown` assertions by AST fingerprint
-(`checks/quality/no-unknown-casts.baseline.json`, `--prune` to shrink).
-`verify-plugin-entry-exports` enforces Loader-only exports (`name`/`inject`/`Config`/`apply`, zero `export default`, temporary debt in `checks/quality/plugin-entry-exports.baseline.json`).
-`verify-client-domain-graph` blocks new cross-domain client imports and cycles (`checks/quality/client-domain-graph.baseline.json`).
+`language-discipline` locks the closed-set `.mjs`/`.sh` exceptions directly in
+`checks/gates/language-discipline.ts` (`PERMANENT_JS_EXCEPTIONS`, `PERMANENT_SH_EXCEPTIONS`):
+a new `.mjs` or shell file, any revived legacy list, and recreating the retired
+baseline JSON are all red.
+`verify-no-unknown-casts` enforces zero `as unknown` / `<unknown>` assertions across
+tracked source and test files (with zero-tolerance, no debt JSON).
+`verify-plugin-entry-exports` enforces strict Loader-only exports (`name`/`inject`/`Config`/`apply`, zero `export default`, zero debt).
+`verify-client-domain-graph` strictly blocks cross-domain client imports and cycles (zero debt).
 
 `complexity` counts each function's own-body decisions (nested functions are
 separate) against `max` in `checks/quality/complexity-budget.json`. The

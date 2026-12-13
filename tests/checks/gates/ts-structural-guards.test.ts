@@ -28,12 +28,13 @@ import {
   analyzePluginEntryExports,
   checkPluginEntryExports,
 } from '../../../checks/gates/verify-plugin-entry-exports.ts'
-import { baselineRelaxationProblems } from '../../../checks/quality/baseline-guard.ts'
 import { assignLane, isSuiteFile, misdeclaration, suiteName } from '../../../checks/test/lanes.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
-test('verify-no-unknown-casts detects new unknown casts, rejects stale entries, and supports pruning', () => {
+test('verify-no-unknown-casts enforces zero unknown casts and rejects retired baseline recreation', () => {
+  assert.equal(checkNoUnknownCasts(ROOT).ok, true)
+
   const sample = [
     'const a = (1 as unknown) as string',
     'const b = <unknown>2',
@@ -54,18 +55,21 @@ test('verify-no-unknown-casts detects new unknown casts, rejects stale entries, 
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-unknown-casts-'))
   try {
-    fs.mkdirSync(path.join(tmp, 'checks/quality'), { recursive: true })
     fs.mkdirSync(path.join(tmp, 'tests'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, 'tests/a.spec.ts'), 'export const x = 1\n')
+    assert.deepEqual(checkNoUnknownCasts(tmp), { ok: true, errors: [], count: 0 })
+
     fs.writeFileSync(path.join(tmp, 'tests/a.spec.ts'), 'export const x = (1 as unknown) as number\n')
-    const initial = countUnknownCasts(findUnknownCasts('tests/a.spec.ts', 'export const x = (1 as unknown) as number\n'))
-    fs.writeFileSync(path.join(tmp, UNKNOWN_CASTS_BASELINE_PATH), JSON.stringify(initial, null, 2))
-    assert.equal(checkNoUnknownCasts(tmp).ok, true)
+    const castFail = checkNoUnknownCasts(tmp)
+    assert.equal(castFail.ok, false)
+    assert.match(castFail.errors.join('\n'), /new assertion to unknown at tests\/a\.spec\.ts:1/)
 
     fs.writeFileSync(path.join(tmp, 'tests/a.spec.ts'), 'export const x = 1\n')
-    assert.equal(checkNoUnknownCasts(tmp).ok, false)
-    const pruned = checkNoUnknownCasts(tmp, { prune: true })
-    assert.equal(pruned.ok, true)
-    assert.equal(pruned.count, 0)
+    fs.mkdirSync(path.join(tmp, 'checks/quality'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, UNKNOWN_CASTS_BASELINE_PATH), '{}')
+    const retiredFail = checkNoUnknownCasts(tmp)
+    assert.equal(retiredFail.ok, false)
+    assert.match(retiredFail.errors.join('\n'), /retired zero-debt baseline.*must not be recreated/)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
@@ -73,6 +77,21 @@ test('verify-no-unknown-casts detects new unknown casts, rejects stale entries, 
 
 test('verify-plugin-entry-exports passes live repo, rejects extra exports/default, and allows Service/Error/types', () => {
   assert.equal(checkPluginEntryExports(ROOT).ok, true)
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-plugin-entry-'))
+  try {
+    fs.mkdirSync(path.join(tmp, 'packages/bizsim-pack/src'), { recursive: true })
+    fs.mkdirSync(path.join(tmp, 'checks/quality'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, 'packages/bizsim-pack/package.json'), JSON.stringify({ name: 'dsh-bizsim-pack' }))
+    fs.writeFileSync(path.join(tmp, 'packages/bizsim-pack/src/index.ts'), "export const name = 'bizsim-host'\nexport function apply() {}\n")
+    assert.equal(checkPluginEntryExports(tmp).ok, true)
+    fs.writeFileSync(path.join(tmp, PLUGIN_ENTRY_EXISTING_BASELINE), '{}')
+    const retiredFail = checkPluginEntryExports(tmp)
+    assert.equal(retiredFail.ok, false)
+    assert.match(retiredFail.errors.join('\n'), /retired zero-debt baseline.*must not be recreated/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 
   const clean = [
     'export type HostOnlyType = { ok: boolean }',
@@ -109,7 +128,6 @@ test('verify-client-domain-graph blocks cross-domain imports, top-level reverses
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-client-graph-'))
   try {
     const clientRoot = path.join(tmp, 'packages/bizsim-pack/src/client')
-    fs.mkdirSync(path.join(tmp, 'checks/quality'), { recursive: true })
     fs.mkdirSync(path.join(clientRoot, 'contract'), { recursive: true })
     fs.mkdirSync(path.join(clientRoot, 'brief'), { recursive: true })
     fs.mkdirSync(path.join(clientRoot, 'studio'), { recursive: true })
@@ -118,11 +136,14 @@ test('verify-client-domain-graph blocks cross-domain imports, top-level reverses
     fs.writeFileSync(path.join(clientRoot, 'brief/View.tsx'), "import type { State } from '../contract/types.ts'\nexport const B = (s: State) => s.ok\n")
     fs.writeFileSync(path.join(clientRoot, 'studio/Lab.tsx'), "import type { State } from '../contract/types.ts'\nexport const S = (s: State) => s.ok\n")
     fs.writeFileSync(path.join(clientRoot, 'apply.ts'), "import { B } from './brief/View.tsx'\nimport { S } from './studio/Lab.tsx'\nexport const all = [B, S]\n")
-    fs.writeFileSync(
-      path.join(tmp, CLIENT_DOMAIN_BASELINE_PATH),
-      JSON.stringify({ format: 1, legacyEdges: [], legacyCycles: [] }),
-    )
     assert.deepEqual(checkClientDomainGraph(tmp), { ok: true, errors: [] })
+
+    fs.mkdirSync(path.join(tmp, 'checks/quality'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, CLIENT_DOMAIN_BASELINE_PATH), '{}')
+    const retiredFail = checkClientDomainGraph(tmp)
+    assert.equal(retiredFail.ok, false)
+    assert.match(retiredFail.errors.join('\n'), /retired zero-debt baseline.*must not be recreated/)
+    fs.rmSync(path.join(tmp, CLIENT_DOMAIN_BASELINE_PATH))
 
     // Cross-sibling violation
     fs.writeFileSync(
@@ -162,57 +183,6 @@ test('verify-client-domain-graph blocks cross-domain imports, top-level reverses
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
-})
-
-test('baseline-guard supports .mjs -> .ts/.tsx rename continuity and blocks relaxation across renames', () => {
-  type FileEntry = { maxUncovered: number; ignore?: { lines: number[]; reason: string; remove: string } }
-  const serverFiles: Record<string, FileEntry> = { 'packages/bizsim-pack/src/lib/big.mjs': { maxUncovered: 20 } }
-  const clientFiles: Record<string, FileEntry> = {
-    'packages/bizsim-pack/src/client/view.mjs': { maxUncovered: 30, ignore: { lines: [5], reason: 'r', remove: 'c' } },
-  }
-  const complexityAllow: Record<string, number> = { 'packages/bizsim-pack/src/lib/big.mjs::fn': 44 }
-  const base = {
-    coverage: {
-      format: 3,
-      branchFloor: 85.5,
-      clientBranchFloor: 66,
-      lineAllowance: 2,
-      clientLineAllowance: 5,
-      files: serverFiles,
-      client: { files: clientFiles },
-      exempt: {},
-    },
-    census: { schema: 2, suites: { 'tests/lib/a.spec.mjs': { lane: 'spec', tests: 1 } } },
-    mutants: { format: 1, total: 1, killed: 1, survivors: [] },
-    complexity: { max: 40, allow: complexityAllow },
-  }
-
-  // Same/lower maxUncovered across .mjs -> .ts/.tsx passes even when > NEW_FILE_MAX_UNCOVERED (8/12)
-  const renamedClean = structuredClone(base)
-  delete renamedClean.coverage.files['packages/bizsim-pack/src/lib/big.mjs']
-  renamedClean.coverage.files['packages/bizsim-pack/src/lib/big.ts'] = { maxUncovered: 18 }
-  delete renamedClean.coverage.client.files['packages/bizsim-pack/src/client/view.mjs']
-  renamedClean.coverage.client.files['packages/bizsim-pack/src/client/view.tsx'] = {
-    maxUncovered: 28,
-    ignore: { lines: [5], reason: 'r', remove: 'c' },
-  }
-  delete renamedClean.complexity.allow['packages/bizsim-pack/src/lib/big.mjs::fn']
-  renamedClean.complexity.allow['packages/bizsim-pack/src/lib/big.ts::fn'] = 42
-  assert.deepEqual(baselineRelaxationProblems({ base, current: renamedClean }), [])
-
-  // Raising maxUncovered, expanding ignore.lines, or raising complexity across rename fails
-  const renamedRelaxed = structuredClone(renamedClean)
-  const renamedServer = renamedRelaxed.coverage.files['packages/bizsim-pack/src/lib/big.ts']
-  const renamedClient = renamedRelaxed.coverage.client.files['packages/bizsim-pack/src/client/view.tsx']
-  assert.ok(renamedServer)
-  assert.ok(renamedClient?.ignore)
-  renamedServer.maxUncovered = 21
-  renamedClient.ignore.lines = [5, 9]
-  renamedRelaxed.complexity.allow['packages/bizsim-pack/src/lib/big.ts::fn'] = 46
-  const errs = baselineRelaxationProblems({ base, current: renamedRelaxed }).join('\n')
-  assert.match(errs, /big\.mjs -> .*big\.ts\): maxUncovered raised 20 -> 21/)
-  assert.match(errs, /view\.mjs -> .*view\.tsx\): ignore\.lines expanded with \[9\]/)
-  assert.match(errs, /big\.mjs::fn -> .*big\.ts::fn raised 44 -> 46/)
 })
 
 test('lanes, product-files, complexity, document-only, hygiene, and static-shapes handle .ts/.tsx/.css files', () => {

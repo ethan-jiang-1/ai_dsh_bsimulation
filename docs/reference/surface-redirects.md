@@ -122,7 +122,12 @@ source paths, which the link gate already exempts.
 | `checks/release/windows-canary.mjs` | `checks/release/windows-canary.ts` |
 | `checks/report/junit.mjs` | `checks/report/junit.ts` |
 | `checks/terms.mjs` | `checks/terms.ts` |
-| `checks/test/census.mjs` | `checks/test/census.ts` |
+| `checks/test/census.mjs` | `checks/test/lanes.ts` (retired; run `pnpm test`) |
+| `checks/test/census.ts` | `checks/test/lanes.ts` (retired; run `pnpm test`) |
+| `checks/test/suite-census.json` | `checks/test/lanes.ts` (retired; run `pnpm test`) |
+| `checks/quality/plugin-entry-exports.baseline.json` | `checks/gates/verify-plugin-entry-exports.ts` (retired; run `pnpm verify:fast`) |
+| `checks/quality/client-domain-graph.baseline.json` | `checks/gates/verify-client-domain-graph.ts` (retired; run `pnpm verify:fast`) |
+| `checks/quality/mjs-legacy-baseline.json` | `checks/gates/language-discipline.ts` (retired; run `pnpm verify:fast`) |
 | `checks/test/home.mjs` | `checks/test/home.ts` |
 | `checks/test/lanes.mjs` | `checks/test/lanes.ts` |
 | `checks/test/preload.mjs` | `checks/test/preload.ts` |

@@ -33,7 +33,6 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 | `test/` | `checks/test/` | `child-coverage`, `coverage-scope`, `executed-guard`, `lane-ssot`, `mutant-lock`, `portable-paths`, `suite-discovery`, `test-home` |
 | `verify/` | `checks/verify/` | `local-gates`, `report-retention`, `verify-entry` |
 
-Run the lane with `pnpm test:checks`. The suite census is
-[checks/test/suite-census.json](../../checks/test/suite-census.json); after an
-intentional add, move, or case change run `pnpm test:census` and commit the JSON
-with the suite.
+Run the lane with `pnpm test:checks`. `checks/test/run.ts` discovers live
+suites dynamically and enforces lane suffixes, spawn discipline, non-empty
+execution, and zero skipped tests.

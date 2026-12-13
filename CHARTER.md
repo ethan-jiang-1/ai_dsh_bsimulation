@@ -104,7 +104,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** agent behavior claims pin `(model snapshot, pack digest, eval SHA)`, isolate read-only per-trial snapshots (`Rc` + `Mb = 0`, Minefield, first-attempt, `repeat >= 3` `pass^k`/conditional NFR), keep uncalibrated or same-family LLM judges out of blocking gates, guard test/coverage/mutant baselines against silent relaxation, and metabolize prompt/rule crutches atop `vendor/dsh` primitives.
 - **Owner:** [evaluation](docs/engineering/evaluation.md) + [testing](docs/engineering/testing.md).
-- **Detector:** `pnpm verify` (`process`, `host-boundary`, `vendor`, `baseline-guard`) + `pnpm test` (`executedTests > 0`, `suite-census`, `recorded-turn-replay`, `dsh-agent-loop-host`) + `pnpm test:mutants` + `pnpm probe:trajectory` + `pnpm probe:escape-rate` + `pnpm probe:eval -- --self-check` + `pnpm probe:surface-audit` + `tools/dev/run-silent.sh`.
+- **Detector:** `pnpm verify` (`process`, `host-boundary`, `vendor`, `baseline-guard`) + `pnpm test` (`executedTests > 0`, `lane-grammar`, `recorded-turn-replay`, `dsh-agent-loop-host`) + `pnpm test:mutants` + `pnpm probe:trajectory` + `pnpm probe:escape-rate` + `pnpm probe:eval -- --self-check` + `pnpm probe:surface-audit` + `tools/dev/run-silent.sh`.
 - **Limit:** L0–L3.5 harness gates and rule-metabolism detectors are live; with-key L3.5 evals remain credential-gated (`SKIP` when unset) and L4 / [T-023](openspec/triggers.md) remains human-owned.
 - **Anti-pattern:** `n=1` ship claims, silent baseline loosening, flake-masking sleeps/retries, or parallel non-DSH eval harnesses.
 - **Policy:** [agent evaluation and harness metabolism](openspec/policies/agent-eval-and-harness.md).

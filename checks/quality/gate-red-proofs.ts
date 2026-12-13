@@ -69,7 +69,7 @@ export function gateRedProofProblems(
     if (!(name in entries)) {
       problems.push(
         `${GATE_RED_PROOFS}: gate ${name} has no red proof; add "<test path> :: <test title>" `
-        + 'that fails when the gate stops judging, and register the suite with pnpm test:census',
+        + 'that fails when the gate stops judging',
       )
     }
   }

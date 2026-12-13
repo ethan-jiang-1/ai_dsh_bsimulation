@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ROOT } from '../../helpers/paths.ts'
-import { executedTestSummary, writeCensus } from '../../../checks/test/lanes.ts'
+import { executedTestSummary } from '../../../checks/test/lanes.ts'
 
 const RUNNER = path.join(ROOT, 'checks/test/run.ts')
 
@@ -23,7 +23,6 @@ function makeRunnerFixture(suiteSource: string): string {
     "import { defineConfig } from 'vitest/config'\nexport default defineConfig({ test: { projects: [{ test: { name: 'node', include: ['tests/**/*.test.ts'], environment: 'node' } }] } })\n",
   )
   fs.writeFileSync(path.join(root, 'tests/checks/sample.test.ts'), suiteSource, 'utf8')
-  writeCensus(root)
   return root
 }
 

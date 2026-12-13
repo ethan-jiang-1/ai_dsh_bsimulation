@@ -102,7 +102,6 @@ const MIGRATED_IN_PLACE: readonly string[] = [
   'checks/release/windows-canary.mjs',
   'checks/report/junit.mjs',
   'checks/terms.mjs',
-  'checks/test/census.mjs',
   'checks/test/home.mjs',
   'checks/test/lanes.mjs',
   'checks/test/preload.mjs',
@@ -134,6 +133,12 @@ export const RETIRED_PREFIXES: string[] = [
   'checks/release/manual-facts.mjs',
   'probes/cdp/',
   'probes/session/preset-mount-probe.mjs',
+  'checks/test/census.mjs',
+  'checks/test/census.ts',
+  'checks/test/suite-census.json',
+  'checks/quality/plugin-entry-exports.baseline.json',
+  'checks/quality/client-domain-graph.baseline.json',
+  'checks/quality/mjs-legacy-baseline.json',
   ...MIGRATED_IN_PLACE,
 ]
 

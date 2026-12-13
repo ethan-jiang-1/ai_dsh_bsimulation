@@ -30,10 +30,6 @@ interface SampleBaselines {
     client: { files: Record<string, CoverageFileRule> }
     exempt: Record<string, { reason: string; remove: string }>
   }
-  census: {
-    schema: number
-    suites: Record<string, { lane: string; tests: number }>
-  }
   mutants: {
     format: number
     total: number
@@ -54,16 +50,9 @@ function sampleBaselines(): SampleBaselines {
       clientBranchFloor: 66,
       lineAllowance: 2,
       clientLineAllowance: 5,
-      files: { 'packages/bizsim-pack/src/lib/a.mjs': { maxUncovered: 4 } },
-      client: { files: { 'packages/bizsim-pack/src/client/b.mjs': { maxUncovered: 5 } } },
+      files: { 'packages/bizsim-pack/src/lib/a.ts': { maxUncovered: 4 } },
+      client: { files: { 'packages/bizsim-pack/src/client/b.ts': { maxUncovered: 5 } } },
       exempt: {},
-    },
-    census: {
-      schema: 2,
-      suites: {
-        'tests/lib/a.spec.mjs': { lane: 'spec', tests: 10 },
-        'tests/cli/b.e2e.mjs': { lane: 'e2e', tests: 5 },
-      },
     },
     mutants: {
       format: 1,
@@ -73,7 +62,7 @@ function sampleBaselines(): SampleBaselines {
     },
     complexity: {
       max: 40,
-      allow: { 'packages/bizsim-pack/src/lib/state.mjs::validateState': 46 },
+      allow: { 'packages/bizsim-pack/src/lib/state.ts::validateState': 46 },
     },
   }
 }
@@ -97,7 +86,7 @@ test('staticBaselineProblems rejects surviving mutants, invalid ignores, and bad
   assert.match(nonArrayErrs, /survivors must be empty \(found invalid type\)/)
 
   const badCoverage = sampleBaselines()
-  const badCovFile = badCoverage.coverage.files['packages/bizsim-pack/src/lib/a.mjs']
+  const badCovFile = badCoverage.coverage.files['packages/bizsim-pack/src/lib/a.ts']
   assert.ok(badCovFile)
   badCovFile.ignore = { lines: [10] }
   const covErrs = staticBaselineProblems(badCoverage).join('\n')
@@ -105,7 +94,7 @@ test('staticBaselineProblems rejects surviving mutants, invalid ignores, and bad
   assert.match(covErrs, /ignore needs a remove condition/)
 })
 
-test('baselineRelaxationProblems catches all four baseline relaxation classes', () => {
+test('baselineRelaxationProblems catches all three baseline relaxation classes', () => {
   const base = sampleBaselines()
 
   // 1. Coverage relaxation: branch floor drop, maxUncovered increase, allowance increase, new ignore w/o meta, new exempt
@@ -113,13 +102,13 @@ test('baselineRelaxationProblems catches all four baseline relaxation classes', 
   covRelaxed.coverage.branchFloor = 80
   covRelaxed.coverage.clientBranchFloor = 60
   covRelaxed.coverage.lineAllowance = 4
-  const covFile = covRelaxed.coverage.files['packages/bizsim-pack/src/lib/a.mjs']
+  const covFile = covRelaxed.coverage.files['packages/bizsim-pack/src/lib/a.ts']
   assert.ok(covFile)
   covFile.maxUncovered = 7
-  const covClientFile = covRelaxed.coverage.client.files['packages/bizsim-pack/src/client/b.mjs']
+  const covClientFile = covRelaxed.coverage.client.files['packages/bizsim-pack/src/client/b.ts']
   assert.ok(covClientFile)
   covClientFile.ignore = { lines: [12], reason: 'placeholder', remove: 'never' }
-  covRelaxed.coverage.exempt['packages/bizsim-pack/src/lib/x.mjs'] = { reason: 'skip', remove: 'never' }
+  covRelaxed.coverage.exempt['packages/bizsim-pack/src/lib/x.ts'] = { reason: 'skip', remove: 'never' }
   const covErrs = baselineRelaxationProblems({ base, current: covRelaxed }).join('\n')
   assert.match(covErrs, /branchFloor lowered 85\.5 -> 80/)
   assert.match(covErrs, /clientBranchFloor lowered 66 -> 60/)
@@ -130,11 +119,11 @@ test('baselineRelaxationProblems catches all four baseline relaxation classes', 
 
   // Appending or swapping ignore lines on an existing ignore entry (reusing old reason/remove) is also caught
   const baseWithIgnore = sampleBaselines()
-  const baseIgnoreFile = baseWithIgnore.coverage.files['packages/bizsim-pack/src/lib/a.mjs']
+  const baseIgnoreFile = baseWithIgnore.coverage.files['packages/bizsim-pack/src/lib/a.ts']
   assert.ok(baseIgnoreFile)
   baseIgnoreFile.ignore = { lines: [5], reason: 'unreachable', remove: 'when refactored' }
   const expandedIgnore = structuredClone(baseWithIgnore)
-  const expandedFile = expandedIgnore.coverage.files['packages/bizsim-pack/src/lib/a.mjs']
+  const expandedFile = expandedIgnore.coverage.files['packages/bizsim-pack/src/lib/a.ts']
   assert.ok(expandedFile?.ignore)
   expandedFile.ignore.lines = [5, 99]
   assert.match(
@@ -142,48 +131,7 @@ test('baselineRelaxationProblems catches all four baseline relaxation classes', 
     /ignore\.lines expanded with \[99\]/,
   )
 
-  // 2. Census relaxation: deleted suite, reduced test count, or rename + shrink double-counting bypass
-  const censusDeleted = structuredClone(base)
-  delete censusDeleted.census.suites['tests/cli/b.e2e.mjs']
-  const delErrs = baselineRelaxationProblems({ base, current: censusDeleted }).join('\n')
-  assert.match(delErrs, /net static test count dropped 15 -> 10/)
-  assert.match(delErrs, /suite\(s\) removed/)
-
-  const censusShrunk = structuredClone(base)
-  const shrunkSuite = censusShrunk.census.suites['tests/lib/a.spec.mjs']
-  assert.ok(shrunkSuite)
-  shrunkSuite.tests = 6
-  const shrunkErrs = baselineRelaxationProblems({ base, current: censusShrunk }).join('\n')
-  assert.match(shrunkErrs, /tests\/lib\/a\.spec\.mjs static test count dropped 10 -> 6/)
-
-  // Simultaneous rename + shrink cannot hide behind one added suite and growth in a third suite
-  const baseThree = structuredClone(base)
-  baseThree.census.suites['tests/lib/c.spec.mjs'] = { lane: 'spec', tests: 1 }
-  const renamePlusShrink = structuredClone(baseThree)
-  delete renamePlusShrink.census.suites['tests/cli/b.e2e.mjs']
-  renamePlusShrink.census.suites['tests/cli/b-renamed.e2e.mjs'] = { lane: 'e2e', tests: 5 }
-  const renamedA = renamePlusShrink.census.suites['tests/lib/a.spec.mjs']
-  const renamedC = renamePlusShrink.census.suites['tests/lib/c.spec.mjs']
-  assert.ok(renamedA && renamedC)
-  renamedA.tests = 5
-  renamedC.tests = 6
-  const doubleCountErrs = baselineRelaxationProblems({ base: baseThree, current: renamePlusShrink }).join('\n')
-  assert.match(doubleCountErrs, /tests\/lib\/a\.spec\.mjs static test count dropped 10 -> 5/)
-
-  // Deleting even a 0-test suite with no replacement is caught
-  const baseZero = structuredClone(base)
-  baseZero.census.suites['tests/lib/empty.spec.mjs'] = { lane: 'spec', tests: 0 }
-  const zeroDeleted = structuredClone(baseZero)
-  delete zeroDeleted.census.suites['tests/lib/empty.spec.mjs']
-  assert.match(baselineRelaxationProblems({ base: baseZero, current: zeroDeleted }).join('\n'), /suite\(s\) removed/)
-
-  // Pure rename/split transfer without test loss passes cleanly
-  const censusRenamed = structuredClone(base)
-  delete censusRenamed.census.suites['tests/cli/b.e2e.mjs']
-  censusRenamed.census.suites['tests/cli/b-renamed.e2e.mjs'] = { lane: 'e2e', tests: 5 }
-  assert.deepEqual(baselineRelaxationProblems({ base, current: censusRenamed }), [])
-
-  // 3. Mutants relaxation: reduced total or survivors
+  // 2. Mutants relaxation: reduced total or survivors
   const mutRelaxed = structuredClone(base)
   mutRelaxed.mutants = { format: 1, total: 50, killed: 49, survivors: ['M2'] }
   const mutErrs = baselineRelaxationProblems({ base, current: mutRelaxed }).join('\n')
@@ -191,28 +139,27 @@ test('baselineRelaxationProblems catches all four baseline relaxation classes', 
   assert.match(mutErrs, /killed mutants decreased 54 -> 49/)
   assert.match(mutErrs, /0 survivors/)
 
-  // 4. Complexity relaxation: raised max, raised allow entry, or new debt entry
+  // 3. Complexity relaxation: raised max, raised allow entry, or new debt entry
   const compRelaxed = structuredClone(base)
   compRelaxed.complexity.max = 45
-  compRelaxed.complexity.allow['packages/bizsim-pack/src/lib/state.mjs::validateState'] = 52
-  compRelaxed.complexity.allow['packages/bizsim-pack/src/lib/new.mjs::fn'] = 48
+  compRelaxed.complexity.allow['packages/bizsim-pack/src/lib/state.ts::validateState'] = 52
+  compRelaxed.complexity.allow['packages/bizsim-pack/src/lib/new.ts::fn'] = 48
   const compErrs = baselineRelaxationProblems({ base, current: compRelaxed }).join('\n')
   assert.match(compErrs, /max complexity raised 40 -> 45/)
   assert.match(compErrs, /validateState raised 46 -> 52/)
   assert.match(compErrs, /new complexity debt allowlist added/)
 })
 
-test('baselineRelaxationProblems allows tightening across all four baselines', () => {
+test('baselineRelaxationProblems allows tightening across all three baselines', () => {
   const base = sampleBaselines()
   const tightened = structuredClone(base)
   tightened.coverage.branchFloor = 86
-  const tightenedHost = tightened.coverage.files['packages/bizsim-pack/src/lib/a.mjs']
+  const tightenedHost = tightened.coverage.files['packages/bizsim-pack/src/lib/a.ts']
   assert.ok(tightenedHost)
   tightenedHost.maxUncovered = 2
-  tightened.census.suites['tests/lib/c.spec.mjs'] = { lane: 'spec', tests: 3 }
   tightened.mutants = { format: 1, total: 55, killed: 55, survivors: [] }
   tightened.complexity.max = 35
-  tightened.complexity.allow['packages/bizsim-pack/src/lib/state.mjs::validateState'] = 42
+  tightened.complexity.allow['packages/bizsim-pack/src/lib/state.ts::validateState'] = 42
   assert.deepEqual(baselineRelaxationProblems({ base, current: tightened }), [])
 })
 
@@ -348,37 +295,6 @@ test('baseline-guard CLI exits 0 on pass/--help, 1 on diff relaxation, and 2 on 
   }
 })
 
-test('baselineRelaxationProblems tracks 3-layer client move continuity and rejects +1 maxUncovered on moved files', () => {
-  const base = sampleBaselines()
-  base.coverage.client.files = {
-    'packages/bizsim-pack/src/client/cases.mjs': { maxUncovered: 6 },
-    'packages/bizsim-pack/src/client/surfaces/cases.mjs': { maxUncovered: 17 },
-    'packages/bizsim-pack/src/client/surfaces/actions.mjs': { maxUncovered: 30 },
-    'packages/bizsim-pack/src/client/registration.mjs': { maxUncovered: 17 },
-  }
-  const movedClean = structuredClone(base)
-  movedClean.coverage.client.files = {
-    'packages/bizsim-pack/src/client/contract/cases.ts': { maxUncovered: 6 },
-    'packages/bizsim-pack/src/client/cases/cases.tsx': { maxUncovered: 17 },
-    'packages/bizsim-pack/src/client/contract/actions.ts': { maxUncovered: 30 },
-    'packages/bizsim-pack/src/client/registration.tsx': { maxUncovered: 17 },
-  }
-  assert.deepEqual(baselineRelaxationProblems({ base, current: movedClean }), [])
-
-  const movedRelaxed = structuredClone(movedClean)
-  const relaxedCases = movedRelaxed.coverage.client.files['packages/bizsim-pack/src/client/contract/cases.ts']
-  const relaxedCasesTsx = movedRelaxed.coverage.client.files['packages/bizsim-pack/src/client/cases/cases.tsx']
-  const relaxedActions = movedRelaxed.coverage.client.files['packages/bizsim-pack/src/client/contract/actions.ts']
-  assert.ok(relaxedCases && relaxedCasesTsx && relaxedActions)
-  relaxedCases.maxUncovered = 7
-  relaxedCasesTsx.maxUncovered = 18
-  relaxedActions.maxUncovered = 31
-  const errs = baselineRelaxationProblems({ base, current: movedRelaxed }).join('\n')
-  assert.match(errs, /cases\.mjs -> .*contract\/cases\.ts\): maxUncovered raised 6 -> 7/)
-  assert.match(errs, /surfaces\/cases\.mjs -> .*cases\/cases\.tsx\): maxUncovered raised 17 -> 18/)
-  assert.match(errs, /surfaces\/actions\.mjs -> .*contract\/actions\.ts\): maxUncovered raised 30 -> 31/)
-})
-
 test('the registered baseline-guard gate fails a relaxed baseline without an explicit --base', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-entry-'))
   const savedEnv = {
@@ -406,7 +322,7 @@ test('the registered baseline-guard gate fails a relaxed baseline without an exp
     git(['commit', '-m', 'base'])
 
     const relaxed = structuredClone(base.coverage)
-    const relaxedFile = relaxed.files['packages/bizsim-pack/src/lib/a.mjs']
+    const relaxedFile = relaxed.files['packages/bizsim-pack/src/lib/a.ts']
     assert.ok(relaxedFile)
     relaxedFile.maxUncovered = 44
     fs.writeFileSync(path.join(tmp, BASELINE_PATHS.coverage), `${JSON.stringify(relaxed, null, 2)}\n`, 'utf8')

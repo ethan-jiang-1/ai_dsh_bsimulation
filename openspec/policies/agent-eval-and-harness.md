@@ -46,7 +46,7 @@ while keeping `vendor/dsh` read-only and absent from shipped
    trace review when calibration fails), and never act as an uncalibrated
    blocking gate.
 3. **Test and baseline honesty.** Changes SHALL NOT silently relax
-   `coverage-baseline.json`, `suite-census.json`, `mutants/baseline.json`, or
+   `coverage-baseline.json`, `mutants/baseline.json`, or
    `complexity-budget.json` inside unrelated feature diffs; any relaxation is
    protected and requires explicit justification and review. Test runners SHALL
    fail on `executed_tests == 0` and preserve `pipefail`. Reject flake-masking

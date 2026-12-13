@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url'
 import {
   LANES,
   discover,
-  censusErrors,
   executedTestSummary,
   isVitestSuite,
   laneOf,
@@ -517,19 +516,6 @@ async function main(): Promise<void> {
       + violations.map(v => `  ${v.rel} (${v.reason})`).join('\n'),
     )
     return
-  }
-  const census = censusErrors(ROOT)
-  const singleLaneInnerLoop = !options.list && !options.all && options.lanes.length === 1
-  if (census.length > 0) {
-    if (singleLaneInnerLoop) {
-      process.stderr.write(
-        'test: WARN the suite census does not match the live tree (run pnpm test:census before commit):\n'
-        + `${census.map(error => `  ${error}`).join('\n')}\n`,
-      )
-    } else {
-      fail(`the suite census does not match the live tree:\n${census.map(error => `  ${error}`).join('\n')}`)
-      return
-    }
   }
   if (options.list) {
     printList(byLane)

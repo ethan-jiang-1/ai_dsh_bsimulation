@@ -22,7 +22,7 @@
     "baseline-guard": "tests/checks/gates/baseline-guard.test.ts :: the registered baseline-guard gate fails a relaxed baseline without an explicit --base",
     "language-discipline": "tests/checks/gates/language-discipline.test.ts :: checkLanguageDiscipline fails in an isolated root when an untracked .mjs appears",
     "lint": "tests/checks/gates/lint-and-dup.test.ts :: staged oxlint catches >140 char max-len and sonarjs violations while passing clean TS",
-    "verify-no-unknown-casts": "tests/checks/gates/ts-structural-guards.test.ts :: verify-no-unknown-casts detects new unknown casts, rejects stale entries, and supports pruning",
+    "verify-no-unknown-casts": "tests/checks/gates/ts-structural-guards.test.ts :: verify-no-unknown-casts enforces zero unknown casts and rejects retired baseline recreation",
     "verify-plugin-entry-exports": "tests/checks/gates/ts-structural-guards.test.ts :: verify-plugin-entry-exports passes live repo, rejects extra exports/default, and allows Service/Error/types",
     "verify-client-domain-graph": "tests/checks/gates/ts-structural-guards.test.ts :: verify-client-domain-graph blocks cross-domain imports, top-level reverses, cycles, and stale debt",
     "docs-links": "tests/checks/gates/repo-gates.test.ts :: docs-links gate catches a broken Markdown link",

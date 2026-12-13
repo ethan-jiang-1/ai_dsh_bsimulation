@@ -6,7 +6,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { type SpawnSyncOptionsWithStringEncoding, spawn, spawnSync } from 'node:child_process'
 import { ROOT } from '../../helpers/run.ts'
-import { writeCensus } from '../../../checks/test/lanes.ts'
 
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const bash = (args: string[], options: Omit<SpawnSyncOptionsWithStringEncoding, 'encoding'> = {}) =>
@@ -904,7 +903,6 @@ test('test runners fail fast with exact vendor-build recovery when vendored DSH 
     fs.mkdirSync(path.join(root, 'checks/test'), { recursive: true })
     fs.mkdirSync(path.join(root, 'tests/contracts'), { recursive: true })
     fs.writeFileSync(path.join(root, 'tests/contracts/sample.spec.mjs'), "import test from 'node:test';\ntest('ok', () => {});\n")
-    writeCensus(root)
     const runner = spawnSync(process.execPath, [path.join(ROOT, 'checks/test/run.ts'), '--lane', 'spec'], {
       cwd: root,
       encoding: 'utf8',

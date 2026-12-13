@@ -78,18 +78,33 @@ const LEDGER_ROUTING_PREFIX = 'checks/gates/ledger-routing.mjs'
 const LEDGER_ROUTING_TARGET = 'checks/gates/rejected.ts'
 const WHOLE_CLIENT_CFG_PREFIX = 'checks/test/whole-client.vitest.config.ts'
 const WHOLE_CLIENT_RUNNER_TARGET = 'checks/test/run-whole-client.ts'
+const CENSUS_MJS_PREFIX = 'checks/test/census.mjs'
+const CENSUS_TS_PREFIX = 'checks/test/census.ts'
+const SUITE_CENSUS_PREFIX = 'checks/test/suite-census.json'
+const PLUGIN_EXPORTS_BASELINE_PREFIX = 'checks/quality/plugin-entry-exports.baseline.json'
+const CLIENT_GRAPH_BASELINE_PREFIX = 'checks/quality/client-domain-graph.baseline.json'
+const MJS_LEGACY_BASELINE_PREFIX = 'checks/quality/mjs-legacy-baseline.json'
+const RETIRED_TO_LANES = new Set([CENSUS_MJS_PREFIX, CENSUS_TS_PREFIX, SUITE_CENSUS_PREFIX])
+const RETIRED_TO_VERIFY_FAST = new Map<string, string>([
+  [PLUGIN_EXPORTS_BASELINE_PREFIX, 'checks/gates/verify-plugin-entry-exports.ts'],
+  [CLIENT_GRAPH_BASELINE_PREFIX, 'checks/gates/verify-client-domain-graph.ts'],
+  [MJS_LEGACY_BASELINE_PREFIX, 'checks/gates/language-discipline.ts'],
+])
 const targetOf = (prefix: string): string => (prefix.endsWith('/')
   ? `probes/e2e/moved_${prefix.slice(0, -1).replaceAll('/', '_')}`
   : RETIRED_TARGETS[prefix]
-    ?? (prefix === 'tools/openspec/status-audit.mjs'
-      ? RENAMED_TARGET
-      : prefix === PRESET_MOUNT_PREFIX
-        ? PRESET_MOUNT_TARGET
-        : prefix === LEDGER_ROUTING_PREFIX
-          ? LEDGER_ROUTING_TARGET
-          : prefix === WHOLE_CLIENT_CFG_PREFIX
-            ? WHOLE_CLIENT_RUNNER_TARGET
-            : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`))
+    ?? (RETIRED_TO_LANES.has(prefix)
+      ? 'checks/test/lanes.ts'
+      : RETIRED_TO_VERIFY_FAST.get(prefix)
+        ?? (prefix === 'tools/openspec/status-audit.mjs'
+          ? RENAMED_TARGET
+          : prefix === PRESET_MOUNT_PREFIX
+            ? PRESET_MOUNT_TARGET
+            : prefix === LEDGER_ROUTING_PREFIX
+              ? LEDGER_ROUTING_TARGET
+              : prefix === WHOLE_CLIENT_CFG_PREFIX
+                ? WHOLE_CLIENT_RUNNER_TARGET
+                : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`)))
 const referenceOf = (prefix: string): string => (prefix.endsWith('/') ? `${prefix}entry.mjs` : prefix)
 
 const RENAMED_PREFIX = 'tools/openspec/status-audit.mjs'
@@ -108,19 +123,23 @@ function validRoot({ withRenamed = false } = {}): string {
   write(root, 'docs/engineering/surfaces.md', `# contract\n\n${POSITIONING}\n${GROUPS}\n${EXCEPTIONS}`)
   const note = (p: string): string => (p === RENAMED_PREFIX
     ? ' — retired CLI; run `pnpm openspec:check`'
-    : p === PRESET_MOUNT_PREFIX
-      ? ' (replaced; run `pnpm test:page:dsh`)'
-      : p === LEDGER_ROUTING_PREFIX
-        ? ' (replaced; run `pnpm verify:fast`)'
-        : p === WHOLE_CLIENT_CFG_PREFIX
-          ? ' (replaced; run `pnpm test:client:whole`)'
-          : p === RELEASE_EXPORT_PREFIX
-            ? ' (replaced; run `pnpm export-dist`)'
-            : p === RELEASE_MARKET_PREFIX
-              ? ' (replaced; run `pnpm market:index`)'
-              : p === RELEASE_MANUAL_PREFIX
+    : RETIRED_TO_LANES.has(p)
+      ? ' (retired; run `pnpm test`)'
+      : RETIRED_TO_VERIFY_FAST.has(p)
+        ? ' (retired; run `pnpm verify:fast`)'
+        : p === PRESET_MOUNT_PREFIX
+          ? ' (replaced; run `pnpm test:page:dsh`)'
+          : p === LEDGER_ROUTING_PREFIX
+            ? ' (replaced; run `pnpm verify:fast`)'
+            : p === WHOLE_CLIENT_CFG_PREFIX
+              ? ' (replaced; run `pnpm test:client:whole`)'
+              : p === RELEASE_EXPORT_PREFIX
                 ? ' (replaced; run `pnpm export-dist`)'
-                : '')
+                : p === RELEASE_MARKET_PREFIX
+                  ? ' (replaced; run `pnpm market:index`)'
+                  : p === RELEASE_MANUAL_PREFIX
+                    ? ' (replaced; run `pnpm export-dist`)'
+                    : '')
   const rows = prefixes.map(p => `| \`${p}\` | \`${targetOf(p)}\`${note(p)} |`).join('\n')
   write(root, 'docs/reference/surface-redirects.md', `# redirects\n\n## Redirects\n\n| Retired path | Current path |\n|---|---|\n${rows}\n`)
   for (const prefix of prefixes) {
@@ -134,8 +153,18 @@ function validRoot({ withRenamed = false } = {}): string {
     write(root, `${dir}/README.md`, `# ${dir}\n\n${declaration(face)}\n`)
   }
   for (const group of ['checks/gates', 'checks/verify', 'checks/test', 'probes/analyze', 'probes/e2e', 'tools/backlog', 'tools/build', 'tools/dev', 'tools/evidence', 'tools/openspec', 'tools/release']) {
-    write(root, `${group}/entry.mjs`, '// entry\n')
+    const body = group === 'checks/test' ? "import './lanes.ts';\n" : '// entry\n'
+    write(root, `${group}/entry.mjs`, body)
   }
+  write(
+    root,
+    'checks/gates/rejected.ts',
+    [
+      "import './verify-plugin-entry-exports.ts';",
+      "import './verify-client-domain-graph.ts';",
+      "import './language-discipline.ts';",
+    ].join('\n') + '\n',
+  )
   // The renamed row's successor command: its entry statically imports the target.
   write(root, 'package.json', JSON.stringify({ scripts: {
     'openspec:check': 'tsx checks/test/successor.mjs',

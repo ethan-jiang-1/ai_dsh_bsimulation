@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * Baseline anti-relaxation guard for coverage, suite-census, mutants, and
- * complexity budgets.
+ * Baseline anti-relaxation guard for coverage, mutants, and complexity budgets.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,7 +10,6 @@ import { errorMessage, formatScalar, repoRoot, type GateOutcome } from '../gates
 
 export const BASELINE_PATHS = {
   coverage: 'checks/quality/coverage-baseline.json',
-  census: 'checks/test/suite-census.json',
   mutants: 'checks/mutants/baseline.json',
   complexity: 'checks/quality/complexity-budget.json',
 } as const
@@ -22,97 +20,9 @@ export const NEW_FILE_MAX_UNCOVERED = {
 } as const
 
 const RELAX_HINT = 'protected baseline relaxation: revert the loosening or obtain independent review and set BSIM_ALLOW_BASELINE_RELAX="<reason>"'
-const CLIENT_PREFIX = 'packages/bizsim-pack/src/client/'
-const CLIENT_TOP_RE = /^packages\/bizsim-pack\/src\/client\/([^/]+)\.mjs$/
-const CLIENT_SURFACE_RE = /^packages\/bizsim-pack\/src\/client\/surfaces\/([^/]+)\.mjs$/
 
 function isPlainRecord(val: unknown): val is Record<string, unknown> {
   return Boolean(val && typeof val === 'object' && !Array.isArray(val))
-}
-
-function stripScriptExt(rel: string): string {
-  return rel.replace(/\.(?:mjs|js|ts|tsx)$/, '')
-}
-
-function isLegacyScript(rel: string): boolean {
-  return /\.(?:mjs|js)$/.test(rel)
-}
-
-function isTypeScriptFile(rel: string): boolean {
-  return /\.(?:ts|tsx)$/.test(rel)
-}
-
-function buildRenameMap(baseKeys: Set<string>, currKeys: Set<string>): Map<string, string> {
-  const removedByStem = new Map<string, string[]>()
-  for (const oldKey of baseKeys) {
-    if (currKeys.has(oldKey) || !isLegacyScript(oldKey)) continue
-    const stem = stripScriptExt(oldKey)
-    const list = removedByStem.get(stem) ?? []
-    list.push(oldKey)
-    removedByStem.set(stem, list)
-  }
-  const addedByStem = new Map<string, string[]>()
-  for (const newKey of currKeys) {
-    if (baseKeys.has(newKey) || !isTypeScriptFile(newKey)) continue
-    const stem = stripScriptExt(newKey)
-    const list = addedByStem.get(stem) ?? []
-    list.push(newKey)
-    addedByStem.set(stem, list)
-  }
-  const renamedToOld = new Map<string, string>()
-  const matchedOld = new Set<string>()
-  for (const [stem, newList] of addedByStem) {
-    const oldList = removedByStem.get(stem)
-    if (newList.length === 1 && oldList?.length === 1 && newList[0] && oldList[0]) {
-      renamedToOld.set(newList[0], oldList[0])
-      matchedOld.add(oldList[0])
-    }
-  }
-
-  const unmatchedOld = [...baseKeys].filter(k => !currKeys.has(k) && isLegacyScript(k) && !matchedOld.has(k))
-  const unmatchedNew = [...currKeys].filter(k => !baseKeys.has(k) && isTypeScriptFile(k) && !renamedToOld.has(k))
-  const remainingNewSet = new Set(unmatchedNew)
-
-  for (const oldKey of unmatchedOld) {
-    const m = oldKey.match(CLIENT_TOP_RE)
-    if (!m?.[1]) continue
-    const contractMatches = [...remainingNewSet].filter(newKey => (
-      newKey === `${CLIENT_PREFIX}contract/${m[1]}.ts` || newKey === `${CLIENT_PREFIX}contract/${m[1]}.tsx`
-    ))
-    if (contractMatches.length === 1 && contractMatches[0]) {
-      renamedToOld.set(contractMatches[0], oldKey)
-      matchedOld.add(oldKey)
-      remainingNewSet.delete(contractMatches[0])
-    }
-  }
-
-  const remainingByBaseStem = new Map<string, string[]>()
-  for (const newKey of remainingNewSet) {
-    if (!newKey.startsWith(CLIENT_PREFIX)) continue
-    const baseStem = stripScriptExt(path.posix.basename(newKey))
-    const list = remainingByBaseStem.get(baseStem) ?? []
-    list.push(newKey)
-    remainingByBaseStem.set(baseStem, list)
-  }
-  const surfaceOldByStem = new Map<string, string[]>()
-  for (const oldKey of unmatchedOld) {
-    if (matchedOld.has(oldKey)) continue
-    const m = oldKey.match(CLIENT_SURFACE_RE)
-    if (!m?.[1]) continue
-    const list = surfaceOldByStem.get(m[1]) ?? []
-    list.push(oldKey)
-    surfaceOldByStem.set(m[1], list)
-  }
-  for (const [stem, oldList] of surfaceOldByStem) {
-    const newList = remainingByBaseStem.get(stem)
-    if (oldList.length === 1 && newList?.length === 1 && oldList[0] && newList[0]) {
-      renamedToOld.set(newList[0], oldList[0])
-      matchedOld.add(oldList[0])
-      remainingNewSet.delete(newList[0])
-    }
-  }
-
-  return renamedToOld
 }
 
 function readJsonFile(filePath: string, label: string): { data: unknown; error?: undefined } | { error: string; data?: undefined } {
@@ -195,24 +105,6 @@ function checkStaticCoverage(coverage: unknown, errors: string[]): void {
   }
 }
 
-function checkStaticCensus(census: unknown, errors: string[]): void {
-  if (!isPlainRecord(census) || census.schema !== 2 || !isPlainRecord(census.suites)) {
-    errors.push(`${BASELINE_PATHS.census}: expected schema 2 with a suites map`)
-    return
-  }
-  const entries = Object.entries(census.suites)
-  if (entries.length === 0) {
-    errors.push(`${BASELINE_PATHS.census}: suites map must not be empty`)
-    return
-  }
-  for (const [rel, entry] of entries) {
-    const rec = isPlainRecord(entry) ? entry : null
-    if (!rec || typeof rec.lane !== 'string' || !rec.lane || !Number.isInteger(rec.tests) || Number(rec.tests) < 0) {
-      errors.push(`${BASELINE_PATHS.census} (${rel}): expected { lane, tests >= 0 }`)
-    }
-  }
-}
-
 function checkStaticMutants(mutants: unknown, errors: string[]): void {
   if (!isPlainRecord(mutants) || mutants.format !== 1) {
     errors.push(`${BASELINE_PATHS.mutants}: expected format 1 mutation baseline`)
@@ -253,16 +145,14 @@ function checkStaticComplexity(complexity: unknown, errors: string[]): void {
 
 export interface BaselineBundle {
   coverage?: unknown
-  census?: unknown
   mutants?: unknown
   complexity?: unknown
 }
 
 /** Check static baseline invariants without needing a prior git revision. */
-export function staticBaselineProblems({ coverage, census, mutants, complexity }: BaselineBundle = {}): string[] {
+export function staticBaselineProblems({ coverage, mutants, complexity }: BaselineBundle = {}): string[] {
   const errors: string[] = []
   if (coverage !== undefined) checkStaticCoverage(coverage, errors)
-  if (census !== undefined) checkStaticCensus(census, errors)
   if (mutants !== undefined) checkStaticMutants(mutants, errors)
   if (complexity !== undefined) checkStaticComplexity(complexity, errors)
   return errors
@@ -307,18 +197,15 @@ function checkCoverageRelaxation(baseRaw: unknown, currRaw: unknown, errors: str
   ]
 
   for (const [scopeLabel, baseFiles, currFiles] of scopes) {
-    const renamedToOld = buildRenameMap(new Set(Object.keys(baseFiles)), new Set(Object.keys(currFiles)))
     const checkEntryContinuity = (
-      baseKey: string,
       currKey: string,
       baseEntry: Record<string, unknown>,
       currEntry: Record<string, unknown>,
     ): void => {
-      const label = baseKey === currKey ? currKey : `${baseKey} -> ${currKey}`
       const bMax = numField(baseEntry, 'maxUncovered')
       const cMax = numField(currEntry, 'maxUncovered')
       if (bMax !== null && cMax !== null && Number.isInteger(bMax) && Number.isInteger(cMax) && cMax > bMax) {
-        errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${label}): maxUncovered raised ${bMax} -> ${cMax} (${RELAX_HINT})`)
+        errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${currKey}): maxUncovered raised ${bMax} -> ${cMax} (${RELAX_HINT})`)
       }
       const bIgnore = isPlainRecord(baseEntry.ignore) && Array.isArray(baseEntry.ignore.lines)
         ? baseEntry.ignore.lines.filter((n): n is number => typeof n === 'number')
@@ -330,23 +217,18 @@ function checkCoverageRelaxation(baseRaw: unknown, currRaw: unknown, errors: str
       const addedIgnoreLines = cIgnore.filter(line => !baseIgnoreLines.has(line))
       if (addedIgnoreLines.length > 0) {
         errors.push(
-          `${BASELINE_PATHS.coverage} (${scopeLabel} ${label}): ignore.lines expanded with [${addedIgnoreLines.join(', ')}] (${RELAX_HINT})`,
+          `${BASELINE_PATHS.coverage} (${scopeLabel} ${currKey}): ignore.lines expanded with [${addedIgnoreLines.join(', ')}] (${RELAX_HINT})`,
         )
       }
     }
     for (const [file, baseEntry] of Object.entries(baseFiles)) {
       const currEntry = currFiles[file]
       if (!currEntry) continue
-      checkEntryContinuity(file, file, baseEntry, currEntry)
+      checkEntryContinuity(file, baseEntry, currEntry)
     }
     const newFileCap = NEW_FILE_MAX_UNCOVERED[scopeLabel]
     for (const [file, currEntry] of Object.entries(currFiles)) {
       if (Object.hasOwn(baseFiles, file)) continue
-      const oldFile = renamedToOld.get(file)
-      if (oldFile !== undefined && baseFiles[oldFile]) {
-        checkEntryContinuity(oldFile, file, baseFiles[oldFile], currEntry)
-        continue
-      }
       if (currEntry.ignore) {
         errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${file}): new ignore entry added (${RELAX_HINT})`)
       }
@@ -363,60 +245,6 @@ function checkCoverageRelaxation(baseRaw: unknown, currRaw: unknown, errors: str
   for (const file of Object.keys(currExempt)) {
     if (!baseExempt[file]) {
       errors.push(`${BASELINE_PATHS.coverage}: new exempt entry added for ${file} (${RELAX_HINT})`)
-    }
-  }
-}
-
-function suiteTests(entry: unknown): number {
-  return isPlainRecord(entry) && typeof entry.tests === 'number' ? entry.tests : 0
-}
-
-function checkCensusRelaxation(baseRaw: unknown, currRaw: unknown, errors: string[]): void {
-  if (!isPlainRecord(baseRaw) || !isPlainRecord(currRaw)) return
-  const baseSuites = isPlainRecord(baseRaw.suites) ? baseRaw.suites : null
-  const currSuites = isPlainRecord(currRaw.suites) ? currRaw.suites : null
-  if (!baseSuites || !currSuites) return
-
-  const baseEntries = Object.entries(baseSuites)
-  const currEntries = Object.entries(currSuites)
-  const baseTotal = baseEntries.reduce((sum, [, e]) => sum + suiteTests(e), 0)
-  const currTotal = currEntries.reduce((sum, [, e]) => sum + suiteTests(e), 0)
-
-  let removedTests = 0
-  let addedTests = 0
-  let addedSuites = 0
-  const deletedSuites: string[] = []
-  const reducedSuites: Array<{ rel: string; before: number; after: number }> = []
-
-  for (const [rel, entry] of baseEntries) {
-    const bCount = suiteTests(entry)
-    if (!Object.hasOwn(currSuites, rel)) {
-      removedTests += bCount
-      deletedSuites.push(`${rel} (${bCount})`)
-    } else {
-      const cCount = suiteTests(currSuites[rel])
-      if (cCount < bCount) reducedSuites.push({ rel, before: bCount, after: cCount })
-    }
-  }
-  for (const [rel, entry] of currEntries) {
-    if (!Object.hasOwn(baseSuites, rel)) {
-      addedSuites += 1
-      addedTests += suiteTests(entry)
-    }
-  }
-
-  if (currTotal < baseTotal) {
-    errors.push(`${BASELINE_PATHS.census}: net static test count dropped ${baseTotal} -> ${currTotal} (${RELAX_HINT})`)
-  }
-  const droppedInExisting = reducedSuites.reduce((sum, item) => sum + (item.before - item.after), 0)
-  const combinedDeficit = removedTests + droppedInExisting
-  const unreplacedDelete = deletedSuites.length > 0 && (currTotal < baseTotal || addedSuites === 0 || addedTests < combinedDeficit)
-  if (unreplacedDelete) {
-    errors.push(`${BASELINE_PATHS.census}: suite(s) removed without equivalent replacement [${deletedSuites.join(', ')}] (${RELAX_HINT})`)
-  }
-  if (reducedSuites.length > 0 && (currTotal < baseTotal || addedTests < combinedDeficit)) {
-    for (const item of reducedSuites) {
-      errors.push(`${BASELINE_PATHS.census}: ${item.rel} static test count dropped ${item.before} -> ${item.after} (${RELAX_HINT})`)
     }
   }
 }
@@ -448,30 +276,6 @@ function checkComplexityRelaxation(baseRaw: unknown, currRaw: unknown, errors: s
   }
   const baseAllow = isPlainRecord(baseRaw.allow) ? baseRaw.allow : {}
   const currAllow = isPlainRecord(currRaw.allow) ? currRaw.allow : {}
-  const splitFnKey = (key: string): { file: string; fn: string } | null => {
-    const idx = key.indexOf('::')
-    return idx < 0 ? null : { file: key.slice(0, idx), fn: key.slice(idx + 2) }
-  }
-  const removedByStem = new Map<string, string[]>()
-  for (const key of Object.keys(baseAllow)) {
-    if (currAllow[key] !== undefined) continue
-    const parts = splitFnKey(key)
-    if (!parts || !isLegacyScript(parts.file)) continue
-    const stemKey = `${stripScriptExt(parts.file)}::${parts.fn}`
-    const list = removedByStem.get(stemKey) ?? []
-    list.push(key)
-    removedByStem.set(stemKey, list)
-  }
-  const addedByStem = new Map<string, string[]>()
-  for (const key of Object.keys(currAllow)) {
-    if (baseAllow[key] !== undefined) continue
-    const parts = splitFnKey(key)
-    if (!parts || !isTypeScriptFile(parts.file)) continue
-    const stemKey = `${stripScriptExt(parts.file)}::${parts.fn}`
-    const list = addedByStem.get(stemKey) ?? []
-    list.push(key)
-    addedByStem.set(stemKey, list)
-  }
   for (const [fn, rawLimit] of Object.entries(currAllow)) {
     const limit = typeof rawLimit === 'number' ? rawLimit : 0
     if (baseAllow[fn] !== undefined) {
@@ -481,29 +285,16 @@ function checkComplexityRelaxation(baseRaw: unknown, currRaw: unknown, errors: s
       }
       continue
     }
-    const parts = splitFnKey(fn)
-    const stemKey = parts && isTypeScriptFile(parts.file) ? `${stripScriptExt(parts.file)}::${parts.fn}` : null
-    const oldMatches = stemKey ? removedByStem.get(stemKey) : null
-    const newMatches = stemKey ? addedByStem.get(stemKey) : null
-    if (oldMatches?.length === 1 && newMatches?.length === 1 && oldMatches[0]) {
-      const oldKey = oldMatches[0]
-      const oldLimit = typeof baseAllow[oldKey] === 'number' ? baseAllow[oldKey] : 0
-      if (limit > oldLimit) {
-        errors.push(`${BASELINE_PATHS.complexity}: allowlist for ${oldKey} -> ${fn} raised ${oldLimit} -> ${limit} (${RELAX_HINT})`)
-      }
-      continue
-    }
     errors.push(`${BASELINE_PATHS.complexity}: new complexity debt allowlist added for ${fn}=${limit} (${RELAX_HINT})`)
   }
 }
 
-/** Detect unidirectional relaxation across all four baseline JSON files. */
+/** Detect unidirectional relaxation across the three active baseline JSON files. */
 export function baselineRelaxationProblems(
   { base = {}, current = {} }: { base?: BaselineBundle; current?: BaselineBundle } = {},
 ): string[] {
   const errors: string[] = []
   checkCoverageRelaxation(base.coverage, current.coverage, errors)
-  checkCensusRelaxation(base.census, current.census, errors)
   checkMutantsRelaxation(base.mutants, current.mutants, errors)
   checkComplexityRelaxation(base.complexity, current.complexity, errors)
   return errors

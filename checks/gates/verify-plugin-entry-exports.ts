@@ -158,23 +158,10 @@ export function checkPluginEntryExports(root: string = repoRoot()): { ok: boolea
     return { ok: false, errors: ['verify-plugin-entry-exports: package.json missing string name'] }
   }
   const baselinePath = path.join(root, PLUGIN_ENTRY_EXISTING_BASELINE)
-  if (!fs.existsSync(baselinePath)) {
-    return { ok: false, errors: [`verify-plugin-entry-exports: missing ${PLUGIN_ENTRY_EXISTING_BASELINE}`] }
+  if (fs.existsSync(baselinePath)) {
+    return { ok: false, errors: [`verify-plugin-entry-exports: retired zero-debt baseline ${PLUGIN_ENTRY_EXISTING_BASELINE} must not be recreated`] }
   }
-  let existing: unknown
-  try {
-    existing = JSON.parse(fs.readFileSync(baselinePath, 'utf8'))
-  } catch (error) {
-    return { ok: false, errors: [`verify-plugin-entry-exports: invalid ${PLUGIN_ENTRY_EXISTING_BASELINE}: ${errorMessage(error)}`] }
-  }
-  if (!existing || typeof existing !== 'object' || Array.isArray(existing)) {
-    return { ok: false, errors: [`${PLUGIN_ENTRY_EXISTING_BASELINE}: must be an object`] }
-  }
-  const existingObj = existing as Record<string, unknown>
-  const extraPkgs = Object.keys(existingObj).filter(name => name !== packageName)
-  const errors = extraPkgs.map(name => `${PLUGIN_ENTRY_EXISTING_BASELINE}: unknown package ${name}`)
   const sourceText = fs.readFileSync(path.join(root, entryRel), 'utf8')
-  const analyzed = analyzePluginEntryExports(entryRel, sourceText, packageName, existingObj)
-  errors.push(...analyzed.errors)
-  return { ok: errors.length === 0, errors }
+  const analyzed = analyzePluginEntryExports(entryRel, sourceText, packageName, {})
+  return { ok: analyzed.errors.length === 0, errors: analyzed.errors }
 }

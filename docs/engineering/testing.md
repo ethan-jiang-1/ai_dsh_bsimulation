@@ -39,11 +39,7 @@ file — do not silence the runner. An empty lane is a visible state and must na
 its owner. The entry lane has one tarball install; the client browser entry runs
 in CI on every push and PR via `dom-smoke` (`probes/e2e/dom-replay.ts`), while `dsh-page` is on-demand.
 
-The discovered suite set is tracked in `checks/test/suite-census.json` with a
-path, lane, and static `test(` count per suite (a `.test(` method call or a
-fixture string also counts; it is a drift detector, not the run's case count); a matching tree keeps `--list`
-unchanged. Full runs (`pnpm test`, `pnpm test:coverage`, `--list`) fail when a suite is missing, moved, new, or changes case count until
-`pnpm test:census` records the deliberate change; single-lane inner-loop runs (`pnpm test:spec`, etc.) print `WARN` and continue so TDD is unblocked.
+The test runner (`checks/test/run.ts`) is the single entry: it discovers the live tree via `discover()`, validates lane suffixes and spawn rules via `laneViolations()`, and enforces non-empty execution (`executedTests > 0`) and zero skips (`skip-is-red`) without needing a second suite-census ledger.
 
 A suite that starts a child process is an `e2e` suite even when it lives under
 `tests/lib/`. The directory names the subject; the suffix names the evidence.
@@ -54,9 +50,7 @@ a misdeclaration.
 
 Cost profile: `pnpm test:spec` is the fast unit lane (~15s), whereas the entry
 lane's tarball install plus the e2e CLI suites dominate `pnpm test` runtime.
-On a tree without a vendored Web build, set `DSH_BIN=/path/to/dsh` when exercising an external host binary. Use
-`pnpm test:census` for the live suite inventory and
-[evaluation](evaluation.md#clean-clone-baseline) for the clean-clone baseline.
+On a tree without a vendored Web build, set `DSH_BIN=/path/to/dsh` when exercising an external host binary. Use `pnpm test -- --list` for the live suite inventory and [evaluation](evaluation.md#clean-clone-baseline) for the clean-clone baseline.
 
 Context cost (the bytes a preset shows the model) lives solely in
 `snapshots/surface/assembled.json` → `sizes` (`totals.patchBytes`, per-preset `patchBytes`, `skillCatalogBytes`, and on-demand `skillBodyBytes`). A persona or description edit moves those numbers in the same
@@ -196,7 +190,7 @@ and a ratio gate would invite splitting tests to fit a number.
 ## Defect escape attribution, baseline guard, and anti-flake rules
 
 - **Defect escape attribution (`show`):** run `pnpm probe:escape-rate` (`--days`, `--json`) to inspect archived and live bug attribution (`## 本该红的检查`, `- 永久回归:`, escaped barriers, and lane share) instead of quoting static backlog counts or investing tests by gut feel.
-- **Baseline anti-relaxation guard:** the registered `baseline-guard` gate in `pnpm verify` and the CLI (`pnpm check:baseline-guard [-- --base <ref>]`) compare the working tree against a base and guard `coverage-baseline.json`, `suite-census.json`, `mutants/baseline.json`, and `complexity-budget.json` against silent loosening (lowered branch floors, raised uncovered limits, net test deletions, mutant count drops/survivors, or raised complexity debt). The base resolves in this order: `BSIM_BASELINE_BASE`, the pull-request base CI fetched (`GITHUB_BASE_REF`, matched as `origin/<ref>`), then `HEAD`. Outside a git checkout the comparison cannot run and the gate emits a warning — under `--strict-warnings` that is still red, so "unrun" never reads as "pass". Any deliberate relaxation requires independent review and a recorded `BSIM_ALLOW_BASELINE_RELAX="<reason>"`, which downgrades the finding to a warning (still red in strict mode).
+- **Baseline anti-relaxation guard:** the registered `baseline-guard` gate in `pnpm verify` and the CLI (`pnpm check:baseline-guard [-- --base <ref>]`) compare the working tree against a base and guard `coverage-baseline.json`, `mutants/baseline.json`, and `complexity-budget.json` against silent loosening (lowered branch floors, raised uncovered limits, mutant count drops/survivors, or raised complexity debt). The base resolves in this order: `BSIM_BASELINE_BASE`, the pull-request base CI fetched (`GITHUB_BASE_REF`, matched as `origin/<ref>`), then `HEAD`. Outside a git checkout the comparison cannot run and the gate emits a warning — under `--strict-warnings` that is still red, so "unrun" never reads as "pass". Any deliberate relaxation requires independent review and a recorded `BSIM_ALLOW_BASELINE_RELAX="<reason>"`, which downgrades the finding to a warning (still red in strict mode).
 - **Gate rule-set and red-proof ledgers:** `checks/quality/lint-ruleset.baseline.json` pins every Oxlint rule at its severity, so a silent `error` → `off` downgrade fails `pnpm test:checks` with the override, the rule, and both levels. `checks/quality/gate-red-proofs.json` names one exact test per `GATE_LIST` entry; registering a gate without a red proof, or pointing at a test title that does not exist, fails the same lane. Both ledgers are diffed against their source in both directions (missing entry and orphan entry are both red).
 - **Non-empty test execution:** `checks/test/run.ts` asserts `executedTests > 0` on every non-empty run; an empty suite file or unmatched `--test-name-pattern` exits non-zero even if the runner reports zero failures.
 - **Probe evidence independence & honest closeout:** Any probe cited as evidence MUST carry a committed `known-bad` fixture proving the probe itself fails on the defect class (a probe written inside a fix cannot serve as that fix's sole end-to-end proof). Delivery Records write `未执行的检查: none` only when every required full suite actually ran; otherwise they name each unrun required suite explicitly.

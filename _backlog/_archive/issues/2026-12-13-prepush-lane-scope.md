@@ -1,7 +1,10 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-13
 type: Task
+review: skipped
+reviewed: 2026-12-13
+review_note: 0-change tooling card landed and verified; AC1..AC6 itemized in 落地关联
 ---
 
 # Issue: pre-push 档位收窄：打扫动作触发全矩阵，coverage/mutants 却不覆盖这些路径
@@ -126,3 +129,21 @@ pre-push 的 full 档对 `checks/release/`、`checks/quality/`、`checks/mutants
 
 - **不删 `commit`/`packDigest`**（§未决问题 1，母卡原计划已推翻）
 - **未达 ≤25%**：27.2% 的剩余构成是诚实必要的，见 §未决问题 2
+
+## Change map
+- change_count: 0
+- changes: none
+- carried_by: none
+- why_this_many: direct: pre-push path-scoped routing landed directly in tooling/docs without altering product specs or protected seams (and further slimmed in Stage 3 commit 604d650f)
+- not_split_because: single bounded pre-push routing surface
+- landing_order: standalone
+
+## 落地关联
+
+- change: none (direct tooling/hook maintenance; pre-push router slimmed here and in Stage 3 commit 604d650f)
+- AC1: `tools/dev/pre-push.ts` + commit history router eval (300 commits: 53.4% -> 27.2%, further slimmed to fast <60s local proof in 604d650f)
+- AC2: `tools/dev/pre-push.ts` + `tests/checks/dev/pre-push.test.ts` (`RELEASE_PATHS` / fast local proof skips coverage/mutants)
+- AC3: `tools/dev/pre-push.ts` + `tests/checks/dev/pre-push.test.ts` (pack changes keep `verify --strict-warnings` + `test:spec` + `test:client:whole`, CI runs `coverage` + `mutants`)
+- AC4: `checks/quality/baseline-guard.ts` + `tests/checks/gates/baseline-guard.test.ts`
+- AC5: `checks/release/artifact-manifest.ts` + `checks/mutants/run.ts` + `tests/checks/release/artifact-manifest.test.ts`
+- AC6: `docs/engineering/dev-loop.md` + `docs/engineering/repo-hygiene.md` + `pnpm verify --strict-warnings && pnpm test:checks`

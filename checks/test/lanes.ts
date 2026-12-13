@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { errorMessage, stripSourceComments } from '../gates/lib.ts'
+import { stripSourceComments } from '../gates/lib.ts'
 
 export interface LaneSpec {
   id: 'checks' | 'spec' | 'e2e' | 'entry'
@@ -307,93 +307,6 @@ export function laneOf(rel: string): LaneSpec['id'] | null {
 /** The suite name without its lane suffix: `a/b.e2e.mjs` -> `a/b`. */
 export function suiteName(rel: string): string {
   return rel.replace(/(\.spec|\.e2e|\.entry|\.test)\.(?:mjs|ts|tsx)$/, '')
-}
-
-/** The number of `test(` cases in a suite source; comments are stripped. */
-export function testCount(text: string): number {
-  return (stripComments(text).match(/\btest\s*\(/g) ?? []).length
-}
-
-/** The tracked baseline for the suite set; a matching tree is not re-derived. */
-export const SUITE_CENSUS = 'checks/test/suite-census.json'
-
-interface CensusEntry {
-  lane: string
-  tests: number
-}
-
-function readCensus(root: string): { suites: Record<string, CensusEntry>; error?: undefined } | { error: string; suites?: undefined } {
-  const file = path.join(root, SUITE_CENSUS)
-  if (!fs.existsSync(file)) return { error: `missing tracked suite census: ${SUITE_CENSUS}` }
-  let value: unknown
-  try {
-    value = JSON.parse(fs.readFileSync(file, 'utf8'))
-  } catch (error) {
-    return { error: `invalid tracked suite census: ${errorMessage(error)}` }
-  }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { error: 'invalid tracked suite census: expected schema 2 and a suites object; run pnpm test:census' }
-  }
-  const obj = value as { schema?: unknown; suites?: unknown }
-  if (obj.schema !== 2 || !obj.suites || typeof obj.suites !== 'object' || Array.isArray(obj.suites)) {
-    return { error: 'invalid tracked suite census: expected schema 2 and a suites object; run pnpm test:census' }
-  }
-  const parsed: Record<string, CensusEntry> = {}
-  for (const [rel, rawEntry] of Object.entries(obj.suites as Record<string, unknown>)) {
-    const entry = rawEntry && typeof rawEntry === 'object' && !Array.isArray(rawEntry)
-      ? (rawEntry as { lane?: unknown; tests?: unknown })
-      : null
-    if (!entry || typeof entry.lane !== 'string' || entry.lane === '' || !Number.isInteger(entry.tests) || Number(entry.tests) < 0) {
-      return { error: `invalid tracked suite census entry for ${rel}: expected { lane, tests }; run pnpm test:census` }
-    }
-    parsed[rel] = { lane: entry.lane, tests: Number(entry.tests) }
-  }
-  return { suites: parsed }
-}
-
-/** Verify the live suite set matches the tracked census baseline. */
-export function censusErrors(root: string): string[] {
-  const loaded = readCensus(root)
-  if (loaded.error !== undefined) return [loaded.error]
-  const live = new Map<string, string>(discover(root).files.map(entry => [entry.rel, entry.lane]))
-  const census = loaded.suites
-  const errors: string[] = []
-  for (const [rel, entry] of Object.entries(census)) {
-    const liveLane = live.get(rel)
-    if (!liveLane) {
-      errors.push(`suite missing from the live tree: ${rel} (lane ${entry.lane}); restore it or run pnpm test:census`)
-      continue
-    }
-    if (liveLane !== entry.lane) {
-      errors.push(`suite changed lane: ${rel} (census ${entry.lane}, live ${liveLane}); run pnpm test:census to accept the move`)
-    }
-    const count = testCount(fs.readFileSync(path.join(root, rel), 'utf8'))
-    if (entry.tests !== count) {
-      errors.push(`suite test count changed: ${rel} (census ${entry.tests}, live ${count}); run pnpm test:census`)
-    }
-  }
-  for (const [rel, lane] of live) {
-    if (!Object.hasOwn(census, rel)) {
-      errors.push(`suite is not in the tracked census: ${rel} (lane ${lane}); run pnpm test:census`)
-    }
-  }
-  return errors
-}
-
-/** Write the live suite set to the tracked census; the deliberate update path. */
-export function writeCensus(root: string): { file: string; count: number } {
-  const { files } = discover(root)
-  const suites: Record<string, CensusEntry> = {}
-  for (const entry of files) {
-    suites[entry.rel] = {
-      lane: entry.lane,
-      tests: testCount(fs.readFileSync(path.join(root, entry.rel), 'utf8')),
-    }
-  }
-  const file = path.join(root, SUITE_CENSUS)
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, `${JSON.stringify({ schema: 2, suites }, null, 2)}\n`, 'utf8')
-  return { file, count: files.length }
 }
 
 export { laneById }

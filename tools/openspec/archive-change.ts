@@ -243,7 +243,7 @@ export function closeout(root: string, {
     })
     if (rejectedErrors.length > 0) throw new Error(`cannot archive ${id}: ${rejectedErrors.join('; ')}`)
     if ((diffFiles ?? []).some(file => file.startsWith('packages/bizsim-pack/'))) {
-      settlementNotice = 'pack changed: verify `pnpm test:coverage && pnpm posttest:coverage`, commit cleanly, then run `pnpm export-dist && pnpm test:mutants --record-baseline`'
+      settlementNotice = 'pack changed: verify `pnpm verify --strict-warnings && pnpm test:spec && pnpm test:client:whole` (CI/release owns `pnpm test:coverage`, `pnpm export-dist`, and `pnpm test:mutants --record-baseline`)'
     }
     archiveFn(root, id, { skipSpecs })
     indexFn(root)

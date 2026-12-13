@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { errorMessage, repoRoot } from './lib.ts'
+import { repoRoot } from './lib.ts'
 import { parseTsSourceFile } from './ts-ast.ts'
 
 export const CLIENT_DOMAIN_BASELINE_PATH = 'checks/quality/client-domain-graph.baseline.json'
@@ -226,16 +226,10 @@ export function clientDomainGraphProblems(analysis: ClientDomainGraphAnalysis, b
 
 export function checkClientDomainGraph(root: string = repoRoot()): { ok: boolean; errors: string[] } {
   const baselinePath = path.join(root, CLIENT_DOMAIN_BASELINE_PATH)
-  if (!fs.existsSync(baselinePath)) {
-    return { ok: false, errors: [`verify-client-domain-graph: missing ${CLIENT_DOMAIN_BASELINE_PATH}`] }
-  }
-  let baseline: unknown
-  try {
-    baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'))
-  } catch (error) {
-    return { ok: false, errors: [`verify-client-domain-graph: invalid ${CLIENT_DOMAIN_BASELINE_PATH}: ${errorMessage(error)}`] }
+  if (fs.existsSync(baselinePath)) {
+    return { ok: false, errors: [`verify-client-domain-graph: retired zero-debt baseline ${CLIENT_DOMAIN_BASELINE_PATH} must not be recreated`] }
   }
   const analysis = analyzeClientDomainGraph(root)
-  const errors = clientDomainGraphProblems(analysis, baseline)
+  const errors = clientDomainGraphProblems(analysis, { format: 1, legacyEdges: [], legacyCycles: [] })
   return { ok: errors.length === 0, errors }
 }

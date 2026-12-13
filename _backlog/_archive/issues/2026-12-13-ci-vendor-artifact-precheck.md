@@ -1,7 +1,10 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-13
 type: Task
+review: skipped
+reviewed: 2026-12-13
+review_note: 0-change CI precheck landed and verified (CI run 49028579151 PASS); AC1..AC6 itemized in 落地关联
 ---
 
 # Issue: CI 环境前置断言：vendor 产物缺失被报成覆盖率塌陷
@@ -119,4 +122,22 @@ test: combined function coverage 5.92% is below 90% (90/1521)
 
 ### 未做
 
-`native/system/prebuilds` 的空 glob（§未决问题 2）留给 CI 前导去重卡。
+`native/system/prebuilds` 的空 glob（§未决问题 2）留给 `2026-12-13-ci-shared-preamble` 卡在 Stage 5 workflow 优化中清理。
+
+## Change map
+- change_count: 0
+- changes: none
+- carried_by: none
+- why_this_many: direct: CI vendored artifact precheck and workflow prerequisite guard landed directly without altering product specs or protected seams
+- not_split_because: single bounded CI environment precheck surface
+- landing_order: standalone
+
+## 落地关联
+
+- change: none (direct CI precheck maintenance; verified on CI run 49028579151)
+- AC1: `checks/release/vendor-artifacts.ts` + `tests/checks/release/vendor-artifacts.test.ts` (`708` vendored entries PASS)
+- AC2: `checks/release/vendor-artifacts.ts` + `tests/checks/release/vendor-artifacts.test.ts` (missing `entry/lib/flock.js` negative test)
+- AC3: `checks/release/vendor-artifacts.ts` + `tests/checks/release/vendor-artifacts.test.ts` (missing `darwin-arm64/bin/system.node` negative test)
+- AC4: `checks/release/vendor-artifacts.ts` (explicit environment-gap error formatting)
+- AC5: `.github/workflows/release-canary.yml` + `tests/checks/release/canary-job-prerequisites.test.ts` (unconditional step guard across all 3 jobs; CI run `49028579151` PASS)
+- AC6: `checks/gates/vendor.ts` + `checks/gates/root.ts` (`vendor/dsh` clean, no new top-level dir)

@@ -1,7 +1,10 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-13
 type: Task
+review: skipped
+reviewed: 2026-12-13
+review_note: 0-change test/canary flake fix landed and verified (CI run 49028579151 windows canary PASS); AC1..AC5 itemized in 落地关联
 ---
 
 # Issue: Flake 清零：freePort 探测窗口、pid 取端口、Windows canary 路径归一
@@ -127,3 +130,22 @@ Error: setup recorded <TEMP>\bizsim-windows-XXXX\project 空格
 ### 未证
 
 Windows canary 的真实通过**未经 CI 验证**——本机是 macOS，canary 在此 SKIP。修复依据是 `setup.ts` 用 `path.resolve` 而断言用 `realpathSync` 这一确定的代码事实，但 win32 下 `realpathSync` 是否确实返回 `\\?\` 前缀，只能由 `windows-latest` 的 run 确认。若修复后仍红，按 §方案与取舍 降级为定时/手动触发。
+
+> 注：后续 CI run `49028579151` 已于 `windows-latest` 实跑 `windows canary: PASS`（改用 `dev`/`ino` 身份比较；见母卡 §CI 实测验证）。
+
+## Change map
+- change_count: 0
+- changes: none
+- carried_by: none
+- why_this_many: direct: test and CI canary flake fixes landed directly without altering product runtime specs or protected seams
+- not_split_because: single bounded test/canary flake fix set
+- landing_order: standalone
+
+## 落地关联
+
+- change: none (direct test and CI canary flake fix; verified green on CI run 49028579151)
+- AC1: `tests/checks/dev/fresh-start.test.ts` (`freePort` in-process reservation, 0/40 duplicates in tests)
+- AC2: `checks/release/profile-smoke.ts` (`reserveLoopbackPort()` kernel port 0 + `pnpm exec tsx checks/release/profile-smoke.ts` PASS)
+- AC3: `checks/release/windows-canary.ts` (`dev`/`ino` directory identity comparison; CI run `49028579151` `windows canary: PASS`)
+- AC4: `tests/checks/release/windows-canary-spawn.test.ts` (static regression guard for canary assertion)
+- AC5: `tests/checks/dev/fresh-start.test.ts` + `tests/checks/release/windows-canary-spawn.test.ts` + `pnpm verify --strict-warnings`
