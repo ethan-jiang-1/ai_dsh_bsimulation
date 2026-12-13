@@ -37,3 +37,17 @@
 ## Deviation Register
 
 - none
+
+## 0. Review round (reviewer4: REQUEST CHANGES — C4 is NOT archived)
+
+reviewer4 reproduced both counterexamples; the two commit fixes are window-swaps, not transactions.
+
+- **BUG-768 (finding 1)**: the pre-flight covers only `deriveCompass`. With `CURRENT.md` replaced by a directory, `bsim decide` exits 2 **and the DEC row is on disk**; restoring the file lets `advance --to framed` succeed. The card's own second repro is unfixed; the named test only covers the GOAL failure point.
+- **BUG-780 (finding 2)**: the audit append now precedes `mutateState`, so the stale-`expect` guard (or a write refusal) can fail *after* the row is written. Reproduced with a symlinked `state.json`: phase stays `framed` and `logs/checks.md` gains `advance:basis PASS`; retrying yields a second PASS row. This is a **new** falsehood (audit without transition, duplicated on retry), so this landing should be reverted rather than kept.
+- **BUG-773 (finding 3)**: the guard sits in the CLI caller; `src/host/session-link.ts:135` still links automatically without `assertAgentPack`, so the host bypass survives.
+- **BUG-779 (finding 4)**: the terminal predicate is re-implemented in the CLI instead of living with `writePlan`, and `decisionRejection` already owns the same condition; the card's `closed` branch is untested.
+- **BUG-774 (finding 5)**: the refusal now has two owners (CLI branch + `publishRun.fail`); a pack-mismatch refusal still writes no FAIL row.
+- **765**: functionally correct, but the same-phase fact is now duplicated between `advance` and `reviewRouteProblem`.
+- **Artifacts (findings 6-7)**: design's table still says `pending` for five regressions; the proposal advertises "One commit skeleton / One pre-write guard" the diff does not contain; the recorded suite counts and the "leaves nothing behind" claim are wrong.
+
+**Required direction (from the review):** one `commitTransition` owner writing state + `checks.md` in a single `writeTransaction`; the pack/schema and terminal preconditions inside `attachSession`/`writePlan` rather than per command; `publishRun.fail()` as the sole publish-refusal audit path.
