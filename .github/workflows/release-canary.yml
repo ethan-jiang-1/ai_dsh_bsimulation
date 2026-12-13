@@ -19,17 +19,78 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: route changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.route.outputs.docs_only }}
+      run_dsh_page: ${{ steps.route.outputs.run_dsh_page }}
+      run_windows: ${{ steps.route.outputs.run_windows }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 0
+      - name: Classify changed paths
+        id: route
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "run_dsh_page=true" >> "$GITHUB_OUTPUT"
+            echo "run_windows=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          UI_RE='^(packages/bizsim-pack/(src/client/|src/cockpit/|src/index\.ts$|tsconfig\.host\.json$|tsdown\.config\.ts$|cordis\.patch\.yml$|package\.json$)|tools/build/|probes/e2e/dsh-page\.ts$|\.github/workflows/release-canary\.yml$)'
+          DOCS_RE='^(docs/|openspec/|_backlog/|README\.md$|CHARTER\.md$|AGENTS\.md$|\.rgignore$)'
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "run_windows=true" >> "$GITHUB_OUTPUT"
+            if git rev-parse --verify --quiet HEAD~1 >/dev/null && git diff --name-only HEAD~1 HEAD | grep -qE "$UI_RE"; then
+              echo "run_dsh_page=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run_dsh_page=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+          CHANGED="$(git diff --name-only "$BASE" HEAD)"
+          if [ -z "$CHANGED" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "run_dsh_page=false" >> "$GITHUB_OUTPUT"
+            echo "run_windows=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if printf '%s\n' "$CHANGED" | grep -qvE "$DOCS_RE"; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "run_windows=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "run_windows=false" >> "$GITHUB_OUTPUT"
+          fi
+          if printf '%s\n' "$CHANGED" | grep -qE "$UI_RE"; then
+            echo "run_dsh_page=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_dsh_page=false" >> "$GITHUB_OUTPUT"
+          fi
+
   keyless:
     name: keyless (macos-latest)
+    needs: changes
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
       # BUG-716: `surface` treats every retired path as tracked on a shallow repo,
       # and the change-impact resolution looks its baseline up with `git log`.
+      # Keep full superproject history while checking out `vendor/dsh` shallowly
+      # so each runner avoids pulling ~460 MB of submodule git history.
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
           fetch-depth: 0
+      - name: Checkout pinned vendor/dsh submodule shallowly
+        run: git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -39,9 +100,6 @@ jobs:
       # keeping it last is what leaves the test tree with a single copy of React.
       # `.npmrc` pins `store-dir=.pnpm-store`, so the vendored and root installs
       # share one content-addressed store (both resolve to `.pnpm-store/v11`).
-      # Without caching it, every job re-downloads the whole dependency graph:
-      # measured ~55-73 s for the vendored install plus ~39-52 s for the root
-      # install, per job, on every run. A restore costs seconds.
       - name: Cache the pnpm store
         uses: actions/cache@v4
         with:
@@ -60,7 +118,6 @@ jobs:
             vendor/dsh/packages/*/*/lib
             vendor/dsh/apps/*/lib
             vendor/dsh/apps/web/dist
-            vendor/dsh/native/system/prebuilds
             vendor/dsh/native/system/packages/*/bin
             vendor/dsh/native/system/packages/*/lib
           key: vendor-build-v4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
@@ -69,9 +126,6 @@ jobs:
         run: bash tools/dev/vendor-build.sh
       - name: Install the root workspace last
         run: pnpm install --frozen-lockfile
-      # A cache hit restores a hand-listed set of build directories. When that
-      # list drifts, the tree is missing an entry and the failure surfaces far
-      # downstream as `combined line coverage 7.00% is below 90%` (run 48720831164).
       # Assert the vendored entries first, so an environment gap reads as one.
       - name: Assert the vendored build artifacts landed
         run: node --import tsx/esm checks/release/vendor-artifacts.ts
@@ -91,45 +145,45 @@ jobs:
           git config --global user.name "canary"
           git config --global user.email "canary@example.invalid"
       - run: pnpm build:pack
-      # The README claims a clean clone reproduces the cut tarball byte for byte;
-      # enforce exact cut-digest reproduction on tagged releases and manual dispatches
-      # (daily pushes still prove pack build + install via `pack-artifact` and `pack-install`).
+      # Enforce exact cut-digest reproduction on tagged releases and manual dispatches.
       - name: Verify reproducible release artifact on tagged cuts
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         run: pnpm export-dist -- --check
       - name: Fetch the pull-request base for the baseline ratchet
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags --depth=1 origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
-      - run: pnpm verify --strict-warnings
+      - name: Verify structure and docs (docs-only fast path)
+        if: needs.changes.outputs.docs_only == 'true'
+        run: pnpm verify:fast -- --strict-warnings
+      - name: Run docs contract suite (docs-only fast path)
+        if: needs.changes.outputs.docs_only == 'true'
+        run: pnpm test:docs
+      - name: Run full repository gates
+        if: needs.changes.outputs.docs_only != 'true'
+        run: pnpm verify --strict-warnings
       # Single-pass coverage collects both host + client source modules into lcov.info,
       # and posttest:coverage enforces both host (82%) and client (66%) gates.
-      - run: pnpm test:coverage
-      - run: pnpm test:mutants
+      - name: Run full test suite with coverage
+        if: needs.changes.outputs.docs_only != 'true'
+        run: pnpm test:coverage
 
-  dom-smoke:
-    name: real DOM smoke (no model)
-    # Two documents: the decision surface (static render) and the composer entry
-    # (real React mount with a stubbed fetch), which asserts the pace label
-    # against the recorded setting. The entry check is the ui-seam evidence
-    # `docs/engineering/evaluation.md` requires; runs on push, PR, and dispatch.
+  client-and-mutants:
+    name: client assembly, DOM smoke, and mutants (macos-latest)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
+      - name: Checkout pinned vendor/dsh submodule shallowly
+        run: git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: corepack enable
-      # BUG-714: the DOM smoke loads the vendored client packages through their
-      # `lib/` entries, which are local build outputs. Without this the job dies at
-      # module resolution before any assertion runs.
-      # `.npmrc` pins `store-dir=.pnpm-store`, so the vendored and root installs
-      # share one content-addressed store (both resolve to `.pnpm-store/v11`).
-      # Without caching it, every job re-downloads the whole dependency graph:
-      # measured ~55-73 s for the vendored install plus ~39-52 s for the root
-      # install, per job, on every run. A restore costs seconds.
+      # BUG-715: vendored install first, root install last — leaving one React copy.
       - name: Cache the pnpm store
         uses: actions/cache@v4
         with:
@@ -148,22 +202,28 @@ jobs:
             vendor/dsh/packages/*/*/lib
             vendor/dsh/apps/*/lib
             vendor/dsh/apps/web/dist
-            vendor/dsh/native/system/prebuilds
             vendor/dsh/native/system/packages/*/bin
             vendor/dsh/native/system/packages/*/lib
           key: vendor-build-v4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh
-      # BUG-715: the root install stays last so the test tree has one React copy.
       - name: Install the root workspace last
         run: pnpm install --frozen-lockfile
-      # A cache hit restores a hand-listed set of build directories. When that
-      # list drifts, the tree is missing an entry and the failure surfaces far
-      # downstream as `combined line coverage 7.00% is below 90%` (run 48720831164).
       # Assert the vendored entries first, so an environment gap reads as one.
       - name: Assert the vendored build artifacts landed
         run: node --import tsx/esm checks/release/vendor-artifacts.ts
+      - name: Point CLI fixtures at the vendored DSH
+        run: |
+          mkdir -p "$RUNNER_TEMP/dsh-vendored"
+          printf '%s\n' '#!/usr/bin/env bash' 'exec node "$GITHUB_WORKSPACE/vendor/dsh/apps/cli/lib/bin.js" "$@"' > "$RUNNER_TEMP/dsh-vendored/dsh"
+          chmod +x "$RUNNER_TEMP/dsh-vendored/dsh"
+          test -x "$RUNNER_TEMP/dsh-vendored/dsh"
+          echo "DSH_BIN=$RUNNER_TEMP/dsh-vendored/dsh" >> "$GITHUB_ENV"
+      - name: Give the runner a git identity for worktree proofs
+        run: |
+          git config --global user.name "canary"
+          git config --global user.email "canary@example.invalid"
       - run: pnpm build:pack
       - run: pnpm exec tsx probes/e2e/dom-replay.ts --out runtime/e2e/dom/replay.png
       - uses: actions/upload-artifact@v4
@@ -171,26 +231,25 @@ jobs:
         with:
           name: dom-replay
           path: runtime/e2e/dom/
+      - run: pnpm test:client:whole
+      - run: pnpm test:mutants
 
-  whole-client:
-    name: whole-client assembly (no browser, no model)
+  dsh-page:
+    name: real DSH page (no model)
+    needs: changes
+    if: needs.changes.outputs.run_dsh_page == 'true'
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
+      - name: Checkout pinned vendor/dsh submodule shallowly
+        run: git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: corepack enable
-      # BUG-715: vendored install first, root install last — the root install links
-      # the vendored packages at the root store, leaving one React in the test tree.
-      # `.npmrc` pins `store-dir=.pnpm-store`, so the vendored and root installs
-      # share one content-addressed store (both resolve to `.pnpm-store/v11`).
-      # Without caching it, every job re-downloads the whole dependency graph:
-      # measured ~55-73 s for the vendored install plus ~39-52 s for the root
-      # install, per job, on every run. A restore costs seconds.
       - name: Cache the pnpm store
         uses: actions/cache@v4
         with:
@@ -198,95 +257,17 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml', '.npmrc') }}
           restore-keys: |
             pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Install the vendored DSH dependencies
-        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
-      - name: Cache vendored DSH build artifacts
-        id: vendor-build-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            vendor/dsh/vendor/*/lib
-            vendor/dsh/packages/*/*/lib
-            vendor/dsh/apps/*/lib
-            vendor/dsh/apps/web/dist
-            vendor/dsh/native/system/prebuilds
-            vendor/dsh/native/system/packages/*/bin
-            vendor/dsh/native/system/packages/*/lib
-          key: vendor-build-v4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
-      - name: Build vendored DSH artifacts
-        if: steps.vendor-build-cache.outputs.cache-hit != 'true'
-        run: bash tools/dev/vendor-build.sh
-      - name: Install the root workspace last
-        run: pnpm install --frozen-lockfile
-      # A cache hit restores a hand-listed set of build directories. When that
-      # list drifts, the tree is missing an entry and the failure surfaces far
-      # downstream as `combined line coverage 7.00% is below 90%` (run 48720831164).
-      # Assert the vendored entries first, so an environment gap reads as one.
-      - name: Assert the vendored build artifacts landed
-        run: node --import tsx/esm checks/release/vendor-artifacts.ts
-      - run: pnpm test:client:whole
-
-  dsh-page:
-    name: real DSH page (no model)
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-      - name: Detect UI/client/patch changes for page smoke
-        id: filter
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            BASE="HEAD~1"
-          fi
-          if git diff --name-only "$BASE" HEAD -- \
-            packages/bizsim-pack/src/client \
-            packages/bizsim-pack/src/cockpit \
-            packages/bizsim-pack/src/index.ts \
-            packages/bizsim-pack/tsconfig.host.json \
-            packages/bizsim-pack/tsdown.config.ts \
-            tools/build \
-            packages/bizsim-pack/cordis.patch.yml \
-            packages/bizsim-pack/package.json \
-            probes/e2e/dsh-page.ts \
-            .github/workflows/release-canary.yml | grep -q .; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/setup-node@v4
-        if: steps.filter.outputs.run == 'true'
-        with:
-          node-version: 24
-      - if: steps.filter.outputs.run == 'true'
-        run: corepack enable
-      - if: steps.filter.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile
-      - if: steps.filter.outputs.run == 'true'
-        run: pnpm build:pack
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:pack
       # Test the declared floor of engines.dsh, not an arbitrary middle version:
-      # a pack that mounts on a newer rc but not on its own floor has a lying
-      # range. Developers exercise the current release (rc.5) in their own home;
       # see probes/e2e/README.md.
-      - if: steps.filter.outputs.run == 'true'
-        run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
-      - if: steps.filter.outputs.run == 'true'
-        run: pnpm test:page:dsh
+      - run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
+      - run: pnpm test:page:dsh
       # The probe wrote runtime/reports/e2e/page-evidence.json; this is the same
       # verdict `pnpm handoff` applies, so CI proves the record is usable.
-      - if: steps.filter.outputs.run == 'true'
-        run: pnpm release:page-evidence
+      - run: pnpm release:page-evidence
       - uses: actions/upload-artifact@v4
-        if: always() && steps.filter.outputs.run == 'true'
+        if: always()
         with:
           name: dsh-page
           path: |
@@ -295,13 +276,15 @@ jobs:
 
   windows:
     name: windows data-path canary (optional, non-blocking)
+    needs: changes
+    if: needs.changes.outputs.run_windows == 'true'
     runs-on: windows-latest
     continue-on-error: true
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24

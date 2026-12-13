@@ -72,12 +72,16 @@ const withoutComments = (block: string): string =>
 
 const needsVendoredArtifacts: ReadonlyArray<{ job: string; command: RegExp }> = [
   { job: 'keyless', command: /pnpm verify --strict-warnings/ },
-  { job: 'whole-client', command: /pnpm test:client:whole/ },
-  { job: 'dom-smoke', command: /dom-replay\.ts/ },
+  { job: 'keyless', command: /pnpm test:coverage/ },
+  { job: 'client-and-mutants', command: /dom-replay\.ts/ },
+  { job: 'client-and-mutants', command: /pnpm test:client:whole/ },
+  { job: 'client-and-mutants', command: /pnpm test:mutants/ },
 ]
 
 const indexOf = (steps: readonly Step[], pattern: RegExp): number =>
   steps.findIndex(step => pattern.test(step.run))
+
+const VENDORED_ARTIFACT_JOBS = [...new Set(needsVendoredArtifacts.map(item => item.job))]
 
 test('BUG-714: every canary job that needs vendored artifacts builds them before its command', () => {
   for (const { job, command } of needsVendoredArtifacts) {
@@ -96,7 +100,7 @@ test('BUG-714: every canary job that needs vendored artifacts builds them before
 })
 
 test('BUG-715: the canary installs the root workspace after the vendored tree', () => {
-  for (const { job } of needsVendoredArtifacts) {
+  for (const job of VENDORED_ARTIFACT_JOBS) {
     const steps = jobs.get(job)
     assert.ok(steps, `the workflow has no \`${job}\` job`)
     const rootAt = indexOf(steps, /^pnpm install --frozen-lockfile$/)
@@ -146,10 +150,11 @@ test('BUG-718: the vendored build cache carries the native addon binary', () => 
   // hit skips the build, so that path must be inside the cache block or every
   // host-spawning test dies on a missing `system.node` (22 failures, coverage collapse).
   const blocks = vendoredBuildCaches(source)
-  assert.equal(blocks.length, 3, 'expected three vendored-build caches')
+  assert.equal(blocks.length, 2, 'expected two vendored-build caches (keyless and client-and-mutants)')
   for (const body of blocks) {
     assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/bin/, 'each cache must carry the addon bin directory')
     assert.match(body, /key: vendor-build-v4-/, 'each cache key must be the bumped version, so a stale cache is not served')
+    assert.doesNotMatch(body, /vendor\/dsh\/native\/system\/prebuilds/, 'dead empty prebuilds glob must stay removed')
   }
   // A restore-keys fallback on the *build* cache would let a v3 entry restore the
   // incomplete tree the v4 bump exists to retire. The pnpm store cache is a
@@ -242,7 +247,7 @@ test('BUG-720: every vendored-build cache carries the native addon JS output', (
   // Its `lib/` is a tsc artifact: a cache that carries only `bin/` restores a tree whose
   // host rows cannot import, and `pack-install` then fails with `sessionPersistence` pending.
   const blocks = vendoredBuildCaches(source)
-  assert.equal(blocks.length, 3, 'expected three vendored-build caches')
+  assert.equal(blocks.length, 2, 'expected two vendored-build caches')
   for (const body of blocks) {
     assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/lib/, 'each cache must carry the native addon JS output')
     assert.match(body, /key: vendor-build-v4-/, 'the key must be bumped so a v3 cache cannot restore the incomplete tree')
@@ -270,7 +275,7 @@ test('every job that consumes vendored artifacts asserts them first', () => {
   }
   // The precheck itself must not be conditional: skipping it on a cache hit is
   // precisely the case it exists for.
-  for (const [job] of needsVendoredArtifacts.map(item => [item.job] as const)) {
+  for (const job of VENDORED_ARTIFACT_JOBS) {
     const block = withoutComments(blocks.get(job) ?? '')
     const step = /- name: Assert the vendored build artifacts landed\n(?<rest>[^\n]*\n){0,3}/.exec(block)
     assert.ok(step, `\`${job}\` must keep the named precheck step`)
@@ -283,7 +288,7 @@ test('the precheck runs after the root install that provides tsx', () => {
   // is a root devDependency. Placed before the root install it died with
   // `Cannot find package 'tsx'` (run 49026088065, whole-client) — the assertion
   // is fine but its own dependency is not installed yet.
-  for (const { job } of needsVendoredArtifacts) {
+  for (const job of VENDORED_ARTIFACT_JOBS) {
     const steps = jobs.get(job)
     assert.ok(steps, `the workflow has no \`${job}\` job`)
     const precheckAt = indexOf(steps, /checks\/release\/vendor-artifacts\.ts/)
@@ -295,4 +300,41 @@ test('the precheck runs after the root install that provides tsx', () => {
       `\`${job}\` must install the root workspace before the precheck, which needs tsx from it`,
     )
   }
+})
+
+test('workflow routes docs-only changes to a fast path, checks out vendor/dsh shallowly, and runs mutants parallel to coverage', () => {
+  const changesBlock = withoutComments(blocks.get('changes') ?? '')
+  assert.match(changesBlock, /runs-on:\s*ubuntu-latest/)
+  assert.match(changesBlock, /fetch-depth:\s*0/)
+  assert.match(changesBlock, /submodules:\s*false/)
+  for (const output of ['docs_only:', 'run_dsh_page:', 'run_windows:']) {
+    assert.match(changesBlock, new RegExp(output), `changes router must expose ${output.slice(0, -1)}`)
+  }
+
+  const keylessBlock = withoutComments(blocks.get('keyless') ?? '')
+  assert.match(keylessBlock, /needs:\s*changes/)
+  assert.match(keylessBlock, /submodules:\s*false/)
+  assert.match(keylessBlock, /git submodule update --init --recursive --depth 1/)
+  assert.match(keylessBlock, /pnpm verify:fast -- --strict-warnings/)
+  assert.match(keylessBlock, /pnpm test:docs/)
+  assert.doesNotMatch(keylessBlock, /pnpm test:mutants/, 'keyless must not serialize test:mutants behind coverage')
+
+  const clientBlock = withoutComments(blocks.get('client-and-mutants') ?? '')
+  assert.match(clientBlock, /needs:\s*changes/)
+  assert.match(clientBlock, /if:\s*needs\.changes\.outputs\.docs_only\s*!=\s*'true'/)
+  assert.match(clientBlock, /submodules:\s*false/)
+  assert.match(clientBlock, /git submodule update --init --recursive --depth 1/)
+  assert.match(clientBlock, /probes\/e2e\/dom-replay\.ts/)
+  assert.match(clientBlock, /pnpm test:client:whole/)
+  assert.match(clientBlock, /pnpm test:mutants/)
+
+  const pageBlock = withoutComments(blocks.get('dsh-page') ?? '')
+  assert.match(pageBlock, /needs:\s*changes/)
+  assert.match(pageBlock, /if:\s*needs\.changes\.outputs\.run_dsh_page\s*==\s*'true'/)
+  assert.match(pageBlock, /submodules:\s*false/)
+
+  const winBlock = withoutComments(blocks.get('windows') ?? '')
+  assert.match(winBlock, /needs:\s*changes/)
+  assert.match(winBlock, /if:\s*needs\.changes\.outputs\.run_windows\s*==\s*'true'/)
+  assert.match(winBlock, /submodules:\s*false/)
 })

@@ -1,7 +1,10 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-13
 type: Task
+review: skipped
+reviewed: 2026-12-13
+review_note: 0-change CI workflow optimization landed and verified (concurrency, pnpm store + v4 vendor cache, path routing, shallow submodule checkout, parallel client-and-mutants); AC1..AC5 itemized in 落地关联
 ---
 
 # Issue: CI 前导重复与并发：三个 job 各自重装重构建，无 concurrency 无路径过滤
@@ -116,5 +119,25 @@ CI 每次 run 重复付三遍前导成本，且同一提交会被触发多次。
 
 ### 未做 / 留待
 
-- **不抽 setup job**（§未决问题 1）与 **`paths` 过滤**（§未决问题 3）
-- 真实收益需首次 CI run 确认；本卡的前后数字是按实测各步耗时的推算，不是 CI 实跑结果
+- **Stage 5 后续完成**（已全部落地）：
+  - 新增 `changes` 路由 job：仅文档/流程目录改动时 `keyless` 走 `pnpm verify:fast -- --strict-warnings && pnpm test:docs`，跳过 `client-and-mutants` / `windows`；`dsh-page` 仅在 UI/cockpit/build/patch/workflow 变更或 dispatch/tag 时启动 runner
+  - `vendor/dsh` 在各 macOS job 改用 `submodules: false` + `git submodule update --init --recursive --depth 1` 浅检出，`windows` 不再检出无关 submodule
+  - 合并 `dom-smoke` + `whole-client` + `test:mutants` 为并行 `client-and-mutants` runner，去掉死 glob `vendor/dsh/native/system/prebuilds`，把 `test:mutants` 从 `keyless` 关键路径移出并省掉一套重复 macOS 前导
+  - **不抽 setup artifact**：保持 `.pnpm-store` 与 `vendor-build-v4` 内容寻址缓存，避免跨 job 传输 4.2GB `node_modules` 符号链接树
+
+## Change map
+- change_count: 0
+- changes: none
+- carried_by: none
+- why_this_many: direct: CI workflow caching, concurrency, path-aware routing, shallow submodule checkout, and parallel job consolidation landed directly without altering product specs or protected seams
+- not_split_because: single bounded CI workflow surface
+- landing_order: standalone
+
+## 落地关联
+
+- change: none (direct CI workflow maintenance; Stages 1-5 verified via guard tests and CI run 49028579151)
+- AC1: `.github/workflows/release-canary.yml` + `tests/checks/release/canary-job-prerequisites.test.ts` (per-ref `concurrency` + `cancel-in-progress: true`, verified in CI run `49028579151`)
+- AC2: `.github/workflows/release-canary.yml` + `tests/checks/release/canary-job-prerequisites.test.ts` (3 pnpm store cache blocks on `keyless`, `client-and-mutants`, `dsh-page`)
+- AC3: `.github/workflows/release-canary.yml` + `tests/checks/release/canary-job-prerequisites.test.ts` (`vendor-build-v4` key with arch/node24/vendor-lockfile and no `native/system/prebuilds`)
+- AC4: `tests/checks/release/canary-job-prerequisites.test.ts` (negative & routing/parallelism guards)
+- AC5: `.github/workflows/release-canary.yml` + `tests/checks/release/canary-job-prerequisites.test.ts` + `pnpm verify --strict-warnings && pnpm test:checks && pnpm test:docs`

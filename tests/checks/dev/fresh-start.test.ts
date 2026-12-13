@@ -871,15 +871,17 @@ test('the run-local bsim resolver selects the pack recorded in the case', () => 
   assert.match(legacy.stdout, /branch=INSTALLED_PACK/)
 })
 
-test('CI workflow builds cached vendored DSH artifacts for both keyless and whole-client jobs', () => {
+test('CI workflow builds cached vendored DSH artifacts for both keyless and client-and-mutants jobs', () => {
   const workflow = read('.github/workflows/release-canary.yml')
-  const [keylessBlock = ''] = workflow.split(/\n  dom-smoke:/)
-  const afterWholeClient = workflow.split(/\n  whole-client:/)[1] ?? ''
-  const [wholeClientBlock = ''] = afterWholeClient.split(/\n  dsh-page:/)
+  const keylessStart = workflow.indexOf('\n  keyless:')
+  const clientStart = workflow.indexOf('\n  client-and-mutants:')
+  const pageStart = workflow.indexOf('\n  dsh-page:')
+  const keylessBlock = keylessStart >= 0 && clientStart > keylessStart ? workflow.slice(keylessStart, clientStart) : ''
+  const clientBlock = clientStart >= 0 && pageStart > clientStart ? workflow.slice(clientStart, pageStart) : ''
   assert.match(keylessBlock, /bash tools\/dev\/vendor-build\.sh/)
   assert.match(keylessBlock, /vendor\/MANIFEST\.json/)
-  assert.match(wholeClientBlock, /bash tools\/dev\/vendor-build\.sh/)
-  assert.match(wholeClientBlock, /vendor\/MANIFEST\.json/)
+  assert.match(clientBlock, /bash tools\/dev\/vendor-build\.sh/)
+  assert.match(clientBlock, /vendor\/MANIFEST\.json/)
 })
 
 test('test runners fail fast with exact vendor-build recovery when vendored DSH libs are absent', () => {

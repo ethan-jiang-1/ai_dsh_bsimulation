@@ -139,7 +139,7 @@ are local evidence, not tracked artifacts. Verify reports keep every failure
 and the latest ten successes. A fast verify records
 `skipped: ["pack-artifact", "pack-install"]` in the report and prints `SKIP`.
 
-Local gates are tiered: the pre-commit hook runs `lint:staged` + `verify:commit`; pre-push runs fast path-scoped local proof (`pnpm verify:ci` for local full matrix); CI runs `verify --strict-warnings` + `test:coverage` + `test:mutants` + `dom-smoke` + `whole-client`. The real
+Local gates are tiered: the pre-commit hook runs `lint:staged` + `verify:commit`; pre-push runs fast path-scoped local proof (`pnpm verify:ci` for local full matrix); CI runs path-routed `keyless` (`verify:fast --strict-warnings` + `test:docs` on docs-only; `verify --strict-warnings` + `test:coverage` on code) + parallel `client-and-mutants` (`dom-replay.ts` + `test:client:whole` + `test:mutants`). The real
 tarball install has one owner, `pack-install` in `pnpm verify`; the test suite
 does not re-run it.
 

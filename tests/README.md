@@ -59,7 +59,7 @@ spawning is a misdeclaration: the runner refuses to run it — rename the file t
 `*.e2e.mjs`. The suffixes mirror DSH's `.spec` / `.e2e` / `.test` vocabulary and do
 not overlap, so the name alone selects the lane.
 `entry` has one tarball install; the client browser entry runs in CI via
-`dom-smoke` (`probes/e2e/dom-replay.ts`, while `dsh-page` is dispatch-only), so `pnpm test` stays browser-free.
+`client-and-mutants` (`probes/e2e/dom-replay.ts`, while `dsh-page` runs when UI/build files change or on dispatch), so `pnpm test` stays browser-free.
 
 ## Find the suite
 
@@ -105,7 +105,8 @@ without grepping the suite. Node's built-in reporter stamps every case
 Local gates are tiered: every commit runs `lint:staged` + `pnpm verify:commit`;
 `pre-push` runs fast path-scoped proof (`verify --strict-warnings` + `test:spec`
 + `test:client:whole` for pack changes; `pnpm verify:ci` for the full matrix); CI
-runs `verify` + `test:coverage` + `test:coverage:client` + `test:mutants` + `dom-smoke`. The real tarball install is `pack-install` in
+runs path-routed `verify --strict-warnings` + `test:coverage` + `test:coverage:client`
++ parallel `client-and-mutants` (`probes/e2e/dom-replay.ts` + `test:client:whole` + `test:mutants`). The real tarball install is `pack-install` in
 `pnpm verify`; the test suite does not re-run it.
 
 **Hermetic home.** `pnpm test` (and `test:coverage` / `test:bilingual`) preloads

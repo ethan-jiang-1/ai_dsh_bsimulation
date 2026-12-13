@@ -37,7 +37,7 @@ entry: it discovers the tree, assigns each suite to exactly one lane, and refuse
 an orphan, a lane with no owner, or a spec suite that spawns. Rename the
 file — do not silence the runner. An empty lane is a visible state and must name
 its owner. The entry lane has one tarball install; the client browser entry runs
-in CI on every push and PR via `dom-smoke` (`probes/e2e/dom-replay.ts`), while `dsh-page` is on-demand.
+in CI on every code push and PR via `client-and-mutants` (`probes/e2e/dom-replay.ts`), while `dsh-page` runs on UI/build changes and dispatch.
 
 The test runner (`checks/test/run.ts`) is the single entry: it discovers the live tree via `discover()`, validates lane suffixes and spawn rules via `laneViolations()`, and enforces non-empty execution (`executedTests > 0`) and zero skips (`skip-is-red`) without needing a second suite-census ledger.
 

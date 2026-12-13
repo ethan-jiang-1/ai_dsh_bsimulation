@@ -80,8 +80,8 @@ test('dev-loop gate table aligns with the pre-push router, CI dsh-page checkout 
     assert.ok(devLoop.includes(cmd), `docs/engineering/dev-loop.md should document ${cmd}`)
   }
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/release-canary.yml'), 'utf8')
-  const dshPageBlock = workflow.slice(workflow.indexOf('  dsh-page:'))
-  assert.match(dshPageBlock, /fetch-depth:\s*0\b/, 'dsh-page must fetch full history so multi-commit PR diffs against $BASE never fail')
+  const changesBlock = workflow.slice(workflow.indexOf('  changes:'), workflow.indexOf('  keyless:'))
+  assert.match(changesBlock, /fetch-depth:\s*0\b/, 'path router must fetch full history so multi-commit PR diffs against $BASE never fail')
   const vendorBuild = fs.readFileSync(path.join(ROOT, 'tools/dev/vendor-build.sh'), 'utf8')
   assert.match(vendorBuild, /CI=true pnpm --dir "\$VENDOR" install --frozen-lockfile --pm-on-fail=ignore/, 'vendor-build.sh should auto-install missing vendor deps for single-command cold start')
 })
