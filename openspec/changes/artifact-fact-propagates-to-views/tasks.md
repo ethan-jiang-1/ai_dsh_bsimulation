@@ -11,9 +11,9 @@
 - [x] 1.7 BUG-778 `state.json` names its artifact and class
 - [x] 1.8 BUG-775 one rule id per failure line
 - [x] 1.9 BUG-769 an unreadable run set is a degraded row
-- [ ] 1.10 BUG-757 the register's status column is resolved by header
+- [ ] 1.10 BUG-757 the register's status column is resolved by header — **plan**: `didStatuses` in `gates/final.ts` uses `cells[6]` and `cells.length >= 9`; `registerRows` drops the header, so the fixture must build a register whose `status` column is not index 6 (swap the `status` and `plan_effect` header cells and every `D-*` row's matching cells), keep `status: rejected` with `plan_effect: accepted`, and make FINAL's Key judgments cite that `D-001`. Today the gate reads `plan_effect` (accepted) and closes. Use `registerTable(doc)` + `registerColumn(headers,'status')` from `document.ts` — both already exported.
 - [x] 1.11 BUG-758 `CURRENT.md` is read through the fence-aware grammar — **note**: `unfencedText` takes a `ParsedDocument`, not a string; passing the raw text made `compassValue` return null for every field and took 4 gate suites red (measured twice). The fix is `unfencedText(parseDocument(text))` behind a safe wrapper that reports a grammar error instead of throwing, because the compass gate must still be able to reject malformed input.
-- [ ] 1.12 BUG-766 the Cases grid cannot be widened by one token
+- [ ] 1.12 BUG-766 the Cases grid cannot be widened by one token — **plan**: `surface.css` `.bsim-list{display:grid}` + `.bsim-case` keeps `min-width:auto` and `.bsim-case-question-title` has no `overflow-wrap`, so the min-content width is the longest token (three independent CDP fixes each restored 995px: `overflow-wrap:anywhere`, `.bsim-case{min-width:0}`, `grid-template-columns:minmax(0,1fr)`). Add the three rules, then a `casesLongToken` surface in `probes/e2e/dom-replay.ts` (register in `VALID_VIEWS`, add a `want(...)` branch beside `surfaceMatrix`, and a fixture whose `question` is 400 unbroken `x`), asserting the master has no horizontal overflow and each row's 打开 button is inside the viewport at 1280. Boundary: the 390 matrix and ordinary titles stay green.
 - [ ] 1.13 BUG-777 a projection failure keeps its code and its repair hint
 
 ## 2. Sighting
