@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../read.ts'
 import { basisDigest } from '../digest.ts'
-import { keyLines, normalizeLines, parseDocument } from '../document.ts'
+import { keyLines, normalizeLines, parseDocument, unfencedText } from '../document.ts'
 import { comparisonSet } from '../decisions.ts'
 import { hasDecisionTypeAt } from '../ledger.ts'
 import { stateSchemaVersion } from '../compat.ts'
@@ -57,8 +57,20 @@ const PHASE_ORDER = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'cand
 const LONG_RUNS = ['stress_test', 'decision_review']
 
 /** The value of one `- <field>: <value>` compass line, or null. */
+/** The fence-aware view of a document, or the raw text when it cannot be parsed. */
+function visibleText(text: string): string {
+  try {
+    return unfencedText(parseDocument(text))
+  } catch {
+    // A malformed compass is reported by the grammar layer; keep the values here.
+    return text
+  }
+}
+
 function compassValue(text: string, field: string): string | null {
-  for (const line of normalizeLines(text)) {
+  // A fenced block is invisible to the grammar (G9): reading the raw lines let a
+  // decoy inside a fence win the first match and shadow the visible line (BUG-758).
+  for (const line of normalizeLines(visibleText(text))) {
     const match = new RegExp(`^- ${field}: (.*)$`).exec(line.trim())
     if (match?.[1] !== undefined) return match[1].trim()
   }
@@ -103,7 +115,7 @@ function compassHeaderErrors(compass: string, runDir: string, versionedRun: bool
       errors.push('CURRENT.md posture is not derived from state.json (posture mismatch)')
     }
   }
-  const normalizedCompass = normalizeLines(compass).join('\n')
+  const normalizedCompass = normalizeLines(visibleText(compass)).join('\n')
   if (versionedRun && runDir) {
     const question = /## Question\n\n([\s\S]*?)\n\n## /.exec(normalizedCompass)
     let expectedQuestion: string | null = null

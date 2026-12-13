@@ -174,3 +174,23 @@ test('the strict trajectory probe fails a run whose linked session log is missin
   const report = diagnoseRun(runDir, { home })
   assert.ok(report.smells.some(smell => smell.kind === 'unreadable-session'), JSON.stringify(report.smells))
 })
+
+// BUG-758 regression
+test('a fenced CURRENT.md phase decoy cannot hide a forged visible compass', () => {
+  // `compassValue` regexed the raw lines, so a decoy inside a fence matched first
+  // and the forged visible line was shadowed; fenced text is invisible to the
+  // grammar (G9), so the visible line must be the one compared (BUG-758).
+  const runDir = clone(reviewedViaCli('quick_review', ['framed', 'basis', 'simulated']))
+  const compass = path.join(runDir, 'CURRENT.md')
+  assert.deepEqual(errorsOf(runDir, 'structure'), [], 'the fixture must start green')
+
+  const text = fs.readFileSync(compass, 'utf8')
+  const phaseLine = /^- phase: (.*)$/m.exec(text)?.[0] ?? ''
+  assert.ok(phaseLine !== '', 'the fixture has a real phase line')
+  edit(compass, value => value.replace(phaseLine, `\`\`\`\n${phaseLine}\n\`\`\`\n- phase: bogus_phase`))
+
+  assert.ok(
+    errorsOf(runDir, 'structure').some(error => /phase mismatch/.test(error)),
+    'the forged visible phase must be compared',
+  )
+})
