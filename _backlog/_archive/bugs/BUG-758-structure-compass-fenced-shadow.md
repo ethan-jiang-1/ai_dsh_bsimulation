@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
 family: artifact-fact-propagation
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer3
+review_note: backlog:prove-red BUG-758-structure-compass-fenced-shadow RED then GREEN (own case, own reverse patch)
 ---
 
 # BUG-758: structure reads CURRENT.md with fence-blind regexes, so a fenced decoy hides a forged visible compass

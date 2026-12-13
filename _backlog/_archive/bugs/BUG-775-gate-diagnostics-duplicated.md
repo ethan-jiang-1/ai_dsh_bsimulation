@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P2
 fix: artifact-fact-propagates-to-views
 family: artifact-fact-propagation
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer3
+review_note: backlog:prove-red BUG-775-gate-diagnostics-duplicated RED then GREEN (own case, own reverse patch)
 ---
 
 # BUG-775: Gate diagnostics repeat the rule id and the artifact name in one failure line

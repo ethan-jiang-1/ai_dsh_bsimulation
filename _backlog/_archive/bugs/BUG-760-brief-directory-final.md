@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
 family: artifact-fact-propagation
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer3
+review_note: reviewer3's blocking findings are fixed; BUG-766's CSS landed but its observation is deferred, so that card stays 已落修 and is NOT closed here. backlog:prove-red RED then GREEN on every closed card.
 ---
 
 # BUG-760: The brief gate passes when deliverables/FINAL.md is a directory
