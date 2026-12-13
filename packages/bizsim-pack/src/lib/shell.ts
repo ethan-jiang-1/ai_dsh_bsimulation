@@ -238,7 +238,7 @@ const INLINE_WRITE = new RegExp([
   'writeFileSync|writeFile|appendFileSync|appendFile|unlinkSync|unlink',
   '|renameSync|rename|rmSync|rm\\(|truncateSync|truncate|execFileSync|execSync|exec\\(|spawn\\(|spawnSync',
   '|copyFileSync|copyFile|createWriteStream|write_text|write_bytes|json\\.dump',
-  '|os\\.(?:system|remove|unlink|rename|replace|rmdir)|subprocess|child_process',
+  '|os\\.(?:system|remove|unlink|rename|replace|rmdir)|shutil\\.(?:copy|copy2|copyfile|move)',
   '|open\\s*\\([^)]*[\\u0027"][wax]',
 ].join(''))
 

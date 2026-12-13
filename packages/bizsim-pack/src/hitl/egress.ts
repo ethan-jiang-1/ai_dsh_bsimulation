@@ -340,9 +340,10 @@ function outputTargetOf(head: string, args: readonly string[], words: readonly s
     return flag.includes('=') ? flag.slice(flag.indexOf('=') + 1) : (args[args.indexOf(flag) + 1] ?? null)
   }
   if (head === 'xxd') {
-    const operands = args.filter(arg => !arg.startsWith('-'))
+    // `-` is the stdin placeholder, not a flag: `xxd -r -p - out` still names out.
+    const operands = args.filter(arg => arg === '-' || !arg.startsWith('-'))
     const out = operands[1] ?? ''
-    return args.some(arg => arg.startsWith('-r')) && out !== '' ? out : null
+    return args.some(arg => arg.startsWith('-r')) && out !== '' && out !== '-' ? out : null
   }
   return null
 }
