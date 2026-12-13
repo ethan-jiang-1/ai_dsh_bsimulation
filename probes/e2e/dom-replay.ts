@@ -1983,11 +1983,17 @@ html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
   window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
   window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
   var casesComp = null;
+  var dictionaries = null;
   var ctx = {
     effect: function (fn) { return fn(); },
     locale: {
-      bind: function () { return function (key, fallback) { return fallback === undefined ? key : fallback; }; },
-      register: function () { return function () {}; },
+      bind: function () {
+        return function (key, fallback) {
+          var table = dictionaries && dictionaries.${active} || {};
+          return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key];
+        };
+      },
+      register: function (_ns, registered) { dictionaries = registered; return function () {}; },
       getLocale: function () { return { id: '${active}' }; },
     },
     get: function () { return undefined; },
@@ -2045,8 +2051,12 @@ html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
     document.body.setAttribute('data-cases-long-token', JSON.stringify({ error: 'no cases component', pageErrors: pageErrors }));
     return;
   }
+  var t = function (key, fallback) {
+    var table = dictionaries && dictionaries.${active} || {};
+    return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key];
+  };
   ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(casesComp, {
-    t: function (key, fallback) { return fallback === undefined ? key : fallback; },
+    t: t,
     locale: '${active}',
     workspaces: ctx.workspaces,
     openCase: function () { return Promise.resolve(); },
@@ -2054,7 +2064,9 @@ html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
   function measure(n) {
     var master = document.querySelector('.bsim-cases-master');
     if (!master) {
-      if (n < 60) return setTimeout(function () { measure(n + 1); }, 25);
+      // Longer than the outer wait (5s): a slow first render must reach the outer
+      // timeout, not be published as a hard failure from inside the page (reviewer5).
+      if (n < 400) return setTimeout(function () { measure(n + 1); }, 25);
       document.body.setAttribute('data-cases-long-token', JSON.stringify({ error: 'no .bsim-cases-master', pageErrors: pageErrors }));
       return;
     }

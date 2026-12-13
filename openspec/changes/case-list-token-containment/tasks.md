@@ -86,4 +86,10 @@ So the defect class is outside `prove-red`'s reach: it is a **rendered-layout** 
 
 Measured after the hardening: with the three rules → exit 0, all seven checks true; without them (client rebuilt) → exit 1 with `zeroMasterOverflow: false` and `actionsInsideViewport: false`.
 
-Still open from reviewer5: the in-page 60×25ms poll publishing the error attribute on timeout (finding 7), the discarded locale dictionary (finding 9), and the artifacts still claiming the `renderCasesSurface` extraction (finding 8).
+## Round 55: findings 7-9 closed
+
+- **7**: the in-page poll now runs 400×25ms (10s), longer than the outer 5s `waitUntil`, so a slow-but-healthy first render reaches the outer timeout instead of being published as a hard failure from inside the page.
+- **9**: the surface keeps the locale dictionary (`locale.register` stores it, `t` reads it), so the list renders shipped copy rather than raw keys — a copy/width change is now observable.
+- **8**: `design.md` and `proposal.md` no longer claim the `renderCasesSurface` extraction that did not happen.
+
+Re-measured after these: the surface reports all seven checks true at 1280×900, and (round 54) exits 1 with `zeroMasterOverflow`/`actionsInsideViewport` false when the three rules are removed.
