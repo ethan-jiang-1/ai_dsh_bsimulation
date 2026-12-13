@@ -1,111 +1,131 @@
 ---
 topic: archive-lifecycle-and-metabolism
-intent: 独立研究 Backlog 归档（_backlog/_archive/）的三类异质子池、通用仓库治理先例、本仓专属耦合、按子池分治的自动化代谢方案与待定决策点
+intent: 独立深入研究 Backlog 归档（_backlog/_archive/）的三类异质子池、30 天时间窗陷阱、开源社区 4 大范式先例、按池分治策略、耦合解耦与自动化 GC 蓝图
 ---
 
 # 专题 2：Backlog Archive（`_backlog/_archive/`）的生命周期与自动化代谢
 
-本文只讨论 **Backlog Archive**（`_backlog/_archive/`），完全独立于 OpenSpec（后者见 [openspec-archive.md](openspec-archive.md)）。即使一个仓库完全不用 OpenSpec，只要在仓内长期沉淀 issue、bug 和调研记录，就必然面临同样的问题。承接议题：[2026-12-13-frozen-archive-rescan-cost](../../issues/2026-12-13-frozen-archive-rescan-cost.md) 与 [T-033](../../../openspec/triggers.md)。
+本文只讨论 **Backlog Archive**（`_backlog/_archive/`），完全独立于 OpenSpec（后者见 [openspec-archive.md](openspec-archive.md)）。在仓内用 Markdown 管理 bug、issue 和研究记录是许多仓库通用的工程模式，即使完全不用 OpenSpec 也会遇到。承接议题：[2026-12-13-frozen-archive-rescan-cost](../../issues/2026-12-13-frozen-archive-rescan-cost.md) 与 [T-033](../../../openspec/triggers.md)。
 
-## 一、问题边界：通用仓库过程池，零上游框架束缚
+## 一、问题边界与颠覆直觉的实测发现
 
-与 OpenSpec Archive 相比，Backlog Archive 的基本属性截然不同：
+与 OpenSpec Archive 相比，Backlog Archive 的基因完全不同：
 
-1. **非权威过程账本**：[_backlog/AGENTS.md](../../AGENTS.md) 明确将其定性为 *Non-authoritative intent*——真正有约束力的系统行为已经进入代码、测试、文档或契约，已结/已修卡片只是“曾经为什么动过”的过程凭据。
-2. **100% 本仓自建，零上游工具制约**：没有 `@fission-ai/openspec` 这类外部 CLI 对目录名或文件形状做硬限制，规则、脚本、门禁完全由本仓掌握，改造自由度极高、阻力极低。
-3. **产品侧零依赖**：截至 `2026-12-13`，`_backlog/_archive/` 共 **1,140 个磁盘文件**（`1,139` 跟踪文件 / `10.82 MB` 逻辑体积 / `13 MB` 磁盘占用），而产品包 `packages/bizsim-pack/` 对它有 **0 处引用**。
+1. **非权威过程池**：[_backlog/AGENTS.md](../../AGENTS.md) 明确定性其为 *Non-authoritative intent*——修复代码、回归测试、契约规范和缺陷家族账本才是成果正本；已结/已修卡片只是“曾经为什么要做”的施工工单。
+2. **100% 本仓自建，零上游工具束缚**：不受 `@fission-ai/openspec` CLI 约束，目录命名、索引规则、清理周期完全自主可控。
+3. **产品侧零依赖**：截至 `2026-12-13`，`_backlog/_archive/` 共 **1,141 个跟踪文件**（磁盘 `1,144` 文件 / `10.59 MB` 逻辑体积 / `13 MB` 磁盘占用），产品包 `packages/bizsim-pack/` 对其 **0 引用**。
 
-### 同构外部先例：Beads（`steveyegge/beads`）的记忆衰减与压缩
+### 关键实测：AI 高速开发下的“30 天时间窗陷阱”
 
-在通用 AI-Agent 仓库工程里，最贴近的先例是 **Beads（`steveyegge/beads`）**——一个 Git 原生的任务记忆系统。它面对的痛点与我们一模一样：agent 在仓内高速创建和关闭大量工单，导致历史记录迅速淹没工作集。Beads 引入了 **Semantic Memory Decay / Compaction（语义记忆衰减与压缩）**：
-- 刚关闭的任务留在近期工作窗内（便于回溯最近几周的上下文）；
-- 超过时间窗后，把需要长期保留的汇总事实（统计、状态、关键计数）压缩固化下来，原始详文退出日常工作集。
+在调研本仓三个子池的真实年龄曲线后，我们发现一个非常容易踩错直觉的事实（完整数据见 [基线记录](2026-12-13-archive-anatomy-and-coupling-baseline.md)）：
 
-在 Git 仓库里，甚至不需要复杂的摘要改写——因为 **Git 历史本身就永久保存了原始卡片全文**，我们要做的只是把“依然有用的衍生事实”提前外化固牢，再把过了热窗的原始卡片自动请出工作树。
+- **`bugs/`（710 份 / 5,730 KB）**：`<= 14 天` **399 份**、`<= 30 天` **677 份（95.4%）**、`> 30 天` 仅 **33 份（108 KB，4.6%）**；
+- **`issues/`（149 份 / 1,468 KB）**：`<= 14 天` **63 份**、`<= 30 天` **100 份（67.1%）**、`> 30 天` **49 份（471 KB，32.9%）**；
+- **`research/`（82 题 / 283 题内文件 / 3,621 KB）**：`<= 30 天` **35 题**、`> 30 天` **47 题（140 文件 / 1,549 KB，占体积 42.8%）**。
 
-## 二、核心洞察：`_backlog/_archive/` 内含三个异质子池，应当分池治理
+**这意味着什么？**
+传统人工团队里，700 个 bug 往往跨 1–2 年积累，写一条 `older than 30 days` 就能清走八成以上；但在 AI 辅助高频开发下，**95.4% 的归档 bug 都在近 30 天内密集产生**。如果 `bugs/` 只用“30 天自然日窗口”，每次清理只能删 33 张卡，工作树依然会持续堆着近 700 张已修 bug 卡！因此，**`bugs/` 与 `issues/` 必须引入“数量上限（Count Cap）/ 波次封存”，而 `research/` 才最适合按时间窗配合晋升检查滚出**。
 
-实测解剖（详见 [基线记录](2026-12-13-archive-anatomy-and-coupling-baseline.md)）显示，`_backlog/_archive/` 内部并不是铁板一块，而是三个寿命、吸收出口与体量特征迥异的子池：
+---
 
-| 子池 | 实测规模 | 占 Backlog 归档比 | 核心知识吸收去向 | 真实外部读方 |
+## 二、开源社区 4 大范式深度案例（形式各异，思考相通）
+
+外部开源项目不一定用 `_backlog/_archive/` 这个名字，但围绕“仓内工单、执行计划和调研文档怎么代谢”，社区已经沉淀出 4 套非常成熟的范式：
+
+### 范式 1：AI-Agent Git 原生任务追踪的“记忆衰减 + 引用守卫”
+
+1. **Beads（`steveyegge/beads` / `gastownhall/beads`）——最直接的同构先例**
+   - Steve Yegge 为多 Agent 长期协作打造的 Git 原生任务图系统。早期同样把所有工单存成工作树 JSONL 文件，在 Agent 高速运行下工单迅速堆成工作树和上下文的噪声灾难。
+   - Beads 因此设计了整套显式记忆代谢命令：
+     - **`bd admin compact`（Tier 1 / Tier 2 分级语义衰减）**：超过关闭阈值的旧工单做摘要降维，而不是让原始详文永远霸占活跃工作集；
+     - **`bd gc` / `bd prune --older-than 30`（或 `90d`）**：按年龄自动垃圾回收已关闭项，并配套 **`bd admin cleanup`** 清理孤儿瞬态数据；
+     - **核心工程纪律——活依赖安全守卫**：清理之前必须检查图依赖，**只要一个旧工单仍被任何活跃任务引用，就自动跳过、绝不盲删**；
+     - **存储演进反思**：Beads 后期甚至把高频工单数据从工作树纯文件迁往 SQLite/Dolt + git-adjacent refs，正说明“把几百上千个闭单全留在工作树”在工程上是一条会撞墙的路。
+2. **Backlog.md（`MrLesk/Backlog.md`）——纯 Markdown 形态最相近的仓内看板**
+   - 同样把 Markdown 卡片留在仓内，但它明确划分了四段生命周期：`tasks/`（活跃）→ `completed/`（近期完成）→ `archive/tasks/`（只读归档）→ **`backlog task delete`（永久移出工作树）**。
+   - **前置守门逻辑非常值得借鉴**：① 必须先处于归档状态才允许 delete；② 删除前自动检查**不存在仍引用该卡的活跃分支或 git worktree**；③ Web UI / CLI 内置按年龄和状态筛选的批量 **“Clean Up Old Tasks”** 预览与清理能力。
+3. **Cline Memory Bank / Task Master**：
+   - 把执行流写成滑动窗口（`progress.md` / `activeContext.md`），设定行数或里程碑阈值触发归档和修剪，严格防止“历史已完成流水账”倒灌进系统级稳定规则（`systemPatterns`）。
+
+### 范式 2：从根本上质疑“已闭工单不该占着主分支工作树”
+
+- **`git-bug`（`git-bug/git-bug`）与 Andrew Nesbitt《Issues in the Repo》（`nesbitt.io`）**：
+  - 深刻总结了“把工单作为普通文件放进工作树”的三大弊端：
+    1. **污染工作树与代码检索**（`git ls-files`、IDE 跳转、grep）；
+    2. **污染主分支 `git log`**（大量只改工单状态的提交淹没真正的代码提交——对照本仓母卡实测：**44%（1,046/2,393）的提交只碰了流程目录**！）；
+    3. **并发合并冲突**（多人/多 Agent 并行开卡关卡时抢同一个索引计数器或列表文件）。
+  - `git-bug` 的解法是完全不用工作树文件，直接把工单写进隔离的 **`refs/bugs/*`**，靠 `git push/fetch` 同步。
+  - **本仓的折中红利**：我们在“活跃推敲与刚修完阶段”保留 Markdown 文件在工作树，享受到极佳的人机可读性与 PR 一起 review 的好处；**而一旦跨过热窗进入冷归档，就应当毫不犹豫把它们请出 `HEAD` 工作树，让 Git 历史/专用 ref 接管**，兼得两头优势。
+
+### 范式 3：Agent Harness 里的持续垃圾回收与文档园艺
+
+- **OpenAI《Harness engineering: leveraging Codex in an agent-first world》（2026）**：
+  - 仓内把任务蓝图分成 `exec-plans/active/` 与 `completed/`，同时引入两套持续自动化后台机制：
+    - **Entropy Garbage Collection**：不把清理拖成大手术，而是像运行时 GC 一样周期性扫描过期过程产物并自动开清理 PR；
+    - **`doc-gardening`（文档园艺）**：定期巡检死链、过期过程引用和文档漂移并自动修复——恰好对应我们每次出树前“拔掉活文档死链接”的自动守门。
+- **Anthropic《Effective harnesses for long-running agents》**：
+  - 将开发过程材料明确分为三类归宿：**瞬时排查草稿/失败尝试（合并前即删）**、**已完成执行计划（移入 attic/archive 隔离开活跃上下文）**、**常青经验（晋升进持久指南）**。
+
+### 范式 4：经典工程对 `bugs` / `issues` / `research` 三类文档的寿命三分法
+
+- **Google《Design Docs at Google》**：设计/调研稿本质是**时点快照（point-in-time artifact）**，核心价值在写完评审那一刻已经兑现；若把所有历史调研都当活文档永久留在身边，必然陷入 *documentation death spiral*——正确路径是**有长期价值的结论提炼晋升进常青 `docs/`，原文退入历史**。
+- **MADR / Thoughtworks / AWS ADR**：ADR 圈子“不删除已接受 ADR”的前提是**只记极稀缺、影响长期架构格局的决定**（几百条里也极其克制）；而 710 张单点缺陷修复卡、临时性工程杂活卡根本不是架构决策，不能用 ADR 的不可删纪律强行绑架它们。
+- **Kubernetes（`kubernetes/enhancements`）与 Rust（`rust-lang/rfcs`）**：把几百上千份长篇提案从主代码仓隔离出去，首要收益就是保护代码仓的 CI/CD 算力、目录整洁与审查信噪比。
+
+---
+
+## 三、按三个子池分治的设计（结合实测年龄与吸收出口）
+
+| 子池 | 规模（占比） | 年龄特征 | 知识已经外化去哪里了？ | 专属代谢策略（不搞一刀切） |
 |---|---|---|---|---|
-| **`bugs/`** | **710** 文件 / **5,730 KB** | **62.3%** 文件 / **52.9%** 体积 | 修复代码 + 永久回归测试 + [defect-families.json](../../../probes/analyze/defect-families.json) + `Next BUG ID` | [new.ts](../../../tools/backlog/new.ts)（取下一号，已有计数器兜底） + [escape-rate.ts](../../../probes/analyze/escape-rate.ts)（默认仅看近 30 天） |
-| **`issues/`** | **145** 文件 / **1,435 KB** | **12.7%** 文件 / **13.3%** 体积 | 落地代码 / 文档 / 规范变更（如有） | [docs-links.ts](../../../checks/gates/docs-links.ts)（[research/README.md](../../research/README.md) 历史回顾段 **20 条**相对链接 + `snapshots/` 1 条） |
-| **`research/`** | **284** 文件 / **3,656 KB** | **24.9%** 文件 / **33.8%** 体积 | 长期参考升格入 `docs/`，或归入产出卡 / `rejected/` | [research.ts](../../../checks/gates/research.ts)（`RESEARCH_SHELVES` 索引↔目录双向校验） + `research/README.md` 3 条指向 `_archive/research/README.md` |
+| **`bugs/`** | **710** 文件 / **5,730 KB**<br>（62.1% 文件 / 53.0% 体积） | **95.4% <= 30 天**（677 份），`>30d` 仅 33 份 | 修复代码 + `tests/` 永久回归 + [defect-families.json](../../../probes/analyze/defect-families.json) + `Next BUG ID`（`721`）+ 逃逸指标 | **按数量封顶 + 波次滚出**（工作树只留最近 `50–100` 张或当前未发版波次；出树前固化周期逃逸统计 JSON + 守住 `Next BUG ID` 只增不减） |
+| **`issues/`** | **149** 文件 / **1,468 KB**<br>（13.0% 文件 / 13.6% 体积） | `<= 30d` 100 份（67.1%），`> 30d` 49 份 | 交付产物已落进代码、文档或 OpenSpec 变更 | 先清理 [research/README.md](../../research/README.md#L92-L104) 底部 **20 条**相对路径回顾链接（改为纯卡号文本），随后按 **数量上限 / 14–30 天** 预检无活链后出树 |
+| **`research/`** | **82 题 / 283 文件 / 3,621 KB**<br>（24.8% 文件 / 33.4% 体积，含图/前端资产） | **47 题 > 30 天**（140 文件 / 1,549 KB，**占体积 42.8%**） | 长期方法论与架构参考按规则应晋升 `docs/` 或 `rejected/` | **时间窗（如 30–60 天）+ 晋升核对**：确认无活跃消费者、长期结论已入 `docs/` 后整题目录（连同 `.svg`/`.png`/html）出树，归档索引页改为冷史摘要行 |
 
-### 1. `bugs/`（最大膨胀源、最典型的“过去了就过去了”）
+### 为什么 `bugs/` 是最理想的第一个落地试点？
 
-- **为什么最干脆**：已修（`已修`）/ 不修（`不修`）的 bug 卡是所有归档里生命周期最短的一类——占了整个 `_backlog/_archive/` 超过六成的文件和一半以上的体积（`710` 张卡 / `5.73 MB`）。真正值得留存的资产全部已经外化：
-  - 代码修复在源码里；
-  - 永久防复发护栏在 `tests/` 的回归用例里；
-  - 系统性缺陷家族归因在 [defect-families.json](../../../probes/analyze/defect-families.json)；
-  - 唯一编号序列水位在 [_backlog/bugs/README.md](../../bugs/README.md) 的 **`Next BUG ID`**（且 [new.ts](../../../tools/backlog/new.ts#L82-L86) 已经内建读取该计数器的逻辑）。
-- **天然适配 30 天热窗**：[escape-rate.ts](../../../probes/analyze/escape-rate.ts#L22) 默认统计窗口本就是 `DEFAULT_DAYS = 30`！超过 30 天的单张 bug 卡片在日常开发中几乎零读取价值。
-- **专属代谢策略**：
-  1. 保留最近 **30 天**已归档 bug 在 `_backlog/_archive/bugs/` 作为热窗；
-  2. 超过 30 天批量清理前，自动执行两项固化：① 校验 `Next BUG ID` 严格大于待出树最大编号并加门禁保护永不回退；② 把该批次周期的逃逸统计（总 bug 数、P0/P1 占比、回归车道分布、各家族计数）追加进一份极简的历史统计 JSON（`probes/analyze/<escape-history>.json`）；
-  3. 直接 `git rm` 出树（原文留在 Git 历史）。单这一池就能立刻卸载掉绝大多数存量与未来增量。
+1. **收益最大**：直接拿掉整个 `_backlog/_archive/` **62.1% 的文件数与 53.0% 的字节数**（600+ 文件立竿见影退出工作树）；
+2. **耦合最浅**：全仓活文档几乎不直接写相对路径链向 `bugs/` 卡片（只有 `research/README.md` 底部回顾段那 1 条 `BUG-709` 链接）；
+3. **现成接口齐备**：[new.ts](../../../tools/backlog/new.ts#L82-L86) 早已从 `_backlog/bugs/README.md` 读取 `Next BUG ID`，而 [escape-rate.ts](../../../probes/analyze/escape-rate.ts#L22) 的 `Recent 30 Days` 窗口和统计口径（710 历史 vs 677 近 30 天）已经高度结构化，只需把滚出批次的汇总计数固化进一个轻量历史 JSON（`probes/analyze/<escape-history>.json`），就能让全史趋势和近期指标分毫不差。
 
-### 2. `issues/`（需求推敲记录：重点先断掉活文档对归档卡的相对路径依赖）
+---
 
-- **现状与特征**：145 张卡片（`1.44 MB`），是已结工单的意图推敲记录。它们的内容已经交付给对应代码、测试或文档。
-- **当前唯一的卡点**：并非运行依赖，而是**文档链接形态**——[_backlog/research/README.md](../../research/README.md) 底部的历史回顾自然段里堆了 **20 条**相对路径 Markdown 链接直指 `_backlog/_archive/issues/`（另有 1 条在 [snapshots/session/lead-short/README.md](../../../snapshots/session/lead-short/README.md)），导致 [docs-links.ts](../../../checks/gates/docs-links.ts) 不允许把那些文件直接移出工作树。
-- **专属代谢策略**：
-  1. **清理引用约定**：活文档引用已归档/将出树的历史卡时，只写卡号文本（如反引号卡名），不再用会随出树断裂的相对路径链接（把 `research/README.md` 底部长段落也一并瘦身）；
-  2. 设置滚动热窗（如 30 天或 60 天）；到期预检确认无任何活跃文档相对链接指向它后出树，[docs-links.ts](../../../checks/gates/docs-links.ts#L46-L78) 的 `archivePointerErrors` 仅校验热窗内的卡片。
+## 四、本仓 Backlog Archive 专属解耦清单与自动化 GC 闭环
 
-### 3. `research/`（专题调研：含大体积二进制/图片资产，需带“晋升核对”）
+### 1. 专属解耦清单（全部为本仓自有脚本，坐标见 [基线记录](2026-12-13-archive-anatomy-and-coupling-baseline.md)）
 
-- **现状与特征**：284 个文件（`3.66 MB`），除了 252 份 `.md`，还混有 `11` 张 `.svg`、`7` 张 `.png`、`5` 个 `.html`、`4` 个 `.css` 等研究资产与原型附件，单题体量远高于单张 card。
-- **已有制度但未闭环**：[_backlog/research/README.md](../../research/README.md) 明确写着“价值越过所有卡的留存型参考归 `docs/`，不收进 `_backlog/research/`”。但现实里研究目录一旦归档到 `_backlog/_archive/research/`，就再也没有第二道代谢把它们移走。
-- **专属代谢策略**：
-  1. 可配置比 `bugs/` 更宽容一点的热窗（例如 **60–90 天**，或至少确认全部关联消费卡都已进冷窗）；
-  2. 出树前多一道**轻量晋升检查**：确认这篇研究如果包含跨周期长期规范/架构图，已经合入 `docs/` 或相关规范中（无需再留在临时调研区）；
-  3. 整题目录连同图片/资产一并出树；`_backlog/_archive/research/README.md` 拆为“热窗目录表（与盘上目录 1:1 校验）”+“冷史摘要记录（仅保留一行题名、结论与对应 Git 锚点，不再要求工作树有对应目录）”。
+1. **[new.ts](../../../tools/backlog/new.ts#L73-L99)（BUG 号单调保底）**：为 [_backlog/bugs/README.md](../../bugs/README.md#L14) 的 `Next BUG ID` 加一条防回退校验——只要该计数器单调递增且严格大于任何曾经归档过的号，工作树里就算 0 张归档 bug 卡，`backlog:new bug` 也绝对不会撞号。
+2. **[escape-rate.ts](../../../probes/analyze/escape-rate.ts#L329-L357)（统计不断档）**：支持读取「冷史固化汇总 JSON + 热窗在盘原始卡」合成 `All History`，`Recent 30 Days` 保持直接从热窗/近 30 天卡实时计算（或对近 30 天已出树的轻量 bug 也由同一份统计按月桶汇总）。
+3. **[docs-links.ts](../../../checks/gates/docs-links.ts#L46-L78)（活链清理 + 收窄指针校验）**：`archivePointerErrors` 只校验工作树热窗内的 `_backlog/_archive/` 卡片；同时把 `_backlog/research/README.md` 底部回顾散文段里 20 条相对路径链接（以及 `snapshots/session/lead-short/README.md` 的 1 条链接，若其指向卡也出树）改为纯文本卡号标识，彻底消除活文档对历史归档路径的路径绑定。
+4. **[research.ts](../../../checks/gates/research.ts#L82-L184)（索引页兼容冷史摘要）**：允许 `_backlog/_archive/research/README.md` 拆出「热窗目录表（与盘上目录 1:1 强校验）」与「冷史摘要表（只保留题名、结论、Git 锚点，不要求工作树目录存在）」。
+5. **[surface.ts](../../../checks/gates/surface.ts#L147) & [L513-L565](../../../checks/gates/surface.ts#L513-L565)（解除非空耦合）**：移除 `_backlog/_archive` 找不到 `.md` 即报错的硬假设，并解除“必须靠在树冻结文档命中才不报 redirect warning”的耦合。
+6. **[openspec.ts](../../../checks/gates/openspec.ts#L1590) & [card.ts](../../../tools/backlog/card.ts#L196-L208)**：仅对活跃池和在树热窗卡运行路径/格式检查；冷卡查档由只读 `git show` 探针按需调用。
 
-## 三、本仓 Backlog Archive 专属耦合与最小解耦清单
+### 2. 自动化 GC 流水线设计（借鉴 Beads + Backlog.md + OpenAI GC）
 
-要让 `_backlog/_archive/` 实现可自动出树，只需改以下 6 处本仓自有脚本（完整坐标见 [基线记录](2026-12-13-archive-anatomy-and-coupling-baseline.md)）：
+```text
+[1. 策略选窗] ─> [2. Fail-closed 依赖守卫] ─> [3. 账本与摘要固化] ─> [4. 出树 + 自证]
+  bugs: 数量上限     扫全仓确认零活链指向待出树    校验 Next BUG ID        可选打 Tag / 记 SHA
+  issues: 上限/天数  确认无活跃消费者/未完变更     合并 escape 历史快照     git rm 移出工作树
+  research: 天数+晋升 确认 research 已晋升(或无需)  写 research 冷史摘要行   跑 verify 全绿提交
+```
 
-| 耦合点 | 现状限制 | 最小解耦改法 |
-|---|---|---|
-| [new.ts](../../../tools/backlog/new.ts#L73-L99) | `nextBugId` 扫工作树 `_backlog/_archive/bugs/`，虽然已读 `Next BUG ID` 计数器兜底，但没有防止计数器被意外改小的守卫 | 新增一条单调检查：提交/门禁保证 `_backlog/bugs/README.md` 的 `Next BUG ID` 只能增大、不得低于历史最大值 |
-| [escape-rate.ts](../../../probes/analyze/escape-rate.ts#L329-L357) | 全史统计直接遍历 `_backlog/_archive/bugs/` | 拆成“冷史固化汇总 JSON + 热窗在盘原始卡”两段拼接；默认 30 天窗口只读热窗，零误差、速度更快 |
-| [docs-links.ts](../../../checks/gates/docs-links.ts#L46-L78) | `archivePointerErrors` 遍历 `_backlog/_archive/`；同时禁止活文档指向不存在的归档路径 | `archivePointerErrors` 只扫热窗；清理 `_backlog/research/README.md` 底部历史回顾段中的 20 条相对路径链接 |
-| [research.ts](../../../checks/gates/research.ts#L82-L184) | `RESEARCH_SHELVES` 要求 `_backlog/_archive/research/README.md` 中出现的目录名必须在工作树存在 | 允许归档索引页存在“已出树冷史”摘要段（或仅校验热窗段落与磁盘目录双向一致） |
-| [surface.ts](../../../checks/gates/surface.ts#L147) & [L513-L565](../../../checks/gates/surface.ts#L513-L565) | `FROZEN_ROOTS` 扫描 `_backlog/_archive/` 且若为空会报错，并用它验证 `docs/reference/surface-redirects.md` 行是否被引用 | 解耦非空断言与“必须靠存量冻结文件来证明重定向表有效”的耦合 |
-| [openspec.ts](../../../checks/gates/openspec.ts#L1590) & [card.ts](../../../tools/backlog/card.ts#L196-L208) | 假定终态卡存在于 `_backlog/_archive/` 工作树 | 保持活跃卡与热窗终态卡检查不变；冷卡只存在 Git 历史里，由只读探针按需调取 |
+- **Fail-closed 安全底线（宁可跳过也不误删）**：像 Beads 的依赖守卫和 Backlog.md 的引用检查一样，任何一张卡片只要还被活跃 issue、活跃 change、活跃 research 线程、或活文档的 Markdown 相对链接引用，**自动化脚本自动将其从本次待出树列表排除并报告原因**，绝不制造断链。
+- **零成本可追溯**：每批出树前记录切分基线提交 SHA（或打一个低噪声 Git Tag / 写入自定义 `refs/archive/*`），真需要看某张 `BUG-123` 原文时一条命令秒出，但平时 99.9% 的开发、`git ls-files`、IDE 索引与 AI 上下文里完全清净。
 
-## 四、Backlog Archive 自动化代谢模型
-
-因为没有任何上游 CLI 约束，Backlog Archive 的自动化机制可以做得非常干净、直接：
-
-1. **按子池独立配置保留窗口（TTL）**：
-   - 例如配置 `bugs: 30d`、`issues: 30d`、`research: 60–90d`（或超条数上限即触发）。
-2. **Fail-closed 预检守门（先算后动，不达条件绝不删）**：
-   - 确认待出树卡全部处于终态（`已结` / `已修` / `不修` / `已定性` 且无活跃消费者）；
-   - 扫描全仓活文档，确认**没有任何 Markdown 相对路径链接**仍指向待出树文件（否则直接指出具体文件与行号并中止）；
-   - 确认 `_backlog/bugs/README.md` 的 `Next BUG ID` 严格大于所有待出树 `BUG-NNN` 编号；
-   - 确认待出树 `issues`/`bugs` 所关联的 OpenSpec 变更不在活跃开发状态。
-3. **固化衍生账本**：
-   - 算出待出树 `bugs/` 的周期逃逸统计，合并进 `probes/analyze/<escape-history>.json`；
-   - 将待出树 `research/` 的题名与一句话结论落入冷史摘要记录。
-4. **原子切出工作树（可选留锚点）**：
-   - 打轻量只读 Tag（如 `archive/backlog-YYYY-MM`）或记录切分提交 SHA，随后 `git rm` 移除该批超期文件；
-   - 运行全部门禁自证通过。
-
-**工程收益**：只先落地 `bugs/` 这一条池（零文档链接依赖、连 `escape-rate` 默认窗口都天然是 30 天），就能立刻把 `_backlog/_archive/` 的存量砍掉一半以上，而且最安全、最适合作为整套代谢方案的第一个落地试点。
+---
 
 ## 五、Backlog Archive 待拍板的决策点（B1–B4）
 
-1. **B1 — 三个子池用同一热窗，还是差异化热窗？**
-   - *选项 1（推荐，差异化）*：`bugs` 保留 **30 天**（契合 `escape-rate` 默认窗口）；`issues` 保留 **30 天**；`research` 保留 **60–90 天**（给足晋升进 `docs/` 的缓冲期）。
-   - *选项 2（统一窗口）*：三池一律 30 天或统一跟发版周期切分。
-2. **B2 — Backlog 出树后，要不要打 Git Tag 留索引锚点？**
-   - *选项 A（直接 `git rm` + 极简汇总）*：对“过去了就过去了”的 bug/issue，既然价值已全部外化，直接 `git rm` 移除，极偶然要翻老卡时用 `git log -- _backlog/_archive/bugs/BUG-NNN-*` 即可；
-   - *选项 B（打轻量 Tag + 摘要记录）*：与潜在的历史查询命令统一，每批出树打一个 Tag 方便 $O(1)$ `git show`。
-3. **B3 — 是否同意把 `_backlog/research/README.md` 底部历史回顾段的 20 条相对路径链接改为纯卡号文本？**
-   - 这 20 条链路纯属回顾散文，却是目前卡住 `_backlog/_archive/issues/` 与 `_backlog/_archive/bugs/` 无法出树的最大人为阻点。
-4. **B4 — 自动化执行时机偏好？**
-   - *选项 A（本地/维护命令一键执行 + 门禁超限提醒）*：当 `_backlog/_archive/` 超过阈值时 `verify` 告警，运行一条确定性脚本一键生成预检报告与清理提交；
-   - *选项 B（定时或随版本发布流自动触发清理 PR）*。
+1. **B1 — 面对 `bugs/` 95.4% 都在近 30 天内的现实，采用什么滚动策略？**
+   - *选项 1（推荐，数量封顶 + 发版/周期清理）*：无论几天，工作树 `_backlog/_archive/bugs/` 最多只留最近 **`50–100` 张**（其余在确认外化与统计固化后随 GC 出树），能立刻把 710 张压到 <100 张并长期锁死上限；
+   - *选项 2（波次/发版边界清理）*：随每次版本发布或每周周期清理一次，工作树仅留本波次闭单；
+   - *选项 3（复合窗口）*：保留“近 14 天 **且** 不超过 100 张”。
+2. **B2 — `issues/` 与 `research/` 各自用什么热窗？**
+   - `issues/` 是否同 `bugs/` 一样采用数量上限（如保留最近 30–50 张）或 14–30 天窗口？
+   - `research/`（47 题已超 30 天）是否采用 **30–60 天时间窗 + 晋升 `docs/` 检查**，整题（含图片与前端资产）出树并在 `_backlog/_archive/research/README.md` 留一行结论摘要？
+3. **B3 — 是否同意清理 `_backlog/research/README.md` 底部历史回顾段中的 20 条相对路径链接（改为纯卡号文本）？**
+   - 这是目前卡住 `issues/` 与部分 `bugs/` 无法出树的唯一人为路径绑定（`snapshots/session/lead-short/README.md` 的那 1 条要么同步改文本，要么该卡暂留白名单）。
+4. **B4 — 冷史锚点与触发形态怎么选？**
+   - **锚点**：对于“过去了就过去了”的 Backlog，选「仅在摘要/提交记录留基线 SHA 后直接 `git rm`（极简）」，还是选「自定义 `refs/archive/*`（零握手污染）」或「复用发版 Tag」？
+   - **触发**：门禁设容量上限告警 + 一条确定性命令一键清理出树，还是接进发版流 / 定时 `doc-gardening` 自动提 PR？
