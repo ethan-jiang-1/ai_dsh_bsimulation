@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: panel-strong-oppose-h1-surfacing
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer5
+review_note: reviewer5 VERDICT approve; pnpm backlog:prove-red BUG-738-panel-gate-skips-strong-oppose-h1-check-when-unanimous RED then GREEN
 ---
 
 # BUG-738: 专家会审全员 strong_oppose（或 oppose+strong_oppose）时 checkPanel 提前 return，完全跳过 H1 选项强制校验
