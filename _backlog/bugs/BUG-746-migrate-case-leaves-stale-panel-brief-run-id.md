@@ -3,7 +3,7 @@ status: 已落修
 opened: 2026-12-13
 severity: P1
 fix: migrate-brief-identity
-family: none
+family: migrate-identity
 ---
 
 # BUG-746: bsim migrate-case 未同步更新 panel/brief.md 的 - Run 字段，导致迁移后的 reviewed 及以上案件 --gate panel 必红

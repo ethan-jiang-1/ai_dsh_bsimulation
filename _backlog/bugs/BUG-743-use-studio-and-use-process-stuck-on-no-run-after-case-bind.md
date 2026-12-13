@@ -3,7 +3,7 @@ status: 已落修
 opened: 2026-12-13
 severity: P1
 fix: derived-surfaces-refresh
-family: none
+family: derived-view-fidelity
 ---
 
 # BUG-743: 客户端 useStudio 与 useProcess 在会话从 no-run 绑定首个案件时丢弃首次指纹变更，决策台与过程页永久停留在 no-run
@@ -38,7 +38,10 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: `run/protocol` 与 `cockpit/ui`：只读派生态必须在源变化的那一刻从权威事实重算（路由取账本最新行；详情取实时投影指纹），不得保留历史副本
+- 同组: BUG-747-process-detail-marks-validated-skipped-on-superseded-finalize-route
+- 落地顺序: 2/2
 
 ## 修好判据
 

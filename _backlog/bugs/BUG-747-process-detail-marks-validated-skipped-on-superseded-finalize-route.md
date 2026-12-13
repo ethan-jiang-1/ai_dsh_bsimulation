@@ -3,7 +3,7 @@ status: 已落修
 opened: 2026-12-13
 severity: P1
 fix: derived-surfaces-refresh
-family: none
+family: derived-view-fidelity
 ---
 
 # BUG-747: buildProcessDetail 使用 hitl.some 判断 review_route finalize，用户改选 candidates 并推进后仍将 validated 误标为 skipped
@@ -39,7 +39,10 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: `run/protocol` 与 `cockpit/ui`：只读派生态必须在源变化的那一刻从权威事实重算（路由取账本最新行；详情取实时投影指纹），不得保留历史副本
+- 同组: BUG-743-use-studio-and-use-process-stuck-on-no-run-after-case-bind
+- 落地顺序: 1/2
 
 ## 修好判据
 
@@ -74,5 +77,5 @@ index 2dd6cbed..c290b9d9 100644
 ## 修复关联
 
 - 代码: `packages/bizsim-pack/src/cockpit/process.ts`
-- 测试: `tests/contracts/cockpit-documents.spec.ts`, `tests/contracts/cockpit-state-honesty.spec.ts`
+- 测试: `tests/contracts/cockpit-documents.spec.ts`, `tests/contracts/cockpit-documents.spec.ts`
 - 契约: `openspec/specs/run/protocol/spec.md`, `openspec/specs/cockpit/ui/spec.md`
