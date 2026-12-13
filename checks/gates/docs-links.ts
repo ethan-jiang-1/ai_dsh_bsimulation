@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { discoverSpecFiles, errorCode, exists, globFiles, stripDiffFences, walk } from './lib.ts'
 import { RETIRED_LEDGER_FILES } from './rejected.ts'
+import { ledgerCoversBacklogCard, readBacklogLedger } from '../../tools/backlog/archive-ledger.ts'
 
 function slug(text: string): string {
   return text
@@ -32,13 +33,18 @@ const OPTIONAL_BUILD_OUTPUTS = new Set([
   'vendor/dsh/apps/web/dist/index.html',
 ])
 
-function forEachMarkdownLink(text: string, onLink: (rawTarget: string, fragment: string | undefined) => void): void {
+/** Iterate non-URL Markdown link targets in `text` (skipping `#L<n>` line anchors by default). */
+export function forEachMarkdownLink(
+  text: string,
+  onLink: (rawTarget: string, fragment: string | undefined) => void,
+  skipLineFragments = true,
+): void {
   const re = /\]\(([^)]+)\)/g
   let match: RegExpExecArray | null
   while ((match = re.exec(text))) {
     const [rawTarget = '', fragment] = (match[1] ?? '').split('#')
     if (/^(https?:|mailto:)/.test(rawTarget) || rawTarget.includes('{{')) continue
-    if (fragment && /^L\d+/.test(fragment)) continue
+    if (skipLineFragments && fragment && /^L\d+/.test(fragment)) continue
     onLink(rawTarget, fragment)
   }
 }
@@ -46,6 +52,7 @@ function forEachMarkdownLink(text: string, onLink: (rawTarget: string, fragment:
 function archivePointerErrors(root: string, errors: string[]): void {
   const archive = path.join(root, '_backlog/_archive')
   if (!exists(archive)) return
+  const backlogLedger = readBacklogLedger(root)
   const files: string[] = []
   walk(archive, files)
   for (const file of files) {
@@ -72,6 +79,7 @@ function archivePointerErrors(root: string, errors: string[]): void {
       if (exists(path.resolve(root, raw))) continue
       if (!raw.startsWith('_backlog/_archive/')
         && exists(path.resolve(root, raw.replace(/^_backlog\//, '_backlog/_archive/')))) continue
+      if (backlogLedger && ledgerCoversBacklogCard(backlogLedger, raw)) continue
       errors.push(`${rel} -> archive inline card pointer ${raw} does not resolve (live or archive)`)
     }
   }

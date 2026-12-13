@@ -2,7 +2,7 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
-Read-only reports over repository artifacts — `runs.ts`, `trajectory.ts`, `backlog.ts`, `archive.ts`, `rejected.ts`, `escape-rate.ts`, `surface-audit.ts`, `dev-incident.ts`, plus the shared `cli-io.ts` EPIPE listener. None
+Read-only reports over repository artifacts — `runs.ts`, `trajectory.ts`, `backlog.ts`, `backlog-history.ts`, `archive.ts`, `rejected.ts`, `escape-rate.ts`, `surface-audit.ts`, `dev-incident.ts`, plus the shared `cli-io.ts` EPIPE listener. None
 is a registered gate and none is scheduled by `pnpm test`, but the `openspec`
 gate calls `auditArchive` from `archive.ts`, so an incomplete archive record
 can make `pnpm verify` red. The CLI forms still exit 0 unless their `--strict`
@@ -125,3 +125,16 @@ redacted alerts from `runtime/gui.log`, `startup-*.log`, and `bizsim-host.jsonl`
 (plus fail-soft `--with-inspector` / `--with-network` snapshots when active).
 Exits `0` by default (`--strict` exits `1` when findings exist; global DSH home or
 invalid flags exit `2`; missing `lsof` reports explicit `degraded: true`).
+
+## Backlog cold history lookup
+
+```sh
+pnpm backlog:history <id> [--pool bugs|issues|research] [--file <rel>] [--list] [--json]
+```
+
+Read-only (`show` surface). Resolves an active or hot-archived backlog card
+first, then falls back to `_backlog/_archive/ledger.json` `epochs[]` to read
+pruned cards or research threads from their recorded `parentSha` via Git history
+(`git show <parentSha>:<path>`). Exits `0` on hit, `1` when missing or when a
+shallow clone lacks the epoch commit, and `2` on invalid CLI arguments. Note
+that `escape-rate.ts` reads the separated cold snapshot `_backlog/_archive/escape-stats.json`.

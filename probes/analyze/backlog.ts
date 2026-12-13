@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { exitOnEpipe } from './cli-io.ts'
 import { repoRoot, resolveChange } from '../../checks/gates/lib.ts'
 import { readCard, type ChangeMap } from '../../tools/backlog/card.ts'
+import { BACKLOG_CAPACITY_ADVISORY_FILES, BACKLOG_CAPACITY_WARN_BUGS, backlogArchiveCapacityStats } from '../../tools/backlog/archive-ledger.ts'
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
 
 /** One live card row the report prints; `next` is derived, not stored. */
@@ -209,6 +210,12 @@ function main(): void {
       for (const candidate of thread.candidates) process.stdout.write(`    - ${candidate}\n`)
     }
     process.stdout.write(`      ${thread.next}\n`)
+  }
+  const cap = backlogArchiveCapacityStats(repoRoot())
+  if (cap.totalFiles > BACKLOG_CAPACITY_ADVISORY_FILES || cap.bugs > BACKLOG_CAPACITY_WARN_BUGS) {
+    process.stdout.write(
+      `\nArchive capacity: _backlog/_archive holds ${cap.totalFiles} files (${cap.bugs} bugs, ${cap.issues} issues, ${cap.researchThreads} research/${cap.researchFiles} files) — run \`pnpm backlog:gc --dry-run\`\n`,
+    )
   }
 }
 

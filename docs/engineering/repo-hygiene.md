@@ -16,7 +16,7 @@ to be open-sourced: everything tracked — including history — is published.
 |---|---|---|
 | Source and contract | `packages/`, `openspec/`, `docs/`, `checks/`, `tests/`, `probes/`, `tools/dev/`, `_backlog/` prose | yes |
 | Synthetic fixtures | `tests/fixtures/` (including `tests/fixtures/session/lead-l1.v4.jsonl` and compact `<= 150 KiB` total `tests/fixtures/ingest/*.{pdf,docx,pptx}`) | yes — small, redacted, reproducible |
-| Research figures | `_backlog/**/*.svg`, `_backlog/**/*.png`, `docs/assets/**`, images under `snapshots/visual/` | yes — a figure is part of the argument |
+| Research figures | `_backlog/**/*.{svg,png}`, `docs/assets/**`, images under `snapshots/visual/` | yes — a figure is part of the argument |
 | Local runtime | `runtime/`, a workspace's `runs/`, `.dsh/`, `.agents/`, `.pi/`, `node_modules/`, build output, logs, tarballs | never |
 | Run residue | `_backlog/**/evidence/**` logs, `state.json`, session ids, `*.snapshot.md` | never — keep the Markdown measurements |
 

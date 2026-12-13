@@ -8,7 +8,7 @@ type: Task
 
 ## 问题与期望结果
 
-本卡从 [2026-12-13-frozen-archive-rescan-cost](2026-12-13-frozen-archive-rescan-cost.md) 拆出，专门独立处理 **OpenSpec Archive（`openspec/changes/archive/`）** 的长期膨胀与定制门禁耦合问题（与通用过程池 `_backlog/_archive/` 完全脱钩；后者由 [2026-12-13-backlog-archive-metabolism](2026-12-13-backlog-archive-metabolism.md) 独立承担）。
+本卡从 [2026-12-13-frozen-archive-rescan-cost](2026-12-13-frozen-archive-rescan-cost.md) 拆出，专门独立处理 **OpenSpec Archive（`openspec/changes/archive/`）** 的长期膨胀与定制门禁耦合问题（与通用过程池 `_backlog/_archive/` 完全脱钩；后者由 [2026-12-13-backlog-archive-metabolism](../_archive/issues/2026-12-13-backlog-archive-metabolism.md) 独立承担）。
 
 - **问题**：`@fission-ai/openspec` 上游把 `openspec/changes/archive/` 当成只增不减的目录；本仓运行 53 天已累积 **556 个变更目录 / 2,649 个跟踪文件（`7.03 MB` 逻辑体积 / `13 MB` 磁盘占用，占全仓 `git ls-files` 的 `55.2%`）**，且 [STATUS.md](../../openspec/changes/archive/STATUS.md)（126 KiB）与 [INDEX.md](../../openspec/changes/archive/INDEX.md)（167 KiB）随之持续膨胀。每次 `openspec:check` 还要重扫全量 `archive` 目录跑 `auditArchive`、`removedRequirementErrors` 与 `statusAuditErrors`，同时每次无 spec 变更归档都得往 `STATUS.md` 追加千字流水账。
 - **期望结果**：在不破坏四象限权威（`openspec/specs/`、`rejected/`、`triggers.md`、`policies/`）、严格兼容 `@fission-ai/openspec` CLI 目录约定、且浅克隆（`--depth=1`）完全零依赖的前提下，落地 **L0（保留 `openspec/changes/archive/` 壳 + 最新 `50` 变更热窗）+ L1（瘦身 `STATUS.md` ~9 KB + 热窗 `INDEX.md` + 单一机读 `ledger.json`）+ L2（Git 主干 `parentSha` 历史按需直达）** 三层架构与自动化 GC 工具，把工作树目录从 `556` 长期压定在 **`<= 50` 热窗（~250 文件）** 并消灭 `## Process-only archive` 无效维护税。
@@ -100,7 +100,7 @@ Owner 于 `2026-12-13` 对 `O1–O5` 终定拍板（详见 [openspec-archive.md]
 - **R-051**（严格区分 judge / show / operate）：`openspec:gc` 归 `tools/openspec/`（`operate`），`openspec:history` 归 `probes/analyze/`（`show`），`archive-status` / `openspec` / `surface` 校验归 `checks/gates/`（`judge`），同步登记 [surfaces.md](../../docs/engineering/surfaces.md)。
 - **R-053**（不引入陈旧缓存、不放松基线）：`ledger.json` 承载确定性已密封事实与只增不减 `prunedChanges` 守卫，零跳过缓存、零放松门禁。
 - **R-056**（禁止手改生成的 `INDEX.md`）：`INDEX.md` 仍只由 `pnpm openspec:index` 生成，仅范围收拢至热窗 + 生成 `## Sealed epochs` 表。
-- **T-033**：本卡与 [2026-12-13-backlog-archive-metabolism](2026-12-13-backlog-archive-metabolism.md) 分别落地 `openspec/triggers.md` `T-033` 涉及 OpenSpec 与 Backlog 的两个独立长期代谢机制。
+- **T-033**：本卡与 [2026-12-13-backlog-archive-metabolism](../_archive/issues/2026-12-13-backlog-archive-metabolism.md) 分别落地 `openspec/triggers.md` `T-033` 涉及 OpenSpec 与 Backlog 的两个独立长期代谢机制。
 
 ## Change map
 - change_count: 1

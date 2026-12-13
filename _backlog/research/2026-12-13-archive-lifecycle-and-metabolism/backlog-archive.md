@@ -5,7 +5,7 @@ intent: 独立深入研究 Backlog 归档（_backlog/_archive/）的三类异质
 
 # 专题 2：Backlog Archive（`_backlog/_archive/`）的生命周期与自动化代谢
 
-本文只讨论 **Backlog Archive**（`_backlog/_archive/`），完全独立于 OpenSpec（后者见 [openspec-archive.md](openspec-archive.md)）。在仓内用 Markdown 管理 bug、issue 和研究记录是许多仓库通用的工程模式，即使完全不用 OpenSpec 也会遇到。承接议题：[2026-12-13-frozen-archive-rescan-cost](../../issues/2026-12-13-frozen-archive-rescan-cost.md)、[2026-12-13-backlog-archive-metabolism](../../issues/2026-12-13-backlog-archive-metabolism.md) 与 [T-033](../../../openspec/triggers.md)。
+本文只讨论 **Backlog Archive**（`_backlog/_archive/`），完全独立于 OpenSpec（后者见 [openspec-archive.md](openspec-archive.md)）。在仓内用 Markdown 管理 bug、issue 和研究记录是许多仓库通用的工程模式，即使完全不用 OpenSpec 也会遇到。承接议题：[2026-12-13-frozen-archive-rescan-cost](../../issues/2026-12-13-frozen-archive-rescan-cost.md)、[2026-12-13-backlog-archive-metabolism](../../_archive/issues/2026-12-13-backlog-archive-metabolism.md) 与 [T-033](../../../openspec/triggers.md)。
 
 ## 一、问题边界、历史先例与颠覆直觉的实测发现
 

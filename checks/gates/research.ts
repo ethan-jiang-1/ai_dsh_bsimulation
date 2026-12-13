@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
+import { BACKLOG_LEDGER_REL, readBacklogLedger } from '../../tools/backlog/archive-ledger.ts'
 
 export const RESEARCH_SHELVES = ['_backlog/research', '_backlog/_archive/research'] as const
 export const TITLE_LINES = ['问题：', '消费者：', '产出的卡：'] as const
@@ -81,6 +82,8 @@ function indexedThreads(index: string): Set<string> {
  */
 export function checkResearchShape(root: string): { ok: boolean; errors: string[] } {
   const errors: string[] = []
+  const ledger = readBacklogLedger(root)
+  const prunedResearch = new Set(ledger?.prunedIds.research ?? [])
 
   for (const shelf of RESEARCH_SHELVES) {
     const dir = path.join(root, shelf)
@@ -106,6 +109,9 @@ export function checkResearchShape(root: string): { ok: boolean; errors: string[
     }
 
     for (const thread of listThreads(dir)) {
+      if (prunedResearch.has(thread)) {
+        errors.push(`${shelf}/${thread}: thread already pruned into ${BACKLOG_LEDGER_REL}`)
+      }
       if (index !== null && !index.includes(thread)) {
         errors.push(`${shelf}/README.md: index does not name thread ${thread}`)
       }

@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { errorCode, exists, git, globFiles, splitLedgerRow, walk } from './lib.ts'
+import { BACKLOG_LEDGER_REL, readBacklogLedger } from '../../tools/backlog/archive-ledger.ts'
 
 export const ROOT_FACES: Record<string, string> = { checks: 'judge', probes: 'show', tools: 'operate' }
 export const CONTRACT_FILE = 'docs/engineering/surfaces.md'
@@ -150,6 +151,9 @@ export const RETIRED_TARGETS: Record<string, string> = {
 }
 
 const FROZEN_ROOTS = ['openspec/changes/archive', '_backlog/_archive']
+const ARCHIVE_LEDGER_PATHS: Readonly<Record<string, string>> = {
+  '_backlog/_archive': BACKLOG_LEDGER_REL,
+}
 const FIRST_SCREEN_LINES = 12
 const NOT_A_FACE = '非面'
 const SEPARATOR = /^:?-{3,}:?$/
@@ -515,20 +519,62 @@ function everTracked(root: string, rel: string): boolean {
 const FILE_TOKEN = /`((?:checks|probes|tools|dev)\/[A-Za-z0-9_./-]+\.[a-z]{2,5})`/g
 const DIR_TOKEN = /`((?:checks|probes|tools|dev)\/[A-Za-z0-9_./-]*\/)`/g
 
+function readArchiveLedgerCovered(root: string, rel: string): { present: boolean; tokens: string[] } {
+  const ledgerRel = ARCHIVE_LEDGER_PATHS[rel]
+  if (ledgerRel === BACKLOG_LEDGER_REL) {
+    const ledger = readBacklogLedger(root)
+    return ledger ? { present: true, tokens: ledger.coveredRedirects } : { present: false, tokens: [] }
+  }
+  return { present: false, tokens: [] }
+}
+
+/**
+ * Extract unique backticked retired face paths in `text` that match `redirectOlds`.
+ */
+export function extractRedirectHits(text: string, redirectOlds: readonly string[]): string[] {
+  const hits = new Set<string>()
+  for (const re of [FILE_TOKEN, DIR_TOKEN]) {
+    for (const match of text.matchAll(re)) {
+      const tok = match[1]
+      if (tok && redirectOlds.some(old => tok === old || tok.startsWith(`${old}/`))) {
+        hits.add(tok)
+      }
+    }
+  }
+  return [...hits].sort()
+}
+
+/**
+ * Read retired path prefixes declared in `docs/reference/surface-redirects.md`.
+ */
+export function readRedirectOlds(root: string): string[] {
+  const redirects = readText(root, REDIRECT_FILE)
+  if (redirects.error !== undefined || redirects.text === undefined) return []
+  const rows = sectionRows(redirects.text, 'Redirects')
+  return (rows ?? []).map(cells => pathCell(cells[0])).filter(Boolean)
+}
+
 function frozenTokens(root: string): { errors: string[]; tokens: Map<string, string> } {
   const errors: string[] = []
   const files: string[] = []
+  const tokens = new Map<string, string>()
   for (const rel of FROZEN_ROOTS) {
     const found: string[] = []
     walk(path.join(root, rel), found)
     const markdown = found.filter(file => file.endsWith('.md'))
-    if (markdown.length === 0) {
+    const ledgerInfo = readArchiveLedgerCovered(root, rel)
+    if (markdown.length === 0 && !ledgerInfo.present) {
       errors.push(`${rel}: no frozen Markdown found; the redirect ledger cannot be checked against nothing`)
       continue
     }
     files.push(...markdown)
+    const ledgerRel = ARCHIVE_LEDGER_PATHS[rel]
+    if (ledgerInfo.present && ledgerRel) {
+      for (const tok of ledgerInfo.tokens) {
+        if (tok && !tokens.has(tok)) tokens.set(tok, ledgerRel)
+      }
+    }
   }
-  const tokens = new Map<string, string>()
   for (const file of files) {
     let text: string
     try {

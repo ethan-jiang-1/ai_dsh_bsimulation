@@ -34,6 +34,8 @@
     "probe:trajectory": "tsx probes/analyze/trajectory.ts",
     "backlog:new": "tsx tools/backlog/new.ts",
     "backlog:move": "tsx tools/backlog/move.ts",
+    "backlog:gc": "tsx tools/backlog/gc.ts",
+    "backlog:history": "tsx probes/analyze/backlog-history.ts",
     "pretest": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test": "tsx checks/test/run.ts --all",
     "test:entry": "tsx checks/test/run.ts --lane entry --allow-empty",

@@ -17,6 +17,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { localDate, repoRoot } from '../../checks/gates/lib.ts'
+import { readBacklogLedger } from './archive-ledger.ts'
 import { errorMessageOf } from '../lib/errors.ts'
 
 const KINDS = ['issue', 'bug', 'research']
@@ -69,13 +70,13 @@ function pad3(value: string | number): string {
   return String(value).padStart(3, '0')
 }
 
-/** Next bug id: max(scan active + archive, README counter) + 1. */
-function nextBugId(root: string): number {
-  let max = 0
+/** Return next monotonic bug id: max(scan active + hot archive, README counter, ledger floor) + 1. */
+export function nextBugId(root: string): number {
+  let max = readBacklogLedger(root)?.watermark.nextBugIdFloor ?? 0
   for (const dir of [path.join(root, '_backlog/bugs'), path.join(root, '_backlog/_archive/bugs')]) {
     if (!fs.existsSync(dir)) continue
     for (const name of fs.readdirSync(dir)) {
-      const match = /^BUG-(\d{3})-.*\.md$/.exec(name)
+      const match = /^BUG-(\d+)-.*\.md$/.exec(name)
       if (match) max = Math.max(max, Number(match[1] ?? 0))
     }
   }
@@ -182,8 +183,11 @@ function main(): void {
   process.stdout.write(`next: write materials, then pnpm backlog:move ${stem} --status 已定性\n`)
 }
 
-try {
-  main()
-} catch (error) {
-  fail(errorMessageOf(error))
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isMain) {
+  try {
+    main()
+  } catch (error) {
+    fail(errorMessageOf(error))
+  }
 }

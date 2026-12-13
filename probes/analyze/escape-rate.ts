@@ -17,6 +17,12 @@ import { assignLane } from '../../checks/test/lanes.ts'
 import {
   parseHeader, permanentRegression, permanentRegressionFiles, section, type PermanentRegression,
 } from '../../tools/backlog/card.ts'
+import {
+  emptyEscapeBucket,
+  mergeEscapeBuckets,
+  readBacklogEscapeStats,
+  type EscapeBucketCounts,
+} from '../../tools/backlog/archive-ledger.ts'
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
 
 const DEFAULT_DAYS = 30
@@ -24,20 +30,21 @@ const SEVERITY_ORDER = ['P0', 'P1', 'P2', 'P3', 'unknown']
 const FAMILY_LEDGER_REL = 'probes/analyze/defect-families.json'
 
 /** One family's hand-maintained ledger row. */
-interface FamilyDef {
+export interface FamilyDef {
   label?: string
   owner?: string
   asset?: string
   status?: string
 }
 
-interface FamilyLedger {
+/** Loaded static defect-family ledger (`probes/analyze/defect-families.json`). */
+export interface FamilyLedger {
   families: Record<string, FamilyDef>
   bugs: Record<string, string>
 }
 
 /** One bug card, reduced to the fields the escape analysis needs. */
-interface BugRecord {
+export interface BugRecord {
   id: string
   archived: boolean
   status: string
@@ -77,7 +84,8 @@ interface EscapeCliOptions {
   now: string
 }
 
-function loadFamilyLedger(root: string): FamilyLedger {
+/** Load static defect-family mapping from `probes/analyze/defect-families.json`. */
+export function loadFamilyLedger(root: string): FamilyLedger {
   const file = path.join(root, FAMILY_LEDGER_REL)
   if (!fs.existsSync(file)) return { families: {}, bugs: {} }
   const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { families?: unknown; bugs?: unknown }
@@ -179,7 +187,8 @@ function hasNonEmptySection(text: string, name: string): boolean {
   })
 }
 
-function parseBugRecord(filePath: string, archived: boolean, ledger: FamilyLedger = { families: {}, bugs: {} }): BugRecord {
+/** Parse one active or archived bug card into its escape attribution record. */
+export function parseBugRecord(filePath: string, archived: boolean, ledger: FamilyLedger = { families: {}, bugs: {} }): BugRecord {
   const text = fs.readFileSync(filePath, 'utf8')
   const parsed = parseFrontmatter(text)
   const legacy = parsed ? null : parseHeader(text)
@@ -214,35 +223,64 @@ function parseBugRecord(filePath: string, archived: boolean, ledger: FamilyLedge
   }
 }
 
-function summarizeFamilies(
-  records: BugRecord[],
-  familyDefs: Record<string, FamilyDef> = {},
-): { mapped: number; unmapped: number; byFamily: FamilySummary[] } {
-  const buckets = new Map<string, FamilySummary>()
-  let mapped = 0
-  let unmapped = 0
-  for (const r of records) {
-    if (r.family === 'unmapped') {
-      unmapped += 1
-      continue
-    }
-    mapped += 1
-    const def = familyDefs[r.family] ?? {}
-    const entry = buckets.get(r.family) ?? {
-      family: r.family,
-      label: def.label ?? r.family,
-      count: 0,
-      openCount: 0,
-      owner: def.owner ?? '-',
-      asset: def.asset ?? (r.regressionFile || '-'),
-      status: def.status ?? 'live',
-    }
-    entry.count += 1
-    if (r.status !== '已修' && r.status !== '不修') entry.openCount += 1
-    buckets.set(r.family, entry)
+interface EscapeWindowSummary {
+  total: number
+  archived: number
+  live: number
+  p0p1: number
+  p0p1SharePct: number
+  bySeverity: Record<string, number>
+  byStatus: Record<string, number>
+  attribution: {
+    withShouldRed: number
+    shouldRedPct: number
+    withPermanentRegression: number
+    permanentRegressionPct: number
+    withMutantOrProveRed: number
+    mutantOrProveRedPct: number
   }
-  const byFamily = [...buckets.values()].sort((a, b) => b.count - a.count || a.family.localeCompare(b.family))
-  return { mapped, unmapped, byFamily }
+  lanes: Record<'spec' | 'e2e' | 'checks' | 'entry' | 'wholeClient' | 'mutant' | 'direct' | 'other' | 'untagged', number> & Record<string, number>
+  barriers: Record<string, number>
+  families: { mapped: number; unmapped: number; byFamily: FamilySummary[] }
+  topPrefixes: Array<{ prefix: string; count: number; sharePct: number }>
+  unattributedHigh: Array<{ id: string; severity: string; hasShouldRed: boolean; hasPermanentRegression: boolean }>
+}
+
+/** Add one parsed bug record into an incremental escape aggregation bucket. */
+export function addBugRecordToBucket(bucket: EscapeBucketCounts, r: BugRecord): void {
+  bucket.total += 1
+  if (r.archived) bucket.archived += 1
+  if (r.severity === 'P0' || r.severity === 'P1') bucket.p0p1 += 1
+  bucket.bySeverity[r.severity] = (bucket.bySeverity[r.severity] ?? 0) + 1
+  bucket.byStatus[r.status] = (bucket.byStatus[r.status] ?? 0) + 1
+  if (r.hasShouldRed) bucket.withShouldRed += 1
+  if (r.hasPermanentRegression) bucket.withPermanentRegression += 1
+  if (r.mentionsMutant) bucket.withMutantOrProveRed += 1
+  bucket.byLane[r.lane] = (bucket.byLane[r.lane] ?? 0) + 1
+  bucket.byBarrier[r.barrier] = (bucket.byBarrier[r.barrier] ?? 0) + 1
+  if (r.regressionPrefix) {
+    bucket.byPrefix[r.regressionPrefix] = (bucket.byPrefix[r.regressionPrefix] ?? 0) + 1
+  }
+  if (r.family === 'unmapped') {
+    bucket.familyUnmapped += 1
+  } else {
+    bucket.familyMapped += 1
+    const existing = bucket.byFamily[r.family] ?? { count: 0, openCount: 0 }
+    existing.count += 1
+    if (r.status !== '已修' && r.status !== '不修') existing.openCount += 1
+    if (r.regressionFile && (!existing.firstAsset || r.regressionFile < existing.firstAsset)) {
+      existing.firstAsset = r.regressionFile
+    }
+    bucket.byFamily[r.family] = existing
+  }
+  if ((r.severity === 'P0' || r.severity === 'P1') && r.status === '已修' && (!r.hasShouldRed || !r.hasPermanentRegression)) {
+    bucket.unattributedHigh.push({
+      id: r.id,
+      severity: r.severity,
+      hasShouldRed: r.hasShouldRed,
+      hasPermanentRegression: r.hasPermanentRegression,
+    })
+  }
 }
 
 function pct(part: number, total: number): number {
@@ -250,116 +288,119 @@ function pct(part: number, total: number): number {
   return Number(((part / total) * 100).toFixed(1))
 }
 
-function summarizeRecords(records: BugRecord[], familyDefs: Record<string, FamilyDef> = {}) {
-  const total = records.length
-  const archived = records.filter(r => r.archived).length
+function summarizeBucket(bucket: EscapeBucketCounts, familyDefs: Record<string, FamilyDef> = {}): EscapeWindowSummary {
+  const total = bucket.total
+  const archived = bucket.archived
   const live = total - archived
-  const bySeverity: Record<string, number> = Object.fromEntries(SEVERITY_ORDER.map(k => [k, 0]))
-  const byStatus: Record<string, number> = {}
-  interface LaneCounts extends Record<string, number> {
-    spec: number
-    e2e: number
-    checks: number
-    entry: number
-    wholeClient: number
-    mutant: number
-    direct: number
-    other: number
-    untagged: number
+  const bySeverity: Record<string, number> = {
+    ...Object.fromEntries(SEVERITY_ORDER.map(k => [k, 0])),
+    ...bucket.bySeverity,
   }
-  const byLane: LaneCounts = { spec: 0, e2e: 0, checks: 0, entry: 0, wholeClient: 0, mutant: 0, direct: 0, other: 0, untagged: 0 }
-  const byBarrier: Record<string, number> = {}
-  const prefixCounts: Record<string, number> = {}
-
-  let withShouldRed = 0
-  let withPermanentRegression = 0
-  let withMutantMention = 0
-
-  for (const r of records) {
-    bySeverity[r.severity] = (bySeverity[r.severity] ?? 0) + 1
-    byStatus[r.status] = (byStatus[r.status] ?? 0) + 1
-    byLane[r.lane] = (byLane[r.lane] ?? 0) + 1
-    byBarrier[r.barrier] = (byBarrier[r.barrier] ?? 0) + 1
-    if (r.hasShouldRed) withShouldRed += 1
-    if (r.hasPermanentRegression) withPermanentRegression += 1
-    if (r.mentionsMutant) withMutantMention += 1
-    if (r.regressionPrefix) {
-      prefixCounts[r.regressionPrefix] = (prefixCounts[r.regressionPrefix] ?? 0) + 1
-    }
+  const byLane: Record<'spec' | 'e2e' | 'checks' | 'entry' | 'wholeClient' | 'mutant' | 'direct' | 'other' | 'untagged', number> & Record<string, number> = {
+    spec: 0, e2e: 0, checks: 0, entry: 0, wholeClient: 0, mutant: 0, direct: 0, other: 0, untagged: 0,
+    ...bucket.byLane,
   }
-
-  const p0p1 = (bySeverity.P0 ?? 0) + (bySeverity.P1 ?? 0)
-  const topPrefixes = Object.entries(prefixCounts)
+  const byFamily: FamilySummary[] = Object.entries(bucket.byFamily)
+    .map(([family, entry]) => {
+      const def = familyDefs[family] ?? {}
+      return {
+        family,
+        label: def.label ?? family,
+        count: entry.count,
+        openCount: entry.openCount,
+        owner: def.owner ?? '-',
+        asset: def.asset ?? (entry.firstAsset || '-'),
+        status: def.status ?? 'live',
+      }
+    })
+    .sort((a, b) => b.count - a.count || a.family.localeCompare(b.family))
+  const topPrefixes = Object.entries(bucket.byPrefix)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 10)
     .map(([prefix, count]) => ({ prefix, count, sharePct: pct(count, total) }))
-
-  const unattributedHigh = records
-    .filter(r => (r.severity === 'P0' || r.severity === 'P1') && r.status === '已修' && (!r.hasShouldRed || !r.hasPermanentRegression))
-    .map(r => ({ id: r.id, severity: r.severity, hasShouldRed: r.hasShouldRed, hasPermanentRegression: r.hasPermanentRegression }))
 
   return {
     total,
     archived,
     live,
-    p0p1,
-    p0p1SharePct: pct(p0p1, total),
+    p0p1: bucket.p0p1,
+    p0p1SharePct: pct(bucket.p0p1, total),
     bySeverity,
-    byStatus,
+    byStatus: { ...bucket.byStatus },
     attribution: {
-      withShouldRed,
-      shouldRedPct: pct(withShouldRed, total),
-      withPermanentRegression,
-      permanentRegressionPct: pct(withPermanentRegression, total),
-      withMutantOrProveRed: withMutantMention,
-      mutantOrProveRedPct: pct(withMutantMention, total),
+      withShouldRed: bucket.withShouldRed,
+      shouldRedPct: pct(bucket.withShouldRed, total),
+      withPermanentRegression: bucket.withPermanentRegression,
+      permanentRegressionPct: pct(bucket.withPermanentRegression, total),
+      withMutantOrProveRed: bucket.withMutantOrProveRed,
+      mutantOrProveRedPct: pct(bucket.withMutantOrProveRed, total),
     },
     lanes: byLane,
-    barriers: byBarrier,
-    families: summarizeFamilies(records, familyDefs),
+    barriers: { ...bucket.byBarrier },
+    families: {
+      mapped: bucket.familyMapped,
+      unmapped: bucket.familyUnmapped,
+      byFamily,
+    },
     topPrefixes,
-    unattributedHigh,
+    unattributedHigh: [...bucket.unattributedHigh].sort((a, b) => a.id.localeCompare(b.id)),
   }
 }
 
 /**
- * Scan `_backlog/_archive/bugs/` and `_backlog/bugs/` read-only and compute
- * severity, escaped-barrier, defect-family, and regression-lane distributions.
+ * Scan `_backlog/_archive/bugs/`, `_backlog/bugs/`, and `_backlog/_archive/escape-stats.json`
+ * read-only and compute severity, escaped-barrier, defect-family, and regression-lane distributions.
  */
 export function analyzeBugEscapes(
   root: string = repoRoot(),
   { days = DEFAULT_DAYS, now = localDate() }: { days?: number; now?: string } = {},
 ) {
   const ledger = loadFamilyLedger(root)
-  const records: BugRecord[] = []
+  const coldEscape = readBacklogEscapeStats(root)
+  let allBucket = coldEscape ? mergeEscapeBuckets(emptyEscapeBucket(), coldEscape.historicalRollup) : emptyEscapeBucket()
+  let recentBucket = emptyEscapeBucket()
+
+  if (coldEscape) {
+    for (const date of Object.keys(coldEscape.recentDailyBuckets).sort()) {
+      const dayBucket = coldEscape.recentDailyBuckets[date]
+      if (!dayBucket) continue
+      allBucket = mergeEscapeBuckets(allBucket, dayBucket)
+      const diff = dayDiff(date, now)
+      if (diff !== null && diff >= 0 && diff <= days) {
+        recentBucket = mergeEscapeBuckets(recentBucket, dayBucket)
+      }
+    }
+  }
+
   const pools: Array<readonly [string, boolean]> = [['_backlog/_archive/bugs', true], ['_backlog/bugs', false]]
   for (const [rel, archived] of pools) {
     const dir = path.join(root, rel)
     if (!fs.existsSync(dir)) continue
     for (const name of fs.readdirSync(dir).sort()) {
       if (!name.endsWith('.md') || name === 'README.md') continue
-      records.push(parseBugRecord(path.join(dir, name), archived, ledger))
+      const record = parseBugRecord(path.join(dir, name), archived, ledger)
+      addBugRecordToBucket(allBucket, record)
+      if (record.opened) {
+        const diff = dayDiff(record.opened, now)
+        if (diff !== null && diff >= 0 && diff <= days) {
+          addBugRecordToBucket(recentBucket, record)
+        }
+      }
     }
   }
-
-  const recentRecords = records.filter((r) => {
-    if (!r.opened) return false
-    const diff = dayDiff(r.opened, now)
-    return diff !== null && diff >= 0 && diff <= days
-  })
 
   return {
     schema: 'bizsim-escape-rate/1',
     now,
     windowDays: days,
-    all: summarizeRecords(records, ledger.families),
-    recent: summarizeRecords(recentRecords, ledger.families),
+    all: summarizeBucket(allBucket, ledger.families),
+    recent: summarizeBucket(recentBucket, ledger.families),
   }
 }
 
 function formatWindow(
   label: string,
-  summary: ReturnType<typeof summarizeRecords>,
+  summary: EscapeWindowSummary,
   { showFamilies = false }: { showFamilies?: boolean } = {},
 ): string[] {
   const lines = [

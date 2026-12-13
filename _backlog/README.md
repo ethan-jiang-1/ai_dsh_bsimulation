@@ -60,8 +60,16 @@ commands live in [AGENTS.md](AGENTS.md). Do not copy them here.
 
 ## Archive
 
-`_archive/{issues,bugs,research}/` holds closed issues, fixed/failed bugs, and
-retired research. Archived content is history, not current authority.
+`_archive/{issues,bugs,research}/` holds a bounded hot window (`<= 60` bugs,
+`<= 30` issues, `<= 30d` archived research); rules live in
+[_archive/AGENTS.md](_archive/AGENTS.md). `_archive/ledger.json` seals
+`nextBugIdFloor`, `coveredRedirects`, and `epochs[]` (`prunedIds` derived),
+while `_archive/escape-stats.json` holds separated `escape-rate` buckets.
+Archived content is history, not current authority.
+
+- Compact expired archive cards with `pnpm backlog:gc [--dry-run | --apply] [--include-research]`;
+  live links, active backlog cards, active OpenSpec changes, and local gitignored artifacts are pinned automatically.
+- Restore pruned history on demand via `pnpm backlog:history <id> [--pool bugs|issues|research] [--file <rel>] [--list]`.
 
 - Issue `已结`, bug `已修`/`不修`: archived by `backlog:move` or the OpenSpec
   closeout; the change and the card archive in the same closeout.

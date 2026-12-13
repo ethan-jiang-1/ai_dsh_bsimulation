@@ -29,7 +29,8 @@ resolves the npm binary from `PATH` automatically (or accepts `--dsh-bin /path/t
 - [analyze/](analyze/README.md) — read-only reports over repository
   and run artifacts, not a live session: the run-bundle audit (`runs.ts`), the
   multi-role trajectory diagnosis (`trajectory.ts`, over `--run` or a DSH `/export`
-  `--zip`), the backlog intake (`backlog.ts`), the archived-change audit
+  `--zip`), the backlog intake (`backlog.ts`), the cold backlog lookup
+  (`backlog-history.ts`, `pnpm backlog:history`), the archived-change audit
   (`archive.ts`), the rejected-route guardrail query (`rejected.ts`), the
   historical escape-rate analyzer (`escape-rate.ts`), the live dev incident snapshot (`dev-incident.ts`), and the model surface /
   KV-cache analyzer (`surface-audit.ts`). They back `pnpm backlog:status`,

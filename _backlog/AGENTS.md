@@ -50,15 +50,15 @@ pnpm backlog:status
 pnpm openspec:rejected --domain <d> [--seam <s>] [--cap <domain/cap>]
 pnpm openspec:new <change> --issue <id> [--domain <d>]
 pnpm openspec:archive <change> --issue <id> --close --review ...
+pnpm backlog:gc [--apply] [--include-research]
+pnpm backlog:history <id> [--pool bugs|issues|research] [--list]
 ```
 
 ## Archive and pointers
 
-Archived cards keep their card pointers resolving in Markdown and inline form:
-`docs-links` rejects a broken `../issues|bugs|research|_archive/...` link whose
-pre-move location resolves, and follows an inline `_backlog/...` card pointer in an archived issue/bug
-card to its `_backlog/_archive/...` target; an ellipsis placeholder is not a
-pointer, and research materials and historical source/test paths stay exempt.
+See [_archive/AGENTS.md](_archive/AGENTS.md): `_archive/ledger.json` seals `epochs[]`, `nextBugIdFloor`, and
+redirects (deriving `prunedIds` without duplication), `_archive/escape-stats.json` stores `escape-rate` buckets,
+and `pnpm backlog:history <id>` reads L2 git history. `docs-links` checks pointers across disk and `ledger.json`.
 
 Issue/bug: `openspec:archive ... --close --review ...` archives change and card together;
 0-change closes via `backlog:move --status 已结 --review`. Research: `git mv` thread + archive index + `> 归档：`.

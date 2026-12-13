@@ -28,6 +28,12 @@ import {
   STATES,
   tokens,
 } from '../../tools/backlog/card.ts'
+import {
+  BACKLOG_CAPACITY_WARN_BUGS,
+  BACKLOG_CAPACITY_WARN_FILES,
+  backlogArchiveCapacityStats,
+  backlogArchiveLedgerErrors,
+} from '../../tools/backlog/archive-ledger.ts'
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
 import { checkResearchShape } from './research.ts'
 
@@ -1938,6 +1944,14 @@ function finishOpenSpec(
   }
 
   for (const error of checkResearchShape(root).errors) errors.push(error)
+  for (const error of backlogArchiveLedgerErrors(root)) errors.push(error)
+
+  const backlogCap = backlogArchiveCapacityStats(root)
+  if (backlogCap.totalFiles > BACKLOG_CAPACITY_WARN_FILES || backlogCap.bugs > BACKLOG_CAPACITY_WARN_BUGS) {
+    warnings.push(
+      `_backlog/_archive has ${backlogCap.totalFiles} files (${backlogCap.bugs} bugs); run \`pnpm backlog:gc --pool all --apply\``,
+    )
+  }
 
   for (const result of auditArchive(root) as Array<{ name: string; version?: string; errors: string[] }>) {
     for (const error of result.errors) {

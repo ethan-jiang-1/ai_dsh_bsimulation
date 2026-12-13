@@ -164,6 +164,6 @@ Details: openspec validate archive.off --type change
 经独立研究 [archive-lifecycle-and-metabolism](../research/2026-12-13-archive-lifecycle-and-metabolism/README.md) 调研：本卡的**战术层落地**（消除串行 CLI 税、`0ba9aada`）已验证交付；而“归档越多、工作树与门禁负担越重”的**长期战略治理问题**拆分为两张边界完全独立的议题卡各自推进（因 OpenSpec Archive 受上游 CLI 与四象限约束，而 Backlog Archive 属通用仓内过程池，二者无绑定关系）：
 
 1. **OpenSpec Archive 线**：[2026-12-13-openspec-archive-metabolism](2026-12-13-openspec-archive-metabolism.md)（见专题 [openspec-archive.md](../research/2026-12-13-archive-lifecycle-and-metabolism/openspec-archive.md)）
-2. **Backlog Archive 线**：[2026-12-13-backlog-archive-metabolism](2026-12-13-backlog-archive-metabolism.md)（见专题 [backlog-archive.md](../research/2026-12-13-archive-lifecycle-and-metabolism/backlog-archive.md)）
+2. **Backlog Archive 线**：[2026-12-13-backlog-archive-metabolism](../_archive/issues/2026-12-13-backlog-archive-metabolism.md)（见专题 [backlog-archive.md](../research/2026-12-13-archive-lifecycle-and-metabolism/backlog-archive.md)）
 
 原卡自身（战术并行化成果）待用户确认后可单独按实测结果收口。

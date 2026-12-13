@@ -7,7 +7,8 @@ procedure is [bug-fix](../../openspec/methods/bug-fix.md).
 ## File name and ID
 
 One file per bug: `BUG-<NNN>-<slug>.md`. The ID is the identity; `opened` is the
-date. IDs are monotonic across the active pool and `_backlog/_archive/bugs`, and
+date. IDs are monotonic across the active pool, `_backlog/_archive/bugs`, and
+`_backlog/_archive/ledger.json` (`watermark.nextBugIdFloor`), and
 `pnpm backlog:new bug --slug <slug>` allocates the next one and updates the
 counter below. Issues and research threads keep `YYYY-MM-DD-<slug>`.
 

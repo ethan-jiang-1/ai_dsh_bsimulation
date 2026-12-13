@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
@@ -259,4 +261,113 @@ test('escape-rate --families aggregates frontmatter family, static ledger mappin
   const status = runEscapeCli(['--families', '--now', '2026-12-03'], { stdout: { write: (c) => { stdout += c } }, stderr: { write() {} } })
   assert.equal(status, 0)
   assert.match(stdout, /- defect families:/)
+})
+
+test('analyzeBugEscapes merges _backlog/_archive/escape-stats.json recentDailyBuckets and historicalRollup with zero drift', () => {
+  const root = tempRoot()
+  write(root, 'probes/analyze/defect-families.json', JSON.stringify({
+    schema: 1,
+    families: {
+      'fam-a': { label: 'Fam A', owner: 'owner-a', asset: 'tests/contracts/a.spec.ts', status: 'covered' },
+    },
+    bugs: { 'BUG-001': 'fam-a' },
+  }))
+  write(root, '_backlog/_archive/bugs/BUG-001-old.md', [
+    '---',
+    'status: 已修',
+    'opened: 2026-08-01',
+    'severity: P0',
+    'fix: fix-1',
+    '---',
+    '# BUG-001: old',
+    '## 本该红的检查',
+    'gate check missing',
+    '## 修好判据',
+    '- 永久回归: tests/lib/gates/a.spec.ts :: catches a',
+  ].join('\n'))
+  write(root, '_backlog/_archive/bugs/BUG-002-recent.md', [
+    '---',
+    'status: 已修',
+    'opened: 2026-12-01',
+    'severity: P1',
+    'fix: fix-2',
+    '---',
+    '# BUG-002: recent pruned',
+    '## 本该红的检查',
+    'client ui missing',
+    '## 修好判据',
+    '- 永久回归: tests/contracts/dsh-whole-client.vitest.ts :: renders',
+    '## 红绿证据',
+    '- 变异: `pnpm backlog:prove-red BUG-002`',
+  ].join('\n'))
+  write(root, '_backlog/_archive/bugs/BUG-003-hot.md', [
+    '---',
+    'status: 已修',
+    'opened: 2026-12-10',
+    'severity: P2',
+    'fix: fix-3',
+    '---',
+    '# BUG-003: hot kept',
+    '## 本该红的检查',
+    'cli arg missed',
+    '## 修好判据',
+    '- 永久回归: tests/cli/b.e2e.ts :: exits 2',
+  ].join('\n'))
+  write(root, '_backlog/bugs/BUG-004-live.md', [
+    '---',
+    'status: 调查中',
+    'opened: 2026-12-12',
+    'severity: P1',
+    'fix: none',
+    '---',
+    '# BUG-004: live',
+  ].join('\n'))
+
+  const baseline = analyzeBugEscapes(root, { days: 30, now: '2026-12-13' })
+
+  // Simulate post-GC tree where BUG-001 (>90d) is in historicalRollup and BUG-002 (<=30d) is in recentDailyBuckets.
+  fs.rmSync(path.join(root, '_backlog/_archive/bugs/BUG-001-old.md'))
+  fs.rmSync(path.join(root, '_backlog/_archive/bugs/BUG-002-recent.md'))
+  write(root, '_backlog/_archive/escape-stats.json', JSON.stringify({
+    schema: 1,
+    historicalRollup: {
+      total: 1,
+      archived: 1,
+      p0p1: 1,
+      bySeverity: { P0: 1, P1: 0, P2: 0, P3: 0, unknown: 0 },
+      byStatus: { '已修': 1 },
+      withShouldRed: 1,
+      withPermanentRegression: 1,
+      withMutantOrProveRed: 0,
+      byLane: { spec: 1, e2e: 0, checks: 0, entry: 0, wholeClient: 0, mutant: 0, direct: 0, other: 0, untagged: 0 },
+      byBarrier: { 'gates-and-contracts': 1 },
+      byPrefix: { 'tests/lib/gates': 1 },
+      familyMapped: 1,
+      familyUnmapped: 0,
+      byFamily: { 'fam-a': { count: 1, openCount: 0, firstAsset: 'tests/lib/gates/a.spec.ts' } },
+      unattributedHigh: [],
+    },
+    recentDailyBuckets: {
+      '2026-12-01': {
+        total: 1,
+        archived: 1,
+        p0p1: 1,
+        bySeverity: { P0: 0, P1: 1, P2: 0, P3: 0, unknown: 0 },
+        byStatus: { '已修': 1 },
+        withShouldRed: 1,
+        withPermanentRegression: 1,
+        withMutantOrProveRed: 1,
+        byLane: { spec: 0, e2e: 0, checks: 0, entry: 0, wholeClient: 1, mutant: 0, direct: 0, other: 0, untagged: 0 },
+        byBarrier: { 'client-and-host-ui': 1 },
+        byPrefix: { 'tests/contracts': 1 },
+        familyMapped: 0,
+        familyUnmapped: 1,
+        byFamily: {},
+        unattributedHigh: [],
+      },
+    },
+  }, null, 2))
+
+  const afterGc = analyzeBugEscapes(root, { days: 30, now: '2026-12-13' })
+  assert.deepEqual(afterGc, baseline)
 })
