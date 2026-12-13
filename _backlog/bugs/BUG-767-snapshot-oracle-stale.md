@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-14
 severity: P1
-fix: none
+fix: scenario-oracle-freshness
 family: none
 ---
 
@@ -54,6 +54,33 @@ gate-space：scaffold 变化 → 提交的 scenario oracle 重投影之间没有
 - 永久回归: `tests/evidence/snapshot-scenarios.e2e.ts` :: `lead-bsim-init: replays keylessly and satisfies its manifest`
 - 边界: 其他场景 oracle 不变；scaffold 的独立编辑仍允许。
 
+## 红绿证据
+
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/evidence/snapshot-scenarios.e2e.ts` -> `2 failed | 2 passed`，`lead-bsim-init: replays keylessly and satisfies its manifest`（及其 `the workspace comparison is byte-sensitive`）都红在 `the control starts green`，报出 `runs/case-auth-test/reference/OPERATIONS.md` 的 research 段落 diff；该红在 HEAD 上先于本次修复存在，不是为本修复新写
+- 后绿: 同一命令 -> `4 passed`；`pnpm test:evidence` -> 7 files / 23 tests passed
+- 变异: `pnpm backlog:prove-red BUG-767-snapshot-oracle-stale`（反向补丁见下：把 oracle 那一份退回过期段落）；另把 `tools/dev/pre-push.ts` 的 `SCAFFOLD_PATH` 分支 stash 掉后，`tests/checks/dev/pre-push.test.ts :: a scaffold template move replays the recorded-session oracles` 由 14 passed 变为 `1 failed`（`the scaffold lane must replay the oracles it just invalidated`），恢复后 14 passed
+
+```diff
+diff --git b/snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS.md a/snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS.md
+index 90bdcb81..50d3c0a6 100644
+--- b/snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS.md
++++ a/snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS.md
+@@ -11,10 +11,9 @@ assumptions, branches, or backlog.
+ 
+ - H0: fill `frame/GOAL.md`, write the exact question in `RUN.md`, record
+   `frame_run confirm`; then advance to `framed`. If a decision-critical fact
+-  needs public research, prepare the plan file outside the case and write it
+-  with `bsim research plan <run> --file <file>` (at H0 or once `B-*` ids exist
+-  in `basis`, before `basis_authorize`), then record `research approve` after
+-  human approval. Do not fetch before approval.
++  needs public research, draft `research/plan.json` (at H0 or once `B-*` ids
++  exist in `basis`, before `basis_authorize`) and record `research approve`
++  after human approval. Do not fetch before approval.
+ - Basis: record `basis_authorize approve --digest <bsim digest>`; then advance to
+   `simulated`.
+ - H1: record `review_route finalize|candidates|stop`; `stop` stays reviewed.
+```
+
 ## 修复关联
 
-`snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS.md`、`packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`、`tools/evidence/project-session.ts`、`tests/evidence/snapshot-scenarios.e2e.ts`。
+`snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS.md`（由 `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md` 重投影）、`tools/dev/pre-push.ts`（`SCAFFOLD_PATH`/`PACK_SCAFFOLD_COMMANDS`）、`package.json`（`test:evidence`）、`tests/checks/dev/pre-push.test.ts`、`tests/evidence/snapshot-scenarios.e2e.ts`。

@@ -79,6 +79,7 @@
     "test:client:whole": "tsx checks/test/run-whole-client.ts",
     "test:spec": "tsx checks/test/run.ts --lane spec",
     "test:e2e": "tsx checks/test/run.ts --lane e2e",
+    "test:evidence": "vitest run --config vitest.config.ts --project node tests/evidence",
     "backlog:prove-red": "tsx tools/backlog/prove-red.ts",
     "test:mutants": "tsx checks/mutants/run.ts",
     "lint": "tsx checks/verify/run-oxlint.ts packages/bizsim-pack/src packages/bizsim-pack/scripts checks tools probes snapshots tests",

@@ -160,3 +160,20 @@ test('a pack change stays under the fast local push lane unless fullMatrix is re
   assert.equal(fullMatrix.profile, 'full')
   assert.deepEqual(names(fullMatrix), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
 })
+
+test('a scaffold template move replays the recorded-session oracles', () => {
+  // `bsim init` copies `scaffold/templates/**` into each case, and a recorded
+  // session scenario commits that harvested tree as its `workspace.expected/`
+  // oracle — a byte-for-byte copy. Editing a template therefore invalidates an
+  // oracle the edit does not name, and `verify` + `test:spec` never observe it,
+  // so the pack lane adds the evidence lane that replays those oracles.
+  const plan = selectPrePushPlan(['packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md'])
+  assert.equal(plan.profile, 'pack')
+  assert.ok(names(plan).includes('test:evidence'), 'the scaffold lane must replay the oracles it just invalidated')
+})
+
+test('an ordinary pack source change still skips the evidence lane', () => {
+  const plan = selectPrePushPlan(['packages/bizsim-pack/src/lib/gates/pev.ts'])
+  assert.equal(plan.profile, 'pack')
+  assert.ok(!names(plan).includes('test:evidence'))
+})

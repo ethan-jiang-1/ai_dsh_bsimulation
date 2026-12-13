@@ -32,6 +32,19 @@ const PACK_COMMANDS: readonly (readonly string[])[] = [
   ['test:client:whole'],
 ]
 
+/**
+ * The scaffold shell is copied into every case and, for the recorded-session
+ * scenarios, into the committed `workspace.expected/` oracles byte for byte.
+ * A template edit therefore invalidates an oracle it does not name, so the pack
+ * lane adds the evidence lane that replays those oracles.
+ */
+const PACK_SCAFFOLD_COMMANDS: readonly (readonly string[])[] = [
+  ['verify', '--strict-warnings'],
+  ['test:spec'],
+  ['test:evidence'],
+  ['test:client:whole'],
+]
+
 const FULL_LOCAL_COMMANDS: readonly (readonly string[])[] = [
   ['verify', '--strict-warnings'],
   ['test:spec'],
@@ -113,6 +126,7 @@ const RELEASE_PATHS = [
 ]
 
 const PACK_PATH = /^packages\/bizsim-pack\//
+const SCAFFOLD_PATH = /^packages\/bizsim-pack\/scaffold\//
 const TEST_PATH = /^(?:tests\/(?!checks\/)|snapshots\/)/
 const CHECK_PATH = /^(?:checks\/|tools\/(?!build\/|release\/)|probes\/|tests\/checks\/|_backlog\/|openspec\/)/
 const DOC_PATH = /^(?:docs\/|AGENTS\.md$|README\.md$|CHARTER\.md$|CONTEXT-MAP\.md$|_backlog\/|openspec\/|.*\.md$)/
@@ -156,6 +170,14 @@ export function selectPrePushPlan(
     return fullPlan(['build, vendor, lock, coverage-input, or non-script package.json input moved'], page)
   }
   if (has(PACK_PATH)) {
+    if (has(SCAFFOLD_PATH)) {
+      return fullPlan(
+        ['scaffold shell moved; recorded-session oracles are byte copies of it, so the evidence lane replays them'],
+        page,
+        'pack',
+        PACK_SCAFFOLD_COMMANDS,
+      )
+    }
     return fullPlan(
       ['pack source moved (fast local proof; coverage & mutants run in CI or pnpm verify:ci)'],
       page,
