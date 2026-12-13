@@ -131,6 +131,8 @@ export interface CaseViewModel {
   capabilities: SessionCapabilities
   status: 'no-workspace' | 'loading' | 'run-set' | 'no-case' | 'error' | 'legacy' | 'not_ready' | 'ready'
   viewKind: ReturnType<typeof projectionState>['kind']
+  /** The projection failure's code when the status is `error` (BUG-777). */
+  failureCode: string | null
   workspace: string | null
   readinessState: string
   legacy: boolean
@@ -187,6 +189,9 @@ export function deriveCaseViewModel(options?: {
   const viewState = view ? projectionState(view) : ({ kind: 'ready' as const, data: proj ?? {} })
   const readinessState = proj?.readiness?.state ?? 'not_ready'
   const status = resolveStatus(opts, viewState, proj, readinessState)
+  // The failure's identity travels with the view model so the guard box can name
+  // one failure differently from another (BUG-777).
+  const failureCode = viewState.kind === 'error' ? viewState.code : null
   const mode = deriveSessionMode({
     session: opts.session,
     isViewed: opts.isViewed,
@@ -224,6 +229,7 @@ export function deriveCaseViewModel(options?: {
     mode,
     capabilities,
     status,
+    failureCode,
     viewKind: viewState.kind,
     workspace: ws,
     readinessState,

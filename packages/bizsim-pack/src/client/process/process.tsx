@@ -60,6 +60,7 @@ export function ProcessTab(props: HubSectionViewProps): ReactElement {
   const guardBody = renderCaseGuardState({
     t,
     status: vm.status,
+    failureCode: vm.failureCode,
     workspace: vm.workspace,
     cwd,
     sessionId: props.sessionId,

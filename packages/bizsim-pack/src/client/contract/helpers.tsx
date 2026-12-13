@@ -19,6 +19,7 @@ import {
   toneForReadiness,
   toneForRecommendation,
   useDefaultWorkspaceName,
+  projectionFailureHint,
 } from './format.ts'
 import { useHeroLeadActive } from './intake-actions.tsx'
 import { FinalLink, Skeleton, StateBox } from './primitives.tsx'
@@ -72,6 +73,7 @@ export function RunSetState(props: {
 export function renderCaseGuardState(opts: {
   t: Translator
   status: string
+  failureCode?: string | null | undefined
   workspace?: string | null | undefined
   cwd?: string | null | undefined
   sessionId?: string | null | undefined
@@ -91,7 +93,12 @@ export function renderCaseGuardState(opts: {
       </StateBox>
     )
   }
-  if (status === 'error') return <StateBox error>{tr(t, 'brief.error')}</StateBox>
+  if (status === 'error') {
+    // One hint per failure class; the raw parser text is not the sentence a
+    // person reads (BUG-777).
+    const key = `brief.${projectionFailureHint(opts.failureCode ?? null)}`
+    return <StateBox error>{tr(t, key, tr(t, 'brief.error'))}</StateBox>
+  }
   if (status === 'legacy') {
     return (
       <StateBox>

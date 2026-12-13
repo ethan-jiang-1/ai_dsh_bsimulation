@@ -31,6 +31,7 @@ export function renderCaseStatusOrNotReady(opts: {
   const guardBody = renderCaseGuardState({
     t: opts.t,
     status: opts.vm.status,
+    failureCode: opts.vm.failureCode,
     workspace: opts.vm.workspace,
     cwd: opts.cwd,
     sessionId: opts.sessionId,
