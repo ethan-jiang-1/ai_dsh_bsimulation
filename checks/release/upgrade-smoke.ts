@@ -90,7 +90,7 @@ try {
   if ((currentManifest.main ?? '').startsWith('./lib/') && !fs.existsSync(path.join(pack, 'lib/index.js'))) {
     run(process.execPath, [path.join(root, 'tools/build/pack.ts'), '--pack-dir', pack], {}, root)
   }
-  run('pnpm', ['pack', '--pack-destination', tmp], {}, oldPack)
+  run('npm', ['pack', '--ignore-scripts', '--pack-destination', tmp], {}, oldPack)
   run('pnpm', ['pack', '--pack-destination', tmp], {}, pack)
   const oldTarball = path.join(tmp, `${oldManifest.name}-${oldManifest.version}.tgz`)
   const currentTarball = path.join(tmp, `${currentManifest.name}-${currentManifest.version}.tgz`)

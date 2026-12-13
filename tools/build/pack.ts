@@ -77,53 +77,73 @@ async function runTscAsync(args: readonly string[], cwd: string): Promise<void> 
   }
 }
 
-async function emitDeclarationsAsync(packDir: string): Promise<void> {
+function createPackTsconfig(packDir: string): {
+  tsconfigPath: string
+  isStandalone: boolean
+  cleanup: () => void
+} {
   const vendorBase = path.resolve(packDir, '../../vendor/dsh/tsconfig.base.json')
   const tsconfigHost = path.join(packDir, 'tsconfig.host.json')
   if (fs.existsSync(vendorBase) && fs.existsSync(tsconfigHost)) {
-    const mainDts = path.join(packDir, 'lib/types/src/index.d.ts')
-    const buildInfo = path.join(ROOT, 'runtime/cache/tsconfig.host.tsbuildinfo')
-    const canIncremental = fs.existsSync(mainDts) && fs.existsSync(buildInfo)
-    const args = canIncremental ? ['-b', tsconfigHost] : ['-b', tsconfigHost, '--force']
-    await runTscAsync(args, packDir)
-    return
+    return { tsconfigPath: tsconfigHost, isStandalone: false, cleanup: () => {} }
   }
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-pack-dts-'))
-  try {
-    const tmpConfig = path.join(tmpDir, 'tsconfig.host.json')
-    fs.writeFileSync(tmpConfig, `${JSON.stringify({
-      extends: path.join(ROOT, 'vendor/dsh/tsconfig.base.json'),
-      compilerOptions: {
-        allowJs: false,
-        composite: false,
-        incremental: false,
-        declarationMap: false,
-        emitDeclarationOnly: true,
-        rootDir: packDir,
-        outDir: path.join(packDir, 'lib/types'),
-        typeRoots: [path.join(ROOT, 'node_modules/@types')],
-        paths: {},
-        types: ['node'],
-      },
-      include: [
-        path.join(packDir, 'host-env.d.ts'),
-        path.join(packDir, 'src/**/*.ts'),
-        path.join(packDir, 'scripts/**/*.ts'),
-      ],
-      exclude: [path.join(packDir, 'src/client/**'), path.join(packDir, 'lib/**')],
-    }, null, 2)}\n`, 'utf8')
-    await runTscAsync(['-p', tmpConfig], packDir)
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true })
+  const tmpConfig = path.join(tmpDir, 'tsconfig.host.json')
+  fs.writeFileSync(tmpConfig, `${JSON.stringify({
+    extends: path.join(ROOT, 'vendor/dsh/tsconfig.base.json'),
+    compilerOptions: {
+      allowJs: false,
+      composite: false,
+      incremental: false,
+      declarationMap: false,
+      emitDeclarationOnly: true,
+      rootDir: packDir,
+      outDir: path.join(packDir, 'lib/types'),
+      typeRoots: [path.join(ROOT, 'node_modules/@types')],
+      paths: {},
+      types: ['node'],
+    },
+    include: [
+      path.join(packDir, 'host-env.d.ts'),
+      path.join(packDir, 'src/**/*.ts'),
+      path.join(packDir, 'scripts/**/*.ts'),
+    ],
+    exclude: [path.join(packDir, 'src/client/**'), path.join(packDir, 'lib/**')],
+  }, null, 2)}\n`, 'utf8')
+  return {
+    tsconfigPath: tmpConfig,
+    isStandalone: true,
+    cleanup: () => { fs.rmSync(tmpDir, { recursive: true, force: true }) },
   }
 }
 
-function nodeBundleConfig(packDir: string, name: string, entryRel: string): InlineConfig {
+async function emitDeclarationsAsync(
+  packDir: string,
+  tsconfigPath: string,
+  isStandalone: boolean,
+): Promise<void> {
+  if (!isStandalone) {
+    const mainDts = path.join(packDir, 'lib/types/src/index.d.ts')
+    const buildInfo = path.join(ROOT, 'runtime/cache/tsconfig.host.tsbuildinfo')
+    const canIncremental = fs.existsSync(mainDts) && fs.existsSync(buildInfo)
+    const args = canIncremental ? ['-b', tsconfigPath] : ['-b', tsconfigPath, '--force']
+    await runTscAsync(args, packDir)
+    return
+  }
+  await runTscAsync(['-p', tsconfigPath], packDir)
+}
+
+function nodeBundleConfig(
+  packDir: string,
+  name: string,
+  entryRel: string,
+  tsconfigPath: string,
+): InlineConfig {
   return {
     name,
     cwd: packDir,
     config: false,
-    tsconfig: false,
+    tsconfig: tsconfigPath,
     entry: { [name]: path.join(packDir, entryRel) },
     outDir: path.join(packDir, 'lib'),
     format: ['esm'],
@@ -186,12 +206,18 @@ export async function buildPack(options: { packDir?: string; check?: boolean } =
     return
   }
   cleanNonTypeOutputs(libDir)
-  const [, , , clientCode] = await Promise.all([
-    emitDeclarationsAsync(packDir),
-    build(nodeBundleConfig(packDir, 'index', 'src/index.ts')),
-    build(nodeBundleConfig(packDir, 'bsim-cli', 'scripts/bsim/cli-main.ts')),
-    buildClient({ entryFile: path.join(packDir, 'src/client/index.ts') }),
-  ])
+  const { tsconfigPath, isStandalone, cleanup } = createPackTsconfig(packDir)
+  let clientCode: string
+  try {
+    [, , , clientCode] = await Promise.all([
+      emitDeclarationsAsync(packDir, tsconfigPath, isStandalone),
+      build(nodeBundleConfig(packDir, 'index', 'src/index.ts', tsconfigPath)),
+      build(nodeBundleConfig(packDir, 'bsim-cli', 'scripts/bsim/cli-main.ts', tsconfigPath)),
+      buildClient({ entryFile: path.join(packDir, 'src/client/index.ts') }),
+    ])
+  } finally {
+    cleanup()
+  }
   fs.writeFileSync(path.join(libDir, 'client.js'), clientCode, 'utf8')
   await verifyPackOutputs(packDir, { expectedClient: clientCode })
 }
