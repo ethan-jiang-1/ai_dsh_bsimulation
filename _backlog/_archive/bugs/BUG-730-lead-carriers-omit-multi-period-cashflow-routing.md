@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: multi-period-cashflow-contract-hardening
 family: multi-period-cashflow-contract-hardening
+review: agent
+reviewed: 2026-12-13
+reviewer: subagent:5aaae149-0335-4cf3-b85c-6abdeb5fa60c
+review_note: backlog:prove-red BUG-730-lead-carriers-omit-multi-period-cashflow-routing RED then GREEN
 ---
 
 # BUG-730: Shipped Lead carriers (CURRENT.md, bsim status, simulate skill, reference/PHASES|OWNERS|EVIDENCE.md) omit simulation.method and multi-period-cashflow routing

@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: multi-period-cashflow-contract-hardening
 family: multi-period-cashflow-contract-hardening
+review: agent
+reviewed: 2026-12-13
+reviewer: subagent:5aaae149-0335-4cf3-b85c-6abdeb5fa60c
+review_note: backlog:prove-red BUG-725-unit-parser-scale-currency-period-r033-bypass RED then GREEN
 ---
 
 # BUG-725: parseUnitSpec collapses 百万元/十万元 into wan, drops currency on kCNY/kUSD, and misses monthly/quarterly/yearly/weekly/季度 periods (R-033 bypass)

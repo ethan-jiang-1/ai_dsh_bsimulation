@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: multi-period-cashflow-contract-hardening
 family: multi-period-cashflow-contract-hardening
+review: agent
+reviewed: 2026-12-13
+reviewer: subagent:5aaae149-0335-4cf3-b85c-6abdeb5fa60c
+review_note: backlog:prove-red BUG-729-state-v12-missing-simulation-fails-open-to-what-if RED then GREEN
 ---
 
 # BUG-729: validateState fails open when v12 state.json omits simulation, silently downgrading multi-period-cashflow cases to what-if

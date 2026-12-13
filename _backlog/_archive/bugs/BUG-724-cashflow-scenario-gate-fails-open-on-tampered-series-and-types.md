@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: multi-period-cashflow-contract-hardening
 family: multi-period-cashflow-contract-hardening
+review: agent
+reviewed: 2026-12-13
+reviewer: subagent:5aaae149-0335-4cf3-b85c-6abdeb5fa60c
+review_note: backlog:prove-red BUG-724-cashflow-scenario-gate-fails-open-on-tampered-series-and-types RED then GREEN
 ---
 
 # BUG-724: checkCashflowScenario fails open on 6 of 11 computed.series fields and silently strips tampered anchor/basis_refs types

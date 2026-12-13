@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: multi-period-cashflow-contract-hardening
 family: multi-period-cashflow-contract-hardening
+review: agent
+reviewed: 2026-12-13
+reviewer: subagent:5aaae149-0335-4cf3-b85c-6abdeb5fa60c
+review_note: backlog:prove-red BUG-731-cashflow-lab-bilingual-leaks-svg-overlap-and-hidden-safety-buffer RED then GREEN
 ---
 
 # BUG-731: CashflowLab leaks untranslated P1/P<N> and English draft keys in zh, overflows SVG Y-axis gutter on 7-digit balances, and hides explicit safety_buffer
