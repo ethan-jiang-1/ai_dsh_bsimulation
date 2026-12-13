@@ -860,24 +860,27 @@ test('useProcess and useStudio refresh when projection advances without polling 
     assert.equal(processFetches, 1)
     assert.equal(studioFetches, 1)
 
-    // 1. Same projection fingerprint on 2s poll must NOT trigger extra fetches.
+    // 1. The first known case is a transition from `no-run`: it refetches once
+    // (BUG-743), and subsequent polls with the same fingerprint do not.
     loadProjection('session:s-live')
     await settle(runtime, Harness, {})
+    assert.equal(processFetches, 2, 'the first known case refetches the detail once')
+    assert.equal(studioFetches, 2, 'the first known case refetches the studio once')
     loadProjection('session:s-live')
     await settle(runtime, Harness, {})
-    assert.equal(processFetches, 1, 'unchanged projection fingerprint must not refetch process')
-    assert.equal(studioFetches, 1, 'unchanged projection fingerprint must not refetch studio')
+    assert.equal(processFetches, 2, 'unchanged projection fingerprint must not refetch process')
+    assert.equal(studioFetches, 2, 'unchanged projection fingerprint must not refetch studio')
 
     // 2. Advancing projection phase / updated_at MUST refresh both useProcess and useStudio.
     projPhase = 'scenarios'
     projUpdatedAt = '2026-12-07T01:05:00Z'
     loadProjection('session:s-live')
     await settle(runtime, Harness, {})
-    assert.equal(processFetches, 2, 'useProcess must refresh when live projection advances')
-    assert.equal(studioFetches, 2, 'useStudio must refresh when live projection advances')
+    assert.equal(processFetches, 3, 'useProcess must refresh when live projection advances')
+    assert.equal(studioFetches, 3, 'useStudio must refresh when live projection advances')
     const procData = procBox.current?.data
     assert.equal(isRecord(procData) ? procData.phase : undefined, 'scenarios')
-    assert.equal(studioBox.current?.data?.basis?.counts?.total, 2)
+    assert.equal(studioBox.current?.data?.basis?.counts?.total, 3)
 
     // 3. ProcessTab tolerates missing d.checks and d.pev.findings without throwing TypeError.
     const badDetail: ProcessDetail = {
