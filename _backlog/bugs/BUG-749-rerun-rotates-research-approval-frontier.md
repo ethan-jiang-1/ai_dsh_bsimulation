@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: rerun-research-approval-frontier
@@ -34,12 +34,46 @@ bsim rerun <run>
 - 方案 A（保留）：rerun 后活账本仍有该 `research_approve` 确认行，`researchApprovalOf` 通过，web 仍放行；
 - 方案 B（重置）：`research/plan.json` 回到 `status: draft, approved_by: null`，web 被拒且 `bsim research approve` 可重新批准；
 - 两者都不允许：计划 approved 而账本无行（当前状态）。
+- 永久回归: `tests/cli/commands.spec.ts` :: `bsim rerun keeps a confirmed research_approve row (or resets the plan to draft) so web egress stays consistent`
 
 ## Change map
 
 - fix: `rerun-research-approval-frontier`
 - 方案: 轮转时把已确认的 `research_approve` 行与 `frame_run` 一起前移（整案事实随案件走），不重置计划。
 - 理由: 方案 A 保留审批语义；方案 B（重置 draft）会让已批准的研究在每轮重批，噪声更大。
+
+## 红绿证据
+
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "keeps a confirmed research_approve"` -> FAIL `AssertionError: plan and ledger must agree after rerun (ledger=false, plan=true)`
+- 后绿: 同一命令 -> 1 passed（轮转后活账本仍含该 `research_approve` 确认行，计划与账本一致；无批准的案件行为不变）
+- 变异: `pnpm backlog:prove-red BUG-749-rerun-rotates-research-approval-frontier`（反向补丁见下：只携带 `frame_run`）
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
+index 11131ab8..b4bd4577 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
++++ b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
+@@ -35,14 +35,11 @@ export const rerun = {
+       const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir())
+       let next
+       try {
+-        // Whole-case facts travel with the case: the per-iteration ledger is
+-        // fresh, but the confirmed frame row and any confirmed research approval
+-        // stay true across iterations, so `--gate frame`, `--gate all`, and the
+-        // web-egress ledger check keep meaning what they say (BUG-737/749).
+-        for (const type of ['frame_run', 'research_approve'] as const) {
+-          for (const line of archivedDecisionLines(runDir, old, type)) {
+-            appendContained(runDir, 'decisions/DECISIONS.md', `${line}\n`)
+-          }
++        // H0 provenance is a whole-case fact: the per-iteration ledger is fresh,
++        // but the confirmed frame row travels with the case so `--gate frame`
++        // and `--gate all` keep meaning what they say (BUG-737).
++        for (const line of archivedDecisionLines(runDir, old, 'frame_run')) {
++          appendContained(runDir, 'decisions/DECISIONS.md', `${line}\n`)
+         }
+         next = mutateState(runDir, (draft) => {
+           draft.iteration = old + 1
+```
 
 ## 修复关联
 
