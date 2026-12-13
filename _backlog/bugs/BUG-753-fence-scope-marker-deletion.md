@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P0
 fix: governed-write-and-audit-authority
@@ -56,6 +56,36 @@ gate-space：scope 的「案件存在」谓词依赖可写的 marker 文件，�
 
 - 永久回归: `tests/hitl/hitl.spec.ts` :: `a case that loses a marker file stays fenced or fails closed`
 - 边界: 正常列举、无案件 workspace、以及 `unreadable` 的既有 deny 不变。
+
+## 红绿证据
+
+- 先红: `rm state.json` 返回 ALLOW；删掉 marker 后同一案件的 `write human/ANSWERS.json` 变为 ALLOW（案件整体离开 scope）。`pnpm backlog:prove-red BUG-753-fence-scope-marker-deletion` 在一次性 worktree 里应用下补丁后复现该失败，失败用例为 `tests/hitl/hitl.spec.ts :: a case that loses a marker file stays fenced or fails closed`。
+- 后绿: 同一用例在当前树上通过；本卡修复见 `fix: governed-write-and-audit-authority`。
+- 变异: `pnpm backlog:prove-red BUG-753-fence-scope-marker-deletion` → RED then GREEN（反向补丁 = 本卡 owner 文件的修复；同组共用 hunk 时补丁相同，各自跑自己的用例）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
+index 48fa3211..7307deca 100644
+--- b/packages/bizsim-pack/src/host/workspace.ts
++++ a/packages/bizsim-pack/src/host/workspace.ts
+@@ -82,13 +82,7 @@ function runsIn(workspace: unknown): RunsInResult {
+     const root = runSetDir(workspace)
+-    const dirs = readRunSetEntries(root)
++    const cases = readRunSetEntries(root)
+       .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
+       .map(entry => path.join(root, entry.name))
+-    const cases = dirs.filter(dir => isRunDir(dir))
+-    // A case that lost `state.json` or `RUN_RECORD.md` is not an absent case: its
+-    // directory is still here and still ownable by a fence, so the run set is
+-    // what cannot be determined. Failing closed keeps `rm state.json` from
+-    // turning the whole case out of scope (BUG-753).
+-    const damaged = dirs.some(dir => !isRunDir(dir) && (path.basename(dir).startsWith('case-')
+-      || ['state.json', 'RUN_RECORD.md'].some(marker => lstatOrNull(path.join(dir, marker)) !== null)))
+-    return { cases, unreadable: damaged }
++      .filter(dir => isRunDir(dir))
++    return { cases, unreadable: false }
+   } catch (error) {
+```
 
 ## 修复关联
 
