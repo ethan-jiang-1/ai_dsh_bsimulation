@@ -45,12 +45,71 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/gates/gates.spec.ts -t "workdir or cd into lane"` -> FAIL `AssertionError: a bash write of VALIDATE.md must fail the pev gate (workdir)`（`workdir` 形式写入未被归属）
+- 后绿: 同一命令 -> 1 passed（直接路径、workdir、cd 三种写入均判为篡改；同样位置的只读 `cat`/`sed -n` 仍通过）
+- 变异: `pnpm backlog:prove-red BUG-741-pev-lead-tamper-check-bypassed-by-bash-workdir-or-cd`（反向补丁见下：恢复仅按 payload 子串归属）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/lib/gates/pev.ts b/packages/bizsim-pack/src/lib/gates/pev.ts
+index 038bc7bb..6bffc499 100644
+--- a/packages/bizsim-pack/src/lib/gates/pev.ts
++++ b/packages/bizsim-pack/src/lib/gates/pev.ts
+@@ -9,7 +9,6 @@ import { describeSessionLookup, forEachSessionEvent, isSessionId, type SessionEv
+ import { headerValue, sectionBody, sectionTable } from '../md.ts'
+ import { stateSchemaVersion } from '../compat.ts'
+ import { readState, type RunState } from '../state.ts'
+-import { shellWriteTargets } from '../shell.ts'
+ import { asText, errorMessageOf, isRecord } from '../value.ts'
+ import type { GateCheckResult } from './read-state.ts'
+ 
+@@ -21,8 +20,6 @@ export const CANDIDATE_PEV_PATH = 'candidates/C*/pev/c/iter-<n>'
+ interface MutatingValidateCall {
+   readonly tool: string
+   readonly payload: string
+-  /** Absolute-ish paths a shell call writes, resolved against its workdir and `cd`s. */
+-  readonly targets?: readonly string[]
+ }
+ 
+ interface LeadPevEvidenceCache {
+@@ -309,21 +306,7 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
+   }
+   if (SHELL_TOOLS.has(lower)) {
+     const cmdText = shellCommandText(rawInput, payload)
+-    // A `workdir` or `cd` splits the path in the serialized payload; resolve the
+-    // statement's real write targets so the attribution cannot be evaded (BUG-741).
+-    const workdir = isRecord(rawInput) && typeof rawInput.workdir === 'string' && rawInput.workdir.trim() !== ''
+-      ? rawInput.workdir.trim()
+-      : ''
+-    const targets = shellWriteTargets(cmdText, workdir)
+-    // Only a call that writes *a* VALIDATE.md counts; a redirect elsewhere
+-    // (`2>/dev/null`) must not turn a read into tampering.
+-    const writesValidate = targets.some((target) => {
+-      const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
+-      return normalized.endsWith('/validate.md')
+-    })
+-    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate) {
+-      return { tool: name || 'bash', payload, targets }
+-    }
++    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText)) return { tool: name || 'bash', payload }
+   }
+   return null
+ }
+@@ -355,15 +338,9 @@ function checkLeadValidateTampering(cache: LeadPevEvidenceCache, rel: string, er
+     return
+   }
+   const validateLower = `${rel}/VALIDATE.md`.replaceAll('\\', '/').toLowerCase()
+-  const laneLower = rel.replaceAll('\\', '/').toLowerCase()
+   let matchedTool: string | null = null
+   for (const call of cache.mutatingCalls) {
+     if (call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool
+-    // A resolved target names the file even when the payload split the path.
+-    for (const target of call.targets ?? []) {
+-      const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
+-      if (normalized.endsWith('/validate.md') && normalized.includes(laneLower)) matchedTool = call.tool
+-    }
+   }
+   if (matchedTool) errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`)
+ }
 ```
 
 ## 修复关联
