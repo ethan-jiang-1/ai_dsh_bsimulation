@@ -1,6 +1,6 @@
 ---
 topic: archive-lifecycle-and-metabolism
-intent: 独立深入研究 OpenSpec 归档（openspec/changes/archive/）的本质定位、本仓四项关键实测、开源 SDD 社区 7 大先例、Git 冷存工程权衡、本仓解耦与自动化蓝图
+intent: 独立深入研究 OpenSpec 归档（openspec/changes/archive/）的本质定位、本仓四项关键实测、开源 SDD 社区 7 大先例、OpenSpec v2.1.1–v2.4.0 原生兼容性与防困惑审计、6 处源码级解耦及 Owner 定版 L0/L1/L2 自动化代谢方案
 ---
 
 # 专题 1：OpenSpec Archive（`openspec/changes/archive/`）的生命周期与自动化代谢
@@ -40,7 +40,7 @@ intent: 独立深入研究 OpenSpec 归档（openspec/changes/archive/）的本�
   - **Issue `#1985`（*Archived delta files duplicate spec content that git history already stores*）**：公开指出归档变更内的 `specs/` delta 正文几个月后会膨胀成主 `specs/` 的数倍，重复存储已合并且 Git 历史已有的文本，还会诱使统计工具重复计数、误导新贡献者。讨论给出 3 条路径：① 全留；② 归档时删掉 delta 只留 `proposal`/`design`/`tasks`；③ 团队定期手工 prune/squash。
   - **Issue `#1968`（*Exploration: OpenSpec without archive*）与 `#1831`**：激进追问“是否根本不需要一个长期堆积在工作树里的 `archive/` 环节”，探索让 spec 随分支合并同步演化、把过程变更目录交还给 PR / Git commit 历史。
   - **Discussion `#1586`（Planning Residue）、`#1387`（并发漂移）、`#837` & `#955`（远端推送与 AI 上下文隔离）**：达成核心共识——AI 在 explore 阶段绝不应扫进历史 `archive/`（既浪费 token 又引发陈旧假设致幻）；Reddit / HN 上也有大量用户反馈公开仓库出现 **Lazy Archiving（勾完任务忘归档）** 与 **Specs Rot（最终只用提案/任务过程模板，放弃维护长期活 spec）**。
-  - **上游工程化出口（v2.3.0+ `openspec lifecycle` / `#682`, `#704`）**：上游不替用户写死保留政策，而在 `config.yaml` 中开放了 pre/post-archive 生命周期钩子，把裁剪或外迁策略留给各仓库自己实现。
+  - **上游工程化定位（v2.3.0 `#2305`/`#2306`/`#2307`/`#2333` `lifecycle:` 与 `#2033`/`#2326` 维护模式）**：上游故意不内建 `prune` / `clean` / `log` / `reconcile`（保留至 `v2.4.0`），在 `v2.3.0` 将 CLI 程序化 `openspec archive` 合并标为**维护模式**，并新增 `lifecycle:` 作为**纯 Agent 指令投递通道**（`openspec instructions archive --json` 把 `change.archive.completed` 返回给宿主技能由 Agent 按 `suggest | auto` 执行，CLI 本身绝不代跑钩子；本仓当前钉在 `2.1.1`，因此现阶段**不得**往 `config.yaml` 写 `lifecycle:`，待未来升级 `>= 2.3.0` 后方可平滑挂载 `pnpm openspec:gc` 建议触发）。
 
 ### 2. 横向 6 个 SDD 框架与工程界标杆
 
@@ -67,62 +67,138 @@ intent: 独立深入研究 OpenSpec 归档（openspec/changes/archive/）的本�
 | **4. 纯 `git rm` 不打 Tag（仅靠清单记切分前父 SHA）** | **绝对零开销**（零额外 ref） | **极优** | 需按 SHA 拉取（部分 Git 托管端对任意非 ref SHA fetch 受限） | 至少比全库 `git log --all` 翻坟快得多，但不如命名 Tag 抗 `gc` / 托管兼容好 |
 
 **工程结论**：
-本仓本来就有 `0.5.x` / `0.6.x` 的发版 Tag 节奏，**最自然、几乎零额外 ref 成本的方案是「复用发版 Tag（或每切分一个 Epoch 记一行提交 SHA + 对应发版 Tag）」**：既不制造 `refs/tags/` 爆炸，又保证任意时刻 `git show <tag>:openspec/changes/archive/<id>/design.md` $O(1)$ 确定性可读、且在 GitHub Web 上可点开。
+本仓原本已有 [checks/gates/release.ts](../../../checks/gates/release.ts#L10-L56) 严格校验的发版 Tag 规范（无 `v` 前缀且与 `package.json` 绑定，轻量 Tag 会告警），不宜为了归档切分另造非发版 Git Tag 命名。因此最干净、零 Tag 门禁摩擦的工程选择是：**`epochs[]` 记录切分前主干父提交 `parentSha`**（恰逢发版时可选附记既有 `releaseTag`）。因为切分提交本身落在 `master` 主干上，其父提交永久留在主干祖先链中，既不会被 `git gc` 回收、也与主干共享 packfile delta 压缩、还零新增任何 `refs/` 握手成本，日常开发、构建、`verify`、`openspec:check` 对浅克隆（`--depth=1`）完全零依赖；只有偶尔按需考古（L2）时才按 `parentSha` 执行 `git show`。
 
 ---
 
-## 四、本仓 OpenSpec Archive 专属耦合与 4 个最小解耦点
+## 四、本仓 OpenSpec Archive 专属耦合与 6 处源码级解耦点
 
-要把 GSD 式的“里程碑冷切分”安稳落进本仓，只需先拆掉以下 4 个耦合（细节坐标见 [基线记录](2026-12-13-archive-anatomy-and-coupling-baseline.md)）：
+经逐文件扒查 `@fission-ai/openspec` `2.1.1` 上游源码与本仓定制脚本/门禁，确认**上游硬束缚极小，真正的重耦合全部在自研定制层**，收拢为以下 6 处精确解耦点：
 
-1. **保留 `openspec/changes/archive/` 目录壳兼容上游 CLI**：`@fission-ai/openspec` `2.1.1` 枚举 `openspec/changes/` 下所有子目录；`archive` 是其保留名，绝不改名，只减少里面滞留的子目录数量。
-2. **彻底拆除 `STATUS.md` 的 92.8% 流水账，同时明确守住 11 条 `Load-bearing`**：
-   - 修改 [archive-status.ts](../../../checks/gates/archive-status.ts#L55-L120)：取消对 `## Process-only archive` 逐条列举 219 个目录的强制门禁（直接砍掉 `120 KB`），也取消 `Superseded or amended` 表必须能在工作树读取原 `proposal.md` banner 的耦合；
-   - `STATUS.md` 只保核心 **9 KB 高价值骨架**：`Run-schema eras`、`Superseded or amended`（仅要求表内名称合法、指向的现行替代者有效）、`Current-spec debt`，外加 **`## Load-bearing history — do not move`（lines 297–311 点名的 11 条承重历史变更）**；
-   - **对这 11 条承重变更的两种透明处置**：要么允许把这 11 个目录作为“白名单常驻热区（Pin）”，要么出树时在 `Load-bearing` 段写明各自对应的 Git Tag 坐标与一句话核心契约，让它们既出树又不失可发现性。
-3. **把 `removedRequirementErrors` 从“全扫 2,646 文件”收敛为“40 条 tombstone + 热窗”**：
-   - 修改 [openspec.ts](../../../checks/gates/openspec.ts#L1752-L1795)：切分 Epoch 前先跑一次全量 `removedRequirementErrors` 并抽取该批次退役/重命名过的 Requirement 名称（全史至今才 40 条字符串！），沉淀进一份极简 `tombstones` 清单（或直接只对热窗校验，把已通过验证的旧批次视为密封）。这样既保持防回潮能力，又彻底消除历史目录常驻的理由。
-4. **热窗化 `INDEX.md` 并解耦 `surface.ts`**：
-   - 保持 `R-056`（[archive-index.ts](../../../tools/openspec/archive-index.ts#L69-L100) 仍由 `pnpm openspec:index` 生成，不手改），但 `INDEX.md` 只索引工作树内的热窗变更，另在 `openspec/changes/archive/` 维护极简 `Epoch` 记录表（每切分一期加 1 行：周期范围、包含变更数、对应 Tag / SHA）；
-   - 解耦 [surface.ts](../../../checks/gates/surface.ts#L147) `FROZEN_ROOTS` 对 `openspec/changes/archive` 不可为空以及“靠冻结语料引用证明重定向表有效”的约束。
-
----
-
-## 五、本仓 OpenSpec 自动化代谢蓝图（适配 GSD Milestone Reset）
-
-因为实测 **73.2% 的 OpenSpec 归档都发生在最近 30 天内**，单纯按“30 天”切分切不动增量。推荐采用 **「发版边界优先 + 数量上限兜底」**：
-
-1. **触发条件（机械化 `T-033` 的 OpenSpec 半边）**：
-   - 主触发：每次发版（如 `0.6.x` → `0.7.0`）时，把上一周期或更早的已归档目录列为候选切分 Epoch；
-   - 兜底触发：当 `openspec/changes/archive/` 超过硬阈值（例如 `> 200` 个变更目录或 `> 1,200` 文件）时在 `verify` 提示或允许手工/自动化执行切分（保留最近 `N` 个，如最近 `50–80` 个或最近 14 天内的热窗，保证日常回看顺手）。
-2. **Fail-closed 预检守门**：
-   - 确认候选集外无任何活跃 `openspec/changes/` 或未结卡指向它；
-   - 确认所有非归档 Markdown 链接（除顶层索引外，当前仅 [bug-fix.md](../../../openspec/methods/bug-fix.md#L473-L475) 的 2 条示例）不因出树断链；
-   - 确认候选集全量通过 `auditArchive` 与 `removedRequirementErrors`；确认候选集内的 `11` 条 `Load-bearing` 已做 Pin 或登记 Tag 坐标；确认待出树重定向路径已在 [surface-redirects.md](../../../docs/reference/surface-redirects.md) 登记。
-3. **原子固化与出树**：
-   - 抽取本 Epoch 的 `REMOVED`/`RENAMED` 名称并合并进轻量 tombstone 清单；
-   - 写入 Epoch 清单一行（周期、数量、Tag/SHA）；
-   - 确保已有发版 Tag（或新建轻量冷存 Tag）锁定当前树，随后 `git rm -r` 移出候选变更目录；
-   - 运行 `pnpm openspec:index` 重建仅覆盖热窗的 `INDEX.md`（从 167 KiB 降至十几 KiB），同步裁剪 `STATUS.md`；
-   - 跑全套 `pnpm openspec:check` 与 `pnpm verify` 自证全绿。
-4. **按需查档**：配套一条只读命令（如输入 change id，先查工作树热窗，未命中则查 Epoch 表定位对应 Git Tag，通过 `git show` 直接打印 `proposal.md` / `design.md`）。
+1. **保留 `openspec/changes/archive/` 目录壳兼容上游 CLI，四象限宪法零改动**：
+   - `@fission-ai/openspec` `2.1.1` `openspec validate --all --strict` 枚举 `openspec/changes/` 下非 `archive` 目录；`openspec archive` 固定写入 `openspec/changes/archive/YYYY-MM-DD-<id>/`。因此必须保留 `openspec/changes/archive/` 目录路径本身，只削减滞留其中的历史变更目录数量；`openspec/specs/`、`rejected/`、`policies/`、`schemas/bizsim/` 与 `CAPABILITIES.md` 全保持不变。
+2. **废除 `## Process-only archive` 全量流水账，瘦身 `STATUS.md`（129 KB → ~9 KB）**：
+   - 根源在三处：[archive-status.ts](../../../checks/gates/archive-status.ts#L55-L120) 强制 `## Process-only archive` 逐条列举全部无 spec 变更并核对每个 `YYYY-MM-DD-...` 目录及 `proposal.md` banner；[openspec/config.yaml](../../../openspec/config.yaml#L96) 在 closeout 提示每次补写；[archive-change.ts](../../../tools/openspec/archive-change.ts#L250-L256) 每次归档发出催更告警。
+   - **解法**：取消 `## Process-only archive` 整节及 `archive-status.ts` 的双向盘面校验；`STATUS.md` 收敛为高价值人工地图（`Run-schema eras`、`Superseded or amended`、`Load-bearing history`、`Current-spec debt`）；`archive-status.ts` 对变更名存在性校验放宽为 **`在盘热窗 dirSet ∪ 机读账本 prunedChanges`**，对 `Superseded or amended` 的 `proposal.md` banner 双向核对仅在目标仍位于热窗盘面时执行（出树变更视为已在归档前验明）。
+3. **接住隐藏大暗坑：`resolveChange()` 与 `changeFacts()` 双重兜底**：
+   - [checks/gates/lib.ts](../../../checks/gates/lib.ts#L128-L146) 的 `resolveChange` 被 7 处门禁与工具调用（`openspec.ts`、`archive-change.ts`、`new-change.ts`、`move.ts`、`card.ts`、`probes/analyze/backlog.ts`）；同时 [tools/backlog/card.ts](../../../tools/backlog/card.ts#L416-L470) 的 `changeFacts` 会直接读取变更目录里的 `.openspec.yaml`、`proposal.md`、`tasks.md` 与 `specs/` 来判定 `class`/`seam`/`review` 级别。
+   - **双重防护解法**：① `gc` 实行 Fail-closed 守卫——凡被活跃 `openspec/changes/` 或活跃 `_backlog/{issues,bugs}/` 点名引用的变更，**禁止出树**；② 仍为历史卡或追溯需求在 `ledger.json#prunedChanges` 中为每个出树变更保留极简只读元数据 `{ epoch, class, skipSpecs, hasDelta, guarded }`，让 `resolveChange`（返回 `{ archived: true, pruned: true, ... }`）与 `changeFacts` 无须读盘即可精确解析，且附带只增不减单调守卫。
+4. **`removedRequirementErrors` 收敛为 40 条 capability-scoped tombstone + 热窗扫描**：
+   - [openspec.ts](../../../checks/gates/openspec.ts#L1752-L1795) 每次扫描 556 目录，实际全史只有 24 个目录含 `REMOVED`/`RENAMED`，去重后共 33 条 `REMOVED` + 7 条 `RENAMED FROM` = 40 条字符串（按 capability 分组 `< 2 KB`）。
+   - **解法**：`removedRequirementErrors` 改为读取 **`ledger.json#retiredRequirements` ∪ 热窗在盘 `specs/**`**，既消除全量遍历，又保持 100% 永久防回潮精度。
+5. **`INDEX.md` 热窗化（严守 `R-056`）与 `surface.ts` 重定向覆盖并集**：
+   - [archive-index.ts](../../../tools/openspec/archive-index.ts#L69-L106) 仍独占生成 [INDEX.md](../../../openspec/changes/archive/INDEX.md)：主表只索引热窗在盘变更，底部自动生成 `## Sealed epochs` 汇总表（列出各期范围、数目、锚点与 `pnpm openspec:history <id>` 指路）。
+   - [surface.ts](../../../checks/gates/surface.ts#L152) 的 `FROZEN_ROOTS` + `ledgerUseErrors` 接入 OpenSpec `ledger.json#coveredRedirects`，与在盘热窗命中取并集（并解除两冻结区任意一方缩减时的无文件误报），消除 CI `--strict-warnings` 假红。
+6. **解耦活文档仅剩的 2 条具体归档提案链接**：
+   - 经全仓排查（非归档区仅 6 条链接指向 `openspec/changes/archive/`，其中 4 条指向顶层 `STATUS.md`/`INDEX.md`），仅有 [bug-fix.md](../../../openspec/methods/bug-fix.md#L472-L476) 尾部 `Worked clusters` 写了 2 条 11 月归档提案相对路径链接。将其改为纯反引号变更 ID + `pnpm openspec:history <id>` 指路后，非归档区与具体历史变更目录彻底零文件耦合；`openspec/rejected/` 中 118 处 `Origin:` 均为纯文本 ID，无需改动。
 
 ---
 
-## 六、OpenSpec Archive 待拍板的决策点（O1–O5）
+## 五、OpenSpec 原生视角与“不破坏原始思路”防困惑审计（核验至 `v2.4.0`）
 
-1. **O1 — 热窗切分口径怎么定？**
-   - *选项 1（发版边界 + 数量上限兜底，推荐）*：常规随发版切上一期；若同版本内变更爆量（如超过 200 目录），允许提前把早期批次滚出，工作树始终保留最近 50–80 个变更或近 14 天热窗。
-   - *选项 2（纯时间窗口，如 14 天或 30 天）*：注意按当前 30 天实测只会切掉 26.8%（149/556），14 天可切掉 67.1%（373/556）。
-2. **O2 — `STATUS.md` 要不要正式取消 `## Process-only archive` 全量手写行门禁？**
-   - 取消后 `STATUS.md` 体积立减 **92.8%**（129 KB → ~9 KB），且不再每次维护几百行流水账。
-3. **O3 — `STATUS.md` 点名的 11 条 `Load-bearing history — do not move` 怎么处理？**
-   - *选项 A（Tag 锚定出树）*：目录出树，在 `STATUS.md` 该段落保留一行精炼说明 + 对应 Git Tag，保证“可发现性”不丢；
-   - *选项 B（物理 Pin 留树）*：把这 11 个目录加进 `pinned` 白名单永不出树（体积仅 ~150 KB），其余 545 个目录正常代谢。
-4. **O4 — `removedRequirementErrors` 的那 40 条历史退役名称怎么处置？**
-   - *选项 A*：切分时抽取去重名称写入轻量 tombstone 清单长期守护防回潮；
-   - *选项 B*：切分前已校验主 spec 不含这 40 条，出树后不再保留清单，日常只校验热窗。
-5. **O5 — 冷史 Git 锚点选哪一种？**
-   - *选项 A（推荐）*：复用发版 Tag（或低频 Epoch Tag）+ Epoch 清单记 1 行；
-   - *选项 B*：写入独立自定义引用命名空间（对日常 clone/fetch 零握手污染）；
-   - *选项 C*：不打任何新 Tag，仅在 Epoch 清单记切分前提交 SHA 后直接 `git rm`。
+把历史归档移出工作树前，必须先回答一个根本问题：**`@fission-ai/openspec` 自身的设计哲学与逐命令源码究竟怎么看这件事？会不会让原生 CLI、Agent 技能或未来升级困惑？** 对照上游 `v2.1.1 → v2.4.0` 源码逐条核验，结论如下：
+
+### 1. 不破坏 OpenSpec 原始思路的四条边界铁律
+
+1. **文件系统保存状态，CLI 只解释状态**：不篡改、不劫持上游目录语义。`openspec/specs/` 仍是唯一现行行为基线（Snapshot），`openspec/changes/` 仍是活跃变更工作区，`openspec/changes/archive/` 仍是真实存在的归档入口目录（且按上游 `#2052` 要求，**`archive/` 目录本身不得为 symlink**）。
+2. **协议层 vs 仓内外置层（`[外置]`）严格分界**：所有冷存索引、账本、GC 与查档工具都属于本仓外置生命周期治理设施，不假装成 `@fission-ai/openspec` 原生协议字段；尤其**绝不**在 `.openspec.yaml` 中塞入非 `x-` 自定义键（否则 `openspec validate --strict` 会报未知键告警并失败）。
+3. **归档只记录历史快照，`openspec/specs/` + `openspec/rejected/` 才是现行与禁忌权威**：热窗之外的旧目录从 `HEAD` 工作树移入 Git 历史，不改变“只通过 delta + archive 演进主 specs”的契约规则。
+4. **单文件外挂、零子目录污染**：元数据收敛进单一普通文件 `openspec/changes/archive/<ledger>.json`，绝不往 `openspec/changes/archive/` 下塞进任何“分组/冷区子目录”。
+
+### 2. 逐命令源码级兼容性核验（`v2.1.1 → v2.4.0`）
+
+上游在 `<upstream-openspec>/src/core/list.ts`、`<upstream-openspec>/src/commands/validate.ts` 与 `<upstream-openspec>/src/utils/item-discovery.ts` 中对 `openspec/changes/archive/` 采用**完全一致的枚举规则**：只扫描 **`entry.isDirectory() && !entry.name.startsWith('.')`** 的子目录，**所有顶层普通文件（`.md` / `.json`）都被 100% 跳过**。
+
+| 上游 OpenSpec 命令 | 源码真实行为（核验至 `v2.4.0`） | 放 `STATUS.md` / `INDEX.md` / `ledger.json` | 建 `_cold/` 或 `YYYY-MM/` 子目录 | 老目录 `git rm` 出树（留 50 热窗） |
+|---|---|---|---|---|
+| `openspec validate --all --strict` | `<upstream-openspec>/src/core/view.ts` / `shared.ts` 仅扫非 `archive` 子目录 | 零影响 | 零影响 | 零影响 |
+| **`openspec list --archived` / `--all`** | `<upstream-openspec>/src/core/list.ts`：`entry.isDirectory() && !name.startsWith('.')` | **完全忽略（安全）** | **💥 把 `_cold/` 当归档变更扫，甚至遍历里面 `tasks.md`！** | 只列当前热窗 50 个（需在 `context:` 告知原因） |
+| **`openspec validate --archived`** | `<upstream-openspec>/src/commands/validate.ts`：`entry.isDirectory() && !name.startsWith('.')` | **完全忽略（安全）** | **💥 把 `_cold/` 当变更检查 `tasks.md`！** | 利好：只校验热窗 50 个（全 `v2+` 洁净历史） |
+| `openspec completion` | `<upstream-openspec>/src/utils/item-discovery.ts` 同上只认非隐藏子目录 | **完全忽略（安全）** | **💥 污染 shell 自动补全** | 补全聚焦最近 50 个热变 |
+| `openspec view` / `show` | `view.ts`（`v1.14.1 #2031` 已撤归档分区）、`<upstream-openspec>/src/commands/show.ts` 只看活跃 `changes` 与 `specs` | 不读取 `archive/` | 不读取 `archive/` | 零影响 |
+| `openspec doctor` / `store` | `<upstream-openspec>/src/core/openspec-root.ts` 仅检 `archive` 为目录（或缺失） | **完全安全** | — | 只要 `archive/` 目录存在即 `healthy` |
+| `openspec archive` | `<upstream-openspec>/src/core/archive.ts`：要求 `archive/` 非 symlink（`#2052`），写前查盘面重名（`#2277`） | **完全安全** | — | 需补 `ledger` 重名碰撞拦截（见下） |
+
+> **上游源码级铁证**：以前否决 `_cold/` 与 `YYYY-MM/` 主要出于工作树卫生；查完上游源码后又多了决定性一票——OpenSpec CLI 会把 `openspec/changes/archive/` 下一切非点号子目录直接当成一个 archived change！因此只有**顶层单文件 `ledger.json` + 扁平热窗 + 老目录 `git rm` 出树**能与 `@fission-ai/openspec` 100% 相安无事。
+
+### 3. 防困惑三项显性护栏（护住 Agent 认知、重名边界与未来升级）
+
+1. **护住 AI Agent / 原生 Skill 不把“热窗不在盘”误当“历史丢失”**：
+   - OpenSpec 原生 `router` 技能与 `specs_truth` 惯例均假设 `openspec/changes/archive/` 保存全量历史且用 `openspec list --archived` / `grep` 查询。
+   - **护栏**：在 [openspec/config.yaml](../../../openspec/config.yaml) 的 **`context:`**（全协议唯一在 explore / propose / apply / archive 全生命周期必注入的通道，且受 **50 KB** 运行时硬上限约束）写入 **2–3 行简短说明（~250 B）**：明确指出 `openspec/changes/archive/` 由本仓 `[外置]` 代谢保留最新 ~50 个热窗，更早历史密封于 Git 并由 `ledger.json` 索引、通过 `pnpm openspec:history <id>` 按需直读，勿将缺盘误判为被删，也勿手改 `INDEX.md` / `ledger.json`。
+   - **前向兼容**：① 上游 `v2.4.0` `openspec preset extract` 规定 `rules`/`operations`/`lifecycle` 可抽进跨项目 preset，而 **`context:` 故意留在项目本地**——把热窗口径写进 `context:` 未来绝不污染共享 preset；② `ledger.json` 放在 `openspec/changes/archive/` 内与规划根共存，未来若迁往外部 `store` 仓也可整树跟着走。
+2. **封堵归档目标重名盲区（上游 `#2277`）**：
+   - OpenSpec 原生重名检查只看工作树 `archive/<target-name>`，看不见已出树历史；若未来新建或归档一个恰好与 `ledger.json#prunedChanges` 同日期前缀重名的变更，账本键会撞车。
+   - **护栏**：在 [new-change.ts](../../../tools/openspec/new-change.ts#L151-L155) 与 [archive-change.ts](../../../tools/openspec/archive-change.ts#L161-L193) 加入对 `ledger.json#prunedChanges` 的冲突检测，拒绝命名或归档撞车已密封的变更目录名。
+3. **YAML 与校验边界护栏**：
+   - 维护 [openspec/config.yaml](../../../openspec/config.yaml#L96) 的 `operations.archive.guidance`（现为列表格式，含 `: ` 时受上游 `#1984` 解析规则制约）必须保持整条双引号包裹，否则整组 rules/guidance 会因 YAML mapping 误判被静默丢弃；
+   - 在落地验证环节显式纳入 **`openspec validate --archived`** 与 **`openspec list --archived --json`**，实际检验上游归档命令在 `STATUS.md` + `INDEX.md` + `ledger.json` 共存下无任何警告或异常识别。
+
+---
+
+## 六、定版架构：三层物理渐进披露（L0 / L1 / L2）与单一机读账本
+
+与 Backlog Archive 的 [L0/L1/L2 架构](backlog-archive.md) 保持物理同构、账本与工具完全独立、边界各自封口：
+
+```text
+L0（工作树热面 — 保留 openspec/changes/archive/ 目录壳，默认只留最新 50 个变更）
+  └── openspec/changes/archive/YYYY-MM-DD-<id>/   ~50 目录 / ~250 文件（较基线 2,649 文件 -91%）
+                                                  附带效应：40 个早期 v1 格式旧目录全部干净退场
+
+L1（归档顶层三件套 — 门禁、索引、人工导读唯一常驻面，总重 < 65 KB，--depth=1 零依赖）
+  ├── openspec/changes/archive/STATUS.md          ~9 KB（高价值人工地图：Eras / Superseded / Load-bearing / Debt）
+  ├── openspec/changes/archive/INDEX.md           ~18 KB（pnpm openspec:index 生成：热窗主表 + Sealed epochs 表）
+  └── openspec/changes/archive/<ledger>.json      实装位置 openspec/changes/archive/ 下的 ledger.json（schema v1）
+      ├── epochs[]                                { id, date, parentSha, releaseTag?, fromDate, toDate, count }
+      ├── retiredRequirements                     按 capability 存储全部历史 REMOVED / RENAMED FROM（< 2 KB）
+      ├── coveredRedirects                        已出树变更命中过的退休路径去重集（供 surface.ts 合并）
+      └── prunedChanges                           已出树变更字典 { epoch, class, skipSpecs, hasDelta, guarded }
+                                                  （只增不减单调守卫；支撑 resolveChange / changeFacts / archive-status）
+
+L2（Git 对象库冷史原文 — 物理不在工作树，按需 1 秒直达）
+  └── Git 历史对象库（零额外分支、零新增 Git Tag 污染）
+      └── pnpm openspec:history <id>  →  查 ledger prunedChanges + epochs[].parentSha  →  git show <parentSha>:<path>
+```
+
+### 明确否决的备选方案（Owner 长期视角）
+
+| 被否决方案 | 为什么看起来省事 | Owner 视角为什么明确否决 |
+|---|---|---|
+| **仅按 30 天窗口清理** | 符合常见日志直觉 | 实测 **73.2%（407/556）** 归档落在近 30 天内，按月清理只切得动 26.8%，工作树仍长期堆积近两千文件。 |
+| **树内建 `_cold/` 或 `YYYY-MM/` 子目录** | 不用改 `resolveChange` / `surface` / `git show` | 工作树文件总量继续每年涨向数千至上万个，`.rgignore` 挡不住 GitHub Web、IDE 与 `git ls-files`，且日后真要出树还得重交一遍迁移税；同时破坏 `openspec/changes/archive/YYYY-MM-DD-<id>/` 扁平目录假设。 |
+| **只删归档内 `specs/` delta 留在树内** | 参考 OpenSpec `#1985` 局部讨论 | 实测 `specs/` 只占归档字节 **10.9%**，88.3% 体积仍在 `proposal`/`design`/`tasks`，且直接违背 [R-050](../../../openspec/rejected/repo.md)“不原地重写冻结历史”。 |
+| **为 11 条 `Load-bearing` 设 `pinned` 物理白名单** | 省去出树后一次查档调用 | 在工作树制造长期特例口子，一旦后续“值得保留”的变更继续加入 `pinned`，热窗封装将被例外慢慢腐蚀；还会把早期 `v1` 老目录永远钉在盘面上。[STATUS.md](../../../openspec/changes/archive/STATUS.md#L297-L311) 原文已许可只要保持可发现即可重标或出树。 |
+| **新打冷存 Git Tag 或建 Orphan 分支** | 看似显式标出历史快照 | 本仓 [release.ts](../../../checks/gates/release.ts#L10-L56) 有严格发版 Tag 校验，额外 Tag 污染 `refs/tags` 列表；Orphan 分支破坏主干 packfile delta 压缩。 |
+
+---
+
+## 七、Owner 终定拍板（O1–O5，2026-12-13）
+
+| 决策点 | 终定方案 | 核心依据 |
+|---|---|---|
+| **O1 热窗口径** | **工作树固定留最新 `50` 个变更（`--keep 50`）+ 发版顺手切分 + `> 100` 目录门禁软提示** | 既对抗 AI 高频迭代下 73.2% 集中在近 30 天的密度，又保证任意时刻 `openspec/changes/archive/` 恒定有界（~250 文件），且顺带清空早期 40 个 `v1` 目录。 |
+| **O2 `STATUS.md` 瘦身** | **彻底撤掉 `## Process-only archive` 章节及对应门禁，同步改 [config.yaml](../../../openspec/config.yaml#L96)** | 砍掉 92.8%（120 KB）零决策价值的日常流水账与每次归档后的手写摩擦税；无 spec 变更已由 `INDEX.md` + `ledger.json` 自动记录。 |
+| **O3 11 条 `Load-bearing`** | **统一出树（不搞 `pinned` 物理例外）；在 `STATUS.md` 保持 11 条要点与契约锚点，由 `archive-status` 校验存在性** | 一致性高于特例；原文留在主干提交与 `STATUS.md` 导读下，通过 `pnpm openspec:history <id>` 一条命令直接还原完整正文。 |
+| **O4 40 条退役条款** | **按 capability 固化进 `ledger.json#retiredRequirements`（< 2 KB）** | 以不足 2 KB 固定元数据换取 `removedRequirementErrors` 100% 永久防回潮，门禁零妥协。 |
+| **O5 Git 冷存锚点** | **`epochs[]` 记录切分前 `parentSha`（零新 Tag；发版时切分可选附记既有发版 Tag）** | 复用主干祖先不可变链、共享 packfile、零 Tag 门禁冲突，且 L0 + L1 对 `--depth=1` 浅克隆 100% 零依赖。 |
+
+---
+
+## 八、三切片落地路线图（单一原子治理变更 `openspec-archive-metabolism`）
+
+遵循 [R-049](../../../openspec/rejected/repo.md)，不按层拆碎，全部作为单一治理变更（`skip_specs: true`，`seam: gate`，因触及 `checks/gates/` 与 `openspec/` 流程需 `review: user` 或独立 `subagent` 复核）按以下 3 个有序切片落地：
+
+1. **Slice 1（瘦身、账本地基与解耦防冲突 — 本阶段不删归档目录）**：
+   - 实现 `ledger.json`（实装于 `openspec/changes/archive/`）schema v1 解析/校验与 `prunedChanges` 只增不减单调守卫；
+   - 升级 [archive-status.ts](../../../checks/gates/archive-status.ts) 并同步瘦身 [STATUS.md](../../../openspec/changes/archive/STATUS.md)（129 KB → ~9 KB，废除 `Process-only archive`）；
+   - 升级 [lib.ts](../../../checks/gates/lib.ts#L128-L146)（`resolveChange`）、[card.ts](../../../tools/backlog/card.ts#L416-L470)（`changeFacts`）、[openspec.ts](../../../checks/gates/openspec.ts#L1752-L1795)（`removedRequirementErrors`）、[archive-index.ts](../../../tools/openspec/archive-index.ts)（热窗主表 + `## Sealed epochs`）、[surface.ts](../../../checks/gates/surface.ts#L152)（合并 `coveredRedirects`）；
+   - 在 [new-change.ts](../../../tools/openspec/new-change.ts) 与 [archive-change.ts](../../../tools/openspec/archive-change.ts) 补上针对 `ledger.json#prunedChanges` 的已出树重名/冲突拦截（封堵 `#2277` 盲区）；
+   - 解耦 [bug-fix.md](../../../openspec/methods/bug-fix.md#L472-L476) 2 条提案相对链接；补齐单调性、banner 边界、40 条 tombstone 等价、`--strict-warnings` 零告警、重名冲突拦截与 `resolveChange`/`changeFacts` 回退测试。
+2. **Slice 2（确定性 GC、L2 查档探针与软容量提示）**：
+   - 新增 `tools/openspec/<gc>.ts`（`pnpm openspec:gc`，`operate` 面，默认 `--dry-run` / `--apply`，`--keep 50`、`--release-tag`），内建 **5 道 Fail-closed 守卫**：① 拒绝切出被活跃 `openspec/changes/` 或活跃 `_backlog/{issues,bugs}/` 点名引用的变更；② 拒绝制造非归档区 Markdown 断链；③ 出树前必须全量通过 `auditArchive`、`statusAuditErrors` 与 `removedRequirementErrors`；④ 先写账本（epochs/retiredRequirements/coveredRedirects/prunedChanges）再执行 `git rm -r` 与重建 `INDEX.md`；⑤ 重复运行幂等（并保持 `openspec/changes/archive/` 为真实目录非 symlink）；
+   - 新增 `probes/analyze/<openspec-history>.ts`（`pnpm openspec:history <id>`，`show` 面）；
+   - 在 `openspec` gate 增加软容量提示（归档目录 `> 100` 时提醒执行 `pnpm openspec:gc`）。
+3. **Slice 3（首轮切分落盘与 `openspec/` 治理文档同步）**：
+   - 运行 `pnpm openspec:gc --apply` 将工作树从 556 目录 / 2,649 文件切分收敛至最新 50 目录 / ~250 文件，`INDEX.md` 同步从 167 KiB 降至 ~18 KiB；
+   - 同步更新 [openspec/AGENTS.md](../../../openspec/AGENTS.md)（严守 [process.ts](../../../checks/gates/process.ts#L127-L130) **60 非空行预算**）、[openspec/config.yaml](../../../openspec/config.yaml)（在 `context:` 增加 2–3 行 ~250 B `[外置]` 热窗指路，并在双引号包裹的 `operations.archive.guidance` 中移除 `process-only` 提示）、[openspec/changes/archive/README.md](../../../openspec/changes/archive/README.md)、[docs/engineering/surfaces.md](../../../docs/engineering/surfaces.md) 与 [openspec/triggers.md](../../../openspec/triggers.md#L40) `T-033`；
+   - 全量跑通 `openspec validate --all --strict`、**`openspec validate --archived`**、**`openspec list --archived --json`**、`pnpm openspec:check`、`pnpm verify --strict-warnings` 与 `pnpm test:checks`。
