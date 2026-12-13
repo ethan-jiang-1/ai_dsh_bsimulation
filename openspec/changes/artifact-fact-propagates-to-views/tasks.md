@@ -12,7 +12,7 @@
 - [x] 1.8 BUG-775 one rule id per failure line
 - [x] 1.9 BUG-769 an unreadable run set is a degraded row
 - [ ] 1.10 BUG-757 the register's status column is resolved by header
-- [ ] 1.11 BUG-758 `CURRENT.md` is read through the fence-aware grammar — **note**: `unfencedText` takes a `ParsedDocument`, not a string; passing the raw text made `compassValue` return null for every field and took 4 gate suites red (measured twice). The fix is `unfencedText(parseDocument(text))` behind a safe wrapper that reports a grammar error instead of throwing, because the compass gate must still be able to reject malformed input.
+- [x] 1.11 BUG-758 `CURRENT.md` is read through the fence-aware grammar — **note**: `unfencedText` takes a `ParsedDocument`, not a string; passing the raw text made `compassValue` return null for every field and took 4 gate suites red (measured twice). The fix is `unfencedText(parseDocument(text))` behind a safe wrapper that reports a grammar error instead of throwing, because the compass gate must still be able to reject malformed input.
 - [ ] 1.12 BUG-766 the Cases grid cannot be widened by one token
 - [ ] 1.13 BUG-777 a projection failure keeps its code and its repair hint
 
@@ -36,7 +36,7 @@
   - `vitest run tests/lib/cockpit/cockpit-process.spec.ts` → 41 passed
   - `vitest run tests/cli/commands-errors.spec.ts` → 21 passed
   - `vitest run tests/contracts/cockpit-cases-client.spec.ts` → 28 passed
-  - `pnpm test` → 303 files / 2867 tests passed
+  - `pnpm test` → 303 files / 2868 tests passed
 - 证据坐标: 见 design.md 的成员表
 - 先红检查: 每张已落卡都有实测红（775/769 用 stash 复核）
 - 未执行的检查: 5 张卡未落地；`pnpm verify:ci` 由 CI 负责

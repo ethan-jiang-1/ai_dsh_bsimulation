@@ -22,7 +22,7 @@ projection, one client contract module.
 | BUG-775 | symlinked FINAL | `G18: G18: …` | `tests/lib/gates/artifact-gates.spec.ts :: each gate failure names its rule and artifact exactly once` |
 | BUG-769 | unreadable `runs/` | empty state | `tests/contracts/cockpit-cases-client.spec.ts :: an unreadable runs directory renders a degraded row, not the empty state` |
 | BUG-757 | reordered register columns | rejected judgment closes | pending fixture |
-| BUG-758 | fenced decoy in `CURRENT.md` | forged compass passes | pending |
+| BUG-758 | fenced decoy in `CURRENT.md` | forged compass passes | `tests/lib/gates/gate-strength.spec.ts :: a fenced CURRENT.md phase decoy cannot hide a forged visible compass` |
 | BUG-766 | 400-char unbroken token | grid overflows | pending |
 | BUG-777 | any projection failure | one generic sentence | pending |
 
