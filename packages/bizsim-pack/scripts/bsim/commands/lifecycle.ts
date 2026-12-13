@@ -240,7 +240,8 @@ export const advance = {
       ? ['record', ...baseGates]
       : baseGates
     if (gates.length > 0) {
-      const result = runGates(runDir, gates)
+      // The transition judges the phase it enters, not the one still on disk.
+      const result = runGates(runDir, gates, undefined, { targetPhase: target })
       if (!result.ok) {
         const failed = result.parts.filter(part => !part.ok).map(part => part.name).join(',')
         appendCheckLog(runDir, `advance:${target}`, false, `failed ${failed}: ${result.errors.join('; ')}`)

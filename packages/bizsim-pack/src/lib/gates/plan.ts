@@ -6,6 +6,7 @@ import { comparisonSet } from '../decisions.ts'
 import { readState, type RunState } from '../state.ts'
 import { asText, errorMessageOf } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
+import type { GateEvalOptions } from '../check.ts'
 
 const LEVELS = ['sketch', 'draft', 'candidate'] as const
 
@@ -98,7 +99,7 @@ function planSubjects(runDir: string, state: RunState, errors: string[]): string
   return state.active_candidate ? [state.active_candidate] : []
 }
 
-function checkCandidatePlan(runDir: string, candidate: string): string[] {
+function checkCandidatePlan(runDir: string, candidate: string, targetPhase: string | null): string[] {
   const files = caseFiles(runDir)
   const file = path.join(runDir, 'candidates', candidate, 'PLAN.md')
   if (!files.exists(file)) return [`candidates/${candidate}/PLAN.md is missing`]
@@ -110,8 +111,13 @@ function checkCandidatePlan(runDir: string, candidate: string): string[] {
   // A sketch is a pre-comparison convenience; the validated boundary requires
   // the full plan matrix (artifacts/candidate-plan spec).
   if (validLevel && level === 'sketch') {
-    let phase: string | null = null
-    try { phase = readState(runDir).phase } catch { phase = null }
+    // The boundary is the phase being entered, not the one already committed:
+    // `bsim advance --to validated` evaluates while the state still says
+    // `candidates`, so reading state alone let a sketch through (BUG-736).
+    let phase: string | null = targetPhase
+    if (phase === null) {
+      try { phase = readState(runDir).phase } catch { phase = null }
+    }
     if (phase === 'validated' || phase === 'closed') {
       errors.push(`PLAN.md plan_level sketch is not accepted at ${phase}; declare draft or candidate`)
     }
@@ -133,8 +139,11 @@ function checkCandidatePlan(runDir: string, candidate: string): string[] {
   return errors
 }
 
-/** Validate the candidate PLAN.md gate for `decision_review` runs. */
-export function checkPlan(runDir: string): GateCheckResult {
+/**
+ * Validate the candidate PLAN.md gate for `decision_review` runs. The optional
+ * target phase lets `bsim advance` evaluate the boundary the run is entering.
+ */
+export function checkPlan(runDir: string, options?: GateEvalOptions): GateCheckResult {
   let state: RunState
   try {
     state = readState(runDir)
@@ -148,8 +157,9 @@ export function checkPlan(runDir: string): GateCheckResult {
   const subjects = planSubjects(runDir, state, errors)
   if (subjects === null) return { ok: false, errors }
   if (subjects.length === 0) return { ok: false, errors: ['plan gate needs an active candidate; select one first'] }
+  const targetPhase = options?.targetPhase ?? null
   for (const candidate of subjects) {
-    const found = checkCandidatePlan(runDir, candidate)
+    const found = checkCandidatePlan(runDir, candidate, targetPhase)
     if (subjects.length > 1) errors.push(...found.map(error => `candidates/${candidate}: ${error}`))
     else errors.push(...found)
   }

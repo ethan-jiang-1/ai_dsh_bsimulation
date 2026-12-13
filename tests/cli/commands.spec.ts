@@ -8,12 +8,27 @@ import { calc } from '../../packages/bizsim-pack/scripts/bsim/commands/calc.ts'
 import { digest } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.ts'
 import { check } from '../../packages/bizsim-pack/scripts/bsim/commands/check.ts'
 import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.ts'
-import { status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
+import { advance, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
+import { decide } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
+import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts'
 import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.ts'
 import { errorMessage } from '../../checks/gates/lib.ts'
-import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../helpers/run.ts'
+import {
+  confirmFrame,
+  freshRun,
+  seedReviewed,
+  syncEvidenceHeaders,
+  writeAssessment,
+  writeBasis,
+  writeCandidate,
+  writeFinal,
+  writePanel,
+  writePevLane,
+  writeScenarios,
+} from '../helpers/run.ts'
 
 /** One derived row of `scenarios/model.json` this suite reads. */
 interface DerivedRow {
@@ -281,4 +296,78 @@ test('digest and calc name a directory artifact without a kernel errno', () => {
   fs.mkdirSync(path.join(runDir, 'scenarios/model.json'), { recursive: true })
   assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), /scenarios\/model\.json is not a regular file/)
   assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), (error: unknown) => !/EISDIR/.test(errorMessage(error)))
+})
+
+/** A sketch-level candidate plan: the three pre-comparison tables and nothing draft-level. */
+function writeSketchCandidate(runDir: string, id: string): string {
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as { iteration?: number; basis_digest?: string | null }
+  const dir = path.join(runDir, 'candidates', id)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), [
+    `# Candidate ${id}`,
+    '',
+    '- plan_level: sketch',
+    `- source_iteration: ${state.iteration ?? 0}`,
+    `- source_basis_digest: ${state.basis_digest ?? 'TBD'}`,
+    '',
+    '## Plan At A Glance',
+    '',
+    '| item | statement | linked D-ID or assumption |',
+    '|---|---|---|',
+    '| goal / decision question | thin sketch | B-001 |',
+    '',
+    '## Decision Basis',
+    '',
+    '| claim | linked D-ID / assumption | review status | evidence | plan effect | validation route |',
+    '|---|---|---|---|---|---|',
+    '| thin claim | D-001 | accepted | SRC-1 | base | PEV-C |',
+    '',
+    '## Scenario Fit',
+    '',
+    '| scenario | why this path fits | key assumption | trigger |',
+    '|---|---|---|---|',
+    '| base | as written | pricing holds | cash below zero |',
+    '',
+  ].join('\n'), 'utf8')
+  return dir
+}
+
+// BUG-736 regression
+test('bsim advance --to validated refuses candidate PLAN.md with plan_level sketch and leaves state at candidates', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  seedReviewed(runDir)
+  confirmFrame(runDir)
+  advance.run({ positional: ['advance', runDir], flags: { to: 'framed' } })
+  advance.run({ positional: ['advance', runDir], flags: { to: 'basis' } })
+  decide.run({
+    positional: ['decide', runDir],
+    flags: { type: 'basis_authorize', option: 'approve', digest: basisDigest(runDir), owner: 'operator' },
+  })
+  advance.run({ positional: ['advance', runDir], flags: { to: 'simulated' } })
+  writePanel(runDir)
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  syncEvidenceHeaders(runDir)
+  advance.run({ positional: ['advance', runDir], flags: { to: 'reviewed' } })
+  assert.equal(readState(runDir).phase, 'reviewed')
+
+  writeSketchCandidate(runDir, 'C1')
+  decide.run({ positional: ['decide', runDir], flags: { type: 'review_route', option: 'candidates', owner: 'operator' } })
+  decide.run({ positional: ['decide', runDir], flags: { type: 'candidate_selection', option: 'select', candidate: 'C1', owner: 'operator' } })
+  writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass')
+  syncEvidenceHeaders(runDir)
+  advance.run({ positional: ['advance', runDir], flags: { to: 'candidates' } })
+  assert.equal(readState(runDir).phase, 'candidates')
+
+  assert.throws(
+    () => advance.run({ positional: ['advance', runDir], flags: { to: 'validated' } }),
+    /plan_level sketch is not accepted at validated/,
+    'a thin sketch plan must not reach validated',
+  )
+  assert.equal(readState(runDir).phase, 'candidates', 'a refused advance must leave the phase unchanged')
+
+  // Boundary: the same candidate declared draft advances.
+  writeCandidate(runDir, 'C1')
+  syncEvidenceHeaders(runDir)
+  advance.run({ positional: ['advance', runDir], flags: { to: 'validated' } })
+  assert.equal(readState(runDir).phase, 'validated')
 })

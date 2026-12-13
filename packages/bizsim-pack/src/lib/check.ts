@@ -22,7 +22,13 @@ import { isArtifactReadError } from './read.ts'
 export type { GateCheckResult } from './gates/read-state.ts'
 export { phaseGates } from './gates/phase-gates.ts'
 
-const CHECKS: Readonly<Record<string, (runDir: string) => GateCheckResult>> = {
+/** Evaluation context a transition knows and a standalone check does not. */
+export interface GateEvalOptions {
+  /** The phase the run is about to enter; a gate may judge that boundary. */
+  readonly targetPhase?: string | undefined
+}
+
+const CHECKS: Readonly<Record<string, (runDir: string, options?: GateEvalOptions) => GateCheckResult>> = {
   structure: checkStructure,
   pack: checkAgentPack,
   record: checkRecord,
@@ -97,12 +103,17 @@ function legacyResult(name: string, version: number | null | undefined): NamedGa
   }
 }
 
-function evaluateGate(runDir: string, name: string, version: number | null): NamedGateResult {
+function evaluateGate(
+  runDir: string,
+  name: string,
+  version: number | null,
+  options: GateEvalOptions = {},
+): NamedGateResult {
   if (!gateApplies(name, version)) return legacyResult(name, version)
   const check = CHECKS[name]
   if (!check) throw new Error(`unknown gate: ${name}`)
   try {
-    return { name, ...check(runDir) }
+    return { name, ...check(runDir, options) }
   } catch (error) {
     // A grammar violation or a classified artifact read is a failed gate with
     // its artifact named, not a crash.
@@ -113,8 +124,13 @@ function evaluateGate(runDir: string, name: string, version: number | null): Nam
   }
 }
 
-function evaluate(runDir: string, names: readonly string[], version: number | null): GateAggregateResult {
-  const parts = names.map(name => evaluateGate(runDir, name, version))
+function evaluate(
+  runDir: string,
+  names: readonly string[],
+  version: number | null,
+  options: GateEvalOptions = {},
+): GateAggregateResult {
+  const parts = names.map(name => evaluateGate(runDir, name, version, options))
   return {
     ok: parts.every(part => part.ok),
     errors: parts.flatMap(part => part.errors.map(error => `${part.name}: ${error}`)),
@@ -123,10 +139,15 @@ function evaluate(runDir: string, names: readonly string[], version: number | nu
 }
 
 /** Evaluate a gate set; every error names the gate that produced it. */
-export function runGates(runDir: string, gates: readonly string[], version: number | null = runSchemaVersion(runDir)): GateAggregateResult {
+export function runGates(
+  runDir: string,
+  gates: readonly string[],
+  version: number | null = runSchemaVersion(runDir),
+  options: GateEvalOptions = {},
+): GateAggregateResult {
   const parts = gates.flatMap((name): NamedGateResult[] => {
-    if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES, version).parts
-    return [evaluateGate(runDir, name, version)]
+    if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES, version, options).parts
+    return [evaluateGate(runDir, name, version, options)]
   })
   return {
     ok: parts.every(part => part.ok),
