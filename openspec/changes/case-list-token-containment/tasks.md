@@ -44,3 +44,20 @@
 **But it is not yet a regression**: `pnpm test:page` exits 0 **with and without** the three CSS rules, because the probe's exit status reflects `view.ok` (no crash), not the per-surface `checks`. The observation exists; the assertion that consumes it does not.
 
 Next: make the new surface's checks part of the probe's verdict (as `surfaceMatrix`'s `zeroCardOverflow` is meant to be), or assert the reported `checks` from a test that reads `runtime/e2e/dom/report.json`. Until one of those is in place, BUG-766 stays unproven and this change stays open.
+
+## Round 53: `prove-red` cannot certify a layout fix (measured)
+
+`pnpm backlog:prove-red BUG-766-cases-long-token-overflow` fails by construction:
+
+- the reverse patch that reintroduces the defect is the **three CSS rules**;
+- the named coordinate must be a `tests|checks/**` file, and the only such file is the pure evaluator `evaluateCardOverflow`, which is fed literal widths and therefore still passes with the CSS reverted (`prove-red` reports "the named test passed with the reverse patch applied");
+- pointing the coordinate at the probe is not possible: `permanentRegression` only accepts `tests|checks/**`, and a browser probe cannot run inside `pnpm test`.
+
+So the defect class is outside `prove-red`'s reach: it is a **rendered-layout** property, and the repo's page-evidence lane (`test:page`) is the only place it can be observed. The honest evidence is the pair recorded in the card:
+
+| condition | `pnpm test:page` | `zeroMasterOverflow` | `actionsInsideViewport` |
+|---|---|---|---|
+| three CSS rules present | exit 0 | true | true |
+| rules removed, client rebuilt | exit 1 | false | false |
+
+**Decision needed (human or reviewer):** either (a) 766 closes on the page-evidence pair and `prove-red` is recorded as structurally inapplicable for this class (a precedent worth putting in `docs/engineering/testing.md`), or (b) 766 stays `已落修` and unclosed, like it did across C3. What must not happen is a fabricated `prove-red` coordinate.
