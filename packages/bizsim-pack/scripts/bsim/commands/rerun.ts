@@ -1,10 +1,10 @@
 import { requireDir, requireText, statusOf, validateFlags, type CliCommand } from '../args.ts'
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
-import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.ts'
+import { appendCheckLog, appendJournal, archivedDecisionLines } from '../../../src/lib/ledger.ts'
 import { templateDir } from '../../../src/lib/paths.ts'
 import { stateSchemaVersion } from '../../../src/lib/compat.ts'
 import { mutateState, readState, withLock } from '../../../src/lib/state.ts'
-import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
+import { appendContained, rotateRunIterationDirs } from '../../../src/lib/write.ts'
 
 const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions']
 
@@ -35,6 +35,12 @@ export const rerun = {
       const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir())
       let next
       try {
+        // H0 provenance is a whole-case fact: the per-iteration ledger is fresh,
+        // but the confirmed frame row travels with the case so `--gate frame`
+        // and `--gate all` keep meaning what they say (BUG-737).
+        for (const line of archivedDecisionLines(runDir, old, 'frame_run')) {
+          appendContained(runDir, 'decisions/DECISIONS.md', `${line}\n`)
+        }
         next = mutateState(runDir, (draft) => {
           draft.iteration = old + 1
           draft.phase = 'basis'

@@ -82,18 +82,15 @@ export function retryExhausted(runDir: string, candidates: readonly string[]): b
   return candidates.some(id => pevAttempts(runDir, id).filter(attempt => attempt.verdict === 'fail').length >= 3)
 }
 
-/** Parse the decision ledger into rows; the note is optional. */
-export function decisionRows(runDir: string): DecisionRow[] {
-  const file = path.join(runDir, 'decisions/DECISIONS.md')
-  const files = caseFiles(runDir)
-  if (!files.exists(file)) return []
+/** Parse one decision ledger document into rows; the note is optional. */
+export function parseDecisionRows(text: string, label = 'decisions/DECISIONS.md'): DecisionRow[] {
   const rows: DecisionRow[] = []
   const seen = new Set<string>()
-  for (const cells of registerRows(parseDocument(files.read(file)), /^DEC-\d+$/)) {
+  for (const cells of registerRows(parseDocument(text), /^DEC-\d+$/)) {
     if (cells.length < 7) continue
     const id = cells[0] ?? ''
     if (seen.has(id)) {
-      throw new GrammarError(RULE.DUPLICATE, `decisions/DECISIONS.md repeats ${id}`)
+      throw new GrammarError(RULE.DUPLICATE, `${label} repeats ${id}`)
     }
     seen.add(id)
     rows.push({
@@ -108,6 +105,14 @@ export function decisionRows(runDir: string): DecisionRow[] {
     })
   }
   return rows
+}
+
+/** Parse the live decision ledger into rows; an absent ledger is empty. */
+export function decisionRows(runDir: string): DecisionRow[] {
+  const file = path.join(runDir, 'decisions/DECISIONS.md')
+  const files = caseFiles(runDir)
+  if (!files.exists(file)) return []
+  return parseDecisionRows(files.read(file))
 }
 
 /** Latest row of one type, optionally restricted to the row's phase. */

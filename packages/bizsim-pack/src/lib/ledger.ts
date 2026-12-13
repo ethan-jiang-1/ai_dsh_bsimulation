@@ -6,6 +6,7 @@ import {
   decisionNoteValue,
   decisionRejection,
   decisionRows,
+  parseDecisionRows,
   hasDecisionTypeAt,
   latestDecision,
   retryExhausted,
@@ -27,6 +28,7 @@ export {
   decisionNoteValue,
   decisionRejection,
   decisionRows,
+  parseDecisionRows,
   hasDecisionTypeAt,
   latestDecision,
 }
@@ -80,8 +82,65 @@ export function appendJournal(runDir: string, actor: string, text: string): void
 }
 
 /** Next free DEC-NNN, derived from the ledger through the artifact grammar. */
-function nextDecisionId(runDir: string): string {
+/**
+ * Raw ledger lines of one confirmed decision type from an archived iteration.
+ *
+ * `bsim rerun` rotates `decisions/` per iteration, so a whole-case fact (H0's
+ * `frame_run confirm`) is carried forward as the same row rather than lost with
+ * the iteration it was recorded in (BUG-737). The id stays unique, and the
+ * allocator reads archived ids so it is never reused.
+ */
+export function archivedDecisionLines(runDir: string, iteration: string | number, type: string): string[] {
+  const files = caseFiles(runDir)
+  const file = path.join(runDir, 'history', `iter-${iteration}`, 'decisions/DECISIONS.md')
+  if (!files.exists(file)) return []
+  let rows: ReturnType<typeof parseDecisionRows>
+  try {
+    rows = parseDecisionRows(files.read(file), `history/iter-${iteration}/decisions/DECISIONS.md`)
+  } catch (error) {
+    if (!(error instanceof Error && error.name === 'GrammarError')) throw error
+    return []
+  }
+  const ids = new Set(rows.filter(row => row.type === type && row.status === 'confirmed').map(row => row.id))
+  return files.read(file)
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line.startsWith('| DEC-') && ids.has(line.slice(1).split('|')[0]?.trim() ?? ''))
+}
+
+/**
+ * The highest id any archived iteration already issued.
+ *
+ * A case rerun before the ledger stayed put has its earlier rows under
+ * `history/iter-<n>/decisions/`; the protocol forbids reusing an id "even after
+ * deletion", so the allocator must read those copies too (BUG-737).
+ */
+function highestArchivedDecisionId(runDir: string): number {
+  const files = caseFiles(runDir)
+  const history = path.join(runDir, 'history')
+  if (!files.exists(history)) return 0
   let highest = 0
+  for (const name of files.list(history)) {
+    if (!name.startsWith('iter-')) continue
+    const ledger = path.join(history, name, 'decisions/DECISIONS.md')
+    if (!files.exists(ledger)) continue
+    let rows
+    try {
+      rows = parseDecisionRows(files.read(ledger), `history/${name}/decisions/DECISIONS.md`)
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'GrammarError')) throw error
+      continue
+    }
+    for (const row of rows) {
+      const match = /^DEC-(\d+)$/.exec(row.id)
+      if (match?.[1]) highest = Math.max(highest, Number(match[1]))
+    }
+  }
+  return highest
+}
+
+function nextDecisionId(runDir: string): string {
+  let highest = highestArchivedDecisionId(runDir)
   for (const row of decisionRows(runDir)) {
     const match = /^DEC-(\d+)$/.exec(row.id)
     if (match?.[1]) highest = Math.max(highest, Number(match[1]))

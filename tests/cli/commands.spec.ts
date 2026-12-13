@@ -13,6 +13,7 @@ import { decide } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
+import { rerun } from '../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts'
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts'
 import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.ts'
 import { errorMessage } from '../../checks/gates/lib.ts'
@@ -332,8 +333,8 @@ function writeSketchCandidate(runDir: string, id: string): string {
   return dir
 }
 
-// BUG-736 regression
-test('bsim advance --to validated refuses candidate PLAN.md with plan_level sketch and leaves state at candidates', () => {
+/** A reviewed `decision_review` case built through the in-process CLI handlers. */
+function reviewedDecisionCase(): string {
   const runDir = freshRun({ type: 'decision_review' })
   seedReviewed(runDir)
   confirmFrame(runDir)
@@ -348,6 +349,12 @@ test('bsim advance --to validated refuses candidate PLAN.md with plan_level sket
   writePevLane(runDir, 'pev/a', 1, 'pass')
   syncEvidenceHeaders(runDir)
   advance.run({ positional: ['advance', runDir], flags: { to: 'reviewed' } })
+  return runDir
+}
+
+// BUG-736 regression
+test('bsim advance --to validated refuses candidate PLAN.md with plan_level sketch and leaves state at candidates', () => {
+  const runDir = reviewedDecisionCase()
   assert.equal(readState(runDir).phase, 'reviewed')
 
   writeSketchCandidate(runDir, 'C1')
@@ -370,4 +377,47 @@ test('bsim advance --to validated refuses candidate PLAN.md with plan_level sket
   syncEvidenceHeaders(runDir)
   advance.run({ positional: ['advance', runDir], flags: { to: 'validated' } })
   assert.equal(readState(runDir).phase, 'validated')
+})
+
+// BUG-737 regression
+test('bsim rerun preserves H0 frame confirmation for --gate frame/--gate all and keeps DEC-* IDs monotonic across iterations', () => {
+  const runDir = reviewedDecisionCase()
+  const decisionIds = (): number[] => {
+    const ledger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
+    return [...ledger.matchAll(/\bDEC-(\d+)\b/g)].map(match => Number(match[1] ?? 0))
+  }
+  const historyIds = (): number[] => {
+    const root = path.join(runDir, 'history')
+    if (!fs.existsSync(root)) return []
+    return fs.readdirSync(root)
+      .filter(name => name.startsWith('iter-'))
+      .flatMap((name) => {
+        const ledger = path.join(root, name, 'decisions/DECISIONS.md')
+        if (!fs.existsSync(ledger)) return []
+        return [...fs.readFileSync(ledger, 'utf8').matchAll(/\bDEC-(\d+)\b/g)].map(match => Number(match[1] ?? 0))
+      })
+  }
+  assert.equal(check.run({ positional: ['check', runDir], flags: { gate: 'frame' } }), 0, 'the case starts frame-green')
+  const beforeMax = Math.max(...decisionIds())
+
+  rerun.run({ positional: ['rerun', runDir], flags: { reason: 'updated burn' } })
+  assert.equal(readState(runDir).phase, 'basis')
+
+  // H0 provenance belongs to the whole case, not to one iteration: the
+  // confirmed frame row travels forward, and the archived ledger keeps the
+  // per-iteration rows as history.
+  assert.equal(check.run({ positional: ['check', runDir], flags: { gate: 'frame' } }), 0, 'rerun must preserve the H0 frame confirmation')
+  const liveLedger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
+  assert.match(liveLedger, /\| frame_run \| intake \| confirm \|/, 'the confirmed H0 frame row is carried forward')
+  assert.ok(historyIds().includes(beforeMax), 'the archived iteration keeps its ledger as history')
+
+  decide.run({
+    positional: ['decide', runDir],
+    flags: { type: 'basis_authorize', option: 'approve', digest: basisDigest(runDir), owner: 'operator' },
+  })
+  const afterMax = Math.max(...decisionIds())
+  assert.ok(
+    afterMax > Math.max(beforeMax, ...historyIds()),
+    `a new decision must issue an id greater than every prior one (got DEC-${afterMax} after DEC-${beforeMax})`,
+  )
 })
