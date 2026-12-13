@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P1
 fix: rerun-research-approval-frontier
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer5
+review_note: defect and its fix specification came from reviewer5's BUG-737 review (F11); implemented as the card's option A (carry the approval row); pnpm backlog:prove-red BUG-749 RED then GREEN
 ---
 
 # BUG-749: bsim rerun rotates the confirmed research_approve row away while research/plan.json stays approved
