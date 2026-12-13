@@ -1363,3 +1363,26 @@ test('each gate failure names its rule and artifact exactly once', () => {
   }
   assert.ok(result.errors.some(line => /^G18: .*FINAL\.md/.test(line)), result.errors.join('; '))
 })
+
+// BUG-757 regression
+test('final resolves D-ID status by header and refuses a rejected judgment', () => {
+  // `didStatuses` read `cells[6]` while the register is parsed by header. A legal
+  // column reorder put `plan_effect` (accepted) in that cell, so a rejected
+  // judgment closed as settled (BUG-757).
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never, body: 'The judgment D-001 holds.' })
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISIONS.md'), [
+    '# Decisions',
+    '',
+    '| D-ID | claim / judgment | basis_refs | evidence_refs | confidence | impact | plan_effect | reviewer | status |',
+    '|---|---|---|---|---|---|---|---|---|',
+    '| D-001 | expand | B-001 | SRC-001 | 3 | high | accepted | ana | rejected |',
+    '',
+  ].join('\n'), 'utf8')
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false, 'a rejected judgment cannot support FINAL')
+  assert.match(result.errors.join('; '), /D-001/)
+  assert.match(result.errors.join('; '), /rejected/)
+})

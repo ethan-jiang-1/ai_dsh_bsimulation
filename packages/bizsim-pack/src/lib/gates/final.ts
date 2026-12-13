@@ -5,7 +5,7 @@ import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '..
 import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
 import { briefDigest, readBrief, readRegion, regionDigest, type DecisionBrief } from '../brief.ts'
-import { GrammarError, isPlaceholderText, parseDocument, registerRows, unfencedText } from '../document.ts'
+import { GrammarError, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 
@@ -48,11 +48,20 @@ function didStatuses(runDir: string): Map<string, string> {
   const files = caseFiles(runDir)
   const file = path.join(runDir, 'assessment/DECISIONS.md')
   if (!files.exists(file)) return new Map()
+  const doc = parseDocument(files.read(file))
+  // The register is parsed by header everywhere else; a fixed cell index only
+  // works for the canonical column order, so a legal reorder made a rejected
+  // judgment read as settled (BUG-757).
+  const table = registerTable(doc)
+  const named = registerColumn((table?.headers ?? []).map(header => header.trim().toLowerCase()), 'status')
+  // A table without a `status` header keeps the historical cell, so a legacy
+  // register row set does not silently lose its settlement check.
+  const statusIndex = named >= 0 ? named : 6
   const statuses = new Map<string, string>()
-  for (const cells of registerRows(parseDocument(files.read(file)), /^D-\d+$/)) {
+  for (const cells of registerRows(doc, /^D-\d+$/)) {
     const id = cells[0]
-    const status = cells[6]
-    if (cells.length >= 9 && id !== undefined && status !== undefined) statuses.set(id, status)
+    const status = cells[statusIndex]
+    if (id !== undefined && status !== undefined && status !== '') statuses.set(id, status)
   }
   return statuses
 }
