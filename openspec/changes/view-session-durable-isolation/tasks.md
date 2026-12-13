@@ -27,5 +27,6 @@
 
 ## Deviation Register
 
+- mutation evidence: the card's reverse patch (memory-only `isHostViewSession`) turns the restart regression red on the tools assertion; deleting `isHostViewSession` from `installSessionLink` turns it red on the `session_id` assertion; re-inserting `clearHostViewSession` before reset validation turns the refused-reset regression red. All three mutations were run and observed.
 - review corrections: the independent review found that a refused `mode: 'reset'` cleared the mark before validating (now cleared only after a committed move, with a regression), that the durable fact needed a data-card row (added), and that the failure branches were untested (mark-write and mark-read fault-injection added).
 - 影响面 attribution: this change was created while the fence change was still open, so the delivery window also contains that change's files; only `host/workspace.ts`, `host/trace-log.ts`, and `host-typed-tools.spec.ts` belong here.
