@@ -51,6 +51,12 @@ const plan = {
     if (!validatePlan(data)) throw new Error(`invalid research plan: ${file}`)
     withLock(runDir, () => {
       assertAgentPack(runDir)
+      // A terminal or blocked case must not have its artifact set rewritten;
+      // `approve`/`record`/`accept` are all phase-bound, `plan` was not (BUG-779).
+      const status = readState(runDir).status
+      if (status === 'blocked' || status === 'superseded' || readState(runDir).phase === 'closed') {
+        throw new Error(`research plan refused: case is ${status === 'blocked' || status === 'superseded' ? status : 'closed'}`)
+      }
       writePlan(runDir, data)
     })
     process.stdout.write(`wrote research/plan.json (${data.urls.length} URL(s)); approve it before execution\n`)

@@ -11,7 +11,7 @@ import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.ts
 import { advance, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
 import { decide, session } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
-import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
 import { research } from '../../packages/bizsim-pack/scripts/bsim/commands/research.ts'
 import { rerun } from '../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts'
@@ -722,4 +722,35 @@ test('session refuses a pack-mismatched case before writing state', () => {
     null,
     'no session is written',
   )
+})
+
+// BUG-779 regression
+test('research plan refuses terminal or blocked cases', () => {
+  // `plan` only took the lock and wrote the plan; `approve`/`record`/`accept` all
+  // bound themselves to a phase, so a closed/published/blocked case had its
+  // artifact set rewritten (BUG-779).
+  const plan = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-plan-779-')), 'plan.json')
+  fs.writeFileSync(plan, `${JSON.stringify({
+    schema: 1,
+    plan_id: 'RP-1',
+    gap_basis_refs: ['B-001'],
+    purpose: 'resolve the pricing gap',
+    urls: [{ url: 'https://example.test/a', purpose: 'pricing fact' }],
+    limits: { max_requests: 1, timeout_ms: 10000 },
+    output_handling: 'metadata and hash only',
+    status: 'draft',
+  }, null, 2)}\n`, 'utf8')
+
+  for (const status of ['blocked', 'superseded'] as const) {
+    const runDir = freshRun({ type: 'decision_review' })
+    mutateState(runDir, (state) => { state.status = status })
+    const target = path.join(runDir, 'research/plan.json')
+    const before = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null
+    assert.throws(
+      () => research.run({ positional: ['research', 'plan', runDir], flags: { file: plan } }),
+      `${status}: a terminal case refuses the write`,
+    )
+    const after = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null
+    assert.equal(after, before, `${status}: the artifact is not rewritten`)
+  }
 })
