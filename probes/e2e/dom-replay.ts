@@ -2530,7 +2530,7 @@ async function run() {
   }))
   const {
     docView, settings, studioNarrow, cashflowLab, composerNarrow390, surfaceMatrix,
-    casesMobileError, docActionsCompact390, anchoredPanels,
+    casesMobileError, casesLongToken, docActionsCompact390, anchoredPanels,
   } = sessionResult
 
   let checks: Record<string, boolean> | null = null
@@ -2564,6 +2564,7 @@ async function run() {
     composerNarrow390,
     surfaceMatrix,
     casesMobileError,
+    casesLongToken,
     docActionsCompact390,
     anchoredPanels,
   }

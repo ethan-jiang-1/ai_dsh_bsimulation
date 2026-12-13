@@ -2,11 +2,11 @@
 
 ## 1. A desktop surface that can see the defect
 
-- [x] 1.1 (surface landed) Red: register `casesDesktopLongToken` at 1280×900 with a 400-character
+- [x] 1.1 Red: register `casesDesktopLongToken` at 1280×900 with a 400-character
   title; assert the master's `scrollWidth <= clientWidth` and that every row action
   is inside the viewport. Removing the three CSS rules must make it fail (the matrix
   cannot, which is why this surface exists).
-- [x] 1.2 (superseded: a standalone `casesLongTokenReplay` was simpler than extracting) Extract `renderCasesSurface` from `casesMobileErrorReplay` and keep the 390
+- [x] 1.2 (a standalone `casesLongTokenReplay` was simpler than extracting)  `renderCasesSurface` from `casesMobileErrorReplay` and keep the 390
   view byte-identical in behaviour.
 - [x] 1.3 Wire the view in the three places (`VALID_VIEWS`, `want()` map,
   destructured return) and run `pnpm test:page`.
@@ -25,9 +25,12 @@
 - 失败类: layout regression that no static check can see.
 - 选层理由: 布局只存在于真实浏览器，jsdom 没有 layout；因此用既有的 CDP 页面探针而不是单测
 - 台阶: n/a
-- 实际跑了什么: `pnpm test:page` (measured: exits 0 with and without the CSS on the matrix surface, which is why this view is needed)
-- 证据坐标: the `casesDesktopLongToken` surface's `zeroMasterOverflow` and `actionsInside` checks in the probe output
-- 先红检查: removing the three CSS rules must make the new check false; the matrix run recorded above proves the previous surface could not
+- 实际跑了什么:
+  - `pnpm test:page` **with** the three CSS rules → exit 0, `zeroMasterOverflow: true`, `actionsInsideViewport: true`
+  - `pnpm test:page` **without** them (rebuilt client) → exit 1, `zeroMasterOverflow: false`, `actionsInsideViewport: false`
+  - `pnpm test` → 303 files green; `pnpm verify --strict-warnings` → 32 gates PASS
+- 证据坐标: `probes/e2e/dom-replay.ts` `casesLongTokenReplay`, reported as `report.casesLongToken.checks.zeroMasterOverflow` / `.actionsInsideViewport` (now part of the probe's verdict through `optionalOutputs`)
+- 先红检查: removing the three CSS rules makes `zeroMasterOverflow` and `actionsInsideViewport` false and the probe exits 1 — measured. The earlier matrix attempts could not do this, which is why this view exists
 - 未执行的检查: `pnpm verify:ci` — CI/release own it
 
 ## Deviation Register

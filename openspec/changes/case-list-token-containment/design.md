@@ -11,7 +11,7 @@ drives the real client bundle through CDP and returns `checks` per surface.
 
 | Card | Trigger | Symptom | Permanent regression |
 |---|---|---|---|
-| BUG-766 | a 400-character unbroken title | the list widens and the row actions leave the viewport | the new `casesDesktopLongToken` surface's `zeroMasterOverflow` + `actionsInside` |
+| BUG-766 | a 400-character unbroken title | the list widens and the row actions leave the viewport | `probes/e2e/dom-replay.ts` `casesLongTokenReplay` → `checks.zeroMasterOverflow` + `checks.actionsInsideViewport` (in the probe verdict) |
 
 ## Goals / Non-Goals
 
