@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P0
 fix: advance-target-phase-plan-level
@@ -49,12 +49,25 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "plan_level sketch"` -> FAIL `AssertionError: Missing expected exception: a thin sketch plan must not reach validated`（`advance --to validated` 返回 0，`state.phase` 已变为 validated）
+- 后绿: 同一命令 -> 1 passed（sketch 被拒且 `state.phase` 仍为 candidates；同候选改声明 draft 后正常推进到 validated）
+- 变异: `pnpm backlog:prove-red BUG-736-sketch-plan-bypasses-advance-to-validated-and-closed`（反向补丁见下：`advance` 不再传入目标阶段）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
+index 9762f154..8ee76267 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
++++ b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
+@@ -240,8 +240,7 @@ export const advance = {
+       ? ['record', ...baseGates]
+       : baseGates
+     if (gates.length > 0) {
+-      // The transition judges the phase it enters, not the one still on disk.
+-      const result = runGates(runDir, gates, undefined, { targetPhase: target })
++      const result = runGates(runDir, gates)
+       if (!result.ok) {
+         const failed = result.parts.filter(part => !part.ok).map(part => part.name).join(',')
+         appendCheckLog(runDir, `advance:${target}`, false, `failed ${failed}: ${result.errors.join('; ')}`)
 ```
 
 ## 修复关联
