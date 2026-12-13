@@ -4,7 +4,7 @@
 
 Blocking findings still open, each with the card it belongs to:
 
-- BUG-777: `projectionFailureHint` has no production caller yet; **the three bilingual hint keys now exist** (`brief.error.stateUnreadable` / `.notACase` / `.retry`). Remaining: `helpers.tsx` receives only the `'error'` kind string, so the code must be threaded through its props before it can pick a key; `case-card.tsx` still puts raw `row.error` in the tooltip.
+- BUG-777: `projectionFailureHint` has no production caller yet; **the three bilingual hint keys now exist** (`brief.error.stateUnreadable` / `.notACase` / `.retry`). Remaining: `helpers.tsx` receives only the `'error'` kind string, so the code must be threaded through its props before it can pick a key; `case-card.tsx` now keeps the hint in the tooltip and the raw message in `data-detail`. Still open: the projection box's own hint needs the failure code threaded through its props.
 - BUG-778: `JSON.parse` wrapped; `withLock` ENOTDIR mapped to not-a-run; `readTar` names the archive; `research plan --file` names the input and class — all with regressions. Still open: `case-export`'s manifest parser text.
 - BUG-775: only the rule-id half is fixed; `sources.ts`/`panel.ts` still name the artifact twice (the one owner `read.ts describeArtifactProblem` exists).
 - BUG-766: the named regression feeds literal numbers into a pure function, so reverting the CSS leaves it green; the only layout observation is the probe under `test:page`.
