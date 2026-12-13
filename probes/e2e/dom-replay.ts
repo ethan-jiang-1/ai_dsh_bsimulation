@@ -32,6 +32,7 @@ import {
   GeometryMenuRect,
   SurfaceMatrixFocus,
   SurfaceMatrixGeom,
+  evaluateCardOverflow,
   evaluateComposerGeometry,
   evaluateDocActionsGeometry,
   evaluateDockAlignment,
@@ -1580,6 +1581,19 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
                 pending: 'blocked',
                 session: 'linked',
                 updatedAt: '2026-11-29T00:00:00.000Z',
+              }, {
+                // One unbreakable token: a grid item keeps min-width auto, so if
+                // the row cannot shrink the whole list widens and the row actions
+                // are pushed out of the card (BUG-766).
+                isRun: true,
+                path: '/fixture/ws/runs/case-long-token',
+                slug: 'case-long-token',
+                phase: 'reviewed',
+                runType: 'quick_review',
+                question: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+                ready: 'ready',
+                session: 'unlinked',
+                updatedAt: '2026-11-28T00:00:00.000Z',
               }],
             }],
             currentRun: '/fixture/ws/runs/case-hitl',
@@ -1726,7 +1740,7 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
       exit: view.ok,
       screenshot: fs.existsSync(png),
       zeroDocOverflow: Boolean(g && !g.docOverflow),
-      zeroCardOverflow: Boolean(g && (g.cardOverflows ?? []).length === 0),
+      zeroCardOverflow: Boolean(g) && evaluateCardOverflow((g?.cardOverflows ?? []) as never).ok,
       pairwiseZeroOverlap: Boolean(g && (g.overlapButtons ?? []).length === 0),
       zeroControlOcclusion: Boolean(g && (g.occlusionSamplesCount ?? 0) > 0 && evaluateOcclusionChecks(g.occludedControls ?? []).ok),
       dshInputSingleBorderContained: g?.dshInput?.present === true

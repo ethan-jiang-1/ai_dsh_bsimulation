@@ -448,3 +448,28 @@ export function evaluateInteractiveNesting(violations: readonly InteractiveNesti
   }
   return { ok: problems.length === 0, problems }
 }
+
+/**
+ * A card whose content is wider than its own box.
+ *
+ * A grid item keeps `min-width:auto`, so one unbreakable token widens the track
+ * and pushes the row actions out of the card; `clientWidth`/`scrollWidth` is the
+ * observable that catches it without reading the CSS (BUG-766).
+ *
+ * @param cards - the measured cards (`id`, `clientWidth`, `scrollWidth`)
+ * @returns `ok` plus the ids that overflow, with the extra width each carries
+ */
+export function evaluateCardOverflow(cards?: ReadonlyArray<{ id?: unknown; clientWidth?: unknown; scrollWidth?: unknown }> | null): {
+  ok: boolean
+  overflowing: string[]
+} {
+  const overflowing: string[] = []
+  for (const card of cards ?? []) {
+    const id = typeof card.id === 'string' ? card.id : ''
+    const client = typeof card.clientWidth === 'number' ? card.clientWidth : 0
+    const scroll = typeof card.scrollWidth === 'number' ? card.scrollWidth : 0
+    if (id === '' || client === 0) continue
+    if (scroll > client + 2) overflowing.push(id)
+  }
+  return { ok: overflowing.length === 0, overflowing }
+}

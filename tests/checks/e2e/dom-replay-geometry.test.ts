@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import {
+  evaluateCardOverflow,
   evaluateComposerGeometry,
   evaluateDockAlignment,
   evaluateDocActionsGeometry,
@@ -298,4 +299,19 @@ test('evaluateInteractiveNesting fails when nested interactive elements exist an
   const nested = checkInteractiveNesting([{ childTag: 'button', ancestorTag: 'button', label: 'Chip' }])
   assert.equal(nested.ok, false)
   assert.ok(nested.problems.some(p => /<button> inside <button>/.test(p)))
+})
+
+// BUG-766 regression
+test('a list card that an unbreakable token widened is reported, a contained one is not', () => {
+  // The matrix Cases card holds a 400-character question; the CSS keeps the track
+  // at minmax(0,1fr) and the row at min-width:0, so the card must not overflow.
+  const contained = evaluateCardOverflow([
+    { id: 'matrix-cases', clientWidth: 480, scrollWidth: 480 },
+    { id: 'matrix-brief', clientWidth: 480, scrollWidth: 479 },
+  ])
+  assert.deepEqual(contained, { ok: true, overflowing: [] })
+
+  const widened = evaluateCardOverflow([{ id: 'matrix-cases', clientWidth: 480, scrollWidth: 4020 }])
+  assert.equal(widened.ok, false, 'one unbreakable token must be reported')
+  assert.deepEqual(widened.overflowing, ['matrix-cases'])
 })
