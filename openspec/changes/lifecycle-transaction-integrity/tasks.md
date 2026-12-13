@@ -3,7 +3,7 @@
 ## 1. One transaction per lifecycle mutation
 
 - [x] 1.1 BUG-774 publish refusal appends exactly one FAIL row (red first)
-- [ ] 1.2 BUG-768 decide commits the ledger row and the state together
+- [ ] 1.2 BUG-768 decide commits the ledger row and the state together — **measured**: appending the row after `mutateState` makes the compass (derived *inside* the commit, before the row existed) disagree with the ledger, and `host-typed-tools.spec.ts` loses its `structure` pass. Appending before it is the current, broken order. The fix is a **pre-flight derivation**: export `deriveCompass` (or add a dry-run to `mutateState`) and run it before the append, so an underivable compass fails first and the row still follows the state.
 - [ ] 1.3 BUG-780 advance commits the transition and its audit row together
 - [ ] 1.4 BUG-773 session runs the agent-pack/schema guard before writing state
 - [ ] 1.5 BUG-779 research plan refuses terminal/blocked cases
