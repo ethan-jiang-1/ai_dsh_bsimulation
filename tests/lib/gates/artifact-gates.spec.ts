@@ -15,6 +15,7 @@ import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/f
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
 import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeCandidate, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.ts'
 import { BP, at } from '../../helpers/paths.ts'
+import { ensureBrief } from '../../helpers/brief.ts'
 import type { RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 
 interface BasisJson {
@@ -31,11 +32,13 @@ function freshRun({ type = 'quick_review' } = {}) {
   return runDir
 }
 
-/** H2 is only legal at the review route; seed the row there. */
+/** H2 is only legal at the review route; seed the row there with the brief it needs. */
 function seedDisposition(runDir: string) {
   mutateState(runDir, (state) => {
     state.phase = 'reviewed'
   })
+  // A current-schema case at reviewed owns a brief; adopt verifies its guards.
+  if (!fs.existsSync(path.join(runDir, 'assessment/DECISION.json'))) ensureBrief(runDir)
   appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
 }
 

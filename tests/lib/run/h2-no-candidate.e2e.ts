@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { bsim, initViaCli, writeFinal } from '../../helpers/run.ts'
+import { ensureBrief } from '../../helpers/brief.ts'
 
 function reviewedFinalizeRun(): string {
   const runDir = initViaCli('decision_review')
@@ -13,6 +14,8 @@ function reviewedFinalizeRun(): string {
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
   const h1 = bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'human'])
   assert.equal(h1.status, 0, h1.stderr)
+  // H2 adopt verifies the brief's guards: a current-schema case owns one.
+  ensureBrief(runDir)
   return runDir
 }
 

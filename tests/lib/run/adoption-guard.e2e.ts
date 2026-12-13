@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { bsim, initViaCli, writeCandidate } from '../../helpers/run.ts'
+import { makeLegacy } from '../../helpers/legacy.ts'
 import { ensureBrief, sampleBrief } from '../../helpers/brief.ts'
 import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 
@@ -117,10 +118,24 @@ test('corrupt or null DECISION.json fails closed on adoption', () => {
   const revise = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'revise', '--owner', 'human'])
   assert.equal(revise.status, 0)
 
-  // Absent DECISION.json remains allowed for legacy compatibility.
+  // A current-schema case at validated owns its brief: absence is a refusal.
+  const currentRun = validatedSingleMemberRun()
+  fs.rmSync(path.join(currentRun, 'assessment/DECISION.json'), { force: true })
+  assert.equal(fs.existsSync(path.join(currentRun, 'assessment/DECISION.json')), false)
+  const absent = bsim(['decide', currentRun, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])
+  assert.equal(absent.status, 2)
+  assert.match(absent.stderr, /adopt requires assessment\/DECISION\.json/)
+
+  // A legacy bundle (no run_schema_version) keeps the historical adoption path.
   const runDirLegacy = validatedSingleMemberRun()
-  assert.equal(fs.existsSync(path.join(runDirLegacy, 'assessment/DECISION.json')), false)
+  fs.rmSync(path.join(runDirLegacy, 'assessment/DECISION.json'), { force: true })
+  makeLegacy(runDirLegacy)
   const legacyBriefCheck = sampleBrief(runDirLegacy)
   assert.ok(legacyBriefCheck)
-  assert.equal(bsim(['decide', runDirLegacy, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human']).status, 0)
+  fs.rmSync(path.join(runDirLegacy, 'assessment/DECISION.json'), { force: true })
+  assert.equal(
+    bsim(['decide', runDirLegacy, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human']).status,
+    0,
+    'a legacy bundle keeps adopting without a brief',
+  )
 })

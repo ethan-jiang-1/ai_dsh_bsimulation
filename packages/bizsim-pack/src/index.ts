@@ -414,7 +414,7 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
     // The fences cover every case in the session's workspace, not only the
     // bound one, and keep deciding when no single case resolves (BUG-734).
     const scope = fenceScopeOf(ctx, exec.agent)
-    if (scope.run === null && scope.cases.length === 0) return next()
+    if (scope.run === null && scope.cases.length === 0 && !scope.unreadable) return next()
     const cwd = effectiveWorkingDirOf(ctx, exec.agent) ?? scope.run ?? scope.workspace
     let decision: PolicyDenyDecision | null = null
     try {

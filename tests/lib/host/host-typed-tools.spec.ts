@@ -19,6 +19,8 @@ import { createBizSimHostService } from '../../../packages/bizsim-pack/src/host/
 import {
   clearHostViewSession,
   enterSession,
+  isHostViewSession,
+  markHostViewSession,
 } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import {
   BIZSIM_TYPED_TOOL_NAMES,
@@ -1058,6 +1060,11 @@ test('mode=view viewer session remains read-only and never hijacks session_id af
       })
       await assertViewerReadOnly(second.ctx, restored.agent, 'boot-2')
       assert.equal(fs.readFileSync(modelFile, 'utf8'), modelBefore, 'restored viewer must never write the case')
+      // A real turn emits the events the auto-link listener watches: a persisted
+      // viewer must not claim the unclaimed case it is looking at.
+      const { adapter } = makeTurnAdapter([{ text: 'looked around' }])
+      second.ctx.llm.registerAdapter(['mock'], adapter)
+      await loaderSmoke.runFixtureTurn(second.ctx, { task: 'Look at the case' })
       assert.equal(readState(runDir).session_id ?? null, null, 'a read-only viewer must never claim the case')
     } finally {
       await second.ctx.fiber.dispose()
@@ -1065,6 +1072,60 @@ test('mode=view viewer session remains read-only and never hijacks session_id af
   } finally {
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+// BUG-735 review regressions
+test('a refused reset never demotes a read-only viewer and an unreadable mark fails closed', async () => {
+  const { tmp, ws, runDir } = makeWhatIfRun()
+  const home = path.join(tmp, 'home')
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  const viewerSid = 'session-viewer-guard'
+  const ctx = new Context()
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    ctx.provide('agentPresets', { composedPreset: () => 'lead', presetForSession: () => 'lead' })
+    ctx.plugin(bizsimHost, { hostLog: { logDir: path.join(tmp, 'logs') } })
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    await harness.create(sessionMod.SessionId(viewerSid), { provider: 'mock', model: 'test-model' }, { cwd: ws })
+    assert.equal((await enterSession(ctx, { sessionId: viewerSid, run: runDir, mode: 'view' })).error, undefined)
+
+    // A reset that cannot be performed (no live agent) is refused; the mark
+    // must survive it, whichever refusal path fires.
+    markHostViewSession(ctx, 'session-view-dormant')
+    const refused = await enterSession(ctx, { sessionId: 'session-view-dormant', mode: 'reset' })
+    assert.ok(refused.error, 'the reset is refused')
+    assert.equal(isHostViewSession(ctx, 'session-view-dormant'), true, 'a refused reset must not demote the viewer')
+    clearHostViewSession(ctx, 'session-view-dormant')
+
+    // A mark file that cannot be read still means "read-only".
+    const mark = path.join(home, 'logs', 'view-sessions', `${viewerSid}.json`)
+    assert.ok(fs.existsSync(mark), 'the mark is durable')
+    fs.chmodSync(mark, 0o000)
+    assert.equal(isHostViewSession(ctx, viewerSid), true, 'an unreadable mark fails closed')
+    fs.chmodSync(mark, 0o600)
+
+    // A state directory that cannot be written degrades to memory, not a throw.
+    fs.chmodSync(path.dirname(path.dirname(mark)), 0o500)
+    try {
+      assert.doesNotThrow(() => { markHostViewSession(ctx, 'session-view-other') })
+      assert.equal(isHostViewSession(ctx, 'session-view-other'), true, 'the in-memory fallback still holds the mark')
+    } finally {
+      fs.chmodSync(path.dirname(path.dirname(mark)), 0o700)
+      clearHostViewSession(ctx, 'session-view-other')
+    }
+
+    // A successful reset clears the mark.
+    const reset = await enterSession(ctx, { sessionId: viewerSid, run: runDir, mode: 'reset' })
+    assert.equal(reset.error, undefined)
+    assert.equal(isHostViewSession(ctx, viewerSid), false, 'a committed reset clears the mark')
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    clearHostViewSession(ctx, viewerSid)
+    await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })

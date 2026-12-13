@@ -382,9 +382,13 @@ export function markHostViewSession(ctx: unknown, sessionId: unknown): void {
   try {
     writeKernelFile(file, `${JSON.stringify({ schema: 1, mode: 'view', session_id: sessionId, marked_at: new Date().toISOString() })}\n`)
   } catch (error) {
-    const code = errorCodeOf(error) ?? ''
-    if (!['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR', 'EROFS'].includes(code)) throw error
-    logHost(ctx as HostLoggerContext, 'warn', `view mark not persisted (${code}); this process keeps it in memory only`)
+    // `enterSession` never throws: a host that cannot write its state directory
+    // keeps the mark in memory and says so, rather than failing the view open.
+    logHost(
+      ctx as HostLoggerContext,
+      'warn',
+      `view mark not persisted (${errorCodeOf(error) ?? errorMessageOf(error)}); this process keeps it in memory only`,
+    )
   }
 }
 
@@ -397,9 +401,7 @@ export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
   try {
     removePathForce(file)
   } catch (error) {
-    const code = errorCodeOf(error) ?? ''
-    if (!['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR', 'EROFS'].includes(code)) throw error
-    logHost(ctx as HostLoggerContext, 'warn', `view mark not cleared (${code})`)
+    logHost(ctx as HostLoggerContext, 'warn', `view mark not cleared (${errorCodeOf(error) ?? errorMessageOf(error)})`)
   }
 }
 
@@ -409,7 +411,14 @@ export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
   if (viewSessionFallback.has(sessionId)) return true
   const file = viewMarkFileOf(ctx, sessionId)
   if (file === null) return false
-  return lstatOrNull(file) !== null
+  try {
+    return lstatOrNull(file) !== null
+  } catch (error) {
+    // An unreadable mark must not read as "no mark": the fence fails closed and
+    // the diagnostic names the cause.
+    logHost(ctx as HostLoggerContext, 'warn', `view mark unreadable (${errorMessageOf(error)}); treating the session as read-only`)
+    return true
+  }
 }
 
 function lastWorkingDirectoryChange(events: readonly unknown[]): unknown {
@@ -542,7 +551,10 @@ async function resetSessionWorkspace(
   sessionId: string,
   requestedWorkspace: unknown,
 ): Promise<EnterSessionResult> {
-  clearHostViewSession(ctx, sessionId)
+  // The read-only mark is cleared only after the move commits: a refused reset
+  // must not demote a viewer (BUG-735 review). `wasView` restores it if the
+  // working-directory write itself fails.
+  const wasView = isHostViewSession(ctx, sessionId)
   const rawAgents = hostService(ctx, 'agents')
   const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
   const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
@@ -566,8 +578,10 @@ async function resetSessionWorkspace(
   try {
     await service.set(agentRec, workspace)
   } catch (error) {
+    if (wasView) markHostViewSession(ctx, sessionId)
     return { error: `could not reset workingDirectory to ${workspace}: ${errorMessageOf(error)}` }
   }
+  clearHostViewSession(ctx, sessionId)
   return { run: null, reset: workspace }
 }
 

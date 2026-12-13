@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { ensureBrief } from '../../helpers/brief.ts'
 import {
   phaseSkill,
   nextAction,
@@ -66,6 +67,8 @@ test('the resolver reads the recorded route and disposition from the case', () =
     state.active_candidate = 'C1'
   })
   fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true })
+  // Adopt verifies the brief's guards: a current-schema case at validated owns one.
+  ensureBrief(runDir)
   appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   const returned = readState(runDir)
   assert.equal(phaseSkill(returned, readCompassFacts(runDir)), 'deliver')

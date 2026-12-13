@@ -17,6 +17,7 @@ import { rerun } from '../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts'
 import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.ts'
 import { errorMessage } from '../../checks/gates/lib.ts'
+import { ensureBrief } from '../helpers/brief.ts'
 import {
   confirmFrame,
   freshRun,
@@ -420,4 +421,44 @@ test('bsim rerun preserves H0 frame confirmation for --gate frame/--gate all and
     afterMax > Math.max(beforeMax, ...historyIds()),
     `a new decision must issue an id greater than every prior one (got DEC-${afterMax} after DEC-${beforeMax})`,
   )
+})
+
+// BUG-740 regression
+test('bsim decide adopt fails closed on missing DECISION.json at v12 and rejects non-object conditions without TypeError', () => {
+  const runDir = reviewedDecisionCase()
+  ensureBrief(runDir)
+  decide.run({ positional: ['decide', runDir], flags: { type: 'review_route', option: 'finalize', owner: 'operator' } })
+  const briefFile = path.join(runDir, 'assessment/DECISION.json')
+  const writeBrief = (conditions: unknown[]): void => {
+    const brief = JSON.parse(fs.readFileSync(briefFile, 'utf8')) as {
+      call?: Record<string, unknown>
+      instrument?: { validation?: Record<string, unknown> }
+    }
+    brief.call = { ...(brief.call ?? {}), recommendation: 'conditional_go' }
+    brief.instrument = { validation: { conditions } }
+    fs.writeFileSync(briefFile, `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
+  }
+  const adopt = (): unknown => decide.run({
+    positional: ['decide', runDir],
+    flags: { type: 'candidate_disposition', option: 'adopt', owner: 'operator' },
+  })
+
+  // Control: an unsatisfied critical guard blocks adoption.
+  writeBrief([{ id: 'C-1', severity: 'critical', status: 'pending', text: 'funding proof received' }])
+  assert.throws(adopt, /critical guard unsatisfied/, 'an unsatisfied critical guard must block adoption')
+
+  // A non-object condition is malformed input, not a TypeError.
+  writeBrief([null])
+  assert.throws(
+    adopt,
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error)
+      return /conditions must contain objects/.test(message) && !/Cannot read properties/.test(message)
+    },
+    'a null condition must be named, never a raw TypeError',
+  )
+
+  // A current-schema case at reviewed must carry its brief: absence is not a legacy pass.
+  fs.rmSync(briefFile)
+  assert.throws(adopt, /assessment\/DECISION\.json/, 'a missing current-schema brief must fail closed')
 })

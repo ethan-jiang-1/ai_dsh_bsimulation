@@ -8,7 +8,7 @@
 
 ## 2. Sighting
 
-- [x] 2.1 Real entry: `POST /bizsim/session/enter` (`mode: 'view'`) on an unclaimed case, then a resumed session in a fresh module graph; the typed tools stay hidden, `bizsim_calc({ write: true })` is denied, `scenarios/model.json` is byte-identical, and `state.session_id` stays `null`.
+- [x] 2.1 Real entry: the `enterSession` handler `POST /bizsim/session/enter` drives (`mode: 'view'`) on an unclaimed case, then a resumed session in a fresh module graph; the typed tools stay hidden, `bizsim_calc({ write: true })` is denied, `scenarios/model.json` is byte-identical, and `state.session_id` stays `null`.
 - [x] 2.2 Falsifier: the reverse patch makes `isHostViewSession` read the process-local set only; the named regression must go red.
 
 ## Delivery Record
@@ -23,8 +23,9 @@
 - 实际跑了什么: `pnpm typecheck` (PASS); `pnpm exec vitest run ... tests/lib/host/host-typed-tools.spec.ts` (10 tests); `pnpm exec vitest run ... tests/lib/host tests/contracts` (54 files, 353 tests); `pnpm test:spec` (142 files, 1424 tests) on the tree before the fence review corrections; `pnpm backlog:prove-red BUG-735` RED → GREEN; `pnpm verify:fast`.
 - 证据坐标: `tests/lib/host/host-typed-tools.spec.ts` (`mode=view viewer session remains read-only and never hijacks session_id after host restart`)
 - 先红检查: boot-1 assertions pass and the resume (`boot-2`) assertion fails — `read-only viewer must not see bizsim_calc` (`false !== true`); after the fix the same command passes; `pnpm backlog:prove-red BUG-735-host-view-session-lost-on-restart-allows-write-and-hijack` RED → GREEN recorded in the card.
-- 未执行的检查: `pnpm test` full lanes and `test:coverage` / `test:mutants` (CI/release owns them); `pack-install` and `pack-artifact` (skipped by `verify:fast`)
+- 未执行的检查: `pnpm test` full lanes and `test:coverage` / `test:mutants` (CI/release owns them); `pack-install` and `pack-artifact` (skipped by `verify:fast`); `pnpm test:spec` was run before the fence review corrections and not re-run on this final tree
 
 ## Deviation Register
 
+- review corrections: the independent review found that a refused `mode: 'reset'` cleared the mark before validating (now cleared only after a committed move, with a regression), that the durable fact needed a data-card row (added), and that the failure branches were untested (mark-write and mark-read fault-injection added).
 - 影响面 attribution: this change was created while the fence change was still open, so the delivery window also contains that change's files; only `host/workspace.ts`, `host/trace-log.ts`, and `host-typed-tools.spec.ts` belong here.

@@ -9,7 +9,7 @@
 ## Context
 
 - Deterministic software plane: `enterSession` (`src/host/workspace.ts`) is the only writer of view mode; `activeLeadCaseDirOf`, `installSessionLink`, and the typed-tool `when`/`guard` read `isHostViewSession`.
-- The case itself cannot carry the flag: `R-020` forbids promoting a viewer mark into `state.json`, and an unclaimed case (`session_id: null`) is exactly the case a viewer may look at, so a case-side record would have no owner slot.
+- The case itself cannot carry the flag: `R-019` forbids a second state writer (so no viewer mark in `state.json`), `R-020` owns the read-only `mode: 'view'` and the legacy `cwd === run` refusal, and an unclaimed case (`session_id: null`) is exactly the case a viewer may look at, so a case-side record would have no owner slot.
 - DSH persists the session log (`working-directory/change`, turns) but the host may not emit custom session event types (host-boundary spec), so the mode cannot ride the event log.
 - The host already owns one durable directory for its own state: `<home>/logs` (`bizsim-host.jsonl`), resolved by `hostStateDirOf`.
 - Checked rejected: `R-019`, `R-020`, `R-023` (`pnpm openspec:rejected --domain run`); no route reopens.
@@ -28,9 +28,11 @@
 ## Decisions
 
 1. **One file per session** at `<hostStateDir>/view-sessions/<session-id>.json`: existence is the fact, so an unreadable body cannot silently grant write access. The id is validated against `/^[A-Za-z0-9._-]+$/` so a hostile id cannot traverse.
-2. **The process-local set stays** as the fast path and as the fallback when `hostStateDirOf` returns `null` (bare test contexts, home-less boots). `isHostViewSession` checks the set, then the file; `mark` and `clear` update both, so the two never disagree within a process.
-3. **Write failures degrade to memory and report**: `EACCES`/`EPERM`/`ENOENT`/`ENOTDIR`/`EROFS` on the mark file is logged through `logHost` and the in-process set still holds the mark; any other error propagates so a real bug is not swallowed.
+2. **The process-local set stays** as the fast path and as the fallback when `hostStateDirOf` returns `null` (bare test contexts, home-less boots). `isHostViewSession` checks the set, then the file; `mark` and `clear` update both. The two can disagree in one direction only: a failed durable write leaves the memory mark (fail-closed for this process), and a second host process sees what the file says (a stale set can only add refusals, never grant access).
+3. **Write and read failures never throw from `enterSession`**: any mark write/clear failure is logged through `logHost` and the in-process set still holds the mark (the process stays read-only; a restart loses it, which is the documented cost of a non-durable home). An unreadable mark file is treated as **present** (`isHostViewSession` returns true and says why), so an unreadable state directory cannot demote a viewer.
 4. **The check is one `lstat`**: `isHostViewSession` already runs on tool resolution and session events; a stat on a small file is cheaper than keeping a second durable index in sync.
+5. **The mark is cleared only after a committed move**: `mode: 'reset'` clears it after `workingDirectory.set` succeeds and restores it on failure; `bind` and `retire` keep their existing transactional clear. A refused reset must not demote a viewer (found by the independent review).
+6. **The location is named in the data card**: `$DSH_HOME/logs/view-sessions/<session-id>.json` is a row in `docs/architecture/data-and-storage.md` with its own retention ("do not delete while sessions may resume"), because `logs/` otherwise means deletable telemetry and this fact is authoritative for `R-020`.
 
 ## Alternatives
 
@@ -42,8 +44,8 @@
 ## Risks / Trade-offs
 
 - A corrupt or unreadable mark file cannot grant write access (existence is the fact), but a *deleted* mark does; nothing in the product deletes it except an explicit bind/reset/retire.
-- The mark directory lives under the host state directory, so `runtime:clean`/hygiene treats it like the host log; stale files are inert but visible.
-- A host that runs without a resolvable home keeps the old (process-only) behavior; that is the pre-existing contract, and the deny path is unchanged for every session that shares the process.
+- The mark directory lives under the host state directory; `runtime:clean` prunes only `runtime/logs`, and the data card now states the retention, so the file is neither silently garbage-collected nor mistaken for deletable telemetry. A stale mark for a reused session id fails closed (it denies write until an explicit bind/reset), not inert.
+- A host that runs without a resolvable home keeps the old (process-only) behavior; a host whose state directory is unwritable keeps the mark in memory for that process. Both are documented limits, not silent fail-opens: each logs a warning, and `hostStateDirOf` is the one owner of the location.
 
 ## Migration Plan
 

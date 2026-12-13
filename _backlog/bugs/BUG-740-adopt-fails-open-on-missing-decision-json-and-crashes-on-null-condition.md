@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-12-13
 severity: P0
-fix: none
+fix: adopt-guard-fail-closed
 family: none
 ---
 
@@ -43,7 +43,7 @@ family: none
 
 ## 修好判据
 
-- 永久回归: `tests/lib/case/adopt.spec.ts` :: `bsim decide adopt fails closed on missing DECISION.json at v12 and rejects non-object conditions without TypeError`
+- 永久回归: `tests/cli/commands.spec.ts` :: `bsim decide adopt fails closed on missing DECISION.json at v12 and rejects non-object conditions without TypeError`
 
 ## 红绿证据
 
@@ -58,5 +58,6 @@ family: none
 ## 修复关联
 
 - 代码: `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/brief-core.ts`
+- 夹具: `tests/lib/gates/artifact-gates.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`（原先无简报就 adopt 的夹具补成真实简报）
 - 测试: `tests/lib/case/adopt.spec.ts`
 - 契约: `openspec/specs/run/gates/spec.md`, `openspec/specs/run/lifecycle/spec.md`

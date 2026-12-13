@@ -7,7 +7,7 @@ import zlib from 'node:zlib'
 import { attachSession, findWorkspaceSessions, traceRun } from '../../../packages/bizsim-pack/src/lib/trace.ts'
 import { summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.ts'
 import { checkTrace } from '../../../packages/bizsim-pack/src/lib/gates/trace.ts'
-import { isHostViewSession, markHostViewSession } from '../../../packages/bizsim-pack/src/host/workspace.ts'
+import { clearHostViewSession, isHostViewSession, markHostViewSession } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import { BP, freshRun } from '../../helpers/run.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 
@@ -68,8 +68,9 @@ test('a read-only viewer mark is visible from every Cordis context in the proces
     assert.equal(isHostViewSession(childContext, 'session-view-0001'), true)
     assert.equal(isHostViewSession(parentContext, 'session-other-0001'), false)
   } finally {
-    // The mark is process-wide by design; clear it so later tests stay isolated.
-    markHostViewSession(childContext, 'session-view-0001')
+    // The mark is process-wide by design; clear it (memory and durable state)
+    // so later tests stay isolated.
+    clearHostViewSession(childContext, 'session-view-0001')
   }
 })
 

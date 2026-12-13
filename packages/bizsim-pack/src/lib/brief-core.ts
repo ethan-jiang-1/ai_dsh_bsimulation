@@ -89,10 +89,25 @@ export interface ValidateBriefOptions {
  */
 export function adoptionGuardsOpen(brief: DecisionBrief | null | undefined): DecisionBriefGuard[] {
   if (!brief || brief.call?.recommendation !== 'conditional_go') return []
-  const conditions = Array.isArray(brief.instrument?.validation?.conditions)
-    ? brief.instrument.validation.conditions
-    : []
-  return conditions.filter(condition => condition.severity === 'critical' && condition.status !== 'satisfied')
+  // The brief comes from parsed JSON, so the declared type is a claim: read the
+  // array as unknown and prove each element before touching it (BUG-740).
+  const raw: unknown = brief.instrument?.validation?.conditions
+  const conditions: readonly unknown[] = Array.isArray(raw) ? raw : []
+  // A guard list is structured evidence: an element that is not an object is a
+  // malformed brief, not an absent guard, so it fails closed with a name
+  // instead of dereferencing undefined.
+  const guards: DecisionBriefGuard[] = []
+  for (const [index, condition] of conditions.entries()) {
+    if (!isRecord(condition)) {
+      throw new Error(
+        `instrument.validation.conditions must contain objects; element ${index} is ${condition === null ? 'null' : typeof condition}`,
+      )
+    }
+    if (condition.severity === 'critical' && condition.status !== 'satisfied') {
+      guards.push(condition)
+    }
+  }
+  return guards
 }
 
 const TOP_LEVEL = ['call', 'criteria', 'crux', 'change', 'against', 'gaps', 'instrument', 'ask', 'provenance'] as const

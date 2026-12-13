@@ -182,6 +182,11 @@ test('calc, digest, document, brief, final, ledger, and read defensive branches 
   setState2.phase = 'validated'
   setState2.active_candidate = null
   fs.writeFileSync(setStateFile, `${JSON.stringify(setState2, null, 2)}\n`)
+  // Adopt at validated verifies the locked brief's critical guards first.
+  write(setDir, 'assessment/DECISION.json', `${JSON.stringify({
+    call: { recommendation: 'go' },
+    instrument: { validation: { conditions: [] } },
+  }, null, 2)}\n`)
   assert.throws(
     () => appendDecision(setDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'none', owner: 'human' }),
     /confirmed set requires --candidate/,

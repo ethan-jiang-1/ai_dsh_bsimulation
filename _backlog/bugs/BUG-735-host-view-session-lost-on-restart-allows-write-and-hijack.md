@@ -73,6 +73,6 @@ index bf83eef9..fb04fb47 100644
 
 ## 修复关联
 
-- 代码: `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/host/session-link.ts`, `packages/bizsim-pack/src/host/typed-tools.ts`
-- 测试: `tests/lib/host/host-typed-tools.spec.ts`, `tests/lib/host/host-session-link.spec.ts`
+- 代码: `packages/bizsim-pack/src/host/workspace.ts`（持久标记）、`packages/bizsim-pack/src/host/trace-log.ts`（`hostStateDirOf`）；`session-link.ts` 与 `typed-tools.ts` 仍是读取方，未改动
+- 测试: `tests/lib/host/host-typed-tools.spec.ts`（重启 + 拒绝 reset + 故障注入）、`tests/lib/host/session-trace-contract.spec.ts`（清理改为 `clearHostViewSession`）
 - 契约: `openspec/rejected/run.md`, `openspec/specs/platform/host-boundary/spec.md`

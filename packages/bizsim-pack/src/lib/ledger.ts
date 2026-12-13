@@ -11,13 +11,13 @@ import {
   latestDecision,
   retryExhausted,
 } from './decisions.ts'
-import { parseDocument, tableRows } from './document.ts'
+import { parseDocument, splitRow, tableRows } from './document.ts'
 import { adoptionGuardsOpen } from './brief-core.ts'
 import { planDigest } from './digest.ts'
 import { headerValue } from './md.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
 import { portableCaseText } from './paths.ts'
-import { mutateState, nowIso, readState, withLock, type RunState } from './state.ts'
+import { PHASES, mutateState, nowIso, readState, withLock, type RunState } from './state.ts'
 import { appendContained, writeAtomic } from './write.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
 import { asText } from './value.ts'
@@ -102,10 +102,14 @@ export function archivedDecisionLines(runDir: string, iteration: string | number
     return []
   }
   const ids = new Set(rows.filter(row => row.type === type && row.status === 'confirmed').map(row => row.id))
-  return files.read(file)
-    .split('\n')
-    .map(line => line.trim())
-    .filter(line => line.startsWith('| DEC-') && ids.has(line.slice(1).split('|')[0]?.trim() ?? ''))
+  const lines: string[] = []
+  for (const raw of files.read(file).split('\n')) {
+    const line = raw.trim()
+    if (!line.startsWith('| DEC-')) continue
+    const [id = ''] = splitRow(line)
+    if (ids.has(id.trim())) lines.push(line)
+  }
+  return lines
 }
 
 /**
@@ -313,6 +317,17 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
           if (briefRes.status !== 'absent') {
             throw new Error(
               `cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(briefRes)}`,
+            )
+          }
+          // A current-schema case at simulated and later phase owns a brief: its
+          // absence is missing evidence, not a legacy run to adopt blind (BUG-740).
+          const schemaVersion = typeof state.run_schema_version === 'number' ? state.run_schema_version : 0
+          const requiresBrief = schemaVersion >= 9
+            && (PHASES as readonly string[]).indexOf(state.phase) >= (PHASES as readonly string[]).indexOf('simulated')
+          if (requiresBrief) {
+            throw new Error(
+              `adopt requires assessment/DECISION.json at ${state.phase} for run schema v${schemaVersion}; `
+                + 'the critical guards cannot be verified without it',
             )
           }
         } else {

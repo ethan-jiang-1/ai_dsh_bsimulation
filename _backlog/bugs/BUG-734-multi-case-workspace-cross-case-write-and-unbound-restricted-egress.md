@@ -43,6 +43,7 @@ family: host-write-egress-fence
 - 编组: cluster
 - 共同契约: Host pre-execute write and egress fences (`openspec/specs/platform/host-boundary/spec.md`, `R-023`, `R-029`) must inspect all mutating tool schemas (`apply_patch`), agent-writable approval files (`research/plan.json`), and all cases in the workspace across both bound and unbound sessions.
 - 同组: BUG-732
+- 不并组: BUG-732/733 是本组共同契约；BUG-735（viewer 身份持久化）与 BUG-741（证据归因）属不同所有者与规则。
 - 落地顺序: 1/1
 
 ## 修好判据

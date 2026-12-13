@@ -2,7 +2,7 @@
 
 ## Why
 
-`POST /bizsim/session/enter` with `mode: 'view'` opens a read-only viewer on a case. The host marks that session in a process-local `Set`, and the DSH session log only ever records the working-directory change, never the mode. After a host restart the mark is gone, `isHostViewSession` answers `false` for the same session id, and the restored viewer becomes an ordinary writable Lead: it sees `bizsim_calc`/`bizsim_state`/`bizsim_check`, can rewrite `scenarios/`, and `installSessionLink` claims an unclaimed case's `state.session_id` for it (BUG-735). `R-020` forbids the two obvious escapes (writing the flag into `state.json`, or accepting the legacy `cwd === run` header), so the fix has to persist the fact session-side.
+`POST /bizsim/session/enter` with `mode: 'view'` opens a read-only viewer on a case. The host marks that session in a process-local `Set`, and the DSH session log only ever records the working-directory change, never the mode. After a host restart the mark is gone, `isHostViewSession` answers `false` for the same session id, and the restored viewer becomes an ordinary writable Lead: it sees `bizsim_calc`/`bizsim_state`/`bizsim_check`, can rewrite `scenarios/`, and `installSessionLink` claims an unclaimed case's `state.session_id` for it (BUG-735). `R-019` forbids a second `state.json` writer and `R-020` forbids accepting the legacy `cwd === run` header or a writable `mode: 'view'` session, so the fix has to persist the fact session-side.
 
 ## 可观察断言
 
@@ -14,7 +14,7 @@
 
 - `markHostViewSession` / `clearHostViewSession` / `isHostViewSession` keep one host-owned file per viewer session under the host state directory (`<home>/logs/view-sessions/<session-id>.json`), alongside the process-local set that already covers child contexts inside one process.
 - A bare context with no resolvable home keeps the in-memory set as the fallback; a write failure is reported through the host logger instead of throwing into `enterSession`.
-- 明确不做: no `mode` field in `state.json` (`R-020`), no custom DSH session event types (host-boundary spec), no `vendor/dsh` edit, no change to the bind reset/retire semantics.
+- 明确不做: no `mode` field in `state.json` (`R-019`), no custom DSH session event types (host-boundary spec), no `vendor/dsh` edit, no change to the bind/reset/retire semantics beyond clearing the mark only after a committed move.
 
 ## Capabilities
 

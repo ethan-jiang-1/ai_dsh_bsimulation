@@ -17,6 +17,7 @@ import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
 import { briefBlock } from '../../helpers/brief.ts'
 import { BP, at } from '../../helpers/paths.ts'
 import { confirmFrame, freshRun, withHome, writeAssessment, writeBasis, writeFinal, writePanel, writeScenarios } from '../../helpers/run.ts'
+import { ensureBrief } from '../../helpers/brief.ts'
 
 /**
  * The grammar corpus runs every document through the real gate (`runGate`) and
@@ -137,6 +138,7 @@ function baseline(gate: string): string {
     if (gate === 'final') {
       mutateState(run, (state) => { state.phase = 'reviewed' })
       writeBasis(run)
+      ensureBrief(run)
       appendDecision(run, { type: 'candidate_disposition', option: 'adopt' })
       writeFinal(run)
     }

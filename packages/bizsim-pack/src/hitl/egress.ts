@@ -231,42 +231,130 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
   },
 ]
 
-const READ_ONLY_SHELL_RE = /^\s*(?:cat|head|tail|less|more|grep|rg|wc|ls|stat|file)\b[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*$/
-
-/** End of one shell statement: the target must be the last token it touches. */
-const STATEMENT_END = '(?=\\s*(?:$|[;&|\\u0060]))'
-/** Anything inside one statement, letting a quoted span carry `;`, `&`, or `|`. */
-const IN_STATEMENT = '(?:[^;&\\n]|\'[^\']*\'|"[^"]*")*?'
-/** A write primitive an inline interpreter script must name before the target. */
-const SCRIPT_WRITE_PRIMITIVE =
-  '(?:writeFileSync|writeFile\\s*\\(|appendFileSync|appendFile\\s*\\(|renameSync|rmSync|unlinkSync'
-  + '|open\\s*\\([^)]*[\'"][wax+]'
-  + '|write_text|write_bytes|json\\.dump|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace)'
-  + '|\\b(?:perl|ruby)\\s+-[a-z]*i)'
-
 /**
- * One shell mutation shape for one path: a redirect into it, an in-place
- * editor whose file operand is it, a copy/move whose destination is it, a
- * remover naming it, or an inline script that writes it. Each branch ends the
- * statement at the target, so `cp <protected> /tmp/backup` (a read) stays legal
- * while `cp /tmp/x <protected>` (a write) does not.
+ * One shell statement, tokenized: quotes removed, `;`/`&&`/`||`/`|`/newlines
+ * split statements, and a redirect operator kept as its own token. The fence
+ * asks "does this statement write the protected path?" of the tokens, so a
+ * quoted operand, a trailing `2>&1`, or a comment cannot hide the target the
+ * way a substring match could (BUG-732/733/734).
  */
-function shellMutationPattern(target: string): RegExp {
-  return new RegExp(
-    [
-      `(?:>>?|<<)\\s*["']?[^\\s;&|\\u0060]*?${target}${STATEMENT_END}`,
-      `\\bsed\\s+(?:-[a-z]*i|--in-place)\\b${IN_STATEMENT}${target}${STATEMENT_END}`,
-      `\\b(?:cp|mv|ln|install)\\b[^;&\\n]*?\\s${target}${STATEMENT_END}`,
-      `\\b(?:rm|truncate|chmod|chown|dd|tee|Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\\b${IN_STATEMENT}${target}${STATEMENT_END}`,
-      `\\b(?:node|python\\d*|perl|ruby|php)\\b(?=[^;&\\n]*${SCRIPT_WRITE_PRIMITIVE})(?=[^;&\\n]*${target})`,
-    ].join('|'),
-    'i',
-  )
+function shellStatements(command: string): string[][] {
+  const statements: string[][] = []
+  let words: string[] = []
+  let word = ''
+  let quoted = false
+  let quote = ''
+  const endWord = (): void => {
+    if (quoted || word !== '') words.push(word)
+    word = ''
+    quoted = false
+  }
+  const endStatement = (): void => {
+    endWord()
+    if (words.length > 0) statements.push(words)
+    words = []
+  }
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index] ?? ''
+    if (quote !== '') {
+      if (char === quote) quote = ''
+      else word += char
+      quoted = true
+      continue
+    }
+    if (char === '"' || char === "'") {
+      quote = char
+      quoted = true
+      continue
+    }
+    if (char === '\\' && index + 1 < command.length) {
+      index += 1
+      word += command[index] ?? ''
+      continue
+    }
+    if (char === '\n' || char === ';' || char === '&' || char === '|') {
+      const doubled = (char === '&' && command[index + 1] === '&') || (char === '|' && command[index + 1] === '|')
+      if (doubled) index += 1
+      endStatement()
+      continue
+    }
+    if (/\s/.test(char)) {
+      endWord()
+      continue
+    }
+    word += char
+  }
+  endStatement()
+  return statements
+}
+
+const REDIRECT_TOKEN = /^(\d*)(>>?|<)(.*)$/
+const WRITE_PRIMITIVE = new RegExp(
+  [
+    'writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync',
+    '|write_text|write_bytes|json\\.dump',
+    '|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace)',
+    '|open\\s*\\([^)]*[\'"][wax+]',
+  ].join(''),
+)
+const COPY_COMMANDS = new Set(['cp', 'mv', 'ln', 'install', 'rsync'])
+const OPERAND_COMMANDS = new Set([
+  'rm', 'rmdir', 'unlink', 'truncate', 'chmod', 'chown', 'dd', 'tee', 'tee.exe',
+  'set-content', 'add-content', 'out-file', 'new-item', 'move-item', 'copy-item', 'remove-item', 'clear-content',
+])
+const INTERPRETERS = new Set(['node', 'nodejs', 'python', 'python3', 'perl', 'ruby', 'php', 'deno'])
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell'])
+
+/** True when one tokenized statement writes `target`. */
+function statementWritesTarget(words: readonly string[], target: RegExp): boolean {
+  // `> file`, `>> file`, `2> file`, `>file`, `2>&1` (a descriptor dup, not a file).
+  for (let index = 0; index < words.length; index += 1) {
+    const match = REDIRECT_TOKEN.exec(words[index] ?? '')
+    if (!match) continue
+    const inline = (match[3] ?? '').trim()
+    if (inline !== '') {
+      if (!inline.startsWith('&') && target.test(inline)) return true
+      continue
+    }
+    const next = words[index + 1] ?? ''
+    if (next !== '' && !next.startsWith('&') && target.test(next)) return true
+  }
+  const command = (words[0] ?? '').toLowerCase().replace(/^.*\//, '')
+  const args = words.slice(1)
+  const operands = args.filter(arg => !arg.startsWith('-') && !REDIRECT_TOKEN.test(arg))
+  const commandText = words.join(' ')
+  if (COPY_COMMANDS.has(command)) {
+    const destination = [...args].reverse().find(arg => !arg.startsWith('-') && !REDIRECT_TOKEN.test(arg))
+    return destination !== undefined && target.test(destination)
+  }
+  if (OPERAND_COMMANDS.has(command)) {
+    return operands.some(operand => target.test(operand.replace(/^of=/, '')))
+  }
+  if (command === 'sed' || command === 'perl' || command === 'ruby') {
+    const inPlace = args.some(arg => /^-[a-z]*i/.test(arg) || arg === '--in-place')
+    if (!inPlace) return false
+    const file = [...operands].reverse().find(operand => !/^s[^ ]*[A-Za-z]?$/.test(operand))
+    return file !== undefined && target.test(file)
+  }
+  if (INTERPRETERS.has(command)) {
+    return WRITE_PRIMITIVE.test(commandText) && target.test(commandText)
+  }
+  if (SHELLS.has(command)) {
+    const scriptIndex = args.findIndex(arg => arg === '-c' || arg === '/c' || arg === '-command')
+    const script = scriptIndex >= 0 ? args[scriptIndex + 1] ?? '' : ''
+    return script !== '' && shellWritesTarget(script, target)
+  }
+  return false
+}
+
+/** True when any statement of `command` writes `target`. */
+function shellWritesTarget(command: string, target: RegExp): boolean {
+  return shellStatements(command).some(words => statementWritesTarget(words, target))
 }
 
 const SHELL_MUTATIONS: readonly { readonly pattern: RegExp; readonly code: string; readonly reason: string }[] =
   PROTECTED_WRITE_FILES.map(entry => ({
-    pattern: shellMutationPattern(entry.shellTarget),
+    pattern: new RegExp(entry.shellTarget, 'i'),
     code: entry.shellCode ?? entry.code,
     reason: entry.reason.replace('cannot be written by agents', 'cannot be modified by shell tools'),
   }))
@@ -350,16 +438,9 @@ export function answersWriteDecision(
     }
   }
   if (SHELL_TOOLS.has(toolName)) {
-    const rawCommand = argCommandOf(args)
-    const normalized = normalizeShellCommand(rawCommand)
-    if (/\banswers\.json\b/i.test(normalized) && !READ_ONLY_SHELL_RE.test(rawCommand)) {
-      return denyPolicy(
-        BIZSIM_ERROR_CODES.HITL_SHELL_WRITE_DENIED,
-        'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
-      )
-    }
+    const command = normalizeShellCommand(argCommandOf(args))
     for (const mutation of SHELL_MUTATIONS) {
-      if (mutation.pattern.test(normalized)) return denyPolicy(mutation.code, mutation.reason)
+      if (shellWritesTarget(command, mutation.pattern)) return denyPolicy(mutation.code, mutation.reason)
     }
   }
   return null

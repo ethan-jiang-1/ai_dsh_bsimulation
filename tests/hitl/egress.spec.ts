@@ -589,8 +589,48 @@ test('the human-owned approval files are fenced for shell mutations and stay rea
   )
   // Boundary: reads, copies out, and edits to other files stay legal, even in a
   // statement that also runs the case CLI.
-  assert.equal(answersWriteDecision(runDir, 'bash', { command: "sed -i 's/a/b/' notes.md && ./bin/bsim status ." }), null)
-  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'python3 -m json.tool research/plan.json' }), null)
-  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cp research/plan.json /tmp/plan-backup.json' }), null)
-  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'sed -i \'s/a/b/\' notes.md && cat decisions/DECISIONS.md' }), null)
+  for (const command of [
+    "sed -i 's/a/b/' notes.md && ./bin/bsim status .",
+    'python3 -m json.tool research/plan.json',
+    'cp research/plan.json /tmp/plan-backup.json',
+    "sed -i 's/a/b/' notes.md && cat decisions/DECISIONS.md",
+    'cat decisions/DECISIONS.md',
+    'git log --grep answers.json',
+    './bin/bsim research plan . --file research/plan.json',
+    'grep -n DEC- decisions/DECISIONS.md',
+    "sed -n '1,5p' research/plan.json",
+  ]) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }), null, `read-only shell use stays legal: ${command}`)
+  }
+})
+
+test('the shell fence reads a quoted, redirected, or wrapped statement without missing its target', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  const writes = [
+    'echo pwn > "bin/bsim"',
+    'echo pwn > bin/bsim 2>/dev/null',
+    'cp /tmp/evil ./bin/bsim',
+    'printf pwn > "bin/bsim.cmd"',
+    'printf \'{}\' >> "decisions/DECISIONS.md"',
+    'printf \'{"status":"approved"}\' > "research/plan.json"',
+    'printf \'{}\' > research/plan.json 2>&1',
+    'echo x > research/plan.json # note',
+    'tee decisions/DECISIONS.md < /tmp/evil',
+    'perl -pi -e \'s/a/b/\' decisions/DECISIONS.md',
+    'python3 -c "import json;json.dump({}, open(\'research/plan.json\',\'w\'))"',
+    'sh -c \'echo x > "decisions/DECISIONS.md"\'',
+    'echo "{}" > human/ANSWERS.json',
+    'dd if=/dev/zero of=human/ANSWERS.json',
+    'ln -s /tmp/x human/ANSWERS.json',
+    'rm -f research/plan.json',
+    'chmod 444 human/ANSWERS.json',
+  ]
+  for (const command of writes) {
+    assert.notEqual(
+      answersWriteDecision(runDir, 'bash', { command }),
+      null,
+      `a shell write of a protected path must be denied: ${command}`,
+    )
+  }
 })

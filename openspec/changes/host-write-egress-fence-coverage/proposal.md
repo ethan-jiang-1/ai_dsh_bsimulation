@@ -37,7 +37,7 @@ The host `tools/pre-execute` fence decides whether an agent may write a human-ow
 
 - Owner files: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/host/trace-log.ts`, `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/index.ts`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `packages/bizsim-pack/src/shared/contracts.ts`
 - Compatibility: `answersWriteDecision` / `shellEgressDecision` / `webEgressDecision` still accept a bare run-directory string, so direct callers behave as before; a non-BizSim workspace (no `<ws>/runs`) keeps ambient web and shell access; public bound cases with a human-recorded batch keep fetching.
-- Acceptance: `tests/lib/host/dsh-agent-loop-host.spec.ts` (three named regressions) + `tests/hitl/egress.spec.ts` (target reader, protected file list, 27-code inventory) + `pnpm backlog:prove-red` on all three cards.
+- Acceptance: `tests/lib/host/dsh-agent-loop-host.spec.ts` (three named regressions) + `tests/hitl/egress.spec.ts` (target reader, protected file list, 29-code inventory) + `pnpm backlog:prove-red` on all three cards.
 
 ## Decomposition
 

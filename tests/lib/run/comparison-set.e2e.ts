@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.ts'
 import { bsim, initViaCli, writeCandidate } from '../../helpers/run.ts'
+import { ensureBrief } from '../../helpers/brief.ts'
 
 function stateDoc(runDir: string): Record<string, unknown> {
   return JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as Record<string, unknown>
@@ -133,6 +134,7 @@ test('the third failed attempt exhausts the retry cap and terminal-blocks the ro
   state.active_candidate = 'C1'
   state.comparison_round = state.comparison_round ?? 3
   fs.writeFileSync(path.join(runDir, 'state.json'), `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+  ensureBrief(runDir)
   const disposition = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])
   assert.equal(disposition.status, 2)
   assert.match(disposition.stderr, /terminal-blocked/)
@@ -158,6 +160,7 @@ test('block resume cannot reopen an exhausted candidate route', () => {
   state.phase = 'validated'
   state.active_candidate = 'C1'
   fs.writeFileSync(path.join(runDir, 'state.json'), `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+  ensureBrief(runDir)
   const disposition = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])
   assert.equal(disposition.status, 2)
   assert.match(disposition.stderr, /terminal-blocked/)
