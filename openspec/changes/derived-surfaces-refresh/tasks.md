@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: the process rail shows the current route, a migrated copy passes `--gate panel` under its own identity, and a session that binds its first case refreshes the Studio and Process details immediately.
-- 影响面: `packages/bizsim-pack/src/cockpit/process.ts`, `packages/bizsim-pack/scripts/bsim/commands/migrate.ts`, `packages/bizsim-pack/src/client/contract/store.ts`, `packages/bizsim-pack/src/client/contract/studio-store.ts`, `tests/contracts/cockpit-documents.spec.ts`, `tests/cli/commands.spec.ts`, `tests/contracts/cockpit-studio.spec.ts`
+- 影响面: `packages/bizsim-pack/src/cockpit/process.ts`, `packages/bizsim-pack/scripts/bsim/commands/migrate.ts`, `packages/bizsim-pack/src/client/contract/store.ts`, `packages/bizsim-pack/src/client/contract/studio-store.ts`, `tests/contracts/cockpit-documents.spec.ts`, `tests/cli/commands.spec.ts`, `tests/contracts/cockpit-studio.spec.ts`; window also names the neighbouring changes' files: `tests/lib/cockpit/cockpit-process.spec.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: stale derived view (route/identity/fingerprint) across the cockpit, the CLI, and the client hooks

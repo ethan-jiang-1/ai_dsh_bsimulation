@@ -34,6 +34,7 @@
 - Make the process rail read `state.phase` alone: rejected — the finalize route skips lanes by contract; the ledger is the record.
 - Regenerate `panel/brief.md` from scratch on migrate: rejected — it is the frozen panel input; only the identity binding changes.
 - Poll the detail endpoints: rejected — the projection fingerprint already signals change.
+- Promote to openspec/rejected/: no (R-020 and R-024/R-025 already own session binding and case I/O)
 
 ## Risks / Trade-offs
 
