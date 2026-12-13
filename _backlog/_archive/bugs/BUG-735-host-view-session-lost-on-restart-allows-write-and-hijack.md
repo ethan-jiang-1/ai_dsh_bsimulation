@@ -44,6 +44,8 @@ review_note: reviewer5 VERDICT approve; pnpm backlog:prove-red BUG-735 RED then 
 ## 修复编组
 
 - 编组: solo
+- 共同契约: none: the viewer mark is one writer/reader pair with no sibling card
+- 同组: none
 - 不并组: BUG-732/733/734: 彼组属于工具预执行写/外发围栏契约，本缺陷是只读 view 会话身份跨宿主重启的持久化恢复契约（`R-020`）。
 
 ## 修好判据
