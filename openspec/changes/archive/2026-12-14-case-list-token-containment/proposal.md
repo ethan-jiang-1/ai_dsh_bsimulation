@@ -51,8 +51,7 @@ change owes its proof.
 
 ## Impact
 
-- Owner files: `probes/e2e/dom-replay.ts`, `probes/e2e/dom-replay-geometry.ts`,
-  `tests/checks/e2e/dom-replay-geometry.test.ts`.
+- Owner files: `probes/e2e/dom-replay.ts` (the new view); the CSS rules landed in an earlier change.
 - Compatibility: the probe gains a view; `test:page` gains one surface.
 - Acceptance: the new surface goes red when the CSS rules are removed and green
   with them.

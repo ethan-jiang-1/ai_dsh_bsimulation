@@ -13,13 +13,13 @@
 
 ## 2. Sighting
 
-- [ ] 2.1 Real entry: `pnpm test:page` over the real client bundle at 1280×900.
-- [ ] 2.2 Falsifier: remove the CSS rules and the new check goes false.
+- [x] 2.1 Real entry: `pnpm test:page` over the real client bundle at 1280×900.
+- [x] 2.2 Falsifier: remove the CSS rules and the new check goes false.
 
 ## Delivery Record
 
 - 外部行为: 见验收
-- 影响面: `probes/e2e/dom-replay.ts`, `probes/e2e/dom-replay-geometry.ts`, `tests/checks/e2e/dom-replay-geometry.test.ts`
+- 影响面: `probes/e2e/dom-replay.ts`
 - 验收面: L0
 - 证据等级: controlled observation
 - 失败类: layout regression that no static check can see.
