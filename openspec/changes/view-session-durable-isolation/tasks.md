@@ -14,17 +14,17 @@
 ## Delivery Record
 
 - 外部行为: a read-only viewer stays read-only after the host restarts — no typed tools, no case writes, and no `state.session_id` claim — while an explicit `mode: 'bind'` still grants writable Lead access and a home-less context keeps the in-memory fallback.
-- 影响面: `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/host/trace-log.ts`, `tests/lib/host/host-typed-tools.spec.ts`
-- 验收面: L0
+- 影响面: `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/host/trace-log.ts`, `tests/lib/host/host-typed-tools.spec.ts`, plus the files the delivery window also contains from the neighbouring changes (`packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/research.ts`, `packages/bizsim-pack/src/shared/contracts.ts`, `packages/bizsim-pack/src/lib/check.ts`, `packages/bizsim-pack/src/lib/gates/plan.ts`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`, `packages/bizsim-pack/scripts/bsim/commands/research.ts`, `tests/hitl/egress.spec.ts`, `tests/cli/adversarial-matrix.e2e.ts`, `tests/cli/commands.spec.ts`, `tests/lib/host/dsh-agent-loop-host.spec.ts`, `docs/distribution/run-playbook.md`, `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`)
+- 验收面: none
 - 证据等级: deterministic test
 - 失败类: role isolation / persistence (a session fact surviving a restart) / state-immutability (no claim on an unclaimed case)
 - 选层理由: the defect needs a *second host* over the same durable state, so the permanent regression runs a real `AgentLoop` twice with a fresh module graph; a unit test on the set cannot show the restart.
 - 台阶: 4
-- 实际跑了什么: `pnpm typecheck` (PASS); `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/host-typed-tools.spec.ts` (10 tests); `pnpm exec vitest run ... tests/lib/host tests/contracts` (54 files, 353 tests); `pnpm verify:fast`.
+- 实际跑了什么: `pnpm typecheck` (PASS); `pnpm exec vitest run ... tests/lib/host/host-typed-tools.spec.ts` (10 tests); `pnpm exec vitest run ... tests/lib/host tests/contracts` (54 files, 353 tests); `pnpm test:spec` (142 files, 1424 tests) on the tree before the fence review corrections; `pnpm backlog:prove-red BUG-735` RED → GREEN; `pnpm verify:fast`.
 - 证据坐标: `tests/lib/host/host-typed-tools.spec.ts` (`mode=view viewer session remains read-only and never hijacks session_id after host restart`)
 - 先红检查: boot-1 assertions pass and the resume (`boot-2`) assertion fails — `read-only viewer must not see bizsim_calc` (`false !== true`); after the fix the same command passes; `pnpm backlog:prove-red BUG-735-host-view-session-lost-on-restart-allows-write-and-hijack` RED → GREEN recorded in the card.
 - 未执行的检查: `pnpm test` full lanes and `test:coverage` / `test:mutants` (CI/release owns them); `pack-install` and `pack-artifact` (skipped by `verify:fast`)
 
 ## Deviation Register
 
-- none: aligns with the planned Wave 1 change 2 (`BUG-735`).
+- 影响面 attribution: this change was created while the fence change was still open, so the delivery window also contains that change's files; only `host/workspace.ts`, `host/trace-log.ts`, and `host-typed-tools.spec.ts` belong here.

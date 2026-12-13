@@ -58,17 +58,20 @@ family: host-write-egress-fence
 
 ```diff
 diff --git a/packages/bizsim-pack/src/host/trace-log.ts b/packages/bizsim-pack/src/host/trace-log.ts
-index 952e60e2..02139df4 100644
+index 96488dee..92d7b497 100644
 --- a/packages/bizsim-pack/src/host/trace-log.ts
 +++ b/packages/bizsim-pack/src/host/trace-log.ts
-@@ -396,16 +396,7 @@ const PATCH_MOVE_HEADER_RE = /^\*{3}[ \t]*Move[ \t]+to:[ \t]*(.+?)[ \t]*$/u
+@@ -405,19 +405,7 @@ const PATCH_MOVE_HEADER_RE = /^\*{3}[ \t]*Move[ \t]+to:[ \t]*(.+?)[ \t]*$/u
   * bypass a fence that only knew the older field names (BUG-732).
   */
  export function argPathsOf(toolName: string, args: unknown): string[] {
 -  if (toolName === 'apply_patch') {
 -    const patch = isRecord(args) && typeof args.input === 'string' ? args.input : ''
 -    const paths: string[] = []
--    for (const line of patch.split(/\r?\n/)) {
+-    for (const raw of patch.split(/\r?\n/)) {
+-      // The DSH parser trims a header line before matching, so an indented
+-      // `*** Add File:` is a real target; read it the same way.
+-      const line = raw.trimStart()
 -      const header = PATCH_FILE_HEADER_RE.exec(line) ?? PATCH_MOVE_HEADER_RE.exec(line)
 -      const target = header?.[1]?.trim() ?? ''
 -      if (target !== '') paths.push(target)

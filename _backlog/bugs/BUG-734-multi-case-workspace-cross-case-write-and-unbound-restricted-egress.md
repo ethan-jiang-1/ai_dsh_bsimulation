@@ -57,10 +57,10 @@ family: host-write-egress-fence
 
 ```diff
 diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
-index af66708f..08faa474 100644
+index f45115a0..b95f36a4 100644
 --- a/packages/bizsim-pack/src/hitl/egress.ts
 +++ b/packages/bizsim-pack/src/hitl/egress.ts
-@@ -303,8 +303,8 @@ export function answersWriteDecision(
+@@ -330,8 +330,8 @@ export function answersWriteDecision(
    args: unknown = {},
    options: { readonly cwd?: string | null | undefined } = {},
  ): PolicyDenyDecision | null {
@@ -71,11 +71,17 @@ index af66708f..08faa474 100644
    if (dirs.length === 0) return null
    const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
      ? options.cwd
-@@ -358,17 +358,8 @@ export function answersWriteDecision(
+@@ -368,23 +368,8 @@ export function answersWriteDecision(
  /** Decide whether a `web_fetch` or `web_search` call is permitted by run posture and `research/plan.json`. */
  export function webEgressDecision(scope: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
    if (!WEB_TOOLS.has(toolName)) return null
--  const { run, cases } = scopeOf(scope)
+-  const { run, cases, unreadable } = scopeOf(scope)
+-  if (unreadable) {
+-    return denyPolicy(
+-      BIZSIM_ERROR_CODES.WORKSPACE_UNREADABLE,
+-      'web access denied: this workspace holds cases but its run set is unreadable, so no case approval can be proven',
+-    )
+-  }
 -  if (run === null) {
 -    // A workspace with cases has per-case approvals; a session that names no
 -    // case has nothing to approve against, so it cannot fetch (BUG-734). A

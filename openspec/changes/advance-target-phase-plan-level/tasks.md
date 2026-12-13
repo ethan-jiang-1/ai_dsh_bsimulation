@@ -15,7 +15,7 @@
 
 - 外部行为: a sketch plan can no longer enter `validated` through `bsim advance`; the same candidate declared `draft` still advances, and `bsim check --gate plan` keeps its standalone verdict.
 - 影响面: `packages/bizsim-pack/src/lib/gates/plan.ts`, `packages/bizsim-pack/src/lib/check.ts`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`, `tests/cli/commands.spec.ts`
-- 验收面: none: L0 requires the full `pnpm test` lanes and coverage; this change ran `verify:fast` plus the gate/run/cli suites, named under 未执行的检查
+- 验收面: none
 - 证据等级: deterministic test
 - 失败类: rule drift (a gate that reads committed state diverges between check and advance) / state-immutability (a refused transition must not commit)
 - 选层理由: the defect only exists inside the transition, so the regression runs the real `advance` handler over a real artifact tree; a `runGate` unit test is blind to the transaction.

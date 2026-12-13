@@ -56,23 +56,24 @@ family: host-write-egress-fence
 
 ```diff
 diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
-index af66708f..42b3fdaa 100644
+index f45115a0..d0681424 100644
 --- a/packages/bizsim-pack/src/hitl/egress.ts
 +++ b/packages/bizsim-pack/src/hitl/egress.ts
-@@ -170,12 +170,6 @@ const PROTECTED_WRITE_FILES = [
-     code: BIZSIM_ERROR_CODES.HITL_WRITE_DENIED,
+@@ -194,13 +194,6 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
+     shellCode: BIZSIM_ERROR_CODES.HITL_SHELL_WRITE_DENIED,
      reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents',
    },
 -  {
 -    rel: 'research/plan.json',
 -    code: BIZSIM_ERROR_CODES.RESEARCH_PLAN_WRITE_DENIED,
+-    shellTarget: 'research\\/plan\\.json',
 -    reason: 'HITL write denied: research/plan.json is human-owned and cannot be written by agents; '
 -      + 'record the batch with bsim research plan|approve',
 -  },
    {
      rel: 'decisions/DECISIONS.md',
      code: BIZSIM_ERROR_CODES.DECISIONS_WRITE_DENIED,
-@@ -439,15 +433,6 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
+@@ -455,15 +448,6 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
        `web access denied: research plan is ${asText(plan.status, 'unapproved')}, not approved`,
      )
    }
@@ -81,7 +82,7 @@ index af66708f..42b3fdaa 100644
 -  const approval = researchApprovalOf(runDir, plan)
 -  if (!approval.approved) {
 -    return denyPolicy(
--      'BIZSIM_WEB_PLAN_UNRECORDED',
+-      BIZSIM_ERROR_CODES.WEB_PLAN_UNRECORDED,
 -      `web access denied: research/plan.json claims approval but ${approval.reason}; run bsim research approve`,
 -    )
 -  }
