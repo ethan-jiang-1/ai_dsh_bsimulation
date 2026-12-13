@@ -263,7 +263,7 @@
     },
     "tests/checks/release/artifact-manifest.test.ts": {
       "lane": "checks",
-      "tests": 8
+      "tests": 9
     },
     "tests/checks/release/boot-page.test.ts": {
       "lane": "checks",
@@ -387,7 +387,7 @@
     },
     "tests/checks/verify/verify-entry.test.ts": {
       "lane": "checks",
-      "tests": 5
+      "tests": 6
     },
     "tests/cli/adopt.e2e.ts": {
       "lane": "e2e",

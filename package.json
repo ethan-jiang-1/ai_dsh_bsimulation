@@ -13,6 +13,8 @@
     "preinstall": "node -e \"const v=process.versions.node;const [a,b]=v.split('.').map(Number);if(a<24||(a===24&&b<9)){console.error('Node >=24.9.0 is required; current '+v+'; use nvm use 24.23.0');process.exit(1)}\"",
     "verify": "tsx checks/verify/verify.ts",
     "verify:fast": "tsx checks/verify/verify.ts --skip-pack",
+    "verify:commit": "tsx checks/verify/verify.ts --commit",
+    "verify:ci": "tsx tools/dev/pre-push.ts --full",
     "typecheck": "tsx checks/verify/typecheck.ts",
     "coverage:gate": "tsx checks/verify/coverage.ts",
     "check:baseline-guard": "tsx checks/quality/baseline-guard.ts",

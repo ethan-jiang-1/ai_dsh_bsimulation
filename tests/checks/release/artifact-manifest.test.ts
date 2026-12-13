@@ -1,7 +1,10 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { checkRelease } from '../../../checks/gates/release.ts'
 import { artifactManifestProblems, artifactSourceLagProblems, packDriftedPastCommit } from '../../../checks/release/artifact-manifest.ts'
 import { ROOT } from '../../helpers/run.ts'
 
@@ -62,12 +65,59 @@ test('a record that predates the cut-commit field is skipped, not failed', () =>
   assert.deepEqual(artifactSourceLagProblems({ artifactCommit: undefined, packSourceChanged: true }), [])
 })
 
-test('the repository artifact record describes the current pack source', () => {
+test('cut-commit lag stays decoupled on daily commits and enforces strictly at release boundaries', () => {
   const artifact = JSON.parse(fs.readFileSync(path.join(ROOT, 'checks/release/artifact-manifest.json'), 'utf8')) as {
+    format?: number
+    name?: string
+    version?: string
+    tarball?: string
+    bytes?: number
+    sha256?: string
+    baseline?: string
     commit?: string
   }
-  if (!artifact.commit) return // predates the cut-commit record
-  const drift = packDriftedPastCommit(ROOT, artifact.commit)
-  assert.deepEqual(artifactSourceLagProblems({ artifactCommit: artifact.commit, packSourceChanged: drift.length > 0 }), [])
-  assert.deepEqual(drift, [], `the tracked artifact record lags the pack tree:\n${drift.join('\n')}`)
+  const packManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/package.json'), 'utf8')) as {
+    name?: string
+    version?: string
+  }
+  const manualText = fs.readFileSync(path.join(ROOT, '_dist/安装手册.md'), 'utf8')
+  assert.deepEqual(artifactManifestProblems({ manifest: packManifest, artifact, manualText }), [])
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-release-lag-'))
+  const git = (args: readonly string[]): string => {
+    const res = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], {
+      cwd: tmp,
+      encoding: 'utf8',
+    })
+    assert.equal(res.status, 0, res.stderr)
+    return res.stdout.trim()
+  }
+  try {
+    fs.mkdirSync(path.join(tmp, 'packages/bizsim-pack/src'), { recursive: true })
+    fs.mkdirSync(path.join(tmp, 'checks/release'), { recursive: true })
+    fs.mkdirSync(path.join(tmp, '_dist'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, 'package.json'), '{"name":"root","version":"0.5.3"}\n')
+    fs.writeFileSync(path.join(tmp, 'packages/bizsim-pack/package.json'), JSON.stringify(manifest))
+    fs.writeFileSync(path.join(tmp, 'packages/bizsim-pack/src/a.ts'), 'export const v = 1\n')
+    fs.writeFileSync(path.join(tmp, '_dist/安装手册.md'), `${manual}\n`)
+    git(['init'])
+    git(['add', '.'])
+    git(['commit', '-m', 'init'])
+    const cutSha = git(['rev-parse', 'HEAD'])
+    fs.writeFileSync(path.join(tmp, 'checks/release/artifact-manifest.json'), JSON.stringify({ ...good, commit: cutSha }))
+    fs.writeFileSync(path.join(tmp, 'packages/bizsim-pack/src/a.ts'), 'export const v = 2\n')
+    git(['add', '.'])
+    git(['commit', '-m', 'daily pack edit'])
+
+    const lagRe = /artifact record was cut|artifact cut-commit drift/
+    const lagErrors = (opts?: { strictRelease?: boolean }) => checkRelease(tmp, opts).errors.filter(e => lagRe.test(e))
+    assert.deepEqual(packDriftedPastCommit(tmp, cutSha), ['committed pack source changed since the cut'])
+    assert.deepEqual(lagErrors(), [])
+    assert.ok(lagErrors({ strictRelease: true }).length >= 1)
+
+    git(['tag', '0.5.3'])
+    assert.ok(lagErrors().length >= 1, 'tagged release commit must enforce cut-commit lag')
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })

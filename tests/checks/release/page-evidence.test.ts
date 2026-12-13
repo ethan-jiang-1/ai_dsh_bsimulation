@@ -104,9 +104,9 @@ test('the CLI exits non-zero on failed, stale, or foreign-baseline evidence and 
 test('release:preflight runs the page-evidence verdict before verify', () => {
   const source = fs.readFileSync(path.join(ROOT, 'checks/release/preflight.ts'), 'utf8')
   const evidenceAt = source.indexOf("'release:page-evidence'")
-  const verifyAt = source.indexOf("['verify', ['verify']]")
+  const verifyAt = source.search(/\['verify',[^\n]*--strict-release/)
   assert.ok(evidenceAt >= 0, 'preflight no longer checks page evidence')
-  assert.ok(verifyAt >= 0, 'preflight no longer runs verify')
+  assert.ok(verifyAt >= 0, 'preflight no longer runs strict-release verify')
   assert.ok(evidenceAt < verifyAt, 'page evidence must fail before the long verify matrix')
 })
 

@@ -46,10 +46,10 @@ test('test-only changes run the full test runner without coverage or mutants', (
   assert.deepEqual(names(plan), ['verify:fast', 'test'])
 })
 
-test('pack source keeps the full local matrix and adds the page probe only for UI paths', () => {
+test('pack source runs fast local proof and adds the page probe only for UI paths', () => {
   const source = selectPrePushPlan(['packages/bizsim-pack/src/lib/state.ts'])
   assert.equal(source.profile, 'pack')
-  assert.deepEqual(names(source), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
+  assert.deepEqual(names(source), ['verify --strict-warnings', 'test:spec', 'test:client:whole'])
   assert.equal(source.page, false)
 
   const ui = selectPrePushPlan(['packages/bizsim-pack/src/client/registration.tsx'])
@@ -57,7 +57,7 @@ test('pack source keeps the full local matrix and adds the page probe only for U
   assert.equal(ui.page, true)
 })
 
-test('a scripts-only root package.json change runs checks; any contract change stays full', () => {
+test('a scripts-only root package.json change runs checks; any contract change stays full local proof', () => {
   const scripts = selectPrePushPlan(['package.json'], { packageJsonScriptsOnly: true })
   assert.equal(scripts.profile, 'checks')
   assert.deepEqual(names(scripts), ['verify:fast', 'test:checks'])
@@ -69,7 +69,7 @@ test('a scripts-only root package.json change runs checks; any contract change s
   for (const options of [undefined, { packageJsonScriptsOnly: false }]) {
     const full = selectPrePushPlan(['package.json'], options)
     assert.equal(full.profile, 'full')
-    assert.deepEqual(names(full), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
+    assert.deepEqual(names(full), ['verify --strict-warnings', 'test:spec', 'test:checks', 'test:client:whole'])
   }
 })
 
@@ -102,7 +102,7 @@ test('packageJsonScriptsOnly distinguishes scripts from contract fields on a rea
   }
 })
 
-test('build, vendor, lock, and unknown paths fail safe to the full matrix', () => {
+test('build, vendor, lock, and unknown paths fail safe to the full local proof', () => {
   for (const path of [
     'package.json',
     'pnpm-lock.yaml',
@@ -116,7 +116,7 @@ test('build, vendor, lock, and unknown paths fail safe to the full matrix', () =
   ]) {
     const plan = selectPrePushPlan([path])
     assert.equal(plan.profile, 'full', path)
-    assert.deepEqual(names(plan), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
+    assert.deepEqual(names(plan), ['verify --strict-warnings', 'test:spec', 'test:checks', 'test:client:whole'])
   }
 })
 
@@ -151,10 +151,12 @@ test('a recorded baseline no longer costs the whole local matrix', () => {
   assert.ok(!names(plan).includes('test:coverage'))
 })
 
-test('a pack change still pays for the whole matrix', () => {
-  // The narrowing is scoped to paths the matrix cannot observe; the pack itself is
-  // exactly what coverage and mutation testing measure.
+test('a pack change stays under the fast local push lane unless fullMatrix is requested', () => {
   const plan = selectPrePushPlan(['packages/bizsim-pack/src/lib/document.ts'])
   assert.equal(plan.profile, 'pack')
-  assert.deepEqual(names(plan), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
+  assert.deepEqual(names(plan), ['verify --strict-warnings', 'test:spec', 'test:client:whole'])
+
+  const fullMatrix = selectPrePushPlan(['packages/bizsim-pack/src/lib/document.ts'], { fullMatrix: true })
+  assert.equal(fullMatrix.profile, 'full')
+  assert.deepEqual(names(fullMatrix), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
 })

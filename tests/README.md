@@ -102,9 +102,9 @@ file is its own `<testsuite>`, so a red run answers "which file do I open?"
 without grepping the suite. Node's built-in reporter stamps every case
 `classname="test"`.
 
-Local gates are tiered: every commit runs `pnpm verify:fast` (no
-`pack-artifact`/`pack-install`); `pre-push` runs `pnpm verify` + `pnpm test` +
-`pnpm test:mutants`; CI
+Local gates are tiered: every commit runs `lint:staged` + `pnpm verify:commit`;
+`pre-push` runs fast path-scoped proof (`verify --strict-warnings` + `test:spec`
++ `test:client:whole` for pack changes; `pnpm verify:ci` for the full matrix); CI
 runs `verify` + `test:coverage` + `test:coverage:client` + `test:mutants` + `dom-smoke`. The real tarball install is `pack-install` in
 `pnpm verify`; the test suite does not re-run it.
 

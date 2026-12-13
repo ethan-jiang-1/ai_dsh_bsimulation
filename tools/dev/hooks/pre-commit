@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Local pre-commit is the fast gate: staged Oxlint + every structure gate except the pack gates.
-# The full verify + test runs at pre-push and in CI.
+# Local pre-commit is the <2s gate: vendor isolation + staged Oxlint + fast structural guardrails.
+# Full verify:fast / verify --strict-warnings runs at pre-push and in CI.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
@@ -32,4 +32,4 @@ if [ "${#STAGED_TS[@]}" -gt 0 ]; then
   pnpm run lint:staged -- "${STAGED_TS[@]}"
 fi
 
-pnpm verify:fast
+pnpm verify:commit

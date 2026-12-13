@@ -14,9 +14,9 @@
 | `lib/dev-instance.ts` | shared pure-Node helper for `runtime/gui.state` parsing, sandbox-safe `pid <-> port` attribution, and isolated `DSH_HOME` `session.lock` holder inspection/reaping; tested by `tests/checks/dev/dev-instance.test.ts` |
 | `lib/headless-store.ts` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev/dev-headless.test.ts` |
 | `vendor-build.sh` | full host/client build via upstream `build:artifacts` + manifest entry check (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |
-| `hooks/pre-commit` | fast local gate: `pnpm verify:fast` on every commit |
+| `hooks/pre-commit` | fast `<2s` commit gate: vendor check + `lint:staged` + `pnpm verify:commit` |
 | `require-node.ts` | shared Node `>=24.9.0` guard: direct-node entry points exit 2 with the version and the `nvm use` fix; `preinstall` carries the same check |
-| `pre-push.ts` | path-scoped pre-push router (pure selector + lane commands); docs/tooling/test-only changes skip coverage/mutants/whole-client, pack/release/build/vendor/lock/unknown changes keep the full matrix |
+| `pre-push.ts` | path-scoped pre-push router (fast local proof `<60s`: pack changes run `verify --strict-warnings` + `test:spec` + `test:client:whole`; opt in to full coverage+mutants via `--full` / `pnpm verify:ci`) |
 | `hooks/pre-push` | invokes `tools/dev/pre-push.ts`; CI still owns the full matrix |
 | `overlays/` | one-off profile patches (not persisted); the permission default also has a launch switch: `gui.sh --permission-mode` / `runtime/dev-permission-mode` (see [dev-environment](../../docs/engineering/dev-environment.md#permission-mode-of-the-dev-host)) |
 | `overlays/dev-fullaccess.yml` | dev-only permission default for this macOS Seatbelt failure; never for a real BP |
@@ -42,8 +42,8 @@ bash tools/dev/gui.sh --check                 # readiness; no server
 
 ## Local gate tiers
 
-- **commit** — `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`).
-- **push** — `tools/dev/pre-push.ts` selects the lane: docs → `verify:fast` + `test:docs`; checks/tools/probes + `_backlog`/`openspec` → `verify:fast` + `test:checks` (+ `test:docs` when prose also moved); tests → `verify:fast` + `test`; root `package.json` scripts-only → `verify:fast` + `test:checks`; pack/release/build/vendor/lock/unknown → full `verify` + `test:coverage` + `test:mutants` + `test:client:whole`; CI runs the full matrix.
+- **commit** — `lint:staged` + `pnpm verify:commit` (`<2s` instant structural guardrails).
+- **push** — `tools/dev/pre-push.ts` selects fast local proof: docs → `verify:fast` + `test:docs`; checks/tools/probes + `_backlog`/`openspec` → `verify:fast` + `test:checks` (+ `test:docs` when prose also moved); tests → `verify:fast` + `test`; pack → `verify --strict-warnings` + `test:spec` + `test:client:whole` (+ `test:page` for UI); build/vendor/lock/unknown → `verify --strict-warnings` + `test:spec` + `test:checks` + `test:client:whole` (`pnpm verify:ci` opts in to full coverage+mutants); CI owns the full matrix.
 - **install** — the real tarball install is `pack-install` in `pnpm verify`;
   the test suite does not re-run it.
 

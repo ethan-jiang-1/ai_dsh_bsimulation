@@ -92,8 +92,11 @@ jobs:
           git config --global user.email "canary@example.invalid"
       - run: pnpm build:pack
       # The README claims a clean clone reproduces the cut tarball byte for byte;
-      # pack to a temp directory and compare against the tag's record, writing nothing.
-      - run: pnpm export-dist -- --check
+      # enforce exact cut-digest reproduction on tagged releases and manual dispatches
+      # (daily pushes still prove pack build + install via `pack-artifact` and `pack-install`).
+      - name: Verify reproducible release artifact on tagged cuts
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        run: pnpm export-dist -- --check
       - name: Fetch the pull-request base for the baseline ratchet
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags --depth=1 origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"

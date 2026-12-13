@@ -93,7 +93,13 @@ export interface GateOutput {
   readonly skipped?: string[]
 }
 
-export type GateEntry = readonly [string, (root: string, opts?: { skip?: readonly string[] }) => GateOutput]
+export interface GateRunOptions {
+  skip?: readonly string[]
+  fast?: boolean
+  strictRelease?: boolean
+}
+
+export type GateEntry = readonly [string, (root: string, opts?: GateRunOptions) => GateOutput]
 
 export interface GateRunResult {
   name: string
@@ -117,7 +123,7 @@ export interface RunAllGatesResult {
 /** A gate may be synchronous or asynchronous; both shapes run through the same aggregator. */
 export type MaybeAsyncGate = (
   root: string,
-  opts?: { skip?: readonly string[]; fast?: boolean },
+  opts?: GateRunOptions,
 ) => GateOutput | Promise<GateOutput>
 
 /** An async gate entry keeps the same tuple shape as `GateEntry`. */
@@ -205,7 +211,7 @@ export const ASYNC_GATE_LIST: AsyncGateEntry[] = GATE_LIST.map(([name, fn]) => [
 export function runAllGates(
   root: string = repoRoot(),
   gateList: readonly GateEntry[] | null = null,
-  { skip = [] }: { skip?: readonly string[] } = {},
+  { skip = [], strictRelease = false }: { skip?: readonly string[]; strictRelease?: boolean } = {},
 ): RunAllGatesResult {
   const all = gateList ?? GATE_LIST
   const skipped = skip.filter(name => all.some(([gate]) => gate === name))
@@ -215,7 +221,7 @@ export function runAllGates(
     const results = gates.map(([name, fn]) => {
       const started = Date.now()
       try {
-        const out = name === 'release' ? fn(root, { skip }) : fn(root)
+        const out = name === 'release' ? fn(root, { skip, strictRelease }) : fn(root)
         return { ...out, name, durationMs: Date.now() - started }
       } catch (error) {
         return crashedResult(name, error, started)
@@ -249,7 +255,7 @@ function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
 function startGateEntry(
   [name, fn]: AsyncGateEntry,
   root: string,
-  opts: { skip: readonly string[]; fast: boolean },
+  opts: { skip: readonly string[]; fast: boolean; strictRelease: boolean },
 ): GateRunResult | Promise<GateRunResult> {
   const started = Date.now()
   try {
@@ -269,7 +275,7 @@ function startGateEntry(
 export async function runAllGatesConcurrently(
   root: string = repoRoot(),
   gateList: readonly AsyncGateEntry[] | null = null,
-  { skip = [], fast = false }: { skip?: readonly string[]; fast?: boolean } = {},
+  { skip = [], fast = false, strictRelease = false }: { skip?: readonly string[]; fast?: boolean; strictRelease?: boolean } = {},
 ): Promise<RunAllGatesResult> {
   const all = gateList ?? ASYNC_GATE_LIST
   const skipped = skip.filter(name => all.some(([gate]) => gate === name))
@@ -283,7 +289,7 @@ export async function runAllGatesConcurrently(
 
   const byName = new Map<string, GateRunResult>()
   const pending: Promise<void>[] = []
-  const runOpts = { skip, fast }
+  const runOpts = { skip, fast, strictRelease }
 
   beginVerifyCache(root)
   try {

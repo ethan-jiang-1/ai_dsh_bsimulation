@@ -7,6 +7,30 @@ import { pruneReports } from '../gates/lib.ts'
 import { activeMutantRun, mutantLockMessage } from '../mutants/lock.ts'
 import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
+/**
+ * Subprocess-heavy or slow gates skipped by `--commit` (`pnpm verify:commit`)
+ * so local `pre-commit` completes in under a second after `lint:staged`;
+ * full gates run at `pre-push` (`pnpm verify --strict-warnings`) and in CI.
+ */
+export const COMMIT_SKIP_GATES: readonly string[] = [
+  'pack',
+  'pack-artifact',
+  'pack-install',
+  'hygiene',
+  'host-boundary',
+  'static-shapes',
+  'node-next-types',
+  'export-jsdoc',
+  'complexity',
+  'lint',
+  'verify-no-unknown-casts',
+  'docs-links',
+  'surface',
+  'document-only',
+  'release',
+  'openspec',
+]
+
 export interface VerifyGateResultLike {
   name?: string | undefined
   ok?: boolean | undefined
@@ -73,7 +97,13 @@ function main(): void {
     return
   }
   const argv = process.argv.slice(2)
-  const skip = argv.includes('--skip-pack') ? ['pack-artifact', 'pack-install'] : []
+  const commitMode = argv.includes('--commit')
+  const strictRelease = argv.includes('--strict-release') || process.env.VERIFY_STRICT_RELEASE === '1'
+  const skip = commitMode
+    ? [...COMMIT_SKIP_GATES]
+    : argv.includes('--skip-pack')
+      ? ['pack-artifact', 'pack-install']
+      : []
   const sequential = argv.includes('--sequential')
   const finish = (result: RunAllGatesResult): void => {
     const outcome = evaluateVerifyOutcome(result, { argv, env: process.env })
@@ -84,7 +114,9 @@ function main(): void {
       for (const error of gate.errors) process.stdout.write(`  - ${error}\n`)
       for (const warning of gate.warnings ?? []) process.stdout.write(`  ! ${warning}\n`)
     }
-    if (result.skipped.length > 0) process.stdout.write(`SKIP ${result.skipped.join(', ')} (fast local gate)\n`)
+    if (result.skipped.length > 0) {
+      process.stdout.write(`SKIP ${result.skipped.join(', ')} (${commitMode ? 'commit' : 'fast'} local gate)\n`)
+    }
 
     // A failed verify must leave a durable row, not only terminal scrollback. The
     // report is local (runtime/ is gitignored) and survives a later rerun.
@@ -122,10 +154,10 @@ function main(): void {
   }
 
   if (sequential) {
-    finish(runAllGates(root, null, { skip }))
+    finish(runAllGates(root, null, { skip, strictRelease }))
     return
   }
-  runAllGatesConcurrently(root, null, { skip, fast: skip.includes('pack-artifact') }).then(finish, (error: unknown) => {
+  runAllGatesConcurrently(root, null, { skip, fast: skip.includes('pack-artifact'), strictRelease }).then(finish, (error: unknown) => {
     process.stderr.write(`verify: ${error instanceof Error ? error.message : String(error)}\n`)
     process.exitCode = 2
   })

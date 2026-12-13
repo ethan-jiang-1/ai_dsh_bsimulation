@@ -69,7 +69,7 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 - **Seam**: `testing | gate`
 - **Rejected**: Caching and reusing stale local `pack-install` smoke reports across commits, keeping advisory-only per-file coverage warnings instead of hard ratchets, duplicating tarball install proofs in `pnpm test` alongside `pack-install`, or relaxing `coverage-baseline.json` / `suite-census.json` / `mutants/baseline.json` / `complexity-budget.json` inside unrelated feature diffs.
 - **Why**: Cached smoke reuse hides real tarball regressions; advisory coverage lets uncovered debt grow silently; same-context baseline relaxation defeats regression ratchets.
-- **Instead**: Run `verify:fast` on commit and full `verify --strict-warnings` + `test:coverage` + `test:mutants` on push/CI; keep `pack-install` as the sole install proof; ratchet per-file uncovered lines and complexity debt down only (`baseline-guard`).
+- **Instead**: Run `lint:staged` + `verify:commit` on commit, fast path-scoped local proof on push (`verify --strict-warnings` + `test:spec` + `test:client:whole` on pack changes; opt-in full matrix via `pnpm verify:ci`), and full `verify --strict-warnings` + `test:coverage` + `test:mutants` in CI; keep `pack-install` as the sole install proof; ratchet per-file uncovered lines and complexity debt down only (`baseline-guard`).
 - **Reopen when**: never: tiered-gate and baseline-honesty invariant (`CHARTER.md` §14, `openspec/policies/agent-eval-and-harness.md`).
 - **Origin**: `2026-11-04-local-gates-simplify`, `2026-11-04-coverage-baseline-slim`, `2026-11-04-install-proof-once`, `2026-11-13-product-file-floor` (Legacy: D104, D105, D106, D107, D108, D109, D132)
 

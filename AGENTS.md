@@ -36,7 +36,7 @@ pnpm bootstrap                    # one command for the sequence above: Node gua
 source tools/dev/env.sh            # DSH_HOME=runtime/harness-home; hooks + bare dsh
 pnpm vendor:build                  # once on fresh clone; before pnpm test/verify
 pnpm build:pack                    # once on fresh clone; before pnpm verify
-pnpm verify / verify:fast / test / test:spec / test:docs / openspec:check / lint / dup / typecheck
+pnpm verify / verify:fast / verify:commit / verify:ci / test / test:spec / test:docs / openspec:check / lint / dup / typecheck
 bash tools/dev/run-silent.sh <label> <cmd...>   # 1-line pass; tail<=40 stderr; log runtime/logs/<label>.log
 pnpm probe:eval -- --self-check / probe:escape-rate / probe:surface-audit / probe:trajectory / probe:dev-incident
 pnpm backlog:status / backlog:new / backlog:move / openspec:rejected / openspec:new / openspec:archive
@@ -54,5 +54,5 @@ pnpm runtime:status / runtime:clean -- --apply   # inventory/prune runtime/ per 
 - **One state writer.** `bsim` owns `<workspace>/runs/case-<slug>/state.json`; Lead runs on the project workspace bound to the run.
 - **One vocabulary & bilingual UI copy.** Coined/retired words live in [docs/glossary.md](docs/glossary.md) (`terms` gate). Client strings ship `zh` + `en` together ([cockpit-copy](docs/architecture/cockpit-copy.md)).
 - **No notes layer or second decision ledger.** Single-change reasoning lives in `openspec/changes/<id>/design.md`; durable rejected routes and forbidden seams live in [openspec/rejected/](openspec/rejected/README.md) (`R-NNN`, `rejected` gate). Never duplicate `openspec/specs/` or revive `docs/` decision ledgers.
-- **Gates, tiers, and lanes.** `bsim check` is product-side; `pnpm verify` / `pnpm test` are repo-side (`verify:fast` per commit; path-scoped `tools/dev/pre-push.ts`; CI runs full `verify --strict-warnings` + `test:coverage` + `test:mutants`; `pack-install` in `verify`). Test lanes by suffix: `.spec.ts` / `.e2e.ts` / `.entry.ts` / `tests/checks/**/*.test.ts` (CHARTER §11). Bug `已落修` requires `pnpm backlog:prove-red`. New defensive `catch`/guard branches must ship with fault-injection tests (or remove dead alternatives); when `packages/bizsim-pack/**` moved, settle cleanly (`commit -> pnpm export-dist && pnpm test:mutants --record-baseline -> commit baseline`).
+- **Gates, tiers, and lanes.** `bsim check` is product-side; `pnpm verify` / `pnpm test` are repo-side (`lint:staged` + `verify:commit` per commit; path-scoped `tools/dev/pre-push.ts` fast proof per push; CI runs full `verify --strict-warnings` + `test:coverage` + `test:mutants`, or locally via `pnpm verify:ci`; `pack-install` in `verify`). Test lanes by suffix: `.spec.ts` / `.e2e.ts` / `.entry.ts` / `tests/checks/**/*.test.ts` (CHARTER §11). Bug `已落修` requires `pnpm backlog:prove-red`. New defensive `catch`/guard branches must ship with fault-injection tests (or remove dead alternatives); `pnpm export-dist` and `pnpm test:mutants --record-baseline` settle at release/tag/handoff (`--strict-release`).
 - **Report only checks actually run.** Never infer model behavior from static checks; status: [README](README.md#status).

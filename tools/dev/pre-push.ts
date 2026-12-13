@@ -2,10 +2,10 @@
 /**
  * Path-scoped local pre-push router.
  *
- * The full matrix is the release proof, not the cost of every text edit. The
- * hook selects the narrowest lane that can catch a regression for the paths
- * that actually moved; CI still runs the full `verify` + coverage + mutants
- * matrix, and pack/release/build/vendor changes keep the full local proof.
+ * The full coverage/mutants matrix is the CI and release proof, not the cost of
+ * every daily push. The hook selects the narrowest local proof (<60s) for the
+ * paths that moved; CI owns the full `verify` + coverage + mutants matrix, and
+ * `pnpm verify:ci` (`--full`) opts in locally on demand.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
@@ -26,7 +26,20 @@ export interface PrePushPlan {
   readonly reasons: readonly string[]
 }
 
-const FULL_COMMANDS: readonly (readonly string[])[] = [
+const PACK_COMMANDS: readonly (readonly string[])[] = [
+  ['verify', '--strict-warnings'],
+  ['test:spec'],
+  ['test:client:whole'],
+]
+
+const FULL_LOCAL_COMMANDS: readonly (readonly string[])[] = [
+  ['verify', '--strict-warnings'],
+  ['test:spec'],
+  ['test:checks'],
+  ['test:client:whole'],
+]
+
+const CI_MATRIX_COMMANDS: readonly (readonly string[])[] = [
   ['verify', '--strict-warnings'],
   ['test:coverage'],
   ['test:mutants'],
@@ -112,27 +125,30 @@ function normalizePaths(paths: readonly string[]): string[] {
     .sort((a, b) => a.localeCompare(b))
 }
 
-function fullPlan(reasons: readonly string[], page: boolean, profile: 'full' | 'pack' = 'full'): PrePushPlan {
-  return { profile, commands: FULL_COMMANDS, page, reasons }
+function fullPlan(reasons: readonly string[], page: boolean, profile: 'full' | 'pack' = 'full', commands: readonly (readonly string[])[] = FULL_LOCAL_COMMANDS): PrePushPlan {
+  return { profile, commands, page, reasons }
 }
 
 /**
  * Select the pre-push lane for a set of changed repository paths.
  *
  * @param changedPaths - repository-relative paths (normalized or not)
- * @param options - `page` forces the DOM geometry check (for a synthetic UI test)
+ * @param options - `page` forces the DOM geometry check (for a synthetic UI test); `fullMatrix` selects the full CI coverage+mutants matrix
  */
 export function selectPrePushPlan(
   changedPaths: readonly string[],
-  options: { page?: boolean; packageJsonScriptsOnly?: boolean } = {},
+  options: { page?: boolean; packageJsonScriptsOnly?: boolean; fullMatrix?: boolean } = {},
 ): PrePushPlan {
   const paths = normalizePaths(changedPaths)
-  if (paths.length === 0) {
-    return { profile: 'empty', commands: [FAST], page: false, reasons: ['no changed paths'] }
-  }
   const has = (re: RegExp): boolean => paths.some(rel => re.test(rel))
   const hasAny = (res: readonly RegExp[]): boolean => paths.some(rel => res.some(re => re.test(rel)))
   const page = options.page ?? paths.some(rel => UI_PATH.test(rel))
+  if (options.fullMatrix) {
+    return fullPlan(['--full CI matrix requested'], page, 'full', CI_MATRIX_COMMANDS)
+  }
+  if (paths.length === 0) {
+    return { profile: 'empty', commands: [FAST], page: false, reasons: ['no changed paths'] }
+  }
   const packageJson = paths.includes('package.json')
   const scriptsOnly = packageJson && options.packageJsonScriptsOnly === true
 
@@ -140,7 +156,12 @@ export function selectPrePushPlan(
     return fullPlan(['build, vendor, lock, coverage-input, or non-script package.json input moved'], page)
   }
   if (has(PACK_PATH)) {
-    return fullPlan(['pack source moved'], page, 'pack')
+    return fullPlan(
+      ['pack source moved (fast local proof; coverage & mutants run in CI or pnpm verify:ci)'],
+      page,
+      'pack',
+      PACK_COMMANDS,
+    )
   }
   if (hasAny(RELEASE_PATHS)) {
     return {
@@ -268,8 +289,8 @@ function main(): void {
   const base = forceFull ? null : changedBase()
   const changed = forceFull ? null : changedPaths(ROOT, base)
   const scriptsOnly = changed !== null && changed.includes('package.json') ? packageJsonScriptsOnly(base) : false
-  const plan = changed === null
-    ? fullPlan(['--full or no git answer'], false)
+  const plan = forceFull || changed === null
+    ? fullPlan([forceFull ? '--full CI matrix requested' : 'no git diff answer; fail safe'], false, 'full', CI_MATRIX_COMMANDS)
     : selectPrePushPlan(changed, { packageJsonScriptsOnly: scriptsOnly })
   printPlan(plan, changed?.length ?? 0)
   if (print) return

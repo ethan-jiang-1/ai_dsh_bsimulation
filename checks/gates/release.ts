@@ -220,13 +220,23 @@ export function marketIndexProblems({ indexPath, manifest }: { indexPath: string
   return problems
 }
 
+function isHeadAtReleaseTag(root: string, version: string): boolean {
+  if (!version || !exists(path.join(root, '.git'))) return false
+  try {
+    return git(root, ['rev-parse', '--verify', `${version}^{commit}`]) === git(root, ['rev-parse', 'HEAD'])
+  } catch {
+    return false
+  }
+}
+
+/** Check release version consistency, tag alignment, manual/tarball identity, and release-time cut lag. */
 export function checkRelease(
   root: string,
-  { skip = [] }: { skip?: readonly string[] } = {},
+  options: { skip?: readonly string[]; strictRelease?: boolean } = {},
 ): { ok: boolean; errors: string[]; warnings: string[] } {
   const errors: string[] = []
   const warnings: string[] = []
-  const skipPack = skip.includes('pack-artifact')
+  const strictRelease = options.strictRelease ?? false
 
   const readVersion = (rel: string): string | null => {
     try {
@@ -327,7 +337,8 @@ export function checkRelease(
     errors.push(...packInstallBlockProblems({ readmeText: readText(path.join('packages', 'bizsim-pack', 'README.md')) }))
     errors.push(...setupHintProblems({ setupText: readText(path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'commands', 'setup.ts')) }))
     const lagArtifactPath = path.join(root, 'checks/release/artifact-manifest.json')
-    if (exists(lagArtifactPath) && exists(path.join(root, '.git'))) {
+    const enforceCutLag = strictRelease || isHeadAtReleaseTag(root, packVersion ?? '')
+    if (enforceCutLag && exists(lagArtifactPath) && exists(path.join(root, '.git'))) {
       let lagArtifact: { commit?: unknown } | null = null
       try { lagArtifact = JSON.parse(fs.readFileSync(lagArtifactPath, 'utf8')) as { commit?: unknown } } catch { lagArtifact = null }
       const artifactCommit = typeof lagArtifact?.commit === 'string' ? lagArtifact.commit : ''
@@ -338,9 +349,8 @@ export function checkRelease(
         } catch (error) {
           warnings.push(`cannot verify artifact cut commit ${artifactCommit}: ${errorStderrOrMessage(error)}`)
         }
-        const lagTarget = skipPack ? warnings : errors
-        lagTarget.push(...artifactSourceLagProblems({ artifactCommit, packSourceChanged: drift.length > 0 }))
-        for (const finding of drift) lagTarget.push(`artifact cut-commit drift: ${finding}`)
+        errors.push(...artifactSourceLagProblems({ artifactCommit, packSourceChanged: drift.length > 0 }))
+        for (const finding of drift) errors.push(`artifact cut-commit drift: ${finding}`)
       }
     }
   }

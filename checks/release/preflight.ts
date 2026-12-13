@@ -70,7 +70,7 @@ const steps: Array<[string, string[]]> = [
   // Page evidence is the L1 face a release claims; refuse to start the long
   // matrix when the recorded observation is missing or stale.
   ['page-evidence', ['release:page-evidence']],
-  ['verify', ['verify']],
+  ['verify', has('--with-dist') ? ['verify', '--strict-warnings'] : ['verify', '--strict-warnings', '--strict-release']],
   ...(has('--skip-coverage') ? [['test', ['test']] as [string, string[]]] : [['test:coverage', ['test:coverage']] as [string, string[]]]),
   ['openspec:check', ['openspec:check']],
   ['openspec:audit', ['openspec:audit']],

@@ -4,7 +4,7 @@
 
 | Dir / file | Role |
 |---|---|
-| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, the Oxlint runner (`run-oxlint.ts` invoked by `pnpm lint` / `pnpm lint:staged`), and the bridge alone in `verify/openspec.ts` (`pnpm openspec:check`) |
+| `verify/` | aggregate L0 entry (`pnpm verify`), the commit gate `pnpm verify:commit`, the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, the Oxlint runner (`run-oxlint.ts` invoked by `pnpm lint` / `pnpm lint:staged`), and the bridge alone in `verify/openspec.ts` (`pnpm openspec:check`) |
 | `gates/` | registered gates (`GATE_LIST`): root, terms, vendor, pack, pack-artifact, pack-install, surface-source, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, node-next-types, export-jsdoc, complexity, baseline-guard, language-discipline, lint, verify-no-unknown-casts, verify-plugin-entry-exports, verify-client-domain-graph, docs-links, readme-limitations, doc-maps, surface, rejected, document-only, release, openspec. Registry and order: `checks/gates/index.ts`; helpers: `index.ts`, `lib.ts`, `product-files.ts`, `research.ts`, `archive-status.ts`, `ts-ast.ts`. `pack-artifact`/`pack-install` are implemented in `release/` |
 | `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`, `mjs-legacy-baseline.json`, `no-unknown-casts.baseline.json`, `plugin-entry-exports.baseline.json`, `client-domain-graph.baseline.json`, `lint-ruleset.baseline.json`, `gate-red-proofs.json`), the per-file coverage checker (`coverage-gate.ts`), the baseline anti-relaxation predicate/CLI (`baseline-guard.ts`), the Oxlint severity ledger predicate (`lint-ruleset.ts`), and the gate → red-proof predicate (`gate-red-proofs.ts`); the coverage entry is `verify/coverage.ts` |
 | `release/` | the verdict half of the release machinery: `pack-artifact` (`artifact.ts`), `pack-install` (`install.ts`), `profile-smoke.ts`, `preflight.ts`, `single-writer.ts`, `home-canary-smoke.ts`, `tag-smoke.ts`, `upgrade-smoke.ts`, `windows-canary.ts`, the tag-verdict modules, `tag-archive.ts` (the git-ref reader the tag smoke uses), `handoff.ts` (the handoff identity verdict the `tools/release/handoff.ts` printer composes: tarball four-tuple plus the page-evidence record), `status.ts` (the generated README/release status block), `page-evidence.ts` (the real-page evidence verdict `pnpm handoff` and `release:preflight` consume), `boot-page.ts` (the served-document assertion the clean-profile smoke makes), `boot-workspace.ts` (the cockpit-route assertion that proves the installed host row is ACTIVE), and the recorded `artifact-manifest.json`. The operate half (export/refresh/cleanup/market/manual-facts/handoff) lives in [`tools/release/`](../tools/release/) |
@@ -138,8 +138,7 @@ are local evidence, not tracked artifacts. Verify reports keep every failure
 and the latest ten successes. A fast verify records
 `skipped: ["pack-artifact", "pack-install"]` in the report and prints `SKIP`.
 
-Local gates are tiered: the pre-commit hook runs `verify:fast`; pre-push runs
-`verify` + `test` + `test:mutants`; CI runs `verify` + `test:coverage` + `test:coverage:client` + `test:mutants` + `dom-smoke`. The real
+Local gates are tiered: the pre-commit hook runs `lint:staged` + `verify:commit`; pre-push runs fast path-scoped local proof (`pnpm verify:ci` for local full matrix); CI runs `verify --strict-warnings` + `test:coverage` + `test:mutants` + `dom-smoke` + `whole-client`. The real
 tarball install has one owner, `pack-install` in `pnpm verify`; the test suite
 does not re-run it.
 

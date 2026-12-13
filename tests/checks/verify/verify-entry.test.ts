@@ -85,3 +85,13 @@ test('dev-loop gate table aligns with the pre-push router, CI dsh-page checkout 
   const vendorBuild = fs.readFileSync(path.join(ROOT, 'tools/dev/vendor-build.sh'), 'utf8')
   assert.match(vendorBuild, /CI=true pnpm --dir "\$VENDOR" install --frozen-lockfile --pm-on-fail=ignore/, 'vendor-build.sh should auto-install missing vendor deps for single-command cold start')
 })
+
+test('COMMIT_SKIP_GATES skips slow subprocess gates while keeping fast structural guardrails active', async () => {
+  const { COMMIT_SKIP_GATES } = await import('../../../checks/verify/verify.ts')
+  for (const slow of ['pack', 'pack-artifact', 'pack-install', 'static-shapes', 'node-next-types', 'lint', 'openspec']) {
+    assert.ok(COMMIT_SKIP_GATES.includes(slow), `commit gate must skip ${slow}`)
+  }
+  for (const fast of ['root', 'terms', 'vendor', 'baseline-guard', 'rejected', 'doc-maps']) {
+    assert.ok(!COMMIT_SKIP_GATES.includes(fast), `commit gate must keep fast structural gate ${fast}`)
+  }
+})

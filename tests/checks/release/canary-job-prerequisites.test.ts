@@ -210,7 +210,7 @@ test('BUG-719: the verify job provisions the host binary and a committer identit
   assert.match(block, /git config --global user\.email/, '`keyless` must give the runner a committer identity (BUG-719)')
 })
 
-test('the clean-clone digest check runs after the pack build, before verify', () => {
+test('the clean-clone digest check runs on tagged cuts/dispatches after build, before verify', () => {
   const steps = jobs.get('keyless')
   assert.ok(steps, 'the workflow has no `keyless` job')
   const buildAt = indexOf(steps, /pnpm build:pack/)
@@ -221,6 +221,9 @@ test('the clean-clone digest check runs after the pack build, before verify', ()
   assert.ok(verifyAt >= 0, '`keyless` must still run the strict verify gate')
   assert.ok(buildAt < checkAt, '`export-dist --check` needs the built pack')
   assert.ok(checkAt < verifyAt, 'reproduction should fail before the long verify matrix')
+  const keylessBlock = withoutComments(blocks.get('keyless') ?? '')
+  assert.match(keylessBlock, /if:\s*startsWith\(github\.ref,\s*'refs\/tags\/'\).*workflow_dispatch[\s\S]*pnpm export-dist -- --check/,
+    'cut-digest check should stay scoped to tagged releases and dispatches')
 })
 
 test('the real page job validates and uploads the same evidence handoff reads', () => {
