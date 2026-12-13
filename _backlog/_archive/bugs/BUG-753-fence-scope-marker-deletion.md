@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P0
 fix: governed-write-and-audit-authority
 family: governed-write-authority
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer2
+review_note: backlog:prove-red BUG-753-fence-scope-marker-deletion RED then GREEN (own case, own reverse patch)
 ---
 
 # BUG-753: Deleting state.json or RUN_RECORD.md silently drops a case out of every fence

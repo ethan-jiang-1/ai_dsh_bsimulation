@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P1
 fix: governed-write-and-audit-authority
 family: governed-write-authority
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer2
+review_note: backlog:prove-red BUG-762-fence-find-fprint0 RED then GREEN (own case, own reverse patch)
 ---
 
 # BUG-762: The shell fence treats find's -fprint0/-fprintf output primaries as reads, a write path to ANSWERS.json

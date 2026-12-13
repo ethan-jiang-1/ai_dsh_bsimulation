@@ -1,62 +1,67 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
-severity: P1
+severity: P0
 fix: governed-write-and-audit-authority
 family: governed-write-authority
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer2
+review_note: backlog:prove-red BUG-750-pev-write-tool-path-variants RED then GREEN (own case, own reverse patch)
 ---
 
-# BUG-756: PEV tamper check only audits the newest iteration, so rewriting an older VALIDATE.md passes
+# BUG-750: PEV tamper check misses write-tool path variants and fails unrelated mentions
 
 ## 症状
 
-同一案件同时存在 `pev/a/iter-1` 与 `pev/a/iter-2`（两者都 pass）时：
+`bsim check <case> --gate pev` 对 Lead 会话日志中的 lane 写入按「payload 子串」判定：
 
-~~~text
-read-newest           -> PASS pev
-tamper-iter1 (bash)   -> PASS pev   （期望 FAIL，日志显示 Lead 改写了 iter-1/VALIDATE.md）
-tamper-iter1 (write)  -> PASS pev
-tamper-iter2 (bash)   -> FAIL pev   - pev/a/iter-2: Lead session directly modified VALIDATE.md (bash)
-~~~
+- `edit` 目标 `pev/a/iter-1/./VALIDATE.md`（同一文件）→ `PASS pev`（期望 FAIL）。
+- `pev/a/iter-1//VALIDATE.md`、`pev/x/../a/iter-1/VALIDATE.md` 同样 PASS；`write-plain` 的同一写入 FAIL。
+- 反向：写 `work/notes.md`，正文提到 `pev/a/iter-1/VALIDATE.md` → `FAIL pev ... directly modified VALIDATE.md (write)`（期望 PASS）。
 
-契约：`openspec/specs/run/gates/spec.md`「fail if a readable Lead log shows Lead mutating VALIDATE.md」没有「仅最新一轮」限定。
+契约：`openspec/specs/run/gates/spec.md` 要求「a readable Lead log shows Lead mutating VALIDATE.md」即失败；BUG-741 的修复只覆盖 shell 的 `workdir`/`cd` 分支。
 
 ## 根因
 
-`checkPevEvidence` 只取 `newest` 迭代目录，并把 `checkLeadValidateTampering` 的 `rel` 限定到这一轮（`packages/bizsim-pack/src/lib/gates/pev.ts` 的 newest/`checkPevEvidence({ rel: `${lane.rel}/${newest}` })` 调用）。更老迭代的 lane 文件从不与 Lead 日志比较；因此同一字面路径在 `iter-2` 存在时就不可见。边界：只有最新一轮的既有判定、以及 pass/fail 语义不能改变。
+`checkLeadValidateTampering` 的 non-shell 分支用 `call.payload.toLowerCase().includes(validateLower)`（`packages/bizsim-pack/src/lib/gates/pev.ts`）判断，而 `mutatingValidateToolCall` 只对 shell 调用解析 `shellWriteTargets`。payload 是原始 JSON 字符串：路径规范化（`/./`、`//`、`x/../x`）不会包含字面 lane 路径，因此漏判；而任何无关写入只要正文提到该路径就被误判。边界：`str_replace_editor` 的 `view` 与只读文件必须保持绿；shell 分支的 `workdir`/`cd` 归因必须不受影响。
 
 ## 复现
 
 ~~~sh
-bash runtime/explore/gate-explorer/repro-pev-older.sh
-# read-newest exit=0 PASS
-# tamper-iter1 exit=0 PASS        <- 漏判
-# tamper-iter1-write-tool exit=0 PASS
-# tamper-iter2-control exit=1 FAIL
+# 用真实 CLI 建一个 pass 的 pev/a/iter-1 lane，并在可读 Lead 日志中记录：
+# {"type":"tool/call","data":{"message":{"name":"edit","input":{"file_path":"pev/a/iter-1/./VALIDATE.md","old_string":"pass","new_string":"fail"}}}}
+node packages/bizsim-pack/scripts/bsim/cli.mjs check <case> --gate pev
+# 期望 FAIL pev  - ... directly modified VALIDATE.md (edit)
+# 实际 PASS pev (exit 0)
+
+bash runtime/explore/gate-explorer/repro-pev.sh   # 构造 fixture + 全部变体
 ~~~
+
+`write-plain` 对照组 FAIL；`write-dot` / `write-double-slash` / `write-parent` PASS；同一 `./` 路径的重定向已实际改写 lane 文件（sha256 由 `3627…` 变为 `0bd6…`），不是「命令没写进去」。
 
 ## 本该红的检查
 
-gate-space：PEV 的「轮次范围」面（该审计哪些 iteration）没有被编码；BUG-741 的测试只构造单轮 lane，因此 never red。
+gate-space：归因谓词缺「把工具目标解析成 lane 相对路径」这一面；BUG-741 的回归矩阵只断言 shell 的 `workdir`/`cd`，没有 write-tool 的路径规范化与「无关 payload 提及」负例，所以该面从未红过。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: 一个受治理的写入/证明/审计只有一个声明式权威：产品拥有哪些案件产物、代理不得写它们、不得自制其证据、PEV 必须审计每一轮里每一种改动形态。（family: `governed-write-authority`）
-- 同组: BUG-750-pev-write-tool-path-variants, BUG-751-pev-shell-heredoc-and-expansion, BUG-752-fence-glob-hides-protected-path, BUG-753-fence-scope-marker-deletion, BUG-754-state-json-agent-writable, BUG-755-publish-receipt-forgery, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-771-research-approve-contradiction, BUG-772-fence-readonly-false-positives（主卡 BUG-754-state-json-agent-writable）
-- 不并组: BUG-761（final 的证据路径重锚定）、BUG-759（pack 少传 state）
+- 同组: BUG-751-pev-shell-heredoc-and-expansion, BUG-752-fence-glob-hides-protected-path, BUG-753-fence-scope-marker-deletion, BUG-754-state-json-agent-writable, BUG-755-publish-receipt-forgery, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-771-research-approve-contradiction, BUG-772-fence-readonly-false-positives（主卡 BUG-754-state-json-agent-writable）
+- 不并组: BUG-758（structure 的围栏/语法读取）、BUG-780（advance 的提交原子性）——读取侧的硬编码假设与提交侧的事务，不是同一条归因规则
 - 落地顺序: 1/3
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/pev-contract.e2e.ts` :: `PEV attributes tampering in every iteration, not only the newest`
-- 边界: 最新一轮的既有 FAIL、旧轮次的合法写入者（validator 子会话）记录不变。
+- 永久回归: `tests/lib/gates/pev-contract.e2e.ts` :: `PEV attributes normalized write-tool paths and ignores unrelated mentions`
+- 边界: `view` 读取、`work/notes.md` 的纯提及、以及原 `write-plain` 的 FAIL 保持。
 
 ## 红绿证据
 
-- 先红: 存在 `iter-2` 时改写 `iter-1/VALIDATE.md` 让 `--gate pev` PASS（只审计 newest）。`pnpm backlog:prove-red BUG-756-pev-older-iteration` 在一次性 worktree 里应用下补丁后复现该失败，失败用例为 `tests/lib/gates/pev-contract.e2e.ts :: PEV attributes tampering in every iteration, not only the newest`。
+- 先红: `edit` 目标 `pev/a/iter-1/./VALIDATE.md` 让 `--gate pev` PASS，而写 `work/notes.md` 只在正文提到该路径时 FAIL。`pnpm backlog:prove-red BUG-750-pev-write-tool-path-variants` 在一次性 worktree 里应用下补丁后复现该失败，失败用例为 `tests/lib/gates/pev-contract.e2e.ts :: PEV attributes normalized write-tool paths and ignores unrelated mentions`。
 - 后绿: 同一用例在当前树上通过；本卡修复见 `fix: governed-write-and-audit-authority`。
-- 变异: `pnpm backlog:prove-red BUG-756-pev-older-iteration` → RED then GREEN（反向补丁 = 本卡 owner 文件的修复；同组共用 hunk 时补丁相同，各自跑自己的用例）。
+- 变异: `pnpm backlog:prove-red BUG-750-pev-write-tool-path-variants` → RED then GREEN（反向补丁 = 本卡 owner 文件的修复；同组共用 hunk 时补丁相同，各自跑自己的用例）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/pev.ts a/packages/bizsim-pack/src/lib/gates/pev.ts
@@ -138,4 +143,4 @@ index 3564d62b..6749d559 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/lib/gates/pev.ts`（iteration 选择与 `checkLeadValidateTampering` 的 rel 作用域）、`tests/lib/gates/pev-contract.e2e.ts`。
+`packages/bizsim-pack/src/lib/gates/pev.ts`（`mutatingValidateToolCall`/`checkLeadValidateTampering`）、`packages/bizsim-pack/src/lib/shell.ts`、`tests/lib/gates/pev-contract.e2e.ts`。

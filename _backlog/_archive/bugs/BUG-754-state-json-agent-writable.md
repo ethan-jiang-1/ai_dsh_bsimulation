@@ -1,61 +1,77 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
-severity: P2
+severity: P0
 fix: governed-write-and-audit-authority
 family: governed-write-authority
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer2
+review_note: backlog:prove-red RED then GREEN on all 11 cards; pnpm test 303 files/2859 tests and pnpm verify 32 gates green; reviewer2 found two real defects (read-pipeline attribution, over-broad fail-closed target) — both fixed with boundary regressions, remaining findings recorded as documented limits in tasks.md
 ---
 
-# BUG-771: The intake skill tells the Lead to run a research-approve command the fence denies
+# BUG-754: The write fence allows the agent to write state.json, so any case can be forged as published
 
 ## 症状
 
-`presets/lead/skills/intake/SKILL.md` 要求 Lead 在人工批准后执行 `./bin/bsim research approve <run> --plan <id>`；真实 pre-execute 对该命令返回 `BIZSIM_HITL_SHELL_WRITE_DENIED`（裸 `bsim`、`./bin/bsim`、`node bin/bsim.mjs` 三种写法都拒绝）。同一权限却能通过另一条 CLI 拼写记录：
+写工具围栏对 `state.json` 返回允许：
 
 ~~~text
-bsim decide <case> --type research_approve --option approve --owner human --note plan=RP-1
-# basis 阶段 exit 0，账本新增：
-| DEC-002 | research_approve | basis | approve | none | user | confirmed | plan=RP-1 |
+answersWriteDecision(<case>, 'write', {file_path:'state.json'}) -> ALLOWED
+answersWriteDecision(<case>, 'write', {file_path:'decisions/DECISIONS.md'}) -> BIZSIM_DECISIONS_WRITE_DENIED
+answersWriteDecision(<case>, 'write', {file_path:'human/ANSWERS.json'}) -> BIZSIM_HITL_WRITE_DENIED
 ~~~
 
-于是：文档让代理做一件被围栏拒绝的事；而同样的「人工批准」权威又可以通过 `decide` 记录。`plan.approved_by` 仍需指向该行才能解锁 web，因此这不是网页外泄的完整利用，而是策略面自相矛盾、且代理可能在研究流程里卡死。
+随后直接写 `status: "accepted_working_view"` 的 state.json：
+
+~~~text
+bsim status <case>  -> "status": "accepted_working_view"
+bsim list           -> accepted_working_view
+bsim publish        -> doesn't need to run; status already published
+bsim check --gate all -> only trace fails（与真实 publish 后的同一案件一致）
+~~~
+
+契约：`CHARTER.md §2`「`<workspace>/runs/case-<slug>/state.json` is written by `bsim` only」；`openspec/rejected/run.md#r-019` 明确拒绝「Writing `state.json` … from agents directly」，reopen=never。
 
 ## 根因
 
-`caseCliVerdict`（`packages/bizsim-pack/src/hitl/egress.ts`）只把 `research approve` 判为写入并拒绝；`bsim decide` 的 `research_approve` 类型经 `DECISION_PHASES` 在 basis 可用，围栏的 `caseCliVerdict` 对 `decide` 返回 read。skill 文本与围栏各说一套。边界：`bsim research plan`（draft）必须继续允许；真正的人工批准必须仍有一条可达路径。
+写工具半边只把 `PROTECTED_WRITE_FILES`（`human/ANSWERS.json`、`research/plan.json`、`decisions/DECISIONS.md`、`bin/bsim*`）当作受保护目标（`packages/bizsim-pack/src/hitl/egress.ts` 的 `answersWriteDecision`）。`state.json`、`CURRENT.md`、`RUN_RECORD.md`、`logs/checks.md` 都不在其中；`write`/`edit` 工具因此可以改写唯一的状态权威。`bsim` 的锁与 revision 只能防并发写者，不能防绕过 CLI 的直接写。边界：`bsim` 自己的写必须保持；只读查看（`str_replace_editor view`、`read`）必须保持。
 
 ## 复现
 
 ~~~sh
-# 在一个 basis 阶段案件：
-node packages/bizsim-pack/scripts/bsim/cli.mjs research approve <case> --plan RP-1
-# bsim: HITL write denied: research approval is a human decision ...
-node packages/bizsim-pack/scripts/bsim/cli.mjs decide <case> --type research_approve --option approve --owner human --note plan=RP-1
-# DEC-002（exit 0）
+node --import tsx/esm -e "
+import { answersWriteDecision } from './packages/bizsim-pack/src/hitl/egress.ts';
+console.log(answersWriteDecision(process.argv[1], 'write', {file_path:'state.json', content:'{}'}));
+" <case>
+
+# 或直接改一个真实 closed 案件的 state.json：status -> accepted_working_view
+node packages/bizsim-pack/scripts/bsim/cli.mjs status <case> | grep status
+# "status": "accepted_working_view"
 ~~~
 
 ## 本该红的检查
 
-contract-space：skill 的「代理可执行步骤」与围栏的 deny 列表没有一致性检查；`decide` 的 research_approve 类型没有与 `research approve` 共享一个权限谓词。
+gate-space：写工具围栏的「受保护目标」只覆盖 human/pack-owned 文件，没有覆盖「唯一状态写者」这一契约面；现有测试只对 ANSWERS/DECISIONS/plan/bin 断言。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: 一个受治理的写入/证明/审计只有一个声明式权威：产品拥有哪些案件产物、代理不得写它们、不得自制其证据、PEV 必须审计每一轮里每一种改动形态。（family: `governed-write-authority`）
-- 同组: BUG-750-pev-write-tool-path-variants, BUG-751-pev-shell-heredoc-and-expansion, BUG-752-fence-glob-hides-protected-path, BUG-753-fence-scope-marker-deletion, BUG-754-state-json-agent-writable, BUG-755-publish-receipt-forgery, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-772-fence-readonly-false-positives（主卡 BUG-754-state-json-agent-writable）
-- 不并组: BUG-774（publish 拒绝的审计行）、BUG-779（research plan 的守卫）
+- 同组: BUG-750-pev-write-tool-path-variants, BUG-751-pev-shell-heredoc-and-expansion, BUG-752-fence-glob-hides-protected-path, BUG-753-fence-scope-marker-deletion, BUG-755-publish-receipt-forgery, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-771-research-approve-contradiction, BUG-772-fence-readonly-false-positives（主卡）
+- 不并组: BUG-780（advance 的提交原子性）、BUG-768（decide 半写）、BUG-760（FINAL 的 kind）
 - 落地顺序: 1/3
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/egress.spec.ts` :: `the research approval authority has one owner across bsim research approve and bsim decide`
-- 边界: `bsim research plan` 的 draft 写入仍允许；真正的人工批准路径仍有文档。
+- 永久回归: `tests/hitl/egress.spec.ts` :: `the write fence refuses state.json, CURRENT.md, RUN_RECORD.md, and logs/checks.md`
+- 边界: `bsim` 的 CLI 写、只读 view、以及用户自己的 `work/` 写入不变。
 
 ## 红绿证据
 
-- 先红: `bsim research approve` 被拒，但 `bsim decide --type research_approve` 返回 ALLOW（同一人工批准两扇门）。`pnpm backlog:prove-red BUG-771-research-approve-contradiction` 在一次性 worktree 里应用下补丁后复现该失败，失败用例为 `tests/hitl/egress.spec.ts :: the research approval authority has one owner across bsim research approve and bsim decide`。
+- 先红: `write {file_path:"state.json"}` 返回 ALLOW（`PROTECTED_WRITE_FILES` 里没有 state.json/CURRENT.md/RUN_RECORD.md）。`pnpm backlog:prove-red BUG-754-state-json-agent-writable` 在一次性 worktree 里应用下补丁后复现该失败，失败用例为 `tests/hitl/egress.spec.ts :: the write fence refuses state.json, CURRENT.md, RUN_RECORD.md, and logs/checks.md`。
 - 后绿: 同一用例在当前树上通过；本卡修复见 `fix: governed-write-and-audit-authority`。
-- 变异: `pnpm backlog:prove-red BUG-771-research-approve-contradiction` → RED then GREEN（反向补丁 = 本卡 owner 文件的修复；同组共用 hunk 时补丁相同，各自跑自己的用例）。
+- 变异: `pnpm backlog:prove-red BUG-754-state-json-agent-writable` → RED then GREEN（反向补丁 = 本卡 owner 文件的修复；同组共用 hunk 时补丁相同，各自跑自己的用例）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
@@ -269,124 +285,6 @@ index 953c5989..ec61b082 100644
    if (!shellCommandTouchesProtected(command)) return null
 +  const lower = command.toLowerCase()
    if (/\bbsim(?:\.mjs)?\b[^;&|\n]*\bresearch\s+approve\b/.test(lower)) {
-diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
-index 17282fcd..b75e7627 100644
---- b/packages/bizsim-pack/src/lib/shell.ts
-+++ a/packages/bizsim-pack/src/lib/shell.ts
-@@ -105,16 +105,2 @@ const WRITE_PRIMITIVE = new RegExp([
- 
--/** Every redirect target in one statement: a `<` source is a read, `>&N` a descriptor. */
--export function redirectTargets(statement: readonly string[]): string[] {
--  const out: string[] = []
--  for (let index = 0; index < statement.length; index += 1) {
--    const match = REDIRECT_TOKEN.exec(statement[index] ?? '')
--    if (!match) continue
--    if ((match[2] ?? '').startsWith('<')) continue
--    const inline = (match[3] ?? '').trim()
--    const target = inline !== '' ? inline : (statement[index + 1] ?? '')
--    if (target !== '' && !target.startsWith('&')) out.push(target)
--  }
--  return out
--}
--
- /**
-@@ -134,28 +120,4 @@ export function shellWriteTargets(command: string, baseDir: string): string[] {
-   let cwd = baseDir.replaceAll('\\', '/').replace(/\/+$/, '')
--  /** `NAME=value` seen earlier in this command, so `> "$f"` can be resolved. */
--  const vars = new Map<string, string>()
--  const expand = (text: string): string => text.replace(
--    /\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
--    (whole: string, braced?: string, bare?: string): string => vars.get(braced ?? bare ?? '') ?? whole,
--  )
--  const resolve = (raw: string): string => {
--    const target = expand(raw)
--    return path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
--  }
--  // A heredoc body is an inline program: `python3 - <<'PY' … Path("…").write_text(…)`
--  // writes exactly like `python3 -c`, so its literals are targets (BUG-751).
--  for (const body of heredocBodies(command)) {
--    if (!WRITE_PRIMITIVE.test(body)) continue
--    for (const literal of quotedPathLiterals(body)) targets.push(resolve(literal))
--  }
--  // `ls <path> | xargs -I{} tee {}`: the path reaches the writer on stdin, so a
--  // consumer stage adopts the paths named to its left (BUG-751).
--  for (const stage of pipelineConsumers(command)) {
--    for (const literal of stage.sources) targets.push(resolve(literal))
--  }
-+  const resolve = (target: string): string => path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
-   for (const statement of shellStatements(command.replaceAll('\\', '/'))) {
--    for (const word of statement) {
--      const assignment = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(word)
--      if (assignment?.[1] !== undefined) vars.set(assignment[1], expand(assignment[2] ?? ''))
--    }
-     const head = (statement[0] ?? '').toLowerCase().replace(/^.*\//, '')
-@@ -167,3 +129,10 @@ export function shellWriteTargets(command: string, baseDir: string): string[] {
-     // Every redirect target is a write; a `<` source is a read.
--    for (const target of redirectTargets(statement)) targets.push(resolve(target))
-+    for (let index = 0; index < statement.length; index += 1) {
-+      const match = REDIRECT_TOKEN.exec(statement[index] ?? '')
-+      if (!match) continue
-+      if ((match[2] ?? '').startsWith('<')) continue
-+      const inline = (match[3] ?? '').trim()
-+      const target = inline !== '' ? inline : (statement[index + 1] ?? '')
-+      if (target !== '' && !target.startsWith('&')) targets.push(resolve(target))
-+    }
-     const args = statement.slice(1)
-@@ -209,54 +178,2 @@ export function shellWriteTargets(command: string, baseDir: string): string[] {
- 
--const HEREDOC_MARKER = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g
--
--/** The bodies of every heredoc in one command, in order. */
--function heredocBodies(command: string): string[] {
--  const bodies: string[] = []
--  const lines = command.split('\n')
--  for (let index = 0; index < lines.length; index += 1) {
--    const line = lines[index] ?? ''
--    HEREDOC_MARKER.lastIndex = 0
--    const marker = HEREDOC_MARKER.exec(line)
--    const delimiter = marker?.[2]
--    if (delimiter === undefined) continue
--    const body: string[] = []
--    for (index += 1; index < lines.length; index += 1) {
--      if ((lines[index] ?? '').trim() === delimiter) break
--      body.push(lines[index] ?? '')
--    }
--    bodies.push(body.join('\n'))
--  }
--  return bodies
--}
--
--/** Path-shaped string literals in one script body. */
--function quotedPathLiterals(text: string): string[] {
--  const out: string[] = []
--  for (const match of text.matchAll(/(['"])([^'"\n]+)\1/g)) {
--    const value = match[2] ?? ''
--    if (value !== '' && (value.includes('/') || /\.[A-Za-z0-9]+$/.test(value))) out.push(value)
--  }
--  return out
--}
--
--/** A stage that consumes stdin destructively, plus the paths named to its left. */
--function pipelineConsumers(command: string): Array<{ readonly sources: string[] }> {
--  const parts = command.split('\n').flatMap(line => line.split(/(?<!\|)\|(?!\|)/))
--  if (parts.length < 2) return []
--  const consumers: Array<{ readonly sources: string[] }> = []
--  for (let index = 1; index < parts.length; index += 1) {
--    const stage = (parts[index] ?? '').trim()
--    const head = (stage.split(/\s+/)[0] ?? '').toLowerCase().replace(/^.*\//, '')
--    // Only `xargs` consumes the path on stdin and then writes it. `sed -n`,
--    // `tee work/copy.md`, `cp -t work` all read the path; treating them as
--    // writers made a legitimate `cat VALIDATE.md | sed -n 1p` permanently
--    // tamper-flagged, because the audit source is an immutable session log.
--    if (head !== 'xargs') continue
--    const sources = parts.slice(0, index).flatMap(part => quotedPathLiterals(part)
--      .concat((part.match(/(?:^|\s)([^\s|;&'"]+\/[^\s|;&'"]*)/g) ?? []).map(token => token.trim())))
--    if (sources.length > 0) consumers.push({ sources })
--  }
--  return consumers
--}
--
- /**
 diff --git b/packages/bizsim-pack/src/shared/contracts.ts a/packages/bizsim-pack/src/shared/contracts.ts
 index 999154f9..b3a520f8 100644
 --- b/packages/bizsim-pack/src/shared/contracts.ts
@@ -395,21 +293,8 @@ index 999154f9..b3a520f8 100644
    DECISIONS_WRITE_DENIED: 'BIZSIM_DECISIONS_WRITE_DENIED',
 -  STATE_WRITE_DENIED: 'BIZSIM_STATE_WRITE_DENIED',
    SHELL_UNBOUND_RESTRICTED: 'BIZSIM_SHELL_UNBOUND_RESTRICTED',
-diff --git b/packages/bizsim-pack/presets/lead/skills/intake/SKILL.md a/packages/bizsim-pack/presets/lead/skills/intake/SKILL.md
-index 61f8ea90..f6100411 100644
---- b/packages/bizsim-pack/presets/lead/skills/intake/SKILL.md
-+++ a/packages/bizsim-pack/presets/lead/skills/intake/SKILL.md
-@@ -34,6 +34,4 @@ description: Use when a new BP arrives and the Lead must run H0 — write the fr
-    (before `basis_authorize`); at H0 include the draft in the H0 card but
--   approve it only after `basis`. The approval itself is human-only: ask the
--   human to record it, or record it from outside the session — the fence denies
--   `bsim research approve` and `bsim decide --type research_approve` to agents,
--   so do not run either, and do not re-spell the approval another way.
-+   approve it only after `basis`. Then record
-+   `./bin/bsim research approve <run> --plan <plan_id>` after human approval.
-    Do not fetch before approval; `web_search` is unavailable and `web_fetch` is
 ```
 
 ## 修复关联
 
-`packages/bizsim-pack/src/hitl/egress.ts`、`packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`、`packages/bizsim-pack/scripts/bsim/commands/research.ts`、`packages/bizsim-pack/src/lib/ledger.ts`、`tests/hitl/egress.spec.ts`。
+`packages/bizsim-pack/src/hitl/egress.ts`（`PROTECTED_WRITE_FILES`/`answersWriteDecision`）、`packages/bizsim-pack/src/host/trace-log.ts`、`tests/hitl/egress.spec.ts`。
