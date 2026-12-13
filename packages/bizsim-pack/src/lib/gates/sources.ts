@@ -28,8 +28,16 @@ function sourceTokens(value: unknown): string[] {
 function readJson(runDir: string, relFile: string, errors: string[], label: string): Record<string, unknown> | null {
   const result = readJsonObject(runDir, relFile)
   if (!result.ok) {
-    if (result.status === 'absent') errors.push(`missing ${label}`)
-    else errors.push(`${label}: ${result.error.message || result.status}`)
+    if (result.status === 'absent') {
+      errors.push(`missing ${label}`)
+    } else {
+      // The reader's message already begins with the artifact's run-relative name,
+      // so prefixing the label produced `basis/sources.json: basis/sources.json …`
+      // (BUG-775). Keep the `<rel>: <detail>` shape this gate's callers expect.
+      let detail: string = result.error.message || result.status
+      if (detail.startsWith(relFile)) detail = detail.slice(relFile.length).replace(/^\s*[:：]?\s*/, '')
+      errors.push(`${label}: ${detail === '' ? result.status : detail}`)
+    }
     return null
   }
   return result.value

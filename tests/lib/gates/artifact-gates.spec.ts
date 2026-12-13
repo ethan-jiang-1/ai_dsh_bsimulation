@@ -1400,3 +1400,16 @@ test('a panel verdict failure names its file once, never as a bare basename plus
   assert.doesNotMatch(lines, /cfo\.json: panel\/verdicts\/cfo\.json/)
   assert.doesNotMatch(lines, /Unexpected end of JSON input/)
 })
+
+// BUG-775 regression (sources half)
+test('a sources failure names its file once, keeping the <rel>: <detail> shape', () => {
+  const runDir = freshRun()
+  writeBasis(runDir)
+  fs.rmSync(path.join(runDir, 'basis/sources.json'), { force: true })
+  fs.mkdirSync(path.join(runDir, 'basis/sources.json'))
+  const result = runGate(runDir, 'sources')
+  assert.equal(result.ok, false)
+  const lines = result.errors.join('\n')
+  assert.doesNotMatch(lines, /basis\/sources\.json: basis\/sources\.json/)
+  assert.match(lines, /basis\/sources\.json:/)
+})
