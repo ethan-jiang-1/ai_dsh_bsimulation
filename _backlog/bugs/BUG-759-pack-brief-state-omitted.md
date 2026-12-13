@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
@@ -50,6 +50,26 @@ gate-space：pack 的「与 gate 同参」面；BUG-742 只覆盖 validateBrief 
 
 - 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `bsim pack degrades a brief whose state-bound provenance the brief gate rejects`
 - 边界: 正常 brief 的 pack 页面、schema 错误既有路径不变。
+
+## 红绿证据
+
+- 先红: gate 因 stale `source_iteration` 拒绝，`renderDecisionPack` 仍 `degraded:false`；`pnpm backlog:prove-red BUG-759-pack-brief-state-omitted` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/lib/gates/artifact-gates.spec.ts :: bsim pack degrades a brief whose state-bound provenance the brief gate rejects`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-759-pack-brief-state-omitted` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/pack.ts a/packages/bizsim-pack/src/lib/pack.ts
+index d1e66568..8113eef3 100644
+--- b/packages/bizsim-pack/src/lib/pack.ts
++++ a/packages/bizsim-pack/src/lib/pack.ts
+@@ -426,5 +426,3 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
+   // or invalid brief is not a clean page, and the reason is named (BUG-742).
+-  // The gate passes `state`; the pack did not, so the two state-bound provenance
+-  // checks never ran and a clean page rendered for a brief the gate rejects (BUG-759).
+-  const invalid = validateBrief(brief, { runType: state.run_type, state })
++  const invalid = validateBrief(brief, { runType: state.run_type })
+   const degraded = invalid.errors.length > 0
+```
 
 ## 修复关联
 

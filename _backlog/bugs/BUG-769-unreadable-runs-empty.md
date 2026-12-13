@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
@@ -49,6 +49,29 @@ gate-space：Cases 面的「降级 workspace」分支；payload 测试覆盖了 
 
 - 永久回归: `tests/contracts/cockpit-cases-client.spec.ts` :: `an unreadable runs directory renders a degraded row, not the empty state`
 - 边界: 真正空 workspace 的空态、notRun 分组不变。
+
+## 红绿证据
+
+- 先红: `joinCases` 把它归成空 workspace，Cases 面渲染「还没有案件」；`pnpm backlog:prove-red BUG-769-unreadable-runs-empty` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/contracts/cockpit-cases-client.spec.ts :: an unreadable runs directory renders a degraded row, not the empty state`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-769-unreadable-runs-empty` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/cases.ts a/packages/bizsim-pack/src/client/contract/cases.ts
+index 1d238832..d247c865 100644
+--- b/packages/bizsim-pack/src/client/contract/cases.ts
++++ a/packages/bizsim-pack/src/client/contract/cases.ts
+@@ -60,9 +60,2 @@ export function joinCases(
+     }
+-    if (row.error) {
+-      // A workspace whose run set could not be read is a degraded row, not an
+-      // empty one: dropping it here rendered "no cases yet" and offered to start
+-      // a new case in a directory that already holds some (BUG-769).
+-      cases.push({ workspace: item, row: { path: itemPath, error: row.error } })
+-      continue
+-    }
+     if (row.runs.length > 0) caseWorkspaces[itemPath] = true
+```
 
 ## 修复关联
 

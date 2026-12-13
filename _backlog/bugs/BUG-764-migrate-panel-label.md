@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
@@ -51,6 +51,33 @@ gate-space：迁移改写与 gate 读取的 grammar 一致性面；BUG-746 的�
 
 - 永久回归: `tests/cli/commands.spec.ts` :: `migrate-case rewrites every panel-brief run label the panel gate accepts`
 - 边界: 规范标签、fenced 示例、以及 gate 的原有 PASS 不变。
+
+## 红绿证据
+
+- 先红: 迁移前 `* Run：case-run` 合法，迁移后 `--gate panel` FAIL；`pnpm backlog:prove-red BUG-764-migrate-panel-label` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/cli/commands.spec.ts :: migrate-case rewrites every panel-brief run label the panel gate accepts`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-764-migrate-panel-label` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/migrate.ts a/packages/bizsim-pack/scripts/bsim/commands/migrate.ts
+index 8553b025..97119891 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/migrate.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/migrate.ts
+@@ -105,10 +105,5 @@ export const migrateCase = {
+               const { flags } = scanFences(lines)
+-              // One grammar with the reader (the panel gate): any bullet, either
+-              // colon, and spaces inside the label (BUG-764).
+-              const rewritten = lines.map((line, index) => {
+-                if (flags[index] === true) return line
+-                const match = /^(\s*[-*]\s+)([^:：]+)([:：]\s*)(.*)$/.exec(line)
+-                if (!match || (match[2] ?? '').trim().toLowerCase() !== 'run') return line
+-                return `${match[1]}${match[2]}${match[3]}${next.run_id}`
+-              }).join('\n')
++              const rewritten = lines.map((line, index) => (
++                flags[index] === true ? line : line.replace(/^(\s*-\s*run:\s*).*$/iu, `$1${next.run_id}`)
++              )).join('\n')
+               if (rewritten !== briefText) writeAtomic(staging, panelBrief, rewritten)
+```
 
 ## 修复关联
 

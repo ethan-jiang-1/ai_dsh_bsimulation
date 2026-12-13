@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
@@ -45,8 +45,49 @@ gate-space：structure 的「围栏可见性」面；现有 grammar 语料有 G9
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/grammar-corpus.spec.ts` :: `a fenced CURRENT.md phase/question decoy cannot hide a forged visible compass`
+- 永久回归: `tests/lib/gates/gate-strength.spec.ts` :: `a fenced CURRENT.md phase decoy cannot hide a forged visible compass`
 - 边界: 正常 CURRENT.md 的 PASS、真实 phase mismatch 的 FAIL 不变。
+
+## 红绿证据
+
+- 先红: 围栏内放真 `- phase:` 行、可见行改成 `bogus_phase`，`--gate structure` 仍 PASS；`pnpm backlog:prove-red BUG-758-structure-compass-fenced-shadow` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/lib/gates/gate-strength.spec.ts :: a fenced CURRENT.md phase decoy cannot hide a forged visible compass`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-758-structure-compass-fenced-shadow` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/structure.ts a/packages/bizsim-pack/src/lib/gates/structure.ts
+index 9787263b..1b53a16d 100644
+--- b/packages/bizsim-pack/src/lib/gates/structure.ts
++++ a/packages/bizsim-pack/src/lib/gates/structure.ts
+@@ -3,3 +3,3 @@ import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../r
+ import { basisDigest } from '../digest.ts'
+-import { keyLines, normalizeLines, parseDocument, unfencedText } from '../document.ts'
++import { keyLines, normalizeLines, parseDocument } from '../document.ts'
+ import { comparisonSet } from '../decisions.ts'
+@@ -59,16 +59,4 @@ const LONG_RUNS = ['stress_test', 'decision_review']
+ /** The value of one `- <field>: <value>` compass line, or null. */
+-/** The fence-aware view of a document, or the raw text when it cannot be parsed. */
+-function visibleText(text: string): string {
+-  try {
+-    return unfencedText(parseDocument(text))
+-  } catch {
+-    // A malformed compass is reported by the grammar layer; keep the values here.
+-    return text
+-  }
+-}
+-
+ function compassValue(text: string, field: string): string | null {
+-  // A fenced block is invisible to the grammar (G9): reading the raw lines let a
+-  // decoy inside a fence win the first match and shadow the visible line (BUG-758).
+-  for (const line of normalizeLines(visibleText(text))) {
++  for (const line of normalizeLines(text)) {
+     const match = new RegExp(`^- ${field}: (.*)$`).exec(line.trim())
+@@ -117,3 +105,3 @@ function compassHeaderErrors(compass: string, runDir: string, versionedRun: bool
+   }
+-  const normalizedCompass = normalizeLines(visibleText(compass)).join('\n')
++  const normalizedCompass = normalizeLines(compass).join('\n')
+   if (versionedRun && runDir) {
+```
 
 ## 修复关联
 

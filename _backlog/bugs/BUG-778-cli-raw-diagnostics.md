@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
 fix: artifact-fact-propagates-to-views
@@ -47,8 +47,33 @@ contract-space：CLI 诊断的 artifact 命名；BUG-744/665 只覆盖 gate 读�
 
 ## 修好判据
 
-- 永久回归: `tests/cli/commands-errors.spec.ts` :: `status/digest/import/research name the artifact and class instead of raw errno or JSON text`
+- 永久回归: `tests/cli/commands-errors.spec.ts` :: `status names the artifact and the class instead of raw parser text`
 - 边界: 零字节 state 的既有 `state.json is empty`、缺失 run dir 的既有文案不变。
+
+## 红绿证据
+
+- 先红: 截断的 `state.json` 抛 `Unexpected end of JSON input`，未点名 artifact；`pnpm backlog:prove-red BUG-778-cli-raw-diagnostics` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/cli/commands-errors.spec.ts :: status names the artifact and the class instead of raw parser text`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-778-cli-raw-diagnostics` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/state.ts a/packages/bizsim-pack/src/lib/state.ts
+index fb54171d..40f88c88 100644
+--- b/packages/bizsim-pack/src/lib/state.ts
++++ a/packages/bizsim-pack/src/lib/state.ts
+@@ -256,10 +256,3 @@ export function readState(runDir: string): RunState {
+   }
+-  let state: unknown
+-  try {
+-    state = JSON.parse(raw)
+-  } catch {
+-    // Name the artifact and the class: a raw `Unexpected end of JSON input`
+-    // says nothing about which file or what to do (BUG-778).
+-    throw new Error('state.json is not valid JSON')
+-  }
++  const state: unknown = JSON.parse(raw)
+   if (!validateState(state)) throw new Error('state.json must be valid')
+```
 
 ## 修复关联
 

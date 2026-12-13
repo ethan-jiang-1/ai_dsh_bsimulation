@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
 fix: artifact-fact-propagates-to-views
@@ -49,6 +49,31 @@ gate-space：projection/process 的 FINAL kind；BUG-744/745 只改 gate 与 wri
 
 - 永久回归: `tests/lib/cockpit/cockpit-process.spec.ts` :: `a FINAL directory is a degraded deliverable, not a pending one`
 - 边界: FINAL 缺失/正常文件的既有 label 不变；`/bizsim/final` 的 400 不变。
+
+## 红绿证据
+
+- 先红: `FINAL.md` 换成同名目录后 projection 报 `exists:false`，rail 说「待关闭与交付」；`pnpm backlog:prove-red BUG-776-cockpit-final-projection-directory` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/lib/cockpit/cockpit-process.spec.ts :: a FINAL directory is a degraded deliverable, not a pending one`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-776-cockpit-final-projection-directory` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/projection.ts a/packages/bizsim-pack/src/cockpit/projection.ts
+index f8ca9931..c3bd3658 100644
+--- b/packages/bizsim-pack/src/cockpit/projection.ts
++++ a/packages/bizsim-pack/src/cockpit/projection.ts
+@@ -481,10 +481,3 @@ function finalProjection(runDir: string, errors: string[]): { readonly path: str
+   try {
+-    const final = finalFile(runDir)
+-    // A same-named directory is not "absent": reporting it absent made the rail
+-    // say pending while the gate rejected the case (BUG-776).
+-    if (!final.isFile && final.exists) {
+-      errors.push('deliverables/FINAL.md: not a regular file')
+-      return { path: 'deliverables/FINAL.md', exists: true }
+-    }
+-    return { path: 'deliverables/FINAL.md', exists: final.isFile }
++    return { path: 'deliverables/FINAL.md', exists: finalFile(runDir).isFile }
+   } catch (error) {
+```
 
 ## 修复关联
 

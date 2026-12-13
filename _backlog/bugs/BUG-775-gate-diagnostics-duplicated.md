@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
 fix: artifact-fact-propagates-to-views
@@ -50,6 +50,38 @@ contract-space：诊断名词的单一来源；BUG-744/665 只处理了绝对路
 
 - 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `each gate failure names its rule and artifact exactly once`
 - 边界: 机器可读的 G17/G18/G8 前缀与相对路径保持。
+
+## 红绿证据
+
+- 先红: 拒绝行读作 `G18: G18: …`（rule id 重复）；`pnpm backlog:prove-red BUG-775-gate-diagnostics-duplicated` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/lib/gates/artifact-gates.spec.ts :: each gate failure names its rule and artifact exactly once`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-775-gate-diagnostics-duplicated` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/final.ts a/packages/bizsim-pack/src/lib/gates/final.ts
+index 385db648..7ca48bd5 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.ts
++++ a/packages/bizsim-pack/src/lib/gates/final.ts
+@@ -7,3 +7,3 @@ import { readState, type RunState } from '../state.ts'
+ import { briefDigest, readBrief, readRegion, regionDigest, type DecisionBrief } from '../brief.ts'
+-import { GrammarError, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
++import { GrammarError, isPlaceholderText, parseDocument, registerRows, unfencedText } from '../document.ts'
+ import { asText, errorMessageOf, isRecord } from '../value.ts'
+@@ -332,3 +316,3 @@ export function checkFinal(runDir: string): GateCheckResult {
+   } catch (error) {
+-    if (error instanceof GrammarError) return { ok: false, errors: [error.message] }
++    if (error instanceof GrammarError) return { ok: false, errors: [`${error.rule}: ${error.message}`] }
+     throw error
+diff --git b/packages/bizsim-pack/src/lib/gates/brief.ts a/packages/bizsim-pack/src/lib/gates/brief.ts
+index 706b700a..ee80d51e 100644
+--- b/packages/bizsim-pack/src/lib/gates/brief.ts
++++ a/packages/bizsim-pack/src/lib/gates/brief.ts
+@@ -145,3 +141,3 @@ export function checkBrief(runDir: string): GateCheckResult {
+   } catch (error) {
+-    if (error instanceof GrammarError) return { ok: false, errors: [error.message] }
++    if (error instanceof GrammarError) return { ok: false, errors: [`${error.rule}: ${error.message}`] }
+     throw error
+```
 
 ## 修复关联
 

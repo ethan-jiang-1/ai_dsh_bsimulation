@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
@@ -45,8 +45,31 @@ gate-space：final 的「证据路径是否 case-relative」面；BUG-744/745 �
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/gate-strength.spec.ts` :: `final refuses an absolute evidence path even when a same-named file exists in the case`
+- 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `final refuses an absolute evidence path even when a same-named file exists in the case`
 - 边界: 合法相对证据路径仍 PASS；缺失相对路径仍 FAIL。
+
+## 红绿证据
+
+- 先红: 证据格写 `/etc/hosts.md` 并在案内放同名诱饵，`--gate final` 仍 PASS；`pnpm backlog:prove-red BUG-761-final-absolute-evidence` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/lib/gates/artifact-gates.spec.ts :: final refuses an absolute evidence path even when a same-named file exists in the case`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-761-final-absolute-evidence` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/final.ts a/packages/bizsim-pack/src/lib/gates/final.ts
+index 385db648..7ca48bd5 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.ts
++++ a/packages/bizsim-pack/src/lib/gates/final.ts
+@@ -132,9 +123,2 @@ function referenceErrors(runDir: string, cells: readonly string[], columns: read
+   for (const file of extractEvidenceFiles(evidenceCell)) {
+-    // `path.join(runDir, '/etc/hosts.md')` re-anchors the absolute fragment under
+-    // the case, so a same-named decoy passed while a real absolute path was
+-    // reported missing. The record is case-relative (BUG-761).
+-    if (path.isAbsolute(file)) {
+-      errors.push(`FINAL source map ${claim} names evidence ${file}, which is not case-relative`)
+-      continue
+-    }
+     if (!files.exists(path.join(runDir, file))) {
+```
 
 ## 修复关联
 

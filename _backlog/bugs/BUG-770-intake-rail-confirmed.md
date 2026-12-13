@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
@@ -55,6 +55,44 @@ gate-space：process 摘要的「已确认」谓词；BUG-747 的回归只覆盖
 
 - 永久回归: `tests/lib/cockpit/cockpit-process.spec.ts` :: `a fresh intake case reports intakePending until frame_run confirm`
 - 边界: 已确认 frame 的 intake/framed 案件仍 intakeConfirmed。
+
+## 红绿证据
+
+- 先红: 刚 `bsim init` 的案件 rail 报 `intakeConfirmed`，同案 `--gate frame` FAIL；`pnpm backlog:prove-red BUG-770-intake-rail-confirmed` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/lib/cockpit/cockpit-process.spec.ts :: a fresh intake case reports intakePending until frame_run confirm`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-770-intake-rail-confirmed` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/process.ts a/packages/bizsim-pack/src/cockpit/process.ts
+index 295ce391..2dd6cbed 100644
+--- b/packages/bizsim-pack/src/cockpit/process.ts
++++ a/packages/bizsim-pack/src/cockpit/process.ts
+@@ -473,4 +473,2 @@ function summaryOf(
+     readonly quick: boolean
+-    /** True when a `frame_run confirm` row is recorded (H0 is the authority, not file presence). */
+-    readonly frameConfirmed: boolean
+   },
+@@ -480,6 +478,3 @@ function summaryOf(
+     case 'intake':
+-      // `bsim init` writes the GOAL template unconditionally, so "the frame
+-      // artifact exists" is true for a brand-new case and the rail claimed the
+-      // intake was confirmed while `--gate frame` failed (BUG-770).
+-      return context.frameConfirmed ? { key: 'intakeConfirmed' } : { key: 'intakePending' }
++      return present('frame') ? { key: 'intakeConfirmed' } : { key: 'intakePending' }
+     case 'framed':
+@@ -596,10 +591,3 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
+       stage,
+-      summary: summaryOf(withGates, {
+-        basis,
+-        verdicts,
+-        distribution,
+-        pev,
+-        quick: state.run_type === 'quick_review',
+-        frameConfirmed: hitl.some(row => row.type === 'frame_run' && row.option === 'confirm'),
+-      }),
++      summary: summaryOf(withGates, { basis, verdicts, distribution, pev, quick: state.run_type === 'quick_review' }),
+       exception: exceptionOf({ ...withGates, stage }, state, pev, exhausted),
+```
 
 ## 修复关联
 

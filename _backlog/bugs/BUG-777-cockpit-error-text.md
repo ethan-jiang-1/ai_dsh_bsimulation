@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
 fix: artifact-fact-propagates-to-views
@@ -44,6 +44,55 @@ contract-space：client 的错误分类与文案映射；现有测试只断言�
 
 - 永久回归: `tests/contracts/cockpit-cases-client.spec.ts` :: `projection failure codes map to repair hints and raw parser text stays in a detail slot`
 - 边界: 真实扫描/读取错误仍可见；`no-run`/`run-set` 的既有文案不变。
+
+## 红绿证据
+
+- 先红: 不同失败渲染同一句「稍后重试」，`failure.code` 被丢弃；`pnpm backlog:prove-red BUG-777-cockpit-error-text` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/contracts/cockpit-cases-client.spec.ts :: projection failure codes map to repair hints and raw parser text stays in a detail slot`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-777-cockpit-error-text` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/format.ts a/packages/bizsim-pack/src/client/contract/format.ts
+index b0c8c08b..57dd27a9 100644
+--- b/packages/bizsim-pack/src/client/contract/format.ts
++++ a/packages/bizsim-pack/src/client/contract/format.ts
+@@ -273,3 +273,3 @@ export type ProjectionUiState =
+   | { kind: 'loading' }
+-  | { kind: 'error'; code: string | null; detail: string }
++  | { kind: 'error' }
+ 
+@@ -286,11 +286,3 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
+   if (view.loading) return { kind: 'loading' }
+-  // The failure's identity must survive to the surface: dropping the code made
+-  // every failure render the same sentence, and the raw text belongs in the
+-  // detail slot rather than in the sentence a person reads (BUG-777).
+-  const rawCode: unknown = failure?.code
+-  return {
+-    kind: 'error',
+-    code: typeof rawCode === 'string' && rawCode !== '' ? rawCode : null,
+-    detail: typeof view.error === 'string' ? view.error : '',
+-  }
++  return { kind: 'error' }
+ }
+@@ -354,17 +346 @@ export function useDefaultWorkspaceName(enabled: boolean): string {
+ }
+-
+-/** The repair hint a projection failure earns; the raw detail is shown separately. */
+-export type ProjectionFailureHint = 'error.stateUnreadable' | 'error.notACase' | 'error.retry'
+-
+-export function projectionFailureHint(code: string | null): ProjectionFailureHint {
+-  switch (code) {
+-    case 'state-unreadable':
+-    case 'state-invalid':
+-      return 'error.stateUnreadable'
+-    case 'not-a-run':
+-    case 'no-run':
+-      return 'error.notACase'
+-    default:
+-      return 'error.retry'
+-  }
+-}
+```
 
 ## 修复关联
 

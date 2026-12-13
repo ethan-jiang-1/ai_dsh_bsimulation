@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
@@ -46,8 +46,70 @@ gate-space：final 的「按名解析共享列」面从未被测试；现有矩�
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/gate-strength.spec.ts` :: `final resolves D-ID status by header and refuses a rejected judgment`
+- 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `final resolves D-ID status by header and refuses a rejected judgment`
 - 边界: 标准列序、accepted/revised 的正常通过不变。
+
+## 红绿证据
+
+- 先红: 列序合法重排后 `--gate final` 仍 PASS（`cells[6]` 读到的是 `plan_effect: accepted`）；`pnpm backlog:prove-red BUG-757-final-status-positional` 在一次性 worktree 里应用下列反向补丁后复现该失败，用例为 `tests/lib/gates/artifact-gates.spec.ts :: final resolves D-ID status by header and refuses a rejected judgment`
+- 后绿: 同一用例在当前树通过；`pnpm test` 303 files 全绿
+- 变异: `pnpm backlog:prove-red BUG-757-final-status-positional` → RED then GREEN
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/final.ts a/packages/bizsim-pack/src/lib/gates/final.ts
+index 385db648..7ca48bd5 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.ts
++++ a/packages/bizsim-pack/src/lib/gates/final.ts
+@@ -7,3 +7,3 @@ import { readState, type RunState } from '../state.ts'
+ import { briefDigest, readBrief, readRegion, regionDigest, type DecisionBrief } from '../brief.ts'
+-import { GrammarError, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
++import { GrammarError, isPlaceholderText, parseDocument, registerRows, unfencedText } from '../document.ts'
+ import { asText, errorMessageOf, isRecord } from '../value.ts'
+@@ -50,16 +50,7 @@ function didStatuses(runDir: string): Map<string, string> {
+   if (!files.exists(file)) return new Map()
+-  const doc = parseDocument(files.read(file))
+-  // The register is parsed by header everywhere else; a fixed cell index only
+-  // works for the canonical column order, so a legal reorder made a rejected
+-  // judgment read as settled (BUG-757).
+-  const table = registerTable(doc)
+-  const named = registerColumn((table?.headers ?? []).map(header => header.trim().toLowerCase()), 'status')
+-  // A table without a `status` header keeps the historical cell, so a legacy
+-  // register row set does not silently lose its settlement check.
+-  const statusIndex = named >= 0 ? named : 6
+   const statuses = new Map<string, string>()
+-  for (const cells of registerRows(doc, /^D-\d+$/)) {
++  for (const cells of registerRows(parseDocument(files.read(file)), /^D-\d+$/)) {
+     const id = cells[0]
+-    const status = cells[statusIndex]
+-    if (id !== undefined && status !== undefined && status !== '') statuses.set(id, status)
++    const status = cells[6]
++    if (cells.length >= 9 && id !== undefined && status !== undefined) statuses.set(id, status)
+   }
+diff --git b/packages/bizsim-pack/src/lib/document.ts a/packages/bizsim-pack/src/lib/document.ts
+index cd01311a..2dcdbd1c 100644
+--- b/packages/bizsim-pack/src/lib/document.ts
++++ a/packages/bizsim-pack/src/lib/document.ts
+@@ -703,19 +703,2 @@ export function tableRows(doc: ParsedDocument): TableRowEntry[] {
+  */
+-/** The register table: the one whose header names `d-id`, else the first table. */
+-export function registerTable(doc: ParsedDocument): DocumentTable | null {
+-  const tables = [...doc.documentTables, ...doc.sections.flatMap(section => section.tables)]
+-  return tables.find(table => table.headers.some(header => header.trim().toLowerCase() === 'd-id'))
+-    ?? tables[0]
+-    ?? null
+-}
+-
+-/** The zero-based index of the first header named in `names`, or -1. */
+-export function registerColumn(headers: readonly string[], ...names: readonly string[]): number {
+-  for (const name of names) {
+-    const index = headers.indexOf(name)
+-    if (index >= 0) return index
+-  }
+-  return -1
+-}
+-
+ export function registerRows(doc: ParsedDocument, id: RegExp): string[][] {
+```
 
 ## 修复关联
 
