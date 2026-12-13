@@ -9,7 +9,8 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
 import { withHome, workspaceOf, writePevLane } from '../../helpers/run.ts'
 import { at, BP } from '../../helpers/paths.ts'
-import type { RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { mutateState, readState, type RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { briefBlock, ensureBrief, REGION_END, REGION_START } from '../../helpers/brief.ts'
 
 interface SessionHeader {
   agentPreset: string
@@ -391,4 +392,48 @@ test('checkPev validates PLAN/VALIDATE/DISPOSITION columns, verdicts, rows, and 
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
+})
+
+// BUG-739 regression
+test('checkBrief rejects null provenance.source_basis_digest when state.basis_digest is frozen', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-brief-digest-'))
+  const runDir = path.join(root, 'runs', 'case-digest')
+  initRun({ runDir, bpPath: bp, runType: 'decision_review' })
+  mutateState(runDir, (state) => {
+    state.phase = 'reviewed'
+    state.basis_digest = 'a'.repeat(64)
+  })
+  ensureBrief(runDir)
+  const briefFile = path.join(runDir, 'assessment/DECISION.json')
+  const brief = JSON.parse(fs.readFileSync(briefFile, 'utf8')) as {
+    provenance?: Record<string, unknown>
+  }
+  const frozen = readState(runDir).basis_digest
+  assert.match(String(frozen), /^[a-f0-9]{64}$/, 'the fixture must freeze its basis digest')
+
+  // Each mutation changes the brief digest the rendered region must carry, so
+  // re-render the region first and let the provenance rule be the only diff.
+  const writeAndRender = (digest: unknown): string[] => {
+    brief.provenance = { ...(brief.provenance ?? {}), source_basis_digest: digest }
+    fs.writeFileSync(briefFile, `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
+    const assessment = path.join(runDir, 'assessment/ASSESSMENT.md')
+    const text = fs.readFileSync(assessment, 'utf8')
+    const start = text.indexOf(REGION_START)
+    const end = text.indexOf(REGION_END)
+    assert.ok(start >= 0 && end > start, 'the assessment keeps its brief region')
+    fs.writeFileSync(assessment, text.slice(0, start) + briefBlock(runDir) + text.slice(end + REGION_END.length), 'utf8')
+    return runGate(runDir, 'brief').errors
+  }
+
+  // Control: a wrong digest fails.
+  const wrong = writeAndRender('0'.repeat(64)).join('; ')
+  assert.match(wrong, /source_basis_digest: .* does not match state/, `a mismatched digest must fail: ${wrong}`)
+
+  // A null digest is not a match on a frozen case.
+  const nullErrors = writeAndRender(null).join('; ')
+  assert.match(nullErrors, /source_basis_digest/, `a null source_basis_digest must not bypass a frozen basis: ${nullErrors}`)
+
+  // Boundary: the frozen digest itself still passes.
+  const ok = writeAndRender(frozen).join('; ')
+  assert.equal(ok, '', `the matching digest keeps the brief green: ${ok}`)
 })

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-12-13
 severity: P0
-fix: none
+fix: brief-basis-digest-binding
 family: none
 ---
 
@@ -44,12 +44,37 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/gates/gates.spec.ts -t "source_basis_digest when state.basis_digest is frozen"` -> FAIL `AssertionError`（null 值下 `bsim check --gate brief` 无任何 source_basis_digest 错误，`Expected: /source_basis_digest/  Received: ""`）
+- 后绿: 同一命令 -> 1 passed（错误 hex 与 null 均按字段拒绝，冻结值本身通过；未冻结案件仍接受 null）
+- 变异: `pnpm backlog:prove-red BUG-739-null-source-basis-digest-bypasses-brief-freshness-gate`（反向补丁见下：恢复 `!== null` 短路）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/brief-core.ts a/packages/bizsim-pack/src/lib/brief-core.ts
+index b904d9d5..4441a775 100644
+--- b/packages/bizsim-pack/src/lib/brief-core.ts
++++ a/packages/bizsim-pack/src/lib/brief-core.ts
+@@ -404,14 +404,13 @@ function validateProvenance(
+   }
+   if (provenance.source_basis_digest !== null && !/^[a-f0-9]{64}$/.test(text(provenance.source_basis_digest))) {
+     fail('provenance.source_basis_digest', 'must be null or 64 hex')
+-  } else if (state && typeof state.basis_digest === 'string' && provenance.source_basis_digest !== state.basis_digest) {
+-    // A frozen basis binds the brief: `null` is "no claim", not a match, so it
+-    // cannot launder a stale brief past the freshness gate (BUG-739). Before
+-    // the freeze `state.basis_digest` is null, and null === null passes.
+-    fail(
+-      'provenance.source_basis_digest',
+-      `${provenance.source_basis_digest === null ? 'null' : text(provenance.source_basis_digest)} does not match state ${state.basis_digest}`,
+-    )
++  } else if (
++    state
++    && typeof state.basis_digest === 'string'
++    && provenance.source_basis_digest !== null
++    && provenance.source_basis_digest !== state.basis_digest
++  ) {
++    fail('provenance.source_basis_digest', `${text(provenance.source_basis_digest)} does not match state ${state.basis_digest}`)
+   }
+ }
+ 
 ```
 
 ## 修复关联

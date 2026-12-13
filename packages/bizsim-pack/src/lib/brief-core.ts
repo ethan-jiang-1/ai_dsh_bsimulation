@@ -404,13 +404,14 @@ function validateProvenance(
   }
   if (provenance.source_basis_digest !== null && !/^[a-f0-9]{64}$/.test(text(provenance.source_basis_digest))) {
     fail('provenance.source_basis_digest', 'must be null or 64 hex')
-  } else if (
-    state
-    && typeof state.basis_digest === 'string'
-    && provenance.source_basis_digest !== null
-    && provenance.source_basis_digest !== state.basis_digest
-  ) {
-    fail('provenance.source_basis_digest', `${text(provenance.source_basis_digest)} does not match state ${state.basis_digest}`)
+  } else if (state && typeof state.basis_digest === 'string' && provenance.source_basis_digest !== state.basis_digest) {
+    // A frozen basis binds the brief: `null` is "no claim", not a match, so it
+    // cannot launder a stale brief past the freshness gate (BUG-739). Before
+    // the freeze `state.basis_digest` is null, and null === null passes.
+    fail(
+      'provenance.source_basis_digest',
+      `${provenance.source_basis_digest === null ? 'null' : text(provenance.source_basis_digest)} does not match state ${state.basis_digest}`,
+    )
   }
 }
 

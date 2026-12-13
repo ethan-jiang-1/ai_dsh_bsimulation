@@ -71,6 +71,16 @@ export function syncEvidenceHeaders(runDir: string): void {
   const state = readStateDoc(runDir)
   const iteration = String(state.iteration ?? 0)
   const basis = state.basis_digest ?? 'null'
+  // A frozen basis binds the brief's provenance: the fixture keeps the authored
+  // brief in step with the case the way an author re-rendering it would.
+  const briefPath = path.join(runDir, 'assessment/DECISION.json')
+  if (fs.existsSync(briefPath)) {
+    const brief = JSON.parse(fs.readFileSync(briefPath, 'utf8')) as { provenance?: Record<string, unknown> }
+    if (brief.provenance && brief.provenance.source_basis_digest !== state.basis_digest) {
+      brief.provenance.source_basis_digest = state.basis_digest ?? null
+      fs.writeFileSync(briefPath, `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
+    }
+  }
   const assessment = path.join(runDir, 'assessment/ASSESSMENT.md')
   if (fs.existsSync(assessment)) {
     let text = fs.readFileSync(assessment, 'utf8')
