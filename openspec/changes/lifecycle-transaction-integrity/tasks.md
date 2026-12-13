@@ -51,3 +51,13 @@ reviewer4 reproduced both counterexamples; the two commit fixes are window-swaps
 - **Artifacts (findings 6-7)**: design's table still says `pending` for five regressions; the proposal advertises "One commit skeleton / One pre-write guard" the diff does not contain; the recorded suite counts and the "leaves nothing behind" claim are wrong.
 
 **Required direction (from the review):** one `commitTransition` owner writing state + `checks.md` in a single `writeTransaction`; the pack/schema and terminal preconditions inside `attachSession`/`writePlan` rather than per command; `publishRun.fail()` as the sole publish-refusal audit path.
+
+## Round 44: the single-commit helper, measured
+
+Drafted `mutateStateWithAudit` in `src/lib/state.ts` (state.json + CURRENT.md + `logs/checks.md` inside one `writeTransaction`, under the existing lock) and rewired `advance` to it. Reverted before landing for three reasons, all measured:
+
+1. **`tests/contracts/module-surface.spec.ts` pins `state.ts`'s export list** — a new export must be added there, which is a contract test to extend deliberately, not incidentally.
+2. **Argument shape**: the audit payload and `MutateStateOptions` are both object literals; the call site needs an unambiguous parameter (e.g. `options.audit`), otherwise `expect` lands in the audit type.
+3. **The regression could not be made to fail**: an unwritable `logs/checks.md` and a symlinked `state.json` both throw *before* the commit block, so a test built on them passes with the old order too. The distinguishing case is the stale-`expect` refusal between `readState` and the commit, which needs a fault-injection hook (or a concurrent writer) to force.
+
+Next attempt should add the export to the pinned surface first, put the audit on `MutateStateOptions`, and prove it with a stale-expect injection rather than a filesystem fault.
