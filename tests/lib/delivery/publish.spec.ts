@@ -408,3 +408,23 @@ test('moved case reconciles deliverables FINAL after adopt move removes migrated
   assert.equal(state.status, 'accepted_working_view')
   assert.match(checkLog(moved), /\(session log\)/)
 })
+
+// BUG-774 regression
+test('every publish refusal appends exactly one FAIL row', async () => {
+  // The CLI's blocked/superseded branch refuses before `publishRun`, so the
+  // audit path inside it never ran and the case kept no record of the attempt.
+  const { publish } = await import('../../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts')
+  for (const status of ['blocked', 'superseded'] as const) {
+    const runDir = freshClosedRun()
+    mutateState(runDir, (state) => { state.status = status })
+    const log = path.join(runDir, 'logs/checks.md')
+    const before = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length : 0
+
+    assert.throws(() => publish.run({ positional: ['publish', runDir], flags: {} }), /cannot publish a /)
+
+    const rows = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean)
+    assert.equal(rows.length, before + 1, `${status}: exactly one audit row`)
+    assert.match(rows[rows.length - 1] ?? '', /\| publish \| FAIL \|/)
+    assert.equal(readState(runDir).status, status, 'the refusal does not change status')
+  }
+})

@@ -296,7 +296,11 @@ export const publish = {
     assertAgentPack(runDir)
     const current = readState(runDir)
     if (current.status === 'blocked' || current.status === 'superseded') {
-      throw new Error(`cannot publish a ${current.status} run`)
+      // Every publish refusal appends exactly one FAIL row without changing
+      // status; `publishRun`'s own refusals do, this early branch did not (BUG-774).
+      const message = `cannot publish a ${current.status} run`
+      appendCheckLog(runDir, 'publish', false, message)
+      throw new Error(message)
     }
     const state = publishRun(runDir)
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`)

@@ -1,35 +1,33 @@
 # Tasks
 
-## 1. <group>
+## 1. One transaction per lifecycle mutation
 
-- [ ] 1.1 <red test first at the lowest real seam (DSH real runtime / in-process over slow E2E), named with its lane suffix (.spec / .e2e / .entry; tests/checks/**/*.test)>
-- [ ] 1.2 <implementation>
-- [ ] 1.3 <docs + openspec/rejected/ entry if promoted>
+- [x] 1.1 BUG-774 publish refusal appends exactly one FAIL row (red first)
+- [ ] 1.2 BUG-768 decide commits the ledger row and the state together
+- [ ] 1.3 BUG-780 advance commits the transition and its audit row together
+- [ ] 1.4 BUG-773 session runs the agent-pack/schema guard before writing state
+- [ ] 1.5 BUG-779 research plan refuses terminal/blocked cases
+- [ ] 1.6 BUG-765 same-phase re-entry is an idempotent repair
 
 ## 2. Sighting
 
-- [ ] 2.1 Real entry: <who> does <what> at <entry>; record where you saw it
-- [ ] 2.2 Falsifier: break <line>; <check> must go red; restore it
+- [x] 2.1 Real entry: the CLI handlers over a real case, with a fault-injected unwritable audit log.
+- [x] 2.2 Falsifier: each landed card's hunk reverted makes its named case fail.
 
 ## Delivery Record
 
-- 外部行为:
-- 影响面:
+- 外部行为: a lifecycle mutation either commits state, ledger, and audit together or leaves nothing behind; every refusal that ends a command appends one FAIL row; every writer runs the same preconditions.
+- 影响面: `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/scripts/bsim/commands/research.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/state.ts`, `packages/bizsim-pack/src/lib/decisions.ts`, `tests/lib/delivery/publish.spec.ts`, `tests/cli/commands.spec.ts`, `tests/cli/lifecycle.e2e.ts`
 - 验收面: L0
 - 证据等级: deterministic test
-- 失败类: <what this change can break (schema / prompt / loader / persistence / browser / CLI exit / rule drift)>
-- 选层理由: <why the chosen lane is the lowest one that sees that class — name the cheaper rung and why it is blind>
-- 台阶: <1-5 per docs/engineering/testing.md "Evidence ladder for the pack", or n/a>
-- 实际跑了什么:
-- 证据坐标:
-- 先红检查:
-- 未执行的检查: <!-- `none` ONLY when all required suites actually ran; otherwise list every unrun required suite explicitly -->
+- 失败类: rule drift — a mutation that commits before it can prove the commit will finish, and a guard every sibling applies that one writer forgot.
+- 选层理由: the half-commit only exists inside a real handler over a real case, so the proof is the CLI handler with a fault-injected unwritable log; the pure gate matrix cannot produce a partial commit.
+- 台阶: n/a
+- 实际跑了什么: see the landing commits per card
+- 证据坐标: the six `- 永久回归:` lines
+- 先红检查: each red names the asserted outcome (missing audit row, surviving ledger row, committed phase after a failed append)
+- 未执行的检查: `pnpm verify:ci` (`--full`) — CI/release own it
 
 ## Deviation Register
 
-- none: <reason> | <deviation + basis + landing place>
-
-## Probe notes (round 34)
-
-- **BUG-774** site found: `scripts/bsim/commands/lifecycle.ts:298` refuses `blocked`/`superseded` *before* `publishRun`, so no audit row is appended (the fix is three lines: build the message, `appendCheckLog(runDir,'publish',false,message)`, throw). The fixture is the blocker: `publish.run` on a `freshRun` with `status` forced to `blocked` throws something *other* than `cannot publish a …` before that line, so the regression needs a case that satisfies `assertAgentPack` and the earlier publish preconditions first — start from the fixture `tests/lib/delivery/publish.spec.ts` already uses for its receipt refusals.
-- **BUG-780/768** both own the "one transaction" rule: `advance` calls `mutateState` then `appendCheckLog` (`lifecycle.ts:196..282`), `decide` appends the ledger row then mutates state (`lib/ledger.ts appendDecision`). A shared commit helper is the likely shape.
+- none
