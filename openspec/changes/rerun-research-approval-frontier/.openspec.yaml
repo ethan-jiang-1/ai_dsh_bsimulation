@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-14
+skip_specs: true
+x-conforms-to: "run/lifecycle::Rerun executes an atomic material iteration with collision rollback"
+x-schema-rev: 4

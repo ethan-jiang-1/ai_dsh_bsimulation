@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-14
 severity: P1
-fix: none
+fix: rerun-research-approval-frontier
 family: none
 ---
 
@@ -34,6 +34,12 @@ bsim rerun <run>
 - 方案 A（保留）：rerun 后活账本仍有该 `research_approve` 确认行，`researchApprovalOf` 通过，web 仍放行；
 - 方案 B（重置）：`research/plan.json` 回到 `status: draft, approved_by: null`，web 被拒且 `bsim research approve` 可重新批准；
 - 两者都不允许：计划 approved 而账本无行（当前状态）。
+
+## Change map
+
+- fix: `rerun-research-approval-frontier`
+- 方案: 轮转时把已确认的 `research_approve` 行与 `frame_run` 一起前移（整案事实随案件走），不重置计划。
+- 理由: 方案 A 保留审批语义；方案 B（重置 draft）会让已批准的研究在每轮重批，噪声更大。
 
 ## 修复关联
 
