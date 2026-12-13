@@ -20,6 +20,7 @@ import { assertAgentPack } from './gates/agent-pack.ts'
 import { portableCaseText } from './paths.ts'
 import { PHASES, mutateState, nowIso, readState, withLock, type RunState } from './state.ts'
 import { appendContained, writeAtomic } from './write.ts'
+import { deriveCompass } from './navigation.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
 import { asText } from './value.ts'
 
@@ -372,6 +373,11 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
       })
     }
     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`
+    // The compass is derived inside the state commit, which runs after this row is
+    // written; if the compass cannot be derived the command fails with the row
+    // already on disk and the next advance honors a decision that failed
+    // (BUG-768). Prove derivability first, then write.
+    deriveCompass(runDir, state)
     appendContained(runDir, 'decisions/DECISIONS.md', row)
     mutateState(runDir, (next) => {
       next.active_decision = id
