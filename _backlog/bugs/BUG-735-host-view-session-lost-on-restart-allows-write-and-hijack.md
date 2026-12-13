@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-12-13
 severity: P0
-fix: none
+fix: view-session-durable-isolation
 family: none
 ---
 

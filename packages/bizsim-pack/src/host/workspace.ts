@@ -1,11 +1,11 @@
 import path from 'node:path'
-import { lstatOrNull } from '../lib/case-ops.ts'
+import { lstatOrNull, removePathForce, writeKernelFile } from '../lib/case-ops.ts'
 import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, isRenderableRun, readJsonObject } from '../lib/read.ts'
 import { describeSessionLookup } from '../lib/session-log.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
-import { hostService, type HostLoggerContext } from './trace-log.ts'
+import { hostService, hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
 
 /** The renderable-run predicate shared with the cockpit (`lib/read.ts`). */
 export const isRunDir = isRenderableRun
@@ -348,28 +348,60 @@ export async function retirePriorViewers(
   return retired
 }
 
-// Session ids are unique in one host process; the mark must be visible from the
-// context that mounts the routes and the context that owns the session-link
-// listener (they are different Cordis children), so it cannot be keyed by
-// Context identity.
-const hostViewSessions = new Set<string>()
+/**
+ * `mode: 'view'` is a fact about the session, not about this process: the host
+ * must still recognise a read-only viewer after a restart, when no in-memory
+ * mark survives (BUG-735, `R-020`). The mark is therefore one host-owned file
+ * per session under the host state directory, with a process-local set as the
+ * fallback when no home resolves (bare test contexts, a home-less boot).
+ */
+const VIEW_MARK_DIR = 'view-sessions'
+const VIEW_SESSION_ID_RE = /^[A-Za-z0-9._-]+$/
+const viewSessionFallback = new Set<string>()
 
-/** Record a session as a read-only viewer in host memory so session-link never claims ownership. */
-export function markHostViewSession(_ctx: unknown, sessionId: unknown): void {
+function viewMarkFileOf(ctx: unknown, sessionId: string): string | null {
+  if (!VIEW_SESSION_ID_RE.test(sessionId)) return null
+  const stateDir = hostStateDirOf(ctx as HostLoggerContext | null | undefined)
+  return stateDir === null ? null : path.join(stateDir, VIEW_MARK_DIR, `${sessionId}.json`)
+}
+
+/** Record a session as a read-only viewer so session-link never claims ownership and tools stay hidden. */
+export function markHostViewSession(ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
-  hostViewSessions.add(sessionId)
+  viewSessionFallback.add(sessionId)
+  const file = viewMarkFileOf(ctx, sessionId)
+  if (file === null) return
+  try {
+    writeKernelFile(file, `${JSON.stringify({ schema: 1, mode: 'view', session_id: sessionId, marked_at: new Date().toISOString() })}\n`)
+  } catch (error) {
+    const code = errorCodeOf(error) ?? ''
+    if (!['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR', 'EROFS'].includes(code)) throw error
+    logHost(ctx as HostLoggerContext, 'warn', `view mark not persisted (${code}); this process keeps it in memory only`)
+  }
 }
 
 /** Clear read-only viewer status once a session binds, resets, or retires. */
-export function clearHostViewSession(_ctx: unknown, sessionId: unknown): void {
+export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
-  hostViewSessions.delete(sessionId)
+  viewSessionFallback.delete(sessionId)
+  const file = viewMarkFileOf(ctx, sessionId)
+  if (file === null) return
+  try {
+    removePathForce(file)
+  } catch (error) {
+    const code = errorCodeOf(error) ?? ''
+    if (!['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR', 'EROFS'].includes(code)) throw error
+    logHost(ctx as HostLoggerContext, 'warn', `view mark not cleared (${code})`)
+  }
 }
 
-/** True when the host opened this session in read-only view mode on the given Context. */
-export function isHostViewSession(_ctx: unknown, sessionId: unknown): boolean {
+/** True when this session was opened in read-only view mode, in this process or a previous one. */
+export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
   if (typeof sessionId !== 'string' || sessionId === '') return false
-  return hostViewSessions.has(sessionId)
+  if (viewSessionFallback.has(sessionId)) return true
+  const file = viewMarkFileOf(ctx, sessionId)
+  if (file === null) return false
+  return lstatOrNull(file) !== null
 }
 
 function lastWorkingDirectoryChange(events: readonly unknown[]): unknown {

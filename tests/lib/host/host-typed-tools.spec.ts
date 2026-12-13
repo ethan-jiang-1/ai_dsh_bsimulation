@@ -1,4 +1,4 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -9,6 +9,8 @@ import * as toolTestkit from '../../../vendor/dsh/packages/test-support/tool-tes
 import * as loaderSmoke from '../../../vendor/dsh/packages/test-support/loader-smoke/lib/types/index.js'
 import * as llmMod from '../../../vendor/dsh/packages/llm/llm/lib/types/index.js'
 import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/types/index.js'
+import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/lib/types/index.js'
+import type { Agent } from '../../../vendor/dsh/packages/core/agent/lib/types/index.js'
 import * as toolsMod from '../../../vendor/dsh/packages/core/tools/lib/types/index.js'
 import { AgentPresetRegistry } from '../../../vendor/dsh/packages/preset/agent-preset-registry/lib/types/index.js'
 import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts'
@@ -980,6 +982,89 @@ test('bizsim_calc explain_ref honors explicit write:false default and resolves c
     leadToolSet.dispose()
   } finally {
     await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+// BUG-735 regression
+test('mode=view viewer session remains read-only and never hijacks session_id after host restart', async () => {
+  const { tmp, ws, runDir } = makeWhatIfRun()
+  const home = path.join(tmp, 'home')
+  const logDir = path.join(tmp, 'logs')
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  const modelSelection = { provider: 'mock', model: 'test-model' }
+  const signal = AbortSignal.timeout(5000)
+  const modelFile = path.join(runDir, 'scenarios/model.json')
+  const modelBefore = fs.readFileSync(modelFile, 'utf8')
+  const viewerSid = 'session-viewer-b735'
+
+  const boot = async (host: typeof bizsimHost) => {
+    const ctx = new Context()
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    await ctx.plugin(JsonlSessionPersistence, { root: path.join(home, 'sessions', 'bucket-1') })
+    ctx.provide('agentPresets', { composedPreset: () => 'lead', presetForSession: () => 'lead' })
+    const fiber = ctx.plugin(host, { hostLog: { logDir } })
+    await fiber.await()
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    return { ctx, harness }
+  }
+
+  const assertViewerReadOnly = async (ctx: Context, agent: Agent, label: string) => {
+    const toolSet = await ctx.tools.resolve({ agent, modelSelection, signal })
+    const visible = ctx.tools.schemas(agent, toolSet).map(schema => schema.name)
+    for (const name of BIZSIM_TYPED_TOOL_NAMES) {
+      assert.equal(visible.includes(name), false, `${label}: read-only viewer must not see ${name}`)
+    }
+    toolSet.dispose()
+    const denied = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId(`tc-viewer-${label}`),
+      name: 'bizsim_calc',
+      arguments: { write: true },
+      signal,
+      agent,
+    })
+    assert.equal(denied.isError, true, `${label}: viewer write must be denied`)
+    if (denied.isError) assert.equal(denied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+  }
+
+  try {
+    const first = await boot(bizsimHost)
+    try {
+      const viewer = await first.harness.create(
+        sessionMod.SessionId(viewerSid),
+        { provider: 'mock', model: 'test-model' },
+        { cwd: ws },
+      )
+      const entered = await enterSession(first.ctx, { sessionId: viewerSid, run: runDir, mode: 'view' })
+      assert.equal(entered.error, undefined, 'view enter must succeed')
+      await assertViewerReadOnly(first.ctx, viewer, 'boot-1')
+    } finally {
+      await first.ctx.fiber.dispose()
+    }
+
+    // Boot #2: a fresh module graph (a restarted host process) keeps no in-memory
+    // marks; only durable host state can say the session is read-only.
+    vi.resetModules()
+    const freshHost = await import('../../../packages/bizsim-pack/src/index.ts')
+    const second = await boot(freshHost)
+    try {
+      const loop = Reflect.get(second.ctx, 'agentLoop') as {
+        resume: (owner: unknown, options: Record<string, unknown>) => Promise<{ agent: Agent }>
+      }
+      const restored = await loop.resume(second.ctx, {
+        resumeSessionId: sessionMod.SessionId(viewerSid),
+        agentOptions: { provider: 'mock', model: 'test-model' },
+      })
+      await assertViewerReadOnly(second.ctx, restored.agent, 'boot-2')
+      assert.equal(fs.readFileSync(modelFile, 'utf8'), modelBefore, 'restored viewer must never write the case')
+      assert.equal(readState(runDir).session_id ?? null, null, 'a read-only viewer must never claim the case')
+    } finally {
+      await second.ctx.fiber.dispose()
+    }
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })

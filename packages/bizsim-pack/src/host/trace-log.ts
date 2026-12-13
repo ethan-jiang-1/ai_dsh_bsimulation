@@ -293,6 +293,15 @@ function resolveHostLogDir(ctx: HostLoggerContext | null | undefined, options: H
   return rawHome ? path.join(path.resolve(rawHome), 'logs') : null
 }
 
+/**
+ * The host's durable state directory (`<home>/logs`), the same owner the host
+ * trace log writes to. Never falls back to `~/.dsh`; `null` means no home, so
+ * a caller keeps its own in-memory fallback instead of guessing a path.
+ */
+export function hostStateDirOf(ctx: HostLoggerContext | null | undefined): string | null {
+  return resolveHostLogDir(ctx, {})
+}
+
 function fileSizeOrZero(filePath: string): number {
   try {
     // bizsim-lint-allow no-raw-case-fs: inspects external $DSH_HOME/logs/bizsim-host.jsonl rotation size
