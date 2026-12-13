@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P0
 fix: rerun-decision-ledger-preservation
@@ -49,12 +49,41 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "bsim rerun preserves"` -> FAIL `0 !== 1`（`bsim rerun` 后 `bsim check --gate frame` 失败；下一次 `basis_authorize` 重新发出 DEC-001）
+- 后绿: 同一命令 -> 1 passed（H0 `frame_run confirm` 行随案件前移、`--gate frame` 仍 PASS、归档账本保留为 history、新决策为 DEC-003 大于全部历史）
+- 变异: `pnpm backlog:prove-red BUG-737-rerun-wipes-decisions-breaking-frame-gate-and-recycling-dec-id`（反向补丁见下：不再携带 H0 行、ID 分配器不扫 archive）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
+index b4bd4577..dfaf26e8 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
++++ b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
+@@ -35,12 +35,6 @@ export const rerun = {
+       const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir())
+       let next
+       try {
+-        // H0 provenance is a whole-case fact: the per-iteration ledger is fresh,
+-        // but the confirmed frame row travels with the case so `--gate frame`
+-        // and `--gate all` keep meaning what they say (BUG-737).
+-        for (const line of archivedDecisionLines(runDir, old, 'frame_run')) {
+-          appendContained(runDir, 'decisions/DECISIONS.md', `${line}\n`)
+-        }
+         next = mutateState(runDir, (draft) => {
+           draft.iteration = old + 1
+           draft.phase = 'basis'
+diff --git a/packages/bizsim-pack/src/lib/ledger.ts b/packages/bizsim-pack/src/lib/ledger.ts
+index 7c280937..9c1999ba 100644
+--- a/packages/bizsim-pack/src/lib/ledger.ts
++++ b/packages/bizsim-pack/src/lib/ledger.ts
+@@ -140,7 +140,7 @@ function highestArchivedDecisionId(runDir: string): number {
+ }
+ 
+ function nextDecisionId(runDir: string): string {
+-  let highest = highestArchivedDecisionId(runDir)
++  let highest = 0
+   for (const row of decisionRows(runDir)) {
+     const match = /^DEC-(\d+)$/.exec(row.id)
+     if (match?.[1]) highest = Math.max(highest, Number(match[1]))
 ```
 
 ## 修复关联
