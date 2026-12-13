@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P0
 fix: panel-strong-oppose-h1-surfacing
