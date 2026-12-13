@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-14
+skip_specs: true
+x-conforms-to:
+  - "artifacts/expert-panel::The chair preserves dissent"
+  - "run/gates::Artifact grammar parses document structure fail-closed"
+x-schema-rev: 4

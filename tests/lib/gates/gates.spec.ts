@@ -192,7 +192,9 @@ test('checkPanel treats same-polarity support and strong_support or oppose and s
   const supGate = runGate(supRun, 'panel')
   assert.equal(supGate.ok, true, supGate.errors.join('; '))
 
-  const oppRun = makePanelCase(['oppose', 'strong_oppose', 'oppose'], 'All 3 seats oppose the launch.', 'None.')
+  // The chairman's shape rule is about consensus; a strong_oppose still owes an
+  // H1 route (expert-panel spec), so this fixture states one.
+  const oppRun = makePanelCase(['oppose', 'strong_oppose', 'oppose'], 'All 3 seats oppose the launch.', 'None; rerun after a pricing revision.')
   const oppGate = runGate(oppRun, 'panel')
   assert.equal(oppGate.ok, true, oppGate.errors.join('; '))
 
@@ -436,4 +438,31 @@ test('checkBrief rejects null provenance.source_basis_digest when state.basis_di
   // Boundary: the frozen digest itself still passes.
   const ok = writeAndRender(frozen).join('; ')
   assert.equal(ok, '', `the matching digest keeps the brief green: ${ok}`)
+})
+
+// BUG-738 regression
+test('checkPanel rejects unanimous strong_oppose and oppose+strong_oppose panels that omit H1 escalation options', () => {
+  const allStrong = makePanelCase(
+    ['strong_oppose', 'strong_oppose', 'strong_oppose'],
+    'All 3 seats strongly oppose proceeding.',
+    'None.',
+  )
+  const allStrongGate = runGate(allStrong, 'panel')
+  assert.equal(allStrongGate.ok, false, 'a unanimous strong_oppose panel still owes the human an H1 route')
+  assert.match(allStrongGate.errors.join('; '), /H1 option/)
+
+  const mergedBucket = makePanelCase(
+    ['oppose', 'oppose', 'strong_oppose'],
+    'All 3 seats oppose proceeding.',
+    'None.',
+  )
+  const mergedGate = runGate(mergedBucket, 'panel')
+  assert.equal(mergedGate.ok, false, 'a merged oppose bucket that contains a strong_oppose still owes an H1 route')
+  assert.match(mergedGate.errors.join('; '), /H1 option/)
+
+  // Boundary: a unanimous panel without any strong_oppose owes nothing.
+  const allSupport = makePanelCase(['support', 'support', 'strong_support'], 'All 3 seats support proceeding.', 'None.')
+  assert.equal(runGate(allSupport, 'panel').ok, true, 'unanimous support stays green without an H1 option')
+  const allOppose = makePanelCase(['oppose', 'oppose', 'oppose'], 'All 3 seats oppose proceeding.', 'None.')
+  assert.equal(runGate(allOppose, 'panel').ok, true, 'unanimous oppose without strong_oppose stays green')
 })

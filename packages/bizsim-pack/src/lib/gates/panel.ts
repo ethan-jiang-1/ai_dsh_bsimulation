@@ -145,6 +145,12 @@ function checkChairConsistency(text: string, verdicts: readonly unknown[], error
   const consensus = (reportContent(text, 'consensus') ?? '').toLowerCase()
   const dissent = (reportContent(text, 'dissent') ?? '').trim().toLowerCase()
   const buckets = [...new Set(values.map(v => panelVerdictClass(v)))]
+  // A blocking verdict owes the human an H1 route whether or not the panel is
+  // unanimous: the bucketed early return below used to short-circuit this check
+  // (BUG-738). Run it before the shape branches.
+  if (values.includes('strong_oppose') && !/evidence|rerun|re-?run|conditional|证据|重跑|有条件/.test(text.toLowerCase())) {
+    errors.push('PANEL has a strong_oppose verdict but surfaces no H1 option (more evidence, rerun, or conditional progression)')
+  }
   if (buckets.length === 1 && buckets[0] !== 'other') {
     const target = (values.length === 1 ? values[0] : buckets[0]) ?? ''
     if (!matchesUnanimousVerdict(consensus, target)) {
@@ -156,12 +162,6 @@ function checkChairConsistency(text: string, verdicts: readonly unknown[], error
     errors.push('PANEL consensus must indicate mixed/split (or Chinese 分歧) when the verdicts differ')
   }
   if (isNoDissent(dissent)) errors.push('PANEL dissent is none while the verdicts differ')
-  // A blocking verdict must leave the human a route (expert-panel spec): the
-  // panel report has to surface an H1 option for more evidence, rerun, or
-  // conditional progression.
-  if (values.includes('strong_oppose') && !/evidence|rerun|re-?run|conditional|证据|重跑|有条件/.test(text.toLowerCase())) {
-    errors.push('PANEL has a strong_oppose verdict but surfaces no H1 option (more evidence, rerun, or conditional progression)')
-  }
 }
 
 /**
