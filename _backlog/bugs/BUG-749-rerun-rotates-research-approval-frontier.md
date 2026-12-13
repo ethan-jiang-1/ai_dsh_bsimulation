@@ -23,6 +23,10 @@ bsim rerun <run>
 # 实际：BIZSIM_WEB_PLAN_UNRECORDED，且 approve 拒绝非 draft 计划
 ```
 
+## 根因
+
+`rerun` 的账本轮转把「整案事实」当成「迭代事实」：`ARCHIVE_DIRS` 把 `decisions` 整体轮转，而只有 `frame_run` 被显式带前（BUG-737 的修复面）。`research_approve` 同样是整案事实，却没有被携带；`research/plan.json` 又不在轮转范围内，于是「计划已批准」与「账本无批准」同时成立。`researchApprovalOf` 只读活账本，所以围栏拒绝；`research approve` 只接受 draft，所以无法原地恢复。
+
 ## 修好判据
 
 `tests/cli/commands.spec.ts :: bsim rerun keeps a confirmed research_approve row (or resets the plan to draft) so web egress stays consistent`
