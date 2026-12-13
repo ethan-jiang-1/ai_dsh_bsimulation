@@ -21,7 +21,7 @@ Six defects share one contract: **a lifecycle mutation validates its preconditio
 
 ## What Changes
 
-- One commit skeleton for `decide`/`advance`: preconditions → state/ledger/audit in one transaction, with the audit append inside the commit rather than after it.
+- Every publish refusal writes its FAIL row (both branches); the session link's pack guard lives in the writer; a same-phase re-advance is an idempotent repair. The `decide`/`advance` single-commit skeleton is **not** in this landing — see the design status note.
 - One pre-write guard for `session` and `research plan` (agent pack, terminal/blocked status).
 - The publish refusal emits its audit row through the same helper as `publishRun`.
 - The same-phase branch validates the target, not the current phase, for the review route.
