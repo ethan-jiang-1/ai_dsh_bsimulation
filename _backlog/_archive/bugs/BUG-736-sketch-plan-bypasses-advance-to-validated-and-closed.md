@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: advance-target-phase-plan-level
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer5
+review_note: reviewer5 VERDICT approve; pnpm backlog:prove-red BUG-736-sketch-plan-bypasses-advance-to-validated-and-closed RED then GREEN
 ---
 
 # BUG-736: bsim advance --to validated / closed 绕过 plan_level: sketch 禁令，薄草图计划可一路推进至 validated 与 closed
