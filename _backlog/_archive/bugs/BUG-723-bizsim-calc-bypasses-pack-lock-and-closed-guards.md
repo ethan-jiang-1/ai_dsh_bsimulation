@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: host-typed-tools-and-calc-hardening
 family: host-typed-tool-and-calc-boundary
+review: agent
+reviewed: 2026-12-13
+reviewer: subagent:4ecbdb3a-4f42-43ed-8d49-16316b5d35db
+review_note: backlog:prove-red BUG-723-bizsim-calc-bypasses-pack-lock-and-closed-guards RED then GREEN
 ---
 
 # BUG-723: bizsim_calc({ write: true }) bypasses assertAgentPack, withLock, and terminal-state guards (and CLI bsim calc also mutates closed cases)

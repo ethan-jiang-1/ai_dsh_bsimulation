@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: host-typed-tools-and-calc-hardening
 family: host-typed-tool-and-calc-boundary
+review: agent
+reviewed: 2026-12-13
+reviewer: subagent:4ecbdb3a-4f42-43ed-8d49-16316b5d35db
+review_note: backlog:prove-red BUG-726-bizsim-calc-explain-ref-breaks-on-explicit-write-false RED then GREEN
 ---
 
 # BUG-726: bizsim_calc({ explain_ref, write: false }) violates JSON Schema default:false and crashes instead of explaining

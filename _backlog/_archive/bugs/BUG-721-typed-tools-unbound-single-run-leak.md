@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: host-typed-tools-and-calc-hardening
 family: host-typed-tool-and-calc-boundary
+review: agent
+reviewed: 2026-12-13
+reviewer: subagent:4ecbdb3a-4f42-43ed-8d49-16316b5d35db
+review_note: backlog:prove-red BUG-721-typed-tools-unbound-single-run-leak RED then GREEN
 ---
 
 # BUG-721: Unbound Lead session on single-unowned-case workspace exposes and mutates unrelated case via BizSim typed tools
