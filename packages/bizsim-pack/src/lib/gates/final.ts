@@ -321,7 +321,7 @@ export function checkFinal(runDir: string): GateCheckResult {
   try {
     return checkFinalInner(runDir)
   } catch (error) {
-    if (error instanceof GrammarError) return { ok: false, errors: [`${error.rule}: ${error.message}`] }
+    if (error instanceof GrammarError) return { ok: false, errors: [error.message] }
     throw error
   }
 }

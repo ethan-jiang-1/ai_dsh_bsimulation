@@ -143,7 +143,7 @@ export function checkBrief(runDir: string): GateCheckResult {
   try {
     return checkBriefInner(runDir)
   } catch (error) {
-    if (error instanceof GrammarError) return { ok: false, errors: [`${error.rule}: ${error.message}`] }
+    if (error instanceof GrammarError) return { ok: false, errors: [error.message] }
     throw error
   }
 }

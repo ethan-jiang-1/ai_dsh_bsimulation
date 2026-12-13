@@ -1342,3 +1342,24 @@ test('final refuses an absolute evidence path even when a same-named file exists
   fs.writeFileSync(file, original.replace(/(\| summary \| B-001 \| none \| DEC-\d+ \| )BP \|/, '$1basis/BASIS.md |'), 'utf8')
   assert.equal(runGate(runDir, 'final').ok, true, runGate(runDir, 'final').errors.join('; '))
 })
+
+// BUG-775 regression
+test('each gate failure names its rule and artifact exactly once', () => {
+  // `GrammarError.message` already begins with `${rule}: `, and final/brief
+  // prepended the rule again, so one failure read `G18: G18: ...` (BUG-775).
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  const file = path.join(runDir, 'deliverables/FINAL.md')
+  const outside = path.join(path.dirname(runDir), 'outside-final.md')
+  fs.renameSync(file, outside)
+  fs.symlinkSync(outside, file)
+
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false)
+  for (const line of result.errors) {
+    assert.doesNotMatch(line, /^(G\d+): \1: /, `rule named twice: ${line}`)
+  }
+  assert.ok(result.errors.some(line => /^G18: .*FINAL\.md/.test(line)), result.errors.join('; '))
+})
