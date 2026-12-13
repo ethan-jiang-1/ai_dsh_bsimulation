@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: scenario-oracle-freshness
@@ -51,7 +51,8 @@ gate-space：scaffold 变化 → 提交的 scenario oracle 重投影之间没有
 
 ## 修好判据
 
-- 永久回归: `tests/evidence/snapshot-scenarios.e2e.ts` :: `lead-bsim-init: replays keylessly and satisfies its manifest`
+- 永久回归: `tests/evidence/snapshot-scenarios.e2e.ts` :: `replays keylessly and satisfies its manifest`
+  （用例名由 `${scenario.name}: …` 生成，被测的是 `lead-bsim-init` 那一条；`-t` 用同一片段）
 - 边界: 其他场景 oracle 不变；scaffold 的独立编辑仍允许。
 
 ## 红绿证据
