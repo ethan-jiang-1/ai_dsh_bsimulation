@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: artifact-fact-propagates-to-views
@@ -49,6 +49,26 @@ gate-space：brief gate 的「产物 kind」面；BUG-745 的回归只测 writer
 
 - 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `the brief gate fails a FINAL that is a directory`
 - 边界: FINAL 缺失、正常 FINAL 的既有行为不变。
+
+## 红绿证据
+
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/gates/artifact-gates.spec.ts -t "brief gate fails a FINAL that is a directory"` -> FAIL `a FINAL directory is not a deliverable`（夹具先绿，换同名目录后 brief gate 仍 PASS）
+- 后绿: 同一命令 -> 1 passed；`pnpm test` 303 files / 2870 tests passed
+- 变异: `pnpm backlog:prove-red BUG-760-brief-directory-final`（反向补丁见下：删掉非普通文件分支）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/brief.ts a/packages/bizsim-pack/src/lib/gates/brief.ts
+index 706b700a..ee80d51e 100644
+--- b/packages/bizsim-pack/src/lib/gates/brief.ts
++++ a/packages/bizsim-pack/src/lib/gates/brief.ts
+@@ -111,7 +111,3 @@ function checkBriefInner(runDir: string): GateCheckResult {
+   const final = finalFile(runDir)
+-  if (!final.isFile && final.exists) {
+-    // The writer and the final gate both refuse a same-named directory; this gate
+-    // silently skipped the FINAL region instead (BUG-760).
+-    errors.push('deliverables/FINAL.md is not a regular file inside the case')
+-  } else if (final.isFile) {
+```
 
 ## 修复关联
 
