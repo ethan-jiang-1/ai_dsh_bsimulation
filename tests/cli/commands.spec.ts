@@ -609,8 +609,8 @@ test('bsim rerun keeps a confirmed research_approve row (or resets the plan to d
     output_handling: 'metadata and hash only',
     status: 'draft',
   }, null, 2))
-  research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } })
-  research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1', owner: 'operator' } })
+  assert.equal(research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } }), 0)
+  assert.equal(research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1', owner: 'operator' } }), 0)
   const approvedPlan = JSON.parse(fs.readFileSync(planFile, 'utf8')) as { status?: string; approved_by?: string | null }
   assert.equal(approvedPlan.status, 'approved', 'the plan is approved before rerun')
   // Rerun is a later-phase operation; the fixture only needs the control state.
