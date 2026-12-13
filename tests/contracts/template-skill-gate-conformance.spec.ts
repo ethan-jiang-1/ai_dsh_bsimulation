@@ -462,6 +462,7 @@ function fillDecisionTemplate(
       case 'ISO instant': return '2026-01-01T00:00:00Z'
       case 'number': return 3
       case 'boolean': return false
+      case 'optional: registered formula id': return 'calc.runway.v1'
       default: return 'sample'
     }
   }
