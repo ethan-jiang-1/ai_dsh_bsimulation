@@ -114,3 +114,14 @@ test('concurrent runner launches async-first gates ahead of sync gates and recor
   assert.ok(syncGate.durationMs < 50, `sync gate durationMs (${syncGate.durationMs}) should not include async sibling`)
   assert.ok(asyncGate.durationMs >= 80, `async gate durationMs (${asyncGate.durationMs}) should reflect its await`)
 })
+
+test('heavy subprocess gates remain async in ASYNC_GATE_LIST so verify overlaps them', () => {
+  const syncByName = new Map(GATE_LIST)
+  const asyncByName = new Map(ASYNC_GATE_LIST)
+  for (const heavy of ['static-shapes', 'node-next-types', 'lint', 'openspec']) {
+    const syncFn = syncByName.get(heavy)
+    const asyncFn = asyncByName.get(heavy)
+    assert.ok(syncFn && asyncFn, `missing gate ${heavy}`)
+    assert.notEqual(asyncFn, syncFn, `${heavy} must keep a true async wrapper in ASYNC_GATE_LIST so verify overlaps it`)
+  }
+})

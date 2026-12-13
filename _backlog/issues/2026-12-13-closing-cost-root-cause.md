@@ -209,3 +209,14 @@ verify 从 76s 降到 33s 是 WP1 的直接结果（CLI/tsc 并行 + incremental
 - AC8: 子卡 D 后 `verify:fast` ≤ 8s，`gatesMs ≠ durationMs`，且 gate 结果与并行前逐项一致
 - AC9: 子卡 E 后改一行 `packages/bizsim-pack` 不必重录基线即可过 verify；full 档命中率 ≤ 25%
 - AC10: 子卡 F 后 `freePort` 与 pid 取端口不再产生 `EADDRINUSE`；windows job 不再 60/60 零信号
+
+## 全量根治进度（2026-12-13，Stages 1–6）
+
+- **已落地提交（本地 `master`）**：
+  - Stage 1 `df219942`: 真异步并行 `runAllGatesConcurrently`、原生快速 lint、共享 git/AST 缓存、`build:pack` 并行构建（`verify:fast` 30s→~5.6–6.1s，`build:pack` 2.4s→0.56s）
+  - Stage 2 `7d29717b`: detached worktree 并行 `test:mutants` 池（179s→67.5s）、单遍 Vitest 发现、作用域化 child V8 coverage、`describe.concurrent` 慢 E2E 并发化
+  - Stage 3 `604d650f`: 将日常 pack 开发与 `export-dist` / `mutants --record-baseline` 解耦（严格保留在 `--strict-release` / tagged cut / `handoff`），`pre-commit` 收窄到 `lint:staged` + `verify:commit`（~1.7s），`pre-push` 改为 `<60s` 快速本地验证并将全量矩阵归口 CI（含 `pnpm verify:ci`）
+  - Stage 4 `d92c2334`: 退役 `suite-census.json` 与 4 个零债迁移基线 JSON 及 `.mjs->.ts` 迁移启发式，简化 OpenSpec 0-change 维护/单提交收口规则，结单归档 `2026-12-13-prepush-lane-scope`、`2026-12-13-ci-flake-ports-and-windows-path`、`2026-12-13-ci-vendor-artifact-precheck`
+  - Stage 5 `7eda6533`: CI `release-canary.yml` 新增 `changes` 路径路由、`vendor/dsh` 浅 submodule 检出、合并 `client-and-mutants` 与 `keyless` 并行、清理空 `prebuilds` glob，并结单归档 `2026-12-13-ci-shared-preamble`
+- **有意暂扣待后续闭合**：
+  - 子卡 A [`2026-12-13-frozen-archive-rescan-cost`](2026-12-13-frozen-archive-rescan-cost.md) 保持打开并暂不动手，等待独立的 `_backlog/research/2026-12-13-archive-lifecycle-and-metabolism` 研究定论后再决定归档代谢与去重方案；本总卡随之暂保持打开。

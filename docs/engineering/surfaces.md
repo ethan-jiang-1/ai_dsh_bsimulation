@@ -181,7 +181,7 @@ what keeps the table from becoming a second copy of the tree.
 
 | Path | Surface | Why |
 |---|---|---|
-| `probes/e2e/dom-replay.ts` | **judge** (CI exception) | the `dom-smoke` job in `.github/workflows/release-canary.yml` runs it on every push, pull request, or manual dispatch, and [evaluation.md](evaluation.md) names it as one of the two entries that may claim `deterministic test` for a `ui` seam |
+| `probes/e2e/dom-replay.ts` | **judge** (CI exception) | the `client-and-mutants` job in `.github/workflows/release-canary.yml` runs it on every code push, pull request, or manual dispatch, and [evaluation.md](evaluation.md) names it as one of the two entries that may claim `deterministic test` for a `ui` seam |
 | `checks/test/*` | not a surface | the `pnpm test` runner, lane grammar, preload, census — a pipeline that lives with the judge it serves |
 | `checks/report/*` | not a surface | the JUnit reporter |
 | `tools/dev/env.sh` | not a surface | a sourced environment: it has a shebang, but it is never started as an entry |
@@ -235,10 +235,12 @@ and they are recorded here so the next repo pays once:
   `core.hooksPath` pointing at a directory that no longer exists and then silently
   runs no hooks. `tools/dev/env.sh` rewrites it on every source, so re-source once
   after pulling this change.
-- **The pack's artifact record pins the pack tree.** Any edit under
-  `packages/bizsim-pack/` (including its README) invalidates the recorded digest,
-  and the `release` gate fails until `pnpm export-dist` re-cuts it. So a
-  restructure lands as two commits: the move, then the re-cut.
+- **The pack's artifact record pins the pack tree at release/handoff.** At
+  release/handoff boundaries (`--strict-release`, `pnpm handoff`, or tagged
+  cuts), any edit under `packages/bizsim-pack/` (including its README)
+  invalidates the recorded digest until `pnpm export-dist` re-cuts it. Daily
+  pack development runs `build:pack`, `pack-artifact`, and `pack-install`
+  without forcing per-commit tarball re-cuts.
 - **Archive and snapshot references are frozen.** An archived change and an
   archived intent card are history, and `snapshots/` is recorded evidence: a
   recorded session that quotes an old layout stays as it was recorded. Only live

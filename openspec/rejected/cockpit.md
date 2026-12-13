@@ -84,7 +84,7 @@ for the `cockpit` domain (`cockpit/projection`, `cockpit/ui`). Enforced by
 - **Seam**: `ui | testing`
 - **Rejected**: Making `pnpm test` launch headless Chrome or full live DSH Web servers as the default unit/contract regression gate.
 - **Why**: Browser E2E is slow, flaky across headless environments, and violates the lowest-deterministic-seam principle (`CHARTER.md` §11); real Cordis `SlotRegistry` / `dsh-client-test-runtime` / `dom-replay` catch UI logic and DOM geometry bugs deterministically in milliseconds.
-- **Instead**: Keep `pnpm test` strictly browser-free using real in-process DSH client runtimes; keep live Chrome verification in `probes/e2e/` (`dom-smoke` / `dsh-page`) as exploratory and CI-tier verification.
+- **Instead**: Keep `pnpm test` strictly browser-free using real in-process DSH client runtimes; keep live Chrome verification in `probes/e2e/` (`dom-replay.ts` in `client-and-mutants` / `dsh-page`) as exploratory and CI-tier verification.
 - **Reopen when**: never: lane-grammar and test-cost boundary (`CHARTER.md` §11, `docs/engineering/testing.md`).
 - **Origin**: `2026-11-23-reachability-and-dirty-home`, `2026-11-30-dsh-test-doctrine-internalization` (Legacy: D148)
 

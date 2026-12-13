@@ -95,3 +95,31 @@ test('COMMIT_SKIP_GATES skips slow subprocess gates while keeping fast structura
     assert.ok(!COMMIT_SKIP_GATES.includes(fast), `commit gate must keep fast structural gate ${fast}`)
   }
 })
+
+test('performance & hygiene anti-regression guards stay pinned (fast pre-commit, retired ledgers absent, doc budgets)', () => {
+  const preCommit = fs.readFileSync(path.join(ROOT, 'tools/dev/hooks/pre-commit'), 'utf8')
+  assert.match(preCommit, /lint:staged/, 'pre-commit must run staged Oxlint')
+  assert.match(preCommit, /pnpm verify:commit/, 'pre-commit must run sub-2s verify:commit')
+  assert.doesNotMatch(preCommit, /pnpm verify:fast\b/, 'pre-commit must not regress to slow verify:fast')
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }
+  assert.ok(pkg.scripts?.['verify:commit'], 'package.json must expose verify:commit')
+  assert.ok(pkg.scripts?.['verify:ci'], 'package.json must expose verify:ci')
+  assert.equal(pkg.scripts?.['test:census'], undefined, 'retired test:census script must not be re-introduced')
+
+  for (const retired of [
+    'checks/test/suite-census.json',
+    'checks/test/census.ts',
+    'checks/quality/no-unknown-casts.baseline.json',
+    'checks/quality/plugin-entry-exports.baseline.json',
+    'checks/quality/client-domain-graph.baseline.json',
+    'checks/quality/mjs-legacy-baseline.json',
+  ]) {
+    assert.equal(fs.existsSync(path.join(ROOT, retired)), false, `retired ledger must stay absent: ${retired}`)
+  }
+
+  const charterLines = fs.readFileSync(path.join(ROOT, 'CHARTER.md'), 'utf8').trimEnd().split('\n').length
+  const agentsLines = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8').trimEnd().split('\n').length
+  assert.ok(charterLines <= 135, `CHARTER.md must stay <= 135 lines (got ${charterLines})`)
+  assert.ok(agentsLines <= 100, `AGENTS.md must stay <= 100 lines (got ${agentsLines})`)
+})
