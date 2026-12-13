@@ -58,10 +58,10 @@ family: host-write-egress-fence
 
 ```diff
 diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
-index f9d1592e..b0c8affc 100644
+index ec61b082..96eec040 100644
 --- a/packages/bizsim-pack/src/hitl/egress.ts
 +++ b/packages/bizsim-pack/src/hitl/egress.ts
-@@ -640,25 +640,8 @@ export function answersWriteDecision(
+@@ -641,25 +641,8 @@ export function answersWriteDecision(
    args: unknown = {},
    options: { readonly cwd?: string | null | undefined } = {},
  ): PolicyDenyDecision | null {
@@ -88,7 +88,7 @@ index f9d1592e..b0c8affc 100644
    if (dirs.length === 0) return null
    const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
      ? options.cwd
-@@ -686,23 +669,8 @@ export function answersWriteDecision(
+@@ -687,23 +670,8 @@ export function answersWriteDecision(
  /** Decide whether a `web_fetch` or `web_search` call is permitted by run posture and `research/plan.json`. */
  export function webEgressDecision(scope: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
    if (!WEB_TOOLS.has(toolName)) return null

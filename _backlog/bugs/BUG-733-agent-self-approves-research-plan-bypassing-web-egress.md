@@ -57,7 +57,7 @@ family: host-write-egress-fence
 
 ```diff
 diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
-index f9d1592e..ddb5e850 100644
+index ec61b082..fa7250ca 100644
 --- a/packages/bizsim-pack/src/hitl/egress.ts
 +++ b/packages/bizsim-pack/src/hitl/egress.ts
 @@ -195,13 +195,6 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
@@ -74,7 +74,7 @@ index f9d1592e..ddb5e850 100644
    {
      rel: 'decisions/DECISIONS.md',
      code: BIZSIM_ERROR_CODES.DECISIONS_WRITE_DENIED,
-@@ -773,15 +766,6 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
+@@ -774,15 +767,6 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
        `web access denied: research plan is ${asText(plan.status, 'unapproved')}, not approved`,
      )
    }
