@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: brief-basis-digest-binding
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer5
+review_note: reviewer5 VERDICT approve; pnpm backlog:prove-red BUG-739-null-source-basis-digest-bypasses-brief-freshness-gate RED then GREEN
 ---
 
 # BUG-739: DECISION.json 中 provenance.source_basis_digest 设为 null 可在已冻结案件上完全绕过 basis_digest 一致性校验
