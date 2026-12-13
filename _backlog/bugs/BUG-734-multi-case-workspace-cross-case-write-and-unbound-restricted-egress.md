@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P0
-fix: none
+fix: host-write-egress-fence-coverage
 family: host-write-egress-fence
 ---
 
@@ -51,12 +51,46 @@ family: host-write-egress-fence
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/dsh-agent-loop-host.spec.ts -t "cross-case ANSWERS"` -> FAIL `AssertionError: a session must not write a sibling case ANSWERS.json  true !== false`（绑定 `case-unowned` 的会话写入了 `case-alpha` 的 ANSWERS）
+- 后绿: 同一命令 -> 1 passed（兄弟案件写入被拒；未绑定会话在含受限案件的工作区不放行；无案件工作区仍放行）
+- 变异: `pnpm backlog:prove-red BUG-734-multi-case-workspace-cross-case-write-and-unbound-restricted-egress`（反向补丁见下：写围栏只比对绑定案件、未绑定 web 直接放行）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
+index af66708f..08faa474 100644
+--- a/packages/bizsim-pack/src/hitl/egress.ts
++++ b/packages/bizsim-pack/src/hitl/egress.ts
+@@ -303,8 +303,8 @@ export function answersWriteDecision(
+   args: unknown = {},
+   options: { readonly cwd?: string | null | undefined } = {},
+ ): PolicyDenyDecision | null {
+-  const { run, cases } = scopeOf(scope)
+-  const dirs = cases.length > 0 ? cases : (run === null ? [] : [run])
++  const { run } = scopeOf(scope)
++  const dirs = run === null ? [] : [run]
+   if (dirs.length === 0) return null
+   const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
+     ? options.cwd
+@@ -358,17 +358,8 @@ export function answersWriteDecision(
+ /** Decide whether a `web_fetch` or `web_search` call is permitted by run posture and `research/plan.json`. */
+ export function webEgressDecision(scope: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
+   if (!WEB_TOOLS.has(toolName)) return null
+-  const { run, cases } = scopeOf(scope)
+-  if (run === null) {
+-    // A workspace with cases has per-case approvals; a session that names no
+-    // case has nothing to approve against, so it cannot fetch (BUG-734). A
+-    // workspace with no case at all is not BizSim's to govern.
+-    if (cases.length === 0) return null
+-    return denyPolicy(
+-      BIZSIM_ERROR_CODES.WEB_UNBOUND_CASE,
+-      `web access denied: the session is not bound to a case and this workspace governs ${cases.length} case(s); bind the session first`,
+-    )
+-  }
++  const { run } = scopeOf(scope)
++  if (run === null) return null
+   const runDir = run
+ 
+   const ledgerRes = readJsonObject(runDir, 'basis/sources.json')
 ```
 
 ## 修复关联

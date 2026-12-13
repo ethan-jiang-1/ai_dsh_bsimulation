@@ -22,7 +22,7 @@
 - 台阶: 4
 - 实际跑了什么: `pnpm typecheck` (PASS); `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host tests/lib/evidence` (22 files, 223 tests); `pnpm exec vitest run ... tests/hitl tests/lib/method/research.e2e.ts tests/lib/run tests/cli/concurrency.e2e.ts tests/cli/adversarial-matrix.e2e.ts tests/cli/cross-consumer-dirty-home.e2e.ts` (26 files, 276 tests); `pnpm verify:fast`.
 - 证据坐标: `tests/lib/host/dsh-agent-loop-host.spec.ts` (`apply_patch is denied`, `self-approve research`, `cross-case ANSWERS`), `tests/hitl/egress.spec.ts` (`apply_patch batch targets`, `human-owned approval files`, 27-code inventory)
-- 先红检查: `apply_patch must not create human/ANSWERS.json` failed (`true !== false`); `agents must not write the research plan` failed (`true !== false`); `a session must not write a sibling case ANSWERS.json` failed (`true !== false`); each passes after the fix; `pnpm backlog:prove-red` RED → GREEN per card recorded in the cards' `## 红绿证据`
+- 先红检查: `apply_patch must not create human/ANSWERS.json` failed (`true !== false`); `agents must not write the research plan` failed (`true !== false`); `a session must not write a sibling case ANSWERS.json` failed (`true !== false`); each passes after the fix; `pnpm backlog:prove-red` RED → GREEN independently for BUG-732 (106ms), BUG-733 (102ms), and BUG-734 (131ms)
 - 未执行的检查: `pnpm test` full lite/all lanes and `pnpm test:coverage` / `test:mutants` (CI/release owns them); `pack-install` and `pack-artifact` (skipped by `verify:fast`)
 
 ## Deviation Register

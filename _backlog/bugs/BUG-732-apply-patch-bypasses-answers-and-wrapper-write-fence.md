@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P0
-fix: none
+fix: host-write-egress-fence-coverage
 family: host-write-egress-fence
 ---
 
@@ -52,12 +52,33 @@ family: host-write-egress-fence
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/dsh-agent-loop-host.spec.ts -t "apply_patch is denied"` -> FAIL `AssertionError: apply_patch must not create human/ANSWERS.json  true !== false`（补丁把 `human/ANSWERS.json` 真的写了出来）
+- 后绿: 同一命令 -> 1 passed（文件不存在、`bin/bsim` 字节不变、普通案件文件仍写入成功）
+- 变异: `pnpm backlog:prove-red BUG-732-apply-patch-bypasses-answers-and-wrapper-write-fence`（反向补丁见下：`argPathsOf` 对 `apply_patch` 不再解析补丁头）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/host/trace-log.ts b/packages/bizsim-pack/src/host/trace-log.ts
+index 952e60e2..02139df4 100644
+--- a/packages/bizsim-pack/src/host/trace-log.ts
++++ b/packages/bizsim-pack/src/host/trace-log.ts
+@@ -396,16 +396,7 @@ const PATCH_MOVE_HEADER_RE = /^\*{3}[ \t]*Move[ \t]+to:[ \t]*(.+?)[ \t]*$/u
+  * bypass a fence that only knew the older field names (BUG-732).
+  */
+ export function argPathsOf(toolName: string, args: unknown): string[] {
+-  if (toolName === 'apply_patch') {
+-    const patch = isRecord(args) && typeof args.input === 'string' ? args.input : ''
+-    const paths: string[] = []
+-    for (const line of patch.split(/\r?\n/)) {
+-      const header = PATCH_FILE_HEADER_RE.exec(line) ?? PATCH_MOVE_HEADER_RE.exec(line)
+-      const target = header?.[1]?.trim() ?? ''
+-      if (target !== '') paths.push(target)
+-    }
+-    return paths
+-  }
++  if (toolName === 'apply_patch') return []
+   const single = argPathOf(args)
+   return single === '' ? [] : [single]
+ }
 ```
 
 ## 修复关联

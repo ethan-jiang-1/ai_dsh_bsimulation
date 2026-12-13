@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P0
-fix: none
+fix: host-write-egress-fence-coverage
 family: host-write-egress-fence
 ---
 
@@ -50,12 +50,44 @@ family: host-write-egress-fence
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/dsh-agent-loop-host.spec.ts -t "self-approve research"` -> FAIL `AssertionError: agents must not write the research plan  true !== false`（`write` 与 `apply_patch` 都把 `research/plan.json` 写出，随后 `web_fetch` 放行）
+- 后绿: 同一命令 -> 1 passed（两种写工具均被拒、未获批 URL 不放行；人类记录 `research_approve` 后同一解绑 URL 仍可抓取）
+- 变异: `pnpm backlog:prove-red BUG-733-agent-self-approves-research-plan-bypassing-web-egress`（反向补丁见下：移除 plan.json 保护项与账本交叉核对）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
+index af66708f..42b3fdaa 100644
+--- a/packages/bizsim-pack/src/hitl/egress.ts
++++ b/packages/bizsim-pack/src/hitl/egress.ts
+@@ -170,12 +170,6 @@ const PROTECTED_WRITE_FILES = [
+     code: BIZSIM_ERROR_CODES.HITL_WRITE_DENIED,
+     reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents',
+   },
+-  {
+-    rel: 'research/plan.json',
+-    code: BIZSIM_ERROR_CODES.RESEARCH_PLAN_WRITE_DENIED,
+-    reason: 'HITL write denied: research/plan.json is human-owned and cannot be written by agents; '
+-      + 'record the batch with bsim research plan|approve',
+-  },
+   {
+     rel: 'decisions/DECISIONS.md',
+     code: BIZSIM_ERROR_CODES.DECISIONS_WRITE_DENIED,
+@@ -439,15 +433,6 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
+       `web access denied: research plan is ${asText(plan.status, 'unapproved')}, not approved`,
+     )
+   }
+-  // The approval is a human decision, so the ledger owns it; the plan file only
+-  // mirrors it. An approved status written by anything else cannot unlock web.
+-  const approval = researchApprovalOf(runDir, plan)
+-  if (!approval.approved) {
+-    return denyPolicy(
+-      'BIZSIM_WEB_PLAN_UNRECORDED',
+-      `web access denied: research/plan.json claims approval but ${approval.reason}; run bsim research approve`,
+-    )
+-  }
+   const url = isRecord(args) && typeof args.url === 'string' ? args.url : null
+   if (!url) return denyPolicy('BIZSIM_WEB_URL_MISSING', 'web access denied: web_fetch has no URL')
+   if (!Array.isArray(plan.urls)) {
 ```
 
 ## 修复关联
