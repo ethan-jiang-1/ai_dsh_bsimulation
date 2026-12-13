@@ -6,6 +6,18 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.6.3 — 2026-12-13
+
+- **Repository quality, duplicate-code gate, and cold-start ergonomics.** Added
+  `checks/gates/dup.ts` (`dup` gate in `GATE_LIST`) backed by `.jscpd.json` and
+  a red→green test in `tests/checks/gates/lint-and-dup.test.ts`, eliminated all
+  five existing `jscpd` clones across `checks/`, `tools/build/pack.ts`, and
+  `src/client/decision/brief-not-ready.tsx`, added root `.nvmrc` (`24.23.0`),
+  added `--no-write` read-only support to `pnpm verify` and `pnpm typecheck`,
+  and trimmed `presets/lead/preset.patch.yml` to `5717 B` (`483 B` headroom
+  under the `6200 B` ceiling) with refreshed `snapshots/surface/` and
+  `snapshots/session/lead-short/` sidecars.
+
 ## 0.6.2 — 2026-12-10
 
 - **Evidence reads only DSH `v4` session logs, and child sessions come only from
