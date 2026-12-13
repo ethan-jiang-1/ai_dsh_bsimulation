@@ -171,8 +171,16 @@ export function importCase(archiveFile: string, targetDir: string): { readonly t
       const manifestData = entries.get(MANIFEST_NAME)
       if (!manifestData) throw new Error(`archive has no ${MANIFEST_NAME}`)
       let manifest: ExportManifest
+      let parsedManifest: unknown
       try {
-        manifest = validateManifest(JSON.parse(manifestData.toString('utf8')))
+        parsedManifest = JSON.parse(manifestData.toString('utf8'))
+      } catch {
+        // The parser text names no artifact and no repair; the manifest is the
+        // thing the reader needs named (BUG-778).
+        throw new Error(`case manifest in ${MANIFEST_NAME} is not valid JSON`)
+      }
+      try {
+        manifest = validateManifest(parsedManifest)
       } catch (error) {
         throw new Error(`invalid case manifest: ${errorMessageOf(error)}`)
       }

@@ -337,3 +337,20 @@ test('readTar and importCase reject case-insensitive duplicate entry collisions'
   }
 })
 
+
+// BUG-778 regression
+test('a corrupt manifest names the manifest and the class, not the parser text', () => {
+  // Importing an archive whose manifest is truncated surfaced
+  // `invalid case manifest: Unexpected end of JSON input` (BUG-778).
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-export-manifest-'))
+  const archive = path.join(tmp, 'case-corrupt.tar')
+  writeTar(archive, [{ path: MANIFEST_NAME, data: Buffer.from('{"schema":1,"files":[') }])
+  assert.throws(
+    () => importCase(archive, path.join(tmp, 'runs', 'case-x')),
+    (error: Error) => {
+      assert.match(error.message, new RegExp(`case manifest in ${MANIFEST_NAME} is not valid JSON`))
+      assert.doesNotMatch(error.message, /Unexpected end of JSON input|Unexpected token/)
+      return true
+    },
+  )
+})
