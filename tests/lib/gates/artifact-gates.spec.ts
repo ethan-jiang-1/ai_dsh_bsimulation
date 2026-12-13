@@ -1317,3 +1317,28 @@ test('bsim pack degrades a brief whose state-bound provenance the brief gate rej
   assert.equal(pack.degraded, true, 'the page must degrade exactly as the gate rejects')
   assert.match(pack.errors.join('; '), /source_iteration/)
 })
+
+// BUG-761 regression
+test('final refuses an absolute evidence path even when a same-named file exists in the case', () => {
+  // `files.exists(path.join(runDir, '/etc/hosts.md'))` re-anchors the absolute
+  // fragment under the case, so a decoy passed while a real in-case absolute
+  // path was reported missing (BUG-761).
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture must start green')
+
+  fs.mkdirSync(path.join(runDir, 'etc'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'etc/hosts.md'), 'decoy\n', 'utf8')
+  const file = path.join(runDir, 'deliverables/FINAL.md')
+  const original = fs.readFileSync(file, 'utf8')
+  fs.writeFileSync(file, original.replace(/(\| summary \| B-001 \| none \| DEC-\d+ \| )BP \|/, '$1/etc/hosts.md |'), 'utf8')
+  const result = runGate(runDir, 'final')
+  assert.equal(result.ok, false, 'an absolute evidence path is not a case-relative record')
+  assert.match(result.errors.join('; '), /\/etc\/hosts\.md.*not case-relative/)
+
+  // Boundary: a real case-relative evidence file still passes.
+  fs.writeFileSync(file, original.replace(/(\| summary \| B-001 \| none \| DEC-\d+ \| )BP \|/, '$1basis/BASIS.md |'), 'utf8')
+  assert.equal(runGate(runDir, 'final').ok, true, runGate(runDir, 'final').errors.join('; '))
+})

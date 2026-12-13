@@ -121,6 +121,13 @@ function referenceErrors(runDir: string, cells: readonly string[], columns: read
     if (!sources.has(ref)) errors.push(`FINAL source map ${claim} cites ${ref}, which is not in basis/sources.json`)
   }
   for (const file of extractEvidenceFiles(evidenceCell)) {
+    // `path.join(runDir, '/etc/hosts.md')` re-anchors the absolute fragment under
+    // the case, so a same-named decoy passed while a real absolute path was
+    // reported missing. The record is case-relative (BUG-761).
+    if (path.isAbsolute(file)) {
+      errors.push(`FINAL source map ${claim} names evidence ${file}, which is not case-relative`)
+      continue
+    }
     if (!files.exists(path.join(runDir, file))) {
       errors.push(`FINAL source map ${claim} names evidence ${file}, which does not exist in the case`)
     }
