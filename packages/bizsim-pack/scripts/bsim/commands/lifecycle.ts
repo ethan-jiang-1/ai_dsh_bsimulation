@@ -296,7 +296,15 @@ export const publish = {
   run({ positional, flags }) {
     validateFlags(flags, publish.flags)
     const runDir = requireDir(positional[1])
-    assertAgentPack(runDir)
+    // A pack refusal is a publish refusal too: it must leave the same audit row
+    // as every other refusal (BUG-774, reviewer4 finding 5).
+    try {
+      assertAgentPack(runDir)
+    } catch (error) {
+      const message = errorMessageOf(error)
+      appendCheckLog(runDir, 'publish', false, message)
+      throw error
+    }
     const current = readState(runDir)
     if (current.status === 'blocked' || current.status === 'superseded') {
       // Every publish refusal appends exactly one FAIL row without changing

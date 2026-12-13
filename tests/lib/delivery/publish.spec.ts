@@ -428,3 +428,23 @@ test('every publish refusal appends exactly one FAIL row', async () => {
     assert.equal(readState(runDir).status, status, 'the refusal does not change status')
   }
 })
+
+// BUG-774 regression (pack refusal)
+test('a pack-mismatch publish refusal appends exactly one FAIL row too', async () => {
+  // The blocked/superseded branch was the card's example; `assertAgentPack` runs
+  // before it and refused with no audit row (reviewer4 finding 5).
+  const { publish } = await import('../../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts')
+  const runDir = freshClosedRun()
+  const file = path.join(runDir, 'state.json')
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+  doc.agent_pack = { ...(doc.agent_pack as Record<string, unknown>), version: '0.0.1' }
+  fs.writeFileSync(file, JSON.stringify(doc, null, 2))
+  const log = path.join(runDir, 'logs/checks.md')
+  const before = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length : 0
+
+  assert.throws(() => publish.run({ positional: ['publish', runDir], flags: {} }), /agent pack/i)
+
+  const rows = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean)
+  assert.equal(rows.length, before + 1, 'exactly one audit row')
+  assert.match(rows[rows.length - 1] ?? '', /\| publish \| FAIL \|/)
+})
