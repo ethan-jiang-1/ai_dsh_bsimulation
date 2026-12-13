@@ -424,7 +424,9 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
   if (!brief) return { markdown: notReadyPage(runDir, state, c), degraded: true, errors }
   // Any brief the gate would reject degrades the page explicitly: an incomplete
   // or invalid brief is not a clean page, and the reason is named (BUG-742).
-  const invalid = validateBrief(brief, { runType: state.run_type })
+  // The gate passes `state`; the pack did not, so the two state-bound provenance
+  // checks never ran and a clean page rendered for a brief the gate rejects (BUG-759).
+  const invalid = validateBrief(brief, { runType: state.run_type, state })
   const degraded = invalid.errors.length > 0
   errors = [...errors, ...invalid.errors.map(errLine => `assessment/DECISION.json: ${errLine}`)]
   const safe = foldRecord(brief)

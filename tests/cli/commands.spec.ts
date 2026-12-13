@@ -637,3 +637,24 @@ test('bsim rerun keeps a confirmed research_approve row (or resets the plan to d
     assert.equal(research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1', owner: 'operator' } }), 0, 'the operator can re-approve')
   }
 })
+
+// BUG-764 regression
+test('migrate-case rewrites every panel-brief run label the panel gate accepts', () => {
+  // The rewriter accepted only `- Run:` while the gate's grammar is any bullet,
+  // either colon, and spaces inside the label, so a legal pre-migration case
+  // failed `--gate panel` after migration (BUG-764).
+  for (const spelling of ['* Run：', '* run :']) {
+    const source = reviewedDecisionCase()
+    writePanel(source)
+    const brief = path.join(source, 'panel/brief.md')
+    fs.writeFileSync(brief, fs.readFileSync(brief, 'utf8').replace('- Run:', spelling), 'utf8')
+    assert.equal(check.run({ positional: ['check', source], flags: { gate: 'panel' } }), 0, `the source passes with ${spelling}`)
+    const target = path.join(path.dirname(source), 'case-mig-grammar')
+    migrateCase.run({ positional: ['migrate-case', source, target], flags: {} })
+    assert.equal(
+      check.run({ positional: ['check', target], flags: { gate: 'panel' } }),
+      0,
+      `the migrated copy still passes with ${spelling}`,
+    )
+  }
+})

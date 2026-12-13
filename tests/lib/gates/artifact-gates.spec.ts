@@ -1272,3 +1272,48 @@ test('directory-swapped panel/RUBRIC.md fails panel gate and caseFiles.read repo
     fs.writeFileSync(dir, rubricText)
   }
 })
+
+test('the brief gate fails a FINAL that is a directory', () => {
+  // The writer (`bsim brief --write`) and the final gate both refuse a same-named
+  // directory; the brief gate wrapped its FINAL-region checks in `if (final.isFile)`
+  // with no `else if (final.exists)`, so the same replaced deliverable passed and
+  // the FINAL region digest/placeholder checks were skipped silently (BUG-760).
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  assert.equal(runGate(runDir, 'brief').ok, true, 'the fixture must start green')
+
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md')
+  fs.rmSync(finalPath, { recursive: true, force: true })
+  fs.mkdirSync(finalPath)
+
+  const result = runGate(runDir, 'brief')
+  assert.equal(result.ok, false, 'a FINAL directory is not a deliverable')
+  assert.match(result.errors.join('; '), /not a regular file/)
+})
+
+test('bsim pack degrades a brief whose state-bound provenance the brief gate rejects', () => {
+  // `renderDecisionPack` called `validateBrief` without `state`, so the two
+  // state-bound provenance checks (`source_iteration`, `source_basis_digest`)
+  // never ran and the page rendered clean for a brief the gate rejects (BUG-759).
+  const runDir = freshRun()
+  seedDisposition(runDir)
+  writeBasis(runDir)
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
+  assert.equal(runGate(runDir, 'brief').ok, true, 'the fixture must start green')
+  assert.equal(renderDecisionPack(runDir).degraded, false, 'a valid brief renders clean')
+
+  const file = path.join(runDir, 'assessment/DECISION.json')
+  const brief = JSON.parse(fs.readFileSync(file, 'utf8')) as { provenance?: Record<string, unknown> }
+  const stale = Number(brief.provenance?.source_iteration ?? 1) + 1
+  brief.provenance = { ...(brief.provenance ?? {}), source_iteration: stale }
+  fs.writeFileSync(file, JSON.stringify(brief, null, 2), 'utf8')
+
+  const gate = runGate(runDir, 'brief')
+  assert.equal(gate.ok, false, 'the gate rejects a stale source_iteration')
+  assert.match(gate.errors.join('; '), /source_iteration/)
+  const pack = renderDecisionPack(runDir)
+  assert.equal(pack.degraded, true, 'the page must degrade exactly as the gate rejects')
+  assert.match(pack.errors.join('; '), /source_iteration/)
+})

@@ -109,7 +109,11 @@ function checkBriefInner(runDir: string): GateCheckResult {
   checkConfirmedDecisions(runDir, status.brief, errors)
   regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', digest, errors)
   const final = finalFile(runDir)
-  if (final.isFile) {
+  if (!final.isFile && final.exists) {
+    // The writer and the final gate both refuse a same-named directory; this gate
+    // silently skipped the FINAL region instead (BUG-760).
+    errors.push('deliverables/FINAL.md is not a regular file inside the case')
+  } else if (final.isFile) {
     regionErrors(runDir, final.path, 'FINAL.md', digest, errors)
     const text = caseFiles(runDir).read(final.path)
     for (const section of V9_FINAL_SECTIONS) {

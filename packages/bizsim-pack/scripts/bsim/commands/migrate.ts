@@ -103,9 +103,14 @@ export const migrateCase = {
               // match the same grammar, and a fenced example is prose, not a label.
               const lines = briefText.split('\n')
               const { flags } = scanFences(lines)
-              const rewritten = lines.map((line, index) => (
-                flags[index] === true ? line : line.replace(/^(\s*-\s*run:\s*).*$/iu, `$1${next.run_id}`)
-              )).join('\n')
+              // One grammar with the reader (the panel gate): any bullet, either
+              // colon, and spaces inside the label (BUG-764).
+              const rewritten = lines.map((line, index) => {
+                if (flags[index] === true) return line
+                const match = /^(\s*[-*]\s+)([^:：]+)([:：]\s*)(.*)$/.exec(line)
+                if (!match || (match[2] ?? '').trim().toLowerCase() !== 'run') return line
+                return `${match[1]}${match[2]}${match[3]}${next.run_id}`
+              }).join('\n')
               if (rewritten !== briefText) writeAtomic(staging, panelBrief, rewritten)
             }
             writeRunMd(staging, next, readQuestion(rawSource))
