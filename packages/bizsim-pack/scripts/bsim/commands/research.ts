@@ -18,6 +18,7 @@ import {
   writeSources,
 } from '../../../src/lib/research.ts'
 import { nowIso, readState, withLock } from '../../../src/lib/state.ts'
+import { errorCodeOf } from '../../../src/lib/value.ts'
 
 const plan = {
   usage: 'bsim research plan <runDir> --file <plan.json>',
@@ -29,9 +30,25 @@ const plan = {
     validateFlags(flags, plan.flags)
     const runDir = requireDir(positional[1])
     const file = path.resolve(requireText(flags, 'file'))
-    // bizsim-lint-allow no-raw-case-fs: reads external --file <plan.json> supplied on CLI
-    const data: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    if (!validatePlan(data)) throw new Error('invalid research plan')
+    let raw: string
+    try {
+      // bizsim-lint-allow no-raw-case-fs: reads external --file <plan.json> supplied on CLI
+      raw = fs.readFileSync(file, 'utf8')
+    } catch (error) {
+      // Name the input and the class, never a kernel errno on the caller's path
+      // (BUG-778).
+      const code = errorCodeOf(error) ?? ''
+      if (code === 'ENOENT') throw new Error(`research plan file not found: ${file}`)
+      if (code === 'EISDIR') throw new Error(`research plan file is not a regular file: ${file}`)
+      throw new Error(`research plan file cannot be read: ${file}`)
+    }
+    let data: unknown
+    try {
+      data = JSON.parse(raw)
+    } catch {
+      throw new Error(`research plan file is not valid JSON: ${file}`)
+    }
+    if (!validatePlan(data)) throw new Error(`invalid research plan: ${file}`)
     withLock(runDir, () => {
       assertAgentPack(runDir)
       writePlan(runDir, data)

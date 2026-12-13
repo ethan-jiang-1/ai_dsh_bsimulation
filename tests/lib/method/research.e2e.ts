@@ -156,7 +156,8 @@ test('research readers default to empty results and sources instead of throwing'
 test('the research CLI names unknown subcommands and invalid plan/record inputs', async () => {
   const runDir = initViaCli('quick_review', { seed: true })
   assert.equal((await runCliInProcess(['research', 'bogus', runDir])).status, 2)
-  assert.match((await runCliInProcess(['research', 'plan', runDir, '--file', path.join(path.dirname(runDir), 'missing.json')])).stderr, /ENOENT|no such file/)
+  // Since BUG-778 the CLI names the input and the class instead of the errno.
+  assert.match((await runCliInProcess(['research', 'plan', runDir, '--file', path.join(path.dirname(runDir), 'missing.json')])).stderr, /research plan file not found: .*missing\.json/)
 
   const bad = path.join(path.dirname(runDir), 'bad-plan.json')
   fs.writeFileSync(bad, '{', 'utf8')

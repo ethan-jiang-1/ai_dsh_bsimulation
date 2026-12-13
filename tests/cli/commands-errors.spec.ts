@@ -6,6 +6,7 @@ import path from 'node:path'
 import { at } from '../helpers/paths.ts'
 import { advance, init, publish, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
 import { block, decide, feedback, session, trace } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
+import { research } from '../../packages/bizsim-pack/scripts/bsim/commands/research.ts'
 import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.ts'
 import { setup } from '../../packages/bizsim-pack/scripts/bsim/commands/setup.ts'
 import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/compat.ts'
@@ -314,6 +315,24 @@ test('a run path that is a file is refused as not-a-run, not as an internal lock
     (error: Error) => {
       assert.match(error.message, /not a run directory/)
       assert.doesNotMatch(error.message, /ENOTDIR|\.bsim\.lock/)
+      return true
+    },
+  )
+})
+
+// BUG-778 regression (research plan input)
+test('research plan names its file and class instead of the JSON parser text', () => {
+  // `bsim research plan <case> --file <bad.json>` surfaced the bare parser text
+  // `Unexpected end of JSON input` with no file named (BUG-778).
+  const runDir = freshRun()
+  const bad = path.join(tempDir(), 'bad-plan.json')
+  fs.writeFileSync(bad, '{"plan_id":', 'utf8')
+  assert.throws(
+    () => research.run({ positional: ['research', 'plan', runDir], flags: { file: bad } }),
+    (error: Error) => {
+      assert.match(error.message, /research plan file is not valid JSON/)
+      assert.match(error.message, /bad-plan\.json/)
+      assert.doesNotMatch(error.message, /Unexpected end of JSON input/)
       return true
     },
   )
