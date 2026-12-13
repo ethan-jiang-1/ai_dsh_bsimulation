@@ -29,7 +29,7 @@ H2 `candidate_disposition adopt` is the publication gate, and it reads the brief
 ## Impact
 
 - Owner files: `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/brief-core.ts`
-- Compatibility: a legacy run without the brief contract still adopts; a corrupt/escaped brief keeps its existing refusal; valid conditional_go cases with satisfied guards or an explicit `--override-guards --note` still adopt.
+- Compatibility: a legacy run without the brief contract still adopts; a corrupt/escaped brief keeps its existing refusal; a conditional_go case whose critical guards are all satisfied still adopts (there is no override flag).
 - Acceptance: `tests/cli/commands.spec.ts` (the named regression), `tests/lib/gates/artifact-gates.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`, `pnpm backlog:prove-red BUG-740`.
 
 ## Decomposition

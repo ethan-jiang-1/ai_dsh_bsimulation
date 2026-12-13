@@ -37,6 +37,8 @@ family: none
 ## 修复编组
 
 - 编组: solo
+- 共同契约: none: 单一门禁规则
+- 同组: none
 
 ## 修好判据
 

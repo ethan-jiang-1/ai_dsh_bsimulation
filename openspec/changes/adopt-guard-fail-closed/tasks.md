@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add the failing regression in `tests/cli/commands.spec.ts`: a reviewed `decision_review` case with a recorded `review_route finalize`, then (a) control unsatisfied guard, (b) `conditions: [null]`, (c) deleted `DECISION.json`.
 - [x] 1.2 Fail closed on an absent brief for current-schema cases at `simulated`+ in `src/lib/ledger.ts`, and name a non-object conditions element in `src/lib/brief-core.ts`.
-- [x] 1.3 Update the two fixtures that adopted without a brief (`tests/lib/gates/artifact-gates.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`) so they exercise the guard with a real brief; record the decisions in `design.md`.
+- [x] 1.3 Update the fixtures that adopted without a brief (`tests/lib/gates/artifact-gates.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`) so they exercise the guard with a real brief; record the decisions in `design.md`.
 
 ## 2. Sighting
 

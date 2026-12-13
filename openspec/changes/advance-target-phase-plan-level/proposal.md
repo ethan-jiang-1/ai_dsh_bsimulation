@@ -14,7 +14,7 @@ A candidate `PLAN.md` may declare `plan_level: sketch` — a pre-comparison conv
 
 - `checkPlan` accepts an optional evaluation context and judges the sketch boundary against the phase the transition enters (`GateEvalOptions.targetPhase`), falling back to the committed phase for a standalone `bsim check`.
 - `runGates` / `evaluateGate` thread the optional context; `bsim advance` passes `{ targetPhase: target }`; `bsim check` passes nothing, so its behavior is unchanged.
-- 明确不做: no `plan` gate on the `closed` row of `PHASE_GATES` (the compass `- Gate:` line is compared against that row, so adding it would fail existing closed cases whose `CURRENT.md` was written before the change); no change to `candidate-plan` table requirements; no edit to `vendor/dsh`.
+- 明确不做: no `plan` gate on the `closed` row of `PHASE_GATES` (a closed case's compass line is not compared, so the cost is a derived-compass migration for `validated` cases plus a second statement of what closing requires; `--gate all` already detects a post-validation sketch); no change to `candidate-plan` table requirements; no edit to `vendor/dsh`.
 
 ## Capabilities
 

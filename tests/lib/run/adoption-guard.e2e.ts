@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { bsim, initViaCli, writeCandidate } from '../../helpers/run.ts'
 import { makeLegacy } from '../../helpers/legacy.ts'
-import { ensureBrief, sampleBrief } from '../../helpers/brief.ts'
+import { ensureBrief } from '../../helpers/brief.ts'
 import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 
 interface GuardCondition {
@@ -128,11 +128,10 @@ test('corrupt or null DECISION.json fails closed on adoption', () => {
 
   // A legacy bundle (no run_schema_version) keeps the historical adoption path.
   const runDirLegacy = validatedSingleMemberRun()
+  // A legacy bundle has no brief contract at all: drop the file, then strip the
+  // schema fields that make it current.
   fs.rmSync(path.join(runDirLegacy, 'assessment/DECISION.json'), { force: true })
   makeLegacy(runDirLegacy)
-  const legacyBriefCheck = sampleBrief(runDirLegacy)
-  assert.ok(legacyBriefCheck)
-  fs.rmSync(path.join(runDirLegacy, 'assessment/DECISION.json'), { force: true })
   assert.equal(
     bsim(['decide', runDirLegacy, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human']).status,
     0,

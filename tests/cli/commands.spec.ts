@@ -411,6 +411,16 @@ test('bsim rerun preserves H0 frame confirmation for --gate frame/--gate all and
   const liveLedger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
   assert.match(liveLedger, /\| frame_run \| intake \| confirm \|/, 'the confirmed H0 frame row is carried forward')
   assert.ok(historyIds().includes(beforeMax), 'the archived iteration keeps its ledger as history')
+  // `--gate all` may fail other gates at basis, but never for a missing frame.
+  const allErrors = ((): string => {
+    try {
+      check.run({ positional: ['check', runDir], flags: { gate: 'all' } })
+      return ''
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+  })()
+  assert.doesNotMatch(allErrors, /frame/, `--gate all must not report a frame failure after a rerun: ${allErrors}`)
 
   decide.run({
     positional: ['decide', runDir],
@@ -420,6 +430,22 @@ test('bsim rerun preserves H0 frame confirmation for --gate frame/--gate all and
   assert.ok(
     afterMax > Math.max(beforeMax, ...historyIds()),
     `a new decision must issue an id greater than every prior one (got DEC-${afterMax} after DEC-${beforeMax})`,
+  )
+
+  // A malformed archived ledger still protects its ids from reuse.
+  const brokenRun = reviewedDecisionCase()
+  rerun.run({ positional: ['rerun', brokenRun], flags: { reason: 'grammar probe' } })
+  const archived = path.join(brokenRun, 'history/iter-0/decisions/DECISIONS.md')
+  fs.appendFileSync(archived, '| DEC-900 | basis_authorize | basis | approve | none | operator | confirmed | dup |\n| DEC-900 | dup |')
+  decide.run({
+    positional: ['decide', brokenRun],
+    flags: { type: 'basis_authorize', option: 'approve', digest: basisDigest(brokenRun), owner: 'operator' },
+  })
+  const brokenIds = [...fs.readFileSync(path.join(brokenRun, 'decisions/DECISIONS.md'), 'utf8').matchAll(/\bDEC-(\d+)\b/g)]
+    .map(match => Number(match[1] ?? 0))
+  assert.ok(
+    Math.max(...brokenIds) > 900,
+    `an unparseable archived ledger still protects its highest id (issued DEC-${Math.max(...brokenIds)})`,
   )
 })
 
@@ -449,6 +475,7 @@ test('bsim decide adopt fails closed on missing DECISION.json at v12 and rejects
 
   // A non-object condition is malformed input, not a TypeError.
   writeBrief([null])
+  const ledgerBefore = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
   assert.throws(
     adopt,
     (error: unknown) => {
@@ -458,7 +485,18 @@ test('bsim decide adopt fails closed on missing DECISION.json at v12 and rejects
     'a null condition must be named, never a raw TypeError',
   )
 
+  // A present non-array container is malformed, not an empty guard list.
+  const brief = JSON.parse(fs.readFileSync(briefFile, 'utf8')) as {
+    call?: Record<string, unknown>
+    instrument?: { validation?: Record<string, unknown> }
+  }
+  brief.call = { ...(brief.call ?? {}), recommendation: 'conditional_go' }
+  brief.instrument = { validation: { conditions: { id: 'C-1', severity: 'critical', status: 'pending' } } }
+  fs.writeFileSync(briefFile, `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
+  assert.throws(adopt, /conditions must be an array/, 'a non-array guard container must fail closed')
+
   // A current-schema case at reviewed must carry its brief: absence is not a legacy pass.
+  assert.equal(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), ledgerBefore, 'a refused adopt records nothing')
   fs.rmSync(briefFile)
   assert.throws(adopt, /assessment\/DECISION\.json/, 'a missing current-schema brief must fail closed')
 })

@@ -40,7 +40,7 @@
 ## Risks / Trade-offs
 
 - The carried row means `DEC-001` (or whichever id the frame had) appears in both the archived and the live ledger. That is one fact carried forward, not two authorities: ids stay unique and the live ledger is authoritative.
-- An archived ledger that fails to parse is skipped for ids; if it also holds the only `frame_run` row, the carry yields nothing and the frame gate stays red (the case is already broken, and the id space is still safe).
+- An archived ledger that fails to parse still protects its ids through a raw `DEC-<n>` scan; its rows cannot be carried, so a case whose *only* `frame_run` row is unparseable keeps a red frame gate. A case rerun before this fix keeps a safe id space (the history scan reads its archived ledger) but its H0 row is **not** recovered by a later rerun; the proposal names that as out of scope.
 - `history/iter-*` is scanned on every decision; it is one directory listing of small files per decision, not a hot path.
 
 ## Migration Plan

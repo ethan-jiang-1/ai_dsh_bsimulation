@@ -42,6 +42,8 @@ family: none
 ## 修复编组
 
 - 编组: solo
+- 共同契约: none: 一条门禁在其事务内按目标阶段评估
+- 同组: none
 
 ## 修好判据
 
@@ -72,6 +74,6 @@ index 9762f154..8ee76267 100644
 
 ## 修复关联
 
-- 代码: `packages/bizsim-pack/src/lib/gates/plan.ts`, `packages/bizsim-pack/src/lib/gates/phase-gates.ts`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`
-- 测试: `tests/cli/commands.spec.ts`, `tests/lib/gates/gates.spec.ts`
+- 代码: `packages/bizsim-pack/src/lib/gates/plan.ts`, `packages/bizsim-pack/src/lib/check.ts`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`
+- 测试: `tests/cli/commands.spec.ts`
 - 契约: `openspec/specs/artifacts/candidate-plan/spec.md`, `openspec/specs/run/gates/spec.md`

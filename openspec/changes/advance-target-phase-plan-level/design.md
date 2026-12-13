@@ -19,7 +19,7 @@
   - One evaluation context (`GateEvalOptions.targetPhase`) threaded from the transition into the gate that needs it; no global state, no second phase read.
   - `bsim check` and `bsim advance` share one plan-gate implementation.
 - Non-Goals:
-  - Adding `plan` to the `closed` row: `structure` compares `CURRENT.md`'s `- Gate:` line against `phaseGates(phase)`, so a new closed-row gate would fail every closed case whose `CURRENT.md` predates the change. `bsim check --gate all` already evaluates the plan gate at `closed`.
+  - Adding `plan` to the `closed` row: `expectedGateLine` returns null for `closed`, so a closed case's compass line is not compared and the gate itself would be harmless there; the real cost is a derived-compass migration for `validated` cases (their compass advertises the `closed` transition) plus a second place that says what closing requires. `bsim check --gate all` already evaluates the plan gate at `closed`, which detects a post-validation sketch edit.
   - Re-ordering or re-scoping the gate table.
 
 ## Decisions

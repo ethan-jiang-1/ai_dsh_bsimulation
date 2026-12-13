@@ -12,7 +12,8 @@ import {
   retryExhausted,
 } from './decisions.ts'
 import { parseDocument, splitRow, tableRows } from './document.ts'
-import { adoptionGuardsOpen } from './brief-core.ts'
+import { BRIEF_SCHEMA_VERSION, adoptionGuardsOpen } from './brief-core.ts'
+import { stateSchemaVersion } from './compat.ts'
 import { planDigest } from './digest.ts'
 import { headerValue } from './md.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
@@ -128,16 +129,23 @@ function highestArchivedDecisionId(runDir: string): number {
     if (!name.startsWith('iter-')) continue
     const ledger = path.join(history, name, 'decisions/DECISIONS.md')
     if (!files.exists(ledger)) continue
+    const text = files.read(ledger)
     let rows
     try {
-      rows = parseDecisionRows(files.read(ledger), `history/${name}/decisions/DECISIONS.md`)
+      rows = parseDecisionRows(text, `history/${name}/decisions/DECISIONS.md`)
+      for (const row of rows) {
+        const match = /^DEC-(\d+)$/.exec(row.id)
+        if (match?.[1]) highest = Math.max(highest, Number(match[1]))
+      }
+      continue
     } catch (error) {
       if (!(error instanceof Error && error.name === 'GrammarError')) throw error
-      continue
     }
-    for (const row of rows) {
-      const match = /^DEC-(\d+)$/.exec(row.id)
-      if (match?.[1]) highest = Math.max(highest, Number(match[1]))
+    // A malformed archived ledger still names ids: scan its text so a reuse is
+    // impossible even when the rows cannot be parsed (the protocol forbids a
+    // reused id "even after deletion"). The carry stays skipped.
+    for (const match of text.matchAll(/\bDEC-(\d+)\b/g)) {
+      if (match[1]) highest = Math.max(highest, Number(match[1]))
     }
   }
   return highest
@@ -321,8 +329,8 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
           }
           // A current-schema case at simulated and later phase owns a brief: its
           // absence is missing evidence, not a legacy run to adopt blind (BUG-740).
-          const schemaVersion = typeof state.run_schema_version === 'number' ? state.run_schema_version : 0
-          const requiresBrief = schemaVersion >= 9
+          const schemaVersion = stateSchemaVersion(state)
+          const requiresBrief = schemaVersion >= BRIEF_SCHEMA_VERSION
             && (PHASES as readonly string[]).indexOf(state.phase) >= (PHASES as readonly string[]).indexOf('simulated')
           if (requiresBrief) {
             throw new Error(

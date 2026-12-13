@@ -19,7 +19,7 @@
   - One rule for "the brief is evidence": absent at a current-schema case past `simulated` is a refusal with the phase and schema in the message.
   - One reader for the conditions array that cannot dereference a non-object.
 - Non-Goals:
-  - Changing the guard policy (satisfied/`--override-guards`), the brief schema, or the legacy adoption path.
+  - Adding an override flag, changing the brief schema, or changing the legacy adoption path.
   - Making `adoptionGuardsOpen` a validator for every brief reader; `validateBrief` still owns brief shape.
 
 ## Decisions

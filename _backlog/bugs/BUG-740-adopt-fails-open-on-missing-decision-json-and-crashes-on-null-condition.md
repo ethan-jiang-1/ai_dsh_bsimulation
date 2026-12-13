@@ -22,7 +22,7 @@ family: none
 1. `packages/bizsim-pack/src/lib/ledger.ts` 中的 `appendDecision` 在检查 H2 `adopt` 护栏时调用 `readJsonObject(runDir, 'assessment/DECISION.json')`，一旦遇到 `status === 'absent'` 即直接忽略护栏检验放行 `adopt`，未区分当前 schema（v9–v12）下 `simulated` 及之后阶段 `assessment/DECISION.json` 的强制存在性；
 2. `packages/bizsim-pack/src/lib/brief-core.ts` 中的 `adoptionGuardsOpen` 直接读取 `conditions.filter(condition => condition.severity === 'critical' ...)`，缺少 `isRecord(condition)` 类型守卫，在数组元素为 `null` 或非对象时直接解引用抛出 `TypeError`。
 
-- 边界（boundary）：无 `DECISION.json` 契约的早期 legacy 案件仍须允许按旧口径完成 `adopt`；携带合法已满足 `critical` 条件或显式 `--override-guards --note <非空理由>` 的 `adopt` 仍须成功。
+- 边界（boundary）：无 `DECISION.json` 契约的早期 legacy 案件仍须允许按旧口径完成 `adopt`；携带合法已满足 `critical` 条件的 `adopt` 仍须成功（`bsim decide` 没有 override 旗标）。
 - 证伪观察：在 v9+ 案件 `simulated` 及以上阶段缺失 `assessment/DECISION.json` 或 `conditions` 含非对象元素时，`bsim decide ... --option adopt` 应具名报错退出而非放行或抛出裸 `TypeError`。
 - 已查 `openspec/rejected/run.md`：契约明确要求 current schema 的 `adopt` 对 `DECISION.json` 缺失与畸形条件 fail-closed。
 
@@ -40,6 +40,8 @@ family: none
 ## 修复编组
 
 - 编组: solo
+- 共同契约: none: H2 adopt 把简报当作证据读取
+- 同组: none
 
 ## 修好判据
 
@@ -113,5 +115,5 @@ index 13de1dfb..0012b8a4 100644
 
 - 代码: `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/brief-core.ts`
 - 夹具: `tests/lib/gates/artifact-gates.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`（原先无简报就 adopt 的夹具补成真实简报）
-- 测试: `tests/lib/case/adopt.spec.ts`
+- 测试: `tests/cli/commands.spec.ts`
 - 契约: `openspec/specs/run/gates/spec.md`, `openspec/specs/run/lifecycle/spec.md`

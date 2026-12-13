@@ -92,6 +92,11 @@ export function adoptionGuardsOpen(brief: DecisionBrief | null | undefined): Dec
   // The brief comes from parsed JSON, so the declared type is a claim: read the
   // array as unknown and prove each element before touching it (BUG-740).
   const raw: unknown = brief.instrument?.validation?.conditions
+  if (raw !== undefined && raw !== null && !Array.isArray(raw)) {
+    // A present container that is not a list is a malformed brief, not "no
+    // guards": shrinking the guard set silently is the defect (BUG-740).
+    throw new Error(`instrument.validation.conditions must be an array; found ${typeof raw}`)
+  }
   const conditions: readonly unknown[] = Array.isArray(raw) ? raw : []
   // A guard list is structured evidence: an element that is not an object is a
   // malformed brief, not an absent guard, so it fails closed with a name

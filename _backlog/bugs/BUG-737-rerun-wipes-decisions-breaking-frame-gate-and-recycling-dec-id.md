@@ -42,6 +42,8 @@ family: none
 ## 修复编组
 
 - 编组: solo
+- 共同契约: none: 一次重跑轮转迭代产物，但 H0 provenance 与 id 空间属整个案件
+- 同组: none
 
 ## 修好判据
 
@@ -88,6 +90,6 @@ index 13de1dfb..881f6bdf 100644
 
 ## 修复关联
 
-- 代码: `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/gates/frame.ts`, `packages/bizsim-pack/src/lib/write.ts`
-- 测试: `tests/cli/commands.spec.ts`, `tests/lib/run/phase-graph.spec.ts`
+- 代码: `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/decisions.ts`
+- 测试: `tests/cli/commands.spec.ts`
 - 契约: `openspec/specs/run/protocol/spec.md`, `openspec/specs/run/lifecycle/spec.md`
