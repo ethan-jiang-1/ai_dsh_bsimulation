@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P1
 fix: derived-surfaces-refresh
@@ -46,12 +46,41 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project client -t "transitions from no-run" tests/contracts/cockpit-studio.spec.ts` -> FAIL `the first active case must refetch process`（首次绑定后被空指纹吞掉）
+- 后绿: 同一命令 -> 1 passed（首个案件触发一次 detail 拉取；指纹不变时不重复拉取）
+- 变异: `pnpm backlog:prove-red BUG-743-use-studio-and-use-process-stuck-on-no-run-after-case-bind`（反向补丁见下：恢复 `if (!lastFp) return`）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/client/contract/store.ts b/packages/bizsim-pack/src/client/contract/store.ts
+index daa664f5..b73317a8 100644
+--- a/packages/bizsim-pack/src/client/contract/store.ts
++++ b/packages/bizsim-pack/src/client/contract/store.ts
+@@ -372,9 +372,7 @@ export function useProcess(cwd?: string | null): ProcessViewState {
+       if (changedKey !== cwd) return
+       const nextFp = projectionFingerprint(cwd)
+       if (!nextFp) return
+-      // An empty fingerprint means the session had no run yet. The first active
+-      // case *is* a transition: fetch, or the detail stays on its mount-time
+-      // `no-run` response until an unrelated phase change (BUG-743).
++      if (!lastFp) { lastFp = nextFp; return }
+       if (nextFp !== lastFp) {
+         lastFp = nextFp
+         fetchProcess()
+diff --git a/packages/bizsim-pack/src/client/contract/studio-store.ts b/packages/bizsim-pack/src/client/contract/studio-store.ts
+index 6112733d..ecabb1bf 100644
+--- a/packages/bizsim-pack/src/client/contract/studio-store.ts
++++ b/packages/bizsim-pack/src/client/contract/studio-store.ts
+@@ -75,9 +75,7 @@ export function useStudio(key?: string | null): StudioViewState {
+       if (changedKey !== key) return
+       const nextFp = projectionFingerprint(key)
+       if (!nextFp) return
+-      // An empty fingerprint means the session had no run yet. The first active
+-      // case *is* a transition: fetch, or the detail stays on its mount-time
+-      // `no-run` response until an unrelated phase change (BUG-743).
++      if (!lastFp) { lastFp = nextFp; return }
+       if (nextFp !== lastFp) {
+         lastFp = nextFp
+         fetchStudio()
 ```
 
 ## 修复关联

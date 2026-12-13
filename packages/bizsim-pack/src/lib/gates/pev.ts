@@ -358,10 +358,13 @@ function checkLeadValidateTampering(cache: LeadPevEvidenceCache, rel: string, er
   const laneLower = rel.replaceAll('\\', '/').toLowerCase()
   let matchedTool: string | null = null
   for (const call of cache.mutatingCalls) {
-    if (call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool
+    // A shell call is attributed by its resolved write targets only: its payload
+    // can name the file as a *source* (`cp VALIDATE.md /tmp/out`), which is a
+    // read the BUG-586 matrix requires to pass (BUG-741).
+    if (!SHELL_TOOLS.has(call.tool.toLowerCase()) && call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool
     // A resolved target names the file even when the payload split the path.
     for (const target of call.targets ?? []) {
-      const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
+      const normalized = path.posix.normalize(target.replaceAll('\\', '/')).toLowerCase()
       if (normalized.endsWith('/validate.md') && normalized.includes(laneLower)) matchedTool = call.tool
     }
   }

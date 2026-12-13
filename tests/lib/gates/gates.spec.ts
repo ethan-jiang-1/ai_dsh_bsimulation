@@ -472,7 +472,12 @@ test('checkPanel rejects unanimous strong_oppose and oppose+strong_oppose panels
 test('checkPev fails when Lead session mutates VALIDATE.md via bash workdir or cd into lane', () => {
   const cases: Array<[string, Record<string, unknown>]> = [
     ['workdir', { command: 'printf "forged" > VALIDATE.md', workdir: 'pev/a/iter-1' }],
+    ['workdir-dot', { command: 'printf "forged" > VALIDATE.md', workdir: 'pev/./a/iter-1' }],
     ['cd', { command: 'cd pev/a/iter-1 && printf "forged" > VALIDATE.md' }],
+    ['cd-dot', { command: 'cd pev/./a/iter-1 && printf "forged" > VALIDATE.md' }],
+    ['nested-shell', { command: 'bash -c \'printf "forged" > VALIDATE.md\'', workdir: 'pev/a/iter-1' }],
+    ['node-inline', { command: 'node -e "require(\'fs\').writeFileSync(\'VALIDATE.md\',\'forged\')"', workdir: 'pev/a/iter-1' }],
+    ['python-inline', { command: 'python3 -c "open(\'VALIDATE.md\',\'w\').write(\'forged\')"', workdir: 'pev/a/iter-1' }],
     ['control', { command: 'printf "forged" > pev/a/iter-1/VALIDATE.md' }],
   ]
   for (const [tag, input] of cases) {
@@ -484,6 +489,9 @@ test('checkPev fails when Lead session mutates VALIDATE.md via bash workdir or c
   for (const [tag, input] of [
     ['read-workdir', { command: 'cat VALIDATE.md', workdir: 'pev/a/iter-1' }],
     ['read-cd', { command: 'cd pev/a/iter-1 && sed -n 1,5p VALIDATE.md' }],
+    ['read-copy-out', { command: 'cp pev/a/iter-1/VALIDATE.md /tmp/out.md' }],
+    ['read-tee-in', { command: 'tee /tmp/out.md < pev/a/iter-1/VALIDATE.md' }],
+    ['read-nested-cat', { command: 'bash -c \'cat VALIDATE.md\'', workdir: 'pev/a/iter-1' }],
   ] as Array<[string, Record<string, unknown>]>) {
     const result = runPevWithCommand(input, `bug741-${tag}`)
     assert.equal(result.ok, true, `a read-only command must pass the pev gate (${tag}): ${result.errors.join('; ')}`)

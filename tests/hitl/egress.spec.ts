@@ -693,6 +693,8 @@ test('the shell fence reads a quoted, redirected, wrapped, or nested statement w
     'python3 ./work/evil.py research/plan.json',
     'ls human/ANSWERS.json | xargs rm',
     './bin/bsim research approve . --plan RP-1',
+    // An inline interpreter script is arbitrary code: it is never granted read.
+    'python3 -c "print(open(\'research/plan.json\').read())"',
   ]
   for (const command of writes) {
     assert.notEqual(
@@ -723,7 +725,6 @@ test('the shell fence reads a quoted, redirected, wrapped, or nested statement w
     'du -sh research/',
     'md5sum decisions/DECISIONS.md',
     'test -f human/ANSWERS.json',
-    'python3 -c "print(open(\'research/plan.json\').read())"',
   ]
   for (const command of reads) {
     assert.equal(answersWriteDecision(runDir, 'bash', { command }), null, `a read of a protected path stays legal: ${command}`)

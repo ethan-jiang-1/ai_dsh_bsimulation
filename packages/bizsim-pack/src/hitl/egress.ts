@@ -238,7 +238,7 @@ const REDIRECT_TOKEN = /^(\d*)(>>?|<)(.*)$/
 const READ_ONLY_COMMANDS = new Set([
   'cat', 'head', 'tail', 'less', 'more', 'grep', 'egrep', 'fgrep', 'rg', 'wc', 'ls', 'stat', 'file',
   'diff', 'cmp', 'strings', 'od', 'xxd', 'jq', 'sha256sum', 'shasum', 'md5', 'md5sum', 'du', 'tree',
-  'test', '[', 'find',
+  'test', '[', 'find', 'dirname', 'basename', 'realpath', 'readlink',
 ])
 /** Read-only git subcommands; a `git checkout`/`restore`/`rm` is not one of them. */
 const READ_ONLY_GIT = new Set(['diff', 'log', 'status', 'show', 'grep', 'ls-files', 'cat-file', 'blame', 'rev-parse'])
@@ -284,6 +284,63 @@ function wrappedShellScript(words: readonly string[]): string | null {
     if (/^-[a-z]*c$/i.test(words[index] ?? '') || /^-command$/i.test(words[index] ?? '')) {
       return words[index + 1] ?? null
     }
+  }
+  return null
+}
+
+/** The `-t`/`--target-directory` value of a copy-like command, in any spelling. */
+function targetDirectoryOf(args: readonly string[]): string {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? ''
+    if (arg === '--target-directory' || arg === '--target-directory=') return args[index + 1] ?? ''
+    if (arg.startsWith('--target-directory=')) return arg.slice('--target-directory='.length)
+    if (/^-[a-zA-Z]*t$/.test(arg)) return args[index + 1] ?? ''
+    if (/^-[a-zA-Z]*t./.test(arg) && !arg.startsWith('--')) return arg.slice(arg.indexOf('t') + 1)
+  }
+  return ''
+}
+
+/** True when a path names a protected file, or sits in a protected directory. */
+function destinationNamesProtected(target: string): boolean {
+  const normalized = target.replaceAll('\\', '/').toLowerCase().replace(/^\.\//, '')
+  // `cp -a /tmp/evil/. bin/` writes *into* the protected directory.
+  const dirTarget = normalized.replace(/\/+$/, '').replace(/\/\.$/, '')
+  for (const dir of PROTECTED_DIRS) {
+    if (dirTarget === dir || dirTarget.endsWith(`/${dir}`)) return true
+  }
+  for (const entry of PROTECTED_WRITE_FILES) {
+    const rel = entry.rel.toLowerCase()
+    if (normalized === rel) return true
+    if (normalized.endsWith(`/${path.basename(rel)}`) && PROTECTED_DIRS.includes(path.dirname(rel))) {
+      const parent = normalized.slice(0, -path.basename(rel).length - 1)
+      if (PROTECTED_DIRS.some(dir => parent === dir || parent.endsWith(`/${dir}`))) return true
+    }
+  }
+  return false
+}
+
+/** The output target a read-only head writes, or null when it writes none. */
+function outputTargetOf(head: string, args: readonly string[], words: readonly string[]): string | null {
+  const text = words.join(' ')
+  if (head === 'sed') {
+    // The `w`/`W` command writes a file from the script, whether it stands alone
+    // (`sed -n '1w out'`), follows a substitution (`s///w out`), or is scripted.
+    const script = args.join(' ')
+    const match = /(?:^|[\s;\d])(?:w|W)\s+(\S+)/.exec(script) ?? /\/(?:w|W)\s+(\S+)/.exec(script) ?? /\/(?:w|W)\s+(\S+)/.exec(text)
+    return match?.[1] ?? null
+  }
+  if (head === 'tree') {
+    const index = args.indexOf('-o')
+    return index >= 0 ? (args[index + 1] ?? null) : null
+  }
+  if (head === 'git') {
+    const flag = args.find(arg => arg.startsWith('--output'))
+    if (!flag) return null
+    return flag.includes('=') ? flag.slice(flag.indexOf('=') + 1) : (args[args.indexOf(flag) + 1] ?? null)
+  }
+  if (head === 'xxd') {
+    const out = args[args.length - 1] ?? ''
+    return args.some(arg => arg.startsWith('-r')) && out !== '' ? out : null
   }
   return null
 }
@@ -372,8 +429,10 @@ function caseCliVerdict(args: readonly string[]): MutationVerdict {
 }
 
 /** `sed`/`perl`/`ruby`: an in-place flag writes the file operand; an inline script is judged by its primitives. */
-function editorVerdict(head: string, args: readonly string[], text: string): MutationVerdict {
+function editorVerdict(head: string, args: readonly string[], text: string, words: readonly string[]): MutationVerdict {
   if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) return 'write'
+  // A `sed` script can write a file without `-i`: `s///w out`, `1w out`.
+  if (outputTargetOf(head, args, words) !== null) return 'write'
   if (head !== 'sed' && args.some(arg => /^-[a-zA-Z]*[eE]$/.test(arg))) {
     if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
     return plainOperands(args).some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
@@ -386,13 +445,13 @@ function copyVerdict(args: readonly string[]): MutationVerdict {
   const operands = plainOperands(args)
   const ofTarget = operands.find(arg => arg.startsWith('of='))?.slice(3) ?? ''
   if (ofTarget !== '' && mentionsProtectedPath(ofTarget)) return 'write'
-  const flagTarget = args.find(arg => arg.startsWith('-t')) ?? ''
-  const flagValue = flagTarget === '-t' ? (args[args.indexOf('-t') + 1] ?? '') : flagTarget.slice(2)
-  const longTarget = args.find(arg => arg.startsWith('--target-directory='))?.slice('--target-directory='.length) ?? ''
-  const explicitDir = flagValue !== '' ? flagValue : longTarget
+  const explicitDir = targetDirectoryOf(args)
   if (explicitDir !== '' && mentionsProtectedPath(explicitDir)) return 'write'
   const destination = [...operands].reverse().find(arg => !arg.startsWith('if=') && !arg.startsWith('-'))
-  if (destination !== undefined && mentionsProtectedPath(destination)) return 'write'
+  // `cp <protected> /tmp/plan.json` is a copy out (the name survives, the parent
+  // changes); only a destination inside a protected directory — or with no
+  // parent at all — writes the protected file.
+  if (destination !== undefined && destinationNamesProtected(destination)) return 'write'
   return 'read'
 }
 
@@ -402,7 +461,11 @@ function interpreterVerdict(args: readonly string[], text: string): MutationVerd
   const operands = plainOperands(args)
   const script = operands[0] ?? ''
   if (CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) return caseCliVerdict(operands.slice(1))
-  if (args.some(arg => /^-(?:m|c|e|E)$/.test(arg))) return 'read'
+  // An inline script is arbitrary code, so it cannot be granted `read` just
+  // because it holds no enumerated primitive; `-m <module>` stays a read
+  // (`python3 -m json.tool <plan>`), and a script file's operands are judged.
+  if (args.some(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))) return 'write'
+  if (args.some(arg => /^-(?:m)$/.test(arg))) return 'read'
   return operands.some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
 }
 
@@ -413,11 +476,18 @@ function classifyStatement(words: readonly string[]): MutationVerdict {
   if (CASE_CLI_BASENAMES.has(head)) return caseCliVerdict(args)
   if (head === 'git') {
     const sub = args.find(arg => !arg.startsWith('-')) ?? ''
-    return READ_ONLY_GIT.has(sub) ? 'read' : 'unknown'
+    if (!READ_ONLY_GIT.has(sub)) return 'unknown'
+    return outputTargetOf(head, args, words) === null ? 'read' : 'write'
   }
-  if (READ_ONLY_COMMANDS.has(head)) return head === 'find' ? findVerdict(args) : 'read'
+  if (READ_ONLY_COMMANDS.has(head)) {
+    if (head === 'find') return findVerdict(args)
+    // Several "read" commands can be pointed at an output file: `sed … w file`,
+    // `tree -o file`, `git … --output=file`, `xxd -r in out`. A statement that
+    // names a protected path is a write then, whatever the head is.
+    return outputTargetOf(head, args, words) === null ? 'read' : 'write'
+  }
   if (DESTRUCTIVE_HEADS.has(head)) return 'write'
-  if (head === 'sed' || head === 'perl' || head === 'ruby') return editorVerdict(head, args, text)
+  if (head === 'sed' || head === 'perl' || head === 'ruby') return editorVerdict(head, args, text, words)
   if (SOURCE_ONLY_HEADS.has(head)) return copyVerdict(args)
   if (head === 'tee') return plainOperands(args).some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
   if (INTERPRETER_HEADS.has(head)) return interpreterVerdict(args, text)
@@ -469,6 +539,12 @@ function shellCommandTouchesProtected(command: string, depth = 0): boolean {
 function shellMutationOf(command: string): { readonly code: string; readonly reason: string } | null {
   if (!shellCommandTouchesProtected(command)) return null
   const lower = command.toLowerCase()
+  if (/\bbsim(?:\.mjs)?\b[^;&|\n]*\bresearch\s+approve\b/.test(lower)) {
+    return {
+      code: BIZSIM_ERROR_CODES.HITL_SHELL_WRITE_DENIED,
+      reason: 'HITL write denied: research approval is a human decision; an agent may run bsim research plan, not approve',
+    }
+  }
   for (const entry of PROTECTED_WRITE_FILES) {
     if (new RegExp(entry.shellTarget, 'i').test(lower)) {
       return {

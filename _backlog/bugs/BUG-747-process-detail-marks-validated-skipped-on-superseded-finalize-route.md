@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P1
 fix: derived-surfaces-refresh
@@ -43,16 +43,32 @@ family: none
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-documents.spec.ts` :: `buildProcessDetail uses latest review_route option instead of historical finalize row when advancing to candidates`
+- 永久回归: `tests/contracts/cockpit-documents.spec.ts` :: `buildProcessDetail uses the latest review_route option instead of a historical finalize row when advancing to candidates`
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project client -t "latest review_route" tests/contracts/cockpit-documents.spec.ts` -> FAIL `expected 'pending', received 'skipped'`（历史 finalize 行把 validated 标为跳过）
+- 后绿: 同一命令 -> 1 passed（candidates 为 current、validated 为 pending；最新路由为 finalize 时仍 skipped）
+- 变异: `pnpm backlog:prove-red BUG-747-process-detail-marks-validated-skipped-on-superseded-finalize-route`（反向补丁见下：恢复 `hitl.some(... finalize ...)`）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/cockpit/process.ts b/packages/bizsim-pack/src/cockpit/process.ts
+index 2dd6cbed..c290b9d9 100644
+--- a/packages/bizsim-pack/src/cockpit/process.ts
++++ b/packages/bizsim-pack/src/cockpit/process.ts
+@@ -391,11 +391,7 @@ function phaseArtifacts(
+ 
+ function phaseStates(state: RunState, hitl: readonly HitlProcessRow[], exhausted = false) {
+   const current = (PHASES as readonly string[]).indexOf(state.phase)
+-  // The latest recorded route is the route: `bsim decide` lets the human switch
+-  // from finalize to candidates in the same phase, and a historical finalize row
+-  // must not keep marking the candidate lanes skipped (BUG-747).
+-  const route = [...hitl].reverse().find(row => row.type === 'review_route')
+-  const finalize = route?.option === 'finalize'
++  const finalize = hitl.some(row => row.type === 'review_route' && row.option === 'finalize')
+   const quick = state.run_type === 'quick_review'
+   return PHASES.map((id, index) => {
+     let value = index < current ? 'done' : (index === current ? 'current' : 'pending')
 ```
 
 ## 修复关联

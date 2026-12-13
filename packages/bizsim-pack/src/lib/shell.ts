@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 /**
  * One shell command, tokenized into statements.
  *
@@ -86,6 +88,10 @@ export function plainOperands(words: readonly string[]): string[] {
 const WRITER_HEADS = new Set([
   'cp', 'mv', 'ln', 'install', 'tee', 'rm', 'rmdir', 'unlink', 'truncate', 'chmod', 'chown',
   'dd', 'touch', 'mkdir', 'rsync', 'unzip', 'patch', 'ed',
+  // PowerShell cmdlets are writers too; `Set-Content <file> <text>` put the file
+  // first, so every operand is a candidate target.
+  'set-content', 'add-content', 'clear-content', 'out-file', 'tee-object', 'new-item',
+  'copy-item', 'move-item', 'remove-item', 'set-item', 'rename-item', 'new-item',
 ])
 const DESTINATION_ONLY_HEADS = new Set(['cp', 'ln', 'install'])
 const IN_PLACE_HEADS = new Set(['sed', 'perl', 'ruby'])
@@ -112,12 +118,12 @@ const WRITE_PRIMITIVE = new RegExp([
 export function shellWriteTargets(command: string, baseDir: string): string[] {
   const targets: string[] = []
   let cwd = baseDir.replaceAll('\\', '/').replace(/\/+$/, '')
-  const resolve = (target: string): string => (target.startsWith('/') ? target : `${cwd}/${target}`)
+  const resolve = (target: string): string => path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
   for (const statement of shellStatements(command.replaceAll('\\', '/'))) {
     const head = (statement[0] ?? '').toLowerCase().replace(/^.*\//, '')
     if (head === 'cd') {
       const next = plainOperands(statement.slice(1))[0]
-      if (next && !next.startsWith('-')) cwd = next.startsWith('/') ? next : `${cwd}/${next}`
+      if (next && !next.startsWith('-')) cwd = path.posix.normalize(next.startsWith('/') ? next : `${cwd}/${next}`)
       continue
     }
     // Every redirect target is a write; a `<` source is a read.
@@ -130,6 +136,14 @@ export function shellWriteTargets(command: string, baseDir: string): string[] {
       if (target !== '' && !target.startsWith('&')) targets.push(resolve(target))
     }
     const args = statement.slice(1)
+    // `bash -c '<script>'` runs another command; `node -e '<script>'` holds the
+    // paths as literals. Both must contribute their writes (BUG-741 class).
+    const script = shellScriptOf(head, args)
+    if (script !== null && script !== command) {
+      targets.push(...shellWriteTargets(script, cwd))
+    }
+    const inline = inlineScriptTargets(head, args, cwd)
+    if (inline.length > 0) targets.push(...inline)
     const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
     if (operands.length === 0) continue
     if (DESTINATION_ONLY_HEADS.has(head)) {
@@ -207,4 +221,50 @@ export function shellPipelines(command: string): string[] {
   }
   stages.push(current)
   return stages.filter(stage => stage.trim() !== '')
+}
+
+/** The script a shell wrapper runs (`sh -c '<script>'`), or null. */
+function shellScriptOf(head: string, args: readonly string[]): string | null {
+  const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell'])
+  if (!shells.has(head)) return null
+  for (let index = 0; index < args.length - 1; index += 1) {
+    if (/^-[a-z]*c$/i.test(args[index] ?? '') || /^-command$/i.test(args[index] ?? '')) return args[index + 1] ?? null
+  }
+  return null
+}
+
+const INLINE_INTERPRETERS = new Set(['node', 'nodejs', 'deno', 'python', 'python3', 'perl', 'ruby', 'php'])
+const INLINE_WRITE = new RegExp([
+  'writeFileSync|writeFile|appendFileSync|appendFile|unlinkSync|unlink',
+  '|renameSync|rename|rmSync|rm\\(|truncateSync|truncate',
+  '|copyFileSync|copyFile|createWriteStream|write_text|write_bytes|json\\.dump',
+  '|os\\.system|subprocess|child_process|execSync|spawnSync',
+  '|open\\s*\\([^)]*[\\u0027"][wax]',
+].join(''))
+
+/**
+ * Paths an inline script writes: its quoted literals, when the script holds a
+ * write primitive. A literal is a path only if it has no whitespace and is not
+ * a bare flag, which keeps the false-positive surface to strings that look like
+ * files.
+ *
+ * @param head - the interpreter head
+ * @param args - its arguments
+ * @param cwd - the directory the statement starts in
+ * @returns resolved candidate paths
+ */
+function inlineScriptTargets(head: string, args: readonly string[], cwd: string): string[] {
+  if (!INLINE_INTERPRETERS.has(head)) return []
+  const flagIndex = args.findIndex(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))
+  if (flagIndex < 0) return []
+  const script = args[flagIndex + 1] ?? ''
+  if (!INLINE_WRITE.test(script)) return []
+  const targets: string[] = []
+  for (const match of script.matchAll(/['"]([^'"]+)['"]/g)) {
+    const literal = (match[1] ?? '').trim()
+    if (literal === '' || /\s/.test(literal) || literal.startsWith('-')) continue
+    if (!/[./]/.test(literal)) continue
+    targets.push(path.posix.normalize(literal.startsWith('/') ? literal : `${cwd}/${literal}`))
+  }
+  return targets
 }

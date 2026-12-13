@@ -1208,6 +1208,26 @@ test('checkFinal rejects FINAL when region brief_digest is missing or non-hex', 
   assert.match(missingDigest.errors.join('; '), /brief digest does not match/)
 })
 
+// BUG-744 regression (the direct-JSON gates share the same diagnostic)
+test('directory-swapped basis and sources artifacts fail their gates naming the artifact instead of an errno', () => {
+  const basisRun = freshRun()
+  writeBasis(basisRun)
+  const basisPath = path.join(basisRun, 'basis/basis.json')
+  const basisBody = fs.readFileSync(basisPath, 'utf8')
+  fs.rmSync(basisPath)
+  fs.mkdirSync(basisPath)
+  try {
+    const result = runGate(basisRun, 'basis')
+    assert.equal(result.ok, false)
+    const text = result.errors.join('; ')
+    assert.match(text, /basis\.json: is a directory, not a regular file/)
+    assert.doesNotMatch(text, /EISDIR|illegal operation/i, 'a kernel errno is not a diagnostic')
+  } finally {
+    fs.rmSync(basisPath, { recursive: true, force: true })
+    fs.writeFileSync(basisPath, basisBody)
+  }
+})
+
 // BUG-744 regression
 test('directory-swapped panel/RUBRIC.md fails panel gate and caseFiles.read reports relative artifact path without leaking host absolute path', () => {
   const runDir = freshRun()

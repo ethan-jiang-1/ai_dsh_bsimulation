@@ -347,7 +347,10 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
   // "present but not a regular file" is a preflight failure, not an absent
   // document to skip: silently committing the other two would hide it (BUG-745).
   if (final.isFile) targets.push(final.path)
-  else if (final.exists) return { ok: false, errors: ['deliverables/FINAL.md is not a regular file'] }
+  else if (final.exists) {
+    const problem = caseFiles(runDir).requireFile(final.path)
+    return { ok: false, errors: [problem ?? 'deliverables/FINAL.md is not a regular file'] }
+  }
   const decisionFile = briefPath(runDir)
   const problems = [...targets, decisionFile]
     .map(file => targetProblem(runDir, file))

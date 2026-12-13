@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P1
 fix: derived-surfaces-refresh
@@ -44,12 +44,30 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node -t "migrate-case updates panel" tests/cli/commands.spec.ts` -> FAIL `the migrated brief names the new run id`（副本沿用源 run_id）
+- 后绿: 同一命令 -> 1 passed（副本 `- Run: case-migrated`、`--gate panel` 通过、源案件仍是 `case-run`）
+- 变异: `pnpm backlog:prove-red BUG-746-migrate-case-leaves-stale-panel-brief-run-id`（反向补丁见下：不再改写副本简报）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/migrate.ts b/packages/bizsim-pack/scripts/bsim/commands/migrate.ts
+index 904754f9..394c69f3 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/migrate.ts
++++ b/packages/bizsim-pack/scripts/bsim/commands/migrate.ts
+@@ -93,14 +93,6 @@ export const migrateCase = {
+               if (pathExists(from)) copyKernelFile(from, path.join(staging, 'bin', name))
+             }
+             writeStateAtomic(staging, next)
+-            // The migrated copy owns its identity: a panel brief that still names
+-            // the source run id would fail `--gate panel` on the copy (BUG-746).
+-            const panelBrief = path.join(staging, 'panel/brief.md')
+-            if (caseFiles(staging).kind(panelBrief) === 'file') {
+-              const briefText = caseFiles(staging).read(panelBrief)
+-              const rewritten = briefText.replace(/^(\s*-\s*Run:\s*).*$/mu, `$1${next.run_id}`)
+-              if (rewritten !== briefText) writeAtomic(staging, panelBrief, rewritten)
+-            }
+             writeRunMd(staging, next, readQuestion(rawSource))
+             writeRunRecord(staging, next)
+             writeCurrent(staging, next)
 ```
 
 ## 修复关联

@@ -112,7 +112,14 @@ export function readTextResult(runDir: string, target: string): ReadTextResult {
     return { ok: true, status: 'ok', value: fs.readFileSync(resolved, 'utf8') }
   } catch (error) {
     const code = errorCodeOf(error)
-    const err = error instanceof Error ? error : new Error(errorMessageOf(error) || 'read failed')
+    // A directory or a permission failure is named as the artifact, never as a
+    // kernel errno: the gates that read JSON directly owe the same sentence the
+    // rest of the case reader uses (BUG-744).
+    const kind = code === 'EISDIR' ? 'a directory' : code === 'EACCES' || code === 'EPERM' ? 'unreadable' : null
+    const shown = path.relative(path.resolve(runDir), resolved).replaceAll('\\', '/') || target
+    const err = kind !== null
+      ? Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
+      : error instanceof Error ? error : new Error(errorMessageOf(error) || 'read failed')
     if (isMissingFsError(error)) {
       return { ok: false, status: 'absent', error: err, code }
     }
