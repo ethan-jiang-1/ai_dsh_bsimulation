@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-14
 severity: P1
-fix: none
+fix: lifecycle-transaction-integrity
 family: lifecycle-transaction
 ---
 
