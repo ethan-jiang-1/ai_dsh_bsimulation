@@ -17,6 +17,7 @@ import { readQuestion } from '../../../src/lib/navigation.ts'
 import { packIdentity } from '../../../src/lib/pack-id.ts'
 import { packRoot, templateDir } from '../../../src/lib/paths.ts'
 import { writeRunCli, writeRunMd, writeRunRecord } from '../../../src/lib/init.ts'
+import { scanFences } from '../../../src/lib/document.ts'
 import { caseFiles } from '../../../src/lib/read.ts'
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.ts'
 import { writeAtomic } from '../../../src/lib/write.ts'
@@ -99,14 +100,12 @@ export const migrateCase = {
             if (caseFiles(staging).kind(panelBrief) === 'file') {
               const briefText = caseFiles(staging).read(panelBrief)
               // The panel gate reads labels case-insensitively, so the rewrite must
-              // match the same grammar (and not a fenced example above it).
+              // match the same grammar, and a fenced example is prose, not a label.
               const lines = briefText.split('\n')
-              let fenced = false
-              const rewritten = lines.map((line) => {
-                if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
-                if (fenced) return line
-                return line.replace(/^(\s*-\s*run:\s*).*$/iu, `$1${next.run_id}`)
-              }).join('\n')
+              const { flags } = scanFences(lines)
+              const rewritten = lines.map((line, index) => (
+                flags[index] === true ? line : line.replace(/^(\s*-\s*run:\s*).*$/iu, `$1${next.run_id}`)
+              )).join('\n')
               if (rewritten !== briefText) writeAtomic(staging, panelBrief, rewritten)
             }
             writeRunMd(staging, next, readQuestion(rawSource))
