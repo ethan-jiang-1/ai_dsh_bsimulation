@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: view-session-durable-isolation
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer5
+review_note: reviewer5 VERDICT approve; pnpm backlog:prove-red BUG-735 RED then GREEN; three independent mutations each drove the named regression red
 ---
 
 # BUG-735: 只读 viewer 标记 hostViewSessions 仅存内存，宿主重启后 viewer 恢复为可写 Lead 并劫持未认领案件 session_id
