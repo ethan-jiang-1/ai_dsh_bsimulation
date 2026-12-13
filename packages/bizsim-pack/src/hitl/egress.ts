@@ -365,73 +365,68 @@ const INTERPRETER_HEADS = new Set(['node', 'nodejs', 'deno', 'python', 'python3'
  * Everything else is `unknown`, which the caller denies: the fence must not
  * depend on having enumerated every writer.
  */
+/** The case CLI's human-approval writer is closed to agents; other subcommands are governed. */
+function caseCliVerdict(args: readonly string[]): MutationVerdict {
+  const sub = args.filter(arg => !arg.startsWith('-'))
+  return sub[0] === 'research' && sub[1] === 'approve' ? 'write' : 'read'
+}
+
+/** `sed`/`perl`/`ruby`: an in-place flag writes the file operand; an inline script is judged by its primitives. */
+function editorVerdict(head: string, args: readonly string[], text: string): MutationVerdict {
+  if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) return 'write'
+  if (head !== 'sed' && args.some(arg => /^-[a-zA-Z]*[eE]$/.test(arg))) {
+    if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
+    return plainOperands(args).some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
+  }
+  return 'read'
+}
+
+/** `cp`/`dd`: a protected source is a read, a protected destination or target directory is a write. */
+function copyVerdict(args: readonly string[]): MutationVerdict {
+  const operands = plainOperands(args)
+  const ofTarget = operands.find(arg => arg.startsWith('of='))?.slice(3) ?? ''
+  if (ofTarget !== '' && mentionsProtectedPath(ofTarget)) return 'write'
+  const flagTarget = args.find(arg => arg.startsWith('-t')) ?? ''
+  const flagValue = flagTarget === '-t' ? (args[args.indexOf('-t') + 1] ?? '') : flagTarget.slice(2)
+  const longTarget = args.find(arg => arg.startsWith('--target-directory='))?.slice('--target-directory='.length) ?? ''
+  const explicitDir = flagValue !== '' ? flagValue : longTarget
+  if (explicitDir !== '' && mentionsProtectedPath(explicitDir)) return 'write'
+  const destination = [...operands].reverse().find(arg => !arg.startsWith('if=') && !arg.startsWith('-'))
+  if (destination !== undefined && mentionsProtectedPath(destination)) return 'write'
+  return 'read'
+}
+
+/** An interpreter: a write primitive writes; the case CLI stays the CLI; `-m`/`-c` operands are data. */
+function interpreterVerdict(args: readonly string[], text: string): MutationVerdict {
+  if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
+  const operands = plainOperands(args)
+  const script = operands[0] ?? ''
+  if (CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) return caseCliVerdict(operands.slice(1))
+  if (args.some(arg => /^-(?:m|c|e|E)$/.test(arg))) return 'read'
+  return operands.some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
+}
+
 function classifyStatement(words: readonly string[]): MutationVerdict {
   const { head, args } = statementHead(words)
   const text = words.join(' ')
   if (redirectWritesProtected(words)) return 'write'
-  // Agents may run the case CLI, but not its human-approval writer: `research
-  // approve` is the only way a confirmed `research_approve` row is created, and
-  // an agent that can run it can unlock web for itself (BUG-733, R-029).
-  if (CASE_CLI_BASENAMES.has(head)) {
-    const sub = args.filter(arg => !arg.startsWith('-'))
-    return sub[0] === 'research' && sub[1] === 'approve' ? 'write' : 'read'
-  }
+  if (CASE_CLI_BASENAMES.has(head)) return caseCliVerdict(args)
   if (head === 'git') {
     const sub = args.find(arg => !arg.startsWith('-')) ?? ''
     return READ_ONLY_GIT.has(sub) ? 'read' : 'unknown'
   }
-  if (READ_ONLY_COMMANDS.has(head)) {
-    if (head === 'find') return args.some(arg => /^-(?:delete|exec|execdir|ok|okdir|fprint|fls|delete)$/.test(arg)) ? 'unknown' : 'read'
-    if (head === 'test' || head === '[') return 'read'
-    return 'read'
-  }
+  if (READ_ONLY_COMMANDS.has(head)) return head === 'find' ? findVerdict(args) : 'read'
   if (DESTRUCTIVE_HEADS.has(head)) return 'write'
-  if (head === 'sed' || head === 'perl' || head === 'ruby') {
-    // `-i`/`--in-place[=suffix]` edits the file operand in place; an inline `-e`
-    // script is judged by its primitives and by whether its operands name a
-    // protected path.
-    if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) return 'write'
-    if (head !== 'sed' && args.some(arg => /^-[a-zA-Z]*[eE]$/.test(arg))) {
-      if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
-      return plainOperands(args).some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
-    }
-    return 'read'
-  }
-  if (SOURCE_ONLY_HEADS.has(head)) {
-    // `cp src dst`, `cp -t dir …`, `dd if=src of=dst`: a protected source is a
-    // read; a protected destination (or target directory) is a write.
-    const operands = plainOperands(args)
-    const ofTarget = operands.find(arg => arg.startsWith('of='))?.slice(3) ?? ''
-    if (ofTarget !== '' && mentionsProtectedPath(ofTarget)) return 'write'
-    const flagTarget = args.find(arg => arg.startsWith('-t')) ?? ''
-    const flagValue = flagTarget === '-t' ? (args[args.indexOf('-t') + 1] ?? '') : flagTarget.slice(2)
-    const longTarget = args.find(arg => arg.startsWith('--target-directory='))?.slice('--target-directory='.length) ?? ''
-    const explicitDir = flagValue !== '' ? flagValue : longTarget
-    if (explicitDir !== '' && mentionsProtectedPath(explicitDir)) return 'write'
-    const destination = [...operands].reverse().find(arg => !arg.startsWith('if=') && !arg.startsWith('-'))
-    if (destination !== undefined && mentionsProtectedPath(destination)) return 'write'
-    return 'read'
-  }
-  if (head === 'tee') {
-    return plainOperands(args).some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
-  }
-  if (INTERPRETER_HEADS.has(head)) {
-    if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
-    const operands = plainOperands(args)
-    // The case CLI run through an interpreter is the governed CLI, not a writer.
-    const script = operands[0] ?? ''
-    if (CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) {
-      const sub = operands.slice(1).filter(arg => !arg.startsWith('-'))
-      return sub[0] === 'research' && sub[1] === 'approve' ? 'write' : 'read'
-    }
-    // `-m`/`-c`/`-e` make the operands data (`python3 -m json.tool <plan>`); a
-    // script-file form makes an operand that names a protected path a write
-    // (`node ./evil.mjs human/ANSWERS.json`).
-    if (args.some(arg => /^-(?:m|c|e|E)$/.test(arg))) return 'read'
-    return operands.some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
-  }
-  if (SHELLS.has(head)) return 'unknown'
+  if (head === 'sed' || head === 'perl' || head === 'ruby') return editorVerdict(head, args, text)
+  if (SOURCE_ONLY_HEADS.has(head)) return copyVerdict(args)
+  if (head === 'tee') return plainOperands(args).some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
+  if (INTERPRETER_HEADS.has(head)) return interpreterVerdict(args, text)
   return 'unknown'
+}
+
+/** `find` is a read unless it deletes or executes. */
+function findVerdict(args: readonly string[]): MutationVerdict {
+  return args.some(arg => /^-(?:delete|exec|execdir|ok|okdir|fprint|fls)$/.test(arg)) ? 'unknown' : 'read'
 }
 
 /** True when one statement may write a protected path. */
