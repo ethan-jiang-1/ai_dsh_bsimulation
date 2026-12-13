@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-13
 severity: P0
 fix: none
