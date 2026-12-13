@@ -2,6 +2,7 @@ import { optionalText, requireDir, requireText, statusOf, validateFlags, type Cl
 import { appendDecision, appendFeedback, appendJournal } from '../../../src/lib/ledger.ts'
 import { readState, withLock } from '../../../src/lib/state.ts'
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.ts'
+import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
 import { asText, errorMessageOf } from '../../../src/lib/value.ts'
 
 /** CLI command for `bsim decide <runDir> ...`. */
@@ -44,7 +45,12 @@ export const session = {
   },
   run({ positional, flags }) {
     validateFlags(flags, session.flags)
-    const state = attachSession(requireDir(positional[1]), requireText(flags, 'id'))
+    const runDir = requireDir(positional[1])
+    // Every writer runs the same preconditions; `advance`/`decide`/`publish`/
+    // `rerun`/`accept-pack` refuse a mismatched or unsupported pack, and this
+    // writer reaches `mutateState` without that guard (BUG-773).
+    assertAgentPack(runDir)
+    const state = attachSession(runDir, requireText(flags, 'id'))
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`)
     return 0
   },

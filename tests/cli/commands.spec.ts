@@ -9,7 +9,7 @@ import { digest } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.ts
 import { check } from '../../packages/bizsim-pack/scripts/bsim/commands/check.ts'
 import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.ts'
 import { advance, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
-import { decide } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
+import { decide, session } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
@@ -32,6 +32,7 @@ import {
   writePanel,
   writePevLane,
   writeScenarios,
+  withHome,
 } from '../helpers/run.ts'
 
 /** One derived row of `scenarios/model.json` this suite reads. */
@@ -692,4 +693,33 @@ test('a decide whose compass derivation fails leaves no decision row and no stat
   const rows = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
   assert.doesNotMatch(rows, /^\| DEC-002 /m, 'no decision row survives a failed commit')
   assert.deepEqual(readState(runDir), before, 'state is untouched')
+})
+
+// BUG-773 regression
+test('session refuses a pack-mismatched case before writing state', () => {
+  // `bsim session` reached `attachSession` without `assertAgentPack`, so a case
+  // whose pack does not match still accepted a session link (BUG-773).
+  const runDir = freshRun({ type: 'decision_review' })
+  const stateFile = path.join(runDir, 'state.json')
+  const doc = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Record<string, unknown>
+  const pack = (doc.agent_pack ?? {}) as Record<string, unknown>
+  doc.agent_pack = { ...pack, version: '0.0.1' }
+  fs.writeFileSync(stateFile, JSON.stringify(doc, null, 2))
+
+  const home = fs.mkdtempSync(path.join(path.dirname(runDir), 'home-773-'))
+  const id = 'session-x-0773'
+  const dir = path.join(home, 'sessions', '--group--', id)
+  fs.mkdirSync(dir, { recursive: true })
+  const workspace = path.dirname(path.dirname(runDir))
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', id, cwd: workspace, workingDirectory: runDir, agentPreset: 'lead' })}\n${JSON.stringify({ type: 'working-directory/change', data: { cwd: runDir } })}\n`, 'utf8')
+
+  assert.throws(
+    () => withHome(home, () => session.run({ positional: ['session', runDir], flags: { id } })),
+    /agent pack/i,
+  )
+  assert.equal(
+    (JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { session_id?: unknown }).session_id ?? null,
+    null,
+    'no session is written',
+  )
 })
