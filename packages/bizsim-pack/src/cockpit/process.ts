@@ -471,12 +471,17 @@ function summaryOf(
     readonly distribution: PanelDistribution
     readonly pev: ProcessPevSummary
     readonly quick: boolean
+    /** True when a `frame_run confirm` row is recorded (H0 is the authority, not file presence). */
+    readonly frameConfirmed: boolean
   },
 ): PhaseSummaryRecipe | null {
   const present = (id: string): boolean => phase.artifacts.some(artifact => artifact.id === id && artifact.present)
   switch (phase.id) {
     case 'intake':
-      return present('frame') ? { key: 'intakeConfirmed' } : { key: 'intakePending' }
+      // `bsim init` writes the GOAL template unconditionally, so "the frame
+      // artifact exists" is true for a brand-new case and the rail claimed the
+      // intake was confirmed while `--gate frame` failed (BUG-770).
+      return context.frameConfirmed ? { key: 'intakeConfirmed' } : { key: 'intakePending' }
     case 'framed':
       return phase.state === 'done' ? { key: 'framedFrozen' } : { key: 'framedPending' }
     case 'basis':
@@ -589,7 +594,14 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
     return {
       ...withGates,
       stage,
-      summary: summaryOf(withGates, { basis, verdicts, distribution, pev, quick: state.run_type === 'quick_review' }),
+      summary: summaryOf(withGates, {
+        basis,
+        verdicts,
+        distribution,
+        pev,
+        quick: state.run_type === 'quick_review',
+        frameConfirmed: hitl.some(row => row.type === 'frame_run' && row.option === 'confirm'),
+      }),
       exception: exceptionOf({ ...withGates, stage }, state, pev, exhausted),
     }
   })

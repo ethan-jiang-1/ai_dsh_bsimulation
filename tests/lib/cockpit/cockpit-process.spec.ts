@@ -12,6 +12,7 @@ import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitRouteRespo
 
 type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { freshRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.ts'
 import { writeFile } from '../../helpers/paths.ts'
 import { writeExhaustedCandidate } from './fixtures.ts'
@@ -795,4 +796,19 @@ test('buildProcessDetail rejects non-object JSON verdict arrays and scalars inst
   assert.equal(detail.verdicts.length, 1)
   assert.ok(detail.errors.some(e => e.includes('panel/verdicts/finance.json')), JSON.stringify(detail.errors))
   assert.ok(detail.errors.some(e => e.includes('panel/verdicts/market.json')), JSON.stringify(detail.errors))
+})
+
+// BUG-770 regression
+test('a fresh intake case reports intakePending until frame_run confirm', () => {
+  // `bsim init` writes the GOAL template unconditionally, so "the frame artifact
+  // exists" is true for every brand-new case and the rail claimed the intake was
+  // confirmed while `--gate frame` failed (BUG-770).
+  const runDir = freshRun({ type: 'decision_review' })
+  const summary = buildProcessDetail(runDir, readState(runDir)).phases.find(phase => phase.id === 'intake')?.summary
+  assert.equal(summary?.key, 'intakePending', 'a brand-new case has no confirmed frame')
+
+  // Boundary: a recorded frame_run confirm flips it back.
+  appendDecision(runDir, { type: 'frame_run', option: 'confirm' })
+  const confirmed = buildProcessDetail(runDir, readState(runDir)).phases.find(phase => phase.id === 'intake')?.summary
+  assert.equal(confirmed?.key, 'intakeConfirmed')
 })
