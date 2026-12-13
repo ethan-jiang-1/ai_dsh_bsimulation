@@ -21,6 +21,7 @@ import {
 import { mutateState, readState, withLock, type RunState } from './state.ts'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './read.ts'
 import { asText, errorCodeOf, errorMessageOf, isRecord } from './value.ts'
+import { assertAgentPack } from './gates/agent-pack.ts'
 
 export interface WorkspaceKeys {
   readonly runPath: string
@@ -129,6 +130,10 @@ export function attachSession(runDir: string, sessionId: string): RunState {
   if (typeof sessionId !== 'string' || !/^session-[A-Za-z0-9-]+$/.test(sessionId)) {
     throw new Error(`invalid session id: ${sessionId}`)
   }
+  // The link is a state write, so it runs the same prerequisites as every other
+  // writer. Putting it here rather than in the CLI covers the host path too
+  // (session-link.ts), which linked pack-mismatched cases automatically (BUG-773).
+  assertAgentPack(runDir)
   const lookup = describeSessionLookup(sessionId)
   if (lookup.home && !lookup.log) {
     throw new Error(

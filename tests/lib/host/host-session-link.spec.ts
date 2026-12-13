@@ -425,3 +425,17 @@ test('view-mode enterSession never links unlinked state.json or logs session.lin
   })
   assert.equal(warnings.length, 0, `startup blank session/created must not log spurious session.link.refused: ${JSON.stringify(warnings)}`)
 })
+
+// BUG-773 regression (owner)
+test('the host session link refuses a pack-mismatched case', async () => {
+  // The CLI guard covered `bsim session` only; the host auto-link called
+  // `attachSession` directly and still wrote state (reviewer4 finding 3).
+  const { attachSession } = await import('../../../packages/bizsim-pack/src/lib/trace.ts')
+  const { freshRun } = await import('../../helpers/run.ts')
+  const runDir = freshRun({ type: 'decision_review' })
+  const file = path.join(runDir, 'state.json')
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+  doc.agent_pack = { ...(doc.agent_pack as Record<string, unknown>), version: '0.0.1' }
+  fs.writeFileSync(file, JSON.stringify(doc, null, 2))
+  assert.throws(() => attachSession(runDir, 'session-x-0773'), /agent pack/i)
+})
