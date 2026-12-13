@@ -27,7 +27,7 @@ do not read all of `src/`.
 | `case` | `pack-id.ts`, `compat.ts`, `case-create.ts`, `case-ops.ts`, `case-adopt.ts`, `case-export.ts`, `case-tar.ts`, `case-archive.ts` | pack identity, accept/migrate, shared case-input rules, shared case operation skeletons, staged adopt, export/import, archive |
 | `delivery` | `publish.ts`, `brief.ts` (public facade), `brief-core.ts`, `brief-readiness.ts`, `brief-render.ts`, `pack.ts`, `manual.ts` | FINAL/publish readiness, brief schema/validation, derived readiness, rendering, one-page pack, run-manual drift |
 | `evidence` | `session-log.ts`, `trace.ts`, `present-receipt.ts`, `trajectory-diagnose.ts` | log adapter, derived TRACE, portable receipt, read-only multi-role trajectory & `/export` ZIP diagnosis |
-| `method` | `research.ts`, `calc.ts`, `document.ts`, `md.ts`, `read.ts`, `write.ts`, `value.ts` | approved research, formula registry, the artifact grammar parser, structural queries over it, the `exists`/`read` pair, the shared `G17`–`G20` atomic/transactional write channel, the shared `isRecord`/`stableStringify` |
+| `method` | `research.ts`, `calc.ts`, `document.ts`, `md.ts`, `read.ts`, `write.ts`, `value.ts`, `shell.ts` | approved research, formula registry, the artifact grammar parser, structural queries over it, the `exists`/`read` pair, the shared `G17`–`G20` atomic/transactional write channel, the shared `isRecord`/`stableStringify`, and the one shell statement/target reader the host fence and the PEV gate share |
 
 `gates/` and `methods/` are the only subdirectories: a gate is one file because each is an
 independently testable red/green contract, and `methods/` holds one file per registered simulation method.
