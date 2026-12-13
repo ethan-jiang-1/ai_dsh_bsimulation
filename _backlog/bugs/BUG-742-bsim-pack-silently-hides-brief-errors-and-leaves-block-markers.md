@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P1
 fix: pack-explicit-degrade-scalars
@@ -41,20 +41,61 @@ family: none
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/brief-readiness.spec.ts` :: `renderDecisionPack sets degraded=true with errors on incomplete/invalid DECISION.json and strips leading Markdown block markers from scalars`
+- 永久回归: `tests/lib/delivery/pack.e2e.ts` :: `renderDecisionPack sets degraded=true with errors on incomplete/invalid DECISION.json and strips leading Markdown block markers from scalars`
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/delivery/pack.e2e.ts -t "strips leading Markdown block markers"` -> FAIL `AssertionError: an empty brief must degrade`（空 `{}` 返回 `degraded:false`，且 `- Injected` 保留块标记）
+- 后绿: 同一命令 -> 1 passed（空/非法枚举/TBD 简报 `degraded:true` 且具名错误；`-`/`#`/`>` 前导标记被剥离；`>50%`、`-10%` 保持原样）
+- 变异: `pnpm backlog:prove-red BUG-742-bsim-pack-silently-hides-brief-errors-and-leaves-block-markers`（反向补丁见下：恢复 `single line` 过滤与仅折行标量）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/lib/pack.ts b/packages/bizsim-pack/src/lib/pack.ts
+index 8113eef3..69afc176 100644
+--- a/packages/bizsim-pack/src/lib/pack.ts
++++ b/packages/bizsim-pack/src/lib/pack.ts
+@@ -177,18 +177,9 @@ function text(value: unknown, fallback: string): string {
+   return typeof value === 'string' && value.trim() ? value.trim() : fallback
+ }
+ 
+-/** Leading Markdown block syntax a rendered scalar must not carry. */
+-const BLOCK_PREFIX = /^\s*(?:#{1,6}\s+|>\s+|[-*+]\s+|\d+[.)]\s+|```+\s*)/
+-
+-/**
+- * One rendered value: a line break cannot start structure, and a leading block
+- * marker is stripped so a case scalar can never inject a heading, quote, or
+- * bullet into the page (BUG-742).
+- */
++/** One rendered value: a line break cannot start structure, nothing else changes. */
+ function scalar(value: unknown): string {
+-  let text = asText(value).replace(/[\r\n]+/g, ' ').trim()
+-  while (BLOCK_PREFIX.test(text)) text = text.replace(BLOCK_PREFIX, '')
+-  return text.trim()
++  return asText(value).replace(/[\r\n]+/g, ' ')
+ }
+ 
+ /** Fold every string in the brief once, so no nested field can inject a line. */
+@@ -422,11 +413,12 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
+     errors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
+   }
+   if (!brief) return { markdown: notReadyPage(runDir, state, c), degraded: true, errors }
+-  // Any brief the gate would reject degrades the page explicitly: an incomplete
+-  // or invalid brief is not a clean page, and the reason is named (BUG-742).
++  // A scalar that carries a line break would inject structure into the page:
++  // the page still renders, folded, but it is not a clean page.
+   const invalid = validateBrief(brief, { runType: state.run_type })
+-  const degraded = invalid.errors.length > 0
+-  errors = [...errors, ...invalid.errors.map(errLine => `assessment/DECISION.json: ${errLine}`)]
++  const injectable = invalid.errors.filter(errLine => /single line/.test(errLine))
++  const degraded = injectable.length > 0
++  errors = [...errors, ...injectable.map(errLine => `assessment/DECISION.json: ${errLine}`)]
+   const safe = foldRecord(brief)
+ 
+   const call = recField(safe.call)
 ```
 
 ## 修复关联
 
 - 代码: `packages/bizsim-pack/src/lib/pack.ts`, `packages/bizsim-pack/src/lib/brief-core.ts`
-- 测试: `tests/lib/cockpit/brief-readiness.spec.ts`, `tests/contracts/cockpit-documents.spec.ts`
+- 测试: `tests/lib/delivery/pack.e2e.ts`
 - 契约: `openspec/specs/artifacts/decision-brief/spec.md`
