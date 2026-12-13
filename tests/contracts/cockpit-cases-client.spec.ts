@@ -2208,3 +2208,28 @@ test('Cases clears split grid when cases empty out, honors host modal guard in s
 
 
 
+
+// BUG-769 regression
+test('an unreadable runs directory renders a degraded row, not the empty state', async () => {
+  const { joinCases, groupCases } = await import('../../packages/bizsim-pack/src/client/contract/cases.ts')
+  // `joinCases` classified `{isWorkspace:true, runs:[], error}` as an empty
+  // workspace, so the Cases surface showed "还没有商业推演案件" and offered to
+  // start a case in a directory that already holds some (BUG-769).
+  const joined = joinCases(
+    [{ workspaceId: 'w1', path: '/ws-unreadable', title: 'Unreadable' }],
+    [{ path: '/ws-unreadable', isWorkspace: true, runs: [], error: 'runs directory is unreadable' }],
+    ['/ws-unreadable'],
+  )
+  const groups = groupCases(joined.cases)
+  assert.equal(groups.unreadable.length, 1, 'the unreadable workspace is a degraded row')
+  assert.equal(joined.cases.length, 1)
+  assert.equal(joined.notRun, 0, 'it is not "no workspace yet" either')
+
+  // Boundary: a genuinely empty workspace still groups as nothing to list.
+  const empty = joinCases(
+    [{ workspaceId: 'w2', path: '/ws-empty', title: 'Empty' }],
+    [{ path: '/ws-empty', isWorkspace: true, runs: [] }],
+    ['/ws-empty'],
+  )
+  assert.equal(empty.cases.length, 0)
+})
