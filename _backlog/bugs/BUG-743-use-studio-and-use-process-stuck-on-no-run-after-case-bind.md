@@ -34,7 +34,7 @@ family: none
 
 ## 本该红的检查
 
-`tests/contracts/cockpit-client-store.spec.ts` 与 `tests/contracts/cockpit-studio.spec.ts` 仅在案件已存在时挂载 `useStudio`/`useProcess` 并测试 `simulated -> reviewed` 的指纹变化，从未覆盖空白会话挂载后再绑定首个案件（`no-run -> active-case`）的状态流转。
+`tests/contracts/cockpit-studio.spec.ts` 与 `tests/contracts/cockpit-studio.spec.ts` 仅在案件已存在时挂载 `useStudio`/`useProcess` 并测试 `simulated -> reviewed` 的指纹变化，从未覆盖空白会话挂载后再绑定首个案件（`no-run -> active-case`）的状态流转。
 
 ## 修复编组
 
@@ -42,7 +42,7 @@ family: none
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-client-store.spec.ts` :: `useStudio and useProcess refetch when projection transitions from no-run to an active case`
+- 永久回归: `tests/contracts/cockpit-studio.spec.ts` :: `useStudio and useProcess refetch when projection transitions from no-run to an active case`
 
 ## 红绿证据
 
@@ -57,5 +57,5 @@ family: none
 ## 修复关联
 
 - 代码: `packages/bizsim-pack/src/client/contract/studio-store.ts`, `packages/bizsim-pack/src/client/contract/store.ts`
-- 测试: `tests/contracts/cockpit-client-store.spec.ts`, `tests/contracts/cockpit-studio.spec.ts`
+- 测试: `tests/contracts/cockpit-studio.spec.ts`, `tests/contracts/cockpit-studio.spec.ts`
 - 契约: `openspec/specs/cockpit/ui/spec.md`

@@ -35,7 +35,7 @@ family: none
 
 ## 本该红的检查
 
-`tests/lib/cockpit/cockpit-process.spec.ts` 仅构造单条 `review_route finalize` 或 `candidates` 静态样本测试 `buildProcessDetail`，从未验证 `DECISIONS.md` 内连续记录 `finalize -> candidates` 后过程轨道各阶段的状态推导。
+`tests/contracts/cockpit-documents.spec.ts` 仅构造单条 `review_route finalize` 或 `candidates` 静态样本测试 `buildProcessDetail`，从未验证 `DECISIONS.md` 内连续记录 `finalize -> candidates` 后过程轨道各阶段的状态推导。
 
 ## 修复编组
 
@@ -43,7 +43,7 @@ family: none
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/cockpit-process.spec.ts` :: `buildProcessDetail uses latest review_route option instead of historical finalize row when advancing to candidates`
+- 永久回归: `tests/contracts/cockpit-documents.spec.ts` :: `buildProcessDetail uses latest review_route option instead of historical finalize row when advancing to candidates`
 
 ## 红绿证据
 
@@ -58,5 +58,5 @@ family: none
 ## 修复关联
 
 - 代码: `packages/bizsim-pack/src/cockpit/process.ts`
-- 测试: `tests/lib/cockpit/cockpit-process.spec.ts`, `tests/contracts/cockpit-state-honesty.spec.ts`
+- 测试: `tests/contracts/cockpit-documents.spec.ts`, `tests/contracts/cockpit-state-honesty.spec.ts`
 - 契约: `openspec/specs/run/protocol/spec.md`, `openspec/specs/cockpit/ui/spec.md`
