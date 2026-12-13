@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { errorMessage, repoRoot } from './lib.ts'
+import { errorMessage, repoRoot, spawnCommandAsync } from './lib.ts'
 import { checkedFiles, productFiles, SOURCE_ROOTS } from './product-files.ts'
 
 const require = createRequire(import.meta.url)
@@ -112,33 +112,28 @@ function runTscProject(root: string, tsc: string, projectArgs: readonly string[]
  */
 export const SCRIPTS_BUILD_INFO = 'runtime/cache/static-shapes-scripts.tsbuildinfo'
 
+async function runTscAsyncArgs(
+  root: string,
+  tsc: string,
+  args: readonly string[],
+  startErrorPrefix: string,
+  errorPrefix = '',
+): Promise<string[]> {
+  const res = await spawnCommandAsync(process.execPath, [tsc, ...args], { cwd: root })
+  if (res.error) return [`${startErrorPrefix}: ${res.error.message}`]
+  return collectTscErrors(
+    { status: res.status, stdout: res.stdout, stderr: res.stderr, pid: 0, output: [], signal: null },
+    errorPrefix,
+  )
+}
+
 function runTscProjectAsync(
   root: string,
   tsc: string,
   projectArgs: readonly string[],
   prefix: string,
 ): Promise<string[]> {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [tsc, ...projectArgs], {
-      cwd: root,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => { stdout += chunk })
-    child.stderr.on('data', (chunk: string) => { stderr += chunk })
-    child.on('error', (error) => {
-      resolve([`${prefix} tsc failed to start: ${error.message}`])
-    })
-    child.on('close', (code) => {
-      resolve(collectTscErrors(
-        { status: code, stdout, stderr, pid: child.pid ?? 0, output: [], signal: null },
-        prefix,
-      ))
-    })
-  })
+  return runTscAsyncArgs(root, tsc, projectArgs, `${prefix} tsc failed to start`, prefix)
 }
 
 function runTscAsync(
@@ -147,22 +142,7 @@ function runTscAsync(
   files: readonly string[],
   options: { types?: readonly string[]; strictNullChecks?: boolean } = {},
 ): Promise<string[]> {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, tscFileArgs(tsc, files, options), {
-      cwd: root,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => { stdout += chunk })
-    child.stderr.on('data', (chunk: string) => { stderr += chunk })
-    child.on('error', (error) => { resolve([`static-shapes: cannot run tsc: ${error.message}`]) })
-    child.on('close', (code) => {
-      resolve(collectTscErrors({ status: code, stdout, stderr, pid: child.pid ?? 0, output: [], signal: null }))
-    })
-  })
+  return runTscAsyncArgs(root, tsc, tscFileArgs(tsc, files, options).slice(1), 'static-shapes: cannot run tsc')
 }
 
 /**
@@ -212,48 +192,72 @@ function sameFileSet(a: readonly string[], b: readonly string[]): boolean {
   return b.every(item => setA.has(item))
 }
 
-/**
- * `checkStaticShapes` with its three independent `tsc` invocations overlapped.
- *
- * The default (non-explicit) path runs `tsc <js files --strictNullChecks>`,
- * `tsc -b packages/bizsim-pack`, and `tsc --noEmit -p tsconfig.scripts.json`.
- * None reads another's output, so they overlap; the scripts project additionally
- * reuses a `.tsbuildinfo` under the gitignored `runtime/cache/`. Measured:
- * 6.3 s sequential -> ~1.3 s overlapped on a warm tree.
- */
-export async function checkStaticShapesAsync(
+function prepareStaticShapeRun(
   root: string,
-  { types = ['node'], tscPath = null }: { types?: string[]; tscPath?: string | null } = {},
-): Promise<{ ok: boolean; errors: string[] }> {
-  const checked = checkedFiles(root)
+  files: string[] | undefined,
+  tscPath: string | null,
+): { ok: false; errors: string[] } | { ok: true; checked: string[]; tsc: string; errors: string[] } {
+  const checked = files ?? checkedFiles(root)
   if (checked.length === 0) {
     const roots = SOURCE_ROOTS.join(', ')
     return { ok: false, errors: [`static-shapes: no product files under ${roots}; an empty input proves nothing`] }
   }
-
   const resolved = resolveTsc(tscPath)
   if (!resolved.ok || !resolved.tsc) return { ok: false, errors: resolved.errors }
+  return { ok: true, checked, tsc: resolved.tsc, errors: [...findSuppressionErrors(root, checked)] }
+}
 
-  const errors = [...findSuppressionErrors(root, checked)]
+/**
+ * `checkStaticShapes` with its independent `tsc` invocations overlapped.
+ *
+ * The default (non-explicit) path runs `tsc <js files --strictNullChecks>`,
+ * `tsc -b packages/bizsim-pack` (or `--noEmit` under `noWrite`), and
+ * `tsc --noEmit -p tsconfig.scripts.json`. None reads another's output, so
+ * they overlap; `noWrite` skips writing `.tsbuildinfo` / `lib/types`.
+ */
+export async function checkStaticShapesAsync(
+  root: string,
+  { types = ['node'], tscPath = null, noWrite = false }: {
+    types?: string[]
+    tscPath?: string | null
+    noWrite?: boolean
+  } = {},
+): Promise<{ ok: boolean; errors: string[] }> {
+  const prep = prepareStaticShapeRun(root, undefined, tscPath)
+  if (!prep.ok) return prep
+
+  const { checked, tsc, errors } = prep
   const jsChecked = checked.filter(isJsScript)
 
   const jobs: Array<Promise<string[]>> = []
   if (jsChecked.length > 0) {
-    jobs.push(runTscAsync(root, resolved.tsc, jsChecked, { types, strictNullChecks: true })
+    jobs.push(runTscAsync(root, tsc, jsChecked, { types, strictNullChecks: true })
       .then(errs => errs.map(err => `[strictNullChecks] ${err}`)))
   }
-  if (fs.existsSync(path.join(root, 'packages/bizsim-pack/tsconfig.json'))) {
-    jobs.push(runTscProjectAsync(root, resolved.tsc, ['-b', 'packages/bizsim-pack'], '[tsc -b]'))
-  }
-  if (fs.existsSync(path.join(root, 'tsconfig.scripts.json'))) {
-    const buildInfo = path.join(root, SCRIPTS_BUILD_INFO)
-    fs.mkdirSync(path.dirname(buildInfo), { recursive: true })
-    jobs.push(runTscProjectAsync(
-      root,
-      resolved.tsc,
-      ['--noEmit', '-p', 'tsconfig.scripts.json', '--incremental', '--tsBuildInfoFile', buildInfo],
-      '[tsconfig.scripts]',
-    ))
+  if (noWrite) {
+    if (fs.existsSync(path.join(root, 'packages/bizsim-pack/tsconfig.host.json'))) {
+      jobs.push(runTscProjectAsync(root, tsc, ['--noEmit', '-p', 'packages/bizsim-pack/tsconfig.host.json'], '[tsconfig.host]'))
+    }
+    if (fs.existsSync(path.join(root, 'packages/bizsim-pack/tsconfig.client.json'))) {
+      jobs.push(runTscProjectAsync(root, tsc, ['--noEmit', '-p', 'packages/bizsim-pack/tsconfig.client.json'], '[tsconfig.client]'))
+    }
+    if (fs.existsSync(path.join(root, 'tsconfig.scripts.json'))) {
+      jobs.push(runTscProjectAsync(root, tsc, ['--noEmit', '-p', 'tsconfig.scripts.json'], '[tsconfig.scripts]'))
+    }
+  } else {
+    if (fs.existsSync(path.join(root, 'packages/bizsim-pack/tsconfig.json'))) {
+      jobs.push(runTscProjectAsync(root, tsc, ['-b', 'packages/bizsim-pack'], '[tsc -b]'))
+    }
+    if (fs.existsSync(path.join(root, 'tsconfig.scripts.json'))) {
+      const buildInfo = path.join(root, SCRIPTS_BUILD_INFO)
+      fs.mkdirSync(path.dirname(buildInfo), { recursive: true })
+      jobs.push(runTscProjectAsync(
+        root,
+        tsc,
+        ['--noEmit', '-p', 'tsconfig.scripts.json', '--incremental', '--tsBuildInfoFile', buildInfo],
+        '[tsconfig.scripts]',
+      ))
+    }
   }
 
   for (const result of await Promise.all(jobs)) errors.push(...result)
@@ -274,30 +278,24 @@ export function checkStaticShapes(
     tscPath?: string | null | undefined
   } = {},
 ): { ok: boolean; errors: string[] } {
-  const checked = files ?? checkedFiles(root)
-  if (checked.length === 0) {
-    const roots = SOURCE_ROOTS.join(', ')
-    return { ok: false, errors: [`static-shapes: no product files under ${roots}; an empty input proves nothing`] }
-  }
+  const prep = prepareStaticShapeRun(root, files, tscPath)
+  if (!prep.ok) return prep
 
-  const resolved = resolveTsc(tscPath)
-  if (!resolved.ok || !resolved.tsc) return { ok: false, errors: resolved.errors }
-
-  const errors = [...findSuppressionErrors(root, checked)]
+  const { checked, tsc, errors } = prep
   const explicitMode = files !== undefined || strictFiles !== undefined
 
   if (!explicitMode) {
     const jsChecked = checked.filter(isJsScript)
     if (jsChecked.length > 0) {
-      for (const err of runTsc(root, resolved.tsc, jsChecked, { types, strictNullChecks: true })) {
+      for (const err of runTsc(root, tsc, jsChecked, { types, strictNullChecks: true })) {
         errors.push(`[strictNullChecks] ${err}`)
       }
     }
     if (fs.existsSync(path.join(root, 'packages/bizsim-pack/tsconfig.json'))) {
-      errors.push(...runTscProject(root, resolved.tsc, ['-b', 'packages/bizsim-pack'], '[tsc -b]'))
+      errors.push(...runTscProject(root, tsc, ['-b', 'packages/bizsim-pack'], '[tsc -b]'))
     }
     if (fs.existsSync(path.join(root, 'tsconfig.scripts.json'))) {
-      errors.push(...runTscProject(root, resolved.tsc, ['--noEmit', '-p', 'tsconfig.scripts.json'], '[tsconfig.scripts]'))
+      errors.push(...runTscProject(root, tsc, ['--noEmit', '-p', 'tsconfig.scripts.json'], '[tsconfig.scripts]'))
     }
     return { ok: errors.length === 0, errors }
   }
@@ -310,23 +308,23 @@ export function checkStaticShapes(
   if (missing.length > 0) {
     for (const rel of missing) errors.push(`static-shapes: missing strict file ${rel}`)
     if (jsChecked.length > 0) {
-      errors.push(...runTsc(root, resolved.tsc, jsChecked, { types, strictNullChecks: false }))
+      errors.push(...runTsc(root, tsc, jsChecked, { types, strictNullChecks: false }))
     }
     return { ok: false, errors }
   }
 
   if (jsStrict.length > 0 && sameFileSet(jsChecked, jsStrict)) {
-    for (const err of runTsc(root, resolved.tsc, jsStrict, { types, strictNullChecks: true })) {
+    for (const err of runTsc(root, tsc, jsStrict, { types, strictNullChecks: true })) {
       errors.push(`[strictNullChecks] ${err}`)
     }
   } else {
     const strictSet = new Set(jsStrict)
     const nonStrict = jsChecked.filter(rel => !strictSet.has(rel))
     if (nonStrict.length > 0) {
-      errors.push(...runTsc(root, resolved.tsc, nonStrict, { types, strictNullChecks: false }))
+      errors.push(...runTsc(root, tsc, nonStrict, { types, strictNullChecks: false }))
     }
     if (jsStrict.length > 0) {
-      for (const err of runTsc(root, resolved.tsc, jsStrict, { types, strictNullChecks: true })) {
+      for (const err of runTsc(root, tsc, jsStrict, { types, strictNullChecks: true })) {
         errors.push(`[strictNullChecks] ${err}`)
       }
     }
@@ -334,7 +332,7 @@ export function checkStaticShapes(
 
   const tsTargets = [...new Set([...checked, ...strictTargets])].filter(rel => !isJsScript(rel))
   if (tsTargets.length > 0) {
-    for (const err of runTsc(root, resolved.tsc, tsTargets, { types, strictNullChecks: true })) {
+    for (const err of runTsc(root, tsc, tsTargets, { types, strictNullChecks: true })) {
       errors.push(`[strict] ${err}`)
     }
   }

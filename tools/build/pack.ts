@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs'
 import { createRequire, isBuiltin } from 'node:module'
-import { spawn } from 'node:child_process'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -59,25 +60,21 @@ function cleanNonTypeOutputs(libDir: string): void {
   }
 }
 
-function runTscAsync(args: readonly string[], cwd: string): Promise<void> {
+const execFileAsync = promisify(execFile)
+
+async function runTscAsync(args: readonly string[], cwd: string): Promise<void> {
   const tsc = require.resolve('typescript/bin/tsc')
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [tsc, ...args], {
+  try {
+    await execFileAsync(process.execPath, [tsc, ...args], {
       cwd,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
     })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => { stdout += chunk })
-    child.stderr.on('data', (chunk: string) => { stderr += chunk })
-    child.on('error', reject)
-    child.on('close', (code) => {
-      if (code === 0) resolve()
-      else reject(new Error((stderr || stdout || `tsc exited ${String(code)}`).trim()))
-    })
-  })
+  } catch (error) {
+    const detail = error as { stdout?: string; stderr?: string; code?: unknown; message?: string }
+    const msg = (detail.stderr || detail.stdout || detail.message || `tsc exited ${String(detail.code)}`).trim()
+    throw new Error(msg, { cause: error })
+  }
 }
 
 async function emitDeclarationsAsync(packDir: string): Promise<void> {

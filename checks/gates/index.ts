@@ -30,6 +30,7 @@ import { checkTerms } from './terms.ts'
 import { checkVendor } from './vendor.ts'
 import { checkWorkspace } from './workspace.ts'
 import { checkLanguageDiscipline } from './language-discipline.ts'
+import { checkDup, checkDupAsync } from './dup.ts'
 import { checkLint, checkLintAsync } from './lint.ts'
 import { checkNoUnknownCasts } from './verify-no-unknown-casts.ts'
 import { checkPluginEntryExports } from './verify-plugin-entry-exports.ts'
@@ -70,6 +71,8 @@ export {
   checkReadmeLimitations,
   checkRelease,
   checkLanguageDiscipline,
+  checkDup,
+  checkDupAsync,
   checkLint,
   checkLintAsync,
   checkNoUnknownCasts,
@@ -97,6 +100,7 @@ export interface GateRunOptions {
   skip?: readonly string[]
   fast?: boolean
   strictRelease?: boolean
+  noWrite?: boolean
 }
 
 export type GateEntry = readonly [string, (root: string, opts?: GateRunOptions) => GateOutput]
@@ -173,6 +177,7 @@ export const GATE_LIST: GateEntry[] = [
   ['complexity', root => checkComplexity(root)],
   ['baseline-guard', root => checkBaselineGuard(root)],
   ['language-discipline', checkLanguageDiscipline],
+  ['dup', root => checkDup(root)],
   ['lint', root => checkLint(root)],
   ['verify-no-unknown-casts', root => checkNoUnknownCasts(root)],
   ['verify-plugin-entry-exports', checkPluginEntryExports],
@@ -191,9 +196,10 @@ const ASYNC_TWINS: Readonly<Record<string, MaybeAsyncGate>> = {
   pack: root => checkPackAsync(root),
   'pack-artifact': root => checkPackArtifactAsync(root),
   'pack-install': root => checkPackInstallAsync(root),
-  'static-shapes': root => checkStaticShapesAsync(root),
+  'static-shapes': (root, opts) => checkStaticShapesAsync(root, { noWrite: opts?.noWrite === true }),
   'node-next-types': root => checkNodeNextTypesAsync(root),
-  lint: (root, opts) => checkLintAsync(root, { nativeOnly: opts?.fast === true }),
+  dup: root => checkDupAsync(root),
+  lint: (root, opts) => checkLintAsync(root, { nativeOnly: opts?.fast === true && opts.noWrite !== true }),
   openspec: root => checkOpenSpecAsync(root),
 }
 
@@ -275,7 +281,12 @@ function startGateEntry(
 export async function runAllGatesConcurrently(
   root: string = repoRoot(),
   gateList: readonly AsyncGateEntry[] | null = null,
-  { skip = [], fast = false, strictRelease = false }: { skip?: readonly string[]; fast?: boolean; strictRelease?: boolean } = {},
+  { skip = [], fast = false, strictRelease = false, noWrite = false }: {
+    skip?: readonly string[]
+    fast?: boolean
+    strictRelease?: boolean
+    noWrite?: boolean
+  } = {},
 ): Promise<RunAllGatesResult> {
   const all = gateList ?? ASYNC_GATE_LIST
   const skipped = skip.filter(name => all.some(([gate]) => gate === name))
@@ -289,7 +300,7 @@ export async function runAllGatesConcurrently(
 
   const byName = new Map<string, GateRunResult>()
   const pending: Promise<void>[] = []
-  const runOpts = { skip, fast, strictRelease }
+  const runOpts = { skip, fast, strictRelease, noWrite }
 
   beginVerifyCache(root)
   try {

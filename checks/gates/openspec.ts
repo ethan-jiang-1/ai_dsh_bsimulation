@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { auditArchive } from '../../probes/analyze/archive.ts'
 import { archiveIndexErrors } from '../../tools/openspec/archive-index.ts'
 import { statusAuditErrors } from './archive-status.ts'
@@ -1870,20 +1870,11 @@ async function runOpenspecCliPair(
   second: { args: readonly string[]; label: string },
 ): Promise<string[]> {
   const errors: string[] = []
-  const run = (spec: { args: readonly string[]; label: string }): Promise<void> => new Promise((resolve) => {
-    const child = spawn(cli, [...spec.args], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => { stdout += chunk })
-    child.stderr.on('data', (chunk: string) => { stderr += chunk })
-    child.on('error', (error) => { pushCliFailure({ stdout, stderr, message: error.message }, spec.label, errors); resolve() })
-    child.on('close', (code) => {
-      if (code !== 0) pushCliFailure({ stdout, stderr }, spec.label, errors)
-      resolve()
-    })
-  })
+  const run = async (spec: { args: readonly string[]; label: string }): Promise<void> => {
+    const res = await spawnCommandAsync(cli, spec.args, { cwd: root })
+    if (res.error) pushCliFailure({ stdout: res.stdout, stderr: res.stderr, message: res.error.message }, spec.label, errors)
+    else if (res.status !== 0) pushCliFailure({ stdout: res.stdout, stderr: res.stderr }, spec.label, errors)
+  }
   await Promise.all([run(first), run(second)])
   return errors
 }

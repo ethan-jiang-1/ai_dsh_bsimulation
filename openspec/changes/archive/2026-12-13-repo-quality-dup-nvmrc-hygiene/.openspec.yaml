@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-13
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Decision view and brief surface present evidence, countercase, and HITL cues"
+  - "agent/orchestration::Resident prompt and skill catalog surface stays within byte ceilings"
+x-schema-rev: 4

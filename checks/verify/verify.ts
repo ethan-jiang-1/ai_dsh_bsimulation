@@ -22,6 +22,7 @@ export const COMMIT_SKIP_GATES: readonly string[] = [
   'node-next-types',
   'export-jsdoc',
   'complexity',
+  'dup',
   'lint',
   'verify-no-unknown-casts',
   'docs-links',
@@ -98,6 +99,7 @@ function main(): void {
   }
   const argv = process.argv.slice(2)
   const commitMode = argv.includes('--commit')
+  const noWrite = argv.includes('--no-write')
   const strictRelease = argv.includes('--strict-release') || process.env.VERIFY_STRICT_RELEASE === '1'
   const skip = commitMode
     ? [...COMMIT_SKIP_GATES]
@@ -116,6 +118,12 @@ function main(): void {
     }
     if (result.skipped.length > 0) {
       process.stdout.write(`SKIP ${result.skipped.join(', ')} (${commitMode ? 'commit' : 'fast'} local gate)\n`)
+    }
+
+    if (noWrite) {
+      process.stdout.write(`\n${formatVerifySummary(result, outcome, '(no-write)')}\n`)
+      process.exitCode = outcome.ok ? 0 : 1
+      return
     }
 
     // A failed verify must leave a durable row, not only terminal scrollback. The
@@ -157,10 +165,11 @@ function main(): void {
     finish(runAllGates(root, null, { skip, strictRelease }))
     return
   }
-  runAllGatesConcurrently(root, null, { skip, fast: skip.includes('pack-artifact'), strictRelease }).then(finish, (error: unknown) => {
-    process.stderr.write(`verify: ${error instanceof Error ? error.message : String(error)}\n`)
-    process.exitCode = 2
-  })
+  runAllGatesConcurrently(root, null, { skip, fast: skip.includes('pack-artifact'), strictRelease, noWrite })
+    .then(finish, (error: unknown) => {
+      process.stderr.write(`verify: ${error instanceof Error ? error.message : String(error)}\n`)
+      process.exitCode = 2
+    })
 }
 
 const isMain = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)

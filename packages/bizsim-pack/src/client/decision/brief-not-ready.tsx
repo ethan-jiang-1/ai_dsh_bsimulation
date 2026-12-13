@@ -81,22 +81,23 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
   })
   const runPath = vm.runPath
   const finalExists = vm.finalExists
+  const briefFinalLinkProps = {
+    cwd: props.cwd,
+    sessionId: props.sessionId,
+    preferRunHref: props.preferRunHref,
+    runPath,
+    finalExists,
+    openDocument: props.openDocument,
+    label: tr(t, 'brief.final'),
+    failedLabel: tr(t, 'doc.openFailed'),
+  }
   if (unreadable && briefMissing) {
     return (
       <StateBox>
         <div>{tr(t, 'brief.unreadable')}</div>
         <div>{tr(t, 'brief.unreadableHint')}</div>
         <div className="bsim-note">{briefMissing.why ?? ''}</div>
-        <FinalLink
-          cwd={props.cwd}
-          sessionId={props.sessionId}
-          preferRunHref={props.preferRunHref}
-          runPath={runPath}
-          finalExists={finalExists}
-          openDocument={props.openDocument}
-          label={tr(t, 'brief.final')}
-          failedLabel={tr(t, 'doc.openFailed')}
-        />
+        <FinalLink {...briefFinalLinkProps} />
       </StateBox>
     )
   }
@@ -188,16 +189,7 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
         )
         : null}
       <NotReadyTechDetails t={t} missing={missing} />
-      <FinalLink
-        cwd={props.cwd}
-        sessionId={props.sessionId}
-        preferRunHref={props.preferRunHref}
-        runPath={runPath}
-        finalExists={finalExists}
-        openDocument={props.openDocument}
-        label={tr(t, 'brief.final')}
-        failedLabel={tr(t, 'doc.openFailed')}
-      />
+      <FinalLink {...briefFinalLinkProps} />
     </StateBox>
   )
 }

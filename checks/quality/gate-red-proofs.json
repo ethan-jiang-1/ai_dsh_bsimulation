@@ -21,6 +21,7 @@
     "complexity": "tests/checks/gates/complexity.test.ts :: a function over the budget fails the gate",
     "baseline-guard": "tests/checks/gates/baseline-guard.test.ts :: the registered baseline-guard gate fails a relaxed baseline without an explicit --base",
     "language-discipline": "tests/checks/gates/language-discipline.test.ts :: checkLanguageDiscipline fails in an isolated root when an untracked .mjs appears",
+    "dup": "tests/checks/gates/lint-and-dup.test.ts :: checkDup fails RED on >=6-line / >=60-token TS duplication and passes clean files",
     "lint": "tests/checks/gates/lint-and-dup.test.ts :: staged oxlint catches >140 char max-len and sonarjs violations while passing clean TS",
     "verify-no-unknown-casts": "tests/checks/gates/ts-structural-guards.test.ts :: verify-no-unknown-casts enforces zero unknown casts and rejects retired baseline recreation",
     "verify-plugin-entry-exports": "tests/checks/gates/ts-structural-guards.test.ts :: verify-plugin-entry-exports passes live repo, rejects extra exports/default, and allows Service/Error/types",

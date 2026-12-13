@@ -103,7 +103,7 @@ omission is then a reviewed decision instead of a silent gap.
 | 2 | 行为 spec | local rules, boundaries, error paths, exact limits | `tests/lib/run/phase-graph.spec.ts`, `tests/contracts/spec-trace.spec.ts`, `tests/hitl/hitl.spec.ts` |
 | 3 | 注册生命周期 | a contribution outlives its fiber, a built-in is removed by dispose | `tests/contracts/dsh-plugin-lifecycle.spec.ts`, `tests/lib/host/dsh-agent-loop-host.spec.ts` |
 | 4 | REAL composition | the plugin fails under the real Loader, a config flag never reaches its consumer, the published artifact cannot boot | `tests/contracts/dsh-loader-composition.spec.ts` (in-process real Loader), `tests/entry/pack-install.entry.ts`, the `pack-install` gate (tarball → profile → `--dump-config` → boot) |
-| 5 | 组装转录 | the model never received the prompt/tool face, or the persisted transcript drifted | `snapshots/session/` via `tests/evidence/recorded-turn-replay.e2e.ts`; 缺口: no recorded tool-calling turn yet |
+| 5 | 组装转录 | the model never received the prompt/tool face, or the persisted transcript drifted | `snapshots/session/` (`lead-short` via `recorded-turn-replay.e2e.ts`, authored tool-call `lead-bsim-init` via `snapshot-scenarios.e2e.ts`; 缺口: live-recorded tool-calling turn `T-027`) |
 
 Rungs 1–3 live in the `spec` lane. Rung 4 splits into the in-process Loader boot
 and the tarball entry; rung 5 is keyless replay of a committed session log. An

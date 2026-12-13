@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { STRICT_FILES, checkStaticShapes, checkedFiles, productFiles } from '../../../checks/gates/static-shapes.ts'
+import { STRICT_FILES, checkStaticShapes, checkStaticShapesAsync, checkedFiles, productFiles } from '../../../checks/gates/static-shapes.ts'
 import { ROOT } from '../../helpers/run.ts'
 import { tempDir } from '../../helpers/paths.ts'
 
@@ -176,4 +176,19 @@ test('the shape gate rejects oxlint-disable, v8 ignore, and jscpd ignore directi
     assert.match(res.errors.join('\n'), new RegExp(`forbidden type/lint suppression at suppressed\\.mjs:${line}\\b`))
   }
   assert.equal(res.errors.some(error => /suppressed\.mjs:9/.test(error)), false, 'a clean line stays clean')
+})
+
+test('checkStaticShapesAsync with noWrite skips creating runtime/cache build-info files', async () => {
+  const root = tmp()
+  fs.mkdirSync(path.join(root, 'packages/bizsim-pack/src'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'packages/bizsim-pack/src/clean.mjs'), 'export const ok = 1\n')
+  fs.writeFileSync(path.join(root, 'tsconfig.scripts.json'), JSON.stringify({
+    compilerOptions: { noEmit: true, target: 'es2022', module: 'nodenext', moduleResolution: 'nodenext' },
+    include: ['checks/**/*.ts'],
+  }))
+  fs.mkdirSync(path.join(root, 'checks'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'checks/probe.ts'), 'export const ready: number = 1\n')
+  const res = await checkStaticShapesAsync(root, { types: [], noWrite: true })
+  assert.equal(res.ok, true, res.errors.join('\n'))
+  assert.equal(fs.existsSync(path.join(root, 'runtime/cache')), false, 'noWrite must not create runtime/cache')
 })

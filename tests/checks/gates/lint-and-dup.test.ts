@@ -5,10 +5,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkDup, checkDupAsync } from '../../../checks/gates/dup.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const OXLINT_BIN = path.join(ROOT, 'node_modules/.bin/oxlint')
-const JSCPD_BIN = path.join(ROOT, 'node_modules/.bin/jscpd')
 
 test('staged oxlint catches >140 char max-len and sonarjs violations while passing clean TS', { timeout: 120_000 }, () => {
   const tmpDir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'bsim-oxlint-staged-'))
@@ -84,7 +84,7 @@ test('type-aware oxlint catches floating promises on project-included TS files',
   }
 })
 
-test('jscpd catches >=6-line / >=60-token TS duplication and passes clean files', () => {
+test('checkDup fails RED on >=6-line / >=60-token TS duplication and passes clean files', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-jscpd-neg-'))
   try {
     const block = [
@@ -101,18 +101,19 @@ test('jscpd catches >=6-line / >=60-token TS duplication and passes clean files'
     ].join('\n')
     fs.writeFileSync(path.join(tmpDir, 'first.ts'), `${block}\n`)
     fs.writeFileSync(path.join(tmpDir, 'second.ts'), `${block.replace('computeScore', 'computeScoreCopy')}\n`)
-    const bad = spawnSync(JSCPD_BIN, ['--config', path.join(ROOT, '.jscpd.json'), tmpDir], {
-      cwd: ROOT,
-      encoding: 'utf8',
-    })
-    assert.notEqual(bad.status, 0, `jscpd must fail on >=6 line / 60 token duplicate: ${bad.stdout}`)
+    const configPath = path.join(ROOT, '.jscpd.json')
+    const bad = checkDup(ROOT, [tmpDir], { configPath })
+    assert.equal(bad.ok, false, 'checkDup must fail on >=6 line / 60 token duplicate')
+    assert.match(bad.errors.join('\n'), /jscpd failed/)
+
+    const badAsync = await checkDupAsync(ROOT, [tmpDir], { configPath })
+    assert.equal(badAsync.ok, false, 'checkDupAsync must fail on >=6 line / 60 token duplicate')
 
     fs.writeFileSync(path.join(tmpDir, 'second.ts'), 'export const uniqueValue = 42\n')
-    const ok = spawnSync(JSCPD_BIN, ['--config', path.join(ROOT, '.jscpd.json'), tmpDir], {
-      cwd: ROOT,
-      encoding: 'utf8',
-    })
-    assert.equal(ok.status, 0, `${ok.stdout}\n${ok.stderr}`)
+    const ok = checkDup(ROOT, [tmpDir], { configPath })
+    assert.equal(ok.ok, true, ok.errors.join('\n'))
+    const okAsync = await checkDupAsync(ROOT, [tmpDir], { configPath })
+    assert.equal(okAsync.ok, true, okAsync.errors.join('\n'))
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }

@@ -29,6 +29,7 @@ Tracks: `issue` (`推敲中 → 待落地 → 已结`), `bug` (`调查中 → �
 
 ## Commands
 ```sh
+nvm use                            # Node >=24.9.0 (.nvmrc pins 24.23.0)
 git submodule update --init --recursive
 CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore   # before the root install (BUG-715)
 pnpm install

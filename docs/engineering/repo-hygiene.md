@@ -147,6 +147,7 @@ never earns a row.
 | `.jscpd.json` | clone detection config | `human:2026-12-09` |
 | `.mailmap` | commit author map | `human:2026-12-09` |
 | `.npmrc` | package manager settings | `human:2026-12-09` |
+| `.nvmrc` | pinned Node version (`24.23.0`) | `human:2026-12-13` |
 | `.oxlintrc.json` | lint config | `human:2026-12-09` |
 | `.oxlintrc.staged.json` | staged-lint config | `human:2026-12-09` |
 | `.rgignore` | archive search exclusions | `human:2026-12-09` |
