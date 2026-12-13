@@ -614,11 +614,17 @@ test('a failed projection read becomes an empty state, never a status code', () 
     projectionState({ data: null, error: null, loading: false, failure: { code: 'no-run', status: 404 } }),
     { kind: 'no-case' },
   )
+  // A failed read renders as an error state, not as a status code — and since
+  // BUG-777 it keeps the failure's identity (`code`) and the raw text (`detail`)
+  // so the surface can name one failure differently from another.
   assert.deepEqual(
     projectionState({ data: null, error: null, loading: false, failure: { code: 'not-a-run', status: 404 } }),
-    { kind: 'error' },
+    { kind: 'error', code: 'not-a-run', detail: '' },
   )
-  assert.deepEqual(projectionState({ data: null, error: null, loading: false, failure: null }), { kind: 'error' })
+  assert.deepEqual(
+    projectionState({ data: null, error: null, loading: false, failure: null }),
+    { kind: 'error', code: null, detail: '' },
+  )
   assert.equal(projectionState({ data: null, error: null, loading: true }).kind, 'loading')
   assert.equal(projectionState({ data: { run: { id: 'x' } }, error: null, loading: false }).kind, 'ready')
 })
