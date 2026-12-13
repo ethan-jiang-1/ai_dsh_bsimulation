@@ -6,7 +6,7 @@ Blocking findings still open, each with the card it belongs to:
 
 - BUG-777: `projectionFailureHint` has no production caller; `helpers.tsx` still renders one generic sentence and `case-card.tsx` still shows raw `row.error`; the three hint keys exist in neither locale dictionary.
 - BUG-778: only the `JSON.parse` mechanism is wrapped; `withLock` ENOTDIR (`bsim status package.json`), `case-tar`, `case-export`, and `research plan` are untouched.
-- BUG-775: rule-id half fixed; **`sources.ts` now goes through `read.ts describeArtifactProblem`** (regression covers it). `panel.ts:265` still prefixes its own label — next.
+- BUG-775: only the rule-id half is fixed; `sources.ts`/`panel.ts` still name the artifact twice (the one owner `read.ts describeArtifactProblem` exists).
 - BUG-766: the named regression feeds literal numbers into a pure function, so reverting the CSS leaves it green; the only layout observation is the probe under `test:page`.
 - Family claim: `document.ts` gained a third copy while `assessment.ts` keeps its private pair; `migrate.ts` hand-copies the label grammar; the FINAL availability predicate is duplicated in `brief.ts` and `projection.ts` (the `process.ts` copy is fixed).
 
