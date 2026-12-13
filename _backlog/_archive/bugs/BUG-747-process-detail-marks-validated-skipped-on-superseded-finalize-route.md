@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: derived-surfaces-refresh
 family: derived-view-fidelity
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer7
+review_note: reviewer7 changes-required: 746 split out, the deleted suite restored, cluster metadata and 影响面 reconciled, the no-run guards removed with the reverse transition tested; pnpm backlog:prove-red BUG-747 RED then GREEN (BUG-743 carried in the same change)
 ---
 
 # BUG-747: buildProcessDetail 使用 hitl.some 判断 review_route finalize，用户改选 candidates 并推进后仍将 validated 误标为 skipped
