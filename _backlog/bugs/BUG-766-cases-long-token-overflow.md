@@ -2,7 +2,7 @@
 status: 已落修
 opened: 2026-12-14
 severity: P1
-fix: artifact-fact-propagates-to-views
+fix: case-list-token-containment
 family: artifact-fact-propagation
 ---
 
