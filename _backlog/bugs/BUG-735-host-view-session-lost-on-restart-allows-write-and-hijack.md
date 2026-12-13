@@ -48,9 +48,9 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/host-typed-tools.spec.ts -t "mode=view viewer session remains read-only"` -> FAIL `boot-2: read-only viewer must not see bizsim_calc  false !== true`（重启后的 viewer 重新拿到 typed tools，且 resume 后的事件让它可认领案件）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/host-typed-tools.spec.ts -t "mode=view viewer session remains read-only"` -> FAIL `boot-2: read-only viewer must not see bizsim_calc  false !== true`
 - 后绿: 同一命令 -> 1 passed（boot-2 无 typed tools、`bizsim_calc` 以 `BIZSIM_TOOL_ROLE_DENIED` 拒绝、模型字节不变、`state.session_id` 仍为 null）
-- 变异: `pnpm backlog:prove-red BUG-735-host-view-session-lost-on-restart-allows-write-and-hijack`（反向补丁见下：`isHostViewSession` 只读进程内集合）
+- 变异: `pnpm backlog:prove-red BUG-735-host-view-session-lost-on-restart-allows-write-and-hijack`（反向补丁见下）
 
 ```diff
 diff --git a/packages/bizsim-pack/src/host/workspace.ts b/packages/bizsim-pack/src/host/workspace.ts

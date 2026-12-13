@@ -49,22 +49,27 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "adopt fails closed"` -> FAIL `a null condition must be named, never a raw TypeError`（`conditions: [null]` 时抛出裸 `TypeError`；删除 `DECISION.json` 时 adopt 返回 0）
-- 后绿: 同一命令 -> 1 passed（未满足的 critical guard 阻断；null 条件按字段报错且无 TypeError；v12 缺简报时具名拒绝；legacy 案件仍可 adopt）
-- 变异: `pnpm backlog:prove-red BUG-740-adopt-fails-open-on-missing-decision-json-and-crashes-on-null-condition`（反向补丁见下：恢复缺简报放行与非对象裸解引用）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "adopt fails closed"` -> FAIL `a null condition must be named, never a raw TypeError`（裸 TypeError；删除简报时 adopt 返回 0）
+- 后绿: 同一命令 -> 1 passed（未满足 guard 阻断；null 与非数组容器具名报错；v12 缺简报拒绝且不记账；legacy 仍可 adopt）
+- 变异: `pnpm backlog:prove-red BUG-740-adopt-fails-open-on-missing-decision-json-and-crashes-on-null-condition`（反向补丁见下）
 
 ```diff
 diff --git a/packages/bizsim-pack/src/lib/brief-core.ts b/packages/bizsim-pack/src/lib/brief-core.ts
-index b904d9d5..ad18d6e0 100644
+index 4202879d..a254436a 100644
 --- a/packages/bizsim-pack/src/lib/brief-core.ts
 +++ b/packages/bizsim-pack/src/lib/brief-core.ts
-@@ -89,24 +89,10 @@ export interface ValidateBriefOptions {
+@@ -89,30 +89,10 @@ export interface ValidateBriefOptions {
   */
  export function adoptionGuardsOpen(brief: DecisionBrief | null | undefined): DecisionBriefGuard[] {
    if (!brief || brief.call?.recommendation !== 'conditional_go') return []
 -  // The brief comes from parsed JSON, so the declared type is a claim: read the
 -  // array as unknown and prove each element before touching it (BUG-740).
 -  const raw: unknown = brief.instrument?.validation?.conditions
+-  if (raw !== undefined && raw !== null && !Array.isArray(raw)) {
+-    // A present container that is not a list is a malformed brief, not "no
+-    // guards": shrinking the guard set silently is the defect (BUG-740).
+-    throw new Error(`instrument.validation.conditions must be an array; found ${typeof raw}`)
+-  }
 -  const conditions: readonly unknown[] = Array.isArray(raw) ? raw : []
 -  // A guard list is structured evidence: an element that is not an object is a
 -  // malformed brief, not an absent guard, so it fails closed with a name
@@ -80,25 +85,42 @@ index b904d9d5..ad18d6e0 100644
 -      guards.push(condition)
 -    }
 -  }
+-  return guards
 +  const conditions = Array.isArray(brief.instrument?.validation?.conditions)
 +    ? brief.instrument.validation.conditions
 +    : []
 +  return conditions.filter(condition => condition.severity === 'critical' && condition.status !== 'satisfied')
-   return guards
  }
  
+ const TOP_LEVEL = ['call', 'criteria', 'crux', 'change', 'against', 'gaps', 'instrument', 'ask', 'provenance'] as const
 diff --git a/packages/bizsim-pack/src/lib/ledger.ts b/packages/bizsim-pack/src/lib/ledger.ts
-index 13de1dfb..0012b8a4 100644
+index a6d0776e..311268ae 100644
 --- a/packages/bizsim-pack/src/lib/ledger.ts
 +++ b/packages/bizsim-pack/src/lib/ledger.ts
-@@ -319,17 +319,6 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
+@@ -12,13 +12,12 @@ import {
+   retryExhausted,
+ } from './decisions.ts'
+ import { parseDocument, splitRow, tableRows } from './document.ts'
+-import { BRIEF_SCHEMA_VERSION, adoptionGuardsOpen } from './brief-core.ts'
+-import { stateSchemaVersion } from './compat.ts'
++import { adoptionGuardsOpen } from './brief-core.ts'
+ import { planDigest } from './digest.ts'
+ import { headerValue } from './md.ts'
+ import { assertAgentPack } from './gates/agent-pack.ts'
+ import { portableCaseText } from './paths.ts'
+-import { PHASES, mutateState, nowIso, readState, withLock, type RunState } from './state.ts'
++import { mutateState, nowIso, readState, withLock, type RunState } from './state.ts'
+ import { appendContained, writeAtomic } from './write.ts'
+ import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
+ import { asText } from './value.ts'
+@@ -327,17 +326,6 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
                `cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(briefRes)}`,
              )
            }
 -          // A current-schema case at simulated and later phase owns a brief: its
 -          // absence is missing evidence, not a legacy run to adopt blind (BUG-740).
--          const schemaVersion = typeof state.run_schema_version === 'number' ? state.run_schema_version : 0
--          const requiresBrief = schemaVersion >= 9
+-          const schemaVersion = stateSchemaVersion(state)
+-          const requiresBrief = schemaVersion >= BRIEF_SCHEMA_VERSION
 -            && (PHASES as readonly string[]).indexOf(state.phase) >= (PHASES as readonly string[]).indexOf('simulated')
 -          if (requiresBrief) {
 -            throw new Error(

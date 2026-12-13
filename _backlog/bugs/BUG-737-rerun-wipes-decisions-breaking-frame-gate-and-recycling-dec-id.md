@@ -51,15 +51,28 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "bsim rerun preserves"` -> FAIL `0 !== 1`（`bsim rerun` 后 `--gate frame` 失败；下一次决策重发 DEC-001）
-- 后绿: 同一命令 -> 1 passed（H0 行前移、`--gate frame` PASS、归档账本保留为 history、新决策 DEC-003 大于全部历史）
-- 变异: `pnpm backlog:prove-red BUG-737-rerun-wipes-decisions-breaking-frame-gate-and-recycling-dec-id`（反向补丁见下：不再携带 H0 行、ID 分配器不扫 archive）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "bsim rerun preserves"` -> FAIL `rerun must preserve the H0 frame confirmation  1 !== 0`
+- 后绿: 同一命令 -> 1 passed（H0 行前移、`--gate frame` PASS、`--gate all` 不再报 frame、归档账本保留、新决策大于全部历史，含坏账本时不重发）
+- 变异: `pnpm backlog:prove-red BUG-737-rerun-wipes-decisions-breaking-frame-gate-and-recycling-dec-id`（反向补丁见下）
 
 ```diff
 diff --git a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
-index b4bd4577..dfaf26e8 100644
+index b4bd4577..2e661402 100644
 --- a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
 +++ b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
+@@ -1,10 +1,10 @@
+ import { requireDir, requireText, statusOf, validateFlags, type CliCommand } from '../args.ts'
+ import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+-import { appendCheckLog, appendJournal, archivedDecisionLines } from '../../../src/lib/ledger.ts'
++import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.ts'
+ import { templateDir } from '../../../src/lib/paths.ts'
+ import { stateSchemaVersion } from '../../../src/lib/compat.ts'
+ import { mutateState, readState, withLock } from '../../../src/lib/state.ts'
+-import { appendContained, rotateRunIterationDirs } from '../../../src/lib/write.ts'
++import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
+ 
+ const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions']
+ 
 @@ -35,12 +35,6 @@ export const rerun = {
        const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir())
        let next
@@ -74,12 +87,103 @@ index b4bd4577..dfaf26e8 100644
            draft.iteration = old + 1
            draft.phase = 'basis'
 diff --git a/packages/bizsim-pack/src/lib/ledger.ts b/packages/bizsim-pack/src/lib/ledger.ts
-index 13de1dfb..881f6bdf 100644
+index a6d0776e..b175ae63 100644
 --- a/packages/bizsim-pack/src/lib/ledger.ts
 +++ b/packages/bizsim-pack/src/lib/ledger.ts
-@@ -144,7 +144,7 @@ function highestArchivedDecisionId(runDir: string): number {
+@@ -6,12 +6,11 @@ import {
+   decisionNoteValue,
+   decisionRejection,
+   decisionRows,
+-  parseDecisionRows,
+   hasDecisionTypeAt,
+   latestDecision,
+   retryExhausted,
+ } from './decisions.ts'
+-import { parseDocument, splitRow, tableRows } from './document.ts'
++import { parseDocument, tableRows } from './document.ts'
+ import { BRIEF_SCHEMA_VERSION, adoptionGuardsOpen } from './brief-core.ts'
+ import { stateSchemaVersion } from './compat.ts'
+ import { planDigest } from './digest.ts'
+@@ -29,7 +28,6 @@ export {
+   decisionNoteValue,
+   decisionRejection,
+   decisionRows,
+-  parseDecisionRows,
+   hasDecisionTypeAt,
+   latestDecision,
+ }
+@@ -83,76 +81,8 @@ export function appendJournal(runDir: string, actor: string, text: string): void
  }
  
+ /** Next free DEC-NNN, derived from the ledger through the artifact grammar. */
+-/**
+- * Raw ledger lines of one confirmed decision type from an archived iteration.
+- *
+- * `bsim rerun` rotates `decisions/` per iteration, so a whole-case fact (H0's
+- * `frame_run confirm`) is carried forward as the same row rather than lost with
+- * the iteration it was recorded in (BUG-737). The id stays unique, and the
+- * allocator reads archived ids so it is never reused.
+- */
+-export function archivedDecisionLines(runDir: string, iteration: string | number, type: string): string[] {
+-  const files = caseFiles(runDir)
+-  const file = path.join(runDir, 'history', `iter-${iteration}`, 'decisions/DECISIONS.md')
+-  if (!files.exists(file)) return []
+-  let rows: ReturnType<typeof parseDecisionRows>
+-  try {
+-    rows = parseDecisionRows(files.read(file), `history/iter-${iteration}/decisions/DECISIONS.md`)
+-  } catch (error) {
+-    if (!(error instanceof Error && error.name === 'GrammarError')) throw error
+-    return []
+-  }
+-  const ids = new Set(rows.filter(row => row.type === type && row.status === 'confirmed').map(row => row.id))
+-  const lines: string[] = []
+-  for (const raw of files.read(file).split('\n')) {
+-    const line = raw.trim()
+-    if (!line.startsWith('| DEC-')) continue
+-    const [id = ''] = splitRow(line)
+-    if (ids.has(id.trim())) lines.push(line)
+-  }
+-  return lines
+-}
+-
+-/**
+- * The highest id any archived iteration already issued.
+- *
+- * A case rerun before the ledger stayed put has its earlier rows under
+- * `history/iter-<n>/decisions/`; the protocol forbids reusing an id "even after
+- * deletion", so the allocator must read those copies too (BUG-737).
+- */
+-function highestArchivedDecisionId(runDir: string): number {
+-  const files = caseFiles(runDir)
+-  const history = path.join(runDir, 'history')
+-  if (!files.exists(history)) return 0
+-  let highest = 0
+-  for (const name of files.list(history)) {
+-    if (!name.startsWith('iter-')) continue
+-    const ledger = path.join(history, name, 'decisions/DECISIONS.md')
+-    if (!files.exists(ledger)) continue
+-    const text = files.read(ledger)
+-    let rows
+-    try {
+-      rows = parseDecisionRows(text, `history/${name}/decisions/DECISIONS.md`)
+-      for (const row of rows) {
+-        const match = /^DEC-(\d+)$/.exec(row.id)
+-        if (match?.[1]) highest = Math.max(highest, Number(match[1]))
+-      }
+-      continue
+-    } catch (error) {
+-      if (!(error instanceof Error && error.name === 'GrammarError')) throw error
+-    }
+-    // A malformed archived ledger still names ids: scan its text so a reuse is
+-    // impossible even when the rows cannot be parsed (the protocol forbids a
+-    // reused id "even after deletion"). The carry stays skipped.
+-    for (const match of text.matchAll(/\bDEC-(\d+)\b/g)) {
+-      if (match[1]) highest = Math.max(highest, Number(match[1]))
+-    }
+-  }
+-  return highest
+-}
+-
  function nextDecisionId(runDir: string): string {
 -  let highest = highestArchivedDecisionId(runDir)
 +  let highest = 0

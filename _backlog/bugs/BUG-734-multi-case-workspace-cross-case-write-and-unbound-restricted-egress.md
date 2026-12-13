@@ -52,27 +52,43 @@ family: host-write-egress-fence
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/dsh-agent-loop-host.spec.ts -t "cross-case ANSWERS"` -> FAIL `AssertionError: a session must not write a sibling case ANSWERS.json  true !== false`（绑定 `case-unowned` 的会话写入了 `case-alpha` 的 ANSWERS）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/dsh-agent-loop-host.spec.ts -t "cross-case ANSWERS"` -> FAIL `a session must not write a sibling case ANSWERS.json  true !== false`
 - 后绿: 同一命令 -> 1 passed（兄弟案件写入被拒；未绑定会话在含受限案件的工作区不放行 web 与 shell；无案件工作区仍放行）
-- 变异: `pnpm backlog:prove-red BUG-734-multi-case-workspace-cross-case-write-and-unbound-restricted-egress`（反向补丁见下：写围栏只比对绑定案件、未绑定 web 直接放行）
+- 变异: `pnpm backlog:prove-red BUG-734-multi-case-workspace-cross-case-write-and-unbound-restricted-egress`（反向补丁见下）
 
 ```diff
 diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
-index 591db084..27a6c20b 100644
+index 2b2e2767..e9a7cc5d 100644
 --- a/packages/bizsim-pack/src/hitl/egress.ts
 +++ b/packages/bizsim-pack/src/hitl/egress.ts
-@@ -418,8 +418,8 @@ export function answersWriteDecision(
+@@ -577,25 +577,8 @@ export function answersWriteDecision(
    args: unknown = {},
    options: { readonly cwd?: string | null | undefined } = {},
  ): PolicyDenyDecision | null {
--  const { run, cases } = scopeOf(scope)
--  const dirs = cases.length > 0 ? cases : (run === null ? [] : [run])
-+  const { run } = scopeOf(scope)
-+  const dirs = run === null ? [] : [run]
+-  const { run, cases, unreadable, workspace } = scopeOf(scope)
++  const { run, cases } = scopeOf(scope)
+   const dirs = cases.length > 0 ? cases : (run === null ? [] : [run])
+-  if (unreadable && typeof workspace === 'string') {
+-    // The workspace holds cases we could not list: a write under its run set
+-    // cannot be attributed, so it fails closed like the egress fences (BUG-734).
+-    const base = typeof options.cwd === 'string' && options.cwd.trim() !== '' ? options.cwd : (run ?? workspace)
+-    const runsRoot = canonicalPath(path.join(workspace, 'runs')).toLowerCase()
+-    if (WRITE_TOOLS.has(toolName) || (toolName === 'str_replace_editor' && isRecord(args) && args.command !== 'view')) {
+-      for (const rawTarget of argPathsOf(toolName, args)) {
+-        const resolved = canonicalPath(path.resolve(base, expandHome(rawTarget))).toLowerCase()
+-        if (resolved === runsRoot || resolved.startsWith(`${runsRoot}${path.sep.toLowerCase()}`)) {
+-          return denyPolicy(
+-            BIZSIM_ERROR_CODES.WORKSPACE_UNREADABLE,
+-            `write denied: ${rawTarget} is inside an unreadable case run set, so its owner cannot be proven`,
+-          )
+-        }
+-      }
+-    }
+-  }
    if (dirs.length === 0) return null
    const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
      ? options.cwd
-@@ -449,23 +449,8 @@ export function answersWriteDecision(
+@@ -623,23 +606,8 @@ export function answersWriteDecision(
  /** Decide whether a `web_fetch` or `web_search` call is permitted by run posture and `research/plan.json`. */
  export function webEgressDecision(scope: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
    if (!WEB_TOOLS.has(toolName)) return null
