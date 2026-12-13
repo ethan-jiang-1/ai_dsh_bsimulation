@@ -61,3 +61,16 @@ Drafted `mutateStateWithAudit` in `src/lib/state.ts` (state.json + CURRENT.md + 
 3. **The regression could not be made to fail**: an unwritable `logs/checks.md` and a symlinked `state.json` both throw *before* the commit block, so a test built on them passes with the old order too. The distinguishing case is the stale-`expect` refusal between `readState` and the commit, which needs a fault-injection hook (or a concurrent writer) to force.
 
 Next attempt should add the export to the pinned surface first, put the audit on `MutateStateOptions`, and prove it with a stale-expect injection rather than a filesystem fault.
+
+## Round 45: the helper landed and was reverted again — new information
+
+`mutateStateWithAudit` (options.audit, single `writeTransaction`, export added to the pinned surface) and the rewired `advance` **type-checked and the new atomicity regression passed**, but four existing suites went red:
+
+- `bsim advance --to validated refuses candidate PLAN.md with plan_level sketch and leaves state at candidates`
+- `bsim rerun preserves H0 frame confirmation …`
+- `bsim decide adopt fails closed on missing DECISION.json at v12 …`
+- `bsim brief --write preflight rejects directory-swapped deliverables/FINAL.md … atomically`
+
+Each of those makes `logs/checks.md` unwritable (or its parent) and asserts on the *old* failure shape: the transition aborts, the phase stays, and the FAIL row is appended by the handler. Writing `checks.md` inside the state transaction changes both the error and whether a row exists, so the contracts those tests pin need to be re-read before the helper can land — not adjusted to fit it.
+
+**Next attempt must:** read those four tests first, decide which behaviour the contract actually wants when the audit sink is unwritable (refuse the transition, or commit without the row and report it), and only then wire the helper. The helper itself is written and its atomicity proof works; the blocker is the four contracts downstream of it.
