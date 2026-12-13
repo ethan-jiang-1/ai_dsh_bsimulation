@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: artifact-file-kind-preflight
 family: artifact-file-kind-preflight
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer6
+review_note: reviewer6 approve at 8c13f483; pnpm backlog:prove-red BUG-745 RED then GREEN (regenerated patch)
 ---
 
 # BUG-745: bsim brief --write 静默跳过目录化的 deliverables/FINAL.md，且 preflight 漏检目录化的 assessment/ASSESSMENT.md
