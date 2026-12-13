@@ -8,7 +8,7 @@
 ## How to read an archived change
 
 - “New runs are vN” is an era fact, not a current rule. The current run schema is
-  v11; the pack supports v7..v11.
+  v12; the pack supports v7..v12.
 - A change with `Removed: 0` can still have been superseded by a later change.
 - Do not copy an archived requirement into a new proposal. Cite the current spec.
 - Do not edit an archived conclusion. Add a row here or a banner on the affected
@@ -29,8 +29,9 @@
 | v9 | 2026-10-23 | `2026-10-23-decision-brief-minimum` | authored `DECISION.json` and rendered brief |
 | v10 | 2026-10-25 | `2026-10-25-case-portability` | pack identity, relocatable entry, `closed_unpublished` |
 | v11 | 2026-11-12 | `2026-11-12-bilingual-run-language` | delivery language and closed-enum run posture (`frame/GOAL.md`) |
+| v12 | 2026-12-13 | `2026-12-13-simulation-method-registry-and-host-service` | simulation method declaration (`state.simulation`) and 3-layer method registry |
 
-`v1..v6` are historical contracts; `v7..v11` remain in the support range. The
+`v1..v6` are historical contracts; `v7..v12` remain in the support range. The
 era table is a reading aid, not a second compatibility table.
 
 ## Superseded or amended

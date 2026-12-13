@@ -121,7 +121,7 @@ the source only with explicit `--move`. The old directory is never rewritten.
 
 ## Migration and compatibility
 
-`run_schema_version` is the hard compatibility unit: the pack supports `v7..v11`
+`run_schema_version` is the hard compatibility unit: the pack supports `v7..v12`
 and a run outside the range fails closed. A same-schema behavior-digest
 difference is refused until `bsim accept-pack <run>` records the current
 identity in `state.pack_accept`. `bsim migrate-case <old> <new>` copies a

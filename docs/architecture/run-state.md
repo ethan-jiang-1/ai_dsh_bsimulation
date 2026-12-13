@@ -133,7 +133,8 @@ the table.
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
   "language": "zh | en (absent = zh)",
-  "run_schema_version": "9 | 10 | 11",
+  "run_schema_version": "9 | 10 | 11 | 12",
+  "simulation": "{ method, method_version } (absent on v7..v11 -> what-if v1)",
   "basis_digest_version": "1 | 2 (absent = 1)",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "agent_pack": { "name": "dsh-bizsim-pack", "version": "0.1.0", "digest": "64-hex", "behaviorDigest": "64-hex", "assetsDigest": "64-hex" },
@@ -162,7 +163,7 @@ The complete verb-to-module index lives in
 invocations:
 
 ```sh
-bsim init --workspace <dir> [--slug <s>] --bp <path> --type <type> [--language <zh|en>] [--question <text>]
+bsim init --workspace <dir> [--slug <s>] --bp <path> --type <type> [--method <id>] [--language <zh|en>] [--question <text>]
 bsim check <runDir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>   # required
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|basis_authorize|review_route|candidate_selection|candidate_disposition|block_disposition> --option <...> [--owner human|operator] [--candidate <id>] [--candidates <id,id,id>] [--digest <64-hex>] [--authorize-candidates] [--note <text>]
@@ -222,8 +223,8 @@ init. `structure` requires the current phase's set (with `quick_review` /
 long-run exceptions) and keeps its state/record/freeze/FINAL checks. A v7 run
 keeps the old 19-file list; there is no migration.
 
-For v9+, the same on-demand init applies; `RUN_SCHEMA_VERSION` is now `11` (v11 adds `## Run posture` in `frame/GOAL.md`). A v9
-to v11 case authors `assessment/DECISION.json`; `structure` requires it at `simulated`+ (the
+For v9+, the same on-demand init applies; `RUN_SCHEMA_VERSION` is now `12` (v11 adds `## Run posture` in `frame/GOAL.md`, and v12 adds `simulation: { method, method_version }` while reading v7..v11 omissions as `what-if` v1 without migration). A v9
+to v12 case authors `assessment/DECISION.json`; `structure` requires it at `simulated`+ (the
 same set as ASSESSMENT), and the `brief` gate checks it at `reviewed`/`closed`.
 `bsim brief <run> [--write]` renders the marked `## Decision brief` region and
 records its digest; the v9+ FINAL replaces `## One-minute summary` with that
@@ -251,7 +252,7 @@ question and next action.
 
 A run without `run_schema_version` is **legacy**. A v9 run has no
 `agent_pack`; the pack gate reports it as `unpinned`, not PASS. A v10+ run
-requires the pack identity. The pack gate supports `v7..v11`; a same-schema
+requires the pack identity. The pack gate supports `v7..v12`; a same-schema
 digest difference is refused until `bsim accept-pack <case>` records the current
 identity in `state.pack_accept`, and an unsupported schema stays fail-closed.
 `bsim migrate-case <old> <new>` copies a case forward; the old directory is

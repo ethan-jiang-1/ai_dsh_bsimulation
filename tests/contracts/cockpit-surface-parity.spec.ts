@@ -326,6 +326,7 @@ function toClientProcess(d: ServerProcessDetail): ClientProcessDetail {
 
 function toClientStudio(s: ServerStudioDetail): StudioData {
   return {
+    method: s.method,
     basis: { counts: s.basis.counts, items: s.basis.items },
     sources: s.sources,
     model: { derived: s.model.derived, numericBasis: s.model.numericBasis },

@@ -29,18 +29,19 @@ do not read all of `src/`.
 | `evidence` | `session-log.ts`, `trace.ts`, `present-receipt.ts`, `trajectory-diagnose.ts` | log adapter, derived TRACE, portable receipt, read-only multi-role trajectory & `/export` ZIP diagnosis |
 | `method` | `research.ts`, `calc.ts`, `document.ts`, `md.ts`, `read.ts`, `write.ts`, `value.ts` | approved research, formula registry, the artifact grammar parser, structural queries over it, the `exists`/`read` pair, the shared `G17`–`G20` atomic/transactional write channel, the shared `isRecord`/`stableStringify` |
 
-`gates/` is the only subdirectory: a gate is one file because each is an
-independently testable red/green contract. Do not add a module for a helper that
-one file uses twice.
+`gates/` and `methods/` are the only subdirectories: a gate is one file because each is an
+independently testable red/green contract, and `methods/` holds one file per registered simulation method.
+Do not add a module for a helper that one file uses twice.
 
 ## Other halves
 
 | Dir | Role |
 |---|---|
-| `shared/` | `contracts.ts` (enums, error codes, DTOs), `what-if.ts` (isomorphic calculator formulas & unit validators); zero `node:*` imports |
+| `shared/` | `contracts.ts` (enums, error codes, DTOs), `what-if.ts` (isomorphic calculator formulas & unit validators), `shared/methods/` (`types.ts`, `what-if.ts`, `registry.ts`: isomorphic simulation method metadata & declaration validators); zero `node:*` imports |
+| `lib/methods/` | `types.ts`, `studio-helpers.ts`, `what-if.ts`, `registry.ts` (Node-side simulation method execution, `scenario`/`structure` gate dispatch, Studio model projection, and `explain` registry) |
 | `cockpit/` | `projection.ts` (read model), `routes.ts` (nine routes: four read-only + four write + settings), `cases.ts`, `process.ts`, `studio.ts`, `basis-counts.ts` |
 | `hitl/` | `answers.ts` (run-scoped H0 answers), `egress.ts` (restricted/secret source guard) |
-| `host/` | `receipts.ts` (host half writes `logs/present.jsonl`), `session-link.ts` (auto-links a `session/created` event through the bsim writer), `workspace.ts` (resolves and binds the session's run bundle), `default-workspace.ts` (fresh-home `default-bsim-workspace` bootstrap and idempotent registration via `workspaceRegistry`), `credentials.ts` (boot-time credential inheritance from the user's default home; missing-only, never boot-blocking), `trace-log.ts` (DSH-native `ctx.logger('bizsim:...')` trace emitter, redacted rotating `ctx.logger.exporter()` sink to `$DSH_HOME/logs/bizsim-host.jsonl`, and read-only finalized tool-result runtime smell observer) |
+| `host/` | `bizsim-service.ts` (`ctx.provide('bizsim', service)` zero-dependency host service facade), `receipts.ts` (host half writes `logs/present.jsonl`), `session-link.ts` (auto-links a `session/created` event through the bsim writer), `workspace.ts` (resolves and binds the session's run bundle), `default-workspace.ts` (fresh-home `default-bsim-workspace` bootstrap and idempotent registration via `workspaceRegistry`), `credentials.ts` (boot-time credential inheritance from the user's default home; missing-only, never boot-blocking), `trace-log.ts` (DSH-native `ctx.logger('bizsim:...')` trace emitter, redacted rotating `ctx.logger.exporter()` sink to `$DSH_HOME/logs/bizsim-host.jsonl`, and read-only finalized tool-result runtime smell observer) |
 
 `../lib/client.js` is the single prebuilt loader wrapper; its source map and UI
 rules live in [client/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/client/README.md) and

@@ -4,6 +4,8 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli-main.ts'
 import { GATES } from '../../packages/bizsim-pack/src/lib/check.ts'
+import { listSharedSimulationMethods } from '../../packages/bizsim-pack/src/shared/methods/registry.ts'
+import { DEFAULT_SIMULATION_METHOD } from '../../packages/bizsim-pack/src/shared/methods/types.ts'
 import { SHARED_FORMULAS, SHARED_METRIC_LABELS } from '../../packages/bizsim-pack/src/shared/what-if.ts'
 import { assertSupportedNode } from '../dev/require-node.ts'
 
@@ -122,14 +124,21 @@ function renderFormulaSection(): string[] {
 }
 
 function renderMethodsSection(): string[] {
-  return [
+  const lines = [
     '## Simulation Methods',
     '',
-    '| Method ID | Status | Shared engine | Host / CLI calculator |',
-    '|---|---|---|---|',
-    '| `what-if` | active (default) | `packages/bizsim-pack/src/shared/what-if.ts` | `calc.ts` (`packages/bizsim-pack/src/lib/`) |',
-    '',
+    '| Method ID | Version | Status | Shared engine | Host / CLI engine | Formulas |',
+    '|---|---|---|---|---|---|',
   ]
+  for (const method of listSharedSimulationMethods()) {
+    const status = method.id === DEFAULT_SIMULATION_METHOD ? 'active (default)' : 'active'
+    const formulas = method.formulaIds.length > 0 ? method.formulaIds.map(id => `\`${id}\``).join(', ') : '—'
+    lines.push(
+      `| \`${method.id}\` | v${method.version} | ${status} | \`${method.sharedEnginePath}\` | \`${method.hostEnginePath}\` | ${formulas} |`,
+    )
+  }
+  lines.push('')
+  return lines
 }
 
 function renderGatesSection(): string[] {

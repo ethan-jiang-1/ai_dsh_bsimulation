@@ -11,6 +11,8 @@ import { freezeTraceSummary } from '../../../src/lib/trace.ts'
 import { describeManualDrift } from '../../../src/lib/manual.ts'
 import { publishRun } from '../../../src/lib/publish.ts'
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.ts'
+import { getSharedSimulationMethod } from '../../../src/shared/methods/registry.ts'
+import { DEFAULT_SIMULATION_METHOD } from '../../../src/shared/methods/types.ts'
 import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts'
 import { phaseGates, runGates } from '../../../src/lib/check.ts'
 import { runSchemaVersion } from '../../../src/lib/gates/read-state.ts'
@@ -28,7 +30,7 @@ import { assertContainedInbox, assertSafeTextBpBuffer } from '../../../src/lib/i
 
 /** CLI command for `bsim init ...`. */
 export const init = {
-  usage: 'bsim init --workspace <dir> [--slug <s>] [--bp <path>] [--inbox <dir>] --type <quick_review|stress_test|decision_review> [--language <zh|en>] [--question <text>]',
+  usage: 'bsim init --workspace <dir> [--slug <s>] [--bp <path>] [--inbox <dir>] --type <quick_review|stress_test|decision_review> [--method <id>] [--language <zh|en>] [--question <text>]',
   positionalMax: 0,
   flags: {
     workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <project dir>' },
@@ -36,6 +38,7 @@ export const init = {
     bp: { type: 'string' },
     inbox: { type: 'string' },
     type: { type: 'string' },
+    method: { type: 'string' },
     language: { type: 'string' },
     question: { type: 'string' },
   },
@@ -76,6 +79,7 @@ export const init = {
       assertSafeTextBpBuffer(bpBytes, path.basename(bpPath))
     }
     const runType = assertRunType(requireText(flags, 'type'))
+    const simulationMethod = getSharedSimulationMethod(optionalText(flags, 'method', DEFAULT_SIMULATION_METHOD)).id
     // The explicit flag, then the interface locale the cockpit recorded in the
     // workspace settings, then zh. The source is recorded in the run's check log.
     const delivery = resolveDeliveryLanguage({
@@ -111,6 +115,7 @@ export const init = {
       runType,
       language: delivery.language,
       languageSource: delivery.source,
+      simulationMethod,
       question,
     })
     if (!runsExisted) {

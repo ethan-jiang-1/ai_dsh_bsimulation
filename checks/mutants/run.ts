@@ -587,7 +587,7 @@ export const MUTANTS: MutantSpec[] = [
   {
     id: 'M57',
     name: 'decision-studio WhatIfLab skips overrides reset when switching runPath',
-    file: 'packages/bizsim-pack/src/client/decision/decision-studio.tsx',
+    file: 'packages/bizsim-pack/src/client/decision/studio-labs.tsx',
     from: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n    }',
     to: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n    }',
     suite: 'tests/contracts/cockpit-studio.spec.ts',

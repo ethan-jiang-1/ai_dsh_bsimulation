@@ -14,7 +14,7 @@
 - posture: none
 - language: zh
 - iteration: 0
-- schema: 11
+- schema: 12
 - active_decision: none
 - active_candidate: none
 

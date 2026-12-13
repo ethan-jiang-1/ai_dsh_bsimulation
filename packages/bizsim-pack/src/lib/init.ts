@@ -29,6 +29,8 @@ import {
   writeStateAtomic,
   type RunState,
 } from './state.ts'
+import { getSharedSimulationMethod } from '../shared/methods/registry.ts'
+import { DEFAULT_SIMULATION_METHOD } from '../shared/methods/types.ts'
 import { assertStructuralClean, parseDocument, startsAsBlockStructure } from './document.ts'
 import { sectionBody } from './md.ts'
 import { parseJsonObject } from './read.ts'
@@ -42,6 +44,7 @@ export interface InitRunOptions {
   readonly runType: string
   readonly language?: string | undefined
   readonly languageSource?: string | null | undefined
+  readonly simulationMethod?: string | undefined
   readonly question?: string | undefined
 }
 
@@ -226,6 +229,7 @@ export function initRun({
   runType,
   language,
   languageSource = null,
+  simulationMethod = DEFAULT_SIMULATION_METHOD,
   question = 'TBD in H0.',
 }: InitRunOptions): RunState {
   const dir = path.resolve(runDir)
@@ -245,6 +249,7 @@ export function initRun({
   const delivery = language === undefined
     ? { language: DEFAULT_LANGUAGE, source: 'default' }
     : { language: assertLanguage(language), source: languageSource ?? 'explicit' }
+  const methodSpec = getSharedSimulationMethod(simulationMethod)
   if (typeof question !== 'string' || question.trim() === '' || /[\r\n]/.test(question)) {
     throw new Error('question must be a non-empty single line')
   }
@@ -287,6 +292,7 @@ export function initRun({
       runId: path.basename(dir),
       runType,
       language: delivery.language,
+      simulationMethod: methodSpec.id,
       bpSha256: bpSha,
       createdWith: `dsh-bizsim-pack@${packVersion()}`,
     })

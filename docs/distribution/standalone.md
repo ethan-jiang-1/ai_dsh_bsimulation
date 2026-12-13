@@ -172,7 +172,7 @@ unchanged unless `--move` is passed, and the copy records
 - **Local execution evidence.** The DSH session log lives under `$DSH_HOME`.
   Moving a run to another home lets you read, check, and continue it with a
   compatible pack, but `publish` cannot re-prove the original present record.
-- **Pack version.** A v10+ run (current schema: v11) records `agent_pack`. A
+- **Pack version.** A v10+ run (current schema: v12) records `agent_pack`. A
   same-schema behavior-digest drift warns on read and fails closed on write
   until `bsim accept-pack <run>` records explicit acceptance (or `bsim
   migrate-case <old> <new>` copies the run forward); an unsupported schema

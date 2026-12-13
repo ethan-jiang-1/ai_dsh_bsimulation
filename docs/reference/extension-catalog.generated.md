@@ -26,9 +26,9 @@
 
 ## Simulation Methods
 
-| Method ID | Status | Shared engine | Host / CLI calculator |
-|---|---|---|---|
-| `what-if` | active (default) | `packages/bizsim-pack/src/shared/what-if.ts` | `calc.ts` (`packages/bizsim-pack/src/lib/`) |
+| Method ID | Version | Status | Shared engine | Host / CLI engine | Formulas |
+|---|---|---|---|---|---|
+| `what-if` | v1 | active (default) | `packages/bizsim-pack/src/shared/methods/what-if.ts` | `packages/bizsim-pack/src/lib/methods/what-if.ts` | `calc.cac.v1`, `calc.human_efficiency.v1`, `calc.ltv.v1`, `calc.revenue.v1`, `calc.runway.v1` |
 
 ## Product Run Gates (`bsim check`)
 

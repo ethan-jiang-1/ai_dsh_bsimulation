@@ -65,7 +65,7 @@ test('a v8 init has no later-phase real artifacts', () => {
   ]) {
     assert.equal(fs.existsSync(path.join(runDir, rel)), true, `${rel} must be present`)
   }
-  assert.equal(readState(runDir).run_schema_version, 11)
+  assert.equal(readState(runDir).run_schema_version, 12)
 })
 
 test('the current structure gate follows the current phase and run type', () => {
@@ -107,7 +107,7 @@ test('the current structure gate follows the current phase and run type', () => 
 test('a v8 run keeps its structure gate without the brief', () => {
   const runDir = freshRun({ type: 'quick_review' })
   const record = path.join(runDir, 'RUN_RECORD.md')
-  fs.writeFileSync(record, fs.readFileSync(record, 'utf8').replace('| run_schema_version | 11 |', '| run_schema_version | 8 |'), 'utf8')
+  fs.writeFileSync(record, fs.readFileSync(record, 'utf8').replace(/\|\s*run_schema_version\s*\|\s*\d+\s*\|/, '| run_schema_version | 8 |'), 'utf8')
   mutateState(runDir, (state) => { state.run_schema_version = 8 })
   writeBasis(runDir)
   writeScenarios(runDir)

@@ -7,6 +7,15 @@ import { archivedReplacementHint, canonicalPath } from './paths.ts'
 import { writeAtomic, writeTransaction } from './write.ts'
 import { caseFiles } from './read.ts'
 import { asText, errorCodeOf, isRecord } from './value.ts'
+import {
+  getSharedSimulationMethod,
+  resolveSimulationDeclaration,
+} from '../shared/methods/registry.ts'
+import {
+  DEFAULT_SIMULATION_METHOD,
+  DEFAULT_SIMULATION_METHOD_VERSION,
+  type SimulationMethodDeclaration,
+} from '../shared/methods/types.ts'
 
 export const PHASES = [
   'intake',
@@ -37,7 +46,7 @@ export const DEFAULT_LANGUAGE = 'zh' as const
 export type RunLanguage = (typeof LANGUAGES)[number]
 
 /** Current run-contract version; bumped when a new required artifact/gate lands. */
-export const RUN_SCHEMA_VERSION = 11
+export const RUN_SCHEMA_VERSION = 12
 
 export const STATUSES = [
   'draft_by_agent',
@@ -75,11 +84,14 @@ export interface MigratedFromRecord {
   readonly [key: string]: unknown
 }
 
+export type SimulationState = SimulationMethodDeclaration
+
 export interface RunState {
   run_id: string
   run_type: string
   language?: string | undefined
   run_schema_version?: number | undefined
+  simulation?: SimulationState | undefined
   basis_digest_version?: number | undefined
   created_with?: string | undefined
   agent_pack?: AgentPackState | PackIdentity | null | undefined
@@ -105,6 +117,7 @@ export interface NewStateInput {
   readonly runType: string
   readonly bpSha256: string
   readonly language?: unknown
+  readonly simulationMethod?: string | undefined
   readonly createdWith?: string | undefined
   readonly agentPack?: PackIdentity | AgentPackState | undefined
   readonly now?: string | undefined
@@ -129,6 +142,26 @@ export function languageOf(state: { readonly language?: unknown } | null | undef
   return typeof lang === 'string' && (LANGUAGES as readonly string[]).includes(lang)
     ? (lang as RunLanguage)
     : DEFAULT_LANGUAGE
+}
+
+/** Reject a missing or invalid `simulation` declaration on a case state object. */
+export function assertSimulationMethod(value: unknown): SimulationState {
+  if (!isRecord(value)) {
+    throw new Error('simulation must be an object with { method, method_version }')
+  }
+  return resolveSimulationDeclaration(value)
+}
+
+/**
+ * Resolve the case's declared simulation method read-only.
+ * Legacy `v7..v11` states omitting `simulation` fall back to `{ method: 'what-if', method_version: 1 }`
+ * without rewriting `state.json` (`R-028`).
+ */
+export function simulationMethodOf(state: { readonly simulation?: unknown } | null | undefined): SimulationState {
+  if (!state || state.simulation === undefined) {
+    return { method: DEFAULT_SIMULATION_METHOD, method_version: DEFAULT_SIMULATION_METHOD_VERSION }
+  }
+  return assertSimulationMethod(state.simulation)
 }
 
 function isAgentPack(value: unknown): boolean {
@@ -161,6 +194,7 @@ export function newState({
   runType,
   bpSha256,
   language = DEFAULT_LANGUAGE,
+  simulationMethod = DEFAULT_SIMULATION_METHOD,
   createdWith = 'unknown',
   agentPack = packIdentity(),
   now = nowIso(),
@@ -169,11 +203,13 @@ export function newState({
     throw new Error(`invalid run type: ${runType}`)
   }
   const deliveryLanguage = assertLanguage(language)
+  const methodSpec = getSharedSimulationMethod(simulationMethod)
   return {
     run_id: runId,
     run_type: runType,
     language: deliveryLanguage,
     run_schema_version: RUN_SCHEMA_VERSION,
+    simulation: { method: methodSpec.id, method_version: methodSpec.version },
     basis_digest_version: 2,
     created_with: createdWith,
     agent_pack: agentPack,
@@ -223,9 +259,12 @@ export function readState(runDir: string): RunState {
   return state
 }
 
-function validateLanguage(state: Record<string, unknown>): void {
+function validateLanguageAndSimulation(state: Record<string, unknown>): void {
   if ('language' in state && (typeof state.language !== 'string' || !(LANGUAGES as readonly string[]).includes(state.language))) {
     throw new Error(`invalid language: ${asText(state.language)}; expected ${LANGUAGES.join('|')}`)
+  }
+  if ('simulation' in state && state.simulation !== undefined) {
+    assertSimulationMethod(state.simulation)
   }
 }
 
@@ -283,7 +322,7 @@ export function validateState(state: unknown): state is RunState {
   if (typeof state.status !== 'string' || !(STATUSES as readonly string[]).includes(state.status)) {
     throw new Error(`invalid status: ${asText(state.status)}`)
   }
-  validateLanguage(state)
+  validateLanguageAndSimulation(state)
   validatePackAndMigration(state)
   if ('run_schema_version' in state) {
     if (typeof state.run_schema_version !== 'number' || !Number.isInteger(state.run_schema_version) || state.run_schema_version < 1) {

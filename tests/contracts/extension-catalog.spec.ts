@@ -6,6 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FORMULAS } from '../../packages/bizsim-pack/src/lib/calc.ts'
 import { GATES } from '../../packages/bizsim-pack/src/lib/check.ts'
+import { listSharedSimulationMethods } from '../../packages/bizsim-pack/src/shared/methods/registry.ts'
 import { SHARED_FORMULAS, SHARED_METRIC_LABELS } from '../../packages/bizsim-pack/src/shared/what-if.ts'
 import {
   EXTENSION_CATALOG_REL,
@@ -29,7 +30,7 @@ test('what-if formulas and metric labels share one source across shared, lib/cal
   assert.match(clientCalcText, /WHAT_IF_FORMULAS\s*=\s*SHARED_FORMULAS/)
 
   for (const rel of [
-    'packages/bizsim-pack/src/cockpit/studio.ts',
+    'packages/bizsim-pack/src/lib/methods/what-if.ts',
     'packages/bizsim-pack/src/client/contract/what-if-calc.ts',
   ]) {
     const src = read(rel)
@@ -47,6 +48,10 @@ test('docs/reference/extension-catalog.generated.md matches live source with zer
   }
   for (const gate of GATES) {
     assert.ok(rendered.includes(`\`${gate}\``), `catalog missing gate ${gate}`)
+  }
+  for (const method of listSharedSimulationMethods()) {
+    assert.ok(rendered.includes(`\`${method.id}\``), `catalog missing method ${method.id}`)
+    assert.ok(rendered.includes(`\`${method.sharedEnginePath}\``), `catalog missing shared engine ${method.sharedEnginePath}`)
   }
 })
 

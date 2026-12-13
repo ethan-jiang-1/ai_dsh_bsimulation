@@ -8,7 +8,7 @@
 | field | value |
 |---|---|
 | run_id | case-auth-test |
-| run_schema_version | 11 |
+| run_schema_version | 12 |
 | created_with | dsh-bizsim-pack@0.6.3 |
 | agent_pack_name | dsh-bizsim-pack |
 | agent_pack_version | 0.6.3 |

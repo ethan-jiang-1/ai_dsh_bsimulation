@@ -325,6 +325,7 @@ export interface StudioVerdictRow {
 }
 
 export interface StudioData {
+  method?: string | undefined
   basis?: {
     items?: readonly StudioBasisItem[] | undefined
     counts?: ReliabilitySummary['evidence'] | undefined

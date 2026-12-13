@@ -13,7 +13,7 @@ import {
 } from '../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/contract/what-if-calc.ts'
-import { WhatIfLab, decisionDocument } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
+import { STUDIO_LABS, WhatIfLab, decisionDocument, resolveStudioLab } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
 import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 import { BasisRefChip } from '../../packages/bizsim-pack/src/client/decision/charts.tsx'
 import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx'
@@ -899,4 +899,16 @@ test('useProcess and useStudio refresh when projection advances without polling 
     runtime.dispose()
     resetStore()
   }
+})
+
+test('STUDIO_LABS dispatches WhatIfLab for what-if and legacy omitted methods and returns null for unknown methods', () => {
+  assert.strictEqual(STUDIO_LABS['what-if']?.component, WhatIfLab)
+  assert.strictEqual(resolveStudioLab(undefined)?.component, WhatIfLab)
+  assert.strictEqual(resolveStudioLab('what-if')?.component, WhatIfLab)
+  assert.equal(resolveStudioLab('unknown-method'), null)
+
+  const runDir = seedStudioCase()
+  const detail = buildStudioDetail(runDir)
+  assert.equal(detail.method, 'what-if')
+  assert.equal(STUDIO_LABS['what-if']?.hasData(toClientStudio(detail)), true)
 })

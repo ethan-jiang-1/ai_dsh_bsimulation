@@ -13,7 +13,7 @@ type: Feature
 ### 问题
 
 1. **真实 BP 评审高频遇到单点 What-If 无法表达的时间维问题**：例如现金断流峰值期（`cash_trough_period`）、最低现金谷底（`min_cash`）、回本周期（`payback_period`）、扩编与资本开支爬坡、应收/应付账款与流失率滞后，以及跨路线分阶段投入的 TCO 对比。
-2. **仅凭单一方法无法证明扩展框架真实正交**：[Wave 2](2026-12-13-simulation-method-registry-and-host-service.md) 抽取了 `SimulationMethod` 契约，但只有在治理内核零修改的前提下接入一个数据形状与视图完全不同的第二个具体方法，才能验证该抽象不是为 `what-if` 量身定做的假扩展。
+2. **仅凭单一方法无法证明扩展框架真实正交**：[Wave 2（已结）](../_archive/issues/2026-12-13-simulation-method-registry-and-host-service.md) 抽取了 `SimulationMethod` 契约，但只有在治理内核零修改的前提下接入一个数据形状与视图完全不同的第二个具体方法，才能验证该抽象不是为 `what-if` 量身定做的假扩展。
 
 ### 期望结果
 
@@ -33,7 +33,7 @@ type: Feature
 
 1. Round 2 已在研究材料 `2026-12-13-technical-seam-and-issue-blueprint.md` §四 给出 `multi-period-cashflow` 的最小输入数据形状、核心派生指标定义、门禁条目及双语 Cockpit 组件结构草图。
 2. `packages/bizsim-pack/src/lib/brief-core.ts` 对 `DECISION.json#crux[].formula_ref` 仅验证非空字符串，已天然允许引用本方法的派生指标。
-3. 本卡依赖 [Wave 2 Issue](2026-12-13-simulation-method-registry-and-host-service.md) 提供的三层同构 `SimulationMethod` 接口与 `state.json` v12 `simulation.method` 声明。
+3. 本卡依赖 [Wave 2 Issue（已结）](../_archive/issues/2026-12-13-simulation-method-registry-and-host-service.md) 提供的三层同构 `SimulationMethod` 接口与 `state.json` v12 `simulation.method` 声明。
 
 ## 未决问题
 

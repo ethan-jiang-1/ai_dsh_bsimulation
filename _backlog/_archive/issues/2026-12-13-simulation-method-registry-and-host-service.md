@@ -1,12 +1,16 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-13
 type: Feature
+review: user
+reviewed: 2026-12-13
+reviewer: human:user
+review_note: AC1: 3-layer registry packages/bizsim-pack/src/{shared,lib}/methods/ + client/decision/studio-labs.tsx (tests/contracts/cockpit-studio.spec.ts, tests/lib/method/simulation-methods.spec.ts); AC2: state.json v12 + v7-v11 read-only compat packages/bizsim-pack/src/lib/state.ts (tests/contracts/module-surface.spec.ts, tests/lib/method/simulation-methods.spec.ts); AC3: zero-dep ctx.bizsim service packages/bizsim-pack/src/host/bizsim-service.ts + index.ts (tests/contracts/dsh-plugin-lifecycle.spec.ts, tests/contracts/host-exports.spec.ts); AC4: live method catalog tools/build/extension-catalog.ts + fail-closed registry tests (tests/contracts/extension-catalog.spec.ts, pnpm test, pnpm verify:fast --strict-warnings)
 ---
 
 # Issue: 引入三层同构 SimulationMethod 注册表、state.json v12 方法声明与零依赖 ctx.bizsim 宿主服务
 
-> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
+> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
 
 ## 问题与期望结果
 
@@ -28,25 +32,23 @@ type: Feature
 
 ### 明确不做
 
-- 本卡**不落地** `multi-period-cashflow` 新方法正文（由 [Wave 3 Issue](2026-12-13-multi-period-cashflow-simulation-method.md) 承载，保证抽象与第二个实体严格分离）。
-- 本卡**不向模型暴露** DSH Typed Tools（由 [Wave 4 Issue](2026-12-13-dsh-typed-tools-for-simulation-loop.md) 承载）。
+- 本卡**不落地** `multi-period-cashflow` 新方法正文（由 [Wave 3 Issue](../../issues/2026-12-13-multi-period-cashflow-simulation-method.md) 承载，保证抽象与第二个实体严格分离）。
+- 本卡**不向模型暴露** DSH Typed Tools（由 [Wave 4 Issue](../../issues/2026-12-13-dsh-typed-tools-for-simulation-loop.md) 承载）。
 - 本卡**不动摇** `R-019`（`bsim` 为唯一 `state.json` 写者）与 `R-023`（H0/Basis/H1/H2 HITL 门控与 PEV）。
 
 ## 当前情况
 
 1. Round 2 已逐行核验影响半径：`scenarios/model.json` 消费仅分布在 4 个文件（`packages/bizsim-pack/scripts/bsim/commands/calc.ts`、`packages/bizsim-pack/src/lib/gates/scenario.ts`、`packages/bizsim-pack/src/lib/gates/structure.ts`、`packages/bizsim-pack/src/cockpit/studio.ts`）；`packages/bizsim-pack/src/lib/brief-core.ts` 对 `DECISION.json#crux[].formula_ref` 仅校验非空字符串，天然兼容多方法派生指标 ID。
 2. `packages/bizsim-pack/src/lib/pack-id.ts` 的 `BEHAVIOR_SURFACE` 已自动包含 `lib/`（含 `src/lib/`），新方法与门禁代码将自动计入 `behaviorDigest`；修改 `packages/bizsim-pack/src/lib/state.ts` 导出需同步更新 `tests/contracts/module-surface.spec.ts`。
-3. 前置 [Wave 1 Issue（已结）](../_archive/issues/2026-12-13-customization-legibility-and-formula-single-source.md) 已完成 `packages/bizsim-pack/src/shared/what-if.ts` 单一事实源收敛与源码生成扩展目录建设。
+3. 前置 [Wave 1 Issue（已结）](2026-12-13-customization-legibility-and-formula-single-source.md) 已完成 `packages/bizsim-pack/src/shared/what-if.ts` 单一事实源收敛与源码生成扩展目录建设。
 
 ## 未决问题
 
-1. **前置依赖未落地**：需等待 Wave 1 归档后再定稿本卡的精准导出类型与源码目录生成挂接点，再迁入 `待落地`。
-2. **`class: protected` 人审边界**：因涉及 `state.json` `SCHEMA_VERSION` 11→12 升级与宿主 `ctx.bizsim` 服务缝变化，OpenSpec 变更须标记为 `class: protected`，落地前需获得显式人类 `Approval` 并在关闭时走独立审阅（`review: user` 或 `subagent:<id>`）。
-3. **client domain 目录组织**：确认 `STUDIO_LABS` 是就近落户 `packages/bizsim-pack/src/client/decision/`（零跨 L1 域依赖）还是单建一级域并更新 `packages/bizsim-pack/src/client/README.md` 与 `checks/gates/verify-client-domain-graph.ts`。
+- none（Wave 1 已归档；客户显式授权自主连续推进全量 4 波演进；`STUDIO_LABS` 定位于 Layer-1 `packages/bizsim-pack/src/client/decision/studio-labs.tsx`，满足 `verify-client-domain-graph` 零跨 L1 域依赖，并采用 `class: protected` + `approver: human: user` 落地与关闭）
 
 ## 下一步
 
-待 Wave 1 归档后，核实 `packages/bizsim-pack/src/shared/what-if.ts` 最终导出形态并解决客户端落点未决问题，将本卡推进至 `待落地`，发起 `class: protected` 的 OpenSpec 变更 `simulation-method-registry-and-host-service`。
+发起 `class: protected` 的 OpenSpec 变更 `simulation-method-registry-and-host-service`，落地三层同构 `SimulationMethod` 注册表、`state.json` v12 与零依赖 `ctx.bizsim` 宿主服务并完整验收集成。
 
 ## 方案与取舍
 
@@ -73,3 +75,7 @@ type: Feature
 - why_this_many: 1 protected change atomically establishes the 3-layer SimulationMethod registry, state.json v12 method declaration, and zero-dep ctx.bizsim host service with what-if wrapped as Method 1
 - not_split_because: The method interface, state.json method declaration, and ctx.bizsim service boundary share one atomic contract; splitting would ship an unconsumed registry or untyped state field
 - landing_order: Wave 2 of 4 (after 2026-12-13-customization-legibility-and-formula-single-source; class: protected requiring human approval; prerequisite for Waves 3 and 4)
+
+## 落地关联
+
+- change: `simulation-method-registry-and-host-service` (archived 2026-12-13)

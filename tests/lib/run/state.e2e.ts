@@ -106,7 +106,7 @@ test('CURRENT.md must match every derived field, not only phase', () => {
     ['- status: agent working (draft_by_agent)', '- status: blocked by agent (blocked_by_agent)'],
     ['- language: zh', '- language: en'],
     ['- iteration: 0', '- iteration: 99'],
-    ['- schema: 11', '- schema: 10'],
+    ['- schema: 12', '- schema: 10'],
     ['- run_type: quick_review', '- run_type: stress_test'],
     ['- active_decision: none', '- active_decision: DEC-001'],
     ['- active_candidate: none', '- active_candidate: cand-a'],

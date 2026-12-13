@@ -6,7 +6,8 @@ import { comparisonSet } from '../decisions.ts'
 import { hasDecisionTypeAt } from '../ledger.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { phaseGates } from './phase-gates.ts'
-import { readState, sha256, type RunState } from '../state.ts'
+import { readState, sha256, simulationMethodOf, type RunState } from '../state.ts'
+import { getNodeSimulationMethod } from '../methods/registry.ts'
 import { postureSummary } from '../posture.ts'
 import { readQuestionSafe } from '../run-question.ts'
 import { errorMessageOf } from '../value.ts'
@@ -201,7 +202,8 @@ function v8Required(state: RunState | null, runDir: string, errors: string[]): s
   const index = PHASE_ORDER.indexOf(state.phase)
   if (index >= PHASE_ORDER.indexOf('basis')) required.push('basis/BASIS.md', 'basis/basis.json', 'basis/sources.json')
   if (index >= PHASE_ORDER.indexOf('simulated')) {
-    required.push('scenarios/SCENARIOS.md', 'scenarios/model.json', 'assessment/ASSESSMENT.md', 'assessment/DECISIONS.md')
+    required.push(...getNodeSimulationMethod(simulationMethodOf(state).method).requiredScenarioFiles)
+    required.push('assessment/ASSESSMENT.md', 'assessment/DECISIONS.md')
     // v9 adds the authored brief at the same phase set as ASSESSMENT: the
     // synthesize step writes it before the reviewed advance.
     if (stateSchemaVersion(state) >= 9) required.push('assessment/DECISION.json')

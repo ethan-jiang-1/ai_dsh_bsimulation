@@ -161,3 +161,12 @@ The pack's `cordis.patch.yml` SHALL set `- id: ui-settings` (`@deepseek-ai/dsh-c
 
 - **WHEN** the BizSim bundle composes over DSH `0.2.2` `dsh-base` and `dsh-web-app` with and without a user profile override setting `disabled: false`
 - **THEN** `skill-office`, `ui-agent-team`, and `ui-brand-official` resolve `disabled: true` by default, `fs-observation-policy` keeps the host default `disabled: true`, and a user profile patch override wins cleanly
+
+### Requirement: The host half provides the zero-dependency ctx.bizsim Cordis service
+
+When mounted, the BizSim host entry SHALL provide a `bizsim` service on the Cordis host context via `ctx.provide('bizsim', service)` exposing registered simulation method lookup, case method resolution, deterministic closed-formula evaluation, read-only case calculation delegation, and read-only gate checks, automatically withdrawing the service when the plugin fiber disposes, without adding runtime npm dependencies or altering the strict `{ name, Config, apply }` host export shape.
+
+#### Scenario: Host plugin provides ctx.bizsim and cleans up on dispose
+
+- **WHEN** `bizsim-host` activates on a real Cordis Context and later its plugin fiber disposes
+- **THEN** `ctx.get('bizsim')` resolves registered methods and computes closed formulas while active, `fiber.dispose()` withdraws the service cleanly, and strict named exports `{ name, Config, apply }` remain unchanged

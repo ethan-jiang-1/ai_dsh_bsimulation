@@ -11,8 +11,8 @@ pnpm bsim init --workspace . --slug example --bp tests/fixtures/bp/sample.md --t
 pnpm bsim status runs/case-example
 ```
 
-A v8+ init (current schema: v11) contains L0, the intake frame (including
-`## Run posture` in `frame/GOAL.md` for v11), the run-wide ledgers, and
+A v8+ init (current schema: v12) contains L0, the intake frame (including
+`## Run posture` in `frame/GOAL.md` for v11+ and `simulation` in v12), the run-wide ledgers, and
 scaffolds; the Basis, scenarios, assessment (`ASSESSMENT.md` +
 `DECISION.json`), and panel artifacts are written by the phase skill when the
 phase starts. `structure` checks the current phase's set; v7 runs keep the old

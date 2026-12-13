@@ -123,7 +123,7 @@ test('the compass is derived, route-aware, and byte-identical', () => {
   assert.match(text, /- phase: intake/)
   assert.match(text, /- status: agent working \(draft_by_agent\)/)
   assert.match(text, /- run_type: stress_test/)
-  assert.match(text, /- schema: 11/)
+  assert.match(text, /- schema: 12/)
   assert.match(text, /- posture: none/)
   assert.match(text, /Entry skill: `intake`/)
   assert.match(text, /FINAL: `deliverables\/FINAL\.md` \(not yet\)/)

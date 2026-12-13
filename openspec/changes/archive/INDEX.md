@@ -60,6 +60,7 @@
 | [2026-12-13-customization-legibility-and-formula-single-source](2026-12-13-customization-legibility-and-formula-single-source/proposal.md) | 2026-12-13 | — | 0 | 0 | 0 | 1. Fresh Coding Agents inheriting this repo lack a single customization architecture map ("Immutable Governance Kernel vs Five Orthogonal Customizati… | — |
 | [2026-12-13-openspec-archive-metabolism](2026-12-13-openspec-archive-metabolism/proposal.md) | 2026-12-13 | — | 0 | 0 | 0 | `@fission-ai/openspec` treats `openspec/changes/archive/` as append-only, so in 53 days it has grown to **557 archived change directories / 2,649 tra… | — |
 | [2026-12-13-repo-quality-dup-nvmrc-hygiene](2026-12-13-repo-quality-dup-nvmrc-hygiene/proposal.md) | 2026-12-13 | — | 0 | 0 | 0 | 12 维诊断体检发现 5 项可直接闭环修复的工程与治理缺口：`CHARTER.md` §15 声明的 `pnpm dup` 未接入 `checks/gates/` 或 CI 且在 `HEAD` 红灯（5 处重复块）；根目录缺少 `.nvmrc` 导致默认 Node 22 壳在 `pnpm lint… | — |
+| [2026-12-13-simulation-method-registry-and-host-service](2026-12-13-simulation-method-registry-and-host-service/proposal.md) | 2026-12-13 | platform/host-boundary, run/gates | 2 | 1 | 0 | Case simulation currently assumes one implicit `what-if` model across `bsim calc`, scenario and structure gates, and Studio projection, while `state.… | — |
 
 ## Sealed epochs
 

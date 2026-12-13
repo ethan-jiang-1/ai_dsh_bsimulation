@@ -1,14 +1,17 @@
 import path from 'node:path'
-import { FORMULAS, parseStrictNumeric, validateMetricUnits } from '../lib/calc.ts'
-import { SHARED_METRIC_LABELS } from '../shared/what-if.ts'
 import { panelVerdictClass } from '../lib/gates/panel.ts'
-import { columnIndex, sectionTable } from '../lib/md.ts'
-import type { DocumentTable } from '../lib/document.ts'
+import { getNodeSimulationMethod } from '../lib/methods/registry.ts'
+import { clipStudioText as clip, readSectionTableSafe } from '../lib/methods/studio-helpers.ts'
+import type { StudioDerivedMetric } from '../lib/methods/types.ts'
+import { columnIndex } from '../lib/md.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
-import type { RunState } from '../lib/state.ts'
+import { parseStrictNumeric } from '../lib/calc.ts'
+import { readState, simulationMethodOf, type RunState } from '../lib/state.ts'
 import { asText, errorMessageOf, isRecord } from '../lib/value.ts'
 import { basisCounts, type BasisStatusCounts } from './basis-counts.ts'
 import { pushUniqueError } from './projection.ts'
+
+export type { StudioDerivedMetric }
 
 const CAPS = {
   basis: 60,
@@ -26,13 +29,6 @@ interface BasisMdMeta {
   readonly value?: string | undefined
   readonly unit?: string | undefined
   readonly scope?: string | undefined
-}
-
-interface MetricMdMeta {
-  readonly label?: string | undefined
-  readonly formula_ref?: string | undefined
-  readonly unit?: string | undefined
-  readonly time_scope?: string | undefined
 }
 
 /** Studio representation of one normalized Basis item. */
@@ -56,17 +52,6 @@ export interface StudioSourceItem {
   readonly locator: string
   readonly readiness: string
   readonly sensitivity: string
-}
-
-/** Studio representation of one validated formula-derived metric. */
-export interface StudioDerivedMetric {
-  readonly metric_id: string
-  readonly label: string
-  readonly formula_ref: string
-  readonly inputs: Record<string, string>
-  readonly output: number | null
-  readonly unit: string
-  readonly time_scope: string
 }
 
 /** Studio representation of one scenario matrix row. */
@@ -102,6 +87,7 @@ export interface StudioCriterionItem {
 /** Read-only Decision Studio projection (`bizsim-studio/1`). */
 export interface StudioDetail {
   readonly schema: 'bizsim-studio/1'
+  readonly method?: string | undefined
   readonly basis: {
     readonly counts: BasisStatusCounts
     readonly items: StudioBasisItem[]
@@ -116,11 +102,6 @@ export interface StudioDetail {
   readonly verdicts: StudioVerdictItem[]
   readonly criteria: StudioCriterionItem[]
   readonly errors: string[]
-}
-
-function clip(value: unknown, max: number = CAPS.text): string {
-  const s = asText(value).trim()
-  return s.length > max ? s.slice(0, max - 1) + '…' : s
 }
 
 function stripInlineMarkdown(value: unknown): string {
@@ -145,17 +126,6 @@ function deriveBasisLabel(raw: Record<string, unknown>, md: BasisMdMeta, id: str
   return clip(measure || scope || role || id, 160)
 }
 
-function deriveMetricLabel(
-  entry: Record<string, unknown>,
-  md: MetricMdMeta,
-  formulaRef: string,
-  metricId: string,
-): string {
-  const explicit = stripInlineMarkdown(entry.label ?? entry.name ?? md.label ?? '')
-  if (explicit) return clip(explicit, 80)
-  return clip(SHARED_METRIC_LABELS[formulaRef] || metricId || formulaRef, 80)
-}
-
 function clipList(list: unknown, maxItems: number = CAPS.listItems): string[] {
   if (!Array.isArray(list)) return []
   const out: string[] = []
@@ -165,19 +135,6 @@ function clipList(list: unknown, maxItems: number = CAPS.listItems): string[] {
     if (out.length >= maxItems) break
   }
   return out
-}
-
-function readSectionTableSafe(runDir: string, rel: string, heading: string, errors: string[]): DocumentTable | null {
-  const files = caseFiles(runDir)
-  const full = path.join(runDir, rel)
-  try {
-    if (!files.exists(full)) return null
-    return sectionTable(files.read(full), heading)
-  } catch (error) {
-    if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `${rel}: ${errorMessageOf(error)}`)
-    return null
-  }
 }
 
 function basisTableMeta(runDir: string, errors: string[]): Map<string, BasisMdMeta> {
@@ -278,92 +235,6 @@ function readSources(runDir: string, errors: string[]): StudioSourceItem[] {
   return out
 }
 
-function readModel(
-  runDir: string,
-  numericBasis: Readonly<Record<string, number>>,
-  unitMap: Readonly<Record<string, string>>,
-  errors: string[],
-): StudioDetail['model'] {
-  const res = readJsonObject(runDir, 'scenarios/model.json')
-  if (res.status === 'absent') return { derived: [], numericBasis: {} }
-  if (!res.ok) {
-    errors.push(`scenarios/model.json: ${res.error.message}`)
-    return { derived: [], numericBasis: {} }
-  }
-  const table = readSectionTableSafe(runDir, 'scenarios/SCENARIOS.md', 'Derived Metrics', errors)
-  const mdById = new Map<string, MetricMdMeta>()
-  if (table) {
-    const idCol = table.headers.indexOf('metric_id')
-    const labelCol = ['label', 'name', 'title', 'metric_name', 'description', '指标', '指标名称', '名称']
-      .map(h => columnIndex(table.headers, h))
-      .find(idx => idx >= 0) ?? -1
-    const refCol = table.headers.indexOf('formula_ref')
-    const unitCol = table.headers.indexOf('unit')
-    const scopeCol = table.headers.indexOf('time_scope')
-    if (idCol >= 0) {
-      for (const row of table.data) {
-        const id = clip(row[idCol], 64)
-        if (!id) continue
-        mdById.set(id, {
-          label: labelCol >= 0 ? clip(stripInlineMarkdown(row[labelCol]), 80) : '',
-          formula_ref: refCol >= 0 ? clip(row[refCol], 64) : '',
-          unit: unitCol >= 0 ? clip(row[unitCol], 32) : '',
-          time_scope: scopeCol >= 0 ? clip(row[scopeCol], 64) : '',
-        })
-      }
-    }
-  }
-  const rawDerived = Array.isArray(res.value.derived) ? res.value.derived : []
-  const derived: StudioDerivedMetric[] = []
-  const referencedNumeric: Record<string, number> = {}
-  for (const entry of rawDerived) {
-    if (!isRecord(entry)) continue
-    const metricId = clip(entry.metric_id ?? '', 64)
-    const md: MetricMdMeta = mdById.get(metricId) ?? {}
-    const formulaRef = clip(entry.formula_ref || md.formula_ref || '', 64)
-    if (!Object.prototype.hasOwnProperty.call(FORMULAS, formulaRef)) continue
-    const formula = FORMULAS[formulaRef]
-    if (!formula) continue
-    const inputs = entry.inputs
-    if (!isRecord(inputs)) continue
-    const mapped: Record<string, string> = {}
-    const inputUnits: Record<string, string> = {}
-    let validInputs = true
-    for (const param of formula.params) {
-      const refId = clip(inputs[param] ?? '', 48)
-      if (!refId || !(refId in numericBasis)) {
-        validInputs = false
-        break
-      }
-      mapped[param] = refId
-      inputUnits[param] = unitMap[refId] ?? ''
-    }
-    if (!validInputs) continue
-    try {
-      validateMetricUnits(formulaRef, inputUnits)
-    } catch (error) {
-      errors.push(`scenarios/model.json ${metricId || formulaRef}: ${errorMessageOf(error)}`)
-      continue
-    }
-    for (const refId of Object.values(mapped)) {
-      const refNum = numericBasis[refId]
-      if (refNum !== undefined) referencedNumeric[refId] = refNum
-    }
-    const outputNum = parseStrictNumeric(entry.output)
-    derived.push({
-      metric_id: metricId || formulaRef,
-      label: deriveMetricLabel(entry, md, formulaRef, metricId),
-      formula_ref: formulaRef,
-      inputs: mapped,
-      output: outputNum !== null ? outputNum : null,
-      unit: clip(entry.unit || md.unit || formula.unit, 32),
-      time_scope: clip(entry.time_scope || md.time_scope || '', 64),
-    })
-    if (derived.length >= CAPS.derived) break
-  }
-  return { derived, numericBasis: referencedNumeric }
-}
-
 function readScenarios(runDir: string, errors: string[]): StudioScenarioRow[] {
   const table = readSectionTableSafe(runDir, 'scenarios/SCENARIOS.md', 'Scenario Matrix', errors)
   if (!table) return []
@@ -461,19 +332,38 @@ function readCriteria(runDir: string, errors: string[]): StudioCriterionItem[] {
 /**
  * Read-only bounded studio projection (`bizsim-studio/1`); never writes state.
  */
-export function buildStudioDetail(runDir: string, _state: RunState | null = null): StudioDetail {
+export function buildStudioDetail(runDir: string, state: RunState | null = null): StudioDetail {
   const errors: string[] = []
+  let resolvedState = state
+  if (resolvedState === null) {
+    try {
+      resolvedState = readState(runDir)
+    } catch {
+      resolvedState = null
+    }
+  }
+  const { method } = simulationMethodOf(resolvedState)
   const { basis, numericBasis, unitMap } = readBasis(runDir, errors)
   const sources = readSources(runDir, errors)
-  const model = readModel(runDir, numericBasis, unitMap, errors)
+  const modelResult = getNodeSimulationMethod(method).buildStudioModel(
+    runDir,
+    numericBasis,
+    unitMap,
+    errors,
+    { normalizeText: stripInlineMarkdown },
+  )
   const scenarios = readScenarios(runDir, errors)
   const verdicts = readVerdicts(runDir, errors)
   const criteria = readCriteria(runDir, errors)
   return {
     schema: 'bizsim-studio/1',
+    method,
     basis,
     sources,
-    model,
+    model: {
+      derived: modelResult.derived,
+      numericBasis: modelResult.numericBasis,
+    },
     scenarios,
     verdicts,
     criteria,

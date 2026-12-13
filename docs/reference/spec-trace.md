@@ -120,6 +120,7 @@ block instead of scanning the whole table.
 | platform/host-boundary | The host entry satisfies Cordis Loader contract and config validation | `tests/contracts/dsh-loader-composition.spec.ts` :: the real Loader boots the package row and its config reaches the workspace consumer |
 | platform/host-boundary | Fresh homes inherit model credentials within strict boundaries | `tests/lib/host/host-credentials.spec.ts` :: a fresh home inherits the default home model credential |
 | platform/host-boundary | The bundle purifies host-level Office skills, Team UI, and official home brand canvas as overridable bases | `tests/contracts/dsh-bundle-composition.spec.ts` :: the composed BizSim profile hides every non-business chrome row, ui-trajectory included, and a user patch re-enables it |
+| platform/host-boundary | The host half provides the zero-dependency ctx.bizsim Cordis service | `tests/contracts/dsh-plugin-lifecycle.spec.ts` :: host plugin provides ctx.bizsim service on a real Cordis Context and unregisters it cleanly on dispose |
 | run/evidence | Evidence and PEV bind the active iteration and Basis digest | `tests/lib/gates/iteration-binding.e2e.ts` :: a stale assessment iteration or digest fails the assessment gate |
 | run/evidence | PEV follows the active confirmed candidate set | `tests/lib/gates/comparison-round.e2e.ts` :: the pev gate aggregates every confirmed member in the current round |
 | run/evidence | Closed runs publish only after present via log or portable receipt | `tests/lib/delivery/publish.spec.ts` :: a receipt that disagrees with a readable log fails closed |
@@ -141,6 +142,7 @@ block instead of scanning the whole table.
 | run/gates | Case artifact reads stay contained and fail closed on wrong file kinds | `tests/lib/gates/adversarial-matrix.spec.ts` :: checkBasis fails closed when state.json is corrupt or symlink-escaped even with valid BASIS artifacts |
 | run/gates | Manual drift covers every shipped reference file and distinguishes unreadable files | `tests/lib/run/run.spec.ts` :: manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing |
 | run/gates | Derived CURRENT.md compass is singular, complete, and gate-aligned | `tests/lib/run/state.e2e.ts` :: CURRENT.md fails when the Question or posture diverges and when a field repeats |
+| run/gates | Simulation methods register isomorphically and declare case method in v12 state | `tests/lib/method/simulation-methods.spec.ts` :: shared and node simulation method registries register what-if, reject duplicate and unknown methods, and preserve v7-v11 read-only compatibility |
 | run/legacy | Unversioned legacy runs keep filtered gates without migration | `tests/cli/frame-decision.e2e.ts` :: a legacy run without H0 confirm stays pending and cannot advance |
 | run/legacy | v8 runs keep phase-aware structure without brief artifacts | `tests/lib/run/on-demand.e2e.ts` :: a v8 run keeps its structure gate without the brief |
 | run/legacy | v8 runs keep their frame and on-demand artifact boundaries | `tests/lib/run/on-demand.e2e.ts` :: a v8 init has no later-phase real artifacts |

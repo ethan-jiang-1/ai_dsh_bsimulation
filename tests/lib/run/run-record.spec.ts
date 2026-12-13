@@ -14,11 +14,11 @@ test('init writes a matching identity record and a versioned state', () => {
     run_schema_version?: number
     created_with: string
   }
-  assert.equal(state.run_schema_version, 11)
+  assert.equal(state.run_schema_version, 12)
   assert.match(state.created_with, /^dsh-bizsim-pack@/)
   const record = fs.readFileSync(path.join(runDir, 'RUN_RECORD.md'), 'utf8')
   assert.match(record, new RegExp(`\\| run_id \\| ${path.basename(runDir)} \\|`))
-  assert.match(record, /\| run_schema_version \| 11 \|/)
+  assert.match(record, /\| run_schema_version \| 12 \|/)
   assert.match(record, /\| bp_sha256 \| [a-f0-9]{64} \|/)
   assert.equal(runGate(runDir, 'record').ok, true)
   assert.equal(runGate(runDir, 'structure').ok, true)

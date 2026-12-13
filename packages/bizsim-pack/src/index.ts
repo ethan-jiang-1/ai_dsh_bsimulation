@@ -16,6 +16,7 @@ import {
 import { BIZSIM_ERROR_CODES } from './shared/contracts.ts'
 import { registerCockpitRoutes, type CockpitWebServerLike } from './cockpit/routes.ts'
 import { installCredentialInheritance } from './host/credentials.ts'
+import { installBizSimService } from './host/bizsim-service.ts'
 import { installDefaultWorkspaceBootstrap } from './host/default-workspace.ts'
 import { installPresentReceipts } from './host/receipts.ts'
 import { installSessionLink } from './host/session-link.ts'
@@ -158,6 +159,8 @@ export interface ToolPreExecuteHookPayload {
 export interface HostContext {
   /** Look up an optional service registered on the host Context. */
   readonly get?: (name: string) => unknown
+  /** Provide a named Cordis service owned by the current plugin fiber. */
+  readonly provide?: (name: string, value: unknown) => (() => void) | void
   /** Optional Cordis logger or callable logger factory exposed on the host Context. */
   readonly logger?: unknown
   /** Defer plugin initialization until named host services are ready. */
@@ -328,6 +331,10 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
   // Persist redacted bizsim:* traces and host warn/error records through
   // Cordis's native ctx.logger.exporter() seam before later boot hooks run.
   installHostLogExporter(ctx, config.hostLog)
+
+  // Provide ctx.bizsim for sibling host hooks and DSH Typed Tools; automatically
+  // unregistered when the plugin fiber unloads.
+  installBizSimService(ctx)
 
   // A fresh environment must not ask the user for a key it already has
   // (BUG-095). The seam is provided by a sibling row that may activate after

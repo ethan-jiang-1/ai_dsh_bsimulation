@@ -377,3 +377,31 @@ test('host plugin mounts all 9 /bizsim/* routes on a real Cordis Context and unr
   await fiber2.dispose()
   assert.equal(routes.size, 0)
 })
+
+test('host plugin provides ctx.bizsim service on a real Cordis Context and unregisters it cleanly on dispose', async () => {
+  const ctx = new CordisContext()
+  const fiber = ctx.plugin({ apply: applyHost })
+  await fiber.await()
+
+  const bizsim = ctx.get('bizsim') as {
+    listMethods: () => readonly { id: string; version: number }[]
+    getMethod: (id: string) => { id: string; version: number }
+    computeMetric: (formulaRef: string, values: Record<string, unknown>) => { value: number; unit: string }
+    explainMethod: (methodId: string, ref: string) => string | null
+  } | undefined
+
+  assert.ok(bizsim, 'applyHost must provide ctx.bizsim on a real Cordis Context')
+  assert.ok(bizsim.listMethods().some(m => m.id === 'what-if'))
+  assert.equal(bizsim.getMethod('what-if').version, 1)
+  assert.deepEqual(bizsim.computeMetric('calc.revenue.v1', { customers: 10, arpu: 5 }).value, 50)
+  assert.match(bizsim.explainMethod('what-if', 'calc.runway.v1') ?? '', /calc\.runway\.v1/)
+
+  await fiber.dispose()
+  assert.equal(ctx.get('bizsim'), undefined, 'disposing host plugin fiber must unregister ctx.bizsim')
+
+  const remount = ctx.plugin({ apply: applyHost })
+  await remount.await()
+  assert.ok(ctx.get('bizsim'), 'remounting host plugin must re-provide ctx.bizsim')
+  await remount.dispose()
+  assert.equal(ctx.get('bizsim'), undefined)
+})

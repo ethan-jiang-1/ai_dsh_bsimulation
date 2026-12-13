@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
 import { caseQuestion } from '../contract/cases.ts'
 import { DshButton, DshHoverCardGroup, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../contract/dsh-primitives.tsx'
 import { localeOf, nextStepLabel, relativeTime, toneForRecommendation } from '../contract/format.ts'
@@ -25,9 +25,11 @@ import {
   type Translator,
 } from '../contract/types.ts'
 import { deriveCaseViewModel } from '../contract/view-model.ts'
-import { buildWhatIfDraft, evaluateWhatIf, extractWhatIfDrivers, formatWhatIfMetricLabel } from '../contract/what-if-calc.ts'
 import { BasisRefChip, EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado } from './charts.tsx'
+import { STUDIO_LABS, WhatIfLab, resolveStudioLab } from './studio-labs.tsx'
 import studioStyles from './decision-studio.module.css'
+
+export { STUDIO_LABS, WhatIfLab, resolveStudioLab }
 
 function indexById<T extends { id?: string | undefined }>(items?: readonly T[]): Record<string, T> {
   const map: Record<string, T> = {}
@@ -35,122 +37,6 @@ function indexById<T extends { id?: string | undefined }>(items?: readonly T[]):
     if (item.id) map[item.id] = item
   }
   return map
-}
-
-export function WhatIfLab(props: {
-  t: Translator
-  studio?: StudioData | null | undefined
-  basisMap?: Readonly<Record<string, import('../contract/types.ts').StudioBasisItem>> | undefined
-  sourceMap?: Readonly<Record<string, import('../contract/types.ts').StudioSourceItem>> | undefined
-  sessionId?: string | null | undefined
-  runPath?: string | null | undefined
-  openDocument?: OpenDocumentFn | undefined
-  inputActions?: InputActions | null | undefined
-  openView?: ((view: string, arg: string) => void) | undefined
-}): ReactElement | null {
-  const t = props.t
-  const studio = props.studio
-  const drivers = extractWhatIfDrivers(studio)
-  const [overrides, setOverrides] = useState<Record<string, number>>({})
-  const runPathRef = useRef(props.runPath)
-  useEffect(() => {
-    if (runPathRef.current !== props.runPath) {
-      runPathRef.current = props.runPath
-      setOverrides({})
-    }
-  }, [props.runPath])
-  if (drivers.length === 0) return null
-  const results = evaluateWhatIf(studio, overrides)
-  const canDraft = typeof props.inputActions?.setDraft === 'function'
-  return (
-    <section className={`bsim-card bsim-whatif-lab ${studioStyles.studioSection}`}>
-      <div className="bsim-card-head">
-        <div className="bsim-card-title">
-          {tr(t, 'studio.whatIfTitle')}
-          <Tag tone="info">{tr(t, 'studio.whatIfReadOnly')}</Tag>
-        </div>
-        <div className="bsim-studio-actions">
-          <DshButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => { setOverrides({}) }}
-          >
-            {tr(t, 'studio.whatIfReset')}
-          </DshButton>
-          {canDraft
-            ? (
-              <DshButton
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  props.inputActions?.setDraft?.(buildWhatIfDraft(t, drivers, overrides, results))
-                  props.openView?.('chat', '')
-                }}
-              >
-                {tr(t, 'studio.whatIfAsk')}
-              </DshButton>
-            )
-            : null}
-        </div>
-      </div>
-      <div className="bsim-whatif-kpis">
-        {results.map((r) => {
-          const deltaStr = r.delta === 0 ? '±0' : (r.delta > 0 ? `+${r.delta}` : String(r.delta))
-          const auditTip = `${r.metric_id} (${r.formula_ref})`
-          return (
-            <div key={r.metric_id} className="bsim-kpi-box">
-              <div className="bsim-kpi-label" title={auditTip}>{formatWhatIfMetricLabel(t, r)}</div>
-              <div className="bsim-kpi-num">{`${r.currentValue}${r.unit ? ` ${r.unit}` : ''}`}</div>
-              <div className="bsim-kpi-delta">{`${deltaStr} ${tr(t, 'studio.vsBase')}`}</div>
-            </div>
-          )
-        })}
-      </div>
-      <div className="bsim-slider-grid">
-        {drivers.map((d) => {
-          const current = d.id in overrides ? (overrides[d.id] ?? d.base) : d.base
-          const sliderId = `bsim-whatif-${d.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
-          return (
-            <div key={d.id} className="bsim-slider-item">
-              <div className="bsim-slider-head">
-                <span className="bsim-slider-label-wrap">
-                  <label htmlFor={sliderId}>{d.label}</label>
-                  {' '}
-                  <BasisRefChip
-                    t={t}
-                    refId={d.id}
-                    basisMap={props.basisMap}
-                    sourceMap={props.sourceMap}
-                    sessionId={props.sessionId}
-                    runPath={props.runPath}
-                    openDocument={props.openDocument}
-                  />
-                </span>
-                <strong>{`${current}${d.unit ? ` ${d.unit}` : ''}`}</strong>
-              </div>
-              <input
-                id={sliderId}
-                aria-label={d.label}
-                type="range"
-                data-driver={d.id}
-                min={String(d.min)}
-                max={String(d.max)}
-                step={String(d.step)}
-                value={String(current)}
-                onChange={(event) => {
-                  const nextVal = Number(event.target.value)
-                  if (!Number.isFinite(nextVal)) return
-                  setOverrides(prev => ({ ...prev, [d.id]: nextVal }))
-                }}
-              />
-            </div>
-          )
-        })}
-      </div>
-    </section>
-  )
 }
 
 function ScenariosCard(props: {
@@ -285,8 +171,9 @@ export function decisionDocument(props: DecisionDocumentProps): ReactElement {
   const asOfText = relativeTime(asOf, props.locale || 'zh') ?? text(asOf, '—')
   const basisMap = indexById(studio.basis?.items)
   const sourceMap = indexById(studio.sources)
-  const drivers = extractWhatIfDrivers(studio)
-  const hasWhatIf = drivers.length > 0
+  const studioLab = resolveStudioLab(studio.method)
+  const hasLab = Boolean(studioLab?.hasData(studio))
+  const LabComponent = studioLab?.component ?? null
   const covData = studio.basis?.counts && (studio.basis.counts.total ?? 0) > 0
     ? studio.basis.counts
     : p.reliability?.evidence
@@ -400,7 +287,7 @@ export function decisionDocument(props: DecisionDocumentProps): ReactElement {
           </div>
         </div>
       </section>
-      <div className={hasWhatIf ? 'bsim-studio-grid-2' : undefined}>
+      <div className={hasLab ? 'bsim-studio-grid-2' : undefined}>
         <section className="bsim-card">
           <div className="bsim-card-head">
             <div className="bsim-card-title">{tr(t, 'view.change')}</div>
@@ -415,10 +302,10 @@ export function decisionDocument(props: DecisionDocumentProps): ReactElement {
             openDocument={props.openDocument}
           />
         </section>
-        {hasWhatIf
+        {hasLab && LabComponent
           ? (
-            <WhatIfLab
-              key={runPath || 'whatif'}
+            <LabComponent
+              key={runPath || studio.method || 'what-if'}
               t={t}
               studio={studio}
               basisMap={basisMap}
