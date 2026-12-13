@@ -68,6 +68,8 @@ index 706b700a..ee80d51e 100644
 -    // silently skipped the FINAL region instead (BUG-760).
 -    errors.push('deliverables/FINAL.md is not a regular file inside the case')
 -  } else if (final.isFile) {
++  if (final.isFile) {
+     regionErrors(runDir, final.path, 'FINAL.md', digest, errors)
 ```
 
 ## 修复关联
