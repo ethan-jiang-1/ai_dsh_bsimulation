@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P1
 fix: none
-family: none
+family: lifecycle-transaction
 ---
 
 # BUG-765: Re-advancing a closed decision_review via the candidates route is refused, unlike the documented idempotent repair
@@ -38,8 +38,11 @@ gate-space：同相 repair 的 route 前提；BUG-747 的测试只覆盖 process
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-757（final 列解析，不同规则）
+- 编组: cluster
+- 共同契约: 一次生命周期变更对目标校验前置条件，把 state/ledger/audit 作为一次事务提交，且每个结局恰好一条审计行。（family: `lifecycle-transaction`）
+- 同组: BUG-768-decide-partial-write, BUG-773-session-bypasses-pack-gate, BUG-774-publish-refusal-no-audit, BUG-779-research-plan-terminal-write, BUG-780-advance-audit-atomicity（主卡 BUG-768-decide-partial-write）
+- 不并组: BUG-757（final 的列序）、BUG-758（围栏可见性）——那是读取语法
+- 落地顺序: 3/3
 
 ## 修好判据
 

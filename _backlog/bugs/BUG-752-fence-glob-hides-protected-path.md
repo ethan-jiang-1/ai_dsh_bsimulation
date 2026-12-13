@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P0
 fix: none
-family: none
+family: governed-write-authority
 ---
 
 # BUG-752: Shell fence decides on literal names, so a glob writes the human-owned ANSWERS.json
@@ -43,8 +43,11 @@ gate-space：fence 的「名称提及」谓词没有 glob/变量展开面；写�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-753（删 marker 让案件离开 scope 是根本不同的机制）、BUG-752（写工具目标解析）。
+- 编组: cluster
+- 共同契约: 一个受治理的写入/证明/审计只有一个声明式权威：产品拥有哪些案件产物、代理不得写它们、不得自制其证据、PEV 必须审计每一轮里每一种改动形态。（family: `governed-write-authority`）
+- 同组: BUG-750-pev-write-tool-path-variants, BUG-751-pev-shell-heredoc-and-expansion, BUG-753-fence-scope-marker-deletion, BUG-754-state-json-agent-writable, BUG-755-publish-receipt-forgery, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-771-research-approve-contradiction, BUG-772-fence-readonly-false-positives（主卡 BUG-754-state-json-agent-writable）
+- 不并组: BUG-760（FINAL 的产物 kind）、BUG-766（列表布局）
+- 落地顺序: 1/3
 
 ## 修好判据
 

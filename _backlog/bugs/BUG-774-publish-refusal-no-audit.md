@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P2
 fix: none
-family: none
+family: lifecycle-transaction
 ---
 
 # BUG-774: Publish refusals for blocked and superseded runs leave no publish FAIL audit row
@@ -37,8 +37,11 @@ gate-space：publish 的每个拒绝分支都留审计行；现有测试只覆�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-780（advance 的 commit 后审计）
+- 编组: cluster
+- 共同契约: 一次生命周期变更对目标校验前置条件，把 state/ledger/audit 作为一次事务提交，且每个结局恰好一条审计行。（family: `lifecycle-transaction`）
+- 同组: BUG-765-advance-closed-route, BUG-768-decide-partial-write, BUG-773-session-bypasses-pack-gate, BUG-779-research-plan-terminal-write, BUG-780-advance-audit-atomicity（主卡 BUG-768-decide-partial-write）
+- 不并组: BUG-755（receipt 权威）、BUG-771（research 批准权威）
+- 落地顺序: 3/3
 
 ## 修好判据
 

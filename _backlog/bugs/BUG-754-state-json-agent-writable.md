@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P0
 fix: none
-family: none
+family: governed-write-authority
 ---
 
 # BUG-754: The write fence allows the agent to write state.json, so any case can be forged as published
@@ -53,9 +53,10 @@ gate-space：写工具围栏的「受保护目标」只覆盖 human/pack-owned �
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: 案件内由产品拥有的证据/状态文件（state.json、CURRENT.md、RUN_RECORD.md、logs/checks.md）不得由代理工具直接写。
-- 同组: BUG-763（logs/checks.md 可写导致 cockpit 伪造 PASS）
-- 不并组: BUG-753（scope marker）
+- 共同契约: 一个受治理的写入/证明/审计只有一个声明式权威：产品拥有哪些案件产物、代理不得写它们、不得自制其证据、PEV 必须审计每一轮里每一种改动形态。（family: `governed-write-authority`）
+- 同组: BUG-750-pev-write-tool-path-variants, BUG-751-pev-shell-heredoc-and-expansion, BUG-752-fence-glob-hides-protected-path, BUG-753-fence-scope-marker-deletion, BUG-755-publish-receipt-forgery, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-771-research-approve-contradiction, BUG-772-fence-readonly-false-positives（主卡）
+- 不并组: BUG-780（advance 的提交原子性）、BUG-768（decide 半写）、BUG-760（FINAL 的 kind）
+- 落地顺序: 1/3
 
 ## 修好判据
 

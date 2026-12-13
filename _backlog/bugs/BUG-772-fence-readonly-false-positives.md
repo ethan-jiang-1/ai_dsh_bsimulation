@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P2
 fix: none
-family: none
+family: governed-write-authority
 ---
 
 # BUG-772: The shell fence denies its own allowlisted read-only and copy-out spellings
@@ -43,8 +43,11 @@ gate-space：围栏自己的只读/copy-out allowlist 没有回归用例；BUG-7
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-752/762（真正的写绕过）
+- 编组: cluster
+- 共同契约: 一个受治理的写入/证明/审计只有一个声明式权威：产品拥有哪些案件产物、代理不得写它们、不得自制其证据、PEV 必须审计每一轮里每一种改动形态。（family: `governed-write-authority`）
+- 同组: BUG-750-pev-write-tool-path-variants, BUG-751-pev-shell-heredoc-and-expansion, BUG-752-fence-glob-hides-protected-path, BUG-753-fence-scope-marker-deletion, BUG-754-state-json-agent-writable, BUG-755-publish-receipt-forgery, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-771-research-approve-contradiction（主卡 BUG-754-state-json-agent-writable）
+- 不并组: BUG-769（unreadable runs 的空态）、BUG-759（pack 少传 state）
+- 落地顺序: 1/3
 
 ## 修好判据
 

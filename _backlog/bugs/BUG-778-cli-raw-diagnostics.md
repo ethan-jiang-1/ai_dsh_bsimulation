@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P2
 fix: none
-family: none
+family: artifact-fact-propagation
 ---
 
 # BUG-778: CLI surfaces raw errno and JSON.parse text without naming the artifact
@@ -39,8 +39,11 @@ contract-space：CLI 诊断的 artifact 命名；BUG-744/665 只覆盖 gate 读�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-775（重复命名），BUG-777（client 文案）
+- 编组: cluster
+- 共同契约: 每个消费者/派生视图都不对输入做硬编码假设，而是从产物的权威事实派生（表头、围栏、路径、kind、错误码、容器宽度）。（family: `artifact-fact-propagation`）
+- 同组: BUG-757-final-status-positional, BUG-758-structure-compass-fenced-shadow, BUG-759-pack-brief-state-omitted, BUG-760-brief-directory-final, BUG-761-final-absolute-evidence, BUG-764-migrate-panel-label, BUG-766-cases-long-token-overflow, BUG-769-unreadable-runs-empty, BUG-770-intake-rail-confirmed, BUG-775-gate-diagnostics-duplicated, BUG-776-cockpit-final-projection-directory, BUG-777-cockpit-error-text（主卡 BUG-760-brief-directory-final）
+- 不并组: BUG-752（fence 的写入判定）、BUG-770（process 摘要）
+- 落地顺序: 2/3
 
 ## 修好判据
 

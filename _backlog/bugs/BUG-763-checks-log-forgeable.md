@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P1
 fix: none
-family: none
+family: governed-write-authority
 ---
 
 # BUG-763: logs/checks.md is agent-writable, so the cockpit process view can be forged to PASS
@@ -44,9 +44,10 @@ gate-space：cockpit 证据文件的写权限面；BUG-744/745 只处理读取�
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: 产品拥有的案件证据（state.json、logs/checks.md 等）不得被代理工具直接写；读模型只信任 host/CLI 写出的行。
-- 同组: BUG-754（state.json 是同一 contract 的 P0 面）
-- 不并组: BUG-753（scope marker 删除）
+- 共同契约: 一个受治理的写入/证明/审计只有一个声明式权威：产品拥有哪些案件产物、代理不得写它们、不得自制其证据、PEV 必须审计每一轮里每一种改动形态。（family: `governed-write-authority`）
+- 同组: BUG-750-pev-write-tool-path-variants, BUG-751-pev-shell-heredoc-and-expansion, BUG-752-fence-glob-hides-protected-path, BUG-753-fence-scope-marker-deletion, BUG-754-state-json-agent-writable, BUG-755-publish-receipt-forgery, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-771-research-approve-contradiction, BUG-772-fence-readonly-false-positives（主卡 BUG-754-state-json-agent-writable）
+- 不并组: BUG-766（列表布局）、BUG-780（审计行的事务）
+- 落地顺序: 1/3
 
 ## 修好判据
 

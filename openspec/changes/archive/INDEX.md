@@ -77,6 +77,7 @@
 | [2026-12-14-pev-validate-path-attribution](2026-12-14-pev-validate-path-attribution/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | The PEV gate attributes a `VALIDATE.md` mutation by looking for the literal substring `pev/<lane>/iter-<n>/VALIDATE.md` in the serialized tool input.… | — |
 | [2026-12-14-rerun-decision-ledger-preservation](2026-12-14-rerun-decision-ledger-preservation/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | `bsim rerun` rotates every per-iteration artifact directory, and `decisions/` was on that list. Two whole-case facts died with it: the H0 `frame_run … | — |
 | [2026-12-14-rerun-research-approval-frontier](2026-12-14-rerun-research-approval-frontier/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | `bsim rerun` rotates `decisions/DECISIONS.md` into `history/iter-N/` and carries only the confirmed `frame_run` row forward (BUG-737's scope). A conf… | — |
+| [2026-12-14-scenario-oracle-freshness](2026-12-14-scenario-oracle-freshness/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | `pnpm test` was red at a clean HEAD (`fbeed115`): the committed `snapshots/session/lead-bsim-init/workspace.expected/` oracle still carried the pre-c… | — |
 | [2026-12-14-view-session-durable-isolation](2026-12-14-view-session-durable-isolation/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | `POST /bizsim/session/enter` with `mode: 'view'` opens a read-only viewer on a case. The host marks that session in a process-local `Set`, and the DS… | — |
 
 ## Sealed epochs

@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P0
 fix: none
-family: none
+family: governed-write-authority
 ---
 
 # BUG-751: PEV tamper check misses heredoc, variable expansion, and xargs shell writes
@@ -43,9 +43,10 @@ gate-space：shell 归因的「执行形态」面（heredoc 正文、变量、xa
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: 同 BUG-750，PEV 的 Lead 写入归因必须解析每一种执行形态到 lane 路径。
-- 同组: BUG-750
-- 不并组: BUG-754（扫描范围）
+- 共同契约: 一个受治理的写入/证明/审计只有一个声明式权威：产品拥有哪些案件产物、代理不得写它们、不得自制其证据、PEV 必须审计每一轮里每一种改动形态。（family: `governed-write-authority`）
+- 同组: BUG-750-pev-write-tool-path-variants, BUG-752-fence-glob-hides-protected-path, BUG-753-fence-scope-marker-deletion, BUG-754-state-json-agent-writable, BUG-755-publish-receipt-forgery, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-771-research-approve-contradiction, BUG-772-fence-readonly-false-positives（主卡 BUG-754-state-json-agent-writable）
+- 不并组: BUG-777（client 的错误文案映射）、BUG-773（session 的前置校验）
+- 落地顺序: 1/3
 
 ## 修好判据
 

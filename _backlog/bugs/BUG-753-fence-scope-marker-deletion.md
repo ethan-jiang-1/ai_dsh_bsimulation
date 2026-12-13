@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P0
 fix: none
-family: none
+family: governed-write-authority
 ---
 
 # BUG-753: Deleting state.json or RUN_RECORD.md silently drops a case out of every fence
@@ -46,8 +46,11 @@ gate-space：scope 的「案件存在」谓词依赖可写的 marker 文件，�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-752（glob 名称隐藏）、BUG-755（state.json 直写）
+- 编组: cluster
+- 共同契约: 一个受治理的写入/证明/审计只有一个声明式权威：产品拥有哪些案件产物、代理不得写它们、不得自制其证据、PEV 必须审计每一轮里每一种改动形态。（family: `governed-write-authority`）
+- 同组: BUG-750-pev-write-tool-path-variants, BUG-751-pev-shell-heredoc-and-expansion, BUG-752-fence-glob-hides-protected-path, BUG-754-state-json-agent-writable, BUG-755-publish-receipt-forgery, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-771-research-approve-contradiction, BUG-772-fence-readonly-false-positives（主卡 BUG-754-state-json-agent-writable）
+- 不并组: BUG-780（提交后审计失败）、BUG-768（decide 半写）——那是事务原子性，不是 scope 能否确定
+- 落地顺序: 1/3
 
 ## 修好判据
 

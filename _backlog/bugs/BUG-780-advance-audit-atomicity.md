@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P2
 fix: none
-family: none
+family: lifecycle-transaction
 ---
 
 # BUG-780: advance commits the phase, then fails its audit append and exits 2
@@ -41,9 +41,10 @@ gate-space：advance 的提交原子性；BUG-768 是 decide 的同一 contract�
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: 命令的可见结果与 durable 结果必须一致：ledger/audit 与 state/compass 要么一起提交，要么一起不提交。
-- 同组: BUG-768（decide 先 append 后 state）
-- 不并组: BUG-774（publish 拒绝的审计行是纯遗漏，不是原子性）
+- 共同契约: 一次生命周期变更对目标校验前置条件，把 state/ledger/audit 作为一次事务提交，且每个结局恰好一条审计行。（family: `lifecycle-transaction`）
+- 同组: BUG-765-advance-closed-route, BUG-768-decide-partial-write, BUG-773-session-bypasses-pack-gate, BUG-774-publish-refusal-no-audit, BUG-779-research-plan-terminal-write（主卡 BUG-768-decide-partial-write）
+- 不并组: BUG-755（receipt 权威）、BUG-753（scope fail-closed）
+- 落地顺序: 3/3
 
 ## 修好判据
 

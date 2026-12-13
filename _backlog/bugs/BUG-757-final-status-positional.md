@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P1
 fix: none
-family: none
+family: artifact-fact-propagation
 ---
 
 # BUG-757: final reads the D-ID status from a fixed cell, so a reordered register closes on a rejected judgment
@@ -38,8 +38,11 @@ gate-space：final 的「按名解析共享列」面从未被测试；现有矩�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-758（CURRENT.md 的围栏遮蔽，不同文件/读取器）
+- 编组: cluster
+- 共同契约: 每个消费者/派生视图都不对输入做硬编码假设，而是从产物的权威事实派生（表头、围栏、路径、kind、错误码、容器宽度）。（family: `artifact-fact-propagation`）
+- 同组: BUG-758-structure-compass-fenced-shadow, BUG-759-pack-brief-state-omitted, BUG-760-brief-directory-final, BUG-761-final-absolute-evidence, BUG-764-migrate-panel-label, BUG-766-cases-long-token-overflow, BUG-769-unreadable-runs-empty, BUG-770-intake-rail-confirmed, BUG-775-gate-diagnostics-duplicated, BUG-776-cockpit-final-projection-directory, BUG-777-cockpit-error-text, BUG-778-cli-raw-diagnostics（主卡 BUG-760-brief-directory-final）
+- 不并组: BUG-750（PEV 的写入归因）、BUG-761（final 的证据路径）——一条是受治理写入的归因，一条是同一读取规则的另一面
+- 落地顺序: 2/3
 
 ## 修好判据
 

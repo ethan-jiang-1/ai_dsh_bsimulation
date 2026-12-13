@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P0
 fix: none
-family: none
+family: governed-write-authority
 ---
 
 # BUG-755: A forged present receipt plus a DSH_HOME redirect publishes without any human present
@@ -45,8 +45,11 @@ gate-space：publish 的「证据来源」面只区分「日志可读」与「�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-755（state.json 直写）、BUG-752（glob 写受保护文件）。
+- 编组: cluster
+- 共同契约: 一个受治理的写入/证明/审计只有一个声明式权威：产品拥有哪些案件产物、代理不得写它们、不得自制其证据、PEV 必须审计每一轮里每一种改动形态。（family: `governed-write-authority`）
+- 同组: BUG-750-pev-write-tool-path-variants, BUG-751-pev-shell-heredoc-and-expansion, BUG-752-fence-glob-hides-protected-path, BUG-753-fence-scope-marker-deletion, BUG-754-state-json-agent-writable, BUG-756-pev-older-iteration, BUG-762-fence-find-fprint0, BUG-763-checks-log-forgeable, BUG-771-research-approve-contradiction, BUG-772-fence-readonly-false-positives（主卡 BUG-754-state-json-agent-writable）
+- 不并组: BUG-773（session 的 pack 前置）、BUG-779（research plan 的终态守卫）
+- 落地顺序: 1/3
 
 ## 修好判据
 

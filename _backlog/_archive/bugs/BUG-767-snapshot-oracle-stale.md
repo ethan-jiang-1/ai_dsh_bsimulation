@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P1
 fix: scenario-oracle-freshness
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer1
+review_note: backlog:prove-red BUG-767-snapshot-oracle-stale RED (the workspace comparison is byte-sensitive) then GREEN; pnpm test 303 files/2848 tests and pnpm verify 32 gates green; reviewer1 APPROVE
 ---
 
 # BUG-767: pnpm test is red at HEAD: the lead-bsim-init oracle still carries the pre-change OPERATIONS.md

@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-14
 severity: P2
 fix: none
-family: none
+family: artifact-fact-propagation
 ---
 
 # BUG-777: Cockpit error states collapse every failure to 'retry later' and show raw parser text
@@ -34,8 +34,11 @@ contract-space：client 的错误分类与文案映射；现有测试只断言�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-775（gate 诊断的 source 重复），BUG-769（空态分类）
+- 编组: cluster
+- 共同契约: 每个消费者/派生视图都不对输入做硬编码假设，而是从产物的权威事实派生（表头、围栏、路径、kind、错误码、容器宽度）。（family: `artifact-fact-propagation`）
+- 同组: BUG-757-final-status-positional, BUG-758-structure-compass-fenced-shadow, BUG-759-pack-brief-state-omitted, BUG-760-brief-directory-final, BUG-761-final-absolute-evidence, BUG-764-migrate-panel-label, BUG-766-cases-long-token-overflow, BUG-769-unreadable-runs-empty, BUG-770-intake-rail-confirmed, BUG-775-gate-diagnostics-duplicated, BUG-776-cockpit-final-projection-directory, BUG-778-cli-raw-diagnostics（主卡 BUG-760-brief-directory-final）
+- 不并组: BUG-760（gate 的产物 kind）、BUG-754（state.json 可写）
+- 落地顺序: 2/3
 
 ## 修好判据
 
