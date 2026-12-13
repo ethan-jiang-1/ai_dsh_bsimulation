@@ -18,5 +18,5 @@ opened: 2026-12-13
 | 文件 | 作用 | 日期 |
 |---|---|---|
 | [openspec-archive.md](openspec-archive.md) | 活文档（专题 1）：OpenSpec Archive 的定位、四项实测、7 大 SDD 开源先例、Git 冷存权衡、解耦与自动化代谢蓝图 | 2026-12-13 |
-| [backlog-archive.md](backlog-archive.md) | 活文档（专题 2）：Backlog Archive 三子池实测（含 95.4%<=30d 陷阱）、4 大社区范式先例、分池 GC 策略与耦合解耦 | 2026-12-13 |
+| [backlog-archive.md](backlog-archive.md) | 活文档（专题 2，已定稿）：Backlog Archive 分池策略、4 大开源先例、被否决方案及定版 L0/L1/L2 + `ledger.json` 架构（已同步至 [2026-12-13-backlog-archive-metabolism](../../issues/2026-12-13-backlog-archive-metabolism.md) `待落地`） | 2026-12-13 |
 | [2026-12-13-archive-anatomy-and-coupling-baseline.md](2026-12-13-archive-anatomy-and-coupling-baseline.md) | 时点记录：两区实测体量、年龄分布、`STATUS.md`/delta/`escape-rate` 解剖、耦合清单与复算命令 | 2026-12-13 |
