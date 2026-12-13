@@ -157,9 +157,11 @@ changed question/context is a new run, not a rerun.
 
 ## Bounded public research
 
-Research is opt-in, fetch-only, and exact-URL. At H0 the Lead may draft
-`research/plan.json` (https URLs, purpose, limits, output handling); the H0 card
-shows it. A human approves with `bsim research approve <run> --plan <id>`
+Research is opt-in, fetch-only, and exact-URL. At H0 the Lead prepares a plan
+file outside the case (https URLs, purpose, limits, output handling) and writes
+it with `bsim research plan <run> --file <file>`; the H0 card shows it.
+`research/plan.json` itself is human-owned, so an agent write to that path is
+fenced. A human approves with `bsim research approve <run> --plan <id>`
 (`research_approve`), which records the `DEC-*` and marks the plan approved. The
 host guard then allows `web_fetch` only for an exact approved URL before
 `reviewed`; `web_search` is denied; a restricted/secret run denies all web.

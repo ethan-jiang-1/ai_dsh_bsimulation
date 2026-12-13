@@ -128,6 +128,39 @@ export function writePlan(runDir: string, plan: ResearchPlan): void {
 }
 
 /** Validate a draft `research/plan.json` object against schema rules. */
+/** The recorded human approval a plan names, or the reason to refuse. */
+export interface ResearchApproval {
+  readonly approved: boolean
+  readonly reason: string
+}
+
+/**
+ * Resolve a plan's approval from the decision ledger, not the plan file.
+ *
+ * `bsim research approve` writes both, but only the ledger is a human record:
+ * an approved `research/plan.json` that names no confirmed `research_approve`
+ * row (or names one that does not exist) is not an approval (R-029, BUG-733).
+ * Both the host web fence and the CLI read this one function.
+ */
+export function researchApprovalOf(runDir: string, plan: unknown): ResearchApproval {
+  let rows: ReturnType<typeof decisionRows>
+  try {
+    rows = decisionRows(runDir)
+  } catch {
+    return { approved: false, reason: 'decisions/DECISIONS.md is unreadable' }
+  }
+  const confirmed = rows.filter(row => row.type === 'research_approve' && row.option === 'approve' && row.status === 'confirmed')
+  if (confirmed.length === 0) return { approved: false, reason: 'no research_approve decision is recorded' }
+  const approvedBy = isRecord(plan) && typeof plan.approved_by === 'string' ? plan.approved_by.trim() : ''
+  if (approvedBy === '') {
+    return { approved: false, reason: 'the plan names no approved research_approve decision' }
+  }
+  if (!confirmed.some(row => row.id === approvedBy)) {
+    return { approved: false, reason: `the plan names ${approvedBy}, which no research_approve row matches` }
+  }
+  return { approved: true, reason: '' }
+}
+
 export function validatePlan(plan: unknown): plan is ResearchPlan {
   if (!isRecord(plan)) throw new Error('research plan must be a JSON object')
   if (plan.schema !== 1) throw new Error('research plan schema must be 1')

@@ -408,7 +408,10 @@ export function argPathsOf(toolName: string, args: unknown): string[] {
   if (toolName === 'apply_patch') {
     const patch = isRecord(args) && typeof args.input === 'string' ? args.input : ''
     const paths: string[] = []
-    for (const line of patch.split(/\r?\n/)) {
+    for (const raw of patch.split(/\r?\n/)) {
+      // The DSH parser trims a header line before matching, so an indented
+      // `*** Add File:` is a real target; read it the same way.
+      const line = raw.trimStart()
       const header = PATCH_FILE_HEADER_RE.exec(line) ?? PATCH_MOVE_HEADER_RE.exec(line)
       const target = header?.[1]?.trim() ?? ''
       if (target !== '') paths.push(target)

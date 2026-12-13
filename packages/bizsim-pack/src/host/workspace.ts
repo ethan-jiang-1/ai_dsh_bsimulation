@@ -69,20 +69,28 @@ interface AgentsService {
 
 const ENTER_MODES: readonly string[] = ['bind', 'view', 'retire', 'reset']
 
+interface RunsInResult {
+  readonly cases: string[]
+  /** True when a workspace exists but its run set cannot be read, so coverage is unknown. */
+  readonly unreadable: boolean
+}
+
 /** Every run directly under `<workspace>/runs/`, dot and `_*` entries excluded. */
-function runsIn(workspace: unknown): string[] {
-  if (typeof workspace !== 'string' || workspace.trim() === '') return []
+function runsIn(workspace: unknown): RunsInResult {
+  if (typeof workspace !== 'string' || workspace.trim() === '') return { cases: [], unreadable: false }
   try {
     const root = runSetDir(workspace)
-    return readRunSetEntries(root)
+    const cases = readRunSetEntries(root)
       .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
       .map(entry => path.join(root, entry.name))
       .filter(dir => isRunDir(dir))
+    return { cases, unreadable: false }
   } catch (error) {
     const code = errorCodeOf(error) ?? ''
+    if (code === 'ENOENT' || code === 'ENOTDIR') return { cases: [], unreadable: false }
     if (code === 'symlink-runs' || code === 'runs-not-directory'
-      || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(code)) {
-      return []
+      || ['EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(code)) {
+      return { cases: [], unreadable: true }
     }
     throw error
   }
@@ -155,7 +163,7 @@ export function resolveRunForSession(
   if (typeof effective === 'string' && isRunDir(effective)) {
     return { run: effective, source: 'binding' }
   }
-  const runs = runsIn(workspace)
+  const runs = runsIn(workspace).cases
   const sessionId = header?.id ?? sessionRec?.id ?? null
   if (typeof sessionId === 'string' && sessionId !== '') {
     for (const candidate of runs) {
@@ -722,6 +730,8 @@ export interface FenceScope {
   readonly workspace: string | null
   /** Every valid case directly under `<workspace>/runs/`; empty when unknown. */
   readonly cases: readonly string[]
+  /** True when a workspace exists but its run set could not be read (coverage unknown). */
+  readonly unreadable: boolean
 }
 
 /**
@@ -741,8 +751,8 @@ export function fenceScopeOf(ctx: HostWorkspaceContext | null | undefined, agent
   const workspace = rawCwd === null
     ? null
     : path.resolve(isRunDir(rawCwd) ? path.dirname(path.dirname(rawCwd)) : rawCwd)
-  const cases = workspace === null ? [] : runsIn(workspace)
-  return { run, workspace, cases }
+  const listed = workspace === null ? { cases: [], unreadable: false } : runsIn(workspace)
+  return { run, workspace, cases: listed.cases, unreadable: listed.unreadable }
 }
 
 /**

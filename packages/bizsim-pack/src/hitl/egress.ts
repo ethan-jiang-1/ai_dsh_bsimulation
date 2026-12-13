@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathsOf } from '../host/trace-log.ts'
-import { decisionRows } from '../lib/decisions.ts'
+import { researchApprovalOf } from '../lib/research.ts'
 import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.ts'
 import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.ts'
 import { caseFiles, readJsonObject } from '../lib/read.ts'
@@ -100,8 +100,14 @@ export function shellEgressDecision(
   options: { readonly cwd?: string | null | undefined } = {},
 ): PolicyDenyDecision | null {
   if (!SHELL_TOOLS.has(toolName)) return null
-  const { run, cases } = scopeOf(scope)
+  const { run, cases, unreadable } = scopeOf(scope)
   const runDir = run
+  if (unreadable) {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.WORKSPACE_UNREADABLE,
+      'shell access denied: this workspace holds cases but its run set is unreadable, so no restricted-case check can be proven',
+    )
+  }
   if (runDir === null) {
     // No case resolves for this session: a workspace that holds a restricted
     // case still cannot prove the caller is outside it, so the fence fails
@@ -163,68 +169,107 @@ export function askTimeoutDecision(toolName: string, args: unknown = {}): Policy
   )
 }
 
-/** Per-case answer files, approval ledgers, and wrappers a human or the pack owns (R-023, R-029). */
-const PROTECTED_WRITE_FILES = [
+/**
+ * The human-owned and pack-owned files one case protects (R-023, R-029).
+ *
+ * One list drives both halves of the fence: the write half compares a resolved
+ * target path, the shell half asks whether a statement mutates `shellTarget`.
+ * A new protected file therefore cannot ship guarding only one half.
+ */
+interface ProtectedFile {
+  readonly rel: string
+  readonly code: string
+  readonly reason: string
+  /** Regex source the shell half looks for; the wrapper family differs from its exact paths. */
+  readonly shellTarget: string
+  /** Stable code the shell half reports, when it differs from the write half's. */
+  readonly shellCode?: string
+}
+
+const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
   {
     rel: 'human/ANSWERS.json',
     code: BIZSIM_ERROR_CODES.HITL_WRITE_DENIED,
+    shellTarget: 'human\\/answers\\.json',
+    shellCode: BIZSIM_ERROR_CODES.HITL_SHELL_WRITE_DENIED,
     reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents',
   },
   {
     rel: 'research/plan.json',
     code: BIZSIM_ERROR_CODES.RESEARCH_PLAN_WRITE_DENIED,
+    shellTarget: 'research\\/plan\\.json',
     reason: 'HITL write denied: research/plan.json is human-owned and cannot be written by agents; '
       + 'record the batch with bsim research plan|approve',
   },
   {
     rel: 'decisions/DECISIONS.md',
     code: BIZSIM_ERROR_CODES.DECISIONS_WRITE_DENIED,
+    shellTarget: 'decisions\\/decisions\\.md',
     reason: 'HITL write denied: decisions/DECISIONS.md is human-owned and cannot be written by agents; '
       + 'record decisions with bsim decide',
   },
   {
     rel: 'bin/bsim',
     code: BIZSIM_ERROR_CODES.CLI_WRAPPER_WRITE_DENIED,
+    shellTarget: '\\bbin\\/bsim(?:\\.mjs|\\.cmd)?\\b',
+    shellCode: BIZSIM_ERROR_CODES.CLI_WRAPPER_SHELL_WRITE_DENIED,
     reason: 'CLI wrapper write denied: bin/bsim is pack-owned and cannot be written by agents',
   },
   {
     rel: 'bin/bsim.mjs',
     code: BIZSIM_ERROR_CODES.CLI_WRAPPER_WRITE_DENIED,
+    shellTarget: '\\bbin\\/bsim\\.mjs\\b',
+    shellCode: BIZSIM_ERROR_CODES.CLI_WRAPPER_SHELL_WRITE_DENIED,
     reason: 'CLI wrapper write denied: bin/bsim.mjs is pack-owned and cannot be written by agents',
   },
   {
     rel: 'bin/bsim.cmd',
     code: BIZSIM_ERROR_CODES.CLI_WRAPPER_WRITE_DENIED,
+    shellTarget: '\\bbin\\/bsim\\.cmd\\b',
+    shellCode: BIZSIM_ERROR_CODES.CLI_WRAPPER_SHELL_WRITE_DENIED,
     reason: 'CLI wrapper write denied: bin/bsim.cmd is pack-owned and cannot be written by agents',
   },
-] as const
+]
+
 const READ_ONLY_SHELL_RE = /^\s*(?:cat|head|tail|less|more|grep|rg|wc|ls|stat|file)\b[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*$/
 
+/** End of one shell statement: the target must be the last token it touches. */
+const STATEMENT_END = '(?=\\s*(?:$|[;&|\\u0060]))'
+/** Anything inside one statement, letting a quoted span carry `;`, `&`, or `|`. */
+const IN_STATEMENT = '(?:[^;&\\n]|\'[^\']*\'|"[^"]*")*?'
+/** A write primitive an inline interpreter script must name before the target. */
+const SCRIPT_WRITE_PRIMITIVE =
+  '(?:writeFileSync|writeFile\\s*\\(|appendFileSync|appendFile\\s*\\(|renameSync|rmSync|unlinkSync'
+  + '|open\\s*\\([^)]*[\'"][wax+]'
+  + '|write_text|write_bytes|json\\.dump|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace)'
+  + '|\\b(?:perl|ruby)\\s+-[a-z]*i)'
+
 /**
- * One shell mutation shape for one path pattern: redirect, copy/move/remove,
- * in-place editor, or a script writer. The shape is shared so a newly protected
- * path cannot ship with a weaker sibling check.
+ * One shell mutation shape for one path: a redirect into it, an in-place
+ * editor whose file operand is it, a copy/move whose destination is it, a
+ * remover naming it, or an inline script that writes it. Each branch ends the
+ * statement at the target, so `cp <protected> /tmp/backup` (a read) stays legal
+ * while `cp /tmp/x <protected>` (a write) does not.
  */
 function shellMutationPattern(target: string): RegExp {
   return new RegExp(
     [
-      `(?:>>?|<<)\\s*["']?[^\\n;&|\`]*?${target}`,
-      '\\b(?:tee|cp|mv|rm|ln|install|dd|truncate|chmod|chown|'
-        + `Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\\b[^\\n;&|\`]*?${target}`,
-      // An in-place edit expression may carry shell metacharacters inside a
-      // quoted substitution, so this branch stops only at a newline or `;`.
-      `\\bsed\\s+(?:-[a-z]*i|--in-place)\\b[^\\n;]*?${target}`,
-      `\\b(?:python\\d*|perl|ruby|php)\\b[^\\n]*?${target}`,
-      `\\bnode\\s+(?:[^\\n]*\\s)?(?:-e|--eval|-p|--print|--input-type)\\b[^\\n]*?${target}`,
+      `(?:>>?|<<)\\s*["']?[^\\s;&|\\u0060]*?${target}${STATEMENT_END}`,
+      `\\bsed\\s+(?:-[a-z]*i|--in-place)\\b${IN_STATEMENT}${target}${STATEMENT_END}`,
+      `\\b(?:cp|mv|ln|install)\\b[^;&\\n]*?\\s${target}${STATEMENT_END}`,
+      `\\b(?:rm|truncate|chmod|chown|dd|tee|Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\\b${IN_STATEMENT}${target}${STATEMENT_END}`,
+      `\\b(?:node|python\\d*|perl|ruby|php)\\b(?=[^;&\\n]*${SCRIPT_WRITE_PRIMITIVE})(?=[^;&\\n]*${target})`,
     ].join('|'),
     'i',
   )
 }
 
-const BIN_BSIM_RE = '\\bbin\\/bsim(?:\\.mjs|\\.cmd)?\\b'
-const BIN_BSIM_MUTATION_RE = shellMutationPattern(BIN_BSIM_RE)
-const RESEARCH_PLAN_MUTATION_RE = shellMutationPattern('research\\/plan\\.json')
-const DECISIONS_MUTATION_RE = shellMutationPattern('decisions\\/DECISIONS\\.md')
+const SHELL_MUTATIONS: readonly { readonly pattern: RegExp; readonly code: string; readonly reason: string }[] =
+  PROTECTED_WRITE_FILES.map(entry => ({
+    pattern: shellMutationPattern(entry.shellTarget),
+    code: entry.shellCode ?? entry.code,
+    reason: entry.reason.replace('cannot be written by agents', 'cannot be modified by shell tools'),
+  }))
 
 /** The cases and bound case one pre-execute fence decision covers. */
 export interface CaseFenceScope {
@@ -232,20 +277,26 @@ export interface CaseFenceScope {
   readonly run: string | null
   /** Every valid case in the session's workspace. */
   readonly cases: readonly string[]
+  /** True when the workspace exists but its run set could not be read. */
+  readonly unreadable?: boolean | undefined
 }
 
 /** Normalize a bare run directory or a host fence scope; every fence entry shares this reader. */
 function scopeOf(scope: unknown): CaseFenceScope {
   if (typeof scope === 'string') {
     const run = scope.trim() === '' ? null : scope
-    return { run, cases: run === null ? [] : [run] }
+    return { run, cases: run === null ? [] : [run], unreadable: false }
   }
   if (isRecord(scope)) {
     const run = typeof scope.run === 'string' && scope.run.trim() !== '' ? scope.run : null
     const listed = Array.isArray(scope.cases)
       ? scope.cases.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
       : []
-    return { run, cases: run !== null && !listed.includes(run) ? [run, ...listed] : listed }
+    return {
+      run,
+      cases: run !== null && !listed.includes(run) ? [run, ...listed] : listed,
+      unreadable: scope.unreadable === true,
+    }
   }
   return { run: null, cases: [] }
 }
@@ -257,30 +308,6 @@ function restrictedCaseOf(cases: readonly string[]): Record<string, unknown> | n
     if (source !== null) return source
   }
   return null
-}
-
-/**
- * The recorded human approval a plan names: `{ approved: true }` when the ledger
- * holds the matching `research_approve approve` row, otherwise the reason to
- * deny with. An unreadable ledger fails closed and says why.
- */
-function researchApprovalOf(runDir: string, plan: Record<string, unknown>): { approved: boolean; reason: string } {
-  let approvals: ReturnType<typeof decisionRows>
-  try {
-    approvals = decisionRows(runDir)
-  } catch (error) {
-    const name = error instanceof Error ? error.name : 'Error'
-    return { approved: false, reason: `decisions/DECISIONS.md is unreadable (${name}): ${errorMessageOf(error)}` }
-  }
-  const confirmed = approvals.filter(row => row.type === 'research_approve' && row.option === 'approve' && row.status === 'confirmed')
-  if (confirmed.length === 0) {
-    return { approved: false, reason: 'no research_approve decision is recorded' }
-  }
-  const approvedBy = typeof plan.approved_by === 'string' ? plan.approved_by.trim() : ''
-  if (approvedBy !== '' && !confirmed.some(row => row.id === approvedBy)) {
-    return { approved: false, reason: `the plan names ${approvedBy}, which no research_approve row matches` }
-  }
-  return { approved: true, reason: '' }
 }
 
 function normalizeShellCommand(command: string): string {
@@ -331,25 +358,8 @@ export function answersWriteDecision(
         'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
       )
     }
-    if (BIN_BSIM_MUTATION_RE.test(normalized)) {
-      return denyPolicy(
-        BIZSIM_ERROR_CODES.CLI_WRAPPER_SHELL_WRITE_DENIED,
-        'CLI wrapper write denied: bin/bsim* is pack-owned and cannot be modified by shell tools',
-      )
-    }
-    if (RESEARCH_PLAN_MUTATION_RE.test(normalized)) {
-      return denyPolicy(
-        BIZSIM_ERROR_CODES.RESEARCH_PLAN_WRITE_DENIED,
-        'HITL write denied: research/plan.json is human-owned and cannot be modified by shell tools; '
-          + 'record the batch with bsim research plan|approve',
-      )
-    }
-    if (DECISIONS_MUTATION_RE.test(normalized)) {
-      return denyPolicy(
-        BIZSIM_ERROR_CODES.DECISIONS_WRITE_DENIED,
-        'HITL write denied: decisions/DECISIONS.md is human-owned and cannot be modified by shell tools; '
-          + 'record decisions with bsim decide',
-      )
+    for (const mutation of SHELL_MUTATIONS) {
+      if (mutation.pattern.test(normalized)) return denyPolicy(mutation.code, mutation.reason)
     }
   }
   return null
@@ -358,7 +368,13 @@ export function answersWriteDecision(
 /** Decide whether a `web_fetch` or `web_search` call is permitted by run posture and `research/plan.json`. */
 export function webEgressDecision(scope: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
   if (!WEB_TOOLS.has(toolName)) return null
-  const { run, cases } = scopeOf(scope)
+  const { run, cases, unreadable } = scopeOf(scope)
+  if (unreadable) {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.WORKSPACE_UNREADABLE,
+      'web access denied: this workspace holds cases but its run set is unreadable, so no case approval can be proven',
+    )
+  }
   if (run === null) {
     // A workspace with cases has per-case approvals; a session that names no
     // case has nothing to approve against, so it cannot fetch (BUG-734). A
@@ -444,7 +460,7 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
   const approval = researchApprovalOf(runDir, plan)
   if (!approval.approved) {
     return denyPolicy(
-      'BIZSIM_WEB_PLAN_UNRECORDED',
+      BIZSIM_ERROR_CODES.WEB_PLAN_UNRECORDED,
       `web access denied: research/plan.json claims approval but ${approval.reason}; run bsim research approve`,
     )
   }

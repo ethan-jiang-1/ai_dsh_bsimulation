@@ -34,8 +34,9 @@
 2. **`fenceScopeOf(ctx, agent)` in `src/host/workspace.ts`** returns `{ run, workspace, cases }`: `run` from the existing `sessionDirectoryOf`, `workspace` from `session.header.cwd` (a legacy `cwd === run` header resolves to its workspace), `cases` from `runsIn(workspace)`. `src/index.ts` keeps guarding once `run === null && cases.length === 0` (a non-BizSim workspace), and otherwise passes the scope to all three fences.
 3. **`scopeOf` inside `egress.ts`** normalizes a bare run string or a `{ run, cases }` scope, so every existing direct caller keeps its behavior while the host passes the full workspace.
 4. **The write fence compares the resolved target against every case** (`for dir of cases`) rather than the bound case alone; a target outside all cases is unaffected.
-5. **The protected list grows by two** (`research/plan.json`, `decisions/DECISIONS.md`) with new stable codes (`BIZSIM_RESEARCH_PLAN_WRITE_DENIED`, `BIZSIM_DECISIONS_WRITE_DENIED`); the shell half reuses the same list through one `shellMutationPattern` builder, so the bin/bsim, plan, and decisions checks share one shape.
-6. **Web egress reads the ledger** (`decisionRows`) after the plan status: a confirmed `research_approve approve` row must exist and `plan.approved_by` (when set) must name it; an unreadable ledger denies. The plan file can no longer confer approval by itself.
+5. **The protected list grows by two** (`research/plan.json`, `decisions/DECISIONS.md`) with new stable codes (`BIZSIM_RESEARCH_PLAN_WRITE_DENIED`, `BIZSIM_DECISIONS_WRITE_DENIED`, and the shell variants the wrapper family already used). Each entry carries its shell shape (`shellTarget`), so one list drives both halves and a fourth protected file cannot ship guarding only writes.
+6. **Web egress reads the ledger** (`researchApprovalOf` in `src/lib/research.ts`, the research domain's owner) after the plan status: `plan.approved_by` MUST name a confirmed `research_approve approve` row; a missing or mismatched `approved_by` denies, and an unreadable ledger denies. `bsim research record` reads the same function, so the CLI sibling cannot trust the plan file alone either.
+   - Known boundary: the approval is provenance, not sovereignty — `bsim research approve` is reachable by an agent and records owner `human`, so `T-032` (a host-managed, agent-unwritable approval store) still bounds this. The design says so in `proposal.md` 明确不做.
 7. **Unbound sessions fail closed in a workspace that has cases**: `webEgressDecision` denies (`BIZSIM_WEB_UNBOUND_CASE`) and `shellEgressDecision` denies when any case declares a restricted/secret source (`BIZSIM_SHELL_UNBOUND_RESTRICTED`). A workspace with no case at all keeps delegating, which is the documented boundary.
 
 ## Alternatives
@@ -48,7 +49,7 @@
 ## Risks / Trade-offs
 
 - A stricter web fence can deny a legitimate batch whose ledger row was hand-edited away; the remedy is named in the deny reason (`bsim research approve`), and `bsim research approve` is the only supported path.
-- `fenceScopeOf` stats `<workspace>/runs/` on every pre-execute call for a guarded tool set; the read is bounded to directory entries and only runs when the tool is a write/shell/web tool or the ask guard already fired.
+- `fenceScopeOf` stats `<workspace>/runs/` on every guarded tool call (not lazily): the read is bounded to one directory listing and only happens after the ask guard, but it is not free. A workspace whose run set cannot be read reports `unreadable` and both egress fences deny rather than silently falling back to the bound case.
 - The unbound fail-closed rule changes ambient behavior in a workspace that holds cases; the non-BizSim workspace boundary and the bound public case path are both covered by the permanent regressions.
 
 ## Migration Plan

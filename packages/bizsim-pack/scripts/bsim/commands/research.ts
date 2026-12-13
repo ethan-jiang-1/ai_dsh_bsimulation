@@ -11,6 +11,7 @@ import {
   readResults,
   readSources,
   updateSourceReadiness,
+  researchApprovalOf,
   validatePlan,
   writePlan,
   writeResults,
@@ -103,6 +104,8 @@ const record = {
       assertAgentPack(runDir)
       const currentPlan = readPlan(runDir)
       if (currentPlan.status !== 'approved') throw new Error('research plan is not approved')
+      const approval = researchApprovalOf(runDir, currentPlan)
+      if (!approval.approved) throw new Error(`research plan is not approved in the decision ledger: ${approval.reason}`)
       if (!currentPlan.urls.some(entry => entry.url === url)) throw new Error(`URL ${url} is not in the approved plan`)
       const state = readState(runDir)
       if (!['intake', 'framed', 'basis'].includes(state.phase)) {

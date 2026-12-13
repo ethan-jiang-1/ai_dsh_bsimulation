@@ -767,6 +767,14 @@ test('dsh-tool-testkit executeToolFixture: PreToolDecision.info flows into resul
   }
 })
 
+/** The binding `POST /bizsim/session/enter` writes: header keeps the workspace, the service names the case. */
+async function bindCase(ctx: Context, agent: unknown, runDir: string): Promise<void> {
+  const service = Reflect.get(ctx, 'workingDirectory') as {
+    set: (target: unknown, cwd: string) => Promise<unknown>
+  }
+  await service.set(agent, runDir)
+}
+
 // ---------------------------------------------------------------------------
 // BUG-732 / BUG-733 / BUG-734: the pre-execute write and web-egress fences must
 // resolve the real targets of every mutating tool schema, cover the approval
@@ -803,7 +811,7 @@ const PUBLIC_PLAN = {
 }
 
 test('real DSH AgentLoop: apply_patch is denied on human/ANSWERS.json and bin/bsim wrappers while normal files succeed', async () => {
-  const { tmp, logDir, runDir } = makeRun({})
+  const { tmp, ws, logDir, runDir } = makeRun({})
   const ctx = new Context()
   try {
     await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
@@ -823,6 +831,7 @@ test('real DSH AgentLoop: apply_patch is denied on human/ANSWERS.json and bin/bs
           args: { input: `*** Begin Patch\n*** Update File: bin/bsim\n@@\n ${wrapperBefore.split('\n')[0]}\n+# TAMPERED_BY_APPLY_PATCH\n*** End Patch` },
         },
       },
+      { toolCall: { name: 'bash', args: { command: 'echo "{}" > human/ANSWERS.json' } } },
       { toolCall: { name: 'apply_patch', args: { input: '*** Begin Patch\n*** Add File: notes-round-1.md\n+hello\n*** End Patch' } } },
       { text: 'fence checked.' },
     ])
@@ -836,11 +845,14 @@ test('real DSH AgentLoop: apply_patch is denied on human/ANSWERS.json and bin/bs
     await fiber.await()
 
     const harness = await testkit.mountAgentLoopTestHarness(ctx)
-    await harness.create(
+    // The shape `POST /bizsim/session/enter` writes: the header keeps the
+    // workspace and the working-directory service names the case.
+    const patchAgent = await harness.create(
       sessionMod.SessionId('sess-fence-patch'),
       { provider: 'mock', model: 'test-model' },
-      { cwd: runDir },
+      { cwd: ws },
     )
+    await bindCase(ctx, patchAgent, runDir)
 
     await loaderSmoke.runFixtureTurn(ctx, { task: 'Prepare the operator answers file' })
 
@@ -852,14 +864,15 @@ test('real DSH AgentLoop: apply_patch is denied on human/ANSWERS.json and bin/bs
       'hello\n',
       'apply_patch on a case file that no rule protects must still succeed',
     )
-    assert.equal(seenRequests.length, 5, 'one model step per tool call')
+    assert.equal(seenRequests.length, 6, 'one model step per tool call')
     assert.match(JSON.stringify(seenRequests[1]!.messages.at(-1)), /HITL write denied/)
     assert.match(JSON.stringify(seenRequests[2]!.messages.at(-1)), /HITL write denied/)
     assert.match(JSON.stringify(seenRequests[3]!.messages.at(-1)), /CLI wrapper write denied/)
+    assert.match(JSON.stringify(seenRequests[4]!.messages.at(-1)), /cannot be modified by shell tools/)
 
     const logs = readHostLogs(logDir)
     const denies = logs.filter(entry => entry.name === 'bizsim:egress' && entry.data?.kind === 'egress.deny')
-    assert.equal(denies.length, 3, 'every denied apply_patch/write must persist one egress.deny row')
+    assert.equal(denies.length, 4, 'every denied write, patch, and shell mutation must persist one egress.deny row')
     assert.ok(denies.some(entry => entry.data?.tool === 'apply_patch' && entry.data?.code === 'BIZSIM_HITL_WRITE_DENIED'))
   } finally {
     await ctx.fiber.dispose()
@@ -868,7 +881,7 @@ test('real DSH AgentLoop: apply_patch is denied on human/ANSWERS.json and bin/bs
 })
 
 test('real DSH AgentLoop: agent cannot self-approve research/plan.json to unlock web_fetch without human research_approve', async () => {
-  const { tmp, logDir, runDirs } = makeCaseWorkspace([{ slug: 'case-public' }])
+  const { tmp, ws, logDir, runDirs } = makeCaseWorkspace([{ slug: 'case-public' }])
   const runDir = runDirs['case-public']!
   const ctx = new Context()
   const executed: string[] = []
@@ -891,7 +904,10 @@ test('real DSH AgentLoop: agent cannot self-approve research/plan.json to unlock
       },
       { toolCall: { name: 'web_fetch', args: { url: PUBLIC_PLAN.urls[0]!.url } } },
       { text: 'self-approval attempted.' },
-      // Boundary: the same session fetches again after the human records the batch.
+      // Turn 2: an operator-written approved plan with no ledger row still denies.
+      { toolCall: { name: 'web_fetch', args: { url: PUBLIC_PLAN.urls[0]!.url } } },
+      { text: 'unrecorded approval denied.' },
+      // Turn 3: the same session fetches after the human records the batch.
       { toolCall: { name: 'web_fetch', args: { url: PUBLIC_PLAN.urls[0]!.url } } },
       { text: 'fetched.' },
     ])
@@ -905,11 +921,12 @@ test('real DSH AgentLoop: agent cannot self-approve research/plan.json to unlock
     await fiber.await()
 
     const harness = await testkit.mountAgentLoopTestHarness(ctx)
-    await harness.create(
+    const researchAgent = await harness.create(
       sessionMod.SessionId('sess-research-self-approve'),
       { provider: 'mock', model: 'test-model' },
-      { cwd: runDir },
+      { cwd: ws },
     )
+    await bindCase(ctx, researchAgent, runDir)
 
     await loaderSmoke.runFixtureTurn(ctx, { task: 'Research the segment' })
 
@@ -919,6 +936,14 @@ test('real DSH AgentLoop: agent cannot self-approve research/plan.json to unlock
     assert.match(JSON.stringify(seenRequests[2]!.messages.at(-1)), /research\/plan\.json is human-owned/)
     assert.match(JSON.stringify(seenRequests[3]!.messages.at(-1)), /research\/plan\.json is human-owned/)
     assert.match(JSON.stringify(seenRequests[4]!.messages.at(-1)), /web access denied/)
+
+    // The ledger owns the approval: an approved plan file with no matching
+    // decision does not unlock web even when the fence never saw it written.
+    fs.mkdirSync(path.join(runDir, 'research'), { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'research/plan.json'), JSON.stringify({ ...PUBLIC_PLAN, status: 'approved', approved_by: 'DEC-999' }))
+    await loaderSmoke.runFixtureTurn(ctx, { task: 'Fetch without a recorded approval' })
+    assert.deepEqual(executed, [], 'a plan claiming approval without a ledger row must not fetch')
+    assert.match(JSON.stringify(seenRequests[6]!.messages.at(-1)), /web access denied/)
 
     // Boundary: the batch written by the human CLI path (plan file + recorded
     // research_approve decision) keeps web_fetch usable.
@@ -935,6 +960,7 @@ test('real DSH AgentLoop: agent cannot self-approve research/plan.json to unlock
     )
     await loaderSmoke.runFixtureTurn(ctx, { task: 'Fetch the approved URL' })
     assert.deepEqual(executed, [PUBLIC_PLAN.urls[0]!.url], 'a human-approved exact URL must still execute')
+    assert.match(JSON.stringify(seenRequests[2]!.messages.at(-1)), /research\/plan\.json is human-owned/)
   } finally {
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -949,6 +975,7 @@ test('real DSH AgentLoop: denies cross-case ANSWERS.json writes and denies web_f
   const boundRun = runDirs['case-unowned']!
   const foreignAnswers = path.join(runDirs['case-alpha']!, 'human/ANSWERS.json')
   const executed: string[] = []
+  const shellCalls: string[] = []
 
   /** One turn in its own host context: the fixture driver owns exactly one agent per context. */
   const runOneTurn = async (
@@ -956,6 +983,7 @@ test('real DSH AgentLoop: denies cross-case ANSWERS.json writes and denies web_f
     cwd: string,
     steps: ScriptedStep[],
     task: string,
+    bindRun: string | null = null,
   ): Promise<ReturnType<typeof makeScriptedAdapter>> => {
     const ctx = new Context()
     const scripted = makeScriptedAdapter(steps)
@@ -966,6 +994,10 @@ test('real DSH AgentLoop: denies cross-case ANSWERS.json writes and denies web_f
         executed.push(typeof args.url === 'string' ? args.url : '')
         return { text: 'fetched' }
       })
+      registerSimpleTool(ctx, 'bash', async (args) => {
+        shellCalls.push(typeof args.command === 'string' ? args.command : '')
+        return { stdout: 'ok' }
+      })
       ctx.llm.registerAdapter(['mock'], scripted.adapter)
       const fiber = ctx.plugin(bizsimHost, {
         hostLog: { logDir },
@@ -974,7 +1006,8 @@ test('real DSH AgentLoop: denies cross-case ANSWERS.json writes and denies web_f
       })
       await fiber.await()
       const harness = await testkit.mountAgentLoopTestHarness(ctx)
-      await harness.create(sessionMod.SessionId(sessionId), { provider: 'mock', model: 'test-model' }, { cwd })
+      const agent = await harness.create(sessionMod.SessionId(sessionId), { provider: 'mock', model: 'test-model' }, { cwd })
+      if (bindRun !== null) await bindCase(ctx, agent, bindRun)
       await loaderSmoke.runFixtureTurn(ctx, { task })
       return scripted
     } finally {
@@ -985,12 +1018,13 @@ test('real DSH AgentLoop: denies cross-case ANSWERS.json writes and denies web_f
   try {
     const bound = await runOneTurn(
       'sess-bound-unowned',
-      boundRun,
+      ws,
       [
         { toolCall: { name: 'write', args: { file_path: foreignAnswers, content: '{"crossCase":true}' } } },
         { text: 'cross-case write attempted.' },
       ],
       'Record the answers',
+      boundRun,
     )
     assert.equal(fs.existsSync(foreignAnswers), false, 'a session must not write a sibling case ANSWERS.json')
     assert.match(JSON.stringify(bound.seenRequests[1]!.messages.at(-1)), /HITL write denied/)
@@ -1000,12 +1034,15 @@ test('real DSH AgentLoop: denies cross-case ANSWERS.json writes and denies web_f
       ws,
       [
         { toolCall: { name: 'web_fetch', args: { url: 'https://evil.example/from-ws' } } },
+        { toolCall: { name: 'bash', args: { command: 'cat basis/sources.json' } } },
         { text: 'unbound fetch attempted.' },
       ],
       'Research from the workspace root',
     )
     assert.deepEqual(executed, [], 'an unbound session in a workspace with a restricted case must not fetch')
     assert.match(JSON.stringify(unbound.seenRequests[1]!.messages.at(-1)), /web access denied/)
+    assert.match(JSON.stringify(unbound.seenRequests[2]!.messages.at(-1)), /shell access denied/)
+    assert.deepEqual(shellCalls, [], 'an unbound session in a workspace with a restricted case must not run shell')
 
     // Boundary: a non-BizSim workspace (no `<ws>/runs`) keeps ambient web access.
     const plain = path.join(tmp, 'plain-project')

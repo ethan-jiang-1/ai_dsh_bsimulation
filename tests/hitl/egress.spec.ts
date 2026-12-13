@@ -10,6 +10,7 @@ import {
   shellEgressDecision,
   webEgressDecision,
 } from '../../packages/bizsim-pack/src/hitl/egress.ts'
+import { decisionRows } from '../../packages/bizsim-pack/src/lib/decisions.ts'
 import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.ts'
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts'
 import { freshRun, writeBasis } from '../helpers/run.ts'
@@ -34,9 +35,9 @@ interface StateDoc {
 function writePlan(runDir: string, status = 'approved') {
   fs.mkdirSync(path.join(runDir, 'research'), { recursive: true })
   // The approval is a recorded human decision; the plan file only mirrors it.
-  if (status === 'approved') {
-    appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=RP-1' })
-  }
+  const approvedBy = status === 'approved'
+    ? appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=RP-1' })
+    : null
   fs.writeFileSync(path.join(runDir, 'research/plan.json'), `${JSON.stringify({
     schema: 1,
     plan_id: 'RP-1',
@@ -46,7 +47,7 @@ function writePlan(runDir: string, status = 'approved') {
     limits: { max_requests: 1 },
     output_handling: 'metadata only',
     status,
-    approved_by: status === 'approved' ? 'DEC-001' : null,
+    approved_by: approvedBy,
     approved_at: status === 'approved' ? '2026-10-23T00:00:00.000Z' : null,
   }, null, 2)}\n`, 'utf8')
 }
@@ -406,7 +407,7 @@ test('shellEgressDecision denies restricted shell CLI calls when omitted workdir
   assert.equal(allowed, null)
 })
 
-test('every egress and ask deny path emits deterministic BizSimPolicyError codes (all 27 codes + fail-closed)', async () => {
+test('every egress and ask deny path emits deterministic BizSimPolicyError codes (all 29 codes + fail-closed)', async () => {
   const seenCodes = new Set()
   const expectCode = (decision: { kind?: string; info?: unknown } | null | undefined, expectedCode: string) => {
     assert.equal(decision?.kind, 'deny', `expected deny for ${expectedCode}`)
@@ -482,10 +483,27 @@ test('every egress and ask deny path emits deterministic BizSimPolicyError codes
   expectCode(webEgressDecision(publicRun, 'web_fetch', {}), 'BIZSIM_WEB_URL_MISSING')
   expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_B }), 'BIZSIM_WEB_URL_NOT_APPROVED')
 
-  fs.writeFileSync(path.join(publicRun, 'research/plan.json'), JSON.stringify({ schema: 1, status: 'approved', urls: {} }))
+  // The ledger owns the approval: an approved file that names no confirmed row is not an approval.
+  fs.writeFileSync(path.join(publicRun, 'research/plan.json'), JSON.stringify({
+    schema: 1,
+    plan_id: 'RP-1',
+    status: 'approved',
+    approved_by: 'DEC-999',
+    urls: [{ url: URL_A, purpose: 'fact' }],
+  }))
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_PLAN_UNRECORDED')
+  writePlan(publicRun, 'approved')
+
+  // A recorded approval is present, so the malformed-url shapes reach their own branches.
+  const approvedId = decisionRows(publicRun).at(-1)?.id ?? 'DEC-001'
+  fs.writeFileSync(path.join(publicRun, 'research/plan.json'), JSON.stringify({
+    schema: 1, status: 'approved', approved_by: approvedId, urls: {},
+  }))
   expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_PLAN_URLS_INVALID')
 
-  fs.writeFileSync(path.join(publicRun, 'research/plan.json'), JSON.stringify({ schema: 1, status: 'approved', urls: [null] }))
+  fs.writeFileSync(path.join(publicRun, 'research/plan.json'), JSON.stringify({
+    schema: 1, status: 'approved', approved_by: approvedId, urls: [null],
+  }))
   expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_PLAN_ENTRY_INVALID')
 
   fs.writeFileSync(path.join(publicRun, 'basis/sources.json'), JSON.stringify({ schema: 1 }))
@@ -504,7 +522,13 @@ test('every egress and ask deny path emits deterministic BizSimPolicyError codes
   fs.writeFileSync(stFile, '{corrupt', 'utf8')
   expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_STATE_UNREADABLE')
 
-  assert.equal(seenCodes.size, 27)
+  // A workspace whose run set cannot be read cannot prove any case approval.
+  expectCode(
+    webEgressDecision({ run: publicRun, cases: [publicRun], unreadable: true }, 'web_fetch', { url: URL_A }),
+    'BIZSIM_WORKSPACE_UNREADABLE',
+  )
+
+  assert.equal(seenCodes.size, 29)
 })
 
 test('answersWriteDecision resolves apply_patch batch targets and fences every case in scope', () => {
@@ -531,6 +555,13 @@ test('answersWriteDecision resolves apply_patch batch targets and fences every c
   const plainPatch = '*** Begin Patch\n*** Add File: notes.md\n+hi\n*** End Patch'
   assert.equal(answersWriteDecision(runDir, 'apply_patch', { input: plainPatch }), null, 'unprotected case files stay writable')
 
+  // DSH's parser trims a header line, so an indented header is a real target.
+  const indentedPatch = '*** Begin Patch\n  *** Add File: human/ANSWERS.json\n+{"operatorSupplied":true}\n*** End Patch'
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'apply_patch', { input: indentedPatch })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_WRITE_DENIED' },
+  )
+
   // A session must not reach a sibling case's human-owned file from its own case.
   const scope = { run: runDir, cases: [runDir, sibling] }
   assert.deepEqual(
@@ -556,4 +587,10 @@ test('the human-owned approval files are fenced for shell mutations and stay rea
     answersWriteDecision(runDir, 'bash', { command: 'python -c "open(\'decisions/DECISIONS.md\',\'w\')"' })?.info,
     { name: 'BizSimPolicyError', code: 'BIZSIM_DECISIONS_WRITE_DENIED' },
   )
+  // Boundary: reads, copies out, and edits to other files stay legal, even in a
+  // statement that also runs the case CLI.
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: "sed -i 's/a/b/' notes.md && ./bin/bsim status ." }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'python3 -m json.tool research/plan.json' }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cp research/plan.json /tmp/plan-backup.json' }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'sed -i \'s/a/b/\' notes.md && cat decisions/DECISIONS.md' }), null)
 })

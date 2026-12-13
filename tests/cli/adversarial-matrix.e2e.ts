@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs'
+import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.ts'
 import { sha256 } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.ts'
 import { importCase, MANIFEST_NAME } from '../../packages/bizsim-pack/src/lib/case-export.ts'
@@ -195,10 +196,13 @@ test('calc, research, and import fail with explicit object-JSON errors on null J
   const resRun = path.join(world.root, 'null-res-ws', 'runs', 'case-res')
   fs.cpSync(world.runDir, resRun, { recursive: true })
   fs.mkdirSync(path.join(resRun, 'research'), { recursive: true })
+  // The approval is a recorded human decision; the plan file only mirrors it.
+  const verifiedId = appendDecision(resRun, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=P-1' })
   fs.writeFileSync(path.join(resRun, 'research/plan.json'), JSON.stringify({
     schema: 1,
     plan_id: 'P-1',
     status: 'approved',
+    approved_by: verifiedId,
     urls: [{ url: 'https://example.com', purpose: 'verify' }],
   }), 'utf8')
   fs.mkdirSync(path.join(resRun, 'basis'), { recursive: true })

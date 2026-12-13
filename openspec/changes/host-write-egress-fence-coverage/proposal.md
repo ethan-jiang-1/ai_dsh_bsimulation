@@ -10,7 +10,7 @@ The host `tools/pre-execute` fence decides whether an agent may write a human-ow
 
 ## 可观察断言
 
-- 入口: a Lead session bound to a case through `POST /bizsim/session/enter` calling `write`, `apply_patch`, `bash`, and `web_fetch` in the real DSH `AgentLoop`.
+- 入口: a Lead session bound to a case the way `POST /bizsim/session/enter` binds it (workspace header + working-directory service) calling `write`, `apply_patch`, `bash`, and `web_fetch` in the real DSH `AgentLoop`.
 - 看到: every human-owned file (`human/ANSWERS.json`, `research/plan.json`, `decisions/DECISIONS.md`, `bin/bsim*`) is refused for every mutating tool schema in every case of the workspace, `web_fetch` needs a recorded human `research_approve` rather than a file status, a session that resolves to no single case fails closed in a workspace with cases, and ordinary case files stay writable.
 - 反例: restoring the old single-path reader makes the `apply_patch` regression go red; dropping the ledger cross-check makes the self-approval regression go red; comparing only the bound case makes the cross-case regression go red.
 
@@ -18,8 +18,9 @@ The host `tools/pre-execute` fence decides whether an agent may write a human-ow
 
 - One target reader (`argPathsOf`) derives every written path from each tool's own schema: patch headers for `apply_patch`, the path field for every other writer; the runtime smell detector and the trajectory diagnoser use it too.
 - One fence scope (`fenceScopeOf`) resolves the workspace and every case under `<workspace>/runs/`; the write fence compares against every case, and a session that resolves to no case denies web (and restricted shell) in a workspace that holds cases.
-- One protected-file list, read by the write and shell fences: `human/ANSWERS.json`, `research/plan.json`, `decisions/DECISIONS.md`, `bin/bsim`, `bin/bsim.mjs`, `bin/bsim.cmd`.
-- Web egress cross-checks the human decision ledger: an approved plan without a confirmed `research_approve approve` row is denied.
+- One protected-file list drives both halves of the fence (a path comparison for writes, a statement-aware mutation shape for shell): `human/ANSWERS.json`, `research/plan.json`, `decisions/DECISIONS.md`, `bin/bsim`, `bin/bsim.mjs`, `bin/bsim.cmd`.
+- The shell half reads the target as the last token a statement touches, so a read (`cat`, `cp … /tmp`, `python3 -m json.tool`, `sed -i` on another file) stays legal while a write (`>`, `cp … <target>`, `rm`, in-place edit, inline script with a write primitive) is denied.
+- The approval fact moves to its owner: `researchApprovalOf` (`src/lib/research.ts`) requires the plan's `approved_by` to name a confirmed `research_approve approve` row, and both the host web fence and `bsim research record` read it. An approved plan file that names no such row (or names a wrong one) is denied, and a workspace whose run set is unreadable fails closed instead of falling back to the bound case.
 - 明确不做: no `vendor/dsh` edit; no new agent-unwritable approval store (`T-032` stays deferred); no redesign of the shell CLI allowlist; no change to the answerer or the HITL row.
 
 ## Capabilities
