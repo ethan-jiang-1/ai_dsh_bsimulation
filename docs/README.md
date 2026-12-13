@@ -44,10 +44,12 @@ Workspace (<project>/runs/case-*/)  ──►  state.json (bsim-only) + Markdown
   - [dev-loop](engineering/dev-loop.md) — inner loop, gate tiers, intent carriers, closeout
   - [dev-environment](engineering/dev-environment.md) & [plugin-authoring](engineering/plugin-authoring.md) — isolated `DSH_HOME`, dev GUI, patch/preset rules
   - [repo-hygiene](engineering/repo-hygiene.md) & [code-discipline](engineering/code-discipline.md) — tracked vs local rules, the frozen root layout registry, language & anti-bloat standards
+  - [customization-architecture](engineering/customization-architecture.md) — immutable governance kernel vs five orthogonal surfaces + task SOPs ([industry profile](engineering/sop-add-industry-profile.md), [formula/gate](engineering/sop-add-formula-or-gate.md), [simulation method](engineering/sop-add-simulation-method.md))
   - [testing](engineering/testing.md), [evaluation](engineering/evaluation.md), [surfaces](engineering/surfaces.md) — lanes/mutants, L0–L4 faces, `checks`/`probes`/`tools` contract
 - **`reference/`** — Lookup ledgers (not narrative reading):
   - [spec-trace](reference/spec-trace.md) — requirement → proof table (1:1 with `openspec/specs/`)
   - [surface-redirects](reference/surface-redirects.md) — retired maintenance paths → current paths (incl. retired decision-ledger pointers)
+  - [extension-catalog.generated](reference/extension-catalog.generated.md) — source-generated inventory of presets, skills, formulas, gates, CLI verbs, and Cockpit slots (`pnpm catalog:gen`)
 
 ## Quick routing
 
@@ -62,6 +64,7 @@ Workspace (<project>/runs/case-*/)  ──►  state.json (bsim-only) + Markdown
 | How do I start the plugin and hand over a URL? | [dev-environment — Launch protocol](engineering/dev-environment.md#launch-protocol-agents) |
 | How does a recipient install the pack? | [README#install](../README.md#install-in-five-minutes) · [`_dist/安装手册.md`](../_dist/安装手册.md) |
 | How do I read the OpenSpec archive? | [STATUS.md](../openspec/changes/archive/STATUS.md) · [INDEX.md](../openspec/changes/archive/INDEX.md) (`pnpm openspec:index`) |
+| How do I customize or extend BizSim (industry, formula, gate, method)? | [customization-architecture](engineering/customization-architecture.md) · [extension-catalog.generated](reference/extension-catalog.generated.md) |
 
 ## Layers
 

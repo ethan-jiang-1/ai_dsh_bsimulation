@@ -4,14 +4,15 @@
  * arbitrary expression.
  */
 import { isRecord } from './value.ts'
-import { formulaUnitError } from '../shared/what-if.ts'
+import {
+  SHARED_DOMAIN_CHECKS,
+  SHARED_FORMULAS,
+  formulaUnitError,
+  type FormulaDefinition,
+} from '../shared/what-if.ts'
 
-export interface FormulaEntry {
-  readonly params: readonly string[]
-  readonly unit: string
-  readonly decimals: number
-  readonly compute: (args: Readonly<Record<string, number>>) => number
-}
+/** Closed formula definition shared across host and client. */
+export type FormulaEntry = FormulaDefinition
 
 export interface BasisItemInput {
   readonly basis_id?: unknown
@@ -30,73 +31,8 @@ export interface ComputeMetricResult {
   readonly decimals: number
 }
 
-type DomainCheck = (args: Readonly<Record<string, number>>) => string | null
-
-function numArg(args: Readonly<Record<string, number>>, key: string): number {
-  return args[key] ?? 0
-}
-
-export const FORMULAS: Readonly<Record<string, FormulaEntry>> = {
-  'calc.revenue.v1': {
-    params: ['customers', 'arpu'],
-    unit: 'EUR',
-    decimals: 2,
-    compute: args => numArg(args, 'customers') * numArg(args, 'arpu'),
-  },
-  'calc.cac.v1': {
-    params: ['spend', 'customers'],
-    unit: 'EUR',
-    decimals: 2,
-    compute: args => numArg(args, 'spend') / numArg(args, 'customers'),
-  },
-  'calc.ltv.v1': {
-    params: ['arpu', 'margin', 'lifetime_months'],
-    unit: 'EUR',
-    decimals: 2,
-    compute: args => numArg(args, 'arpu') * numArg(args, 'margin') * numArg(args, 'lifetime_months'),
-  },
-  'calc.runway.v1': {
-    params: ['cash', 'monthly_burn'],
-    unit: 'months',
-    decimals: 2,
-    compute: args => numArg(args, 'cash') / numArg(args, 'monthly_burn'),
-  },
-  'calc.human_efficiency.v1': {
-    params: ['revenue', 'headcount'],
-    unit: 'CNY/person',
-    decimals: 0,
-    compute: args => numArg(args, 'revenue') / numArg(args, 'headcount'),
-  },
-}
-
-const DOMAIN_CHECKS: Readonly<Record<string, DomainCheck>> = {
-  'calc.revenue.v1': (args) => {
-    if (numArg(args, 'customers') < 0) return 'parameter customers must be >= 0'
-    if (numArg(args, 'arpu') < 0) return 'parameter arpu must be >= 0'
-    return null
-  },
-  'calc.cac.v1': (args) => {
-    if (numArg(args, 'spend') < 0) return 'parameter spend must be >= 0'
-    if (numArg(args, 'customers') <= 0) return 'parameter customers must be > 0'
-    return null
-  },
-  'calc.ltv.v1': (args) => {
-    if (numArg(args, 'arpu') < 0) return 'parameter arpu must be >= 0'
-    if (numArg(args, 'margin') < 0 || numArg(args, 'margin') > 1) return 'parameter margin must be within 0..1'
-    if (numArg(args, 'lifetime_months') < 0) return 'parameter lifetime_months must be >= 0'
-    return null
-  },
-  'calc.runway.v1': (args) => {
-    if (numArg(args, 'cash') < 0) return 'parameter cash must be >= 0'
-    if (numArg(args, 'monthly_burn') <= 0) return 'parameter monthly_burn must be > 0'
-    return null
-  },
-  'calc.human_efficiency.v1': (args) => {
-    if (numArg(args, 'revenue') < 0) return 'parameter revenue must be >= 0'
-    if (numArg(args, 'headcount') <= 0) return 'parameter headcount must be > 0'
-    return null
-  },
-}
+/** Closed deterministic formula registry (single source in `src/shared/what-if.ts`). */
+export const FORMULAS: Readonly<Record<string, FormulaEntry>> = SHARED_FORMULAS
 
 /** Extract trimmed `unit` strings keyed by `basis_id` from `basis.json` items. */
 export function basisUnits(items: unknown): Map<string, string> {
@@ -186,7 +122,7 @@ export function computeMetric(
     if (value === null) throw new Error(`${formulaRef} parameter ${param} is not numeric`)
     args[param] = value
   }
-  const domainError = DOMAIN_CHECKS[formulaRef]?.(args)
+  const domainError = SHARED_DOMAIN_CHECKS[formulaRef]?.(args)
   if (domainError) throw new Error(`${formulaRef} ${domainError}`)
   if (options.inputUnits) validateMetricUnits(formulaRef, options.inputUnits)
   const raw = formula.compute(args)

@@ -57,6 +57,8 @@
     "build": "tsx tools/build/pack.ts",
     "build:pack": "tsx tools/build/pack.ts",
     "build:client": "tsx tools/build/client.ts",
+    "catalog:gen": "tsx tools/build/extension-catalog.ts",
+    "catalog:check": "tsx tools/build/extension-catalog.ts --check",
     "vendor:build": "bash tools/dev/vendor-build.sh",
     "release:smoke": "tsx checks/release/profile-smoke.ts && tsx checks/mutants/run.ts",
     "surface:record": "tsx checks/release/profile-smoke.ts --record-surface",

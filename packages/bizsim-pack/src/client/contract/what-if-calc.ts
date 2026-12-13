@@ -2,6 +2,7 @@ import {
   DRIVER_DOMAIN_RULES,
   SHARED_DOMAIN_CHECKS,
   SHARED_FORMULAS,
+  SHARED_METRIC_LABELS,
   formulaUnitError,
 } from '../../shared/what-if.ts'
 import type { DriverDomainRule } from '../../shared/what-if.ts'
@@ -231,21 +232,13 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
   return drivers
 }
 
-const DEFAULT_METRIC_LABELS: Readonly<Record<string, string>> = {
-  'calc.revenue.v1': 'Revenue',
-  'calc.cac.v1': 'Customer acquisition cost',
-  'calc.ltv.v1': 'Customer lifetime value',
-  'calc.runway.v1': 'Cash runway',
-  'calc.human_efficiency.v1': 'Revenue per employee',
-}
-
 export function formatWhatIfMetricLabel(
   t: Translator | undefined | null,
   r: Pick<WhatIfEvaluationRow, 'label' | 'metric_id' | 'formula_ref'>,
 ): string {
   const raw = typeof r.label === 'string' ? r.label.trim() : ''
   const ref = r.formula_ref || ''
-  const fallback = DEFAULT_METRIC_LABELS[ref] ?? ''
+  const fallback = SHARED_METRIC_LABELS[ref] ?? ''
   if (raw && raw !== fallback && raw !== r.metric_id && raw !== ref) return raw
   const key = ref ? `studio.metric.${ref}` : ''
   const localized = key ? tr(t, key, '') : ''

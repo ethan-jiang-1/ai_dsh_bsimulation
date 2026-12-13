@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { FORMULAS, parseStrictNumeric, validateMetricUnits } from '../lib/calc.ts'
+import { SHARED_METRIC_LABELS } from '../shared/what-if.ts'
 import { panelVerdictClass } from '../lib/gates/panel.ts'
 import { columnIndex, sectionTable } from '../lib/md.ts'
 import type { DocumentTable } from '../lib/document.ts'
@@ -144,14 +145,6 @@ function deriveBasisLabel(raw: Record<string, unknown>, md: BasisMdMeta, id: str
   return clip(measure || scope || role || id, 160)
 }
 
-const DEFAULT_METRIC_LABELS: Readonly<Record<string, string>> = {
-  'calc.revenue.v1': 'Revenue',
-  'calc.cac.v1': 'Customer acquisition cost',
-  'calc.ltv.v1': 'Customer lifetime value',
-  'calc.runway.v1': 'Cash runway',
-  'calc.human_efficiency.v1': 'Revenue per employee',
-}
-
 function deriveMetricLabel(
   entry: Record<string, unknown>,
   md: MetricMdMeta,
@@ -160,7 +153,7 @@ function deriveMetricLabel(
 ): string {
   const explicit = stripInlineMarkdown(entry.label ?? entry.name ?? md.label ?? '')
   if (explicit) return clip(explicit, 80)
-  return clip(DEFAULT_METRIC_LABELS[formulaRef] || metricId || formulaRef, 80)
+  return clip(SHARED_METRIC_LABELS[formulaRef] || metricId || formulaRef, 80)
 }
 
 function clipList(list: unknown, maxItems: number = CAPS.listItems): string[] {

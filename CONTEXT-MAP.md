@@ -70,3 +70,5 @@ a noun for one object in this repo.
 - Terms and the retirement register: [docs/glossary.md](docs/glossary.md)
 - The delivery contract: [distribution/contract](docs/distribution/contract.md)
 - Where each fact lives: [docs/README.md](docs/README.md)
+- Extending BizSim (customization architecture & SOPs): [docs/engineering/customization-architecture.md](docs/engineering/customization-architecture.md)
+- Live source-generated extension inventory: [docs/reference/extension-catalog.generated.md](docs/reference/extension-catalog.generated.md)

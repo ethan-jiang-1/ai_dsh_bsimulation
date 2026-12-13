@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createElement, type ReactNode } from 'react'
 import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.ts'
+import { SHARED_FORMULAS } from '../../packages/bizsim-pack/src/shared/what-if.ts'
 import { buildStudioDetail, type StudioDetail as ServerStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts'
 import {
   registerCockpitRoutes,
@@ -166,6 +167,8 @@ function seedStudioCase() {
 }
 
 test('what-if-calc.ts mirrors calc.mjs closed formulas exactly and hides missing models', () => {
+  assert.strictEqual(WHAT_IF_FORMULAS, SHARED_FORMULAS)
+  assert.strictEqual(FORMULAS, SHARED_FORMULAS)
   assert.deepEqual(Object.keys(WHAT_IF_FORMULAS).sort(), Object.keys(FORMULAS).sort())
   const vectors: Array<readonly [string, Record<string, number>]> = [
     ['calc.revenue.v1', { customers: 120, arpu: 232 }],

@@ -36,7 +36,7 @@ type: Feature
 
 1. Round 2 已逐行核验影响半径：`scenarios/model.json` 消费仅分布在 4 个文件（`packages/bizsim-pack/scripts/bsim/commands/calc.ts`、`packages/bizsim-pack/src/lib/gates/scenario.ts`、`packages/bizsim-pack/src/lib/gates/structure.ts`、`packages/bizsim-pack/src/cockpit/studio.ts`）；`packages/bizsim-pack/src/lib/brief-core.ts` 对 `DECISION.json#crux[].formula_ref` 仅校验非空字符串，天然兼容多方法派生指标 ID。
 2. `packages/bizsim-pack/src/lib/pack-id.ts` 的 `BEHAVIOR_SURFACE` 已自动包含 `lib/`（含 `src/lib/`），新方法与门禁代码将自动计入 `behaviorDigest`；修改 `packages/bizsim-pack/src/lib/state.ts` 导出需同步更新 `tests/contracts/module-surface.spec.ts`。
-3. 依赖 [Wave 1 Issue](2026-12-13-customization-legibility-and-formula-single-source.md) 先行收敛 `packages/bizsim-pack/src/shared/what-if.ts` 单一事实源并建立源码生成扩展目录。
+3. 前置 [Wave 1 Issue（已结）](../_archive/issues/2026-12-13-customization-legibility-and-formula-single-source.md) 已完成 `packages/bizsim-pack/src/shared/what-if.ts` 单一事实源收敛与源码生成扩展目录建设。
 
 ## 未决问题
 

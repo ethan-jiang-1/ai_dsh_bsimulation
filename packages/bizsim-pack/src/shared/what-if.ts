@@ -60,6 +60,15 @@ export const SHARED_FORMULAS: Readonly<Record<string, FormulaDefinition>> = {
   },
 }
 
+/** Default human-readable English labels for registered closed formulas. */
+export const SHARED_METRIC_LABELS: Readonly<Record<string, string>> = {
+  'calc.revenue.v1': 'Revenue',
+  'calc.cac.v1': 'Customer acquisition cost',
+  'calc.ltv.v1': 'Customer lifetime value',
+  'calc.runway.v1': 'Cash runway',
+  'calc.human_efficiency.v1': 'Revenue per employee',
+}
+
 export const SHARED_DOMAIN_CHECKS: Readonly<Record<string, (args: Readonly<Record<string, number>>) => string | null>> = {
   'calc.revenue.v1': (args) => {
     if (n(args, 'customers') < 0) return 'parameter customers must be >= 0'

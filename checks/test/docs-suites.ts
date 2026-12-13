@@ -24,7 +24,8 @@ export const DOC_SUITES = [
   'tests/checks/verify/verify-entry.test.ts',
   'tests/checks/release/install-literals.test.ts',
   'tests/checks/gates/readme-limitations.test.ts',
+  'tests/contracts/extension-catalog.spec.ts',
 ] as const
 
 /** The executed-test floor for the docs lane; raise it with a deliberate suite add. */
-export const DOC_MIN_TESTS = 138
+export const DOC_MIN_TESTS = 144

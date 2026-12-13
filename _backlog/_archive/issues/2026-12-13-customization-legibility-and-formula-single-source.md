@@ -1,18 +1,22 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-13
 type: Task
+review: agent
+reviewed: 2026-12-13
+reviewer: agent
+review_note: AC1: docs/engineering/customization-architecture.md + 3 SOPs + CONTEXT-MAP.md; AC2: tools/build/extension-catalog.ts + docs/reference/extension-catalog.generated.md (pnpm catalog:check); AC3: packages/bizsim-pack/src/shared/what-if.ts single source across calc/studio/what-if-calc; AC4: tests/contracts/extension-catalog.spec.ts + tests/contracts/cockpit-studio.spec.ts (pnpm typecheck && pnpm test && pnpm test:client:whole && pnpm verify --strict-warnings PASS)
 ---
 
 # Issue: 显性化定制架构地图、Fresh Agent SOP、源码生成扩展目录与 what-if 公式单一事实源收敛
 
-> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
+> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
 
 ## 问题与期望结果
 
 ### 问题
 
-1. **Fresh Coding Agent 定制路径隐性化**：后续继承本仓的 Fresh Agent 虽然可以从 [CONTEXT-MAP.md](../../CONTEXT-MAP.md) 与 [docs/engineering/surfaces.md](../../docs/engineering/surfaces.md) 理解仓库面分工，但缺少一份围绕**业务扩展意图**组织的定制地图（阐明"不可变治理内核 vs 五个正交定制面"）以及按任务组织的 SOP（新增行业模板 / 新增公式与规则 / 扩展模拟方法，及各自对应的三层同构限制与门禁红线）。
+1. **Fresh Coding Agent 定制路径隐性化**：后续继承本仓的 Fresh Agent 虽然可以从 [CONTEXT-MAP.md](../../../CONTEXT-MAP.md) 与 [docs/engineering/surfaces.md](../../../docs/engineering/surfaces.md) 理解仓库面分工，但缺少一份围绕**业务扩展意图**组织的定制地图（阐明"不可变治理内核 vs 五个正交定制面"）以及按任务组织的 SOP（新增行业模板 / 新增公式与规则 / 扩展模拟方法，及各自对应的三层同构限制与门禁红线）。
 2. **扩展面清单无源码生成权威目录**：预设角色、按需技能、公式 ID、产品门禁与 Cockpit 注册槽位分布在不同源码模块中，缺少由源码自动生成的参考目录与漂移门禁，Fresh Agent 必须全库扫描才能盘清当前已注册扩展点。
 3. **What-If 公式注册表存在双份定义**：`packages/bizsim-pack/src/shared/what-if.ts`（`SHARED_FORMULAS`）与 `packages/bizsim-pack/src/lib/calc.ts`（`FORMULAS`）之间仍存在重复公式表定义，需要在抽取多模拟方法契约（Wave 2）之前收敛为单一事实源。
 
@@ -33,7 +37,7 @@ type: Task
 
 1. Round 2 源码与门禁验真已确认：`checks/gates/hygiene.ts` 将 `.agents/` 与 `.pi/` 列为 `LOCAL_DIRS` 禁止入库；追踪式开发者定制指南与 SOP 唯一归属为 `docs/engineering/`（现行规程）或 `openspec/methods/`，生成式目录归属 `docs/reference/`，运行期角色技能继续留在 `packages/bizsim-pack/presets/` 下按 `checks/gates/pack.ts` 校验。
 2. `git grep` 已确认 `SHARED_FORMULAS` / `FORMULAS` 仅被 4 个文件直接触及：`packages/bizsim-pack/src/shared/what-if.ts`、`packages/bizsim-pack/src/lib/calc.ts`、`packages/bizsim-pack/src/cockpit/studio.ts` 与 `packages/bizsim-pack/src/client/contract/what-if-calc.ts`；另外 `packages/bizsim-pack/tsconfig.client.json` 允许客户端读取 `src/shared/` 而不允许读取 `src/lib/`。
-3. 本卡为长远演进 4 波次路线图的 **Wave 1**，独立可落地，并作为 [Wave 2 Issue](2026-12-13-simulation-method-registry-and-host-service.md) 的干净基线前置。
+3. 本卡为长远演进 4 波次路线图的 **Wave 1**，独立可落地，并作为 [Wave 2 Issue](../../issues/2026-12-13-simulation-method-registry-and-host-service.md) 的干净基线前置。
 
 ## 未决问题
 
@@ -69,3 +73,7 @@ type: Task
 - why_this_many: 1 change delivers both Fresh Agent customization legibility (docs + source-generated catalog) and the prerequisite what-if formula single-source convergence without breaking external run protocols
 - not_split_because: The source-generated extension catalog directly reflects the converged single-source formula registry; splitting would produce a transient dual-source inventory
 - landing_order: Wave 1 of 4 (standalone first landing; prerequisite for 2026-12-13-simulation-method-registry-and-host-service)
+
+## 落地关联
+
+- change: `customization-legibility-and-formula-single-source` (archived 2026-12-13)
