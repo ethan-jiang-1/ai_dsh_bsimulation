@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: derived-surfaces-refresh
 family: derived-view-fidelity
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer7
+review_note: carried card; pnpm backlog:prove-red BUG-743 RED then GREEN
 ---
 
 # BUG-743: 客户端 useStudio 与 useProcess 在会话从 no-run 绑定首个案件时丢弃首次指纹变更，决策台与过程页永久停留在 no-run
