@@ -62,7 +62,7 @@ export function joinCases(
       // A workspace whose run set could not be read is a degraded row, not an
       // empty one: dropping it here rendered "no cases yet" and offered to start
       // a new case in a directory that already holds some (BUG-769).
-      cases.push({ workspace: item, row: { path: itemPath, error: row.error } as CaseRunRow })
+      cases.push({ workspace: item, row: { path: itemPath, error: row.error } })
       continue
     }
     if (row.runs.length > 0) caseWorkspaces[itemPath] = true

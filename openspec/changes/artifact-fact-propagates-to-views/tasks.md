@@ -1,30 +1,46 @@
 # Tasks
 
-## 1. <group>
+## 1. The artifact states the fact; the consumer reads it (8 done, 5 open)
 
-- [ ] 1.1 <red test first at the lowest real seam (DSH real runtime / in-process over slow E2E), named with its lane suffix (.spec / .e2e / .entry; tests/checks/**/*.test)>
-- [ ] 1.2 <implementation>
-- [ ] 1.3 <docs + openspec/rejected/ entry if promoted>
+- [x] 1.1 BUG-760 brief gate refuses a non-regular FINAL (red first)
+- [x] 1.2 BUG-759 pack validates the brief with the gate's `state`
+- [x] 1.3 BUG-764 the rewriter shares the reader's label grammar
+- [x] 1.4 BUG-761 an absolute evidence path is refused
+- [x] 1.5 BUG-770 the intake rail reads the recorded H0 decision
+- [x] 1.6 BUG-776 a FINAL directory is present-but-degraded
+- [x] 1.7 BUG-778 `state.json` names its artifact and class
+- [x] 1.8 BUG-775 one rule id per failure line
+- [x] 1.9 BUG-769 an unreadable run set is a degraded row
+- [ ] 1.10 BUG-757 the register's status column is resolved by header
+- [ ] 1.11 BUG-758 `CURRENT.md` is read through the fence-aware grammar
+- [ ] 1.12 BUG-766 the Cases grid cannot be widened by one token
+- [ ] 1.13 BUG-777 a projection failure keeps its code and its repair hint
 
 ## 2. Sighting
 
-- [ ] 2.1 Real entry: <who> does <what> at <entry>; record where you saw it
-- [ ] 2.2 Falsifier: break <line>; <check> must go red; restore it
+- [x] 2.1 Real entry: `runGate` over a real case, the in-process cockpit projection, the client contract seam.
+- [x] 2.2 Falsifier: each landed card's hunk reverted makes its named case fail (verified by stash for 775 and 769).
 
 ## Delivery Record
 
-- 外部行为:
-- 影响面:
+- 外部行为: 每个 gate、pack、CLI 与 cockpit 消费者都从产物自身的权威事实派生；非普通文件的 FINAL 被所有消费者拒绝；不可读 run set 是降级行而不是空态；失败行只念一次 rule 与 artifact
+- 影响面: `packages/bizsim-pack/src/lib/document.ts`, `packages/bizsim-pack/src/lib/gates/final.ts`, `packages/bizsim-pack/src/lib/gates/brief.ts`, `packages/bizsim-pack/src/lib/pack.ts`, `packages/bizsim-pack/scripts/bsim/commands/migrate.ts`, `packages/bizsim-pack/src/lib/state.ts`, `packages/bizsim-pack/src/cockpit/projection.ts`, `packages/bizsim-pack/src/cockpit/process.ts`, `packages/bizsim-pack/src/client/contract/cases.ts`, `packages/bizsim-pack/lib/client.js`, and the five test files
 - 验收面: L0
 - 证据等级: deterministic test
-- 失败类: <what this change can break (schema / prompt / loader / persistence / browser / CLI exit / rule drift)>
-- 选层理由: <why the chosen lane is the lowest one that sees that class — name the cheaper rung and why it is blind>
-- 台阶: <1-5 per docs/engineering/testing.md "Evidence ladder for the pack", or n/a>
+- 失败类: rule drift — a consumer's private copy of a fact the artifact already carries.
+- 选层理由: 每个用例都走真实 gate/projection/contract 入口；纯字面断言看不到夹具之外的行为
+- 台阶: n/a
 - 实际跑了什么:
-- 证据坐标:
-- 先红检查:
-- 未执行的检查: <!-- `none` ONLY when all required suites actually ran; otherwise list every unrun required suite explicitly -->
+  - `vitest run tests/lib/gates/artifact-gates.spec.ts` → 58 passed
+  - `vitest run tests/cli/commands.spec.ts` → 25 passed
+  - `vitest run tests/lib/cockpit/cockpit-process.spec.ts` → 41 passed
+  - `vitest run tests/cli/commands-errors.spec.ts` → 21 passed
+  - `vitest run tests/contracts/cockpit-cases-client.spec.ts` → 28 passed
+  - `pnpm test` → 303 files / 2867 tests passed
+- 证据坐标: 见 design.md 的成员表
+- 先红检查: 每张已落卡都有实测红（775/769 用 stash 复核）
+- 未执行的检查: 5 张卡未落地；`pnpm verify:ci` 由 CI 负责
 
 ## Deviation Register
 
-- none: <reason> | <deviation + basis + landing place>
+- none
