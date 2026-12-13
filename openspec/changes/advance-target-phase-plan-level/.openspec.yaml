@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-14
+skip_specs: true
+x-conforms-to:
+  - "artifacts/candidate-plan::Candidate plans declare a level and its minimum rows"
+  - "run/gates::Advance enforces phase acceptance gates and adoption guards"
+x-schema-rev: 4
