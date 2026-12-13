@@ -45,12 +45,37 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/gates/gates.spec.ts -t "unanimous strong_oppose"` -> FAIL `a unanimous strong_oppose panel still owes the human an H1 route  true !== false`（`bsim check --gate panel` 返回 PASS）
+- 后绿: 同一命令 -> 1 passed（全员 strong_oppose 与 oppose+strong_oppose 均按 H1 缺失拒绝；无 strong_oppose 的一致面板仍通过）
+- 变异: `pnpm backlog:prove-red BUG-738-panel-gate-skips-strong-oppose-h1-check-when-unanimous`（反向补丁见下：把 H1 校验移回早退之后）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/lib/gates/panel.ts b/packages/bizsim-pack/src/lib/gates/panel.ts
+index 22fa30a7..eefc924f 100644
+--- a/packages/bizsim-pack/src/lib/gates/panel.ts
++++ b/packages/bizsim-pack/src/lib/gates/panel.ts
+@@ -145,12 +145,6 @@ function checkChairConsistency(text: string, verdicts: readonly unknown[], error
+   const consensus = (reportContent(text, 'consensus') ?? '').toLowerCase()
+   const dissent = (reportContent(text, 'dissent') ?? '').trim().toLowerCase()
+   const buckets = [...new Set(values.map(v => panelVerdictClass(v)))]
+-  // A blocking verdict owes the human an H1 route whether or not the panel is
+-  // unanimous: the bucketed early return below used to short-circuit this check
+-  // (BUG-738). Run it before the shape branches.
+-  if (values.includes('strong_oppose') && !/evidence|rerun|re-?run|conditional|证据|重跑|有条件/.test(text.toLowerCase())) {
+-    errors.push('PANEL has a strong_oppose verdict but surfaces no H1 option (more evidence, rerun, or conditional progression)')
+-  }
+   if (buckets.length === 1 && buckets[0] !== 'other') {
+     const target = (values.length === 1 ? values[0] : buckets[0]) ?? ''
+     if (!matchesUnanimousVerdict(consensus, target)) {
+@@ -161,5 +155,8 @@
+   if (!isSplitConsensus(consensus)) {
+     errors.push('PANEL consensus must indicate mixed/split (or Chinese 分歧) when the verdicts differ')
+   }
++  if (values.includes('strong_oppose') && !/evidence|rerun|re-?run|conditional|证据|重跑|有条件/.test(text.toLowerCase())) {
++    errors.push('PANEL has a strong_oppose verdict but surfaces no H1 option (more evidence, rerun, or conditional progression)')
++  }
+   if (isNoDissent(dissent)) errors.push('PANEL dissent is none while the verdicts differ')
+ }
 ```
 
 ## 修复关联

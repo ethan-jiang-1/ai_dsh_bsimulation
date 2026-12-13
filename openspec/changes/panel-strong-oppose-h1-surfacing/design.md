@@ -27,6 +27,7 @@
 
 - Keep the early return and add the H1 check inside it as well: rejected — the same rule would live in two branches.
 - Treat unanimity as consent that waives H1: rejected — the expert-panel requirement is unconditional on `strong_oppose`.
+- Promote to openspec/rejected/: no (artifacts/expert-panel already owns the H1 obligation)
 
 ## Risks / Trade-offs
 
