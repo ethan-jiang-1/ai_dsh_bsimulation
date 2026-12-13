@@ -680,6 +680,19 @@ test('the shell fence reads a quoted, redirected, wrapped, or nested statement w
     'dd if=/dev/zero of=human/ANSWERS.json',
     'echo {} > human/ANSWERS.json',
     'sed -i s/a/b/ decisions/DECISIONS.md',
+    'cd ./human && echo x > ANSWERS.json',
+    'cd ./decisions && printf x >> DECISIONS.md',
+    'sh -c \'cd ./human && echo x > ANSWERS.json\'',
+    'cp -t human /tmp/ANSWERS.json',
+    'cp -p -t ./human /tmp/ANSWERS.json',
+    'cp --target-directory=human /tmp/ANSWERS.json',
+    'sed --in-place=.bak s/a/b/ decisions/DECISIONS.md',
+    'node -e "fs.openSync(\'human/ANSWERS.json\',\'w\')"',
+    'node -e "require(\'fs\').copyFile(\'/tmp/x\',\'human/ANSWERS.json\',()=>{})"',
+    'node ./work/evil.mjs human/ANSWERS.json',
+    'python3 ./work/evil.py research/plan.json',
+    'ls human/ANSWERS.json | xargs rm',
+    './bin/bsim research approve . --plan RP-1',
   ]
   for (const command of writes) {
     assert.notEqual(
@@ -703,6 +716,14 @@ test('the shell fence reads a quoted, redirected, wrapped, or nested statement w
     'wc -l decisions/DECISIONS.md',
     './bin/bsim status .',
     'node bin/bsim.mjs status .',
+    'git diff -- bin/bsim',
+    'git log -1 -- decisions/DECISIONS.md',
+    'git show HEAD:bin/bsim',
+    'find research -type f',
+    'du -sh research/',
+    'md5sum decisions/DECISIONS.md',
+    'test -f human/ANSWERS.json',
+    'python3 -c "print(open(\'research/plan.json\').read())"',
   ]
   for (const command of reads) {
     assert.equal(answersWriteDecision(runDir, 'bash', { command }), null, `a read of a protected path stays legal: ${command}`)

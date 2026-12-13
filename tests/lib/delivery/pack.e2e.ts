@@ -41,14 +41,24 @@ const BRIEF = {
     { id: 'K3', claim: '4.83 亿是合同履约', why: 'B-019', status: 'verified', refs: ['B-003'], falsifier: '签署收入确认比例', owner: 'finance', route: 'evidence' },
     { id: 'K4', claim: 'AI 无法在 60 天证明', why: '无基线', status: 'not_verified', refs: ['B-004'], falsifier: '完成全周期项目', owner: 'ai_lead', route: 'evidence' },
   ],
-  change: [],
+  change: [{
+    variable: '起步人员',
+    current: 150,
+    unit: 'people',
+    period: 'month 0',
+    threshold: '<= 150',
+    effect: -1,
+    effect_kind: 'delta',
+    rank: 1,
+    source: 'B-001',
+  }],
   against: {
     dissent: [{ lens: 'outside_director', claim: '反对当前形态', what_would_resolve: 'T0-only 批准' }],
     red_team: [{ failure_mode: '把履约当收入', kill_criterion: '4.83 亿进入收入口径' }],
   },
   gaps: [
-    { gap: '止损线/权限未定', critical: true, owner: 'board', route: 'evidence', due: '2026-11-30' },
-    { gap: '遣散现金成本未定', critical: true, owner: 'finance', route: 'evidence', due: '2026-11-30' },
+    { gap: '止损线/权限未定', impact: '下行无法止损', critical: true, owner: 'board', route: 'evidence', route_kind: 'evidence', due: '2026-11-30' },
+    { gap: '遣散现金成本未定', impact: '现金时序不明', critical: true, owner: 'finance', route: 'evidence', route_kind: 'evidence', due: '2026-11-30' },
   ],
   ask: {
     question: '是否采纳"T0 先行 + 150 人/2.1 亿/Q1"？',
@@ -58,8 +68,23 @@ const BRIEF = {
     ],
     recommended: '采纳（附三个条件）',
   },
-  instrument: { validation: { conditions: [] }, not_done: '没有真实台账' },
-  provenance: { source_basis_digest: 'abc123' },
+  instrument: {
+    inputs: 'B-001, B-002',
+    analysis: 'what-if base/downside, 1 round',
+    panel: { nature: 'stress', confidence: 3, scale: '1-5', verdicts: 3, consensus: 'conditional' },
+    validation: {
+      assessment: 'assessment/ASSESSMENT.md',
+      candidate: 'C1',
+      conditions: [],
+    },
+    not_done: '没有真实台账',
+  },
+  provenance: {
+    as_of: '2026-12-01T00:00:00Z',
+    decisions_recorded: ['DEC-001'],
+    source_iteration: 0,
+    source_basis_digest: null,
+  },
 }
 
 
@@ -95,7 +120,7 @@ function packRun({ schema = 10, brief = true, language = 'zh' } = {}) {
 test('the pack renders one page with the appendix and provenance', () => {
   const runDir = packRun()
   const pack = renderDecisionPack(runDir)
-  assert.equal(pack.degraded, false)
+  assert.equal(pack.degraded, false, pack.errors.join('; '))
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState
   for (const marker of ['决策包', '是否采纳', '有条件进入', '三条理由', '最大风险', '还不知道的', '你的决定', '复查', '附录', 'FINAL', state.run_id, state.updated_at]) {
     assert.ok(pack.markdown.includes(marker), `pack is missing ${marker}`)
@@ -167,7 +192,7 @@ test('empty sources, scenarios, panel, and PEV degrade to 未提供 instead of t
   fs.rmSync(path.join(runDir, 'panel/verdicts'), { recursive: true, force: true })
   fs.rmSync(path.join(runDir, 'pev'), { recursive: true, force: true })
   const pack = renderDecisionPack(runDir)
-  assert.equal(pack.degraded, false)
+  assert.equal(pack.degraded, false, 'missing appendices are not a brief defect')
   assert.match(pack.markdown, /来源：未提供/)
   assert.match(pack.markdown, /未提供/)
 })
@@ -193,7 +218,17 @@ test('unknown optional fields and a null panel confidence still render the pack'
     ...BRIEF,
     call: { recommendation: 'go', confidence: 'high', confidence_reason: 'one reason', owner: '', clock: '' },
     crux: [],
-    change: [],
+    change: [{
+      variable: '起步人员',
+      current: 150,
+      unit: 'people',
+      period: 'month 0',
+      threshold: '<= 150',
+      effect: -1,
+      effect_kind: 'delta',
+      rank: 1,
+      source: 'B-001',
+    }],
     against: {},
     gaps: [],
     ask: {},
@@ -206,7 +241,9 @@ test('unknown optional fields and a null panel confidence still render the pack'
   fs.mkdirSync(path.join(runDir, 'pev/c/iter-2'), { recursive: true })
   fs.writeFileSync(path.join(runDir, 'pev/c/iter-2/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n')
   const pack = renderDecisionPack(runDir)
-  assert.equal(pack.degraded, false)
+  // The brief it writes is gate-rejected, so the page renders but is not clean.
+  assert.equal(pack.degraded, true)
+  assert.ok(pack.errors.some(line => /assessment\/DECISION\.json/.test(line)), 'the rejection is named')
   assert.match(pack.markdown, /unnamed/)
   assert.match(pack.markdown, /未提供/)
 })
@@ -316,7 +353,11 @@ test('renderDecisionPack renders panel verdicts, provenance brief_digest, and in
   const briefPath = path.join(runDir, 'assessment/DECISION.json')
   const brief = structuredClone(BRIEF) as BriefDraft
   brief.ask.recommended = 0
-  brief.provenance = { source_basis_digest: 'b'.repeat(64), brief_digest: digest }
+  brief.provenance = {
+    ...brief.provenance,
+    source_basis_digest: 'b'.repeat(64),
+    brief_digest: digest,
+  }
   fs.writeFileSync(briefPath, `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
 
   const zhPack = renderDecisionPack(runDir)
@@ -366,4 +407,53 @@ test('renderDecisionPack renders panel verdicts, provenance brief_digest, and in
   fs.writeFileSync(path.join(runDir, 'panel/verdicts'), 'not a dir\n', 'utf8')
   const nonDirPack = renderDecisionPack(runDir)
   assert.ok(typeof nonDirPack.markdown === 'string')
+})
+
+// BUG-742 regression
+test('renderDecisionPack sets degraded=true with errors on incomplete/invalid DECISION.json and strips leading Markdown block markers from scalars', () => {
+  // An empty object is syntactically valid JSON but not a brief.
+  const emptyRun = packRun()
+  fs.writeFileSync(path.join(emptyRun, 'assessment/DECISION.json'), '{}\n', 'utf8')
+  const empty = renderDecisionPack(emptyRun)
+  assert.equal(empty.degraded, true, 'an empty brief must degrade')
+  assert.ok(empty.errors.length > 0, 'the degradation is explained')
+
+  // An illegal enum, a placeholder, and scalars that start with block syntax.
+  const runDir = packRun()
+  const brief = structuredClone(BRIEF) as BriefDraft & {
+    call: Record<string, unknown>
+    crux: Array<Record<string, unknown>>
+    ask: Record<string, unknown>
+  }
+  brief.call.recommendation = 'not_valid_enum'
+  brief.crux[0]!.summary = 'TBD'
+  brief.ask.question = '- Injected Bullet'
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
+  const pack = renderDecisionPack(runDir)
+  assert.equal(pack.degraded, true, 'an invalid brief must not look clean')
+  assert.ok(pack.errors.length > 0, 'the invalid fields are named')
+  const bullet = pack.markdown.split('\n').find(line => line.includes('Injected Bullet'))
+  assert.ok(bullet, 'the question still renders')
+  assert.doesNotMatch(bullet, /[：:]\s*-\s/, 'a leading bullet marker is stripped from a scalar')
+  assert.doesNotMatch(pack.markdown, /^-\s+Injected Bullet/m, 'no injected bullet line')
+
+  // Heading and quote markers are stripped too.
+  for (const [marker, value] of [['heading', '# Injected Heading'], ['quote', '> Injected Quote']] as const) {
+    const dir = packRun()
+    const doc = structuredClone(BRIEF) as BriefDraft & { ask: Record<string, unknown> }
+    doc.ask.question = value
+    fs.writeFileSync(path.join(dir, 'assessment/DECISION.json'), `${JSON.stringify(doc, null, 2)}\n`, 'utf8')
+    const rendered = renderDecisionPack(dir).markdown
+    assert.doesNotMatch(rendered, new RegExp('^#\\s+Injected|^>\\s+Injected', 'm'), `a leading ${marker} marker is stripped`)
+    assert.ok(rendered.includes(value.replace(/^[#>]\s+/, '')), `the ${marker} text itself stays`)
+  }
+
+  // Boundary: a legal value that merely starts with a comparison sign is untouched.
+  const legalRun = packRun()
+  const legal = structuredClone(BRIEF) as BriefDraft & { call: Record<string, unknown> }
+  legal.call.confidence_reason = '>50% of cases hold; -10% churn'
+  fs.writeFileSync(path.join(legalRun, 'assessment/DECISION.json'), `${JSON.stringify(legal, null, 2)}\n`, 'utf8')
+  const clean = renderDecisionPack(legalRun)
+  assert.equal(clean.degraded, false, clean.errors.join('; '))
+  assert.ok(clean.markdown.includes('>50% of cases hold; -10% churn'), 'a comparison sign is not a block marker')
 })

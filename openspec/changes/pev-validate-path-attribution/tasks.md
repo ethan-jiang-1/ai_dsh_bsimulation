@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: a Lead's `VALIDATE.md` mutation is attributed by the path the shell actually writes, including `workdir` and `cd` forms; read-only commands that mention the file keep passing.
-- 影响面: `packages/bizsim-pack/src/lib/shell.ts`, `packages/bizsim-pack/src/lib/gates/pev.ts`, `packages/bizsim-pack/src/hitl/egress.ts`, `tests/lib/gates/gates.spec.ts`
+- 影响面: `packages/bizsim-pack/src/lib/shell.ts`, `packages/bizsim-pack/src/lib/gates/pev.ts`, `packages/bizsim-pack/src/hitl/egress.ts`, `tests/lib/gates/gates.spec.ts`; window also names the neighbouring changes' files: `packages/bizsim-pack/src/lib/pack.ts`, `tests/hitl/egress.spec.ts`, `tests/lib/delivery/pack.e2e.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: rule drift (an evidence check read as a substring) / attribution (a shell write resolved against the wrong directory)

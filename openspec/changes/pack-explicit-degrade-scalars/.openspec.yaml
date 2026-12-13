@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-14
+skip_specs: true
+x-conforms-to:
+  - "artifacts/decision-brief::The decision pack renders one page and degrades explicitly"
+  - "artifacts/decision-brief::Brief rendering is deterministic, grammar-safe, and normalized"
+x-schema-rev: 4

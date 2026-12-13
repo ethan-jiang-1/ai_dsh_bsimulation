@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathsOf } from '../host/trace-log.ts'
 import { researchApprovalOf } from '../lib/research.ts'
-import { plainOperands, shellStatements } from '../lib/shell.ts'
+import { plainOperands, shellPipelines, shellStatements } from '../lib/shell.ts'
 import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.ts'
 import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.ts'
 import { caseFiles, readJsonObject } from '../lib/read.ts'
@@ -237,8 +237,11 @@ const REDIRECT_TOKEN = /^(\d*)(>>?|<)(.*)$/
  * path is allowed only when its head is one of these and it carries no redirect. */
 const READ_ONLY_COMMANDS = new Set([
   'cat', 'head', 'tail', 'less', 'more', 'grep', 'egrep', 'fgrep', 'rg', 'wc', 'ls', 'stat', 'file',
-  'diff', 'cmp', 'strings', 'od', 'xxd', 'jq', 'sha256sum', 'shasum', 'md5',
+  'diff', 'cmp', 'strings', 'od', 'xxd', 'jq', 'sha256sum', 'shasum', 'md5', 'md5sum', 'du', 'tree',
+  'test', '[', 'find',
 ])
+/** Read-only git subcommands; a `git checkout`/`restore`/`rm` is not one of them. */
+const READ_ONLY_GIT = new Set(['diff', 'log', 'status', 'show', 'grep', 'ls-files', 'cat-file', 'blame', 'rev-parse'])
 /** Prefixes that wrap a command without changing what it runs. */
 const WRAPPER_PREFIXES = new Set(['env', 'command', 'builtin', 'exec', 'sudo', 'time', 'nohup', 'nice', 'ionice'])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell'])
@@ -254,10 +257,10 @@ const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
  * except to read it or to run it.
  */
 const PROTECTED_BASENAMES: readonly string[] = [...new Set(
-  PROTECTED_WRITE_FILES.flatMap(entry => [path.basename(entry.rel), path.basename(entry.rel).replace(/\\/g, '/')]),
+  PROTECTED_WRITE_FILES.map(entry => path.basename(entry.rel).toLowerCase()),
 )].filter(name => name !== '')
 const PROTECTED_DIRS: readonly string[] = [...new Set(
-  PROTECTED_WRITE_FILES.map(entry => path.dirname(entry.rel)).filter(dir => dir !== '.' && dir !== ''),
+  PROTECTED_WRITE_FILES.map(entry => path.dirname(entry.rel).toLowerCase()).filter(dir => dir !== '.' && dir !== ''),
 )]
 /** The case CLI is the governed writer: running it is allowed even though its path is protected. */
 const CASE_CLI_BASENAMES = new Set(['bsim', 'bsim.mjs', 'bsim.cmd'])
@@ -300,7 +303,7 @@ function mentionsProtectedPath(statement: string): boolean {
   for (const entry of PROTECTED_WRITE_FILES) {
     if (new RegExp(entry.shellTarget, 'i').test(lower)) return true
   }
-  const boundary = String.raw`(?:^|[\s"'=<>|;&(])`
+  const boundary = String.raw`(?:^|[\s"'=<>|;&(/.])`
   const tail = String.raw`(?:$|[\s"'=<>|;&)])`
   for (const name of PROTECTED_BASENAMES) {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -321,8 +324,8 @@ const SCRIPT_WRITE_PRIMITIVE = new RegExp(
     'writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync',
     '|write_text|write_bytes|json\\.dump',
     '|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace)',
-    '|open\\s*\\([^)]*[\\u0027"]?[wax>]',
-    '|copyFileSync|createWriteStream|truncateSync',
+    '|open(?:Sync)?\\s*\\([^)]*(?:,\\s*[\\u0027"][wax]|[\\u0027"][^\\u0027"]*[>])',
+    '|copyFile(?:Sync)?|createWriteStream|truncateSync',
     '|(?:^|[^0-9&])>>?\\s',
   ].join(''),
 )
@@ -366,16 +369,28 @@ function classifyStatement(words: readonly string[]): MutationVerdict {
   const { head, args } = statementHead(words)
   const text = words.join(' ')
   if (redirectWritesProtected(words)) return 'write'
-  if (CASE_CLI_BASENAMES.has(head)) return 'read'
+  // Agents may run the case CLI, but not its human-approval writer: `research
+  // approve` is the only way a confirmed `research_approve` row is created, and
+  // an agent that can run it can unlock web for itself (BUG-733, R-029).
+  if (CASE_CLI_BASENAMES.has(head)) {
+    const sub = args.filter(arg => !arg.startsWith('-'))
+    return sub[0] === 'research' && sub[1] === 'approve' ? 'write' : 'read'
+  }
+  if (head === 'git') {
+    const sub = args.find(arg => !arg.startsWith('-')) ?? ''
+    return READ_ONLY_GIT.has(sub) ? 'read' : 'unknown'
+  }
   if (READ_ONLY_COMMANDS.has(head)) {
-    if (head === 'sed') return args.some(arg => /^-(?:n|E|r|-quiet|--quiet)/.test(arg)) ? 'read' : 'unknown'
+    if (head === 'find') return args.some(arg => /^-(?:delete|exec|execdir|ok|okdir|fprint|fls|delete)$/.test(arg)) ? 'unknown' : 'read'
+    if (head === 'test' || head === '[') return 'read'
     return 'read'
   }
   if (DESTRUCTIVE_HEADS.has(head)) return 'write'
   if (head === 'sed' || head === 'perl' || head === 'ruby') {
-    // `-i` edits the file operand in place; an inline `-e` script is judged by
-    // its primitives and by whether its operands name a protected path.
-    if (args.some(arg => /^-[a-z]*i/.test(arg) || arg === '--in-place')) return 'write'
+    // `-i`/`--in-place[=suffix]` edits the file operand in place; an inline `-e`
+    // script is judged by its primitives and by whether its operands name a
+    // protected path.
+    if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) return 'write'
     if (head !== 'sed' && args.some(arg => /^-[a-zA-Z]*[eE]$/.test(arg))) {
       if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
       return plainOperands(args).some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
@@ -383,11 +398,16 @@ function classifyStatement(words: readonly string[]): MutationVerdict {
     return 'read'
   }
   if (SOURCE_ONLY_HEADS.has(head)) {
-    // `cp src dst` / `dd if=src of=dst`: a protected source is a read; a
-    // protected destination is a write. Redirect targets are not operands.
+    // `cp src dst`, `cp -t dir …`, `dd if=src of=dst`: a protected source is a
+    // read; a protected destination (or target directory) is a write.
     const operands = plainOperands(args)
     const ofTarget = operands.find(arg => arg.startsWith('of='))?.slice(3) ?? ''
     if (ofTarget !== '' && mentionsProtectedPath(ofTarget)) return 'write'
+    const flagTarget = args.find(arg => arg.startsWith('-t')) ?? ''
+    const flagValue = flagTarget === '-t' ? (args[args.indexOf('-t') + 1] ?? '') : flagTarget.slice(2)
+    const longTarget = args.find(arg => arg.startsWith('--target-directory='))?.slice('--target-directory='.length) ?? ''
+    const explicitDir = flagValue !== '' ? flagValue : longTarget
+    if (explicitDir !== '' && mentionsProtectedPath(explicitDir)) return 'write'
     const destination = [...operands].reverse().find(arg => !arg.startsWith('if=') && !arg.startsWith('-'))
     if (destination !== undefined && mentionsProtectedPath(destination)) return 'write'
     return 'read'
@@ -396,7 +416,19 @@ function classifyStatement(words: readonly string[]): MutationVerdict {
     return plainOperands(args).some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
   }
   if (INTERPRETER_HEADS.has(head)) {
-    return SCRIPT_WRITE_PRIMITIVE.test(text) ? 'write' : 'read'
+    if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
+    const operands = plainOperands(args)
+    // The case CLI run through an interpreter is the governed CLI, not a writer.
+    const script = operands[0] ?? ''
+    if (CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) {
+      const sub = operands.slice(1).filter(arg => !arg.startsWith('-'))
+      return sub[0] === 'research' && sub[1] === 'approve' ? 'write' : 'read'
+    }
+    // `-m`/`-c`/`-e` make the operands data (`python3 -m json.tool <plan>`); a
+    // script-file form makes an operand that names a protected path a write
+    // (`node ./evil.mjs human/ANSWERS.json`).
+    if (args.some(arg => /^-(?:m|c|e|E)$/.test(arg))) return 'read'
+    return operands.some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
   }
   if (SHELLS.has(head)) return 'unknown'
   return 'unknown'
@@ -416,10 +448,24 @@ function shellCommandTouchesProtected(command: string, depth = 0): boolean {
   for (const body of nestedShellBodies(normalized)) {
     if (shellCommandTouchesProtected(body, depth + 1)) return true
   }
-  for (const statement of shellStatements(normalized)) {
+  const statements = shellStatements(normalized)
+  for (const statement of statements) {
     const script = wrappedShellScript(statement)
     if (script !== null && shellCommandTouchesProtected(script, depth + 1)) return true
     if (statementTouchesProtected(statement)) return true
+  }
+  // A pipeline hands the path to a consumer in another stage
+  // (`ls human/ANSWERS.json | xargs rm`): a stage that names a protected path
+  // feeding a stage that consumes stdin destructively is refused.
+  const stages = shellPipelines(normalized)
+  if (stages.length > 1) {
+    const namesProtected = stages.some(stage => mentionsProtectedPath(stage))
+    const destructiveStage = stages.some((stage) => {
+      const [first] = shellStatements(stage)
+      const { head } = statementHead(first ?? [])
+      return head === 'xargs' || head === 'rm' || head === 'tee' || head === 'sed' || head === 'sh' || head === 'bash'
+    })
+    if (namesProtected && destructiveStage) return true
   }
   return false
 }

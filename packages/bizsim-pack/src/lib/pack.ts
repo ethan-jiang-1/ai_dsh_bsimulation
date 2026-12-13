@@ -177,9 +177,18 @@ function text(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback
 }
 
-/** One rendered value: a line break cannot start structure, nothing else changes. */
+/** Leading Markdown block syntax a rendered scalar must not carry. */
+const BLOCK_PREFIX = /^\s*(?:#{1,6}\s+|>\s+|[-*+]\s+|\d+[.)]\s+|```+\s*)/
+
+/**
+ * One rendered value: a line break cannot start structure, and a leading block
+ * marker is stripped so a case scalar can never inject a heading, quote, or
+ * bullet into the page (BUG-742).
+ */
 function scalar(value: unknown): string {
-  return asText(value).replace(/[\r\n]+/g, ' ')
+  let text = asText(value).replace(/[\r\n]+/g, ' ').trim()
+  while (BLOCK_PREFIX.test(text)) text = text.replace(BLOCK_PREFIX, '')
+  return text.trim()
 }
 
 /** Fold every string in the brief once, so no nested field can inject a line. */
@@ -413,12 +422,11 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
     errors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
   }
   if (!brief) return { markdown: notReadyPage(runDir, state, c), degraded: true, errors }
-  // A scalar that carries a line break would inject structure into the page:
-  // the page still renders, folded, but it is not a clean page.
+  // Any brief the gate would reject degrades the page explicitly: an incomplete
+  // or invalid brief is not a clean page, and the reason is named (BUG-742).
   const invalid = validateBrief(brief, { runType: state.run_type })
-  const injectable = invalid.errors.filter(errLine => /single line/.test(errLine))
-  const degraded = injectable.length > 0
-  errors = [...errors, ...injectable.map(errLine => `assessment/DECISION.json: ${errLine}`)]
+  const degraded = invalid.errors.length > 0
+  errors = [...errors, ...invalid.errors.map(errLine => `assessment/DECISION.json: ${errLine}`)]
   const safe = foldRecord(brief)
 
   const call = recField(safe.call)

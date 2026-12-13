@@ -161,3 +161,50 @@ export function shellWriteTargets(command: string, baseDir: string): string[] {
   }
   return targets
 }
+
+/**
+ * Split one command into pipelines (single `|`) and return each stage's text.
+ *
+ * A pipeline hands stdout to the next stage, so a path named in one stage can be
+ * consumed in another (`ls human/ANSWERS.json | xargs rm`). `||` is a statement
+ * separator, not a pipe.
+ *
+ * @param command - the raw command text
+ * @returns one string per pipeline stage (a plain command is one stage)
+ */
+export function shellPipelines(command: string): string[] {
+  const stages: string[] = []
+  let current = ''
+  let quote = ''
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index] ?? ''
+    if (quote !== '') {
+      current += char
+      if (char === quote) quote = ''
+      continue
+    }
+    if (char === '"' || char === "'") {
+      quote = char
+      current += char
+      continue
+    }
+    if (char === '\\' && index + 1 < command.length) {
+      current += char + (command[index + 1] ?? '')
+      index += 1
+      continue
+    }
+    if (char === '|') {
+      if (command[index + 1] === '|') {
+        current += '||'
+        index += 1
+        continue
+      }
+      stages.push(current)
+      current = ''
+      continue
+    }
+    current += char
+  }
+  stages.push(current)
+  return stages.filter(stage => stage.trim() !== '')
+}
