@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { errorCodeOf } from './value.ts'
 
 const BLOCK = 512
 const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024
@@ -177,7 +178,18 @@ function verifyChecksum(block: Buffer): void {
 
 /** Read a USTAR/PAX archive into a Map(path -> Buffer). */
 export function readTar(file: string): Map<string, Buffer> {
-  const raw = fs.readFileSync(path.resolve(file))
+  const target = path.resolve(file)
+  let raw: Buffer
+  try {
+    raw = fs.readFileSync(target)
+  } catch (error) {
+    // Name the archive and the class: a bare `ENOENT ... open '<path>'` or
+    // `EISDIR` says nothing about which input and what to do (BUG-778).
+    const code = errorCodeOf(error) ?? ''
+    if (code === 'ENOENT') throw new Error(`archive not found: ${file}`)
+    if (code === 'EISDIR') throw new Error(`archive is not a regular file: ${file}`)
+    throw new Error(`archive cannot be read: ${file}`)
+  }
   if (raw.length > MAX_ARCHIVE_BYTES) throw new Error('archive is too large (1 GiB ceiling)')
   const files = new Map<string, Buffer>()
   const seenLower = new Set<string>()

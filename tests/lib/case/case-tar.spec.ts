@@ -1,6 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { readTar, safeArchivePath, writeTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts'
 import { tempDir } from '../../helpers/paths.ts'
@@ -144,4 +145,27 @@ test('readTar decodes GNU LongLink and rejects unsafe, malformed, nested, dangli
   const hugeLen = 65 * 1024
   fs.writeFileSync(hugeTar, Buffer.concat([rawHeader('PaxHeader', hugeLen, 0x78), Buffer.alloc(hugeLen, 0x20), Buffer.alloc(1024, 0)]))
   assert.throws(() => readTar(hugeTar), /tar extended header is too large/)
+})
+
+// BUG-778 regression
+test('a missing or non-file archive names the archive, not a kernel errno', () => {
+  // `bsim import /tmp/no-such.tar` surfaced `ENOENT ... open '/tmp/no-such.tar'`
+  // and a directory surfaced `EISDIR` (BUG-778).
+  assert.throws(
+    () => readTar('/tmp/bsim-no-such-archive-778.tar'),
+    (error: Error) => {
+      assert.match(error.message, /archive not found: \/tmp\/bsim-no-such-archive-778\.tar/)
+      assert.doesNotMatch(error.message, /ENOENT|EISDIR/)
+      return true
+    },
+  )
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-tar-dir-'))
+  assert.throws(
+    () => readTar(dir),
+    (error: Error) => {
+      assert.match(error.message, /is not a regular file/)
+      assert.doesNotMatch(error.message, /EISDIR/)
+      return true
+    },
+  )
 })
