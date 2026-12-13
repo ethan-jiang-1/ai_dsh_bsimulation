@@ -746,6 +746,30 @@ test('coveredRedirects in _backlog/_archive/ledger.json satisfies redirect cover
   assert.deepEqual(after.warnings ?? [], [])
 })
 
+test('coveredRedirects in openspec/changes/archive/ledger.json satisfies redirect coverage and allows empty openspec markdown', () => {
+  const root = validRoot()
+  for (const rel of ['openspec/changes/archive/2026-01-01-old/tasks.md', '_backlog/_archive/issues/2026-01-01-old.md']) {
+    const file = path.join(root, rel)
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('`checks/build/entry.mjs`', '`probes/e2e/entry.mjs`'))
+  }
+  const before = checkSurface(root)
+  assert.match((before.warnings ?? []).join('; '), /row checks\/build has no frozen reference/)
+
+  // Move checks/build/ coverage into openspec ledger and delete the archived openspec change directory cleanly.
+  fs.rmSync(path.join(root, 'openspec/changes/archive/2026-01-01-old'), { recursive: true, force: true })
+  write(root, 'openspec/changes/archive/ledger.json', JSON.stringify({
+    schema: 1,
+    epochs: [],
+    retiredRequirements: {},
+    coveredRedirects: ['checks/build/entry.mjs'],
+    prunedChanges: {},
+  }))
+
+  const after = checkSurface(root)
+  assert.deepEqual(after.errors, [])
+  assert.deepEqual(after.warnings ?? [], [])
+})
+
 test('sectionRows stops at the next heading and skips the separator', () => {
   const text = '## A\n\n| H | I |\n|---|---|\n| a | b |\n\n## B\n\n| H | I |\n|---|---|\n| c | d |\n'
   assert.deepEqual(sectionRows(text, 'A'), [['a', 'b']])

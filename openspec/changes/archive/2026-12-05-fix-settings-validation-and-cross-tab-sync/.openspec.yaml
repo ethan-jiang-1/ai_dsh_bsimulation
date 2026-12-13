@@ -1,5 +1,0 @@
-schema: bizsim
-created: 2026-12-05
-skip_specs: true
-x-conforms-to: "cockpit/projection::Run settings validate, serialize, persist per workspace, and resolve to posture"
-x-schema-rev: 4

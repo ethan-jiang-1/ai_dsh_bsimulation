@@ -213,7 +213,7 @@ here.
   reopened `R-NNN` to `## Superseded`) into `openspec/rejected/<domain>.md`.
   Update `docs/reference/spec-trace.md` for every changed requirement;
   `pnpm test` requires exactly one row per requirement.
-- If the archived change is superseded/amended, process-only, or load-bearing,
+- If the archived change is superseded/amended or load-bearing,
   update `openspec/changes/archive/STATUS.md`; `pnpm openspec:check` audits it.
 
 The closeout order, review validation, and archive rules are in

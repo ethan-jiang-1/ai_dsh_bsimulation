@@ -4,8 +4,9 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { discoverSpecFiles, repoRoot, splitLedgerRow } from './lib.ts'
+import { repoRoot, splitLedgerRow } from './lib.ts'
 import { loadRejectedCorpus } from './rejected.ts'
+import { readOpenspecLedger } from '../../tools/openspec/archive-ledger.ts'
 
 const STATUS_REL = 'openspec/changes/archive/STATUS.md'
 const ARCHIVE_REL = 'openspec/changes/archive'
@@ -43,10 +44,6 @@ function changeDirs(root: string): string[] {
     .sort()
 }
 
-function specDelta(dir: string): boolean {
-  return discoverSpecFiles(path.join(dir, 'specs')).length > 0
-}
-
 function rejectedIds(root: string): Set<string> {
   return new Set(loadRejectedCorpus(root).all.map(item => item.id))
 }
@@ -60,10 +57,12 @@ export function statusAuditErrors(root: string = repoRoot()): string[] {
   const text = fs.readFileSync(statusFile, 'utf8')
   const dirs = changeDirs(root)
   const dirSet = new Set(dirs)
+  const ledger = readOpenspecLedger(root)
+  const knownSet = new Set([...dirs, ...Object.keys(ledger?.prunedChanges ?? {})])
 
   for (const match of text.matchAll(/`(\d{4}-\d{2}-\d{2}-[^`]+)`/g)) {
     const name = match[1] ?? ''
-    if (name && !dirSet.has(name)) errors.push(`STATUS.md names a missing change: ${name}`)
+    if (name && !knownSet.has(name)) errors.push(`STATUS.md names a missing change: ${name}`)
   }
 
   const banners = new Map<string, string>()
@@ -81,23 +80,12 @@ export function statusAuditErrors(root: string = repoRoot()): string[] {
   const rowNames = new Set(rows.map(row => row.name))
 
   for (const row of rows) {
-    if (!banners.has(row.name)) errors.push(`superseded row has no proposal banner: ${row.name}`)
+    if (dirSet.has(row.name) && !banners.has(row.name)) {
+      errors.push(`superseded row has no proposal banner: ${row.name}`)
+    }
   }
   for (const name of banners.keys()) {
     if (!rowNames.has(name)) errors.push(`proposal banner has no superseded/amended row: ${name}`)
-  }
-
-  const processOnly = section(text, 'Process-only archive')
-    .filter(line => /^-\s+`/.test(line))
-    .map(line => firstCode(line))
-    .filter((item): item is string => Boolean(item))
-  const noSpec = dirs.filter(name => !specDelta(path.join(root, ARCHIVE_REL, name)))
-  for (const name of processOnly) {
-    if (!dirSet.has(name)) continue
-    if (!noSpec.includes(name)) errors.push(`process-only change has a spec delta: ${name}`)
-  }
-  for (const name of noSpec) {
-    if (!processOnly.includes(name)) errors.push(`no-spec change is not in the process-only list: ${name}`)
   }
 
   const rejected = rejectedIds(root)

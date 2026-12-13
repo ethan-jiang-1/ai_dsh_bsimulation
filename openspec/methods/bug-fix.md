@@ -469,10 +469,10 @@ the whole surface family before writing the fix:
 - Change set, cardinality, handoff: [issues-to-openspec](issues-to-openspec.md)
 - Change lifecycle and closeout: [openspec/AGENTS.md](../AGENTS.md)
 - Lanes and the four evidence rules: [testing.md](../../docs/engineering/testing.md)
-- Worked clusters:
-  [brief-write-integrity](../changes/archive/2026-11-14-brief-write-integrity/proposal.md)
+- Worked clusters (read archived proposals via `pnpm openspec:history <id>`):
+  `2026-11-14-brief-write-integrity`
   (BUG-070/071, one write-path contract) and
-  [case-identity-containment](../changes/archive/2026-11-14-case-identity-containment/proposal.md)
+  `2026-11-14-case-identity-containment`
   (BUG-073/074, one identity boundary)
 - Re-runnable mutation: `pnpm backlog:prove-red <card>`
 - Post-close trigger scan: [../triggers.md](../triggers.md)

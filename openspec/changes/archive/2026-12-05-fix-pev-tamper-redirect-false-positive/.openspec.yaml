@@ -1,5 +1,0 @@
-schema: bizsim
-created: 2026-12-05
-skip_specs: true
-x-conforms-to: "run/gates::PEV gate enforces disposition, validator identity, attempt cap, and anti-tamper"
-x-schema-rev: 4

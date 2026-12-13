@@ -2,7 +2,7 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
-Read-only reports over repository artifacts — `runs.ts`, `trajectory.ts`, `backlog.ts`, `backlog-history.ts`, `archive.ts`, `rejected.ts`, `escape-rate.ts`, `surface-audit.ts`, `dev-incident.ts`, plus the shared `cli-io.ts` EPIPE listener. None
+Read-only reports over repository artifacts — `runs.ts`, `trajectory.ts`, `backlog.ts`, `backlog-history.ts`, `openspec-history.ts`, `archive.ts`, `rejected.ts`, `escape-rate.ts`, `surface-audit.ts`, `dev-incident.ts`, plus the shared `cli-io.ts` EPIPE listener. None
 is a registered gate and none is scheduled by `pnpm test`, but the `openspec`
 gate calls `auditArchive` from `archive.ts`, so an incomplete archive record
 can make `pnpm verify` red. The CLI forms still exit 0 unless their `--strict`
@@ -138,3 +138,16 @@ pruned cards or research threads from their recorded `parentSha` via Git history
 (`git show <parentSha>:<path>`). Exits `0` on hit, `1` when missing or when a
 shallow clone lacks the epoch commit, and `2` on invalid CLI arguments. Note
 that `escape-rate.ts` reads the separated cold snapshot `_backlog/_archive/escape-stats.json`.
+
+## OpenSpec cold history lookup
+
+```sh
+pnpm openspec:history <id> [--file <rel>] [--list] [--json]
+```
+
+Read-only (`show` surface). Resolves an active or hot-archived OpenSpec change
+first, then falls back to `openspec/changes/archive/ledger.json` `prunedChanges`
+and `epochs[]` to read sealed change artifacts from their recorded `parentSha`
+via Git history (`git show <parentSha>:<path>`). Exits `0` on hit, `1` when
+missing or when a shallow clone lacks the epoch commit, and `2` on invalid CLI
+arguments.

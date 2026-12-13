@@ -24,6 +24,8 @@
     "openspec:audit": "tsx probes/analyze/archive.ts",
     "openspec:rejected": "tsx probes/analyze/rejected.ts",
     "openspec:index": "tsx tools/openspec/archive-index.ts",
+    "openspec:gc": "tsx tools/openspec/gc.ts",
+    "openspec:history": "tsx probes/analyze/openspec-history.ts",
     "backlog:status": "tsx probes/analyze/backlog.ts",
     "probe:escape-rate": "tsx probes/analyze/escape-rate.ts",
     "probe:dev-incident": "tsx probes/analyze/dev-incident.ts",

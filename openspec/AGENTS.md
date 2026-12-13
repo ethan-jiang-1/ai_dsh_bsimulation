@@ -1,9 +1,6 @@
 # openspec/ — contract and change ledger
 
-Authoritative for current behavior and pending changes. `_backlog` is intent;
-code is delivery. One change channel. Shapes are owned by
-`schemas/bizsim/templates/` + `pnpm openspec:check`; `config.yaml` is CLI input
-plus the `skillsScope` record, not the manual.
+Authoritative for current behavior and pending changes (`_backlog` is intent; code is delivery). One change channel; shapes live in `schemas/bizsim/templates/` + `pnpm openspec:check` (`config.yaml` is CLI input plus `skillsScope`, not the manual).
 
 ## What lives here
 
@@ -13,7 +10,7 @@ plus the `skillsScope` record, not the manual.
 | `rejected/<domain>.md` | evaluated rejected routes, forbidden seams, concrete failure reasons, and reopen conditions (`R-NNN`); [constitution](rejected/README.md) |
 | `triggers.md` | deferred/undecided scope with observable reopen signals (`T-NNN`) |
 | `changes/<id>/` | pending: proposal, design, tasks, delta, `.openspec.yaml` |
-| `changes/archive/` | history: read `STATUS.md` first; `INDEX.md` is generated |
+| `changes/archive/` | history: read `STATUS.md` first; hot window + `ledger.json` + generated `INDEX.md` |
 | `schemas/bizsim/` | project schema and templates |
 | `CAPABILITIES.md` | the capability catalog and the choose/create procedure; navigation only |
 | `config.yaml`, `policies/` | CLI prompt rules, the `skillsScope` setting, and cross-cutting policies |
@@ -22,19 +19,14 @@ plus the `skillsScope` record, not the manual.
 
 `proposed → applied → archived` — a directory convention, no second status field.
 
-- **proposed** — `pnpm openspec:new <id> --issue <card>` from a `待落地` issue or
-  `修就绪|已落修` bug whose map names it; `## 可观察断言` names its entry. Do not edit `specs/`.
-- **applied** — tasks checked; `Delivery Record` filled; `证据坐标` + `先红检查` collected;
-  `Delivery Record.影响面` reconciles bidirectionally with git diff. Issue stays `待落地`; bug moves to `已落修`.
-- **archived** — `pnpm openspec:archive <id> --issue <card> --close --review ...`
-  merges the delta, archives the change, and closes/archives the card (`已结`/`已修`).
+- **proposed** — `pnpm openspec:new <id> --issue <card>` from a `待落地` issue or `修就绪|已落修` bug whose map names it; `## 可观察断言` names its entry. Do not edit `specs/`.
+- **applied** — tasks checked; `Delivery Record` filled; `证据坐标` + `先红检查` collected; `Delivery Record.影响面` reconciles with git diff. Issue stays `待落地`; bug moves to `已落修`.
+- **archived** — `pnpm openspec:archive <id> --issue <card> --close --review ...` merges delta, archives change, and closes/archives the card (`已结`/`已修`).
 
 ## Entry and closeout rules
 
 - **收件:** only the wrapper creates a change; a `推敲中`/`需要人` card is not ready.
-- **归档前置:** `pnpm openspec:archive` runs the doc-structure + spec-trace map
-  suites first; a new source module or requirement without its map row is refused,
-  because the rename would leave the tree red after the author moved on.
+- **归档前置:** `pnpm openspec:archive` runs the doc-structure + spec-trace map suites first; missing map rows fail before rename.
 - **写入时机:** ready selects the change set; only archive writes `specs/`.
 - **验证对账:** `Delivery Record` reports what ran, `验收面` (L0–L4/none), `证据等级`,
   and reconciles `影响面` with actual changed files (no phantom untouched files, no omitted core files);
@@ -48,8 +40,8 @@ plus the `skillsScope` record, not the manual.
 - **skip_specs & 0-change:** pure docs/CI/tooling/test maintenance that does not alter product specs, shipped pack contracts, or `protected` surfaces may settle as a `change_count: 0` issue with itemized `ACk` evidence; formally routed maintenance changes use `skip_specs: true` (archive with `--skip-specs`). Touching shipped `packages/bizsim-pack` files (`package.json#files` + `src/client/**`, incl. `presets/`/`scaffold/`) requires either a spec delta or `x-conforms-to: <cap>::<req>` (`--conforms-to`, with regression test evidence) for contract-conforming fixes/refactors. Single coherent changes may land and archive in one clean commit.
 - **bugs are changes:** every bug lands through a fix change; a cluster sharing one contract family uses one change (`--carried`), each member keeping its own red→green; `fix: direct` is retired; the diagnosis method is [bug-fix](methods/bug-fix.md).
 - **拒绝路线与禁区 (`openspec/rejected/`):** `openspec/` is the single four-quadrant authority (`specs/` What, `rejected/` Rejected, `triggers.md` Deferred, `policies/` cross-cutting); never revive a parallel decision ledger under `docs/`. Positive behavior belongs only in `specs/` (or `CHARTER.md`/`policies/` for repo rules). Promote a rejected route into `openspec/rejected/<domain>.md` (`R-NNN`, <=35 KB per domain) ONLY when it passes all three admission tests in [rejected/README.md](rejected/README.md) (trap, anti-duplication, concrete failure). Reopening an active `R-NNN` requires declaring `Supersedes: R-NNN` in `design.md` (with `class: protected` human `Approval` on protected surfaces) and moving it to `## Superseded` in the same archive commit.
-- **history:** `STATUS.md` first; add a supersession row rather than rewriting history; `INDEX.md` is generated.
-- **skills:** the generic `openspec-*` skills are upstream procedures, not this repo's entry: create only through `pnpm openspec:new`, archive only through `pnpm openspec:archive`, and never sync main specs outside archive. A fresh clone installs them with `openspec update`; `.agents/skills/` is local, not tracked.
+- **history:** `STATUS.md` first; add a supersession row rather than rewriting history; `INDEX.md` is generated; `pnpm openspec:history <id>` reads sealed entries (`pnpm openspec:gc` trims the hot window).
+- **skills:** generic `openspec-*` skills are upstream procedures, not this repo's entry: create via `pnpm openspec:new`, archive via `pnpm openspec:archive`, never sync specs outside archive; fresh clones run `openspec update` (`.agents/skills/` stays local).
 
 ## Commands
 
@@ -60,12 +52,10 @@ pnpm openspec:check
 pnpm openspec:archive <change> --issue <card> --close --review agent|user|skipped
 pnpm openspec:index
 pnpm openspec:audit
+pnpm openspec:gc [--dry-run | --apply] [--keep 50]
+pnpm openspec:history <id> [--file <rel>] [--list] [--json]
 ```
 
 ## Pointers
 
-Upstream card: [`_backlog/AGENTS.md`](../_backlog/AGENTS.md). Bridge:
-[`issues-to-openspec`](methods/issues-to-openspec.md). Capabilities:
-[`CAPABILITIES.md`](CAPABILITIES.md). Shape:
-[`schemas/bizsim/templates/`](schemas/bizsim/templates/) + `pnpm openspec:check`.
-History: [`changes/archive/STATUS.md`](changes/archive/STATUS.md).
+Upstream card: [`_backlog/AGENTS.md`](../_backlog/AGENTS.md) · Bridge: [`issues-to-openspec`](methods/issues-to-openspec.md) · Capabilities: [`CAPABILITIES.md`](CAPABILITIES.md) · Shape: [`schemas/bizsim/templates/`](schemas/bizsim/templates/) + `pnpm openspec:check` · History: [`changes/archive/STATUS.md`](changes/archive/STATUS.md).

@@ -57,6 +57,13 @@ context: |-
   both. Create changes only via `pnpm openspec:new` and archive only via
   `pnpm openspec:archive`.
 
+  ## External Archive Metabolism (`[外置]`)
+
+  `openspec/changes/archive/` retains a bounded hot window (~50 latest changes)
+  in the working tree while earlier sealed history lives in Git and
+  `openspec/changes/archive/ledger.json` (`pnpm openspec:history <id>`). Never
+  treat off-disk changes as deleted history or hand-edit `INDEX.md`/`ledger.json`.
+
 rules:
   proposal:
     - "`Decomposition.source_issue` resolves to a `待落地` issue or a `修就绪|已落修` bug under `_backlog/`."
@@ -93,6 +100,6 @@ operations:
       - "Before archiving, scan `openspec/triggers.md` (including spec-truth inspection/capacity triggers) and verify `docs/reference/spec-trace.md` + Capability Catalog stay 1:1 with `openspec/specs/`."
       - "Confirm any deprecated requirement has a `REMOVED` block (and `retire_capabilities: true` if retiring a whole capability) and no stale requirement survives in main specs."
       - "Review is a guard, not a state: protected -> user; guarded seams (`gate|protocol|state`, `CHARTER.md`, `checks/gates/`) -> user or `subagent:<id>`; contract -> agent|user; skip_specs/0-change -> skipped with a note."
-      - "Closeout: `pnpm openspec:check` -> promote any durable rejected route (or move a superseded `R-NNN` to `## Superseded`) in `openspec/rejected/<domain>.md` -> `pnpm openspec:archive <id> --issue <card> --close --review ...` -> update `openspec/changes/archive/STATUS.md` when superseded, process-only, or load-bearing."
+      - "Closeout: `pnpm openspec:check` -> promote any durable rejected route (or move a superseded `R-NNN` to `## Superseded`) in `openspec/rejected/<domain>.md` -> `pnpm openspec:archive <id> --issue <card> --close --review ...` -> update `openspec/changes/archive/STATUS.md` when superseded or load-bearing."
 
 skillsScope: project

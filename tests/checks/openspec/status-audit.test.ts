@@ -40,10 +40,6 @@ function status(root: string, extra = ''): void {
 |---|---|---|---|---|
 | \`2026-10-22-a\` | partial | R-001 | x | y |
 
-## Process-only archive
-
-- \`2026-10-22-p\` — x
-
 ## Load-bearing history — do not move
 
 - \`2026-10-22-a\` — x
@@ -68,22 +64,47 @@ test('the repository STATUS.md is consistent', () => {
   assert.deepEqual(statusAuditErrors(ROOT), [])
 })
 
-test('a change named in STATUS.md must exist', () => {
+test('a change named in STATUS.md must exist in disk or ledger', () => {
   const root = fixture()
   status(root, '\nSee `2026-10-22-ghost`.\n')
   assert.match(statusAuditErrors(root).join('; '), /missing change: 2026-10-22-ghost/)
 })
 
-test('a superseded row must carry a proposal banner', () => {
+test('a hot superseded row must carry a proposal banner', () => {
   const root = fixture()
   change(root, '2026-10-22-a', { banner: false })
   assert.match(statusAuditErrors(root).join('; '), /no proposal banner: 2026-10-22-a/)
 })
 
-test('a no-spec change must be in the process-only list', () => {
+test('no-spec hot changes need no Process-only list and sealed ledger entries pass STATUS.md audit without disk proposal', () => {
   const root = fixture()
   change(root, '2026-10-22-q', { specs: false, banner: false })
-  assert.match(statusAuditErrors(root).join('; '), /not in the process-only list: 2026-10-22-q/)
+  assert.deepEqual(statusAuditErrors(root), [])
+
+  fs.rmSync(path.join(root, 'openspec/changes/archive/2026-10-22-a'), { recursive: true, force: true })
+  write(root, 'openspec/changes/archive/ledger.json', JSON.stringify({
+    schema: 1,
+    epochs: [{
+      id: '2026-12-13-01',
+      date: '2026-12-13',
+      parentSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      fromDate: '2026-10-22',
+      toDate: '2026-10-22',
+      count: 1,
+    }],
+    retiredRequirements: {},
+    coveredRedirects: [],
+    prunedChanges: {
+      '2026-10-22-a': {
+        epoch: '2026-12-13-01',
+        class: 'contract',
+        skipSpecs: false,
+        hasDelta: true,
+        guarded: false,
+      },
+    },
+  }))
+  assert.deepEqual(statusAuditErrors(root), [])
 })
 
 test('a successor rejected id must resolve and retired D-ids are refused', () => {

@@ -34,6 +34,7 @@ import { checkHygiene } from '../../checks/gates/hygiene.ts'
 import { checkRejected } from '../../checks/gates/rejected.ts'
 import { checkTerms } from '../../checks/gates/terms.ts'
 import { statusAuditErrors } from '../../checks/gates/archive-status.ts'
+import { findPrunedChangeCollision, readOpenspecLedgerStrict } from './archive-ledger.ts'
 import { errorMessageOf } from '../lib/errors.ts'
 import type { Card } from '../backlog/card.ts'
 import { findCard, linkCard, moveCard } from '../backlog/move.ts'
@@ -208,6 +209,10 @@ export function closeout(root: string, {
 
   let settlementNotice = null
   if (activeChange) {
+    const sealedCollision = findPrunedChangeCollision(readOpenspecLedgerStrict(root), id, today)
+    if (sealedCollision) {
+      throw new Error(`cannot archive ${id}: collides with sealed archive entry ${sealedCollision}`)
+    }
     assertNoOpenTasks(root, id)
     const activeDir = path.join(root, 'openspec/changes', id)
     const tasksText = fs.readFileSync(path.join(activeDir, 'tasks.md'), 'utf8')

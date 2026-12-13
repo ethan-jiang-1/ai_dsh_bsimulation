@@ -197,7 +197,10 @@ cross-surface explanation is a signal to re-read the judgment, not to add a row.
 The frozen layer still names the pre-move paths, and it is not rewritten.
 [surface-redirects](../reference/surface-redirects.md) is the lookup table from a retired path
 to its current one; the `surface` gate keeps its rows resolving and its coverage
-complete for this migration.
+complete for this migration. When archived items rotate out of the hot working-tree
+window into Git history, their historical redirect tokens remain sealed in
+`openspec/changes/archive/ledger.json` and the backlog archive cold ledger so
+`surface` coverage stays intact without re-scanning pruned files.
 
 ## One disagreement with the handoff, settled by product
 

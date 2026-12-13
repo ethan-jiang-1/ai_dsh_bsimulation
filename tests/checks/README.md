@@ -21,13 +21,13 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 
 | Family | Subject group(s) | Suites |
 |---|---|---|
-| `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `backlog-history`, `dev-incident`, `escape-rate`, `run-audit`, `surface-audit` |
+| `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `backlog-history`, `dev-incident`, `escape-rate`, `openspec-history`, `run-audit`, `surface-audit` |
 | `backlog/` | `tools/backlog/` | `backlog-card`, `backlog-gc`, `backlog-move`, `backlog-new`, `prove-red` |
 | `dev/` | `tools/dev/` | `bootstrap`, `dev-headless`, `docs-lane`, `dev-instance`, `fresh-start`, `gui-permission-mode`, `node-version`, `pre-push`, `run-silent`, `runtime-clean` |
 | `e2e/` | `probes/e2e/` | `cdp-harness`, `dom-replay-geometry`, `e2e-preflight`, `inspector-dump`, `page-fixture`, `probe-report`, `probes-ia` |
 | `eval/` | `probes/eval/` | `eval-oracle`, `eval-runner`, `eval-self-check`, `eval-stats` |
 | `gates/` | `checks/gates/` | `baseline-guard`, `complexity`, `dependency-direction`, `doc-maps`, `document-only`, `framework`, `gate-red-proofs`, `language-discipline`, `lint`, `lint-and-dup`, `lint-ruleset`, `openspec-flow`, `readme-limitations`, `rejected`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `surface-source`, `terms`, `ts-structural-guards`, `verify-export-jsdoc`, `verify-node-next-types` |
-| `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `map-guard`, `new-change`, `openspec-config`, `rejected-workflow`, `status-audit` |
+| `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `map-guard`, `new-change`, `openspec-config`, `openspec-gc`, `rejected-workflow`, `status-audit` |
 | `quality/` | `checks/quality/` + `checks/mutants/` | `coverage-gate`, `mutants` |
 | `release/` | `checks/release/` + `tools/release/` | `artifact-clean`, `artifact-manifest`, `boot-page`, `boot-workspace`, `canary-job-prerequisites`, `clean-clone-docs`, `dist-cleanup`, `dist-refresh`, `export-dist`, `handoff`, `install-literals`, `manual-facts`, `market-index`, `page-evidence`, `pack-build-error`, `release-artifact`, `release-status`, `tag-archive`, `tag-artifact`, `tag-manifest`, `vendor-artifacts`, `windows-canary-spawn` |
 | `test/` | `checks/test/` | `child-coverage`, `coverage-scope`, `executed-guard`, `lane-ssot`, `mutant-lock`, `portable-paths`, `suite-discovery`, `test-home` |

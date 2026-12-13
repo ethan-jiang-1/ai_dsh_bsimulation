@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { exists, formatScalar, resolveChange } from '../../checks/gates/lib.ts'
+import { readOpenspecLedger } from '../openspec/archive-ledger.ts'
 import { parseFrontmatter } from './frontmatter.ts'
 
 export const CARD_POOLS = [
@@ -412,25 +413,38 @@ export function acceptanceReconciliationErrors(
   return errors
 }
 
-/** Read the class/metadata the review level depends on, active or archived. */
-export function changeFacts(root: string, id: string): ChangeFacts {
-  const change = resolveChange(root, id)
-  if (!change) return { id, found: false }
+/** Extracted per-directory OpenSpec change metadata shared by `changeFacts` and GC. */
+export interface ChangeDirFacts {
+  skipSpecs: boolean
+  class: string
+  seam: string | null
+  independentReviewRequired: boolean
+  hasDelta: boolean
+  malformed: boolean
+}
+
+const isGuardedChangePath = (rel: string): boolean => rel === 'CHARTER.md'
+  || rel === 'checks/gates'
+  || rel.startsWith('checks/gates/')
+  || rel.startsWith('checks/gates*')
+
+/** Read metadata from an on-disk change directory to determine class, delta, and guarded review weight. */
+export function extractChangeDirFacts(root: string, changeDir: string): ChangeDirFacts {
   let meta = ''
   let proposal = ''
   let tasks = ''
   try {
-    meta = fs.readFileSync(path.join(change.path, '.openspec.yaml'), 'utf8')
+    meta = fs.readFileSync(path.join(changeDir, '.openspec.yaml'), 'utf8')
   } catch {
     meta = ''
   }
   try {
-    proposal = fs.readFileSync(path.join(change.path, 'proposal.md'), 'utf8')
+    proposal = fs.readFileSync(path.join(changeDir, 'proposal.md'), 'utf8')
   } catch {
     proposal = ''
   }
   try {
-    tasks = fs.readFileSync(path.join(change.path, 'tasks.md'), 'utf8')
+    tasks = fs.readFileSync(path.join(changeDir, 'tasks.md'), 'utf8')
   } catch {
     tasks = ''
   }
@@ -447,15 +461,11 @@ export function changeFacts(root: string, id: string): ChangeFacts {
     ...extractDeclaredPaths(field(routing, 'single home')),
     ...extractDeclaredPaths(field(delivery, '影响面')),
   ].map(normalizeRepoPath)
-  const gitTouched = resolveChangeModifiedFiles(root, change.path) ?? []
+  const gitTouched = resolveChangeModifiedFiles(root, changeDir) ?? []
   const touched = [...new Set([...declared, ...gitTouched])]
-  const isGuardedPath = (rel: string): boolean => rel === 'CHARTER.md'
-    || rel === 'checks/gates'
-    || rel.startsWith('checks/gates/')
-    || rel.startsWith('checks/gates*')
   const independentReviewRequired = (seam !== null && GUARDED_REVIEW_SEAMS.has(seam))
-    || touched.some(isGuardedPath)
-  const specs = path.join(change.path, 'specs')
+    || touched.some(isGuardedChangePath)
+  const specs = path.join(changeDir, 'specs')
   let hasDelta = false
   try {
     hasDelta = fs.existsSync(specs)
@@ -464,16 +474,42 @@ export function changeFacts(root: string, id: string): ChangeFacts {
     hasDelta = false
   }
   return {
-    id,
-    found: true,
-    archived: change.archived,
-    date: change.date,
     skipSpecs,
     class: klass,
     seam,
     independentReviewRequired,
     hasDelta,
     malformed: !proposal,
+  }
+}
+
+/** Read the class/metadata the review level depends on, active, hot-archived, or sealed in ledger. */
+export function changeFacts(root: string, id: string): ChangeFacts {
+  const change = resolveChange(root, id)
+  if (!change) return { id, found: false }
+  if (change.pruned) {
+    const rec = readOpenspecLedger(root)?.prunedChanges[change.name]
+    if (!rec) return { id, found: false }
+    return {
+      id,
+      found: true,
+      archived: true,
+      date: change.date,
+      skipSpecs: rec.skipSpecs,
+      class: rec.class,
+      seam: null,
+      independentReviewRequired: rec.guarded,
+      hasDelta: rec.hasDelta,
+      malformed: false,
+    }
+  }
+  const facts = extractChangeDirFacts(root, change.path)
+  return {
+    id,
+    found: true,
+    archived: change.archived,
+    date: change.date,
+    ...facts,
   }
 }
 

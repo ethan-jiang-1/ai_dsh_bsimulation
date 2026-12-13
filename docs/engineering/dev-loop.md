@@ -145,9 +145,9 @@ compensates for a red one.
   `pnpm openspec:archive <change> --issue <card> --close --review ...`;
 - after archive, `pnpm openspec:index` regenerates the archive index and
   `pnpm openspec:check` is green again;
-- when the archived change is superseded/amended, process-only, or load-bearing,
+- when the archived change is superseded/amended or load-bearing,
   update `openspec/changes/archive/STATUS.md`; the gate audits its names,
-  banners, process-only set, `R-NNN` successors, and links.
+  banners, `R-NNN` successors, and links.
 
 ## Feedback → test → trace
 

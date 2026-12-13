@@ -181,3 +181,41 @@ test('archive index does not false-match prefix change names or doc filenames in
   assert.match(rendered, /\[2026-11-01-workspace-session-identity\].*\| long \| R-009 \|/)
   assert.match(rendered, /\[2026-10-26-pack-conformance\].*\| doc-like \| — \|/)
 })
+
+test('archive index appends a deterministic Sealed epochs summary when ledger epochs exist', () => {
+  const root = tempRoot()
+  archive(root, '2026-12-10-hot-one', 'hot')
+  fs.writeFileSync(
+    path.join(root, 'openspec/changes/archive/ledger.json'),
+    JSON.stringify({
+      schema: 1,
+      epochs: [{
+        id: '2026-12-13-01',
+        date: '2026-12-13',
+        parentSha: '1234567890abcdef1234567890abcdef12345678',
+        releaseTag: '0.6.2',
+        fromDate: '2026-10-22',
+        toDate: '2026-12-06',
+        count: 1,
+      }],
+      retiredRequirements: {},
+      coveredRedirects: [],
+      prunedChanges: {
+        '2026-10-22-cold-one': {
+          epoch: '2026-12-13-01',
+          class: 'contract',
+          skipSpecs: false,
+          hasDelta: true,
+          guarded: false,
+        },
+      },
+    }),
+    'utf8',
+  )
+  const rendered = renderArchiveIndex(root)
+  assert.match(rendered, /## Sealed epochs/)
+  assert.match(rendered, /2026-12-13-01.*2026-10-22 \.\. 2026-12-06.*1.*12345678.*0\.6\.2/)
+  assert.match(rendered, /pnpm openspec:history/)
+  fs.writeFileSync(path.join(root, INDEX), rendered, 'utf8')
+  assert.deepEqual(archiveIndexErrors(root), [])
+})

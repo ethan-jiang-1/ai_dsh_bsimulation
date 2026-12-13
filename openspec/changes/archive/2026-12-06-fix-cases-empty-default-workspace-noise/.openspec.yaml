@@ -1,5 +1,0 @@
-schema: bizsim
-created: 2026-12-06
-skip_specs: true
-x-conforms-to: "cockpit/ui::Cases hub lists, groups, previews, and opens cases read-only"
-x-schema-rev: 4

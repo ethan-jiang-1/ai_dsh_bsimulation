@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { errorCode, exists, git, globFiles, splitLedgerRow, walk } from './lib.ts'
 import { BACKLOG_LEDGER_REL, readBacklogLedger } from '../../tools/backlog/archive-ledger.ts'
+import { OPENSPEC_LEDGER_REL, readOpenspecLedger } from '../../tools/openspec/archive-ledger.ts'
 
 export const ROOT_FACES: Record<string, string> = { checks: 'judge', probes: 'show', tools: 'operate' }
 export const CONTRACT_FILE = 'docs/engineering/surfaces.md'
@@ -152,6 +153,7 @@ export const RETIRED_TARGETS: Record<string, string> = {
 
 const FROZEN_ROOTS = ['openspec/changes/archive', '_backlog/_archive']
 const ARCHIVE_LEDGER_PATHS: Readonly<Record<string, string>> = {
+  'openspec/changes/archive': OPENSPEC_LEDGER_REL,
   '_backlog/_archive': BACKLOG_LEDGER_REL,
 }
 const FIRST_SCREEN_LINES = 12
@@ -523,6 +525,10 @@ function readArchiveLedgerCovered(root: string, rel: string): { present: boolean
   const ledgerRel = ARCHIVE_LEDGER_PATHS[rel]
   if (ledgerRel === BACKLOG_LEDGER_REL) {
     const ledger = readBacklogLedger(root)
+    return ledger ? { present: true, tokens: ledger.coveredRedirects } : { present: false, tokens: [] }
+  }
+  if (ledgerRel === OPENSPEC_LEDGER_REL) {
+    const ledger = readOpenspecLedger(root)
     return ledger ? { present: true, tokens: ledger.coveredRedirects } : { present: false, tokens: [] }
   }
   return { present: false, tokens: [] }

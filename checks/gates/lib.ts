@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { lookupPrunedChange, readOpenspecLedger } from '../../tools/openspec/archive-ledger.ts'
 
 interface VerifyRunCache {
   readonly root: string
@@ -44,6 +45,8 @@ export interface ChangeLocation {
   path: string
   archived: boolean
   date: string | null
+  pruned?: boolean
+  epoch?: string
 }
 
 export interface DiscoveredSpecFile {
@@ -127,20 +130,41 @@ export function formatScalar(value: unknown, fallback = ''): string {
  */
 export function resolveChange(root: string, id: unknown): ChangeLocation | null {
   const clean = typeof id === 'string' || typeof id === 'number' ? String(id).replaceAll('`', '').trim() : ''
-  if (!clean) return null
+  if (!clean || clean === '.' || clean === '..' || clean === 'archive'
+    || clean.includes('/') || clean.includes('\\') || clean.includes('\0')) {
+    return null
+  }
   const changes = path.join(root, 'openspec/changes')
   const active = path.join(changes, clean)
-  if (exists(active) && fs.statSync(active).isDirectory()) {
-    return { id: clean, name: clean, path: active, archived: false, date: null }
+  if (path.dirname(path.resolve(active)) === path.resolve(changes) && exists(active)) {
+    const stat = fs.lstatSync(active)
+    if (!stat.isSymbolicLink() && stat.isDirectory()) {
+      return { id: clean, name: clean, path: active, archived: false, date: null }
+    }
   }
   const archive = path.join(changes, 'archive')
-  if (!exists(archive)) return null
-  for (const name of fs.readdirSync(archive).sort()) {
-    if (name !== clean && !name.endsWith(`-${clean}`)) continue
-    const dir = path.join(archive, name)
-    if (!fs.statSync(dir).isDirectory()) continue
-    const date = /^(\d{4}-\d{2}-\d{2})-/.exec(name)?.[1] ?? null
-    return { id: clean, name, path: dir, archived: true, date }
+  if (exists(archive) && !fs.lstatSync(archive).isSymbolicLink()) {
+    for (const name of fs.readdirSync(archive).sort()) {
+      if (name !== clean && !(/^\d{4}-\d{2}-\d{2}-/.test(name) && name.slice(11) === clean)) continue
+      const dir = path.join(archive, name)
+      const stat = fs.lstatSync(dir)
+      if (stat.isSymbolicLink() || !stat.isDirectory()) continue
+      const date = /^(\d{4}-\d{2}-\d{2})-/.exec(name)?.[1] ?? null
+      return { id: clean, name, path: dir, archived: true, date }
+    }
+  }
+  const sealed = lookupPrunedChange(readOpenspecLedger(root), clean)
+  if (sealed) {
+    const date = /^(\d{4}-\d{2}-\d{2})-/.exec(sealed.name)?.[1] ?? null
+    return {
+      id: clean,
+      name: sealed.name,
+      path: path.join(archive, sealed.name),
+      archived: true,
+      date,
+      pruned: true,
+      epoch: sealed.record.epoch,
+    }
   }
   return null
 }

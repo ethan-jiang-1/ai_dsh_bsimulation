@@ -14,6 +14,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { repoRoot } from '../../checks/gates/lib.ts'
 import { loadRejectedCorpus, mentionsChangeId } from '../../checks/gates/rejected.ts'
+import { readOpenspecLedger, type OpenspecLedgerEpoch } from './archive-ledger.ts'
 import { deltaCounts } from './delta.ts'
 
 const INDEX_REL = 'openspec/changes/archive/INDEX.md'
@@ -92,7 +93,28 @@ export function renderArchiveIndex(root: string = repoRoot()): string {
       `| [${name}](${name}/proposal.md) | ${date} | ${cell(capabilities.join(', ') || '—')} | ${counts.added} | ${counts.modified} | ${counts.removed} | ${cell(shortWhy || '—')} | ${related.join(', ') || '—'} |`,
     )
   }
-  return `${HEADER}${rows.join('\n')}${rows.length > 0 ? '\n' : ''}`
+  const hotTable = `${HEADER}${rows.join('\n')}${rows.length > 0 ? '\n' : ''}`
+  const ledger = readOpenspecLedger(root)
+  if (!ledger || ledger.epochs.length === 0) return hotTable
+  return `${hotTable}\n${renderSealedEpochsSection(ledger.epochs)}`
+}
+
+function renderSealedEpochsSection(epochs: readonly OpenspecLedgerEpoch[]): string {
+  const lines = [
+    '## Sealed epochs',
+    '',
+    'Historical changes before the hot window are sealed in [ledger.json](ledger.json) and Git history; read any sealed entry with `pnpm openspec:history <id>`.',
+    '',
+    '| Epoch | Sealed | Range | Count | Parent SHA | Release tag |',
+    '|---|---|---|---|---|---|',
+  ]
+  for (const ep of epochs) {
+    const shortSha = ep.parentSha.slice(0, 8)
+    lines.push(
+      `| \`${ep.id}\` | ${ep.date} | ${ep.fromDate} .. ${ep.toDate} | ${ep.count} | \`${shortSha}\` | ${ep.releaseTag ?? '—'} |`,
+    )
+  }
+  return `${lines.join('\n')}\n`
 }
 
 /** Errors for the gate: the index is present and current. */

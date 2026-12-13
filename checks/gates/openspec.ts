@@ -34,6 +34,13 @@ import {
   backlogArchiveCapacityStats,
   backlogArchiveLedgerErrors,
 } from '../../tools/backlog/archive-ledger.ts'
+import {
+  OPENSPEC_CAPACITY_WARN_DIRS,
+  extractRetiredRequirementsFromChange,
+  openspecArchiveDirCount,
+  openspecArchiveLedgerErrors,
+  readOpenspecLedger,
+} from '../../tools/openspec/archive-ledger.ts'
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
 import { checkResearchShape } from './research.ts'
 
@@ -1755,46 +1762,71 @@ export function cliVersionWarning(root: string, version: string): string | null 
   return `openspec ${version} (expected ${expected} from package.json)`
 }
 
+function pushTombstoneResurrections(
+  sourceLabel: string,
+  capability: string,
+  main: string,
+  removed: Iterable<string>,
+  renamedFrom: Iterable<string>,
+  errors: string[],
+): void {
+  for (const name of removed) {
+    if (main.includes(`### Requirement: ${name}`)) {
+      errors.push(`${sourceLabel}: removed requirement "${name}" still exists in openspec/specs/${capability}/spec.md`)
+    }
+  }
+  for (const name of renamedFrom) {
+    const cleanName = name.replace(/^###\s+Requirement:\s*/i, '').trim()
+    if (main.includes(`### Requirement: ${cleanName}`)) {
+      errors.push(`${sourceLabel}: renamed requirement "${cleanName}" still exists in openspec/specs/${capability}/spec.md`)
+    }
+  }
+}
+
 export function removedRequirementErrors(root: string): string[] {
   const errors: string[] = []
+  const mainCache = new Map<string, string | null>()
+  const readMainSpec = (capability: string): string | null => {
+    if (mainCache.has(capability)) return mainCache.get(capability) ?? null
+    const mainFile = path.join(root, 'openspec/specs', capability, 'spec.md')
+    const content = exists(mainFile) ? fs.readFileSync(mainFile, 'utf8') : null
+    mainCache.set(capability, content)
+    return content
+  }
+
+  const ledger = readOpenspecLedger(root)
+  if (ledger) {
+    for (const [capability, tombstones] of Object.entries(ledger.retiredRequirements)) {
+      const main = readMainSpec(capability)
+      if (!main) continue
+      pushTombstoneResurrections(
+        'archive ledger',
+        capability,
+        main,
+        tombstones.removed,
+        tombstones.renamedFrom,
+        errors,
+      )
+    }
+  }
+
   const archive = path.join(root, 'openspec/changes/archive')
   if (!exists(archive)) return errors
   for (const change of fs.readdirSync(archive)) {
     const dir = path.join(archive, change)
     if (!fs.statSync(dir).isDirectory()) continue
-    const specs = path.join(dir, 'specs')
-    for (const { capability, file: delta } of discoverSpecFiles(specs)) {
-      const mainFile = path.join(root, 'openspec/specs', capability, 'spec.md')
-      if (!exists(mainFile)) continue
-      const text = fs.readFileSync(delta, 'utf8')
-      let currentSection: 'removed' | 'renamed' | null = null
-      let renameFrom: string | null = null
-      const main = fs.readFileSync(mainFile, 'utf8')
-      for (const line of text.split('\n')) {
-        const trimmed = line.trim()
-        if (/^##\s+/.test(trimmed)) {
-          currentSection = /^##\s+REMOVED\b/i.test(trimmed) ? 'removed'
-            : /^##\s+RENAMED\b/i.test(trimmed) ? 'renamed' : null
-          continue
-        }
-        if (currentSection === 'removed') {
-          const match = /^###\s+Requirement:\s*(.+?)\s*$/.exec(trimmed)
-          if (match?.[1] && main.includes(`### Requirement: ${match[1]}`)) {
-            errors.push(`archive ${change}: removed requirement "${match[1]}" still exists in openspec/specs/${capability}/spec.md`)
-          }
-          continue
-        }
-        if (currentSection !== 'renamed') continue
-        const from = /^-\s*FROM:\s*(.+?)\s*$/.exec(trimmed)
-        const to = /^-\s*TO:\s*(.+?)\s*$/.exec(trimmed)
-        if (from?.[1]) renameFrom = from[1].replace(/`/g, '').trim()
-        if (to && renameFrom) {
-          if (main.includes(`### Requirement: ${renameFrom}`)) {
-            errors.push(`archive ${change}: renamed requirement "${renameFrom}" still exists in openspec/specs/${capability}/spec.md`)
-          }
-          renameFrom = null
-        }
-      }
+    const extracted = extractRetiredRequirementsFromChange(dir)
+    for (const [capability, tombstones] of Object.entries(extracted)) {
+      const main = readMainSpec(capability)
+      if (!main) continue
+      pushTombstoneResurrections(
+        `archive ${change}`,
+        capability,
+        main,
+        tombstones.removed,
+        tombstones.renamedFrom,
+        errors,
+      )
     }
   }
   return errors
@@ -1945,11 +1977,18 @@ function finishOpenSpec(
 
   for (const error of checkResearchShape(root).errors) errors.push(error)
   for (const error of backlogArchiveLedgerErrors(root)) errors.push(error)
+  for (const error of openspecArchiveLedgerErrors(root)) errors.push(error)
 
   const backlogCap = backlogArchiveCapacityStats(root)
   if (backlogCap.totalFiles > BACKLOG_CAPACITY_WARN_FILES || backlogCap.bugs > BACKLOG_CAPACITY_WARN_BUGS) {
     warnings.push(
       `_backlog/_archive has ${backlogCap.totalFiles} files (${backlogCap.bugs} bugs); run \`pnpm backlog:gc --pool all --apply\``,
+    )
+  }
+  const openspecArchiveDirs = openspecArchiveDirCount(root)
+  if (openspecArchiveDirs > OPENSPEC_CAPACITY_WARN_DIRS) {
+    warnings.push(
+      `openspec/changes/archive has ${openspecArchiveDirs} directories (limit ${OPENSPEC_CAPACITY_WARN_DIRS}); run \`pnpm openspec:gc --apply\``,
     )
   }
 

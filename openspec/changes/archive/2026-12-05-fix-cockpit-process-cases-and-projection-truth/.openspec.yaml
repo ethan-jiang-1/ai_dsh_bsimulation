@@ -1,5 +1,0 @@
-schema: bizsim
-created: 2026-12-05
-skip_specs: true
-x-conforms-to: "cockpit/projection::Process projection narrates phases, gate state, and child subagents read-only"
-x-schema-rev: 4

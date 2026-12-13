@@ -14,7 +14,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { flagValues } from '../lib/cli-flags.ts'
-import { repoRoot, resolveChange } from '../../checks/gates/lib.ts'
+import { localDate, repoRoot, resolveChange } from '../../checks/gates/lib.ts'
+import { findPrunedChangeCollision, readOpenspecLedgerStrict } from './archive-ledger.ts'
 import { conformsToErrors } from '../../checks/gates/openspec.ts'
 import { expectedRejectedDomains } from '../../checks/gates/rejected.ts'
 import { formatRejectedReport, queryRejected } from '../../probes/analyze/rejected.ts'
@@ -151,6 +152,18 @@ for (const id of carried) {
 const dir = path.join(root, 'openspec/changes', changeId)
 if (fs.existsSync(dir)) {
   console.error(`change already exists: ${path.relative(root, dir)}`)
+  process.exit(2)
+}
+let sealedLedger
+try {
+  sealedLedger = readOpenspecLedgerStrict(root)
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exit(2)
+}
+const sealedCollision = findPrunedChangeCollision(sealedLedger, changeId, localDate())
+if (sealedCollision) {
+  console.error(`change id "${changeId}" collides with sealed archive entry ${sealedCollision}`)
   process.exit(2)
 }
 
