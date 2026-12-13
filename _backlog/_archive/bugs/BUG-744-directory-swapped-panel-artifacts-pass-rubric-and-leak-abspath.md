@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: artifact-file-kind-preflight
 family: artifact-file-kind-preflight
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer6
+review_note: reviewer6 VERDICT approve at 8c13f483; pnpm backlog:prove-red BUG-744 RED then GREEN on the regenerated patch
 ---
 
 # BUG-744: 目录替换门禁违规：panel/RUBRIC.md 为目录时 --gate panel 误判 PASS，panel/PANEL.md 为目录时报错泄露宿主绝对路径
