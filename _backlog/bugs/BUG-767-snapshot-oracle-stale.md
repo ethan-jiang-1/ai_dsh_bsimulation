@@ -51,8 +51,8 @@ gate-space：scaffold 变化 → 提交的 scenario oracle 重投影之间没有
 
 ## 修好判据
 
-- 永久回归: `tests/evidence/snapshot-scenarios.e2e.ts` :: `replays keylessly and satisfies its manifest`
-  （用例名由 `${scenario.name}: …` 生成，被测的是 `lead-bsim-init` 那一条；`-t` 用同一片段）
+- 永久回归: `tests/evidence/snapshot-scenarios.e2e.ts` :: `the workspace comparison is byte-sensitive (negative control: one character in the expectation)`
+  （`lead-bsim-init` 那条用例名由 `${scenario.name}: …` 生成、无法逐字匹配，故用同一契约的逐字用例：它在 `the control starts green` 处先断言 oracle 相等）
 - 边界: 其他场景 oracle 不变；scaffold 的独立编辑仍允许。
 
 ## 红绿证据
@@ -84,4 +84,4 @@ index 90bdcb81..50d3c0a6 100644
 
 ## 修复关联
 
-`snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS.md`（由 `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md` 重投影）、`tools/dev/pre-push.ts`（`SCAFFOLD_PATH`/`PACK_SCAFFOLD_COMMANDS`）、`package.json`（`test:evidence`）、`tests/checks/dev/pre-push.test.ts`、`tests/evidence/snapshot-scenarios.e2e.ts`。
+`snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS.md`（由 `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md` 重投影）、`tools/dev/pre-push.ts`（`SCAFFOLD_PATH`/`PACK_SCAFFOLD_COMMANDS`）、`package.json`（`test:evidence`）、`tests/checks/dev/pre-push.test.ts`。永久回归仍是既有的 `tests/evidence/snapshot-scenarios.e2e.ts`，不是本次改动文件。

@@ -42,8 +42,9 @@
   - `pnpm exec vitest run --config vitest.config.ts --project node tests/evidence/snapshot-scenarios.e2e.ts` → RED before (2 failed / 4), GREEN after (4 passed)
   - `pnpm test:evidence` → 7 files, 23 tests passed
   - `pnpm exec vitest run --config vitest.config.ts --project node tests/checks/dev/pre-push.test.ts` → 14 passed; and 1 failed with the fix stashed (the new case)
-  - `pnpm test` → see below
-  - `pnpm verify` → see below
+  - `pnpm test` → 303 files / 2848 tests passed (e2e 59, spec 142, checks 101, entry 1)
+  - `pnpm verify --strict-warnings` → PASS (32 gates, `pack-artifact` + `pack-install` included)
+  - `pnpm openspec:check` → PASS
 - 证据坐标: `tests/evidence/snapshot-scenarios.e2e.ts :: lead-bsim-init: replays keylessly and satisfies its manifest`;
   `tests/checks/dev/pre-push.test.ts :: a scaffold template move replays the recorded-session oracles`
 - 先红检查: the red existed before the fix and named the contract (`the control starts green`), not a missing module or a broken fixture.
