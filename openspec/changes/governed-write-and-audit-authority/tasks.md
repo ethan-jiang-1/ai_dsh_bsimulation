@@ -49,7 +49,7 @@
   - `vitest run tests/hitl/hitl.spec.ts` → 13 passed
   - `vitest run tests/lib/gates/pev-contract.e2e.ts` → 11 passed
   - `pnpm test` → 303 files / 2859 tests passed
-  - `pnpm verify:fast` → see the landing commit
+  - `pnpm verify --strict-warnings` → PASS (32 gates; `pack-artifact` + `pack-install` included)
   - `pnpm backlog:prove-red` per card → each card's own RED/GREEN
 - 证据坐标: the eleven `- 永久回归:` lines, one per card.
 - 先红检查: every red named the asserted behavior (`allowed` where a deny was required, or the missing lane attribution), not a missing module or a broken fixture.
@@ -58,3 +58,12 @@
 ## Deviation Register
 
 - **BUG-763 and BUG-755 changed their enforcement point** from what the cards proposed (a read-model rewrite / a publish-side check) to the write boundary, because neither artifact carries an authenticated author: a row in `logs/checks.md` and a row in `logs/present.jsonl` are indistinguishable once written. The boundary that can hold is that the agent cannot write them. Basis: `openspec/policies/human-decision-boundaries.md` (the fence is a guardrail over concrete targets). Landing place: this change; the host-signed alternative is an issue, not a bug fix.
+
+## Review round
+
+`reviewer: subagent:reviewer2` returned REQUEST CHANGES. Two findings were defects and are fixed in this change:
+
+1. `pipelineConsumers` attributed a *read* pipeline (`cat VALIDATE.md | sed -n 1p`, `| tee work/copy.md`) to the Lead, which would keep `--gate pev` permanently red because the audit source is an immutable session log. Now only `xargs` adopts its left-hand paths; the read-pipeline boundary is asserted in the 751 regression.
+2. `writesUnresolvableTarget` refused ordinary local work (`rm -rf work/tmp-*`, `chmod +x scripts/*.sh`, `tar -czf work/out.tgz work/*`) and reported the protected-directory reason. It now fails closed only when the token keeps enough literal text to name a protected basename, or when nothing literal is left; the 752 regression asserts both the deny and the allow boundary.
+
+Accepted as documented limits, not fixed here: the `logs` directory joining `PROTECTED_DIRS` makes `mkdir -p work/logs` denied; the five new `shellTarget` regexes remain a per-entry restatement rather than derived from `rel`; `BUG-763`/`BUG-755` assert the write boundary rather than a read-model/publish-side check (no authenticated author exists); eight cards' `## 复现` still cite local `runtime/explore/` scripts; `BUG-751`'s documented xargs repro was abbreviated. Each is a card or issue-sized follow-up, not a defect in this diff.

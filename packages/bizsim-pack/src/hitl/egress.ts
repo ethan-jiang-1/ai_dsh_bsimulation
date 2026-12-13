@@ -557,9 +557,6 @@ function findVerdict(args: readonly string[]): MutationVerdict {
 }
 
 /** True when one statement may write a protected path. */
-/** A token a literal matcher cannot turn into one path: a glob, variable, or brace list. */
-const UNRESOLVABLE_TOKEN = /[*?[\]{}]|\$\{?[A-Za-z_(]/
-
 /**
  * True when a statement a matcher cannot resolve may still write somewhere.
  *
@@ -568,12 +565,34 @@ const UNRESOLVABLE_TOKEN = /[*?[\]{}]|\$\{?[A-Za-z_(]/
  * the shell expands it. Only writes fail closed here, so ordinary reads with a
  * wildcard (`grep -n foo *.md`, `find . -name '*.md'`) stay allowed (BUG-752).
  */
+/** The literal text of an unresolvable token, with its expansion syntax removed. */
+function expansionProbe(word: string): string {
+  return word.toLowerCase()
+    .replace(/[*?[\]{}]/g, '')
+    .replace(/\$\{?[A-Za-z_][A-Za-z0-9_]*(?::[-=?][^}]*)?\}?/g, '')
+}
+
+/**
+ * True when a token the matcher cannot resolve could still name a protected file.
+ *
+ * A glob that keeps enough of the name (`hum` + `ANSWERS.jso`) still proves it
+ * targets `ANSWERS.json`; `work/tmp-*`, `scripts/` plus `*.sh`, and `work/` keep nothing
+ * protected, so ordinary local work is not refused. A target with no literal left
+ * at all (`$D/$F`) is opaque and fails closed (BUG-752).
+ */
+function namesProtectedFragment(word: string): boolean {
+  const probe = expansionProbe(word)
+  if (probe.trim() === '' || probe.trim() === '/') return true
+  const last = probe.split('/').filter(segment => segment !== '').pop() ?? ''
+  if (last === '') return true
+  return PROTECTED_BASENAMES.some(name => name.startsWith(last) || last.startsWith(name.replace(/\.[^.]+$/, '')))
+}
+
 function writesUnresolvableTarget(statement: readonly string[]): boolean {
-  const unresolved = (word: string): boolean => word !== '' && UNRESOLVABLE_TOKEN.test(word)
-  if (redirectTargets(statement).some(unresolved)) return true
+  if (redirectTargets(statement).some(target => namesProtectedFragment(target))) return true
   const { head, args } = statementHead(statement)
   if (!DESTRUCTIVE_HEADS.has(head) && head !== 'tee' && head !== 'dd') return false
-  return plainOperands(args).some(unresolved)
+  return plainOperands(args).some(operand => namesProtectedFragment(operand))
 }
 
 function statementTouchesProtected(statement: readonly string[]): boolean {

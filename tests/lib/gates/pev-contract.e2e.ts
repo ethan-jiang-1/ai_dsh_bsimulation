@@ -280,13 +280,16 @@ test('PEV attributes heredoc, variable-expanded, and xargs lane writes', () => {
     assert.equal(gate.ok, false, `expected rejection for: ${command.split('\n')[0]}`)
     assert.match(gate.errors.join('; '), /Lead session directly modified VALIDATE\.md/)
   }
-  // Boundary: read-only shell use of the same path stays green.
-  const runDir = freshLane('pass')
-  const home = leadLogWithCalls(runDir, [
-    { type: 'tool/call', data: { message: { name: 'bash', input: { command: 'cat pev/a/iter-1/VALIDATE.md' } } } },
-  ])
-  const gate = withHome(home, () => runGate(runDir, 'pev'))
-  assert.equal(gate.ok, true, `a read must stay green: ${gate.errors.join('; ')}`)
+  // Boundary: read-only shell use of the same path stays green, including a
+  // pipeline whose later stage only reads (`sed -n`, `tee <elsewhere>`).
+  for (const command of ['cat pev/a/iter-1/VALIDATE.md', 'cat pev/a/iter-1/VALIDATE.md | sed -n 1p', 'cat pev/a/iter-1/VALIDATE.md | tee work/copy.md']) {
+    const runDir = freshLane('pass')
+    const home = leadLogWithCalls(runDir, [
+      { type: 'tool/call', data: { message: { name: 'bash', input: { command } } } },
+    ])
+    const gate = withHome(home, () => runGate(runDir, 'pev'))
+    assert.equal(gate.ok, true, `a read must stay green (${command}): ${gate.errors.join('; ')}`)
+  }
 })
 
 test('PEV attributes tampering in every iteration, not only the newest', () => {

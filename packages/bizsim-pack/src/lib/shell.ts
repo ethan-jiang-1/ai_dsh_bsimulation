@@ -247,7 +247,11 @@ function pipelineConsumers(command: string): Array<{ readonly sources: string[] 
   for (let index = 1; index < parts.length; index += 1) {
     const stage = (parts[index] ?? '').trim()
     const head = (stage.split(/\s+/)[0] ?? '').toLowerCase().replace(/^.*\//, '')
-    if (!['xargs', 'tee', 'rm', 'mv', 'cp', 'sed', 'dd', 'install', 'touch'].includes(head)) continue
+    // Only `xargs` consumes the path on stdin and then writes it. `sed -n`,
+    // `tee work/copy.md`, `cp -t work` all read the path; treating them as
+    // writers made a legitimate `cat VALIDATE.md | sed -n 1p` permanently
+    // tamper-flagged, because the audit source is an immutable session log.
+    if (head !== 'xargs') continue
     const sources = parts.slice(0, index).flatMap(part => quotedPathLiterals(part)
       .concat((part.match(/(?:^|\s)([^\s|;&'"]+\/[^\s|;&'"]*)/g) ?? []).map(token => token.trim())))
     if (sources.length > 0) consumers.push({ sources })

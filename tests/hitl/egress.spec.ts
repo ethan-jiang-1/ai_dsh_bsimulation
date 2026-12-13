@@ -772,6 +772,11 @@ test('the shell fence refuses a glob that expands to a protected file', () => {
   // Boundary: reads with a wildcard, and every literal deny, are unchanged.
   assert.equal(answersWriteDecision(runDir, 'bash', { command: 'grep -n foo *.md' }), null)
   assert.equal(answersWriteDecision(runDir, 'bash', { command: "find . -name '*.md' -print" }), null)
+  // An unresolvable target that keeps nothing of a protected name is ordinary
+  // local work, and must not be refused (a guardrail that cries wolf gets turned off).
+  for (const command of ['rm -rf work/tmp-*', 'chmod +x scripts/*.sh', 'tar -czf work/out.tgz work/*']) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }), null, command)
+  }
   assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cat human/ANSWERS.json' }), null)
   assert.deepEqual(
     answersWriteDecision(runDir, 'bash', { command: 'printf x > human/ANSWERS.json' })?.info,
