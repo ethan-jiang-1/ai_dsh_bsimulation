@@ -578,7 +578,10 @@ export function withLock<T>(runDir: string, fn: () => T): T {
       publishExclusiveToken(lock, token)
     } catch (error) {
       const code = errorCodeOf(error)
-      if (code === 'ENOENT') {
+      // A path *inside a file* (`package.json/.bsim.lock.tmp-*`) is the same
+      // class as a missing directory: not a run, not an errno on an internal
+      // lock path (BUG-778).
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
         const archived = archivedReplacementHint(dir)
         if (archived) throw new Error(archived)
         // The lock is created inside the run directory: a missing directory is

@@ -304,3 +304,17 @@ test('status names the artifact and the class instead of raw parser text', () =>
     },
   )
 })
+
+// BUG-778 regression (lock path)
+test('a run path that is a file is refused as not-a-run, not as an internal lock errno', () => {
+  // `bsim status package.json` opened `<abs>/package.json/.bsim.lock.tmp-…` and
+  // surfaced the raw ENOTDIR, naming no artifact and no class (BUG-778).
+  assert.throws(
+    () => status.run({ positional: ['status', at('package.json')], flags: {} }),
+    (error: Error) => {
+      assert.match(error.message, /not a run directory/)
+      assert.doesNotMatch(error.message, /ENOTDIR|\.bsim\.lock/)
+      return true
+    },
+  )
+})
