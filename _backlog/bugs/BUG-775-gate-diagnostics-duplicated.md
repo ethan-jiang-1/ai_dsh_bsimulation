@@ -12,7 +12,7 @@ family: none
 
 ~~~text
 FAIL final
-  - G18: G18: /Users/.../deliverables/FINAL.md is a symlink -> /etc/hosts; refusing to write through it
+  - G18: G18: <case>/deliverables/FINAL.md is a symlink -> /etc/hosts; refusing to write through it
 FAIL sources
   - basis/sources.json: basis/sources.json: is a directory, not a regular file
 FAIL panel
