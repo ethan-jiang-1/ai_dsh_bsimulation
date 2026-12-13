@@ -1,0 +1,50 @@
+---
+status: 调查中
+opened: 2026-12-14
+severity: P1
+fix: none
+family: none
+---
+
+# BUG-749: bsim rerun rotates the confirmed research_approve row away while research/plan.json stays approved
+
+## 症状
+
+`bsim rerun <run>` 把 `decisions/DECISIONS.md` 轮转到 `history/iter-N/`，只把 `frame_run` 行前移到新账本（BUG-737 的修复范围）。一条已确认的 `research_approve` 行随之轮转走，但 `research/plan.json` 仍是 `status: approved, approved_by: DEC-001`：rerun 前 `web_fetch` 对已批准 URL 放行，rerun 后同一调用被拒 `BIZSIM_WEB_PLAN_UNRECORDED`，而 `bsim research approve` 只接受 `draft` 计划，操作者无法原地重批。
+
+## 复现
+
+```
+bsim init ... (stress_test)
+bsim research plan <run> --file research/plan.json
+bsim research approve <run> --plan RP-1
+bsim rerun <run>
+# 期望：批准仍有效，或计划自动回到 draft 且可重批
+# 实际：BIZSIM_WEB_PLAN_UNRECORDED，且 approve 拒绝非 draft 计划
+```
+
+## 修好判据
+
+`tests/cli/commands.spec.ts :: bsim rerun keeps a confirmed research_approve row (or resets the plan to draft) so web egress stays consistent`
+
+- 方案 A（保留）：rerun 后活账本仍有该 `research_approve` 确认行，`researchApprovalOf` 通过，web 仍放行；
+- 方案 B（重置）：`research/plan.json` 回到 `status: draft, approved_by: null`，web 被拒且 `bsim research approve` 可重新批准；
+- 两者都不允许：计划 approved 而账本无行（当前状态）。
+
+## 修复关联
+
+- 主 owner: `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`
+- 次 owner: `packages/bizsim-pack/src/lib/research.ts`
+- 永久回归: `tests/cli/commands.spec.ts`
+- 契约: `run/protocol`（人工批准是账本事实）、`R-023`
+
+## 修复编组
+
+- 编组: solo
+- 共同契约: none: 轮转时的 whole-case 事实保真，与 BUG-737 同族但独立可验
+- 同组: none
+- 不并组理由: BUG-737 已归档；本卡是复审新发现，单独成卡以免改写已归档证据。
+
+## 未执行
+
+- 端到端 `bsim web-fetch` 的围栏放行由 `tests/lib/host/dsh-agent-loop-host.spec.ts` 覆盖；本卡只复现账本/计划不一致。
