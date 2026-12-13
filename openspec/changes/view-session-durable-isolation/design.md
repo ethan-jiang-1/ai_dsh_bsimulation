@@ -21,7 +21,7 @@
   - Keep the existing in-process path (child contexts share the module) and the no-home fallback working.
   - Clear the mark on every transition out of view mode: explicit bind, reset, retire, and viewer retirement.
 - Non-Goals:
-  - Pruning stale marks for sessions that no longer exist (session ids are not reused; a stale mark is inert).
+  - Pruning stale marks for sessions that no longer exist (a stale mark fails closed until an explicit bind/reset).
   - Changing who may open a viewer, or which tools a bound Lead sees.
   - Adding a second durable store for any other session mode.
 
@@ -44,7 +44,8 @@
 ## Risks / Trade-offs
 
 - A corrupt or unreadable mark file cannot grant write access (existence is the fact), but a *deleted* mark does; nothing in the product deletes it except an explicit bind/reset/retire.
-- The mark directory lives under the host state directory; `runtime:clean` prunes only `runtime/logs`, and the data card now states the retention, so the file is neither silently garbage-collected nor mistaken for deletable telemetry. A stale mark for a reused session id fails closed (it denies write until an explicit bind/reset), not inert.
+- The mark directory lives under the host state directory; `runtime:clean` protects the `harness-home` slot (it prunes `runtime/tmp` and old `runtime/logs` files only), and the data card now states the retention, so the file is neither silently garbage-collected nor mistaken for deletable telemetry. A stale mark for a reused session id fails closed (it denies write until an explicit bind/reset).
+- The deny path covers the typed tools, the auto-link claim, and the enter/retire routes; DSH's generic `write`/`bash` on non-protected case files remain available to a viewer session, and the egress fence protects only the human-owned files (a viewer write guard is outside this card's reproduction).
 - A host that runs without a resolvable home keeps the old (process-only) behavior; a host whose state directory is unwritable keeps the mark in memory for that process. Both are documented limits, not silent fail-opens: each logs a warning, and `hostStateDirOf` is the one owner of the location.
 
 ## Migration Plan

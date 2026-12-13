@@ -531,6 +531,44 @@ test('every egress and ask deny path emits deterministic BizSimPolicyError codes
   assert.equal(seenCodes.size, 29)
 })
 
+test('the fence fails closed when the workspace run set or the approval ledger cannot be read', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  const workspace = path.dirname(path.dirname(runDir))
+
+  // A workspace whose run set cannot be listed: a write under it is unattributable.
+  const unreadableScope = { run: null, cases: [], unreadable: true, workspace }
+  const target = path.join(runDir, 'human/ANSWERS.json')
+  assert.deepEqual(
+    answersWriteDecision(unreadableScope, 'write', { file_path: target })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_WORKSPACE_UNREADABLE' },
+  )
+  assert.equal(
+    answersWriteDecision(unreadableScope, 'write', { file_path: path.join(workspace, 'notes.md') }),
+    null,
+    'a file outside the run set is not attributed to a case',
+  )
+
+  // An unreadable approval ledger denies web rather than trusting the plan file.
+  writePlan(runDir, 'approved')
+  fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), '| DEC-001 | dup |\n| DEC-001 | dup |\n')
+  assert.deepEqual(
+    webEgressDecision(runDir, 'web_fetch', { url: URL_A })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_WEB_PLAN_UNRECORDED' },
+  )
+
+  // An empty `approved_by` is not an approval either.
+  fs.rmSync(path.join(runDir, 'decisions/DECISIONS.md'))
+  appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=RP-1' })
+  const plan = JSON.parse(fs.readFileSync(path.join(runDir, 'research/plan.json'), 'utf8')) as Record<string, unknown>
+  plan.approved_by = ''
+  fs.writeFileSync(path.join(runDir, 'research/plan.json'), JSON.stringify(plan))
+  assert.deepEqual(
+    webEgressDecision(runDir, 'web_fetch', { url: URL_A })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_WEB_PLAN_UNRECORDED' },
+  )
+})
+
 test('answersWriteDecision resolves apply_patch batch targets and fences every case in scope', () => {
   const runDir = freshRun({ type: 'quick_review' })
   writeBasis(runDir)
@@ -590,41 +628,58 @@ test('the human-owned approval files are fenced for shell mutations and stay rea
   // Boundary: reads, copies out, and edits to other files stay legal, even in a
   // statement that also runs the case CLI.
   for (const command of [
-    "sed -i 's/a/b/' notes.md && ./bin/bsim status .",
+    'sed -i \'s/a/b/\' notes.md && ./bin/bsim status .',
     'python3 -m json.tool research/plan.json',
     'cp research/plan.json /tmp/plan-backup.json',
-    "sed -i 's/a/b/' notes.md && cat decisions/DECISIONS.md",
+    'sed -i \'s/a/b/\' notes.md && cat decisions/DECISIONS.md',
     'cat decisions/DECISIONS.md',
     'git log --grep answers.json',
     './bin/bsim research plan . --file research/plan.json',
     'grep -n DEC- decisions/DECISIONS.md',
-    "sed -n '1,5p' research/plan.json",
+    'sed -n \'1,5p\' research/plan.json',
   ]) {
     assert.equal(answersWriteDecision(runDir, 'bash', { command }), null, `read-only shell use stays legal: ${command}`)
   }
 })
 
-test('the shell fence reads a quoted, redirected, or wrapped statement without missing its target', () => {
+test('the shell fence reads a quoted, redirected, wrapped, or nested statement without missing its target', () => {
   const runDir = freshRun({ type: 'quick_review' })
   writeBasis(runDir)
   const writes = [
     'echo pwn > "bin/bsim"',
     'echo pwn > bin/bsim 2>/dev/null',
     'cp /tmp/evil ./bin/bsim',
+    'cp /tmp/evil ./bin/bsim > /dev/null',
+    'cp /tmp/evil ./bin/bsim 2> /dev/null',
+    'mv /tmp/evil ./bin/bsim > /dev/null',
     'printf pwn > "bin/bsim.cmd"',
-    'printf \'{}\' >> "decisions/DECISIONS.md"',
-    'printf \'{"status":"approved"}\' > "research/plan.json"',
-    'printf \'{}\' > research/plan.json 2>&1',
+    'printf {} >> decisions/DECISIONS.md',
+    'printf approved > research/plan.json',
+    'printf {} > research/plan.json 2>&1',
     'echo x > research/plan.json # note',
     'tee decisions/DECISIONS.md < /tmp/evil',
     'perl -pi -e \'s/a/b/\' decisions/DECISIONS.md',
-    'python3 -c "import json;json.dump({}, open(\'research/plan.json\',\'w\'))"',
-    'sh -c \'echo x > "decisions/DECISIONS.md"\'',
-    'echo "{}" > human/ANSWERS.json',
-    'dd if=/dev/zero of=human/ANSWERS.json',
+    'perl -e \'open(F,">bin/bsim")\'',
+    'bash -lc \'echo x > bin/bsim\'',
+    'bash -euc \'echo x > bin/bsim\'',
+    'env bash -c \'echo x > bin/bsim\'',
+    'bash -euc \'echo x > bin/bsim\'',
+    'env bash -c \'echo x > bin/bsim\'',
+    'command cp /tmp/evil bin/bsim',
+    'LC_ALL=C cp /tmp/evil bin/bsim',
+    'echo PWNED $(cp /tmp/evil bin/bsim)',
+    'cd bin && echo PWNED > bsim',
+    'echo PWNED >| bin/bsim',
+    'node -e "require(\'fs\').copyFileSync(\'/tmp/evil\',\'bin/bsim\')"',
+    'xargs -I{} cp /tmp/evil {} <<< bin/bsim',
+    'find bin -name bsim -delete',
+    'mv bin/bsim /tmp/x',
+    'cp -a /tmp/evil/. bin/',
+    'tar -xf /tmp/evil.tar -C bin',
     'ln -s /tmp/x human/ANSWERS.json',
-    'rm -f research/plan.json',
-    'chmod 444 human/ANSWERS.json',
+    'dd if=/dev/zero of=human/ANSWERS.json',
+    'echo {} > human/ANSWERS.json',
+    'sed -i s/a/b/ decisions/DECISIONS.md',
   ]
   for (const command of writes) {
     assert.notEqual(
@@ -632,5 +687,24 @@ test('the shell fence reads a quoted, redirected, or wrapped statement without m
       null,
       `a shell write of a protected path must be denied: ${command}`,
     )
+  }
+  const reads = [
+    "sed -i 's/a/b/' notes.md && ./bin/bsim status .",
+    'python3 -m json.tool research/plan.json',
+    'cp research/plan.json /tmp/plan-backup.json',
+    "sed -i 's/a/b/' notes.md && cat decisions/DECISIONS.md",
+    'cat decisions/DECISIONS.md',
+    'grep -n DEC- decisions/DECISIONS.md',
+    'sed -n \'1,5p\' research/plan.json',
+    'ls -la bin',
+    'tee /tmp/backup < research/plan.json',
+    'dd if=research/plan.json of=/tmp/backup',
+    'cat bin/bsim | head -3',
+    'wc -l decisions/DECISIONS.md',
+    './bin/bsim status .',
+    'node bin/bsim.mjs status .',
+  ]
+  for (const command of reads) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }), null, `a read of a protected path stays legal: ${command}`)
   }
 })

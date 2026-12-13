@@ -71,6 +71,21 @@ test('captured research is reference-only until a human accepts it', async () =>
   assert.equal(runGate(runDir, 'sources').ok, true)
 })
 
+test('record refuses a plan whose approval is not in the decision ledger', async () => {
+  const runDir = plannedAtBasis()
+  const planFile = path.join(runDir, 'research/plan.json')
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')) as Record<string, unknown>
+  plan.status = 'approved'
+  plan.approved_by = 'DEC-999'
+  fs.writeFileSync(planFile, JSON.stringify(plan))
+  const refused = await runCliInProcess([
+    'research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z',
+    '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y',
+  ])
+  assert.equal(refused.status, 2)
+  assert.match(refused.stderr, /not approved in the decision ledger/)
+})
+
 test('record rejects a missing hash and an unapproved URL', async () => {
   const runDir = plannedAtBasis()
   const noHash = await runCliInProcess(['research', 'record', runDir, '--url', URL_A, '--sha256', 'nope', '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y'])

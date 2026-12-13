@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: any panel with a `strong_oppose` verdict must surface an H1 option (more evidence, rerun, or conditional progression) even when every seat agrees; panels without a blocking verdict are unchanged.
-- 影响面: `packages/bizsim-pack/src/lib/gates/panel.ts`, `tests/lib/gates/gates.spec.ts`
+- 影响面: `packages/bizsim-pack/src/lib/gates/panel.ts`, `tests/lib/gates/gates.spec.ts`; window also names the neighbouring changes' files: `packages/bizsim-pack/src/lib/brief-core.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `tests/cli/commands.spec.ts`, `tests/lib/run/adoption-guard.e2e.ts`, `packages/bizsim-pack/src/hitl/egress.ts`, `tests/hitl/egress.spec.ts`, `tests/lib/host/host-typed-tools.spec.ts`, `tests/lib/method/research.e2e.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: rule drift (a short-circuit that skips a gate obligation)

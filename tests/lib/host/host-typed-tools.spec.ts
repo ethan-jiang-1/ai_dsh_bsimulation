@@ -1004,7 +1004,7 @@ test('mode=view viewer session remains read-only and never hijacks session_id af
   const boot = async (host: typeof bizsimHost) => {
     const ctx = new Context()
     await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(JsonlSessionPersistence, { root: path.join(home, 'sessions', 'bucket-1') })
+    await ctx.plugin(JsonlSessionPersistence, { root: path.join(home, 'sessions') })
     ctx.provide('agentPresets', { composedPreset: () => 'lead', presetForSession: () => 'lead' })
     const fiber = ctx.plugin(host, { hostLog: { logDir } })
     await fiber.await()
@@ -1100,20 +1100,29 @@ test('a refused reset never demotes a read-only viewer and an unreadable mark fa
     assert.equal(isHostViewSession(ctx, 'session-view-dormant'), true, 'a refused reset must not demote the viewer')
     clearHostViewSession(ctx, 'session-view-dormant')
 
-    // A mark file that cannot be read still means "read-only".
-    const mark = path.join(home, 'logs', 'view-sessions', `${viewerSid}.json`)
+    // A mark directory that cannot be read still means "read-only" for an id
+    // this process does not remember (a second host's viewer).
+    const markDir = path.join(home, 'logs', 'view-sessions')
+    const mark = path.join(markDir, `${viewerSid}.json`)
     assert.ok(fs.existsSync(mark), 'the mark is durable')
-    fs.chmodSync(mark, 0o000)
-    assert.equal(isHostViewSession(ctx, viewerSid), true, 'an unreadable mark fails closed')
-    fs.chmodSync(mark, 0o600)
+    const foreignSid = 'session-view-foreign'
+    const foreignFile = path.join(markDir, `${foreignSid}.json`)
+    fs.writeFileSync(foreignFile, '{}\n')
+    fs.chmodSync(markDir, 0o000)
+    try {
+      assert.equal(isHostViewSession(ctx, foreignSid), true, 'an unreadable mark fails closed')
+    } finally {
+      fs.chmodSync(markDir, 0o700)
+    }
 
-    // A state directory that cannot be written degrades to memory, not a throw.
-    fs.chmodSync(path.dirname(path.dirname(mark)), 0o500)
+    // A mark directory that cannot be written degrades to memory, not a throw.
+    fs.chmodSync(markDir, 0o500)
     try {
       assert.doesNotThrow(() => { markHostViewSession(ctx, 'session-view-other') })
       assert.equal(isHostViewSession(ctx, 'session-view-other'), true, 'the in-memory fallback still holds the mark')
+      assert.equal(fs.existsSync(path.join(markDir, 'session-view-other.json')), false, 'the write really failed')
     } finally {
-      fs.chmodSync(path.dirname(path.dirname(mark)), 0o700)
+      fs.chmodSync(markDir, 0o700)
       clearHostViewSession(ctx, 'session-view-other')
     }
 
