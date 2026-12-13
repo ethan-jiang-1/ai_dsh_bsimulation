@@ -4,7 +4,7 @@ import { isRecord } from '../lib/value.ts'
 import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
 import { createBizSimHostService, type BizSimHostService } from './bizsim-service.ts'
 import { hostService, type HostLoggerContext } from './trace-log.ts'
-import { sessionDirectoryOf, type HostWorkspaceContext } from './workspace.ts'
+import { activeLeadCaseDirOf, type HostWorkspaceContext } from './workspace.ts'
 
 /** Closed set of host-registered BizSim Lead typed tool names. */
 export const BIZSIM_TYPED_TOOL_NAMES = ['bizsim_calc', 'bizsim_state', 'bizsim_check'] as const
@@ -180,13 +180,14 @@ export function resolveCallerPreset(
 }
 
 function isLeadActiveCase(ctx: BizSimToolsHostContext, agent: unknown): boolean {
-  return resolveCallerPreset(ctx, agent) === 'lead' && sessionDirectoryOf(ctx, agent) !== null
+  return resolveCallerPreset(ctx, agent) === 'lead' && activeLeadCaseDirOf(ctx, agent) !== null
 }
 
 function isBizSimHostService(value: unknown): value is BizSimHostService {
   if (!isRecord(value)) return false
   const svc = value as Partial<BizSimHostService>
   return typeof svc.resolveCaseMethod === 'function'
+    && typeof svc.listMethods === 'function'
     && typeof svc.getMethod === 'function'
     && typeof svc.computeMetric === 'function'
     && typeof svc.runCaseCalc === 'function'
@@ -203,11 +204,26 @@ function resolveService(
 }
 
 function requireActiveRunDir(ctx: BizSimToolsHostContext, exec: HostToolExecLike): string {
-  const runDir = sessionDirectoryOf(ctx, exec.agent)
+  const runDir = activeLeadCaseDirOf(ctx, exec.agent)
   if (!runDir) {
-    throw new Error('bizsim typed tool requires an active BizSim case session')
+    throw new Error('bizsim typed tool requires an active case Lead session')
   }
   return runDir
+}
+
+function resolveExplainRef(
+  service: BizSimHostService,
+  primaryMethod: string,
+  ref: string,
+): string | null {
+  const primary = service.explainMethod(primaryMethod, ref)
+  if (primary !== null) return primary
+  for (const method of service.listMethods()) {
+    if (method.id === primaryMethod) continue
+    const found = service.explainMethod(method.id, ref)
+    if (found !== null) return found
+  }
+  return null
 }
 
 const CALC_TOOL_PARAMETERS: Record<string, unknown> = {
@@ -418,7 +434,7 @@ function buildCalcTool(
           args.values,
           inputUnits ? { inputUnits } : undefined,
         )
-        const explanation = explainRef ? service.explainMethod(decl.method, explainRef) : null
+        const explanation = explainRef ? resolveExplainRef(service, decl.method, explainRef) : null
         return {
           mode: 'formula',
           method: decl.method,
@@ -438,7 +454,7 @@ function buildCalcTool(
         }
       }
 
-      if (explainRef !== null && args.write === undefined) {
+      if (explainRef !== null && !write) {
         return {
           mode: 'explain',
           method: decl.method,
@@ -446,14 +462,14 @@ function buildCalcTool(
           write: false,
           model_path: null,
           not_applicable_reason: null,
-          explanation: service.explainMethod(decl.method, explainRef),
+          explanation: resolveExplainRef(service, decl.method, explainRef),
           formula_result: null,
           outputs: [],
         }
       }
 
       const calc = service.runCaseCalc(runDir, { write })
-      const explanation = explainRef ? service.explainMethod(calc.method, explainRef) : null
+      const explanation = explainRef ? resolveExplainRef(service, calc.method, explainRef) : null
       return {
         mode: 'case',
         method: calc.method,

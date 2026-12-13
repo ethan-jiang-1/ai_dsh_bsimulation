@@ -1,6 +1,7 @@
 import path from 'node:path'
+import { lstatOrNull } from '../lib/case-ops.ts'
 import { canonicalPath } from '../lib/paths.ts'
-import { caseFiles, isRenderableRun } from '../lib/read.ts'
+import { caseFiles, isRenderableRun, readJsonObject } from '../lib/read.ts'
 import { describeSessionLookup } from '../lib/session-log.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
@@ -550,6 +551,40 @@ async function retireViewersBestEffort(
   }
 }
 
+async function enterDormantSession(
+  ctx: HostWorkspaceContext | null | undefined,
+  sessionId: string,
+  run: string,
+  mode: string,
+  candidates: readonly unknown[],
+  activeSessions: readonly unknown[],
+): Promise<EnterSessionResult> {
+  const observed = await observeSessionSafely(ctx, sessionId)
+  if (!observed) return { error: `session ${sessionId} has no live agent` }
+  try {
+    const obsRec = isRecord(observed) ? observed : null
+    const obsSession = obsRec && isRecord(obsRec.session) ? obsRec.session : null
+    const header = obsRec && isRecord(obsRec.header)
+      ? obsRec.header
+      : (obsSession && isRecord(obsSession.header) ? obsSession.header : null)
+    const workspace = header?.cwd ?? null
+    const check = validateEnterTarget(workspace, run, mode, sessionId)
+    if (check.error !== undefined) return { error: check.error }
+    const persistedBound = findPersistedBinding(observed, workspace)
+    const persistedCanon = canonicalOrNull(persistedBound)
+    const targetCanon = canonicalOrNull(run)
+    const alreadyBound = persistedCanon === targetCanon
+      || (persistedCanon === null && mode === 'bind' && check.owner === sessionId)
+    if (!alreadyBound) return { error: `session ${sessionId} has no live agent` }
+    if (mode === 'view') markHostViewSession(ctx, sessionId)
+    else clearHostViewSession(ctx, sessionId)
+    const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
+    return { run: persistedBound ?? run, retired }
+  } finally {
+    disposeObserved(observed)
+  }
+}
+
 /**
  * Reset, bind, or view-bind one live session's working directory cleanly, or retire
  * run-bound viewer candidates in a workspace. Returns `{ run, retired }` or
@@ -569,28 +604,7 @@ export async function enterSession(
   const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
   const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
   if (!isRecord(agent)) {
-    const observed = await observeSessionSafely(ctx, sessionId)
-    if (!observed) return { error: `session ${sessionId} has no live agent` }
-    try {
-      const obsRec = isRecord(observed) ? observed : null
-      const obsSession = obsRec && isRecord(obsRec.session) ? obsRec.session : null
-      const header = obsRec && isRecord(obsRec.header)
-        ? obsRec.header
-        : (obsSession && isRecord(obsSession.header) ? obsSession.header : null)
-      const workspace = header?.cwd ?? null
-      const check = validateEnterTarget(workspace, run, mode, sessionId)
-      if (check.error !== undefined) return { error: check.error }
-      const persistedBound = findPersistedBinding(observed, workspace)
-      const persistedCanon = canonicalOrNull(persistedBound)
-      const targetCanon = canonicalOrNull(run)
-      const alreadyBound = persistedCanon === targetCanon
-        || (persistedCanon === null && mode === 'bind' && check.owner === sessionId)
-      if (!alreadyBound) return { error: `session ${sessionId} has no live agent` }
-      const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
-      return { run: persistedBound ?? run, retired }
-    } finally {
-      disposeObserved(observed)
-    }
+    return enterDormantSession(ctx, sessionId, run, mode, candidates, activeSessions)
   }
   const sessionRec = isRecord(agent.session) ? agent.session : null
   const headerRec = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
@@ -607,7 +621,8 @@ export async function enterSession(
   try {
     bound = await service.set(agent, run)
   } catch (error) {
-    if (mode === 'view' && !wasView) clearHostViewSession(ctx, sessionId)
+    if (wasView) markHostViewSession(ctx, sessionId)
+    else clearHostViewSession(ctx, sessionId)
     return { error: `could not bind ${run}: ${errorMessageOf(error)}` }
   }
   const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
@@ -665,4 +680,36 @@ export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined,
     if (typeof resolved.run === 'string') return resolved.run
   } catch { /* no run: the host consumer must not treat the project as a run */ }
   return null
+}
+
+/**
+ * Resolve an explicitly bound, writable, non-viewer, non-foreign BizSim run
+ * directory for Lead typed tools (`R-020`).
+ * Unlike `sessionDirectoryOf`, never falls back to a workspace's single
+ * unowned case, rejects read-only `mode: 'view'` viewers, rejects legacy
+ * `cwd === run` session headers, and refuses cases owned by another session.
+ */
+export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined, agent: unknown): string | null {
+  const agentRec = isRecord(agent) ? agent : null
+  const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
+  if (!session) return null
+  const header = isRecord(session.header) ? session.header : null
+  const sessionId = typeof header?.id === 'string' && header.id !== ''
+    ? header.id
+    : (typeof session.id === 'string' && session.id !== '' ? session.id : null)
+  if (sessionId === null || isHostViewSession(ctx, sessionId)) return null
+  if (typeof header?.cwd !== 'string' || header.cwd.trim() === '' || isRunDir(header.cwd)) return null
+  const rawService = hostService(ctx, 'workingDirectory')
+  const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+  const resolved = resolveRunForSession(session, { workingDirectory: service, allowSingle: false })
+  if (typeof resolved.run !== 'string' || resolved.run === '') return null
+  const resolvedRun = path.resolve(resolved.run)
+  if (lstatOrNull(resolvedRun)?.isSymbolicLink() || !runInsideWorkspace(resolvedRun, header.cwd)) return null
+  const stateRes = readJsonObject(resolved.run, 'state.json')
+  if (!stateRes.ok) return null
+  const owner = typeof stateRes.value.session_id === 'string' && stateRes.value.session_id !== ''
+    ? stateRes.value.session_id
+    : null
+  if (owner !== null && owner !== sessionId) return null
+  return resolved.run
 }

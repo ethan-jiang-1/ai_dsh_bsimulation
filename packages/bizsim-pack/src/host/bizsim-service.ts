@@ -6,6 +6,7 @@
 import { computeMetric, type ComputeMetricOptions, type ComputeMetricResult } from '../lib/calc.ts'
 import { runGate, type RunGateResult } from '../lib/check.ts'
 import { getNodeSimulationMethod } from '../lib/methods/registry.ts'
+import { runCaseCalculation } from '../lib/methods/run-calc.ts'
 import type { MethodCalcResult } from '../lib/methods/types.ts'
 import { readState, simulationMethodOf, type SimulationState } from '../lib/state.ts'
 import { getSharedSimulationMethod, listSharedSimulationMethods } from '../shared/methods/registry.ts'
@@ -50,10 +51,8 @@ export function createBizSimHostService(): BizSimHostService {
     resolveCaseMethod: (runDir: string) => simulationMethodOf(readState(runDir)),
     computeMetric: (formulaRef: string, values: Readonly<Record<string, unknown>>, options?: ComputeMetricOptions) =>
       computeMetric(formulaRef, values, options),
-    runCaseCalc: (runDir: string, options?: { readonly write?: boolean | undefined }) => {
-      const { method } = simulationMethodOf(readState(runDir))
-      return getNodeSimulationMethod(method).runCalc(runDir, { write: options?.write ?? false })
-    },
+    runCaseCalc: (runDir: string, options?: { readonly write?: boolean | undefined }) =>
+      runCaseCalculation(runDir, options),
     checkCase: (runDir: string, gate: string) => runGate(runDir, gate),
     explainMethod: (methodId: string, ref: string) => getNodeSimulationMethod(methodId).explain(ref),
   }

@@ -1,7 +1,5 @@
 import { requireDir, validateFlags, type CliCommand } from '../args.ts'
-import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
-import { getNodeSimulationMethod } from '../../../src/lib/methods/registry.ts'
-import { readState, simulationMethodOf } from '../../../src/lib/state.ts'
+import { runCaseCalculation } from '../../../src/lib/methods/run-calc.ts'
 
 /** CLI command for `bsim calc <runDir>`. */
 export const calc = {
@@ -11,9 +9,7 @@ export const calc = {
   run({ positional, flags }) {
     validateFlags(flags, calc.flags)
     const runDir = requireDir(positional[1])
-    assertAgentPack(runDir)
-    const { method } = simulationMethodOf(readState(runDir))
-    const result = getNodeSimulationMethod(method).runCalc(runDir, { write: true })
+    const result = runCaseCalculation(runDir, { write: true })
     if (result.outputs.length === 0 && result.notApplicableReason) {
       process.stdout.write(`derived: not applicable (${result.notApplicableReason})\n`)
       return 0
