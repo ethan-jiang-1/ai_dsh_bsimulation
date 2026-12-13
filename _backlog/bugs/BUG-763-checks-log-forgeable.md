@@ -63,7 +63,7 @@ gate-space：cockpit 证据文件的写权限面；BUG-744/745 只处理读取�
 
 ```diff
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
-index b6c357a2..ec61b082 100644
+index 953c5989..ec61b082 100644
 --- b/packages/bizsim-pack/src/hitl/egress.ts
 +++ a/packages/bizsim-pack/src/hitl/egress.ts
 @@ -3,3 +3,3 @@ import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathsOf } from '../host/trac
@@ -188,11 +188,8 @@ index b6c357a2..ec61b082 100644
 -  return args.some(arg => /^-(?:delete|exec|execdir|ok|okdir|fprint|fprint0|fprintf|fls)$/.test(arg)) ? 'unknown' : 'read'
 +  return args.some(arg => /^-(?:delete|exec|execdir|ok|okdir|fprint|fls)$/.test(arg)) ? 'unknown' : 'read'
  }
-@@ -559,21 +510,2 @@ function findVerdict(args: readonly string[]): MutationVerdict {
+@@ -559,40 +510,2 @@ function findVerdict(args: readonly string[]): MutationVerdict {
  /** True when one statement may write a protected path. */
--/** A token a literal matcher cannot turn into one path: a glob, variable, or brace list. */
--const UNRESOLVABLE_TOKEN = /[*?[\]{}]|\$\{?[A-Za-z_(]/
--
 -/**
 - * True when a statement a matcher cannot resolve may still write somewhere.
 - *
@@ -201,20 +198,42 @@ index b6c357a2..ec61b082 100644
 - * the shell expands it. Only writes fail closed here, so ordinary reads with a
 - * wildcard (`grep -n foo *.md`, `find . -name '*.md'`) stay allowed (BUG-752).
 - */
+-/** The literal text of an unresolvable token, with its expansion syntax removed. */
+-function expansionProbe(word: string): string {
+-  return word.toLowerCase()
+-    .replace(/[*?[\]{}]/g, '')
+-    .replace(/\$\{?[A-Za-z_][A-Za-z0-9_]*(?::[-=?][^}]*)?\}?/g, '')
+-}
+-
+-/**
+- * True when a token the matcher cannot resolve could still name a protected file.
+- *
+- * A glob that keeps enough of the name (`hum` + `ANSWERS.jso`) still proves it
+- * targets `ANSWERS.json`; `work/tmp-*`, `scripts/` plus `*.sh`, and `work/` keep nothing
+- * protected, so ordinary local work is not refused. A target with no literal left
+- * at all (`$D/$F`) is opaque and fails closed (BUG-752).
+- */
+-function namesProtectedFragment(word: string): boolean {
+-  const probe = expansionProbe(word)
+-  if (probe.trim() === '' || probe.trim() === '/') return true
+-  const last = probe.split('/').filter(segment => segment !== '').pop() ?? ''
+-  if (last === '') return true
+-  return PROTECTED_BASENAMES.some(name => name.startsWith(last) || last.startsWith(name.replace(/\.[^.]+$/, '')))
+-}
+-
 -function writesUnresolvableTarget(statement: readonly string[]): boolean {
--  const unresolved = (word: string): boolean => word !== '' && UNRESOLVABLE_TOKEN.test(word)
--  if (redirectTargets(statement).some(unresolved)) return true
+-  if (redirectTargets(statement).some(target => namesProtectedFragment(target))) return true
 -  const { head, args } = statementHead(statement)
 -  if (!DESTRUCTIVE_HEADS.has(head) && head !== 'tee' && head !== 'dd') return false
--  return plainOperands(args).some(unresolved)
+-  return plainOperands(args).some(operand => namesProtectedFragment(operand))
 -}
 -
  function statementTouchesProtected(statement: readonly string[]): boolean {
-@@ -585,3 +517,2 @@ function statementTouchesProtected(statement: readonly string[]): boolean {
+@@ -604,3 +517,2 @@ function statementTouchesProtected(statement: readonly string[]): boolean {
    })
 -  if (writesUnresolvableTarget(statement) && classifyStatement(withoutSources) !== 'read') return true
    const mentions = mentionsProtectedPath(statement.join(' '))
-@@ -624,38 +555,6 @@ function shellCommandTouchesProtected(command: string, depth = 0): boolean {
+@@ -643,38 +555,6 @@ function shellCommandTouchesProtected(command: string, depth = 0): boolean {
  
 -/** `DSH_HOME=<dir> bsim ...`: the product's own home, re-pointed by the caller. */
 -const HOME_ASSIGNMENT = /\b(?:dsh_home|bsim_home|bizsim_home)\s*=/
