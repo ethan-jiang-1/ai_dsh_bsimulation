@@ -76,3 +76,14 @@ So the defect class is outside `prove-red`'s reach: it is a **rendered-layout** 
 | rules removed, client rebuilt | exit 1 | false | false |
 
 **Decision needed (human or reviewer):** either (a) 766 closes on the page-evidence pair and `prove-red` is recorded as structurally inapplicable for this class (a precedent worth putting in `docs/engineering/testing.md`), or (b) 766 stays `已落修` and unclosed, like it did across C3. What must not happen is a fabricated `prove-red` coordinate.
+
+## Round 54: findings 4-6 fixed
+
+- `zeroMasterOverflow` now requires `masterClient > 100` before comparing, so the empty/error Cases state (a zero-width master, where `0 <= 2`) can no longer pass.
+- `actionsInsideViewport` now requires at least one `.bsim-case button`, `openRight > 0`, and compares `openRight` to `master.getBoundingClientRect().right` instead of the content-box width — the coordinate spaces now match, so the check survives a real shell/offset.
+- New `rendersTheToken` check requires the rendered title to be at least 400 characters, so a surface that failed to seed the fixture cannot pass on layout alone.
+- `singleViewportOutput` takes an optional `viewport`; this surface records `1280x900` instead of the hardcoded `390x820`.
+
+Measured after the hardening: with the three rules → exit 0, all seven checks true; without them (client rebuilt) → exit 1 with `zeroMasterOverflow: false` and `actionsInsideViewport: false`.
+
+Still open from reviewer5: the in-page 60×25ms poll publishing the error attribute on timeout (finding 7), the discarded locale dictionary (finding 9), and the artifacts still claiming the `renderCasesSurface` extraction (finding 8).

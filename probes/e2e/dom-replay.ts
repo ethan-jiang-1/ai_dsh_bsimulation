@@ -147,13 +147,13 @@ function singleViewportOutput(
   checks: Record<string, boolean>,
   metrics: unknown,
   view: RenderViewResult,
-  extras: { media?: string; problems?: readonly string[] } = {},
+  extras: { media?: string; problems?: readonly string[]; viewport?: string } = {},
 ): ReplayOutput {
   return {
     png: pngFile,
     report: {
       ok: Object.values(checks).every(Boolean),
-      viewport: '390x820',
+      viewport: extras.viewport ?? '390x820',
       ...(extras.media ? { media: extras.media } : {}),
       checks,
       metrics,
@@ -2059,14 +2059,19 @@ html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
       return;
     }
     var openRight = 0;
-    Array.prototype.forEach.call(master.querySelectorAll('.bsim-case button'), function (btn) {
+    var buttons = master.querySelectorAll('.bsim-case button');
+    Array.prototype.forEach.call(buttons, function (btn) {
       var r = btn.getBoundingClientRect();
       if (r.width > 1 && r.height > 1) openRight = Math.max(openRight, r.right);
     });
+    var masterRight = master.getBoundingClientRect().right;
     document.body.setAttribute('data-cases-long-token', JSON.stringify({
       masterClient: master.clientWidth,
       masterScroll: master.scrollWidth,
+      masterRight: masterRight,
       openRight: openRight,
+      buttonCount: buttons.length,
+      titleLength: (master.querySelector('.bsim-case-question-title') || {}).textContent ? master.querySelector('.bsim-case-question-title').textContent.length : 0,
       innerWidth: window.innerWidth,
       pageErrors: pageErrors,
     }));
@@ -2092,6 +2097,9 @@ html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
     masterClient?: number
     masterScroll?: number
     openRight?: number
+    masterRight?: number
+    buttonCount?: number
+    titleLength?: number
     pageErrors?: string[]
     error?: string
   }
@@ -2099,15 +2107,23 @@ html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
   const masterClient = typeof m?.masterClient === 'number' ? m.masterClient : null
   const masterScroll = typeof m?.masterScroll === 'number' ? m.masterScroll : null
   const openRight = typeof m?.openRight === 'number' ? m.openRight : null
+  const masterRight = typeof m?.masterRight === 'number' ? m.masterRight : null
+  const buttonCount = typeof m?.buttonCount === 'number' ? m.buttonCount : null
+  const titleLength = typeof m?.titleLength === 'number' ? m.titleLength : null
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(pngFile),
     hasMetrics: Boolean(m && !m.error),
-    zeroMasterOverflow: masterClient !== null && masterScroll !== null && masterScroll <= masterClient + 2,
-    actionsInsideViewport: masterClient !== null && openRight !== null && openRight <= masterClient + 2,
+    // A zero-width or empty master satisfies `scrollWidth <= clientWidth`, and an
+    // empty list leaves `openRight` at 0 — the empty/error Cases state renders
+    // exactly that, so both checks must require a measured surface (reviewer5).
+    zeroMasterOverflow: (masterClient ?? 0) > 100 && (masterScroll ?? Number.POSITIVE_INFINITY) <= (masterClient ?? 0) + 2,
+    actionsInsideViewport: (buttonCount ?? 0) >= 1 && (openRight ?? 0) > 0
+      && (masterRight ?? Number.NEGATIVE_INFINITY) > 0 && (openRight ?? 0) <= (masterRight ?? 0) + 2,
+    rendersTheToken: (titleLength ?? 0) >= 400,
     noPageErrors: Boolean(m && Array.isArray(m.pageErrors) && m.pageErrors.length === 0) && view.exceptions.length === 0,
   }
-  return singleViewportOutput(pngFile, checks, m, view)
+  return singleViewportOutput(pngFile, checks, m, view, { viewport: '1280x900' })
 }
 
 async function docActionsCompact390Replay({ css, renderView }: ReplayOptions): Promise<ReplayOutput> {

@@ -31,9 +31,10 @@ change owes its proof.
 
 ## What Changes
 
-- Extract `casesMobileErrorReplay`'s boot/measure scaffolding into
-  `renderCasesSurface({ width, height, attribute, measure })` and register a
-  `casesDesktopLongToken` view at 1280×900.
+- A standalone `casesLongTokenReplay` view at 1280×900 that renders the real Cases
+  list and reports the master's widths, right edge, row-button count, and title
+  length; the three earlier ideas of reusing the matrix or the 390 view are
+  recorded as unable to observe the defect.
 - Wire it in the three places the other views use (`VALID_VIEWS`, the `want()` map,
   the destructured return).
 - 明确不做：no CSS change (already landed), no new gate.

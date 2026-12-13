@@ -20,10 +20,10 @@ drives the real client bundle through CDP and returns `checks` per surface.
 
 ## Decisions
 
-- **Extract, do not duplicate**: `casesMobileErrorReplay` already boots the real
-  Cases component, seeds fixture payloads, and reads a `data-*` attribute back. Its
-  body becomes `renderCasesSurface({ width, height, attribute, measure })`; the
-  390 view and the new 1280 view are two calls.
+- **Standalone, not extracted**: `casesLongTokenReplay` is its own view. The
+  extraction the first draft described did not happen; the mobile view's body is
+  coupled to its detail/error path and parameterising it was more risk than a
+  second boot of the same primitives.
 - **Measure the list, not a card**: the defect widens `.bsim-cases-master` (the
   grid), so the observation is that element's `clientWidth/scrollWidth` plus each
   `.bsim-case` action button's `right`.
