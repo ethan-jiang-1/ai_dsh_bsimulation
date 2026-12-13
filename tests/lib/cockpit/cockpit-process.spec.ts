@@ -812,3 +812,22 @@ test('a fresh intake case reports intakePending until frame_run confirm', () => 
   const confirmed = buildProcessDetail(runDir, readState(runDir)).phases.find(phase => phase.id === 'intake')?.summary
   assert.equal(confirmed?.key, 'intakeConfirmed')
 })
+
+// BUG-776 regression
+test('a FINAL directory is a degraded deliverable, not a pending one', () => {
+  // `finalProjection` looked only at `isFile`, so a same-named directory read as
+  // "absent": the rail said 待关闭与交付 with no degraded state while `--gate
+  // final` rejected the case (BUG-776).
+  const runDir = freshRun({ type: 'quick_review' })
+  mutateState(runDir, (state) => { state.phase = 'closed'; state.status = 'accepted_working_view' })
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md')
+  fs.rmSync(finalPath, { recursive: true, force: true })
+  fs.mkdirSync(finalPath)
+
+  const projection = buildProjection(runDir)
+  assert.equal(projection.final.exists, true, 'a directory is present, not absent')
+  assert.ok(
+    projection.readErrors.some(error => /FINAL\.md: not a regular file/.test(error)),
+    `the projection must name the degraded deliverable: ${projection.readErrors.join('; ')}`,
+  )
+})

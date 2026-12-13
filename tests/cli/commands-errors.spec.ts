@@ -287,3 +287,20 @@ test('every bsim command printed in the run playbook executes', async () => {
   assert.equal(unknown.status, 2)
   assert.match(unknown.stderr, /unknown gate/)
 })
+
+// BUG-778 regression
+test('status names the artifact and the class instead of raw parser text', () => {
+  // `readState` called `JSON.parse` directly, so a truncated state surfaced as
+  // `bsim: Unexpected end of JSON input` with no artifact named (BUG-778).
+  const runDir = freshRun()
+  fs.writeFileSync(path.join(runDir, 'state.json'), '{"run_id":"case-demo","phase":', 'utf8')
+  assert.throws(
+    () => status.run({ positional: ['status', runDir], flags: {} }),
+    (error: Error) => {
+      assert.match(error.message, /state\.json/)
+      assert.match(error.message, /not valid JSON/)
+      assert.doesNotMatch(error.message, /Unexpected end of JSON input/)
+      return true
+    },
+  )
+})

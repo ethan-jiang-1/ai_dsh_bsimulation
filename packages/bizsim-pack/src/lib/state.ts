@@ -254,7 +254,14 @@ export function readState(runDir: string): RunState {
     }
     throw error
   }
-  const state: unknown = JSON.parse(raw)
+  let state: unknown
+  try {
+    state = JSON.parse(raw)
+  } catch {
+    // Name the artifact and the class: a raw `Unexpected end of JSON input`
+    // says nothing about which file or what to do (BUG-778).
+    throw new Error('state.json is not valid JSON')
+  }
   if (!validateState(state)) throw new Error('state.json must be valid')
   return state
 }

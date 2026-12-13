@@ -479,7 +479,14 @@ function processEvidence(runDir: string, state: RunState, panel: PanelStatsSumma
 /** The one FINAL answer for the page: contained, regular, never served through a link. */
 function finalProjection(runDir: string, errors: string[]): { readonly path: string; readonly exists: boolean } {
   try {
-    return { path: 'deliverables/FINAL.md', exists: finalFile(runDir).isFile }
+    const final = finalFile(runDir)
+    // A same-named directory is not "absent": reporting it absent made the rail
+    // say pending while the gate rejected the case (BUG-776).
+    if (!final.isFile && final.exists) {
+      errors.push('deliverables/FINAL.md: not a regular file')
+      return { path: 'deliverables/FINAL.md', exists: true }
+    }
+    return { path: 'deliverables/FINAL.md', exists: final.isFile }
   } catch (error) {
     noteArtifact(errors, error, `deliverables/FINAL.md: ${errorMessageOf(error)}`)
     return { path: 'deliverables/FINAL.md', exists: false }
