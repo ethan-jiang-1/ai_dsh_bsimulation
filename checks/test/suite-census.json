@@ -255,7 +255,7 @@
     },
     "tests/checks/quality/mutants.test.ts": {
       "lane": "checks",
-      "tests": 8
+      "tests": 11
     },
     "tests/checks/release/artifact-clean.test.ts": {
       "lane": "checks",
@@ -347,7 +347,7 @@
     },
     "tests/checks/test/child-coverage.test.ts": {
       "lane": "checks",
-      "tests": 6
+      "tests": 7
     },
     "tests/checks/test/coverage-scope.test.ts": {
       "lane": "checks",

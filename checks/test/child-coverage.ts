@@ -372,3 +372,10 @@ export function resetChildCoverageDir(dir: string): void {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
 }
+
+/** True when a Vitest node-project suite should forward `NODE_V8_COVERAGE` to spawned children. */
+export function shouldCollectChildCoverage(testPath: string | undefined): boolean {
+  if (!testPath) return true
+  const normalized = testPath.replaceAll('\\', '/')
+  return /\.(?:e2e|entry)\.(?:ts|tsx|mjs)$/.test(normalized)
+}

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import {
   assertPersistedSessionVersion,
   captureExpectedWorkspaceSnapshot,
@@ -150,13 +150,48 @@ export function messageText(event: SessionEvent | undefined): string {
     .filter(block => block.type === 'text').map(block => block.text ?? '').join('\n')
 }
 
-function run(command: string, args: string[], options: Record<string, unknown> = {}) {
-  const result = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8', timeout: 120000, ...options })
-  if (result.error) throw result.error
-  if (result.status !== 0) {
-    throw new Error(`${command} ${args.join(' ')} failed (${result.status})\n${result.stdout ?? ''}\n${result.stderr ?? ''}`)
-  }
-  return result
+function run(
+  command: string,
+  args: readonly string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv; timeout?: number } = {},
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, [...args], {
+      cwd: options.cwd ?? ROOT,
+      env: options.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    const timeoutMs = options.timeout ?? 120000
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      child.kill('SIGTERM')
+      reject(new Error(`${command} ${args.join(' ')} timed out after ${timeoutMs}ms\n${stdout}\n${stderr}`))
+    }, timeoutMs)
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk: string) => { stdout += chunk })
+    child.stderr.on('data', (chunk: string) => { stderr += chunk })
+    child.on('error', (error) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      reject(error)
+    })
+    child.on('close', (status) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (status !== 0) {
+        reject(new Error(`${command} ${args.join(' ')} failed (${String(status)})\n${stdout}\n${stderr}`))
+        return
+      }
+      resolve({ status, stdout, stderr })
+    })
+  })
 }
 
 /** The vendored source CLI is the host that bundles `@deepseek-ai/dsh-llm-replay`. */
@@ -242,8 +277,8 @@ export async function bootAndReplay(
   }
   // Bootstrap the profile from the web template before the pack layer is added;
   // the dump proves the base profile composes and gives the source CLI a warm boot.
-  dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env)
-  dsh(['plugin', '--profile', 'bizsim', 'add', `link:${PACK}`], env)
+  await dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env)
+  await dsh(['plugin', '--profile', 'bizsim', 'add', `link:${PACK}`], env)
   const rows: string[] = []
   if (mockLlm) {
     const retry = mockLlm.retryPolicy ?? {

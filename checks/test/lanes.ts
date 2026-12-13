@@ -81,19 +81,24 @@ export function isVitestSuite(root: string, rel: string): boolean {
   if (file.endsWith('.tsx')) return true
   const full = path.join(root, file)
   if (!fs.existsSync(full)) return false
-  return VITEST_IMPORT.test(stripComments(fs.readFileSync(full, 'utf8')))
+  const raw = fs.readFileSync(full, 'utf8')
+  if (!raw.includes('vitest')) return false
+  return VITEST_IMPORT.test(stripComments(raw))
 }
 
 /** Classify a Vitest suite into its owning Vitest project (`whole-client`, `client`, or `node`). */
 export function vitestProjectOf(root: string, rel: string): VitestProject | null {
   const file = rel.split(path.sep).join('/').replace(/^\.\//, '')
   if (WHOLE_CLIENT_SUITE_RE.test(file)) return 'whole-client'
-  if (!isVitestSuite(root, file)) return null
-  if (file.startsWith('tests/checks/') || /\.(?:e2e|entry)\.(?:mjs|ts|tsx)$/.test(file)) return 'node'
-  if (file.endsWith('.tsx')) return 'client'
+  const isChecksOrE2e = file.startsWith('tests/checks/') || /\.(?:e2e|entry)\.(?:mjs|ts|tsx)$/.test(file)
+  if (file.endsWith('.tsx')) return isChecksOrE2e ? 'node' : 'client'
   const full = path.join(root, file)
-  if (!fs.existsSync(full)) return 'node'
-  const body = stripComments(fs.readFileSync(full, 'utf8'))
+  if (!fs.existsSync(full)) return null
+  const raw = fs.readFileSync(full, 'utf8')
+  if (!raw.includes('vitest')) return null
+  const body = stripComments(raw)
+  if (!VITEST_IMPORT.test(body)) return null
+  if (isChecksOrE2e) return 'node'
   return CLIENT_PROJECT_IMPORT_RE.test(body) ? 'client' : 'node'
 }
 
@@ -103,10 +108,22 @@ export function discoverVitestSuites(root: string): string[] {
   return files.map(entry => entry.rel).filter(rel => isVitestSuite(root, rel))
 }
 
+/** Partition all discovered Vitest suites across `client` and `node` projects in a single pass. */
+export function discoverVitestSuitesByProjects(root: string): { client: string[]; node: string[] } {
+  const { files } = discover(root)
+  const client: string[] = []
+  const node: string[] = []
+  for (const entry of files) {
+    const project = vitestProjectOf(root, entry.rel)
+    if (project === 'client') client.push(entry.rel)
+    else if (project === 'node') node.push(entry.rel)
+  }
+  return { client, node }
+}
+
 /** Return all repo-relative suite paths in `discover(root)` handled by one Vitest project. */
 export function discoverVitestSuitesByProject(root: string, project: 'client' | 'node'): string[] {
-  const { files } = discover(root)
-  return files.map(entry => entry.rel).filter(rel => vitestProjectOf(root, rel) === project)
+  return discoverVitestSuitesByProjects(root)[project]
 }
 
 export function isSuiteFile(name: string): boolean {

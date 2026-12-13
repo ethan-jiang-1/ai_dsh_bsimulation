@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
-import { discoverVitestSuitesByProject } from './checks/test/lanes.ts'
+import { discoverVitestSuitesByProjects } from './checks/test/lanes.ts'
 import { vendorSourcePlugin } from './checks/test/vendor-source.ts'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
@@ -12,6 +12,7 @@ const ROOT = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url)))
 const DSH = fs.realpathSync(path.join(ROOT, 'vendor/dsh'))
 
 if (!process.env.BSIM_REPO_ROOT) process.env.BSIM_REPO_ROOT = ROOT
+const vitestSuites = discoverVitestSuitesByProjects(ROOT)
 
 const pathsPlugin = () => tsconfigPaths({ projects: [path.join(DSH, 'tsconfig.base.json')] })
 
@@ -75,7 +76,7 @@ export default defineConfig({
           execArgv: vitestExecArgv,
           pool: 'forks',
           testTimeout: 60000,
-          include: discoverVitestSuitesByProject(ROOT, 'client'),
+          include: vitestSuites.client,
         },
       },
       {
@@ -89,7 +90,7 @@ export default defineConfig({
           execArgv: vitestExecArgv,
           pool: 'forks',
           testTimeout: 60000,
-          include: discoverVitestSuitesByProject(ROOT, 'node'),
+          include: vitestSuites.node,
         },
       },
       {

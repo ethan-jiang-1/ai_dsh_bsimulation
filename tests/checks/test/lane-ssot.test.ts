@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { at } from '../../helpers/paths.ts'
-import { LANES, discoverVitestSuitesByProject, vitestProjectOf } from '../../../checks/test/lanes.ts'
+import { LANES, discoverVitestSuitesByProject, discoverVitestSuitesByProjects, vitestProjectOf } from '../../../checks/test/lanes.ts'
 import { LADDER_FIELDS, LADDER_RUNGS } from '../../../checks/gates/openspec.ts'
 
 const POLICY = at('docs/engineering/testing.md')
@@ -119,11 +119,16 @@ test('discoverVitestSuitesByProject partitions discovered vitest suites by proje
   try {
     writeSuite(tmp, 'tests/contracts/client-ui.spec.ts', "import { test } from 'vitest'\nimport { mountClient } from '../helpers/client-harness.ts'\n")
     writeSuite(tmp, 'tests/contracts/node-core.spec.ts', "import { test } from 'vitest'\n")
+    writeSuite(tmp, 'tests/checks/ui.test.tsx', "import { test } from 'vitest'\n")
     writeSuite(tmp, 'tests/contracts/dsh-whole-client.vitest.ts', "import { test } from 'vitest'\n")
     writeSuite(tmp, 'tests/lib/legacy.spec.ts', "import test from 'node:test'\n")
 
     assert.deepEqual(discoverVitestSuitesByProject(tmp, 'client'), ['tests/contracts/client-ui.spec.ts'])
-    assert.deepEqual(discoverVitestSuitesByProject(tmp, 'node'), ['tests/contracts/node-core.spec.ts'])
+    assert.deepEqual(discoverVitestSuitesByProject(tmp, 'node'), ['tests/checks/ui.test.tsx', 'tests/contracts/node-core.spec.ts'])
+    assert.deepEqual(discoverVitestSuitesByProjects(tmp), {
+      client: ['tests/contracts/client-ui.spec.ts'],
+      node: ['tests/checks/ui.test.tsx', 'tests/contracts/node-core.spec.ts'],
+    })
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

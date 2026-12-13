@@ -415,12 +415,14 @@ interface ChildRunResult {
 function runVitest(files: string[], {
   coverage,
   clientOnly = false,
+  projects: givenProjects,
   junitFile,
   testNamePattern = null,
   childV8Dir = null,
 }: {
   coverage: boolean
   clientOnly?: boolean
+  projects?: Array<'client' | 'node'>
   junitFile: string
   testNamePattern?: string | null
   childV8Dir?: string | null
@@ -432,9 +434,9 @@ function runVitest(files: string[], {
     process.stderr.write(`test: missing vitest binary at ${vitestBin}\n`)
     return { status: 2, signal: null, wall: 0 }
   }
-  const projects = clientOnly
+  const projects = givenProjects ?? (clientOnly
     ? ['client']
-    : [...new Set(files.map(rel => vitestProjectOf(ROOT, rel)).filter((p): p is 'client' | 'node' => p === 'client' || p === 'node'))]
+    : [...new Set(files.map(rel => vitestProjectOf(ROOT, rel)).filter((p): p is 'client' | 'node' => p === 'client' || p === 'node'))])
   const args = [
     'run',
     '--config', path.join(ROOT, 'vitest.config.ts'),
@@ -619,15 +621,32 @@ async function main(): Promise<void> {
   const junitPath = path.join(ROOT, junitFile)
   fs.rmSync(junitPath, { force: true })
 
-  const vitestAll = targets.filter(rel => isVitestSuite(ROOT, rel))
-  const legacyTargets = targets.filter(rel => !isVitestSuite(ROOT, rel))
+  const vitestAll: string[] = []
+  const vitestClientTargets: string[] = []
+  const legacyTargets: string[] = []
+  let hasNodeProject = false
+  for (const rel of targets) {
+    const project = vitestProjectOf(ROOT, rel)
+    if (project === null && !isVitestSuite(ROOT, rel)) {
+      legacyTargets.push(rel)
+      continue
+    }
+    vitestAll.push(rel)
+    if (project === 'client') vitestClientTargets.push(rel)
+    else if (project === 'node') hasNodeProject = true
+  }
   if (legacyTargets.length > 0) {
     fail(`these suites still run under the retired node:test runner: ${legacyTargets.join(', ')}`)
     return
   }
-  const vitestClientTargets = vitestAll.filter(rel => vitestProjectOf(ROOT, rel) === 'client')
   const vitestTargets = options.client ? vitestClientTargets : vitestAll
   const activeTargets = vitestTargets
+  const selectedProjects: Array<'client' | 'node'> = options.client
+    ? ['client']
+    : [
+      ...(vitestClientTargets.length > 0 ? (['client'] as const) : []),
+      ...(hasNodeProject ? (['node'] as const) : []),
+    ]
 
   const finalLcovRel = options.client ? 'runtime/reports/test/lcov-client.info' : 'runtime/reports/test/lcov.info'
   const finalLcovPath = path.join(ROOT, finalLcovRel)
@@ -651,6 +670,7 @@ async function main(): Promise<void> {
     const vitestRun = runVitest(vitestTargets, {
       coverage: options.coverage,
       clientOnly: options.client,
+      projects: selectedProjects,
       junitFile,
       testNamePattern: options.testNamePattern,
       childV8Dir,

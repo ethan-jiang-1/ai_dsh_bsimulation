@@ -14,6 +14,7 @@ import {
   isCoverageSubject,
   resetChildCoverageDir,
   scriptPathOf,
+  shouldCollectChildCoverage,
   v8ScriptsOf,
 } from '../../../checks/test/child-coverage.ts'
 
@@ -153,4 +154,12 @@ test('V8 documents and script urls are read defensively', () => {
   assert.deepEqual(v8ScriptsOf({ result: [{ url: 3 }, { url: 'file:///x.ts', functions: [] }] }).map(s => s.url), ['file:///x.ts'])
   assert.equal(scriptPathOf('node:internal/x', '/repo'), null)
   assert.equal(scriptPathOf('file:///repo/a/b.ts', '/repo'), 'a/b.ts')
+})
+
+test('shouldCollectChildCoverage limits child V8 capture to e2e and entry suites', () => {
+  assert.equal(shouldCollectChildCoverage('tests/cli/setup.e2e.ts'), true)
+  assert.equal(shouldCollectChildCoverage('C:\\repo\\tests\\entry\\client.entry.ts'), true)
+  assert.equal(shouldCollectChildCoverage(undefined), true)
+  assert.equal(shouldCollectChildCoverage('tests/checks/gates/static-shapes.test.ts'), false)
+  assert.equal(shouldCollectChildCoverage('tests/lib/run/run.spec.ts'), false)
 })

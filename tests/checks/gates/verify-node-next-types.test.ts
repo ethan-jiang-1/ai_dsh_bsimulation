@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { test } from 'vitest'
+import { describe, test } from 'vitest'
 import { fileURLToPath } from 'node:url'
-import { checkNodeNextTypes } from '../../../checks/gates/verify-node-next-types.ts'
+import { checkNodeNextTypes, checkNodeNextTypesAsync } from '../../../checks/gates/verify-node-next-types.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -74,39 +74,42 @@ test('verify-node-next-types fails RED when .d.ts references non-shipped .mjs/.m
   }
 })
 
-test('verify-node-next-types fails RED when NodeNext consumer typecheck hits broken declaration type', { timeout: 120_000 }, () => {
-  const tmp = makeFixturePack()
-  try {
-    const typesSrc = path.join(tmp, 'packages/bizsim-pack/lib/types/src')
-    fs.writeFileSync(path.join(typesSrc, 'index.d.ts'), 'export declare const broken: NonExistentType;\n', 'utf8')
+describe.concurrent('NodeNext tsc consumer checks', () => {
+  test('verify-node-next-types fails RED when NodeNext consumer typecheck hits broken declaration type', { timeout: 120_000 }, async () => {
+    const tmp = makeFixturePack()
+    try {
+      const typesSrc = path.join(tmp, 'packages/bizsim-pack/lib/types/src')
+      fs.writeFileSync(path.join(typesSrc, 'index.d.ts'), 'export declare const broken: NonExistentType;\n', 'utf8')
 
-    const res = checkNodeNextTypes(tmp)
-    assert.equal(res.ok, false)
-    const joined = res.errors.join('\n')
-    assert.match(joined, /NodeNext consumer typecheck failed/)
-    assert.match(joined, /NonExistentType/)
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true })
-  }
-})
+      const res = await checkNodeNextTypesAsync(tmp)
+      assert.equal(res.ok, false)
+      const joined = res.errors.join('\n')
+      assert.match(joined, /NodeNext consumer typecheck failed/)
+      assert.match(joined, /NonExistentType/)
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
 
-test('verify-node-next-types passes GREEN on valid NodeNext declarations and real repo', { timeout: 120_000 }, () => {
-  const tmp = makeFixturePack()
-  try {
-    const typesSrc = path.join(tmp, 'packages/bizsim-pack/lib/types/src')
-    fs.writeFileSync(path.join(typesSrc, 'helper.d.ts'), 'export declare const helper: string;\n', 'utf8')
-    fs.writeFileSync(
-      path.join(typesSrc, 'index.d.ts'),
-      'export { helper } from \'./helper.js\';\nexport declare const name = "bizsim-host";\n',
-      'utf8',
-    )
+  test('verify-node-next-types passes GREEN on valid NodeNext declarations and real repo', { timeout: 120_000 }, async () => {
+    const tmp = makeFixturePack()
+    try {
+      const typesSrc = path.join(tmp, 'packages/bizsim-pack/lib/types/src')
+      fs.writeFileSync(path.join(typesSrc, 'helper.d.ts'), 'export declare const helper: string;\n', 'utf8')
+      fs.writeFileSync(
+        path.join(typesSrc, 'index.d.ts'),
+        'export { helper } from \'./helper.js\';\nexport declare const name = "bizsim-host";\n',
+        'utf8',
+      )
 
-    const fixtureRes = checkNodeNextTypes(tmp)
-    assert.deepEqual(fixtureRes, { ok: true, errors: [] })
-
-    const repoRes = checkNodeNextTypes(ROOT)
-    assert.deepEqual(repoRes, { ok: true, errors: [] })
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true })
-  }
+      const [fixtureRes, repoRes] = await Promise.all([
+        checkNodeNextTypesAsync(tmp),
+        checkNodeNextTypesAsync(ROOT),
+      ])
+      assert.deepEqual(fixtureRes, { ok: true, errors: [] })
+      assert.deepEqual(repoRes, { ok: true, errors: [] })
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
 })

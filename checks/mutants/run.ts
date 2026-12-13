@@ -10,11 +10,12 @@
  *   tsx checks/mutants/run.ts --record-baseline   # refresh checks/mutants/baseline.json
  */
 import fs from 'node:fs'
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess, type SpawnSyncReturns } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { assignLane, isSuiteFile, isVitestSuite, vitestProjectOf } from '../test/lanes.ts'
-import { formatScalar } from '../gates/lib.ts'
+import { assignLane, isSuiteFile, isVitestSuite, vitestProjectOf, type VitestProject } from '../test/lanes.ts'
+import { errorMessage, formatScalar } from '../gates/lib.ts'
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
 import { acquireMutantLock, mutantLockMessage, readMutantLock, releaseMutantLock } from './lock.ts'
 import { assertSupportedNode } from '../../tools/dev/require-node.ts'
@@ -633,33 +634,175 @@ export const MUTANTS: MutantSpec[] = [
   },
 ]
 
-function git(args: readonly string[]): SpawnSyncReturns<string> {
-  return spawnSync('git', [...args], { cwd: ROOT, encoding: 'utf8' })
+function git(args: readonly string[], cwd: string = ROOT): SpawnSyncReturns<string> {
+  return spawnSync('git', [...args], { cwd, encoding: 'utf8' })
 }
 
-function cleanTree(): boolean {
-  const status = git(['status', '--porcelain', '-uno'])
+const MUTANT_CODE_PATHS = ['packages/bizsim-pack', 'checks', 'tests', 'vitest.config.ts'] as const
+
+function cleanTree(paths: readonly string[] = MUTANT_CODE_PATHS): boolean {
+  const args = paths.length > 0 ? ['status', '--porcelain', '-uno', '--', ...paths] : ['status', '--porcelain', '-uno']
+  const status = git(args)
   return status.status === 0 && status.stdout.trim() === ''
 }
 
-function resolveVitestBin(): string {
+function resolveVitestBin(root: string): string {
   return process.platform === 'win32'
-    ? path.join(ROOT, 'node_modules', '.bin', 'vitest.cmd')
-    : path.join(ROOT, 'node_modules', '.bin', 'vitest')
+    ? path.join(root, 'node_modules', '.bin', 'vitest.cmd')
+    : path.join(root, 'node_modules', '.bin', 'vitest')
 }
 
-function runSuite(suite: string): boolean {
-  if (isVitestSuite(ROOT, suite)) {
-    const project = vitestProjectOf(ROOT, suite) ?? 'client'
-    const result = spawnSync(
-      resolveVitestBin(),
-      ['run', '--bail', '1', '--config', path.join(ROOT, 'vitest.config.ts'), '--project', project, suite],
-      { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' },
-    )
-    return result.status === 0
+/** Decide how many detached worktree workers to run in parallel for `mutantCount` mutants. */
+export function resolveMutantWorkers(mutantCount: number, env: NodeJS.ProcessEnv = process.env): number {
+  if (mutantCount <= 1) return 1
+  const raw = env.BSIM_MUTANT_WORKERS?.trim()
+  if (raw) {
+    const parsed = Number(raw)
+    if (Number.isInteger(parsed) && parsed >= 1) return Math.min(mutantCount, parsed)
   }
-  const result = spawnSync(process.execPath, ['--test', suite], { cwd: ROOT, encoding: 'utf8' })
-  return result.status === 0
+  const cpus = Math.max(1, availableParallelism())
+  return Math.min(mutantCount, Math.min(6, cpus))
+}
+
+function suiteWeight(suite: string): number {
+  if (suite.includes('.e2e.') || suite.endsWith('/document-only.test.ts') || suite.endsWith('/static-shapes.test.ts')) {
+    return 3
+  }
+  if (suite.startsWith('tests/checks/')) return 2
+  return 1
+}
+
+/** Order slowest mutant suites first for balanced pool execution while keeping original indices. */
+export function orderMutantsForPool(mutants: readonly MutantSpec[]): Array<{ index: number; mutant: MutantSpec }> {
+  return mutants
+    .map((mutant, index) => ({ index, mutant }))
+    .sort((a, b) => suiteWeight(b.mutant.suite) - suiteWeight(a.mutant.suite) || a.index - b.index)
+}
+
+/** Apply a mutant spec to source text in memory, failing if any site is missing or ambiguous. */
+export function applyMutantSource(
+  source: string,
+  mutant: MutantSpec,
+): { next: string; error: null } | { next: null; error: string } {
+  const pairs: Array<[string, string]> = [[mutant.from, mutant.to]]
+  if (mutant.alsoFrom !== undefined && mutant.alsoTo !== undefined) pairs.push([mutant.alsoFrom, mutant.alsoTo])
+  for (const [from] of pairs) {
+    const count = source.split(from).length - 1
+    if (count !== 1) {
+      return { next: null, error: `expected one occurrence of the mutation site in ${mutant.file}, found ${count}` }
+    }
+  }
+  let next = source
+  for (const [from, to] of pairs) next = next.replace(from, to)
+  return { next, error: null }
+}
+
+function linkDir(target: string, linkPath: string): void {
+  if (!fs.existsSync(target)) return
+  fs.mkdirSync(path.dirname(linkPath), { recursive: true })
+  if (fs.existsSync(linkPath)) {
+    const stat = fs.lstatSync(linkPath)
+    if (stat.isDirectory() && fs.readdirSync(linkPath).length === 0) {
+      fs.rmdirSync(linkPath)
+    } else {
+      return
+    }
+  }
+  fs.symlinkSync(target, linkPath, process.platform === 'win32' ? 'junction' : 'dir')
+}
+
+function prepareWorkerWorktree(root: string, workerDir: string): void {
+  fs.mkdirSync(path.dirname(workerDir), { recursive: true })
+  fs.rmSync(workerDir, { recursive: true, force: true })
+  const added = git(['worktree', 'add', '--detach', '--quiet', workerDir, 'HEAD'], root)
+  if (added.status !== 0) {
+    throw new Error(`failed to create mutant worktree at ${workerDir}: ${added.stderr || added.stdout}`)
+  }
+  linkDir(path.join(root, 'node_modules'), path.join(workerDir, 'node_modules'))
+  linkDir(path.join(root, 'packages/bizsim-pack/node_modules'), path.join(workerDir, 'packages/bizsim-pack/node_modules'))
+  linkDir(path.join(root, 'vendor/dsh'), path.join(workerDir, 'vendor/dsh'))
+  const srcLib = path.join(root, 'packages/bizsim-pack/lib')
+  const dstLib = path.join(workerDir, 'packages/bizsim-pack/lib')
+  if (fs.existsSync(srcLib) && !fs.existsSync(dstLib)) {
+    // Copy rather than symlink built outputs so `packIdentity` (`pack-id.ts`) hashes regular files as expected.
+    fs.cpSync(srcLib, dstLib, { recursive: true })
+  }
+}
+
+function killActiveChildren(activeChildren: ReadonlySet<ChildProcess>): void {
+  for (const child of activeChildren) {
+    try {
+      child.kill('SIGTERM')
+    } catch {
+      // Child already terminated.
+    }
+  }
+}
+
+function cleanupWorktreePool(root: string, poolDir: string, workerDirs: readonly string[]): void {
+  for (const workerDir of workerDirs) {
+    git(['worktree', 'remove', '--force', workerDir], root)
+  }
+  fs.rmSync(poolDir, { recursive: true, force: true })
+  git(['worktree', 'prune'], root)
+}
+
+function spawnPassFail(
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  shell: boolean,
+  activeChildren: Set<ChildProcess>,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const child = spawn(command, [...args], { cwd, env, shell, stdio: 'ignore' })
+    activeChildren.add(child)
+    let settled = false
+    const finish = (passed: boolean): void => {
+      if (settled) return
+      settled = true
+      activeChildren.delete(child)
+      resolve(passed)
+    }
+    child.on('error', () => { finish(false) })
+    child.on('close', (code) => { finish(code === 0) })
+  })
+}
+
+function buildSuiteProjectMap(root: string, mutants: readonly MutantSpec[]): Map<string, VitestProject | null> {
+  const map = new Map<string, VitestProject | null>()
+  for (const mutant of mutants) {
+    if (map.has(mutant.suite)) continue
+    map.set(mutant.suite, isVitestSuite(root, mutant.suite) ? (vitestProjectOf(root, mutant.suite) ?? 'client') : null)
+  }
+  return map
+}
+
+function runSuiteInWorktree(
+  workerDir: string,
+  suite: string,
+  project: VitestProject | null,
+  activeChildren: Set<ChildProcess>,
+): Promise<boolean> {
+  if (project !== null) {
+    const childEnv: NodeJS.ProcessEnv = { ...process.env }
+    delete childEnv.BSIM_REPO_ROOT
+    delete childEnv.BSIM_TEST_ROOT
+    delete childEnv.BSIM_PACK
+    delete childEnv.NODE_TEST_CONTEXT
+    delete childEnv.NODE_V8_COVERAGE
+    delete childEnv.BSIM_CHILD_COVERAGE_DIR
+    return spawnPassFail(
+      resolveVitestBin(workerDir),
+      ['run', '--bail', '1', '--maxWorkers=1', '--config', path.join(workerDir, 'vitest.config.ts'), '--project', project, suite],
+      workerDir,
+      childEnv,
+      process.platform === 'win32',
+      activeChildren,
+    )
+  }
+  return spawnPassFail(process.execPath, ['--test', suite], workerDir, process.env, false, activeChildren)
 }
 
 export function suiteConfigErrors(mutants: readonly MutantSpec[], root: string = ROOT): string[] {
@@ -692,31 +835,44 @@ export function onlySelectionErrors(argv: readonly string[], mutants: readonly M
   return []
 }
 
-function apply(mutant: MutantSpec): string | null {
-  const file = path.join(ROOT, mutant.file)
-  const source = fs.readFileSync(file, 'utf8')
-  const pairs: Array<[string, string]> = [[mutant.from, mutant.to]]
-  if (mutant.alsoFrom !== undefined && mutant.alsoTo !== undefined) pairs.push([mutant.alsoFrom, mutant.alsoTo])
-  for (const [from] of pairs) {
-    const count = source.split(from).length - 1
-    if (count !== 1) return `expected one occurrence of the mutation site in ${mutant.file}, found ${count}`
+type MutantRunResult = MutantSpec & { result: 'INVALID' | 'SURVIVED' | 'KILLED'; detail: string }
+
+async function runPoolWorkers(
+  ordered: ReadonlyArray<{ index: number; mutant: MutantSpec }>,
+  workerDirs: readonly string[],
+  projectBySuite: ReadonlyMap<string, VitestProject | null>,
+  activeChildren: Set<ChildProcess>,
+): Promise<MutantRunResult[]> {
+  const results = Array.from<MutantRunResult>({ length: ordered.length })
+  let cursor = 0
+  const runOneWorker = async (workerDir: string): Promise<void> => {
+    while (cursor < ordered.length) {
+      const nextItem = ordered[cursor]
+      cursor += 1
+      if (!nextItem) break
+      const { index, mutant } = nextItem
+      const file = path.join(workerDir, mutant.file)
+      const original = fs.readFileSync(file, 'utf8')
+      const applied = applyMutantSource(original, mutant)
+      if (applied.error !== null) {
+        results[index] = { ...mutant, result: 'INVALID', detail: applied.error }
+        continue
+      }
+      fs.writeFileSync(file, applied.next, 'utf8')
+      let passed = false
+      try {
+        passed = await runSuiteInWorktree(workerDir, mutant.suite, projectBySuite.get(mutant.suite) ?? null, activeChildren)
+      } finally {
+        fs.writeFileSync(file, original, 'utf8')
+      }
+      results[index] = { ...mutant, result: passed ? 'SURVIVED' : 'KILLED', detail: mutant.suite }
+    }
   }
-  let next = source
-  for (const [from, to] of pairs) next = next.replace(from, to)
-  fs.writeFileSync(file, next, 'utf8')
-  return null
+  await Promise.all(workerDirs.map(workerDir => runOneWorker(workerDir)))
+  return results
 }
 
-/** The tracked file a mutant currently holds, for an interrupt-time restore. */
-let inFlightFile: string | null = null
-
-function restoreInFlight(): void {
-  if (!inFlightFile) return
-  git(['checkout', '--', inFlightFile])
-  inFlightFile = null
-}
-
-function main(): number {
+async function main(): Promise<number> {
   assertSupportedNode()
   const argv = process.argv.slice(2)
   if (argv.includes('--list')) {
@@ -735,8 +891,9 @@ function main(): number {
     process.stdout.write('mutants: --record-baseline needs the full set, not --only (a baseline names every defect)\n')
     return 2
   }
-  if (!cleanTree()) {
-    process.stdout.write('mutants: the tree is dirty; commit or stash first (a mutant is restored with git checkout)\n')
+  const scopePaths = record ? [] : MUTANT_CODE_PATHS
+  if (!cleanTree(scopePaths)) {
+    process.stdout.write('mutants: the tree is dirty; commit or stash first (mutant code/test paths must match HEAD)\n')
     return 2
   }
   const startedAt = Date.now()
@@ -755,36 +912,30 @@ function main(): number {
     process.stdout.write(`mutants: ${held ? mutantLockMessage(held) : 'another mutation run holds the lock'}\n`)
     return 2
   }
-  // An interrupted run must restore the file it was holding: the lock is
-  // advisory, but a half-applied mutant in the tree is not.
+
+  const workers = resolveMutantWorkers(selected.length)
+  const poolDir = path.join(ROOT, 'runtime', 'tmp', `mutants-pool-${process.pid}-${Date.now()}`)
+  const workerDirs: string[] = []
+  const activeChildren = new Set<ChildProcess>()
   const onSignal = (signal: NodeJS.Signals): void => {
-    const held = inFlightFile
-    restoreInFlight()
+    killActiveChildren(activeChildren)
+    cleanupWorktreePool(ROOT, poolDir, workerDirs)
     releaseMutantLock(ROOT)
-    process.stdout.write(`mutants: ${signal}; restored ${held ?? 'no file'}\n`)
+    process.stdout.write(`mutants: ${signal}; cleaned worktree pool\n`)
     process.exit(signal === 'SIGINT' ? 130 : 143)
   }
   process.once('SIGINT', onSignal)
   process.once('SIGTERM', onSignal)
   try {
-    const results: Array<MutantSpec & { result: 'INVALID' | 'SURVIVED' | 'KILLED'; detail: string }> = []
-    for (const mutant of selected) {
-      const problem = apply(mutant)
-      if (problem) {
-        results.push({ ...mutant, result: 'INVALID', detail: problem })
-        git(['checkout', '--', mutant.file])
-        continue
-      }
-      inFlightFile = mutant.file
-      let passed = false
-      try {
-        passed = runSuite(mutant.suite)
-      } finally {
-        restoreInFlight()
-      }
-      results.push({ ...mutant, result: passed ? 'SURVIVED' : 'KILLED', detail: mutant.suite })
+    for (let i = 0; i < workers; i += 1) {
+      const workerDir = path.join(poolDir, `w${i}`)
+      prepareWorkerWorktree(ROOT, workerDir)
+      workerDirs.push(workerDir)
     }
-    if (!cleanTree()) {
+    const projectBySuite = buildSuiteProjectMap(ROOT, selected)
+    const ordered = orderMutantsForPool(selected)
+    const results = await runPoolWorkers(ordered, workerDirs, projectBySuite, activeChildren)
+    if (!cleanTree(scopePaths)) {
       process.stdout.write('mutants: the tree is dirty after the run; refusing to record a baseline\n')
       return 2
     }
@@ -813,8 +964,18 @@ function main(): number {
   } finally {
     process.off('SIGINT', onSignal)
     process.off('SIGTERM', onSignal)
+    killActiveChildren(activeChildren)
+    cleanupWorktreePool(ROOT, poolDir, workerDirs)
     releaseMutantLock(ROOT)
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main()
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().then(
+    (code) => { process.exitCode = code },
+    (error: unknown) => {
+      process.stderr.write(`mutants: ${errorMessage(error)}\n`)
+      process.exitCode = 2
+    },
+  )
+}

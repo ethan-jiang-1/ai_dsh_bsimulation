@@ -6,8 +6,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   MUTANTS,
+  applyMutantSource,
   baselineProblems,
   onlySelectionErrors,
+  orderMutantsForPool,
+  resolveMutantWorkers,
   suiteConfigErrors,
   type MutantBaselineShape,
   type MutantSpec,
@@ -130,4 +133,47 @@ test('the current pack digest matches the recorded baseline', () => {
   const baseline = JSON.parse(fs.readFileSync(file, 'utf8')) as MutantBaselineShape
   const digest = packIdentity(path.join(ROOT, 'packages/bizsim-pack')).digest
   assert.deepEqual(baselineProblems({ baseline, mutants: MUTANTS, packDigest: digest }).warnings, [])
+})
+
+test('resolveMutantWorkers bounds pool parallelism by mutant count and BSIM_MUTANT_WORKERS', () => {
+  assert.equal(resolveMutantWorkers(1, { BSIM_MUTANT_WORKERS: '8' }), 1)
+  assert.equal(resolveMutantWorkers(10, { BSIM_MUTANT_WORKERS: '3' }), 3)
+  assert.equal(resolveMutantWorkers(4, { BSIM_MUTANT_WORKERS: '10' }), 4)
+  assert.ok(resolveMutantWorkers(62, { BSIM_MUTANT_WORKERS: 'invalid' }) >= 1)
+  assert.ok(resolveMutantWorkers(62, {}) <= 6)
+})
+
+test('orderMutantsForPool schedules slow suites first while preserving original indices', () => {
+  const ordered = orderMutantsForPool([
+    spec('M1', 'fast-spec', 'tests/lib/gates/artifact-gates.spec.ts'),
+    spec('M2', 'checks-suite', 'tests/checks/release/boot-workspace.test.ts'),
+    spec('M3', 'e2e-suite', 'tests/cli/export.e2e.ts'),
+    spec('M4', 'doc-only', 'tests/checks/gates/document-only.test.ts'),
+  ])
+  assert.deepEqual(
+    ordered.map(entry => [entry.mutant.id, entry.index]),
+    [['M3', 2], ['M4', 3], ['M2', 1], ['M1', 0]],
+  )
+})
+
+test('applyMutantSource replaces single and dual mutation sites and rejects missing or ambiguous matches', () => {
+  const okSingle = applyMutantSource('const x = a;', { ...spec('M1', 'single', 'tests/lib/a.spec.ts'), from: 'a', to: 'b' })
+  assert.deepEqual(okSingle, { next: 'const x = b;', error: null })
+
+  const okDual = applyMutantSource('foo and bar', {
+    ...spec('M2', 'dual', 'tests/lib/a.spec.ts'),
+    from: 'foo',
+    to: 'baz',
+    alsoFrom: 'bar',
+    alsoTo: 'qux',
+  })
+  assert.deepEqual(okDual, { next: 'baz and qux', error: null })
+
+  const missing = applyMutantSource('const x = z;', { ...spec('M3', 'missing', 'tests/lib/a.spec.ts'), from: 'a', to: 'b' })
+  assert.equal(missing.next, null)
+  assert.match(missing.error ?? '', /found 0/)
+
+  const ambiguous = applyMutantSource('a + a', { ...spec('M4', 'ambiguous', 'tests/lib/a.spec.ts'), from: 'a', to: 'b' })
+  assert.equal(ambiguous.next, null)
+  assert.match(ambiguous.error ?? '', /found 2/)
 })

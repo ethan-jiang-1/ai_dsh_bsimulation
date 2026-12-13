@@ -1,4 +1,4 @@
-import { test } from 'vitest'
+import { describe, test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import net from 'node:net'
@@ -11,6 +11,45 @@ import { writeCensus } from '../../../checks/test/lanes.ts'
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const bash = (args: string[], options: Omit<SpawnSyncOptionsWithStringEncoding, 'encoding'> = {}) =>
   spawnSync('bash', args, { encoding: 'utf8', timeout: 60000, ...options })
+
+function bashAsync(
+  args: string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv; timeout?: number } = {},
+): Promise<{ status: number | null; stdout: string; stderr: string; error?: Error }> {
+  return new Promise((resolve) => {
+    const child = spawn('bash', args, {
+      cwd: options.cwd,
+      env: options.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    const timeoutMs = options.timeout ?? 60000
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      child.kill('SIGTERM')
+      resolve({ status: null, stdout, stderr, error: new Error(`bash timed out after ${timeoutMs}ms`) })
+    }, timeoutMs)
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk: string) => { stdout += chunk })
+    child.stderr.on('data', (chunk: string) => { stderr += chunk })
+    child.on('error', (error) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve({ status: null, stdout, stderr, error })
+    })
+    child.on('close', (status) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve({ status, stdout, stderr })
+    })
+  })
+}
 
 function has(command: string): boolean {
   const result = bash(['-c', `command -v ${command}`])
@@ -33,9 +72,10 @@ function has(command: string): boolean {
  * one port between them.
  */
 const reservedPorts = new Set<number>()
+let portChain: Promise<unknown> = Promise.resolve()
 
 function freePort(startAt = 3132): Promise<number> {
-  return new Promise((resolve, reject) => {
+  const next = portChain.catch(() => undefined).then(() => new Promise<number>((resolve, reject) => {
     const probe = (port: number): void => {
       if (port > 3162) {
         reject(new Error(`no free dev port between ${startAt} and 3162`))
@@ -53,7 +93,9 @@ function freePort(startAt = 3132): Promise<number> {
       }))
     }
     probe(startAt)
-  })
+  }))
+  portChain = next
+  return next
 }
 
 /**
@@ -68,6 +110,8 @@ function freshRoot() {
   fs.mkdirSync(path.join(temp, 'vendor/dsh/apps/cli/src'), { recursive: true })
   fs.mkdirSync(path.join(temp, 'packages/bizsim-pack'), { recursive: true })
   fs.mkdirSync(path.join(temp, 'project'), { recursive: true })
+  const dshHome = path.join(temp, 'dsh-home')
+  fs.mkdirSync(dshHome, { recursive: true })
   fs.copyFileSync(path.join(ROOT, 'tools/dev/gui.sh'), path.join(temp, 'tools/dev/gui.sh'))
   fs.copyFileSync(path.join(ROOT, 'tools/dev/env.sh'), path.join(temp, 'tools/dev/env.sh'))
   fs.copyFileSync(path.join(ROOT, 'tools/dev/lib/dev-instance.ts'), path.join(temp, 'tools/dev/lib/dev-instance.ts'))
@@ -134,7 +178,7 @@ if (args.includes('--port')) {
 }
 `)
   fs.chmodSync(fake, 0o755)
-  return { temp, fake }
+  return { temp, fake, dshHome }
 }
 
 test('tools/dev/gui.sh has a fresh-clone external-dsh fallback', (ctx) => {
@@ -317,209 +361,390 @@ test('resolveInstalledDshBin finds PATH dsh while skipping directories and check
   }
 })
 
-test('a fresh clone can check, start and verify through an installed dsh', async (ctx) => {
-  if (process.platform === 'win32' || !has('bash') || !has('curl') || !has('pnpm')) {
-    ctx.skip('needs bash, curl and pnpm')
-    return
-  }
-  const { temp, fake } = freshRoot()
-  const pack = path.join(temp, 'packages/bizsim-pack')
-  const port = await freePort()
-  const env = { ...process.env, BSIM_TEST_PACK: pack }
-  try {
-    const check = bash([path.join(temp, 'tools/dev/gui.sh'), '--check', '--dsh-bin', fake], { cwd: temp, env })
-    assert.equal(check.status, 0, check.stderr || check.stdout)
-    assert.match(`${check.stdout}${check.stderr}`, /launch: ready/)
+describe.concurrent('fresh-start gui launcher', () => {
+  test('a fresh clone can check, start and verify through an installed dsh', async (ctx) => {
+    if (process.platform === 'win32' || !has('bash') || !has('curl') || !has('pnpm')) {
+      ctx.skip('needs bash, curl and pnpm')
+      return
+    }
+    const { temp, fake, dshHome } = freshRoot()
+    const pack = path.join(temp, 'packages/bizsim-pack')
+    const port = await freePort()
+    const env = { ...process.env, DSH_HOME: dshHome, BSIM_TEST_PACK: pack }
+    try {
+      const check = await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--check', '--dsh-bin', fake], { cwd: temp, env })
+      assert.equal(check.status, 0, check.stderr || check.stdout)
+      assert.match(`${check.stdout}${check.stderr}`, /launch: ready/)
 
-    const start = bash([
-      path.join(temp, 'tools/dev/gui.sh'),
-      '--dsh-bin', fake,
-      '--workspace', path.join(temp, 'project'),
-      '--port', String(port),
-      '--no-reuse',
-      '--verify',
-    ], { cwd: temp, env })
-    assert.equal(start.status, 0, start.stderr || start.stdout)
-    assert.match(`${start.stdout}${start.stderr}`, /verify: page 200; \/bizsim\/workspace ok/)
+      const start = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'),
+        '--dsh-bin', fake,
+        '--workspace', path.join(temp, 'project'),
+        '--port', String(port),
+        '--no-reuse',
+        '--verify',
+      ], { cwd: temp, env })
+      assert.equal(start.status, 0, start.stderr || start.stdout)
+      assert.match(`${start.stdout}${start.stderr}`, /verify: page 200; \/bizsim\/workspace ok/)
 
-    // The launcher must write the reach it measured next to the mode it asked for:
-    // a wrong or missing key would leave every reader with the request only.
-    const state = fs.readFileSync(path.join(temp, 'runtime/gui.state'), 'utf8')
-    assert.match(state, /^GUI_PERMISSION=/m)
-    assert.match(state, /^GUI_PERMISSION_EFFECTIVE=\S+$/m)
+      // The launcher must write the reach it measured next to the mode it asked for:
+      // a wrong or missing key would leave every reader with the request only.
+      const state = fs.readFileSync(path.join(temp, 'runtime/gui.state'), 'utf8')
+      assert.match(state, /^GUI_PERMISSION=/m)
+      assert.match(state, /^GUI_PERMISSION_EFFECTIVE=\S+$/m)
 
-    const stop = bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
-    assert.equal(stop.status, 0, stop.stderr || stop.stdout)
-  } finally {
-    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
-    fs.rmSync(temp, { recursive: true, force: true })
-  }
-})
+      const stop = await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
+      assert.equal(stop.status, 0, stop.stderr || stop.stdout)
+    } finally {
+      await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
+      fs.rmSync(temp, { recursive: true, force: true })
+    }
+  })
 
-test('gui launcher refuses to report running or kill an unrelated pid that does not own the recorded port', async (ctx) => {
-  if (process.platform === 'win32' || !has('bash') || !has('curl') || !has('lsof')) {
-    ctx.skip('needs bash, curl, and lsof')
-    return
-  }
-  const { temp, fake } = freshRoot()
-  const pack = path.join(temp, 'packages/bizsim-pack')
-  const port = await freePort()
-  const realState = path.join(temp, 'runtime/real.state')
-  const spoofState = path.join(temp, 'runtime/spoof.state')
-  const env = { ...process.env, BSIM_TEST_PACK: pack }
-  const innocent = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' })
-  const innocentPid = innocent.pid
-  assert.ok(innocentPid !== undefined)
-  try {
-    const started = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', path.join(temp, 'project'), '--port', String(port), '--no-reuse', '--json',
-    ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: realState } })
-    assert.equal(started.status, 0, started.stderr || started.stdout)
-    const live = JSON.parse(started.stdout.trim()) as { port: number; url: string }
+  test('gui launcher refuses to report running or kill an unrelated pid that does not own the recorded port', async (ctx) => {
+    if (process.platform === 'win32' || !has('bash') || !has('curl') || !has('lsof')) {
+      ctx.skip('needs bash, curl, and lsof')
+      return
+    }
+    const { temp, fake, dshHome } = freshRoot()
+    const pack = path.join(temp, 'packages/bizsim-pack')
+    const port = await freePort()
+    const realState = path.join(temp, 'runtime/real.state')
+    const spoofState = path.join(temp, 'runtime/spoof.state')
+    const env = { ...process.env, DSH_HOME: dshHome, BSIM_TEST_PACK: pack }
+    const innocent = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' })
+    const innocentPid = innocent.pid
+    assert.ok(innocentPid !== undefined)
+    try {
+      const started = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', path.join(temp, 'project'), '--port', String(port), '--no-reuse', '--json',
+      ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: realState } })
+      assert.equal(started.status, 0, started.stderr || started.stdout)
+      const live = JSON.parse(started.stdout.trim()) as { port: number; url: string }
 
-    // Forge a state pointing at the live port/URL but an unrelated alive PID
-    fs.writeFileSync(spoofState, [
-      `GUI_PID=${innocentPid}`,
-      `GUI_PORT=${live.port}`,
-      `GUI_URL=${live.url}`,
-      `GUI_WORKSPACE=${path.join(temp, 'project')}`,
-      'GUI_GROUP=1',
-    ].join('\n') + '\n')
-
-    const status = bash([path.join(temp, 'tools/dev/gui.sh'), 'status', '--json'], {
-      cwd: temp, env: { ...env, BSIM_GUI_STATE: spoofState },
-    })
-    assert.notEqual(status.status, 0, 'status must fail when GUI_PID does not own GUI_PORT')
-    assert.equal((JSON.parse(status.stdout.trim()) as { status: string }).status, 'unhealthy')
-
-    const stop = bash([path.join(temp, 'tools/dev/gui.sh'), 'stop'], {
-      cwd: temp, env: { ...env, BSIM_GUI_STATE: spoofState },
-    })
-    assert.equal(stop.status, 0, stop.stderr)
-    assert.match(stop.stderr, /does not own|refusing/i)
-    // Innocent process MUST still be alive!
-    assert.doesNotThrow(() => process.kill(innocentPid, 0), 'stop must not kill an unrelated PID')
-
-    // PID=1 and PID=0 must always be refused by status and stop (never kill -TERM -- -1 / -0)
-    for (const specialPid of [1, 0]) {
+      // Forge a state pointing at the live port/URL but an unrelated alive PID
       fs.writeFileSync(spoofState, [
-        `GUI_PID=${specialPid}`,
+        `GUI_PID=${innocentPid}`,
         `GUI_PORT=${live.port}`,
         `GUI_URL=${live.url}`,
         `GUI_WORKSPACE=${path.join(temp, 'project')}`,
         'GUI_GROUP=1',
       ].join('\n') + '\n')
-      const spStatus = bash([path.join(temp, 'tools/dev/gui.sh'), 'status', '--json'], {
+
+      const status = await bashAsync([path.join(temp, 'tools/dev/gui.sh'), 'status', '--json'], {
         cwd: temp, env: { ...env, BSIM_GUI_STATE: spoofState },
       })
-      assert.notEqual(spStatus.status, 0, `status must refuse GUI_PID=${specialPid}`)
-      assert.equal((JSON.parse(spStatus.stdout.trim()) as { status: string }).status, 'unhealthy')
+      assert.notEqual(status.status, 0, 'status must fail when GUI_PID does not own GUI_PORT')
+      assert.equal((JSON.parse(status.stdout.trim()) as { status: string }).status, 'unhealthy')
+
+      const stop = await bashAsync([path.join(temp, 'tools/dev/gui.sh'), 'stop'], {
+        cwd: temp, env: { ...env, BSIM_GUI_STATE: spoofState },
+      })
+      assert.equal(stop.status, 0, stop.stderr)
+      assert.match(stop.stderr, /does not own|refusing/i)
+      // Innocent process MUST still be alive!
+      assert.doesNotThrow(() => process.kill(innocentPid, 0), 'stop must not kill an unrelated PID')
+
+      // PID=1 and PID=0 must always be refused by status and stop (never kill -TERM -- -1 / -0)
+      for (const specialPid of [1, 0]) {
+        fs.writeFileSync(spoofState, [
+          `GUI_PID=${specialPid}`,
+          `GUI_PORT=${live.port}`,
+          `GUI_URL=${live.url}`,
+          `GUI_WORKSPACE=${path.join(temp, 'project')}`,
+          'GUI_GROUP=1',
+        ].join('\n') + '\n')
+        const spStatus = await bashAsync([path.join(temp, 'tools/dev/gui.sh'), 'status', '--json'], {
+          cwd: temp, env: { ...env, BSIM_GUI_STATE: spoofState },
+        })
+        assert.notEqual(spStatus.status, 0, `status must refuse GUI_PID=${specialPid}`)
+        assert.equal((JSON.parse(spStatus.stdout.trim()) as { status: string }).status, 'unhealthy')
+      }
+    } finally {
+      try { innocent.kill('SIGKILL') } catch { /* already gone */ }
+      await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: realState } })
+      fs.rmSync(temp, { recursive: true, force: true })
     }
-  } finally {
-    try { innocent.kill('SIGKILL') } catch { /* already gone */ }
-    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: realState } })
-    fs.rmSync(temp, { recursive: true, force: true })
-  }
-})
+  })
 
-test('gui launcher stops the previous host when switching to a different workspace', async (ctx) => {
-  if (process.platform === 'win32' || !has('bash') || !has('curl')) {
-    ctx.skip('needs bash and curl')
-    return
-  }
-  const { temp, fake } = freshRoot()
-  const pack = path.join(temp, 'packages/bizsim-pack')
-  const wsA = path.join(temp, 'ws-a')
-  const wsB = path.join(temp, 'ws-b')
-  fs.mkdirSync(wsA, { recursive: true })
-  fs.mkdirSync(wsB, { recursive: true })
-  const stateFile = path.join(temp, 'runtime/switch.state')
-  const port = await freePort()
-  const env = { ...process.env, BSIM_TEST_PACK: pack, BSIM_GUI_STATE: stateFile }
-  try {
-    const first = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', wsA, '--port', String(port), '--permission-mode', 'danger-full-access', '--json',
-    ], { cwd: temp, env })
-    assert.equal(first.status, 0, first.stderr || first.stdout)
-    const hostA = JSON.parse(first.stdout.trim()) as { pid: number; permission: string }
-    assert.equal(hostA.permission, 'danger-full-access')
+  test('gui launcher stops the previous host when switching to a different workspace', async (ctx) => {
+    if (process.platform === 'win32' || !has('bash') || !has('curl')) {
+      ctx.skip('needs bash and curl')
+      return
+    }
+    const { temp, fake, dshHome } = freshRoot()
+    const pack = path.join(temp, 'packages/bizsim-pack')
+    const wsA = path.join(temp, 'ws-a')
+    const wsB = path.join(temp, 'ws-b')
+    fs.mkdirSync(wsA, { recursive: true })
+    fs.mkdirSync(wsB, { recursive: true })
+    const stateFile = path.join(temp, 'runtime/switch.state')
+    const port = await freePort()
+    const env = { ...process.env, DSH_HOME: dshHome, BSIM_TEST_PACK: pack, BSIM_GUI_STATE: stateFile }
+    try {
+      const first = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', wsA, '--port', String(port), '--permission-mode', 'danger-full-access', '--json',
+      ], { cwd: temp, env })
+      assert.equal(first.status, 0, first.stderr || first.stdout)
+      const hostA = JSON.parse(first.stdout.trim()) as { pid: number; permission: string }
+      assert.equal(hostA.permission, 'danger-full-access')
 
-    const second = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', wsB, '--port', String(port), '--permission-mode', 'workspace-write', '--json',
-    ], { cwd: temp, env })
-    assert.equal(second.status, 0, second.stderr || second.stdout)
-    const hostB = JSON.parse(second.stdout.trim()) as { pid: number; permission: string }
-    assert.notEqual(hostB.pid, hostA.pid)
-    assert.equal(hostB.permission, 'workspace-write', 'switching host must emit the new host permission mode, not stale GUI_PERMISSION')
+      const second = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', wsB, '--port', String(port), '--permission-mode', 'workspace-write', '--json',
+      ], { cwd: temp, env })
+      assert.equal(second.status, 0, second.stderr || second.stdout)
+      const hostB = JSON.parse(second.stdout.trim()) as { pid: number; permission: string }
+      assert.notEqual(hostB.pid, hostA.pid)
+      assert.equal(hostB.permission, 'workspace-write', 'switching host must emit the new host permission mode, not stale GUI_PERMISSION')
 
-    // Host A must have been stopped before/during switch so no orphan remains
-    let aliveA = true
-    try { process.kill(hostA.pid, 0) } catch { aliveA = false }
-    assert.equal(aliveA, false, `previous host pid ${hostA.pid} must be stopped on workspace switch`)
-  } finally {
-    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
-    fs.rmSync(temp, { recursive: true, force: true })
-  }
-})
+      // Host A must have been stopped before/during switch so no orphan remains
+      let aliveA = true
+      try { process.kill(hostA.pid, 0) } catch { aliveA = false }
+      assert.equal(aliveA, false, `previous host pid ${hostA.pid} must be stopped on workspace switch`)
+    } finally {
+      await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
+      fs.rmSync(temp, { recursive: true, force: true })
+    }
+  })
 
-test('gui launcher isolates logs per state file matches own port URL and verifies requested workspace', async (ctx) => {
-  if (process.platform === 'win32' || !has('bash') || !has('curl')) {
-    ctx.skip('needs bash and curl')
-    return
-  }
-  const { temp, fake } = freshRoot()
-  const pack = path.join(temp, 'packages/bizsim-pack')
-  const wsA = path.join(temp, 'ws-a')
-  const wsB = path.join(temp, 'ws-b')
-  fs.mkdirSync(wsA, { recursive: true })
-  fs.mkdirSync(wsB, { recursive: true })
-  const stateA = path.join(temp, 'runtime/guiA.state')
-  const stateB = path.join(temp, 'runtime/guiB.state')
-  const portA = await freePort()
-  const portB = await freePort(portA + 1)
-  const env = { ...process.env, BSIM_TEST_PACK: pack }
-  try {
-    // Seed shared runtime/gui.log with a decoy token URL for portA before starting B
+  test('gui launcher isolates logs per state file matches own port URL and verifies requested workspace', async (ctx) => {
+    if (process.platform === 'win32' || !has('bash') || !has('curl')) {
+      ctx.skip('needs bash and curl')
+      return
+    }
+    const { temp, fake, dshHome } = freshRoot()
+    const pack = path.join(temp, 'packages/bizsim-pack')
+    const wsA = path.join(temp, 'ws-a')
+    const wsB = path.join(temp, 'ws-b')
+    fs.mkdirSync(wsA, { recursive: true })
+    fs.mkdirSync(wsB, { recursive: true })
+    const stateA = path.join(temp, 'runtime/guiA.state')
+    const stateB = path.join(temp, 'runtime/guiB.state')
+    const portA = await freePort()
+    const portB = await freePort(portA + 1)
+    const env = { ...process.env, DSH_HOME: dshHome, BSIM_TEST_PACK: pack }
+    try {
+      // Seed shared runtime/gui.log with a decoy token URL for portA before starting B
+      fs.mkdirSync(path.join(temp, 'runtime'), { recursive: true })
+      fs.writeFileSync(path.join(temp, 'runtime/gui.log'), `http://127.0.0.1:${portA}/?token=decoy-other-session\n`)
+
+      const startA = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', wsA, '--port', String(portA), '--verify', '--json',
+      ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateA } })
+      assert.equal(startA.status, 0, startA.stderr || startA.stdout)
+      const outA = JSON.parse(startA.stdout.trim()) as { port: number; url: string }
+      assert.equal(outA.port, portA)
+      assert.match(outA.url, new RegExp(`http://127\\.0\\.0\\.1:${portA}/\\?token=`))
+      assert.equal(fs.existsSync(path.join(temp, 'runtime/guiA.log')), true, 'custom state must isolate its log file')
+
+      const startB = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', wsB, '--port', String(portB), '--verify', '--json',
+      ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB } })
+      assert.equal(startB.status, 0, startB.stderr || startB.stdout)
+      const outB = JSON.parse(startB.stdout.trim()) as { port: number; url: string }
+      assert.equal(outB.port, portB)
+      assert.match(outB.url, new RegExp(`http://127\\.0\\.0\\.1:${portB}/\\?token=`))
+      assert.equal(fs.existsSync(path.join(temp, 'runtime/guiB.log')), true, 'second custom state must isolate its own log file')
+
+      // Host returning a different workspace from /bizsim/workspace must fail --verify even with HTTP 200,
+      // and clean up the newly started host + state so it does not stay running/poisoned
+      const badVerify = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', wsB, '--port', String(portB), '--no-reuse', '--verify',
+      ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB, BSIM_FAKE_REPORTED_WS: wsA } })
+      assert.notEqual(badVerify.status, 0, '--verify must fail when /bizsim/workspace returns another workspace')
+      assert.match(badVerify.stderr, /did not match requested workspace/i)
+      assert.equal(fs.existsSync(stateB), false, 'failed --verify on fresh start must clean up state file')
+    } finally {
+      await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateA } })
+      await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB } })
+      fs.rmSync(temp, { recursive: true, force: true })
+    }
+  })
+
+  test('gui launcher survives missing GUI_WORKSPACE in partial state and reuses normalized workspace paths', { timeout: 120_000 }, async (ctx) => {
+    if (process.platform === 'win32' || !has('bash') || !has('curl')) {
+      ctx.skip('needs bash and curl')
+      return
+    }
+    const { temp, fake, dshHome } = freshRoot()
+    const pack = path.join(temp, 'packages/bizsim-pack')
+    const ws = path.join(temp, 'ws-real')
+    const wsLink = path.join(temp, 'ws-link')
+    fs.mkdirSync(ws, { recursive: true })
+    fs.symlinkSync(ws, wsLink, 'dir')
+    const stateFile = path.join(temp, 'runtime/norm.state')
+    const port = await freePort()
+    const env = { ...process.env, DSH_HOME: dshHome, BSIM_TEST_PACK: pack, BSIM_GUI_STATE: stateFile }
+    try {
+      // 1. Partial state file without GUI_WORKSPACE must not crash with unbound variable under set -u
+      fs.mkdirSync(path.join(temp, 'runtime'), { recursive: true })
+      fs.writeFileSync(stateFile, `GUI_PID=999999\nGUI_PORT=${port}\nGUI_URL=http://127.0.0.1:${port}/?token=old\n`)
+      const started = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', ws, '--port', String(port), '--json',
+      ], { cwd: temp, env })
+      assert.equal(started.status, 0, `partial state must not crash: ${started.stderr}`)
+      const out1 = JSON.parse(started.stdout.trim()) as { status: string; pid: number }
+      assert.equal(out1.status, 'started')
+
+      // 2. Trailing slash and symlink to the same workspace must REUSE the running host
+      const withSlash = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', `${ws}/`, '--json',
+      ], { cwd: temp, env })
+      assert.equal(withSlash.status, 0, withSlash.stderr)
+      const out2 = JSON.parse(withSlash.stdout.trim()) as { status: string; pid: number }
+      assert.equal(out2.status, 'reused', 'trailing slash must reuse existing host')
+      assert.equal(out2.pid, out1.pid)
+
+      const withLink = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', wsLink, '--json',
+      ], { cwd: temp, env })
+      assert.equal(withLink.status, 0, withLink.stderr)
+      const out3 = JSON.parse(withLink.stdout.trim()) as { status: string; pid: number }
+      assert.equal(out3.status, 'reused', 'symlink to same workspace must reuse existing host')
+      assert.equal(out3.pid, out1.pid)
+
+      // 3. Dead state pointing at a nonexistent GUI_WORKSPACE must fall back to default workspace when --workspace is omitted
+      await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
+      fs.writeFileSync(stateFile, `GUI_PID=999999\nGUI_PORT=${port}\nGUI_URL=http://127.0.0.1:${port}/?token=dead\nGUI_WORKSPACE=${path.join(temp, 'deleted-ws')}\n`)
+      const fallback = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--port', String(port), '--json',
+      ], { cwd: temp, env })
+      assert.equal(fallback.status, 0, `dead state with missing GUI_WORKSPACE must fall back cleanly: ${fallback.stderr}`)
+      assert.equal(
+        fs.realpathSync((JSON.parse(fallback.stdout.trim()) as { workspace: string }).workspace),
+        fs.realpathSync(path.join(temp, 'runtime/default-bsim-workspace')),
+      )
+    } finally {
+      await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
+      fs.rmSync(temp, { recursive: true, force: true })
+    }
+  })
+
+  test('gui launcher enforces symmetric reuse isolation for --inspector, --overlays, and explicit --permission-mode', async (ctx) => {
+    if (process.platform === 'win32' || !has('bash') || !has('curl')) {
+      ctx.skip('needs bash and curl')
+      return
+    }
+    const { temp, fake, dshHome } = freshRoot()
+    const pack = path.join(temp, 'packages/bizsim-pack')
+    const ws = path.join(temp, 'project')
+    const stateFile = path.join(temp, 'runtime/sym.state')
+    const fakeInspPatch = path.join(temp, 'runtime/fake-inspector.patch.yml')
     fs.mkdirSync(path.join(temp, 'runtime'), { recursive: true })
-    fs.writeFileSync(path.join(temp, 'runtime/gui.log'), `http://127.0.0.1:${portA}/?token=decoy-other-session\n`)
+    fs.writeFileSync(fakeInspPatch, '- insert: []\n')
+    const port = await freePort()
+    const env = {
+      ...process.env,
+      DSH_HOME: dshHome,
+      BSIM_TEST_PACK: pack,
+      BSIM_GUI_STATE: stateFile,
+      BSIM_INSPECTOR_PATCH: fakeInspPatch,
+    }
+    interface GuiOut { status: string; pid: number; port: number; url: string; inspector?: boolean; overlays?: boolean; permission: string }
+    const runGui = async (extra: string[]): Promise<GuiOut> => {
+      const res = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+        '--workspace', ws, '--port', String(port), '--json', ...extra,
+      ], { cwd: temp, env })
+      assert.equal(res.status, 0, res.stderr || res.stdout)
+      return JSON.parse(res.stdout.trim().split('\n').at(-1) ?? '{}') as GuiOut
+    }
+    const fetchArgs = async (url: string): Promise<string[]> => {
+      const base = url.split('?')[0] ?? url
+      const res = await fetch(`${base}__args`)
+      return await res.json() as string[]
+    }
+    const isDead = (pid: number): boolean => {
+      try { process.kill(pid, 0); return false } catch { return true }
+    }
+    try {
+      // A: Start with --inspector
+      const hostA = await runGui(['--inspector'])
+      assert.equal(hostA.status, 'started')
+      assert.equal(hostA.inspector, true)
+      assert.ok((await fetchArgs(hostA.url)).includes(fakeInspPatch))
 
-    const startA = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', wsA, '--port', String(portA), '--verify', '--json',
-    ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateA } })
-    assert.equal(startA.status, 0, startA.stderr || startA.stdout)
-    const outA = JSON.parse(startA.stdout.trim()) as { port: number; url: string }
-    assert.equal(outA.port, portA)
-    assert.match(outA.url, new RegExp(`http://127\\.0\\.0\\.1:${portA}/\\?token=`))
-    assert.equal(fs.existsSync(path.join(temp, 'runtime/guiA.log')), true, 'custom state must isolate its log file')
+      // B: Plain start MUST NOT reuse --inspector host (reverse isolation)
+      const hostB = await runGui([])
+      assert.equal(hostB.status, 'started', 'plain start must replace --inspector instance instead of reusing it')
+      assert.notEqual(hostB.pid, hostA.pid)
+      assert.equal(hostB.inspector, undefined)
+      assert.equal(isDead(hostA.pid), true, `prior --inspector pid ${hostA.pid} must be stopped`)
+      assert.equal((await fetchArgs(hostB.url)).includes(fakeInspPatch), false)
 
-    const startB = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', wsB, '--port', String(portB), '--verify', '--json',
-    ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB } })
-    assert.equal(startB.status, 0, startB.stderr || startB.stdout)
-    const outB = JSON.parse(startB.stdout.trim()) as { port: number; url: string }
-    assert.equal(outB.port, portB)
-    assert.match(outB.url, new RegExp(`http://127\\.0\\.0\\.1:${portB}/\\?token=`))
-    assert.equal(fs.existsSync(path.join(temp, 'runtime/guiB.log')), true, 'second custom state must isolate its own log file')
+      // C: Second plain start MUST hit hot reuse (no regression to fast path)
+      const hostC = await runGui([])
+      assert.equal(hostC.status, 'reused')
+      assert.equal(hostC.pid, hostB.pid)
 
-    // Host returning a different workspace from /bizsim/workspace must fail --verify even with HTTP 200,
-    // and clean up the newly started host + state so it does not stay running/poisoned
-    const badVerify = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', wsB, '--port', String(portB), '--no-reuse', '--verify',
-    ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB, BSIM_FAKE_REPORTED_WS: wsA } })
-    assert.notEqual(badVerify.status, 0, '--verify must fail when /bizsim/workspace returns another workspace')
-    assert.match(badVerify.stderr, /did not match requested workspace/i)
-    assert.equal(fs.existsSync(stateB), false, 'failed --verify on fresh start must clean up state file')
-  } finally {
-    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateA } })
-    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB } })
-    fs.rmSync(temp, { recursive: true, force: true })
-  }
+      // D: Plain -> --overlays MUST replace; --overlays -> plain MUST replace
+      const hostD = await runGui(['--overlays'])
+      assert.equal(hostD.status, 'started', '--overlays must replace plain instance')
+      assert.notEqual(hostD.pid, hostB.pid)
+      assert.equal(hostD.overlays, true)
+      assert.ok((await fetchArgs(hostD.url)).includes('tools/dev/overlays/dev-fullaccess.yml'))
+
+      const hostE = await runGui([])
+      assert.equal(hostE.status, 'started', 'plain start must replace --overlays instance')
+      assert.notEqual(hostE.pid, hostD.pid)
+      assert.equal(hostE.overlays, undefined)
+      assert.equal((await fetchArgs(hostE.url)).includes('tools/dev/overlays/dev-fullaccess.yml'), false)
+
+      // E: Explicit --permission-mode mismatch MUST replace, while plain call without flag keeps reusing recorded permission
+      const hostF = await runGui(['--permission-mode', 'danger-full-access'])
+      assert.equal(hostF.status, 'started')
+      assert.equal(hostF.permission, 'danger-full-access')
+      const hostFReuse = await runGui([])
+      assert.equal(hostFReuse.status, 'reused', 'plain start without explicit --permission-mode keeps reusing healthy host')
+      assert.equal(hostFReuse.pid, hostF.pid)
+      const hostG = await runGui(['--permission-mode', 'workspace-write'])
+      assert.equal(hostG.status, 'started', 'explicit --permission-mode mismatch must replace host')
+      assert.notEqual(hostG.pid, hostF.pid)
+      assert.equal(hostG.permission, 'workspace-write')
+
+      // F: Legacy state file lacking GUI_INSPECTOR / GUI_OVERLAYS / GUI_DSH_BIN keeps reusing cleanly on plain start
+      const legacyState = fs.readFileSync(stateFile, 'utf8')
+        .split('\n')
+        .filter(line => !line.startsWith('GUI_INSPECTOR=') && !line.startsWith('GUI_OVERLAYS=') && !line.startsWith('GUI_DSH_BIN='))
+        .join('\n')
+      fs.writeFileSync(stateFile, legacyState)
+      const legacyReuse = await runGui([])
+      assert.equal(legacyReuse.status, 'reused', 'legacy gui.state without GUI_INSPECTOR/GUI_OVERLAYS/GUI_DSH_BIN must remain reusable')
+      assert.equal(legacyReuse.pid, hostG.pid)
+
+      // G: Explicit --dsh-bin replaces recorded non-external GUI_MODE and switching to another --dsh-bin path replaces host
+      const builtState = fs.readFileSync(stateFile, 'utf8').replace(/^GUI_MODE=external$/m, 'GUI_MODE=built')
+      fs.writeFileSync(stateFile, builtState)
+      const hostH = await runGui([])
+      assert.equal(hostH.status, 'started', 'explicit --dsh-bin must replace non-external GUI_MODE host')
+      assert.notEqual(hostH.pid, hostG.pid)
+
+      const fakeAlt = path.join(temp, 'fake-dsh-alt.ts')
+      fs.copyFileSync(fake, fakeAlt)
+      fs.chmodSync(fakeAlt, 0o755)
+      const altRes = await bashAsync([
+        path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fakeAlt,
+        '--workspace', ws, '--port', String(port), '--json',
+      ], { cwd: temp, env })
+      assert.equal(altRes.status, 0, altRes.stderr || altRes.stdout)
+      const hostI = JSON.parse(altRes.stdout.trim().split('\n').at(-1) ?? '{}') as GuiOut
+      assert.equal(hostI.status, 'started', 'switching to a different --dsh-bin path must replace recorded external host')
+      assert.notEqual(hostI.pid, hostH.pid)
+    } finally {
+      await bashAsync([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
+      fs.rmSync(temp, { recursive: true, force: true })
+    }
+  })
 })
 
 test('gui launcher refuses run sets run bundles and protected roots as workspace', (ctx) => {
@@ -562,69 +787,6 @@ test('gui launcher rejects empty workspace argument instead of resolving to repo
 
   const blank = bash([path.join(ROOT, 'tools/dev/gui.sh'), 'check', '--workspace', '   '], { cwd: ROOT })
   assert.notEqual(blank.status, 0, 'whitespace-only --workspace must be rejected')
-})
-
-test('gui launcher survives missing GUI_WORKSPACE in partial state and reuses normalized workspace paths', { timeout: 120_000 }, async (ctx) => {
-  if (process.platform === 'win32' || !has('bash') || !has('curl')) {
-    ctx.skip('needs bash and curl')
-    return
-  }
-  const { temp, fake } = freshRoot()
-  const pack = path.join(temp, 'packages/bizsim-pack')
-  const ws = path.join(temp, 'ws-real')
-  const wsLink = path.join(temp, 'ws-link')
-  fs.mkdirSync(ws, { recursive: true })
-  fs.symlinkSync(ws, wsLink, 'dir')
-  const stateFile = path.join(temp, 'runtime/norm.state')
-  const port = await freePort()
-  const env = { ...process.env, BSIM_TEST_PACK: pack, BSIM_GUI_STATE: stateFile }
-  try {
-    // 1. Partial state file without GUI_WORKSPACE must not crash with unbound variable under set -u
-    fs.mkdirSync(path.join(temp, 'runtime'), { recursive: true })
-    fs.writeFileSync(stateFile, `GUI_PID=999999\nGUI_PORT=${port}\nGUI_URL=http://127.0.0.1:${port}/?token=old\n`)
-    const started = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', ws, '--port', String(port), '--json',
-    ], { cwd: temp, env })
-    assert.equal(started.status, 0, `partial state must not crash: ${started.stderr}`)
-    const out1 = JSON.parse(started.stdout.trim()) as { status: string; pid: number }
-    assert.equal(out1.status, 'started')
-
-    // 2. Trailing slash and symlink to the same workspace must REUSE the running host
-    const withSlash = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', `${ws}/`, '--json',
-    ], { cwd: temp, env })
-    assert.equal(withSlash.status, 0, withSlash.stderr)
-    const out2 = JSON.parse(withSlash.stdout.trim()) as { status: string; pid: number }
-    assert.equal(out2.status, 'reused', 'trailing slash must reuse existing host')
-    assert.equal(out2.pid, out1.pid)
-
-    const withLink = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', wsLink, '--json',
-    ], { cwd: temp, env })
-    assert.equal(withLink.status, 0, withLink.stderr)
-    const out3 = JSON.parse(withLink.stdout.trim()) as { status: string; pid: number }
-    assert.equal(out3.status, 'reused', 'symlink to same workspace must reuse existing host')
-    assert.equal(out3.pid, out1.pid)
-
-    // 3. Dead state pointing at a nonexistent GUI_WORKSPACE must fall back to default workspace when --workspace is omitted
-    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
-    fs.writeFileSync(stateFile, `GUI_PID=999999\nGUI_PORT=${port}\nGUI_URL=http://127.0.0.1:${port}/?token=dead\nGUI_WORKSPACE=${path.join(temp, 'deleted-ws')}\n`)
-    const fallback = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--port', String(port), '--json',
-    ], { cwd: temp, env })
-    assert.equal(fallback.status, 0, `dead state with missing GUI_WORKSPACE must fall back cleanly: ${fallback.stderr}`)
-    assert.equal(
-      fs.realpathSync((JSON.parse(fallback.stdout.trim()) as { workspace: string }).workspace),
-      fs.realpathSync(path.join(temp, 'runtime/default-bsim-workspace')),
-    )
-  } finally {
-    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
-    fs.rmSync(temp, { recursive: true, force: true })
-  }
 })
 
 import { dshInvocation } from '../../../packages/bizsim-pack/scripts/bsim/env.ts'
@@ -757,118 +919,5 @@ test('test runners fail fast with exact vendor-build recovery when vendored DSH 
   }
 })
 
-test('gui launcher enforces symmetric reuse isolation for --inspector, --overlays, and explicit --permission-mode', async (ctx) => {
-  if (process.platform === 'win32' || !has('bash') || !has('curl')) {
-    ctx.skip('needs bash and curl')
-    return
-  }
-  const { temp, fake } = freshRoot()
-  const pack = path.join(temp, 'packages/bizsim-pack')
-  const ws = path.join(temp, 'project')
-  const stateFile = path.join(temp, 'runtime/sym.state')
-  const fakeInspPatch = path.join(temp, 'runtime/fake-inspector.patch.yml')
-  fs.mkdirSync(path.join(temp, 'runtime'), { recursive: true })
-  fs.writeFileSync(fakeInspPatch, '- insert: []\n')
-  const port = await freePort()
-  const env = {
-    ...process.env,
-    BSIM_TEST_PACK: pack,
-    BSIM_GUI_STATE: stateFile,
-    BSIM_INSPECTOR_PATCH: fakeInspPatch,
-  }
-  interface GuiOut { status: string; pid: number; port: number; url: string; inspector?: boolean; overlays?: boolean; permission: string }
-  const runGui = (extra: string[]): GuiOut => {
-    const res = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', ws, '--port', String(port), '--json', ...extra,
-    ], { cwd: temp, env })
-    assert.equal(res.status, 0, res.stderr || res.stdout)
-    return JSON.parse(res.stdout.trim().split('\n').at(-1) ?? '{}') as GuiOut
-  }
-  const fetchArgs = async (url: string): Promise<string[]> => {
-    const base = url.split('?')[0] ?? url
-    const res = await fetch(`${base}__args`)
-    return await res.json() as string[]
-  }
-  const isDead = (pid: number): boolean => {
-    try { process.kill(pid, 0); return false } catch { return true }
-  }
-  try {
-    // A: Start with --inspector
-    const hostA = runGui(['--inspector'])
-    assert.equal(hostA.status, 'started')
-    assert.equal(hostA.inspector, true)
-    assert.ok((await fetchArgs(hostA.url)).includes(fakeInspPatch))
-
-    // B: Plain start MUST NOT reuse --inspector host (reverse isolation)
-    const hostB = runGui([])
-    assert.equal(hostB.status, 'started', 'plain start must replace --inspector instance instead of reusing it')
-    assert.notEqual(hostB.pid, hostA.pid)
-    assert.equal(hostB.inspector, undefined)
-    assert.equal(isDead(hostA.pid), true, `prior --inspector pid ${hostA.pid} must be stopped`)
-    assert.equal((await fetchArgs(hostB.url)).includes(fakeInspPatch), false)
-
-    // C: Second plain start MUST hit hot reuse (no regression to fast path)
-    const hostC = runGui([])
-    assert.equal(hostC.status, 'reused')
-    assert.equal(hostC.pid, hostB.pid)
-
-    // D: Plain -> --overlays MUST replace; --overlays -> plain MUST replace
-    const hostD = runGui(['--overlays'])
-    assert.equal(hostD.status, 'started', '--overlays must replace plain instance')
-    assert.notEqual(hostD.pid, hostB.pid)
-    assert.equal(hostD.overlays, true)
-    assert.ok((await fetchArgs(hostD.url)).includes('tools/dev/overlays/dev-fullaccess.yml'))
-
-    const hostE = runGui([])
-    assert.equal(hostE.status, 'started', 'plain start must replace --overlays instance')
-    assert.notEqual(hostE.pid, hostD.pid)
-    assert.equal(hostE.overlays, undefined)
-    assert.equal((await fetchArgs(hostE.url)).includes('tools/dev/overlays/dev-fullaccess.yml'), false)
-
-    // E: Explicit --permission-mode mismatch MUST replace, while plain call without flag keeps reusing recorded permission
-    const hostF = runGui(['--permission-mode', 'danger-full-access'])
-    assert.equal(hostF.status, 'started')
-    assert.equal(hostF.permission, 'danger-full-access')
-    const hostFReuse = runGui([])
-    assert.equal(hostFReuse.status, 'reused', 'plain start without explicit --permission-mode keeps reusing healthy host')
-    assert.equal(hostFReuse.pid, hostF.pid)
-    const hostG = runGui(['--permission-mode', 'workspace-write'])
-    assert.equal(hostG.status, 'started', 'explicit --permission-mode mismatch must replace host')
-    assert.notEqual(hostG.pid, hostF.pid)
-    assert.equal(hostG.permission, 'workspace-write')
-
-    // F: Legacy state file lacking GUI_INSPECTOR / GUI_OVERLAYS / GUI_DSH_BIN keeps reusing cleanly on plain start
-    const legacyState = fs.readFileSync(stateFile, 'utf8')
-      .split('\n')
-      .filter(line => !line.startsWith('GUI_INSPECTOR=') && !line.startsWith('GUI_OVERLAYS=') && !line.startsWith('GUI_DSH_BIN='))
-      .join('\n')
-    fs.writeFileSync(stateFile, legacyState)
-    const legacyReuse = runGui([])
-    assert.equal(legacyReuse.status, 'reused', 'legacy gui.state without GUI_INSPECTOR/GUI_OVERLAYS/GUI_DSH_BIN must remain reusable')
-    assert.equal(legacyReuse.pid, hostG.pid)
-
-    // G: Explicit --dsh-bin replaces recorded non-external GUI_MODE and switching to another --dsh-bin path replaces host
-    const builtState = fs.readFileSync(stateFile, 'utf8').replace(/^GUI_MODE=external$/m, 'GUI_MODE=built')
-    fs.writeFileSync(stateFile, builtState)
-    const hostH = runGui([])
-    assert.equal(hostH.status, 'started', 'explicit --dsh-bin must replace non-external GUI_MODE host')
-    assert.notEqual(hostH.pid, hostG.pid)
-
-    const fakeAlt = path.join(temp, 'fake-dsh-alt.ts')
-    fs.copyFileSync(fake, fakeAlt)
-    fs.chmodSync(fakeAlt, 0o755)
-    const altRes = bash([
-      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fakeAlt,
-      '--workspace', ws, '--port', String(port), '--json',
-    ], { cwd: temp, env })
-    assert.equal(altRes.status, 0, altRes.stderr || altRes.stdout)
-    const hostI = JSON.parse(altRes.stdout.trim().split('\n').at(-1) ?? '{}') as GuiOut
-    assert.equal(hostI.status, 'started', 'switching to a different --dsh-bin path must replace recorded external host')
-    assert.notEqual(hostI.pid, hostH.pid)
-  } finally {
-    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env })
-    fs.rmSync(temp, { recursive: true, force: true })
-  }
-})
+// Symmetric reuse isolation test moved into fresh-start gui launcher block above.
 
