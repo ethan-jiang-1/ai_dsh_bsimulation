@@ -74,10 +74,9 @@ export function useStudio(key?: string | null): StudioViewState {
     const offData = onStoreData((changedKey) => {
       if (changedKey !== key) return
       const nextFp = projectionFingerprint(key)
-      if (!nextFp) return
-      // An empty fingerprint means the session had no run yet. The first active
-      // case *is* a transition: fetch, or the detail stays on its mount-time
-      // `no-run` response until an unrelated phase change (BUG-743).
+      // An empty fingerprint is a value, not "nothing to compare": the first
+      // active case and the loss of the last one are both transitions, or the
+      // detail keeps showing the previous state (BUG-743).
       if (nextFp !== lastFp) {
         lastFp = nextFp
         fetchStudio()

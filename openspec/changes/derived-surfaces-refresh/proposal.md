@@ -5,10 +5,9 @@
 Three derived surfaces keep a stale copy of the fact they render:
 
 1. **BUG-747**: the process rail asks whether *any* recorded `review_route` was `finalize`, so a human who records `finalize` and then switches to `candidates` still sees the candidate lanes as skipped.
-2. **BUG-746**: `bsim migrate-case` rebuilds `state.json`, `RUN.md`, `RUN_RECORD.md`, and `CURRENT.md` under the new identity but copies `panel/brief.md` verbatim, so the migrated case's panel brief still names the source `run_id` and fails `--gate panel`.
-3. **BUG-743**: `useStudio` and `useProcess` ignore the first projection fingerprint change after mount when the initial fingerprint was empty (`no-run`), so a session that binds to a case shows the mount-time `no-run` detail until an unrelated phase change.
+2. **BUG-743**: `useStudio` and `useProcess` ignore the first projection fingerprint change after mount when the initial fingerprint was empty (`no-run`), so a session that binds to a case shows the mount-time `no-run` detail until an unrelated phase change.
 
-The shared rule: a derived surface is re-derived from its authoritative source at the point that source changes — it never keeps a cached or historical copy.
+The shared rule (one contract family): **a read-only derived view is re-derived from its authoritative source at the point that source changes** — the route from the latest ledger row, the detail from the live projection fingerprint — and never keeps a historical copy. BUG-746 (rebinding a migrated copy's identity) is a write, so it lands separately in `migrate-brief-identity`.
 
 ## 可观察断言
 
@@ -19,7 +18,6 @@ The shared rule: a derived surface is re-derived from its authoritative source a
 ## What Changes
 
 - `buildProcessDetail` derives the route from the latest `review_route` row.
-- `bsim migrate-case` rewrites the `- Run:` line of `panel/brief.md` in the staged copy (the source stays byte-identical).
 - `useStudio`/`useProcess` fetch whenever the fingerprint differs, including from an empty `no-run` fingerprint.
 - 明确不做: no change to the phase vocabulary, the panel's grading, or the projection protocol; no `vendor/dsh` edit.
 
@@ -35,7 +33,7 @@ The shared rule: a derived surface is re-derived from its authoritative source a
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/cockpit/process.ts`, `packages/bizsim-pack/scripts/bsim/commands/migrate.ts`, `packages/bizsim-pack/src/client/contract/store.ts`, `packages/bizsim-pack/src/client/contract/studio-store.ts`
+- Owner files: `packages/bizsim-pack/src/cockpit/process.ts`, `packages/bizsim-pack/src/client/contract/store.ts`, `packages/bizsim-pack/src/client/contract/studio-store.ts`
 - Compatibility: a run whose latest route is `finalize` still skips the candidate lanes; a legacy case without `panel/brief.md` migrates as before; the hooks still ignore unchanged fingerprints (no polling storm).
 - Acceptance: `tests/contracts/cockpit-documents.spec.ts` (747), `tests/cli/commands.spec.ts` (746), `tests/contracts/cockpit-studio.spec.ts` (743), the cockpit/client/CLI suites, `pnpm backlog:prove-red` on all three cards.
 
@@ -44,9 +42,9 @@ The shared rule: a derived surface is re-derived from its authoritative source a
 - source_issue: `BUG-747-process-detail-marks-validated-skipped-on-superseded-finalize-route`
 - change_count: 1
 - this_change: `derived-surfaces-refresh`
-- carried_issues: `BUG-746-migrate-case-leaves-stale-panel-brief-run-id`, `BUG-743-use-studio-and-use-process-stuck-on-no-run-after-case-bind`
-- why_this_many: one contract — a derived surface re-derives from its source when the source changes — with three small owners; landing them together keeps one review and one archive instead of three.
-- not_split_because: the three defects are the same rule (a cached or historical copy outliving its source) at three surfaces; splitting would repeat the same review three times.
+- carried_issues: `BUG-743-use-studio-and-use-process-stuck-on-no-run-after-case-bind`
+- why_this_many: one contract — a read-only derived view re-derives from its source when the source changes — with two small owners (the process builder and the two client hooks); landing them together keeps one review and one archive.
+- not_split_because: both defects are the same read rule (a cached or historical copy outliving its source) on read-only views; BUG-746 is a write (rebinding identity) and lands in its own change.
 - landing_order: 1/1
 
 ## Change Focus

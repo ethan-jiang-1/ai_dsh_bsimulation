@@ -1248,6 +1248,12 @@ test('useStudio and useProcess refetch when projection transitions from no-run t
     assert.equal(processFetches, 1, 'the first active case must refetch process')
     assert.equal(studioFetches, 1, 'the first active case must refetch studio')
     assert.notEqual((procBox.current?.data as { code?: string } | null)?.code, 'no-run', 'the detail leaves no-run')
+
+    // The reverse transition is a change too: losing the case must clear the view.
+    hasRun = false
+    loadProjection('session:s-bind')
+    await settle(runtime, Harness, {})
+    assert.equal(procBox.current?.data === null || (procBox.current?.data as { code?: string } | null)?.code === 'no-run', true, 'losing the case clears the process detail')
   } finally {
     globalThis.fetch = origFetch
     runtime.dispose()

@@ -2,7 +2,7 @@
 status: 已落修
 opened: 2026-12-13
 severity: P1
-fix: derived-surfaces-refresh
+fix: migrate-brief-identity
 family: none
 ---
 

@@ -5,7 +5,6 @@
 | Card | Trigger | Symptom | Permanent regression |
 |---|---|---|---|
 | BUG-747 | ledger records `review_route finalize` then `candidates` | the candidate lanes render `skipped` although the run is in `candidates` | `tests/contracts/cockpit-documents.spec.ts :: buildProcessDetail uses the latest review_route option instead of a historical finalize row when advancing to candidates` |
-| BUG-746 | `bsim migrate-case` on a reviewed case with a filled panel | the copy's `panel/brief.md` names the source run id and fails `--gate panel` | `tests/cli/commands.spec.ts :: bsim migrate-case updates panel/brief.md Run identity so migrated reviewed case passes --gate panel` |
 | BUG-743 | a session binds its first case while the detail tab is mounted | `useStudio`/`useProcess` keep the mount-time `no-run` detail | `tests/contracts/cockpit-studio.spec.ts :: useStudio and useProcess refetch when projection transitions from no-run to an active case` |
 
 ## Context
@@ -25,7 +24,7 @@
 
 1. **`process.ts` takes the last `review_route` row** (`[...hitl].reverse().find(...)`), because the rail renders the current route and the ledger is chronological.
 2. **`migrate.ts` rewrites only the `- Run:` line** of the staged `panel/brief.md` through `writeAtomic`, leaving the source untouched and every other line byte-identical.
-3. **Both hooks compare fingerprints unconditionally** (`nextFp !== lastFp`); the empty fingerprint is a value, so the first active case fetches. Unchanged fingerprints still skip, so the no-polling guarantee holds (the existing refresh test stays green).
+3. **Both hooks compare fingerprints unconditionally** (`nextFp !== lastFp`); the empty fingerprint is a value, so the first active case fetches *and* the loss of the last case clears the detail. Unchanged fingerprints still skip, so the no-polling guarantee holds (the existing refresh test stays green).
 4. **Three regressions, one change**: each card keeps its own red→green and its own reverse-patch proof in `pnpm backlog:prove-red`.
 
 ## Alternatives
@@ -38,8 +37,7 @@
 
 ## Risks / Trade-offs
 
-- A ledger with an ambiguous trailing row (e.g. a malformed `review_route`) falls back to the previous route; the reversal keeps the latest valid row.
-- A migrated panel brief that lacks a `- Run:` line is left untouched (the panel gate then reports the missing binding, which is the honest outcome).
+- The latest row wins; a malformed trailing `review_route` therefore reads as "not finalize", which keeps the candidate lanes visible rather than skipping them silently.
 - The hooks now fetch on the first active case; that is one fetch per session bind, not a poll.
 
 ## Migration Plan

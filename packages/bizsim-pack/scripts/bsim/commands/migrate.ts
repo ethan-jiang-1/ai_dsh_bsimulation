@@ -98,7 +98,15 @@ export const migrateCase = {
             const panelBrief = path.join(staging, 'panel/brief.md')
             if (caseFiles(staging).kind(panelBrief) === 'file') {
               const briefText = caseFiles(staging).read(panelBrief)
-              const rewritten = briefText.replace(/^(\s*-\s*Run:\s*).*$/mu, `$1${next.run_id}`)
+              // The panel gate reads labels case-insensitively, so the rewrite must
+              // match the same grammar (and not a fenced example above it).
+              const lines = briefText.split('\n')
+              let fenced = false
+              const rewritten = lines.map((line) => {
+                if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
+                if (fenced) return line
+                return line.replace(/^(\s*-\s*run:\s*).*$/iu, `$1${next.run_id}`)
+              }).join('\n')
               if (rewritten !== briefText) writeAtomic(staging, panelBrief, rewritten)
             }
             writeRunMd(staging, next, readQuestion(rawSource))
