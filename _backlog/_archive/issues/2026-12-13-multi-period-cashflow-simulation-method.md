@@ -10,7 +10,7 @@ review_note: AC1: shared/methods/multi-period-cashflow.ts + lib/methods/multi-pe
 
 # Issue: 落地第二商业模拟范式 multi-period-cashflow（多期经营现金流与路径/TCO 对比）
 
-> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
+> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
 
 ## 问题与期望结果
 

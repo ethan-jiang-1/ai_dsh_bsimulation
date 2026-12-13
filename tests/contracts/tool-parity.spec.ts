@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import { BIZSIM_TYPED_TOOL_NAMES } from '../../packages/bizsim-pack/src/host/typed-tools.ts'
 import { at } from '../helpers/paths.ts'
 
 interface YamlTypeApi {
@@ -117,6 +118,8 @@ export const EXPECTED_ROLE_TOOLS: Readonly<Record<string, readonly string[]>> = 
   ],
 })
 
+export const EXPECTED_LEAD_HOST_TYPED_TOOLS = ['bizsim_calc', 'bizsim_check', 'bizsim_state'] as const
+
 const FORBIDDEN_UPSTREAM_TOOLS = [
   '@deepseek-ai/dsh-tool-office',
   '@deepseek-ai/dsh-tool-agent-team',
@@ -210,6 +213,12 @@ test('cordis.patch.yml suppresses host office skills and agent-team chrome witho
 })
 
 test('checkToolParity rejects an injected rogue upstream tool or widened worker surface (negative control)', () => {
+  assert.deepEqual([...BIZSIM_TYPED_TOOL_NAMES].sort(), [...EXPECTED_LEAD_HOST_TYPED_TOOLS])
+  for (const role of Object.keys(EXPECTED_ROLE_TOOLS)) {
+    for (const pluginName of EXPECTED_ROLE_TOOLS[role] ?? []) {
+      assert.equal(pluginName.includes('bizsim_'), false, `${role} yaml preset must not hardcode host typed tools`)
+    }
+  }
   const leaked = {
     ...EXPECTED_ROLE_TOOLS,
     analyst: [...(EXPECTED_ROLE_TOOLS.analyst ?? []), '@deepseek-ai/dsh-tool-office', '@deepseek-ai/dsh-tool-bash'],

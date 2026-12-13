@@ -26,6 +26,7 @@ block instead of scanning the whole table.
 | agent/orchestration | The Lead reads and searches only the workspace, the attachment store, and human-given paths | `tests/lib/evidence/trajectory-diagnose.spec.ts` :: a recorded Lead turn that searches the host home tree is flagged and an attachment and workspace only turn is clean |
 | agent/orchestration | Checkpoint asks stay on the preset's bounded timed budget | `tests/contracts/presets.spec.ts` :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout |
 | agent/orchestration | The Lead opens every simulation with a kickoff briefing before the first decision card | `tests/contracts/kickoff-briefing.spec.ts` :: the start skill opens with a human sentence and a kickoff briefing before the H0 card |
+| agent/orchestration | Lead simulation inner-loop typed tools complement shell gates without crossing role isolation | `tests/lib/host/host-typed-tools.spec.ts` :: multi-period-cashflow case executes in real AgentLoop turn via Lead typed tools without touching state.json |
 | artifacts/assessment | D-ID rows declare settlement | `tests/lib/gates/did-settlement.e2e.ts` :: a settled D-ID needs evidence_ready and a real reviewer |
 | artifacts/assessment | Only settled D-IDs support a conclusion | `tests/lib/gates/did-settlement.e2e.ts` :: a draft D-ID in the core conclusion fails |
 | artifacts/basis | Every run owns one Basis ledger | `tests/lib/run/run.spec.ts` :: init creates a structurally valid run |
@@ -123,6 +124,7 @@ block instead of scanning the whole table.
 | platform/host-boundary | Fresh homes inherit model credentials within strict boundaries | `tests/lib/host/host-credentials.spec.ts` :: a fresh home inherits the default home model credential |
 | platform/host-boundary | The bundle purifies host-level Office skills, Team UI, and official home brand canvas as overridable bases | `tests/contracts/dsh-bundle-composition.spec.ts` :: the composed BizSim profile hides every non-business chrome row, ui-trajectory included, and a user patch re-enables it |
 | platform/host-boundary | The host half provides the zero-dependency ctx.bizsim Cordis service | `tests/contracts/dsh-plugin-lifecycle.spec.ts` :: host plugin provides ctx.bizsim service on a real Cordis Context and unregisters it cleanly on dispose |
+| platform/host-boundary | The host half registers Lead-only case-scoped BizSim typed tools | `tests/lib/host/host-typed-tools.spec.ts` :: host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of startup order and disposes cleanly |
 | run/evidence | Evidence and PEV bind the active iteration and Basis digest | `tests/lib/gates/iteration-binding.e2e.ts` :: a stale assessment iteration or digest fails the assessment gate |
 | run/evidence | PEV follows the active confirmed candidate set | `tests/lib/gates/comparison-round.e2e.ts` :: the pev gate aggregates every confirmed member in the current round |
 | run/evidence | Closed runs publish only after present via log or portable receipt | `tests/lib/delivery/publish.spec.ts` :: a receipt that disagrees with a readable log fails closed |

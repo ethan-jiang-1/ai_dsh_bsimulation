@@ -10,7 +10,7 @@ review_note: AC1: docs/engineering/customization-architecture.md + 3 SOPs + CONT
 
 # Issue: 显性化定制架构地图、Fresh Agent SOP、源码生成扩展目录与 what-if 公式单一事实源收敛
 
-> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
+> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
 
 ## 问题与期望结果
 
@@ -37,7 +37,7 @@ review_note: AC1: docs/engineering/customization-architecture.md + 3 SOPs + CONT
 
 1. Round 2 源码与门禁验真已确认：`checks/gates/hygiene.ts` 将 `.agents/` 与 `.pi/` 列为 `LOCAL_DIRS` 禁止入库；追踪式开发者定制指南与 SOP 唯一归属为 `docs/engineering/`（现行规程）或 `openspec/methods/`，生成式目录归属 `docs/reference/`，运行期角色技能继续留在 `packages/bizsim-pack/presets/` 下按 `checks/gates/pack.ts` 校验。
 2. `git grep` 已确认 `SHARED_FORMULAS` / `FORMULAS` 仅被 4 个文件直接触及：`packages/bizsim-pack/src/shared/what-if.ts`、`packages/bizsim-pack/src/lib/calc.ts`、`packages/bizsim-pack/src/cockpit/studio.ts` 与 `packages/bizsim-pack/src/client/contract/what-if-calc.ts`；另外 `packages/bizsim-pack/tsconfig.client.json` 允许客户端读取 `src/shared/` 而不允许读取 `src/lib/`。
-3. 本卡为长远演进 4 波次路线图的 **Wave 1**，独立可落地，并作为 [Wave 2 Issue](../../issues/2026-12-13-simulation-method-registry-and-host-service.md) 的干净基线前置。
+3. 本卡为长远演进 4 波次路线图的 **Wave 1**，独立可落地，并作为 [Wave 2 Issue（已结）](./2026-12-13-simulation-method-registry-and-host-service.md) 的干净基线前置。
 
 ## 未决问题
 

@@ -64,9 +64,11 @@ export function createBizSimHostService(): BizSimHostService {
  * @param ctx - Host Cordis Context (ignored cleanly if `provide` is absent).
  * @returns Optional unregister disposer, or `null` when `ctx.provide` is unavailable.
  */
-export function installBizSimService(ctx: BizSimProvideContext): (() => void) | null {
+export function installBizSimService(
+  ctx: BizSimProvideContext,
+  service: BizSimHostService = createBizSimHostService(),
+): (() => void) | null {
   if (typeof ctx.provide !== 'function') return null
-  const service = createBizSimHostService()
   const dispose = ctx.provide('bizsim', service)
   return typeof dispose === 'function' ? dispose : () => {}
 }

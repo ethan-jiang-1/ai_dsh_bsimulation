@@ -16,11 +16,12 @@ import {
 import { BIZSIM_ERROR_CODES } from './shared/contracts.ts'
 import { registerCockpitRoutes, type CockpitWebServerLike } from './cockpit/routes.ts'
 import { installCredentialInheritance } from './host/credentials.ts'
-import { installBizSimService } from './host/bizsim-service.ts'
+import { createBizSimHostService, installBizSimService } from './host/bizsim-service.ts'
 import { installDefaultWorkspaceBootstrap } from './host/default-workspace.ts'
 import { installPresentReceipts } from './host/receipts.ts'
 import { installSessionLink } from './host/session-link.ts'
 import { emitHostTrace, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.ts'
+import { installBizSimTypedTools, type HostToolsServiceLike } from './host/typed-tools.ts'
 import { effectiveWorkingDirOf, sessionDirectoryOf } from './host/workspace.ts'
 
 /**
@@ -201,6 +202,8 @@ export interface HostChildContext {
   readonly logger?: unknown
   /** Optional webServer service registered on the child Context. */
   readonly webServer?: CockpitWebServerLike | undefined
+  /** Optional DSH ToolsService registered on the child Context. */
+  readonly tools?: HostToolsServiceLike | undefined
   /** Register a disposable effect inside the injected scope. */
   readonly effect: (fn: () => () => void, label?: string) => unknown
 }
@@ -334,7 +337,16 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
 
   // Provide ctx.bizsim for sibling host hooks and DSH Typed Tools; automatically
   // unregistered when the plugin fiber unloads.
-  installBizSimService(ctx)
+  const bizsimService = createBizSimHostService()
+  installBizSimService(ctx, bizsimService)
+
+  // Expose Lead-only case-scoped typed tools when DSH ToolsService activates.
+  ctx.inject(['tools'], (child) => {
+    child.effect(
+      () => installBizSimTypedTools(child, bizsimService),
+      'bizsim: typed tools',
+    )
+  })
 
   // A fresh environment must not ask the user for a key it already has
   // (BUG-095). The seam is provided by a sibling row that may activate after

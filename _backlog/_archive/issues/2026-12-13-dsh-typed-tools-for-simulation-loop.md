@@ -1,7 +1,11 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-13
 type: Feature
+review: user
+reviewed: 2026-12-13
+reviewer: human:user
+review_note: AC1: packages/bizsim-pack/src/host/typed-tools.ts registers bizsim_calc/bizsim_state/bizsim_check with DSH JSON Schemas verified by tests/lib/host/host-typed-tools.spec.ts; AC2: dual R-014 isolation (when + ctx.tools.guard() returning BIZSIM_TOOL_ROLE_DENIED) verified by tests/lib/host/host-typed-tools.spec.ts and tests/contracts/tool-parity.spec.ts; AC3: multi-method execution across what-if and multi-period-cashflow without mutating state.json verified by tests/lib/host/host-typed-tools.spec.ts; AC4: pnpm build:pack, pnpm test:coverage, tests/contracts/host-exports.spec.ts, tests/evidence/snapshot-scenarios.e2e.ts, and pnpm verify --strict-warnings pass green
 ---
 
 # Issue: 为模拟内循环暴露条件挂载、Lead 专用的 DSH Typed Tools（bizsim_calc / bizsim_state / bizsim_check）
@@ -17,7 +21,7 @@ type: Feature
 
 ### 期望结果
 
-在 [Wave 2（已结）](../_archive/issues/2026-12-13-simulation-method-registry-and-host-service.md) `ctx.bizsim` 服务与 [Wave 3（已结）](../_archive/issues/2026-12-13-multi-period-cashflow-simulation-method.md) 多方法验证完成后，在宿主插件为 Lead 模拟内循环暴露最小、Thin Adapter 形态的 3 个 DSH Typed Tools：
+在 [Wave 2（已结）](./2026-12-13-simulation-method-registry-and-host-service.md) `ctx.bizsim` 服务与 [Wave 3（已结）](./2026-12-13-multi-period-cashflow-simulation-method.md) 多方法验证完成后，在宿主插件为 Lead 模拟内循环暴露最小、Thin Adapter 形态的 3 个 DSH Typed Tools：
 1. **`bizsim_calc`、`bizsim_state`、`bizsim_check` 三个结构化工具**：通过零依赖 `ctx.tools.register(rawDef, { when })` 注册，100% 委托给 `ctx.bizsim`（保证与 `bsim` CLI 同构单源逻辑、零商业逻辑分叉），结构化 JSON Schema 同时兼容 `what-if` 与 `multi-period-cashflow` 两种方法。
 2. **条件挂载 + 单调防御纵深隔离（严格守卫 `R-014`）**：
    - 可见性 predicate `when`：仅当会话归属预设为 `lead` 且当前工作区存在活跃 BizSim 案例时才暴露上述 3 个工具（普通问答或其它工作区零污染）；
@@ -40,13 +44,11 @@ type: Feature
 
 ## 未决问题
 
-1. **前置依赖未落地**：需待 Wave 2 与 Wave 3 归档后，依据经过两种方法验证的 `ctx.bizsim` 接口签名定稿 3 个工具的精确 JSON Schema。
-2. **只读预览 vs 场景落盘边界**：需在进入 `待落地` 前明确 `bizsim_calc` 默认定位为无副作用试算预览还是允许经由 `ctx.bizsim`（复用 `bsim calc` 唯一写入实现）写出 `scenarios/` 下推导产物（严格遵守 `R-019` 唯一 `state.json` 写者与 `R-026` 只读无锁检查边界）。
-3. **稳定版 PTC / Workflow 是否保持延后**：在推进到 `待落地` 时复核 `probe:trajectory` 数据，如仅 3 个 Thin Adapter 工具已充分消除内循环试错，则继续保持延后而不无故增肥包声明。
+（无——已全部定案：Wave 2 `ctx.bizsim` 与 Wave 3 `multi-period-cashflow` 已归档；`bizsim_calc` 默认无副作用试算预览 `write: false`，仅在显式 `write: true` 时经 `ctx.bizsim.runCaseCalc(runDir, { write: true })` 写回 `scenarios/` 下推导产物并严守 `R-019` 绝不写 `state.json`；继续保持 `dsh-ptc-runtime` 与 `dsh-tool-workflow` 延后、`R-014` `when` + `ctx.tools.guard()` 双重隔离。）
 
 ## 下一步
 
-待 Wave 2 与 Wave 3 归档后，收敛 `bizsim_calc` 的读写契约与实测轨迹需求，确认 `tests/contracts/tool-parity.spec.ts` 预期清单，将本卡推进至 `待落地` 并发起 OpenSpec 变更 `dsh-typed-tools-for-simulation-loop`。
+Wave 2 与 Wave 3 已归档，`bizsim_calc` 读写契约及 3 个 Thin Adapter JSON Schema 已定稿；将本卡推进至 `待落地` 并发起 OpenSpec 变更 `dsh-typed-tools-for-simulation-loop` 实施落地。
 
 ## 方案与取舍
 
@@ -73,3 +75,7 @@ type: Feature
 - why_this_many: 1 contract change delivers the minimal 3-tool Lead-only Typed Tool adapter over ctx.bizsim with dual R-014 isolation guards and ToolsService verification
 - not_split_because: All three inner-loop tools share one host registration, when/guard policy, and ToolsService + AgentPresetRegistry parity test harness
 - landing_order: Wave 4 of 4 (after 2026-12-13-simulation-method-registry-and-host-service and 2026-12-13-multi-period-cashflow-simulation-method)
+
+## 落地关联
+
+- change: `dsh-typed-tools-for-simulation-loop` (archived 2026-12-13)

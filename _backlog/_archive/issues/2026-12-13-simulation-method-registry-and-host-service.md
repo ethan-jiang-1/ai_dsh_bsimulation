@@ -10,7 +10,7 @@ review_note: AC1: 3-layer registry packages/bizsim-pack/src/{shared,lib}/methods
 
 # Issue: 引入三层同构 SimulationMethod 注册表、state.json v12 方法声明与零依赖 ctx.bizsim 宿主服务
 
-> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
+> 来源研究：[面向后续演进的 BizSim 柔韧扩展框架与 Fresh Agent 显性化设计](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/README.md)（架构总论：[extensible-bizsim-framework-and-agent-legibility.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/extensible-bizsim-framework-and-agent-legibility.md)；源码验真与 Blueprint：[2026-12-13-technical-seam-and-issue-blueprint.md](../research/2026-12-13-extensible-bizsim-framework-and-agent-legibility/2026-12-13-technical-seam-and-issue-blueprint.md)）
 
 ## 问题与期望结果
 
@@ -33,7 +33,7 @@ review_note: AC1: 3-layer registry packages/bizsim-pack/src/{shared,lib}/methods
 ### 明确不做
 
 - 本卡**不落地** `multi-period-cashflow` 新方法正文（由 [Wave 3 Issue（已结）](./2026-12-13-multi-period-cashflow-simulation-method.md) 承载，保证抽象与第二个实体严格分离）。
-- 本卡**不向模型暴露** DSH Typed Tools（由 [Wave 4 Issue](../../issues/2026-12-13-dsh-typed-tools-for-simulation-loop.md) 承载）。
+- 本卡**不向模型暴露** DSH Typed Tools（由 [Wave 4 Issue（已结）](./2026-12-13-dsh-typed-tools-for-simulation-loop.md) 承载）。
 - 本卡**不动摇** `R-019`（`bsim` 为唯一 `state.json` 写者）与 `R-023`（H0/Basis/H1/H2 HITL 门控与 PEV）。
 
 ## 当前情况
