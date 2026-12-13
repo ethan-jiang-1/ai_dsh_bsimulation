@@ -355,7 +355,7 @@ function checkLeadValidateTampering(cache: LeadPevEvidenceCache, rel: string, er
     return
   }
   const validateLower = `${rel}/VALIDATE.md`.replaceAll('\\', '/').toLowerCase()
-  const laneLower = `${rel}`.replaceAll('\\', '/').toLowerCase()
+  const laneLower = rel.replaceAll('\\', '/').toLowerCase()
   let matchedTool: string | null = null
   for (const call of cache.mutatingCalls) {
     if (call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool
