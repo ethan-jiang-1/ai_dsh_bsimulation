@@ -93,3 +93,15 @@ Measured after the hardening: with the three rules → exit 0, all seven checks 
 - **8**: `design.md` and `proposal.md` no longer claim the `renderCasesSurface` extraction that did not happen.
 
 Re-measured after these: the surface reports all seven checks true at 1280×900, and (round 54) exits 1 with `zeroMasterOverflow`/`actionsInsideViewport` false when the three rules are removed.
+
+## Archived with the card still open
+
+The change itself archived; `BUG-766` stayed `已落修` because `openspec:archive --close` demands a `backlog:prove-red … RED … GREEN` note for any bug reaching `已修`, and this card cannot earn one:
+
+- the reverse patch is the three CSS rules;
+- `prove-red` accepts probe views, but the probe reads the gitignored `packages/bizsim-pack/lib/client.js`, absent in prove-red's worktree (probe red there is `ENOENT`, not an assertion);
+- the only `tests|checks/**` coordinate is the pure evaluator, which is fed literal widths and passes with the CSS reverted.
+
+The evidence that does exist is the page-evidence pair: with the rules, `pnpm test:page` exits 0 and all seven checks are true; without them (client rebuilt) it exits 1 with `zeroMasterOverflow` and `actionsInsideViewport` false.
+
+**Two ways to unblock:** teach the dom-replay runner to materialize `lib/client.js` inside prove-red's worktree so `probes/e2e/dom-replay.ts :: casesLongToken` is a legal coordinate; or add a rendered-layout evidence class to `tools/backlog/move.ts`. Fabricating the prove-red string was rejected.
