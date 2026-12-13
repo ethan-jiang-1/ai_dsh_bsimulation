@@ -66,6 +66,7 @@
 | [2026-12-13-repo-quality-dup-nvmrc-hygiene](2026-12-13-repo-quality-dup-nvmrc-hygiene/proposal.md) | 2026-12-13 | — | 0 | 0 | 0 | 12 维诊断体检发现 5 项可直接闭环修复的工程与治理缺口：`CHARTER.md` §15 声明的 `pnpm dup` 未接入 `checks/gates/` 或 CI 且在 `HEAD` 红灯（5 处重复块）；根目录缺少 `.nvmrc` 导致默认 Node 22 壳在 `pnpm lint… | — |
 | [2026-12-13-simulation-method-registry-and-host-service](2026-12-13-simulation-method-registry-and-host-service/proposal.md) | 2026-12-13 | platform/host-boundary, run/gates | 2 | 1 | 0 | Case simulation currently assumes one implicit `what-if` model across `bsim calc`, scenario and structure gates, and Studio projection, while `state.… | — |
 | [2026-12-14-advance-target-phase-plan-level](2026-12-14-advance-target-phase-plan-level/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | A candidate `PLAN.md` may declare `plan_level: sketch` — a pre-comparison convenience with only three tables. The spec says a sketch is not accepted … | — |
+| [2026-12-14-rerun-decision-ledger-preservation](2026-12-14-rerun-decision-ledger-preservation/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | `bsim rerun` rotates every per-iteration artifact directory, and `decisions/` was on that list. Two whole-case facts died with it: the H0 `frame_run … | — |
 | [2026-12-14-view-session-durable-isolation](2026-12-14-view-session-durable-isolation/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | `POST /bizsim/session/enter` with `mode: 'view'` opens a read-only viewer on a case. The host marks that session in a process-local `Set`, and the DS… | — |
 
 ## Sealed epochs

@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: rerun-decision-ledger-preservation
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer5
+review_note: reviewer5 VERDICT approve; pnpm backlog:prove-red BUG-737-rerun-wipes-decisions-breaking-frame-gate-and-recycling-dec-id RED then GREEN
 ---
 
 # BUG-737: bsim rerun 归档清空 decisions/DECISIONS.md 导致 frame/all 门禁永久不可恢复且复用 DEC-001
