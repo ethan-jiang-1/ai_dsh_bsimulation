@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: H2 `adopt` refuses with a named error when a current-schema case has no brief or a malformed condition list, and never throws a raw `TypeError`; a well-formed brief with satisfied guards still adopts.
-- 影响面: `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/brief-core.ts`, `tests/cli/commands.spec.ts`, `tests/lib/gates/artifact-gates.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`, `tests/lib/run/adoption-guard.e2e.ts`
+- 影响面: `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/brief-core.ts`, `tests/cli/commands.spec.ts`, `tests/lib/gates/artifact-gates.spec.ts`, `tests/lib/gates/grammar-corpus.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`, `tests/contracts/module-surface.spec.ts`, `tests/lib/run/adoption-guard.e2e.ts`, `tests/lib/run/comparison-set.e2e.ts`, `tests/lib/run/h2-no-candidate.e2e.ts`, `tests/lib/run/navigation.e2e.ts`; window also names the neighbouring changes' files: `docs/architecture/data-and-storage.md`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/index.ts`, `tests/hitl/egress.spec.ts`, `tests/lib/host/host-typed-tools.spec.ts`, `tests/lib/host/session-trace-contract.spec.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: rule drift (a gate that treats missing evidence as permission) / error-surface (a raw TypeError instead of a named refusal)
@@ -27,4 +27,5 @@
 
 ## Deviation Register
 
+- 影响面 attribution: the change was open while neighbouring changes landed, and the delivery-window resolver spans them; this list names the files this change touched first and labels the rest as the window. Only the first group is owned here.
 - card file: the card's 修好判据 named `tests/lib/case/adopt.spec.ts`, which covers case-copy adoption, not H2 disposition. The regression landed in `tests/cli/commands.spec.ts` (the real `decide` handler) and the card's `永久回归` line was corrected.

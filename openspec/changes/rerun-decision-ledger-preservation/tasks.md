@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: a material rerun starts a fresh comparison round but keeps the case's H0 frame confirmation and its id space; the next decision after any number of reruns issues a never-used id.
-- 影响面: `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/decisions.ts`, `tests/cli/commands.spec.ts`
+- 影响面: `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/decisions.ts`, `tests/cli/commands.spec.ts`; window also names the neighbouring changes' files: `docs/architecture/data-and-storage.md`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/index.ts`, `packages/bizsim-pack/src/lib/brief-core.ts`, `tests/contracts/defensive-coverage.spec.ts`, `tests/contracts/module-surface.spec.ts`, `tests/hitl/egress.spec.ts`, `tests/lib/gates/artifact-gates.spec.ts`, `tests/lib/gates/grammar-corpus.spec.ts`, `tests/lib/host/host-typed-tools.spec.ts`, `tests/lib/host/session-trace-contract.spec.ts`, `tests/lib/run/adoption-guard.e2e.ts`, `tests/lib/run/comparison-set.e2e.ts`, `tests/lib/run/h2-no-candidate.e2e.ts`, `tests/lib/run/navigation.e2e.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: rule drift (gate vs ledger ownership) / state-immutability (H0 provenance) / id uniqueness
@@ -27,4 +27,5 @@
 
 ## Deviation Register
 
+- 影响面 attribution: the change was open while neighbouring changes landed, and the delivery-window resolver spans them; this list names the files this change touched first and labels the rest as the window. Only the first group is owned here.
 - 保留 vs 携带: the first design kept the live ledger across a rerun; `tests/lib/run/failure-rerun.e2e.ts` encodes the existing contract that a rerun starts a fresh comparison round, so the ledger still rotates and only the confirmed H0 `frame_run` row travels forward. The card's `## 修好判据` (frame gate + monotonic ids) holds either way.
