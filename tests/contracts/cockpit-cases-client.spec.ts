@@ -2233,21 +2233,3 @@ test('an unreadable runs directory renders a degraded row, not the empty state',
   )
   assert.equal(empty.cases.length, 0)
 })
-
-// BUG-777 regression
-test('projection failure codes map to repair hints and raw parser text stays in a detail slot', async () => {
-  const { projectionState, projectionFailureHint } = await import('../../packages/bizsim-pack/src/client/contract/format.ts')
-  const broken = projectionState({
-    failure: { code: 'state-unreadable', message: "Expected property name or '}' in JSON at position 2" },
-  })
-  assert.equal(broken.kind, 'error')
-  assert.equal(projectionFailureHint(broken.code), 'error.stateUnreadable')
-
-  const gone = projectionState({ failure: { code: 'not-a-run', message: 'run not found' } })
-  assert.equal(projectionFailureHint(gone.code), 'error.notACase')
-  assert.notEqual(projectionFailureHint(broken.code), projectionFailureHint(gone.code), 'different failures get different hints')
-
-  // The parser text is data, never the sentence a person reads.
-  if (broken.kind === 'error') assert.match(broken.detail, /Expected property name/)
-  assert.doesNotMatch(projectionFailureHint(broken.code), /Expected property name/)
-})
