@@ -49,8 +49,8 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "plan_level sketch"` -> FAIL `AssertionError: Missing expected exception: a thin sketch plan must not reach validated`（`advance --to validated` 返回 0，`state.phase` 已变为 validated）
-- 后绿: 同一命令 -> 1 passed（sketch 被拒且 `state.phase` 仍为 candidates；同候选改声明 draft 后正常推进到 validated）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "plan_level sketch"` -> FAIL `AssertionError: Missing expected exception: a thin sketch plan must not reach validated`（`advance --to validated` 返回 0）
+- 后绿: 同一命令 -> 1 passed（sketch 被拒且 phase 仍为 candidates；同候选改声明 draft 后正常推进到 validated）
 - 变异: `pnpm backlog:prove-red BUG-736-sketch-plan-bypasses-advance-to-validated-and-closed`（反向补丁见下：`advance` 不再传入目标阶段）
 
 ```diff

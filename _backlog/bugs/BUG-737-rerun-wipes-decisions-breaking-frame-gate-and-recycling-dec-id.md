@@ -49,8 +49,8 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "bsim rerun preserves"` -> FAIL `0 !== 1`（`bsim rerun` 后 `bsim check --gate frame` 失败；下一次 `basis_authorize` 重新发出 DEC-001）
-- 后绿: 同一命令 -> 1 passed（H0 `frame_run confirm` 行随案件前移、`--gate frame` 仍 PASS、归档账本保留为 history、新决策为 DEC-003 大于全部历史）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/cli/commands.spec.ts -t "bsim rerun preserves"` -> FAIL `0 !== 1`（`bsim rerun` 后 `--gate frame` 失败；下一次决策重发 DEC-001）
+- 后绿: 同一命令 -> 1 passed（H0 行前移、`--gate frame` PASS、归档账本保留为 history、新决策 DEC-003 大于全部历史）
 - 变异: `pnpm backlog:prove-red BUG-737-rerun-wipes-decisions-breaking-frame-gate-and-recycling-dec-id`（反向补丁见下：不再携带 H0 行、ID 分配器不扫 archive）
 
 ```diff
@@ -72,10 +72,10 @@ index b4bd4577..dfaf26e8 100644
            draft.iteration = old + 1
            draft.phase = 'basis'
 diff --git a/packages/bizsim-pack/src/lib/ledger.ts b/packages/bizsim-pack/src/lib/ledger.ts
-index 7c280937..9c1999ba 100644
+index 13de1dfb..881f6bdf 100644
 --- a/packages/bizsim-pack/src/lib/ledger.ts
 +++ b/packages/bizsim-pack/src/lib/ledger.ts
-@@ -140,7 +140,7 @@ function highestArchivedDecisionId(runDir: string): number {
+@@ -144,7 +144,7 @@ function highestArchivedDecisionId(runDir: string): number {
  }
  
  function nextDecisionId(runDir: string): string {

@@ -53,7 +53,7 @@ family: host-write-egress-fence
 ## 红绿证据
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/dsh-agent-loop-host.spec.ts -t "apply_patch is denied"` -> FAIL `AssertionError: apply_patch must not create human/ANSWERS.json  true !== false`（补丁把 `human/ANSWERS.json` 真的写了出来）
-- 后绿: 同一命令 -> 1 passed（文件不存在、`bin/bsim` 字节不变、普通案件文件仍写入成功）
+- 后绿: 同一命令 -> 1 passed（文件不存在、`bin/bsim` 字节不变、`bash` 写入同路径被拒、普通案件文件仍写入成功）
 - 变异: `pnpm backlog:prove-red BUG-732-apply-patch-bypasses-answers-and-wrapper-write-fence`（反向补丁见下：`argPathsOf` 对 `apply_patch` 不再解析补丁头）
 
 ```diff

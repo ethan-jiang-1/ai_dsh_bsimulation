@@ -48,23 +48,30 @@ family: none
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/host-typed-tools.spec.ts -t "mode=view viewer session remains read-only"` -> FAIL `boot-2: read-only viewer must not see bizsim_calc  false !== true`（重启后的 viewer 重新拿到 typed tools，`bizsim_calc({write:true})` 可执行）
-- 后绿: 同一命令 -> 1 passed（boot-2 仍看不到 typed tools、`bizsim_calc` 以 `BIZSIM_TOOL_ROLE_DENIED` 拒绝、`scenarios/model.json` 字节不变、`state.session_id` 仍为 null）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host/host-typed-tools.spec.ts -t "mode=view viewer session remains read-only"` -> FAIL `boot-2: read-only viewer must not see bizsim_calc  false !== true`（重启后的 viewer 重新拿到 typed tools，且 resume 后的事件让它可认领案件）
+- 后绿: 同一命令 -> 1 passed（boot-2 无 typed tools、`bizsim_calc` 以 `BIZSIM_TOOL_ROLE_DENIED` 拒绝、模型字节不变、`state.session_id` 仍为 null）
 - 变异: `pnpm backlog:prove-red BUG-735-host-view-session-lost-on-restart-allows-write-and-hijack`（反向补丁见下：`isHostViewSession` 只读进程内集合）
 
 ```diff
 diff --git a/packages/bizsim-pack/src/host/workspace.ts b/packages/bizsim-pack/src/host/workspace.ts
-index bf83eef9..fb04fb47 100644
+index 7307deca..16ef68ae 100644
 --- a/packages/bizsim-pack/src/host/workspace.ts
 +++ b/packages/bizsim-pack/src/host/workspace.ts
-@@ -398,10 +398,7 @@ export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
+@@ -408,17 +408,7 @@ export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
  /** True when this session was opened in read-only view mode, in this process or a previous one. */
  export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
    if (typeof sessionId !== 'string' || sessionId === '') return false
 -  if (viewSessionFallback.has(sessionId)) return true
 -  const file = viewMarkFileOf(ctx, sessionId)
 -  if (file === null) return false
--  return lstatOrNull(file) !== null
+-  try {
+-    return lstatOrNull(file) !== null
+-  } catch (error) {
+-    // An unreadable mark must not read as "no mark": the fence fails closed and
+-    // the diagnostic names the cause.
+-    logHost(ctx as HostLoggerContext, 'warn', `view mark unreadable (${errorMessageOf(error)}); treating the session as read-only`)
+-    return true
+-  }
 +  return viewSessionFallback.has(sessionId)
  }
  
