@@ -1,0 +1,54 @@
+---
+status: 调查中
+opened: 2026-12-14
+severity: P1
+fix: none
+family: none
+---
+
+# BUG-764: migrate-case does not rewrite a panel brief label the panel gate accepts
+
+## 症状
+
+把 `panel/brief.md` 的 run 标签写成 gate 合法但非规范的拼写 `* Run：case-run`（星号 bullet + 全角冒号）：
+
+~~~text
+bsim check <src> --gate panel                 -> PASS panel
+bsim migrate-case <src> <ws>/runs/case-mig2   -> exit 0
+grep Run <ws>/runs/case-mig2/panel/brief.md   -> "* Run：case-run"   （未改写）
+bsim check <copy> --gate panel                -> FAIL panel - brief.md: - Run is case-run, not this run (case-mig2)
+~~~
+
+即一个迁移前合法的案件，迁移后 `--gate panel` 失败。BUG-746 的修复目标是「按 gate 的 grammar 改写」，但只覆盖规范拼写。
+
+## 根因
+
+`packages/bizsim-pack/scripts/bsim/commands/migrate.ts` 的改写正则 `/^(\s*-\s*run:\s*)/iu` 只接受 `-` bullet 与 ASCII `:`；gate 的 `LABELED_LINE`（`packages/bizsim-pack/src/lib/document.ts`）是 `/^\s*[-*]\s+([^:：]+)[:：]\s*(.*)$/`，接受 `*`、全角冒号、label 内空格。两者不是同一 grammar。边界：规范拼写仍改写；fenced 行仍跳过；其他 brief 字段不变。
+
+## 复现
+
+~~~sh
+cp -R <closed-decision_review> <ws>/runs/case-run
+sed -i '' 's/- Run: case-run/* Run：case-run/' <ws>/runs/case-run/panel/brief.md
+bsim check <ws>/runs/case-run --gate panel            # PASS
+bsim migrate-case <ws>/runs/case-run <ws>/runs/case-mig2
+bsim check <ws>/runs/case-mig2 --gate panel           # FAIL（期望 PASS）
+~~~
+
+## 本该红的检查
+
+gate-space：迁移改写与 gate 读取的 grammar 一致性面；BUG-746 的回归只测 `- Run:`。
+
+## 修复编组
+
+- 编组: solo
+- 不并组: BUG-767（快照漂移，不同 owner）
+
+## 修好判据
+
+- 永久回归: `tests/cli/commands.spec.ts` :: `migrate-case rewrites every panel-brief run label the panel gate accepts`
+- 边界: 规范标签、fenced 示例、以及 gate 的原有 PASS 不变。
+
+## 修复关联
+
+`packages/bizsim-pack/scripts/bsim/commands/migrate.ts`、`packages/bizsim-pack/src/lib/document.ts`（`labeledLines`）、`tests/cli/commands.spec.ts`。
