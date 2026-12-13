@@ -48,15 +48,15 @@ gate-space：`dom-replay.ts` 的 geometry 语料没有「无空格 token」的�
 ## 修好判据
 
 - 永久回归: `tests/checks/e2e/dom-replay-geometry.test.ts` :: `a list card that an unbreakable token widened is reported, a contained one is not`
-  （`prove-red` 只接受 `tests|checks/**` 的坐标，所以它证的是判定函数；**真机证明在 `probes/e2e/dom-replay.ts` 的 `casesLongTokenReplay`**：1280×900 渲染真实 Cases 列表，`checks.zeroMasterOverflow` / `checks.actionsInsideViewport` 进入探针判定）
+  （判据函数覆盖 `evaluateCardOverflow`；**真机证明在 `probes/e2e/dom-replay.ts` 的 `casesLongTokenReplay`**：1280×900 渲染真实 Cases 列表，`checks.zeroMasterOverflow` / `checks.actionsInsideViewport` 进入探针判定）
 - 边界: 390/1280 既有所有 surface 断言保持绿；正常标题布局不变。
 
 ## 红绿证据
 
-- 先红（真机）: 撤掉三条 CSS 规则并重建 client 后跑 `pnpm test:page` → **exit 1**，`report.casesLongToken.checks.zeroMasterOverflow = false`、`actionsInsideViewport = false`（1280×900，400 字符无空格标题）
-- 后绿（真机）: 恢复三条规则（`.bsim-list` 轨道 `minmax(0,1fr)`、`.bsim-case{min-width:0}`、标题 `overflow-wrap:anywhere`）→ **exit 0**，两项 checks 均为 true
+- 先红: 撤掉三条 CSS 规则并重建 client 后跑 `pnpm test:page` → **exit 1**，`report.casesLongToken.checks.zeroMasterOverflow = false`、`actionsInsideViewport = false`（1280×900，400 字符无空格标题）
+- 后绿: 恢复三条规则（`.bsim-list` 轨道 `minmax(0,1fr)`、`.bsim-case{min-width:0}`、标题 `overflow-wrap:anywhere`）→ **exit 0**，两项 checks 均为 true
 - 为什么换面: 早先两次尝试都无法观测——矩阵卡片的标题被 `-webkit-line-clamp` + `overflow:hidden` 裁掉，且矩阵包装层已带 `min-width:0`；`pnpm test:page` 因此撤不撤 CSS 都退出 0。真机 Cases 页在 1280 下才由**行**（grid track）撑开
-- 变异: `pnpm backlog:prove-red BUG-766-cases-long-token-overflow` → RED then GREEN（覆盖判定函数 `evaluateCardOverflow`；布局本身由上面的探针红绿记录）
+- 变异: 上面两行即反向实验（撤规则→红、恢复→绿）。`pnpm backlog:prove-red BUG-766-cases-long-token-overflow` 目前无法覆盖本卡：它接受 `tests|checks/**` 或 probe 视图，而 probe 读取被 gitignore 的 `packages/bizsim-pack/lib/client.js`，在 prove-red 的一次性 worktree 里不存在（reviewer5 指出代码支持 probe 视图，因此这是 build 缺口，不是路径限制）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/surface.css a/packages/bizsim-pack/src/client/contract/surface.css

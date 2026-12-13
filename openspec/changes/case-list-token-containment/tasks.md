@@ -45,7 +45,22 @@
 
 Next: make the new surface's checks part of the probe's verdict (as `surfaceMatrix`'s `zeroCardOverflow` is meant to be), or assert the reported `checks` from a test that reads `runtime/e2e/dom/report.json`. Until one of those is in place, BUG-766 stays unproven and this change stays open.
 
-## Round 53: `prove-red` cannot certify a layout fix (measured)
+## Round 53-54: reviewer5 — the checks are vacuous and the record was wrong
+
+reviewer5 APPROVED nothing; its blocking findings, all valid:
+
+1. The card's `- 先红（真机）:` labels did not match `field()`'s `- 先红:` pattern, so **`openspec:check` was red at HEAD** and the "verify 32 gates PASS" claim was false. Fixed (labels restored, `变异` now names `prove-red` truthfully).
+2. The `变异` claim was false: prove-red exits 2 ("reverse patch does not apply") because the embedded patch is stale. Corrected.
+3. **`prove-red` does support probe views** (`tools/backlog/prove-red.ts:99-106`) — my "only `tests|checks/**`" statement was wrong. The real gap is build: the probe reads the gitignored `packages/bizsim-pack/lib/client.js`, absent in prove-red's worktree.
+4. **Both checks are vacuously true** on a zero-width master (`0 <= 2`) and on an empty list (`openRight` starts at 0). The Cases empty/error state renders exactly that master, so a broken page would be green.
+5. `actionsInsideViewport` compares a viewport x-coordinate to a content-box width; it passes only because the replay is shell-less at x=0.
+6. `singleViewportOutput` hardcodes `viewport: '390x820'`, so the archived 1280×900 evidence is mislabelled.
+7. The in-page 60×25ms poll publishes the error attribute on timeout, which satisfies `waitUntil` — a slow-but-healthy render becomes a flake.
+8. The change's own artifacts still claim the `renderCasesSurface` extraction that did not happen, and name files this diff does not touch.
+9. The locale dictionary is discarded, so the surface renders raw keys rather than shipped copy.
+
+**Not archived.** Findings 4-5 must be fixed (require `masterClient > masterFloor`, at least one `.bsim-case button`, `openRight > 0`, and compare against `master.getBoundingClientRect().right`), then 6-9.
+
 
 `pnpm backlog:prove-red BUG-766-cases-long-token-overflow` fails by construction:
 
