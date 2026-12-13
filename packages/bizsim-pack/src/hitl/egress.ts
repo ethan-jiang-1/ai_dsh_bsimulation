@@ -323,10 +323,11 @@ function destinationNamesProtected(target: string): boolean {
 function outputTargetOf(head: string, args: readonly string[], words: readonly string[]): string | null {
   const text = words.join(' ')
   if (head === 'sed') {
-    // The `w`/`W` command writes a file from the script, whether it stands alone
-    // (`sed -n '1w out'`), follows a substitution (`s///w out`), or is scripted.
+    // The `w`/`W` command writes a file from the script in any address form:
+    // `1w out`, `$w out`, `/x/!w out`, `1,2!w out`, `{w out}`, `s///w out`, and
+    // `sed -e 'w out'`. Only a non-word character may precede it.
     const script = args.join(' ')
-    const match = /(?:^|[\s;\d])(?:w|W)\s+(\S+)/.exec(script) ?? /\/(?:w|W)\s+(\S+)/.exec(script) ?? /\/(?:w|W)\s+(\S+)/.exec(text)
+    const match = /(?:^|[^A-Za-z_\\])(?:w|W)\s+(\S+)/.exec(script) ?? /\/(?:w|W)\s+(\S+)/.exec(text)
     return match?.[1] ?? null
   }
   if (head === 'tree') {
@@ -339,7 +340,8 @@ function outputTargetOf(head: string, args: readonly string[], words: readonly s
     return flag.includes('=') ? flag.slice(flag.indexOf('=') + 1) : (args[args.indexOf(flag) + 1] ?? null)
   }
   if (head === 'xxd') {
-    const out = args[args.length - 1] ?? ''
+    const operands = args.filter(arg => !arg.startsWith('-'))
+    const out = operands[1] ?? ''
     return args.some(arg => arg.startsWith('-r')) && out !== '' ? out : null
   }
   return null
@@ -432,7 +434,8 @@ function caseCliVerdict(args: readonly string[]): MutationVerdict {
 function editorVerdict(head: string, args: readonly string[], text: string, words: readonly string[]): MutationVerdict {
   if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) return 'write'
   // A `sed` script can write a file without `-i`: `s///w out`, `1w out`.
-  if (outputTargetOf(head, args, words) !== null) return 'write'
+  const output = outputTargetOf(head, args, words)
+  if (output !== null && mentionsProtectedPath(output)) return 'write'
   if (head !== 'sed' && args.some(arg => /^-[a-zA-Z]*[eE]$/.test(arg))) {
     if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
     return plainOperands(args).some(operand => mentionsProtectedPath(operand)) ? 'write' : 'read'
@@ -477,14 +480,18 @@ function classifyStatement(words: readonly string[]): MutationVerdict {
   if (head === 'git') {
     const sub = args.find(arg => !arg.startsWith('-')) ?? ''
     if (!READ_ONLY_GIT.has(sub)) return 'unknown'
-    return outputTargetOf(head, args, words) === null ? 'read' : 'write'
+    const target = outputTargetOf(head, args, words)
+    return target !== null && mentionsProtectedPath(target) ? 'write' : 'read'
   }
   if (READ_ONLY_COMMANDS.has(head)) {
     if (head === 'find') return findVerdict(args)
+    // `rg --pre <program>` executes an arbitrary program.
+    if (head === 'rg' && args.some(arg => arg === '--pre' || arg.startsWith('--pre=') || arg === '--pre-glob')) return 'unknown'
     // Several "read" commands can be pointed at an output file: `sed … w file`,
     // `tree -o file`, `git … --output=file`, `xxd -r in out`. A statement that
     // names a protected path is a write then, whatever the head is.
-    return outputTargetOf(head, args, words) === null ? 'read' : 'write'
+    const target = outputTargetOf(head, args, words)
+    return target !== null && mentionsProtectedPath(target) ? 'write' : 'read'
   }
   if (DESTRUCTIVE_HEADS.has(head)) return 'write'
   if (head === 'sed' || head === 'perl' || head === 'ruby') return editorVerdict(head, args, text, words)
@@ -501,8 +508,18 @@ function findVerdict(args: readonly string[]): MutationVerdict {
 
 /** True when one statement may write a protected path. */
 function statementTouchesProtected(statement: readonly string[]): boolean {
-  if (!mentionsProtectedPath(statement.join(' '))) return false
-  return classifyStatement(statement) !== 'read'
+  // A statement whose only mention is a `<` redirect source is a read, not a
+  // write: drop the source operand before asking whether it names a target.
+  const withoutSources = statement.filter((word, index) => {
+    if (!/^<?$/.test(word) && !/^\d*<$/.test(word)) return true
+    return index < 0
+  })
+  const mentions = mentionsProtectedPath(statement.join(' '))
+    || mentionsProtectedPath(withoutSources.join(' '))
+  if (!mentions) return false
+  if (classifyStatement(statement) === 'read') return false
+  // Re-classify with `<` sources removed: `xxd -r -p < plan` reads stdin.
+  return classifyStatement(withoutSources) !== 'read'
 }
 
 function shellCommandTouchesProtected(command: string, depth = 0): boolean {

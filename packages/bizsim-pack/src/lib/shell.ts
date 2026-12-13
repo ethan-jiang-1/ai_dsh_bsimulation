@@ -236,9 +236,9 @@ function shellScriptOf(head: string, args: readonly string[]): string | null {
 const INLINE_INTERPRETERS = new Set(['node', 'nodejs', 'deno', 'python', 'python3', 'perl', 'ruby', 'php'])
 const INLINE_WRITE = new RegExp([
   'writeFileSync|writeFile|appendFileSync|appendFile|unlinkSync|unlink',
-  '|renameSync|rename|rmSync|rm\\(|truncateSync|truncate',
+  '|renameSync|rename|rmSync|rm\\(|truncateSync|truncate|execFileSync|execSync|exec\\(|spawn\\(|spawnSync',
   '|copyFileSync|copyFile|createWriteStream|write_text|write_bytes|json\\.dump',
-  '|os\\.system|subprocess|child_process|execSync|spawnSync',
+  '|os\\.(?:system|remove|unlink|rename|replace|rmdir)|subprocess|child_process',
   '|open\\s*\\([^)]*[\\u0027"][wax]',
 ].join(''))
 
@@ -262,9 +262,15 @@ function inlineScriptTargets(head: string, args: readonly string[], cwd: string)
   const targets: string[] = []
   for (const match of script.matchAll(/['"]([^'"]+)['"]/g)) {
     const literal = (match[1] ?? '').trim()
-    if (literal === '' || /\s/.test(literal) || literal.startsWith('-')) continue
-    if (!/[./]/.test(literal)) continue
-    targets.push(path.posix.normalize(literal.startsWith('/') ? literal : `${cwd}/${literal}`))
+    if (literal === '') continue
+    // A command string (`os.system('rm -f <lane>/VALIDATE.md')`) is a sequence:
+    // each path-looking token counts, and a bare file name resolves against the
+    // statement's own directory.
+    for (const token of literal.split(/\s+/)) {
+      if (token === '' || token.startsWith('-')) continue
+      if (!/[./]/.test(token)) continue
+      targets.push(path.posix.normalize(token.startsWith('/') ? token : `${cwd}/${token}`))
+    }
   }
   return targets
 }

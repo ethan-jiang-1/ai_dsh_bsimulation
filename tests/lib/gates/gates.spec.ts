@@ -478,6 +478,10 @@ test('checkPev fails when Lead session mutates VALIDATE.md via bash workdir or c
     ['nested-shell', { command: 'bash -c \'printf "forged" > VALIDATE.md\'', workdir: 'pev/a/iter-1' }],
     ['node-inline', { command: 'node -e "require(\'fs\').writeFileSync(\'VALIDATE.md\',\'forged\')"', workdir: 'pev/a/iter-1' }],
     ['python-inline', { command: 'python3 -c "open(\'VALIDATE.md\',\'w\').write(\'forged\')"', workdir: 'pev/a/iter-1' }],
+    ['python-remove-full', { command: 'python3 -c "import os; os.remove(\'pev/a/iter-1/VALIDATE.md\')"' }],
+    ['python-system-full', { command: 'python3 -c "import os; os.system(\'rm -f pev/a/iter-1/VALIDATE.md\')"' }],
+    ['node-exec-full', { command: 'node -e "require(\'child_process\').execSync(\'rm -f pev/a/iter-1/VALIDATE.md\')"' }],
+    ['python-remove-rel', { command: 'python3 -c "import os; os.remove(\'VALIDATE.md\')"', workdir: 'pev/a/iter-1' }],
     ['control', { command: 'printf "forged" > pev/a/iter-1/VALIDATE.md' }],
   ]
   for (const [tag, input] of cases) {

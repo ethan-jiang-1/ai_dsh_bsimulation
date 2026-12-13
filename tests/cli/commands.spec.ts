@@ -22,7 +22,6 @@ import { ensureBrief } from '../helpers/brief.ts'
 import {
   confirmFrame,
   freshRun,
-  seedReviewed,
   syncEvidenceHeaders,
   writeAssessment,
   writeBasis,
@@ -338,7 +337,9 @@ function writeSketchCandidate(runDir: string, id: string): string {
 /** A reviewed `decision_review` case built through the in-process CLI handlers. */
 function reviewedDecisionCase(): string {
   const runDir = freshRun({ type: 'decision_review' })
-  seedReviewed(runDir)
+  writeBasis(runDir)
+  writeAssessment(runDir)
+  writeScenarios(runDir)
   confirmFrame(runDir)
   advance.run({ positional: ['advance', runDir], flags: { to: 'framed' } })
   advance.run({ positional: ['advance', runDir], flags: { to: 'basis' } })
