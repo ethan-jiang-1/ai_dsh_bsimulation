@@ -28,6 +28,7 @@
 
 - Regenerate the whole brief: rejected — it is the frozen panel input.
 - Rewrite every `- Run:` occurrence including fenced examples: rejected — a fenced example is prose.
+- Promote to openspec/rejected/: no (R-024/R-025 already own contained case I/O and the atomic write channel)
 
 ## Risks / Trade-offs
 

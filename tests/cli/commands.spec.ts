@@ -18,6 +18,7 @@ import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/mi
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts'
 import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.ts'
 import { errorMessage } from '../../checks/gates/lib.ts'
+import { fileHashes } from '../helpers/hash.ts'
 import { ensureBrief } from '../helpers/brief.ts'
 import {
   confirmFrame,
@@ -560,10 +561,30 @@ test('bsim migrate-case updates panel/brief.md Run identity so migrated reviewed
   writePanel(source)
   assert.equal(check.run({ positional: ['check', source], flags: { gate: 'panel' } }), 0, 'the source panel passes')
   const target = path.join(path.dirname(source), 'case-migrated')
+  const sourceBefore = fileHashes(source)
   migrateCase.run({ positional: ['migrate-case', source, target], flags: {} })
   const migratedBrief = fs.readFileSync(path.join(target, 'panel/brief.md'), 'utf8')
   assert.match(migratedBrief, /^- Run: case-migrated$/m, 'the migrated brief names the new run id')
   assert.equal(check.run({ positional: ['check', target], flags: { gate: 'panel' } }), 0, 'the migrated panel passes')
-  // The source keeps its own identity and bytes.
+  // The source keeps its own identity, bytes, and modes.
+  assert.deepEqual(fileHashes(source), sourceBefore, 'migrate-case never writes the source')
   assert.match(fs.readFileSync(path.join(source, 'panel/brief.md'), 'utf8'), /^- Run: case-run$/m)
+
+  // Boundary: a case without a panel brief migrates and does not gain one.
+  const plain = reviewedDecisionCase()
+  fs.rmSync(path.join(plain, 'panel/brief.md'), { force: true })
+  const plainTarget = path.join(path.dirname(plain), 'case-plain')
+  migrateCase.run({ positional: ['migrate-case', plain, plainTarget], flags: {} })
+  assert.equal(fs.existsSync(path.join(plainTarget, 'panel/brief.md')), false, 'no brief is invented')
+  assert.equal(fs.existsSync(path.join(plainTarget, 'state.json')), true)
+
+  // Boundary: a lower-case label is a legal binding and is rewritten too.
+  const lower = reviewedDecisionCase()
+  writePanel(lower)
+  const lowerBrief = path.join(lower, 'panel/brief.md')
+  fs.writeFileSync(lowerBrief, fs.readFileSync(lowerBrief, 'utf8').replace('- Run:', '- run:'), 'utf8')
+  const lowerTarget = path.join(path.dirname(lower), 'case-lower')
+  migrateCase.run({ positional: ['migrate-case', lower, lowerTarget], flags: {} })
+  assert.match(fs.readFileSync(path.join(lowerTarget, 'panel/brief.md'), 'utf8'), /^- run: case-lower$/m)
+  assert.equal(check.run({ positional: ['check', lowerTarget], flags: { gate: 'panel' } }), 0, 'a lower-case binding still passes')
 })

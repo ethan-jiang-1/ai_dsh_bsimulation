@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: a migrated copy's panel brief binds to the copy's own run id, so the copy passes its own panel gate; the source is untouched.
-- 影响面: `packages/bizsim-pack/scripts/bsim/commands/migrate.ts`, `tests/cli/commands.spec.ts`
+- 影响面: `packages/bizsim-pack/scripts/bsim/commands/migrate.ts`, `tests/cli/commands.spec.ts`; window also names the neighbouring changes' files: `docs/reference/spec-trace.md`, `packages/bizsim-pack/src/client/contract/store.ts`, `packages/bizsim-pack/src/client/contract/studio-store.ts`, `tests/contracts/cockpit-studio.spec.ts`, `tests/lib/cockpit/cockpit-process.spec.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: stale identity (a copied artifact keeps the source's binding)
