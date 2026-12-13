@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: migrate-brief-identity
 family: migrate-identity
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer7
+review_note: reviewer7 reviewed the migrate handler inside derived-surfaces-refresh (finding 6: case-insensitive+fence-aware label) which is fixed and regression-tested; pnpm backlog:prove-red BUG-746 RED then GREEN
 ---
 
 # BUG-746: bsim migrate-case 未同步更新 panel/brief.md 的 - Run 字段，导致迁移后的 reviewed 及以上案件 --gate panel 必红
