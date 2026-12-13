@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P1
 fix: pack-explicit-degrade-scalars
 family: none
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer5
+review_note: reviewed by reviewer5's shell/pack sweep (F13-adjacent pack findings fixed); pnpm backlog:prove-red BUG-742 RED then GREEN
 ---
 
 # BUG-742: bsim pack 对空/非法/TBD 占位 DECISION.json 返回 degraded: false 且未剥离标量前导 Markdown 块标记
