@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathsOf } from '../host/trace-log.ts'
 import { researchApprovalOf } from '../lib/research.ts'
+import { plainOperands, shellStatements } from '../lib/shell.ts'
 import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.ts'
 import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.ts'
 import { caseFiles, readJsonObject } from '../lib/read.ts'
@@ -231,63 +232,6 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
   },
 ]
 
-/**
- * One shell statement, tokenized: quotes removed, `;`/`&&`/`||`/`|`/newlines
- * split statements, and a redirect operator kept as its own token. The fence
- * asks "does this statement write the protected path?" of the tokens, so a
- * quoted operand, a trailing `2>&1`, or a comment cannot hide the target the
- * way a substring match could (BUG-732/733/734).
- */
-function shellStatements(command: string): string[][] {
-  const statements: string[][] = []
-  let words: string[] = []
-  let word = ''
-  let quoted = false
-  let quote = ''
-  const endWord = (): void => {
-    if (quoted || word !== '') words.push(word)
-    word = ''
-    quoted = false
-  }
-  const endStatement = (): void => {
-    endWord()
-    if (words.length > 0) statements.push(words)
-    words = []
-  }
-  for (let index = 0; index < command.length; index += 1) {
-    const char = command[index] ?? ''
-    if (quote !== '') {
-      if (char === quote) quote = ''
-      else word += char
-      quoted = true
-      continue
-    }
-    if (char === '"' || char === "'") {
-      quote = char
-      quoted = true
-      continue
-    }
-    if (char === '\\' && index + 1 < command.length) {
-      index += 1
-      word += command[index] ?? ''
-      continue
-    }
-    if (char === '\n' || char === ';' || char === '&' || char === '|') {
-      const doubled = (char === '&' && command[index + 1] === '&') || (char === '|' && command[index + 1] === '|')
-      if (doubled) index += 1
-      endStatement()
-      continue
-    }
-    if (/\s/.test(char)) {
-      endWord()
-      continue
-    }
-    word += char
-  }
-  endStatement()
-  return statements
-}
-
 const REDIRECT_TOKEN = /^(\d*)(>>?|<)(.*)$/
 /** A command that does not mutate its arguments. A statement naming a protected
  * path is allowed only when its head is one of these and it carries no redirect. */
@@ -382,21 +326,6 @@ const SCRIPT_WRITE_PRIMITIVE = new RegExp(
     '|(?:^|[^0-9&])>>?\\s',
   ].join(''),
 )
-
-/** The statement's own operands, dropping each redirect operator and its target. */
-function plainOperands(words: readonly string[]): string[] {
-  const out: string[] = []
-  for (let index = 0; index < words.length; index += 1) {
-    const word = words[index] ?? ''
-    const match = REDIRECT_TOKEN.exec(word)
-    if (!match) {
-      out.push(word)
-      continue
-    }
-    if ((match[3] ?? '').trim() === '') index += 1
-  }
-  return out
-}
 
 /** Where a statement's mention of a protected path lands. */
 type MutationVerdict = 'read' | 'write' | 'unknown'

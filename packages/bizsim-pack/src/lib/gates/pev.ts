@@ -9,6 +9,7 @@ import { describeSessionLookup, forEachSessionEvent, isSessionId, type SessionEv
 import { headerValue, sectionBody, sectionTable } from '../md.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
+import { shellWriteTargets } from '../shell.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 
@@ -20,6 +21,8 @@ export const CANDIDATE_PEV_PATH = 'candidates/C*/pev/c/iter-<n>'
 interface MutatingValidateCall {
   readonly tool: string
   readonly payload: string
+  /** Absolute-ish paths a shell call writes, resolved against its workdir and `cd`s. */
+  readonly targets?: readonly string[]
 }
 
 interface LeadPevEvidenceCache {
@@ -306,7 +309,21 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
   }
   if (SHELL_TOOLS.has(lower)) {
     const cmdText = shellCommandText(rawInput, payload)
-    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText)) return { tool: name || 'bash', payload }
+    // A `workdir` or `cd` splits the path in the serialized payload; resolve the
+    // statement's real write targets so the attribution cannot be evaded (BUG-741).
+    const workdir = isRecord(rawInput) && typeof rawInput.workdir === 'string' && rawInput.workdir.trim() !== ''
+      ? rawInput.workdir.trim()
+      : ''
+    const targets = shellWriteTargets(cmdText, workdir)
+    // Only a call that writes *a* VALIDATE.md counts; a redirect elsewhere
+    // (`2>/dev/null`) must not turn a read into tampering.
+    const writesValidate = targets.some((target) => {
+      const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
+      return normalized.endsWith('/validate.md')
+    })
+    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate) {
+      return { tool: name || 'bash', payload, targets }
+    }
   }
   return null
 }
@@ -338,9 +355,15 @@ function checkLeadValidateTampering(cache: LeadPevEvidenceCache, rel: string, er
     return
   }
   const validateLower = `${rel}/VALIDATE.md`.replaceAll('\\', '/').toLowerCase()
+  const laneLower = `${rel}`.replaceAll('\\', '/').toLowerCase()
   let matchedTool: string | null = null
   for (const call of cache.mutatingCalls) {
     if (call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool
+    // A resolved target names the file even when the payload split the path.
+    for (const target of call.targets ?? []) {
+      const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
+      if (normalized.endsWith('/validate.md') && normalized.includes(laneLower)) matchedTool = call.tool
+    }
   }
   if (matchedTool) errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`)
 }

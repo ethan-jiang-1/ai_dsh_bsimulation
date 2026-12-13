@@ -277,52 +277,52 @@ test('BUG-572: checkPanel enforces 1..5 confidence range and Process/PanelSpectr
   assert.equal(runGate(okDir, 'panel').ok, true, 'confidence in 1..5 must pass')
 })
 
+const writeSessionLog = (home: string, id: string, header: SessionHeader, extra: Array<Record<string, unknown>> = []) => {
+  const dir = path.join(home, 'sessions', '--group--', id)
+  fs.mkdirSync(dir, { recursive: true })
+  const events = [
+    { type: 'session', id, ...header },
+    { type: 'working-directory/change', data: { cwd: header.workingDirectory ?? header.cwd } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
+    { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } } },
+    ...extra,
+    { type: 'turn/end' },
+  ]
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map(event => JSON.stringify(event)).join('\n')}\n`, 'utf8')
+}
+
+const runPevWithCommand = (toolInput: Record<string, unknown>, tag: string) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), `bsim-bug586-${tag}-`))
+  try {
+    const runDir = path.join(root, 'runs', 'case-pev')
+    initRun({ runDir, bpPath: bp, runType: 'stress_test' })
+    writePevLane(runDir, 'pev/a', 1, 'pass')
+    const home = path.join(root, 'home')
+    const workspace = workspaceOf(runDir)
+    const leadId = `session-lead-586-${tag}`
+    const validatorUuid = '91a2b3c4-1111-4222-8333-444455550586'
+    writeSessionLog(home, validatorUuid, {
+      agentPreset: 'validator', cwd: workspace, workingDirectory: runDir,
+      parentSession: leadId, origin: 'subagent', delegationDepth: 1,
+    })
+    writeSessionLog(home, leadId, { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+      { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+      { type: 'tool/call', data: { message: { name: 'bash', input: toolInput } } },
+    ])
+    withHome(home, () => attachSession(runDir, leadId))
+    return withHome(home, () => runGate(runDir, 'pev'))
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+}
+
 test('BUG-586: a read-only cat/sed with 2>/dev/null mentioning VALIDATE.md is not tampering', () => {
-  const writeSessionLog = (home: string, id: string, header: SessionHeader, extra: Array<Record<string, unknown>> = []) => {
-    const dir = path.join(home, 'sessions', '--group--', id)
-    fs.mkdirSync(dir, { recursive: true })
-    const events = [
-      { type: 'session', id, ...header },
-      { type: 'working-directory/change', data: { cwd: header.workingDirectory ?? header.cwd } },
-      { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
-      { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } } },
-      ...extra,
-      { type: 'turn/end' },
-    ]
-    fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map(event => JSON.stringify(event)).join('\n')}\n`, 'utf8')
-  }
-
-  const runPevWithCommand = (command: string, tag: string) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), `bsim-bug586-${tag}-`))
-    try {
-      const runDir = path.join(root, 'runs', 'case-pev')
-      initRun({ runDir, bpPath: bp, runType: 'stress_test' })
-      writePevLane(runDir, 'pev/a', 1, 'pass')
-      const home = path.join(root, 'home')
-      const workspace = workspaceOf(runDir)
-      const leadId = `session-lead-586-${tag}`
-      const validatorUuid = '91a2b3c4-1111-4222-8333-444455550586'
-      writeSessionLog(home, validatorUuid, {
-        agentPreset: 'validator', cwd: workspace, workingDirectory: runDir,
-        parentSession: leadId, origin: 'subagent', delegationDepth: 1,
-      })
-      writeSessionLog(home, leadId, { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
-        { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
-        { type: 'tool/call', data: { message: { name: 'bash', input: { command } } } },
-      ])
-      withHome(home, () => attachSession(runDir, leadId))
-      return withHome(home, () => runGate(runDir, 'pev'))
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true })
-    }
-  }
-
   for (const [idx, cmd] of [
     'cat pev/a/iter-1/VALIDATE.md 2>/dev/null | head -30',
     "sed -n '/## Findings/,$p' pev/a/iter-1/VALIDATE.md 2>&1",
     'cat pev/a/iter-1/VALIDATE.md >/tmp/copy.md',
   ].entries()) {
-    const res = runPevWithCommand(cmd, `ro-${idx}`)
+    const res = runPevWithCommand({ command: cmd }, `ro-${idx}`)
     assert.equal(res.ok, true, `read-only command must pass PEV gate (${cmd}): ${res.errors.join('; ')}`)
   }
 
@@ -332,7 +332,7 @@ test('BUG-586: a read-only cat/sed with 2>/dev/null mentioning VALIDATE.md is no
     'echo x 1> pev/a/iter-1/VALIDATE.md',
     'echo x | tee pev/a/iter-1/VALIDATE.md',
   ].entries()) {
-    const res = runPevWithCommand(cmd, `rw-${idx}`)
+    const res = runPevWithCommand({ command: cmd }, `rw-${idx}`)
     assert.equal(res.ok, false, `real write must fail PEV gate (${cmd})`)
     assert.match(res.errors.join('; '), /Lead session directly modified VALIDATE\.md/)
   }
@@ -465,4 +465,27 @@ test('checkPanel rejects unanimous strong_oppose and oppose+strong_oppose panels
   assert.equal(runGate(allSupport, 'panel').ok, true, 'unanimous support stays green without an H1 option')
   const allOppose = makePanelCase(['oppose', 'oppose', 'oppose'], 'All 3 seats oppose proceeding.', 'None.')
   assert.equal(runGate(allOppose, 'panel').ok, true, 'unanimous oppose without strong_oppose stays green')
+})
+
+
+// BUG-741 regression
+test('checkPev fails when Lead session mutates VALIDATE.md via bash workdir or cd into lane', () => {
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ['workdir', { command: 'printf "forged" > VALIDATE.md', workdir: 'pev/a/iter-1' }],
+    ['cd', { command: 'cd pev/a/iter-1 && printf "forged" > VALIDATE.md' }],
+    ['control', { command: 'printf "forged" > pev/a/iter-1/VALIDATE.md' }],
+  ]
+  for (const [tag, input] of cases) {
+    const result = runPevWithCommand(input, `bug741-${tag}`)
+    assert.equal(result.ok, false, `a bash write of VALIDATE.md must fail the pev gate (${tag})`)
+    assert.match(result.errors.join('; '), /Lead session directly modified VALIDATE\.md/)
+  }
+  // Boundary: the same shapes that only read the lane stay green.
+  for (const [tag, input] of [
+    ['read-workdir', { command: 'cat VALIDATE.md', workdir: 'pev/a/iter-1' }],
+    ['read-cd', { command: 'cd pev/a/iter-1 && sed -n 1,5p VALIDATE.md' }],
+  ] as Array<[string, Record<string, unknown>]>) {
+    const result = runPevWithCommand(input, `bug741-${tag}`)
+    assert.equal(result.ok, true, `a read-only command must pass the pev gate (${tag}): ${result.errors.join('; ')}`)
+  }
 })
