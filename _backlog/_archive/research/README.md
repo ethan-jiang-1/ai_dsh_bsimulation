@@ -58,10 +58,11 @@
 | [2026-12-06-single-role-preset-surface/](2026-12-06-single-role-preset-surface/README.md) · 单角色零选择预设：默认直进 BizSim Lead 并隐藏预设下拉 | BizSim 只有唯一面向用户的入口角色（BizSim Lead），如何在不改 vendor/dsh 的前提下实现无需用户选择预设的「零选择（Zero-Choice）」体验？ | 1 份 | [single-role-zero-choice-preset](../issues/2026-12-06-single-role-zero-choice-preset.md)（已结） | 2026-12-06 |
 | [2026-11-12-simulation-preferences/](2026-11-12-simulation-preferences/README.md) · 推演偏好与做法 — 启动声明、默认与消费者 | 启动时哪些偏好/做法要声明；v1 最小集合、载体与消费者 | 5 份 | [run-settings](../issues/2026-11-12-run-settings.md)、[retire-new-case-form](../issues/2026-11-12-retire-new-case-form.md) | 2026-11-13 |
 
-## 流程纪律对照（3）
+## 流程纪律对照（4）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-13-archive-lifecycle-and-metabolism/](2026-12-13-archive-lifecycle-and-metabolism/README.md) · 归档生命周期与自动化代谢：OpenSpec 与 backlog 归档分池分治、冷账本与 Git L2 按需直达 | OpenSpec 与 backlog 归档必然无限增长：如何设计有逻辑、不丢审计底线、且今后可自动执行的归档代谢机制，使其长期不干扰日常开发、门禁与 AI 上下文？ | 3 份 | [openspec-archive-metabolism](../issues/2026-12-13-openspec-archive-metabolism.md)、[backlog-archive-metabolism](../issues/2026-12-13-backlog-archive-metabolism.md)、[frozen-archive-rescan-cost](../issues/2026-12-13-frozen-archive-rescan-cost.md)（均已结） | 2026-12-13 |
 | [2026-12-04-adr-thickness-and-guardrails/](2026-12-04-adr-thickness-and-guardrails/README.md) · ADR 厚实化与负向约束护栏：收归 `openspec/rejected/` 四格单权威、退役 `decisions.md`、事前防错 | 如何在不破坏单次阅读上限、也不制造双源维护的前提下，让架构负向约束与淘汰路线具备可读厚度，承接历史 153 条决策与归档 `design.md`，并让 `_backlog` 与 `openspec` 事前暴露并约束禁区？ | 4 份 | [openspec-rejected-and-retire-decisions](../issues/2026-12-04-openspec-rejected-and-retire-decisions.md)（已结） | 2026-12-04 |
 | [2026-11-30-openspec-specs-truth-and-governance/](2026-11-30-openspec-specs-truth-and-governance/README.md) · OpenSpec 规格真相、DSH 智能体双面同步与存量重基线 | 如何结合 DSH 插件双面架构与 OpenSpec 2.1.1 原生机制，先建防线管住今后增量（代码+提示词同步、去 bugfix 污染、防噪声），再对存量 327 条 openspec/specs 做受控重基线？ | 2 份 | [control-plane-and-catalog](../issues/2026-11-30-openspec-control-plane-and-catalog.md)、[anti-drift-and-conformance-gates](../issues/2026-11-30-openspec-anti-drift-and-conformance-gates.md)、[controlled-rebaseline](../issues/2026-11-30-openspec-specs-controlled-rebaseline.md)、[agent-surface-dual-track-sync](../issues/2026-11-30-agent-surface-spec-and-dual-track-sync.md)（均已结） | 2026-11-30 |
 | [2026-11-13-notes-discipline-borrow/](2026-11-13-notes-discipline-borrow/README.md) · Notes 纪律对照：借到骨架，缺三条维护纪律 | DSH 的 notes 纪律，我们借鉴到哪一层、还缺哪几段、哪些不该照搬？ | 1 份 | [research-thread-closed-depth](../issues/2026-11-14-research-thread-closed-depth.md) | 2026-11-14 |

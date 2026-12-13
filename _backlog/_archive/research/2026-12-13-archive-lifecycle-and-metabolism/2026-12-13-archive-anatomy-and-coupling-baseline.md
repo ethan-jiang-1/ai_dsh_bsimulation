@@ -5,7 +5,7 @@ intent: 记录 2026-12-13 本仓 OpenSpec Archive 与 Backlog Archive 各自的�
 
 # 2026-12-13 归档体量、构成与耦合基线（分表对照版）
 
-本记录为只读实测快照（观测日期：`2026-12-13`，基线提交 `d19fa58e`，即 `d92c2334` 归档 4 张收口卡之后），分别支撑两份独立分析：[openspec-archive.md](openspec-archive.md) 与 [backlog-archive.md](backlog-archive.md)，承接 [2026-12-13-frozen-archive-rescan-cost](../../issues/2026-12-13-frozen-archive-rescan-cost.md) 与 [T-033](../../../openspec/triggers.md)。
+本记录为只读实测快照（观测日期：`2026-12-13`，基线提交 `d19fa58e`，即 `d92c2334` 归档 4 张收口卡之后），分别支撑两份独立分析：[openspec-archive.md](openspec-archive.md) 与 [backlog-archive.md](backlog-archive.md)，承接 [2026-12-13-frozen-archive-rescan-cost](../../issues/2026-12-13-frozen-archive-rescan-cost.md) 与 [T-033](../../../../openspec/triggers.md)。
 
 > 注：母卡 `2026-12-13-frozen-archive-rescan-cost` 实测的“559 目录”实际对应 `fs.readdirSync` 的 **559 个顶层条目**，其中 **556** 个是变更目录，另 **3** 个是顶层文档（`INDEX.md`、`STATUS.md`、`README.md`）。本基线按实际变更目录 **556** 统计。
 
@@ -56,7 +56,7 @@ intent: 记录 2026-12-13 本仓 OpenSpec Archive 与 Backlog Archive 各自的�
 
 ### 2.3 `STATUS.md`、`INDEX.md` 与 `removedRequirementErrors` 实测解剖
 
-顶层台账另有 3 个文件（共 ~302 KB）：[INDEX.md](../../../openspec/changes/archive/INDEX.md)（**171,329 B** / 167 KiB）、[STATUS.md](../../../openspec/changes/archive/STATUS.md)（**129,498 B** / 126 KiB）、[README.md](../../../openspec/changes/archive/README.md)（**2,019 B**）。
+顶层台账另有 3 个文件（共 ~302 KB）：[INDEX.md](../../../../openspec/changes/archive/INDEX.md)（**171,329 B** / 167 KiB）、[STATUS.md](../../../../openspec/changes/archive/STATUS.md)（**129,498 B** / 126 KiB）、[README.md](../../../../openspec/changes/archive/README.md)（**2,019 B**）。
 
 对 `STATUS.md`（129,498 B）逐节字节解剖显示其极度倾斜：
 
@@ -77,8 +77,8 @@ intent: 记录 2026-12-13 本仓 OpenSpec Archive 与 Backlog Archive 各自的�
 
 - **产品包 `packages/bizsim-pack/`**：**0 处引用**。
 - **非归档 Markdown 链接**（不含本研究目录自身引用）：仅 **6 条**：
-  - **4 条**指向顶层入口：[openspec/AGENTS.md](../../../openspec/AGENTS.md)（1 条指 `STATUS.md`）、[docs/README.md](../../../docs/README.md)（2 条指 `STATUS.md` 与 `INDEX.md`）、[docs/distribution/release.md](../../../docs/distribution/release.md)（1 条指 `INDEX.md`）；
-  - **2 条**指向具体变更目录：位于 [bug-fix.md](../../../openspec/methods/bug-fix.md#L473-L475)，作为变更 `proposal.md` 示例。
+  - **4 条**指向顶层入口：[openspec/AGENTS.md](../../../../openspec/AGENTS.md)（1 条指 `STATUS.md`）、[docs/README.md](../../../../docs/README.md)（2 条指 `STATUS.md` 与 `INDEX.md`）、[docs/distribution/release.md](../../../../docs/distribution/release.md)（1 条指 `INDEX.md`）；
+  - **2 条**指向具体变更目录：位于 [bug-fix.md](../../../../openspec/methods/bug-fix.md#L473-L475)，作为变更 `proposal.md` 示例。
 - **`openspec/rejected/` 引用**：各领域拒绝清单内共出现 **118 处**反引号包裹的 `YYYY-MM-DD-...` 变更 ID，均为纯文本溯源坐标（`Origin:` / `Superseded`），不依赖工作树目录存在。
 
 ### 2.5 OpenSpec Archive 专属耦合清单
@@ -86,10 +86,10 @@ intent: 记录 2026-12-13 本仓 OpenSpec Archive 与 Backlog Archive 各自的�
 | 消费点（精确坐标） | 读取什么 | 为什么依赖全量工作树 | 解耦方向 |
 |---|---|---|---|
 | 上游 `@fission-ai/openspec` CLI（`2.1.1`） | 枚举 `openspec/changes/` 下目录 | 保留目录名 `archive`（改名会被 `validate --all` 当作失败的 active change） | 保留 `openspec/changes/archive/` 入口，工作树内仅留热窗与顶层索引 |
-| [openspec.ts](../../../checks/gates/openspec.ts#L1752-L1795) & [L1942-L1954](../../../checks/gates/openspec.ts#L1942-L1954) | 全量执行 `auditArchive`、`removedRequirementErrors`、`archiveIndexErrors`、`statusAuditErrors` | `removedRequirementErrors` 逐个读取历史 `specs/**` delta 里的 `REMOVED`/`RENAMED` 并反查主 `specs/` | 将已出树 Epoch 的 40 条退役名称固化为轻量 tombstone 清单或切分前一次性验绿；日常仅全量校验热窗 |
-| [archive-status.ts](../../../checks/gates/archive-status.ts#L55-L120) | 扫描全量归档目录并核对 `proposal.md` banner 与 `specs/` 存在性 | 强制所有 219 个 process-only 归档在 `STATUS.md` 逐条列行（占 92.8% 体积），且 `Superseded` 表与 `proposal.md` banner 双向存在 | 取消对 process-only 变更逐条写 `STATUS.md` 的强制门禁；明确 11 条 `Load-bearing` 的留存/锚定规则 |
-| [archive-index.ts](../../../tools/openspec/archive-index.ts#L69-L100) & [archive-change.ts](../../../tools/openspec/archive-change.ts#L89-L91) | 每次 `openspec:archive` 重扫全部目录生成 `INDEX.md` 并调用 `statusAuditErrors` | 假设单份 `INDEX.md` 一一对应全量历史目录 | 热窗 `INDEX.md` 只索引当前在树热窗归档；冷史冻结在各自 Epoch 快照/Tag 内 |
-| [archive.ts](../../../probes/analyze/archive.ts#L59-L65) | `auditArchive` 遍历 `openspec/changes/archive/` 全目录 | 检查每条历史变更的任务框与 4 项 Delivery Record | 仅审计在树热窗（冷 Epoch 在切分出树前已锁定通过） |
+| [openspec.ts](../../../../checks/gates/openspec.ts#L1752-L1795) & [L1942-L1954](../../../../checks/gates/openspec.ts#L1942-L1954) | 全量执行 `auditArchive`、`removedRequirementErrors`、`archiveIndexErrors`、`statusAuditErrors` | `removedRequirementErrors` 逐个读取历史 `specs/**` delta 里的 `REMOVED`/`RENAMED` 并反查主 `specs/` | 将已出树 Epoch 的 40 条退役名称固化为轻量 tombstone 清单或切分前一次性验绿；日常仅全量校验热窗 |
+| [archive-status.ts](../../../../checks/gates/archive-status.ts#L55-L120) | 扫描全量归档目录并核对 `proposal.md` banner 与 `specs/` 存在性 | 强制所有 219 个 process-only 归档在 `STATUS.md` 逐条列行（占 92.8% 体积），且 `Superseded` 表与 `proposal.md` banner 双向存在 | 取消对 process-only 变更逐条写 `STATUS.md` 的强制门禁；明确 11 条 `Load-bearing` 的留存/锚定规则 |
+| [archive-index.ts](../../../../tools/openspec/archive-index.ts#L69-L100) & [archive-change.ts](../../../../tools/openspec/archive-change.ts#L89-L91) | 每次 `openspec:archive` 重扫全部目录生成 `INDEX.md` 并调用 `statusAuditErrors` | 假设单份 `INDEX.md` 一一对应全量历史目录 | 热窗 `INDEX.md` 只索引当前在树热窗归档；冷史冻结在各自 Epoch 快照/Tag 内 |
+| [archive.ts](../../../../probes/analyze/archive.ts#L59-L65) | `auditArchive` 遍历 `openspec/changes/archive/` 全目录 | 检查每条历史变更的任务框与 4 项 Delivery Record | 仅审计在树热窗（冷 Epoch 在切分出树前已锁定通过） |
 
 ### 2.6 OpenSpec Archive 复算命令
 
@@ -135,20 +135,20 @@ console.log({ changeDirs: dirs.length, withSpecs: dirs.length - noSpec.length, n
 
 - **产品包 `packages/bizsim-pack/`**：**0 处引用**。
 - **非归档 Markdown 链接**：总计 **24 条**：
-  - **3 条**在 [_backlog/research/README.md](../../research/README.md) 指向 `_archive/research/README.md`；
-  - **20 条**在 [_backlog/research/README.md](../../research/README.md#L92-L104) 底部“此前各题已归档”的回顾散文段，指向已归档的 `issues/` 与 `bugs/`；
-  - **1 条**在 [snapshots/session/lead-short/README.md](../../../snapshots/session/lead-short/README.md) 指向一张已归档 issue 卡。
+  - **3 条**在 [_backlog/research/README.md](../../../research/README.md) 指向 `_archive/research/README.md`；
+  - **20 条**在 [_backlog/research/README.md](../../../research/README.md#L92-L104) 底部“此前各题已归档”的回顾散文段，指向已归档的 `issues/` 与 `bugs/`；
+  - **1 条**在 [snapshots/session/lead-short/README.md](../../../../snapshots/session/lead-short/README.md) 指向一张已归档 issue 卡。
 
 ### 3.4 Backlog Archive 专属耦合清单
 
 | 消费点（精确坐标） | 读取什么 | 为什么依赖全量工作树 | 解耦方向 |
 |---|---|---|---|
-| [openspec.ts](../../../checks/gates/openspec.ts#L1590) & [L1673-L1718](../../../checks/gates/openspec.ts#L1673-L1718) | 校验终态卡路径包含 `_backlog/_archive/` | 假定只有活跃池与在树 `_backlog/_archive/` 两态 | 仅检验在盘活跃池与热窗终态卡；冷卡通过 Git 历史保留 |
-| [docs-links.ts](../../../checks/gates/docs-links.ts#L46-L78) & [L213-L251](../../../checks/gates/docs-links.ts#L213-L251) | `archivePointerErrors` 扫 `_backlog/_archive/` 全部 `.md`；同时校验活文档中相对路径链接 | `research/README.md` 底部 20 条回顾链接阻止相关卡片出树 | 清理活文档对归档卡片的相对路径链接（改为纯卡号文本）；`archivePointerErrors` 只扫热窗 |
-| [research.ts](../../../checks/gates/research.ts#L5) & [L82-L184](../../../checks/gates/research.ts#L82-L184) | `RESEARCH_SHELVES` 双向校验 `_backlog/_archive/research/README.md` 与盘上目录 | 要求索引出现的每个题目录必须在工作树存在 | 将归档研究索引分为热窗目录表（强双向校验）与已出树冷史摘要记录 |
-| [new.ts](../../../tools/backlog/new.ts#L73-L99) | `nextBugId` 扫 `_backlog/bugs` 与 `_backlog/_archive/bugs`，并取 `max(..., Next BUG ID - 1) + 1` | 已有 [_backlog/bugs/README.md](../../bugs/README.md#L14) 的 `Next BUG ID` 计数器（当前 `721`）兜底 | 增加门禁确保 `Next BUG ID` 单调不回退，此后 `bugs/` 出树不影响任何编号分配 |
-| [card.ts](../../../tools/backlog/card.ts#L196-L208) | 按 ID 在活跃区与 `_backlog/_archive` 定位卡片 | 依赖归档卡留在工作树 | 活跃/热窗操作不变；冷卡查阅改走只读 `git show` 探针 |
-| [escape-rate.ts](../../../probes/analyze/escape-rate.ts#L329-L357) | 读 `_backlog/_archive/bugs/` 与 `_backlog/bugs/`，默认窗口 `DEFAULT_DAYS = 30`，并关联 [defect-families.json](../../../probes/analyze/defect-families.json) | 全史统计读全盘 bug 卡（但近期 30 天窗口只读近 30 天卡） | 出树前把被滚出周期的统计值固化写入汇总快照 JSON，再与热窗实时结果拼接 |
+| [openspec.ts](../../../../checks/gates/openspec.ts#L1590) & [L1673-L1718](../../../../checks/gates/openspec.ts#L1673-L1718) | 校验终态卡路径包含 `_backlog/_archive/` | 假定只有活跃池与在树 `_backlog/_archive/` 两态 | 仅检验在盘活跃池与热窗终态卡；冷卡通过 Git 历史保留 |
+| [docs-links.ts](../../../../checks/gates/docs-links.ts#L46-L78) & [L213-L251](../../../../checks/gates/docs-links.ts#L213-L251) | `archivePointerErrors` 扫 `_backlog/_archive/` 全部 `.md`；同时校验活文档中相对路径链接 | `research/README.md` 底部 20 条回顾链接阻止相关卡片出树 | 清理活文档对归档卡片的相对路径链接（改为纯卡号文本）；`archivePointerErrors` 只扫热窗 |
+| [research.ts](../../../../checks/gates/research.ts#L5) & [L82-L184](../../../../checks/gates/research.ts#L82-L184) | `RESEARCH_SHELVES` 双向校验 `_backlog/_archive/research/README.md` 与盘上目录 | 要求索引出现的每个题目录必须在工作树存在 | 将归档研究索引分为热窗目录表（强双向校验）与已出树冷史摘要记录 |
+| [new.ts](../../../../tools/backlog/new.ts#L73-L99) | `nextBugId` 扫 `_backlog/bugs` 与 `_backlog/_archive/bugs`，并取 `max(..., Next BUG ID - 1) + 1` | 已有 [_backlog/bugs/README.md](../../../bugs/README.md#L14) 的 `Next BUG ID` 计数器（当前 `721`）兜底 | 增加门禁确保 `Next BUG ID` 单调不回退，此后 `bugs/` 出树不影响任何编号分配 |
+| [card.ts](../../../../tools/backlog/card.ts#L196-L208) | 按 ID 在活跃区与 `_backlog/_archive` 定位卡片 | 依赖归档卡留在工作树 | 活跃/热窗操作不变；冷卡查阅改走只读 `git show` 探针 |
+| [escape-rate.ts](../../../../probes/analyze/escape-rate.ts#L329-L357) | 读 `_backlog/_archive/bugs/` 与 `_backlog/bugs/`，默认窗口 `DEFAULT_DAYS = 30`，并关联 [defect-families.json](../../../../probes/analyze/defect-families.json) | 全史统计读全盘 bug 卡（但近期 30 天窗口只读近 30 天卡） | 出树前把被滚出周期的统计值固化写入汇总快照 JSON，再与热窗实时结果拼接 |
 
 ### 3.5 Backlog Archive 复算命令
 
@@ -167,5 +167,5 @@ pnpm probe:escape-rate
 
 | 门禁 | 共用行为与精确坐标 | 解耦说明 |
 |---|---|---|
-| [surface.ts](../../../checks/gates/surface.ts#L147) & [L513-L565](../../../checks/gates/surface.ts#L513-L565) | `FROZEN_ROOTS` 将 `openspec/changes/archive` 与 `_backlog/_archive` 同列为冻结语料扫描；**若任意一区找不到 `.md` 文件直接报错**，并据扫描结果对账 [surface-redirects.md](../../../docs/reference/surface-redirects.md) | 若未来允许任一归档区清出热窗或完全清空，需移除非空报错并把历史重定向验证转为封存前固化检查 |
-| [hygiene.ts](../../../checks/gates/hygiene.ts#L282-L325) | 遍历全仓 `git ls-files`（当前 4,802 文件）逐一 `statSync` 并读取全部 `<= 512 KiB` 的文本文件 | 不需要专门改造；任一归档区出树都会让 `git ls-files` 基数按比例下降，开销同步线性降低 |
+| [surface.ts](../../../../checks/gates/surface.ts#L147) & [L513-L565](../../../../checks/gates/surface.ts#L513-L565) | `FROZEN_ROOTS` 将 `openspec/changes/archive` 与 `_backlog/_archive` 同列为冻结语料扫描；**若任意一区找不到 `.md` 文件直接报错**，并据扫描结果对账 [surface-redirects.md](../../../../docs/reference/surface-redirects.md) | 若未来允许任一归档区清出热窗或完全清空，需移除非空报错并把历史重定向验证转为封存前固化检查 |
+| [hygiene.ts](../../../../checks/gates/hygiene.ts#L282-L325) | 遍历全仓 `git ls-files`（当前 4,802 文件）逐一 `statSync` 并读取全部 `<= 512 KiB` 的文本文件 | 不需要专门改造；任一归档区出树都会让 `git ls-files` 基数按比例下降，开销同步线性降低 |

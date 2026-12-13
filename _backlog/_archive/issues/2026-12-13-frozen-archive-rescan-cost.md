@@ -1,7 +1,10 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-13
 type: Task
+review: skipped
+reviewed: 2026-12-13
+review_note: AC1: checks/gates/openspec.ts + probes/analyze/archive.ts 5-run median breakdown; AC2: 0ba9aada/df219942/471351e8/b4228981 (openspec 4438ms->1752ms, verify:fast 30.0s->4.04s, verify --strict-warnings 9.30s); AC3: openspec/rejected/repo.md#r-053 (L0/L1/L2 deterministic cold ledgers without stale result caching); AC4: openspec/changes/archive/INDEX.md, vendor/dsh clean, verify --strict-warnings 31/31 PASS; AC5: openspec/triggers.md T-033 resolved (3790->469 archive files)
 ---
 
 # Issue: 冻结区重扫成本：archive 目录每次 verify 全量重读
@@ -159,11 +162,38 @@ Details: openspec validate archive.off --type change
 
 `runAllGatesConcurrently` 的并发只对**异步 gate** 生效；同步 gate 仍在单线程串行（`await` 同步函数不让出事件循环）。当前并发来自 `static-shapes`/`openspec` 两个 gate 内部已改异步的部分。进一步把其余 gate 改为子进程隔离可继续压缩，但那是独立的地基改造，留待门禁执行架构卡处理。
 
-## 后续拆分（2026-12-13）
+## Change map
+- change_count: 0
+- changes: none
+- carried_by: none
+- why_this_many: none: 战术层 CLI/gate 并行化已随 `0ba9aada`/`df219942` 直接验证交付，长期两区归档代谢已分别拆由 [2026-12-13-backlog-archive-metabolism](2026-12-13-backlog-archive-metabolism.md)（`471351e8`）与 [2026-12-13-openspec-archive-metabolism](2026-12-13-openspec-archive-metabolism.md)（`b4228981`）独立闭环，本母卡以 `0-change` 汇总结单。
+- not_split_because: 遵循 R-049，本卡不另开 change；战略归档代谢按独立契约边界拆由两张子卡各自闭环。
+- landing_order: none: `0ba9aada` -> `df219942` -> `471351e8` -> `b4228981`
 
-经独立研究 [archive-lifecycle-and-metabolism](../research/2026-12-13-archive-lifecycle-and-metabolism/README.md) 调研：本卡的**战术层落地**（消除串行 CLI 税、`0ba9aada`）已验证交付；而“归档越多、工作树与门禁负担越重”的**长期战略治理问题**拆分为两张边界完全独立的议题卡各自推进（因 OpenSpec Archive 受上游 CLI 与四象限约束，而 Backlog Archive 属通用仓内过程池，二者无绑定关系）：
+## 后续拆分与最终实测闭环（2026-12-13）
 
-1. **OpenSpec Archive 线**：[2026-12-13-openspec-archive-metabolism](../_archive/issues/2026-12-13-openspec-archive-metabolism.md)（见专题 [openspec-archive.md](../research/2026-12-13-archive-lifecycle-and-metabolism/openspec-archive.md)）
-2. **Backlog Archive 线**：[2026-12-13-backlog-archive-metabolism](../_archive/issues/2026-12-13-backlog-archive-metabolism.md)（见专题 [backlog-archive.md](../research/2026-12-13-archive-lifecycle-and-metabolism/backlog-archive.md)）
+经独立研究 [archive-lifecycle-and-metabolism](../research/2026-12-13-archive-lifecycle-and-metabolism/README.md) 调研：本卡的**战术层落地**（消除串行 CLI 税、`0ba9aada`）与**长期战略归档代谢双线**均已全部闭环并实测验收：
 
-原卡自身（战术并行化成果）待用户确认后可单独按实测结果收口。
+1. **Backlog Archive 线**（已结归档）：[2026-12-13-backlog-archive-metabolism](2026-12-13-backlog-archive-metabolism.md)（提交 `471351e8`，change `backlog-archive-metabolism`）
+2. **OpenSpec Archive 线**（已结归档）：[2026-12-13-openspec-archive-metabolism](2026-12-13-openspec-archive-metabolism.md)（提交 `b4228981`，change `openspec-archive-metabolism`）
+
+### 最终前后实测对比（ clean `b4228981`，Node `v24.23.0`，10 核 macOS）
+
+| 指标 | 基线（`d19fa58e` 前） | 战术并发行后（`0ba9aada`） | 战略归档代谢闭环后（`b4228981`） |
+|---|---|---|---|
+| `openspec/changes/archive/` 规模 | 556 目录 / 2,649 文件（`13M`） | 556+ 目录 / 2,649+ 文件 | **50 目录 / 225 跟踪文件（`1.4M`）** |
+| `archive/STATUS.md` / `INDEX.md` | `129,498 B` / `167 KiB` | 未缩减 | **`9,517 B` / `17,870 B`**（+ `ledger.json` `77,156 B`） |
+| `_backlog/_archive/` 规模 | 1,141 文件（`13M`） | 1,141 文件 | **244 跟踪文件（`3.8M`）**（`ledger.json` `9,831 B` + `escape-stats.json` `18,709 B`） |
+| 全仓 `git ls-files`（两归档池占比） | 3,790 归档文件（`~79%`） | — | **1,491** 总文件（两归档池合计 **469**） |
+| `pnpm verify:fast` 墙钟 | `30.0s`（全串行） | `10.6–12.4s` | **`4.04s`**（`durationMs=4040`, `gatesMs=15924`） |
+| `pnpm verify --strict-warnings`（31 gates） | — | `20.0s` | **`9.30s`**（`durationMs=9304`, `gatesMs=25585`） |
+| 关键门禁分项（`openspec` / `surface` / `docs-links`） | `3829–4900ms` / `385ms` / `509ms` | `1738ms`(CLI 并行) / — / — | **`1752ms` / `92ms` / `245ms`**（CLI 固定启动税外 JS 扫描近乎归零） |
+
+## 落地关联
+
+- change: none (tactical `0ba9aada`/`df219942` + child cards `471351e8`/`b4228981` verified complete)
+- AC1: `checks/gates/openspec.ts`, `probes/analyze/archive.ts`, §当前情况实测表 (5 次重复中位数分解 3 CLI + 4 扫描并更正母卡根因 1)
+- AC2: `checks/gates/openspec.ts`, `checks/gates/static-shapes.ts`, `checks/gates/index.ts`, `0ba9aada`, `471351e8`, `b4228981` (`openspec` `4438ms->1752ms`, `verify:fast` `30.0s->4.04s`, `verify --strict-warnings` `9.30s`)
+- AC3: `openspec/rejected/repo.md#r-053` (未采用 R-053 所拒结果复用缓存，战略线改走 L0/L1/L2 确定性冷账本 + Fail-closed GC)
+- AC4: `openspec/changes/archive/INDEX.md`, `vendor/dsh` (0 修改, `pnpm verify --strict-warnings` `PASS (31 gates)`, 零新增根目录)
+- AC5: `openspec/triggers.md` (`T-033` 已随 `471351e8` 与 `b4228981` 闭环解决, 总归档由 3,790 文件缩至 469 文件)

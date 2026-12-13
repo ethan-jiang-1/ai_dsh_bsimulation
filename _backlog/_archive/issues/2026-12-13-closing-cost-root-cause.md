@@ -1,7 +1,10 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-13
 type: Task
+review: skipped
+reviewed: 2026-12-13
+review_note: AC1: checks/gates/{index,surface,docs-links}.ts + runtime/reports/verify/2026-12-13T06-35-18-816Z.json; AC2: openspec/rejected/repo.md (R-049/R-053 etc); AC3: _backlog/_archive/issues/2026-12-13-closing-cost-root-cause.md (§下一步 6 child tracks + 471351e8/b4228981); AC4: pnpm verify:fast (30.0s->4.04s) + pnpm verify --strict-warnings (9.30s); AC5: _backlog/_archive/issues/2026-12-13-frozen-archive-rescan-cost.md (0ba9aada/471351e8/b4228981, CLI 1.75s floor so openspec=1752ms, surface=92ms, docs-links=245ms, verify:fast=4.04s); AC6: d92c2334 ci-vendor-artifact-precheck; AC7: 7eda6533 ci-shared-preamble; AC8: df219942 verify:fast 4.04s (gatesMs=15924 !== durationMs=4040); AC9: 604d650f/d92c2334 prepush-lane-scope; AC10: d92c2334 ci-flake-ports-and-windows-path
 ---
 
 # Issue: 收尾成本根治：冻结区重扫、门禁串行、基线耦合摘要、CI 环境假红
@@ -218,5 +221,21 @@ verify 从 76s 降到 33s 是 WP1 的直接结果（CLI/tsc 并行 + incremental
   - Stage 3 `604d650f`: 将日常 pack 开发与 `export-dist` / `mutants --record-baseline` 解耦（严格保留在 `--strict-release` / tagged cut / `handoff`），`pre-commit` 收窄到 `lint:staged` + `verify:commit`（~1.7s），`pre-push` 改为 `<60s` 快速本地验证并将全量矩阵归口 CI（含 `pnpm verify:ci`）
   - Stage 4 `d92c2334`: 退役 `suite-census.json` 与 4 个零债迁移基线 JSON 及 `.mjs->.ts` 迁移启发式，简化 OpenSpec 0-change 维护/单提交收口规则，结单归档 `2026-12-13-prepush-lane-scope`、`2026-12-13-ci-flake-ports-and-windows-path`、`2026-12-13-ci-vendor-artifact-precheck`
   - Stage 5 `7eda6533`: CI `release-canary.yml` 新增 `changes` 路径路由、`vendor/dsh` 浅 submodule 检出、合并 `client-and-mutants` 与 `keyless` 并行、清理空 `prebuilds` glob，并结单归档 `2026-12-13-ci-shared-preamble`
-- **有意暂扣待后续闭合**：
-  - 子卡 A [`2026-12-13-frozen-archive-rescan-cost`](2026-12-13-frozen-archive-rescan-cost.md)（战术层并行化已随 `0ba9aada` 落地）暂保持打开，同时长期归档代谢问题已由独立研究 [archive-lifecycle-and-metabolism](../research/2026-12-13-archive-lifecycle-and-metabolism/README.md) 拆分为两张独立子卡：[2026-12-13-openspec-archive-metabolism](../_archive/issues/2026-12-13-openspec-archive-metabolism.md) 与 [2026-12-13-backlog-archive-metabolism](../_archive/issues/2026-12-13-backlog-archive-metabolism.md)；本总卡随之暂保持打开。
+- **战略归档代谢双线闭环（2026-12-13）**：
+  - Wave 1（Backlog Archive）：[2026-12-13-backlog-archive-metabolism](2026-12-13-backlog-archive-metabolism.md)（提交 `471351e8`，`_backlog/_archive/` `1,141 -> 244` 跟踪文件 / `13M -> 3.8M`，`ledger.json` `9,831 B` + `escape-stats.json` `18,709 B`，`pnpm backlog:gc` + `pnpm backlog:history`）
+  - Wave 2（OpenSpec Archive）：[2026-12-13-openspec-archive-metabolism](2026-12-13-openspec-archive-metabolism.md)（提交 `b4228981`，`openspec/changes/archive/` `557 -> 50` 目录 / `2,649 -> 225` 跟踪文件 / `13M -> 1.4M`，`STATUS.md` `129,498 B -> 9,517 B`，`INDEX.md` `167 KiB -> 17,870 B`，`ledger.json` `77,156 B`，`pnpm openspec:gc` + `pnpm openspec:history`，`T-033` 已解决）
+  - 子卡 A [`2026-12-13-frozen-archive-rescan-cost`](2026-12-13-frozen-archive-rescan-cost.md) 与研究专题 [archive-lifecycle-and-metabolism](../research/2026-12-13-archive-lifecycle-and-metabolism/README.md) 同步闭环；干净 `b4228981` 实测 `pnpm verify:fast` **`4.04s`**（`durationMs=4040`, `gatesMs=15924`）、`pnpm verify --strict-warnings` **`9.30s`**（`31/31` gates, `openspec=1,752ms`, `surface=92ms`, `docs-links=245ms`）。
+
+## 落地关联
+
+- change: none (R-049 root-cause & split decision card; all child tracks verified landed across Stages 1–6 + `471351e8` + `b4228981`)
+- AC1: `checks/gates/index.ts#L154-L171`, `checks/gates/surface.ts#L147`, `checks/gates/docs-links.ts#L47-L80`, `runtime/reports/verify/2026-12-13T06-35-18-816Z.json`
+- AC2: `openspec/rejected/repo.md`, `2026-12-13-closing-cost-root-cause.md` §禁区排查 (`R-049`/`R-053`/`R-047`/`R-056`/`R-051`/`R-001`/`R-055`/`R-012`)
+- AC3: `2026-12-13-closing-cost-root-cause.md` §下一步 (6 independent child cards mapped to capability/landing/review boundaries)
+- AC4: `2026-12-13-closing-cost-root-cause.md` §CI 实测验证 + `2026-12-13-frozen-archive-rescan-cost.md` §最终前后实测对比 (`30.0s -> 4.04s`)
+- AC5: `2026-12-13-frozen-archive-rescan-cost.md` (`0ba9aada`, `471351e8`, `b4228981`; CLI 1.75s startup tax measured so `openspec=1752ms` is CLI floor while `surface=92ms`, `docs-links=245ms`, `verify:fast=4.04s`)
+- AC6: `d92c2334` (`2026-12-13-ci-vendor-artifact-precheck`, `.github/workflows/keyless.yml` vendor artifact precheck)
+- AC7: `7eda6533` (`2026-12-13-ci-shared-preamble`, setup artifact + `concurrency` + `paths` filter in `.github/workflows/`)
+- AC8: `df219942` + `tests/checks/verify/local-gates.test.ts` (`verify:fast` `30.0s -> 5.6-6.1s -> 4.04s`, `gatesMs=15924 !== durationMs=4040`)
+- AC9: `604d650f` + `d92c2334` (`2026-12-13-prepush-lane-scope`, `export-dist`/`mutants` decoupled to `--strict-release`)
+- AC10: `d92c2334` (`2026-12-13-ci-flake-ports-and-windows-path`, `dev`/`ino` windows identity + ephemeral port binding, 5/5 CI jobs green)

@@ -5,7 +5,7 @@ intent: 独立深入研究 Backlog 归档（_backlog/_archive/）的三类异质
 
 # 专题 2：Backlog Archive（`_backlog/_archive/`）的生命周期与自动化代谢
 
-本文只讨论 **Backlog Archive**（`_backlog/_archive/`），完全独立于 OpenSpec（后者见 [openspec-archive.md](openspec-archive.md)）。在仓内用 Markdown 管理 bug、issue 和研究记录是许多仓库通用的工程模式，即使完全不用 OpenSpec 也会遇到。承接议题：[2026-12-13-frozen-archive-rescan-cost](../../issues/2026-12-13-frozen-archive-rescan-cost.md)、[2026-12-13-backlog-archive-metabolism](../../_archive/issues/2026-12-13-backlog-archive-metabolism.md) 与 [T-033](../../../openspec/triggers.md)。
+本文只讨论 **Backlog Archive**（`_backlog/_archive/`），完全独立于 OpenSpec（后者见 [openspec-archive.md](openspec-archive.md)）。在仓内用 Markdown 管理 bug、issue 和研究记录是许多仓库通用的工程模式，即使完全不用 OpenSpec 也会遇到。承接议题：[2026-12-13-frozen-archive-rescan-cost](../../issues/2026-12-13-frozen-archive-rescan-cost.md)、[2026-12-13-backlog-archive-metabolism](../../issues/2026-12-13-backlog-archive-metabolism.md) 与 [T-033](../../../../openspec/triggers.md)。
 
 ## 一、问题边界、历史先例与颠覆直觉的实测发现
 
@@ -14,7 +14,7 @@ intent: 独立深入研究 Backlog 归档（_backlog/_archive/）的三类异质
 1. **非权威过程池**：[_backlog/AGENTS.md](../../AGENTS.md) 明确定性其为 *Non-authoritative intent*——修复代码、回归测试、契约规范和缺陷家族账本才是成果正本；已结/已修卡片只是“曾经为什么要做”的施工工单。
 2. **100% 本仓自建，零上游工具束缚**：不受 `@fission-ai/openspec` CLI 约束，目录命名、索引规则、清理周期完全自主可控。
 3. **产品侧零依赖**：截至 `2026-12-13`，`_backlog/_archive/` 共 **1,141 个跟踪文件**（磁盘 `1,144` 文件 / `10.59 MB` 逻辑体积 / `13 MB` 磁盘占用），产品包 `packages/bizsim-pack/` 对其 **0 引用**。
-4. **仓库自身已有手工清理先例**：[_backlog/_archive/README.md](../../_archive/README.md#L11-L17) 记录了 `2026-11-02 pruning`（提交 `c3896ef0`）——当时曾手工 `git rm` 过一批归档 issue/bug（仅保留被活文档引用的少数文件，原文留在 Git 历史），证明工作树不留旧卡片对日常开发零伤害；之所以 40 天后又涨回 `1,141` 文件，根因是当时**缺少机读冷账本与自动化 GC 闭环**（甚至还遗留了对已退役 `decisions.md` 的过期说明）。
+4. **仓库自身已有手工清理先例**：[_backlog/_archive/README.md](../../README.md#L11-L17) 记录了 `2026-11-02 pruning`（提交 `c3896ef0`）——当时曾手工 `git rm` 过一批归档 issue/bug（仅保留被活文档引用的少数文件，原文留在 Git 历史），证明工作树不留旧卡片对日常开发零伤害；之所以 40 天后又涨回 `1,141` 文件，根因是当时**缺少机读冷账本与自动化 GC 闭环**（甚至还遗留了对已退役 `decisions.md` 的过期说明）。
 
 ### 关键实测：AI 高速开发下的“30 天时间窗陷阱”
 
@@ -70,9 +70,9 @@ intent: 独立深入研究 Backlog 归档（_backlog/_archive/）的三类异质
 
 | 被否决备选 | 为什么看起来有吸引力 | Owner 视角为什么明确否决（真短视点） |
 |---|---|---|
-| **备选 X：工作树内新增 `_cold/` 子目录 + `.rgignore` 渐进披露** | 前期少写 `escape-rate` 聚合、少改 `surface` 和 `git show` 探针 | 1. **治标不治本**：开仓 53 天已 1,141 文件，1 年后 `_cold/` 将胀至 **6,000–10,000 个小文件**，与面向开源贡献者的开发套件定位（[repo-hygiene.md](../../../docs/engineering/repo-hygiene.md)）直接冲突；<br>2. **工作树隔离必然漏风**：`.rgignore` 挡不住 GitHub 网页文件树/搜索、IDE 索引、`git ls-files` 和 `glob`/`find`，唯一 100% 不漏风的边界是冷文件物理不在 `HEAD`；<br>3. **要交两遍迁移税**：`_cold/` 一样要改 `docs-links`/`research`/`hygiene` 和清理 20 条链接，半年后删 `_cold/` 还得重做 `ledger.json` + `git rm`；而一步到位总量也就 ~350–450 行干净 TS，完全值得一次做对。 |
-| **备选 Y：`_backlog/_archive/` 按月拆 `YYYY-MM/` 子目录** | 看似按月整齐归类 | 95.4% 的 bug 集中在最近 30 天（同一个月），按月无法切分；同时会打散 [card.ts](../../../tools/backlog/card.ts)、[move.ts](../../../tools/backlog/move.ts)、[new.ts](../../../tools/backlog/new.ts)、[escape-rate.ts](../../../probes/analyze/escape-rate.ts)、[docs-links.ts](../../../checks/gates/docs-links.ts)、[research.ts](../../../checks/gates/research.ts) 及测试夹具。 |
-| **备选 Z：改动 `_backlog/{issues,bugs,research}/` 活跃三池或加新目录** | 试图改变活跃卡存放位置 | 活跃三池文件数常年仅为个位数，无任何膨胀问题，且受 [process.ts](../../../checks/gates/process.ts#L102-L106) 与 [R-047](../../../openspec/rejected/repo.md) 保护，绝不应动。 |
+| **备选 X：工作树内新增 `_cold/` 子目录 + `.rgignore` 渐进披露** | 前期少写 `escape-rate` 聚合、少改 `surface` 和 `git show` 探针 | 1. **治标不治本**：开仓 53 天已 1,141 文件，1 年后 `_cold/` 将胀至 **6,000–10,000 个小文件**，与面向开源贡献者的开发套件定位（[repo-hygiene.md](../../../../docs/engineering/repo-hygiene.md)）直接冲突；<br>2. **工作树隔离必然漏风**：`.rgignore` 挡不住 GitHub 网页文件树/搜索、IDE 索引、`git ls-files` 和 `glob`/`find`，唯一 100% 不漏风的边界是冷文件物理不在 `HEAD`；<br>3. **要交两遍迁移税**：`_cold/` 一样要改 `docs-links`/`research`/`hygiene` 和清理 20 条链接，半年后删 `_cold/` 还得重做 `ledger.json` + `git rm`；而一步到位总量也就 ~350–450 行干净 TS，完全值得一次做对。 |
+| **备选 Y：`_backlog/_archive/` 按月拆 `YYYY-MM/` 子目录** | 看似按月整齐归类 | 95.4% 的 bug 集中在最近 30 天（同一个月），按月无法切分；同时会打散 [card.ts](../../../../tools/backlog/card.ts)、[move.ts](../../../../tools/backlog/move.ts)、[new.ts](../../../../tools/backlog/new.ts)、[escape-rate.ts](../../../../probes/analyze/escape-rate.ts)、[docs-links.ts](../../../../checks/gates/docs-links.ts)、[research.ts](../../../../checks/gates/research.ts) 及测试夹具。 |
+| **备选 Z：改动 `_backlog/{issues,bugs,research}/` 活跃三池或加新目录** | 试图改变活跃卡存放位置 | 活跃三池文件数常年仅为个位数，无任何膨胀问题，且受 [process.ts](../../../../checks/gates/process.ts#L102-L106) 与 [R-047](../../../../openspec/rejected/repo.md) 保护，绝不应动。 |
 
 ---
 
@@ -104,21 +104,21 @@ L2（冷史原文 — 物理不在工作树，零噪音，按需 1 秒直达）
 直接删旧文件之所以会在以前报红，是因为下面 3 个真实门禁暗坑 + 1 个天然兼容点（全部已在源码级核实）：
 
 1. **暗坑 1 — 热窗卡互引已出树老卡会让 `docs-links` 报红**：
-   - [docs-links.ts](../../../checks/gates/docs-links.ts#L65-L76) 的 `archivePointerErrors` 扫描仍在 `_archive/{issues,bugs}/` 里的每张卡，只要卡内反引号引用了另一张卡的路径，就强制对方必须在盘存在。
+   - [docs-links.ts](../../../../checks/gates/docs-links.ts#L65-L76) 的 `archivePointerErrors` 扫描仍在 `_archive/{issues,bugs}/` 里的每张卡，只要卡内反引号引用了另一张卡的路径，就强制对方必须在盘存在。
    - **闭环**：`docs-links.ts` 接入 `ledger.json` 的 `prunedIds`，校验目标属于 `活跃池 ∪ 热窗 ∪ prunedIds` 之一即合法；**拼错的假 ID 依然必红**。
 2. **暗坑 2 — 删旧卡会触发 `surface` warning，在 CI `--strict-warnings` 下直接变红**：
-   - [surface.ts](../../../checks/gates/surface.ts#L561-L563) 要求重定向表的每一行都在冻结 `.md` 里被命中，否则发 warning——而 CI 运行 `--strict-warnings` 会把 warning 当错误拦截。
+   - [surface.ts](../../../../checks/gates/surface.ts#L561-L563) 要求重定向表的每一行都在冻结 `.md` 里被命中，否则发 warning——而 CI 运行 `--strict-warnings` 会把 warning 当错误拦截。
    - **闭环**：GC 出树前收集被删卡片命中的退休路径写入 `ledger.json` 的 `coveredRedirects`；`surface.ts` 把热窗命中与 `coveredRedirects` 取并集（并移除 `_backlog/_archive` 找不到 `.md` 的非空报错）。
 3. **暗坑 3 — 按数量上限清掉近 30 天内的旧 bug 会让 `escape-rate` 失真**：
-   - 95.4% 的 bug 产生在近 30 天，按 `bugs <= 60` 清走 650 张会同时清走大量近 30 天内的卡。如果只做单一汇总数字，[escape-rate.ts](../../../probes/analyze/escape-rate.ts#L329-L358) 的 `Recent 30 Days` 就会少算。
+   - 95.4% 的 bug 产生在近 30 天，按 `bugs <= 60` 清走 650 张会同时清走大量近 30 天内的卡。如果只做单一汇总数字，[escape-rate.ts](../../../../probes/analyze/escape-rate.ts#L329-L358) 的 `Recent 30 Days` 就会少算。
    - **闭环（$O(1)$ 空间做到 100% 精确）**：在 `ledger.json` 的 `escapeStats` 维护最近 90 天的按日聚合桶（`recentDailyBuckets`，<= 90 个键），超过 90 天的日桶自动折叠进单一 `historicalRollup`。无论清理多少张卡，`All History` 与 `Recent 30 Days`（以及任意 `--days <= 90`）输出**逐项 100% 等价**，且账本体积永久封顶！
 4. **天然兼容点 — `research.ts` 仅匹配目录链接**：
-   - [research.ts](../../../checks/gates/research.ts#L71-L77) 的 `indexedThreads` 只识别目录型 Markdown 链接（目标形如 `<slug>/README.md`）。因此 `_backlog/_archive/research/README.md` 只需把热窗题保留链接表，已出树的题移入冷史摘要段（纯反引号题名 + 一句话结论 + 父提交 SHA 锚点，不写相对链接），`research.ts` 几乎零阻力兼容。
+   - [research.ts](../../../../checks/gates/research.ts#L71-L77) 的 `indexedThreads` 只识别目录型 Markdown 链接（目标形如 `<slug>/README.md`）。因此 `_backlog/_archive/research/README.md` 只需把热窗题保留链接表，已出树的题移入冷史摘要段（纯反引号题名 + 一句话结论 + 父提交 SHA 锚点，不写相对链接），`research.ts` 几乎零阻力兼容。
 
 ### 2. 三子池分治参数与日常运行性质
 
 - **`bugs/`（710 → 留最近 `60` 张）**：按 BUG 号倒序留热窗；`new.ts` 取 `max(活卡, 热窗, README计数器-1, ledger.nextBugIdFloor) + 1`，受门禁单调护卫永不回退。
-- **`issues/`（149 → 留最近 `30` 张）**：先清理 [_backlog/research/README.md](../../research/README.md#L92-L104) 底部 20 条历史相对路径链接散文墙（以及检查 `snapshots/session/lead-short/README.md` 引用卡片的跳过白名单）。
+- **`issues/`（149 → 留最近 `30` 张）**：先清理 [_backlog/research/README.md](../../../research/README.md#L92-L104) 底部 20 条历史相对路径链接散文墙（以及检查 `snapshots/session/lead-short/README.md` 引用卡片的跳过白名单）。
 - **`research/`（82 题 → 留归档后 `30 天` 内）**：出树需显式带上 `--include-research` 确认无未晋升 `docs/` 的常青结论，出树后结论摘要进 `ledger.json` 与 `_archive/research/README.md` 冷史表。
 - **浅克隆零依赖**：构建、测试、`verify`、`backlog:new`、`probe:escape-rate` 全靠 `L0 + L1` 运行，100% 不依赖深层 Git 历史；只有按需执行 `backlog:history` 考古（L2）才调用 `git show`。
 
@@ -128,5 +128,5 @@ L2（冷史原文 — 物理不在工作树，零噪音，按需 1 秒直达）
 
 1. **B1（三子池热窗刻度）**：`bugs/` 保留最近 **60 张**（破解 95.4%<=30d 陷阱）；`issues/` 保留最近 **30 张**；`research/` 保留归档后 **30 天内**（出树需显式 `--include-research` 核对）。
 2. **B2（目标结构选型）**：采用 **L0（三池不动 + 热窗）+ L1（单一 `ledger.json`）+ L2（Git 历史对象 `git rm` 出树）**；明确否决 `_cold/` 留在工作树和 `YYYY-MM/` 按月子目录。
-3. **B3（活文档链接清理）**：清理 [_backlog/research/README.md](../../research/README.md#L92-L104) 底部 20 条历史相对路径散文墙（并清理 [_backlog/_archive/README.md](../../_archive/README.md) 过时的 `decisions.md` 说明）；仍被其他活文档链接（如 `snapshots/`）引用的旧卡由 `backlog:gc` Fail-closed 自动跳过。
+3. **B3（活文档链接清理）**：清理 [_backlog/research/README.md](../../../research/README.md#L92-L104) 底部 20 条历史相对路径散文墙（并清理 [_backlog/_archive/README.md](../../README.md) 过时的 `decisions.md` 说明）；仍被其他活文档链接（如 `snapshots/`）引用的旧卡由 `backlog:gc` Fail-closed 自动跳过。
 4. **B4（冷史锚点与触发形态）**：`ledger.json` 的 `epochs[]` 记录切分前父提交 SHA（零新增 Git Tag 污染）；`judge` 层提供超限软提示（如总归档 > 250 或 `bugs/` > 120），`operate` 层提供 `pnpm backlog:gc`（默认 `--dry-run`，`--apply` 落盘，支持 `--pool` 分池运行），`show` 层提供 `pnpm backlog:history`。

@@ -85,7 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-13-archive-lifecycle-and-metabolism/](2026-12-13-archive-lifecycle-and-metabolism/README.md) | OpenSpec 与 backlog 归档必然无限增长：如何设计有逻辑、不丢审计底线、且今后可自动执行的归档代谢机制，使其长期不干扰日常开发、门禁与 AI 上下文？ | [2026-12-13-frozen-archive-rescan-cost](../issues/2026-12-13-frozen-archive-rescan-cost.md)、[T-033](../../openspec/triggers.md) | 3 份（[OpenSpec 专题](2026-12-13-archive-lifecycle-and-metabolism/openspec-archive.md)、[Backlog 专题](2026-12-13-archive-lifecycle-and-metabolism/backlog-archive.md)、[基线画像](2026-12-13-archive-lifecycle-and-metabolism/2026-12-13-archive-anatomy-and-coupling-baseline.md)） |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
