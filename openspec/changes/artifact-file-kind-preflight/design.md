@@ -37,6 +37,7 @@
 - Teach each gate its own `stat().isFile()` check: rejected — that is the duplicated obligation the fix deletes.
 - Keep the absolute path in `read`'s diagnostic and strip it at each gate: rejected — the leak would recur at the next caller.
 - Treat a swapped `FINAL.md` as absent and continue: rejected — it hides a broken case state and commits a partial set.
+- Promote to openspec/rejected/: no (R-024/R-025 already own contained case I/O and typed read results)
 
 ## Risks / Trade-offs
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-13
 severity: P1
 fix: artifact-file-kind-preflight
@@ -51,12 +51,132 @@ family: artifact-file-kind-preflight
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/gates/artifact-gates.spec.ts -t "directory-swapped panel/RUBRIC"` -> FAIL `AssertionError: a directory-swapped panel/RUBRIC.md must fail the panel gate`（目录被当作有效 rubric 通过；PANEL.md 为目录时错误信息带宿主绝对路径）
+- 后绿: 同一命令 -> 1 passed（RUBRIC/PANEL 目录替换均以 `panel/<rel> is a directory, not a regular file` 拒绝，报错不含宿主路径；普通文件仍通过；`caseFiles.read` 报 run-relative 路径）
+- 变异: `pnpm backlog:prove-red BUG-744-directory-swapped-panel-artifacts-pass-rubric-and-leak-abspath`（反向补丁见下：恢复 exists 判定与绝对路径诊断）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/lib/brief-render.ts b/packages/bizsim-pack/src/lib/brief-render.ts
+index 3c05c39a..eb4c9eea 100644
+--- a/packages/bizsim-pack/src/lib/brief-render.ts
++++ b/packages/bizsim-pack/src/lib/brief-render.ts
+@@ -277,11 +277,9 @@ function targetProblem(runDir: string, file: string): string | null {
+   } catch (error) {
+     return errorMessageOf(error)
+   }
+-  // A target must be an existing writable *regular* file: a directory passes
+-  // `exists` and `W_OK` but can never be replaced atomically (BUG-745).
+-  const regular = caseFiles(runDir).requireFile(file)
+-  if (regular !== null) return regular
+   const rel = path.relative(runDir, file)
++  // bizsim-lint-allow no-raw-case-fs: existence/writable precheck after assertContainedPath(rejectSymlinks)
++  if (!fs.existsSync(file)) return `${rel} is missing`
+   try {
+     // bizsim-lint-allow no-raw-case-fs: W_OK precheck after assertContainedPath(rejectSymlinks) and the regular-file check
+     fs.accessSync(file, fs.constants.W_OK)
+@@ -344,10 +342,7 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
+   }
+   const targets = [assessmentPath(runDir)]
+   const final = finalFile(runDir)
+-  // "present but not a regular file" is a preflight failure, not an absent
+-  // document to skip: silently committing the other two would hide it (BUG-745).
+   if (final.isFile) targets.push(final.path)
+-  else if (final.exists) return { ok: false, errors: ['deliverables/FINAL.md is not a regular file'] }
+   const decisionFile = briefPath(runDir)
+   const problems = [...targets, decisionFile]
+     .map(file => targetProblem(runDir, file))
+diff --git a/packages/bizsim-pack/src/lib/gates/panel.ts b/packages/bizsim-pack/src/lib/gates/panel.ts
+index bc591773..22fa30a7 100644
+--- a/packages/bizsim-pack/src/lib/gates/panel.ts
++++ b/packages/bizsim-pack/src/lib/gates/panel.ts
+@@ -229,8 +229,7 @@ export function checkPanel(runDir: string): GateCheckResult {
+   const files = caseFiles(runDir)
+   const errors: string[] = []
+   for (const rel of ['panel/RUBRIC.md', 'panel/brief.md', 'panel/PANEL.md']) {
+-    const problem = files.requireFile(path.join(runDir, rel))
+-    if (problem !== null) errors.push(problem)
++    if (!files.exists(path.join(runDir, rel))) errors.push(`missing ${rel}`)
+   }
+   let runId: string | null = null
+   try {
+@@ -239,12 +238,11 @@ export function checkPanel(runDir: string): GateCheckResult {
+     runId = null
+   }
+   const briefPath = path.join(runDir, 'panel/brief.md')
+-  if (files.kind(briefPath) === 'file') errors.push(...checkBrief(files.read(briefPath), runId))
++  if (files.exists(briefPath)) errors.push(...checkBrief(files.read(briefPath), runId))
+   const panelPath = path.join(runDir, 'panel/PANEL.md')
+-  const panelReadable = files.kind(panelPath) === 'file'
+-  if (panelReadable) errors.push(...checkPanelReport(files.read(panelPath)))
++  if (files.exists(panelPath)) errors.push(...checkPanelReport(files.read(panelPath)))
+   const dir = path.join(runDir, 'panel/verdicts')
+-  if (files.kind(dir) !== 'dir') {
++  if (!files.exists(dir)) {
+     errors.push('missing panel/verdicts/')
+   } else {
+     const names = files.list(dir).filter(file => file.endsWith('.json'))
+@@ -269,7 +267,7 @@ export function checkPanel(runDir: string): GateCheckResult {
+     if (new Set(lenses).size < 3) {
+       errors.push(`panel needs >=3 distinct lenses; found ${lenses.join(', ') || 'none'}`)
+     }
+-    if (panelReadable) checkChairConsistency(files.read(panelPath), verdicts, errors)
++    if (files.exists(panelPath)) checkChairConsistency(files.read(panelPath), verdicts, errors)
+   }
+   return { ok: errors.length === 0, errors }
+ }
+diff --git a/packages/bizsim-pack/src/lib/read.ts b/packages/bizsim-pack/src/lib/read.ts
+index 814c8ec9..08d0d7d8 100644
+--- a/packages/bizsim-pack/src/lib/read.ts
++++ b/packages/bizsim-pack/src/lib/read.ts
+@@ -196,47 +196,11 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+         const code = errorCodeOf(error)
+         const kind = code === 'EISDIR' ? 'a directory' : code === 'EACCES' || code === 'EPERM' ? 'unreadable' : null
+         if (kind !== null) {
+-          const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+-          throw Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
++          throw Object.assign(new Error(`${target}: is ${kind}, not a regular file`), { code, syscall: 'read' })
+         }
+         throw error
+       }
+     },
+-    /**
+-     * The regular-file diagnostic a gate reports for a target: `null` when the
+-     * entry is a file, otherwise the sentence to name. One reader, so a gate,
+-     * the brief writer, and a projection agree on what a missing directory-swap
+-     * looks like (BUG-744/745).
+-     */
+-    requireFile(target: string): string | null {
+-      const resolved = contained(target)
+-      const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+-      const kind = this.kind(resolved)
+-      if (kind === 'file') return null
+-      if (kind === 'missing') return `${shown} is missing`
+-      if (kind === 'dir') return `${shown} is a directory, not a regular file`
+-      if (kind === 'unreadable') return `${shown} is unreadable, not a regular file`
+-      return `${shown} is not a regular file`
+-    },
+-    /**
+-     * The entry kind of a contained path: `file`, `dir`, `other`, or `missing`.
+-     * A gate that requires a *regular file* asks this, not `exists`: a directory
+-     * exists but is not the artifact.
+-     */
+-    kind(target: string): 'file' | 'dir' | 'other' | 'missing' | 'unreadable' {
+-      const resolved = contained(target)
+-      let stat: fs.Stats
+-      try {
+-        stat = fs.statSync(resolved)
+-      } catch (error) {
+-        if (isMissingFsError(error)) return 'missing'
+-        if (error && typeof error === 'object' && 'syscall' in error && error.syscall) return 'unreadable'
+-        throw error
+-      }
+-      if (stat.isFile()) return 'file'
+-      if (stat.isDirectory()) return 'dir'
+-      return 'other'
+-    },
+     stat(target: string): fs.Stats | null {
+       const resolved = contained(target)
+       try {
 ```
 
 ## 修复关联
