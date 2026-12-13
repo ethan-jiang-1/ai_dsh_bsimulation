@@ -271,7 +271,7 @@ export type ProjectionUiState =
   | { kind: 'run-set'; workspace: string | null }
   | { kind: 'ready'; data: ProjectionData }
   | { kind: 'loading' }
-  | { kind: 'error' }
+  | { kind: 'error'; code: string | null; detail: string }
 
 export function projectionState(view?: ProjectionViewState | null): ProjectionUiState {
   if (!view) return { kind: 'empty' }
@@ -284,7 +284,9 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
   if (view.data && view.data.code === 'no-run') return { kind: 'no-case' }
   if (view.data) return { kind: 'ready', data: view.data }
   if (view.loading) return { kind: 'loading' }
-  return { kind: 'error' }
+  // The failure's identity must survive to the surface: dropping the code made
+  // every failure render the same sentence (BUG-777).
+  return { kind: 'error', code, detail: failure?.message ?? '' }
 }
 
 export function toneForRecommendation(value?: string | null): TagTone {
@@ -343,4 +345,20 @@ export function useDefaultWorkspaceName(enabled: boolean): string {
     return () => { alive = false }
   }, [enabled])
   return cachedDefaultWorkspaceName || name
+}
+
+/** The repair hint a projection failure earns; the raw detail is shown separately. */
+export type ProjectionFailureHint = 'error.stateUnreadable' | 'error.notACase' | 'error.retry'
+
+export function projectionFailureHint(code: string | null): ProjectionFailureHint {
+  switch (code) {
+    case 'state-unreadable':
+    case 'state-invalid':
+      return 'error.stateUnreadable'
+    case 'not-a-run':
+    case 'no-run':
+      return 'error.notACase'
+    default:
+      return 'error.retry'
+  }
 }
