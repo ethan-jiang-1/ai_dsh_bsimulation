@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: host-write-egress-fence-coverage
 family: host-write-egress-fence
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer6
+review_note: reviewer6 residual blockers fixed after its round-3 review (xxd stdin placeholder, sed address forms, rg --pre, output-target comparison, inline interpreter writes); pnpm backlog:prove-red BUG-732/733/734 RED then GREEN on regenerated patches; 122-probe shell matrix green
 ---
 
 # BUG-732: apply_patch 绕过 answersWriteDecision，Agent 可伪造 human/ANSWERS.json 与篡改 bin/bsim 包装脚本

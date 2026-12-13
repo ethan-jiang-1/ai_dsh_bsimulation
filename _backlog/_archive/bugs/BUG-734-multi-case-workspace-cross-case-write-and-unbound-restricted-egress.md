@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: host-write-egress-fence-coverage
 family: host-write-egress-fence
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer6
+review_note: carried card; pnpm backlog:prove-red BUG-734-multi-case-workspace-cross-case-write-and-unbound-restricted-egress RED then GREEN on the regenerated patch
 ---
 
 # BUG-734: 多案件工作区中 host 拦截失效：跨案件写入兄弟案件 human/ANSWERS.json 与未绑定会话在受限案件工作区放行 web_fetch

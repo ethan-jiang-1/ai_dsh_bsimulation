@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-13
 severity: P0
 fix: host-write-egress-fence-coverage
 family: host-write-egress-fence
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer6
+review_note: carried card; pnpm backlog:prove-red BUG-733-agent-self-approves-research-plan-bypassing-web-egress RED then GREEN on the regenerated patch
 ---
 
 # BUG-733: Agent 可直接写入 status=approved 的 research/plan.json 绕过人工 research_approve 执行任意 web_fetch
