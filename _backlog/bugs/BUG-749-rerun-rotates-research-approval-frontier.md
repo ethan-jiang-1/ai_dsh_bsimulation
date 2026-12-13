@@ -38,6 +38,10 @@ bsim rerun <run>
 - 永久回归: `tests/cli/commands.spec.ts`
 - 契约: `run/protocol`（人工批准是账本事实）、`R-023`
 
+## 本该红的检查
+
+`tests/cli/commands.spec.ts` 的 rerun 测试只断言 `state.iteration`、阶段与目录碰撞回滚，从未在 rerun 后核对 `research_approve` 行是否仍在新账本、`researchApprovalOf` 是否仍通过、以及 `research/plan.json` 与账本是否自洽。
+
 ## 修复编组
 
 - 编组: solo
