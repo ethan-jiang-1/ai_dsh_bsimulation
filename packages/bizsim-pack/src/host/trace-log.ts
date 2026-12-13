@@ -383,6 +383,33 @@ export function argPathOf(args: unknown): string {
   return ''
 }
 
+/** Patch headers that name a file the batch writes (`*** Add File:`, `*** Update File:`, `*** Delete File:`). */
+const PATCH_FILE_HEADER_RE = /^\*{3}[ \t]*(?:Add|Update|Delete)[ \t]+File:[ \t]*(.+?)[ \t]*$/u
+const PATCH_MOVE_HEADER_RE = /^\*{3}[ \t]*Move[ \t]+to:[ \t]*(.+?)[ \t]*$/u
+
+/**
+ * Every case-relative target one mutating tool call writes.
+ *
+ * The tool's own schema decides where its target lives: `apply_patch` carries
+ * the whole batch in `input`, so its targets are the patch headers, and every
+ * other write tool names one path field. One reader, so a new schema cannot
+ * bypass a fence that only knew the older field names (BUG-732).
+ */
+export function argPathsOf(toolName: string, args: unknown): string[] {
+  if (toolName === 'apply_patch') {
+    const patch = isRecord(args) && typeof args.input === 'string' ? args.input : ''
+    const paths: string[] = []
+    for (const line of patch.split(/\r?\n/)) {
+      const header = PATCH_FILE_HEADER_RE.exec(line) ?? PATCH_MOVE_HEADER_RE.exec(line)
+      const target = header?.[1]?.trim() ?? ''
+      if (target !== '') paths.push(target)
+    }
+    return paths
+  }
+  const single = argPathOf(args)
+  return single === '' ? [] : [single]
+}
+
 export function argCommandOf(args: unknown): string {
   if (!isRecord(args)) return ''
   if (typeof args.command === 'string') return args.command
@@ -458,26 +485,29 @@ export function detectRuntimeToolSmells(
   const execRec = isRecord(exec) ? exec : null
   const tool = execRec && typeof execRec.name === 'string' ? execRec.name : ''
   const args = execRec?.arguments
-  const targetPath = argPathOf(args)
+  const targetPaths = argPathsOf(tool, args)
+  const targetPath = targetPaths[0] ?? ''
   const command = argCommandOf(args)
   const smells: RuntimeToolSmell[] = []
   const isLeadOrUnknown = !agentPreset || agentPreset === 'lead'
+  const protectedTarget = targetPaths.find(candidate => PROTECTED_ARTIFACT_RE.test(candidate)) ?? ''
 
-  if (isLeadOrUnknown && ((WRITE_TOOLS.has(tool) && PROTECTED_ARTIFACT_RE.test(targetPath))
+  if (isLeadOrUnknown && ((WRITE_TOOLS.has(tool) && protectedTarget !== '')
     || (SHELL_TOOLS.has(tool) && isProtectedBashWrite(command)))) {
-    smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: targetPath || command })
+    smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: protectedTarget || targetPath || command })
   }
   if (SHELL_TOOLS.has(tool) && SLEEP_POLL_RE.test(command)) {
     smells.push({ smell: 'bash-sleep-polling', level: 'warn', detail: command })
   }
   const isBsimCli = SHELL_TOOLS.has(tool) && BSIM_CLI_INVOCATION_RE.test(command)
-  if (!isBsimCli && (isSourceTreeFishing(targetPath) || isSourceTreeFishing(command))) {
+  if (!isBsimCli && (targetPaths.some(candidate => isSourceTreeFishing(candidate)) || isSourceTreeFishing(command))) {
     smells.push({ smell: 'source-tree-fishing', level: 'warn', detail: targetPath || command })
   }
   if (SHELL_TOOLS.has(tool) && isHomeFishingBash(command, { homeRoot, allowedRoots })) {
     smells.push({ smell: 'host-home-fishing', level: 'warn', detail: command })
   }
-  if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(tool) || SHELL_TOOLS.has(tool))) {
+  if ((targetPaths.some(candidate => touchesTmp(candidate, '')) || touchesTmp('', command))
+    && (WRITE_TOOLS.has(tool) || SHELL_TOOLS.has(tool))) {
     smells.push({ smell: 'tmp-out-of-workspace', level: 'warn', detail: targetPath || command })
   }
   if (isRecord(result) && result.isError === true) {

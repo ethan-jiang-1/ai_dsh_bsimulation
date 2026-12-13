@@ -10,6 +10,7 @@ import {
   shellEgressDecision,
   webEgressDecision,
 } from '../../packages/bizsim-pack/src/hitl/egress.ts'
+import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.ts'
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts'
 import { freshRun, writeBasis } from '../helpers/run.ts'
 
@@ -32,6 +33,10 @@ interface StateDoc {
 
 function writePlan(runDir: string, status = 'approved') {
   fs.mkdirSync(path.join(runDir, 'research'), { recursive: true })
+  // The approval is a recorded human decision; the plan file only mirrors it.
+  if (status === 'approved') {
+    appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=RP-1' })
+  }
   fs.writeFileSync(path.join(runDir, 'research/plan.json'), `${JSON.stringify({
     schema: 1,
     plan_id: 'RP-1',
@@ -401,7 +406,7 @@ test('shellEgressDecision denies restricted shell CLI calls when omitted workdir
   assert.equal(allowed, null)
 })
 
-test('every egress and ask deny path emits deterministic BizSimPolicyError codes (all 23 codes + fail-closed)', async () => {
+test('every egress and ask deny path emits deterministic BizSimPolicyError codes (all 27 codes + fail-closed)', async () => {
   const seenCodes = new Set()
   const expectCode = (decision: { kind?: string; info?: unknown } | null | undefined, expectedCode: string) => {
     assert.equal(decision?.kind, 'deny', `expected deny for ${expectedCode}`)
@@ -441,6 +446,19 @@ test('every egress and ask deny path emits deterministic BizSimPolicyError codes
     answersWriteDecision(restrictedRun, 'bash', { command: 'echo "pwn" > bin/bsim.mjs' }),
     'BIZSIM_CLI_WRAPPER_SHELL_WRITE_DENIED',
   )
+  expectCode(
+    answersWriteDecision(restrictedRun, 'write', { file_path: path.join(restrictedRun, 'research/plan.json') }),
+    'BIZSIM_RESEARCH_PLAN_WRITE_DENIED',
+  )
+  expectCode(
+    answersWriteDecision(restrictedRun, 'bash', { command: 'echo "| DEC-009 |" >> decisions/DECISIONS.md' }),
+    'BIZSIM_DECISIONS_WRITE_DENIED',
+  )
+  expectCode(
+    shellEgressDecision({ run: null, cases: [restrictedRun] }, 'bash', { command: 'ls' }),
+    'BIZSIM_SHELL_UNBOUND_RESTRICTED',
+  )
+  expectCode(webEgressDecision({ run: null, cases: [restrictedRun] }, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_UNBOUND_CASE')
 
   // 3. webEgressDecision branches
   expectCode(webEgressDecision(restrictedRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_SENSITIVE_SOURCE')
@@ -486,5 +504,56 @@ test('every egress and ask deny path emits deterministic BizSimPolicyError codes
   fs.writeFileSync(stFile, '{corrupt', 'utf8')
   expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_STATE_UNREADABLE')
 
-  assert.equal(seenCodes.size, 23)
+  assert.equal(seenCodes.size, 27)
+})
+
+test('answersWriteDecision resolves apply_patch batch targets and fences every case in scope', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  const sibling = path.join(path.dirname(runDir), 'case-sibling')
+  fs.cpSync(runDir, sibling, { recursive: true })
+
+  const answersPatch = '*** Begin Patch\n*** Add File: human/ANSWERS.json\n+{"operatorSupplied":true}\n*** End Patch'
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'apply_patch', { input: answersPatch })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_WRITE_DENIED' },
+  )
+  const wrapperPatch = '*** Begin Patch\n*** Update File: bin/bsim\n@@\n #!/usr/bin/env node\n*** End Patch'
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'apply_patch', { input: wrapperPatch })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_CLI_WRAPPER_WRITE_DENIED' },
+  )
+  const movePatch = '*** Begin Patch\n*** Update File: notes.md\n*** Move to: human/ANSWERS.json\n*** End Patch'
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'apply_patch', { input: movePatch })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_WRITE_DENIED' },
+  )
+  const plainPatch = '*** Begin Patch\n*** Add File: notes.md\n+hi\n*** End Patch'
+  assert.equal(answersWriteDecision(runDir, 'apply_patch', { input: plainPatch }), null, 'unprotected case files stay writable')
+
+  // A session must not reach a sibling case's human-owned file from its own case.
+  const scope = { run: runDir, cases: [runDir, sibling] }
+  assert.deepEqual(
+    answersWriteDecision(scope, 'write', { file_path: path.join(sibling, 'human/ANSWERS.json') })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_WRITE_DENIED' },
+  )
+})
+
+test('the human-owned approval files are fenced for shell mutations and stay readable', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cat research/plan.json' }), null, 'reading the plan stays legal')
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'grep -n DEC- decisions/DECISIONS.md' }), null, 'reading the ledger stays legal')
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'bash', { command: 'cp /tmp/plan.json research/plan.json' })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_RESEARCH_PLAN_WRITE_DENIED' },
+  )
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'bash', { command: "sed -i 's/| DEC-001 |/| DEC-999 |/' decisions/DECISIONS.md" })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_DECISIONS_WRITE_DENIED' },
+  )
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'bash', { command: 'python -c "open(\'decisions/DECISIONS.md\',\'w\')"' })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_DECISIONS_WRITE_DENIED' },
+  )
 })

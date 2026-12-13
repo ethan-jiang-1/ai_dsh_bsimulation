@@ -682,6 +682,37 @@ export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined,
   return null
 }
 
+/** The cases and workspace one session's pre-execute fences must cover. */
+export interface FenceScope {
+  /** The case the session resolves to, or null when no single case is its own. */
+  readonly run: string | null
+  /** The project workspace that holds `<workspace>/runs/`, or null when unknown. */
+  readonly workspace: string | null
+  /** Every valid case directly under `<workspace>/runs/`; empty when unknown. */
+  readonly cases: readonly string[]
+}
+
+/**
+ * Resolve the fence coverage for one session.
+ *
+ * A bound session names one case, but a workspace holds several: a write and an
+ * egress decision must cover every case, not only the bound one, or a sibling
+ * case's human-owned files and a restricted sibling stay reachable (BUG-734).
+ * A legacy `cwd === run` header names the case, so the workspace is its parent.
+ */
+export function fenceScopeOf(ctx: HostWorkspaceContext | null | undefined, agent: unknown): FenceScope {
+  const run = sessionDirectoryOf(ctx, agent)
+  const agentRec = isRecord(agent) ? agent : null
+  const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
+  const header = session && isRecord(session.header) ? session.header : null
+  const rawCwd = header && typeof header.cwd === 'string' && header.cwd.trim() !== '' ? header.cwd : null
+  const workspace = rawCwd === null
+    ? null
+    : path.resolve(isRunDir(rawCwd) ? path.dirname(path.dirname(rawCwd)) : rawCwd)
+  const cases = workspace === null ? [] : runsIn(workspace)
+  return { run, workspace, cases }
+}
+
 /**
  * Resolve an explicitly bound, writable, non-viewer, non-foreign BizSim run
  * directory for Lead typed tools (`R-020`).

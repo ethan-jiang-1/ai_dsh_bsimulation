@@ -12,6 +12,7 @@ import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/proce
 import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.ts'
 import { checkAgentPack } from '../../packages/bizsim-pack/src/lib/gates/agent-pack.ts'
 import { checkBrief } from '../../packages/bizsim-pack/src/lib/gates/brief.ts'
+import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.ts'
 import { checkFinal } from '../../packages/bizsim-pack/src/lib/gates/final.ts'
 import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.ts'
 import { readSetupRegistry } from '../../packages/bizsim-pack/src/lib/setup-record.ts'
@@ -245,11 +246,18 @@ test('webEgressDecision denies null-JSON research/plan.json without throwing', (
     assert.match(decision?.reason ?? '', /research plan/i)
   }
 
-  // Boundary: approved plan with matching URL still returns null (allow).
+  // Boundary: a human-recorded approval with a matching URL still returns null (allow).
+  const decisionId = appendDecision(runDir, {
+    type: 'research_approve',
+    option: 'approve',
+    owner: 'operator',
+    note: 'plan=P-1',
+  })
   writeFile(path.join(runDir, 'research/plan.json'), JSON.stringify({
     schema: 1,
     plan_id: 'P-1',
     status: 'approved',
+    approved_by: decisionId,
     urls: [{ url: 'https://example.com', purpose: 'verify' }],
   }))
   assert.equal(webEgressDecision(runDir, 'web_fetch', { url: 'https://example.com' }), null)

@@ -1,0 +1,30 @@
+# Tasks
+
+## 1. Red tests and single-owner implementation
+
+- [x] 1.1 Add the three failing regressions in `tests/lib/host/dsh-agent-loop-host.spec.ts` through the real DSH `AgentLoop` + `@deepseek-ai/dsh-tool-fs` (`applyPatch: true`), and two focused unit specs in `tests/hitl/egress.spec.ts` for the target reader and the protected list.
+- [x] 1.2 Implement `argPathsOf` (`src/host/trace-log.ts`, consumed by the smell detector and `src/lib/trajectory-diagnose.ts`), `fenceScopeOf` (`src/host/workspace.ts`), the scope-aware write/shell/web fences with the extended protected list and the ledger cross-check (`src/hitl/egress.ts`), the pre-execute wiring (`src/index.ts`), and the four stable codes (`src/shared/contracts.ts`).
+- [x] 1.3 Record the decisions and non-goals in `design.md`; the conformance is to existing requirements (`x-conforms-to`), so no spec delta and no `openspec/rejected/` promotion.
+
+## 2. Sighting
+
+- [x] 2.1 Real entry: a Lead session bound to a case calls `write`, `apply_patch`, and `web_fetch` in the real DSH `AgentLoop`; the denied calls leave no file, emit one `bizsim:egress` row each, and the boundary calls (ordinary case file, human-approved URL, case-free workspace) still succeed.
+- [x] 2.2 Falsifier: the per-card reverse patches below restore each mechanism and `pnpm backlog:prove-red` must show RED then GREEN for each card.
+
+## Delivery Record
+
+- 外部行为: `apply_patch` can no longer create `human/ANSWERS.json` or rewrite `bin/bsim*`; agents cannot write `research/plan.json` or `decisions/DECISIONS.md` by any tool; a bound session cannot reach a sibling case's human-owned file; an unbound session in a workspace that holds cases is denied web (and restricted shell); web access needs a confirmed human `research_approve` matching the plan.
+- 影响面: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/host/trace-log.ts`, `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/index.ts`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `packages/bizsim-pack/src/shared/contracts.ts`, `tests/lib/host/dsh-agent-loop-host.spec.ts`, `tests/hitl/egress.spec.ts`, `tests/cli/cross-consumer-dirty-home.e2e.ts`
+- 验收面: L0
+- 证据等级: deterministic test
+- 失败类: role isolation / protocol (human-owned write boundary, approval provenance, egress fail-open) / rule drift (smell detector and trajectory diagnoser must read the same target set)
+- 选层理由: the defect exists only when DSH's real `apply_patch` schema reaches `tools/pre-execute`, so the permanent regression runs the real `AgentLoop` + real `dsh-tool-fs`; a unit test on `answersWriteDecision` alone is blind to the schema and to the hook ordering.
+- 台阶: 4
+- 实际跑了什么: `pnpm typecheck` (PASS); `pnpm exec vitest run --config vitest.config.ts --project node tests/lib/host tests/lib/evidence` (22 files, 223 tests); `pnpm exec vitest run ... tests/hitl tests/lib/method/research.e2e.ts tests/lib/run tests/cli/concurrency.e2e.ts tests/cli/adversarial-matrix.e2e.ts tests/cli/cross-consumer-dirty-home.e2e.ts` (26 files, 276 tests); `pnpm verify:fast`.
+- 证据坐标: `tests/lib/host/dsh-agent-loop-host.spec.ts` (`apply_patch is denied`, `self-approve research`, `cross-case ANSWERS`), `tests/hitl/egress.spec.ts` (`apply_patch batch targets`, `human-owned approval files`, 27-code inventory)
+- 先红检查: `apply_patch must not create human/ANSWERS.json` failed (`true !== false`); `agents must not write the research plan` failed (`true !== false`); `a session must not write a sibling case ANSWERS.json` failed (`true !== false`); each passes after the fix; `pnpm backlog:prove-red` RED → GREEN per card recorded in the cards' `## 红绿证据`
+- 未执行的检查: `pnpm test` full lite/all lanes and `pnpm test:coverage` / `test:mutants` (CI/release owns them); `pack-install` and `pack-artifact` (skipped by `verify:fast`)
+
+## Deviation Register
+
+- none: aligns with the planned Wave 1 change 1 (`BUG-732/733/734` cluster).

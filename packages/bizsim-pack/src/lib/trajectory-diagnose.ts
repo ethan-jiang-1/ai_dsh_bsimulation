@@ -13,6 +13,7 @@ import {
   isSourceTreeFishing,
   PROTECTED_ARTIFACT_RE,
   WRITE_TOOLS,
+  argPathsOf,
 } from '../host/trace-log.ts'
 import { GrammarError, parseDocument, tableRows } from './document.ts'
 import { packRoot } from './paths.ts'
@@ -281,14 +282,6 @@ function extractText(value: unknown): string {
   if (isRecord(value)) {
     if (typeof value.text === 'string') return value.text
     if (value.content !== undefined) return extractText(value.content)
-  }
-  return ''
-}
-
-function argPathOf(args: Record<string, unknown>): string {
-  for (const key of ['file_path', 'path', 'file', 'filePath', 'target', 'target_file', 'TargetFile', 'Path']) {
-    const val = args[key]
-    if (typeof val === 'string' && val.trim() !== '') return val.trim()
   }
   return ''
 }
@@ -596,11 +589,13 @@ function detectSessionSmells(session: AnalyzedSession, smells: DiagnosticSmell[]
   const homeOptions = { homeRoot: fishing.homeRoot ?? null, allowedRoots }
 
   for (const call of session.calls) {
-    const targetPath = argPathOf(call.args)
+    const targetPaths = argPathsOf(call.name, call.args)
+    const targetPath = targetPaths[0] ?? ''
     const command = argCommandOf(call.args)
-    if (isLead && ((WRITE_TOOLS.has(call.name) && PROTECTED_ARTIFACT_RE.test(targetPath))
+    const protectedTarget = targetPaths.find(candidate => PROTECTED_ARTIFACT_RE.test(candidate)) ?? ''
+    if (isLead && ((WRITE_TOOLS.has(call.name) && protectedTarget !== '')
       || ((call.name === 'bash' || call.name === 'pwsh') && isProtectedBashWrite(command)))) {
-      smells.push({ kind: 'protected-artifact-write', sessionId: session.sessionId, role: session.role, detail: (targetPath || command).slice(0, 220) })
+      smells.push({ kind: 'protected-artifact-write', sessionId: session.sessionId, role: session.role, detail: (protectedTarget || targetPath || command).slice(0, 220) })
     }
     if (call.name === 'bash' && command) {
       for (const match of command.matchAll(SLEEP_POLL_RE)) {
@@ -609,13 +604,14 @@ function detectSessionSmells(session: AnalyzedSession, smells: DiagnosticSmell[]
       }
     }
     const isBsimCli = call.name === 'bash' && BSIM_CLI_INVOCATION_RE.test(command)
-    if (!isBsimCli && (isSourceTreeFishing(targetPath) || isSourceTreeFishing(command))) {
+    if (!isBsimCli && (targetPaths.some(candidate => isSourceTreeFishing(candidate)) || isSourceTreeFishing(command))) {
       smells.push({ kind: 'source-tree-fishing', sessionId: session.sessionId, role: session.role, detail: (targetPath || command).slice(0, 220) })
     }
     if ((call.name === 'bash' || call.name === 'pwsh') && isHomeFishingBash(command, homeOptions)) {
       smells.push({ kind: 'host-home-fishing', sessionId: session.sessionId, role: session.role, detail: command.slice(0, 220) })
     }
-    if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(call.name) || call.name === 'bash')) {
+    if ((targetPaths.some(candidate => touchesTmp(candidate, '')) || touchesTmp('', command))
+      && (WRITE_TOOLS.has(call.name) || call.name === 'bash')) {
       smells.push({ kind: 'tmp-out-of-workspace', sessionId: session.sessionId, role: session.role, detail: targetPath || command })
     }
     recordErrorCodeSmells(session, call, targetPath, fsNotObservedPaths, smells)

@@ -1,5 +1,6 @@
 import path from 'node:path'
-import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathOf } from '../host/trace-log.ts'
+import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathsOf } from '../host/trace-log.ts'
+import { decisionRows } from '../lib/decisions.ts'
 import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.ts'
 import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.ts'
 import { caseFiles, readJsonObject } from '../lib/read.ts'
@@ -93,14 +94,28 @@ function restrictedSourceOf(runDir: unknown): Record<string, unknown> | null {
  * still call `bsim`.
  */
 export function shellEgressDecision(
-  runDir: unknown,
+  scope: unknown,
   toolName: string,
   args: unknown = {},
   options: { readonly cwd?: string | null | undefined } = {},
 ): PolicyDenyDecision | null {
   if (!SHELL_TOOLS.has(toolName)) return null
+  const { run, cases } = scopeOf(scope)
+  const runDir = run
+  if (runDir === null) {
+    // No case resolves for this session: a workspace that holds a restricted
+    // case still cannot prove the caller is outside it, so the fence fails
+    // closed here instead of delegating (BUG-734).
+    const workspaceSource = restrictedCaseOf(cases)
+    if (workspaceSource === null) return null
+    const label = `${asText(workspaceSource.source_id, 'a source')} is ${asText(workspaceSource.sensitivity)}`
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.SHELL_UNBOUND_RESTRICTED,
+      `shell access denied: a case in this workspace declares ${label}; bind the session to a case first`,
+    )
+  }
   const blocked = restrictedSourceOf(runDir)
-  if (!blocked || typeof runDir !== 'string') return null
+  if (!blocked) return null
   const label = `${asText(blocked.source_id, 'a source')} is ${asText(blocked.sensitivity)}`
   const hasCwd = typeof options.cwd === 'string' && options.cwd.trim() !== ''
   const baseCwd = hasCwd && typeof options.cwd === 'string' ? options.cwd : runDir
@@ -148,11 +163,24 @@ export function askTimeoutDecision(toolName: string, args: unknown = {}): Policy
   )
 }
 
+/** Per-case answer files, approval ledgers, and wrappers a human or the pack owns (R-023, R-029). */
 const PROTECTED_WRITE_FILES = [
   {
     rel: 'human/ANSWERS.json',
     code: BIZSIM_ERROR_CODES.HITL_WRITE_DENIED,
     reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents',
+  },
+  {
+    rel: 'research/plan.json',
+    code: BIZSIM_ERROR_CODES.RESEARCH_PLAN_WRITE_DENIED,
+    reason: 'HITL write denied: research/plan.json is human-owned and cannot be written by agents; '
+      + 'record the batch with bsim research plan|approve',
+  },
+  {
+    rel: 'decisions/DECISIONS.md',
+    code: BIZSIM_ERROR_CODES.DECISIONS_WRITE_DENIED,
+    reason: 'HITL write denied: decisions/DECISIONS.md is human-owned and cannot be written by agents; '
+      + 'record decisions with bsim decide',
   },
   {
     rel: 'bin/bsim',
@@ -171,18 +199,89 @@ const PROTECTED_WRITE_FILES = [
   },
 ] as const
 const READ_ONLY_SHELL_RE = /^\s*(?:cat|head|tail|less|more|grep|rg|wc|ls|stat|file)\b[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*$/
+
+/**
+ * One shell mutation shape for one path pattern: redirect, copy/move/remove,
+ * in-place editor, or a script writer. The shape is shared so a newly protected
+ * path cannot ship with a weaker sibling check.
+ */
+function shellMutationPattern(target: string): RegExp {
+  return new RegExp(
+    [
+      `(?:>>?|<<)\\s*["']?[^\\n;&|\`]*?${target}`,
+      '\\b(?:tee|cp|mv|rm|ln|install|dd|truncate|chmod|chown|'
+        + `Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\\b[^\\n;&|\`]*?${target}`,
+      // An in-place edit expression may carry shell metacharacters inside a
+      // quoted substitution, so this branch stops only at a newline or `;`.
+      `\\bsed\\s+(?:-[a-z]*i|--in-place)\\b[^\\n;]*?${target}`,
+      `\\b(?:python\\d*|perl|ruby|php)\\b[^\\n]*?${target}`,
+      `\\bnode\\s+(?:[^\\n]*\\s)?(?:-e|--eval|-p|--print|--input-type)\\b[^\\n]*?${target}`,
+    ].join('|'),
+    'i',
+  )
+}
+
 const BIN_BSIM_RE = '\\bbin\\/bsim(?:\\.mjs|\\.cmd)?\\b'
-const BIN_BSIM_MUTATION_RE = new RegExp(
-  [
-    `(?:>>?|<<)\\s*["']?[^\\n;&|\`]*?${BIN_BSIM_RE}`,
-    '\\b(?:tee|cp|mv|rm|ln|install|dd|truncate|chmod|chown|'
-      + `Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\\b[^\\n;&|\`]*?${BIN_BSIM_RE}`,
-    `\\bsed\\s+(?:-[a-z]*i|--in-place)\\b[^\\n;&|\`]*?${BIN_BSIM_RE}`,
-    `\\b(?:python\\d*|perl|ruby|php)\\b[^\\n]*?${BIN_BSIM_RE}`,
-    `\\bnode\\s+(?:[^\\n]*\\s)?(?:-e|--eval|-p|--print|--input-type)\\b[^\\n]*?${BIN_BSIM_RE}`,
-  ].join('|'),
-  'i',
-)
+const BIN_BSIM_MUTATION_RE = shellMutationPattern(BIN_BSIM_RE)
+const RESEARCH_PLAN_MUTATION_RE = shellMutationPattern('research\\/plan\\.json')
+const DECISIONS_MUTATION_RE = shellMutationPattern('decisions\\/DECISIONS\\.md')
+
+/** The cases and bound case one pre-execute fence decision covers. */
+export interface CaseFenceScope {
+  /** The case the session resolves to, or null when no single case is its own. */
+  readonly run: string | null
+  /** Every valid case in the session's workspace. */
+  readonly cases: readonly string[]
+}
+
+/** Normalize a bare run directory or a host fence scope; every fence entry shares this reader. */
+function scopeOf(scope: unknown): CaseFenceScope {
+  if (typeof scope === 'string') {
+    const run = scope.trim() === '' ? null : scope
+    return { run, cases: run === null ? [] : [run] }
+  }
+  if (isRecord(scope)) {
+    const run = typeof scope.run === 'string' && scope.run.trim() !== '' ? scope.run : null
+    const listed = Array.isArray(scope.cases)
+      ? scope.cases.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
+      : []
+    return { run, cases: run !== null && !listed.includes(run) ? [run, ...listed] : listed }
+  }
+  return { run: null, cases: [] }
+}
+
+/** The first case in scope that declares a restricted/secret source, or null. */
+function restrictedCaseOf(cases: readonly string[]): Record<string, unknown> | null {
+  for (const caseDir of cases) {
+    const source = restrictedSourceOf(caseDir)
+    if (source !== null) return source
+  }
+  return null
+}
+
+/**
+ * The recorded human approval a plan names: `{ approved: true }` when the ledger
+ * holds the matching `research_approve approve` row, otherwise the reason to
+ * deny with. An unreadable ledger fails closed and says why.
+ */
+function researchApprovalOf(runDir: string, plan: Record<string, unknown>): { approved: boolean; reason: string } {
+  let approvals: ReturnType<typeof decisionRows>
+  try {
+    approvals = decisionRows(runDir)
+  } catch (error) {
+    const name = error instanceof Error ? error.name : 'Error'
+    return { approved: false, reason: `decisions/DECISIONS.md is unreadable (${name}): ${errorMessageOf(error)}` }
+  }
+  const confirmed = approvals.filter(row => row.type === 'research_approve' && row.option === 'approve' && row.status === 'confirmed')
+  if (confirmed.length === 0) {
+    return { approved: false, reason: 'no research_approve decision is recorded' }
+  }
+  const approvedBy = typeof plan.approved_by === 'string' ? plan.approved_by.trim() : ''
+  if (approvedBy !== '' && !confirmed.some(row => row.id === approvedBy)) {
+    return { approved: false, reason: `the plan names ${approvedBy}, which no research_approve row matches` }
+  }
+  return { approved: true, reason: '' }
+}
 
 function normalizeShellCommand(command: string): string {
   return command
@@ -192,25 +291,33 @@ function normalizeShellCommand(command: string): string {
 }
 
 /**
- * Guard `human/ANSWERS.json` and `bin/bsim*` from agent writes so the model
- * cannot forge operator HITL approvals or replace the restricted case CLI.
+ * Guard every human-owned file in every case of the workspace from agent
+ * writes, so the model can neither forge operator HITL approvals, approve its
+ * own research batch, rewrite the decision ledger, nor replace the case CLI
+ * (R-023, R-029). The target set comes from each tool's own schema, and the
+ * comparison covers every case, not only the bound one (BUG-732/733/734).
  */
 export function answersWriteDecision(
-  runDir: unknown,
+  scope: unknown,
   toolName: string,
   args: unknown = {},
   options: { readonly cwd?: string | null | undefined } = {},
 ): PolicyDenyDecision | null {
-  if (typeof runDir !== 'string' || runDir.trim() === '') return null
-  const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== '' ? options.cwd : runDir
+  const { run, cases } = scopeOf(scope)
+  const dirs = cases.length > 0 ? cases : (run === null ? [] : [run])
+  if (dirs.length === 0) return null
+  const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
+    ? options.cwd
+    : (run ?? dirs[0] ?? '')
   const argRec = isRecord(args) ? args : null
   if (WRITE_TOOLS.has(toolName) || (toolName === 'str_replace_editor' && argRec?.command !== 'view')) {
-    const target = argPathOf(args)
-    if (target) {
-      const resolvedTarget = canonicalPath(path.resolve(baseDir, expandHome(target))).toLowerCase()
-      for (const item of PROTECTED_WRITE_FILES) {
-        if (resolvedTarget === canonicalPath(path.join(runDir, item.rel)).toLowerCase()) {
-          return denyPolicy(item.code, item.reason)
+    for (const rawTarget of argPathsOf(toolName, args)) {
+      const resolvedTarget = canonicalPath(path.resolve(baseDir, expandHome(rawTarget))).toLowerCase()
+      for (const dir of dirs) {
+        for (const item of PROTECTED_WRITE_FILES) {
+          if (resolvedTarget === canonicalPath(path.join(dir, item.rel)).toLowerCase()) {
+            return denyPolicy(item.code, item.reason)
+          }
         }
       }
     }
@@ -230,14 +337,39 @@ export function answersWriteDecision(
         'CLI wrapper write denied: bin/bsim* is pack-owned and cannot be modified by shell tools',
       )
     }
+    if (RESEARCH_PLAN_MUTATION_RE.test(normalized)) {
+      return denyPolicy(
+        BIZSIM_ERROR_CODES.RESEARCH_PLAN_WRITE_DENIED,
+        'HITL write denied: research/plan.json is human-owned and cannot be modified by shell tools; '
+          + 'record the batch with bsim research plan|approve',
+      )
+    }
+    if (DECISIONS_MUTATION_RE.test(normalized)) {
+      return denyPolicy(
+        BIZSIM_ERROR_CODES.DECISIONS_WRITE_DENIED,
+        'HITL write denied: decisions/DECISIONS.md is human-owned and cannot be modified by shell tools; '
+          + 'record decisions with bsim decide',
+      )
+    }
   }
   return null
 }
 
 /** Decide whether a `web_fetch` or `web_search` call is permitted by run posture and `research/plan.json`. */
-export function webEgressDecision(runDir: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
+export function webEgressDecision(scope: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
   if (!WEB_TOOLS.has(toolName)) return null
-  if (typeof runDir !== 'string' || runDir.trim() === '') return null
+  const { run, cases } = scopeOf(scope)
+  if (run === null) {
+    // A workspace with cases has per-case approvals; a session that names no
+    // case has nothing to approve against, so it cannot fetch (BUG-734). A
+    // workspace with no case at all is not BizSim's to govern.
+    if (cases.length === 0) return null
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.WEB_UNBOUND_CASE,
+      `web access denied: the session is not bound to a case and this workspace governs ${cases.length} case(s); bind the session first`,
+    )
+  }
+  const runDir = run
 
   const ledgerRes = readJsonObject(runDir, 'basis/sources.json')
   if (ledgerRes.status === 'escaped' || ledgerRes.status === 'corrupt') {
@@ -305,6 +437,15 @@ export function webEgressDecision(runDir: unknown, toolName: string, args: unkno
     return denyPolicy(
       'BIZSIM_WEB_PLAN_UNAPPROVED',
       `web access denied: research plan is ${asText(plan.status, 'unapproved')}, not approved`,
+    )
+  }
+  // The approval is a human decision, so the ledger owns it; the plan file only
+  // mirrors it. An approved status written by anything else cannot unlock web.
+  const approval = researchApprovalOf(runDir, plan)
+  if (!approval.approved) {
+    return denyPolicy(
+      'BIZSIM_WEB_PLAN_UNRECORDED',
+      `web access denied: research/plan.json claims approval but ${approval.reason}; run bsim research approve`,
     )
   }
   const url = isRecord(args) && typeof args.url === 'string' ? args.url : null

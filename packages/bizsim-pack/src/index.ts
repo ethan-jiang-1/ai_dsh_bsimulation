@@ -22,7 +22,7 @@ import { installPresentReceipts } from './host/receipts.ts'
 import { installSessionLink } from './host/session-link.ts'
 import { emitHostTrace, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.ts'
 import { installBizSimTypedTools, type HostToolsServiceLike } from './host/typed-tools.ts'
-import { effectiveWorkingDirOf, sessionDirectoryOf } from './host/workspace.ts'
+import { effectiveWorkingDirOf, fenceScopeOf, sessionDirectoryOf } from './host/workspace.ts'
 
 /**
  * Configuration block for host-level trace logging in `bizsim-hitl-answerer`.
@@ -411,14 +411,16 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
       })
       return askDecision
     }
-    const runDir = sessionDirectoryOf(ctx, exec.agent)
-    if (typeof runDir !== 'string') return next()
-    const cwd = effectiveWorkingDirOf(ctx, exec.agent) ?? runDir
+    // The fences cover every case in the session's workspace, not only the
+    // bound one, and keep deciding when no single case resolves (BUG-734).
+    const scope = fenceScopeOf(ctx, exec.agent)
+    if (scope.run === null && scope.cases.length === 0) return next()
+    const cwd = effectiveWorkingDirOf(ctx, exec.agent) ?? scope.run ?? scope.workspace
     let decision: PolicyDenyDecision | null = null
     try {
-      decision = answersWriteDecision(runDir, toolName, toolArgs, { cwd })
-        ?? shellEgressDecision(runDir, toolName, toolArgs, { cwd })
-        ?? webEgressDecision(runDir, toolName, toolArgs)
+      decision = answersWriteDecision(scope, toolName, toolArgs, cwd === null ? {} : { cwd })
+        ?? shellEgressDecision(scope, toolName, toolArgs, cwd === null ? {} : { cwd })
+        ?? webEgressDecision(scope, toolName, toolArgs)
     } catch (error: unknown) {
       const detail = error instanceof Error ? error.message : String(error)
       decision = {
@@ -435,7 +437,7 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
       emitHostTrace(ctx, 'bizsim:egress', 'warn', {
         kind: 'egress.deny',
         sessionId,
-        run: runDir,
+        run: scope.run,
         tool: typeof exec.name === 'string' ? exec.name : null,
         code: stringOrNull(decision.info.code),
         reason: stringOrNull(decision.reason),
