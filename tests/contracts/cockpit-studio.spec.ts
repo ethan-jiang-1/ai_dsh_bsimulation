@@ -1202,3 +1202,52 @@ test('CashflowLab localizes SVG axes and zh drafts, displays explicit safety_buf
     runtime.dispose()
   }
 })
+
+// BUG-743 regression
+test('useStudio and useProcess refetch when projection transitions from no-run to an active case', async () => {
+  const { load: loadProjection, resetStore, useProcess } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
+  const { useStudio } = await import('../../packages/bizsim-pack/src/client/contract/studio-store.ts')
+  resetStore()
+  const runtime = hooksRuntime()
+  const origFetch = globalThis.fetch
+  let hasRun = false
+  let processFetches = 0
+  let studioFetches = 0
+  globalThis.fetch = async (url) => {
+    const target = urlText(url)
+    if (!hasRun) return jsonRes({ code: 'no-run', run: null })
+    if (target.includes('detail=process')) {
+      processFetches += 1
+      return jsonRes({ phase: 'simulated', run: { id: 'case-alpha', path: '/ws/runs/case-alpha' }, checks: { total: 0, shown: 0, rows: [] }, steps: [] })
+    }
+    if (target.includes('detail=studio')) {
+      studioFetches += 1
+      return jsonRes({ schema: 1, basis: { items: [], counts: { total: 1 } }, verdicts: [], scenarios: [] })
+    }
+    return jsonRes({ run: { id: 'case-alpha', path: '/ws/runs/case-alpha', phase: 'simulated', iteration: 0, updated_at: '2026-12-13T00:00:00Z' }, readiness: { state: 'not_ready' } })
+  }
+  const procBox: { current: ProcessViewState | null } = { current: null }
+  const studioBox: { current: StudioViewState | null } = { current: null }
+  const Harness = () => {
+    procBox.current = useProcess('session:s-bind')
+    studioBox.current = useStudio('session:s-bind')
+    return null
+  }
+  try {
+    await settle(runtime, Harness, {})
+    assert.equal(processFetches, 0, 'no-run has no detail to fetch')
+    assert.equal(studioFetches, 0)
+    assert.equal((procBox.current?.data as { code?: string } | null)?.code, 'no-run')
+
+    hasRun = true
+    loadProjection('session:s-bind')
+    await settle(runtime, Harness, {})
+    assert.equal(processFetches, 1, 'the first active case must refetch process')
+    assert.equal(studioFetches, 1, 'the first active case must refetch studio')
+    assert.notEqual((procBox.current?.data as { code?: string } | null)?.code, 'no-run', 'the detail leaves no-run')
+  } finally {
+    globalThis.fetch = origFetch
+    runtime.dispose()
+    resetStore()
+  }
+})

@@ -391,7 +391,11 @@ function phaseArtifacts(
 
 function phaseStates(state: RunState, hitl: readonly HitlProcessRow[], exhausted = false) {
   const current = (PHASES as readonly string[]).indexOf(state.phase)
-  const finalize = hitl.some(row => row.type === 'review_route' && row.option === 'finalize')
+  // The latest recorded route is the route: `bsim decide` lets the human switch
+  // from finalize to candidates in the same phase, and a historical finalize row
+  // must not keep marking the candidate lanes skipped (BUG-747).
+  const route = [...hitl].reverse().find(row => row.type === 'review_route')
+  const finalize = route?.option === 'finalize'
   const quick = state.run_type === 'quick_review'
   return PHASES.map((id, index) => {
     let value = index < current ? 'done' : (index === current ? 'current' : 'pending')

@@ -1,0 +1,9 @@
+schema: bizsim
+created: 2026-12-14
+skip_specs: true
+x-conforms-to:
+  - "run/protocol::The review route is a human decision"
+  - "cockpit/ui::The progress strip speaks one five-stage vocabulary and always says whether the human is needed"
+  - "cockpit/ui::Decision Studio renders evidence visuals, provenance hover, and read-only What-If"
+  - "run/lifecycle::A case records its agent pack and migrates or accepts compat explicitly"
+x-schema-rev: 4

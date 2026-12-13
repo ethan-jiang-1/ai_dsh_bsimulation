@@ -14,6 +14,7 @@ import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
 import { rerun } from '../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts'
+import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.ts'
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts'
 import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.ts'
 import { errorMessage } from '../../checks/gates/lib.ts'
@@ -550,4 +551,18 @@ test('bsim brief --write preflight rejects directory-swapped deliverables/FINAL.
 
   // Boundary: the writable regular files still commit.
   assert.equal(brief.run({ positional: ['brief', runDir], flags: { write: true } }), 0)
+})
+
+// BUG-746 regression
+test('bsim migrate-case updates panel/brief.md Run identity so migrated reviewed case passes --gate panel', () => {
+  const source = reviewedDecisionCase()
+  writePanel(source)
+  assert.equal(check.run({ positional: ['check', source], flags: { gate: 'panel' } }), 0, 'the source panel passes')
+  const target = path.join(path.dirname(source), 'case-migrated')
+  migrateCase.run({ positional: ['migrate-case', source, target], flags: {} })
+  const migratedBrief = fs.readFileSync(path.join(target, 'panel/brief.md'), 'utf8')
+  assert.match(migratedBrief, /^- Run: case-migrated$/m, 'the migrated brief names the new run id')
+  assert.equal(check.run({ positional: ['check', target], flags: { gate: 'panel' } }), 0, 'the migrated panel passes')
+  // The source keeps its own identity and bytes.
+  assert.match(fs.readFileSync(path.join(source, 'panel/brief.md'), 'utf8'), /^- Run: case-run$/m)
 })

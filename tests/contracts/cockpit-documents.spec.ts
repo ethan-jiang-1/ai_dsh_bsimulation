@@ -1007,6 +1007,49 @@ test('the Decision view and the Brief render the same pending HITL cue', async (
   assert.match(decTxt, /brief\.next/, 'DecisionView must render the same brief.next footer cue as Brief')
 })
 
+// BUG-747 regression
+test('buildProcessDetail uses the latest review_route option instead of a historical finalize row when advancing to candidates', async () => {
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'bsim-747-'))
+  try {
+    const runDir = path.join(dir, 'ws', 'runs', 'case-route')
+    initRun({ runDir, bpPath: BP, runType: 'decision_review' })
+    const baseState = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState
+    fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+      ...baseState,
+      phase: 'candidates',
+      status: 'human_review_needed',
+      language: 'zh',
+    }, null, 2))
+    fs.writeFileSync(path.join(runDir, 'decisions', 'DECISIONS.md'), [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | review_route | reviewed | finalize | none | operator | confirmed | first choice |',
+      '| DEC-002 | review_route | reviewed | candidates | none | operator | confirmed | switched |',
+      '',
+    ].join('\n'))
+    const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState
+    const detail = buildProcessDetail(runDir, state)
+    const phaseOf = (id: string) => detail.phases.find(phase => phase.id === id)
+    assert.equal(phaseOf('candidates')?.state, 'current', 'the run is in candidates')
+    assert.equal(phaseOf('validated')?.state, 'pending', 'a superseded finalize row must not mark validated skipped')
+
+    // Boundary: a run whose latest route is finalize still skips the candidate lanes.
+    const finalizeState = { ...state, phase: 'validated' as const }
+    fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify(finalizeState, null, 2))
+    fs.writeFileSync(path.join(runDir, 'decisions', 'DECISIONS.md'), [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | review_route | reviewed | candidates | none | operator | confirmed | first |',
+      '| DEC-002 | review_route | reviewed | finalize | none | operator | confirmed | switched back |',
+      '',
+    ].join('\n'))
+    const finalizeDetail = buildProcessDetail(runDir, JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState)
+    assert.equal(finalizeDetail.phases.find(phase => phase.id === 'candidates')?.state, 'skipped')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('DEFAULT_HITL_OPTIONS in client helpers matches server DECISION_OPTIONS 1:1', async () => {
   const { DEFAULT_HITL_OPTIONS } = await import('../../packages/bizsim-pack/src/client/contract/format.ts')
   const { DECISION_OPTIONS } = await import('../../packages/bizsim-pack/src/lib/decisions.ts')

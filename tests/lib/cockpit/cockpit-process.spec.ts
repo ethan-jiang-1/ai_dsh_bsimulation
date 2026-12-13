@@ -796,3 +796,23 @@ test('buildProcessDetail rejects non-object JSON verdict arrays and scalars inst
   assert.ok(detail.errors.some(e => e.includes('panel/verdicts/finance.json')), JSON.stringify(detail.errors))
   assert.ok(detail.errors.some(e => e.includes('panel/verdicts/market.json')), JSON.stringify(detail.errors))
 })
+
+// BUG-747 regression
+test('buildProcessDetail uses latest review_route option instead of historical finalize row when advancing to candidates', () => {
+  const runDir = processRun({ phase: 'reviewed' })
+  // The ledger records finalize first, then the human changes their mind.
+  const ledger = path.join(runDir, 'decisions/DECISIONS.md')
+  fs.appendFileSync(ledger, '| DEC-005 | review_route | reviewed | candidates | none | operator | confirmed | switched |\n')
+  mutateState(runDir, (state) => {
+    state.phase = 'candidates'
+  })
+  const detail = buildProcessDetail(runDir, readState(runDir))
+  const phaseOf = (id: string) => detail.phases.find(phase => phase.id === id)
+  assert.equal(phaseOf('candidates')?.state, 'current', 'the candidates phase is where the run is')
+  assert.equal(phaseOf('validated')?.state, 'pending', 'a superseded finalize row must not mark validated skipped')
+
+  // Boundary: when the latest route is finalize, both phases stay skipped.
+  const finalizeRun = processRun({ phase: 'reviewed' })
+  const finalizeDetail = buildProcessDetail(finalizeRun, readState(finalizeRun))
+  assert.equal(finalizeDetail.phases.find(phase => phase.id === 'validated')?.state, 'skipped')
+})

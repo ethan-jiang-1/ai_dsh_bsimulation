@@ -75,7 +75,9 @@ export function useStudio(key?: string | null): StudioViewState {
       if (changedKey !== key) return
       const nextFp = projectionFingerprint(key)
       if (!nextFp) return
-      if (!lastFp) { lastFp = nextFp; return }
+      // An empty fingerprint means the session had no run yet. The first active
+      // case *is* a transition: fetch, or the detail stays on its mount-time
+      // `no-run` response until an unrelated phase change (BUG-743).
       if (nextFp !== lastFp) {
         lastFp = nextFp
         fetchStudio()

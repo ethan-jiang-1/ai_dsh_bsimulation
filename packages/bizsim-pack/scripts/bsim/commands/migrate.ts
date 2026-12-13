@@ -17,7 +17,9 @@ import { readQuestion } from '../../../src/lib/navigation.ts'
 import { packIdentity } from '../../../src/lib/pack-id.ts'
 import { packRoot, templateDir } from '../../../src/lib/paths.ts'
 import { writeRunCli, writeRunMd, writeRunRecord } from '../../../src/lib/init.ts'
+import { caseFiles } from '../../../src/lib/read.ts'
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.ts'
+import { writeAtomic } from '../../../src/lib/write.ts'
 
 const SKIP = new Set(['state.json', 'RUN.md', 'RUN_RECORD.md', 'CURRENT.md', '.bsim.lock'])
 
@@ -91,6 +93,14 @@ export const migrateCase = {
               if (pathExists(from)) copyKernelFile(from, path.join(staging, 'bin', name))
             }
             writeStateAtomic(staging, next)
+            // The migrated copy owns its identity: a panel brief that still names
+            // the source run id would fail `--gate panel` on the copy (BUG-746).
+            const panelBrief = path.join(staging, 'panel/brief.md')
+            if (caseFiles(staging).kind(panelBrief) === 'file') {
+              const briefText = caseFiles(staging).read(panelBrief)
+              const rewritten = briefText.replace(/^(\s*-\s*Run:\s*).*$/mu, `$1${next.run_id}`)
+              if (rewritten !== briefText) writeAtomic(staging, panelBrief, rewritten)
+            }
             writeRunMd(staging, next, readQuestion(rawSource))
             writeRunRecord(staging, next)
             writeCurrent(staging, next)
