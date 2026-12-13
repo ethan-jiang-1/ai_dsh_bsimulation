@@ -362,7 +362,14 @@ function phaseArtifacts(
   const files = caseFiles(runDir)
   const finalPresent = (() => {
     try {
-      return finalFile(runDir).isFile
+      const final = finalFile(runDir)
+      // A same-named directory is present, not absent: reporting it absent made
+      // `/bizsim/process` say pending while the gate rejected the case (BUG-776).
+      if (!final.isFile && final.exists) {
+        errors.push('deliverables/FINAL.md: not a regular file')
+        return true
+      }
+      return final.isFile
     } catch (error) {
       errors.push(`deliverables/FINAL.md: ${errorMessageOf(error)}`)
       return false

@@ -32,7 +32,6 @@ import {
   GeometryMenuRect,
   SurfaceMatrixFocus,
   SurfaceMatrixGeom,
-  evaluateCardOverflow,
   evaluateComposerGeometry,
   evaluateDocActionsGeometry,
   evaluateDockAlignment,
@@ -1740,7 +1739,7 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
       exit: view.ok,
       screenshot: fs.existsSync(png),
       zeroDocOverflow: Boolean(g && !g.docOverflow),
-      zeroCardOverflow: Boolean(g) && evaluateCardOverflow((g?.cardOverflows ?? []) as never).ok,
+      zeroCardOverflow: Boolean(g && (g.cardOverflows ?? []).length === 0),
       pairwiseZeroOverlap: Boolean(g && (g.overlapButtons ?? []).length === 0),
       zeroControlOcclusion: Boolean(g && (g.occlusionSamplesCount ?? 0) > 0 && evaluateOcclusionChecks(g.occludedControls ?? []).ok),
       dshInputSingleBorderContained: g?.dshInput?.present === true

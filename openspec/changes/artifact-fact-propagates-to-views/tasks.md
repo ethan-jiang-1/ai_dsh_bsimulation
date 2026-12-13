@@ -1,6 +1,18 @@
 # Tasks
 
-## 1. The artifact states the fact; the consumer reads it (8 done, 5 open)
+## 0. Review round (reviewer3: REQUEST CHANGES — C3 is NOT archived)
+
+Blocking findings still open, each with the card it belongs to:
+
+- BUG-777: `projectionFailureHint` has no production caller; `helpers.tsx` still renders one generic sentence and `case-card.tsx` still shows raw `row.error`; the three hint keys exist in neither locale dictionary.
+- BUG-778: only the `JSON.parse` mechanism is wrapped; `withLock` ENOTDIR (`bsim status package.json`), `case-tar`, `case-export`, and `research plan` are untouched.
+- BUG-775: only the rule-id half is fixed; `sources.ts`/`panel.ts` still name the artifact twice (the one owner `read.ts describeArtifactProblem` exists).
+- BUG-766: the named regression feeds literal numbers into a pure function, so reverting the CSS leaves it green; the only layout observation is the probe under `test:page`.
+- Family claim: `document.ts` gained a third copy while `assessment.ts` keeps its private pair; `migrate.ts` hand-copies the label grammar; the FINAL availability predicate is duplicated in `brief.ts` and `projection.ts` (the `process.ts` copy is fixed).
+
+Fixed after the review: BUG-776's second copy in `cockpit/process.ts` (+ the test asserts the process phase), and the weakened `zeroCardOverflow` check is restored to the raw list.
+
+## 1. The artifact states the fact; the consumer reads it (13/13 landed, 4 open per section 0)
 
 - [x] 1.1 BUG-760 brief gate refuses a non-regular FINAL (red first)
 - [x] 1.2 BUG-759 pack validates the brief with the gate's `state`

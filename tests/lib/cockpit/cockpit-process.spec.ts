@@ -830,4 +830,15 @@ test('a FINAL directory is a degraded deliverable, not a pending one', () => {
     projection.readErrors.some(error => /FINAL\.md: not a regular file/.test(error)),
     `the projection must name the degraded deliverable: ${projection.readErrors.join('; ')}`,
   )
+
+  // The process projection holds a second copy of the availability fact; it must
+  // agree, or `/bizsim/process` still reports the case as pending (BUG-776).
+  const process = buildProcessDetail(runDir, readState(runDir))
+  const closed = process.phases.find(phase => phase.id === 'closed')
+  assert.ok(closed, 'the closed phase is present')
+  assert.ok(
+    closed.artifacts.some(artifact => artifact.id === 'final' && artifact.present),
+    'the process phase must report the FINAL as present-but-degraded',
+  )
+  assert.ok(process.errors.some(error => /FINAL\.md: not a regular file/.test(error)))
 })
