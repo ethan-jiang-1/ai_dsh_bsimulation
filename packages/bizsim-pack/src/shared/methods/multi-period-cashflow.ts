@@ -222,6 +222,7 @@ export function validateCashflowUnitConsistency(
   periodUnit: CashflowPeriodUnit,
   basisUnitsById: Readonly<Record<string, string>>,
   basisIds: readonly string[],
+  options?: { readonly cashAnchorIds?: readonly string[] | undefined },
 ): string[] {
   const errors: string[] = []
   let normalizedCurrency = ''
@@ -232,17 +233,32 @@ export function validateCashflowUnitConsistency(
     return errors
   }
 
-  for (const basisId of basisIds) {
+  const cashAnchorSet = new Set(options?.cashAnchorIds ?? [])
+  const seenIds = new Set([...basisIds, ...cashAnchorSet])
+  for (const basisId of seenIds) {
     const rawUnit = (basisUnitsById[basisId] ?? '').trim()
-    if (!rawUnit) continue
+    const isAnchor = cashAnchorSet.has(basisId)
+    if (!rawUnit) {
+      if (isAnchor) {
+        errors.push(`${basisId} cash stock anchor unit "" must declare model currency ${normalizedCurrency}`)
+      }
+      continue
+    }
     const spec = parseUnitSpec(rawUnit)
+    if (isAnchor && !spec.currency) {
+      errors.push(`${basisId} cash stock anchor unit "${spec.raw}" must declare model currency ${normalizedCurrency}`)
+    }
     if (spec.scale !== 'base') {
       errors.push(`${basisId} unit "${spec.raw}" uses scaled magnitude (${spec.scale}); multi-period-cashflow requires base units`)
     }
     if (spec.currency && spec.currency !== normalizedCurrency) {
       errors.push(`${basisId} unit "${spec.raw}" currency (${spec.currency}) does not match model currency ${normalizedCurrency}`)
     }
-    if (spec.period && spec.period !== periodUnit) {
+    if (isAnchor) {
+      if (spec.period !== null) {
+        errors.push(`${basisId} cash stock anchor unit "${spec.raw}" must be a stock balance without period rate (${spec.period})`)
+      }
+    } else if (spec.period && spec.period !== periodUnit) {
       errors.push(`${basisId} unit "${spec.raw}" period (${spec.period}) does not match model period_unit ${periodUnit}`)
     }
   }

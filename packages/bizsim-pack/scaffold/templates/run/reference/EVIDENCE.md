@@ -14,9 +14,10 @@
 - FINAL carries `outcome_kind` matching H2 and a source-map table; key judgments
   and the source map cite only settled D-IDs. FINAL may be written from
   `reviewed` once H2 exists.
-- Derived Metrics name a closed `formula_ref` and mirror `scenarios/model.json`
-  inputs as `B-*`; run `bsim calc` and never hand-write the output. The scenario
-  gate recomputes and compares.
+- Scenario outputs declare closed formulas (`calc.*.v1` in `scenarios/model.json`
+  for `what-if`, or `cf.*.v1` in `scenarios/timeseries.json` for
+  `multi-period-cashflow`) grounded in `B-*` rows; run `bsim calc` and never
+  hand-write computed outputs. The scenario gate recomputes and checks parity.
 - Public research is opt-in and exact-URL: a human-approved `research/plan.json`
   bounds `web_fetch`; `web_search` is denied; a result enters the source ledger
   as `reference_only` and `research accept` (with a `DEC-*`) makes it

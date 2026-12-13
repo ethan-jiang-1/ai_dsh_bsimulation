@@ -263,6 +263,10 @@ function validateLanguageAndSimulation(state: Record<string, unknown>): void {
   if ('language' in state && (typeof state.language !== 'string' || !(LANGUAGES as readonly string[]).includes(state.language))) {
     throw new Error(`invalid language: ${asText(state.language)}; expected ${LANGUAGES.join('|')}`)
   }
+  const requiresSimulation = typeof state.run_schema_version === 'number' && state.run_schema_version >= 12
+  if (requiresSimulation && (state.simulation === undefined || state.simulation === null)) {
+    throw new Error(`simulation is required for run_schema_version ${asText(state.run_schema_version)}`)
+  }
   if ('simulation' in state && state.simulation !== undefined) {
     assertSimulationMethod(state.simulation)
   }
@@ -652,6 +656,7 @@ export function deriveCurrent(state: RunState): string {
     `- run: ${state.run_id}`,
     `- run_type: ${state.run_type}`,
     `- language: ${languageOf(state)}`,
+    `- simulation: ${simulationMethodOf(state).method}`,
     `- run_schema_version: ${state.run_schema_version ?? 'legacy'}`,
     `- agent_pack: ${packLine}`,
     ...(state.pack_accept ? [`- pack_accept: ${state.pack_accept.version ?? 'unknown'} (${asText(state.pack_accept.digest).slice(0, 12)})`] : []),

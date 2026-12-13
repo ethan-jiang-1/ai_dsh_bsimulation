@@ -1106,3 +1106,99 @@ test('STUDIO_LABS dispatches CashflowLab for multi-period-cashflow with bilingua
     runtime.dispose()
   }
 })
+
+// BUG-731 regression
+test('CashflowLab localizes SVG axes and zh drafts, displays explicit safety_buffer, and keeps Y-axis labels clear of plot area', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
+  const periods = Array.from({ length: 12 }, (_, idx) => ({
+    t: idx + 1,
+    revenue: 180000 + idx * 30000,
+    gross_margin: 0.65,
+    fixed_opex: 120000,
+    capex: idx === 0 ? 900000 : 0,
+  }))
+  const evaluated = evaluateCashflowModel({
+    schema: 'bizsim-timeseries/1',
+    currency: 'CNY',
+    period_unit: 'month',
+    horizon_periods: 12,
+    opening_cash_basis_ref: 'B-001',
+    safety_buffer: 1500000,
+    strategies: [{ id: 'base', label: '全量扩张方案', basis_refs: ['B-001'], periods }],
+  }, { opening_cash: 6500000, safety_buffer: 1500000 })
+
+  const studio: StudioData = {
+    method: 'multi-period-cashflow',
+    basis: {
+      counts: { total: 1, usable: 1, conditional: 0, missing: 0, conflicting: 0 },
+      items: [{ id: 'B-001', label: '期初现金', value: '6500000', unit: 'CNY', status: 'usable' }],
+    },
+    sources: [{ id: 'SRC-1', locator: 'input/BP.md' }],
+    model: {
+      derived: [],
+      numericBasis: { 'B-001': 6500000 },
+      cashflow: {
+        schema: 'bizsim-timeseries/1',
+        currency: 'CNY',
+        period_unit: 'month',
+        horizon_periods: 12,
+        opening_cash: 6500000,
+        opening_cash_basis_ref: 'B-001',
+        safety_buffer: 1500000,
+        strategies: evaluated.strategies.map(s => ({ ...s, periods })),
+      },
+    },
+    scenarios: [],
+    verdicts: [],
+    criteria: [],
+    errors: [],
+  }
+
+  // 1. ZH & EN SSR checks: localized X-axis tokens (zero P1/P12), explicit numeric safety_buffer visible,
+  // Y-axis right-aligned inside padLeft, and bsim-cashflow-lab grid span class.
+  for (const [locale, dict, xFirst, xLast, bufferLabel] of [
+    ['zh', ZH, '第1月', '第12月', '安全资金垫'],
+    ['en', EN, 'M1', 'M12', 'Safety buffer'],
+  ] as const) {
+    const html = renderToStaticMarkup(createElement(CashflowLab, {
+      t: (key: string) => dict[key] ?? key,
+      studio,
+      runPath: '/tmp/cf-731',
+    }))
+    assert.ok(html.includes('bsim-cashflow-lab'), `${locale}: must carry bsim-cashflow-lab full-width class`)
+    assert.ok(html.includes(xFirst) && html.includes(xLast), `${locale}: missing localized SVG X-axis ${xFirst}/${xLast}`)
+    assert.equal(/>P1</.test(html) || />P12</.test(html), false, `${locale}: raw P1/P12 must not leak into SVG`)
+    assert.ok(html.includes(bufferLabel) && html.includes('1,500,000 CNY'), `${locale}: explicit numeric safety_buffer without ref must be visible`)
+
+    const yAnchorMatches = [...html.matchAll(/<text[^>]*x="([^"]+)"[^>]*text-anchor="end"[^>]*>/g)]
+    assert.ok(yAnchorMatches.length >= 2, `${locale}: Y-axis labels must use right-aligned text-anchor="end" clear of plot area`)
+    const polylineMatch = /<polyline[^>]*points="([0-9.]+),/.exec(html)
+    const padLeft = Number(polylineMatch?.[1] ?? '0')
+    assert.ok(padLeft >= 60, `${locale}: padLeft (${padLeft}) must expand for 7-digit balances`)
+  }
+
+  const studioCss = fs.readFileSync(path.join(process.cwd(), 'packages/bizsim-pack/src/client/contract/studio.css'), 'utf8')
+  assert.match(studioCss, /\.bsim-cashflow-lab[^{]*\{[^}]*grid-column:\s*1\s*\/\s*-1/, 'studio.css must span .bsim-cashflow-lab full grid width')
+
+  // 2. Ask in chat (zh) must emit zero English snake_case field leaks.
+  const drafts: string[] = []
+  const runtime = hooksRuntime()
+  try {
+    const tree = await settle(runtime, CashflowLab, {
+      t: (key: string) => ZH[key] ?? key,
+      studio,
+      runPath: '/tmp/cf-731-zh',
+      inputActions: { setDraft: (text: string) => drafts.push(text) },
+      openView: () => {},
+    })
+    const askBtn = findAll(tree, n => typeof n.props?.onClick === 'function' && sharedTextOf(n).includes('带参数回对话追问'))[0]
+    assert.ok(askBtn && typeof askBtn.props?.onClick === 'function')
+    askBtn.props.onClick()
+    const draft = drafts[0] ?? ''
+    assert.doesNotMatch(draft, /min_cash=|funding_need=|payback=/, 'zh ask draft must not leak English field names')
+    assert.match(draft, /全量扩张方案/, 'zh ask draft must preserve strategy label')
+  } finally {
+    runtime.dispose()
+  }
+})

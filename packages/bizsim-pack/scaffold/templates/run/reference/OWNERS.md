@@ -7,7 +7,7 @@
 | `frame/GOAL.md` | Lead at H0; the human confirms it |
 | `RUN.md` `## Decision question` | Lead at H0; never a frame duplicate |
 | `basis/BASIS.md`, `basis/basis.json`, `basis/sources.json` | Lead |
-| `scenarios/SCENARIOS.md`, `scenarios/model.json` | Lead |
+| `scenarios/SCENARIOS.md`, `scenarios/model.json` or `scenarios/timeseries.json` | Lead |
 | `work/<lens>.md` | the analyst for that lens |
 | `work/red-team.md` | Critic |
 | `panel/RUBRIC.md`, `panel/brief.md`, `panel/PANEL.md` | Lead |

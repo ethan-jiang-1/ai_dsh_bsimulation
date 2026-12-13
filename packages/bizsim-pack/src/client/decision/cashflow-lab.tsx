@@ -21,7 +21,7 @@ const STRATEGY_COLORS = [
 
 const SVG_WIDTH = 560
 const SVG_HEIGHT = 180
-const PAD_LEFT = 48
+const MIN_PAD_LEFT = 56
 const PAD_RIGHT = 16
 const PAD_TOP = 14
 const PAD_BOTTOM = 24
@@ -51,7 +51,12 @@ function buildCashflowDraft(
   const metricsSummary = evaluated.strategies
     .map((s) => {
       const paybackText = formatPeriodToken(s.summary.payback_period, periodUnit, t)
-      return `${s.label}: min_cash=${s.summary.min_cash} ${currency}, funding_need=${s.summary.peak_funding_need} ${currency}, payback=${paybackText}`
+      return trParams(t, 'studio.cashflowDraftStrategy', {
+        label: s.label,
+        minCash: formatMoney(s.summary.min_cash, currency),
+        fundingNeed: formatMoney(s.summary.peak_funding_need, currency),
+        payback: paybackText,
+      })
     })
     .join('; ')
   return trParams(t, 'studio.cashflowDraft', {
@@ -110,13 +115,16 @@ function CashflowChartSvg(props: {
   }
   const minVal = Math.min(...allValues)
   const maxVal = Math.max(...allValues)
+  const maxLabel = Math.round(maxVal).toLocaleString('en-US')
+  const minLabel = Math.round(minVal).toLocaleString('en-US')
+  const padLeft = Math.max(MIN_PAD_LEFT, Math.ceil(Math.max(maxLabel.length, minLabel.length) * 6.5) + 14)
   const span = Math.max(1, maxVal - minVal)
-  const plotW = SVG_WIDTH - PAD_LEFT - PAD_RIGHT
+  const plotW = SVG_WIDTH - padLeft - PAD_RIGHT
   const plotH = SVG_HEIGHT - PAD_TOP - PAD_BOTTOM
   const totalPeriods = Math.max(1, evaluated.horizon_periods)
   const xFor = (periodIndex: number): number => {
-    if (totalPeriods <= 1) return PAD_LEFT
-    return PAD_LEFT + (periodIndex / (totalPeriods - 1)) * plotW
+    if (totalPeriods <= 1) return padLeft
+    return padLeft + (periodIndex / (totalPeriods - 1)) * plotW
   }
   const yFor = (val: number): number => PAD_TOP + (1 - (val - minVal) / span) * plotH
   const zeroY = yFor(0)
@@ -132,7 +140,7 @@ function CashflowChartSvg(props: {
         aria-label={tr(props.t, 'studio.cashflowChartLabel')}
       >
         <line
-          x1={PAD_LEFT}
+          x1={padLeft}
           y1={zeroY}
           x2={SVG_WIDTH - PAD_RIGHT}
           y2={zeroY}
@@ -143,7 +151,7 @@ function CashflowChartSvg(props: {
         {bufferY !== null
           ? (
             <line
-              x1={PAD_LEFT}
+              x1={padLeft}
               y1={bufferY}
               x2={SVG_WIDTH - PAD_RIGHT}
               y2={bufferY}
@@ -154,36 +162,39 @@ function CashflowChartSvg(props: {
           )
           : null}
         <text
-          x={4}
+          x={padLeft - 6}
           y={PAD_TOP + 10}
+          textAnchor="end"
           fontSize="10"
           fill="var(--dsw-alias-label-tertiary)"
         >
-          {Math.round(maxVal).toLocaleString('en-US')}
+          {maxLabel}
         </text>
         <text
-          x={4}
+          x={padLeft - 6}
           y={SVG_HEIGHT - PAD_BOTTOM}
+          textAnchor="end"
           fontSize="10"
           fill="var(--dsw-alias-label-tertiary)"
         >
-          {Math.round(minVal).toLocaleString('en-US')}
+          {minLabel}
         </text>
         <text
-          x={PAD_LEFT}
+          x={padLeft}
           y={SVG_HEIGHT - 6}
           fontSize="10"
           fill="var(--dsw-alias-label-tertiary)"
         >
-          {'P1'}
+          {formatPeriodToken(1, evaluated.period_unit, props.t)}
         </text>
         <text
-          x={SVG_WIDTH - PAD_RIGHT - 24}
+          x={SVG_WIDTH - PAD_RIGHT}
           y={SVG_HEIGHT - 6}
+          textAnchor="end"
           fontSize="10"
           fill="var(--dsw-alias-label-tertiary)"
         >
-          {`P${totalPeriods}`}
+          {formatPeriodToken(totalPeriods, evaluated.period_unit, props.t)}
         </text>
         {evaluated.strategies.map((strategy: CashflowComputedStrategy, idx: number) => {
           const stroke = STRATEGY_COLORS[idx % STRATEGY_COLORS.length] ?? 'var(--dsw-alias-state-business-primary)'
@@ -258,7 +269,7 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
   if (!result.evaluated) {
     return result.error
       ? (
-        <section className={`bsim-card bsim-whatif-lab ${studioStyles.studioSection}`}>
+        <section className={`bsim-card bsim-whatif-lab bsim-cashflow-lab ${studioStyles.studioSection}`}>
           <p className="bsim-note bsim-note--error">{result.error}</p>
         </section>
       )
@@ -296,7 +307,7 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
   ] as const
 
   return (
-    <section className={`bsim-card bsim-whatif-lab ${studioStyles.studioSection}`}>
+    <section className={`bsim-card bsim-whatif-lab bsim-cashflow-lab ${studioStyles.studioSection}`}>
       <div className="bsim-card-head">
         <div className="bsim-card-title">
           {tr(t, 'studio.cashflowTitle')}
@@ -354,19 +365,26 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
             openDocument={props.openDocument}
           />
         </span>
-        {cashflow.safety_buffer_basis_ref
+        {(cashflow.safety_buffer_basis_ref || evaluated.safety_buffer > 0)
           ? (
             <span>
-              {`${tr(t, 'studio.cashflowSafetyBuffer')}: ${formatMoney(evaluated.safety_buffer, evaluated.currency)} `}
-              <BasisRefChip
-                t={t}
-                refId={cashflow.safety_buffer_basis_ref}
-                basisMap={props.basisMap}
-                sourceMap={props.sourceMap}
-                sessionId={props.sessionId}
-                runPath={props.runPath}
-                openDocument={props.openDocument}
-              />
+              {`${tr(t, 'studio.cashflowSafetyBuffer')}: ${formatMoney(evaluated.safety_buffer, evaluated.currency)}`}
+              {cashflow.safety_buffer_basis_ref
+                ? (
+                  <>
+                    {' '}
+                    <BasisRefChip
+                      t={t}
+                      refId={cashflow.safety_buffer_basis_ref}
+                      basisMap={props.basisMap}
+                      sourceMap={props.sourceMap}
+                      sessionId={props.sessionId}
+                      runPath={props.runPath}
+                      openDocument={props.openDocument}
+                    />
+                  </>
+                )
+                : null}
             </span>
           )
           : null}

@@ -122,6 +122,12 @@ export function listSharedSimulationMethods(): readonly SharedSimulationMethod[]
   return DEFAULT_SHARED_REGISTRY.list()
 }
 
+/** Return true when `id` names a closed deterministic formula in any registered simulation method. */
+export function isRegisteredFormulaId(id: string): boolean {
+  if (typeof id !== 'string' || id === '') return false
+  return listSharedSimulationMethods().some(method => method.formulaIds.includes(id))
+}
+
 /** Assert that `value` is a registered simulation method identifier. */
 export function assertSimulationMethodId(value: unknown): string {
   if (typeof value !== 'string' || value.trim() === '') {

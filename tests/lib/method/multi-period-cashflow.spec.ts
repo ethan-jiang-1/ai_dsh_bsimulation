@@ -11,9 +11,13 @@ import { createBizSimHostService } from '../../../packages/bizsim-pack/src/host/
 import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
-import { explainCashflowRef } from '../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts'
-import { checkCashflowScenario, runCashflowCalc } from '../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts'
-import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import {
+  buildCashflowStudioModel,
+  checkCashflowScenario,
+  explainCashflowRef,
+  runCashflowCalc,
+} from '../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts'
+import { readState, simulationMethodOf, validateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import {
   CASHFLOW_FORMULA_IDS,
   evaluateCashflowModel,
@@ -21,6 +25,7 @@ import {
   validateCashflowUnitConsistency,
   type CashflowTimeseriesInput,
 } from '../../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts'
+import { formulaUnitError, parseUnitSpec } from '../../../packages/bizsim-pack/src/shared/what-if.ts'
 import { sampleBrief } from '../../helpers/brief.ts'
 import { BP } from '../../helpers/paths.ts'
 import { confirmFrame, writeAssessment, writeBasis } from '../../helpers/run.ts'
@@ -398,5 +403,401 @@ test('multi-period-cashflow fails closed on malformed timeseries documents, miss
     assert.match(badSummaryErrors, /summary\.payback_period/)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// BUG-724 regression
+test('checkCashflowScenario fails closed on every tampered computed.series field and non-scalar anchor or basis_refs types', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cf-724-'))
+  try {
+    fs.mkdirSync(path.join(dir, 'scenarios'), { recursive: true })
+    fs.mkdirSync(path.join(dir, 'basis'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'basis/basis.json'), JSON.stringify({
+      items: [
+        { basis_id: 'B-001', value: 600000, unit: 'CNY' },
+        { basis_id: 'B-002', value: 150000, unit: 'CNY' },
+        { basis_id: 'B-003', value: 75000, unit: 'CNY/month' },
+      ],
+    }), 'utf8')
+    const ts = makeSampleTimeseries(4)
+    writeCashflowScenarioFiles(dir, ts)
+    runCashflowCalc(dir, { write: true })
+    assert.equal(checkCashflowScenario(dir, null).ok, true)
+
+    const baselineRaw = fs.readFileSync(path.join(dir, 'scenarios/timeseries.json'), 'utf8')
+    const writeTs = (payload: unknown): void => {
+      fs.writeFileSync(path.join(dir, 'scenarios/timeseries.json'), `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
+    }
+
+    // 1. Every one of the 11 computed.series[0] fields fails closed when tampered individually.
+    const seriesKeys = [
+      't',
+      'revenue',
+      'cogs',
+      'gross_profit',
+      'fixed_opex',
+      'variable_spend',
+      'ebitda',
+      'capex',
+      'working_capital_delta',
+      'net_cash_flow',
+      'ending_cash',
+    ] as const
+    for (const key of seriesKeys) {
+      const tampered = JSON.parse(baselineRaw) as { strategies: Array<{ computed: { series: Array<Record<string, number>> } }> }
+      const row = tampered.strategies[0]?.computed.series[0]
+      assert.ok(row)
+      row[key] = key === 't' ? 999 : row[key]! + 12345
+      writeTs(tampered)
+      const res = checkCashflowScenario(dir, null)
+      assert.equal(res.ok, false, `tampered computed.series[0].${key} must fail checkCashflowScenario`)
+    }
+
+    // 2. Fractional summary.cash_trough_period must fail exact integer equality even within 0.01 EPSILON.
+    const fracTrough = JSON.parse(baselineRaw) as { strategies: Array<{ computed: { summary: { cash_trough_period: number } } }> }
+    fracTrough.strategies[0]!.computed.summary.cash_trough_period += 0.005
+    writeTs(fracTrough)
+    assert.equal(checkCashflowScenario(dir, null).ok, false, 'fractional cash_trough_period must fail')
+
+    // 3. Non-scalar anchor or basis_refs/label types must fail instead of being stripped.
+    const badOpening = JSON.parse(baselineRaw) as Record<string, unknown>
+    badOpening.opening_cash = 'TAMPERED'
+    writeTs(badOpening)
+    assert.equal(checkCashflowScenario(dir, null).ok, false, 'non-numeric opening_cash must fail')
+
+    const badBuffer = JSON.parse(baselineRaw) as Record<string, unknown>
+    badBuffer.safety_buffer = 'TAMPERED'
+    writeTs(badBuffer)
+    assert.equal(checkCashflowScenario(dir, null).ok, false, 'non-numeric safety_buffer must fail')
+
+    const badBufRef = JSON.parse(baselineRaw) as Record<string, unknown>
+    badBufRef.safety_buffer_basis_ref = 12345
+    writeTs(badBufRef)
+    assert.equal(checkCashflowScenario(dir, null).ok, false, 'non-string safety_buffer_basis_ref must fail')
+
+    const badLabel = JSON.parse(baselineRaw) as { strategies: Array<Record<string, unknown>> }
+    badLabel.strategies[0]!.label = { bad: true }
+    writeTs(badLabel)
+    assert.equal(checkCashflowScenario(dir, null).ok, false, 'non-string strategy.label must fail')
+
+    const badBasisRefs = JSON.parse(baselineRaw) as { strategies: Array<Record<string, unknown>> }
+    badBasisRefs.strategies[0]!.basis_refs = ['B-001', 999, null]
+    writeTs(badBasisRefs)
+    assert.equal(checkCashflowScenario(dir, null).ok, false, 'non-string basis_refs elements must fail')
+
+    const scalarBasisRefs = JSON.parse(baselineRaw) as { strategies: Array<Record<string, unknown>> }
+    scalarBasisRefs.strategies[0]!.basis_refs = 'B-001'
+    writeTs(scalarBasisRefs)
+    assert.equal(checkCashflowScenario(dir, null).ok, false, 'non-array basis_refs must fail')
+
+    // Boundary: omitting optional header/strategy fields remains legal.
+    writeTs({
+      schema: 'bizsim-timeseries/1',
+      currency: 'CNY',
+      period_unit: 'month',
+      horizon_periods: 3,
+      opening_cash_basis_ref: 'B-001',
+      strategies: [{
+        id: 'base',
+        periods: [1, 2, 3].map(t => ({ t, revenue: 50000, gross_margin: 0.6, fixed_opex: 20000 })),
+      }],
+    })
+    assert.equal(runCashflowCalc(dir, { write: true }).outputs.length > 0, true)
+    assert.equal(checkCashflowScenario(dir, null).ok, true)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// BUG-725 regression
+test('parseUnitSpec and cashflow unit consistency fail closed on 百万元/十万元 scale collisions, compact kCNY/kUSD currencies, and adjective period units', () => {
+  // 1. Compound Chinese scale ordering (no collision into wan / yi).
+  assert.deepEqual(parseUnitSpec('百万元'), { raw: '百万元', currency: 'CNY', scale: 'M', period: null })
+  assert.deepEqual(parseUnitSpec('十万元'), { raw: '十万元', currency: 'CNY', scale: 'shiwan', period: null })
+  assert.deepEqual(parseUnitSpec('千万元'), { raw: '千万元', currency: 'CNY', scale: 'qianwan', period: null })
+  assert.deepEqual(parseUnitSpec('十亿元'), { raw: '十亿元', currency: 'CNY', scale: 'B', period: null })
+  assert.deepEqual(parseUnitSpec('百亿元'), { raw: '百亿元', currency: 'CNY', scale: 'baiyi', period: null })
+  assert.deepEqual(parseUnitSpec('千亿元'), { raw: '千亿元', currency: 'CNY', scale: 'qianyi', period: null })
+  assert.equal(parseUnitSpec('万元').scale, 'wan')
+  assert.equal(parseUnitSpec('亿元').scale, 'yi')
+
+  // 2. Compact scale-prefixed currencies.
+  assert.deepEqual(parseUnitSpec('kCNY'), { raw: 'kCNY', currency: 'CNY', scale: 'K', period: null })
+  assert.deepEqual(parseUnitSpec('kUSD/month'), { raw: 'kUSD/month', currency: 'USD', scale: 'K', period: 'month' })
+  assert.deepEqual(parseUnitSpec('kSGD'), { raw: 'kSGD', currency: 'SGD', scale: 'K', period: null })
+  assert.deepEqual(parseUnitSpec('kCHF'), { raw: 'kCHF', currency: 'CHF', scale: 'K', period: null })
+  assert.deepEqual(parseUnitSpec('mEUR'), { raw: 'mEUR', currency: 'EUR', scale: 'M', period: null })
+
+  // 3. Adjective and unslashed Chinese period tokens.
+  assert.equal(parseUnitSpec('CNY quarterly').period, 'quarter')
+  assert.equal(parseUnitSpec('CNY quarter').period, 'quarter')
+  assert.equal(parseUnitSpec('CNY 季度').period, 'quarter')
+  assert.equal(parseUnitSpec('CNY yearly').period, 'year')
+  assert.equal(parseUnitSpec('CNY annually').period, 'year')
+  assert.equal(parseUnitSpec('CNY 年度').period, 'year')
+  assert.equal(parseUnitSpec('CNY weekly').period, 'week')
+  assert.equal(parseUnitSpec('CNY monthly').period, 'month')
+  assert.equal(parseUnitSpec('CNY 月度').period, 'month')
+
+  // 4. What-if formulaUnitError fails closed on compound scale, compact currency, and adjective period mismatches.
+  assert.match(formulaUnitError('calc.runway.v1', { cash: '百万元', monthly_burn: '万元/月' }) ?? '', /scale/)
+  assert.match(formulaUnitError('calc.runway.v1', { cash: 'kCNY', monthly_burn: 'kUSD/month' }) ?? '', /currencies/)
+  assert.match(formulaUnitError('calc.runway.v1', { cash: 'CNY', monthly_burn: 'CNY quarterly' }) ?? '', /monthly/)
+  assert.equal(formulaUnitError('calc.runway.v1', { cash: '万元', monthly_burn: '万元/月' }), null)
+  assert.equal(formulaUnitError('calc.runway.v1', { cash: 'EUR', monthly_burn: 'EUR/month' }), null)
+
+  // 5. Multi-period cashflow enforces cash stock anchor currency & non-period rate and rejects mismatched flow periods.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cf-725-'))
+  try {
+    fs.mkdirSync(path.join(dir, 'scenarios'), { recursive: true })
+    fs.mkdirSync(path.join(dir, 'basis'), { recursive: true })
+    const ts = makeSampleTimeseries(3)
+    writeCashflowScenarioFiles(dir, ts)
+
+    const writeBasisItems = (items: Array<{ basis_id: string; value: number; unit: string }>): void => {
+      fs.writeFileSync(path.join(dir, 'basis/basis.json'), JSON.stringify({ items }), 'utf8')
+    }
+
+    writeBasisItems([
+      { basis_id: 'B-001', value: 600000, unit: 'studios' },
+      { basis_id: 'B-002', value: 150000, unit: 'CNY' },
+      { basis_id: 'B-003', value: 75000, unit: 'CNY/month' },
+    ])
+    assert.throws(() => runCashflowCalc(dir), /cash stock anchor|currency/i, 'untyped opening anchor must fail')
+
+    writeBasisItems([
+      { basis_id: 'B-001', value: 600000, unit: 'CNY' },
+      { basis_id: 'B-002', value: 150000, unit: 'CNY/month' },
+      { basis_id: 'B-003', value: 75000, unit: 'CNY/month' },
+    ])
+    assert.throws(() => runCashflowCalc(dir), /stock balance|period/i, 'flow-rate safety buffer anchor must fail')
+
+    writeBasisItems([
+      { basis_id: 'B-001', value: 600000, unit: 'CNY' },
+      { basis_id: 'B-002', value: 150000, unit: 'CNY' },
+      { basis_id: 'B-003', value: 75000, unit: 'CNY quarterly' },
+    ])
+    assert.throws(() => runCashflowCalc(dir), /period_unit/i, 'quarterly strategy ref in month cashflow must fail')
+
+    // Valid non-anchor rate/percentage/count strategy refs alongside CNY stock anchors pass.
+    writeBasisItems([
+      { basis_id: 'B-001', value: 600000, unit: 'CNY' },
+      { basis_id: 'B-002', value: 150000, unit: 'CNY' },
+      { basis_id: 'B-003', value: 0.6, unit: '%' },
+    ])
+    assert.equal(runCashflowCalc(dir, { write: false }).outputs.length > 0, true)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// BUG-727 regression
+test('validateBrief rejects unregistered crux formula_ref values and applies consistent verified formula_ref rules across run types', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cf-727-'))
+  try {
+    init.run({ positional: ['init'], flags: { workspace: ws, bp: BP, type: 'decision_review', method: 'multi-period-cashflow' } })
+    const slug = fs.readdirSync(path.join(ws, 'runs')).find(n => n.startsWith('case-'))
+    assert.ok(slug)
+    const runDir = path.join(ws, 'runs', slug)
+    writeCashflowBasis(runDir)
+    const state = readState(runDir)
+
+    const hallucinated = sampleBrief(runDir, {
+      crux: [{
+        id: 'CX-1',
+        claim: 'Peak funding fits budget',
+        why: 'Scenario confirms safety cushion',
+        status: 'verified',
+        formula_ref: 'cf.hallucinated.v99',
+        refs: ['B-001'],
+      }],
+    })
+    assert.match(
+      validateBrief(hallucinated, { runType: 'decision_review', state }).errors.join('; '),
+      /formula_ref/,
+      'unregistered formula_ref must be rejected',
+    )
+    assert.match(
+      validateBrief(hallucinated, { runType: 'quick_review', state }).errors.join('; '),
+      /formula_ref/,
+      'unregistered formula_ref must be rejected in quick_review too',
+    )
+
+    const nonStringFormula = sampleBrief(runDir, {
+      crux: [{
+        id: 'CX-1',
+        claim: 'Peak funding fits budget',
+        why: 'Scenario confirms safety cushion',
+        status: 'verified',
+        refs: ['B-001'],
+      }],
+    })
+    assert.ok(nonStringFormula.crux[0])
+    Reflect.set(nonStringFormula.crux[0], 'formula_ref', 123)
+    assert.match(validateBrief(nonStringFormula, { runType: 'decision_review', state }).errors.join('; '), /formula_ref/)
+
+    // Registered verified formula_ref without explicit refs works consistently in quick_review and decision_review.
+    for (const formulaRef of ['cf.min_cash.v1', 'calc.runway.v1']) {
+      const formulaVerified = sampleBrief(runDir, {
+        crux: [{
+          id: 'CX-1',
+          claim: `Metric ${formulaRef} confirms boundary`,
+          why: 'Deterministic calculation confirms reserve floor',
+          status: 'verified',
+          formula_ref: formulaRef,
+          refs: [],
+        }],
+      })
+      assert.deepEqual(
+        validateBrief(formulaVerified, { runType: 'quick_review', state }).errors,
+        [],
+        `quick_review should accept verified formula_ref=${formulaRef}`,
+      )
+      assert.deepEqual(
+        validateBrief(formulaVerified, { runType: 'decision_review', state }).errors,
+        [],
+        `decision_review should accept verified formula_ref=${formulaRef} just like quick_review`,
+      )
+    }
+
+    // not_verified still requires owner+route in decision_review even when formula_ref is provided.
+    const unverifiedFormulaOnly = sampleBrief(runDir, {
+      crux: [{
+        id: 'CX-1',
+        claim: 'Needs verification',
+        why: 'Pending field check',
+        status: 'not_verified',
+        formula_ref: 'cf.min_cash.v1',
+        refs: [],
+        owner: 'cfo',
+      }],
+    })
+    assert.ok(validateBrief(unverifiedFormulaOnly, { runType: 'decision_review', state }).errors.length > 0)
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+// BUG-728 regression
+test('buildCashflowStudioModel always retains base strategy under STUDIO_STRATEGY_CAP so CashflowLab never crashes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cf-728-'))
+  try {
+    fs.mkdirSync(path.join(dir, 'scenarios'), { recursive: true })
+    fs.mkdirSync(path.join(dir, 'basis'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'basis/basis.json'), JSON.stringify({
+      items: [{ basis_id: 'B-001', value: 500000, unit: 'CNY' }],
+    }), 'utf8')
+    const periods = [1, 2, 3].map(t => ({ t, revenue: 80000, gross_margin: 0.6, fixed_opex: 30000 }))
+    const strategies = [
+      ...Array.from({ length: 8 }, (_, idx) => ({ id: `alt-${idx + 1}`, label: `Alt ${idx + 1}`, periods })),
+      { id: 'base', label: 'Base Plan', periods },
+    ]
+    fs.writeFileSync(path.join(dir, 'scenarios/timeseries.json'), JSON.stringify({
+      schema: 'bizsim-timeseries/1',
+      currency: 'CNY',
+      period_unit: 'month',
+      horizon_periods: 3,
+      opening_cash_basis_ref: 'B-001',
+      strategies,
+    }, null, 2), 'utf8')
+
+    const errors: string[] = []
+    const studioModel = buildCashflowStudioModel(dir, { 'B-001': 500000 }, { 'B-001': 'CNY' }, errors)
+    assert.deepEqual(errors, [])
+    const cashflow = studioModel.extra?.cashflow as {
+      schema: 'bizsim-timeseries/1'
+      currency: string
+      period_unit: 'month' | 'quarter'
+      horizon_periods: number
+      opening_cash: number
+      opening_cash_basis_ref: string
+      safety_buffer: number
+      strategies: Array<{ id: string; periods: typeof periods }>
+    } | undefined
+    assert.ok(cashflow)
+    assert.equal(cashflow.strategies.length, 8, 'studio cap stays bounded at 8')
+    assert.ok(cashflow.strategies.some(s => s.id === 'base'), 'base strategy must be preserved in studio slice')
+
+    // Verify CashflowLab shared evaluator runs cleanly on the capped studio payload without throwing.
+    const evaluated = evaluateCashflowModel(
+      {
+        schema: cashflow.schema,
+        currency: cashflow.currency,
+        period_unit: cashflow.period_unit,
+        horizon_periods: cashflow.horizon_periods,
+        opening_cash_basis_ref: cashflow.opening_cash_basis_ref,
+        strategies: cashflow.strategies,
+      },
+      { opening_cash: cashflow.opening_cash, safety_buffer: cashflow.safety_buffer },
+    )
+    assert.equal(evaluated.strategies.length, 8)
+
+    // Boundary: <= 8 strategies preserves original declaration order verbatim.
+    fs.writeFileSync(path.join(dir, 'scenarios/timeseries.json'), JSON.stringify({
+      schema: 'bizsim-timeseries/1',
+      currency: 'CNY',
+      period_unit: 'month',
+      horizon_periods: 3,
+      opening_cash_basis_ref: 'B-001',
+      strategies: [
+        { id: 'alt-first', label: 'Alt First', periods },
+        { id: 'base', label: 'Base Plan', periods },
+      ],
+    }, null, 2), 'utf8')
+    const smallErrors: string[] = []
+    const smallModel = buildCashflowStudioModel(dir, { 'B-001': 500000 }, { 'B-001': 'CNY' }, smallErrors)
+    assert.deepEqual(smallErrors, [])
+    const smallIds = (smallModel.extra?.cashflow as { strategies: Array<{ id: string }> }).strategies.map(s => s.id)
+    assert.deepEqual(smallIds, ['alt-first', 'base'])
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// BUG-729 regression
+test('validateState rejects v12 state.json missing simulation while keeping v7..v11 fallback read-only', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cf-729-'))
+  try {
+    init.run({ positional: ['init'], flags: { workspace: ws, bp: BP, type: 'quick_review', method: 'multi-period-cashflow' } })
+    const slug = fs.readdirSync(path.join(ws, 'runs')).find(n => n.startsWith('case-'))
+    assert.ok(slug)
+    const runDir = path.join(ws, 'runs', slug)
+    confirmFrame(runDir)
+    assert.equal(advance.run({ positional: ['advance', runDir], flags: { to: 'framed' } }), 0)
+    writeCashflowBasis(runDir)
+    assert.equal(advance.run({ positional: ['advance', runDir], flags: { to: 'basis' } }), 0)
+    assert.equal(decide.run({ positional: ['decide', runDir], flags: { type: 'basis_authorize', option: 'approve', digest: basisDigest(runDir), owner: 'operator' } }), 0)
+    writeCashflowScenarioFiles(runDir, makeSampleTimeseries(4))
+    assert.equal(calc.run({ positional: ['calc', runDir], flags: {} }), 0)
+    writeAssessment(runDir)
+    assert.equal(advance.run({ positional: ['advance', runDir], flags: { to: 'simulated' } }), 0)
+
+    const statePath = path.join(runDir, 'state.json')
+    const validV12 = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Record<string, unknown>
+    assert.equal(validV12.run_schema_version, 12)
+
+    const missingSimV12 = { ...validV12 }
+    delete missingSimV12.simulation
+    assert.throws(() => validateState(missingSimV12), /simulation/)
+
+    fs.writeFileSync(statePath, `${JSON.stringify(missingSimV12, null, 2)}\n`, 'utf8')
+    assert.throws(() => readState(runDir), /simulation/)
+
+    const structRes = runGate(runDir, 'structure')
+    assert.equal(structRes.ok, false)
+    assert.match(structRes.errors.join('; '), /state:.*simulation/)
+
+    const scenarioRes = runGate(runDir, 'scenario')
+    assert.equal(scenarioRes.ok, false)
+    assert.match(scenarioRes.errors.join('; '), /state:.*simulation/)
+    assert.doesNotMatch(scenarioRes.errors.join('; '), /Driver Tree|Derived Metrics|model\.json/)
+
+    // Boundary: v7..v11 legacy state without `simulation` keeps read-only `what-if` v1 compatibility.
+    const legacyV11: Record<string, unknown> = { ...validV12, run_schema_version: 11 }
+    delete legacyV11.simulation
+    assert.equal(validateState(legacyV11), true)
+    assert.deepEqual(simulationMethodOf(legacyV11 as never), { method: 'what-if', method_version: 1 })
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true })
   }
 })

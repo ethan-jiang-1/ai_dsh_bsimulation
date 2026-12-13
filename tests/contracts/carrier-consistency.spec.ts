@@ -1,9 +1,14 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PHASES, TRANSITIONS } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { init } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
+import { statusOf } from '../../packages/bizsim-pack/scripts/bsim/args.ts'
+import { deriveCompass, nextAction } from '../../packages/bizsim-pack/src/lib/navigation.ts'
+import { PHASES, TRANSITIONS, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { BP } from '../helpers/paths.ts'
 import { V9_FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.ts'
 import { TABLES } from '../../packages/bizsim-pack/src/lib/gates/plan.ts'
 import { FRAME_SECTIONS, FRAME_TABLES, FRAME_POSTURE_SECTION } from '../../packages/bizsim-pack/src/lib/gates/frame.ts'
@@ -284,4 +289,46 @@ test('lead preset and pinned replay schemas enforce one durable run goal that yi
   }
   assert.match(pinnedPrompt, /create_goal/, 'pinned lead-short L2 system prompt must carry durable goal rule')
   assert.match(pinnedPrompt, /pending Ask 不推进、不写 state/, 'pinned lead-short L2 system prompt must carry pending-Ask yield rule')
+})
+
+// BUG-730 regression
+test('multi-period-cashflow cases expose simulation method in CURRENT.md and bsim status and route simulate carriers to timeseries.json', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-carrier-cf-'))
+  try {
+    assert.equal(init.run({ positional: ['init'], flags: { workspace: ws, bp: BP, type: 'decision_review', method: 'multi-period-cashflow' } }), 0)
+    const slug = fs.readdirSync(path.join(ws, 'runs')).find(n => n.startsWith('case-'))
+    assert.ok(slug)
+    const runDir = path.join(ws, 'runs', slug)
+    const state = readState(runDir)
+
+    // 1. CURRENT.md and bsim status expose declared simulation method cleanly.
+    const currentMd = fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8')
+    assert.match(currentMd, /^- simulation: multi-period-cashflow$/m)
+    assert.match(deriveCompass(runDir, state), /^- simulation: multi-period-cashflow$/m)
+    assert.deepEqual(statusOf(state).simulation, { method: 'multi-period-cashflow', method_version: 1 })
+    assert.match(
+      nextAction({ ...state, phase: 'simulated' }),
+      /timeseries\.json/,
+      'simulated nextAction for multi-period-cashflow must point to scenarios/timeseries.json',
+    )
+
+    // 2. Shipped Lead carriers document multi-period-cashflow / timeseries.json routing alongside model.json.
+    for (const rel of [
+      'packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md',
+      'packages/bizsim-pack/presets/lead/skills/basis/SKILL.md',
+      'packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md',
+      'packages/bizsim-pack/scaffold/templates/run/reference/OWNERS.md',
+      'packages/bizsim-pack/scaffold/templates/run/reference/EVIDENCE.md',
+      'packages/bizsim-pack/scaffold/templates/run/reference/method-library.md',
+    ]) {
+      const content = readShipped(rel)
+      assert.match(
+        content,
+        /timeseries\.json|multi-period-cashflow/,
+        `${rel} must route multi-period-cashflow runs instead of hardcoding only model.json`,
+      )
+    }
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true })
+  }
 })

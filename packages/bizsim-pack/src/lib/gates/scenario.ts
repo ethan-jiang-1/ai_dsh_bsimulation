@@ -1,4 +1,3 @@
-import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { getNodeSimulationMethod } from '../methods/registry.ts'
 import { checkWhatIfScenario } from '../methods/what-if.ts'
 import { readState, simulationMethodOf, type RunState } from '../state.ts'
@@ -16,11 +15,9 @@ export function checkScenario(runDir: string): GateCheckResult {
   } catch (error) {
     stateErrors.push(`state: ${errorMessageOf(error)}`)
   }
-  const methodId = state ? simulationMethodOf(state).method : DEFAULT_SIMULATION_METHOD
-  const result = getNodeSimulationMethod(methodId).checkScenario(runDir, state)
-  if (stateErrors.length === 0) return result
-  return {
-    ok: false,
-    errors: [...stateErrors, ...result.errors],
+  if (stateErrors.length > 0 || !state) {
+    return { ok: false, errors: stateErrors }
   }
+  const methodId = simulationMethodOf(state).method
+  return getNodeSimulationMethod(methodId).checkScenario(runDir, state)
 }

@@ -82,8 +82,7 @@ function expectedGateLine(state: RunState): string | null {
   return `${target}: ${text}`
 }
 
-/** CURRENT.md must agree with every field it derives from state (BUG-142). */
-function compassErrors(compass: string, state: RunState, runDir: string): string[] {
+function compassHeaderErrors(compass: string, runDir: string, versionedRun: boolean): string[] {
   const errors: string[] = []
   // A field line appears once; a repeat hides a divergence from the reader.
   const seen = new Set<string>()
@@ -92,7 +91,6 @@ function compassErrors(compass: string, state: RunState, runDir: string): string
     if (seen.has(row.key)) errors.push(`CURRENT.md repeats the ${row.key} line`)
     else seen.add(row.key)
   }
-  const versionedRun = Number.isInteger(state.run_schema_version)
   const posture = compassValue(compass, 'posture')
   if (versionedRun && posture !== null && runDir) {
     let expectedPosture: string | null = null
@@ -118,10 +116,17 @@ function compassErrors(compass: string, state: RunState, runDir: string): string
       errors.push('CURRENT.md Question is not derived from the case (Question mismatch)')
     }
   }
+  return errors
+}
+
+function compassFieldErrors(compass: string, state: RunState, versionedRun: boolean): string[] {
+  const errors: string[] = []
+  const schemaVer = stateSchemaVersion(state)
   const expected: readonly [string, string][] = [
     ['phase', state.phase],
     ['run_type', state.run_type],
     ['language', state.language === 'zh' || state.language === 'en' ? state.language : 'zh'],
+    ['simulation', simulationMethodOf(state).method],
     ['iteration', String(state.iteration)],
     ['schema', Number.isInteger(state.run_schema_version) ? String(state.run_schema_version) : 'legacy'],
     ['active_decision', state.active_decision ?? 'none'],
@@ -134,7 +139,9 @@ function compassErrors(compass: string, state: RunState, runDir: string): string
     if (actual === null && !versionedRun) continue
     // Delivery language was introduced in run schema v11; pre-v11 cases without
     // a recorded language legitimately omit `- language:` in CURRENT.md.
-    if (actual === null && field === 'language' && stateSchemaVersion(state) < 11 && state.language === undefined) continue
+    if (actual === null && field === 'language' && schemaVer < 11 && state.language === undefined) continue
+    // Declared simulation method was introduced in CURRENT.md at run schema v12.
+    if (actual === null && field === 'simulation' && schemaVer < 12) continue
     if (actual !== value) errors.push(`CURRENT.md is not derived from state.json (${field} mismatch)`)
   }
   const status = compassValue(compass, 'status')
@@ -148,12 +155,21 @@ function compassErrors(compass: string, state: RunState, runDir: string): string
   if (gateLine === null) {
     if (versionedRun) errors.push('CURRENT.md is missing the Gate line')
   } else {
-    const expected = expectedGateLine(state)
-    if (expected !== null && gateLine !== expected) {
-      errors.push(`CURRENT.md Gate line is not derived from state.json (expected ${expected}, got ${gateLine})`)
+    const expectedGate = expectedGateLine(state)
+    if (expectedGate !== null && gateLine !== expectedGate) {
+      errors.push(`CURRENT.md Gate line is not derived from state.json (expected ${expectedGate}, got ${gateLine})`)
     }
   }
   return errors
+}
+
+/** CURRENT.md must agree with every field it derives from state (BUG-142). */
+function compassErrors(compass: string, state: RunState, runDir: string): string[] {
+  const versionedRun = Number.isInteger(state.run_schema_version)
+  return [
+    ...compassHeaderErrors(compass, runDir, versionedRun),
+    ...compassFieldErrors(compass, state, versionedRun),
+  ]
 }
 
 /** A present BP.source.json note is data: it must match state and stay relative (BUG-153). */

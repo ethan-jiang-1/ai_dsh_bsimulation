@@ -91,6 +91,7 @@ export const EN_INTAKE: Record<string, string> = {
   'studio.cashflowUnitQuarter': 'quarters',
   'studio.cashflowPeriodMonth': 'M{n}',
   'studio.cashflowPeriodQuarter': 'Q{n}',
+  'studio.cashflowDraftStrategy': '{label}: min cash={minCash}, peak funding={fundingNeed}, payback={payback}',
   'studio.cashflowDraft': 'Evaluate these multi-period cashflow lever sensitivity settings (simulation only; does not modify case records): {inputs}. Simulated strategy metrics: {metrics}.',
   'studio.vsBase': 'vs base',
   'studio.scenariosTitle': 'Scenario matrix',

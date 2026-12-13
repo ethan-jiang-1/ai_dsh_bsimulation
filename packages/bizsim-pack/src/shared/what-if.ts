@@ -112,31 +112,37 @@ export const DRIVER_DOMAIN_RULES: Readonly<Record<string, DriverDomainRule>> = {
   'calc.human_efficiency.v1:headcount': { min: 0, strictPositive: true },
 }
 
+const COMPACT_CURRENCY_PREFIX = '(?:(?<![A-Za-z])|(?<=(?:^|[\\s0-9$€£¥])[kKmMB]))'
+
 export const UNIT_CURRENCY_PATTERNS: readonly (readonly [string, RegExp])[] = [
-  ['EUR', /\bEUR\b|€|欧元/i],
-  ['JPY', /\bJPY\b|日元/i],
-  ['USD', /\bUSD\b|\$|美元/i],
-  ['GBP', /\bGBP\b|£|英镑/i],
-  ['HKD', /\bHKD\b|港币|港元/i],
-  ['SGD', /\bSGD\b|新元/i],
-  ['CHF', /\bCHF\b/i],
-  ['CNY', /\b(?:CNY|RMB)\b|人民币|(?<![美欧日港英加澳新韩台])元/i],
+  ['EUR', new RegExp(`${COMPACT_CURRENCY_PREFIX}EUR(?![A-Za-z])|€|欧元`, 'i')],
+  ['JPY', new RegExp(`${COMPACT_CURRENCY_PREFIX}JPY(?![A-Za-z])|日元`, 'i')],
+  ['USD', new RegExp(`${COMPACT_CURRENCY_PREFIX}USD(?![A-Za-z])|\\$|美元`, 'i')],
+  ['GBP', new RegExp(`${COMPACT_CURRENCY_PREFIX}GBP(?![A-Za-z])|£|英镑`, 'i')],
+  ['HKD', new RegExp(`${COMPACT_CURRENCY_PREFIX}HKD(?![A-Za-z])|港币|港元`, 'i')],
+  ['SGD', new RegExp(`${COMPACT_CURRENCY_PREFIX}SGD(?![A-Za-z])|新元`, 'i')],
+  ['CHF', new RegExp(`${COMPACT_CURRENCY_PREFIX}CHF(?![A-Za-z])`, 'i')],
+  ['CNY', new RegExp(`${COMPACT_CURRENCY_PREFIX}(?:CNY|RMB)(?![A-Za-z])|人民币|(?<![美欧日港英加澳新韩台])元`, 'i')],
 ]
 
 const MILLION_UNIT_RE = new RegExp(
-  '(?:^|[\\s0-9$€£¥])(?:M|m(?=\\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\\$|€|¥)))'
-  + '(?=$|[\\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\\b(?:[mM][nN]|[mM]illion)\\b|百万',
+  '(?:^|[\\s0-9$€£¥])(?:M|m(?=\\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|SGD|CHF|\\$|€|¥)))'
+  + '(?=$|[\\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD|SGD|CHF)|\\b(?:[mM][nN]|[mM]illion)\\b|百万',
 )
 const BILLION_UNIT_RE =
-  /(?:^|[\s0-9$€£¥])B(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[bB][nN]|[bB]illion)\b|十亿/
+  /(?:^|[\s0-9$€£¥])B(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD|SGD|CHF)|\b(?:[bB][nN]|[bB]illion)\b|十亿/
 const THOUSAND_UNIT_RE =
-  /(?:^|[\s0-9$€£¥])[kK](?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[tT]housand)\b|千/
+  /(?:^|[\s0-9$€£¥])[kK](?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD|SGD|CHF)|\b(?:[tT]housand)\b|千/
 
 export const UNIT_SCALE_PATTERNS: readonly (readonly [string, RegExp])[] = [
-  ['yi', /亿/],
-  ['wan', /万/],
+  ['qianyi', /千亿/],
+  ['baiyi', /百亿/],
   ['B', BILLION_UNIT_RE],
+  ['yi', /亿/],
+  ['qianwan', /千万/],
   ['M', MILLION_UNIT_RE],
+  ['shiwan', /十万/],
+  ['wan', /万/],
   ['K', THOUSAND_UNIT_RE],
 ]
 
@@ -159,11 +165,11 @@ export function parseUnitSpec(raw: unknown): UnitSpec {
   const currency = UNIT_CURRENCY_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? null
   const scale = UNIT_SCALE_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? 'base'
   let period: UnitSpec['period'] = null
-  if (/\/\s*(?:year|yr)\b|\b(?:year|annual)\b|(?:\/|每)\s*年/i.test(text)) period = 'year'
-  else if (/\/\s*(?:quarter|qtr)\b|(?:\/|每)\s*季/i.test(text)) period = 'quarter'
-  else if (/\/\s*(?:week|wk)\b|\bweek\b|(?:\/|每)\s*周/i.test(text)) period = 'week'
-  else if (/\/\s*(?:day|d)\b|\b(?:day|daily)\b|(?:\/|每)\s*[日天]/i.test(text)) period = 'day'
-  else if (/\/\s*(?:month|mo)\b|\bmonth\b|(?:\/|每)\s*月/i.test(text)) period = 'month'
+  if (/\/\s*(?:year|yr)\b|\b(?:year|yearly|annual|annually)\b|(?:\/|每|按)\s*年|年度/i.test(text)) period = 'year'
+  else if (/\/\s*(?:quarter|qtr)\b|\b(?:quarter|quarterly)\b|(?:\/|每|按)\s*季|季度/i.test(text)) period = 'quarter'
+  else if (/\/\s*(?:week|wk)\b|\b(?:week|weekly)\b|(?:\/|每|按)\s*周|周度/i.test(text)) period = 'week'
+  else if (/\/\s*(?:day|d)\b|\b(?:day|daily)\b|(?:\/|每|按)\s*[日天]/i.test(text)) period = 'day'
+  else if (/\/\s*(?:month|mo)\b|\b(?:month|monthly)\b|(?:\/|每|按)\s*月|月度/i.test(text)) period = 'month'
   return { raw: text, currency, scale, period }
 }
 

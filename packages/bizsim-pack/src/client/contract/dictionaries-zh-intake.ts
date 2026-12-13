@@ -91,6 +91,7 @@ export const ZH_INTAKE: Record<string, string> = {
   'studio.cashflowUnitQuarter': '个季度',
   'studio.cashflowPeriodMonth': '第{n}月',
   'studio.cashflowPeriodQuarter': '第{n}季',
+  'studio.cashflowDraftStrategy': '{label}：最低现金={minCash}，峰值资金缺口={fundingNeed}，回本期={payback}',
   'studio.cashflowDraft': '请基于以下多期现金流敏感性假设调整评估对结论的影响（仅作试算，不修改当前案件记录）：{inputs}。当前各策略试算结果：{metrics}。',
   'studio.vsBase': '较基准',
   'studio.scenariosTitle': '情景矩阵',

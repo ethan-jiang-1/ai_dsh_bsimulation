@@ -68,6 +68,16 @@ interface ReplayReport {
   [key: string]: unknown
 }
 
+/** Shared inputs for studio-hosted replay harnesses. */
+type StudioReplayOptions = ReplayOptions & {
+  renderToStaticMarkup: (element: unknown) => string
+  React: ReactModule
+  t: (key: string, fallback?: string) => string
+  projection: { brief?: Record<string, unknown> | null; [key: string]: unknown }
+  studioDecisionDocument: unknown
+  CockpitShell: unknown
+}
+
 /** One replay's report file and screenshot. */
 interface ReplayOutput {
   report: ReplayReport
@@ -77,6 +87,48 @@ interface ReplayOutput {
 /** The shared report prefix every multi-viewport replay prints. */
 function multiViewportReportBase(ok: boolean, htmlFile: string): ReplayReport {
   return { ok, locale: active, html: path.relative(ROOT, htmlFile) }
+}
+
+/** Assemble the shared multi-viewport report envelope from narrow (390x820) and wide (1280x800) outputs. */
+function multiViewportOutput(
+  htmlFile: string,
+  narrow: {
+    png: string
+    report: {
+      ok: boolean
+      screenshot: string
+      checks: Record<string, boolean>
+      exceptions: string[]
+      stderr?: string
+    }
+  },
+  wide: {
+    png: string
+    report: { ok: boolean; screenshot: string; exceptions: string[]; stderr?: string }
+  },
+  options: {
+    primary?: 'narrow' | 'wide'
+    problems?: readonly string[]
+    spreadNarrowChecks?: boolean
+    stderr?: string
+  } = {},
+): ReplayOutput {
+  const primary = options.primary === 'narrow' ? narrow : wide
+  const checks = options.spreadNarrowChecks
+    ? { ...narrow.report.checks, wide1280: wide.report.ok }
+    : { narrow390: narrow.report.ok, wide1280: wide.report.ok }
+  return {
+    png: primary.png,
+    report: {
+      ...multiViewportReportBase(narrow.report.ok && wide.report.ok, htmlFile),
+      screenshot: primary.report.screenshot,
+      ...(options.problems ? { problems: [...options.problems] } : {}),
+      checks,
+      viewports: { narrow390: narrow.report, wide1280: wide.report },
+      exceptions: [...narrow.report.exceptions, ...wide.report.exceptions],
+      stderr: options.stderr ?? '',
+    },
+  }
 }
 
 /** Measure the narrow and wide viewports of one replay page. */
@@ -128,7 +180,7 @@ const out = path.resolve(flag('--out', 'runtime/e2e/dom/replay.png'))
 const timeoutMs = Number(flag('--timeout-ms', '60000'))
 const active = flag('--locale', 'zh')
 const dark = process.argv.includes('--dark')
-const VALID_VIEWS: readonly string[] = ['doc', 'settings', 'studioNarrow', 'composerNarrow390', 'surfaceMatrix', 'casesMobileError', 'docActionsCompact390', 'anchoredPanels']
+const VALID_VIEWS: readonly string[] = ['doc', 'settings', 'studioNarrow', 'cashflowLab', 'composerNarrow390', 'surfaceMatrix', 'casesMobileError', 'docActionsCompact390', 'anchoredPanels']
 const hasOnlyFlag = process.argv.includes('--only')
 const onlyView = hasOnlyFlag ? flag('--only', '') : null
 if (hasOnlyFlag && (!onlyView || !VALID_VIEWS.includes(onlyView) || onlyView.startsWith('--'))) {
@@ -736,15 +788,7 @@ async function studioNarrowReplay({
   studioDecisionDocument,
   CockpitShell,
   CaseDocActions,
-}: ReplayOptions & {
-  renderToStaticMarkup: (element: unknown) => string
-  React: ReactModule
-  t: (key: string, fallback?: string) => string
-  projection: { brief?: Record<string, unknown> | null; [key: string]: unknown }
-  studioDecisionDocument: unknown
-  CockpitShell: unknown
-  CaseDocActions: unknown
-}): Promise<ReplayOutput> {
+}: StudioReplayOptions & { CaseDocActions: unknown }): Promise<ReplayOutput> {
   const proseBrief = {
     ...(projection.brief ?? {}),
     change: [
@@ -892,6 +936,168 @@ async function studioNarrowReplay({
     },
     png,
   }
+}
+
+/**
+ * Render `CashflowLab` inside `studioDecisionDocument` with 7-digit cash balances
+ * and explicit `safety_buffer` (without `safety_buffer_basis_ref`) across `390x820`
+ * and `1280x800` viewports, proving zero Y-axis SVG label overlap, localized X-axis
+ * period labels, visible buffer metadata, and zero horizontal clipping at 1280px.
+ */
+async function cashflowLabReplay({
+  css,
+  renderToStaticMarkup,
+  React,
+  t,
+  projection,
+  renderView,
+  studioDecisionDocument,
+  CockpitShell,
+}: StudioReplayOptions): Promise<ReplayOutput> {
+  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
+  const periods = Array.from({ length: 12 }, (_, idx) => ({
+    t: idx + 1,
+    revenue: 180000 + idx * 30000,
+    gross_margin: 0.65,
+    fixed_opex: 120000,
+    capex: idx === 0 ? 900000 : 0,
+  }))
+  const evaluated = evaluateCashflowModel({
+    schema: 'bizsim-timeseries/1',
+    currency: 'CNY',
+    period_unit: 'month',
+    horizon_periods: 12,
+    opening_cash_basis_ref: 'B-001',
+    safety_buffer: 1500000,
+    strategies: [{ id: 'base', label: 'Direct Expansion', basis_refs: ['B-001'], periods }],
+  }, { opening_cash: 6500000, safety_buffer: 1500000 })
+  const studio = {
+    schema: 'bizsim-studio/1',
+    method: 'multi-period-cashflow',
+    basis: {
+      counts: { total: 1, usable: 1, conditional: 0, missing: 0, conflicting: 0 },
+      items: [{ id: 'B-001', label: 'Opening cash', value: '6500000', unit: 'CNY', status: 'usable' }],
+    },
+    sources: [],
+    model: {
+      derived: [],
+      numericBasis: { 'B-001': 6500000 },
+      cashflow: {
+        schema: 'bizsim-timeseries/1',
+        currency: 'CNY',
+        period_unit: 'month',
+        horizon_periods: 12,
+        opening_cash: 6500000,
+        opening_cash_basis_ref: 'B-001',
+        safety_buffer: 1500000,
+        strategies: evaluated.strategies.map(s => ({ ...s, periods })),
+      },
+    },
+    scenarios: [],
+    verdicts: [],
+    criteria: [],
+    errors: [],
+  }
+  const node = React.createElement(studioDecisionDocument, {
+    t,
+    p: projection,
+    studio,
+    cwd: '/fixture/case-cf',
+    locale: active,
+  })
+  const surface = React.createElement(CockpitShell, { kind: 'decision' }, node)
+  const markup = renderToStaticMarkup(surface)
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head><body>${markup}<script>
+(function () {
+  var pageErrors = [];
+  window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
+  var lab = document.querySelector('.bsim-cashflow-lab');
+  var wrap = lab ? lab.querySelector('.bsim-table-wrap') : null;
+  var svg = lab ? lab.querySelector('.bsim-cashflow-chart svg') : null;
+  var poly = svg ? svg.querySelector('polyline') : null;
+  var polyRect = poly ? poly.getBoundingClientRect() : null;
+  var texts = svg ? Array.from(svg.querySelectorAll('text')).map(function (el) {
+    var r = el.getBoundingClientRect();
+    return {
+      text: (el.textContent || '').trim(),
+      anchor: el.getAttribute('text-anchor') || '',
+      yAttr: Number(el.getAttribute('y') || '0'),
+      left: r.left,
+      right: r.right,
+    };
+  }) : [];
+  var metaText = (lab && lab.querySelector('.bsim-cashflow-meta') && lab.querySelector('.bsim-cashflow-meta').textContent) || '';
+  document.body.setAttribute('data-cashflow-metrics', JSON.stringify({
+    viewportWidth: window.innerWidth,
+    docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    labPresent: Boolean(lab),
+    tableClientW: wrap ? wrap.clientWidth : 0,
+    tableScrollW: wrap ? wrap.scrollWidth : 0,
+    polyLeft: polyRect ? polyRect.left : 0,
+    texts: texts,
+    metaText: metaText,
+    pageErrors: pageErrors,
+  }));
+})();
+</script></body></html>`
+  const dir = path.dirname(out)
+  const htmlFile = path.join(dir, `replay-cashflow-lab-${active}.html`)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(htmlFile, html)
+
+  const measureViewport = async ({ width, height, tag }: MeasureViewportOptions) => {
+    const png = out.replace(/\.png$/, `-cashflow-${tag}-${active}.png`)
+    const view = await renderView({
+      htmlFile,
+      pngFile: png,
+      width,
+      height,
+      waitUntil: "Boolean(document.body && document.body.hasAttribute('data-cashflow-metrics'))",
+      waitTimeoutMs: 3000,
+      afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-cashflow-metrics')"),
+    })
+    const m = parseMetrics(view.after) as {
+      viewportWidth?: number
+      docOverflow?: boolean
+      labPresent?: boolean
+      tableClientW?: number
+      tableScrollW?: number
+      polyLeft?: number
+      texts?: Array<{ text: string; anchor: string; yAttr: number; left: number; right: number }>
+      metaText?: string
+      pageErrors?: string[]
+    } | null
+    const allTexts = (m?.texts ?? []).map(item => item.text)
+    const yLabels = (m?.texts ?? []).filter(item => item.yAttr < 170)
+    const expectedStart = active === 'zh' ? '第1月' : 'M1'
+    const expectedEnd = active === 'zh' ? '第12月' : 'M12'
+    const checks = {
+      exit: view.ok,
+      screenshot: fs.existsSync(png),
+      labMounted: Boolean(m?.labPresent),
+      docNoOverflow: m?.docOverflow === false,
+      wideTableUnclipped: width < 1280 || ((m?.tableScrollW ?? 1) <= (m?.tableClientW ?? 0) + 2),
+      svgYLabelsClearOfPlot: yLabels.length >= 2 && yLabels.every(item => item.anchor === 'end' && item.right <= (m?.polyLeft ?? 0) + 1),
+      svgXLabelsLocalized: allTexts.includes(expectedStart) && allTexts.includes(expectedEnd) && !allTexts.includes('P1') && !allTexts.includes('P12'),
+      explicitSafetyBufferVisible: Boolean(m?.metaText?.includes('1,500,000 CNY')),
+      noPageErrors: Array.isArray(m?.pageErrors) && m.pageErrors.length === 0 && view.exceptions.length === 0,
+    }
+    return {
+      png,
+      report: {
+        ok: Object.values(checks).every(Boolean),
+        viewport: `${width}x${height}`,
+        screenshot: path.relative(ROOT, png),
+        checks,
+        metrics: m,
+        exceptions: view.exceptions,
+      },
+    }
+  }
+
+  const { narrow, wide } = await measureBothViewports(measureViewport, '390')
+  return multiViewportOutput(htmlFile, narrow, wide)
 }
 
 /**
@@ -1228,25 +1434,12 @@ async function composerNarrow390Replay({ css, renderView }: ReplayOptions): Prom
   }
 
   const { narrow, wide } = await measureBothViewports(measureViewport, '')
-  const ok = narrow.report.ok && wide.report.ok
-  return {
-    report: {
-      ...multiViewportReportBase(ok, htmlFile),
-      screenshot: narrow.report.screenshot,
-      problems: [...narrow.problems, ...wide.problems],
-      checks: {
-        ...narrow.report.checks,
-        wide1280: wide.report.ok,
-      },
-      viewports: {
-        narrow390: narrow.report,
-        wide1280: wide.report,
-      },
-      exceptions: [...narrow.report.exceptions, ...wide.report.exceptions],
-      stderr: narrow.report.stderr || wide.report.stderr,
-    },
-    png: narrow.png,
-  }
+  return multiViewportOutput(htmlFile, narrow, wide, {
+    primary: 'narrow',
+    problems: [...narrow.problems, ...wide.problems],
+    spreadNarrowChecks: true,
+    stderr: narrow.report.stderr || wide.report.stderr,
+  })
 }
 
 /**
@@ -1559,24 +1752,7 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
   }
 
   const { narrow, wide } = await measureBothViewports(measureViewport, '390')
-  const ok = narrow.report.ok && wide.report.ok
-  return {
-    report: {
-      ...multiViewportReportBase(ok, htmlFile),
-      screenshot: wide.report.screenshot,
-      checks: {
-        narrow390: narrow.report.ok,
-        wide1280: wide.report.ok,
-      },
-      viewports: {
-        narrow390: narrow.report,
-        wide1280: wide.report,
-      },
-      exceptions: [...narrow.report.exceptions, ...wide.report.exceptions],
-      stderr: '',
-    },
-    png: wide.png,
-  }
+  return multiViewportOutput(htmlFile, narrow, wide)
 }
 
 async function casesMobileErrorReplay({ css, renderView }: ReplayOptions): Promise<ReplayOutput> {
@@ -2170,6 +2346,16 @@ async function run() {
       CockpitShell,
       CaseDocActions,
     }) : null,
+    cashflowLab: want('cashflowLab') ? await cashflowLabReplay({
+      css,
+      renderToStaticMarkup,
+      React,
+      t,
+      projection,
+      renderView,
+      studioDecisionDocument,
+      CockpitShell,
+    }) : null,
     composerNarrow390: want('composerNarrow390') ? await composerNarrow390Replay({ css, renderView }) : null,
     surfaceMatrix: want('surfaceMatrix') ? await surfaceMatrixReplay({ css, renderView }) : null,
     casesMobileError: want('casesMobileError') ? await casesMobileErrorReplay({ css, renderView }) : null,
@@ -2177,7 +2363,7 @@ async function run() {
     anchoredPanels: want('anchoredPanels') ? await anchoredPanelsStressReplay({ surfaceCss: SURFACE_CSS, renderView }) : null,
   }))
   const {
-    docView, settings, studioNarrow, composerNarrow390, surfaceMatrix,
+    docView, settings, studioNarrow, cashflowLab, composerNarrow390, surfaceMatrix,
     casesMobileError, docActionsCompact390, anchoredPanels,
   } = sessionResult
 
@@ -2205,15 +2391,24 @@ async function run() {
       noUndefined: !/undefined|\[object Object\]/.test(dom),
     }
   }
+  const optionalOutputs: Record<string, ReplayOutput | null> = {
+    settings,
+    studioNarrow,
+    cashflowLab,
+    composerNarrow390,
+    surfaceMatrix,
+    casesMobileError,
+    docActionsCompact390,
+    anchoredPanels,
+  }
+  const subReports = Object.fromEntries(
+    Object.entries(optionalOutputs)
+      .filter((entry): entry is [string, ReplayOutput] => entry[1] !== null)
+      .map(([name, val]) => [name, val.report]),
+  )
   const report = {
     ok: (!checks || Object.values(checks).every(Boolean))
-      && (!settings || settings.report.ok)
-      && (!studioNarrow || studioNarrow.report.ok)
-      && (!composerNarrow390 || composerNarrow390.report.ok)
-      && (!surfaceMatrix || surfaceMatrix.report.ok)
-      && (!casesMobileError || casesMobileError.report.ok)
-      && (!docActionsCompact390 || docActionsCompact390.report.ok)
-      && (!anchoredPanels || anchoredPanels.report.ok),
+      && Object.values(subReports).every(sub => sub.ok),
     mode: 'dom-replay',
     ...(onlyView ? { only: onlyView } : {}),
     chromeSpawns: 1,
@@ -2227,20 +2422,14 @@ async function run() {
     html: path.relative(ROOT, htmlFile),
     screenshot: path.relative(ROOT, out),
     ...(checks ? { checks } : {}),
-    ...(settings ? { settings: settings.report } : {}),
-    ...(studioNarrow ? { studioNarrow: studioNarrow.report } : {}),
-    ...(composerNarrow390 ? { composerNarrow390: composerNarrow390.report } : {}),
-    ...(surfaceMatrix ? { surfaceMatrix: surfaceMatrix.report } : {}),
-    ...(casesMobileError ? { casesMobileError: casesMobileError.report } : {}),
-    ...(docActionsCompact390 ? { docActionsCompact390: docActionsCompact390.report } : {}),
-    ...(anchoredPanels ? { anchoredPanels: anchoredPanels.report } : {}),
+    ...subReports,
     leaked,
     exceptions: docView ? docView.exceptions : (surfaceMatrix ? surfaceMatrix.report.exceptions : []),
     stderr: docView ? docView.stderr : '',
   }
   const files = writeProbeReport(out, report)
   if (!report.ok) {
-    throw new Error(`real DOM replay failed: ${JSON.stringify({ checks, settings: settings?.report.checks, studioNarrow: studioNarrow?.report.checks, composerNarrow390: composerNarrow390?.report.checks, surfaceMatrix: surfaceMatrix?.report, casesMobileError: casesMobileError?.report, docActionsCompact390: docActionsCompact390?.report, anchoredPanels: anchoredPanels?.report })} leaked=${JSON.stringify(leaked)}; ${report.stderr}`)
+    throw new Error(`real DOM replay failed: ${JSON.stringify({ checks, ...subReports })} leaked=${JSON.stringify(leaked)}; ${report.stderr}`)
   }
   process.stdout.write(`${JSON.stringify({ ...report, report: path.relative(ROOT, files.latest) }, null, 2)}\n`)
 }

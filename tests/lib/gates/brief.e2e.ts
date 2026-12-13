@@ -132,6 +132,7 @@ test('run-type depth rules name the missing trigger, falsifier, dissent, and ref
 
   const decision = draft(brief)
   decision.crux[0]!.refs = []
+  decision.crux[0]!.formula_ref = ''
   decision.crux[0]!.owner = ''
   decision.crux[0]!.route = ''
   decision.against.red_team = []

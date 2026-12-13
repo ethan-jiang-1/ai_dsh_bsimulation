@@ -52,6 +52,7 @@
 .bsim-slider-item { display: grid; gap: 4px; font-size: 12px; }
 .bsim-slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .bsim-slider-item input[type="range"] { width: 100%; accent-color: var(--dsw-alias-state-business-primary); cursor: pointer; }
+.bsim-cashflow-lab { grid-column: 1 / -1; }
 .bsim-cashflow-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--dsw-alias-label-secondary); margin-bottom: 10px; }
 .bsim-cashflow-chart { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 8px 10px; background: var(--dsw-alias-bg-base); margin-bottom: 12px; }
 .bsim-cashflow-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); }

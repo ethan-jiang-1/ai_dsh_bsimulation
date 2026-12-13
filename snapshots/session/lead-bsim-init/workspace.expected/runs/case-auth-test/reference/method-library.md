@@ -7,7 +7,7 @@ Methods are on-demand procedures. Read only the one the task or skill names.
 | `start` | a new project with no case yet | H0 card, then the run bundle |
 | `intake` | a new BP arrives | claims/numbers/assumptions/gaps list |
 | `basis` | building B-* rows | `basis/BASIS.md`, `basis/basis.json`, `basis/sources.json` |
-| `simulate` | turning the BP into a model | `scenarios/model.json`, `scenarios/SCENARIOS.md` |
+| `simulate` | turning the BP into a model | `scenarios/model.json` (`what-if`) or `scenarios/timeseries.json` (`multi-period-cashflow`), `scenarios/SCENARIOS.md` |
 | `red-team` | adversarial review | `work/red-team.md` |
 | `panel-review` | preparing and chairing the independent panel | `panel/RUBRIC.md`, `panel/brief.md`, `panel/PANEL.md` |
 | `pev-validate` | independent PEV-A/PEV-C validation | `pev/*/VALIDATE.md`, `candidates/*/pev/c/*/VALIDATE.md` |

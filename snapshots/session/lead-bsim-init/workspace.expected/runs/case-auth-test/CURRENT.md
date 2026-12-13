@@ -13,6 +13,7 @@
 - run_type: quick_review
 - posture: none
 - language: zh
+- simulation: what-if
 - iteration: 0
 - schema: 12
 - active_decision: none

@@ -80,6 +80,14 @@ function parsePeriodInputs(rawPeriods: unknown, strategyId: string): CashflowPer
   })
 }
 
+function parseOptionalFiniteNumber(value: unknown, label: string): number | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`${label} must be a finite number`)
+  }
+  return value
+}
+
 function parseTimeseriesDocument(raw: Record<string, unknown>): CashflowTimeseriesInput {
   const schema = typeof raw.schema === 'string' ? raw.schema : ''
   const currency = typeof raw.currency === 'string' ? raw.currency : ''
@@ -92,9 +100,14 @@ function parseTimeseriesDocument(raw: Record<string, unknown>): CashflowTimeseri
   const periodUnit: CashflowPeriodUnit = rawPeriodUnit
   const horizonPeriods = typeof raw.horizon_periods === 'number' ? raw.horizon_periods : Number.NaN
   const openingCashBasisRef = typeof raw.opening_cash_basis_ref === 'string' ? raw.opening_cash_basis_ref : ''
+  if (raw.safety_buffer_basis_ref !== undefined && (typeof raw.safety_buffer_basis_ref !== 'string' || raw.safety_buffer_basis_ref.trim() === '')) {
+    throw new Error('scenarios/timeseries.json safety_buffer_basis_ref must be a non-empty string')
+  }
   const safetyBufferBasisRef = typeof raw.safety_buffer_basis_ref === 'string'
     ? raw.safety_buffer_basis_ref
     : undefined
+  const openingCash = parseOptionalFiniteNumber(raw.opening_cash, 'scenarios/timeseries.json opening_cash')
+  const safetyBuffer = parseOptionalFiniteNumber(raw.safety_buffer, 'scenarios/timeseries.json safety_buffer')
 
   if (!Array.isArray(raw.strategies)) {
     throw new Error('scenarios/timeseries.json strategies must be an array containing a "base" strategy')
@@ -104,9 +117,16 @@ function parseTimeseriesDocument(raw: Record<string, unknown>): CashflowTimeseri
       throw new Error(`scenarios/timeseries.json strategies[${index}] must be an object`)
     }
     const id = typeof entry.id === 'string' ? entry.id : ''
-    const basisRefs = Array.isArray(entry.basis_refs)
-      ? entry.basis_refs.filter((r): r is string => typeof r === 'string')
-      : undefined
+    if (entry.label !== undefined && typeof entry.label !== 'string') {
+      throw new Error(`scenarios/timeseries.json strategies[${index}].label must be a string`)
+    }
+    let basisRefs: string[] | undefined
+    if (entry.basis_refs !== undefined) {
+      if (!Array.isArray(entry.basis_refs) || !entry.basis_refs.every((r): r is string => typeof r === 'string' && r.trim() !== '')) {
+        throw new Error(`scenarios/timeseries.json strategies[${index}].basis_refs must be an array of non-empty strings`)
+      }
+      basisRefs = entry.basis_refs
+    }
     return {
       id,
       ...(typeof entry.label === 'string' ? { label: entry.label } : {}),
@@ -122,8 +142,8 @@ function parseTimeseriesDocument(raw: Record<string, unknown>): CashflowTimeseri
     horizon_periods: horizonPeriods,
     opening_cash_basis_ref: openingCashBasisRef,
     ...(safetyBufferBasisRef !== undefined ? { safety_buffer_basis_ref: safetyBufferBasisRef } : {}),
-    ...(asOptionalFiniteNumber(raw.opening_cash) !== undefined ? { opening_cash: asOptionalFiniteNumber(raw.opening_cash) } : {}),
-    ...(asOptionalFiniteNumber(raw.safety_buffer) !== undefined ? { safety_buffer: asOptionalFiniteNumber(raw.safety_buffer) } : {}),
+    ...(openingCash !== undefined ? { opening_cash: openingCash } : {}),
+    ...(safetyBuffer !== undefined ? { safety_buffer: safetyBuffer } : {}),
     strategies,
   }
 }
@@ -156,7 +176,11 @@ function resolveAnchorsFromMaps(
       throw new Error(`referenced basis_ref ${ref} is missing or non-numeric in basis/basis.json`)
     }
   }
-  const unitErrors = validateCashflowUnitConsistency(input.currency, input.period_unit, basisUnitMap, allRefs)
+  const cashAnchorIds = [
+    input.opening_cash_basis_ref,
+    ...(input.safety_buffer_basis_ref ? [input.safety_buffer_basis_ref] : []),
+  ]
+  const unitErrors = validateCashflowUnitConsistency(input.currency, input.period_unit, basisUnitMap, allRefs, { cashAnchorIds })
   if (unitErrors.length > 0) {
     throw new Error(unitErrors.join('; '))
   }
@@ -282,6 +306,9 @@ function verifyStoredStrategy(
       errors.push(`strategy ${expected.id} computed.series[${i}] must be an object`)
       return
     }
+    if (typeof rawRow.t !== 'number' || !Number.isInteger(rawRow.t) || rawRow.t !== exp.t) {
+      errors.push(`strategy ${expected.id} period ${exp.t} t ${String(rawRow.t)} != computed ${exp.t}`)
+    }
     const storedNet = rawRow.net_cash_flow
     const storedEnd = rawRow.ending_cash
     if (typeof storedNet === 'number' && typeof storedEnd === 'number') {
@@ -290,7 +317,18 @@ function verifyStoredStrategy(
         errors.push(`strategy ${expected.id} period ${exp.t} ending_cash ${storedEnd} breaks cash conservation (${prevEndingCash} + ${storedNet} = ${conserved})`)
       }
     }
-    for (const key of ['gross_profit', 'ebitda', 'working_capital_delta', 'net_cash_flow', 'ending_cash'] as const) {
+    for (const key of [
+      'revenue',
+      'cogs',
+      'gross_profit',
+      'fixed_opex',
+      'variable_spend',
+      'ebitda',
+      'capex',
+      'working_capital_delta',
+      'net_cash_flow',
+      'ending_cash',
+    ] as const) {
       if (!closeEnough(rawRow[key], exp[key])) {
         errors.push(`strategy ${expected.id} period ${exp.t} ${key} ${String(rawRow[key])} != computed ${exp[key]}`)
       }
@@ -299,10 +337,17 @@ function verifyStoredStrategy(
   }
 
   const summary = computed.summary
-  for (const key of ['min_cash', 'cash_trough_period', 'peak_funding_need', 'cumulative_net_cash', 'ending_cash', 'tco_total'] as const) {
+  for (const key of ['min_cash', 'peak_funding_need', 'cumulative_net_cash', 'ending_cash', 'tco_total'] as const) {
     if (!closeEnough(summary[key], expected.summary[key])) {
       errors.push(`strategy ${expected.id} summary.${key} ${String(summary[key])} != computed ${expected.summary[key]}`)
     }
+  }
+  if (
+    typeof summary.cash_trough_period !== 'number'
+    || !Number.isInteger(summary.cash_trough_period)
+    || summary.cash_trough_period !== expected.summary.cash_trough_period
+  ) {
+    errors.push(`strategy ${expected.id} summary.cash_trough_period ${String(summary.cash_trough_period)} != computed ${expected.summary.cash_trough_period}`)
   }
   if (summary.payback_period !== expected.summary.payback_period) {
     errors.push(`strategy ${expected.id} summary.payback_period ${String(summary.payback_period)} != computed ${String(expected.summary.payback_period)}`)
@@ -368,6 +413,18 @@ export function checkCashflowScenario(runDir: string, _state: RunState | null): 
   return { ok: errors.length === 0, errors }
 }
 
+function selectBoundedStudioStrategies(
+  strategies: readonly CashflowComputedStrategy[],
+  cap: number,
+): readonly CashflowComputedStrategy[] {
+  if (strategies.length <= cap) return strategies
+  const sliced = strategies.slice(0, cap)
+  if (sliced.some(s => s.id === 'base')) return sliced
+  const baseStrategy = strategies.find(s => s.id === 'base')
+  if (!baseStrategy) return sliced
+  return [...strategies.slice(0, cap - 1), baseStrategy]
+}
+
 /** Project bounded read-only `StudioCashflowData` into `MethodStudioModel.extra.cashflow`. */
 export const buildCashflowStudioModel: NodeSimulationMethod['buildStudioModel'] = createStudioModelProjector(
   MULTI_PERIOD_CASHFLOW_METHOD_ID,
@@ -382,8 +439,7 @@ export const buildCashflowStudioModel: NodeSimulationMethod['buildStudioModel'] 
       const val = numericBasis[ref]
       if (val !== undefined) referencedNumeric[ref] = val
     }
-    const strategies: StudioCashflowStrategy[] = evaluated.strategies
-      .slice(0, STUDIO_STRATEGY_CAP)
+    const strategies: StudioCashflowStrategy[] = selectBoundedStudioStrategies(evaluated.strategies, STUDIO_STRATEGY_CAP)
       .map(strategy => ({
         id: strategy.id,
         label: clipStudioText(normalize(strategy.label), 64) || strategy.id,

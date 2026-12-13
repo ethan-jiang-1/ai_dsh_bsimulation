@@ -35,10 +35,11 @@ candidate but no H2 is still a `candidate` step; H2 is the discriminator.
   the source ledger and coverage are valid; captured research sources are
   `reference_only`; a `basis_authorize approve` row carries the current digest.
 - `simulated`: `scenarios/SCENARIOS.md` has a base; a base-only matrix has a
-  `no_alternative_reason`; every driver has a formula and `B-*` refs; every
-  `## Derived Metrics` row has a `formula_ref` and a matching
-  `scenarios/model.json` entry; `bsim calc` computed the outputs; every
-  scenario has a trigger and human owner; `work/` has at least one analyst
+  `no_alternative_reason`; for `what-if`, every driver has a formula and `B-*`
+  refs and every `## Derived Metrics` row matches `scenarios/model.json`; for
+  `multi-period-cashflow`, `scenarios/timeseries.json` (`bizsim-timeseries/1`)
+  carries valid base-unit cashflow strategies; `bsim calc` computed the outputs;
+  every scenario has a trigger and human owner; `work/` has at least one analyst
   output and red team; `panel/` has rubric + 3 verdicts; `pev/a/iter-<n>/` has
   PLAN/EXECUTE/VALIDATE/DISPOSITION with `source_iteration` +
   `source_basis_digest`; `assessment/ASSESSMENT.md` + `assessment/DECISIONS.md`

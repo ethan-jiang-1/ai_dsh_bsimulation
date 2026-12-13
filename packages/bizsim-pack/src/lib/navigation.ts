@@ -3,7 +3,7 @@ import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, ret
 import { postureSummary } from './posture.ts'
 import { finalFile } from './read.ts'
 import { readQuestion, readQuestionSafe } from './run-question.ts'
-import { readState, type RunState } from './state.ts'
+import { readState, simulationMethodOf, type RunState } from './state.ts'
 
 export { readQuestion, readQuestionSafe }
 
@@ -136,7 +136,10 @@ export function nextAction(state: RunState, facts: CompassFacts = {}): string {
     return 'Record basis_authorize approve with `./bin/bsim digest`; then advance to simulated.'
   }
   if (state.phase === 'simulated') {
-    return 'Continue analysis, red team, panel, and PEV-A; when complete load synthesize, write the assessment, and advance to reviewed.'
+    const methodSuffix = simulationMethodOf(state).method === 'multi-period-cashflow'
+      ? ' (model in `scenarios/timeseries.json` via `multi-period-cashflow`)'
+      : ''
+    return `Continue analysis, red team, panel, and PEV-A${methodSuffix}; when complete load synthesize, write the assessment, and advance to reviewed.`
   }
   if (state.phase === 'candidates') {
     return typeof state.comparison_round === 'number'
@@ -239,6 +242,7 @@ export function deriveCompass(runDir: string, state: RunState | null = null): st
     `- run_type: ${current.run_type}`,
     `- posture: ${postureSummary(runDir)}`,
     `- language: ${language}`,
+    `- simulation: ${simulationMethodOf(current).method}`,
     `- iteration: ${current.iteration}`,
     `- schema: ${current.run_schema_version ?? 'legacy'}`,
     `- active_decision: ${current.active_decision ?? 'none'}`,

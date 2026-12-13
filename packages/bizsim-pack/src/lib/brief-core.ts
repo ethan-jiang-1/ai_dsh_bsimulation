@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { isRegisteredFormulaId } from '../shared/methods/registry.ts'
 import { latestDecision } from './decisions.ts'
 import { isPlaceholderText } from './document.ts'
 import { caseFiles } from './read.ts'
@@ -214,14 +215,35 @@ function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn): 
     const claim = text(item.claim)
     if (claims.has(claim)) fail(`${where}.claim`, 'repeats another row')
     claims.add(claim)
-    if (item.status === 'verified' && array(item.refs).length === 0 && !text(item.formula_ref)) {
+    const rawFormulaRef = item.formula_ref
+    let hasValidFormula = false
+    if (rawFormulaRef !== undefined && rawFormulaRef !== null) {
+      if (typeof rawFormulaRef !== 'string') {
+        fail(`${where}.formula_ref`, 'must be a registered closed formula ID')
+      } else {
+        const trimmedRef = rawFormulaRef.trim()
+        if (trimmedRef !== '') {
+          if (!isRegisteredFormulaId(trimmedRef)) {
+            fail(`${where}.formula_ref`, 'must be a registered closed formula ID')
+          } else {
+            hasValidFormula = true
+          }
+        }
+      }
+    }
+    if (item.status === 'verified' && array(item.refs).length === 0 && !hasValidFormula) {
       fail(`${where}.refs`, 'a verified crux needs refs or a formula_ref')
     }
     if (item.status === 'not_verified' && !text(item.owner) && !text(item.route)) {
       fail(`${where}.owner`, 'a not_verified crux needs an owner or a route')
     }
-    if (runType === 'decision_review' && array(item.refs).length === 0 && !(text(item.owner) && text(item.route))) {
-      fail(`${where}.refs`, 'a decision_review crux needs refs or owner+route')
+    if (
+      runType === 'decision_review'
+      && array(item.refs).length === 0
+      && !(item.status === 'verified' && hasValidFormula)
+      && !(text(item.owner) && text(item.route))
+    ) {
+      fail(`${where}.refs`, 'a decision_review crux needs refs, a verified formula_ref, or owner+route')
     }
   }
   if (runType === 'stress_test' && !crux.some(item => isRecord(item) && text(item.falsifier))) {

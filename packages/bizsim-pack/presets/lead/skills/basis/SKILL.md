@@ -50,9 +50,7 @@ Rules:
   goes through `research/plan.json` approval (`research
   approve`) during `basis` before `basis_authorize` (re-compute digest after
   recording new `SRC-*`/Basis rows). Lead owns an approved research batch.
-- Computed outputs are `derived_metric` rows and need a `formula_ref` plus `B-*`
-  inputs in the scenario `## Derived Metrics` table and `scenarios/model.json`;
-  `bsim calc` writes the computed output, not the model.
+- Computed outputs belong in `scenarios/`, never here (`derived_metric` inputs must cite `B-*` rows and be computed by `./bin/bsim calc <run>` in `scenarios/model.json` for `what-if` or `scenarios/timeseries.json` for `multi-period-cashflow`, never hand-written).
 - Then run `./bin/bsim check <run> --gate basis` and
   `./bin/bsim check <run> --gate sources`.
 - Advance the phase to `basis` before authorizing:

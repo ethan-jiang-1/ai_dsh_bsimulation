@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { RunState } from '../../src/lib/state.ts'
+import { simulationMethodOf, type RunState, type SimulationState } from '../../src/lib/state.ts'
 
 /** Declaration for one CLI flag schema entry read by `parseCommand` and `validateFlags`. */
 export interface CliFlagSpec {
@@ -37,6 +37,7 @@ export interface CliStatusSummary {
   readonly run_id: string
   readonly run_type: string
   readonly language: string
+  readonly simulation: SimulationState
   readonly phase: string
   readonly status: string
   readonly run_schema_version: number | null
@@ -186,6 +187,7 @@ export function statusOf(state: RunState): CliStatusSummary {
     run_id: state.run_id,
     run_type: state.run_type,
     language: state.language ?? 'zh',
+    simulation: simulationMethodOf(state),
     phase: state.phase,
     status: state.status,
     run_schema_version: state.run_schema_version ?? null,
