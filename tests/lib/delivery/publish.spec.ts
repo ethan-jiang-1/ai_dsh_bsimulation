@@ -12,6 +12,7 @@ type MutableReceipt = { -readonly [K in keyof PresentReceiptRow]: PresentReceipt
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
 import { withHome } from '../../helpers/run.ts'
+import { refusalOf } from '../../helpers/refusal.ts'
 import { BP } from '../../helpers/paths.ts'
 
 const bp = BP
@@ -461,13 +462,7 @@ test('a publish whose audit append fails leaves the status and the log unchanged
   fs.rmSync(log, { force: true })
   fs.mkdirSync(log)
 
-  let refused: Error | null = null
-  try {
-    withHome(home, () => publishRun(runDir))
-  } catch (error) {
-    refused = error as Error
-  }
-  assert.ok(refused, 'a broken audit sink must refuse the publish')
+  const refused = withHome(home, () => refusalOf(() => publishRun(runDir)))
   assert.equal(readState(runDir).status, statusBefore, 'the status did not commit')
   assert.ok(fs.lstatSync(log).isDirectory(), 'the refusal leaves the swapped entry alone')
   assert.equal(fs.existsSync(path.join(runDir, 'logs/session-summary.json')), false, 'no frozen summary was written either')

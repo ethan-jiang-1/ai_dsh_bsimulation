@@ -20,6 +20,7 @@ import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/com
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts'
 import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.ts'
 import { errorMessage } from '../../checks/gates/lib.ts'
+import { refusalOf } from '../helpers/refusal.ts'
 import { fileHashes } from '../helpers/hash.ts'
 import { ensureBrief } from '../helpers/brief.ts'
 import {
@@ -835,13 +836,7 @@ test('a research plan whose derived Markdown write fails leaves no plan.json', (
     status: 'draft',
   })}\n`, 'utf8')
 
-  let refused: Error | null = null
-  try {
-    research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } })
-  } catch (error) {
-    refused = error as Error
-  }
-  assert.ok(refused, 'a broken derived target must refuse the plan write')
+  const refused = refusalOf(() => research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } }))
   assert.equal(fs.existsSync(path.join(researchDir, 'plan.json')), false, 'no machine view survives the failed derived write')
   assert.ok(fs.lstatSync(markdown).isDirectory(), 'the refusal leaves the swapped entry alone')
   assert.match(refused.message, /G20: cannot commit research\/RESEARCH_PLAN\.md: it is not a regular file/)
@@ -893,13 +888,7 @@ test('a rerun whose audit append fails leaves no rotation and no state change', 
   fs.rmSync(log, { force: true })
   fs.mkdirSync(log)
 
-  let refused: Error | null = null
-  try {
-    rerun.run({ positional: ['rerun', runDir], flags: { reason: 'probe' } })
-  } catch (error) {
-    refused = error as Error
-  }
-  assert.ok(refused, 'a broken audit sink must refuse the rerun')
+  const refused = refusalOf(() => rerun.run({ positional: ['rerun', runDir], flags: { reason: 'probe' } }))
   assert.deepEqual(readState(runDir), before, 'no iteration, phase, or revision change')
   assert.equal(fs.existsSync(path.join(runDir, 'history/iter-0')), false, 'no rotation survives')
   assert.match(refused.message, /G20: cannot commit logs\/checks\.md: it is not a regular file/)
@@ -974,15 +963,7 @@ test('a close whose trace freeze fails leaves the run unclosed at reviewed', () 
   fs.rmSync(summary, { force: true })
   fs.mkdirSync(summary)
 
-  let refused: Error | null = null
-  withHome(home, () => {
-    try {
-      advance.run({ positional: ['advance', runDir], flags: { to: 'closed' } })
-    } catch (error) {
-      refused = error as Error
-    }
-  })
-  assert.ok(refused, 'a broken summary target must refuse the close')
+  const refused = withHome(home, () => refusalOf(() => advance.run({ positional: ['advance', runDir], flags: { to: 'closed' } })))
   assert.equal(readState(runDir).phase, 'reviewed', 'the close did not commit')
   assert.equal(readState(runDir).status, 'human_review_needed')
   assert.match(refused.message, /G20: cannot commit logs\/session-summary\.json: it is not a regular file/)
