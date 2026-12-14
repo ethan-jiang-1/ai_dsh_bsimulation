@@ -55,3 +55,30 @@ What this landing actually contains, versus what the proposal says:
 - **Delivered:** every publish refusal writes exactly one FAIL row (both the pack and the blocked/superseded branches; 774); the session link runs the pack guard in the writer, so the host path is covered too (773); `research plan` refuses blocked/superseded/closed cases (779, guard in the CLI rather than `writePlan`); a same-phase re-advance is an idempotent repair (765).
 - **Not delivered:** the proposal's "one commit skeleton" and "one pre-write guard". `decide` (768) still appends the ledger row before the state commit, and `advance` (780) still appends its audit row before `mutateState` — both are window-swaps. `mutateStateWithAudit` was written and its atomicity proof passed, but four existing suites pin the behaviour when `logs/checks.md` is unwritable, so the helper cannot land until that contract is decided.
 - **Two carries:** 773's guard in `attachSession` is the right owner; 779's guard should move into `writePlan` once the terminal predicate is refactored wording-preservingly (see the round-48 notes: `block_disposition` must stay exempt and `navigation.e2e.ts` derives advice from those sentences).
+
+## The audit/ledger sink question, answered
+
+When a state commit is refused (unwritable `CURRENT.md`, missing `DECISION.json`, a
+directory where `FINAL.md` belongs), **the appended row must not exist**. The card
+says so, and the contract is the same one `BUG-774` and `BUG-780` established: a row
+is a claim about what happened, so a row without the fact is a false claim.
+
+That makes the four colliding suites' assertions load-bearing, and each must be
+classified before `appendDecision` is wired to the helper:
+
+| Suite | What it pins | Verdict |
+|---|---|---|
+| `advance --to validated … leaves state at candidates` | a refused gate leaves the phase | consistent with the answer (no row, no state) |
+| `rerun preserves H0 …` | rows survive an iteration rotation | consistent: the rotation commits, then rows follow |
+| `decide adopt fails closed on missing DECISION.json` | an unsatisfied guard throws | consistent: the throw precedes the commit |
+| `brief --write preflight … atomically` | a directory-swapped deliverable aborts the write | consistent |
+
+So the four are **not** asserting that a row may outlive a refused commit; they are
+asserting refusals that must happen *before* the commit. The earlier wiring failed
+because it moved the append into the transaction but left the ledger row's
+computation **after** the checks that can throw — the row text was built, then the
+transaction ran, then a later refusal left the row already appended by the helper.
+
+**Next attempt:** build the row, run every validation, then call
+`mutateStateWithAudit(…, { append: { file: 'decisions/DECISIONS.md', text: row } })`
+as the last statement, with no earlier `appendContained` call anywhere in the path.
