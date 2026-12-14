@@ -15,7 +15,7 @@
 ## Delivery Record
 
 - 外部行为: expanded curated mutants from 62 to 80 public-seam defects (`M63..M80`) with opt-in `--files`/`--changed-since`, added `lint-ruleset` severity/scope guard and retired `no-unknown-casts.baseline.json` check in `baseline-guard`, froze `GATE_LIST.length <= 32` while keeping `node-next-types` & `export-jsdoc`, lowered `coverage-baseline.json` uncovered budget (`806 -> 769`), and documented `makePluginCtx` freeze + guard updates in `docs/engineering/testing.md`
-- 影响面: `checks/mutants/run.ts`, `checks/quality/baseline-guard.ts`, `checks/quality/coverage-baseline.json`, `docs/engineering/testing.md`, `tests/checks/gates/baseline-guard.test.ts`, `tests/checks/quality/mutants.test.ts`, `tests/checks/verify/local-gates.test.ts`, `tests/hitl/egress.spec.ts`, `tests/lib/cockpit/cockpit-process.spec.ts`, `tests/lib/host/host-reanchor-and-breaker.spec.ts`, `tests/lib/host/host-role-guards.spec.ts`, `tests/lib/method/research.e2e.ts`, `tests/lib/run/state.e2e.ts`
+- 影响面: `checks/mutants/run.ts`, `checks/quality/baseline-guard.ts`, `checks/quality/coverage-baseline.json`, `docs/engineering/testing.md`, `tests/checks/gates/baseline-guard.test.ts`, `tests/checks/quality/mutants.test.ts`, `tests/checks/verify/local-gates.test.ts`, `tests/hitl/egress.spec.ts`, `tests/lib/cockpit/cockpit-process.spec.ts`, `tests/lib/host/host-reanchor-and-breaker.spec.ts`, `tests/lib/host/host-role-guards.spec.ts`, `tests/lib/method/research.e2e.ts`, `tests/lib/run/failure-rerun.e2e.ts`, `tests/lib/run/state.e2e.ts`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: 0-mutant blindspots / silent lint-ruleset downgrade / retired zero-debt baseline resurrection / gate-count bloat / coverage debt relaxation

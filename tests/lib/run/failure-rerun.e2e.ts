@@ -129,6 +129,14 @@ test('rerun refuses a symlinked history directory without writing outside the ca
   assert.equal(danglingRes.status, 2)
   assert.match(danglingRes.stderr, /G18|symlink/i)
   assert.equal(fs.existsSync(path.join(path.dirname(dangling), 'missing-outside-deliverables')), false)
+
+  const danglingHistory = atSimulated()
+  const missingOutsideHistory = path.join(path.dirname(danglingHistory), 'missing-outside-history')
+  fs.symlinkSync(missingOutsideHistory, path.join(danglingHistory, 'history'), 'dir')
+  const danglingHistoryRes = await runCliInProcess(['rerun', danglingHistory, '--reason', 'dangling history symlink'])
+  assert.equal(danglingHistoryRes.status, 2)
+  assert.match(danglingHistoryRes.stderr, /G18|symlink/i)
+  assert.equal(fs.existsSync(missingOutsideHistory), false)
 })
 
 test('rerun leaves all iteration directories intact when history target already collides', async () => {
