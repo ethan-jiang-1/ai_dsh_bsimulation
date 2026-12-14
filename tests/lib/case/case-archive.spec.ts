@@ -112,7 +112,35 @@ test('a failed purge audit leaves the case and names the failure', () => {
   const archiveDir = path.dirname(archived.to)
   fs.rmSync(path.join(archiveDir, '_audit.jsonl'), { force: true })
   fs.mkdirSync(path.join(archiveDir, '_audit.jsonl'))
-  assert.throws(() => purgeCase(archived.to, { id: archived.runId, yes: true }), /EISDIR|directory|audit/)
+  assert.throws(
+    () => purgeCase(archived.to, { id: archived.runId, yes: true }),
+    (error: Error) => {
+      assert.match(error.message, /_audit\.jsonl is not a regular file/, 'names the artifact')
+      assert.ok(!error.message.includes(archiveDir), 'no host path')
+      return true
+    },
+  )
+  assert.ok(fs.existsSync(archived.to), 'a failed audit deleted the archived case')
+})
+
+test('an unwritable purge audit names the artifact and the class', () => {
+  const runDir = caseDir()
+  const archived = archiveCase(runDir, { yes: true })
+  const audit = path.join(path.dirname(archived.to), '_audit.jsonl')
+  fs.writeFileSync(audit, '', 'utf8')
+  fs.chmodSync(audit, 0o444)
+  try {
+    assert.throws(
+      () => purgeCase(archived.to, { id: archived.runId, yes: true }),
+      (error: Error) => {
+        assert.match(error.message, /G19: cannot append _audit\.jsonl: permission denied/)
+        assert.ok(!error.message.includes(path.dirname(archived.to)), 'no host path')
+        return true
+      },
+    )
+  } finally {
+    fs.chmodSync(audit, 0o600)
+  }
   assert.ok(fs.existsSync(archived.to), 'a failed audit deleted the archived case')
 })
 

@@ -16,7 +16,7 @@
 ## Delivery Record
 
 - 外部行为: a failed case write or audit append names the run-relative artifact and the failure class (directory / symlink / permission / space / missing / atomic), keeps the `G18`/`G19`/`G20` rule id, and never shows the host path, the temp name, or the errno. Success paths, the audit row format, and the read-path sentences are unchanged.
-- 影响面: `packages/bizsim-pack/src/lib/write.ts`, `packages/bizsim-pack/src/lib/paths.ts`, `packages/bizsim-pack/src/lib/value.ts`, `packages/bizsim-pack/src/lib/read.ts`, `tests/cli/commands-errors.spec.ts`, `tests/lib/case/case-archive.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`
+- 影响面: `packages/bizsim-pack/src/lib/write.ts`, `packages/bizsim-pack/src/lib/paths.ts`, `packages/bizsim-pack/src/lib/value.ts`, `packages/bizsim-pack/src/lib/read.ts`, `packages/bizsim-pack/src/lib/state.ts`, `packages/bizsim-pack/src/lib/case-ops.ts`, `tests/cli/commands-errors.spec.ts`, `tests/lib/case/case-archive.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: error-text identity / rule drift — a second rendering of the same failure keeps the raw host answer.
@@ -26,9 +26,9 @@
   - `vitest run tests/cli/commands-errors.spec.ts` → 24 passed
   - `vitest run tests/lib/case/case-archive.spec.ts tests/contracts/defensive-coverage.spec.ts` → 24 passed
   - `vitest run` over the ten affected suites (`commands-errors`, `paths`, `artifact-gates`, `brief.e2e`, `case-archive`, `case-export`, `commands`, `publish`, `transaction-matrix`, `state.e2e`) → 250 passed
-  - `pnpm test` → 305 files, 2900 cases passed
+  - `pnpm test` → 305 files, all cases passed (re-run after the review sweep)
   - `pnpm verify --strict-warnings` → 32 gates PASS (all four evidence lines ✅)
-  - `vitest run tests/cli/commands-errors.spec.ts tests/lib/case/case-archive.spec.ts tests/lib/run/state.e2e.ts tests/cli/lifecycle.e2e.ts` → 70 passed
+  - `vitest run tests/cli/commands-errors.spec.ts tests/lib/case/case-archive.spec.ts tests/lib/run/state.e2e.ts tests/cli/lifecycle.e2e.ts` → 70 passed, then `case-archive` 20 passed with the purge faces
   - `pnpm backlog:prove-red BUG-787-write-failure-absolute-path` → RED then GREEN (re-run after the review sweep)
 - 证据坐标: `tests/cli/commands-errors.spec.ts` `a failed audit append names the artifact, not the host path`
 - 先红检查: the red run failed on `no host path, errno, or temp name` while asserting the shipped `check` sentence — it observed the contract, not a missing module or a broken fixture. The review then replayed the same card at HEAD and found two faces the first red did not cover (the rerun rotation and the lock), plus one sibling (the purge audit sink); all three are now asserted in the same regression.

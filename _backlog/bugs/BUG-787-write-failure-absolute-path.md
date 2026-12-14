@@ -80,11 +80,11 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs check <case> --gate structure 2>&
   `G19: append failed for checks.md: EISDIR: ... open '/var/folders/.../logs/checks.md'`；
   符号链接分支同时泄漏 `/private/var/...`，`research plan` 的派生写泄漏 `.tmp`（实测）。
   review 在 HEAD 复放了同一张卡，又发现三个同机制面（rerun 轮转、`.bsim.lock.tmp-*`、purge audit），
-  它们已并入同一条回归（见 `## 修复关联` 的 sweep 清单）。
-- 后绿: 同一条用例通过：`logs/checks.md`、`research/RESEARCH_PLAN.md`、`history/iter-0`、run lock、
-  `.archive/_audit.jsonl` 都只命名 artifact 与类别（`G18/G19/G20` + directory/symlink/permission），
-  不含宿主路径、errno、临时名；`pnpm test` 305 files / 2912 cases 全绿；`pnpm verify --strict-warnings`
-  32 gates PASS（四条证据线全 ✅）。
+  它们已并入同一条回归与 purge/轮转用例（见 `## 修复关联` 的 sweep 清单）。
+- 后绿: 命名用例与 purge/轮转用例通过：`logs/checks.md`、`research/RESEARCH_PLAN.md`、
+  `history/iter-0`、run lock、`.archive/_audit.jsonl` 都只命名 artifact 与类别
+  （`G18/G19/G20` + directory/symlink/permission），不含宿主路径、errno、临时名；
+  `pnpm test` 305 files 全绿；`pnpm verify --strict-warnings` 32 gates PASS（四条证据线全 ✅）。
 - 变异: `pnpm backlog:prove-red BUG-787-write-failure-absolute-path` → RED then GREEN
   （下方补丁把 `writeAtomic`/`appendContained`/`writeTransaction` 与 containment walker 换回
   `errorMessageOf`/绝对 `cursor`，命名用例立刻在宿主路径断言处变红）。
@@ -194,13 +194,20 @@ index c3b9f15f..5d3a1a88 100644
 
 修复 change: `write-failure-identity`（archive 后落 `openspec/changes/archive/`）。
 
-落地的系统路径：`packages/bizsim-pack/src/lib/write.ts`（`writeAtomic`/`appendContained`/
-`writeTransaction` 的统一句子与 `failureClauseOf`）、`packages/bizsim-pack/src/lib/paths.ts`
-（`walkContainedSegments` 的 `G17/G18` 句子改为 run-relative）、
-`packages/bizsim-pack/src/lib/value.ts`（`fsFailureCategoryOf` 唯一 errno→类别表）、
-`packages/bizsim-pack/src/lib/read.ts`（删掉两处 errno 表副本，句子不变）。
+落地的系统路径：
+- `packages/bizsim-pack/src/lib/value.ts` — `fsFailureCategoryOf`（唯一 errno→类别表）与 `fsFailureClauseOf`（唯一类别→措辞表）。
+- `packages/bizsim-pack/src/lib/write.ts` — `writeAtomic`/`appendContained`/`writeTransaction`/`rotateRunIterationDirs` 统一命名 run-relative artifact 与类别。
+- `packages/bizsim-pack/src/lib/paths.ts` — `walkContainedSegments` 的 `G17/G18` 句子改为 run-relative（保留 symlink 目标）。
+- `packages/bizsim-pack/src/lib/read.ts` — 删掉两处 errno 表副本，改问同一分类器；读句子不变。
+- `packages/bizsim-pack/src/lib/state.ts` — `withLock` 的失败句子（`.bsim.lock.tmp-*` 的 EACCES）。
+- `packages/bizsim-pack/src/lib/case-ops.ts` — `appendAuditRecord` 的 pre-check、open/write 失败，以及 `renameDirWithRollback` 的 rollback 句子。
 
 同一机制扫过并就地修掉的写面：`appendCheckLog`、`appendJournal`、`appendFeedback`、
-`research` 的 `writePlan`/`writeResults`/`appendSourceRow`（都经 `write.ts` 渲染，无需各自改）。
-显式不动的：`case-ops.ts` 的目录移动错误（另一个 owner，句子里带目标路径是必要信息）、
+`research` 的 `writePlan`/`writeResults`/`appendSourceRow`、rerun 的轮转、run lock、purge audit sink。
+
+显式不动的：`case-ops.ts` 的目录移动拒绝（`target already exists` 等，命名调用者给的目标路径是必要信息，不是 fs 失败）、
 成功路径的提示文本、读路径的 `ReadResult` 状态词表。
+
+回归：`tests/cli/commands-errors.spec.ts`（audit / symlink / derived write / lock / rotation）、
+`tests/lib/case/case-archive.spec.ts`（purge audit 的目录与只读两种注入）、
+`tests/contracts/defensive-coverage.spec.ts`（轮转句子）。

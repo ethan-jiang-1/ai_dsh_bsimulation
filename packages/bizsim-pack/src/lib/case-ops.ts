@@ -379,7 +379,7 @@ export function appendAuditRecord(archiveDir: string, fileName: string, row: Rec
     throw new Error(`refusing to write the purge audit through a symlinked ${fileName}; replace it with a regular file`)
   }
   if (leaf && !leaf.isFile()) {
-    throw new Error(`refusing to write the purge audit: ${file} is not a regular file`)
+    throw new Error(`refusing to write the purge audit: ${fileName} is not a regular file`)
   }
   const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = fs.constants
   const flags = O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW
