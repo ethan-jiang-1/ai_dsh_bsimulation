@@ -337,3 +337,66 @@ test('research plan names its file and class instead of the JSON parser text', (
     },
   )
 })
+
+// BUG-787 regression
+test('a failed audit append names the artifact, not the host path', async () => {
+  // `bsim check` on a directory-swapped `logs/checks.md` printed the kernel errno
+  // and the host's absolute path, and every G19/G20 writer rendered the same raw
+  // message (BUG-787). The sentence owes the run-relative artifact and the class.
+  const runDir = freshRun()
+  const log = path.join(runDir, 'logs/checks.md')
+  const hostPath = /\/var\/|\/private\/|\/Users\/|EISDIR|ENOENT|\.tmp/
+
+  fs.rmSync(log, { force: true })
+  fs.mkdirSync(log)
+  try {
+    const res = await runCliInProcess(['check', runDir, '--gate', 'structure'])
+    assert.equal(res.status, 1, 'a failed gate whose audit sink is broken still reports the gate failure')
+    assert.match(res.stderr, /could not append the check audit row/)
+    assert.match(res.stderr, /logs\/checks\.md/, 'names the run-relative artifact')
+    assert.match(res.stderr, /\bG19\b/, 'keeps the rule id')
+    assert.match(res.stderr, /directory/, 'names the failure class')
+    assert.doesNotMatch(res.stderr, hostPath, 'no host path, errno, or temp name')
+  } finally {
+    fs.rmSync(log, { recursive: true, force: true })
+    fs.writeFileSync(log, '', 'utf8')
+  }
+
+  // The symlink refusal names the artifact too, not the private host path.
+  fs.rmSync(log, { force: true })
+  fs.symlinkSync('/etc/hosts', log)
+  try {
+    const res = await runCliInProcess(['check', runDir, '--gate', 'structure'])
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /\bG18\b/, 'the symlink rule keeps its id')
+    assert.match(res.stderr, /logs\/checks\.md/, 'names the run-relative artifact')
+    assert.match(res.stderr, /symlink/, 'names the failure class')
+    assert.doesNotMatch(res.stderr, /\/private\/|\/var\/|\/Users\//, 'no host path')
+  } finally {
+    fs.rmSync(log, { force: true })
+    fs.writeFileSync(log, '', 'utf8')
+  }
+
+  // The audit append is one of the write surface: the atomic writer renders the
+  // same sentence, so a second sink cannot keep the old leak (BUG-787).
+  const planFile = path.join(tempDir(), 'plan.json')
+  fs.writeFileSync(planFile, `${JSON.stringify({
+    schema: 1,
+    plan_id: 'RP-1',
+    gap_basis_refs: ['B-1'],
+    purpose: 'prove the write surface names its artifact',
+    urls: [{ url: 'https://example.test/a', purpose: 'fixture' }],
+    limits: {},
+    output_handling: 'cite only',
+    status: 'draft',
+  })}\n`, 'utf8')
+  const markdown = path.join(runDir, 'research/RESEARCH_PLAN.md')
+  fs.mkdirSync(path.dirname(markdown), { recursive: true })
+  fs.mkdirSync(markdown, { recursive: true })
+  const planRes = await runCliInProcess(['research', 'plan', runDir, '--file', planFile])
+  assert.equal(planRes.status, 2, 'a failed derived write fails the command')
+  assert.match(planRes.stderr, /research\/RESEARCH_PLAN\.md/, 'names the run-relative artifact')
+  assert.match(planRes.stderr, /\bG19\b/)
+  assert.match(planRes.stderr, /directory/)
+  assert.doesNotMatch(planRes.stderr, hostPath, 'no host path, errno, or temp name')
+})

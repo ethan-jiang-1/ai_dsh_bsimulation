@@ -469,9 +469,11 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
 
   // write.mjs
   const { runDir: writeDir } = makeCase(root, 'write')
+  // A throwing content value is a caller error named with its artifact, never a
+  // raw throw; the sentence is the writer's one class clause (BUG-787).
   assert.throws(
     () => appendContained(writeDir, 'logs/sym-err.log', { toString(): string { throw new Error('boom') } }),
-    /append failed/,
+    /G19: cannot append logs\/sym-err\.log: boom/,
   )
   write(writeDir, 'history/iter-1', 'not-a-dir')
   assert.throws(

@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { GrammarError, RULE } from './document.ts'
 import { archivedReplacementHint, assertContainedPath, assertRealPath, type ContainedPath } from './paths.ts'
-import { asText, errorCodeOf, errorMessageOf } from './value.ts'
+import { asText, errorCodeOf, errorMessageOf, fsFailureCategoryOf } from './value.ts'
 
 export type RenameSyncFn = (oldPath: fs.PathLike, newPath: fs.PathLike) => void
 
@@ -37,6 +37,37 @@ interface CommitPlan {
 
 function tempFor(file: string): string {
   return `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
+}
+
+/**
+ * The failure clause a case-file write may show.
+ *
+ * An fs failure is named by class; its kernel text is never shown because it
+ * carries the host's absolute path, the temp name, and the errno (BUG-787). A
+ * caller's own error (an injected rename hook, a refused mode) has no `code` and
+ * keeps its sentence: it is not the host talking.
+ */
+function failureClauseOf(error: unknown): string {
+  if (errorCodeOf(error) === undefined) return errorMessageOf(error)
+  switch (fsFailureCategoryOf(error)) {
+    case 'directory':
+      return 'it is a directory, not a regular file'
+    case 'permission':
+      return 'permission denied'
+    case 'symlink':
+      return 'refusing to write through a symlink'
+    case 'space':
+      return 'the volume is out of space'
+    case 'missing':
+      return 'a parent directory is missing or not a directory'
+    default:
+      return 'the write failed'
+  }
+}
+
+/** One sentence for a failed case-file write: the run-relative artifact and the class. */
+function writeFailureText(rel: string, error: unknown, verb: 'write' | 'append'): string {
+  return `cannot ${verb} ${rel}: ${failureClauseOf(error)}`
 }
 
 /** Refuse to recreate a missing/archived case root directory on late writes. */
@@ -102,7 +133,7 @@ export function writeAtomic(rootDir: string, targetFile: string, content: unknow
   } catch (error) {
     fs.rmSync(tmp, { force: true })
     if (error instanceof GrammarError) throw error
-    throw new GrammarError(RULE.ATOMIC, `atomic write failed for ${path.basename(target)}: ${errorMessageOf(error)}`)
+    throw new GrammarError(RULE.ATOMIC, writeFailureText(rel, error, 'write'))
   }
   return target
 }
@@ -131,8 +162,10 @@ export function writeTransaction(
   })
   const temps: string[] = []
   const renamed: CommitPlan[] = []
+  let current: CommitPlan | null = null
   try {
     for (const plan of plans) {
+      current = plan
       ensureSubdirBelowRoot(rootDir, plan.rel)
       plan.tmp = tempFor(plan.file)
       fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 })
@@ -140,6 +173,7 @@ export function writeTransaction(
       temps.push(plan.tmp)
     }
     for (const plan of plans) {
+      current = plan
       rename(plan.tmp, plan.file)
       renamed.push(plan)
     }
@@ -156,7 +190,7 @@ export function writeTransaction(
           fs.rmSync(plan.file, { force: true })
         }
       } catch (rollbackError) {
-        rollbackErrors.push(`${path.basename(plan.file)}: ${errorMessageOf(rollbackError)}`)
+        rollbackErrors.push(`${plan.rel}: ${failureClauseOf(rollbackError)}`)
       } finally {
         fs.rmSync(rollbackTmp, { force: true })
       }
@@ -168,7 +202,10 @@ export function writeTransaction(
       throw error
     }
     const suffix = rollbackErrors.length > 0 ? ` (rollback failed: ${rollbackErrors.join('; ')})` : ''
-    throw new GrammarError(RULE.TRANSACTION, `transaction commit failed: ${errorMessageOf(error)}${suffix}`)
+    // The failing artifact is the one whose temp or rename broke: a caller with
+    // four entries needs to know which one, and never the host path (BUG-787).
+    const rel = current?.rel ?? 'the commit'
+    throw new GrammarError(RULE.TRANSACTION, `cannot commit ${rel}: ${failureClauseOf(error)}${suffix}`)
   }
   return plans.map(plan => plan.file)
 }
@@ -196,19 +233,19 @@ export function appendContained(rootDir: string, targetFile: string, content: un
     if (error instanceof GrammarError) throw error
     const code = errorCodeOf(error)
     if (code === 'ELOOP' || code === 'EMLINK') {
-      throw new GrammarError(RULE.SYMLINK, `refusing to append through a symlinked ${path.basename(target)}`)
+      throw new GrammarError(RULE.SYMLINK, `refusing to append through a symlinked ${rel}`)
     }
-    throw new GrammarError(RULE.ATOMIC, `append failed for ${path.basename(target)}: ${errorMessageOf(error)}`)
+    throw new GrammarError(RULE.ATOMIC, writeFailureText(rel, error, 'append'))
   }
   try {
     const stat = fs.fstatSync(fd)
     if (!stat.isFile()) {
-      throw new GrammarError(RULE.ATOMIC, `append failed for ${path.basename(target)}: target is not a regular file`)
+      throw new GrammarError(RULE.ATOMIC, `cannot append ${rel}: it is not a regular file`)
     }
     fs.writeSync(fd, asText(content), undefined, 'utf8')
   } catch (error) {
     if (error instanceof GrammarError) throw error
-    throw new GrammarError(RULE.ATOMIC, `append failed for ${path.basename(target)}: ${errorMessageOf(error)}`)
+    throw new GrammarError(RULE.ATOMIC, writeFailureText(rel, error, 'append'))
   } finally {
     fs.closeSync(fd)
   }

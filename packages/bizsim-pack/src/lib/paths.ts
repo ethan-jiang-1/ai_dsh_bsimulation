@@ -124,13 +124,18 @@ function uncollapsedRelative(raw: string, resolvedRoot: string, canonicalRoot: s
 
 function walkContainedSegments(
   canonicalRoot: string,
-  resolvedRoot: string,
   rawRel: string,
   targetPath: string,
   rejectSymlinks: boolean,
   requireDirectory = false,
 ): string {
   let cursor = canonicalRoot
+  // A diagnostic names the run-relative artifact, never the host's absolute
+  // path: the walker is the one place every write refusal is rendered (BUG-787).
+  const shown = (absolute: string): string => {
+    const rel = path.relative(canonicalRoot, absolute)
+    return rel === '' ? targetPath : rel.split(path.sep).join('/')
+  }
   for (const part of rawRel.split(path.sep)) {
     if (part === '' || part === '.') continue
     if (part === '..') {
@@ -155,15 +160,15 @@ function walkContainedSegments(
         linkTarget = 'unresolved'
       }
       if (rejectSymlinks) {
-        throw new GrammarError(RULE.SYMLINK, `${cursor} is a symlink -> ${linkTarget}; refusing to write through it`)
+        throw new GrammarError(RULE.SYMLINK, `${shown(cursor)} is a symlink -> ${linkTarget}; refusing to write through it`)
       }
       const hop = canonicalPath(cursor)
       if (!insidePath(canonicalRoot, hop)) {
-        throw new GrammarError(RULE.SYMLINK, `symlink ${cursor} -> ${linkTarget} leaves the case root (${resolvedRoot})`)
+        throw new GrammarError(RULE.SYMLINK, `symlink ${shown(cursor)} -> ${linkTarget} leaves the case root; refusing to write through it`)
       }
       cursor = hop
     } else if (stat !== null && requireDirectory && !stat.isDirectory()) {
-      throw new GrammarError(RULE.CONTAINMENT, `${cursor} is not a directory; a case path is a chain of real directories`)
+      throw new GrammarError(RULE.CONTAINMENT, `${shown(cursor)} is not a directory; a case path is a chain of real directories`)
     }
   }
   return cursor
@@ -197,7 +202,7 @@ export function assertContainedPath(
     }
     throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`)
   }
-  const walked = walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks, requireDirectory)
+  const walked = walkContainedSegments(canonicalRoot, rawRel, targetPath, rejectSymlinks, requireDirectory)
   const canonicalTarget = canonicalPath(walked)
   const rel = path.relative(canonicalRoot, canonicalTarget)
   if ((!allowRoot && rel === '') || rel.startsWith('..') || path.isAbsolute(rel)) {

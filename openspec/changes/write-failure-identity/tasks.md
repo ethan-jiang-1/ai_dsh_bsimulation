@@ -1,0 +1,37 @@
+# Tasks
+
+## 1. One identity for a failed write
+
+- [x] 1.1 Red: `tests/cli/commands-errors.spec.ts :: a failed audit append names the artifact, not the host path` — red on `/var/`, `EISDIR`, and the host path in the `check` append, the symlink refusal, and the `research plan` derived write.
+- [x] 1.2 Implement `value.fsFailureCategoryOf`; render `<run-relative artifact>: <class>` in `writeAtomic`, `appendContained`, `writeTransaction`; render the relative path in the containment walker's `G18`/`G17` sentences.
+- [x] 1.3 Delete the two duplicate errno tables in `read.ts` and ask the shared classifier (sentences unchanged).
+- [x] 1.4 Move the three assertions that pinned the old wording (`/append failed/`, `/append failed/`, `/append failed/`) to the class sentence; the rollback behavior they assert is unchanged.
+
+## 2. Sighting
+
+- [x] 2.1 Real entry: `bsim check <case> --gate structure` over a real case whose `logs/checks.md` is a directory, and `bsim research plan <case> --file plan.json` whose `research/RESEARCH_PLAN.md` is a directory; both now print `G19: cannot append logs/checks.md: it is a directory, not a regular file` / `G19: cannot write research/RESEARCH_PLAN.md: ...`.
+- [x] 2.2 Falsifier: restore `errorMessageOf(error)` in `writeAtomic`/`appendContained` and the `cursor`-based `G18` text; the named regression goes red on the host path; `pnpm backlog:prove-red BUG-787-write-failure-absolute-path` shows RED then GREEN.
+
+## Delivery Record
+
+- 外部行为: a failed case write or audit append names the run-relative artifact and the failure class (directory / symlink / permission / space / missing / atomic), keeps the `G18`/`G19`/`G20` rule id, and never shows the host path, the temp name, or the errno. Success paths, the audit row format, and the read-path sentences are unchanged.
+- 影响面: `packages/bizsim-pack/src/lib/write.ts`, `packages/bizsim-pack/src/lib/paths.ts`, `packages/bizsim-pack/src/lib/value.ts`, `packages/bizsim-pack/src/lib/read.ts`, `tests/cli/commands-errors.spec.ts`, `tests/lib/case/case-archive.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`
+- 验收面: L0
+- 证据等级: deterministic test
+- 失败类: error-text identity / rule drift — a second rendering of the same failure keeps the raw host answer.
+- 选层理由: the sentence only exists after a real command over a real case reaches the write, so the proof is the in-process CLI handler at the shipped entry (`.spec`); a pure helper test cannot show that `check` wraps it in its own prefix.
+- 台阶: n/a
+- 实际跑了什么:
+  - `vitest run tests/cli/commands-errors.spec.ts` → 24 passed
+  - `vitest run tests/lib/case/case-archive.spec.ts tests/contracts/defensive-coverage.spec.ts` → 24 passed
+  - `vitest run` over the ten affected suites (`commands-errors`, `paths`, `artifact-gates`, `brief.e2e`, `case-archive`, `case-export`, `commands`, `publish`, `transaction-matrix`, `state.e2e`) → 250 passed
+  - `pnpm test` → 305 files, 2900 cases passed
+  - `pnpm verify --strict-warnings` → 32 gates PASS (all four evidence lines ✅)
+  - `pnpm backlog:prove-red BUG-787-write-failure-absolute-path` → RED then GREEN
+- 证据坐标: `tests/cli/commands-errors.spec.ts` `a failed audit append names the artifact, not the host path`
+- 先红检查: the red run failed on `no host path, errno, or temp name` while asserting the shipped `check` sentence — it observed the contract, not a missing module or a broken fixture.
+- 未执行的检查: `pnpm verify:ci` (`--full`) — CI/release own it
+
+## Deviation Register
+
+- none: the three updated assertions pin the old sentence, not the behavior; the rollback, the rule id, and the artifact they assert are unchanged.

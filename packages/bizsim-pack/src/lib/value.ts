@@ -34,6 +34,41 @@ export function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : asText(error)
 }
 
+/** The coarse class of a failed case-file operation, shared by read and write surfaces. */
+export type FsFailureCategory = 'directory' | 'permission' | 'symlink' | 'space' | 'missing' | 'unknown'
+
+/**
+ * Classify a filesystem failure by its cause, never by its rendered message.
+ *
+ * The kernel's text carries the host's absolute path and the errno name, which a
+ * case diagnostic may not carry: it owes the run-relative artifact and a bounded
+ * class (CHARTER §3). The reader and the writer ask this one function, so the two
+ * surfaces cannot drift into two vocabularies (BUG-787).
+ * @param error - the thrown fs failure
+ * @returns the class a sentence may name
+ */
+export function fsFailureCategoryOf(error: unknown): FsFailureCategory {
+  switch (errorCodeOf(error)) {
+    case 'EISDIR':
+      return 'directory'
+    case 'EACCES':
+    case 'EPERM':
+    case 'EROFS':
+      return 'permission'
+    case 'ELOOP':
+    case 'EMLINK':
+      return 'symlink'
+    case 'ENOSPC':
+    case 'EDQUOT':
+      return 'space'
+    case 'ENOENT':
+    case 'ENOTDIR':
+      return 'missing'
+    default:
+      return 'unknown'
+  }
+}
+
 /** Safely coerce an arbitrary value into text while preserving JS `toString()` semantics. */
 export function asText(value: unknown, fallback = ''): string {
   if (value === null || value === undefined) return fallback

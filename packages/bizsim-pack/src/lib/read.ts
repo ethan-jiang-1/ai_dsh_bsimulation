@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { assertContainedPath, type ContainedPath } from './paths.ts'
-import { assertNever, errorCodeOf, errorMessageOf, isRecord } from './value.ts'
+import { assertNever, errorCodeOf, errorMessageOf, fsFailureCategoryOf, isRecord } from './value.ts'
 
 export interface ReadTextOk {
   readonly ok: true
@@ -114,8 +114,10 @@ export function readTextResult(runDir: string, target: string): ReadTextResult {
     const code = errorCodeOf(error)
     // A directory or a permission failure is named as the artifact, never as a
     // kernel errno: the gates that read JSON directly owe the same sentence the
-    // rest of the case reader uses (BUG-744).
-    const kind = code === 'EISDIR' ? 'a directory' : code === 'EACCES' || code === 'EPERM' ? 'unreadable' : null
+    // rest of the case reader uses (BUG-744), and reads and writes share one
+    // classifier rather than each keeping its own errno table (BUG-787).
+    const category = fsFailureCategoryOf(error)
+    const kind = category === 'directory' ? 'a directory' : category === 'permission' ? 'unreadable' : null
     const shown = path.relative(path.resolve(runDir), resolved).replaceAll('\\', '/') || target
     const err = kind !== null
       ? Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
@@ -201,7 +203,8 @@ export function caseFiles(runDir: string): CaseFilesHandle {
         // kernel errno the operator has to decode (CHARTER §3), and never a
         // host path: the diagnostic carries the run-relative artifact (BUG-744).
         const code = errorCodeOf(error)
-        const kind = code === 'EISDIR' ? 'a directory' : code === 'EACCES' || code === 'EPERM' ? 'unreadable' : null
+        const category = fsFailureCategoryOf(error)
+        const kind = category === 'directory' ? 'a directory' : category === 'permission' ? 'unreadable' : null
         if (kind !== null) {
           const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
           throw Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })

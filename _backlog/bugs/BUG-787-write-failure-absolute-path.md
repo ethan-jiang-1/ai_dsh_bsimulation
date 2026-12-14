@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-14
 severity: P2
-fix: none
+fix: write-failure-identity
 family: diagnostic-identity
 ---
 
