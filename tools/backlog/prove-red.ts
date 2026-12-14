@@ -33,6 +33,8 @@ export interface RunnerSpec {
   command: string
   args: string[]
   needsVendorSymlink: boolean
+  /** The probe renders the built client bundle, which git does not carry. */
+  needsClientBundle?: boolean
 }
 
 export interface TestRun extends RunResult {
@@ -99,9 +101,12 @@ export function selectRunner(root: string, file: string, title: string): RunnerS
   if (normalized === 'probes/e2e/dom-replay.ts') {
     return {
       kind: 'dom-replay',
-      command: process.execPath,
+      // `tsx`, not bare node: the probe imports types from its geometry module with
+      // ordinary import syntax, which Node's type stripping does not erase here.
+      command: path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx'),
       args: [normalized, '--only', title],
       needsVendorSymlink: false,
+      needsClientBundle: true,
     }
   }
   throw new Error(`unsupported permanent regression runner for ${file}`)
@@ -137,10 +142,21 @@ export function matchesFailure(red: { kind: RunnerSpec['kind']; out: string }, t
     && red.out.includes(title)
 }
 
-function linkWorktreeSupport(root: string, worktree: string, needsVendorSymlink: boolean): void {
+function linkWorktreeSupport(root: string, worktree: string, needsVendorSymlink: boolean, needsClientBundle = false): void {
   const modules = path.join(root, 'node_modules')
   if (fs.existsSync(modules) && !fs.existsSync(path.join(worktree, 'node_modules'))) {
     fs.symlinkSync(modules, path.join(worktree, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+  }
+  if (needsClientBundle) {
+    // The page probe boots the built client. `lib/` is generated and gitignored, so
+    // a fresh worktree has none; link the built copy rather than rebuilding in it,
+    // which keeps the experiment read-only against the main tree.
+    const built = path.join(root, 'packages/bizsim-pack/lib')
+    const target = path.join(worktree, 'packages/bizsim-pack/lib')
+    if (fs.existsSync(built) && !fs.existsSync(target)) {
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      fs.symlinkSync(built, target, process.platform === 'win32' ? 'junction' : 'dir')
+    }
   }
   if (!needsVendorSymlink) return
   const srcVendor = path.join(root, 'vendor/dsh')
@@ -222,7 +238,7 @@ export function proveRed(root: string, id: string, { keep = false }: { keep?: bo
     const added = run('git', ['worktree', 'add', '--detach', worktree, 'HEAD'], root)
     if (added.status !== 0) throw new Error(`${id}: git worktree add failed: ${added.out}`)
     const runner = selectRunner(worktree, regression.file, regression.title)
-    linkWorktreeSupport(root, worktree, runner.needsVendorSymlink)
+    linkWorktreeSupport(root, worktree, runner.needsVendorSymlink, runner.needsClientBundle === true)
     const checked = run('git', ['apply', '--check', patchFile], worktree)
     if (checked.status !== 0) {
       throw new Error(`${id}: the reverse patch does not apply to HEAD: ${checked.out}`)

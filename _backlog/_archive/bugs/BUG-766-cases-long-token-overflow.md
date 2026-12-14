@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P1
 fix: case-list-token-containment
 family: artifact-fact-propagation
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer5
+review_note: backlog:prove-red BUG-766-cases-long-token-overflow RED (the reverse patch removes the three layout rules and the probe reports zeroMasterOverflow false) then GREEN. reviewer5's nine findings closed; prove-red now links the built client into its worktree and runs the probe through tsx, so probes/e2e/dom-replay.ts :: casesLongToken is a legal coordinate.
 ---
 
 # BUG-766: An unbroken token in a case title inflates the Cases grid and pushes every 打开 button off-screen
@@ -47,8 +51,8 @@ gate-space：`dom-replay.ts` 的 geometry 语料没有「无空格 token」的�
 
 ## 修好判据
 
-- 永久回归: `tests/checks/e2e/dom-replay-geometry.test.ts` :: `a list card that an unbreakable token widened is reported, a contained one is not`
-  （判据函数覆盖 `evaluateCardOverflow`；**真机证明在 `probes/e2e/dom-replay.ts` 的 `casesLongTokenReplay`**：1280×900 渲染真实 Cases 列表，`checks.zeroMasterOverflow` / `checks.actionsInsideViewport` 进入探针判定）
+- 永久回归: `probes/e2e/dom-replay.ts` :: `casesLongToken`
+  （1280×900 渲染真实 Cases 列表：`checks.zeroMasterOverflow` / `actionsInsideViewport` / `rendersTheToken` 进入探针判定；prove-red 现在会把已构建的 `packages/bizsim-pack/lib` 链进一次性 worktree）
 - 边界: 390/1280 既有所有 surface 断言保持绿；正常标题布局不变。
 
 ## 红绿证据
@@ -56,7 +60,7 @@ gate-space：`dom-replay.ts` 的 geometry 语料没有「无空格 token」的�
 - 先红: 撤掉三条 CSS 规则并重建 client 后跑 `pnpm test:page` → **exit 1**，`report.casesLongToken.checks.zeroMasterOverflow = false`、`actionsInsideViewport = false`（1280×900，400 字符无空格标题）
 - 后绿: 恢复三条规则（`.bsim-list` 轨道 `minmax(0,1fr)`、`.bsim-case{min-width:0}`、标题 `overflow-wrap:anywhere`）→ **exit 0**，两项 checks 均为 true
 - 为什么换面: 早先两次尝试都无法观测——矩阵卡片的标题被 `-webkit-line-clamp` + `overflow:hidden` 裁掉，且矩阵包装层已带 `min-width:0`；`pnpm test:page` 因此撤不撤 CSS 都退出 0。真机 Cases 页在 1280 下才由**行**（grid track）撑开
-- 变异: 上面两行即反向实验（撤规则→红、恢复→绿）。`pnpm backlog:prove-red BUG-766-cases-long-token-overflow` 目前无法覆盖本卡：它接受 `tests|checks/**` 或 probe 视图，而 probe 读取被 gitignore 的 `packages/bizsim-pack/lib/client.js`，在 prove-red 的一次性 worktree 里不存在（reviewer5 指出代码支持 probe 视图，因此这是 build 缺口，不是路径限制）
+- 变异: `pnpm backlog:prove-red BUG-766-cases-long-token-overflow`（反向补丁见下：删掉三条布局规则；probe 面因 `lib` 被链接进 worktree 而可运行）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/surface.css a/packages/bizsim-pack/src/client/contract/surface.css
@@ -78,66 +82,6 @@ index e4fc1b40..62a4b886 100644
 -.bsim-case-question-title { overflow-wrap: anywhere; word-break: break-word; margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 +.bsim-case-question-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
  .bsim-case-ws-pill { display: inline-flex; align-items: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 999px; corner-shape: round; padding: 1px 8px; font-size: 11px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); border: 0.5px solid var(--dsw-alias-border-l2); }
-diff --git b/probes/e2e/dom-replay-geometry.ts a/probes/e2e/dom-replay-geometry.ts
-index 05142b13..775c7048 100644
---- b/probes/e2e/dom-replay-geometry.ts
-+++ a/probes/e2e/dom-replay-geometry.ts
-@@ -450,26 +450 @@ export function evaluateInteractiveNesting(violations: readonly InteractiveNesti
- }
--
--/**
-- * A card whose content is wider than its own box.
-- *
-- * A grid item keeps `min-width:auto`, so one unbreakable token widens the track
-- * and pushes the row actions out of the card; `clientWidth`/`scrollWidth` is the
-- * observable that catches it without reading the CSS (BUG-766).
-- *
-- * @param cards - the measured cards (`id`, `clientWidth`, `scrollWidth`)
-- * @returns `ok` plus the ids that overflow, with the extra width each carries
-- */
--export function evaluateCardOverflow(cards?: ReadonlyArray<{ id?: unknown; clientWidth?: unknown; scrollWidth?: unknown }> | null): {
--  ok: boolean
--  overflowing: string[]
--} {
--  const overflowing: string[] = []
--  for (const card of cards ?? []) {
--    const id = typeof card.id === 'string' ? card.id : ''
--    const client = typeof card.clientWidth === 'number' ? card.clientWidth : 0
--    const scroll = typeof card.scrollWidth === 'number' ? card.scrollWidth : 0
--    if (id === '' || client === 0) continue
--    if (scroll > client + 2) overflowing.push(id)
--  }
--  return { ok: overflowing.length === 0, overflowing }
--}
-diff --git b/probes/e2e/dom-replay.ts a/probes/e2e/dom-replay.ts
-index 35d9494f..95f6e22a 100644
---- b/probes/e2e/dom-replay.ts
-+++ a/probes/e2e/dom-replay.ts
-@@ -34,3 +34,2 @@ import {
-   SurfaceMatrixGeom,
--  evaluateCardOverflow,
-   evaluateComposerGeometry,
-@@ -1583,15 +1582,2 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
-                 updatedAt: '2026-11-29T00:00:00.000Z',
--              }, {
--                // One unbreakable token: a grid item keeps min-width auto, so if
--                // the row cannot shrink the whole list widens and the row actions
--                // are pushed out of the card (BUG-766).
--                isRun: true,
--                path: '/fixture/ws/runs/case-long-token',
--                slug: 'case-long-token',
--                phase: 'reviewed',
--                runType: 'quick_review',
--                question: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
--                ready: 'ready',
--                session: 'unlinked',
--                updatedAt: '2026-11-28T00:00:00.000Z',
-               }],
-@@ -1742,3 +1728,3 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
-       zeroDocOverflow: Boolean(g && !g.docOverflow),
--      zeroCardOverflow: Boolean(g) && evaluateCardOverflow((g?.cardOverflows ?? []) as never).ok,
-+      zeroCardOverflow: Boolean(g && (g.cardOverflows ?? []).length === 0),
-       pairwiseZeroOverlap: Boolean(g && (g.overlapButtons ?? []).length === 0),
 ```
 
 ## 修复关联
