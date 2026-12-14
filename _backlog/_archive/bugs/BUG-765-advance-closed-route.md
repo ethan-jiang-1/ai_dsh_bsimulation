@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P1
 fix: lifecycle-transaction-integrity
 family: lifecycle-transaction
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer4
+review_note: backlog:prove-red BUG-765-advance-closed-route RED then GREEN (own case, own reverse patch); reviewer4's finding for this card addressed
 ---
 
 # BUG-765: Re-advancing a closed decision_review via the candidates route is refused, unlike the documented idempotent repair

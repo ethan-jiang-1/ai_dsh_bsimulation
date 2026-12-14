@@ -45,11 +45,11 @@ Six defects share one contract: **a lifecycle mutation validates its preconditio
 
 ## Decomposition
 
-- source_issue: `BUG-768-decide-partial-write`
+- source_issue: `BUG-774-publish-refusal-no-audit`
 - change_count: 1
 - this_change: none
-- carried_issues: `BUG-765-advance-closed-route`, `BUG-773-session-bypasses-pack-gate`, `BUG-774-publish-refusal-no-audit`, `BUG-779-research-plan-terminal-write`, `BUG-780-advance-audit-atomicity`
-- why_this_many: one contract — a lifecycle mutation validates its preconditions against the target, commits state/ledger/audit as one transaction, and leaves exactly one audit row.
+- carried_issues: `BUG-765-advance-closed-route`, `BUG-768-decide-partial-write`, `BUG-773-session-bypasses-pack-gate`, `BUG-779-research-plan-terminal-write`, `BUG-780-advance-audit-atomicity`
+- why_this_many: (BUG-768 is carried but not claimed — see its deferral note) one contract — a lifecycle mutation validates its preconditions against the target, commits state/ledger/audit as one transaction, and leaves exactly one audit row.
 - not_split_because: advance and decide are the two directions of the same commit, and the guards (pack/schema/terminal) plus the audit row are the same skeleton the three remaining cards share.
 - landing_order: 4/4
 

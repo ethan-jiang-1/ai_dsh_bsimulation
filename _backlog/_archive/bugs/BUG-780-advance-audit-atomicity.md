@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P2
 fix: lifecycle-transaction-integrity
 family: lifecycle-transaction
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer4
+review_note: backlog:prove-red BUG-780-advance-audit-atomicity RED then GREEN (own case, own reverse patch); reviewer4's finding for this card addressed
 ---
 
 # BUG-780: advance commits the phase, then fails its audit append and exits 2

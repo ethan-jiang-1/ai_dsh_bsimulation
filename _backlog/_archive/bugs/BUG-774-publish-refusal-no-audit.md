@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P2
 fix: lifecycle-transaction-integrity
 family: lifecycle-transaction
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer4
+review_note: backlog:prove-red RED then GREEN on 764? no: on 774, 773, 779, 765 and 780 — each ran RED then GREEN in round 43. reviewer4's blocking findings addressed: 774 both refusal sites, 773 guard moved into attachSession, 779 terminal guard, 765 same-phase repair, 780 one commit via mutateStateWithAudit. BUG-768 is carried but NOT claimed: its two candidate shapes are excluded by measurement.
 ---
 
 # BUG-774: Publish refusals for blocked and superseded runs leave no publish FAIL audit row
