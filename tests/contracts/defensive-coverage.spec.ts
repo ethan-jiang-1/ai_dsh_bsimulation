@@ -489,7 +489,7 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
     try {
       assert.throws(
         () => rotateRunIterationDirs(writeDir, 2, ['basis', 'missing-optional'], badTpl),
-        /rerun rotation failed/,
+        /cannot rotate history\/iter-2: permission denied/,
       )
     } finally {
       fs.chmodSync(unreadableTplFile, 0o600)

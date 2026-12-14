@@ -448,3 +448,21 @@ test('a pack-mismatch publish refusal appends exactly one FAIL row too', async (
   assert.equal(rows.length, before + 1, 'exactly one audit row')
   assert.match(rows[rows.length - 1] ?? '', /\| publish \| FAIL \|/)
 })
+
+// BUG-781 regression
+test('a publish whose audit append fails leaves the status and the log unchanged', () => {
+  // `accept()` committed the status and then appended its PASS row (and the
+  // frozen summary), so a failed audit append left a published case with no
+  // PASS row and a retry that was refused as already published (BUG-781).
+  const runDir = freshClosedRun()
+  const home = writeSession(runDir, [presentEvent(path.join(runDir, 'deliverables/FINAL.md'))])
+  const statusBefore = readState(runDir).status
+  const log = path.join(runDir, 'logs/checks.md')
+  fs.rmSync(log, { force: true })
+  fs.mkdirSync(log)
+
+  assert.throws(() => withHome(home, () => publishRun(runDir)))
+  assert.equal(readState(runDir).status, statusBefore, 'the status did not commit')
+  assert.ok(fs.lstatSync(log).isDirectory(), 'the refusal leaves the swapped entry alone')
+  assert.equal(fs.existsSync(path.join(runDir, 'logs/session-summary.json')), false, 'no frozen summary was written either')
+})

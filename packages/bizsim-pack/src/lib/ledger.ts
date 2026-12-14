@@ -18,8 +18,8 @@ import { planDigest } from './digest.ts'
 import { headerValue } from './md.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
 import { portableCaseText } from './paths.ts'
-import { PHASES, mutateStateWithAudit, nowIso, readState, withLock, type RunState } from './state.ts'
-import { appendContained, writeAtomic } from './write.ts'
+import { PHASES, mutateStateWithAudit, nowIso, readState, withLock, type AuditAppend, type RunState } from './state.ts'
+import { appendContained, writeTransaction, type TransactionEntry } from './write.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
 import { asText } from './value.ts'
 
@@ -56,6 +56,12 @@ export interface AppendDecisionInput {
   readonly owner?: string | undefined
   readonly digest?: string | null | undefined
   readonly authorizeCandidates?: boolean | undefined
+  /**
+   * Whole documents that must land in the same commit as the row, rendered from
+   * the id this row is issued: a decision and the artifact that mirrors it are
+   * one fact (BUG-784).
+   */
+  readonly documents?: ((id: string) => readonly TransactionEntry[]) | undefined
 }
 
 export interface AppendFeedbackInput {
@@ -70,16 +76,32 @@ function cell(value: unknown): string {
   return asText(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ')
 }
 
+const FEEDBACK_FILE = 'human/FEEDBACK.md'
+const FEEDBACK_HEADER = '# Feedback (append-only)\n\n| timestamp | phase | source | session_id | feedback | disposition | route | evidence |\n|---|---|---|---|---|---|---|---|\n'
+
 /** Append one gate pass/fail row to `logs/checks.md`. */
 export function appendCheckLog(runDir: string, gate: string, ok: boolean, detail = ''): void {
-  const row = `| ${nowIso()} | ${gate} | ${ok ? 'PASS' : 'FAIL'} | ${cell(portableCaseText(runDir, detail))} |\n`
-  appendContained(runDir, 'logs/checks.md', row)
+  appendContained(runDir, 'logs/checks.md', checkRow(runDir, gate, ok, detail))
+}
+
+/** The audit append one commit carries, for a command that also writes state. */
+export function checkAppend(runDir: string, gate: string, ok: boolean, detail = ''): AuditAppend {
+  return { file: 'logs/checks.md', text: checkRow(runDir, gate, ok, detail) }
+}
+
+/** The audit row one commit appends to `logs/checks.md`. */
+function checkRow(runDir: string, gate: string, ok: boolean, detail = ''): string {
+  return `| ${nowIso()} | ${gate} | ${ok ? 'PASS' : 'FAIL'} | ${cell(portableCaseText(runDir, detail))} |\n`
+}
+
+/** The journal entry one commit appends, for a command that also writes state. */
+export function journalAppend(actor: string, text: string): AuditAppend {
+  return { file: 'journal.md', text: `\n## ${nowIso()} · ${actor}\n\n${text}\n` }
 }
 
 /** Append one dated actor entry to `journal.md`. */
 export function appendJournal(runDir: string, actor: string, text: string): void {
-  const entry = `\n## ${nowIso()} · ${actor}\n\n${text}\n`
-  appendContained(runDir, 'journal.md', entry)
+  writeTransaction(runDir, [{ ...journalAppend(actor, text), append: true }])
 }
 
 /** Next free DEC-NNN, derived from the ledger through the artifact grammar. */
@@ -359,18 +381,6 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
       }
     }
     const id = nextDecisionId(runDir)
-    // A recorded disposition answers the block request that opened it, and the
-    // answer is written first: if this file cannot be written the decision is not
-    // committed either, so a committed disposition always has its answer.
-    if (type === 'block_disposition') {
-      appendFeedback(runDir, {
-        source: 'system',
-        text: `block_disposition ${option}`,
-        disposition: 'accepted',
-        route: 'human_decision',
-        evidence: id,
-      })
-    }
     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`
     // Row, state, and compass are one commit. The derivation reads the ledger (the
     // H0 confirmation and the review route), so the row being committed is passed
@@ -399,7 +409,22 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
       } else {
         next.status = 'human_review_needed'
       }
-    }, { append: { file: 'decisions/DECISIONS.md', text: row }, pending })
+    }, {
+      // A recorded disposition answers the block request that opened it: the
+      // answer row and the decision row are one fact, so both land or neither
+      // does (BUG-783).
+      appends: type === 'block_disposition'
+        ? [feedbackAppend(runDir, {
+          source: 'system',
+          text: `block_disposition ${option}`,
+          disposition: 'accepted',
+          route: 'human_decision',
+          evidence: id,
+        }), { file: 'decisions/DECISIONS.md', text: row }]
+        : [{ file: 'decisions/DECISIONS.md', text: row }],
+      ...(input.documents ? { entries: input.documents(id) } : {}),
+      pending,
+    })
     return id
   })
 }
@@ -419,8 +444,8 @@ function latestPevDigest(runDir: string, candidate: string): string | null {
   return headerValue(files.read(validate), 'plan_digest')
 }
 
-/** Append one curated feedback row. The DSH session log remains the raw trace. */
-export function appendFeedback(runDir: string, input: AppendFeedbackInput): string {
+/** The feedback row one commit appends; validates the finite options. */
+function feedbackRow(state: RunState, input: AppendFeedbackInput): string {
   const { source = 'human', text, disposition = 'pending', route = 'polish', evidence = '' } = input
   if (typeof text !== 'string' || text.trim() === '') throw new Error('feedback text is required')
   if (!(FEEDBACK_SOURCES as readonly string[]).includes(source)) {
@@ -432,21 +457,21 @@ export function appendFeedback(runDir: string, input: AppendFeedbackInput): stri
   if (!(FEEDBACK_ROUTES as readonly string[]).includes(route)) {
     throw new Error(`unknown feedback route: ${route} (expected ${FEEDBACK_ROUTES.join('|')})`)
   }
+  const sessionToken = state.session_id ?? 'none'
+  return `| ${nowIso()} | ${state.phase} | ${source} | ${sessionToken} | ${cell(text)} | ${cell(disposition)} | ${cell(route)} | ${cell(evidence)} |\n`
+}
+
+/** The feedback append one commit carries, with the skeleton an absent file needs. */
+export function feedbackAppend(runDir: string, input: AppendFeedbackInput): AuditAppend {
+  return { file: FEEDBACK_FILE, text: feedbackRow(readState(runDir), input), header: FEEDBACK_HEADER }
+}
+
+/** Append one curated feedback row. The DSH session log remains the raw trace. */
+export function appendFeedback(runDir: string, input: AppendFeedbackInput): string {
   return withLock(runDir, () => {
-    const state = readState(runDir)
-    const file = path.join(runDir, 'human/FEEDBACK.md')
-    const files = caseFiles(runDir)
-    if (!files.exists(file)) {
-      writeAtomic(
-        runDir,
-        'human/FEEDBACK.md',
-        '# Feedback (append-only)\n\n| timestamp | phase | source | session_id | feedback | disposition | route | evidence |\n|---|---|---|---|---|---|---|---|\n',
-      )
-    }
-    const sessionToken = state.session_id ?? 'none'
-    const row = `| ${nowIso()} | ${state.phase} | ${source} | ${sessionToken} | ${cell(text)} | ${cell(disposition)} | ${cell(route)} | ${cell(evidence)} |\n`
-    appendContained(runDir, 'human/FEEDBACK.md', row)
-    return row
+    const append = feedbackAppend(runDir, input)
+    writeTransaction(runDir, [{ ...append, append: true }])
+    return append.text
   })
 }
 

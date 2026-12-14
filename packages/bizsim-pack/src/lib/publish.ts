@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { appendCheckLog } from './ledger.ts'
+import { appendCheckLog, checkAppend } from './ledger.ts'
 import { finalFile, readJsonObject } from './read.ts'
 import { RULE } from './document.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
@@ -7,8 +7,8 @@ import { canonicalPath, insidePath } from './paths.ts'
 import { findPresentReceipt, findReceiptContainmentError, receiptPath, type PresentReceiptRow } from './present-receipt.ts'
 import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
 import { stateSchemaVersion } from './compat.ts'
-import { mutateState, readState, type RunState } from './state.ts'
-import { freezeTraceSummary } from './trace.ts'
+import { mutateStateWithAudit, readState, type RunState } from './state.ts'
+import { traceSummaryDocument } from './trace.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
 
 function fail(runDir: string, message: string): never {
@@ -26,17 +26,24 @@ function eventFiles(event: SessionEventRecord | null | undefined): unknown[] {
 }
 
 function accept(runDir: string, source: string, expected: RunState | null = null): RunState {
-  const next = mutateState(runDir, (draft) => {
+  // The status, the PASS row it owes, and the frozen trace summary are one
+  // commit: a published case with no PASS row has no path back to one (BUG-781),
+  // and the summary is part of what a closed run keeps (BUG-791).
+  const summary = traceSummaryDocument(runDir)
+  return mutateStateWithAudit(runDir, (draft) => {
     draft.status = 'accepted_working_view'
-  }, expected ? {
-    // The evidence scan ran against `expected`; a run that moved since must not
-    // be accepted on that stale read.
-    expect: fresh => fresh.phase === expected.phase && fresh.status === expected.status && fresh.revision === expected.revision,
-    staleMessage: 'run moved while publish was verifying the presentation; reread and retry',
-  } : {})
-  appendCheckLog(runDir, 'publish', true, `FINAL presented: deliverables/FINAL.md (${source})`)
-  freezeTraceSummary(runDir)
-  return next
+  }, {
+    ...(expected ? {
+      // The evidence scan ran against `expected`; a run that moved since must not
+      // be accepted on that stale read.
+      expect: (fresh: RunState) => fresh.phase === expected.phase
+        && fresh.status === expected.status
+        && fresh.revision === expected.revision,
+      staleMessage: 'run moved while publish was verifying the presentation; reread and retry',
+    } : {}),
+    appends: [checkAppend(runDir, 'publish', true, `FINAL presented: deliverables/FINAL.md (${source})`)],
+    ...(summary ? { entries: [summary] } : {}),
+  })
 }
 
 /** A move this case records: adopt writes logs/migration.json. */

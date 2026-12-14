@@ -306,3 +306,41 @@ test('updateSourceReadiness resolves source_id and readiness by column header or
   assert.equal(row3?.[1], 'reference_only')
   assert.equal(row3?.[5], 'lead')
 })
+
+// BUG-785 regression
+test('a research record whose BASIS append fails leaves no result and no source', () => {
+  // `record` wrote results.json, RESULTS.md, and sources.json before the BASIS
+  // row, so a failed BASIS write left three views of a capture the human table
+  // never saw, and the retry allocated SRC-3 (BUG-785).
+  const runDir = plannedAtBasis()
+  const basis = path.join(runDir, 'basis/BASIS.md')
+  const sourcesBefore = fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8')
+  fs.rmSync(basis, { force: true })
+  fs.mkdirSync(basis)
+
+  const recorded = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-12-14T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'fresh', '--quality', 'primary'])
+  assert.equal(recorded.status, 2, recorded.stderr)
+  assert.equal(fs.existsSync(path.join(runDir, 'research/results.json')), false, 'no results machine view survives')
+  assert.equal(fs.existsSync(path.join(runDir, 'research/RESULTS.md')), false, 'no results human view survives')
+  assert.equal(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'), sourcesBefore, 'no source row survives')
+})
+
+// BUG-792 regression
+test('a research accept whose BASIS write fails leaves no readiness change', () => {
+  // `accept` marked sources.json evidence_ready and then failed the BASIS row and
+  // the journal, leaving two views of one readiness that disagree (BUG-792).
+  const runDir = plannedAtBasis()
+  const record = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-12-14T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'fresh', '--quality', 'primary'])
+  assert.equal(record.status, 0, record.stderr)
+  advanceViaCli(runDir, ['simulated', 'reviewed'])
+  const basis = path.join(runDir, 'basis/BASIS.md')
+  const sourcesBefore = fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8')
+  const journalBefore = fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8')
+  fs.rmSync(basis, { force: true })
+  fs.mkdirSync(basis)
+
+  const accepted = bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-001'])
+  assert.equal(accepted.status, 2, accepted.stderr)
+  assert.equal(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'), sourcesBefore, 'no readiness change survives')
+  assert.equal(fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8'), journalBefore, 'no accept journal entry survives')
+})

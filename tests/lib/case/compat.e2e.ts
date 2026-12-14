@@ -238,3 +238,21 @@ test('advance fails record gate instead of downgrading to legacy when state omit
   const legacyAdvance = bsim(['advance', legacyDir, '--to', 'framed'])
   assert.equal(legacyAdvance.status, 0, legacyAdvance.stderr)
 })
+
+// BUG-789 regression
+test('an accept-pack whose audit append fails leaves no pack_accept', () => {
+  // `accept-pack` committed the acceptance and then appended its audit row; the
+  // retry was refused as already accepted, so the row was lost forever (BUG-789).
+  const runDir = driftedRun()
+  const log = path.join(runDir, 'logs/checks.md')
+  fs.rmSync(log, { force: true })
+  fs.mkdirSync(log)
+  const before = readState(runDir)
+
+  const accepted = bsim(['accept-pack', runDir])
+  assert.equal(accepted.status, 2)
+  const after = readState(runDir)
+  assert.equal(after.pack_accept ?? null, null, 'the acceptance did not commit')
+  assert.equal(after.revision, before.revision, 'state is untouched')
+  assert.ok(fs.lstatSync(log).isDirectory(), 'the refusal leaves the swapped entry alone')
+})

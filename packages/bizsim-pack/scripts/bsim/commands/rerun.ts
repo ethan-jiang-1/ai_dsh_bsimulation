@@ -1,10 +1,10 @@
 import { requireDir, requireText, statusOf, validateFlags, type CliCommand } from '../args.ts'
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
-import { appendCheckLog, appendJournal, archivedDecisionLines } from '../../../src/lib/ledger.ts'
+import { archivedDecisionLines, checkAppend, journalAppend } from '../../../src/lib/ledger.ts'
 import { templateDir } from '../../../src/lib/paths.ts'
 import { stateSchemaVersion } from '../../../src/lib/compat.ts'
-import { mutateState, readState, withLock } from '../../../src/lib/state.ts'
-import { appendContained, rotateRunIterationDirs } from '../../../src/lib/write.ts'
+import { mutateStateWithAudit, readState, withLock } from '../../../src/lib/state.ts'
+import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
 
 const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions']
 
@@ -39,12 +39,14 @@ export const rerun = {
         // fresh, but the confirmed frame row and any confirmed research approval
         // stay true across iterations, so `--gate frame`, `--gate all`, and the
         // web-egress ledger check keep meaning what they say (BUG-737/749).
-        for (const type of ['frame_run', 'research_approve'] as const) {
-          for (const line of archivedDecisionLines(runDir, old, type)) {
-            appendContained(runDir, 'decisions/DECISIONS.md', `${line}\n`)
-          }
-        }
-        next = mutateState(runDir, (draft) => {
+        // They are prepared before the commit so the state, the carried rows, the
+        // journal entry, and the PASS row land together (BUG-782).
+        const carried = (['frame_run', 'research_approve'] as const)
+          .flatMap(type => archivedDecisionLines(runDir, old, type))
+          .map(line => `${line}\n`)
+          .join('')
+        const carriedFrameConfirm = archivedDecisionLines(runDir, old, 'frame_run').length > 0
+        next = mutateStateWithAudit(runDir, (draft) => {
           draft.iteration = old + 1
           draft.phase = 'basis'
           draft.status = 'draft_by_agent'
@@ -53,6 +55,16 @@ export const rerun = {
           draft.active_decision = null
           // A new iteration starts a new comparison; the old round never carries over.
           draft.comparison_round = 0
+        }, {
+          // The carried H0 confirmation is what makes RUN.md's question readable;
+          // the compass is rendered before the commit, so the pending fact must
+          // be named or CURRENT.md says "(H0 pending)" for a case that has one.
+          ...(carriedFrameConfirm ? { pending: { type: 'frame_run', option: 'confirm' } } : {}),
+          appends: [
+            ...(carried ? [{ file: 'decisions/DECISIONS.md', text: carried }] : []),
+            journalAppend('lead', `Rerun from iteration ${old}: ${reason}`),
+            checkAppend(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`),
+          ],
         })
       } catch (error) {
         // state.json (and the compass derived from it) never committed: put the
@@ -60,8 +72,6 @@ export const rerun = {
         rotation.undo()
         throw error
       }
-      appendJournal(runDir, 'lead', `Rerun from iteration ${old}: ${reason}`)
-      appendCheckLog(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`)
       process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
       return 0
     })

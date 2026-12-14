@@ -9,7 +9,7 @@ import { digest } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.ts
 import { check } from '../../packages/bizsim-pack/scripts/bsim/commands/check.ts'
 import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.ts'
 import { advance, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
-import { decide, session } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
+import { block, decide, session } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { mutateState, mutateStateWithAudit, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
@@ -32,6 +32,7 @@ import {
   writePanel,
   writePevLane,
   writeScenarios,
+  reviewedViaCli,
   withHome,
 } from '../helpers/run.ts'
 
@@ -836,4 +837,218 @@ test('a research plan whose derived Markdown write fails leaves no plan.json', (
   assert.throws(() => research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } }))
   assert.equal(fs.existsSync(path.join(researchDir, 'plan.json')), false, 'no machine view survives the failed derived write')
   assert.ok(fs.lstatSync(markdown).isDirectory(), 'the refusal leaves the swapped entry alone')
+})
+
+// BUG-784 regression
+test('a research approve whose plan write fails leaves no decision row', () => {
+  // `research approve` committed the research_approve decision and then the plan
+  // mirror, so a failed plan write recorded an approval the plan never got, and
+  // the retry appended a second DEC row (BUG-784).
+  const runDir = freshRun()
+  const planFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-plan-')), 'plan.json')
+  fs.writeFileSync(planFile, `${JSON.stringify({
+    schema: 1,
+    plan_id: 'RP-1',
+    gap_basis_refs: ['B-001'],
+    purpose: 'one decision, one plan',
+    urls: [{ url: 'https://example.test/a', purpose: 'fixture' }],
+    limits: {},
+    output_handling: 'cite only',
+    status: 'draft',
+  })}\n`, 'utf8')
+  research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } })
+  const ledger = path.join(runDir, 'decisions/DECISIONS.md')
+  const ledgerBefore = fs.readFileSync(ledger, 'utf8')
+  const stateBefore = readState(runDir)
+  const markdown = path.join(runDir, 'research/RESEARCH_PLAN.md')
+  fs.rmSync(markdown)
+  fs.mkdirSync(markdown)
+
+  assert.throws(() => research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1' } }))
+  assert.equal(fs.readFileSync(ledger, 'utf8'), ledgerBefore, 'no decision row survives the failed plan write')
+  assert.equal(readState(runDir).revision, stateBefore.revision, 'state is untouched')
+  const plan = JSON.parse(fs.readFileSync(path.join(runDir, 'research/plan.json'), 'utf8')) as { status?: string; approved_by?: string | null }
+  assert.equal(plan.status, 'draft', 'the plan stays a draft')
+  assert.ok(!plan.approved_by, 'the plan records no approver')
+})
+
+// BUG-782 regression
+test('a rerun whose audit append fails leaves no rotation and no state change', () => {
+  // `rerun` rotated the iteration and committed the state, then failed its
+  // journal/check rows; the retry was refused by the phase guard (BUG-782).
+  const runDir = reviewedDecisionCase()
+  const before = readState(runDir)
+  const log = path.join(runDir, 'logs/checks.md')
+  fs.rmSync(log, { force: true })
+  fs.mkdirSync(log)
+
+  assert.throws(() => rerun.run({ positional: ['rerun', runDir], flags: { reason: 'probe' } }))
+  assert.deepEqual(readState(runDir), before, 'no iteration, phase, or revision change')
+  assert.equal(fs.existsSync(path.join(runDir, 'history/iter-0')), false, 'no rotation survives')
+})
+
+// BUG-783 regression
+test('a block_disposition whose state commit fails leaves no feedback answer', () => {
+  // `decide --type block_disposition` wrote the answer row before the decision
+  // transaction, so a failed decision left a recorded answer and cleared the
+  // pending block (BUG-783).
+  const runDir = reviewedDecisionCase()
+  block.run({ positional: ['block', runDir], flags: { reason: 'probe' } })
+  const feedback = path.join(runDir, 'human/FEEDBACK.md')
+  const before = fs.readFileSync(feedback, 'utf8')
+  const current = path.join(runDir, 'CURRENT.md')
+  fs.rmSync(current)
+  fs.mkdirSync(current)
+
+  assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'block_disposition', option: 'block' } }))
+  assert.equal(fs.readFileSync(feedback, 'utf8'), before, 'no answer row for a decision that did not commit')
+  assert.notEqual(readState(runDir).status, 'blocked')
+  assert.equal(fs.existsSync(path.join(runDir, 'decisions/DECISIONS.md')), true)
+})
+
+// BUG-790 regression
+test('a block whose journal append fails leaves no request behind', () => {
+  // `bsim block` wrote the request row and then the journal; a failed journal
+  // left the request and the retry wrote a second one (BUG-790).
+  const runDir = freshRun()
+  const journal = path.join(runDir, 'journal.md')
+  fs.rmSync(journal, { force: true })
+  fs.mkdirSync(journal)
+
+  assert.throws(() => block.run({ positional: ['block', runDir], flags: { reason: 'probe' } }))
+  const feedback = path.join(runDir, 'human/FEEDBACK.md')
+  const text = fs.existsSync(feedback) ? fs.readFileSync(feedback, 'utf8') : ''
+  assert.doesNotMatch(text, /BLOCK REQUEST: probe/, 'no request row without its journal entry')
+  assert.ok(fs.lstatSync(journal).isDirectory(), 'the refusal leaves the swapped entry alone')
+})
+
+// BUG-791 regression
+test('a close whose trace freeze fails leaves the run at validated', () => {
+  // `advance --to closed` committed the close and then failed the frozen summary,
+  // breaking "a closed run keeps a frozen trace summary" with no command that
+  // rebuilds it (BUG-791).
+  const runDir = reviewedViaCli('quick_review')
+  const home = path.join(path.dirname(runDir), 'home')
+  const workspace = path.dirname(path.dirname(runDir))
+  const sid = 'session-close-0001'
+  const dir = path.join(home, 'sessions', '--close--', sid)
+  fs.mkdirSync(dir, { recursive: true })
+  const events = [
+    { type: 'session', id: sid, agentPreset: 'lead', cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: 'Lead.' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }] } } },
+    { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'ok' }] } } },
+    { type: 'turn/end' },
+  ]
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map(event => JSON.stringify(event)).join('\n')}\n`, 'utf8')
+  withHome(home, () => session.run({ positional: ['session', runDir], flags: { id: sid } }))
+  decide.run({ positional: ['decide', runDir], flags: { type: 'review_route', option: 'finalize', owner: 'operator' } })
+  decide.run({ positional: ['decide', runDir], flags: { type: 'candidate_disposition', option: 'adopt', owner: 'operator' } })
+  writeFinal(runDir)
+  const summary = path.join(runDir, 'logs/session-summary.json')
+  fs.rmSync(summary, { force: true })
+  fs.mkdirSync(summary)
+
+  withHome(home, () => {
+    assert.throws(() => advance.run({ positional: ['advance', runDir], flags: { to: 'closed' } }))
+  })
+  assert.equal(readState(runDir).phase, 'reviewed', 'the close did not commit')
+  assert.equal(readState(runDir).status, 'human_review_needed')
+})
+
+// BUG-781..792 class asset: a command's second write is not a second commit
+test('one command, one commit: a failed second write leaves the case byte-identical', () => {
+  // The per-card regressions pin each command's own artifacts. This table pins
+  // the class: whatever the command would have written second, the case on disk
+  // is byte-identical to the world before it.
+  const planFile = (): string => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-plan-')), 'plan.json')
+    fs.writeFileSync(file, `${JSON.stringify({
+      schema: 1,
+      plan_id: 'RP-1',
+      gap_basis_refs: ['B-001'],
+      purpose: 'one command, one commit',
+      urls: [{ url: 'https://example.test/a', purpose: 'fixture' }],
+      limits: {},
+      output_handling: 'cite only',
+      status: 'draft',
+    })}\n`, 'utf8')
+    return file
+  }
+  const studyRun = (): string => {
+    const runDir = freshRun({ type: 'decision_review' })
+    writeBasis(runDir)
+    confirmFrame(runDir)
+    advance.run({ positional: ['advance', runDir], flags: { to: 'framed' } })
+    advance.run({ positional: ['advance', runDir], flags: { to: 'basis' } })
+    research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile() } })
+    research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1', owner: 'operator' } })
+    return runDir
+  }
+  const sessionHome = (runDir: string, sid: string): string => {
+    const home = path.join(path.dirname(runDir), 'home')
+    const dir = path.join(home, 'sessions', '--matrix--', sid)
+    fs.mkdirSync(dir, { recursive: true })
+    const events = [
+      { type: 'session', id: sid, agentPreset: 'lead', cwd: path.dirname(path.dirname(runDir)) },
+      { type: 'working-directory/change', data: { cwd: runDir } },
+      { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: 'Lead.' }] } } },
+      { type: 'turn/end' },
+    ]
+    fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map(event => JSON.stringify(event)).join('\n')}\n`, 'utf8')
+    return home
+  }
+
+  interface Cell {
+    name: string
+    build: () => { runDir: string; home?: string }
+    sink: string
+    run: (runDir: string, home?: string) => unknown
+  }
+  const cells: Cell[] = [
+    { name: 'block', build: () => ({ runDir: freshRun() }), sink: 'journal.md', run: runDir => block.run({ positional: ['block', runDir], flags: { reason: 'probe' } }) },
+    {
+      name: 'accept-pack',
+      build: () => {
+        const runDir = freshRun()
+        mutateState(runDir, (state) => {
+          ;(state.agent_pack as { behaviorDigest: string | null }).behaviorDigest = 'b'.repeat(64)
+        })
+        return { runDir }
+      },
+      sink: 'logs/checks.md',
+      run: runDir => bsimAcceptPack(runDir),
+    },
+    { name: 'research plan', build: () => ({ runDir: freshRun() }), sink: 'research/RESEARCH_PLAN.md', run: runDir => research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile() } }) },
+    {
+      name: 'research record',
+      build: () => ({ runDir: studyRun() }),
+      sink: 'basis/BASIS.md',
+      run: runDir => research.run({ positional: ['research', 'record', runDir], flags: {
+        url: 'https://example.test/a', sha256: 'a'.repeat(64), 'retrieved-at': '2026-12-14T00:00:00.000Z',
+        license: 'CC-BY', freshness: 'fresh', quality: 'primary',
+      } }),
+    },
+    {
+      name: 'session',
+      build: () => {
+        const runDir = freshRun()
+        return { runDir, home: sessionHome(runDir, 'session-matrix-0001') }
+      },
+      sink: 'journal.md',
+      run: (runDir, home) => withHome(home, () => session.run({ positional: ['session', runDir], flags: { id: 'session-matrix-0001' } })),
+    },
+  ]
+
+  for (const cell of cells) {
+    const { runDir, home } = cell.build()
+    const sink = path.join(runDir, cell.sink)
+    fs.rmSync(sink, { recursive: true, force: true })
+    fs.mkdirSync(sink)
+    const before = fileHashes(runDir)
+    assert.throws(() => cell.run(runDir, home), `${cell.name} must refuse a broken write target`)
+    assert.deepEqual(fileHashes(runDir), before, `${cell.name}: every artifact is byte-identical after the failed write`)
+    assert.ok(fs.lstatSync(sink).isDirectory(), `${cell.name}: the refusal leaves the swapped entry alone`)
+  }
 })

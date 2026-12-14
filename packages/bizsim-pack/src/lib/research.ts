@@ -250,9 +250,14 @@ export function readResults(runDir: string): ResearchResults {
   }
 }
 
-/** Persist `research/results.json` and regenerate `research/RESULTS.md`. */
-export function writeResults(runDir: string, data: ResearchResults): void {
-  writeJson(runDir, RESULTS_FILE, data)
+/**
+ * The two views of one results ledger as one commit's entries.
+ *
+ * `results.json` and `RESULTS.md` describe the same captures; a command that
+ * commits one without the other leaves the machine and human views disagreeing
+ * (BUG-785).
+ */
+export function resultsDocuments(data: ResearchResults): TransactionEntry[] {
   const lines = [
     '# Research results',
     '',
@@ -264,7 +269,20 @@ export function writeResults(runDir: string, data: ResearchResults): void {
     ])),
     '',
   ]
-  writeAtomic(runDir, 'research/RESULTS.md', lines.join('\n'))
+  return [
+    { file: RESULTS_FILE, text: jsonText(data) },
+    { file: 'research/RESULTS.md', text: lines.join('\n') },
+  ]
+}
+
+/** Persist `research/results.json` and regenerate `research/RESULTS.md`. */
+export function writeResults(runDir: string, data: ResearchResults): void {
+  writeTransaction(runDir, resultsDocuments(data))
+}
+
+/** The `basis/sources.json` entry one commit writes. */
+export function sourcesDocument(data: SourcesLedger): TransactionEntry {
+  return { file: SOURCES_FILE, text: jsonText(data) }
 }
 
 /** Read `basis/sources.json` for `runDir`. */
@@ -302,8 +320,8 @@ function sourceRow(source: SourceEntry, headers: readonly string[] | null = null
   ])
 }
 
-/** Append one source row to the `## Sources` human table; the JSON is the machine view. */
-export function appendSourceRow(runDir: string, source: SourceEntry): void {
+/** The BASIS text with one source row appended (the JSON is the machine view). */
+export function basisWithSourceRow(runDir: string, source: SourceEntry): string {
   const doc = parseDocument(caseFiles(runDir).read('basis/BASIS.md'))
   const section = findSection(doc, 'Sources')
   if (!section) throw new Error('basis/BASIS.md has no ## Sources table')
@@ -311,11 +329,16 @@ export function appendSourceRow(runDir: string, source: SourceEntry): void {
   if (!table) throw new Error('basis/BASIS.md ## Sources has no table')
   const lines = [...doc.lines]
   lines.splice(table.endLine, 0, sourceRow(source, table.headers))
-  writeAtomic(runDir, 'basis/BASIS.md', lines.join('\n'))
+  return lines.join('\n')
 }
 
-/** Update the human readiness cell for one source (the JSON is updated separately). */
-export function updateSourceReadiness(runDir: string, sourceId: string, readiness: string): void {
+/** Append one source row to the `## Sources` human table. */
+export function appendSourceRow(runDir: string, source: SourceEntry): void {
+  writeAtomic(runDir, 'basis/BASIS.md', basisWithSourceRow(runDir, source))
+}
+
+/** The BASIS text with one source's human readiness cell updated. */
+export function readinessDocument(runDir: string, sourceId: string, readiness: string): string {
   const doc = parseDocument(caseFiles(runDir).read('basis/BASIS.md'))
   const table = tableOf(findSection(doc, 'Sources'))
   if (!table) throw new Error(`source ${sourceId} is missing from ## Sources`)
@@ -337,7 +360,12 @@ export function updateSourceReadiness(runDir: string, sourceId: string, readines
     }
   }
   if (!updated) throw new Error(`source ${sourceId} is missing from ## Sources`)
-  writeAtomic(runDir, 'basis/BASIS.md', lines.join('\n'))
+  return lines.join('\n')
+}
+
+/** Update the human readiness cell for one source (the JSON is updated separately). */
+export function updateSourceReadiness(runDir: string, sourceId: string, readiness: string): void {
+  writeAtomic(runDir, 'basis/BASIS.md', readinessDocument(runDir, sourceId, readiness))
 }
 
 /** Return the next unused `SRC-<n>` identifier across existing `sources`. */

@@ -2,21 +2,23 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { optionalText, requireDir, requireText, validateFlags, type CliCommand } from '../args.ts'
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
-import { appendDecision, appendJournal } from '../../../src/lib/ledger.ts'
+import { appendDecision, journalAppend } from '../../../src/lib/ledger.ts'
 import {
-  appendSourceRow,
   hasDecision,
   nextSourceId,
+  basisWithSourceRow,
   readPlan,
   readResults,
   readSources,
-  updateSourceReadiness,
+  readinessDocument,
   researchApprovalOf,
+  planDocuments,
+  resultsDocuments,
+  sourcesDocument,
   validatePlan,
   writePlan,
-  writeResults,
-  writeSources,
 } from '../../../src/lib/research.ts'
+import { writeTransaction } from '../../../src/lib/write.ts'
 import { nowIso, readState, withLock } from '../../../src/lib/state.ts'
 import { errorCodeOf } from '../../../src/lib/value.ts'
 
@@ -80,17 +82,22 @@ const approve = {
       const currentPlan = readPlan(runDir)
       if (currentPlan.plan_id !== planId) throw new Error(`research plan is ${currentPlan.plan_id}, not ${planId}`)
       if (currentPlan.status !== 'draft') throw new Error(`research plan is already ${currentPlan.status}`)
-      const decisionId = appendDecision(runDir, {
+      // The decision row and the plan it approves are one fact: the mirror is
+      // rendered from the id the same commit issues, so a failed plan write
+      // cannot leave an approval the ledger records but the plan does not
+      // (BUG-784).
+      return appendDecision(runDir, {
         type: 'research_approve',
         option: 'approve',
         owner,
         note: `plan=${currentPlan.plan_id}`,
+        documents: decisionId => planDocuments({
+          ...currentPlan,
+          status: 'approved',
+          approved_by: decisionId,
+          approved_at: nowIso(),
+        }),
       })
-      currentPlan.status = 'approved'
-      currentPlan.approved_by = decisionId
-      currentPlan.approved_at = nowIso()
-      writePlan(runDir, currentPlan)
-      return decisionId
     })
     process.stdout.write(`${id}\n`)
     return 0
@@ -139,7 +146,6 @@ const record = {
       const id = nextSourceId(sources.sources)
       const results = readResults(runDir)
       results.results.push({ source_id: id, url, retrieved_at: retrievedAt, sha256, license, freshness, quality, note })
-      writeResults(runDir, results)
       const source = {
         source_id: id,
         kind: 'url',
@@ -151,8 +157,14 @@ const record = {
         note: `research ${currentPlan.plan_id}; license ${license}; freshness ${freshness}; quality ${quality}`,
       }
       sources.sources.push(source)
-      writeSources(runDir, sources)
-      appendSourceRow(runDir, source)
+      // One capture is four views of the same row: results.json, RESULTS.md,
+      // sources.json, and the ## Sources row land together or not at all, so a
+      // retry cannot allocate SRC-3 for the same URL (BUG-785).
+      writeTransaction(runDir, [
+        ...resultsDocuments(results),
+        sourcesDocument(sources),
+        { file: 'basis/BASIS.md', text: basisWithSourceRow(runDir, source) },
+      ])
       return id
     })
     process.stdout.write(`${sourceId}\n`)
@@ -184,9 +196,13 @@ const accept = {
       if (source.kind !== 'url') throw new Error(`source ${sourceId} is not a captured URL`)
       source.readiness = 'evidence_ready'
       source.reviewed_by = reviewer
-      writeSources(runDir, sources)
-      updateSourceReadiness(runDir, sourceId, 'evidence_ready')
-      appendJournal(runDir, 'lead', `Research source ${sourceId} accepted by ${reviewer}`)
+      // The readiness is one fact with two views and one journal entry; a
+      // disagreement between them is not a state anyone can act on (BUG-792).
+      writeTransaction(runDir, [
+        sourcesDocument(sources),
+        { file: 'basis/BASIS.md', text: readinessDocument(runDir, sourceId, 'evidence_ready') },
+        { ...journalAppend('lead', `Research source ${sourceId} accepted by ${reviewer}`), append: true },
+      ])
     })
     process.stdout.write(`${sourceId} -> evidence_ready (${reviewer})\n`)
     return 0

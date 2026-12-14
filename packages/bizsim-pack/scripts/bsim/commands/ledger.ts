@@ -1,6 +1,7 @@
 import { optionalText, requireDir, requireText, statusOf, validateFlags, type CliCommand } from '../args.ts'
-import { appendDecision, appendFeedback, appendJournal } from '../../../src/lib/ledger.ts'
+import { appendDecision, appendFeedback, feedbackAppend, journalAppend } from '../../../src/lib/ledger.ts'
 import { readState, withLock } from '../../../src/lib/state.ts'
+import { writeTransaction } from '../../../src/lib/write.ts'
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.ts'
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
 import { asText, errorMessageOf } from '../../../src/lib/value.ts'
@@ -72,8 +73,20 @@ export const block = {
       if (state.phase === 'closed') throw new Error('cannot request a block on a closed run')
       if (state.status === 'blocked') throw new Error('run is already blocked')
       if (state.status === 'superseded') throw new Error('run is superseded')
-      appendFeedback(runDir, { source: 'system', text: `BLOCK REQUEST: ${reason}`, disposition: 'pending', route: 'human_decision' })
-      appendJournal(runDir, 'lead', `Block requested: ${reason}`)
+      // One request, two views: a failed journal write used to leave the request
+      // and make the retry write a second one (BUG-790).
+      writeTransaction(runDir, [
+        {
+          ...feedbackAppend(runDir, {
+            source: 'system',
+            text: `BLOCK REQUEST: ${reason}`,
+            disposition: 'pending',
+            route: 'human_decision',
+          }),
+          append: true,
+        },
+        { ...journalAppend('lead', `Block requested: ${reason}`), append: true },
+      ])
     })
     process.stdout.write('block requested; a human must record block_disposition block|resume|supersede\n')
     return 0

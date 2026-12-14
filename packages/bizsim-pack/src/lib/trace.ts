@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { GrammarError, normalizeLines, parseDocument, tableRows as docTableRows } from './document.ts'
-import { appendJournal } from './ledger.ts'
+import { journalAppend } from './ledger.ts'
 import { canonicalPath, insidePath, portableCaseText, type ContainedPath } from './paths.ts'
 import { writeAtomic } from './write.ts'
 import {
@@ -18,7 +18,7 @@ import {
   type SessionSummary,
   type TimelineEntry,
 } from './session-log.ts'
-import { mutateState, readState, withLock, type RunState } from './state.ts'
+import { mutateStateWithAudit, readState, withLock, type RunState } from './state.ts'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './read.ts'
 import { asText, errorCodeOf, errorMessageOf, isRecord } from './value.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
@@ -188,7 +188,9 @@ export function attachSession(runDir: string, sessionId: string): RunState {
   } else {
     assertNoForeignOwner(current, sessionId)
   }
-  const state = mutateState(runDir, (draft) => {
+  // The link and the journal entry that records it are one commit: the retry
+  // early-returns on the same id, so a lost row can never be added later (BUG-788).
+  const state = mutateStateWithAudit(runDir, (draft) => {
     // The fast check above reads outside the lock. Repeat it inside the
     // mutation so two concurrent binds cannot both observe an unbound run and
     // let the later writer replace the earlier owner. A stale owner (no log in
@@ -196,8 +198,7 @@ export function attachSession(runDir: string, sessionId: string): RunState {
     const stale = draft.session_id !== sessionId && isUnverifiableOwner(draft.session_id) && lookup.log !== null
     if (!stale) assertNoForeignOwner(draft, sessionId)
     draft.session_id = sessionId
-  })
-  appendJournal(runDir, 'lead', `session linked: ${sessionId}`)
+  }, { appends: [journalAppend('lead', `session linked: ${sessionId}`)] })
   return state
 }
 
@@ -649,7 +650,15 @@ const SUMMARY_FILE = 'logs/session-summary.json'
  * when there is nothing to freeze (no link, or the log cannot be read). Never
  * throws: closing a run must not fail because a home was already gone.
  */
-export function freezeTraceSummary(runDir: string): string | null {
+/**
+ * The frozen trace summary as a commit entry, or null when the run has no
+ * reachable session to freeze.
+ *
+ * `advance --to closed` and `publish` commit it with the status write: a
+ * requirement that a closed run keeps this record means the record cannot be a
+ * best-effort write after the close (BUG-791).
+ */
+export function traceSummaryDocument(runDir: string): { file: string; text: string } | null {
   try {
     const facts = traceFacts(runDir)
     if (!facts.summary || !facts.lookup?.log) return null
@@ -664,11 +673,17 @@ export function freezeTraceSummary(runDir: string): string | null {
       summary: facts.summary,
       childSessions: facts.childSessions,
     }
-    return writeAtomic(runDir, SUMMARY_FILE, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 })
+    return { file: SUMMARY_FILE, text: `${JSON.stringify(record, null, 2)}\n` }
   } catch (error) {
     if (error instanceof GrammarError) throw error
     return null
   }
+}
+
+export function freezeTraceSummary(runDir: string): string | null {
+  const document = traceSummaryDocument(runDir)
+  if (!document) return null
+  return writeAtomic(runDir, document.file, document.text, { mode: 0o600 })
 }
 
 function isFrozenTraceRecord(record: Record<string, unknown>): record is Record<string, unknown> & FrozenTraceRecord {

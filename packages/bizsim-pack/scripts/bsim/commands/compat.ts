@@ -1,8 +1,8 @@
 import { requireDir, statusOf, validateFlags, type CliCommand } from '../args.ts'
 import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.ts'
-import { appendCheckLog } from '../../../src/lib/ledger.ts'
+import { checkAppend } from '../../../src/lib/ledger.ts'
 import { compareAgentPack, packIdentity } from '../../../src/lib/pack-id.ts'
-import { mutateState, nowIso, readState, withLock } from '../../../src/lib/state.ts'
+import { mutateStateWithAudit, nowIso, readState, withLock } from '../../../src/lib/state.ts'
 
 /**
  * Record an explicit acceptance of the running pack for one case. This is the
@@ -30,7 +30,7 @@ export const acceptPack = {
         throw new Error(`case already accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); nothing to accept`)
       }
       const at = nowIso()
-      const updated = mutateState(runDir, (draft) => {
+      const updated = mutateStateWithAudit(runDir, (draft) => {
         draft.pack_accept = {
           digest: current.digest,
           behavior_digest: current.behaviorDigest,
@@ -41,13 +41,16 @@ export const acceptPack = {
           previous_digest: state.pack_accept?.digest ?? state.agent_pack?.digest ?? null,
           previous_version: state.pack_accept?.version ?? state.agent_pack?.version ?? null,
         }
+      }, {
+        // The acceptance and the row that records it are one fact: a retry is
+        // refused as already accepted, so a lost row can never be added (BUG-789).
+        appends: [checkAppend(
+          runDir,
+          'accept-pack',
+          true,
+          `accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); previous ${state.agent_pack?.version ?? 'unpinned'}`,
+        )],
       })
-      appendCheckLog(
-        runDir,
-        'accept-pack',
-        true,
-        `accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); previous ${state.agent_pack?.version ?? 'unpinned'}`,
-      )
       return updated
     })
     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)

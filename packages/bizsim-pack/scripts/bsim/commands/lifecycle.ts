@@ -5,12 +5,12 @@ import { caseFiles } from '../../../src/lib/read.ts'
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.ts'
 import { basisDigest } from '../../../src/lib/digest.ts'
 import { initRun } from '../../../src/lib/init.ts'
-import { appendCheckLog, pendingBlockRequest } from '../../../src/lib/ledger.ts'
+import { appendCheckLog, checkAppend, pendingBlockRequest } from '../../../src/lib/ledger.ts'
 import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.ts'
-import { freezeTraceSummary } from '../../../src/lib/trace.ts'
+import { traceSummaryDocument } from '../../../src/lib/trace.ts'
 import { describeManualDrift } from '../../../src/lib/manual.ts'
 import { publishRun } from '../../../src/lib/publish.ts'
-import { PHASES, isTransitionAllowed, mutateStateWithAudit, nowIso, readState, withLock, writeCurrent } from '../../../src/lib/state.ts'
+import { PHASES, isTransitionAllowed, mutateStateWithAudit, readState, withLock, writeCurrent } from '../../../src/lib/state.ts'
 import { getSharedSimulationMethod } from '../../../src/shared/methods/registry.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../../src/shared/methods/types.ts'
 import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts'
@@ -262,6 +262,10 @@ export const advance = {
       appendCheckLog(runDir, `advance:${target}`, false, routeProblem)
       throw new Error(routeProblem)
     }
+    // The frozen summary belongs to the close: the requirement says a closed run
+    // keeps it, so it is rendered here and committed with the transition rather
+    // than written after it (BUG-791).
+    const summary = target === 'closed' ? traceSummaryDocument(runDir) : null
     // The transition and its audit row are one commit (BUG-780).
     const next = mutateStateWithAudit(runDir, (draft) => {
       draft.phase = target
@@ -275,15 +279,11 @@ export const advance = {
       staleMessage:
         `run moved while the advance was parked: expected ${state.phase}@${state.revision},`
         + ` found a newer state; rerun bsim advance --to ${target}`,
-      append: {
-        file: 'logs/checks.md',
-        text: `| ${nowIso()} | advance:${target} | PASS | ${gates.length ? `gates ${gates.join('+')} PASS` : 'no gate'} |\n`,
-      },
+      appends: [
+        checkAppend(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate'),
+      ],
+      ...(summary ? { entries: [summary] } : {}),
     })
-    // Freeze the execution projection while the log is still reachable. A closed
-    // run outlives its DSH home; without this the only account of what happened
-    // leaves with the home. Best-effort: it must never fail the transition.
-    if (target === 'closed') freezeTraceSummary(runDir)
     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
     return 0
   },

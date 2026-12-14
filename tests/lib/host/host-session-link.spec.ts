@@ -439,3 +439,21 @@ test('the host session link refuses a pack-mismatched case', async () => {
   fs.writeFileSync(file, JSON.stringify(doc, null, 2))
   assert.throws(() => attachSession(runDir, 'session-x-0773'), /agent pack/i)
 })
+
+// BUG-788 regression
+test('a session link whose journal append fails leaves no session_id', () => {
+  // `attachSession` committed the state and then appended the journal row; the
+  // retry early-returned on the same id, so the row could never be added (BUG-788).
+  const { workspace, run, home } = project()
+  writeSessionLog(home, 'session-link-0005', workspace, run)
+  const journal = path.join(run, 'journal.md')
+  const before = readState(run)
+  fs.rmSync(journal, { force: true })
+  fs.mkdirSync(journal)
+
+  assert.throws(() => withHome(home, () => attachSession(run, 'session-link-0005')))
+  const after = readState(run)
+  assert.equal(after.session_id ?? null, null, 'no session_id survives the failed journal write')
+  assert.equal(after.revision, before.revision, 'state is untouched')
+  assert.ok(fs.lstatSync(journal).isDirectory(), 'the refusal leaves the swapped entry alone')
+})

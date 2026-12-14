@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import { deriveCompass } from './navigation.ts'
 import { packIdentity, type PackIdentity } from './pack-id.ts'
 import { archivedReplacementHint, canonicalPath } from './paths.ts'
-import { writeAtomic, writeTransaction } from './write.ts'
+import { writeAtomic, writeTransaction, type TransactionEntry } from './write.ts'
 import { caseFiles } from './read.ts'
 import { asText, errorCodeOf, fsFailureClauseOf, isRecord } from './value.ts'
 import {
@@ -648,7 +648,7 @@ export function mutateStateWithAudit(
     /** Every append this commit carries, for a command with more than one ledger. */
     readonly appends?: readonly AuditAppend[] | undefined
     /** Whole documents (a mirror, a derived view) that must land with the state. */
-    readonly entries?: readonly { readonly file: string; readonly text: string }[] | undefined
+    readonly entries?: readonly TransactionEntry[] | undefined
     /** The decision this append commits, so the compass renders the post-commit world. */
     readonly pending?: { readonly type?: string | undefined; readonly option?: string | undefined } | undefined
   } = {},
@@ -664,7 +664,7 @@ export function mutateStateWithAudit(
       throw new Error(options.staleMessage ?? 'run moved while the write was parked')
     }
     const compass = deriveCompass(runDir, next, options.pending ?? null)
-    const entries: { file: string; text: string; append?: boolean; header?: string }[] = [
+    const entries: TransactionEntry[] = [
       { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
       { file: 'CURRENT.md', text: compass },
     ]
