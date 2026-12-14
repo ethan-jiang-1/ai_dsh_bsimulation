@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-14
 severity: P1
-fix: none
+fix: command-commit-integrity
 family: command-commit-atomicity
 ---
 
@@ -58,7 +58,7 @@ publish 成功分支从未作为「提交边界」被红过。
 
 - 编组: cluster
 - 共同契约: 一次命令对 state/ledger/audit/derived 文件的写入要么全部提交，要么什么都不留；每个失败命名 artifact 和类别。
-- 同组: BUG-781, BUG-782, BUG-783, BUG-784, BUG-785, BUG-786（primary: BUG-781）
+- 同组: BUG-781, BUG-782, BUG-783, BUG-784, BUG-785, BUG-786, BUG-788, BUG-789, BUG-790, BUG-791, BUG-792（primary: BUG-781）
 - 不并组: BUG-787（错误文本的 identity，不是提交边界）；BUG-768/780（同一契约的 decide/advance 已修，本组补完其余命令）
 
 ## 修好判据

@@ -1,0 +1,11 @@
+schema: bizsim
+created: 2026-12-14
+skip_specs: true
+x-conforms-to:
+  - "run/protocol::state.json has one atomic writer with bounded lock wait"
+  - "run/protocol::Public research runs only from an approved frozen batch with provenance"
+  - "run/protocol::A block is a human-routed control state"
+  - "run/lifecycle::Rerun executes an atomic material iteration with collision rollback"
+  - "run/evidence::Closed runs publish only after present via log or portable receipt"
+  - "run/evidence::A closed run keeps a frozen trace summary"
+x-schema-rev: 4
