@@ -35,6 +35,7 @@ one state commit (`state.mutateState`), one compass renderer
 
 - Render the compass after the commit: excluded — the card's own test fails.
 - Synthetic ledger view for the derivation: excluded — `structure` disagrees on `- Gate:`.
+- Promote to openspec/rejected/: no (local; R-019 already carries the single-writer prohibition)
 
 ## Risks / Trade-offs
 
@@ -49,4 +50,3 @@ none: no artifact format moves.
 
 none
 
-- Promote to openspec/rejected/: no (local; R-019 already carries the single-writer prohibition)
