@@ -1,22 +1,27 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-12-14
+review: user
+reviewed: 2026-12-14
+reviewer: human:user
+review_note: 2026-12-14 二轮对抗源码复审定稿，收敛为 4 张待落地 Issue（Phase 1-4），撤回原 I4 拆门禁与 I6 迁移方案
 ---
 
 # single-agent-harness-borrowing：结合 DSH 原生能力与历史 Bug 考古，借鉴 single-agent-engineering 强化双系统质量
 
-> 问题：围绕 `ai_dsh_bsimulation` 的「生产态研发 Harness」与「运行态 BizSim 插件 Harness」两套系统，如何以 `vendor/dsh` 原生能力为第一优先（先挖满原生，实在不够再补），结合 Git 历史 781 条漏网 Bug 的根因教训，从 `ai_dev_harness_testing/40-for-coding-agents/single-agent-engineering` 及其上游章节（`RE-01..RE-51`）精准借鉴高杠杆质量机制并守住显式克制边界？
+> 问题：围绕 `ai_dsh_bsimulation` 的「生产态研发 Harness」与「运行态 BizSim 插件 Harness」两套系统，如何以 `vendor/dsh` 原生能力为第一优先（先挖满原生，实在不够再补），结合 Git 历史四波漏网 Bug 考古与实盘实验，回答「为什么门禁与测试全绿仍持续漏 Bug」，并给出可落地的「补充 / 剔除 / 更新」行动清单？
 > 消费者：用户委托（2026-12-14）
-> 产出的卡：—
-> 结论：—
+> 产出的卡：[host-monotonic-role-guards-and-bash-parsegap](../../issues/2026-12-14-host-monotonic-role-guards-and-bash-parsegap.md)、[eval-oracle-ecg-and-typed-tools-skill-sync](../../issues/2026-12-14-eval-oracle-ecg-and-typed-tools-skill-sync.md)、[dsh-native-reanchor-breaker-and-session-query](../../issues/2026-12-14-dsh-native-reanchor-breaker-and-session-query.md)、[mutant-blindspots-baseline-guard-and-gate-cap](../../issues/2026-12-14-mutant-blindspots-baseline-guard-and-gate-cap.md)
+> 结论：经 Exp 1–8 实盘取证与二轮对抗源码复审（拦截 13 处误判/潜在破坏点）：取消原 `I4` 拆门禁（实测并发墙钟仅 3.42s）与原 `I6`（`ANSWERS.json` 迁移违背 `R-009`/`R-021`/`T-032`），最终定稿并立出 **4 张 `待落地` Issue（Phase 1–4）**：① 单调 5 角色 `ctx.tools.guard()` + Bash `ParseGap` 闭环；② `oracle.ts` 3 真 Bug 修复 + `typed-tools`/12 技能对齐；③ `ctx.systemPrompt.context` 重锚（`T-012`）+ 非篡改断路器 + Cockpit 实时 `ctx.sessionQuery`；④ 高危 `0-mutant` 补盲 + `baseline-guard` 加固 + `GATE_LIST <= 32` 冻结与覆盖率热点压降。
 > 归档：—
 
 ## 材料
 
 | 文件 | 作用 | 日期 |
 |---|---|---|
-| [single-agent-harness-borrowing.md](single-agent-harness-borrowing.md) | 主报告：双系统基线、DSH-First 借鉴原则、7 处一手代码盲区、生产态与运行态分波借鉴设计、显式克制边界与候选卡提案（活文档） | 2026-12-14 |
-| [dsh-native-and-git-bug-archaeology.md](dsh-native-and-git-bug-archaeology.md) | 双底座实证：上篇深挖 `vendor/dsh` 原生组件/钩子/测试设施的「已用 / 闲置未用满 / 原生留白」三档地图；下篇考古 Git 历史 781 条漏网 Bug 的 6 条结构性根因（活文档） | 2026-12-14 |
+| [empirical-experiments-and-action-matrix.md](empirical-experiments-and-action-matrix.md) | **核心实验与落地清单（v2+Exp 6–8）**：8 组零篡改实盘取证、四波漏 Bug 根因模型、**「补充 / 剔除 / 更新」硬决策三表**、以及精确到文件面与避坑方案的 **6 张 85%–95% 可行蓝图（`I1–I6`）** | 2026-12-14 |
+| [single-agent-harness-borrowing.md](single-agent-harness-borrowing.md) | 主报告：双系统基线、DSH-First 借鉴原则、已对照 Exp 1–8 校准的 7 处源码盲区、生产态与运行态借款设计、显式克制边界与收敛蓝图导航（活文档） | 2026-12-14 |
+| [dsh-native-and-git-bug-archaeology.md](dsh-native-and-git-bug-archaeology.md) | 双底座实证：上篇深挖 `vendor/dsh` 11 组原生能力（含 5 角色 `tools.guard`、`systemPrompt.context`、`repeat-tool-reminder`、`fs-sandbox`、`office-kit` 实测）；下篇串联 `11-13`→`12-05`→`12-13`→`12-14` 四波缺陷与 32 门禁实况（活文档） | 2026-12-14 |
 | [upstream-mechanism-audit.md](upstream-mechanism-audit.md) | 逐章全量机制审计台账：覆盖 `BRIEF` / `probes-and-gates-map` / `MODEL` 及上游 `RE-01/02/03/11/12/21/22/31/41/51`，按「上游证据边界 × DSH 原生度 × 本仓现状 × 处置结论」1:1 建账（活文档） | 2026-12-14 |
 
 ---
@@ -64,16 +69,16 @@ opened: 2026-12-14
 ### 源头 B · `vendor/dsh` 原生宿主权威（只读子模块）
 
 - **总览与基础组合**：`vendor/dsh/AGENTS.md`、`vendor/dsh/packages/README.md`、`vendor/dsh/packages/bundle/base/cordis.patch.yml`
-- **核心执行、提示与工具管道**：`vendor/dsh/packages/core/agent-loop/README.md`、`vendor/dsh/packages/core/agent-loop/src/runtime-context.ts`、`vendor/dsh/packages/core/tools/README.md`、`vendor/dsh/packages/core/tools/src/contracts.ts`、`vendor/dsh/packages/core/system-prompt/README.md`
-- **守卫、沙箱与文件观察**：`vendor/dsh/packages/guard/README.md`、`vendor/dsh/packages/guard/repeat-tool-reminder/README.md`、`vendor/dsh/packages/guard/repeat-tool-reminder/src/index.ts`、`vendor/dsh/packages/sandbox/README.md`、`vendor/dsh/packages/sandbox/sandbox-policy/README.md`、`vendor/dsh/packages/sandbox/sandbox-policy/src/index.ts`、`vendor/dsh/packages/fs/fs-observation-policy/README.md`、`vendor/dsh/packages/interaction/permission-presets/README.md`
-- **压缩、上下文、目标、技能、子代理、交付与会话查询**：`vendor/dsh/packages/compaction/README.md`、`vendor/dsh/packages/compaction/compaction/README.md`、`vendor/dsh/packages/context/README.md`、`vendor/dsh/packages/context/agent-instructions/README.md`、`vendor/dsh/packages/goal/goal-round-driver/README.md`、`vendor/dsh/packages/skill/tool-skill/README.md`、`vendor/dsh/packages/subagent/tool-subagent/README.md`、`vendor/dsh/packages/deliverables/README.md`、`vendor/dsh/packages/session-query/README.md`、`vendor/dsh/packages/spill/README.md`
+- **核心执行、提示与工具管道**：`vendor/dsh/packages/core/agent-loop/README.md`、`vendor/dsh/packages/core/agent-loop/src/runtime-context.ts`、`vendor/dsh/packages/core/tools/README.md`、`vendor/dsh/packages/core/tools/src/contracts.ts`、`vendor/dsh/packages/core/tools/src/pipeline.ts`、`vendor/dsh/packages/core/system-prompt/README.md`、`vendor/dsh/packages/core/system-prompt/src/index.ts`
+- **守卫、沙箱、文档工具与文件观察**：`vendor/dsh/packages/guard/README.md`、`vendor/dsh/packages/guard/repeat-tool-reminder/README.md`、`vendor/dsh/packages/guard/repeat-tool-reminder/src/index.ts`、`vendor/dsh/packages/sandbox/README.md`、`vendor/dsh/packages/sandbox/sandbox-policy/README.md`、`vendor/dsh/packages/sandbox/sandbox-policy/src/index.ts`、`vendor/dsh/packages/fs/fs-sandbox/src/index.ts`、`vendor/dsh/packages/fs/tool-fs/src/index.ts`、`vendor/dsh/packages/fs/fs-observation-policy/README.md`、`vendor/dsh/packages/document/tool-office/README.md`、`vendor/dsh/packages/document/office-kit/README.md`、`vendor/dsh/packages/interaction/permission-presets/README.md`
+- **压缩、上下文、目标、技能、子代理、交付与会话查询**：`vendor/dsh/packages/compaction/README.md`、`vendor/dsh/packages/compaction/compaction/README.md`、`vendor/dsh/packages/core/agent-loop/src/agent.ts`、`vendor/dsh/packages/context/README.md`、`vendor/dsh/packages/context/agent-instructions/README.md`、`vendor/dsh/packages/goal/goal-round-driver/README.md`、`vendor/dsh/packages/skill/tool-skill/README.md`、`vendor/dsh/packages/subagent/tool-subagent/README.md`、`vendor/dsh/packages/deliverables/README.md`、`vendor/dsh/packages/session-query/README.md`、`vendor/dsh/packages/spill/README.md`
 - **无密钥测试栈**：`vendor/dsh/packages/test-support/README.md`、`vendor/dsh/packages/test-support/llm-replay/README.md`、`vendor/dsh/packages/test-support/llm-mock-server/README.md`
 
 ### 源头 C · 本仓生产态与运行态源码及契约
 
 - **契约与治理**：[CHARTER.md](../../../CHARTER.md)、[evaluation.md](../../../docs/engineering/evaluation.md)、[testing.md](../../../docs/engineering/testing.md)、[agent-eval-and-harness.md](../../../openspec/policies/agent-eval-and-harness.md)、[triggers.md](../../../openspec/triggers.md)、[rejected/README.md](../../../openspec/rejected/README.md)（及 [agent.md](../../../openspec/rejected/agent.md)、[run.md](../../../openspec/rejected/run.md)、[repo.md](../../../openspec/rejected/repo.md)）
-- **生产态门禁、变异、Eval 与现有矩阵**：`checks/gates/index.ts`、`checks/gates/research.ts`、`checks/gates/hygiene.ts`、`checks/gates/docs-links.ts`、`checks/terms.ts`、`checks/quality/baseline-guard.ts`、`checks/mutants/run.ts`、`probes/eval/oracle.ts`、`probes/eval/run.ts`、`probes/analyze/defect-families.json`、`probes/analyze/escape-rate.ts`、`probes/analyze/surface-audit.ts`、`tests/evidence/llm-fault-recovery.e2e.ts`、`tests/evidence/replay-hang-interrupt.e2e.ts`、`tests/evidence/subagent-replay.e2e.ts`、`tests/hitl/write-fence-matrix.spec.ts`、`tests/lib/run/transaction-matrix.spec.ts`
-- **运行态插件**：`packages/bizsim-pack/README.md`、`packages/bizsim-pack/cordis.patch.yml`、`packages/bizsim-pack/src/index.ts`、`packages/bizsim-pack/src/hitl/egress.ts`、`packages/bizsim-pack/src/host/typed-tools.ts`、`packages/bizsim-pack/src/host/trace-log.ts`、`packages/bizsim-pack/src/lib/session-log.ts`、`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`、`packages/bizsim-pack/src/lib/check.ts`、5 份预设（`packages/bizsim-pack/presets/{lead,analyst,critic,panelist,validator}/preset.patch.yml`）与 12 份技能
+- **生产态门禁、变异、Eval 与现有矩阵**：`checks/gates/index.ts`、`checks/gates/research.ts`、`checks/gates/hygiene.ts`、`checks/gates/docs-links.ts`、`checks/gates/verify-node-next-types.ts`、`checks/gates/verify-export-jsdoc.ts`、`checks/terms.ts`、`checks/quality/baseline-guard.ts`、`checks/quality/coverage-baseline.json`、`checks/mutants/run.ts`、`probes/eval/oracle.ts`、`probes/eval/run.ts`、`probes/analyze/defect-families.json`、`probes/analyze/escape-rate.ts`、`probes/analyze/surface-audit.ts`、`tests/evidence/llm-fault-recovery.e2e.ts`、`tests/evidence/replay-hang-interrupt.e2e.ts`、`tests/evidence/subagent-replay.e2e.ts`、`tests/hitl/write-fence-matrix.spec.ts`、`tests/lib/run/transaction-matrix.spec.ts`
+- **运行态插件**：`packages/bizsim-pack/README.md`、`packages/bizsim-pack/cordis.patch.yml`、`packages/bizsim-pack/src/index.ts`、`packages/bizsim-pack/src/hitl/egress.ts`、`packages/bizsim-pack/src/hitl/answers.ts`、`packages/bizsim-pack/src/host/typed-tools.ts`、`packages/bizsim-pack/src/host/trace-log.ts`、`packages/bizsim-pack/src/lib/shell.ts`、`packages/bizsim-pack/src/lib/session-log.ts`、`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`、`packages/bizsim-pack/src/lib/check.ts`、`packages/bizsim-pack/scripts/bsim/commands/calc.ts`、5 份预设（`packages/bizsim-pack/presets/{lead,analyst,critic,panelist,validator}/preset.patch.yml`）与 12 份技能
 
 ### 源头 D · 本仓历史 Bug 考古与兄弟归档研究
 
@@ -95,10 +100,19 @@ git grep -h "vendor/dsh/" packages/ tests/ probes/ checks/ tools/ | grep -E "imp
 
 ---
 
-## 给独立 Reviewer 的重点核查哨点
+## 审校哨点核销状态 & 立卡就绪综述（85%–95% 可行度）
 
-1. **同日已落地改动 vs 报告时效漂移**：`5bb7bcc2`（`0.6.4`）已落地 `tests/hitl/write-fence-matrix.spec.ts`、`tests/lib/run/transaction-matrix.spec.ts` 及 `command-commit-integrity`（11 条写路径原子性收口）；请核查 3 份材料中哪些“尚未落地/缺失”的描述已成现态，并把缺口表述收束到**剩余未覆盖部分**（如完整 A–D 矩阵与真实执行器 `ParseGap` 差分）。
-2. **子代理实际工具面边界**：`packages/bizsim-pack/presets/validator/preset.patch.yml` 仅挂载 `tool-fs` 与 `tool-skill`（无 `tool-fs-search` 与 `tool-bash`）；请据此校对 [single-agent-harness-borrowing.md](single-agent-harness-borrowing.md) §4 P0-1 对 `validator` 读隔离拦截面的表述精确度。
-3. **`ctx.tools.guard()` 同步契约 vs `tools/pre-execute` 异步契约**：对照 `vendor/dsh/packages/core/tools/src/contracts.ts`，核查将 `egress.ts` 及 3 个 Minefield 接入单调 `tools.guard()` 时在同步返回值、入参形态或异步读盘上是否存在契约摩擦。
-4. **`dsh-base` 其余默认已启用原生的再利用评估**：如 `sandbox-policy`（默认 `workspace-write`）、`fs-sandbox`、`bash-sandbox`、`goal-round-driver`（`maxGoalRounds`）、`spill-policy`、`tool-result-pruner`、`session-projection`——复核现有方案是否还能进一步下沉到 DSH 原生能力，避免多余自研。
-5. **与 11-13 / 12-05 两轮早期逃逸复盘衔接 & 三份材料间去重**：核对首版三份材料内部是否存在重复段落，并结合 `2026-11-13-why-bugs-escape` 与 `2026-12-05-post-ux-escape-autopsy` 的教训检查本次建议是否漏掉已知历史规律或重复已否决路线。
+### 一、首版 5 条审校哨点均已在 v2 + Exp 6–8 实盘核销（见 [empirical-experiments-and-action-matrix.md](empirical-experiments-and-action-matrix.md)）
+
+1. **已核销 · 同日已落地矩阵 vs 剩余真漏洞**：`0.6.4` 已落 `write-fence-matrix.spec.ts` 与 `transaction-matrix.spec.ts`；但 Exp 1 & 6A 对照真实 `/bin/bash -c` 仍抓出 **10 FN / 2 FP**，5 点修补原型已在 30 条真实 bash 矩阵上实证压至 **`0 FN / 0 FP`**。
+2. **已核销 · 全 5 角色实际工具面**：4 个子代理均不挂 `tool-bash`（`panelist`/`validator` 仅挂 `tool-fs`+`tool-skill`）；Exp 8 在 `0.6.4` 上实测 **11/11 跨角色攻击畅通**，45 行统一 `ctx.tools.guard()` 实现 **11/11 全拦 + 6/6 正例全通**。
+3. **已核销 · `ctx.tools.guard()` 同步单调契约 & 单测桩影响**：Exp 2（PoC 2A & 2E）实证 `{ prepend: true }` 可绕过 `tools/pre-execute` 而 `ctx.tools.guard()` 不可覆写；Exp 7 摸清需从 `ctx.inject(['tools'], ...)` 单点注册并同步更新 5 套调用 `apply()` 的假 `ctx` 宿主测试。
+4. **已核销 · `dsh-base` 原生底座边界与纠偏**：Exp 6B 实证 `systemPrompt.assemble({ scope })` 按 `lead` 动态重锚且不污染子代理；Exp 6C 抓出 `dsh-tool-bash` 失败返 `isError: false` 陷阱并证 `detectShellExitFailure` 断路器可行；Exp 7 确认 `goal-round-driver` 已自带，并纠正了 `office-kit` 不能替代 CLI `bsim ingest` 与 41 处包内 `bizsim-lint-allow` 的实情。
+5. **已核销 · 门禁减负与 6 卡收敛落地路线**：Exp 7 热态分解定位出 `node-next-types`（3.84s, 0/307 失败）+ `export-jsdoc`（1.05–1.35s, 0/307 失败）与 9 处依赖文件，原 8 卡收敛为 **85%–95% 可行之 6 张蓝图（`I1–I6`）**。
+
+### 二、可直接拍板进入开卡的推荐执行方案
+
+- **推荐立卡与推进顺序**：**`I1`（P0 · 95%）→ `I2`（P0 · 95%）→ `I4`（P1 减负 · 90%，先删慢税加速后续验证）→ `I3`（P1 原生韧性 · 90%）→ `I5`（P1 变异与防掏空 · 85%）→ `I6`（P2 架构取舍 · 85%）**；
+- **`I6` 两项架构取舍建议结论（供审校拍板）**：
+  1. **批准将 `human/ANSWERS.json`（仅 3 源码 / 0 CLI 依赖 / 仅 headless H0）迁至宿主安全路径**：用 95% 确定性低成本改动彻底结案“在开放 bash 目录里防伪造”的 P0 困局；
+  2. **暂不对接 `office-kit` 做文本摄取、改为评估构建期打包纯 JS 解析器**：保留发货 tarball 零运行时外部依赖，稳步退役 2,345 行手写解析重债。
