@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
-fix: none
+fix: command-commit-integrity
 family: command-commit-atomicity
 ---
 
@@ -68,6 +68,58 @@ grep '^| DEC' <case>/decisions/DECISIONS.md                # no new row
 - 永久回归: `tests/cli/commands.spec.ts` :: `a block_disposition whose state commit fails leaves no feedback answer`
 - 边界: 正常 block_disposition 的 answer+decision 两行仍同时存在；pendingBlockRequest 的
   `source=system` 过滤保持不变；`block_disposition` 在 blocked 状态仍可 resume/supersede。
+
+## 红绿证据
+
+- 先红: `tests/cli/commands.spec.ts :: a block_disposition whose state commit fails leaves no feedback answer` 在修复前失败于 `no answer row for a decision that did not commit`：`human/FEEDBACK.md` 多了 `block_disposition block` 的 accepted 行（实测）。
+- 后绿: 同一条用例通过：feedback 逐字不变、status 未变成 blocked；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-783-block-disposition-feedback-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/ledger.ts b/packages/bizsim-pack/src/lib/ledger.ts
+index b72116e6..5ef9f251 100644
+--- a/packages/bizsim-pack/src/lib/ledger.ts
++++ b/packages/bizsim-pack/src/lib/ledger.ts
+@@ -381,6 +381,18 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
+       }
+     }
+     const id = nextDecisionId(runDir)
++    if (type === 'block_disposition') {
++      writeTransaction(runDir, [{
++        ...feedbackAppend(runDir, {
++          source: 'system',
++          text: `block_disposition ${option}`,
++          disposition: 'accepted',
++          route: 'human_decision',
++          evidence: id,
++        }),
++        append: true,
++      }])
++    }
+     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`
+     // Row, state, and compass are one commit. The derivation reads the ledger (the
+     // H0 confirmation and the review route), so the row being committed is passed
+@@ -410,18 +422,7 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
+         next.status = 'human_review_needed'
+       }
+     }, {
+-      // A recorded disposition answers the block request that opened it: the
+-      // answer row and the decision row are one fact, so both land or neither
+-      // does (BUG-783).
+-      appends: type === 'block_disposition'
+-        ? [feedbackAppend(runDir, {
+-          source: 'system',
+-          text: `block_disposition ${option}`,
+-          disposition: 'accepted',
+-          route: 'human_decision',
+-          evidence: id,
+-        }), { file: 'decisions/DECISIONS.md', text: row }]
+-        : [{ file: 'decisions/DECISIONS.md', text: row }],
++      appends: [{ file: 'decisions/DECISIONS.md', text: row }],
+       ...(input.documents ? { entries: input.documents(id) } : {}),
+       pending,
+     })
+```
 
 ## 修复关联
 

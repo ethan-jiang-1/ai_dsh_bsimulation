@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: command-commit-integrity
@@ -62,6 +62,80 @@ rerun 的第二次写从未作为失败面被红过。
 
 - 永久回归: `tests/cli/commands.spec.ts` :: `a rerun whose audit append fails leaves no rotation and no state change`
 - 边界: 正常 rerun 的 iteration/rotation、H0 与 research_approve 行保留、journal 行保持不变。
+
+## 红绿证据
+
+- 先红: `tests/cli/commands.spec.ts :: a rerun whose audit append fails leaves no rotation and no state change` 在修复前失败于 `no iteration, phase, or revision change`：`iteration=1`、`phase=basis`、`history/iter-0` 已存在（实测）。
+- 后绿: 同一条用例通过：state 逐字不变、`history/iter-0` 不存在；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-782-rerun-audit-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
+index 3f2013ec..11131ab8 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
+@@ -1,10 +1,10 @@
+ import { requireDir, requireText, statusOf, validateFlags, type CliCommand } from '../args.ts'
+ import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+-import { archivedDecisionLines, checkAppend, journalAppend } from '../../../src/lib/ledger.ts'
++import { appendCheckLog, appendJournal, archivedDecisionLines } from '../../../src/lib/ledger.ts'
+ import { templateDir } from '../../../src/lib/paths.ts'
+ import { stateSchemaVersion } from '../../../src/lib/compat.ts'
+-import { mutateStateWithAudit, readState, withLock } from '../../../src/lib/state.ts'
+-import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
++import { mutateState, readState, withLock } from '../../../src/lib/state.ts'
++import { appendContained, rotateRunIterationDirs } from '../../../src/lib/write.ts'
+ 
+ const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions']
+ 
+@@ -39,14 +39,12 @@ export const rerun = {
+         // fresh, but the confirmed frame row and any confirmed research approval
+         // stay true across iterations, so `--gate frame`, `--gate all`, and the
+         // web-egress ledger check keep meaning what they say (BUG-737/749).
+-        // They are prepared before the commit so the state, the carried rows, the
+-        // journal entry, and the PASS row land together (BUG-782).
+-        const carried = (['frame_run', 'research_approve'] as const)
+-          .flatMap(type => archivedDecisionLines(runDir, old, type))
+-          .map(line => `${line}\n`)
+-          .join('')
+-        const carriedFrameConfirm = archivedDecisionLines(runDir, old, 'frame_run').length > 0
+-        next = mutateStateWithAudit(runDir, (draft) => {
++        for (const type of ['frame_run', 'research_approve'] as const) {
++          for (const line of archivedDecisionLines(runDir, old, type)) {
++            appendContained(runDir, 'decisions/DECISIONS.md', `${line}\n`)
++          }
++        }
++        next = mutateState(runDir, (draft) => {
+           draft.iteration = old + 1
+           draft.phase = 'basis'
+           draft.status = 'draft_by_agent'
+@@ -55,16 +53,6 @@ export const rerun = {
+           draft.active_decision = null
+           // A new iteration starts a new comparison; the old round never carries over.
+           draft.comparison_round = 0
+-        }, {
+-          // The carried H0 confirmation is what makes RUN.md's question readable;
+-          // the compass is rendered before the commit, so the pending fact must
+-          // be named or CURRENT.md says "(H0 pending)" for a case that has one.
+-          ...(carriedFrameConfirm ? { pending: { type: 'frame_run', option: 'confirm' } } : {}),
+-          appends: [
+-            ...(carried ? [{ file: 'decisions/DECISIONS.md', text: carried }] : []),
+-            journalAppend('lead', `Rerun from iteration ${old}: ${reason}`),
+-            checkAppend(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`),
+-          ],
+         })
+       } catch (error) {
+         // state.json (and the compass derived from it) never committed: put the
+@@ -72,6 +60,8 @@ export const rerun = {
+         rotation.undo()
+         throw error
+       }
++      appendJournal(runDir, 'lead', `Rerun from iteration ${old}: ${reason}`)
++      appendCheckLog(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`)
+       process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
+       return 0
+     })
+```
 
 ## 修复关联
 

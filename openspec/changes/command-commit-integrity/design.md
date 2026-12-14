@@ -8,13 +8,13 @@
 | BUG-782 | `logs/checks.md` is a directory on a rerun | rotation + `basis`/iteration committed, journal/check rows missing, retry refused by the phase | `tests/cli/commands.spec.ts :: a rerun whose audit append fails leaves no rotation and no state change` |
 | BUG-783 | `CURRENT.md` is a directory on `block_disposition` | the feedback answer row survives, the decision does not, the pending block clears | `tests/cli/commands.spec.ts :: a block_disposition whose state commit fails leaves no feedback answer` |
 | BUG-784 | `research/` is read-only on `research approve` | DEC row committed, plan still draft, retry appends a second DEC | `tests/cli/commands.spec.ts :: a research approve whose plan write fails leaves no decision row` |
-| BUG-785 | `basis/BASIS.md` is a directory on `research record` | results/sources views carry SRC-2, BASIS has no row, retry allocates SRC-3 | `tests/cli/commands.spec.ts :: a research record whose BASIS append fails leaves no result and no source` |
+| BUG-785 | `basis/BASIS.md` is a directory on `research record` | results/sources views carry SRC-2, BASIS has no row, retry allocates SRC-3 | `tests/lib/method/research.e2e.ts :: a research record whose BASIS append fails leaves no result and no source` |
 | BUG-786 | `research/RESEARCH_PLAN.md` is a directory on `research plan` | `plan.json` updated, Markdown stale, retry cannot succeed | `tests/cli/commands.spec.ts :: a research plan whose derived Markdown write fails leaves no plan.json` |
 | BUG-788 | `journal.md` is a directory on `bsim session` | `session_id` committed, journal row lost, retry early-returns | `tests/lib/host/host-session-link.spec.ts :: a session link whose journal append fails leaves no session_id` |
 | BUG-789 | `logs/checks.md` is a directory on `accept-pack` | `pack_accept` committed, no audit row, retry refused | `tests/lib/case/compat.e2e.ts :: an accept-pack whose audit append fails leaves no pack_accept` |
 | BUG-790 | `journal.md` is a directory on `bsim block` | request row written, journal missing, retry writes a second request | `tests/cli/commands.spec.ts :: a block whose journal append fails leaves no request behind` |
 | BUG-791 | `logs/session-summary.json` is a directory on `advance --to closed` | phase `closed`, status `closed_unpublished`, no frozen summary, no command rebuilds it | `tests/cli/commands.spec.ts :: a close whose trace freeze fails leaves the run at validated` |
-| BUG-792 | `basis/BASIS.md` is a directory on `research accept` | `sources.json` says `evidence_ready`, BASIS has no row, journal missing | `tests/cli/commands.spec.ts :: a research accept whose BASIS write fails leaves no readiness change` |
+| BUG-792 | `basis/BASIS.md` is a directory on `research accept` | `sources.json` says `evidence_ready`, BASIS has no row, journal missing | `tests/lib/method/research.e2e.ts :: a research accept whose BASIS write fails leaves no readiness change` |
 
 ## Context
 

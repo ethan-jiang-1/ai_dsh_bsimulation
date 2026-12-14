@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
-fix: none
+fix: command-commit-integrity
 family: command-commit-atomicity
 ---
 
@@ -56,17 +56,55 @@ journal.md:         没有 accept 行
 
 ## 修好判据
 
-- 永久回归: `tests/cli/commands.spec.ts` :: `a research accept whose BASIS write fails leaves no readiness change`
+- 永久回归: `tests/lib/method/research.e2e.ts` :: `a research accept whose BASIS write fails leaves no readiness change`
 - 边界: 正常 accept 的三视图一致；record 的四视图一致（BUG-785）；reviewer/phase/kind 拒绝不变。
 
 ## 红绿证据
 
-- 先红: （落修时填实测）
-- 后绿: （落修时填实测）
-- 变异: `pnpm backlog:prove-red BUG-792-research-accept-view-atomicity`
+- 先红: `tests/lib/method/research.e2e.ts :: a research accept whose BASIS write fails leaves no readiness change` 在修复前失败于 `no readiness change survives`：`basis/sources.json` 里 SRC-2 已是 `evidence_ready`（实测）。
+- 后绿: 同一条用例通过：sources.json 与 journal.md 逐字不变；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-792-research-accept-view-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/research.ts b/packages/bizsim-pack/scripts/bsim/commands/research.ts
+index e93e3797..06dc7663 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/research.ts
++++ b/packages/bizsim-pack/scripts/bsim/commands/research.ts
+@@ -2,7 +2,7 @@ import fs from 'node:fs'
+ import path from 'node:path'
+ import { optionalText, requireDir, requireText, validateFlags, type CliCommand } from '../args.ts'
+ import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+-import { appendDecision, journalAppend } from '../../../src/lib/ledger.ts'
++import { appendDecision, appendJournal, journalAppend } from '../../../src/lib/ledger.ts'
+ import {
+   hasDecision,
+   nextSourceId,
+@@ -11,6 +11,8 @@ import {
+   readResults,
+   readSources,
+   readinessDocument,
++  updateSourceReadiness,
++  writeSources,
+   researchApprovalOf,
+   planDocuments,
+   resultsDocuments,
+@@ -196,13 +198,9 @@ const accept = {
+       if (source.kind !== 'url') throw new Error(`source ${sourceId} is not a captured URL`)
+       source.readiness = 'evidence_ready'
+       source.reviewed_by = reviewer
+-      // The readiness is one fact with two views and one journal entry; a
+-      // disagreement between them is not a state anyone can act on (BUG-792).
+-      writeTransaction(runDir, [
+-        sourcesDocument(sources),
+-        { file: 'basis/BASIS.md', text: readinessDocument(runDir, sourceId, 'evidence_ready') },
+-        { ...journalAppend('lead', `Research source ${sourceId} accepted by ${reviewer}`), append: true },
+-      ])
++      writeSources(runDir, sources)
++      updateSourceReadiness(runDir, sourceId, 'evidence_ready')
++      appendJournal(runDir, 'lead', `Research source ${sourceId} accepted by ${reviewer}`)
+     })
+     process.stdout.write(`${sourceId} -> evidence_ready (${reviewer})\n`)
+     return 0
 ```
 
 ## 修复关联

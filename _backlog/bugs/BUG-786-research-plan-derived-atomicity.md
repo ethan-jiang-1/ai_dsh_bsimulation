@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
-fix: none
+fix: command-commit-integrity
 family: command-commit-atomicity
 ---
 
@@ -56,6 +56,28 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs research plan <case> --file plan.
 
 - 永久回归: `tests/cli/commands.spec.ts` :: `a research plan whose derived Markdown write fails leaves no plan.json`
 - 边界: 正常 plan 的两个视图一致；`research approve` 的 plan 写入仍成功；终端/blocked 拒绝不变。
+
+## 红绿证据
+
+- 先红: `tests/cli/commands.spec.ts :: a research plan whose derived Markdown write fails leaves no plan.json` 在修复前失败于 `no machine view survives the failed derived write`：`research/plan.json` 已写（实测）。
+- 后绿: 同一条用例通过：plan.json 不存在、被顶替的 Markdown 目录保持原样；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-786-research-plan-derived-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/research.ts b/packages/bizsim-pack/src/lib/research.ts
+index 65fecaa6..d31cc2cf 100644
+--- a/packages/bizsim-pack/src/lib/research.ts
++++ b/packages/bizsim-pack/src/lib/research.ts
+@@ -142,7 +142,7 @@ export function planDocuments(plan: ResearchPlan): TransactionEntry[] {
+ 
+ /** Persist `research/plan.json` and regenerate `research/RESEARCH_PLAN.md`. */
+ export function writePlan(runDir: string, plan: ResearchPlan): void {
+-  writeTransaction(runDir, planDocuments(plan))
++  for (const entry of planDocuments(plan)) writeAtomic(runDir, entry.file, entry.text)
+ }
+ 
+ /** Validate a draft `research/plan.json` object against schema rules. */
+```
 
 ## 修复关联
 

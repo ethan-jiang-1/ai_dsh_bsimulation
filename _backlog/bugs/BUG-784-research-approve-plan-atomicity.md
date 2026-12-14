@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
-fix: none
+fix: command-commit-integrity
 family: command-commit-atomicity
 ---
 
@@ -67,6 +67,45 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs research approve <case> --plan RP
 - 永久回归: `tests/cli/commands.spec.ts` :: `a research approve whose plan write fails leaves no decision row`
 - 边界: 正常 approve 的一条 decision + approved plan；重复 approve 不增加第二行；`research record`
   的 ledger/plan 一致性不变。
+
+## 红绿证据
+
+- 先红: `tests/cli/commands.spec.ts :: a research approve whose plan write fails leaves no decision row` 在下方补丁下失败于 `no decision row survives the failed plan write`：`decisions/DECISIONS.md` 已有 DEC 行而 plan 仍是 draft（prove-red 实测）。
+- 后绿: 同一条用例通过：ledger 逐字不变、state revision 不变、plan 仍是 draft；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-784-research-approve-plan-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/research.ts b/packages/bizsim-pack/scripts/bsim/commands/research.ts
+index e93e3797..c2419303 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/research.ts
++++ b/packages/bizsim-pack/scripts/bsim/commands/research.ts
+@@ -82,22 +82,14 @@ const approve = {
+       const currentPlan = readPlan(runDir)
+       if (currentPlan.plan_id !== planId) throw new Error(`research plan is ${currentPlan.plan_id}, not ${planId}`)
+       if (currentPlan.status !== 'draft') throw new Error(`research plan is already ${currentPlan.status}`)
+-      // The decision row and the plan it approves are one fact: the mirror is
+-      // rendered from the id the same commit issues, so a failed plan write
+-      // cannot leave an approval the ledger records but the plan does not
+-      // (BUG-784).
+-      return appendDecision(runDir, {
++      const decisionId = appendDecision(runDir, {
+         type: 'research_approve',
+         option: 'approve',
+         owner,
+         note: `plan=${currentPlan.plan_id}`,
+-        documents: decisionId => planDocuments({
+-          ...currentPlan,
+-          status: 'approved',
+-          approved_by: decisionId,
+-          approved_at: nowIso(),
+-        }),
+       })
++      writePlan(runDir, { ...currentPlan, status: 'approved', approved_by: decisionId, approved_at: nowIso() })
++      return decisionId
+     })
+     process.stdout.write(`${id}\n`)
+     return 0
+```
 
 ## 修复关联
 

@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
-fix: none
+fix: command-commit-integrity
 family: command-commit-atomicity
 ---
 
@@ -65,8 +65,56 @@ grep -o 'SRC-[0-9]*' <case>/research/results.json <case>/basis/sources.json
 
 ## 修好判据
 
-- 永久回归: `tests/cli/commands.spec.ts` :: `a research record whose BASIS append fails leaves no result and no source`
+- 永久回归: `tests/lib/method/research.e2e.ts` :: `a research record whose BASIS append fails leaves no result and no source`
 - 边界: 正常 record 的四个视图一致；重试不产生 SRC-3；`nextSourceId` 单调性不变。
+
+## 红绿证据
+
+- 先红: `tests/lib/method/research.e2e.ts :: a research record whose BASIS append fails leaves no result and no source` 在修复前失败于 `no results machine view survives`：`research/results.json` 已写、`basis/sources.json` 已加 SRC-2（实测）。
+- 后绿: 同一条用例通过：results.json/RESULTS.md 不存在、sources.json 逐字不变；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-785-research-record-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/research.ts b/packages/bizsim-pack/scripts/bsim/commands/research.ts
+index e93e3797..3387e384 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/research.ts
++++ b/packages/bizsim-pack/scripts/bsim/commands/research.ts
+@@ -6,6 +6,7 @@ import { appendDecision, journalAppend } from '../../../src/lib/ledger.ts'
+ import {
+   hasDecision,
+   nextSourceId,
++  appendSourceRow,
+   basisWithSourceRow,
+   readPlan,
+   readResults,
+@@ -15,6 +16,8 @@ import {
+   planDocuments,
+   resultsDocuments,
+   sourcesDocument,
++  writeResults,
++  writeSources,
+   validatePlan,
+   writePlan,
+ } from '../../../src/lib/research.ts'
+@@ -157,14 +160,9 @@ const record = {
+         note: `research ${currentPlan.plan_id}; license ${license}; freshness ${freshness}; quality ${quality}`,
+       }
+       sources.sources.push(source)
+-      // One capture is four views of the same row: results.json, RESULTS.md,
+-      // sources.json, and the ## Sources row land together or not at all, so a
+-      // retry cannot allocate SRC-3 for the same URL (BUG-785).
+-      writeTransaction(runDir, [
+-        ...resultsDocuments(results),
+-        sourcesDocument(sources),
+-        { file: 'basis/BASIS.md', text: basisWithSourceRow(runDir, source) },
+-      ])
++      writeResults(runDir, results)
++      writeSources(runDir, sources)
++      appendSourceRow(runDir, source)
+       return id
+     })
+     process.stdout.write(`${sourceId}\n`)
+```
 
 ## 修复关联
 

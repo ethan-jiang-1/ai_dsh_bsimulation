@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P1
 fix: command-commit-integrity
@@ -65,6 +65,72 @@ publish 成功分支从未作为「提交边界」被红过。
 
 - 永久回归: `tests/lib/delivery/publish.spec.ts` :: `a publish whose audit append fails leaves the status and the log unchanged`
 - 边界: 正常 publish 的 PASS 行、拒绝路径的恰好一条 FAIL 行、receipt 校验和 `already published` 拒绝保持不变。
+
+## 红绿证据
+
+- 先红: `tests/lib/delivery/publish.spec.ts :: a publish whose audit append fails leaves the status and the log unchanged` 在修复前失败于 `the status did not commit`：`state.status` 已经是 `accepted_working_view`，而 `logs/checks.md` 仍是目录、没有 PASS 行（实测）。
+- 后绿: 同一条用例通过：`status` 未变、PASS 行未写、frozen summary 也未写；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-781-publish-success-audit-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/publish.ts a/packages/bizsim-pack/src/lib/publish.ts
+index 03ea0a5f..f1c3ecb5 100644
+--- b/packages/bizsim-pack/src/lib/publish.ts
++++ a/packages/bizsim-pack/src/lib/publish.ts
+@@ -1,5 +1,5 @@
+ import path from 'node:path'
+-import { appendCheckLog, checkAppend } from './ledger.ts'
++import { appendCheckLog } from './ledger.ts'
+ import { finalFile, readJsonObject } from './read.ts'
+ import { RULE } from './document.ts'
+ import { assertAgentPack } from './gates/agent-pack.ts'
+@@ -7,8 +7,8 @@ import { canonicalPath, insidePath } from './paths.ts'
+ import { findPresentReceipt, findReceiptContainmentError, receiptPath, type PresentReceiptRow } from './present-receipt.ts'
+ import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
+ import { stateSchemaVersion } from './compat.ts'
+-import { mutateStateWithAudit, readState, type RunState } from './state.ts'
+-import { traceSummaryDocument } from './trace.ts'
++import { mutateState, readState, type RunState } from './state.ts'
++import { freezeTraceSummary } from './trace.ts'
+ import { asText, errorMessageOf, isRecord } from './value.ts'
+ 
+ function fail(runDir: string, message: string): never {
+@@ -26,24 +26,17 @@ function eventFiles(event: SessionEventRecord | null | undefined): unknown[] {
+ }
+ 
+ function accept(runDir: string, source: string, expected: RunState | null = null): RunState {
+-  // The status, the PASS row it owes, and the frozen trace summary are one
+-  // commit: a published case with no PASS row has no path back to one (BUG-781),
+-  // and the summary is part of what a closed run keeps (BUG-791).
+-  const summary = traceSummaryDocument(runDir)
+-  return mutateStateWithAudit(runDir, (draft) => {
++  const next = mutateState(runDir, (draft) => {
+     draft.status = 'accepted_working_view'
+-  }, {
+-    ...(expected ? {
+-      // The evidence scan ran against `expected`; a run that moved since must not
+-      // be accepted on that stale read.
+-      expect: (fresh: RunState) => fresh.phase === expected.phase
+-        && fresh.status === expected.status
+-        && fresh.revision === expected.revision,
+-      staleMessage: 'run moved while publish was verifying the presentation; reread and retry',
+-    } : {}),
+-    appends: [checkAppend(runDir, 'publish', true, `FINAL presented: deliverables/FINAL.md (${source})`)],
+-    ...(summary ? { entries: [summary] } : {}),
+-  })
++  }, expected ? {
++    // The evidence scan ran against `expected`; a run that moved since must not
++    // be accepted on that stale read.
++    expect: fresh => fresh.phase === expected.phase && fresh.status === expected.status && fresh.revision === expected.revision,
++    staleMessage: 'run moved while publish was verifying the presentation; reread and retry',
++  } : {})
++  appendCheckLog(runDir, 'publish', true, `FINAL presented: deliverables/FINAL.md (${source})`)
++  freezeTraceSummary(runDir)
++  return next
+ }
+ 
+ /** A move this case records: adopt writes logs/migration.json. */
+```
 
 ## 修复关联
 

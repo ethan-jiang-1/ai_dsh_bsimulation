@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
-fix: none
+fix: command-commit-integrity
 family: command-commit-atomicity
 ---
 
@@ -63,12 +63,62 @@ owner 是 advance 的第三次写（与 BUG-780 同一命令的剩余写点）�
 
 ## 红绿证据
 
-- 先红: （落修时填实测）
-- 后绿: （落修时填实测）
-- 变异: `pnpm backlog:prove-red BUG-791-close-trace-freeze-atomicity`
+- 先红: `tests/cli/commands.spec.ts :: a close whose trace freeze fails leaves the run at validated` 在修复前失败于 `the close did not commit`：`state.phase` 已经是 `closed`（实测）。
+- 后绿: 同一条用例通过：`phase` 仍是 `reviewed`、status 仍是 `human_review_needed`；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-791-close-trace-freeze-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
+index a105ab7a..5264c647 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts
+@@ -5,12 +5,12 @@ import { caseFiles } from '../../../src/lib/read.ts'
+ import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+ import { basisDigest } from '../../../src/lib/digest.ts'
+ import { initRun } from '../../../src/lib/init.ts'
+-import { appendCheckLog, checkAppend, pendingBlockRequest } from '../../../src/lib/ledger.ts'
++import { appendCheckLog, pendingBlockRequest } from '../../../src/lib/ledger.ts'
+ import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.ts'
+-import { traceSummaryDocument } from '../../../src/lib/trace.ts'
++import { freezeTraceSummary } from '../../../src/lib/trace.ts'
+ import { describeManualDrift } from '../../../src/lib/manual.ts'
+ import { publishRun } from '../../../src/lib/publish.ts'
+-import { PHASES, isTransitionAllowed, mutateStateWithAudit, readState, withLock, writeCurrent } from '../../../src/lib/state.ts'
++import { PHASES, isTransitionAllowed, mutateStateWithAudit, nowIso, readState, withLock, writeCurrent } from '../../../src/lib/state.ts'
+ import { getSharedSimulationMethod } from '../../../src/shared/methods/registry.ts'
+ import { DEFAULT_SIMULATION_METHOD } from '../../../src/shared/methods/types.ts'
+ import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts'
+@@ -262,10 +262,6 @@ export const advance = {
+       appendCheckLog(runDir, `advance:${target}`, false, routeProblem)
+       throw new Error(routeProblem)
+     }
+-    // The frozen summary belongs to the close: the requirement says a closed run
+-    // keeps it, so it is rendered here and committed with the transition rather
+-    // than written after it (BUG-791).
+-    const summary = target === 'closed' ? traceSummaryDocument(runDir) : null
+     // The transition and its audit row are one commit (BUG-780).
+     const next = mutateStateWithAudit(runDir, (draft) => {
+       draft.phase = target
+@@ -279,11 +275,15 @@ export const advance = {
+       staleMessage:
+         `run moved while the advance was parked: expected ${state.phase}@${state.revision},`
+         + ` found a newer state; rerun bsim advance --to ${target}`,
+-      appends: [
+-        checkAppend(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate'),
+-      ],
+-      ...(summary ? { entries: [summary] } : {}),
++      append: {
++        file: 'logs/checks.md',
++        text: `| ${nowIso()} | advance:${target} | PASS | ${gates.length ? `gates ${gates.join('+')} PASS` : 'no gate'} |\n`,
++      },
+     })
++    // Freeze the execution projection while the log is still reachable. A closed
++    // run outlives its DSH home; without this the only account of what happened
++    // leaves with the home. Best-effort: it must never fail the transition.
++    if (target === 'closed') freezeTraceSummary(runDir)
+     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
+     return 0
+   },
 ```
 
 ## 修复关联

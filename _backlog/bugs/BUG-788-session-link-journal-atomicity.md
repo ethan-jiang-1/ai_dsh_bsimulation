@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
-fix: none
+fix: command-commit-integrity
 family: command-commit-atomicity
 ---
 
@@ -62,12 +62,26 @@ stale owner（本 home 无日志）的 relink 仍必须允许。失败面：一�
 
 ## 红绿证据
 
-- 先红: （落修时填实测）
-- 后绿: （落修时填实测）
-- 变异: `pnpm backlog:prove-red BUG-788-session-link-journal-atomicity`
+- 先红: `tests/lib/host/host-session-link.spec.ts :: a session link whose journal append fails leaves no session_id` 在修复前失败于 `no session_id survives the failed journal write`：`session_id=session-link-0005` 已提交（实测）。
+- 后绿: 同一条用例通过：`session_id` 仍为空、revision 不变；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-788-session-link-journal-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/lib/trace.ts b/packages/bizsim-pack/src/lib/trace.ts
+index 1ef56e7c..3ff47e0d 100644
+--- a/packages/bizsim-pack/src/lib/trace.ts
++++ b/packages/bizsim-pack/src/lib/trace.ts
+@@ -3,3 +3,3 @@ import path from 'node:path'
+ import { GrammarError, normalizeLines, parseDocument, tableRows as docTableRows } from './document.ts'
+-import { journalAppend } from './ledger.ts'
++import { appendJournal, journalAppend } from './ledger.ts'
+ import { canonicalPath, insidePath, portableCaseText, type ContainedPath } from './paths.ts'
+@@ -200,3 +200,4 @@ export function attachSession(runDir: string, sessionId: string): RunState {
+     draft.session_id = sessionId
+-  }, { appends: [journalAppend('lead', `session linked: ${sessionId}`)] })
++  })
++  appendJournal(runDir, 'lead', `session linked: ${sessionId}`)
+   return state
 ```
 
 ## 修复关联

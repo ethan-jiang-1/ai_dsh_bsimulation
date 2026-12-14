@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-14
 severity: P2
-fix: none
+fix: command-commit-integrity
 family: command-commit-atomicity
 ---
 
@@ -59,12 +59,58 @@ family: command-commit-atomicity
 
 ## 红绿证据
 
-- 先红: （落修时填实测）
-- 后绿: （落修时填实测）
-- 变异: `pnpm backlog:prove-red BUG-789-accept-pack-audit-atomicity`
+- 先红: `tests/lib/case/compat.e2e.ts :: an accept-pack whose audit append fails leaves no pack_accept` 在修复前失败于 `the acceptance did not commit`：`state.pack_accept` 已写（实测）。
+- 后绿: 同一条用例通过：`pack_accept` 仍为空、revision 不变；13 个受影响 suite 197 cases 全绿。
+- 变异: `pnpm backlog:prove-red BUG-789-accept-pack-audit-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/compat.ts a/packages/bizsim-pack/scripts/bsim/commands/compat.ts
+index 43add491..dc572d6a 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/compat.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/compat.ts
+@@ -1,8 +1,8 @@
+ import { requireDir, statusOf, validateFlags, type CliCommand } from '../args.ts'
+ import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.ts'
+-import { checkAppend } from '../../../src/lib/ledger.ts'
++import { appendCheckLog } from '../../../src/lib/ledger.ts'
+ import { compareAgentPack, packIdentity } from '../../../src/lib/pack-id.ts'
+-import { mutateStateWithAudit, nowIso, readState, withLock } from '../../../src/lib/state.ts'
++import { mutateState, nowIso, readState, withLock } from '../../../src/lib/state.ts'
+ 
+ /**
+  * Record an explicit acceptance of the running pack for one case. This is the
+@@ -30,7 +30,7 @@ export const acceptPack = {
+         throw new Error(`case already accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); nothing to accept`)
+       }
+       const at = nowIso()
+-      const updated = mutateStateWithAudit(runDir, (draft) => {
++      const updated = mutateState(runDir, (draft) => {
+         draft.pack_accept = {
+           digest: current.digest,
+           behavior_digest: current.behaviorDigest,
+@@ -41,16 +41,13 @@ export const acceptPack = {
+           previous_digest: state.pack_accept?.digest ?? state.agent_pack?.digest ?? null,
+           previous_version: state.pack_accept?.version ?? state.agent_pack?.version ?? null,
+         }
+-      }, {
+-        // The acceptance and the row that records it are one fact: a retry is
+-        // refused as already accepted, so a lost row can never be added (BUG-789).
+-        appends: [checkAppend(
+-          runDir,
+-          'accept-pack',
+-          true,
+-          `accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); previous ${state.agent_pack?.version ?? 'unpinned'}`,
+-        )],
+       })
++      appendCheckLog(
++        runDir,
++        'accept-pack',
++        true,
++        `accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); previous ${state.agent_pack?.version ?? 'unpinned'}`,
++      )
+       return updated
+     })
+     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
 ```
 
 ## 修复关联
