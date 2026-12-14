@@ -31,13 +31,15 @@
 
 ## 6. Sighting
 
-- [ ] 6.1 Real entry: each command over a real case (`bsim` CLI), with the second write target swapped for a directory; record exit code and the before/after disk state.
-- [ ] 6.2 Falsifier: each card's reverse patch in a throwaway worktree; `pnpm backlog:prove-red <card>` RED then GREEN.
+- [x] 6.1 Real entry: each command over a real case (`bsim` CLI), with the second write target swapped for a directory; the eleven cards' 复现 and 先红 lines record exit code and the before/after disk state.
+- [x] 6.2 Falsifier: each card's reverse patch in a throwaway worktree; `pnpm backlog:prove-red <card>` RED then GREEN for all eleven.
 
 ## Delivery Record
 
 - 外部行为: a command that writes more than one fact file (state, compass, decision ledger, audit row, journal, research view, frozen summary) either commits all of them or leaves the case byte-identical; a failed command names the failing artifact and the class. No artifact format, row format, phase graph, or refusal text changes.
-- 影响面: `packages/bizsim-pack/src/lib/state.ts`, `packages/bizsim-pack/src/lib/write.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/research.ts`, `packages/bizsim-pack/src/lib/trace.ts`, `packages/bizsim-pack/src/lib/publish.ts`, `packages/bizsim-pack/scripts/bsim/commands/research.ts`, `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/scripts/bsim/commands/compat.ts`, `tests/cli/commands.spec.ts`, `tests/lib/delivery/publish.spec.ts`, `tests/lib/host/host-session-link.spec.ts`, `tests/lib/case/compat.e2e.ts`, `tests/lib/method/research.e2e.ts`, `tests/contracts/module-surface.spec.ts`. 同窗口（由 `write-failure-identity` 的收尾提交修改，不属于本 change）：`packages/bizsim-pack/src/lib/value.ts`, `packages/bizsim-pack/src/lib/case-ops.ts`
+- 落地提交: `2995135f`（BUG-786 与共享原语）+ `c3703825`（其余十个成员）+ `743178c3`（证据）；三者合起来是这一个 change 的落地。
+- 影响面: `packages/bizsim-pack/src/lib/state.ts`, `packages/bizsim-pack/src/lib/write.ts`, `packages/bizsim-pack/src/lib/value.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/research.ts`, `packages/bizsim-pack/src/lib/trace.ts`, `packages/bizsim-pack/src/lib/publish.ts`, `packages/bizsim-pack/scripts/bsim/commands/research.ts`, `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/scripts/bsim/commands/compat.ts`, `tests/cli/commands.spec.ts`, `tests/lib/delivery/publish.spec.ts`, `tests/lib/host/host-session-link.spec.ts`, `tests/lib/case/compat.e2e.ts`, `tests/lib/method/research.e2e.ts`, `tests/contracts/module-surface.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`. 同窗口（由 `write-failure-identity` 的收尾提交修改，不属于本 change）：`packages/bizsim-pack/src/lib/case-ops.ts`
+- 明确不做: `advance` 在 gate 之前重写 `CURRENT.md`（派生视图、自愈、只重写派生文件）与 `status` 的 `CURRENT.md` 单写，二者是设计内的非成员；`archive`/`restore`/`migrate`/`init` 的目录移动与 staging 各自已有回滚/单次 rename。
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: commit ordering / half-commit — a command commits one fact and fails the next, leaving a world no retry can repair.

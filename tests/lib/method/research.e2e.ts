@@ -320,6 +320,7 @@ test('a research record whose BASIS append fails leaves no result and no source'
 
   const recorded = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-12-14T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'fresh', '--quality', 'primary'])
   assert.equal(recorded.status, 2, recorded.stderr)
+  assert.match(recorded.stderr, /basis\/BASIS\.md: is a directory, not a regular file/)
   assert.equal(fs.existsSync(path.join(runDir, 'research/results.json')), false, 'no results machine view survives')
   assert.equal(fs.existsSync(path.join(runDir, 'research/RESULTS.md')), false, 'no results human view survives')
   assert.equal(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'), sourcesBefore, 'no source row survives')
@@ -341,6 +342,7 @@ test('a research accept whose BASIS write fails leaves no readiness change', () 
 
   const accepted = bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-001'])
   assert.equal(accepted.status, 2, accepted.stderr)
+  assert.match(accepted.stderr, /basis\/BASIS\.md: is a directory, not a regular file/)
   assert.equal(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'), sourcesBefore, 'no readiness change survives')
   assert.equal(fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8'), journalBefore, 'no accept journal entry survives')
 })

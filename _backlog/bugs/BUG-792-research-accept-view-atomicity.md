@@ -109,4 +109,4 @@ index e93e3797..06dc7663 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/scripts/bsim/commands/research.ts`（`accept`）、`packages/bizsim-pack/src/lib/research.ts`（`writeSources`/`updateSourceReadiness`）、`tests/cli/commands.spec.ts`。
+`packages/bizsim-pack/scripts/bsim/commands/research.ts`（`accept`）、`packages/bizsim-pack/src/lib/research.ts`（`writeSources`/`updateSourceReadiness`）、`tests/lib/method/research.e2e.ts`。

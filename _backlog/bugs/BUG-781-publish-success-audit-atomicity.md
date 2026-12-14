@@ -135,5 +135,5 @@ index 03ea0a5f..f1c3ecb5 100644
 ## 修复关联
 
 `packages/bizsim-pack/src/lib/publish.ts`（`accept`）、`packages/bizsim-pack/src/lib/state.ts`
-（`mutateStateWithAudit`）、`packages/bizsim-pack/src/hitl/egress.ts`（audit 写权限）、
+（`mutateStateWithAudit`）、
 `tests/lib/delivery/publish.spec.ts`。

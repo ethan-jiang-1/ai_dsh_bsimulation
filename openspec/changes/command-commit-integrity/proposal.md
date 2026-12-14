@@ -38,7 +38,7 @@ skeleton: N files per commit, and every command routed through it.
 - `appendDecision` accepts extra full-text entries, so `research approve` commits the decision row and the mirrored plan together.
 - `publish` and `advance --to closed` render the frozen trace summary before the commit and include it, so a closed run cannot exist without it.
 - `rerun` prepares the carried decision rows, the journal entry, and the PASS row, rotates, then commits all files once; a commit failure undoes the rotation.
-- 明确不做：no new gate; no spec delta (the cited requirements already fix these contracts); no change to any artifact format, row format, phase graph, or refusal text; no vendor edit.
+- 明确不做：no new gate; no spec delta (the cited requirements already fix these contracts); no change to any artifact format, row format, phase graph, or the refusal text of validation guards — a failed multi-file commit names its transaction entry (`G20`) where it used to name a single file (`G19`); no vendor edit. `advance`'s pre-gate rewrite of the derived `CURRENT.md` and `status`'s single `CURRENT.md` write are named non-members.
 
 ## Capabilities
 

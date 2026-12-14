@@ -13,7 +13,7 @@
 | BUG-788 | `journal.md` is a directory on `bsim session` | `session_id` committed, journal row lost, retry early-returns | `tests/lib/host/host-session-link.spec.ts :: a session link whose journal append fails leaves no session_id` |
 | BUG-789 | `logs/checks.md` is a directory on `accept-pack` | `pack_accept` committed, no audit row, retry refused | `tests/lib/case/compat.e2e.ts :: an accept-pack whose audit append fails leaves no pack_accept` |
 | BUG-790 | `journal.md` is a directory on `bsim block` | request row written, journal missing, retry writes a second request | `tests/cli/commands.spec.ts :: a block whose journal append fails leaves no request behind` |
-| BUG-791 | `logs/session-summary.json` is a directory on `advance --to closed` | phase `closed`, status `closed_unpublished`, no frozen summary, no command rebuilds it | `tests/cli/commands.spec.ts :: a close whose trace freeze fails leaves the run at validated` |
+| BUG-791 | `logs/session-summary.json` is a directory on `advance --to closed` | phase `closed`, status `closed_unpublished`, no frozen summary, no command rebuilds it | `tests/cli/commands.spec.ts :: a close whose trace freeze fails leaves the run unclosed at reviewed` |
 | BUG-792 | `basis/BASIS.md` is a directory on `research accept` | `sources.json` says `evidence_ready`, BASIS has no row, journal missing | `tests/lib/method/research.e2e.ts :: a research accept whose BASIS write fails leaves no readiness change` |
 
 ## Context
@@ -35,8 +35,10 @@
 - **`appendDecision` takes extra entries.** `research approve` computes the approved plan, then calls `appendDecision(..., { entries: planTexts(plan) })`; the row, the state, the compass, and the plan land together.
 - **A missing ledger file is created inside the transaction.** `human/FEEDBACK.md` gets its header concatenated in the same entry when absent, instead of a pre-write `writeAtomic` (BUG-783's answer row is one of the appends).
 - **Rerun: rotate, then commit, then undo on failure.** The rotation is the only part that moves directories; `rotateRunIterationDirs` already returns `undo`. The carried decision rows, the journal entry, and the PASS row are prepared as texts first, so the commit is one `writeTransaction` of `state.json`, `CURRENT.md`, `decisions/DECISIONS.md`, `journal.md`, and `logs/checks.md`; a commit failure calls `undo()`.
-- **The frozen trace summary is rendered, not written, before the commit.** `traceSummaryText(runDir)` returns the record text or null; `freezeTraceSummary` becomes its writing wrapper for the standalone `bsim trace` path. `publish` and `advance --to closed` include the entry, so a closed run either has its summary or the close did not happen.
+- **The frozen trace summary is rendered, not written, before the commit.** `traceSummaryDocument(runDir)` returns the record entry or null; `freezeTraceSummary` remains a thin writing wrapper (tests and callers that want a standalone write), and the entry is what `publish` and `advance --to closed` commit, so a closed run either has its summary or the close did not happen.
+- **Graduation.** Deleted: the hand-built audit-row text in `advance` (one `checkRow`/`checkAppend` owner), and the "commit state, then append" obligation at eleven call sites (one `mutateStateWithAudit`). The four research writers keep thin public wrappers (`writeResults`, `writeSources`, `appendSourceRow`, `updateSourceReadiness`) over the same render functions the handlers use; they have no production caller now, and deleting them is follow-up cleanup, not a second derivation.
 - **`block` gets a state-free transaction.** It writes no state: two `appends` (`human/FEEDBACK.md`, `journal.md`) committed through `writeTransaction` with the existing-text read done first.
+- **Non-members, named.** `advance` rewrites `CURRENT.md` from the derived state before its gates run (a failure leaves a re-derived view, self-healing, no fact changed) and `status` writes `CURRENT.md` as its only write; `archive`/`restore`/`migrate` move a directory under their own rollback with the row written inside the moved case; `init` commits a staging dir with one rename; `bsim check`'s failure row is a single append (R-026). None of these writes a second fact file that could disagree with a committed one, so none is a member.
 - 明确不做：no new gate; no spec delta; no change to `archive`/`restore`/`migrate` (a directory move with its own rollback and its row written inside the moved case); no change to `init` (staging + one rename); no change to `bsim check`'s single audit row (R-026).
 
 ## Alternatives
@@ -48,7 +50,7 @@
 
 ## Risks / Trade-offs
 
-- A command now refuses where it used to half-apply. Operators see one error instead of an inconsistent case; the card's reproduction is the same command.
+- A command now refuses where it used to half-apply. Operators see one error instead of an inconsistent case; the card's reproduction is the same command. The failure text of an injected second write moves from the old single-file wording (`G19: append failed for …`) to the transaction entry (`G20: cannot commit <artifact>: it is not a regular file`) — a wording change the cards' 复现 still shows in its pre-fix form.
 - Four existing suites pin the failure shape of `logs/checks.md` (`advance --to validated`, `rerun preserves H0`, `decide adopt fails closed`, `brief --write preflight`). They are read first: if a suite asserts that a refused command still appends a FAIL row, that behavior is the old window-swap and the card's contract wins; if it asserts the transition did not commit, the new transaction satisfies it.
 - `tests/contracts/module-surface.spec.ts` pins `state.ts`'s export list; a new export is a deliberate edit in the same commit.
 - The `writeTransaction` rollback is now on the success path of every handler, so the matrix that fails each rename position (already committed as `tests/lib/run/transaction-matrix.spec.ts`) is the guard that it stays correct.

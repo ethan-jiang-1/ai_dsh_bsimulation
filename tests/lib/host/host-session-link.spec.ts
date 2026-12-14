@@ -451,7 +451,10 @@ test('a session link whose journal append fails leaves no session_id', () => {
   fs.rmSync(journal, { force: true })
   fs.mkdirSync(journal)
 
-  assert.throws(() => withHome(home, () => attachSession(run, 'session-link-0005')))
+  assert.throws(
+    () => withHome(home, () => attachSession(run, 'session-link-0005')),
+    /G20: cannot commit journal\.md: it is not a regular file/,
+  )
   const after = readState(run)
   assert.equal(after.session_id ?? null, null, 'no session_id survives the failed journal write')
   assert.equal(after.revision, before.revision, 'state is untouched')

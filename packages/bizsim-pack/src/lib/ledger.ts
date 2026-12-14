@@ -99,9 +99,13 @@ export function journalAppend(actor: string, text: string): AuditAppend {
   return { file: 'journal.md', text: `\n## ${nowIso()} · ${actor}\n\n${text}\n` }
 }
 
-/** Append one dated actor entry to `journal.md`. */
+/** Append one dated actor entry to `journal.md` under the run lock. */
 export function appendJournal(runDir: string, actor: string, text: string): void {
-  writeTransaction(runDir, [{ ...journalAppend(actor, text), append: true }])
+  // A read-modify-write outside the writer lock can lose a row; the journal is
+  // an append-only ledger like the audit row, so it takes the same lock.
+  withLock(runDir, () => {
+    writeTransaction(runDir, [{ ...journalAppend(actor, text), append: true }])
+  })
 }
 
 /** Next free DEC-NNN, derived from the ledger through the artifact grammar. */

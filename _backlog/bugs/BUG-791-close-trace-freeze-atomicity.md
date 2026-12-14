@@ -58,12 +58,12 @@ owner 是 advance 的第三次写（与 BUG-780 同一命令的剩余写点）�
 
 ## 修好判据
 
-- 永久回归: `tests/cli/commands.spec.ts` :: `a close whose trace freeze fails leaves the run at validated`
+- 永久回归: `tests/cli/commands.spec.ts` :: `a close whose trace freeze fails leaves the run unclosed at reviewed`
 - 边界: 正常 close 的 PASS 行 + frozen summary；无 session 时 summary 可缺席；已 published 的 re-advance 拒绝不变。
 
 ## 红绿证据
 
-- 先红: `tests/cli/commands.spec.ts :: a close whose trace freeze fails leaves the run at validated` 在修复前失败于 `the close did not commit`：`state.phase` 已经是 `closed`（实测）。
+- 先红: `tests/cli/commands.spec.ts :: a close whose trace freeze fails leaves the run unclosed at reviewed` 在修复前失败于 `the close did not commit`：`state.phase` 已经是 `closed`（实测）。
 - 后绿: 同一条用例通过：`phase` 仍是 `reviewed`、status 仍是 `human_review_needed`；13 个受影响 suite 197 cases 全绿。
 - 变异: `pnpm backlog:prove-red BUG-791-close-trace-freeze-atomicity` → RED then GREEN（下方补丁在一次性 worktree 中应用后，上面那条用例重新变红）。
 

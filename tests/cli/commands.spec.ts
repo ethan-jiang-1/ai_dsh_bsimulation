@@ -835,7 +835,10 @@ test('a research plan whose derived Markdown write fails leaves no plan.json', (
     status: 'draft',
   })}\n`, 'utf8')
 
-  assert.throws(() => research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } }))
+  assert.throws(
+    () => research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } }),
+    /G20: cannot commit research\/RESEARCH_PLAN\.md: it is not a regular file/,
+  )
   assert.equal(fs.existsSync(path.join(researchDir, 'plan.json')), false, 'no machine view survives the failed derived write')
   assert.ok(fs.lstatSync(markdown).isDirectory(), 'the refusal leaves the swapped entry alone')
 })
@@ -865,7 +868,10 @@ test('a research approve whose plan write fails leaves no decision row', () => {
   fs.rmSync(markdown)
   fs.mkdirSync(markdown)
 
-  assert.throws(() => research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1' } }))
+  assert.throws(
+    () => research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1' } }),
+    /G20: cannot commit research\/RESEARCH_PLAN\.md: it is not a regular file/,
+  )
   assert.equal(fs.readFileSync(ledger, 'utf8'), ledgerBefore, 'no decision row survives the failed plan write')
   assert.equal(readState(runDir).revision, stateBefore.revision, 'state is untouched')
   const plan = JSON.parse(fs.readFileSync(path.join(runDir, 'research/plan.json'), 'utf8')) as { status?: string; approved_by?: string | null }
@@ -883,7 +889,10 @@ test('a rerun whose audit append fails leaves no rotation and no state change', 
   fs.rmSync(log, { force: true })
   fs.mkdirSync(log)
 
-  assert.throws(() => rerun.run({ positional: ['rerun', runDir], flags: { reason: 'probe' } }))
+  assert.throws(
+    () => rerun.run({ positional: ['rerun', runDir], flags: { reason: 'probe' } }),
+    /G20: cannot commit logs\/checks\.md: it is not a regular file/,
+  )
   assert.deepEqual(readState(runDir), before, 'no iteration, phase, or revision change')
   assert.equal(fs.existsSync(path.join(runDir, 'history/iter-0')), false, 'no rotation survives')
 })
@@ -901,7 +910,10 @@ test('a block_disposition whose state commit fails leaves no feedback answer', (
   fs.rmSync(current)
   fs.mkdirSync(current)
 
-  assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'block_disposition', option: 'block' } }))
+  assert.throws(
+    () => decide.run({ positional: ['decide', runDir], flags: { type: 'block_disposition', option: 'block' } }),
+    /G20: cannot commit CURRENT\.md: it is not a regular file/,
+  )
   assert.equal(fs.readFileSync(feedback, 'utf8'), before, 'no answer row for a decision that did not commit')
   assert.notEqual(readState(runDir).status, 'blocked')
   assert.equal(fs.existsSync(path.join(runDir, 'decisions/DECISIONS.md')), true)
@@ -916,7 +928,10 @@ test('a block whose journal append fails leaves no request behind', () => {
   fs.rmSync(journal, { force: true })
   fs.mkdirSync(journal)
 
-  assert.throws(() => block.run({ positional: ['block', runDir], flags: { reason: 'probe' } }))
+  assert.throws(
+    () => block.run({ positional: ['block', runDir], flags: { reason: 'probe' } }),
+    /G20: cannot commit journal\.md: it is not a regular file/,
+  )
   const feedback = path.join(runDir, 'human/FEEDBACK.md')
   const text = fs.existsSync(feedback) ? fs.readFileSync(feedback, 'utf8') : ''
   assert.doesNotMatch(text, /BLOCK REQUEST: probe/, 'no request row without its journal entry')
@@ -924,7 +939,7 @@ test('a block whose journal append fails leaves no request behind', () => {
 })
 
 // BUG-791 regression
-test('a close whose trace freeze fails leaves the run at validated', () => {
+test('a close whose trace freeze fails leaves the run unclosed at reviewed', () => {
   // `advance --to closed` committed the close and then failed the frozen summary,
   // breaking "a closed run keeps a frozen trace summary" with no command that
   // rebuilds it (BUG-791).
@@ -952,7 +967,10 @@ test('a close whose trace freeze fails leaves the run at validated', () => {
   fs.mkdirSync(summary)
 
   withHome(home, () => {
-    assert.throws(() => advance.run({ positional: ['advance', runDir], flags: { to: 'closed' } }))
+    assert.throws(
+      () => advance.run({ positional: ['advance', runDir], flags: { to: 'closed' } }),
+      /G20: cannot commit logs\/session-summary\.json: it is not a regular file/,
+    )
   })
   assert.equal(readState(runDir).phase, 'reviewed', 'the close did not commit')
   assert.equal(readState(runDir).status, 'human_review_needed')
