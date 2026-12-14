@@ -2,7 +2,7 @@
 status: 已落修
 opened: 2026-12-14
 severity: P1
-fix: lifecycle-transaction-integrity
+fix: decide-ledger-commit
 family: lifecycle-transaction
 ---
 
