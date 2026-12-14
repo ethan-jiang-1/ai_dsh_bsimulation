@@ -10,7 +10,7 @@ import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.t
 import { freezeTraceSummary } from '../../../src/lib/trace.ts'
 import { describeManualDrift } from '../../../src/lib/manual.ts'
 import { publishRun } from '../../../src/lib/publish.ts'
-import { PHASES, isTransitionAllowed, mutateStateWithAudit, readState, withLock, writeCurrent } from '../../../src/lib/state.ts'
+import { PHASES, isTransitionAllowed, mutateStateWithAudit, nowIso, readState, withLock, writeCurrent } from '../../../src/lib/state.ts'
 import { getSharedSimulationMethod } from '../../../src/shared/methods/registry.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../../src/shared/methods/types.ts'
 import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts'
@@ -275,7 +275,10 @@ export const advance = {
       staleMessage:
         `run moved while the advance was parked: expected ${state.phase}@${state.revision},`
         + ` found a newer state; rerun bsim advance --to ${target}`,
-      audit: { gate: `advance:${target}`, pass: true, detail: gates.length ? `gates ${gates.join('+')} PASS` : 'no gate' },
+      append: {
+        file: 'logs/checks.md',
+        text: `| ${nowIso()} | advance:${target} | PASS | ${gates.length ? `gates ${gates.join('+')} PASS` : 'no gate'} |\n`,
+      },
     })
     // Freeze the execution projection while the log is still reachable. A closed
     // run outlives its DSH home; without this the only account of what happened

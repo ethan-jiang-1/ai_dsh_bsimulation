@@ -630,7 +630,8 @@ export function mutateStateWithAudit(
   runDir: string,
   mutate: (draft: RunState) => void,
   options: MutateStateOptions & {
-    readonly audit?: { readonly gate: string; readonly pass: boolean; readonly detail?: string | undefined } | undefined
+    /** A run-relative file whose full text must land in the same transaction. */
+    readonly append?: { readonly file: string; readonly text: string } | undefined
   } = {},
 ): RunState {
   return withLock(runDir, () => {
@@ -648,15 +649,10 @@ export function mutateStateWithAudit(
       { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
       { file: 'CURRENT.md', text: compass },
     ]
-    if (options.audit) {
+    if (options.append) {
       const files = caseFiles(runDir)
-      const logPath = 'logs/checks.md'
-      const existing = files.exists(logPath) ? files.read(logPath) : ''
-      const detail = (options.audit.detail ?? '').replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ')
-      entries.push({
-        file: logPath,
-        text: `${existing}| ${nowIso()} | ${options.audit.gate} | ${options.audit.pass ? 'PASS' : 'FAIL'} | ${detail} |\n`,
-      })
+      const existing = files.exists(options.append.file) ? files.read(options.append.file) : ''
+      entries.push({ file: options.append.file, text: `${existing}${options.append.text}` })
     }
     writeTransaction(runDir, entries)
     return next

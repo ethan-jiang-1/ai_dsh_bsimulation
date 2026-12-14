@@ -769,14 +769,14 @@ test('a transition and its audit row are one commit', () => {
     () => mutateStateWithAudit(
       runDir,
       (draft) => { draft.phase = 'framed' },
-      { expect: () => false, staleMessage: 'stale snapshot', audit: { gate: 'advance:framed', pass: true } },
+      { expect: () => false, staleMessage: 'stale snapshot', append: { file: 'logs/checks.md', text: '| x | advance:framed | PASS | y |\n' } },
     ),
     /stale snapshot/,
   )
   assert.equal(readState(runDir).phase, phase, 'no phase change')
   assert.equal(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '', before, 'no audit row')
 
-  mutateStateWithAudit(runDir, (draft) => { draft.phase = 'framed' }, { audit: { gate: 'advance:framed', pass: true } })
+  mutateStateWithAudit(runDir, (draft) => { draft.phase = 'framed' }, { append: { file: 'logs/checks.md', text: '| x | advance:framed | PASS | y |\n' } })
   assert.equal(readState(runDir).phase, 'framed')
   assert.match(fs.readFileSync(log, 'utf8'), /advance:framed \| PASS/)
 })
