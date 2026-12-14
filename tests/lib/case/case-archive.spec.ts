@@ -144,6 +144,37 @@ test('an unwritable purge audit names the artifact and the class', () => {
   assert.ok(fs.existsSync(archived.to), 'a failed audit deleted the archived case')
 })
 
+test('a purge audit write failure names the artifact and the class', () => {
+  // The write half of the audit sink is a defensive branch too: a full disk must
+  // not leak the errno or the host path (BUG-787).
+  const runDir = caseDir()
+  const archived = archiveCase(runDir, { yes: true })
+  const originalWriteSync = fs.writeSync
+  fs.writeSync = function wrappedWriteSync(fd: number, ...rest: unknown[]) {
+    const data = rest[0]
+    // The purge audit row is the only JSONL record written after the archive;
+    // the lock file and the archive row must keep writing normally.
+    if (typeof data === 'string' && data.startsWith('{"schema":1')) {
+      throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC', syscall: 'write' })
+    }
+    return Reflect.apply(originalWriteSync, fs, [fd, ...rest]) as number
+  } as typeof fs.writeSync
+  try {
+    assert.throws(
+      () => purgeCase(archived.to, { id: archived.runId, yes: true }),
+      (error: Error) => {
+        assert.match(error.message, /G19: cannot append _audit\.jsonl: the volume is out of space/)
+        assert.ok(!error.message.includes(path.dirname(archived.to)), 'no host path')
+        assert.doesNotMatch(error.message, /ENOSPC/)
+        return true
+      },
+    )
+  } finally {
+    fs.writeSync = originalWriteSync
+  }
+  assert.ok(fs.existsSync(archived.to), 'a failed audit deleted the archived case')
+})
+
 test('restore refuses a target outside a run set', () => {
   const runDir = freshRun()
   const archived = archiveCase(runDir, { yes: true })

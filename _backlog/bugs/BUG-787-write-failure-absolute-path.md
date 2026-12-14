@@ -209,5 +209,5 @@ index c3b9f15f..5d3a1a88 100644
 成功路径的提示文本、读路径的 `ReadResult` 状态词表。
 
 回归：`tests/cli/commands-errors.spec.ts`（audit / symlink / derived write / lock / rotation）、
-`tests/lib/case/case-archive.spec.ts`（purge audit 的目录与只读两种注入）、
+`tests/lib/case/case-archive.spec.ts`（purge audit 的目录、只读、`writeSync` ENOSPC 三种注入）、
 `tests/contracts/defensive-coverage.spec.ts`（轮转句子）。
