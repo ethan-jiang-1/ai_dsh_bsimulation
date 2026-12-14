@@ -57,7 +57,7 @@ Current install and lifecycle facts are owned by
   later re-cut needs a new version.
 
 <!-- release-status:start -->
-`0.6.3` is the tagged release; `0.6.2` was the previous release.
+`0.6.4` is the tagged release; `0.6.3` was the previous release.
 <!-- release-status:end --> `pnpm release:tag-manifest <ver> --at-head`
   enforces that a release tag sits at HEAD at cut time (without `--at-head`, an
   ancestor tag passes after release).
