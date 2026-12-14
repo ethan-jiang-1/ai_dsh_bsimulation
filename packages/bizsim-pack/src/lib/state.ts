@@ -618,6 +618,51 @@ export function withLock<T>(runDir: string, fn: () => T): T {
 }
 
 /** Mutate `state.json` under the run lock and refresh `CURRENT.md` transactionally. */
+/**
+ * Commit one state mutation and the audit row it produces together.
+ *
+ * `advance` mutated and then appended (a failed append left a committed
+ * transition); appending first left a PASS row for a transition that then failed.
+ * Both are two writes where the contract says one, so this runs inside the same
+ * lock and the same `writeTransaction` (BUG-780).
+ */
+export function mutateStateWithAudit(
+  runDir: string,
+  mutate: (draft: RunState) => void,
+  options: MutateStateOptions & {
+    readonly audit?: { readonly gate: string; readonly pass: boolean; readonly detail?: string | undefined } | undefined
+  } = {},
+): RunState {
+  return withLock(runDir, () => {
+    const state = readState(runDir)
+    const next = { ...state }
+    mutate(next)
+    next.updated_at = nowIso()
+    next.revision = state.revision + 1
+    validateState(next)
+    if (options.expect && !options.expect(state)) {
+      throw new Error(options.staleMessage ?? 'run moved while the write was parked')
+    }
+    const compass = deriveCompass(runDir, next)
+    const entries: { file: string; text: string }[] = [
+      { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
+      { file: 'CURRENT.md', text: compass },
+    ]
+    if (options.audit) {
+      const files = caseFiles(runDir)
+      const logPath = 'logs/checks.md'
+      const existing = files.exists(logPath) ? files.read(logPath) : ''
+      const detail = (options.audit.detail ?? '').replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ')
+      entries.push({
+        file: logPath,
+        text: `${existing}| ${nowIso()} | ${options.audit.gate} | ${options.audit.pass ? 'PASS' : 'FAIL'} | ${detail} |\n`,
+      })
+    }
+    writeTransaction(runDir, entries)
+    return next
+  })
+}
+
 export function mutateState(runDir: string, mutate: (draft: RunState) => void, options: MutateStateOptions = {}): RunState {
   return withLock(runDir, () => {
     const state = readState(runDir)

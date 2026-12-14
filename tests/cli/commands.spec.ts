@@ -11,7 +11,7 @@ import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.ts
 import { advance, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
 import { decide, session } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
-import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { mutateState, mutateStateWithAudit, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
 import { research } from '../../packages/bizsim-pack/scripts/bsim/commands/research.ts'
 import { rerun } from '../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts'
@@ -753,4 +753,30 @@ test('research plan refuses terminal or blocked cases', () => {
     const after = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null
     assert.equal(after, before, `${status}: the artifact is not rewritten`)
   }
+})
+
+// BUG-780 regression: the transition and its audit row are one commit
+test('a transition and its audit row are one commit', () => {
+  // `advance` used to mutate and then append, so a failed append left a committed
+  // transition (and an append-first order left a PASS row for one that failed).
+  // The single commit writes neither or both (BUG-780).
+  const runDir = freshRun({ type: 'quick_review' })
+  const log = path.join(runDir, 'logs/checks.md')
+  const before = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : ''
+  const phase = readState(runDir).phase
+
+  assert.throws(
+    () => mutateStateWithAudit(
+      runDir,
+      (draft) => { draft.phase = 'framed' },
+      { expect: () => false, staleMessage: 'stale snapshot', audit: { gate: 'advance:framed', pass: true } },
+    ),
+    /stale snapshot/,
+  )
+  assert.equal(readState(runDir).phase, phase, 'no phase change')
+  assert.equal(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '', before, 'no audit row')
+
+  mutateStateWithAudit(runDir, (draft) => { draft.phase = 'framed' }, { audit: { gate: 'advance:framed', pass: true } })
+  assert.equal(readState(runDir).phase, 'framed')
+  assert.match(fs.readFileSync(log, 'utf8'), /advance:framed \| PASS/)
 })

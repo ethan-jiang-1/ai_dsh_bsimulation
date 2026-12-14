@@ -17,7 +17,7 @@
 ## Delivery Record
 
 - 外部行为: a lifecycle mutation either commits state, ledger, and audit together or leaves nothing behind; every refusal that ends a command appends one FAIL row; every writer runs the same preconditions.
-- 影响面: `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/scripts/bsim/commands/research.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/trace.ts`, `packages/bizsim-pack/src/lib/decisions.ts`, `tests/lib/delivery/publish.spec.ts`, `tests/cli/commands.spec.ts`
+- 影响面: `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/scripts/bsim/commands/research.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/trace.ts`, `packages/bizsim-pack/src/lib/state.ts`, `packages/bizsim-pack/src/lib/decisions.ts`, `tests/lib/delivery/publish.spec.ts`, `tests/cli/commands.spec.ts`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: rule drift — a mutation that commits before it can prove the commit will finish, and a guard every sibling applies that one writer forgot.
