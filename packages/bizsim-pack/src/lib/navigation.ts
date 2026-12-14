@@ -206,7 +206,11 @@ function reviewedGate(state: RunState, facts: CompassFacts = {}): CompassGateTar
 }
 
 /** Derived case compass; never authority; never a second writer. */
-export function deriveCompass(runDir: string, state: RunState | null = null): string {
+export function deriveCompass(
+  runDir: string,
+  state: RunState | null = null,
+  pending?: { readonly type?: string | undefined; readonly option?: string | undefined } | null,
+): string {
   const current = state ?? readState(runDir)
   let facts: { reviewRoute: string | null; candidateDisposition: string | null; routeExhausted: boolean } = {
     reviewRoute: null,
@@ -233,7 +237,7 @@ export function deriveCompass(runDir: string, state: RunState | null = null): st
     '',
     '## Question',
     '',
-    readQuestionSafe(runDir) ?? '(H0 pending)',
+    readQuestionSafe(runDir, pending) ?? '(H0 pending)',
     '',
     '## Where this is',
     '',

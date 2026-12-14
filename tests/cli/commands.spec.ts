@@ -780,3 +780,33 @@ test('a transition and its audit row are one commit', () => {
   assert.equal(readState(runDir).phase, 'framed')
   assert.match(fs.readFileSync(log, 'utf8'), /advance:framed \| PASS/)
 })
+
+// BUG-768 regression
+test('a decide refused by a broken GOAL.md leaves no decision row', () => {
+  // The ledger row was appended before the state commit, so a decide the command
+  // reported as failed was still honored by the next advance (BUG-768).
+  const runDir = freshRun({ type: 'decision_review' })
+  confirmFrame(runDir)
+  const before = readState(runDir)
+  const goal = path.join(runDir, 'frame/GOAL.md')
+  fs.rmSync(goal, { force: true })
+  fs.mkdirSync(goal)
+
+  assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'frame_run', option: 'confirm' } }))
+  assert.doesNotMatch(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), /^\| DEC-002 /m)
+  assert.deepEqual(readState(runDir), before)
+})
+
+test('a decide whose CURRENT.md is a directory leaves no decision row', () => {
+  // The card's second mechanism: `CURRENT.md` replaced by a directory.
+  const runDir = freshRun({ type: 'decision_review' })
+  confirmFrame(runDir)
+  const current = path.join(runDir, 'CURRENT.md')
+  fs.rmSync(current, { force: true })
+  fs.mkdirSync(current)
+  const rows = path.join(runDir, 'decisions/DECISIONS.md')
+  const before = fs.readFileSync(rows, 'utf8')
+
+  assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'frame_run', option: 'confirm' } }))
+  assert.equal(fs.readFileSync(rows, 'utf8'), before)
+})

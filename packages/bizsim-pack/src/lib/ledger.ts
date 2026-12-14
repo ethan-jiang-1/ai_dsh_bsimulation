@@ -18,9 +18,8 @@ import { planDigest } from './digest.ts'
 import { headerValue } from './md.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
 import { portableCaseText } from './paths.ts'
-import { PHASES, mutateState, nowIso, readState, withLock, type RunState } from './state.ts'
+import { PHASES, mutateStateWithAudit, nowIso, readState, withLock, type RunState } from './state.ts'
 import { appendContained, writeAtomic } from './write.ts'
-import { deriveCompass } from './navigation.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
 import { asText } from './value.ts'
 
@@ -373,13 +372,11 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
       })
     }
     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`
-    // The compass is derived inside the state commit, which runs after this row is
-    // written; if the compass cannot be derived the command fails with the row
-    // already on disk and the next advance honors a decision that failed
-    // (BUG-768). Prove derivability first, then write.
-    deriveCompass(runDir, state)
-    appendContained(runDir, 'decisions/DECISIONS.md', row)
-    mutateState(runDir, (next) => {
+    // Row, state, and compass are one commit. The derivation reads the ledger (the
+    // H0 confirmation and the review route), so the row being committed is passed
+    // through or the compass describes the world before it (BUG-768).
+    const pending = { type, option }
+    mutateStateWithAudit(runDir, (next) => {
       next.active_decision = id
       // A multi-member set is the H1 fact; the single-slot active candidate is
       // only set by a one-member selection (the legacy single-candidate path).
@@ -402,7 +399,7 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
       } else {
         next.status = 'human_review_needed'
       }
-    })
+    }, { append: { file: 'decisions/DECISIONS.md', text: row }, pending })
     return id
   })
 }

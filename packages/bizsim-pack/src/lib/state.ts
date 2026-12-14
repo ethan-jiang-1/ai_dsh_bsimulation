@@ -632,6 +632,8 @@ export function mutateStateWithAudit(
   options: MutateStateOptions & {
     /** A run-relative file whose full text must land in the same transaction. */
     readonly append?: { readonly file: string; readonly text: string } | undefined
+    /** The decision this append commits, so the compass renders the post-commit world. */
+    readonly pending?: { readonly type?: string | undefined; readonly option?: string | undefined } | undefined
   } = {},
 ): RunState {
   return withLock(runDir, () => {
@@ -644,7 +646,7 @@ export function mutateStateWithAudit(
     if (options.expect && !options.expect(state)) {
       throw new Error(options.staleMessage ?? 'run moved while the write was parked')
     }
-    const compass = deriveCompass(runDir, next)
+    const compass = deriveCompass(runDir, next, options.pending ?? null)
     const entries: { file: string; text: string }[] = [
       { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
       { file: 'CURRENT.md', text: compass },
