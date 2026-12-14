@@ -45,8 +45,8 @@
 - 台阶: n/a
 - 实际跑了什么:
   - `vitest run` over the thirteen affected suites (commands, publish, session-link, compat, research, lifecycle, failure-rerun, state, module-surface, defensive-coverage, did-settlement, commands-errors, transaction-matrix) → 197 passed
-  - `pnpm test` → (recorded at close)
-  - `pnpm verify --strict-warnings` → (recorded at close)
+  - `pnpm test` → 305 files, 2913 cases passed
+  - `pnpm verify --strict-warnings` → 32 gates PASS (all four evidence lines ✅)
   - `pnpm backlog:prove-red <card>` per member → eleven RED/GREEN pairs
 - 证据坐标: the eleven `- 永久回归:` lines in the member cards, plus `tests/cli/commands.spec.ts :: one command, one commit: a failed second write leaves the case byte-identical`
 - 先红检查: every red observed the half-committed world (status/iteration/rotation/row/readiness survived, or the second request appeared), not a missing module or a broken fixture; the per-card 先红 lines record the received value.

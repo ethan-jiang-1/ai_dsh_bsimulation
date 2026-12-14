@@ -26,7 +26,7 @@
   - `vitest run tests/cli/commands-errors.spec.ts` → 24 passed
   - `vitest run tests/lib/case/case-archive.spec.ts tests/contracts/defensive-coverage.spec.ts` → 24 passed
   - `vitest run` over the ten affected suites (`commands-errors`, `paths`, `artifact-gates`, `brief.e2e`, `case-archive`, `case-export`, `commands`, `publish`, `transaction-matrix`, `state.e2e`) → 250 passed
-  - `pnpm test` → 305 files, all cases passed (re-run after the review sweep)
+  - `pnpm test` → 305 files, 2913 cases passed (re-run after the review sweep)
   - `pnpm verify --strict-warnings` → 32 gates PASS (all four evidence lines ✅)
   - `vitest run tests/cli/commands-errors.spec.ts tests/lib/case/case-archive.spec.ts tests/lib/run/state.e2e.ts tests/cli/lifecycle.e2e.ts` → 70 passed, then `case-archive` 20 passed with the purge faces
   - `pnpm backlog:prove-red BUG-787-write-failure-absolute-path` → RED then GREEN (re-run after the review sweep)
