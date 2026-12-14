@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-14-single-agent-harness-borrowing/](2026-12-14-single-agent-harness-borrowing/README.md) | 结合 `vendor/dsh` 原生能力与 Git 历史 781 条漏网 Bug 教训，为生产态研发 Harness 与运行态 BizSim 插件 Harness 从 `single-agent-engineering` 借鉴哪些机制、哪些先用 DSH 原生、哪些须克制？ | 用户委托（2026-12-14） | 3 份 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
