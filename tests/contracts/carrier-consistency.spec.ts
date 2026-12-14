@@ -16,6 +16,7 @@ import { PANEL_REPORTS } from '../../packages/bizsim-pack/src/lib/gates/panel.ts
 import { REQUIRED_COLUMNS, BASIS_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/basis.ts'
 import { GATES } from '../../packages/bizsim-pack/src/lib/check.ts'
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs'
+import { BIZSIM_TYPED_TOOL_NAMES } from '../../packages/bizsim-pack/src/host/typed-tools.ts'
 import { parseDocument, findSection } from '../../packages/bizsim-pack/src/lib/document.ts'
 
 /**
@@ -331,4 +332,56 @@ test('multi-period-cashflow cases expose simulation method in CURRENT.md and bsi
   } finally {
     fs.rmSync(ws, { recursive: true, force: true })
   }
+})
+
+function extractBizSimTypedToolTokens(text: string): string[] {
+  return [...new Set([...text.matchAll(/\bbizsim_[a-z0-9_]+\b/g)].map(m => m[0]))]
+}
+
+function assertCarrierTypedToolAlignment(
+  rel: string,
+  text: string,
+  registered: ReadonlySet<string>,
+): string[] {
+  const normRel = rel.replaceAll('\\', '/')
+  const tokens = extractBizSimTypedToolTokens(text)
+  const isWorker = WORKER_ROLES.some(role => normRel.includes(`/presets/${role}/`))
+  if (isWorker) {
+    assert.deepEqual(tokens, [], `worker carrier ${normRel} must not reference bizsim_* typed tools`)
+  }
+  for (const tok of tokens) {
+    assert.ok(registered.has(tok), `${normRel} references unregistered typed tool "${tok}"`)
+  }
+  return tokens
+}
+
+test('shipped Lead carriers guide typed tool usage cleanly within byte ceilings', () => {
+  const registered = new Set<string>(BIZSIM_TYPED_TOOL_NAMES)
+  const patchesAndSkills = [
+    ...walkMarkdown(PRESETS_DIR),
+    ...fs.readdirSync(PRESETS_DIR)
+      .map(role => path.join(PRESETS_DIR, role, 'preset.patch.yml'))
+      .filter(file => fs.existsSync(file)),
+    path.join(SCAFFOLD_DIR, 'AGENTS.md'),
+  ]
+  const foundInLead = new Set<string>()
+  for (const file of patchesAndSkills) {
+    const rel = path.relative(ROOT, file)
+    const text = fs.readFileSync(file, 'utf8')
+    for (const tok of assertCarrierTypedToolAlignment(rel, text, registered)) {
+      foundInLead.add(tok)
+    }
+  }
+  for (const expected of BIZSIM_TYPED_TOOL_NAMES) {
+    assert.ok(foundInLead.has(expected), `Lead carriers must guide registered typed tool "${expected}"`)
+  }
+  // Negative falsifiers: synthetic worker mention and unregistered token both throw.
+  assert.throws(
+    () => assertCarrierTypedToolAlignment('packages\\bizsim-pack\\presets\\validator\\SKILL.md', 'Call bizsim_calc', registered),
+    /must not reference bizsim_\* typed tools/,
+  )
+  assert.throws(
+    () => assertCarrierTypedToolAlignment('packages/bizsim-pack/presets/lead/SKILL.md', 'Call bizsim_ghost', registered),
+    /unregistered typed tool/,
+  )
 })

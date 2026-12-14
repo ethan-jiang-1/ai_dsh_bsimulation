@@ -9,7 +9,7 @@ If the case is already at `reviewed`, skip the assessment rewrite and go to the
 H1 route step; do not advance to `reviewed` again.
 
 Write `assessment/ASSESSMENT.md`; its header carries the current
-`source_iteration` and `source_basis_digest` (from `state.json` / `bsim digest`).
+`source_iteration` and `source_basis_digest` (from `bizsim_state`, `state.json`, or `bsim digest`).
 
 1. Core conclusion (one paragraph; what is supported and what is not).
 2. Decision question and boundary.
@@ -53,7 +53,7 @@ For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
    ## Decision brief
    <!-- bizsim:brief:end -->
    ```
-3. Run `./bin/bsim check <run> --gate assessment` and `--gate brief`, then
+3. Verify via `bizsim_check` or `./bin/bsim check <run> --gate assessment` and `--gate brief`, then
    `./bin/bsim advance <run> --to reviewed`; the v9+ structure gate requires the
    brief too.
 

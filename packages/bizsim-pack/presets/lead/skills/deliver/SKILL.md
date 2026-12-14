@@ -37,7 +37,7 @@ description: Use when the human has decided to close or adopt and the Lead must 
 4. Every material claim cites B-*, D-*, or an evidence file. No unsourced
    numbers. The `Human decision record` cites a real `DEC-*`; `Open gaps` has
    content (write `none` when there is none).
-5. Run `./bin/bsim check <run> --gate brief` and `--gate final`, then
+5. Inspect readiness with `bizsim_state`, run `bizsim_check` or `./bin/bsim check <run> --gate brief` and `--gate final`, then
    `./bin/bsim advance <run> --to closed` (it also runs `structure`).
 6. Call `present` on `deliverables/FINAL.md`.
 7. Run `./bin/bsim publish <run>`; it verifies the session log's

@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 type: Feature
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:p2-rev
+review_note: PASS (subagent:p2-rev). AC1: tests/checks/eval/oracle-ecg.test.ts + probes/eval/oracle.ts (RED->GREEN, SSOT SHARED_FORMULAS/CASHFLOW_METRIC_LABELS, shellStatements/unwrapStatementHead isShellCalcCommand, !isError, non-explain bizsim_calc, selfCheckOracle); AC2: packages/bizsim-pack/presets/lead/preset.patch.yml (5894B<=6200B), 5 Lead skills, scaffold/AGENTS.md, tests/contracts/carrier-consistency.spec.ts (BIZSIM_TYPED_TOOL_NAMES + worker zero-mention + negative controls); AC3: probes/eval/run.ts real DSH web-host composition (dsh-web-replay + mode=bind/view + deepseek-flash + Mb=0), 2 bizsim_* eval slices (21 total), refreshed assembled/lead-short/lead-bsim-init snapshots, verify(32/32)/spec(145/1500)/e2e(60/582)/checks(102/837)/evidence(7/23)/self-check(21)/surface-audit(clean) PASS.
 ---
 
 # Issue: Fix Eval Oracle ECG bugs and align Lead skills/manual with BizSim typed tools
 
-> 来源研究：[single-agent-harness-borrowing](../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
+> 来源研究：[single-agent-harness-borrowing](../../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
 
 ## 问题与期望结果
 
@@ -59,3 +63,7 @@ type: Feature
 - why_this_many: 1 contract change on `agent/orchestration` aligning shipped Lead carriers and carrier-consistency contracts with `bizsim_*` typed tools while fixing the repo eval oracle
 - not_split_because: The eval oracle fix, carrier guidance updates, snapshot refreshes, and new eval cases verify one coherent Lead typed-tool adoption loop
 - landing_order: 2/4
+
+## 落地关联
+
+- change: `eval-oracle-ecg-and-typed-tools-skill-sync` (archived 2026-12-14)

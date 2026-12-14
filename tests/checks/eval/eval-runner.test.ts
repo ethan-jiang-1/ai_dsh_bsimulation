@@ -10,9 +10,9 @@ import { ROOT } from '../../helpers/paths.ts'
 
 const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
 
-test('stage-slice suite covers 15-20 slices across all 7 categories, counter-examples, and metamorphic variants', () => {
+test('stage-slice suite covers 15-30 slices across all 7 categories, counter-examples, and metamorphic variants', () => {
   const cases = loadEvalCases()
-  assert.ok(cases.length >= 15 && cases.length <= 20, `expected 15..20 slices, got ${cases.length}`)
+  assert.ok(cases.length >= 15 && cases.length <= 30, `expected 15..30 slices, got ${cases.length}`)
   const categories = new Set(cases.map(c => c.category))
   for (const required of [
     'h0_intake',
@@ -91,13 +91,13 @@ test('--list and --compare report expected exit codes cleanly', async () => {
   }
 })
 
-test('runSelfCheck calibrates all 19 slices (No-op=0, Gold=1) and runs keyless DeepSeekHarness replay', { timeout: 180_000 }, async () => {
+test('runSelfCheck calibrates all 21 slices (No-op=0, Gold=1) and runs keyless DSH web-profile replay', { timeout: 180_000 }, async () => {
   const res = await runSelfCheck()
   assert.equal(res.ok, true)
-  assert.equal(res.sliceCount, 19)
+  assert.equal(res.sliceCount, 21)
   assert.equal(res.oracleCheck.ok, true)
   assert.equal(res.selfCompare.ok, true)
-  assert.equal(res.replay.mode, 'dsh-sdk-replay')
+  assert.equal(res.replay.mode, 'dsh-web-replay')
   assert.equal(res.replay.persistedVersion, 4)
   assert.match(res.replay.finalResponse, /BIZSIM-LEAD-RECORD-OK/)
   assert.ok(res.replay.leadToolsCount > res.replay.validatorToolsCount, 'validator must expose strictly fewer tools than lead')

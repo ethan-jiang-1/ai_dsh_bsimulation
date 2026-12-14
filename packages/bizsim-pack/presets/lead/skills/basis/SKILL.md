@@ -50,9 +50,9 @@ Rules:
   goes through `research/plan.json` approval (`research
   approve`) during `basis` before `basis_authorize` (re-compute digest after
   recording new `SRC-*`/Basis rows). Lead owns an approved research batch.
-- Computed outputs belong in `scenarios/`, never here (`derived_metric` inputs must cite `B-*` rows and be computed by `./bin/bsim calc <run>` in `scenarios/model.json` for `what-if` or `scenarios/timeseries.json` for `multi-period-cashflow`, never hand-written).
-- Then run `./bin/bsim check <run> --gate basis` and
-  `./bin/bsim check <run> --gate sources`.
+- Computed outputs belong in `scenarios/`, never here (`derived_metric` inputs must cite `B-*` rows and be computed via `bizsim_calc` / `./bin/bsim calc <run>` in `scenarios/model.json` for `what-if` or `scenarios/timeseries.json` for `multi-period-cashflow`, never hand-written).
+- Then inspect state via `bizsim_state` and verify gates via `bizsim_check` (or `./bin/bsim check <run> --gate basis` and
+  `./bin/bsim check <run> --gate sources`).
 - Advance the phase to `basis` before authorizing:
   `./bin/bsim advance <run> --to basis`.
 - Authorize the material basis before simulation, as its own control Ask

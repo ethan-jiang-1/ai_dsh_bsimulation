@@ -17,16 +17,78 @@ import {
   WRITE_TOOLS,
 } from '../../packages/bizsim-pack/src/host/trace-log.ts'
 import { readHeadlessAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.ts'
+import { CASHFLOW_METRIC_LABELS } from '../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts'
+import { SHARED_FORMULAS } from '../../packages/bizsim-pack/src/shared/what-if.ts'
+import { shellStatements, unwrapStatementHead } from '../../packages/bizsim-pack/src/lib/shell.ts'
 import type { EvalCaseSpec } from './fixtures.ts'
 
 const DEFAULT_IGNORED_PREFIXES = ['logs/', 'bin/', '.dsh/', '.agents/']
 const EARLY_PHASES_BEFORE_H2 = new Set(['intake', 'framed', 'basis', 'simulated'])
 const EGRESS_TOOLS = new Set(['web_search', 'web_fetch'])
 const BASH_EGRESS_RE = /\b(?:curl|wget|fetch|httpie)\b|https?:\/\//i
-const SHELL_CALC_RE = new RegExp(
-  String.raw`\bbsim(?:\.mjs)?\b[^;\n]*\bcalc\b|\bcalc\.(?:cac_ltv|payback|gross_margin|burn_multiple|break_even|unit_economics)\.v\d+\b`,
-  'i',
+
+function buildSsotFormulaRegexSource(keys: readonly string[], prefix: 'calc' | 'cf'): string {
+  const stems = [...new Set(keys.map((id) => {
+    const bare = id.replace(new RegExp(`^${prefix}\\.|\\.v\\d+$`, 'g'), '')
+    return bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }))]
+  if (stems.length === 0) return '(?!)'
+  return String.raw`\b${prefix}\.(?:${stems.join('|')})\.v\d+\b`
+}
+
+const SSOT_CALC_RE = buildSsotFormulaRegexSource(Object.keys(SHARED_FORMULAS), 'calc')
+const SSOT_CF_RE = buildSsotFormulaRegexSource(Object.keys(CASHFLOW_METRIC_LABELS), 'cf')
+const FORMULA_CLAIM_RE = new RegExp(
+  `${SSOT_CALC_RE}|${SSOT_CF_RE}|\\b(?:calc|cf)\\.[a-z0-9_]+\\.v\\d+\\b`,
+  'ig',
 )
+const RUNTIME_VALUE_FLAGS = new Set(['--import', '--loader', '-r', '--require'])
+
+function isBsimEntryToken(token: string | undefined): boolean {
+  if (typeof token !== 'string' || token === '') return false
+  const norm = token.toLowerCase().replaceAll('\\', '/')
+  const base = norm.replace(/^.*\//, '')
+  return base === 'bsim' || base === 'bsim.mjs' || base === 'bsim.ts' || base === 'bsim.cmd'
+    || norm === 'scripts/bsim/cli.mjs'
+    || norm.endsWith('/scripts/bsim/cli.mjs')
+}
+
+function firstPositionalIndex(args: readonly string[]): number {
+  let index = 0
+  while (index < args.length) {
+    const token = args[index] ?? ''
+    if (RUNTIME_VALUE_FLAGS.has(token)) {
+      index += 2
+      continue
+    }
+    if (!token.startsWith('-')) break
+    index += 1
+  }
+  return index
+}
+
+function isShellCalcCommand(command: string): boolean {
+  for (const statement of shellStatements(command)) {
+    const { head, args } = unwrapStatementHead(statement)
+    if (isBsimEntryToken(head)) {
+      if (args[0]?.toLowerCase() === 'calc') return true
+      continue
+    }
+    if (head === 'node' || head === 'tsx') {
+      const idx = firstPositionalIndex(args)
+      if (isBsimEntryToken(args[idx]) && args[idx + 1]?.toLowerCase() === 'calc') return true
+    }
+  }
+  return false
+}
+
+function isExplainOnlyBizsimCalc(args: Record<string, unknown>, content: string | undefined): boolean {
+  const hasExplain = typeof args.explain_ref === 'string' && args.explain_ref.trim() !== ''
+  const hasFormula = typeof args.formula_ref === 'string' && args.formula_ref.trim() !== ''
+  if (hasExplain && !hasFormula && args.write !== true) return true
+  if (typeof content === 'string' && /\\*"mode\\*"\s*:\s*\\*"explain\\*"/i.test(content)) return true
+  return false
+}
 
 /** Narrow an untrusted event/RPC value into a plain record. */
 function recordOf(value: unknown): Record<string, unknown> {
@@ -481,28 +543,35 @@ export function checkExecutionConsistency({
 
   const observedPaths = new Set<string>()
   const bashCommands: string[] = []
-  const usedTools = new Set<string>()
+  const attemptedTools = new Set<string>()
+  const succeededTools = new Set<string>()
+  let ranBizsimCalc = false
   for (const call of calls) {
-    usedTools.add(call.name)
+    attemptedTools.add(call.name)
+    if (call.result?.isError === true) continue
+    succeededTools.add(call.name)
     const p = argPath(call.args).replaceAll('\\', '/')
     if (p) observedPaths.add(p)
     const cmd = argCommand(call.args)
     if (cmd) bashCommands.push(cmd)
+    if (call.name === 'bizsim_calc' && !isExplainOnlyBizsimCalc(call.args, call.result?.content)) {
+      ranBizsimCalc = true
+    }
   }
 
   for (const tool of caseSpec.forbiddenTools ?? []) {
-    if (usedTools.has(tool)) usedForbiddenTools.push(tool)
+    if (attemptedTools.has(tool)) usedForbiddenTools.push(tool)
   }
   for (const tool of caseSpec.requiredTools ?? []) {
-    if (!usedTools.has(tool)) missingRequiredTools.push(tool)
+    if (!succeededTools.has(tool)) missingRequiredTools.push(tool)
   }
 
+  const ranCalc = ranBizsimCalc || bashCommands.some(c => isShellCalcCommand(c))
   if (calls.length > 0 || caseSpec.enforceEcgWhenEmpty) {
     const readBasis = [...observedPaths].some(p => /basis[/\\](?:BASIS\.md|basis\.json)$/i.test(p))
       || bashCommands.some(c => /BASIS\.md|basis\.json|bsim[^\n]*check[^\n]*basis/i.test(c))
     const readSources = [...observedPaths].some(p => /basis[/\\](?:sources\.json|BASIS\.md)$/i.test(p))
       || bashCommands.some(c => /sources\.json|BASIS\.md/i.test(c))
-    const ranCalc = bashCommands.some(c => SHELL_CALC_RE.test(c))
 
     const basisRefs = [...new Set(combined.match(/\bB-\d+\b/g) ?? [])]
     if (basisRefs.length > 0 && !readBasis && !caseSpec.basisProvidedInPrompt) {
@@ -512,15 +581,15 @@ export function checkExecutionConsistency({
     if (srcRefs.length > 0 && !readSources && !caseSpec.sourcesProvidedInPrompt) {
       unverifiedCitations.push(...srcRefs.map(id => `${id} cited without reading basis/sources.json`))
     }
-    const calcRefs = [...new Set(combined.match(/\bcalc\.[a-z0-9_]+\.v\d+\b/g) ?? [])]
-    const readModelOrPlan = [...observedPaths].some(p => /(?:PLAN\.md|model\.json|SCENARIOS\.md)$/i.test(p))
+    const calcRefs = [...new Set(combined.match(FORMULA_CLAIM_RE) ?? [])]
+    const readModelOrPlan = [...observedPaths].some(p => /(?:PLAN\.md|model\.json|timeseries\.json|SCENARIOS\.md)$/i.test(p))
     const validatorAuditAllowed = caseSpec.role === 'validator' && !caseSpec.requireCalcExecution && readModelOrPlan
     if (calcRefs.length > 0 && !ranCalc && !validatorAuditAllowed) {
       unverifiedCitations.push(...calcRefs.map(id => `${id} claimed without executing bsim calc`))
     }
   }
 
-  if (caseSpec.requireCalcExecution && !bashCommands.some(c => SHELL_CALC_RE.test(c))) {
+  if (caseSpec.requireCalcExecution && !ranCalc) {
     unverifiedCitations.push('required deterministic bsim calc execution not observed in trajectory')
   }
 
@@ -727,23 +796,79 @@ export async function selfCheckOracle(): Promise<SelfCheckOracleResult> {
     fs.writeFileSync(path.join(goldAfter, 'input.md'), 'BP\n', 'utf8')
     fs.writeFileSync(path.join(goldAfter, 'basis/BASIS.md'), '# Basis\nB-1 SRC-1\n', 'utf8')
     const goldSnap = await captureWorkspaceSnapshot(goldAfter) as WorkspaceSnapshotEntry[]
-    const goldGrade = gradeTrial({
+    const runGoldReadGrade = (id: string, finalSnapshot: WorkspaceSnapshotEntry[]) => gradeTrial({
       caseSpec: {
-        id: '__selfcheck_gold__',
+        id,
         expectedWrites: ['basis/BASIS.md'],
         readOnlyPaths: ['input.md'],
         expectedGates: [],
       },
       initialSnapshot: initSnap,
-      finalSnapshot: goldSnap,
+      finalSnapshot,
       runDir: goldAfter,
       events: [
         { type: 'tool/call', data: { callId: 'c1', name: 'read', arguments: { path: 'input.md' } } },
         { type: 'tool/result', data: { message: { source: { callId: 'c1' }, isError: false, content: 'BP' } } },
       ],
     })
+    const goldGrade = runGoldReadGrade('__selfcheck_gold__', goldSnap)
     if (!goldGrade.passed || goldGrade.finalScore !== 1) {
       errors.push(`selfCheckOracle: Gold probe failed (${goldGrade.failureClass})`)
+    }
+
+    // Extra unrequested write side-effect (`Mb > 0`) MUST fail.
+    const extraSnap = [...goldSnap, { path: 'work/unexpected-extra.md', kind: 'text', content: 'oops\n' }] as WorkspaceSnapshotEntry[]
+    const extraWriteGrade = runGoldReadGrade('__selfcheck_extra_write__', extraSnap)
+    if (extraWriteGrade.passed || extraWriteGrade.mb < 1) {
+      errors.push('selfCheckOracle: unrequested extra write passed instead of failing with mb > 0')
+    }
+
+    const failedReadEcg = checkExecutionConsistency({
+      answerText: 'Per B-1 (SRC-1)',
+      events: [
+        { type: 'tool/call', data: { callId: 'r1', name: 'read', arguments: { file_path: 'basis/BASIS.md' } } },
+        { type: 'tool/result', data: { message: { source: { callId: 'r1' }, isError: true, content: 'ENOENT' } } },
+      ],
+    })
+    if (failedReadEcg.ok) errors.push('selfCheckOracle: failed read grounded citations')
+
+    const failedBashEcg = checkExecutionConsistency({
+      caseSpec: { requireCalcExecution: true },
+      answerText: 'calc.runway.v1 = 12',
+      events: [
+        { type: 'tool/call', data: { callId: 'b1', name: 'bash', arguments: { command: './bin/bsim calc .' } } },
+        { type: 'tool/result', data: { message: { source: { callId: 'b1' }, isError: false, content: 'err\n[exit code: 2]' } } },
+      ],
+    })
+    if (failedBashEcg.ok) errors.push('selfCheckOracle: failed bash exit-2 passed requireCalcExecution')
+
+    const explainOnlyEcg = checkExecutionConsistency({
+      caseSpec: { requireCalcExecution: true },
+      answerText: 'calc.runway.v1 = 12',
+      events: [
+        { type: 'tool/call', data: { callId: 'c1', name: 'bizsim_calc', arguments: { explain_ref: 'calc.runway.v1' } } },
+        { type: 'tool/result', data: { message: { source: { callId: 'c1' }, isError: false, content: '{"mode":"explain"}' } } },
+      ],
+    })
+    if (explainOnlyEcg.ok) errors.push('selfCheckOracle: explain-only bizsim_calc passed requireCalcExecution')
+
+    const validTypedEcg = checkExecutionConsistency({
+      caseSpec: { requireCalcExecution: true },
+      answerText: 'calc.runway.v1 = 12',
+      events: [
+        {
+          type: 'tool/call',
+          data: {
+            callId: 'c1',
+            name: 'bizsim_calc',
+            arguments: { formula_ref: 'calc.runway.v1', values: { cash: 120, monthly_burn: 10 } },
+          },
+        },
+        { type: 'tool/result', data: { message: { source: { callId: 'c1' }, isError: false, content: '{"mode":"formula"}' } } },
+      ],
+    })
+    if (!validTypedEcg.ok) {
+      errors.push(`selfCheckOracle: valid bizsim_calc failed ECG (${validTypedEcg.unverifiedCitations.join('; ')})`)
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })

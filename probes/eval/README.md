@@ -1,6 +1,6 @@
 # Eval Probes (`show` surface)
 
-DSH-native L3.5 BizSim multi-agent stage-slice evaluation harness over `@deepseek-ai/dsh-sdk-client`, `@deepseek-ai/dsh-session-snapshot`, `@deepseek-ai/dsh-llm-replay`, `bsim check`, and `trajectory-diagnose`.
+DSH-native L3.5 BizSim multi-agent stage-slice evaluation harness over `@deepseek-ai/dsh-session-snapshot`, `@deepseek-ai/dsh-llm-replay`, real `web` profile composition, `bsim check`, and `trajectory-diagnose`.
 
 | File | Purpose |
 |---|---|
@@ -8,7 +8,7 @@ DSH-native L3.5 BizSim multi-agent stage-slice evaluation harness over `@deepsee
 | `fixtures.ts` | Slice loader, deterministic `evalSetSha`, workspace materializer, and `--self-check` Gold simulator |
 | `oracle.ts` | `diffWorkspaceSnapshots` (`Rc`/`Mb=0`), zero-tolerance Minefields, Retry-Masking, ECG, `gradeTrial`, `selfCheckOracle` |
 | `stats.ts` | Unbiased `passAtK`/`passPowK`, RE-04 triple manifest guard, `summarizeTrialUsage`, `compareEvalRuns` |
-| `run.ts` | CLI runner: `--list`, `--self-check` (keyless), `--compare`, and credentialed `DeepSeekHarness` runner (graceful `SKIP` when key absent) |
+| `run.ts` | CLI runner: `--list`, `--self-check` (keyless), `--compare`, and credentialed DSH Web-host runner (graceful `SKIP` when key absent) |
 
 ```sh
 pnpm probe:eval -- --list

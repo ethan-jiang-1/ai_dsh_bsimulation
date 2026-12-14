@@ -41,6 +41,6 @@ resolves the npm binary from `PATH` automatically (or accepts `--dsh-bin /path/t
   workflow combining DSH native tools (`ui-trajectory`, `/export`,
   `inspector-profile`) with `trajectory.ts`, see
   [dev-environment](../docs/engineering/dev-environment.md#troubleshooting-with-dsh-native-tools-and-bizsim-probes).
-- [eval/](eval/README.md) — `L3.5` DSH-native multi-agent stage-slice evaluation harness (`fixtures.ts`, `oracle.ts`, `stats.ts`, `run.ts`, `cases/`) built atop `DeepSeekHarness`, `@deepseek-ai/dsh-session-snapshot`, `@deepseek-ai/dsh-llm-replay`, `bsim check`, and `trajectory-diagnose` (`pnpm probe:eval -- --self-check` for keyless calibration; credentialed `pnpm probe:eval` skips cleanly with exit 0 when keys are absent).
+- [eval/](eval/README.md) — `L3.5` DSH-native multi-agent stage-slice evaluation harness (`fixtures.ts`, `oracle.ts`, `stats.ts`, `run.ts`, `cases/`) built atop DSH Web host composition (`--from-default-profile web`), `@deepseek-ai/dsh-session-snapshot`, `@deepseek-ai/dsh-llm-replay`, `bsim check`, and `trajectory-diagnose` (`pnpm probe:eval -- --self-check` for keyless calibration; credentialed `pnpm probe:eval` skips cleanly with exit 0 when keys are absent).
 
 A probe result is an observation, not a success claim.

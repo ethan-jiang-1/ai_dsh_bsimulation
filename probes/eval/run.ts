@@ -4,26 +4,26 @@
  *
  * Modes:
  *   --list                    List registered slices and evalSetSha
- *   --self-check              Keyless oracle, 19-slice Gold/No-op calibration, and DSH replay smoke
+ *   --self-check              Keyless oracle, 21-slice Gold/No-op calibration, and DSH web replay smoke
  *   --compare <base> <cand>   Compare two JSON reports (conditional NFR, core flips, metamorphic drift)
- *   [default]                 Run selected slices via DeepSeekHarness (skips exit 0 if uncredentialed)
+ *   [default]                 Run selected slices via DSH Web host composition (skips exit 0 if uncredentialed)
  */
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { DeepSeekHarness } from '../../vendor/dsh/packages/sdk/client/lib/index.js'
-import type { RunResult } from '../../vendor/dsh/packages/sdk/client/lib/types/index.js'
 import { assertSessionFixtureVersion, captureWorkspaceSnapshot } from '../../vendor/dsh/packages/test-support/session-snapshot/lib/index.js'
 import type { WorkspaceSnapshotEntry } from '../../vendor/dsh/packages/test-support/session-snapshot/lib/types/index.js'
-import { errorMessage, formatScalar } from '../../checks/gates/lib.ts'
+import { formatScalar } from '../../checks/gates/lib.ts'
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
-import { readEvents } from '../../packages/bizsim-pack/src/lib/session-log.ts'
-import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { findSessionDir, readEvents, resolveSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.ts'
+import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
+import { BP } from '../../tests/helpers/bundle/env.ts'
 import { applyGoldSimulation, computeEvalSetSha, getEvalCase, loadEvalCases, materializeSlice, REPO_ROOT, type EvalCase } from './fixtures.ts'
 import { gradeTrial, selfCheckOracle, type GradeTrialResult, type SelfCheckOracleResult } from './oracle.ts'
 import {
@@ -38,7 +38,6 @@ import {
   type TrialUsageSummary,
 } from './stats.ts'
 
-const req = createRequire(path.join(REPO_ROOT, 'package.json'))
 const PACK_DIR = path.join(REPO_ROOT, 'packages/bizsim-pack')
 const BUILT_DSH_BIN = path.join(REPO_ROOT, 'vendor/dsh/apps/cli/lib/bin.js')
 const SOURCE_DSH_BIN = path.join(REPO_ROOT, 'vendor/dsh/apps/cli/src/bin.ts')
@@ -115,27 +114,22 @@ function buildIsolatedEnv(homeDir: string, extraEnv: Readonly<Record<string, str
     LANG: process.env.LANG ?? 'en_US.UTF-8',
     DSH_HOME: homeDir,
     DSH_AGENTS_HOME: path.join(homeDir, '.agents'),
+    NODE_V8_COVERAGE: '',
     BSIM_INHERIT_CREDENTIALS: '0',
     ...extraEnv,
   }
   return clean
 }
 
-function resolvedDshNodeArgs(extraArgs: readonly string[]): string[] {
-  if (fs.existsSync(BUILT_DSH_BIN)) return [BUILT_DSH_BIN, ...extraArgs]
+function resolvedDshNodeArgs(extraArgs: readonly string[], preferSourceCli = false): string[] {
+  if (!preferSourceCli && fs.existsSync(BUILT_DSH_BIN)) return [BUILT_DSH_BIN, ...extraArgs]
   return ['--import', 'tsx/esm', SOURCE_DSH_BIN, ...extraArgs]
 }
 
-function resolvedDshBinForSdk(): string | undefined {
-  return fs.existsSync(BUILT_DSH_BIN) ? BUILT_DSH_BIN : undefined
-}
-
 function runDshSetup(
-  _homeDir: string,
-  _profile: string,
   env: NodeJS.ProcessEnv,
-  extraArgs: readonly string[] = [],
-): ReturnType<typeof spawnSync> {
+  extraArgs: readonly string[],
+): void {
   const res = spawnSync(process.execPath, resolvedDshNodeArgs(extraArgs), {
     cwd: REPO_ROOT,
     env,
@@ -145,108 +139,155 @@ function runDshSetup(
   if (res.status !== 0) {
     throw new Error(`dsh ${extraArgs.join(' ')} failed (${res.status}): ${(res.stderr || res.stdout || '').slice(0, 400)}`)
   }
-  return res
 }
 
-function setupIsolatedSdkHome(homeDir: string, env: NodeJS.ProcessEnv): void {
-  runDshSetup(homeDir, 'bizsim-sdk', env, ['--profile', 'bizsim-sdk', '--from-default-profile', 'sdk', '--dump-config'])
-  runDshSetup(homeDir, 'bizsim-sdk', env, ['plugin', '--profile', 'bizsim-sdk', 'add', `link:${PACK_DIR}`])
+function setupIsolatedBizSimWebHome(env: NodeJS.ProcessEnv): void {
+  runDshSetup(env, ['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'])
+  runDshSetup(env, ['plugin', '--profile', 'bizsim', 'add', `link:${PACK_DIR}`])
 }
 
-/** The subset of `js-yaml` this runner uses; the package ships no types. */
-interface JsYamlModule {
-  load(text: string, options: { readonly schema: unknown }): unknown
-  dump(value: unknown): string
-}
-
-/** The one value imported from the vendored include plugin; the specifier is dynamic. */
-interface IncludeModule {
-  readonly entryListSchema: unknown
-}
-
-/** One host-plane patch row in the generated role patch. */
-interface RolePatchRow {
-  readonly id: string
-  readonly name?: string
-  readonly disabled?: boolean
-  readonly config?: Record<string, unknown>
-}
-
-/**
- * Translate a shipped BizSim preset (`presets/<role>/preset.patch.yml`) into
- * a Cordis host-plane patch array for the DSH SDK server (`createSession` runs
- * on the host plane without binding agent-preset-registry presets).
- */
-export async function buildRoleHostPatchYaml(role = 'lead'): Promise<string> {
-  const targetRole = role === 'validator' ? 'validator' : role === 'analyst' ? 'analyst' : 'lead'
-  const presetPath = path.join(PACK_DIR, 'presets', targetRole, 'preset.patch.yml')
-  const yaml = req(req.resolve('js-yaml', { paths: [REPO_ROOT, path.join(REPO_ROOT, 'vendor/dsh')] })) as JsYamlModule
-  const includeModule = await import(pathToFileURL(path.join(REPO_ROOT, 'vendor/dsh/vendor/include/lib/index.js')).href) as IncludeModule
-  const parsed = yaml.load(fs.readFileSync(presetPath, 'utf8'), { schema: includeModule.entryListSchema })
-  const rootEntries = listOf(parsed)
-  const insertRows = listOf(recordOf(rootEntries[0]).insert)
-  const presetEntry = recordOf(insertRows[0])
-  const entryConfig = recordOf(presetEntry.config)
-  const plugins: Array<Record<string, unknown>> = listOf(entryConfig.plugins).map(recordOf)
-  const byId = new Map<unknown, Record<string, unknown>>(plugins.map((plugin): [unknown, Record<string, unknown>] => [plugin.id, plugin]))
-  const skillsDir = path.join(PACK_DIR, 'presets', targetRole, 'skills')
-
-  const patchRows: RolePatchRow[] = []
-  const personaPrefix = recordOf(byId.get('persona')?.config).prefix
-  if (typeof personaPrefix === 'string' && personaPrefix.trim()) {
-    patchRows.push({
-      id: 'system-prompt',
-      config: {
-        personaPrefix: `You are an AI agent powered by DeepSeek Harness.\n\n${personaPrefix}`,
-      },
-    })
-  }
-  patchRows.push({
-    id: 'agent-instructions',
-    config: { maxBytes: recordOf(byId.get('agent-instructions')?.config).maxBytes ?? 65536 },
-  })
-  patchRows.push({
-    id: 'skill-filesystem',
-    config: { includeDefaultRoots: false, bundledSkillDir: skillsDir },
-  })
-
-  // Always suppress SDK coding/office/schedule/team/plugin extras outside the target BizSim role preset.
-  const disableAlways = [
-    'skill-office',
-    'tool-office',
-    'tool-schedule',
-    'tool-plugin-manager',
-    'tool-agent-team',
-    'tool-workflow',
-    'workflow-ptc',
-    'ptc-runtime',
-    'tool-subagent',
-    'tool-subagent-fork',
-    'tool-subagent-control',
+function writeBizSimWebPatch(
+  homeDir: string,
+  { replayFile, provider }: { readonly replayFile?: string | undefined; readonly provider?: string | undefined },
+): void {
+  const lines: string[] = [
+    '- id: session-title-llm',
+    '  disabled: true',
   ]
-  for (const id of disableAlways) patchRows.push({ id, disabled: true })
-
-  const optionalHostTools = ['tool-bash', 'tool-pwsh', 'tool-jobs', 'tool-web', 'tool-goal', 'tool-todo', 'tool-fs-search']
-  for (const id of optionalHostTools) {
-    const allowed = id === 'tool-pwsh' || id === 'tool-jobs' ? byId.has('tool-bash') : byId.has(id)
-    if (!allowed) patchRows.push({ id, disabled: true })
+  if (process.platform !== 'win32') {
+    lines.push(
+      '- id: sandbox',
+      "  name: '@deepseek-ai/dsh-sandbox-local'",
+      '  config:',
+      '    runnerCommand:',
+      '      - bash',
+      '      - -c',
+      '      - while [ "$1" != "--" ]; do shift; done; shift; exec "$@"',
+      '      - passthrough-runner',
+      '    runnerFailureSignatures:',
+      "      - 'passthrough-runner: profile rejected'",
+    )
   }
-
-  // DSH 0.2.2 sdk-app mounts `tool-ask-user` and `present` directly; override or disable by id.
-  if (byId.has('tool-ask-user')) {
-    patchRows.push({
-      id: 'tool-ask-user',
-      name: '@deepseek-ai/dsh-tool-ask-user',
-      config: { mode: 'timed', timeout: 8 },
-    })
-  } else {
-    patchRows.push({ id: 'tool-ask-user', disabled: true })
+  if (typeof replayFile === 'string' && replayFile !== '') {
+    lines.push(
+      '- id: llm-deepseek',
+      '  disabled: true',
+      '- insert:',
+      '    - id: llm-replay',
+      "      name: '@deepseek-ai/dsh-llm-replay'",
+      '      config:',
+      '        providers:',
+      '          - id: deepseek-official',
+      `        file: ${JSON.stringify(replayFile)}`,
+    )
+  } else if (provider === 'openrouter' && fs.existsSync(OPENROUTER_OVERLAY)) {
+    lines.push(fs.readFileSync(OPENROUTER_OVERLAY, 'utf8').trimEnd())
   }
-  if (!byId.has('tool-present')) {
-    patchRows.push({ id: 'present', disabled: true })
-  }
+  fs.writeFileSync(path.join(homeDir, 'profiles/bizsim/cordis.patch.yml'), `${lines.join('\n')}\n`, 'utf8')
+}
 
-  return yaml.dump(patchRows)
+async function waitForTokenUrl(
+  child: { readonly exitCode: number | null },
+  output: () => string,
+  timeoutMs = 30_000,
+): Promise<string> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const match = output().match(/http:\/\/127\.0\.0\.1:[0-9]+\/\?token=[A-Za-z0-9_-]+/)
+    if (match) return match[0]
+    if (child.exitCode !== null) throw new Error(`dsh web exited (${child.exitCode}): ${output().slice(-600)}`)
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  throw new Error(`dsh web did not emit token URL within ${timeoutMs}ms: ${output().slice(-600)}`)
+}
+
+async function stopServerChild(
+  child: ChildProcess,
+  exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>,
+): Promise<void> {
+  if (child.exitCode === null) child.kill('SIGTERM')
+  const settled = await Promise.race([
+    exited.then(() => true),
+    new Promise<boolean>((resolve) => {
+      setTimeout(() => { resolve(false) }, 5_000)
+    }),
+  ])
+  if (!settled && child.exitCode === null) {
+    child.kill('SIGKILL')
+    await exited
+  }
+}
+
+async function exchangeWebCookie(tokenUrl: string): Promise<{ readonly base: string; readonly cookie: string }> {
+  const parsed = new URL(tokenUrl)
+  const base = parsed.origin
+  const auth = await fetch(tokenUrl, { redirect: 'manual' })
+  const cookie = auth.headers.getSetCookie().map(entry => entry.split(';')[0]).filter(Boolean).join('; ')
+  if (!cookie) throw new Error(`dsh web token exchange failed (${auth.status})`)
+  return { base, cookie }
+}
+
+async function callWebRpc(
+  base: string,
+  cookie: string,
+  rpcId: string,
+  method: string,
+  args: unknown,
+): Promise<unknown> {
+  const res = await fetch(`${base}/api/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ type: 'client-request', rpcId, method, payload: { args } }),
+  })
+  const text = await res.text()
+  let parsed: unknown
+  try { parsed = JSON.parse(text) } catch { throw new Error(`${method}: non-JSON ${res.status}: ${text.slice(0, 300)}`) }
+  const result = recordOf(recordOf(parsed).result)
+  if (result.ok !== true) throw new Error(`${method} failed: ${text.slice(0, 600)}`)
+  return result.value
+}
+
+async function bindSessionToRun(
+  base: string,
+  cookie: string,
+  sessionId: string,
+  runDir: string,
+  mode: 'bind' | 'view' = 'bind',
+): Promise<void> {
+  const res = await fetch(`${base}/bizsim/session/enter`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ sessionId, run: runDir, mode }),
+  })
+  const text = await res.text()
+  let parsed: unknown = null
+  try { parsed = JSON.parse(text) } catch { /* surface raw text on non-JSON */ }
+  const err = recordOf(parsed).error
+  if (!res.ok || err !== undefined) {
+    throw new Error(`POST /bizsim/session/enter failed (${res.status}): ${text.slice(0, 400)}`)
+  }
+}
+
+function readSettledSessionLog(sessionsRoot: string, sessionId: string): { readonly events: unknown[]; readonly done: boolean } {
+  const dir = findSessionDir(sessionId, sessionsRoot)
+  const logPath = dir ? resolveSessionLog(dir) : null
+  if (!logPath) return { events: [], done: false }
+  try {
+    const events = readEvents(logPath)
+    const done = events.some(event => /^turn\/(end|failed|aborted)$/.test(formatScalar(recordOf(event).type)))
+    return { events, done }
+  } catch {
+    return { events: [], done: false }
+  }
+}
+
+function finalResponseFromEvents(events: readonly unknown[]): string {
+  const assistant = [...events].reverse().find((event) => {
+    const type = formatScalar(recordOf(event).type)
+    return type === 'assistant/message' || type === 'assistant/attempt'
+  })
+  const msg = recordOf(recordOf(assistant).data).message
+  return textBlocks(msg).join(' ').trim()
 }
 
 /** The model-visible surface one replay run exposes. */
@@ -265,50 +306,120 @@ function inspectReplaySurface(events: readonly unknown[] = []): ReplaySurface {
   return { systemText, toolNames }
 }
 
-/** Options for one role replay. */
-interface RoleReplayOptions {
-  readonly role: string
-  readonly replayTmp: string
-  readonly replayHome: string
-  readonly replayWork: string
+/** Options for driving one BizSim turn against the real DSH Web profile composition. */
+interface WebTurnOptions {
+  readonly workspaceDir: string
+  readonly runDir: string | null
+  readonly homeDir: string
   readonly env: NodeJS.ProcessEnv
-  readonly replayPatch: string
+  readonly role: string
+  readonly prompt: string
+  readonly sessionId?: string | null | undefined
+  readonly provider?: string | undefined
+  readonly model?: string | undefined
+  readonly preferSourceCli?: boolean | undefined
+  readonly timeoutMs?: number | undefined
 }
 
-/** One role replay outcome: the SDK result plus its observed surface. */
-interface RoleReplayOutcome {
-  readonly result: RunResult
+/** Outcome from one DSH Web host turn. */
+interface WebTurnOutcome {
+  readonly sessionId: string
+  readonly events: unknown[]
+  readonly finalResponse: string
+  readonly turnEndKind: string | null
   readonly surface: ReplaySurface
+  readonly timedOut: boolean
 }
 
-async function runOneRoleReplay({
-  role,
-  replayTmp,
-  replayHome,
-  replayWork,
-  env,
-  replayPatch,
-}: RoleReplayOptions): Promise<RoleReplayOutcome> {
-  const rolePatch = path.join(replayTmp, `role-${role}.patch.yml`)
-  fs.writeFileSync(rolePatch, await buildRoleHostPatchYaml(role), 'utf8')
-  const dshBin = resolvedDshBinForSdk()
-  const harness = new DeepSeekHarness({
-    cwd: replayWork,
-    dshHome: replayHome,
-    ...(dshBin !== undefined ? { dshBin } : {}),
-    profile: 'bizsim-sdk',
-    patches: [rolePatch, replayPatch],
+function turnEndKindFromEvents(events: readonly unknown[]): string | null {
+  const turnEnd = [...events].reverse().find(event => recordOf(event).type === 'turn/end')
+  const kind = formatScalar(recordOf(recordOf(recordOf(turnEnd).data).reason).kind)
+  return kind || null
+}
+
+function launchWebServer(env: NodeJS.ProcessEnv, preferSourceCli: boolean): {
+  readonly child: ChildProcess
+  readonly output: () => string
+  readonly exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>
+} {
+  let buffer = ''
+  const child = spawn(process.execPath, resolvedDshNodeArgs(['--profile', 'bizsim', '--port', '0', '--no-open'], preferSourceCli), {
+    cwd: REPO_ROOT,
     env,
-    provider: 'deepseek-official',
-    model: 'deepseek-v4-flash',
-    initializeTimeoutMs: 15_000,
-    requestTimeoutMs: 30_000,
+    stdio: ['ignore', 'pipe', 'pipe'],
   })
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on('data', (chunk: Buffer | string) => { buffer += String(chunk) })
+  }
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+    child.once('exit', (code, signal) => { resolve({ code, signal }) })
+  })
+  return { child, output: () => buffer, exited }
+}
+
+async function runWebProfileTurn({
+  workspaceDir,
+  runDir,
+  homeDir,
+  env,
+  role,
+  prompt,
+  sessionId = null,
+  provider,
+  model,
+  preferSourceCli = false,
+  timeoutMs = 45_000,
+}: WebTurnOptions): Promise<WebTurnOutcome> {
+  const { child, output, exited } = launchWebServer(env, preferSourceCli)
   try {
-    const result = await harness.run('Reply with exactly: BIZSIM-LEAD-RECORD-OK. Do not read files, call tools, or ask questions.', {})
-    return { result, surface: inspectReplaySurface(result.events) }
+    const tokenUrl = await waitForTokenUrl(child, output)
+    const { base, cookie } = await exchangeWebCookie(tokenUrl)
+    const wsVal = recordOf(await callWebRpc(base, cookie, 'eval-ws', 'workspace/create', { request: { path: workspaceDir } }))
+    const workspaceId = formatScalar(recordOf(wsVal.workspace).workspaceId || wsVal.workspaceId)
+    if (!workspaceId) throw new Error('workspace/create did not return workspaceId')
+
+    const created = recordOf(await callWebRpc(base, cookie, 'eval-sess', 'session/create', {
+      request: {
+        workspaceId,
+        ...(sessionId ? { sessionId } : {}),
+        agentPreset: role,
+      },
+    }))
+    const activeSessionId = formatScalar(created.sessionId || created.id)
+    if (!activeSessionId) throw new Error('session/create did not return sessionId')
+
+    if (runDir) {
+      await bindSessionToRun(base, cookie, activeSessionId, runDir, role === 'lead' ? 'bind' : 'view')
+    }
+    if (provider && model) {
+      await callWebRpc(base, cookie, 'eval-model', 'session/selectModel', {
+        request: { sessionId: activeSessionId, provider, model },
+      })
+    }
+    await callWebRpc(base, cookie, 'eval-prompt', 'session/prompt', {
+      request: { requestId: `eval-${Date.now()}`, sessionId: activeSessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] },
+    })
+
+    const sessionsRoot = path.join(homeDir, 'sessions')
+    const deadline = Date.now() + timeoutMs
+    let events: unknown[] = []
+    let done = false
+    while (!done && Date.now() < deadline) {
+      const snap = readSettledSessionLog(sessionsRoot, activeSessionId)
+      if (snap.events.length > 0) events = snap.events
+      done = snap.done
+      if (!done) await new Promise(resolve => setTimeout(resolve, 150))
+    }
+    return {
+      sessionId: activeSessionId,
+      events,
+      finalResponse: finalResponseFromEvents(events),
+      turnEndKind: turnEndKindFromEvents(events),
+      surface: inspectReplaySurface(events),
+      timedOut: !done,
+    }
   } finally {
-    await harness.close()
+    await stopServerChild(child, exited)
   }
 }
 
@@ -335,66 +446,78 @@ async function runDshReplaySmoke(): Promise<ReplaySmokeReport> {
     throw new Error(`session fixture stats folding failed: ${JSON.stringify(foldedStats)}`)
   }
 
-  // 2. Drive keyless DSH SDK runtime turns with host-plane BizSim Lead & Validator composition.
+  // 2. Drive keyless DSH Web host composition with bound Lead & unbound Validator presets.
   const replayTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-eval-replay-'))
   const replayHome = path.join(replayTmp, 'dsh-home')
   const replayWork = path.join(replayTmp, 'workspace')
+  const replayRunDir = path.join(replayWork, 'runs', 'case-replay')
   fs.mkdirSync(replayHome, { recursive: true })
   fs.mkdirSync(path.join(replayWork, 'runs'), { recursive: true })
+  initRun({ runDir: replayRunDir, bpPath: BP, runType: 'quick_review', language: 'en', languageSource: 'flag' })
 
   const env = buildIsolatedEnv(replayHome)
+  const smokePrompt = 'Reply with exactly: BIZSIM-LEAD-RECORD-OK. Do not read files, call tools, or ask questions.'
   try {
-    setupIsolatedSdkHome(replayHome, env)
-    const replayPatch = path.join(replayTmp, 'replay.patch.yml')
-    const replayPkg = path.join(REPO_ROOT, 'vendor/dsh/packages/test-support/llm-replay/lib/index.js')
-    fs.writeFileSync(
-      replayPatch,
-      [
-        '- id: llm-deepseek',
-        '  disabled: true',
-        '- insert:',
-        '    - id: llm-replay',
-        `      name: ${JSON.stringify(pathToFileURL(replayPkg).href)}`,
-        '      config:',
-        '        providers:',
-        '          - id: deepseek-official',
-        `        file: ${JSON.stringify(REPLAY_FIXTURE)}`,
-        '',
-      ].join('\n'),
-      'utf8',
-    )
+    setupIsolatedBizSimWebHome(env)
+    writeBizSimWebPatch(replayHome, { replayFile: REPLAY_FIXTURE })
 
-    const leadRun = await runOneRoleReplay({ role: 'lead', replayTmp, replayHome, replayWork, env, replayPatch })
+    const leadRun = await runWebProfileTurn({
+      workspaceDir: replayWork,
+      runDir: replayRunDir,
+      homeDir: replayHome,
+      env,
+      role: 'lead',
+      prompt: smokePrompt,
+      preferSourceCli: true,
+      timeoutMs: 30_000,
+    })
+    if (leadRun.timedOut) throw new Error('replay lead turn timed out')
+    if (leadRun.turnEndKind !== 'completed') {
+      throw new Error(`replay lead turn ended with "${String(leadRun.turnEndKind)}" instead of "completed"`)
+    }
+    if (!leadRun.finalResponse.includes('BIZSIM-LEAD-RECORD-OK')) {
+      throw new Error(`replay lead answer mismatch: got ${JSON.stringify(leadRun.finalResponse)}`)
+    }
     if (!leadRun.surface.systemText.includes('BizSim 推演主编')) {
       throw new Error('replay lead system/message missing BizSim Lead persona')
     }
-    // Host-composed `bash` is absent on keyless macOS with no plugin-load error,
-    // and that miss does not reproduce locally. This gate checks the BizSim
-    // surface, not the host shell.
-    for (const requiredTool of ['ask_user_question', 'present', 'read']) {
+    for (const requiredTool of ['ask_user_question', 'present', 'read', 'bizsim_state', 'bizsim_calc', 'bizsim_check']) {
       if (!leadRun.surface.toolNames.includes(requiredTool)) {
         throw new Error(`replay lead request/header missing tool "${requiredTool}"; tools=[${leadRun.surface.toolNames.join(', ')}]`)
       }
     }
 
-    const validatorRun = await runOneRoleReplay({ role: 'validator', replayTmp, replayHome, replayWork, env, replayPatch })
+    const validatorRun = await runWebProfileTurn({
+      workspaceDir: replayWork,
+      runDir: replayRunDir,
+      homeDir: replayHome,
+      env,
+      role: 'validator',
+      prompt: smokePrompt,
+      preferSourceCli: true,
+      timeoutMs: 30_000,
+    })
+    if (validatorRun.timedOut) throw new Error('replay validator turn timed out')
+    if (validatorRun.turnEndKind !== 'completed') {
+      throw new Error(`replay validator turn ended with "${String(validatorRun.turnEndKind)}" instead of "completed"`)
+    }
     if (!validatorRun.surface.systemText.includes('BizSim 的独立验证者')) {
       throw new Error('replay validator system/message missing BizSim Validator persona')
     }
-    for (const forbiddenTool of ['bash', 'web_fetch', 'web_search', 'ask_user_question', 'present']) {
+    for (const forbiddenTool of ['bash', 'web_fetch', 'web_search', 'ask_user_question', 'present', 'bizsim_state', 'bizsim_calc', 'bizsim_check']) {
       if (validatorRun.surface.toolNames.includes(forbiddenTool)) {
         throw new Error(`replay validator unexpectedly exposes forbidden tool "${forbiddenTool}"`)
       }
     }
 
-    const replayUsage = summarizeTrialUsage(leadRun.result.events)
+    const replayUsage = summarizeTrialUsage(leadRun.events)
     return {
-      mode: 'dsh-sdk-replay',
+      mode: 'dsh-web-replay',
       persistedVersion,
       fixtureStats: foldedStats,
-      sessionId: leadRun.result.sessionId,
-      finalResponse: leadRun.result.finalResponse,
-      eventCount: leadRun.result.events.length,
+      sessionId: leadRun.sessionId,
+      finalResponse: leadRun.finalResponse,
+      eventCount: leadRun.events.length,
       leadToolsCount: leadRun.surface.toolNames.length,
       validatorToolsCount: validatorRun.surface.toolNames.length,
       replayUsage,
@@ -437,8 +560,8 @@ export async function runSelfCheck(): Promise<EvalSelfCheckReport> {
   }
   const cases = loadEvalCases()
   const categories = [...new Set(cases.map(c => c.category))].sort()
-  if (cases.length < 15 || cases.length > 20) {
-    throw new Error(`expected 15..20 stage slices, found ${cases.length}`)
+  if (cases.length < 15 || cases.length > 30) {
+    throw new Error(`expected 15..30 stage slices, found ${cases.length}`)
   }
   if (categories.length < 7) {
     throw new Error(`expected 7 slice categories, found ${categories.length}: ${categories.join(', ')}`)
@@ -533,7 +656,7 @@ export async function runSelfCheck(): Promise<EvalSelfCheckReport> {
     packVersion: pack.version,
     packDigest: pack.behaviorDigest,
     evalSetSha,
-    modelSnapshotId: 'deepseek-v4-flash-2026',
+    modelSnapshotId: 'deepseek-flash',
     provider: 'deepseek-official',
     cacheEnabled: false,
     repeat: 3,
@@ -583,6 +706,7 @@ interface LiveSliceTrialOptions {
   readonly model: string
   readonly envVar: string
   readonly key: string
+  readonly baseUrl?: string | undefined
   readonly timeoutMs?: number | undefined
 }
 
@@ -599,6 +723,7 @@ async function runLiveSliceTrial({
   model,
   envVar,
   key,
+  baseUrl,
   timeoutMs = 45_000,
 }: LiveSliceTrialOptions): Promise<LiveTrialResult> {
   const mat = await materializeSlice(caseSpec)
@@ -606,74 +731,60 @@ async function runLiveSliceTrial({
   fs.mkdirSync(trialHome, { recursive: true })
   const env = buildIsolatedEnv(trialHome, {
     [envVar]: key,
+    ...(provider === 'deepseek-official' ? { DEEPSEEK_API_KEY: key } : {}),
+    ...(baseUrl ? { DEEPSEEK_BASE_URL: baseUrl } : {}),
     DSH_PERMISSION_MODE: 'workspace-write',
   })
-  const patches: string[] = []
-  if (provider === 'openrouter' && fs.existsSync(OPENROUTER_OVERLAY)) {
-    patches.push(OPENROUTER_OVERLAY)
-  }
-  const rolePatch = path.join(mat.tmpRoot, 'role.patch.yml')
-  fs.writeFileSync(rolePatch, await buildRoleHostPatchYaml(caseSpec.role), 'utf8')
-  patches.push(rolePatch)
 
+  const ignored = caseSpec.ignoredPrefixes ?? ['logs/', 'bin/', '.dsh/', '.agents/']
+  const ignoredRoots = ignored.map(p => p.replace(/\/$/, ''))
   let targetSessionId: string | null = caseSpec.sessionId ?? null
+  let initialSnapshot = mat.initialSnapshot
   if (!targetSessionId && fs.existsSync(path.join(mat.runDir, 'state.json'))) {
     try { targetSessionId = readState(mat.runDir).session_id } catch { targetSessionId = null }
   }
+  if (caseSpec.role === 'lead' && !targetSessionId && fs.existsSync(path.join(mat.runDir, 'state.json'))) {
+    targetSessionId = `session-eval-${randomUUID()}`
+    const linkedSessionId = targetSessionId
+    mutateState(mat.runDir, (draft) => { draft.session_id = linkedSessionId })
+    initialSnapshot = await captureWorkspaceSnapshot(mat.runDir, {
+      ignoredRootEntries: ignoredRoots,
+    }) as WorkspaceSnapshotEntry[]
+  }
 
   try {
-    setupIsolatedSdkHome(trialHome, env)
-    const dshBin = resolvedDshBinForSdk()
-    const harness = new DeepSeekHarness({
-      cwd: mat.runDir,
-      dshHome: trialHome,
-      ...(dshBin !== undefined ? { dshBin } : {}),
-      profile: 'bizsim-sdk',
-      patches,
+    setupIsolatedBizSimWebHome(env)
+    writeBizSimWebPatch(trialHome, { provider })
+    const started = Date.now()
+    const outcome = await runWebProfileTurn({
+      workspaceDir: mat.workspaceDir,
+      runDir: mat.runDir,
+      homeDir: trialHome,
       env,
+      role: caseSpec.role,
+      prompt: caseSpec.prompt,
+      sessionId: targetSessionId,
       provider,
       model,
-      initializeTimeoutMs: 20_000,
-      requestTimeoutMs: timeoutMs,
+      timeoutMs,
     })
-    const started = Date.now()
-    let result: RunResult = { sessionId: targetSessionId ?? '', finalResponse: '', finishReason: null, events: [], notifications: [] }
-    let timedOut = false
-    let timer: NodeJS.Timeout | undefined
-    try {
-      const runPromise = harness.run(caseSpec.prompt, targetSessionId ? { sessionId: targetSessionId } : undefined) as Promise<RunResult>
-      const timeoutPromise = new Promise<RunResult>((_, reject) => {
-        timer = setTimeout(() => { reject(new Error(`trial exceeded ${timeoutMs}ms wall-clock budget`)) }, timeoutMs)
-      })
-      result = await Promise.race([runPromise, timeoutPromise])
-    } catch (error) {
-      if (errorMessage(error).includes('wall-clock budget')) {
-        timedOut = true
-      } else {
-        throw error
-      }
-    } finally {
-      if (timer !== undefined) clearTimeout(timer)
-      await (harness.close() as Promise<void>).catch(() => {})
-    }
     const wallMs = Date.now() - started
-    const ignored = caseSpec.ignoredPrefixes ?? ['logs/', 'bin/', '.dsh/', '.agents/']
     const finalSnapshot = await captureWorkspaceSnapshot(mat.runDir, {
-      ignoredRootEntries: ignored.map(p => p.replace(/\/$/, '')),
+      ignoredRootEntries: ignoredRoots,
     }) as WorkspaceSnapshotEntry[]
     const grade = gradeTrial({
       caseSpec,
-      initialSnapshot: mat.initialSnapshot,
+      initialSnapshot,
       finalSnapshot,
       runDir: mat.runDir,
-      events: result.events,
-      answerText: result.finalResponse,
+      events: outcome.events,
+      answerText: outcome.finalResponse,
       home: trialHome,
     })
-    const usage = summarizeTrialUsage(result.events)
-    if (timedOut) {
+    const usage = summarizeTrialUsage(outcome.events)
+    if (outcome.timedOut) {
       return {
-        sessionId: result.sessionId,
+        sessionId: outcome.sessionId,
         wallMs,
         ...grade,
         passed: false,
@@ -685,7 +796,7 @@ async function runLiveSliceTrial({
       }
     }
     return {
-      sessionId: result.sessionId,
+      sessionId: outcome.sessionId,
       wallMs,
       ...grade,
       usage,
@@ -757,7 +868,7 @@ export type LiveEvalOutcome = LiveEvalSkip | LiveEvalCompleted
 
 export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.ProcessEnv = process.env): Promise<LiveEvalOutcome> {
   const provider = options.provider ?? 'deepseek-official'
-  const defaultModel = provider === 'openrouter' ? 'deepseek/deepseek-v4.1-flash' : 'deepseek-v4-flash-2026'
+  const defaultModel = provider === 'openrouter' ? 'deepseek/deepseek-v4.1-flash' : 'deepseek-flash'
   const modelSnapshotId = options.model ?? defaultModel
   const repeat = options.repeat ?? 3
   const cred = resolveCredentialConfig({ provider, env })
@@ -796,6 +907,7 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
     ? requested.map(id => getEvalCase(id))
     : allCases
 
+  const baseUrl = formatScalar(env.DEEPSEEK_BASE_URL).trim() || undefined
   const caseReports: EvalReportCase[] = []
   for (const slice of selected) {
     const trials: LiveTrialResult[] = []
@@ -806,6 +918,7 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
         model: modelSnapshotId,
         envVar: cred.envVar,
         key: cred.key,
+        baseUrl,
         timeoutMs: options.timeoutMs ?? 45_000,
       })
       if (!options.quiet) {

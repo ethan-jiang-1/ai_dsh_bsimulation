@@ -35,9 +35,7 @@ procedure. Do not infer the phase from the directory listing.
 - The cockpit is read-only; never use it as a write surface or second answer.
 - A v7 run keeps its copied manual; drift is a warning, not a migration.
 ## Commands
-`./bin/bsim` is the run-local CLI (`BSIM_PACK` → installed profile → `PATH`); Windows:
-`bin\bsim.cmd`. `bsim list/index --workspace <project>` read `runs/`; legacy
-`BSIM_CASES`/`--data` were removed in 0.3.0.
+Lead prefers inner-loop typed tools (`bizsim_state`, `bizsim_calc`, `bizsim_check`); `./bin/bsim` (`bin\bsim.cmd`, `BSIM_PACK`→profile→`PATH`) owns `init`/`advance`/`decide`/`publish`. `bsim list/index --workspace <project>` read `runs/`.
 ```sh
 ./bin/bsim status <this-dir>; ./bin/bsim digest <this-dir>
 ./bin/bsim check <this-dir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>
