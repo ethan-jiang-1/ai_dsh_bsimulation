@@ -13,7 +13,7 @@ not copy it into the run bundle, we do not append custom `SessionEvent` types
 (DSH forbids unknown non-ignorable session events from external plugins), and we
 do not invent a parallel event stream.
 
-Operational host decisions that have no session-event home — `tools/pre-execute`
+Operational host decisions that have no session-event home — monotonic `ctx.tools.guard()`
 egress denials, headless HITL hits, Cockpit `/bizsim/*` 4xx/5xx refusals, and
 read-only `tools/result` runtime anomaly observations — emit through Cordis
 `ctx.logger('bizsim:...')` and persist via a disposable `ctx.logger.exporter()`

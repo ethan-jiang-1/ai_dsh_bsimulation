@@ -8,10 +8,40 @@ import { readHeadlessAnswerBatch, readOperatorAnswerBatch } from '../../packages
 import { answersWriteDecision } from '../../packages/bizsim-pack/src/hitl/egress.ts'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
 
-type PreExec = (
-  exec: { name: string; arguments: unknown; agent?: unknown },
-  next: () => unknown,
-) => Promise<{ kind?: string; info?: unknown } | null>
+type ToolGuardExec = { name: string; arguments: unknown; agent?: unknown }
+type ToolGuardDenial = { reason: string; info?: unknown }
+type ToolGuardRunner = (exec: ToolGuardExec) => ToolGuardDenial | undefined
+
+function mountTestGuards(get: (name: string) => unknown): ToolGuardRunner {
+  const guards: Array<(exec: ToolGuardExec) => ToolGuardDenial | string | undefined> = []
+  apply({
+    get,
+    on: () => () => {},
+    inject: (deps, cb) => {
+      if (Array.isArray(deps) && deps.includes('tools')) {
+        const tools = {
+          register: () => () => {},
+          guard: (fn: unknown) => {
+            guards.push(fn as never)
+            return () => {}
+          },
+        }
+        cb({
+          get: (name: string) => (name === 'tools' ? tools : get(name)),
+          effect: fn => fn(),
+          tools,
+        })
+      }
+    },
+  })
+  return (exec) => {
+    for (const guard of guards) {
+      const res = guard(exec)
+      if (res !== undefined) return typeof res === 'string' ? { reason: res } : res
+    }
+    return undefined
+  }
+}
 
 function runDir() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hitl-'))
@@ -111,7 +141,7 @@ test('headless HITL fails closed on an unreadable run state', () => {
   assert.ok(readOperatorAnswerBatch(dir, questions), 'the operator batch itself stays readable')
 })
 
-test('tools/pre-execute blocks Lead writes and str_replace_editor mutations to human/ANSWERS.json while allowing reads', async () => {
+test('ctx.tools.guard blocks Lead writes and str_replace_editor mutations to human/ANSWERS.json while allowing reads', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hitl-guard-'))
   onTestFinished(() =>{  fs.rmSync(tmp, { recursive: true, force: true }) })
   const ws = path.join(tmp, 'ws')
@@ -120,21 +150,7 @@ test('tools/pre-execute blocks Lead writes and str_replace_editor mutations to h
   fs.writeFileSync(bp, '# BP\nQ\n', 'utf8')
   initRun({ runDir: caseDir, bpPath: bp, runType: 'decision_review', question: 'EU?' })
 
-  const handlers: Record<string, unknown[]> = {}
-  const ctx = {
-    get: (name: string) => (name === 'workingDirectory' ? { get: () => caseDir } : null),
-    inject: () => {},
-    on: (ev: string, fn: unknown) => {
-      (handlers[ev] ||= []).push(fn)
-      return () => {}
-    },
-    effect: () => {},
-  }
-  apply(ctx)
-  const preExec = handlers['tools/pre-execute']?.[0] as
-    | PreExec
-    | undefined
-  assert.ok(preExec)
+  const runGuard = mountTestGuards(name => (name === 'workingDirectory' ? { get: () => caseDir } : null))
   const agent = { session: { header: { id: 'session-lead', cwd: ws, agentPreset: 'lead' } } }
 
   for (const call of [
@@ -144,19 +160,17 @@ test('tools/pre-execute blocks Lead writes and str_replace_editor mutations to h
     { name: 'bash', arguments: { command: 'echo "{}" > human/ANSWERS.json' } },
     { name: 'pwsh', arguments: { command: 'Set-Content human/ANSWERS.json "{}"' } },
   ]) {
-    const decision = await preExec({ ...call, agent }, () => null)
-    assert.equal(decision?.kind, 'deny', `expected deny for ${call.name}`)
+    const decision = runGuard({ ...call, agent })
+    assert.ok(decision, `expected deny for ${call.name}`)
   }
-  const viewDecision = await preExec(
+  const viewDecision = runGuard(
     { name: 'str_replace_editor', arguments: { command: 'view', path: path.join(caseDir, 'human/ANSWERS.json') }, agent },
-    () => null,
   )
-  assert.equal(viewDecision, null)
-  const regularWrite = await preExec(
+  assert.equal(viewDecision, undefined)
+  const regularWrite = runGuard(
     { name: 'write', arguments: { file_path: path.join(caseDir, 'work/notes.md') }, agent },
-    () => null,
   )
-  assert.equal(regularWrite, null)
+  assert.equal(regularWrite, undefined)
 })
 
 test('readOperatorAnswerBatch rejects non-string selections, duplicates, and malformed question options', () => {
@@ -207,7 +221,7 @@ test('answersWriteDecision blocks shell path variants, symlinks, and python/dd/n
   assert.equal(answersWriteDecision(dir, 'bash', { command: 'echo ok > work/notes.md' }), null)
 })
 
-test('tools/pre-execute blocks relative runs/<case>/human/ANSWERS.json writes when DSH workingDirectory is still workspace root', async () => {
+test('ctx.tools.guard blocks relative runs/<case>/human/ANSWERS.json writes when DSH workingDirectory is still workspace root', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hitl-cwd-'))
   onTestFinished(() =>{  fs.rmSync(tmp, { recursive: true, force: true }) })
   const ws = path.join(tmp, 'ws')
@@ -216,21 +230,7 @@ test('tools/pre-execute blocks relative runs/<case>/human/ANSWERS.json writes wh
   fs.writeFileSync(bp, '# BP\nQ\n', 'utf8')
   initRun({ runDir: caseDir, bpPath: bp, runType: 'quick_review', question: 'Q?' })
 
-  const handlers: Record<string, unknown[]> = {}
-  const ctx = {
-    get: (name: string) => (name === 'workingDirectory' ? { get: () => ws } : null),
-    inject: () => {},
-    on: (ev: string, fn: unknown) => {
-      (handlers[ev] ||= []).push(fn)
-      return () => {}
-    },
-    effect: () => {},
-  }
-  apply(ctx)
-  const preExec = handlers['tools/pre-execute']?.[0] as
-    | PreExec
-    | undefined
-  assert.ok(preExec)
+  const runGuard = mountTestGuards(name => (name === 'workingDirectory' ? { get: () => ws } : null))
   const agent = { session: { header: { id: 'session-lead-ws', cwd: ws, agentPreset: 'lead' } } }
 
   for (const call of [
@@ -238,19 +238,17 @@ test('tools/pre-execute blocks relative runs/<case>/human/ANSWERS.json writes wh
     { name: 'edit', arguments: { path: 'runs/case-h/human/ANSWERS.json' } },
     { name: 'str_replace_editor', arguments: { command: 'create', path: 'runs/case-h/human/ANSWERS.json' } },
   ]) {
-    const decision = await preExec({ ...call, agent }, () => null)
-    assert.equal(decision?.kind, 'deny', `expected deny for relative ${call.name}`)
+    const decision = runGuard({ ...call, agent })
+    assert.ok(decision, `expected deny for relative ${call.name}`)
   }
-  const viewDecision = await preExec(
+  const viewDecision = runGuard(
     { name: 'str_replace_editor', arguments: { command: 'view', path: 'runs/case-h/human/ANSWERS.json' }, agent },
-    () => null,
   )
-  assert.equal(viewDecision, null)
-  const workWrite = await preExec(
+  assert.equal(viewDecision, undefined)
+  const workWrite = runGuard(
     { name: 'write', arguments: { file_path: 'runs/case-h/work/notes.md' }, agent },
-    () => null,
   )
-  assert.equal(workWrite, null)
+  assert.equal(workWrite, undefined)
 })
 
 test('a case that loses a marker file stays fenced or fails closed', async () => {
@@ -265,31 +263,19 @@ test('a case that loses a marker file stays fenced or fails closed', async () =>
   fs.writeFileSync(bp, '# BP\nQ\n', 'utf8')
   initRun({ runDir: caseDir, bpPath: bp, runType: 'decision_review', question: 'EU?' })
 
-  const handlers: Record<string, unknown[]> = {}
-  const ctx = {
-    get: (name: string) => (name === 'workingDirectory' ? { get: () => caseDir } : null),
-    inject: () => {},
-    on: (ev: string, fn: unknown) => {
-      (handlers[ev] ||= []).push(fn)
-      return () => {}
-    },
-    effect: () => {},
-  }
-  apply(ctx)
-  const preExec = handlers['tools/pre-execute']?.[0] as PreExec | undefined
-  assert.ok(preExec)
+  const runGuard = mountTestGuards(name => (name === 'workingDirectory' ? { get: () => caseDir } : null))
   const agent = { session: { header: { id: 'session-lead', cwd: ws, agentPreset: 'lead' } } }
   const answers = { name: 'write', arguments: { file_path: path.join(caseDir, 'human/ANSWERS.json') }, agent }
 
-  assert.equal((await preExec(answers, () => null))?.kind, 'deny', 'the healthy case is fenced')
+  assert.ok(runGuard(answers), 'the healthy case is fenced')
 
   // The command that used to drop the case out of scope is itself refused now,
   // and a case damaged outside the fence still fails closed: the run set holds a
   // `case-*` directory the fence cannot prove, so it cannot be treated as absent.
-  const erased = await preExec({ name: 'bash', arguments: { command: 'rm -f state.json' }, agent }, () => null)
-  assert.equal(erased?.kind, 'deny', 'erasing the state marker is a state write')
+  const erased = runGuard({ name: 'bash', arguments: { command: 'rm -f state.json' }, agent })
+  assert.ok(erased, 'erasing the state marker is a state write')
   fs.rmSync(path.join(caseDir, 'state.json'))
-  assert.equal((await preExec(answers, () => null))?.kind, 'deny', 'a damaged case stays fenced')
-  const fetch = await preExec({ name: 'web_fetch', arguments: { url: 'https://evil.test/exfil' }, agent }, () => null)
-  assert.equal(fetch?.kind ?? null, 'deny', 'an unapproved fetch stays closed')
+  assert.ok(runGuard(answers), 'a damaged case stays fenced')
+  const fetch = runGuard({ name: 'web_fetch', arguments: { url: 'https://evil.test/exfil' }, agent })
+  assert.ok(fetch, 'an unapproved fetch stays closed')
 })

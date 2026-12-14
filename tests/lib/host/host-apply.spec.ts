@@ -8,19 +8,36 @@ import { tempDir } from '../../helpers/paths.ts'
 
 test('the host half wires the present receipt and its existing listeners', () => {
   const listeners: Array<{ name: string; fn: (...args: never[]) => unknown }> = []
+  const guards: unknown[] = []
   const on: HostContext['on'] = (name: string, fn: (...args: never[]) => unknown) => {
     listeners.push({ name, fn })
     return () => {}
   }
   const ctx: HostContext = {
     on,
-    inject: () => {},
+    inject: (deps, cb) => {
+      if (Array.isArray(deps) && deps.includes('tools')) {
+        const tools = {
+          register: () => () => {},
+          guard: (fn: unknown) => {
+            guards.push(fn)
+            return () => {}
+          },
+        }
+        cb({
+          get: (key: string) => (key === 'tools' ? tools : null),
+          effect: fn => fn(),
+          tools,
+        })
+      }
+    },
     get: () => null,
   }
   assert.doesNotThrow(() => { apply(ctx) })
   assert.ok(listeners.some(entry => entry.name === 'session/event'), 'missing session/event listener')
   assert.ok(listeners.some(entry => entry.name === 'user-questions/request'), 'missing HITL listener')
-  assert.ok(listeners.some(entry => entry.name === 'tools/pre-execute'), 'missing egress listener')
+  assert.ok(listeners.some(entry => entry.name === 'tools/result'), 'missing tools/result listener')
+  assert.ok(guards.length >= 2, 'missing monotonic ctx.tools.guard() registrations')
 })
 
 test('the present listener is harmless for a non-present event', () => {

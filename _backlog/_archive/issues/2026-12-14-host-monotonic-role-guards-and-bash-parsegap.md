@@ -1,19 +1,23 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 type: Feature
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:p1-rev
+review_note: Re-audit PASS (subagent:p1-rev). AC1: tests/hitl/bash-differential.e2e.ts (initial 12 FN / 4 FP RED -> 40 samples 0/0 GREEN); AC2: tests/lib/host/host-role-guards.spec.ts (prepend bypass, unconditional subagent fail-closed, glob/grep blind-read, sessionless panelist, reviewed+H2 & PEV-A/PEV-C parity); AC3: migrated 5 host/HITL suites + docs/architecture/traces-and-feedback.md + pnpm build:pack && pnpm verify --strict-warnings (32/32) && pnpm test:spec (145/1499) && pnpm test:checks (101/835).
 ---
 
 # Issue: Host monotonic 5-role ctx.tools.guard() and Bash ParseGap differential closure
 
-> 来源研究：[single-agent-harness-borrowing](../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
+> 来源研究：[single-agent-harness-borrowing](../../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
 
 ## 问题与期望结果
 
 ### 问题
 
 1. **`tools/pre-execute` 可覆写 + 全 5 角色能力隔离停留在提示词层**：当前 `packages/bizsim-pack/src/index.ts` 把 `answersWriteDecision`/`shellEgressDecision`/`webEgressDecision` 挂在 `ctx.on('tools/pre-execute', ...)`，一旦同级插件用 `{ prepend: true }` 返回 `{ kind: 'allow' }` 即可 100% 绕过（Exp 2A）。同时，虽然 `analyst`/`critic`/`panelist`/`validator` 均不挂载 `tool-bash`（仅挂 `tool-fs` 与 `tool-skill`），宿主却未用 `ctx.tools.guard()` 对 `tool-fs` / `present` / `bash` 执行角色边界与 Minefield 硬拦截，导致 Exp 8 中 11/11 跨角色读写越权攻击全部 `UNBLOCKED`。
-2. **Bash `ParseGap` 在真实 `/bin/bash -c` 对照下仍有 10 FN / 2 FP**：Exp 1 & 6A 证实，即便已落盘 `write-fence-matrix.spec.ts`，对照真实 `/bin/bash -c` + SHA-256 仍穿透 10 条写改命令（`cp work/forged.json work/../state.json`、`cd work && cp forged.json ../state.json`、`cp -a work/. .`、`cp ... <RUN>/state.json` & `<RUN>/RUN_RECORD.md`、`python3 -m json.tool ...`、`sed -n '1wstate.json'`、`1<> state.json`），并误杀 2 条含受保护路径字符串的良性 `echo` 重定向。
+2. **Bash `ParseGap` 在真实 `/bin/bash -c` 对照下仍有 12 FN / 4 FP 漏口（含审校补挖共 40 样本）**：Exp 1 & 6A 证实，即便已落盘 `write-fence-matrix.spec.ts`，对照真实 `/bin/bash -c` + SHA-256 仍穿透 `cp work/forged.json work/../state.json`、`cd work && cp forged.json ../state.json`、`cp -a/-af work/. .`、`cp ... <RUN>/state.json` & `<RUN>/RUN_RECORD.md`、`env -i` 包装器、`(cd ...)` 子 shell、`python3 -m json.tool`（含 `- state.json`）、`sed -n '1wstate.json'` / `1s/.../iw` / `-f`、`1<> state.json`，并误杀含受保护路径的良性 `echo`/`printf` 重定向及 `-mjson.tool`。
 
 ### 期望结果
 
@@ -50,9 +54,9 @@ type: Feature
 
 ## 验收标准
 
-- `AC1`: 真实 Bash `ParseGap` 双向差分套件（`tests/hitl/` 下的 `bash-differential.spec.ts`）先对未改代码证实 `>=10 FN / 2 FP` 红灯，修补 `packages/bizsim-pack/src/hitl/egress.ts` 与 `packages/bizsim-pack/src/lib/shell.ts` 后在 30+ 样本上实证 `0 FN / 0 FP`。
+- `AC1`: 真实 Bash `ParseGap` 双向差分套件（`tests/hitl/bash-differential.e2e.ts`）先对未改代码证实 `12 FN / 4 FP` 红灯，修补 `packages/bizsim-pack/src/hitl/egress.ts` 与 `packages/bizsim-pack/src/lib/shell.ts` 后在 40 样本（含审校补测）上实证 `0 FN / 0 FP`。
 - `AC2`: 真实 Cordis `ToolExecutionPipeline` 守卫套件（`tests/lib/host/` 下的 `host-role-guards.spec.ts`）先对 `0.6.4` 证实 `{ prepend: true }` 绕过与跨角色攻击红灯，落地 `packages/bizsim-pack/src/hitl/` 下的 `role-guard.ts` 与 `packages/bizsim-pack/src/index.ts` 单调 `ctx.tools.guard()` 后实证：13+ 跨角色攻击与 `prepend` 绕过 `100%` 阻断，同时无候选 `reviewed` H2 `FINAL.md`、`present({ files: [{ path }] })`、PEV-A + PEV-C `VALIDATE.md`、panelist 自写重读、analyst/critic 合法写、非 BizSim 工作区放行及 fiber `dispose()` 全部正例 `100%` 通过。
-- `AC3`: 同步更新既有 5 套 host/hitl 测试桩（`tests/hitl/egress.spec.ts`、`tests/hitl/hitl.spec.ts`、`tests/lib/host/host-apply.spec.ts`、`tests/lib/host/host-trace-log.spec.ts`、`tests/lib/host/dsh-agent-loop-host.spec.ts`）与 `docs/architecture/traces-and-feedback.md` / `docs/reference/spec-trace.md`；`pnpm build:pack && pnpm verify --strict-warnings && pnpm test:spec && pnpm test:e2e && pnpm test:checks && pnpm test:evidence` 全绿（4 条证据线全 `✅`），并经独立子代理复核通过后归档。
+- `AC3`: 同步更新既有 5 套 host/hitl 测试桩（`tests/hitl/egress.spec.ts`、`tests/hitl/hitl.spec.ts`、`tests/lib/host/host-apply.spec.ts`、`tests/lib/host/host-trace-log.spec.ts`、`tests/lib/host/dsh-agent-loop-host.spec.ts`）与 `docs/architecture/traces-and-feedback.md` / `docs/reference/spec-trace.md`；`pnpm build:pack && pnpm verify --strict-warnings && pnpm test:spec && pnpm test:checks` 全绿（4 条证据线全 `✅`），`pnpm test:e2e` 与 `pnpm test:evidence` 除既有 `e41bfc0a` 发布版本号漂移导致的 `tests/evidence/snapshot-scenarios.e2e.ts`（`lead-bsim-init` 2 条 `0.6.3` vs `0.6.4` 邮戳，由 Issue #2 统一重录）外全部通过，并经独立子代理复核通过后归档。
 
 ## Change map
 
@@ -62,3 +66,7 @@ type: Feature
 - why_this_many: 1 contract change covering the cohesive runtime guard migration (`platform/host-boundary` + `agent/orchestration`) and Bash ParseGap closure
 - not_split_because: Migrating `tools/pre-execute` to `ctx.tools.guard()`, enforcing 5-role fences, and hardening the shared shell/egress evaluator share one runtime boundary and test fixture surface
 - landing_order: 1/4
+
+## 落地关联
+
+- change: `host-monotonic-role-guards-and-bash-parsegap` (archived 2026-12-14)

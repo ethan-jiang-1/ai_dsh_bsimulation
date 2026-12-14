@@ -16,10 +16,40 @@ import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts'
 import { freshRun, writeBasis } from '../helpers/run.ts'
 import { shellStatements } from '../../packages/bizsim-pack/src/lib/shell.ts'
 
-type PreExec = (
-  exec: { name: string; arguments: unknown; agent?: unknown },
-  next: () => unknown,
-) => Promise<{ kind?: string; info?: unknown } | null>
+type ToolGuardExec = { name: string; arguments: unknown; agent?: unknown }
+type ToolGuardDenial = { reason: string; info?: unknown }
+type ToolGuardRunner = (exec: ToolGuardExec) => ToolGuardDenial | undefined
+
+function mountTestGuards(get: (name: string) => unknown): ToolGuardRunner {
+  const guards: Array<(exec: ToolGuardExec) => ToolGuardDenial | string | undefined> = []
+  apply({
+    get,
+    on: () => () => {},
+    inject: (deps, cb) => {
+      if (Array.isArray(deps) && deps.includes('tools')) {
+        const tools = {
+          register: () => () => {},
+          guard: (fn: unknown) => {
+            guards.push(fn as never)
+            return () => {}
+          },
+        }
+        cb({
+          get: (name: string) => (name === 'tools' ? tools : get(name)),
+          effect: fn => fn(),
+          tools,
+        })
+      }
+    },
+  })
+  return (exec) => {
+    for (const guard of guards) {
+      const res = guard(exec)
+      if (res !== undefined) return typeof res === 'string' ? { reason: res } : res
+    }
+    return undefined
+  }
+}
 
 const URL_A = 'https://example.test/a'
 const URL_B = 'https://example.test/b'
@@ -267,7 +297,7 @@ test('shellEgressDecision enforces restricted shell fence on pwsh alongside bash
   assert.equal(shellEgressDecision(runDir, 'pwsh', { command: './bin/bsim', workdir: 'work' })?.kind, 'deny')
 })
 
-test('webEgressDecision fails closed without throwing on non-array or null-entry plan.urls and tools/pre-execute catches exceptions', async () => {
+test('webEgressDecision fails closed without throwing on non-array or null-entry plan.urls and ctx.tools.guard catches exceptions', async () => {
   const runDir = freshRun({ type: 'decision_review' })
   writeBasis(runDir)
   for (const badUrls of [[null], {}, URL_A, [{ url: URL_A }, 'bad']]) {
@@ -283,21 +313,7 @@ test('webEgressDecision fails closed without throwing on non-array or null-entry
   writePlan(runDir, 'approved')
   assert.equal(webEgressDecision(runDir, 'web_fetch', { url: URL_A }), null)
 
-  const handlers: Record<string, unknown[]> = {}
-  const ctx = {
-    get: (name: string) => (name === 'workingDirectory' ? { get: () => runDir } : null),
-    inject: () => {},
-    on: (ev: string, fn: unknown) => {
-      (handlers[ev] ||= []).push(fn)
-      return () => {}
-    },
-    effect: () => {},
-  }
-  apply(ctx)
-  const preExec = handlers['tools/pre-execute']?.[0] as
-    | PreExec
-    | undefined
-  assert.ok(preExec)
+  const runGuard = mountTestGuards(name => (name === 'workingDirectory' ? { get: () => runDir } : null))
   const poisonArgs = {}
   Object.defineProperty(poisonArgs, 'url', {
     enumerable: true,
@@ -305,12 +321,11 @@ test('webEgressDecision fails closed without throwing on non-array or null-entry
       throw new Error('poison getter')
     },
   })
-  const caught = await preExec(
+  const caught = runGuard(
     { name: 'web_fetch', arguments: poisonArgs, agent: { session: { header: { id: 's1', cwd: runDir } } } },
-    () => null,
   )
-  assert.equal((caught)?.kind, 'deny')
-  assert.deepEqual((caught)?.info, { name: 'BizSimPolicyError', code: 'BIZSIM_EGRESS_FAIL_CLOSED' })
+  assert.ok(caught, 'poison args must fail closed')
+  assert.deepEqual(caught?.info, { name: 'BizSimPolicyError', code: 'BIZSIM_EGRESS_FAIL_CLOSED' })
 })
 
 test('restricted run blocks Lead writes to bin-bsim wrappers and shellEgressDecision denies tampered case CLI wrappers', () => {
@@ -382,30 +397,16 @@ test('shellEgressDecision denies restricted shell CLI calls when omitted workdir
   assert.equal(shellEgressDecision(runDir, 'bash', { command: './bin/bsim' }, { cwd: runDir }), null)
 
   let currentCwd = ws
-  const handlers: Record<string, unknown[]> = {}
-  const ctx = {
-    get: (name: string) => (name === 'workingDirectory' ? { get: () => currentCwd } : null),
-    inject: () => {},
-    on: (ev: string, fn: unknown) => {
-      (handlers[ev] ||= []).push(fn)
-      return () => {}
-    },
-    effect: () => {},
-  }
-  apply(ctx)
-  const preExec = handlers['tools/pre-execute']?.[0] as
-    | PreExec
-    | undefined
-  assert.ok(preExec)
+  const runGuard = mountTestGuards(name => (name === 'workingDirectory' ? { get: () => currentCwd } : null))
   const agent = { session: { header: { id: 'session-cwd-540', cwd: ws, agentPreset: 'lead' } } }
 
-  const denied = await preExec({ name: 'bash', arguments: { command: './bin/bsim' }, agent }, () => null)
-  assert.equal(denied?.kind, 'deny')
+  const denied = runGuard({ name: 'bash', arguments: { command: './bin/bsim' }, agent })
+  assert.ok(denied, 'expected deny when cwd is outside runDir')
   assert.deepEqual(denied?.info, { name: 'BizSimPolicyError', code: 'BIZSIM_SHELL_CWD_OUTSIDE_RUN' })
 
   currentCwd = runDir
-  const allowed = await preExec({ name: 'bash', arguments: { command: './bin/bsim status .' }, agent }, () => null)
-  assert.equal(allowed, null)
+  const allowed = runGuard({ name: 'bash', arguments: { command: './bin/bsim status .' }, agent })
+  assert.equal(allowed, undefined)
 })
 
 test('every egress and ask deny path emits deterministic BizSimPolicyError codes (all 29 codes + fail-closed)', async () => {

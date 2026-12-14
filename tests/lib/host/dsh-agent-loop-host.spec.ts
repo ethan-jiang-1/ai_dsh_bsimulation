@@ -124,7 +124,7 @@ function registerSimpleTool(
   })
 }
 
-test('real DSH AgentLoop: restricted run blocks web_search via tools/pre-execute and logs bizsim:egress to disk', async () => {
+test('real DSH AgentLoop: restricted run blocks web_search via ctx.tools.guard() and logs bizsim:egress to disk', async () => {
   const { tmp, logDir, runDir } = makeRun({ restricted: true })
   const ctx = new Context()
   let webExecuted = false
@@ -371,7 +371,7 @@ test('real DSH AgentLoop: headless HITL answers H0 in intake and delegates after
   }
 })
 
-test('real DSH AgentLoop: disposing BizSim host fiber cleanly unhooks tools/pre-execute', async () => {
+test('real DSH AgentLoop: disposing BizSim host fiber cleanly unhooks ctx.tools.guard()', async () => {
   const { tmp, logDir, runDir } = makeRun({ restricted: true })
   const ctx = new Context()
   let webCalls = 0
@@ -402,7 +402,7 @@ test('real DSH AgentLoop: disposing BizSim host fiber cleanly unhooks tools/pre-
       { cwd: runDir },
     )
     await loaderSmoke.runFixtureTurn(ctx, { task: 'Search after dispose' })
-    assert.equal(webCalls, 1, 'disposed host fiber must leave no stale tools/pre-execute listener')
+    assert.equal(webCalls, 1, 'disposed host fiber must leave no stale ctx.tools.guard() listener')
   } finally {
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })

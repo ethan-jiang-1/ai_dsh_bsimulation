@@ -48,7 +48,11 @@ export interface HostToolActivationLike {
 
 /** Structural guard execution payload compatible with DSH `ToolExecution`. */
 export interface HostToolGuardExecutionLike {
+  /** Invoked tool identifier. */
   readonly name: string
+  /** Resolved invocation arguments (deep-frozen by DSH pipeline). */
+  readonly arguments?: unknown
+  /** Calling Agent handle, if running inside a Session turn. */
   readonly agent?: unknown
 }
 

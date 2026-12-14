@@ -6,14 +6,7 @@
  * `bizsim-hitl-answerer` row in cordis.patch.yml.
  */
 import { readHeadlessAnswerBatch } from './hitl/answers.ts'
-import {
-  answersWriteDecision,
-  askTimeoutDecision,
-  shellEgressDecision,
-  webEgressDecision,
-  type PolicyDenyDecision,
-} from './hitl/egress.ts'
-import { BIZSIM_ERROR_CODES } from './shared/contracts.ts'
+import { installHostToolGuards } from './hitl/role-guard.ts'
 import { registerCockpitRoutes, type CockpitWebServerLike } from './cockpit/routes.ts'
 import { installCredentialInheritance } from './host/credentials.ts'
 import { createBizSimHostService, installBizSimService } from './host/bizsim-service.ts'
@@ -22,7 +15,7 @@ import { installPresentReceipts } from './host/receipts.ts'
 import { installSessionLink } from './host/session-link.ts'
 import { emitHostTrace, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.ts'
 import { installBizSimTypedTools, type HostToolsServiceLike } from './host/typed-tools.ts'
-import { effectiveWorkingDirOf, fenceScopeOf, sessionDirectoryOf } from './host/workspace.ts'
+import { sessionDirectoryOf } from './host/workspace.ts'
 
 /**
  * Configuration block for host-level trace logging in `bizsim-hitl-answerer`.
@@ -143,18 +136,6 @@ export interface UserQuestionsHookPayload {
 }
 
 /**
- * Incoming tool pre-execution hook payload observed by `tools/pre-execute`.
- */
-export interface ToolPreExecuteHookPayload {
-  /** Agent executing the tool call. */
-  readonly agent?: HostAgentLike
-  /** Tool identifier being invoked. */
-  readonly name?: string
-  /** Raw tool call arguments object. */
-  readonly arguments?: unknown
-}
-
-/**
  * Narrow Cordis Context interface consumed by the BizSim host entry.
  */
 export interface HostContext {
@@ -172,10 +153,6 @@ export interface HostContext {
       event: 'user-questions/request',
       listener: (request: UserQuestionsHookPayload, next: () => Promise<unknown>) => Promise<unknown>,
       options?: { prepend?: boolean },
-    ): () => void
-    (
-      event: 'tools/pre-execute',
-      listener: (exec: ToolPreExecuteHookPayload, next: () => Promise<unknown>) => Promise<unknown>,
     ): () => void
     (
       event: 'session/created',
@@ -340,11 +317,16 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
   const bizsimService = createBizSimHostService()
   installBizSimService(ctx, bizsimService)
 
-  // Expose Lead-only case-scoped typed tools when DSH ToolsService activates.
+  // Expose Lead-only case-scoped typed tools and monotonic role/egress guards
+  // when DSH ToolsService activates.
   ctx.inject(['tools'], (child) => {
     child.effect(
       () => installBizSimTypedTools(child, bizsimService),
       'bizsim: typed tools',
+    )
+    child.effect(
+      () => installHostToolGuards(child),
+      'bizsim: role and egress guards',
     )
   })
 
@@ -391,58 +373,4 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
     }
     return batch ?? next()
   }, { prepend: true })
-
-  // A v2+ run with a restricted/secret source denies web tools for every role;
-  // the analyst/critic also lose the tool face, so this is the second half.
-  ctx.on('tools/pre-execute', async (exec, next) => {
-    const toolName = typeof exec.name === 'string' ? exec.name : ''
-    const toolArgs = isPlainRecord(exec.arguments) ? exec.arguments : {}
-    // The unbounded-ask guard runs before the run gate: the incident's `-1`
-    // asks (BUG-325) fired at H0, before any case existed.
-    const askDecision = askTimeoutDecision(toolName, toolArgs)
-    if (askDecision) {
-      const askSessionId = stringOrNull(exec.agent?.session?.header?.id)
-      emitHostTrace(ctx, 'bizsim:hitl', 'warn', {
-        kind: 'ask.unbounded.deny',
-        sessionId: askSessionId,
-        tool: 'ask_user_question',
-        code: stringOrNull(askDecision.info.code),
-        reason: stringOrNull(askDecision.reason) ?? '',
-      })
-      return askDecision
-    }
-    // The fences cover every case in the session's workspace, not only the
-    // bound one, and keep deciding when no single case resolves (BUG-734).
-    const scope = fenceScopeOf(ctx, exec.agent)
-    if (scope.run === null && scope.cases.length === 0 && !scope.unreadable) return next()
-    const cwd = effectiveWorkingDirOf(ctx, exec.agent) ?? scope.run ?? scope.workspace
-    let decision: PolicyDenyDecision | null = null
-    try {
-      decision = answersWriteDecision(scope, toolName, toolArgs, cwd === null ? {} : { cwd })
-        ?? shellEgressDecision(scope, toolName, toolArgs, cwd === null ? {} : { cwd })
-        ?? webEgressDecision(scope, toolName, toolArgs)
-    } catch (error: unknown) {
-      const detail = error instanceof Error ? error.message : String(error)
-      decision = {
-        kind: 'deny',
-        reason: `tool execution denied: egress guard failed closed (${detail})`,
-        info: {
-          name: 'BizSimPolicyError',
-          code: BIZSIM_ERROR_CODES.EGRESS_FAIL_CLOSED,
-        },
-      }
-    }
-    if (decision) {
-      const sessionId = stringOrNull(exec.agent?.session?.header?.id)
-      emitHostTrace(ctx, 'bizsim:egress', 'warn', {
-        kind: 'egress.deny',
-        sessionId,
-        run: scope.run,
-        tool: typeof exec.name === 'string' ? exec.name : null,
-        code: stringOrNull(decision.info.code),
-        reason: stringOrNull(decision.reason),
-      })
-    }
-    return decision ?? next()
-  })
 }
