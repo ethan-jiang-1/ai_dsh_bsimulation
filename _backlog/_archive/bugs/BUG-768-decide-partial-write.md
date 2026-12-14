@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P1
 fix: decide-ledger-commit
 family: lifecycle-transaction
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer4
+review_note: backlog:prove-red BUG-768-decide-partial-write RED then GREEN on the refused-state-write case. The blocker was readQuestion: it returns (H0 pending) unless the ledger holds a frame_run confirm, so a compass rendered before the row landed described the pre-commit world and the structure gate rejected it. Both readers now take the decision the commit carries.
 ---
 
 # BUG-768: bsim decide appends the decision before the state/compass commit, so a failed decide is still honored
