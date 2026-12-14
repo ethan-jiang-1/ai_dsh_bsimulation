@@ -7,6 +7,8 @@
  *   tsx checks/mutants/run.ts            # run all, exit 1 on a survivor
  *   tsx checks/mutants/run.ts --list
  *   tsx checks/mutants/run.ts --only M2
+ *   tsx checks/mutants/run.ts --files <p1,p2,...>
+ *   tsx checks/mutants/run.ts --changed-since <ref>
  *   tsx checks/mutants/run.ts --record-baseline   # refresh checks/mutants/baseline.json
  */
 import fs from 'node:fs'
@@ -278,8 +280,8 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M23',
     name: 'rerun history symlink guard dropped',
     file: 'packages/bizsim-pack/src/lib/write.ts',
-    from: '  const history = assertRealPath(runDir, path.join(\'history\', `iter-${oldIteration}`), { label: \'rerun history\' }).target',
-    to: '  const history = path.join(runDir, \'history\', `iter-${oldIteration}`)',
+    from: '  const history = assertRealPath(runDir, historyRel, { label: \'rerun history\' }).target',
+    to: '  const history = path.join(runDir, historyRel)',
     suite: 'tests/lib/run/failure-rerun.e2e.ts',
   },
   {
@@ -484,7 +486,7 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M46',
     name: 'cockpit projection route skips run-set-as-workspace refusal',
     file: 'packages/bizsim-pack/src/cockpit/routes.ts',
-    from: `function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+    from: `function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void | Promise<void> {
   const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
   if (method !== 'GET' && method !== 'HEAD') {
     send(res, 405, { error: 'projection is a read-only route; use GET', code: 'method-not-allowed' })
@@ -493,7 +495,7 @@ export const MUTANTS: MutantSpec[] = [
   const url = new URL(req.url ?? '/', 'http://localhost')
   const onRunSet = runSetRefusal(req)
   if (onRunSet) {`,
-    to: `function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+    to: `function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void | Promise<void> {
   const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
   if (method !== 'GET' && method !== 'HEAD') {
     send(res, 405, { error: 'projection is a read-only route; use GET', code: 'method-not-allowed' })
@@ -631,6 +633,196 @@ export const MUTANTS: MutantSpec[] = [
     from: '  if (response.status !== 200) {',
     to: '  if (false && response.status !== 200) {',
     suite: 'tests/checks/release/boot-workspace.test.ts',
+  },
+  {
+    id: 'M63',
+    name: 'egress gitSubcommand fails to skip global value option (-C)',
+    file: 'packages/bizsim-pack/src/hitl/egress.ts',
+    from: '    if (GIT_GLOBAL_VALUE.has(arg)) { index += 1; continue }',
+    to: '    if (false && GIT_GLOBAL_VALUE.has(arg)) { index += 1; continue }',
+    suite: 'tests/hitl/write-fence-matrix.spec.ts',
+  },
+  {
+    id: 'M64',
+    name: 'egress copyWriteEntry skips explicit target directory (-t)',
+    file: 'packages/bizsim-pack/src/hitl/egress.ts',
+    from: `  if (explicitDir !== '') {
+    const resolved = resolvedProtectedEntry(explicitDir, curDir, cases)
+    if (resolved) return resolved`,
+    to: `  if (false && explicitDir !== '') {
+    const resolved = resolvedProtectedEntry(explicitDir, curDir, cases)
+    if (resolved) return resolved`,
+    suite: 'tests/hitl/write-fence-matrix.spec.ts',
+  },
+  {
+    id: 'M65',
+    name: 'egress writesUnresolvableTarget ignores glob and variable redirect targets',
+    file: 'packages/bizsim-pack/src/hitl/egress.ts',
+    from: `function writesUnresolvableTarget(statement: readonly string[]): boolean {
+  if (redirectTargets(statement).some(target => namesProtectedFragment(target))) return true`,
+    to: `function writesUnresolvableTarget(statement: readonly string[]): boolean {
+  if (false && redirectTargets(statement).some(target => namesProtectedFragment(target))) return true`,
+    suite: 'tests/hitl/write-fence-matrix.spec.ts',
+  },
+  {
+    id: 'M66',
+    name: 'role-guard evaluatePanelistWrite allows overwriting a sibling verdict',
+    file: 'packages/bizsim-pack/src/hitl/role-guard.ts',
+    from: '    if (existingOwned && hit.canonTarget !== existingOwned) {',
+    to: '    if (false && existingOwned && hit.canonTarget !== existingOwned) {',
+    suite: 'tests/lib/host/host-role-guards.spec.ts',
+  },
+  {
+    id: 'M67',
+    name: 'role-guard workerPathAllowed lets analyst overwrite critic red-team artifact',
+    file: 'packages/bizsim-pack/src/hitl/role-guard.ts',
+    from: "  if (preset === 'analyst') return ANALYST_WORK_FILE_RE.test(rel) && !CRITIC_WORK_FILE_RE.test(rel)",
+    to: "  if (preset === 'analyst') return ANALYST_WORK_FILE_RE.test(rel)",
+    suite: 'tests/lib/host/host-role-guards.spec.ts',
+  },
+  {
+    id: 'M68',
+    name: 'role-guard evaluateWorkerBoundary skips validator blind read check',
+    file: 'packages/bizsim-pack/src/hitl/role-guard.ts',
+    from: "    if (preset === 'validator') return evaluateValidatorRead(toolName, toolArgs, rawPaths, readHits, info)",
+    to: "    if (false && preset === 'validator') return evaluateValidatorRead(toolName, toolArgs, rawPaths, readHits, info)",
+    suite: 'tests/lib/host/host-role-guards.spec.ts',
+  },
+  {
+    id: 'M69',
+    name: 'role-guard evaluateLeadBoundary allows premature FINAL.md write before H2',
+    file: 'packages/bizsim-pack/src/hitl/role-guard.ts',
+    from: `    if (FINAL_DELIVERABLE_RE.test(hit.rel) && !isFinalH2Unlocked(hit.canonCase)) {
+      return makeDeny(
+        BIZSIM_ERROR_CODES.PRE_H2_FINAL_WRITE,`,
+    to: `    if (false && FINAL_DELIVERABLE_RE.test(hit.rel) && !isFinalH2Unlocked(hit.canonCase)) {
+      return makeDeny(
+        BIZSIM_ERROR_CODES.PRE_H2_FINAL_WRITE,`,
+    suite: 'tests/lib/host/host-role-guards.spec.ts',
+  },
+  {
+    id: 'M70',
+    name: 'typed-tools resolveCallerPreset allows subagent masquerading as lead',
+    file: 'packages/bizsim-pack/src/host/typed-tools.ts',
+    from: `  if (origin === 'subagent' && (candidate === null || candidate === 'lead')) {
+    return null
+  }`,
+    to: `  if (false && origin === 'subagent' && (candidate === null || candidate === 'lead')) {
+    return null
+  }`,
+    suite: 'tests/lib/host/host-typed-tools.spec.ts',
+  },
+  {
+    id: 'M71',
+    name: 'typed-tools when predicate exposes Lead tools to worker and unbound sessions',
+    file: 'packages/bizsim-pack/src/host/typed-tools.ts',
+    from: '    when: (activation: HostToolActivationLike) => isLeadActiveCase(ctx, activation.agent),',
+    to: '    when: () => true,',
+    suite: 'tests/lib/host/host-typed-tools.spec.ts',
+  },
+  {
+    id: 'M72',
+    name: 'typed-tools monotonic guard bypasses active case Lead check on leaked toolSet',
+    file: 'packages/bizsim-pack/src/host/typed-tools.ts',
+    from: `    tools.guard((execution) => {
+      if (!BIZSIM_TYPED_TOOL_NAME_SET.has(execution.name)) return undefined
+      if (isLeadActiveCase(ctx, execution.agent)) return undefined`,
+    to: `    tools.guard((execution) => {
+      if (!BIZSIM_TYPED_TOOL_NAME_SET.has(execution.name)) return undefined
+      if (true || isLeadActiveCase(ctx, execution.agent)) return undefined`,
+    suite: 'tests/lib/host/host-typed-tools.spec.ts',
+  },
+  {
+    id: 'M73',
+    name: 'retry-breaker classifyOutcome raises BIZSIM policy denial threshold above 3',
+    file: 'packages/bizsim-pack/src/host/retry-breaker.ts',
+    from: `    if (code && code.startsWith('BIZSIM_')) {
+      return {
+        signature: \`policy:\${code}\`,
+        threshold: POLICY_DENIAL_THRESHOLD,`,
+    to: `    if (code && code.startsWith('BIZSIM_')) {
+      return {
+        signature: \`policy:\${code}\`,
+        threshold: TOOL_ERROR_THRESHOLD,`,
+    suite: 'tests/lib/host/host-reanchor-and-breaker.spec.ts',
+  },
+  {
+    id: 'M74',
+    name: 'retry-breaker classifyOutcome ignores non-isError bash exit-code failures',
+    file: 'packages/bizsim-pack/src/host/retry-breaker.ts',
+    from: `  if (SHELL_TOOLS.has(toolName)) {
+    const shellFail = detectShellExitFailure(result)`,
+    to: `  if (false && SHELL_TOOLS.has(toolName)) {
+    const shellFail = detectShellExitFailure(result)`,
+    suite: 'tests/lib/host/host-reanchor-and-breaker.spec.ts',
+  },
+  {
+    id: 'M75',
+    name: 'retry-breaker guard blocks read-only exempt inspection tools while tripped',
+    file: 'packages/bizsim-pack/src/host/retry-breaker.ts',
+    from: `  return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
+    if (BREAKER_EXEMPT_TOOLS.has(exec.name)) return undefined`,
+    to: `  return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
+    if (false && BREAKER_EXEMPT_TOOLS.has(exec.name)) return undefined`,
+    suite: 'tests/lib/host/host-reanchor-and-breaker.spec.ts',
+  },
+  {
+    id: 'M76',
+    name: 'state isTransitionAllowed accepts arbitrary phase skips',
+    file: 'packages/bizsim-pack/src/lib/state.ts',
+    from: `export function isTransitionAllowed(from: string, to: string): boolean {
+  return Boolean(TRANSITIONS[from]?.includes(to))
+}`,
+    to: `export function isTransitionAllowed(_from: string, _to: string): boolean {
+  return true
+}`,
+    suite: 'tests/lib/run/state.e2e.ts',
+  },
+  {
+    id: 'M77',
+    name: 'state validateState accepts status outside STATUSES enum',
+    file: 'packages/bizsim-pack/src/lib/state.ts',
+    from: `  if (typeof state.status !== 'string' || !(STATUSES as readonly string[]).includes(state.status)) {
+    throw new Error(\`invalid status: \${asText(state.status)}\`)
+  }`,
+    to: `  if (false) {
+    throw new Error(\`invalid status: \${asText(state.status)}\`)
+  }`,
+    suite: 'tests/lib/run/state.e2e.ts',
+  },
+  {
+    id: 'M78',
+    name: 'state mutateState fails to advance revision counter',
+    file: 'packages/bizsim-pack/src/lib/state.ts',
+    from: `    next.updated_at = nowIso()
+    next.revision = state.revision + 1
+    validateState(next)
+    const compass = deriveCompass(runDir, next)`,
+    to: `    next.updated_at = nowIso()
+    next.revision = state.revision
+    validateState(next)
+    const compass = deriveCompass(runDir, next)`,
+    suite: 'tests/lib/run/state.e2e.ts',
+  },
+  {
+    id: 'M79',
+    name: 'ledger appendDecision lets user note precede recorded machine facts',
+    file: 'packages/bizsim-pack/src/lib/ledger.ts',
+    from: "  const noteText = [...facts, note].filter(Boolean).join('; ')",
+    to: "  const noteText = [note, ...facts].filter(Boolean).join('; ')",
+    suite: 'tests/lib/run/human-control.e2e.ts',
+  },
+  {
+    id: 'M80',
+    name: 'ledger appendDecision skips --digest requirement on basis_authorize approve',
+    file: 'packages/bizsim-pack/src/lib/ledger.ts',
+    from: `  if (type === 'basis_authorize' && option === 'approve' && !digest) {
+    throw new Error('basis_authorize approve requires --digest <64-hex>')
+  }`,
+    to: `  if (false && type === 'basis_authorize' && option === 'approve' && !digest) {
+    throw new Error('basis_authorize approve requires --digest <64-hex>')
+  }`,
+    suite: 'tests/lib/run/state.e2e.ts',
   },
 ]
 
@@ -835,6 +1027,121 @@ export function onlySelectionErrors(argv: readonly string[], mutants: readonly M
   return []
 }
 
+export interface MutantSelectionResult {
+  readonly mode: 'all' | 'only' | 'files' | 'changed-since'
+  readonly selected: MutantSpec[]
+  readonly errors: string[]
+  readonly emptyNotice: string | null
+}
+
+export interface ChangedFilesResult {
+  readonly ok: boolean
+  readonly files: string[]
+  readonly error?: string | undefined
+}
+
+export interface MutantSelectionOptions {
+  readonly root?: string | undefined
+  readonly changedFiles?: ((ref: string, root: string) => ChangedFilesResult) | undefined
+}
+
+function normalizeRepoRelPath(raw: string): string {
+  return raw.trim().replaceAll('\\', '/').replace(/^\.\//, '')
+}
+
+function defaultChangedFilesSince(ref: string, root: string): ChangedFilesResult {
+  const res = git(['diff', '--name-only', `${ref}..HEAD`], root)
+  if (res.status !== 0) {
+    const detail = (res.stderr || res.stdout || '').trim() || `git diff failed for ${ref}`
+    return { ok: false, files: [], error: detail }
+  }
+  const files = res.stdout.split('\n').map(normalizeRepoRelPath).filter(Boolean)
+  return { ok: true, files }
+}
+
+function flagValueOf(argv: readonly string[], flag: string): { present: boolean; value: string | null } {
+  const index = argv.indexOf(flag)
+  if (index < 0) return { present: false, value: null }
+  const value = argv[index + 1]
+  return { present: true, value: value && !value.startsWith('--') ? value : null }
+}
+
+/** Resolve active mutant subset from `--only`, `--files`, or `--changed-since` CLI flags. */
+export function selectMutants(
+  argv: readonly string[],
+  mutants: readonly MutantSpec[] = MUTANTS,
+  options: MutantSelectionOptions = {},
+): MutantSelectionResult {
+  const record = argv.includes('--record-baseline')
+  const only = flagValueOf(argv, '--only')
+  const filesFlag = flagValueOf(argv, '--files')
+  const changedFlag = flagValueOf(argv, '--changed-since')
+  const activeModes = [only.present ? '--only' : null, filesFlag.present ? '--files' : null, changedFlag.present ? '--changed-since' : null]
+    .filter((item): item is string => item !== null)
+
+  if (activeModes.length > 1) {
+    return { mode: 'all', selected: [], errors: [`${activeModes.join(' and ')} are mutually exclusive`], emptyNotice: null }
+  }
+  if (record && activeModes.length > 0) {
+    return {
+      mode: 'all',
+      selected: [],
+      errors: [`mutants: --record-baseline needs the full set, not ${activeModes[0]} (a baseline names every defect)`],
+      emptyNotice: null,
+    }
+  }
+  if (only.present) {
+    const errors = onlySelectionErrors(argv, mutants)
+    if (errors.length > 0) return { mode: 'only', selected: [], errors, emptyNotice: null }
+    return { mode: 'only', selected: mutants.filter(entry => entry.id === only.value), errors: [], emptyNotice: null }
+  }
+  if (filesFlag.present) {
+    const requested = (filesFlag.value ?? '').split(',').map(normalizeRepoRelPath).filter(Boolean)
+    if (requested.length === 0) {
+      return { mode: 'files', selected: [], errors: ['--files needs one or more comma-separated file paths'], emptyNotice: null }
+    }
+    const targetSet = new Set(requested)
+    const selected = mutants.filter(entry => targetSet.has(normalizeRepoRelPath(entry.file)))
+    if (selected.length === 0) {
+      return {
+        mode: 'files',
+        selected: [],
+        errors: [`--files matched no curated mutant(s): ${requested.join(', ')}`],
+        emptyNotice: null,
+      }
+    }
+    return { mode: 'files', selected, errors: [], emptyNotice: null }
+  }
+  if (changedFlag.present) {
+    if (!changedFlag.value) {
+      return { mode: 'changed-since', selected: [], errors: ['--changed-since needs a git ref'], emptyNotice: null }
+    }
+    const root = options.root ?? ROOT
+    const loader = options.changedFiles ?? defaultChangedFilesSince
+    const diff = loader(changedFlag.value, root)
+    if (!diff.ok) {
+      return {
+        mode: 'changed-since',
+        selected: [],
+        errors: [`--changed-since failed: ${diff.error ?? `cannot diff ${changedFlag.value}`}`],
+        emptyNotice: null,
+      }
+    }
+    const changedSet = new Set(diff.files.map(normalizeRepoRelPath).filter(Boolean))
+    const selected = mutants.filter(entry => changedSet.has(normalizeRepoRelPath(entry.file)))
+    if (selected.length === 0) {
+      return {
+        mode: 'changed-since',
+        selected: [],
+        errors: [],
+        emptyNotice: `mutants: no curated mutants affect files changed since ${changedFlag.value} (0 selected)`,
+      }
+    }
+    return { mode: 'changed-since', selected, errors: [], emptyNotice: null }
+  }
+  return { mode: 'all', selected: [...mutants], errors: [], emptyNotice: null }
+}
+
 type MutantRunResult = MutantSpec & { result: 'INVALID' | 'SURVIVED' | 'KILLED'; detail: string }
 
 async function runPoolWorkers(
@@ -879,17 +1186,16 @@ async function main(): Promise<number> {
     for (const mutant of MUTANTS) process.stdout.write(`${mutant.id} ${mutant.name}\n`)
     return 0
   }
-  const selectionErrors = onlySelectionErrors(argv)
-  if (selectionErrors.length > 0) {
+  const record = argv.includes('--record-baseline')
+  const selection = selectMutants(argv, MUTANTS)
+  if (selection.errors.length > 0) {
     process.stdout.write('mutants: invalid mutant selection\n')
-    for (const error of selectionErrors) process.stdout.write(`  ${error}\n`)
+    for (const error of selection.errors) process.stdout.write(`  ${error}\n`)
     return 2
   }
-  const only = argv.includes('--only') ? (argv[argv.indexOf('--only') + 1] ?? null) : null
-  const record = argv.includes('--record-baseline')
-  if (record && only) {
-    process.stdout.write('mutants: --record-baseline needs the full set, not --only (a baseline names every defect)\n')
-    return 2
+  if (selection.emptyNotice !== null) {
+    process.stdout.write(`${selection.emptyNotice}\n`)
+    return 0
   }
   const scopePaths = record ? [] : MUTANT_CODE_PATHS
   if (!cleanTree(scopePaths)) {
@@ -899,7 +1205,7 @@ async function main(): Promise<number> {
   const startedAt = Date.now()
   const startedCommit = git(['rev-parse', 'HEAD']).stdout.trim()
   const startedDigest = packIdentity(path.join(ROOT, 'packages/bizsim-pack')).digest
-  const selected = MUTANTS.filter(entry => !only || entry.id === only)
+  const selected = selection.selected
   const configErrors = suiteConfigErrors(selected)
   if (configErrors.length > 0) {
     process.stdout.write('mutants: invalid mutant configuration\n')

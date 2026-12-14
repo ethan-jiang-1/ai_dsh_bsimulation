@@ -110,7 +110,13 @@
     "packages/bizsim-pack/src/hitl/egress.ts": {
       "maxUncovered": 2
     },
+    "packages/bizsim-pack/src/hitl/role-guard.ts": {
+      "maxUncovered": 7
+    },
     "packages/bizsim-pack/src/host/bizsim-service.ts": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/host/case-anchor.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/host/credentials.ts": {
@@ -120,6 +126,9 @@
       "maxUncovered": 7
     },
     "packages/bizsim-pack/src/host/receipts.ts": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/host/retry-breaker.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/host/session-link.ts": {
@@ -165,7 +174,7 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/case-ops.ts": {
-      "maxUncovered": 18
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/case-tar.ts": {
       "maxUncovered": 2
@@ -212,6 +221,9 @@
     "packages/bizsim-pack/src/lib/gates/pev.ts": {
       "maxUncovered": 9
     },
+    "packages/bizsim-pack/src/lib/gates/phase-gates.ts": {
+      "maxUncovered": 2
+    },
     "packages/bizsim-pack/src/lib/gates/plan.ts": {
       "maxUncovered": 3
     },
@@ -252,7 +264,7 @@
       "maxUncovered": 3
     },
     "packages/bizsim-pack/src/lib/ledger.ts": {
-      "maxUncovered": 36
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/manual.ts": {
       "maxUncovered": 4
@@ -264,6 +276,9 @@
       "maxUncovered": 8
     },
     "packages/bizsim-pack/src/lib/methods/registry.ts": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/methods/run-calc.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/methods/studio-helpers.ts": {
@@ -314,8 +329,11 @@
     "packages/bizsim-pack/src/lib/setup-record.ts": {
       "maxUncovered": 6
     },
+    "packages/bizsim-pack/src/lib/shell.ts": {
+      "maxUncovered": 2
+    },
     "packages/bizsim-pack/src/lib/state.ts": {
-      "maxUncovered": 18
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/trace.ts": {
       "maxUncovered": 8

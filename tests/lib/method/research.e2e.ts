@@ -6,7 +6,17 @@ import path from 'node:path'
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { parseDocument } from '../../../packages/bizsim-pack/src/lib/document.ts'
-import { appendSourceRow, readResults, readSources, updateSourceReadiness, validatePlan, writePlan, writeResults } from '../../../packages/bizsim-pack/src/lib/research.ts'
+import {
+  appendSourceRow,
+  readResults,
+  readSources,
+  researchApprovalOf,
+  updateSourceReadiness,
+  validatePlan,
+  writePlan,
+  writeResults,
+  writeSources,
+} from '../../../packages/bizsim-pack/src/lib/research.ts'
 import { advanceViaCli, bsim, cachedCliTemplate, initViaCli, reviewedViaCli, runCliInProcess, seedReviewed } from '../../helpers/run.ts'
 
 const URL_A = 'https://example.test/a'
@@ -345,4 +355,27 @@ test('a research accept whose BASIS write fails leaves no readiness change', () 
   assert.match(accepted.stderr, /basis\/BASIS\.md: is a directory, not a regular file/)
   assert.equal(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'), sourcesBefore, 'no readiness change survives')
   assert.equal(fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8'), journalBefore, 'no accept journal entry survives')
+})
+
+test('researchApprovalOf rejects blank approved_by and writePlan/writeSources persist dual-view artifacts', () => {
+  const runDir = plannedAtBasis()
+  assert.deepEqual(researchApprovalOf(runDir, { approved_by: '' }), {
+    approved: false,
+    reason: 'the plan names no approved research_approve decision',
+  })
+  writePlan(runDir, {
+    schema: 1,
+    plan_id: 'RP-2',
+    gap_basis_refs: ['B-001'],
+    purpose: 'verify writePlan persistence',
+    urls: [{ url: URL_A, purpose: 'check' }],
+    limits: { max_requests: 1 },
+    output_handling: 'summary only',
+    status: 'draft',
+  })
+  assert.match(fs.readFileSync(path.join(runDir, 'research/RESEARCH_PLAN.md'), 'utf8'), /RP-2/)
+
+  const ledger = readSources(runDir)
+  writeSources(runDir, ledger)
+  assert.equal(readSources(runDir).sources.length, ledger.sources.length)
 })

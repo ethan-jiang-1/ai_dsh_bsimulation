@@ -9,6 +9,7 @@ import * as toolTestkit from '../../../vendor/dsh/packages/test-support/tool-tes
 import * as llmMod from '../../../vendor/dsh/packages/llm/llm/lib/types/index.js'
 import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/types/index.js'
 import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts'
+import { evaluateHostToolGuard, installHostToolGuards } from '../../../packages/bizsim-pack/src/hitl/role-guard.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
@@ -625,6 +626,106 @@ test('monotonic role guards permit all legitimate journeys (reviewed H2 FINAL/pr
     assert.equal(afterDispose.isError, false, 'disposed host fiber must unload monotonic ctx.tools.guard')
   } finally {
     await ctx.fiber.dispose().catch(() => {})
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('role-guard boundary paths cover ancestor glob, corrupt H2, panelist multi-target, and plain-object install', () => {
+  const { tmp, ws, runDir } = seedRestrictedCase({ phase: 'reviewed', withH2: false })
+  try {
+    const presetBySession = new Map<string, string>()
+    const ctx = {
+      workingDirectory: { resolve: () => runDir },
+      agentPresets: {
+        presetForSession: (session: { header?: { id?: string } }) => presetBySession.get(session?.header?.id ?? '') ?? null,
+      },
+    }
+    const lead = { session: { header: { id: 'sess-b-lead', cwd: runDir, agentPreset: 'lead' } } }
+    const panelist = { session: { header: { id: 'sess-b-panel', cwd: runDir, origin: 'subagent', agentPreset: 'panelist' } } }
+    const analyst = { session: { header: { id: 'sess-b-analyst', cwd: runDir, origin: 'subagent', agentPreset: 'analyst' } } }
+    presetBySession.set('sess-b-lead', 'lead')
+    presetBySession.set('sess-b-panel', 'panelist')
+    presetBySession.set('sess-b-analyst', 'analyst')
+
+    // Panelist glob over workspace parent ancestor + blind search filter /verdict/i.
+    assert.equal(
+      evaluateHostToolGuard(ctx as never, { name: 'glob', arguments: { path: ws, pattern: '*' }, agent: panelist })?.info?.code,
+      'BIZSIM_PANELIST_BLIND_READ',
+    )
+    assert.equal(
+      evaluateHostToolGuard(ctx as never, {
+        name: 'grep',
+        arguments: { path: path.join(runDir, 'panel/verdicts'), pattern: 'verdicts' },
+        agent: panelist,
+      })?.info?.code,
+      'BIZSIM_PANELIST_BLIND_READ',
+    )
+
+    // Panelist writing outside case & multi-target apply_patch across 2 verdict files.
+    assert.equal(
+      evaluateHostToolGuard(ctx as never, { name: 'write', arguments: { file_path: path.join(tmp, 'outside.json') }, agent: panelist })?.info?.code,
+      'BIZSIM_ROLE_WRITE_SCOPE',
+    )
+    const multiVerdictPatch = [
+      '*** Begin Patch',
+      '*** Add File: panel/verdicts/a.json',
+      '+{}',
+      '*** Add File: panel/verdicts/b.json',
+      '+{}',
+      '*** End Patch',
+    ].join('\n')
+    assert.equal(
+      evaluateHostToolGuard(ctx as never, { name: 'apply_patch', arguments: { input: multiVerdictPatch }, agent: panelist })?.info?.code,
+      'BIZSIM_ROLE_WRITE_SCOPE',
+    )
+
+    // Worker outside case, worker present, and worker non-read/non-write custom inspection pass-through.
+    assert.equal(
+      evaluateHostToolGuard(ctx as never, { name: 'write', arguments: { file_path: path.join(tmp, 'outside.md') }, agent: analyst })?.info?.code,
+      'BIZSIM_ROLE_WRITE_SCOPE',
+    )
+    assert.equal(
+      evaluateHostToolGuard(ctx as never, { name: 'present', arguments: {}, agent: analyst })?.info?.code,
+      'BIZSIM_ROLE_WRITE_SCOPE',
+    )
+    assert.equal(
+      evaluateHostToolGuard(ctx as never, { name: 'custom_ping', arguments: {}, agent: analyst }),
+      undefined,
+    )
+
+    // Reviewed phase with corrupt decisions/DECISIONS.md hits GrammarError fail-closed H2 check.
+    fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), '# Broken ledger without table\n', 'utf8')
+    assert.equal(
+      evaluateHostToolGuard(ctx as never, {
+        name: 'write',
+        arguments: { file_path: path.join(runDir, 'deliverables/FINAL.md') },
+        agent: lead,
+      })?.info?.code,
+      'BIZSIM_PRE_H2_FINAL_WRITE',
+    )
+    // Missing decisions/DECISIONS.md hits ENOENT fail-closed H2 check.
+    fs.rmSync(path.join(runDir, 'decisions/DECISIONS.md'), { force: true })
+    assert.equal(
+      evaluateHostToolGuard(ctx as never, {
+        name: 'write',
+        arguments: { file_path: path.join(runDir, 'deliverables/FINAL.md') },
+        agent: lead,
+      })?.info?.code,
+      'BIZSIM_PRE_H2_FINAL_WRITE',
+    )
+
+    // Plain object context without .get() mounts cleanly via direct `.tools`.
+    let unregistered = false
+    const dispose = installHostToolGuards({
+      tools: {
+        register: () => () => {},
+        guard: () => () => { unregistered = true },
+      },
+    })
+    dispose()
+    dispose()
+    assert.equal(unregistered, true)
+  } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })

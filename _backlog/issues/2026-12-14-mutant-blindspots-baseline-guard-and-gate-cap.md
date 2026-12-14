@@ -58,3 +58,7 @@ type: Task
 - why_this_many: 1 repo governance/testing maintenance change (`skip_specs: true`) covering mutants, baseline-guard, gate ceiling freeze, and coverage ratchets without touching shipped `packages/bizsim-pack/src/`
 - not_split_because: All items verify and harden the repo quality floor together and settle atomically with one `baseline.json` and `coverage-baseline.json` ratchet
 - landing_order: 4/4
+
+## 落地关联
+
+- change: `mutant-blindspots-baseline-guard-and-gate-cap` (proposed)

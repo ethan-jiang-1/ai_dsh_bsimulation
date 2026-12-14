@@ -125,3 +125,16 @@ test('heavy subprocess gates remain async in ASYNC_GATE_LIST so verify overlaps 
     assert.notEqual(asyncFn, syncFn, `${heavy} must keep a true async wrapper in ASYNC_GATE_LIST so verify overlaps it`)
   }
 })
+
+test('GATE_LIST stays capped at <= 32 while keeping node-next-types and export-jsdoc active', () => {
+  assert.ok(
+    GATE_LIST.length <= 32,
+    `GATE_LIST exceeded ceiling 32 (got ${GATE_LIST.length}); retire or merge instead of bloating meta-gates`,
+  )
+  const syncNames = new Set(GATE_LIST.map(([name]) => name))
+  const asyncNames = new Set(ASYNC_GATE_LIST.map(([name]) => name))
+  for (const retained of ['node-next-types', 'export-jsdoc']) {
+    assert.ok(syncNames.has(retained), `GATE_LIST must retain ${retained}`)
+    assert.ok(asyncNames.has(retained), `ASYNC_GATE_LIST must retain ${retained}`)
+  }
+})

@@ -968,4 +968,37 @@ test('/bizsim/projection?detail=process prefers live ctx.sessionQuery.traceSessi
   const syncRes = await callRoute(undefined)
   assert.equal(syncRes.status, 200)
   assert.equal(syncRes.isPromise, false)
+
+  // Case D: transient agents.get throw in bindRoute falls back cleanly to unresolved session (200 no-run).
+  const fallbackRoutes = new Map<string, RouteHandler>()
+  let agentLookupCalls = 0
+  const fallbackDispose = registerCockpitRoutes({
+    connection: { requestRejection: () => undefined },
+    get: (name: string) => (name === 'agents' ? {
+      get: () => {
+        agentLookupCalls += 1
+        if (agentLookupCalls === 1) throw new Error('transient agents lookup error')
+        return undefined
+      },
+    } : undefined),
+    webServer: {
+      register: (def: { path: string; handler: RouteHandler }) => {
+        fallbackRoutes.set(def.path, def.handler)
+        return () => { fallbackRoutes.delete(def.path) }
+      },
+    },
+    logger: () => ({ info: () => {}, warn: () => {}, error: () => {} }),
+  })
+  try {
+    let fbStatus = 0
+    let fbBody = ''
+    await fallbackRoutes.get('/bizsim/projection')!(
+      { method: 'GET', url: '/bizsim/projection?session=sess-throw&detail=process' },
+      { writeHead: (code) => { fbStatus = code }, end: (body = '') => { fbBody = body } },
+    )
+    assert.equal(fbStatus, 200)
+    assert.equal((JSON.parse(fbBody) as { code?: string }).code, 'no-run')
+  } finally {
+    fallbackDispose()
+  }
 })

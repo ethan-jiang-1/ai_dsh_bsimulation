@@ -14,7 +14,7 @@ import { decisionRows } from '../../packages/bizsim-pack/src/lib/decisions.ts'
 import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.ts'
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts'
 import { freshRun, writeBasis } from '../helpers/run.ts'
-import { shellStatements } from '../../packages/bizsim-pack/src/lib/shell.ts'
+import { shellStatements, shellWriteTargets } from '../../packages/bizsim-pack/src/lib/shell.ts'
 
 type ToolGuardExec = { name: string; arguments: unknown; agent?: unknown }
 type ToolGuardDenial = { reason: string; info?: unknown }
@@ -951,6 +951,16 @@ test('the fence tokenizer splits && and || like a single separator', () => {
   ])
   // A backslash escape keeps the escaped character in the same word.
   assert.deepEqual(shellStatements('echo a\\ b'), [['echo', 'a b']])
+  assert.deepEqual(shellStatements('{ echo a; }'), [['echo', 'a']])
+
+  const caseRoot = '/tmp/case-shell'
+  const zipTargets = shellWriteTargets('python3 -m zipfile --create out.zip in.txt', caseRoot)
+  assert.deepEqual(zipTargets, ['/tmp/case-shell/out.zip', '/tmp/case-shell/in.txt'])
+  assert.deepEqual(shellWriteTargets('python3 -m http.server 8000', caseRoot), [])
+  assert.deepEqual(
+    shellWriteTargets('cp work/a.md work/b.md work/out/', caseRoot),
+    ['/tmp/case-shell/work/out/', '/tmp/case-shell/work/out/a.md', '/tmp/case-shell/work/out/b.md'],
+  )
 })
 
 test('the shell fence fails closed on an unreadable run set and ignores a scope it cannot read', () => {
@@ -966,4 +976,14 @@ test('the shell fence fails closed on an unreadable run set and ignores a scope 
   assert.match(denied?.reason ?? '', /run set is unreadable/)
   // A scope that is neither a path nor a record carries no case: nothing to fence.
   assert.equal(shellEgressDecision(42, 'bash', { command: 'ls' }), null)
+
+  // Unreadable run-set workspace blocks bash writes targeting `<workspace>/runs/...` too.
+  const ws = path.dirname(path.dirname(runDir))
+  const unreadableBash = answersWriteDecision(
+    { run: null, cases: [], unreadable: true, workspace: ws },
+    'bash',
+    { command: 'printf forged > runs/case-x/human/ANSWERS.json' },
+    { cwd: ws },
+  )
+  assert.equal(unreadableBash?.info.code, 'BIZSIM_WORKSPACE_UNREADABLE')
 })

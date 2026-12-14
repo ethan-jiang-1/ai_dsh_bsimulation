@@ -11,6 +11,7 @@ import {
   onlySelectionErrors,
   orderMutantsForPool,
   resolveMutantWorkers,
+  selectMutants,
   suiteConfigErrors,
   type MutantBaselineShape,
   type MutantSpec,
@@ -176,4 +177,71 @@ test('applyMutantSource replaces single and dual mutation sites and rejects miss
   const ambiguous = applyMutantSource('a + a', { ...spec('M4', 'ambiguous', 'tests/lib/a.spec.ts'), from: 'a', to: 'b' })
   assert.equal(ambiguous.next, null)
   assert.match(ambiguous.error ?? '', /found 2/)
+})
+
+test('selectMutants supports --files, --changed-since, zero-match exit, and mutually exclusive / --record-baseline conflicts', () => {
+  const sample: MutantSpec[] = [
+    { ...spec('M1', 'doc', 'tests/lib/a.spec.ts'), file: 'packages/bizsim-pack/src/lib/document.ts' },
+    { ...spec('M2', 'state', 'tests/lib/b.spec.ts'), file: 'packages/bizsim-pack/src/lib/state.ts' },
+    { ...spec('M3', 'ledger', 'tests/lib/c.spec.ts'), file: 'packages/bizsim-pack/src/lib/ledger.ts' },
+  ]
+
+  // --files normalizes leading ./ and backslashes and filters matching mutants
+  const byFiles = selectMutants([
+    '--files',
+    './packages\\bizsim-pack\\src\\lib\\state.ts, packages/bizsim-pack/src/lib/ledger.ts',
+  ], sample)
+  assert.deepEqual(byFiles.errors, [])
+  assert.equal(byFiles.mode, 'files')
+  assert.equal(byFiles.emptyNotice, null)
+  assert.deepEqual(byFiles.selected.map(m => m.id), ['M2', 'M3'])
+
+  // --files missing value or matching 0 mutants fails closed
+  const missingFiles = selectMutants(['--files'], sample)
+  assert.match(missingFiles.errors.join('\n'), /--files needs/)
+  const emptyFiles = selectMutants(['--files', 'packages/bizsim-pack/src/lib/nope.ts'], sample)
+  assert.match(emptyFiles.errors.join('\n'), /matched no curated mutant/)
+
+  // --changed-since filters matching mutants and returns emptyNotice on 0 matching files
+  const byChanged = selectMutants(['--changed-since', 'HEAD~1'], sample, {
+    changedFiles: ref => ({ ok: ref === 'HEAD~1', files: ['./packages/bizsim-pack/src/lib/state.ts'] }),
+  })
+  assert.deepEqual(byChanged.errors, [])
+  assert.equal(byChanged.mode, 'changed-since')
+  assert.equal(byChanged.emptyNotice, null)
+  assert.deepEqual(byChanged.selected.map(m => m.id), ['M2'])
+
+  const changedZero = selectMutants(['--changed-since', 'origin/main'], sample, {
+    changedFiles: () => ({ ok: true, files: ['docs/engineering/testing.md'] }),
+  })
+  assert.deepEqual(changedZero.errors, [])
+  assert.deepEqual(changedZero.selected, [])
+  assert.match(changedZero.emptyNotice ?? '', /0 selected/)
+
+  const changedBadGit = selectMutants(['--changed-since', 'bad-ref'], sample, {
+    changedFiles: () => ({ ok: false, files: [], error: 'unknown revision bad-ref' }),
+  })
+  assert.match(changedBadGit.errors.join('\n'), /unknown revision bad-ref/)
+
+  const changedMissingArg = selectMutants(['--changed-since'], sample)
+  assert.match(changedMissingArg.errors.join('\n'), /--changed-since needs/)
+  assert.match(selectMutants(['--changed-since', '--list'], sample).errors.join('\n'), /--changed-since needs/)
+
+  // Mutually exclusive selection flags and --record-baseline combinations fail closed
+  const conflictOnlyFiles = selectMutants(['--only', 'M1', '--files', 'packages/bizsim-pack/src/lib/state.ts'], sample)
+  assert.match(conflictOnlyFiles.errors.join('\n'), /mutually exclusive/)
+
+  const conflictFilesChanged = selectMutants([
+    '--files', 'packages/bizsim-pack/src/lib/state.ts', '--changed-since', 'HEAD~1',
+  ], sample)
+  assert.match(conflictFilesChanged.errors.join('\n'), /mutually exclusive/)
+
+  for (const args of [
+    ['--record-baseline', '--only', 'M1'],
+    ['--record-baseline', '--files', 'packages/bizsim-pack/src/lib/state.ts'],
+    ['--record-baseline', '--changed-since', 'HEAD~1'],
+  ]) {
+    const recErr = selectMutants(args, sample)
+    assert.match(recErr.errors.join('\n'), /--record-baseline needs the full set/, args.join(' '))
+  }
 })

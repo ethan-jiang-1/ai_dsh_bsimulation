@@ -7,12 +7,17 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { errorMessage, formatScalar, repoRoot, type GateOutcome } from '../gates/lib.ts'
+import { UNKNOWN_CASTS_BASELINE_PATH } from '../gates/verify-no-unknown-casts.ts'
+import { LINT_RULESET_BASELINE } from './lint-ruleset.ts'
 
 export const BASELINE_PATHS = {
   coverage: 'checks/quality/coverage-baseline.json',
   mutants: 'checks/mutants/baseline.json',
   complexity: 'checks/quality/complexity-budget.json',
+  lintRuleset: LINT_RULESET_BASELINE,
 } as const
+
+const LINT_RULE_RANK: Readonly<Record<string, number>> = { error: 2, warn: 1, off: 0 }
 
 export const NEW_FILE_MAX_UNCOVERED = {
   host: 8,
@@ -147,14 +152,40 @@ export interface BaselineBundle {
   coverage?: unknown
   mutants?: unknown
   complexity?: unknown
+  lintRuleset?: unknown
+}
+
+function checkStaticLintRuleset(ruleset: unknown, errors: string[]): void {
+  if (!isPlainRecord(ruleset) || ruleset.format !== 1) {
+    errors.push(`${BASELINE_PATHS.lintRuleset}: expected format 1 baseline`)
+    return
+  }
+  if (!Array.isArray(ruleset.overrides) || ruleset.overrides.length === 0) {
+    errors.push(`${BASELINE_PATHS.lintRuleset}: overrides must be non-empty`)
+    return
+  }
+  const rawOverrides: unknown[] = ruleset.overrides
+  for (let index = 0; index < rawOverrides.length; index += 1) {
+    const entry = rawOverrides[index]
+    if (!isPlainRecord(entry) || !isPlainRecord(entry.rules)) {
+      errors.push(`${BASELINE_PATHS.lintRuleset} (override[${index}]): rules must be an object`)
+      continue
+    }
+    for (const [rule, rawLevel] of Object.entries(entry.rules)) {
+      if (typeof rawLevel !== 'string' || !Object.hasOwn(LINT_RULE_RANK, rawLevel)) {
+        errors.push(`${BASELINE_PATHS.lintRuleset} (override[${index}] ${rule}): invalid level ${formatScalar(rawLevel)}`)
+      }
+    }
+  }
 }
 
 /** Check static baseline invariants without needing a prior git revision. */
-export function staticBaselineProblems({ coverage, mutants, complexity }: BaselineBundle = {}): string[] {
+export function staticBaselineProblems({ coverage, mutants, complexity, lintRuleset }: BaselineBundle = {}): string[] {
   const errors: string[] = []
   if (coverage !== undefined) checkStaticCoverage(coverage, errors)
   if (mutants !== undefined) checkStaticMutants(mutants, errors)
   if (complexity !== undefined) checkStaticComplexity(complexity, errors)
+  if (lintRuleset !== undefined) checkStaticLintRuleset(lintRuleset, errors)
   return errors
 }
 
@@ -289,7 +320,73 @@ function checkComplexityRelaxation(baseRaw: unknown, currRaw: unknown, errors: s
   }
 }
 
-/** Detect unidirectional relaxation across the three active baseline JSON files. */
+function splitScopeGlobs(raw: string): string[] {
+  const globs: string[] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]
+    if (ch === '{') depth += 1
+    else if (ch === '}' && depth > 0) depth -= 1
+    else if (ch === ',' && depth === 0) {
+      const part = raw.slice(start, i).trim()
+      if (part) globs.push(part)
+      start = i + 1
+    }
+  }
+  const tail = raw.slice(start).trim()
+  if (tail) globs.push(tail)
+  return globs
+}
+
+function checkLintOverrideRelaxation(
+  index: number,
+  baseEntry: unknown,
+  currEntry: unknown,
+  errors: string[],
+): void {
+  if (!isPlainRecord(currEntry)) {
+    errors.push(`${BASELINE_PATHS.lintRuleset}: override[${index}] removed (${RELAX_HINT})`)
+    return
+  }
+  if (isPlainRecord(baseEntry) && typeof baseEntry.files === 'string') {
+    const currGlobs = new Set(typeof currEntry.files === 'string' ? splitScopeGlobs(currEntry.files) : [])
+    for (const glob of splitScopeGlobs(baseEntry.files)) {
+      if (!currGlobs.has(glob)) {
+        errors.push(`${BASELINE_PATHS.lintRuleset} (override[${index}]): scope glob ${glob} removed (${RELAX_HINT})`)
+      }
+    }
+  }
+  const baseRules = isPlainRecord(baseEntry) && isPlainRecord(baseEntry.rules) ? baseEntry.rules : {}
+  const currRules = isPlainRecord(currEntry.rules) ? currEntry.rules : {}
+  for (const rule of Object.keys(baseRules).sort()) {
+    const baseLevel = typeof baseRules[rule] === 'string' ? baseRules[rule] : ''
+    const rawCurr = currRules[rule]
+    if (rawCurr === undefined) {
+      errors.push(`${BASELINE_PATHS.lintRuleset} (override[${index}]): rule ${rule} removed (${RELAX_HINT})`)
+      continue
+    }
+    const currLevel = typeof rawCurr === 'string' ? rawCurr : ''
+    const baseRank = LINT_RULE_RANK[baseLevel] ?? -1
+    const currRank = LINT_RULE_RANK[currLevel] ?? -1
+    if (currRank < baseRank) {
+      errors.push(
+        `${BASELINE_PATHS.lintRuleset} (override[${index}]): rule ${rule} downgraded ${baseLevel} -> ${currLevel} (${RELAX_HINT})`,
+      )
+    }
+  }
+}
+
+function checkLintRulesetRelaxation(baseRaw: unknown, currRaw: unknown, errors: string[]): void {
+  if (!isPlainRecord(baseRaw) || !isPlainRecord(currRaw)) return
+  const baseOverrides = Array.isArray(baseRaw.overrides) ? baseRaw.overrides : []
+  const currOverrides = Array.isArray(currRaw.overrides) ? currRaw.overrides : []
+  for (let index = 0; index < baseOverrides.length; index += 1) {
+    checkLintOverrideRelaxation(index, baseOverrides[index], currOverrides[index], errors)
+  }
+}
+
+/** Detect unidirectional relaxation across the active baseline JSON ledgers. */
 export function baselineRelaxationProblems(
   { base = {}, current = {} }: { base?: BaselineBundle; current?: BaselineBundle } = {},
 ): string[] {
@@ -297,6 +394,7 @@ export function baselineRelaxationProblems(
   checkCoverageRelaxation(base.coverage, current.coverage, errors)
   checkMutantsRelaxation(base.mutants, current.mutants, errors)
   checkComplexityRelaxation(base.complexity, current.complexity, errors)
+  checkLintRulesetRelaxation(base.lintRuleset, current.lintRuleset, errors)
   return errors
 }
 
@@ -363,6 +461,9 @@ export function checkBaselineGuard(
   const errors: string[] = []
   const warnings: string[] = []
   const current: BaselineBundle = {}
+  if (fs.lstatSync(path.join(root, UNKNOWN_CASTS_BASELINE_PATH), { throwIfNoEntry: false }) !== undefined) {
+    errors.push(`${UNKNOWN_CASTS_BASELINE_PATH}: retired zero-debt baseline must not be recreated`)
+  }
   for (const [key, rel] of Object.entries(BASELINE_PATHS) as Array<[keyof BaselineBundle, string]>) {
     const res = readJsonFile(path.join(root, rel), rel)
     if (res.error !== undefined) errors.push(res.error)

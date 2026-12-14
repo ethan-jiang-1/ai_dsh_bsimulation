@@ -40,6 +40,14 @@ interface SampleBaselines {
     max: number
     allow: Record<string, number>
   }
+  lintRuleset: {
+    format: number
+    overrides: Array<{
+      index?: number
+      files: string
+      rules: Record<string, string>
+    }>
+  }
 }
 
 function sampleBaselines(): SampleBaselines {
@@ -63,6 +71,20 @@ function sampleBaselines(): SampleBaselines {
     complexity: {
       max: 40,
       allow: { 'packages/bizsim-pack/src/lib/state.ts::validateState': 46 },
+    },
+    lintRuleset: {
+      format: 1,
+      overrides: [
+        {
+          index: 0,
+          files: 'packages/bizsim-pack/src/**/*.{ts,tsx}',
+          rules: {
+            'no-var': 'error',
+            'no-void': 'off',
+            'prefer-const': 'warn',
+          },
+        },
+      ],
     },
   }
 }
@@ -402,6 +424,98 @@ test('a declared pull-request base that is missing warns instead of comparing HE
   } finally {
     if (savedPr === undefined) delete process.env.GITHUB_BASE_REF
     else process.env.GITHUB_BASE_REF = savedPr
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('staticBaselineProblems validates lintRuleset format, overrides, and severity levels', () => {
+  const badFormat = sampleBaselines()
+  badFormat.lintRuleset = { format: 2, overrides: badFormat.lintRuleset.overrides }
+  assert.match(staticBaselineProblems(badFormat).join('\n'), /lint-ruleset\.baseline\.json: expected format 1/)
+
+  const emptyOverrides = sampleBaselines()
+  emptyOverrides.lintRuleset = { format: 1, overrides: [] }
+  assert.match(staticBaselineProblems(emptyOverrides).join('\n'), /lint-ruleset\.baseline\.json: overrides must be non-empty/)
+
+  const badLevel = sampleBaselines()
+  badLevel.lintRuleset.overrides[0]!.rules['no-var'] = 'silent'
+  assert.match(staticBaselineProblems(badLevel).join('\n'), /invalid level.*silent/)
+})
+
+test('baselineRelaxationProblems rejects lint-ruleset downgrades/removals and allows tightening', () => {
+  const base = sampleBaselines()
+
+  const downgraded = structuredClone(base)
+  downgraded.lintRuleset.overrides[0]!.rules['no-var'] = 'warn'
+  downgraded.lintRuleset.overrides[0]!.rules['prefer-const'] = 'off'
+  const downgradeErrs = baselineRelaxationProblems({ base, current: downgraded }).join('\n')
+  assert.match(downgradeErrs, /no-var downgraded error -> warn/)
+  assert.match(downgradeErrs, /prefer-const downgraded warn -> off/)
+
+  const removedRule = structuredClone(base)
+  delete removedRule.lintRuleset.overrides[0]!.rules['no-var']
+  assert.match(baselineRelaxationProblems({ base, current: removedRule }).join('\n'), /rule no-var removed/)
+
+  const removedOverride = structuredClone(base)
+  removedOverride.lintRuleset.overrides = []
+  assert.match(baselineRelaxationProblems({ base, current: removedOverride }).join('\n'), /override\[0\] removed/)
+
+  const shrunkScope = structuredClone(base)
+  shrunkScope.lintRuleset.overrides[0]!.files = 'packages/bizsim-pack/src/**/*.ts'
+  assert.match(
+    baselineRelaxationProblems({ base, current: shrunkScope }).join('\n'),
+    /override\[0\].*scope glob packages\/bizsim-pack\/src\/\*\*\/\*\.\{ts,tsx\} removed/,
+  )
+
+  const widenedScope = structuredClone(base)
+  widenedScope.lintRuleset.overrides[0]!.files = 'packages/bizsim-pack/src/**/*.{ts,tsx}, checks/**/*.ts'
+  assert.deepEqual(baselineRelaxationProblems({ base, current: widenedScope }), [])
+
+  const tightened = structuredClone(base)
+  tightened.lintRuleset.overrides[0]!.rules['no-void'] = 'warn'
+  tightened.lintRuleset.overrides[0]!.rules['prefer-const'] = 'error'
+  tightened.lintRuleset.overrides[0]!.rules['new-strict-rule'] = 'error'
+  tightened.lintRuleset.overrides.push({
+    index: 1,
+    files: 'tests/**/*.ts',
+    rules: { 'no-var': 'error' },
+  })
+  assert.deepEqual(baselineRelaxationProblems({ base, current: tightened }), [])
+})
+
+test('checkBaselineGuard catches lint-ruleset downgrades against git base and rejects retired no-unknown-casts baseline unconditionally', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-ruleset-retired-'))
+  try {
+    const git = (args: readonly string[]): string => execFileSync('git', args, { cwd: tmp, encoding: 'utf8', stdio: 'pipe' })
+    git(['init'])
+    git(['config', 'user.email', 'test@example.com'])
+    git(['config', 'user.name', 'Test'])
+
+    const base = sampleBaselines()
+    for (const [key, rel] of Object.entries(BASELINE_PATHS) as Array<[keyof SampleBaselines, string]>) {
+      const abs = path.join(tmp, rel)
+      fs.mkdirSync(path.dirname(abs), { recursive: true })
+      fs.writeFileSync(abs, `${JSON.stringify(base[key], null, 2)}\n`, 'utf8')
+    }
+    git(['add', '-A'])
+    git(['commit', '-m', 'base'])
+
+    // 1. Downgrading a lint rule in the working tree fails against HEAD.
+    const downgraded = structuredClone(base.lintRuleset)
+    downgraded.overrides[0]!.rules['no-var'] = 'off'
+    fs.writeFileSync(path.join(tmp, BASELINE_PATHS.lintRuleset), `${JSON.stringify(downgraded, null, 2)}\n`, 'utf8')
+    const redDowngrade = checkBaselineGuard(tmp, { baseRef: 'HEAD' })
+    assert.equal(redDowngrade.ok, false)
+    assert.match(redDowngrade.errors.join('\n'), /no-var downgraded error -> off/)
+
+    // Restore clean lint-ruleset baseline, then resurrect retired zero-debt baseline.
+    fs.writeFileSync(path.join(tmp, BASELINE_PATHS.lintRuleset), `${JSON.stringify(base.lintRuleset, null, 2)}\n`, 'utf8')
+    const retired = path.join(tmp, 'checks/quality/no-unknown-casts.baseline.json')
+    fs.writeFileSync(retired, '{"casts":[]}\n', 'utf8')
+    const redRetired = checkBaselineGuard(tmp, { baseRef: 'HEAD', allowRelax: 'waiver cannot revive retired ledger' })
+    assert.equal(redRetired.ok, false, 'retired zero-debt baseline must fail non-waivably')
+    assert.match(redRetired.errors.join('\n'), /no-unknown-casts\.baseline\.json.*retired zero-debt baseline must not be recreated/)
+  } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })

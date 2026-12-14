@@ -10,6 +10,12 @@ import * as loaderSmoke from '../../../vendor/dsh/packages/test-support/loader-s
 import * as llmMod from '../../../vendor/dsh/packages/llm/llm/lib/types/index.js'
 import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/types/index.js'
 import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts'
+import { installCaseAnchor, renderCaseAnchor } from '../../../packages/bizsim-pack/src/host/case-anchor.ts'
+import {
+  createRetryBreakerTracker,
+  installRetryCircuitBreaker,
+  installRetryCircuitBreakerObserver,
+} from '../../../packages/bizsim-pack/src/host/retry-breaker.ts'
 import { enterSession } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import { BIZSIM_ERROR_CODES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
@@ -466,6 +472,78 @@ test('non-mutating observe+guard retry circuit breaker blocks policy/shell loops
     assert.equal(afterDisposeExec.isError, false)
   } finally {
     await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('case-anchor UTF-8 truncation, plain-object install, and retry-breaker standalone LRU paths stay safe', () => {
+  const { tmp, runDir } = seedHostCase()
+  try {
+    // Drop optional fields first, then UTF-8 trim safely to <= 250 B on extreme identifiers.
+    mutateState(runDir, (draft) => {
+      draft.run_id = 'case-' + 'x'.repeat(185)
+      draft.active_decision = 'DEC-999'
+    })
+    const dropOpt = renderCaseAnchor(runDir)
+    assert.ok(Buffer.byteLength(dropOpt, 'utf8') <= 250)
+    assert.doesNotMatch(dropOpt, /decision=DEC-999/)
+
+    mutateState(runDir, (draft) => {
+      draft.run_id = '超'.repeat(120)
+    })
+    const trimmedUtf8 = renderCaseAnchor(runDir)
+    assert.ok(Buffer.byteLength(trimmedUtf8, 'utf8') <= 250)
+    assert.ok(trimmedUtf8.startsWith('[BizSim Case Anchor] '))
+
+    // Missing / plain-object contexts do not throw.
+    installCaseAnchor(null)()
+    let registeredName = ''
+    let unsubscribed = false
+    const plainSysDispose = installCaseAnchor({
+      systemPrompt: {
+        context: (entry) => {
+          registeredName = entry.name
+          return () => { unsubscribed = true }
+        },
+      },
+    })
+    assert.equal(registeredName, 'bizsim:case-anchor')
+    plainSysDispose()
+    assert.equal(unsubscribed, true)
+
+    // Observer missing `.on` safely cleans up; standalone installer wires observer + guard idempotently.
+    const tracker = createRetryBreakerTracker()
+    installRetryCircuitBreakerObserver({}, tracker)()
+
+    const listeners = new Map<string, (a: unknown, b?: unknown) => void>()
+    let guardFn: ((exec: { readonly name: string; readonly agent?: unknown }) => unknown) | null = null
+    let guardDisposed = false
+    const standaloneDispose = installRetryCircuitBreaker({
+      on: (event: string, fn: (a: unknown, b?: unknown) => void) => {
+        listeners.set(event, fn)
+        return () => { listeners.delete(event) }
+      },
+      tools: {
+        register: () => () => {},
+        guard: (fn: (exec: { readonly name: string; readonly agent?: unknown }) => unknown) => {
+          guardFn = fn
+          return () => { guardDisposed = true }
+        },
+      },
+    })
+    assert.ok(listeners.get('tools/result') && guardFn)
+
+    // Trigger > 512 session LRU eviction cleanly.
+    for (let i = 0; i < 515; i += 1) {
+      listeners.get('tools/result')!({
+        name: 'write',
+        agent: { session: { header: { id: `sess-lru-${i}` } } },
+      }, { isError: true, error: { message: 'disk full' } })
+    }
+    standaloneDispose()
+    standaloneDispose()
+    assert.equal(guardDisposed, true)
+  } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })

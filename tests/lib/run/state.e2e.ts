@@ -17,7 +17,7 @@ import {
   validateState,
   withLock,
 } from '../../../packages/bizsim-pack/src/lib/state.ts'
-import { appendDecision, type AppendDecisionInput } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { appendDecision, appendJournal, archivedDecisionLines, type AppendDecisionInput } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { phaseGates, runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { deriveCompass, nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.ts'
 import { bsim, confirmFrame, freshRun, initViaCli } from '../../helpers/run.ts'
@@ -315,4 +315,22 @@ test('the compass Gate line names exactly the gates phaseGates returns', () => {
     const expected = phaseGates(state.run_type, next.target)
     assert.deepEqual(next.gates, expected, `${phase} -> ${next.target}`)
   }
+})
+
+test('validateState version/migration guards and ledger journal/corrupt history helpers handle edge cases', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const base = newState({ runId: 'r-edge', runType: 'quick_review', bpSha256: 'e'.repeat(64) })
+
+  assert.throws(() => validateState({ ...base, run_schema_version: 0 }), /run_schema_version must be a positive integer/)
+  assert.throws(() => validateState({ ...base, created_with: '' }), /created_with must be a non-empty string/)
+  assert.throws(() => validateState({ ...base, pack_accept: { digest: 'short' } }), /pack_accept must be null or carry a 64-hex digest/)
+  assert.throws(() => validateState({ ...base, migrated_from: {} }), /migrated_from must be null or name the source run_id/)
+
+  appendJournal(runDir, 'lead', 'edge audit note')
+  assert.match(fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8'), /edge audit note/)
+
+  const badHistDir = path.join(runDir, 'history', 'iter-0', 'decisions')
+  fs.mkdirSync(badHistDir, { recursive: true })
+  fs.writeFileSync(path.join(badHistDir, 'DECISIONS.md'), '# Malformed decisions without table\n', 'utf8')
+  assert.deepEqual(archivedDecisionLines(runDir, 0, 'frame_run'), [])
 })
