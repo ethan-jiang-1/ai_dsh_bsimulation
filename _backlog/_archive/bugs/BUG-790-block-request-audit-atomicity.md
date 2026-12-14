@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P2
 fix: command-commit-integrity
 family: command-commit-atomicity
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer-cci
+review_note: backlog:prove-red BUG-790-block-request-audit-atomicity RED then GREEN
 ---
 
 # BUG-790: BUG-790: block writes the feedback request, then fails its journal entry

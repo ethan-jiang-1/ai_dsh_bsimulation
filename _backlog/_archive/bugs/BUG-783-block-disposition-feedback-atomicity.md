@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P1
 fix: command-commit-integrity
 family: command-commit-atomicity
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer-cci
+review_note: backlog:prove-red BUG-783-block-disposition-feedback-atomicity RED then GREEN
 ---
 
 # BUG-783: block_disposition clears the block request before its decision commits

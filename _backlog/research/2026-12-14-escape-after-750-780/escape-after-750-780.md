@@ -150,12 +150,12 @@ ledger、feedback、audit。复现命令在各卡 `## 复现`；卡号 781–787
 
 | 卡 | 命令 | 注入 | 失败后世界 | 结论 |
 |---|---|---|---|---|
-| [BUG-781](../../bugs/BUG-781-publish-success-audit-atomicity.md) | `publish` | `logs/checks.md` 目录 | status=`accepted_working_view`，无 PASS 行，重试仍 exit 2 | P1 半提交 |
-| [BUG-782](../../bugs/BUG-782-rerun-audit-atomicity.md) | `rerun` | `logs/checks.md` 目录 | phase=`basis`、iteration=1、history/iter-0 已建；重试被相位拒绝 | P1 半提交 |
-| [BUG-783](../../bugs/BUG-783-block-disposition-feedback-atomicity.md) | `decide --type block_disposition` | `CURRENT.md` 目录 | feedback answer 行已写；decision 行没有；`pendingBlockRequest()` 变 null；stderr 是裸 `EISDIR read` | P1 假答复 |
-| [BUG-784](../../bugs/BUG-784-research-approve-plan-atomicity.md) | `research approve` | `research/` 只读 | DEC-001 已写；plan 仍 draft；重试追加 DEC-002 | P1 重复批准 |
-| [BUG-785](../../bugs/BUG-785-research-record-atomicity.md) | `research record` | `basis/BASIS.md` 目录 | results.json/SRC-2、sources.json/SRC-2 已写；BASIS 无行；重试分配 SRC-3 | P1 孤儿记录 |
-| [BUG-786](../../bugs/BUG-786-research-plan-derived-atomicity.md) | `research plan` | `RESEARCH_PLAN.md` 目录 | plan.json 已更新；Markdown 未更新；重试仍失败 | P2 半提交 |
+| [BUG-781](../../_archive/bugs/BUG-781-publish-success-audit-atomicity.md) | `publish` | `logs/checks.md` 目录 | status=`accepted_working_view`，无 PASS 行，重试仍 exit 2 | P1 半提交 |
+| [BUG-782](../../_archive/bugs/BUG-782-rerun-audit-atomicity.md) | `rerun` | `logs/checks.md` 目录 | phase=`basis`、iteration=1、history/iter-0 已建；重试被相位拒绝 | P1 半提交 |
+| [BUG-783](../../_archive/bugs/BUG-783-block-disposition-feedback-atomicity.md) | `decide --type block_disposition` | `CURRENT.md` 目录 | feedback answer 行已写；decision 行没有；`pendingBlockRequest()` 变 null；stderr 是裸 `EISDIR read` | P1 假答复 |
+| [BUG-784](../../_archive/bugs/BUG-784-research-approve-plan-atomicity.md) | `research approve` | `research/` 只读 | DEC-001 已写；plan 仍 draft；重试追加 DEC-002 | P1 重复批准 |
+| [BUG-785](../../_archive/bugs/BUG-785-research-record-atomicity.md) | `research record` | `basis/BASIS.md` 目录 | results.json/SRC-2、sources.json/SRC-2 已写；BASIS 无行；重试分配 SRC-3 | P1 孤儿记录 |
+| [BUG-786](../../_archive/bugs/BUG-786-research-plan-derived-atomicity.md) | `research plan` | `RESEARCH_PLAN.md` 目录 | plan.json 已更新；Markdown 未更新；重试仍失败 | P2 半提交 |
 | [BUG-787](../../_archive/bugs/BUG-787-write-failure-absolute-path.md) | `check`/`publish`/`rerun`/`research plan` | 目录/符号链接 | 错误行泄漏 `/var/...`、`EISDIR`、`.tmp` 名 | P2 诊断 identity |
 
 这 7 个都不是「新机制」：781/782 是 BUG-780 的兄弟命令，783 是 BUG-768 的 feedback 前置写，

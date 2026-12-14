@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P2
 fix: command-commit-integrity
 family: command-commit-atomicity
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer-cci
+review_note: backlog:prove-red BUG-788-session-link-journal-atomicity RED then GREEN
 ---
 
 # BUG-788: BUG-788: The session link commits session_id, then fails its journal entry
