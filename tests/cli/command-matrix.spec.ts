@@ -205,4 +205,9 @@ test('compiled lib/bsim-cli.js exports the same COMMANDS registry as cli-main.ts
   const whichRes = await runCliInProcess(['--which'])
   assert.equal(whichRes.status, 0)
   assert.match(whichRes.stdout, /^bsim: branch=DIRECT cli=.*cli\.mjs\n$/)
+
+  // A bug report must be able to name the build it ran without a profile.
+  const versionRes = await runCliInProcess(['--version'])
+  assert.equal(versionRes.status, 0)
+  assert.match(versionRes.stdout, /^bsim \d+\.\d+\.\d+ \(dsh-bizsim-pack\)\n$/)
 })

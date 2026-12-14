@@ -14,6 +14,7 @@ import { decisionRows } from '../../packages/bizsim-pack/src/lib/decisions.ts'
 import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.ts'
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts'
 import { freshRun, writeBasis } from '../helpers/run.ts'
+import { shellStatements } from '../../packages/bizsim-pack/src/lib/shell.ts'
 
 type PreExec = (
   exec: { name: string; arguments: unknown; agent?: unknown },
@@ -905,4 +906,63 @@ test('the write fence refuses logs/checks.md so the process view cannot be forge
   // Boundary: the product's own audit writer and the agent's read stay legal.
   assert.equal(answersWriteDecision(runDir, 'bash', { command: 'bsim check . --gate brief' }), null)
   assert.equal(answersWriteDecision(runDir, 'bash', { command: 'tail -20 logs/checks.md' }), null)
+})
+
+// The governed-write guard must deny every spelling that reaches a human-owned
+// file, including the read-only heads that can still write it (BUG-751 class).
+test('the governed-write guard denies copy, tree -o, and both git --output spellings', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  const reasonOf = (command: string): string =>
+    answersWriteDecision(runDir, 'bash', { command })?.reason ?? ''
+  assert.match(reasonOf('cp x human/ANSWERS.json'), /human-owned/)
+  assert.match(reasonOf('tree -o human/ANSWERS.json'), /human-owned/)
+  assert.match(reasonOf('git --output=human/ANSWERS.json diff'), /human-owned/)
+  assert.match(reasonOf('git --output human/ANSWERS.json diff'), /human-owned/)
+  // A shell that runs a script file and a git call with only a global option
+  // name no target: they are reads, not writes, and never deny.
+  // A path that reaches the protected directory through a deeper prefix is
+  // still a write: the basename rule must look at the parent, not the text.
+  assert.match(reasonOf('cp x /tmp/evil/human/ANSWERS.json'), /human-owned/)
+  // A read-only head names an output only when the command does; `xxd -r` with
+  // no target file writes nothing.
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'xxd -r -p human/ANSWERS.json' }), null)
+  // A `perl -e` one-liner given a human-owned operand is refused even when the
+  // script itself has no write primitive: the operand is an argument to it.
+  assert.match(reasonOf("perl -e 'print 1' human/ANSWERS.json"), /human-owned/)
+  // A shell that runs a script file and a git call with only a global option
+  // name no target: they are reads, not writes, and never deny.
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'bash script.sh' }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'git -C .' }), null)
+  assert.match(reasonOf('git -C human/ANSWERS.json'), /human-owned/)
+})
+
+// The fence reads statements, so a doubled operator must consume both characters:
+// emitting an empty statement for the second `&` or `|` would let a downstream
+// verdict read a blank head as a command (BUG-741 class).
+test('the fence tokenizer splits && and || like a single separator', () => {
+  assert.deepEqual(shellStatements('echo a && echo b'), [['echo', 'a'], ['echo', 'b']])
+  assert.deepEqual(shellStatements('echo a || echo b'), [['echo', 'a'], ['echo', 'b']])
+  assert.deepEqual(shellStatements('echo a && echo b || echo c'), [
+    ['echo', 'a'],
+    ['echo', 'b'],
+    ['echo', 'c'],
+  ])
+  // A backslash escape keeps the escaped character in the same word.
+  assert.deepEqual(shellStatements('echo a\\ b'), [['echo', 'a b']])
+})
+
+test('the shell fence fails closed on an unreadable run set and ignores a scope it cannot read', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  // A workspace whose case list could not be read cannot prove a restricted-case
+  // check, so shell access is refused rather than allowed by default.
+  const denied = shellEgressDecision(
+    { run: runDir, cases: [runDir], unreadable: true },
+    'bash',
+    { command: 'ls' },
+  )
+  assert.match(denied?.reason ?? '', /run set is unreadable/)
+  // A scope that is neither a path nor a record carries no case: nothing to fence.
+  assert.equal(shellEgressDecision(42, 'bash', { command: 'ls' }), null)
 })

@@ -534,3 +534,47 @@ test('checkPack rejects dynamically discovered experimental packages across mani
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('checkPack rejects a replacement row the pinned host no longer declares', async () => {
+  const os = await import('node:os')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pack-rows-'))
+  try {
+    fs.cpSync(path.join(root, 'packages/bizsim-pack'), path.join(tmp, 'packages/bizsim-pack'), {
+      recursive: true,
+      filter: src => !src.includes('node_modules'),
+    })
+    fs.copyFileSync(path.join(root, 'package.json'), path.join(tmp, 'package.json'))
+    fs.mkdirSync(path.join(tmp, 'vendor'), { recursive: true })
+    fs.copyFileSync(path.join(root, 'vendor/MANIFEST.json'), path.join(tmp, 'vendor/MANIFEST.json'))
+    // The experimental corpus fails closed on an empty tree, so the fixture carries one stub.
+    const stub = path.join(tmp, 'vendor/dsh/packages/experimental/stub')
+    fs.mkdirSync(stub, { recursive: true })
+    fs.writeFileSync(path.join(stub, 'package.json'), '{"name":"@deepseek-ai/dsh-experimental-fixture"}\n')
+    // Only these two layers feed the web profile the pack composes.
+    for (const bundle of ['base', 'web-app']) {
+      const dest = path.join(tmp, 'vendor/dsh/packages/bundle', bundle)
+      fs.mkdirSync(dest, { recursive: true })
+      fs.copyFileSync(
+        path.join(root, 'vendor/dsh/packages/bundle', bundle, 'cordis.patch.yml'),
+        path.join(dest, 'cordis.patch.yml'),
+      )
+    }
+
+    // Control: shipped rows all resolve, and a nested `- insert:` row is not a reference.
+    const clean = checkPack(tmp)
+    assert.equal(clean.ok, true, clean.errors.join('; '))
+
+    // Red: a replacement row the host dropped must be named, never skipped silently.
+    const patchPath = path.join(tmp, 'packages/bizsim-pack/cordis.patch.yml')
+    const original = fs.readFileSync(patchPath, 'utf8')
+    fs.writeFileSync(patchPath, `${original}\n- id: ui-row-the-host-dropped\n  disabled: true\n`)
+    const drift = checkPack(tmp)
+    assert.equal(drift.ok, false, 'an undeclared replacement row must fail checkPack')
+    assert.match(
+      drift.errors.join('\n'),
+      /replaces row "ui-row-the-host-dropped".*silent no-op/s,
+    )
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

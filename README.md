@@ -113,7 +113,7 @@ If it does not cover the problem, open an issue in this repository.
 
 [AGENTS.md](AGENTS.md) is the agent entry; [dev-loop](docs/engineering/dev-loop.md)
 is the human dev loop; [docs/README](docs/README.md) is the architecture backbone. The repo
-rules and commands are in those three, not here. On a fresh clone, `pnpm bootstrap` inits the pinned submodule, installs the vendored tree before the root workspace, builds, and ends with `verify:fast` (use `--check` to preview; `lib/` is gitignored). Then `pnpm verify` automatically uses an installed `dsh` for the install gate (or set `DSH_BIN=/path/to/dsh`; see [dev-env](docs/engineering/dev-environment.md)).
+rules and commands are in those three, not here. On a fresh clone, `pnpm bootstrap` inits the pinned submodule, installs the vendored tree before the root workspace, builds, and ends with `verify:fast` (use `--check` to preview; `lib/` is gitignored). Then `pnpm verify` automatically uses an installed `dsh` for the install gate (or set `DSH_BIN=/path/to/dsh`; see [dev-env](docs/engineering/dev-environment.md)). If `pnpm bootstrap` stops, the only order-sensitive part is the vendored install before the root one — `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore` (BUG-715), then `pnpm install`; [dev-environment](docs/engineering/dev-environment.md) owns the rest, and [repo-hygiene](docs/engineering/repo-hygiene.md#local-only-material) lists the local-only directories a clone does not carry.
 
 ## Status
 

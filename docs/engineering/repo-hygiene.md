@@ -173,6 +173,23 @@ never earns a row.
 | `vendor/` | pinned host submodule | `human:2026-12-09` |
 | `vitest.config.ts` | test runner config | `human:2026-12-09` |
 
+## Local-only material
+
+Some local material is excluded from Git but is still part of a working tree, so a
+fresh clone sees a directory that no tracked file introduced. Register it here in
+the same change that adds it: `.git/info/exclude` is per-clone and invisible to a
+newcomer, so it can never be the only record.
+
+| Path | What it is | Why a clone does not need it |
+|---|---|---|
+| `biz_examples/` | Synthetic BP library (10 plans, 6 postures, deliberately defective variants) used as manual E2E input | Every gate, test, and release path generates or ships its own fixtures; ignored in `.gitignore` |
+| `.agents/` | Agent-workflow scratch a tool recreates on demand | `hygiene` blocks it from Git; developer procedure lives in `docs/engineering/` and `openspec/methods/` |
+| `.pi/` | Agent task scratch (empty task dirs after a session) | Recreated on demand; `hygiene` blocks it from Git |
+| `pi-lens-seed-*/` | Temporary seed dirs the local agent tooling writes next to `.pi/` | Recreated on demand; ignored in `.gitignore` |
+
+A clone without any of these builds, verifies, and releases exactly the same.
+Deleting `biz_examples/` loses only convenience, never a tracked fact.
+
 ## Runtime slot registry
 
 `runtime/` is 100% gitignored (no tracked placeholders or rules live inside it).

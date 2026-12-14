@@ -1,5 +1,7 @@
 import path from 'node:path'
 import { packRoot } from '../../src/lib/paths.ts'
+import { asText } from '../../src/lib/value.ts'
+import { readJson } from './env.ts'
 import { assertPositionalLimit, parseCommand, type CliCommand, type CliFlagSpec } from './args.ts'
 import { brief } from './commands/brief.ts'
 import { calc } from './commands/calc.ts'
@@ -64,6 +66,9 @@ const HELP = `bsim — BizSim run CLI
 Usage:
 ${Object.values(COMMANDS).map(command => `  ${command.usage}`).join('\n')}
 
+  bsim --version | -v                   print the pack version this CLI ships
+  bsim --which                          print the pack root and dispatch branch
+
 The CLI is the only writer of state.json; failing checks append to logs/checks.md under the run lock.
 `
 
@@ -120,6 +125,13 @@ export async function main(raw: readonly string[] = process.argv.slice(2)): Prom
   if (raw[0] === '--which') {
     // Report the stable pack CLI wrapper regardless of whether lib/bsim-cli.js or cli-main.ts ran.
     process.stdout.write(`bsim: branch=DIRECT cli=${path.join(packRoot(), 'scripts/bsim/cli.mjs')}\n`)
+    return 0
+  }
+  if (raw[0] === '--version' || raw[0] === '-v') {
+    // A bug report must be able to name the build it ran, and `doctor` already
+    // reports the installed identity; this is the same fact without a profile.
+    const manifest = readJson(path.join(packRoot(), 'package.json'))
+    process.stdout.write(`bsim ${asText(manifest.version, 'unknown')} (${asText(manifest.name, 'dsh-bizsim-pack')})\n`)
     return 0
   }
   if (isHelpRequest(raw)) {

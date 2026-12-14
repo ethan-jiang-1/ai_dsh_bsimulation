@@ -70,6 +70,45 @@ export function evaluateVerifyOutcome(
   }
 }
 
+/**
+ * The four independent bottom lines a "green" claim must not blur (CHARTER §11,
+ * `docs/engineering/evaluation.md`). One gate may exercise more than one line —
+ * `pack-install` boots a real profile, serves the page, and reads the rows back —
+ * but a skipped gate proves none of the lines it carries.
+ */
+export const EVIDENCE_LINES: readonly {
+  readonly id: string
+  readonly label: string
+  readonly gates: readonly string[]
+}[] = [
+  { id: '①', label: 'static-type', gates: ['lint', 'static-shapes', 'node-next-types'] },
+  { id: '②', label: 'loader-mount', gates: ['pack-install'] },
+  { id: '③', label: 'page-behavior', gates: ['pack-install'] },
+  { id: '④', label: 'clean-profile-pack', gates: ['pack-artifact', 'pack-install'] },
+]
+
+/**
+ * Report which bottom lines this run actually exercised, so a fast or commit-lane
+ * pass cannot be read as proof that the tarball installs and the page serves.
+ * `✅` proven, `➖` skipped by this lane, `❌` ran and failed.
+ * @param result - the aggregated gate result of this run
+ */
+export function evidenceLine(result: VerifyResultLike): string {
+  const byName = new Map((result.results ?? []).map(gate => [gate.name ?? '', gate]))
+  const skipped = new Set(result.skipped ?? [])
+  const parts = EVIDENCE_LINES.map((line) => {
+    const states = line.gates.map((name) => {
+      if (skipped.has(name)) return '➖'
+      const gate = byName.get(name)
+      if (!gate) return '❌'
+      return gate.ok === true ? '✅' : '❌'
+    })
+    const worst = states.includes('❌') ? '❌' : states.includes('➖') ? '➖' : '✅'
+    return `${line.id}${line.label} ${worst}`
+  })
+  return `evidence: ${parts.join(' · ')}`
+}
+
 export function formatVerifySummary(result: VerifyResultLike, outcome: VerifyOutcome, reportRel: string): string {
   const skippedList = result.skipped ?? []
   const skipped = skippedList.length > 0 ? `; skipped ${skippedList.join(', ')}` : ''
@@ -79,12 +118,12 @@ export function formatVerifySummary(result: VerifyResultLike, outcome: VerifyOut
     .map(gate => gate.name ?? 'unknown')
   if (outcome.ok) {
     const warns = outcome.warningsCount > 0 ? `, ${outcome.warningsCount} warning(s)` : ''
-    return `verify: PASS (${gateResults.length} gates${warns}${skipped}); report ${reportRel}`
+    return `verify: PASS (${gateResults.length} gates${warns}${skipped}); report ${reportRel}\n${evidenceLine(result)}`
   }
   const parts = [`${result.errors?.length ?? 0} error(s)`]
   if (outcome.warningFailure) parts.push(`${outcome.warningsCount} strict warning(s)`)
   if (crashed.length > 0) parts.push(`crashed gates: ${crashed.join(', ')}`)
-  return `verify: FAIL (${parts.join('; ')}); report ${reportRel}`
+  return `verify: FAIL (${parts.join('; ')}); report ${reportRel}\n${evidenceLine(result)}`
 }
 
 function main(): void {
@@ -147,6 +186,7 @@ function main(): void {
       durationMs: finishedAt.getTime() - startedAt.getTime(),
       gatesMs,
       crashedGates: crashed,
+      evidence: evidenceLine(result),
       skipped: result.skipped,
       errors: result.errors,
       warnings: result.warnings,

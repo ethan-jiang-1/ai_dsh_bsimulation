@@ -78,6 +78,12 @@ const DEP_SECTIONS = ['dependencies', 'optionalDependencies', 'devDependencies',
 const RETIRED_AGENT_TEAM_RE = /^@deepseek-ai\/dsh-experimental-.*agent-team/
 const BLOCK_SCALAR_HEADER_RE = /:\s*[|>](?:[+-]\d*|\d+[+-]?)?\s*(?:#.*)?$/
 const PATCH_NAME_RE = /(?:^|[\s,{])['"]?name['"]?\s*:\s*['"]?(@deepseek-ai\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*)['"]?/g
+/** The vendor bundles a `--from-default-profile web` profile composes. */
+const VENDOR_WEB_BUNDLES = ['base', 'web-app'] as const
+/** Any `- id:` row line, nested under `insert:` (declares a row) or at indent 0 (replaces one). */
+const ROW_ID_RE = /^\s*-\s+id:\s*['"]?([A-Za-z0-9_.@/-]+)['"]?\s*(?:#.*)?$/
+/** A replacement row: indent 0 only. A nested `- id:` under `insert:` declares a new row instead. */
+const TOP_LEVEL_ROW_ID_RE = /^-\s+id:\s*['"]?([A-Za-z0-9_.@/-]+)['"]?\s*(?:#.*)?$/
 
 function stripUnquotedComment(line: string): string {
   let quote: '"' | "'" | null = null
@@ -117,6 +123,72 @@ function collectPatchHostPackages(patchText: string): string[] {
     }
   }
   return found
+}
+
+/**
+ * Row ids a patch declares or replaces.
+ * @param patchText - one bundle patch as text
+ * @param topLevelOnly - `true` keeps only indent-0 rows, which replace an existing row
+ */
+function collectRowIds(patchText: string, topLevelOnly: boolean): string[] {
+  const pattern = topLevelOnly ? TOP_LEVEL_ROW_ID_RE : ROW_ID_RE
+  const ids: string[] = []
+  for (const rawLine of patchText.split('\n')) {
+    const match = pattern.exec(rawLine)
+    if (match?.[1]) ids.push(match[1])
+  }
+  return ids
+}
+
+/**
+ * Row ids the pinned vendor web profile declares, or `null` when neither bundle
+ * patch is present — a partial fixture tree, or a submodule the `vendor` gate
+ * already reports. A null return skips the check rather than failing a tree that
+ * never claimed a host profile.
+ * @param root - repository root
+ */
+function vendorWebRowIds(root: string): Set<string> | null {
+  const ids = new Set<string>()
+  let found = false
+  for (const bundle of VENDOR_WEB_BUNDLES) {
+    const patchPath = path.join(root, 'vendor/dsh/packages/bundle', bundle, 'cordis.patch.yml')
+    if (!isRegularFile(patchPath)) continue
+    found = true
+    for (const id of collectRowIds(fs.readFileSync(patchPath, 'utf8'), false)) ids.add(id)
+  }
+  return found ? ids : null
+}
+
+/**
+ * Reject a `- id:` row a pack patch replaces when the pinned host no longer
+ * declares it. A replacement row that misses is a silent no-op: the host starts
+ * with that row's own defaults and nothing reports the miss, so an upgrade that
+ * renames a row would quietly re-enable UI the pack meant to hide.
+ * @param packDir - the pack directory
+ * @param bundlePatches - `dsh.bundle.patch` entries, relative to the pack
+ * @param root - repository root
+ * @param errors - collector for gate errors
+ */
+function checkPatchRowIds(
+  packDir: string,
+  bundlePatches: readonly string[],
+  root: string,
+  errors: string[],
+): void {
+  const vendorRows = vendorWebRowIds(root)
+  if (!vendorRows) return
+  for (const rel of bundlePatches) {
+    const patchPath = path.join(packDir, rel)
+    if (!isRegularFile(patchPath)) continue
+    for (const id of collectRowIds(fs.readFileSync(patchPath, 'utf8'), true)) {
+      if (vendorRows.has(id)) continue
+      errors.push(
+        `bundle patch ${rel} replaces row "${id}" that the pinned web profile `
+        + `(${VENDOR_WEB_BUNDLES.join(' + ')}) does not declare; the row is a silent no-op `
+        + '(drop it or re-target it to the row the host now ships)',
+      )
+    }
+  }
 }
 
 function checkManifestDependenciesForForbidden(
@@ -174,11 +246,13 @@ function checkPackStatic(root: string): {
     errors.push('dsh.bundle.patch missing or empty')
   }
   const mountedHostPkgs = new Set<string>()
+  const patchRels: string[] = []
   for (const rel of Array.isArray(patches) ? patches : []) {
     if (typeof rel !== 'string' || rel.trim() === '') {
       errors.push('dsh.bundle.patch entries must be non-empty strings')
       continue
     }
+    patchRels.push(rel)
     const patchPath = path.join(pack, rel)
     if (!isRegularFile(patchPath)) {
       errors.push(`bundle patch missing: ${rel}`)
@@ -194,6 +268,8 @@ function checkPackStatic(root: string): {
       }
     }
   }
+
+  checkPatchRowIds(pack, patchRels, root, errors)
 
   if (dshField?.compatibility) {
     errors.push('dsh.compatibility is not a host field; declare engines.dsh instead')

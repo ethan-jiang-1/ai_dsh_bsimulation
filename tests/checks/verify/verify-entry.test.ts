@@ -68,6 +68,64 @@ test('verify --strict-warnings turns warnings into failure and summary surfaces 
   assert.equal(strictEnv.ok, false)
 })
 
+test('the verify summary names which of the four bottom lines this run exercised', async () => {
+  const { evidenceLine } = await import('../../../checks/verify/verify.ts')
+  const gate = (name: string, ok = true) => ({ name, ok })
+  const full = {
+    ok: true,
+    results: [
+      gate('lint'), gate('static-shapes'), gate('node-next-types'),
+      gate('pack-artifact'), gate('pack-install'),
+    ],
+    errors: [],
+    warnings: [],
+    skipped: [],
+  }
+  assert.equal(
+    evidenceLine(full),
+    'evidence: ①static-type ✅ · ②loader-mount ✅ · ③page-behavior ✅ · ④clean-profile-pack ✅',
+  )
+
+  // A fast/commit-lane pass must not read as proof of the install or the page.
+  const fast = { ...full, skipped: ['pack-artifact', 'pack-install'] }
+  const fastLine = evidenceLine(fast)
+  assert.match(fastLine, /②loader-mount ➖/)
+  assert.match(fastLine, /③page-behavior ➖/)
+  assert.match(fastLine, /④clean-profile-pack ➖/)
+  assert.match(fastLine, /①static-type ✅/, 'the static line still holds in the fast lane')
+
+  // A gate that ran and failed is never softened into "skipped".
+  const red = { ...full, results: [...full.results.filter(g => g.name !== 'pack-install'), gate('pack-install', false)] }
+  assert.match(evidenceLine(red), /②loader-mount ❌/)
+  assert.match(evidenceLine(red), /④clean-profile-pack ❌/)
+
+  // A gate that never ran and was not announced as skipped is a hole, not a pass.
+  const absent = { ...full, results: full.results.filter(g => g.name !== 'lint') }
+  assert.match(evidenceLine(absent), /①static-type ❌/, 'a missing gate must not read as proven')
+
+  // The summary carries the line, so terminal scrollback alone is honest.
+  const { formatVerifySummary, evaluateVerifyOutcome } = await import('../../../checks/verify/verify.ts')
+  const outcome = evaluateVerifyOutcome(fast, { argv: [], env: {} })
+  assert.match(formatVerifySummary(fast, outcome, 'runtime/reports/verify/r.json'), /②loader-mount ➖/)
+})
+
+test('the four evidence lines name only registered gates and match the evaluation contract', async () => {
+  const { EVIDENCE_LINES } = await import('../../../checks/verify/verify.ts')
+  const { GATE_LIST } = await import('../../../checks/gates/index.ts')
+  const registered = new Set(GATE_LIST.map(([name]) => name))
+  assert.equal(EVIDENCE_LINES.length, 4, 'the contract fixes four independent bottom lines')
+  for (const line of EVIDENCE_LINES) {
+    for (const gate of line.gates) {
+      assert.ok(
+        registered.has(gate),
+        `evidence line ${line.id}${line.label} names unregistered gate "${gate}" — a renamed gate must not leave the line claiming proof`,
+      )
+    }
+  }
+  const doc = fs.readFileSync(path.join(ROOT, 'docs/engineering/evaluation.md'), 'utf8')
+  assert.match(doc, /mounts ≠ behaves ≠ installs/, 'evaluation.md owns the four inequalities the lines encode')
+})
+
 test('dev-loop gate table aligns with the pre-push router, CI dsh-page checkout depth, and single-command vendor:build', () => {
   const prePush = fs.readFileSync(path.join(ROOT, 'tools/dev/hooks/pre-push'), 'utf8')
   const router = fs.readFileSync(path.join(ROOT, 'tools/dev/pre-push.ts'), 'utf8')

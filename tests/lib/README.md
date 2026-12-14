@@ -11,7 +11,7 @@ the group that owns the behavior, then register it here and in
 
 | Dir | Suites | Owns |
 |---|---|---|
-| `run/` | `state`, `lock-internals`, `phase-graph`, `run`, `run-record`, `run-settings`, `posture`, `paths`, `permissions`, `isolation`, `bp-source`, `navigation`, `human-control`, `on-demand`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate`, `review-route`, `ingest` | phases, state writer, route, run settings, containment, HITL routing, rerun, intake ingest & conversion |
+| `run/` | `state`, `transaction-matrix`, `lock-internals`, `phase-graph`, `run`, `run-record`, `run-settings`, `posture`, `paths`, `permissions`, `isolation`, `bp-source`, `navigation`, `human-control`, `on-demand`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate`, `review-route`, `ingest` | phases, state writer, route, run settings, containment, HITL routing, rerun, intake ingest & conversion |
 | `gates/` | `gate-strength`, `gates`, `artifact-gates`, `adversarial-matrix`, `bilingual-gates`, `grammar-corpus`, `grammar-combinatorial`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `scenario`, `sources` | run gates and artifact contracts |
 | `case/` | `pack-id`, `shipped-surface`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export`, `adopt` | identity, portability, archive/export, staged adopt |
 | `delivery/` | `pack`, `publish` | one-page pack and FINAL/publish readiness |
@@ -20,7 +20,7 @@ the group that owns the behavior, then register it here and in
 | `host/` | `session-trace-contract`, `host-apply`, `host-credentials`, `host-default-workspace`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-trace-log`, `host-typed-tools`, `host-workspace`, `doctor-bundle-patches`, `dsh-agent-loop-host` | host-half wiring, Lead-only case-scoped host typed tools (`bizsim_calc`/`bizsim_state`/`bizsim_check`), real DSH AgentLoop turn hooks, native trace logging/exporter, default workspace bootstrap, and credential inheritance |
 | `cockpit/` | `cockpit`, `cockpit-blocked`, `cockpit-cases`, `cockpit-process`, `consistency-oracle`, `brief-readiness`, `reachability`, `cases-current-run`, `new-case`, `retired-entry-carrier`, `routes-adversarial`, `routes-contract-hardening`, `cases-ledger-attribution`, `intake-import` | projection, documents, bidirectional validator↔renderer reachability, Cases current-run binding, new-case entry, adversarial route/disk persistence, the coded-refusal and verb-guard contract of every read route, intake import route |
 
-`tests/hitl/` holds the two HITL suites (`hitl`, `egress`): they prove
+`tests/hitl/` holds the HITL suites (`hitl`, `egress`, `write-fence-matrix`): they prove
 `src/hitl`, so neither `run/` nor `evidence/` owns them.
 
 Every suite carries a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn

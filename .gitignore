@@ -43,6 +43,12 @@ _dist/*
 .pi/
 .cache/
 
+# Local synthetic BP library for manual E2E input; no gate scans it and no
+# release path needs it (docs/engineering/repo-hygiene.md#local-only-material)
+biz_examples/
+# Local agent tooling seed dirs (same family as `.pi/`)
+pi-lens-seed-*/
+
 # Build metadata
 *.tsbuildinfo
 
@@ -66,3 +72,4 @@ _backlog/**/evidence/**/*.snapshot.md
 .vscode/
 .idea/
 coverage/
+
