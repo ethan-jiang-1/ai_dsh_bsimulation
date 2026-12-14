@@ -4,7 +4,7 @@
  *
  * Modes:
  *   --list                    List registered slices and evalSetSha
- *   --self-check              Keyless oracle, 21-slice Gold/No-op calibration, and DSH web replay smoke
+ *   --self-check              Keyless oracle, 23-slice Gold/No-op calibration, and DSH web replay smoke
  *   --compare <base> <cand>   Compare two JSON reports (conditional NFR, core flips, metamorphic drift)
  *   [default]                 Run selected slices via DSH Web host composition (skips exit 0 if uncredentialed)
  */

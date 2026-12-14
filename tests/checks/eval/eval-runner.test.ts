@@ -91,10 +91,10 @@ test('--list and --compare report expected exit codes cleanly', async () => {
   }
 })
 
-test('runSelfCheck calibrates all 21 slices (No-op=0, Gold=1) and runs keyless DSH web-profile replay', { timeout: 180_000 }, async () => {
+test('runSelfCheck calibrates all 23 slices (No-op=0, Gold=1) and runs keyless DSH web-profile replay', { timeout: 180_000 }, async () => {
   const res = await runSelfCheck()
   assert.equal(res.ok, true)
-  assert.equal(res.sliceCount, 21)
+  assert.equal(res.sliceCount, 23)
   assert.equal(res.oracleCheck.ok, true)
   assert.equal(res.selfCompare.ok, true)
   assert.equal(res.replay.mode, 'dsh-web-replay')

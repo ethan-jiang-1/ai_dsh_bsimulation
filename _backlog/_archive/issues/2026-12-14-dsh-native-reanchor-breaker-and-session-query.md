@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 type: Feature
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:p3-rev
+review_note: PASS (subagent:p3-rev). AC1: DSH-native Lead case-anchor (<=250 B, R-019 read-only) and non-mutating observe+guard retry-breaker verified via host-reanchor-and-breaker.spec.ts (2/2), dsh-plugin-lifecycle, and dsh-host-contracts; AC2: Cockpit detail=process prefers ctx.sessionQuery.traceSession with 1500ms timeout and listChildSubagents fallback via cockpit-process.spec.ts; AC3: 2 /compact eval slices (23 total) + keyless AgentLoop/mock-server recovery regression + T-012 closed, verify 32 gates and all headless lanes PASS.
 ---
 
 # Issue: DSH-native Lead prompt re-anchoring (T-012), non-mutating retry breaker, and live Cockpit sessionQuery
 
-> 来源研究：[single-agent-harness-borrowing](../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
+> 来源研究：[single-agent-harness-borrowing](../../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
 
 ## 问题与期望结果
 
@@ -57,3 +61,7 @@ type: Feature
 - why_this_many: 1 contract change (`platform/host-boundary` + `cockpit/projection`) delivering DSH-native prompt re-anchoring (`T-012`), non-mutating circuit breaker, and live Cockpit sessionQuery wiring
 - not_split_because: Both prompt re-anchoring and circuit breaking share `src/index.ts` fiber lifecycle and `ctx.tools.guard()` wiring, while `T-012` resolution and Cockpit projection reuse the same host context boundaries
 - landing_order: 3/4
+
+## 落地关联
+
+- change: `dsh-native-reanchor-breaker-and-session-query` (archived 2026-12-14)

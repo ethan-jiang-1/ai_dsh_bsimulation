@@ -842,3 +842,130 @@ test('a FINAL directory is a degraded deliverable, not a pending one', () => {
   )
   assert.ok(process.errors.some(error => /FINAL\.md: not a regular file/.test(error)))
 })
+
+test('buildProcessDetail supports synchronous preloadedSubagents with state mode enrichment and deduplication', () => {
+  const runDir = processRun()
+  mutateState(runDir, (state) => {
+    state.subagents = [
+      { sessionId: 'sub-live-1', mode: 'continuable', role: 'analyst' },
+      { sessionId: 'sub-missing-3', mode: 'one-shot', role: 'critic' },
+    ]
+  })
+  const detail = buildProcessDetail(runDir, readState(runDir), {
+    preloadedSubagents: [
+      { sessionId: 'sub-live-1', mode: 'unknown', role: 'analyst' },
+      { sessionId: 'sub-live-2', mode: 'unknown', role: 'panelist' },
+    ],
+  })
+  const sub1 = detail.subagents.find(s => s.sessionId === 'sub-live-1')
+  const sub2 = detail.subagents.find(s => s.sessionId === 'sub-live-2')
+  const sub3 = detail.subagents.find(s => s.sessionId === 'sub-missing-3')
+  assert.deepEqual(sub1, { sessionId: 'sub-live-1', mode: 'continuable', role: 'analyst', available: true })
+  assert.deepEqual(sub2, { sessionId: 'sub-live-2', mode: 'unknown', role: 'panelist', available: true })
+  assert.deepEqual(sub3, { sessionId: 'sub-missing-3', mode: 'one-shot', role: 'critic', available: false })
+  assert.equal(detail.subagents.length, 3)
+})
+
+test('/bizsim/projection?detail=process prefers live ctx.sessionQuery.traceSession and falls back on error with warning', async () => {
+  const runDir = processRun()
+  mutateState(runDir, (state) => {
+    state.session_id = 'session-root-live-query'
+    state.subagents = [{ sessionId: 'sub-from-state', mode: 'one-shot', role: 'critic' }]
+  })
+
+  const callRoute = async (sessionQuery: unknown) => {
+    const routes = new Map<string, RouteHandler>()
+    const traceRecords: Array<{ name: string; level: string; args: unknown[] }> = []
+    const ctx = {
+      connection: { requestRejection: () => undefined },
+      get: (name: string) => (name === 'sessionQuery' ? sessionQuery : undefined),
+      webServer: {
+        register: (def: { path: string; handler: RouteHandler }) => {
+          routes.set(def.path, def.handler)
+          return () => { routes.delete(def.path) }
+        },
+      },
+      logger: (name: string) => ({
+        info: (...args: unknown[]) => traceRecords.push({ name, level: 'info', args }),
+        warn: (...args: unknown[]) => traceRecords.push({ name, level: 'warn', args }),
+        error: (...args: unknown[]) => traceRecords.push({ name, level: 'error', args }),
+      }),
+    }
+    const dispose = registerCockpitRoutes(ctx)
+    try {
+      const handler = routes.get('/bizsim/projection')
+      assert.ok(handler)
+      let status = 0
+      let raw = ''
+      const ret = handler(
+        { method: 'GET', url: `/bizsim/projection?run=${encodeURIComponent(runDir)}&detail=process` },
+        {
+          writeHead: (code) => { status = code },
+          end: (body = '') => { raw = body },
+        },
+      )
+      const isPromise = ret !== undefined
+      await ret
+      return {
+        status,
+        isPromise,
+        json: JSON.parse(raw) as { subagents: Array<{ sessionId: string; role: string; available: boolean }> },
+        traceRecords,
+      }
+    } finally {
+      dispose()
+    }
+  }
+
+  // Case A: traceSession succeeds and flattens nested descendants cleanly.
+  let seenSignal: AbortSignal | undefined
+  const okRes = await callRoute({
+    traceSession: async (sessionId: string, signal?: AbortSignal) => {
+      assert.equal(sessionId, 'session-root-live-query')
+      seenSignal = signal
+      return {
+        target: { session: { header: { id: sessionId } }, live: true, persisted: true },
+        ancestors: [],
+        descendants: [
+          {
+            session: { header: { id: 'sub-live-a', origin: 'subagent', agentPreset: 'analyst' }, live: true, persisted: false },
+            descendants: [
+              {
+                session: { header: { id: 'sub-live-b', origin: 'subagent' }, live: true, persisted: false },
+                descendants: [],
+              },
+              {
+                session: { header: { id: 'ordinary-fork' }, live: true, persisted: false },
+                descendants: [],
+              },
+            ],
+          },
+        ],
+      }
+    },
+  })
+  assert.equal(okRes.status, 200)
+  assert.equal(okRes.isPromise, true)
+  assert.ok(seenSignal instanceof AbortSignal)
+  assert.equal(okRes.json.subagents.some(s => s.sessionId === 'sub-live-a' && s.role === 'analyst' && s.available), true)
+  assert.equal(okRes.json.subagents.some(s => s.sessionId === 'sub-live-b' && s.role === 'sub-live-b' && s.available), true)
+  assert.equal(okRes.json.subagents.some(s => s.sessionId === 'ordinary-fork'), false)
+
+  // Case B: traceSession throws -> falls back cleanly with warn log.
+  const errRes = await callRoute({
+    traceSession: async () => {
+      throw new Error('SESSION_NOT_FOUND')
+    },
+  })
+  assert.equal(errRes.status, 200)
+  assert.equal(errRes.json.subagents.some(s => s.sessionId === 'sub-from-state' && !s.available), true)
+  assert.ok(
+    errRes.traceRecords.some(r => r.name === 'bizsim:cockpit' && r.level === 'warn' && JSON.stringify(r.args).includes('sessionQueryFallback')),
+    'traceSession error fallback must emit warn trace',
+  )
+
+  // Case C: sessionQuery absent -> remains strictly synchronous (returns undefined).
+  const syncRes = await callRoute(undefined)
+  assert.equal(syncRes.status, 200)
+  assert.equal(syncRes.isPromise, false)
+})

@@ -15,7 +15,7 @@ import { GrammarError, parseDocument, type ParsedDocument } from '../lib/documen
 import { validationVerdict } from '../lib/md.ts'
 import { PHASES, type RunState } from '../lib/state.ts'
 import { PHASE_LOG_GATES, phaseGates } from '../lib/check.ts'
-import { hasSessionLog, listChildSubagents } from '../lib/session-log.ts'
+import { hasSessionLog, listChildSubagents, type ChildSubagentSummary } from '../lib/session-log.ts'
 import { asText, errorMessageOf, isRecord } from '../lib/value.ts'
 
 /**
@@ -110,6 +110,7 @@ interface PhaseEntry {
 /** Optional overrides accepted by `buildProcessDetail`. */
 export interface BuildProcessDetailOptions {
   readonly sessionsDir?: string | null | undefined
+  readonly preloadedSubagents?: readonly ChildSubagentSummary[] | undefined
 }
 
 /** Full read-only process document returned by `buildProcessDetail`. */
@@ -557,8 +558,21 @@ function exceptionOf(
 
 function readSubagents(state: RunState, options: BuildProcessDetailOptions) {
   const opts = options.sessionsDir !== undefined ? { sessionsDir: options.sessionsDir } : {}
-  const fromLogs = listChildSubagents(state.session_id, opts)
-  const byId = new Map(fromLogs.map(entry => [entry.sessionId, { ...entry, available: true }]))
+  const fromLogs = options.preloadedSubagents !== undefined
+    ? options.preloadedSubagents
+    : listChildSubagents(state.session_id, opts)
+  const modeById = new Map<string, 'one-shot' | 'continuable' | 'unknown'>()
+  for (const item of Array.isArray(state.subagents) ? state.subagents : []) {
+    if (!isRecord(item) || typeof item.sessionId !== 'string' || item.sessionId.trim() === '') continue
+    const mode = item.mode === 'one-shot' || item.mode === 'continuable' ? item.mode : 'unknown'
+    modeById.set(item.sessionId, mode)
+  }
+  const byId = new Map<string, ChildSubagentSummary & { readonly available: boolean }>()
+  for (const entry of fromLogs) {
+    if (byId.size >= 32) break
+    const mode = entry.mode !== 'unknown' ? entry.mode : (modeById.get(entry.sessionId) ?? 'unknown')
+    byId.set(entry.sessionId, { ...entry, mode, available: true })
+  }
   for (const item of Array.isArray(state.subagents) ? state.subagents : []) {
     if (byId.size >= 32) break
     if (!isRecord(item) || typeof item.sessionId !== 'string' || item.sessionId.trim() === '') continue

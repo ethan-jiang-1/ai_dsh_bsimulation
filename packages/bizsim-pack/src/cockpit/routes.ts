@@ -14,6 +14,7 @@ import {
 import { emitHostTrace, hostService, type HostLoggerContext } from '../host/trace-log.ts'
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.ts'
 import { lstatOrNull } from '../lib/case-ops.ts'
+import type { ChildSubagentSummary } from '../lib/session-log.ts'
 import { readState } from '../lib/state.ts'
 import { MAX_CASE_PATHS, readCases } from './cases.ts'
 import { canonicalPath, packRoot } from '../lib/paths.ts'
@@ -157,7 +158,73 @@ function symlinkedRunRefusal(run: string): { readonly error: string; readonly co
   return null
 }
 
-function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+const SESSION_TRACE_TIMEOUT_MS = 1500
+const MAX_TRACED_SUBAGENTS = 32
+
+interface SessionQueryTraceService {
+  readonly traceSession?: ((sessionId: string, signal?: AbortSignal) => Promise<unknown>) | undefined
+}
+
+function traceSessionServiceOf(
+  ctx: CockpitRouteContext,
+): ((sessionId: string, signal?: AbortSignal) => Promise<unknown>) | null {
+  const raw = hostService(ctx, 'sessionQuery')
+  const service = isRecord(raw) ? (raw as SessionQueryTraceService) : null
+  return service && typeof service.traceSession === 'function'
+    ? service.traceSession.bind(service)
+    : null
+}
+
+function collectTracedSubagents(trace: unknown): ChildSubagentSummary[] {
+  if (!isRecord(trace) || !Array.isArray(trace.descendants)) return []
+  const queue: unknown[] = []
+  const pushNodes = (nodes: readonly unknown[]): void => {
+    for (const item of nodes) queue.push(item)
+  }
+  pushNodes(trace.descendants)
+  const seen = new Set<string>()
+  const out: ChildSubagentSummary[] = []
+  while (queue.length > 0 && out.length < MAX_TRACED_SUBAGENTS) {
+    const node = queue.shift()
+    if (!isRecord(node)) continue
+    const session = isRecord(node.session) ? node.session : null
+    const header = session && isRecord(session.header) ? session.header : null
+    const id = typeof header?.id === 'string' && header.id.trim() !== '' ? header.id.trim() : null
+    if (id && !seen.has(id)) {
+      seen.add(id)
+      if (header?.origin === 'subagent') {
+        const preset = typeof header.agentPreset === 'string' && header.agentPreset.trim() !== ''
+          ? header.agentPreset.trim()
+          : null
+        out.push({ sessionId: id, mode: 'unknown', role: preset ?? id })
+      }
+    }
+    if (Array.isArray(node.descendants)) pushNodes(node.descendants)
+  }
+  return out
+}
+
+async function resolveProcessSubagents(
+  ctx: CockpitRouteContext,
+  run: string,
+  sessionId: string,
+  traceSession: (sessionId: string, signal?: AbortSignal) => Promise<unknown>,
+): Promise<readonly ChildSubagentSummary[] | undefined> {
+  try {
+    const trace = await traceSession(sessionId, AbortSignal.timeout(SESSION_TRACE_TIMEOUT_MS))
+    return collectTracedSubagents(trace)
+  } catch (error) {
+    emitHostTrace(ctx, 'bizsim:cockpit', 'warn', {
+      kind: 'cockpit.sessionQueryFallback',
+      run,
+      sessionId,
+      message: errorMessageOf(error),
+    })
+    return undefined
+  }
+}
+
+function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void | Promise<void> {
   const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
   if (method !== 'GET' && method !== 'HEAD') {
     send(res, 405, { error: 'projection is a read-only route; use GET', code: 'method-not-allowed' })
@@ -198,8 +265,31 @@ function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res
   }
   try {
     if (detail === 'process') {
-      send(res, 200, buildProcessDetail(run, readState(run)))
-      return
+      const state = readState(run)
+      const sessionId = typeof state.session_id === 'string' && state.session_id.trim() !== ''
+        ? state.session_id
+        : null
+      const traceSession = sessionId ? traceSessionServiceOf(ctx) : null
+      if (!sessionId || !traceSession) {
+        send(res, 200, buildProcessDetail(run, state))
+        return
+      }
+      return resolveProcessSubagents(ctx, run, sessionId, traceSession).then((preloadedSubagents) => {
+        try {
+          send(
+            res,
+            200,
+            buildProcessDetail(
+              run,
+              state,
+              preloadedSubagents !== undefined ? { preloadedSubagents } : {},
+            ),
+          )
+        } catch (error) {
+          emitHostTrace(ctx, 'bizsim:cockpit', 'error', { kind: 'cockpit.projection', run, detail: 'process', message: errorMessageOf(error) })
+          send(res, 400, { error: 'the projection could not be built; repair the case and refresh', code: 'projection-unreadable' })
+        }
+      })
     }
     if (detail === 'studio') {
       send(res, 200, buildStudioDetail(run, readState(run)))
@@ -697,7 +787,7 @@ export function registerCockpitRoutes(
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/projection',
-      handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, (req, res) => { projectionRoute(ctx, req, res) })),
+      handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, (req, res) => projectionRoute(ctx, req, res))),
     }),
     ctx.webServer.register({
       kind: 'exact',

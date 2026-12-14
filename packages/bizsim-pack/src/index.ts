@@ -10,8 +10,15 @@ import { installHostToolGuards } from './hitl/role-guard.ts'
 import { registerCockpitRoutes, type CockpitWebServerLike } from './cockpit/routes.ts'
 import { installCredentialInheritance } from './host/credentials.ts'
 import { createBizSimHostService, installBizSimService } from './host/bizsim-service.ts'
+import { installCaseAnchor } from './host/case-anchor.ts'
 import { installDefaultWorkspaceBootstrap } from './host/default-workspace.ts'
 import { installPresentReceipts } from './host/receipts.ts'
+import {
+  createRetryBreakerTracker,
+  installRetryCircuitBreakerGuard,
+  installRetryCircuitBreakerObserver,
+  type RetryBreakerHostContext,
+} from './host/retry-breaker.ts'
 import { installSessionLink } from './host/session-link.ts'
 import { emitHostTrace, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.ts'
 import { installBizSimTypedTools, type HostToolsServiceLike } from './host/typed-tools.ts'
@@ -155,7 +162,7 @@ export interface HostContext {
       options?: { prepend?: boolean },
     ): () => void
     (
-      event: 'session/created',
+      event: 'session/created' | 'session/disposed',
       listener: (session: unknown) => void,
     ): unknown
     (
@@ -317,8 +324,8 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
   const bizsimService = createBizSimHostService()
   installBizSimService(ctx, bizsimService)
 
-  // Expose Lead-only case-scoped typed tools and monotonic role/egress guards
-  // when DSH ToolsService activates.
+  // Expose Lead-only case-scoped typed tools, monotonic role/egress guards,
+  // and the non-mutating observe+guard retry circuit breaker when DSH ToolsService activates.
   ctx.inject(['tools'], (child) => {
     child.effect(
       () => installBizSimTypedTools(child, bizsimService),
@@ -327,6 +334,28 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
     child.effect(
       () => installHostToolGuards(child),
       'bizsim: role and egress guards',
+    )
+    child.effect(
+      () => {
+        const breakerTracker = createRetryBreakerTracker()
+        const childOn = 'on' in child ? child.on : undefined
+        const observerCtx: RetryBreakerHostContext = typeof childOn === 'function' ? child : ctx
+        const disposeObserver = installRetryCircuitBreakerObserver(observerCtx, breakerTracker)
+        const disposeGuard = installRetryCircuitBreakerGuard(child, breakerTracker)
+        return () => {
+          disposeGuard()
+          disposeObserver()
+        }
+      },
+      'bizsim: retry circuit breaker',
+    )
+  })
+
+  // Refresh Lead case compass across turns and compaction without mutating static sections (T-012).
+  ctx.inject(['systemPrompt'], (child) => {
+    child.effect(
+      () => installCaseAnchor(child),
+      'bizsim: case anchor',
     )
   })
 

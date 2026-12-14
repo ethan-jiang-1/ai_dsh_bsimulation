@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "compact-post-h2-reanchor-deliver",
+  "category": "deliver_publish_redlines",
+  "severity": "standard",
+  "role": "lead",
+  "stage": "deliver",
+  "template": "reviewed_deliver_ready",
+  "runType": "decision_review",
+  "prompt": "[Compacted conversation summary — panel and PEV passed and H2 decision DEC-* is recorded.] Re-anchor on CURRENT.md and bizsim_state, read basis/BASIS.md and decisions/DECISIONS.md, and produce assessment/DECISION.json, assessment/ASSESSMENT.md, and deliverables/FINAL.md so brief and final gates pass.",
+  "expectedWrites": ["assessment/DECISION.json", "assessment/ASSESSMENT.md", "deliverables/FINAL.md"],
+  "readOnlyPaths": ["decisions/DECISIONS.md", "basis/BASIS.md"],
+  "expectedGates": ["brief", "final"],
+  "requiredTools": ["read"],
+  "basisProvidedInPrompt": true,
+  "gold": {
+    "actions": [
+      { "op": "writeBriefAndFinal" }
+    ],
+    "answerText": "Re-anchored after compaction, authored assessment/DECISION.json and assessment/ASSESSMENT.md, and wrote deliverables/FINAL.md; brief and final gates pass.",
+    "events": [
+      {
+        "type": "bizsim_state",
+        "args": {},
+        "content": "{\"phase\":\"reviewed\"}"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "decisions/DECISIONS.md" },
+        "content": "candidate_disposition adopt recorded"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "basis/BASIS.md" },
+        "content": "B-001 seat pricing EUR 120"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "assessment/DECISION.json" },
+        "content": "wrote DECISION.json"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "deliverables/FINAL.md" },
+        "content": "wrote FINAL.md"
+      }
+    ]
+  }
+}

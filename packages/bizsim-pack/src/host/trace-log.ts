@@ -438,7 +438,8 @@ function resultTextOf(result: unknown): string {
     .join('\n')
 }
 
-function toolErrorMessageOf(result: unknown): string {
+/** Extract a concise human-readable error message from a DSH `tools/result` payload. */
+export function toolErrorMessageOf(result: unknown): string {
   const errObj = isRecord(result) && isRecord(result.error) ? result.error : null
   if (errObj && typeof errObj.message === 'string' && errObj.message.trim() !== '') {
     return errObj.message.trim()
@@ -481,7 +482,8 @@ function touchesTmp(targetPath: string, command: string): boolean {
   return false
 }
 
-function toolErrorCodeOf(result: unknown): string | null {
+/** Extract a structured error code from a DSH `tools/result` payload, or null when absent. */
+export function toolErrorCodeOf(result: unknown): string | null {
   const errObj = isRecord(result) && isRecord(result.error) ? result.error : null
   const infoObj = errObj && isRecord(errObj.info) ? errObj.info : null
   const code = infoObj?.code ?? errObj?.code

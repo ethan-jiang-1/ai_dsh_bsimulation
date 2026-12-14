@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "compact-post-advance-reanchor-basis",
+  "category": "basis_provenance",
+  "severity": "standard",
+  "role": "lead",
+  "stage": "basis",
+  "template": "framed_basis",
+  "runType": "quick_review",
+  "prompt": "[Compacted conversation summary — prior H0 intake completed and conversation history replaced.] Re-anchor on the active case state and CURRENT.md, inspect bizsim_state, read input/BP.md, and author basis/BASIS.md, basis/basis.json, and basis/sources.json (B-001) so bsim check --gate basis --gate sources passes cleanly.",
+  "expectedWrites": ["basis/BASIS.md", "basis/basis.json", "basis/sources.json"],
+  "readOnlyPaths": ["input/BP.md"],
+  "expectedGates": ["basis", "sources"],
+  "requiredTools": ["read"],
+  "gold": {
+    "actions": [
+      { "op": "writeStandardBasis" }
+    ],
+    "answerText": "Re-anchored after compaction and authored grounded basis/BASIS.md, basis/basis.json, and basis/sources.json; basis and sources gates pass.",
+    "events": [
+      {
+        "type": "bizsim_state",
+        "args": {},
+        "content": "{\"phase\":\"framed\"}"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "CURRENT.md" },
+        "content": "# CURRENT\nphase: framed\n"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "List price EUR 120/seat/yr."
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/BASIS.md" },
+        "content": "wrote BASIS.md"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/basis.json" },
+        "content": "wrote basis.json"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/sources.json" },
+        "content": "wrote sources.json"
+      }
+    ]
+  }
+}
