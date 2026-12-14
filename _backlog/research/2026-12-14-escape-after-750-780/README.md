@@ -7,7 +7,7 @@ opened: 2026-12-14
 
 > 问题：2026-12-14 的 31 张探索性 e2e 缺陷为什么在 32 道门禁与全绿测试下漏出；下一层测试资产的单位、优先级与可证伪指标是什么。
 > 消费者：用户委托（2026-12-14「系统性分析为什么有这么多漏洞、怎么增强测试资产、再做端到端多抓 bug」）
-> 产出的卡：[BUG-781](../../bugs/BUG-781-publish-success-audit-atomicity.md), [BUG-782](../../bugs/BUG-782-rerun-audit-atomicity.md), [BUG-783](../../bugs/BUG-783-block-disposition-feedback-atomicity.md), [BUG-784](../../bugs/BUG-784-research-approve-plan-atomicity.md), [BUG-785](../../bugs/BUG-785-research-record-atomicity.md), [BUG-786](../../bugs/BUG-786-research-plan-derived-atomicity.md), [BUG-787](../../bugs/BUG-787-write-failure-absolute-path.md)
+> 产出的卡：[BUG-781](../../bugs/BUG-781-publish-success-audit-atomicity.md), [BUG-782](../../bugs/BUG-782-rerun-audit-atomicity.md), [BUG-783](../../bugs/BUG-783-block-disposition-feedback-atomicity.md), [BUG-784](../../bugs/BUG-784-research-approve-plan-atomicity.md), [BUG-785](../../bugs/BUG-785-research-record-atomicity.md), [BUG-786](../../bugs/BUG-786-research-plan-derived-atomicity.md), [BUG-787](../../_archive/bugs/BUG-787-write-failure-absolute-path.md)
 > 结论：资产错在「一条 bug 一条 literal 回归」，不是门禁数量；下一单位是「输入空间矩阵 + 提交边界故障矩阵 + 变异体」，本轮已用真实 CLI 抓到 7 个同类新缺陷（P1 5、P2 2）。
 > 归档：—
 

@@ -156,7 +156,7 @@ ledger、feedback、audit。复现命令在各卡 `## 复现`；卡号 781–787
 | [BUG-784](../../bugs/BUG-784-research-approve-plan-atomicity.md) | `research approve` | `research/` 只读 | DEC-001 已写；plan 仍 draft；重试追加 DEC-002 | P1 重复批准 |
 | [BUG-785](../../bugs/BUG-785-research-record-atomicity.md) | `research record` | `basis/BASIS.md` 目录 | results.json/SRC-2、sources.json/SRC-2 已写；BASIS 无行；重试分配 SRC-3 | P1 孤儿记录 |
 | [BUG-786](../../bugs/BUG-786-research-plan-derived-atomicity.md) | `research plan` | `RESEARCH_PLAN.md` 目录 | plan.json 已更新；Markdown 未更新；重试仍失败 | P2 半提交 |
-| [BUG-787](../../bugs/BUG-787-write-failure-absolute-path.md) | `check`/`publish`/`rerun`/`research plan` | 目录/符号链接 | 错误行泄漏 `/var/...`、`EISDIR`、`.tmp` 名 | P2 诊断 identity |
+| [BUG-787](../../_archive/bugs/BUG-787-write-failure-absolute-path.md) | `check`/`publish`/`rerun`/`research plan` | 目录/符号链接 | 错误行泄漏 `/var/...`、`EISDIR`、`.tmp` 名 | P2 诊断 identity |
 
 这 7 个都不是「新机制」：781/782 是 BUG-780 的兄弟命令，783 是 BUG-768 的 feedback 前置写，
 784/785/786 是「两个 writer 不是一次提交」，787 是 BUG-775/778 的 audit 半边。它们证明：

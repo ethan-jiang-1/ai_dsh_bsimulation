@@ -158,7 +158,7 @@ test('a purge audit write failure names the artifact and the class', () => {
       throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC', syscall: 'write' })
     }
     return Reflect.apply(originalWriteSync, fs, [fd, ...rest]) as number
-  } as typeof fs.writeSync
+  }
   try {
     assert.throws(
       () => purgeCase(archived.to, { id: archived.runId, yes: true }),
