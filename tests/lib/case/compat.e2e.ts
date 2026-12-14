@@ -251,9 +251,9 @@ test('an accept-pack whose audit append fails leaves no pack_accept', () => {
 
   const accepted = bsim(['accept-pack', runDir])
   assert.equal(accepted.status, 2)
-  assert.match(accepted.stderr, /G20: cannot commit logs\/checks\.md: it is not a regular file/)
   const after = readState(runDir)
   assert.equal(after.pack_accept ?? null, null, 'the acceptance did not commit')
   assert.equal(after.revision, before.revision, 'state is untouched')
   assert.ok(fs.lstatSync(log).isDirectory(), 'the refusal leaves the swapped entry alone')
+  assert.match(accepted.stderr, /G20: cannot commit logs\/checks\.md: it is not a regular file/)
 })

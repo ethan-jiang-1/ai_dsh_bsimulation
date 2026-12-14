@@ -646,11 +646,6 @@ export function writeTrace(runDir: string): string {
 const SUMMARY_FILE = 'logs/session-summary.json'
 
 /**
- * Freeze the current projection into the run. Returns the written path, or null
- * when there is nothing to freeze (no link, or the log cannot be read). Never
- * throws: closing a run must not fail because a home was already gone.
- */
-/**
  * The frozen trace summary as a commit entry, or null when the run has no
  * reachable session to freeze.
  *
@@ -680,6 +675,7 @@ export function traceSummaryDocument(runDir: string): { file: string; text: stri
   }
 }
 
+/** Write the frozen summary standalone; a commit path uses `traceSummaryDocument`. */
 export function freezeTraceSummary(runDir: string): string | null {
   const document = traceSummaryDocument(runDir)
   if (!document) return null

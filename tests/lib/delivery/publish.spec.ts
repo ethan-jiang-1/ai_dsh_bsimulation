@@ -461,11 +461,15 @@ test('a publish whose audit append fails leaves the status and the log unchanged
   fs.rmSync(log, { force: true })
   fs.mkdirSync(log)
 
-  assert.throws(
-    () => withHome(home, () => publishRun(runDir)),
-    /G20: cannot commit logs\/checks\.md: it is not a regular file/,
-  )
+  let refused: Error | null = null
+  try {
+    withHome(home, () => publishRun(runDir))
+  } catch (error) {
+    refused = error as Error
+  }
+  assert.ok(refused, 'a broken audit sink must refuse the publish')
   assert.equal(readState(runDir).status, statusBefore, 'the status did not commit')
   assert.ok(fs.lstatSync(log).isDirectory(), 'the refusal leaves the swapped entry alone')
   assert.equal(fs.existsSync(path.join(runDir, 'logs/session-summary.json')), false, 'no frozen summary was written either')
+  assert.match(refused.message, /G20: cannot commit logs\/checks\.md: it is not a regular file/)
 })

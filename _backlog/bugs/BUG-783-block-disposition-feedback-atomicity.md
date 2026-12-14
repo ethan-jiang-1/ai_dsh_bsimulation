@@ -124,5 +124,4 @@ index b72116e6..5ef9f251 100644
 ## 修复关联
 
 `packages/bizsim-pack/src/lib/ledger.ts`（`appendDecision`/`appendFeedback`/`pendingBlockRequest`）、
-`packages/bizsim-pack/src/lib/state.ts`（`mutateStateWithAudit`）、`tests/cli/commands.spec.ts`、
-`tests/lib/run/state.e2e.ts`。
+`packages/bizsim-pack/src/lib/state.ts`（`mutateStateWithAudit`）、`tests/cli/commands.spec.ts`。
