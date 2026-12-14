@@ -85,3 +85,11 @@ Tried to graduate the terminal/blocked predicate into one owner (`terminalRunPro
 4. `state.ts`'s export list is pinned in `module-surface.spec.ts`.
 
 **Conclusion:** this predicate is not a private helper — its sentences are load-bearing for navigation advice and for several e2e contracts. Graduating it needs a wording-preserving refactor (same strings, one owner) plus the `block_disposition` exemption, and the four message assertions read first. Landing it as a "cleanup" is how the recovery path breaks.
+
+## Round 58: the helper is generic; decide still collides
+
+`mutateStateWithAudit` now takes `{ append: { file, text } }` instead of a fixed audit row, so `advance` passes the composed `checks.md` row and any command can commit state + one appended file in one `writeTransaction`. That landed green (303 files, 32 gates).
+
+**Wiring `appendDecision` to the same helper reproduces the four-suite collision.** Reverted, and the shape of the failure is now concrete rather than mysterious: those four tests (`advance --to validated … leaves state at candidates`, `rerun preserves H0`, `decide adopt fails closed on missing DECISION.json`, `brief --write preflight … atomically`) all exercise a command that writes after a refusal, and the ledger-as-append changes what exists when the refusal happens.
+
+Next attempt on 768 must read those four and answer: when the state commit is refused (unwritable `CURRENT.md`, missing `DECISION.json`, directory-swapped `FINAL.md`), may the ledger row exist? The card says no. If a suite asserts yes, one of the two is wrong and it is not the card.
