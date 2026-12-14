@@ -16,7 +16,7 @@
 ## Delivery Record
 
 - 外部行为: a failed case write or audit append names the run-relative artifact and the failure class (directory / symlink / permission / space / missing / atomic), keeps the `G18`/`G19`/`G20` rule id, and never shows the host path, the temp name, or the errno. Success paths, the audit row format, and the read-path sentences are unchanged.
-- 影响面: `packages/bizsim-pack/src/lib/write.ts`, `packages/bizsim-pack/src/lib/paths.ts`, `packages/bizsim-pack/src/lib/value.ts`, `packages/bizsim-pack/src/lib/read.ts`, `packages/bizsim-pack/src/lib/state.ts`, `packages/bizsim-pack/src/lib/case-ops.ts`, `tests/cli/commands-errors.spec.ts`, `tests/lib/case/case-archive.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`
+- 影响面: `packages/bizsim-pack/src/lib/write.ts`, `packages/bizsim-pack/src/lib/paths.ts`, `packages/bizsim-pack/src/lib/value.ts`, `packages/bizsim-pack/src/lib/read.ts`, `packages/bizsim-pack/src/lib/state.ts`, `packages/bizsim-pack/src/lib/case-ops.ts`, `tests/cli/commands-errors.spec.ts`, `tests/lib/case/case-archive.spec.ts`, `tests/contracts/defensive-coverage.spec.ts`. 同窗口（由并行的 `command-commit-integrity` 修改，不属于本 change）：`packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/publish.ts`, `packages/bizsim-pack/src/lib/research.ts`, `packages/bizsim-pack/src/lib/trace.ts`, `packages/bizsim-pack/scripts/bsim/commands/compat.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts`, `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `packages/bizsim-pack/scripts/bsim/commands/research.ts`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: error-text identity / rule drift — a second rendering of the same failure keeps the raw host answer.

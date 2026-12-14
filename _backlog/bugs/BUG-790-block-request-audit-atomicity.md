@@ -43,7 +43,7 @@ journal.md:        （没有 "Block requested" 行）
 
 ## 本该红的检查
 
-`tests/cli/commands.spec.ts` 与 `tests/lib/run/human-control.spec.ts` 只断言正常 block 的两行与
+`tests/cli/commands.spec.ts` 与 `tests/lib/run/failure-rerun.e2e.ts` 只断言正常 block 的两行与
 `pendingBlockRequest` 的语义；没有把 journal sink 变成失败点，也没有断言重试不重复请求（缺 commit-boundary 维度）。
 
 ## 修复编组

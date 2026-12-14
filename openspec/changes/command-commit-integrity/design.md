@@ -44,7 +44,7 @@
 - **Append-first ordering.** Write the ledger row before the state commit. Excluded: a stale-`expect` refusal or a read failure after the append leaves a row for a transition that never happened — the same class, the other direction (BUG-780's review already rejected it).
 - **Per-command try/catch rollback.** Each handler saves and restores the files it already wrote. Excluded: eleven rollbacks are eleven chances to be wrong, and the restore itself can fail (`writeTransaction` already owns that rollback once).
 - **Best-effort audit rows.** Let the state commit and report the row failure as a warning. Excluded: the cards' contracts say the failure must leave nothing, and BUG-791's requirement makes the summary part of the close.
-- **Promote to openspec/rejected/**: no (local repair; R-019/R-024 already own the single writer and the one case-I/O channel)
+- Promote to openspec/rejected/: no (local repair; R-019/R-024 already own the single writer and the one case-I/O channel)
 
 ## Risks / Trade-offs
 

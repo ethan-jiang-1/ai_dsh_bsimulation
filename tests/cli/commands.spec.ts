@@ -16,6 +16,7 @@ import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim
 import { research } from '../../packages/bizsim-pack/scripts/bsim/commands/research.ts'
 import { rerun } from '../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts'
 import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.ts'
+import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/compat.ts'
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts'
 import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.ts'
 import { errorMessage } from '../../checks/gates/lib.ts'
@@ -856,7 +857,7 @@ test('a research approve whose plan write fails leaves no decision row', () => {
     output_handling: 'cite only',
     status: 'draft',
   })}\n`, 'utf8')
-  research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } })
+  void research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } })
   const ledger = path.join(runDir, 'decisions/DECISIONS.md')
   const ledgerBefore = fs.readFileSync(ledger, 'utf8')
   const stateBefore = readState(runDir)
@@ -982,8 +983,8 @@ test('one command, one commit: a failed second write leaves the case byte-identi
     confirmFrame(runDir)
     advance.run({ positional: ['advance', runDir], flags: { to: 'framed' } })
     advance.run({ positional: ['advance', runDir], flags: { to: 'basis' } })
-    research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile() } })
-    research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1', owner: 'operator' } })
+    void research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile() } })
+    void research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1', owner: 'operator' } })
     return runDir
   }
   const sessionHome = (runDir: string, sid: string): string => {
@@ -1018,7 +1019,7 @@ test('one command, one commit: a failed second write leaves the case byte-identi
         return { runDir }
       },
       sink: 'logs/checks.md',
-      run: runDir => bsimAcceptPack(runDir),
+      run: runDir => acceptPack.run({ positional: ['accept-pack', runDir], flags: {} }),
     },
     { name: 'research plan', build: () => ({ runDir: freshRun() }), sink: 'research/RESEARCH_PLAN.md', run: runDir => research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile() } }) },
     {
