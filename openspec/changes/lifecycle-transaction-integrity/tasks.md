@@ -106,3 +106,18 @@ That suggests 768's real fix is not an ordering trick but one of:
 - (b) make `structure` the consumer of one derivation function that both writers and the gate call, with the ledger read once.
 
 Until one of those is chosen, **768 stays open**; C4 blocks on it. Four attempts have now each produced a correct partial (the four suites) and one regression at `structure`, which is the signal that the design, not the wiring, is wrong.
+
+## Round 62: design (a) excluded by the card's own test
+
+Implemented the two-phase shape: `mutateStateWithAudit` accepts `compassAfterAppend`, commits state + the append first, then renders `CURRENT.md` from that committed world inside the same lock. `structure` and the four colliding suites went green; `host-typed-tools` passed.
+
+**But the card's first mechanism fails under it**: with the compass rendered after the commit, a `decide` whose compass cannot be derived (`frame/GOAL.md` replaced by a directory) leaves the row and the state committed — `a decide whose compass derivation fails leaves no decision row and no state change` goes red.
+
+So both shapes are now excluded by hard evidence:
+
+| shape | four suites | `structure` | card's compass-failure test |
+|---|---|---|---|
+| (a) compass after commit | ✅ | ✅ | ❌ row survives |
+| (b) `pendingFacts` (compass sees an in-memory row) | ✅ | ❌ gate disagrees | ✅ |
+
+**What is left** is the only shape that satisfies all three at once: derive the compass **before** the transaction, but over a world that contains the pending row *by construction*, and have the `structure` gate consume the same derivation. That means `readCompassFacts` must take the pending row as an argument (not as a file), and `structure` must call the same function with the committed row — one derivation, two callers, no file-view synthesis. That is a real refactor of `navigation.ts` + `gates/structure.ts` together, worth its own round and probably its own change.
