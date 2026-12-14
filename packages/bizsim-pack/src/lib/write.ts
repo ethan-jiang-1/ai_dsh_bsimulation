@@ -23,6 +23,14 @@ export interface WriteOptions {
 export interface TransactionEntry {
   readonly file: string
   readonly text: unknown
+  /**
+   * Commit the current bytes plus `text` instead of replacing them. One
+   * transaction over append-only ledgers keeps a row and the fact it records
+   * from landing separately (BUG-781..792).
+   */
+  readonly append?: boolean | undefined
+  /** The skeleton an absent append target is created with, inside the same commit. */
+  readonly header?: string | undefined
 }
 
 interface CommitPlan {
@@ -149,14 +157,23 @@ export function writeTransaction(
   const rejectSymlinks = deps.rejectSymlinks ?? true
   const plans: CommitPlan[] = entries.map((entry) => {
     const { target, rel } = assertContainedPath(rootDir, entry.file, { rejectSymlinks })
-    const existed = fs.existsSync(target)
+    const stat = fs.existsSync(target) ? fs.statSync(target) : null
+    // A directory or a special file where an artifact belongs is the write's
+    // failure, named here before anything commits; reading it as an empty
+    // original would turn the refusal into a rollback nobody can observe.
+    if (stat !== null && !stat.isFile()) {
+      throw new GrammarError(RULE.TRANSACTION, `cannot commit ${rel}: it is not a regular file`)
+    }
+    const existed = stat !== null
+    const original = existed ? fs.readFileSync(target, 'utf8') : null
+    const body = asText(entry.text)
     return {
       rel,
       file: target,
-      text: asText(entry.text),
+      text: entry.append === true ? `${original ?? entry.header ?? ''}${body}` : body,
       existed,
-      mode: existed ? (fs.statSync(target).mode & 0o777) : 0o600,
-      original: existed ? fs.readFileSync(target, 'utf8') : null,
+      mode: existed ? (stat.mode & 0o777) : 0o600,
+      original,
       tmp: '',
     }
   })

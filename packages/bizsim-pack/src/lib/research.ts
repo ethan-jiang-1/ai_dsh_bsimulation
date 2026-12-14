@@ -1,7 +1,7 @@
 import { findSection, parseDocument, splitRow, tableOf } from './document.ts'
 import { decisionRows } from './ledger.ts'
 import { caseFiles, readJsonObject } from './read.ts'
-import { writeAtomic } from './write.ts'
+import { writeAtomic, writeTransaction, type TransactionEntry } from './write.ts'
 import { asText, isRecord } from './value.ts'
 
 const PLAN_FILE = 'research/plan.json'
@@ -69,7 +69,12 @@ function readJson(runDir: string, relFile: string): Record<string, unknown> {
 }
 
 function writeJson(runDir: string, relFile: string, data: unknown): void {
-  writeAtomic(runDir, relFile, `${JSON.stringify(data, null, 2)}\n`)
+  writeAtomic(runDir, relFile, jsonText(data))
+}
+
+/** One JSON document as committed text (the machine view of a research artifact). */
+function jsonText(data: unknown): string {
+  return `${JSON.stringify(data, null, 2)}\n`
 }
 
 function escapeMdCell(value: unknown): string {
@@ -102,9 +107,14 @@ export function readPlan(runDir: string): ResearchPlan {
   return plan
 }
 
-/** Persist `research/plan.json` and regenerate `research/RESEARCH_PLAN.md`. */
-export function writePlan(runDir: string, plan: ResearchPlan): void {
-  writeJson(runDir, PLAN_FILE, plan)
+/**
+ * The two views of one plan as one commit's entries.
+ *
+ * `plan.json` and `RESEARCH_PLAN.md` describe the same plan; a command that
+ * commits one without the other leaves a machine view the human view never saw
+ * (BUG-786/784).
+ */
+export function planDocuments(plan: ResearchPlan): TransactionEntry[] {
   const lines = [
     '# Research plan',
     '',
@@ -124,7 +134,15 @@ export function writePlan(runDir: string, plan: ResearchPlan): void {
     `Output handling: ${plan.output_handling}`,
     '',
   ]
-  writeAtomic(runDir, 'research/RESEARCH_PLAN.md', lines.join('\n'))
+  return [
+    { file: PLAN_FILE, text: jsonText(plan) },
+    { file: 'research/RESEARCH_PLAN.md', text: lines.join('\n') },
+  ]
+}
+
+/** Persist `research/plan.json` and regenerate `research/RESEARCH_PLAN.md`. */
+export function writePlan(runDir: string, plan: ResearchPlan): void {
+  writeTransaction(runDir, planDocuments(plan))
 }
 
 /** Validate a draft `research/plan.json` object against schema rules. */

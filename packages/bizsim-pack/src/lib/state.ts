@@ -626,12 +626,25 @@ export function withLock<T>(runDir: string, fn: () => T): T {
  * Both are two writes where the contract says one, so this runs inside the same
  * lock and the same `writeTransaction` (BUG-780).
  */
+export interface AuditAppend {
+  /** The run-relative append-only file. */
+  readonly file: string
+  /** The row this commit adds. */
+  readonly text: string
+  /** The skeleton an absent file is created with, inside the same commit. */
+  readonly header?: string | undefined
+}
+
 export function mutateStateWithAudit(
   runDir: string,
   mutate: (draft: RunState) => void,
   options: MutateStateOptions & {
     /** A run-relative file whose full text must land in the same transaction. */
-    readonly append?: { readonly file: string; readonly text: string } | undefined
+    readonly append?: AuditAppend | undefined
+    /** Every append this commit carries, for a command with more than one ledger. */
+    readonly appends?: readonly AuditAppend[] | undefined
+    /** Whole documents (a mirror, a derived view) that must land with the state. */
+    readonly entries?: readonly { readonly file: string; readonly text: string }[] | undefined
     /** The decision this append commits, so the compass renders the post-commit world. */
     readonly pending?: { readonly type?: string | undefined; readonly option?: string | undefined } | undefined
   } = {},
@@ -647,14 +660,21 @@ export function mutateStateWithAudit(
       throw new Error(options.staleMessage ?? 'run moved while the write was parked')
     }
     const compass = deriveCompass(runDir, next, options.pending ?? null)
-    const entries: { file: string; text: string }[] = [
+    const entries: { file: string; text: string; append?: boolean; header?: string }[] = [
       { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
       { file: 'CURRENT.md', text: compass },
     ]
-    if (options.append) {
-      const files = caseFiles(runDir)
-      const existing = files.exists(options.append.file) ? files.read(options.append.file) : ''
-      entries.push({ file: options.append.file, text: `${existing}${options.append.text}` })
+    const appends = [...(options.append ? [options.append] : []), ...(options.appends ?? [])]
+    for (const append of appends) {
+      entries.push({ file: append.file, text: append.text, append: true, ...(append.header ? { header: append.header } : {}) })
+    }
+    for (const entry of options.entries ?? []) entries.push({ file: entry.file, text: entry.text })
+    // One file, one entry: a duplicate would rename the same target twice and
+    // roll itself back, which is a caller bug, not a commit.
+    const seen = new Set<string>()
+    for (const entry of entries) {
+      if (seen.has(entry.file)) throw new Error(`one commit cannot write ${entry.file} twice`)
+      seen.add(entry.file)
     }
     writeTransaction(runDir, entries)
     return next

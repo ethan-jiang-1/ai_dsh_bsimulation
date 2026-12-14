@@ -810,3 +810,30 @@ test('a decide whose CURRENT.md is a directory leaves no decision row', () => {
   assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'frame_run', option: 'confirm' } }))
   assert.equal(fs.readFileSync(rows, 'utf8'), before)
 })
+
+// BUG-786 regression
+test('a research plan whose derived Markdown write fails leaves no plan.json', () => {
+  // `writePlan` committed plan.json and then the derived RESEARCH_PLAN.md, so a
+  // failed second write left a machine view the human view never saw, and the
+  // retry could never reach success (BUG-786).
+  const runDir = freshRun()
+  const researchDir = path.join(runDir, 'research')
+  fs.mkdirSync(researchDir, { recursive: true })
+  const markdown = path.join(researchDir, 'RESEARCH_PLAN.md')
+  fs.mkdirSync(markdown)
+  const planFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-plan-')), 'plan.json')
+  fs.writeFileSync(planFile, `${JSON.stringify({
+    schema: 1,
+    plan_id: 'RP-1',
+    gap_basis_refs: ['B-001'],
+    purpose: 'one plan, two views',
+    urls: [{ url: 'https://example.test/a', purpose: 'fixture' }],
+    limits: {},
+    output_handling: 'cite only',
+    status: 'draft',
+  })}\n`, 'utf8')
+
+  assert.throws(() => research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } }))
+  assert.equal(fs.existsSync(path.join(researchDir, 'plan.json')), false, 'no machine view survives the failed derived write')
+  assert.ok(fs.lstatSync(markdown).isDirectory(), 'the refusal leaves the swapped entry alone')
+})
