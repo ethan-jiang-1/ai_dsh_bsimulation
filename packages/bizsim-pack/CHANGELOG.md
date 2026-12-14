@@ -6,6 +6,32 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.6.4 — 2026-12-14
+
+- **Twelve write paths commit once.** `publish`, `rerun`, `decide --type
+  block_disposition`, `research plan|approve|record|accept`, `session`,
+  `accept-pack`, `block`, and `advance --to closed` each commit their facts
+  together — state, compass, decision ledger, audit row, journal, research
+  views, and the frozen trace summary — so a failed second write leaves the
+  case byte-identical instead of publishing, rotating, approving, or closing
+  half a world a retry cannot repair (BUG-781..786, 788..792). A command that
+  previously reported success-with-a-missing-row now refuses before committing.
+- **Write failures name the artifact, not the host.** Every case write,
+  audit append, transaction, rerun rotation, run lock, and purge-audit failure
+  names the run-relative artifact and the failure class (directory / symlink /
+  permission / space / atomic) with the `G17`-`G20` rule id, and no longer
+  shows the host's absolute path, the temp file name, or the kernel errno
+  (BUG-787).
+- **Class assets instead of one literal per bug.** A write-fence matrix over
+  every structured-tool spelling, a transaction rollback matrix at every rename
+  position, a `pack` gate that rejects a bundle patch replacing a row the
+  pinned host no longer declares, `verify`'s four evidence lines on every run,
+  and `bsim --version`.
+- **Also since 0.6.3:** the 750-780 adversarial and lifecycle-transaction
+  hardening wave, Lead-only case-scoped host typed tools with calc write
+  guards, the simulation-method registry (state v12), and the
+  multi-period-cashflow method with CashflowLab.
+
 ## 0.6.3 — 2026-12-13
 
 - **Repository quality, duplicate-code gate, and cold-start ergonomics.** Added

@@ -31,11 +31,11 @@ Create the dedicated DSH profile once; if `bizsim` exists, skip step 1:
 
 ```sh
 dsh --profile bizsim --from-default-profile web --dump-config   # 1) once; skip if it exists; rebuilds the patch
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.6.3.tgz   # 2) local tarball
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.6.4.tgz   # 2) local tarball
 dsh --profile bizsim --port 3132   # 3) start; keep the explicit --port (dsh default: 3080)
 ```
 
-The tarball is the file you received, or `_dist/` after `pnpm export-dist` from the handoff commit (gitignored). A re-cut of a tagged version is refused and preserves the existing tarball; `0.6.3` is the tagged release for DSH `0.2.2-rc.5`; `0.6.2` was the previous release; a later re-cut needs a new version.
+The tarball is the file you received, or `_dist/` after `pnpm export-dist` from the handoff commit (gitignored). A re-cut of a tagged version is refused and preserves the existing tarball; `0.6.4` is the tagged release for DSH `0.2.2-rc.5`; `0.6.3` was the previous release; a later re-cut needs a new version.
 The manual pins its name and SHA-256; the **Plugins** page (before BizSim hides it on restart) takes the same path.
 In a source checkout, `pnpm handoff` prints the four values a receiver must match
 (commit, tarball, SHA-256, host range) and fails when the pack moved past the cut.
