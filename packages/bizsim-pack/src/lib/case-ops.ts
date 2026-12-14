@@ -13,7 +13,7 @@ import {
 } from './paths.ts'
 import { nowIso, withLock, type RunState } from './state.ts'
 import { parseJsonObject } from './read.ts'
-import { errorCodeOf, errorMessageOf } from './value.ts'
+import { errorCodeOf, errorMessageOf, fsFailureClauseOf } from './value.ts'
 import { isDirectoryPath } from './workspace.ts'
 
 const OS_SYMLINK_ROOTS = new Set([
@@ -362,7 +362,7 @@ export function renameDirWithRollback<T>(
       fs.renameSync(to, from)
     } catch (rollbackError) {
       throw Object.assign(
-        new Error(`${rollbackMessage ?? 'move'} to ${to} hit an audit error (${errorMessageOf(error)}); rollback failed: ${errorMessageOf(rollbackError)}`),
+        new Error(`${rollbackMessage ?? 'move'} to ${to} hit an audit error (${fsFailureClauseOf(error)}); rollback failed: ${fsFailureClauseOf(rollbackError)}`),
         { code: 'rollback-failed' },
       )
     }
@@ -391,10 +391,14 @@ export function appendAuditRecord(archiveDir: string, fileName: string, row: Rec
     if (code === 'ELOOP' || code === 'EMLINK') {
       throw new Error(`refusing to write the purge audit through a symlinked ${fileName}; replace it with a regular file`)
     }
-    throw error
+    // The audit sink is a case write too: name the file and the class, never the
+    // host path or the errno (BUG-787).
+    throw new GrammarError(RULE.ATOMIC, `cannot append ${fileName}: ${fsFailureClauseOf(error)}`)
   }
   try {
     fs.writeSync(fd, `${JSON.stringify(row)}\n`)
+  } catch (error) {
+    throw new GrammarError(RULE.ATOMIC, `cannot append ${fileName}: ${fsFailureClauseOf(error)}`)
   } finally {
     fs.closeSync(fd)
   }

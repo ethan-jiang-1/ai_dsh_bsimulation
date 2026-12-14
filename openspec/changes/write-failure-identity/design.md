@@ -21,6 +21,7 @@
 - **One classifier, two sentences.** `value.fsFailureCategoryOf(error)` maps an errno to `directory | permission | symlink | space | missing | unknown`; the reader renders `"<rel>: is a directory, not a regular file"` (unchanged) and the writer renders `"cannot <verb> <rel>: <class>"`. The table was duplicated in `read.ts` (twice) before this change; deleting those copies is the graduation this repair owes.
 - **A caller's error keeps its sentence.** `failureClauseOf` returns the message only when the error carries no `code`. An injected rename hook or a refused mode is a programming error, not the host talking; the two existing tests that assert `disk full` / `injected rename failure` stay green.
 - **The walker renders the run-relative path.** `G18` names `logs/checks.md`, not `/private/var/...`, and keeps the link target (`-> /etc/hosts`) because that is artifact data, not the host's case path.
+- **The rotation, the run lock, and the purge audit sink are the same rendering.** `rotateRunIterationDirs` (a `mkdir`/`rename` failure), `withLock` (the `.bsim.lock.tmp-*` open), and `case-ops.appendAuditRecord` (`.archive/_audit.jsonl`) each rendered the host path and the errno; the review found them, and they now name the artifact and the class through the same `fsFailureClauseOf`.
 - **`writeTransaction` names the entry that broke.** The commit loop tracks the current plan, so `G20` says which of the four artifacts failed and the rollback clause names each restored entry.
 - 明确不做：no new gate; no spec delta (the cited requirement already forbids raw errno); no change to success-path messages; the `case-ops` directory-move message (`... the case stays at <abs>`) is a different owner and stays.
 
@@ -32,6 +33,7 @@
 
 ## Risks / Trade-offs
 
+- `read.ts`'s sentences are byte-identical for the codes `read(2)` produces; `EROFS` now classifies as permission instead of surfacing raw (unreachable for `read(2)` in practice), and the category→word ternary still exists in both read call sites — the errno table graduated, the wording did not.
 - Operators lose the kernel's exact text. The class plus the artifact is enough to act on, and `bsim doctor`/the report keep the environment details; a raw path was never actionable for a case-relative write.
 - Three test assertions pinned the old wording (`/append failed/`, `/EACCES/`). They assert the rollback and the rule id, not the host path, so they move to the class sentence in the same commit.
 

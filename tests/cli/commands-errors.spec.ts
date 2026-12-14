@@ -371,7 +371,7 @@ test('a failed audit append names the artifact, not the host path', async () => 
     assert.match(res.stderr, /\bG18\b/, 'the symlink rule keeps its id')
     assert.match(res.stderr, /logs\/checks\.md/, 'names the run-relative artifact')
     assert.match(res.stderr, /symlink/, 'names the failure class')
-    assert.doesNotMatch(res.stderr, /\/private\/|\/var\/|\/Users\//, 'no host path')
+    assert.ok(!res.stderr.includes(runDir), 'no absolute case path (the host path regexes are platform-specific)')
   } finally {
     fs.rmSync(log, { force: true })
     fs.writeFileSync(log, '', 'utf8')
@@ -396,7 +396,46 @@ test('a failed audit append names the artifact, not the host path', async () => 
   const planRes = await runCliInProcess(['research', 'plan', runDir, '--file', planFile])
   assert.equal(planRes.status, 2, 'a failed derived write fails the command')
   assert.match(planRes.stderr, /research\/RESEARCH_PLAN\.md/, 'names the run-relative artifact')
-  assert.match(planRes.stderr, /\bG19\b/)
-  assert.match(planRes.stderr, /directory/)
+  // The rule id follows the writer that owns the entry: a single atomic write is
+  // G19, and a multi-file commit (the plan's two views) is G20.
+  assert.match(planRes.stderr, /\bG(?:19|20)\b/)
+  assert.match(planRes.stderr, /not (?:a directory|a regular file)/)
   assert.doesNotMatch(planRes.stderr, hostPath, 'no host path, errno, or temp name')
+
+  // The lock and the rotation are case writes in the same owner: their refusals
+  // name the class, never the internal temp path or the host's directory.
+  const reviewedRun = (): string => {
+    const runDir = freshRun()
+    const stateFile = path.join(runDir, 'state.json')
+    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Record<string, unknown>
+    state.phase = 'reviewed'
+    state.status = 'draft_by_agent'
+    fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+    return runDir
+  }
+  const lockedRun = reviewedRun()
+  fs.chmodSync(lockedRun, 0o555)
+  try {
+    const locked = await runCliInProcess(['rerun', lockedRun, '--reason', 'probe'])
+    assert.equal(locked.status, 2)
+    assert.match(locked.stderr, /cannot lock the run: permission denied/)
+    assert.ok(!locked.stderr.includes(lockedRun), 'no absolute case path')
+    assert.doesNotMatch(locked.stderr, /EACCES|EPERM|\.tmp/)
+  } finally {
+    fs.chmodSync(lockedRun, 0o755)
+  }
+
+  const rotationRun = reviewedRun()
+  const historyIter = path.join(rotationRun, 'history/iter-0')
+  fs.mkdirSync(historyIter, { recursive: true })
+  fs.chmodSync(historyIter, 0o555)
+  try {
+    const rotation = await runCliInProcess(['rerun', rotationRun, '--reason', 'probe'])
+    assert.equal(rotation.status, 2)
+    assert.match(rotation.stderr, /cannot rotate history\/iter-0: permission denied/)
+    assert.ok(!rotation.stderr.includes(rotationRun), 'no absolute case path')
+    assert.doesNotMatch(rotation.stderr, /EACCES|EPERM|ENOENT/)
+  } finally {
+    fs.chmodSync(historyIter, 0o755)
+  }
 })

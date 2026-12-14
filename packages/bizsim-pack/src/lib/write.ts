@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { GrammarError, RULE } from './document.ts'
 import { archivedReplacementHint, assertContainedPath, assertRealPath, type ContainedPath } from './paths.ts'
-import { asText, errorCodeOf, errorMessageOf, fsFailureCategoryOf } from './value.ts'
+import { asText, errorCodeOf, fsFailureClauseOf } from './value.ts'
 
 export type RenameSyncFn = (oldPath: fs.PathLike, newPath: fs.PathLike) => void
 
@@ -47,35 +47,9 @@ function tempFor(file: string): string {
   return `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
 }
 
-/**
- * The failure clause a case-file write may show.
- *
- * An fs failure is named by class; its kernel text is never shown because it
- * carries the host's absolute path, the temp name, and the errno (BUG-787). A
- * caller's own error (an injected rename hook, a refused mode) has no `code` and
- * keeps its sentence: it is not the host talking.
- */
-function failureClauseOf(error: unknown): string {
-  if (errorCodeOf(error) === undefined) return errorMessageOf(error)
-  switch (fsFailureCategoryOf(error)) {
-    case 'directory':
-      return 'it is a directory, not a regular file'
-    case 'permission':
-      return 'permission denied'
-    case 'symlink':
-      return 'refusing to write through a symlink'
-    case 'space':
-      return 'the volume is out of space'
-    case 'missing':
-      return 'a parent directory is missing or not a directory'
-    default:
-      return 'the write failed'
-  }
-}
-
 /** One sentence for a failed case-file write: the run-relative artifact and the class. */
 function writeFailureText(rel: string, error: unknown, verb: 'write' | 'append'): string {
-  return `cannot ${verb} ${rel}: ${failureClauseOf(error)}`
+  return `cannot ${verb} ${rel}: ${fsFailureClauseOf(error)}`
 }
 
 /** Refuse to recreate a missing/archived case root directory on late writes. */
@@ -207,7 +181,7 @@ export function writeTransaction(
           fs.rmSync(plan.file, { force: true })
         }
       } catch (rollbackError) {
-        rollbackErrors.push(`${plan.rel}: ${failureClauseOf(rollbackError)}`)
+        rollbackErrors.push(`${plan.rel}: ${fsFailureClauseOf(rollbackError)}`)
       } finally {
         fs.rmSync(rollbackTmp, { force: true })
       }
@@ -222,7 +196,7 @@ export function writeTransaction(
     // The failing artifact is the one whose temp or rename broke: a caller with
     // four entries needs to know which one, and never the host path (BUG-787).
     const rel = current?.rel ?? 'the commit'
-    throw new GrammarError(RULE.TRANSACTION, `cannot commit ${rel}: ${failureClauseOf(error)}${suffix}`)
+    throw new GrammarError(RULE.TRANSACTION, `cannot commit ${rel}: ${fsFailureClauseOf(error)}${suffix}`)
   }
   return plans.map(plan => plan.file)
 }
@@ -280,40 +254,11 @@ export function rotateRunIterationDirs(
   dirs: readonly string[],
   templateRoot: string,
 ): { history: ContainedPath; undo: () => void } {
-  const history = assertRealPath(runDir, path.join('history', `iter-${oldIteration}`), { label: 'rerun history' }).target
-  const present: string[] = []
-  for (const name of dirs) {
-    const source = path.join(runDir, name)
-    try {
-      fs.lstatSync(source)
-    } catch (error) {
-      if (errorCodeOf(error) === 'ENOENT') continue
-      throw error
-    }
-    assertRealPath(runDir, name, { label: `rerun ${name}` })
-    present.push(name)
-  }
-  let historyStat: fs.Stats | null = null
-  try {
-    historyStat = fs.lstatSync(history)
-  } catch (error) {
-    if (errorCodeOf(error) !== 'ENOENT') throw error
-  }
-  if (historyStat) {
-    for (const name of present) {
-      try {
-        fs.lstatSync(path.join(history, name))
-        throw new GrammarError(RULE.TRANSACTION, `rerun history collision: history/iter-${oldIteration}/${name} already exists`)
-      } catch (error) {
-        if (error instanceof GrammarError) throw error
-        if (errorCodeOf(error) !== 'ENOENT') throw error
-      }
-    }
-  }
-  const createdHistory = !historyStat
-  fs.mkdirSync(history, { recursive: true })
+  const historyRel = `history/iter-${oldIteration}`
+  const history = assertRealPath(runDir, historyRel, { label: 'rerun history' }).target
   const moved: string[] = []
   const copied: string[] = []
+  let createdHistory = false
   // The rotation is only half of a rerun; the caller commits the state and the
   // compass after it. `undo` is the same rollback for its own failure and for
   // the caller's, so a failed rerun is a no-op, not a half-rotated case.
@@ -333,6 +278,37 @@ export function rotateRunIterationDirs(
     }
   }
   try {
+    const present: string[] = []
+    for (const name of dirs) {
+      const source = path.join(runDir, name)
+      try {
+        fs.lstatSync(source)
+      } catch (error) {
+        if (errorCodeOf(error) === 'ENOENT') continue
+        throw error
+      }
+      assertRealPath(runDir, name, { label: `rerun ${name}` })
+      present.push(name)
+    }
+    let historyStat: fs.Stats | null = null
+    try {
+      historyStat = fs.lstatSync(history)
+    } catch (error) {
+      if (errorCodeOf(error) !== 'ENOENT') throw error
+    }
+    if (historyStat) {
+      for (const name of present) {
+        try {
+          fs.lstatSync(path.join(history, name))
+          throw new GrammarError(RULE.TRANSACTION, `rerun history collision: ${historyRel}/${name} already exists`)
+        } catch (error) {
+          if (error instanceof GrammarError) throw error
+          if (errorCodeOf(error) !== 'ENOENT') throw error
+        }
+      }
+    }
+    fs.mkdirSync(history, { recursive: true })
+    createdHistory = !historyStat
     for (const name of present) {
       fs.renameSync(path.join(runDir, name), path.join(history, name))
       moved.push(name)
@@ -346,7 +322,9 @@ export function rotateRunIterationDirs(
   } catch (error) {
     undo()
     if (error instanceof GrammarError) throw error
-    throw new GrammarError(RULE.TRANSACTION, `rerun rotation failed: ${errorMessageOf(error)}`)
+    // The rotation is a case write: its failure names the run-relative target and
+    // the class, never the host path or the errno (BUG-787).
+    throw new GrammarError(RULE.TRANSACTION, `cannot rotate ${historyRel}: ${fsFailureClauseOf(error)}`)
   }
   return { history, undo }
 }

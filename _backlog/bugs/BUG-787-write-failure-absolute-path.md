@@ -33,6 +33,9 @@ bsim: could not append the check audit row: G18: /private/var/folders/.../case/l
 `appendContained` 与 `appendCheckLog` 复用同一段文本。`errorMessageOf` 保留 Node 的
 `open '<absolute>'`。owner 是 `write.ts` 的错误渲染，不是某个命令。
 
+falsifier：把 `write.ts` 的句子换回 `errorMessageOf`、把 containment walker 换回绝对
+`cursor`（即卡末反向补丁），命名回归立刻在「no host path」断言处变红。
+
 边界：错误仍必须点名 run-relative artifact（`logs/checks.md`、`research/plan.json`）和类别
 （directory/symlink/permission/atomic failure）；仍必须保留 rule id（G18/G19/G20）；不得
 把绝对路径、临时文件名、`EISDIR/ENOENT` 原文暴露给用户。只读/成功路径不变。

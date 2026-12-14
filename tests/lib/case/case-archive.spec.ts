@@ -100,7 +100,7 @@ test('restore rolls back the move when the audit append fails', () => {
   const log = path.join(archived.to, 'logs/checks.md')
   fs.rmSync(log, { force: true })
   fs.mkdirSync(log, { recursive: true })
-  assert.throws(() => restoreCase(archived.to), /audit row could not be written/)
+  assert.throws(() => restoreCase(archived.to), /audit row could not be written \(G19: cannot append logs\/checks\.md/)
   assert.equal(fs.existsSync(archived.to), true, 'the case stays archived')
   assert.equal(fs.existsSync(runDir), false, 'nothing returned to the run set')
   assert.equal(fs.existsSync(archived.sidecar!), true, 'the sidecar stays')

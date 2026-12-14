@@ -38,6 +38,34 @@ export function errorMessageOf(error: unknown): string {
 export type FsFailureCategory = 'directory' | 'permission' | 'symlink' | 'space' | 'missing' | 'unknown'
 
 /**
+ * The bounded clause a case diagnostic may show for a filesystem failure.
+ *
+ * An fs failure is named by class; its kernel text is never shown because it
+ * carries the host's absolute path, the temp name, and the errno (BUG-787). A
+ * caller's own error (an injected rename hook, a refused mode) carries no `code`
+ * and keeps its sentence: it is not the host talking.
+ * @param error - the thrown failure
+ * @returns the clause to append after the artifact name
+ */
+export function fsFailureClauseOf(error: unknown): string {
+  if (errorCodeOf(error) === undefined) return errorMessageOf(error)
+  switch (fsFailureCategoryOf(error)) {
+    case 'directory':
+      return 'it is a directory, not a regular file'
+    case 'permission':
+      return 'permission denied'
+    case 'symlink':
+      return 'refusing to write through a symlink'
+    case 'space':
+      return 'the volume is out of space'
+    case 'missing':
+      return 'a parent directory is missing or not a directory'
+    default:
+      return 'the write failed'
+  }
+}
+
+/**
  * Classify a filesystem failure by its cause, never by its rendered message.
  *
  * The kernel's text carries the host's absolute path and the errno name, which a

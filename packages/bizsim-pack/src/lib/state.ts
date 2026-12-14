@@ -6,7 +6,7 @@ import { packIdentity, type PackIdentity } from './pack-id.ts'
 import { archivedReplacementHint, canonicalPath } from './paths.ts'
 import { writeAtomic, writeTransaction } from './write.ts'
 import { caseFiles } from './read.ts'
-import { asText, errorCodeOf, isRecord } from './value.ts'
+import { asText, errorCodeOf, fsFailureClauseOf, isRecord } from './value.ts'
 import {
   getSharedSimulationMethod,
   resolveSimulationDeclaration,
@@ -588,7 +588,11 @@ export function withLock<T>(runDir: string, fn: () => T): T {
         // "not a run", not an errno on an internal `.bsim.lock.tmp-*` path.
         throw new Error(`not a run directory: ${dir} (state.json and RUN_RECORD.md required)`)
       }
-      if (code !== 'EEXIST') throw error
+      // The lock is a case write: a refusal names the class, never the internal
+      // temp path or the errno (BUG-787).
+      if (code !== 'EEXIST') {
+        throw new Error(`cannot lock the run: ${fsFailureClauseOf(error)}`)
+      }
       reclaimStaleLock(lock)
       if (Date.now() > deadline) {
         throw new Error(`run is locked by another bsim process: ${lock}`)

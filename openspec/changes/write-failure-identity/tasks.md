@@ -5,7 +5,8 @@
 - [x] 1.1 Red: `tests/cli/commands-errors.spec.ts :: a failed audit append names the artifact, not the host path` — red on `/var/`, `EISDIR`, and the host path in the `check` append, the symlink refusal, and the `research plan` derived write.
 - [x] 1.2 Implement `value.fsFailureCategoryOf`; render `<run-relative artifact>: <class>` in `writeAtomic`, `appendContained`, `writeTransaction`; render the relative path in the containment walker's `G18`/`G17` sentences.
 - [x] 1.3 Delete the two duplicate errno tables in `read.ts` and ask the shared classifier (sentences unchanged).
-- [x] 1.4 Move the three assertions that pinned the old wording (`/append failed/`, `/append failed/`, `/append failed/`) to the class sentence; the rollback behavior they assert is unchanged.
+- [x] 1.4 Move the three assertions that pinned the old wording to the class sentence; the rollback behavior they assert is unchanged (the restore one now also asserts the `G19` sentence).
+- [x] 1.5 Review sweep: render the rerun rotation, the run lock, and the purge audit sink through the same clause; close the platform-specific host-path assertion (assert the absolute case path, not a host prefix) and accept `G19|G20` where the owning writer changed.
 
 ## 2. Sighting
 
@@ -27,9 +28,10 @@
   - `vitest run` over the ten affected suites (`commands-errors`, `paths`, `artifact-gates`, `brief.e2e`, `case-archive`, `case-export`, `commands`, `publish`, `transaction-matrix`, `state.e2e`) → 250 passed
   - `pnpm test` → 305 files, 2900 cases passed
   - `pnpm verify --strict-warnings` → 32 gates PASS (all four evidence lines ✅)
-  - `pnpm backlog:prove-red BUG-787-write-failure-absolute-path` → RED then GREEN
+  - `vitest run tests/cli/commands-errors.spec.ts tests/lib/case/case-archive.spec.ts tests/lib/run/state.e2e.ts tests/cli/lifecycle.e2e.ts` → 70 passed
+  - `pnpm backlog:prove-red BUG-787-write-failure-absolute-path` → RED then GREEN (re-run after the review sweep)
 - 证据坐标: `tests/cli/commands-errors.spec.ts` `a failed audit append names the artifact, not the host path`
-- 先红检查: the red run failed on `no host path, errno, or temp name` while asserting the shipped `check` sentence — it observed the contract, not a missing module or a broken fixture.
+- 先红检查: the red run failed on `no host path, errno, or temp name` while asserting the shipped `check` sentence — it observed the contract, not a missing module or a broken fixture. The review then replayed the same card at HEAD and found two faces the first red did not cover (the rerun rotation and the lock), plus one sibling (the purge audit sink); all three are now asserted in the same regression.
 - 未执行的检查: `pnpm verify:ci` (`--full`) — CI/release own it
 
 ## Deviation Register
