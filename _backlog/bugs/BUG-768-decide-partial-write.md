@@ -62,21 +62,108 @@ gate-space：decision 的「账本与 state 原子提交」面；现有测试用
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ledger.ts a/packages/bizsim-pack/src/lib/ledger.ts
-index 7b840b16..a6d0776e 100644
+index d258d7d2..7b840b16 100644
 --- b/packages/bizsim-pack/src/lib/ledger.ts
 +++ a/packages/bizsim-pack/src/lib/ledger.ts
-@@ -22,3 +22,2 @@ import { PHASES, mutateState, nowIso, readState, withLock, type RunState } from
+@@ -20,4 +20,5 @@ import { assertAgentPack } from './gates/agent-pack.ts'
+ import { portableCaseText } from './paths.ts'
+-import { PHASES, mutateStateWithAudit, nowIso, readState, withLock, type RunState } from './state.ts'
++import { PHASES, mutateState, nowIso, readState, withLock, type RunState } from './state.ts'
  import { appendContained, writeAtomic } from './write.ts'
--import { deriveCompass } from './navigation.ts'
++import { deriveCompass } from './navigation.ts'
  import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
-@@ -375,7 +374,2 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
+@@ -374,7 +375,9 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
      const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`
--    // The compass is derived inside the state commit, which runs after this row is
--    // written; if the compass cannot be derived the command fails with the row
--    // already on disk and the next advance honors a decision that failed
--    // (BUG-768). Prove derivability first, then write.
--    deriveCompass(runDir, state)
-     appendContained(runDir, 'decisions/DECISIONS.md', row)
+-    // Row, state, and compass are one commit. The derivation reads the ledger (the
+-    // H0 confirmation and the review route), so the row being committed is passed
+-    // through or the compass describes the world before it (BUG-768).
+-    const pending = { type, option }
+-    mutateStateWithAudit(runDir, (next) => {
++    // The compass is derived inside the state commit, which runs after this row is
++    // written; if the compass cannot be derived the command fails with the row
++    // already on disk and the next advance honors a decision that failed
++    // (BUG-768). Prove derivability first, then write.
++    deriveCompass(runDir, state)
++    appendContained(runDir, 'decisions/DECISIONS.md', row)
++    mutateState(runDir, (next) => {
+       next.active_decision = id
+@@ -401,3 +404,3 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
+       }
+-    }, { append: { file: 'decisions/DECISIONS.md', text: row }, pending })
++    })
+     return id
+diff --git b/packages/bizsim-pack/src/lib/navigation.ts a/packages/bizsim-pack/src/lib/navigation.ts
+index 13dce8e9..506fe650 100644
+--- b/packages/bizsim-pack/src/lib/navigation.ts
++++ a/packages/bizsim-pack/src/lib/navigation.ts
+@@ -208,7 +208,3 @@ function reviewedGate(state: RunState, facts: CompassFacts = {}): CompassGateTar
+ /** Derived case compass; never authority; never a second writer. */
+-export function deriveCompass(
+-  runDir: string,
+-  state: RunState | null = null,
+-  pending?: { readonly type?: string | undefined; readonly option?: string | undefined } | null,
+-): string {
++export function deriveCompass(runDir: string, state: RunState | null = null): string {
+   const current = state ?? readState(runDir)
+@@ -239,3 +235,3 @@ export function deriveCompass(
+     '',
+-    readQuestionSafe(runDir, pending) ?? '(H0 pending)',
++    readQuestionSafe(runDir) ?? '(H0 pending)',
+     '',
+diff --git b/packages/bizsim-pack/src/lib/run-question.ts a/packages/bizsim-pack/src/lib/run-question.ts
+index 3d303e98..1ce6ed09 100644
+--- b/packages/bizsim-pack/src/lib/run-question.ts
++++ a/packages/bizsim-pack/src/lib/run-question.ts
+@@ -6,15 +6,4 @@ import { errorCodeOf } from './value.ts'
+ 
+-/**
+- * The exact H0 question from RUN.md, or the pending marker.
+- *
+- * @param runDir - the case directory
+- * @param pending - the decision a caller is about to commit. The confirmation is
+- *   read from the ledger, so a writer that appends `frame_run confirm` in the same
+- *   transaction must pass it here or the compass renders `(H0 pending)` for a run
+- *   that is about to be confirmed (BUG-768).
+- */
+-export function readQuestion(
+-  runDir: string,
+-  pending?: { readonly type?: string | undefined; readonly option?: string | undefined } | null,
+-): string {
++/** The exact H0 question from RUN.md, or the pending marker. */
++export function readQuestion(runDir: string): string {
+   const file = path.join(runDir, 'RUN.md')
+@@ -22,5 +11,3 @@ export function readQuestion(
+   if (!files.exists(file)) return '(H0 pending)'
+-  const confirmation = pending?.type === 'frame_run'
+-    ? { option: pending.option ?? '' }
+-    : latestDecision(runDir, 'frame_run', ['intake'])
++  const confirmation = latestDecision(runDir, 'frame_run', ['intake'])
+   if (confirmation?.option !== 'confirm') return '(H0 pending)'
+@@ -34,8 +21,5 @@ export function readQuestion(
+ /** The decision question, or null when the run cannot answer (unreadable state). */
+-export function readQuestionSafe(
+-  runDir: string,
+-  pending?: { readonly type?: string | undefined; readonly option?: string | undefined } | null,
+-): string | null {
++export function readQuestionSafe(runDir: string): string | null {
+   try {
+-    return readQuestion(runDir, pending)
++    return readQuestion(runDir)
+   } catch (error) {
+diff --git b/packages/bizsim-pack/src/lib/state.ts a/packages/bizsim-pack/src/lib/state.ts
+index 6fc278da..a019058f 100644
+--- b/packages/bizsim-pack/src/lib/state.ts
++++ a/packages/bizsim-pack/src/lib/state.ts
+@@ -634,4 +634,2 @@ export function mutateStateWithAudit(
+     readonly append?: { readonly file: string; readonly text: string } | undefined
+-    /** The decision this append commits, so the compass renders the post-commit world. */
+-    readonly pending?: { readonly type?: string | undefined; readonly option?: string | undefined } | undefined
+   } = {},
+@@ -648,3 +646,3 @@ export function mutateStateWithAudit(
+     }
+-    const compass = deriveCompass(runDir, next, options.pending ?? null)
++    const compass = deriveCompass(runDir, next)
+     const entries: { file: string; text: string }[] = [
 ```
 
 ## 修复关联
