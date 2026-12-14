@@ -85,7 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-14-single-agent-harness-borrowing/](2026-12-14-single-agent-harness-borrowing/README.md) | 结合 Exp 1–5 实盘实验、`vendor/dsh` 原生能力与四波漏网 Bug 考古，回答为什么门禁全绿仍持续漏 Bug，并收敛出生产态/运行态「补充 / 剔除 / 更新」硬决策表与 6 张待审 Issue 蓝图 | 用户委托（2026-12-14） | 4 份 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

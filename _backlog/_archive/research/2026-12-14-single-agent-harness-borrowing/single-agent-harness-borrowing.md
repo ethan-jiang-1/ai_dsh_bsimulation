@@ -9,7 +9,7 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
 > - **实盘实验与硬决策总表见 [empirical-experiments-and-action-matrix.md](empirical-experiments-and-action-matrix.md)**（Exp 1–8 对 `0.6.4` 与 `vendor/dsh` 的零篡改实盘验证、全 5 角色与 30 条真实 Bash 修复原型实证、**「补充 / 剔除 / 更新」三张硬决策表**与 **6 张 85%–95% 可行收敛蓝图**）；
 > - 原生盘点与历史考古见 [dsh-native-and-git-bug-archaeology.md](dsh-native-and-git-bug-archaeology.md)（`vendor/dsh` 原生能力实证图谱 + Git 历史四波 781+ 漏网 Bug 根因）；
 > - 上游逐章全量审计见 [upstream-mechanism-audit.md](upstream-mechanism-audit.md)（`single-agent-engineering` 及其全部直链上游 `RE-01..RE-51` 章节的 1:1 证据边界台账）；
-> - 同仓三轮前置逃逸复盘：[`why-bugs-escape`](../../_archive/research/2026-11-13-why-bugs-escape/2026-11-13-why-bugs-escape.md)、[`post-ux-escape-autopsy`](../../_archive/research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 与 [`escape-after-750-780`](../../_archive/research/2026-12-14-escape-after-750-780/escape-after-750-780.md)。
+> - 同仓三轮前置逃逸复盘：[`why-bugs-escape`](../2026-11-13-why-bugs-escape/2026-11-13-why-bugs-escape.md)、[`post-ux-escape-autopsy`](../2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 与 [`escape-after-750-780`](../2026-12-14-escape-after-750-780/escape-after-750-780.md)。
 
 ---
 
@@ -22,7 +22,7 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
 | 维度 | **系统一：生产态研发 Harness（Dev / R&D Harness）** | **系统二：运行态 BizSim 插件 Harness（`packages/bizsim-pack/`）** |
 |---|---|---|
 | **被控对象** | 写代码/改门禁/改 Skill 的 **Coding Agent & 人类工程师** | 加载进 DSH 后真实运行商业推演的 **Lead + 4 名只读/窄写子代理**（`analyst`、`critic`、`panelist`、`validator`） |
-| **对应 `RE-21` 架构阶梯** | 全仓协同研发防线（[`AGENTS.md`](../../../AGENTS.md)、[`CHARTER.md`](../../../CHARTER.md)、`openspec/`、32 门禁、多车道回归） | 典型的 **`L2` 单写者 + 短命隔离工具子代理**（`lead` 唯一写 `bsim`/总账，`maxDepth: 1`，无 Agent Teams，响应式唤醒 `R-016`） |
+| **对应 `RE-21` 架构阶梯** | 全仓协同研发防线（[`AGENTS.md`](../../../../AGENTS.md)、[`CHARTER.md`](../../../../CHARTER.md)、`openspec/`、32 门禁、多车道回归） | 典型的 **`L2` 单写者 + 短命隔离工具子代理**（`lead` 唯一写 `bsim`/总账，`maxDepth: 1`，无 Agent Teams，响应式唤醒 `R-016`） |
 | **已有强势底座（守住不重造）** | 32 道注册门禁（`checks/gates/index.ts`）、3 基线防放松（`checks/quality/baseline-guard.ts`）、62 个手写变异体（`checks/mutants/run.ts`）、`write-fence-matrix.spec.ts` / `transaction-matrix.spec.ts`（`0.6.4` 新落矩阵）、短输出/超时看门狗（`tools/dev/run-silent.sh`）、分路径提交/推送闸（`.githooks/pre-commit`、`tools/dev/pre-push.ts`）、L3.5 `probes/eval/`（`Rc`/`Mb=0`/Minefield/ECG/`first-attempt` vs `final`/`pass@k`/`pass^k`/`--self-check`）、整客户端 66 插件挂载 + `fast-check` | `bsim` CLI 单写者原子状态机（`R-019`、`0.6.4` 已修 `BUG-781..792` 11 写点）、基于 Parnas 外置思想的 `state.json`/`CURRENT.md`/`DECISIONS.md` 持久化、3 个 `{ when }`+单调 `tools.guard()` 类型化工具（`packages/bizsim-pack/src/host/typed-tools.ts`）、`egress.ts` 11 个受保护文件与受限网络/Shell 围栏、独立 `validator`/`panelist` 盲审分工 |
 | **核心质量失守点（实证）** | 同族 Bug 跨四波爆发（`mutant=0`、`entry=1`、`0.6.4` 后真实 Bash `ParseGap` 仍穿透 **10 处**）；32 门禁热缓存下主要空耗在 `node-next-types` / `export-jsdoc`（307 跑 0 失败仍占 ~5s）与 `openspec` / `docs-links` 摩擦；写码 Agent 共享 Code/Test/Checks 写权；`oracle.ts` 漏计 `bizsim_calc` 且对 `isError: true` 失败调用误判绿、正则含 6 个幽灵公式 ID；`SKILL.md` / Tool / Eval 缺联动与压缩切片；`$0` `dsh-llm-replay` 未规模化 | Exp 8 实测全 5 角色 **11/11 越权穿透**（`panelist`/`validator` 盲读、4 子代理乱写、Lead 代写 `VALIDATE.md`/verdicts、H2 前写 `FINAL.md` 与调 `present`）；`egress.ts` 挂在可被 `{ prepend: true }` 覆写的 `tools/pre-execute`；`dsh-repeat-tool-reminder` 对变参连败 5/5 静默且 `dsh-tool-bash` 失败返回 `isError: false`；`CURRENT.md` 缺 `systemPrompt.context` 重锚；12 份 `SKILL.md` 对 `bizsim_*` **0 次提及** |
 
@@ -32,7 +32,7 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
 
 1. **Tier 1 · 直接挖潜 `vendor/dsh` 原生能力（零新外部包、零平行事实源）**：先吃满 DSH 已写好的单调 `ctx.tools.guard()`、`{ when }`、`ctx.tools.restrict()`、`ctx.systemPrompt.context(...)` 压缩自动重锚、`dsh-sandbox-policy`、`ctx.sessionQuery`，以及 `dsh-llm-replay` / `dsh-llm-mock-server` / `dsh-session-snapshot`。
 2. **Tier 2 · 仅在 `vendor/dsh` 原生有意留白处由本仓轻量补充**：原生不涵盖 BizSim 业务语义与研发 Anti-Gaming，这些正是高 ROI 补口——如 `ParseGap` 差分、`RES-REM` 权限变异、策略拒绝快失败 & 非等价重试熔断、Agent 工件静态预检、动态 `SKILL.md` 回归、三域防作弊与抑制注释治理。
-3. **Tier 3 · 显式克制与拒借**：凡与 [`openspec/rejected/`](../../../openspec/rejected/README.md)（`R-014..R-058`）、[`CHARTER.md`](../../../CHARTER.md) 或本地单用户插件定位相冲突的重武器，坚决拒绝（见 §5）。
+3. **Tier 3 · 显式克制与拒借**：凡与 [`openspec/rejected/`](../../../../openspec/rejected/README.md)（`R-014..R-058`）、[`CHARTER.md`](../../../../CHARTER.md) 或本地单用户插件定位相冲突的重武器，坚决拒绝（见 §5）。
 
 ---
 
@@ -49,17 +49,17 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
    - **Exp 3A 在 live `oracle.ts` 实测抓出 3 个真缺陷与 1 份幽灵公式正则**：
      - ① **False Red**：Lead 遵循 `typed-tools` 规范调用 `bizsim_calc` 并引用结果时，`oracle.ts` L505/L523 仅查 `bashCommands.some(c => SHELL_CALC_RE.test(c))`，**直接判 `ok: false`**；
      - ② **False Green（`calc` 与 `read`）**：`bash ./bin/bsim calc --write` 报错（`isError: true, exit code 2`）及 `read(BASIS.md/sources.json)` 报错 ENOENT（`isError: true`）均被 `oracle.ts` **放绿 `ok: true`**——ECG 从未校验 `!call.result?.isError`；
-     - ③ **幽灵公式表**：L27 `SHELL_CALC_RE` 硬编码 6 个 ID（`cac_ltv` 等）在 [`what-if.ts`](../../../packages/bizsim-pack/src/shared/what-if.ts) `SHARED_FORMULAS` 中 **0 个存在**，真实 5 个公式（`revenue`, `cac`, `ltv`, `runway`, `human_efficiency`）反而全漏；
+     - ③ **幽灵公式表**：L27 `SHELL_CALC_RE` 硬编码 6 个 ID（`cac_ltv` 等）在 [`what-if.ts`](../../../../packages/bizsim-pack/src/shared/what-if.ts) `SHARED_FORMULAS` 中 **0 个存在**，真实 5 个公式（`revenue`, `cac`, `ltv`, `runway`, `human_efficiency`）反而全漏；
      - ④ `--self-check` 实跑虽通过 19 切片 + `dsh-sdk-replay`，但缺 `RE-31 Ch.07` / `RE-51 Gate 05` 要求的**多写副作用变异与吞错负例探测**（`actual_write_count != expected_write_count`、重复 `DEC-*`/`SRC-*`）。
 
 3. **盲区 3（生产态 / 变异、测试与门禁错配）｜62 变异体偏斜 + `0.6.4` 后真实 `ParseGap` 仍穿透 10 处 + 热缓存门禁税**：
-   - `0.6.4` 虽新增 [`tests/hitl/write-fence-matrix.spec.ts`](../../../tests/hitl/write-fence-matrix.spec.ts) 与 [`tests/lib/run/transaction-matrix.spec.ts`](../../../tests/lib/run/transaction-matrix.spec.ts)，但 **Exp 1 & 6A 实测 `answersWriteDecision` 对照真实 `/bin/bash -c` 仍漏放 10 条真实篡改（`work/../state.json`、`cd work && cp ... ../state.json`、`<RUN>/state.json`、`cp -a work/. .`、`python3 -m json.tool ...`、`sed -n '1wstate.json'`、`1<> state.json`）并误杀 2 条引号注释命令**（`I1` 修复原型已将 30 条测试压至 **`FN=0, FP=0`**）。
+   - `0.6.4` 虽新增 [`tests/hitl/write-fence-matrix.spec.ts`](../../../../tests/hitl/write-fence-matrix.spec.ts) 与 [`tests/lib/run/transaction-matrix.spec.ts`](../../../../tests/lib/run/transaction-matrix.spec.ts)，但 **Exp 1 & 6A 实测 `answersWriteDecision` 对照真实 `/bin/bash -c` 仍漏放 10 条真实篡改（`work/../state.json`、`cd work && cp ... ../state.json`、`<RUN>/state.json`、`cp -a work/. .`、`python3 -m json.tool ...`、`sed -n '1wstate.json'`、`1<> state.json`）并误杀 2 条引号注释命令**（`I1` 修复原型已将 30 条测试压至 **`FN=0, FP=0`**）。
    - **Exp 5 & Exp 7 实测**：62 个变异体集中在旧核心（`document.ts` 8、`document-only.ts` 6、`write.ts` 4、`paths.ts` 3、`case-ops.ts` 3、`routes.ts` 3），而 **`typed-tools.ts` / `state.ts` / `ledger.ts` / `ingest-ooxml.ts` / 业务 `commands/*` / 5 角色 `RES-REM` 全为 0**、`egress.ts` 仅 1 个；`mutants/run.ts` 已具 parallel worktree 池（全量 44.7s），增加按改动文件筛选后可进 `pre-push.ts`；`12-06..12-13` 曲线也证实离开强约束 authors 立刻退回点状 `.spec.ts`（`12-09` 67/68 为 `spec`、`0` 为 `wholeClient`）。
    - 同时在 **Exp 7** 热缓存 `tsc` 分解中：`tsconfig.scripts.json` 增量仅 `1.34s`，因此 `307` 跑 **`0` 失败**的 `node-next-types`（实测 `3.84s`）与 `export-jsdoc`（实测 `1.05s`）加 `openspec`（`3.05s`, 41.2% 失败）共同主导 `verify:fast` 关键路径——必须做**剔除与降级**，严禁再堆新门禁。
 
 4. **盲区 4（生产态 / Anti-Gaming）｜写码 Agent 共享三域写权 + 基线宽容债（含两项诚实修正）**：
    - Coding Agent 同时保有 `packages/bizsim-pack/`、`tests/` 与 `checks/` 写权；`baseline-guard.ts` 带 `BSIM_ALLOW_BASELINE_RELAX` 逃生阀（L22），CI 缺机制拦“改源码同步弱化断言”（`RE-41 Ch.06`）。
-   - **Exp 7 诚实修正**：逐条核查 `packages/` 下 **41 处** `bizsim-lint-allow`（`28` `no-raw-case-fs`、`11` `no-silent-error-collapse`、`2` `no-md-structure-rederive`；`static-shapes.ts` 已禁 `@ts-*`/`oxlint-disable`/`v8 ignore`/`jscpd:ignore`），**41/41 均有单行理由且无全文件盲豁免**，其中 **11 处**随 `ctx.sessionQuery` 迁移自然消除；同样 [`tests/contracts/dsh-client-contracts.spec.ts`](../../../tests/contracts/dsh-client-contracts.spec.ts) 已建 TS AST 边界扫描且已有 5 份 `dsh-whole-client-*.vitest.ts`，只需冻结在旧 `makePluginCtx` 套件上新增 DSH 交互回归、而非全盘否定既有单测；同时 `coverage-baseline.json` 仍允许宿主 `806` 行、客户端 `354` 行未覆盖债需阶梯压降。
+   - **Exp 7 诚实修正**：逐条核查 `packages/` 下 **41 处** `bizsim-lint-allow`（`28` `no-raw-case-fs`、`11` `no-silent-error-collapse`、`2` `no-md-structure-rederive`；`static-shapes.ts` 已禁 `@ts-*`/`oxlint-disable`/`v8 ignore`/`jscpd:ignore`），**41/41 均有单行理由且无全文件盲豁免**，其中 **11 处**随 `ctx.sessionQuery` 迁移自然消除；同样 [`tests/contracts/dsh-client-contracts.spec.ts`](../../../../tests/contracts/dsh-client-contracts.spec.ts) 已建 TS AST 边界扫描且已有 5 份 `dsh-whole-client-*.vitest.ts`，只需冻结在旧 `makePluginCtx` 套件上新增 DSH 交互回归、而非全盘否定既有单测；同时 `coverage-baseline.json` 仍允许宿主 `806` 行、客户端 `354` 行未覆盖债需阶梯压降。
 
 5. **盲区 5（生产态 + 运行态 / 技能、Typed-Tools 三轨失联与压缩断崖）**：
    - **Exp 4C 实测**：12 份 `SKILL.md`（Lead 8 份 + 4 子代理）、`presets/lead/preset.patch.yml`、`scaffold/AGENTS.md` 分别引用了 `48` / `2` / `11` 次 `bsim` CLI 命令，对宿主已提供的 **`bizsim_calc` / `bizsim_state` / `bizsim_check` 全部为 0 次提及**！且 12 份技能仅有字节上限检查，零触发冲突/配对回归（`RE-12 Ch.06`）。
@@ -82,7 +82,7 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
 
 #### P0-1：真实 Bash `ParseGap` 双向差分矩阵 + `RES-REM` 权限变异 + 高危接缝变异扩容
 - **上游依据**：`RE-31 Ch.02`（`ParseGap` 8 Agent 全数 16/16 越界，17 个 Shell 分裂根因）+ `RE-31 Ch.07`（多智能体变异中 **限制规则撤除 `RES-REM`** 漏检高达 `72%–81%`）+ `RE-31 Ch.01`（增量 Diff 变异）。
-- **DSH 原生底座 vs 本仓补充**：`0.6.4` 已落地 [`tests/hitl/write-fence-matrix.spec.ts`](../../../tests/hitl/write-fence-matrix.spec.ts)（14 种路径拼写、5 种 patch、15 deny + 7 allow）与 [`tests/lib/run/transaction-matrix.spec.ts`](../../../tests/lib/run/transaction-matrix.spec.ts)（3 写点重命名注入回滚），**但 Exp 1 实证纯手写正则预期仍漏放 9 条真实 Bash 篡改**；本仓应在既有矩阵之上接入真实执行器 `/bin/bash -c` + SHA-256 差分，并用 `tool-testkit` 扩编 `checks/mutants/run.ts` 高危接缝与 `RES-REM`。
+- **DSH 原生底座 vs 本仓补充**：`0.6.4` 已落地 [`tests/hitl/write-fence-matrix.spec.ts`](../../../../tests/hitl/write-fence-matrix.spec.ts)（14 种路径拼写、5 种 patch、15 deny + 7 allow）与 [`tests/lib/run/transaction-matrix.spec.ts`](../../../../tests/lib/run/transaction-matrix.spec.ts)（3 写点重命名注入回滚），**但 Exp 1 实证纯手写正则预期仍漏放 9 条真实 Bash 篡改**；本仓应在既有矩阵之上接入真实执行器 `/bin/bash -c` + SHA-256 差分，并用 `tool-testkit` 扩编 `checks/mutants/run.ts` 高危接缝与 `RES-REM`。
 - **机制设计**：
   1. **真实执行器 `ParseGap` 双向差分表**：落实 Exp 6A 验证通过的 5 点修复（语句跟踪 `cd`、`path.resolve` 核查 `cp` 目的路径与 `runDir` 递归 `cp -a`、`python3 -m json.tool/zipfile/tarfile`、`sed` 无空格 `w`、`<>` 及 `echo`/`printf` 安全白名单）后，同时喂给 `answersWriteDecision` 与真实 `/bin/bash -c`（受控临时目录，遵守 `T-032` 边界，不追 base64 无限混淆），断言受保护文件 SHA-256 变更集合严格对应 deny/allow（**30 用例实测 `0 FN / 0 FP`**）；
   2. **变异体扩容 + `RES-REM` + 局部 `pre-push`**：从重文书解析（`document.ts` 8 个）扩编到 **`egress.ts` / `typed-tools.ts` / `state.ts` / `ledger.ts` / `commands/*` 写边界 / `presets/*` 隔离规则**，并在 `tools/dev/pre-push.ts` 对安全/状态改动运行定向 `--only` 变异子集。
@@ -104,7 +104,7 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
   1. **直修 Exp 3A 实证的 3 个真缺陷与幽灵表**：
      - 在 `probes/eval/oracle.ts`（L505, L523）同等识别成功执行的 `bizsim_calc`；
      - 在 `readBasis`/`readSources`/`ranCalc` 严格要求 `call.result?.isError !== true`（消灭失败调用误判绿）；
-     - 删除 L27 含 6 个不存在公式 ID 的硬编码正则，改为直接从 [`what-if.ts`](../../../packages/bizsim-pack/src/shared/what-if.ts) `SHARED_FORMULAS` 单源派生；
+     - 删除 L27 含 6 个不存在公式 ID 的硬编码正则，改为直接从 [`what-if.ts`](../../../../packages/bizsim-pack/src/shared/what-if.ts) `SHARED_FORMULAS` 单源派生；
   2. **升级 `pnpm probe:eval -- --self-check`**：在现有 No-op 与 Gold 之外新增三类负向变异自检探针——**① 未请求额外写入（`actual_write_count != expected_write_count`）**、**② 重复/错序追加 `DEC-*` 或 `SRC-*` 记录**、**③ `isError: true` 被静默吞入后仍输出看似合理结论**。
 - **可证伪指标**：仅调 `bizsim_calc` 的试次稳定过 ECG；`read`/`calc` 报错返 `isError: true` 与三类副作用自检 `100%` 标红。
 
@@ -121,7 +121,7 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
 ### P1（盘活 DSH 原生 `$0` 底座 · 补齐技能/压缩/分诊纵深）
 
 #### P1-1：基于原生 `dsh-llm-replay` 的 `$0` Cut-Point 事故重放池 + 基于 `dsh-llm-mock-server` 的混沌压测
-- **上游依据**：`RE-21 Ch.05`（Microsoft `Chronicle`：`23 µs` 开销、工具修复 `6/6 vs 全桩 0/6`、杀伤 `51/82` 行为变异体 vs 全桩 `0/192`；严格透传异常防 `tau2-bench#499` 在 `15/114` 任务静默吞错反转 Oracle）+ `RE-21 Ch.03`（`partial_success` 诱发 `38.3%` 自信编造）+ [`escape-after-750-780.md`](../../_archive/research/2026-12-14-escape-after-750-780/escape-after-750-780.md) 提交边界故障矩阵。
+- **上游依据**：`RE-21 Ch.05`（Microsoft `Chronicle`：`23 µs` 开销、工具修复 `6/6 vs 全桩 0/6`、杀伤 `51/82` 行为变异体 vs 全桩 `0/192`；严格透传异常防 `tau2-bench#499` 在 `15/114` 任务静默吞错反转 Oracle）+ `RE-21 Ch.03`（`partial_success` 诱发 `38.3%` 自信编造）+ [`escape-after-750-780.md`](../2026-12-14-escape-after-750-780/escape-after-750-780.md) 提交边界故障矩阵。
 - **DSH 原生底座直接复用**：**不再自造重放框架**——直接使用 `vendor/dsh/packages/test-support/llm-replay`（利用其 `childFiles`、`replay.override.json`、`assertConsumed()` 与 `{{fromRequest:<regex>}}`）和 `vendor/dsh/packages/test-support/llm-mock-server`（利用其 20+ 种确定性流故障）。
 - **机制设计**：
   1. **真实失败 `/export` 轨迹 → `$0` Cut-Point 夹具**：从真实探索或用户运行失败的 `session.v4.jsonl` 截出 LLM→工具/CLI 决策切点，由 `dsh-llm-replay` 固定上行模型返回、**真跑下游 `egress.ts` / `typed-tools.ts` / `bsim` CLI**，成本 `$0`，强制断言异常传播且 `assertConsumed()` 杜绝静默缺跑；
@@ -174,7 +174,7 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
 
 #### P0-1：把 `egress.ts` 与全 5 角色 11 项越权边界全部迁入 DSH 原生单调 `ctx.tools.guard()`
 - **上游依据**：`RE-12 Ch.05` RV 四不变量 + `RE-41 Ch.01` `AgentLTL` + `RE-02 Linter Ch.03`（「报错即下一轮 prompt」）。
-- **DSH 原生先行机制（Exp 2 PoC 2A/2E + Exp 8 已实证）**：[`vendor/dsh/packages/core/tools/src/pipeline.ts`](../../../vendor/dsh/packages/core/tools/src/pipeline.ts) L214 在全部 `tools/pre-execute` 瀑布流之后同步调用 `ctx.tools.guard(fn)`——返回拒绝后任何前插监听器均不可翻回 allow，且完整提供深冻结 `exec.arguments`、`exec.agent` 与 `exec.parent`（覆盖 PTC 嵌套）；`packages/bizsim-pack/src/host/typed-tools.ts` 已用此原语并导出了 `resolveCallerPreset(ctx, exec.agent)`。同时反查 [`vendor/dsh/packages/fs/fs-sandbox/src/index.ts`](../../../vendor/dsh/packages/fs/fs-sandbox/src/index.ts) 确认原生 `fs-sandbox` 仅护写根目录、放行全部读操作；而 4 个子代理均未挂 `tool-bash`，故 **`tools.guard()` 对 4 子代理是零旁路的物理边界**。
+- **DSH 原生先行机制（Exp 2 PoC 2A/2E + Exp 8 已实证）**：[`vendor/dsh/packages/core/tools/src/pipeline.ts`](../../../../vendor/dsh/packages/core/tools/src/pipeline.ts) L214 在全部 `tools/pre-execute` 瀑布流之后同步调用 `ctx.tools.guard(fn)`——返回拒绝后任何前插监听器均不可翻回 allow，且完整提供深冻结 `exec.arguments`、`exec.agent` 与 `exec.parent`（覆盖 PTC 嵌套）；`packages/bizsim-pack/src/host/typed-tools.ts` 已用此原语并导出了 `resolveCallerPreset(ctx, exec.agent)`。同时反查 [`vendor/dsh/packages/fs/fs-sandbox/src/index.ts`](../../../../vendor/dsh/packages/fs/fs-sandbox/src/index.ts) 确认原生 `fs-sandbox` 仅护写根目录、放行全部读操作；而 4 个子代理均未挂 `tool-bash`，故 **`tools.guard()` 对 4 子代理是零旁路的物理边界**。
 - **具体补口设计（Exp 8 已测成 45 行原型，注意从 `ctx.inject(['tools'], ...)` 单点挂入防止双重评估）**：
   1. **统一 5 角色声明式读写守卫（替代事后 `warn`、散文约束与可覆写 `tools/pre-execute`）**：
      - **(a) 子代理唯一写白名单**：`analyst` 仅 `work/<lens>.md`、`critic` 仅 `work/red-team.md`、`panelist` 仅 `panel/verdicts/<lens>.json`、`validator` 仅 `pev/<lane>/<iter>/VALIDATE.md`；
@@ -204,7 +204,7 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
 
 #### P1-1：用 DSH 原生 `ctx.systemPrompt.context(...)` 实现压缩断崖与 `CURRENT.md` 确定性重锚
 - **上游依据**：`RE-12 Ch.02`（`Compact-Bench`：LLM 摘要保留仅 `<=16.0%` vs 确定性外置结构化重注入 `79.1%`）+ `openspec/triggers.md` **`T-012`**。
-- **DSH 原生直接切入（零魔改压缩器，Exp 6B 实证安全）**：正如我们在 [dsh-native-and-git-bug-archaeology.md](dsh-native-and-git-bug-archaeology.md) 查实的，`dsh-agent-instructions` 不会自动感知 `bash` 内 `bsim advance` 对 `CURRENT.md` 的改动，且摘要压缩会吞掉早期消息；而 [`vendor/dsh/packages/core/agent-loop/src/agent.ts`](../../../vendor/dsh/packages/core/agent-loop/src/agent.ts) L300 会将当前 `Agent` 作为 `scope` 传入 `systemPrompt.assemble`：
+- **DSH 原生直接切入（零魔改压缩器，Exp 6B 实证安全）**：正如我们在 [dsh-native-and-git-bug-archaeology.md](dsh-native-and-git-bug-archaeology.md) 查实的，`dsh-agent-instructions` 不会自动感知 `bash` 内 `bsim advance` 对 `CURRENT.md` 的改动，且摘要压缩会吞掉早期消息；而 [`vendor/dsh/packages/core/agent-loop/src/agent.ts`](../../../../vendor/dsh/packages/core/agent-loop/src/agent.ts) L300 会将当前 `Agent` 作为 `scope` 传入 `systemPrompt.assemble`：
   - 注册全局 `ctx.systemPrompt.context({ name: 'bizsim:case-anchor', order: 130, required: true, interpolate: false, text })`，读取 `scope.session.header.agentPreset`——仅在 `lead` 时返回紧凑锚点（`active_case`、`phase`、`posture`、H1/H2 摘要、`forbidden_writes`），子代理返回 `''` 零污染；
   - 由 `dsh-agent-loop/runtime-context.ts`（L145–180）通过 `deepEqualJson` 去重、保静态前缀 KV Cache，并在摘要压缩 `isReplacementSurfaceEvent` 后自动置空历史保留并重注！
 
@@ -243,14 +243,14 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
 
 | 拒绝引入的对象 | 上游来源 | 本仓拒绝理由与对齐权威 | 替代方案 |
 |---|---|---|---|
-| **1. 修改或私自升级 `vendor/dsh`** | — | [`AGENTS.md`](../../../AGENTS.md) 最高铁律；宿主缺口只能登记 `_backlog/issues/` 并由适配层绕行 | 全量复用现有 `0.2.2-rc.5` 原生能力 |
-| **2. 引入外部重型 Eval 平台**（`promptfoo` / `deepeval` / `ragas` / `inspect_ai` / `pydantic_evals`） | `BRIEF.md` §二-D / §三 | 违反 **`R-054`**（[`openspec/rejected/repo.md`](../../../openspec/rejected/repo.md)）与 `openspec/policies/agent-eval-and-harness.md`，新增重外部依赖与双套测试栈 | 深耕 DSH 原生 `dsh-llm-replay` + `dsh-llm-mock-server` + `probes/eval/` |
+| **1. 修改或私自升级 `vendor/dsh`** | — | [`AGENTS.md`](../../../../AGENTS.md) 最高铁律；宿主缺口只能登记 `_backlog/issues/` 并由适配层绕行 | 全量复用现有 `0.2.2-rc.5` 原生能力 |
+| **2. 引入外部重型 Eval 平台**（`promptfoo` / `deepeval` / `ragas` / `inspect_ai` / `pydantic_evals`） | `BRIEF.md` §二-D / §三 | 违反 **`R-054`**（[`openspec/rejected/repo.md`](../../../../openspec/rejected/repo.md)）与 `openspec/policies/agent-eval-and-harness.md`，新增重外部依赖与双套测试栈 | 深耕 DSH 原生 `dsh-llm-replay` + `dsh-llm-mock-server` + `probes/eval/` |
 | **3. 拿 LLM User Simulator 替代 H1/H2 人工审批与 `ANSWERS.json`** | `RE-12 Ch.03` | 违反 **`R-023`**、**`T-023`** 与 `CHARTER.md` §6（经营决定权不可让渡给模型；L4 人类走查不可替代） | 保持确定性 `human/ANSWERS.json`；未来若开放探索 H0 开放问答再按需参考 UFS/`CUEing`（无剧透率）校准 |
 | **4. 把未标定或同家族 LLM Judge 设为阻塞 PR 门禁** | `RE-11 Ch.03` | 违反 **`R-054`** 与 `MODEL.md` §1.3 确定性先于概率；软评估易制造高误报/自评泡沫 | 硬边界全走 TS 代码门禁；软语义评估仅作离线 calibrated `advise` |
 | **5. 新建 `notes/` 或 `_backlog/plans/` 平行决策账本** | `RE-02 Ch.06`（按通用仓例） | 违反 **`R-047`**（本仓已明确收敛进 `openspec/` 四象限 + 单变更 `design.md`） | 规则因果句柄挂在既有门禁清单、`openspec/triggers.md` 与 `rejected/` |
-| **6. 把运行态 `L2` 拆成多写者 `L4` / 开启 DSH `team`** | `RE-21/01/03` | 违反 [`packages/bizsim-pack/README.md`](../../../packages/bizsim-pack/README.md) 与 **`R-019`** 单写者不变量 | 严守 `lead` 唯一写者 + 4 个短命只读/窄写工具子代理 |
+| **6. 把运行态 `L2` 拆成多写者 `L4` / 开启 DSH `team`** | `RE-21/01/03` | 违反 [`packages/bizsim-pack/README.md`](../../../../packages/bizsim-pack/README.md) 与 **`R-019`** 单写者不变量 | 严守 `lead` 唯一写者 + 4 个短命只读/窄写工具子代理 |
 | **7. 重造精确重复调用提醒器、单工具超时器或会话导出器** | `RE-21 Ch.06` / `Ch.05` | `vendor/dsh` 原生已内置 `dsh-repeat-tool-reminder`、`dsh-timeout-policy`、`session-log-export`、`dsh-llm-replay` | 仅补 DSH 明确留白的策略拒绝快失败与非等价重试熔断 |
-| **8. 把 `egress.ts` 正则包装成对抗级 OS 沙箱** | `RE-31 Ch.02` `ParseGap` | 与 `openspec/triggers.md` **`T-032`** 和 [`escape-after-750-780.md`](../../_archive/research/2026-12-14-escape-after-750-780/escape-after-750-780.md) §7.4 一致：它是合规护栏，不是防恶意逃逸的内核沙箱 | 目录隔离用原生 `dsh-sandbox-policy`，文件守卫只覆盖确定性写工具与常规命令变体 |
+| **8. 把 `egress.ts` 正则包装成对抗级 OS 沙箱** | `RE-31 Ch.02` `ParseGap` | 与 `openspec/triggers.md` **`T-032`** 和 [`escape-after-750-780.md`](../2026-12-14-escape-after-750-780/escape-after-750-780.md) §7.4 一致：它是合规护栏，不是防恶意逃逸的内核沙箱 | 目录隔离用原生 `dsh-sandbox-policy`，文件守卫只覆盖确定性写工具与常规命令变体 |
 | **9. 堆砌散文元门禁、照抄 Python 演示脚本、上重型形式化证明或跨组织 A2A 协议栈** | `RE-22 Ch.01` / `RE-41 Ch.02,08` | 与单机本地 TS/DSH 插件规模不匹配（`RE-41 Ch.08` 明言三工作台证明仅限 3–6 级核心且不宜加到普通层）；Apsis/IAL-Scan 式图扫描纯静态误报高达 ~80% | 所有借鉴必须翻译为 TS/Vitest/DSH Cordis 原生实现并先红后绿；`RE-22` 仅借“TCK 分母不扣 `NOT TESTED` 就红”思想 |
 
 ---
@@ -259,7 +259,7 @@ intent: 面向 ai_dsh_bsimulation 的生产态研发 Harness 与运行态 BizSim
 
 ### 6.1 与前置三轮复盘的合流定位
 
-[`escape-after-750-780.md`](../../_archive/research/2026-12-14-escape-after-750-780/escape-after-750-780.md) 与更早两轮 [`why-bugs-escape`](../../_archive/research/2026-11-13-why-bugs-escape/2026-11-13-why-bugs-escape.md)、[`post-ux-escape-autopsy`](../../_archive/research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 已共同把“测试矩阵形态”和“假替身/元治理过载教训”摊上桌面；本轮实验把问题进一步收敛为两件**必须同时做**的事：
+[`escape-after-750-780.md`](../2026-12-14-escape-after-750-780/escape-after-750-780.md) 与更早两轮 [`why-bugs-escape`](../2026-11-13-why-bugs-escape/2026-11-13-why-bugs-escape.md)、[`post-ux-escape-autopsy`](../2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 已共同把“测试矩阵形态”和“假替身/元治理过载教训”摊上桌面；本轮实验把问题进一步收敛为两件**必须同时做**的事：
 1. **对生产态做减法与重配**：剔除/降级 0 失败慢门禁（`node-next-types` / `export-jsdoc`），冻结 32 门禁上限，淘汰剩余假 `ctx` 客户端测试，把变异与覆盖率压降精确投向 `egress`/`typed-tools`/`state`/`ledger`/写命令高危区；
 2. **对运行态做原生前移**：直接借助 `vendor/dsh` 原生 `ctx.tools.guard()`（单调护围栏与 3 Minefield）、`ctx.systemPrompt.context`（压缩重锚 `T-012`）与 `tools/post-execute`（变参重试断路器），并打通 `SKILL.md` → `typed-tools` → `probes/eval/oracle.ts` 三轨一致。
 

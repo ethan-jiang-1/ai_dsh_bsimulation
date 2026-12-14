@@ -10,7 +10,7 @@ review_note: PASS (subagent:p2-rev). AC1: tests/checks/eval/oracle-ecg.test.ts +
 
 # Issue: Fix Eval Oracle ECG bugs and align Lead skills/manual with BizSim typed tools
 
-> 来源研究：[single-agent-harness-borrowing](../../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
+> 来源研究：[single-agent-harness-borrowing](../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
 
 ## 问题与期望结果
 

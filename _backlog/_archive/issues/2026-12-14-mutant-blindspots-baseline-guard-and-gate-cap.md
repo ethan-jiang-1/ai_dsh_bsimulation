@@ -10,7 +10,7 @@ review_note: PASS (subagent:p4-rev). AC1: checks/mutants/run.ts M63..M80, --file
 
 # Issue: Close high-risk 0-mutant blindspots, harden baseline-guard, cap GATE_LIST<=32, and ratchet coverage hotspots
 
-> 来源研究：[single-agent-harness-borrowing](../../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
+> 来源研究：[single-agent-harness-borrowing](../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
 
 ## 问题与期望结果
 

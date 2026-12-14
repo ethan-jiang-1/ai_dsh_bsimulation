@@ -10,7 +10,7 @@ review_note: PASS (subagent:p3-rev). AC1: DSH-native Lead case-anchor (<=250 B, 
 
 # Issue: DSH-native Lead prompt re-anchoring (T-012), non-mutating retry breaker, and live Cockpit sessionQuery
 
-> 来源研究：[single-agent-harness-borrowing](../../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
+> 来源研究：[single-agent-harness-borrowing](../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
 
 ## 问题与期望结果
 
