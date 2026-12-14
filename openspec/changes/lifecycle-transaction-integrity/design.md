@@ -82,3 +82,22 @@ transaction ran, then a later refusal left the row already appended by the helpe
 **Next attempt:** build the row, run every validation, then call
 `mutateStateWithAudit(…, { append: { file: 'decisions/DECISIONS.md', text: row } })`
 as the last statement, with no earlier `appendContained` call anywhere in the path.
+
+### Correction: the compass reads the ledger
+
+Wiring `appendDecision` to `mutateStateWithAudit` made the four suites pass, but
+`tests/lib/host/host-typed-tools.spec.ts` then failed on the `structure` gate. The
+reason is the one from round 37, now precise: **`deriveCompass` reads the decision
+ledger** (`readCompassFacts` → `review_route`), and it runs *inside* the transaction,
+before anything is on disk. Putting the row in the same transaction therefore
+derives a compass that cannot see the row it is about to commit.
+
+So 768 needs one more thing before the helper can carry it: the compass must be
+derived over a view that already includes the pending append. Two shapes are open —
+(a) let `mutateStateWithAudit` accept an override for the files the derivation
+reads (append first into an in-memory case view), or (b) derive the compass in
+`appendDecision` **after** a dry-run that includes the row, then pass the text in.
+
+Either way, the ordering constraint is: `row computed → validations → compass sees
+row → one transaction`. Not "append inside the transaction", which is where this
+round stopped.

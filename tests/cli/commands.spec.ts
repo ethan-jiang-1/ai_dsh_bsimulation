@@ -780,3 +780,19 @@ test('a transition and its audit row are one commit', () => {
   assert.equal(readState(runDir).phase, 'framed')
   assert.match(fs.readFileSync(log, 'utf8'), /advance:framed \| PASS/)
 })
+
+// BUG-768 regression (second mechanism: an unwritable CURRENT.md)
+test('a decide whose state write is refused leaves no decision row', () => {
+  // The card's second repro: `CURRENT.md` replaced by a directory. The row used to
+  // survive the failed commit and the next advance honored it (BUG-768).
+  const runDir = freshRun({ type: 'decision_review' })
+  confirmFrame(runDir)
+  const current = path.join(runDir, 'CURRENT.md')
+  fs.rmSync(current, { force: true })
+  fs.mkdirSync(current)
+  const rows = path.join(runDir, 'decisions/DECISIONS.md')
+  const before = fs.readFileSync(rows, 'utf8')
+
+  assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'frame_run', option: 'confirm' } }))
+  assert.equal(fs.readFileSync(rows, 'utf8'), before, 'no decision row survives a refused commit')
+})
