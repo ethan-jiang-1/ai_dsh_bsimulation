@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runAllGates, runAllGatesConcurrently, repoRoot, type RunAllGatesResult } from '../gates/index.ts'
-import { pruneReports } from '../gates/lib.ts'
+import { git, pruneReports } from '../gates/lib.ts'
 import { activeMutantRun, mutantLockMessage } from '../mutants/lock.ts'
 import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
@@ -175,10 +175,20 @@ function main(): void {
     // keeps the same stamp shape, but `startedAt` is now when the run began.
     const finishedAt = new Date()
     const gatesMs = result.results.reduce((sum, gate) => sum + gate.durationMs, 0)
+    let commit: string | null = null
+    let dirty: boolean | null = null
+    try {
+      commit = git(root, ['rev-parse', 'HEAD'])
+      dirty = git(root, ['status', '--porcelain', '--', 'packages/bizsim-pack']).length > 0
+    } catch {
+      // A source copy outside git still gets a report; it simply cannot name a commit.
+    }
     const report = {
       ok: outcome.ok,
       command: 'pnpm verify',
       argv,
+      commit,
+      dirty,
       strictWarnings: outcome.strictWarnings,
       warningFailure: outcome.warningFailure,
       startedAt: startedAt.toISOString(),

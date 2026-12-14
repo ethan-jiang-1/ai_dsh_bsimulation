@@ -9,6 +9,7 @@ import { pageEvidenceProblems, PAGE_EVIDENCE_VERSION } from '../../../checks/rel
 
 const NOW = Date.parse('2026-12-12T12:00:00.000Z')
 const BASELINE = 'dsh-v0.2.2-rc.5'
+const COMMIT = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim()
 
 const record = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   version: PAGE_EVIDENCE_VERSION,
@@ -19,14 +20,15 @@ const record = (overrides: Record<string, unknown> = {}): Record<string, unknown
   checks: { exit: true, report: true, surface: true, start: true, screenshot: true },
   screenshot: 'runtime/e2e/dsh-page/replay.png',
   host: { baseline: BASELINE, version: '0.2.2-rc.5', dsh: 'dsh' },
+  source: { commit: COMMIT, packDirty: false },
   ...overrides,
 })
 
-const problems = (value: unknown, options: { baseline?: string | null } = {}): string =>
+const problems = (value: unknown, options: { baseline?: string | null; commit?: string | null } = {}): string =>
   pageEvidenceProblems(value, { baseline: BASELINE, now: NOW, ...options }).join('\n')
 
 test('a fresh, passing evidence record with the pinned baseline has no problems', () => {
-  assert.deepEqual(pageEvidenceProblems(record(), { baseline: BASELINE, now: NOW }), [])
+  assert.deepEqual(pageEvidenceProblems(record(), { baseline: BASELINE, now: NOW, commit: COMMIT }), [])
 })
 
 test('missing evidence names the command that collects it', () => {
@@ -34,7 +36,21 @@ test('missing evidence names the command that collects it', () => {
 })
 
 test('a foreign schema version is refused instead of half-read', () => {
-  assert.match(problems(record({ version: 2 })), /version/)
+  assert.match(problems(record({ version: PAGE_EVIDENCE_VERSION + 1 })), /version/)
+})
+
+test('evidence without a source commit is refused', () => {
+  assert.match(problems(record({ source: undefined })), /no source commit/)
+})
+
+test('evidence from another source commit is refused', () => {
+  const text = problems(record(), { commit: 'f'.repeat(40) })
+  assert.match(text, /collected at commit/)
+  assert.match(text, /HEAD is f{40}/)
+})
+
+test('evidence collected with a dirty pack tree is refused', () => {
+  assert.match(problems(record({ source: { commit: COMMIT, packDirty: true } })), /uncommitted packages\/bizsim-pack changes/)
 })
 
 test('a failed run is refused even when every other field is well formed', () => {

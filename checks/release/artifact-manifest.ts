@@ -140,7 +140,8 @@ export function artifactSourceLagProblems({
   if (!packSourceChanged) return []
   return [
     `artifact record was cut at ${artifactCommit} but packages/bizsim-pack source changed since; `
-    + 'the tracked SHA-256 no longer describes this tree — run pnpm export-dist',
+    + 'the tracked SHA-256 no longer describes this tree — bump both package.json versions and re-cut with '
+    + 'pnpm export-dist, or check out the cut commit for this handoff',
   ]
 }
 

@@ -14,7 +14,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { errorCode, errorMessage } from '../../checks/gates/lib.ts'
+import { errorCode, errorMessage, git } from '../../checks/gates/lib.ts'
 import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../../tests/helpers/run.ts'
 import { readSessionText } from '../../packages/bizsim-pack/src/lib/session-log.ts'
 import { resolveInstalledDshBin } from '../../checks/release/smoke-run.ts'
@@ -112,6 +112,18 @@ function dshVersionOf(bin: string): string | null {
   return result.status === 0 && typeof result.stdout === 'string' ? result.stdout.trim() : null
 }
 
+/** The source state a release observation must bind to. */
+function sourceState(): { commit: string | null; packDirty: boolean } {
+  try {
+    return {
+      commit: git(ROOT, ['rev-parse', 'HEAD']),
+      packDirty: git(ROOT, ['status', '--porcelain', '--', 'packages/bizsim-pack']).length > 0,
+    }
+  } catch {
+    return { commit: null, packDirty: true }
+  }
+}
+
 function dshProjectKey(cwd: string): string {
   let readable = ''
   let separatorRun = false
@@ -184,6 +196,7 @@ function writeSession(home: string, project: string, caseDir: string): void {
 }
 
 function main(): void {
+  const source = sourceState()
   // A crashed run must not leave the previous passing record behind. Discard it
   // only after the argument checks above have passed: a bad invocation should
   // explain itself before it touches the last valid evidence.
@@ -282,6 +295,7 @@ function main(): void {
       version: dshVersionOf(dshBin),
       dsh: dshBin,
     },
+    source,
     evidence: path.relative(ROOT, evidenceFile),
     startedAt: new Date(startedAt).toISOString(),
     finishedAt: new Date().toISOString(),

@@ -56,12 +56,21 @@ const pageEvidence = readPageEvidence(evidenceFile)
 const hasGit = fs.existsSync(path.join(root, '.git'))
 let head: string | null = null
 let dirty = false
+let versionTagged = false
 let drift: string[] = []
 if (hasGit) {
   try {
     head = git(['rev-parse', 'HEAD'])
     dirty = git(['-c', 'core.quotePath=false', 'status', '--porcelain', '--', 'packages/bizsim-pack']).length > 0
     if (artifact?.commit) drift = packDriftedPastCommit(root, artifact.commit)
+    if (packManifest?.version) {
+      try {
+        git(['rev-parse', '--verify', `${packManifest.version}^{commit}`])
+        versionTagged = true
+      } catch {
+        versionTagged = false
+      }
+    }
   } catch (error) {
     console.error(`handoff: cannot read git state: ${errorMessageOf(error).trim()}`)
     process.exit(2)
@@ -95,6 +104,7 @@ const handoffInput: HandoffReportInput = {
   now: Date.now(),
   git: hasGit,
   dirty,
+  versionTagged,
   extraTarballs,
 }
 const report = handoffReport(handoffInput)
@@ -114,7 +124,7 @@ process.stdout.write(
   + `${tarball ? '' : '  [absent]'}\n`,
 )
 process.stdout.write(`  host     engines.dsh ${facts.enginesDsh ?? '(none)'}  pinned ${facts.baseline ?? '(none)'} @ ${(facts.vendorCommit ?? '').slice(0, 12)}\n`)
-process.stdout.write(`  evidence ${facts.evidence ? `${facts.evidence.collectedAt} @ ${facts.evidence.baseline ?? '(none)'}` : '(none)'}\n`)
+process.stdout.write(`  evidence ${facts.evidence ? `${facts.evidence.collectedAt} @ ${facts.evidence.baseline ?? '(none)'} @ ${facts.evidence.commit?.slice(0, 12) ?? '(no commit)'}` : '(none)'}\n`)
 process.stdout.write('  install  dsh --profile bizsim --from-default-profile web --dump-config\n')
 process.stdout.write(`           dsh plugin --profile bizsim add /path/to/${facts.tarball}\n`)
 for (const warning of report.warnings) process.stdout.write(`  ! ${warning}\n`)

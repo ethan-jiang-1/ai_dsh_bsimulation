@@ -370,6 +370,31 @@ test('the root version mirrors the pack version', () => {
   assert.equal(rootPkg.version, packPkg.version)
 })
 
+test('the pack README and authoring guide state the real host Config and client inject contracts', () => {
+  const packReadme = read('packages/bizsim-pack/README.md')
+  assert.doesNotMatch(
+    packReadme,
+    /no row `Config` schema/,
+    'the shipped README must not claim the host row has no Config schema',
+  )
+  for (const field of ['hostLog', 'credentials', 'defaultWorkspace']) {
+    assert.ok(packReadme.includes(`\`${field}\``), `the shipped README lost the ${field} Config block`)
+  }
+  assert.match(
+    packReadme,
+    /Unknown keys and wrong leaf types fail the row at load and name\s+the key/,
+    'the shipped README must state that Config rejects unknown keys and names them',
+  )
+  const authoring = read('docs/engineering/plugin-authoring.md')
+  assert.doesNotMatch(
+    authoring,
+    /`dsh\.client\.inject` is informational/,
+    'the authoring guide must not describe client composition edges as informational',
+  )
+  assert.match(authoring, /client composition edge/, 'the authoring guide must name the client composition edge')
+  assert.match(authoring, /factories must arrive before this row materializes/, 'the guide must state factory arrival')
+})
+
 test('retired docs decision ledgers do not exist on disk', () => {
   for (const rel of ['docs/reference/decisions.md', 'docs/reference/decision-homes.md']) {
     assert.equal(fs.existsSync(path.join(root, rel)), false, `${rel} is retired and must not reappear`)

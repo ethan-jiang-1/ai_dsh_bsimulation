@@ -1,7 +1,9 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { handoffReport } from '../../../checks/release/handoff.ts'
+import { PAGE_EVIDENCE_VERSION } from '../../../checks/release/page-evidence.ts'
 
+const HEAD = '7e127cdd4ed0aa1cb5ef4436f3f4f0e68c414ba7'
 const SHA = 'eb1989a719f0028e412457888f8155099b80d5fc63eec82f5822286f6a66186e'
 const manifest = { name: 'dsh-bizsim-pack', version: '0.5.6', engines: { dsh: '>=0.2.1-rc.5 <0.3.0' } }
 const artifact = {
@@ -26,7 +28,7 @@ const manualText = [
 const tarball = { name: 'dsh-bizsim-pack-0.5.6.tgz', bytes: 260682, sha256: SHA }
 const NOW = Date.parse('2026-12-11T12:00:00.000Z')
 const evidence = {
-  version: 1,
+  version: PAGE_EVIDENCE_VERSION,
   mode: 'dsh-page',
   ok: true,
   startedAt: '2026-12-11T11:58:00.000Z',
@@ -34,6 +36,7 @@ const evidence = {
   checks: { exit: true, report: true, surface: true, start: true, screenshot: true },
   screenshot: 'runtime/e2e/dsh-page/replay.png',
   host: { baseline: 'dsh-v0.2.1-rc.5', version: '0.2.1-rc.5', dsh: 'dsh' },
+  source: { commit: HEAD, packDirty: false },
 }
 const EVIDENCE_PATH = 'runtime/reports/e2e/page-evidence.json'
 
@@ -45,7 +48,7 @@ const base = {
   drift: [],
   vendorTag: 'dsh-v0.2.1-rc.5',
   vendorCommit: 'b830ec950faba0a46dda564be3e2d854afed94f1',
-  head: '7e127cdd4ed0aa1cb5ef4436f3f4f0e68c414ba7',
+  head: HEAD,
   pageEvidence: evidence,
   pageEvidencePath: EVIDENCE_PATH,
   now: NOW,
@@ -65,7 +68,7 @@ test('an aligned tree is READY and prints the four-tuple', () => {
     baseline: 'dsh-v0.2.1-rc.5',
     vendorCommit: 'b830ec950faba0a46dda564be3e2d854afed94f1',
     host: 'dsh-v0.2.1-rc.5',
-    evidence: { collectedAt: '2026-12-11T11:59:00.000Z', baseline: 'dsh-v0.2.1-rc.5' },
+    evidence: { collectedAt: '2026-12-11T11:59:00.000Z', baseline: 'dsh-v0.2.1-rc.5', commit: HEAD },
   })
 })
 
@@ -73,6 +76,28 @@ test('a pack that moved past the cut is blocked with the fix in the message', ()
   const report = handoffReport({ ...base, drift: ['committed pack source changed since the cut'] })
   assert.equal(report.ok, false)
   assert.match(report.errors.join('\n'), /run pnpm export-dist/)
+})
+
+test('a version that is already tagged names the bump instead of an impossible re-cut', () => {
+  const report = handoffReport({
+    ...base,
+    versionTagged: true,
+    drift: ['committed pack source changed since the cut'],
+  })
+  assert.equal(report.ok, false)
+  const errors = report.errors.join('\n')
+  assert.match(errors, /tag 0\.5\.6 already names this version/)
+  assert.match(errors, /bump both package\.json versions/)
+  assert.doesNotMatch(errors, /run pnpm export-dist/)
+})
+
+test('page evidence from another source commit is refused', () => {
+  const report = handoffReport({
+    ...base,
+    pageEvidence: { ...evidence, source: { ...evidence.source, commit: 'b'.repeat(40) } },
+  })
+  assert.equal(report.ok, false)
+  assert.match(report.errors.join('\n'), /collected at commit b{40} but HEAD is/)
 })
 
 test('a tarball whose bytes differ from the manifest is blocked', () => {

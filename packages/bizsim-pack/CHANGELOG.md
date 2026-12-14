@@ -6,6 +6,28 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.6.5 — 2026-12-15
+
+- **Host role containment is monotonic.** All five roles now guard their tool
+  surface through `ctx.tools.guard()` instead of a reorderable
+  `tools/pre-execute` hook; the guard closes the `{ prepend: true }` bypass and
+  the Bash ParseGap paths, while keeping the typed Lead tools and their
+  `when`/`guard` boundaries. The Lead's case compass is re-anchored through
+  `ctx.systemPrompt.context()`, retried tool failures trip a non-mutating
+  circuit breaker, and the Cockpit uses the host's live session query.
+- **Agent evaluation follows the real Web composition.** The eval oracle derives
+  ECG claims from the shared formula registry, ignores failed calls, and runs
+  against the DSH Web host composition (`agentPreset` plus workspace/session
+  binding) instead of a presetless SDK harness. The Lead's skills and case manual
+  point at the inner-loop `bizsim_state`/`bizsim_calc`/`bizsim_check` tools.
+- **Release evidence names its source.** The real-page evidence records the
+  source commit and whether the pack tree was clean, and handoff refuses a
+  record from another commit or dirty source. Handoff's post-tag drift message
+  now tells the operator to bump the version instead of proposing a same-version
+  re-cut that `export-dist` refuses. The shipped README states the validated host
+  `Config` blocks and the authoring guide describes `dsh.client.inject` as the
+  client composition edge it is.
+
 ## 0.6.4 — 2026-12-14
 
 - **Twelve write paths commit once.** `publish`, `rerun`, `decide --type

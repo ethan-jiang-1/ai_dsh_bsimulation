@@ -224,7 +224,8 @@ pnpm test:page:dsh
 It needs the npm `dsh` executable and Chrome. The probe writes
 `runtime/e2e/dsh-page/report.json`, `dsh-page-report.json`,
 `runtime/reports/e2e/page-evidence.json` (the release-act record: schema
-version, observed host version, pinned baseline, per-check booleans) and a
+version, observed host version, pinned baseline, source commit and clean
+pack-tree state, per-check booleans) and a
 full-page `replay.png`; `--keep` retains the temp home/case. A run leaves exactly one
 screenshot beside `out`: `replay.png` on success or `replay.failed.png` on
 failure, never both, so a stale failure picture cannot sit next to a green run.

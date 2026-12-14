@@ -32,8 +32,11 @@ and `subagent(agent_preset=…)` mount a different preset.
 - `- id:` replaces an existing row wholesale; restate the config.
 - New rows require `- insert:`.
 - Do not edit `vendor/dsh`; use a public row or a new package.
-- `dsh.client.inject` is informational; the client bundle still needs the right
-  exports and loader wrapper.
+- `dsh.client.inject` is the client composition edge: name the package rows whose
+  factories must arrive before this row materializes; Cordis uses the same edges
+  to compose entries. React and other baseline modules come from the module table;
+  declare only non-baseline runtime imports in `dsh.client.external`. Keep
+  `exports["./client"]` and the loader wrapper correct.
 
 ## Install shapes
 

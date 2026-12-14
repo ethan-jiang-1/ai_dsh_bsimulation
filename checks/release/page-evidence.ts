@@ -12,11 +12,13 @@
  */
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { repoRoot } from '../gates/lib.ts'
+import { git, repoRoot } from '../gates/lib.ts'
 import { readJsonOrNull } from '../../tools/lib/json.ts'
 
 /** The only evidence schema this module reads. */
-export const PAGE_EVIDENCE_VERSION = 1
+export const PAGE_EVIDENCE_VERSION = 2
+/** A real commit id; the record binds a page observation to the source it ran. */
+const COMMIT = /^[0-9a-f]{40}$/
 /** Repository-relative location the probe writes and the release act reads. */
 export const PAGE_EVIDENCE_PATH = 'runtime/reports/e2e/page-evidence.json'
 /** A page observation older than this is not evidence for today's UI. */
@@ -28,6 +30,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export interface PageEvidenceOptions {
   /** Pinned host tag (`vendor/MANIFEST.json`); when set, the record must match it. */
   readonly baseline?: string | null | undefined
+  /** Current source commit; when set, the record must have been collected at it. */
+  readonly commit?: string | null | undefined
   /** Clock used for freshness; defaults to now. */
   readonly now?: number | undefined
   readonly maxAgeDays?: number | undefined
@@ -47,6 +51,12 @@ export function evidenceCollectedAtOf(record: unknown): string | null {
   const finishedAt = asRecord(record)?.finishedAt
   if (typeof finishedAt !== 'string' || !Number.isFinite(Date.parse(finishedAt))) return null
   return finishedAt
+}
+
+/** The source commit a record names, or null when it is missing/malformed. */
+export function evidenceCommitOf(record: unknown): string | null {
+  const commit = asRecord(asRecord(record)?.source)?.commit
+  return typeof commit === 'string' && COMMIT.test(commit) ? commit : null
 }
 
 /**
@@ -71,6 +81,27 @@ export function pageEvidenceProblems(record: unknown, options: PageEvidenceOptio
   problems.push(...checkProblems(parsed.checks))
   problems.push(...freshnessProblems(parsed.finishedAt, options))
   problems.push(...baselineProblems(parsed.host, options.baseline))
+  problems.push(...sourceProblems(parsed, options))
+  return problems
+}
+
+function sourceProblems(value: unknown, options: PageEvidenceOptions): string[] {
+  const source = asRecord(asRecord(value)?.source)
+  if (!source) {
+    return ['page evidence names no source commit; regenerate it with `pnpm test:page:dsh`']
+  }
+  const problems: string[] = []
+  const commit = source.commit
+  if (typeof commit !== 'string' || !COMMIT.test(commit)) {
+    problems.push('page evidence source.commit is not a 40-character git commit; regenerate it with `pnpm test:page:dsh`')
+  } else if (options.commit && commit !== options.commit) {
+    problems.push(`page evidence was collected at commit ${commit} but HEAD is ${options.commit}; rerun \`pnpm test:page:dsh\``)
+  }
+  if (source.packDirty === true) {
+    problems.push('page evidence was collected with uncommitted packages/bizsim-pack changes; commit or stash and rerun `pnpm test:page:dsh`')
+  } else if (typeof source.packDirty !== 'boolean') {
+    problems.push('page evidence does not record whether packages/bizsim-pack was dirty; regenerate it with `pnpm test:page:dsh`')
+  }
   return problems
 }
 
@@ -159,19 +190,30 @@ function main(): void {
   const evidencePath = flag('--evidence') ?? PAGE_EVIDENCE_PATH
   const maxAge = Number(flag('--max-age-days') ?? PAGE_EVIDENCE_MAX_AGE_DAYS)
   const baseline = pinnedBaseline(root)
+  let head: string | null = null
+  try {
+    head = git(root, ['rev-parse', 'HEAD'])
+  } catch {
+    head = null
+  }
   const file = path.isAbsolute(evidencePath) ? evidencePath : path.join(root, evidencePath)
   const record = readPageEvidence(file)
-  const problems = pageEvidenceProblems(record, { baseline, maxAgeDays: Number.isFinite(maxAge) ? maxAge : PAGE_EVIDENCE_MAX_AGE_DAYS })
+  const problems = pageEvidenceProblems(record, {
+    baseline,
+    commit: head,
+    maxAgeDays: Number.isFinite(maxAge) ? maxAge : PAGE_EVIDENCE_MAX_AGE_DAYS,
+  })
   if (process.argv.includes('--json')) {
     process.stdout.write(`${JSON.stringify({
       ok: problems.length === 0,
       path: path.relative(root, file),
       collectedAt: evidenceCollectedAtOf(record),
+      sourceCommit: evidenceCommitOf(record),
       baseline,
       problems,
     }, null, 2)}\n`)
   } else if (problems.length === 0) {
-    process.stdout.write(`page-evidence: PASS (${evidenceCollectedAtOf(record)}, baseline ${baseline ?? '(none)'}, ${path.relative(root, file)})\n`)
+    process.stdout.write(`page-evidence: PASS (${evidenceCollectedAtOf(record)}, baseline ${baseline ?? '(none)'}, source ${evidenceCommitOf(record)?.slice(0, 12) ?? '(none)'}, ${path.relative(root, file)})\n`)
   } else {
     process.stdout.write(`page-evidence: FAIL (${path.relative(root, file)})\n`)
     for (const problem of problems) process.stdout.write(`  - ${problem}\n`)

@@ -38,6 +38,8 @@ test('the verify entry writes a report that names crashes and its own finish tim
   const source = fs.readFileSync(path.join(ROOT, 'checks/verify/verify.ts'), 'utf8')
   assert.match(source, /crashedGates/, 'the report names crashed gates')
   assert.match(source, /finishedAt/, 'the report stamps when it finished')
+  assert.match(source, /commit,/, 'the report names the commit it ran against')
+  assert.match(source, /dirty,/, 'the report records whether the pack tree was dirty')
   assert.match(source, /runtime\/reports\/verify/, 'the report lands in a durable local path')
   const index = fs.readFileSync(path.join(ROOT, 'checks/gates/index.ts'), 'utf8')
   assert.match(index, /gate crashed/, 'the aggregator converts a throw into a result')

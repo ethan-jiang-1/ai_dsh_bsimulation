@@ -1,6 +1,6 @@
 import { errorStderrOrMessage } from '../gates/lib.ts'
 import { artifactManifestProblems, type ArtifactManifestRecord, type PackManifestLike } from './artifact-manifest.ts'
-import { evidenceBaselineOf, evidenceCollectedAtOf, pageEvidenceProblems } from './page-evidence.ts'
+import { evidenceBaselineOf, evidenceCollectedAtOf, evidenceCommitOf, pageEvidenceProblems } from './page-evidence.ts'
 
 const SHA = /^[0-9a-f]{64}$/
 const COMMIT = /^[0-9a-f]{40}$/
@@ -28,6 +28,8 @@ export interface HandoffReportInput {
   now?: number
   git?: boolean
   dirty?: boolean
+  /** Whether the pack version already has a release tag; a same-version re-cut is then refused. */
+  versionTagged?: boolean
   extraTarballs?: string[]
 }
 
@@ -41,7 +43,7 @@ export interface HandoffFacts {
   baseline: string | null
   vendorCommit: string | null
   host: string | null
-  evidence: { collectedAt: string; baseline: string | null } | null
+  evidence: { collectedAt: string; baseline: string | null; commit: string | null } | null
 }
 
 export interface HandoffReportResult {
@@ -68,6 +70,7 @@ export function handoffReport({
   now,
   git = true,
   dirty = false,
+  versionTagged = false,
   extraTarballs = [],
 }: HandoffReportInput): HandoffReportResult {
   const errors: string[] = []
@@ -94,7 +97,10 @@ export function handoffReport({
   } else {
     if (!head || !COMMIT.test(head)) errors.push(`git HEAD is not a commit: ${head ?? '(missing)'}`)
     for (const finding of drift) {
-      errors.push(`${finding} — run pnpm export-dist, then commit the regenerated manual and artifact manifest`)
+      const taggedVersion = typeof manifest?.version === 'string' ? manifest.version : null
+      errors.push(versionTagged && taggedVersion
+        ? `${finding} — tag ${taggedVersion} already names this version; bump both package.json versions for a new cut, or hand off the tagged cut`
+        : `${finding} — run pnpm export-dist, then commit the regenerated manual and artifact manifest`)
     }
     if (dirty) warnings.push('packages/bizsim-pack is dirty: commit or stash it before you hand off, or the receiver cannot reproduce the cut')
   }
@@ -118,7 +124,11 @@ export function handoffReport({
     )
   }
 
-  const evidenceProblems = pageEvidenceProblems(pageEvidence, { baseline: vendorTag ?? null, now })
+  const evidenceProblems = pageEvidenceProblems(pageEvidence, {
+    baseline: vendorTag ?? null,
+    commit: git ? head ?? null : null,
+    now,
+  })
   const evidenceLocation = pageEvidencePath ?? 'runtime/reports/e2e/page-evidence.json'
   errors.push(...evidenceProblems.map(problem => `${evidenceLocation}: ${problem}`))
 
@@ -162,6 +172,7 @@ export function handoffReport({
         : {
           collectedAt: evidenceCollectedAtOf(pageEvidence) ?? '',
           baseline: evidenceBaselineOf(pageEvidence),
+          commit: evidenceCommitOf(pageEvidence),
         },
     },
   }

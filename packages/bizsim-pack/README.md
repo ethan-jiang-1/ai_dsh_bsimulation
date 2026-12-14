@@ -327,10 +327,14 @@ inventory is `bsim doctor --data [--json]`.
   switches inheritance off, and `bsim clean`/`uninstall` never delete credentials. Web
   fetches are denied by the host half when a run has a `restricted` or `secret`
   source.
-- **Configuration**: no row `Config` schema; the rows are static and constants
-  (for example the receipt walk-up depth of 8) live in code. The host row reads
-  one optional block from the profile patch — `credentials: { inherit, home,
-  sourceHome }` — and no other value is user-tunable there.
+- **Configuration**: the `bizsim-hitl-answerer` host row declares a
+  standard-schema `Config` and validates three optional blocks: `hostLog`
+  (`logDir`, `home`, `enabled`, `maxBytes`), `credentials` (`enabled`, `inherit`,
+  `home`, `sourceHome`), and `defaultWorkspace` (`enabled`, `home`, `env`,
+  `documentsDir`, `directoryName`). Set them under the row's `config` in a
+  profile patch. Unknown keys and wrong leaf types fail the row at load and name
+  the key; every other row value is static, and behavior constants (for example
+  the receipt walk-up depth of 8) live in code.
 
 Upgrade/uninstall replaces the installed pack but leaves the case, its agent
 identity, and its artifacts. A case without `agent_pack` is reported as
@@ -350,8 +354,10 @@ record; `bsim clean` removes the record and nothing else.
   dependency. The official Agent Teams profile is still refused because it
   disables `tool-subagent*` (see [pack-conformance §4](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/distribution/pack-conformance.md));
   `bsim doctor --profile <p>` names the conflict.
-- **Dependencies**: shared DSH packages are peer dependencies; the pack imports
-  no DSH package at runtime.
+- **Dependencies**: the DSH packages the pack mounts or consumes are declared as
+  peers. The host and data CLI bundles import only Node built-ins; the Web client
+  uses DSH's module table, with its composition edges declared in
+  `dsh.client.inject`.
 
 ## Feedback and trace
 

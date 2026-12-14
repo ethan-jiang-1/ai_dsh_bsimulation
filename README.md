@@ -31,11 +31,11 @@ Create the dedicated DSH profile once; if `bizsim` exists, skip step 1:
 
 ```sh
 dsh --profile bizsim --from-default-profile web --dump-config   # 1) once; skip if it exists; rebuilds the patch
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.6.4.tgz   # 2) local tarball
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.6.5.tgz   # 2) local tarball
 dsh --profile bizsim --port 3132   # 3) start; keep the explicit --port (dsh default: 3080)
 ```
 
-The tarball is the file you received, or `_dist/` after `pnpm export-dist` from the handoff commit (gitignored). A re-cut of a tagged version is refused and preserves the existing tarball; `0.6.4` is the tagged release for DSH `0.2.2-rc.5`; `0.6.3` was the previous release; a later re-cut needs a new version.
+The tarball is the file you received, or `_dist/` after `pnpm export-dist` from the handoff commit (gitignored). A re-cut of a tagged version is refused and preserves the existing tarball; `0.6.5` is the tagged release for DSH `0.2.2-rc.5`; `0.6.4` was the previous release; a later re-cut needs a new version.
 The manual pins its name and SHA-256; the **Plugins** page (before BizSim hides it on restart) takes the same path.
 In a source checkout, `pnpm handoff` prints the four values a receiver must match
 (commit, tarball, SHA-256, host range) and fails when the pack moved past the cut.
@@ -118,11 +118,11 @@ rules and commands are in those three, not here. On a fresh clone, `pnpm bootstr
 ## Status
 
 <!-- release-status:start -->
-`0.6.4` is the tagged release; `0.6.3` was the previous release.
+`0.6.5` is the tagged release; `0.6.4` was the previous release.
 <!-- release-status:end -->
 
 The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`; `pnpm export-dist -- --check` reproduces the bytes in a temp directory and compares them with the tag record without writing `_dist/`. `pnpm handoff` prints the four-tuple plus the page-evidence record it requires. The surface is Web-only.
-The real page probe writes `runtime/reports/e2e/page-evidence.json` (schema version, pinned host baseline, the observed host version, per-check booleans); `pnpm release:page-evidence` validates it and `pnpm handoff` refuses a missing or stale record. The 2026-12-12 evidence also records the keyless gates, the client-half boot assertion, and the installed-profile `/bizsim/workspace` route probe; the live model turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/engineering/evaluation.md), [release](docs/distribution/release.md). This section is the only current-status copy; evaluation owns the evidence classes and `release.md` owns the release mechanics. The artifact describes its cut commit, not the release tag; a later re-cut needs a new version.
+The real page probe writes `runtime/reports/e2e/page-evidence.json` (schema version, pinned host baseline, the observed host version, the source commit and clean pack-tree state, per-check booleans); `pnpm release:page-evidence` validates it and `pnpm handoff` refuses a missing, stale, wrong-commit, or dirty-source record. The 2026-12-15 evidence also records the keyless gates, the client-half boot assertion, and the installed-profile `/bizsim/workspace` route probe; the live model turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/engineering/evaluation.md), [release](docs/distribution/release.md). This section is the only current-status copy; evaluation owns the evidence classes and `release.md` owns the release mechanics. The artifact describes its cut commit, not the release tag; a later re-cut needs a new version.
 
 ## Non-goals
 

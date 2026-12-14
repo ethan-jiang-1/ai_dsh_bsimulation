@@ -31,11 +31,11 @@ pnpm handoff --json   # the same verdict as data
 It checks the artifact record, the manual rows, the cut-commit lag, the tarball
 hash when the file is present, `engines.dsh`, and the page evidence. The evidence
 lives at `runtime/reports/e2e/page-evidence.json` (gitignored, written by
-`pnpm test:page:dsh`): schema version, pinned host baseline, the observed `dsh --version`, every probe
-check, and timestamps. `pnpm release:page-evidence` validates it standalone; a missing,
-failed, stale (older than 14 days), wrong-baseline, or wrong-observed-version
-record blocks the handoff
-and names the collecting command. The tarball is gitignored, so
+`pnpm test:page:dsh`): schema version, pinned host baseline, the observed `dsh --version`,
+the source commit and clean pack-tree state, every probe check, and timestamps.
+`pnpm release:page-evidence` validates it standalone; a missing, failed, stale
+(older than 14 days), wrong-baseline, wrong-observed-version, wrong-source-commit,
+or dirty-pack record blocks the handoff and names the collecting command. The tarball is gitignored, so
 its absence is a warning, not a failure; a stale record is an error, because
 that is the handoff a receiver cannot reproduce. The `release` gate keeps the
 tarball half of this verdict on every `pnpm verify`; page evidence is a
@@ -57,7 +57,7 @@ Current install and lifecycle facts are owned by
   later re-cut needs a new version.
 
 <!-- release-status:start -->
-`0.6.4` is the tagged release; `0.6.3` was the previous release.
+`0.6.5` is the tagged release; `0.6.4` was the previous release.
 <!-- release-status:end --> `pnpm release:tag-manifest <ver> --at-head`
   enforces that a release tag sits at HEAD at cut time (without `--at-head`, an
   ancestor tag passes after release).
