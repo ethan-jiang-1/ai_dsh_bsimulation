@@ -30,3 +30,13 @@
 ## Deviation Register
 
 - none
+
+## Round 66: the `- Gate:` hypothesis is wrong; the gate's own message is needed
+
+Read `gates/structure.ts` before touching anything: `expectedGateLine(state)` derives from the **phase alone** (no facts) and returns `null` for `reviewed`, so the Gate line is not compared at all at that phase. The round-62 explanation ("the Gate line disagrees") is therefore **incorrect** and must not guide the fix.
+
+Then implemented the `pending` shape again (`deriveCompass(runDir, state, pending)`, `mutateStateWithAudit({ pending })`, `appendDecision` passes the route/disposition it is committing). Result, measured again: the four CLI suites pass, `host-typed-tools` fails its `structure` assertion — and the assertion is `parts.some(p => p.name === 'structure' && p.ok)`, which **hides the gate's errors**.
+
+Reverted to keep the tree green. The blocking unknown is now narrow and specific: *what does `structure` report on the `makeWhatIfRun` fixture after a decide with pending facts?* The next attempt must print `parts` (or call `runGate(runDir, 'structure')` on that fixture) **before** changing anything else — the last three rounds were spent guessing at that message.
+
+This change stays open with no code landed.
