@@ -40,3 +40,17 @@ Then implemented the `pending` shape again (`deriveCompass(runDir, state, pendin
 Reverted to keep the tree green. The blocking unknown is now narrow and specific: *what does `structure` report on the `makeWhatIfRun` fixture after a decide with pending facts?* The next attempt must print `parts` (or call `runGate(runDir, 'structure')` on that fixture) **before** changing anything else — the last three rounds were spent guessing at that message.
 
 This change stays open with no code landed.
+
+## Round 67: the hidden error, printed
+
+Instrumented the assertion (temporary `console.error('PARTS:…)`, reverted) and applied the `pending` shape. `structure` reports exactly one error:
+
+```
+CURRENT.md Question is not derived from the case (Question mismatch)
+```
+
+Not the Gate line, not active_decision — **the Question section**. `structure` compares the `## Question` body in `CURRENT.md` against `readQuestionSafe(runDir)`, and the compass renders that body from `RUN.md`. So rendering the compass inside the transaction means it is derived at a moment when the run's question source has not been finalised — the same class of ordering bug as before, but on a different field, and one the previous three rounds never looked at because the assertion hid the message.
+
+**Next attempt (narrow):** find what the H0 decide path writes to `RUN.md`/`run-question` and in which order relative to `appendDecision`; the compass must be derived after that source is stable, or `readQuestionSafe` must be given the value the commit will produce. Everything else about the transaction is already known-good (four suites + the ledger race).
+
+Reverted; the tree is green and no code landed.
