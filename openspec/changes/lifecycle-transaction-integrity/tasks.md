@@ -93,3 +93,16 @@ Tried to graduate the terminal/blocked predicate into one owner (`terminalRunPro
 **Wiring `appendDecision` to the same helper reproduces the four-suite collision.** Reverted, and the shape of the failure is now concrete rather than mysterious: those four tests (`advance --to validated … leaves state at candidates`, `rerun preserves H0`, `decide adopt fails closed on missing DECISION.json`, `brief --write preflight … atomically`) all exercise a command that writes after a refusal, and the ledger-as-append changes what exists when the refusal happens.
 
 Next attempt on 768 must read those four and answer: when the state commit is refused (unwritable `CURRENT.md`, missing `DECISION.json`, directory-swapped `FINAL.md`), may the ledger row exist? The card says no. If a suite asserts yes, one of the two is wrong and it is not the card.
+
+## Round 61: shape (a) attempted — structure's cross-check still fails
+
+Implemented the `pendingFacts` shape: `deriveCompass(runDir, state, pendingFacts)` lets the compass render over the post-commit world, `mutateStateWithAudit` accepts `options.pendingFacts`, and `appendDecision` passes the `review_route` / `candidate_disposition` option it is about to commit. The four colliding suites went green, `tests/cli/commands.spec.ts` 30/30 — but `tests/lib/host/host-typed-tools.spec.ts :: host plugin mounts bizsim_calc, bizsim_state, bizsim_check …` still fails its `structure` assertion.
+
+Reverted. **Pattern worth naming:** every attempt on BUG-768 fixes the ledger/state race and then breaks `structure`'s cross-check between `CURRENT.md`, the state, and the ledger. That gate reads the *committed* files, so any compass that was rendered from an in-memory view of a not-yet-committed row disagrees with what `structure` re-derives afterwards.
+
+That suggests 768's real fix is not an ordering trick but one of:
+
+- (a) let `bsim` re-derive `CURRENT.md` **after** the commit inside the same lock (two-phase: commit state+row, then rewrite the compass in the same transaction's second entry), so the compass always matches the committed ledger; or
+- (b) make `structure` the consumer of one derivation function that both writers and the gate call, with the ledger read once.
+
+Until one of those is chosen, **768 stays open**; C4 blocks on it. Four attempts have now each produced a correct partial (the four suites) and one regression at `structure`, which is the signal that the design, not the wiring, is wrong.
