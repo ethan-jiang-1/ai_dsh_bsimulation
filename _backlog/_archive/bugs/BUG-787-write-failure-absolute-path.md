@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-14
 severity: P2
 fix: write-failure-identity
 family: diagnostic-identity
+review: agent
+reviewed: 2026-12-14
+reviewer: subagent:reviewer-787
+review_note: backlog:prove-red BUG-787-write-failure-absolute-path RED then GREEN; independent review APPROVE (subagent:reviewer-787)
 ---
 
 # BUG-787: A failed audit or atomic write leaks the host absolute path and raw errno
