@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 type: Task
+review: agent
+reviewed: 2026-12-15
+reviewer: subagent:p4-rev
+review_note: PASS (subagent:p4-rev). AC1: checks/mutants/run.ts M63..M80, --files/--changed-since, tests/lib/run/failure-rerun.e2e.ts M23 fix, checks/mutants/baseline.json 80/80 killed; AC2: checks/quality/baseline-guard.ts & tests/checks/gates/baseline-guard.test.ts lint-ruleset/retired guard, tests/checks/verify/local-gates.test.ts GATE_LIST<=32; AC3: checks/quality/coverage-baseline.json 806->769 with host<=8, docs/engineering/testing.md updated, pnpm verify/test:coverage/test:checks/spec/e2e/evidence/client:whole/probe:eval/surface-audit PASS; zero src/ or vendor/dsh/ edits.
 ---
 
 # Issue: Close high-risk 0-mutant blindspots, harden baseline-guard, cap GATE_LIST<=32, and ratchet coverage hotspots
 
-> 来源研究：[single-agent-harness-borrowing](../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
+> 来源研究：[single-agent-harness-borrowing](../../research/2026-12-14-single-agent-harness-borrowing/README.md)（实证矩阵：[empirical-experiments-and-action-matrix.md](../../research/2026-12-14-single-agent-harness-borrowing/empirical-experiments-and-action-matrix.md)）
 
 ## 问题与期望结果
 
@@ -61,4 +65,4 @@ type: Task
 
 ## 落地关联
 
-- change: `mutant-blindspots-baseline-guard-and-gate-cap` (proposed)
+- change: `mutant-blindspots-baseline-guard-and-gate-cap` (archived 2026-12-15)

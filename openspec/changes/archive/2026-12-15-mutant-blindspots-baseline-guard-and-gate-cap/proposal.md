@@ -3,7 +3,7 @@
 ## Why
 
 1. `checks/mutants/run.ts` currently tracks 62 curated mutants skewed heavily toward document parsers (`M1..M47`), with only 1 mutant in `egress.ts` and 0 mutants across high-risk runtime modules (`role-guard.ts`, `typed-tools.ts`, `retry-breaker.ts`, `state.ts`, `ledger.ts`), and lacks opt-in `--files` / `--changed-since` selection flags for targeted local verification.
-2. `checks/quality/baseline-guard.ts` verifies `coverage-baseline.json`, `mutants/baseline.json`, and `complexity-budget.json` against the git base, but does not enforce monotonic anti-downgrade comparison on `checks/quality/lint-ruleset.baseline.json` nor assert statically that retired `checks/quality/no-unknown-casts.baseline.json` cannot be resurrected; meanwhile `GATE_LIST` stands at 32 gates without an explicit cap guard.
+2. `checks/quality/baseline-guard.ts` verifies `coverage-baseline.json`, `mutants/baseline.json`, and `complexity-budget.json` against the git base, but does not enforce monotonic anti-downgrade comparison on `checks/quality/lint-ruleset.baseline.json` nor assert statically that the retired `no-unknown-casts.baseline.json` baseline under `checks/quality/` cannot be resurrected; meanwhile `GATE_LIST` stands at 32 gates without an explicit cap guard.
 3. Uncovered hotspot debt remains elevated in `ledger.ts`, `state.ts`, and `case-ops.ts`, and the newly landed Phase 1/3 host files (`role-guard.ts`, `case-anchor.ts`, `retry-breaker.ts`) should be registered under the `<= 8` uncovered ceiling while tightening total `maxUncovered` and recording the `makePluginCtx` fake-stub freeze in `docs/engineering/testing.md`.
 
 ## 可观察断言
@@ -15,7 +15,7 @@
 ## What Changes
 
 - Expand `checks/mutants/run.ts` with 18 curated public-seam mutants (`M63..M80`, total `80 >= 78`) and opt-in `--files <csv|path>` / `--changed-since <ref>` filters (disallowed with `--record-baseline`) backed by unit tests in `tests/checks/quality/mutants.test.ts` (leaving `tools/dev/pre-push.ts` untouched).
-- Add monotonic git-base comparison for `checks/quality/lint-ruleset.baseline.json` and non-waivable static rejection of retired `checks/quality/no-unknown-casts.baseline.json` in `checks/quality/baseline-guard.ts`, with red-first unit proofs in `tests/checks/gates/baseline-guard.test.ts`.
+- Add monotonic git-base comparison for `checks/quality/lint-ruleset.baseline.json` and non-waivable static rejection of the retired `no-unknown-casts.baseline.json` baseline in `checks/quality/baseline-guard.ts`, with red-first unit proofs in `tests/checks/gates/baseline-guard.test.ts`.
 - Add a `GATE_LIST.length <= 32` freeze assertion and explicit retention check for `node-next-types` and `export-jsdoc` in `tests/checks/verify/local-gates.test.ts`.
 - Add boundary/error-path tests for `ledger.ts`, `state.ts`, `case-ops.ts`, `role-guard.ts`, `case-anchor.ts`, and `retry-breaker.ts` across `tests/`, tighten `checks/quality/coverage-baseline.json` (registering Phase 1/3 host files at `<= 8` and strictly decreasing net `maxUncovered`), record the expanded `checks/mutants/baseline.json`, and document the new rules plus the `makePluginCtx` freeze rule in `docs/engineering/testing.md`.
 - 明确不做：不修改 `packages/bizsim-pack/src/`、不修改 `scripts/`/`presets/`/`scaffold/`、不修改 `vendor/dsh/`、不更改 `tools/dev/pre-push.ts`（`R-053`）、不移除 `node-next-types` 或 `export-jsdoc`。

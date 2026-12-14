@@ -11,7 +11,7 @@ review_note: 2026-12-14 二轮对抗源码复审定稿，收敛为 4 张待落�
 
 > 问题：围绕 `ai_dsh_bsimulation` 的「生产态研发 Harness」与「运行态 BizSim 插件 Harness」两套系统，如何以 `vendor/dsh` 原生能力为第一优先（先挖满原生，实在不够再补），结合 Git 历史四波漏网 Bug 考古与实盘实验，回答「为什么门禁与测试全绿仍持续漏 Bug」，并给出可落地的「补充 / 剔除 / 更新」行动清单？
 > 消费者：用户委托（2026-12-14）
-> 产出的卡：[host-monotonic-role-guards-and-bash-parsegap](../../_archive/issues/2026-12-14-host-monotonic-role-guards-and-bash-parsegap.md)、[eval-oracle-ecg-and-typed-tools-skill-sync](../../_archive/issues/2026-12-14-eval-oracle-ecg-and-typed-tools-skill-sync.md)、[dsh-native-reanchor-breaker-and-session-query](../../_archive/issues/2026-12-14-dsh-native-reanchor-breaker-and-session-query.md)、[mutant-blindspots-baseline-guard-and-gate-cap](../../issues/2026-12-14-mutant-blindspots-baseline-guard-and-gate-cap.md)
+> 产出的卡：[host-monotonic-role-guards-and-bash-parsegap](../../_archive/issues/2026-12-14-host-monotonic-role-guards-and-bash-parsegap.md)、[eval-oracle-ecg-and-typed-tools-skill-sync](../../_archive/issues/2026-12-14-eval-oracle-ecg-and-typed-tools-skill-sync.md)、[dsh-native-reanchor-breaker-and-session-query](../../_archive/issues/2026-12-14-dsh-native-reanchor-breaker-and-session-query.md)、[mutant-blindspots-baseline-guard-and-gate-cap](../../_archive/issues/2026-12-14-mutant-blindspots-baseline-guard-and-gate-cap.md)
 > 结论：经 Exp 1–8 实盘取证与二轮对抗源码复审（拦截 13 处误判/潜在破坏点）：取消原 `I4` 拆门禁（实测并发墙钟仅 3.42s）与原 `I6`（`ANSWERS.json` 迁移违背 `R-009`/`R-021`/`T-032`），最终定稿并立出 **4 张 `待落地` Issue（Phase 1–4）**：① 单调 5 角色 `ctx.tools.guard()` + Bash `ParseGap` 闭环；② `oracle.ts` 3 真 Bug 修复 + `typed-tools`/12 技能对齐；③ `ctx.systemPrompt.context` 重锚（`T-012`）+ 非篡改断路器 + Cockpit 实时 `ctx.sessionQuery`；④ 高危 `0-mutant` 补盲 + `baseline-guard` 加固 + `GATE_LIST <= 32` 冻结与覆盖率热点压降。
 > 归档：—
 
