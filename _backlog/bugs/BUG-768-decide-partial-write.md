@@ -51,7 +51,7 @@ gate-space：decision 的「账本与 state 原子提交」面；现有测试用
 
 ## 修好判据
 
-- 永久回归: `tests/cli/commands.spec.ts` :: `a decide whose compass derivation fails leaves no decision row and no state change`
+- 永久回归: `tests/cli/commands.spec.ts` :: `a decide whose CURRENT.md is a directory leaves no decision row`
 - 边界: 正常 decide 的成功路径、以及已记录决定的读取不变。
 
 ## 红绿证据
