@@ -33,7 +33,7 @@ nvm use                            # Node >=24.9.0 (.nvmrc pins 24.23.0)
 git submodule update --init --recursive
 CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore   # before the root install (BUG-715)
 pnpm install
-pnpm bootstrap                    # one command for the sequence above: Node guard + submodule + vendored-first install + build + verify:fast
+pnpm bootstrap                    # runs sequence above + build + verify:fast
 source tools/dev/env.sh            # DSH_HOME=runtime/harness-home; hooks + bare dsh
 pnpm vendor:build                  # once on fresh clone; before pnpm test/verify
 pnpm build:pack                    # once on fresh clone; before pnpm verify
@@ -50,7 +50,7 @@ pnpm runtime:status / runtime:clean -- --apply   # inventory/prune runtime/ per 
 - **Vendor is strictly read-only (iron law).** Never edit, patch, fork, cherry-pick, stage gitlink drift, or leave dirty/untracked files in `vendor/dsh/` (record host gaps in `_backlog/issues/`). Any adjustment to `vendor/dsh/` (including version/commit bumps) is permitted **only** upon an explicit, deterministic human instruction, and **only** via clean upstream sync (enforced by `checks/gates/vendor.ts` + pre-commit hook).
 - **DSH-first & native launch order.** Use preset/bundle/session/tools/client slots (`vendor/dsh` owns the install/profile/launch order, wrapped by `tools/dev/gui.sh`); see [distribution/contract](docs/distribution/contract.md).
 - **Isolated dev home.** Run with `source tools/dev/env.sh` (`DSH_HOME=runtime/harness-home`). Never write `~/.dsh`, run global `dsh plugin` installs, or bind port `3080` without explicit user authorization ([dev-environment](docs/engineering/dev-environment.md)).
-- **Zero-approval launch.** Starting or restarting the dev GUI never calls `plugin_manager` — every action, `list_plugins` included, escalates to `danger-full-access` and opens an approval card; read `runtime/gui.state`/profile files or run `bash tools/dev/gui.sh --json` ([dev-environment](docs/engineering/dev-environment.md#launch-protocol-agents)).
+- **Zero-approval launch.** Dev GUI start/restart never calls `plugin_manager` (even `list_plugins` escalates to an approval card); read `runtime/gui.state`/profile files or run `bash tools/dev/gui.sh --json` ([dev-environment](docs/engineering/dev-environment.md#launch-protocol-agents)).
 - **Portable by default.** Track only fresh-clone build/test/review needs; keep `runtime/`, a workspace's `runs/`, `.dsh/`, `.agents/`, `.pi/`, logs, and evidence local; never hardcode one OS/shell/Chrome path ([repo-hygiene](docs/engineering/repo-hygiene.md)).
 - **One handoff, version, and tag.** Only `_dist/安装手册.md` tracked in `_dist/`. `packages/bizsim-pack/package.json` owns version (root mirrors it; release tag omits `v`; `--at-head` required at release). See [release](docs/distribution/release.md).
 - **One state writer.** `bsim` owns `<workspace>/runs/case-<slug>/state.json`; Lead runs on the project workspace bound to the run.
