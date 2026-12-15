@@ -6,7 +6,7 @@ intent: 实证底座 ①：完整记录 case-game-agent-park 在截图时点的�
 # 实证底座 ①：真案现场、账本分裂与会话日志全链路取证
 
 > 取证对象：`runtime/default-bsim-workspace/runs/case-game-agent-park` 及其对应主/子 DSH v4 会话日志（均为本地 gitignored 数据，只读探测，未改动任何案件文件）。
-> 总设计引用：[decision-desk-middle-states-ux.md](decision-desk-middle-states-ux.md) · 底座卡：[case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)
+> 总设计引用：[decision-desk-middle-states-ux.md](decision-desk-middle-states-ux.md) · 底座卡：[case-pack-recovery-and-hitl-boundary-guards](../../_archive/issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)
 
 ---
 
@@ -74,4 +74,4 @@ console.log('pev:', runGates(dir, ['pev']));
 ## 4. 对 UX v9 定稿与 Issue 晋升的直接约束
 
 - **禁止界面将 `human/FEEDBACK.md` 的 Agent 自由文本当作权威阻塞诊断（`R-021`）**：定性只认确定性 gate/host 错误码，`FEEDBACK.md` 手写行退居可折叠历史附注；
-- **产品修补不靠 UX 文案掩盖**：`bin/bsim.mjs` 恢复透传、`FEEDBACK.md`/`FINAL*.md` 写围栏、`ask_user_question` 保留前缀守卫与技能纠偏已全部独立晋升至 [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)。
+- **产品修补不靠 UX 文案掩盖**：`bin/bsim.mjs` 恢复透传、`FEEDBACK.md`/`FINAL*.md` 写围栏、`ask_user_question` 保留前缀守卫与技能纠偏已全部独立晋升至 [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../_archive/issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)。

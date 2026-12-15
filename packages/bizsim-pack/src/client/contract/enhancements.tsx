@@ -4,7 +4,15 @@ import { CASES_ID, KIND, NS } from './constants.ts'
 import { openCockpitTab } from './format.ts'
 import { isDshDefaultWorkspacePath, setOptionalRemote, type RemoteAgentPresetsLike } from './intake-actions.tsx'
 import { saveSettingsDraft, settingsEntry, subscribeSettings, syncSettingsLocale, updateSettings } from './settings.ts'
-import { onStoreData, onStoreSubscribe, refreshAllProjections, refreshProjection, store } from './store.ts'
+import {
+  onStoreData,
+  onStoreSubscribe,
+  refreshAllProjections,
+  refreshProjection,
+  setConnectionConnected,
+  setSessionUserQuestions,
+  store,
+} from './store.ts'
 import { tr } from './style.ts'
 import type {
   ClientPluginContext,
@@ -12,6 +20,7 @@ import type {
   LocaleGetter,
   LocaleSubscriber,
   Translator,
+  UserQuestionLiveState,
   WorkspacesService,
 } from './types.ts'
 
@@ -141,11 +150,18 @@ function desiredWatchTargets(entry: (typeof store)[string] | undefined, dir?: st
   if (!runPath) return dir ? [dir] : []
   return [
     runPath,
+    `${runPath}/state.json`,
     `${runPath}/assessment`,
     `${runPath}/basis`,
     `${runPath}/scenarios`,
     `${runPath}/deliverables`,
     `${runPath}/panel`,
+    `${runPath}/decisions`,
+    `${runPath}/human`,
+    `${runPath}/research`,
+    `${runPath}/logs`,
+    `${runPath}/pev`,
+    `${runPath}/candidates`,
   ]
 }
 
@@ -391,6 +407,56 @@ export function mountEnhancements(ctx: ClientPluginContext, t: Translator, opts?
     })
   } catch (err: unknown) {
     warnOptional('remote.agentPresets', err)
+  }
+
+  try {
+    ctx.inject(['connection'], (scope) => {
+      const conn = readService(scope, 'connection') as {
+        state?: {
+          getSnapshot?: () => string | undefined
+          subscribe?: (fn: () => void) => () => void
+        }
+      } | null
+      if (conn?.state && typeof conn.state.getSnapshot === 'function') {
+        const syncConn = (): void => { setConnectionConnected(conn.state?.getSnapshot?.() !== 'disconnected') }
+        syncConn()
+        if (typeof conn.state.subscribe === 'function') {
+          scope.effect(() => conn.state?.subscribe?.(syncConn) ?? (() => {}), 'bizsim: connection state')
+        }
+      }
+    })
+  } catch (err: unknown) {
+    warnOptional('connection', err)
+  }
+
+  try {
+    ctx.inject(['sessions'], (scope) => {
+      const sessions = (ctx.sessions ?? readService(scope, 'sessions')) as {
+        list?: {
+          getSnapshot?: () => {
+            ids?: readonly string[]
+            projectionsBySession?: Readonly<Record<string, {
+              values?: { userQuestions?: UserQuestionLiveState | undefined }
+            } | undefined>>
+          } | null
+          subscribe?: (fn: () => void) => () => void
+        }
+      } | null
+      if (!sessions?.list || typeof sessions.list.subscribe !== 'function') return
+      const syncQuestions = (): void => {
+        const snap = sessions.list?.getSnapshot?.()
+        for (const sid of snap?.ids ?? []) {
+          const val = snap?.projectionsBySession?.[sid]?.values?.userQuestions
+          setSessionUserQuestions(sid, val && typeof val === 'object' ? val : null)
+        }
+      }
+      scope.effect(() => {
+        syncQuestions()
+        return sessions.list?.subscribe?.(syncQuestions) ?? (() => {})
+      }, 'bizsim: userQuestions sync')
+    })
+  } catch (err: unknown) {
+    warnOptional('sessions userQuestions', err)
   }
 
   try {

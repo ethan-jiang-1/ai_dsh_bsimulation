@@ -323,6 +323,7 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
   // unregistered when the plugin fiber unloads.
   const bizsimService = createBizSimHostService()
   installBizSimService(ctx, bizsimService)
+  const breakerTracker = createRetryBreakerTracker()
 
   // Expose Lead-only case-scoped typed tools, monotonic role/egress guards,
   // and the non-mutating observe+guard retry circuit breaker when DSH ToolsService activates.
@@ -337,7 +338,6 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
     )
     child.effect(
       () => {
-        const breakerTracker = createRetryBreakerTracker()
         const childOn = 'on' in child ? child.on : undefined
         const observerCtx: RetryBreakerHostContext = typeof childOn === 'function' ? child : ctx
         const disposeObserver = installRetryCircuitBreakerObserver(observerCtx, breakerTracker)
@@ -382,7 +382,10 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
   // The cockpit route is optional: a headless profile has no webserver.
   ctx.inject(['webServer'], (child) => {
     child.effect(
-      () => registerCockpitRoutes(child, config.defaultWorkspace ? { defaultWorkspace: config.defaultWorkspace } : {}),
+      () => registerCockpitRoutes(child, {
+        ...(config.defaultWorkspace ? { defaultWorkspace: config.defaultWorkspace } : {}),
+        retryBreaker: breakerTracker,
+      }),
       'bizsim: cockpit routes',
     )
   })

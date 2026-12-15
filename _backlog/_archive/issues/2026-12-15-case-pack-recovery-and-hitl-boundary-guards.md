@@ -10,7 +10,7 @@ review_note: AC1: allowlisted status/accept-pack/migrate-case fallback in bin/bs
 
 # Issue: 案件包兼容恢复通道、人类反馈写围栏与阶段前 HITL 提问/幂等守卫
 
-> 来源研究：[2026-12-15-decision-desk-middle-states-ux](../research/2026-12-15-decision-desk-middle-states-ux/README.md)（总设计：[decision-desk-middle-states-ux.md](../research/2026-12-15-decision-desk-middle-states-ux/decision-desk-middle-states-ux.md)；案件取证：[2026-12-15-screenshot-state-forensics.md](../research/2026-12-15-decision-desk-middle-states-ux/2026-12-15-screenshot-state-forensics.md)） · 协同驾驶舱卡：[2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)
+> 来源研究：[2026-12-15-decision-desk-middle-states-ux](../../research/2026-12-15-decision-desk-middle-states-ux/README.md)（总设计：[decision-desk-middle-states-ux.md](../../research/2026-12-15-decision-desk-middle-states-ux/decision-desk-middle-states-ux.md)；案件取证：[2026-12-15-screenshot-state-forensics.md](../../research/2026-12-15-decision-desk-middle-states-ux/2026-12-15-screenshot-state-forensics.md)） · 协同驾驶舱卡：[2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)
 
 ## 问题与期望结果
 

@@ -8,6 +8,7 @@ import type {
   ProjectionFailure,
   ProjectionViewState,
   SidebarRightService,
+  UserQuestionLiveState,
   WorkspaceItem,
   WorkspacesService,
   WorkspacesSnapshot,
@@ -21,6 +22,8 @@ export interface StoreEntryRecord {
   error: string | null
   failure: ProjectionFailure | null
   loading: boolean
+  syncStale?: boolean | undefined
+  lastSuccessAt?: number | null | undefined
   listeners: ((next: ProjectionViewState) => void)[]
   timer: ReturnType<typeof setTimeout> | null
   started: boolean
@@ -44,7 +47,47 @@ const passiveBySession = new Map<string, PassiveProjectionRecord>()
 const passiveSeeded = new Map<string, boolean>()
 const passiveListeners = new Map<string, (() => void)[]>()
 let autoOpenedSessions: Record<string, boolean> = {}
+let connectionConnected = true
+const connectionListeners = new Set<() => void>()
+const userQuestionsBySession = new Map<string, UserQuestionLiveState>()
+const userQuestionListeners = new Set<() => void>()
 const resetHooks: (() => void)[] = []
+
+export function setConnectionConnected(connected: boolean): void {
+  if (connectionConnected === connected) return
+  connectionConnected = connected
+  for (const fn of [...connectionListeners]) fn()
+}
+
+export function useConnectionConnected(): boolean {
+  const [connected, setConnected] = useState(connectionConnected)
+  useEffect(() => {
+    setConnected(connectionConnected)
+    const onChange = (): void => { setConnected(connectionConnected) }
+    connectionListeners.add(onChange)
+    return () => { connectionListeners.delete(onChange) }
+  }, [])
+  return connected
+}
+
+export function setSessionUserQuestions(sessionId: string, next: UserQuestionLiveState | null): void {
+  if (!sessionId) return
+  if (next === null) userQuestionsBySession.delete(sessionId)
+  else userQuestionsBySession.set(sessionId, next)
+  for (const fn of [...userQuestionListeners]) fn()
+}
+
+export function useSessionUserQuestions(sessionId?: string | null): UserQuestionLiveState | null {
+  const [snap, setSnap] = useState<UserQuestionLiveState | null>(() => (sessionId ? userQuestionsBySession.get(sessionId) ?? null : null))
+  useEffect(() => {
+    setSnap(sessionId ? userQuestionsBySession.get(sessionId) ?? null : null)
+    if (!sessionId) return undefined
+    const onChange = (): void => { setSnap(userQuestionsBySession.get(sessionId) ?? null) }
+    userQuestionListeners.add(onChange)
+    return () => { userQuestionListeners.delete(onChange) }
+  }, [sessionId])
+  return snap
+}
 let subscribeHooks: ((key: string, active: boolean) => void)[] = []
 let dataHooks: ((key: string) => void)[] = []
 
@@ -125,10 +168,21 @@ export function projectionFingerprint(key?: string | null): string {
   return [
     data.run.path ?? '',
     data.run.phase ?? '',
+    data.run.status ?? '',
+    data.run.revision !== undefined ? String(data.run.revision) : '',
     data.run.iteration !== undefined ? String(data.run.iteration) : '',
     data.run.updated_at ?? data.run.as_of ?? '',
     data.readiness?.state ?? '',
     data.ask?.hitl?.type ?? '',
+    data.process?.refusals ? `${data.process.refusals.length}:${data.process.refusals[data.process.refusals.length - 1] ?? ''}` : '',
+    data.audit ? `${data.audit.dids ?? 0}:${data.audit.sources ?? 0}:${data.audit.decisions ?? 0}:${data.audit.checks ?? 0}` : '',
+    data.pack_compat?.status ?? '',
+    data.blockers ? String(data.blockers.length) : '',
+    data.decisions ? String(data.decisions.length) : '',
+    data.candidates ? `${data.candidates.retryRound}:${data.candidates.comparisonSet.join(',')}` : '',
+    data.research?.status ?? '',
+    data.publish?.published !== undefined ? String(data.publish.published) : '',
+    data.breaker?.active ? String(data.breaker.count) : '',
   ].join('|')
 }
 
@@ -152,13 +206,31 @@ export function refreshAllProjections(): void {
 
 export function entry(key: string): StoreEntryRecord {
   if (!store[key]) {
-    store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: { value: 0 } }
+    store[key] = {
+      data: null,
+      error: null,
+      failure: null,
+      loading: true,
+      syncStale: false,
+      lastSuccessAt: null,
+      listeners: [],
+      timer: null,
+      started: false,
+      seq: { value: 0 },
+    }
   }
   return store[key]
 }
 
 export function snapshot(current: StoreEntryRecord): ProjectionViewState {
-  return { loading: current.loading, data: current.data, error: current.error, failure: current.failure }
+  return {
+    loading: current.loading,
+    data: current.data,
+    error: current.error,
+    failure: current.failure,
+    syncStale: Boolean(current.syncStale),
+    lastSuccessAt: current.lastSuccessAt ?? null,
+  }
 }
 
 export function notify(current: StoreEntryRecord): void {
@@ -210,15 +282,17 @@ export function load(key: string): void {
     })
     .then((data) => {
       if (!isCurrent(current.seq, storeGeneration, token)) return
+      const isNoRun = data.code === 'no-run'
       current.data = data
       current.error = null
       current.failure = null
       current.loading = false
+      current.syncStale = false
+      current.lastSuccessAt = isNoRun ? null : Date.now()
       if (/^session:/.test(key)) {
         const hitSid = key.slice('session:'.length)
-        const miss = data.code === 'no-run'
         passiveSeeded.delete(hitSid)
-        passiveBySession.set(hitSid, miss ? { data: null, noCase: true } : { data, noCase: false })
+        passiveBySession.set(hitSid, isNoRun ? { data: null, noCase: true } : { data, noCase: false })
         notifyPassive(hitSid)
       }
       notify(current)
@@ -235,7 +309,13 @@ export function load(key: string): void {
         ...(errObj?.workspace ? { workspace: errObj.workspace } : {}),
       }
       current.loading = false
-      if (current.failure.code === 'no-run') current.data = null
+      if (current.failure.code === 'no-run' || current.failure.code === 'no-case') {
+        current.data = null
+        current.syncStale = false
+        current.lastSuccessAt = null
+      } else {
+        current.syncStale = current.data !== null
+      }
       if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
         const missSid = key.slice('session:'.length)
         passiveSeeded.delete(missSid)
@@ -301,6 +381,8 @@ export function useProjection(cwd?: string | null): ProjectionViewState {
     data: view.data,
     error: view.error,
     failure: view.failure,
+    syncStale: view.syncStale,
+    lastSuccessAt: view.lastSuccessAt,
     reload: () => { if (cwd) load(cwd) },
   }
 }
@@ -492,6 +574,8 @@ export function resetStore(): void {
   passiveSeeded.clear()
   passiveListeners.clear()
   autoOpenedSessions = {}
+  connectionConnected = true
+  userQuestionsBySession.clear()
   resetDecisionViews()
   subscribeHooks = []
   dataHooks = []

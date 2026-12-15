@@ -21,7 +21,18 @@ import type { DecisionBrief } from '../lib/brief-core.ts'
 import { parseDocument, registerRows, tableRows } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
 import { errorMessageOf, isRecord } from '../lib/value.ts'
-import type { ProjectionStep } from '../shared/contracts.ts'
+import { collectProjectionEnrichment } from './projection-enrichment.ts'
+import type {
+  ProjectionBlocker,
+  ProjectionCandidatesState,
+  ProjectionDecisionRow,
+  ProjectionFeedbackNotes,
+  ProjectionLineage,
+  ProjectionPackCompat,
+  ProjectionPublishState,
+  ProjectionResearchState,
+  ProjectionStep,
+} from '../shared/contracts.ts'
 
 /** Minimal run-state shape read by `pendingHitl` and PEV lane inspection. */
 export interface ProjectionRunState extends DecisionRejectionState {
@@ -79,12 +90,16 @@ export interface RunProjection {
     readonly path: string
     readonly type: string
     readonly phase: string
+    readonly status: string
+    readonly revision: number
     readonly question: string | null
     readonly iteration: number
     readonly schema: number | null
     readonly updated_at: string
     readonly as_of: string
   }
+  readonly observed_at: string
+  readonly simulation: { readonly method: string | null; readonly method_version: number | null }
   readonly readiness: ReadinessSummary
   readonly brief: DecisionBrief | null
   readonly missing: ReadinessMissingItem[]
@@ -133,6 +148,14 @@ export interface RunProjection {
   readonly final: { readonly path: string; readonly exists: boolean }
   readonly session: 'linked' | 'unlinked'
   readonly legacy: boolean
+  readonly pack_compat: ProjectionPackCompat
+  readonly blockers: ProjectionBlocker[]
+  readonly candidates: ProjectionCandidatesState
+  readonly research: ProjectionResearchState
+  readonly publish: ProjectionPublishState
+  readonly lineage: ProjectionLineage
+  readonly decisions: ProjectionDecisionRow[]
+  readonly feedback_notes: ProjectionFeedbackNotes
   readonly errors: string[]
   /**
    * The subset of `errors` caused by an artifact that could not be read
@@ -679,25 +702,32 @@ export function buildProjection(runDir: string): RunProjection {
   const readFailures: string[] = []
   const rawQuestion = readQuestionSafe(runDir)
   const question = rawQuestion && rawQuestion !== '(H0 pending)' ? rawQuestion : null
+  const refusals = refusal(runDir, readErrors, state)
+  const finalInfo = finalProjection(runDir, readErrors)
+  const enriched = collectProjectionEnrichment(runDir, state, refusals, finalInfo, readErrors)
   const payload: RunProjection = {
     run: {
       id: state.run_id,
       path: path.resolve(runDir),
       type: state.run_type,
       phase: state.phase,
+      status: state.status,
+      revision: state.revision,
       question,
       iteration: state.iteration,
       schema: state.run_schema_version ?? null,
       updated_at: state.updated_at,
       as_of: state.updated_at,
     },
+    observed_at: enriched.observed_at,
+    simulation: enriched.simulation,
     readiness,
     brief,
     missing: readiness.missing,
     process: {
       level: processLevel(state.run_type),
       steps: processEvidence(runDir, state, panel, readErrors),
-      refusals: refusal(runDir, readErrors, state),
+      refusals,
       gates: phaseGates(state.run_type, state.phase),
       conditions: brief?.instrument?.validation?.conditions ?? [],
     },
@@ -721,9 +751,17 @@ export function buildProjection(runDir: string): RunProjection {
       decisions: countTableRows(runDir, readErrors, 'decisions/DECISIONS.md', /^DEC-\d+$/),
       checks: countTableRows(runDir, readErrors, 'logs/checks.md'),
     },
-    final: finalProjection(runDir, readErrors),
+    final: finalInfo,
     session: state.session_id ? 'linked' : 'unlinked',
     legacy: readiness.state === 'legacy',
+    pack_compat: enriched.pack_compat,
+    blockers: enriched.blockers,
+    candidates: enriched.candidates,
+    research: enriched.research,
+    publish: enriched.publish,
+    lineage: enriched.lineage,
+    decisions: enriched.decisions,
+    feedback_notes: enriched.feedback_notes,
     errors,
     readErrors: readFailures,
   }

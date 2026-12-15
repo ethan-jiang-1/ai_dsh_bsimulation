@@ -265,16 +265,110 @@ export interface ProjectionBrief {
   } | undefined
 }
 
+export interface ProjectionPackCompat {
+  readonly status: 'matched' | 'compatible_drift' | 'incompatible' | 'legacy' | 'unknown'
+  readonly recordedVersion?: string | null | undefined
+  readonly installedVersion?: string | null | undefined
+  readonly acceptedVersion?: string | null | undefined
+  readonly recoverable?: boolean | undefined
+  readonly commands?: readonly string[] | undefined
+}
+
+export interface ProjectionBlocker {
+  readonly kind: string
+  readonly code?: string | null | undefined
+  readonly message: string
+  readonly recoverable?: boolean | undefined
+}
+
+export interface ProjectionCandidateSummary {
+  readonly id: string
+  readonly inSet: boolean
+  readonly pevCount: number
+  readonly latestVerdict?: string | null | undefined
+  readonly planDigest?: string | null | undefined
+  readonly pevDigest?: string | null | undefined
+  readonly retryExhausted?: boolean | undefined
+}
+
+export interface ProjectionCandidatesState {
+  readonly comparisonSet: readonly string[]
+  readonly retryRound: number
+  readonly retryExhausted: boolean
+  readonly items: readonly ProjectionCandidateSummary[]
+}
+
+export interface ProjectionResearchState {
+  readonly status: string
+  readonly urlCount: number
+  readonly approved: boolean
+}
+
+export interface ProjectionPublishState {
+  readonly published: boolean
+  readonly verified: boolean
+  readonly finalExists: boolean
+  readonly receiptCount: number
+  readonly status?: string | undefined
+  readonly closedUnpublished?: boolean | undefined
+  readonly acceptedWorkingView?: boolean | undefined
+}
+
+export interface ProjectionLineage {
+  readonly parentRun?: string | null | undefined
+  readonly iteration: number
+  readonly rerunCount: number
+}
+
+export interface ProjectionDecisionRow {
+  readonly id: string
+  readonly type: string
+  readonly phase: string
+  readonly option: string
+  readonly candidate: string
+  readonly owner: string
+  readonly status: string
+  readonly call_id?: string | null | undefined
+}
+
+export interface ProjectionFeedbackEntry {
+  readonly index: number
+  readonly source: string
+  readonly disposition: string
+  readonly route: string
+  readonly text: string
+}
+
+export interface ProjectionFeedbackNotes {
+  readonly count: number
+  readonly pendingBlock: string | null
+  readonly entries: readonly ProjectionFeedbackEntry[]
+}
+
+export interface ProjectionBreakerSnapshot {
+  readonly active: boolean
+  readonly signature: string
+  readonly count: number
+  readonly threshold: number
+}
+
 export interface ProjectionData {
   code?: string | undefined
   error?: unknown
   legacy?: boolean | undefined
   session?: string | undefined
+  observed_at?: string | undefined
+  simulation?: {
+    method?: string | null | undefined
+    method_version?: number | null | undefined
+  } | undefined
   run?: {
     id?: string | undefined
     path?: string | undefined
     type?: string | undefined
     phase?: string | undefined
+    status?: string | undefined
+    revision?: number | undefined
     question?: string | null | undefined
     iteration?: number | undefined
     schema?: number | null | undefined
@@ -314,6 +408,15 @@ export interface ProjectionData {
     decisions?: number | undefined
     checks?: number | undefined
   } | undefined
+  pack_compat?: ProjectionPackCompat | undefined
+  blockers?: readonly ProjectionBlocker[] | undefined
+  candidates?: ProjectionCandidatesState | undefined
+  research?: ProjectionResearchState | undefined
+  publish?: ProjectionPublishState | undefined
+  lineage?: ProjectionLineage | undefined
+  decisions?: readonly ProjectionDecisionRow[] | undefined
+  feedback_notes?: ProjectionFeedbackNotes | undefined
+  breaker?: ProjectionBreakerSnapshot | null | undefined
   errors?: readonly string[] | undefined
   /** The subset of `errors` that came from an unreadable artifact, not a gate. */
   readErrors?: readonly string[] | undefined

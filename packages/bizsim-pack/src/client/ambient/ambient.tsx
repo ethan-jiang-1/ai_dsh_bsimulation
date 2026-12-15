@@ -4,7 +4,17 @@ import { caseQuestion } from '../contract/cases.ts'
 import { DshButton, DshMenuSurface, DshStateDot, DshTag, shouldFlipPopover, usePopoverDismiss } from '../contract/dsh-primitives.tsx'
 import { openCockpitTab, toneForReadiness, toneForRecommendation } from '../contract/format.ts'
 import { LiveStepStrip } from '../contract/primitives.tsx'
-import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../contract/store.ts'
+import {
+  cwdKey,
+  hasAutoOpenedSession,
+  onStoreReset,
+  tryAutoOpenCockpitTab,
+  useConnectionConnected,
+  useDecisionViewActive,
+  usePassiveProjection,
+  useProjection,
+  useSessionUserQuestions,
+} from '../contract/store.ts'
 import { text, tr, trParams } from '../contract/style.ts'
 import {
   type OpenDocumentFn,
@@ -146,6 +156,8 @@ export function SessionHeaderChip(props: {
 }): ReactElement | null {
   const t: Translator = props.t ?? (key => key)
   const view = useSessionAmbientView(props)
+  const wsConnected = useConnectionConnected()
+  const userQuestions = useSessionUserQuestions(props.sessionId)
   useOneShotAutoOpen(props.sessionId, view, props.sidebarRight)
   const [menuOpen, setMenuOpen] = useState(false)
   const [alignStart, setAlignStart] = useState(false)
@@ -159,7 +171,11 @@ export function SessionHeaderChip(props: {
   }, [menuOpen])
   if (!isBizSimView(view, props) || !view.data) return null
   const p = view.data
-  const summary = callSummaryTag(t, p)
+  const vm = deriveCaseViewModel({ view, projection: p, wsConnected, userQuestions })
+  const faultLabel = vm.situation.faultKey ? tr(t, vm.situation.faultKey) : null
+  const summary = faultLabel
+    ? { label: faultLabel, tone: vm.situation.tone }
+    : callSummaryTag(t, p)
   const openSection = (section: string): void => {
     setMenuOpen(false)
     openCockpitTab(props.sidebarRight, section, props.sessionId)
@@ -211,6 +227,8 @@ export function CaseProgressDock(props: {
     : undefined
   const cwd = hookSession ? hookSession.cwd : (props.session?.cwd ?? props.cwd)
   const view = useProjection(cwdKey(props, cwd))
+  const wsConnected = useConnectionConnected()
+  const userQuestions = useSessionUserQuestions(props.sessionId)
   useOneShotAutoOpen(props.sessionId, view, props.sidebarRight)
   const decisionActive = useDecisionViewActive(props.sessionId)
   const [collapsed, setCollapsed] = useState(false)
@@ -221,6 +239,8 @@ export function CaseProgressDock(props: {
     projection: p,
     session: props.session ?? hookSession,
     cwd,
+    wsConnected,
+    userQuestions,
     onResumePendingCase: props.onResumePendingCase,
   })
   if (vm.capabilities.readonly) {
@@ -302,6 +322,7 @@ export function CaseProgressDock(props: {
             {caseHeadline(t, p, tr(t, 'tab.title'))}
           </strong>
           <DshTag tone={summary.tone}>{summary.label}</DshTag>
+          {vm.situation.faultKey ? <DshTag tone={vm.situation.tone}>{tr(t, vm.situation.faultKey)}</DshTag> : null}
           {hitl ? <DshTag tone="warn">{hitl}</DshTag> : null}
           {!hitl && spine.need === 'running' ? <DshTag tone="neutral">{tr(t, 'ambient.needNone')}</DshTag> : null}
           {spine.need === 'stopped' ? <DshTag tone="neutral">{tr(t, 'ambient.needStopped')}</DshTag> : null}

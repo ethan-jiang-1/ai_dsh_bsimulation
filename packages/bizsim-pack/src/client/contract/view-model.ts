@@ -1,8 +1,10 @@
 import { askWithRecorded, hasResumablePendingHitl, projectionState } from './format.ts'
+import { deriveCaseSituation } from './situation.ts'
 import {
   asList,
   isArrayOf,
   type AskSpec,
+  type CaseSituation,
   type HitlSpec,
   type InputActions,
   type ProcessDetail,
@@ -11,6 +13,7 @@ import {
   type ResumePendingCaseFn,
   type SessionSummary,
   type StudioData,
+  type UserQuestionLiveState,
   type ValidationCondition,
 } from './types.ts'
 
@@ -157,6 +160,9 @@ export interface CaseViewModel {
   degraded: boolean
   runPath: string | null
   finalExists: boolean
+  syncStale: boolean
+  lastSuccessAt: number | null
+  situation: CaseSituation
   canDraftInComposer: boolean
   canResumeInChat: boolean
   shouldAutoOpen: boolean
@@ -178,6 +184,8 @@ export function deriveCaseViewModel(options?: {
   readonly?: boolean | undefined
   allowImplicitReadiness?: boolean | undefined
   missingWorkspace?: boolean | undefined
+  wsConnected?: boolean | undefined
+  userQuestions?: UserQuestionLiveState | null | undefined
   inputActions?: InputActions | null | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
 } | null): CaseViewModel {
@@ -186,7 +194,9 @@ export function deriveCaseViewModel(options?: {
   const proj = opts.p ?? opts.projection ?? view?.data ?? null
   const processDetail = opts.processDetail ?? opts.d ?? null
   const studioDetail = opts.studioDetail ?? opts.studio ?? null
-  const viewState = view ? projectionState(view) : ({ kind: 'ready' as const, data: proj ?? {} })
+  const viewState = view
+    ? projectionState(view)
+    : ({ kind: 'ready' as const, data: proj ?? {}, stale: false, lastSuccessAt: null })
   const readinessState = proj?.readiness?.state ?? 'not_ready'
   const status = resolveStatus(opts, viewState, proj, readinessState)
   // The failure's identity travels with the view model so the guard box can name
@@ -225,6 +235,14 @@ export function deriveCaseViewModel(options?: {
   const procErrors = normalizeErrors(processDetail?.errors)
   const studioErrors = normalizeErrors(studioDetail?.errors)
   const ws = viewState.kind === 'run-set' ? viewState.workspace : null
+  const syncStale = Boolean(view?.syncStale)
+  const lastSuccessAt = view?.lastSuccessAt ?? null
+  const situation = deriveCaseSituation({
+    projection: proj,
+    wsConnected: opts.wsConnected,
+    syncStale,
+    userQuestions: opts.userQuestions,
+  })
   return {
     mode,
     capabilities,
@@ -253,8 +271,11 @@ export function deriveCaseViewModel(options?: {
     degraded: readErrors.length > 0,
     runPath: proj?.run?.path ?? null,
     finalExists: proj?.final?.exists === true,
-    canDraftInComposer: capabilities.canDraft && typeof opts.inputActions?.setDraft === 'function',
-    canResumeInChat: capabilities.canResumePendingHitl && typeof opts.onResumePendingCase === 'function',
+    syncStale,
+    lastSuccessAt,
+    situation,
+    canDraftInComposer: capabilities.canDraft && situation.canAct && typeof opts.inputActions?.setDraft === 'function',
+    canResumeInChat: capabilities.canResumePendingHitl && situation.canAct && typeof opts.onResumePendingCase === 'function',
     shouldAutoOpen: Boolean(proj && !view?.failure && (readinessState === 'ready' || readinessState === 'ready_with_gaps' || pendingHitl)),
   }
 }

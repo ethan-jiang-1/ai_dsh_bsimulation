@@ -6,7 +6,7 @@ type: Feature
 
 # Issue: UX v9 决策台：三轴诚实状态派生、六段全周期案卷、DSH 原生协同与自适应简报
 
-> 来源研究：[2026-12-15-decision-desk-middle-states-ux](../research/2026-12-15-decision-desk-middle-states-ux/README.md)（总设计：[decision-desk-middle-states-ux.md](../research/2026-12-15-decision-desk-middle-states-ux/decision-desk-middle-states-ux.md)；状态与 DSH 骨架审计：[2026-12-15-not-ready-state-audit.md](../research/2026-12-15-decision-desk-middle-states-ux/2026-12-15-not-ready-state-audit.md)；能力面审计：[2026-12-15-capability-surface-audit.md](../research/2026-12-15-decision-desk-middle-states-ux/2026-12-15-capability-surface-audit.md)；定稿交互原型：[ux/index.html](../research/2026-12-15-decision-desk-middle-states-ux/ux/index.html)） · 协同底座卡：[2026-12-15-case-pack-recovery-and-hitl-boundary-guards](2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)
+> 来源研究：[2026-12-15-decision-desk-middle-states-ux](../research/2026-12-15-decision-desk-middle-states-ux/README.md)（总设计：[decision-desk-middle-states-ux.md](../research/2026-12-15-decision-desk-middle-states-ux/decision-desk-middle-states-ux.md)；状态与 DSH 骨架审计：[2026-12-15-not-ready-state-audit.md](../research/2026-12-15-decision-desk-middle-states-ux/2026-12-15-not-ready-state-audit.md)；能力面审计：[2026-12-15-capability-surface-audit.md](../research/2026-12-15-decision-desk-middle-states-ux/2026-12-15-capability-surface-audit.md)；定稿交互原型：[ux/index.html](../research/2026-12-15-decision-desk-middle-states-ux/ux/index.html)） · 协同底座卡：[2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../_archive/issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)
 
 ## 问题与期望结果
 
@@ -66,3 +66,7 @@ type: Feature
 - why_this_many: 只读投影扩列与客户端 Store 保鲜/三轴状态引擎（`cockpit/projection` + `cockpit/ui`）、主画布全周期六段决策台与底部原生 `composerSeat` 协同（`cockpit/ui`）、以及右栏自适应 `Brief`/Cases 预览、词表分离、槽位去重与 `bizsim_*` 工具卡（`cockpit/ui`）分属数据底座与两层互补 UI 交付面，拆为 3 个 `contract` 变更严守每变更 <= 2 个 capability 与单卡 `change_count <= 3`（`R-049`），且每个切片均可独立验证、独立归档与安全回滚。
 - not_split_because: 变更 1 一次性提供全部下游视图共用的只读投影扩展、监听指纹补齐与单一三轴状态派生 `deriveCaseSituation()`；变更 2 聚焦主画布 `DecisionView` 全周期六段案卷与底部原生交互栏闭环；变更 3 聚焦侧栏 `session.blank` 自适应、同槽去重、双语词表分离与 `bizsim_*` 原生工具卡收口。
 - landing_order: 1. cockpit-resilient-projection-and-situation-engine -> 2. decision-desk-six-section-dossier-and-dsh-composer -> 3. adaptive-brief-commercial-terms-and-typed-toolviews
+
+## 落地关联
+
+- change: `cockpit-resilient-projection-and-situation-engine` (archived 2026-12-15)

@@ -4,6 +4,7 @@ import { caseQuestion, rowNeedsHuman, unreadableRowHint } from '../contract/case
 import { DshButton } from '../contract/dsh-primitives.tsx'
 import { localeOf, relativeTime, toneForRecommendation } from '../contract/format.ts'
 import { Tag } from '../contract/primitives.tsx'
+import { deriveCaseSituation } from '../contract/situation.ts'
 import { text, tr } from '../contract/style.ts'
 import type { CaseRunRow, LocaleGetter, Translator, WorkspaceItem } from '../contract/types.ts'
 
@@ -76,6 +77,12 @@ export function CaseCard(props: CaseCardProps): ReactElement {
   const recLabel = row.recommendation ? tr(t, `recommendation.${row.recommendation}`, row.recommendation) : null
   const liveness = props.sessionLiveness ?? (row.session === 'linked' ? 'live' : 'unlinked')
   const abnormalKey = liveness === 'stale' ? 'cases.sessionStale' : (liveness === 'unlinked' ? 'cases.unlinked' : null)
+  const situation = deriveCaseSituation({
+    projection: {
+      run: { id: row.slug, path: row.path, phase: row.phase, status: row.status },
+      ask: row.pending ? { hitl: { type: row.pending } } : null,
+    },
+  })
 
   return (
     <div
@@ -93,7 +100,7 @@ export function CaseCard(props: CaseCardProps): ReactElement {
           </p>
           <div className="bsim-case-meta">
             {recLabel ? <Tag tone={toneForRecommendation(row.recommendation)}>{recLabel}</Tag> : null}
-            {row.pending === 'blocked'
+            {row.pending === 'blocked' || situation.fault === 'blocked'
               ? <Tag tone="warn">{tr(t, 'cases.blocked')}</Tag>
               : row.pending === 'human_review' || (!row.pending && rowNeedsHuman(row))
                 ? <Tag tone="warn">{tr(t, 'cases.humanReview')}</Tag>

@@ -12,6 +12,7 @@ import {
   resolveHostHomeAndProfile,
 } from '../host/default-workspace.ts'
 import { emitHostTrace, hostService, type HostLoggerContext } from '../host/trace-log.ts'
+import { readRetryBreakerSnapshot, type RetryBreakerTracker } from '../host/retry-breaker.ts'
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.ts'
 import { lstatOrNull } from '../lib/case-ops.ts'
 import type { ChildSubagentSummary } from '../lib/session-log.ts'
@@ -70,6 +71,7 @@ export interface CockpitDefaultWorkspaceConfig {
 /** Optional options passed to `registerCockpitRoutes`. */
 export interface RegisterCockpitRoutesOptions {
   readonly defaultWorkspace?: CockpitDefaultWorkspaceConfig | undefined
+  readonly retryBreaker?: RetryBreakerTracker | undefined
 }
 
 /** Cordis child context consumed by `registerCockpitRoutes`. */
@@ -224,7 +226,12 @@ async function resolveProcessSubagents(
   }
 }
 
-function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void | Promise<void> {
+function projectionRoute(
+  ctx: CockpitRouteContext,
+  req: CockpitRouteRequest,
+  res: CockpitRouteResponse,
+  retryBreaker?: RetryBreakerTracker,
+): void | Promise<void> {
   const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
   if (method !== 'GET' && method !== 'HEAD') {
     send(res, 405, { error: 'projection is a read-only route; use GET', code: 'method-not-allowed' })
@@ -295,7 +302,12 @@ function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res
       send(res, 200, buildStudioDetail(run, readState(run)))
       return
     }
-    send(res, 200, buildProjection(run))
+    const base = buildProjection(run)
+    const state = readState(run)
+    const sessionParam = url.searchParams.get('session')
+    const sessionId = sessionParam && sessionParam.trim() !== '' ? sessionParam.trim() : state.session_id
+    const breaker = readRetryBreakerSnapshot(retryBreaker, sessionId)
+    send(res, 200, breaker ? { ...base, breaker } : base)
   } catch (error) {
     emitHostTrace(ctx, 'bizsim:cockpit', 'error', { kind: 'cockpit.projection', run, detail: detail ?? 'brief', message: errorMessageOf(error) })
     send(res, 400, { error: 'the projection could not be built; repair the case and refresh', code: 'projection-unreadable' })
@@ -787,7 +799,7 @@ export function registerCockpitRoutes(
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/projection',
-      handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, (req, res) => projectionRoute(ctx, req, res))),
+      handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, (req, res) => projectionRoute(ctx, req, res, options.retryBreaker))),
     }),
     ctx.webServer.register({
       kind: 'exact',

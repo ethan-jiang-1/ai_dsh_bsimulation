@@ -269,7 +269,7 @@ export type ProjectionUiState =
   | { kind: 'empty' }
   | { kind: 'no-case' }
   | { kind: 'run-set'; workspace: string | null }
-  | { kind: 'ready'; data: ProjectionData }
+  | { kind: 'ready'; data: ProjectionData; stale: boolean; lastSuccessAt: number | null }
   | { kind: 'loading' }
   | { kind: 'error'; code: string | null; detail: string }
 
@@ -282,7 +282,7 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
     return { kind: 'run-set', workspace: failure?.workspace ?? null }
   }
   if (view.data && view.data.code === 'no-run') return { kind: 'no-case' }
-  if (view.data) return { kind: 'ready', data: view.data }
+  if (view.data) return { kind: 'ready', data: view.data, stale: Boolean(view.syncStale), lastSuccessAt: view.lastSuccessAt ?? null }
   if (view.loading) return { kind: 'loading' }
   // The failure's identity must survive to the surface: dropping the code made
   // every failure render the same sentence, and the raw text belongs in the

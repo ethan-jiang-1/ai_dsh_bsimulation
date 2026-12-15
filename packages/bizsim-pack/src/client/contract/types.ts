@@ -183,6 +183,56 @@ export interface NormalizedAskOption {
   recorded: boolean
 }
 
+export type CaseLifecycleStage =
+  | 'no_run'
+  | 'intake'
+  | 'framed'
+  | 'basis_frozen'
+  | 'simulated'
+  | 'reviewed'
+  | 'candidate_review'
+  | 'decided'
+  | 'closed'
+  | 'published'
+  | 'stopped'
+
+export type ActionOwner = 'human' | 'agent' | 'operator' | 'none'
+
+export type FaultKind =
+  | 'none'
+  | 'disconnected'
+  | 'sync_stale'
+  | 'pack_drift'
+  | 'blocked'
+  | 'breaker_tripped'
+  | 'corrupt'
+  | 'pending_timeout'
+
+export interface UserQuestionLiveState {
+  readonly timedOut?: boolean | undefined
+  readonly answered?: boolean | undefined
+  readonly active?: readonly {
+    readonly callId?: string | undefined
+    readonly state?: string | undefined
+    readonly questions?: readonly { readonly id?: string | undefined }[] | undefined
+  }[] | undefined
+}
+
+export interface CaseSituation {
+  readonly stage: CaseLifecycleStage
+  readonly owner: ActionOwner
+  readonly fault: FaultKind
+  readonly canAct: boolean
+  readonly tone: TagTone
+  readonly headlineKey: string
+  readonly detailKey: string
+  readonly ownerKey: string
+  readonly faultKey: string | null
+  readonly activeQuestionId: string | null
+  readonly activeCallId: string | null
+  readonly pendingQuestionState: 'open' | 'continued' | 'timed_out' | 'answered' | 'none'
+}
+
 export interface ProjectionFailure {
   code: string
   status: number
@@ -194,6 +244,8 @@ export interface ProjectionViewState {
   data: ProjectionData | null
   error: string | null
   failure?: ProjectionFailure | null | undefined
+  syncStale?: boolean | undefined
+  lastSuccessAt?: number | null | undefined
   reload?: (() => void) | undefined
 }
 
@@ -298,7 +350,10 @@ export interface StudioBasisItem {
 
 export interface StudioSourceItem {
   id: string
+  kind?: string | undefined
   locator?: string | undefined
+  readiness?: string | undefined
+  sensitivity?: string | undefined
 }
 
 export interface StudioDerivedEntry {

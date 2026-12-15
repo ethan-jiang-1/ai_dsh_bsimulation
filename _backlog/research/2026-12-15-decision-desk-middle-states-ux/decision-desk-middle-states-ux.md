@@ -6,7 +6,7 @@ intent: UX v9 唯一总设计定稿：确立对齐 vendor/dsh 原生骨架、单
 # UX v9 定稿设计：全周期状态诚实、DSH 原生协同与可恢复决策台
 
 > **版本立场**：本文是 UX v9 研究的**唯一总设计定稿**（站在 `0.6.5` UX v8 与「先交底」五段路标之上）。它把此前的中间态、全桌面职责、容错恢复与对 `vendor/dsh` 原生能力 / 真实案件日志的实证纠偏收敛为一套自洽蓝图；底层证据分别沉淀在三份正交审计中：[真案全链路取证](2026-12-15-screenshot-state-forensics.md)、[状态与 DSH 骨架审计](2026-12-15-not-ready-state-audit.md)、[能力面审计](2026-12-15-capability-surface-audit.md)；交互定稿原型见 [ux/index.html](ux/index.html)。
-> **晋升消费方**：[2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)（运行态/CLI/围栏守卫，2 个 `protected` 变更）与 [2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)（驾驶舱投影与 UI 重构，3 个 `contract` 变更）。
+> **晋升消费方**：[2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../_archive/issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)（运行态/CLI/围栏守卫，2 个 `protected` 变更）与 [2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)（驾驶舱投影与 UI 重构，3 个 `contract` 变更）。
 
 ---
 
@@ -153,7 +153,7 @@ BizSim Lead 已启用 `mode: 'timed'`（600s 转 `continued`）的 `ask_user_que
 
 | Issue 卡（状态：`待落地`） | 规划 OpenSpec 变更（`landing_order`） | 审批级别 | 承载本设计章节与核心交付 |
 |---|---|---|---|
-| **[case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)** | `1. pack-compat-entry-and-decision-idempotency`（`run/lifecycle` + `run/protocol`） | `protected` | `bin/bsim.mjs` 兼容透传白名单（`accept-pack`/`migrate-case`/`status`）；`bsim decide --call-id` 幂等；同步 `contracts.ts` 状态联合 |
+| **[case-pack-recovery-and-hitl-boundary-guards](../../_archive/issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)** | `1. pack-compat-entry-and-decision-idempotency`（`run/lifecycle` + `run/protocol`） | `protected` | `bin/bsim.mjs` 兼容透传白名单（`accept-pack`/`migrate-case`/`status`）；`bsim decide --call-id` 幂等；同步 `contracts.ts` 状态联合 |
 | 同上 | `2. feedback-write-fence-and-checkpoint-ask-guard`（`agent/orchestration` + `run/protocol`） | `protected` | `human/FEEDBACK.md` + `deliverables/FINAL` 变体进写围栏；`ask_user_question` 保留前缀事前提问守卫；修正 `start/SKILL.md` 与 `COMMUNICATION.md` |
 | **[ux-v9-decision-desk-and-resilient-cockpit](../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)** | `1. cockpit-resilient-projection-and-situation-engine`（`cockpit/projection` + `cockpit/ui`） | `contract` | 只读投影扩列；`store.ts`/`format.ts`/`enhancements.tsx` `stale` 保鲜与监听指纹补盲；统一三轴派生 `deriveCaseSituation()` + DSH 推送协同 |
 | 同上 | `2. decision-desk-six-section-dossier-and-dsh-composer`（`cockpit/ui`） | `contract` | 全周期六段决策台；补回 `ValidationConditions` 等 4 字段；`not_ready` 保留证据与 `STUDIO_LABS`；与底部原生 `QuestionComposer`/`reveal()`/`InputBar` 协同 |

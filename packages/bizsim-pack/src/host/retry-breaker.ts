@@ -2,7 +2,7 @@ import path from 'node:path'
 import { lstatOrNull } from '../lib/case-ops.ts'
 import { readJsonObject } from '../lib/read.ts'
 import { isRecord } from '../lib/value.ts'
-import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
+import { BIZSIM_ERROR_CODES, type ProjectionBreakerSnapshot } from '../shared/contracts.ts'
 import {
   SHELL_TOOLS,
   detectShellExitFailure,
@@ -282,6 +282,22 @@ export function installRetryCircuitBreakerGuard(
       },
     }
   })
+}
+
+/** Read-only snapshot of an active retry-breaker trip for one session, or null. */
+export function readRetryBreakerSnapshot(
+  tracker: RetryBreakerTracker | null | undefined,
+  sessionId: string | null | undefined,
+): ProjectionBreakerSnapshot | null {
+  if (!tracker || typeof sessionId !== 'string' || sessionId.trim() === '') return null
+  const active = tracker.streaks.get(sessionId.trim())
+  if (!active || active.count < active.threshold) return null
+  return {
+    active: true,
+    signature: active.signature,
+    count: active.count,
+    threshold: active.threshold,
+  }
 }
 
 /**
