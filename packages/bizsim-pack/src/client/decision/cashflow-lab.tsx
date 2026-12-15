@@ -246,6 +246,57 @@ export function hasCashflowLabData(studio?: StudioData | null): boolean {
   return Boolean(cashflow && Array.isArray(cashflow.strategies) && cashflow.strategies.length > 0)
 }
 
+export interface StudioLabHeaderProps {
+  title: string
+  labProps: StudioLabProps
+  localFilled: boolean
+  onLocalFilled: () => void
+  onReset: () => void
+  buildDraft: () => string
+}
+
+/** Shared read-only lab card header with reset and draft handoff controls. */
+export function renderStudioLabHeader(props: StudioLabHeaderProps): ReactElement {
+  const { labProps } = props
+  const t = labProps.t
+  const canDraft = typeof labProps.inputActions?.setDraft === 'function'
+  const filled = labProps.draftAck ? labProps.draftAck.filled : props.localFilled
+  const showAck = filled && typeof labProps.openView !== 'function'
+  return (
+    <div className="bsim-card-head">
+      <div className="bsim-card-title">
+        {props.title}
+        <Tag tone="info">{tr(t, 'studio.whatIfReadOnly')}</Tag>
+      </div>
+      <div className="bsim-studio-actions">
+        <DshButton type="button" variant="ghost" size="sm" onClick={props.onReset}>
+          {tr(t, 'studio.whatIfReset')}
+        </DshButton>
+        {canDraft
+          ? (
+            <DshButton
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                labProps.inputActions?.setDraft?.(props.buildDraft())
+                if (typeof labProps.openView === 'function') labProps.openView('chat', '')
+                else if (labProps.draftAck) labProps.draftAck.onFilled()
+                else props.onLocalFilled()
+              }}
+            >
+              {tr(t, 'studio.whatIfAsk')}
+            </DshButton>
+          )
+          : null}
+        {showAck
+          ? <span className="bsim-note" role="status" style={{ margin: 0 }}>{tr(t, 'brief.draftReady')}</span>
+          : null}
+      </div>
+    </div>
+  )
+}
+
 /** Read-only interactive multi-period cashflow & TCO comparison lab inside Decision Studio. */
 export function CashflowLab(props: StudioLabProps): ReactElement | null {
   const t = props.t
@@ -253,6 +304,7 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
   const [revenuePct, setRevenuePct] = useState(100)
   const [fixedCostPct, setFixedCostPct] = useState(100)
   const [capexPct, setCapexPct] = useState(100)
+  const [localDraftSent, setLocalDraftSent] = useState(false)
   const runPathRef = useRef(props.runPath)
 
   useEffect(() => {
@@ -261,6 +313,7 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
       setRevenuePct(100)
       setFixedCostPct(100)
       setCapexPct(100)
+      setLocalDraftSent(false)
     }
   }, [props.runPath])
 
@@ -277,7 +330,6 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
   }
   const evaluated = result.evaluated
 
-  const canDraft = typeof props.inputActions?.setDraft === 'function'
   const horizonLabel = trParams(t, 'studio.cashflowHorizon', {
     periods: evaluated.horizon_periods,
     unit: evaluated.period_unit === 'quarter'
@@ -308,48 +360,24 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
 
   return (
     <section className={`bsim-card bsim-whatif-lab bsim-cashflow-lab ${studioStyles.studioSection}`}>
-      <div className="bsim-card-head">
-        <div className="bsim-card-title">
-          {tr(t, 'studio.cashflowTitle')}
-          <Tag tone="info">{tr(t, 'studio.whatIfReadOnly')}</Tag>
-        </div>
-        <div className="bsim-studio-actions">
-          <DshButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setRevenuePct(100)
-              setFixedCostPct(100)
-              setCapexPct(100)
-            }}
-          >
-            {tr(t, 'studio.whatIfReset')}
-          </DshButton>
-          {canDraft
-            ? (
-              <DshButton
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  const draft = buildCashflowDraft(
-                    t,
-                    evaluated.currency,
-                    evaluated.period_unit,
-                    { revenuePct, fixedCostPct, capexPct },
-                    evaluated,
-                  )
-                  props.inputActions?.setDraft?.(draft)
-                  props.openView?.('chat', '')
-                }}
-              >
-                {tr(t, 'studio.whatIfAsk')}
-              </DshButton>
-            )
-            : null}
-        </div>
-      </div>
+      {renderStudioLabHeader({
+        title: tr(t, 'studio.cashflowTitle'),
+        labProps: props,
+        localFilled: localDraftSent,
+        onLocalFilled: () => { setLocalDraftSent(true) },
+        onReset: () => {
+          setRevenuePct(100)
+          setFixedCostPct(100)
+          setCapexPct(100)
+        },
+        buildDraft: () => buildCashflowDraft(
+          t,
+          evaluated.currency,
+          evaluated.period_unit,
+          { revenuePct, fixedCostPct, capexPct },
+          evaluated,
+        ),
+      })}
 
       <div className="bsim-cashflow-meta">
         <span>{horizonLabel}</span>

@@ -85,9 +85,7 @@ function humanMissingKeys(missing: readonly MissingFieldItem[]): string[] {
 }
 
 function faultTagTone(fault: string): TagTone {
-  if (fault === 'corrupt' || fault === 'breaker_tripped' || fault === 'blocked') return 'danger'
-  if (fault !== 'none') return 'warn'
-  return 'neutral'
+  return (fault === 'corrupt' || fault === 'breaker_tripped' || fault === 'blocked') ? 'danger' : 'warn'
 }
 
 function sourceReadinessTone(readiness?: string | null): TagTone {
@@ -293,35 +291,19 @@ function BlockerAlertList(props: {
   )
 }
 
-function DossierNowSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
-  const { t, p, vm } = props
-  const sit = vm.situation
-  const compat = p.pack_compat
-  const breaker = p.breaker
-  const activeCallId = sit.activeCallId
-  const canReveal = Boolean(activeCallId && props.sessionId && props.onRevealQuestion && !props.readonly)
-  const missing = asList(p.missing)
-  const humanItems = props.notReady ? humanMissingKeys(missing) : []
-  const liveSteps = deriveStageSpine(p).steps.filter(s => s.state !== 'n/a')
+export function CompatBreakerBanners(props: {
+  t: Translator
+  syncStale?: boolean | undefined
+  compat?: ProjectionData['pack_compat'] | undefined
+  breaker?: ProjectionData['breaker'] | undefined
+}): ReactElement {
+  const { t, syncStale, compat, breaker } = props
   const compatBanner = compat && (compat.status === 'compatible_drift' || compat.status === 'incompatible' || compat.status === 'legacy')
     ? compat
     : null
-  const isLiveWaiting = !props.readonly && Boolean(p.run?.phase && p.run.phase !== 'closed') && Boolean(vm.pendingHitl)
-
   return (
-    <section className="bsim-card bsim-card--plain" data-dossier-section="now">
-      <div className={studioStyles.dossierSectionHead}>
-        <div className="bsim-card-title">{tr(t, 'dossier.now')}</div>
-        <div className={studioStyles.dossierTagRow}>
-          <Tag tone={sit.owner === 'human' ? 'warn' : 'info'}>{tr(t, `situation.stage.${sit.stage}`, sit.stage)}</Tag>
-          <Tag tone={sit.owner === 'human' ? 'warn' : 'neutral'}>{tr(t, `situation.owner.${sit.owner}`, sit.owner)}</Tag>
-          {sit.fault !== 'none'
-            ? <Tag tone={faultTagTone(sit.fault)}>{tr(t, `situation.fault.${sit.fault}`, sit.fault)}</Tag>
-            : null}
-        </div>
-      </div>
-
-      {vm.syncStale
+    <>
+      {syncStale
         ? <div className="bsim-state bsim-state--error">{tr(t, 'dossier.syncStaleBanner')}</div>
         : null}
       {breaker?.active
@@ -354,6 +336,34 @@ function DossierNowSection(props: DossierRenderProps & { vm: CaseViewModel }): R
           </div>
         )
         : null}
+    </>
+  )
+}
+
+function DossierNowSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
+  const { t, p, vm } = props
+  const sit = vm.situation
+  const activeCallId = sit.activeCallId
+  const canReveal = Boolean(activeCallId && props.sessionId && props.onRevealQuestion && !props.readonly)
+  const missing = asList(p.missing)
+  const humanItems = props.notReady ? humanMissingKeys(missing) : []
+  const liveSteps = deriveStageSpine(p).steps.filter(s => s.state !== 'n/a')
+  const isLiveWaiting = !props.readonly && Boolean(p.run?.phase && p.run.phase !== 'closed') && Boolean(vm.pendingHitl)
+
+  return (
+    <section className="bsim-card bsim-card--plain" data-dossier-section="now">
+      <div className={studioStyles.dossierSectionHead}>
+        <div className="bsim-card-title">{tr(t, 'dossier.now')}</div>
+        <div className={studioStyles.dossierTagRow}>
+          <Tag tone={sit.owner === 'human' ? 'warn' : 'info'}>{tr(t, `situation.stage.${sit.stage}`, sit.stage)}</Tag>
+          <Tag tone={sit.owner === 'human' ? 'warn' : 'neutral'}>{tr(t, `situation.owner.${sit.owner}`, sit.owner)}</Tag>
+          {sit.fault !== 'none'
+            ? <Tag tone={faultTagTone(sit.fault)}>{tr(t, `situation.fault.${sit.fault}`, sit.fault)}</Tag>
+            : null}
+        </div>
+      </div>
+
+      {CompatBreakerBanners({ t, syncStale: vm.syncStale, compat: p.pack_compat, breaker: p.breaker })}
 
       <BlockerAlertList t={t} blockers={p.blockers} />
       {liveSteps.length > 0 ? <LiveStepStrip t={t} steps={liveSteps} className="bsim-live-steps" /> : null}
@@ -524,6 +534,7 @@ function DossierConclusionSection(props: DossierRenderProps & { vm: CaseViewMode
                   openDocument={props.openDocument}
                   inputActions={props.readonly || !vm.situation.canAct ? null : props.inputActions}
                   openView={props.stayInDesk ? undefined : props.openView}
+                  draftAck={props.draftAck}
                 />
               )
               : null}
@@ -803,7 +814,7 @@ function DossierDeliverySection(props: DossierRenderProps & { vm: CaseViewModel 
           sessionId={props.sessionId}
           preferRunHref={props.preferRunHref}
           runPath={vm.runPath}
-          finalExists={props.notReady ? vm.finalExists : false}
+          finalExists={props.notReady || props.mode === 'preview' ? vm.finalExists : false}
           openDocument={props.openDocument}
           finalLabel={tr(t, 'brief.final')}
           steps={p.process?.steps}
@@ -831,7 +842,7 @@ export function FullLifecycleDossier(props: DossierRenderProps): ReactElement {
   const { t, p, studio } = props
   const vm = deriveCaseViewModel({
     projection: p,
-    allowImplicitReadiness: !props.notReady,
+    allowImplicitReadiness: !props.notReady && props.mode !== 'preview',
     studioDetail: studio,
     studioError: props.studioError,
     readonly: props.readonly,

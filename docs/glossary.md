@@ -45,7 +45,8 @@ used by [distribution/contract](distribution/contract.md); do not coin a variant
 | 红队 | Red Team | Adversarial failure modes and kill criteria | `work/red-team.md` | second critic |
 | 候选方案 | Candidate (C-*) | A comparable, verifiable plan proposal | `candidates/C*/PLAN.md` | final plan |
 | PEV | Planner / Executor / Validator | Bounded validation lanes; PEV-A assessment, PEV-C candidate | `pev/` | business execution |
-| 决策简报 | Decision Brief (FINAL) | Sole terminal deliverable | `deliverables/FINAL.md` | report, assessment |
+| 评估结论 | Assessment Verdict | Structured pre-close call and assumptions ledger | `assessment/DECISION.json` | decision brief, FINAL |
+| 决策简报 | Decision Brief (FINAL) | Sole terminal deliverable | `deliverables/FINAL.md` | report, assessment verdict |
 | 推演轮次 | Iteration | One material cycle in a run | `state.json#iteration` | chat turn |
 | 人类决策 | Human Decision | Business choice or adoption, recorded append-only | `decisions/DECISIONS.md` | agent conclusion |
 | 硬停止 | Hard Stop | A protected invariant is invalid or uncertain | `bsim` status / issue | ordinary uncertainty |

@@ -25,10 +25,12 @@ import { resetSettings } from './contract/settings.ts'
 import { injectSurfaceStyles } from './contract/shell.tsx'
 import { resetStore } from './contract/store.ts'
 import type { ClientPluginContext } from './contract/types.ts'
-import { Brief, briefDocument, briefNotReady } from './decision/brief.tsx'
+import { Brief } from './decision/brief.tsx'
+import { briefNotReady, isUnreadableBrief } from './decision/brief-not-ready.tsx'
 import { DecisionView } from './decision/decision-studio.tsx'
+import { renderFullDossier } from './decision/dossier-sections.tsx'
 import { CaseDocActions } from './doc-actions/doc-actions.tsx'
-import { registerExpertToolViews } from './expert/tool-views.tsx'
+import { registerExpertToolViews, registerTypedToolViews } from './expert/tool-views.tsx'
 import { HeroOptionsEntry, QuickstartDock, resetQuickstartState } from './intake/quickstart.tsx'
 import { ProcessTab } from './process/process.tsx'
 import { SettingsEntry, SettingsTab } from './settings/settings.tsx'
@@ -228,8 +230,12 @@ export function apply(ctx: ClientPluginContext): void {
         onNewSimulation={startNewLeadSimulation}
         onUseDefaultWorkspace={switchToDefaultWorkspace}
         pickProject={() => chooseProject(ctx)}
-        renderBriefDocument={briefDocument}
-        renderBriefNotReady={briefNotReady}
+        renderBriefDocument={previewProps => (isUnreadableBrief(previewProps.p)
+          ? briefNotReady({ ...previewProps, mode: 'preview', readonly: true })
+          : renderFullDossier({ ...previewProps, mode: 'preview', readonly: true }))}
+        renderBriefNotReady={previewProps => (isUnreadableBrief(previewProps.p)
+          ? briefNotReady({ ...previewProps, mode: 'preview', readonly: true })
+          : renderFullDossier({ ...previewProps, mode: 'preview', readonly: true, notReady: true }))}
       />
     ))
   )), 'bizsim-cases: main panel')
@@ -349,6 +355,7 @@ export function apply(ctx: ClientPluginContext): void {
   )), 'bizsim: quickstart dock')
 
   registerExpertToolViews(ctx, { ns: NS, t, openResource, openDocument })
+  registerTypedToolViews(ctx, { ns: NS, t })
 
   ctx.effect(() => ctx.slots.inject('sidebar.right.tab.document.actions', () => (
     ctx.slots.register({

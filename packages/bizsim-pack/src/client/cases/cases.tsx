@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactElement } from
 import { classifyPickerError, createLatestAction, resolvePickerTimeoutMs, type LatestActionController } from '../contract/async-guard.ts'
 import { caseQuestion, groupCases, isClosedCaseRow, joinCases, rowNeedsHuman, sessionLivenessOf, unreadableRowHint } from '../contract/cases.ts'
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../contract/dsh-primitives.tsx'
-import { projectionState, useDefaultWorkspaceName } from '../contract/format.ts'
+import { localeOf, projectionState, useDefaultWorkspaceName } from '../contract/format.ts'
 import { RunSetState } from '../contract/helpers.tsx'
 import { isDshDefaultWorkspacePath } from '../contract/intake-actions.tsx'
 import { FinalLink, Section, Skeleton, StateBox } from '../contract/primitives.tsx'
 import { normalizePath, useCases, useProjection } from '../contract/store.ts'
+import { useStudio } from '../contract/studio-store.ts'
 import { fill, text, tr } from '../contract/style.ts'
 import {
   asList,
@@ -37,6 +38,7 @@ function unreadableDetailBody(t: Translator, row?: CaseRunRow | null): ReactElem
 
 function CaseDetailPane(props: {
   t: Translator
+  locale?: LocaleGetter | undefined
   selected: JoinedCaseItem
   showWorkspace: boolean
   sessionId: string | null
@@ -54,6 +56,7 @@ function CaseDetailPane(props: {
   const rowError = selected.row.error ?? ''
   const key = !rowError ? selected.row.path : null
   const view = useProjection(key)
+  const studioView = useStudio(key)
   const docSessionId = selected.row.sessionId || props.sessionId || null
   const openWithDoc = props.openWithDoc
   const propOpenDoc = props.openDocument
@@ -100,13 +103,16 @@ function CaseDetailPane(props: {
     const previewProps: BriefPreviewRenderProps = {
       t,
       p,
+      studio: studioView.data,
+      studioError: key ? studioView.error : null,
       cwd: selected.row.path,
       sessionId: docSessionId,
+      locale: localeOf({ locale: props.locale }),
       preferRunHref: true,
       readonly: true,
       openDocument: openDetailDocument,
     }
-    if (p.readiness?.state === 'not_ready') {
+    if (p.readiness?.state !== 'ready' && p.readiness?.state !== 'ready_with_gaps') {
       body = props.renderBriefNotReady
         ? props.renderBriefNotReady(previewProps)
         : <StateBox>{tr(t, 'brief.notReady')}</StateBox>
@@ -587,6 +593,7 @@ export function Cases(props: CasesProps): ReactElement {
         ? (
           <CaseDetailPane
             t={t}
+            locale={props.locale}
             selected={selectedItem}
             showWorkspace={showWorkspace}
             sessionId={selectedItem.row.sessionId || resolvedSessionId || fallbackSessionId || null}

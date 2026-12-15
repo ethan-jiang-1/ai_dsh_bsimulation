@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { MULTI_PERIOD_CASHFLOW_METHOD_ID } from '../../shared/methods/multi-period-cashflow.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
-import { DshButton } from '../contract/dsh-primitives.tsx'
-import { Tag } from '../contract/primitives.tsx'
 import { tr } from '../contract/style.ts'
 import type {
   StudioData,
@@ -16,7 +14,7 @@ import {
   extractWhatIfDrivers,
   formatWhatIfMetricLabel,
 } from '../contract/what-if-calc.ts'
-import { CashflowLab, hasCashflowLabData } from './cashflow-lab.tsx'
+import { CashflowLab, renderStudioLabHeader, hasCashflowLabData } from './cashflow-lab.tsx'
 import { BasisRefChip } from './charts.tsx'
 import studioStyles from './decision-studio.module.css'
 
@@ -29,49 +27,27 @@ export function WhatIfLab(props: StudioLabProps): ReactElement | null {
   const studio = props.studio
   const drivers = extractWhatIfDrivers(studio)
   const [overrides, setOverrides] = useState<Record<string, number>>({})
+  const [localDraftSent, setLocalDraftSent] = useState(false)
   const runPathRef = useRef(props.runPath)
   useEffect(() => {
     if (runPathRef.current !== props.runPath) {
       runPathRef.current = props.runPath
       setOverrides({})
+      setLocalDraftSent(false)
     }
   }, [props.runPath])
   if (drivers.length === 0) return null
   const results = evaluateWhatIf(studio, overrides)
-  const canDraft = typeof props.inputActions?.setDraft === 'function'
   return (
     <section className={`bsim-card bsim-whatif-lab ${studioStyles.studioSection}`}>
-      <div className="bsim-card-head">
-        <div className="bsim-card-title">
-          {tr(t, 'studio.whatIfTitle')}
-          <Tag tone="info">{tr(t, 'studio.whatIfReadOnly')}</Tag>
-        </div>
-        <div className="bsim-studio-actions">
-          <DshButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => { setOverrides({}) }}
-          >
-            {tr(t, 'studio.whatIfReset')}
-          </DshButton>
-          {canDraft
-            ? (
-              <DshButton
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  props.inputActions?.setDraft?.(buildWhatIfDraft(t, drivers, overrides, results))
-                  props.openView?.('chat', '')
-                }}
-              >
-                {tr(t, 'studio.whatIfAsk')}
-              </DshButton>
-            )
-            : null}
-        </div>
-      </div>
+      {renderStudioLabHeader({
+        title: tr(t, 'studio.whatIfTitle'),
+        labProps: props,
+        localFilled: localDraftSent,
+        onLocalFilled: () => { setLocalDraftSent(true) },
+        onReset: () => { setOverrides({}) },
+        buildDraft: () => buildWhatIfDraft(t, drivers, overrides, results),
+      })}
       <div className="bsim-whatif-kpis">
         {results.map((r) => {
           const deltaStr = r.delta === 0 ? '±0' : (r.delta > 0 ? `+${r.delta}` : String(r.delta))

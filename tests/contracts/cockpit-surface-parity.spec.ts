@@ -28,10 +28,12 @@ import type {
   Translator,
   ValidationCondition,
 } from '../../packages/bizsim-pack/src/client/contract/types.ts'
-import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
+import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'
+import { Brief, briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx'
 import { CaseCard } from '../../packages/bizsim-pack/src/client/cases/case-card.tsx'
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
+import { renderFullDossier } from '../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx'
 import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx'
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
@@ -41,6 +43,7 @@ import { advance as advanceCmd } from '../../packages/bizsim-pack/scripts/bsim/c
 import { decide as decideCmd } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
 import { ensureBrief, sampleBrief, writeBriefFile } from '../helpers/brief.ts'
 import { BP, confirmFrame, syncEvidenceHeaders, writeAssessment, writeBasis, writeCandidate, writePanel, writePevLane, writeScenarios } from '../helpers/run.ts'
+import { mountDomContainer, requestUrl, waitForCondition } from '../helpers/whole-client-harness.ts'
 
 const resolveRealReact = () => ({ React, renderToStaticMarkup })
 const DICTS: Record<'zh' | 'en', Record<string, string>> = {
@@ -847,7 +850,7 @@ test('Decision Desk WhatIfLab never nests interactive BasisRefChip buttons insid
   assert.match(html, /class="bsim-ref-chip"/, 'BasisRefChip still renders alongside slider label')
 })
 
-test('Decision Desk renders six-section full-lifecycle dossier, preserves middle states under lock, and restores dropped fields', () => {
+test('Decision Desk renders six-section full-lifecycle dossier, preserves middle states under lock, and restores dropped fields', async () => {
   const { React: RealReact, renderToStaticMarkup: renderHtml } = resolveRealReact()
   const t = makeTranslator('zh')
   const studio: StudioData = {
@@ -975,7 +978,7 @@ test('Decision Desk renders six-section full-lifecycle dossier, preserves middle
     ...readyProjection,
     run: { ...readyProjection.run, phase: 'simulated', status: 'draft_by_agent' },
     readiness: { state: 'not_ready', completeness: 'missing:crux[0].formula_ref' },
-    pack_compat: { status: 'compatible_drift', recordedVersion: '0.6.1', installedVersion: '0.6.5', recoverable: true, commands: ['bsim upgrade --run <run> --accept'] },
+    pack_compat: { status: 'compatible_drift', recordedVersion: '0.6.1', installedVersion: '0.6.5', recoverable: true, commands: ['bsim accept-pack <run>'] },
     blockers: [{ kind: 'pack_compat', code: 'compatible_drift', message: 'agent pack compatible_drift (0.6.1 vs 0.6.5)', recoverable: true }],
     missing: [{ field: 'crux[0].formula_ref', why: 'must use registered formula ID' }],
     ask: undefined,
@@ -989,8 +992,253 @@ test('Decision Desk renders six-section full-lifecycle dossier, preserves middle
     stayInDesk: true,
     inputActions: { setDraft: () => {} },
   }))
+  const multiStudio: StudioData = {
+    ...studio,
+    sources: [
+      { id: 'SRC-1', kind: 'bp', locator: 'input/bp.md', readiness: 'evidence_ready' },
+      { id: 'SRC-2', kind: 'web', locator: 'https://ref.example', readiness: 'reference_only' },
+      { id: 'SRC-3', kind: 'note', locator: 'missing/file.md', readiness: 'missing' },
+      { id: 'SRC-4', kind: 'memo', locator: 'other/note.md', readiness: 'pending' },
+    ],
+  }
+  const { mountEl, root, cleanup } = mountDomContainer()
+  const openedDocs: string[] = []
+  const openedViews: Array<{ view: string; arg: string }> = []
+  const drafts: string[] = []
+  const reveals: Array<{ sid: string; cid?: string | undefined }> = []
+  let acked = false
+  try {
+    root.render(RealReact.createElement(decisionDocument, {
+      t,
+      p: { ...readyProjection, publish: { published: true, verified: true, finalExists: true, receiptCount: 2, status: 'published' } },
+      studio: multiStudio,
+      cwd: '/ws/runs/case-b2-ready',
+      sessionId: 's-b2',
+      locale: 'zh',
+      openDocument: (_s, _r, rel) => { openedDocs.push(rel); return true },
+      openView: (v, a) => { openedViews.push({ view: v, arg: a }) },
+      userQuestions: { active: [{ callId: 'call_rev_1', state: 'continued', questions: [{ id: 'h1_review_route' }] }] },
+      onRevealQuestion: (sid, cid) => { reveals.push({ sid, cid }); return true },
+    }))
+    await waitForCondition(() => Boolean(mountEl.querySelector('[data-reveal-question="call_rev_1"]')), 2000, 'mounted ready dossier')
+    mountEl.querySelector<HTMLButtonElement>('[data-reveal-question="call_rev_1"]')?.click()
+    ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.getAttribute('title') === 'scenarios/SCENARIOS.md')?.click()
+    ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t('studio.backToChat')))?.click()
+
+    const draftNotReady = {
+      ...notReadyProjection,
+      publish: { published: false, verified: false, finalExists: false, receiptCount: 0, status: 'draft' },
+      ask: undefined,
+    }
+    root.render(RealReact.createElement(briefNotReady, {
+      t,
+      p: draftNotReady,
+      studio: multiStudio,
+      cwd: '/ws/runs/case-b2-ready',
+      sessionId: 's-b2',
+      stayInDesk: false,
+      inputActions: { setDraft: (d) => { drafts.push(d) } },
+      openView: (v, a) => { openedViews.push({ view: v, arg: a }) },
+    }))
+    await waitForCondition(() => Boolean([...mountEl.querySelectorAll('button')].find(b => b.textContent?.includes(t('brief.askInChat')))), 2000, 'notReady askInChat with openView')
+    ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t('brief.askInChat')))?.click()
+
+    const draftAck = { filled: false, onFilled: () => { acked = true } }
+    root.render(RealReact.createElement(briefNotReady, {
+      t,
+      p: draftNotReady,
+      studio: multiStudio,
+      cwd: '/ws/runs/case-b2-ready',
+      sessionId: 's-b2',
+      stayInDesk: true,
+      inputActions: { setDraft: (d) => { drafts.push(d) } },
+      draftAck,
+    }))
+    await waitForCondition(() => Boolean([...mountEl.querySelectorAll('button')].find(b => b.textContent?.includes(t('brief.askInChat')))), 2000, 'notReady askInChat inDesk')
+    ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t('brief.askInChat')))?.click()
+    ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t('studio.whatIfAsk')))?.click()
+    await waitForCondition(() => acked, 2000, 'WhatIfLab invokes draftAck.onFilled under stayInDesk')
+
+    draftAck.filled = true
+    root.render(RealReact.createElement(briefNotReady, {
+      t,
+      p: draftNotReady,
+      studio: multiStudio,
+      cwd: '/ws/runs/case-b2-ready',
+      sessionId: 's-b2',
+      stayInDesk: true,
+      inputActions: { setDraft: (d) => { drafts.push(d) } },
+      draftAck,
+    }))
+    await waitForCondition(() => (mountEl.textContent ?? '').includes(t('brief.draftReady')), 2000, 'WhatIfLab shows draftReady status when draftAck.filled is true')
+
+    assert.equal(reveals.length, 1)
+    assert.ok(openedDocs.includes('scenarios/SCENARIOS.md'))
+    assert.ok(openedViews.some(v => v.view === 'chat'))
+    assert.equal(drafts.length, 3)
+    assert.equal(acked, true)
+  } finally {
+    cleanup()
+  }
+
   assert.match(notReadyHtml, /data-dossier-section="evidence"/)
   assert.match(notReadyHtml, /SRC-1/)
   assert.match(notReadyHtml, /bsim-whatif-lab/)
   assert.doesNotMatch(notReadyHtml, /Unit economics work if CAP stays bounded/)
+})
+
+test('Brief adapts between live pulse and blank historical six-section dossier while separating commercial terms', async () => {
+  const { React: RealReact, renderToStaticMarkup: renderHtml } = resolveRealReact()
+  const t = makeTranslator('zh')
+  resetStore()
+  const prevFetch = globalThis.fetch
+  const sampleProj: ProjectionData = {
+    run: {
+      id: 'case-b3-adapt',
+      path: '/ws/runs/case-b3-adapt',
+      type: 'decision_review',
+      phase: 'reviewed',
+      status: 'human_review_needed',
+      question: 'Open Berlin hub?',
+      as_of: '2026-12-15T10:00:00Z',
+    },
+    readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled' },
+    brief: {
+      call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'Need local partner SLA' },
+      crux: [{ claim: 'Partner SLA < 48h', why: 'Protects retention', status: 'verified', falsifier: 'SLA slips > 72h' }],
+      gaps: [{ gap: 'Local counsel signoff', impact: 'Blocks contract', owner: 'legal', route: 'verify', due: '2026-12-22' }],
+      against: { dissent: [{ lens: 'ops', claim: 'Hiring lag', what_would_resolve: 'Sign recruiter' }] },
+      change: [],
+    },
+    ask: { question: 'Pick route?', hitl: { type: 'review_route', phase: 'reviewed' }, options: [] },
+    audit: { dids: 1, sources: 1, decisions: 1, checks: 1 },
+    final: { exists: true },
+  }
+  const notReadySampleProj: ProjectionData = {
+    ...sampleProj,
+    run: { ...sampleProj.run, phase: 'simulated', status: 'draft_by_agent' },
+    readiness: { state: 'not_ready', completeness: 'missing:crux[0].formula_ref' },
+    missing: [{ field: 'crux[0].formula_ref', why: 'must use registered formula ID' }],
+    pack_compat: { status: 'compatible_drift', recordedVersion: '0.6.1', installedVersion: '0.6.5', recoverable: true, commands: ['bsim accept-pack <run>'] },
+    breaker: { active: true, signature: 'error:write:EACCES', count: 3, threshold: 3 },
+    readErrors: ['basis/BASIS.md: unreadable'],
+    errors: ['basis/BASIS.md: unreadable'],
+    process: { steps: [{ id: 'basis', state: 'ran' }], conditions: [{ id: 'CND-2', severity: 'critical', status: 'open', text: 'Board sign-off required' }] },
+  }
+  const studioPayload: StudioData = {
+    scenarios: [{ scenario: 'Berlin Downside', delta: '-15%', trigger: 'Burn > 80k', human_owner: 'ops' }],
+  }
+  globalThis.fetch = (input: RequestInfo | URL): Promise<Response> => {
+    const url = requestUrl(input)
+    if (url.includes('detail=studio')) {
+      return Promise.resolve(new Response(JSON.stringify(studioPayload), { status: 200, headers: { 'content-type': 'application/json' } }))
+    }
+    if (url.includes('s-b3-live-nr') || url.includes('s-b3-blank-nr')) {
+      return Promise.resolve(new Response(JSON.stringify(notReadySampleProj), { status: 200, headers: { 'content-type': 'application/json' } }))
+    }
+    if (url.includes('bizsim/projection')) {
+      return Promise.resolve(new Response(JSON.stringify(sampleProj), { status: 200, headers: { 'content-type': 'application/json' } }))
+    }
+    return Promise.resolve(new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } }))
+  }
+  const { mountEl, root, cleanup } = mountDomContainer()
+
+  try {
+    root.render(RealReact.createElement(Brief, {
+      t,
+      sessionId: 's-b3-live',
+      cwd: '/ws',
+      locale: 'zh',
+      session: { id: 's-b3-live', cwd: '/ws', blank: false },
+    }))
+    await waitForCondition(() => Boolean(mountEl.querySelector('[data-brief-mode="pulse"]')), 4000, 'live Brief renders pulse')
+    const liveHtml = mountEl.innerHTML
+    assert.match(liveHtml, /data-brief-mode="pulse"/)
+    assert.doesNotMatch(liveHtml, /data-dossier-section="against"/)
+    assert.doesNotMatch(liveHtml, /Partner SLA < 48h/)
+    assert.doesNotMatch(liveHtml, /ambient\.openStudio|在决策台继续/)
+
+    root.render(RealReact.createElement(Brief, {
+      t,
+      sessionId: 's-b3-live-nr',
+      cwd: '/ws',
+      locale: 'zh',
+      session: { id: 's-b3-live-nr', cwd: '/ws', blank: false },
+    }))
+    await waitForCondition(() => (mountEl.textContent ?? '').includes('1 项关键约束待闭环'), 4000, 'live not_ready Brief renders pulse warning')
+    const liveNrHtml = mountEl.innerHTML
+    const liveNrText = mountEl.textContent ?? ''
+    assert.match(liveNrHtml, /data-brief-mode="pulse"/)
+    assert.match(liveNrHtml, /1 项关键约束待闭环/)
+    assert.match(liveNrText, /部分文件读取失败/)
+    assert.match(liveNrText, /bsim accept-pack <run>/)
+    assert.match(liveNrText, /error:write:EACCES/)
+    assert.match(liveNrText, /简报还没准备好/)
+    assert.doesNotMatch(liveNrText, /正在推进商业推演/)
+    assert.doesNotMatch(liveNrHtml, /data-dossier-section="against"/)
+
+    root.render(RealReact.createElement(Brief, {
+      t,
+      sessionId: 's-b3-blank',
+      cwd: '/ws',
+      locale: 'zh',
+      session: { id: 's-b3-blank', cwd: '/ws', blank: true, projectionValues: { workingDirectory: '/ws/runs/case-b3-adapt' } },
+    }))
+    await waitForCondition(
+      () => Boolean(mountEl.querySelector('[data-brief-mode="dossier"]')) && (mountEl.textContent ?? '').includes('Berlin Downside'),
+      4000,
+      'blank historical Brief renders full six-section dossier with studio',
+    )
+    const blankHtml = mountEl.innerHTML
+    const blankText = mountEl.textContent ?? ''
+    assert.match(blankHtml, /data-brief-mode="dossier"/)
+    assert.match(blankHtml, /data-dossier-section="now"/)
+    assert.match(blankHtml, /data-dossier-section="against"/)
+    assert.match(blankText, /Partner SLA < 48h/)
+    assert.match(blankText, /Blocks contract/)
+
+    root.render(RealReact.createElement(Brief, {
+      t,
+      sessionId: 's-b3-blank-nr',
+      cwd: '/ws',
+      locale: 'zh',
+      session: { id: 's-b3-blank-nr', cwd: '/ws', blank: true, projectionValues: { workingDirectory: '/ws/runs/case-b3-adapt' } },
+    }))
+    await waitForCondition(
+      () => Boolean(mountEl.querySelector('[data-brief-mode="dossier"]')) && (mountEl.textContent ?? '').includes('Partner SLA < 48h'),
+      4000,
+      'blank not_ready Brief preserves full six-section dossier',
+    )
+    const blankNrHtml = mountEl.innerHTML
+    assert.match(blankNrHtml, /data-brief-mode="dossier"/)
+    assert.match(blankNrHtml, /data-dossier-section="now"/)
+    assert.match(mountEl.textContent ?? '', /Partner SLA < 48h/)
+
+    const casesPreviewHtml = renderHtml(renderFullDossier({
+      t,
+      p: { ...sampleProj, readiness: undefined },
+      studio: studioPayload,
+      cwd: '/ws/runs/case-b3-adapt',
+      sessionId: 's-b3-blank',
+      locale: 'zh',
+      mode: 'preview',
+      readonly: true,
+    }))
+    assert.match(casesPreviewHtml, /data-dossier-section="now"/)
+    assert.match(casesPreviewHtml, /data-dossier-section="evidence"/)
+    assert.match(casesPreviewHtml, /Berlin Downside/)
+    assert.doesNotMatch(casesPreviewHtml, /bsim-studio-actions/)
+    assert.doesNotMatch(casesPreviewHtml, /Need local partner SLA/, 'preview mode without readiness must never leak recommendation')
+
+    assert.equal(ZH['term.assessmentVerdict'], '评估结论')
+    assert.equal(EN['term.assessmentVerdict'], 'Assessment verdict')
+    assert.equal(ZH['term.decisionBrief'], '决策简报')
+    assert.equal(EN['term.decisionBrief'], 'Decision brief')
+    assert.match(ZH['brief.unreadable'] ?? '', /评估结论/)
+    assert.doesNotMatch(ZH['brief.unreadable'] ?? '', /简报文件/)
+  } finally {
+    cleanup()
+    globalThis.fetch = prevFetch
+    resetStore()
+  }
 })

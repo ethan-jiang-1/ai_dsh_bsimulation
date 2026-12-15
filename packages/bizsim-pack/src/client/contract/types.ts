@@ -414,6 +414,7 @@ export interface StudioLabProps {
   openDocument?: OpenDocumentFn | undefined
   inputActions?: InputActions | null | undefined
   openView?: ((view: string, arg: string) => void) | undefined
+  draftAck?: DraftAck | undefined
 }
 
 /** Component signature for one method-specific Studio lab view. */
@@ -522,6 +523,7 @@ export interface BriefPreviewRenderProps {
   cwd: string
   sessionId: string | null
   preferRunHref?: boolean | undefined
+  mode?: 'desk' | 'preview' | undefined
   readonly?: boolean | undefined
   studio?: StudioData | null | undefined
   studioError?: string | null | undefined

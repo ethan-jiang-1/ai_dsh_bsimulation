@@ -452,4 +452,49 @@ describe('Whole-Client DSH Web + BizSim intake, QuickstartDock, HeroOptionsEntry
       resetStore()
     }
   })
+
+  it('mounts registered tool.call.toolview slots for bizsim_calc, bizsim_state, and bizsim_check cleanly in whole-client runtime', async () => {
+    const prevFetch = globalThis.fetch
+    globalThis.fetch = makeBizSimFetchStub([])
+    const { mock } = makeWholeClientMock()
+    const { mountEl, root, cleanup } = mountDomContainer()
+    let client: TestClient | undefined
+    try {
+      client = await startWholeClient({ mock })
+      const clientCtx = readWholeClientCtx(client)
+      const t = clientCtx.locale.bind('bizsim')
+      const toolSlots = clientCtx.slots?.entries?.('tool.call.toolview') ?? []
+      const calcSlot = toolSlots.find(s => (s.key ?? s.options?.key) === 'bizsim_calc')
+      expect(calcSlot).toBeTruthy()
+      expect(toolSlots.some(s => (s.key ?? s.options?.key) === 'bizsim_state')).toBe(true)
+      expect(toolSlots.some(s => (s.key ?? s.options?.key) === 'bizsim_check')).toBe(true)
+      if (calcSlot?.component) {
+        root.render(React.createElement(calcSlot.component as React.ComponentType<Record<string, unknown>>, {
+          t,
+          toolName: 'bizsim_calc',
+          phase: 'result',
+          block: {
+            kind: 'tool-result',
+            args: { formula_ref: 'calc.runway.v1' },
+            content: [{
+              type: 'text',
+              text: JSON.stringify({
+                mode: 'formula',
+                method: 'what-if',
+                formula_result: { formula_ref: 'calc.runway.v1', value: 14.2, unit: 'months' },
+                outputs: [],
+              }),
+            }],
+          },
+        }))
+        await waitForCondition(() => (mountEl.textContent ?? '').includes('14.2'), 2000, 'bizsim_calc slot component renders formula result')
+        expect(mountEl.textContent ?? '').toContain('14.2')
+      }
+    } finally {
+      cleanup()
+      await client?.dispose()
+      globalThis.fetch = prevFetch
+      resetStore()
+    }
+  })
 })

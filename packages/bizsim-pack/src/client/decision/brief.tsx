@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { POLL_MS } from '../contract/constants.ts'
 import { unrefTimer } from '../contract/async-guard.ts'
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../contract/dsh-primitives.tsx'
-import { nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../contract/format.ts'
-import { briefNotReady, objectRows, renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
+import { localeOf, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../contract/format.ts'
+import { briefNotReady, isUnreadableBrief, objectRows, renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
+import { CompatBreakerBanners, renderFullDossier } from './dossier-sections.tsx'
 import {
   AskOptions,
   EvidenceFooter,
@@ -13,27 +14,191 @@ import {
   SurfaceHeader,
   Tag,
   ValidationConditions,
+  missingCategoryKey,
 } from '../contract/primitives.tsx'
 import { CockpitShell } from '../contract/shell.tsx'
-import { cwdKey, useProjection } from '../contract/store.ts'
-import { fill, reliabilityText, reversibilityLabel, text, tr } from '../contract/style.ts'
+import { cwdKey, useConnectionConnected, useProjection, useSessionUserQuestions } from '../contract/store.ts'
+import { useStudio } from '../contract/studio-store.ts'
+import { fill, reliabilityText, reversibilityLabel, text, tr, trParams } from '../contract/style.ts'
 import type {
   BriefPreviewRenderProps,
   CaseWorkspaceGroupRow,
   DissentRow,
   HubSectionViewProps,
+  ProjectionData,
   RedTeamRow,
   SessionSummary,
   TagTone,
+  Translator,
 } from '../contract/types.ts'
-import { deriveCaseViewModel } from '../contract/view-model.ts'
+import { deriveCaseViewModel, type CaseViewModel } from '../contract/view-model.ts'
 import { EvidenceCoverageBar } from './charts.tsx'
 
 export { briefNotReady }
 
 export interface BriefProps extends HubSectionViewProps {
   session?: SessionSummary | undefined
-  onOpenDecision?: (() => void) | undefined
+  readonly?: boolean | undefined
+}
+
+function pulseMissingKeys(p: ProjectionData): string[] {
+  const seen: Record<string, boolean> = {}
+  const keys: string[] = []
+  for (const item of p.missing ?? []) {
+    const key = missingCategoryKey(item.field)
+    if (!seen[key]) {
+      seen[key] = true
+      keys.push(key)
+    }
+    if (keys.length >= 3) break
+  }
+  return keys.length > 0 ? keys : ['brief.missingOther']
+}
+
+function criticalOpenCountOf(vm: CaseViewModel): number {
+  let count = 0
+  for (const item of vm.conditions) {
+    const sev = (item.severity ?? '').toLowerCase()
+    const st = (item.status ?? '').toLowerCase()
+    if (sev === 'critical' && (st === 'open' || st === 'unsatisfied' || st === 'pending')) {
+      count += 1
+    }
+  }
+  return count
+}
+
+function BriefPulse(props: {
+  t: Translator
+  p: ProjectionData
+  vm: CaseViewModel
+  cwd: string
+  sessionId: string | null
+  openDocument?: BriefPreviewRenderProps['openDocument'] | undefined
+  inputActions?: BriefPreviewRenderProps['inputActions'] | undefined
+  openView?: BriefPreviewRenderProps['openView'] | undefined
+  draftAck: { readonly filled: boolean; readonly onFilled: () => void }
+}): ReactElement {
+  const { t, p, vm, draftAck } = props
+  const draftFilled = draftAck.filled
+  const sit = vm.situation
+  const call = p.brief?.call ?? {}
+  const rec = vm.recommendation ? tr(t, `recommendation.${vm.recommendation}`, vm.recommendation) : null
+  const conf = vm.confidence ? tr(t, `confidence.${vm.confidence}`, vm.confidence) : null
+  const criticalCount = criticalOpenCountOf(vm)
+  const pendingType = vm.pendingHitl?.type ?? ''
+  const pulseHeadKey = vm.pendingHitl || sit.fault === 'blocked' ? 'brief.notReady' : 'brief.inProgress'
+  const heroTone = call.recommendation ? ` bsim-hero--${call.recommendation.replace(/[^a-z_]/gi, '')}` : ''
+
+  return (
+    <div className="bsim-doc" data-brief-mode="pulse">
+      {vm.degraded ? <div className="bsim-state bsim-state--error" style={{ marginBottom: 8 }}>{tr(t, 'brief.degraded')}</div> : null}
+      {!vm.degraded && vm.errors.gate.length
+        ? (
+          <div className="bsim-state bsim-state--error" style={{ marginBottom: 8 }}>
+            {fill(tr(t, 'brief.gateErrors'), { files: gateFileNames(vm.errors.gate) })}
+          </div>
+        )
+        : null}
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+        <Tag tone={sit.owner === 'human' ? 'warn' : 'info'}>{tr(t, `situation.stage.${sit.stage}`, sit.stage)}</Tag>
+        <Tag tone={sit.owner === 'human' ? 'warn' : 'neutral'}>{tr(t, `situation.owner.${sit.owner}`, sit.owner)}</Tag>
+        {sit.fault !== 'none'
+          ? <Tag tone={sit.fault === 'corrupt' || sit.fault === 'blocked' ? 'danger' : 'warn'}>{tr(t, `situation.fault.${sit.fault}`, sit.fault)}</Tag>
+          : null}
+        {criticalCount > 0
+          ? <Tag tone="danger">{trParams(t, 'brief.pulseCriticalOpen', { count: String(criticalCount) })}</Tag>
+          : null}
+      </div>
+
+      {CompatBreakerBanners({ t, syncStale: vm.syncStale, compat: p.pack_compat, breaker: p.breaker })}
+
+      {vm.status === 'not_ready'
+        ? (
+          <div className="bsim-state">
+            <div className="bsim-notready-head">
+              <strong>{tr(t, pulseHeadKey)}</strong>
+              {pendingType
+                ? <Tag tone="warn">{pendingType === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, `hitl.${pendingType}`, pendingType)}</Tag>
+                : null}
+            </div>
+            <p className="bsim-notready-lead">{tr(t, vm.pendingHitl ? 'brief.notReadyWaiting' : 'brief.notReadyLead')}</p>
+            <ul className="bsim-notready-list">
+              {pulseMissingKeys(p).map(k => <li key={k}>{tr(t, k)}</li>)}
+            </ul>
+            {vm.pendingHitl && vm.ask.question
+              ? <p className="bsim-ask-question" style={{ marginTop: 6 }}>{vm.ask.question}</p>
+              : null}
+            {vm.pendingHitl && vm.pendingAsk?.options?.length
+              ? <AskOptions t={t} ask={vm.pendingAsk} />
+              : null}
+            {vm.canDraftInComposer && !vm.pendingHitl
+              ? (
+                <div className="bsim-notready-actions">
+                  <DshButton
+                    variant="primary"
+                    size="sm"
+                    disabled={!sit.canAct}
+                    onClick={() => {
+                      props.inputActions?.setDraft?.(tr(t, 'brief.notReadyDraft'))
+                      if (typeof props.openView === 'function') props.openView('chat', '')
+                      else draftAck.onFilled()
+                    }}
+                  >
+                    {tr(t, 'brief.askInChat')}
+                  </DshButton>
+                  {draftFilled
+                    ? <p className="bsim-note" role="status" style={{ margin: 0 }}>{tr(t, 'brief.draftReady')}</p>
+                    : null}
+                </div>
+              )
+              : null}
+          </div>
+        )
+        : (
+          <section className={`bsim-hero${heroTone}`}>
+            <div className="bsim-hero-meta">
+              {rec ? <Tag tone={toneForRecommendation(call.recommendation)}>{rec}</Tag> : null}
+              {conf
+                ? (
+                  <span className="bsim-hero-confidence">
+                    {conf}
+                    <Meter level={call.confidence} label={conf} />
+                  </span>
+                )
+                : null}
+            </div>
+            {hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
+              ? <DshMarkdown className="bsim-hero-reason" text={text(call.confidence_reason, '')} t={t} />
+              : <p className="bsim-hero-reason">{text(call.confidence_reason, '')}</p>}
+            {vm.pendingHitl
+              ? (
+                <div className="bsim-hitl-cue" style={{ marginTop: 8 }}>
+                  <Tag tone="warn">{pendingType === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, `hitl.${pendingType}`, pendingType)}</Tag>
+                  {vm.ask.question ? <span className="bsim-note" style={{ margin: 0 }}>{vm.ask.question}</span> : null}
+                </div>
+              )
+              : null}
+          </section>
+        )}
+
+      <p className="bsim-next">
+        <strong>{`${tr(t, 'brief.next')}: `}</strong>
+        {nextStepLabel(t, p)}
+      </p>
+      <p className="bsim-note bsim-note--muted">{tr(t, 'brief.pulseOpenDesk')}</p>
+      <EvidenceFooter
+        t={t}
+        cwd={props.cwd}
+        sessionId={props.sessionId}
+        runPath={vm.runPath}
+        finalExists={vm.finalExists}
+        openDocument={props.openDocument}
+        finalLabel={tr(t, 'brief.final')}
+        steps={p.process?.steps}
+      />
+    </div>
+  )
 }
 
 export function Brief(props: BriefProps): ReactElement {
@@ -47,6 +212,8 @@ export function Brief(props: BriefProps): ReactElement {
   const bindRef = useRef<string | null>(null)
   const bindAttemptsRef = useRef({ scope: '', count: 0 })
   const [bindRetry, setBindRetry] = useState(0)
+  const [localFilled, setLocalFilled] = useState(false)
+  const draftAck = props.draftAck ?? { filled: localFilled, onFilled: () => { setLocalFilled(true) } }
   const reloadRef = useRef(view.reload)
   reloadRef.current = view.reload
   const noCase = projectionState(view).kind === 'no-case'
@@ -130,41 +297,84 @@ export function Brief(props: BriefProps): ReactElement {
   }, [props.sessionId, cwd, noCase, bindRetry])
 
   const p = view.data
+  const sessionObj = props.session ?? sessionInfo
+  const wsConnected = useConnectionConnected()
+  const userQuestions = useSessionUserQuestions(props.sessionId)
   const vm = deriveCaseViewModel({
     view,
-    session: props.session ?? sessionInfo,
+    session: sessionObj,
     cwd,
     missingWorkspace: !cwd && !props.sessionId,
+    wsConnected,
+    userQuestions,
     inputActions: props.inputActions,
     onResumePendingCase: props.onResumePendingCase,
   })
-  const isBlankViewer = vm.capabilities.readonly
+  const isHistoricalDossier = vm.capabilities.readonly || Boolean(props.readonly) || Boolean(sessionObj?.blank)
+  const studioView = useStudio(isHistoricalDossier ? key : null)
   const level = p?.process?.level ? tr(t, `level.${p.process.level}`, p.process.level) : null
   const readiness = p?.readiness?.state
     ? { label: tr(t, `readiness.${p.readiness.state}`, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
     : null
-  const body = renderCaseStatusOrNotReady({
+  const guardOrStatus = renderCaseStatusOrNotReady({
     t,
     vm,
     projection: p,
+    studio: isHistoricalDossier ? studioView.data : undefined,
+    studioError: isHistoricalDossier && key ? studioView.error : null,
     cwd,
     sessionId: props.sessionId,
+    locale: localeOf({ locale: props.locale }),
+    mode: isHistoricalDossier ? 'preview' : undefined,
+    readonly: isHistoricalDossier,
+    wsConnected,
+    userQuestions,
+    stayInDesk: isHistoricalDossier,
     openDocument: props.openDocument,
-    inputActions: props.inputActions,
+    inputActions: isHistoricalDossier ? null : props.inputActions,
     openView: props.openView,
-    draftAck: props.draftAck,
-    onResumePendingCase: props.onResumePendingCase,
-  }) ?? briefDocument({
-    t,
-    p: p ?? {},
-    cwd: cwd ?? '',
-    sessionId: props.sessionId ?? null,
-    readonly: isBlankViewer,
-    openDocument: props.openDocument,
-    onOpenDecision: props.onOpenDecision,
-    openView: props.openView,
+    draftAck,
     onResumePendingCase: props.onResumePendingCase,
   })
+  const isGuardOrUnreadable = (vm.status !== 'ready' && vm.status !== 'not_ready') || isUnreadableBrief(p)
+  let body: ReactElement
+  if (isGuardOrUnreadable && guardOrStatus) {
+    body = guardOrStatus
+  } else if (isHistoricalDossier) {
+    body = (
+      <div data-brief-mode="dossier">
+        {vm.status === 'not_ready' && guardOrStatus
+          ? guardOrStatus
+          : renderFullDossier({
+            t,
+            p: p ?? {},
+            studio: studioView.data,
+            studioError: key ? studioView.error : null,
+            cwd: cwd ?? '',
+            sessionId: props.sessionId ?? null,
+            locale: localeOf({ locale: props.locale }),
+            mode: 'preview',
+            readonly: true,
+            wsConnected,
+            userQuestions,
+            openDocument: props.openDocument,
+            onResumePendingCase: props.onResumePendingCase,
+          })}
+      </div>
+    )
+  } else {
+    body = BriefPulse({
+      t,
+      p: p ?? {},
+      vm,
+      cwd: cwd ?? '',
+      sessionId: props.sessionId ?? null,
+      openDocument: props.openDocument,
+      inputActions: props.inputActions,
+      openView: props.openView,
+      draftAck,
+    })
+  }
   if (props.embedded) {
     return <div className="bsim-embedded">{body}</div>
   }
@@ -188,9 +398,7 @@ export function Brief(props: BriefProps): ReactElement {
   )
 }
 
-export interface BriefDocumentProps extends BriefPreviewRenderProps {
-  onOpenDecision?: (() => void) | undefined
-}
+export type BriefDocumentProps = BriefPreviewRenderProps
 
 /** The artifacts named by gate errors, unique and order-stable ("human/FEEDBACK.md"). */
 export function gateFileNames(errors: readonly string[]): string {
@@ -267,9 +475,6 @@ export function briefDocument(props: BriefDocumentProps): ReactElement {
                 <Meter level={call.confidence} label={confidence} />
               </span>
             )
-            : null}
-          {typeof props.onOpenDecision === 'function'
-            ? <DshButton variant="ghost" size="sm" className="bsim-ml-auto" onClick={props.onOpenDecision}>{tr(t, 'ambient.openStudio')}</DshButton>
             : null}
         </div>
         {hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)

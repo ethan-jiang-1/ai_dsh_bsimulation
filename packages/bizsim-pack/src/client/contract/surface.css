@@ -164,6 +164,7 @@
 .bsim-popover-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary); padding: 2px 4px; }
 .bsim-dock { display: grid; gap: 6px; padding: 6px 10px; margin: 0 var(--dsh-composer-side-clearance, 0px) 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }
 :where(:has(> .bsim-view), main:has(.bsim-view)) .bsim-dock { display: none; }
+[data-conversation-content]:has(.bsim-view) [data-goal-bar] { display: none; }
 .bsim-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .bsim-dock-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .bsim-dock-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -223,7 +224,7 @@ div:has(> [data-slot="conversation.hero.options"] .bsim-hero-options) { flex: 0 
 .bsim-live-question { margin: 2px 0 8px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); }
 .bsim-live-steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; margin-bottom: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); font-size: 11px; color: var(--dsw-alias-label-secondary); }
 [data-slot="conversation.input.dock"]:has(.bsim-dock) [data-testid="todo-panel"] { display: none; }
-[data-slot="conversation.chat.turnTail"]:has([data-presented-files-row]) .bsim-turn-card-final { display: none; }
+[data-slot="conversation.chat.turnTail"]:has([data-presented-files-row]) :is(.bsim-turn-card-final, .bsim-turn-card) { display: none; }
 [data-slot="settings.action"] > * { display: none; }
 [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="\663e \793a \4ee3 \7801 \5de5 \4f5c \89c6 \56fe"]), [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="Show coding view"]), [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="\30b3 \30fc \30c7 \30a3 \30f3 \30b0 \30d3 \30e5 \30fc \3092 \8868 \793a"]), [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="Mostrar vista de codificaci\f3 n"]), [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="Afficher la vue de codage"]), [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="Codieransicht anzeigen"]), [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="\41f \43e \43a \430 \437 \430 \442 \44c  \43f \440 \435 \434 \441 \442 \430 \432 \43b \435 \43d \438 \435  \43a \43e \434 \438 \440 \43e \432 \430 \43d \438 \44f"]), [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="Mostrar visualiza\e7 \e3 o de codifica\e7 \e3 o"]) { display: none; }
 [data-composer-dock] > span:has(button[aria-haspopup="dialog"] svg[viewBox="0 0 14 14"]) { display: none; }

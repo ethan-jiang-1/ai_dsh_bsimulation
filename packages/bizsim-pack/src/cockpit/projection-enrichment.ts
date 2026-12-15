@@ -65,7 +65,7 @@ function collectPackCompat(state: RunState): ProjectionPackCompat {
       installedVersion,
       acceptedVersion,
       recoverable: true,
-      commands: ['bsim upgrade --run <run> --accept'],
+      commands: ['bsim accept-pack <run>'],
     }
   }
   if (cmp.status === 'mismatch') {
@@ -75,7 +75,7 @@ function collectPackCompat(state: RunState): ProjectionPackCompat {
       installedVersion,
       acceptedVersion,
       recoverable: true,
-      commands: ['bsim upgrade --run <run> --accept'],
+      commands: ['bsim accept-pack <run>'],
     }
   }
   return { status: 'matched', recordedVersion, installedVersion, acceptedVersion, recoverable: true, commands: [] }

@@ -75,6 +75,7 @@ and the client README how-to — four carriers, one owner; do not add a fifth.
 | No-go | 不进入 | No-go | translate the enum, not a code |
 | FINAL link | `FINAL` | `FINAL` | identifier |
 | Decision source | `DECISION.json` | `DECISION.json` | identifier |
+| Assessment verdict | 评估结论 | Assessment verdict | structured assessment call (`DECISION.json`), distinct from FINAL brief |
 | Judgment id | `D-*` | `D-*` | identifier |
 | Basis id | `B-*` | `B-*` | identifier |
 | Decision id | `DEC-*` | `DEC-*` | identifier |

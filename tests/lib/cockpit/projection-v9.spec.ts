@@ -113,7 +113,7 @@ test('buildProjection emits read-only v9 middle-state fields and StudioSourceIte
   const drifted = buildProjection(runDir)
   assert.equal(drifted.pack_compat.status, 'compatible_drift')
   assert.equal(drifted.pack_compat.recoverable, true)
-  assert.deepEqual(drifted.pack_compat.commands, ['bsim upgrade --run <run> --accept'])
+  assert.deepEqual(drifted.pack_compat.commands, ['bsim accept-pack <run>'])
   assert.equal(drifted.lineage.rerunCount, 1)
   assert.equal(drifted.publish.verified, true)
   assert.ok(drifted.blockers.some(b => b.kind === 'blocked'))
@@ -160,15 +160,19 @@ test('projectionRoute attaches read-only session retry breaker state when active
   assert.equal(readRetryBreakerSnapshot(tracker, 'sess-brk-1'), null)
 
   const listeners: Record<string, Array<(...args: unknown[]) => void>> = {}
+  const workspace = path.dirname(path.dirname(runDir))
+  const agent = { session: { header: { id: 'sess-brk-1', cwd: workspace, agentPreset: 'lead' } } }
   const ctx = {
     on(ev: string, fn: (...args: unknown[]) => void) {
       ;(listeners[ev] ??= []).push(fn)
       return () => {}
     },
+    get(name: string) {
+      return name === 'workingDirectory' ? { get: () => runDir } : undefined
+    },
     logger: () => ({ info() {}, warn() {}, error() {} }),
   }
   installRetryCircuitBreakerObserver(ctx, tracker)
-  const agent = { session: { header: { id: 'sess-brk-1', cwd: runDir, agentPreset: 'lead' } } }
   for (let i = 0; i < 3; i += 1) {
     for (const fn of listeners['tools/result'] ?? []) {
       fn({ name: 'write', agent }, { isError: true, error: { message: 'denied', info: { code: 'BIZSIM_HITL_WRITE_DENIED' } } })
@@ -201,4 +205,39 @@ test('projectionRoute attaches read-only session retry breaker state when active
   assert.equal(breaker?.active, true)
   assert.equal(breaker?.count, 3)
   assert.equal(breaker?.threshold, 3)
+
+  // Cross-run preview with the same ?session= must not bleed an unrelated run's breaker.
+  const otherRun = path.join(ws, 'runs/case-other-run')
+  initRun({ runDir: otherRun, bpPath: BP, runType: 'quick_review', question: 'Other?' })
+  const crossRun = await invokeRoute(
+    handler,
+    `/bizsim/projection?run=${encodeURIComponent(otherRun)}&session=sess-brk-1`,
+  )
+  assert.equal(crossRun.status, 200)
+  assert.equal(crossRun.body.breaker, undefined)
+
+  // Advancing state.json invalidates the tracked breaker snapshot automatically.
+  mutateState(runDir, (s) => { s.iteration += 1 })
+  const afterAdvance = await invokeRoute(
+    handler,
+    `/bizsim/projection?run=${encodeURIComponent(runDir)}&session=sess-brk-1`,
+  )
+  assert.equal(afterAdvance.status, 200)
+  assert.equal(afterAdvance.body.breaker, undefined)
+
+  // Fault-injection coverage: directory-shaped DECISIONS.md/present.jsonl and file-shaped candidates/ fail closed
+  const faultRun = path.join(ws, 'runs/case-faults')
+  initRun({ runDir: faultRun, bpPath: BP, runType: 'quick_review', question: 'Fault paths?' })
+  fs.mkdirSync(path.join(faultRun, 'research'), { recursive: true })
+  fs.writeFileSync(path.join(faultRun, 'research/plan.json'), JSON.stringify({ status: 'approved', urls: ['https://a.example'] }), 'utf8')
+  fs.rmSync(path.join(faultRun, 'logs/present.jsonl'), { recursive: true, force: true })
+  fs.mkdirSync(path.join(faultRun, 'logs/present.jsonl'), { recursive: true })
+  fs.rmSync(path.join(faultRun, 'candidates'), { recursive: true, force: true })
+  fs.writeFileSync(path.join(faultRun, 'candidates'), 'not-a-dir', 'utf8')
+  fs.rmSync(path.join(faultRun, 'decisions/DECISIONS.md'), { force: true })
+  fs.mkdirSync(path.join(faultRun, 'decisions/DECISIONS.md'), { recursive: true })
+  const faultProj = buildProjection(faultRun)
+  assert.ok(faultProj.errors.some(e => e.includes('candidates')))
+  assert.ok(faultProj.errors.some(e => e.includes('decisions/DECISIONS.md')))
+  assert.ok(faultProj.errors.some(e => e.includes('logs/present.jsonl')))
 })

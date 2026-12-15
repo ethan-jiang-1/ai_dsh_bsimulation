@@ -19,6 +19,17 @@ import {
 import { deriveCaseViewModel, type CaseViewModel } from '../contract/view-model.ts'
 import { renderFullDossier } from './dossier-sections.tsx'
 
+export function isUnreadableBrief(p?: ProjectionData | null): boolean {
+  const missing = asList(p?.missing)
+  const completeness = p?.readiness?.completeness
+  const briefMissing = missing.find(item => item.field === 'brief')
+  return Boolean(
+    briefMissing
+    && (completeness === 'unreadable:brief'
+      || (!completeness && /unreadable|not valid JSON|Unexpected end|parse/i.test(briefMissing.why ?? ''))),
+  )
+}
+
 export function renderCaseStatusOrNotReady(opts: {
   t: Translator
   vm: CaseViewModel
@@ -28,6 +39,8 @@ export function renderCaseStatusOrNotReady(opts: {
   cwd?: string | undefined
   sessionId?: string | undefined
   locale?: string | undefined
+  mode?: 'desk' | 'preview' | undefined
+  readonly?: boolean | undefined
   wsConnected?: boolean | undefined
   userQuestions?: UserQuestionLiveState | null | undefined
   stayInDesk?: boolean | undefined
@@ -51,7 +64,7 @@ export function renderCaseStatusOrNotReady(opts: {
   })
   if (guardBody) return guardBody
   if (opts.vm.status !== 'not_ready') return null
-  const isBlankViewer = opts.vm.capabilities.readonly
+  const isBlankViewer = opts.readonly ?? opts.vm.capabilities.readonly
   return briefNotReady({
     t: opts.t,
     p: opts.projection ?? {},
@@ -60,6 +73,7 @@ export function renderCaseStatusOrNotReady(opts: {
     cwd: opts.cwd ?? '',
     sessionId: opts.sessionId ?? null,
     locale: opts.locale,
+    mode: opts.mode,
     wsConnected: opts.wsConnected,
     userQuestions: opts.userQuestions,
     stayInDesk: opts.stayInDesk,
@@ -84,13 +98,8 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
   const t = props.t
   const p = props.p
   const missing = asList(p.missing)
-  const completeness = p.readiness?.completeness
   const briefMissing = missing.find(item => item.field === 'brief')
-  const unreadable = Boolean(
-    briefMissing
-    && (completeness === 'unreadable:brief'
-      || (!completeness && /unreadable|not valid JSON|Unexpected end|parse/i.test(briefMissing.why ?? ''))),
-  )
+  const unreadable = isUnreadableBrief(p)
   const vm = deriveCaseViewModel({
     projection: p,
     readonly: props.readonly,
@@ -130,7 +139,7 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
     || props.userQuestions,
   )
   if (hasMiddleState) {
-    return renderFullDossier({ ...props, notReady: true, mode: 'desk' })
+    return renderFullDossier({ ...props, notReady: true, mode: props.mode ?? 'desk' })
   }
   const seen: Record<string, boolean> = {}
   const humanItems: string[] = []

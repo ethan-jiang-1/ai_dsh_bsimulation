@@ -10,7 +10,9 @@ import {
   setConnectionConnected,
   setSessionUserQuestions,
 } from '../../packages/bizsim-pack/src/client/contract/store.ts'
-import type { ProjectionData, StudioSourceItem } from '../../packages/bizsim-pack/src/client/contract/types.ts'
+import { mountEnhancements } from '../../packages/bizsim-pack/src/client/contract/enhancements.tsx'
+import { apply } from '../../packages/bizsim-pack/src/client/index.ts'
+import type { ClientPluginContext, ProjectionData, StudioSourceItem } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import { deriveCaseViewModel } from '../../packages/bizsim-pack/src/client/contract/view-model.ts'
 
 test('deriveCaseSituation maps every stage, owner, and fault axis deterministically and freezes actions when sync_stale or disconnected', () => {
@@ -92,6 +94,14 @@ test('deriveCaseSituation maps every stage, owner, and fault axis deterministica
   const discSit = deriveCaseSituation({ projection: candProj, wsConnected: false, syncStale: false })
   assert.equal(discSit.fault, 'disconnected')
   assert.equal(discSit.canAct, false)
+
+  // Blocker-only fault & idle userQuestions object return expected axes
+  const blockerOnly = deriveCaseSituation({
+    projection: { run: { id: 'c-blk' }, blockers: [{ kind: 'blocked', message: 'waiting' }] },
+    userQuestions: { active: [], answered: false, timedOut: false },
+  })
+  assert.equal(blockerOnly.fault, 'blocked')
+  assert.equal(blockerOnly.pendingQuestionState, 'none')
 
   // sync_stale freezes canAct
   const staleSit = deriveCaseSituation({ projection: candProj, wsConnected: true, syncStale: true })
@@ -217,5 +227,129 @@ test('store preserves stale projection with syncStale on fetch failure, evicts o
   } finally {
     globalThis.fetch = origFetch
     resetStore()
+  }
+})
+
+test('mountEnhancements and registration wire connection, userQuestions, and lazy userQuestionPanels cleanly', async () => {
+  const { resetSettings } = await import('../../packages/bizsim-pack/src/client/contract/settings.ts')
+  resetStore()
+  resetSettings()
+  const { deriveCaseSituation: derive } = await import('../../packages/bizsim-pack/src/client/contract/situation.ts')
+  let connState = 'connected'
+  const cbs: { conn: (() => void) | null; sess: (() => void) | null } = { conn: null, sess: null }
+  let throwConnInject = false
+  let revealReturn: boolean | Error = true
+  type SlotEntry = {
+    name: string
+    key?: string | undefined
+    id?: string | undefined
+    inject?: ((sid: string) => Record<string, unknown>) | undefined
+    comp: (p: Record<string, unknown>) => unknown
+  }
+  const registered: SlotEntry[] = []
+
+  const snapshotPayload = {
+    ids: ['s-q1'],
+    byId: { 's-q1': { id: 's-q1', cwd: '/ws' } },
+    projectionsBySession: {
+      's-q1': {
+        values: Object.assign(
+          { subagentCatalog: [] },
+          { userQuestions: { active: [{ callId: 'c1', questions: [{ id: 'q1' }] }] } },
+        ),
+      },
+    },
+  }
+  const ctx: ClientPluginContext = {
+    locale: { bind: () => (k: string) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+    effect: (fn) => { fn() },
+    slots: {
+      inject: (_n, fn) => fn(),
+      register: (meta, comp) => {
+        registered.push({
+          name: typeof meta.name === 'string' ? meta.name : '',
+          key: typeof meta.key === 'string' ? meta.key : undefined,
+          id: typeof meta.id === 'string' ? meta.id : undefined,
+          inject: typeof meta.inject === 'function' ? (meta.inject as (sid: string) => Record<string, unknown>) : undefined,
+          comp: comp as (p: Record<string, unknown>) => unknown,
+        })
+        return () => {}
+      },
+    },
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {}, openResource: () => {} },
+    sessions: {
+      list: {
+        getSnapshot: () => snapshotPayload,
+        subscribe: (fn) => { cbs.sess = fn; return () => {} },
+      },
+    },
+    workspaces: { list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} } },
+    get: (name) => {
+      if (name === 'connection') return { state: { getSnapshot: () => connState, subscribe: (fn: () => void) => { cbs.conn = fn; return () => {} } } }
+      if (name === 'userQuestionPanels') {
+        return {
+          reveal: () => {
+            if (revealReturn instanceof Error) throw revealReturn
+            return revealReturn
+          },
+        }
+      }
+      return undefined
+    },
+    inject: (deps, fn) => {
+      if (throwConnInject && (deps.includes('connection') || deps.includes('sessions'))) throw new Error('inject boom')
+      if (deps.includes('connection')) {
+        const scopeConn = Object.assign(
+          { ...ctx, get: undefined },
+          { connection: { state: { getSnapshot: () => connState, subscribe: (fn2: () => void) => { cbs.conn = fn2; return () => {} } } } },
+        )
+        fn(scopeConn)
+      } else {
+        fn(ctx)
+      }
+    },
+  }
+
+  try {
+    mountEnhancements(ctx, k => k)
+    assert.ok(cbs.conn)
+    connState = 'disconnected'
+    cbs.conn()
+    assert.ok(cbs.sess)
+    cbs.sess()
+
+    throwConnInject = true
+    mountEnhancements(ctx, k => k)
+    assert.equal(derive({ projection: { run: { id: 'x' } }, wsConnected: false }).fault, 'disconnected')
+
+    apply(ctx)
+    const decSlot = registered.find(r => r.name === 'conversation.view')
+    assert.ok(decSlot)
+    const decInject = decSlot.inject?.('s-q1') as { onRevealQuestion?: (s: string, c?: string) => boolean } | undefined
+    assert.equal(decInject?.onRevealQuestion?.('s-q1', 'c1'), true)
+    revealReturn = new Error('reveal boom')
+    assert.equal(decInject?.onRevealQuestion?.('s-q1', 'c1'), false)
+
+    const casesSlot = registered.find(r => r.name === 'main' && r.key === 'dsh-bizsim-cases')
+    const casesEl = casesSlot?.comp({}) as {
+      props?: {
+        renderBriefDocument?: (p: Record<string, unknown>) => unknown
+        renderBriefNotReady?: (p: Record<string, unknown>) => unknown
+      }
+    }
+    assert.ok(casesEl?.props?.renderBriefDocument?.({ t: (k: string) => k, p: { run: { id: 'c1' } }, cwd: '/ws', sessionId: 's-q1' }))
+    assert.ok(casesEl?.props?.renderBriefNotReady?.({ t: (k: string) => k, p: { run: { id: 'c1' } }, cwd: '/ws', sessionId: 's-q1' }))
+    const unreadablePreview = {
+      t: (k: string) => k,
+      p: { readiness: { state: 'not_ready', completeness: 'unreadable:brief' }, missing: [{ field: 'brief', why: 'corrupt JSON' }] },
+      cwd: '/ws',
+      sessionId: 's-q1',
+    }
+    assert.ok(casesEl?.props?.renderBriefDocument?.(unreadablePreview))
+    assert.ok(casesEl?.props?.renderBriefNotReady?.(unreadablePreview))
+  } finally {
+    resetStore()
+    resetSettings()
   }
 })

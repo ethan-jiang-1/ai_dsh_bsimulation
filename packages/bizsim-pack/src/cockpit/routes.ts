@@ -306,7 +306,7 @@ function projectionRoute(
     const state = readState(run)
     const sessionParam = url.searchParams.get('session')
     const sessionId = sessionParam && sessionParam.trim() !== '' ? sessionParam.trim() : state.session_id
-    const breaker = readRetryBreakerSnapshot(retryBreaker, sessionId)
+    const breaker = readRetryBreakerSnapshot(retryBreaker, sessionId, run)
     send(res, 200, breaker ? { ...base, breaker } : base)
   } catch (error) {
     emitHostTrace(ctx, 'bizsim:cockpit', 'error', { kind: 'cockpit.projection', run, detail: detail ?? 'brief', message: errorMessageOf(error) })

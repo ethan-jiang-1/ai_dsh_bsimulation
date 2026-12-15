@@ -3,7 +3,7 @@ import { DshButton, DshStateDot, DshTag, DshTextShimmer, dshIcon } from '../cont
 import { subagentChatAddress } from '../contract/process-labels.ts'
 import { cwdKey, getCachedProjection, onStoreData, store } from '../contract/store.ts'
 import { cachedStudioVerdicts, onStudioVerdicts } from '../contract/studio-store.ts'
-import { text, tr, verdictLabel } from '../contract/style.ts'
+import { text, tr, trParams, verdictLabel } from '../contract/style.ts'
 import {
   asList,
   isArrayOf,
@@ -18,6 +18,13 @@ import {
 } from '../contract/types.ts'
 
 export const EXPERT_TOOL_NAMES = ['analyst', 'critic', 'panelist', 'validator'] as const
+export const BIZSIM_TYPED_TOOL_NAMES = ['bizsim_calc', 'bizsim_state', 'bizsim_check'] as const
+
+const TYPED_TOOL_ICONS: Readonly<Record<string, string>> = {
+  bizsim_calc: 'IconDataOutlineRegular',
+  bizsim_state: 'IconDatabaseOutlineRegular',
+  bizsim_check: 'IconChecklistOutlineRegular',
+}
 
 const ROLE_ICONS: Readonly<Record<string, string>> = {
   analyst: 'IconSearchOutlineRegular',
@@ -422,5 +429,137 @@ export function registerExpertToolViews(
         />
       ),
     )), `bizsim: toolview ${roleName}`)
+  })
+}
+
+function asPlainRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+function parseToolResultJson(block: ToolCallBlockLike): {
+  data: Record<string, unknown> | null
+  parseError: boolean
+  rawText: string
+} {
+  if (!isArrayOf(block.content)) return { data: null, parseError: false, rawText: '' }
+  const firstText = block.content.find(item => item.type === 'text' && typeof item.text === 'string' && item.text.trim())
+  if (!firstText || typeof firstText.text !== 'string') return { data: null, parseError: false, rawText: '' }
+  const rawText = firstText.text
+  try {
+    const parsed: unknown = JSON.parse(rawText)
+    const obj = asPlainRecord(parsed)
+    return obj ? { data: obj, parseError: false, rawText } : { data: null, parseError: true, rawText }
+  } catch (err: unknown) {
+    if (err instanceof SyntaxError) return { data: null, parseError: true, rawText }
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') console.warn('bizsim: typed tool parse', err)
+    return { data: null, parseError: true, rawText }
+  }
+}
+
+function summarizeTypedTool(
+  t: Translator,
+  toolName: string,
+  args: Record<string, unknown>,
+  data: Record<string, unknown> | null,
+): { detail: string | null; tag: { tone: TagTone; label: string } | null } {
+  if (toolName === 'bizsim_state') {
+    const phaseRaw = text(data?.phase, '')
+    const phaseLabel = phaseRaw ? tr(t, `phase.${phaseRaw}`, phaseRaw) : ''
+    const sim = asPlainRecord(data?.simulation)
+    const parts = [phaseLabel, text(data?.status, ''), text(sim?.method, '')].filter(Boolean)
+    return {
+      detail: parts.length > 0 ? parts.join(' · ') : null,
+      tag: phaseLabel ? { tone: 'info', label: phaseLabel } : null,
+    }
+  }
+  if (toolName === 'bizsim_check') {
+    const gate = text(args.gate, text(data?.gate, ''))
+    const ok = typeof data?.ok === 'boolean' ? data.ok : null
+    const errCount = Array.isArray(data?.errors) ? data.errors.length : 0
+    const detail = [
+      gate ? trParams(t, 'tool.typed.gate', { gate }) : '',
+      errCount > 0 ? trParams(t, 'tool.typed.errorsCount', { count: String(errCount) }) : '',
+    ].filter(Boolean).join(' · ') || null
+    const tag = ok !== null
+      ? { tone: (ok ? 'success' : 'danger') as TagTone, label: tr(t, ok ? 'tool.typed.pass' : 'tool.typed.fail') }
+      : null
+    return { detail, tag }
+  }
+  const formulaRef = text(args.formula_ref, text(data?.method, ''))
+  const res = asPlainRecord(data?.formula_result)
+  const unit = text(res?.unit, '')
+  const val = res?.value
+  const metric = (typeof val === 'number' || typeof val === 'string')
+    ? `${val}${unit ? ` ${unit}` : ''}`
+    : (Array.isArray(data?.outputs) ? trParams(t, 'tool.typed.outputsCount', { count: String(data.outputs.length) }) : null)
+  return {
+    detail: formulaRef ? trParams(t, 'tool.typed.formula', { id: formulaRef }) : null,
+    tag: metric ? { tone: 'info', label: metric } : null,
+  }
+}
+
+export function BizSimToolCard(props: ExpertToolCardProps): ReactElement {
+  const t: Translator = props.t ?? (k => k)
+  const toolName = props.toolName && (BIZSIM_TYPED_TOOL_NAMES as readonly string[]).includes(props.toolName)
+    ? props.toolName
+    : 'bizsim_calc'
+  const block = props.block ?? {}
+  const phase = props.phase ?? ('kind' in block ? 'result' : (block.phase === 'preparing' ? 'preparing' : 'start'))
+  const args = parseToolCallArgs(block)
+  const parsed = phase === 'result' ? parseToolResultJson(block) : { data: null, parseError: false, rawText: '' }
+  const isError = phase === 'result' && Boolean(block.isError)
+  const isRunning = !isError && (phase === 'preparing' || phase === 'start')
+  const dotState = isError ? 'blocked' : (isRunning ? 'active' : 'done')
+  const statusLabel = tr(t, isError ? 'tool.status.error' : (isRunning ? 'tool.status.running' : 'tool.status.done'))
+  const duration = elapsedLabel(t, block, phase)
+  const summary = summarizeTypedTool(t, toolName, args, parsed.data)
+  const trimmedRaw = parsed.rawText.trim()
+  const isJsonLike = trimmedRaw.startsWith('{') || trimmedRaw.startsWith('[')
+  const structuredError = isError && parsed.data ? text(parsed.data.error, text(parsed.data.message, '')) : ''
+  const errorNotice = parsed.parseError
+    ? (!isError || isJsonLike ? tr(t, 'tool.typed.parseError') : trimmedRaw.slice(0, 200))
+    : (structuredError || null)
+
+  return (
+    <div className={`bsim-expert-card${isError ? ' bsim-expert-card--error' : ''}`} data-bizsim-tool={toolName}>
+      <div className="bsim-expert-head">
+        <span className="bsim-expert-role">
+          <DshStateDot state={dotState} size={7} />
+          {dshIcon(TYPED_TOOL_ICONS[toolName] ?? 'IconSearchOutlineRegular', { size: 14 })}
+          <DshTag tone={isError ? 'danger' : 'info'}>{tr(t, `tool.typed.${toolName}`)}</DshTag>
+          <DshTextShimmer active={isRunning} className="bsim-expert-status">{statusLabel}</DshTextShimmer>
+          {duration ? <span className="bsim-note" style={{ margin: 0 }}>{duration}</span> : null}
+        </span>
+        {summary.tag ? <DshTag tone={summary.tag.tone}>{summary.tag.label}</DshTag> : null}
+      </div>
+      {summary.detail
+        ? <div className="bsim-expert-desc">{summary.detail}</div>
+        : (phase === 'preparing' || (phase === 'start' && !isError)
+          ? <div className="bsim-note" style={{ margin: 0 }}>{tr(t, 'tool.preparing')}</div>
+          : null)}
+      {errorNotice
+        ? <div className="bsim-note" style={{ margin: 0 }}>{errorNotice}</div>
+        : null}
+    </div>
+  )
+}
+
+export function registerTypedToolViews(
+  ctx: ClientPluginContext,
+  deps: { ns: string; t: Translator },
+): void {
+  BIZSIM_TYPED_TOOL_NAMES.forEach((toolName) => {
+    ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register(
+      { name: 'tool.call.toolview', key: toolName, locale: deps.ns },
+      (props: ExpertToolCardProps) => (
+        <BizSimToolCard
+          {...props}
+          t={deps.t}
+          toolName={props.toolName || toolName}
+        />
+      ),
+    )), `bizsim: toolview ${toolName}`)
   })
 }

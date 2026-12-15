@@ -288,10 +288,22 @@ export function installRetryCircuitBreakerGuard(
 export function readRetryBreakerSnapshot(
   tracker: RetryBreakerTracker | null | undefined,
   sessionId: string | null | undefined,
+  runDir?: string | null,
 ): ProjectionBreakerSnapshot | null {
   if (!tracker || typeof sessionId !== 'string' || sessionId.trim() === '') return null
-  const active = tracker.streaks.get(sessionId.trim())
+  const sid = sessionId.trim()
+  const active = tracker.streaks.get(sid)
   if (!active || active.count < active.threshold) return null
+  if (typeof runDir === 'string' && runDir.trim() !== '') {
+    const resolvedRun = path.resolve(runDir)
+    const activeResolved = active.stateRunDir ? path.resolve(active.stateRunDir) : null
+    if (activeResolved === null || activeResolved !== resolvedRun) return null
+    const fp = fingerprintStateFile(resolvedRun)
+    if (active.stateFingerprint !== null && fp !== active.stateFingerprint) {
+      tracker.streaks.delete(sid)
+      return null
+    }
+  }
   return {
     active: true,
     signature: active.signature,

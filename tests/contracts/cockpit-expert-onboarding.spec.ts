@@ -13,12 +13,15 @@ import { WHAT_IF_FORMULAS, computeWhatIfMetric } from '../../packages/bizsim-pac
 import { EvidenceCoverageBar } from '../../packages/bizsim-pack/src/client/decision/charts.tsx'
 import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 import {
+  BIZSIM_TYPED_TOOL_NAMES,
+  BizSimToolCard,
   EXPERT_TOOL_NAMES,
   ExpertToolCard,
   extractArtifactPath,
   extractSubagentId,
   parseToolCallArgs,
   registerExpertToolViews,
+  registerTypedToolViews,
   type ToolCallBlockLike,
 } from '../../packages/bizsim-pack/src/client/expert/tool-views.tsx'
 import {
@@ -215,7 +218,7 @@ test('registration wires expert toolviews, quickstart dock, and case doc actions
 
   plugin.apply(ctx)
   const toolKeys = registered.filter(r => r.name === 'tool.call.toolview').map(r => r.key).sort()
-  assert.deepEqual(toolKeys, ['analyst', 'critic', 'panelist', 'validator'])
+  assert.deepEqual(toolKeys, ['analyst', 'bizsim_calc', 'bizsim_check', 'bizsim_state', 'critic', 'panelist', 'validator'])
   assert.equal(registered.some(r => r.name === 'sidebar.toggle.badge'), false)
   assert.ok(registered.some(r => r.name === 'conversation.input.dock' && r.id === 'bizsim-quickstart'))
   assert.ok(registered.some(r => r.name === 'sidebar.right.tab.document.actions' && r.id === 'bizsim-doc-actions'))
@@ -1413,4 +1416,166 @@ test('ExpertToolCard reactively reveals artifact open button and panelist verdic
     runtime.dispose()
     resetStore()
   }
+})
+
+test('registerTypedToolViews and BizSimToolCard render bizsim_calc, bizsim_state, and bizsim_check with fault-safe JSON parsing', async () => {
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts')
+  const runtime = hooksRuntime()
+  createClient(runtime.React, {
+    Button: mockButton,
+    Tag: mockTag,
+    StateDot: mockStateDot,
+    TextShimmer: mockShimmer,
+  })
+  assert.deepEqual(BIZSIM_TYPED_TOOL_NAMES, ['bizsim_calc', 'bizsim_state', 'bizsim_check'])
+
+  const slotsReg: Array<{ opts: Record<string, unknown>; comp: unknown }> = []
+  const regCtx: ClientPluginContext = {
+    effect: (cb) => { cb() },
+    locale: { bind: () => k => k, register: () => () => {} },
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: { inject: (_n, cb) => cb(), register: (opts, comp) => { slotsReg.push({ opts, comp }); return () => {} } },
+  }
+  registerTypedToolViews(regCtx, { ns: 'bizsim', t: k => ZH[k] ?? k })
+  assert.equal(slotsReg.length, 3)
+
+  const calcTree = renderFull(runtime.render(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_calc',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { formula_ref: 'calc.runway.v1' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          mode: 'formula',
+          method: 'what-if',
+          method_version: 1,
+          write: false,
+          formula_result: { formula_ref: 'calc.runway.v1', value: 12.5, unit: 'months', decimals: 1 },
+          outputs: [],
+        }),
+      }],
+    },
+  }))
+  assert.match(textOf(calcTree), /12\.5/)
+  assert.match(textOf(calcTree), /months/)
+
+  const calcOutputsTree = renderFull(runtime.render(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_calc',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { formula_ref: 'calc.margin.v1' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          mode: 'scenario',
+          outputs: [{ key: 'base' }, { key: 'downside' }],
+        }),
+      }],
+    },
+  }))
+  assert.match(textOf(calcOutputsTree), /2 项测算输出/)
+
+  const calcPreparingTree = renderFull(runtime.render(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_calc',
+    phase: 'preparing',
+    block: { phase: 'preparing' },
+  }))
+  assert.match(textOf(calcPreparingTree), new RegExp(ZH['tool.preparing'] ?? '准备参数'))
+
+  const stateTree = renderFull(runtime.render(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_state',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          run_id: 'case-1',
+          phase: 'reviewed',
+          status: 'human_review_needed',
+          simulation: { method: 'multi-period-cashflow', method_version: 1, label: 'Cashflow' },
+        }),
+      }],
+    },
+  }))
+  assert.match(textOf(stateTree), /已评审|已会审|reviewed/)
+
+  const checkPassTree = renderFull(runtime.render(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_check',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { gate: 'basis' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({ gate: 'basis', ok: true, errors: [] }),
+      }],
+    },
+  }))
+  assert.match(textOf(checkPassTree), /通过/)
+
+  const checkFailTree = renderFull(runtime.render(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_check',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { gate: 'brief' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({ gate: 'brief', ok: false, errors: ['e1', 'e2'] }),
+      }],
+    },
+  }))
+  assert.match(textOf(checkFailTree), /未通过/)
+  assert.match(textOf(checkFailTree), /2 项未满足/)
+
+  const malformedNonErrTree = renderFull(runtime.render(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_state',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      isError: false,
+      content: [{ type: 'text', text: '{truncated' }],
+    },
+  }))
+  assert.match(textOf(malformedNonErrTree), /结果格式异常/)
+
+  const plainErrTree = renderFull(runtime.render(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_state',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      isError: true,
+      content: [{ type: 'text', text: 'BSIM_ERR: state missing' }],
+    },
+  }))
+  assert.match(textOf(plainErrTree), /BSIM_ERR: state missing/)
+  assert.doesNotMatch(textOf(plainErrTree), /结果格式异常/)
+
+  const checkErrTree = renderFull(runtime.render(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_check',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      isError: true,
+      args: { gate: 'brief' },
+      content: [{ type: 'text', text: '{not-valid-json' }],
+    },
+  }))
+  assert.match(textOf(checkErrTree), new RegExp(ZH['tool.status.error'] ?? '异常'))
+  assert.match(textOf(checkErrTree), /结果格式异常/)
+  runtime.dispose()
 })
