@@ -10,8 +10,8 @@ review_note: 完成 vendor/dsh 原生机制、packages/bizsim-pack 源码与 cas
 # UX v9 决策台：全周期状态诚实、DSH 原生协同与可恢复架构
 
 > 问题：在 UX v8 与「先交底」五段路标之上，如何对齐 `vendor/dsh` 原生 UI/会话骨架并消除跨面状态分裂与真实案件取证误判，构建一套全周期连续、状态诚实、容错可恢复且能力完整承接的 UX v9 决策台，并同步补齐底层包兼容恢复与 HITL 边界守卫？
-> 消费者：用户 2026-12-15 委托；由已结底座卡 [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md) 与已结 Issue [2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md) 消费
-> 产出的卡：[2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)、[2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)
+> 消费者：用户 2026-12-15 委托；由已结底座卡 [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md) 与已结 Issue [2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md) 消费
+> 产出的卡：[2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)、[2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)
 > 结论：已定性（确立对齐 vendor/dsh 原生骨架的 UX v9 单一架构：以 DSH WebSocket 活性/内核 flock 租约 + 确定性门禁错误码 + DSH userQuestions ⋈ DECISIONS.md ⋈ state.json 四阶梯构建三轴正交状态派生 deriveCaseSituation()，统一全周期六段决策台案卷并与底部常驻 composerSeat 原地协同，右栏 Brief 按 !session.blank 脉冲 / session.blank 与 Cases 完整只读案卷自适应，分离「评估结论」与「决策简报」并补齐 bizsim_* 工具卡；底层同步封锁 FEEDBACK.md/FINAL*.md 直写、放行 bin/bsim.mjs 兼容恢复子命令并实施检查点提问事前守卫；晋升为 2 张已结 Issue 共 5 个垂直切片）
 > 归档：2026-12-15
 

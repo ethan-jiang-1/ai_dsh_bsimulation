@@ -5,7 +5,7 @@ intent: 实证底座 ③：核对 UX v8 之后已交付能力在投影、客户�
 
 # 实证底座 ③：后 v8 已交付能力 → 决策台可见面源码审计
 
-> 审计口径：`0.6.5`（[packages/bizsim-pack/package.json](../../../../packages/bizsim-pack/package.json)）。本文与[状态与 DSH 骨架审计](2026-12-15-not-ready-state-audit.md)互补；落地方案见[总设计定稿](decision-desk-middle-states-ux.md)及驾驶舱卡 [2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)。
+> 审计口径：`0.6.5`（[packages/bizsim-pack/package.json](../../../../packages/bizsim-pack/package.json)）。本文与[状态与 DSH 骨架审计](2026-12-15-not-ready-state-audit.md)互补；落地方案见[总设计定稿](decision-desk-middle-states-ux.md)及驾驶舱卡 [2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)。
 > 下文 `src/`、`scripts/` 相对路径默认归属 `packages/bizsim-pack/`；`tests/`、`openspec/` 为仓库根路径。
 
 ## 0. 核心结论
