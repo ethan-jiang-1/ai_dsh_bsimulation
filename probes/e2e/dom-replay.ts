@@ -44,14 +44,23 @@ import {
 /** One parsed JSON object, read field by field. */
 type JsonRecord = Record<string, unknown>
 
-/** Locate one pnpm-installed package directory (repo store first, then vendored). */
-function findPnpmPackage(prefix: string): string | null {
+/**
+ * Locate one pnpm-installed package directory (repo store first, then vendored),
+ * optionally requiring a file inside it. The requirement makes the UMD probe
+ * deterministic when several major versions share the same store: React 19
+ * deliberately ships no UMD build, while the browser harness still needs one.
+ */
+function findPnpmPackage(prefix: string, requiredFile?: string): string | null {
   const store = path.join(ROOT, 'node_modules/.pnpm')
   const vendor = path.join(ROOT, 'vendor/dsh/node_modules/.pnpm')
   const locate = (dir: string): string | null => {
     if (!fs.existsSync(dir)) return null
-    const name = fs.readdirSync(dir).find(entry => entry.startsWith(prefix))
-    return name ? path.join(dir, name, 'node_modules', prefix.replace(/@.*$/, '')) : null
+    const names = fs.readdirSync(dir).filter(entry => entry.startsWith(prefix)).sort()
+    for (const name of names) {
+      const packageDir = path.join(dir, name, 'node_modules', prefix.replace(/@.*$/, ''))
+      if (!requiredFile || fs.existsSync(path.join(packageDir, requiredFile))) return packageDir
+    }
+    return null
   }
   return locate(store) ?? locate(vendor)
 }
@@ -198,13 +207,15 @@ const chromeBin = flag('--chrome', process.env.CHROME_PATH ?? process.env.CHROME
   : process.platform === 'win32' ? 'chrome.exe' : 'google-chrome'))
 
 function resolveReact(): { react: ReactModule; reactDom: string } {
-  const react = findPnpmPackage('react@')
-  const reactDom = findPnpmPackage('react-dom@')
-  if (!react || !reactDom) throw new Error('React/ReactDOM not found under node_modules/.pnpm or vendor/dsh; run pnpm install')
+  const rootReq = createRequire(path.join(ROOT, 'package.json'))
+  const react = path.dirname(rootReq.resolve('react/package.json'))
+  const reactDom = path.dirname(rootReq.resolve('react-dom/package.json'))
   return { react: createRequire(path.join(ROOT, 'package.json'))(react) as ReactModule, reactDom }
 }
 
 const CLIENT_SOURCE = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/lib/client.js'), 'utf8')
+const PRIMITIVES_CLIENT = '@deepseek-ai/dsh-client-ui-primitives/client'
+const PRIMITIVES_CLIENT_SOURCE = path.join(ROOT, 'vendor/dsh/packages/client/ui-primitives/src/client/index.ts')
 
 type ClientRequire = (id: string) => unknown
 type ClientFactory = (require: ClientRequire) => unknown
@@ -217,7 +228,7 @@ function clientModule(React: ReactModule): { apply: (context: unknown) => void }
   const require: ClientRequire = (id) => {
     if (id === 'react') return React
     if (id === 'react/jsx-runtime') return jsxRuntime
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}
+    if (id === PRIMITIVES_CLIENT || id === '@deepseek-ai/dsh-client-ui-primitives') return {}
     throw new Error(`unexpected client require: ${id}`)
   }
   const runClient = vm.compileFunction(source, ['window', 'document', 'require']) as (...args: unknown[]) => void
@@ -239,7 +250,7 @@ function clientFactoryScript(primitivesExpr = '{}'): string {
     'var client = window.__MODULE__.factory(function (id) {',
     "  if (id === 'react') return React;",
     "  if (id === 'react/jsx-runtime') return jsxRuntime;",
-    `  if (id === '@deepseek-ai/dsh-client-ui-primitives') return ${primitivesExpr};`,
+    `  if (id === '${PRIMITIVES_CLIENT}' || id === '@deepseek-ai/dsh-client-ui-primitives') return ${primitivesExpr};`,
     "  throw new Error('unexpected require: ' + id);",
     '});',
   ].join('\n  ')
@@ -270,6 +281,12 @@ async function loadClientSsrModules(): Promise<ClientSsrModules> {
   const vite = await createServer({
     configFile: false,
     root: ROOT,
+    resolve: {
+      alias: [
+        { find: /^@deepseek-ai\/dsh-client-ui-primitives\/client$/, replacement: PRIMITIVES_CLIENT_SOURCE },
+      ],
+      dedupe: ['react', 'react-dom'],
+    },
     server: { middlewareMode: true },
     appType: 'custom',
     logLevel: 'silent',
@@ -411,10 +428,9 @@ const THEME = themeCss(dark)
 
 /** The UMD build of a React package, so the page mounts real React in Chrome. */
 function umdSource(prefix: string, file: string): string {
-  const dir = findPnpmPackage(prefix)
-  if (!dir) throw new Error(`${prefix} not found under node_modules/.pnpm or vendor/dsh; run pnpm install`)
+  const dir = findPnpmPackage(prefix, path.join('umd', file))
+  if (!dir) throw new Error(`no ${prefix} UMD build found under node_modules/.pnpm or vendor/dsh; run pnpm install`)
   const target = path.join(dir, 'umd', file)
-  if (!fs.existsSync(target)) throw new Error(`no UMD build at ${target}`)
   return fs.readFileSync(target, 'utf8')
 }
 
