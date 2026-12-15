@@ -70,3 +70,4 @@ type: Feature
 ## 落地关联
 
 - change: `cockpit-resilient-projection-and-situation-engine` (archived 2026-12-15)
+- change: `decision-desk-six-section-dossier-and-dsh-composer` (archived 2026-12-15)

@@ -49,6 +49,20 @@ export function apply(ctx: ClientPluginContext): void {
     }
     return false
   }
+  const revealQuestionPanel = (sessionId: string, callId?: string): boolean => {
+    const panels = (typeof ctx.get === 'function' ? ctx.get('userQuestionPanels') : null) as {
+      reveal?: ((sid: string, cid?: string) => boolean | void) | undefined
+    } | null
+    if (!panels || typeof panels.reveal !== 'function') return false
+    try {
+      return panels.reveal(sessionId, callId) !== false
+    } catch (err: unknown) {
+      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+        console.warn('bizsim: reveal question panel failed', err)
+      }
+      return false
+    }
+  }
   const openCasesHub = (): void => {
     const layout = (typeof ctx.get === 'function' ? ctx.get('layout') : ctx.layout) as ClientPluginContext['layout']
     if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(CASES_ID)
@@ -277,6 +291,7 @@ export function apply(ctx: ClientPluginContext): void {
           openDocument,
           openResource,
           onResumePendingCase: resumePendingInChat,
+          onRevealQuestion: revealQuestionPanel,
         }
       },
     }, DecisionView)

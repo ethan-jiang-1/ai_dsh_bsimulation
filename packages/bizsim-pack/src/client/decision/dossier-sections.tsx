@@ -1,0 +1,878 @@
+import type { ReactElement } from 'react'
+import { caseQuestion } from '../contract/cases.ts'
+import {
+  DshButton,
+  DshDisclosureRow,
+  DshHoverCardGroup,
+  DshMarkdown,
+  PRIMITIVES,
+  hasDshPrimitives,
+  isHostPrimitive,
+} from '../contract/dsh-primitives.tsx'
+import { localeOf, nextStepLabel, relativeTime, toneForRecommendation } from '../contract/format.ts'
+import {
+  AskOptions,
+  EvidenceFooter,
+  FinalLink,
+  LiveStepStrip,
+  Meter,
+  NotReadyTechDetails,
+  Paragraph,
+  Section,
+  Tag,
+  ValidationConditions,
+  missingCategoryKey,
+} from '../contract/primitives.tsx'
+import { deriveStageSpine } from '../contract/stage-spine.ts'
+import { fill, reliabilityText, reversibilityLabel, text, tr, trParams } from '../contract/style.ts'
+import {
+  asList,
+  isArrayOf,
+  type DissentRow,
+  type InputActions,
+  type MissingFieldItem,
+  type OpenDocumentFn,
+  type ProjectionBlocker,
+  type ProjectionData,
+  type RedTeamRow,
+  type ResumePendingCaseFn,
+  type StudioData,
+  type StudioScenarioRow,
+  type StudioSourceItem,
+  type TagTone,
+  type Translator,
+  type UserQuestionLiveState,
+} from '../contract/types.ts'
+import { deriveCaseViewModel, type CaseViewModel } from '../contract/view-model.ts'
+import { BasisRefChip, EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado } from './charts.tsx'
+import { resolveStudioLab } from './studio-labs.tsx'
+import studioStyles from './decision-studio.module.css'
+
+export function indexById<T extends { id?: string | undefined }>(items?: readonly T[]): Record<string, T> {
+  const map: Record<string, T> = {}
+  for (const item of items ?? []) {
+    if (item.id) map[item.id] = item
+  }
+  return map
+}
+
+function objectRowsList<T extends object>(raw: unknown): T[] {
+  return Array.isArray(raw)
+    ? raw.filter((item): item is T => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
+    : []
+}
+
+function gateArtifactList(errors: readonly string[]): string {
+  const names: string[] = []
+  for (const line of errors) {
+    const name = line.split(':')[0]?.trim() ?? ''
+    if (name && !names.includes(name)) names.push(name)
+  }
+  return names.join(' · ')
+}
+
+function humanMissingKeys(missing: readonly MissingFieldItem[]): string[] {
+  const seen: Record<string, boolean> = {}
+  const keys: string[] = []
+  for (const item of missing) {
+    const k = missingCategoryKey(item.field)
+    if (!seen[k]) {
+      seen[k] = true
+      keys.push(k)
+    }
+  }
+  return keys.length > 0 ? keys : ['brief.missingOther']
+}
+
+function faultTagTone(fault: string): TagTone {
+  if (fault === 'corrupt' || fault === 'breaker_tripped' || fault === 'blocked') return 'danger'
+  if (fault !== 'none') return 'warn'
+  return 'neutral'
+}
+
+function sourceReadinessTone(readiness?: string | null): TagTone {
+  if (readiness === 'verified' || readiness === 'evidence_ready') return 'success'
+  if (readiness === 'reference_only') return 'warn'
+  if (readiness === 'missing') return 'danger'
+  return 'neutral'
+}
+
+function publishSummaryText(t: Translator, p: ProjectionData): { tone: TagTone; label: string } {
+  const pub = p.publish
+  if (!pub) return { tone: 'neutral', label: tr(t, 'dossier.publishStatus.draft') }
+  if (pub.verified) {
+    return { tone: 'success', label: trParams(t, 'dossier.publishStatus.published', { count: String(pub.receiptCount) }) }
+  }
+  if (pub.acceptedWorkingView) return { tone: 'warn', label: tr(t, 'dossier.publishStatus.acceptedWorkingView') }
+  if (pub.closedUnpublished) return { tone: 'warn', label: tr(t, 'dossier.publishStatus.closedUnpublished') }
+  return { tone: 'neutral', label: tr(t, 'dossier.publishStatus.draft') }
+}
+
+/** Shared props for rendering the full-lifecycle six-section dossier. */
+export interface DossierRenderProps {
+  t: Translator
+  p: ProjectionData
+  studio?: StudioData | null | undefined
+  studioError?: string | null | undefined
+  cwd?: string | undefined
+  sessionId?: string | null | undefined
+  locale?: string | undefined
+  mode?: 'desk' | 'preview' | undefined
+  readonly?: boolean | undefined
+  preferRunHref?: boolean | undefined
+  notReady?: boolean | undefined
+  stayInDesk?: boolean | undefined
+  wsConnected?: boolean | undefined
+  userQuestions?: UserQuestionLiveState | null | undefined
+  draftAck?: { filled: boolean; onFilled: () => void } | undefined
+  openDocument?: OpenDocumentFn | undefined
+  inputActions?: InputActions | null | undefined
+  openView?: ((view: string, arg: string) => void) | undefined
+  onResumePendingCase?: ResumePendingCaseFn | undefined
+  onRevealQuestion?: ((sessionId: string, callId?: string) => boolean) | undefined
+}
+
+export function ScenariosTableCard(props: {
+  t: Translator
+  scenarios?: readonly StudioScenarioRow[] | undefined
+  sessionId?: string | null | undefined
+  runPath?: string | null | undefined
+  openDocument?: OpenDocumentFn | undefined
+}): ReactElement | null {
+  const t = props.t
+  const scenarios = isArrayOf(props.scenarios) ? props.scenarios : []
+  if (scenarios.length === 0) return null
+  const openDoc = props.openDocument
+  const runPath = props.runPath
+  const openScenarios = openDoc && runPath
+    ? () => { openDoc(props.sessionId ?? '', runPath, 'scenarios/SCENARIOS.md') }
+    : undefined
+  return (
+    <section className="bsim-card bsim-card--plain">
+      <div className="bsim-card-head">
+        <div className="bsim-card-title">{tr(t, 'studio.scenariosTitle')}</div>
+        {openScenarios
+          ? (
+            <DshButton type="button" variant="ghost" size="sm" title="scenarios/SCENARIOS.md" onClick={openScenarios}>
+              {tr(t, 'doc.scenarios')}
+            </DshButton>
+          )
+          : null}
+      </div>
+      <div className="bsim-table-wrap">
+        <table className="bsim-table">
+          <thead>
+            <tr>
+              <th>{tr(t, 'studio.scenarioCol')}</th>
+              <th>{tr(t, 'studio.outputCol')}</th>
+              <th>{tr(t, 'view.trigger')}</th>
+              <th>{tr(t, 'view.owner')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {scenarios.map((row, idx) => (
+              <tr key={`sc-${idx}`}>
+                <td><strong>{text(row.scenario, '')}</strong></td>
+                <td>{text(row.outputs, text(row.delta, '—'))}</td>
+                <td>{text(row.trigger, '—')}</td>
+                <td>{text(row.human_owner, '—')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function StudioChatButtons(props: {
+  t: Translator
+  canChat: boolean
+  canResumeInChat: boolean
+  canAct: boolean
+  resumeHitl: { type: string; question: string } | null
+  runPath: string | null
+  openView?: ((view: string, arg: string) => void) | undefined
+  onResumePendingCase?: ResumePendingCaseFn | undefined
+}): ReactElement {
+  const resumeHitl = props.resumeHitl
+  return (
+    <>
+      {props.canChat
+        ? (
+          <DshButton
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => { props.openView?.('chat', '') }}
+          >
+            {tr(props.t, 'studio.backToChat')}
+          </DshButton>
+        )
+        : null}
+      {props.canResumeInChat && resumeHitl
+        ? (
+          <DshButton
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={!props.canAct}
+            onClick={() => { void props.onResumePendingCase?.(props.runPath, resumeHitl) }}
+          >
+            {tr(props.t, 'viewer.resumePendingInChat')}
+          </DshButton>
+        )
+        : null}
+    </>
+  )
+}
+
+function dossierTopbarActions(props: DossierRenderProps, vm: CaseViewModel): ReactElement {
+  const { t } = props
+  const canChat = !props.readonly && typeof props.openView === 'function'
+  const resumeHitl = vm.pendingHitl?.type
+    ? { type: vm.pendingHitl.type, question: vm.pendingHitl.question || vm.ask.question || '' }
+    : null
+  return (
+    <div className="bsim-studio-actions">
+      <FinalLink
+        cwd={props.cwd}
+        sessionId={props.sessionId}
+        preferRunHref={props.preferRunHref}
+        runPath={vm.runPath}
+        finalExists={vm.finalExists}
+        openDocument={props.openDocument}
+        label={tr(t, 'brief.final')}
+        failedLabel={tr(t, 'doc.openFailed')}
+      />
+      {StudioChatButtons({
+        t,
+        canChat,
+        canResumeInChat: vm.canResumeInChat,
+        canAct: vm.situation.canAct,
+        resumeHitl,
+        runPath: vm.runPath,
+        openView: props.openView,
+        onResumePendingCase: props.onResumePendingCase,
+      })}
+    </div>
+  )
+}
+
+function dossierErrorBanners(t: Translator, vm: CaseViewModel): ReactElement {
+  return (
+    <>
+      {vm.degraded ? <div className="bsim-state bsim-state--error">{tr(t, 'brief.degraded')}</div> : null}
+      {!vm.degraded && vm.errors.gate.length
+        ? (
+          <div className="bsim-state bsim-state--error">
+            {fill(tr(t, 'brief.gateErrors'), { files: gateArtifactList(vm.errors.gate) })}
+          </div>
+        )
+        : null}
+      {vm.errors.studioLoad ? <div className="bsim-state bsim-state--error">{tr(t, 'studio.loadError')}</div> : null}
+      {vm.errors.studio.length
+        ? <div className="bsim-state bsim-state--error">{tr(t, 'studio.partialError') + vm.errors.studio.join('; ')}</div>
+        : null}
+    </>
+  )
+}
+
+function BlockerAlertList(props: {
+  t: Translator
+  blockers?: readonly ProjectionBlocker[] | undefined
+}): ReactElement | null {
+  const list = asList(props.blockers).filter(Boolean)
+  if (list.length === 0) return null
+  return (
+    <ul className="bsim-notready-list" style={{ margin: 0 }}>
+      {list.map((b, idx) => (
+        <li key={`blk-${idx}`}>{b.message}</li>
+      ))}
+    </ul>
+  )
+}
+
+function DossierNowSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
+  const { t, p, vm } = props
+  const sit = vm.situation
+  const compat = p.pack_compat
+  const breaker = p.breaker
+  const activeCallId = sit.activeCallId
+  const canReveal = Boolean(activeCallId && props.sessionId && props.onRevealQuestion && !props.readonly)
+  const missing = asList(p.missing)
+  const humanItems = props.notReady ? humanMissingKeys(missing) : []
+  const liveSteps = deriveStageSpine(p).steps.filter(s => s.state !== 'n/a')
+  const compatBanner = compat && (compat.status === 'compatible_drift' || compat.status === 'incompatible' || compat.status === 'legacy')
+    ? compat
+    : null
+  const isLiveWaiting = !props.readonly && Boolean(p.run?.phase && p.run.phase !== 'closed') && Boolean(vm.pendingHitl)
+
+  return (
+    <section className="bsim-card bsim-card--plain" data-dossier-section="now">
+      <div className={studioStyles.dossierSectionHead}>
+        <div className="bsim-card-title">{tr(t, 'dossier.now')}</div>
+        <div className={studioStyles.dossierTagRow}>
+          <Tag tone={sit.owner === 'human' ? 'warn' : 'info'}>{tr(t, `situation.stage.${sit.stage}`, sit.stage)}</Tag>
+          <Tag tone={sit.owner === 'human' ? 'warn' : 'neutral'}>{tr(t, `situation.owner.${sit.owner}`, sit.owner)}</Tag>
+          {sit.fault !== 'none'
+            ? <Tag tone={faultTagTone(sit.fault)}>{tr(t, `situation.fault.${sit.fault}`, sit.fault)}</Tag>
+            : null}
+        </div>
+      </div>
+
+      {vm.syncStale
+        ? <div className="bsim-state bsim-state--error">{tr(t, 'dossier.syncStaleBanner')}</div>
+        : null}
+      {breaker?.active
+        ? (
+          <div className="bsim-state bsim-state--error">
+            {trParams(t, 'dossier.breakerBanner', {
+              sig: breaker.signature,
+              count: String(breaker.count),
+              threshold: String(breaker.threshold),
+            })}
+          </div>
+        )
+        : null}
+      {compatBanner
+        ? (
+          <div className="bsim-state">
+            <div>
+              {trParams(t, 'dossier.compatBanner', {
+                recorded: compatBanner.recordedVersion ?? 'unknown',
+                installed: compatBanner.installedVersion ?? 'unknown',
+              })}
+            </div>
+            {compatBanner.commands?.[0]
+              ? (
+                <div className={studioStyles.dossierCodeLine}>
+                  {trParams(t, 'dossier.compatCommand', { cmd: compatBanner.commands[0] })}
+                </div>
+              )
+              : null}
+          </div>
+        )
+        : null}
+
+      <BlockerAlertList t={t} blockers={p.blockers} />
+      {liveSteps.length > 0 ? <LiveStepStrip t={t} steps={liveSteps} className="bsim-live-steps" /> : null}
+      {props.notReady
+        ? <p className="bsim-notready-lead">{tr(t, isLiveWaiting ? 'brief.notReadyWaiting' : 'brief.notReadyLead')}</p>
+        : null}
+      {humanItems.length > 0
+        ? (
+          <ul className="bsim-notready-list">
+            {humanItems.map(key => <li key={key}>{tr(t, key)}</li>)}
+          </ul>
+        )
+        : null}
+
+      {canReveal || (vm.canDraftInComposer && !vm.pendingHitl && props.notReady)
+        ? (
+          <div className="bsim-notready-actions">
+            {canReveal && activeCallId && props.sessionId
+              ? (
+                <DshButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={!sit.canAct}
+                  data-reveal-question={activeCallId}
+                  onClick={() => { props.onRevealQuestion?.(props.sessionId ?? '', activeCallId) }}
+                >
+                  {tr(t, 'dossier.revealQuestion')}
+                </DshButton>
+              )
+              : null}
+            {vm.canDraftInComposer && !vm.pendingHitl && props.notReady
+              ? (
+                <DshButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!sit.canAct}
+                  onClick={() => {
+                    props.inputActions?.setDraft?.(tr(t, 'brief.notReadyDraft'))
+                    if (typeof props.openView === 'function' && !props.stayInDesk) props.openView('chat', '')
+                    else props.draftAck?.onFilled()
+                  }}
+                >
+                  {tr(t, 'brief.askInChat')}
+                </DshButton>
+              )
+              : null}
+            {props.draftAck?.filled
+              ? <span className="bsim-note" role="status" style={{ margin: 0 }}>{tr(t, 'brief.draftReady')}</span>
+              : null}
+          </div>
+        )
+        : null}
+    </section>
+  )
+}
+
+function DossierConclusionSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
+  const { t, p, studio, vm } = props
+  const b = p.brief ?? {}
+  const call = b.call ?? {}
+  const runPath = vm.runPath
+  const basisMap = indexById(studio?.basis?.items)
+  const sourceMap = indexById(studio?.sources)
+  const studioLab = resolveStudioLab(studio?.method ?? p.simulation?.method)
+  const hasLab = Boolean(studioLab?.hasData(studio))
+  const LabComponent = studioLab?.component ?? null
+  const recommendation = vm.recommendation ? tr(t, `recommendation.${vm.recommendation}`, vm.recommendation) : null
+  const confidence = vm.confidence ? tr(t, `confidence.${vm.confidence}`, vm.confidence) : null
+  const heroTone = call.recommendation ? ` bsim-studio-hero--${call.recommendation.replace(/[^a-z_]/gi, '')}` : ''
+  const covData = studio?.basis?.counts && (studio.basis.counts.total ?? 0) > 0
+    ? studio.basis.counts
+    : p.reliability?.evidence
+  const criteriaText = isArrayOf(studio?.criteria) && studio.criteria.length
+    ? studio.criteria.slice(0, 2).map(c => c.label || c.id).filter(Boolean).join(' · ')
+    : tr(t, 'view.none')
+
+  return (
+    <div className={studioStyles.dossierBandGrid} data-dossier-section="conclusion">
+      <div className="bsim-card-title">{tr(t, 'dossier.conclusion')}</div>
+      {vm.canShowRecommendation
+        ? (
+          <section className={`bsim-studio-hero${heroTone}`}>
+            <div>
+              <div className="bsim-hero-meta">
+                {recommendation ? <Tag tone={toneForRecommendation(call.recommendation)}>{recommendation}</Tag> : null}
+                {confidence
+                  ? (
+                    <span className="bsim-hero-confidence">
+                      {confidence}
+                      <Meter level={call.confidence} label={confidence} />
+                    </span>
+                  )
+                  : null}
+              </div>
+              {hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
+                ? <DshMarkdown className="bsim-studio-headline" text={text(call.confidence_reason, '')} t={t} />
+                : <p className="bsim-studio-headline">{text(call.confidence_reason, '')}</p>}
+              {call.trigger
+                ? (
+                  <p className="bsim-note" style={{ marginTop: 6 }}>
+                    <strong>{`${tr(t, 'view.trigger')}: `}</strong>
+                    {call.trigger}
+                  </p>
+                )
+                : null}
+            </div>
+            <div className="bsim-studio-meta-grid">
+              <div className="bsim-meta-tile">
+                <div className="bsim-meta-k">{tr(t, 'view.owner')}</div>
+                <div className="bsim-meta-v">{text(call.owner, '—')}</div>
+              </div>
+              <div className="bsim-meta-tile">
+                <div className="bsim-meta-k">{tr(t, 'view.clock')}</div>
+                <div className="bsim-meta-v">{text(call.clock, '—')}</div>
+              </div>
+              <div className="bsim-meta-tile">
+                <div className="bsim-meta-k">{`${tr(t, 'view.reversibility')} · ${tr(t, 'view.review')}`}</div>
+                <div className="bsim-meta-v">
+                  {[call.reversibility ? reversibilityLabel(t, call.reversibility) : null, call.review_date].filter(Boolean).join(' · ') || '—'}
+                </div>
+              </div>
+              <div className="bsim-meta-tile">
+                <div className="bsim-meta-k">{tr(t, 'studio.criteriaTitle')}</div>
+                <div className="bsim-meta-v">{criteriaText}</div>
+              </div>
+              <div className="bsim-meta-tile bsim-meta-tile--full">
+                <div className="bsim-meta-k">{`${tr(t, 'process.reliability')}: ${reliabilityText(t, p.reliability)}`}</div>
+                <EvidenceCoverageBar t={t} evidence={covData} />
+              </div>
+            </div>
+          </section>
+        )
+        : <div className="bsim-state">{tr(t, 'dossier.recommendationLocked')}</div>}
+
+      {(isArrayOf(b.change) && b.change.length > 0) || (hasLab && LabComponent)
+        ? (
+          <div className={hasLab && isArrayOf(b.change) && b.change.length > 0 ? 'bsim-studio-grid-2' : undefined}>
+            {isArrayOf(b.change) && b.change.length > 0
+              ? (
+                <section className="bsim-card">
+                  <div className="bsim-card-head">
+                    <div className="bsim-card-title">{tr(t, 'view.change')}</div>
+                  </div>
+                  <SensitivityTornado
+                    t={t}
+                    change={b.change}
+                    basisMap={basisMap}
+                    sourceMap={sourceMap}
+                    sessionId={props.sessionId}
+                    runPath={runPath}
+                    openDocument={props.openDocument}
+                  />
+                </section>
+              )
+              : null}
+            {hasLab && LabComponent
+              ? (
+                <LabComponent
+                  key={runPath || studio?.method || 'what-if'}
+                  t={t}
+                  studio={studio ?? {}}
+                  basisMap={basisMap}
+                  sourceMap={sourceMap}
+                  sessionId={props.sessionId}
+                  runPath={runPath}
+                  openDocument={props.openDocument}
+                  inputActions={props.readonly || !vm.situation.canAct ? null : props.inputActions}
+                  openView={props.stayInDesk ? undefined : props.openView}
+                />
+              )
+              : null}
+          </div>
+        )
+        : null}
+    </div>
+  )
+}
+
+function DossierEvidenceSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
+  const { t, p, studio, vm } = props
+  const sources: readonly StudioSourceItem[] = isArrayOf(studio?.sources) ? studio.sources : []
+  const covData = studio?.basis?.counts && (studio.basis.counts.total ?? 0) > 0
+    ? studio.basis.counts
+    : p.reliability?.evidence
+  const research = p.research
+  return (
+    <div className={studioStyles.dossierBandGrid} data-dossier-section="evidence">
+      <div className="bsim-card-title">{tr(t, 'dossier.evidence')}</div>
+      <section className="bsim-card bsim-card--plain">
+        {covData ? <EvidenceCoverageBar t={t} evidence={covData} /> : null}
+        {sources.length > 0
+          ? (
+            <ul className="bsim-notready-list" style={{ marginTop: 8 }}>
+              {sources.map(src => (
+                <li key={src.id} className={studioStyles.dossierTagRow}>
+                  <span>{`${src.id}: ${text(src.locator, src.kind ?? '')}`}</span>
+                  {src.readiness
+                    ? (
+                      <Tag tone={sourceReadinessTone(src.readiness)}>
+                        {tr(t, `dossier.sourceReadiness.${src.readiness}`, src.readiness)}
+                      </Tag>
+                    )
+                    : null}
+                </li>
+              ))}
+            </ul>
+          )
+          : null}
+        {research && research.status !== 'absent'
+          ? (
+            <p className="bsim-note" style={{ marginTop: 6 }}>
+              <strong>{`${tr(t, 'dossier.researchTitle')}: `}</strong>
+              {trParams(t, 'dossier.researchSummary', {
+                status: research.status,
+                urls: String(research.urlCount),
+                approved: tr(t, research.approved ? 'dossier.researchApproved' : 'dossier.researchUnapproved'),
+              })}
+            </p>
+          )
+          : null}
+      </section>
+      <PanelSpectrumMatrix t={t} verdicts={studio?.verdicts} />
+      <ScenariosTableCard
+        t={t}
+        scenarios={studio?.scenarios}
+        sessionId={props.sessionId}
+        runPath={vm.runPath}
+        openDocument={props.openDocument}
+      />
+    </div>
+  )
+}
+
+function DossierAgainstGapsSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
+  const { t, p, studio, vm } = props
+  const b = p.brief ?? {}
+  const basisMap = indexById(studio?.basis?.items)
+  const sourceMap = indexById(studio?.sources)
+  const hasCriticalOpenCondition = vm.conditions.some(
+    c => (c.severity ?? '').toLowerCase() === 'critical'
+      && ['open', 'unsatisfied', 'pending'].includes((c.status ?? '').toLowerCase()),
+  )
+  const dissentItems = objectRowsList<DissentRow>(b.against?.dissent).map(item => (
+    `${tr(t, 'brief.againstDissent')} ${text(item.lens, '')}: ${text(item.claim, '')} — ${tr(t, 'view.resolve', 'resolve')}: ${text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')))}`
+  ))
+  const redTeamItems = objectRowsList<RedTeamRow>(b.against?.red_team).map(item => (
+    `${tr(t, 'brief.againstRedTeam')}: ${text(item.failure_mode, '')} — ${tr(t, 'view.kill', 'kill')}: ${text(item.kill_criterion, '')}`
+  ))
+  const againstItems = dissentItems.concat(redTeamItems)
+  const cands = p.candidates
+  return (
+    <div className={studioStyles.dossierBandGrid} data-dossier-section="against">
+      <div className="bsim-card-title">{tr(t, 'dossier.against')}</div>
+      <div className="bsim-studio-grid-2">
+        <section className="bsim-card bsim-card--plain">
+          <div className="bsim-card-title" style={{ marginBottom: 8 }}>{tr(t, 'view.crux')}</div>
+          {(b.crux ?? []).length
+            ? (b.crux ?? []).map((item, idx) => (
+              <div key={`crux-${idx}`} className="bsim-crux">
+                <div className={studioStyles.dossierTagRow}>
+                  <span className="bsim-crux-claim">{`${text(item.claim, '')} — ${text(item.why, '')}`}</span>
+                  {item.status
+                    ? <Tag tone={item.status === 'verified' ? 'success' : 'warn'}>{tr(t, `dossier.cruxStatus.${item.status}`, item.status)}</Tag>
+                    : null}
+                </div>
+                {item.falsifier
+                  ? <div className="bsim-note">{`${tr(t, 'dossier.cruxFalsifier')}: ${item.falsifier}`}</div>
+                  : null}
+                {(item.refs ?? []).map(refId => (
+                  <BasisRefChip
+                    key={refId}
+                    t={t}
+                    refId={refId}
+                    basisMap={basisMap}
+                    sourceMap={sourceMap}
+                    sessionId={props.sessionId}
+                    runPath={vm.runPath}
+                    openDocument={props.openDocument}
+                  />
+                ))}
+              </div>
+            ))
+            : <Paragraph muted>{tr(t, 'view.none')}</Paragraph>}
+        </section>
+        <section className="bsim-card bsim-card--plain">
+          <div className="bsim-card-title" style={{ marginBottom: 8 }}>{tr(t, 'view.against')}</div>
+          {againstItems.length
+            ? againstItems.map((line, idx) => <Paragraph key={`ag-${idx}`}>{line}</Paragraph>)
+            : <Paragraph muted>{tr(t, 'view.none')}</Paragraph>}
+        </section>
+      </div>
+      <section className="bsim-card bsim-card--plain">
+        <Section title={tr(t, 'view.gaps')}>
+          {(b.gaps ?? []).length
+            ? (b.gaps ?? []).map((item, idx) => (
+              <Paragraph key={`gap-${idx}`}>
+                {`${text(item.gap, '')}${item.critical ? ` (${tr(t, 'process.critical', 'critical')})` : ''} — ${text(item.owner, '')} / ${text(item.route, '')} / ${text(item.due, '')}${item.impact ? ` · ${tr(t, 'dossier.gapImpact')}: ${item.impact}` : ''}`}
+              </Paragraph>
+            ))
+            : <Paragraph muted>{tr(t, 'view.none')}</Paragraph>}
+        </Section>
+        <Section title={tr(t, 'view.instrument')}>
+          <Paragraph muted>{text(b.instrument?.not_done, tr(t, 'view.none'))}</Paragraph>
+        </Section>
+        {hasCriticalOpenCondition
+          ? <div className="bsim-state bsim-state--error">{tr(t, 'dossier.criticalOpenBlocksAdopt')}</div>
+          : null}
+        <ValidationConditions t={t} conditions={vm.conditions} />
+      </section>
+      {cands && (cands.comparisonSet.length > 0 || cands.items.length > 0)
+        ? (
+          <section className="bsim-card bsim-card--plain">
+            <div className={studioStyles.dossierSectionHead}>
+              <div className="bsim-card-title">{tr(t, 'dossier.candidatesTitle')}</div>
+              <Tag tone={cands.retryExhausted ? 'danger' : 'neutral'}>
+                {trParams(t, 'dossier.candidatesRound', { round: String(cands.retryRound) })}
+              </Tag>
+            </div>
+            <ul className="bsim-notready-list">
+              {cands.items.map(c => (
+                <li key={c.id}>
+                  {`${c.id}${c.inSet ? ' ★' : ''} · PEV-C ×${c.pevCount} · ${text(c.latestVerdict, tr(t, 'view.none'))}`}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+        : null}
+    </div>
+  )
+}
+
+function DossierDecisionSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
+  const { t, p, vm } = props
+  const ask = vm.ask
+  const canChat = !props.readonly && typeof props.openView === 'function'
+  const resumeHitl = vm.pendingHitl?.type
+    ? { type: vm.pendingHitl.type, question: vm.pendingHitl.question || ask.question || '' }
+    : null
+  const decisions = asList(p.decisions)
+  const feedbackNotes = p.feedback_notes
+
+  return (
+    <section className="bsim-card bsim-ask" data-dossier-section="decision">
+      <div className={studioStyles.dossierSectionHead}>
+        <div className="bsim-card-title">{tr(t, 'dossier.decision')}</div>
+        <Tag tone={vm.situation.pendingQuestionState === 'open' || vm.situation.pendingQuestionState === 'continued' ? 'warn' : 'neutral'}>
+          {tr(t, `dossier.questionState.${vm.situation.pendingQuestionState}`)}
+        </Tag>
+      </div>
+      {p.ask?.hitl?.type
+        ? (
+          <div className="bsim-hitl-cue">
+            <Tag tone="warn">
+              {p.ask.hitl.type === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, `hitl.${p.ask.hitl.type}`, p.ask.hitl.type)}
+            </Tag>
+            {p.ask.hitl.type !== 'blocked'
+              ? <span className="bsim-note" style={{ margin: 0 }}>{tr(t, 'brief.hitlFocus')}</span>
+              : null}
+          </div>
+        )
+        : null}
+      <div className="bsim-ask-banner">
+        <div style={{ flex: '1 1 320px' }}>
+          <p className="bsim-ask-question">{text(ask.question, '')}</p>
+          <AskOptions t={t} ask={ask} expanded footnote={props.readonly || ask.recorded ? null : tr(t, 'view.answerInComposer')} />
+          <p className="bsim-next">
+            <strong>{`${tr(t, 'brief.next')}: `}</strong>
+            {nextStepLabel(t, p)}
+          </p>
+        </div>
+        {StudioChatButtons({
+          t,
+          canChat,
+          canResumeInChat: vm.canResumeInChat,
+          canAct: vm.situation.canAct,
+          resumeHitl,
+          runPath: vm.runPath,
+          openView: props.openView,
+          onResumePendingCase: props.onResumePendingCase,
+        })}
+      </div>
+      {decisions.length > 0
+        ? (
+          <div style={{ marginTop: 8 }}>
+            <div className="bsim-note" style={{ margin: 0, fontWeight: 600 }}>{tr(t, 'dossier.ledgerTitle')}</div>
+            <ul className="bsim-notready-list">
+              {decisions.map(row => (
+                <li key={row.id}>
+                  {`${row.id} · ${row.type} · ${row.option} · ${row.status}${row.call_id ? ` (${row.call_id})` : ''}`}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+        : null}
+      {p.lineage && p.lineage.rerunCount > 0
+        ? (
+          <p className="bsim-note" style={{ marginTop: 6 }}>
+            {trParams(t, 'dossier.rerunLineage', {
+              iteration: String(p.lineage.iteration),
+              count: String(p.lineage.rerunCount),
+            })}
+          </p>
+        )
+        : null}
+      {feedbackNotes && feedbackNotes.count > 0
+        ? (
+          <DshDisclosureRow title={trParams(t, 'dossier.feedbackNotesSummary', { count: String(feedbackNotes.count) })}>
+            <ul className="bsim-notready-list">
+              {feedbackNotes.entries.map(item => (
+                <li key={`fb-${item.index}`}>{`[${item.source}/${item.route}] ${item.text}`}</li>
+              ))}
+            </ul>
+          </DshDisclosureRow>
+        )
+        : null}
+    </section>
+  )
+}
+
+function DossierDeliverySection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
+  const { t, p, vm } = props
+  const pub = publishSummaryText(t, p)
+  const locale = localeOf({ locale: props.locale })
+  const asOf = p.observed_at ?? p.run?.as_of ?? null
+  const asOfText = relativeTime(asOf, locale) ?? text(asOf, '—')
+  return (
+    <section className="bsim-card bsim-card--plain" data-dossier-section="delivery">
+      <div className={studioStyles.dossierSectionHead}>
+        <div className="bsim-card-title">{tr(t, 'dossier.delivery')}</div>
+        <Tag tone={pub.tone}>{pub.label}</Tag>
+      </div>
+      <div>
+        <span className="bsim-note">{`${tr(t, 'view.source')}: ${(p.provenance?.sources ?? []).join(', ')}`}</span>
+        <span className="bsim-note" style={{ marginLeft: 12 }} title="D-ID">
+          {`${tr(t, 'view.settledJudgments')}: ${String(p.audit ? (p.audit.dids ?? 0) : 0)}`}
+        </span>
+        <span className="bsim-note" style={{ marginLeft: 12 }} title="DEC">
+          {`${tr(t, 'view.recordedDecisions')}: ${String(p.audit ? (p.audit.decisions ?? 0) : 0)}`}
+        </span>
+        <EvidenceFooter
+          t={t}
+          cwd={props.cwd}
+          sessionId={props.sessionId}
+          preferRunHref={props.preferRunHref}
+          runPath={vm.runPath}
+          finalExists={props.notReady ? vm.finalExists : false}
+          openDocument={props.openDocument}
+          finalLabel={tr(t, 'brief.final')}
+          steps={p.process?.steps}
+        />
+      </div>
+      <DshDisclosureRow title={tr(t, 'dossier.provenanceToggle')}>
+        <div className={studioStyles.dossierCodeLine} title={text(p.run?.id, '') || undefined}>
+          {[
+            p.run?.revision !== undefined ? `rev ${p.run.revision}` : '',
+            p.simulation?.method ?? '',
+            p.pack_compat?.status ? `pack:${p.pack_compat.status}` : '',
+            asOfText,
+          ].filter(Boolean).join(' · ')}
+        </div>
+        <NotReadyTechDetails t={t} missing={p.missing} />
+      </DshDisclosureRow>
+    </section>
+  )
+}
+
+/**
+ * Full-lifecycle six-section dossier shared across `DecisionView` (ready & not_ready) and readonly `preview` surfaces.
+ */
+export function FullLifecycleDossier(props: DossierRenderProps): ReactElement {
+  const { t, p, studio } = props
+  const vm = deriveCaseViewModel({
+    projection: p,
+    allowImplicitReadiness: !props.notReady,
+    studioDetail: studio,
+    studioError: props.studioError,
+    readonly: props.readonly,
+    wsConnected: props.wsConnected,
+    userQuestions: props.userQuestions,
+    inputActions: props.inputActions,
+    onResumePendingCase: props.onResumePendingCase,
+  })
+  const asOf = p.run?.as_of ?? null
+  const asOfText = relativeTime(asOf, props.locale || 'zh') ?? text(asOf, '—')
+  const showTopActions = props.mode !== 'preview'
+  const secProps = { ...props, vm }
+
+  return (
+    <DshHoverCardGroup className={`bsim-studio ${studioStyles.studioSurface}`}>
+      {dossierErrorBanners(t, vm)}
+      <div className="bsim-studio-topbar">
+        <div className="bsim-studio-titlewrap">
+          <strong title={text(p.run?.id, '') || undefined}>
+            {`${tr(t, 'view.decision')} · ${p.run ? caseQuestion(t, p.run.question) : ''}`}
+          </strong>
+          <time className="bsim-note" dateTime={asOf ?? undefined} title={asOf ?? undefined} style={{ margin: 0 }}>
+            {`${tr(t, 'brief.updated')} ${asOfText}`}
+          </time>
+        </div>
+        {showTopActions ? dossierTopbarActions(props, vm) : null}
+      </div>
+
+      {DossierNowSection(secProps)}
+      {DossierConclusionSection(secProps)}
+      {DossierEvidenceSection(secProps)}
+      {DossierAgainstGapsSection(secProps)}
+      {DossierDecisionSection(secProps)}
+      {DossierDeliverySection(secProps)}
+    </DshHoverCardGroup>
+  )
+}
+
+/** Shared prop adapter mapping `BriefPreviewRenderProps` into `FullLifecycleDossier`. */
+export function renderFullDossier(
+  props: Omit<DossierRenderProps, 'p'> & { p?: ProjectionData | null | undefined },
+): ReactElement {
+  return FullLifecycleDossier({ ...props, p: props.p ?? {} })
+}

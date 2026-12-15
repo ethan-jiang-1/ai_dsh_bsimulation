@@ -7,6 +7,7 @@ import type {
   DissentRow,
   HitlSpec,
   MissingFieldItem,
+  ProjectionBlocker,
   ProjectionBrief,
   ProjectionCall,
   ProjectionData,
@@ -161,6 +162,7 @@ export type {
   DissentRow,
   HitlSpec,
   MissingFieldItem,
+  ProjectionBlocker,
   ProjectionBrief,
   ProjectionCall,
   ProjectionData,
@@ -521,11 +523,18 @@ export interface BriefPreviewRenderProps {
   sessionId: string | null
   preferRunHref?: boolean | undefined
   readonly?: boolean | undefined
+  studio?: StudioData | null | undefined
+  studioError?: string | null | undefined
+  locale?: string | undefined
+  wsConnected?: boolean | undefined
+  userQuestions?: UserQuestionLiveState | null | undefined
+  stayInDesk?: boolean | undefined
   openDocument?: OpenDocumentFn | undefined
   openView?: ((view: string, arg: string) => void) | undefined
   inputActions?: InputActions | null | undefined
   draftAck?: DraftAck | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
+  onRevealQuestion?: ((sessionId: string, callId?: string) => boolean) | undefined
 }
 
 export interface ClientPluginContext {

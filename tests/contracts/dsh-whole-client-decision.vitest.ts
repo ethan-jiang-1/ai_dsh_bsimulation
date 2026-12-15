@@ -13,7 +13,7 @@ import { openCockpitTab } from '../../packages/bizsim-pack/src/client/contract/f
 import { BizSimHeroMark } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx'
 import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
 import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx'
-import { resetStore, retainDecisionView } from '../../packages/bizsim-pack/src/client/contract/store.ts'
+import { resetStore, retainDecisionView, setConnectionConnected, setSessionUserQuestions } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import type { SessionsSnapshot } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import { markViewSession } from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts'
 import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover } from '../../packages/bizsim-pack/src/client/ambient/ambient.tsx'
@@ -1277,6 +1277,71 @@ describe('Whole-Client DSH Web + BizSim decision, cockpit tabs, readonly viewers
         () => Boolean(mountEl.querySelector('[data-dock-a] .bsim-dock')),
         2000,
         'Session A CaseProgressDock returns when Session A DecisionView releases',
+      )
+    } finally {
+      cleanup()
+      globalThis.fetch = prevFetch
+      resetStore()
+    }
+  })
+
+  it('DecisionView coordinates lazily with userQuestionPanels.reveal(), keeps draft CTAs in-place without leaving view, and freezes under disconnected fault', async () => {
+    resetStore()
+    const revealed: Array<{ sid: string; callId?: string | undefined }> = []
+    const drafts: string[] = []
+    const views: string[] = []
+    const t = (key: string) => ZH[key] ?? key
+    const prevFetch = globalThis.fetch
+    globalThis.fetch = (input: RequestInfo | URL): Promise<Response> => {
+      if (requestUrl(input).includes('bizsim/projection')) {
+        return Promise.resolve(new Response(JSON.stringify({
+          run: { id: 'case-reveal', path: '/ws/runs/case-reveal', phase: 'reviewed', status: 'human_review_needed', question: 'Reveal test?' },
+          readiness: { state: 'ready' },
+          brief: { call: { recommendation: 'go', confidence_reason: 'Solid margins' }, crux: [], against: {}, gaps: [], change: [] },
+          ask: { question: 'Pick route?', hitl: { type: 'review_route', phase: 'reviewed' }, options: [{ protocol_option: 'finalize', label: 'Finalize' }] },
+          blockers: [],
+          decisions: [],
+          errors: [],
+          missing: [],
+        }), { status: 200, headers: { 'content-type': 'application/json' } }))
+      }
+      return makeBizSimFetchStub([])(input)
+    }
+
+    const { mountEl, root, cleanup } = mountDomContainer()
+    try {
+      setSessionUserQuestions('s-rev', { active: [{ callId: 'call_panel_1', state: 'continued', questions: [{ id: 'h1_review_route' }] }] })
+      root.render(React.createElement(DecisionView, {
+        t,
+        cwd: '/ws',
+        sessionId: 's-rev',
+        session: { id: 's-rev', cwd: '/ws', blank: false, projectionValues: { workingDirectory: '/ws/runs/case-reveal' } },
+        locale: 'zh',
+        inputActions: { setDraft: (txt: string) => { drafts.push(txt) } },
+        openView: (v: string) => { views.push(v) },
+        onRevealQuestion: (sid: string, callId?: string) => {
+          revealed.push({ sid, callId })
+          return true
+        },
+      }))
+
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('[data-reveal-question="call_panel_1"]')),
+        3000,
+        'reveal question panel button renders for active callId',
+      )
+      const revealBtn = mountEl.querySelector('[data-reveal-question="call_panel_1"]') as HTMLButtonElement
+      expect(revealBtn.disabled).toBe(false)
+      revealBtn.click()
+      expect(revealed).toEqual([{ sid: 's-rev', callId: 'call_panel_1' }])
+      expect(views).toEqual([])
+
+      // Disconnected freezes interactive reveal actions
+      setConnectionConnected(false)
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector<HTMLButtonElement>('[data-reveal-question="call_panel_1"]')?.disabled),
+        3000,
+        'disconnected connection freezes reveal button',
       )
     } finally {
       cleanup()

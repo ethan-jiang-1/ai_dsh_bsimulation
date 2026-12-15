@@ -12,21 +12,31 @@ import {
   type OpenDocumentFn,
   type ProjectionData,
   type ResumePendingCaseFn,
+  type StudioData,
   type Translator,
+  type UserQuestionLiveState,
 } from '../contract/types.ts'
 import { deriveCaseViewModel, type CaseViewModel } from '../contract/view-model.ts'
+import { renderFullDossier } from './dossier-sections.tsx'
 
 export function renderCaseStatusOrNotReady(opts: {
   t: Translator
   vm: CaseViewModel
   projection: ProjectionData | null
+  studio?: StudioData | null | undefined
+  studioError?: string | null | undefined
   cwd?: string | undefined
   sessionId?: string | undefined
+  locale?: string | undefined
+  wsConnected?: boolean | undefined
+  userQuestions?: UserQuestionLiveState | null | undefined
+  stayInDesk?: boolean | undefined
   openDocument?: OpenDocumentFn | undefined
   inputActions?: InputActions | null | undefined
   openView?: ((view: string, arg: string) => void) | undefined
   draftAck?: { readonly filled: boolean; readonly onFilled: () => void } | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
+  onRevealQuestion?: ((sessionId: string, callId?: string) => boolean) | undefined
 }): ReactElement | null {
   const guardBody = renderCaseGuardState({
     t: opts.t,
@@ -45,14 +55,21 @@ export function renderCaseStatusOrNotReady(opts: {
   return briefNotReady({
     t: opts.t,
     p: opts.projection ?? {},
+    studio: opts.studio,
+    studioError: opts.studioError,
     cwd: opts.cwd ?? '',
     sessionId: opts.sessionId ?? null,
+    locale: opts.locale,
+    wsConnected: opts.wsConnected,
+    userQuestions: opts.userQuestions,
+    stayInDesk: opts.stayInDesk,
     readonly: isBlankViewer,
     openDocument: opts.openDocument,
     inputActions: isBlankViewer ? null : opts.inputActions,
     openView: opts.openView,
     draftAck: opts.draftAck,
     onResumePendingCase: opts.onResumePendingCase,
+    onRevealQuestion: opts.onRevealQuestion,
   })
 }
 
@@ -101,6 +118,19 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
         <FinalLink {...briefFinalLinkProps} />
       </StateBox>
     )
+  }
+  const hasMiddleState = Boolean(
+    props.stayInDesk
+    || props.studio
+    || p.pack_compat
+    || (p.blockers?.length ?? 0) > 0
+    || (p.candidates?.items.length ?? 0) > 0
+    || (p.decisions?.length ?? 0) > 0
+    || (p.research && p.research.status !== 'absent')
+    || props.userQuestions,
+  )
+  if (hasMiddleState) {
+    return renderFullDossier({ ...props, notReady: true, mode: 'desk' })
   }
   const seen: Record<string, boolean> = {}
   const humanItems: string[] = []

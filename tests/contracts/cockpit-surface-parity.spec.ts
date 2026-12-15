@@ -846,3 +846,151 @@ test('Decision Desk WhatIfLab never nests interactive BasisRefChip buttons insid
   }
   assert.match(html, /class="bsim-ref-chip"/, 'BasisRefChip still renders alongside slider label')
 })
+
+test('Decision Desk renders six-section full-lifecycle dossier, preserves middle states under lock, and restores dropped fields', () => {
+  const { React: RealReact, renderToStaticMarkup: renderHtml } = resolveRealReact()
+  const t = makeTranslator('zh')
+  const studio: StudioData = {
+    basis: {
+      counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 },
+      items: [
+        { id: 'B-1', label: 'Cash', value: '500000', unit: 'CNY', status: 'usable', materiality: 'decision_critical' },
+        { id: 'B-2', label: 'Monthly burn', value: '50000', unit: 'CNY', status: 'usable', materiality: 'decision_critical' },
+      ],
+    },
+    sources: [{ id: 'SRC-1', kind: 'bp', locator: 'input/bp.md', readiness: 'evidence_ready' }],
+    model: {
+      numericBasis: { 'B-1': 500000, 'B-2': 50000 },
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' }, unit: 'months' }],
+    },
+    scenarios: [{ scenario: 'Base', delta: '+10%', trigger: 'Q4 churn < 5%', human_owner: 'founder' }],
+    verdicts: [{ lens: 'cfo', verdict: 'conditional', bucket: 'conditional', dissent_note: 'Keep cap at 13.3k' }],
+    criteria: [],
+    errors: [],
+  }
+  const readyProjection: ProjectionData = {
+    run: {
+      id: 'case-b2-ready',
+      path: '/ws/runs/case-b2-ready',
+      type: 'decision_review',
+      phase: 'reviewed',
+      status: 'human_review_needed',
+      revision: 4,
+      question: 'Launch enterprise tier?',
+      as_of: '2026-12-15T10:00:00Z',
+    },
+    readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled' },
+    brief: {
+      call: {
+        recommendation: 'conditional_go',
+        confidence: 'medium',
+        confidence_reason: 'Unit economics work if CAP stays bounded.',
+        owner: 'founder',
+        clock: '2026-12-31',
+        reversibility: 'two_way',
+        review_date: '2027-01-15',
+      },
+      crux: [
+        {
+          id: 'CRX-1',
+          claim: 'Enterprise CAC stays under 18k',
+          why: 'Drives payback under 9 months',
+          status: 'contested',
+          falsifier: 'Q1 pilot CAC exceeds 25k',
+          refs: ['B-1'],
+        },
+      ],
+      gaps: [
+        {
+          gap: 'Signed LOIs missing',
+          impact: 'Delays ARR ramp by 2 quarters',
+          owner: 'sales',
+          route: 'collect',
+          due: '2026-12-28',
+          critical: true,
+        },
+      ],
+      change: [],
+      against: {
+        dissent: [{ lens: 'cfo', claim: 'Cash buffer tight', what_would_resolve: 'Close 2 prepaid pilots' }],
+      },
+      instrument: {
+        not_done: 'Legal review pending',
+        validation: {
+          assessment: 'pass',
+          conditions: [{ id: 'CND-1', severity: 'critical', status: 'open', text: 'Board must ratify budget cap before adopt' }],
+        },
+      },
+    },
+    candidates: {
+      comparisonSet: ['C1', 'C2'],
+      retryRound: 1,
+      retryExhausted: false,
+      items: [{ id: 'C1', inSet: true, pevCount: 1, latestVerdict: 'pass' }],
+    },
+    research: { status: 'approved', urlCount: 2, approved: true },
+    decisions: [{ id: 'DEC-001', type: 'frame_run', phase: 'framed', option: 'confirm', candidate: '-', owner: 'human', status: 'settled', call_id: 'call_h0' }],
+    lineage: { parentRun: 'case-prev', iteration: 1, rerunCount: 1 },
+    feedback_notes: { count: 1, pendingBlock: null, entries: [{ index: 1, source: 'agent', disposition: 'pending', route: 'polish', text: 'Agent scratch note only' }] },
+    publish: { published: false, verified: false, finalExists: false, receiptCount: 0, status: 'closed_unpublished', closedUnpublished: true },
+    process: { level: 'standard', steps: [{ id: 'basis', state: 'ran' }], conditions: [{ id: 'CND-1', severity: 'critical', status: 'open', text: 'Board must ratify budget cap before adopt' }] },
+    ask: { question: 'Choose route?', hitl: { type: 'review_route', phase: 'reviewed' }, options: [{ protocol_option: 'finalize', label: 'Finalize' }] },
+    audit: { dids: 2, sources: 1, decisions: 1, checks: 2 },
+    final: { exists: false },
+  }
+
+  const readyHtml = renderHtml(RealReact.createElement(decisionDocument, {
+    t,
+    p: readyProjection,
+    studio,
+    cwd: '/ws/runs/case-b2-ready',
+    sessionId: 's-b2',
+    locale: 'zh',
+    userQuestions: { active: [{ callId: 'call_rev_1', state: 'continued', questions: [{ id: 'h1_review_route' }] }] },
+    onRevealQuestion: () => true,
+  }))
+
+  const idxNow = readyHtml.indexOf('data-dossier-section="now"')
+  const idxConclusion = readyHtml.indexOf('data-dossier-section="conclusion"')
+  const idxEvidence = readyHtml.indexOf('data-dossier-section="evidence"')
+  const idxAgainst = readyHtml.indexOf('data-dossier-section="against"')
+  const idxDecision = readyHtml.indexOf('data-dossier-section="decision"')
+  const idxDelivery = readyHtml.indexOf('data-dossier-section="delivery"')
+  assert.ok(
+    idxNow >= 0 && idxNow < idxConclusion && idxConclusion < idxEvidence
+    && idxEvidence < idxAgainst && idxAgainst < idxDecision && idxDecision < idxDelivery,
+  )
+  assert.match(readyHtml, /CND-1/)
+  assert.match(readyHtml, /存疑|contested/)
+  assert.match(readyHtml, /Q1 pilot CAC exceeds 25k/)
+  assert.match(readyHtml, /Delays ARR ramp by 2 quarters/)
+  assert.match(readyHtml, /C1/)
+  assert.match(readyHtml, /DEC-001/)
+  assert.match(readyHtml, /call_h0/)
+  assert.match(readyHtml, /Agent scratch note only/)
+  assert.match(readyHtml, /data-reveal-question="call_rev_1"/)
+
+  // Middle-state not_ready keeps evidence, studio labs, and pack_compat while locking recommendation
+  const notReadyProjection: ProjectionData = {
+    ...readyProjection,
+    run: { ...readyProjection.run, phase: 'simulated', status: 'draft_by_agent' },
+    readiness: { state: 'not_ready', completeness: 'missing:crux[0].formula_ref' },
+    pack_compat: { status: 'compatible_drift', recordedVersion: '0.6.1', installedVersion: '0.6.5', recoverable: true, commands: ['bsim upgrade --run <run> --accept'] },
+    blockers: [{ kind: 'pack_compat', code: 'compatible_drift', message: 'agent pack compatible_drift (0.6.1 vs 0.6.5)', recoverable: true }],
+    missing: [{ field: 'crux[0].formula_ref', why: 'must use registered formula ID' }],
+    ask: undefined,
+  }
+  const notReadyHtml = renderHtml(RealReact.createElement(briefNotReady, {
+    t,
+    p: notReadyProjection,
+    studio,
+    cwd: '/ws/runs/case-b2-ready',
+    sessionId: 's-b2',
+    stayInDesk: true,
+    inputActions: { setDraft: () => {} },
+  }))
+  assert.match(notReadyHtml, /data-dossier-section="evidence"/)
+  assert.match(notReadyHtml, /SRC-1/)
+  assert.match(notReadyHtml, /bsim-whatif-lab/)
+  assert.doesNotMatch(notReadyHtml, /Unit economics work if CAP stays bounded/)
+})
