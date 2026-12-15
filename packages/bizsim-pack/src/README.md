@@ -46,8 +46,8 @@ Do not add a module for a helper that one file uses twice.
 `../lib/client.js` is the single prebuilt loader wrapper; its source map and UI
 rules live in [client/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/client/README.md) and
 [cockpit](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/architecture/cockpit.md). The module exports are pinned by
-[tests/contracts/module-surface.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/module-surface.spec.mjs); the map is checked for completeness by
-[tests/contracts/doc-structure.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/doc-structure.spec.mjs).
+[tests/contracts/module-surface.spec.ts](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/module-surface.spec.ts); the map is checked for completeness by
+[tests/contracts/doc-structure.spec.ts](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/doc-structure.spec.ts).
 
 ## See also
 

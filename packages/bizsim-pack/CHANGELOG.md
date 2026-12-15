@@ -6,6 +6,17 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.7.1 — 2026-12-16
+
+- **Release-evidence and test-maintenance patch.** Test documentation names the
+  Vitest lanes and the real-tarball entry once; four stale mutation sites were
+  retargeted to the current code and the 80-mutant baseline refreshed; the host
+  route admission error paths gained deterministic coverage; the real-page probe
+  accepts the current right-sidebar dossier and re-recorded page evidence against
+  the pinned DSH `0.3.0-rc.2` host. Package-internal code-map links now name the
+  current TypeScript test files. No shipped pack behavior, dependency range, or
+  host range changes from `0.7.0`.
+
 ## 0.7.0 — 2026-12-15
 
 - **Host baseline moved to DSH `dsh-v0.3.0-rc.2`.** `vendor/dsh` clean-syncs to the

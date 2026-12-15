@@ -21,6 +21,8 @@ const ACTIVE_TEST_DOCS = [
   'tools/dev/README.md',
   'docs/architecture/cockpit-copy.md',
   'snapshots/session/lead-short/README.md',
+  'packages/bizsim-pack/src/README.md',
+  'packages/bizsim-pack/scripts/bsim/README.md',
 ] as const
 
 function text(file: string): string {
