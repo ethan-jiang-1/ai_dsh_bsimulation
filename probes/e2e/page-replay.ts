@@ -57,6 +57,7 @@ const sessionTitle = optionalFlag('--session')
 const expect = flag('--expect', '完整决策简报|Full Decision Brief|FINAL')
 const timeoutMs = Number(flag('--timeout-ms', '60000'))
 const out = path.resolve(flag('--out', 'runtime/e2e/replay/page.png'))
+const DECISION_SURFACE_SELECTOR = '.bsim-doc, [data-brief-mode="dossier"]'
 const profile = flag('--profile', 'bizsim')
 const dshBin = optionalFlag('--dsh-bin')
 const overlays = !hasFlag('--no-overlays')
@@ -371,7 +372,8 @@ try {
   for (let attempt = 0; attempt < 8 && !directText; attempt += 1) {
     await sleep(800)
     directText = readTextOrNull(await evaluate(`(() => {
-      const doc = [...document.querySelectorAll('.bsim-doc')].find((node) => node.getClientRects().length > 0);
+      const doc = [...document.querySelectorAll(${JSON.stringify(DECISION_SURFACE_SELECTOR)})]
+        .find((node) => node.getClientRects().length > 0);
       return doc ? doc.innerText : null;
     })()`))
     if (!directText) {
@@ -398,7 +400,10 @@ try {
   report.decisionClicked = decisionClicked || directHit
   // A direct document needs no tab click: the Decision view is already open.
   if (!decisionClicked && !directHit && !directText) {
-    throw new Error(`Decision tab not found; visible labels: ${JSON.stringify(readStringArray(clicked?.labels))}`)
+    const labels = readStringArray(clicked?.labels)
+    throw new Error(
+      `neither a rendered decision brief nor a Decision tab was found; visible labels: ${JSON.stringify(labels)}`,
+    )
   }
 
   const deadline = Date.now() + timeoutMs
@@ -411,7 +416,7 @@ try {
     // authored brief rendered.
     const surfaceRecord = readRecord(await evaluate(`(() => {
       const visible = (node) => node.getClientRects().length > 0;
-      const doc = [...document.querySelectorAll('.bsim-doc')].find(visible);
+      const doc = [...document.querySelectorAll(${JSON.stringify(DECISION_SURFACE_SELECTOR)})].find(visible);
       if (doc) return { kind: 'document', text: doc.innerText };
       const states = [...document.querySelectorAll('.bsim-state')].filter(visible);
       if (states.length) return { kind: 'state', text: states.map((node) => node.innerText).join('\\n') };
@@ -456,7 +461,7 @@ try {
   }
   const briefVisible = async (): Promise<boolean> => Boolean(await evaluate(`(() => {
     const visible = (node) => node.getClientRects().length > 0;
-    return Boolean([...document.querySelectorAll('.bsim-doc')].find(visible));
+    return Boolean([...document.querySelectorAll(${JSON.stringify(DECISION_SURFACE_SELECTOR)})].find(visible));
   })()`))
 
   // Take the picture FIRST, while the brief is known to be on screen. Everything
