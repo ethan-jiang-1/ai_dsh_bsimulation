@@ -1,10 +1,44 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { apply, Config, type HostContext } from '../../../packages/bizsim-pack/src/index.ts'
+import { apply, Config, type HostChildContext, type HostContext } from '../../../packages/bizsim-pack/src/index.ts'
+import type { CockpitRouteRequest, CockpitRouteResponse } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { sessionDirectoryOf } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import fs from 'node:fs'
 import path from 'node:path'
 import { tempDir } from '../../helpers/paths.ts'
+
+type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
+
+function makeRouteHost(
+  connection: unknown,
+  routes: Map<string, RouteHandler>,
+): HostContext {
+  const child: HostChildContext = {
+    get: () => null,
+    effect: fn => fn(),
+    inject: (deps, callback) => {
+      if (!deps.includes('connection')) return
+      callback({
+        get: name => (name === 'connection' ? connection : null),
+        effect: fn => fn(),
+      })
+    },
+    webServer: {
+      register: (spec) => {
+        routes.set(spec.path, spec.handler)
+        return () => {}
+      },
+    },
+  }
+  const on = (() => () => {}) as HostContext['on']
+  return {
+    on,
+    get: () => null,
+    inject: (deps, callback) => {
+      if (deps.includes('webServer')) callback(child)
+    },
+  }
+}
 
 test('the host half wires the present receipt and its existing listeners', () => {
   const listeners: Array<{ name: string; fn: (...args: never[]) => unknown }> = []
@@ -66,4 +100,27 @@ test('Config validates nested blocks and sessionDirectoryOf handles corrupt sing
   fs.symlinkSync(outside, path.join(badRun, 'state.json'))
   fs.writeFileSync(path.join(badRun, 'RUN_RECORD.md'), '# RUN_RECORD\n', 'utf8')
   assert.equal(sessionDirectoryOf(null, { session: { header: { id: 'session-other', cwd: ws } } }), null)
+})
+
+test('the host route admission seam uses the injected connection service and fails closed when it cannot', async () => {
+  const variants: Array<{ label: string; connection: unknown; expected: number }> = [
+    { label: 'missing service', connection: null, expected: 503 },
+    { label: 'service without admit', connection: {}, expected: 503 },
+    { label: 'working admission', connection: { admit: () => ({ peer: {} }) }, expected: 400 },
+  ]
+  for (const variant of variants) {
+    const routes = new Map<string, RouteHandler>()
+    apply(makeRouteHost(variant.connection, routes))
+    const handler = routes.get('/bizsim/run-settings')
+    assert.ok(handler, `${variant.label}: run-settings route must be registered`)
+    const response = { status: 0, body: '' }
+    await handler(
+      { method: 'POST', url: '/bizsim/run-settings' },
+      {
+        writeHead: (status) => { response.status = status },
+        end: (body = '') => { response.body = body },
+      },
+    )
+    assert.equal(response.status, variant.expected, `${variant.label}: unexpected admission result`)
+  }
 })

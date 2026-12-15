@@ -343,6 +343,36 @@ test('a connection service that cannot answer fails closed for writes', async ()
   assert.equal(fs.existsSync(path.join(project, 'runs/_run-settings.json')), false)
 })
 
+test('a throwing host admission seam fails closed with 503', async () => {
+  const { project } = makeProject()
+  const { routes } = makeRouter({
+    options: { admitConnection: () => { throw new Error('host admission unavailable') } },
+  })
+  const settings = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    query: `workspace=${encodeURIComponent(project)}`,
+    body: { settings: { locale: 'en' } },
+  })
+  assert.equal(settings.status, 503)
+  assert.equal(settings.json?.code, 'unauthorized')
+  assert.equal(fs.existsSync(path.join(project, 'runs/_run-settings.json')), false)
+})
+
+test('a connection service whose admit throws fails closed with 503', async () => {
+  const { project } = makeProject()
+  const { routes } = makeRouter({
+    connection: { admit: () => { throw new Error('connection admission unavailable') } },
+  })
+  const settings = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    query: `workspace=${encodeURIComponent(project)}`,
+    body: { settings: { locale: 'en' } },
+  })
+  assert.equal(settings.status, 503)
+  assert.equal(settings.json?.code, 'unauthorized')
+  assert.equal(fs.existsSync(path.join(project, 'runs/_run-settings.json')), false)
+})
+
 test('an authenticated write route still works through the seam', async () => {
   const { project } = makeProject()
   const { routes } = makeRouter({ connection: { admit: () => ({ peer: {} }) } })
