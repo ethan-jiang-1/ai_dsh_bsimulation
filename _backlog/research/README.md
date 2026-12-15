@@ -85,8 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-15-decision-desk-middle-states-ux/](2026-12-15-decision-desk-middle-states-ux/README.md) | 构建对齐 DSH 原生骨架的 UX v9 全周期状态诚实、可恢复决策台与底层边界守卫，并双向同步晋升至待落地 Issue。 | [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../_archive/issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md) · [2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md) | 4 份 |
-
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
 此前已结题归档的所有研究题（涵盖产品旅程、workspace 边界、第七维审计、DSH 编排与 UX 调研、TS 迁移、门禁效能与开发态隔离等）已连同其消费者卡迁入 [_archive/research/README.md](../_archive/research/README.md)。常青结论均已晋升进 `docs/` 或 `openspec/rejected/`；热窗外的历史题名与卡正文按需通过 `pnpm backlog:history <id>` 从 Git 历史直读。引用归档材料不使研究「复活」。活跃题见上表；归档题名见 [_archive/research/README.md](../_archive/research/README.md)，本页不重复逐文件清单。

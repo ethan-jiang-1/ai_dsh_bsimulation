@@ -91,6 +91,7 @@
 | [2026-11-15-subdir-vocabulary/](2026-11-15-subdir-vocabulary/README.md) · 源码树与测试树的分组词汇 | 源码树与测试树应各自拆出哪些子目录、按什么轴切，才能让同一个概念在两棵树里同名，并让「按名字找东西」这条路可被一条守卫检验？ | 2 份 | [lib-group-vocabulary](../issues/2026-11-15-lib-group-vocabulary.md)；下游 [test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（仅阶段 3，已被取代） | 2026-11-16 |
 | [2026-11-15-test-tree-carrier-mirror/](2026-11-15-test-tree-carrier-mirror/README.md) · 测试树与源码树如何对应 | 测试子目录应如何与源码 carrier 对应，才能在红灯、模块名或动词名处一次找到证明它的文件？ | 2 份 | [test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（仍活跃：阶段 0–2 待落地） | 2026-11-16 |
 | [2026-12-09-kickoff-roadmap-ux/](2026-12-09-kickoff-roadmap-ux/README.md) · 丢进 BP 后不知所措：先交底再动手 | 用户把 BP 丢进去后为什么不知所措？能否不大改现有 UI，只靠「先交底、再动手」的对话脚本加最小的路标/文案对齐，把推演全程变得可预期？ | 3 份 | [kickoff-briefing-and-stage-spine](../issues/2026-12-09-kickoff-briefing-and-stage-spine.md)（已结）、[BUG-710](../../bugs/BUG-710-lead-reads-cli-source-for-decision-json.md)（调查中） | 2026-12-09 |
+| [2026-12-15-decision-desk-middle-states-ux/](2026-12-15-decision-desk-middle-states-ux/README.md) · UX v9 决策台：全周期状态诚实、DSH 原生协同与可恢复架构 | 构建对齐 DSH 原生骨架的 UX v9 全周期状态诚实、可恢复决策台与底层边界守卫，并双向同步晋升至两张 Issue。 | 4 份 | [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)；[2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)（均已结） | 2026-12-15 |
 
 ## 冷史摘要
 

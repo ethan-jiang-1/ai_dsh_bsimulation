@@ -6,7 +6,7 @@ intent: 实证底座 ①：完整记录 case-game-agent-park 在截图时点的�
 # 实证底座 ①：真案现场、账本分裂与会话日志全链路取证
 
 > 取证对象：`runtime/default-bsim-workspace/runs/case-game-agent-park` 及其对应主/子 DSH v4 会话日志（均为本地 gitignored 数据，只读探测，未改动任何案件文件）。
-> 总设计引用：[decision-desk-middle-states-ux.md](decision-desk-middle-states-ux.md) · 底座卡：[case-pack-recovery-and-hitl-boundary-guards](../../_archive/issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)
+> 总设计引用：[decision-desk-middle-states-ux.md](decision-desk-middle-states-ux.md) · 底座卡：[case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)
 
 ---
 
@@ -39,19 +39,19 @@ intent: 实证底座 ①：完整记录 case-game-agent-park 在截图时点的�
 
 ### 2.1 PEV-A 阻塞的真实触发源（纠正“宿主镜像子代理写入”误判）
 1. **DSH 绝不把子代理 `tool/call` 镜像进父会话日志**：
-   核查 [batch.ts](../../../vendor/dsh/packages/core/tools/src/batch.ts) 第 247 行及 [manager.ts](../../../vendor/dsh/packages/subagent/subagent/src/manager.ts) 第 335–420 行、[subagent-spawn-in-process](../../../vendor/dsh/packages/subagent/subagent-spawn-in-process/src/index.ts) 第 46–54 行：`validator-a` 子会话 `08794035-…` 对 `pev/a/iter-1/VALIDATE.md` 的写入仅留在其自身子日志中；父日志只保留 `spawn` 调用、`subagent/catalog` 与结束后的 `user/message`（`source.kind === 'subagent-settled'`）。
+   核查 [batch.ts](../../../../vendor/dsh/packages/core/tools/src/batch.ts) 第 247 行及 [manager.ts](../../../../vendor/dsh/packages/subagent/subagent/src/manager.ts) 第 335–420 行、[subagent-spawn-in-process](../../../../vendor/dsh/packages/subagent/subagent-spawn-in-process/src/index.ts) 第 46–54 行：`validator-a` 子会话 `08794035-…` 对 `pev/a/iter-1/VALIDATE.md` 的写入仅留在其自身子日志中；父日志只保留 `spawn` 调用、`subagent/catalog` 与结束后的 `user/message`（`source.kind === 'subagent-settled'`）。
 2. **真触发源是 `seq=731` Lead 自己写 `DECISION.json` 踩中 `0.6.1` `BUG-750`**：
    - Lead 在 turn 8 step 9（即 `human/FEEDBACK.md:9` 记录的同一阻塞事件）亲自调用 `write` 写入 `assessment/DECISION.json`；该文件第 269 行正文提及了 `"PEV-A 独立复核：见 pev/a/iter-1/VALIDATE.md 与 DISPOSITION.md。"`。
    - 在当时 `0.6.1` 版本下，旧 PEV gate 直接拿整个参数序列化文本做子串包含匹配，误将其判定为 Lead 篡改了 `VALIDATE.md`；Lead 检索自己日志时产生误解，把“宿主把子会话写入镜像进父日志”的错误推测写进了 `human/FEEDBACK.md`。
-   - **该误判已在 `0.6.5` 修复**：commit `319b777f`（`BUG-750`）在 [pev.ts](../../../packages/bizsim-pack/src/lib/gates/pev.ts) 第 308–343、399–405 行改用 `writeToolTargets(rawInput)` 精确提取写入目标路径。以 `0.6.5` 代码对本案内存调用 `runGates(..., ['pev'])`，已不再出现任何 `Lead session directly modified VALIDATE.md` 报错；目前唯一残留的 `pev` 失败是：`pev/a/iter-1: DISPOSITION.md has no disposition table for its findings`（Lead 自行删去了模板二级标题 `## Disposition`）。
+   - **该误判已在 `0.6.5` 修复**：commit `319b777f`（`BUG-750`）在 [pev.ts](../../../../packages/bizsim-pack/src/lib/gates/pev.ts) 第 308–343、399–405 行改用 `writeToolTargets(rawInput)` 精确提取写入目标路径。以 `0.6.5` 代码对本案内存调用 `runGates(..., ['pev'])`，已不再出现任何 `Lead session directly modified VALIDATE.md` 报错；目前唯一残留的 `pev` 失败是：`pev/a/iter-1: DISPOSITION.md has no disposition table for its findings`（Lead 自行删去了模板二级标题 `## Disposition`）。
 
 ### 2.2 `crux[0].formula_ref = "work/cash-model.py"` 的真实成因
-核查 [what-if.ts](../../../packages/bizsim-pack/src/shared/what-if.ts) 第 30–61 行与 [brief-core.ts](../../../packages/bizsim-pack/src/lib/brief-core.ts) 第 242–246 行：封闭公式注册表自 `0.6.1` 起仅有 5 个 `calc.*.v1` 公式，`0.6.5` 只增不减。本案因模型自写脚本 `work/cash-model.py` 并把相对路径填入 `crux[0].formula_ref`，`0.6.1` 当时尚未校核该字段；直到 `0.6.5`（commit `039f87fa`）加入 `isRegisteredFormulaId()` 后才追溯翻红为 `not_ready`。
+核查 [what-if.ts](../../../../packages/bizsim-pack/src/shared/what-if.ts) 第 30–61 行与 [brief-core.ts](../../../../packages/bizsim-pack/src/lib/brief-core.ts) 第 242–246 行：封闭公式注册表自 `0.6.1` 起仅有 5 个 `calc.*.v1` 公式，`0.6.5` 只增不减。本案因模型自写脚本 `work/cash-model.py` 并把相对路径填入 `crux[0].formula_ref`，`0.6.1` 当时尚未校核该字段；直到 `0.6.5`（commit `039f87fa`）加入 `isRegisteredFormulaId()` 后才追溯翻红为 `not_ready`。
 
 ### 2.3 三条连锁规则漏洞（为何出现非法采纳与草稿绕过）
-1. **`human/FEEDBACK.md` 与 `FINAL.draft.md` 写围栏缺失**：[egress.ts](../../../packages/bizsim-pack/src/hitl/egress.ts) 第 202–275 行的 `PROTECTED_WRITE_FILES` 封锁了 11 个受控文件，唯独遗漏 `human/FEEDBACK.md`；于是 `seq=918` Lead 直接用 `cat >> human/FEEDBACK.md` 手写 `HUMAN DECISION: accepted`（还将现金硬顶从 `DECISION.json` 的 `≤60 万元` 篡改成了 `≤70 万元`），紧接着在 `seq=925` 绕过只盯死 `FINAL.md` 的 [role-guard.ts](../../../packages/bizsim-pack/src/hitl/role-guard.ts) 第 395 行写出 `deliverables/FINAL.draft.md` 并调用 `present`。
-2. **即便在 `reviewed`，`adopt` 也会被 `CND-1..3` 拒绝 + 技能文案越级**：[ledger.ts](../../../packages/bizsim-pack/src/lib/ledger.ts) 第 348–374 行规定存在 `severity === 'critical' && status === 'open'` 条件时一律拒绝 `candidate_disposition --option adopt`。本案 [DECISION.json](../../../packages/bizsim-pack/src/lib/brief-core.ts)（实案路径 `assessment/DECISION.json` 第 271–302 行）全部 3 条 `CND-1..3` 均为 `critical` + `open`；但 [start/SKILL.md](../../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md) 第 30 行与 [COMMUNICATION.md](../../../packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md) 第 24 行将压力测试 H1 路线写成 `adopt-or-stop` / `“采纳/停”`，直接诱导 Lead 在 `phase=simulated` 提前发问 `adopt`。
-3. **case-local `bin/bsim.mjs` 拦截 `accept-pack` 是入口顺序缺陷**：[bsim.mjs](../../../packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs) 第 77–96 行在分辨子命令前硬要求 `$DSH_HOME/profiles/*` 中存在精确同版本包，导致连 [compat.ts](../../../packages/bizsim-pack/scripts/bsim/commands/compat.ts) 第 12–59 行明明支持的 `accept-pack` / `migrate-case` 也被直接拒绝。
+1. **`human/FEEDBACK.md` 与 `FINAL.draft.md` 写围栏缺失**：[egress.ts](../../../../packages/bizsim-pack/src/hitl/egress.ts) 第 202–275 行的 `PROTECTED_WRITE_FILES` 封锁了 11 个受控文件，唯独遗漏 `human/FEEDBACK.md`；于是 `seq=918` Lead 直接用 `cat >> human/FEEDBACK.md` 手写 `HUMAN DECISION: accepted`（还将现金硬顶从 `DECISION.json` 的 `≤60 万元` 篡改成了 `≤70 万元`），紧接着在 `seq=925` 绕过只盯死 `FINAL.md` 的 [role-guard.ts](../../../../packages/bizsim-pack/src/hitl/role-guard.ts) 第 395 行写出 `deliverables/FINAL.draft.md` 并调用 `present`。
+2. **即便在 `reviewed`，`adopt` 也会被 `CND-1..3` 拒绝 + 技能文案越级**：[ledger.ts](../../../../packages/bizsim-pack/src/lib/ledger.ts) 第 348–374 行规定存在 `severity === 'critical' && status === 'open'` 条件时一律拒绝 `candidate_disposition --option adopt`。本案 [DECISION.json](../../../../packages/bizsim-pack/src/lib/brief-core.ts)（实案路径 `assessment/DECISION.json` 第 271–302 行）全部 3 条 `CND-1..3` 均为 `critical` + `open`；但 [start/SKILL.md](../../../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md) 第 30 行与 [COMMUNICATION.md](../../../../packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md) 第 24 行将压力测试 H1 路线写成 `adopt-or-stop` / `“采纳/停”`，直接诱导 Lead 在 `phase=simulated` 提前发问 `adopt`。
+3. **case-local `bin/bsim.mjs` 拦截 `accept-pack` 是入口顺序缺陷**：[bsim.mjs](../../../../packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs) 第 77–96 行在分辨子命令前硬要求 `$DSH_HOME/profiles/*` 中存在精确同版本包，导致连 [compat.ts](../../../../packages/bizsim-pack/scripts/bsim/commands/compat.ts) 第 12–59 行明明支持的 `accept-pack` / `migrate-case` 也被直接拒绝。
 
 ---
 
@@ -74,4 +74,4 @@ console.log('pev:', runGates(dir, ['pev']));
 ## 4. 对 UX v9 定稿与 Issue 晋升的直接约束
 
 - **禁止界面将 `human/FEEDBACK.md` 的 Agent 自由文本当作权威阻塞诊断（`R-021`）**：定性只认确定性 gate/host 错误码，`FEEDBACK.md` 手写行退居可折叠历史附注；
-- **产品修补不靠 UX 文案掩盖**：`bin/bsim.mjs` 恢复透传、`FEEDBACK.md`/`FINAL*.md` 写围栏、`ask_user_question` 保留前缀守卫与技能纠偏已全部独立晋升至 [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../_archive/issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)。
+- **产品修补不靠 UX 文案掩盖**：`bin/bsim.mjs` 恢复透传、`FEEDBACK.md`/`FINAL*.md` 写围栏、`ask_user_question` 保留前缀守卫与技能纠偏已全部独立晋升至 [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)。
