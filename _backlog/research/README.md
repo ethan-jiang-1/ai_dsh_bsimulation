@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-15-decision-desk-middle-states-ux/](2026-12-15-decision-desk-middle-states-ux/README.md) | 构建对齐 DSH 原生骨架的 UX v9 全周期状态诚实、可恢复决策台与底层边界守卫，并双向同步晋升至待落地 Issue。 | [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md) · [2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md) | 4 份 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

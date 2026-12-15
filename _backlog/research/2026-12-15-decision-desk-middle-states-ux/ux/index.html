@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BizSim UX v9 · 全周期决策台定稿交互原型（DSH 原生骨架 + 三轴状态引擎）</title>
+  <link rel="stylesheet" href="./ux-v9.css" />
+</head>
+<body data-theme="light" data-mode="v9">
+  <header class="lab-bar" aria-label="UX v9 原型控制条">
+    <div class="lab-brand">
+      <span class="lab-badge">BIZSIM · UX v9 定稿原型</span>
+      <span class="lab-sub">DSH 原生骨架 · 三轴状态引擎 · 全周期六段案卷</span>
+    </div>
+    <div class="lab-block">
+      <span class="lab-label">视图</span>
+      <div class="segmented" id="mode-bar" role="group" aria-label="对照模式">
+        <button type="button" class="seg-btn" data-mode="v8">v8 现状</button>
+        <button type="button" class="seg-btn is-active" data-mode="v9">v9 定稿方案</button>
+        <button type="button" class="seg-btn" data-mode="diff">v8 / v9 并排对照</button>
+      </div>
+    </div>
+    <div class="lab-block lab-block--grow">
+      <span class="lab-label">场景</span>
+      <div class="scenario-bar" id="scenario-bar" role="tablist" aria-label="UX v9 六大核心场景"></div>
+    </div>
+    <div class="lab-right">
+      <button type="button" class="lab-btn" id="rightbar-toggle">右栏 Brief: 开</button>
+      <button type="button" class="lab-btn" id="theme-toggle">切换暗色</button>
+      <span class="lab-mini">CANONICAL v9 PROTOTYPE</span>
+    </div>
+  </header>
+
+  <main class="lab-main">
+    <section class="app-frame" id="app-frame" aria-label="BizSim + DSH 宿主交互原型">
+      <aside class="app-side" aria-label="DSH 左栏">
+        <div class="brand-row">
+          <span class="brand-mark" aria-hidden="true">◎</span>
+          <span class="brand-name">BizSim</span>
+        </div>
+        <button type="button" class="new-session" id="nav-new-session">＋ 新会话</button>
+        <button type="button" class="side-nav" id="nav-cases-btn"><span aria-hidden="true">▤</span> 案件 (Cases)</button>
+        <div class="side-section-head">
+          <span>工作区</span>
+          <span class="side-tools" aria-hidden="true">⌕ ⇅ ＋</span>
+        </div>
+        <div class="workspace-row"><span aria-hidden="true">▾</span><span>default-bsim-workspace</span></div>
+        <div class="case-list" id="case-list">
+          <div class="case-row is-selected" id="selected-case-row">
+            <span class="case-row-title"><span class="case-mark" aria-hidden="true"></span>游戏智能体商业模式评估</span>
+            <span class="case-row-right"><span class="case-dot" id="case-dot"></span><span class="case-time">5 天</span></span>
+          </div>
+          <div class="case-row">
+            <span class="case-row-title"><span class="case-mark" aria-hidden="true"></span>撰写500万融资商业计划书</span>
+            <span class="case-row-right"><span class="case-dot" data-tone="success"></span><span class="case-time">3 天</span></span>
+          </div>
+          <div class="case-row">
+            <span class="case-row-title"><span class="case-mark" aria-hidden="true"></span>华东咖啡店扩张推演</span>
+            <span class="case-row-right"><span class="case-dot" data-tone="warn"></span><span class="case-time">5 天</span></span>
+          </div>
+          <div class="case-row">
+            <span class="case-row-title"><span class="case-mark" aria-hidden="true"></span>上海OPC扶持商业机会评估</span>
+            <span class="case-row-right"><span class="case-dot" data-tone="info"></span><span class="case-time">2 小时</span></span>
+          </div>
+        </div>
+        <div class="side-foot">DSH Left Sidebar · 单源状态圆点与 Cases 入口</div>
+      </aside>
+
+      <section class="app-main" id="app-main"></section>
+
+      <aside class="app-rightbar" id="app-rightbar" aria-label="DSH 右栏 Brief / Process"></aside>
+    </section>
+
+    <aside class="notes" aria-label="UX v9 设计规格与落卡映射">
+      <div class="notes-head">
+        <div>
+          <div class="notes-eyebrow">UX v9 DESIGN SPEC &amp; ISSUE MAP</div>
+          <h1 id="notes-headline">设计规格与落卡映射</h1>
+        </div>
+        <span class="notes-date">2026-12-15</span>
+      </div>
+      <div class="notes-scroll" id="notes-body"></div>
+    </aside>
+  </main>
+
+  <footer class="lab-foot">
+    <span>UX v9 唯一交互定稿原型：只演示状态派生、信息架构与原生交互去向，不直接写入案件或调用模型。</span>
+    <span><a href="../README.md">题名页</a> · <a href="../decision-desk-middle-states-ux.md">总设计定稿</a> · <a href="../2026-12-15-screenshot-state-forensics.md">真案取证</a> · <a href="../2026-12-15-not-ready-state-audit.md">状态与DSH审计</a> · <a href="../2026-12-15-capability-surface-audit.md">能力面审计</a> · <a href="../../../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md">Issue 1（CLI/围栏）</a> · <a href="../../../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md">Issue 2（驾驶舱）</a></span>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./ux-v9.js"></script>
+</body>
+</html>
