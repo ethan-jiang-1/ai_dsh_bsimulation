@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = path.join(ROOT, 'packages/bizsim-pack')
 
 function run(command: string, args: string[], env: NodeJS.ProcessEnv, cwd = ROOT) {
-  const result = spawnSync(command, args, { cwd, env, encoding: 'utf8', timeout: 180000 })
+  const result = spawnSync(command, args, { cwd, env, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 })
   if (result.error) throw result.error
   if (result.status !== 0) {
     throw new Error(`${path.basename(command)} ${args.join(' ')} failed (${result.status})\n${result.stdout ?? ''}\n${result.stderr ?? ''}`)
@@ -42,12 +42,12 @@ test('the packed tarball installs into a clean profile and exposes bsim', () => 
     const help = run(process.execPath, [cli, '--help'], { ...process.env, DSH_HOME: home })
     assert.match(help.stdout, /Usage:\s*bsim|bsim — BizSim run CLI/)
 
-    // DSH 0.2.2 config-schema inspection: must emit valid Draft 2020-12 JSON without any BizSim patch load errors.
+    // DSH 0.3.0 config-schema inspection: must emit valid Draft 2020-12 JSON without any BizSim patch load errors.
     // Upstream currently exits 1 when preset carriers or non-Schemastery Standard-Schema entries yield `complete: false`.
     const schemaRun = spawnSync(
       process.env.DSH_BIN ?? process.execPath,
       [...source, '--profile', 'bizsim', '--dump-config-schema'],
-      { cwd: ROOT, env: { ...process.env, DSH_HOME: home }, encoding: 'utf8', timeout: 180000 },
+      { cwd: ROOT, env: { ...process.env, DSH_HOME: home }, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 },
     )
     if (schemaRun.error) throw schemaRun.error
     assert.ok(schemaRun.status === 0 || schemaRun.status === 1, `unexpected --dump-config-schema exit status ${schemaRun.status}\n${schemaRun.stderr ?? ''}`)
