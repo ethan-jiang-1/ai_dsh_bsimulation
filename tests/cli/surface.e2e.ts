@@ -529,7 +529,7 @@ test('a 0.3.0 workspace-root/change session binds through bsim session and passe
   const analystId = 'session-analyst-0300'
   const criticId = 'session-critic-0300'
 
-  const leadEvents = sessionEvents(leadId, workspace)
+  const leadEvents: unknown[] = sessionEvents(leadId, workspace)
   leadEvents.splice(1, 0, { type: 'workspace-root/change', data: { cwd: runDir } }, {
     type: 'subagent/catalog',
     data: { version: 0, childId: analystId, childCreatedAt: 1, mode: 'one-shot' },

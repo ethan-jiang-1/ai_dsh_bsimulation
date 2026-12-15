@@ -10,7 +10,6 @@ import {
   type KeyboardEventHandler,
   type ReactElement,
   type ReactNode,
-  type Ref,
   type RefObject,
 } from 'react'
 import type { ButtonRefLike, Translator } from './types.ts'
@@ -135,7 +134,7 @@ export function DshButton(props: DshButtonProps): ReactElement {
   const ariaLabel = props['aria-label']
   return (
     <button
-      ref={props.buttonRef as Ref<HTMLButtonElement> | undefined}
+      ref={props.buttonRef}
       type={props.type ?? 'button'}
       role={props.role}
       disabled={props.disabled}

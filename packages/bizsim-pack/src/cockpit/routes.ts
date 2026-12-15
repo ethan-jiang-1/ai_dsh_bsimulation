@@ -738,7 +738,7 @@ function parseRouteErrorPayload(payload: unknown): { readonly code: string | nul
 function callerRefusal(
   ctx: CockpitRouteContext,
   req: CockpitRouteRequest,
-  admitConnection?: ((request: CockpitRouteRequest) => unknown) | undefined,
+  admitConnection?: (request: CockpitRouteRequest) => unknown,
 ): number | undefined {
   // Real Cordis contexts are strict proxies: nested service reads inside
   // `connection.admit` require the calling context to have injected both
@@ -789,7 +789,7 @@ function observeRouteErrors(
   routePath: string,
   handler: RouteHandler,
   isWrite: ((req: CockpitRouteRequest) => boolean) | null = null,
-  admitConnection?: ((request: CockpitRouteRequest) => unknown) | undefined,
+  admitConnection?: (request: CockpitRouteRequest) => unknown,
 ): RouteHandler {
   return function observedRoute(req, res) {
     if (isWrite && isWrite(req)) {

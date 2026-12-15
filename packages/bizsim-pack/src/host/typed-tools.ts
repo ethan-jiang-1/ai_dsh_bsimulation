@@ -795,7 +795,7 @@ export function installBizSimTypedTools(
     for (const agent of Array.isArray(listed) ? listed : []) setFor(agent)
     if (typeof ctx.on === 'function') {
       const disposeCreated = ctx.on('agent/created', (payload) => {
-        setFor(payload?.agent)
+        setFor(payload.agent)
       })
       if (typeof disposeCreated === 'function') disposers.push(disposeCreated as () => void)
       const disposeEvent = ctx.on('session/event', (session, event) => {

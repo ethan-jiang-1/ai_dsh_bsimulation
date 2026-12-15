@@ -396,17 +396,19 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
     child.inject?.(['connection', 'connection.authentication'], (connectionChild) => {
       admitConnection = (request) => {
         const raw = hostService(connectionChild, 'connection')
-        if (!isRecord(raw) || typeof raw.admit !== 'function') {
+        if (!isRecord(raw)) throw new Error('connection service cannot admit requests')
+        const connection = raw as { readonly admit?: (request: CockpitRouteRequest) => unknown }
+        if (typeof connection.admit !== 'function') {
           throw new Error('connection service cannot admit requests')
         }
-        return raw.admit(request)
+        return connection.admit(request)
       }
     })
     child.effect(
       () => registerCockpitRoutes(child, {
         ...(config.defaultWorkspace ? { defaultWorkspace: config.defaultWorkspace } : {}),
         retryBreaker: breakerTracker,
-        admitConnection: (request) => admitConnection?.(request),
+        admitConnection: request => admitConnection?.(request),
       }),
       'bizsim: cockpit routes',
     )
