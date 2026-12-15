@@ -43,9 +43,9 @@ The same proof is not repeated at every step:
 
 Release/handoff settlement (`pnpm export-dist` and `pnpm test:mutants --record-baseline`) is decoupled from daily pack edits and enforced at release/tag/handoff boundaries (`pnpm handoff`, `pnpm release:preflight`, tagged commits, or `pnpm verify --strict-release`). Whenever adding defensive `try/catch` or guard branches in shipped files, ship the fault-injection test (or delete unreachable dead alternatives) in the same change so `coverage-baseline.json` headroom is never silently consumed.
 
-The real tarball install is `pack-install` in `pnpm verify`. `pnpm test`
-exercises install *logic* against a fake host (`tests/installation/`), not the
-real tarball; see [tests/README](../../tests/README.md). A fast verify records the
+The full tarball install gate is `pack-install` in `pnpm verify`; `pnpm test --all`
+also runs a separate entry-lane tarball install (`tests/entry/`). See
+[tests/README](../../tests/README.md) for the test lanes. A fast verify records the
 skipped gates and is not the full gate; do not report it as one.
 
 DSH's rule is the opposite shape — pre-push runs only a typecheck, CI owns the

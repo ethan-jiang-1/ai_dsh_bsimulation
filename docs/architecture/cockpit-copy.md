@@ -55,8 +55,9 @@ stay in English. This page is the one owner of that boundary.
 2. Read it with `tr(t, 'key')` (or `t('key')`); never write the text directly in
    a component.
 3. Run `pnpm build:client` and
-   `node --test tests/contracts/cockpit-client.spec.ts`. A one-sided key, a
-   `tr` reference with no key, or a CJK literal outside the zh dictionary fails.
+   `pnpm exec vitest run --config vitest.config.ts --project client tests/contracts/cockpit-client.spec.ts`.
+   A one-sided key, a `tr` reference with no key, or a CJK literal outside the zh
+   dictionary fails.
 
 A language name (`中文`/`English`) is self-described and keeps its own spelling
 in both dictionaries; it is the one allowed CJK value in the `en` dictionary.

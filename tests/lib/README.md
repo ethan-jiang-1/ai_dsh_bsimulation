@@ -3,7 +3,7 @@
 Six groups, one file per seam. The group names are the six rows of
 [`src/README`](../../packages/bizsim-pack/src/README.md)'s lib table: the test
 tree borrows the source's vocabulary instead of inventing a fourth one. A flat
-suite directly under `tests/lib/` (`tests/lib/<name>.spec.mjs`) is rejected by the layout guard; so is a directory that is
+suite directly under `tests/lib/` (`tests/lib/<name>.spec.ts`) is rejected by the layout guard; so is a directory that is
 neither a lib group nor a declared carrier (`host/` `cockpit/` own `src/host` and
 `src/cockpit` until the carrier stage lifts them to `tests/`). Add a new suite to
 the group that owns the behavior, then register it here and in
@@ -23,7 +23,7 @@ the group that owns the behavior, then register it here and in
 `tests/hitl/` holds the HITL suites (`hitl`, `egress`, `write-fence-matrix`, `checkpoint-ask-guard`, `bash-differential`): they prove
 `src/hitl`, so neither `run/` nor `evidence/` owns them.
 
-Every suite carries a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn
+Every suite carries a lane suffix (`.spec.ts` in-process, `.e2e.ts` when they spawn
 `bsim`) and run from the repository root:
 
 ```sh

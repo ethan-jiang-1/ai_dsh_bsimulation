@@ -1,16 +1,16 @@
 # tests — keyless
 
-`node:test` only. No model and no browser; the CLI suites spawn `bsim` as a
+Vitest. No model and no real browser; the CLI suites spawn `bsim` as a
 child process with a temp workspace and one `runs/case-<slug>` run bundle.
 
 | Dir | Role |
 |---|---|
 | `lib/` | the source map's six lib groups (`run/`, `gates/`, `case/`, `delivery/`, `evidence/`, `method/`) plus the two carriers still under lib (`host/`, `cockpit/`) |
 | `hitl/` | the two HITL suites (`hitl`, `egress`): they prove `src/hitl` |
-| `evidence/` | the recorded-turn baseline (`recorded-turn.spec.mjs`): a keyless projection of one real Lead turn from `snapshots/session/lead-short/` |
+| `evidence/` | the recorded-turn baseline (`recorded-turn.spec.ts`): a keyless projection of one real Lead turn from `snapshots/session/lead-short/` |
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | repository policy tests for the gates, operate tools, and show probes; subject-grouped in the [family map](checks/README.md) |
-| `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.e2e.mjs` holds the command/flag surface |
+| `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.e2e.ts` holds the command/flag surface |
 | `entry/` | one real tarball install into a temp profile; the low-level install gate is `pack-install` in `pnpm verify` |
 | `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries; the real tarball entry lives in `entry/` |
 | `helpers/` | shared run builder, fixtures, CLI runner ([helpers/README](helpers/README.md)); `snapshot-replay.ts` boots the real host and replays one committed session fixture keylessly |
@@ -35,7 +35,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | policy | `checks/` | `pnpm test` | temp repo fixtures; one family per subject group |
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
 | real DOM | `../probes/e2e/dom-replay.ts` | `pnpm test:page` | Chrome only; no DSH/model |
-| real DSH page | `../probes/e2e/dsh-page.ts` | `pnpm test:page:dsh` | npm dsh (tested on rc.5) + Chrome; no model; green on 2026-11-03 (renders the case document in a real host; CI runs it on dispatch only) |
+| real DSH page | `../probes/e2e/dsh-page.ts` | `pnpm test:page:dsh` | the pinned DSH ([vendor/MANIFEST.json](../vendor/MANIFEST.json)) + Chrome; no model; renders the case document in a real host; CI runs it on UI/build changes or dispatch |
 | model-visible surface | `../snapshots/surface/assembled.json` | `pnpm verify` (`pack-install`) | temp `DSH_HOME` + real tarball + `--dump-config`; no model; re-record with `tsx checks/release/profile-smoke.ts --record-surface` |
 
 The fake hooks runtime (`helpers/client-hooks.ts`) is a data-flow harness, not a
@@ -44,22 +44,12 @@ deterministic proof. The real-entry proof is `probes/e2e/dom-replay.ts`.
 
 ## Lanes
 
-Every suite declares its lane by suffix; the table lives in
-[docs/engineering/testing.md](../docs/engineering/testing.md). The short version:
-
-| Suffix / path | Lane | Command | What it may do |
-|---|---|---|---|
-| `*.spec.mjs` | spec | `pnpm test:spec` | in-process; no child process |
-| `*.e2e.mjs` | e2e | `pnpm test:e2e` | spawn the product or a script |
-| `*.entry.mjs` | entry | `pnpm test:entry` | real browser, host, or tarball |
-| `tests/checks/**/*.test.ts` | checks | `pnpm test:checks` | exercise the repository gates and maintenance tools |
-
-The cheapest lane that can falsify the claim wins. A spec suite that starts
-spawning is a misdeclaration: the runner refuses to run it — rename the file to
-`*.e2e.mjs`. The suffixes mirror DSH's `.spec` / `.e2e` / `.test` vocabulary and do
-not overlap, so the name alone selects the lane.
-`entry` has one tarball install; the client browser entry runs in CI via
-`client-and-mutants` (`probes/e2e/dom-replay.ts`, while `dsh-page` runs when UI/build files change or on dispatch), so `pnpm test` stays browser-free.
+Every suite declares its lane by suffix. The lane table and naming rules live once
+in [docs/engineering/testing.md](../docs/engineering/testing.md); this README does
+not keep a second copy. `pnpm test` runs every lane, including the `entry` lane's
+real tarball install (`tests/entry/pack-install.entry.ts`). The client browser entry
+runs in CI via `client-and-mutants` (`probes/e2e/dom-replay.ts`), while `dsh-page`
+runs when UI/build files change or on dispatch, so `pnpm test` stays browser-free.
 
 ## Find the suite
 
@@ -96,26 +86,24 @@ pnpm test:coverage   # same suite; total branch floor and per-file ledger in che
 Both commands write a JUnit report to `runtime/reports/test/junit.xml` (local,
 gitignored); `pnpm verify` writes `runtime/reports/verify/<ISO>.json`.
 
-The JUnit reporter is `checks/report/junit.ts`, not Node's built-in one, for
+The JUnit reporter is `checks/report/junit.ts`, not Vitest's default, for
 one reason: attribution. A case carries `classname="<test file>"` and each
 file is its own `<testsuite>`, so a red run answers "which file do I open?"
-without grepping the suite. Node's built-in reporter stamps every case
-`classname="test"`.
+without grepping the suite.
 
 Local gates are tiered: every commit runs `lint:staged` + `pnpm verify:commit`;
 `pre-push` runs fast path-scoped proof (`verify --strict-warnings` + `test:spec`
 + `test:client:whole` for pack changes; `pnpm verify:ci` for the full matrix); CI
 runs path-routed `verify --strict-warnings` + `test:coverage` + `test:coverage:client`
-+ parallel `client-and-mutants` (`probes/e2e/dom-replay.ts` + `test:client:whole` + `test:mutants`). The real tarball install is `pack-install` in
-`pnpm verify`; the test suite does not re-run it.
++ parallel `client-and-mutants` (`probes/e2e/dom-replay.ts` + `test:client:whole` + `test:mutants`).
 
 **Hermetic home.** `pnpm test` (and `test:coverage` / `test:bilingual`) preloads
 `checks/test/preload.ts`, so every test file gets its own empty temp `DSH_HOME`
 marked by `BSIM_TEST_HOME`; `tests/checks/test/test-home.test.ts` fails when a test
 process sees the developer's global `~/.dsh`. A test that needs session logs
-passes a home explicitly with `withHome` — never the developer's home. Running
-`node --test` directly with `DSH_HOME=~/.dsh` is refused on purpose; use an
-isolated home or the `pnpm test` entry.
+passes a home explicitly with `withHome` — never the developer's home. A test
+process that sees the developer's global `~/.dsh` is refused on purpose; use the
+`pnpm test` entry, which creates an isolated home.
 
 Every file resolves fixtures from `tests/helpers/paths.ts`, never from
 `process.cwd()`. A new suite must keep that property.

@@ -44,8 +44,8 @@ bash tools/dev/gui.sh --check                 # readiness; no server
 
 - **commit** — `lint:staged` + `pnpm verify:commit` (`<2s` instant structural guardrails).
 - **push** — `tools/dev/pre-push.ts` selects fast local proof: docs → `verify:fast` + `test:docs`; checks/tools/probes + `_backlog`/`openspec` → `verify:fast` + `test:checks` (+ `test:docs` when prose also moved); tests → `verify:fast` + `test`; pack → `verify --strict-warnings` + `test:spec` + `test:client:whole` (+ `test:page` for UI); build/vendor/lock/unknown → `verify --strict-warnings` + `test:spec` + `test:checks` + `test:client:whole` (`pnpm verify:ci` opts in to full coverage+mutants); CI owns the full matrix.
-- **install** — the real tarball install is `pack-install` in `pnpm verify`;
-  the test suite does not re-run it.
+- **install** — the full tarball install gate is `pack-install` in `pnpm verify`;
+  the test suite's own entry lane is described in [tests/README](../../tests/README.md).
 
 ## Isolation contract
 

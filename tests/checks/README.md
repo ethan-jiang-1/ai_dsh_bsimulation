@@ -1,10 +1,10 @@
 # tests/checks — repository policy tests, grouped by subject
 
-`tests/checks/` is the `.test.mjs` lane for the repository's own maintenance
+`tests/checks/` is the `.test.ts` lane for the repository's own maintenance
 machinery: the judge gates, the operate tools, and the show probes. It is **not**
 a mirror of `checks/`: a suite lives under the group name of the thing it proves,
 whether that group is in `checks/`, `tools/`, or `probes/`. A docs/authority/
-conformance contract lives in [tests/contracts](../contracts/) as `.spec.mjs`,
+conformance contract lives in [tests/contracts](../contracts/) as `.spec.ts`,
 not here.
 
 Each family is named after the subject group it proves, and a new suite goes in

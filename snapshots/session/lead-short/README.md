@@ -47,7 +47,7 @@ on a fresh temp home, installs the live pack, mounts `@deepseek-ai/dsh-llm-repla
 over this fixture, drives one turn over the Web RPC, and asserts the regenerated
 lead surface and the recorded answer. It uses the vendored source CLI — the npm
 `dsh` host does not bundle `@deepseek-ai/dsh-llm-replay` — and never talks to a
-model provider. `recorded-turn.spec.mjs` remains the static fixture-shape guard.
+model provider. `recorded-turn.spec.ts` remains the static fixture-shape guard.
 
 ## Fixture shape
 

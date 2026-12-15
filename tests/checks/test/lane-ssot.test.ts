@@ -10,6 +10,18 @@ import { LADDER_FIELDS, LADDER_RUNGS } from '../../../checks/gates/openspec.ts'
 const POLICY = at('docs/engineering/testing.md')
 const SCHEMA = at('openspec/schemas/bizsim/schema.yaml')
 const TEMPLATE = at('openspec/schemas/bizsim/templates/tasks.md')
+const ACTIVE_TEST_DOCS = [
+  'tests/README.md',
+  'tests/checks/README.md',
+  'tests/helpers/README.md',
+  'tests/lib/README.md',
+  'docs/engineering/testing.md',
+  'docs/engineering/dev-loop.md',
+  'checks/README.md',
+  'tools/dev/README.md',
+  'docs/architecture/cockpit-copy.md',
+  'snapshots/session/lead-short/README.md',
+] as const
 
 function text(file: string): string {
   return fs.readFileSync(file, 'utf8')
@@ -27,6 +39,38 @@ test('the policy table names every lane suffix the runner knows', () => {
     assert.ok(policy.includes(lane.suffix), `docs/testing.md does not name ${lane.suffix} (lane ${lane.id})`)
   }
   assert.match(policy, /This table is the SSOT/, 'the policy must declare itself the naming SSOT')
+})
+
+test('active test docs use the authored Vitest suffixes and the single tarball-entry truth', () => {
+  const retiredSuffix = /\.(?:test|spec|e2e|entry)\.mjs\b/
+  const retiredPhrase = /node:test`? only|node --test tests\//
+  const staleTarballClaim = /test suite does not re-run it|not the real tarball|test suite does not re-run/
+  for (const rel of ACTIVE_TEST_DOCS) {
+    const doc = text(at(rel))
+    assert.doesNotMatch(doc, retiredSuffix, `${rel} still names a retired .mjs test suffix`)
+    assert.doesNotMatch(doc, retiredPhrase, `${rel} still names the retired node:test runner as current`)
+    assert.doesNotMatch(doc, staleTarballClaim, `${rel} still says the test suite skips tarball installation`)
+  }
+
+  const testsReadme = text(at('tests/README.md'))
+  assert.match(
+    testsReadme,
+    /docs\/engineering\/testing\.md/,
+    'tests/README must point at the lane table SSOT instead of copying it',
+  )
+  assert.doesNotMatch(
+    testsReadme,
+    /\|\s*Suffix \/ path\s*\|/,
+    'tests/README must not carry a second suffix table beside docs/engineering/testing.md',
+  )
+  assert.match(testsReadme, /`pnpm test` runs every lane/, 'tests/README must state the default test scope')
+
+  const pkg = JSON.parse(text(at('package.json'))) as { scripts?: Record<string, string> }
+  assert.match(pkg.scripts?.test ?? '', /run\.ts --all\b/, 'pnpm test must keep selecting all lanes')
+  assert.ok(
+    fs.existsSync(at('tests/entry/pack-install.entry.ts')),
+    'the entry lane tarball install named by the docs must exist',
+  )
 })
 
 test('the landing schema projects every lane suffix and points at the policy', () => {

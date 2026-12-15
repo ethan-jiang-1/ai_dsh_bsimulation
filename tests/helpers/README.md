@@ -14,7 +14,7 @@ seam can be read independently.
 | `brief.ts` | `sampleBrief(runDir)` — a complete v9 brief every run type accepts |
 | `client-bundle.ts` | the generated client bundle text plus an element-only React stub for client contract suites |
 | `client-hooks.ts` | the minimal mount/effect/state runtime used by client data-flow tests; not a renderer |
-| `cockpit-client-fixture.ts` | shared boot, mountTab, tree-query, and case-row fixtures for split `cockpit-client*.spec.mjs` suites |
+| `cockpit-client-fixture.ts` | shared boot, mountTab, tree-query, and case-row fixtures for split `cockpit-client*.spec.ts` suites |
 | `fake-dsh.ts` | the smallest DSH stand-in for deployment tests (`--version`, profile creation, `plugin add`) |
 | `hash.ts` | `fileHashes(dir)` — SHA-256 per file, keyed by relative path |
 | `refusal.ts` | `refusalOf(fn)` — the error a command threw, so a refusal test can assert the half-committed world first and the message second |
