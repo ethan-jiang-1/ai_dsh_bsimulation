@@ -1,5 +1,8 @@
 import path from 'node:path'
 import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathsOf } from '../host/trace-log.ts'
+import { adoptionGuardsRejection } from '../lib/brief-core.ts'
+import { decisionRejection } from '../lib/decisions.ts'
+import { pendingBlockRequest } from '../lib/ledger.ts'
 import { researchApprovalOf } from '../lib/research.ts'
 import {
   RECURSIVE_COPY_FLAG,
@@ -206,6 +209,12 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
     shellTarget: 'human\\/answers\\.json',
     shellCode: BIZSIM_ERROR_CODES.HITL_SHELL_WRITE_DENIED,
     reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents',
+  },
+  {
+    rel: 'human/FEEDBACK.md',
+    code: BIZSIM_ERROR_CODES.FEEDBACK_WRITE_DENIED,
+    shellTarget: 'human\\/feedback\\.md',
+    reason: 'HITL write denied: human/FEEDBACK.md is governed and cannot be written by agents; use bsim block or bsim feedback',
   },
   {
     rel: 'research/plan.json',
@@ -1073,6 +1082,147 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
   const allowed = planUrls.some(entry => isRecord(entry) && entry.url === url)
   if (!allowed) {
     return denyPolicy('BIZSIM_WEB_URL_NOT_APPROVED', `web access denied: ${url} is not in the approved research plan`)
+  }
+  return null
+}
+
+type ReservedCheckpointKind = 'h0_frame' | 'basis_authorize' | 'h1_candidates' | 'h1_route' | 'h2_disposition'
+
+function reservedCheckpointKind(id: string): ReservedCheckpointKind | null {
+  if (id === 'h0_frame' || id.startsWith('h0_frame')) return 'h0_frame'
+  if (id === 'basis_authorize' || id.startsWith('basis_authorize')) return 'basis_authorize'
+  if (id.startsWith('h1_')) return id.includes('candidate') ? 'h1_candidates' : 'h1_route'
+  if (id === 'h2_disposition' || id.startsWith('h2_disposition')) return 'h2_disposition'
+  return null
+}
+
+function classifyAskOptionText(raw: string): 'adopt' | 'non_adopt' | 'unknown' {
+  const text = raw.trim()
+  if (/\b(?:revise|revision|amend)\b|修订后采纳|修订/i.test(text)) return 'non_adopt'
+  if (/^(?:\d+[.)]\s*)?(?:(?:choose an alternative|alternative|reject|stop)\b|选替代|拒绝|停)/i.test(text)) return 'non_adopt'
+  if (/\badopt\b|采纳/i.test(text)) return 'adopt'
+  return 'unknown'
+}
+
+function questionOffersAdopt(question: Record<string, unknown>): boolean {
+  const options = question.options
+  if (!Array.isArray(options) || options.length === 0) return true
+  return options.some((opt) => {
+    if (typeof opt === 'string') return classifyAskOptionText(opt) === 'adopt'
+    if (!isRecord(opt)) return true
+    const val = asText(opt.value).toLowerCase()
+    const proto = asText(opt.protocol_option).toLowerCase()
+    if (val === 'adopt' || proto === 'adopt') return true
+    if (val !== '' || proto !== '') return false
+    return classifyAskOptionText(asText(opt.label)) === 'adopt'
+  })
+}
+
+function h2AdoptGuardReason(runDir: string, state: Record<string, unknown>): string | null {
+  try {
+    return adoptionGuardsRejection(runDir, state)
+  } catch (error) {
+    return `checkpoint ask denied: cannot verify adoption guards (${errorMessageOf(error)})`
+  }
+}
+
+function validateBoundCheckpointQuestion(
+  runDir: string,
+  state: Record<string, unknown>,
+  kind: ReservedCheckpointKind,
+  question: Record<string, unknown>,
+): string | null {
+  const phase = typeof state.phase === 'string' ? state.phase : undefined
+  const status = typeof state.status === 'string' ? state.status : undefined
+  const runType = typeof state.run_type === 'string' ? state.run_type : undefined
+  const rejState = { phase, status, run_type: runType }
+  if (kind === 'h0_frame') return decisionRejection(runDir, rejState, 'frame_run', 'confirm')
+  if (kind === 'basis_authorize') return decisionRejection(runDir, rejState, 'basis_authorize', 'approve')
+  if (kind === 'h1_candidates') {
+    if (runType !== 'decision_review') return 'candidate selection is only valid on decision_review runs'
+    return decisionRejection(runDir, rejState, 'candidate_selection', 'select')
+  }
+  if (kind === 'h1_route') {
+    const routeErr = decisionRejection(runDir, rejState, 'review_route', 'finalize')
+    if (routeErr === null) return null
+    const selErr = decisionRejection(runDir, rejState, 'candidate_selection', 'select')
+    return selErr === null ? null : routeErr
+  }
+  const dispErr = decisionRejection(runDir, rejState, 'candidate_disposition', 'revise')
+  if (dispErr) return dispErr
+  if (questionOffersAdopt(question)) return h2AdoptGuardReason(runDir, state)
+  return null
+}
+
+/**
+ * Guard reserved human checkpoint IDs (`h0_frame`, `basis_authorize`, `h1_*`,
+ * `h2_disposition`) against out-of-state calls, blocked runs, pending feedback
+ * block requests, and unverified `h2_disposition` `adopt` guards.
+ */
+export function checkpointAskDecision(scope: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
+  if (toolName !== 'ask_user_question') return null
+  const rawQuestions = isRecord(args) && Array.isArray(args.questions) ? args.questions : []
+  const reserved = rawQuestions
+    .filter((entry): entry is Record<string, unknown> => isRecord(entry))
+    .map((question) => {
+      const id = typeof question.id === 'string' ? question.id.trim().toLowerCase() : ''
+      const kind = reservedCheckpointKind(id)
+      return kind ? { id, kind, question } : null
+    })
+    .filter((item): item is { id: string; kind: ReservedCheckpointKind; question: Record<string, unknown> } => item !== null)
+  if (reserved.length === 0) return null
+
+  const { run, unreadable } = scopeOf(scope)
+  if (unreadable) {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.WORKSPACE_UNREADABLE,
+      'checkpoint ask denied: this workspace holds cases but its run set is unreadable',
+    )
+  }
+  if (run === null) {
+    const postH0 = reserved.find(item => item.kind !== 'h0_frame')
+    if (!postH0) return null
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.CHECKPOINT_ASK_GUARD_DENIED,
+      `checkpoint ask denied: ${postH0.id} requires an active bound case session`,
+    )
+  }
+
+  const stateRes = readJsonObject(run, 'state.json')
+  if (!stateRes.ok) {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.CHECKPOINT_ASK_GUARD_DENIED,
+      `checkpoint ask denied: state.json is ${stateRes.status} (${errorMessageOf(stateRes.error)})`,
+    )
+  }
+  let blockReq: string | null = null
+  const feedbackProblems: string[] = []
+  try {
+    blockReq = pendingBlockRequest(run, feedbackProblems)
+  } catch (error) {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.CHECKPOINT_ASK_GUARD_DENIED,
+      `checkpoint ask denied: human/FEEDBACK.md is unreadable (${errorMessageOf(error)})`,
+    )
+  }
+  if (feedbackProblems.length > 0) {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.CHECKPOINT_ASK_GUARD_DENIED,
+      `checkpoint ask denied: ${feedbackProblems[0]}`,
+    )
+  }
+  if (blockReq) {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.CHECKPOINT_ASK_GUARD_DENIED,
+      `checkpoint ask denied: a human block request is pending (${blockReq}); resolve block_disposition first`,
+    )
+  }
+  for (const item of reserved) {
+    const err = validateBoundCheckpointQuestion(run, stateRes.value, item.kind, item.question)
+    if (err) {
+      const msg = err.startsWith('checkpoint ask denied:') ? err : `checkpoint ask denied (${item.id}): ${err}`
+      return denyPolicy(BIZSIM_ERROR_CODES.CHECKPOINT_ASK_GUARD_DENIED, msg)
+    }
   }
   return null
 }

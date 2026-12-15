@@ -21,7 +21,7 @@
 依据中途有错我会停下来重新请你确认；进度看输入框上方的进度条。
 ```
 
-按所选深度裁剪：快速复核没有"专家会审"；压力测试的路线步只有"采纳/停"。不写分钟数，
+按所选深度裁剪：快速复核没有"专家会审"；压力测试的路线步只有"继续定案/停"。不写分钟数，
 不写文件名、技能名、哈希、`schema`、`fixture`、`H0/H1/H2`、`PEV`、`gate`、"基座"（Basis 一律叫推演依据）。
 
 ## 1. 语言
@@ -173,7 +173,7 @@ Five steps (duration as a level only, e.g. "30+ minutes"):
 If the basis turns out wrong I will stop and ask again; progress is in the bar above the input.
 ```
 
-Trim to the chosen depth (a quick review has no Review step; a stress test's route step is adopt-or-stop).
+Trim to the chosen depth (a quick review has no Review step; a stress test's route step is finalize-or-stop).
 Never name files, skills, hashes, `schema`, `fixture`, `H0/H1/H2`, `PEV`, or `gate`.
 
 ### 8.1 Phase brief (five lines)

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { answersWriteDecision } from '../../packages/bizsim-pack/src/hitl/egress.ts'
+import { evaluateHostToolGuard } from '../../packages/bizsim-pack/src/hitl/role-guard.ts'
+import { BIZSIM_ERROR_CODES } from '../../packages/bizsim-pack/src/shared/contracts.ts'
 import { freshRun } from '../helpers/run.ts'
 
 /**
@@ -125,5 +127,48 @@ test('the shell fence classifies the execution-form corpus in both directions', 
   ]
   for (const command of allow) {
     assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }), null, command)
+  }
+})
+
+test('human/FEEDBACK.md is write-fenced and pre-H2 FINAL draft variants are denied across write, shell, and present', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  fs.mkdirSync(path.join(runDir, 'human'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'human/FEEDBACK.md'), '# Feedback\n', 'utf8')
+  fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
+
+  for (const [tool, args] of [
+    ['write', { path: 'human/FEEDBACK.md', content: 'forged' }],
+    ['edit', { path: './human/FEEDBACK.md', oldText: '# Feedback', newText: 'forged' }],
+    ['str_replace_editor', { command: 'create', path: 'human/FEEDBACK.MD', file_text: 'forged' }],
+    ['bash', { command: 'printf forged >> human/FEEDBACK.md' }],
+    ['bash', { command: 'tee human/FEEDBACK.md' }],
+  ] as const) {
+    const decision = answersWriteDecision(runDir, tool, args, { cwd: runDir })
+    assert.ok(decision, `${tool} targeting human/FEEDBACK.md must be denied`)
+    assert.equal(decision.info.code, 'BIZSIM_FEEDBACK_WRITE_DENIED')
+  }
+
+  assert.equal(answersWriteDecision(runDir, 'str_replace_editor', { command: 'view', path: 'human/FEEDBACK.md' }, { cwd: runDir }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cat human/FEEDBACK.md' }, { cwd: runDir }), null)
+
+  // Lead agent pre-H2 attempts on FINAL draft variants fail closed via evaluateHostToolGuard.
+  const leadAgent = {
+    session: { header: { id: 'lead-s1', cwd: runDir, agentPreset: 'lead', origin: 'user' } },
+  }
+  const fakeCtx = { workingDirectory: { get: () => runDir } }
+  for (const rel of ['deliverables/FINAL_draft.md', 'deliverables/FINAL-v1.md', 'deliverables/FINAL.v1.md', 'deliverables/FINAL2.md', 'deliverables/FINALv1.md']) {
+    const writeDeny = evaluateHostToolGuard(fakeCtx as never, {
+      name: 'write',
+      arguments: { path: rel, content: '# Draft' },
+      agent: leadAgent,
+    })
+    assert.equal(writeDeny?.info?.code, BIZSIM_ERROR_CODES.PRE_H2_FINAL_WRITE, `${rel} write must fail before H2`)
+
+    const presentDeny = evaluateHostToolGuard(fakeCtx as never, {
+      name: 'present',
+      arguments: { files: [{ path: rel }] },
+      agent: leadAgent,
+    })
+    assert.equal(presentDeny?.info?.code, BIZSIM_ERROR_CODES.PRE_H2_PRESENT, `${rel} present must fail before H2`)
   }
 })

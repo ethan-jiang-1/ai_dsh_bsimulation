@@ -86,3 +86,14 @@ test('the Lead persona points at the kickoff briefing without breaking the resid
   const lead = read(LEAD)
   assert.match(lead, /开场交底/u, 'Lead persona does not point at the kickoff briefing')
 })
+
+test('stress_test route step wording uses finalize-or-stop / 继续定案/停 instead of adopt-or-stop / 采纳/停', () => {
+  const start = read(START)
+  const comm = read(COMM)
+  assert.ok(start.includes('finalize-or-stop'), 'start/SKILL.md must say finalize-or-stop for stress_test')
+  assert.ok(!start.includes('adopt-or-stop'), 'start/SKILL.md must not conflate stress_test finalize route with adopt-or-stop')
+  assert.ok(comm.includes('继续定案/停'), 'COMMUNICATION.md must say 继续定案/停 for stress_test Chinese briefing')
+  assert.ok(!comm.includes('只有"采纳/停"'), 'COMMUNICATION.md must not say 只有"采纳/停"')
+  assert.ok(comm.includes('finalize-or-stop'), 'COMMUNICATION.md must say finalize-or-stop for stress_test English briefing')
+  assert.ok(!comm.includes('adopt-or-stop'), 'COMMUNICATION.md must not say adopt-or-stop')
+})

@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-15
 type: Feature
+review: user
+reviewed: 2026-12-15
+reviewer: human:user
+review_note: AC1: allowlisted status/accept-pack/migrate-case fallback in bin/bsim.mjs; AC2: bsim decide --call-id idempotency (with hijack, conflict, and sentinel none hardening) + shared RunPhase/RunStatus parity; AC3: human/FEEDBACK.md write/shell fence + FINAL*.md draft present/write guard; AC4: checkpointAskDecision reserved prefix guard reusing decisionRejection/retryExhausted/adoptionGuardsRejection/pendingBlockRequest; AC5: start/SKILL.md and COMMUNICATION.md aligned to finalize-or-stop / 继续定案/停 with 313/313 tests, coverage, baseline-guard, and 32/32 verify gates passing.
 ---
 
 # Issue: 案件包兼容恢复通道、人类反馈写围栏与阶段前 HITL 提问/幂等守卫
@@ -68,3 +72,4 @@ type: Feature
 ## 落地关联
 
 - change: `pack-compat-entry-and-decision-idempotency` (archived 2026-12-15)
+- change: `feedback-write-fence-and-checkpoint-ask-guard` (archived 2026-12-15)

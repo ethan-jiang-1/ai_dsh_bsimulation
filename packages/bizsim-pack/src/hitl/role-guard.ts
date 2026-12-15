@@ -26,6 +26,7 @@ import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
 import {
   answersWriteDecision,
   askTimeoutDecision,
+  checkpointAskDecision,
   shellEgressDecision,
   webEgressDecision,
   type PolicyDenyDecision,
@@ -45,7 +46,7 @@ const PANELIST_ENCLOSING_DIRS_RE = /^(?:\.|panel)$/i
 const VALIDATOR_ENCLOSING_DIRS_RE = /^(?:\.|panel|pev(?:\/[^/]+(?:\/iter-\d+)?)?|candidates(?:\/[^/]+(?:\/pev(?:\/c(?:\/iter-\d+)?)?)?)?)$/i
 const PEV_VALIDATE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md$/i
 const PEV_EXECUTE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/EXECUTE\.md$/i
-const FINAL_DELIVERABLE_RE = /^deliverables\/FINAL\.md$/i
+const FINAL_DELIVERABLE_RE = /^deliverables\/FINAL[^/]*\.md$/i
 
 /** Host context accepted by `installHostToolGuards` and `evaluateHostToolGuard`. */
 export type HostRoleGuardContext = BizSimToolsHostContext & HostLoggerContext
@@ -442,6 +443,18 @@ function evaluateGuardedInvocation(
   }
 
   const scope = fenceScopeOf(ctx, exec.agent)
+  const checkpointDecision = checkpointAskDecision(scope, toolName, toolArgs)
+  if (checkpointDecision) {
+    emitHostTrace(ctx, 'bizsim:hitl', 'warn', {
+      kind: 'checkpoint.ask.deny',
+      sessionId: meta.sessionId,
+      run: scope.run,
+      tool: 'ask_user_question',
+      code: checkpointDecision.info.code,
+      reason: checkpointDecision.reason,
+    })
+    return fromPolicyDecision(checkpointDecision)
+  }
   if (scope.run === null && scope.cases.length === 0 && !scope.unreadable) return undefined
 
   const cwd = effectiveWorkingDirOf(ctx, exec.agent) ?? scope.run ?? scope.workspace ?? ''

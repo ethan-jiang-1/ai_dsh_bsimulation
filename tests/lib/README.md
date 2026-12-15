@@ -20,7 +20,7 @@ the group that owns the behavior, then register it here and in
 | `host/` | `session-trace-contract`, `host-apply`, `host-credentials`, `host-default-workspace`, `host-directory`, `host-publish`, `host-receipt`, `host-reanchor-and-breaker`, `host-role-guards`, `host-session-link`, `host-trace-log`, `host-typed-tools`, `host-workspace`, `doctor-bundle-patches`, `dsh-agent-loop-host` | host-half wiring, DSH-native Lead case anchor (`T-012`), non-mutating retry circuit breaker (`R-006`), monotonic 5-role `ctx.tools.guard()` containment, Lead-only case-scoped host typed tools (`bizsim_calc`/`bizsim_state`/`bizsim_check`), real DSH AgentLoop turn hooks, native trace logging/exporter, default workspace bootstrap, and credential inheritance |
 | `cockpit/` | `cockpit`, `cockpit-blocked`, `cockpit-cases`, `cockpit-process`, `consistency-oracle`, `brief-readiness`, `reachability`, `cases-current-run`, `new-case`, `retired-entry-carrier`, `routes-adversarial`, `routes-contract-hardening`, `cases-ledger-attribution`, `intake-import` | projection, documents, bidirectional validator↔renderer reachability, Cases current-run binding, new-case entry, adversarial route/disk persistence, the coded-refusal and verb-guard contract of every read route, intake import route |
 
-`tests/hitl/` holds the HITL suites (`hitl`, `egress`, `write-fence-matrix`, `bash-differential`): they prove
+`tests/hitl/` holds the HITL suites (`hitl`, `egress`, `write-fence-matrix`, `checkpoint-ask-guard`, `bash-differential`): they prove
 `src/hitl`, so neither `run/` nor `evidence/` owns them.
 
 Every suite carries a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn

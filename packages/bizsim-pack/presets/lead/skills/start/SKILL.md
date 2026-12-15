@@ -27,7 +27,7 @@ No case exists yet; create nothing before human confirmation. Pre-case CLI (not 
 
 4. **Kickoff briefing**, then **Ask one H0 card**. Findings go before the card. One message right before it, at most 12 lines, delivery language:
    - `你要拍板的是` / `You decide`: the decision in one sentence. `我先看到的` / `What I see first`: 1-2 findings with number and source, or none yet.
-   - Five stages, one line each, marking `需要你` / `needs you`: 确认问题 · 整理依据 · 推演测算 · 专家会审 · 定案交付 (English: Frame · Basis · Simulate · Review · Decide); only 推演测算 / Simulate runs without the human. Trim to pace: quick review has no 专家会审 / Review; stress test's route step is adopt-or-stop.
+   - Five stages, one line each, marking `需要你` / `needs you`: 确认问题 · 整理依据 · 推演测算 · 专家会审 · 定案交付 (English: Frame · Basis · Simulate · Review · Decide); only 推演测算 / Simulate runs without the human. Trim to pace: quick review has no 专家会审 / Review; stress test's route step is finalize-or-stop.
    - Duration as a level only ("几分钟"/"30+ minutes"). Say the human is asked again if the Basis proves wrong; progress shows in the bar above the input. Case-bound twin: `reference/COMMUNICATION.md` §0 / §8.0.
 
    **Ask one H0 card**: question, boundaries, resolved pace + reason, delivery language, `header` 确认问题 / "Frame" (never `H0`; still one question, one card), posture (`evidence`, `output`, custom `note`), research preview (if needed), BP summary + gaps, and stop option (recommended first). Never pass `timeout` to `ask_user_question`.

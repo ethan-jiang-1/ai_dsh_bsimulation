@@ -12,15 +12,14 @@ import {
   retryExhausted,
 } from './decisions.ts'
 import { parseDocument, splitRow, tableRows } from './document.ts'
-import { BRIEF_SCHEMA_VERSION, adoptionGuardsOpen } from './brief-core.ts'
-import { stateSchemaVersion } from './compat.ts'
+import { adoptionGuardsRejection } from './brief-core.ts'
 import { planDigest } from './digest.ts'
 import { headerValue } from './md.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
 import { portableCaseText } from './paths.ts'
-import { PHASES, mutateStateWithAudit, nowIso, readState, withLock, type AuditAppend, type RunState } from './state.ts'
+import { mutateStateWithAudit, nowIso, readState, withLock, type AuditAppend, type RunState } from './state.ts'
 import { appendContained, writeTransaction, type TransactionEntry } from './write.ts'
-import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
+import { caseFiles } from './read.ts'
 import { asText } from './value.ts'
 
 export {
@@ -233,8 +232,8 @@ const CALL_ID_RE = /^[A-Za-z0-9._:@/-]{1,128}$/
 
 function normalizeCallId(raw: unknown): string | null {
   if (raw === undefined || raw === null) return null
-  if (typeof raw !== 'string' || !CALL_ID_RE.test(raw)) {
-    throw new Error('invalid call_id: expected 1-128 characters [A-Za-z0-9._:@/-]')
+  if (typeof raw !== 'string' || raw === 'none' || !CALL_ID_RE.test(raw)) {
+    throw new Error('invalid call_id: expected 1-128 characters [A-Za-z0-9._:@/-] (excluding "none")')
   }
   return raw
 }
@@ -242,23 +241,47 @@ function normalizeCallId(raw: unknown): string | null {
 function findIdempotentDecision(
   runDir: string,
   callId: string,
-  type: string,
-  option: string,
-  candidate: string,
-  candidates: string | null,
+  params: {
+    readonly type: string
+    readonly option: string
+    readonly candidate: string
+    readonly candidates: string | null
+    readonly ownerColumn: string
+    readonly digest: string | null
+    readonly authorizeCandidates: boolean
+  },
 ): string | null {
+  const { type, option, candidate, candidates, ownerColumn, digest, authorizeCandidates } = params
   const existing = decisionRows(runDir).find(row => decisionNoteValue(row.note, 'call_id') === callId)
   if (!existing) return null
   if (existing.type !== type || existing.option !== option) {
     throw new Error(`call_id ${callId} already recorded for ${existing.id} (${existing.type} ${existing.option})`)
   }
+  if (existing.owner !== ownerColumn) {
+    throw new Error(`call_id ${callId} already recorded for ${existing.id} with owner ${existing.owner}`)
+  }
   const normalizedCandidates = candidates
     ? asText(candidates).split(',').map(id => id.trim()).filter(Boolean).join(',')
     : null
+  const missingSelectionCandidate = normalizedCandidates === null
+    && candidate === 'none'
+    && type === 'candidate_selection'
+    && option === 'select'
+    && existing.candidate !== 'none'
   const candidateConflict = (normalizedCandidates !== null && existing.candidate !== normalizedCandidates)
     || (normalizedCandidates === null && candidate !== 'none' && existing.candidate !== candidate)
+    || missingSelectionCandidate
   if (candidateConflict) {
     throw new Error(`call_id ${callId} already recorded for ${existing.id} with candidate ${existing.candidate}`)
+  }
+  if (digest !== null && decisionNoteValue(existing.note, 'basis_digest') !== digest) {
+    throw new Error(`call_id ${callId} already recorded for ${existing.id} with different basis_digest`)
+  }
+  if (type === 'frame_run') {
+    const expectedDrafting = authorizeCandidates ? 'authorized' : 'not_authorized'
+    if (decisionNoteValue(existing.note, 'candidate_drafting') !== expectedDrafting) {
+      throw new Error(`call_id ${callId} already recorded for ${existing.id} with different candidate_drafting`)
+    }
   }
   return existing.id
 }
@@ -335,31 +358,8 @@ function resolveSelectionCandidate(
 }
 
 function assertAdoptionGuardsReady(runDir: string, state: RunState): void {
-  const briefRes = readJsonObject(runDir, 'assessment/DECISION.json')
-  if (!briefRes.ok) {
-    if (briefRes.status !== 'absent') {
-      throw new Error(
-        `cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(briefRes)}`,
-      )
-    }
-    // A current-schema case at simulated and later phase owns a brief: its
-    // absence is missing evidence, not a legacy run to adopt blind (BUG-740).
-    const schemaVersion = stateSchemaVersion(state)
-    const requiresBrief = schemaVersion >= BRIEF_SCHEMA_VERSION
-      && (PHASES as readonly string[]).indexOf(state.phase) >= (PHASES as readonly string[]).indexOf('simulated')
-    if (requiresBrief) {
-      throw new Error(
-        `adopt requires assessment/DECISION.json at ${state.phase} for run schema v${schemaVersion}; `
-          + 'the critical guards cannot be verified without it',
-      )
-    }
-    return
-  }
-  const open = adoptionGuardsOpen(briefRes.value)
-  if (open.length > 0) {
-    const ids = open.map(guard => asText(guard.id)).join(', ')
-    throw new Error(`critical guard unsatisfied; adoption requires verified guard evidence (${ids})`)
-  }
+  const err = adoptionGuardsRejection(runDir, state)
+  if (err) throw new Error(err)
 }
 
 function resolveDispositionCommitCandidate(
@@ -373,9 +373,6 @@ function resolveDispositionCommitCandidate(
   }
   if (state.run_type === 'decision_review') {
     const setMembers = comparisonSet(runDir)
-    if (setMembers && retryExhausted(runDir, setMembers)) {
-      throw new Error('candidate route is terminal-blocked: the retry cap is exhausted, so no H2 disposition or FINAL can be recorded')
-    }
     return resolveDispositionCandidate(runDir, state, candidate, setMembers)
   }
   if (candidate !== 'none') {
@@ -433,12 +430,21 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
   if (digest) facts.push(`basis_digest=${digest}`)
   if (type === 'frame_run') facts.push(`candidate_drafting=${authorizeCandidates ? 'authorized' : 'not_authorized'}`)
   if (callId) facts.push(`call_id=${callId}`)
+  else if (/(?:^|[;\s])call_id=/i.test(note)) facts.push('call_id=none')
   // Machine facts come first: a user note that repeats a fact key must not
   // shadow the recorded value for the readers.
   const noteText = [...facts, note].filter(Boolean).join('; ')
   return withLock(runDir, () => {
     if (callId) {
-      const existingId = findIdempotentDecision(runDir, callId, type, option, candidate, candidates)
+      const existingId = findIdempotentDecision(runDir, callId, {
+        type,
+        option,
+        candidate,
+        candidates,
+        ownerColumn,
+        digest,
+        authorizeCandidates,
+      })
       if (existingId) return existingId
     }
     const state = readState(runDir)

@@ -121,9 +121,10 @@ export function latestDecision(runDir: string, type: string, phases: readonly st
   return rows.at(-1) ?? null
 }
 
-/** Read one `key=value` token from a decision note. */
+/** Read one `key=value` token from a decision note without partial key-suffix matches. */
 export function decisionNoteValue(note: unknown, key: string): string | null {
-  const match = asText(note).match(new RegExp(`${key}=([^;\\s]+)`))
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = asText(note).match(new RegExp(`(?:^|[;\\s])${escaped}=([^;\\s]+)`))
   return match?.[1] ?? null
 }
 
@@ -191,6 +192,12 @@ function dispositionPhaseRejection(
   explicitRoute: string | null | undefined,
 ): string | null {
   if (type !== 'candidate_disposition') return null
+  if (runDir && state.run_type === 'decision_review') {
+    const members = comparisonSet(runDir)
+    if (members && retryExhausted(runDir, members)) {
+      return 'candidate route is terminal-blocked: the retry cap is exhausted, so no H2 disposition or FINAL can be recorded'
+    }
+  }
   const route = explicitRoute !== undefined
     ? explicitRoute
     : (runDir ? latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed'])?.option ?? null : null)

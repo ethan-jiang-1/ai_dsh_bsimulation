@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { appendDecision, decisionNoteValue, decisionRows } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
-import { PHASES, STATUSES, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { PHASES, STATUSES, mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { RUN_PHASES, RUN_STATUSES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
 import { freshRun, runCliInProcess } from '../../helpers/run.ts'
 
@@ -52,8 +52,8 @@ test('appendDecision deduplicates identical call_id retries idempotently and rej
   )
   assert.equal(decisionRows(runDir).length, 1)
 
-  // Empty or malformed call_id fails closed.
-  for (const badCallId of ['', '   ', 'bad;call|id']) {
+  // Empty, malformed, or sentinel 'none' call_id fails closed.
+  for (const badCallId of ['', '   ', 'bad;call|id', 'none']) {
     assert.throws(
       () => appendDecision(runDir, {
         type: 'frame_run',
@@ -123,6 +123,88 @@ test('appendDecision call_id checks candidate and candidates match on candidate_
       callId: 'call_h1_cand',
     }),
     /call_id.*candidate/i,
+  )
+  // Omitting both --candidate and --candidates on candidate_selection select retry must not match C1,C2 row.
+  assert.throws(
+    () => appendDecision(runDir, {
+      type: 'candidate_selection',
+      option: 'select',
+      owner: 'human',
+      callId: 'call_h1_cand',
+    }),
+    /call_id.*candidate/i,
+  )
+})
+
+test('unkeyed note call_id/foo_call_id cannot hijack real --call-id and owner/digest/authorizeCandidates mismatches fail closed', () => {
+  const runDir = freshRun()
+  assert.equal(decisionNoteValue('foo_call_id=hijack; bar=1', 'call_id'), null)
+
+  // Prior row without --call-id whose user note mentions call_id=hijack must NOT hijack a real callId.
+  const seededId = appendDecision(runDir, {
+    type: 'frame_run',
+    option: 'confirm',
+    owner: 'human',
+    note: 'call_id=hijack',
+  })
+  assert.equal(seededId, 'DEC-001')
+
+  const secondId = appendDecision(runDir, {
+    type: 'frame_run',
+    option: 'confirm',
+    owner: 'human',
+    authorizeCandidates: true,
+    callId: 'hijack',
+  })
+  assert.equal(secondId, 'DEC-002')
+
+  // Owner mismatch and authorizeCandidates mismatch on same callId fail closed.
+  appendDecision(runDir, {
+    type: 'frame_run',
+    option: 'confirm',
+    owner: 'human',
+    callId: 'call_owner_1',
+  })
+  assert.throws(
+    () => appendDecision(runDir, {
+      type: 'frame_run',
+      option: 'confirm',
+      owner: 'operator',
+      callId: 'call_owner_1',
+    }),
+    /call_id.*owner/i,
+  )
+  assert.throws(
+    () => appendDecision(runDir, {
+      type: 'frame_run',
+      option: 'confirm',
+      owner: 'human',
+      authorizeCandidates: false,
+      callId: 'hijack',
+    }),
+    /call_id.*candidate_drafting/i,
+  )
+
+  // basis_authorize digest mismatch fails closed.
+  mutateState(runDir, (s) => { s.phase = 'basis' })
+  const d1 = 'a'.repeat(64)
+  const d2 = 'b'.repeat(64)
+  appendDecision(runDir, {
+    type: 'basis_authorize',
+    option: 'approve',
+    digest: d1,
+    owner: 'human',
+    callId: 'call_basis_1',
+  })
+  assert.throws(
+    () => appendDecision(runDir, {
+      type: 'basis_authorize',
+      option: 'approve',
+      digest: d2,
+      owner: 'human',
+      callId: 'call_basis_1',
+    }),
+    /call_id.*basis_digest/i,
   )
 })
 

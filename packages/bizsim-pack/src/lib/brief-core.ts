@@ -1,10 +1,11 @@
 import path from 'node:path'
 import { isRegisteredFormulaId } from '../shared/methods/registry.ts'
+import { stateSchemaVersion } from './compat.ts'
 import { latestDecision } from './decisions.ts'
 import { isPlaceholderText } from './document.ts'
-import { caseFiles } from './read.ts'
-import { sha256, type RunState } from './state.ts'
-import { isRecord, stableStringify } from './value.ts'
+import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
+import { PHASES, sha256, type RunState } from './state.ts'
+import { asText, isRecord, stableStringify } from './value.ts'
 
 /** The authored brief schema; v9 is the schema that owns it. */
 export const BRIEF_SCHEMA = 'decision-brief/1'
@@ -113,6 +114,38 @@ export function adoptionGuardsOpen(brief: DecisionBrief | null | undefined): Dec
     }
   }
   return guards
+}
+
+/**
+ * Single-owner check for whether `adopt` / `h2_disposition` `adopt` has
+ * satisfied critical guards in `assessment/DECISION.json`. Returns `null` when
+ * satisfied or legacy-exempt; throws on malformed `conditions`; returns a
+ * descriptive refusal message when unreadable or blocked by open critical guards.
+ */
+export function adoptionGuardsRejection(
+  runDir: string,
+  state: Pick<RunState, 'phase' | 'run_schema_version'> | Readonly<Record<string, unknown>>,
+): string | null {
+  const briefRes = readJsonObject(runDir, 'assessment/DECISION.json')
+  if (!briefRes.ok) {
+    if (briefRes.status !== 'absent') {
+      return `cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(briefRes)}`
+    }
+    const schemaVersion = stateSchemaVersion(state)
+    const phase = typeof state.phase === 'string' ? state.phase : ''
+    const requiresBrief = schemaVersion >= BRIEF_SCHEMA_VERSION
+      && (PHASES as readonly string[]).indexOf(phase) >= (PHASES as readonly string[]).indexOf('simulated')
+    if (requiresBrief) {
+      return `adopt requires assessment/DECISION.json at ${phase} for run schema v${schemaVersion}; the critical guards cannot be verified without it`
+    }
+    return null
+  }
+  const open = adoptionGuardsOpen(briefRes.value)
+  if (open.length > 0) {
+    const ids = open.map(guard => asText(guard.id, 'guard')).join(', ')
+    return `critical guard unsatisfied; adoption requires verified guard evidence (${ids})`
+  }
+  return null
 }
 
 const TOP_LEVEL = ['call', 'criteria', 'crux', 'change', 'against', 'gaps', 'instrument', 'ask', 'provenance'] as const
