@@ -110,7 +110,7 @@ async function createRealDshClientBench({ loadBundle = true }: { loadBundle?: bo
   const { JSDOM } = (await import(req.resolve('jsdom', { paths: [at('.'), at('vendor/dsh')] }))) as {
     JSDOM: new (html: string, opts: { url: string }) => JsdomInstanceLike
   }
-  const uiSlots: unknown = await import(at('vendor/dsh/packages/client/ui-slots/lib/index.js'))
+  const uiSlots: unknown = await import(at('vendor/dsh/packages/client/ui-slots/lib/types/client/index.js'))
   const rpkg = resolveReactBundle()
 
   const dom = new JSDOM('<!doctype html><html><head></head><body><div id="root"></div></body></html>', {
@@ -146,7 +146,7 @@ async function createRealDshClientBench({ loadBundle = true }: { loadBundle?: bo
         if (id === 'react/jsx-runtime') return rpkg.reactJsx
         if (id === 'react-dom') return rpkg.reactDom
         if (id === 'react-dom/client') return rpkg.reactDomClient
-        if (id === '@deepseek-ai/dsh-client-ui-slots') return uiSlots
+        if (id === '@deepseek-ai/dsh-client-ui-slots' || id === '@deepseek-ai/dsh-client-ui-slots/client') return uiSlots
         if (id === '@deepseek-ai/cordis') return cordisMod
         throw new Error(`unexpected ui-renderer require: ${id}`)
       }) as { SlotRegistry: Plugin<void> }
@@ -163,7 +163,7 @@ async function createRealDshClientBench({ loadBundle = true }: { loadBundle?: bo
         bizsimClient = factory((id) => {
           if (id === 'react') return rpkg.react
           if (id === 'react/jsx-runtime') return rpkg.reactJsx
-          if (id === '@deepseek-ai/dsh-client-ui-primitives') return null
+          if (id === '@deepseek-ai/dsh-client-ui-primitives/client') return null
           throw new Error(`unexpected bizsim client require: ${id}`)
         }) as Plugin<void>
       },

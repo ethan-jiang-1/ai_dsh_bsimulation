@@ -719,6 +719,26 @@ test('resolveSessionRun reads DSH 0.2.2 SessionObservation.projections.values.wo
   assert.equal(unbound?.run, undefined)
 })
 
+test('resolveSessionRun reads DSH 0.3.0 workspace-root/change events when no projection is present', async () => {
+  const ws = tmp()
+  const caseBound = run(ws, 'case-dormant-wsroot')
+  const services: Record<string, unknown> = {
+    agents: { get: () => null },
+    sessionQuery: {
+      observeSession: async () => ({
+        source: 'prepared',
+        header: { id: 'session-dormant-030', cwd: ws },
+        events: [{ type: 'workspace-root/change', data: { cwd: caseBound } }],
+        [Symbol.dispose]() {},
+      }),
+    },
+  }
+  const ctx: HostWorkspaceContext = { get: (name: string) => services[name] ?? null }
+  const resolved = await resolveSessionRun(ctx, 'session-dormant-030', { allowSingle: false })
+  assert.equal(resolved?.run, caseBound, 'resolveSessionRun must read workspace-root/change')
+  assert.equal(resolved?.source, 'binding')
+})
+
 function canonicalOrResolved(p: string) {
   return fs.realpathSync(p)
 }

@@ -43,10 +43,10 @@ intent: >-
 |---|---|
 | 本仓 pin | `vendor/MANIFEST.json`：tag `dsh-v0.2.2-rc.5`，commit `9c2670d3bce5275e0d1610272958121af87787bb` |
 | 目标 | `dsh-v0.3.0-rc.2`，commit `3c8592f5417a5cb74e52832ac656260f3a3b58ee`（与 `_misc/plugin-migration-0.2.2-to-0.3.0/00-index.md` 的基线一致） |
-| 取证渠道 A | `/Users/bowhead/deepseek-harness` 是上游源码仓，含 `dsh-v0.3.0-rc.2` tag；用 `git show/grep` 直接对目标源码验证 |
+| 取证渠道 A | `~/deepseek-harness` 是上游源码仓，含 `dsh-v0.3.0-rc.2` tag；用 `git show/grep` 直接对目标源码验证 |
 | 取证渠道 B | 本仓 `vendor/dsh/`（0.2.2-rc.5）做同点核对 |
 | 取证渠道 C | 本仓实际代码/测试/门禁的扫描（`rg`，不含 vendor） |
-| 手册 | `/Users/bowhead/deepseek-harness/_misc/plugin-migration-0.2.2-to-0.3.0/`（00–08 共 9 篇）——作为索引与分诊，**以上游 tag 源码为准** |
+| 手册 | `~/deepseek-harness/_misc/plugin-migration-0.2.2-to-0.3.0/`（00–08 共 9 篇）——作为索引与分诊，**以上游 tag 源码为准** |
 
 **升级指南目录数量差**（vendor 门禁要求 `reviewedUpgradeGuides` 与盘上 `/docs/upgrade-guide/<version>/`
 双向一致，见 `checks/gates/vendor.ts:111-140`）：
@@ -446,20 +446,48 @@ registry.set(agent, available ? [tool.name] : [])                     // 每次 
 
 ```sh
 # 上游目标 tag 是否含某 API（示例：auth 默认 required）
-git -C /Users/bowhead/deepseek-harness show dsh-v0.3.0-rc.2:packages/host/webserver/src/index.ts \
+git -C ~/deepseek-harness show dsh-v0.3.0-rc.2:packages/host/webserver/src/index.ts \
   | grep -n "auth?: WebAuthenticationRule\|auth ?? 'required'"
 
 # 本仓 pack patch 的 - id: 与 0.3.0 base/web-app bundle 对照（应 30 OK / 2 MISSING）
-git -C /Users/bowhead/deepseek-harness show dsh-v0.3.0-rc.2:packages/bundle/base/cordis.patch.yml > /tmp/base-030.yml
-git -C /Users/bowhead/deepseek-harness show dsh-v0.3.0-rc.2:packages/bundle/web-app/cordis.patch.yml > /tmp/webapp-030.yml
+git -C ~/deepseek-harness show dsh-v0.3.0-rc.2:packages/bundle/base/cordis.patch.yml > /tmp/base-030.yml
+git -C ~/deepseek-harness show dsh-v0.3.0-rc.2:packages/bundle/web-app/cordis.patch.yml > /tmp/webapp-030.yml
 python3 -c 'import re; p=open("packages/bizsim-pack/cordis.patch.yml").read();
 t=open("/tmp/base-030.yml").read()+open("/tmp/webapp-030.yml").read();
 ids=re.findall(r"^- id: (\S+)",p,re.M); rows=set(re.findall(r"- id: (\S+)",t));
 print([i for i in ids if i not in rows])'
 
 # 新增的 upgrade-guide version 目录（9 个）
-comm -23 <(git -C /Users/bowhead/deepseek-harness ls-tree -r --name-only dsh-v0.3.0-rc.2 docs/upgrade-guide \
+comm -23 <(git -C ~/deepseek-harness ls-tree -r --name-only dsh-v0.3.0-rc.2 docs/upgrade-guide \
   | grep -oE 'docs/upgrade-guide/[^/]+' | sed 's#.*/##' | sort -u) \
-  <(git -C /Users/bowhead/deepseek-harness ls-tree -r --name-only dsh-v0.2.2-rc.5 docs/upgrade-guide \
+  <(git -C ~/deepseek-harness ls-tree -r --name-only dsh-v0.2.2-rc.5 docs/upgrade-guide \
   | grep -oE 'docs/upgrade-guide/[^/]+' | sed 's#.*/##' | sort -u)
 ```
+---
+
+## 9. 实施期补充（研究遗漏的破坏点，2026-12-15 落地时补记）
+
+实施升级时又发现以下 0.3.0 行为变化，研究 §2/§5 原矩阵未覆盖，均已在对应 change 中修复并测试：
+
+1. **`working_directory` 模型工具被删除**（包 `@deepseek-ai/dsh-tool-working-directory` 与 base/sdk-minimal row）。
+   `presets/lead/skills/start/SKILL.md` 原来直接要求 Lead 调用 `working_directory`，在 0.3.0 会得到
+   `unknown tool`，且 Lead 无法自行切到案件目录。宿主新增只对「项目 workspace 内合法案件」开放的
+   `bizsim_enter_case` 类型化工具（`host/typed-tools.ts`），执行 Host 侧 `workingDirectory.set`；start
+   skill 改调用它，随后仍由 `bsim session`/host link 绑定。
+2. **工作目录变化事件改名**：0.2.2-rc.5 写 `working-directory/change`，0.3.0 只写 `workspace-root/change`
+   （旧名只作历史日志读取）。本仓 session 摘要、trace 门禁、宿主持久绑定解析与 session-link 触发条件
+   原本只认旧名，0.3.0 会话会被误判为未绑定。现由 `isWorkingDirectoryChangeType()` 同时接受两型，
+   旧日志仍可读；`run/gates` spec 已写 delta。
+3. **`@deepseek-ai/dsh-client-ui-primitives` 包根变为空 Host 入口**，客户端导出只从 `/client` 提供；
+   运行时 import 与 `tools/build/client.ts` optional require 改走 `/client`，Vitest 用别名指向真实源码。
+4. **`cordis-plugin-include` 删除 `entryListSchema`**，`applyEntryPatches` 返回 `{ data, index }`；组合
+   测试/probe 改用 `parseEntryYaml` 与 `.data`（`index` 是新的 patch 归属索引）。
+5. **0.3.0 槽包装变化**：factory/list 根 wrapper 使用内联 `display:contents`；`settings.action` 隐藏规则
+   需更高优先级，DeveloperToolsRow 从 `settings.general.item` 移到
+   `settings.general.group.display.item`；`SURFACE_CSS` 与相关测试按新槽名/包装适配。
+6. **React 19 内部调试形状**：测试 hooks runtime 从 `__SECRET_INTERNALS...ReactCurrentDispatcher.current`
+   改为 `__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE.H`；`react`/`react-dom` 19.3.1。
+
+另：0.3.0 的 release gate 要求 artifact baseline 等于 vendor pin，且 `R-012` 禁止同版本重切，因此本升级
+同时把版本线推进到 `0.7.0` 并重跑 `pnpm export-dist`。
+

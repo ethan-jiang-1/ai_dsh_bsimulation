@@ -7,7 +7,7 @@
  */
 import { readHeadlessAnswerBatch } from './hitl/answers.ts'
 import { installHostToolGuards } from './hitl/role-guard.ts'
-import { registerCockpitRoutes, type CockpitWebServerLike } from './cockpit/routes.ts'
+import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitWebServerLike } from './cockpit/routes.ts'
 import { installCredentialInheritance } from './host/credentials.ts'
 import { createBizSimHostService, installBizSimService } from './host/bizsim-service.ts'
 import { installCaseAnchor } from './host/case-anchor.ts'
@@ -20,9 +20,10 @@ import {
   type RetryBreakerHostContext,
 } from './host/retry-breaker.ts'
 import { installSessionLink } from './host/session-link.ts'
-import { emitHostTrace, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.ts'
-import { installBizSimTypedTools, type HostToolsServiceLike } from './host/typed-tools.ts'
+import { emitHostTrace, hostService, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.ts'
+import { installBizSimTypedTools, type HostToolEventsLike, type HostToolsServiceLike } from './host/typed-tools.ts'
 import { sessionDirectoryOf } from './host/workspace.ts'
+import { isRecord } from './lib/value.ts'
 
 /**
  * Configuration block for host-level trace logging in `bizsim-hitl-answerer`.
@@ -166,6 +167,10 @@ export interface HostContext {
       listener: (session: unknown) => void,
     ): unknown
     (
+      event: 'agent/created',
+      listener: (payload: { readonly agent?: unknown }) => void,
+    ): unknown
+    (
       event: 'session/event',
       listener: (session: unknown, event: unknown) => void,
     ): unknown
@@ -188,6 +193,10 @@ export interface HostChildContext {
   readonly webServer?: CockpitWebServerLike | undefined
   /** Optional DSH ToolsService registered on the child Context. */
   readonly tools?: HostToolsServiceLike | undefined
+  /** Optional Cordis event registration for per-Agent tool visibility refreshes. */
+  readonly on?: HostToolEventsLike | undefined
+  /** Register a nested injection scope for the child Context. */
+  readonly inject?: ((services: readonly string[], callback: (child: HostChildContext) => void) => unknown) | undefined
   /** Register a disposable effect inside the injected scope. */
   readonly effect: (fn: () => () => void, label?: string) => unknown
 }
@@ -381,10 +390,23 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
 
   // The cockpit route is optional: a headless profile has no webserver.
   ctx.inject(['webServer'], (child) => {
+    let admitConnection: ((request: CockpitRouteRequest) => unknown) | undefined
+    // Connection's `admit` reads its nested authentication service; Cordis
+    // permits that read only from a Context that injected both services.
+    child.inject?.(['connection', 'connection.authentication'], (connectionChild) => {
+      admitConnection = (request) => {
+        const raw = hostService(connectionChild, 'connection')
+        if (!isRecord(raw) || typeof raw.admit !== 'function') {
+          throw new Error('connection service cannot admit requests')
+        }
+        return raw.admit(request)
+      }
+    })
     child.effect(
       () => registerCockpitRoutes(child, {
         ...(config.defaultWorkspace ? { defaultWorkspace: config.defaultWorkspace } : {}),
         retryBreaker: breakerTracker,
+        admitConnection: (request) => admitConnection?.(request),
       }),
       'bizsim: cockpit routes',
     )

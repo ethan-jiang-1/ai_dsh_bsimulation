@@ -78,6 +78,7 @@ interface SessionOverrides {
   catalogs?: string[]
   goal?: unknown
   omitWorkingDirectory?: boolean
+  workingDirectoryEvent?: 'working-directory/change' | 'workspace-root/change'
   persona?: string
   tools?: Array<{ name: string }>
   selection?: string
@@ -102,7 +103,7 @@ function writeSessionLog(home: string, sessionId: string, workspace: string, run
       data: { version: 0, childId, childCreatedAt: 1, mode: 'one-shot' },
     })),
     ...(overrides.goal ? [{ type: 'goal/change', data: { operation: 'create', goal: overrides.goal, roundsStarted: 0 } }] : []),
-    ...(overrides.omitWorkingDirectory ? [] : [{ type: 'working-directory/change', data: { cwd: run } }]),
+    ...(overrides.omitWorkingDirectory ? [] : [{ type: overrides.workingDirectoryEvent ?? 'working-directory/change', data: { cwd: run } }]),
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: overrides.persona ?? '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: overrides.tools ?? [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
     { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
@@ -174,7 +175,7 @@ test('trace gate names a session without a working directory', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'))
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { omitWorkingDirectory: true })
   const result = withHome(home, () => runGate(runDir, 'trace'))
-  assert.match(result.errors.join('; '), /no working-directory\/change/)
+  assert.match(result.errors.join('; '), /no workspace-root\/change/)
 })
 
 test('trace gate names an empty run goal objective', () => {
@@ -189,6 +190,15 @@ test('trace gate names an empty run goal objective', () => {
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2))
   const result = withHome(home, () => runGate(runDir, 'trace'))
   assert.match(result.errors.join('; '), /run goal has no objective/)
+})
+
+test('trace gate accepts a 0.3.0 session bound through workspace-root/change', () => {
+  const runDir = freshRun()
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'))
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { workingDirectoryEvent: 'workspace-root/change' })
+  writeQuickReviewChildren(home, path.dirname(runDir), runDir)
+  const result = withHome(home, () => runGate(runDir, 'trace'))
+  assert.equal(result.ok, true, result.errors.join('; '))
 })
 
 test('trace gate accepts a session bound to this run directory', () => {

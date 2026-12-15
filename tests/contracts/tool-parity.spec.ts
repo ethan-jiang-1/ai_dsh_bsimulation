@@ -19,6 +19,7 @@ interface YamlModule {
 interface PresetPluginEntry {
   name?: string
   config?: {
+    applyPatch?: boolean
     toolName?: string
     maxDepth?: number
     agentPreset?: string
@@ -74,7 +75,7 @@ function extractPresetPluginNames(doc: readonly PatchRow[]): {
 }
 
 /**
- * Closed-set tool-parity contract (borrowed from DSH 0.2.2 `tool-parity.test.ts`):
+ * Closed-set tool-parity contract (borrowed from DSH `tool-parity.test.ts`):
  * every BizSim role declares an exact closed set of tool plugins, so an upstream
  * DSH bump or accidental preset edit can never silently widen a worker's tools
  * or leak forbidden tools (`tool-office`, `tool-agent-team`, `tool-web` on workers).
@@ -121,7 +122,7 @@ export const EXPECTED_ROLE_TOOLS: Readonly<Record<string, readonly string[]>> = 
 export const EXPECTED_LEAD_HOST_TYPED_TOOLS = ['bizsim_calc', 'bizsim_check', 'bizsim_state'] as const
 
 const FORBIDDEN_UPSTREAM_TOOLS = [
-  '@deepseek-ai/dsh-tool-office',
+  '@deepseek-ai/dsh-tool-document',
   '@deepseek-ai/dsh-tool-agent-team',
   '@deepseek-ai/dsh-tool-worktree',
   '@deepseek-ai/dsh-tool-schedule',
@@ -160,7 +161,7 @@ export function checkToolParity(
   return { ok: errors.length === 0, errors }
 }
 
-test('closed-set tool parity holds across all 5 BizSim presets with zero leaked DSH 0.2.2 tools', () => {
+test('closed-set tool parity holds across all 5 BizSim presets with zero leaked DSH host tools', () => {
   const presetsDir = at('packages/bizsim-pack/presets')
   const diskRoles = fs.readdirSync(presetsDir)
     .filter(entry => fs.statSync(path.join(presetsDir, entry)).isDirectory())
@@ -173,6 +174,8 @@ test('closed-set tool parity holds across all 5 BizSim presets with zero leaked 
     const { preset, plugins, toolPlugins } = extractPresetPluginNames(doc)
     assert.equal(preset.config?.id, role)
     roleToolsMap[role] = toolPlugins
+    const toolFs = plugins.find(p => p.name === '@deepseek-ai/dsh-tool-fs')
+    assert.equal(toolFs?.config?.applyPatch, false, `${role} must keep apply_patch off the role tool face`)
 
     if (role === 'lead') {
       const subagents = plugins.filter(p => p.name === '@deepseek-ai/dsh-tool-subagent')
@@ -221,10 +224,10 @@ test('checkToolParity rejects an injected rogue upstream tool or widened worker 
   }
   const leaked = {
     ...EXPECTED_ROLE_TOOLS,
-    analyst: [...(EXPECTED_ROLE_TOOLS.analyst ?? []), '@deepseek-ai/dsh-tool-office', '@deepseek-ai/dsh-tool-bash'],
+    analyst: [...(EXPECTED_ROLE_TOOLS.analyst ?? []), '@deepseek-ai/dsh-tool-document', '@deepseek-ai/dsh-tool-bash'],
   }
   const result = checkToolParity(leaked)
   assert.equal(result.ok, false)
-  assert.ok(result.errors.some(e => e.includes('forbidden upstream tool leaked (@deepseek-ai/dsh-tool-office)')))
+  assert.ok(result.errors.some(e => e.includes('forbidden upstream tool leaked (@deepseek-ai/dsh-tool-document)')))
   assert.ok(result.errors.some(e => e.includes('unexpected extra tool (@deepseek-ai/dsh-tool-bash)')))
 })

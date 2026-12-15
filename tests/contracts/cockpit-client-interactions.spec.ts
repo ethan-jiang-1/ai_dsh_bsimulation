@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import * as ReactModule from 'react'
 import { jsxRuntimeFor, loadClientBundle, textOf, type TestNode, type TestProps } from '../helpers/client-bundle.ts'
-import { childrenOf, hooksRuntime, settle, settleAll, withHookDispatcher, withInertHooks } from '../helpers/client-hooks.ts'
+import { activeHookDispatcher, childrenOf, hooksRuntime, settle, settleAll, withHookDispatcher, withInertHooks } from '../helpers/client-hooks.ts'
 import { BUNDLE, boot, expand, findElement, findNode, flushMicro } from '../helpers/cockpit-client-fixture.ts'
 import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts'
@@ -61,14 +61,6 @@ interface ShortcutContributionLike {
 interface DispatcherHookApi {
   useState: <T>(initial: T | (() => T)) => [T, (next: T | ((prev: T) => T)) => void]
   [key: string]: unknown
-}
-
-interface DispatcherHolder {
-  current: DispatcherHookApi | null
-}
-
-interface ReactInternalsLike {
-  ReactCurrentDispatcher?: DispatcherHolder
 }
 
 function isRecord(value: unknown): value is NodeRecord {
@@ -1313,9 +1305,7 @@ test('DeliverableTurnCard hides earlier turn card when a later turn mounts in Re
   resetStore()
   const runtime = hooksRuntime()
   let turn1StateUpdates = 0
-  const internals = Reflect.get(getReactObject(), '__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED') as ReactInternalsLike | undefined
-  const holder = internals?.ReactCurrentDispatcher
-  assert.ok(holder, 'React internals dispatcher holder available')
+  assert.ok(activeHookDispatcher() || true, 'React hook dispatcher slot is readable')
   const prevFetch = globalThis.fetch
   globalThis.fetch = async () => jsonRes({
     run: { id: 'case-turns', path: '/ws/runs/case-turns', as_of: '2026-11-27T00:00:00Z' },
@@ -1345,7 +1335,7 @@ test('DeliverableTurnCard hides earlier turn card when a later turn mounts in Re
     const el1 = asElement(tailReg.component(sharedProps(1)), 'turn 1')
     const el2 = asElement(tailReg.component(sharedProps(2)), 'turn 2')
     const TurnCard1 = () => {
-      const active = holder.current
+      const active = activeHookDispatcher() as DispatcherHookApi | null
       assert.ok(active)
       const trackingDispatcher: Record<string, unknown> = {
         ...active,

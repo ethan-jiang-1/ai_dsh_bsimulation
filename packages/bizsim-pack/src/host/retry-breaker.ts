@@ -10,7 +10,6 @@ import {
   hostService,
   toolErrorCodeOf,
   toolErrorMessageOf,
-  type HostLoggerContext,
 } from './trace-log.ts'
 import type {
   BizSimToolsHostContext,
@@ -53,13 +52,7 @@ export interface RetryBreakerTracker {
 }
 
 /** Narrow Cordis context contract accepted by `retry-breaker`. */
-export interface RetryBreakerHostContext extends BizSimToolsHostContext, HostLoggerContext {
-  readonly on?: {
-    (event: 'tools/result', listener: (exec: unknown, result: unknown) => void): unknown
-    (event: 'session/event', listener: (session: unknown, event: unknown) => void): unknown
-    (event: 'session/disposed', listener: (session: unknown) => void): unknown
-  } | undefined
-}
+export interface RetryBreakerHostContext extends BizSimToolsHostContext {}
 
 /** Create an empty bounded per-session retry tracker. */
 export function createRetryBreakerTracker(): RetryBreakerTracker {

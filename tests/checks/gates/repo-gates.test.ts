@@ -981,19 +981,19 @@ test('host-boundary gate blocks experimental package imports via AST without fal
   const root = tempRoot()
   // Clean runtime duck-typing, string constants, and comments must NOT trigger false positives
   write(root, 'packages/bizsim-pack/src/ok.ts', [
-    '// Never import @deepseek-ai/dsh-cua here',
+    '// Never import @deepseek-ai/dsh-webhook here',
     "export const REFUSED = '@deepseek-ai/dsh-experimental-agent-team-profile'",
     "export function probe(ctx: { get?: (k: string) => unknown }): unknown { return ctx.get?.('inspector') }",
   ].join('\n'))
   assert.deepEqual(checkHostBoundary(root), { ok: true, errors: [] })
 
   // Static import, subpath re-export, dynamic import(), require(), type import(), import=require, resolve(), and .mts must all fail
-  write(root, 'packages/bizsim-pack/src/bad-static.ts', "import '@deepseek-ai/dsh-cua'\n")
+  write(root, 'packages/bizsim-pack/src/bad-static.ts', "import '@deepseek-ai/dsh-experimental-inspector-profile'\n")
   write(root, 'packages/bizsim-pack/src/bad-subpath.ts', "export { x } from '@deepseek-ai/dsh-tool-ralph/subpath'\n")
   write(root, 'packages/bizsim-pack/src/bad-dynamic.ts', "export const load = () => import('@deepseek-ai/dsh-experimental-inspector')\n")
   write(root, 'packages/bizsim-pack/scripts/bsim/bad-req.ts', "export const mod = require('@deepseek-ai/dsh-webhook')\n")
-  write(root, 'packages/bizsim-pack/src/bad-type.ts', "export type Foo = import('@deepseek-ai/dsh-action-cards').Card\n")
-  write(root, 'packages/bizsim-pack/src/bad-eq.ts', "import eq = require('@deepseek-ai/dsh-cua')\nexport const ref = eq\n")
+  write(root, 'packages/bizsim-pack/src/bad-type.ts', "export type Foo = import('@deepseek-ai/dsh-experimental-client-ui-stats').Card\n")
+  write(root, 'packages/bizsim-pack/src/bad-eq.ts', "import eq = require('@deepseek-ai/dsh-forge-gitlab')\nexport const ref = eq\n")
   write(root, 'packages/bizsim-pack/src/bad-resolve.mts', [
     "export const a = require.resolve('@deepseek-ai/dsh-tool-terminal')",
     "export const b = import.meta.resolve('@deepseek-ai/dsh-hook-protocol')",
@@ -1002,12 +1002,12 @@ test('host-boundary gate blocks experimental package imports via AST without fal
   const res = checkHostBoundary(root)
   assert.equal(res.ok, false)
   const msg = res.errors.join('\n')
-  assert.match(msg, /bad-static\.ts.*@deepseek-ai\/dsh-cua/)
+  assert.match(msg, /bad-static\.ts.*@deepseek-ai\/dsh-experimental-inspector-profile/)
   assert.match(msg, /bad-subpath\.ts.*@deepseek-ai\/dsh-tool-ralph\/subpath/)
   assert.match(msg, /bad-dynamic\.ts.*@deepseek-ai\/dsh-experimental-inspector/)
   assert.match(msg, /bad-req\.ts.*@deepseek-ai\/dsh-webhook/)
-  assert.match(msg, /bad-type\.ts.*@deepseek-ai\/dsh-action-cards/)
-  assert.match(msg, /bad-eq\.ts.*@deepseek-ai\/dsh-cua/)
+  assert.match(msg, /bad-type\.ts.*@deepseek-ai\/dsh-experimental-client-ui-stats/)
+  assert.match(msg, /bad-eq\.ts.*@deepseek-ai\/dsh-forge-gitlab/)
   assert.match(msg, /bad-resolve\.mts.*@deepseek-ai\/dsh-tool-terminal/)
   assert.match(msg, /bad-resolve\.mts.*@deepseek-ai\/dsh-hook-protocol/)
 

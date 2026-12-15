@@ -165,7 +165,7 @@ function writeSession(home: string, project: string, caseDir: string): void {
   const lastLine = body.at(-1)
   const last = lastLine === undefined ? {} : JSON.parse(lastLine) as JsonRecord
   body.push(JSON.stringify({
-    type: 'working-directory/change',
+    type: 'workspace-root/change',
     seq: readNumber(last.seq, -1) + 1,
     time: Date.now(),
     data: { cwd: caseDir },

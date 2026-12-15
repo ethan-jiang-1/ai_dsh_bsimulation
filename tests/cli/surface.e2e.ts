@@ -521,6 +521,45 @@ test('session refuses to link a log it cannot find when DSH_HOME is set', async 
   assert.equal(readState(runDir).session_id, null)
 })
 
+test('a 0.3.0 workspace-root/change session binds through bsim session and passes the trace gate', async () => {
+  const runDir = tempRun()
+  const workspace = path.dirname(path.dirname(runDir))
+  const home = path.join(workspace, 'home-0300')
+  const leadId = 'session-root-0001'
+  const analystId = 'session-analyst-0300'
+  const criticId = 'session-critic-0300'
+
+  const leadEvents = sessionEvents(leadId, workspace)
+  leadEvents.splice(1, 0, { type: 'workspace-root/change', data: { cwd: runDir } }, {
+    type: 'subagent/catalog',
+    data: { version: 0, childId: analystId, childCreatedAt: 1, mode: 'one-shot' },
+  }, {
+    type: 'subagent/catalog',
+    data: { version: 0, childId: criticId, childCreatedAt: 1, mode: 'one-shot' },
+  })
+  writeSessionLog(home, leadId, leadEvents)
+
+  const childEvents = (id: string, preset: string) => [
+    {
+      type: 'session', id, agentPreset: preset, cwd: workspace,
+      parentSession: leadId, origin: 'subagent', delegationDepth: 1,
+    },
+    { type: 'workspace-root/change', data: { cwd: runDir } },
+    { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
+    { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
+    { type: 'turn/end' },
+  ]
+  writeSessionLog(home, analystId, childEvents(analystId, 'analyst'))
+  writeSessionLog(home, criticId, childEvents(criticId, 'critic'))
+
+  const linked = await runCliInProcess(['session', runDir, '--id', leadId], { DSH_HOME: home })
+  assert.equal(linked.status, 0, linked.stderr)
+  assert.equal(readState(runDir).session_id, leadId)
+  const gate = await runCliInProcess(['check', runDir, '--gate', 'trace'], { DSH_HOME: home })
+  assert.equal(gate.status, 0, gate.stdout + gate.stderr)
+})
+
 test('trace warns when its session belongs to another run', async () => {
   const runDir = tempRun()
   const home = path.join(path.dirname(runDir), 'home-mismatch')

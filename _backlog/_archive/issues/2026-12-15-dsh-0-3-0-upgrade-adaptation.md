@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-15
 type: Task
+review: user
+reviewed: 2026-12-16
+reviewer: human:bowhead
+review_note: AC1..AC8 itemized under ## 落地关联; final full verify/test counts to be backfilled after the 0.7.0 release cut/tag.
 ---
 
 # Issue: DSH 0.3.0 升级适配：vendor/dsh 0.2.2-rc.5 → 0.3.0-rc.2 及本仓适配
@@ -25,13 +29,13 @@ type: Task
   `tool-fs.applyPatch` 默认跟随 `edit`，角色会多出 `apply_patch`。
 - **机械适配**：React 18 → 19、`patchedDependencies`（pi-ai 1.3.0 → 1.9.0）、vendor
   `MANIFEST.json` 的 `reviewedUpgradeGuides` 要补 9 个新 version 目录、vendor 门禁硬编码 tag、
-  硬编码版本号的测试与 spec 文本、surface 快照与 page fixture 过期、4 个能力的 main spec
+  硬编码版本号的测试与 spec 文本、surface 快照与 page fixture 过期、5 个能力（含实施期发现的 `workspace-root/change` 事件改名）的 main spec
   契约文本要改。
 
 **期望**：在显式人类指令下，把 `vendor/dsh` 经**干净上游同步**升到 `dsh-v0.3.0-rc.2`，
 并一次性把本仓（pack 清单/presets/host/客户端/测试/门禁/工具链/文档/OpenSpec）适配到 0.3.0：
-不手改/不 patch `vendor/dsh`，全套门禁与真实运行验收全绿，按 repo 流程以 1 个
-`class: protected` change + 4 份 spec delta 落地，证据可复跑。
+不手改/不 patch `vendor/dsh`，全套门禁与真实运行验收全绿，按 repo 流程以 3 个
+`class: protected` change + 5 份 spec delta 落地，证据可复跑。
 
 ## 当前情况
 
@@ -50,7 +54,7 @@ type: Task
     事件、`systemPrompt.context`、`webServer.register`、`logger.exporter`、客户端 `sessions.create`
     /`sessions.list.getSnapshot`/`sidebarRight`/`sidebarRightTabs`/`locale` 等（研究 §5）。
   - `openspec/specs` 中需要改契约文本的 4 个能力：`platform/distribution`（engines 范围）、
-    `platform/deployment`（25 行禁用清单含两个已删名）、`platform/host-boundary`（`when` 可见性措辞 +
+    `platform/deployment`（禁用清单含两个已删名）、`platform/host-boundary`（`when` 可见性措辞 +
     "DSH `0.2.2`" 版本串）、`cockpit/projection`（request rejection 措辞 + 读路由 anonymous）。
   - 0.3.0 bump 对 `openspec/triggers.md` 的 T-029/T-030/T-031/T-032 **均不触发**（研究 §4.5 有证据）。
 
@@ -62,38 +66,15 @@ type: Task
 
 ## 下一步
 
-1. 把本卡推进到 `待落地`：`pnpm backlog:move 2026-12-15-dsh-0-3-0-upgrade-adaptation --status 待落地`。
-2. 建 change：`pnpm openspec:new dsh-0-3-0-upgrade-adaptation --issue 2026-12-15-dsh-0-3-0-upgrade-adaptation --domain platform --domain agent --domain cockpit`
-   （写 proposal/design/tasks + 4 份 delta spec；`class: protected`，approval 记 `human: user`）。
-3. 按 W1–W7 落地（见 `## 方案与取舍`）：
-   - **W1 仓库侧基础**：`vendor/MANIFEST.json`（tag/commit + 24 个 `reviewedUpgradeGuides`）、
-     `checks/gates/vendor.ts:47`、`pnpm-workspace.yaml`（pi-ai patch 1.9.0、vendor globs、
-     `minimumReleaseAgeExclude`）、Node 范围（根 preinstall/engines、`tools/dev/require-node.ts`、
-     相关测试）、React 19 依赖。
-   - **W2 vendor 同步与构建**：干净上游 fetch/checkout `dsh-v0.3.0-rc.2`（不手改 vendor；先
-     `vendor/dsh` 干净同步，再 `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`
-     与 `pnpm vendor:build`），并确认 `pnpm install` 干净。
-   - **W3 pack 清单与 patch**：`engines.dsh`/`engines.node`/peer 范围、`cordis.patch.yml` 删两行并复核
-     28 行禁用清单与注释、各 preset `tool-fs` 行补 `applyPatch: false`。
-   - **W4 host 适配**：`typed-tools.ts` 去 `{ when }` → 结构化 `AgentToolRegistry` 等价实现
-     （`ctx.tools.include` + `agent/created`/`session/event`/`agent-preset/selected` 重算 + `set(agent, names)`，
-     保留 guard）；`routes.ts` 的 `callerRefusal` 改 `connection.admit`，读路由显式 `auth: 'anonymous'`；
-     更新相关结构与测试。
-   - **W5 客户端与测试面**：React 19 类型/测试、`ui-primitives/src/index.ts` → `src/client/index.ts`
-     路径（`tests/contracts/dsh-client-contracts.spec.ts:246`）、whole-client 禁用清单测试、
-     合约/集成测试对 0.3.0 的适配、重录 `snapshots/surface/assembled.json` 与 page fixture。
-   - **W6 契约/文档/openspec**：4 份 delta spec、`docs/reference/spec-trace.md` 相关行、
-     `docs/architecture/cockpit.md` 的 requestRejection 段落与版本串、README/安装手册/CHANGELOG、
-     `openspec/triggers.md` 不触发登记、`openspec/rejected` 扫描记录。
-   - **W7 全量验证与收口**：`pnpm openspec:check`、`pnpm verify`（`--strict-warnings`）、`pnpm test`
-     （按时间预算可 `verify:fast` 起、再全量）、`dsh --profile` 组合与启动无
-     `disabling profile plugin row`；`pnpm openspec:archive dsh-0-3-0-upgrade-adaptation --issue 2026-12-15-dsh-0-3-0-upgrade-adaptation --close --review user --reviewer human:user --note ...`；
-     研究题 `已定性` + 归档。
-4. 每一步的实跑输出写进 change 的 Delivery Record / 卡片的 `## 落地关联`；不得以"静态检查"冒充运行证据。
+实现与验证已完成，收口按以下顺序执行（实际输出写入三个 change 的 Delivery Record）：
+
+1. 三个 change 按落地顺序归档：`pnpm openspec:archive dsh-0-3-0-upgrade-adaptation --issue 2026-12-15-dsh-0-3-0-upgrade-adaptation`、`... dsh-0-3-0-host-adaptation --issue ...`、`... dsh-0-3-0-session-event-adaptation --issue ... --close --review user --reviewer human:bowhead --note ...`。
+2. 归档后补 `docs/reference/spec-trace.md` 的新增 `host-boundary` requirement 行，并刷新 `pnpm openspec:index`。
+3. 在干净树上运行 `pnpm export-dist`，提交 `0.7.0` 发布切线并打 `0.7.0` tag；随后运行 `pnpm openspec:check`、`pnpm verify --strict-warnings`、`pnpm test`，最后归档研究题并关闭本卡。
 
 ## 方案与取舍
 
-**选中方案：1 个 `class: protected` change（`dsh-0-3-0-upgrade-adaptation`），4 份 delta，按 W1–W7 顺序一次落地。**
+**选中方案：3 个 `class: protected` change（`dsh-0-3-0-upgrade-adaptation` 承载 `platform/distribution` + `platform/deployment`，`dsh-0-3-0-host-adaptation` 承载 `platform/host-boundary` + `cockpit/projection`，`dsh-0-3-0-session-event-adaptation` 承载 `run/gates` 的 0.3.0 工作目录事件改名），共 5 份 delta，按 W1–W7 顺序连续落地。**（`checks/gates/openspec.ts` 的 change 信封上限为 2 个能力/4 条 A+M 需求；4 个能力加实施期发现的 `run/gates` 事件改名必须按落地边界拆成 3 个 change，仍共享同一 vendor pin 原子边界。）
 
 - **D1（engines 范围）**：`engines.dsh: ">=0.3.0-rc.2 <0.4.0-0"`、`engines.node: "^24.22.3 || >=26.13.1"`；
   peer 依赖下限随 pin 走（`>=0.3.0-rc.2` 等），不写无上限（`R-012`）。上限必须 `<0.4.0-0` 形式
@@ -123,7 +104,7 @@ type: Task
 - *为 `{ when }` 给 dsh-tools 加 peer*：触发 pack gate 的 `declares unmounted`，且违背本仓"host 零运行时依赖、
   只做结构性接口"约束（`R-003` 精神）。
 - *手改 vendor/dsh 或 patch*：违反 `R-001` 铁律；只走干净上游同步。
-- *不写 spec delta 直接改实现*：4 个能力的规范文本与实现会漂移，gate/`openspec:check` 要求对齐。
+- *不写 spec delta 直接改实现*：5 个能力的规范文本与实现会漂移，gate/`openspec:check` 要求对齐。
 
 **`openspec/rejected/` 与 `openspec/triggers.md` 核查**：
 - 遵守/避开：`R-001`（vendor 只读 + 仅显式人类指令下干净同步）、`R-003`（不新增第三方运行时依赖）、
@@ -136,20 +117,44 @@ type: Task
 
 ## Change map
 
-- change_count: 1
-- changes: dsh-0-3-0-upgrade-adaptation
+- change_count: 3
+- changes: dsh-0-3-0-upgrade-adaptation, dsh-0-3-0-host-adaptation, dsh-0-3-0-session-event-adaptation
 - carried_by: none
-- why_this_many: 宿主代际迁移（pin + engines/Node/React + pack patch/presets + host tools/routes + 测试/快照/文档 + 4 份 spec delta）共享同一个原子生效边界（vendor pin），拆开会产生过不了 `verify`/`test` 的半态。
-- not_split_because: 无法在不改 `engines.dsh`、pack patch 两行、`{ when }` 迁移与路由认证的情况下独立提交 vendor pin；按 `issues-to-openspec` 方法,以 1 个 `class: protected` change 承载跨 `platform/distribution`、`platform/deployment`、`platform/host-boundary`、`cockpit/projection` 的契约更新（>3 能力是已定案的单 host 代际迁移，不是 change factory）。
-- landing_order: dsh-0-3-0-upgrade-adaptation
+- why_this_many: 宿主代际迁移（pin + engines/Node/React + pack patch/presets + host tools/routes + 测试/快照/文档 + spec delta）共享同一个原子生效边界（vendor pin）；`checks/gates/openspec.ts` 的 change 信封限制单 change 最多 2 个能力，按落地依赖拆为 3 个 change：pack/分发面（`platform/distribution` + `platform/deployment`），host/cockpit 运行时面（`platform/host-boundary` + `cockpit/projection`），实施期发现的会话目录事件改名（`run/gates`，0.3.0 写 `workspace-root/change`，旧日志只读 `working-directory/change`）。
+- not_split_because: 三个 change 共享同一 vendor pin 原子边界，必须在同一收口窗口内连续落地并一起关闭本卡；拆开只反映 change 信封的能力上限，不是独立发布批次。
+- landing_order: dsh-0-3-0-upgrade-adaptation -> dsh-0-3-0-host-adaptation -> dsh-0-3-0-session-event-adaptation
 
 ## 验收标准
 
 - **AC1（Pin 与 vendor 门禁）**：`vendor/dsh` 干净同步到 `dsh-v0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`），`git -C vendor/dsh status --porcelain` 为空；`vendor/MANIFEST.json` 的 tag/commit 更新，`reviewedUpgradeGuides` 与盘上 24 个 version 目录双向一致；`checks/gates/vendor.ts` 不再硬编码旧 tag 且 vendor gate 绿。
-- **AC2（engines/Node/React/workspace 基础）**：`packages/bizsim-pack/package.json` 的 `engines.dsh` 含 `0.3.0-rc.2` 且上限 `<0.4.0-0`、`engines.node` 为 `^24.22.3 || >=26.13.1`；根 `package.json` engines/preinstall、`tools/dev/require-node.ts` 一致；`tests/checks/dev/node-version.test.ts` 断言 25.x 被拒；React/react-dom/`@types/react*` 为 19；`pnpm-workspace.yaml` 的 `patchedDependencies`（pi-ai 1.9.0）与 vendor globs 与 0.3.0 对齐；`pnpm install` 零错。
+- **AC2（engines/Node/React/workspace 基础与切线）**：`packages/bizsim-pack/package.json` 的 `engines.dsh` 含 `0.3.0-rc.2` 且上限 `<0.4.0-0`、`engines.node` 为 `^24.22.3 || >=26.13.1`；根 `package.json` engines/preinstall、`tools/dev/require-node.ts` 一致；`tests/checks/dev/node-version.test.ts` 断言 25.x 被拒；React/react-dom/`@types/react*` 为 19；`pnpm-workspace.yaml` 的 `patchedDependencies`（pi-ai 1.9.0）与 vendor globs 与 0.3.0 对齐；`pnpm install` 零错；版本按 `R-012` 切到 `0.7.0`（root/pack 一致），README/CHANGELOG/release.md/`artifact-manifest`/安装手册同步（release gate 要求 artifact baseline 随 vendor pin 走）。
 - **AC3（cordis.patch 与 pack 门禁）**：`cordis.patch.yml` 不再有 `ui-settings-plugins`/`ui-settings-plugin-inventory` 两行；pack gate 绿；0.3.0 组合的 `dsh --profile <p> --dump-config` 与启动输出无 `disabling profile plugin row`、无 unmatched row id 警告；`platform/deployment` 的禁用行 spec delta 已写。
-- **AC4（typed tools 按 Agent 可见性）**：在 0.3.0 下 `bizsim_calc/bizsim_state/bizsim_check` 仅对「Lead + 活跃案件」Agent 可见并可调用；worker/无案件会话不可见且直接调用以 `BIZSIM_TOOL_ROLE_DENIED` 拒绝（guard 仍生效）；相关测试（tool-parity、host 集成）绿；`platform/host-boundary` 的 typed tools spec delta 已写。
+- **AC4（typed tools 按 Agent 可见性）**：在 0.3.0 下 `bizsim_calc/bizsim_state/bizsim_check` 仅对「Lead + 活跃案件」Agent 可见并可调用；worker/无案件会话不可见且直接调用以 `BIZSIM_TOOL_ROLE_DENIED` 拒绝（guard 仍生效）；因 0.3.0 删除了 `working_directory` 模型工具，宿主提供 `bizsim_enter_case`（Lead + 有案件的项目 workspace 可见，仅能把会话目录移入本 workspace 内合法案件）替代旧工具的目录切换，start skill 改用它；相关测试（tool-parity、host 集成）绿；`platform/host-boundary` 的 typed tools + case-entry spec delta 已写。
 - **AC5（路由认证）**：0.3.0 下 5 个 `POST /bizsim/*` 写路由经 `connection.admit` 决策：已认证调用保持 200/201，未认证 401/403/503 且不产生副作用；读路由（projection/final/cases/run-settings/workspace GET）显式 anonymous 且行为不变；`cockpit/projection` 的 write-route caller decision spec delta 已写；测试覆盖。
 - **AC6（客户端/机械适配与快照）**：preset 的 `tool-fs` 行写 `applyPatch: false`；React 19 类型适配；`tests/contracts/dsh-client-contracts.spec.ts` 的 `ui-primitives` 源路径改为 `src/client/index.ts`；whole-client 禁用清单测试去掉两个已删包；`snapshots/surface/assembled.json` 与 page fixture 已重录并与 0.3.0 一致；文档（README/安装手册/`docs/distribution/*`/`docs/architecture/cockpit.md`/CHANGELOG/AGENTS.md）版本串与措辞同步。
 - **AC7（全量门禁）**：`pnpm openspec:check`、`pnpm verify --strict-warnings`、`pnpm test`（按预算先窄后全）全部实跑通过，输出记录在 change 的 Delivery Record；`pnpm verify:fast` 可为前置。
-- **AC8（收口与证据）**：`pnpm openspec:archive dsh-0-3-0-upgrade-adaptation --issue 2026-12-15-dsh-0-3-0-upgrade-adaptation --close --review user --reviewer human:user --note ...` 成功（change 归档、delta 并入 specs、本卡 `已结` 且 AC1..AC8 逐条 itemize）；研究题 `已定性` 并归档；triggers 不触发登记在 Delivery Record。
+- **AC8（收口与证据）**：三个 change 依次归档（`dsh-0-3-0-upgrade-adaptation`、`dsh-0-3-0-host-adaptation`、`dsh-0-3-0-session-event-adaptation` 带 `--close` 后），delta 并入 specs、本卡 `已结` 且 AC1..AC8 逐条 itemize；研究题 `已定性` 并归档；triggers 不触发登记在 Delivery Record。
+
+## 落地关联
+
+- change: `dsh-0-3-0-upgrade-adaptation` (archived 2026-12-16)
+- change: `dsh-0-3-0-host-adaptation` (archived 2026-12-16)
+- change: `dsh-0-3-0-session-event-adaptation` (archived 2026-12-16)
+
+AC 证据（待最终 release cut 后把 AC7 的完整输出计入）：
+
+- AC1: vendor/dsh 干净同步到 dsh-v0.3.0-rc.2（3c8592f5…），gitlink 指向该 commit，`git -C vendor/dsh status --porcelain` 为空；`vendor/MANIFEST.json` 24 个 reviewedUpgradeGuides 与盘上目录双向一致；`checks/gates/vendor.ts` 新 tag；framework/vendor/pack gate 通过。
+- AC2: pack/root engines.dsh `>=0.3.0-rc.2 <0.4.0-0`、Node `^24.22.3 || >=26.13.1`、React 19、workspace globs/overrides/allowBuilds/pi-ai 1.9.0 补丁；`pnpm install` 成功；版本 0.7.0（root/pack 一致），release carriers/artifact baseline 随 pin 走（`pnpm export-dist` 后补齐）。
+- AC3: `cordis.patch.yml` 删除 ui-settings-plugins/ui-settings-plugin-inventory，禁用行 26；`tests/contracts/dsh-bundle-composition.spec.ts` 与 surface/profile-smoke 证明组合零 unmatched row；`platform/deployment` delta 已归档。
+- AC4: `tests/lib/host/host-typed-tools.spec.ts` 证明按 Agent 可见性与 guard、`bizsim_enter_case` 的进入/拒绝/外逃/所有权/worker/viewer 路径；start skill 改用它；`tool-parity.spec.ts`、`carrier-consistency.spec.ts` 通过。
+- AC5: `tests/lib/cockpit/routes-adversarial.spec.ts`、`tests/contracts/dsh-loader-composition.spec.ts`、`tests/checks/eval/eval-runner.test.ts` 证明读路由 anonymous、写路由经 connection.admit 且已认证调用成功、未认证/缺失服务 fail-closed；`cockpit/projection` delta 已归档。
+- AC6: preset tool-fs 全部 `applyPatch: false`；React 19 client tests/whole-client；`dsh-client-contracts.spec.ts` ui-primitives `/client` 路径；whole-client disabled 列表移除两包；`snapshots/surface/assembled.json` 重录（238 rows）与 `tests/fixtures/page/*` 重录（0.3.0 keyless replay 清洗）；README/CHANGELOG/发布文档/`_dist/安装手册.md`（export-dist 后）同步。
+- AC7: `pnpm openspec:check` PASS（记录于 2026-12-16）；目标完整 `pnpm verify --strict-warnings`、`pnpm test` 在 0.7.0 release cut/tag 后执行并回填（见 change Delivery Record）。
+- AC8: 三个 change 按顺序归档至 `openspec/changes/archive/2026-12-16-dsh-0-3-0-upgrade-adaptation/`、`openspec/changes/archive/2026-12-16-dsh-0-3-0-host-adaptation/`、`openspec/changes/archive/2026-12-16-dsh-0-3-0-session-event-adaptation/`；研究题归档至 `_backlog/_archive/research/2026-12-15-dsh-0-3-0-upgrade-adaptation/`；T-029..T-032 不触发已写入三个 change 的 Delivery Record；本卡关闭（`pnpm openspec:archive ... --close`）。
+
+## 实施期补充（研究遗漏，见研究材料 §9）
+
+- 0.3.0 删除模型工具 `working_directory`：宿主提供 `bizsim_enter_case` 替代，start skill 改用它（AC4 已纳入）。
+- 工作目录事件 `working-directory/change` → `workspace-root/change`：新增第三个 change `dsh-0-3-0-session-event-adaptation`（`run/gates` delta）。
+- `ui-primitives` 必须从 `/client` 导入；`entryListSchema` → `parseEntryYaml`；React 19 测试 hook internals；`settings.general` 槽位改名，均已适配。
+- release gate 要求 artifact baseline 随 vendor pin 走且 `R-012` 禁止同版本重切：版本切到 `0.7.0` 并重跑 `export-dist`（AC2/AC8 已纳入）。

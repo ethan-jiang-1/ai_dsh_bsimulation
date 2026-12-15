@@ -4,13 +4,27 @@ import { isRecord } from '../lib/value.ts'
 import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
 import { createBizSimHostService, type BizSimHostService } from './bizsim-service.ts'
 import { hostService, type HostLoggerContext } from './trace-log.ts'
-import { activeLeadCaseDirOf, type HostWorkspaceContext } from './workspace.ts'
+import {
+  activeLeadCaseDirOf,
+  effectiveWorkingDirOf,
+  fenceScopeOf,
+  isHostViewSession,
+  isRunDir,
+  resolveCaseEntryRun,
+  type HostWorkspaceContext,
+} from './workspace.ts'
 
 /** Closed set of host-registered BizSim Lead typed tool names. */
 export const BIZSIM_TYPED_TOOL_NAMES = ['bizsim_calc', 'bizsim_state', 'bizsim_check'] as const
 
 /** Union of host-registered BizSim Lead typed tool names. */
 export type BizSimTypedToolName = (typeof BIZSIM_TYPED_TOOL_NAMES)[number]
+
+/** Host-side case-entry tool available to a Lead session before it is bound to a case. */
+export const BIZSIM_CASE_ENTRY_TOOL_NAME = 'bizsim_enter_case'
+
+/** Union of every host-registered BizSim Lead tool definition name. */
+export type BizSimHostToolName = BizSimTypedToolName | typeof BIZSIM_CASE_ENTRY_TOOL_NAME
 
 const BIZSIM_TYPED_TOOL_NAME_SET = new Set<string>(BIZSIM_TYPED_TOOL_NAMES)
 
@@ -33,7 +47,7 @@ export interface HostToolExecLike {
 
 /** Structural tool definition compatible with DSH `ToolDefinition`. */
 export interface HostToolDefinitionLike {
-  readonly name: BizSimTypedToolName
+  readonly name: BizSimHostToolName
   readonly description: string
   readonly parameters: Record<string, unknown>
   readonly output: HostToolOutputLike
@@ -41,9 +55,10 @@ export interface HostToolDefinitionLike {
   readonly execute: (args: unknown, exec: HostToolExecLike) => Promise<unknown>
 }
 
-/** Structural step-activation context passed to DSH `when`. */
-export interface HostToolActivationLike {
-  readonly agent?: unknown
+/** Structural registry source matching DSH `ToolRegistry` reads (`get`/`getAll`). */
+export interface HostToolRegistryLike {
+  readonly get: (name: string, scope?: unknown) => HostToolDefinitionLike | undefined
+  readonly getAll: (scope?: unknown) => readonly HostToolDefinitionLike[]
 }
 
 /** Structural guard execution payload compatible with DSH `ToolExecution`. */
@@ -68,13 +83,25 @@ export interface HostToolGuardDenialLike {
 
 /** Structural surface compatible with DSH `ToolsService`. */
 export interface HostToolsServiceLike {
-  readonly register: (
-    definition: HostToolDefinitionLike,
-    options?: { readonly when?: (context: HostToolActivationLike) => boolean | Promise<boolean> },
-  ) => () => void
+  readonly register: (definition: HostToolDefinitionLike) => () => void
+  readonly include?: ((registry: HostToolRegistryLike) => () => void) | undefined
   readonly guard: (
     fn: (execution: HostToolGuardExecutionLike) => HostToolGuardDenialLike | string | undefined,
   ) => () => void
+}
+
+/** Structural Agents registry (`ctx.agents`) used for lifecycle visibility refreshes. */
+export interface HostAgentsServiceLike {
+  readonly list?: (() => unknown) | undefined
+  readonly get?: ((id: string) => unknown) | undefined
+}
+
+/** Structural event source used to recompute per-Agent tool visibility. */
+export type HostToolEventsLike = {
+  (event: 'agent/created', listener: (payload: { readonly agent?: unknown }) => void): unknown
+  (event: 'session/event', listener: (session: unknown, event: unknown) => void): unknown
+  (event: 'session/disposed', listener: (session: unknown) => void): unknown
+  (event: 'tools/result', listener: (exec: unknown, result: unknown) => void): unknown
 }
 
 /** Structural surface compatible with DSH `AgentPresetRegistry` (`'agentPresets'`). */
@@ -87,6 +114,7 @@ export interface HostAgentPresetRegistryLike {
 export interface BizSimToolsHostContext extends HostWorkspaceContext, HostLoggerContext {
   readonly tools?: HostToolsServiceLike | undefined
   readonly agentPresets?: HostAgentPresetRegistryLike | undefined
+  readonly on?: HostToolEventsLike | undefined
 }
 
 function nonEmptyString(value: unknown): string | null {
@@ -185,6 +213,47 @@ export function resolveCallerPreset(
 
 function isLeadActiveCase(ctx: BizSimToolsHostContext, agent: unknown): boolean {
   return resolveCallerPreset(ctx, agent) === 'lead' && activeLeadCaseDirOf(ctx, agent) !== null
+}
+
+function agentSessionIdOf(agent: unknown): string | null {
+  if (!isRecord(agent)) return null
+  const session = isRecord(agent.session) ? agent.session : null
+  const header = session !== null && isRecord(session.header) ? session.header : null
+  const id = header?.id ?? session?.id
+  return typeof id === 'string' && id !== '' ? id : null
+}
+
+/** A Lead session on a project workspace that has at least one case to enter. */
+function isLeadCaseEntryReady(ctx: BizSimToolsHostContext, agent: unknown): boolean {
+  if (resolveCallerPreset(ctx, agent) !== 'lead') return false
+  const sessionId = agentSessionIdOf(agent)
+  if (sessionId === null || isHostViewSession(ctx, sessionId)) return false
+  const current = effectiveWorkingDirOf(ctx, agent)
+  if (current !== null && isRunDir(current)) return false
+  return fenceScopeOf(ctx, agent).cases.length > 0
+}
+
+function isLeadCaseEntryAllowed(ctx: BizSimToolsHostContext, agent: unknown): boolean {
+  return isLeadActiveCase(ctx, agent) || isLeadCaseEntryReady(ctx, agent)
+}
+
+function visibleToolNamesFor(ctx: BizSimToolsHostContext, agent: unknown): ReadonlySet<string> {
+  let active = false
+  try {
+    active = isLeadActiveCase(ctx, agent)
+  } catch {
+    // Fail closed: a malformed Agent handle hides the tools rather than throwing in a lifecycle hook.
+    active = false
+  }
+  if (active) return new Set(BIZSIM_TYPED_TOOL_NAMES)
+  let entryReady = false
+  try {
+    entryReady = isLeadCaseEntryReady(ctx, agent)
+  } catch {
+    // Fail closed: an unreadable workspace or session hides the case-entry tool.
+    entryReady = false
+  }
+  return entryReady ? new Set([BIZSIM_CASE_ENTRY_TOOL_NAME]) : new Set()
 }
 
 function isBizSimHostService(value: unknown): value is BizSimHostService {
@@ -570,6 +639,49 @@ function buildCheckTool(
   }
 }
 
+const ENTER_CASE_TOOL_PARAMETERS: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    run: {
+      type: 'string',
+      description: 'Absolute or workspace-relative path of the BizSim case directory to enter, for example <workspace>/runs/case-<slug>.',
+    },
+  },
+  required: ['run'],
+  additionalProperties: false,
+}
+
+const ENTER_CASE_TOOL_OUTPUT_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    run: { type: 'string' },
+    working_directory: { type: 'string' },
+  },
+  required: ['run', 'working_directory'],
+  additionalProperties: false,
+}
+
+function buildEnterCaseTool(ctx: BizSimToolsHostContext): HostToolDefinitionLike {
+  return {
+    name: BIZSIM_CASE_ENTRY_TOOL_NAME,
+    description:
+      'Move this Lead session\'s working directory to a case directory inside its project workspace so later tools can work relative to the case. Use after bsim init creates a case and before binding the session.',
+    parameters: ENTER_CASE_TOOL_PARAMETERS,
+    output: { schema: ENTER_CASE_TOOL_OUTPUT_SCHEMA, render: renderJsonOutput },
+    isConcurrencySafe: () => false,
+    execute: async (rawArgs: unknown, exec: HostToolExecLike) => {
+      const target = resolveCaseEntryRun(ctx, exec.agent, isRecord(rawArgs) ? rawArgs.run : undefined)
+      if ('error' in target) throw new Error(target.error)
+      const workingDirectory = resolveWorkingDirectoryService(ctx)
+      if (!workingDirectory || typeof workingDirectory.set !== 'function') {
+        throw new Error('bizsim_enter_case requires the workingDirectory service')
+      }
+      const updated = await workingDirectory.set(exec.agent, target.run)
+      return { run: target.run, working_directory: typeof updated === 'string' ? updated : target.run }
+    },
+  }
+}
+
 function isHostToolsService(value: unknown): value is HostToolsServiceLike {
   if (!isRecord(value)) return false
   const tools = value as Partial<HostToolsServiceLike>
@@ -586,10 +698,57 @@ function resolveToolsService(ctx: BizSimToolsHostContext | null | undefined): Ho
   return null
 }
 
+interface HostWorkingDirectoryServiceLike {
+  readonly set?: ((agent: unknown, path: string) => unknown) | undefined
+}
+
+function resolveWorkingDirectoryService(
+  ctx: BizSimToolsHostContext | null | undefined,
+): HostWorkingDirectoryServiceLike | null {
+  const raw = hostService(ctx, 'workingDirectory')
+  if (!isRecord(raw)) return null
+  const service = raw as HostWorkingDirectoryServiceLike
+  return typeof service.set === 'function' ? service : null
+}
+
+function resolveAgentsService(
+  ctx: BizSimToolsHostContext | null | undefined,
+): HostAgentsServiceLike | null {
+  const raw = hostService(ctx, 'agents')
+  if (!isRecord(raw)) return null
+  const agents = raw as HostAgentsServiceLike
+  return typeof agents.get === 'function' || typeof agents.list === 'function' ? agents : null
+}
+
+function agentIdOf(session: unknown): string | null {
+  if (!isRecord(session)) return null
+  const direct = nonEmptyString(session.id)
+  if (direct !== null) return direct
+  const header = isRecord(session.header) ? session.header : null
+  return nonEmptyString(header?.id)
+}
+
+const VISIBILITY_EVENT_TYPES = new Set([
+  'working-directory/change',
+  'workspace-root/change',
+  'turn/start',
+  'turn/end',
+  'tool/result',
+  'agent-preset/selected',
+])
+
+function isVisibilityEvent(event: unknown): boolean {
+  return isRecord(event)
+    && typeof event.type === 'string'
+    && VISIBILITY_EVENT_TYPES.has(event.type)
+}
+
 /**
  * Register the three case-scoped Lead simulation typed tools (`bizsim_calc`,
- * `bizsim_state`, `bizsim_check`) and monotonic `R-014` role/case guard on DSH
- * `ToolsService`, returning an idempotent disposer for clean fiber unload.
+ * `bizsim_state`, `bizsim_check`) through a structural per-Agent tool registry
+ * (`ctx.tools.include` + `set(agent, names)`), keeping the monotonic `R-014`
+ * role/case guard as the fail-closed fence. Returns an idempotent disposer for
+ * clean fiber unload.
  */
 export function installBizSimTypedTools(
   ctx: BizSimToolsHostContext,
@@ -598,14 +757,70 @@ export function installBizSimTypedTools(
   const tools = resolveToolsService(ctx)
   if (!tools) return () => {}
 
-  const activationOptions = {
-    when: (activation: HostToolActivationLike) => isLeadActiveCase(ctx, activation.agent),
+  const definitions = new Map<string, HostToolDefinitionLike>()
+  for (const definition of [
+    buildCalcTool(ctx, fallbackService),
+    buildStateTool(ctx, fallbackService),
+    buildCheckTool(ctx, fallbackService),
+    buildEnterCaseTool(ctx),
+  ]) {
+    definitions.set(definition.name, definition)
   }
-  const disposers: Array<() => void> = [
-    tools.register(buildCalcTool(ctx, fallbackService), activationOptions),
-    tools.register(buildStateTool(ctx, fallbackService), activationOptions),
-    tools.register(buildCheckTool(ctx, fallbackService), activationOptions),
+  const visible = new WeakMap<object, ReadonlySet<string>>()
+  const registry: HostToolRegistryLike = {
+    get(name, scope) {
+      if (scope !== undefined) {
+        const names = typeof scope === 'object' && scope !== null ? visible.get(scope) : undefined
+        if (names?.has(name) !== true) return undefined
+      }
+      return definitions.get(name)
+    },
+    getAll(scope) {
+      const all = [...definitions.values()]
+      if (scope === undefined) return all
+      if (typeof scope !== 'object' || scope === null) return []
+      const names = visible.get(scope)
+      return names === undefined ? [] : all.filter(definition => names.has(definition.name))
+    },
+  }
+  const setFor = (agent: unknown): void => {
+    if (typeof agent !== 'object' || agent === null) return
+    visible.set(agent, visibleToolNamesFor(ctx, agent))
+  }
+  const disposers: Array<() => void> = []
+  if (typeof tools.include === 'function') {
+    disposers.push(tools.include(registry))
+    const initialAgents = resolveAgentsService(ctx)
+    const listed = typeof initialAgents?.list === 'function' ? initialAgents.list() : []
+    for (const agent of Array.isArray(listed) ? listed : []) setFor(agent)
+    if (typeof ctx.on === 'function') {
+      const disposeCreated = ctx.on('agent/created', (payload) => {
+        setFor(payload?.agent)
+      })
+      if (typeof disposeCreated === 'function') disposers.push(disposeCreated as () => void)
+      const disposeEvent = ctx.on('session/event', (session, event) => {
+        if (!isVisibilityEvent(event)) return
+        const id = agentIdOf(session)
+        if (id === null) return
+        const agents = resolveAgentsService(ctx)
+        const agent = typeof agents?.get === 'function' ? agents.get(id) : undefined
+        if (agent !== undefined) setFor(agent)
+      })
+      if (typeof disposeEvent === 'function') disposers.push(disposeEvent as () => void)
+    }
+  }
+  disposers.push(
     tools.guard((execution) => {
+      if (execution.name === BIZSIM_CASE_ENTRY_TOOL_NAME) {
+        if (isLeadCaseEntryAllowed(ctx, execution.agent)) return undefined
+        return {
+          reason: 'tool execution denied: BizSim case-entry requires a Lead session (R-014)',
+          info: {
+            name: 'BizSimPolicyError',
+            code: BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED,
+          },
+        }
+      }
       if (!BIZSIM_TYPED_TOOL_NAME_SET.has(execution.name)) return undefined
       if (isLeadActiveCase(ctx, execution.agent)) return undefined
       return {
@@ -616,7 +831,7 @@ export function installBizSimTypedTools(
         },
       }
     }),
-  ]
+  )
 
   let disposed = false
   return () => {

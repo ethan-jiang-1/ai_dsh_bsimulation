@@ -530,7 +530,7 @@ test('case-anchor UTF-8 truncation, plain-object install, and retry-breaker stan
           return () => { guardDisposed = true }
         },
       },
-    })
+    } as never)
     assert.ok(listeners.get('tools/result') && guardFn)
 
     // Trigger > 512 session LRU eviction cleanly.

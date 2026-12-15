@@ -46,7 +46,7 @@
 | [2026-11-26-dsh-native-ux-ui/](2026-11-26-dsh-native-ux-ui/README.md) · DSH 原生能力深挖与 BizSim 体验/UI 跃升 | 如何不魔改 DSH、严格站在 DSH 原生扩展面上，把 BizSim 的体验与 UI 拉高到旗舰级商业决策工作台，并在 DSH 后续版本升级时自然继承宿主能力？ | 4 份 | [cockpit-native-ux-elevation](../issues/2026-11-26-cockpit-native-ux-elevation.md) | 2026-11-26 |
 | [2026-10-23-keyboard-decision/](2026-10-23-keyboard-decision/README.md) · Keyboard-only Decision view — 2026-10-23 | 不碰鼠标，只靠 Tab / Enter 能不能走到 Decision 视图？ | 1 份 + 本地资产 | `2026-10-23-cockpit-v2-live`（cockpit-v2-live） | 2026-10-23 |
 
-## 设计与演进（9）
+## 设计与演进（10）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
@@ -57,6 +57,7 @@
 | [2026-12-09-gate-network-effectiveness-and-economics/](2026-12-09-gate-network-effectiveness-and-economics/README.md) · 门禁与回归资产的效力边界：对标 DSH《质量门禁 / 限制 / 绕过》 | 把 DSH 的门禁网络与 1,732 处抑制标记当镜子：我们的 31 门 + 回归资产处在哪一档，哪些纪律该抄、哪些结构抄了会亏、绕过缺口在哪、时间账对不对？ | 2 份 | [BUG-709](../bugs/BUG-709-baseline-guard-never-compares-against-base.md)、[lint-rule-set-fingerprint](../issues/2026-12-09-lint-rule-set-fingerprint.md)、[suppression-family-floor](../issues/2026-12-09-suppression-family-floor.md)、[gate-admission-red-proof](../issues/2026-12-09-gate-admission-red-proof.md)（均已修/已结） | 2026-12-09 |
 | [2026-12-07-agent-progressive-disclosure-and-modularity/](2026-12-07-agent-progressive-disclosure-and-modularity/README.md) · 双智能体渐进披露与模块化治理调研 | DSH 插件仓的长代码与长文档卡在哪个智能体/哪一层，如何合流 Matt skills、`vendor/dsh` 原生方法与本地门禁治理，并沉淀跨仓手册与 Skill？ | 4 份 | [2026-12-07-ts-02-client-tsx-and-domain-graph](../issues/2026-12-07-ts-02-client-tsx-and-domain-graph.md)（P0 Client 项合流，已结） | 2026-12-09 |
 | [2026-12-06-dsh-0-2-2-upgrade-assessment/](2026-12-06-dsh-0-2-2-upgrade-assessment/README.md) · DSH 0.2.2-rc.5 升级可行性与彻底迁移评估 | 是否应立刻升级全局 DSH 到 0.2.2，以及将 vendor/dsh 与 bizsim-pack 从 0.2.1-rc.5 升级到 0.2.2-rc.5 的风险、障碍与迁移路线是什么？ | 1 份 | [2026-12-06-dsh-0-2-2-migration](../issues/2026-12-06-dsh-0-2-2-migration.md)（已结） | 2026-12-07 |
+| [2026-12-15-dsh-0-3-0-upgrade-adaptation/](2026-12-15-dsh-0-3-0-upgrade-adaptation/README.md) · DSH 0.3.0 升级适配：vendor/dsh 0.2.2-rc.5 → 0.3.0-rc.2 及本仓适配 | 从 vendor/dsh dsh-v0.2.2-rc.5 升到 dsh-v0.3.0-rc.2，本仓（pack 清单/presets/host/客户端/测试/门禁/工具链/工作区）有哪些破坏性适配点，哪些无需改动？ | 1 份 | [2026-12-15-dsh-0-3-0-upgrade-adaptation](../issues/2026-12-15-dsh-0-3-0-upgrade-adaptation.md)（已结） | 2026-12-16 |
 | [2026-12-06-single-role-preset-surface/](2026-12-06-single-role-preset-surface/README.md) · 单角色零选择预设：默认直进 BizSim Lead 并隐藏预设下拉 | BizSim 只有唯一面向用户的入口角色（BizSim Lead），如何在不改 vendor/dsh 的前提下实现无需用户选择预设的「零选择（Zero-Choice）」体验？ | 1 份 | [single-role-zero-choice-preset](../issues/2026-12-06-single-role-zero-choice-preset.md)（已结） | 2026-12-06 |
 | [2026-11-12-simulation-preferences/](2026-11-12-simulation-preferences/README.md) · 推演偏好与做法 — 启动声明、默认与消费者 | 启动时哪些偏好/做法要声明；v1 最小集合、载体与消费者 | 5 份 | [run-settings](../issues/2026-11-12-run-settings.md)、[retire-new-case-form](../issues/2026-11-12-retire-new-case-form.md) | 2026-11-13 |
 

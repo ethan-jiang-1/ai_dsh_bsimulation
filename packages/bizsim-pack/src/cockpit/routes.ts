@@ -52,11 +52,19 @@ export interface CockpitRouteResponse {
 }
 
 /** DSH `webServer` service registration contract consumed by `registerCockpitRoutes`. */
+export type CockpitWebAuthPolicy = 'anonymous' | 'required' | 'deny'
+
+/** DSH `WebAuthenticationRule`: fixed policy or synchronous per-request selector. */
+export type CockpitWebAuthRule =
+  | CockpitWebAuthPolicy
+  | ((request: { readonly method?: string | undefined }) => CockpitWebAuthPolicy)
+
 export interface CockpitWebServerLike {
   readonly register: (spec: {
     readonly kind: 'exact' | 'prefix'
     readonly path: string
     readonly handler: (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
+    readonly auth?: CockpitWebAuthRule | undefined
   }) => () => void
 }
 
@@ -72,12 +80,18 @@ export interface CockpitDefaultWorkspaceConfig {
 export interface RegisterCockpitRoutesOptions {
   readonly defaultWorkspace?: CockpitDefaultWorkspaceConfig | undefined
   readonly retryBreaker?: RetryBreakerTracker | undefined
+  /**
+   * Host-provided admission callable, bound to a context that injected
+   * `connection.authentication`. The route context itself must not access
+   * Connection's nested auth service without that inject.
+   */
+  readonly admitConnection?: ((request: CockpitRouteRequest) => unknown) | undefined
 }
 
 /** Cordis child context consumed by `registerCockpitRoutes`. */
 export interface CockpitRouteContext extends HostLoggerContext {
   readonly webServer?: CockpitWebServerLike | undefined
-  readonly connection?: { readonly requestRejection?: ((req: CockpitRouteRequest) => unknown) | undefined } | undefined
+  readonly connection?: { readonly admit?: ((req: CockpitRouteRequest) => unknown) | undefined } | undefined
 }
 
 type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
@@ -91,7 +105,7 @@ interface WorkingDirectoryServiceLike {
 }
 
 interface ConnectionServiceLike {
-  readonly requestRejection?: ((req: CockpitRouteRequest) => unknown) | undefined
+  readonly admit?: ((req: CockpitRouteRequest) => unknown) | undefined
 }
 
 function send(res: CockpitRouteResponse, status: number, body: unknown, type = 'application/json'): void {
@@ -716,29 +730,52 @@ function parseRouteErrorPayload(payload: unknown): { readonly code: string | nul
 
 /**
  * The host's own caller decision: its trust fence and cookie/Peer check in one
- * call (`ctx.connection.requestRejection`). A context without the service cannot
- * authenticate anybody, which is not a licence to serve a write.
+ * call (`ctx.connection.admit`: `{ peer }` allows, `{ rejection }` refuses).
+ * A context without the service cannot authenticate anybody, which is not a
+ * licence to serve a write.
  * @returns the status to refuse with, or undefined to proceed
  */
-function callerRefusal(ctx: CockpitRouteContext, req: CockpitRouteRequest): number | undefined {
-  // Real Cordis contexts are strict proxies: `ctx.get('connection')` reads the
-  // active service without requiring `inject: ['connection']`, so routes stay
-  // mountable in webServer-only compositions while still honoring live auth.
-  const rawConnection = hostService(ctx, 'connection')
-  let connection: ConnectionServiceLike | undefined = isRecord(rawConnection) ? rawConnection : undefined
-  if (connection === undefined) {
+function callerRefusal(
+  ctx: CockpitRouteContext,
+  req: CockpitRouteRequest,
+  admitConnection?: ((request: CockpitRouteRequest) => unknown) | undefined,
+): number | undefined {
+  // Real Cordis contexts are strict proxies: nested service reads inside
+  // `connection.admit` require the calling context to have injected both
+  // `connection` and `connection.authentication`. The host passes an admit
+  // callable bound to that injected context; a fake/plain connection service
+  // remains usable through the direct fallback below.
+  let admission: unknown
+  let attempted = false
+  if (typeof admitConnection === 'function') {
+    attempted = true
     try {
-      connection = ctx.connection
+      admission = admitConnection(req)
     } catch {
-      // Strict Cordis proxy throws on uninjected property access; fail closed as 401 below.
-      connection = undefined
+      return 503
     }
   }
-  // No service, or a service that cannot answer, authenticates nobody: a write is
-  // refused rather than served. The host's contract is `401 | 403 | undefined`.
-  if (!connection || typeof connection.requestRejection !== 'function') return 401
-  const rejection = connection.requestRejection(req)
-  if (rejection === undefined) return undefined
+  if (!attempted || admission === undefined) {
+    let connection: ConnectionServiceLike | undefined
+    try {
+      const rawConnection = hostService(ctx, 'connection')
+      connection = isRecord(rawConnection) ? rawConnection : undefined
+      if (connection === undefined) connection = ctx.connection
+    } catch {
+      connection = undefined
+    }
+    // No service, or a service that cannot answer, authenticates nobody: a write is
+    // refused rather than served. The host's contract is `{ peer } | { rejection }`.
+    if (!connection || typeof connection.admit !== 'function') return 401
+    try {
+      admission = connection.admit(req)
+    } catch {
+      return 503
+    }
+  }
+  if (!isRecord(admission)) return 401
+  if ('peer' in admission) return undefined
+  const rejection = admission.rejection
   return typeof rejection === 'number' ? rejection : 401
 }
 
@@ -752,10 +789,11 @@ function observeRouteErrors(
   routePath: string,
   handler: RouteHandler,
   isWrite: ((req: CockpitRouteRequest) => boolean) | null = null,
+  admitConnection?: ((request: CockpitRouteRequest) => unknown) | undefined,
 ): RouteHandler {
   return function observedRoute(req, res) {
     if (isWrite && isWrite(req)) {
-      const refusal = callerRefusal(ctx, req)
+      const refusal = callerRefusal(ctx, req, admitConnection)
       if (refusal !== undefined) {
         send(res, refusal, { error: 'unauthorized', code: 'unauthorized' })
         return
@@ -800,21 +838,24 @@ export function registerCockpitRoutes(
       kind: 'exact',
       path: '/bizsim/projection',
       handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, (req, res) => projectionRoute(ctx, req, res, options.retryBreaker))),
+      auth: 'anonymous',
     }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/final',
       handler: observeRouteErrors(ctx, '/bizsim/final', bindRoute(ctx, (req, res) => { finalRoute(ctx, req, res) })),
+      auth: 'anonymous',
     }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/cases',
       handler: observeRouteErrors(ctx, '/bizsim/cases', (req, res) => casesRoute(ctx, req, res, defaultWorkspaceConfig)),
+      auth: 'anonymous',
     }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/cases/new',
-      handler: observeRouteErrors(ctx, '/bizsim/cases/new', newCaseRoute(ctx, defaultWorkspaceConfig), () => true),
+      handler: observeRouteErrors(ctx, '/bizsim/cases/new', newCaseRoute(ctx, defaultWorkspaceConfig), () => true, options.admitConnection),
     }),
     ctx.webServer.register({
       kind: 'exact',
@@ -824,27 +865,30 @@ export function registerCockpitRoutes(
         '/bizsim/run-settings',
         runSettingsRoute(ctx, defaultWorkspaceConfig),
         req => asText(req.method ?? '', '').toUpperCase() === 'POST',
+        options.admitConnection,
       ),
+      auth: request => (asText(request.method ?? '', '').toUpperCase() === 'POST' ? 'required' : 'anonymous'),
     }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/workspace',
-      handler: observeRouteErrors(ctx, '/bizsim/workspace', workspaceRoute(ctx, defaultWorkspaceConfig)),
+      handler: observeRouteErrors(ctx, '/bizsim/workspace', workspaceRoute(ctx, defaultWorkspaceConfig), null, options.admitConnection),
+      auth: 'anonymous',
     }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/workspace/default',
-      handler: observeRouteErrors(ctx, '/bizsim/workspace/default', defaultWorkspaceRoute(ctx, defaultWorkspaceConfig), () => true),
+      handler: observeRouteErrors(ctx, '/bizsim/workspace/default', defaultWorkspaceRoute(ctx, defaultWorkspaceConfig), () => true, options.admitConnection),
     }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/session/enter',
-      handler: observeRouteErrors(ctx, '/bizsim/session/enter', sessionEnterRoute(ctx), () => true),
+      handler: observeRouteErrors(ctx, '/bizsim/session/enter', sessionEnterRoute(ctx), () => true, options.admitConnection),
     }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/intake/import',
-      handler: observeRouteErrors(ctx, '/bizsim/intake/import', intakeImportRoute(ctx, defaultWorkspaceConfig), () => true),
+      handler: observeRouteErrors(ctx, '/bizsim/intake/import', intakeImportRoute(ctx, defaultWorkspaceConfig), () => true, options.admitConnection),
     }),
   ]
   return () => {

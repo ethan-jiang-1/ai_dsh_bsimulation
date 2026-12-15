@@ -7,7 +7,7 @@ import { isHostViewSession, resolveRunForSession, sessionOwnerOf } from './works
 
 const LEAD_SESSION_ID = /^session-[A-Za-z0-9-]+$/
 /** Events that can plausibly introduce a newly created case or a working-directory binding. */
-const LINK_TRIGGER_EVENTS = new Set(['working-directory/change', 'turn/start', 'turn/end', 'tool/result'])
+const LINK_TRIGGER_EVENTS = new Set(['working-directory/change', 'workspace-root/change', 'turn/start', 'turn/end', 'tool/result'])
 const STAT_PROBE_CODES = new Set(['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'])
 
 export interface HostSessionLinkContext extends HostLoggerContext {

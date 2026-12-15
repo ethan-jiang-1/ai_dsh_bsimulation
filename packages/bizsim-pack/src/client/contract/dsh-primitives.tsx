@@ -1,4 +1,4 @@
-import * as hostPrimitives from '@deepseek-ai/dsh-client-ui-primitives'
+import * as hostPrimitives from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   useEffect,
   useRef,

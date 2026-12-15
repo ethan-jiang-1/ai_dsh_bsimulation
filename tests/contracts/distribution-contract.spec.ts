@@ -53,7 +53,7 @@ test('the pack manifest has no bin and a bounded engine range', () => {
   const manifest = JSON.parse(read('packages/bizsim-pack/package.json')) as PackManifest
   assert.equal(manifest.bin, undefined, 'the manifest declares a bin')
   assert.equal(typeof manifest.engines.dsh, 'string')
-  assert.match(manifest.engines.dsh, /<\s*0\.3\.0/, 'engines.dsh must declare the tested upper bound')
+  assert.match(manifest.engines.dsh, /<\s*0\.4\.0/, 'engines.dsh must declare the tested upper bound')
   for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
     assert.doesNotMatch(range, /<\s*\d/, `peer ${name} still declares an upper bound`)
   }

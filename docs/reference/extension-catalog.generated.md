@@ -8,11 +8,11 @@
 
 | Role | `preset.patch.yml` (bytes) | On-demand skills |
 |---|---|---|
-| `analyst` | 2799 | `domain-analysis` |
-| `critic` | 2820 | `red-team` |
-| `lead` | 5894 | `basis`, `candidate`, `deliver`, `intake`, `multi-period-cashflow`, `simulate`, `start`, `synthesize` |
-| `panelist` | 2300 | `panel-review` |
-| `validator` | 2439 | `pev-validate` |
+| `analyst` | 2841 | `domain-analysis` |
+| `critic` | 2862 | `red-team` |
+| `lead` | 5936 | `basis`, `candidate`, `deliver`, `intake`, `multi-period-cashflow`, `simulate`, `start`, `synthesize` |
+| `panelist` | 2342 | `panel-review` |
+| `validator` | 2481 | `pev-validate` |
 
 ## Closed Formulas (`packages/bizsim-pack/src/shared/what-if.ts`)
 

@@ -191,7 +191,8 @@ test('the start skill sets the working directory before the bind', () => {
   const bind = skill.indexOf('bsim session <workspace>/runs/case-<slug>')
   assert.ok(workingDirectory > 0, 'the skill names the working-directory tool step')
   assert.ok(bind > workingDirectory, 'the bind must come after the working-directory step')
-  assert.match(skill, /working-directory\/change/, 'the skill says why the step exists')
+  assert.match(skill, /workspace-root\/change/, 'the skill says why the step exists')
+  assert.match(skill, /bizsim_enter_case/, 'the skill names the host case-entry tool')
 })
 
 test('the start skill resolves the pre-case CLI from DSH_PROFILE_DIR without assuming PATH', () => {

@@ -16,6 +16,14 @@ const SESSION_ID = /^session-[A-Za-z0-9-]+$/
 const UUID_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const LOG_NAME = /^session\.(v\d+)\.jsonl(?:\.zstd)?$/
 
+/**
+ * Whether a session event records a working-directory move. DSH 0.3.0 writes
+ * `workspace-root/change`; logs from earlier hosts carry `working-directory/change`.
+ */
+export function isWorkingDirectoryChangeType(type: string): boolean {
+  return type === 'workspace-root/change' || type === 'working-directory/change'
+}
+
 export type SessionEventRecord = Record<string, unknown>
 
 export interface SessionLookupDescription {
@@ -557,7 +565,7 @@ export function readSessionHeader(
       seen += 1
       const type = asText(event.type ?? event.kind)
       if (type === 'session' && header === null) header = event
-      if (type === 'working-directory/change' && isRecord(event.data) && typeof event.data.cwd === 'string') {
+      if (isWorkingDirectoryChangeType(type) && isRecord(event.data) && typeof event.data.cwd === 'string') {
         workingDirectory = event.data.cwd
       }
       if (seen >= 64) return false
@@ -723,7 +731,7 @@ function readSessionMeta(event: SessionEventRecord, data: Record<string, unknown
   }
   if (type === 'subagent/descriptor' && typeof data.label === 'string') meta.label = data.label
   if (type === 'subagent/descriptor' && typeof data.mode === 'string') meta.mode = data.mode
-  if ('workingDirectory' in meta && type === 'working-directory/change' && typeof data.cwd === 'string') {
+  if ('workingDirectory' in meta && isWorkingDirectoryChangeType(type) && typeof data.cwd === 'string') {
     meta.workingDirectory = data.cwd
   }
   // The page can switch the seat after the session exists; the header keeps the

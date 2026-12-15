@@ -103,7 +103,7 @@ export function checkTrace(runDir: string): GateCheckResult {
             `session ${state.session_id} belongs to workspace ${summary.cwd}, not ${workspace}; link this run to its own session`,
           )
         } else if (!summary.workingDirectory) {
-          errors.push(`session ${state.session_id} has no working-directory/change; it is not bound to ${runDir}`)
+          errors.push(`session ${state.session_id} has no workspace-root/change (or legacy working-directory/change); it is not bound to ${runDir}`)
         } else if (canonicalPath(summary.workingDirectory) !== runPath) {
           errors.push(
             `session ${state.session_id} is working in ${summary.workingDirectory}, not ${runDir}; link this run to its own session`,

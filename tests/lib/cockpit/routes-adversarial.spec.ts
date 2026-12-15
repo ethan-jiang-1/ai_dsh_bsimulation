@@ -30,7 +30,7 @@ interface FakeHost extends CockpitRouteContext {
 interface HostCtx {
   webServer: { register: (def: { path: string; handler: RouteHandler }) => () => void }
   get: (name: string) => unknown
-  connection: { requestRejection: () => number }
+  connection: { admit: () => unknown }
 }
 
 interface RouteJson {
@@ -49,7 +49,7 @@ function makeRouter(extras: RouterExtras = {}) {
   const routes = new Map<string, RouteHandler>()
   const traceRecords: TraceRecord[] = []
   const ctx: FakeHost = {
-    connection: { requestRejection: () => undefined },
+    connection: { admit: () => ({ peer: {} }) },
     webServer: {
       register: (def: { kind?: 'exact' | 'prefix'; path: string; handler: RouteHandler }) => {
         routes.set(def.path, def.handler)
@@ -287,7 +287,7 @@ test('an unauthenticated write route is rejected by the host seam and writes not
   const { project } = makeProject()
   const bpText = fs.readFileSync(BP, 'utf8')
   // A host whose connection service refuses the caller (401). No cookie is sent.
-  const { routes } = makeRouter({ connection: { requestRejection: () => 401 } })
+  const { routes } = makeRouter({ connection: { admit: () => ({ rejection: 401 }) } })
 
   const created = await callRoute(routes, '/bizsim/cases/new', {
     method: 'POST',
@@ -310,7 +310,7 @@ test('an unauthenticated write route is rejected by the host seam and writes not
     get: (name: string) => (name === 'workingDirectory'
       ? { set: async (_target: string, run: string) => { boundBy = run; return run } }
       : undefined),
-    connection: { requestRejection: () => 401 },
+    connection: { admit: () => ({ rejection: 401 }) },
   }
   const hostRoutes = new Map<string, RouteHandler>()
   hostCtx.webServer = {
@@ -339,19 +339,41 @@ test('a connection service that cannot answer fails closed for writes', async ()
     query: `workspace=${encodeURIComponent(project)}`,
     body: { settings: { locale: 'en' } },
   })
-  assert.equal(settings.status, 401, 'a present service without requestRejection must not serve a write')
+  assert.equal(settings.status, 401, 'a present service without admit must not serve a write')
   assert.equal(fs.existsSync(path.join(project, 'runs/_run-settings.json')), false)
 })
 
 test('an authenticated write route still works through the seam', async () => {
   const { project } = makeProject()
-  const { routes } = makeRouter({ connection: { requestRejection: () => undefined } })
+  const { routes } = makeRouter({ connection: { admit: () => ({ peer: {} }) } })
   const settings = await callRoute(routes, '/bizsim/run-settings', {
     method: 'POST',
     query: `workspace=${encodeURIComponent(project)}`,
     body: { settings: { locale: 'en' } },
   })
   assert.equal(settings.status, 200, settings.raw)
+})
+
+test('read routes declare anonymous auth while write routes keep the host-required default', () => {
+  const specs = new Map<string, { auth?: unknown }>()
+  registerCockpitRoutes({
+    webServer: {
+      register: (def: { path: string; auth?: unknown }) => {
+        specs.set(def.path, { auth: def.auth })
+        return () => { specs.delete(def.path) }
+      },
+    },
+  })
+  for (const path of ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/workspace']) {
+    assert.equal(specs.get(path)?.auth, 'anonymous', `${path} must stay readable without a caller credential`)
+  }
+  const settingsAuth = specs.get('/bizsim/run-settings')?.auth
+  assert.equal(typeof settingsAuth, 'function', 'run-settings must select auth per method')
+  assert.equal((settingsAuth as (req: { method?: string }) => string)({ method: 'GET' }), 'anonymous')
+  assert.equal((settingsAuth as (req: { method?: string }) => string)({ method: 'POST' }), 'required')
+  for (const path of ['/bizsim/cases/new', '/bizsim/workspace/default', '/bizsim/session/enter', '/bizsim/intake/import']) {
+    assert.equal(specs.get(path)?.auth, undefined, `${path} must keep the host-required default`)
+  }
 })
 
 test('/bizsim/session/enter refuses archived, nested, and cwd-is-run sessions and requires absolute workspace for retire', async () => {

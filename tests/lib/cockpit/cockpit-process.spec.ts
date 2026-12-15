@@ -189,7 +189,7 @@ test('the projection route serves the process document only with detail=process'
   const runDir = processRun()
   const routes = new Map<string, RouteHandler>()
   registerCockpitRoutes({
-    connection: { requestRejection: () => undefined },
+    connection: { admit: () => ({ peer: {} }) },
     webServer: { register: (route: { path: string; handler: RouteHandler }) => { routes.set(route.path, route.handler); return () => {} } },
   })
   const call = (url: string) => {
@@ -877,7 +877,7 @@ test('/bizsim/projection?detail=process prefers live ctx.sessionQuery.traceSessi
     const routes = new Map<string, RouteHandler>()
     const traceRecords: Array<{ name: string; level: string; args: unknown[] }> = []
     const ctx = {
-      connection: { requestRejection: () => undefined },
+      connection: { admit: () => ({ peer: {} }) },
       get: (name: string) => (name === 'sessionQuery' ? sessionQuery : undefined),
       webServer: {
         register: (def: { path: string; handler: RouteHandler }) => {
@@ -973,7 +973,7 @@ test('/bizsim/projection?detail=process prefers live ctx.sessionQuery.traceSessi
   const fallbackRoutes = new Map<string, RouteHandler>()
   let agentLookupCalls = 0
   const fallbackDispose = registerCockpitRoutes({
-    connection: { requestRejection: () => undefined },
+    connection: { admit: () => ({ peer: {} }) },
     get: (name: string) => (name === 'agents' ? {
       get: () => {
         agentLookupCalls += 1

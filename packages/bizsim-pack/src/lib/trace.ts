@@ -7,6 +7,7 @@ import { writeAtomic } from './write.ts'
 import {
   childSessionCandidates,
   describeSessionLookup,
+  isWorkingDirectoryChangeType,
   readSessionHeader,
   readSessionTailText,
   resolveSessionLog,
@@ -169,7 +170,7 @@ export function attachSession(runDir: string, sessionId: string): RunState {
     }
     if (!workingDirectory) {
       throw new Error(
-        `session ${sessionId} has no working-directory/change; it is not yet bound to ${runPath}`,
+        `session ${sessionId} has no workspace-root/change (or legacy working-directory/change); it is not yet bound to ${runPath}`,
       )
     }
     if (canonicalPath(workingDirectory) !== canonicalRun) {
@@ -234,9 +235,11 @@ function tailWorkingDirectory(log: string): string | null {
   if (!text) return null
   let found: string | null = null
   for (const line of text.split('\n')) {
-    if (!line.includes('working-directory/change')) continue
+    if (!line.includes('workspace-root/change') && !line.includes('working-directory/change')) continue
     try {
       const parsed: unknown = JSON.parse(line)
+      const type = isRecord(parsed) && typeof parsed.type === 'string' ? parsed.type : ''
+      if (!isWorkingDirectoryChangeType(type)) continue
       const data = isRecord(parsed) ? parsed.data : null
       const cwd = isRecord(data) && typeof data.cwd === 'string' ? data.cwd : null
       if (cwd) found = canonicalPath(cwd)

@@ -421,7 +421,7 @@ test('collectVendorExperimentalPackages reads dynamic upstream corpus including 
   assert.deepEqual(live.errors, [])
   assert.ok(live.packages.length >= 60, `expected >=60 experimental packages, got ${live.packages.length}`)
   assert.ok(live.packages.includes('@deepseek-ai/dsh-experimental-inspector'))
-  assert.ok(live.packages.includes('@deepseek-ai/dsh-cua'), 'non-prefix experimental package dsh-cua must be discovered')
+  assert.ok(live.packages.includes('@deepseek-ai/dsh-webhook'), 'non-prefix experimental package dsh-webhook must be discovered')
   assert.ok(live.packages.includes('@deepseek-ai/dsh-tool-ralph'), 'non-prefix experimental package dsh-tool-ralph must be discovered')
 
   const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-empty-exp-'))
@@ -460,7 +460,7 @@ test('checkPack rejects dynamically discovered experimental packages across mani
     const origLeadPatch = fs.readFileSync(leadPatchPath, 'utf8')
 
     // 1. YAML comment + block-scalar prose (incl. |2- indent+chomp header) mentioning experimental pkg must NOT false-positive
-    fs.writeFileSync(patchPath, `${origPatch}\n# note: never mount @deepseek-ai/dsh-cua\n`)
+    fs.writeFileSync(patchPath, `${origPatch}\n# note: never mount @deepseek-ai/dsh-webhook\n`)
     fs.writeFileSync(
       leadPatchPath,
       origLeadPatch
@@ -475,21 +475,21 @@ test('checkPack rejects dynamically discovered experimental packages across mani
     // 2. Experimental packages across patch (incl. flow mapping & quoted key), all 4 dep sections, client fields, and root -> RED
     fs.writeFileSync(
       patchPath,
-      `${origPatch}\n- id: bad-exp\n  "name": '@deepseek-ai/dsh-cua'\n- { id: bad-flow, name: '@deepseek-ai/dsh-webhook' }\n`,
+      `${origPatch}\n- id: bad-exp\n  "name": '@deepseek-ai/dsh-experimental-inspector'\n- { id: bad-flow, name: '@deepseek-ai/dsh-webhook' }\n`,
     )
     const pkgWithExp = JSON.parse(origPackPkg) as PackPkgJson
-    pkgWithExp.dependencies = { '@deepseek-ai/dsh-action-cards': '>=0.2.2-rc.5' }
-    pkgWithExp.devDependencies = { '@deepseek-ai/dsh-terminal-panel': '>=0.2.2-rc.5' }
-    pkgWithExp.peerDependencies['@deepseek-ai/dsh-cua'] = '>=0.2.2-rc.5'
-    pkgWithExp.optionalDependencies = { '@deepseek-ai/dsh-tool-ralph': '>=0.2.2-rc.5' }
+    pkgWithExp.dependencies = { '@deepseek-ai/dsh-forge-gitlab': '>=0.3.0-rc.2' }
+    pkgWithExp.devDependencies = { '@deepseek-ai/dsh-terminal-panel': '>=0.3.0-rc.2' }
+    pkgWithExp.peerDependencies['@deepseek-ai/dsh-webhook'] = '>=0.3.0-rc.2'
+    pkgWithExp.optionalDependencies = { '@deepseek-ai/dsh-tool-ralph': '>=0.3.0-rc.2' }
     pkgWithExp.dsh.client.inject = [...pkgWithExp.dsh.client.inject, '@deepseek-ai/dsh-experimental-client-ui-stats']
-    pkgWithExp.dsh.client.external = ['@deepseek-ai/dsh-client-ui-action-cards']
+    pkgWithExp.dsh.client.external = ['@deepseek-ai/dsh-client-ui-connectors']
     fs.writeFileSync(packPkgPath, `${JSON.stringify(pkgWithExp, null, 2)}\n`)
     const rootWithExp = JSON.parse(origRootPkg) as RootPkgJson
     rootWithExp.dependencies = { '@deepseek-ai/dsh-hook-protocol': 'workspace:*' }
     rootWithExp.optionalDependencies = { '@deepseek-ai/dsh-skill-badge': 'workspace:*' }
     rootWithExp.peerDependencies = { '@deepseek-ai/dsh-tool-session-query': 'workspace:*' }
-    rootWithExp.devDependencies['@deepseek-ai/dsh-cua'] = 'workspace:*'
+    rootWithExp.devDependencies['@deepseek-ai/dsh-experimental-inspector-profile'] = 'workspace:*'
     rootWithExp.devDependencies['@deepseek-ai/dsh-experimental-client-ui-stats'] = 'workspace:*'
     rootWithExp.devDependencies['@deepseek-ai/dsh-client-ui-action-cards'] = 'workspace:*'
     fs.writeFileSync(rootPkgPath, `${JSON.stringify(rootWithExp, null, 2)}\n`)
@@ -497,18 +497,18 @@ test('checkPack rejects dynamically discovered experimental packages across mani
     const res = checkPack(tmp)
     assert.equal(res.ok, false)
     const msg = res.errors.join('\n')
-    assert.match(msg, /bundle patch .*cordis\.patch\.yml.*experimental.*@deepseek-ai\/dsh-cua/i)
+    assert.match(msg, /bundle patch .*cordis\.patch\.yml.*experimental.*@deepseek-ai\/dsh-experimental-inspector/i)
     assert.match(msg, /bundle patch .*cordis\.patch\.yml.*experimental.*@deepseek-ai\/dsh-webhook/i)
-    assert.match(msg, /pack dependencies forbids experimental package @deepseek-ai\/dsh-action-cards/i)
+    assert.match(msg, /pack dependencies forbids experimental package @deepseek-ai\/dsh-forge-gitlab/i)
     assert.match(msg, /pack devDependencies forbids experimental package @deepseek-ai\/dsh-terminal-panel/i)
-    assert.match(msg, /pack peerDependencies forbids experimental package @deepseek-ai\/dsh-cua/i)
+    assert.match(msg, /pack peerDependencies forbids experimental package @deepseek-ai\/dsh-webhook/i)
     assert.match(msg, /pack optionalDependencies forbids experimental package @deepseek-ai\/dsh-tool-ralph/i)
     assert.match(msg, /dsh\.client\.inject forbids experimental package @deepseek-ai\/dsh-experimental-client-ui-stats/i)
-    assert.match(msg, /dsh\.client\.external forbids experimental package @deepseek-ai\/dsh-client-ui-action-cards/i)
+    assert.match(msg, /dsh\.client\.external forbids experimental package @deepseek-ai\/dsh-client-ui-connectors/i)
     assert.match(msg, /root dependencies forbids experimental package @deepseek-ai\/dsh-hook-protocol/i)
     assert.match(msg, /root optionalDependencies forbids experimental package @deepseek-ai\/dsh-skill-badge/i)
     assert.match(msg, /root peerDependencies forbids experimental package @deepseek-ai\/dsh-tool-session-query/i)
-    assert.match(msg, /root devDependencies forbids experimental package @deepseek-ai\/dsh-cua/i)
+    assert.match(msg, /root devDependencies forbids experimental package @deepseek-ai\/dsh-experimental-inspector-profile/i)
 
     // 3. Experimental package inside a preset patch (presets/lead/preset.patch.yml) -> RED
     fs.writeFileSync(patchPath, origPatch)

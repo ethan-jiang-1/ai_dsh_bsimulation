@@ -42,7 +42,7 @@ function makeRouter() {
   const routes = new Map<string, RouteHandler>()
   const traceRecords: TraceRecord[] = []
   const ctx = {
-    connection: { requestRejection: () => undefined },
+    connection: { admit: () => ({ peer: {} }) },
     webServer: {
       register: (def: { kind?: 'exact' | 'prefix'; path: string; handler: RouteHandler }) => {
         routes.set(def.path, def.handler)

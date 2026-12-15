@@ -8,10 +8,10 @@
     "method_version": 1
   },
   "basis_digest_version": 2,
-  "created_with": "dsh-bizsim-pack@0.6.5",
+  "created_with": "dsh-bizsim-pack@0.7.0",
   "agent_pack": {
     "name": "dsh-bizsim-pack",
-    "version": "0.6.5",
+    "version": "0.7.0",
     "digest": "{{digest}}",
     "behaviorDigest": "{{digest}}",
     "assetsDigest": "{{digest}}"

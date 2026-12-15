@@ -26,6 +26,7 @@ import {
   BIZSIM_TYPED_TOOL_NAMES,
   installBizSimTypedTools,
   resolveCallerPreset,
+  type HostToolRegistryLike,
 } from '../../../packages/bizsim-pack/src/host/typed-tools.ts'
 import { calc } from '../../../packages/bizsim-pack/scripts/bsim/commands/calc.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
@@ -51,6 +52,12 @@ async function setAgentWorkingDir(ctx: Context, agent: unknown, dir: string): Pr
   const wd: unknown = Reflect.get(ctx, 'workingDirectory')
   assert.ok(hasWorkingDirectorySetter(wd), 'workingDirectory service must be mounted')
   await wd.set(agent, dir)
+}
+
+function toolDefinition(ctx: Context, name: string): toolsMod.ToolDefinition {
+  const definition = ctx.tools.get(name)
+  assert.ok(definition, `missing unscoped ToolDefinition for ${name}`)
+  return definition
 }
 
 function makeTurnAdapter(steps: readonly TurnStep[]) {
@@ -219,6 +226,195 @@ test('upstream DSH AgentPresetRegistry and ToolsService contracts match host typ
   })
 })
 
+test('typed-tool visibility fails closed when an Agent handle cannot be evaluated', async () => {
+  const ctx = new Context()
+  let registry: HostToolRegistryLike | undefined
+  try {
+    ctx.provide('tools', {
+      register: () => () => {},
+      include: (source: HostToolRegistryLike) => {
+        registry = source
+        return () => {}
+      },
+      guard: () => () => {},
+    })
+    const dispose = installBizSimTypedTools(ctx as never)
+    const badAgent = Object.defineProperty({}, 'session', {
+      get() {
+        throw new Error('malformed Agent handle')
+      },
+    })
+    assert.doesNotThrow(() => {
+      ctx.emit('agent/created', { agent: badAgent, source: 'startup' } as never)
+    })
+    assert.ok(registry, 'the tools service must include the structural visibility registry')
+    assert.equal(registry.get('bizsim_calc', badAgent), undefined)
+    assert.deepEqual(registry.getAll(badAgent), [])
+    dispose()
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('bizsim_enter_case moves a Lead into a workspace case and exposes the calculation tools', async () => {
+  const { tmp, logDir, ws, runDir } = makeWhatIfRun()
+  const ctx = new Context()
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    ctx.provide('agentPresets', { composedPreset: () => 'lead', presetForSession: () => 'lead' })
+    ctx.plugin(bizsimHost, { hostLog: { logDir } })
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    const leadAgent = await harness.create(
+      sessionMod.SessionId('sess-enter-case'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    const before = ctx.tools.getAll(leadAgent).map(definition => definition.name)
+    assert.ok(before.includes('bizsim_enter_case'), 'a Lead on a workspace with a case sees the entry tool')
+    for (const name of BIZSIM_TYPED_TOOL_NAMES) {
+      assert.equal(before.includes(name), false, `${name} stays hidden before the case is entered`)
+    }
+    const entered = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-enter-case'),
+      name: 'bizsim_enter_case',
+      arguments: { run: runDir },
+      signal: AbortSignal.timeout(5000),
+      agent: leadAgent,
+    })
+    assert.equal(entered.isError, false)
+    if (!entered.isError) {
+      const val = entered.value as { run: string; working_directory: string }
+      assert.equal(val.run, runDir)
+      assert.equal(val.working_directory, runDir)
+    }
+    const after = ctx.tools.getAll(leadAgent).map(definition => definition.name)
+    for (const name of BIZSIM_TYPED_TOOL_NAMES) {
+      assert.ok(after.includes(name), `${name} becomes visible after entering the case`)
+    }
+    assert.equal(after.includes('bizsim_enter_case'), false, 'the entry tool hides once the case is active')
+
+    const spoofDenial = ctx.tools.checkGuards({
+      callId: llmMod.ToolCallId('tc-enter-spoof'),
+      rootCallId: llmMod.ToolCallId('tc-enter-spoof'),
+      token: 'tok-enter-spoof' as never,
+      name: 'bizsim_enter_case',
+      arguments: { run: runDir },
+      signal: AbortSignal.timeout(5000),
+      agent: {
+        session: {
+          header: { ...leadAgent.session.header, origin: 'subagent', agentPreset: 'lead' },
+        },
+      } as never,
+    })
+    assert.equal(spoofDenial?.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+  } finally {
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('bizsim_enter_case refuses outside, symlinked, and foreign-owned runs and stays hidden from workers and viewers', async () => {
+  const { tmp, logDir, ws, runDir } = makeWhatIfRun()
+  const ctx = new Context()
+  const presetBySession = new Map<string, string>()
+  const outsideTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-enter-outside-'))
+  const outsideRun = path.join(outsideTmp, 'case-outside')
+  initRun({ runDir: outsideRun, bpPath: BP, runType: 'quick_review' })
+
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    ctx.provide('agentPresets', {
+      composedPreset: () => undefined,
+      presetForSession: (session: { header?: { id?: string } }) => presetBySession.get(session.header?.id ?? '') ?? null,
+    })
+    ctx.plugin(bizsimHost, { hostLog: { logDir } })
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    const signal = AbortSignal.timeout(5000)
+
+    presetBySession.set('sess-enter-refusal-lead', 'lead')
+    const leadAgent = await harness.create(
+      sessionMod.SessionId('sess-enter-refusal-lead'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    const entryDefinition = toolDefinition(ctx, 'bizsim_enter_case')
+    const attemptEntry = async (run: unknown) => toolTestkit.executeDefinitionFixture(ctx, entryDefinition, {
+      callId: llmMod.ToolCallId(`tc-enter-refusal-${String(run)}`),
+      name: 'bizsim_enter_case',
+      arguments: { run },
+      signal,
+      agent: leadAgent,
+    })
+
+    assert.ok(ctx.tools.getAll(leadAgent).some(s => s.name === 'bizsim_enter_case'))
+
+    const outside = await attemptEntry(outsideRun)
+    assert.equal(outside.isError, true, 'a run outside the project workspace must be refused')
+    if (outside.isError) assert.match(outside.error.message, /outside/)
+    assert.ok(ctx.tools.getAll(leadAgent).some(s => s.name === 'bizsim_enter_case'), 'refusal must not hide the entry tool')
+
+    const symlinkRun = path.join(ws, 'runs', 'case-entry-symlink')
+    fs.symlinkSync(runDir, symlinkRun)
+    const symlinked = await attemptEntry(symlinkRun)
+    assert.equal(symlinked.isError, true, 'a symlinked case must be refused')
+    if (symlinked.isError) assert.match(symlinked.error.message, /not a case directory/)
+
+    mutateState(runDir, (draft) => { draft.session_id = 'session-case-owner-other' })
+    const foreign = await attemptEntry(runDir)
+    assert.equal(foreign.isError, true, 'a case owned by another session must be refused')
+    if (foreign.isError) assert.match(foreign.error.message, /already bound to another session/)
+    assert.equal(readState(runDir).session_id, 'session-case-owner-other', 'refusal must not rewrite the owner')
+    assert.deepEqual(
+      ctx.tools.getAll(leadAgent).map(s => s.name).filter(name => name.startsWith('bizsim_')),
+      ['bizsim_enter_case'],
+      'a refused Lead stays unbound and does not gain case tools',
+    )
+
+    const viewerSid = 'sess-enter-refusal-viewer'
+    markHostViewSession(ctx, viewerSid)
+    presetBySession.set(viewerSid, 'lead')
+    const viewer = await harness.create(
+      sessionMod.SessionId(viewerSid),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    assert.equal(ctx.tools.getAll(viewer).some(s => s.name === 'bizsim_enter_case'), false, 'a view Lead must not see the entry tool')
+    const viewerDenied = await toolTestkit.executeDefinitionFixture(ctx, entryDefinition, {
+      callId: llmMod.ToolCallId('tc-enter-refusal-viewer'),
+      name: 'bizsim_enter_case',
+      arguments: { run: runDir },
+      signal,
+      agent: viewer,
+    })
+    assert.equal(viewerDenied.isError, true)
+    if (viewerDenied.isError) assert.equal(viewerDenied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+    clearHostViewSession(ctx, viewerSid)
+
+    const workerSid = 'sess-enter-refusal-worker'
+    presetBySession.set(workerSid, 'validator')
+    const worker = await harness.create(
+      sessionMod.SessionId(workerSid),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    assert.equal(ctx.tools.getAll(worker).some(s => s.name === 'bizsim_enter_case'), false, 'a worker must not see the entry tool')
+    const workerDenied = await toolTestkit.executeDefinitionFixture(ctx, entryDefinition, {
+      callId: llmMod.ToolCallId('tc-enter-refusal-worker'),
+      name: 'bizsim_enter_case',
+      arguments: { run: runDir },
+      signal,
+      agent: worker,
+    })
+    assert.equal(workerDenied.isError, true)
+    if (workerDenied.isError) assert.equal(workerDenied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+  } finally {
+    clearHostViewSession(ctx, 'sess-enter-refusal-viewer')
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+    fs.rmSync(outsideTmp, { recursive: true, force: true })
+  }
+})
+
 test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of startup order and disposes cleanly', async () => {
   const { tmp, logDir, ws, runDir } = makeWhatIfRun()
   const ctx = new Context()
@@ -238,29 +434,22 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       { provider: 'mock', model: 'test-model' },
       { cwd: ws },
     )
-    await setAgentWorkingDir(ctx, leadAgent, runDir)
     presetBySession.set(leadAgent.session.header.id, 'lead')
-
-    const modelSelection = { provider: 'mock', model: 'test-model' }
-    const leadToolSet = await ctx.tools.resolve({
-      agent: leadAgent,
-      modelSelection,
-      signal: AbortSignal.timeout(5000),
-    })
-    const visibleNames = ctx.tools.schemas(leadAgent, leadToolSet).map(s => s.name)
+    await setAgentWorkingDir(ctx, leadAgent, runDir)
+    const visibleNames = ctx.tools.getAll(leadAgent).map(s => s.name)
     for (const expectedName of BIZSIM_TYPED_TOOL_NAMES) {
       assert.ok(visibleNames.includes(expectedName), `expected ${expectedName} in lead toolSchemas`)
-      const def = ctx.tools.get(expectedName, leadAgent, leadToolSet)
+      const def = ctx.tools.get(expectedName, leadAgent)
       assert.ok(def, `missing ToolDefinition for ${expectedName}`)
       toolsMod.assertSupportedJsonSchema(def.parameters)
       toolsMod.assertSupportedJsonSchema(def.output.schema)
     }
 
     // Check isConcurrencySafe classification.
-    assert.equal(ctx.tools.get('bizsim_state', leadAgent, leadToolSet)?.isConcurrencySafe?.({}), true)
-    assert.equal(ctx.tools.get('bizsim_check', leadAgent, leadToolSet)?.isConcurrencySafe?.({ gate: 'structure' }), true)
-    assert.equal(ctx.tools.get('bizsim_calc', leadAgent, leadToolSet)?.isConcurrencySafe?.({}), true)
-    assert.equal(ctx.tools.get('bizsim_calc', leadAgent, leadToolSet)?.isConcurrencySafe?.({ write: true }), false)
+    assert.equal(ctx.tools.get('bizsim_state', leadAgent)?.isConcurrencySafe?.({}), true)
+    assert.equal(ctx.tools.get('bizsim_check', leadAgent)?.isConcurrencySafe?.({ gate: 'structure' }), true)
+    assert.equal(ctx.tools.get('bizsim_calc', leadAgent)?.isConcurrencySafe?.({}), true)
+    assert.equal(ctx.tools.get('bizsim_calc', leadAgent)?.isConcurrencySafe?.({ write: true }), false)
 
     // 1) bizsim_state
     const stateRes = await toolTestkit.executeModelToolFixture(ctx, {
@@ -269,7 +458,6 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       arguments: {},
       signal: AbortSignal.timeout(5000),
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(stateRes.isError, false)
     if (!stateRes.isError) {
@@ -291,7 +479,6 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       arguments: {},
       signal: AbortSignal.timeout(5000),
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(previewRes.isError, false)
     if (!previewRes.isError) {
@@ -313,7 +500,6 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       arguments: { write: true, explain_ref: 'calc.runway.v1' },
       signal: AbortSignal.timeout(5000),
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(writeRes.isError, false)
     if (!writeRes.isError) {
@@ -339,7 +525,6 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       },
       signal: AbortSignal.timeout(5000),
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(formulaRes.isError, false)
     if (!formulaRes.isError) {
@@ -355,7 +540,6 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       arguments: { explain_ref: 'calc.nonexistent.v9' },
       signal: AbortSignal.timeout(5000),
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(explainOnlyRes.isError, false)
     if (!explainOnlyRes.isError) {
@@ -371,7 +555,6 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       arguments: {},
       signal: AbortSignal.timeout(5000),
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(checkAllRes.isError, false)
     if (!checkAllRes.isError) {
@@ -387,7 +570,6 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       arguments: { formula_ref: 'calc.runway.v1' },
       signal: AbortSignal.timeout(5000),
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(missingValues.isError, true)
 
@@ -397,7 +579,6 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       arguments: { formula_ref: 'calc.runway.v1', values: { cash: 100, monthly_burn: 10 }, write: true },
       signal: AbortSignal.timeout(5000),
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(badWriteFormula.isError, true)
 
@@ -407,23 +588,15 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       arguments: { formula_ref: 'calc.runway.v1', values: { cash: 100, monthly_burn: 10 }, input_units: { cash: 123 } },
       signal: AbortSignal.timeout(5000),
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(badUnitsFormula.isError, true)
 
     // 7) Disposal cleans up tools cleanly
-    leadToolSet.dispose()
     await fiber.dispose()
-    const afterDisposeSet = await ctx.tools.resolve({
-      agent: leadAgent,
-      modelSelection,
-      signal: AbortSignal.timeout(5000),
-    })
-    const remainingNames = ctx.tools.schemas(leadAgent, afterDisposeSet).map(s => s.name)
+    const remainingNames = ctx.tools.getAll(leadAgent).map(s => s.name)
     for (const toolName of BIZSIM_TYPED_TOOL_NAMES) {
       assert.equal(remainingNames.includes(toolName), false, `${toolName} must unregister on plugin disposal`)
     }
-    afterDisposeSet.dispose()
   } finally {
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -443,7 +616,6 @@ test('R-014 dual isolation hides and rejects worker presets, subagent spoof, and
     })
     ctx.plugin(bizsimHost, { hostLog: { logDir } })
     const harness = await testkit.mountAgentLoopTestHarness(ctx)
-    const modelSelection = { provider: 'mock', model: 'test-model' }
     const signal = AbortSignal.timeout(5000)
 
     const leadAgent = await harness.create(
@@ -451,9 +623,8 @@ test('R-014 dual isolation hides and rejects worker presets, subagent spoof, and
       { provider: 'mock', model: 'test-model' },
       { cwd: ws },
     )
-    await setAgentWorkingDir(ctx, leadAgent, runDir)
     presetBySession.set(leadAgent.session.header.id, 'lead')
-    const leadToolSet = await ctx.tools.resolve({ agent: leadAgent, modelSelection, signal })
+    await setAgentWorkingDir(ctx, leadAgent, runDir)
 
     const emptyWs = path.join(tmp, 'empty-workspace')
     fs.mkdirSync(emptyWs, { recursive: true })
@@ -474,26 +645,23 @@ test('R-014 dual isolation hides and rejects worker presets, subagent spoof, and
         { provider: 'mock', model: 'test-model' },
         { cwd: entry.cwd },
       )
-      if (entry.bind) await setAgentWorkingDir(ctx, worker, entry.bind)
       presetBySession.set(worker.session.header.id, entry.preset)
+      if (entry.bind) await setAgentWorkingDir(ctx, worker, entry.bind)
 
-      // Half 1: `when` activation omits every BizSim tool from schemas and resolution.
-      const workerSet = await ctx.tools.resolve({ agent: worker, modelSelection, signal })
-      const schemas = ctx.tools.schemas(worker, workerSet).map(s => s.name)
+      // Half 1: per-Agent registry visibility omits every BizSim tool for this Agent.
+      const schemas = ctx.tools.getAll(worker).map(s => s.name)
       for (const name of BIZSIM_TYPED_TOOL_NAMES) {
         assert.equal(schemas.includes(name), false, `${entry.preset} (${entry.id}) must not see ${name}`)
       }
-      workerSet.dispose()
 
-      // Half 2: Even if leadToolSet leaks across callers, monotonic ctx.tools.guard() denies with BIZSIM_TOOL_ROLE_DENIED.
+      // Half 2: Even when a caller reaches the definition directly, monotonic ctx.tools.guard() denies with BIZSIM_TOOL_ROLE_DENIED.
       for (const name of BIZSIM_TYPED_TOOL_NAMES) {
-        const denied = await toolTestkit.executeModelToolFixture(ctx, {
+        const denied = await toolTestkit.executeDefinitionFixture(ctx, toolDefinition(ctx, name), {
           callId: llmMod.ToolCallId(`tc-deny-${entry.id}-${name}`),
           name,
           arguments: {},
           signal,
           agent: worker,
-          toolSet: leadToolSet,
         })
         assert.equal(denied.isError, true, `${entry.preset} call to ${name} must fail closed`)
         if (denied.isError) {
@@ -517,7 +685,6 @@ test('R-014 dual isolation hides and rejects worker presets, subagent spoof, and
       } as never,
     })
     assert.equal(spoofDenial?.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
-    leadToolSet.dispose()
   } finally {
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -537,16 +704,10 @@ test('Cordis Context without agentPresets resolves when() false safely without t
       { cwd: ws },
     )
     await setAgentWorkingDir(ctx, agent, runDir)
-    const toolSet = await ctx.tools.resolve({
-      agent,
-      modelSelection: { provider: 'mock', model: 'test-model' },
-      signal: AbortSignal.timeout(5000),
-    })
-    const visible = ctx.tools.schemas(agent, toolSet).map(s => s.name)
+    const visible = ctx.tools.getAll(agent).map(s => s.name)
     for (const name of BIZSIM_TYPED_TOOL_NAMES) {
       assert.equal(visible.includes(name), false)
     }
-    toolSet.dispose()
   } finally {
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -623,7 +784,6 @@ test('multi-period-cashflow case executes in real AgentLoop turn via Lead typed 
 test('unbound Lead session on workspace with one unowned case hides and denies BizSim typed tools', async () => {
   const { tmp, logDir, ws, runDir } = makeCashflowRun()
   const ctx = new Context()
-  const modelSelection = { provider: 'mock', model: 'test-model' }
   const signal = AbortSignal.timeout(5000)
 
   try {
@@ -635,28 +795,24 @@ test('unbound Lead session on workspace with one unowned case hides and denies B
     // Bound session on runDir exposes tools cleanly for leak-toolSet guard probe.
     const boundLead = await harness.create(sessionMod.SessionId('session-bound-lead'), { provider: 'mock', model: 'test-model' }, { cwd: ws })
     await setAgentWorkingDir(ctx, boundLead, runDir)
-    const boundToolSet = await ctx.tools.resolve({ agent: boundLead, modelSelection, signal })
 
     // Unbound Lead session sitting at project workspace root with 1 unowned (session_id: null) case.
     const unboundLead = await harness.create(sessionMod.SessionId('session-unbound-lead'), { provider: 'mock', model: 'test-model' }, { cwd: ws })
     assert.equal(readState(runDir).session_id, null)
 
-    const unboundToolSet = await ctx.tools.resolve({ agent: unboundLead, modelSelection, signal })
-    const visible = ctx.tools.schemas(unboundLead, unboundToolSet).map(s => s.name)
+    const visible = ctx.tools.getAll(unboundLead).map(s => s.name)
     for (const name of BIZSIM_TYPED_TOOL_NAMES) {
       assert.equal(visible.includes(name), false, `unbound Lead must not see ${name} via single-run fallback`)
     }
-    unboundToolSet.dispose()
 
     const beforeTs = fs.readFileSync(path.join(runDir, 'scenarios/timeseries.json'), 'utf8')
     for (const name of BIZSIM_TYPED_TOOL_NAMES) {
-      const denied = await toolTestkit.executeModelToolFixture(ctx, {
+      const denied = await toolTestkit.executeDefinitionFixture(ctx, toolDefinition(ctx, name), {
         callId: llmMod.ToolCallId(`tc-unbound-${name}`),
         name,
         arguments: name === 'bizsim_calc' ? { write: true } : {},
         signal,
         agent: unboundLead,
-        toolSet: boundToolSet,
       })
       assert.equal(denied.isError, true, `unbound Lead direct call to ${name} must be denied`)
       if (denied.isError) assert.equal(denied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
@@ -665,38 +821,30 @@ test('unbound Lead session on workspace with one unowned case hides and denies B
 
     // Legacy R-020 `{ cwd: runDir }` Lead session and cross-workspace / symlinked bindings must also deny tools.
     const legacyLead = await harness.create(sessionMod.SessionId('session-legacy-cwd-run'), { provider: 'mock', model: 'test-model' }, { cwd: runDir })
-    const legacySet = await ctx.tools.resolve({ agent: legacyLead, modelSelection, signal })
-    assert.deepEqual(ctx.tools.schemas(legacyLead, legacySet).map(s => s.name).filter(n => n.startsWith('bizsim_')), [])
-    legacySet.dispose()
+    assert.deepEqual(ctx.tools.getAll(legacyLead).map(s => s.name).filter(n => n.startsWith('bizsim_')), [])
 
     const foreign = makeCashflowRun()
     try {
       await setAgentWorkingDir(ctx, unboundLead, foreign.runDir)
-      const crossWsSet = await ctx.tools.resolve({ agent: unboundLead, modelSelection, signal })
-      assert.deepEqual(ctx.tools.schemas(unboundLead, crossWsSet).map(s => s.name).filter(n => n.startsWith('bizsim_')), [])
-      crossWsSet.dispose()
+      assert.deepEqual(ctx.tools.getAll(unboundLead).map(s => s.name).filter(n => n.startsWith('bizsim_')), [])
 
       const symlinkRun = path.join(ws, 'runs', 'case-symlink')
       fs.symlinkSync(foreign.runDir, symlinkRun)
       await setAgentWorkingDir(ctx, unboundLead, symlinkRun)
-      const symSet = await ctx.tools.resolve({ agent: unboundLead, modelSelection, signal })
-      assert.deepEqual(ctx.tools.schemas(unboundLead, symSet).map(s => s.name).filter(n => n.startsWith('bizsim_')), [])
-      symSet.dispose()
+      assert.deepEqual(ctx.tools.getAll(unboundLead).map(s => s.name).filter(n => n.startsWith('bizsim_')), [])
 
-      const crossDenied = await toolTestkit.executeModelToolFixture(ctx, {
+      const crossDenied = await toolTestkit.executeDefinitionFixture(ctx, toolDefinition(ctx, 'bizsim_calc'), {
         callId: llmMod.ToolCallId('tc-cross-ws-symlink'),
         name: 'bizsim_calc',
         arguments: { write: true },
         signal,
         agent: unboundLead,
-        toolSet: boundToolSet,
       })
       assert.equal(crossDenied.isError, true)
       if (crossDenied.isError) assert.equal(crossDenied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
     } finally {
       fs.rmSync(foreign.tmp, { recursive: true, force: true })
     }
-    boundToolSet.dispose()
   } finally {
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -707,7 +855,6 @@ test('unbound Lead session on workspace with one unowned case hides and denies B
 test('read-only viewer session on foreign-owned case denies BizSim typed tools and blocks writes', async () => {
   const { tmp, logDir, ws, runDir } = makeCashflowRun()
   const ctx = new Context()
-  const modelSelection = { provider: 'mock', model: 'test-model' }
   const signal = AbortSignal.timeout(5000)
 
   try {
@@ -722,8 +869,7 @@ test('read-only viewer session on foreign-owned case denies BizSim typed tools a
     // Owner session bound to runDir sees and executes tools cleanly.
     const ownerAgent = await harness.create(sessionMod.SessionId('session-owner-a'), { provider: 'mock', model: 'test-model' }, { cwd: ws })
     await setAgentWorkingDir(ctx, ownerAgent, runDir)
-    const ownerToolSet = await ctx.tools.resolve({ agent: ownerAgent, modelSelection, signal })
-    assert.ok(ctx.tools.schemas(ownerAgent, ownerToolSet).some(s => s.name === 'bizsim_calc'))
+    assert.ok(ctx.tools.getAll(ownerAgent).some(s => s.name === 'bizsim_calc'))
 
     // Foreign viewer opens case via POST /bizsim/session/enter mode=view.
     const viewerAgent = await harness.create(sessionMod.SessionId('session-viewer-b'), { provider: 'mock', model: 'test-model' }, { cwd: ws })
@@ -732,20 +878,17 @@ test('read-only viewer session on foreign-owned case denies BizSim typed tools a
 
     const beforeTs = fs.readFileSync(path.join(runDir, 'scenarios/timeseries.json'), 'utf8')
     const assertViewerDenied = async (label: string) => {
-      const viewerToolSet = await ctx.tools.resolve({ agent: viewerAgent, modelSelection, signal })
-      const visible = ctx.tools.schemas(viewerAgent, viewerToolSet).map(s => s.name)
+      const visible = ctx.tools.getAll(viewerAgent).map(s => s.name)
       for (const name of BIZSIM_TYPED_TOOL_NAMES) {
         assert.equal(visible.includes(name), false, `${label}: viewer must not see ${name}`)
       }
-      viewerToolSet.dispose()
 
-      const denied = await toolTestkit.executeModelToolFixture(ctx, {
+      const denied = await toolTestkit.executeDefinitionFixture(ctx, toolDefinition(ctx, 'bizsim_calc'), {
         callId: llmMod.ToolCallId(`tc-viewer-${label}`),
         name: 'bizsim_calc',
         arguments: { write: true },
         signal,
         agent: viewerAgent,
-        toolSet: ownerToolSet,
       })
       assert.equal(denied.isError, true, `${label}: viewer direct write call must be denied`)
       if (denied.isError) assert.equal(denied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
@@ -767,10 +910,7 @@ test('read-only viewer session on foreign-owned case denies BizSim typed tools a
     // Owner with workingDirectory still on ws (source: 'owner') keeps access after explicit bind back.
     mutateState(runDir, (draft) => { draft.session_id = 'session-owner-a' })
     await setAgentWorkingDir(ctx, ownerAgent, ws)
-    const ownerSourceSet = await ctx.tools.resolve({ agent: ownerAgent, modelSelection, signal })
-    assert.ok(ctx.tools.schemas(ownerAgent, ownerSourceSet).some(s => s.name === 'bizsim_calc'), 'owner resolved via source:owner keeps tools')
-    ownerSourceSet.dispose()
-    ownerToolSet.dispose()
+    assert.ok(ctx.tools.getAll(ownerAgent).some(s => s.name === 'bizsim_calc'), 'owner resolved via source:owner keeps tools')
   } finally {
     clearHostViewSession(ctx, 'session-viewer-b')
     await ctx.fiber.dispose()
@@ -782,7 +922,6 @@ test('read-only viewer session on foreign-owned case denies BizSim typed tools a
 test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and terminal closed/superseded cases under lock', async () => {
   const { tmp, logDir, ws, runDir } = makeCashflowRun()
   const ctx = new Context()
-  const modelSelection = { provider: 'mock', model: 'test-model' }
   const signal = AbortSignal.timeout(5000)
   const prevLockWait = process.env.BSIM_LOCK_WAIT_MS
 
@@ -793,7 +932,6 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
     const harness = await testkit.mountAgentLoopTestHarness(ctx)
     const leadAgent = await harness.create(sessionMod.SessionId('session-calc-guards'), { provider: 'mock', model: 'test-model' }, { cwd: ws })
     await setAgentWorkingDir(ctx, leadAgent, runDir)
-    const leadToolSet = await ctx.tools.resolve({ agent: leadAgent, modelSelection, signal })
 
     const tsPath = path.join(runDir, 'scenarios/timeseries.json')
     const rawTs = fs.readFileSync(tsPath, 'utf8')
@@ -808,7 +946,6 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
       arguments: { write: true },
       signal,
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(packMismatchWrite.isError, true, 'write=true must reject mismatched agent_pack')
     if (packMismatchWrite.isError) assert.match(packMismatchWrite.error.message, /agent pack mismatch/i)
@@ -820,7 +957,6 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
       arguments: { write: false },
       signal,
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(packMismatchPreview.isError, false, 'read-only preview on pack-mismatched case stays available')
 
@@ -845,7 +981,6 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
         arguments: { write: true },
         signal,
         agent: leadAgent,
-        toolSet: leadToolSet,
       })
       assert.equal(toolWrite.isError, true, `write=true must refuse ${entry.phase}/${entry.status}`)
       assert.throws(
@@ -861,7 +996,6 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
         arguments: { write: false },
         signal,
         agent: leadAgent,
-        toolSet: leadToolSet,
       })
       assert.equal(previewOk.isError, false, `write=false read-only preview must still work on ${entry.phase}/${entry.status}`)
     }
@@ -881,7 +1015,6 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
         arguments: { write: true },
         signal,
         agent: leadAgent,
-        toolSet: leadToolSet,
       })
       assert.equal(lockedToolWrite.isError, true, 'write=true must respect .bsim.lock')
       if (lockedToolWrite.isError) assert.match(lockedToolWrite.error.message, /locked/i)
@@ -895,13 +1028,11 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
         arguments: { write: false },
         signal,
         agent: leadAgent,
-        toolSet: leadToolSet,
       })
       assert.equal(lockedPreview.isError, false, 'read-only preview must remain lock-free')
     } finally {
       fs.rmSync(lockFile, { force: true })
     }
-    leadToolSet.dispose()
   } finally {
     if (prevLockWait === undefined) delete process.env.BSIM_LOCK_WAIT_MS
     else process.env.BSIM_LOCK_WAIT_MS = prevLockWait
@@ -914,7 +1045,6 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
 test('bizsim_calc explain_ref honors explicit write:false default and resolves cross-method formula_ref explanations', async () => {
   const { tmp, logDir, ws, runDir } = makeCashflowRun()
   const ctx = new Context()
-  const modelSelection = { provider: 'mock', model: 'test-model' }
   const signal = AbortSignal.timeout(5000)
 
   try {
@@ -927,7 +1057,6 @@ test('bizsim_calc explain_ref honors explicit write:false default and resolves c
     const harness = await testkit.mountAgentLoopTestHarness(ctx)
     const leadAgent = await harness.create(sessionMod.SessionId('session-explain-default'), { provider: 'mock', model: 'test-model' }, { cwd: ws })
     await setAgentWorkingDir(ctx, leadAgent, runDir)
-    const leadToolSet = await ctx.tools.resolve({ agent: leadAgent, modelSelection, signal })
 
     // 1. Explicit write:false (matching JSON Schema default) must enter explain mode instead of running missing timeseries.json.
     const explicitFalseExplain = await toolTestkit.executeModelToolFixture(ctx, {
@@ -936,7 +1065,6 @@ test('bizsim_calc explain_ref honors explicit write:false default and resolves c
       arguments: { explain_ref: 'bizsim-timeseries/1', write: false },
       signal,
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(explicitFalseExplain.isError, false, 'explain_ref + write:false must not attempt case calculation')
     if (!explicitFalseExplain.isError) {
@@ -957,7 +1085,6 @@ test('bizsim_calc explain_ref honors explicit write:false default and resolves c
       },
       signal,
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(crossMethodFormula.isError, false)
     if (!crossMethodFormula.isError) {
@@ -973,7 +1100,6 @@ test('bizsim_calc explain_ref honors explicit write:false default and resolves c
       arguments: { explain_ref: 'calc.runway.v1', write: false },
       signal,
       agent: leadAgent,
-      toolSet: leadToolSet,
     })
     assert.equal(crossMethodExplainOnly.isError, false)
     if (!crossMethodExplainOnly.isError) {
@@ -981,7 +1107,6 @@ test('bizsim_calc explain_ref honors explicit write:false default and resolves c
       assert.equal(val.mode, 'explain')
       assert.match(val.explanation ?? '', /calc\.runway\.v1/)
     }
-    leadToolSet.dispose()
   } finally {
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -995,7 +1120,6 @@ test('mode=view viewer session remains read-only and never hijacks session_id af
   const logDir = path.join(tmp, 'logs')
   const prevHome = process.env.DSH_HOME
   process.env.DSH_HOME = home
-  const modelSelection = { provider: 'mock', model: 'test-model' }
   const signal = AbortSignal.timeout(5000)
   const modelFile = path.join(runDir, 'scenarios/model.json')
   const modelBefore = fs.readFileSync(modelFile, 'utf8')
@@ -1013,13 +1137,11 @@ test('mode=view viewer session remains read-only and never hijacks session_id af
   }
 
   const assertViewerReadOnly = async (ctx: Context, agent: Agent, label: string) => {
-    const toolSet = await ctx.tools.resolve({ agent, modelSelection, signal })
-    const visible = ctx.tools.schemas(agent, toolSet).map(schema => schema.name)
+    const visible = ctx.tools.getAll(agent).map(schema => schema.name)
     for (const name of BIZSIM_TYPED_TOOL_NAMES) {
       assert.equal(visible.includes(name), false, `${label}: read-only viewer must not see ${name}`)
     }
-    toolSet.dispose()
-    const denied = await toolTestkit.executeModelToolFixture(ctx, {
+    const denied = await toolTestkit.executeDefinitionFixture(ctx, toolDefinition(ctx, 'bizsim_calc'), {
       callId: llmMod.ToolCallId(`tc-viewer-${label}`),
       name: 'bizsim_calc',
       arguments: { write: true },

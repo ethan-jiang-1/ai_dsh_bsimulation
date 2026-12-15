@@ -78,7 +78,7 @@ export function createInMemoryHostFetch(options: InMemoryHostOptions = {}): {
   const routes = new Map<string, RouteHandler>()
   const hostCtx: CockpitRouteContext = {
     connection: {
-      requestRejection: () => options.authReject ?? undefined,
+      admit: () => (options.authReject ? { rejection: 401 } : { peer: {} }),
     },
     webServer: {
       register(route) {

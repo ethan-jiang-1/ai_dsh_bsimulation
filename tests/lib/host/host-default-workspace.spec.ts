@@ -169,7 +169,7 @@ async function callDefaultRoute(
 ): Promise<{ status: number; body: RouteResponseBody }> {
   const routes = new Map<string, RouteHandler>()
   const routeCtx: CockpitRouteContext = {
-    connection: { requestRejection: () => undefined },
+    connection: { admit: () => ({ peer: {} }) },
     ...ctx,
     webServer: {
       register: (route) => {
@@ -196,7 +196,7 @@ async function callWorkspaceRoute(
 ): Promise<{ status: number; body: RouteResponseBody }> {
   const routes = new Map<string, RouteHandler>()
   const routeCtx: CockpitRouteContext = {
-    connection: { requestRejection: () => undefined },
+    connection: { admit: () => ({ peer: {} }) },
     ...ctx,
     webServer: {
       register: (route) => {
@@ -648,7 +648,7 @@ test('GET /bizsim/workspace refuses protected BSIM_WORKSPACE and matches bootstr
     process.env.BSIM_HOME = otherHome
     const routes = new Map<string, RouteHandler>()
     registerCockpitRoutes({
-      connection: { requestRejection: () => undefined },
+      connection: { admit: () => ({ peer: {} }) },
       get: (n: string) => (n === 'profileContext' ? { name: 'bizsim', home } : undefined),
       webServer: { register: (r) => { routes.set(r.path, r.handler); return () => {} } },
     })

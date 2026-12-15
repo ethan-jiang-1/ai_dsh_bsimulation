@@ -3,6 +3,12 @@ import type { TestNode } from './client-bundle.ts'
 import { loadClientBundle } from './client-bundle.ts'
 
 const React = ReactModule
+// React 19 exposes the current hook dispatcher on the client-internals `H`
+// slot; React 18 used `__SECRET_INTERNALS...ReactCurrentDispatcher`. Keep both
+// readers so the dispatch surface still has one owner if the runtime moves.
+const ReactClientInternals = (React as {
+  __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE?: { H?: unknown }
+}).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
 const ReactInternals = (React as { __SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED?: unknown })
   .__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED
 
@@ -126,28 +132,40 @@ const INERT_DISPATCHER: HookDispatcher = {
   useDebugValue: () => {},
 }
 
-/** The mutable slot React exposes for the active dispatcher. */
-interface DispatcherHolder {
-  current: unknown
+/** The mutable slot React exposes for the active hook dispatcher. */
+interface DispatcherSlot {
+  get(): unknown
+  set(value: unknown): void
 }
 
-function dispatcherHolder(): DispatcherHolder | undefined {
-  const internals = ReactInternals as { ReactCurrentDispatcher?: DispatcherHolder }
-  return internals.ReactCurrentDispatcher
+function dispatcherSlot(): DispatcherSlot | undefined {
+  if (ReactClientInternals !== undefined) {
+    return {
+      get: () => ReactClientInternals.H,
+      set: (value) => { ReactClientInternals.H = value },
+    }
+  }
+  const holder = (ReactInternals as { ReactCurrentDispatcher?: { current: unknown } } | undefined)
+    ?.ReactCurrentDispatcher
+  if (!holder) return undefined
+  return {
+    get: () => holder.current,
+    set: (value) => { holder.current = value },
+  }
 }
 
 /**
- * Install a temporary React 18 dispatcher on ReactCurrentDispatcher around `fn`.
+ * Install a temporary hook dispatcher around `fn` on React's active slot.
  */
 export function withHookDispatcher<T>(dispatcher: HookDispatcher | Record<string, unknown>, fn: () => T): T {
-  const holder = dispatcherHolder()
-  if (!holder) return fn()
-  const prev = holder.current
-  holder.current = dispatcher
+  const slot = dispatcherSlot()
+  if (!slot) return fn()
+  const prev = slot.get()
+  slot.set(dispatcher)
   try {
     return fn()
   } finally {
-    holder.current = prev
+    slot.set(prev)
   }
 }
 
@@ -155,9 +173,14 @@ export function withHookDispatcher<T>(dispatcher: HookDispatcher | Record<string
  * Run `fn` with inert React hooks unless a stateful dispatcher is already active.
  */
 export function withInertHooks<T>(fn: () => T): T {
-  const holder = dispatcherHolder()
-  if (!holder || holder.current) return fn()
+  const slot = dispatcherSlot()
+  if (!slot || slot.get()) return fn()
   return withHookDispatcher(INERT_DISPATCHER, fn)
+}
+
+/** The dispatcher currently installed on React's hook slot, if any. */
+export function activeHookDispatcher(): unknown {
+  return dispatcherSlot()?.get()
 }
 
 let nextHookIdSeq = 0

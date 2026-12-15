@@ -177,7 +177,7 @@ test('the shipped artifact is the client object, not a default-export wrapper', 
           requested.push(id)
           if (id === 'react') return elementReact
           if (id === 'react/jsx-runtime') return jsxRuntime
-          if (id === '@deepseek-ai/dsh-client-ui-primitives') throw new Error('absent in keyless node')
+          if (id === '@deepseek-ai/dsh-client-ui-primitives/client') throw new Error('absent in keyless node')
           throw new Error(`unexpected require: ${id}`)
         })
       },
@@ -186,7 +186,7 @@ test('the shipped artifact is the client object, not a default-export wrapper', 
   evalBundle(fs.readFileSync(BUNDLE, 'utf8'), fakeWindow)
   assert.equal(requested.includes('react'), true)
   assert.equal(requested.includes('react/jsx-runtime'), true)
-  assert.equal(requested.includes('@deepseek-ai/dsh-client-ui-primitives'), true)
+  assert.equal(requested.includes('@deepseek-ai/dsh-client-ui-primitives/client'), true)
   assert.ok(exported)
   assert.equal('default' in exported, false, 'the loader would drop inject if the artifact exposed default')
   assert.deepEqual(Object.keys(exported).sort(), ['apply', 'inject'], 'shipped client factory must export only { apply, inject }')

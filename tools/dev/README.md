@@ -15,7 +15,7 @@
 | `lib/headless-store.ts` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev/dev-headless.test.ts` |
 | `vendor-build.sh` | full host/client build via upstream `build:artifacts` + manifest entry check (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |
 | `hooks/pre-commit` | fast `<2s` commit gate: vendor check + `lint:staged` + `pnpm verify:commit` |
-| `require-node.ts` | shared Node `>=24.9.0` guard: direct-node entry points exit 2 with the version and the `nvm use` fix; `preinstall` carries the same check |
+| `require-node.ts` | shared Node `^24.22.3 || >=26.13.1` guard: direct-node entry points exit 2 with the version and the `nvm use` fix; `preinstall` carries the same check |
 | `pre-push.ts` | path-scoped pre-push router (fast local proof `<60s`: pack changes run `verify --strict-warnings` + `test:spec` + `test:client:whole`; opt in to full coverage+mutants via `--full` / `pnpm verify:ci`) |
 | `hooks/pre-push` | invokes `tools/dev/pre-push.ts`; CI still owns the full matrix |
 | `overlays/` | one-off profile patches (not persisted); the permission default also has a launch switch: `gui.sh --permission-mode` / `runtime/dev-permission-mode` (see [dev-environment](../../docs/engineering/dev-environment.md#permission-mode-of-the-dev-host)) |

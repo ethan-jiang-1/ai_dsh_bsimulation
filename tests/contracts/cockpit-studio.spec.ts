@@ -205,7 +205,7 @@ test('buildStudioDetail and detail=studio route return bounded visuals without c
     type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
     const routes = new Map<string, RouteHandler>()
     registerCockpitRoutes({
-      connection: { requestRejection: () => undefined },
+      connection: { admit: () => ({ peer: {} }) },
       webServer: { register: (r) => { routes.set(r.path, r.handler); return () => {} } },
     })
     const invoke = (url: string): { status: number; json: Record<string, unknown> } => {

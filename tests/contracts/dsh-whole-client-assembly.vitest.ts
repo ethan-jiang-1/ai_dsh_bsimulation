@@ -38,8 +38,6 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       '@deepseek-ai/dsh-client-ui-cordis',
       '@deepseek-ai/dsh-client-ui-workflow-run',
       '@deepseek-ai/dsh-client-ui-message-feedback',
-      '@deepseek-ai/dsh-client-ui-settings-plugins',
-      '@deepseek-ai/dsh-client-ui-settings-plugin-inventory',
       '@deepseek-ai/dsh-client-ui-settings-shell',
       '@deepseek-ai/dsh-client-ui-settings-agent-loop',
       '@deepseek-ai/dsh-client-ui-settings-subagent',
@@ -242,7 +240,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       client = await startWholeClient({ mock })
       await openSettingsModal()
       await waitForCondition(
-        () => Boolean(document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.general.item"]')),
+        () => Boolean(document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.general.group.display.item"]')),
         4000,
         'Settings general slot mounts',
       )
@@ -262,7 +260,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
         const expectedLabel = dict['developerTools.title']
         ctx.locale.setLocale(code)
         const findDevSwitch = () => {
-          const slot = document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.general.item"]')
+          const slot = document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.general.group.display.item"]')
           if (!slot) return null
           return [...slot.querySelectorAll('button[role="switch"]')].find(
             btn => btn.getAttribute('aria-label') === expectedLabel,
@@ -275,7 +273,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
         )
 
         const generalSlot = document.querySelector(
-          '[data-shortcut-modal="settings"] [data-slot="settings.general.item"]',
+          '[data-shortcut-modal="settings"] [data-slot="settings.general.group.display.item"]',
         ) as HTMLElement | null
         const devSwitch = findDevSwitch()
         expect(devSwitch).toBeTruthy()
@@ -461,6 +459,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       const plainRowStyle = window.getComputedStyle(plainHostRow)
       expect(plainRowStyle.flexWrap).not.toBe('wrap')
     } finally {
+      await client?.unload('@deepseek-ai/dsh-client-ui-conversation')
       await client?.dispose()
       plainHostRow.remove()
       globalThis.fetch = prevFetch

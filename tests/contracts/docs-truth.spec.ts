@@ -34,10 +34,10 @@ test('the pack README states one artifact form', () => {
 
 test('the publish contract counts every disabled row', () => {
   const doc = read('docs/distribution/pack-conformance.md')
-  assert.ok(doc.includes('hides 28 host-only Web'))
+  assert.ok(doc.includes('hides 26 host-only Web'))
   const patch = read('packages/bizsim-pack/cordis.patch.yml')
   const count = [...patch.matchAll(/^- id: \S+\n  disabled: true/gm)].length
-  assert.equal(count, 28)
+  assert.equal(count, 26)
 })
 
 

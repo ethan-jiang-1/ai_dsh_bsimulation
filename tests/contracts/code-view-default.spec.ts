@@ -1,7 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import { at } from '../helpers/paths.ts'
 
 const PATCH = at('packages/bizsim-pack/cordis.patch.yml')
@@ -20,17 +19,13 @@ interface BundleEntry {
   entries?: BundleEntry[]
 }
 
-interface YamlLoader {
-  load: (raw: string, opts?: { schema?: unknown }) => unknown
-}
-
 interface IncludeModule {
   applyEntryPatches: (
     base: BundleEntry[],
     patches: BundleEntry[],
     warn: (message: string, ...args: unknown[]) => void,
-  ) => BundleEntry[]
-  entryListSchema: unknown
+  ) => { data: BundleEntry[] }
+  parseEntryYaml: (content: string) => unknown
 }
 
 interface UiSettingsModule {
@@ -42,8 +37,6 @@ interface UiSettingsModule {
   }
 }
 
-const req = createRequire(at('package.json'))
-
 function flattenEntries(entries: readonly BundleEntry[], out: BundleEntry[] = []): BundleEntry[] {
   for (const entry of entries) {
     if (!entry || typeof entry !== 'object') continue
@@ -54,10 +47,9 @@ function flattenEntries(entries: readonly BundleEntry[], out: BundleEntry[] = []
 }
 
 async function composeWebBundleWithPack(extraPatches: BundleEntry[] = []): Promise<{ entries: BundleEntry[]; warnings: string[] }> {
-  const yaml = req(req.resolve('js-yaml', { paths: [at('.'), at('vendor/dsh')] })) as YamlLoader
-  const { applyEntryPatches, entryListSchema } = (await import(at('vendor/dsh/vendor/include/lib/index.js'))) as IncludeModule
+  const { applyEntryPatches, parseEntryYaml } = (await import(at('vendor/dsh/vendor/include/lib/index.js'))) as IncludeModule
   const readPatches = (relPath: string): BundleEntry[] => {
-    const parsed = yaml.load(fs.readFileSync(at(relPath), 'utf8'), { schema: entryListSchema })
+    const parsed = parseEntryYaml(fs.readFileSync(at(relPath), 'utf8'))
     return Array.isArray(parsed) ? (parsed as BundleEntry[]) : []
   }
   const warnings: string[] = []
@@ -74,7 +66,7 @@ async function composeWebBundleWithPack(extraPatches: BundleEntry[] = []): Promi
   ]
   const entries = applyEntryPatches([], patches, (message, ...args) => {
     warnings.push(`${message} ${args.map(String).join(' ')}`.trim())
-  })
+  }).data
   return { entries, warnings }
 }
 

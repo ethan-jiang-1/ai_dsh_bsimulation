@@ -356,7 +356,11 @@ describe('Whole-Client DSH Web + BizSim settings, cold-cache safety & 8-locale s
         4000,
         'cold-cache SettingsEntry mounts for /ws-cold-ok',
       )
-      expect(pendingGetResolvers.length).toBeGreaterThanOrEqual(1)
+      await waitForCondition(
+        () => pendingGetResolvers.length >= 1,
+        4000,
+        'cold-cache run-settings GET starts under React 19 effect scheduling',
+      )
 
       mountEl.querySelector<HTMLButtonElement>('.bsim-pace-toggle')?.click()
       await waitForCondition(

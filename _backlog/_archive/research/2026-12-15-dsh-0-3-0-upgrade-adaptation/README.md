@@ -13,7 +13,7 @@ review_note: 两轮对照 0.3.0-rc.2 tag 源码逐 API 复核（含 requestRejec
 > 消费者：[2026-12-15-dsh-0-3-0-upgrade-adaptation](../../issues/2026-12-15-dsh-0-3-0-upgrade-adaptation.md)
 > 产出的卡：[2026-12-15-dsh-0-3-0-upgrade-adaptation](../../issues/2026-12-15-dsh-0-3-0-upgrade-adaptation.md)
 > 结论：要适配——3 个 P0 阻塞（engines.dsh 上限/Node 范围/两个已删禁用行）、2 个 P0/P1 静默破坏（`{ when }` 被移除、`requestRejection` 被删致写路由全 401 + 读路由需显式 anonymous）、1 批机械适配（React 19/pi-ai patch/快照/文档/4 份 spec delta）；其余依赖面与 API 已核实无需改动。
-> 归档：—
+> 归档：2026-12-16
 
 ## 材料
 

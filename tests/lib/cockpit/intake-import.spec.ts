@@ -28,7 +28,7 @@ function makeCtx({ rejection, withConnection = true }: { rejection?: unknown; wi
   const routes = new Map<string, RouteHandler>()
   const services = new Map<string, unknown>()
   if (withConnection) {
-    services.set('connection', { requestRejection: () => rejection })
+    services.set('connection', { admit: () => (rejection === undefined ? { peer: {} } : { rejection }) })
   }
   const ctx: FakeHost = {
     webServer: {

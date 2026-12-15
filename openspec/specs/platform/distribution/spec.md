@@ -8,12 +8,12 @@ Define BizSim's single publishable package manifest, bounded host compatibility 
 
 ### Requirement: The pack manifest declares publishable metadata and bounded host compatibility
 
-`packages/bizsim-pack/package.json` SHALL declare publishable metadata (no `private`, `bin`, or `dsh.compatibility.dshReleases`), `engines.dsh` as `>=0.2.2-rc.5 <0.3.0`, and `engines.node` as `>=24.9.0`. `peerDependencies` and root `devDependencies` SHALL mirror mounted `@deepseek-ai/*` patches and `dsh.client.inject` while excluding `experimental-*agent-team*` and all packages under `vendor/dsh/packages/experimental/` across manifests, patches, and client fields.
+`packages/bizsim-pack/package.json` SHALL declare publishable metadata (no `private`, `bin`, or `dsh.compatibility.dshReleases`), `engines.dsh` as `>=0.3.0-rc.2 <0.4.0-0`, and `engines.node` as `^24.22.3 || >=26.13.1`. `peerDependencies` and root `devDependencies` SHALL mirror mounted `@deepseek-ai/*` patches and `dsh.client.inject` while excluding `experimental-*agent-team*` and all packages under `vendor/dsh/packages/experimental/` across manifests, patches, and client fields.
 
 #### Scenario: Publishable manifest, bounded range, and exact dependency mirroring
 
 - **WHEN** the pack manifest is checked for publishability, engine range, and host package mirroring
-- **THEN** `npm publish --dry-run` needs no auto-corrections, `engines.dsh` equals `>=0.2.2-rc.5 <0.3.0` with an upper bound, `engines.node` equals `>=24.9.0`, no `bin` or `dsh.compatibility.dshReleases` is declared, and `peerDependencies` / root `devDependencies` match declared host patches and client injections with zero experimental packages
+- **THEN** `npm publish --dry-run` needs no auto-corrections, `engines.dsh` equals `>=0.3.0-rc.2 <0.4.0-0` with an upper bound, `engines.node` equals `^24.22.3 || >=26.13.1`, no `bin` or `dsh.compatibility.dshReleases` is declared, and `peerDependencies` / root `devDependencies` match declared host patches and client injections with zero experimental packages
 
 #### Scenario: Missing upper bound, package bin, or dependency drift fails verification
 

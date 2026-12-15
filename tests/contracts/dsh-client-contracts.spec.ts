@@ -243,7 +243,7 @@ function findClientBoundaryViolations(
   return violations
 }
 
-const PRIMITIVES_EXPORTS = collectTsValueExports('vendor/dsh/packages/client/ui-primitives/src/index.ts')
+const PRIMITIVES_EXPORTS = collectTsValueExports('vendor/dsh/packages/client/ui-primitives/src/client/index.ts')
 const SERVICE_CONTRACTS = new Map<string, Map<string, MemberContract>>([
   ['layout', collectTsTypeMembers('vendor/dsh/packages/client/ui-layout/src/client/service.ts', ['LayoutController'])],
   ['inputActions', collectTsTypeMembers('vendor/dsh/packages/client/ui-conversation/src/client/contract/input.ts', ['InputActions'])],
@@ -609,4 +609,3 @@ test('recursive vendor/dsh SlotMap walk validates every client slot registration
   assert.equal(negUnkeyed.violations.length, 1, `expected unkeyed keyed-slot error, got ${JSON.stringify(negUnkeyed.violations)}`)
   assert.match(negUnkeyed.violations[0] ?? '', /without required key/)
 })
-

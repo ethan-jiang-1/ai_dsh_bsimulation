@@ -1,7 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import { at } from '../helpers/paths.ts'
 
 interface BundleEntry {
@@ -20,28 +19,21 @@ interface BundleEntry {
   entries?: BundleEntry[]
 }
 
-interface YamlLoader {
-  load: (raw: string, opts?: { schema?: unknown }) => unknown
-}
-
 interface IncludeModule {
   applyEntryPatches: (
     base: BundleEntry[],
     patches: BundleEntry[],
     warn: (message: string, ...args: unknown[]) => void,
-  ) => BundleEntry[]
-  entryListSchema: unknown
+  ) => { data: BundleEntry[] }
+  parseEntryYaml: (content: string) => unknown
 }
 
-const req = createRequire(at('package.json'))
-
 async function composeWebBundleWithPack(extraPatches: BundleEntry[] = []): Promise<{ entries: BundleEntry[]; warnings: string[] }> {
-  const yaml = req(req.resolve('js-yaml', { paths: [at('.'), at('vendor/dsh')] })) as YamlLoader
-  const { applyEntryPatches, entryListSchema } = (await import(at('vendor/dsh/vendor/include/lib/index.js'))) as IncludeModule
+  const { applyEntryPatches, parseEntryYaml } = (await import(at('vendor/dsh/vendor/include/lib/index.js'))) as IncludeModule
 
   const readPatches = (relPath: string): BundleEntry[] => {
     const raw = fs.readFileSync(at(relPath), 'utf8')
-    const parsed = yaml.load(raw, { schema: entryListSchema })
+    const parsed = parseEntryYaml(raw)
     assert.ok(Array.isArray(parsed), `${relPath} must parse to a Cordis patch array`)
     return parsed as BundleEntry[]
   }
@@ -55,7 +47,7 @@ async function composeWebBundleWithPack(extraPatches: BundleEntry[] = []): Promi
   ]
   const entries = applyEntryPatches([], patches, (message, ...args) => {
     warnings.push(`${message} ${args.map(String).join(' ')}`.trim())
-  })
+  }).data
   return { entries, warnings }
 }
 
@@ -120,8 +112,6 @@ test('bizsim cordis.patch.yml composes over real upstream DSH base + web-app bun
     'session-log-download',
     'command-feedback',
     'ui-message-feedback',
-    'ui-settings-plugins',
-    'ui-settings-plugin-inventory',
     'ui-settings-shell',
     'ui-settings-agent-loop',
     'ui-settings-subagent',
@@ -182,7 +172,7 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
   assert.deepEqual(warnings, [])
   const byId = indexById(entries)
 
-  // The purified host chrome class: 25 pure UI / developer chrome rows hidden
+  // The purified host chrome class: 23 pure UI / developer chrome rows hidden
   // from business readers while preserving every execution engine and delivery surface.
   const hiddenChrome = [
     'ui-agent-preset',
@@ -201,8 +191,6 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
     'session-log-download',
     'command-feedback',
     'ui-message-feedback',
-    'ui-settings-plugins',
-    'ui-settings-plugin-inventory',
     'ui-settings-shell',
     'ui-settings-agent-loop',
     'ui-settings-subagent',

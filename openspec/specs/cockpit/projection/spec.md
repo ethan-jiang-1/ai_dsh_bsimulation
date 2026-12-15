@@ -120,7 +120,7 @@ The projection SHALL offer a pending decision (`ask.hitl`) only when the state w
 
 ### Requirement: Write routes require the host's authenticated caller
 
-Every `/bizsim/*` route that creates or modifies product or host state SHALL apply the host's own caller decision (its request rejection: trust fence and cookie/Peer authentication) before reading input or taking effect, and SHALL answer with that decision's status. Read routes keep the documented local-dev behaviour.
+Every `/bizsim/*` route that creates or modifies product or host state SHALL apply the host's own caller admission decision (its trust fence and cookie/Peer authentication) before reading input or taking effect, and SHALL answer with that decision's status. Read routes SHALL remain readable without caller credentials under the documented single-user localhost deployment.
 
 #### Scenario: An unauthenticated write is rejected and writes nothing
 
@@ -131,6 +131,11 @@ Every `/bizsim/*` route that creates or modifies product or host state SHALL app
 
 - **WHEN** the same write routes receive a caller the host accepts
 - **THEN** they return their documented 200/201 responses and perform their effect exactly as before
+
+#### Scenario: Read routes stay readable without caller credentials
+
+- **WHEN** a read request without a caller credential reaches `/bizsim/projection`, `/bizsim/final`, `/bizsim/cases`, `/bizsim/workspace`, or `GET /bizsim/run-settings`
+- **THEN** the route answers with its documented read response instead of demanding authentication
 
 ### Requirement: Host intake import route stages external sources into a workspace inbox
 

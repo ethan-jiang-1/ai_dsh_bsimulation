@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
-import * as realPrimitives from '@deepseek-ai/dsh-client-ui-primitives'
+import * as realPrimitives from '@deepseek-ai/dsh-client-ui-primitives/client'
 import * as ReactDOMClient from 'react-dom/client'
 import {
   ClientRoster,
@@ -34,7 +34,6 @@ import { resetQuickstartState } from '../../packages/bizsim-pack/src/client/inta
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const DSH = path.join(ROOT, 'vendor/dsh')
-const rootReq = createRequire(path.join(ROOT, 'package.json'))
 const packPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/package.json'), 'utf8')) as {
   name: string
   dsh: {
@@ -106,21 +105,18 @@ export async function composeBizSimWebRoster(): Promise<{
   roster: ClientRoster
   disabledNames: Set<string>
 }> {
-  const jsYaml = rootReq(rootReq.resolve('js-yaml', { paths: [ROOT, DSH] })) as {
-    load: (raw: string, opts: { schema: unknown }) => unknown
-  }
   const loaderMod = await import(path.join(DSH, 'vendor/include/lib/index.js')) as {
     applyEntryPatches: (
       base: unknown[],
       patches: unknown[],
       warn: (message: string, ...args: unknown[]) => void,
-    ) => unknown[]
-    entryListSchema: unknown
+    ) => { data: unknown[] }
+    parseEntryYaml: (content: string) => unknown
   }
 
   const readPatches = (relPath: string): unknown[] => {
     const raw = fs.readFileSync(path.join(ROOT, relPath), 'utf8')
-    const parsed = jsYaml.load(raw, { schema: loaderMod.entryListSchema })
+    const parsed = loaderMod.parseEntryYaml(raw)
     if (!Array.isArray(parsed)) throw new Error(`${relPath} must parse to a Cordis patch array`)
     return parsed
   }
@@ -136,7 +132,7 @@ export async function composeBizSimWebRoster(): Promise<{
     (message: string, ...args: unknown[]) => {
       warnings.push(`${message} ${args.map(String).join(' ')}`.trim())
     },
-  )
+  ).data
   if (warnings.length > 0) {
     throw new Error(`composeBizSimWebRoster unexpected warnings: ${warnings.join('; ')}`)
   }

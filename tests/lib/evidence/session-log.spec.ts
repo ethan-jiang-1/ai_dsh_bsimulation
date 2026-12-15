@@ -45,6 +45,20 @@ test('reads a multi-frame zstd session log', () => {
   assert.equal(summary.assistantText.trim(), 'OK')
 })
 
+test('summarizes DSH 0.3.0 workspace-root/change as the working directory', () => {
+  const file = tempFile('session.v4.jsonl')
+  const lines = [
+    { type: 'session', id: 'session-ws-root-0001', agentPreset: 'lead', cwd: '/tmp/project' },
+    { type: 'workspace-root/change', data: { cwd: '/tmp/project/runs/case-a' } },
+    { type: 'turn/end' },
+  ]
+  fs.writeFileSync(file, `${lines.map(line => JSON.stringify(line)).join('\n')}\n`)
+  const summary = summarizeSessionLog(file)
+  assert.equal(summary.workingDirectory, '/tmp/project/runs/case-a')
+  const header = readSessionHeader(file, { includeWorkingDirectory: true })
+  assert.equal(typeof header === 'object' && header !== null ? header.workingDirectory : null, '/tmp/project/runs/case-a')
+})
+
 test('rejects a zstd file with bad framing', () => {
   const file = tempFile('bad.zstd')
   fs.writeFileSync(file, Buffer.from('not a zstd frame at all'))

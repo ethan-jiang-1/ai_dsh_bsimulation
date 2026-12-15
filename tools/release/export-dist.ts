@@ -384,7 +384,7 @@ ${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme --no-
 
 bundle 成员变化要重启 profile；安装成功后**没有命令级回滚**，回退 = 重装旧版本
 （被兼容性检查拒绝的那次安装由 DSH 自己恢复 manifest 与 lockfile）。
-升级前保留旧 tarball 与 run 备份。注意：DSH 0.2.2 写入命名子代理目录（\`subagent/catalog\` v3）后会话存储为单向升级，旧版 DSH 0.2.1 无法再打开新会话；回退前请另备会话目录。
+升级前保留旧 tarball 与 run 备份。注意：DSH 0.3.0 写入新的 persistence ack 后会话存储为单向升级，旧版 DSH 0.2.2 无法再打开 0.3.0 新写入的会话；更早的 0.2.2 已让命名子代理目录（\`subagent/catalog\` v3）单向升级（0.2.1 不能打开）。回退前请另备会话目录。
 
 ## 九、卸载与数据
 

@@ -51,7 +51,7 @@ function countZstdFrames(buf: Buffer): number {
   return count
 }
 
-test('tests/fixtures/page/session.v4.jsonl.zstd passes DSH 0.2.2 restoreReleasedV4Artifact without delivery or preset drift', () => {
+test('tests/fixtures/page/session.v4.jsonl.zstd passes DSH 0.3.0 restoreReleasedV4Artifact without delivery or preset drift', () => {
   const compressed = fs.readFileSync(LOG_PATH)
   assert.ok(countZstdFrames(compressed) >= 2, 'fixture log must remain multi-frame zstd (header frame + body frame)')
 
@@ -82,7 +82,7 @@ test('tests/fixtures/page/session.v4.jsonl.zstd passes DSH 0.2.2 restoreReleased
   assert.doesNotMatch(text, /\/Users\/|\/home\//, 'fixture must not leak local machine home paths')
 })
 
-test('tests/fixtures/page/session-cache.json matches DSH 0.2.2 projection cache v7 schema and header lifecycle', () => {
+test('tests/fixtures/page/session-cache.json matches DSH 0.3.0 projection cache v7 schema and header lifecycle', () => {
   const text = readSessionText(LOG_PATH)
   const lines = text.trimEnd().split('\n').filter(Boolean)
   const rawLine0 = lines[0]

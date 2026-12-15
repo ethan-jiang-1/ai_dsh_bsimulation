@@ -282,7 +282,7 @@ async function bootWebRoutes({ withConnection = true }: { withConnection?: boole
       })
       if (withConnection) {
         ctx.provide('connection', {
-          requestRejection: () => state.rejection,
+          admit: () => (state.rejection === undefined ? { peer: {} } : { rejection: state.rejection }),
         })
       }
       ctx.provide('workspaceRegistry', {
@@ -348,7 +348,7 @@ async function bootWebRoutes({ withConnection = true }: { withConnection?: boole
 test('real Loader write routes pass authenticated callers and fail closed without throwing on strict Cordis proxy', async () => {
   const { ctx, root, ws, routes, state } = await bootWebRoutes({ withConnection: true })
   try {
-    // Authenticated caller (requestRejection -> undefined): all 4 write routes succeed on strict Cordis proxy.
+    // Authenticated caller (admit -> peer): all 4 write routes succeed on strict Cordis proxy.
     state.rejection = undefined
     const settingsOk = await callRegisteredRoute(routes, '/bizsim/run-settings', {
       method: 'POST',
@@ -385,7 +385,7 @@ test('real Loader write routes pass authenticated callers and fail closed withou
     assert.equal(defaultWsOk.status, 200, `POST /bizsim/workspace/default failed: ${defaultWsOk.raw}`)
     assert.ok(state.createdWorkspace, 'authenticated POST /bizsim/workspace/default must create workspace')
 
-    // Unauthenticated caller (requestRejection -> 401): all 4 write routes refuse with 401 and write nothing.
+    // Unauthenticated caller (admit -> rejection 401): all 4 write routes refuse with 401 and write nothing.
     state.rejection = 401
     state.boundRun = null
     state.createdWorkspace = null

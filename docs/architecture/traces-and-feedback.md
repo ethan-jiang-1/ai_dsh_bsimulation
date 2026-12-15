@@ -81,11 +81,12 @@ Examples:
 
 `bsim check --gate trace` proves the session link resolves, the log's `session`
 header `cwd` is the run's project workspace by canonical path, and the log's
-last `working-directory/change` is the run directory. It also requires
+last committed working-directory change (`workspace-root/change` on DSH 0.3.0; legacy
+`working-directory/change` in stored logs) is the run directory. It also requires
 `agentPreset: lead`, the Lead tool face (`ask_user_question`, `present`,
 `analyst`/`critic`/`panelist`/`validator`), an assistant message, and a last turn that ended with
 `turn/end`. A cwd-is-run session is legacy and rejected; a log bound to another
-workspace, a missing or foreign `working-directory/change`, a failed last turn,
+workspace, a missing or foreign working-directory change, a failed last turn,
 or an unsupported log generation fails. One session belongs to one run.
 The gate does not depend on system-prompt prose; the prose remains a `bsim
 trace` output, not a gate input. The normative requirement is
@@ -124,7 +125,7 @@ subagent sessions). Symptoms are evidence of what happened, not a verdict.
   **project**: it reads the workspace chip, selects a registered target through
   the page picker, and refuses before typing when the target is not listed. A
   stale remembered workspace cannot send the turn into another project. A
-  run-level claim still needs the bound `working-directory/change` from
+  run-level claim still needs the bound `workspace-root/change` (legacy `working-directory/change` in stored logs) from
   `bsim trace`; the probe does not yet assert it. The report's `presetSeat` is
   page context, and `sessionPreset` is authority.
 - A project workspace can accumulate unlinked sessions from probes and

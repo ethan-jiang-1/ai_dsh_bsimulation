@@ -250,7 +250,7 @@ function makeRouteRegistry(
 ): Map<string, (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>> {
   const routes = new Map<string, (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>>()
   registerCockpitRoutes({
-    connection: { requestRejection: () => undefined },
+    connection: { admit: () => ({ peer: {} }) },
     get: name => services[name],
     webServer: {
       register: (route) => {

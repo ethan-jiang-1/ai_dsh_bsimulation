@@ -276,7 +276,7 @@ function checkPackStatic(root: string): {
   }
 
   const vendorManifestPath = path.join(root, 'vendor/MANIFEST.json')
-  let hostTag = 'dsh-v0.2.2-rc.5'
+  let hostTag = 'dsh-v0.3.0-rc.2'
   if (exists(vendorManifestPath)) {
     const vendorData = readJsonObject(vendorManifestPath, 'vendor/MANIFEST.json', errors)
     if (vendorData) {

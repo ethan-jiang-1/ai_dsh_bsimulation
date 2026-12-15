@@ -234,15 +234,16 @@ Copy is Chinese prose with English identifiers; the boundary is owned by
   `RUN_RECORD.md` directly inside it, including standalone runs or cross-home
   bundles outside the DSH workspace registry), while rejecting relative paths
   and non-bundle directories (`not-a-run`) and keeping every artifact read
-  contained inside the canonical run root (`G17`/`G18`). Every **write** route
-  stays stricter (host caller auth + `assertWorkspace` / `enterSession`
-  containment).
+  contained inside the canonical run root (`G17`/`G18`). DSH 0.3.0 defaults
+  route auth to `required`, so these reads declare `auth: 'anonymous'`
+  explicitly to keep that localhost behaviour. Every **write** route stays
+  stricter (host caller auth + `assertWorkspace` / `enterSession` containment).
 - Every **write** (`POST /bizsim/cases/new`, `POST /bizsim/workspace/default`,
   `POST /bizsim/run-settings`, `POST /bizsim/session/enter`,
-  `POST /bizsim/intake/import`) applies the host's own caller decision
-  first (`ctx.connection.requestRejection`: trust fence plus login cookie) and answers with its
+  `POST /bizsim/intake/import`) applies the host's own caller admission decision
+  first (`ctx.connection.admit`: trust fence plus login cookie/Peer) and answers with its
   status; `GET /bizsim/run-settings` is a read. A host context without a callable
-  `requestRejection` refuses writes rather than serving them.
+  `admit` refuses writes rather than serving them.
 - The cases home reads project workspaces registered in the DSH workspace
   registry; a new project must be registered (picker or `bsim setup`) before its
   runs appear. A run is not a workspace; no root scan. A v8 run shows the FINAL

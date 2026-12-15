@@ -7,7 +7,6 @@
  * invalidation risks, and pinned DSH `spill-policy` / `tool-result-pruner` configs.
  */
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -77,7 +76,6 @@ export interface DshPrimitives {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = path.resolve(HERE, '../..')
-const req = createRequire(path.join(REPO_ROOT, 'package.json'))
 
 const DEFAULT_THRESHOLD_BYTES = 4096
 
@@ -151,11 +149,8 @@ async function readDshCompactionPrimitives(rootDir: string): Promise<DshPrimitiv
     return { available: false, spillPolicy: null, toolResultPruner: null }
   }
   try {
-    const yaml = req(req.resolve('js-yaml', { paths: [REPO_ROOT, path.join(REPO_ROOT, 'vendor/dsh')] })) as {
-      load(text: string, options?: { schema?: unknown }): unknown
-    }
-    const includeModule = await import(pathToFileURL(includeMod).href) as { entryListSchema?: unknown }
-    const parsed = yaml.load(fs.readFileSync(basePatch, 'utf8'), { schema: includeModule.entryListSchema })
+    const includeModule = await import(pathToFileURL(includeMod).href) as { parseEntryYaml: (content: string) => unknown }
+    const parsed = includeModule.parseEntryYaml(fs.readFileSync(basePatch, 'utf8'))
     const rows: Array<{ id?: string; config?: Record<string, unknown>; insert?: unknown }> = []
     const collect = (list: unknown): void => {
       for (const item of Array.isArray(list) ? list : []) {

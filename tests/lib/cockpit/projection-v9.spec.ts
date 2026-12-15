@@ -172,7 +172,7 @@ test('projectionRoute attaches read-only session retry breaker state when active
     },
     logger: () => ({ info() {}, warn() {}, error() {} }),
   }
-  installRetryCircuitBreakerObserver(ctx, tracker)
+  installRetryCircuitBreakerObserver(ctx as never, tracker)
   for (let i = 0; i < 3; i += 1) {
     for (const fn of listeners['tools/result'] ?? []) {
       fn({ name: 'write', agent }, { isError: true, error: { message: 'denied', info: { code: 'BIZSIM_HITL_WRITE_DENIED' } } })
@@ -182,7 +182,7 @@ test('projectionRoute attaches read-only session retry breaker state when active
   const routes = new Map<string, RouteHandler>()
   registerCockpitRoutes(
     {
-      connection: { requestRejection: () => undefined },
+      connection: { admit: () => ({ peer: {} }) },
       webServer: {
         register: (def: { path: string; handler: RouteHandler }) => {
           routes.set(def.path, def.handler)

@@ -714,10 +714,10 @@ export const MUTANTS: MutantSpec[] = [
   },
   {
     id: 'M71',
-    name: 'typed-tools when predicate exposes Lead tools to worker and unbound sessions',
+    name: 'typed-tools per-Agent visibility exposes Lead tools to worker and unbound sessions',
     file: 'packages/bizsim-pack/src/host/typed-tools.ts',
-    from: '    when: (activation: HostToolActivationLike) => isLeadActiveCase(ctx, activation.agent),',
-    to: '    when: () => true,',
+    from: '      active = isLeadActiveCase(ctx, agent)',
+    to: '      active = true',
     suite: 'tests/lib/host/host-typed-tools.spec.ts',
   },
   {

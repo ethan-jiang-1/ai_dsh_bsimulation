@@ -198,7 +198,7 @@ test('an unreadable runs directory degrades its own row across bsim list, readCa
 
     const handlers = new Map<string, unknown>()
     registerCockpitRoutes({
-      connection: { requestRejection: () => undefined },
+      connection: { admit: () => ({ peer: {} }) },
       webServer: {
         register(entry) {
           handlers.set(entry.path, entry.handler)

@@ -46,7 +46,7 @@ vendor install/build is part of the baseline rather than a test-only extra.
 `pnpm bootstrap` runs the same sequence as one command: it inits the submodule
 when missing, installs the vendored tree before the root workspace (the order the
 table and CI already require), builds what is missing, and ends with
-`verify:fast`; `--check` prints the plan. It refuses Node below 24.9.
+`verify:fast`; `--check` prints the plan. It refuses Node outside `^24.22.3 || >=26.13.1` (including Node 25).
 
 `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including
 `client-modules.spec.ts`, `dsh-bundle-composition.spec.ts`,

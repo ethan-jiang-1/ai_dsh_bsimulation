@@ -10,6 +10,7 @@ import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.sha
 
 const ROOT = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url)))
 const DSH = fs.realpathSync(path.join(ROOT, 'vendor/dsh'))
+const UI_PRIMITIVES_CLIENT = path.join(DSH, 'packages/client/ui-primitives/src/client/index.ts')
 
 if (!process.env.BSIM_REPO_ROOT) process.env.BSIM_REPO_ROOT = ROOT
 const vitestSuites = discoverVitestSuitesByProjects(ROOT)
@@ -19,6 +20,9 @@ const pathsPlugin = () => tsconfigPaths({ projects: [path.join(DSH, 'tsconfig.ba
 const sharedResolve = {
   dedupe: ['react', 'react-dom'],
   alias: [
+    // DSH 0.3.0's package root is an empty Host entry and `/client` is the browser
+    // bundle; tests resolve the `/client` specifier to the real source module.
+    { find: /^@deepseek-ai\/dsh-client-ui-primitives\/client$/, replacement: UI_PRIMITIVES_CLIENT },
     { find: /^react$/, replacement: path.join(ROOT, 'node_modules/react/index.js') },
     { find: /^react\/jsx-runtime$/, replacement: path.join(ROOT, 'node_modules/react/jsx-runtime.js') },
     { find: /^react\/jsx-dev-runtime$/, replacement: path.join(ROOT, 'node_modules/react/jsx-dev-runtime.js') },

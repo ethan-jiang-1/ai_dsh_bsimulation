@@ -19,14 +19,14 @@ const EVENTS = [
   { type: 'turn/end' },
 ]
 
-function writeSessionLog(home: string, sessionId: string, workspace: string, run: string) {
+function writeSessionLog(home: string, sessionId: string, workspace: string, run: string, eventType = 'working-directory/change') {
   const dir = path.join(home, 'sessions', '--group--', sessionId)
   fs.mkdirSync(dir, { recursive: true })
   const events: Array<Record<string, unknown>> = []
   for (const event of EVENTS) {
     if (event.type === 'session') {
       events.push({ ...event, cwd: workspace })
-      events.push({ type: 'working-directory/change', data: { cwd: run } })
+      events.push({ type: eventType, data: { cwd: run } })
     } else {
       events.push(event)
     }
@@ -93,6 +93,20 @@ test('a session created on the project workspace links through the bsim writer',
   assert.equal(typeof handlers.get('session/created'), 'function', 'the module registers one session/created handler')
   withHome(home, () => { handlers.get('session/created')!({ header: { id: 'session-link-0001', cwd: workspace } }) })
   assert.equal(readState(run).session_id, 'session-link-0001')
+})
+
+test('a 0.3.0 workspace-root/change event triggers the host link', () => {
+  const { workspace, run, home } = project()
+  writeSessionLog(home, 'session-link-0300', workspace, run, 'workspace-root/change')
+  const { ctx, handlers } = harnessWithRun(() => run)
+  installSessionLink(ctx)
+  withHome(home, () => {
+    handlers.get('session/event')?.(
+      { header: { id: 'session-link-0300', cwd: workspace } },
+      { type: 'workspace-root/change', data: { cwd: run } },
+    )
+  })
+  assert.equal(readState(run).session_id, 'session-link-0300')
 })
 
 test('a wrong workspace or working directory stays unlinked with a warning and never throws', () => {

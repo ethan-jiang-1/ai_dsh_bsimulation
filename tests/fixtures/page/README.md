@@ -1,9 +1,9 @@
 # P3a page fixture
 
 Sanitized session fixtures for `probes/e2e/dsh-page.ts` and cold-session
-exploratory probes, regenerated from a keyless DSH `0.2.2-rc.5` `lead` replay run
+exploratory probes, regenerated from a keyless DSH `0.3.0-rc.2` `lead` replay run
 and verified against DSH's `restoreReleasedV4Artifact` (`tests/checks/e2e/page-fixture.test.ts`).
-They contain no business secrets, raw UUID session ids, or credentials. `dsh-page.mjs`
+They contain no business secrets, raw UUID session ids, or credentials. `dsh-page.ts`
 rewrites the session id, cwd, title, `workingDirectory`, and the inbox prompt to its
 temporary case before starting DSH. The log is **multi-frame**: the header is one zstd
 frame and the body is another; a single-frame log is rejected as a corrupt header.

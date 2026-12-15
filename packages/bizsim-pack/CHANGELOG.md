@@ -6,6 +6,25 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-15
+
+- **Host baseline moved to DSH `dsh-v0.3.0-rc.2`.** `vendor/dsh` clean-syncs to the
+  0.3.0-rc.2 tag, `engines.dsh` becomes `>=0.3.0-rc.2 <0.4.0-0`, `engines.node`
+  becomes `^24.22.3 || >=26.13.1` (Node 25 excluded), and all 19 peers move to
+  `>=0.3.0-rc.2`. All 24 reviewed upgrade guides are recorded.
+- **Pack composition follows 0.3.0.** The two deleted host settings rows leave
+  `cordis.patch.yml` (26 disabled rows total), role presets pin
+  `tool-fs.applyPatch: false` so `apply_patch` stays off, React/types move to 19,
+  and the workspace picks up the 0.3.0 patches (pi-ai 1.9.0, `@yao-pkg/pkg`).
+- **Host half preserves its tool and route contracts.** `bizsim_calc`,
+  `bizsim_state`, and `bizsim_check` move to the per-Agent tool registry with
+  event-driven visibility and the monotonic guard; `/bizsim/*` read routes
+  declare anonymous and write routes answer `connection.admit`, keeping
+  fail-closed 401s. Client contracts, snapshots, page fixtures, and docs match
+  the new host.
+- **Upgrade note (one-way session store).** DSH `0.3.0` writes newer persistence
+  acknowledgements; back up sessions before rollback and do not share a session
+  directory with 0.2.2 processes.
 ## 0.6.5 — 2026-12-15
 
 - **Host role containment is monotonic.** All five roles now guard their tool

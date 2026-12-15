@@ -781,7 +781,7 @@ test('CaseDocActions matches adopted and imported non-case run directories while
 
 // BUG-435 regression
 test('ExpertToolCard uses valid DSH ui-primitives icons across all four roles', () => {
-  const iconsSourcePath = path.resolve(process.cwd(), 'vendor/dsh/packages/client/ui-primitives/src/icons/index.tsx')
+  const iconsSourcePath = path.resolve(process.cwd(), 'vendor/dsh/packages/client/ui-primitives/src/client/icons/index.tsx')
   const iconsSource = fs.readFileSync(iconsSourcePath, 'utf8')
   const exportedIcons = new Set(
     Array.from(iconsSource.matchAll(/export const (Icon[A-Za-z0-9]+)\b/g), m => m[1])

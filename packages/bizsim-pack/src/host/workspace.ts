@@ -2,7 +2,7 @@ import path from 'node:path'
 import { lstatOrNull, removePathForce, writeKernelFile } from '../lib/case-ops.ts'
 import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, isRenderableRun, readJsonObject } from '../lib/read.ts'
-import { describeSessionLookup } from '../lib/session-log.ts'
+import { describeSessionLookup, isWorkingDirectoryChangeType } from '../lib/session-log.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
 import { hostService, hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
@@ -430,7 +430,7 @@ export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
 function lastWorkingDirectoryChange(events: readonly unknown[]): unknown {
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const event = events[i]
-    if (isRecord(event) && event.type === 'working-directory/change') {
+    if (isRecord(event) && typeof event.type === 'string' && isWorkingDirectoryChangeType(event.type)) {
       return isRecord(event.data) ? event.data.cwd : null
     }
   }
@@ -805,4 +805,47 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
     : null
   if (owner !== null && owner !== sessionId) return null
   return resolved.run
+}
+
+/**
+ * Resolve an explicit case directory the Lead may enter through the host-side
+ * case-entry tool. The target must be a real run bundle inside the session's
+ * project workspace, not a symlink, and unowned or owned by this session.
+ * @param ctx - host context carrying the optional view-session store
+ * @param agent - calling Lead agent
+ * @param requested - absolute or workspace-relative run path
+ * @returns the canonical run path, or a user-facing refusal
+ */
+export function resolveCaseEntryRun(
+  ctx: HostWorkspaceContext | null | undefined,
+  agent: unknown,
+  requested: unknown,
+): { readonly run: string } | { readonly error: string } {
+  const agentRec = isRecord(agent) ? agent : null
+  const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
+  if (!session) return { error: 'bizsim_enter_case requires a live Lead agent' }
+  const header = isRecord(session.header) ? session.header : null
+  const sessionId = typeof header?.id === 'string' && header.id !== ''
+    ? header.id
+    : (typeof session.id === 'string' && session.id !== '' ? session.id : null)
+  if (sessionId === null) return { error: 'bizsim_enter_case requires a session id' }
+  if (isHostViewSession(ctx, sessionId)) return { error: 'a read-only view session cannot change its case' }
+  const workspace = typeof header?.cwd === 'string' && header.cwd.trim() !== '' ? header.cwd : null
+  if (workspace === null || isRunDir(workspace)) {
+    return { error: 'bizsim_enter_case requires a session opened on a project workspace' }
+  }
+  if (typeof requested !== 'string' || requested.trim() === '') return { error: 'run is required' }
+  const target = path.resolve(workspace, requested)
+  if (lstatOrNull(target)?.isSymbolicLink() || !isRunDir(target)) {
+    return { error: `${requested} is not a case directory in this workspace` }
+  }
+  if (!runInsideWorkspace(target, workspace)) return { error: `${requested} is outside ${workspace}/runs` }
+  let owner: string | null
+  try {
+    owner = sessionOwnerOf(target)
+  } catch (error) {
+    return { error: errorMessageOf(error) }
+  }
+  if (owner !== null && owner !== sessionId) return { error: `${requested} is already bound to another session` }
+  return { run: path.resolve(target) }
 }

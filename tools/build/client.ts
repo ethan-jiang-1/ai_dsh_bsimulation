@@ -30,7 +30,7 @@ const PLATFORM_MODULES = new Set([
   '@deepseek-ai/dsh-client-ui-dockkit',
 ])
 
-const OPTIONAL_PRIMITIVES_SPEC = '@deepseek-ai/dsh-client-ui-primitives'
+const OPTIONAL_PRIMITIVES_SPEC = '@deepseek-ai/dsh-client-ui-primitives/client'
 const OPTIONAL_PRIMITIVES_ID = '\0optional:dsh-ui-primitives'
 
 /**

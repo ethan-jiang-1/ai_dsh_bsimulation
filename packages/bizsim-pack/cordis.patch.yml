@@ -55,11 +55,11 @@
     enabled: false
 
 # Hide non-BizSim Web UI, brand canvas, host Office skills, and developer chrome
-# rows (28 rows) on startup without touching any required host engine, agent tool,
+# rows (26 rows) on startup without touching any required host engine, agent tool,
 # or CLI path (`permission`, `goal`, `goal-round-driver`, `shortcuts`, `tool-goal`,
 # `tool-skill`, `tool-todo`, `ui-deliverables`, `ui-open-in-app`,
 # `ui-sidebar-documentpreview`, `ui-user-questions`, and `ui-subagent` all stay
-# enabled; `fs-observation-policy` keeps DSH 0.2.2 default `disabled: true`).
+# enabled; `fs-observation-policy` keeps DSH 0.3.0 default `disabled: true`).
 # A user profile patch (`<profile>/cordis.patch.yml`) can set `disabled: false`
 # on any row to re-enable it.
 # Navigation, preset, permission, team, brand, and trajectory chrome (9)
@@ -103,11 +103,7 @@
   disabled: true
 - id: ui-message-feedback
   disabled: true
-# Developer Settings sections and shortcut overlay UI (8)
-- id: ui-settings-plugins
-  disabled: true
-- id: ui-settings-plugin-inventory
-  disabled: true
+# Developer Settings sections and shortcut overlay UI (6)
 - id: ui-settings-shell
   disabled: true
 - id: ui-settings-agent-loop

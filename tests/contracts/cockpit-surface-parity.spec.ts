@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import React from 'react'
+import { flushSync } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { test, vi } from 'vitest'
 
@@ -1008,18 +1009,20 @@ test('Decision Desk renders six-section full-lifecycle dossier, preserves middle
   const reveals: Array<{ sid: string; cid?: string | undefined }> = []
   let acked = false
   try {
-    root.render(RealReact.createElement(decisionDocument, {
-      t,
-      p: { ...readyProjection, publish: { published: true, verified: true, finalExists: true, receiptCount: 2, status: 'published' } },
-      studio: multiStudio,
-      cwd: '/ws/runs/case-b2-ready',
-      sessionId: 's-b2',
-      locale: 'zh',
-      openDocument: (_s, _r, rel) => { openedDocs.push(rel); return true },
-      openView: (v, a) => { openedViews.push({ view: v, arg: a }) },
-      userQuestions: { active: [{ callId: 'call_rev_1', state: 'continued', questions: [{ id: 'h1_review_route' }] }] },
-      onRevealQuestion: (sid, cid) => { reveals.push({ sid, cid }); return true },
-    }))
+    flushSync(() => {
+      root.render(RealReact.createElement(decisionDocument, {
+        t,
+        p: { ...readyProjection, publish: { published: true, verified: true, finalExists: true, receiptCount: 2, status: 'published' } },
+        studio: multiStudio,
+        cwd: '/ws/runs/case-b2-ready',
+        sessionId: 's-b2',
+        locale: 'zh',
+        openDocument: (_s, _r, rel) => { openedDocs.push(rel); return true },
+        openView: (v, a) => { openedViews.push({ view: v, arg: a }) },
+        userQuestions: { active: [{ callId: 'call_rev_1', state: 'continued', questions: [{ id: 'h1_review_route' }] }] },
+        onRevealQuestion: (sid, cid) => { reveals.push({ sid, cid }); return true },
+      }))
+    })
     await waitForCondition(() => Boolean(mountEl.querySelector('[data-reveal-question="call_rev_1"]')), 2000, 'mounted ready dossier')
     mountEl.querySelector<HTMLButtonElement>('[data-reveal-question="call_rev_1"]')?.click()
     ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.getAttribute('title') === 'scenarios/SCENARIOS.md')?.click()
@@ -1030,32 +1033,41 @@ test('Decision Desk renders six-section full-lifecycle dossier, preserves middle
       publish: { published: false, verified: false, finalExists: false, receiptCount: 0, status: 'draft' },
       ask: undefined,
     }
-    root.render(RealReact.createElement(briefNotReady, {
-      t,
-      p: draftNotReady,
-      studio: multiStudio,
-      cwd: '/ws/runs/case-b2-ready',
-      sessionId: 's-b2',
-      stayInDesk: false,
-      inputActions: { setDraft: (d) => { drafts.push(d) } },
-      openView: (v, a) => { openedViews.push({ view: v, arg: a }) },
-    }))
+    flushSync(() => {
+      root.render(RealReact.createElement(briefNotReady, {
+        t,
+        p: draftNotReady,
+        studio: multiStudio,
+        cwd: '/ws/runs/case-b2-ready',
+        sessionId: 's-b2',
+        stayInDesk: false,
+        inputActions: { setDraft: (d) => { drafts.push(d) } },
+        openView: (v, a) => { openedViews.push({ view: v, arg: a }) },
+      }))
+    })
     await waitForCondition(() => Boolean([...mountEl.querySelectorAll('button')].find(b => b.textContent?.includes(t('brief.askInChat')))), 2000, 'notReady askInChat with openView')
     ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t('brief.askInChat')))?.click()
 
     const draftAck = { filled: false, onFilled: () => { acked = true } }
-    root.render(RealReact.createElement(briefNotReady, {
-      t,
-      p: draftNotReady,
-      studio: multiStudio,
-      cwd: '/ws/runs/case-b2-ready',
-      sessionId: 's-b2',
-      stayInDesk: true,
-      inputActions: { setDraft: (d) => { drafts.push(d) } },
-      draftAck,
-    }))
+    flushSync(() => {
+      root.render(RealReact.createElement(briefNotReady, {
+        t,
+        p: draftNotReady,
+        studio: multiStudio,
+        cwd: '/ws/runs/case-b2-ready',
+        sessionId: 's-b2',
+        stayInDesk: true,
+        inputActions: { setDraft: (d) => { drafts.push(d) } },
+        draftAck,
+      }))
+    })
     await waitForCondition(() => Boolean([...mountEl.querySelectorAll('button')].find(b => b.textContent?.includes(t('brief.askInChat')))), 2000, 'notReady askInChat inDesk')
     ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t('brief.askInChat')))?.click()
+    await waitForCondition(
+      () => Boolean([...mountEl.querySelectorAll('button')].find(b => b.textContent?.includes(t('studio.whatIfAsk')))),
+      2000,
+      'WhatIfAsk button mounts after the stayInDesk askInChat click',
+    )
     ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t('studio.whatIfAsk')))?.click()
     await waitForCondition(() => acked, 2000, 'WhatIfLab invokes draftAck.onFilled under stayInDesk')
 
