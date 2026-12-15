@@ -85,6 +85,8 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-15-dsh-0-3-0-upgrade-adaptation/](2026-12-15-dsh-0-3-0-upgrade-adaptation/README.md) | 从 vendor/dsh dsh-v0.2.2-rc.5 升到 dsh-v0.3.0-rc.2，本仓（pack 清单/presets/host/客户端/测试/门禁/工具链/工作区）有哪些破坏性适配点，哪些无需改动？ | [2026-12-15-dsh-0-3-0-upgrade-adaptation](../issues/2026-12-15-dsh-0-3-0-upgrade-adaptation.md) | 1 份 |
+
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
 此前已结题归档的所有研究题（涵盖产品旅程、workspace 边界、第七维审计、DSH 编排与 UX 调研、TS 迁移、门禁效能与开发态隔离等）已连同其消费者卡迁入 [_archive/research/README.md](../_archive/research/README.md)。常青结论均已晋升进 `docs/` 或 `openspec/rejected/`；热窗外的历史题名与卡正文按需通过 `pnpm backlog:history <id>` 从 Git 历史直读。引用归档材料不使研究「复活」。活跃题见上表；归档题名见 [_archive/research/README.md](../_archive/research/README.md)，本页不重复逐文件清单。
