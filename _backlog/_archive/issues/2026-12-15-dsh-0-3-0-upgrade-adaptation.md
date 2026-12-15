@@ -5,7 +5,7 @@ type: Task
 review: user
 reviewed: 2026-12-16
 reviewer: human:bowhead
-review_note: AC1..AC8 itemized under ## 落地关联; final full verify/test counts to be backfilled after the 0.7.0 release cut/tag.
+review_note: AC1..AC8 itemized under ## 落地关联; final `pnpm verify --strict-warnings` 32/32 gates PASS and `pnpm test` 315 files / 2969 tests PASS on the 0.7.0 tree.
 ---
 
 # Issue: DSH 0.3.0 升级适配：vendor/dsh 0.2.2-rc.5 → 0.3.0-rc.2 及本仓适配
@@ -144,12 +144,12 @@ review_note: AC1..AC8 itemized under ## 落地关联; final full verify/test cou
 AC 证据（待最终 release cut 后把 AC7 的完整输出计入）：
 
 - AC1: vendor/dsh 干净同步到 dsh-v0.3.0-rc.2（3c8592f5…），gitlink 指向该 commit，`git -C vendor/dsh status --porcelain` 为空；`vendor/MANIFEST.json` 24 个 reviewedUpgradeGuides 与盘上目录双向一致；`checks/gates/vendor.ts` 新 tag；framework/vendor/pack gate 通过。
-- AC2: pack/root engines.dsh `>=0.3.0-rc.2 <0.4.0-0`、Node `^24.22.3 || >=26.13.1`、React 19、workspace globs/overrides/allowBuilds/pi-ai 1.9.0 补丁；`pnpm install` 成功；版本 0.7.0（root/pack 一致），release carriers/artifact baseline 随 pin 走（`pnpm export-dist` 后补齐）。
+- AC2: pack/root engines.dsh `>=0.3.0-rc.2 <0.4.0-0`、Node `^24.22.3 || >=26.13.1`、React 19、workspace globs/overrides/allowBuilds/pi-ai 1.9.0 补丁；`pnpm install` 成功；版本 0.7.0（root/pack 一致），release carriers/artifact baseline 随 pin 走；`pnpm export-dist` 生成 `dsh-bizsim-pack-0.7.0.tgz` 与 `checks/release/artifact-manifest.json`（baseline `dsh-v0.3.0-rc.2`，sha256 `af3dc2e6a592700acf8434e5db4d80b41218f7e49aa8c21706288582390f62b8`）。
 - AC3: `cordis.patch.yml` 删除 ui-settings-plugins/ui-settings-plugin-inventory，禁用行 26；`tests/contracts/dsh-bundle-composition.spec.ts` 与 surface/profile-smoke 证明组合零 unmatched row；`platform/deployment` delta 已归档。
 - AC4: `tests/lib/host/host-typed-tools.spec.ts` 证明按 Agent 可见性与 guard、`bizsim_enter_case` 的进入/拒绝/外逃/所有权/worker/viewer 路径；start skill 改用它；`tool-parity.spec.ts`、`carrier-consistency.spec.ts` 通过。
 - AC5: `tests/lib/cockpit/routes-adversarial.spec.ts`、`tests/contracts/dsh-loader-composition.spec.ts`、`tests/checks/eval/eval-runner.test.ts` 证明读路由 anonymous、写路由经 connection.admit 且已认证调用成功、未认证/缺失服务 fail-closed；`cockpit/projection` delta 已归档。
-- AC6: preset tool-fs 全部 `applyPatch: false`；React 19 client tests/whole-client；`dsh-client-contracts.spec.ts` ui-primitives `/client` 路径；whole-client disabled 列表移除两包；`snapshots/surface/assembled.json` 重录（238 rows）与 `tests/fixtures/page/*` 重录（0.3.0 keyless replay 清洗）；README/CHANGELOG/发布文档/`_dist/安装手册.md`（export-dist 后）同步。
-- AC7: `pnpm openspec:check` PASS（记录于 2026-12-16）；目标完整 `pnpm verify --strict-warnings`、`pnpm test` 在 0.7.0 release cut/tag 后执行并回填（见 change Delivery Record）。
+- AC6: preset tool-fs 全部 `applyPatch: false`；React 19 client tests/whole-client；`dsh-client-contracts.spec.ts` ui-primitives `/client` 路径；whole-client disabled 列表移除两包；`snapshots/surface/assembled.json` 重录（238 rows）与 `tests/fixtures/page/*` 重录（0.3.0 keyless replay 清洗）；README/CHANGELOG/发布文档/`_dist/安装手册.md`（export-dist 生成）同步。
+- AC7: `pnpm openspec:check` PASS；`pnpm verify --strict-warnings` PASS（32/32 gates，report `runtime/reports/verify/2026-12-15T16-07-14-977Z.json`）；`pnpm test` PASS（315 files / 2969 tests，log `runtime/logs/full-test-final-2.log`），见三个 change Delivery Record。
 - AC8: 三个 change 按顺序归档至 `openspec/changes/archive/2026-12-16-dsh-0-3-0-upgrade-adaptation/`、`openspec/changes/archive/2026-12-16-dsh-0-3-0-host-adaptation/`、`openspec/changes/archive/2026-12-16-dsh-0-3-0-session-event-adaptation/`；研究题归档至 `_backlog/_archive/research/2026-12-15-dsh-0-3-0-upgrade-adaptation/`；T-029..T-032 不触发已写入三个 change 的 Delivery Record；本卡关闭（`pnpm openspec:archive ... --close`）。
 
 ## 实施期补充（研究遗漏，见研究材料 §9）
