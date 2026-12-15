@@ -486,24 +486,20 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M46',
     name: 'cockpit projection route skips run-set-as-workspace refusal',
     file: 'packages/bizsim-pack/src/cockpit/routes.ts',
-    from: `function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void | Promise<void> {
-  const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
-  if (method !== 'GET' && method !== 'HEAD') {
-    send(res, 405, { error: 'projection is a read-only route; use GET', code: 'method-not-allowed' })
+    from: `  const onRunSet = runSetRefusal(req)
+  if (onRunSet) {
+    send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
     return
   }
-  const url = new URL(req.url ?? '/', 'http://localhost')
-  const onRunSet = runSetRefusal(req)
-  if (onRunSet) {`,
-    to: `function projectionRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void | Promise<void> {
-  const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
-  if (method !== 'GET' && method !== 'HEAD') {
-    send(res, 405, { error: 'projection is a read-only route; use GET', code: 'method-not-allowed' })
+  const run = runFrom(req)
+  const detail = url.searchParams.get('detail')`,
+    to: `  const onRunSet = runSetRefusal(req)
+  if (false && onRunSet) {
+    send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
     return
   }
-  const url = new URL(req.url ?? '/', 'http://localhost')
-  const onRunSet = runSetRefusal(req)
-  if (false && onRunSet) {`,
+  const run = runFrom(req)
+  const detail = url.searchParams.get('detail')`,
     suite: 'tests/lib/cockpit/routes-adversarial.spec.ts',
   },
   {
@@ -590,8 +586,8 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M57',
     name: 'decision-studio WhatIfLab skips overrides reset when switching runPath',
     file: 'packages/bizsim-pack/src/client/decision/studio-labs.tsx',
-    from: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n    }',
-    to: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n    }',
+    from: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n      setLocalDraftSent(false)\n    }',
+    to: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setLocalDraftSent(false)\n    }',
     suite: 'tests/contracts/cockpit-studio.spec.ts',
   },
   {
@@ -716,19 +712,17 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M71',
     name: 'typed-tools per-Agent visibility exposes Lead tools to worker and unbound sessions',
     file: 'packages/bizsim-pack/src/host/typed-tools.ts',
-    from: '      active = isLeadActiveCase(ctx, agent)',
-    to: '      active = true',
+    from: '    active = isLeadActiveCase(ctx, agent)',
+    to: '    active = true',
     suite: 'tests/lib/host/host-typed-tools.spec.ts',
   },
   {
     id: 'M72',
     name: 'typed-tools monotonic guard bypasses active case Lead check on leaked toolSet',
     file: 'packages/bizsim-pack/src/host/typed-tools.ts',
-    from: `    tools.guard((execution) => {
-      if (!BIZSIM_TYPED_TOOL_NAME_SET.has(execution.name)) return undefined
+    from: `      if (!BIZSIM_TYPED_TOOL_NAME_SET.has(execution.name)) return undefined
       if (isLeadActiveCase(ctx, execution.agent)) return undefined`,
-    to: `    tools.guard((execution) => {
-      if (!BIZSIM_TYPED_TOOL_NAME_SET.has(execution.name)) return undefined
+    to: `      if (!BIZSIM_TYPED_TOOL_NAME_SET.has(execution.name)) return undefined
       if (true || isLeadActiveCase(ctx, execution.agent)) return undefined`,
     suite: 'tests/lib/host/host-typed-tools.spec.ts',
   },
