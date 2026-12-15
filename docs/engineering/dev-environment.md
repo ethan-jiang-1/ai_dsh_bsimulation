@@ -79,6 +79,16 @@ Do not "fix" this by exporting the key or writing `~/.dsh`.
 4. Never start a second host on the dev home and never touch port 3080; the
    recorded server is reused as-is, so the URL stays stable.
 
+**Zero-approval launch.** Launching or restarting must not open an approval
+card. Never call `plugin_manager` while launching — especially not `list_plugins`
+or `list_bundles` to discover what is installed: DSH requires
+`danger-full-access` for every `plugin_manager` action, so even a read opens an
+approval and the launch stalls. Read the recorded server from
+`runtime/gui.state`, the configured pack from the profile's `package.json` /
+`cordis.patch.yml`, or ask the launcher with `bash tools/dev/gui.sh --json`.
+If any launch step would request approval, stop and use the wrapper instead of
+asking the user to approve a launch.
+
 The dev wrapper is not a second launch order. The supported order is still
 profile → install → `dsh --profile bizsim`
 ([distribution/contract](../distribution/contract.md#the-supported-path)); the wrapper adds the isolated
