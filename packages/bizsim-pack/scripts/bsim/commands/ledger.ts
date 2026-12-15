@@ -8,7 +8,7 @@ import { asText, errorMessageOf } from '../../../src/lib/value.ts'
 
 /** CLI command for `bsim decide <runDir> ...`. */
 export const decide = {
-  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',
+  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--call-id <id>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',
   positionalMax: 1,
   flags: {
     type: { type: 'string' },
@@ -18,6 +18,7 @@ export const decide = {
     digest: { type: 'string' },
     owner: { type: 'string' },
     note: { type: 'string' },
+    'call-id': { type: 'string' },
     'authorize-candidates': { type: 'boolean' },
   },
   run({ positional, flags }) {
@@ -30,6 +31,7 @@ export const decide = {
       owner: optionalText(flags, 'owner', 'human'),
       note: optionalText(flags, 'note', ''),
       digest: optionalText(flags, 'digest', null),
+      callId: optionalText(flags, 'call-id', null),
       authorizeCandidates: flags['authorize-candidates'] === true,
     })
     process.stdout.write(`${id}\n`)

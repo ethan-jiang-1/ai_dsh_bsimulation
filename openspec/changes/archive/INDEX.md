@@ -90,6 +90,7 @@
 | [2026-12-14-view-session-durable-isolation](2026-12-14-view-session-durable-isolation/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | `POST /bizsim/session/enter` with `mode: 'view'` opens a read-only viewer on a case. The host marks that session in a process-local `Set`, and the DS… | — |
 | [2026-12-14-write-failure-identity](2026-12-14-write-failure-identity/proposal.md) | 2026-12-14 | — | 0 | 0 | 0 | A failed case-file write or audit append currently shows the host's absolute path, the temp file name, and the kernel errno: ```text bsim: could not … | — |
 | [2026-12-15-mutant-blindspots-baseline-guard-and-gate-cap](2026-12-15-mutant-blindspots-baseline-guard-and-gate-cap/proposal.md) | 2026-12-15 | — | 0 | 0 | 0 | 1. `checks/mutants/run.ts` currently tracks 62 curated mutants skewed heavily toward document parsers (`M1..M47`), with only 1 mutant in `egress.ts` … | — |
+| [2026-12-15-pack-compat-entry-and-decision-idempotency](2026-12-15-pack-compat-entry-and-decision-idempotency/proposal.md) | 2026-12-15 | run/lifecycle, run/protocol | 0 | 2 | 0 | Cross-minor same-schema cases (such as `0.6.1` opened under `0.6.5`) are deadlocked at the case-local `bin/bsim.mjs` entrypoint before `accept-pack`,… | — |
 
 ## Sealed epochs
 

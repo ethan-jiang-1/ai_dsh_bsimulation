@@ -55,6 +55,7 @@ export interface AppendDecisionInput {
   readonly note?: string | undefined
   readonly owner?: string | undefined
   readonly digest?: string | null | undefined
+  readonly callId?: string | null | undefined
   readonly authorizeCandidates?: boolean | undefined
   /**
    * Whole documents that must land in the same commit as the row, rendered from
@@ -228,6 +229,161 @@ function resolveDispositionCandidate(
   return candidate === 'none' ? state.active_candidate : candidate
 }
 
+const CALL_ID_RE = /^[A-Za-z0-9._:@/-]{1,128}$/
+
+function normalizeCallId(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null
+  if (typeof raw !== 'string' || !CALL_ID_RE.test(raw)) {
+    throw new Error('invalid call_id: expected 1-128 characters [A-Za-z0-9._:@/-]')
+  }
+  return raw
+}
+
+function findIdempotentDecision(
+  runDir: string,
+  callId: string,
+  type: string,
+  option: string,
+  candidate: string,
+  candidates: string | null,
+): string | null {
+  const existing = decisionRows(runDir).find(row => decisionNoteValue(row.note, 'call_id') === callId)
+  if (!existing) return null
+  if (existing.type !== type || existing.option !== option) {
+    throw new Error(`call_id ${callId} already recorded for ${existing.id} (${existing.type} ${existing.option})`)
+  }
+  const normalizedCandidates = candidates
+    ? asText(candidates).split(',').map(id => id.trim()).filter(Boolean).join(',')
+    : null
+  const candidateConflict = (normalizedCandidates !== null && existing.candidate !== normalizedCandidates)
+    || (normalizedCandidates === null && candidate !== 'none' && existing.candidate !== candidate)
+  if (candidateConflict) {
+    throw new Error(`call_id ${callId} already recorded for ${existing.id} with candidate ${existing.candidate}`)
+  }
+  return existing.id
+}
+
+function assertCandidateDir(runDir: string, files: ReturnType<typeof caseFiles>, id: string): void {
+  if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error(`invalid candidate id: ${id}`)
+  const dir = path.join(runDir, 'candidates', id)
+  if (!files.exists(dir) || !files.stat(dir)?.isDirectory()) {
+    throw new Error(`candidate ${id} has no candidates/${id}/ directory`)
+  }
+}
+
+function resolveSelectionCandidate(
+  runDir: string,
+  files: ReturnType<typeof caseFiles>,
+  option: string,
+  candidate: string,
+  candidates: string | null,
+): string {
+  if (option === 'select' && candidate === 'none' && !candidates) {
+    throw new Error('candidate_selection select requires --candidate <id> or --candidates <id,id,id>')
+  }
+  if (candidates) {
+    // One H1 answer records the complete comparison set: 1-3 distinct,
+    // existing candidate ids in one row. Baseline/no-action lives outside
+    // this column and never counts toward the cap. Only the retry flow may
+    // open another round: an unchanged-set H1 reconfirmation, allowed only
+    // after an owner PLAN revision that invalidated a recorded PEV-C
+    // digest for at least one member.
+    const ids = asText(candidates).split(',').map(id => id.trim()).filter(Boolean)
+    const prior = comparisonSet(runDir)
+    if (prior) {
+      if (ids.join(',') !== prior.join(',')) {
+        throw new Error('retry confirmation must reconfirm the unchanged comparison set')
+      }
+      if (retryExhausted(runDir, ids)) {
+        throw new Error('retry cap exhausted for the comparison set; the candidate route is terminal-blocked with no H2 or FINAL')
+      }
+      const revised = ids.some((id) => {
+        const recorded = latestPevDigest(runDir, id)
+        return recorded !== null && recorded !== planDigest(runDir, id)
+      })
+      if (!revised) {
+        throw new Error('comparison set already confirmed; a retry needs an owner PLAN revision that invalidates a recorded PEV-C digest')
+      }
+    }
+    if (ids.length < 1 || ids.length > 3) {
+      throw new Error('the comparison set allows at most 3 user candidates')
+    }
+    if (new Set(ids).size !== ids.length) {
+      throw new Error('comparison set members must be distinct candidate ids')
+    }
+    for (const id of ids) {
+      assertCandidateDir(runDir, files, id)
+    }
+    return ids.join(',')
+  }
+  if (option === 'select' && candidate !== 'none') {
+    // A confirmed set is the H1 fact; one selection may pick a member, but a
+    // candidate outside the set would silently replace it (BUG-167).
+    const members = comparisonSet(runDir)
+    if (members && !members.includes(candidate)) {
+      throw new Error('a single selection cannot replace the confirmed comparison set; record a PLAN revision and reconfirm the set')
+    }
+    if (members && members.length > 1) {
+      throw new Error(
+        'a single selection cannot shrink the multi-candidate comparison set; '
+        + 'reconfirm the full set with --candidates after a PLAN revision',
+      )
+    }
+    assertCandidateDir(runDir, files, candidate)
+  }
+  return candidate
+}
+
+function assertAdoptionGuardsReady(runDir: string, state: RunState): void {
+  const briefRes = readJsonObject(runDir, 'assessment/DECISION.json')
+  if (!briefRes.ok) {
+    if (briefRes.status !== 'absent') {
+      throw new Error(
+        `cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(briefRes)}`,
+      )
+    }
+    // A current-schema case at simulated and later phase owns a brief: its
+    // absence is missing evidence, not a legacy run to adopt blind (BUG-740).
+    const schemaVersion = stateSchemaVersion(state)
+    const requiresBrief = schemaVersion >= BRIEF_SCHEMA_VERSION
+      && (PHASES as readonly string[]).indexOf(state.phase) >= (PHASES as readonly string[]).indexOf('simulated')
+    if (requiresBrief) {
+      throw new Error(
+        `adopt requires assessment/DECISION.json at ${state.phase} for run schema v${schemaVersion}; `
+          + 'the critical guards cannot be verified without it',
+      )
+    }
+    return
+  }
+  const open = adoptionGuardsOpen(briefRes.value)
+  if (open.length > 0) {
+    const ids = open.map(guard => asText(guard.id)).join(', ')
+    throw new Error(`critical guard unsatisfied; adoption requires verified guard evidence (${ids})`)
+  }
+}
+
+function resolveDispositionCommitCandidate(
+  runDir: string,
+  state: RunState,
+  option: string,
+  candidate: string,
+): string {
+  if (option === 'adopt') {
+    assertAdoptionGuardsReady(runDir, state)
+  }
+  if (state.run_type === 'decision_review') {
+    const setMembers = comparisonSet(runDir)
+    if (setMembers && retryExhausted(runDir, setMembers)) {
+      throw new Error('candidate route is terminal-blocked: the retry cap is exhausted, so no H2 disposition or FINAL can be recorded')
+    }
+    return resolveDispositionCandidate(runDir, state, candidate, setMembers)
+  }
+  if (candidate !== 'none') {
+    throw new Error(`candidate_disposition on ${state.run_type} must not name a candidate`)
+  }
+  return 'none'
+}
+
 /** Append one confirmed human decision row and update `state.json` under the run lock. */
 export function appendDecision(runDir: string, input: AppendDecisionInput): string {
   const {
@@ -238,8 +394,10 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
     note = '',
     owner = 'human',
     digest = null,
+    callId: rawCallId = null,
     authorizeCandidates = false,
   } = input
+  const callId = normalizeCallId(rawCallId)
   const files = caseFiles(runDir)
   assertAgentPack(runDir)
   if (!(DECISION_TYPES as readonly string[]).includes(type)) {
@@ -274,115 +432,23 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
   const facts: string[] = []
   if (digest) facts.push(`basis_digest=${digest}`)
   if (type === 'frame_run') facts.push(`candidate_drafting=${authorizeCandidates ? 'authorized' : 'not_authorized'}`)
+  if (callId) facts.push(`call_id=${callId}`)
   // Machine facts come first: a user note that repeats a fact key must not
   // shadow the recorded value for the readers.
   const noteText = [...facts, note].filter(Boolean).join('; ')
   return withLock(runDir, () => {
+    if (callId) {
+      const existingId = findIdempotentDecision(runDir, callId, type, option, candidate, candidates)
+      if (existingId) return existingId
+    }
     const state = readState(runDir)
     const rejection = decisionRejection(runDir, state, type, option)
     if (rejection) throw new Error(rejection)
     let effectiveCandidate = candidate
     if (type === 'candidate_selection') {
-      if (option === 'select' && candidate === 'none' && !candidates) {
-        throw new Error('candidate_selection select requires --candidate <id> or --candidates <id,id,id>')
-      }
-      if (candidates) {
-        // One H1 answer records the complete comparison set: 1-3 distinct,
-        // existing candidate ids in one row. Baseline/no-action lives outside
-        // this column and never counts toward the cap. Only the retry flow may
-        // open another round: an unchanged-set H1 reconfirmation, allowed only
-        // after an owner PLAN revision that invalidated a recorded PEV-C
-        // digest for at least one member.
-        const ids = asText(candidates).split(',').map(id => id.trim()).filter(Boolean)
-        const prior = comparisonSet(runDir)
-        if (prior) {
-          if (ids.join(',') !== prior.join(',')) {
-            throw new Error('retry confirmation must reconfirm the unchanged comparison set')
-          }
-          if (retryExhausted(runDir, ids)) {
-            throw new Error('retry cap exhausted for the comparison set; the candidate route is terminal-blocked with no H2 or FINAL')
-          }
-          const revised = ids.some((id) => {
-            const recorded = latestPevDigest(runDir, id)
-            return recorded !== null && recorded !== planDigest(runDir, id)
-          })
-          if (!revised) {
-            throw new Error('comparison set already confirmed; a retry needs an owner PLAN revision that invalidates a recorded PEV-C digest')
-          }
-        }
-        if (ids.length < 1 || ids.length > 3) {
-          throw new Error('the comparison set allows at most 3 user candidates')
-        }
-        if (new Set(ids).size !== ids.length) {
-          throw new Error('comparison set members must be distinct candidate ids')
-        }
-        for (const id of ids) {
-          if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error(`invalid candidate id: ${id}`)
-          const dir = path.join(runDir, 'candidates', id)
-          if (!files.exists(dir) || !files.stat(dir)?.isDirectory()) {
-            throw new Error(`candidate ${id} has no candidates/${id}/ directory`)
-          }
-        }
-        effectiveCandidate = ids.join(',')
-      } else if (option === 'select' && candidate !== 'none') {
-        // A confirmed set is the H1 fact; one selection may pick a member, but a
-        // candidate outside the set would silently replace it (BUG-167).
-        const members = comparisonSet(runDir)
-        if (members && !members.includes(candidate)) {
-          throw new Error('a single selection cannot replace the confirmed comparison set; record a PLAN revision and reconfirm the set')
-        }
-        if (members && members.length > 1) {
-          throw new Error(
-            'a single selection cannot shrink the multi-candidate comparison set; '
-            + 'reconfirm the full set with --candidates after a PLAN revision',
-          )
-        }
-        if (!/^[A-Za-z0-9._-]+$/.test(candidate)) throw new Error(`invalid candidate id: ${candidate}`)
-        const dir = path.join(runDir, 'candidates', candidate)
-        if (!files.exists(dir) || !files.stat(dir)?.isDirectory()) {
-          throw new Error(`candidate ${candidate} has no candidates/${candidate}/ directory`)
-        }
-      }
-    }
-    if (type === 'candidate_disposition') {
-      if (option === 'adopt') {
-        const briefRes = readJsonObject(runDir, 'assessment/DECISION.json')
-        if (!briefRes.ok) {
-          if (briefRes.status !== 'absent') {
-            throw new Error(
-              `cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(briefRes)}`,
-            )
-          }
-          // A current-schema case at simulated and later phase owns a brief: its
-          // absence is missing evidence, not a legacy run to adopt blind (BUG-740).
-          const schemaVersion = stateSchemaVersion(state)
-          const requiresBrief = schemaVersion >= BRIEF_SCHEMA_VERSION
-            && (PHASES as readonly string[]).indexOf(state.phase) >= (PHASES as readonly string[]).indexOf('simulated')
-          if (requiresBrief) {
-            throw new Error(
-              `adopt requires assessment/DECISION.json at ${state.phase} for run schema v${schemaVersion}; `
-                + 'the critical guards cannot be verified without it',
-            )
-          }
-        } else {
-          const open = adoptionGuardsOpen(briefRes.value)
-          if (open.length > 0) {
-            const ids = open.map(guard => asText(guard.id)).join(', ')
-            throw new Error(`critical guard unsatisfied; adoption requires verified guard evidence (${ids})`)
-          }
-        }
-      }
-      if (state.run_type === 'decision_review') {
-        const setMembers = comparisonSet(runDir)
-        if (setMembers && retryExhausted(runDir, setMembers)) {
-          throw new Error('candidate route is terminal-blocked: the retry cap is exhausted, so no H2 disposition or FINAL can be recorded')
-        }
-        effectiveCandidate = resolveDispositionCandidate(runDir, state, candidate, setMembers)
-      } else if (candidate !== 'none') {
-        throw new Error(`candidate_disposition on ${state.run_type} must not name a candidate`)
-      } else {
-        effectiveCandidate = 'none'
-      }
+      effectiveCandidate = resolveSelectionCandidate(runDir, files, option, candidate, candidates)
+    } else if (type === 'candidate_disposition') {
+      effectiveCandidate = resolveDispositionCommitCandidate(runDir, state, option, candidate)
     }
     const id = nextDecisionId(runDir)
     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`

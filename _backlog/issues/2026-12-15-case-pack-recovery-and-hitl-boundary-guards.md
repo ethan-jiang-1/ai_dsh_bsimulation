@@ -64,3 +64,7 @@ type: Feature
 - why_this_many: 案件入口兼容解析与决策账本幂等（`run/lifecycle` + `run/protocol`）和宿主工具写围栏、检查点提问事前守卫及 Lead 技能纠偏（`agent/orchestration` + `run/protocol`）分属 CLI/账本恢复边界与宿主运行时守卫/技能边界，拆为 2 个 `protected` 变更严守每变更 <= 2 个 capability（`R-049`）且均可独立测试与归档。
 - not_split_because: 变更 1 内 `bin/bsim.mjs` 兼容白名单、决策 `call_id` 幂等去重与 `RunPhase`/`RunStatus` 状态类型收敛同属包版本与单写者 CLI 恢复契约；变更 2 内 `human/FEEDBACK.md`/`deliverables/FINAL*.md` 写围栏、`ask_user_question` 保留前缀阶段/条件守卫与 `start`/`COMMUNICATION` 话术修正同属防止越级伪造决定的模型出站边界。
 - landing_order: 1. pack-compat-entry-and-decision-idempotency -> 2. feedback-write-fence-and-checkpoint-ask-guard
+
+## 落地关联
+
+- change: `pack-compat-entry-and-decision-idempotency` (archived 2026-12-15)

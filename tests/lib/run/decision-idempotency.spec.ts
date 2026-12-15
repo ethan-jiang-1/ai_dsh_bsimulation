@@ -1,0 +1,152 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { appendDecision, decisionNoteValue, decisionRows } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { PHASES, STATUSES, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { RUN_PHASES, RUN_STATUSES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
+import { freshRun, runCliInProcess } from '../../helpers/run.ts'
+
+test('shared RunPhase/RunStatus enums align exactly with state.ts PHASES/STATUSES', () => {
+  assert.deepEqual([...RUN_PHASES], [...PHASES])
+  assert.deepEqual([...RUN_STATUSES], [...STATUSES])
+})
+
+test('appendDecision deduplicates identical call_id retries idempotently and rejects conflicts or spoofing', () => {
+  const runDir = freshRun()
+
+  const firstId = appendDecision(runDir, {
+    type: 'frame_run',
+    option: 'confirm',
+    owner: 'human',
+    callId: 'call_h0_001',
+    note: 'call_id=spoofed_note_value',
+  })
+  assert.equal(firstId, 'DEC-001')
+  const afterFirst = readState(runDir)
+  const firstRevision = afterFirst.revision
+
+  // Identical retry returns the same DEC-* without adding a second row or mutating state.
+  const retryId = appendDecision(runDir, {
+    type: 'frame_run',
+    option: 'confirm',
+    owner: 'human',
+    callId: 'call_h0_001',
+    note: 'call_id=spoofed_note_value',
+  })
+  assert.equal(retryId, firstId)
+  const rowsAfterRetry = decisionRows(runDir)
+  assert.equal(rowsAfterRetry.length, 1)
+  assert.equal(decisionNoteValue(rowsAfterRetry[0]?.note, 'call_id'), 'call_h0_001')
+  assert.equal(readState(runDir).revision, firstRevision)
+
+  // Reusing the same call_id with a different option or type must fail closed.
+  assert.throws(
+    () => appendDecision(runDir, {
+      type: 'frame_run',
+      option: 'revise',
+      owner: 'human',
+      callId: 'call_h0_001',
+    }),
+    /call_id.*already recorded|conflict/i,
+  )
+  assert.equal(decisionRows(runDir).length, 1)
+
+  // Empty or malformed call_id fails closed.
+  for (const badCallId of ['', '   ', 'bad;call|id']) {
+    assert.throws(
+      () => appendDecision(runDir, {
+        type: 'frame_run',
+        option: 'revise',
+        owner: 'human',
+        callId: badCallId,
+      }),
+      /invalid.*call_id|call_id/i,
+    )
+  }
+
+  // Different call_id appends normally.
+  const secondId = appendDecision(runDir, {
+    type: 'frame_run',
+    option: 'revise',
+    owner: 'human',
+    callId: 'call_h0_002',
+  })
+  assert.equal(secondId, 'DEC-002')
+  assert.equal(decisionRows(runDir).length, 2)
+})
+
+test('appendDecision call_id checks candidate and candidates match on candidate_selection retries', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true })
+  fs.mkdirSync(path.join(runDir, 'candidates/C2'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '# PLAN\n', 'utf8')
+  fs.writeFileSync(path.join(runDir, 'candidates/C2/PLAN.md'), '# PLAN\n', 'utf8')
+  // Seed reviewed state + review_route candidates so candidate_selection is legal.
+  const statePath = path.join(runDir, 'state.json')
+  const state = JSON.parse(fs.readFileSync(statePath, 'utf8')) as { phase: string; status: string }
+  state.phase = 'reviewed'
+  fs.writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+  appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'human' })
+
+  const selId = appendDecision(runDir, {
+    type: 'candidate_selection',
+    option: 'select',
+    candidates: 'C1,C2',
+    owner: 'human',
+    callId: 'call_h1_cand',
+  })
+  const retrySel = appendDecision(runDir, {
+    type: 'candidate_selection',
+    option: 'select',
+    candidates: 'C1,C2',
+    owner: 'human',
+    callId: 'call_h1_cand',
+  })
+  assert.equal(retrySel, selId)
+  assert.throws(
+    () => appendDecision(runDir, {
+      type: 'candidate_selection',
+      option: 'select',
+      candidates: 'C1',
+      owner: 'human',
+      callId: 'call_h1_cand',
+    }),
+    /call_id.*candidate/i,
+  )
+  assert.throws(
+    () => appendDecision(runDir, {
+      type: 'candidate_selection',
+      option: 'select',
+      candidate: 'C2',
+      owner: 'human',
+      callId: 'call_h1_cand',
+    }),
+    /call_id.*candidate/i,
+  )
+})
+
+test('bsim decide --call-id exposes idempotent CLI retries without duplicating DEC rows', async () => {
+  const runDir = freshRun()
+  const first = await runCliInProcess([
+    'decide',
+    runDir,
+    '--type', 'frame_run',
+    '--option', 'confirm',
+    '--call-id', 'cli_call_01',
+  ])
+  assert.equal(first.status, 0, first.stderr)
+  assert.equal(first.stdout.trim(), 'DEC-001')
+
+  const second = await runCliInProcess([
+    'decide',
+    runDir,
+    '--type', 'frame_run',
+    '--option', 'confirm',
+    '--call-id', 'cli_call_01',
+  ])
+  assert.equal(second.status, 0, second.stderr)
+  assert.equal(second.stdout.trim(), 'DEC-001')
+  const ledger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
+  assert.equal(ledger.match(/\| DEC-\d+ \|/g)?.length ?? 0, 1)
+})

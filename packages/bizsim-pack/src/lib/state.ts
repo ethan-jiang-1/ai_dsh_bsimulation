@@ -12,21 +12,16 @@ import {
   resolveSimulationDeclaration,
 } from '../shared/methods/registry.ts'
 import {
+  RUN_PHASES,
+  RUN_STATUSES,
+} from '../shared/contracts.ts'
+import {
   DEFAULT_SIMULATION_METHOD,
   DEFAULT_SIMULATION_METHOD_VERSION,
   type SimulationMethodDeclaration,
 } from '../shared/methods/types.ts'
 
-export const PHASES = [
-  'intake',
-  'framed',
-  'basis',
-  'simulated',
-  'reviewed',
-  'candidates',
-  'validated',
-  'closed',
-] as const
+export const PHASES = RUN_PHASES
 
 export const TRANSITIONS: Readonly<Record<string, readonly string[]>> = {
   intake: ['framed'],
@@ -48,14 +43,7 @@ export type RunLanguage = (typeof LANGUAGES)[number]
 /** Current run-contract version; bumped when a new required artifact/gate lands. */
 export const RUN_SCHEMA_VERSION = 12
 
-export const STATUSES = [
-  'draft_by_agent',
-  'human_review_needed',
-  'accepted_working_view',
-  'closed_unpublished',
-  'blocked',
-  'superseded',
-] as const
+export const STATUSES = RUN_STATUSES
 
 export interface AgentPackState {
   readonly name: string

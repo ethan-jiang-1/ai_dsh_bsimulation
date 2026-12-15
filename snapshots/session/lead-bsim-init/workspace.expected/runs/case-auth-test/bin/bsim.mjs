@@ -74,6 +74,15 @@ if (explicit) {
   viaNode('BSIM_PACK', cli);
 }
 
+const COMPAT_FALLBACK_VERBS = new Set(['accept-pack', 'migrate-case', 'status']);
+const subcommand = args[0] === '--which'
+  ? (args[1] ?? '')
+  : (args.find((arg) => !arg.startsWith('-')) ?? '');
+const preferredPack = (list) => {
+  const sorted = [...list].sort((a, b) => (a.name === 'bizsim' ? -1 : b.name === 'bizsim' ? 1 : a.name.localeCompare(b.name)));
+  return sorted[0];
+};
+
 const recorded = recordedVersions();
 const packs = installedPacks();
 if (recorded.length > 0) {
@@ -89,6 +98,13 @@ if (recorded.length > 0) {
   }
   if (matched) {
     viaNode('INSTALLED_PACK', path.join(matched.dir, 'scripts/bsim/cli.mjs'), ` recorded=dsh-bizsim-pack@${matchedVersion}`);
+  } else if (packs.length > 0 && COMPAT_FALLBACK_VERBS.has(subcommand)) {
+    const preferred = preferredPack(packs);
+    viaNode(
+      'INSTALLED_PACK_COMPAT',
+      path.join(preferred.dir, 'scripts/bsim/cli.mjs'),
+      ` recorded=dsh-bizsim-pack@${recorded[0]} fallback=${preferred.name}@${preferred.version ?? 'unknown'}`,
+    );
   } else if (packs.length > 0) {
     const found = packs.map((pack) => `${pack.name}@${pack.version ?? 'unknown'}`).join(', ');
     const expected = recorded.map((version) => `dsh-bizsim-pack@${version}`).join(' or ');
@@ -96,8 +112,7 @@ if (recorded.length > 0) {
   }
 } else if (packs.length > 0) {
   // A legacy/imported case records no version: `bizsim` first, then by name.
-  packs.sort((a, b) => (a.name === 'bizsim' ? -1 : b.name === 'bizsim' ? 1 : a.name.localeCompare(b.name)));
-  const preferred = packs[0];
+  const preferred = preferredPack(packs);
   viaNode('INSTALLED_PACK', path.join(preferred.dir, 'scripts/bsim/cli.mjs'));
 }
 

@@ -8,8 +8,28 @@ export type PaceId = 'auto' | 'fast' | 'medium' | 'slow' | 'custom'
 export type EvidencePrefId = 'auto' | 'bp_only' | 'public_research' | 'internal_data' | 'named_human' | 'custom'
 export type OutputFormatId = 'auto' | 'brief' | 'one_pager' | 'board_memo' | 'custom'
 
-export type RunPhase = 'intake' | 'framed' | 'basis' | 'scenarios' | 'assessed' | 'reviewed' | 'candidates' | 'validated' | 'closed'
-export type RunStatus = 'active' | 'blocked' | 'superseded' | 'completed'
+export const RUN_PHASES = [
+  'intake',
+  'framed',
+  'basis',
+  'simulated',
+  'reviewed',
+  'candidates',
+  'validated',
+  'closed',
+] as const
+
+export const RUN_STATUSES = [
+  'draft_by_agent',
+  'human_review_needed',
+  'accepted_working_view',
+  'closed_unpublished',
+  'blocked',
+  'superseded',
+] as const
+
+export type RunPhase = (typeof RUN_PHASES)[number]
+export type RunStatus = (typeof RUN_STATUSES)[number]
 export type RunType = 'quick_review' | 'stress_test' | 'decision_review'
 export type ReadinessState = 'ready' | 'ready_with_gaps' | 'not_ready' | 'legacy'
 export type PanelVerdictBucket = 'support' | 'conditional' | 'oppose' | 'other'
