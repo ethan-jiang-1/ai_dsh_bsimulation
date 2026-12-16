@@ -7,7 +7,7 @@ DSH 0.3.0 restricts `create_goal` via `requireDirectHuman` so only turns whose u
 ## 可观察断言
 
 - 入口: Lead 会话首回合收到实质商业想法/BP（`presets/lead/preset.patch.yml` 与 `presets/lead/skills/start/SKILL.md`）
-- 看到: Lead 在调用任何 `ask_user_question`（包括 triage 与 H0）之前先于 direct human 回合完成 `create_goal`；随后 `user-question-reply` 回合无需再建 goal，仍可正常推进并执行 `update_goal complete`，`trace` 门禁 `checkRunGoal` 通过
+- 看到: Lead 在调用任何 `ask_user_question`（包括 triage 与 H0）之前先于 direct human 回合完成 `create_goal`；随后 `user-question-reply` 回合无需再建 goal，待匹配 goal round 或 direct human 回合通过 `update_goal complete` 闭合，最终 `trace` 门禁 `checkRunGoal` 通过
 - 反例: 删除 `start/SKILL.md` 与 `preset.patch.yml` 中“直发消息问询前建 goal / 问询回复无建权限”指令，新增契约测试 `tests/contracts/agent-preset-default.spec.ts` 变红
 
 ## What Changes

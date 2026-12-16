@@ -134,7 +134,7 @@ test('upstream AgentPresetRegistry Config keeps the wholesale row override safe'
   assert.equal(Config.dict.selectedDefault.meta.volatile, true, 'selectedDefault must stay volatile so Settings overrides bundle default')
 })
 
-test('a Lead goal created after answering the intake question card is accepted by the goal authority and satisfies the trace gate', async () => {
+test('a Lead goal created before intake questions satisfies goal authority across question-reply and the trace gate', async () => {
   const leadPatch = fs.readFileSync(at('packages/bizsim-pack/presets/lead/preset.patch.yml'), 'utf8')
   const startSkill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8')
 
@@ -185,7 +185,7 @@ test('a Lead goal created after answering the intake question card is accepted b
   ])
   const turn2QuestionReply = foldTurn([
     { type: 'turn/start' },
-    { type: 'user/message', data: { source: { kind: 'user-question-reply', questionId: 'q-triage' } } },
+    { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'call-triage', outcome: 'answered' } } },
   ])
   const turn3GoalRound = foldTurn([
     { type: 'turn/start' },
@@ -204,17 +204,21 @@ test('a Lead goal created after answering the intake question card is accepted b
     },
   }
 
-  // Negative controls: question-card reply and subagent sessions are rejected by requireDirectHuman.
+  // Negative controls: question-card reply (create and complete) and subagent sessions are rejected.
   assert.throws(
     () => { requireDirectHuman(mockCtx, { agent: leadAgent, turn: turn2QuestionReply }) },
     /direct human turn/,
+  )
+  assert.throws(
+    () => { completionAuthority(mockCtx, { agent: leadAgent, turn: turn2QuestionReply }) },
+    /direct human turn or the current goal round/,
   )
   assert.throws(
     () => { requireDirectHuman(mockCtx, { agent: subAgent, turn: turn1Direct }) },
     /direct human turn/,
   )
 
-  // Positive control: Turn 1 creates goal pre-ask -> goal round & question-reply complete cleanly -> trace passes.
+  // Positive control: Turn 1 creates goal pre-ask -> question-reply progresses intake -> goal round completes cleanly -> trace passes.
   assert.doesNotThrow(() => { requireDirectHuman(mockCtx, { agent: leadAgent, turn: turn1Direct }) })
   assert.equal(completionAuthority(mockCtx, { agent: leadAgent, turn: turn3GoalRound }).kind, 'goal-round')
 
@@ -280,7 +284,12 @@ test('a Lead goal created after answering the intake question card is accepted b
           JSON.stringify({ type: 'user/message', data: { source: { kind: 'user' }, message: { content: 'Evaluate BP' } } }),
           JSON.stringify({ type: 'goal/change', data: { goal: { id: 'goal-intake-1', objective: 'Publish brief with H0/H1/H2', phase: 'active', maxGoalRounds: 12, revision: 1 }, roundsStarted: 0 } }),
           JSON.stringify({ type: 'turn/end', data: { reason: 'completed' } }),
-          JSON.stringify({ type: 'user/message', data: { source: { kind: 'user-question-reply', questionId: 'q-triage' }, message: { content: 'Confirmed scope' } } }),
+          JSON.stringify({ type: 'turn/start' }),
+          JSON.stringify({ type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'call-triage', outcome: 'answered' }, message: { content: 'Confirmed scope' } } }),
+          JSON.stringify({ type: 'assistant/message', data: { message: { content: 'Proceeding with brief' } } }),
+          JSON.stringify({ type: 'turn/end', data: { reason: 'completed' } }),
+          JSON.stringify({ type: 'turn/start' }),
+          JSON.stringify({ type: 'user/message', data: { source: { kind: 'goal', goalId: 'goal-intake-1', revision: 1, round: 1 }, message: { content: 'Goal round completion' } } }),
           JSON.stringify({ type: 'goal/change', data: { goal: { id: 'goal-intake-1', objective: 'Publish brief with H0/H1/H2', phase: 'complete', maxGoalRounds: 12, revision: 2 }, roundsStarted: 1 } }),
           JSON.stringify({ type: 'assistant/message', data: { message: { content: 'Published brief' } } }),
           JSON.stringify({ type: 'turn/end', data: { reason: 'completed' } }),

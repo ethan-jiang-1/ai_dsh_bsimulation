@@ -2,7 +2,7 @@
 
 ## 1. Intake goal authority alignment (BUG-806)
 
-- [x] 1.1 Add RED regression test in `tests/contracts/agent-preset-default.spec.ts` (`a Lead goal created after answering the intake question card is accepted by the goal authority and satisfies the trace gate`) exercising real DSH `goalToolTurnProjectionDefinition` / `requireDirectHuman` / `completionAuthority` + `checkTrace` alongside `preset.patch.yml` & `start/SKILL.md` pre-ask `create_goal` contract assertions; confirm RED before edits.
+- [x] 1.1 Add RED regression test in `tests/contracts/agent-preset-default.spec.ts` (`a Lead goal created before intake questions satisfies goal authority across question-reply and the trace gate`) exercising real DSH `goalToolTurnProjectionDefinition` / `requireDirectHuman` / `completionAuthority` + `checkTrace` alongside `preset.patch.yml` & `start/SKILL.md` pre-ask `create_goal` contract assertions; confirm RED before edits.
 - [x] 1.2 Align `packages/bizsim-pack/presets/lead/preset.patch.yml` (within `R-015` byte caps), `packages/bizsim-pack/presets/lead/skills/start/SKILL.md`, and `packages/bizsim-pack/presets/lead/skills/intake/SKILL.md` (plus `snapshots/session/lead-short/system-prompt.expected.md`, `snapshots/surface/assembled.json`, and `snapshots/session/lead-bsim-init/workspace.expected/`) so substantive direct-human intake creates the durable run goal before any `ask_user_question`.
 - [ ] 1.3 Update `_backlog/bugs/BUG-806-goal-after-question-reply-rejected.md` with RED/GREEN evidence + `## 最小逆向补丁`, mark `已落修`, verify `pnpm backlog:prove-red`, complete independent subagent review, and archive.
 
@@ -22,7 +22,7 @@
 - 台阶: 5（L0 真实 DSH goal authority + pack prompt/skill 组合检查，配合 `snapshot-scenarios.e2e.ts` / `surface.spec.ts`）
 - 实际跑了什么: `npx vitest run tests/contracts/agent-preset-default.spec.ts tests/contracts/presets.spec.ts tests/contracts/carrier-consistency.spec.ts tests/contracts/surface.spec.ts tests/evidence/snapshot-scenarios.e2e.ts`（46/46 通过）；`pnpm build && pnpm typecheck && pnpm lint`（全绿）；`tsx checks/release/profile-smoke.ts --record-surface`（profile/shared/standalone smoke 全通过）
 - 证据坐标: `tests/contracts/agent-preset-default.spec.ts`
-- 先红检查: `npx vitest run tests/contracts/agent-preset-default.spec.ts -t "a Lead goal created after answering"`（补齐对齐前失败，待 commit 后运行 `pnpm backlog:prove-red` 做最终红→绿复现）
+- 先红检查: `npx vitest run tests/contracts/agent-preset-default.spec.ts -t "a Lead goal created before intake questions"`（补齐对齐前失败，待最终提交后重跑 `pnpm backlog:prove-red` 复核红→绿）
 - 未执行的检查: live real-model L3 session (not required for prompt/skill deterministic contract regression)
 
 ## Deviation Register

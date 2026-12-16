@@ -4,7 +4,7 @@
 
 | Card | Trigger | Symptom | Permanent regression |
 |---|---|---|---|
-| `BUG-806` | Substantive Lead intake calls `ask_user_question` before `create_goal`; human replies via question card (`source.kind === 'user-question-reply'`) | `create_goal` is rejected (`requires a direct human turn`) and subsequent `bsim check --gate trace` fails `no run goal recorded in the Lead log` | `tests/contracts/agent-preset-default.spec.ts` :: `a Lead goal created after answering the intake question card is accepted by the goal authority and satisfies the trace gate` |
+| `BUG-806` | Substantive Lead intake calls `ask_user_question` before `create_goal`; human replies via question card (`source.kind === 'user-question-reply'`) | `create_goal` is rejected (`requires a direct human turn`) and subsequent `bsim check --gate trace` fails `no run goal recorded in the Lead log` | `tests/contracts/agent-preset-default.spec.ts` :: `a Lead goal created before intake questions satisfies goal authority across question-reply and the trace gate` |
 
 ## Context
 
