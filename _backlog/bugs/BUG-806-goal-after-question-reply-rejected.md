@@ -98,7 +98,7 @@ pack 侧依赖这个权限：Lead persona 要求“进入实质分析或立项�
 
 - 先红: `npx vitest run tests/contracts/agent-preset-default.spec.ts -t "a Lead goal created before intake questions"` 在未修改 `preset.patch.yml` 与 `start/SKILL.md` 前失败（`presets/lead/preset.patch.yml must warn that create_goal runs before ask_user_question because question replies lack create_goal authority`）；真实 DSH `requireDirectHuman` 与 `completionAuthority` 均拒绝在 `user-question-reply` 回合建/结 goal，缺 `goal/change` 的闭环日志在 `checkTrace` 报 `no run goal recorded in the Lead log`。
 - 后绿: `npx vitest run tests/contracts/agent-preset-default.spec.ts tests/contracts/presets.spec.ts tests/contracts/carrier-consistency.spec.ts tests/contracts/surface.spec.ts tests/evidence/snapshot-scenarios.e2e.ts` 5/5 文件、46/46 用例全部通过；`pnpm build && pnpm typecheck && pnpm lint` 全绿。
-- 变异: 提交修复后由 `pnpm backlog:prove-red BUG-806-goal-after-question-reply-rejected` 验证（先应用下方逆向补丁跑该回归转红，再恢复转绿）。
+- 变异: 提交修复后已实跑 `pnpm backlog:prove-red BUG-806-goal-after-question-reply-rejected` 验证（RED `× a Lead goal created before intake questions satisfies goal authority across question-reply and the trace gate 2ms` → 恢复后 GREEN）。
 
 ```diff
 diff --git b/packages/bizsim-pack/presets/lead/preset.patch.yml a/packages/bizsim-pack/presets/lead/preset.patch.yml
