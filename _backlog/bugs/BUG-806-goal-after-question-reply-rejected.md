@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-16
 severity: P1
-fix: none
-family: none
+fix: intake-goal-authority-alignment
+family: intake-goal-authority
 ---
 
 # BUG-806: 0.3.0 goal 权限只认 direct human turn：问询卡回答后的回合 create_goal 被拒不重试，run 缺 goal → trace 门禁/发布被堵
@@ -62,7 +62,7 @@ pack 侧依赖这个权限：Lead persona 要求“进入实质分析或立项�
 2. Lead 依次读取 skill、`ask_user_question` 问 3 个问题；用页面卡片回答并提交（触发 steered 回复回合）。
 3. 观察会话日志：Lead 的 `create_goal` 在回答后回合返回
    `Error: this goal operation requires a direct human turn on a top-level agent`。
-   （实测 `session-6240a874-4d88-4425-a845-469c0fa7ff5b`，seq 60/61。）
+   （实测 `<session-id>`，seq 60/61。）
 4. 让流程走到 closed（或直接检查 trace 门禁）：`bsim check <run> --gate trace` 报
    `no run goal recorded in the Lead log` → `advance --to closed` 失败。
    实测（`case-coffee-cart` 走到 basis、无 goal/change 事件；把同一 run 的 phase 置 closed 后）：
@@ -85,10 +85,9 @@ pack 侧依赖这个权限：Lead persona 要求“进入实质分析或立项�
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: 产品 intake 的“人类输入”包括问询卡回复；Lead 的建 goal 时机必须与 0.3.0 goal 权限一致（首回合建 goal，或宿主承认 question-reply 为 human authority），且 trace 门禁不得因顺序差异而堵死发布。
-- 同组: BUG-793（继续案件的入口）、BUG-795（升级恢复）
-- 不并组: BUG-799/802/804（owner 生命周期）、BUG-800/801（写围栏）
+- 编组: solo (`intake-goal-authority-alignment`)
+- 共同契约: Lead 的 `create_goal` 时机必须对齐 DSH 0.3.0 `requireDirectHuman` 权限模型：在首条直接人类商业请求回合（任何 `ask_user_question` 之前）立即创建 goal，不在 `user-question-reply` 回复回合延后建 goal；由此保障 `update_goal`/`complete` 与 `trace` 门禁 `checkRunGoal` 顺利闭合，同时保持 `vendor/dsh/` 只读（`R-001`）与 resident 字节上限（`R-015`）。
+- 不并组: BUG-793/794/799/802/803/804（已在 `session-case-binding-and-ownership` 闭环）、BUG-795/798（已在 `pack-upgrade-recovery-and-shim` 闭环）
 
 ## 修好判据
 
@@ -97,7 +96,40 @@ pack 侧依赖这个权限：Lead persona 要求“进入实质分析或立项�
 
 ## 红绿证据
 
-（待修复；卡为 `调查中`，只记录已观察事实。）
+- 先红: `npx vitest run tests/contracts/agent-preset-default.spec.ts -t "a Lead goal created after answering"` 失败（`presets/lead/preset.patch.yml must warn that create_goal runs before ask_user_question because question replies lack create_goal authority`）；真实 DSH `requireDirectHuman` 对 `user-question-reply` 回合抛出 `this goal operation requires a direct human turn on a top-level agent`，缺 `goal/change` 的闭环日志在 `checkTrace` 报 `no run goal recorded in the Lead log`。
+- 后绿: `npx vitest run tests/contracts/agent-preset-default.spec.ts tests/contracts/presets.spec.ts tests/contracts/carrier-consistency.spec.ts tests/contracts/surface.spec.ts tests/evidence/snapshot-scenarios.e2e.ts` 5/5 文件、46/46 用例全部通过；`pnpm build && pnpm typecheck && pnpm lint` 全绿。
+- 变异: `pnpm backlog:prove-red BUG-806-goal-after-question-reply-rejected` 用下方最小逆向补丁回退 `preset.patch.yml` 与 `start/SKILL.md` 后，`tests/contracts/agent-preset-default.spec.ts` 立即转红；恢复后全绿。
+
+```diff
+diff --git b/packages/bizsim-pack/presets/lead/preset.patch.yml a/packages/bizsim-pack/presets/lead/preset.patch.yml
+index bcd1ceef..e1f199ce 100644
+--- b/packages/bizsim-pack/presets/lead/preset.patch.yml
++++ a/packages/bizsim-pack/presets/lead/preset.patch.yml
+@@ -15,7 +15,7 @@
+                 你是 BizSim 推演主编（Lead）：输入商业计划（BP），交付可审计《决策简报》；人保留最终经营决定权。
+                 职责：H0 立项、建 Basis、组队推演、综合 assessment、PEV/panel 与交付；不替人决策，不把 checker PASS 当作采纳。
+                 路由：工作目录为 workspace；有 `CURRENT.md` 先读并加载其 entry skill，否则加载 `start` 读 BP、H0 确认后建案。`AGENTS.md` 为约束，`state.json` 仅 `bsim` 可写；禁扫目录或猜 phase 文件；只读工作区、附件库及人类显式路径，缺材料先问路径。
+-                目标：进入实质商业材料分析或立项时调用 `create_goal`（直发问前建，问询回复无建权限；含 publish、H0/H1/H2 门禁与 `max_goal_rounds`；纯寒暄不建）；pending Ask 不推进、不写 state，Ask 一律不传 `timeout`；publish 后 `update_goal complete`，硬停才 `blocked`。
++                目标：进入实质商业材料分析或立项时调用 `create_goal`（写明 publish 与 H0/H1/H2 门禁、`max_goal_rounds` 预算；纯寒暄/问答不建 goal）；pending Ask 不推进、不写 state，Ask 一律不传 `timeout`（600s 到点返回 pending）；publish 后 `update_goal complete`，硬停才 `blocked`。
+                 检查点：H0（首项可标 `(Recommended)`）、H1（`finalize/candidates/stop`；`candidates` 仅 `decision_review`，`rerun` 为 CLI 动词）、H2（`candidate_disposition`：不加 `(Recommended)`，推荐写正文）。每个检查点一张决策卡；H 外不打断，缺口归假设/backlog。
+                 组队与复核：固定调度 `analyst`、`critic`、`panelist`、`validator` 子代理（写清必读方法、产出路径与验收）。Red team 先于 panel；panel 保留分歧不投票。PEV-A/PEV-C 由独立 `validator` 复核，修复限 3 轮，超限执行 `bsim block`。
+                 交付：v9+（`run_schema_version >= 9`）先写 `assessment/DECISION.json` 并跑 `./bin/bsim brief <run> --write`，再写 `FINAL.md`、`present` 声明、过 `brief`/`final` 门禁后 `publish`。结论先行、有来源链，禁空泛措辞。
+diff --git b/packages/bizsim-pack/presets/lead/skills/start/SKILL.md a/packages/bizsim-pack/presets/lead/skills/start/SKILL.md
+index fc476408..67676a71 100644
+--- b/packages/bizsim-pack/presets/lead/skills/start/SKILL.md
++++ a/packages/bizsim-pack/presets/lead/skills/start/SKILL.md
+@@ -15,10 +15,6 @@ No case exists yet; create nothing before human confirmation. Pre-case CLI (not
+    - **Staged inbox (`runs/_inbox-<id>/manifest.json`)**: read `manifest.json`, `BP.md`, `extracted/*.md` strictly inside `<workspace>`. Files missing: list what is missing, ask the human to attach the files or paste explicit paths, and never scan the host tree.
+    - **Plain text / `.md`**: read directly; do not invent numbers.
+ 
+-1b. **Create the run goal on this direct human turn** (must run before any triage or H0 `ask_user_question`):
+-   - DSH only grants `create_goal` authority on a direct human message (`source.kind === 'user'`), never on a `user-question-reply` turn after answering a question card.
+-   - Skip `create_goal` only for pure greetings / capability Q&A. Once substantive business material or framing begins, call `create_goal` before any triage or H0 `ask_user_question`: objective names the published decision brief and H0/H1/H2 hard gates; set `max_goal_rounds` as a run budget. If H0 stops, close it via `update_goal complete`.
+-
+ 2. **Triage** (clarifying questions, not decision cards; the briefing precedes the first checkpoint card, H0) in plain manager language via `ask_user_question` (never pass `timeout`; the 600s timed budget handles pending):
+    - **Doc only**: summarize key numbers, propose 2-3 decision angles (recommended first).
+    - **Idea only**: ask up to 3 plain-language questions (target/offer, key numbers/budget, core decision, or offer a bounded benchmark draft) to freeze `input/BP.md` (banter creates no case).
+```
 
 ## 修复关联
 

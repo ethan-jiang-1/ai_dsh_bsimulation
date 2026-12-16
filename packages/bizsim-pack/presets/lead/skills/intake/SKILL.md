@@ -5,7 +5,7 @@ description: Use when a new BP arrives and the Lead must run H0 — write the fr
 
 # Intake (H0)
 
-0. Before H0, create one run goal with `create_goal`: objective names the
+0. Before H0 (on the initial direct human turn before any `ask_user_question`, never deferred to a `user-question-reply` turn), ensure one run goal exists via `create_goal`: objective names the
    published decision brief and the HITL contract (H0/H1/H2 are hard gates; a
    pending Ask is not permission to advance; complete after publish; block only
    for a concrete hard stop); set `max_goal_rounds` to a run budget, not a phase

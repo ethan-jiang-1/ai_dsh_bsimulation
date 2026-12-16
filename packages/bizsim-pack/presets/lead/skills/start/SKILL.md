@@ -15,6 +15,10 @@ No case exists yet; create nothing before human confirmation. Pre-case CLI (not 
    - **Staged inbox (`runs/_inbox-<id>/manifest.json`)**: read `manifest.json`, `BP.md`, `extracted/*.md` strictly inside `<workspace>`. Files missing: list what is missing, ask the human to attach the files or paste explicit paths, and never scan the host tree.
    - **Plain text / `.md`**: read directly; do not invent numbers.
 
+1b. **Create the run goal on this direct human turn** (must run before any triage or H0 `ask_user_question`):
+   - DSH only grants `create_goal` authority on a direct human message (`source.kind === 'user'`), never on a `user-question-reply` turn after answering a question card.
+   - Skip `create_goal` only for pure greetings / capability Q&A. Once substantive business material or framing begins, call `create_goal` before any triage or H0 `ask_user_question`: objective names the published decision brief and H0/H1/H2 hard gates; set `max_goal_rounds` as a run budget. If H0 stops, close it via `update_goal complete`.
+
 2. **Triage** (clarifying questions, not decision cards; the briefing precedes the first checkpoint card, H0) in plain manager language via `ask_user_question` (never pass `timeout`; the 600s timed budget handles pending):
    - **Doc only**: summarize key numbers, propose 2-3 decision angles (recommended first).
    - **Idea only**: ask up to 3 plain-language questions (target/offer, key numbers/budget, core decision, or offer a bounded benchmark draft) to freeze `input/BP.md` (banter creates no case).

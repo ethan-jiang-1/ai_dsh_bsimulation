@@ -77,7 +77,7 @@ via final output/`subagent-settled` without `bash sleep` polling); Lead owns
   `simulated`.
 - A case records its agent pack identity. `bsim status` names a same-schema
   drift; `advance`, `decide`, `publish`, `rerun`, `brief --write`, and `calc`
-  refuse to write until `bsim accept-pack <case>` records the current identity.
+  refuse to write until `bsim accept-pack <case>` records the current identity (if an older case's `./bin/bsim` exits 127, invoke the installed profile CLI `node "${DSH_PROFILE_DIR:-$DSH_HOME/profiles/bizsim}/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" accept-pack <case>`).
   A different schema fails closed; `bsim migrate-case <old> <new>` copies a supported case forward but does not transform an unsupported schema.
 - `advance --to closed` writes `closed_unpublished`; only `publish` writes
   `accepted_working_view`. A closed-unpublished run still needs `present` plus

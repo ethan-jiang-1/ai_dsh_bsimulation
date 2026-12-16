@@ -28,7 +28,7 @@ procedure. Do not infer the phase from the directory listing.
   receipt. `advance --to closed` leaves `closed_unpublished`; only `publish`
   writes `accepted_working_view`.
 - A case records its agent pack. If `bsim status` names a same-schema drift,
-  run `bsim accept-pack <this-dir>` (an explicit, logged acceptance) or install
+  run `bsim accept-pack <this-dir>` (or installed `scripts/bsim/cli.mjs accept-pack <this-dir>` if an older case shim rejects `bsim`) (an explicit, logged acceptance) or install
   the recorded pack. A different schema stays fail-closed; `migrate-case`
   copies a supported case forward, not the schema. Never hand-edit the old
   case. The session log is local evidence; never copy it in.

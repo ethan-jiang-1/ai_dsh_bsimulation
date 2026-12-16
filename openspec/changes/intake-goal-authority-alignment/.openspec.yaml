@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-16
+skip_specs: true
+x-conforms-to:
+  - "agent/orchestration::Lead maintains one durable run goal that yields at human checkpoints"
+  - "agent/orchestration::Start skill binds cwd and creates the case from the read BP at H0"
+  - "run/gates::Trace gate requires provable turn provenance and goal completion"
+x-schema-rev: 4
