@@ -94,7 +94,7 @@ npx vitest run tests/lib/host/host-session-link.spec.ts -t "a non-Lead named ses
 ````diff
 --- b/packages/bizsim-pack/src/host/workspace.ts
 +++ a/packages/bizsim-pack/src/host/workspace.ts
-@@ -910,10 +910,6 @@ export async function enterSession(
+@@ -909,10 +909,6 @@ export async function enterSession(
    if (!isRecord(agent)) {
      return enterDormantSession(ctx, sessionId, run, mode, takeover, candidates, activeSessions)
    }

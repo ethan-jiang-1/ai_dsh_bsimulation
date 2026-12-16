@@ -111,7 +111,16 @@ npx vitest run tests/lib/host/host-workspace.spec.ts -t "after reset the active 
 ````diff
 --- b/packages/bizsim-pack/src/host/workspace.ts
 +++ a/packages/bizsim-pack/src/host/workspace.ts
-@@ -1056,15 +1056,6 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
+@@ -176,8 +176,5 @@ export function resolveRunForSession(
+   const runs = runsIn(workspace).cases
+   const sessionId = header?.id ?? sessionRec?.id ?? null
+-  if (typeof sessionId === 'string' && sessionId !== '' && isHostResetSession(ctx, sessionId)) {
+-    return { error: 'session was reset; no run bound to this session', runs }
+-  }
+   if (typeof sessionId === 'string' && sessionId !== '') {
+     for (const candidate of runs) {
+       try {
+@@ -1056,15 +1053,6 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
    if (typeof header?.cwd !== 'string' || header.cwd.trim() === '' || isRunDir(header.cwd)) return null
    const rawService = hostService(ctx, 'workingDirectory')
    const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
@@ -124,7 +133,7 @@ npx vitest run tests/lib/host/host-workspace.spec.ts -t "after reset the active 
 -    }
 -    if (typeof rawEffective !== 'string' || !isRunDir(rawEffective)) return null
 -  }
-   const resolved = resolveRunForSession(session, { workingDirectory: service, allowSingle: false })
+   const resolved = resolveRunForSession(session, { ctx, workingDirectory: service, allowSingle: false })
    if (typeof resolved.run !== 'string' || resolved.run === '') return null
    const resolvedRun = path.resolve(resolved.run)
 ````
