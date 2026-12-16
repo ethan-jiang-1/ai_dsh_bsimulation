@@ -220,13 +220,13 @@ test('adopt refuses when target workspace is inside source case', () => {
 
   const copyResult = bsim(['adopt', run, '--workspace', subWs, '--slug', 'self'])
   assert.equal(copyResult.status, 2)
-  assert.match(copyResult.stderr, /target is inside the source/)
+  assert.match(copyResult.stderr, /target is inside the source|inside an existing run bundle/)
   assert.equal(fs.existsSync(path.join(subWs, 'runs')), false, 'refused adopt must not create subws/runs')
   assert.ok(fs.existsSync(path.join(run, 'state.json')), 'source stays intact')
 
   const moveResult = bsim(['adopt', run, '--workspace', subWs, '--slug', 'self', '--move'])
   assert.equal(moveResult.status, 2)
-  assert.match(moveResult.stderr, /target is inside the source/)
+  assert.match(moveResult.stderr, /target is inside the source|inside an existing run bundle/)
   assert.equal(fs.existsSync(path.join(subWs, 'runs')), false)
   assert.ok(fs.existsSync(path.join(run, 'state.json')), 'source stays intact on --move')
 })

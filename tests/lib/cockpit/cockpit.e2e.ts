@@ -98,7 +98,7 @@ test('the host routes return a projection, FINAL, and 404 for a non-run', () => 
   const routes = new Map<string, RouteHandler>()
   const ctx = { webServer: { register: (route: { kind?: 'exact' | 'prefix'; path: string; handler: RouteHandler }) => { routes.set(route.path, route.handler); return () => {} } } }
   registerCockpitRoutes(ctx)
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/workspace/default', '/bizsim/session/enter', '/bizsim/intake/import'])
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/workspace/default', '/bizsim/session/enter', '/bizsim/intake/import', '/bizsim/case/accept-pack'])
 
   const response = () => {
     const out = { status: 0, headers: {} as Record<string, string>, body: '' }
