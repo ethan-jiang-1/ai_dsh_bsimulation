@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: session-case-binding-and-ownership
 family: session-case-binding
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:ff09b97c-13fa-4647-9e0b-a72afe93e922
+review_note: backlog:prove-red RED -> GREEN (bsim session refuses a session marked as a read-only view)
 ---
 
 # BUG-802: bsim session 可以把 host 标记的只读 view 会话写成案件 owner：破坏“只读会话不拥有案件”的不变量并永久锁住案件

@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: session-case-binding-and-ownership
 family: session-case-binding
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:ff09b97c-13fa-4647-9e0b-a72afe93e922
+review_note: backlog:prove-red RED -> GREEN (a forked legacy case session is re-entered at its case directory or refuses to present a case)
 ---
 
 # BUG-794: 0.3.0 忽略旧 working-directory/change：升级前案件会话及其分叉丢失案件工作目录

@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: session-case-binding-and-ownership
 family: session-case-binding
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:ff09b97c-13fa-4647-9e0b-a72afe93e922
+review_note: backlog:prove-red RED -> GREEN (after reset the active Lead case is null even when the run still records this session as its owner)
 ---
 
 # BUG-803: session/enter reset 之后 owner 兜底让旧案件继续生效：cwd 是工作区、案件锚点/typed tools 仍指向旧案，写路径分裂

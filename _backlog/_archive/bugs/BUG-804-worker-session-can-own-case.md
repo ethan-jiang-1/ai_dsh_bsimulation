@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: session-case-binding-and-ownership
 family: session-case-binding
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:ff09b97c-13fa-4647-9e0b-a72afe93e922
+review_note: backlog:prove-red RED -> GREEN (a non-Lead named session cannot become a case owner through enter or the auto-link)
 ---
 
 # BUG-804: 非 Lead 会话（analyst）可被 session/enter 绑定并成为案件 owner：案件永久无法通过 trace 门禁且被锁死

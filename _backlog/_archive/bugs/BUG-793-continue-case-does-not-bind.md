@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: session-case-binding-and-ownership
 family: session-case-binding
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:ff09b97c-13fa-4647-9e0b-a72afe93e922
+review_note: backlog:prove-red RED -> GREEN (continue-pending-case calls session/enter with the case run before the first turn; reviewer subagent:ff09b97c-13fa-4647-9e0b-a72afe93e922 APPROVED)
 ---
 
 # BUG-793: 继续待决案件的新会话不绑定案件：0.3.0 移除模型侧 cd 后无法自愈
