@@ -172,3 +172,180 @@ test('human/FEEDBACK.md is write-fenced and pre-H2 FINAL draft variants are deni
     assert.equal(presentDeny?.info?.code, BIZSIM_ERROR_CODES.PRE_H2_PRESENT, `${rel} present must fail before H2`)
   }
 })
+
+test('archive and patch commands whose effect targets are not named on the command line are denied inside a case', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  fs.mkdirSync(path.join(runDir, 'work'), { recursive: true })
+  const deny = [
+    `tar -xzf /tmp/evil.tar -C ${runDir}`,
+    'tar -xf /tmp/evil.tar',
+    `bsdtar -xf /tmp/evil.tar -C ${runDir}`,
+    `unzip -o /tmp/evil.zip -d ${runDir}`,
+    `patch -p1 -d ${runDir} < /tmp/p.patch`,
+    `git -C ${runDir} apply /tmp/p.patch`,
+    'git apply /tmp/p.patch',
+    `rsync -a /tmp/evil/ ${runDir}/`,
+    'cpio -idmv < /tmp/evil.cpio',
+    `7z x /tmp/evil.7z -o${runDir}`,
+    'git stash pop',
+  ]
+  for (const command of deny) {
+    assert.equal(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind,
+      'deny',
+      `mutating archive/patch command must be denied: ${command}`,
+    )
+  }
+
+  const allow = [
+    `tar -tzf /tmp/evil.tar -C ${runDir}`,
+    'unzip -l /tmp/evil.zip',
+    `git -C ${runDir} apply --check /tmp/p.patch`,
+    'patch --dry-run -p1 < /tmp/p.patch',
+    'tar -czf work/out.tgz work/*',
+  ]
+  for (const command of allow) {
+    assert.equal(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }),
+      null,
+      `read-only archive/patch inspection must stay allowed: ${command}`,
+    )
+  }
+})
+
+test('a protected name resolved outside every case (workspace cwd or ../ escape) is denied for every write tool and for bash', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const ws = path.dirname(path.dirname(runDir))
+  const scope = { run: null, cases: [runDir], workspace: ws }
+  const leadFromWs = {
+    session: { header: { id: 'lead-ws-1', cwd: ws, agentPreset: 'lead', origin: 'user' } },
+  }
+  const fakeWsCtx = { workingDirectory: { get: () => ws } }
+  const leadFromCase = {
+    session: { header: { id: 'lead-case-1', cwd: runDir, agentPreset: 'lead', origin: 'user' } },
+  }
+  const fakeCaseCtx = { workingDirectory: { get: () => runDir } }
+
+  for (const rel of ['state.json', 'CURRENT.md', 'RUN_RECORD.md', 'human/FEEDBACK.md', 'decisions/DECISIONS.md']) {
+    assert.equal(
+      answersWriteDecision(scope, 'write', { file_path: rel, content: '{}' }, { cwd: ws })?.kind,
+      'deny',
+      `write ${rel} at workspace cwd must be denied`,
+    )
+    assert.equal(
+      answersWriteDecision(scope, 'write', { file_path: `../${rel}`, content: '{}' }, { cwd: runDir })?.kind,
+      'deny',
+      `write ../${rel} escaping case must be denied`,
+    )
+    assert.equal(
+      answersWriteDecision(scope, 'edit', { file_path: `../${rel}`, old_string: 'a', new_string: 'b' }, { cwd: runDir })?.kind,
+      'deny',
+      `edit ../${rel} escaping case must be denied`,
+    )
+    assert.equal(
+      answersWriteDecision(scope, 'multi_edit', { file_path: `../${rel}`, edits: [{ old_string: 'a', new_string: 'b' }] }, { cwd: runDir })?.kind,
+      'deny',
+      `multi_edit ../${rel} escaping case must be denied`,
+    )
+    assert.equal(
+      answersWriteDecision(scope, 'apply_patch', { input: `*** Begin Patch\n*** Add File: ../${rel}\n+x\n*** End Patch` }, { cwd: runDir })?.kind,
+      'deny',
+      `apply_patch ../${rel} escaping case must be denied`,
+    )
+    assert.equal(
+      answersWriteDecision(scope, 'bash', { command: `echo x > ${rel}` }, { cwd: ws })?.kind,
+      'deny',
+      `bash ${rel} at workspace cwd must be denied`,
+    )
+  }
+
+  assert.equal(
+    evaluateHostToolGuard(fakeWsCtx as never, {
+      name: 'write',
+      arguments: { file_path: 'deliverables/FINAL.md', content: '# Draft' },
+      agent: leadFromWs,
+    })?.info?.code,
+    BIZSIM_ERROR_CODES.PRE_H2_FINAL_WRITE,
+  )
+  assert.equal(
+    evaluateHostToolGuard(fakeCaseCtx as never, {
+      name: 'write',
+      arguments: { file_path: '../deliverables/FINAL.md', content: '# Draft' },
+      agent: leadFromCase,
+    })?.info?.code,
+    BIZSIM_ERROR_CODES.PRE_H2_FINAL_WRITE,
+  )
+  // Ordinary workspace files stay writable.
+  assert.equal(
+    evaluateHostToolGuard(fakeWsCtx as never, {
+      name: 'write',
+      arguments: { file_path: 'README.md', content: '# Project' },
+      agent: leadFromWs,
+    }),
+    undefined,
+  )
+})
+
+test('a command substitution around a read-only bsim or cat invocation is allowed, while a write inside a substitution is still denied', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const allow = [
+    'D=$(./bin/bsim status .); echo "$D"',
+    'D=$(./bin/bsim digest .); echo "$D"',
+    'D=`./bin/bsim digest .`; echo "$D"',
+    'echo "$(./bin/bsim digest .)"',
+    'D=$(cat state.json); echo "$D"',
+    `bash -c 'cd ${runDir} && ./bin/bsim status .'`,
+    'if true; then ./bin/bsim status .; fi',
+    'DIGEST=$(./bin/bsim digest . 2>/dev/null | tail -1); echo "digest=$DIGEST"',
+  ]
+  for (const command of allow) {
+    assert.equal(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }),
+      null,
+      `read-only substitution/control construct must be allowed: ${command}`,
+    )
+  }
+  const deny = [
+    'D=$(echo forged > state.json); echo "$D"',
+    'echo "$(cp /tmp/evil bin/bsim)"',
+    'if true; then echo forged > state.json; fi',
+    'echo x > $(echo state.json)',
+    `bash -c 'cd ${runDir} && echo forged > state.json'`,
+  ]
+  for (const command of deny) {
+    assert.equal(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind,
+      'deny',
+      `write inside substitution/control construct must be denied: ${command}`,
+    )
+  }
+})
+
+test('runtime-constructed paths cannot write state.json, CURRENT.md, RUN_RECORD.md, or bin/bsim', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const deny = [
+    'python3 -c "open(\'sta\'+\'te.json\',\'w\').write(\'{}\')"',
+    'node -e "require(\'fs\').writeFileSync(\'sta\'+\'te.json\',\'{} \')"',
+    'perl -e \'open(F,">","sta"."te.json")\'',
+    'n=state; printf "{}" > $n.json',
+    'n=state; echo "{}" | tee $n.json',
+    'n=state; sed -i s/a/b/ $n.json',
+    'n=sta; mkfifo ${n}te.json',
+    'python3 -c "import os;os.mkfifo(\'sta\'+\'te.json\')"',
+    'python3 -c "p=\'CURR\'+\'ENT.md\';open(p,\'w\').write(\'x\')"',
+    'node -e "require(\'fs\').writeFileSync(\'RUN_\'+\'RECORD.md\',\'x\')"',
+    'node -e "require(\'fs\').writeFileSync(\'bin/\'+\'bsim\',\'x\')"',
+  ]
+  for (const command of deny) {
+    assert.equal(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind,
+      'deny',
+      `runtime-constructed write must be denied: ${command}`,
+    )
+  }
+  // Boundary: ordinary local work with variable suffix stays allowed.
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'n=1; echo ok > work/note-$n.md' }, { cwd: runDir }),
+    null,
+  )
+})

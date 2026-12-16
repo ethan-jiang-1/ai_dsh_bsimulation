@@ -93,6 +93,7 @@ export function shellStatements(command: string): string[][] {
 }
 
 const ASSIGNMENT_TOKEN = /^[A-Za-z_][A-Za-z0-9_]*=/
+const CONTROL_KEYWORDS = new Set(['if', 'elif', 'then', 'else', 'do', 'while', 'until', '!'])
 const WRAPPER_PREFIXES = new Set(['env', 'command', 'builtin', 'exec', 'sudo', 'time', 'nohup', 'nice', 'ionice', 'timeout'])
 const WRAPPER_VALUE_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
   env: new Set(['-u', '--unset', '-C', '--chdir', '-S', '--split-string', '-P']),
@@ -111,7 +112,14 @@ const WRAPPER_VALUE_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 export function unwrapStatementHead(words: readonly string[]): { head: string; args: readonly string[] } {
   let index = 0
-  while (index < words.length && ASSIGNMENT_TOKEN.test(words[index] ?? '')) index += 1
+  while (index < words.length) {
+    const cur = words[index] ?? ''
+    if (ASSIGNMENT_TOKEN.test(cur) || CONTROL_KEYWORDS.has(cur.toLowerCase())) {
+      index += 1
+      continue
+    }
+    break
+  }
   let fallback: { head: string; args: readonly string[] } | null = null
   while (index < words.length) {
     const raw = words[index] ?? ''
@@ -235,7 +243,8 @@ export function plainOperands(words: readonly string[]): string[] {
 /** Heads whose operands are written; a read-only head contributes no target. */
 const WRITER_HEADS = new Set([
   'cp', 'mv', 'ln', 'install', 'tee', 'rm', 'rmdir', 'unlink', 'truncate', 'chmod', 'chown',
-  'dd', 'touch', 'mkdir', 'rsync', 'unzip', 'patch', 'ed',
+  'dd', 'touch', 'mkdir', 'mkfifo', 'mknod', 'rsync', 'unzip', 'patch', 'ed',
+  'bsdtar', 'gtar', 'cpio', 'pax', '7z', '7za', '7zz',
   // PowerShell cmdlets are writers too; `Set-Content <file> <text>` put the file
   // first, so every operand is a candidate target.
   'set-content', 'add-content', 'clear-content', 'out-file', 'tee-object', 'new-item',
@@ -541,7 +550,7 @@ const INLINE_WRITE = new RegExp([
   'writeFileSync|writeFile|appendFileSync|appendFile|unlinkSync|unlink',
   '|renameSync|rename|rmSync|rm\\(|truncateSync|truncate|execFileSync|execSync|exec\\(|spawn\\(|spawnSync',
   '|copyFileSync|copyFile|createWriteStream|write_text|write_bytes|json\\.dump',
-  '|os\\.(?:system|remove|unlink|rename|replace|rmdir)|shutil\\.(?:copy|copy2|copyfile|move)',
+  '|os\\.(?:system|remove|unlink|rename|replace|rmdir|mkfifo|mknod|symlink|link|chmod)|shutil\\.(?:copy|copy2|copyfile|move)',
   '|open\\s*\\([^)]*[\\u0027"][wax]',
 ].join(''))
 

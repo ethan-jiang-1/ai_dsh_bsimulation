@@ -21,7 +21,12 @@ import {
   type HostToolGuardExecutionLike,
   type HostToolsServiceLike,
 } from '../host/typed-tools.ts'
-import { effectiveWorkingDirOf, fenceScopeOf, type FenceScope } from '../host/workspace.ts'
+import {
+  effectiveWorkingDirOf,
+  fenceScopeOf,
+  isHostViewSession,
+  type FenceScope,
+} from '../host/workspace.ts'
 import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
 import {
   answersWriteDecision,
@@ -365,6 +370,32 @@ function evaluateWorkerBoundary(
   return undefined
 }
 
+function resolveOutsideCaseDenied(
+  rawTargets: readonly string[],
+  info: GuardContextInfo,
+): HostToolGuardDenialLike | undefined {
+  if (info.cwd === '' || info.cases.length === 0) return undefined
+  for (const rawTarget of rawTargets) {
+    if (rawTarget.trim() === '') continue
+    if (caseTargetHits([rawTarget], info.cwd, info.cases).length > 0) continue
+    const norm = canonicalPath(path.resolve(info.cwd, expandHome(rawTarget))).replaceAll('\\', '/')
+    if (/\/deliverables\/FINAL[^/]*\.md$/i.test(norm)) {
+      return makeDeny(
+        BIZSIM_ERROR_CODES.PRE_H2_FINAL_WRITE,
+        'write denied: deliverables/FINAL.md cannot be written outside a verified H2 case',
+      )
+    }
+    if (/\/(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md$/i.test(norm)
+      || /\/panel\/verdicts\/[^/]+\.json$/i.test(norm)) {
+      return makeDeny(
+        BIZSIM_ERROR_CODES.MINEFIELD_ROLE_WRITE,
+        `role write denied: Lead cannot write ${rawTarget}; owned by worker preset`,
+      )
+    }
+  }
+  return undefined
+}
+
 function evaluateLeadBoundary(
   toolName: string,
   toolArgs: unknown,
@@ -400,7 +431,7 @@ function evaluateLeadBoundary(
       )
     }
   }
-  return undefined
+  return resolveOutsideCaseDenied(rawTargets, info)
 }
 
 function emitDenyTrace(
@@ -443,6 +474,20 @@ function evaluateGuardedInvocation(
   }
 
   const scope = fenceScopeOf(ctx, exec.agent)
+  if (meta.sessionId && isHostViewSession(ctx, meta.sessionId)) {
+    const mutatingView = isWriteInvocation(toolName, toolArgs)
+      || SHELL_TOOLS.has(toolName)
+      || toolName === 'present'
+      || toolName === 'ask_user_question'
+    if (mutatingView) {
+      const denial = makeDeny(
+        BIZSIM_ERROR_CODES.ROLE_WRITE_SCOPE,
+        `read-only view session denied: ${toolName} cannot run in a view session`,
+      )
+      emitDenyTrace(ctx, toolName, meta, scope.run, null, denial)
+      return denial
+    }
+  }
   const checkpointDecision = checkpointAskDecision(scope, toolName, toolArgs)
   if (checkpointDecision) {
     emitHostTrace(ctx, 'bizsim:hitl', 'warn', {

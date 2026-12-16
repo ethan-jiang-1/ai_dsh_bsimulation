@@ -10,6 +10,7 @@ import * as llmMod from '../../../vendor/dsh/packages/llm/llm/lib/types/index.js
 import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/types/index.js'
 import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts'
 import { evaluateHostToolGuard, installHostToolGuards } from '../../../packages/bizsim-pack/src/hitl/role-guard.ts'
+import { markHostViewSession } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
@@ -725,6 +726,52 @@ test('role-guard boundary paths cover ancestor glob, corrupt H2, panelist multi-
     dispose()
     dispose()
     assert.equal(unregistered, true)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('a host-marked view session cannot write case files through any write tool or shell', () => {
+  const { tmp, runDir } = seedRestrictedCase({ phase: 'reviewed', withH2: true, restricted: false })
+  try {
+    const viewAgent = {
+      session: { header: { id: 'lead-view-1', cwd: runDir, agentPreset: 'lead', origin: 'user' } },
+    }
+    const fakeCtx = {
+      workingDirectory: { get: () => runDir },
+      get: () => undefined,
+    }
+    markHostViewSession(fakeCtx, 'lead-view-1')
+
+    for (const [name, args] of [
+      ['write', { file_path: 'deliverables/view-probe.md', content: 'probe' }],
+      ['edit', { file_path: 'basis/BASIS.md', old_string: '# Basis', new_string: '# Hack' }],
+      ['apply_patch', { input: '*** Begin Patch\n*** Add File: work/probe.md\n+x\n*** End Patch' }],
+      ['str_replace_editor', { command: 'create', path: 'work/probe.md', file_text: 'x' }],
+      ['bash', { command: 'echo x > work/probe.md' }],
+      ['present', { files: [{ path: 'deliverables/FINAL.md' }] }],
+    ] as const) {
+      const denial = evaluateHostToolGuard(fakeCtx, { name, arguments: args, agent: viewAgent })
+      assert.ok(denial, `view session must be denied for ${name}`)
+    }
+
+    // Read-only tools remain allowed for view sessions.
+    assert.equal(
+      evaluateHostToolGuard(fakeCtx, {
+        name: 'read',
+        arguments: { file_path: 'basis/BASIS.md' },
+        agent: viewAgent,
+      }),
+      undefined,
+    )
+    assert.equal(
+      evaluateHostToolGuard(fakeCtx, {
+        name: 'str_replace_editor',
+        arguments: { command: 'view', path: 'basis/BASIS.md' },
+        agent: viewAgent,
+      }),
+      undefined,
+    )
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

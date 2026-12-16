@@ -987,3 +987,36 @@ test('the shell fence fails closed on an unreadable run set and ignores a scope 
   )
   assert.equal(unreadableBash?.info.code, 'BIZSIM_WORKSPACE_UNREADABLE')
 })
+
+test('common read-only text commands are allowed on protected case files', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), '| id |\n', 'utf8')
+  const allow = [
+    "awk -F'|' '{print $2}' decisions/DECISIONS.md",
+    'sort decisions/DECISIONS.md',
+    "cut -d'|' -f2 decisions/DECISIONS.md",
+    'uniq decisions/DECISIONS.md',
+    "column -t -s'|' decisions/DECISIONS.md",
+    'tac decisions/DECISIONS.md',
+    'nl decisions/DECISIONS.md',
+    'fold -w 80 decisions/DECISIONS.md',
+    "tr -d ' ' < decisions/DECISIONS.md",
+    'base64 decisions/DECISIONS.md',
+    'comm -12 decisions/DECISIONS.md decisions/DECISIONS.md',
+    'which bsim',
+    'type bsim',
+  ]
+  for (const command of allow) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }), null, command)
+  }
+  const deny = [
+    "awk -i inplace '{print}' decisions/DECISIONS.md",
+    'sort -o state.json decisions/DECISIONS.md',
+    "awk '{print > \"state.json\"}' decisions/DECISIONS.md",
+  ]
+  for (const command of deny) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
+  }
+})
