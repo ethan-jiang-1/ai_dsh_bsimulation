@@ -353,19 +353,23 @@ export function resumePendingCaseInChat(
           throw new Error(tr(translate, 'cases.noService'))
         }
         return (runPath
-          ? postSessionEnter({ sessionId, run: runPath, mode: 'bind', takeover: true }).then((res) => {
-            if (!res.ok) {
-              return res.json()
-                .catch(() => null)
-                .then((errBody) => {
-                  const msg = errBody && typeof (errBody as { error?: unknown }).error === 'string'
-                    ? (errBody as { error: string }).error
-                    : `HTTP ${res.status}`
-                  throw new Error(msg)
-                })
-            }
-            return sessionId
-          })
+          ? postSessionEnter({ sessionId, run: runPath, mode: 'bind', takeover: true })
+            .then((res) => {
+              if (!res.ok) {
+                return res.json()
+                  .catch(() => null)
+                  .then((errBody) => {
+                    const msg = errBody && typeof (errBody as { error?: unknown }).error === 'string'
+                      ? (errBody as { error: string }).error
+                      : `HTTP ${res.status}`
+                    throw new Error(msg)
+                  })
+              }
+              return sessionId
+            })
+            .catch((error: unknown) => (
+              syncRetiredSessions(workspaces, [sessionId]).then(() => { throw error })
+            ))
           : Promise.resolve(sessionId))
           .then((sid) => {
             openSession(sid)

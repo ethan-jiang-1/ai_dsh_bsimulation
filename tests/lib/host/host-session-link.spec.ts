@@ -380,7 +380,7 @@ test('installSessionLink tolerates failing workingDirectory/logger and detaches 
     assert.doesNotThrow(() => { handlers.get('session/created')!({ header: { id: 'session-link-refused-1', cwd: workspace } }) })
   })
   dispose()
-  assert.equal(disposed, 2)
+  assert.equal(disposed, 3)
 })
 
 test('view-mode enterSession never links unlinked state.json or logs session.link.pending, and startup blank session/created skips spurious session.link.refused', async () => {

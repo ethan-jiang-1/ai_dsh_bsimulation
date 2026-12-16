@@ -107,7 +107,7 @@ npx vitest run tests/contracts/cockpit-client-interactions.spec.ts -t "continue-
 ````diff
 --- b/packages/bizsim-pack/src/client/contract/viewer-lock.ts
 +++ a/packages/bizsim-pack/src/client/contract/viewer-lock.ts
-@@ -340,12 +340,7 @@ export function resumePendingCaseInChat(
+@@ -340,45 +340,4 @@ export function resumePendingCaseInChat(
    if (!question) draft = draft.replace(/[:\uFF1A]\s*$/, '')
    const uiWorkspace = ctx && (typeof ctx.get === 'function' ? (ctx.get('uiWorkspace') as ClientPluginContext['uiWorkspace']) : ctx.uiWorkspace)
 -  const sessions = ctx && (ctx.sessions ?? (typeof ctx.get === 'function' ? (ctx.get('sessions') as ClientPluginContext['sessions']) : undefined))
@@ -119,20 +119,41 @@ npx vitest run tests/contracts/cockpit-client-interactions.spec.ts -t "continue-
 -    const openSession = uiWorkspace.openSession.bind(uiWorkspace)
 -    return Promise.resolve()
 -      .then(() => createSession({ workspaceId: wsId, agentPreset: 'lead' }))
-+  if (false && uiWorkspace && typeof uiWorkspace.openSession === 'function') {
-+    const createSession = async (_o: unknown) => ''
-+    const openSession = uiWorkspace.openSession.bind(uiWorkspace)
-+    const inputActions = undefined as { insertText?: ((sid: string, text: string) => void) | undefined } | undefined
-+    return Promise.resolve()
-+      .then(() => createSession({ workspaceId: wsId, agentPreset: 'lead' }))
-       .then((sessionId) => {
-@@ -379,10 +374,13 @@ export function resumePendingCaseInChat(
+-      .then((sessionId) => {
+-        if (typeof sessionId !== 'string' || !sessionId) {
+-          throw new Error(tr(translate, 'cases.noService'))
+-        }
+-        return (runPath
+-          ? postSessionEnter({ sessionId, run: runPath, mode: 'bind', takeover: true })
+-            .then((res) => {
+-              if (!res.ok) {
+-                return res.json()
+-                  .catch(() => null)
+-                  .then((errBody) => {
+-                    const msg = errBody && typeof (errBody as { error?: unknown }).error === 'string'
+-                      ? (errBody as { error: string }).error
+-                      : `HTTP ${res.status}`
+-                    throw new Error(msg)
+-                  })
+-              }
+-              return sessionId
+-            })
+-            .catch((error: unknown) => (
+-              syncRetiredSessions(workspaces, [sessionId]).then(() => { throw error })
+-            ))
+-          : Promise.resolve(sessionId))
+-          .then((sid) => {
+-            openSession(sid)
+-            if (inputActions && typeof inputActions.insertText === 'function') {
+-              inputActions.insertText(sid, draft)
+-            }
+-            return sid
+-          })
+-      })
+-  }
    if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
      return Promise.resolve(uiWorkspace.startSession(wsId, {
-       agentPreset: 'lead',
-       prompt: draft,
-       whenDraftExists: 'replace',
-     }))
+@@ -389,4 +348,7 @@ export function resumePendingCaseInChat(
    }
    if (uiWorkspace && typeof uiWorkspace.openWorkspace === 'function') {
 +    const inputActions = (typeof ctx.get === 'function' ? ctx.get('inputActions') : undefined) as {

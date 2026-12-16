@@ -1429,6 +1429,27 @@ test('continue-pending-case calls session/enter with the case run before the fir
     assert.ok(enterIdx >= 0 && openIdx > enterIdx, `expected session/enter before openSession: ${JSON.stringify(events)}`)
     assert.equal(events.includes('startSession'), false, 'must use sessions.create + session/enter instead of unlinked startSession')
     assert.equal(drafts[0]?.sid, 'session-resume-0793')
+
+    // Degraded path: when session/enter refuses, the newly created session is archived instead of opened unbound.
+    const retired: string[] = []
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: 'run owned by live session' }), { status: 400 })
+    await assert.rejects(
+      () => resumePendingCaseInChat(
+        makePluginCtx({
+          workspaces: {
+            list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws', title: 'WS' }] }) },
+            archiveSession: async (id: string) => { retired.push(id) },
+          },
+          sessions: { list: { getSnapshot: () => ({ byId: {} }) }, create: async () => 'session-orphan-0793' },
+          get: name => (name === 'uiWorkspace' ? { openSession: () => { throw new Error('must not open unbound') } } : undefined),
+        }),
+        '/ws/runs/case-pend',
+        { type: 'review_route' },
+        k => k,
+      ),
+      /live session/,
+    )
+    assert.deepEqual(retired, ['session-orphan-0793'])
   } finally {
     globalThis.fetch = prevFetch
   }

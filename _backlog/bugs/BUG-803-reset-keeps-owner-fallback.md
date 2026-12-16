@@ -111,7 +111,7 @@ npx vitest run tests/lib/host/host-workspace.spec.ts -t "after reset the active 
 ````diff
 --- b/packages/bizsim-pack/src/host/workspace.ts
 +++ a/packages/bizsim-pack/src/host/workspace.ts
-@@ -1041,14 +1041,5 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
+@@ -1056,15 +1056,6 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
    if (typeof header?.cwd !== 'string' || header.cwd.trim() === '' || isRunDir(header.cwd)) return null
    const rawService = hostService(ctx, 'workingDirectory')
    const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
@@ -126,6 +126,7 @@ npx vitest run tests/lib/host/host-workspace.spec.ts -t "after reset the active 
 -  }
    const resolved = resolveRunForSession(session, { workingDirectory: service, allowSingle: false })
    if (typeof resolved.run !== 'string' || resolved.run === '') return null
+   const resolvedRun = path.resolve(resolved.run)
 ````
 
 ## 修复关联

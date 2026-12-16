@@ -27,7 +27,7 @@
 ## Delivery Record
 
 - 外部行为: 继续待决案件在首轮前通过 `session/enter` 绑定（含显式 `takeover`）；遗留 `working-directory/change` 会话与分叉自动重入案件目录；`reset` 后 `activeLeadCaseDirOf` 离开旧案返回 `null`；只读 view 与非 Lead 会话被所有 owner 入口拒绝；已结束/归档 owner 可经显式 `takeover` 接管并留审计，而运行中活跃 owner 仍拒绝接管。
-- 影响面: `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/host/session-link.ts`, `packages/bizsim-pack/src/host/typed-tools.ts`, `packages/bizsim-pack/src/lib/trace.ts`, `packages/bizsim-pack/src/cockpit/routes.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/src/client/contract/viewer-lock.ts`
+- 影响面: `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/host/session-link.ts`, `packages/bizsim-pack/src/host/typed-tools.ts`, `packages/bizsim-pack/src/lib/trace.ts`, `packages/bizsim-pack/src/cockpit/routes.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/src/client/contract/viewer-lock.ts`, `packages/bizsim-pack/src/client/registration.tsx`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: protocol / state / host-boundary / client-binding

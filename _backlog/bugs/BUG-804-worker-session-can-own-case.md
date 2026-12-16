@@ -94,7 +94,7 @@ npx vitest run tests/lib/host/host-session-link.spec.ts -t "a non-Lead named ses
 ````diff
 --- b/packages/bizsim-pack/src/host/workspace.ts
 +++ a/packages/bizsim-pack/src/host/workspace.ts
-@@ -894,10 +894,6 @@ export async function enterSession(
+@@ -910,10 +910,6 @@ export async function enterSession(
    if (!isRecord(agent)) {
      return enterDormantSession(ctx, sessionId, run, mode, takeover, candidates, activeSessions)
    }
@@ -108,7 +108,7 @@ npx vitest run tests/lib/host/host-session-link.spec.ts -t "a non-Lead named ses
 diff --git b/packages/bizsim-pack/src/host/session-link.ts a/packages/bizsim-pack/src/host/session-link.ts
 --- b/packages/bizsim-pack/src/host/session-link.ts
 +++ a/packages/bizsim-pack/src/host/session-link.ts
-@@ -120,7 +120,6 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
+@@ -123,6 +123,5 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
          const cur = statLogFile(prev.logPath)
          if (cur && cur.mtimeMs === prev.mtimeMs && cur.ctimeMs === prev.ctimeMs && cur.size === prev.size) return
        }

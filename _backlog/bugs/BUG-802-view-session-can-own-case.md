@@ -97,7 +97,8 @@ npx vitest run tests/cli/surface.e2e.ts -t "bsim session refuses a session marke
 ````diff
 --- b/packages/bizsim-pack/src/lib/trace.ts
 +++ a/packages/bizsim-pack/src/lib/trace.ts
-@@ -161,7 +161,6 @@ export function attachSession(runDir: string, sessionId: string, options: Attach
+@@ -158,7 +158,6 @@ export function attachSession(runDir: string, sessionId: string, options: Attach
+   // (session-link.ts), which linked pack-mismatched cases automatically (BUG-773).
    assertAgentPack(runDir)
    const lookup = describeSessionLookup(sessionId)
 -  assertNotHostViewSession(lookup.home, sessionId)

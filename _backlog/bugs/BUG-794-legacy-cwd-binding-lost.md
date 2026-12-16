@@ -123,7 +123,7 @@ npx vitest run tests/lib/host/host-workspace.spec.ts -t "a forked legacy case se
 ````diff
 --- b/packages/bizsim-pack/src/host/workspace.ts
 +++ a/packages/bizsim-pack/src/host/workspace.ts
-@@ -866,8 +866,5 @@ export async function rehydrateLegacySessionDirectory(
+@@ -881,9 +881,6 @@ export async function rehydrateLegacySessionDirectory(
      ?? (typeof agents?.get === 'function' ? agents.get(sessionId) : null)
      ?? { session }
 -  try {

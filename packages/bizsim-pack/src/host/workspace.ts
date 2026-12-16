@@ -3,7 +3,7 @@ import { lstatOrNull, removePathForce, writeKernelFile } from '../lib/case-ops.t
 import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, isRenderableRun, readJsonObject } from '../lib/read.ts'
 import { describeSessionLookup, isWorkingDirectoryChangeType, summarizeSessionLog } from '../lib/session-log.ts'
-import { attachSession, releaseOwnerForTakeover } from '../lib/trace.ts'
+import { releaseOwnerForTakeover } from '../lib/trace.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
 import { hostService, hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
@@ -57,6 +57,7 @@ interface WorkingDirectoryService {
 }
 
 interface WorkspaceRegistryService {
+  readonly archivedSessionIds?: Iterable<unknown> | undefined
   readonly list?: (() => unknown) | undefined
   readonly archiveSession?: ((id: string) => unknown) | undefined
 }
@@ -137,10 +138,12 @@ export function resolveStartupWorkspace({
 export function resolveRunForSession(
   session: unknown,
   {
+    ctx = null,
     workingDirectory = null,
     bound = null,
     allowSingle = true,
   }: {
+    readonly ctx?: HostWorkspaceContext | null | undefined
     readonly workingDirectory?: unknown
     readonly bound?: string | null | undefined
     readonly allowSingle?: boolean | undefined
@@ -173,6 +176,9 @@ export function resolveRunForSession(
   }
   const runs = runsIn(workspace).cases
   const sessionId = header?.id ?? sessionRec?.id ?? null
+  if (typeof sessionId === 'string' && sessionId !== '' && isHostResetSession(ctx, sessionId)) {
+    return { error: 'session was reset; no run bound to this session', runs }
+  }
   if (typeof sessionId === 'string' && sessionId !== '') {
     for (const candidate of runs) {
       try {
@@ -536,18 +542,27 @@ export function ownershipRefusalReason(
   return null
 }
 
+function collectStringIds(value: unknown, out: Set<string>): void {
+  if (!Array.isArray(value) && !(value instanceof Set)) return
+  for (const id of value as Iterable<unknown>) {
+    if (typeof id === 'string' && id !== '') out.add(id)
+  }
+}
+
 function archivedSessionIdsOf(ctx: HostWorkspaceContext | null | undefined): Set<string> {
   const archived = new Set<string>()
   const raw = hostService(ctx, 'workspaceRegistry')
   const registry = isRecord(raw) ? (raw as WorkspaceRegistryService) : null
-  if (!registry || typeof registry.list !== 'function') return archived
+  if (!registry) return archived
   try {
-    const listed = registry.list()
-    if (!Array.isArray(listed)) return archived
-    for (const item of listed) {
-      if (!isRecord(item) || !Array.isArray(item.archivedSessionIds)) continue
-      for (const id of item.archivedSessionIds) {
-        if (typeof id === 'string' && id !== '') archived.add(id)
+    // DSH WorkspaceRegistry exposes archivedSessionIds on the registry instance itself.
+    collectStringIds(registry.archivedSessionIds, archived)
+    if (typeof registry.list === 'function') {
+      const listed = registry.list()
+      if (Array.isArray(listed)) {
+        for (const item of listed) {
+          if (isRecord(item)) collectStringIds(item.archivedSessionIds, archived)
+        }
       }
     }
   } catch {
@@ -666,7 +681,7 @@ export async function resolveSessionRun(
   const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
   const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
   if (isRecord(agent)) {
-    return resolveRunForSession(agent.session, { workingDirectory: hostService(ctx, 'workingDirectory'), allowSingle })
+    return resolveRunForSession(agent.session, { ctx, workingDirectory: hostService(ctx, 'workingDirectory'), allowSingle })
   }
   const observed = await observeSessionSafely(ctx, sessionId)
   if (!observed) return null
@@ -675,7 +690,7 @@ export async function resolveSessionRun(
     const header = obsRec?.header ?? obsRec?.session ?? null
     if (!header || !isRecord(header)) return null
     const bound = findPersistedBinding(observed, header.cwd)
-    return resolveRunForSession({ id: sessionId, header }, { bound, allowSingle })
+    return resolveRunForSession({ id: sessionId, header }, { ctx, bound, allowSingle })
   } finally {
     disposeObserved(observed)
   }
@@ -814,7 +829,8 @@ export async function rehydrateLegacySessionDirectory(
   const sessionId = presetField(header, 'id') ?? presetField(session, 'id')
   const workspace = presetField(header, 'cwd')
   if (!sessionId || !workspace || isRunDir(workspace)) return { rehydrated: false }
-  if (isHostResetSession(ctx, sessionId)) return { rehydrated: false }
+  if (isHostViewSession(ctx, sessionId) || isHostResetSession(ctx, sessionId)) return { rehydrated: false }
+  if (ownershipRefusalReason(ctx, agentOrSession) !== null) return { rehydrated: false }
 
   const rawService = hostService(ctx, 'workingDirectory')
   const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
@@ -907,6 +923,16 @@ export async function enterSession(
   const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' }
   const wasView = isHostViewSession(ctx, sessionId)
+  if (mode === 'bind' && takeover && check.owner && check.owner !== sessionId) {
+    // Release the prior non-live owner BEFORE mutating workingDirectory so
+    // any release failure leaves directory untouched and the synchronous
+    // session/event from service.set does not observe a foreign owner.
+    try {
+      releaseOwnerForTakeover(run, check.owner, sessionId)
+    } catch (error) {
+      return { error: `could not transfer ownership of ${run}: ${errorMessageOf(error)}` }
+    }
+  }
   if (mode === 'view') markHostViewSession(ctx, sessionId)
   else clearHostViewSession(ctx, sessionId)
   clearHostResetSession(ctx, sessionId)
@@ -917,17 +943,6 @@ export async function enterSession(
     if (wasView) markHostViewSession(ctx, sessionId)
     else clearHostViewSession(ctx, sessionId)
     return { error: `could not bind ${run}: ${errorMessageOf(error)}` }
-  }
-  if (mode === 'bind' && takeover && check.owner && check.owner !== sessionId) {
-    try {
-      if (describeSessionLookup(sessionId).log !== null) {
-        attachSession(run, sessionId, { takeover: true })
-      } else {
-        releaseOwnerForTakeover(run, check.owner, sessionId)
-      }
-    } catch (error) {
-      return { error: `could not transfer ownership of ${run}: ${errorMessageOf(error)}` }
-    }
   }
   const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
   return { run: bound, retired }
@@ -983,7 +998,7 @@ export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined,
   const sessionId = presetField(header, 'id') ?? presetField(session, 'id')
   if (sessionId && isHostResetSession(ctx, sessionId)) return null
   try {
-    const resolved = resolveRunForSession(session, { workingDirectory: service })
+    const resolved = resolveRunForSession(session, { ctx, workingDirectory: service })
     if (typeof resolved.run === 'string') return resolved.run
   } catch { /* no run: the host consumer must not treat the project as a run */ }
   return null
@@ -1050,7 +1065,7 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
     }
     if (typeof rawEffective !== 'string' || !isRunDir(rawEffective)) return null
   }
-  const resolved = resolveRunForSession(session, { workingDirectory: service, allowSingle: false })
+  const resolved = resolveRunForSession(session, { ctx, workingDirectory: service, allowSingle: false })
   if (typeof resolved.run !== 'string' || resolved.run === '') return null
   const resolvedRun = path.resolve(resolved.run)
   if (lstatOrNull(resolvedRun)?.isSymbolicLink() || !runInsideWorkspace(resolvedRun, header.cwd)) return null

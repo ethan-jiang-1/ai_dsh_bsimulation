@@ -138,7 +138,9 @@ export function apply(ctx: ClientPluginContext): void {
 
   const switchToDefaultWorkspace = (): Promise<unknown> => activateDefaultBsimWorkspace(ctx)
   const resumePendingInChat = (runPath: string | null, hitl: { type: string; question: string }): Promise<unknown> => (
-    resumePendingCaseInChat(ctx, runPath, hitl, t)
+    resumePendingCaseInChat(ctx, runPath, hitl, t).catch((error: unknown) => {
+      console.warn('bizsim: resume pending case failed', error)
+    })
   )
 
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => (

@@ -110,7 +110,7 @@ npx vitest run tests/lib/host/host-workspace.spec.ts -t "an archived owner sessi
 ````diff
 --- b/packages/bizsim-pack/src/host/workspace.ts
 +++ a/packages/bizsim-pack/src/host/workspace.ts
-@@ -638,7 +638,7 @@ function validateEnterTarget(
+@@ -656,7 +656,7 @@ function validateEnterTarget(
      const lookup = describeSessionLookup(owner)
      const requested = describeSessionLookup(sessionId)
      const stale = lookup.home !== null && lookup.log === null && requested.log !== null

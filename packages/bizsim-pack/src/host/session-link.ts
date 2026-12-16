@@ -20,6 +20,7 @@ export interface HostSessionLinkContext extends HostLoggerContext {
   readonly on: {
     (event: 'session/created', listener: (session: unknown) => void): unknown
     (event: 'session/event', listener: (session: unknown, event: unknown) => void): unknown
+    (event: 'agent/created', listener: (payload: unknown) => void): unknown
   }
 }
 
@@ -101,12 +102,15 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
       if (!sessionId || !LEAD_SESSION_ID.test(sessionId) || linked.has(sessionId) || isHostViewSession(ctx, sessionId)) return
       const eventRec = isRecord(event) ? event : null
       if (eventRec && typeof eventRec.type === 'string' && !LINK_TRIGGER_EVENTS.has(eventRec.type)) return
-      if (remember && event === undefined) {
-        // Legacy DSH 0.2.x sessions/forks carry working-directory/change only;
-        // rehydrate workingDirectory asynchronously on session/created when safe.
-        void rehydrateLegacySessionDirectory(ctx, session).catch(() => {})
+      if (!remember && event === undefined) {
+        const rawAgents = hostService(ctx, 'agents')
+        const agents = isRecord(rawAgents) ? (rawAgents as { readonly get?: ((id: string) => unknown) | undefined }) : null
+        const liveAgent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
+        if (isRecord(liveAgent)) {
+          void rehydrateLegacySessionDirectory(ctx, liveAgent).catch(() => {})
+        }
       }
-      const resolved = resolveRunForSession(session, { workingDirectory: workingDirectoryOf(ctx) })
+      const resolved = resolveRunForSession(session, { ctx, workingDirectory: workingDirectoryOf(ctx) })
       caseDir = resolved.run ?? null
       const candidateDir = caseDir ?? (resolved.runs?.length === 1 ? resolved.runs[0] : null)
       if (!candidateDir) {
@@ -181,8 +185,14 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
 
   const disposeCreated = ctx.on('session/created', (session) => { attempt(session, { remember: false }) })
   const disposeEvent = ctx.on('session/event', (session, event) => { attempt(session, { remember: true, event }) })
+  const disposeAgentCreated = ctx.on('agent/created', (payload) => {
+    if (isRecord(payload) && payload.agent !== undefined) {
+      void rehydrateLegacySessionDirectory(ctx, payload.agent).catch(() => {})
+    }
+  })
   return () => {
     if (typeof disposeCreated === 'function') (disposeCreated as () => void)()
     if (typeof disposeEvent === 'function') (disposeEvent as () => void)()
+    if (typeof disposeAgentCreated === 'function') (disposeAgentCreated as () => void)()
   }
 }

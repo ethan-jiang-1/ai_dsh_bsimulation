@@ -466,7 +466,7 @@ async function casesRoute(
       const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
       if (isRecord(agent)) {
         const service = safeService(ctx)
-        const resolved = resolveRunForSession(agent.session, { workingDirectory: service })
+        const resolved = resolveRunForSession(agent.session, { ctx, workingDirectory: service })
         // Only an explicit binding counts: the resolver's single-run fallback is a
         // projection convenience, and the project path alone must not mark a run.
         if ((resolved.source === 'binding' || resolved.source === 'owner') && typeof resolved.run === 'string' && resolved.run !== '') {
@@ -1007,7 +1007,7 @@ function bindRoute(ctx: CockpitRouteContext, handler: RouteHandler): RouteHandle
           agent = null
         }
         if (isRecord(agent)) {
-          const resolved = resolveRunForSession(agent.session, { workingDirectory: safeService(ctx), allowSingle: false })
+          const resolved = resolveRunForSession(agent.session, { ctx, workingDirectory: safeService(ctx), allowSingle: false })
           applyResolvedRunToUrl(req, url, resolved)
           return handler(req, res)
         }

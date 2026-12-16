@@ -247,9 +247,14 @@ export function attachSession(runDir: string, sessionId: string, options: Attach
  */
 export function releaseOwnerForTakeover(runDir: string, priorOwner: string, nextSessionId: string): RunState {
   assertAgentPack(runDir)
+  const current = readState(runDir)
+  if (current.session_id !== priorOwner) return current
   return mutateStateWithAudit(runDir, (draft) => {
     if (draft.session_id === priorOwner) draft.session_id = null
-  }, { appends: [journalAppend('lead', `session released for takeover: ${priorOwner} -> ${nextSessionId}`)] })
+  }, {
+    expect: state => state.session_id === priorOwner,
+    appends: [journalAppend('lead', `session released for takeover: ${priorOwner} -> ${nextSessionId}`)],
+  })
 }
 
 function tableRows(files: CaseFilesHandle, file: string, limit = 20): string[] {
