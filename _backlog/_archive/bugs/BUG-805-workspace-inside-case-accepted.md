@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: workspace-run-containment
 family: none
+review: agent
+reviewed: 2026-12-16
+reviewer: agent
+review_note: backlog:prove-red BUG-805 RED then GREEN
 ---
 
 # BUG-805: 包含性只有单向：workspace 可指向案件内部、import 可把 run 写进案件/任意目录，产出无法列出、无人负责的嵌套 run
