@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: intake-goal-authority-alignment
 family: intake-goal-authority
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:4a014054-5158-43b1-b93a-5112c0d7cef4
+review_note: backlog:prove-red RED -> GREEN (47cebdf7)
 ---
 
 # BUG-806: 0.3.0 goal 权限只认 direct human turn：问询卡回答后的回合 create_goal 被拒不重试，run 缺 goal → trace 门禁/发布被堵
