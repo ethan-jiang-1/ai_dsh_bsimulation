@@ -6,6 +6,7 @@ import { createBizSimHostService, type BizSimHostService } from './bizsim-servic
 import { hostService, type HostLoggerContext } from './trace-log.ts'
 import {
   activeLeadCaseDirOf,
+  clearHostResetSession,
   effectiveWorkingDirOf,
   fenceScopeOf,
   isHostViewSession,
@@ -677,6 +678,7 @@ function buildEnterCaseTool(ctx: BizSimToolsHostContext): HostToolDefinitionLike
         throw new Error('bizsim_enter_case requires the workingDirectory service')
       }
       const updated = await workingDirectory.set(exec.agent, target.run)
+      clearHostResetSession(ctx, agentSessionIdOf(exec.agent))
       return { run: target.run, working_directory: typeof updated === 'string' ? updated : target.run }
     },
   }

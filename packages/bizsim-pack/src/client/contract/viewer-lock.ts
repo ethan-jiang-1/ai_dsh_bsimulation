@@ -339,6 +339,43 @@ export function resumePendingCaseInChat(
   })
   if (!question) draft = draft.replace(/[:\uFF1A]\s*$/, '')
   const uiWorkspace = ctx && (typeof ctx.get === 'function' ? (ctx.get('uiWorkspace') as ClientPluginContext['uiWorkspace']) : ctx.uiWorkspace)
+  const sessions = ctx && (ctx.sessions ?? (typeof ctx.get === 'function' ? (ctx.get('sessions') as ClientPluginContext['sessions']) : undefined))
+  const inputActions = ctx && (typeof ctx.get === 'function' ? ctx.get('inputActions') : undefined) as {
+    insertText?: ((sid: string, text: string) => void) | undefined
+  } | undefined
+  if (sessions && typeof sessions.create === 'function' && uiWorkspace && typeof uiWorkspace.openSession === 'function') {
+    const createSession = sessions.create.bind(sessions)
+    const openSession = uiWorkspace.openSession.bind(uiWorkspace)
+    return Promise.resolve()
+      .then(() => createSession({ workspaceId: wsId, agentPreset: 'lead' }))
+      .then((sessionId) => {
+        if (typeof sessionId !== 'string' || !sessionId) {
+          throw new Error(tr(translate, 'cases.noService'))
+        }
+        return (runPath
+          ? postSessionEnter({ sessionId, run: runPath, mode: 'bind', takeover: true }).then((res) => {
+            if (!res.ok) {
+              return res.json()
+                .catch(() => null)
+                .then((errBody) => {
+                  const msg = errBody && typeof (errBody as { error?: unknown }).error === 'string'
+                    ? (errBody as { error: string }).error
+                    : `HTTP ${res.status}`
+                  throw new Error(msg)
+                })
+            }
+            return sessionId
+          })
+          : Promise.resolve(sessionId))
+          .then((sid) => {
+            openSession(sid)
+            if (inputActions && typeof inputActions.insertText === 'function') {
+              inputActions.insertText(sid, draft)
+            }
+            return sid
+          })
+      })
+  }
   if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
     return Promise.resolve(uiWorkspace.startSession(wsId, {
       agentPreset: 'lead',
@@ -347,9 +384,6 @@ export function resumePendingCaseInChat(
     }))
   }
   if (uiWorkspace && typeof uiWorkspace.openWorkspace === 'function') {
-    const inputActions = (typeof ctx.get === 'function' ? ctx.get('inputActions') : undefined) as {
-      insertText?: ((sid: string, text: string) => void) | undefined
-    } | undefined
     return Promise.resolve(uiWorkspace.openWorkspace(wsId, (sid) => {
       if (inputActions && typeof inputActions.insertText === 'function') {
         inputActions.insertText(sid, draft)

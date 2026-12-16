@@ -623,3 +623,22 @@ test('trace --events names no link, unset home, missing log, and a bad tail', as
   assert.equal(tail.status, 2)
   assert.match(tail.stderr, /positive integer/)
 })
+
+// BUG-802 regression
+test('bsim session refuses a session marked as a read-only view', async () => {
+  const runDir = tempRun()
+  const workspace = path.dirname(path.dirname(runDir))
+  const home = path.join(workspace, 'home-view-802')
+  const viewId = 'session-view-0802'
+  const events: unknown[] = sessionEvents(viewId, workspace)
+  events.splice(1, 0, { type: 'workspace-root/change', data: { cwd: runDir } })
+  writeSessionLog(home, viewId, events)
+  const markDir = path.join(home, 'logs', 'view-sessions')
+  fs.mkdirSync(markDir, { recursive: true })
+  fs.writeFileSync(path.join(markDir, `${viewId}.json`), JSON.stringify({ schema: 1, mode: 'view', session_id: viewId }))
+
+  const res = await runCliInProcess(['session', runDir, '--id', viewId], { DSH_HOME: home })
+  assert.notEqual(res.status, 0, 'bsim session must refuse a view-marked session')
+  assert.match(res.stderr, /read-only view/i)
+  assert.equal(readState(runDir).session_id, null, 'state.session_id must remain unset')
+})

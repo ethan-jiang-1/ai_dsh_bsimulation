@@ -126,8 +126,30 @@ function assertNoForeignOwner(state: RunState, sessionId: string): void {
   }
 }
 
+const VIEW_MARK_SESSION_ID_RE = /^[A-Za-z0-9._-]+$/
+
+/** Refuse attaching a host-marked read-only viewer session in `<home>/logs/view-sessions/`. */
+function assertNotHostViewSession(home: string | null, sessionId: string): void {
+  if (!home || !VIEW_MARK_SESSION_ID_RE.test(sessionId)) return
+  const markFile = path.join(home, 'logs', 'view-sessions', `${sessionId}.json`)
+  try {
+    // bizsim-lint-allow no-raw-case-fs: inspects host $DSH_HOME/logs/view-sessions mark file outside any case directory
+    fs.lstatSync(markFile)
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR') return
+    throw new Error(`refusing to link session ${sessionId}: unreadable view mark (${errorMessageOf(error)})`)
+  }
+  throw new Error(`refusing to link read-only view session ${sessionId}`)
+}
+
+export interface AttachSessionOptions {
+  /** Allow superseding an existing recorded owner (logged to journal). */
+  readonly takeover?: boolean | undefined
+}
+
 /** Link a run bundle to the DSH session that executed it. */
-export function attachSession(runDir: string, sessionId: string): RunState {
+export function attachSession(runDir: string, sessionId: string, options: AttachSessionOptions = {}): RunState {
   if (typeof sessionId !== 'string' || !/^session-[A-Za-z0-9-]+$/.test(sessionId)) {
     throw new Error(`invalid session id: ${sessionId}`)
   }
@@ -136,6 +158,7 @@ export function attachSession(runDir: string, sessionId: string): RunState {
   // (session-link.ts), which linked pack-mismatched cases automatically (BUG-773).
   assertAgentPack(runDir)
   const lookup = describeSessionLookup(sessionId)
+  assertNotHostViewSession(lookup.home, sessionId)
   if (lookup.home && !lookup.log) {
     throw new Error(
       `session log not found under ${lookup.sessions} for ${sessionId}; refusing to link an unverified session`,
@@ -147,12 +170,21 @@ export function attachSession(runDir: string, sessionId: string): RunState {
     // just moved) must not be accepted from the head alone.
     let cwd: string | null = null
     let workingDirectory: string | null = null
+    let agentPreset: string | null = null
+    let origin: string | null = null
     try {
       const summary = summarizeSessionLog(lookup.log)
       cwd = summary.cwd
       workingDirectory = summary.workingDirectory
+      agentPreset = summary.agentPreset
+      origin = summary.origin
     } catch (error) {
       throw new Error(`cannot read ${lookup.log}: ${errorMessageOf(error)}`)
+    }
+    if (origin === 'subagent' || (agentPreset !== null && agentPreset !== 'lead')) {
+      throw new Error(
+        `refusing to link non-Lead session ${sessionId} (preset=${agentPreset ?? 'unknown'}, origin=${origin ?? 'none'})`,
+      )
     }
     const { runPath, workspace, runKey: canonicalRun, workspaceKey: canonicalWorkspace } = workspaceKeysOf(runDir)
     if (!cwd) {
@@ -181,14 +213,19 @@ export function attachSession(runDir: string, sessionId: string): RunState {
   }
   const current = readState(runDir)
   if (current.session_id === sessionId) return current
+  const takeover = options.takeover === true
   // A recorded owner with no log anywhere in this home cannot be verified: it is
   // a stale link (a copied case, a pruned runtime home), so the documented relink
   // must be allowed instead of wedging every path.
-  if (lookup.log !== null && isUnverifiableOwner(current.session_id)) {
-    // fall through to the locked mutation, which overwrites the stale owner
+  if (takeover || (lookup.log !== null && isUnverifiableOwner(current.session_id))) {
+    // fall through to the locked mutation, which overwrites the prior owner
   } else {
     assertNoForeignOwner(current, sessionId)
   }
+  const priorOwner = current.session_id
+  const journalMsg = takeover && priorOwner
+    ? `session takeover: ${priorOwner} -> ${sessionId}`
+    : `session linked: ${sessionId}`
   // The link and the journal entry that records it are one commit: the retry
   // early-returns on the same id, so a lost row can never be added later (BUG-788).
   const state = mutateStateWithAudit(runDir, (draft) => {
@@ -197,10 +234,22 @@ export function attachSession(runDir: string, sessionId: string): RunState {
     // let the later writer replace the earlier owner. A stale owner (no log in
     // this home) is the one case the relink must replace, not refuse.
     const stale = draft.session_id !== sessionId && isUnverifiableOwner(draft.session_id) && lookup.log !== null
-    if (!stale) assertNoForeignOwner(draft, sessionId)
+    if (!takeover && !stale) assertNoForeignOwner(draft, sessionId)
     draft.session_id = sessionId
-  }, { appends: [journalAppend('lead', `session linked: ${sessionId}`)] })
+  }, { appends: [journalAppend('lead', journalMsg)] })
   return state
+}
+
+/**
+ * Release a non-live prior owner from `state.json` when host `session/enter`
+ * executes an explicit takeover before the incoming Lead session has flushed
+ * its own log to disk.
+ */
+export function releaseOwnerForTakeover(runDir: string, priorOwner: string, nextSessionId: string): RunState {
+  assertAgentPack(runDir)
+  return mutateStateWithAudit(runDir, (draft) => {
+    if (draft.session_id === priorOwner) draft.session_id = null
+  }, { appends: [journalAppend('lead', `session released for takeover: ${priorOwner} -> ${nextSessionId}`)] })
 }
 
 function tableRows(files: CaseFilesHandle, file: string, limit = 20): string[] {

@@ -474,3 +474,46 @@ test('a session link whose journal append fails leaves no session_id', () => {
   assert.equal(after.revision, before.revision, 'state is untouched')
   assert.ok(fs.lstatSync(journal).isDirectory(), 'the refusal leaves the swapped entry alone')
 })
+
+// BUG-804 regression
+test('a non-Lead named session cannot become a case owner through enter or the auto-link', async () => {
+  const { workspace, run, home } = project()
+  const analystId = 'session-analyst-0804'
+  // Write a session log whose header declares agentPreset: 'analyst'.
+  const dir = path.join(home, 'sessions', '--group--', analystId)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(
+    path.join(dir, 'session.v4.jsonl'),
+    `${[
+      { type: 'session', id: analystId, agentPreset: 'analyst', cwd: workspace },
+      { type: 'workspace-root/change', data: { cwd: run } },
+    ].map(e => JSON.stringify(e)).join('\n')}\n`,
+    'utf8',
+  )
+
+  const analystAgent = {
+    session: { id: analystId, header: { id: analystId, agentPreset: 'analyst', cwd: workspace } },
+  }
+  const bound: string[] = []
+  const enterCtx: HostWorkspaceContext = {
+    get: (name: string) => {
+      if (name === 'agents') return { get: (id: string) => (id === analystId ? analystAgent : null) }
+      if (name === 'workingDirectory') return { get: () => run, set: async (_a: unknown, target: string) => { bound.push(target); return target } }
+      return null
+    },
+  }
+
+  const entered = await enterSession(enterCtx, { sessionId: analystId, run, mode: 'bind' })
+  assert.match(entered.error ?? '', /lead|non-lead|preset|subagent/i, 'enterSession must reject non-Lead preset in bind mode')
+  assert.deepEqual(bound, [])
+
+  const { ctx, handlers } = harnessWithRun(() => run)
+  installSessionLink(ctx)
+  withHome(home, () => {
+    handlers.get('session/event')!(analystAgent.session, { type: 'workspace-root/change', data: { cwd: run } })
+  })
+  assert.equal(readState(run).session_id ?? null, null, 'auto-link must never make a non-Lead session the case owner')
+  withHome(home, () => {
+    assert.throws(() => attachSession(run, analystId), /lead|non-lead|preset|subagent/i)
+  })
+})

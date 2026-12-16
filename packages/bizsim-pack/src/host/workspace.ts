@@ -2,7 +2,8 @@ import path from 'node:path'
 import { lstatOrNull, removePathForce, writeKernelFile } from '../lib/case-ops.ts'
 import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, isRenderableRun, readJsonObject } from '../lib/read.ts'
-import { describeSessionLookup, isWorkingDirectoryChangeType } from '../lib/session-log.ts'
+import { describeSessionLookup, isWorkingDirectoryChangeType, summarizeSessionLog } from '../lib/session-log.ts'
+import { attachSession, releaseOwnerForTakeover } from '../lib/trace.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
 import { hostService, hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
@@ -33,6 +34,7 @@ export interface EnterSessionOptions {
   readonly sessionId?: string | undefined
   readonly run?: string | undefined
   readonly mode?: string | undefined
+  readonly takeover?: boolean | undefined
   readonly candidates?: readonly unknown[] | undefined
   readonly activeSessions?: readonly unknown[] | undefined
   readonly workspace?: string | undefined
@@ -370,20 +372,22 @@ export async function retirePriorViewers(
  * fallback when no home resolves (bare test contexts, a home-less boot).
  */
 const VIEW_MARK_DIR = 'view-sessions'
+const RESET_MARK_DIR = 'reset-sessions'
 const VIEW_SESSION_ID_RE = /^[A-Za-z0-9._-]+$/
 const viewSessionFallback = new Set<string>()
+const resetSessionFallback = new Set<string>()
 
-function viewMarkFileOf(ctx: unknown, sessionId: string): string | null {
+function sessionMarkFileOf(ctx: unknown, dirName: string, sessionId: string): string | null {
   if (!VIEW_SESSION_ID_RE.test(sessionId)) return null
   const stateDir = hostStateDirOf(ctx as HostLoggerContext | null | undefined)
-  return stateDir === null ? null : path.join(stateDir, VIEW_MARK_DIR, `${sessionId}.json`)
+  return stateDir === null ? null : path.join(stateDir, dirName, `${sessionId}.json`)
 }
 
 /** Record a session as a read-only viewer so session-link never claims ownership and tools stay hidden. */
 export function markHostViewSession(ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
   viewSessionFallback.add(sessionId)
-  const file = viewMarkFileOf(ctx, sessionId)
+  const file = sessionMarkFileOf(ctx, VIEW_MARK_DIR, sessionId)
   if (file === null) return
   try {
     writeKernelFile(file, `${JSON.stringify({ schema: 1, mode: 'view', session_id: sessionId, marked_at: new Date().toISOString() })}\n`)
@@ -402,7 +406,7 @@ export function markHostViewSession(ctx: unknown, sessionId: unknown): void {
 export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
   viewSessionFallback.delete(sessionId)
-  const file = viewMarkFileOf(ctx, sessionId)
+  const file = sessionMarkFileOf(ctx, VIEW_MARK_DIR, sessionId)
   if (file === null) return
   try {
     removePathForce(file)
@@ -415,7 +419,7 @@ export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
 export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
   if (typeof sessionId !== 'string' || sessionId === '') return false
   if (viewSessionFallback.has(sessionId)) return true
-  const file = viewMarkFileOf(ctx, sessionId)
+  const file = sessionMarkFileOf(ctx, VIEW_MARK_DIR, sessionId)
   if (file === null) return false
   try {
     return lstatOrNull(file) !== null
@@ -425,6 +429,141 @@ export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
     logHost(ctx as HostLoggerContext, 'warn', `view mark unreadable (${errorMessageOf(error)}); treating the session as read-only`)
     return true
   }
+}
+
+/** Record that a session explicitly left its case via `mode: 'reset'` until a later bind/view clears it. */
+export function markHostResetSession(ctx: unknown, sessionId: unknown): void {
+  if (typeof sessionId !== 'string' || sessionId === '') return
+  resetSessionFallback.add(sessionId)
+  const file = sessionMarkFileOf(ctx, RESET_MARK_DIR, sessionId)
+  if (file === null) return
+  try {
+    writeKernelFile(file, `${JSON.stringify({ schema: 1, mode: 'reset', session_id: sessionId, marked_at: new Date().toISOString() })}\n`)
+  } catch {
+    // Memory fallback keeps active-session reset intact when state dir is unwritable.
+  }
+}
+
+/** Clear reset marker once a session re-enters a run via bind/view or case-entry tool. */
+export function clearHostResetSession(ctx: unknown, sessionId: unknown): void {
+  if (typeof sessionId !== 'string' || sessionId === '') return
+  resetSessionFallback.delete(sessionId)
+  const file = sessionMarkFileOf(ctx, RESET_MARK_DIR, sessionId)
+  if (file === null) return
+  try {
+    removePathForce(file)
+  } catch {
+    // Best-effort mark cleanup.
+  }
+}
+
+/** True when this session explicitly exited its case via `mode: 'reset'`. */
+export function isHostResetSession(ctx: unknown, sessionId: unknown): boolean {
+  if (typeof sessionId !== 'string' || sessionId === '') return false
+  if (resetSessionFallback.has(sessionId)) return true
+  const file = sessionMarkFileOf(ctx, RESET_MARK_DIR, sessionId)
+  if (file === null) return false
+  try {
+    return lstatOrNull(file) !== null
+  } catch {
+    return false
+  }
+}
+
+function presetField(obj: unknown, key: string): string | null {
+  if (!isRecord(obj)) return null
+  const val = obj[key]
+  return typeof val === 'string' && val.trim() !== '' ? val.trim() : null
+}
+
+/**
+ * Determine whether a session is ineligible to claim case ownership (non-Lead
+ * preset or child subagent). Returns a concise refusal string, or null when eligible.
+ */
+export function ownershipRefusalReason(
+  ctx: HostWorkspaceContext | null | undefined,
+  agentOrSession: unknown,
+  observed?: unknown,
+  options: { readonly readLog?: boolean | undefined } = {},
+): string | null {
+  const rec = isRecord(agentOrSession) ? agentOrSession : null
+  const session = rec && isRecord(rec.session) ? rec.session : rec
+  const obsRec = isRecord(observed) ? observed : null
+  const header = (session && isRecord(session.header) ? session.header : null)
+    ?? (obsRec && isRecord(obsRec.header) ? obsRec.header : null)
+  const sessionId = presetField(header, 'id') ?? presetField(session, 'id')
+  const origin = presetField(header, 'origin') ?? presetField(obsRec, 'origin')
+  if (origin === 'subagent') {
+    return `refusing subagent session ${sessionId ?? ''} as case owner`.trim()
+  }
+  const agentCtx = rec && isRecord(rec.ctx) ? rec.ctx : null
+  const presets = hostService(ctx, 'agentPresets')
+  const presetsRec = isRecord(presets)
+    ? (presets as {
+      readonly composedPreset?: ((c: unknown) => unknown) | undefined
+      readonly presetForSession?: ((s: unknown) => unknown) | undefined
+    })
+    : null
+  const fromComposed = agentCtx && typeof presetsRec?.composedPreset === 'function'
+    ? presetsRec.composedPreset(agentCtx)
+    : null
+  const fromSession = !fromComposed && session && typeof presetsRec?.presetForSession === 'function'
+    ? presetsRec.presetForSession(session)
+    : null
+  let preset = (typeof fromComposed === 'string' && fromComposed.trim() !== '' ? fromComposed.trim() : null)
+    ?? (typeof fromSession === 'string' && fromSession.trim() !== '' ? fromSession.trim() : null)
+    ?? presetField(header, 'agentPreset')
+    ?? presetField(obsRec, 'agentPreset')
+  let logOrigin: string | null = null
+  if (options.readLog !== false && sessionId && (preset === null || origin === null)) {
+    try {
+      const log = describeSessionLookup(sessionId).log
+      if (log) {
+        const summary = summarizeSessionLog(log)
+        if (preset === null) preset = summary.agentPreset
+        logOrigin = summary.origin
+      }
+    } catch {
+      // Unreadable log falls back to live header/preset metadata.
+    }
+  }
+  if (logOrigin === 'subagent') {
+    return `refusing subagent session ${sessionId ?? ''} as case owner`.trim()
+  }
+  if (preset !== null && preset !== 'lead') {
+    return `refusing non-Lead session ${sessionId ?? ''} (preset=${preset}) as case owner`.trim()
+  }
+  return null
+}
+
+function archivedSessionIdsOf(ctx: HostWorkspaceContext | null | undefined): Set<string> {
+  const archived = new Set<string>()
+  const raw = hostService(ctx, 'workspaceRegistry')
+  const registry = isRecord(raw) ? (raw as WorkspaceRegistryService) : null
+  if (!registry || typeof registry.list !== 'function') return archived
+  try {
+    const listed = registry.list()
+    if (!Array.isArray(listed)) return archived
+    for (const item of listed) {
+      if (!isRecord(item) || !Array.isArray(item.archivedSessionIds)) continue
+      for (const id of item.archivedSessionIds) {
+        if (typeof id === 'string' && id !== '') archived.add(id)
+      }
+    }
+  } catch {
+    // Best-effort registry lookup.
+  }
+  return archived
+}
+
+function isLiveOwnerAgent(ctx: HostWorkspaceContext | null | undefined, owner: string): boolean {
+  const archived = archivedSessionIdsOf(ctx)
+  if (archived.has(owner)) return false
+  const rawAgents = hostService(ctx, 'agents')
+  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agent = typeof agents?.get === 'function' ? agents.get(owner) : null
+  if (!isRecord(agent)) return false
+  return agent.status !== 'archived'
 }
 
 function lastWorkingDirectoryChange(events: readonly unknown[]): unknown {
@@ -474,10 +613,12 @@ async function observeSessionSafely(ctx: HostWorkspaceContext | null | undefined
 }
 
 function validateEnterTarget(
+  ctx: HostWorkspaceContext | null | undefined,
   workspace: unknown,
   run: string,
   mode: string,
   sessionId: string,
+  takeover = false,
 ): { readonly error: string; readonly owner?: undefined } | { readonly owner: string | null; readonly error?: undefined } {
   if (typeof workspace !== 'string' || workspace === '') return { error: 'session has no workspace directory' }
   if (isRunDir(workspace)) {
@@ -500,8 +641,12 @@ function validateEnterTarget(
     const lookup = describeSessionLookup(owner)
     const requested = describeSessionLookup(sessionId)
     const stale = lookup.home !== null && lookup.log === null && requested.log !== null
-    if (!stale) {
-      return { error: `run ${run} is already linked to ${owner}; refusing to bind ${sessionId}` }
+    const allowedTakeover = takeover && !isLiveOwnerAgent(ctx, owner)
+    if (!stale && !allowedTakeover) {
+      const why = takeover && isLiveOwnerAgent(ctx, owner)
+        ? `run ${run} is owned by live session ${owner}; refusing takeover by ${sessionId}`
+        : `run ${run} is already linked to ${owner}; refusing to bind ${sessionId}`
+      return { error: why }
     }
   }
   return { owner }
@@ -588,6 +733,7 @@ async function resetSessionWorkspace(
     return { error: `could not reset workingDirectory to ${workspace}: ${errorMessageOf(error)}` }
   }
   clearHostViewSession(ctx, sessionId)
+  markHostResetSession(ctx, sessionId)
   return { run: null, reset: workspace }
 }
 
@@ -616,6 +762,7 @@ async function enterDormantSession(
   sessionId: string,
   run: string,
   mode: string,
+  takeover: boolean,
   candidates: readonly unknown[],
   activeSessions: readonly unknown[],
 ): Promise<EnterSessionResult> {
@@ -627,8 +774,12 @@ async function enterDormantSession(
     const header = obsRec && isRecord(obsRec.header)
       ? obsRec.header
       : (obsSession && isRecord(obsSession.header) ? obsSession.header : null)
+    if (mode === 'bind') {
+      const ineligible = ownershipRefusalReason(ctx, { id: sessionId, header }, observed)
+      if (ineligible) return { error: ineligible }
+    }
     const workspace = header?.cwd ?? null
-    const check = validateEnterTarget(workspace, run, mode, sessionId)
+    const check = validateEnterTarget(ctx, workspace, run, mode, sessionId, takeover)
     if (check.error !== undefined) return { error: check.error }
     const persistedBound = findPersistedBinding(observed, workspace)
     const persistedCanon = canonicalOrNull(persistedBound)
@@ -636,12 +787,89 @@ async function enterDormantSession(
     const alreadyBound = persistedCanon === targetCanon
       || (persistedCanon === null && mode === 'bind' && check.owner === sessionId)
     if (!alreadyBound) return { error: `session ${sessionId} has no live agent` }
+    clearHostResetSession(ctx, sessionId)
     if (mode === 'view') markHostViewSession(ctx, sessionId)
     else clearHostViewSession(ctx, sessionId)
     const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
     return { run: persistedBound ?? run, retired }
   } finally {
     disposeObserved(observed)
+  }
+}
+
+/**
+ * Rehydrate a legacy DSH 0.2.x session (or a fork derived from one) whose
+ * session log carries only `working-directory/change` and zero
+ * `workspace-root/change` events, so 0.3.0 `WorkingDirectoryService` aligns
+ * with the case directory instead of silently defaulting to the project workspace.
+ */
+export async function rehydrateLegacySessionDirectory(
+  ctx: HostWorkspaceContext | null | undefined,
+  agentOrSession: unknown,
+): Promise<{ readonly rehydrated: boolean; readonly run?: string | undefined }> {
+  const rec = isRecord(agentOrSession) ? agentOrSession : null
+  const session = rec && isRecord(rec.session) ? rec.session : rec
+  if (!session) return { rehydrated: false }
+  const header = isRecord(session.header) ? session.header : null
+  const sessionId = presetField(header, 'id') ?? presetField(session, 'id')
+  const workspace = presetField(header, 'cwd')
+  if (!sessionId || !workspace || isRunDir(workspace)) return { rehydrated: false }
+  if (isHostResetSession(ctx, sessionId)) return { rehydrated: false }
+
+  const rawService = hostService(ctx, 'workingDirectory')
+  const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+  if (!service || typeof service.set !== 'function') return { rehydrated: false }
+  try {
+    const current = typeof service.get === 'function' ? service.get(session) : null
+    if (typeof current === 'string' && isRunDir(current)) return { rehydrated: false }
+  } catch {
+    // Probe failure falls through cleanly.
+  }
+
+  let legacyRaw: string | null = null
+  try {
+    const log = describeSessionLookup(sessionId).log
+    if (log) {
+      const summary = summarizeSessionLog(log)
+      if (summary.types.includes('working-directory/change') && !summary.types.includes('workspace-root/change')) {
+        legacyRaw = summary.workingDirectory
+      }
+    }
+  } catch {
+    legacyRaw = null
+  }
+  if (!legacyRaw) {
+    const observed = await observeSessionSafely(ctx, sessionId)
+    if (observed) {
+      try {
+        const obsRec = isRecord(observed) ? observed : null
+        const events = obsRec && Array.isArray(obsRec.events) ? obsRec.events : []
+        const hasModern = events.some(e => isRecord(e) && e.type === 'workspace-root/change')
+        if (!hasModern) {
+          const bound = findPersistedBinding(observed, workspace)
+          if (bound) legacyRaw = bound
+        }
+      } finally {
+        disposeObserved(observed)
+      }
+    }
+  }
+  if (!legacyRaw) return { rehydrated: false }
+  const legacyRun = path.resolve(legacyRaw)
+  if (lstatOrNull(legacyRun)?.isSymbolicLink() || !isRunDir(legacyRun) || !runInsideWorkspace(legacyRun, workspace)) {
+    return { rehydrated: false }
+  }
+
+  const rawAgents = hostService(ctx, 'agents')
+  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const targetAgent = (rec && isRecord(rec.session) ? rec : null)
+    ?? (typeof agents?.get === 'function' ? agents.get(sessionId) : null)
+    ?? { session }
+  try {
+    await service.set(targetAgent, legacyRun)
+    return { rehydrated: true, run: legacyRun }
+  } catch {
+    return { rehydrated: false }
   }
 }
 
@@ -653,7 +881,7 @@ async function enterDormantSession(
  */
 export async function enterSession(
   ctx: HostWorkspaceContext | null | undefined,
-  { sessionId, run, mode = 'bind', candidates = [], activeSessions = [], workspace: requestedWorkspace }: EnterSessionOptions = {},
+  { sessionId, run, mode = 'bind', takeover = false, candidates = [], activeSessions = [], workspace: requestedWorkspace }: EnterSessionOptions = {},
 ): Promise<EnterSessionResult> {
   if (!ENTER_MODES.includes(mode)) return { error: `mode must be bind|view|retire|reset (got ${mode})` }
   if (mode === 'retire') return retireWorkspaceMode(ctx, requestedWorkspace, candidates, activeSessions)
@@ -664,12 +892,16 @@ export async function enterSession(
   const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
   const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
   if (!isRecord(agent)) {
-    return enterDormantSession(ctx, sessionId, run, mode, candidates, activeSessions)
+    return enterDormantSession(ctx, sessionId, run, mode, takeover, candidates, activeSessions)
+  }
+  if (mode === 'bind') {
+    const ineligible = ownershipRefusalReason(ctx, agent)
+    if (ineligible) return { error: ineligible }
   }
   const sessionRec = isRecord(agent.session) ? agent.session : null
   const headerRec = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
   const workspace = headerRec?.cwd ?? null
-  const check = validateEnterTarget(workspace, run, mode, sessionId)
+  const check = validateEnterTarget(ctx, workspace, run, mode, sessionId, takeover)
   if (check.error !== undefined) return { error: check.error }
   const rawService = hostService(ctx, 'workingDirectory')
   const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
@@ -677,6 +909,7 @@ export async function enterSession(
   const wasView = isHostViewSession(ctx, sessionId)
   if (mode === 'view') markHostViewSession(ctx, sessionId)
   else clearHostViewSession(ctx, sessionId)
+  clearHostResetSession(ctx, sessionId)
   let bound: unknown
   try {
     bound = await service.set(agent, run)
@@ -684,6 +917,17 @@ export async function enterSession(
     if (wasView) markHostViewSession(ctx, sessionId)
     else clearHostViewSession(ctx, sessionId)
     return { error: `could not bind ${run}: ${errorMessageOf(error)}` }
+  }
+  if (mode === 'bind' && takeover && check.owner && check.owner !== sessionId) {
+    try {
+      if (describeSessionLookup(sessionId).log !== null) {
+        attachSession(run, sessionId, { takeover: true })
+      } else {
+        releaseOwnerForTakeover(run, check.owner, sessionId)
+      }
+    } catch (error) {
+      return { error: `could not transfer ownership of ${run}: ${errorMessageOf(error)}` }
+    }
   }
   const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
   return { run: bound, retired }
@@ -735,6 +979,9 @@ export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined,
   if (typeof fromService === 'string' && fromService.length > 0 && isRunDir(fromService)) {
     return fromService
   }
+  const header = isRecord(session.header) ? session.header : null
+  const sessionId = presetField(header, 'id') ?? presetField(session, 'id')
+  if (sessionId && isHostResetSession(ctx, sessionId)) return null
   try {
     const resolved = resolveRunForSession(session, { workingDirectory: service })
     if (typeof resolved.run === 'string') return resolved.run
@@ -794,6 +1041,15 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
   if (typeof header?.cwd !== 'string' || header.cwd.trim() === '' || isRunDir(header.cwd)) return null
   const rawService = hostService(ctx, 'workingDirectory')
   const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+  if (isHostResetSession(ctx, sessionId)) {
+    let rawEffective: unknown = null
+    try {
+      rawEffective = typeof service?.get === 'function' ? service.get(session) : null
+    } catch {
+      rawEffective = null
+    }
+    if (typeof rawEffective !== 'string' || !isRunDir(rawEffective)) return null
+  }
   const resolved = resolveRunForSession(session, { workingDirectory: service, allowSingle: false })
   if (typeof resolved.run !== 'string' || resolved.run === '') return null
   const resolvedRun = path.resolve(resolved.run)

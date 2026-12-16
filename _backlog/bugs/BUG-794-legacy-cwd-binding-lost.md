@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-16
 severity: P1
-fix: none
-family: none
+fix: session-case-binding-and-ownership
+family: session-case-binding
 ---
 
 # BUG-794: 0.3.0 忽略旧 working-directory/change：升级前案件会话及其分叉丢失案件工作目录
@@ -91,8 +91,10 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs trace runtime/default-bsim-worksp
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-793（新会话绑定入口）、BUG-795（pack 版本漂移）
+- 编组: cluster (`session-case-binding-and-ownership`)
+- 共同契约: 统一会话与案件绑定生命周期（旧日志 `working-directory/change` 重入恢复、reset 清活跃案件、owner 资格与显式接管）；遵守 `openspec/rejected/platform.md#r-007`（不读 `process.cwd()`）与 `openspec/rejected/cockpit.md#r-037`（不在 UI 写文件）。
+- 同组: BUG-793、BUG-799、BUG-802、BUG-803、BUG-804
+- 不并组: BUG-795/798（pack 版本漂移与旧 shim 恢复）
 
 ## 修好判据
 
@@ -101,7 +103,40 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs trace runtime/default-bsim-worksp
 
 ## 红绿证据
 
-（待修复；卡为 `调查中`，只记录已观察事实。）
+### 问题定位
+
+- 根因：DSH 0.3.0 `WorkingDirectoryService` 仅重放 `workspace-root/change`，对仅有 `working-directory/change` 的 0.2.x 旧会话及其分叉会把初始目录留在工作区根。
+- 修复：`packages/bizsim-pack/src/host/workspace.ts` 新增 `rehydrateLegacySessionDirectory` 并挂入 `packages/bizsim-pack/src/host/session-link.ts` 的 `session/created` 钩子；当会话日志（或 `sessionQuery`）仅含旧 `working-directory/change` 且不含 `workspace-root/change`、未处于 `reset` 且目标 run 在工作区内有效时，调用 `workingDirectory.set` 将目录重入该案件；若案件仍属于其他 owner，`activeLeadCaseDirOf` 仍拒绝对分叉暴露提交/呈现能力。
+
+### 验证
+
+````sh
+npx vitest run tests/lib/host/host-workspace.spec.ts -t "a forked legacy case session is re-entered at its case directory or refuses to present a case"
+````
+
+- 先红: `npx vitest run tests/lib/host/host-workspace.spec.ts -t "a forked legacy case session is re-entered at its case directory or refuses to present a case"`（回退后 `effectiveDir` 停留在工作区，FAIL）
+- 后绿: 恢复修复后同命令 PASS（`host-workspace.spec.ts` 28/28 全绿）
+- 变异: `pnpm backlog:prove-red BUG-794-legacy-cwd-binding-lost`（跳过 `rehydrateLegacySessionDirectory` 中 `service.set` 重入，确认 RED → GREEN）
+
+### 最小逆向补丁
+
+````diff
+--- b/packages/bizsim-pack/src/host/workspace.ts
++++ a/packages/bizsim-pack/src/host/workspace.ts
+@@ -866,8 +866,5 @@ export async function rehydrateLegacySessionDirectory(
+     ?? (typeof agents?.get === 'function' ? agents.get(sessionId) : null)
+     ?? { session }
+-  try {
+-    await service.set(targetAgent, legacyRun)
+-    return { rehydrated: true, run: legacyRun }
+-  } catch {
+-    return { rehydrated: false }
+-  }
++  void targetAgent
++  void legacyRun
++  return { rehydrated: false }
+ }
+````
 
 ## 修复关联
 

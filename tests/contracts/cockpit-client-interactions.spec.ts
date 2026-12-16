@@ -1368,3 +1368,68 @@ test('DeliverableTurnCard hides earlier turn card when a later turn mounts in Re
     resetStore()
   }
 })
+
+// BUG-793 regression
+test('continue-pending-case calls session/enter with the case run before the first turn', async () => {
+  const { resumePendingCaseInChat } = await import('../../packages/bizsim-pack/src/client/contract/actions.ts')
+  const prevFetch = globalThis.fetch
+  const events: string[] = []
+  let enterBody: Record<string, unknown> | null = null
+  const drafts: Array<{ sid: string; text: string }> = []
+  globalThis.fetch = async (url, init) => {
+    const req = requestUrl(url)
+    events.push(`fetch:${req}`)
+    if (req === 'bizsim/session/enter') {
+      enterBody = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<string, unknown>
+      return jsonRes({ run: '/ws/runs/case-pend', retired: [] })
+    }
+    return jsonRes({})
+  }
+  try {
+    await resumePendingCaseInChat(
+      makePluginCtx({
+        workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws', title: 'WS' }] }) } },
+        sessions: {
+          list: { getSnapshot: () => ({ byId: {} }) },
+          create: async (opts) => {
+            events.push(`sessions.create:${String(opts.agentPreset)}`)
+            return 'session-resume-0793'
+          },
+        },
+        get: (name) => {
+          if (name === 'uiWorkspace') {
+            return {
+              openSession: (sid: string) => { events.push(`openSession:${sid}`) },
+              startSession: () => { events.push('startSession') },
+            }
+          }
+          if (name === 'inputActions') {
+            return {
+              insertText: (sid: string, text: string) => {
+                events.push(`insertText:${sid}`)
+                drafts.push({ sid, text })
+              },
+            }
+          }
+          return undefined
+        },
+      }),
+      '/ws/runs/case-pend',
+      { type: 'review_route', question: 'Ready for panel?' },
+      k => k,
+    )
+    assert.deepEqual(enterBody, {
+      sessionId: 'session-resume-0793',
+      run: '/ws/runs/case-pend',
+      mode: 'bind',
+      takeover: true,
+    })
+    const enterIdx = events.indexOf('fetch:bizsim/session/enter')
+    const openIdx = events.indexOf('openSession:session-resume-0793')
+    assert.ok(enterIdx >= 0 && openIdx > enterIdx, `expected session/enter before openSession: ${JSON.stringify(events)}`)
+    assert.equal(events.includes('startSession'), false, 'must use sessions.create + session/enter instead of unlinked startSession')
+    assert.equal(drafts[0]?.sid, 'session-resume-0793')
+  } finally {
+    globalThis.fetch = prevFetch
+  }
+})

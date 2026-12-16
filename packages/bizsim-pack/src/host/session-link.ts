@@ -3,7 +3,13 @@ import { describeSessionLookup } from '../lib/session-log.ts'
 import { attachSession } from '../lib/trace.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { emitHostTrace, hostService, logHost, type HostLoggerContext } from './trace-log.ts'
-import { isHostViewSession, resolveRunForSession, sessionOwnerOf } from './workspace.ts'
+import {
+  isHostViewSession,
+  ownershipRefusalReason,
+  rehydrateLegacySessionDirectory,
+  resolveRunForSession,
+  sessionOwnerOf,
+} from './workspace.ts'
 
 const LEAD_SESSION_ID = /^session-[A-Za-z0-9-]+$/
 /** Events that can plausibly introduce a newly created case or a working-directory binding. */
@@ -95,6 +101,11 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
       if (!sessionId || !LEAD_SESSION_ID.test(sessionId) || linked.has(sessionId) || isHostViewSession(ctx, sessionId)) return
       const eventRec = isRecord(event) ? event : null
       if (eventRec && typeof eventRec.type === 'string' && !LINK_TRIGGER_EVENTS.has(eventRec.type)) return
+      if (remember && event === undefined) {
+        // Legacy DSH 0.2.x sessions/forks carry working-directory/change only;
+        // rehydrate workingDirectory asynchronously on session/created when safe.
+        void rehydrateLegacySessionDirectory(ctx, session).catch(() => {})
+      }
       const resolved = resolveRunForSession(session, { workingDirectory: workingDirectoryOf(ctx) })
       caseDir = resolved.run ?? null
       const candidateDir = caseDir ?? (resolved.runs?.length === 1 ? resolved.runs[0] : null)
@@ -108,6 +119,7 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
         const cur = statLogFile(prev.logPath)
         if (cur && cur.mtimeMs === prev.mtimeMs && cur.ctimeMs === prev.ctimeMs && cur.size === prev.size) return
       }
+      if (ownershipRefusalReason(ctx, session, undefined, { readLog: false }) !== null) return
       const owner = sessionOwnerOf(candidateDir)
       const refusalKey = `${sessionId}\u0000${candidateDir}`
       if (owner && owner !== sessionId) {

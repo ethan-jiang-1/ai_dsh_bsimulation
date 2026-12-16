@@ -743,4 +743,145 @@ function canonicalOrResolved(p: string) {
   return fs.realpathSync(p)
 }
 
+// BUG-794 regression
+test('a forked legacy case session is re-entered at its case directory or refuses to present a case', async () => {
+  const { activeLeadCaseDirOf, rehydrateLegacySessionDirectory } = await import('../../../packages/bizsim-pack/src/host/workspace.ts')
+  const ws = tmp()
+  const caseDir = run(ws, 'case-legacy-794')
+  const home = path.join(ws, 'home-legacy-794')
+  const parentId = 'session-legacy-0794'
+  const forkId = 'session-fork-0794'
+  fs.writeFileSync(path.join(caseDir, 'state.json'), JSON.stringify({ run_id: 'case-legacy-794', session_id: parentId }))
+  for (const [id, parentSession] of [[parentId, null], [forkId, parentId]] as const) {
+    const dir = path.join(home, 'sessions', '--group--', id)
+    fs.mkdirSync(dir, { recursive: true })
+    const events = [
+      { type: 'session', id, agentPreset: 'lead', cwd: ws, ...(parentSession ? { parentSession } : {}) },
+      { type: 'working-directory/change', data: { cwd: caseDir } },
+    ]
+    fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map(e => JSON.stringify(e)).join('\n')}\n`, 'utf8')
+  }
+
+  let effectiveDir = ws
+  const setCalls: string[] = []
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const ctx: HostWorkspaceContext = {
+      get: (name: string) => {
+        if (name === 'workingDirectory') {
+          return {
+            get: () => effectiveDir,
+            set: async (_target: unknown, dir: string) => {
+              setCalls.push(dir)
+              effectiveDir = dir
+              return dir
+            },
+          }
+        }
+        return null
+      },
+    }
+    const forkAgent = { session: { id: forkId, header: { id: forkId, agentPreset: 'lead', cwd: ws, parentSession: parentId } } }
+    await rehydrateLegacySessionDirectory(ctx, forkAgent)
+    assert.equal(effectiveDir, caseDir, 'forked legacy session with working-directory/change must rehydrate workingDirectory')
+    assert.deepEqual(setCalls, [caseDir])
+    // Still owned by parentId -> Lead typed-tools refuse to present until explicitly taken over.
+    assert.equal(activeLeadCaseDirOf(ctx, forkAgent), null, 'foreign-owned forked legacy session refuses to present a case')
+
+    // Original owner session ALSO rehydrates workingDirectory and becomes aligned for typed-tools.
+    effectiveDir = ws
+    const ownerAgent = { session: { id: parentId, header: { id: parentId, agentPreset: 'lead', cwd: ws } } }
+    await rehydrateLegacySessionDirectory(ctx, ownerAgent)
+    assert.equal(effectiveDir, caseDir)
+    assert.equal(activeLeadCaseDirOf(ctx, ownerAgent), caseDir)
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+  }
+})
+
+// BUG-799 regression
+test('an archived owner session can be superseded by an explicit takeover while a live owner still refuses a second bind', async () => {
+  const caseDir = freshRun({ type: 'quick_review' })
+  const ws = path.dirname(path.dirname(caseDir))
+  const oldOwner = 'session-old-0799'
+  const liveOwner = 'session-live-0799'
+  const callerId = 'session-new-0799'
+  const statePath = path.join(caseDir, 'state.json')
+  const stateJson = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Record<string, unknown>
+  stateJson.session_id = oldOwner
+  fs.writeFileSync(statePath, `${JSON.stringify(stateJson, null, 2)}\n`)
+  const agent = { session: { id: callerId, header: { id: callerId, agentPreset: 'lead', cwd: ws } } }
+  const setCalls: string[] = []
+  let activeOwner: Record<string, unknown> | null = null
+  const archivedIds = [oldOwner]
+  const ctx: HostWorkspaceContext = {
+    get: (name: string) => {
+      if (name === 'agents') {
+        return {
+          get: (id: string) => {
+            if (id === callerId) return agent
+            if (id === liveOwner) return activeOwner
+            return null
+          },
+        }
+      }
+      if (name === 'workspaceRegistry') {
+        return {
+          list: () => [{ path: ws, archivedSessionIds: archivedIds, sessionIds: [oldOwner, liveOwner, callerId] }],
+        }
+      }
+      if (name === 'workingDirectory') {
+        return { set: async (_a: unknown, dir: string) => { setCalls.push(dir); return dir } }
+      }
+      return null
+    },
+  }
+
+  // Without explicit takeover, foreign owner is still refused.
+  const withoutFlag = await enterSession(ctx, { sessionId: callerId, run: caseDir, mode: 'bind' })
+  assert.match(withoutFlag.error ?? '', /already linked/)
+
+  // Explicit takeover against archived/ended owner succeeds and clears/moves workingDirectory + ownership.
+  const tookOver = await enterSession(ctx, { sessionId: callerId, run: caseDir, mode: 'bind', takeover: true })
+  assert.equal(tookOver.error, undefined)
+  assert.equal(tookOver.run, caseDir)
+  assert.deepEqual(setCalls, [caseDir])
+
+  // If the current owner is live (running agent), explicit takeover must still refuse.
+  fs.writeFileSync(path.join(caseDir, 'state.json'), JSON.stringify({ run_id: 'case-takeover-799', session_id: liveOwner }))
+  activeOwner = { status: 'running', session: { id: liveOwner, header: { id: liveOwner, cwd: ws } } }
+  const liveBlocked = await enterSession(ctx, { sessionId: callerId, run: caseDir, mode: 'bind', takeover: true })
+  assert.match(liveBlocked.error ?? '', /already linked|live|active/i)
+})
+
+// BUG-803 regression
+test('after reset the active Lead case is null even when the run still records this session as its owner', async () => {
+  const { activeLeadCaseDirOf } = await import('../../../packages/bizsim-pack/src/host/workspace.ts')
+  const ws = tmp()
+  const caseDir = run(ws, 'case-reset-803')
+  const sid = 'session-reset-0803'
+  fs.writeFileSync(path.join(caseDir, 'state.json'), JSON.stringify({ run_id: 'case-reset-803', session_id: sid }))
+  let currentDir = caseDir
+  const agent = { session: { id: sid, header: { id: sid, agentPreset: 'lead', cwd: ws } } }
+  const ctx: HostWorkspaceContext = {
+    get: (name: string) => {
+      if (name === 'agents') return { get: (id: string) => (id === sid ? agent : null) }
+      if (name === 'workingDirectory') {
+        return {
+          get: () => currentDir,
+          set: async (_a: unknown, dir: string) => { currentDir = dir; return dir },
+        }
+      }
+      return null
+    },
+  }
+  assert.equal(activeLeadCaseDirOf(ctx, agent), caseDir)
+  const reset = await enterSession(ctx, { sessionId: sid, mode: 'reset' })
+  assert.equal(reset.error, undefined)
+  assert.equal(currentDir, fs.realpathSync(ws))
+  assert.equal(activeLeadCaseDirOf(ctx, agent), null, 'after reset activeLeadCaseDirOf must return null despite owner fallback')
+})
+
 

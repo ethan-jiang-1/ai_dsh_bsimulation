@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-16
 severity: P1
-fix: none
-family: none
+fix: session-case-binding-and-ownership
+family: session-case-binding
 ---
 
 # BUG-803: session/enter reset 之后 owner 兜底让旧案件继续生效：cwd 是工作区、案件锚点/typed tools 仍指向旧案，写路径分裂
@@ -79,10 +79,10 @@ case anchor 出现；`bizsim_state` 仍解析旧案。
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: “活跃案件”必须由**当前有效工作目录**决定；owner 只能作为恢复旧日志时的显式重入依据，不能在 reset/离开后继续把旧案当活跃。
-- 同组: BUG-794、BUG-799
-- 不并组: BUG-801（view 写入）、BUG-800（受保护路径解析域）
+- 编组: cluster (`session-case-binding-and-ownership`)
+- 共同契约: “活跃案件”必须由当前有效工作目录决定；reset/离开案件后，即使 `state.json.session_id` 仍记录该会话，也不得继续把旧案当作活跃案件。
+- 同组: BUG-793、BUG-794、BUG-799、BUG-802、BUG-804
+- 不并组: BUG-801/800（已在 `host-write-fence-completeness` 解决）
 
 ## 修好判据
 
@@ -91,7 +91,42 @@ case anchor 出现；`bizsim_state` 仍解析旧案。
 
 ## 红绿证据
 
-（待修复；卡为 `调查中`，只记录已观察事实。）
+### 问题定位
+
+- 根因：`mode: "reset"` 仅把 `workingDirectory` 设回工作区而未记录 reset 状态，`activeLeadCaseDirOf` / `sessionDirectoryOf` 随后在 `resolveRunForSession` 中因 owner 兜底继续命中原案件 `state.session_id`，造成工作目录与 typed tools 分裂。
+- 修复：`packages/bizsim-pack/src/host/workspace.ts` 增加持久化 `reset-sessions` 标记（`markHostResetSession`/`clearHostResetSession`/`isHostResetSession`，在 `bind`/`view`/`bizsim_enter_case` 时清除）；当会话处于 reset 且当前 `workingDirectory.get` 不在 run 目录时，`activeLeadCaseDirOf` 与 `sessionDirectoryOf` 直接返回 `null`。
+
+### 验证
+
+````sh
+npx vitest run tests/lib/host/host-workspace.spec.ts -t "after reset the active Lead case is null even when the run still records this session as its owner"
+````
+
+- 先红: `npx vitest run tests/lib/host/host-workspace.spec.ts -t "after reset the active Lead case is null even when the run still records this session as its owner"`（reset 后 `activeLeadCaseDirOf` 仍通过 owner 兜底返回原案件，FAIL）
+- 后绿: 恢复修复后同命令 PASS（`host-workspace.spec.ts` 28/28 与 `host-typed-tools.spec.ts` 14/14 全绿）
+- 变异: `pnpm backlog:prove-red BUG-803-reset-keeps-owner-fallback`（移除 `activeLeadCaseDirOf` 的 `isHostResetSession` 拦截，确认 RED → GREEN）
+
+### 最小逆向补丁
+
+````diff
+--- b/packages/bizsim-pack/src/host/workspace.ts
++++ a/packages/bizsim-pack/src/host/workspace.ts
+@@ -1041,14 +1041,5 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
+   if (typeof header?.cwd !== 'string' || header.cwd.trim() === '' || isRunDir(header.cwd)) return null
+   const rawService = hostService(ctx, 'workingDirectory')
+   const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+-  if (isHostResetSession(ctx, sessionId)) {
+-    let rawEffective: unknown = null
+-    try {
+-      rawEffective = typeof service?.get === 'function' ? service.get(session) : null
+-    } catch {
+-      rawEffective = null
+-    }
+-    if (typeof rawEffective !== 'string' || !isRunDir(rawEffective)) return null
+-  }
+   const resolved = resolveRunForSession(session, { workingDirectory: service, allowSingle: false })
+   if (typeof resolved.run !== 'string' || resolved.run === '') return null
+````
 
 ## 修复关联
 

@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-16
 severity: P1
-fix: none
-family: none
+fix: session-case-binding-and-ownership
+family: session-case-binding
 ---
 
 # BUG-802: bsim session 可以把 host 标记的只读 view 会话写成案件 owner：破坏“只读会话不拥有案件”的不变量并永久锁住案件
@@ -65,10 +65,10 @@ node -e 'console.log(require(process.argv[1]+"/state.json").session_id)' <run>  
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: 会话 owner 的写入必须与 host 的 view 判定一致：只读 view 会话永远不能成为案件 owner（无论入口是 host 自动链接还是 CLI/`bsim session`）。
-- 同组: BUG-799
-- 不并组: BUG-801（view 会话的写入围栏）、BUG-800（受保护文件名解析域）
+- 编组: cluster (`session-case-binding-and-ownership`)
+- 共同契约: 会话 owner 写入必须与 host `view-sessions` 标记一致：只读 view 会话永远不能成为案件 owner（无论是 host 自动链接、`session/enter` 还是 CLI `bsim session`）。
+- 同组: BUG-793、BUG-794、BUG-799、BUG-803、BUG-804
+- 不并组: BUG-801（view 会话的写入围栏，已在 `host-write-fence-completeness` 解决）
 
 ## 修好判据
 
@@ -77,7 +77,34 @@ node -e 'console.log(require(process.argv[1]+"/state.json").session_id)' <run>  
 
 ## 红绿证据
 
-（待修复；卡为 `调查中`，只记录已观察事实。）
+### 问题定位
+
+- 根因：`attachSession`（`bsim session` 唯一 owner 写入入口）从未检查宿主持久化的只读 viewer 标记文件 `$DSH_HOME/logs/view-sessions/<sessionId>.json`，导致只读 view 会话可通过 CLI 被写入 `state.session_id`。
+- 修复：`packages/bizsim-pack/src/lib/trace.ts` 的 `attachSession` 通过 `assertNotHostViewSession(lookup.home, sessionId)` 检查只读 view 标记文件，若存在或不可读则拒绝写入 owner。
+
+### 验证
+
+````sh
+npx vitest run tests/cli/surface.e2e.ts -t "bsim session refuses a session marked as a read-only view"
+````
+
+- 先红: `npx vitest run tests/cli/surface.e2e.ts -t "bsim session refuses a session marked as a read-only view"`（未校验 `view-sessions` 时退出 0 且写入 `session_id`，FAIL）
+- 后绿: 恢复修复后同命令 PASS（`surface.e2e.ts` 30/30 全绿）
+- 变异: `pnpm backlog:prove-red BUG-802-view-session-can-own-case`（移除 `attachSession` 中 `assertNotHostViewSession` 调用，确认 RED → GREEN）
+
+### 最小逆向补丁
+
+````diff
+--- b/packages/bizsim-pack/src/lib/trace.ts
++++ a/packages/bizsim-pack/src/lib/trace.ts
+@@ -161,7 +161,6 @@ export function attachSession(runDir: string, sessionId: string, options: Attach
+   assertAgentPack(runDir)
+   const lookup = describeSessionLookup(sessionId)
+-  assertNotHostViewSession(lookup.home, sessionId)
+   if (lookup.home && !lookup.log) {
+     throw new Error(
+       `session log not found under ${lookup.sessions} for ${sessionId}; refusing to link an unverified session`,
+````
 
 ## 修复关联
 

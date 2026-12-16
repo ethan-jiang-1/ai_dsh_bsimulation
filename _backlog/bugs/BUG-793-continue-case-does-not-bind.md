@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-16
 severity: P1
-fix: none
-family: none
+fix: session-case-binding-and-ownership
+family: session-case-binding
 ---
 
 # BUG-793: 继续待决案件的新会话不绑定案件：0.3.0 移除模型侧 cd 后无法自愈
@@ -75,10 +75,10 @@ console.log("wdc count",w);' "$D"
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: 任何以「继续某案件」为意图新建的 Lead 会话，必须在首轮前绑定该案件（`session/enter` 或等价 host 侧 `workingDirectory.set`），且 persona/entry skill 兜底 `bizsim_enter_case`。
-- 同组: BUG-795
-- 不并组: BUG-794（旧日志目录迁移，不同契约）
+- 编组: cluster (`session-case-binding-and-ownership`)
+- 共同契约: 任何以「继续某案件」或会话重入为意图的 Lead 会话绑定、owner 资格与接管生命周期均受同一契约族约束；继续待决案件新建会话时在首轮前调用 `session/enter`（带 explicit takeover）绑定，并在 `start` 引导下兜底 `bizsim_enter_case`。
+- 同组: BUG-794、BUG-799、BUG-802、BUG-803、BUG-804
+- 不并组: BUG-795/798（pack 版本漂移与旧 shim 恢复）、BUG-806（goal direct-human 权限对齐）
 
 ## 修好判据
 
@@ -87,7 +87,60 @@ console.log("wdc count",w);' "$D"
 
 ## 红绿证据
 
-（待修复；卡为 `调查中`，只记录已观察事实，不做未验证的修复猜测。）
+### 问题定位
+
+- 根因：`resumePendingCaseInChat` 直接优先调用 `uiWorkspace.startSession`，既拿不到新建 `sessionId`，也未在首轮前调用 `POST /bizsim/session/enter`。
+- 修复：`packages/bizsim-pack/src/client/contract/viewer-lock.ts` 在 `sessions.create` 与 `uiWorkspace.openSession` 可用时，先创建 Lead 会话，再调用 `postSessionEnter({ sessionId, run: runPath, mode: 'bind', takeover: true })` 绑定并验 `.ok`，随后打开会话并写入草稿（同时保留旧 host 的 `startSession`/`openWorkspace` 兼容分支）。
+
+### 验证
+
+````sh
+npx vitest run tests/contracts/cockpit-client-interactions.spec.ts -t "continue-pending-case calls session/enter with the case run before the first turn"
+````
+
+- 先红: `npx vitest run tests/contracts/cockpit-client-interactions.spec.ts -t "continue-pending-case calls session/enter with the case run before the first turn"`（回退后 `enterBody === null` 且走 `startSession`，断言 FAIL）
+- 后绿: 恢复修复后同命令 PASS（`tests/contracts/cockpit-client-interactions.spec.ts` 全套 12/12 + `cockpit-cases-client.spec.ts` + `cockpit-client-surfaces.spec.ts` + `test:client:whole` 全绿）
+- 变异: `pnpm backlog:prove-red BUG-793-continue-case-does-not-bind`（撤销 `viewer-lock.ts` 中 `sessions.create + postSessionEnter` 路径，确认 RED → GREEN）
+
+### 最小逆向补丁
+
+````diff
+--- b/packages/bizsim-pack/src/client/contract/viewer-lock.ts
++++ a/packages/bizsim-pack/src/client/contract/viewer-lock.ts
+@@ -340,12 +340,7 @@ export function resumePendingCaseInChat(
+   if (!question) draft = draft.replace(/[:\uFF1A]\s*$/, '')
+   const uiWorkspace = ctx && (typeof ctx.get === 'function' ? (ctx.get('uiWorkspace') as ClientPluginContext['uiWorkspace']) : ctx.uiWorkspace)
+-  const sessions = ctx && (ctx.sessions ?? (typeof ctx.get === 'function' ? (ctx.get('sessions') as ClientPluginContext['sessions']) : undefined))
+-  const inputActions = ctx && (typeof ctx.get === 'function' ? ctx.get('inputActions') : undefined) as {
+-    insertText?: ((sid: string, text: string) => void) | undefined
+-  } | undefined
+-  if (sessions && typeof sessions.create === 'function' && uiWorkspace && typeof uiWorkspace.openSession === 'function') {
+-    const createSession = sessions.create.bind(sessions)
+-    const openSession = uiWorkspace.openSession.bind(uiWorkspace)
+-    return Promise.resolve()
+-      .then(() => createSession({ workspaceId: wsId, agentPreset: 'lead' }))
++  if (false && uiWorkspace && typeof uiWorkspace.openSession === 'function') {
++    const createSession = async (_o: unknown) => ''
++    const openSession = uiWorkspace.openSession.bind(uiWorkspace)
++    const inputActions = undefined as { insertText?: ((sid: string, text: string) => void) | undefined } | undefined
++    return Promise.resolve()
++      .then(() => createSession({ workspaceId: wsId, agentPreset: 'lead' }))
+       .then((sessionId) => {
+@@ -379,10 +374,13 @@ export function resumePendingCaseInChat(
+   if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
+     return Promise.resolve(uiWorkspace.startSession(wsId, {
+       agentPreset: 'lead',
+       prompt: draft,
+       whenDraftExists: 'replace',
+     }))
+   }
+   if (uiWorkspace && typeof uiWorkspace.openWorkspace === 'function') {
++    const inputActions = (typeof ctx.get === 'function' ? ctx.get('inputActions') : undefined) as {
++      insertText?: ((sid: string, text: string) => void) | undefined
++    } | undefined
+     return Promise.resolve(uiWorkspace.openWorkspace(wsId, (sid) => {
+       if (inputActions && typeof inputActions.insertText === 'function') {
+````
 
 ## 修复关联
 

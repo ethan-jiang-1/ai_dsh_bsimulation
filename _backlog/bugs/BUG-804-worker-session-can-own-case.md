@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-16
 severity: P1
-fix: none
-family: owner-eligibility
+fix: session-case-binding-and-ownership
+family: session-case-binding
 ---
 
 # BUG-804: 非 Lead 会话（analyst）可被 session/enter 绑定并成为案件 owner：案件永久无法通过 trace 门禁且被锁死
@@ -62,10 +62,10 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs check <case> --gate trace
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: 案件 owner 资格是**单一判定**：只有 Lead preset、非 view、非 subagent 的活动会话可以成为 owner；所有 writer（`attachSession`、`session-link`、`enterSession`）共用它。
-- 同组: BUG-802（view 会话可拥有）、BUG-799（owner 无出口）
-- 不并组: BUG-801（view 写入围栏）、BUG-803（owner 兜底 vs reset）
+- 编组: cluster (`session-case-binding-and-ownership`)
+- 共同契约: 案件 owner 资格是单一判定：只有 Lead preset、非 view、非 subagent 的活动会话可以成为 owner；`attachSession`、`session-link`、`enterSession` 共用判定。
+- 同组: BUG-793、BUG-794、BUG-799、BUG-802、BUG-803
+- 不并组: BUG-801（view 写入围栏，已闭环）
 
 ## 修好判据
 
@@ -74,7 +74,63 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs check <case> --gate trace
 
 ## 红绿证据
 
-（待修复；卡为 `调查中`，只记录已观察事实。）
+### 问题定位
+
+- 根因：`enterSession`（`bind`）、`installSessionLink` 与 `attachSession` 均未检查调用会话的 `agentPreset` 与 `origin`，非 Lead（例如 `analyst`）或子会话可直接认领案件成为 owner。
+- 修复：`packages/bizsim-pack/src/host/workspace.ts` 导出 `ownershipRefusalReason` 并在 `enterSession` / `enterDormantSession`、`packages/bizsim-pack/src/host/session-link.ts` 拒绝非 Lead 与 `subagent`；同时 `packages/bizsim-pack/src/lib/trace.ts` 的 `attachSession` 对会话日志的 `origin === 'subagent'` 与 `agentPreset !== 'lead'` 做硬拒绝。
+
+### 验证
+
+````sh
+npx vitest run tests/lib/host/host-session-link.spec.ts -t "a non-Lead named session cannot become a case owner through enter or the auto-link"
+````
+
+- 先红: `npx vitest run tests/lib/host/host-session-link.spec.ts -t "a non-Lead named session cannot become a case owner through enter or the auto-link"`（非 Lead 会话可认领案件，FAIL）
+- 后绿: 恢复修复后同命令 PASS（`host-session-link.spec.ts` 14/14 全绿）
+- 变异: `pnpm backlog:prove-red BUG-804-worker-session-can-own-case`（撤销 `enterSession`/`installSessionLink`/`attachSession` 的非 Lead 拒绝逻辑，确认 RED → GREEN）
+
+### 最小逆向补丁
+
+````diff
+--- b/packages/bizsim-pack/src/host/workspace.ts
++++ a/packages/bizsim-pack/src/host/workspace.ts
+@@ -894,10 +894,6 @@ export async function enterSession(
+   if (!isRecord(agent)) {
+     return enterDormantSession(ctx, sessionId, run, mode, takeover, candidates, activeSessions)
+   }
+-  if (mode === 'bind') {
+-    const ineligible = ownershipRefusalReason(ctx, agent)
+-    if (ineligible) return { error: ineligible }
+-  }
+   const sessionRec = isRecord(agent.session) ? agent.session : null
+   const headerRec = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
+   const workspace = headerRec?.cwd ?? null
+diff --git b/packages/bizsim-pack/src/host/session-link.ts a/packages/bizsim-pack/src/host/session-link.ts
+--- b/packages/bizsim-pack/src/host/session-link.ts
++++ a/packages/bizsim-pack/src/host/session-link.ts
+@@ -120,7 +120,6 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
+         const cur = statLogFile(prev.logPath)
+         if (cur && cur.mtimeMs === prev.mtimeMs && cur.ctimeMs === prev.ctimeMs && cur.size === prev.size) return
+       }
+-      if (ownershipRefusalReason(ctx, session, undefined, { readLog: false }) !== null) return
+       const owner = sessionOwnerOf(candidateDir)
+       const refusalKey = `${sessionId}\u0000${candidateDir}`
+diff --git b/packages/bizsim-pack/src/lib/trace.ts a/packages/bizsim-pack/src/lib/trace.ts
+--- b/packages/bizsim-pack/src/lib/trace.ts
++++ a/packages/bizsim-pack/src/lib/trace.ts
+@@ -181,11 +181,6 @@ export function attachSession(runDir: string, sessionId: string, options: Attach
+     } catch (error) {
+       throw new Error(`cannot read ${lookup.log}: ${errorMessageOf(error)}`)
+     }
+-    if (origin === 'subagent' || (agentPreset !== null && agentPreset !== 'lead')) {
+-      throw new Error(
+-        `refusing to link non-Lead session ${sessionId} (preset=${agentPreset ?? 'unknown'}, origin=${origin ?? 'none'})`,
+-      )
+-    }
+     const { runPath, workspace, runKey: canonicalRun, workspaceKey: canonicalWorkspace } = workspaceKeysOf(runDir)
+     if (!cwd) {
+       throw new Error(`session ${sessionId} has no session.cwd; cannot prove it belongs to ${runPath}`)
+````
 
 ## 修复关联
 

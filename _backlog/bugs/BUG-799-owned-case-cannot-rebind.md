@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-16
 severity: P1
-fix: none
-family: none
+fix: session-case-binding-and-ownership
+family: session-case-binding
 ---
 
 # BUG-799: 案件被已结束/归档的 owner 会话永久占用：新会话 session/enter 被 400 拒绝，产品无接管路径
@@ -78,10 +78,10 @@ owner，而 CLI/客户端没有任何命令会清空 `state.session_id`（`migra
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: 案件 owner 的生命周期必须有出口：当记录的 owner 会话已结束/归档/不可解析时，产品提供一个显式、需人类确认、留审计（session_id 变更）的接管路径；活跃 owner 仍严格排他。
-- 同组: BUG-793
-- 不并组: BUG-794（旧日志目录）、BUG-795（pack 漂移）、BUG-798（旧 shim）
+- 编组: cluster (`session-case-binding-and-ownership`)
+- 共同契约: 案件 owner 生命周期必须有出口：当记录的 owner 会话已结束/归档/不可解析时，支持显式 `takeover` 接管并留审计日志；活跃 running owner 仍严格拒绝二绑。
+- 同组: BUG-793、BUG-794、BUG-802、BUG-803、BUG-804
+- 不并组: BUG-795/798（pack 版本漂移与旧 shim 恢复）
 
 ## 修好判据
 
@@ -90,7 +90,36 @@ owner，而 CLI/客户端没有任何命令会清空 `state.session_id`（`migra
 
 ## 红绿证据
 
-（待修复；卡为 `调查中`，只记录已观察事实。）
+### 问题定位
+
+- 根因：`validateEnterTarget` 与 `attachSession` 只要看到非空外人 `session_id` 就无条件拒绝，已结束或已归档的 owner 会话无法在宿主 `/bizsim/session/enter` 或 CLI `bsim session` 上被显式接管，也不留接管审计记录。
+- 修复：`packages/bizsim-pack/src/host/workspace.ts`、`packages/bizsim-pack/src/cockpit/routes.ts`、`packages/bizsim-pack/src/lib/trace.ts` 与 `packages/bizsim-pack/scripts/bsim/commands/ledger.ts` 增加 `takeover` / `--takeover`：当目标 run 原 owner 已非活跃运行态（非 live / 已归档）时允许显式接管并写入 `journal.md` 审计；若原 owner 仍在运行则继续拒绝。
+
+### 验证
+
+````sh
+npx vitest run tests/lib/host/host-workspace.spec.ts -t "an archived owner session can be superseded by an explicit takeover while a live owner still refuses a second bind"
+````
+
+- 先红: `npx vitest run tests/lib/host/host-workspace.spec.ts -t "an archived owner session can be superseded by an explicit takeover while a live owner still refuses a second bind"`（未支持 `takeover` 时返回 `already linked`，FAIL）
+- 后绿: 恢复修复后同命令 PASS（`host-workspace.spec.ts` 28/28 全绿）
+- 变异: `pnpm backlog:prove-red BUG-799-owned-case-cannot-rebind`（禁用 `validateEnterTarget` 中的 `allowedTakeover`，确认 RED → GREEN）
+
+### 最小逆向补丁
+
+````diff
+--- b/packages/bizsim-pack/src/host/workspace.ts
++++ a/packages/bizsim-pack/src/host/workspace.ts
+@@ -638,7 +638,7 @@ function validateEnterTarget(
+     const lookup = describeSessionLookup(owner)
+     const requested = describeSessionLookup(sessionId)
+     const stale = lookup.home !== null && lookup.log === null && requested.log !== null
+-    const allowedTakeover = takeover && !isLiveOwnerAgent(ctx, owner)
++    const allowedTakeover = false
+     if (!stale && !allowedTakeover) {
+       const why = takeover && isLiveOwnerAgent(ctx, owner)
+         ? `run ${run} is owned by live session ${owner}; refusing takeover by ${sessionId}`
+````
 
 ## 修复关联
 

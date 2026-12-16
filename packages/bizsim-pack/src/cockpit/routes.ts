@@ -971,6 +971,7 @@ function sessionEnterRoute(ctx: CockpitRouteContext): RouteHandler {
       sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
       run: typeof body.run === 'string' ? body.run : undefined,
       mode: typeof body.mode === 'string' ? body.mode : undefined,
+      takeover: body.takeover === true,
       candidates: Array.isArray(body.candidates) ? body.candidates : undefined,
       activeSessions: Array.isArray(body.activeSessions) ? body.activeSessions : undefined,
       workspace: typeof body.workspace === 'string' ? body.workspace : undefined,

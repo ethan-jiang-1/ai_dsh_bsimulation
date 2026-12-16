@@ -39,12 +39,13 @@ export const decide = {
   },
 } satisfies CliCommand
 
-/** CLI command for `bsim session <runDir> --id <sessionId>`. */
+/** CLI command for `bsim session <runDir> --id <sessionId> [--takeover]`. */
 export const session = {
-  usage: 'bsim session <runDir> --id <sessionId>',
+  usage: 'bsim session <runDir> --id <sessionId> [--takeover]',
   positionalMax: 1,
   flags: {
     id: { type: 'string' },
+    takeover: { type: 'boolean' },
   },
   run({ positional, flags }) {
     validateFlags(flags, session.flags)
@@ -53,7 +54,7 @@ export const session = {
     // `rerun`/`accept-pack` refuse a mismatched or unsupported pack, and this
     // writer reaches `mutateState` without that guard (BUG-773).
     assertAgentPack(runDir)
-    const state = attachSession(runDir, requireText(flags, 'id'))
+    const state = attachSession(runDir, requireText(flags, 'id'), { takeover: flags.takeover === true })
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`)
     return 0
   },
