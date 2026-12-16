@@ -10,7 +10,7 @@
 |---|---|---|
 | `analyst` | 2841 | `domain-analysis` |
 | `critic` | 2862 | `red-team` |
-| `lead` | 5936 | `basis`, `candidate`, `deliver`, `intake`, `multi-period-cashflow`, `simulate`, `start`, `synthesize` |
+| `lead` | 5927 | `basis`, `candidate`, `deliver`, `intake`, `multi-period-cashflow`, `simulate`, `start`, `synthesize` |
 | `panelist` | 2342 | `panel-review` |
 | `validator` | 2481 | `pev-validate` |
 

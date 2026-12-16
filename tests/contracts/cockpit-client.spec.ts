@@ -521,11 +521,11 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   const source = fs.readFileSync(BUNDLE, 'utf8')
   assert.match(source, /MAX_CASE_PATHS = 50|paths\.length === 50/)
   const fetches = [...source.matchAll(/fetch\((['"`])([^'"`$]+?)(?:\$\{|\1)/g)].map(match => match[2])
-  assert.deepEqual([...new Set(fetches)].sort(), ['bizsim/cases', 'bizsim/final?run=', 'bizsim/intake/import', 'bizsim/run-settings', 'bizsim/run-settings?workspace=', 'bizsim/session/enter', 'bizsim/workspace', 'bizsim/workspace/default'])
+  assert.deepEqual([...new Set(fetches)].sort(), ['bizsim/case/accept-pack', 'bizsim/cases', 'bizsim/final?run=', 'bizsim/intake/import', 'bizsim/run-settings', 'bizsim/run-settings?workspace=', 'bizsim/session/enter', 'bizsim/workspace', 'bizsim/workspace/default'])
   assert.doesNotMatch(source, /\/?bizsim\/cases\/new|\bonCreate\b|\bcreateNewCase\b/, 'the shipped UI bundle must not expose bizsim/cases/new, dead onCreate, or createNewCase')
   assert.match(source, /['"`]bizsim\/projection\?run=/, 'the projection helper still builds the document-relative run form')
   assert.match(source, /['"`]bizsim\/projection\?session=/, 'and the document-relative session form')
-  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 7)
+  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 8)
   assert.doesNotMatch(source, /method:\s*['"](?:PUT|PATCH|DELETE)['"]/)
   // The cases request carries the bounded paths plus, when the page knows it, the
   // caller's own session id so the host can answer which run is current.

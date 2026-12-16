@@ -16,7 +16,7 @@ const SURFACES: readonly (readonly [string, Record<string, unknown>, readonly st
   ['session-log', sessionLog, ['LOG_CANDIDATES', 'SUPPORTED_GENERATIONS', 'childSessionCandidates', 'classifyTurnEnd', 'describeSessionLookup', 'findSessionDir', 'findSessionEvent', 'forEachSessionEvent', 'hasSessionLog', 'isSessionId', 'isSessionLogName', 'isWorkingDirectoryChangeType', 'listChildSubagents', 'readEvents', 'readSessionHeader', 'readSessionTailText', 'readSessionText', 'resolveSessionLog', 'sessionTimeline', 'sessionsRoot', 'summarizeSessionLog']],
   ['init', init, ['RUN_CLI_SCRIPT', 'expectedRunCliMjs', 'initRun', 'writeRunCli', 'writeRunMd', 'writeRunRecord']],
   ['ledger', ledger, ['DECISION_OPTIONS', 'DECISION_PHASES', 'DECISION_TYPES', 'FEEDBACK_DISPOSITIONS', 'FEEDBACK_ROUTES', 'FEEDBACK_SOURCES', 'appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'checkAppend', 'feedbackAppend', 'journalAppend', 'archivedDecisionLines', 'decisionNoteValue', 'decisionRejection', 'decisionRows', 'hasDecisionTypeAt', 'latestDecision', 'parseDecisionRows', 'pendingBlockRequest']],
-  ['trace', trace, ['attachSession', 'childSessionsForRun', 'findWorkspaceSessions', 'freezeTraceSummary', 'traceSummaryDocument', 'readTraceSummary', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
+  ['trace', trace, ['attachSession', 'childSessionsForRun', 'findWorkspaceSessions', 'freezeTraceSummary', 'traceSummaryDocument', 'readTraceSummary', 'releaseOwnerForTakeover', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
   ['publish', publish, ['publishRun']],
   ['hitl', hitl, ['readHeadlessAnswerBatch', 'readOperatorAnswerBatch']],
 ]

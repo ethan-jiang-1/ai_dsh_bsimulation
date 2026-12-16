@@ -427,11 +427,11 @@ test('real Loader write routes pass authenticated callers and fail closed withou
     fs.rmSync(root, { recursive: true, force: true })
   }
 
-  // Boundary: webserver-only real Cordis host (no connection service) mounts all 9 routes,
+  // Boundary: webserver-only real Cordis host (no connection service) mounts all 10 routes,
   // serves reads, and fails closed on writes with 401 JSON instead of throwing `without inject`.
   const noConn = await bootWebRoutes({ withConnection: false })
   try {
-    assert.equal(noConn.routes.size, 9)
+    assert.equal(noConn.routes.size, 10)
     const readWs = await callRegisteredRoute(noConn.routes, '/bizsim/workspace', { method: 'GET' })
     assert.equal(readWs.status, 200)
     const writeNoConn = await callRegisteredRoute(noConn.routes, '/bizsim/run-settings', {

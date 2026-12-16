@@ -354,6 +354,7 @@ test('host plugin mounts all 9 /bizsim/* routes on a real Cordis Context and unr
   await fiber.await()
 
   const expectedRoutes = [
+    '/bizsim/case/accept-pack',
     '/bizsim/projection',
     '/bizsim/final',
     '/bizsim/cases',
@@ -366,7 +367,7 @@ test('host plugin mounts all 9 /bizsim/* routes on a real Cordis Context and unr
   ]
   assert.deepEqual([...routes.keys()].sort(), expectedRoutes.slice().sort())
 
-  // Disposing the host fiber must cleanly remove all 9 HTTP routes (HMR/reload safety).
+  // Disposing the host fiber must cleanly remove all 10 HTTP routes (HMR/reload safety).
   await fiber.dispose()
   assert.equal(routes.size, 0, `HMR leak: host routes retained after dispose: ${[...routes.keys()].join(', ')}`)
 

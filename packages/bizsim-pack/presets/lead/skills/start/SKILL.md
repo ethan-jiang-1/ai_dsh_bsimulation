@@ -15,9 +15,9 @@ No case exists yet; create nothing before human confirmation. Pre-case CLI (not 
    - **Staged inbox (`runs/_inbox-<id>/manifest.json`)**: read `manifest.json`, `BP.md`, `extracted/*.md` strictly inside `<workspace>`. Files missing: list what is missing, ask the human to attach the files or paste explicit paths, and never scan the host tree.
    - **Plain text / `.md`**: read directly; do not invent numbers.
 
-1b. **Create the run goal on this direct human turn** (must run before any triage or H0 `ask_user_question`):
-   - DSH only grants `create_goal` authority on a direct human message (`source.kind === 'user'`), never on a `user-question-reply` turn after answering a question card.
-   - Skip `create_goal` only for pure greetings / capability Q&A. Once substantive business material or framing begins, call `create_goal` before any triage or H0 `ask_user_question`: objective names the published decision brief and H0/H1/H2 hard gates; set `max_goal_rounds` as a run budget. If H0 stops, close via `update_goal complete` (if an inline H0 `ask_user_question` reply executes directly in a turn vs steered `user-question-reply`, let the active goal round or direct human turn run `update_goal complete`).
+1b. **Create the run goal before asking** (must precede triage or H0 `ask_user_question`):
+   - DSH grants `create_goal` only on direct human turns (`source.kind === 'user'`), never on `user-question-reply`.
+   - Skip `create_goal` only for greetings/Q&A; on substantive business intake call `create_goal` before any triage or H0 `ask_user_question` (objective names brief + H0/H1/H2 gates; run-level `max_goal_rounds`).
 
 2. **Triage** (clarifying questions, not decision cards; the briefing precedes the first checkpoint card, H0) in plain manager language via `ask_user_question` (never pass `timeout`; the 600s timed budget handles pending):
    - **Doc only**: summarize key numbers, propose 2-3 decision angles (recommended first).
@@ -35,7 +35,7 @@ No case exists yet; create nothing before human confirmation. Pre-case CLI (not 
    - Duration as a level only ("几分钟"/"30+ minutes"). Say the human is asked again if the Basis proves wrong; progress shows in the bar above the input. Case-bound twin: `reference/COMMUNICATION.md` §0 / §8.0.
 
    **Ask one H0 card**: question, boundaries, resolved pace + reason, delivery language, `header` 确认问题 / "Frame" (never `H0`; still one question, one card), posture (`evidence`, `output`, custom `note`), research preview (if needed), BP summary + gaps, and stop option (recommended first). Never pass `timeout` to `ask_user_question`.
-   On stop: state what is missing, create nothing, and close the active goal via `update_goal complete` (`"H0 stopped; no case"`) once in a goal round or direct human turn (DSH rejects `complete` on bare `user-question-reply` turns).
+   On stop: state gaps, create nothing, and close the goal (`update_goal complete`, `"H0 stopped; no case"`) in a goal round or direct human turn (not bare `user-question-reply`).
 
 5. **On confirm, create once** (do not start Basis work in this turn):
    - Inbox: pass `--inbox <workspace>/runs/_inbox-<id>` so `input/BP.md` + `input/materials/` freeze atomically. Pasted BP: write `<workspace>/runs/_inbox-<slug>.md`, pass `--bp <file>`, then delete the temp file.

@@ -251,7 +251,7 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
   fs.mkdirSync(path.join(runsRoot, '.new-dirclaim.claim'))
   assert.throws(
     () => runWithNewCaseReservation(runsRoot, 'dirclaim', '# BP\n', () => {}),
-    /EISDIR/,
+    /EISDIR|is not a regular file/,
   )
   if (nonRoot) {
     const roRuns = path.join(root, 'ro-runs')
