@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: pack-upgrade-recovery-and-shim
 family: pack-upgrade-recovery
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:0b6c3135-f53a-43ba-a1fa-9da1cd55ca2a
+review_note: backlog:prove-red RED -> GREEN (a case scaffolded by an older pack still runs status and accept-pack through its own bin/bsim after a pack upgrade)
 ---
 
 # BUG-798: 升级前案件的 bin/bsim 是旧快照：status/accept-pack 全部 exit 127，文档里的恢复命令在最需要它的案件上失效

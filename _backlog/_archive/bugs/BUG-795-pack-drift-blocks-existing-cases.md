@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: pack-upgrade-recovery-and-shim
 family: pack-upgrade-recovery
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:0b6c3135-f53a-43ba-a1fa-9da1cd55ca2a
+review_note: backlog:prove-red RED -> GREEN (a drifted case exposes an accept-pack action that records pack_accept and unlocks writes; reviewer subagent:0b6c3135-f53a-43ba-a1fa-9da1cd55ca2a APPROVED)
 ---
 
 # BUG-795: 升级到 0.7.1 后所有既有案件进入「版本需适配」：写命令全部被拒，页面只给一条终端命令
