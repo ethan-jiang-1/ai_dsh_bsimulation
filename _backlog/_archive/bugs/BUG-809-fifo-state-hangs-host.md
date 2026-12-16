@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P0
 fix: case-io-regular-file-guard
 family: none
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:f47ce4aa-8ecc-4b14-9087-2a6dac81f9f4
+review_note: backlog:prove-red BUG-809 RED then GREEN; independent subagent review APPROVED
 ---
 
 # BUG-809: 案件 state.json 是 FIFO 时宿主同步读永久阻塞——整页/整 API 冻结，只能重启；构造路径可创建该 FIFO
