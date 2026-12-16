@@ -93,6 +93,15 @@ export function parseJsonObject(raw: unknown, label = 'JSON'): ReadJsonObjectRes
   return { ok: true, status: 'ok', value: parsed }
 }
 
+function assertRegularFileStat(resolved: string, root: string, target: string): void {
+  const stat = fs.statSync(resolved)
+  if (stat.isFile()) return
+  const code = stat.isDirectory() ? 'EISDIR' : 'EINVAL'
+  const kind = stat.isDirectory() ? 'a directory' : 'not a regular file'
+  const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+  throw Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
+}
+
 /**
  * Read one contained case file as a discriminated `ReadResult`:
  * `ok | absent | escaped | unreadable`.
@@ -109,6 +118,7 @@ export function readTextResult(runDir: string, target: string): ReadTextResult {
     return { ok: false, status: 'unreadable', error: err }
   }
   try {
+    assertRegularFileStat(resolved, path.resolve(runDir), target)
     return { ok: true, status: 'ok', value: fs.readFileSync(resolved, 'utf8') }
   } catch (error) {
     const code = errorCodeOf(error)
@@ -197,6 +207,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
     read(target: string): string {
       const resolved = contained(target)
       try {
+        assertRegularFileStat(resolved, root, target)
         return fs.readFileSync(resolved, 'utf8')
       } catch (error) {
         // A directory or a permission failure is data the gate names, never a

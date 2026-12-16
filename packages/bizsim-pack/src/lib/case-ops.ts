@@ -299,11 +299,19 @@ export function statOrNull(target: string): fs.Stats | null {
 
 /** Read UTF-8 text through the audited case I/O kernel. */
 export function readKernelText(file: string): string {
+  const stat = fs.statSync(file)
+  if (!stat.isFile()) {
+    throw Object.assign(new Error(`${path.basename(file)}: is not a regular file`), { code: stat.isDirectory() ? 'EISDIR' : 'EINVAL', syscall: 'read' })
+  }
   return fs.readFileSync(file, 'utf8')
 }
 
 /** Read raw bytes through the audited case I/O kernel. */
 export function readKernelBytes(file: string): Buffer {
+  const stat = fs.statSync(file)
+  if (!stat.isFile()) {
+    throw Object.assign(new Error(`${path.basename(file)}: is not a regular file`), { code: stat.isDirectory() ? 'EISDIR' : 'EINVAL', syscall: 'read' })
+  }
   return fs.readFileSync(file)
 }
 

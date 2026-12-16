@@ -379,6 +379,7 @@ const heldLocks = new Set<string>()
 
 function readLockToken(file: string): string | null {
   try {
+    if (!fs.statSync(file).isFile()) return null
     return fs.readFileSync(file, 'utf8').trim()
   } catch (error) {
     const code = errorCodeOf(error)
