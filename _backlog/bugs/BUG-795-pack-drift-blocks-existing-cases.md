@@ -116,7 +116,7 @@ npx vitest run tests/contracts/cockpit-client-interactions.spec.ts -t "a drifted
 ````diff
 --- b/packages/bizsim-pack/src/client/decision/dossier-sections.tsx
 +++ a/packages/bizsim-pack/src/client/decision/dossier-sections.tsx
-@@ -375,7 +375,6 @@ export function CompatBreakerBanners(props: {
+@@ -379,7 +379,6 @@ export function CompatBreakerBanners(props: {
                  </div>
                )
                : null}

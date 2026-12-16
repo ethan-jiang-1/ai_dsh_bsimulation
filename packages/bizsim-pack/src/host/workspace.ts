@@ -472,7 +472,10 @@ export function isHostResetSession(ctx: unknown, sessionId: unknown): boolean {
   if (file === null) return false
   try {
     return lstatOrNull(file) !== null
-  } catch {
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR') return false
+    logHost(ctx as HostLoggerContext, 'warn', `reset mark unreadable (${errorMessageOf(error)})`)
     return false
   }
 }
@@ -481,6 +484,39 @@ function presetField(obj: unknown, key: string): string | null {
   if (!isRecord(obj)) return null
   const val = obj[key]
   return typeof val === 'string' && val.trim() !== '' ? val.trim() : null
+}
+
+interface PresetsServiceLike {
+  readonly composedPreset?: ((c: unknown) => unknown) | undefined
+  readonly presetForSession?: ((s: unknown) => unknown) | undefined
+}
+
+function livePresetFromService(
+  ctx: HostWorkspaceContext | null | undefined,
+  agentCtx: Record<string, unknown> | null,
+  session: Record<string, unknown> | null,
+): string | null {
+  const presets = hostService(ctx, 'agentPresets')
+  const presetsRec = isRecord(presets) ? (presets as PresetsServiceLike) : null
+  const fromComposed = agentCtx && typeof presetsRec?.composedPreset === 'function'
+    ? presetsRec.composedPreset(agentCtx)
+    : null
+  if (typeof fromComposed === 'string' && fromComposed.trim() !== '') return fromComposed.trim()
+  const fromSession = session && typeof presetsRec?.presetForSession === 'function'
+    ? presetsRec.presetForSession(session)
+    : null
+  return typeof fromSession === 'string' && fromSession.trim() !== '' ? fromSession.trim() : null
+}
+
+function readLogPresetAndOrigin(sessionId: string): { readonly preset: string | null; readonly origin: string | null } {
+  try {
+    const log = describeSessionLookup(sessionId).log
+    if (!log) return { preset: null, origin: null }
+    const summary = summarizeSessionLog(log)
+    return { preset: summary.agentPreset, origin: summary.origin }
+  } catch {
+    return { preset: null, origin: null }
+  }
 }
 
 /**
@@ -504,35 +540,14 @@ export function ownershipRefusalReason(
     return `refusing subagent session ${sessionId ?? ''} as case owner`.trim()
   }
   const agentCtx = rec && isRecord(rec.ctx) ? rec.ctx : null
-  const presets = hostService(ctx, 'agentPresets')
-  const presetsRec = isRecord(presets)
-    ? (presets as {
-      readonly composedPreset?: ((c: unknown) => unknown) | undefined
-      readonly presetForSession?: ((s: unknown) => unknown) | undefined
-    })
-    : null
-  const fromComposed = agentCtx && typeof presetsRec?.composedPreset === 'function'
-    ? presetsRec.composedPreset(agentCtx)
-    : null
-  const fromSession = !fromComposed && session && typeof presetsRec?.presetForSession === 'function'
-    ? presetsRec.presetForSession(session)
-    : null
-  let preset = (typeof fromComposed === 'string' && fromComposed.trim() !== '' ? fromComposed.trim() : null)
-    ?? (typeof fromSession === 'string' && fromSession.trim() !== '' ? fromSession.trim() : null)
+  let preset = livePresetFromService(ctx, agentCtx, session)
     ?? presetField(header, 'agentPreset')
     ?? presetField(obsRec, 'agentPreset')
   let logOrigin: string | null = null
   if (options.readLog !== false && sessionId && (preset === null || origin === null)) {
-    try {
-      const log = describeSessionLookup(sessionId).log
-      if (log) {
-        const summary = summarizeSessionLog(log)
-        if (preset === null) preset = summary.agentPreset
-        logOrigin = summary.origin
-      }
-    } catch {
-      // Unreadable log falls back to live header/preset metadata.
-    }
+    const fromLog = readLogPresetAndOrigin(sessionId)
+    if (preset === null) preset = fromLog.preset
+    logOrigin = fromLog.origin
   }
   if (logOrigin === 'subagent') {
     return `refusing subagent session ${sessionId ?? ''} as case owner`.trim()
@@ -806,8 +821,43 @@ async function enterDormantSession(
     clearHostResetSession(ctx, sessionId)
     if (mode === 'view') markHostViewSession(ctx, sessionId)
     else clearHostViewSession(ctx, sessionId)
+    if (mode === 'bind') {
+      try {
+        refreshCaseCliShims(persistedBound ?? run)
+      } catch {
+        // Best-effort shim refresh never blocks dormant session re-entry.
+      }
+    }
     const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
     return { run: persistedBound ?? run, retired }
+  } finally {
+    disposeObserved(observed)
+  }
+}
+
+async function resolveLegacyRunCandidate(
+  ctx: HostWorkspaceContext | null | undefined,
+  sessionId: string,
+  workspace: string,
+): Promise<string | null> {
+  try {
+    const log = describeSessionLookup(sessionId).log
+    if (log) {
+      const summary = summarizeSessionLog(log)
+      if (summary.types.includes('working-directory/change') && !summary.types.includes('workspace-root/change')) {
+        return summary.workingDirectory
+      }
+    }
+  } catch {
+    // Fall through to persisted sessionQuery check.
+  }
+  const observed = await observeSessionSafely(ctx, sessionId)
+  if (!observed) return null
+  try {
+    const obsRec = isRecord(observed) ? observed : null
+    const events = obsRec && Array.isArray(obsRec.events) ? obsRec.events : []
+    if (events.some(e => isRecord(e) && e.type === 'workspace-root/change')) return null
+    return findPersistedBinding(observed, workspace)
   } finally {
     disposeObserved(observed)
   }
@@ -843,34 +893,7 @@ export async function rehydrateLegacySessionDirectory(
     // Probe failure falls through cleanly.
   }
 
-  let legacyRaw: string | null = null
-  try {
-    const log = describeSessionLookup(sessionId).log
-    if (log) {
-      const summary = summarizeSessionLog(log)
-      if (summary.types.includes('working-directory/change') && !summary.types.includes('workspace-root/change')) {
-        legacyRaw = summary.workingDirectory
-      }
-    }
-  } catch {
-    legacyRaw = null
-  }
-  if (!legacyRaw) {
-    const observed = await observeSessionSafely(ctx, sessionId)
-    if (observed) {
-      try {
-        const obsRec = isRecord(observed) ? observed : null
-        const events = obsRec && Array.isArray(obsRec.events) ? obsRec.events : []
-        const hasModern = events.some(e => isRecord(e) && e.type === 'workspace-root/change')
-        if (!hasModern) {
-          const bound = findPersistedBinding(observed, workspace)
-          if (bound) legacyRaw = bound
-        }
-      } finally {
-        disposeObserved(observed)
-      }
-    }
-  }
+  const legacyRaw = await resolveLegacyRunCandidate(ctx, sessionId, workspace)
   if (!legacyRaw) return { rehydrated: false }
   const legacyRun = path.resolve(legacyRaw)
   if (lstatOrNull(legacyRun)?.isSymbolicLink() || !isRunDir(legacyRun) || !runInsideWorkspace(legacyRun, workspace)) {

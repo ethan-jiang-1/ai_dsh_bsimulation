@@ -114,7 +114,7 @@ npx vitest run tests/cli/pack-compat-fallback.e2e.ts -t "a case scaffolded by an
 ````diff
 --- b/packages/bizsim-pack/src/host/workspace.ts
 +++ a/packages/bizsim-pack/src/host/workspace.ts
-@@ -945,13 +945,6 @@ export async function enterSession(
+@@ -968,13 +968,6 @@ export async function enterSession(
      else clearHostViewSession(ctx, sessionId)
      return { error: `could not bind ${run}: ${errorMessageOf(error)}` }
    }

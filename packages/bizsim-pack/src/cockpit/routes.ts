@@ -979,7 +979,12 @@ function acceptPackRoute(): RouteHandler {
       return
     }
     const target = path.resolve(rawRun)
-    if (lstatOrNull(target)?.isSymbolicLink() || !isRunDir(target)) {
+    const symlinkRefusal = symlinkedRunRefusal(target)
+    if (symlinkRefusal) {
+      send(res, 400, symlinkRefusal)
+      return
+    }
+    if (!isRunDir(target)) {
       send(res, 400, { error: `run ${target} is not a run bundle`, code: 'not-a-run' })
       return
     }

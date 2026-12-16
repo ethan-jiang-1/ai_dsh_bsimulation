@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 import { acceptCasePack } from '../contract/actions.ts'
 import { caseQuestion } from '../contract/cases.ts'
 import {
@@ -298,16 +298,20 @@ function CompatAcceptControl(props: {
 }): ReactElement {
   const { t, runPath } = props
   const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const onAccept = (): void => {
-    if (busy) return
+    if (busyRef.current) return
+    busyRef.current = true
     setBusy(true)
     setError(null)
     void acceptCasePack(runPath)
       .then(() => {
+        busyRef.current = false
         setBusy(false)
       })
       .catch((err: unknown) => {
+        busyRef.current = false
         setBusy(false)
         setError(err instanceof Error ? err.message : String(err))
       })

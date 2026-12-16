@@ -180,6 +180,25 @@ test('POST /bizsim/case/accept-pack records pack_accept and unlocks subsequent b
     assert.equal(parsed.status.pack_accept?.version, PACK_PKG.version)
 
     assert.equal(runCaseCli(runDir, home, ['decide', '.', '--type', 'frame_run', '--option', 'confirm'], 'mjs').status, 0)
+
+    // Negative control: a symlinked parent runs/ directory is refused before accepting or refreshing shims.
+    const symlinkWs = path.join(path.dirname(path.dirname(path.dirname(runDir))), 'sym-ws')
+    fs.mkdirSync(symlinkWs, { recursive: true })
+    fs.symlinkSync(path.dirname(runDir), path.join(symlinkWs, 'runs'), 'dir')
+    const symRun = path.join(symlinkWs, 'runs', path.basename(runDir))
+    let symStatus = 0
+    let symBody = ''
+    await handler(
+      {
+        method: 'POST',
+        url: '/bizsim/case/accept-pack',
+        headers: { host: '127.0.0.1' },
+        [Symbol.asyncIterator]: async function* () { yield Buffer.from(JSON.stringify({ run: symRun })) },
+      },
+      { writeHead: (code) => { symStatus = code }, end: (txt = '') => { symBody = txt } },
+    )
+    assert.equal(symStatus, 400, symBody)
+    assert.match(symBody, /symlink-runs/)
   } finally {
     dispose()
   }

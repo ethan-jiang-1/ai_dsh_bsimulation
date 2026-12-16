@@ -7,6 +7,7 @@ import { compareAgentPack, packIdentity } from './pack-id.ts'
 import { templateDir } from './paths.ts'
 import { isRenderableRun } from './read.ts'
 import { mutateStateWithAudit, nowIso, readState, withLock, type RunState } from './state.ts'
+import { errorCodeOf } from './value.ts'
 import { readRunSetEntries, runSetDir } from './workspace.ts'
 
 const COMPAT_FALLBACK_MARKER = 'COMPAT_FALLBACK_VERBS'
@@ -35,8 +36,13 @@ export function refreshCaseCliShims(runDir: string): boolean {
   if (pathExists(mjsPath)) {
     try {
       currentMjs = readKernelText(mjsPath)
-    } catch {
-      return false
+    } catch (error) {
+      const code = errorCodeOf(error)
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        currentMjs = ''
+      } else {
+        throw error
+      }
     }
   }
   const needsRefresh = !pathExists(shPath)

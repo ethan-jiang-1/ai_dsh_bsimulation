@@ -87,6 +87,41 @@ function warnLink(
  * settled: retrying could never change the owner. A listener must never fail a
  * session event.
  */
+function triggerCreatedRehydration(
+  ctx: HostSessionLinkContext,
+  sessionId: string,
+  remember: boolean,
+  event: unknown,
+): void {
+  if (remember || event !== undefined) return
+  const rawAgents = hostService(ctx, 'agents')
+  const agents = isRecord(rawAgents) ? (rawAgents as { readonly get?: ((id: string) => unknown) | undefined }) : null
+  const liveAgent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
+  if (isRecord(liveAgent)) {
+    void rehydrateLegacySessionDirectory(ctx, liveAgent).catch(() => {})
+  }
+}
+
+function recordPendingStat(sessionId: string, caseDir: string, msg: string, pendingState: Map<string, PendingLinkState>): void {
+  let logPath: string | null = null
+  let stat: StatInfo | null = null
+  try {
+    logPath = describeSessionLookup(sessionId).log
+    stat = statLogFile(logPath)
+  } catch {
+    logPath = null
+    stat = null
+  }
+  pendingState.set(sessionId, {
+    caseDir,
+    logPath,
+    mtimeMs: stat?.mtimeMs ?? null,
+    ctimeMs: stat?.ctimeMs ?? null,
+    size: stat?.size ?? null,
+    errorMsg: msg,
+  })
+}
+
 export function installSessionLink(ctx: HostSessionLinkContext): () => void {
   const linked = new Set<string>()
   const refused = new Set<string>()
@@ -102,14 +137,7 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
       if (!sessionId || !LEAD_SESSION_ID.test(sessionId) || linked.has(sessionId) || isHostViewSession(ctx, sessionId)) return
       const eventRec = isRecord(event) ? event : null
       if (eventRec && typeof eventRec.type === 'string' && !LINK_TRIGGER_EVENTS.has(eventRec.type)) return
-      if (!remember && event === undefined) {
-        const rawAgents = hostService(ctx, 'agents')
-        const agents = isRecord(rawAgents) ? (rawAgents as { readonly get?: ((id: string) => unknown) | undefined }) : null
-        const liveAgent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
-        if (isRecord(liveAgent)) {
-          void rehydrateLegacySessionDirectory(ctx, liveAgent).catch(() => {})
-        }
-      }
+      triggerCreatedRehydration(ctx, sessionId, remember, event)
       const resolved = resolveRunForSession(session, { ctx, workingDirectory: workingDirectoryOf(ctx) })
       caseDir = resolved.run ?? null
       const candidateDir = caseDir ?? (resolved.runs?.length === 1 ? resolved.runs[0] : null)
@@ -127,11 +155,7 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
       const owner = sessionOwnerOf(candidateDir)
       const refusalKey = `${sessionId}\u0000${candidateDir}`
       if (owner && owner !== sessionId) {
-        // A newly created blank session whose working directory still sits on the
-        // project workspace is not trying to claim the sibling owned run.
         if (!remember && !caseDir) return
-        // Do not settle the session: a later event may resolve a run created
-        // by this session. Only this (session, run) pair is refused, once.
         if (!refused.has(refusalKey)) {
           refused.add(refusalKey)
           warnLink(
@@ -161,25 +185,7 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
           `bizsim: session link pending (${msg}); the case stays unlinked until a readable log proves its cwd`,
         )
       }
-      if (sessionId && caseDir) {
-        let logPath: string | null = null
-        let stat: StatInfo | null = null
-        try {
-          logPath = describeSessionLookup(sessionId).log
-          stat = statLogFile(logPath)
-        } catch {
-          logPath = null
-          stat = null
-        }
-        pendingState.set(sessionId, {
-          caseDir,
-          logPath,
-          mtimeMs: stat?.mtimeMs ?? null,
-          ctimeMs: stat?.ctimeMs ?? null,
-          size: stat?.size ?? null,
-          errorMsg: msg,
-        })
-      }
+      if (sessionId && caseDir) recordPendingStat(sessionId, caseDir, msg, pendingState)
     }
   }
 
