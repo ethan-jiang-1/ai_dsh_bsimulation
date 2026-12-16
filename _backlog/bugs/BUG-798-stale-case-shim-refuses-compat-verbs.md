@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-16
 severity: P1
-fix: none
-family: none
+fix: pack-upgrade-recovery-and-shim
+family: pack-upgrade-recovery
 ---
 
 # BUG-798: 升级前案件的 bin/bsim 是旧快照：status/accept-pack 全部 exit 127，文档里的恢复命令在最需要它的案件上失效
@@ -82,10 +82,10 @@ node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mj
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: 案件自带的 `bin/bsim` 必须在任何 pack 版本组合下至少放行 `status`/`accept-pack`/`migrate-case`（或明确指向已安装 CLI），且不得让旧 shim 成为恢复路径的单点失败。
+- 编组: cluster (`pack-upgrade-recovery-and-shim`)
+- 共同契约: 案件自带的 `bin/bsim` 必须在任何 pack 版本组合下至少放行 `status`/`accept-pack`/`migrate-case`；通过共享的 `refreshRunCliShims` 在 `enterSession(bind)`、`bsim setup` 与 `acceptPackForRun` 自动刷新老旧无 `COMPAT_FALLBACK_VERBS` 的案件 `bin/bsim*`，同时保持未接受前的写命令继续拒绝（exit 127）。
 - 同组: BUG-795
-- 不并组: BUG-793（会话绑定入口）、BUG-794（旧日志目录）
+- 不并组: BUG-793/794（会话绑定与旧日志重入，已在 `session-case-binding-and-ownership` 闭环）
 
 ## 修好判据
 
@@ -94,7 +94,41 @@ node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mj
 
 ## 红绿证据
 
-（待修复；卡为 `调查中`，只记录已观察事实。）
+### 问题定位
+
+- 根因：旧版 pack 创建案件时拷贝的 `bin/bsim.mjs` 没有 `COMPAT_FALLBACK_VERBS`，pack 升级后连 `./bin/bsim status` 与 `./bin/bsim accept-pack` 也一并 exit 127，导致案件文档指引的恢复命令在最需要的旧案件上失效。
+- 修复：在 `packages/bizsim-pack/src/lib/pack-accept.ts` 提供非符号链接安全检查的 `refreshCaseCliShims(runDir)` / `refreshWorkspaceCliShims(workspace)`（仅当 `bin/bsim.mjs` 缺少 `COMPAT_FALLBACK_VERBS` 或缺失时更新 `bin/bsim*`），并挂入 `enterSession(bind)`、`bsim setup` 与 `acceptPackForRun`，同时不改动 `state.json` 也不放开未接受写命令。
+
+### 验证
+
+````sh
+npx vitest run tests/cli/pack-compat-fallback.e2e.ts -t "a case scaffolded by an older pack still runs status and accept-pack through its own bin/bsim after a pack upgrade"
+````
+
+- 先红: `npx vitest run tests/cli/pack-compat-fallback.e2e.ts -t "a case scaffolded by an older pack still runs status and accept-pack through its own bin/bsim after a pack upgrade"`（旧 `bin/bsim.mjs` 未刷新时 `./bin/bsim status .` 返回 exit 127，FAIL）
+- 后绿: 恢复修复后同命令 PASS（`./bin/bsim status .` 与 `./bin/bsim accept-pack .` 返回 0，未接受前 `decide` 保持 127，接受后解锁写，3/3 PASS）
+- 变异: `pnpm backlog:prove-red BUG-798-stale-case-shim-refuses-compat-verbs`（撤销 `enterSession(bind)` 的 `refreshCaseCliShims` 调用，确认 RED → GREEN）
+
+### 最小逆向补丁
+
+````diff
+--- b/packages/bizsim-pack/src/host/workspace.ts
++++ a/packages/bizsim-pack/src/host/workspace.ts
+@@ -945,13 +945,6 @@ export async function enterSession(
+     else clearHostViewSession(ctx, sessionId)
+     return { error: `could not bind ${run}: ${errorMessageOf(error)}` }
+   }
+-  if (mode === 'bind') {
+-    try {
+-      refreshCaseCliShims(run)
+-    } catch {
+-      // Best-effort shim refresh must never block entering a case.
+-    }
+-  }
+   const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
+   return { run: bound, retired }
+ }
+````
 
 ## 修复关联
 

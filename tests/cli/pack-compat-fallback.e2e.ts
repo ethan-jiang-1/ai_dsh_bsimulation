@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import type { CockpitRouteRequest, CockpitRouteResponse } from '../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { bsim, ROOT } from '../helpers/run.ts'
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack')
@@ -97,4 +98,89 @@ test('case-local bin/bsim.mjs allows status, accept-pack, and migrate-case on sa
 
   const decideAfter = runCaseCli(runDir, home, ['decide', '.', '--type', 'frame_run', '--option', 'confirm'])
   assert.equal(decideAfter.status, 0, `decide should succeed after accept-pack: ${decideAfter.stderr}`)
+})
+
+// BUG-798 regression
+test('a case scaffolded by an older pack still runs status and accept-pack through its own bin/bsim after a pack upgrade', async () => {
+  const { home, runDir } = setupDriftedCase()
+  const { enterSession } = await import('../../packages/bizsim-pack/src/host/workspace.ts')
+  // Replace bin/bsim.mjs with an older pre-upgrade resolver lacking COMPAT_FALLBACK_VERBS.
+  const staleShim = [
+    "import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';",
+    'const state = JSON.parse(fs.readFileSync(new URL("../state.json", import.meta.url), "utf8"));',
+    'const rec = /^dsh-bizsim-pack@(\\S+)$/.exec(String(state?.created_with ?? ""))?.[1];',
+    'const home = process.env.DSH_HOME;',
+    'const packs = home ? fs.readdirSync(path.join(home, "profiles")).map(n => ({ name: n, dir: path.join(home, "profiles", n, "node_modules/dsh-bizsim-pack") })).filter(p => fs.existsSync(path.join(p.dir, "scripts/bsim/cli.mjs"))).map(p => ({ ...p, version: JSON.parse(fs.readFileSync(path.join(p.dir, "package.json"), "utf8")).version })) : [];',
+    'const exact = packs.find(p => p.version === rec);',
+    'if (exact) { process.exit(spawnSync(process.execPath, [path.join(exact.dir, "scripts/bsim/cli.mjs"), ...process.argv.slice(2)], { stdio: "inherit" }).status ?? 1); }',
+    'console.error(`bsim: case records dsh-bizsim-pack@${rec}, but DSH_HOME has ${packs.map(p => `${p.name}@${p.version}`).join(", ")}; install the recorded pack or set BSIM_PACK`);',
+    'process.exit(127);',
+  ].join('\n')
+  fs.writeFileSync(path.join(runDir, 'bin/bsim.mjs'), staleShim, 'utf8')
+  assert.equal(runCaseCli(runDir, home, ['status', '.'], 'mjs').status, 127)
+
+  // Entering the drifted case on host refreshes its stale bin/bsim shim without auto-accepting the pack.
+  const ws = path.dirname(path.dirname(runDir))
+  const agent = { session: { id: 'session-upgrade-798', header: { id: 'session-upgrade-798', agentPreset: 'lead', cwd: ws } } }
+  const entered = await enterSession({
+    get: (name: string) => {
+      if (name === 'agents') return { get: (id: string) => (id === 'session-upgrade-798' ? agent : null) }
+      if (name === 'workingDirectory') return { set: async (_a: unknown, dir: string) => dir }
+      return null
+    },
+  }, { sessionId: 'session-upgrade-798', run: runDir, mode: 'bind' })
+  assert.equal(entered.error, undefined)
+
+  // Still refuses unaccepted writes (exit 127), while status and accept-pack succeed via ./bin/bsim.
+  assert.equal(runCaseCli(runDir, home, ['decide', '.', '--type', 'frame_run', '--option', 'confirm'], 'mjs').status, 127)
+  const via = process.platform === 'win32' ? 'mjs' : 'sh'
+  const statusRes = runCaseCli(runDir, home, ['status', '.'], via)
+  assert.equal(statusRes.status, 0, `upgraded case shim status failed: ${statusRes.stderr}`)
+  const acceptRes = runCaseCli(runDir, home, ['accept-pack', '.'], via)
+  assert.equal(acceptRes.status, 0, `upgraded case shim accept-pack failed: ${acceptRes.stderr}`)
+  assert.equal(runCaseCli(runDir, home, ['decide', '.', '--type', 'frame_run', '--option', 'confirm'], via).status, 0)
+})
+
+// BUG-795 host route proof: POST /bizsim/case/accept-pack records pack_accept and unlocks writes
+test('POST /bizsim/case/accept-pack records pack_accept and unlocks subsequent bsim writes', async () => {
+  const { home, runDir } = setupDriftedCase()
+  const { registerCockpitRoutes } = await import('../../packages/bizsim-pack/src/cockpit/routes.ts')
+  type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => Promise<void> | void
+  const handlers = new Map<string, RouteHandler>()
+  const dispose = registerCockpitRoutes({
+    webServer: {
+      register: (def: { path: string; handler: RouteHandler }) => {
+        handlers.set(def.path, def.handler)
+        return () => {}
+      },
+    },
+  }, { admitConnection: () => ({ peer: 'test' }) })
+  try {
+    const handler = handlers.get('/bizsim/case/accept-pack')
+    assert.ok(handler, '/bizsim/case/accept-pack route must be registered')
+    assert.equal(runCaseCli(runDir, home, ['decide', '.', '--type', 'frame_run', '--option', 'confirm'], 'mjs').status, 127)
+
+    let statusCode = 0
+    let bodyText = ''
+    const payload = JSON.stringify({ run: runDir })
+    const req: CockpitRouteRequest = {
+      method: 'POST',
+      url: '/bizsim/case/accept-pack',
+      headers: { host: '127.0.0.1' },
+      [Symbol.asyncIterator]: async function* () { yield Buffer.from(payload) },
+    }
+    const res: CockpitRouteResponse = {
+      writeHead: (code) => { statusCode = code },
+      end: (text = '') => { bodyText = text },
+    }
+    await handler(req, res)
+    assert.equal(statusCode, 200, bodyText)
+    const parsed = JSON.parse(bodyText) as { accepted: boolean; status: { pack_accept?: { version?: string } } }
+    assert.equal(parsed.accepted, true)
+    assert.equal(parsed.status.pack_accept?.version, PACK_PKG.version)
+
+    assert.equal(runCaseCli(runDir, home, ['decide', '.', '--type', 'frame_run', '--option', 'confirm'], 'mjs').status, 0)
+  } finally {
+    dispose()
+  }
 })

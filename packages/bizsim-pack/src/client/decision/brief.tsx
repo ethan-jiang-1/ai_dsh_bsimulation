@@ -73,6 +73,7 @@ function BriefPulse(props: {
   vm: CaseViewModel
   cwd: string
   sessionId: string | null
+  readonly?: boolean | undefined
   openDocument?: BriefPreviewRenderProps['openDocument'] | undefined
   inputActions?: BriefPreviewRenderProps['inputActions'] | undefined
   openView?: BriefPreviewRenderProps['openView'] | undefined
@@ -111,7 +112,14 @@ function BriefPulse(props: {
           : null}
       </div>
 
-      {CompatBreakerBanners({ t, syncStale: vm.syncStale, compat: p.pack_compat, breaker: p.breaker })}
+      {CompatBreakerBanners({
+        t,
+        syncStale: vm.syncStale,
+        compat: p.pack_compat,
+        breaker: p.breaker,
+        runPath: p.run?.path ?? null,
+        readonly: props.readonly,
+      })}
 
       {vm.status === 'not_ready'
         ? (
@@ -369,6 +377,7 @@ export function Brief(props: BriefProps): ReactElement {
       vm,
       cwd: cwd ?? '',
       sessionId: props.sessionId ?? null,
+      readonly: props.readonly,
       openDocument: props.openDocument,
       inputActions: props.inputActions,
       openView: props.openView,

@@ -15,6 +15,7 @@ import { emitHostTrace, hostService, type HostLoggerContext } from '../host/trac
 import { readRetryBreakerSnapshot, type RetryBreakerTracker } from '../host/retry-breaker.ts'
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.ts'
 import { lstatOrNull } from '../lib/case-ops.ts'
+import { acceptPackForRun } from '../lib/pack-accept.ts'
 import type { ChildSubagentSummary } from '../lib/session-log.ts'
 import { readState } from '../lib/state.ts'
 import { MAX_CASE_PATHS, readCases } from './cases.ts'
@@ -890,6 +891,11 @@ export function registerCockpitRoutes(
       path: '/bizsim/intake/import',
       handler: observeRouteErrors(ctx, '/bizsim/intake/import', intakeImportRoute(ctx, defaultWorkspaceConfig), () => true, options.admitConnection),
     }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/case/accept-pack',
+      handler: observeRouteErrors(ctx, '/bizsim/case/accept-pack', acceptPackRoute(), () => true, options.admitConnection),
+    }),
   ]
   return () => {
     for (const dispose of disposers) dispose()
@@ -962,6 +968,41 @@ function intakeImportRoute(
 /**
  * Host write path for one session binding. The session id travels in the body so
  * the route stays an exact path; every refusal is a 4xx with a readable error.
+ */
+function acceptPackRoute(): RouteHandler {
+  return async function acceptPackHandler(req, res) {
+    const body = await readPostJsonObject(req, res, 16 * 1024)
+    if (!body) return
+    const rawRun = typeof body.run === 'string' ? body.run.trim() : ''
+    if (!rawRun || !path.isAbsolute(rawRun)) {
+      send(res, 400, { error: 'run must be an absolute run directory path', code: 'invalid-run' })
+      return
+    }
+    const target = path.resolve(rawRun)
+    if (lstatOrNull(target)?.isSymbolicLink() || !isRunDir(target)) {
+      send(res, 400, { error: `run ${target} is not a run bundle`, code: 'not-a-run' })
+      return
+    }
+    try {
+      const updated = acceptPackForRun(target)
+      send(res, 200, {
+        accepted: true,
+        status: {
+          run_id: updated.run_id,
+          phase: updated.phase,
+          revision: updated.revision,
+          pack_accept: updated.pack_accept ?? null,
+        },
+      })
+    } catch (error) {
+      send(res, 400, { error: errorMessageOf(error), code: 'accept-pack-refused' })
+    }
+  }
+}
+
+/**
+ * Mount the read-only projection routes and bounded session-enter endpoint on
+ * the host `webServer`. Returns a single disposer owned by Cordis's effect fiber.
  */
 function sessionEnterRoute(ctx: CockpitRouteContext): RouteHandler {
   return async function sessionEnter(req, res) {

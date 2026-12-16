@@ -264,5 +264,5 @@ export function describeAgentPack(result: CompareAgentPackResult): string | null
   if (result.status === 'accepted') {
     return `agent pack accepted: case ${recName}@${recVersion}, current ${b.name}@${b.version} (${short(result.accepted.digest ?? b.digest)}); writes continue under the accepted identity`
   }
-  return `agent pack mismatch: case ${recName}@${recVersion} (${short(a.behaviorDigest ?? a.digest)}), current ${b.name}@${b.version} (${short(b.behaviorDigest)}); run bsim accept-pack <case> to continue under this pack, or install the case's pack`
+  return `agent pack mismatch: case ${recName}@${recVersion} (${short(a.behaviorDigest ?? a.digest)}), current ${b.name}@${b.version} (${short(b.behaviorDigest)}); run bsim accept-pack <case> (or installed CLI scripts/bsim/cli.mjs accept-pack <case>) to continue under this pack, or install the case's pack`
 }

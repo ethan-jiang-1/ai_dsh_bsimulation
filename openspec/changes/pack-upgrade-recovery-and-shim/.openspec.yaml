@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-16
+skip_specs: true
+x-conforms-to:
+  - "run/lifecycle::A case records its agent pack and migrates or accepts compat explicitly"
+  - "cockpit/ui::Decision view and brief surface present evidence, countercase, and HITL cues"
+  - "cockpit/projection::Read-only projection exposes middle-state lifecycle, compatibility, blockers, decisions, and breaker metadata"
+x-schema-rev: 4

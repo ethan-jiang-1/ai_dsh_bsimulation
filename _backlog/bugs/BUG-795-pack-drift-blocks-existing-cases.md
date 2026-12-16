@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-16
 severity: P1
-fix: none
-family: none
+fix: pack-upgrade-recovery-and-shim
+family: pack-upgrade-recovery
 ---
 
 # BUG-795: 升级到 0.7.1 后所有既有案件进入「版本需适配」：写命令全部被拒，页面只给一条终端命令
@@ -84,10 +84,10 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs advance /tmp/case-drift --to basi
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: 案件因 pack 升级进入漂移时，必须有一个用户可触达的接受动作（UI 按钮或 Lead 工具），接受前显示变更摘要，且按案件/工作区可批量执行。
-- 同组: BUG-793
-- 不并组: BUG-794（旧日志目录迁移，不同契约）
+- 编组: cluster (`pack-upgrade-recovery-and-shim`)
+- 共同契约: pack 升级导致既有案件进入漂移时，页面、宿主与旧案件自带 `bin/bsim` shim 必须协同打通恢复闭环——UI 暴露一键接受入口经宿主触发单一 `acceptPackForRun` 写入 `pack_accept` 并解锁写入，旧案件的 `bin/bsim` 在宿主重入/setup/accept 后可运行 `status` 与 `accept-pack` 且仍拦截未授权写操作。
+- 同组: BUG-798
+- 不并组: BUG-793/794（会话绑定，已于 `session-case-binding-and-ownership` 闭环）、BUG-806（goal 权限对齐）
 
 ## 修好判据
 
@@ -96,7 +96,35 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs advance /tmp/case-drift --to basi
 
 ## 红绿证据
 
-（待修复；卡为 `调查中`，只记录已观察事实。）
+### 问题定位
+
+- 根因：`pack_compat` 在页面仅输出纯文本终端命令 `bsim accept-pack <run>`，既没有宿主 `POST /bizsim/case/accept-pack` 路由，也没有可点击的双语接受动作；用户无法在驾驶舱内直接接受当前兼容版本的 pack 以解锁写操作。
+- 修复：提取单一原子事务 `acceptPackForRun(runDir)` 至 `packages/bizsim-pack/src/lib/pack-accept.ts`（供 `bsim accept-pack` 与宿主路由 `POST /bizsim/case/accept-pack` 共用）；客户端在 `actions.ts` 新增 `acceptCasePack` 并在 `dossier-sections.tsx` `CompatBreakerBanners` 中对非只读可恢复漂移案件渲染 `CompatAcceptControl` 按钮与双语字典文案。
+
+### 验证
+
+````sh
+npx vitest run tests/contracts/cockpit-client-interactions.spec.ts -t "a drifted case exposes an accept-pack action that records pack_accept and unlocks writes"
+````
+
+- 先红: `npx vitest run tests/contracts/cockpit-client-interactions.spec.ts -t "a drifted case exposes an accept-pack action that records pack_accept and unlocks writes"`（移除 `CompatAcceptControl` 后找不到按钮与接受动作，FAIL）
+- 后绿: 同命令 PASS（且 `tests/cli/pack-compat-fallback.e2e.ts` 验证 `POST /bizsim/case/accept-pack` 写入 `pack_accept` 并解锁后续 `bsim decide` 写操作，3/3 PASS）
+- 变异: `pnpm backlog:prove-red BUG-795-pack-drift-blocks-existing-cases`（撤销 `dossier-sections.tsx` `CompatAcceptControl` 渲染，确认 RED → GREEN）
+
+### 最小逆向补丁
+
+````diff
+--- b/packages/bizsim-pack/src/client/decision/dossier-sections.tsx
++++ a/packages/bizsim-pack/src/client/decision/dossier-sections.tsx
+@@ -375,7 +375,6 @@ export function CompatBreakerBanners(props: {
+                 </div>
+               )
+               : null}
+-            {canAcceptPack && runPath ? <CompatAcceptControl t={t} runPath={runPath} /> : null}
+           </div>
+         )
+         : null}
+````
 
 ## 修复关联
 

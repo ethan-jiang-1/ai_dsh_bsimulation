@@ -1,7 +1,7 @@
 import { isLinkedSessionLive } from './cases.ts'
 import { openCaseDocument } from './dsh-primitives.tsx'
 import { pickDirectoryFromHost } from './format.ts'
-import { hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab } from './store.ts'
+import { hasAutoOpenedSession, onStoreReset, refreshAllProjections, tryAutoOpenCockpitTab } from './store.ts'
 import { asList, type ClientPluginContext, type SessionsService, type SidebarRightService, type WorkspaceItem, type WorkspacesSnapshot } from './types.ts'
 import {
   getViewSessionsMap,
@@ -254,6 +254,24 @@ export function chooseProject(ctx: ClientPluginContext): Promise<string | null> 
       if (!id) throw new Error('workspace id is unavailable')
       return picked
     })
+  })
+}
+
+export function acceptCasePack(runPath: string): Promise<Record<string, unknown>> {
+  if (typeof runPath !== 'string' || runPath.trim() === '') {
+    return Promise.reject(new Error('runPath is required'))
+  }
+  if (typeof fetch !== 'function') return Promise.reject(new Error('fetch is unavailable'))
+  return fetch('bizsim/case/accept-pack', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ run: runPath }),
+    cache: 'no-store',
+  }).then(async (response): Promise<Record<string, unknown>> => {
+    if (!response.ok) return readHttpError(response)
+    const body = await response.json() as Record<string, unknown>
+    refreshAllProjections()
+    return body
   })
 }
 

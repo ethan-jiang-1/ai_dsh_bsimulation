@@ -3,6 +3,7 @@ import path from 'node:path'
 import { optionalText, validateFlags, type CliCommand, type CliFlagSpec } from '../args.ts'
 import { assertWorkspace, assertWorkspaceBoundary } from '../workspace.ts'
 import { canonicalPath } from '../../../src/lib/paths.ts'
+import { refreshWorkspaceCliShims } from '../../../src/lib/pack-accept.ts'
 import { packIdentity } from '../../../src/lib/pack-id.ts'
 import { asText } from '../../../src/lib/value.ts'
 import {
@@ -249,6 +250,9 @@ function executeSetup(flags: Record<string, string | boolean | undefined>): numb
     allowGlobal: flags['allow-global'] === true,
   }
   const written = writeSetup(home, record)
+  if (wsTarget) {
+    refreshWorkspaceCliShims(wsTarget)
+  }
 
   if (flags.json === true) {
     process.stdout.write(`${JSON.stringify(written, null, 2)}\n`)

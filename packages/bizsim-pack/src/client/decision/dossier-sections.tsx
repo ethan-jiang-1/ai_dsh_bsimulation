@@ -1,4 +1,5 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
+import { acceptCasePack } from '../contract/actions.ts'
 import { caseQuestion } from '../contract/cases.ts'
 import {
   DshButton,
@@ -291,16 +292,57 @@ function BlockerAlertList(props: {
   )
 }
 
+function CompatAcceptControl(props: {
+  t: Translator
+  runPath: string
+}): ReactElement {
+  const { t, runPath } = props
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const onAccept = (): void => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    void acceptCasePack(runPath)
+      .then(() => {
+        setBusy(false)
+      })
+      .catch((err: unknown) => {
+        setBusy(false)
+        setError(err instanceof Error ? err.message : String(err))
+      })
+  }
+  return (
+    <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+      <DshButton variant="primary" size="sm" disabled={busy} onClick={onAccept}>
+        {tr(t, busy ? 'dossier.compatAcceptPending' : 'dossier.compatAcceptAction')}
+      </DshButton>
+      {error
+        ? <span className="bsim-state--error">{trParams(t, 'dossier.compatAcceptFailed', { msg: error })}</span>
+        : null}
+    </div>
+  )
+}
+
 export function CompatBreakerBanners(props: {
   t: Translator
   syncStale?: boolean | undefined
   compat?: ProjectionData['pack_compat'] | undefined
   breaker?: ProjectionData['breaker'] | undefined
+  runPath?: string | null | undefined
+  readonly?: boolean | undefined
 }): ReactElement {
-  const { t, syncStale, compat, breaker } = props
+  const { t, syncStale, compat, breaker, runPath, readonly } = props
   const compatBanner = compat && (compat.status === 'compatible_drift' || compat.status === 'incompatible' || compat.status === 'legacy')
     ? compat
     : null
+  const canAcceptPack = Boolean(
+    !readonly
+    && typeof runPath === 'string'
+    && runPath.trim() !== ''
+    && compatBanner?.recoverable
+    && (compatBanner.status === 'compatible_drift' || compatBanner.status === 'legacy'),
+  )
   return (
     <>
       {syncStale
@@ -333,6 +375,7 @@ export function CompatBreakerBanners(props: {
                 </div>
               )
               : null}
+            {canAcceptPack && runPath ? <CompatAcceptControl t={t} runPath={runPath} /> : null}
           </div>
         )
         : null}
@@ -363,7 +406,14 @@ function DossierNowSection(props: DossierRenderProps & { vm: CaseViewModel }): R
         </div>
       </div>
 
-      {CompatBreakerBanners({ t, syncStale: vm.syncStale, compat: p.pack_compat, breaker: p.breaker })}
+      {CompatBreakerBanners({
+        t,
+        syncStale: vm.syncStale,
+        compat: p.pack_compat,
+        breaker: p.breaker,
+        runPath: p.run?.path ?? null,
+        readonly: props.readonly,
+      })}
 
       <BlockerAlertList t={t} blockers={p.blockers} />
       {liveSteps.length > 0 ? <LiveStepStrip t={t} steps={liveSteps} className="bsim-live-steps" /> : null}

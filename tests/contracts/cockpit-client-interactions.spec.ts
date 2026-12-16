@@ -1454,3 +1454,77 @@ test('continue-pending-case calls session/enter with the case run before the fir
     globalThis.fetch = prevFetch
   }
 })
+
+// BUG-795 regression
+test('a drifted case exposes an accept-pack action that records pack_accept and unlocks writes', async () => {
+  const { Brief } = await import('../../packages/bizsim-pack/src/client/decision/brief.tsx')
+  const { EN } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts')
+  const prevFetch = globalThis.fetch
+  const runtime = hooksRuntime()
+  const acceptBodies: Array<Record<string, unknown>> = []
+  const projectionPayload = {
+    run: { id: 'case-drift-795', path: '/ws/runs/case-drift-795', phase: 'intake', as_of: '2026-12-16T00:00:00Z' },
+    readiness: { state: 'ready' },
+    pack_compat: {
+      status: 'compatible_drift',
+      recordedVersion: '0.6.1',
+      installedVersion: '0.7.1',
+      acceptedVersion: null,
+      recoverable: true,
+      commands: ['bsim accept-pack <run>'],
+    },
+    brief: { call: { recommendation: 'go', confidence: 'medium', confidence_reason: 'ok' }, crux: [], gaps: [], ask: null },
+    ask: { hitl: null },
+    final: { exists: false },
+    errors: [],
+  }
+  globalThis.fetch = async (url, init) => {
+    const req = requestUrl(url)
+    if (req === 'bizsim/case/accept-pack') {
+      acceptBodies.push(JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<string, unknown>)
+      return jsonRes({ accepted: true, status: { phase: 'intake', revision: 1 } })
+    }
+    if (req.includes('bizsim/projection')) {
+      return jsonRes(projectionPayload)
+    }
+    return jsonRes({})
+  }
+  try {
+    const settledBrief = await settle(runtime, Brief, {
+      t: (k: string) => EN[k] ?? k,
+      cwd: '/ws',
+      sessionId: 'sess-drift-795',
+      readonly: false,
+      useSessions: <R>(sel: (s: SessionsSnapshot) => R): R => sel({ byId: { 'sess-drift-795': { id: 'sess-drift-795', cwd: '/ws' } } }),
+    })
+    const acceptLabel = EN['dossier.compatAcceptAction']
+    assert.ok(typeof acceptLabel === 'string' && acceptLabel.length > 0, 'EN dictionary must define dossier.compatAcceptAction')
+    const acceptTreeTop = expandTree(settledBrief, new Set(['CompatAcceptControl']))
+    const acceptEl = findNode(acceptTreeTop, n => typeof n.type === 'function' && n.type.name === 'CompatAcceptControl')
+    assert.ok(acceptEl && typeof acceptEl.type === 'function', 'drifted compat banner must render CompatAcceptControl')
+    const acceptTree = expand(await settle(runtime, acceptEl.type, acceptEl.props))
+    const btn = findNode(
+      acceptTree,
+      n => typeof n.props?.onClick === 'function' && textOf(n, { props: true }).includes(acceptLabel),
+    )
+    assert.ok(btn, 'drifted compat banner must render clickable accept-pack button')
+    callHandler(btn.props.onClick)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.deepEqual(acceptBodies, [{ run: '/ws/runs/case-drift-795' }])
+
+    // Read-only viewer must not expose the mutating accept button.
+    const readonlyBrief = await settle(runtime, Brief, {
+      t: (k: string) => EN[k] ?? k,
+      cwd: '/ws',
+      sessionId: 'sess-drift-ro-795',
+      readonly: true,
+      useSessions: <R>(sel: (s: SessionsSnapshot) => R): R => sel({ byId: { 'sess-drift-ro-795': { id: 'sess-drift-ro-795', cwd: '/ws' } } }),
+    })
+    const roControl = findNode(expandTree(readonlyBrief, new Set(['CompatAcceptControl'])), n => typeof n.type === 'function' && n.type.name === 'CompatAcceptControl')
+    assert.equal(roControl, null, 'readonly viewer must not render CompatAcceptControl button')
+  } finally {
+    globalThis.fetch = prevFetch
+    runtime.dispose()
+    resetStore()
+  }
+})

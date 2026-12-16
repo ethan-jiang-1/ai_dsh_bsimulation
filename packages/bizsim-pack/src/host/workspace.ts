@@ -4,6 +4,7 @@ import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, isRenderableRun, readJsonObject } from '../lib/read.ts'
 import { describeSessionLookup, isWorkingDirectoryChangeType, summarizeSessionLog } from '../lib/session-log.ts'
 import { releaseOwnerForTakeover } from '../lib/trace.ts'
+import { refreshCaseCliShims } from '../lib/pack-accept.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
 import { hostService, hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
@@ -943,6 +944,13 @@ export async function enterSession(
     if (wasView) markHostViewSession(ctx, sessionId)
     else clearHostViewSession(ctx, sessionId)
     return { error: `could not bind ${run}: ${errorMessageOf(error)}` }
+  }
+  if (mode === 'bind') {
+    try {
+      refreshCaseCliShims(run)
+    } catch {
+      // Best-effort shim refresh must never block entering a case.
+    }
   }
   const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
   return { run: bound, retired }
