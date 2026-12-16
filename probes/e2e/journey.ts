@@ -13,17 +13,19 @@
  *   Chrome --headless=new --no-sandbox --remote-debugging-port=9333 ...
  *
  * Usage:
+ *   pnpm dev:gui --e2e
  *   tsx probes/e2e/journey.ts --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
- *     --workspace runtime/workspaces/e2e-operator/project --out runtime/e2e/journey
+ *     --workspace runtime/workspaces/e2e-sandbox/e2e --out runtime/e2e/journey
  *
  * The fixtures are created by `--fixtures` from the local
- * `runtime/workspaces/e2e-fixtures/` set (see `--help`); they are not tracked evidence.
+ * `runtime/workspaces/e2e-sandbox/fixtures/` set (see `--help`); they are not tracked evidence.
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { formatScalar } from '../../checks/gates/lib.ts'
+import { e2eSandboxPaths, ensureE2eSandbox } from '../../tools/dev/lib/e2e-sandbox.ts'
 import { formatFailureTimeline } from './report.ts'
 import {
   connectPageAt,
@@ -74,19 +76,21 @@ interface Journey {
 }
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
+const sandbox = e2eSandboxPaths(ROOT)
 
 if (hasFlag('--help')) {
   console.log(`journey.ts — drive real BizSim browser journeys
 
-  --url <token-url>        GUI URL; defaults to runtime/gui.state's GUI_URL
+  --url <token-url>        GUI URL; defaults to the sandbox GUI state's GUI_URL,
+                           then runtime/gui.state's GUI_URL
   --cdp <endpoint>         Chrome DevTools endpoint (default http://127.0.0.1:9333)
   --workspace <dir>        project workspace with the fixture runs
-                           (default runtime/workspaces/e2e-operator/project)
+                           (default runtime/workspaces/e2e-sandbox/e2e)
   --out <dir>              report and screenshots (default runtime/e2e/journey)
   --only <J1,J3>           run a subset
   --strict                 fail on a known defect too
   --fixtures               create the fixture runs under <workspace>/runs from
-                           runtime/workspaces/e2e-fixtures/ (gitignored; create locally)
+                           runtime/workspaces/e2e-sandbox/fixtures/ (gitignored; create locally)
   --fixtures-from <dir>    with --fixtures: import the fixture sources from any
                            directory of case bundles (a previous workspace's runs)
                            and derive the blocked fixture through the product CLI
@@ -96,33 +100,37 @@ if (hasFlag('--help')) {
 }
 
 function guiUrlFromState(): string | null {
-  try {
-    const state = fs.readFileSync(path.join(ROOT, 'runtime/gui.state'), 'utf8')
-    const match = /^GUI_URL=(.*)$/m.exec(state)
-    return match ? (match[1] ?? '').replace(/\\\?/g, '?') : null
-  } catch {
-    return null
+  for (const file of [sandbox.guiState, path.join(ROOT, 'runtime/gui.state')]) {
+    try {
+      const state = fs.readFileSync(file, 'utf8')
+      const match = /^GUI_URL=(.*)$/m.exec(state)
+      if (match) return (match[1] ?? '').replace(/\\\?/g, '?')
+    } catch {
+      /* try the next recorded GUI */
+    }
   }
+  return null
 }
 
 const url = optionalFlag('--url') ?? guiUrlFromState()
 const cdpBase = flag('--cdp', 'http://127.0.0.1:9333')
-const workspace = path.resolve(flag('--workspace', 'runtime/workspaces/e2e-operator/project'))
+const workspace = path.resolve(flag('--workspace', sandbox.workspace))
 const outDir = path.resolve(flag('--out', 'runtime/e2e/journey'))
 const timeoutMs = Number(flag('--timeout-ms', '20000'))
 const only = new Set(flag('--only', '').split(',').map(value => value.trim()).filter(Boolean))
 const strict = hasFlag('--strict')
 if (!url) {
-  console.error('journey: --url is required (or start the dev GUI with runtime/gui.state)')
+  console.error('journey: --url is required (or start the sandbox GUI with pnpm dev:gui --e2e)')
   process.exit(2)
 }
+ensureE2eSandbox(ROOT)
 
 // ---------------------------------------------------------------------------
 // Fixtures: copy real runs and mutate only the input state each journey needs.
-// The source run set is local and gitignored under runtime/workspaces/e2e-fixtures/; a
+// The source run set is local and gitignored under runtime/workspaces/e2e-sandbox/fixtures/; a
 // fresh clone must create its own.
 // ---------------------------------------------------------------------------
-const FIXTURE_ROOT = path.join(ROOT, 'runtime/workspaces/e2e-fixtures')
+const FIXTURE_ROOT = sandbox.fixtures
 function copyDir(from: string, to: string): void {
   fs.rmSync(to, { recursive: true, force: true })
   fs.cpSync(from, to, { recursive: true })

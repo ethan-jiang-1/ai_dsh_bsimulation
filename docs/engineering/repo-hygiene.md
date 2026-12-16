@@ -210,7 +210,7 @@ browser profiles and caches to `runtime/cache/`, non-default workspaces to
 | `gui.state` | `session` | `tools/dev/gui.sh`, `probes/e2e/journey.ts` | Recorded dev GUI PID/URL; never auto-delete while GUI runs |
 | `gui.log` | `rolling` | `tools/dev/gui.sh` | Dev GUI stdout/stderr log; protected while GUI PID is live |
 | `mutants.lock` | `disposable` | `checks/mutants/run.ts` | Removed at run end; a lock whose pid is dead is cleared by the next caller |
-| `workspaces/` | `workspace` | `tools/dev/acceptance-setup.ts`, `probes/e2e/journey.ts`, `probes/e2e/decision-signedin.ts` | Non-default workspaces and local fixtures (`acceptance/`, `e2e-operator/`, `e2e-fixtures/`, `page-decision/`); manual delete only |
+| `workspaces/` | `workspace` | `tools/dev/acceptance-setup.ts`, `probes/e2e/*` | Non-default workspaces and local fixtures (`acceptance/`, `examples/`, legacy probe workspaces); manual delete only, except the marked `e2e-sandbox/` (disposable via `runtime-clean -- --e2e-sandbox`) |
 | `reports/` | `rolling` | `checks/verify/verify.ts`, `checks/test/run.ts`, `checks/mutants/run.ts`, `checks/release/profile-smoke.ts` (boot log on failure), `tools/evidence/surface.ts` | Keep failed verify reports + latest 10 successful ones (`pruneReports`) |
 | `logs/` | `rolling` | `tools/dev/run-silent.sh` | Keep recent 7 days (up to 40 newest logs); older logs are safe to prune |
 | `e2e/` | `evidence` | `probes/e2e/*` | Screenshots and JSON reports only (never Chrome profiles); prune uncited runs manually |
@@ -235,11 +235,16 @@ Inspect and reclaim local residue with the repo routine rather than ad-hoc
 pnpm runtime:status
 pnpm runtime:clean              # dry-run preview
 pnpm runtime:clean -- --apply   # wipe cache/, stale tmp/ (>7d), and old logs/
+pnpm runtime:clean -- --e2e-sandbox          # preview the E2E sandbox only
+pnpm runtime:clean -- --e2e-sandbox --apply  # remove the marker-owned E2E sandbox
 ```
 
 The repo's own dev run set is `runtime/default-bsim-workspace/runs/` (gitignored,
 not tracked). Never delete a workspace's `runs/` (product data), `harness-home/`,
-or tracked `_backlog` evidence; a run or a session log is not dev residue.
+or tracked `_backlog` evidence; a run or a session log is not dev residue. The
+sole exception is the marker-guarded `runtime/workspaces/e2e-sandbox/`: manual
+E2E and probes own it, and its explicit removal is the `--e2e-sandbox` command
+above.
 
 ## Recovering a local file
 

@@ -12,7 +12,7 @@ Not every script in `probes/e2e/` is a gate. Only `dom-replay.ts` blocks CI; eve
 | `inspector-dump.ts` | **On-demand diagnostic probe** (`show`) | `pnpm probe:inspector` | Running dev GUI with `--inspector` (no model) | Fetches DSH 0.2.2 `DSHInspector.getSources` / `DSHInspector.getCordisTree` snapshot (plus optional `--with-network` CDP Network summary) over Inspector HTTP/CDP, redacts tokens, and prints Cordis fiber/slot/service JSON |
 | `consistency.ts` | **On-demand exploration probe** | `pnpm probe:consistency -- --workspace <dir>` | Nothing (no browser, no host, no model) | Reads every case's `state.json` against the host's own projection reader and reports where they disagree (blocked run shown answerable, closed run asking, legacy brief with a confident ask) |
 | `journey.ts` | **On-demand exploration probe** | `tsx probes/e2e/journey.ts …` | Running dev GUI + Chrome CDP | Walks named multi-case UI journeys for discovery radar |
-| `decision-signedin.ts` | **Controlled observation** | `pnpm test:page:decision` | Signed-in dev home + Chrome | Opens the real Decision view against a signed-in provider home |
+| `decision-signedin.ts` | **Controlled observation** | `pnpm test:page:decision` | Signed-in sandbox home + Chrome | Opens the real Decision view against a signed-in provider home |
 | `cockpit-shot.ts` | **On-demand screenshot probe** | `tsx probes/e2e/cockpit-shot.ts …` | Built Web client + Chrome | Captures guide screenshots per cockpit view |
 | `session.ts` | **On-demand live-turn probe** | `tsx probes/e2e/session.ts …` | Built Web client + Chrome + model | Sends one real model turn and joins UI text to the session log |
 | `cdp-harness.ts`, `preflight.ts`, `report.ts` | Shared helpers | imported by probes | — | Reusable isolated-DSH + Chrome exploratory CDP driver (`openExploratorySession`, atomic `--remote-debugging-port=0`, `status >= 400` capture, 4-in-1 oracle), prerequisite checks, and dated JSON report writer |
@@ -21,6 +21,14 @@ Not every script in `probes/e2e/` is a gate. Only `dom-replay.ts` blocks CI; eve
 | `ws.d.ts` | Ambient types | `tsconfig.scripts.json` | — | Minimal `declare module 'ws'` surface for the CDP sockets (the workspace has `ws` but no `@types/ws`) |
 
 > For zero-browser 66-plugin DSH Web + BizSim client assembly (slot wiring, locale switching, Cases navigation, `RemoteMock.assertNoUnmatched()`, and HMR `dispose()`), run `pnpm test:client:whole` (`tests/contracts/dsh-whole-client-*.vitest.ts`) instead of launching Chrome.
+
+Manual probes default to one disposable world: the **E2E sandbox** under
+`runtime/workspaces/e2e-sandbox/` (its own DSH home, workspace, fixture source,
+state and log). Start the manual GUI with `pnpm dev:gui --e2e`; the normal
+dev home and default workspace are never written by an E2E run. Pass
+`--dsh-home runtime/harness-home` only when the observation needs an existing
+dev session. The sandbox is not auto-deleted; remove it only on request with
+`pnpm runtime:clean -- --e2e-sandbox --apply`.
 
 ---
 
@@ -34,8 +42,8 @@ no-model view regression, use `tests/contracts/cockpit-documents.spec.ts`
 tsx probes/e2e/session.ts --out runtime/e2e/turn.png
 ```
 
-It starts the dev GUI itself (with the documented `dev-fullaccess` and
-`dev-openrouter` overlays), scrapes the printed token URL, starts headless
+It starts its own DSH server on the E2E sandbox home/workspace (with the
+documented `dev-fullaccess` and `dev-openrouter` overlays), scrapes the printed token URL, starts headless
 Chrome against a fresh CDP port, types into the composer, sends, and waits for a
 **completed** turn (the page adds a `Usage … tok` / `用量 … tok` line and the
 expected answer; the prompt echo alone does not count).
@@ -49,14 +57,16 @@ npm DSH release instead of the vendored source launcher (`command -v dsh`
 returns the `tools/dev/env.sh` shell function after `source`, not a path).
 `--chrome-profile`
 keeps browser state (and the remembered workspace) out of another run.
-Pass `--workspace /abs/project` when the claim is about a specific project; the session is created on that project and bound to the run. Before
+Without `--workspace` the probe uses the sandbox workspace. Pass
+`--workspace /abs/project` when the claim is about a specific project; the session is created on that project and bound to the run. Before
 typing, the probe reads the page's workspace chip. If it differs and the target
 is already a registered DSH workspace, the probe opens `选择工作区`/`Choose
 workspace` and clicks that menu row; if the target is not listed it refuses,
 so a stale remembered workspace cannot send the turn into another case and leave
-an orphan session there. Keep a profile that remembers the case, select it
-first, or omit `--workspace` for a page-path-only run. Without `--workspace`, the
-probe compares the workspace chip's basename only after the turn.
+an orphan session there. Keep a profile that remembers the case or select it
+first. Pass an explicit `--dsh-home` and omit `--workspace` only for a
+page-path-only run; then the probe compares the workspace chip's basename only
+after the turn.
 
 Prerequisites, and why each one bites:
 
@@ -81,7 +91,7 @@ Prerequisites, and why each one bites:
   notice and accepts both `发送消息`/`Send message` and `用量`/`Usage` markers.
 
 The report also **joins the page to the trace**: it finds the newest session
-directory in the dev home, reads it with the product reader, and fails when the
+directory in its DSH home (the sandbox by default), reads it with the product reader, and fails when the
 session's `cwd` does not match the workspace chip (or the exact `--workspace`),
 when its `agentPreset` is not `--preset-id`, or when its last assistant text does
 not contain the expected answer. It prints the session id, preset, cwd, event
@@ -111,7 +121,8 @@ still evidence: the report carries the failure text and a screenshot.
 
 ## Browser journeys (no model)
 
-`journey.ts` reuses a running dev GUI and a Chrome DevTools endpoint and walks
+`journey.ts` reuses a running sandbox GUI (started with `pnpm dev:gui --e2e`)
+and a Chrome DevTools endpoint and walks
 named journeys over real cases: boot/tabs, the cases home, closed/blocked/
 reviewed/legacy/not-ready/malformed briefs, FINAL containment, process
 narration, the run-set refusal, a no-case session, a settings write, the
@@ -122,11 +133,11 @@ filed bug.
 
 ```sh
 tsx probes/e2e/journey.ts --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
-  --workspace runtime/workspaces/e2e-operator/project --out runtime/e2e/journey
+  --workspace runtime/workspaces/e2e-sandbox/e2e --out runtime/e2e/journey
 ```
 
 `--fixtures` builds the local fixture runs under `<workspace>/runs` from the
-untracked `runtime/workspaces/e2e-fixtures/` source set (create it locally; the error names
+untracked `runtime/workspaces/e2e-sandbox/fixtures/` source set (create it locally; the error names
 the expected directories). This is a controlled observation, not a keyless gate:
 it sends no model turn and writes no run file.
 
@@ -160,7 +171,8 @@ renders; what the signed-in variant adds is a real provider, not page evidence �
 the keyless `dsh-page` run above already carries that claim.
 
 `--session` is a substring of a sidebar session title already present in the
-dev home. Use a v9+ case with an authored brief: the probe fails when the
+probe's DSH home (the sandbox by default; pass `--dsh-home runtime/harness-home`
+to open an existing dev session). Use a v9+ case with an authored brief: the probe fails when the
 Decision tab renders the legacy, error, not-ready, or no-workspace state. Those
 states also contain `FINAL`, so `--expect FINAL` alone is not proof that the
 brief rendered. The expectation is matched inside the rendered decision surface
@@ -199,18 +211,21 @@ DOM/CSS of the document, not DSH slot hydration. CI runs it as `dom-smoke`.
 pnpm test:page:decision
 ```
 
-`decision-signedin.ts` uses a signed-in dev home (`runtime/harness-home` by default) and the
-project workspace `runtime/workspaces/page-decision/project`; it creates a fixture case,
+`decision-signedin.ts` uses the signed-in E2E sandbox home by default (credential
+references are copied once from the operator's home) and the project workspace
+`runtime/workspaces/e2e-sandbox/e2e`; it creates a fixture case,
 opens the real page's BizSim tab, binds the live session to the run, and
 requires the rendered `.bsim-doc` to carry the decision call. It needs provider
 credentials, so it is a controlled observation, never a keyless gate. Pass
-`--dsh-home` / `--workspace` / `--out` to point elsewhere. If the workspace is a
+`--dsh-home runtime/harness-home` to target the dev home, or `--workspace` /
+`--out` to point elsewhere. If the workspace is a
 legacy run directory, the probe temporarily removes its `state.json` and
 restores it in a `finally`; the temporary nested case is removed.
 
 ## Cockpit guide screenshot (no model)
 
-`cockpit-shot.ts` opens the real Cases / BizSim surface and screenshots the cockpit
+`cockpit-shot.ts` opens the real Cases / BizSim surface on the E2E sandbox home
+and screenshots the cockpit
 (`--view cases|brief|process|settings|decision`); it is a controlled observation, not a gate.
 
 ## Real DSH page (P3a, no model)

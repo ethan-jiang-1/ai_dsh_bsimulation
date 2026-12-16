@@ -3,15 +3,18 @@
  * Controlled observation: the signed-in real page renders the Decision
  * document for a current-shape run.
  *
- *   DSH_HOME?=runtime/harness-home pnpm test:page:decision
+ *   pnpm test:page:decision
  *
- * Requires a home with provider credentials and the `bizsim` profile (the
- * operator's dev home). It is NOT a keyless gate and never runs in CI.
+ * Requires provider credentials and the `bizsim` profile. By default it uses
+ * the disposable E2E sandbox (`runtime/workspaces/e2e-sandbox/`), copying the
+ * operator's credential references once; pass `--dsh-home` to target another
+ * home explicitly. It is NOT a keyless gate and never runs in CI.
  *
  * The page uses its remembered workspace. When `--workspace` is omitted, this
  * probe resolves the active workspace registered in `<home>/storages/workspace.json`
  * (`defaultWorkspaceId` or the first existing registered directory), falling
- * back to `runtime/workspaces/page-decision/project` when none is registered.
+ * back to the sandbox workspace `runtime/workspaces/e2e-sandbox/e2e` when none
+ * is registered.
  * If that workspace is itself a legacy run directory, this probe temporarily
  * removes its `state.json` so the page treats it as a project with
  * `<workspace>/runs`, binds the fixture run, and restores the file afterwards.
@@ -22,6 +25,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { e2eSandboxPaths, ensureE2eHome } from '../../tools/dev/lib/e2e-sandbox.ts'
 import { flag, optionalFlag, readRecord, readTextOrNull } from './shared.ts'
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
@@ -58,7 +62,7 @@ export function resolveSignedInWorkspace(
   if (typeof explicitWorkspace === 'string' && explicitWorkspace.trim() !== '') {
     return path.resolve(explicitWorkspace)
   }
-  const fallback = path.join(root, 'runtime/workspaces/page-decision/project')
+  const fallback = e2eSandboxPaths(root).workspace
   const storageFile = path.join(home, 'storages/workspace.json')
   try {
     const raw = readRecord(JSON.parse(fs.readFileSync(storageFile, 'utf8')))
@@ -85,13 +89,15 @@ export function resolveSignedInWorkspace(
 }
 
 function main(): void {
-  const home = path.resolve(flag('--dsh-home', path.join(ROOT, 'runtime/harness-home')))
+  const explicitHome = optionalFlag('--dsh-home')
+  const home = path.resolve(explicitHome ?? e2eSandboxPaths(ROOT).home)
   const workspace = resolveSignedInWorkspace(home, optionalFlag('--workspace'), ROOT)
   // Its own output directory: this probe and dsh-page both wrap page-replay, and
   // a shared default would leave one overwritable report.json for two verdicts.
   const out = path.resolve(flag('--out', 'runtime/e2e/decision/replay.png'))
   const dshBin = path.resolve(flag('--dsh-bin', process.env.DSH_BIN ?? execFileSync('which', ['dsh'], { encoding: 'utf8' }).trim()))
 
+  if (!explicitHome) ensureE2eHome({ root: ROOT, dshBin })
   if (!fs.existsSync(path.join(home, '.credentials.yaml'))) throw new Error(`${home} has no .credentials.yaml; pass a signed-in --dsh-home`)
   if (!fs.existsSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack'))) throw new Error(`${home} has no bizsim profile with dsh-bizsim-pack installed`)
   fs.mkdirSync(workspace, { recursive: true })

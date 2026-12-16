@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { parseRuntimeSlots } from '../../checks/gates/hygiene.ts'
 import { exists, repoRoot } from '../../checks/gates/lib.ts'
+import { e2eSandboxMarkerProblem, e2eSandboxPaths } from './lib/e2e-sandbox.ts'
 
 /** One top-level `runtime/` entry and what the slot registry says about it. */
 export interface RuntimeEntry {
@@ -64,6 +65,7 @@ export interface CleanupOptions {
   keepLogs?: number | undefined
   allTmp?: boolean | undefined
   stripExploreHomes?: boolean | undefined
+  e2eSandbox?: boolean | undefined
   orphans?: boolean | undefined
   force?: boolean | undefined
   now?: number | undefined
@@ -432,6 +434,23 @@ function collectExploreHomes(root: string, runtimeDir: string, candidates: Clean
   }
 }
 
+function collectE2eSandbox(root: string, candidates: CleanupCandidate[], skipped: CleanupSkip[]): void {
+  const paths = e2eSandboxPaths(root)
+  if (!exists(paths.root)) return
+  const rel = path.relative(root, paths.root).split(path.sep).join('/')
+  const problem = e2eSandboxMarkerProblem(root)
+  if (problem !== null) {
+    skipped.push({ path: rel, reason: `cannot remove E2E sandbox: ${problem}` })
+    return
+  }
+  const guiPid = liveGuiPid(paths.root)
+  if (guiPid !== null) {
+    skipped.push({ path: rel, reason: `E2E sandbox GUI is running (pid ${guiPid})` })
+    return
+  }
+  addCandidate(candidates, root, paths.root, 'disposable E2E sandbox', 'e2e-sandbox')
+}
+
 /**
  * Compute cleanup candidates and blocked/skipped items without deleting anything.
  */
@@ -440,6 +459,7 @@ export function planCleanup(root: string, {
   keepLogs = 40,
   allTmp = false,
   stripExploreHomes = false,
+  e2eSandbox = false,
   orphans = false,
   force = false,
   now = Date.now(),
@@ -454,6 +474,7 @@ export function planCleanup(root: string, {
   collectStaleTmp(root, runtimeDir, { cutoffMs, allTmp }, candidates)
   collectOldLogs(root, runtimeDir, { cutoffMs, keepLogs }, candidates)
   if (stripExploreHomes) collectExploreHomes(root, runtimeDir, candidates)
+  if (e2eSandbox) collectE2eSandbox(root, candidates, skipped)
 
   if (orphans) {
     readRegisteredSlots(root, { strict: true })
@@ -520,6 +541,7 @@ function parseCli(argv: string[]): CliOptions {
     apply: has('--apply'),
     allTmp: has('--all-tmp'),
     stripExploreHomes: has('--strip-explore-homes'),
+    e2eSandbox: has('--e2e-sandbox'),
     orphans: has('--orphans'),
     force: has('--force'),
     ttlDays: num('--ttl-days', 7),
@@ -563,6 +585,7 @@ function main(): void {
       '  --keep-logs <n>        newest log count exempt from TTL (default 40)',
       '  --all-tmp              include all tmp/ entries regardless of TTL',
       '  --strip-explore-homes  include simulated home/ trees under runtime/explore/*/',
+      '  --e2e-sandbox          include the marker-guarded disposable E2E sandbox',
       '  --orphans              include unregistered top-level slots (skips cited unless --force)',
       '  --force                allow deleting cited orphans (never overrides protected slots)',
       '  --json                 machine-readable JSON output',

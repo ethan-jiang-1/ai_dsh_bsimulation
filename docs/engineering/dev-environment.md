@@ -2,20 +2,47 @@
 
 > Read when: you are about to start any `dsh` process or probe.
 
-The repo has **two DSH homes** and they are not interchangeable:
+The repo has **three DSH homes** and they are not interchangeable:
 
 | Home | Path | Role |
 |---|---|---|
-| Dev home | `runtime/harness-home` | every agent/dev run, probe, smoke, and local Web GUI |
+| Dev home | `runtime/harness-home` | the operator's dev runs, smoke, and local Web GUI |
 | Global daily home | `~/.dsh` | the user's daily DSH; **read-only** from this repo |
+| E2E sandbox home | `runtime/workspaces/e2e-sandbox/home` | disposable home for manual E2E and probes; never operator data |
 
 The global Web GUI is `http://127.0.0.1:3080`. It is out of bounds.
+
+## E2E sandbox
+
+Manual end-to-end work and `probes/e2e/*` use one disposable world under
+`runtime/workspaces/e2e-sandbox/`: its own DSH home, its own workspace
+`runtime/workspaces/e2e-sandbox/e2e` (new ad-hoc cases use the `e2e-` slug
+prefix), fixture sources (`fixtures/`), and its own `gui.state` / `gui.log`, behind a `.bsim-e2e.json`
+marker. The normal dev home and default workspace are never written by an E2E
+run, so test sessions and run bundles do not appear in the operator's normal
+GUI. Start it with:
+
+```sh
+pnpm dev:gui --e2e            # separate home/workspace/state; pass --workspace to override
+```
+
+Probes default to the sandbox home and workspace; pass `--dsh-home
+runtime/harness-home` only when the observation needs an existing dev session.
+The sandbox is never auto-deleted (cases and session logs are records, not
+residue, T-018). The explicit removal command is:
+
+```sh
+pnpm runtime:clean -- --e2e-sandbox          # preview
+pnpm runtime:clean -- --e2e-sandbox --apply  # remove the marked sandbox only
+```
 
 ## Contract
 
 1. **Force the dev home.** Source [`tools/dev/env.sh`](../../tools/dev/env.sh) before any
    `dsh`, probe, or Web run. It sets `DSH_HOME=$repo/runtime/harness-home` and
-   intercepts bare `dsh` to the pinned `vendor/dsh` source.
+   intercepts bare `dsh` to the pinned `vendor/dsh` source. The only allowed
+   override is the E2E sandbox home through `pnpm dev:gui --e2e` or the probes
+   (see [E2E sandbox](#e2e-sandbox)); never point these at `~/.dsh`.
 2. **Never write `~/.dsh`.** No profile edits, plugin installs, credential
    writes, settings changes, or symlinks into the global home. Read-only
    inspection is allowed; bootstrap reads of a credential are a one-way copy

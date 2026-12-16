@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * End-to-end page probe: start the real dev GUI, drive one turn through the
- * composer in headless Chrome, wait for the answer, and record what a human sees.
+ * End-to-end page probe: start its own DSH server on the disposable E2E sandbox
+ * (or an explicit --dsh-home), drive one turn through the composer in headless
+ * Chrome, wait for the answer, and record what a human sees.
  *
  *   tsx probes/e2e/session.ts [--port 3141] [--cdp-port 9223]
  *       [--prompt "…"] [--expect BIZSIM-E2E-OK] [--preset-id lead]
- *       [--workspace runs/<slug>] [--session <existing title>] [--timeout-ms 180000]
+ *       [--workspace <project>] [--session <existing title>] [--timeout-ms 180000]
  *       [--out runtime/e2e/turn.png] [--dsh-home <path>]
  *       [--dsh-bin <installed dsh>] [--no-overlays] [--chrome-profile <dir>]
  *
@@ -27,6 +28,7 @@ import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
 import { errorMessage, formatScalar } from '../../checks/gates/lib.ts'
 import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.ts'
+import { e2eSandboxPaths, ensureE2eHome, ensureE2eSandbox } from '../../tools/dev/lib/e2e-sandbox.ts'
 import { probePrerequisiteError, workspaceArgError, workspaceChipError } from './preflight.ts'
 import { formatFailureTimeline, writeProbeReport } from './report.ts'
 import {
@@ -130,7 +132,8 @@ const cdpPort = Number(flag('--cdp-port', '9223'))
 const prompt = flag('--prompt', 'Reply with exactly BIZSIM-E2E-OK and stop. Do not read files or call tools.')
 const expect = flag('--expect', 'BIZSIM-E2E-OK')
 const presetId = flag('--preset-id', 'lead')
-const workspace = optionalFlag('--workspace')
+const sandbox = e2eSandboxPaths(ROOT)
+const workspaceArg = optionalFlag('--workspace')
 const sessionTitle = optionalFlag('--session')
 const timeoutMs = Number(flag('--timeout-ms', '180000'))
 const out = path.resolve(flag('--out', 'runtime/e2e/turn.png'))
@@ -142,9 +145,11 @@ const profile = flag('--profile', 'bizsim')
 const dshBin = optionalFlag('--dsh-bin')
 const overlays = !process.argv.includes('--no-overlays')
 // The repo rule is that dev work never writes the global home. Default to the
-// in-repo home and ignore an inherited DSH_HOME unless it is passed explicitly.
+// disposable E2E sandbox home and ignore an inherited DSH_HOME unless it is
+// passed explicitly; the dev home belongs to the operator, not to a probe.
 const explicitHome = optionalFlag('--dsh-home')
-const dshHome = explicitHome ? path.resolve(explicitHome) : path.join(ROOT, 'runtime/harness-home')
+const dshHome = explicitHome ? path.resolve(explicitHome) : sandbox.home
+const workspace = workspaceArg ? path.resolve(workspaceArg) : (explicitHome ? null : sandbox.workspace)
 if (!explicitHome && process.env.DSH_HOME && path.resolve(process.env.DSH_HOME) !== dshHome) {
   process.stderr.write(`e2e: ignoring inherited DSH_HOME=${process.env.DSH_HOME}; using ${dshHome}\n`)
 }
@@ -247,17 +252,19 @@ let server: ProbeChild | null = null
 let chrome: ProbeChild | null = null
 let conn: PageConnection | null = null
 try {
+  if (!explicitHome) ensureE2eSandbox(ROOT)
   fs.mkdirSync(path.dirname(out), { recursive: true })
   fs.mkdirSync(dshHome, { recursive: true })
   const prerequisite = probePrerequisiteError({ dshBin, chromeBin, root: ROOT })
   if (prerequisite) throw new Error(prerequisite)
   const workspaceError = workspaceArgError(workspace)
   if (workspaceError) throw new Error(workspaceError)
+  if (!explicitHome) ensureE2eHome({ root: ROOT, dshBin })
   if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`)
   if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} is in use; pass --cdp-port <free port>`)
 
   log(`starting DSH GUI on ${port} (DSH_HOME=${dshHome}${dshBin ? `, dsh=${path.resolve(dshBin)}` : ', source launcher'})`)
-  server = launchDshServer({ root: ROOT, profile, port, overlays, dshHome, dshBin })
+  server = launchDshServer({ root: ROOT, profile, port, overlays, dshHome, dshBin, workspace })
   const url = await waitForTokenUrl(server)
   report.url = url.replace(/token=[^&]+/, 'token=***')
 

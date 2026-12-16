@@ -9,8 +9,10 @@
  *     --session "<sidebar title>" \
  *     --expect "Conditional go" --out runtime/e2e/replay/page.png
  *
- * The session title is the sidebar label of a session log already in the dev
- * home. This is a dev probe, not a gate: it needs a built Web client and Chrome.
+ * The session title is the sidebar label of a session log already in the E2E
+ * sandbox home (the default); pass `--dsh-home runtime/harness-home` to replay
+ * an existing dev session. This is a dev probe, not a gate: it needs a built
+ * Web client and Chrome.
  * It fails when the Decision tab renders a legacy/error/not-ready state; a
  * `FINAL` expectation alone is not enough because those states also name FINAL.
  */
@@ -20,6 +22,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
 import { errorMessage } from '../../checks/gates/lib.ts'
+import { e2eSandboxPaths, ensureE2eHome, ensureE2eSandbox } from '../../tools/dev/lib/e2e-sandbox.ts'
 import {
   decisionSurfaceError,
   probePrerequisiteError,
@@ -66,7 +69,8 @@ const bindRecent = hasFlag('--bind-recent')
 const skipSessionClick = hasFlag('--no-session-click')
 const newSession = hasFlag('--new-session')
 const explicitHome = optionalFlag('--dsh-home')
-const dshHome = explicitHome ? path.resolve(explicitHome) : path.join(ROOT, 'runtime/harness-home')
+const sandbox = e2eSandboxPaths(ROOT)
+const dshHome = explicitHome ? path.resolve(explicitHome) : sandbox.home
 const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/cache/chrome/replay'))
 const replayReport = optionalFlag('--replay')
 if (replayReport) {
@@ -189,17 +193,19 @@ report.screenshotPath = path.relative(ROOT, out)
 report.failureScreenshotPath = path.relative(ROOT, failedOut)
 
 try {
+  if (!explicitHome) ensureE2eSandbox(ROOT)
   if (!workspace) throw new Error('--workspace is required for a page replay')
   if (!skipSessionClick && !sessionTitle) throw new Error('--session is required (a sidebar session title substring)')
   const prerequisite = probePrerequisiteError({ dshBin, chromeBin, root: ROOT })
   if (prerequisite) throw new Error(prerequisite)
   const workspaceError = workspaceArgError(workspace)
   if (workspaceError) throw new Error(workspaceError)
+  if (!explicitHome) ensureE2eHome({ root: ROOT, dshBin })
   fs.mkdirSync(path.dirname(out), { recursive: true })
   if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`)
   if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} is in use; pass --cdp-port <free port>`)
 
-  server = launchDshServer({ root: ROOT, profile, port, overlays, dshHome, dshBin })
+  server = launchDshServer({ root: ROOT, profile, port, overlays, dshHome, dshBin, workspace })
   const url = await waitForTokenUrl(server)
   report.url = url.replace(/token=[^&]+/, 'token=***')
 

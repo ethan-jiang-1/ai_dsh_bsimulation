@@ -70,10 +70,10 @@ test('decision-signedin resolves target workspace cleanly without cross-workspac
     fs.mkdirSync(wsDefault, { recursive: true })
     fs.mkdirSync(wsOther, { recursive: true })
 
-    // Without workspace.json, falls back to runtime/workspaces/page-decision/project.
+    // Without workspace.json, falls back to the E2E sandbox workspace.
     assert.equal(
       resolveSignedInWorkspace(home, null, root),
-      path.join(root, 'runtime/workspaces/page-decision/project'),
+      path.join(root, 'runtime/workspaces/e2e-sandbox/e2e'),
     )
 
     // Explicit --workspace always wins.

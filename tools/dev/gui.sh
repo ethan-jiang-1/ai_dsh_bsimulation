@@ -22,6 +22,8 @@
 #   pnpm dev:gui [start|status|stop|restart] [options]
 #     --port <n>         preferred port (default 3132, then upward to 3162)
 #     --workspace <dir>  BizSim workspace (default: runtime/default-bsim-workspace)
+#     --e2e              use the disposable E2E sandbox: separate DSH home,
+#                        workspace and GUI state under runtime/workspaces/e2e-sandbox/
 #     --overlays         add the two dev-only overlays (fullaccess, openrouter)
 #     --inspector        mount dev-only DSH inspector-profile overlay (DevTools + Session Inspector + Statistics)
 #     --source           force the tsx source CLI even when the built CLI exists
@@ -41,7 +43,8 @@
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-STATE="${BSIM_GUI_STATE:-$ROOT/runtime/gui.state}"
+explicit_state="${BSIM_GUI_STATE:-}"
+STATE="${explicit_state:-$ROOT/runtime/gui.state}"
 PERMISSION_FILE="$ROOT/runtime/dev-permission-mode"
 if [ "$STATE" = "$ROOT/runtime/gui.state" ]; then
   LOG="$ROOT/runtime/gui.log"
@@ -69,6 +72,7 @@ permission_mode_set=0
 force_source=0
 cli_mode=""
 dsh_bin=""
+e2e=0
 WEB_DIST="${BSIM_WEB_DIST:-$ROOT/vendor/dsh/apps/web/dist/index.html}"
 INSPECTOR_PATCH="${BSIM_INSPECTOR_PATCH:-$ROOT/vendor/dsh/packages/experimental/inspector-profile/cordis.patch.yml}"
 DEV_INSTANCE="$ROOT/tools/dev/lib/dev-instance.ts"
@@ -87,6 +91,7 @@ while [ $# -gt 0 ]; do
     --check) action=check; shift ;;
     --port) [ $# -ge 2 ] || die "--port needs a value"; port="$2"; shift 2 ;;
     --workspace) [ $# -ge 2 ] || die "--workspace needs a value"; workspace="$2"; workspace_set=1; shift 2 ;;
+    --e2e) e2e=1; shift ;;
     --overlays) overlays=1; shift ;;
     --inspector) inspector=1; shift ;;
     --source) force_source=1; shift ;;
@@ -100,6 +105,16 @@ while [ $# -gt 0 ]; do
     *) die "unknown argument: $1 (try --help)" ;;
   esac
 done
+
+if [ "$e2e" = "1" ]; then
+  if [ "$workspace_set" = "0" ]; then
+    workspace="$ROOT/runtime/workspaces/e2e-sandbox/e2e"
+  fi
+  if [ -z "$explicit_state" ]; then
+    STATE="$ROOT/runtime/workspaces/e2e-sandbox/gui.state"
+    LOG="$ROOT/runtime/workspaces/e2e-sandbox/gui.log"
+  fi
+fi
 
 case "$port" in
   '') ;;
@@ -174,6 +189,25 @@ command -v curl >/dev/null 2>&1 || die "curl is required"
 # shellcheck source=tools/dev/env.sh
 . "$ROOT/tools/dev/env.sh" >/dev/null 2>&1 || die "tools/dev/env.sh failed; see tools/dev/README.md"
 mkdir -p "$ROOT/runtime" "$(dirname "$STATE")" "$(dirname "$LOG")"
+
+# E2E tests own a disposable world: a separate DSH home, workspace, state and
+# log under runtime/workspaces/e2e-sandbox/. The normal dev home and default
+# workspace stay untouched. The marker-guarded cleanup is
+# `pnpm runtime:clean -- --e2e-sandbox --apply`.
+if [ "$e2e" = "1" ]; then
+  node --input-type=module -e '
+    import path from "node:path";
+    import { pathToFileURL } from "node:url";
+    const root = process.argv[1];
+    const { ensureE2eSandbox } = await import(pathToFileURL(path.join(root, "tools/dev/lib/e2e-sandbox.ts")).href);
+    ensureE2eSandbox(root);
+  ' "$ROOT" >/dev/null || die "could not create the E2E sandbox; see tools/dev/README.md"
+  export DSH_HOME="$ROOT/runtime/workspaces/e2e-sandbox/home"
+  mkdir -p "$DSH_HOME"
+  if [ -f "$ROOT/runtime/harness-home/.credentials.yaml" ] && [ ! -f "$DSH_HOME/.credentials.yaml" ]; then
+    export BSIM_CREDENTIALS_HOME="$ROOT/runtime/harness-home"
+  fi
+fi
 
 canonical_dir() {
   node -e '

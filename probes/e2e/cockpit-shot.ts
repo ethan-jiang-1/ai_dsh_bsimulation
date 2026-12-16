@@ -5,7 +5,7 @@
  *   tsx probes/e2e/cockpit-shot.ts --workspace runs/<slug> [--out runtime/e2e/cases.png]
  *     [--view cases|brief|process|settings|decision] [--width 1280] [--height 820] [--dark]
  *
- * Starts the real Web GUI on the isolated dev home, opens the requested
+ * Starts the real Web GUI on the disposable E2E sandbox home by default, opens the requested
  * workspace, switches to the left-sidebar Cases panellist or unified BizSim
  * right-sidebar tab, and screenshots what a human sees at the requested
  * viewport and theme. The scheme is pinned to `light` unless `--dark`; it never
@@ -20,7 +20,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { errorMessage, formatScalar } from '../../checks/gates/lib.ts'
-import { connectPageAt, flag, portFree, readRecord, sleep, spawnGroup, type ProbeChild } from './shared.ts'
+import { e2eSandboxPaths, ensureE2eHome } from '../../tools/dev/lib/e2e-sandbox.ts'
+import { connectPageAt, flag, optionalFlag, portFree, readRecord, sleep, spawnGroup, type ProbeChild } from './shared.ts'
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
@@ -45,7 +46,8 @@ function readTarget(value: unknown): CdpTarget {
   }
 }
 
-const workspace = path.resolve(flag('--workspace', 'runs/case-live-e2e'))
+const sandbox = e2eSandboxPaths(ROOT)
+const workspace = path.resolve(flag('--workspace', sandbox.workspace))
 const out = path.resolve(flag('--out', 'runtime/e2e/cases.png'))
 const view = flag('--view', 'cases')
 const width = Number(flag('--width', '1280'))
@@ -54,7 +56,12 @@ const dark = process.argv.includes('--dark')
 const reportOut = path.resolve(flag('--json-out', `${out.replace(/\.png$/i, '')}.json`))
 const port = Number(flag('--port', '3151'))
 const cdpPort = Number(flag('--cdp-port', '9233'))
-const dshHome = path.resolve(flag('--dsh-home', 'runtime/harness-home'))
+const explicitHome = optionalFlag('--dsh-home')
+const dshHome = explicitHome ? path.resolve(explicitHome) : sandbox.home
+const isRunPath = path.basename(path.dirname(workspace)) === 'runs'
+const projectWorkspace = isRunPath ? path.dirname(path.dirname(workspace)) : workspace
+const wanted = path.basename(projectWorkspace)
+const wantedCase = path.basename(workspace)
 const chromeBin = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 // Hard budget: this probe is evidence-gathering, never a gate. Exit loudly
@@ -115,11 +122,12 @@ try {
   if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} busy`)
   console.log('step: ports free')
   fs.mkdirSync(path.dirname(out), { recursive: true })
+  if (!explicitHome) ensureE2eHome({ root: ROOT })
 
   const server = launch(process.execPath, [
     '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts',
     '--profile', 'bizsim', '--port', String(port), '--no-open',
-  ], { DSH_HOME: dshHome })
+  ], { DSH_HOME: dshHome, BSIM_WORKSPACE: projectWorkspace })
   console.log('step: server launched')
   const url = await waitForUrl(server)
   console.log('step: url ready')
@@ -167,10 +175,6 @@ try {
   await send('Page.navigate', { url })
   console.log('step: navigated')
 
-  const isRunPath = path.basename(path.dirname(workspace)) === 'runs'
-  const projectWorkspace = isRunPath ? path.dirname(path.dirname(workspace)) : workspace
-  const wanted = path.basename(projectWorkspace)
-  const wantedCase = path.basename(workspace)
   for (let i = 0; i < 60; i += 1) {
     const ready = await evaluate('Boolean(document.querySelector(\'button, [role=button]\'))')
     if (ready) break

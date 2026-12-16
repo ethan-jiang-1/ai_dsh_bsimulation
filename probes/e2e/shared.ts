@@ -340,6 +340,7 @@ export function launchDshServer({
   overlays,
   dshHome,
   dshBin,
+  workspace,
 }: {
   root: string
   profile: string
@@ -347,18 +348,22 @@ export function launchDshServer({
   overlays: boolean
   dshHome: string
   dshBin: string | null
+  workspace?: string | null | undefined
 }): ProbeChild {
+  const env: NodeJS.ProcessEnv = { ...process.env, DSH_HOME: dshHome }
+  if (typeof workspace === 'string' && workspace.trim() !== '') env.BSIM_WORKSPACE = workspace
+  else delete env.BSIM_WORKSPACE
   const args = [
     '--profile', profile,
     ...(overlays ? ['--patch', 'tools/dev/overlays/dev-fullaccess.yml', '--patch', 'tools/dev/overlays/dev-openrouter.yml'] : []),
     '--port', String(port), '--no-open',
   ]
   return dshBin
-    ? spawnGroup(path.resolve(dshBin), args, { cwd: root, env: { ...process.env, DSH_HOME: dshHome } })
+    ? spawnGroup(path.resolve(dshBin), args, { cwd: root, env })
     : spawnGroup(
       process.execPath,
       ['--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', ...args],
-      { cwd: root, env: { ...process.env, DSH_HOME: dshHome } },
+      { cwd: root, env },
     )
 }
 

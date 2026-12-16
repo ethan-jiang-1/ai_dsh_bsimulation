@@ -54,6 +54,7 @@ test('the effective mode is printed, and the flag wins over the local file', () 
 test('the launcher documents the flag, the local file, and the four modes', () => {
   const result = gui(['--help'])
   assert.match(result.stdout, /--permission-mode/)
+  assert.match(result.stdout, /--e2e\b/)
   assert.match(result.stdout, /runtime\/dev-permission-mode/)
   assert.match(result.stdout, /danger-full-access/)
 })

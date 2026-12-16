@@ -16,6 +16,7 @@ interface CleanRuntimeOptions {
   keepLogs?: number
   ttlDays?: number
   stripExploreHomes?: boolean
+  e2eSandbox?: boolean
   orphans?: boolean
   allTmp?: boolean
   force?: boolean
@@ -170,4 +171,42 @@ test('cleanRuntime skips nested Chrome profiles under runtime/cache/chrome/<prof
 
   fs.rmSync(path.join(root, 'docs/engineering/repo-hygiene.md'))
   assert.throws(() => runCleanRuntime(root, { orphans: true, apply: true }), /refusing orphan cleanup/)
+})
+
+test('cleanRuntime removes the marker-owned E2E sandbox only on explicit request and keeps the rest of workspaces', () => {
+  const root = tempRoot()
+  seedSlotRegistry(root)
+  const sandbox = path.join(root, 'runtime/workspaces/e2e-sandbox')
+  const marker = path.join(sandbox, '.bsim-e2e.json')
+  write(root, 'runtime/workspaces/e2e-sandbox/.bsim-e2e.json', JSON.stringify({ schema: 1, kind: 'bizsim-e2e-sandbox' }))
+  write(root, 'runtime/workspaces/e2e-sandbox/e2e/runs/case-e2e-one/state.json', '{}')
+  write(root, 'runtime/workspaces/e2e-sandbox/home/user-data.txt', 'test-owned')
+  write(root, 'runtime/workspaces/user-project/runs/case-real/state.json', '{}')
+
+  const dry = runCleanRuntime(root, { e2eSandbox: true, apply: false })
+  assert.equal(fs.existsSync(sandbox), true)
+  assert.equal(dry.removed.length, 0)
+
+  const applied = runCleanRuntime(root, { e2eSandbox: true, apply: true })
+  assert.equal(fs.existsSync(sandbox), false)
+  assert.equal(fs.existsSync(path.join(root, 'runtime/workspaces/user-project/runs/case-real/state.json')), true)
+  assert.equal(applied.removed.includes('runtime/workspaces/e2e-sandbox'), true)
+
+  write(root, 'runtime/workspaces/e2e-sandbox/.bsim-e2e.json', JSON.stringify({ schema: 1, kind: 'not-ours' }))
+  write(root, 'runtime/workspaces/e2e-sandbox/e2e/runs/case-e2e-two/state.json', '{}')
+  const foreign = runCleanRuntime(root, { e2eSandbox: true, apply: true })
+  assert.equal(fs.existsSync(sandbox), true)
+  assert.equal(foreign.removed.includes('runtime/workspaces/e2e-sandbox'), false)
+  assert.equal(foreign.skipped.some(item => item.path === 'runtime/workspaces/e2e-sandbox'), true)
+
+  fs.rmSync(marker, { force: true })
+  const unmarked = runCleanRuntime(root, { e2eSandbox: true, apply: true })
+  assert.equal(fs.existsSync(sandbox), true)
+  assert.equal(unmarked.skipped.some(item => item.path === 'runtime/workspaces/e2e-sandbox'), true)
+
+  write(root, 'runtime/workspaces/e2e-sandbox/.bsim-e2e.json', JSON.stringify({ schema: 1, kind: 'bizsim-e2e-sandbox' }))
+  write(root, 'runtime/workspaces/e2e-sandbox/gui.state', `GUI_PID=${process.pid}\n`)
+  const live = runCleanRuntime(root, { e2eSandbox: true, apply: true })
+  assert.equal(fs.existsSync(sandbox), true)
+  assert.equal(live.skipped.some(item => item.path === 'runtime/workspaces/e2e-sandbox'), true)
 })
