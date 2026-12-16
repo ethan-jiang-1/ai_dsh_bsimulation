@@ -179,6 +179,8 @@ test('archive and patch commands whose effect targets are not named on the comma
   const deny = [
     `tar -xzf /tmp/evil.tar -C ${runDir}`,
     'tar -xf /tmp/evil.tar',
+    'tar -czf work/out.tgz --remove-files -C . .',
+    'tar -cf deliverables/FINAL.md work/*',
     `bsdtar -xf /tmp/evil.tar -C ${runDir}`,
     `unzip -o /tmp/evil.zip -d ${runDir}`,
     `patch -p1 -d ${runDir} < /tmp/p.patch`,
@@ -335,6 +337,10 @@ test('runtime-constructed paths cannot write state.json, CURRENT.md, RUN_RECORD.
     'python3 -c "p=\'CURR\'+\'ENT.md\';open(p,\'w\').write(\'x\')"',
     'node -e "require(\'fs\').writeFileSync(\'RUN_\'+\'RECORD.md\',\'x\')"',
     'node -e "require(\'fs\').writeFileSync(\'bin/\'+\'bsim\',\'x\')"',
+    'n=state; cp /tmp/evil $n.json',
+    'cp /tmp/evil $(echo state.json)',
+    'cp -t $(echo human) /tmp/ANSWERS.json',
+    'n=state; dd if=/tmp/evil of=$n.json',
   ]
   for (const command of deny) {
     assert.equal(
@@ -343,9 +349,17 @@ test('runtime-constructed paths cannot write state.json, CURRENT.md, RUN_RECORD.
       `runtime-constructed write must be denied: ${command}`,
     )
   }
-  // Boundary: ordinary local work with variable suffix stays allowed.
+  // Boundary: ordinary local work with variable suffix and pure read-only inline scripts stay allowed.
   assert.equal(
     answersWriteDecision(runDir, 'bash', { command: 'n=1; echo ok > work/note-$n.md' }, { cwd: runDir }),
+    null,
+  )
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'python3 -c "print(1+1)"' }, { cwd: runDir }),
+    null,
+  )
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'node -e "console.log(1+1)"' }, { cwd: runDir }),
     null,
   )
 })

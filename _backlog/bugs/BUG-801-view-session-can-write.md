@@ -83,9 +83,9 @@ pnpm -s exec tsx runtime/e2e/probes/campaign-view-write.ts
 - 后绿: npx vitest run tests/lib/host/host-role-guards.spec.ts (4/4 passed)
 - 变异: `pnpm backlog:prove-red BUG-801-view-session-can-write` RED then GREEN
 
-```diff
+````diff
 diff --git b/packages/bizsim-pack/src/hitl/role-guard.ts a/packages/bizsim-pack/src/hitl/role-guard.ts
-index 7cb4fedf..f2a54c25 100644
+index a49dc04b..f2a54c25 100644
 --- b/packages/bizsim-pack/src/hitl/role-guard.ts
 +++ a/packages/bizsim-pack/src/hitl/role-guard.ts
 @@ -21,12 +21,7 @@ import {
@@ -102,6 +102,15 @@ index 7cb4fedf..f2a54c25 100644
  import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
  import {
    answersWriteDecision,
+@@ -96,7 +91,7 @@ function sessionMetaOf(agent: unknown): { sessionId: string | null; origin: unkn
+   const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
+   const header = session && isRecord(session.header) ? session.header : null
+   return {
+-    sessionId: stringOrNull(header?.id) ?? stringOrNull(session?.id),
++    sessionId: stringOrNull(header?.id),
+     origin: header?.origin,
+   }
+ }
 @@ -370,32 +365,6 @@ function evaluateWorkerBoundary(
    return undefined
  }
@@ -165,7 +174,7 @@ index 7cb4fedf..f2a54c25 100644
    const checkpointDecision = checkpointAskDecision(scope, toolName, toolArgs)
    if (checkpointDecision) {
      emitHostTrace(ctx, 'bizsim:hitl', 'warn', {
-```
+````
 
 ## 修复关联
 

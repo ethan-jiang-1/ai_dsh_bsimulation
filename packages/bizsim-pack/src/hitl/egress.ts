@@ -466,12 +466,13 @@ function destinationNamesProtected(target: string, curDir = '', cases: readonly 
   }
   for (const entry of PROTECTED_WRITE_FILES) {
     const rel = entry.rel.toLowerCase()
-    if (normalized === rel) return true
+    if (normalized === rel || normalized.endsWith(`/${rel}`)) return true
     if (normalized.endsWith(`/${path.basename(rel)}`) && PROTECTED_DIRS.includes(path.dirname(rel))) {
       const parent = normalized.slice(0, -path.basename(rel).length - 1)
       if (PROTECTED_DIRS.some(dir => parent === dir || parent.endsWith(`/${dir}`))) return true
     }
   }
+  if (/^(?:.*\/)?deliverables\/final[^/]*\.md$/.test(normalized)) return true
   return false
 }
 
@@ -645,9 +646,16 @@ function copyWriteEntry(args: readonly string[], curDir: string, cases: readonly
   return null
 }
 
-/** `cp`/`dd`: a protected source is a read, a protected destination or target directory is a write. */
+/** `cp`/`dd`: a protected source is a read, a protected or unresolvable destination/target directory is a write. */
 function copyVerdict(args: readonly string[], curDir: string, cases: readonly string[]): MutationVerdict {
-  return copyWriteEntry(args, curDir, cases) !== null ? 'write' : 'read'
+  if (copyWriteEntry(args, curDir, cases) !== null) return 'write'
+  const operands = plainOperands(args)
+  const ofTarget = operands.find(arg => arg.startsWith('of='))?.slice(3) ?? ''
+  if (ofTarget !== '' && namesProtectedFragment(ofTarget)) return 'write'
+  const explicitDir = targetDirectoryOf(args)
+  if (explicitDir !== '' && namesProtectedFragment(explicitDir)) return 'write'
+  const dest = operands.filter(arg => !arg.startsWith('if=') && !arg.startsWith('-')).at(-1) ?? ''
+  return dest !== '' && namesProtectedFragment(dest) ? 'write' : 'read'
 }
 
 /** An interpreter: a write primitive writes; `-m <module>` distinguishes read-only modules vs file-writing invocations. */
@@ -686,7 +694,8 @@ function awkMutatesFile(args: readonly string[]): boolean {
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? ''
     if (/^-(?:[a-zA-Z]*i|-inplace(?:=|$))/.test(arg)) return true
-    if (arg === '-F' || arg === '-v' || arg === '-f') { i += 1; continue }
+    if (arg === '-f' || /^-[a-zA-Z]*f/.test(arg) || arg === '--file' || arg.startsWith('--file=')) return true
+    if (arg === '-F' || arg === '-v') { i += 1; continue }
     if (arg.startsWith('-')) continue
     if (/\bsystem\s*\(/i.test(arg)) return true
     if (/(?:print|printf)\b[^;}\n]*(?:>>?|\|)/i.test(arg)) return true
@@ -792,12 +801,22 @@ function writesUnresolvableTarget(statement: readonly string[]): boolean {
   const { head, args } = statementHead(statement)
   const out = outputTargetOf(head, args, statement)
   if (out !== null && namesProtectedFragment(out)) return true
+  if (head === 'dd') {
+    const ofTarget = plainOperands(args).find(arg => arg.startsWith('of='))?.slice(3) ?? ''
+    return ofTarget !== '' && namesProtectedFragment(ofTarget)
+  }
+  if (head === 'cp') {
+    const explicitDir = targetDirectoryOf(args)
+    if (explicitDir !== '' && namesProtectedFragment(explicitDir)) return true
+    const dest = plainOperands(args).filter(arg => !arg.startsWith('-')).at(-1) ?? ''
+    return dest !== '' && namesProtectedFragment(dest)
+  }
   if ((head === 'sed' || head === 'perl' || head === 'ruby')
     && args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))
     && plainOperands(args).some(operand => namesProtectedFragment(operand))) {
     return true
   }
-  if (!DESTRUCTIVE_HEADS.has(head) && head !== 'tee' && head !== 'dd') return false
+  if (!DESTRUCTIVE_HEADS.has(head) && head !== 'tee') return false
   return plainOperands(args).some(operand => namesProtectedFragment(operand))
 }
 
@@ -875,6 +894,7 @@ function targetTouchesAnyCase(targetDir: string, curDir: string, cases: readonly
 
 function isReadOnlyArchiveOrPatch(head: string, args: readonly string[]): boolean {
   if (head === 'tar' || head === 'bsdtar' || head === 'gtar') {
+    if (args.some(a => a === '--remove-files')) return false
     const hasList = args.some(a => a === '--list' || (/^-[^-]*t/.test(a) && !/^-[^-]*[xcru]/.test(a)))
     const hasMut = args.some(a => /^--(?:extract|get|create|append|update|to-command)/.test(a) || /^-[^-]*[xcru]/.test(a))
     if (hasList && !hasMut) return true
@@ -944,17 +964,17 @@ function statementTouchesProtected(
     return { touched: true, entry: null }
   }
   if (cases.length > 0 && INTERPRETER_HEADS.has(head)) {
-    const modHit = interpreterWriteEntry(args, statement.join(' '), curDir, cases)
-    if (modHit !== null) {
-      return { touched: true, entry: modHit === 'write' ? null : modHit }
+    const stmtText = statement.join(' ')
+    const modHit = interpreterWriteEntry(args, stmtText, curDir, cases)
+    if (modHit !== null && modHit !== 'write') {
+      return { touched: true, entry: modHit }
+    }
+    if (modHit === 'write' && SCRIPT_WRITE_PRIMITIVE.test(stmtText)) {
+      return { touched: true, entry: null }
     }
     if (statement.some(w => /^<<-?/.test(w)) && SCRIPT_WRITE_PRIMITIVE.test(rawCommand)) {
       return { touched: true, entry: null }
     }
-  }
-  if (cases.length > 0 && (head === 'perl' || head === 'ruby')
-    && args.some(a => /^-[a-zA-Z]*[eE]$/.test(a)) && SCRIPT_WRITE_PRIMITIVE.test(statement.join(' '))) {
-    return { touched: true, entry: null }
   }
   if (writesUnresolvableTarget(statement) && classifyStatement(withoutSources, curDir, cases) !== 'read') {
     return { touched: true, entry: null }

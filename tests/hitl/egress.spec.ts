@@ -1013,6 +1013,7 @@ test('common read-only text commands are allowed on protected case files', () =>
   }
   const deny = [
     "awk -i inplace '{print}' decisions/DECISIONS.md",
+    'awk -f /tmp/evil.awk state.json',
     'sort -o state.json decisions/DECISIONS.md',
     "awk '{print > \"state.json\"}' decisions/DECISIONS.md",
   ]

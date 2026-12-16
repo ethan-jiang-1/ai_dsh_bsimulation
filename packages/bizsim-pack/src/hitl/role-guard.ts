@@ -96,7 +96,7 @@ function sessionMetaOf(agent: unknown): { sessionId: string | null; origin: unkn
   const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
   const header = session && isRecord(session.header) ? session.header : null
   return {
-    sessionId: stringOrNull(header?.id),
+    sessionId: stringOrNull(header?.id) ?? stringOrNull(session?.id),
     origin: header?.origin,
   }
 }
