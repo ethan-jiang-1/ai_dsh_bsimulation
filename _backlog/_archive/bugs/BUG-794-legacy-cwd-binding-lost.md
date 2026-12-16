@@ -25,7 +25,7 @@ review_note: backlog:prove-red RED -> GREEN (a forked legacy case session is re-
    `session-3e8eff71-…`：
 
    ```json
-   {"dir":"…/session-3e8eff71-77b9-4196-a67e-49aaf1603135",
+   {"dir":"…/<session-id>",
     "header":{"id":"session-3e8eff71-…","cwd":"/…/runtime/default-bsim-workspace","preset":"lead"},
     "wdc":[{"type":"working-directory/change","cwd":"/…/runtime/default-bsim-workspace/runs/case-game-agent-park"}],
     "events":953}

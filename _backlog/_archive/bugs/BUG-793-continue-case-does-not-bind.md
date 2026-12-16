@@ -18,7 +18,7 @@ review_note: backlog:prove-red RED -> GREEN (continue-pending-case calls session
 「这个会话还没有打开案件」，模型也拿不到案件工具。用户以为在继续，实际在一个未绑定任何案件的
 工作区会话里。
 
-三步可判定（实测 2026-12-16，dev home，`session-66ecd680-2872-4c2a-a912-b5cd61ce1f35`）：
+三步可判定（实测 2026-12-16，dev home，`<session-id>`）：
 
 | 观察点 | 期望 | 实测 |
 |---|---|---|
