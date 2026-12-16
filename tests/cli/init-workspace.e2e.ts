@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { tempDir } from '../helpers/paths.ts'
+import { createCase } from '../../packages/bizsim-pack/src/cockpit/new-case.ts'
 import { bsim as runBsim } from '../helpers/run.ts'
 
 function bsim(args: string[], env: Record<string, string | undefined> = {}) {
@@ -204,5 +205,32 @@ test('init refuses structural --question without creating runs/ or .bizsim.json'
   assert.equal(refused.status, 2)
   assert.match(refused.stderr, /question would be read as structure/)
   assert.equal(fs.existsSync(path.join(ws, 'runs')), false, 'clean workspace must have no leftover runs/ dir')
+})
+
+test('a workspace inside an existing run bundle is refused by init, the cases/new route, and by import targets', () => {
+  const base = tmp()
+  const ws = path.join(base, 'project')
+  fs.mkdirSync(ws)
+  const bp = path.join(base, 'bp.md')
+  fs.writeFileSync(bp, '# Test BP\n\nBody.\n')
+  assert.equal(bsim(['init', '--workspace', ws, '--slug', 'parent', '--bp', bp, '--type', 'quick_review']).status, 0)
+
+  const parentCase = path.join(ws, 'runs', 'case-parent')
+  const nestedWs = path.join(parentCase, 'work')
+  fs.mkdirSync(nestedWs, { recursive: true })
+
+  const initNested = bsim(['init', '--workspace', nestedWs, '--slug', 'child', '--bp', bp, '--type', 'quick_review'])
+  assert.notEqual(initNested.status, 0, 'init inside an existing run bundle must be refused')
+  assert.equal(fs.existsSync(path.join(nestedWs, 'runs')), false)
+
+  assert.throws(
+    () => createCase({ workspace: nestedWs, question: 'Nested case?', bpText: '# BP\n', runType: 'quick_review', language: 'zh' }),
+    /inside an existing run bundle|run bundle/i,
+  )
+
+  const tarOut = path.join(base, 'parent.tar')
+  assert.equal(bsim(['export', parentCase, '--out', tarOut]).status, 0)
+  const importNested = bsim(['import', tarOut, path.join(nestedWs, 'imported')])
+  assert.notEqual(importNested.status, 0, 'import inside an existing run bundle must be refused')
 })
 

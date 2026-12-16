@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-16
+skip_specs: true
+x-conforms-to:
+  - "platform/deployment::One workspace resolver separates workspace roots from run sets"
+  - "run/lifecycle::Export and import transfer verifiable cases without DSH session logs or pointers"
+x-schema-rev: 4

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { optionalText, requireDir, validateFlags, type CliCommand } from '../args.ts'
 import { exportCase, importCase } from '../../../src/lib/case-export.ts'
+import { assertWorkspace } from '../workspace.ts'
 
 /** CLI command for `bsim export <runDir> [--out <file>] [--no-history] [--force] [--json]`. */
 export const exportCaseCommand = {
@@ -46,7 +47,13 @@ export const importCaseCommand = {
   run({ positional, flags }) {
     validateFlags(flags, importCaseCommand.flags)
     if (!positional[1] || !positional[2]) throw new Error('usage: bsim import <archive.tar> <newRunDir>')
-    const result = importCase(path.resolve(positional[1]), path.resolve(positional[2]))
+    const target = path.resolve(positional[2])
+    const parent = path.dirname(target)
+    if (path.basename(parent) !== 'runs') {
+      throw new Error(`import target ${target} must sit inside a workspace runs/ run set (<workspace>/runs/case-<slug>)`)
+    }
+    assertWorkspace(path.dirname(parent))
+    const result = importCase(path.resolve(positional[1]), target)
     if (flags.json === true) {
       const payload = { target: result.target, case: result.manifest.case, pack: result.manifest.pack }
       process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`)

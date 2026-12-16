@@ -361,6 +361,15 @@ export function assertCaseTarget(dir: string): string {
       throw new GrammarError(RULE.CONTAINMENT, `case target ${target} is a run set, not a case directory; pass <workspace>/runs/<case>`)
     }
   }
+  let ancestor = path.dirname(target)
+  for (;;) {
+    if (fs.existsSync(path.join(ancestor, 'state.json'))) {
+      throw new GrammarError(RULE.CONTAINMENT, `case target ${target} is inside an existing run bundle (${ancestor})`)
+    }
+    const parent = path.dirname(ancestor)
+    if (parent === ancestor) break
+    ancestor = parent
+  }
   return target
 }
 

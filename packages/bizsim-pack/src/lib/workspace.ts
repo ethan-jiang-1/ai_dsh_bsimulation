@@ -109,8 +109,21 @@ export function runSetDir(workspace: string): string {
  * workspace. `resolved` is compared canonically; `shown` is what the caller
  * typed, so the message names the path the user can fix.
  */
+function assertNotInsideRunBundle(resolved: string, shown: string = resolved): void {
+  let ancestor = path.dirname(canonicalPath(resolved))
+  for (;;) {
+    if (fs.existsSync(path.join(ancestor, 'state.json'))) {
+      throw new Error(`workspace ${shown} is inside an existing run bundle (${ancestor}); choose a project directory outside it`)
+    }
+    const parent = path.dirname(ancestor)
+    if (parent === ancestor) break
+    ancestor = parent
+  }
+}
+
 function refuseRunSet(resolved: string, shown: string = resolved): void {
   const canonical = canonicalPath(resolved)
+  assertNotInsideRunBundle(canonical, shown)
   if (isRenderableRun(canonical)) {
     const parent = path.dirname(canonical)
     const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent
@@ -230,6 +243,7 @@ export function assertWorkspaceBoundary(target: string, { packRoot, home }: Work
   if (path.dirname(target) === target) {
     throw new Error(`workspace ${target} is the filesystem root; choose a project directory`)
   }
+  assertNotInsideRunBundle(target)
   refuseProtected(target, { packRoot, home })
   return target
 }

@@ -211,3 +211,17 @@ test('restore leaves a symlinked archived case alone', () => {
     fs.rmSync(real, { recursive: true, force: true })
   }
 })
+
+test('an import target inside an existing run bundle or outside a run set is refused', () => {
+  const runDir = withCase()
+  const tarOut = path.join(path.dirname(runDir), 'export-containment.tar')
+  const exported = bsim(['export', runDir, '--out', tarOut])
+  assert.equal(exported.status, 0, exported.stderr)
+
+  const insideCase = bsim(['import', tarOut, path.join(runDir, 'imported')])
+  assert.notEqual(insideCase.status, 0, 'import inside an existing run bundle must be refused')
+
+  const plainDir = path.join(path.dirname(path.dirname(runDir)), 'plain-target')
+  const outsideRunSet = bsim(['import', tarOut, plainDir])
+  assert.notEqual(outsideRunSet.status, 0, 'import outside a runs/ run set must be refused')
+})
