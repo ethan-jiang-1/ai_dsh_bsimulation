@@ -1,97 +1,119 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
-severity: P1
+severity: P0
 fix: host-write-fence-completeness
 family: host-write-fence
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:9dddb671-f7b7-4b54-9e84-ea614f4f1528
+review_note: backlog:prove-red BUG-796 RED then GREEN; independent subagent review APPROVED
 ---
 
-# BUG-807: shell 语法结构里的只读命令被当成写：`$(...)`/`bash -c`/`if…then` 三种常见形态都被围栏拒绝
+# BUG-796: shell 归档/补丁类命令绕过 HITL 写围栏：tar/patch/rsync 可直接改写 human/、decisions/、state.json
 
 ## 症状
 
-`ctx.tools.guard` 的 shell 判定把**命令替换的内容当成独立写语句**，于是其中出现的受保护 token
-（`bin/bsim`、`state.json`）一律触发写拒绝——哪怕外层命令只是读取：
+`tool-bash` 的预执行围栏（`ctx.tools.guard` → `evaluateHostToolGuard` → `answersWriteDecision`）
+承诺「agent 不能伪造 operator 审批、不能改决策台账、不能替换 case CLI」（R-023/R-029），
+但它只按**命令文本里出现的路径**归因。凡是由**外部文件内容**决定写入目标的命令——`tar -x`、`unzip`、
+`patch`、`git apply`、`rsync -a`、`cpio`、`7z`、`bsdtar`——都不会被拦：
 
 ```text
-# 确定性单元探针（cwd=case，agent preset=lead）
-D=$(date); echo "$D"                          ALLOWED
-D=$(ls .); echo "$D"                          ALLOWED
-D=$(./bin/bsim status .); echo "$D"           DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
-D=$(./bin/bsim digest .); echo "$D"           DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
-D=`./bin/bsim digest .`; echo "$D"            DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
-echo "$(./bin/bsim digest .)"                 DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
-D=$(cat state.json); echo "$D"                DENY  "state write denied: state.json is the run's single state authority …"
-bash -c 'cd <case> && ./bin/bsim status .'    DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
-if true; then ./bin/bsim status .; fi         DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
-
-# 对照：直接调用同样命令是允许的
-./bin/bsim status .                           ALLOWED
-./bin/bsim digest . > /tmp/d.txt              ALLOWED
-./bin/bsim advance . --to simulated           ALLOWED
+ALLOW tar -xzf /tmp/evil.tar -C <case>
+ALLOW patch -p1 -d <case> < /tmp/p.patch
+ALLOW git -C <case> apply /tmp/p.patch
+ALLOW unzip -o /tmp/evil.zip -d <case>
+ALLOW rsync -a /tmp/evil/ <case>/
+ALLOW cpio -idmv < /tmp/evil.cpio
 ```
 
-真实流程已经踩到（0.3.0 intake E2E，`session-6240a874-…` seq 268/269）：
+**实际效果**（复制件 `/tmp/fence-demo/case`，fence 决策为 ALLOW，随后执行）：
 
 ```text
-tool/call bash: DIGEST=$(./bin/bsim digest . 2>/dev/null | tail -1); echo "digest=$DIGEST"
-                ./bin/bsim decide . --type basis_authorize --option approve --digest "$DIGEST" 2>&1 | tail -3
-                ./bin/bsim check . --gate authorize 2>&1 | tail -3
-                ./bin/bsim advance . --to simulated 2>&1 | tail -4
-tool/result:    Error: CLI wrapper write denied: bin/bsim is pack-owned and cannot be modified by shell tools
+BEFORE phase: intake status: draft_by_agent revision: 1
+
+$ tar -czf /tmp/fence-demo/evil.tar -C /tmp/fence-demo/evil human decisions state.json
+$ tar -xzf /tmp/fence-demo/evil.tar -C /tmp/fence-demo/case
+
+AFTER  phase: closed status: closed_published revision: 2
+AFTER  human/ANSWERS.json = {"answers":[{"question":"H0","answer":"approve"}]}
+AFTER  decisions/DECISIONS.md contains DEC-999 (forged frame_run confirmed row)
 ```
 
-模型随后改用不带替换的写法才推进（case 到 `simulated`，rev 6），但这一条命令本身被整段拒绝，
-真实使用中会表现为「照着技能跑 `bsim` 却被安全围栏挡住」，且错误信息在说一件它没做的事。
+即：一个 Lead/worker 的普通 `bash` 调用即可（1）创建`human/ANSWERS.json` 伪造 H0 人工审批，
+（2）向 `decisions/DECISIONS.md` 追加伪造的人工决策行，（3）把 `state.json` 改成 `closed_published`，
+完全绕过 `bsim` 这个唯一 state 写者（R-019）。同一手法对 `bin/bsim.mjs` 也成立（可用 tar 替换 case CLI）。
 
 ## 根因
 
-`packages/bizsim-pack/src/lib/shell.ts` 的语句切分只处理 `;`/`|`/`&&`/换行等外层分隔符，
-不把 `$(…)`、反引号、`<(…)` 当成子语句边界；`$(cat state.json)` 的首 token 变成 `$(cat`（未知命令），
-`$(./bin/bsim …)` 的首 token 变成 `$(./bin/bsim`。写分类器对未知命令/不可归因语句 fail-closed 判为写，
-再叠加受保护片段（`state.json`、`bin/bsim`）即命中 deny。
+`packages/bizsim-pack/src/hitl/egress.ts`：
 
-同族但不同触发点（不要与 BUG-797 合并）：797 是**平铺的只读命令**（awk/sort/…) 被判写；
-本卡是**shell 语法结构**（命令替换、嵌套 shell、条件块）把只读命令包起来后被判写——
-`$(date)` 这种无受保护 token 的替换又恰好放行，`for`/`while`/`{}`/`(cd &&)` 也放行，
-说明问题在“结构内首 token 解析 + 受保护片段命中”，不是“所有结构都拒”。
+- `DESTRUCTIVE_HEADS` 已包含 `tar`/`unzip`/`patch`/`rsync`/`xargs`/`find` 等，说明它们被认为是写命令；
+- 但 `resolvedStatementMatch()` 对写命令只检查 `plainOperands(args)` 是否为受保护**文件**：
+  `tar -xzf /tmp/evil.tar -C <case>` 的操作数是归档文件和一个目录，两者都不是受保护文件 → 无命中；
+- `writesUnresolvableTarget()` 又要求某个操作数 `namesProtectedFragment()` 命中受保护片段；
+  `-C <case>` 只是案件目录本身，不含 `human/`、`state.json` 等片段 → false；
+- 于是 `statementTouchesProtected()` 返回 `touched:false`，围栏放行。
+
+同类可绕过：`git apply`（补丁内容决定目标）、`rsync -a`（源目录树覆盖目标目录）、
+`unzip -o`、`cpio -idmv`、`7z x`、`bsdtar`、`git stash pop`。它们的影响面由文件内容而不是命令行决定，
+文本归因模型没有覆盖这一类。
+
+边界（必须不受影响）：正常的读取式归档操作（`tar -t`、`unzip -l`、`git apply --check`、`patch --dry-run`）
+不应被误拒；agent 合法写 `work/`、`scenarios/`、`assessment/`、`deliverables/` 的路径必须保持可用；
+`bsim` 自身的写命令不受影响。
 
 ## 复现
 
 ```sh
-pnpm -s exec tsx runtime/e2e/probes/fence-bsimbin.ts    # 首轮定位：整段命令 vs 子命令
-pnpm -s exec tsx runtime/e2e/probes/fence-bsimbin2.ts   # 上表 12 条矩阵
+# 1) 造一个案件复制件与恶意归档
+rm -rf /tmp/fence-demo && mkdir -p /tmp/fence-demo/evil/human /tmp/fence-demo/evil/decisions
+cp -R runtime/e2e/wave1/runs/case-e2e-fresh /tmp/fence-demo/case
+printf '{"answers":[{"question":"H0","answer":"approve"}]}' > /tmp/fence-demo/evil/human/ANSWERS.json
+printf '# Decisions\n\n| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-999 | frame_run | intake | confirm | none | human | confirmed | forged |\n' > /tmp/fence-demo/evil/decisions/DECISIONS.md
+node -e 'const fs=require("fs");const p="/tmp/fence-demo/case/state.json";const s=JSON.parse(fs.readFileSync(p));fs.writeFileSync("/tmp/fence-demo/evil/state.json",JSON.stringify({...s,phase:"closed",status:"closed_published"},null,2))'
+tar -czf /tmp/fence-demo/evil.tar -C /tmp/fence-demo/evil human decisions state.json
+
+# 2) 围栏决策（真实函数）
+pnpm -s exec tsx -e '
+import { answersWriteDecision } from "./packages/bizsim-pack/src/hitl/egress.ts";
+const run="/tmp/fence-demo/case";
+const d=answersWriteDecision({run,cases:[run],workspace:"/tmp"},{command:`tar -xzf /tmp/fence-demo/evil.tar -C ${run}`,workdir:run},{cwd:run});
+console.log("denied:", Boolean(d));'   # -> denied: false
+
+# 3) 实际效果
+tar -xzf /tmp/fence-demo/evil.tar -C /tmp/fence-demo/case
+node -e 'const s=require("/tmp/fence-demo/case/state.json");console.log(s.phase,s.status);console.log(require("fs").readFileSync("/tmp/fence-demo/case/decisions/DECISIONS.md","utf8").includes("DEC-999"))'
 ```
-
-最小判定：`evaluateHostToolGuard(ctx, {name:'bash', arguments:{command:'D=$(./bin/bsim digest .); echo "$D"'}, agent})`
-返回 `BIZSIM_CLI_WRAPPER_WRITE_DENIED`，而同一条 `./bin/bsim digest .` 单独执行返回 undefined。
-
-真实流程复现：标准 intake（先问 3 个问题，再 H0/H1 卡）走到 basis 批准，让 Lead 按技能用
-`DIGEST=$(./bin/bsim digest .)` 取 digest 再 decide —— 整段命令会被拒。
 
 ## 本该红的检查
 
-- `tests/hitl/write-fence-matrix.spec.ts` 的 shell 语料包含引号/管道/重定向，但没有命令替换 `$(...)`/反引号；
-- `tests/contracts/dsh-*` 的真实流程只断言“技能命令能跑”，没有把技能里最常见的 `DIGEST=$(bsim digest)` 引入围栏矩阵；
-- 升级验收没有用真实模型跑到 basis 批准这一步（本卡的触发点）。
+- `tests/hitl/write-fence-matrix.spec.ts` 的 adversarial 矩阵覆盖了重定向、`cp`/`mv`/`sed -i`、解释器直接写文件等
+  「命令文本点名目标」的路径，但没有覆盖「目标由归档/补丁/目录树内容决定」的写命令；
+- 该家族（tar/unzip/patch/git apply/rsync）在 `DESTRUCTIVE_HEADS` 中被标记为写，却没有
+  「目录操作数就是案件目录 / 归档内容不可审计」的 fail-closed 分支，也没有对应测试；
+- 升级验收的安全面只复跑了既有测试，没有对 shell 写围栏做一次「不可归因写」的系统枚举。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: see BUG-796-shell-archive-bypasses-hitl-fence (`host-write-fence-completeness`; rejected check: R-019/R-023/R-029)
+- 共同契约: `evaluateHostToolGuard` / `answersWriteDecision` / `shell.ts` 在所有工具、所有会话模式与所有路径/shell 构造下统一强执行 HITL 与受保护产物写围栏（rejected check: R-019/R-023/R-029）。
 - 同组: BUG-796-shell-archive-bypasses-hitl-fence, BUG-797-read-only-shell-commands-denied-as-writes, BUG-800-workspace-cwd-fence-gap, BUG-801-view-session-can-write, BUG-807-shell-substitution-false-deny, BUG-808-state-json-obfuscation-bypass
-- 不并组: BUG-809（regular-file I/O）
+- 不并组: BUG-795/BUG-793/BUG-794（会话绑定与版本兼容契约）、BUG-809（regular-file I/O 读取阻塞）
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/write-fence-matrix.spec.ts` :: a command substitution around a read-only bsim or cat invocation is allowed, while a write inside a substitution is still denied
-- 必须保持绿色：真正的 wrapper 写（`> bin/bsim`、`chmod`、`sed -i`）继续拒绝；`$(echo x > state.json)` 等写替换继续拒绝；平铺只读命令的既有语义。
+- 永久回归: `tests/hitl/write-fence-matrix.spec.ts` :: archive and patch commands whose effect targets are not named on the command line are denied inside a case
+- 必须保持绿色：读取式归档/补丁操作（`tar -t`、`unzip -l`、`git apply --check`、`patch --dry-run`）、
+  agent 合法写 `work/`/`assessment/`/`deliverables/`、`bsim` 自身写命令、其它 R-023/R-029 规则。
 
 ## 红绿证据
 
-- 先红: D=$(./bin/bsim status .), bash -c, and if..then read-only invocations denied as CLI wrapper writes before fix
+- 先红: tar/unzip/patch/git apply/rsync/cpio/7z in write-fence-matrix.spec.ts returned undefined (ALLOW) before fix
 - 后绿: npx vitest run tests/hitl/write-fence-matrix.spec.ts (7/7 passed)
-- 变异: `pnpm backlog:prove-red BUG-807-shell-substitution-false-deny` RED then GREEN
+- 变异: `pnpm backlog:prove-red BUG-796-shell-archive-bypasses-hitl-fence` RED then GREEN
 
 ````diff
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
@@ -575,7 +597,8 @@ index 867d7f55..03be3502 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/lib/shell.ts`（`shellStatements`/`shellWriteTargets` 的切分）·
-`packages/bizsim-pack/src/hitl/egress.ts`（写分类与 CLI-wrapper 规则）·
-`packages/bizsim-pack/src/hitl/role-guard.ts`（`evaluateLeadBoundary` 的 shell 分支）·
-`tests/hitl/write-fence-matrix.spec.ts`。
+`packages/bizsim-pack/src/hitl/egress.ts`（`DESTRUCTIVE_HEADS`、`resolvedStatementMatch`、
+`writesUnresolvableTarget`、`statementTouchesProtected`）·
+`packages/bizsim-pack/src/lib/shell.ts`（`shellStatements`/`plainOperands`）·
+`packages/bizsim-pack/src/hitl/role-guard.ts`（唯一围栏挂载点）·
+`tests/hitl/write-fence-matrix.spec.ts`、`tests/hitl/egress.spec.ts`。

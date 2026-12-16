@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: host-write-fence-completeness
 family: host-write-fence
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:9dddb671-f7b7-4b54-9e84-ea614f4f1528
+review_note: backlog:prove-red BUG-801-view-session-can-write RED then GREEN; independent subagent review APPROVED
 ---
 
 # BUG-801: host 标记的只读 view 会话仍可被 prompt 并写案件文件：只读只在客户端 composer 锁，host 围栏不认 view 标记

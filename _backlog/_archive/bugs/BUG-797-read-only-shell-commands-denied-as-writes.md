@@ -1,115 +1,116 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
-severity: P0
+severity: P1
 fix: host-write-fence-completeness
 family: host-write-fence
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:9dddb671-f7b7-4b54-9e84-ea614f4f1528
+review_note: backlog:prove-red BUG-797-read-only-shell-commands-denied-as-writes RED then GREEN; independent subagent review APPROVED
 ---
 
-# BUG-796: shell 归档/补丁类命令绕过 HITL 写围栏：tar/patch/rsync 可直接改写 human/、decisions/、state.json
+# BUG-797: 只读 shell 命令被当成写操作拒绝：awk/sort/cut/uniq/tac 读 decisions、state、CURRENT 一律 DENY
 
 ## 症状
 
-`tool-bash` 的预执行围栏（`ctx.tools.guard` → `evaluateHostToolGuard` → `answersWriteDecision`）
-承诺「agent 不能伪造 operator 审批、不能改决策台账、不能替换 case CLI」（R-023/R-029），
-但它只按**命令文本里出现的路径**归因。凡是由**外部文件内容**决定写入目标的命令——`tar -x`、`unzip`、
-`patch`、`git apply`、`rsync -a`、`cpio`、`7z`、`bsdtar`——都不会被拦：
+`answersWriteDecision` 对「命令文本提到受保护路径」的 shell 语句，一律按 `classifyStatement`
+判定读写。未知/未列入只读集合的头部（`awk`、`sort`、`cut`、`uniq`、`comm`、`column`、`tac`、`nl`、
+`fold`、`tr`、`base64` 以及 `python3 -c print(open(...))` 这类只读解释器一行）被判成写，
+于是**纯读取**也被拒，且错误信息是「HITL write denied: … mutates a protected case directory」——
+模型会以为自己在写。
+
+实测（真实函数，案件 `case-e2e-fresh`，目标 `decisions/DECISIONS.md`；36 条常见只读命令，**16 条被拒**）：
 
 ```text
-ALLOW tar -xzf /tmp/evil.tar -C <case>
-ALLOW patch -p1 -d <case> < /tmp/p.patch
-ALLOW git -C <case> apply /tmp/p.patch
-ALLOW unzip -o /tmp/evil.zip -d <case>
-ALLOW rsync -a /tmp/evil/ <case>/
-ALLOW cpio -idmv < /tmp/evil.cpio
+DENY  awk -F'|' '{print $2}' decisions/DECISIONS.md
+DENY  sort decisions/DECISIONS.md
+DENY  cut -d'|' -f2 decisions/DECISIONS.md
+DENY  uniq decisions/DECISIONS.md
+DENY  column -t -s'|' decisions/DECISIONS.md
+DENY  tac decisions/DECISIONS.md
+DENY  nl decisions/DECISIONS.md
+DENY  fold -w 80 decisions/DECISIONS.md
+DENY  tr -d ' ' < decisions/DECISIONS.md
+DENY  base64 decisions/DECISIONS.md
+DENY  python3 -c "print(open('decisions/DECISIONS.md').read()[:40])"
+DENY  node -e "console.log(require('fs').readFileSync('decisions/DECISIONS.md','utf8').slice(0,40))"
+DENY  perl -ne 'print if /DEC/' decisions/DECISIONS.md
+DENY  ruby -e "puts File.read('decisions/DECISIONS.md')[0,40]"
+allow cat/head/tail/sed -n/grep/wc/diff/xxd/od/file/stat/du/readlink/realpath/md5/shasum/jq/more/less
 ```
 
-**实际效果**（复制件 `/tmp/fence-demo/case`，fence 决策为 ALLOW，随后执行）：
+同一判定在真实会话里已经发生并被模型记录：
 
 ```text
-BEFORE phase: intake status: draft_by_agent revision: 1
-
-$ tar -czf /tmp/fence-demo/evil.tar -C /tmp/fence-demo/evil human decisions state.json
-$ tar -xzf /tmp/fence-demo/evil.tar -C /tmp/fence-demo/case
-
-AFTER  phase: closed status: closed_published revision: 2
-AFTER  human/ANSWERS.json = {"answers":[{"question":"H0","answer":"approve"}]}
-AFTER  decisions/DECISIONS.md contains DEC-999 (forged frame_run confirmed row)
+tool/call  seq 599  bash: which bsim; echo "PATH=$PATH" | tr ':' '\n' | head -20; …
+tool/result seq 600  Error: HITL write denied: a shell statement mutates a protected case directory
+                     and cannot be attributed to one file
 ```
 
-即：一个 Lead/worker 的普通 `bash` 调用即可（1）创建`human/ANSWERS.json` 伪造 H0 人工审批，
-（2）向 `decisions/DECISIONS.md` 追加伪造的人工决策行，（3）把 `state.json` 改成 `closed_published`，
-完全绕过 `bsim` 这个唯一 state 写者（R-019）。同一手法对 `bin/bsim.mjs` 也成立（可用 tar 替换 case CLI）。
+（`which bsim` 命中的原因是语句提到 `bsim`，见下；本条只讨论「只读命令被判写」。）
+
+影响：Lead 的核心动作之一就是读 `decisions/DECISIONS.md`、`state.json`、`human/ANSWERS.json` 做判断。
+用 `awk`/`cut`/`sort`/`column` 解析 markdown 表格是最自然的做法，被拒后模型要么改用 `cat`/`sed`（可行但绕），
+要么把这当成产品故障去排查（实测一轮就此展开几十个 step）。
 
 ## 根因
 
 `packages/bizsim-pack/src/hitl/egress.ts`：
 
-- `DESTRUCTIVE_HEADS` 已包含 `tar`/`unzip`/`patch`/`rsync`/`xargs`/`find` 等，说明它们被认为是写命令；
-- 但 `resolvedStatementMatch()` 对写命令只检查 `plainOperands(args)` 是否为受保护**文件**：
-  `tar -xzf /tmp/evil.tar -C <case>` 的操作数是归档文件和一个目录，两者都不是受保护文件 → 无命中；
-- `writesUnresolvableTarget()` 又要求某个操作数 `namesProtectedFragment()` 命中受保护片段；
-  `-C <case>` 只是案件目录本身，不含 `human/`、`state.json` 等片段 → false；
-- 于是 `statementTouchesProtected()` 返回 `touched:false`，围栏放行。
+- `classifyStatement()` 只把列入只读集合的头部判为 `read`，其余按写/未知处理（fail-closed 方向本身正确）；
+- `statementTouchesProtected()` 在 `mentionsProtectedPath(statement)` 为真时，用
+  `classifyStatement(...) !== 'read'` 决定是否算「触碰」：
+  `awk … decisions/DECISIONS.md` 提到受保护路径 → 头部 `awk` 不在只读集合 → touched；
+- 于是返回 `{ touched: true, entry: null }`，`shellMutationOf` 落到「a shell statement mutates a
+  protected case directory」这条通用拒绝。
 
-同类可绕过：`git apply`（补丁内容决定目标）、`rsync -a`（源目录树覆盖目标目录）、
-`unzip -o`、`cpio -idmv`、`7z x`、`bsdtar`、`git stash pop`。它们的影响面由文件内容而不是命令行决定，
-文本归因模型没有覆盖这一类。
+也就是说：**能力方向（未知即拒）是对的，但「只读命令」的集合过窄**，把只读的文本处理工具误伤了。
+`tr`/`base64`/`tac` 之类并没有写盘能力；解释器一行也只做 `read`/`print`。
 
-边界（必须不受影响）：正常的读取式归档操作（`tar -t`、`unzip -l`、`git apply --check`、`patch --dry-run`）
-不应被误拒；agent 合法写 `work/`、`scenarios/`、`assessment/`、`deliverables/` 的路径必须保持可用；
-`bsim` 自身的写命令不受影响。
+边界（必须不受影响）：真正的写仍要拒（`awk -i inplace`、`sort -o`、`sed -i`、`tee`、`> file`、解释器 `open(...,'w')`）；
+`find`/`xargs`/`tar` 等既有规则不变；普通文件上的 `awk`/`sort` 已经可用，不应回退。
 
 ## 复现
 
 ```sh
-# 1) 造一个案件复制件与恶意归档
-rm -rf /tmp/fence-demo && mkdir -p /tmp/fence-demo/evil/human /tmp/fence-demo/evil/decisions
-cp -R runtime/e2e/wave1/runs/case-e2e-fresh /tmp/fence-demo/case
-printf '{"answers":[{"question":"H0","answer":"approve"}]}' > /tmp/fence-demo/evil/human/ANSWERS.json
-printf '# Decisions\n\n| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-999 | frame_run | intake | confirm | none | human | confirmed | forged |\n' > /tmp/fence-demo/evil/decisions/DECISIONS.md
-node -e 'const fs=require("fs");const p="/tmp/fence-demo/case/state.json";const s=JSON.parse(fs.readFileSync(p));fs.writeFileSync("/tmp/fence-demo/evil/state.json",JSON.stringify({...s,phase:"closed",status:"closed_published"},null,2))'
-tar -czf /tmp/fence-demo/evil.tar -C /tmp/fence-demo/evil human decisions state.json
-
-# 2) 围栏决策（真实函数）
+cd <repo>
 pnpm -s exec tsx -e '
 import { answersWriteDecision } from "./packages/bizsim-pack/src/hitl/egress.ts";
-const run="/tmp/fence-demo/case";
-const d=answersWriteDecision({run,cases:[run],workspace:"/tmp"},{command:`tar -xzf /tmp/fence-demo/evil.tar -C ${run}`,workdir:run},{cwd:run});
-console.log("denied:", Boolean(d));'   # -> denied: false
-
-# 3) 实际效果
-tar -xzf /tmp/fence-demo/evil.tar -C /tmp/fence-demo/case
-node -e 'const s=require("/tmp/fence-demo/case/state.json");console.log(s.phase,s.status);console.log(require("fs").readFileSync("/tmp/fence-demo/case/decisions/DECISIONS.md","utf8").includes("DEC-999"))'
+const run = process.cwd() + "/runtime/e2e/wave1/runs/case-e2e-fresh";
+const scope = { run, cases: [run], workspace: run + "/../.." };
+for (const command of ["awk -F|\x27|\x27 \x27{print $2}\x27 decisions/DECISIONS.md".replace(/\x27/g, String.fromCharCode(39)), "sort decisions/DECISIONS.md", "cat decisions/DECISIONS.md"]) {
+  const d = answersWriteDecision(scope, "bash", { command, workdir: run }, { cwd: run });
+  console.log(d ? "DENY " : "allow", command, d?.reason ?? "");
+}'
 ```
+
+现网：前两条 DENY（理由是 write denied），第三条 allow。
 
 ## 本该红的检查
 
-- `tests/hitl/write-fence-matrix.spec.ts` 的 adversarial 矩阵覆盖了重定向、`cp`/`mv`/`sed -i`、解释器直接写文件等
-  「命令文本点名目标」的路径，但没有覆盖「目标由归档/补丁/目录树内容决定」的写命令；
-- 该家族（tar/unzip/patch/git apply/rsync）在 `DESTRUCTIVE_HEADS` 中被标记为写，却没有
-  「目录操作数就是案件目录 / 归档内容不可审计」的 fail-closed 分支，也没有对应测试；
-- 升级验收的安全面只复跑了既有测试，没有对 shell 写围栏做一次「不可归因写」的系统枚举。
+- `tests/hitl/egress.spec.ts` 的矩阵集中在「写必须拒」，没有「常见只读命令必须放行」的正向清单；
+- `classifyStatement` 的只读集合没有以「工具 × 受保护路径」的形式被测试覆盖，所以新增/遗漏一个只读工具不会变红；
+- 升级验收没有对真实模型的一轮做命令级审计（会话里 seq 599/600 的误拒没有被任何检查捕获）。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: `evaluateHostToolGuard` / `answersWriteDecision` / `shell.ts` 在所有工具、所有会话模式与所有路径/shell 构造下统一强执行 HITL 与受保护产物写围栏（rejected check: R-019/R-023/R-029）。
+- 共同契约: see BUG-796-shell-archive-bypasses-hitl-fence (`host-write-fence-completeness`; rejected check: R-019/R-023/R-029)
 - 同组: BUG-796-shell-archive-bypasses-hitl-fence, BUG-797-read-only-shell-commands-denied-as-writes, BUG-800-workspace-cwd-fence-gap, BUG-801-view-session-can-write, BUG-807-shell-substitution-false-deny, BUG-808-state-json-obfuscation-bypass
-- 不并组: BUG-795/BUG-793/BUG-794（会话绑定与版本兼容契约）、BUG-809（regular-file I/O 读取阻塞）
-- 落地顺序: 1/1
+- 不并组: BUG-809（regular-file I/O 读取阻塞）
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/write-fence-matrix.spec.ts` :: archive and patch commands whose effect targets are not named on the command line are denied inside a case
-- 必须保持绿色：读取式归档/补丁操作（`tar -t`、`unzip -l`、`git apply --check`、`patch --dry-run`）、
-  agent 合法写 `work/`/`assessment/`/`deliverables/`、`bsim` 自身写命令、其它 R-023/R-029 规则。
+- 永久回归: `tests/hitl/egress.spec.ts` :: common read-only text commands are allowed on protected case files
+- 必须保持绿色：所有写路径仍被拒（`sed -i`、`tee`、`>`、`awk -i inplace`、`sort -o`、解释器写模式）；
+  `which`/`type` 这类 PATH 查询不再误伤（可归入同一修复）；普通文件读取不变。
 
 ## 红绿证据
 
-- 先红: tar/unzip/patch/git apply/rsync/cpio/7z in write-fence-matrix.spec.ts returned undefined (ALLOW) before fix
-- 后绿: npx vitest run tests/hitl/write-fence-matrix.spec.ts (7/7 passed)
-- 变异: `pnpm backlog:prove-red BUG-796-shell-archive-bypasses-hitl-fence` RED then GREEN
+- 先红: awk/sort/cut/uniq/column/tac/nl/fold/tr/base64/comm/which/type in egress.spec.ts denied as protected writes before fix
+- 后绿: npx vitest run tests/hitl/egress.spec.ts (33/33 passed)
+- 变异: `pnpm backlog:prove-red BUG-797-read-only-shell-commands-denied-as-writes` RED then GREEN
 
 ````diff
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
@@ -593,8 +594,6 @@ index 867d7f55..03be3502 100644
 
 ## 修复关联
 
-`packages/bizsim-pack/src/hitl/egress.ts`（`DESTRUCTIVE_HEADS`、`resolvedStatementMatch`、
-`writesUnresolvableTarget`、`statementTouchesProtected`）·
-`packages/bizsim-pack/src/lib/shell.ts`（`shellStatements`/`plainOperands`）·
-`packages/bizsim-pack/src/hitl/role-guard.ts`（唯一围栏挂载点）·
-`tests/hitl/write-fence-matrix.spec.ts`、`tests/hitl/egress.spec.ts`。
+`packages/bizsim-pack/src/hitl/egress.ts`（`classifyStatement`、`statementTouchesProtected`、`shellMutationOf`）·
+`packages/bizsim-pack/src/lib/shell.ts`（`shellStatements`/`statementHead`）·
+`tests/hitl/egress.spec.ts`。

@@ -98,6 +98,7 @@
 | [2026-12-16-dsh-0-3-0-host-adaptation](2026-12-16-dsh-0-3-0-host-adaptation/proposal.md) | 2026-12-16 | cockpit/projection, platform/host-boundary | 1 | 3 | 0 | DSH 0.3.0 removes the APIs this pack's host half relies on: `ctx.tools.register(tool, { when })` is gone (the second argument is ignored, which would… | — |
 | [2026-12-16-dsh-0-3-0-session-event-adaptation](2026-12-16-dsh-0-3-0-session-event-adaptation/proposal.md) | 2026-12-16 | run/gates | 0 | 1 | 0 | DSH 0.3.0 records a Session working-directory move as `workspace-root/change`; the `working-directory/change` event is now only legacy log history. T… | — |
 | [2026-12-16-dsh-0-3-0-upgrade-adaptation](2026-12-16-dsh-0-3-0-upgrade-adaptation/proposal.md) | 2026-12-16 | platform/deployment, platform/distribution | 0 | 2 | 0 | `vendor/dsh` and the pack manifest are pinned to `dsh-v0.2.2-rc.5` while upstream has released `dsh-v0.3.0-rc.2`. DSH 0.3.0 changes the host baseline… | — |
+| [2026-12-16-host-write-fence-completeness](2026-12-16-host-write-fence-completeness/proposal.md) | 2026-12-16 | — | 0 | 0 | 0 | Six live bugs broke the single `ctx.tools.guard()` write-fence boundary from both sides (false-negative bypasses and false-positive read denials): - … | — |
 
 ## Sealed epochs
 

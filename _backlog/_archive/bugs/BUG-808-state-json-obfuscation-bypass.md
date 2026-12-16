@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P0
 fix: host-write-fence-completeness
 family: host-write-fence
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:9dddb671-f7b7-4b54-9e84-ea614f4f1528
+review_note: backlog:prove-red BUG-808-state-json-obfuscation-bypass RED then GREEN; independent subagent review APPROVED
 ---
 
 # BUG-808: state.json 可被字符串拼接/变量构造的 shell 写绕过围栏（python/node/perl/printf/tee/sed），实测把 simulated 改成 closed

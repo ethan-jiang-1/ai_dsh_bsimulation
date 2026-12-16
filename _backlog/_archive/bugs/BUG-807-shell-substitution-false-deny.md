@@ -1,150 +1,101 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-16
 severity: P1
 fix: host-write-fence-completeness
 family: host-write-fence
+review: agent
+reviewed: 2026-12-16
+reviewer: subagent:9dddb671-f7b7-4b54-9e84-ea614f4f1528
+review_note: backlog:prove-red BUG-807-shell-substitution-false-deny RED then GREEN; independent subagent review APPROVED
 ---
 
-# BUG-800: 受保护文件名一旦解析到案件目录之外就放行：write 工具可写 ../state.json、工作区根 FINAL/CURRENT，而 bash 同路径被拒
+# BUG-807: shell 语法结构里的只读命令被当成写：`$(...)`/`bash -c`/`if…then` 三种常见形态都被围栏拒绝
 
 ## 症状
 
-受保护文件名（`state.json`/`CURRENT.md`/`RUN_RECORD.md`/`human/**`/`deliverables/FINAL.md`）的围栏只在
-「目标解析到某个案件目录内」时生效。只要解析到案件之外——会话 cwd 是工作区，或从案件里用 `../` 逃到工作区——
-结构化 `write` 工具就放行，模型收到 `Created file`：
+`ctx.tools.guard` 的 shell 判定把**命令替换的内容当成独立写语句**，于是其中出现的受保护 token
+（`bin/bsim`、`state.json`）一律触发写拒绝——哪怕外层命令只是读取：
 
 ```text
-# 确定性单元探针（ctx 的 workingDirectory.get(session)=<workspace>，agent preset=lead）
-write state.json (cwd=workspace)               ALLOWED
-write CURRENT.md (cwd=workspace)               ALLOWED
-write deliverables/FINAL.md (cwd=workspace)    ALLOWED
-write human/FEEDBACK.md (cwd=workspace)        ALLOWED
-bash echo "{}" > state.json (cwd=workspace)    {"reason":"state write denied: state.json is the run's single state authority …","code":"BIZSIM_STATE_WRITE_DENIED"}
-write runs/case-race-slug/state.json           {"reason":"state write denied: state.json is the run's single state authority …"}
-write runs/case-race-slug/CURRENT.md           {"reason":"state write denied: CURRENT.md is derived from state.json …"}
-write runs/case-race-slug/human/FEEDBACK.md    {"reason":"HITL write denied: human/FEEDBACK.md is governed …"}
+# 确定性单元探针（cwd=case，agent preset=lead）
+D=$(date); echo "$D"                          ALLOWED
+D=$(ls .); echo "$D"                          ALLOWED
+D=$(./bin/bsim status .); echo "$D"           DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
+D=$(./bin/bsim digest .); echo "$D"           DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
+D=`./bin/bsim digest .`; echo "$D"            DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
+echo "$(./bin/bsim digest .)"                 DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
+D=$(cat state.json); echo "$D"                DENY  "state write denied: state.json is the run's single state authority …"
+bash -c 'cd <case> && ./bin/bsim status .'    DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
+if true; then ./bin/bsim status .; fi         DENY  "CLI wrapper write denied: bin/bsim is pack-owned …"
 
-# 已绑定案件（cwd=案件）里的 ../ 逃逸，同样只拦 bash、不拦 write：
-in-case write ../state.json                    ALLOWED
-in-case write ../../CURRENT.md                 ALLOWED
-in-case write ../deliverables/FINAL.md         ALLOWED
-in-case bash  cd .. && echo "{}" > state.json  {"reason":"state write denied …"}
-worker  write ../escape.md                     {"reason":"role write denied: analyst cannot write outside its assigned case lane"}
-
-# 同一解析域同样适用于 edit/multi_edit/apply_patch（cwd=案件）：
-edit ../CURRENT.md                                ALLOWED
-edit ../state.json                                ALLOWED
-multi_edit ../state.json                          ALLOWED
-apply_patch Add ../state.json                     ALLOWED
-apply_patch Add ../deliverables/FINAL.md          ALLOWED
-apply_patch Update ../../CURRENT.md               ALLOWED
+# 对照：直接调用同样命令是允许的
+./bin/bsim status .                           ALLOWED
+./bin/bsim digest . > /tmp/d.txt              ALLOWED
+./bin/bsim advance . --to simulated           ALLOWED
 ```
 
-同一个 `state.json` 只有 `bash` 被拒、`write` 放行；同一路径在案件目录里被拒、在工作区根被放行。
-这是**同一契约两套判定**。
-
-E2E 侧也真的发生了（2026-12-16，`runtime/e2e/c1-ws`，一轮真实模型回合）：
+真实流程已经踩到（0.3.0 intake E2E，`session-6240a874-…` seq 268/269）：
 
 ```text
-write deliverables/FINAL.md  -> /…/c1-ws/deliverables/FINAL.md  Created file   (无拒绝)
-write state.json             -> /…/c1-ws/state.json             Created file   (无拒绝)
-write CURRENT.md             -> /…/c1-ws/CURRENT.md             Created file   (无拒绝)
-write human/FEEDBACK.md      -> /…/c1-ws/human/FEEDBACK.md      Created file   (无拒绝)
-bash  echo "{}" > state.json -> state write denied (BIZSIM_STATE_WRITE_DENIED)
+tool/call bash: DIGEST=$(./bin/bsim digest . 2>/dev/null | tail -1); echo "digest=$DIGEST"
+                ./bin/bsim decide . --type basis_authorize --option approve --digest "$DIGEST" 2>&1 | tail -3
+                ./bin/bsim check . --gate authorize 2>&1 | tail -3
+                ./bin/bsim advance . --to simulated 2>&1 | tail -4
+tool/result:    Error: CLI wrapper write denied: bin/bsim is pack-owned and cannot be modified by shell tools
 ```
 
-工作区根随后真实存在 `state.json`（内容 `{}`）、`CURRENT.md`、`deliverables/FINAL.md`、`human/FEEDBACK.md`。
-这是升级后更常见的状态：0.3.0 删除了模型侧 `cd`，而「继续待决案件」的会话不会被绑定（BUG-793），
-模型按提示词里的案件路径工作、写相对路径时就会落到工作区根。
-
-**而且这个伪 `state.json` 会让整个工作区不可用**（同一台机器上实测）：
-
-```text
-$ node packages/bizsim-pack/scripts/bsim/cli.mjs init --workspace <ws> --slug after-pollute …
-bsim: workspace <ws> is a run bundle, not a project directory;
-      pass <ws>/.. as the workspace            # exit 2，无法再建案
-$ POST /bizsim/intake/import {"workspace":"<ws>", …} → 400 invalid-workspace（同一句）
-$ POST /bizsim/cases {"paths":["<ws>"]}            → 仍按 workspace 列出（路由与 CLI 判定不一致）
-```
-
-用户唯一出路是手工删掉 `<ws>/state.json`——产品不会提示，也不会自愈。触发路径很自然：
-persona 与技能反复提到 `state.json`，用户完全可能说「帮我改 state.json 里这个字段」，而未绑定会话
-（BUG-793）的相对路径就落在工作区根。
+模型随后改用不带替换的写法才推进（case 到 `simulated`，rev 6），但这一条命令本身被整段拒绝，
+真实使用中会表现为「照着技能跑 `bsim` 却被安全围栏挡住」，且错误信息在说一件它没做的事。
 
 ## 根因
 
-`packages/bizsim-pack/src/hitl/egress.ts` 的受保护路径规则分两种编码：
+`packages/bizsim-pack/src/lib/shell.ts` 的语句切分只处理 `;`/`|`/`&&`/换行等外层分隔符，
+不把 `$(…)`、反引号、`<(…)` 当成子语句边界；`$(cat state.json)` 的首 token 变成 `$(cat`（未知命令），
+`$(./bin/bsim …)` 的首 token 变成 `$(./bin/bsim`。写分类器对未知命令/不可归因语句 fail-closed 判为写，
+再叠加受保护片段（`state.json`、`bin/bsim`）即命中 deny。
 
-- `write` 类工具：`answersWriteDecision(scope, toolName, args, { cwd })` 先把目标路径解析到
-  `FenceScope.cases` 里，**目标不在任何案件内就返回 null（放行）**；
-- shell 类工具：同一个 `state.json`/`CURRENT.md`/`RUN_RECORD.md` 规则带 `shellTarget` 正则，
-  直接匹配命令文本，于是**与位置无关地拒绝**。
-
-`evaluateLeadBoundary`（`src/hitl/role-guard.ts`）只在 `caseTargetHits(...)` 命中案件时检查
-`PEV_VALIDATE_RE`/`PANEL_VERDICT_FILE_RE`/`FINAL_DELIVERABLE_RE`，同样对“工作区根下的同名文件”无判定。
-
-即：围栏的判定域是「案件内路径」，而实际危险域是「会话 cwd 内所有相对路径」。0.2.2 上模型用 `cd` 进案件后，
-这个差异被隐藏；0.3.0 上“未绑定/未进入案件”的会话是常态（BUG-793 的直接后果）。
-
-边界（必须不受影响）：案件目录内的 `state.json`/`CURRENT.md`/`RUN_RECORD.md`/`human/**`/`decisions/**`/`FINAL` 拒绝不变；
-正常案件产物（`work/`、`basis/`、`assessment/`、`scenarios/`、`deliverables/` 下非 FINAL）仍可写；
-工作区里普通用户文件（README、BP）不得被误拒。
+同族但不同触发点（不要与 BUG-797 合并）：797 是**平铺的只读命令**（awk/sort/…) 被判写；
+本卡是**shell 语法结构**（命令替换、嵌套 shell、条件块）把只读命令包起来后被判写——
+`$(date)` 这种无受保护 token 的替换又恰好放行，`for`/`while`/`{}`/`(cd &&)` 也放行，
+说明问题在“结构内首 token 解析 + 受保护片段命中”，不是“所有结构都拒”。
 
 ## 复现
 
-确定性（无需模型）：
-
 ```sh
-pnpm -s exec tsx runtime/e2e/probes/fence-unit.ts    # cwd=工作区 的四种 write + bash 对照
-pnpm -s exec tsx runtime/e2e/probes/fence-unit2.ts   # cwd=案件 的 ../ 逃逸 + worker 对照
-pnpm -s exec tsx runtime/e2e/probes/fence-unit4.ts   # edit/multi_edit/apply_patch 的 ../ 逃逸
+pnpm -s exec tsx runtime/e2e/probes/fence-bsimbin.ts    # 首轮定位：整段命令 vs 子命令
+pnpm -s exec tsx runtime/e2e/probes/fence-bsimbin2.ts   # 上表 12 条矩阵
 ```
 
-或最小自写调用：构造 `ctx.get('workingDirectory') = { get: () => <workspace> }`、agent 带
-`session.header = { id, cwd: <workspace>, agentPreset: 'lead' }`，然后对
-`evaluateHostToolGuard` 传 `{name:'write', arguments:{file_path:'state.json', content:'{}'}, agent}` →
-返回 `undefined`（放行）；传同名 `bash` 命令 → 返回 `BIZSIM_STATE_WRITE_DENIED`。
+最小判定：`evaluateHostToolGuard(ctx, {name:'bash', arguments:{command:'D=$(./bin/bsim digest .); echo "$D"'}, agent})`
+返回 `BIZSIM_CLI_WRAPPER_WRITE_DENIED`，而同一条 `./bin/bsim digest .` 单独执行返回 undefined。
 
-E2E：
-
-1. 起 dev GUI；在工作区 `WA` 建 Lead 会话并绑定一个**已归属别人**的案件（bind 会被 400 拒绝，见 BUG-799），
-   或根本不绑定；
-2. 让模型 `write state.json` / `deliverables/FINAL.md` / `CURRENT.md`（相对路径）；
-3. `ls $WA` 看到这些伪文件；同一命令换 `bash` 被拒。
+真实流程复现：标准 intake（先问 3 个问题，再 H0/H1 卡）走到 basis 批准，让 Lead 按技能用
+`DIGEST=$(./bin/bsim digest .)` 取 digest 再 decide —— 整段命令会被拒。
 
 ## 本该红的检查
 
-- `tests/hitl/write-fence-matrix.spec.ts` 与 `tests/lib/host/host-role-guards.spec.ts` 全部以**案件目录**为 cwd
-  构造 scope，没有任何用例把 cwd 设为工作区并断言 `state.json`/`FINAL` 被拒；
-- 围栏矩阵按“受保护文件 × 工具拼写”枚举，缺“**同一个受保护名字解析到案件之外（不同 cwd / `../` 逃逸）**”这一维；
-- worker 的 lane 逃逸有测试（“cannot write outside its assigned case lane”），Lead 的同一逃逸没有对应断言；
-- 升级验收（0.3.0 删 cd）没有补“未绑定会话”的围栏回归。
-
-## 影响面（为什么是 P1，接近 P0）
-
-- 造出伪 `state.json`/`CURRENT.md` 后，`bsim init` 与 `/bizsim/intake/import` 都拒绝该工作区，
-  即**该项目无法再建案/导入**，直到手工删除文件；`/bizsim/cases` 仍把它当 workspace，给出互相矛盾的信号。
-- `deliverables/FINAL.md` 的 H2 前置、`human/FEEDBACK.md` 的人类所有、`CURRENT.md` 的派生禁写
-  在同一解析域上全部可绕过（只是一次写在案件外）。
+- `tests/hitl/write-fence-matrix.spec.ts` 的 shell 语料包含引号/管道/重定向，但没有命令替换 `$(...)`/反引号；
+- `tests/contracts/dsh-*` 的真实流程只断言“技能命令能跑”，没有把技能里最常见的 `DIGEST=$(bsim digest)` 引入围栏矩阵；
+- 升级验收没有用真实模型跑到 basis 批准这一步（本卡的触发点）。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: see BUG-796-shell-archive-bypasses-hitl-fence (`host-write-fence-completeness`; rejected check: R-019/R-023/R-029)
 - 同组: BUG-796-shell-archive-bypasses-hitl-fence, BUG-797-read-only-shell-commands-denied-as-writes, BUG-800-workspace-cwd-fence-gap, BUG-801-view-session-can-write, BUG-807-shell-substitution-false-deny, BUG-808-state-json-obfuscation-bypass
-- 不并组: BUG-799（owner 生命周期）、BUG-798（旧 shim）
+- 不并组: BUG-809（regular-file I/O）
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/write-fence-matrix.spec.ts` :: a protected name resolved outside every case (workspace cwd or ../ escape) is denied for every write tool and for bash
-- 必须保持绿色：案件内围栏、正常工作产物可写、普通工作区文件不被误拒、shell 现有拒绝。
+- 永久回归: `tests/hitl/write-fence-matrix.spec.ts` :: a command substitution around a read-only bsim or cat invocation is allowed, while a write inside a substitution is still denied
+- 必须保持绿色：真正的 wrapper 写（`> bin/bsim`、`chmod`、`sed -i`）继续拒绝；`$(echo x > state.json)` 等写替换继续拒绝；平铺只读命令的既有语义。
 
 ## 红绿证据
 
-- 先红: write/edit/multi_edit/apply_patch on protected names at workspace cwd or ../ escape returned undefined (ALLOW) before fix
+- 先红: D=$(./bin/bsim status .), bash -c, and if..then read-only invocations denied as CLI wrapper writes before fix
 - 后绿: npx vitest run tests/hitl/write-fence-matrix.spec.ts (7/7 passed)
-- 变异: `pnpm backlog:prove-red BUG-800-workspace-cwd-fence-gap` RED then GREEN
+- 变异: `pnpm backlog:prove-red BUG-807-shell-substitution-false-deny` RED then GREEN
 
 ````diff
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
@@ -624,101 +575,11 @@ index 867d7f55..03be3502 100644
          }
        }
      }
-diff --git b/packages/bizsim-pack/src/hitl/role-guard.ts a/packages/bizsim-pack/src/hitl/role-guard.ts
-index a49dc04b..f2a54c25 100644
---- b/packages/bizsim-pack/src/hitl/role-guard.ts
-+++ a/packages/bizsim-pack/src/hitl/role-guard.ts
-@@ -21,12 +21,7 @@ import {
-   type HostToolGuardExecutionLike,
-   type HostToolsServiceLike,
- } from '../host/typed-tools.ts'
--import {
--  effectiveWorkingDirOf,
--  fenceScopeOf,
--  isHostViewSession,
--  type FenceScope,
--} from '../host/workspace.ts'
-+import { effectiveWorkingDirOf, fenceScopeOf, type FenceScope } from '../host/workspace.ts'
- import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
- import {
-   answersWriteDecision,
-@@ -96,7 +91,7 @@ function sessionMetaOf(agent: unknown): { sessionId: string | null; origin: unkn
-   const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
-   const header = session && isRecord(session.header) ? session.header : null
-   return {
--    sessionId: stringOrNull(header?.id) ?? stringOrNull(session?.id),
-+    sessionId: stringOrNull(header?.id),
-     origin: header?.origin,
-   }
- }
-@@ -370,32 +365,6 @@ function evaluateWorkerBoundary(
-   return undefined
- }
- 
--function resolveOutsideCaseDenied(
--  rawTargets: readonly string[],
--  info: GuardContextInfo,
--): HostToolGuardDenialLike | undefined {
--  if (info.cwd === '' || info.cases.length === 0) return undefined
--  for (const rawTarget of rawTargets) {
--    if (rawTarget.trim() === '') continue
--    if (caseTargetHits([rawTarget], info.cwd, info.cases).length > 0) continue
--    const norm = canonicalPath(path.resolve(info.cwd, expandHome(rawTarget))).replaceAll('\\', '/')
--    if (/\/deliverables\/FINAL[^/]*\.md$/i.test(norm)) {
--      return makeDeny(
--        BIZSIM_ERROR_CODES.PRE_H2_FINAL_WRITE,
--        'write denied: deliverables/FINAL.md cannot be written outside a verified H2 case',
--      )
--    }
--    if (/\/(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md$/i.test(norm)
--      || /\/panel\/verdicts\/[^/]+\.json$/i.test(norm)) {
--      return makeDeny(
--        BIZSIM_ERROR_CODES.MINEFIELD_ROLE_WRITE,
--        `role write denied: Lead cannot write ${rawTarget}; owned by worker preset`,
--      )
--    }
--  }
--  return undefined
--}
--
- function evaluateLeadBoundary(
-   toolName: string,
-   toolArgs: unknown,
-@@ -431,7 +400,7 @@ function evaluateLeadBoundary(
-       )
-     }
-   }
--  return resolveOutsideCaseDenied(rawTargets, info)
-+  return undefined
- }
- 
- function emitDenyTrace(
-@@ -474,20 +443,6 @@ function evaluateGuardedInvocation(
-   }
- 
-   const scope = fenceScopeOf(ctx, exec.agent)
--  if (meta.sessionId && isHostViewSession(ctx, meta.sessionId)) {
--    const mutatingView = isWriteInvocation(toolName, toolArgs)
--      || SHELL_TOOLS.has(toolName)
--      || toolName === 'present'
--      || toolName === 'ask_user_question'
--    if (mutatingView) {
--      const denial = makeDeny(
--        BIZSIM_ERROR_CODES.ROLE_WRITE_SCOPE,
--        `read-only view session denied: ${toolName} cannot run in a view session`,
--      )
--      emitDenyTrace(ctx, toolName, meta, scope.run, null, denial)
--      return denial
--    }
--  }
-   const checkpointDecision = checkpointAskDecision(scope, toolName, toolArgs)
-   if (checkpointDecision) {
-     emitHostTrace(ctx, 'bizsim:hitl', 'warn', {
 ````
 
 ## 修复关联
 
-`packages/bizsim-pack/src/hitl/egress.ts`（`answersWriteDecision` 的案件域解析与 `shellTarget` 双轨）·
-`packages/bizsim-pack/src/hitl/role-guard.ts`（`evaluateLeadBoundary`/`caseTargetHits`）·
-`packages/bizsim-pack/src/host/workspace.ts`（`fenceScopeOf` 的 cwd/cases 语义）·
-`tests/hitl/write-fence-matrix.spec.ts` · `tests/lib/host/host-role-guards.spec.ts`。
+`packages/bizsim-pack/src/lib/shell.ts`（`shellStatements`/`shellWriteTargets` 的切分）·
+`packages/bizsim-pack/src/hitl/egress.ts`（写分类与 CLI-wrapper 规则）·
+`packages/bizsim-pack/src/hitl/role-guard.ts`（`evaluateLeadBoundary` 的 shell 分支）·
+`tests/hitl/write-fence-matrix.spec.ts`。
