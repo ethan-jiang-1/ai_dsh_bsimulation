@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { withExternalCaseOutput } from '../../packages/bizsim-pack/src/lib/case-ops.ts'
+import { assertCaseTarget } from '../../packages/bizsim-pack/src/lib/paths.ts'
 import { readTar, writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.ts'
 import { CLI, bsim, freshRun } from '../helpers/run.ts'
 
@@ -164,6 +165,13 @@ test('import refuses the run-set root as a case target', () => {
   const migrated = bsim(['migrate-case', runDir, migratedTarget])
   assert.notEqual(migrated.status, 0)
   assert.equal(fs.existsSync(path.join(migratedTarget, 'state.json')), false)
+})
+
+test('assertCaseTarget refuses a run-set root', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-run-set-target-'))
+  const runsRoot = path.join(root, 'runs')
+  fs.mkdirSync(runsRoot, { recursive: true })
+  assert.throws(() => assertCaseTarget(runsRoot), /run-set directory/)
 })
 
 test('an imported case is unlinked, not foreign', () => {
