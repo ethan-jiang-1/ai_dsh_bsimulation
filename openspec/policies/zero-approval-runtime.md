@@ -26,8 +26,12 @@ Existing human-instruction surfaces stay: `vendor/dsh` adjustments ([CHARTER §1
 
 ## Detection
 
-- **Static:** `checks/gates/zero-approval.ts`, invoked by the `host-boundary` gate in `pnpm verify`, fails any shipped carrier naming `plugin_manager`, `danger-full-access`, `auto-approval`, or `--permission-mode` — guidance that creates or recommends an approval-reliant path.
-- **Dynamic:** the e2e turn probe (`probes/e2e/session.ts`) carries `approvalAsks` in its session summary — the count of host `approval/asked` audit events, which are what put a card in front of the user — and goes red when a real launch plus one turn produces any; `report.json` is the artifact. Policy knob events (`permission/preset`, `approval/policy`) are not cards and are not counted. Upgrading this to a blocking gate is deliberately deferred until escape-rate data justifies it.
+- **Static:** `checks/gates/zero-approval.ts`, invoked by the `host-boundary` gate in `pnpm verify`, fails any shipped carrier naming `plugin_manager`, `danger-full-access`, `auto-approval`, or `--permission-mode` — guidance that creates or recommends an approval-reliant path. Exempt: built `lib/`, `node_modules/`, and `CHANGELOG.md` (history, not guidance).
+- **Dynamic:** the e2e turn probe (`probes/e2e/session.ts`) carries `approvalAsks` in its session summary — the count of host `approval/asked` audit events, the host's request-level signal that an approval was asked for (under the default ask policy the user sees a card; under `never` or a non-UI answerer no card appears) — and goes red when a real launch plus one turn produces any; `report.json` is the artifact. Policy knob events (`permission/preset`, `approval/policy`) are not cards and are not counted. Upgrading this to a blocking gate is deliberately deferred until escape-rate data justifies it.
+
+## Early detection (design time and runtime)
+
+Before implementing or running a step, ask whether it would need anything outside the bound workspace/isolated home: a `plugin_manager` call, a profile or `~/.dsh` edit, a global install, a widened permission mode, or a host call that escalates. If yes, stop and redesign to an in-workspace path, a wrapper, or a composition seam before writing or running it; surface the risk and the chosen workaround to the user in plain language at that point, not when a card appears. At runtime, treat an imminent escalation as a stop signal and rewrite the step inside the workspace or use the wrapper; the valved conversation ask is only for a named extreme. This early question is the point of the invariant — a late card is a failed early check.
 
 ## Admission
 

@@ -969,6 +969,13 @@ test('host-boundary gate accepts a clean host half', () => {
   assert.deepEqual(checkHostBoundary(root), { ok: true, errors: [] })
 })
 
+test('host-boundary gate catches an approval-reliant carrier through the zero-approval scan', () => {
+  const root = tempRoot()
+  write(root, 'packages/bizsim-pack/src/ok.mjs', 'export const value = 1;\n')
+  write(root, 'packages/bizsim-pack/README.md', 'Run `plugin_manager` to inspect installed bundles.\n')
+  expectError(checkHostBoundary(root), /plugin_manager/, 'host-boundary zero-approval wiring')
+})
+
 test('a host-boundary scan over no code files is red', () => {
   const root = tempRoot()
   // A pack with no source is not a clean pack: the scan observed nothing, so it

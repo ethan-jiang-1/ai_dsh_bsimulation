@@ -17,7 +17,7 @@
 2. **静态扫描 = token 扫描，并入 `host-boundary` gate**：`checks/gates/zero-approval.ts` 扫 `packages/bizsim-pack/**`（除 `lib/`、`node_modules`、`CHANGELOG.md`）+ `_dist/安装手册.md`，违禁 token = `plugin_manager` / `danger-full-access` / `auto-approval` / `--permission-mode`。起点绿（基线零命中，落地前已核），红例在 `tests/checks/gates/zero-approval.test.ts`。并入 `host-boundary` 而不是新增 gate：`GATE_LIST` 有 32 条上限，不能再膨胀；代价是该扫描随 `host-boundary` 在 commit lane 跳过、在完整 `pnpm verify` 必跑。
 3. **动态断言挂在 e2e turn probe**：`probes/e2e/session.ts` 的 `TurnSessionSummary` 增加 `approvalAsks`（来自 `summarizeSessionLog` 新增的 `counts.approvalAsks`，只数 `approval/asked`，不数 `permission/preset`/`approval/policy` 策略开关），成功判定前断言为 0，违规信息带 CHARTER §17 指称；`report.json` 即报告工件（CHARTER §5：失败留工件）。这是"真实启动 + 最小运行"的最低真实台阶；不动 release smoke（keyless 启动无会话可数）。
 4. **阀门四条款**：对话内问（双语、讲因后果）、点名情形、留痕代谢、永不设计化——写进 policy 与 CHARTER 反模式；用户授权原话记入 proposal Approval。
-5. **红色证明双向对账**：新 gate 同时登记 `gate-red-proofs.json` 与 `checks/README.md` gate 清单（两处都是 `GATE_LIST` 枚举对账，漏一即红）。
+5. **仓库上限的取舍**：新增 gate 会突破 `GATE_LIST ≤ 32` 上限，因此 zero-approval 扫描并入既有 `host-boundary` gate，不新增 gate 条目，也不新增 `gate-red-proofs.json` 行（`host-boundary` 已有红证）；代价是该扫描随 `host-boundary` 在 commit lane 跳过、在完整 `pnpm verify` 必跑。spec-trace 行必须在归档合并主 spec 之后补，提前加会因 requirement 尚不存在而失败。
 
 ## Alternatives
 

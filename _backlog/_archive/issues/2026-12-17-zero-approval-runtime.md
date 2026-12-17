@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-17
 type: Task
+review: user
+reviewed: 2026-12-17
+reviewer: human:bowhead
+review_note: Owner reviewed the evidence and instructed archive/close on 2026-12-17; requested early detection in policy. Independent subagent review PASS after fixes. Protected change: owner review. AC1: CHARTER.md §17 and checks/gates/host-boundary.ts; AC2: openspec/policies/zero-approval-runtime.md; AC3: AGENTS.md and docs/engineering/dev-environment.md; AC4: tests/checks/gates/repo-gates.test.ts :: host-boundary gate catches an approval-reliant carrier through the zero-approval scan; AC5: probes/e2e/session.ts and tests/lib/evidence/session-log.spec.ts and runtime/e2e/report.json; AC6: docs/reference/spec-trace.md and openspec/specs/platform/host-boundary/spec.md
 ---
 
 # Issue: 铁律：启动到运行态全程零授权卡片
@@ -35,7 +39,7 @@ BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片（approval 
 无阻塞性未决。原四个开放点已由 owner 决议（2026-12-17，用户授权代办）：
 
 1. 静态违禁模式清单与豁免表——落地任务，在 change design 定稿，不阻塞本卡。
-2. 动态断言宿主——**已决**：发布面挂 release smoke 断言（permission 事件 = 0）+ e2e turn probe 增加 permission 断言；实现成本超限时先 smoke 后补 probe。
+2. 动态断言宿主——**已决**：只挂 e2e turn probe（`approval/asked` 断言）；release smoke keyless 启动无会话事件，不挂（design 记）。早识别要求已写进 policy。
 3. 是否升 blocking `pnpm verify` gate——**已决**：静态 gate 进 verify（文本扫描，便宜）；动态断言留 probe/smoke，观察逃逸率后再议升级。
 4. 是否新增 R-NNN——**已决**：不新增，由 policy anti-pattern 承载；半年内若再见重提动议，按 admission 三测升 `rejected/platform.md`。
 
@@ -44,7 +48,7 @@ BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片（approval 
 1. ~~用户审卡~~ → 用户授权 owner 代办（2026-12-17："你是这个项目的owner，你来决定吧"），卡随阀门条款直接进 `待落地`。
 2. `pnpm openspec:new zero-approval-runtime --issue 2026-12-17-zero-approval-runtime --domain platform`（host-boundary delta 与 repo 侧 gate/probe 同 change）。
 3. 落地顺序：CHARTER 条目 → policy → AGENTS/dev-env 路由 → 静态 gate + negative test → 动态断言（smoke/probe）→ spec delta + spec-trace 行。
-4. 审查注意：本卡落地触碰 `CHARTER.md`，closeout 需 `review: user` 或独立 `reviewer: subagent:<id>`（`_backlog/AGENTS.md` review guard）；用户已在对话中授权 owner 代办并要求"极端情况容许要授权"，该授权原话记入 change proposal 的 approver 行。
+4. 审查注意：本卡落地触碰 `CHARTER.md` 且 change 为 `class: protected`，closeout 需 `review: user`（reviewer `human:<name>`），不能只用 subagent review；用户已在对话中审阅证据并要求归档，授权与反馈（早识别、早想变通）记入 review_note/proposal。
 
 ## 方案与取舍
 
@@ -96,4 +100,4 @@ R/T 排查记录：
 
 ## 落地关联
 
-- change: `zero-approval-runtime` (proposed)
+- change: `zero-approval-runtime` (archived 2026-12-17)

@@ -29,7 +29,7 @@ BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片，就以一
 
 ## Impact
 
-- Owner files: `CHARTER.md`；`AGENTS.md`；`docs/engineering/dev-environment.md`；`openspec/policies/zero-approval-runtime.md`（新）；`checks/gates/zero-approval.ts`（新）；`checks/gates/index.ts`；`checks/quality/gate-red-proofs.json`；`checks/README.md`；`tests/checks/gates/zero-approval.test.ts`（新）；`probes/e2e/session.ts`；`docs/reference/spec-trace.md`；`openspec/specs/platform/host-boundary/spec.md`（archive 时并入）
+- Owner files: `CHARTER.md`；`AGENTS.md`；`docs/engineering/dev-environment.md`；`openspec/policies/zero-approval-runtime.md`（新）；`checks/gates/zero-approval.ts`（新）；`checks/gates/host-boundary.ts`；`tests/checks/README.md`；`tests/checks/gates/zero-approval.test.ts`（新）；`tests/checks/gates/repo-gates.test.ts`；`tests/lib/evidence/session-log.spec.ts`；`packages/bizsim-pack/src/lib/session-log.ts`；`probes/e2e/session.ts`；`docs/reference/spec-trace.md`（归档合并后补行）；`openspec/specs/platform/host-boundary/spec.md`（archive 时并入）
 - Compatibility: 纯增量；不改产品行为面与 shipped 契约既有语义；gate 对当前树起点绿（扫描范围零命中）
 - Acceptance: 上游卡 AC1–AC6
 
