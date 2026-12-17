@@ -116,6 +116,11 @@ approval and the launch stalls. Read the recorded server from
 If any launch step would request approval, stop and use the wrapper instead of
 asking the user to approve a launch.
 
+This is the launch face of [CHARTER §17](../../CHARTER.md): the same rule binds
+every runtime step, and the metered extreme-situation valve (named situations,
+in-conversation bilingual ask, recorded and metabolized) lives in
+[the zero-approval policy](../../openspec/policies/zero-approval-runtime.md).
+
 The dev wrapper is not a second launch order. The supported order is still
 profile → install → `dsh --profile bizsim`
 ([distribution/contract](../distribution/contract.md#the-supported-path)); the wrapper adds the isolated

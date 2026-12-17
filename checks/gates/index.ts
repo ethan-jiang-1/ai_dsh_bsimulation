@@ -29,6 +29,7 @@ import { checkSurfaceSource } from './surface-source.ts'
 import { checkTerms } from './terms.ts'
 import { checkVendor } from './vendor.ts'
 import { checkWorkspace } from './workspace.ts'
+import { checkZeroApproval } from './zero-approval.ts'
 import { checkLanguageDiscipline } from './language-discipline.ts'
 import { checkDup, checkDupAsync } from './dup.ts'
 import { checkLint, checkLintAsync } from './lint.ts'
@@ -55,6 +56,7 @@ export {
   checkDevIsolation,
   checkDevParity,
   checkHostBoundary,
+  checkZeroApproval,
   checkStaticShapes,
   checkStaticShapesAsync,
   checkSurface,
@@ -171,6 +173,7 @@ export const GATE_LIST: GateEntry[] = [
   ['dev-parity', checkDevParity],
   ['hygiene', checkHygiene],
   ['host-boundary', checkHostBoundary],
+  ['zero-approval', checkZeroApproval],
   ['static-shapes', root => checkStaticShapes(root)],
   ['node-next-types', checkNodeNextTypes],
   ['export-jsdoc', checkExportJsdoc],

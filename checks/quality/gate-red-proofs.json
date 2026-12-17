@@ -15,6 +15,7 @@
     "dev-parity": "tests/checks/gates/repo-gates.test.ts :: the parity table is required and its rows name evidence",
     "hygiene": "tests/checks/gates/repo-gates.test.ts :: hygiene gate rejects tracked local data and run residue",
     "host-boundary": "tests/checks/gates/repo-gates.test.ts :: host-boundary gate catches a vendor/dsh import",
+    "zero-approval": "tests/checks/gates/zero-approval.test.ts :: zero-approval gate catches a carrier that names plugin_manager",
     "static-shapes": "tests/checks/gates/static-shapes.test.ts :: an undeclared option property fails the shape gate",
     "node-next-types": "tests/checks/gates/verify-node-next-types.test.ts :: verify-node-next-types fails RED when declarations are missing",
     "export-jsdoc": "tests/checks/gates/verify-export-jsdoc.test.ts :: verify-export-jsdoc rejects undocumented exported interface, const, and callable tags",

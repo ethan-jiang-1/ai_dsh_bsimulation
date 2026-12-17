@@ -13,6 +13,9 @@
  * With --session, the probe opens that existing session instead of creating a new
  * one; this is how a follow-up turn stays in the same DSH session.
  *
+ * The probe also carries the CHARTER §17 dynamic face: a turn whose session log
+ * records any approval/permission event fails the probe.
+ *
  * Artifacts always land next to --out: the JSON report as report.json plus a
  * dated copy under reports/, the success screenshot at --out, and a failure
  * screenshot as <out>.failed.png when the page connection survived the failure.
@@ -69,6 +72,7 @@ interface TurnSessionSummary {
   events: number
   turns: number
   toolErrors: number
+  permissions: number
 }
 
 /** The probe's report, written as `report.json` next to `--out`. */
@@ -205,6 +209,7 @@ function newestSession(home: string, since: number): TurnSessionSummary | null {
     events: summary.eventCount,
     turns: summary.counts.turns,
     toolErrors: summary.counts.toolErrors,
+    permissions: summary.counts.permissions,
   }
 }
 
@@ -555,6 +560,10 @@ try {
   const bootWarningsNow = conn.bootWarnings
   if (bootWarningsNow.length > 0) {
     throw new Error(`page emitted DSH web boot warning(s): ${bootWarningsNow.join(' | ')}`)
+  }
+  if (session.permissions > 0) {
+    report.provenance = `zero-approval violated: the session log recorded ${session.permissions} approval/permission event(s) (CHARTER §17)`
+    throw new Error(report.provenance)
   }
   report.ok = true
 
