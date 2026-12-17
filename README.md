@@ -118,7 +118,7 @@ rules and commands are in those three, not here. On a fresh clone, `pnpm bootstr
 ## Status
 
 <!-- release-status:start -->
-`0.7.1` is the tagged release; `0.7.0` was the previous release.
+`0.7.2` is the tagged release; `0.7.1` was the previous release.
 <!-- release-status:end -->
 
 The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`; `pnpm export-dist -- --check` reproduces the bytes in a temp directory and compares them with the tag record without writing `_dist/`. `pnpm handoff` prints the four-tuple plus the page-evidence record it requires. The surface is Web-only.

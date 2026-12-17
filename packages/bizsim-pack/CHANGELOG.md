@@ -6,6 +6,10 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.7.2 — 2026-12-17
+
+- **Zero-approval runtime invariant.** CHARTER §17 and the `zero-approval-runtime` policy make host approval cards a detected design defect on BizSim-driven paths; governed product HITL decisions are unchanged. A static token scan runs through the `host-boundary` gate, and the e2e turn probe fails on any host `approval/asked` event (`approvalAsks` counts only the card ask, not policy knob events). Issue `2026-12-17-zero-approval-runtime` archived with evidence.
+
 ## 0.7.1 — 2026-12-16
 
 - **Release-evidence and test-maintenance patch.** Test documentation names the
