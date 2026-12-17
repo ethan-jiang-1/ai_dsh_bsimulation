@@ -64,6 +64,7 @@ export interface SessionSummary {
     retries: number
     aborted: number
     permissions: number
+    approvalAsks: number
     turns: number
     steps: number
     teamMembers: number
@@ -742,7 +743,7 @@ function readSessionMeta(event: SessionEventRecord, data: Record<string, unknown
 }
 
 export function summarizeSessionLog(logPath: string): SessionSummary {
-  const counts = { toolErrors: 0, retries: 0, aborted: 0, permissions: 0, turns: 0, steps: 0, teamMembers: 0 }
+  const counts = { toolErrors: 0, retries: 0, aborted: 0, permissions: 0, approvalAsks: 0, turns: 0, steps: 0, teamMembers: 0 }
   const typeSet = new Set<string>()
   let eventCount = 0
   let tools: (string | { readonly name?: string })[] = []
@@ -813,6 +814,7 @@ export function summarizeSessionLog(logPath: string): SessionSummary {
     }
     if (type === 'llm/retry') counts.retries += 1
     if (/approval|permission/.test(type)) counts.permissions += 1
+    if (type === 'approval/asked') counts.approvalAsks += 1
     if (type === 'step/end') counts.steps += 1
     if (type === 'team/member') counts.teamMembers += 1
     recordCatalogChild(type, data, catalogChildren)

@@ -74,6 +74,7 @@ test('summarizes execution symptoms and reports skipped lines', () => {
     { type: 'tool/result', data: { message: { isError: false } } },
     { type: 'llm/retry' },
     { type: 'permission/preset' },
+    { type: 'approval/policy' },
     { type: 'turn/end' },
     { type: 'turn/end' },
   ]
@@ -83,9 +84,25 @@ test('summarizes execution symptoms and reports skipped lines', () => {
   assert.equal(summary.skippedLines, 1)
   assert.equal(summary.counts.toolErrors, 1)
   assert.equal(summary.counts.retries, 1)
-  assert.equal(summary.counts.permissions, 1)
+  assert.equal(summary.counts.permissions, 2)
+  assert.equal(summary.counts.approvalAsks, 0)
   assert.equal(summary.counts.turns, 2)
   assert.equal(summary.cwd, '/tmp/run')
+})
+
+test('counts an approval card ask separately from permission policy events', () => {
+  const file = tempFile('session.v4.jsonl')
+  const rows = [
+    { type: 'session', agentPreset: 'lead' },
+    { type: 'permission/preset', data: { preset: 'danger-full-access' } },
+    { type: 'approval/policy', data: { policy: 'never' } },
+    { type: 'approval/asked', data: { id: 'a1' } },
+    { type: 'approval/decided', data: { id: 'a1' } },
+  ]
+  fs.writeFileSync(file, `${rows.map(row => JSON.stringify(row)).join('\n')}\n`, 'utf8')
+  const summary = summarizeSessionLog(file)
+  assert.equal(summary.counts.permissions, 4)
+  assert.equal(summary.counts.approvalAsks, 1)
 })
 
 test('summaries keep the last assistant text and the last tool error', () => {

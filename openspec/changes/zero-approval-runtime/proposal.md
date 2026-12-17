@@ -7,13 +7,13 @@ BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片，就以一
 ## 可观察断言
 
 - 入口: `dsh --profile bizsim`（默认 `workspace-write`、approval=ask）真实启动 + `node probes/e2e/session.ts` 驱动一回合
-- 看到: 全程零授权卡片；`report.json` 的 session summary 报 `permissions: 0`
-- 反例: 在 pack 载体或 `_dist/安装手册.md` 写入 `plugin_manager`/`danger-full-access`/`auto-approval`/`--permission-mode` → `pnpm verify` 的 `zero-approval` gate 红；会话日志出现 approval/permission 事件 → e2e turn probe 红
+- 看到: 全程零授权卡片；`report.json` 的 session summary 报 `approvalAsks: 0`
+- 反例: 在 pack 载体或 `_dist/安装手册.md` 写入 `plugin_manager`/`danger-full-access`/`auto-approval`/`--permission-mode` → `pnpm verify` 的 `host-boundary` gate（zero-approval 扫描）红；会话日志出现 `approval/asked` 卡片事件 → e2e turn probe 红
 
 ## What Changes
 
 - CHARTER 新增 §17 不变量（零授权卡片，含极端情况阀门），policy `zero-approval-runtime.md` 承载边界与豁免，AGENTS.md 规则改写为路由行，dev-environment.md 挂指针
-- 新静态 gate `checks/gates/zero-approval.ts` 进 `pnpm verify`（含红证台账行），e2e turn probe 增加 permission 事件断言
+- 新扫描 `checks/gates/zero-approval.ts` 并入 `host-boundary` gate（`pnpm verify`），e2e turn probe 增加 `approval/asked` 卡片断言
 - host-boundary spec 增 requirement（启动 + 运行态零授权卡片），spec-trace 加行
 - 明确不做：动态断言升 blocking gate（先观察逃逸率）；新增 R-NNN；`vendor/dsh` 任何改动；产品 HITL 面（`basis_authorize`/`research_approve`/H0-H2/`ask_user_question`）任何改动
 
@@ -25,7 +25,7 @@ BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片，就以一
 
 ### Modified Capabilities
 
-- `platform/host-boundary`: 新增 requirement「Designed paths put no host approval card in front of the user」（静态 gate 面 + 真实启动一回合零 permission 事件面）
+- `platform/host-boundary`: 新增 requirement「Designed paths put no host approval card in front of the user」（静态 gate 面 + 真实启动一回合零 `approval/asked` 卡片面）
 
 ## Impact
 
@@ -66,4 +66,4 @@ BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片，就以一
 - class: protected
 - single home: CHARTER §17；细则 `openspec/policies/zero-approval-runtime.md`
 - discovery entry: `AGENTS.md` Rules「Zero approval cards, launch through runtime」行
-- earliest capture layer: gate（`zero-approval` 静态面，提交即扫）+ probe 断言（动态面，真实启动一回合）
+- earliest capture layer: gate（`host-boundary` 内的 zero-approval 扫描）+ probe 断言（动态面，真实启动一回合）

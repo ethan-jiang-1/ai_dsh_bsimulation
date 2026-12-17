@@ -127,10 +127,8 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 ## 17. Designed paths put no approval card in front of the user
 
 - **Invariant:** every BizSim-driven path — dev launch/restart and agent operations, product launch/activation, and product runtime (Lead sessions, the `bsim` CLI, the cockpit client, presets/skills/scaffold copy) — confines reads, writes, and commands to the bound workspace and isolated home so that, under the host default file policy (`workspace-write`, approval=ask), no step submits a host approval card; the pack hides `ui-permission`, so a card is an unactionable dead end for the user. Governed product questions (`basis_authorize`, `research_approve`, H0–H2) are not host cards and stay. Unforeseeable host/OS reality may ask only through the metered valve: in conversation, bilingual, named, recorded, and metabolized back to a zero-card path — never as a designed step.
-- **Owner:** [zero-approval-runtime policy](openspec/policies/zero-approval-runtime.md) + [host-boundary spec](openspec/specs/platform/host-boundary/spec.md).
-- **Detector:** `pnpm verify` (`zero-approval` static gate) + the e2e turn probe's zero-permission-events assertion over a real launch + one turn.
+- **Owner / Detector:** [zero-approval-runtime policy](openspec/policies/zero-approval-runtime.md) + [host-boundary spec](openspec/specs/platform/host-boundary/spec.md); `pnpm verify` (`host-boundary` gate, zero-approval scan) + the e2e turn probe's zero-`approval/asked`-card assertion over a real launch + one turn.
 - **Anti-pattern:** calling `plugin_manager` at runtime, copy recommending `danger-full-access`/`auto-approval`, workspace-escaping writes, "let the user approve" as a workaround, or a recurring extreme situation that is never metabolized.
-
 ## See also
 
 - Where each kind of fact lives: [docs/README](docs/README.md) · Policies: [openspec/policies](openspec/policies/) · Done criteria: [evaluation](docs/engineering/evaluation.md)

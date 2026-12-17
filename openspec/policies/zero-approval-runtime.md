@@ -26,8 +26,8 @@ Existing human-instruction surfaces stay: `vendor/dsh` adjustments ([CHARTER §1
 
 ## Detection
 
-- **Static:** `checks/gates/zero-approval.ts` (in `pnpm verify`) fails any shipped carrier naming `plugin_manager`, `danger-full-access`, `auto-approval`, or `--permission-mode` — guidance that creates or recommends an approval-reliant path.
-- **Dynamic:** the e2e turn probe (`probes/e2e/session.ts`) carries `permissions` in its session summary and goes red when a real launch plus one turn produces any approval/permission event; `report.json` is the artifact. Upgrading this to a blocking gate is deliberately deferred until escape-rate data justifies it.
+- **Static:** `checks/gates/zero-approval.ts`, invoked by the `host-boundary` gate in `pnpm verify`, fails any shipped carrier naming `plugin_manager`, `danger-full-access`, `auto-approval`, or `--permission-mode` — guidance that creates or recommends an approval-reliant path.
+- **Dynamic:** the e2e turn probe (`probes/e2e/session.ts`) carries `approvalAsks` in its session summary — the count of host `approval/asked` audit events, which are what put a card in front of the user — and goes red when a real launch plus one turn produces any; `report.json` is the artifact. Policy knob events (`permission/preset`, `approval/policy`) are not cards and are not counted. Upgrading this to a blocking gate is deliberately deferred until escape-rate data justifies it.
 
 ## Admission
 

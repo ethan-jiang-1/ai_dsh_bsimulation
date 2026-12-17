@@ -27,7 +27,7 @@ BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片（approval 
 缺口：
 
 1. 无覆盖"启动 + 运行态"的产品级不变量；现有规则靠人记，故"时不时撞到"。
-2. 无以"零 permission 事件"为断言的自动检测；传感器有了，断言没有。
+2. 无以"零 `approval/asked` 卡片"为断言的自动检测；传感器有了，断言没有。
 3. 规则散布在 AGENTS 与 dev-environment 两处且口径不同，§8"一条规则不重复载体"的风险在积聚。
 
 ## 未决问题
@@ -53,7 +53,7 @@ BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片（approval 
 - **CHARTER 新增一条不变量（铁律的家）**，四件套——
   Invariant：上述铁律，含"默认 `workspace-write` 口径""产品内 HITL 不在禁令内""极端情况阀门（点名、对话内双语问、留痕代谢、永不设计化）"三个限定；
   Owner：`openspec/policies/zero-approval-runtime.md`（边界与豁免）+ host-boundary spec（运行态行为面）；
-  Detector：静态 gate 进 `pnpm verify` + 动态"permission 事件 = 0"断言；
+  Detector：静态 gate 进 `pnpm verify` + 动态"`approval/asked` 卡片 = 0"断言；
   Anti-pattern：运行态调 `plugin_manager`；文案指引用户切 `danger-full-access`/`auto-approval`；workspace 外写；以"让用户点同意"作 workaround；反复出现却从不代谢的"极端情况"。
   - 备选"只写 policy 不进 CHARTER"：拒——铁律需要 invariant + detector 地位，CHARTER 才是不变量索引。
   - 备选"只改 AGENTS.md 规则"：拒——无 detector、无 admission，历史证明靠人记必再撞。
@@ -67,8 +67,8 @@ BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片（approval 
   ⑥静态/动态检测定义与豁免表。
 - **AGENTS.md 路由化**：`Zero-approval launch` 扩为一行覆盖启动 + 运行态的路由（指向 CHARTER 条目与 dev-environment 锚点），不复制正文；`Isolated dev home` 等相邻规则保持不动（各自事实不同）。
 - **dev-environment.md**：启动协议节加一句运行态对应面与阀门的指针。
-- **Detector（静态）**：`checks/gates/zero-approval.ts` 扫 pack 载体（代码 + presets/skills/scaffold 文案 + 安装/运行文档）中的"指引触发审批"面；wire 进 `checks/gates/index.ts` 与 verify；negative test 在 `tests/checks/gates/`（CHARTER §3：gate 必须能红）。
-- **Detector（动态）**：启动 bizsim profile + 脚本化最小运行，读会话 summary 断言 `counts.permissions === 0`（复用 session-log.ts 传感器与 trace 摘要）；挂在 `probes/e2e/session.ts` 已有 summarizeSessionLog 的一回合真实运行上，`report.json` 为工件；先 probe 观察，后评估升 blocking。
+- **Detector（静态）**：`checks/gates/zero-approval.ts` 扫 pack 载体（代码 + presets/skills/scaffold 文案 + 安装/运行文档）中的"指引触发审批"面；由 `host-boundary` gate 调用（`pnpm verify`）；negative test 在 `tests/checks/gates/`（CHARTER §3：gate 必须能红）。
+- **Detector（动态）**：启动 bizsim profile + 脚本化最小运行，读会话 summary 断言 `counts.approvalAsks === 0`（只数 host 审计事件 `approval/asked`，不数 `permission/preset`/`approval/policy` 策略开关）；挂在 `probes/e2e/session.ts` 已有 summarizeSessionLog 的一回合真实运行上，`report.json` 为工件；先 probe 观察，后评估升 blocking。
 - **spec**：`openspec/specs/platform/host-boundary/spec.md` 增 requirement（启动 + 运行态零 approval/permission 事件），`docs/reference/spec-trace.md` 加行指向公共检测面。
 
 R/T 排查记录：
@@ -83,7 +83,7 @@ R/T 排查记录：
 - AC2: `openspec/policies/zero-approval-runtime.md` 落位并被 CHARTER §17 与 AGENTS.md 路由索引（无孤儿 policy），含 HITL 边界、极端情况阀门、开发期豁免、dev-fullaccess 定位四节。
 - AC3: AGENTS.md 零授权规则覆盖启动 + 运行态且为路由行（无正文复制，dup/doc-contract 过）；dev-environment.md 有运行态与阀门指针。
 - AC4: 静态 gate 进 `pnpm verify` 并有 negative test 证明会红（红例在 tests/）。
-- AC5: 动态断言（release smoke 和/或 probe）在真实启动 + 最小运行上断言会话 `permission events: 0`，并产出报告工件。
+- AC5: 动态断言（release smoke 和/或 probe）在真实启动 + 最小运行上断言会话 `approvalAsks: 0`（即无 `approval/asked` 卡片事件），并产出报告工件。
 - AC6: host-boundary spec 增运行态零授权 requirement，spec-trace 行指向公共检测面（`pnpm openspec:check` 过）。
 
 ## Change map

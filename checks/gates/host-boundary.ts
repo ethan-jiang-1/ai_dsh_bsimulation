@@ -3,6 +3,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import { collectVendorExperimentalPackages, toRootPackageName, walk } from './lib.ts'
 import { parseTsSourceFile } from './ts-ast.ts'
+import { checkZeroApproval } from './zero-approval.ts'
 
 const CODE_FILE_RE = /\.(mjs|cjs|js|jsx|mts|cts|ts|tsx)$/
 
@@ -80,5 +81,6 @@ export function checkHostBoundary(root: string): { ok: boolean; errors: string[]
       }
     }
   }
+  errors.push(...checkZeroApproval(root).errors)
   return { ok: errors.length === 0, errors }
 }

@@ -14,7 +14,8 @@
  * one; this is how a follow-up turn stays in the same DSH session.
  *
  * The probe also carries the CHARTER §17 dynamic face: a turn whose session log
- * records any approval/permission event fails the probe.
+ * records any host approval card ask (`approval/asked`) fails the probe. Policy
+ * knob events (`permission/preset`, `approval/policy`) are not cards.
  *
  * Artifacts always land next to --out: the JSON report as report.json plus a
  * dated copy under reports/, the success screenshot at --out, and a failure
@@ -73,6 +74,7 @@ interface TurnSessionSummary {
   turns: number
   toolErrors: number
   permissions: number
+  approvalAsks: number
 }
 
 /** The probe's report, written as `report.json` next to `--out`. */
@@ -210,6 +212,7 @@ function newestSession(home: string, since: number): TurnSessionSummary | null {
     turns: summary.counts.turns,
     toolErrors: summary.counts.toolErrors,
     permissions: summary.counts.permissions,
+    approvalAsks: summary.counts.approvalAsks,
   }
 }
 
@@ -561,8 +564,8 @@ try {
   if (bootWarningsNow.length > 0) {
     throw new Error(`page emitted DSH web boot warning(s): ${bootWarningsNow.join(' | ')}`)
   }
-  if (session.permissions > 0) {
-    report.provenance = `zero-approval violated: the session log recorded ${session.permissions} approval/permission event(s) (CHARTER §17)`
+  if (session.approvalAsks > 0) {
+    report.provenance = `zero-approval violated: the session log recorded ${session.approvalAsks} approval/asked card(s) (CHARTER §17)`
     throw new Error(report.provenance)
   }
   report.ok = true
