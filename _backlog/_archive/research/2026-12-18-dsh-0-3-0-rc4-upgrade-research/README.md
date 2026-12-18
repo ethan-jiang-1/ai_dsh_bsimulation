@@ -13,7 +13,7 @@ review_note: 逐篇读完 rc.4 的 3 篇新 guide（v0.3.0-rc.2 目录内），�
 > 消费者：[2026-12-18-dsh-0-3-0-rc4-upgrade](../../issues/2026-12-18-dsh-0-3-0-rc4-upgrade.md)
 > 产出的卡：[2026-12-18-dsh-0-3-0-rc4-upgrade](../../issues/2026-12-18-dsh-0-3-0-rc4-upgrade.md)
 > 结论：可安全升级；没有新的宿主 API 破坏，但 rc.3 起 `ui-cua` 默认开启（macOS/Windows）会静默给 BizSim 角色加 `cua_run_code`/`cua` 工具与 computer-use skill，须在 pack patch 里 `ui-cua.config.enabled: false`；其余为 pin/版本/快照/文档/spec 的机械适配。
-> 归档：—
+> 归档：2026-12-19
 
 ## 材料
 

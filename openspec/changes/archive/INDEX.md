@@ -105,6 +105,7 @@
 | [2026-12-16-session-case-binding-and-ownership](2026-12-16-session-case-binding-and-ownership/proposal.md) | 2026-12-16 | — | 0 | 0 | 0 | Six live bugs trace back to one fractured session-to-case binding and ownership contract: 1. `BUG-793`: Continuing a pending case in Web creates a se… | — |
 | [2026-12-16-workspace-run-containment](2026-12-16-workspace-run-containment/proposal.md) | 2026-12-16 | — | 0 | 0 | 0 | `BUG-805` (P1): Workspace containment checked whether a workspace directory itself was a run bundle or run set, but did not reject workspaces located… | — |
 | [2026-12-17-zero-approval-runtime](2026-12-17-zero-approval-runtime/proposal.md) | 2026-12-17 | platform/host-boundary | 1 | 0 | 0 | BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片，就以一张英文弹窗打断用户；pack 已隐藏 `ui-permission`，用户没有自救入口，卡片即死局。开发期屡次撞到（`plugin_manager` 连读操作都要求 `danger-full-access`、workspa… | — |
+| [2026-12-19-dsh-0-3-0-rc4-upgrade](2026-12-19-dsh-0-3-0-rc4-upgrade/proposal.md) | 2026-12-19 | platform/distribution, platform/host-boundary | 1 | 1 | 0 | `vendor/dsh` and the pack manifest are pinned to `dsh-v0.3.0-rc.2` while upstream has released `dsh-v0.3.0-rc.4`. The rc.2 → rc.4 delta is small (102… | — |
 
 ## Sealed epochs
 

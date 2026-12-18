@@ -85,7 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-18-dsh-0-3-0-rc4-upgrade-research/](2026-12-18-dsh-0-3-0-rc4-upgrade-research/README.md) | 从 vendor/dsh dsh-v0.3.0-rc.2 升到 dsh-v0.3.0-rc.4，本仓（pack 清单/presets/cordis.patch/快照/门禁/发布/文档）要改什么、有哪些默认行为变化、按什么顺序做才安全？ | [2026-12-18-dsh-0-3-0-rc4-upgrade](../issues/2026-12-18-dsh-0-3-0-rc4-upgrade.md) | 1 份 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
