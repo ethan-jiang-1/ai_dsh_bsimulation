@@ -3,7 +3,7 @@
 > Read when: you are creating or modifying source files, test suites, maintenance
 > scripts, or static enforcement gates in this repository.
 
-Standing contract for repository language selection, compiler/linter enforcement, script execution, and structural anti-bloat rules (aligned with `vendor/dsh` `dsh-v0.3.0-rc.2`).
+Standing contract for repository language selection, compiler/linter enforcement, script execution, and structural anti-bloat rules (aligned with `vendor/dsh` `dsh-v0.3.0-rc.4`).
 
 ## 1. Language Baseline (`vendor/dsh`-Aligned Rules R1–R8)
 

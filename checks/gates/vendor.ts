@@ -44,7 +44,7 @@ export function checkVendor(root: string): { ok: boolean; errors: string[] } {
   const urlStr = typeof manifest.url === 'string' ? manifest.url : ''
 
   if (manifest.mode !== 'submodule') errors.push(`vendor mode must be submodule, got ${modeStr}`)
-  if (manifest.tag !== 'dsh-v0.3.0-rc.2') errors.push(`unexpected vendor tag: ${tagStr}`)
+  if (manifest.tag !== 'dsh-v0.3.0-rc.4') errors.push(`unexpected vendor tag: ${tagStr}`)
   const guidesList = Array.isArray(manifest.reviewedUpgradeGuides)
     ? manifest.reviewedUpgradeGuides.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
     : null

@@ -13,7 +13,7 @@ the git tag, and the tarball. They must agree.
 | `dsh-bizsim-pack-<version>.tgz` | artifact | produced by `pnpm --dir packages/bizsim-pack pack` from that commit |
 
 `vendor/MANIFEST.json` → `tag` is the pinned **DSH host**
-(`dsh-v0.3.0-rc.2`), a different project. Never compare it with this repo's
+(`dsh-v0.3.0-rc.4`), a different project. Never compare it with this repo's
 version.
 
 ## Handoff
@@ -57,7 +57,7 @@ Current install and lifecycle facts are owned by
   later re-cut needs a new version.
 
 <!-- release-status:start -->
-`0.7.2` is the tagged release; `0.7.1` was the previous release.
+`0.7.3` is the tagged release; `0.7.2` was the previous release.
 <!-- release-status:end --> `pnpm release:tag-manifest <ver> --at-head`
   enforces that a release tag sits at HEAD at cut time (without `--at-head`, an
   ancestor tag passes after release).
@@ -70,7 +70,7 @@ Current install and lifecycle facts are owned by
 - **Install & publish:** install goes through the in-app **Plugins** page (local
   tarball path) or `dsh plugin --profile <p> add <spec>`; npm publication is
   pending. `bsim setup` only records the deployment after the pack is already a
-  profile layer. The manifest declares `engines.dsh: ">=0.3.0-rc.2 <0.4.0-0"`,
+  profile layer. The manifest declares `engines.dsh: ">=0.3.0-rc.4 <0.4.0-0"`,
   `license`, `repository`, and no `bin`.
 - **Gates:** `pnpm verify` runs `pack-artifact` and `pack-install` (`profile-smoke.ts`
   + standalone setup/doctor). On a fresh clone without the vendored Web build,
@@ -231,7 +231,7 @@ signature; an operator or agent cannot sign the release gate.
 
 The manifest is publish-clean: no `private`, an `author`, `keywords`, a
 user-facing `description`, **no `bin`** (the data CLI is invoked by its path), and `engines.dsh` stating a
-**tested range** (`>=0.3.0-rc.2 <0.4.0-0`): rc.5 already enforces engines, and a
+**tested range** (`>=0.3.0-rc.4 <0.4.0-0`): rc.5 already enforces engines, and a
 floor-only range would admit 0.3+ hosts the pack never ran. A vendor bump is a
 pack compatibility event; widen the ceiling only after the new host is tested.
 

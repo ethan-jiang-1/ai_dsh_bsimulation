@@ -550,23 +550,37 @@ test('checkPack rejects a replacement row the pinned host no longer declares', a
     const stub = path.join(tmp, 'vendor/dsh/packages/experimental/stub')
     fs.mkdirSync(stub, { recursive: true })
     fs.writeFileSync(path.join(stub, 'package.json'), '{"name":"@deepseek-ai/dsh-experimental-fixture"}\n')
-    // Only these two layers feed the web profile the pack composes.
+    // Copy the two web-profile bundle manifests and every patch they declare.
     for (const bundle of ['base', 'web-app']) {
+      const source = path.join(root, 'vendor/dsh/packages/bundle', bundle)
       const dest = path.join(tmp, 'vendor/dsh/packages/bundle', bundle)
       fs.mkdirSync(dest, { recursive: true })
-      fs.copyFileSync(
-        path.join(root, 'vendor/dsh/packages/bundle', bundle, 'cordis.patch.yml'),
-        path.join(dest, 'cordis.patch.yml'),
-      )
+      fs.copyFileSync(path.join(source, 'package.json'), path.join(dest, 'package.json'))
+      const manifest = JSON.parse(fs.readFileSync(path.join(source, 'package.json'), 'utf8')) as {
+        dsh?: { bundle?: { patch?: string | string[] } }
+      }
+      const patch = manifest.dsh?.bundle?.patch
+      for (const rel of typeof patch === 'string' ? [patch] : Array.isArray(patch) ? patch : []) {
+        const from = path.join(source, rel)
+        const to = path.join(dest, rel)
+        fs.mkdirSync(path.dirname(to), { recursive: true })
+        fs.copyFileSync(from, to)
+      }
     }
 
     // Control: shipped rows all resolve, and a nested `- insert:` row is not a reference.
     const clean = checkPack(tmp)
     assert.equal(clean.ok, true, clean.errors.join('; '))
 
-    // Red: a replacement row the host dropped must be named, never skipped silently.
     const patchPath = path.join(tmp, 'packages/bizsim-pack/cordis.patch.yml')
     const original = fs.readFileSync(patchPath, 'utf8')
+
+    // The ui-cua override targets a row declared only by web-app/cua.patch.yml.
+    fs.writeFileSync(patchPath, `${original}\n- id: ui-cua\n  config:\n    enabled: false\n`)
+    const cuaOverride = checkPack(tmp)
+    assert.equal(cuaOverride.ok, true, cuaOverride.errors.join('; '))
+
+    // Red: a replacement row the host dropped must be named, never skipped silently.
     fs.writeFileSync(patchPath, `${original}\n- id: ui-row-the-host-dropped\n  disabled: true\n`)
     const drift = checkPack(tmp)
     assert.equal(drift.ok, false, 'an undeclared replacement row must fail checkPack')

@@ -42,6 +42,7 @@ async function composeWebBundleWithPack(extraPatches: BundleEntry[] = []): Promi
   const patches: BundleEntry[] = [
     ...readPatches('vendor/dsh/packages/bundle/base/cordis.patch.yml'),
     ...readPatches('vendor/dsh/packages/bundle/web-app/cordis.patch.yml'),
+    ...readPatches('vendor/dsh/packages/bundle/web-app/cua.patch.yml'),
     ...readPatches('packages/bizsim-pack/cordis.patch.yml'),
     ...extraPatches,
   ]
@@ -93,6 +94,10 @@ test('bizsim cordis.patch.yml composes over real upstream DSH base + web-app bun
   const uiSettingsRow = byId.get('ui-settings')
   assert.ok(uiSettingsRow, 'upstream ui-settings row must exist')
   assert.equal(uiSettingsRow.config?.enabled, false)
+  const uiCuaRow = byId.get('ui-cua')
+  assert.ok(uiCuaRow, 'upstream ui-cua row must exist')
+  assert.equal(uiCuaRow.config?.enabled, false, 'ui-cua must default off')
+  assert.notEqual(uiCuaRow.disabled, true, 'ui-cua must stay mounted for a user override')
 
   // 3. Exact non-BizSim Web UI chrome rows are disabled in the composed bundle.
   const expectedDisabledChrome = [
@@ -281,4 +286,17 @@ test('the composed BizSim profile defaults the ui-chat work-details mode to comp
     assert.equal(userById.get('ui-chat')?.config?.transcriptView, mode, `a user patch choosing ${mode} must win over the bundle base`)
     assert.equal(userById.get('ui-chat')?.config?.performanceUsage, 'detailed', 'a user patch choosing detailed performanceUsage must win')
   }
+})
+
+test('the composed BizSim profile keeps Computer Use off by default and a user patch can enable it', async () => {
+  const { entries, warnings } = await composeWebBundleWithPack()
+  assert.deepEqual(warnings, [])
+  const cua = indexById(entries).get('ui-cua')
+  assert.ok(cua, 'upstream ui-cua row must exist')
+  assert.equal(cua.config?.enabled, false, 'ui-cua must default off on DSH 0.3.0-rc.4')
+  assert.notEqual(cua.disabled, true, 'ui-cua must stay enabled so a user profile can turn it on')
+
+  const enabled = await composeWebBundleWithPack([{ id: 'ui-cua', config: { enabled: true } }])
+  assert.deepEqual(enabled.warnings, [])
+  assert.equal(indexById(enabled.entries).get('ui-cua')?.config?.enabled, true, 'a user profile patch must be able to enable Computer Use')
 })

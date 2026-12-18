@@ -141,8 +141,41 @@ function collectRowIds(patchText: string, topLevelOnly: boolean): string[] {
 }
 
 /**
+ * Patch files one vendor bundle declares through its own manifest (`dsh.bundle.patch`,
+ * a string or list). A bundle without a readable manifest falls back to its
+ * `cordis.patch.yml` so partial fixtures keep their previous meaning.
+ * @param root - repository root
+ * @param bundle - vendor bundle directory name
+ */
+function vendorBundlePatchFiles(root: string, bundle: string): string[] | null {
+  const dir = path.join(root, 'vendor/dsh/packages/bundle', bundle)
+  const manifestPath = path.join(dir, 'package.json')
+  let rels: string[] = []
+  if (isRegularFile(manifestPath)) {
+    try {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+        dsh?: { bundle?: { patch?: unknown } }
+      }
+      const patch = manifest.dsh?.bundle?.patch
+      if (typeof patch === 'string') rels = [patch]
+      else if (Array.isArray(patch)) rels = patch.filter((value): value is string => typeof value === 'string' && value.trim() !== '')
+    } catch {
+      rels = []
+    }
+  }
+  if (rels.length === 0) rels = ['./cordis.patch.yml']
+  const files: string[] = []
+  for (const rel of rels) {
+    const file = path.resolve(dir, rel)
+    if (!file.startsWith(dir + path.sep) || !isRegularFile(file)) continue
+    files.push(file)
+  }
+  return files.length > 0 ? files : null
+}
+
+/**
  * Row ids the pinned vendor web profile declares, or `null` when neither bundle
- * patch is present — a partial fixture tree, or a submodule the `vendor` gate
+ * has a patch — a partial fixture tree, or a submodule the `vendor` gate
  * already reports. A null return skips the check rather than failing a tree that
  * never claimed a host profile.
  * @param root - repository root
@@ -151,10 +184,12 @@ function vendorWebRowIds(root: string): Set<string> | null {
   const ids = new Set<string>()
   let found = false
   for (const bundle of VENDOR_WEB_BUNDLES) {
-    const patchPath = path.join(root, 'vendor/dsh/packages/bundle', bundle, 'cordis.patch.yml')
-    if (!isRegularFile(patchPath)) continue
+    const files = vendorBundlePatchFiles(root, bundle)
+    if (files === null) continue
     found = true
-    for (const id of collectRowIds(fs.readFileSync(patchPath, 'utf8'), false)) ids.add(id)
+    for (const file of files) {
+      for (const id of collectRowIds(fs.readFileSync(file, 'utf8'), false)) ids.add(id)
+    }
   }
   return found ? ids : null
 }
@@ -276,7 +311,7 @@ function checkPackStatic(root: string): {
   }
 
   const vendorManifestPath = path.join(root, 'vendor/MANIFEST.json')
-  let hostTag = 'dsh-v0.3.0-rc.2'
+  let hostTag = 'dsh-v0.3.0-rc.4'
   if (exists(vendorManifestPath)) {
     const vendorData = readJsonObject(vendorManifestPath, 'vendor/MANIFEST.json', errors)
     if (vendorData) {

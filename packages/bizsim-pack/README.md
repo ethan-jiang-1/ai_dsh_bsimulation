@@ -14,7 +14,7 @@ the Electron application.
 |---|---|
 | Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `bizsim-hitl-answerer` host row plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. Full-run roles are fixed subagent tools inside the Lead preset; the pack inserts no Agent Teams rows. |
 | Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. The bundle supplies overridable base defaults (`agent-preset-registry` `default: lead`, `locale` `preference: zh`, `ui-chat` `transcriptView: compact` + `performanceUsage: compact`, `ui-settings` `enabled: false` while keeping `ui-open-in-app`) and hides 26 non-business UI/developer/host chrome rows (`ui-agent-preset`, `ui-agent-team`, `ui-brand-official`, `skill-office`, `ui-permission`, `ui-goal`, `ui-skill`, `ui-sidebar-files`, developer Settings panels, etc.) so a profile patch or user Settings always wins; it never writes user profile files or sets a workspace row. |
-| Prerequisites | DSH `>=0.3.0-rc.2 <0.4.0-0` (declared as `engines.dsh`), Node `^24.22.3 || >=26.13.1`, pnpm available to DSH. |
+| Prerequisites | DSH `>=0.3.0-rc.4 <0.4.0-0` (declared as `engines.dsh`), Node `^24.22.3 || >=26.13.1`, pnpm available to DSH. |
 | How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p> --workspace <project> --no-port` exits 0; the Start page and right sidebar have **BizSim** cockpit tab (`Brief` / `Process` / `Run settings` segments), the left sidebar has **Cases**, a session has the **Decision** view, and a run's session shows the BizSim Lead preset. |
 | Where does configuration live? | Defaults that ship with the bundle live in `cordis.patch.yml`; user changes live in the profile's `cordis.patch.yml`; `bsim setup` may create the bare web profile when it is missing, but it never installs the pack or writes a profile row. There is no second settings store. |
 | Upgrade and rollback? | Reinstall the newer artifact and restart the profile. DSH has no command-level rollback: rollback is reinstalling the older version; record the current version first. |
@@ -343,9 +343,9 @@ record; `bsim clean` removes the record and nothing else.
 
 ## Compatibility
 
-- **DSH**: `engines.dsh: ">=0.3.0-rc.2 <0.4.0-0"` (a tested range); keyless
-  install/doctor has been exercised against the pinned `dsh-v0.3.0-rc.2` source.
-  The FAQ baseline is `dsh-v0.3.0-rc.2`; a real page/model turn is separate
+- **DSH**: `engines.dsh: ">=0.3.0-rc.4 <0.4.0-0"` (a tested range); keyless
+  install/doctor has been exercised against the pinned `dsh-v0.3.0-rc.4` source.
+  The FAQ baseline is `dsh-v0.3.0-rc.4`; a real page/model turn is separate
   evidence and is not claimed by this pack.
 - **Node**: `^24.22.3 || >=26.13.1`.
 - **Artifact**: tarball from `pnpm pack`. The pack ships prebuilt ESM bundles and declarations (`lib/index.js`, `lib/bsim-cli.js`, `lib/client.js`, `lib/types/`) plus static presets/scaffold/locale assets (not published to npm yet; the Plugins page accepts a local tarball/absolute path, and the package name becomes usable after publication).

@@ -6,6 +6,22 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.7.3 — 2026-12-19
+
+- **Host baseline moved to DSH `dsh-v0.3.0-rc.4`.** `vendor/dsh` clean-syncs to the
+  0.3.0-rc.4 tag; `engines.dsh` becomes `>=0.3.0-rc.4 <0.4.0-0` and all 19 peers
+  move to `>=0.3.0-rc.4`. Node and React ranges are unchanged. The three new
+  upgrade guides live inside the already-reviewed `v0.3.0-rc.2` directory.
+- **Computer Use stays off by default.** The bundle sets `ui-cua`
+  `config.enabled: false` as an overridable base (DSH 0.3.0-rc.3+ otherwise
+  enables it on macOS and Windows, adding `cua_run_code`/`cua` tools and the
+  `computer-use` skill to every BizSim role). A user profile patch can still set
+  `enabled: true`.
+- **Composition gate and snapshots follow the host.** The pack gate reads every
+  bundle patch file declared by the base/web-app manifests (including
+  `web-app/cua.patch.yml`), composition tests include that layer, and the surface
+  and session snapshot oracles are re-recorded for `0.7.3`.
+
 ## 0.7.2 — 2026-12-17
 
 - **Zero-approval runtime invariant.** CHARTER §17 and the `zero-approval-runtime` policy make host approval cards a detected design defect on BizSim-driven paths; governed product HITL decisions are unchanged. A static token scan runs through the `host-boundary` gate, and the e2e turn probe fails on any host `approval/asked` event (`approvalAsks` counts only the card ask, not policy knob events). Issue `2026-12-17-zero-approval-runtime` archived with evidence.

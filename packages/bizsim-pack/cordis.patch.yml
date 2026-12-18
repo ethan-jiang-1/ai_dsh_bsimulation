@@ -54,6 +54,13 @@
   config:
     enabled: false
 
+# DSH 0.3.0-rc.3+ turns Computer Use on by default on macOS/Windows. Keep the
+# rc.2 default off as an overridable base; a profile patch or Settings
+# `enabled: true` still wins.
+- id: ui-cua
+  config:
+    enabled: false
+
 # Hide non-BizSim Web UI, brand canvas, host Office skills, and developer chrome
 # rows (26 rows) on startup without touching any required host engine, agent tool,
 # or CLI path (`permission`, `goal`, `goal-round-driver`, `shortcuts`, `tool-goal`,

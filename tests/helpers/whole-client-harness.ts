@@ -127,6 +127,7 @@ export async function composeBizSimWebRoster(): Promise<{
     [
       ...readPatches('vendor/dsh/packages/bundle/base/cordis.patch.yml'),
       ...readPatches('vendor/dsh/packages/bundle/web-app/cordis.patch.yml'),
+      ...readPatches('vendor/dsh/packages/bundle/web-app/cua.patch.yml'),
       ...readPatches('packages/bizsim-pack/cordis.patch.yml'),
     ],
     (message: string, ...args: unknown[]) => {
