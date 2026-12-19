@@ -157,13 +157,25 @@ async function execTool(
   seq: { n: number },
 ) {
   seq.n += 1
-  return await toolTestkit.executeModelToolFixture(ctx, {
+  const result = await toolTestkit.executeModelToolFixture(ctx, {
     callId: llmMod.ToolCallId(`tc-rg-${seq.n}`),
     name,
     arguments: args,
     signal: new AbortController().signal,
     agent: agent as never,
   })
+  // This suite isolates role boundaries; a synthetic successful read resets the
+  // per-call retry breaker so a burst of identical denials does not mask later
+  // role codes. The breaker itself is covered in its own suite.
+  const emit: unknown = Reflect.get(ctx, 'emit')
+  if (typeof emit === 'function') {
+    emit.call(ctx, 'tools/result', {
+      name: 'read',
+      arguments: { file_path: 'basis/BASIS.md' },
+      agent,
+    }, { isError: false })
+  }
+  return result
 }
 
 function assertDeniedCode(res: Awaited<ReturnType<typeof execTool>>, expectedCode: string, label: string) {

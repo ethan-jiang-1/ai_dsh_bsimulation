@@ -338,14 +338,6 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
   // and the non-mutating observe+guard retry circuit breaker when DSH ToolsService activates.
   ctx.inject(['tools'], (child) => {
     child.effect(
-      () => installBizSimTypedTools(child, bizsimService),
-      'bizsim: typed tools',
-    )
-    child.effect(
-      () => installHostToolGuards(child),
-      'bizsim: role and egress guards',
-    )
-    child.effect(
       () => {
         const childOn = 'on' in child ? child.on : undefined
         const observerCtx: RetryBreakerHostContext = typeof childOn === 'function' ? child : ctx
@@ -357,6 +349,14 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
         }
       },
       'bizsim: retry circuit breaker',
+    )
+    child.effect(
+      () => installHostToolGuards(child),
+      'bizsim: role and egress guards',
+    )
+    child.effect(
+      () => installBizSimTypedTools(child, bizsimService),
+      'bizsim: typed tools',
     )
   })
 

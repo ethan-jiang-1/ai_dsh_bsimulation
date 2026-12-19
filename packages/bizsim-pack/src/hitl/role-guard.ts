@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { hasDecisionTypeAt } from '../lib/ledger.ts'
 import { canonicalPath } from '../lib/paths.ts'
-import { readJsonObject } from '../lib/read.ts'
+import { caseFiles, readJsonObject } from '../lib/read.ts'
 import { expandHome } from '../lib/setup-record.ts'
 import { shellWriteTargets } from '../lib/shell.ts'
 import { errorCodeOf, isRecord } from '../lib/value.ts'
@@ -15,6 +15,8 @@ import {
   type HostLoggerContext,
 } from '../host/trace-log.ts'
 import {
+  BIZSIM_CASE_ENTRY_TOOL_NAME,
+  BIZSIM_TYPED_TOOL_NAMES,
   resolveCallerPreset,
   type BizSimToolsHostContext,
   type HostToolGuardDenialLike,
@@ -42,6 +44,7 @@ const SEARCH_TOOLS = new Set(['glob', 'grep', 'list_dir', 'fs_grep', 'fs_glob'])
 const WORKER_PRESETS = new Set(['analyst', 'critic', 'panelist', 'validator'])
 const H2_UNLOCKED_PHASES = new Set(['reviewed', 'validated', 'closed'])
 const ANONYMOUS_PANELIST_KEY = '__anonymous_panelist__'
+const HOST_TYPED_TOOL_NAMES = new Set<string>([...BIZSIM_TYPED_TOOL_NAMES, BIZSIM_CASE_ENTRY_TOOL_NAME])
 
 const ANALYST_WORK_FILE_RE = /^work\/[^/]+\.md$/i
 const CRITIC_WORK_FILE_RE = /^work\/red-team\.md$/i
@@ -282,6 +285,15 @@ function evaluatePanelistWrite(
         'role write denied: panelist session already owns a different verdict file',
       )
     }
+    if (!existingOwned) {
+      const ownedByAnother = [...ownedVerdicts.entries()].some(([key, value]) => key !== ownerKey && value === hit.canonTarget)
+      if (ownedByAnother || caseFiles(hit.canonCase).exists(hit.rel)) {
+        return makeDeny(
+          BIZSIM_ERROR_CODES.ROLE_WRITE_SCOPE,
+          'role write denied: panelist may not claim a verdict file it does not own',
+        )
+      }
+    }
     uniqueTargets.add(hit.canonTarget)
   }
   if (uniqueTargets.size > 1) {
@@ -416,7 +428,10 @@ function evaluateLeadBoundary(
   const write = isWriteInvocation(toolName, toolArgs)
   const shell = SHELL_TOOLS.has(toolName)
   if (!write && !shell) return undefined
-  const rawTargets = write ? argPathsOf(toolName, toolArgs) : shellWriteTargets(argCommandOf(toolArgs), info.cwd)
+  const shellCwd = isRecord(toolArgs) && typeof toolArgs.workdir === 'string' && toolArgs.workdir.trim() !== ''
+    ? path.resolve(info.cwd, expandHome(toolArgs.workdir))
+    : info.cwd
+  const rawTargets = write ? argPathsOf(toolName, toolArgs) : shellWriteTargets(argCommandOf(toolArgs), shellCwd)
   for (const hit of caseTargetHits(rawTargets, info.cwd, info.cases)) {
     if (PEV_VALIDATE_RE.test(hit.rel) || PANEL_VERDICT_FILE_RE.test(hit.rel)) {
       return makeDeny(
@@ -475,11 +490,7 @@ function evaluateGuardedInvocation(
 
   const scope = fenceScopeOf(ctx, exec.agent)
   if (meta.sessionId && isHostViewSession(ctx, meta.sessionId)) {
-    const mutatingView = isWriteInvocation(toolName, toolArgs)
-      || SHELL_TOOLS.has(toolName)
-      || toolName === 'present'
-      || toolName === 'ask_user_question'
-    if (mutatingView) {
+    if (!isReadInvocation(toolName, toolArgs) && !HOST_TYPED_TOOL_NAMES.has(toolName)) {
       const denial = makeDeny(
         BIZSIM_ERROR_CODES.ROLE_WRITE_SCOPE,
         `read-only view session denied: ${toolName} cannot run in a view session`,

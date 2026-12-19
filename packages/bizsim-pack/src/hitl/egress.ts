@@ -136,7 +136,7 @@ export function shellEgressDecision(
       `shell access denied: a case in this workspace declares ${label}; bind the session to a case first`,
     )
   }
-  const blocked = restrictedSourceOf(runDir)
+  const blocked = restrictedCaseOf(cases)
   if (!blocked) return null
   const label = `${asText(blocked.source_id, 'a source')} is ${asText(blocked.sensitivity)}`
   const hasCwd = typeof options.cwd === 'string' && options.cwd.trim() !== ''
@@ -424,6 +424,8 @@ function wrappedShellScript(words: readonly string[]): string | null {
       return args[index + 1] ?? null
     }
   }
+  const hereString = args.indexOf('<<<')
+  if (hereString >= 0) return args[hereString + 1] ?? null
   return null
 }
 
@@ -502,9 +504,15 @@ function outputTargetOf(head: string, args: readonly string[], words: readonly s
   }
   if (head === 'xxd') {
     // `-` is the stdin placeholder, not a flag: `xxd -r -p - out` still names out.
-    const operands = args.filter(arg => arg === '-' || !arg.startsWith('-'))
+    const operands: string[] = []
+    const valueFlags = new Set(['-s', '-l', '-c', '-g', '-o'])
+    for (let index = 0; index < args.length; index += 1) {
+      const arg = args[index] ?? ''
+      if (valueFlags.has(arg)) { index += 1; continue }
+      if (arg === '-' || !arg.startsWith('-')) operands.push(arg)
+    }
     const out = operands[1] ?? ''
-    return args.some(arg => arg.startsWith('-r')) && out !== '' && out !== '-' ? out : null
+    return args.some(arg => /^-[a-zA-Z]*r/.test(arg)) && out !== '' && out !== '-' ? out : null
   }
   return null
 }
@@ -540,7 +548,7 @@ const SCRIPT_WRITE_PRIMITIVE = new RegExp(
     'writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync',
     '|write_text|write_bytes|json\\.dump',
     '|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace|mkfifo|mknod|symlink|link|chmod|system)',
-    '|open(?:Sync)?\\s*\\([^)]*(?:,\\s*[\\u0027"][wax+]|[\\u0027"][^\\u0027"]*[>])',
+    '|open(?:Sync)?\\s*\\([^)]*(?:,\\s*(?:mode\\s*=\\s*)?[\\u0027"][wax+]|[\\u0027"][^\\u0027"]*[>])',
     '|copyFile(?:Sync)?|createWriteStream|truncateSync|mkfifo|mknod|symlinkSync|chmodSync',
     '|child_process|subprocess',
     '|(?:^|[^0-9&])>>?\\s',
@@ -663,6 +671,7 @@ function interpreterWriteEntry(args: readonly string[], text: string, curDir: st
   const isInlineScript = args.some(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))
   const pyInfo = pythonModuleWriteInfo(args)
   if (pyInfo) {
+    if (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile') return 'write'
     for (const target of pyInfo.targets) {
       const resolved = resolvedProtectedEntry(target, curDir, cases)
       if (resolved) return resolved
@@ -691,6 +700,10 @@ function interpreterVerdict(args: readonly string[], text: string, curDir: strin
 }
 
 function awkMutatesFile(args: readonly string[]): boolean {
+  const joined = args.filter(arg => !arg.startsWith('-')).join('\n')
+  if (/\bsystem\s*\(/i.test(joined)) return true
+  if (/\|\s*getline\b/i.test(joined)) return true
+  if (/\b(?:print|printf)\b/i.test(joined) && /(?:>>?|\|)/.test(joined)) return true
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? ''
     if (/^-(?:[a-zA-Z]*i|-inplace(?:=|$))/.test(arg)) return true
@@ -712,6 +725,7 @@ function classifyStatement(words: readonly string[], curDir = '', cases: readonl
     return 'read'
   }
   if (head === 'git') {
+    if (args.some(arg => arg === '-c' || arg === '--config-env' || arg.startsWith('--config-env='))) return 'unknown'
     const sub = gitSubcommand(args)
     if (sub === 'apply' && args.some(a => ['--check', '--stat', '--numstat', '--summary'].includes(a))) return 'read'
     if (!READ_ONLY_GIT.has(sub)) return 'unknown'
@@ -761,8 +775,10 @@ function findVerdict(args: readonly string[]): MutationVerdict {
 /** The literal text of an unresolvable token, with its expansion syntax removed. */
 function expansionProbe(word: string): string {
   return word.toLowerCase()
+    .replace(/\$\{[^}]*\}/g, '')
+    .replace(/\$[A-Za-z_][A-Za-z0-9_]*/g, '')
+    .replace(/\$\d+/g, '')
     .replace(/[*?[\]{}]/g, '')
-    .replace(/\$\{?[A-Za-z_][A-Za-z0-9_]*(?::[-=?][^}]*)?\}?/g, '')
 }
 
 /**
@@ -793,6 +809,12 @@ function namesProtectedFragment(word: string): boolean {
   const last = probe.split('/').filter(segment => segment !== '').pop() ?? ''
   if (last === '') return true
   const basenames = [...PROTECTED_BASENAMES, 'final.md']
+  const rawLast = word.toLowerCase().replace(/\/+$/, '').split('/').pop() ?? ''
+  if (/[*?]/.test(rawLast)) {
+    const escaped = rawLast.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.')
+    const pattern = new RegExp(`^${escaped}$`)
+    if (basenames.some(name => pattern.test(name))) return true
+  }
   return basenames.some(name => name.startsWith(last) || name.endsWith(last) || last.startsWith(name.replace(/\.[^.]+$/, '')))
 }
 
@@ -960,6 +982,16 @@ function statementTouchesProtected(
   const directMatch = resolvedStatementMatch(statement, curDir, cases)
   if (directMatch !== null) return { touched: true, entry: directMatch }
   const { head, args } = statementHead(statement)
+  if (head === 'ln' && args.some(arg => /^-[a-zA-Z]*s/.test(arg)) && curDir !== '') {
+    const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
+    const source = operands[0] ?? ''
+    const destination = operands[1] ?? ''
+    if (source !== '' && destination !== '') {
+      const linkPath = path.resolve(curDir, expandHome(destination))
+      const symlinkTarget = path.resolve(path.dirname(linkPath), expandHome(source))
+      if (targetTouchesAnyCase(symlinkTarget, curDir, cases)) return { touched: true, entry: null }
+    }
+  }
   if (archivePatchMutatesCase(head, args, curDir, cases)) {
     return { touched: true, entry: null }
   }
@@ -968,6 +1000,10 @@ function statementTouchesProtected(
     const modHit = interpreterWriteEntry(args, stmtText, curDir, cases)
     if (modHit !== null && modHit !== 'write') {
       return { touched: true, entry: modHit }
+    }
+    const pyInfo = pythonModuleWriteInfo(args)
+    if (modHit === 'write' && pyInfo && (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile')) {
+      return { touched: true, entry: null }
     }
     if (modHit === 'write' && SCRIPT_WRITE_PRIMITIVE.test(stmtText)) {
       return { touched: true, entry: null }
@@ -1054,9 +1090,11 @@ const HOME_ASSIGNMENT = /\b(?:dsh_home|bsim_home|bizsim_home)\s*=/
  * missing and a standalone receipt is trusted (BUG-755).
  */
 function envDoctoredCaseCli(command: string): boolean {
+  let homeRepointed = false
   for (const statement of shellStatements(command)) {
     const text = statement.join(' ').toLowerCase()
-    if (!HOME_ASSIGNMENT.test(text)) continue
+    if (HOME_ASSIGNMENT.test(text)) homeRepointed = true
+    if (!homeRepointed) continue
     const names = statement.map(word => word.replace(/^.*[/\\]/, '').toLowerCase().replace(/=.*$/, ''))
     if (names.some(name => CASE_CLI_BASENAMES.has(name))) return true
   }
@@ -1083,7 +1121,18 @@ function shellMutationOf(
     }
   }
   const hit = shellCommandTouchesProtected(command, 0, cwd, cases)
-  if (!hit.touched) return null
+  if (!hit.touched) {
+    for (const target of shellWriteTargets(command, cwd)) {
+      const entry = resolvedProtectedEntry(target, cwd, cases)
+      if (entry) {
+        return {
+          code: entry.shellCode ?? entry.code,
+          reason: entry.reason.replace('cannot be written by agents', 'cannot be modified by shell tools'),
+        }
+      }
+    }
+    return null
+  }
   if (/\bbsim(?:\.mjs)?\b[^;&|\n]*\bresearch\s+approve\b/.test(lower)) {
     return {
       code: BIZSIM_ERROR_CODES.HITL_SHELL_WRITE_DENIED,
@@ -1156,7 +1205,6 @@ function restrictedCaseOf(cases: readonly string[]): Record<string, unknown> | n
 
 function normalizeShellCommand(command: string): string {
   return command
-    .replaceAll('\\', '/')
     .replace(/\/(?:\.\/)+/g, '/')
     .replace(/\/{2,}/g, '/')
 }
@@ -1193,25 +1241,28 @@ export function answersWriteDecision(
 ): PolicyDenyDecision | null {
   const { run, cases, unreadable, workspace } = scopeOf(scope)
   const dirs = cases.length > 0 ? cases : (run === null ? [] : [run])
+  const argRec = isRecord(args) ? args : null
+  const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
+    ? options.cwd
+    : (run ?? workspace ?? dirs[0] ?? '')
+  const shellBaseDir = SHELL_TOOLS.has(toolName) && argRec && typeof argRec.workdir === 'string' && argRec.workdir.trim() !== ''
+    ? path.resolve(baseDir, expandHome(argRec.workdir))
+    : baseDir
   if (unreadable && typeof workspace === 'string') {
     // The workspace holds cases we could not list: a write under its run set
     // cannot be attributed, so it fails closed like the egress fences (BUG-734).
-    const base = typeof options.cwd === 'string' && options.cwd.trim() !== '' ? options.cwd : (run ?? workspace)
     const runsRoot = canonicalPath(path.join(workspace, 'runs')).toLowerCase()
     if (WRITE_TOOLS.has(toolName) || (toolName === 'str_replace_editor' && isRecord(args) && args.command !== 'view')) {
-      const deny = unreadableRunsDecision(argPathsOf(toolName, args), base, runsRoot)
+      const deny = unreadableRunsDecision(argPathsOf(toolName, args), baseDir, runsRoot)
       if (deny) return deny
     }
     if (SHELL_TOOLS.has(toolName)) {
-      const deny = unreadableRunsDecision(shellWriteTargets(normalizeShellCommand(argCommandOf(args)), base), base, runsRoot)
+      const targets = shellWriteTargets(normalizeShellCommand(argCommandOf(args)), shellBaseDir)
+      const deny = unreadableRunsDecision(targets, shellBaseDir, runsRoot)
       if (deny) return deny
     }
   }
   if (dirs.length === 0) return null
-  const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
-    ? options.cwd
-    : (run ?? dirs[0] ?? '')
-  const argRec = isRecord(args) ? args : null
   if (WRITE_TOOLS.has(toolName) || (toolName === 'str_replace_editor' && argRec?.command !== 'view')) {
     for (const rawTarget of argPathsOf(toolName, args)) {
       const resolvedTarget = canonicalPath(path.resolve(baseDir, expandHome(rawTarget))).toLowerCase()
@@ -1225,7 +1276,7 @@ export function answersWriteDecision(
     }
   }
   if (SHELL_TOOLS.has(toolName)) {
-    const mutation = shellMutationOf(normalizeShellCommand(argCommandOf(args)), baseDir, dirs)
+    const mutation = shellMutationOf(normalizeShellCommand(argCommandOf(args)), shellBaseDir, dirs)
     if (mutation) return denyPolicy(mutation.code, mutation.reason)
   }
   return null
@@ -1357,7 +1408,7 @@ function reservedCheckpointKind(id: string): ReservedCheckpointKind | null {
 }
 
 function classifyAskOptionText(raw: string): 'adopt' | 'non_adopt' | 'unknown' {
-  const text = raw.trim()
+  const text = raw.trim().replace(/\bno\s+(?:revision|revise|revisions|amend(?:ment)?)(?:\s+needed)?\b/gi, '')
   if (/\b(?:revise|revision|amend)\b|修订后采纳|修订/i.test(text)) return 'non_adopt'
   if (/^(?:\d+[.)]\s*)?(?:(?:choose an alternative|alternative|reject|stop)\b|选替代|拒绝|停)/i.test(text)) return 'non_adopt'
   if (/\badopt\b|采纳/i.test(text)) return 'adopt'
@@ -1373,7 +1424,6 @@ function questionOffersAdopt(question: Record<string, unknown>): boolean {
     const val = asText(opt.value).toLowerCase()
     const proto = asText(opt.protocol_option).toLowerCase()
     if (val === 'adopt' || proto === 'adopt') return true
-    if (val !== '' || proto !== '') return false
     return classifyAskOptionText(asText(opt.label)) === 'adopt'
   })
 }

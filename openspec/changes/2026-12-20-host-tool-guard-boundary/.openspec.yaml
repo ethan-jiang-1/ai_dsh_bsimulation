@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "platform/host-boundary::The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()"
+  - "artifacts/basis::A restricted run fences the shell"
+x-schema-rev: 4

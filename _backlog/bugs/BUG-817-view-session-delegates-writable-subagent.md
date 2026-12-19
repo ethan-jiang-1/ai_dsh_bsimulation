@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-host-role-isolation-boundary
+family: host-role-isolation-boundary
 ---
 
 # BUG-817: 只读 `mode: 'view'` 会话允许委派可写子代理 `analyst`
@@ -38,22 +38,62 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C2（多 Agent / 只读隔离与守卫顺序）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
-- 不并组: none
+- 编组: cluster
+- 共同契约: Role boundaries follow the authenticated host session identity: a panelist may only write its own new verdict and a read-only viewer may only invoke read tools.
+- 同组: BUG-813-panelist-owned-verdicts-hijack, BUG-817-view-session-delegates-writable-subagent
+- 不并组: BUG-810..818 的 shell parser 家族；BUG-819 的 H2 选项家族；BUG-820 的 retry breaker 家族。
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/hitl/round1-host-guard-boundary.spec.ts` :: a host-marked view session cannot delegate to a writable subagent
+- 必须保持绿色：既有 `tests/hitl/write-fence-matrix.spec.ts`、`tests/hitl/egress.spec.ts`、`tests/hitl/bash-differential.e2e.ts`、`tests/lib/host/host-role-guards.spec.ts` 的合法读写与角色边界样本，以及普通 `work/` 写入。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 host-marked view session 调用 analyst 子代理时 evaluateHostToolGuard 返回 undefined；首轮 `tests/hitl/round1-host-guard-boundary.spec.ts` 11/11 红。
+- 后绿: 修复后该命名回归通过；`tests/hitl` 与 `tests/lib/host` 全量 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-817-view-session-delegates-writable-subagent` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/hitl/role-guard.ts b/packages/bizsim-pack/src/hitl/role-guard.ts
+index 3deeabc7..a49dc04b 100644
+--- a/packages/bizsim-pack/src/hitl/role-guard.ts
++++ b/packages/bizsim-pack/src/hitl/role-guard.ts
+@@ -15,8 +15,6 @@ import {
+   type HostLoggerContext,
+ } from '../host/trace-log.ts'
+ import {
+-  BIZSIM_CASE_ENTRY_TOOL_NAME,
+-  BIZSIM_TYPED_TOOL_NAMES,
+   resolveCallerPreset,
+   type BizSimToolsHostContext,
+   type HostToolGuardDenialLike,
+@@ -44,7 +42,6 @@ const SEARCH_TOOLS = new Set(['glob', 'grep', 'list_dir', 'fs_grep', 'fs_glob'])
+ const WORKER_PRESETS = new Set(['analyst', 'critic', 'panelist', 'validator'])
+ const H2_UNLOCKED_PHASES = new Set(['reviewed', 'validated', 'closed'])
+ const ANONYMOUS_PANELIST_KEY = '__anonymous_panelist__'
+-const HOST_TYPED_TOOL_NAMES = new Set<string>([...BIZSIM_TYPED_TOOL_NAMES, BIZSIM_CASE_ENTRY_TOOL_NAME])
+ 
+ const ANALYST_WORK_FILE_RE = /^work\/[^/]+\.md$/i
+ const CRITIC_WORK_FILE_RE = /^work\/red-team\.md$/i
+@@ -490,7 +475,11 @@ function evaluateGuardedInvocation(
+ 
+   const scope = fenceScopeOf(ctx, exec.agent)
+   if (meta.sessionId && isHostViewSession(ctx, meta.sessionId)) {
+-    if (!isReadInvocation(toolName, toolArgs) && !HOST_TYPED_TOOL_NAMES.has(toolName)) {
++    const mutatingView = isWriteInvocation(toolName, toolArgs)
++      || SHELL_TOOLS.has(toolName)
++      || toolName === 'present'
++      || toolName === 'ask_user_question'
++    if (mutatingView) {
+       const denial = makeDeny(
+         BIZSIM_ERROR_CODES.ROLE_WRITE_SCOPE,
+         `read-only view session denied: ${toolName} cannot run in a view session`,
+````
 
 ## 修复关联
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[role-guard.ts](../../packages/bizsim-pack/src/hitl/role-guard.ts)
-- 建议修复泳道：`tests/hitl/egress.spec.ts / tests/lib/host`（待修时落盘）。
+- 永久回归落点：`tests/hitl/round1-host-guard-boundary.spec.ts` :: a host-marked view session cannot delegate to a writable subagent

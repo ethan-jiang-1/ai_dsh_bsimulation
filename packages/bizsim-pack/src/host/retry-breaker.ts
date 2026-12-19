@@ -60,16 +60,26 @@ export function createRetryBreakerTracker(): RetryBreakerTracker {
 }
 
 function sessionIdFromSession(session: unknown): string | null {
-  if (!isRecord(session)) return null
-  const header = isRecord(session.header) ? session.header : null
-  const fromHeader = typeof header?.id === 'string' && header.id.trim() !== '' ? header.id.trim() : null
-  if (fromHeader) return fromHeader
-  return typeof session.id === 'string' && session.id.trim() !== '' ? session.id.trim() : null
+  try {
+    if (!isRecord(session)) return null
+    const header = isRecord(session.header) ? session.header : null
+    const fromHeader = typeof header?.id === 'string' && header.id.trim() !== '' ? header.id.trim() : null
+    if (fromHeader) return fromHeader
+    return typeof session.id === 'string' && session.id.trim() !== '' ? session.id.trim() : null
+  } catch (error) {
+    if (error instanceof Error) return null
+    throw error
+  }
 }
 
 function sessionIdFromAgent(agent: unknown): string | null {
-  if (!isRecord(agent)) return null
-  return sessionIdFromSession(agent.session)
+  try {
+    if (!isRecord(agent)) return null
+    return sessionIdFromSession(agent.session)
+  } catch (error) {
+    if (error instanceof Error) return null
+    throw error
+  }
 }
 
 function normalizeFirstLine(text: string): string {

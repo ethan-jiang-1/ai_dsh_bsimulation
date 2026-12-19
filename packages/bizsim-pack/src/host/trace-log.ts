@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { packRoot } from '../lib/paths.ts'
+import { shellWriteTargets } from '../lib/shell.ts'
 import { isRecord } from '../lib/value.ts'
 
 export const HOST_LOG_FILE = 'bizsim-host.jsonl'
@@ -188,7 +189,9 @@ const SHELL_SANDBOX_DENIED_RE = /\n\[sandbox: file access denied[^\]]*\]/
 
 /** True only when a shell command mentions a protected artifact AND performs a write/mutation (not read-only inspection). */
 export function isProtectedBashWrite(command: unknown): boolean {
-  if (typeof command !== 'string' || !PROTECTED_PATH_IN_CMD_RE.test(command)) return false
+  if (typeof command !== 'string') return false
+  if (shellWriteTargets(command, '/').some(target => PROTECTED_ARTIFACT_RE.test(target.replaceAll('\\', '/')))) return true
+  if (!PROTECTED_PATH_IN_CMD_RE.test(command)) return false
   return SHELL_REDIRECT_PROTECTED_RE.test(command)
     || SHELL_MUTATE_PROTECTED_RE.test(command)
     || SCRIPT_WRITE_PRIMITIVE_RE.test(command)
@@ -505,8 +508,10 @@ export function detectRuntimeToolSmells(
   const smells: RuntimeToolSmell[] = []
   const isLeadOrUnknown = !agentPreset || agentPreset === 'lead'
   const protectedTarget = targetPaths.find(candidate => PROTECTED_ARTIFACT_RE.test(candidate)) ?? ''
+  const writeTool = WRITE_TOOLS.has(tool)
+    || (tool === 'str_replace_editor' && (!isRecord(args) || args.command !== 'view'))
 
-  if (isLeadOrUnknown && ((WRITE_TOOLS.has(tool) && protectedTarget !== '')
+  if (isLeadOrUnknown && ((writeTool && protectedTarget !== '')
     || (SHELL_TOOLS.has(tool) && isProtectedBashWrite(command)))) {
     smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: protectedTarget || targetPath || command })
   }

@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "run/protocol::Decision options are finite and phase-bound"
+  - "run/gates::Advance enforces phase acceptance gates and adoption guards"
+  - "artifacts/decision-brief::Readiness is derived, never authored"
+x-schema-rev: 4

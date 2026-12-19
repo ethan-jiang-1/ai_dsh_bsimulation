@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
-fix: none
+fix: 2026-12-20-retry-breaker-guard-order
 family: none
 ---
 
@@ -39,21 +39,57 @@ family: none
 ## 修复编组
 
 - 编组: solo
-- 共同契约: 候选簇 C2（多 Agent / 只读隔离与守卫顺序）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
-- 不并组: none
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/hitl/round1-host-guard-boundary.spec.ts` :: a fourth identical policy denial trips the retry circuit breaker before the role guard
+- 必须保持绿色：既有 `tests/hitl/write-fence-matrix.spec.ts`、`tests/hitl/egress.spec.ts`、`tests/hitl/bash-differential.e2e.ts`、`tests/lib/host/host-role-guards.spec.ts` 的合法读写与角色边界样本，以及普通 `work/` 写入。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前四次同码角色拒绝全部返回 BIZSIM_TOOL_ROLE_DENIED，第四次没有变成 BIZSIM_RETRY_CIRCUIT_BREAKER；前置 retry guard 的 poison session getter 未被安全吸收；首轮 `tests/hitl/round1-host-guard-boundary.spec.ts` 11/11 红。
+- 后绿: 修复后该命名回归通过；`tests/hitl` 与 `tests/lib/host` 全量 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-820-retry-breaker-shadowed-by-role-guard` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/index.ts b/packages/bizsim-pack/src/index.ts
+index 9287847d..a06a05b5 100644
+--- a/packages/bizsim-pack/src/index.ts
++++ b/packages/bizsim-pack/src/index.ts
+@@ -337,6 +337,14 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
+   // Expose Lead-only case-scoped typed tools, monotonic role/egress guards,
+   // and the non-mutating observe+guard retry circuit breaker when DSH ToolsService activates.
+   ctx.inject(['tools'], (child) => {
++    child.effect(
++      () => installBizSimTypedTools(child, bizsimService),
++      'bizsim: typed tools',
++    )
++    child.effect(
++      () => installHostToolGuards(child),
++      'bizsim: role and egress guards',
++    )
+     child.effect(
+       () => {
+         const childOn = 'on' in child ? child.on : undefined
+@@ -350,14 +358,6 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
+       },
+       'bizsim: retry circuit breaker',
+     )
+-    child.effect(
+-      () => installHostToolGuards(child),
+-      'bizsim: role and egress guards',
+-    )
+-    child.effect(
+-      () => installBizSimTypedTools(child, bizsimService),
+-      'bizsim: typed tools',
+-    )
+   })
+ 
+   // Refresh Lead case compass across turns and compaction without mutating static sections (T-012).
+````
 
 ## 修复关联
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[index.ts](../../packages/bizsim-pack/src/index.ts#L353)（`installRetryCircuitBreakerGuard`）
-- 建议修复泳道：`tests/hitl/egress.spec.ts / tests/lib/host`（待修时落盘）。
+- 永久回归落点：`tests/hitl/round1-host-guard-boundary.spec.ts` :: a fourth identical policy denial trips the retry circuit breaker before the role guard

@@ -32,6 +32,13 @@ export function shellStatements(command: string): string[][] {
   for (let index = 0; index < command.length; index += 1) {
     const char = command[index] ?? ''
     if (quote !== '') {
+      const escaped = doubleQuotedEscapeAt(command, index, quote, char)
+      if (escaped !== null) {
+        index = escaped.index
+        word += escaped.text
+        quoted = true
+        continue
+      }
       if (char === quote) quote = ''
       else word += char
       quoted = true
@@ -76,6 +83,13 @@ export function shellStatements(command: string): string[][] {
       endStatement()
       continue
     }
+    if (command.startsWith('<<<', index)) {
+      endWord()
+      words.push('<<<')
+      index += 2
+      continue
+    }
+    if (isRedirectionJoiner(command, index, char)) continue
     if (char === '\n' || char === ';' || char === '&' || char === '|') {
       const doubled = (char === '&' && command[index + 1] === '&') || (char === '|' && command[index + 1] === '|')
       if (doubled) index += 1
@@ -92,11 +106,29 @@ export function shellStatements(command: string): string[][] {
   return statements
 }
 
+function doubleQuotedEscapeAt(
+  command: string,
+  index: number,
+  quote: string,
+  char: string,
+): { readonly index: number; readonly text: string } | null {
+  if (quote !== '"' || char !== '\\' || index + 1 >= command.length) return null
+  const next = command[index + 1] ?? ''
+  if (next === '\n') return { index: index + 1, text: '' }
+  const special = next === '"' || next === '\\' || next === '$' || next === '`'
+  return { index: index + 1, text: special ? next : `\\${next}` }
+}
+
+function isRedirectionJoiner(command: string, index: number, char: string): boolean {
+  if (char === '|') return index > 0 && command[index - 1] === '>'
+  return char === '&' && (command[index + 1] === '>' || (index > 0 && command[index - 1] === '>'))
+}
+
 const ASSIGNMENT_TOKEN = /^[A-Za-z_][A-Za-z0-9_]*=/
 const CONTROL_KEYWORDS = new Set(['if', 'elif', 'then', 'else', 'do', 'while', 'until', '!'])
 const WRAPPER_PREFIXES = new Set(['env', 'command', 'builtin', 'exec', 'sudo', 'time', 'nohup', 'nice', 'ionice', 'timeout'])
 const WRAPPER_VALUE_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
-  env: new Set(['-u', '--unset', '-C', '--chdir', '-S', '--split-string', '-P']),
+  env: new Set(['-u', '--unset', '-C', '--chdir', '-P']),
   nice: new Set(['-n', '--adjustment']),
   timeout: new Set(['-k', '--kill-after', '-s', '--signal']),
   sudo: new Set(['-u', '--user', '-g', '--group', '-C', '--close-from', '-h', '--host', '-p', '--prompt']),
@@ -183,7 +215,7 @@ function modulePositionalOperands(afterModuleArgs: readonly string[]): string[] 
 
 /** Inspect `python`/`python3` `-m <module>` (including attached `-mmod`) write targets. */
 export function pythonModuleWriteInfo(args: readonly string[]): PythonModuleWriteInfo | null {
-  const isInlineScript = args.some(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))
+  const isInlineScript = args.some(arg => arg === '-c' || arg === '--eval')
   if (isInlineScript) return null
   let moduleName = ''
   let afterModuleArgs: readonly string[] = []
@@ -323,6 +355,11 @@ function appendStatementTargets(
   const { head, args } = unwrapStatementHead(statement)
   const script = shellScriptOf(head, args)
   if (script !== null && script !== command) targets.push(...shellWriteTargets(script, cwd))
+  const hereStringAt = args.indexOf('<<<')
+  if (hereStringAt >= 0) {
+    const hereScript = args[hereStringAt + 1]
+    if (hereScript !== undefined && hereScript !== command) targets.push(...shellWriteTargets(hereScript, cwd))
+  }
   const inline = inlineScriptTargets(head, args, cwd)
   if (inline.length > 0) targets.push(...inline)
   if (INTERPRETER_HEADS.has(head)) {
@@ -337,6 +374,21 @@ function appendStatementTargets(
     return
   }
   const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
+  if (head === 'sort') {
+    const out = sortOutputTarget(args)
+    if (out !== null) targets.push(resolve(out))
+    return
+  }
+  if (head === 'xxd') {
+    const out = xxdRevertOutput(args)
+    if (out !== null) targets.push(resolve(out))
+    return
+  }
+  if (head === 'tar' || head === 'bsdtar' || head === 'gtar') {
+    const out = tarCreateFile(args)
+    if (out !== null) targets.push(resolve(out))
+    return
+  }
   if (appendCopyDestinationTargets(head, args, operands, resolve, targets)) return
   if (operands.length === 0) return
   if (head === 'dd') {
@@ -346,9 +398,10 @@ function appendStatementTargets(
     return
   }
   if (IN_PLACE_HEADS.has(head)) {
-    const inPlace = args.some(arg => /^-[a-z]*i/.test(arg) || arg === '--in-place')
-    const file = [...operands].reverse()[0]
-    if (inPlace && file) targets.push(resolve(file))
+    const inPlace = args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))
+    if (inPlace) {
+      for (const operand of operands) targets.push(resolve(operand))
+    }
     if (head === 'sed') {
       const sedOut = sedWriteTarget(args, statement)
       if (sedOut) targets.push(resolve(sedOut))
@@ -358,6 +411,43 @@ function appendStatementTargets(
   if (WRITER_HEADS.has(head)) {
     for (const operand of operands) targets.push(resolve(operand))
   }
+}
+
+function sortOutputTarget(args: readonly string[]): string | null {
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? ''
+    if (arg === '-o' || arg === '--output') return args[i + 1] ?? null
+    if (arg.startsWith('--output=')) return arg.slice('--output='.length)
+    if (arg.startsWith('-') && !arg.startsWith('--') && arg.includes('o')) {
+      const index = arg.indexOf('o')
+      return index === arg.length - 1 ? (args[i + 1] ?? null) : arg.slice(index + 1)
+    }
+  }
+  return null
+}
+
+function xxdRevertOutput(args: readonly string[]): string | null {
+  if (!args.some(arg => /^-[a-zA-Z]*r/.test(arg))) return null
+  const operands: string[] = []
+  const valueFlags = new Set(['-s', '-l', '-c', '-g', '-o'])
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? ''
+    if (valueFlags.has(arg)) { i += 1; continue }
+    if (arg === '-' || !arg.startsWith('-')) operands.push(arg)
+  }
+  const out = operands[1] ?? ''
+  return out !== '' && out !== '-' ? out : null
+}
+
+function tarCreateFile(args: readonly string[]): string | null {
+  if (!args.some(arg => arg === '--create' || /^-[^-]*c/.test(arg))) return null
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? ''
+    if (arg === '--file') return args[i + 1] ?? null
+    if (arg.startsWith('--file=')) return arg.slice('--file='.length)
+    if (/^-[^-]*f/.test(arg)) return args[i + 1] ?? null
+  }
+  return null
 }
 
 export function shellWriteTargets(command: string, baseDir: string): string[] {
@@ -384,7 +474,7 @@ export function shellWriteTargets(command: string, baseDir: string): string[] {
   for (const stage of pipelineConsumers(command)) {
     for (const literal of stage.sources) targets.push(resolve(literal))
   }
-  for (const statement of shellStatements(command.replaceAll('\\', '/'))) {
+  for (const statement of shellStatements(command)) {
     for (const word of statement) {
       const assignment = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(word)
       if (assignment?.[1] !== undefined) vars.set(assignment[1], expand(assignment[2] ?? ''))
@@ -421,6 +511,8 @@ export function sedWriteTarget(args: readonly string[], words: readonly string[]
   }
   candidates.push(words.slice(1).join(' '))
   for (const script of candidates) {
+    const broad = /(?:^|[\s;}/])[wW]\s+([^\s;'"}]+)/.exec(script)
+    if (broad?.[1]) return broad[1]
     for (const part of script.split(/[;\n]/)) {
       const sub = part.trim()
       if (!sub) continue
@@ -506,6 +598,11 @@ export function shellPipelines(command: string): string[] {
     const char = command[index] ?? ''
     if (quote !== '') {
       current += char
+      if (quote === '"' && char === '\\' && index + 1 < command.length) {
+        current += command[index + 1] ?? ''
+        index += 1
+        continue
+      }
       if (char === quote) quote = ''
       continue
     }
@@ -520,6 +617,10 @@ export function shellPipelines(command: string): string[] {
       continue
     }
     if (char === '|') {
+      if (index > 0 && command[index - 1] === '>') {
+        current += char
+        continue
+      }
       if (command[index + 1] === '|') {
         current += '||'
         index += 1

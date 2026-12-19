@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-host-tool-guard-boundary
+family: host-tool-guard-boundary
 ---
 
 # BUG-812: `tool-bash` 的 `workdir` 参数被 `answersWriteDecision` 与 `role-guard` 忽略
@@ -38,22 +38,93 @@ Lead 写边界与受保护文件（`FINAL.md` / `VALIDATE.md` / `CHECKPOINT.md`�
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C1（Shell 写边界与 ParseGap 统一）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
-- 不并组: none
+- 编组: cluster
+- 共同契约: One shell argument model resolves every write and egress question before execution: quotes, escapes, expansions and interpreters name the same targets the host guard enforces.
+- 同组: BUG-810-shell-double-quote-escape-desync, BUG-811-shell-backslash-normalization-bypass, BUG-812-bash-workdir-ignored-by-guards, BUG-814-shell-expansion-archive-write-bypass, BUG-815-shell-cli-write-primitive-bypass, BUG-816-shell-egress-restricted-sibling-leak, BUG-818-shell-parser-three-way-divergence
+- 不并组: BUG-813, BUG-817, BUG-819, BUG-820（另属 role、checkpoint 与 retry guard 契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/hitl/round1-host-guard-boundary.spec.ts` :: a tool-bash workdir is resolved when deciding protected writes
+- 必须保持绿色：既有 `tests/hitl/write-fence-matrix.spec.ts`、`tests/hitl/egress.spec.ts`、`tests/hitl/bash-differential.e2e.ts`、`tests/lib/host/host-role-guards.spec.ts` 的合法读写与角色边界样本，以及普通 `work/` 写入。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前带 workdir=deliverables 的 bash FINAL 写入与带 workdir=pev/a/iter-1 的 VALIDATE 写入都返回 undefined，unbound scope 的 workdir 也返回 null；首轮 `tests/hitl/round1-host-guard-boundary.spec.ts` 11/11 红。
+- 后绿: 修复后该命名回归通过；`tests/hitl` 与 `tests/lib/host` 全量 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-812-bash-workdir-ignored-by-guards` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/hitl/egress.ts b/packages/bizsim-pack/src/hitl/egress.ts
+index 1725ccd1..867d7f55 100644
+--- a/packages/bizsim-pack/src/hitl/egress.ts
++++ b/packages/bizsim-pack/src/hitl/egress.ts
+@@ -1241,28 +1193,25 @@ export function answersWriteDecision(
+ ): PolicyDenyDecision | null {
+   const { run, cases, unreadable, workspace } = scopeOf(scope)
+   const dirs = cases.length > 0 ? cases : (run === null ? [] : [run])
+-  const argRec = isRecord(args) ? args : null
+-  const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
+-    ? options.cwd
+-    : (run ?? workspace ?? dirs[0] ?? '')
+-  const shellBaseDir = SHELL_TOOLS.has(toolName) && argRec && typeof argRec.workdir === 'string' && argRec.workdir.trim() !== ''
+-    ? path.resolve(baseDir, expandHome(argRec.workdir))
+-    : baseDir
+   if (unreadable && typeof workspace === 'string') {
+     // The workspace holds cases we could not list: a write under its run set
+     // cannot be attributed, so it fails closed like the egress fences (BUG-734).
++    const base = typeof options.cwd === 'string' && options.cwd.trim() !== '' ? options.cwd : (run ?? workspace)
+     const runsRoot = canonicalPath(path.join(workspace, 'runs')).toLowerCase()
+     if (WRITE_TOOLS.has(toolName) || (toolName === 'str_replace_editor' && isRecord(args) && args.command !== 'view')) {
+-      const deny = unreadableRunsDecision(argPathsOf(toolName, args), baseDir, runsRoot)
++      const deny = unreadableRunsDecision(argPathsOf(toolName, args), base, runsRoot)
+       if (deny) return deny
+     }
+     if (SHELL_TOOLS.has(toolName)) {
+-      const targets = shellWriteTargets(normalizeShellCommand(argCommandOf(args)), shellBaseDir)
+-      const deny = unreadableRunsDecision(targets, shellBaseDir, runsRoot)
++      const deny = unreadableRunsDecision(shellWriteTargets(normalizeShellCommand(argCommandOf(args)), base), base, runsRoot)
+       if (deny) return deny
+     }
+   }
+   if (dirs.length === 0) return null
++  const baseDir = typeof options.cwd === 'string' && options.cwd.trim() !== ''
++    ? options.cwd
++    : (run ?? dirs[0] ?? '')
++  const argRec = isRecord(args) ? args : null
+   if (WRITE_TOOLS.has(toolName) || (toolName === 'str_replace_editor' && argRec?.command !== 'view')) {
+     for (const rawTarget of argPathsOf(toolName, args)) {
+       const resolvedTarget = canonicalPath(path.resolve(baseDir, expandHome(rawTarget))).toLowerCase()
+@@ -1276,7 +1225,7 @@ export function answersWriteDecision(
+     }
+   }
+   if (SHELL_TOOLS.has(toolName)) {
+-    const mutation = shellMutationOf(normalizeShellCommand(argCommandOf(args)), shellBaseDir, dirs)
++    const mutation = shellMutationOf(normalizeShellCommand(argCommandOf(args)), baseDir, dirs)
+     if (mutation) return denyPolicy(mutation.code, mutation.reason)
+   }
+   return null
+diff --git a/packages/bizsim-pack/src/hitl/role-guard.ts b/packages/bizsim-pack/src/hitl/role-guard.ts
+index 3deeabc7..a49dc04b 100644
+--- a/packages/bizsim-pack/src/hitl/role-guard.ts
++++ b/packages/bizsim-pack/src/hitl/role-guard.ts
+@@ -428,10 +416,7 @@ function evaluateLeadBoundary(
+   const write = isWriteInvocation(toolName, toolArgs)
+   const shell = SHELL_TOOLS.has(toolName)
+   if (!write && !shell) return undefined
+-  const shellCwd = isRecord(toolArgs) && typeof toolArgs.workdir === 'string' && toolArgs.workdir.trim() !== ''
+-    ? path.resolve(info.cwd, expandHome(toolArgs.workdir))
+-    : info.cwd
+-  const rawTargets = write ? argPathsOf(toolName, toolArgs) : shellWriteTargets(argCommandOf(toolArgs), shellCwd)
++  const rawTargets = write ? argPathsOf(toolName, toolArgs) : shellWriteTargets(argCommandOf(toolArgs), info.cwd)
+   for (const hit of caseTargetHits(rawTargets, info.cwd, info.cases)) {
+     if (PEV_VALIDATE_RE.test(hit.rel) || PANEL_VERDICT_FILE_RE.test(hit.rel)) {
+       return makeDeny(
+````
 
 ## 修复关联
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[egress.ts](../../packages/bizsim-pack/src/hitl/egress.ts#L1188)（`answersWriteDecision`）· [role-guard.ts](../../packages/bizsim-pack/src/hitl/role-guard.ts)
-- 建议修复泳道：`tests/hitl/bash-differential.e2e.ts`（待修时落盘）。
+- 永久回归落点：`tests/hitl/round1-host-guard-boundary.spec.ts` :: a tool-bash workdir is resolved when deciding protected writes
