@@ -328,6 +328,9 @@ test('route input refusals leave no partial writes, batch degradation is per wor
     const laneProjection = buildProjection(laneRun)
     assert.equal([...laneProjection.errors, ...laneProjection.readErrors].some(line => line.includes(laneRun)), false)
     assert.equal(laneProjection.blockers.some(blocker => blocker.message.includes(laneRun)), false)
+    const laneText = [...laneProjection.errors, ...laneProjection.readErrors, ...laneProjection.blockers.map(blocker => blocker.message)].join('\n')
+    assert.equal(laneText.includes('EACCES'), false)
+    assert.equal(laneText.includes('scandir'), false)
     assert.ok(laneProjection.readErrors.some(line => line.includes('pev/a')))
   } finally {
     fs.chmodSync(laneDir, 0o755)
@@ -341,6 +344,9 @@ test('route input refusals leave no partial writes, batch degradation is per wor
     const historyProjection = buildProjection(historyRun)
     assert.equal([...historyProjection.errors, ...historyProjection.readErrors].some(line => line.includes(historyRun)), false)
     assert.equal(historyProjection.blockers.some(blocker => blocker.message.includes(historyRun)), false)
+    const historyText = [...historyProjection.errors, ...historyProjection.readErrors, ...historyProjection.blockers.map(blocker => blocker.message)].join('\n')
+    assert.equal(historyText.includes('EACCES'), false)
+    assert.equal(historyText.includes('scandir'), false)
     assert.ok(historyProjection.readErrors.some(line => line.includes('history')))
   } finally {
     fs.chmodSync(historyDir, 0o755)

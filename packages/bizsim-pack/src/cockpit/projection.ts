@@ -21,7 +21,7 @@ import type { DecisionBrief } from '../lib/brief-core.ts'
 import { parseDocument, registerRows, tableRows } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
 import { canonicalPath } from '../lib/paths.ts'
-import { errorMessageOf, isRecord } from '../lib/value.ts'
+import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
 import { collectProjectionEnrichment } from './projection-enrichment.ts'
 import type {
   ProjectionBlocker,
@@ -224,7 +224,7 @@ export function safeComparisonSet(runDir: string, errors: string[]): string[] | 
     return comparisonSet(runDir)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `decisions/DECISIONS.md: ${fsFailureClauseOf(error)}`)
     return null
   }
 }
@@ -236,7 +236,7 @@ export function safeRetryExhausted(runDir: string, members: readonly string[] | 
     return retryExhausted(runDir, members)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `candidates: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `candidates: ${fsFailureClauseOf(error)}`)
     return false
   }
 }
@@ -247,7 +247,7 @@ function safeLatestDecision(runDir: string, type: string, phases: readonly strin
     return latestDecision(runDir, type, phases)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `decisions/DECISIONS.md: ${fsFailureClauseOf(error)}`)
     return null
   }
 }
@@ -263,7 +263,7 @@ function countTableRows(runDir: string, errors: string[], rel: string, matcher: 
     return tableRows(doc).length
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `${rel}: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `${rel}: ${fsFailureClauseOf(error)}`)
     return 0
   }
 }
@@ -287,7 +287,7 @@ export function basisStats(runDir: string, errors: string[]): BasisStatusCounts 
   const res = readJsonObject(runDir, 'basis/basis.json')
   if (res.status === 'absent') return null
   if (!res.ok) {
-    noteArtifact(errors, res.error, `basis/basis.json: ${res.error.message}`)
+    noteArtifact(errors, res.error, `basis/basis.json: ${fsFailureClauseOf(res.error)}`)
     return null
   }
   return basisCounts(res.value.items)
@@ -303,7 +303,7 @@ function panelStats(runDir: string, errors: string[]): PanelStatsSummary | null 
     names = files.list(dir).filter(name => name.endsWith('.json'))
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `panel/verdicts: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `panel/verdicts: ${fsFailureClauseOf(error)}`)
     return { seats: 0, invalid: 0, unreadable: true, distribution }
   }
   let seats = 0
@@ -311,7 +311,7 @@ function panelStats(runDir: string, errors: string[]): PanelStatsSummary | null 
   for (const name of names) {
     const res = readJsonObject(runDir, path.join('panel/verdicts', name))
     if (!res.ok) {
-      noteArtifact(errors, res.error, `panel/verdicts/${name}: ${res.error.message}`)
+      noteArtifact(errors, res.error, `panel/verdicts/${name}: ${fsFailureClauseOf(res.error)}`)
       invalid += 1
       continue
     }
@@ -364,7 +364,7 @@ export function selectLatestPevLane(
       exists = files.exists(dir)
     } catch (error) {
       if (!isArtifactReadError(error)) throw error
-      noteArtifact(errors, error, `${label}: ${errorMessageOf(error)}`)
+      noteArtifact(errors, error, `${label}: ${fsFailureClauseOf(error)}`)
       continue
     }
     if (!exists) continue
@@ -376,7 +376,7 @@ export function selectLatestPevLane(
         .sort((left, right) => left.num - right.num)
     } catch (error) {
       if (!isArtifactReadError(error)) throw error
-      noteArtifact(errors, error, `${label}: ${errorMessageOf(error)}`)
+      noteArtifact(errors, error, `${label}: ${fsFailureClauseOf(error)}`)
       continue
     }
     const newest = names[names.length - 1]
@@ -397,7 +397,7 @@ export function selectLatestPevLane(
       }
     } catch (error) {
       if (!isArtifactReadError(error)) throw error
-      noteArtifact(errors, error, `${shown}: ${errorMessageOf(error)}`)
+      noteArtifact(errors, error, `${shown}: ${fsFailureClauseOf(error)}`)
     }
     inspected.push({
       dir,
@@ -466,7 +466,7 @@ function hasIteration(files: CaseFilesHandle, dir: string, rel: string, errors: 
     return files.list(dir).some(name => /^iter-\d+$/.test(name))
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `${rel}: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `${rel}: ${fsFailureClauseOf(error)}`)
     return false
   }
 }
@@ -478,7 +478,7 @@ function evidenceState(files: CaseFilesHandle, runDir: string, rel: string, want
     kind = files.kind(path.join(runDir, rel))
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `${rel}: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `${rel}: ${fsFailureClauseOf(error)}`)
     return 'unreadable'
   }
   if (kind === 'missing') return 'missing'
@@ -529,7 +529,7 @@ function finalProjection(runDir: string, errors: string[]): { readonly path: str
     }
     return { path: 'deliverables/FINAL.md', exists: final.isFile }
   } catch (error) {
-    noteArtifact(errors, error, `deliverables/FINAL.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `deliverables/FINAL.md: ${fsFailureClauseOf(error)}`)
     return { path: 'deliverables/FINAL.md', exists: false }
   }
 }
@@ -564,7 +564,7 @@ export function pendingHitl(runDir: string, state: ProjectionRunState, errors: s
   }
   const noteArtifactError = (error: unknown): void => {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `decisions/DECISIONS.md: ${fsFailureClauseOf(error)}`)
   }
   const due = (type: string): boolean => {
     let latest
@@ -595,7 +595,7 @@ export function pendingHitl(runDir: string, state: ProjectionRunState, errors: s
       } catch (error) {
         // basisDigest wraps unreadable/corrupt basis or sources.json into plain Error;
         // degrade into errors[] rather than crashing the read-only projection.
-        const msg = isRecord(error) && typeof error.message === 'string' ? error.message : errorMessageOf(error)
+        const msg = isRecord(error) && typeof error.message === 'string' ? error.message : fsFailureClauseOf(error)
         pushUniqueError(errors, `basis/BASIS.md: ${msg}`)
         return false
       }
@@ -665,7 +665,7 @@ function refusal(runDir: string, errors: string[], state: { readonly status?: st
     block = pendingBlockRequest(runDir)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `human/FEEDBACK.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `human/FEEDBACK.md: ${fsFailureClauseOf(error)}`)
   }
   if (block) return ['block requested: a human must record block_disposition']
   let route = null
@@ -673,7 +673,7 @@ function refusal(runDir: string, errors: string[], state: { readonly status?: st
     route = latestDecision(runDir, 'review_route')
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    noteArtifact(errors, error, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    noteArtifact(errors, error, `decisions/DECISIONS.md: ${fsFailureClauseOf(error)}`)
   }
   if (route?.option === 'stop') return ['review_route: stop']
   if (exhausted) {
@@ -711,7 +711,7 @@ export function buildProjection(runDir: string): RunProjection {
     hitl = pendingHitl(runDir, state, readErrors)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(readErrors, `decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    pushUniqueError(readErrors, `decisions/DECISIONS.md: ${fsFailureClauseOf(error)}`)
   }
   const panel = panelStats(runDir, readErrors)
   // Gate lines can also arrive while the payload below reads documents (a parse

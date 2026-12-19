@@ -15,7 +15,7 @@ import { validationVerdict } from '../lib/md.ts'
 import { compareAgentPack } from '../lib/pack-id.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
 import type { RunState } from '../lib/state.ts'
-import { errorMessageOf, isRecord } from '../lib/value.ts'
+import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
 import type {
   ProjectionBlocker,
   ProjectionCandidateSummary,
@@ -45,7 +45,7 @@ export interface ProjectionEnrichment {
 
 function recordReadFailure(errors: string[], label: string, error: unknown): void {
   if (!isArtifactReadError(error)) throw error
-  const line = `${label}: ${errorMessageOf(error)}`
+  const line = `${label}: ${fsFailureClauseOf(error)}`
   if (!errors.includes(line)) errors.push(line)
 }
 
@@ -162,7 +162,7 @@ function collectResearchState(runDir: string, errors: string[]): ProjectionResea
   const res = readJsonObject(runDir, 'research/plan.json')
   if (!res.ok) {
     if (res.status !== 'absent') {
-      const line = `research/plan.json: ${res.error.message}`
+      const line = `research/plan.json: ${fsFailureClauseOf(res.error)}`
       if (!errors.includes(line)) errors.push(line)
     }
     return { status: 'absent', urlCount: 0, approved: false }
