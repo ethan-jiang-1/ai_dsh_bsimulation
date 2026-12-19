@@ -105,18 +105,24 @@ index a14f84e5..737ffdc1 100644
      smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: protectedTarget || targetPath || command })
    }
 diff --git a/packages/bizsim-pack/src/lib/shell.ts b/packages/bizsim-pack/src/lib/shell.ts
-index 7f9a1394..0724332a 100644
+index e14b16d0..66572f6f 100644
 --- a/packages/bizsim-pack/src/lib/shell.ts
 +++ b/packages/bizsim-pack/src/lib/shell.ts
-@@ -84,7 +84,6 @@ export function shellStatements(command: string): string[][] {
+@@ -83,13 +83,6 @@ export function shellStatements(command: string): string[][] {
        endStatement()
        continue
      }
+-    if (command.startsWith('<<<', index)) {
+-      endWord()
+-      words.push('<<<')
+-      index += 2
+-      continue
+-    }
 -    if (isRedirectionJoiner(command, index, char)) continue
      if (char === '\n' || char === ';' || char === '&' || char === '|') {
        const doubled = (char === '&' && command[index + 1] === '&') || (char === '|' && command[index + 1] === '|')
        if (doubled) index += 1
-@@ -114,11 +113,6 @@ function doubleQuotedEscapeAt(
+@@ -119,11 +112,6 @@ function doubleQuotedEscapeAt(
    return { index: index + 1, text: special ? next : `\\${next}` }
  }
  
@@ -128,7 +134,7 @@ index 7f9a1394..0724332a 100644
  const ASSIGNMENT_TOKEN = /^[A-Za-z_][A-Za-z0-9_]*=/
  const CONTROL_KEYWORDS = new Set(['if', 'elif', 'then', 'else', 'do', 'while', 'until', '!'])
  const WRAPPER_PREFIXES = new Set(['env', 'command', 'builtin', 'exec', 'sudo', 'time', 'nohup', 'nice', 'ionice', 'timeout'])
-@@ -350,11 +344,6 @@ function appendStatementTargets(
+@@ -355,11 +343,6 @@ function appendStatementTargets(
    const { head, args } = unwrapStatementHead(statement)
    const script = shellScriptOf(head, args)
    if (script !== null && script !== command) targets.push(...shellWriteTargets(script, cwd))
@@ -140,7 +146,7 @@ index 7f9a1394..0724332a 100644
    const inline = inlineScriptTargets(head, args, cwd)
    if (inline.length > 0) targets.push(...inline)
    if (INTERPRETER_HEADS.has(head)) {
-@@ -369,21 +358,11 @@ function appendStatementTargets(
+@@ -374,21 +357,11 @@ function appendStatementTargets(
      return
    }
    const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
@@ -162,7 +168,7 @@ index 7f9a1394..0724332a 100644
    if (appendCopyDestinationTargets(head, args, operands, resolve, targets)) return
    if (operands.length === 0) return
    if (head === 'dd') {
-@@ -393,10 +372,9 @@ function appendStatementTargets(
+@@ -398,10 +371,9 @@ function appendStatementTargets(
      return
    }
    if (IN_PLACE_HEADS.has(head)) {
@@ -176,7 +182,7 @@ index 7f9a1394..0724332a 100644
      if (head === 'sed') {
        const sedOut = sedWriteTarget(args, statement)
        if (sedOut) targets.push(resolve(sedOut))
-@@ -408,19 +386,6 @@ function appendStatementTargets(
+@@ -413,19 +385,6 @@ function appendStatementTargets(
    }
  }
  
@@ -196,7 +202,7 @@ index 7f9a1394..0724332a 100644
  function xxdRevertOutput(args: readonly string[]): string | null {
    if (!args.some(arg => /^-[a-zA-Z]*r/.test(arg))) return null
    const operands: string[] = []
-@@ -434,17 +399,6 @@ function xxdRevertOutput(args: readonly string[]): string | null {
+@@ -439,17 +398,6 @@ function xxdRevertOutput(args: readonly string[]): string | null {
    return out !== '' && out !== '-' ? out : null
  }
  
@@ -214,7 +220,7 @@ index 7f9a1394..0724332a 100644
  export function shellWriteTargets(command: string, baseDir: string): string[] {
    const targets: string[] = []
    let cwd = baseDir.replaceAll('\\', '/').replace(/\/+$/, '')
-@@ -612,10 +566,6 @@ export function shellPipelines(command: string): string[] {
+@@ -617,10 +565,6 @@ export function shellPipelines(command: string): string[] {
        continue
      }
      if (char === '|') {
