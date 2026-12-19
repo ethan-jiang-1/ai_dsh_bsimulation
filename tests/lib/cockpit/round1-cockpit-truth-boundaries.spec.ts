@@ -18,6 +18,7 @@ import { readState, writeStateAtomic } from '../../../packages/bizsim-pack/src/l
 import { deriveCaseSituation } from '../../../packages/bizsim-pack/src/client/contract/situation.ts'
 import { deriveCaseViewModel } from '../../../packages/bizsim-pack/src/client/contract/view-model.ts'
 import { FullLifecycleDossier } from '../../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx'
+import { briefNotReady } from '../../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx'
 import { setDshPrimitives } from '../../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
 import { BP } from '../../helpers/paths.ts'
 import { writeFrame } from '../../helpers/run.ts'
@@ -182,6 +183,20 @@ test('FullLifecycleDossier keeps a stale projection non-actionable', () => {
     assert.ok(html.includes('dossier.syncStaleBanner'), 'stale dossier must keep the banner after re-derivation')
     const freshHtml = renderToStaticMarkup(React.createElement(FullLifecycleDossier, { ...props, syncStale: false } as never))
     assert.equal(freshHtml.includes('dossier.syncStaleBanner'), false)
+    const noMiddle = {
+      ...p,
+      ask: undefined,
+      pack_compat: undefined,
+      blockers: [],
+      candidates: undefined,
+      decisions: [],
+      research: undefined,
+    }
+    const bareProps = { ...props, p: noMiddle, stayInDesk: false }
+    const staleBare = renderToStaticMarkup(React.createElement(briefNotReady, { ...bareProps, syncStale: true } as never))
+    assert.equal(staleBare.includes('brief.askInChat'), false)
+    const freshBare = renderToStaticMarkup(React.createElement(briefNotReady, { ...bareProps, syncStale: false } as never))
+    assert.ok(freshBare.includes('brief.askInChat'))
   } finally {
     setDshPrimitives(null)
     Reflect.set(globalThis, 'React', previousGlobalReact)
@@ -305,6 +320,31 @@ test('route input refusals leave no partial writes, batch degradation is per wor
   assert.equal(leakProjection.errors.some(line => line.includes(leakRun)), false)
   assert.equal(leakProjection.readErrors.some(line => line.includes(leakRun)), false)
   assert.ok(leakProjection.errors.some(line => line.includes('pev/a/iter-1/VALIDATE.md')))
+
+  const laneRun = makeRun(okWs, 'case-lane-denied')
+  const laneDir = path.join(laneRun, 'pev/a')
+  fs.chmodSync(laneDir, 0o000)
+  try {
+    const laneProjection = buildProjection(laneRun)
+    assert.equal([...laneProjection.errors, ...laneProjection.readErrors].some(line => line.includes(laneRun)), false)
+    assert.equal(laneProjection.blockers.some(blocker => blocker.message.includes(laneRun)), false)
+    assert.ok(laneProjection.readErrors.some(line => line.includes('pev/a')))
+  } finally {
+    fs.chmodSync(laneDir, 0o755)
+  }
+
+  const historyRun = makeRun(okWs, 'case-history-denied')
+  const historyDir = path.join(historyRun, 'history')
+  fs.mkdirSync(historyDir, { recursive: true })
+  fs.chmodSync(historyDir, 0o000)
+  try {
+    const historyProjection = buildProjection(historyRun)
+    assert.equal([...historyProjection.errors, ...historyProjection.readErrors].some(line => line.includes(historyRun)), false)
+    assert.equal(historyProjection.blockers.some(blocker => blocker.message.includes(historyRun)), false)
+    assert.ok(historyProjection.readErrors.some(line => line.includes('history')))
+  } finally {
+    fs.chmodSync(historyDir, 0o755)
+  }
 
   const h = makeServerHarness({ home: path.join(root, 'home') })
   const previousCwd = process.cwd()

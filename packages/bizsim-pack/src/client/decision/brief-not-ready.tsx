@@ -103,6 +103,7 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
   const unreadable = isUnreadableBrief(p)
   const vm = deriveCaseViewModel({
     projection: p,
+    syncStale: props.syncStale,
     readonly: props.readonly,
     inputActions: props.inputActions,
     onResumePendingCase: props.onResumePendingCase,

@@ -20,6 +20,7 @@ import { briefStatus, type ReadinessMissingItem, type ReadinessSummary } from '.
 import type { DecisionBrief } from '../lib/brief-core.ts'
 import { parseDocument, registerRows, tableRows } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
+import { canonicalPath } from '../lib/paths.ts'
 import { errorMessageOf, isRecord } from '../lib/value.ts'
 import { collectProjectionEnrichment } from './projection-enrichment.ts'
 import type {
@@ -199,6 +200,22 @@ function noteContent(sink: string[], line: string): void {
 /** Push one error line if not already recorded. */
 export function pushUniqueError(errors: string[], line: string): void {
   if (!errors.includes(line)) errors.push(line)
+}
+
+/** Keep projection diagnostics portable: artifact paths are run-relative, never host paths. */
+function portableProjectionText(runDir: string, text: string): string {
+  const roots = new Set([path.resolve(runDir)])
+  try {
+    roots.add(canonicalPath(runDir))
+  } catch {
+    // The lexical root is enough when the run has already left the filesystem.
+  }
+  let shown = text
+  for (const root of [...roots].sort((left, right) => right.length - left.length)) {
+    if (root === path.parse(root).root) continue
+    shown = shown.split(`${root}${path.sep}`).join('').split(root).join('.')
+  }
+  return shown
 }
 
 /** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
@@ -774,8 +791,17 @@ export function buildProjection(runDir: string): RunProjection {
   }
   for (const line of gateErrors) pushUniqueError(errors, line)
   for (const line of readFailures) pushUniqueError(errors, line)
+  const portableErrors = errors.map(line => portableProjectionText(runDir, line))
+  const portableReadFailures = readFailures.map(line => portableProjectionText(runDir, line))
+  const portableBlockers = enriched.blockers
+    .map(blocker => blocker.kind === 'unreadable'
+      ? { ...blocker, message: portableProjectionText(runDir, blocker.message) }
+      : blocker)
+    .filter(blocker => blocker.kind !== 'unreadable' || portableReadFailures.includes(blocker.message))
   return {
     ...payload,
-    blockers: enriched.blockers.filter(blocker => blocker.kind !== 'unreadable' || readFailures.includes(blocker.message)),
+    blockers: portableBlockers,
+    errors: portableErrors,
+    readErrors: portableReadFailures,
   }
 }
