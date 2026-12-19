@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
@@ -51,7 +51,148 @@ family: bounded-untrusted-parsing
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前含 "Revenue stream\nAnalysis" title 的 PDF 返回 scanned_pdf、CJK bfrange 只保留前 4097 项、UTF-16 目标解码为 "AN"；首轮该文件 9/9 失败。
+- 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-827-pdf-silent-text-loss-cjk-utf16` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/ingest-pdf.ts b/packages/bizsim-pack/src/lib/ingest-pdf.ts
+index 229d0dd8..873e1c3d 100644
+--- a/packages/bizsim-pack/src/lib/ingest-pdf.ts
++++ b/packages/bizsim-pack/src/lib/ingest-pdf.ts
+@@ -20,19 +20,11 @@ interface CMapRange {
+ 
+ interface FontCMap {
+   readonly map: ReadonlyMap<string, string>
+-  readonly ranges: readonly CMapRangeMapping[]
+   readonly keyLengths: readonly number[]
+   readonly minKeyLength: number
+   readonly codespaceRanges: readonly CMapRange[]
+ }
+ 
+-interface CMapRangeMapping {
+-  readonly min: number
+-  readonly max: number
+-  readonly width: number
+-  readonly target: string
+-}
+-
+ interface PdfTextState {
+   readonly blockParts: string[]
+   readonly numStack: number[]
+@@ -332,12 +291,11 @@ function parsePdfObjects(buf: Buffer): {
+     const start = match.index + match[0].length
+     const windowEnd = Math.min(latin.length, start + 4096)
+     const head = latin.slice(start, windowEnd)
+-    const streamAt = findPdfStreamKeyword(head)
++    const streamMatch = /stream(?:\r\n|\n|\r)/.exec(head)
+     const earlyEndObj = head.indexOf('endobj')
+-    if (streamAt >= 0 && (earlyEndObj < 0 || streamAt < earlyEndObj)) {
+-      const dict = head.slice(0, streamAt)
+-      const eol = head[streamAt + 6] === '\r' && head[streamAt + 7] === '\n' ? 2 : 1
+-      const streamStart = start + streamAt + 6 + eol
++    if (streamMatch && (earlyEndObj < 0 || streamMatch.index < earlyEndObj)) {
++      const dict = head.slice(0, streamMatch.index)
++      const streamStart = start + streamMatch.index + streamMatch[0].length
+       const declaredLen = resolveStreamLength(dict, intObjects)
+       const { streamEnd, nextObjPos } = resolveStreamBounds(buf, latin, streamStart, declaredLen)
+       let stream: Buffer | null = null
+@@ -368,20 +326,6 @@ function parsePdfObjects(buf: Buffer): {
+   return { objects, streamRanges }
+ }
+ 
+-function findPdfStreamKeyword(head: string): number {
+-  for (let i = 0; i < head.length; i += 1) {
+-    if (head[i] === '(') {
+-      i = readBalancedLiteral(head, i).end - 1
+-      continue
+-    }
+-    if (!head.startsWith('stream', i)) continue
+-    if (i > 0 && /[A-Za-z0-9_]/.test(head[i - 1] ?? '')) continue
+-    const next = head[i + 6] ?? ''
+-    if (next === '\r' || next === '\n') return i
+-  }
+-  return -1
+-}
+-
+ function hasEncryptedTrailerOrDict(
+   latin: string,
+   objects: ReadonlyMap<number, PdfObject>,
+@@ -417,31 +361,8 @@ function hexToUtf16String(hex: string): string {
+   return Buffer.from(padded, 'hex').toString('latin1')
+ }
+ 
+-function incrementCMapTarget(hex: string, delta: number): string {
+-  if (hex === '') return hex
+-  try {
+-    return (BigInt(`0x${hex}`) + BigInt(delta)).toString(16).padStart(hex.length, '0')
+-  } catch {
+-    return hex
+-  }
+-}
+-
+-function lookupFontCMap(cmap: FontCMap, key: string): string | undefined {
+-  const direct = cmap.map.get(key)
+-  if (direct !== undefined) return direct
+-  const code = Number.parseInt(key, 16)
+-  if (!Number.isFinite(code)) return undefined
+-  for (const range of cmap.ranges) {
+-    if (key.length === range.width && code >= range.min && code <= range.max) {
+-      return hexToUtf16String(incrementCMapTarget(range.target, code - range.min))
+-    }
+-  }
+-  return undefined
+-}
+-
+ function parseToUnicodeCMap(text: string): FontCMap | null {
+   const map = new Map<string, string>()
+-  const ranges: CMapRangeMapping[] = []
+   const keyLengths = new Set<number>()
+   const codespaceRanges: CMapRange[] = []
+   const record = (codeHex: string, targetHex: string): void => {
+@@ -479,18 +400,18 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
+           record((start + i).toString(16).padStart(width, '0'), targets[i] ?? '')
+         }
+       } else if (m[4] !== undefined) {
+-        if (end >= start) {
+-          keyLengths.add(width)
+-          ranges.push({ min: start, max: end, width, target: m[4] ?? '' })
++        let dst = Number.parseInt(m[4], 16)
++        const limit = Math.min(end, start + 4096)
++        for (let code = start; code <= limit; code += 1, dst += 1) {
++          record(code.toString(16).padStart(width, '0'), dst.toString(16).padStart(4, '0'))
+         }
+       }
+     }
+   }
+-  if (map.size === 0 && ranges.length === 0) return null
++  if (map.size === 0) return null
+   const sortedLengths = [...keyLengths].sort((a, b) => b - a)
+   return {
+     map,
+-    ranges,
+     keyLengths: sortedLengths,
+     minKeyLength: sortedLengths[sortedLengths.length - 1] ?? 2,
+     codespaceRanges,
+@@ -681,7 +602,7 @@ function decodeHexPayload(hexRaw: string, cmap: FontCMap | null): string {
+       let matched = false
+       for (const len of cmap.keyLengths) {
+         const chunk = hex.slice(i, i + len)
+-        const mapped = chunk.length === len ? lookupFontCMap(cmap, chunk) : undefined
++        const mapped = chunk.length === len ? cmap.map.get(chunk) : undefined
+         if (mapped !== undefined) {
+           out += mapped
+           i += len
+@@ -737,7 +658,7 @@ function decodeLiteralString(raw: string, cmap: FontCMap | null): string {
+       let out = ''
+       for (const b of bytes) {
+         const key = b.toString(16).padStart(2, '0').toUpperCase()
+-        const mapped = lookupFontCMap(cmap, key)
++        const mapped = cmap.map.get(key)
+         if (mapped !== undefined) {
+           out += mapped
+         } else if ((b >= 0x20 && b <= 0x7e) || b === 0x09 || b === 0x0a || b === 0x0d) {
+````
 
 ## 修复关联
 

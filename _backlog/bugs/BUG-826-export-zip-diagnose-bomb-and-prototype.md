@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -51,7 +51,130 @@ family: bounded-untrusted-parsing
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 50 个重叠 ZIP 条目展开成 50 sessions；混合 v3/v4 变成 3 sessions、inputTokens=200 且 toString 来自原型；首轮该文件 9/9 失败。
+- 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-826-export-zip-diagnose-bomb-and-prototype` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/trajectory-diagnose.ts b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
+index 3d777569..80cd6f98 100644
+--- a/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
++++ b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
+@@ -34,13 +34,11 @@ const EOCD_SIG = 0x06054b50
+ const CD_SIG = 0x02014b50
+ const LFH_SIG = 0x04034b50
+ const MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024
+-const MAX_EXPORT_LOG_ENTRIES = 128
+-const MAX_EXPORT_LOG_BYTES = 128 * 1024 * 1024
+ const HOST_WINDOW_PAD_MS = 60_000
+ 
+ const SLEEP_POLL_RE = /\bsleep\s+(\d+(?:\.\d+)?)\b/g
+ const CHILD_PROMPT_TOOL_RE = /\b(send_message|ask_user_question|web_search|web_fetch|present)\b/g
+-const EXPORT_LOG_RE = /^(?:subagents\/([^/]+)\/)?session(?:\.v(\d+))?\.jsonl$/
++const EXPORT_LOG_RE = /^(?:subagents\/([^/]+)\/)?session(?:\.v\d+)?\.jsonl$/
+ 
+ export interface TokenUsageSummary {
+   inputTokens: number
+@@ -245,10 +243,7 @@ function readZipJsonlEntries(zipPath: string): { readonly name: string; readonly
+   const entryCount = buf.readUInt16LE(eocd + 10)
+   const cdOffset = buf.readUInt32LE(eocd + 16)
+   if (entryCount === 0xffff || cdOffset === 0xffffffff) throw new Error(`ZIP64 archive unsupported: ${zipPath}`)
+-  if (entryCount > MAX_EXPORT_LOG_ENTRIES) throw new Error(`ZIP contains too many entries for trajectory diagnosis: ${entryCount}`)
+   const entries: { readonly name: string; readonly text: string }[] = []
+-  const seenLocalOffsets = new Set<number>()
+-  let totalLogBytes = 0
+   let cursor = cdOffset
+   for (let i = 0; i < entryCount; i += 1) {
+     if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== CD_SIG) throw new Error(`corrupt ZIP central directory in ${zipPath}`)
+@@ -264,12 +259,7 @@ function readZipJsonlEntries(zipPath: string): { readonly name: string; readonly
+     const name = buf.subarray(cursor + 46, cursor + 46 + nameLen).toString('utf8')
+     cursor = nextCursor
+     if (!EXPORT_LOG_RE.test(name) || name.includes('..')) continue
+-    if (seenLocalOffsets.has(localOffset)) throw new Error(`duplicate ZIP entry payload: ${name}`)
+-    seenLocalOffsets.add(localOffset)
+-    const text = extractZipEntry(buf, { name, method, compSize, rawSize, localOffset })
+-    totalLogBytes += Buffer.byteLength(text, 'utf8')
+-    if (totalLogBytes > MAX_EXPORT_LOG_BYTES) throw new Error('ZIP session logs exceed the diagnosis size limit')
+-    entries.push({ name, text })
++    entries.push({ name, text: extractZipEntry(buf, { name, method, compSize, rawSize, localOffset }) })
+   }
+   return entries
+ }
+@@ -324,22 +314,6 @@ function addUsage(acc: TokenUsageSummary, usage: unknown): void {
+   acc.cacheWriteTokens += numberOrZero(usage.cacheWriteTokens ?? usage.cache_write_tokens ?? usage.cacheCreationInputTokens)
+ }
+ 
+-function bumpOwnCount(record: Record<string, number>, key: string): void {
+-  const previous = Object.hasOwn(record, key) ? (record[key] ?? 0) : 0
+-  Object.defineProperty(record, key, { value: previous + 1, writable: true, enumerable: true, configurable: true })
+-}
+-
+-function usageFromAssistantStream(stream: unknown): unknown {
+-  if (!Array.isArray(stream)) return undefined
+-  for (let index = stream.length - 1; index >= 0; index -= 1) {
+-    const record = stream[index]
+-    if (!isRecord(record) || record.type !== 'chunk' || !isRecord(record.chunk)) continue
+-    const chunk = record.chunk
+-    if (chunk.type === 'usage' && isRecord(chunk.usage)) return chunk.usage
+-  }
+-  return undefined
+-}
+-
+ function eventTimeOf(event: Record<string, unknown>): number | null {
+   if (typeof event.time === 'number' && Number.isFinite(event.time)) return event.time
+   if (typeof event.createdAt === 'number' && Number.isFinite(event.createdAt)) return event.createdAt
+@@ -429,7 +403,7 @@ function applyToolEvent(
+     const callId = typeof data.callId === 'string' ? data.callId : `seq-${asText(event.seq ?? acc.toolCalls)}`
+     const name = asText(data.name ?? msg.name)
+     const args = parseToolArgs(data.arguments ?? data.input ?? msg.arguments ?? msg.input)
+-    bumpOwnCount(acc.toolCounts, name)
++    acc.toolCounts[name] = (acc.toolCounts[name] ?? 0) + 1
+     const callRecord: DiagnosedToolCall = { callId, name, args, time, isError: false, resultText: '', errorCode: null }
+     acc.pendingCalls.set(callId, callRecord)
+     acc.calls.push(callRecord)
+@@ -441,7 +415,7 @@ function applyToolEvent(
+   const resultText = extractText(msg.content ?? data.content)
+   const errorCode = extractToolErrorCode(data)
+   if (isErr) acc.toolErrors += 1
+-  if (errorCode) bumpOwnCount(acc.errorCodes, errorCode)
++  if (errorCode) acc.errorCodes[errorCode] = (acc.errorCodes[errorCode] ?? 0) + 1
+   const rec = callId ? acc.pendingCalls.get(callId) : undefined
+   if (rec && callId) {
+     acc.pendingCalls.delete(callId)
+@@ -458,9 +432,7 @@ function applyLifecycleEvent(acc: SessionAccumulator, type: string, data: Record
+   } else if (type === 'assistant/message') {
+     if (acc.openStepTime !== null && time !== null) acc.llmMs += Math.max(0, time - acc.openStepTime)
+     acc.openStepTime = null
+-    addUsage(acc.usage, data.usage ?? usageFromAssistantStream(data.stream))
+-  } else if (type === 'assistant/attempt') {
+-    addUsage(acc.usage, usageFromAssistantStream(data.stream))
++    addUsage(acc.usage, data.usage)
+   } else if (type === 'step/end') {
+     acc.steps += 1
+     acc.openStepTime = null
+@@ -982,20 +954,11 @@ export function diagnoseExportZip(zipPath: string, options: DiagnoseOptions = {}
+   const entries = readZipJsonlEntries(resolvedZip)
+   let lead: AnalyzedSession | null = null
+   const children: AnalyzedSession[] = []
+-  const chosen = new Map<string, { readonly version: number; readonly child: string | null; readonly text: string }>()
+   for (const entry of entries) {
+     const match = entry.name.match(EXPORT_LOG_RE)
+     if (!match) continue
+-    const key = match[1] ?? '__root__'
+-    const version = match[2] === undefined ? 0 : Number.parseInt(match[2], 10)
+-    const previous = chosen.get(key)
+-    if (!previous || version > previous.version) {
+-      chosen.set(key, { version, child: match[1] ?? null, text: entry.text })
+-    }
+-  }
+-  for (const entry of chosen.values()) {
+     const events = parseJsonlEvents(entry.text)
+-    if (entry.child) children.push(analyzeSession(events, entry.child))
++    if (match[1]) children.push(analyzeSession(events, match[1]))
+     else lead = analyzeSession(events, 'root')
+   }
+   children.sort((a, b) => (a.firstTime ?? 0) - (b.firstTime ?? 0))
+````
 
 ## 修复关联
 

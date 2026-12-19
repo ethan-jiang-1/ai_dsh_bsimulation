@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -51,7 +51,28 @@ family: untrusted-case-containment
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 importCase 成功、bin/bsim mode 0o755 可执行，且 session.v4.jsonl 被抽出；首轮该文件 9/9 失败。
+- 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-822-import-case-untrusted-shim-executable` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/case-export.ts b/packages/bizsim-pack/src/lib/case-export.ts
+index d89ccd2f..d2f23822 100644
+--- a/packages/bizsim-pack/src/lib/case-export.ts
++++ b/packages/bizsim-pack/src/lib/case-export.ts
+@@ -216,10 +216,8 @@ export function importCase(archiveFile: string, targetDir: string): { readonly t
+         { target: resolvedTarget, prefix: `.${path.basename(resolvedTarget)}.import-`, replaceEmptyTarget: targetExists },
+         (staging) => {
+           for (const file of manifest.files) {
+-            const basename = path.posix.basename(file.path)
+-            if (isSessionLogName(basename) || /^session\.jsonl(?:\.zstd)?$/.test(basename)) continue
+             const filePath = path.join(staging, file.path)
+-            const mode = 0o644
++            const mode = file.path === 'bin/bsim' ? 0o755 : 0o644
+             const data = file.path === 'state.json' ? importedStateData : (entries.get(file.path) ?? Buffer.alloc(0))
+             writeKernelFile(filePath, data, mode)
+           }
+````
 
 ## 修复关联
 

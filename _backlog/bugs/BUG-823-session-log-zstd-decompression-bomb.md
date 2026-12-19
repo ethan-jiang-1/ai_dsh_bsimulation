@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -51,7 +51,96 @@ family: bounded-untrusted-parsing
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 readSessionTailText 返回约 4 MiB（远超 128 KiB window），readSessionHeader 也做整帧无界解压；首轮该文件 9/9 失败。
+- 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-823-session-log-zstd-decompression-bomb` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/session-log.ts b/packages/bizsim-pack/src/lib/session-log.ts
+index 502fe9ff..eb245bf3 100644
+--- a/packages/bizsim-pack/src/lib/session-log.ts
++++ b/packages/bizsim-pack/src/lib/session-log.ts
+@@ -240,16 +240,6 @@ export function describeSessionLookup(sessionId: string): SessionLookupDescripti
+ }
+ 
+ const ZSTD_MAGIC = 0xfd2fb528
+-const MAX_ZSTD_FRAME_BYTES = 64 * 1024 * 1024
+-
+-function zstdDecompressBounded(frame: Buffer, maxOutputLength: number): Buffer | null {
+-  try {
+-    return zlib.zstdDecompressSync(frame, { maxOutputLength })
+-  } catch (error) {
+-    if (error instanceof Error) return null
+-    throw error
+-  }
+-}
+ 
+ /**
+  * Frame offsets over `buf`. A head-only reader passes a prefix of the file, so the
+@@ -293,13 +283,7 @@ function scanFrames(buf: Buffer, { allowTruncated = false } = {}): (readonly [nu
+ }
+ 
+ function decompressZstdFrames(raw: Buffer, frames: readonly (readonly [number, number])[]): Buffer {
+-  const parts: Buffer[] = []
+-  for (const [start, end] of frames) {
+-    const part = zstdDecompressBounded(raw.subarray(start, end), MAX_ZSTD_FRAME_BYTES)
+-    if (part === null) throw new Error('session log exceeds decompressed size limit')
+-    parts.push(part)
+-  }
+-  return Buffer.concat(parts)
++  return Buffer.concat(frames.map(([start, end]) => zlib.zstdDecompressSync(raw.subarray(start, end))))
+ }
+ 
+ /**
+@@ -337,9 +321,11 @@ export function readSessionTailText(logPath: string, windowBytes = 128 * 1024):
+     let frame = buf.subarray(last)
+     // The tail may be cut by a crash: keep the longest prefix that decompresses.
+     for (let attempt = 0; attempt < 4 && frame.length > 8; attempt += 1) {
+-      const decoded = zstdDecompressBounded(frame, windowBytes)
+-      if (decoded !== null) return decoded.toString('utf8')
+-      frame = frame.subarray(0, frame.length - 1)
++      try {
++        return zlib.zstdDecompressSync(frame).toString('utf8')
++      } catch {
++        frame = frame.subarray(0, frame.length - 1)
++      }
+     }
+     return ''
+   } catch {
+@@ -433,9 +419,7 @@ export function forEachSessionEvent(logPath: string, visit: SessionEventVisitor)
+     if (!frames) throw new Error('bad zstd framing')
+     const decoder = new StringDecoder('utf8')
+     for (const [start, end] of frames) {
+-      const part = zstdDecompressBounded(raw.subarray(start, end), MAX_ZSTD_FRAME_BYTES)
+-      if (part === null) throw new Error('session log exceeds decompressed size limit')
+-      feeder.feed(decoder.write(part))
++      feeder.feed(decoder.write(zlib.zstdDecompressSync(raw.subarray(start, end))))
+       if (feeder.stats().stopped) break
+     }
+     if (!feeder.stats().stopped) feeder.feed(decoder.end(), true)
+@@ -514,9 +498,7 @@ function forEachSessionHeadEvent(logPath: string, visit: SessionEventVisitor): v
+   const decoder = new StringDecoder('utf8')
+   for (const [start, end] of frames) {
+     if (feeder.stats().stopped || consumed >= META_HEAD_BYTES) break
+-    const part = zstdDecompressBounded(raw.subarray(start, end), HEADER_HEAD_BYTES)
+-    if (part === null) break
+-    const text = decoder.write(part)
++    const text = decoder.write(zlib.zstdDecompressSync(raw.subarray(start, end)))
+     consumed += text.length
+     feeder.feed(text)
+   }
+@@ -599,9 +581,7 @@ export function readSessionHeader(
+   const decoder = new StringDecoder('utf8')
+   let carry = ''
+   for (const [start, end] of frames) {
+-    const part = zstdDecompressBounded(buf.subarray(start, end), HEADER_HEAD_BYTES)
+-    if (part === null) return null
+-    const chunk = carry + decoder.write(part)
++    const chunk = carry + decoder.write(zlib.zstdDecompressSync(buf.subarray(start, end)))
+     const lines = chunk.split('\n')
+     carry = lines.pop() ?? ''
+     const event = firstSessionEvent(lines.join('\n'))
+````
 
 ## 修复关联
 

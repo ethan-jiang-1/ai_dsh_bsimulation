@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -51,7 +51,25 @@ G17/G18 容器边界（不得越出 `runDir` 读取外部文件）。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 readTextResult 返回 ok=true、value="TOP_SECRET"，caseFiles.list 也列出 outside-secret.txt；首轮该文件 9/9 失败。
+- 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-821-symlink-dotdot-containment-read-escape` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/paths.ts b/packages/bizsim-pack/src/lib/paths.ts
+index bdd22c79..8a219f33 100644
+--- a/packages/bizsim-pack/src/lib/paths.ts
++++ b/packages/bizsim-pack/src/lib/paths.ts
+@@ -209,7 +209,7 @@ export function assertContainedPath(
+     throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`)
+   }
+   return {
+-    target: canonicalTarget as ContainedPath,
++    target: resolvedTarget as ContainedPath,
+     canonical: canonicalTarget,
+     rel: rel.split(path.sep).join('/'),
+   }
+````
 
 ## 修复关联
 

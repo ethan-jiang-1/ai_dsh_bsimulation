@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
@@ -51,7 +51,50 @@ family: untrusted-case-containment
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 restoreCase 把 state.run_id/sidecar original_basename 篡改的 Case 恢复到 workspace 外，readTar 保留两个 NFC/NFD 键；首轮该文件 9/9 失败。
+- 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-829-restore-case-escape-and-nfd-tar-collision` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/case-archive.ts b/packages/bizsim-pack/src/lib/case-archive.ts
+index 0a39ad8a..e0f1289b 100644
+--- a/packages/bizsim-pack/src/lib/case-archive.ts
++++ b/packages/bizsim-pack/src/lib/case-archive.ts
+@@ -134,16 +134,10 @@ export function restoreCase(archivedDir: string, { to = null }: { readonly to?:
+       const sidecarFile = sidecarFor(resolvedSource)
+       const sidecar = readOptionalJson(sidecarFile, 'archive sidecar')
+       const original = sidecar?.original_basename ?? path.basename(resolvedSource).split('__')[0] ?? state.run_id
+-      const originalText = asText(original)
+-      const leaf = path.basename(originalText)
+-      let candidate = to ? path.resolve(to) : null
+-      if (candidate === null) {
+-        if (leaf === '' || leaf === '.' || leaf === '..' || leaf !== originalText) {
+-          throw new Error(`archive sidecar has an unsafe original basename: ${JSON.stringify(originalText)}; pass an explicit restore target`)
+-        }
+-        candidate = path.join(runsRoot, leaf)
+-      }
+-      const workspace = path.dirname(runsRoot)
++      const leaf = path.basename(asText(original))
++      const safeLeaf = leaf === '' || leaf === '.' || leaf === '..' ? state.run_id : leaf
++      const candidate = to ? path.resolve(to) : path.join(runsRoot, safeLeaf)
++      const workspace = path.dirname(path.dirname(candidate))
+ 
+       return withCaseMove(
+         {
+diff --git a/packages/bizsim-pack/src/lib/case-tar.ts b/packages/bizsim-pack/src/lib/case-tar.ts
+index 46eba11b..e275feee 100644
+--- a/packages/bizsim-pack/src/lib/case-tar.ts
++++ b/packages/bizsim-pack/src/lib/case-tar.ts
+@@ -225,7 +225,7 @@ export function readTar(file: string): Map<string, Buffer> {
+     if (Buffer.byteLength(rel, 'utf8') > MAX_PATH_BYTES) throw new Error(`tar path is too long: ${rel}`)
+     if (!safeArchivePath(rel)) throw new Error(`unsafe archive path: ${rel}`)
+     if (type !== 0 && type !== 0x30) throw new Error(`unsupported tar entry type for ${rel}`)
+-    const lower = rel.normalize('NFC').toLowerCase()
++    const lower = rel.toLowerCase()
+     if (files.has(rel)) throw new Error(`duplicate tar entry: ${rel}`)
+     if (seenLower.has(lower)) throw new Error(`case-insensitive duplicate tar entry: ${rel}`)
+     seenLower.add(lower)
+````
 
 ## 修复关联
 

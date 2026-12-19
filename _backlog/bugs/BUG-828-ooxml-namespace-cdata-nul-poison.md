@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
@@ -51,7 +51,129 @@ family: bounded-untrusted-parsing
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 <x:worksheet> 返回空 markdown，CDATA 原始标记泄漏，带 NUL 的 CSV 被写入 BP.md 使 init 报 binary_bp；首轮该文件 9/9 失败。
+- 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-828-ooxml-namespace-cdata-nul-poison` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/ingest-ooxml.ts b/packages/bizsim-pack/src/lib/ingest-ooxml.ts
+index 066cc868..4fe937a2 100644
+--- a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
++++ b/packages/bizsim-pack/src/lib/ingest-ooxml.ts
+@@ -22,24 +22,7 @@ export interface XlsxExtractionResult {
+ }
+ 
+ export function decodeXmlEntities(text: unknown): string {
+-  const raw = asText(text)
+-  if (!raw.includes('<![CDATA[')) return decodeXmlEntitiesPlain(raw)
+-  let out = ''
+-  let cursor = 0
+-  while (cursor < raw.length) {
+-    const start = raw.indexOf('<![CDATA[', cursor)
+-    if (start < 0) { out += decodeXmlEntitiesPlain(raw.slice(cursor)); break }
+-    out += decodeXmlEntitiesPlain(raw.slice(cursor, start))
+-    const end = raw.indexOf(']]>', start + 9)
+-    if (end < 0) { out += raw.slice(start); break }
+-    out += raw.slice(start + 9, end)
+-    cursor = end + 3
+-  }
+-  return out
+-}
+-
+-function decodeXmlEntitiesPlain(raw: string): string {
+-  return raw.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (match, entity: string) => {
++  return asText(text).replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (match, entity: string) => {
+     if (entity.startsWith('#x') || entity.startsWith('#X')) {
+       const code = Number.parseInt(entity.slice(2), 16)
+       return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match
+@@ -52,22 +35,8 @@ function decodeXmlEntitiesPlain(raw: string): string {
+   })
+ }
+ 
+-function stripXmlTagPrefixes(xml: string): string {
+-  return xml.replace(/<(\/?)[A-Za-z_][A-Za-z0-9_.-]*:/g, '<$1')
+-}
+-
+ function stripXmlComments(xml: string): string {
+-  let out = ''
+-  let cursor = 0
+-  while (cursor < xml.length) {
+-    const start = xml.indexOf('<!--', cursor)
+-    if (start < 0) { out += xml.slice(cursor); break }
+-    out += xml.slice(cursor, start)
+-    const end = xml.indexOf('-->', start + 4)
+-    if (end < 0) break
+-    cursor = end + 3
+-  }
+-  return out
++  return xml.replace(/<!--[\s\S]*?-->/g, '')
+ }
+ 
+ function unwrapOuterTag(tagXml: string): string {
+@@ -470,7 +474,7 @@ const XLSX_MAX_ROWS = 200
+ const XLSX_MAX_COLS = 64
+ 
+ function parseSharedStringsXml(xml: string): string[] {
+-  const clean = stripXmlComments(stripXmlTagPrefixes(xml))
++  const clean = stripXmlComments(xml)
+   const strings: string[] = []
+   for (const si of clean.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
+     const withoutPhonetic = (si[1] ?? '').replace(/<rPh\b[^>]*>[\s\S]*?<\/rPh>/g, '')
+@@ -517,7 +521,7 @@ function parseXlsxCellValue(attrs: string, body: string, sharedStrings: readonly
+ }
+ 
+ function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { rows: string[][]; truncated: boolean } {
+-  const clean = stripXmlComments(stripXmlTagPrefixes(xml))
++  const clean = stripXmlComments(xml)
+   const rows: string[][] = []
+   let truncated = false
+   for (const rowXml of extractBalancedTags(clean, 'row')) {
+@@ -546,10 +550,9 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
+   const wbBuf = entries.get('xl/workbook.xml')
+   const relsBuf = entries.get('xl/_rels/workbook.xml.rels')
+   const sheets: { name: string; buf: Buffer }[] = []
+-  const seenSheets = new Set<string>()
+   if (wbBuf && relsBuf) {
+-    const rels = parseRelsMap(stripXmlComments(stripXmlTagPrefixes(relsBuf.toString('utf8'))))
+-    for (const m of stripXmlComments(stripXmlTagPrefixes(wbBuf.toString('utf8'))).matchAll(/<sheet\b([^>]+)\/?>/g)) {
++    const rels = parseRelsMap(stripXmlComments(relsBuf.toString('utf8')))
++    for (const m of stripXmlComments(wbBuf.toString('utf8')).matchAll(/<sheet\b([^>]+)\/?>/g)) {
+       const attrs = m[1] ?? ''
+       const name = decodeXmlEntities(/\bname=["']([^"']+)["']/.exec(attrs)?.[1] ?? `Sheet ${sheets.length + 1}`)
+       const rid = /\br:id=["']([^"']+)["']/.exec(attrs)?.[1]
+@@ -557,17 +560,12 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
+       if (!rel) continue
+       const target = resolveZipRelPath('xl', rel.target)
+       const buf = entries.get(target)
+-      if (buf && !seenSheets.has(target)) {
+-        seenSheets.add(target)
+-        sheets.push({ name, buf })
+-      }
++      if (buf) sheets.push({ name, buf })
+     }
+   }
+   if (sheets.length === 0) {
+     for (const [entryName, buf] of [...entries.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+       if (/^xl\/worksheets\/sheet\d+\.xml$/.test(entryName)) {
+-        if (seenSheets.has(entryName)) continue
+-        seenSheets.add(entryName)
+         sheets.push({ name: path.posix.basename(entryName, '.xml'), buf })
+       }
+     }
+diff --git a/packages/bizsim-pack/src/lib/ingest.ts b/packages/bizsim-pack/src/lib/ingest.ts
+index 06564664..98f07d9a 100644
+--- a/packages/bizsim-pack/src/lib/ingest.ts
++++ b/packages/bizsim-pack/src/lib/ingest.ts
+@@ -311,7 +311,7 @@ function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: strin
+       : { status: 'converted', format: ext.slice(1), markdown, meta: { sheetCount } }
+   }
+   if (ext === '.csv' || ext === '.tsv') {
+-    const rawText = assertSafeTextBpBuffer(buf, relPath)
++    const rawText = UTF8_STRICT.decode(buf)
+     const rows = parseDelimitedTextRows(rawText, ext === '.tsv' ? '\t' : ',')
+     const headerRow = rows[0]
+     if (!headerRow) return { status: 'empty_document', format: ext.slice(1), markdown: '', meta: {} }
+````
 
 ## 修复关联
 
