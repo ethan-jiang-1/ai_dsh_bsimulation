@@ -245,6 +245,69 @@ index 36178003..4ea99a8f 100644
      if (panelReadable) checkChairConsistency(files.read(panelPath), verdicts, errors)
    }
    return { ok: errors.length === 0, errors }
+diff --git a/packages/bizsim-pack/src/lib/write.ts b/packages/bizsim-pack/src/lib/write.ts
+index 929c8ae6..c3b9f15f 100644
+--- a/packages/bizsim-pack/src/lib/write.ts
++++ b/packages/bizsim-pack/src/lib/write.ts
+@@ -10,18 +10,7 @@ import fs from 'node:fs'
+ import path from 'node:path'
+ import { GrammarError, RULE } from './document.ts'
+ import { archivedReplacementHint, assertContainedPath, assertRealPath, type ContainedPath } from './paths.ts'
+-import { errorCodeOf, fsFailureClauseOf } from './value.ts'
+-
+-/** Writers still fail loudly on a content object whose toString cannot make text. */
+-function writerText(value: unknown): string {
+-  if (value === null || value === undefined) return ''
+-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return `${value}`
+-  const convert = (value as { toString?: unknown }).toString
+-  if (typeof convert !== 'function') throw new TypeError('value.toString is not a function')
+-  const text: unknown = convert.call(value)
+-  if (typeof text !== 'string') throw new TypeError('Cannot convert object to primitive value')
+-  return text
+-}
++import { asText, errorCodeOf, fsFailureClauseOf } from './value.ts'
+ 
+ export type RenameSyncFn = (oldPath: fs.PathLike, newPath: fs.PathLike) => void
+ 
+@@ -120,7 +109,7 @@ export function writeAtomic(rootDir: string, targetFile: string, content: unknow
+   ensureSubdirBelowRoot(rootDir, rel)
+   const tmp = tempFor(target)
+   try {
+-    fs.writeFileSync(tmp, writerText(content), { encoding: 'utf8', mode })
++    fs.writeFileSync(tmp, asText(content), { encoding: 'utf8', mode })
+     if (mode !== 0o600) fs.chmodSync(tmp, mode)
+     rename(tmp, target)
+   } catch (error) {
+@@ -151,7 +140,7 @@ export function writeTransaction(
+     }
+     const existed = stat !== null
+     const original = existed ? fs.readFileSync(target, 'utf8') : null
+-    const body = writerText(entry.text)
++    const body = asText(entry.text)
+     return {
+       rel,
+       file: target,
+@@ -228,10 +217,9 @@ export function appendContained(rootDir: string, targetFile: string, content: un
+   } = fs.constants
+   const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = constants
+   const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0)
+-  const openTarget = path.isAbsolute(targetFile) ? path.resolve(targetFile) : path.resolve(rootDir, targetFile)
+   let fd: number
+   try {
+-    fd = fs.openSync(openTarget, flags, mode)
++    fd = fs.openSync(target, flags, mode)
+   } catch (error) {
+     if (error instanceof GrammarError) throw error
+     const code = errorCodeOf(error)
+@@ -245,7 +233,7 @@ export function appendContained(rootDir: string, targetFile: string, content: un
+     if (!stat.isFile()) {
+       throw new GrammarError(RULE.ATOMIC, `cannot append ${rel}: it is not a regular file`)
+     }
+-    fs.writeSync(fd, writerText(content), undefined, 'utf8')
++    fs.writeSync(fd, asText(content), undefined, 'utf8')
+   } catch (error) {
+     if (error instanceof GrammarError) throw error
+     throw new GrammarError(RULE.ATOMIC, writeFailureText(rel, error, 'append'))
 ````
 
 ## 修复关联

@@ -75,7 +75,7 @@ index acb17226..a78b3a7b 100644
      const result = evaluate(runDir, GATE_NAMES, version)
      return {
 diff --git a/packages/bizsim-pack/src/lib/read.ts b/packages/bizsim-pack/src/lib/read.ts
-index 0582f56c..fab3ba4b 100644
+index 2da32c51..fab3ba4b 100644
 --- a/packages/bizsim-pack/src/lib/read.ts
 +++ b/packages/bizsim-pack/src/lib/read.ts
 @@ -9,26 +9,8 @@
@@ -125,7 +125,17 @@ index 0582f56c..fab3ba4b 100644
      const err = kind !== null
        ? Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
        : error instanceof Error ? error : new Error(errorMessageOf(error) || 'read failed')
-@@ -235,7 +217,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+@@ -217,8 +199,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+     root,
+     /** The contained absolute path (for a parser that needs a path, not text). */
+     path(target: string): ContainedPath {
+-      contained(target)
+-      return (path.isAbsolute(target) ? path.resolve(target) : path.resolve(root, target)) as ContainedPath
++      return contained(target)
+     },
+     exists(target: string): boolean {
+       return fs.existsSync(contained(target))
+@@ -236,7 +217,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
          const category = fsFailureCategoryOf(error)
          const kind = category === 'directory' ? 'a directory' : category === 'permission' ? 'unreadable' : null
          if (kind !== null) {
@@ -134,7 +144,7 @@ index 0582f56c..fab3ba4b 100644
            throw Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
          }
          throw error
-@@ -249,7 +231,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+@@ -250,7 +231,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
       */
      requireFile(target: string): string | null {
        const resolved = contained(target)
@@ -143,7 +153,7 @@ index 0582f56c..fab3ba4b 100644
        const kind = this.kind(resolved)
        if (kind === 'file') return null
        if (kind === 'missing') return `${shown} is missing`
-@@ -287,23 +269,11 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+@@ -288,23 +269,11 @@ export function caseFiles(runDir: string): CaseFilesHandle {
      },
      /** File names under a contained directory. */
      list(target: string): string[] {
