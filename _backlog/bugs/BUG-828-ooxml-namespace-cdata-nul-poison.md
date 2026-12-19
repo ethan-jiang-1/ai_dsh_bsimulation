@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-20
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-bounded-untrusted-parsing
+family: bounded-untrusted-parsing
 ---
 
 # BUG-828: `ingest-ooxml.ts` 忽略命名空间前缀 XLSX、泄漏 CDATA 并允许 NUL 字节毒化 `BP.md`
@@ -38,15 +38,16 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C4（解析器资源上限与无损提取）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
-- 不并组: none
+- 编组: cluster
+- 共同契约: Untrusted documents, archives, and session logs are decoded through bounded readers: output stays within the parser budget, never amplifies unbounded, and well-formed text is preserved.
+- 同组: BUG-823-session-log-zstd-decompression-bomb, BUG-824-pdf-cmap-bfrange-map-explosion, BUG-825-ooxml-pdf-algorithmic-dos, BUG-826-export-zip-diagnose-bomb-and-prototype, BUG-827-pdf-silent-text-loss-cjk-utf16, BUG-828-ooxml-namespace-cdata-nul-poison
+- 不并组: BUG-821, BUG-822, BUG-829（untrusted-case-containment）
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/lib/round1-untrusted-input-containment.spec.ts` :: OOXML prefixed namespaces, CDATA, and NUL-bearing CSV are handled without poisoning init
+- 必须保持绿色：`tests/lib/case/case-export.spec.ts`、`tests/lib/case/case-archive.spec.ts`、`tests/lib/case/case-tar.spec.ts`、`tests/lib/evidence/session-log.spec.ts`、`tests/lib/evidence/trajectory-diagnose.spec.ts`、`tests/lib/run/ingest.spec.ts`、`tests/lib/run/paths.spec.ts` 的既有合法输入。
 
 ## 红绿证据
 
@@ -56,4 +57,4 @@ family: none
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[ingest-ooxml.ts](../../packages/bizsim-pack/src/lib/ingest-ooxml.ts#L581)（`extractXlsxMarkdown`）· [ingest-ooxml.ts](../../packages/bizsim-pack/src/lib/ingest-ooxml.ts#L317)（`extractDocxMarkdown`）
-- 建议修复泳道：`tests/lib/run/ingest-pdf.e2e.ts / tests/lib/run/ingest-ooxml.e2e.ts`（待修时落盘）。
+- 永久回归落点：`tests/lib/round1-untrusted-input-containment.spec.ts` :: OOXML prefixed namespaces, CDATA, and NUL-bearing CSV are handled without poisoning init

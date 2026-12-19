@@ -20,9 +20,17 @@ interface CMapRange {
 
 interface FontCMap {
   readonly map: ReadonlyMap<string, string>
+  readonly ranges: readonly CMapRangeMapping[]
   readonly keyLengths: readonly number[]
   readonly minKeyLength: number
   readonly codespaceRanges: readonly CMapRange[]
+}
+
+interface CMapRangeMapping {
+  readonly min: number
+  readonly max: number
+  readonly width: number
+  readonly target: string
 }
 
 interface PdfTextState {
@@ -51,33 +59,57 @@ function decodeAsciiHex(data: Buffer): Buffer {
 
 function decodeAscii85(data: Buffer): Buffer {
   const src = data.toString('latin1').replace(/~>[\s\S]*$/, '').replace(/\s+/g, '')
-  const out: number[] = []
-  let group: number[] = []
+  let outLength = 0
+  let groupCount = 0
   for (let i = 0; i < src.length; i += 1) {
     const ch = src[i] ?? ''
-    if (ch === 'z' && group.length === 0) {
-      out.push(0, 0, 0, 0)
+    if (ch === 'z' && groupCount === 0) {
+      outLength += 4
       continue
     }
     const val = ch.charCodeAt(0) - 33
     if (val < 0 || val > 84) continue
-    group.push(val)
-    if (group.length === 5) {
-      let n = 0
-      for (const v of group) n = n * 85 + v
-      out.push((n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff)
-      group = []
+    groupCount += 1
+    if (groupCount === 5) {
+      outLength += 4
+      groupCount = 0
     }
   }
-  if (group.length > 1) {
-    const count = group.length
-    while (group.length < 5) group.push(84)
-    let n = 0
-    for (const v of group) n = n * 85 + v
-    const bytes = [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff]
-    out.push(...bytes.slice(0, count - 1))
+  if (groupCount > 1) outLength += groupCount - 1
+  if (outLength > MAX_PDF_STREAM_BYTES) {
+    throw Object.assign(new Error('PDF ASCII85 stream exceeds decompressed size limit'), { code: 'corrupt_pdf' })
   }
-  return Buffer.from(out)
+  const out = Buffer.allocUnsafe(outLength)
+  let pos = 0
+  groupCount = 0
+  let n = 0
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i] ?? ''
+    if (ch === 'z' && groupCount === 0) {
+      out.fill(0, pos, pos + 4)
+      pos += 4
+      continue
+    }
+    const val = ch.charCodeAt(0) - 33
+    if (val < 0 || val > 84) continue
+    n = n * 85 + val
+    groupCount += 1
+    if (groupCount === 5) {
+      out.writeUInt32BE(n >>> 0, pos)
+      pos += 4
+      n = 0
+      groupCount = 0
+    }
+  }
+  if (groupCount > 1) {
+    const count = groupCount
+    for (let i = count; i < 5; i += 1) n = n * 85 + 84
+    const tail = Buffer.alloc(4)
+    tail.writeUInt32BE(n >>> 0)
+    tail.copy(out, pos, 0, count - 1)
+    pos += count - 1
+  }
+  return out.subarray(0, pos)
 }
 
 function paethPredictor(a: number, b: number, c: number): number {
@@ -176,6 +208,9 @@ function decompressStream(raw: Buffer, dictStr: string, rawObjects: ReadonlyMap<
       }
       data = applyDecodeParms(data, dictStr, rawObjects)
     }
+    if (data.length > MAX_PDF_STREAM_BYTES) {
+      throw Object.assign(new Error('PDF stream exceeds decompressed size limit'), { code: 'corrupt_pdf' })
+    }
   }
   return data
 }
@@ -208,12 +243,18 @@ function collectPreScanObjects(latin: string): {
 } {
   const intObjects = new Map<number, number>()
   const rawObjects = new Map<number, string>()
-  for (const m of latin.matchAll(/(\d+)\s+\d+\s+obj\b([\s\S]*?)\bendobj\b/g)) {
+  const re = /(\d+)\s+\d+\s+obj\b/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(latin))) {
     const id = Number.parseInt(m[1] ?? '0', 10)
-    const body = m[2] ?? ''
+    const bodyStart = re.lastIndex
+    const end = latin.indexOf('endobj', bodyStart)
+    if (end < 0) break
+    const body = latin.slice(bodyStart, end)
     rawObjects.set(id, body)
     const trimmed = body.trim()
     if (/^\d+$/.test(trimmed)) intObjects.set(id, Number.parseInt(trimmed, 10))
+    re.lastIndex = end + 6
   }
   return { intObjects, rawObjects }
 }
@@ -291,11 +332,12 @@ function parsePdfObjects(buf: Buffer): {
     const start = match.index + match[0].length
     const windowEnd = Math.min(latin.length, start + 4096)
     const head = latin.slice(start, windowEnd)
-    const streamMatch = /stream(?:\r\n|\n|\r)/.exec(head)
+    const streamAt = findPdfStreamKeyword(head)
     const earlyEndObj = head.indexOf('endobj')
-    if (streamMatch && (earlyEndObj < 0 || streamMatch.index < earlyEndObj)) {
-      const dict = head.slice(0, streamMatch.index)
-      const streamStart = start + streamMatch.index + streamMatch[0].length
+    if (streamAt >= 0 && (earlyEndObj < 0 || streamAt < earlyEndObj)) {
+      const dict = head.slice(0, streamAt)
+      const eol = head[streamAt + 6] === '\r' && head[streamAt + 7] === '\n' ? 2 : 1
+      const streamStart = start + streamAt + 6 + eol
       const declaredLen = resolveStreamLength(dict, intObjects)
       const { streamEnd, nextObjPos } = resolveStreamBounds(buf, latin, streamStart, declaredLen)
       let stream: Buffer | null = null
@@ -324,6 +366,20 @@ function parsePdfObjects(buf: Buffer): {
   }
   unpackObjectStreams(objects)
   return { objects, streamRanges }
+}
+
+function findPdfStreamKeyword(head: string): number {
+  for (let i = 0; i < head.length; i += 1) {
+    if (head[i] === '(') {
+      i = readBalancedLiteral(head, i).end - 1
+      continue
+    }
+    if (!head.startsWith('stream', i)) continue
+    if (i > 0 && /[A-Za-z0-9_]/.test(head[i - 1] ?? '')) continue
+    const next = head[i + 6] ?? ''
+    if (next === '\r' || next === '\n') return i
+  }
+  return -1
 }
 
 function hasEncryptedTrailerOrDict(
@@ -361,8 +417,31 @@ function hexToUtf16String(hex: string): string {
   return Buffer.from(padded, 'hex').toString('latin1')
 }
 
+function incrementCMapTarget(hex: string, delta: number): string {
+  if (hex === '') return hex
+  try {
+    return (BigInt(`0x${hex}`) + BigInt(delta)).toString(16).padStart(hex.length, '0')
+  } catch {
+    return hex
+  }
+}
+
+function lookupFontCMap(cmap: FontCMap, key: string): string | undefined {
+  const direct = cmap.map.get(key)
+  if (direct !== undefined) return direct
+  const code = Number.parseInt(key, 16)
+  if (!Number.isFinite(code)) return undefined
+  for (const range of cmap.ranges) {
+    if (key.length === range.width && code >= range.min && code <= range.max) {
+      return hexToUtf16String(incrementCMapTarget(range.target, code - range.min))
+    }
+  }
+  return undefined
+}
+
 function parseToUnicodeCMap(text: string): FontCMap | null {
   const map = new Map<string, string>()
+  const ranges: CMapRangeMapping[] = []
   const keyLengths = new Set<number>()
   const codespaceRanges: CMapRange[] = []
   const record = (codeHex: string, targetHex: string): void => {
@@ -400,18 +479,18 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
           record((start + i).toString(16).padStart(width, '0'), targets[i] ?? '')
         }
       } else if (m[4] !== undefined) {
-        let dst = Number.parseInt(m[4], 16)
-        const limit = Math.min(end, start + 4096)
-        for (let code = start; code <= limit; code += 1, dst += 1) {
-          record(code.toString(16).padStart(width, '0'), dst.toString(16).padStart(4, '0'))
+        if (end >= start) {
+          keyLengths.add(width)
+          ranges.push({ min: start, max: end, width, target: m[4] ?? '' })
         }
       }
     }
   }
-  if (map.size === 0) return null
+  if (map.size === 0 && ranges.length === 0) return null
   const sortedLengths = [...keyLengths].sort((a, b) => b - a)
   return {
     map,
+    ranges,
     keyLengths: sortedLengths,
     minKeyLength: sortedLengths[sortedLengths.length - 1] ?? 2,
     codespaceRanges,
@@ -602,7 +681,7 @@ function decodeHexPayload(hexRaw: string, cmap: FontCMap | null): string {
       let matched = false
       for (const len of cmap.keyLengths) {
         const chunk = hex.slice(i, i + len)
-        const mapped = chunk.length === len ? cmap.map.get(chunk) : undefined
+        const mapped = chunk.length === len ? lookupFontCMap(cmap, chunk) : undefined
         if (mapped !== undefined) {
           out += mapped
           i += len
@@ -658,7 +737,7 @@ function decodeLiteralString(raw: string, cmap: FontCMap | null): string {
       let out = ''
       for (const b of bytes) {
         const key = b.toString(16).padStart(2, '0').toUpperCase()
-        const mapped = cmap.map.get(key)
+        const mapped = lookupFontCMap(cmap, key)
         if (mapped !== undefined) {
           out += mapped
         } else if ((b >= 0x20 && b <= 0x7e) || b === 0x09 || b === 0x0a || b === 0x0d) {

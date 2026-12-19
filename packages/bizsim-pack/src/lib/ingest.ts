@@ -311,7 +311,7 @@ function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: strin
       : { status: 'converted', format: ext.slice(1), markdown, meta: { sheetCount } }
   }
   if (ext === '.csv' || ext === '.tsv') {
-    const rawText = UTF8_STRICT.decode(buf)
+    const rawText = assertSafeTextBpBuffer(buf, relPath)
     const rows = parseDelimitedTextRows(rawText, ext === '.tsv' ? '\t' : ',')
     const headerRow = rows[0]
     if (!headerRow) return { status: 'empty_document', format: ext.slice(1), markdown: '', meta: {} }

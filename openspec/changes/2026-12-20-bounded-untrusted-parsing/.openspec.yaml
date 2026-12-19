@@ -1,0 +1,9 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "run/lifecycle::Intake ingest copies and converts closed-format documents or directories into a workspace inbox"
+  - "run/lifecycle::Case init guards binary BPs and atomically freezes a staged inbox into input materials"
+  - "run/evidence::Session-log adapter reads supported generations safely and skips corrupt JSONL rows"
+  - "run/evidence::Trajectory diagnosis analyzes a run's session tree read-only"
+x-schema-rev: 4

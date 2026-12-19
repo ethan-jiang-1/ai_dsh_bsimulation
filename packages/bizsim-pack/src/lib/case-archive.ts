@@ -134,10 +134,16 @@ export function restoreCase(archivedDir: string, { to = null }: { readonly to?: 
       const sidecarFile = sidecarFor(resolvedSource)
       const sidecar = readOptionalJson(sidecarFile, 'archive sidecar')
       const original = sidecar?.original_basename ?? path.basename(resolvedSource).split('__')[0] ?? state.run_id
-      const leaf = path.basename(asText(original))
-      const safeLeaf = leaf === '' || leaf === '.' || leaf === '..' ? state.run_id : leaf
-      const candidate = to ? path.resolve(to) : path.join(runsRoot, safeLeaf)
-      const workspace = path.dirname(path.dirname(candidate))
+      const originalText = asText(original)
+      const leaf = path.basename(originalText)
+      let candidate = to ? path.resolve(to) : null
+      if (candidate === null) {
+        if (leaf === '' || leaf === '.' || leaf === '..' || leaf !== originalText) {
+          throw new Error(`archive sidecar has an unsafe original basename: ${JSON.stringify(originalText)}; pass an explicit restore target`)
+        }
+        candidate = path.join(runsRoot, leaf)
+      }
+      const workspace = path.dirname(runsRoot)
 
       return withCaseMove(
         {

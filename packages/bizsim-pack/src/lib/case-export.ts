@@ -216,8 +216,10 @@ export function importCase(archiveFile: string, targetDir: string): { readonly t
         { target: resolvedTarget, prefix: `.${path.basename(resolvedTarget)}.import-`, replaceEmptyTarget: targetExists },
         (staging) => {
           for (const file of manifest.files) {
+            const basename = path.posix.basename(file.path)
+            if (isSessionLogName(basename) || /^session\.jsonl(?:\.zstd)?$/.test(basename)) continue
             const filePath = path.join(staging, file.path)
-            const mode = file.path === 'bin/bsim' ? 0o755 : 0o644
+            const mode = 0o644
             const data = file.path === 'state.json' ? importedStateData : (entries.get(file.path) ?? Buffer.alloc(0))
             writeKernelFile(filePath, data, mode)
           }

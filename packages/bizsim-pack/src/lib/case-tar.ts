@@ -225,7 +225,7 @@ export function readTar(file: string): Map<string, Buffer> {
     if (Buffer.byteLength(rel, 'utf8') > MAX_PATH_BYTES) throw new Error(`tar path is too long: ${rel}`)
     if (!safeArchivePath(rel)) throw new Error(`unsafe archive path: ${rel}`)
     if (type !== 0 && type !== 0x30) throw new Error(`unsupported tar entry type for ${rel}`)
-    const lower = rel.toLowerCase()
+    const lower = rel.normalize('NFC').toLowerCase()
     if (files.has(rel)) throw new Error(`duplicate tar entry: ${rel}`)
     if (seenLower.has(lower)) throw new Error(`case-insensitive duplicate tar entry: ${rel}`)
     seenLower.add(lower)

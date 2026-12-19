@@ -22,7 +22,24 @@ export interface XlsxExtractionResult {
 }
 
 export function decodeXmlEntities(text: unknown): string {
-  return asText(text).replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (match, entity: string) => {
+  const raw = asText(text)
+  if (!raw.includes('<![CDATA[')) return decodeXmlEntitiesPlain(raw)
+  let out = ''
+  let cursor = 0
+  while (cursor < raw.length) {
+    const start = raw.indexOf('<![CDATA[', cursor)
+    if (start < 0) { out += decodeXmlEntitiesPlain(raw.slice(cursor)); break }
+    out += decodeXmlEntitiesPlain(raw.slice(cursor, start))
+    const end = raw.indexOf(']]>', start + 9)
+    if (end < 0) { out += raw.slice(start); break }
+    out += raw.slice(start + 9, end)
+    cursor = end + 3
+  }
+  return out
+}
+
+function decodeXmlEntitiesPlain(raw: string): string {
+  return raw.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (match, entity: string) => {
     if (entity.startsWith('#x') || entity.startsWith('#X')) {
       const code = Number.parseInt(entity.slice(2), 16)
       return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match
@@ -35,8 +52,22 @@ export function decodeXmlEntities(text: unknown): string {
   })
 }
 
+function stripXmlTagPrefixes(xml: string): string {
+  return xml.replace(/<(\/?)[A-Za-z_][A-Za-z0-9_.-]*:/g, '<$1')
+}
+
 function stripXmlComments(xml: string): string {
-  return xml.replace(/<!--[\s\S]*?-->/g, '')
+  let out = ''
+  let cursor = 0
+  while (cursor < xml.length) {
+    const start = xml.indexOf('<!--', cursor)
+    if (start < 0) { out += xml.slice(cursor); break }
+    out += xml.slice(cursor, start)
+    const end = xml.indexOf('-->', start + 4)
+    if (end < 0) break
+    cursor = end + 3
+  }
+  return out
 }
 
 function unwrapOuterTag(tagXml: string): string {
@@ -89,65 +120,25 @@ function stripBalancedTagBlocks(xml: string, tagName: string): string {
   return out
 }
 
-function unwrapAlternateContent(xml: string): string {
+function unwrapAlternateContent(xml: string, depth = 0): string {
+  if (depth > 64) throw new Error('OOXML AlternateContent nesting exceeds depth limit')
+  const { ranges } = collectBalancedTagRanges(xml, 'mc:AlternateContent')
+  if (ranges.length === 0) return xml
   let result = ''
   let cursor = 0
-  const openTag = '<mc:AlternateContent'
-  const closeTag = '</mc:AlternateContent>'
-  while (cursor < xml.length) {
-    const start = xml.indexOf(openTag, cursor)
-    if (start < 0) {
-      result += xml.slice(cursor)
-      break
-    }
-    const nextChar = xml[start + openTag.length]
-    if (nextChar && !/[\s/>]/.test(nextChar)) {
-      result += xml.slice(cursor, start + openTag.length)
-      cursor = start + openTag.length
-      continue
-    }
+  for (const [start, end] of ranges) {
     result += xml.slice(cursor, start)
-    const gt = xml.indexOf('>', start)
-    if (gt < 0) {
-      result += xml.slice(start)
-      break
-    }
-    if (xml[gt - 1] === '/') {
-      cursor = gt + 1
-      continue
-    }
-    let depth = 1
-    let scan = gt + 1
-    let end = -1
-    while (scan < xml.length && depth > 0) {
-      const nextOpen = xml.indexOf(openTag, scan)
-      const nextClose = xml.indexOf(closeTag, scan)
-      if (nextClose < 0) break
-      if (nextOpen >= 0 && nextOpen < nextClose) {
-        const ch = xml[nextOpen + openTag.length]
-        if (!ch || /[\s/>]/.test(ch)) depth += 1
-        scan = nextOpen + openTag.length
-      } else {
-        depth -= 1
-        scan = nextClose + closeTag.length
-        if (depth === 0) end = scan
-      }
-    }
-    if (end < 0) {
-      result += xml.slice(start)
-      break
-    }
-    const inner = xml.slice(gt + 1, end - closeTag.length)
+    const inner = unwrapOuterTag(xml.slice(start, end))
     const choices = extractBalancedTags(inner, 'mc:Choice').map(unwrapOuterTag)
     if (choices.length > 0) {
-      result += unwrapAlternateContent(choices.join(''))
+      result += unwrapAlternateContent(choices.join(''), depth + 1)
     } else {
       const fallbacks = extractBalancedTags(inner, 'mc:Fallback').map(unwrapOuterTag)
-      result += unwrapAlternateContent(fallbacks.join(''))
+      result += unwrapAlternateContent(fallbacks.join(''), depth + 1)
     }
     cursor = end
   }
-  return result
+  return result + xml.slice(cursor)
 }
 
 const TRACKED_DELETION_TAGS = ['w:del', 'w:moveFrom', 'w:rPrChange', 'w:pPrChange', 'w:tblPrChange', 'w:trPrChange', 'w:tcPrChange', 'w:sectPrChange']
@@ -372,6 +363,7 @@ function orderedSlides(entries: ReadonlyMap<string, Buffer>): {
   const presBuf = entries.get('ppt/presentation.xml')
   const relsBuf = entries.get('ppt/_rels/presentation.xml.rels')
   let rawSlides: { path: string; buf: Buffer }[] = []
+  const seenSlides = new Set<string>()
   if (presBuf && relsBuf) {
     const rels = parseRelsMap(stripXmlComments(relsBuf.toString('utf8')))
     for (const match of stripXmlComments(presBuf.toString('utf8')).matchAll(/<p:sldId\b[^>]*\br:id=["']([^"']+)["']/g)) {
@@ -379,13 +371,17 @@ function orderedSlides(entries: ReadonlyMap<string, Buffer>): {
       if (!rel) continue
       const target = resolveZipRelPath('ppt', rel.target)
       const slideBuf = entries.get(target)
-      if (slideBuf) rawSlides.push({ path: target, buf: slideBuf })
+      if (slideBuf && !seenSlides.has(target)) {
+        seenSlides.add(target)
+        rawSlides.push({ path: target, buf: slideBuf })
+      }
     }
   }
   if (rawSlides.length === 0) {
     rawSlides = [...entries.entries()]
       .filter(([name]) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
       .sort(([a], [b]) => Number.parseInt(a.match(/\d+/)?.[0] ?? '0', 10) - Number.parseInt(b.match(/\d+/)?.[0] ?? '0', 10))
+      .filter(([slidePath]) => !seenSlides.has(slidePath))
       .map(([slidePath, buf]) => ({ path: slidePath, buf }))
   }
   const visible = rawSlides.filter(s => !isHiddenSlideXml(s.buf.toString('utf8')))
@@ -474,7 +470,7 @@ const XLSX_MAX_ROWS = 200
 const XLSX_MAX_COLS = 64
 
 function parseSharedStringsXml(xml: string): string[] {
-  const clean = stripXmlComments(xml)
+  const clean = stripXmlComments(stripXmlTagPrefixes(xml))
   const strings: string[] = []
   for (const si of clean.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
     const withoutPhonetic = (si[1] ?? '').replace(/<rPh\b[^>]*>[\s\S]*?<\/rPh>/g, '')
@@ -521,7 +517,7 @@ function parseXlsxCellValue(attrs: string, body: string, sharedStrings: readonly
 }
 
 function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { rows: string[][]; truncated: boolean } {
-  const clean = stripXmlComments(xml)
+  const clean = stripXmlComments(stripXmlTagPrefixes(xml))
   const rows: string[][] = []
   let truncated = false
   for (const rowXml of extractBalancedTags(clean, 'row')) {
@@ -550,9 +546,10 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
   const wbBuf = entries.get('xl/workbook.xml')
   const relsBuf = entries.get('xl/_rels/workbook.xml.rels')
   const sheets: { name: string; buf: Buffer }[] = []
+  const seenSheets = new Set<string>()
   if (wbBuf && relsBuf) {
-    const rels = parseRelsMap(stripXmlComments(relsBuf.toString('utf8')))
-    for (const m of stripXmlComments(wbBuf.toString('utf8')).matchAll(/<sheet\b([^>]+)\/?>/g)) {
+    const rels = parseRelsMap(stripXmlComments(stripXmlTagPrefixes(relsBuf.toString('utf8'))))
+    for (const m of stripXmlComments(stripXmlTagPrefixes(wbBuf.toString('utf8'))).matchAll(/<sheet\b([^>]+)\/?>/g)) {
       const attrs = m[1] ?? ''
       const name = decodeXmlEntities(/\bname=["']([^"']+)["']/.exec(attrs)?.[1] ?? `Sheet ${sheets.length + 1}`)
       const rid = /\br:id=["']([^"']+)["']/.exec(attrs)?.[1]
@@ -560,12 +557,17 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
       if (!rel) continue
       const target = resolveZipRelPath('xl', rel.target)
       const buf = entries.get(target)
-      if (buf) sheets.push({ name, buf })
+      if (buf && !seenSheets.has(target)) {
+        seenSheets.add(target)
+        sheets.push({ name, buf })
+      }
     }
   }
   if (sheets.length === 0) {
     for (const [entryName, buf] of [...entries.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       if (/^xl\/worksheets\/sheet\d+\.xml$/.test(entryName)) {
+        if (seenSheets.has(entryName)) continue
+        seenSheets.add(entryName)
         sheets.push({ name: path.posix.basename(entryName, '.xml'), buf })
       }
     }

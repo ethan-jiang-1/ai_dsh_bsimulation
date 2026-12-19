@@ -240,6 +240,16 @@ export function describeSessionLookup(sessionId: string): SessionLookupDescripti
 }
 
 const ZSTD_MAGIC = 0xfd2fb528
+const MAX_ZSTD_FRAME_BYTES = 64 * 1024 * 1024
+
+function zstdDecompressBounded(frame: Buffer, maxOutputLength: number): Buffer | null {
+  try {
+    return zlib.zstdDecompressSync(frame, { maxOutputLength })
+  } catch (error) {
+    if (error instanceof Error) return null
+    throw error
+  }
+}
 
 /**
  * Frame offsets over `buf`. A head-only reader passes a prefix of the file, so the
@@ -283,7 +293,13 @@ function scanFrames(buf: Buffer, { allowTruncated = false } = {}): (readonly [nu
 }
 
 function decompressZstdFrames(raw: Buffer, frames: readonly (readonly [number, number])[]): Buffer {
-  return Buffer.concat(frames.map(([start, end]) => zlib.zstdDecompressSync(raw.subarray(start, end))))
+  const parts: Buffer[] = []
+  for (const [start, end] of frames) {
+    const part = zstdDecompressBounded(raw.subarray(start, end), MAX_ZSTD_FRAME_BYTES)
+    if (part === null) throw new Error('session log exceeds decompressed size limit')
+    parts.push(part)
+  }
+  return Buffer.concat(parts)
 }
 
 /**
@@ -321,11 +337,9 @@ export function readSessionTailText(logPath: string, windowBytes = 128 * 1024): 
     let frame = buf.subarray(last)
     // The tail may be cut by a crash: keep the longest prefix that decompresses.
     for (let attempt = 0; attempt < 4 && frame.length > 8; attempt += 1) {
-      try {
-        return zlib.zstdDecompressSync(frame).toString('utf8')
-      } catch {
-        frame = frame.subarray(0, frame.length - 1)
-      }
+      const decoded = zstdDecompressBounded(frame, windowBytes)
+      if (decoded !== null) return decoded.toString('utf8')
+      frame = frame.subarray(0, frame.length - 1)
     }
     return ''
   } catch {
@@ -419,7 +433,9 @@ export function forEachSessionEvent(logPath: string, visit: SessionEventVisitor)
     if (!frames) throw new Error('bad zstd framing')
     const decoder = new StringDecoder('utf8')
     for (const [start, end] of frames) {
-      feeder.feed(decoder.write(zlib.zstdDecompressSync(raw.subarray(start, end))))
+      const part = zstdDecompressBounded(raw.subarray(start, end), MAX_ZSTD_FRAME_BYTES)
+      if (part === null) throw new Error('session log exceeds decompressed size limit')
+      feeder.feed(decoder.write(part))
       if (feeder.stats().stopped) break
     }
     if (!feeder.stats().stopped) feeder.feed(decoder.end(), true)
@@ -498,7 +514,9 @@ function forEachSessionHeadEvent(logPath: string, visit: SessionEventVisitor): v
   const decoder = new StringDecoder('utf8')
   for (const [start, end] of frames) {
     if (feeder.stats().stopped || consumed >= META_HEAD_BYTES) break
-    const text = decoder.write(zlib.zstdDecompressSync(raw.subarray(start, end)))
+    const part = zstdDecompressBounded(raw.subarray(start, end), HEADER_HEAD_BYTES)
+    if (part === null) break
+    const text = decoder.write(part)
     consumed += text.length
     feeder.feed(text)
   }
@@ -581,7 +599,9 @@ export function readSessionHeader(
   const decoder = new StringDecoder('utf8')
   let carry = ''
   for (const [start, end] of frames) {
-    const chunk = carry + decoder.write(zlib.zstdDecompressSync(buf.subarray(start, end)))
+    const part = zstdDecompressBounded(buf.subarray(start, end), HEADER_HEAD_BYTES)
+    if (part === null) return null
+    const chunk = carry + decoder.write(part)
     const lines = chunk.split('\n')
     carry = lines.pop() ?? ''
     const event = firstSessionEvent(lines.join('\n'))
