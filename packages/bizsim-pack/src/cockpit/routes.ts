@@ -164,6 +164,12 @@ function runSetRefusal(req: CockpitRouteRequest): { readonly code: string; reado
   return null
 }
 
+function nulRunRefusal(value: string | null): { readonly error: string; readonly code: string } | null {
+  return value !== null && value.includes('\0')
+    ? { error: 'run path contains a NUL byte', code: 'invalid-run' }
+    : null
+}
+
 function symlinkedRunRefusal(run: string): { readonly error: string; readonly code: string } | null {
   const resolved = path.resolve(run)
   if (lstatOrNull(resolved)?.isSymbolicLink()) {
@@ -253,9 +259,9 @@ function projectionRoute(
     return
   }
   const url = new URL(req.url ?? '/', 'http://localhost')
-  const rawRun = url.searchParams.get('run')
-  if (rawRun !== null && rawRun.includes('\0')) {
-    send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+  const nulRun = nulRunRefusal(url.searchParams.get('run'))
+  if (nulRun) {
+    send(res, 400, nulRun)
     return
   }
   const onRunSet = runSetRefusal(req)
@@ -340,9 +346,9 @@ function finalRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: Coc
     send(res, 405, { error: 'FINAL is a read-only route; use GET', code: 'method-not-allowed' })
     return
   }
-  const rawRun = new URL(req.url ?? '/', 'http://localhost').searchParams.get('run')
-  if (rawRun !== null && rawRun.includes('\0')) {
-    send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+  const nulRun = nulRunRefusal(new URL(req.url ?? '/', 'http://localhost').searchParams.get('run'))
+  if (nulRun) {
+    send(res, 400, nulRun)
     return
   }
   const onRunSet = runSetRefusal(req)
@@ -992,8 +998,9 @@ function acceptPackRoute(): RouteHandler {
       send(res, 400, { error: 'run must be an absolute run directory path', code: 'invalid-run' })
       return
     }
-    if (rawRun.includes('\0')) {
-      send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+    const nulRun = nulRunRefusal(rawRun)
+    if (nulRun) {
+      send(res, 400, nulRun)
       return
     }
     const target = path.resolve(rawRun)

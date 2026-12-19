@@ -150,8 +150,7 @@ test('FullLifecycleDossier keeps a stale projection non-actionable', () => {
   const outer = deriveCaseViewModel({ view, lang: 'en', wsConnected: true } as never)
   assert.equal(outer.situation.fault, 'sync_stale')
   assert.equal(outer.situation.canAct, false)
-  const globals = globalThis as unknown as { React?: unknown }
-  const previousGlobalReact = globals.React
+  const previousGlobalReact = Reflect.get(globalThis, 'React')
   const primitives = new Proxy({}, {
     get: (_target, prop) => {
       if (prop === 'cn') return (...xs: unknown[]) => xs.filter(Boolean).join(' ')
@@ -162,7 +161,7 @@ test('FullLifecycleDossier keeps a stale projection non-actionable', () => {
       }
     },
   })
-  globals.React = React
+  Reflect.set(globalThis, 'React', React)
   try {
     setDshPrimitives(primitives)
     const translator = (key: string): string => key
@@ -185,7 +184,7 @@ test('FullLifecycleDossier keeps a stale projection non-actionable', () => {
     assert.equal(freshHtml.includes('dossier.syncStaleBanner'), false)
   } finally {
     setDshPrimitives(null)
-    globals.React = previousGlobalReact
+    Reflect.set(globalThis, 'React', previousGlobalReact)
   }
 })
 
@@ -280,7 +279,7 @@ test('route input refusals leave no partial writes, batch degradation is per wor
   assert.throws(() => createCase({ workspace: freshWs, question: '## Heading', bpText: 'valid plan', home: path.join(root, 'home') }))
   assert.equal(fs.existsSync(path.join(freshWs, 'runs/.gitignore')), false)
   assert.equal(fs.existsSync(path.join(freshWs, 'runs')), false)
-  assert.equal(isDshDefaultWorkspace('/Users/u/Documents/deepseek-harness/default-workspace/sub'), true)
+  assert.equal(isDshDefaultWorkspace(path.join(os.homedir(), 'Documents/deepseek-harness/default-workspace/sub')), true)
 
   const okWs = path.join(root, 'ok-ws')
   const deniedWs = path.join(root, 'denied-ws')
