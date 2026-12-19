@@ -60,7 +60,9 @@ diff --git a/packages/bizsim-pack/src/lib/gates/brief.ts b/packages/bizsim-pack/
 index 9b298c01..706b700a 100644
 --- a/packages/bizsim-pack/src/lib/gates/brief.ts
 +++ b/packages/bizsim-pack/src/lib/gates/brief.ts
-@@ -9,7 +9,6 @@ import {
+@@ -7,11 +7,10 @@ import {
+   BRIEF_SCHEMA_VERSION,
+   assessmentPath,
    briefStatus,
    readRegion,
    regionDigest,
@@ -68,7 +70,11 @@ index 9b298c01..706b700a 100644
    type DecisionBrief,
  } from '../brief.ts'
  import { GrammarError, isPlaceholderText } from '../document.ts'
-@@ -27,14 +26,7 @@ function isPlaceholderLine(trimmed: string): boolean {
+ import { decisionRows } from '../decisions.ts'
+ import { asText, errorMessageOf } from '../value.ts'
+@@ -25,18 +24,11 @@ function isPlaceholderLine(trimmed: string): boolean {
+   if (PLACEHOLDER_LINE.test(trimmed)) return true
+   const stripped = trimmed.replace(/^(?:\*|-\s*)/, '').trim()
    return stripped !== '' && isPlaceholderText(stripped)
  }
  
@@ -84,7 +90,11 @@ index 9b298c01..706b700a 100644
    const files = caseFiles(runDir)
    if (!files.exists(file)) {
      errors.push(`missing ${path.relative(runDir, file)}`)
-@@ -56,9 +48,6 @@ function regionErrors(
+     return
+   }
+@@ -54,13 +46,10 @@ function regionErrors(
+   if (!region) {
+     errors.push(`${label} has no marked decision-brief region`)
      return
    }
    if (actual !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`)
@@ -94,7 +104,11 @@ index 9b298c01..706b700a 100644
    for (const line of region.body.split('\n')) {
      const trimmed = line.trim()
      if (isPlaceholderLine(trimmed)) {
-@@ -117,16 +106,15 @@ function checkBriefInner(runDir: string): GateCheckResult {
+       errors.push(`${label} brief region still has a placeholder: ${trimmed}`)
+     }
+@@ -115,20 +104,19 @@ function checkBriefInner(runDir: string): GateCheckResult {
+     const why = status.readiness.errors?.length ? `: ${status.readiness.errors.slice(0, 3).join('; ')}` : ''
+     errors.push(`readiness not_ready${why}`)
    }
  
    const digest = status.digest ?? ''
@@ -113,11 +127,15 @@ index 9b298c01..706b700a 100644
      const text = caseFiles(runDir).read(final.path)
      for (const section of V9_FINAL_SECTIONS) {
        if (section === 'Evidence map' || section === 'Decision brief') continue
+       const body = sectionBody(text, section)
+       if (body === null) continue
 diff --git a/packages/bizsim-pack/src/lib/gates/final.ts b/packages/bizsim-pack/src/lib/gates/final.ts
 index db60fc13..385db648 100644
 --- a/packages/bizsim-pack/src/lib/gates/final.ts
 +++ b/packages/bizsim-pack/src/lib/gates/final.ts
-@@ -4,7 +4,7 @@ import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../r
+@@ -2,11 +2,11 @@ import path from 'node:path'
+ import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.ts'
+ import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../read.ts'
  import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts'
  import { stateSchemaVersion } from '../compat.ts'
  import { readState, type RunState } from '../state.ts'
@@ -126,7 +144,11 @@ index db60fc13..385db648 100644
  import { GrammarError, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
  import { asText, errorMessageOf, isRecord } from '../value.ts'
  import type { GateCheckResult } from './read-state.ts'
-@@ -258,15 +258,8 @@ function checkFinalInner(runDir: string): GateCheckResult {
+ 
+ /** Required sections of a legacy (pre-v9) FINAL deliverable. */
+@@ -256,19 +256,12 @@ function checkFinalInner(runDir: string): GateCheckResult {
+     if (region) {
+       let brief: DecisionBrief | null = null
        try { ({ brief } = readBrief(runDir)) } catch { brief = null }
        if (!brief) {
          errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid')
@@ -144,11 +166,14 @@ index db60fc13..385db648 100644
        }
      } else if (!threw) {
        errors.push('FINAL has no marked decision-brief region')
+     }
+   }
 diff --git a/packages/bizsim-pack/src/lib/gates/structure.ts b/packages/bizsim-pack/src/lib/gates/structure.ts
 index 63027eb0..9787263b 100644
 --- a/packages/bizsim-pack/src/lib/gates/structure.ts
 +++ b/packages/bizsim-pack/src/lib/gates/structure.ts
-@@ -2,7 +2,7 @@ import path from 'node:path'
+@@ -1,10 +1,10 @@
+ import path from 'node:path'
  import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../read.ts'
  import { basisDigest } from '../digest.ts'
  import { keyLines, normalizeLines, parseDocument, unfencedText } from '../document.ts'
@@ -157,7 +182,11 @@ index 63027eb0..9787263b 100644
  import { hasDecisionTypeAt } from '../ledger.ts'
  import { stateSchemaVersion } from '../compat.ts'
  import { phaseGates } from './phase-gates.ts'
-@@ -79,30 +79,8 @@ function compassValue(text: string, field: string): string | null {
+ import { readState, sha256, simulationMethodOf, type RunState } from '../state.ts'
+ import { getNodeSimulationMethod } from '../methods/registry.ts'
+@@ -77,34 +77,12 @@ function compassValue(text: string, field: string): string | null {
+   return null
+ }
  
  /** The exact `- Gate:` text the writer derives for this state, or null when the
   * runtime branch depends on facts the compass does not carry (reviewed). */
@@ -189,7 +218,11 @@ index 63027eb0..9787263b 100644
    let target: string | null = null
    if (state.phase === 'intake') target = 'framed'
    else if (state.phase === 'framed') target = 'basis'
-@@ -153,7 +131,7 @@ function compassHeaderErrors(compass: string, runDir: string, versionedRun: bool
+   else if (state.phase === 'basis') target = 'simulated'
+   else if (state.phase === 'simulated') target = 'reviewed'
+@@ -151,11 +129,11 @@ function compassHeaderErrors(compass: string, runDir: string, versionedRun: bool
+     }
+   }
    return errors
  }
  
@@ -198,7 +231,11 @@ index 63027eb0..9787263b 100644
    const errors: string[] = []
    const schemaVer = stateSchemaVersion(state)
    const expected: readonly [string, string][] = [
-@@ -189,7 +167,7 @@ function compassFieldErrors(compass: string, state: RunState, versionedRun: bool
+     ['phase', state.phase],
+     ['run_type', state.run_type],
+@@ -187,11 +165,11 @@ function compassFieldErrors(compass: string, state: RunState, versionedRun: bool
+   const gateRow = keyLines(parseDocument(compass)).find(row => row.key === 'gate')
+   const gateLine = gateRow === undefined ? null : gateRow.value.trim()
    if (gateLine === null) {
      if (versionedRun) errors.push('CURRENT.md is missing the Gate line')
    } else {
@@ -207,7 +244,11 @@ index 63027eb0..9787263b 100644
      if (expectedGate !== null && gateLine !== expectedGate) {
        errors.push(`CURRENT.md Gate line is not derived from state.json (expected ${expectedGate}, got ${gateLine})`)
      }
-@@ -202,7 +180,7 @@ function compassErrors(compass: string, state: RunState, runDir: string): string
+   }
+   return errors
+@@ -200,11 +178,11 @@ function compassFieldErrors(compass: string, state: RunState, versionedRun: bool
+ /** CURRENT.md must agree with every field it derives from state (BUG-142). */
+ function compassErrors(compass: string, state: RunState, runDir: string): string[] {
    const versionedRun = Number.isInteger(state.run_schema_version)
    return [
      ...compassHeaderErrors(compass, runDir, versionedRun),
@@ -215,6 +256,9 @@ index 63027eb0..9787263b 100644
 +    ...compassFieldErrors(compass, state, versionedRun),
    ]
  }
+ 
+ /** A present BP.source.json note is data: it must match state and stay relative (BUG-153). */
+ function bpNoteErrors(runDir: string, state: RunState): string[] {
 ````
 
 ## 修复关联
