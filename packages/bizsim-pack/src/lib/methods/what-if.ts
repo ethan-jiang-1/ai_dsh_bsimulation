@@ -389,6 +389,16 @@ function deriveMetricLabel(
   return clipStudioText(SHARED_METRIC_LABELS[formulaRef] || metricId || formulaRef, 80)
 }
 
+function repeatedDerivedMetricIds(rawDerived: readonly unknown[]): Set<string> {
+  const counts = new Map<string, number>()
+  for (const entry of rawDerived) {
+    if (!isRecord(entry)) continue
+    const metricId = clipStudioText(entry.metric_id ?? '', 64)
+    if (metricId) counts.set(metricId, (counts.get(metricId) ?? 0) + 1)
+  }
+  return new Set([...counts].filter(([, count]) => count > 1).map(([id]) => id))
+}
+
 /** Project read-only `what-if` derived metrics and numeric Basis subset for Decision Studio. */
 export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = createStudioModelProjector(
   DEFAULT_SIMULATION_METHOD,
@@ -418,18 +428,13 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
       }
     }
     const rawDerived = Array.isArray(doc.derived) ? doc.derived : []
-    const metricIdCounts = new Map<string, number>()
-    for (const entry of rawDerived) {
-      if (!isRecord(entry)) continue
-      const metricId = clipStudioText(entry.metric_id ?? '', 64)
-      if (metricId) metricIdCounts.set(metricId, (metricIdCounts.get(metricId) ?? 0) + 1)
-    }
+    const repeatedMetricIds = repeatedDerivedMetricIds(rawDerived)
     const derived: StudioDerivedMetric[] = []
     const referencedNumeric: Record<string, number> = {}
     for (const entry of rawDerived) {
       if (!isRecord(entry)) continue
       const metricId = clipStudioText(entry.metric_id ?? '', 64)
-      if (!metricId || (metricIdCounts.get(metricId) ?? 0) > 1) continue
+      if (!metricId || repeatedMetricIds.has(metricId)) continue
       const md: MetricMdMeta = mdById.get(metricId) ?? {}
       const formulaRef = clipStudioText(entry.formula_ref || md.formula_ref || '', 64)
       if (!Object.prototype.hasOwnProperty.call(FORMULAS, formulaRef)) continue
