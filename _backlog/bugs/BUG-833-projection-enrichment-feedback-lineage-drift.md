@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
@@ -51,7 +51,72 @@ family: cockpit-projection-truth
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 G12 的 readErrors=0 却出现 unreadable blocker（situation corrupt/false），FEEDBACK 目录时 errors=0/readErrors=0，history/iter-0 时 rerunCount=0；Round 1 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 通过。
+- 变异: `pnpm backlog:prove-red BUG-833-projection-enrichment-feedback-lineage-drift` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/cockpit/projection.ts b/packages/bizsim-pack/src/cockpit/projection.ts
+index 53d484c0..382eabbf 100644
+--- a/packages/bizsim-pack/src/cockpit/projection.ts
++++ b/packages/bizsim-pack/src/cockpit/projection.ts
+@@ -774,8 +773,5 @@ export function buildProjection(runDir: string): RunProjection {
+   }
+   for (const line of gateErrors) pushUniqueError(errors, line)
+   for (const line of readFailures) pushUniqueError(errors, line)
+-  return {
+-    ...payload,
+-    blockers: enriched.blockers.filter(blocker => blocker.kind !== 'unreadable' || readFailures.includes(blocker.message)),
+-  }
++  return payload
+ }
+diff --git a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
+index 5e414c8c..618a50d9 100644
+--- a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
++++ b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
+@@ -216,24 +214,20 @@ function collectPublishState(
+ 
+ function collectLineageState(runDir: string, state: RunState, errors: string[]): ProjectionLineage {
+   const files = caseFiles(runDir)
+-  const iterations = new Set<string>()
+-  for (const dir of ['reruns', 'history']) {
+-    const target = path.join(runDir, dir)
+-    try {
+-      if (files.exists(target)) {
+-        for (const name of files.list(target)) {
+-          if (/^iter-\d+$/i.test(name)) iterations.add(name.toLowerCase())
+-        }
+-      }
+-    } catch (error) {
+-      recordReadFailure(errors, dir, error)
++  let rerunCount = 0
++  const rerunsDir = path.join(runDir, 'reruns')
++  try {
++    if (files.exists(rerunsDir)) {
++      rerunCount = files.list(rerunsDir).filter(name => /^iter-\d+$/i.test(name)).length
+     }
++  } catch (error) {
++    recordReadFailure(errors, 'reruns', error)
+   }
+   const parentRun = isRecord(state) && typeof state.parent_run === 'string' ? state.parent_run : null
+   return {
+     parentRun,
+     iteration: state.iteration,
+-    rerunCount: iterations.size,
++    rerunCount,
+   }
+ }
+ 
+@@ -267,7 +261,7 @@ function collectFeedbackNotes(runDir: string, errors: string[]): ProjectionFeedb
+   }
+   const entries: ProjectionFeedbackEntry[] = []
+   try {
+-    if (files.exists(file)) {
++    if (files.exists(file) && files.stat(file)?.isFile()) {
+       for (const { cells } of tableRows(parseDocument(files.read(file)))) {
+         if (cells.length < 8) continue
+         entries.push({
+````
 
 ## 修复关联
 

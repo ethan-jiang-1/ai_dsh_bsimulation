@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -47,7 +47,58 @@ family: none
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 workingDirectory.set 失败后 s2Owner=null、s2Rev=1（原 session-old、rev=0）；Round 1 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 通过。
+- 变异: `pnpm backlog:prove-red BUG-831-enter-session-failed-takeover-mutation` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/host/workspace.ts b/packages/bizsim-pack/src/host/workspace.ts
+index b98cefc7..d66edf7d 100644
+--- a/packages/bizsim-pack/src/host/workspace.ts
++++ b/packages/bizsim-pack/src/host/workspace.ts
+@@ -7,7 +7,6 @@ import { releaseOwnerForTakeover } from '../lib/trace.ts'
+ import { refreshCaseCliShims } from '../lib/pack-accept.ts'
+ import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
+ import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
+-import { readState, withLock, writeCurrent, writeStateAtomic, type RunState } from '../lib/state.ts'
+ import { hostService, hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
+ 
+ /** The renderable-run predicate shared with the cockpit (`lib/read.ts`). */
+@@ -948,13 +947,11 @@ export async function enterSession(
+   const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' }
+   const wasView = isHostViewSession(ctx, sessionId)
+-  let takeoverSnapshot: RunState | null = null
+   if (mode === 'bind' && takeover && check.owner && check.owner !== sessionId) {
+     // Release the prior non-live owner BEFORE mutating workingDirectory so
+     // any release failure leaves directory untouched and the synchronous
+     // session/event from service.set does not observe a foreign owner.
+     try {
+-      takeoverSnapshot = readState(run)
+       releaseOwnerForTakeover(run, check.owner, sessionId)
+     } catch (error) {
+       return { error: `could not transfer ownership of ${run}: ${errorMessageOf(error)}` }
+@@ -969,19 +966,6 @@ export async function enterSession(
+   } catch (error) {
+     if (wasView) markHostViewSession(ctx, sessionId)
+     else clearHostViewSession(ctx, sessionId)
+-    if (takeoverSnapshot !== null) {
+-      try {
+-        withLock(run, () => {
+-          const current = readState(run)
+-          if (current.session_id === null && current.revision === takeoverSnapshot.revision + 1) {
+-            writeStateAtomic(run, takeoverSnapshot)
+-            writeCurrent(run, takeoverSnapshot)
+-          }
+-        })
+-      } catch (restoreError) {
+-        return { error: `could not bind ${run}: ${errorMessageOf(error)}; could not restore the prior owner (${errorMessageOf(restoreError)})` }
+-      }
+-    }
+     return { error: `could not bind ${run}: ${errorMessageOf(error)}` }
+   }
+   if (mode === 'bind') {
+````
 
 ## 修复关联
 

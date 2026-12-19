@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
@@ -51,7 +51,109 @@ family: cockpit-projection-truth
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 outer=sync_stale/false 而 inner=none/canAct=true，dossier 不渲染 sync-stale banner；Round 1 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 通过。
+- 变异: `pnpm backlog:prove-red BUG-832-full-lifecycle-dossier-drops-sync-stale` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/client/contract/types.ts b/packages/bizsim-pack/src/client/contract/types.ts
+index c846b7ae..06b81076 100644
+--- a/packages/bizsim-pack/src/client/contract/types.ts
++++ b/packages/bizsim-pack/src/client/contract/types.ts
+@@ -520,7 +520,6 @@ export interface DraftAck {
+ export interface BriefPreviewRenderProps {
+   t: Translator
+   p: ProjectionData
+-  syncStale?: boolean | undefined
+   cwd: string
+   sessionId: string | null
+   preferRunHref?: boolean | undefined
+diff --git a/packages/bizsim-pack/src/client/contract/view-model.ts b/packages/bizsim-pack/src/client/contract/view-model.ts
+index ec8cd595..324477f7 100644
+--- a/packages/bizsim-pack/src/client/contract/view-model.ts
++++ b/packages/bizsim-pack/src/client/contract/view-model.ts
+@@ -170,7 +170,6 @@ export interface CaseViewModel {
+ 
+ export function deriveCaseViewModel(options?: {
+   view?: ProjectionViewState | null | undefined
+-  syncStale?: boolean | undefined
+   p?: ProjectionData | null | undefined
+   projection?: ProjectionData | null | undefined
+   processDetail?: ProcessDetail | null | undefined
+@@ -236,7 +235,7 @@ export function deriveCaseViewModel(options?: {
+   const procErrors = normalizeErrors(processDetail?.errors)
+   const studioErrors = normalizeErrors(studioDetail?.errors)
+   const ws = viewState.kind === 'run-set' ? viewState.workspace : null
+-  const syncStale = Boolean(view?.syncStale) || Boolean(opts.syncStale)
++  const syncStale = Boolean(view?.syncStale)
+   const lastSuccessAt = view?.lastSuccessAt ?? null
+   const situation = deriveCaseSituation({
+     projection: proj,
+diff --git a/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx b/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx
+index 0eb1f0c7..d50252c3 100644
+--- a/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx
++++ b/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx
+@@ -68,7 +68,6 @@ export function renderCaseStatusOrNotReady(opts: {
+   return briefNotReady({
+     t: opts.t,
+     p: opts.projection ?? {},
+-    syncStale: opts.vm.syncStale,
+     studio: opts.studio,
+     studioError: opts.studioError,
+     cwd: opts.cwd ?? '',
+diff --git a/packages/bizsim-pack/src/client/decision/brief.tsx b/packages/bizsim-pack/src/client/decision/brief.tsx
+index b2ea4e68..1bf7e1ac 100644
+--- a/packages/bizsim-pack/src/client/decision/brief.tsx
++++ b/packages/bizsim-pack/src/client/decision/brief.tsx
+@@ -356,7 +356,6 @@ export function Brief(props: BriefProps): ReactElement {
+           : renderFullDossier({
+             t,
+             p: p ?? {},
+-            syncStale: vm.syncStale,
+             studio: studioView.data,
+             studioError: key ? studioView.error : null,
+             cwd: cwd ?? '',
+diff --git a/packages/bizsim-pack/src/client/decision/decision-studio.tsx b/packages/bizsim-pack/src/client/decision/decision-studio.tsx
+index 6db510ab..4bb63621 100644
+--- a/packages/bizsim-pack/src/client/decision/decision-studio.tsx
++++ b/packages/bizsim-pack/src/client/decision/decision-studio.tsx
+@@ -31,7 +31,6 @@ export { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab }
+ export interface DecisionDocumentProps {
+   t: Translator
+   p?: ProjectionData | null | undefined
+-  syncStale?: boolean | undefined
+   studio?: StudioData | null | undefined
+   studioError?: string | null | undefined
+   cwd?: string | undefined
+@@ -116,7 +115,6 @@ export function DecisionView(props: {
+   }) ?? decisionDocument({
+     t,
+     p,
+-    syncStale: vm.syncStale,
+     studio: studioView.data,
+     studioError: studioView.error,
+     cwd,
+diff --git a/packages/bizsim-pack/src/client/decision/dossier-sections.tsx b/packages/bizsim-pack/src/client/decision/dossier-sections.tsx
+index 7ca94003..03159082 100644
+--- a/packages/bizsim-pack/src/client/decision/dossier-sections.tsx
++++ b/packages/bizsim-pack/src/client/decision/dossier-sections.tsx
+@@ -111,7 +111,6 @@ function publishSummaryText(t: Translator, p: ProjectionData): { tone: TagTone;
+ export interface DossierRenderProps {
+   t: Translator
+   p: ProjectionData
+-  syncStale?: boolean | undefined
+   studio?: StudioData | null | undefined
+   studioError?: string | null | undefined
+   cwd?: string | undefined
+@@ -897,7 +896,6 @@ export function FullLifecycleDossier(props: DossierRenderProps): ReactElement {
+   const { t, p, studio } = props
+   const vm = deriveCaseViewModel({
+     projection: p,
+-    syncStale: props.syncStale,
+     allowImplicitReadiness: !props.notReady && props.mode !== 'preview',
+     studioDetail: studio,
+     studioError: props.studioError,
+````
 
 ## 修复关联
 

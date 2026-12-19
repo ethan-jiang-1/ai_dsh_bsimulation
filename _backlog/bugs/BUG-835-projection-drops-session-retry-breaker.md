@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
@@ -51,7 +51,24 @@ family: cockpit-projection-truth
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前带 ?session=session-new 的 /bizsim/projection 200 响应 breaker=undefined（bindRoute 删除了 session 参数）；Round 1 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 通过。
+- 变异: `pnpm backlog:prove-red BUG-835-projection-drops-session-retry-breaker` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/cockpit/routes.ts b/packages/bizsim-pack/src/cockpit/routes.ts
+index a58e8aa5..6c2436e3 100644
+--- a/packages/bizsim-pack/src/cockpit/routes.ts
++++ b/packages/bizsim-pack/src/cockpit/routes.ts
+@@ -1051,6 +1033,7 @@ function applyResolvedRunToUrl(
+ ): void {
+   if (resolved?.run) {
+     url.searchParams.set('run', resolved.run)
++    url.searchParams.delete('session')
+     req.url = `${url.pathname}?${url.searchParams.toString()}`
+   }
+ }
+````
 
 ## 修复关联
 

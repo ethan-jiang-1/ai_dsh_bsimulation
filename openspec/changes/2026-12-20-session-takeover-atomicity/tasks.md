@@ -19,7 +19,7 @@
 - 失败类: partial state mutation on failed takeover / revision drift
 - 选层理由: direct `enterSession` with a throwing working-directory service is the smallest real seam; no model loop needed.
 - 台阶: 2
-- 实际跑了什么: `pnpm exec vitest run --config vitest.config.ts tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 passed; `pnpm typecheck` PASS; `pnpm lint` PASS after the final edits.
+- 实际跑了什么: `pnpm exec vitest run --config vitest.config.ts tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 passed; adjacent cockpit/view-model/situation/workspace/breaker 14 files 162 tests passed; `pnpm typecheck` PASS; `pnpm lint` PASS after the final edits.
 - 证据坐标: `tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts`, `tests/lib/host/host-role-guards.spec.ts`
 - 先红检查: before fix the throwing service.set left `session_id:null` and `revision:1` (state changed) while returning an error.
 - 未执行的检查: full `pnpm verify` after this cluster, `pnpm test:spec`, `pnpm test:client:whole`, `pnpm test:checks`, `pnpm test:coverage`, `pnpm test:mutants` and all-lanes `pnpm test` (this change claims no acceptance face).

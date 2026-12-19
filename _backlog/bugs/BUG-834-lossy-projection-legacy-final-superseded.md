@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
@@ -51,7 +51,50 @@ family: cockpit-projection-truth
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前缺 schema 的 legacy readiness=not_ready 且 projection.legacy=false，FINAL 目录时 publish.verified=true，superseded 时 publish.published=true/stage=published；Round 1 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 通过。
+- 变异: `pnpm backlog:prove-red BUG-834-lossy-projection-legacy-final-superseded` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
+index 5e414c8c..618a50d9 100644
+--- a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
++++ b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
+@@ -200,12 +200,10 @@ function collectPublishState(
+   const status = typeof state.status === 'string' ? state.status : ''
+   const closedUnpublished = state.phase === 'closed' && status === 'closed_unpublished'
+   const acceptedWorkingView = state.phase === 'closed' && status === 'accepted_working_view'
+-  const superseded = state.phase === 'closed' && status === 'superseded'
+-  const published = state.phase === 'closed' && !closedUnpublished && !superseded
+-  const finalIsFile = finalInfo.exists && !errors.some(line => /^deliverables\/FINAL\.md:/.test(line))
++  const published = state.phase === 'closed' && !closedUnpublished
+   return {
+     published,
+-    verified: receiptCount > 0 && finalIsFile,
++    verified: receiptCount > 0 && finalInfo.exists,
+     finalExists: finalInfo.exists,
+     receiptCount,
+     status,
+diff --git a/packages/bizsim-pack/src/lib/brief-readiness.ts b/packages/bizsim-pack/src/lib/brief-readiness.ts
+index 8928a7c6..eb254d62 100644
+--- a/packages/bizsim-pack/src/lib/brief-readiness.ts
++++ b/packages/bizsim-pack/src/lib/brief-readiness.ts
+@@ -1,5 +1,4 @@
+ import path from 'node:path'
+-import { stateSchemaVersion } from './compat.ts'
+ import { parseDocument, registerRows } from './document.ts'
+ import { readState, type RunState } from './state.ts'
+ import { caseFiles, isArtifactReadError } from './read.ts'
+@@ -93,7 +92,7 @@ export function readiness(runDir: string, options: ReadinessOptions = {}): Readi
+   if (runState === null) {
+     try { runState = readState(runDir) } catch { runState = null }
+   }
+-  if (runState && stateSchemaVersion(runState) < BRIEF_SCHEMA_VERSION) {
++  if (runState && typeof runState.run_schema_version === 'number' && runState.run_schema_version < BRIEF_SCHEMA_VERSION) {
+     return { state: 'legacy', completeness: 'legacy', evidence: 'legacy', judgments: 'legacy', missing: [], errors: [] }
+   }
+   if (briefError) {
+````
 
 ## 修复关联
 

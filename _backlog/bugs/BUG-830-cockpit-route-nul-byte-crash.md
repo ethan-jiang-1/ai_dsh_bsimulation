@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -51,7 +51,62 @@ HTTP 路由面对畸形路径应返回结构化 400 错误而非抛出未捕获�
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 projection/final/accept-pack 对 NUL run 抛 ERR_INVALID_ARG_VALUE，/bizsim/cases 的 NUL path 400 带 raw Node "Received ... null bytes"；Round 1 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 通过。
+- 变异: `pnpm backlog:prove-red BUG-830-cockpit-route-nul-byte-crash` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/cockpit/routes.ts b/packages/bizsim-pack/src/cockpit/routes.ts
+index a58e8aa5..6c2436e3 100644
+--- a/packages/bizsim-pack/src/cockpit/routes.ts
++++ b/packages/bizsim-pack/src/cockpit/routes.ts
+@@ -253,11 +253,6 @@ function projectionRoute(
+     return
+   }
+   const url = new URL(req.url ?? '/', 'http://localhost')
+-  const rawRun = url.searchParams.get('run')
+-  if (rawRun !== null && rawRun.includes('\0')) {
+-    send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+-    return
+-  }
+   const onRunSet = runSetRefusal(req)
+   if (onRunSet) {
+     send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
+@@ -340,11 +335,6 @@ function finalRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: Coc
+     send(res, 405, { error: 'FINAL is a read-only route; use GET', code: 'method-not-allowed' })
+     return
+   }
+-  const rawRun = new URL(req.url ?? '/', 'http://localhost').searchParams.get('run')
+-  if (rawRun !== null && rawRun.includes('\0')) {
+-    send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+-    return
+-  }
+   const onRunSet = runSetRefusal(req)
+   if (onRunSet) {
+     send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
+@@ -454,10 +444,6 @@ async function casesRoute(
+     send(res, 400, { error: `at most ${MAX_CASE_PATHS} paths` })
+     return
+   }
+-  if (paths.some(value => typeof value === 'string' && value.includes('\0'))) {
+-    send(res, 400, { error: 'workspace path contains a NUL byte', code: 'invalid-path' })
+-    return
+-  }
+   // `readCase` degrades one bad bundle as a row and never throws. A workspace
+   // whose `runs` is a symlink or a non-directory is a payload refusal: answer
+   // 400 rather than listing runs from outside the workspace.
+@@ -992,10 +978,6 @@ function acceptPackRoute(): RouteHandler {
+       send(res, 400, { error: 'run must be an absolute run directory path', code: 'invalid-run' })
+       return
+     }
+-    if (rawRun.includes('\0')) {
+-      send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+-      return
+-    }
+     const target = path.resolve(rawRun)
+     const symlinkRefusal = symlinkedRunRefusal(target)
+     if (symlinkRefusal) {
+````
 
 ## 修复关联
 
