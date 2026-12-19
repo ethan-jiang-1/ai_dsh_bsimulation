@@ -68,6 +68,7 @@ export function renderCaseStatusOrNotReady(opts: {
   return briefNotReady({
     t: opts.t,
     p: opts.projection ?? {},
+    syncStale: opts.vm.syncStale,
     studio: opts.studio,
     studioError: opts.studioError,
     cwd: opts.cwd ?? '',

@@ -356,6 +356,7 @@ export function Brief(props: BriefProps): ReactElement {
           : renderFullDossier({
             t,
             p: p ?? {},
+            syncStale: vm.syncStale,
             studio: studioView.data,
             studioError: key ? studioView.error : null,
             cwd: cwd ?? '',

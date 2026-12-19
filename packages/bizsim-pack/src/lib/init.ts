@@ -194,6 +194,16 @@ function renderValidatedRunMd(
   return text
 }
 
+/** Pre-validate a question against the shared RUN.md template before any run-set write. */
+export function validateRunMdQuestion(question: string, runType: string): void {
+  const template = readKernelText(path.join(templateDir(), 'RUN.md'))
+  renderValidatedRunMd(
+    template,
+    { run_id: 'case-preview', run_type: runType, created_at: '1970-01-01T00:00:00Z', bp_sha256: '0'.repeat(64) },
+    question,
+  )
+}
+
 /** Validate `question` against `RUN.md` and render it into `runDir/RUN.md`. */
 export function writeRunMd(runDir: string, state: RunState, question = 'TBD in H0.'): void {
   const file = path.join(runDir, 'RUN.md')
@@ -259,12 +269,7 @@ export function initRun({
   const bpText = assertSafeTextBpBuffer(readKernelBytes(bp), path.basename(bp))
   const bpSha = sha256(bpText)
   // Pre-validate question syntax against the RUN.md template before creating runs/.
-  const runMdTemplate = readKernelText(path.join(templateDir(), 'RUN.md'))
-  renderValidatedRunMd(
-    runMdTemplate,
-    { run_id: path.basename(dir), run_type: runType, created_at: '1970-01-01T00:00:00Z', bp_sha256: bpSha },
-    question,
-  )
+  validateRunMdQuestion(question, runType)
   const parent = path.dirname(dir)
   ensurePrivateDir(parent, 0o755)
   // Stage the whole bundle next to the target, then rename once. A failure in

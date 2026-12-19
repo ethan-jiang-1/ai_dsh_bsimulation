@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "cockpit/projection::Session enter reports the effect it achieved"
+  - "run/protocol::state.json has one atomic writer with bounded lock wait"
+x-schema-rev: 4

@@ -365,21 +365,22 @@ export function selectLatestPevLane(
     const newest = names[names.length - 1]
     if (!newest) continue
     const file = path.join(dir, newest.name, 'VALIDATE.md')
+    const shown = `${label}/${newest.name}/VALIDATE.md`
     let verdict: string | null = null
     try {
       const stat = files.stat(file)
       if (stat !== null) {
         if (!stat.isFile()) {
-          pushUniqueError(errors, `${file}: not a regular file`)
+          pushUniqueError(errors, `${shown}: not a regular file`)
         } else if (stat.size > maxFileBytes) {
-          pushUniqueError(errors, `${file}: larger than ${maxFileBytes} bytes; ignored`)
+          pushUniqueError(errors, `${shown}: larger than ${maxFileBytes} bytes; ignored`)
         } else {
           verdict = validationVerdict(files.read(file))
         }
       }
     } catch (error) {
       if (!isArtifactReadError(error)) throw error
-      noteArtifact(errors, error, `${file}: ${errorMessageOf(error)}`)
+      noteArtifact(errors, error, `${shown}: ${errorMessageOf(error)}`)
     }
     inspected.push({
       dir,
@@ -773,5 +774,8 @@ export function buildProjection(runDir: string): RunProjection {
   }
   for (const line of gateErrors) pushUniqueError(errors, line)
   for (const line of readFailures) pushUniqueError(errors, line)
-  return payload
+  return {
+    ...payload,
+    blockers: enriched.blockers.filter(blocker => blocker.kind !== 'unreadable' || readFailures.includes(blocker.message)),
+  }
 }

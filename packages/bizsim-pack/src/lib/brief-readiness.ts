@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { stateSchemaVersion } from './compat.ts'
 import { parseDocument, registerRows } from './document.ts'
 import { readState, type RunState } from './state.ts'
 import { caseFiles, isArtifactReadError } from './read.ts'
@@ -92,7 +93,7 @@ export function readiness(runDir: string, options: ReadinessOptions = {}): Readi
   if (runState === null) {
     try { runState = readState(runDir) } catch { runState = null }
   }
-  if (runState && typeof runState.run_schema_version === 'number' && runState.run_schema_version < BRIEF_SCHEMA_VERSION) {
+  if (runState && stateSchemaVersion(runState) < BRIEF_SCHEMA_VERSION) {
     return { state: 'legacy', completeness: 'legacy', evidence: 'legacy', judgments: 'legacy', missing: [], errors: [] }
   }
   if (briefError) {

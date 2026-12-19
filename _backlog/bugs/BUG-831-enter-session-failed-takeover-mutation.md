@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-20
 severity: P0
 source: contract
-fix: none
+fix: 2026-12-20-session-takeover-atomicity
 family: none
 ---
 
@@ -39,14 +39,11 @@ family: none
 ## 修复编组
 
 - 编组: solo
-- 共同契约: 候选簇 C5（Cockpit 路由校验、会话接管与投影一致性）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
-- 不并组: none
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` :: a failed takeover leaves the original state owner and revision unchanged
+- 必须保持绿色：既有 `tests/lib/cockpit`、`tests/contracts/cockpit-view-model.spec.ts` 与 `tests/contracts/situation-engine.spec.ts` 中的合法投影与 view model 用例。
 
 ## 红绿证据
 
@@ -56,4 +53,4 @@ family: none
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[host/workspace.ts](../../packages/bizsim-pack/src/host/workspace.ts#L922)（`enterSession`）
-- 建议修复泳道：`tests/lib/cockpit/routes-adversarial.spec.ts / tests/lib/cockpit/consistency-oracle.spec.ts`（待修时落盘）。
+- 永久回归落点：`tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` :: a failed takeover leaves the original state owner and revision unchanged

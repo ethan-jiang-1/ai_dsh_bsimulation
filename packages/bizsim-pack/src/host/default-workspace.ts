@@ -104,8 +104,14 @@ interface ListServiceLike {
 
 function isDocumentsDefaultWorkspace(candidate: unknown): boolean {
   if (typeof candidate !== 'string' || candidate.trim() === '') return false
-  return path.basename(candidate) === 'default-workspace'
-    && path.basename(path.dirname(candidate)) === 'deepseek-harness'
+  let current = path.resolve(candidate.trim())
+  for (;;) {
+    if (path.basename(current) === 'default-workspace'
+      && path.basename(path.dirname(current)) === 'deepseek-harness') return true
+    const parent = path.dirname(current)
+    if (parent === current) return false
+    current = parent
+  }
 }
 
 /**

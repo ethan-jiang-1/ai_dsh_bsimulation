@@ -176,5 +176,14 @@ export function readCases(paths: readonly unknown[], options: ReadCasesOptions =
   const defaultWorkspaceDir = typeof options.defaultWorkspacePath === 'string' && path.isAbsolute(options.defaultWorkspacePath)
     ? path.resolve(options.defaultWorkspacePath)
     : null
-  return paths.map(value => readWorkspace(value, defaultWorkspaceDir))
+  return paths.map((value) => {
+    try {
+      return readWorkspace(value, defaultWorkspaceDir)
+    } catch (error) {
+      const code = errorCodeOf(error)
+      if (code !== 'EACCES' && code !== 'EPERM' && code !== 'EIO') throw error
+      const resolved = typeof value === 'string' && path.isAbsolute(value) ? path.resolve(value) : null
+      return { path: resolved, isWorkspace: true, runs: [], error: 'runs directory is unreadable' }
+    }
+  })
 }

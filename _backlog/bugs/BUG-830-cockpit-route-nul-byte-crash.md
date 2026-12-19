@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-20
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-cockpit-route-input-boundary
+family: cockpit-route-input-boundary
 ---
 
 # BUG-830: Cockpit 路由未校验 `%00` / NUL 字节，导致未捕获 `ERR_INVALID_ARG_VALUE`
@@ -38,15 +38,16 @@ HTTP 路由面对畸形路径应返回结构化 400 错误而非抛出未捕获�
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C5（Cockpit 路由校验、会话接管与投影一致性）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
-- 不并组: none
+- 编组: cluster
+- 共同契约: Every Cockpit route validates unsafe path input before touching the filesystem, returns a coded portable refusal without host paths or partial writes, and one bad workspace degrades only its own batch row.
+- 同组: BUG-830-cockpit-route-nul-byte-crash, BUG-836-create-case-side-effect-and-cases-batch-abort
+- 不并组: BUG-831 的 takeover 事务；BUG-832..835 的 projection 真值
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` :: cockpit read routes refuse NUL path inputs with coded responses
+- 必须保持绿色：既有 `tests/lib/cockpit`、`tests/contracts/cockpit-view-model.spec.ts` 与 `tests/contracts/situation-engine.spec.ts` 中的合法投影与 view model 用例。
 
 ## 红绿证据
 
@@ -56,4 +57,4 @@ HTTP 路由面对畸形路径应返回结构化 400 错误而非抛出未捕获�
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[cockpit/routes.ts](../../packages/bizsim-pack/src/cockpit/routes.ts#L829)（`registerCockpitRoutes`）
-- 建议修复泳道：`tests/lib/cockpit/routes-adversarial.spec.ts / tests/lib/cockpit/consistency-oracle.spec.ts`（待修时落盘）。
+- 永久回归落点：`tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` :: cockpit read routes refuse NUL path inputs with coded responses

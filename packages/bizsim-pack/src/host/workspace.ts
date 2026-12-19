@@ -7,6 +7,7 @@ import { releaseOwnerForTakeover } from '../lib/trace.ts'
 import { refreshCaseCliShims } from '../lib/pack-accept.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
+import { readState, withLock, writeCurrent, writeStateAtomic, type RunState } from '../lib/state.ts'
 import { hostService, hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
 
 /** The renderable-run predicate shared with the cockpit (`lib/read.ts`). */
@@ -947,11 +948,13 @@ export async function enterSession(
   const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' }
   const wasView = isHostViewSession(ctx, sessionId)
+  let takeoverSnapshot: RunState | null = null
   if (mode === 'bind' && takeover && check.owner && check.owner !== sessionId) {
     // Release the prior non-live owner BEFORE mutating workingDirectory so
     // any release failure leaves directory untouched and the synchronous
     // session/event from service.set does not observe a foreign owner.
     try {
+      takeoverSnapshot = readState(run)
       releaseOwnerForTakeover(run, check.owner, sessionId)
     } catch (error) {
       return { error: `could not transfer ownership of ${run}: ${errorMessageOf(error)}` }
@@ -966,6 +969,19 @@ export async function enterSession(
   } catch (error) {
     if (wasView) markHostViewSession(ctx, sessionId)
     else clearHostViewSession(ctx, sessionId)
+    if (takeoverSnapshot !== null) {
+      try {
+        withLock(run, () => {
+          const current = readState(run)
+          if (current.session_id === null && current.revision === takeoverSnapshot.revision + 1) {
+            writeStateAtomic(run, takeoverSnapshot)
+            writeCurrent(run, takeoverSnapshot)
+          }
+        })
+      } catch (restoreError) {
+        return { error: `could not bind ${run}: ${errorMessageOf(error)}; could not restore the prior owner (${errorMessageOf(restoreError)})` }
+      }
+    }
     return { error: `could not bind ${run}: ${errorMessageOf(error)}` }
   }
   if (mode === 'bind') {

@@ -1,0 +1,10 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "cockpit/projection::Read-only projection exposes middle-state lifecycle, compatibility, blockers, decisions, and breaker metadata"
+  - "cockpit/projection::Projection separates unreadable artifacts from content-gate errors"
+  - "cockpit/projection::Single host projection store stays read-only and race-safe"
+  - "cockpit/ui::Client tracks sync freshness, watches case state files, and derives uniform three-axis situations"
+  - "cockpit/ui::Decision Desk renders full-lifecycle six-section dossier and coordinates with DSH composerSeat"
+x-schema-rev: 4

@@ -1,0 +1,319 @@
+import { afterEach, test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import * as React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
+import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
+import { createCase } from '../../../packages/bizsim-pack/src/cockpit/new-case.ts'
+import { enterSession } from '../../../packages/bizsim-pack/src/host/workspace.ts'
+import { isDshDefaultWorkspace } from '../../../packages/bizsim-pack/src/host/default-workspace.ts'
+import { createRetryBreakerTracker } from '../../../packages/bizsim-pack/src/host/retry-breaker.ts'
+import { readiness } from '../../../packages/bizsim-pack/src/lib/brief-readiness.ts'
+import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { readState, writeStateAtomic } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { deriveCaseSituation } from '../../../packages/bizsim-pack/src/client/contract/situation.ts'
+import { deriveCaseViewModel } from '../../../packages/bizsim-pack/src/client/contract/view-model.ts'
+import { FullLifecycleDossier } from '../../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx'
+import { setDshPrimitives } from '../../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
+import { BP } from '../../helpers/paths.ts'
+import { writeFrame } from '../../helpers/run.ts'
+
+const tempDirs: string[] = []
+function tempDir(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `bsim-r1c-${prefix}-`))
+  tempDirs.push(dir)
+  return dir
+}
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
+})
+
+type HandlerResponse = {
+  writeHead: (status: number, headers?: Record<string, string>) => unknown
+  end: (body?: string) => unknown
+}
+type Handler = (req: Record<string, unknown>, res: HandlerResponse) => unknown
+
+function makeServerHarness(options: { readonly home?: string; readonly retryBreaker?: unknown } = {}) {
+  const routes = new Map<string, Handler>()
+  const webServer = {
+    register: (spec: { path: string; handler: Handler }) => {
+      routes.set(spec.path, spec.handler)
+      return () => routes.delete(spec.path)
+    },
+  }
+  const connection = { admit: () => ({ peer: { id: 'local' } }) }
+  const agents = new Map<string, unknown>()
+  const wdMap = new Map<string, string>()
+  const workingDirectory = {
+    get: (session: { id?: string; header?: { id?: string } } | null | undefined) => wdMap.get(session?.header?.id ?? session?.id ?? ''),
+    set: async (agent: { session?: { id?: string; header?: { id?: string } } } | null | undefined, dir: string) => {
+      const id = agent?.session?.header?.id ?? agent?.session?.id ?? ''
+      wdMap.set(id, dir)
+    },
+  }
+  const ctx = {
+    webServer,
+    connection,
+    get: (name: string) => {
+      if (name === 'connection') return connection
+      if (name === 'agents') return { get: (id: string) => agents.get(id) ?? null }
+      if (name === 'workingDirectory') return workingDirectory
+      if (name === 'profileContext' && options.home) return { home: options.home }
+      return null
+    },
+    logger: () => ({ warn: () => {}, info: () => {}, error: () => {}, debug: () => {} }),
+  }
+  registerCockpitRoutes(ctx, {
+    defaultWorkspace: options.home ? { home: options.home } : undefined,
+    retryBreaker: options.retryBreaker as never,
+    admitConnection: () => ({ peer: { id: 'local' } }),
+  })
+  async function invoke(routePath: string, req: { method?: string; url: string; body?: unknown }) {
+    const handler = routes.get(routePath)
+    if (!handler) throw new Error(`missing route ${routePath}`)
+    let status = 200
+    let text = ''
+    const res = {
+      writeHead: (value: number) => { status = value },
+      end: (value = '') => { text = value },
+    }
+    const rawReq: Record<string | symbol, unknown> = { method: req.method ?? 'GET', url: req.url }
+    if (req.body !== undefined) {
+      const chunk = Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body))
+      rawReq[Symbol.asyncIterator] = async function* () { yield chunk }
+    }
+    await handler(rawReq, res)
+    let json: unknown = null
+    try { json = JSON.parse(text) } catch {}
+    return { status, text, json }
+  }
+  return { agents, wdMap, invoke }
+}
+
+function makeRun(root: string, label: string, type = 'quick_review'): string {
+  const runDir = path.join(root, 'runs', `case-${label}`)
+  initRun({ runDir, bpPath: BP, runType: type, question: 'q' })
+  return runDir
+}
+
+test('cockpit read routes refuse NUL path inputs with coded responses', async () => {
+  const root = tempDir('830')
+  const ws = path.join(root, 'ws')
+  makeRun(root, 'a')
+  const h = makeServerHarness({ home: path.join(root, 'home') })
+  const projection = await h.invoke('/bizsim/projection', { url: '/bizsim/projection?run=/tmp/foo%00bar' })
+  const final = await h.invoke('/bizsim/final', { url: '/bizsim/final?run=a%00b' })
+  const accept = await h.invoke('/bizsim/case/accept-pack', { method: 'POST', url: '/bizsim/case/accept-pack', body: { run: '/tmp/foo\u0000bar' } })
+  const batch = await h.invoke('/bizsim/cases', { method: 'POST', url: '/bizsim/cases', body: { paths: [ws, '/tmp/foo\u0000bar'] } })
+  for (const result of [projection, final, accept, batch]) {
+    assert.equal(result.status, 400)
+    assert.ok(result.json && typeof result.json === 'object' && 'code' in result.json)
+    assert.equal(result.text.includes('Received '), false)
+    assert.equal(result.text.includes('null bytes'), false)
+  }
+})
+
+test('a failed takeover leaves the original state owner and revision unchanged', async () => {
+  const root = tempDir('831')
+  const ws = path.join(root, 'ws')
+  const runDir = makeRun(ws, 'takeover')
+  const state = readState(runDir)
+  state.session_id = 'session-old'
+  writeStateAtomic(runDir, state)
+  const stateFile = path.join(runDir, 'state.json')
+  const before = fs.readFileSync(stateFile, 'utf8')
+  const failWdCtx = {
+    get: (name: string) => {
+      if (name === 'agents') return { get: (id: string) => (id === 'session-new' ? { session: { id: 'session-new', header: { id: 'session-new', cwd: ws, agentPreset: 'lead' } } } : null) }
+      if (name === 'workingDirectory') return { get: () => ws, set: async () => { throw new Error('boom') } }
+      return null
+    },
+    logger: () => ({ warn: () => {}, info: () => {}, error: () => {}, debug: () => {} }),
+  }
+  const result = await enterSession(failWdCtx, { sessionId: 'session-new', run: runDir, mode: 'bind', takeover: true })
+  assert.ok(result.error)
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), before)
+  assert.equal(readState(runDir).revision, state.revision)
+  assert.equal(readState(runDir).session_id, 'session-old')
+})
+
+test('FullLifecycleDossier keeps a stale projection non-actionable', () => {
+  const root = tempDir('832')
+  const runDir = makeRun(root, 'stale')
+  const p = buildProjection(runDir)
+  const view = { data: p, loading: false, error: null, syncStale: true }
+  const outer = deriveCaseViewModel({ view, lang: 'en', wsConnected: true } as never)
+  assert.equal(outer.situation.fault, 'sync_stale')
+  assert.equal(outer.situation.canAct, false)
+  const globals = globalThis as unknown as { React?: unknown }
+  const previousGlobalReact = globals.React
+  const primitives = new Proxy({}, {
+    get: (_target, prop) => {
+      if (prop === 'cn') return (...xs: unknown[]) => xs.filter(Boolean).join(' ')
+      if (prop === 'useDismissableLayer' || prop === 'useFloatingPosition') return () => ({})
+      return (props: Record<string, unknown> = {}) => {
+        const { children, ...rest } = props
+        return React.createElement('div', { 'data-prim': String(prop), disabled: rest.disabled ? true : undefined }, children as React.ReactNode)
+      }
+    },
+  })
+  globals.React = React
+  try {
+    setDshPrimitives(primitives)
+    const translator = (key: string): string => key
+    const props = {
+      t: translator,
+      p,
+      syncStale: true,
+      studio: null,
+      locale: 'en',
+      wsConnected: true,
+      sessionId: 's1',
+      runPath: runDir,
+      userQuestions: null,
+      onRevealQuestion: () => false,
+      inputActions: { setDraft: () => {} },
+    }
+    const html = renderToStaticMarkup(React.createElement(FullLifecycleDossier, props as never))
+    assert.ok(html.includes('dossier.syncStaleBanner'), 'stale dossier must keep the banner after re-derivation')
+    const freshHtml = renderToStaticMarkup(React.createElement(FullLifecycleDossier, { ...props, syncStale: false } as never))
+    assert.equal(freshHtml.includes('dossier.syncStaleBanner'), false)
+  } finally {
+    setDshPrimitives(null)
+    globals.React = previousGlobalReact
+  }
+})
+
+test('projection separates gate errors from read errors and counts real rerun history', () => {
+  const root = tempDir('833')
+  const g12Run = makeRun(root, 'g12')
+  writeFrame(g12Run)
+  fs.writeFileSync(path.join(g12Run, 'human/FEEDBACK.md'), '# Feedback\n\n| a | b |\n| x | y |\n')
+  const g12 = buildProjection(g12Run)
+  assert.ok(g12.errors.some(line => line.includes('G12')))
+  assert.equal(g12.readErrors.length, 0)
+  assert.equal(g12.blockers.some(blocker => blocker.kind === 'unreadable'), false)
+  const g12Situation = deriveCaseSituation({ projection: g12 as never })
+  assert.notEqual(g12Situation.fault, 'corrupt')
+  assert.equal(g12Situation.canAct, true)
+
+  const dirRun = makeRun(root, 'feedbackdir')
+  fs.rmSync(path.join(dirRun, 'human/FEEDBACK.md'), { force: true })
+  fs.mkdirSync(path.join(dirRun, 'human/FEEDBACK.md'), { recursive: true })
+  const dirProjection = buildProjection(dirRun)
+  assert.equal(dirProjection.errors.length, 1)
+  assert.equal(dirProjection.readErrors.length, 1)
+  assert.ok(dirProjection.readErrors[0]?.includes('human/FEEDBACK.md'))
+
+  const historyRun = makeRun(root, 'history')
+  fs.mkdirSync(path.join(historyRun, 'history/iter-0'), { recursive: true })
+  assert.equal(buildProjection(historyRun).lineage.rerunCount, 1)
+})
+
+test('projection reports legacy readiness, invalid FINAL, and superseded publish truthfully', () => {
+  const root = tempDir('834')
+  const legacy = makeRun(root, 'legacy')
+  const legacyFile = path.join(legacy, 'state.json')
+  const legacyState = JSON.parse(fs.readFileSync(legacyFile, 'utf8')) as Record<string, unknown>
+  delete legacyState.run_schema_version
+  fs.writeFileSync(legacyFile, JSON.stringify(legacyState, null, 2))
+  assert.equal(checkBrief(legacy).legacy, true)
+  assert.equal(readiness(legacy).state, 'legacy')
+  assert.equal(buildProjection(legacy).legacy, true)
+
+  const finalRun = makeRun(root, 'finaldir')
+  const finalState = readState(finalRun)
+  finalState.phase = 'closed'
+  finalState.status = 'accepted_working_view'
+  writeStateAtomic(finalRun, finalState)
+  fs.rmSync(path.join(finalRun, 'deliverables/FINAL.md'), { force: true })
+  fs.mkdirSync(path.join(finalRun, 'deliverables/FINAL.md'), { recursive: true })
+  fs.mkdirSync(path.join(finalRun, 'logs'), { recursive: true })
+  fs.writeFileSync(path.join(finalRun, 'logs/present.jsonl'), `${JSON.stringify({ schema: 1, session_id: 'session-1', path: 'deliverables/FINAL.md', seq: 1 })}\n`)
+  const finalProjection = buildProjection(finalRun)
+  assert.equal(finalProjection.final.exists, true)
+  assert.equal(finalProjection.publish.verified, false)
+
+  const superseded = makeRun(root, 'superseded')
+  const supState = readState(superseded)
+  supState.phase = 'closed'
+  supState.status = 'superseded'
+  writeStateAtomic(superseded, supState)
+  const supProjection = buildProjection(superseded)
+  assert.equal(supProjection.publish.published, false)
+  assert.notEqual(deriveCaseSituation({ projection: supProjection as never }).stage, 'published')
+})
+
+test('projection route exposes the retry breaker found through the session query', async () => {
+  const root = tempDir('835')
+  const ws = path.join(root, 'ws')
+  const runDir = path.join(ws, 'runs', 'case-brk')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+  const tracker = createRetryBreakerTracker()
+  const resolvedRun = path.resolve(runDir)
+  tracker.streaks.set('session-new', {
+    signature: 'policy:BIZSIM_STATE_WRITE_DENIED',
+    threshold: 3,
+    count: 3,
+    stateRunDir: resolvedRun,
+    stateFingerprint: null,
+  })
+  const h = makeServerHarness({ home: path.join(root, 'home'), retryBreaker: tracker })
+  h.agents.set('session-new', { session: { id: 'session-new', header: { id: 'session-new', cwd: ws, agentPreset: 'lead' } } })
+  h.wdMap.set('session-new', runDir)
+  const result = await h.invoke('/bizsim/projection', { url: '/bizsim/projection?session=session-new' })
+  assert.equal(result.status, 200)
+  const body = result.json as { breaker?: { active?: boolean; count?: number } }
+  assert.equal(body.breaker?.active, true)
+  assert.equal(body.breaker?.count, 3)
+})
+
+test('route input refusals leave no partial writes, batch degradation is per workspace, and projection errors are relative', async () => {
+  const root = tempDir('836')
+  const freshWs = path.join(root, 'fresh-ws')
+  fs.mkdirSync(freshWs, { recursive: true })
+  assert.throws(() => createCase({ workspace: freshWs, question: '## Heading', bpText: 'valid plan', home: path.join(root, 'home') }))
+  assert.equal(fs.existsSync(path.join(freshWs, 'runs/.gitignore')), false)
+  assert.equal(fs.existsSync(path.join(freshWs, 'runs')), false)
+  assert.equal(isDshDefaultWorkspace('/Users/u/Documents/deepseek-harness/default-workspace/sub'), true)
+
+  const okWs = path.join(root, 'ok-ws')
+  const deniedWs = path.join(root, 'denied-ws')
+  fs.mkdirSync(path.join(okWs, 'runs'), { recursive: true })
+  fs.mkdirSync(path.join(deniedWs, 'runs'), { recursive: true })
+  fs.chmodSync(deniedWs, 0o000)
+  try {
+    const h = makeServerHarness({ home: path.join(root, 'home') })
+    const batch = await h.invoke('/bizsim/cases', { method: 'POST', url: '/bizsim/cases', body: { paths: [okWs, deniedWs] } })
+    assert.equal(batch.status, 200)
+    const rows = (batch.json as { cases?: Array<{ path?: string | null; error?: string }> }).cases ?? []
+    assert.equal(rows.length, 2)
+    assert.ok(rows.some(row => row.path === okWs))
+    assert.ok(rows.some(row => row.error === 'runs directory is unreadable'))
+  } finally {
+    fs.chmodSync(deniedWs, 0o755)
+  }
+
+  const leakRun = path.join(okWs, 'runs', 'case-leak')
+  initRun({ runDir: leakRun, bpPath: BP, runType: 'quick_review', question: 'q' })
+  fs.mkdirSync(path.join(leakRun, 'pev/a/iter-1/VALIDATE.md'), { recursive: true })
+  const leakProjection = buildProjection(leakRun)
+  assert.equal(leakProjection.errors.some(line => line.includes(leakRun)), false)
+  assert.equal(leakProjection.readErrors.some(line => line.includes(leakRun)), false)
+  assert.ok(leakProjection.errors.some(line => line.includes('pev/a/iter-1/VALIDATE.md')))
+
+  const h = makeServerHarness({ home: path.join(root, 'home') })
+  const previousCwd = process.cwd()
+  try {
+    process.chdir(okWs)
+    const relative = await h.invoke('/bizsim/projection', { url: '/bizsim/projection?run=runs' })
+    assert.equal((relative.json as { code?: string }).code, 'not-a-run')
+  } finally {
+    process.chdir(previousCwd)
+  }
+})

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { initRun, type InitRunOptions } from '../lib/init.ts'
+import { initRun, validateRunMdQuestion, type InitRunOptions } from '../lib/init.ts'
 import { resolveDeliveryLanguage } from '../lib/run-settings.ts'
 import { isDshDefaultWorkspace } from '../host/default-workspace.ts'
 import { assertWorkspace } from '../lib/workspace.ts'
@@ -79,6 +79,7 @@ export function createCase(
     ? defaultCaseSlug()
     : asText(slug).trim()
   assertCaseSlug(finalSlug)
+  validateRunMdQuestion(question, normalizedRunType)
   if (typeof workspace !== 'string' || workspace.trim() === '') {
     throw new Error('workspace is required; pass the user project directory')
   }

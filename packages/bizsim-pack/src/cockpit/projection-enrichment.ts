@@ -200,10 +200,12 @@ function collectPublishState(
   const status = typeof state.status === 'string' ? state.status : ''
   const closedUnpublished = state.phase === 'closed' && status === 'closed_unpublished'
   const acceptedWorkingView = state.phase === 'closed' && status === 'accepted_working_view'
-  const published = state.phase === 'closed' && !closedUnpublished
+  const superseded = state.phase === 'closed' && status === 'superseded'
+  const published = state.phase === 'closed' && !closedUnpublished && !superseded
+  const finalIsFile = finalInfo.exists && !errors.some(line => /^deliverables\/FINAL\.md:/.test(line))
   return {
     published,
-    verified: receiptCount > 0 && finalInfo.exists,
+    verified: receiptCount > 0 && finalIsFile,
     finalExists: finalInfo.exists,
     receiptCount,
     status,
@@ -214,20 +216,24 @@ function collectPublishState(
 
 function collectLineageState(runDir: string, state: RunState, errors: string[]): ProjectionLineage {
   const files = caseFiles(runDir)
-  let rerunCount = 0
-  const rerunsDir = path.join(runDir, 'reruns')
-  try {
-    if (files.exists(rerunsDir)) {
-      rerunCount = files.list(rerunsDir).filter(name => /^iter-\d+$/i.test(name)).length
+  const iterations = new Set<string>()
+  for (const dir of ['reruns', 'history']) {
+    const target = path.join(runDir, dir)
+    try {
+      if (files.exists(target)) {
+        for (const name of files.list(target)) {
+          if (/^iter-\d+$/i.test(name)) iterations.add(name.toLowerCase())
+        }
+      }
+    } catch (error) {
+      recordReadFailure(errors, dir, error)
     }
-  } catch (error) {
-    recordReadFailure(errors, 'reruns', error)
   }
   const parentRun = isRecord(state) && typeof state.parent_run === 'string' ? state.parent_run : null
   return {
     parentRun,
     iteration: state.iteration,
-    rerunCount,
+    rerunCount: iterations.size,
   }
 }
 
@@ -261,7 +267,7 @@ function collectFeedbackNotes(runDir: string, errors: string[]): ProjectionFeedb
   }
   const entries: ProjectionFeedbackEntry[] = []
   try {
-    if (files.exists(file) && files.stat(file)?.isFile()) {
+    if (files.exists(file)) {
       for (const { cells } of tableRows(parseDocument(files.read(file)))) {
         if (cells.length < 8) continue
         entries.push({

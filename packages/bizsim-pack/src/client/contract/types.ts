@@ -520,6 +520,7 @@ export interface DraftAck {
 export interface BriefPreviewRenderProps {
   t: Translator
   p: ProjectionData
+  syncStale?: boolean | undefined
   cwd: string
   sessionId: string | null
   preferRunHref?: boolean | undefined

@@ -31,6 +31,7 @@ export { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab }
 export interface DecisionDocumentProps {
   t: Translator
   p?: ProjectionData | null | undefined
+  syncStale?: boolean | undefined
   studio?: StudioData | null | undefined
   studioError?: string | null | undefined
   cwd?: string | undefined
@@ -115,6 +116,7 @@ export function DecisionView(props: {
   }) ?? decisionDocument({
     t,
     p,
+    syncStale: vm.syncStale,
     studio: studioView.data,
     studioError: studioView.error,
     cwd,

@@ -1,0 +1,9 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "cockpit/projection::Read-route failures are coded, portable refusals"
+  - "cockpit/projection::Single host projection store stays read-only and race-safe"
+  - "cockpit/projection::Default BizSim workspace supports settings while generic default workspace offers one-click switch"
+  - "run/lifecycle::Case operations use contained I/O channels and reject invalid paths"
+x-schema-rev: 4

@@ -111,6 +111,7 @@ function publishSummaryText(t: Translator, p: ProjectionData): { tone: TagTone; 
 export interface DossierRenderProps {
   t: Translator
   p: ProjectionData
+  syncStale?: boolean | undefined
   studio?: StudioData | null | undefined
   studioError?: string | null | undefined
   cwd?: string | undefined
@@ -896,6 +897,7 @@ export function FullLifecycleDossier(props: DossierRenderProps): ReactElement {
   const { t, p, studio } = props
   const vm = deriveCaseViewModel({
     projection: p,
+    syncStale: props.syncStale,
     allowImplicitReadiness: !props.notReady && props.mode !== 'preview',
     studioDetail: studio,
     studioError: props.studioError,

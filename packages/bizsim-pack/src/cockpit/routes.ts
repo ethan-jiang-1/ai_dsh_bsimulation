@@ -151,7 +151,7 @@ function runFrom(req: CockpitRouteRequest): string | null {
  */
 function runSetRefusal(req: CockpitRouteRequest): { readonly code: string; readonly workspace: string } | null {
   const value = new URL(req.url ?? '/', 'http://localhost').searchParams.get('run')
-  if (!value || !isDirectoryPath(value)) return null
+  if (!value || !path.isAbsolute(value) || !isDirectoryPath(value)) return null
   try {
     const canonical = canonicalPath(value)
     if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
@@ -253,6 +253,11 @@ function projectionRoute(
     return
   }
   const url = new URL(req.url ?? '/', 'http://localhost')
+  const rawRun = url.searchParams.get('run')
+  if (rawRun !== null && rawRun.includes('\0')) {
+    send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+    return
+  }
   const onRunSet = runSetRefusal(req)
   if (onRunSet) {
     send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
@@ -333,6 +338,11 @@ function finalRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: Coc
   const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
   if (method !== 'GET') {
     send(res, 405, { error: 'FINAL is a read-only route; use GET', code: 'method-not-allowed' })
+    return
+  }
+  const rawRun = new URL(req.url ?? '/', 'http://localhost').searchParams.get('run')
+  if (rawRun !== null && rawRun.includes('\0')) {
+    send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
     return
   }
   const onRunSet = runSetRefusal(req)
@@ -442,6 +452,10 @@ async function casesRoute(
   const paths: unknown[] = payload.paths
   if (paths.length > MAX_CASE_PATHS) {
     send(res, 400, { error: `at most ${MAX_CASE_PATHS} paths` })
+    return
+  }
+  if (paths.some(value => typeof value === 'string' && value.includes('\0'))) {
+    send(res, 400, { error: 'workspace path contains a NUL byte', code: 'invalid-path' })
     return
   }
   // `readCase` degrades one bad bundle as a row and never throws. A workspace
@@ -978,6 +992,10 @@ function acceptPackRoute(): RouteHandler {
       send(res, 400, { error: 'run must be an absolute run directory path', code: 'invalid-run' })
       return
     }
+    if (rawRun.includes('\0')) {
+      send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+      return
+    }
     const target = path.resolve(rawRun)
     const symlinkRefusal = symlinkedRunRefusal(target)
     if (symlinkRefusal) {
@@ -1033,7 +1051,6 @@ function applyResolvedRunToUrl(
 ): void {
   if (resolved?.run) {
     url.searchParams.set('run', resolved.run)
-    url.searchParams.delete('session')
     req.url = `${url.pathname}?${url.searchParams.toString()}`
   }
 }

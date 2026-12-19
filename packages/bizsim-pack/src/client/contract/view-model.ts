@@ -170,6 +170,7 @@ export interface CaseViewModel {
 
 export function deriveCaseViewModel(options?: {
   view?: ProjectionViewState | null | undefined
+  syncStale?: boolean | undefined
   p?: ProjectionData | null | undefined
   projection?: ProjectionData | null | undefined
   processDetail?: ProcessDetail | null | undefined
@@ -235,7 +236,7 @@ export function deriveCaseViewModel(options?: {
   const procErrors = normalizeErrors(processDetail?.errors)
   const studioErrors = normalizeErrors(studioDetail?.errors)
   const ws = viewState.kind === 'run-set' ? viewState.workspace : null
-  const syncStale = Boolean(view?.syncStale)
+  const syncStale = Boolean(view?.syncStale) || Boolean(opts.syncStale)
   const lastSuccessAt = view?.lastSuccessAt ?? null
   const situation = deriveCaseSituation({
     projection: proj,
