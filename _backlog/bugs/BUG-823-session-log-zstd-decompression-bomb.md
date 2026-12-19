@@ -51,7 +51,7 @@ family: bounded-untrusted-parsing
 
 ## 红绿证据
 
-- 先红: 修复前 readSessionTailText 返回约 4 MiB（远超 128 KiB window），readSessionHeader 也做整帧无界解压；首轮该文件 9/9 失败。
+- 先红: 修复前 readSessionTailText 返回约 4 MiB（远超 128 KiB window），readSessionHeader 也做整帧无界解压；新增 64 MiB frame guard 的输入同样无界；首轮该文件 9/9 失败。
 - 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
 - 变异: `pnpm backlog:prove-red BUG-823-session-log-zstd-decompression-bomb` RED then GREEN（下方 reverse patch 只回退本卡修复）。
 

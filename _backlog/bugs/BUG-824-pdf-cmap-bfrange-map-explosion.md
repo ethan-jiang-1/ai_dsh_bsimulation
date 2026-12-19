@@ -51,7 +51,7 @@ family: bounded-untrusted-parsing
 
 ## 红绿证据
 
-- 先红: 修复前 20 条 bfrange 触发 Map.set 81,946 次（20×4097）；ASCII85 用 number[] 执行数百万次 push；首轮该文件 9/9 失败。
+- 先红: 修复前 1000 条 bfrange 的 PDF 与 2 MiB ASCII85 PDF 在 --max-old-space-size=96 子进程中均 OOM（exit 134）；首轮该文件 9/9 失败。
 - 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
 - 变异: `pnpm backlog:prove-red BUG-824-pdf-cmap-bfrange-map-explosion` RED then GREEN（下方 reverse patch 只回退本卡修复）。
 

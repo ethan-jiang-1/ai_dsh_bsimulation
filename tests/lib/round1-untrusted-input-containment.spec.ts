@@ -1,16 +1,18 @@
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { fileURLToPath } from 'node:url'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
 import { caseFiles, readTextResult } from '../../packages/bizsim-pack/src/lib/read.ts'
 import { exportCase, importCase } from '../../packages/bizsim-pack/src/lib/case-export.ts'
 import { archiveCase, restoreCase } from '../../packages/bizsim-pack/src/lib/case-archive.ts'
 import { buildTar, readTar } from '../../packages/bizsim-pack/src/lib/case-tar.ts'
-import { readSessionHeader, readSessionTailText } from '../../packages/bizsim-pack/src/lib/session-log.ts'
+import { forEachSessionEvent, readSessionHeader, readSessionTailText, readSessionText } from '../../packages/bizsim-pack/src/lib/session-log.ts'
 import { extractPdfText } from '../../packages/bizsim-pack/src/lib/ingest-pdf.ts'
 import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../packages/bizsim-pack/src/lib/ingest-ooxml.ts'
 import { ingestToInbox } from '../../packages/bizsim-pack/src/lib/ingest.ts'
@@ -26,6 +28,31 @@ function tempDir(prefix: string): string {
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
 })
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+
+function runChild(
+  dir: string,
+  name: string,
+  source: string,
+  args: readonly string[],
+  options: { readonly heapMb?: number; readonly timeoutMs?: number } = {},
+) {
+  const script = path.join(dir, name)
+  fs.writeFileSync(script, source)
+  const nodeArgs = [
+    ...(options.heapMb === undefined ? [] : [`--max-old-space-size=${options.heapMb}`]),
+    '--import',
+    'tsx',
+    script,
+    ...args,
+  ]
+  return spawnSync(process.execPath, nodeArgs, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    timeout: options.timeoutMs ?? 60_000,
+  })
+}
 
 interface ZipEntryInput {
   readonly name: string
@@ -158,12 +185,22 @@ test('readSessionTailText and header bound zstd decompression output', () => {
   fs.writeFileSync(zstdPath, compressed)
   const tail = readSessionTailText(zstdPath, 128 * 1024)
   assert.ok(tail.length <= 128 * 1024, `tail must stay bounded; got ${tail.length}`)
-  assert.doesNotThrow(() => readSessionHeader(zstdPath))
+  assert.equal(readSessionHeader(zstdPath), null)
+  const hugeRaw = Buffer.concat([
+    Buffer.from('{"type":"session","id":"s-huge","cwd":"/tmp"}\n'),
+    Buffer.alloc(64 * 1024 * 1024 + 1, 0x20),
+    Buffer.from('\n'),
+  ])
+  const hugePath = path.join(dir, 'session.v4.jsonl.huge.zstd')
+  fs.writeFileSync(hugePath, zlib.zstdCompressSync(hugeRaw))
+  assert.throws(() => readSessionText(hugePath), /decompressed size limit/)
+  assert.throws(() => forEachSessionEvent(hugePath, () => {}), /decompressed size limit/)
 })
 
 test('PDF CMap ranges expand lazily and ASCII85 decoding stays memory-bounded', () => {
+  const dir = tempDir('824')
   const ranges: string[] = []
-  for (let i = 0; i < 20; i += 1) {
+  for (let i = 0; i < 1000; i += 1) {
     const start = (i * 0x1001).toString(16).padStart(6, '0')
     const end = (i * 0x1001 + 0x1000).toString(16).padStart(6, '0')
     ranges.push(`<${start}> <${end}> <0000>`)
@@ -174,39 +211,26 @@ test('PDF CMap ranges expand lazily and ASCII85 decoding stays memory-bounded', 
     '<< /Type /Font /ToUnicode 2 0 R >>',
     { dict: `<< /Filter /FlateDecode /Length ${compressed.length} >>`, stream: compressed },
   ])
-  // oxlint-disable-next-line typescript/unbound-method
-  const originalSet = Map.prototype.set
-  let setCalls = 0
-  Map.prototype.set = function setCounted(this: Map<unknown, unknown>, key: unknown, value: unknown): Map<unknown, unknown> {
-    setCalls += 1
-    return originalSet.call(this, key, value)
-  } as typeof Map.prototype.set
-  try {
-    extractPdfText(cmapPdf)
-  } finally {
-    Map.prototype.set = originalSet
-  }
-  assert.ok(setCalls < 5000, `CMap expansion must stay lazy; Map.set called ${setCalls} times`)
-
   const zComp = zlib.deflateSync(Buffer.alloc(2 * 1024 * 1024, 0x7a))
   const a85Pdf = makeStreamPdf([
     { dict: `<< /Filter [/FlateDecode /ASCII85Decode] /Length ${zComp.length} >>`, stream: zComp },
   ])
-  const originalPush = Array.prototype.push
-  let pushCalls = 0
-  Array.prototype.push = function pushCounted(this: unknown[], ...items: unknown[]): number {
-    pushCalls += items.length
-    return originalPush.apply(this, items)
-  } as typeof Array.prototype.push
-  try {
-    extractPdfText(a85Pdf)
-  } finally {
-    Array.prototype.push = originalPush
-  }
-  assert.ok(pushCalls < 100_000, `ASCII85 decoding must not build a number array; pushed ${pushCalls} values`)
+  const cmapPath = path.join(dir, 'cmap.pdf')
+  const a85Path = path.join(dir, 'a85.pdf')
+  fs.writeFileSync(cmapPath, cmapPdf)
+  fs.writeFileSync(a85Path, a85Pdf)
+  const child = runChild(dir, 'extract-pdf.ts', [
+    "import fs from 'node:fs'",
+    `import { extractPdfText } from ${JSON.stringify(path.join(repoRoot, 'packages/bizsim-pack/src/lib/ingest-pdf.ts'))}`,
+    'const statuses = process.argv.slice(2).map(file => extractPdfText(fs.readFileSync(file)).status)',
+    "process.stdout.write(statuses.join(','))",
+  ].join('\n'), [cmapPath, a85Path], { heapMb: 96 })
+  assert.equal(child.status, 0, `PDF extraction must stay inside a 96 MB old-space without OOM: ${child.stderr}`)
+  assert.equal(child.stdout, 'scanned_pdf,scanned_pdf')
 })
 
 test('OOXML nesting, repeated slide/sheet ids, and ReDoS prefixes stay bounded', () => {
+  const dir = tempDir('825')
   const depth = 500
   const deepXml = `<w:document><w:body>${'<mc:AlternateContent><mc:Choice>'.repeat(depth)}<w:p><w:r><w:t>Hi</w:t></w:r></w:p>${'</mc:Choice></mc:AlternateContent>'.repeat(depth)}</w:body></w:document>`
   const deepDocx = makeZip([{ name: 'word/document.xml', data: Buffer.from(deepXml, 'utf8') }])
@@ -240,15 +264,23 @@ test('OOXML nesting, repeated slide/sheet ids, and ReDoS prefixes stay bounded',
   assert.equal(xlsxRes.sheetCount, 1)
   assert.ok(xlsxRes.markdown.length < 20_000, `xlsx output must not amplify repeated sheet ids; got ${xlsxRes.markdown.length}`)
 
-  const n = 50_000
+  const n = 200_000
   const docxReDoS = makeZip([{ name: 'word/document.xml', data: Buffer.from('<!--'.repeat(n)) }])
-  let t0 = performance.now()
-  extractDocxMarkdown(docxReDoS)
-  assert.ok(performance.now() - t0 < 1000, `DOCX unclosed comment prefix must be linear: ${performance.now() - t0}ms`)
   const pdfReDoS = Buffer.from(`%PDF-1.7\n${'1 0 obj '.repeat(n)}`, 'latin1')
-  t0 = performance.now()
-  extractPdfText(pdfReDoS)
-  assert.ok(performance.now() - t0 < 1000, `PDF object prefix must be linear: ${performance.now() - t0}ms`)
+  const docxReDoSFile = path.join(dir, 'redos.docx')
+  const pdfReDoSFile = path.join(dir, 'redos.pdf')
+  fs.writeFileSync(docxReDoSFile, docxReDoS)
+  fs.writeFileSync(pdfReDoSFile, pdfReDoS)
+  const child = runChild(dir, 'parser-redos.ts', [
+    "import fs from 'node:fs'",
+    `import { extractPdfText } from ${JSON.stringify(path.join(repoRoot, 'packages/bizsim-pack/src/lib/ingest-pdf.ts'))}`,
+    `import { extractDocxMarkdown } from ${JSON.stringify(path.join(repoRoot, 'packages/bizsim-pack/src/lib/ingest-ooxml.ts'))}`,
+    'extractDocxMarkdown(fs.readFileSync(process.argv[2]))',
+    'extractPdfText(fs.readFileSync(process.argv[3]))',
+    "process.stdout.write('ok')",
+  ].join('\n'), [docxReDoSFile, pdfReDoSFile], { timeoutMs: 8000 })
+  assert.equal(child.status, 0, `ReDoS prefixes must finish within the child time limit: ${child.stderr}`)
+  assert.equal(child.stdout, 'ok')
 })
 
 test('export ZIP diagnosis dedupes overlapping entries and counts attempts with own-property maps', () => {
@@ -260,13 +292,23 @@ test('export ZIP diagnosis dedupes overlapping entries and counts attempts with 
   }
   const bombZipPath = path.join(dir, 'bomb.zip')
   fs.writeFileSync(bombZipPath, makeZip(bombEntries))
-  let bombSessions = -1
-  try {
-    bombSessions = diagnoseExportZip(bombZipPath).totals.sessions
-  } catch {
-    bombSessions = 0
-  }
-  assert.ok(bombSessions < 50, `overlapping ZIP entries must not expand to 50 sessions (got ${bombSessions})`)
+  assert.throws(() => diagnoseExportZip(bombZipPath), /duplicate ZIP entry payload/)
+
+  const tooManyZipPath = path.join(dir, 'too-many.zip')
+  fs.writeFileSync(tooManyZipPath, makeZip(Array.from({ length: 129 }, (_, index) => ({
+    name: `subagents/a${index}/session.v4.jsonl`,
+    data: Buffer.from('{"type":"session","id":"tiny"}\n'),
+  }))))
+  assert.throws(() => diagnoseExportZip(tooManyZipPath), /too many entries/)
+
+  const bigData = Buffer.alloc(43 * 1024 * 1024, 0x20)
+  const oversizedZipPath = path.join(dir, 'oversized.zip')
+  fs.writeFileSync(oversizedZipPath, makeZip([
+    { name: 'subagents/big1/session.v4.jsonl', data: bigData },
+    { name: 'subagents/big2/session.v4.jsonl', data: bigData },
+    { name: 'subagents/big3/session.v4.jsonl', data: bigData },
+  ]))
+  assert.throws(() => diagnoseExportZip(oversizedZipPath), /session logs exceed the diagnosis size limit/)
 
   const rootLog = Buffer.from([
     JSON.stringify({ type: 'session', id: 'lead-1', cwd: '/ws' }),

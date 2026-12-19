@@ -57,7 +57,7 @@ family: bounded-untrusted-parsing
 
 ````diff
 diff --git a/packages/bizsim-pack/src/lib/ingest-ooxml.ts b/packages/bizsim-pack/src/lib/ingest-ooxml.ts
-index 066cc868..4fe937a2 100644
+index 066cc868..c4c22f03 100644
 --- a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
 +++ b/packages/bizsim-pack/src/lib/ingest-ooxml.ts
 @@ -22,24 +22,7 @@ export interface XlsxExtractionResult {
@@ -86,7 +86,7 @@ index 066cc868..4fe937a2 100644
      if (entity.startsWith('#x') || entity.startsWith('#X')) {
        const code = Number.parseInt(entity.slice(2), 16)
        return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match
-@@ -52,22 +35,8 @@ function decodeXmlEntitiesPlain(raw: string): string {
+@@ -52,10 +35,6 @@ function decodeXmlEntitiesPlain(raw: string): string {
    })
  }
  
@@ -95,22 +95,9 @@ index 066cc868..4fe937a2 100644
 -}
 -
  function stripXmlComments(xml: string): string {
--  let out = ''
--  let cursor = 0
--  while (cursor < xml.length) {
--    const start = xml.indexOf('<!--', cursor)
--    if (start < 0) { out += xml.slice(cursor); break }
--    out += xml.slice(cursor, start)
--    const end = xml.indexOf('-->', start + 4)
--    if (end < 0) break
--    cursor = end + 3
--  }
--  return out
-+  return xml.replace(/<!--[\s\S]*?-->/g, '')
- }
- 
- function unwrapOuterTag(tagXml: string): string {
-@@ -470,7 +474,7 @@ const XLSX_MAX_ROWS = 200
+   let out = ''
+   let cursor = 0
+@@ -470,7 +449,7 @@ const XLSX_MAX_ROWS = 200
  const XLSX_MAX_COLS = 64
  
  function parseSharedStringsXml(xml: string): string[] {
@@ -119,7 +106,7 @@ index 066cc868..4fe937a2 100644
    const strings: string[] = []
    for (const si of clean.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
      const withoutPhonetic = (si[1] ?? '').replace(/<rPh\b[^>]*>[\s\S]*?<\/rPh>/g, '')
-@@ -517,7 +521,7 @@ function parseXlsxCellValue(attrs: string, body: string, sharedStrings: readonly
+@@ -517,7 +496,7 @@ function parseXlsxCellValue(attrs: string, body: string, sharedStrings: readonly
  }
  
  function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { rows: string[][]; truncated: boolean } {
@@ -128,11 +115,9 @@ index 066cc868..4fe937a2 100644
    const rows: string[][] = []
    let truncated = false
    for (const rowXml of extractBalancedTags(clean, 'row')) {
-@@ -546,10 +550,9 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
-   const wbBuf = entries.get('xl/workbook.xml')
-   const relsBuf = entries.get('xl/_rels/workbook.xml.rels')
+@@ -548,8 +527,8 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
    const sheets: { name: string; buf: Buffer }[] = []
--  const seenSheets = new Set<string>()
+   const seenSheets = new Set<string>()
    if (wbBuf && relsBuf) {
 -    const rels = parseRelsMap(stripXmlComments(stripXmlTagPrefixes(relsBuf.toString('utf8'))))
 -    for (const m of stripXmlComments(stripXmlTagPrefixes(wbBuf.toString('utf8'))).matchAll(/<sheet\b([^>]+)\/?>/g)) {
@@ -141,25 +126,6 @@ index 066cc868..4fe937a2 100644
        const attrs = m[1] ?? ''
        const name = decodeXmlEntities(/\bname=["']([^"']+)["']/.exec(attrs)?.[1] ?? `Sheet ${sheets.length + 1}`)
        const rid = /\br:id=["']([^"']+)["']/.exec(attrs)?.[1]
-@@ -557,17 +560,12 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
-       if (!rel) continue
-       const target = resolveZipRelPath('xl', rel.target)
-       const buf = entries.get(target)
--      if (buf && !seenSheets.has(target)) {
--        seenSheets.add(target)
--        sheets.push({ name, buf })
--      }
-+      if (buf) sheets.push({ name, buf })
-     }
-   }
-   if (sheets.length === 0) {
-     for (const [entryName, buf] of [...entries.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-       if (/^xl\/worksheets\/sheet\d+\.xml$/.test(entryName)) {
--        if (seenSheets.has(entryName)) continue
--        seenSheets.add(entryName)
-         sheets.push({ name: path.posix.basename(entryName, '.xml'), buf })
-       }
-     }
 diff --git a/packages/bizsim-pack/src/lib/ingest.ts b/packages/bizsim-pack/src/lib/ingest.ts
 index 06564664..98f07d9a 100644
 --- a/packages/bizsim-pack/src/lib/ingest.ts

@@ -51,48 +51,18 @@ BP 解析服务抗畸形输入可用性。
 
 ## 红绿证据
 
-- 先红: 修复前 AlternateContent depth 500 未触发异常，重复 sldId/sheet 放大，`<!--` 与 `1 0 obj ` 前缀呈二次方耗时；首轮该文件 9/9 失败。
+- 先红: 修复前 AlternateContent depth 500 未触发 assert.throws，重复 sldId/sheet 放大，200k `<!--` / `1 0 obj ` 前缀的子进程未在 8s 时限内返回；首轮该文件 9/9 失败。
 - 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
 - 变异: `pnpm backlog:prove-red BUG-825-ooxml-pdf-algorithmic-dos` RED then GREEN（下方 reverse patch 只回退本卡修复）。
 
 ````diff
-diff --git a/packages/bizsim-pack/src/lib/ingest-pdf.ts b/packages/bizsim-pack/src/lib/ingest-pdf.ts
-index 933def3b..873e1c3d 100644
---- a/packages/bizsim-pack/src/lib/ingest-pdf.ts
-+++ b/packages/bizsim-pack/src/lib/ingest-pdf.ts
-@@ -243,18 +208,12 @@ function collectPreScanObjects(latin: string): {
- } {
-   const intObjects = new Map<number, number>()
-   const rawObjects = new Map<number, string>()
--  const re = /(\d+)\s+\d+\s+obj\b/g
--  let m: RegExpExecArray | null
--  while ((m = re.exec(latin))) {
-+  for (const m of latin.matchAll(/(\d+)\s+\d+\s+obj\b([\s\S]*?)\bendobj\b/g)) {
-     const id = Number.parseInt(m[1] ?? '0', 10)
--    const bodyStart = re.lastIndex
--    const end = latin.indexOf('endobj', bodyStart)
--    if (end < 0) break
--    const body = latin.slice(bodyStart, end)
-+    const body = m[2] ?? ''
-     rawObjects.set(id, body)
-     const trimmed = body.trim()
-     if (/^\d+$/.test(trimmed)) intObjects.set(id, Number.parseInt(trimmed, 10))
--    re.lastIndex = end + 6
-   }
-   return { intObjects, rawObjects }
- }
 diff --git a/packages/bizsim-pack/src/lib/ingest-ooxml.ts b/packages/bizsim-pack/src/lib/ingest-ooxml.ts
-index 066cc868..4fe937a2 100644
+index 066cc868..1b21f506 100644
 --- a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
 +++ b/packages/bizsim-pack/src/lib/ingest-ooxml.ts
-@@ -52,22 +35,8 @@ function decodeXmlEntitiesPlain(raw: string): string {
-   })
+@@ -57,17 +57,7 @@ function stripXmlTagPrefixes(xml: string): string {
  }
  
--function stripXmlTagPrefixes(xml: string): string {
--  return xml.replace(/<(\/?)[A-Za-z_][A-Za-z0-9_.-]*:/g, '<$1')
--}
--
  function stripXmlComments(xml: string): string {
 -  let out = ''
 -  let cursor = 0
@@ -109,7 +79,7 @@ index 066cc868..4fe937a2 100644
  }
  
  function unwrapOuterTag(tagXml: string): string {
-@@ -120,25 +89,65 @@ function stripBalancedTagBlocks(xml: string, tagName: string): string {
+@@ -120,25 +110,65 @@ function stripBalancedTagBlocks(xml: string, tagName: string): string {
    return out
  }
  
@@ -184,7 +154,7 @@ index 066cc868..4fe937a2 100644
  }
  
  const TRACKED_DELETION_TAGS = ['w:del', 'w:moveFrom', 'w:rPrChange', 'w:pPrChange', 'w:tblPrChange', 'w:trPrChange', 'w:tcPrChange', 'w:sectPrChange']
-@@ -363,7 +372,6 @@ function orderedSlides(entries: ReadonlyMap<string, Buffer>): {
+@@ -363,7 +393,6 @@ function orderedSlides(entries: ReadonlyMap<string, Buffer>): {
    const presBuf = entries.get('ppt/presentation.xml')
    const relsBuf = entries.get('ppt/_rels/presentation.xml.rels')
    let rawSlides: { path: string; buf: Buffer }[] = []
@@ -192,7 +162,7 @@ index 066cc868..4fe937a2 100644
    if (presBuf && relsBuf) {
      const rels = parseRelsMap(stripXmlComments(relsBuf.toString('utf8')))
      for (const match of stripXmlComments(presBuf.toString('utf8')).matchAll(/<p:sldId\b[^>]*\br:id=["']([^"']+)["']/g)) {
-@@ -371,17 +379,13 @@ function orderedSlides(entries: ReadonlyMap<string, Buffer>): {
+@@ -371,17 +400,13 @@ function orderedSlides(entries: ReadonlyMap<string, Buffer>): {
        if (!rel) continue
        const target = resolveZipRelPath('ppt', rel.target)
        const slideBuf = entries.get(target)
@@ -211,38 +181,15 @@ index 066cc868..4fe937a2 100644
        .map(([slidePath, buf]) => ({ path: slidePath, buf }))
    }
    const visible = rawSlides.filter(s => !isHiddenSlideXml(s.buf.toString('utf8')))
-@@ -470,7 +474,7 @@ const XLSX_MAX_ROWS = 200
- const XLSX_MAX_COLS = 64
- 
- function parseSharedStringsXml(xml: string): string[] {
--  const clean = stripXmlComments(stripXmlTagPrefixes(xml))
-+  const clean = stripXmlComments(xml)
-   const strings: string[] = []
-   for (const si of clean.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
-     const withoutPhonetic = (si[1] ?? '').replace(/<rPh\b[^>]*>[\s\S]*?<\/rPh>/g, '')
-@@ -517,7 +521,7 @@ function parseXlsxCellValue(attrs: string, body: string, sharedStrings: readonly
- }
- 
- function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { rows: string[][]; truncated: boolean } {
--  const clean = stripXmlComments(stripXmlTagPrefixes(xml))
-+  const clean = stripXmlComments(xml)
-   const rows: string[][] = []
-   let truncated = false
-   for (const rowXml of extractBalancedTags(clean, 'row')) {
-@@ -546,10 +550,9 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
+@@ -546,7 +571,6 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
    const wbBuf = entries.get('xl/workbook.xml')
    const relsBuf = entries.get('xl/_rels/workbook.xml.rels')
    const sheets: { name: string; buf: Buffer }[] = []
 -  const seenSheets = new Set<string>()
    if (wbBuf && relsBuf) {
--    const rels = parseRelsMap(stripXmlComments(stripXmlTagPrefixes(relsBuf.toString('utf8'))))
--    for (const m of stripXmlComments(stripXmlTagPrefixes(wbBuf.toString('utf8'))).matchAll(/<sheet\b([^>]+)\/?>/g)) {
-+    const rels = parseRelsMap(stripXmlComments(relsBuf.toString('utf8')))
-+    for (const m of stripXmlComments(wbBuf.toString('utf8')).matchAll(/<sheet\b([^>]+)\/?>/g)) {
-       const attrs = m[1] ?? ''
-       const name = decodeXmlEntities(/\bname=["']([^"']+)["']/.exec(attrs)?.[1] ?? `Sheet ${sheets.length + 1}`)
-       const rid = /\br:id=["']([^"']+)["']/.exec(attrs)?.[1]
-@@ -557,17 +560,12 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
+     const rels = parseRelsMap(stripXmlComments(stripXmlTagPrefixes(relsBuf.toString('utf8'))))
+     for (const m of stripXmlComments(stripXmlTagPrefixes(wbBuf.toString('utf8'))).matchAll(/<sheet\b([^>]+)\/?>/g)) {
+@@ -557,17 +581,12 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
        if (!rel) continue
        const target = resolveZipRelPath('xl', rel.target)
        const buf = entries.get(target)
@@ -261,6 +208,31 @@ index 066cc868..4fe937a2 100644
          sheets.push({ name: path.posix.basename(entryName, '.xml'), buf })
        }
      }
+diff --git a/packages/bizsim-pack/src/lib/ingest-pdf.ts b/packages/bizsim-pack/src/lib/ingest-pdf.ts
+index 933def3b..4a1f6d38 100644
+--- a/packages/bizsim-pack/src/lib/ingest-pdf.ts
++++ b/packages/bizsim-pack/src/lib/ingest-pdf.ts
+@@ -243,18 +243,12 @@ function collectPreScanObjects(latin: string): {
+ } {
+   const intObjects = new Map<number, number>()
+   const rawObjects = new Map<number, string>()
+-  const re = /(\d+)\s+\d+\s+obj\b/g
+-  let m: RegExpExecArray | null
+-  while ((m = re.exec(latin))) {
++  for (const m of latin.matchAll(/(\d+)\s+\d+\s+obj\b([\s\S]*?)\bendobj\b/g)) {
+     const id = Number.parseInt(m[1] ?? '0', 10)
+-    const bodyStart = re.lastIndex
+-    const end = latin.indexOf('endobj', bodyStart)
+-    if (end < 0) break
+-    const body = latin.slice(bodyStart, end)
++    const body = m[2] ?? ''
+     rawObjects.set(id, body)
+     const trimmed = body.trim()
+     if (/^\d+$/.test(trimmed)) intObjects.set(id, Number.parseInt(trimmed, 10))
+-    re.lastIndex = end + 6
+   }
+   return { intObjects, rawObjects }
+ }
 ````
 
 ## 修复关联

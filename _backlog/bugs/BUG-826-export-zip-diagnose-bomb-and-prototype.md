@@ -51,7 +51,7 @@ family: bounded-untrusted-parsing
 
 ## 红绿证据
 
-- 先红: 修复前 50 个重叠 ZIP 条目展开成 50 sessions；混合 v3/v4 变成 3 sessions、inputTokens=200 且 toString 来自原型；首轮该文件 9/9 失败。
+- 先红: 修复前 50 个重叠 ZIP 条目未按契约拒绝（展开成 50 sessions）；混合 v3/v4 变成 3 sessions、inputTokens=200 且 toString 来自原型；首轮该文件 9/9 失败。
 - 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
 - 变异: `pnpm backlog:prove-red BUG-826-export-zip-diagnose-bomb-and-prototype` RED then GREEN（下方 reverse patch 只回退本卡修复）。
 
