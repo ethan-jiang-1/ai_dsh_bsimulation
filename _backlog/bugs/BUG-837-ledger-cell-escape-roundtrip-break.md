@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -52,7 +52,31 @@ family: artifact-grammar-gate-integrity
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 note 'see <!-- draft' 触发 G21；'ok\r```' 触发 G4；'line1\rline2' 触发 G12；feedback 两列单反引号触发 G11；Round 1 C6 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates/method/run-record 25 files 353 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-837-ledger-cell-escape-roundtrip-break` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/ledger.ts b/packages/bizsim-pack/src/lib/ledger.ts
+index 518cb4ce..d3356636 100644
+--- a/packages/bizsim-pack/src/lib/ledger.ts
++++ b/packages/bizsim-pack/src/lib/ledger.ts
+@@ -73,13 +73,7 @@ export interface AppendFeedbackInput {
+ }
+ 
+ function cell(value: unknown): string {
+-  return asText(value)
+-    .replaceAll('\\', '\\\\')
+-    .replaceAll('|', '\\|')
+-    .replaceAll('`', '\\`')
+-    .replaceAll('<!--', '&lt;!--')
+-    .replaceAll('-->', '--&gt;')
+-    .replace(/[\r\n]+/g, ' ')
++  return asText(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ')
+ }
+ 
+ const FEEDBACK_FILE = 'human/FEEDBACK.md'
+````
 
 ## 修复关联
 

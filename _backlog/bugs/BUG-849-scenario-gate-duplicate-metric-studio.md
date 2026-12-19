@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
@@ -51,7 +51,53 @@ family: artifact-grammar-gate-integrity
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 scenario gate gSc=true:[]，Studio 输出 999999999 / 重复 M1 / 无 id 的 888888888；Round 1 C6 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates/method/run-record 25 files 353 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-849-scenario-gate-duplicate-metric-studio` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/methods/what-if.ts b/packages/bizsim-pack/src/lib/methods/what-if.ts
+index 77496551..caa76843 100644
+--- a/packages/bizsim-pack/src/lib/methods/what-if.ts
++++ b/packages/bizsim-pack/src/lib/methods/what-if.ts
+@@ -219,16 +219,7 @@ function checkDerivedV6(runDir: string, text: string, errors: string[]): void {
+       errors.push(`scenarios/model.json derived[${index}] must be an object`)
+       continue
+     }
+-    const metricId = typeof entry.metric_id === 'string' ? entry.metric_id.trim() : ''
+-    if (!metricId) {
+-      errors.push(`scenarios/model.json derived[${index}] has no metric_id`)
+-      continue
+-    }
+-    if (entries.has(metricId)) {
+-      errors.push(`scenarios/model.json derived metric ${metricId} is duplicated`)
+-      continue
+-    }
+-    entries.set(metricId, entry)
++    if (typeof entry.metric_id === 'string') entries.set(entry.metric_id, entry)
+   }
+   const basisData = basisInputs(runDir, errors)
+   const seen = new Set<string>()
+@@ -418,18 +409,11 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] =
+       }
+     }
+     const rawDerived = Array.isArray(doc.derived) ? doc.derived : []
+-    const metricIdCounts = new Map<string, number>()
+-    for (const entry of rawDerived) {
+-      if (!isRecord(entry)) continue
+-      const metricId = clipStudioText(entry.metric_id ?? '', 64)
+-      if (metricId) metricIdCounts.set(metricId, (metricIdCounts.get(metricId) ?? 0) + 1)
+-    }
+     const derived: StudioDerivedMetric[] = []
+     const referencedNumeric: Record<string, number> = {}
+     for (const entry of rawDerived) {
+       if (!isRecord(entry)) continue
+       const metricId = clipStudioText(entry.metric_id ?? '', 64)
+-      if (!metricId || (metricIdCounts.get(metricId) ?? 0) > 1) continue
+       const md: MetricMdMeta = mdById.get(metricId) ?? {}
+       const formulaRef = clipStudioText(entry.formula_ref || md.formula_ref || '', 64)
+       if (!Object.prototype.hasOwnProperty.call(FORMULAS, formulaRef)) continue
+````
 
 ## 修复关联
 

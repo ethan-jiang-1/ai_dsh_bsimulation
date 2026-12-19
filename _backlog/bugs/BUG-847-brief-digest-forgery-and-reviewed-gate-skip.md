@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
@@ -51,7 +51,171 @@ family: artifact-grammar-gate-integrity
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前伪造 brief 正文（沿用自声明 digest）时 brief/final gate 仍 ok:true；reviewed 阶段把 CURRENT.md 的 - Gate 改成 structure 仍通过；Round 1 C6 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates/method/run-record 25 files 353 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-847-brief-digest-forgery-and-reviewed-gate-skip` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/gates/brief.ts b/packages/bizsim-pack/src/lib/gates/brief.ts
+index 9b298c01..706b700a 100644
+--- a/packages/bizsim-pack/src/lib/gates/brief.ts
++++ b/packages/bizsim-pack/src/lib/gates/brief.ts
+@@ -9,7 +9,6 @@ import {
+   briefStatus,
+   readRegion,
+   regionDigest,
+-  renderBriefText,
+   type DecisionBrief,
+ } from '../brief.ts'
+ import { GrammarError, isPlaceholderText } from '../document.ts'
+@@ -27,14 +26,7 @@ function isPlaceholderLine(trimmed: string): boolean {
+   return stripped !== '' && isPlaceholderText(stripped)
+ }
+ 
+-function regionErrors(
+-  runDir: string,
+-  file: string,
+-  label: string,
+-  digest: string,
+-  errors: string[],
+-  expectedBody: string | null,
+-): void {
++function regionErrors(runDir: string, file: string, label: string, digest: string, errors: string[]): void {
+   const files = caseFiles(runDir)
+   if (!files.exists(file)) {
+     errors.push(`missing ${path.relative(runDir, file)}`)
+@@ -56,9 +48,6 @@ function regionErrors(
+     return
+   }
+   if (actual !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`)
+-  if (expectedBody !== null && region.body !== expectedBody) {
+-    errors.push(`${label} brief region does not match the authored brief (re-render with bsim brief --write)`)
+-  }
+   for (const line of region.body.split('\n')) {
+     const trimmed = line.trim()
+     if (isPlaceholderLine(trimmed)) {
+@@ -117,16 +106,15 @@ function checkBriefInner(runDir: string): GateCheckResult {
+   }
+ 
+   const digest = status.digest ?? ''
+-  const expectedBody = readRegion(renderBriefText(status.brief, digest))?.body ?? null
+   checkConfirmedDecisions(runDir, status.brief, errors)
+-  regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', digest, errors, expectedBody)
++  regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', digest, errors)
+   const final = finalFile(runDir)
+   if (!final.isFile && final.exists) {
+     // The writer and the final gate both refuse a same-named directory; this gate
+     // silently skipped the FINAL region instead (BUG-760).
+     errors.push('deliverables/FINAL.md is not a regular file inside the case')
+   } else if (final.isFile) {
+-    regionErrors(runDir, final.path, 'FINAL.md', digest, errors, expectedBody)
++    regionErrors(runDir, final.path, 'FINAL.md', digest, errors)
+     const text = caseFiles(runDir).read(final.path)
+     for (const section of V9_FINAL_SECTIONS) {
+       if (section === 'Evidence map' || section === 'Decision brief') continue
+diff --git a/packages/bizsim-pack/src/lib/gates/final.ts b/packages/bizsim-pack/src/lib/gates/final.ts
+index db60fc13..385db648 100644
+--- a/packages/bizsim-pack/src/lib/gates/final.ts
++++ b/packages/bizsim-pack/src/lib/gates/final.ts
+@@ -4,7 +4,7 @@ import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../r
+ import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts'
+ import { stateSchemaVersion } from '../compat.ts'
+ import { readState, type RunState } from '../state.ts'
+-import { briefDigest, readBrief, readRegion, regionDigest, renderBriefText, type DecisionBrief } from '../brief.ts'
++import { briefDigest, readBrief, readRegion, regionDigest, type DecisionBrief } from '../brief.ts'
+ import { GrammarError, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
+ import { asText, errorMessageOf, isRecord } from '../value.ts'
+ import type { GateCheckResult } from './read-state.ts'
+@@ -258,15 +258,8 @@ function checkFinalInner(runDir: string): GateCheckResult {
+       try { ({ brief } = readBrief(runDir)) } catch { brief = null }
+       if (!brief) {
+         errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid')
+-      } else if (!threw) {
+-        const expectedDigest = briefDigest(runDir, brief)
+-        if (actual !== expectedDigest) {
+-          errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)')
+-        }
+-        const expectedBody = readRegion(renderBriefText(brief, expectedDigest))?.body ?? null
+-        if (expectedBody !== null && region.body !== expectedBody) {
+-          errors.push('FINAL brief region does not match the authored brief (re-render with bsim brief --write)')
+-        }
++      } else if (!threw && actual !== briefDigest(runDir, brief)) {
++        errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)')
+       }
+     } else if (!threw) {
+       errors.push('FINAL has no marked decision-brief region')
+diff --git a/packages/bizsim-pack/src/lib/gates/structure.ts b/packages/bizsim-pack/src/lib/gates/structure.ts
+index 63027eb0..9787263b 100644
+--- a/packages/bizsim-pack/src/lib/gates/structure.ts
++++ b/packages/bizsim-pack/src/lib/gates/structure.ts
+@@ -2,7 +2,7 @@ import path from 'node:path'
+ import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../read.ts'
+ import { basisDigest } from '../digest.ts'
+ import { keyLines, normalizeLines, parseDocument, unfencedText } from '../document.ts'
+-import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision } from '../decisions.ts'
++import { comparisonSet } from '../decisions.ts'
+ import { hasDecisionTypeAt } from '../ledger.ts'
+ import { stateSchemaVersion } from '../compat.ts'
+ import { phaseGates } from './phase-gates.ts'
+@@ -79,30 +79,8 @@ function compassValue(text: string, field: string): string | null {
+ 
+ /** The exact `- Gate:` text the writer derives for this state, or null when the
+  * runtime branch depends on facts the compass does not carry (reviewed). */
+-function reviewedGateText(state: RunState, runDir: string): string {
+-  const reviewRoute = latestDecision(runDir, 'review_route', ['reviewed'])?.option ?? null
+-  const candidateDisposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])?.option ?? null
+-  const canDispose = (DECISION_OPTIONS.candidate_disposition ?? []).some(
+-    option => decisionRejection(null, state, 'candidate_disposition', option, { route: reviewRoute }) === null,
+-  )
+-  let target: string | null = null
+-  let gates: string[] = []
+-  if (reviewRoute !== 'stop') {
+-    if (reviewRoute === 'finalize' || (candidateDisposition && canDispose)) {
+-      target = 'closed'
+-      gates = phaseGates(state.run_type, 'closed')
+-    } else if (reviewRoute === 'candidates') {
+-      target = 'candidates'
+-      gates = ['review']
+-    }
+-  }
+-  if (target === null) return 'none (decision step; see `reference/PHASES.md`)'
+-  return `${target}: ${gates.length ? gates.map(name => `\`${name}\``).join(' + ') : 'none'}`
+-}
+-
+-function expectedGateLine(state: RunState, runDir: string): string | null {
++function expectedGateLine(state: RunState): string | null {
+   if (state.status === 'blocked' || state.status === 'superseded') return 'none (decision step; see `reference/PHASES.md`)'
+-  if (state.phase === 'reviewed') return reviewedGateText(state, runDir)
+   let target: string | null = null
+   if (state.phase === 'intake') target = 'framed'
+   else if (state.phase === 'framed') target = 'basis'
+@@ -153,7 +131,7 @@ function compassHeaderErrors(compass: string, runDir: string, versionedRun: bool
+   return errors
+ }
+ 
+-function compassFieldErrors(compass: string, state: RunState, versionedRun: boolean, runDir: string): string[] {
++function compassFieldErrors(compass: string, state: RunState, versionedRun: boolean): string[] {
+   const errors: string[] = []
+   const schemaVer = stateSchemaVersion(state)
+   const expected: readonly [string, string][] = [
+@@ -189,7 +167,7 @@ function compassFieldErrors(compass: string, state: RunState, versionedRun: bool
+   if (gateLine === null) {
+     if (versionedRun) errors.push('CURRENT.md is missing the Gate line')
+   } else {
+-    const expectedGate = expectedGateLine(state, runDir)
++    const expectedGate = expectedGateLine(state)
+     if (expectedGate !== null && gateLine !== expectedGate) {
+       errors.push(`CURRENT.md Gate line is not derived from state.json (expected ${expectedGate}, got ${gateLine})`)
+     }
+@@ -202,7 +180,7 @@ function compassErrors(compass: string, state: RunState, runDir: string): string
+   const versionedRun = Number.isInteger(state.run_schema_version)
+   return [
+     ...compassHeaderErrors(compass, runDir, versionedRun),
+-    ...compassFieldErrors(compass, state, versionedRun, runDir),
++    ...compassFieldErrors(compass, state, versionedRun),
+   ]
+ }
+````
 
 ## 修复关联
 

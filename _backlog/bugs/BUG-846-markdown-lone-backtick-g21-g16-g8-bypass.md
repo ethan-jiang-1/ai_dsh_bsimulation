@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -52,7 +52,83 @@ Markdown 注释/标题/字段解析必须满足 G8/G16/G21 不变量且与节顺
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 G21 未报且 Forged 标题可见；g16a/g16b 都返回 adopted；G8 同输入在两种标题顺序下一个返回 real、一个抛 G8；Round 1 C6 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates/method/run-record 25 files 353 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-846-markdown-lone-backtick-g21-g16-g8-bypass` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/document.ts b/packages/bizsim-pack/src/lib/document.ts
+index c9feec14..cd01311a 100644
+--- a/packages/bizsim-pack/src/lib/document.ts
++++ b/packages/bizsim-pack/src/lib/document.ts
+@@ -166,10 +153,7 @@ function commentClose(line: string): number {
+     const end = line.indexOf('-->', offset)
+     if (tick >= 0 && (end < 0 || tick < end)) {
+       const spanEnd = inlineCodeEnd(line, tick)
+-      if (spanEnd < 0) {
+-        offset = backtickRunEnd(line, tick)
+-        continue
+-      }
++      if (spanEnd < 0) return end
+       offset = spanEnd
+       continue
+     }
+@@ -272,9 +256,8 @@ function stripComments(line: string): { text: string; touched: boolean; open: bo
+         text += rest.slice(0, tick)
+         const end = inlineCodeEnd(rest, tick)
+         if (end < 0) {
+-          const runEnd = backtickRunEnd(rest, tick)
+-          text += rest.slice(tick, runEnd)
+-          rest = rest.slice(runEnd)
++          text += rest.slice(tick)
++          rest = ''
+         } else {
+           text += rest.slice(tick, end)
+           rest = rest.slice(end)
+@@ -534,7 +517,6 @@ function wireSectionHierarchy(
+       byName.set(section.normalized, section)
+     } else {
+       existingByName.flatAmbiguous = true
+-      section.flatAmbiguous = true
+     }
+   }
+ }
+@@ -655,11 +637,13 @@ export function parseDocument(text: unknown): ParsedDocument {
+ 
+   // G14-G16: key lines. The document header (before the first section) accepts
+   // both `- key: value` and top-level `key: value`, case-folded under one scope.
+-  const firstSectionStart = sections.reduce((first, section) => Math.min(first, section.start), lines.length)
++  const sectionOfLine = (line: number): DocumentSection | null => sectionAt({ sections }, line)
+   const header = new Map<string, string>()
+   const headerKeys: HeaderKeyEntry[] = []
+   const headerIssues: HeaderIssue[] = []
+-  for (let index = 0; index < firstSectionStart; index += 1) {
++  for (let index = 0; index < lines.length; index += 1) {
++    const section = sectionOfLine(index)
++    if (section) break
+     if (flags[index]) continue
+     const line = visible[index] ?? ''
+     const match = line.match(HEADER_KEY_LINE)
+@@ -829,15 +813,13 @@ export function headerOf(doc: ParsedDocument, key: unknown): string | null {
+   const keyIssue = doc.headerIssues.find(issue => issue.key === wanted)
+   if (keyIssue) throw new GrammarError(keyIssue.rule, keyIssue.message)
+   const firstHeader = doc.headerKeys.find(entry => entry.key === wanted)
+-  const firstSectionStart = doc.sections.reduce((first, section) => Math.min(first, section.start), doc.visible.length)
+   for (let index = 0; index < doc.visible.length; index += 1) {
+     if (doc.fences[index] || index === firstHeader?.line) continue
+-    if (index < firstSectionStart) continue
++    const section = sectionAt(doc, index)
++    if (!section) continue
+     const match = (doc.visible[index] ?? '').match(HEADER_KEY_LINE)
+     if (match?.[1]?.toLowerCase() === wanted) {
+-      const section = sectionAt(doc, index)
+-      const where = section ? `section "${section.name}"` : 'a section body'
+-      throw new GrammarError(RULE.KEY_SCOPE, `header key "${wanted}" appears under ${where}, after the first heading`)
++      throw new GrammarError(RULE.KEY_SCOPE, `header key "${wanted}" appears under section "${section.name}", after the first heading`)
+     }
+   }
+   return doc.header.get(wanted) ?? null
+````
 
 ## 修复关联
 

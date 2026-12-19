@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -51,7 +51,35 @@ family: artifact-grammar-gate-integrity
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 writeBrief wA=true 而 checkBrief false（G11 row 1 has 1 cells, header has 7）；两条 CAC: gap 使 wB=true 而 cB=false（G15 repeats "cac"）；Round 1 C6 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates/method/run-record 25 files 353 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-838-write-brief-output-fails-check-brief` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/brief-render.ts b/packages/bizsim-pack/src/lib/brief-render.ts
+index 9b773133..db694255 100644
+--- a/packages/bizsim-pack/src/lib/brief-render.ts
++++ b/packages/bizsim-pack/src/lib/brief-render.ts
+@@ -138,9 +138,6 @@ function cell(value: unknown): string {
+   return asText(value)
+     .replace(/\\/g, '\\\\')
+     .replace(/\|/g, '\\|')
+-    .replace(/`/g, '\\`')
+-    .replaceAll('<!--', '&lt;!--')
+-    .replaceAll('-->', '--&gt;')
+     .replace(/[\r\n]+/g, ' ')
+ }
+ 
+@@ -185,8 +182,7 @@ function renderGaps(brief: DecisionBrief): string {
+       ? rawRoute.slice(prefix.length).trimStart()
+       : rawRoute
+     const criticalTag = item.critical ? ' (critical)' : ''
+-    const gap = asText(item.gap).replace(/^(\s*[A-Za-z_][A-Za-z0-9_-]*\s*):/, '$1\\:')
+-    return `- ${gap}${criticalTag} — ${asText(item.impact)}; owner ${asText(item.owner)}; route ${kind}:${route}; due ${asText(item.due)}`
++    return `- ${asText(item.gap)}${criticalTag} — ${asText(item.impact)}; owner ${asText(item.owner)}; route ${kind}:${route}; due ${asText(item.due)}`
+   }).join('\n') || '- none'
+ }
+````
 
 ## 修复关联
 

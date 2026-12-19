@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
@@ -51,7 +51,125 @@ family: artifact-grammar-gate-integrity
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: 修复前 RUN_RECORD.md 为目录时 runGate 直接抛出（含路径）；pev/a 为文件时 errors 含 ENOTDIR 与绝对主机路径；Round 1 C6 探针与命名回归均被观察到。
+- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates/method/run-record 25 files 353 tests 通过。
+- 变异: `pnpm backlog:prove-red BUG-845-run-gate-uncaught-exception-and-path-leak` RED then GREEN（下方 reverse patch 只回退本卡修复）。
+
+````diff
+diff --git a/packages/bizsim-pack/src/lib/check.ts b/packages/bizsim-pack/src/lib/check.ts
+index acb17226..a78b3a7b 100644
+--- a/packages/bizsim-pack/src/lib/check.ts
++++ b/packages/bizsim-pack/src/lib/check.ts
+@@ -159,12 +159,7 @@ export function runGates(
+ 
+ /** Evaluate one named gate (or `'all'` / `'full'`) for `runDir`. */
+ export function runGate(runDir: string, gate: string): RunGateResult {
+-  let version: number | null
+-  try {
+-    version = runSchemaVersion(runDir)
+-  } catch (error) {
+-    return { gate, ok: false, errors: [isArtifactReadError(error) ? errorMessageOf(error) : `gate crashed: ${errorMessageOf(error)}`] }
+-  }
++  const version = runSchemaVersion(runDir)
+   if (gate === 'all' || gate === 'full') {
+     const result = evaluate(runDir, GATE_NAMES, version)
+     return {
+diff --git a/packages/bizsim-pack/src/lib/read.ts b/packages/bizsim-pack/src/lib/read.ts
+index 0582f56c..fab3ba4b 100644
+--- a/packages/bizsim-pack/src/lib/read.ts
++++ b/packages/bizsim-pack/src/lib/read.ts
+@@ -9,26 +9,8 @@
+  */
+ import fs from 'node:fs'
+ import path from 'node:path'
+-import { assertContainedPath, canonicalPath, type ContainedPath } from './paths.ts'
+-import { assertNever, errorCodeOf, errorMessageOf, fsFailureCategoryOf, fsFailureClauseOf, isRecord } from './value.ts'
+-
+-function artifactShownPath(root: string, resolved: string, target: string): string {
+-  let displayRoot = root
+-  try {
+-    displayRoot = canonicalPath(root)
+-  } catch {
+-    // The lexical root still yields the closest run-relative label.
+-  }
+-  return path.relative(displayRoot, resolved).replaceAll('\\', '/') || target
+-}
+-
+-function artifactListError(error: unknown, root: string, resolved: string, target: string): Error {
+-  const shown = artifactShownPath(root, resolved, target)
+-  return Object.assign(new Error(`${shown}: ${fsFailureClauseOf(error)}`), {
+-    code: errorCodeOf(error),
+-    syscall: 'read',
+-  })
+-}
++import { assertContainedPath, type ContainedPath } from './paths.ts'
++import { assertNever, errorCodeOf, errorMessageOf, fsFailureCategoryOf, isRecord } from './value.ts'
+ 
+ export interface ReadTextOk {
+   readonly ok: true
+@@ -116,7 +98,7 @@ function assertRegularFileStat(resolved: string, root: string, target: string):
+   if (stat.isFile()) return
+   const code = stat.isDirectory() ? 'EISDIR' : 'EINVAL'
+   const kind = stat.isDirectory() ? 'a directory' : 'not a regular file'
+-  const shown = artifactShownPath(root, resolved, target)
++  const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+   throw Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
+ }
+ 
+@@ -146,7 +128,7 @@ export function readTextResult(runDir: string, target: string): ReadTextResult {
+     // classifier rather than each keeping its own errno table (BUG-787).
+     const category = fsFailureCategoryOf(error)
+     const kind = category === 'directory' ? 'a directory' : category === 'permission' ? 'unreadable' : null
+-    const shown = artifactShownPath(path.resolve(runDir), resolved, target)
++    const shown = path.relative(path.resolve(runDir), resolved).replaceAll('\\', '/') || target
+     const err = kind !== null
+       ? Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
+       : error instanceof Error ? error : new Error(errorMessageOf(error) || 'read failed')
+@@ -235,7 +217,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+         const category = fsFailureCategoryOf(error)
+         const kind = category === 'directory' ? 'a directory' : category === 'permission' ? 'unreadable' : null
+         if (kind !== null) {
+-          const shown = artifactShownPath(root, resolved, target)
++          const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+           throw Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
+         }
+         throw error
+@@ -249,7 +231,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+      */
+     requireFile(target: string): string | null {
+       const resolved = contained(target)
+-      const shown = artifactShownPath(root, resolved, target)
++      const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+       const kind = this.kind(resolved)
+       if (kind === 'file') return null
+       if (kind === 'missing') return `${shown} is missing`
+@@ -287,23 +269,11 @@ export function caseFiles(runDir: string): CaseFilesHandle {
+     },
+     /** File names under a contained directory. */
+     list(target: string): string[] {
+-      const resolved = contained(target)
+-      try {
+-        return fs.readdirSync(resolved)
+-      } catch (error) {
+-        if (errorCodeOf(error) === undefined) throw error
+-        throw artifactListError(error, root, resolved, target)
+-      }
++      return fs.readdirSync(contained(target))
+     },
+     /** `Dirent` entries under a contained directory. */
+     dirents(target: string): fs.Dirent[] {
+-      const resolved = contained(target)
+-      try {
+-        return fs.readdirSync(resolved, { withFileTypes: true })
+-      } catch (error) {
+-        if (errorCodeOf(error) === undefined) throw error
+-        throw artifactListError(error, root, resolved, target)
+-      }
++      return fs.readdirSync(contained(target), { withFileTypes: true })
+     },
+   }
+ }
+````
 
 ## 修复关联
 
