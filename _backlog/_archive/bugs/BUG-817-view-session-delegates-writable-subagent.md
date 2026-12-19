@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-host-role-isolation-boundary
 family: host-role-isolation-boundary
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:hostguard-reviewer
+review_note: backlog:prove-red BUG-817-view-session-delegates-writable-subagent RED then GREEN; independent review subagent:hostguard-reviewer APPROVED
 ---
 
 # BUG-817: 只读 `mode: 'view'` 会话允许委派可写子代理 `analyst`

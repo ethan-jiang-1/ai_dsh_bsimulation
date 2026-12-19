@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-host-tool-guard-boundary
 family: host-tool-guard-boundary
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:hostguard-reviewer
+review_note: backlog:prove-red BUG-814-shell-expansion-archive-write-bypass RED then GREEN; independent review subagent:hostguard-reviewer APPROVED
 ---
 
 # BUG-814: 8 类 Shell / Python / 归档组合绕过 `answersWriteDecision` 并真实落盘

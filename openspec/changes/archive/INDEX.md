@@ -106,6 +106,10 @@
 | [2026-12-16-workspace-run-containment](2026-12-16-workspace-run-containment/proposal.md) | 2026-12-16 | — | 0 | 0 | 0 | `BUG-805` (P1): Workspace containment checked whether a workspace directory itself was a run bundle or run set, but did not reject workspaces located… | — |
 | [2026-12-17-zero-approval-runtime](2026-12-17-zero-approval-runtime/proposal.md) | 2026-12-17 | platform/host-boundary | 1 | 0 | 0 | BizSim 驱动的任何一步，只要触发 DSH host 的授权卡片，就以一张英文弹窗打断用户；pack 已隐藏 `ui-permission`，用户没有自救入口，卡片即死局。开发期屡次撞到（`plugin_manager` 连读操作都要求 `danger-full-access`、workspa… | — |
 | [2026-12-19-dsh-0-3-0-rc4-upgrade](2026-12-19-dsh-0-3-0-rc4-upgrade/proposal.md) | 2026-12-19 | platform/distribution, platform/host-boundary | 1 | 1 | 0 | `vendor/dsh` and the pack manifest are pinned to `dsh-v0.3.0-rc.2` while upstream has released `dsh-v0.3.0-rc.4`. The rc.2 → rc.4 delta is small (102… | — |
+| [2026-12-20-h2-adoption-option-classification](2026-12-20-h2-adoption-option-classification/proposal.md) | 2026-12-20 | — | 0 | 0 | 0 | Round 1 审计发现 H2 `h2_disposition` 问答的选项分类器把 `value: '1'` 的 adopt 选项当作非 adopt，且标签 `1. Adopt (no revision needed)` 被 `revision` 正则误判为修订；因此带 adopt 同义字的 H… | — |
+| [2026-12-20-host-role-isolation-boundary](2026-12-20-host-role-isolation-boundary/proposal.md) | 2026-12-20 | — | 0 | 0 | 0 | Round 1 动态审计发现 2 个由同一角色身份规则失效造成的绕过：Panelist 用一次注定失败的 edit 提前夺取另一个 Panelist 的 verdict 所有权；被 host 标记为只读 view 的会话仍能委托 writable subagent。两者都说明 **Host 守卫必… | — |
+| [2026-12-20-host-tool-guard-boundary](2026-12-20-host-tool-guard-boundary/proposal.md) | 2026-12-20 | — | 0 | 0 | 0 | Round 1 动态审计发现 7 个绕过同一个 Shell 边界契约的漏洞：双引号转义失同步、`\` 预规范化、`workdir` 被忽略、变量/glob/解释器/归档/导出环境绕过、CLI 写原语绕过、受限兄弟 Case 漏阻，以及三套 shell 目标分析器漂移。它们共同要求：**Shell … | — |
+| [2026-12-20-retry-breaker-guard-order](2026-12-20-retry-breaker-guard-order/proposal.md) | 2026-12-20 | — | 0 | 0 | 0 | Round 1 审计发现 `installRetryCircuitBreakerGuard` 注册在所有其它 Host guard 之后；DSH 的 `ctx.tools.guard()` 只看到第一个拒绝，因此同码策略拒绝连续 3 次后第 4 次仍被前置 role guard 拒绝，永远轮不到 … | — |
 
 ## Sealed epochs
 

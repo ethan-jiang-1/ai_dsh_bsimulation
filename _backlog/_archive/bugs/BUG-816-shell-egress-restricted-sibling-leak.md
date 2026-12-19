@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-host-tool-guard-boundary
 family: host-tool-guard-boundary
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:hostguard-reviewer
+review_note: backlog:prove-red BUG-816-shell-egress-restricted-sibling-leak RED then GREEN; independent review subagent:hostguard-reviewer APPROVED
 ---
 
 # BUG-816: 同工作区存在受限兄弟 Case 时 `shellEgressDecision` 仍放行公开 Case 的 Shell 出口

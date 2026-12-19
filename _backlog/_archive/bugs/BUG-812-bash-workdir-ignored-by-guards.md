@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-host-tool-guard-boundary
 family: host-tool-guard-boundary
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:hostguard-reviewer
+review_note: backlog:prove-red BUG-812-bash-workdir-ignored-by-guards RED then GREEN; independent review subagent:hostguard-reviewer APPROVED
 ---
 
 # BUG-812: `tool-bash` 的 `workdir` 参数被 `answersWriteDecision` 与 `role-guard` 忽略

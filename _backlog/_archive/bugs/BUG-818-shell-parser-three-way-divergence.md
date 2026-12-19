@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-host-tool-guard-boundary
 family: host-tool-guard-boundary
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:hostguard-reviewer
+review_note: backlog:prove-red BUG-818-shell-parser-three-way-divergence RED then GREEN; independent review subagent:hostguard-reviewer APPROVED
 ---
 
 # BUG-818: 三套 Shell 解析器严重分叉（漏报 6/6 与 5/5）

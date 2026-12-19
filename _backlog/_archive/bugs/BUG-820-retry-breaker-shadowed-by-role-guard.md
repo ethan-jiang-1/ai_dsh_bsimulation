@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-retry-breaker-guard-order
 family: none
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:hostguard-reviewer
+review_note: backlog:prove-red BUG-820-retry-breaker-shadowed-by-role-guard RED then GREEN; independent review subagent:hostguard-reviewer APPROVED
 ---
 
 # BUG-820: `src/index.ts` 守卫注册顺序遮蔽重试熔断器

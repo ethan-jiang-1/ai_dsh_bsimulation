@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-h2-adoption-option-classification
 family: none
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:hostguard-reviewer
+review_note: backlog:prove-red BUG-819-checkpoint-ask-h2-adoption-guard-bypass RED then GREEN; independent review subagent:hostguard-reviewer APPROVED
 ---
 
 # BUG-819: `checkpointAskDecision` H2 采纳守卫可通过选项 `value: '1'` 或文案绕过

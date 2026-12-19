@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-host-tool-guard-boundary
 family: host-tool-guard-boundary
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:hostguard-reviewer
+review_note: backlog:prove-red BUG-811-shell-backslash-normalization-bypass RED then GREEN; independent review subagent:hostguard-reviewer APPROVED
 ---
 
 # BUG-811: 全局 `\` → `/` 预规范化绕过全部 Shell 守卫与受限研究审批

@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-host-tool-guard-boundary
 family: host-tool-guard-boundary
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:hostguard-reviewer
+review_note: backlog:prove-red BUG-810-shell-double-quote-escape-desync RED then GREEN; independent review subagent:hostguard-reviewer APPROVED
 ---
 
 # BUG-810: `\"` 双引号转义失同步导致 Shell 语句切分与写保护绕过
