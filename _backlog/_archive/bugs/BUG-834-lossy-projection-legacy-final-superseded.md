@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cockpit-projection-truth
 family: cockpit-projection-truth
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:cockpit-truth-reviewer
+review_note: backlog:prove-red BUG-834-lossy-projection-legacy-final-superseded RED then GREEN; independent review subagent:cockpit-truth-reviewer APPROVED
 ---
 
 # BUG-834: 有损投影：legacy 报 `not_ready`、`FINAL.md` 目录标 `verified=true`、`superseded` 标 `published`（限定项）

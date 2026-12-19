@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cockpit-projection-truth
 family: cockpit-projection-truth
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:cockpit-truth-reviewer
+review_note: backlog:prove-red BUG-835-projection-drops-session-retry-breaker RED then GREEN; independent review subagent:cockpit-truth-reviewer APPROVED
 ---
 
 # BUG-835: `/bizsim/projection` 丢弃 `session` 维度导致前端看不到已触发的重试熔断器

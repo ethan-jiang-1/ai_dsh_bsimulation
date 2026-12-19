@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-session-takeover-atomicity
 family: none
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:cockpit-truth-reviewer
+review_note: backlog:prove-red BUG-831-enter-session-failed-takeover-mutation RED then GREEN; independent review subagent:cockpit-truth-reviewer APPROVED
 ---
 
 # BUG-831: `enterSession` 接管失败时仍不可逆改写 `state.json`（限定项）

@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-cockpit-route-input-boundary
 family: cockpit-route-input-boundary
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:cockpit-truth-reviewer
+review_note: backlog:prove-red BUG-830-cockpit-route-nul-byte-crash RED then GREEN; independent review subagent:cockpit-truth-reviewer APPROVED
 ---
 
 # BUG-830: Cockpit 路由未校验 `%00` / NUL 字节，导致未捕获 `ERR_INVALID_ARG_VALUE`

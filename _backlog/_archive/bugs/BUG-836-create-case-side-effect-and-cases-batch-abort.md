@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cockpit-route-input-boundary
 family: cockpit-route-input-boundary
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:cockpit-truth-reviewer
+review_note: backlog:prove-red BUG-836-create-case-side-effect-and-cases-batch-abort RED then GREEN; independent review subagent:cockpit-truth-reviewer APPROVED
 ---
 
 # BUG-836: `createCase` 失败残留 `.gitignore`、默认工作区子目录漏判、`/bizsim/cases` 因单目录 EACCES 中断及绝对路径泄漏

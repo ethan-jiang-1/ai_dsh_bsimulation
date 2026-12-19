@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cockpit-projection-truth
 family: cockpit-projection-truth
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:cockpit-truth-reviewer
+review_note: backlog:prove-red BUG-833-projection-enrichment-feedback-lineage-drift RED then GREEN; independent review subagent:cockpit-truth-reviewer APPROVED
 ---
 
 # BUG-833: 投影增强把 G12 表格错误标成 `corrupt`、静默丢弃 `FEEDBACK.md` 目录且 `lineage.rerunCount` 恒为 0

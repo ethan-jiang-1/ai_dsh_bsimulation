@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cockpit-projection-truth
 family: cockpit-projection-truth
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:cockpit-truth-reviewer
+review_note: backlog:prove-red BUG-832-full-lifecycle-dossier-drops-sync-stale RED then GREEN; independent review subagent:cockpit-truth-reviewer APPROVED
 ---
 
 # BUG-832: `FullLifecycleDossier` 丢失 `syncStale` 信号，过期状态仍可交互
