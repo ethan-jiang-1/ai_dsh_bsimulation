@@ -12,11 +12,11 @@ date. IDs are monotonic across the active pool, `_backlog/_archive/bugs`, and
 `pnpm backlog:new bug --slug <slug>` allocates the next one and updates the
 counter below. Issues and research threads keep `YYYY-MM-DD-<slug>`.
 
-**下一个缺陷号**：Next BUG ID = 810；已分配 BUG-001..074。
+**下一个缺陷号**：Next BUG ID = 857；已分配 BUG-001..074。
 
 ## Template
 
-New cards come from `pnpm backlog:new bug --slug <slug> --title "..." --severity P1`.
+New cards come from `pnpm backlog:new bug --slug <slug> --title "..." --severity P1 --source contract`.
 The shape is owned by [`tools/backlog/templates/bug.md`](../../tools/backlog/templates/bug.md).
 
 ```yaml
@@ -24,6 +24,7 @@ The shape is owned by [`tools/backlog/templates/bug.md`](../../tools/backlog/tem
 status: 调查中
 opened: YYYY-MM-DD
 severity: P0 | P1 | P2
+source: runtime | e2e | contract | audit | toolchain | gate
 fix: none | <change-id>
 ---
 ```
@@ -31,6 +32,20 @@ fix: none | <change-id>
 Sections: `## 症状`, `## 根因`, `## 复现`, `## 本该红的检查`, `## 修复编组`,
 `## 修好判据`, `## 红绿证据`, `## 修复关联`. The `fix` pointer is frontmatter;
 the section carries evidence, not a second pointer.
+
+## 来源
+
+每张 bug 卡的 frontmatter `source` 是来源的机器可读正本；`## 复现` 写具体怎么抓到。
+每张卡只记一个主要来源，同一缺陷由多个手段复现，在 `## 复现` 补充。
+
+| `source` | 来源 | 定义 |
+|---|---|---|
+| `runtime` | 运行态报障 | 用户或运行中的页面/服务直接报告、或在真实使用状态中暴露 |
+| `e2e` | 端到端测试 | 隔离 harness + 真实浏览器/探针/CDP，在真实页面状态上操作并观察 |
+| `contract` | 合同定向探索 | 先读合同/源码，再针对边界输入直接调用引擎、工具或 route resource 的临时脚本 |
+| `audit` | 验收/流程审计 | 对照已归档卡的验收标准、现行文档和生成物，发现声明与实现不一致 |
+| `toolchain` | 工具链自测 | 对 harness、build-dist、打包等开发工具做隔离自测 |
+| `gate` | 既有门禁 | 被现有 `pnpm test`/`verify`/`gate-negative`/probe 当场拦住 |
 
 ## States
 

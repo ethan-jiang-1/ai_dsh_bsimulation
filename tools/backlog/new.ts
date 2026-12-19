@@ -5,7 +5,7 @@
  *   node tools/backlog/new.ts issue|bug|research --slug <slug> [flags]
  *
  *   issue:    [--title "..."] [--type Feature|Task|未定]
- *   bug:      [--title "..."] [--severity P0|P1|P2]
+ *   bug:      [--title "..."] [--severity P0|P1|P2] [--source runtime|e2e|contract|audit|toolchain|gate]
  *   research: [--title "..."] [--question "..."] [--consumer <card-id>]...
  *
  * Issue/research stems are `YYYY-MM-DD-<slug>`; bug stems are
@@ -18,6 +18,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { localDate, repoRoot } from '../../checks/gates/lib.ts'
 import { readBacklogLedger } from './archive-ledger.ts'
+import { BUG_SOURCES } from './card.ts'
 import { errorMessageOf } from '../lib/errors.ts'
 
 const KINDS = ['issue', 'bug', 'research']
@@ -36,6 +37,7 @@ interface NewArgs {
   title: string | null
   type: string | null
   severity: string | null
+  source: string | null
   question: string | null
   consumers: string[]
 }
@@ -59,7 +61,16 @@ function parse(argv: string[]): NewArgs {
     }
     return out
   }
-  return { kind, slug: flag('--slug'), title: flag('--title'), type: flag('--type'), severity: flag('--severity'), question: flag('--question'), consumers: values('--consumer') }
+  return {
+    kind,
+    slug: flag('--slug'),
+    title: flag('--title'),
+    type: flag('--type'),
+    severity: flag('--severity'),
+    source: flag('--source'),
+    question: flag('--question'),
+    consumers: values('--consumer'),
+  }
 }
 
 function today(): string {
@@ -152,9 +163,14 @@ function main(): void {
     } else {
       const severity = args.severity ?? 'P1'
       if (!SEVERITIES.includes(severity)) throw new Error(`--severity must be one of ${SEVERITIES.join('|')}`)
+      const source = args.source ?? 'runtime'
+      if (!(BUG_SOURCES as readonly string[]).includes(source)) {
+        throw new Error(`--source must be one of ${BUG_SOURCES.join('|')}`)
+      }
       template = fs.readFileSync(path.join(TEMPLATES, 'bug.md'), 'utf8')
         .replaceAll('{{date}}', today())
         .replaceAll('{{severity}}', severity)
+        .replaceAll('{{source}}', source)
         .replaceAll('{{id}}', pad3(bugId ?? ''))
         .replaceAll('{{title}}', title)
     }

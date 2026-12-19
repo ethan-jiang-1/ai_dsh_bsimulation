@@ -9,6 +9,7 @@ import { discoverSpecFiles, errorMessage, exists, repoRoot, resolveChange, spawn
 import { expectedRejectedDomains, loadRejectedCorpus, mentionsChangeId } from './rejected.ts'
 import {
   type Card,
+  BUG_SOURCES,
   acceptanceIds,
   cardIdOf,
   extractDeclaredPaths,
@@ -1624,6 +1625,9 @@ export function checkCardShape(root: string, file: string): string[] {
   for (const error of card.fmErrors) errors.push(error)
   const status = fm.status
   const poolStates: readonly string[] = pool === 'issues' ? ISSUE_STATES : BUG_STATES
+  if (pool === 'bugs' && fm.source && !(BUG_SOURCES as readonly string[]).includes(fm.source)) {
+    errors.push(`source "${fm.source}" is not one of ${BUG_SOURCES.join('|')}`)
+  }
   if (!status) errors.push('missing status')
   else if (!poolStates.includes(status)) {
     errors.push(`status "${status}" is not one of ${poolStates.join('|')}`)

@@ -35,6 +35,9 @@ export const REVIEWED = {
   research: ['已定性'],
 }
 
+/** How a bug was found; recorded in the bug frontmatter `source`. */
+export const BUG_SOURCES = ['runtime', 'e2e', 'contract', 'audit', 'toolchain', 'gate'] as const
+
 /** The three card pools; one card lives in exactly one. */
 export type Pool = 'issues' | 'bugs' | 'research'
 

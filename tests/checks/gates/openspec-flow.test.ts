@@ -404,6 +404,25 @@ Nothing.
   assert.match(errors, /missing 根因/)
 })
 
+test('a bug card source outside the source vocabulary is reported', () => {
+  const root = tempRoot()
+  const file = write(root, '_backlog/bugs/bad-source.md', `---
+status: 调查中
+opened: 2026-10-22
+severity: P1
+source: séance
+fix: none
+---
+
+# BUG: x
+
+## 症状
+
+Nothing.
+`)
+  assert.match(checkCardShape(root, file).join('; '), /source "séance" is not one of runtime\|e2e\|contract\|audit\|toolchain\|gate/)
+})
+
 test('an unknown issue status is reported', () => {
   const root = tempRoot()
   const file = write(root, '_backlog/issues/bad-status.md', `---

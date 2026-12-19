@@ -2,6 +2,7 @@
 status: 调查中
 opened: {{date}}
 severity: {{severity}}
+source: {{source}}
 fix: none
 family: none
 ---

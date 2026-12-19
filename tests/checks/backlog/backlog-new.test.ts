@@ -65,10 +65,31 @@ test('backlog:new scaffolds a bug with a BUG-<NNN> id, severity, and fix:none', 
     assert.match(text, /^# BUG-001: Crash$/m)
     assert.match(text, /^status: 调查中$/m)
     assert.match(text, /^severity: P2$/m)
+    assert.match(text, /^source: runtime$/m)
     assert.match(text, /^fix: none$/m)
     assert.match(text, /## 修好判据/)
     assert.match(text, /## 红绿证据/)
     assert.match(text, /```diff/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('backlog:new records --source on a bug and refuses an unknown source', () => {
+  const tmp = fixtureRepo()
+  try {
+    run(tmp, ['bug', '--slug', 'contract-found', '--title', 'Contract found', '--severity', 'P1', '--source', 'contract'])
+    const name = onlyFile(path.join(tmp, '_backlog/bugs'))
+    const text = fs.readFileSync(path.join(tmp, '_backlog/bugs', name), 'utf8')
+    assert.match(text, /^source: contract$/m)
+
+    assert.throws(
+      () => run(tmp, ['bug', '--slug', 'bad-source', '--title', 'Bad source', '--severity', 'P2', '--source', 'unknown']),
+      (error: unknown) => {
+        const stderr = error !== null && typeof error === 'object' && 'stderr' in error ? String(error.stderr) : ''
+        return /--source must be one of runtime\|e2e\|contract\|audit\|toolchain\|gate/.test(stderr)
+      },
+    )
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
