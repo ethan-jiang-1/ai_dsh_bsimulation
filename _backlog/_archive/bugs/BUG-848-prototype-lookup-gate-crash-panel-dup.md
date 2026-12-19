@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-artifact-grammar-gate-integrity
 family: artifact-grammar-gate-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:artifact-gate-reviewer
+review_note: backlog:prove-red BUG-848-prototype-lookup-gate-crash-panel-dup RED then GREEN; independent review subagent:artifact-gate-reviewer APPROVED
 ---
 
 # BUG-848: `asText` 崩溃、`Object.prototype.toString` 被当成 gate 版本跳过、`what-if-calc` 原型崩溃、`panel` 漏检重复角色与缺 `- Run:`（限定项）

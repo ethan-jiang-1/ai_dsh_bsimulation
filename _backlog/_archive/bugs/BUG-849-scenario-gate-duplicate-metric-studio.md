@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-artifact-grammar-gate-integrity
 family: artifact-grammar-gate-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:artifact-gate-reviewer
+review_note: backlog:prove-red BUG-849-scenario-gate-duplicate-metric-studio RED then GREEN; independent review subagent:artifact-gate-reviewer APPROVED
 ---
 
 # BUG-849: `scenario` 门禁放行重复/缺失 `metric_id`，Studio 投影原样展示伪造指标值 `999999999`

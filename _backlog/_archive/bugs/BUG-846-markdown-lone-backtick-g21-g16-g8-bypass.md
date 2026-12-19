@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-artifact-grammar-gate-integrity
 family: artifact-grammar-gate-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:artifact-gate-reviewer
+review_note: backlog:prove-red BUG-846-markdown-lone-backtick-g21-g16-g8-bypass RED then GREEN; independent review subagent:artifact-gate-reviewer APPROVED
 ---
 
 # BUG-846: G21 孤立反引号绕过未闭合注释检查、G16 作用域绕过与 G8 顺序不对称

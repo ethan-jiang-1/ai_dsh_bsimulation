@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-artifact-grammar-gate-integrity
 family: artifact-grammar-gate-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:artifact-gate-reviewer
+review_note: backlog:prove-red BUG-838-write-brief-output-fails-check-brief RED then GREEN; independent review subagent:artifact-gate-reviewer APPROVED
 ---
 
 # BUG-838: `writeBrief()` 提交无法通过 `checkBrief()` 的 `ASSESSMENT.md`（G11 / G15）

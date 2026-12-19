@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-artifact-grammar-gate-integrity
 family: artifact-grammar-gate-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:artifact-gate-reviewer
+review_note: backlog:prove-red BUG-847-brief-digest-forgery-and-reviewed-gate-skip RED then GREEN; independent review subagent:artifact-gate-reviewer APPROVED
 ---
 
 # BUG-847: 自声明 `brief_digest` 伪造绕过 `brief`/`final` 门禁，且 `reviewed` 阶段跳过 `CURRENT.md` 的 `- Gate:` 校验
