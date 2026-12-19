@@ -120,7 +120,7 @@ test('restore --to refuses the pack, home, and DSH-owned roots', () => {
   assert.ok(fs.existsSync(archived.to), 'a refused restore keeps the archived case')
 })
 
-test('a sidecar basename cannot escape runs/', () => {
+test('a sidecar basename escape is refused without an explicit restore target', () => {
   const runDir = withCase()
   const runs = path.dirname(runDir)
   const workspace = path.dirname(runs)
@@ -130,9 +130,10 @@ test('a sidecar basename cannot escape runs/', () => {
   data.original_basename = '../escaped'
   fs.writeFileSync(sidecar, JSON.stringify(data), 'utf8')
   const restored = bsim(['restore', archived.to])
-  assert.equal(restored.status, 0, restored.stderr)
+  assert.notEqual(restored.status, 0)
+  assert.match(restored.stderr, /unsafe original basename|explicit restore target/)
   assert.equal(fs.existsSync(path.join(workspace, 'escaped')), false, 'restore escaped the runs root')
-  assert.ok(fs.existsSync(path.join(runs, 'escaped', 'state.json')), 'the sanitized target is under runs/')
+  assert.equal(fs.existsSync(path.join(runs, 'escaped', 'state.json')), false)
 })
 
 test('archive leaves the case in place when .archive is a symlink', () => {

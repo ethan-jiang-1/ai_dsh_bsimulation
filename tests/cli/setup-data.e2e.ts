@@ -127,14 +127,14 @@ test('doctor passes a workspace and fails when none is given', () => {
   assert.match(fromRecord.stdout, /PASS workspace/)
 })
 
-test('doctor warns when the workspace is inside the DSH home', () => {
+test('doctor fails when the workspace is inside the DSH home', () => {
   const { dsh, home, workspace } = temp()
   assert.equal(setup(dsh, home, workspace).status, 0)
   const inside = path.join(home, 'project')
   fs.mkdirSync(inside, { recursive: true })
   const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--workspace', inside, '--no-port'])
-  assert.equal(result.status, 0, result.stdout + result.stderr)
-  assert.match(result.stdout, /WARN workspace-in-home/)
+  assert.equal(result.status, 1, result.stdout + result.stderr)
+  assert.match(result.stdout, /FAIL workspace-in-home/)
   const rejected = bsim(['setup', '--home', home, '--workspace', inside, '--dsh', dsh])
   assert.equal(rejected.status, 2)
   assert.match(rejected.stderr, /inside the DSH home/)

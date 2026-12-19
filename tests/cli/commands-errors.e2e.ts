@@ -55,7 +55,7 @@ test('doctor flags a removed BSIM_CASES and a workspace inside the home', () => 
   const workspaceCheck = byId.get('workspace-in-home')
   assert.ok(workspaceCheck, 'doctor must report the workspace-in-home check')
   assert.equal(workspaceCheck.ok, false)
-  assert.equal(workspaceCheck.level, 'warning')
+  assert.equal(workspaceCheck.level, 'error')
   assert.match(workspaceCheck.detail, /inside the DSH home/)
 })
 
