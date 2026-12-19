@@ -68,7 +68,7 @@ index f24e7028..65fecaa6 100644
  
  const PLAN_FILE = 'research/plan.json'
  const RESULTS_FILE = 'research/results.json'
-@@ -177,18 +176,6 @@ export function researchApprovalOf(runDir: string, plan: unknown): ResearchAppro
+@@ -177,19 +176,7 @@ export function researchApprovalOf(runDir: string, plan: unknown): ResearchAppro
    if (!confirmed.some(row => row.id === approvedBy)) {
      return { approved: false, reason: `the plan names ${approvedBy}, which no research_approve row matches` }
    }
@@ -87,6 +87,7 @@ index f24e7028..65fecaa6 100644
    return { approved: true, reason: '' }
  }
  
+ export function validatePlan(plan: unknown): plan is ResearchPlan {
 ````
 
 ## 修复关联
