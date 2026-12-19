@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-untrusted-case-containment
 family: untrusted-case-containment
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:containment-reviewer
+review_note: backlog:prove-red BUG-821-symlink-dotdot-containment-read-escape RED then GREEN; independent review subagent:containment-reviewer APPROVED
 ---
 
 # BUG-821: G17/G18 内部符号链接 + `..` 词法折叠越界读取机密文件

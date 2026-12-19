@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-bounded-untrusted-parsing
 family: bounded-untrusted-parsing
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:containment-reviewer
+review_note: backlog:prove-red BUG-824-pdf-cmap-bfrange-map-explosion RED then GREEN; independent review subagent:containment-reviewer APPROVED
 ---
 
 # BUG-824: PDF CMap `beginbfrange` Map 爆炸与 `FlateDecode -> ASCII85Decode` 内存放大

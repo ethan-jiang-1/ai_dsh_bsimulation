@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-bounded-untrusted-parsing
 family: bounded-untrusted-parsing
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:containment-reviewer
+review_note: backlog:prove-red BUG-828-ooxml-namespace-cdata-nul-poison RED then GREEN; independent review subagent:containment-reviewer APPROVED
 ---
 
 # BUG-828: `ingest-ooxml.ts` 忽略命名空间前缀 XLSX、泄漏 CDATA 并允许 NUL 字节毒化 `BP.md`

@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-untrusted-case-containment
 family: untrusted-case-containment
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:containment-reviewer
+review_note: backlog:prove-red BUG-829-restore-case-escape-and-nfd-tar-collision RED then GREEN; independent review subagent:containment-reviewer APPROVED
 ---
 
 # BUG-829: `restoreCase` 越界逃逸工作区 + `readTar` NFC/NFD 同名冲突（限定项）

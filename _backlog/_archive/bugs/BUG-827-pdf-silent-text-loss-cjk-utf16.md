@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-bounded-untrusted-parsing
 family: bounded-untrusted-parsing
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:containment-reviewer
+review_note: backlog:prove-red BUG-827-pdf-silent-text-loss-cjk-utf16 RED then GREEN; independent review subagent:containment-reviewer APPROVED
 ---
 
 # BUG-827: `ingest-pdf.ts` 静默丢内容与 CJK / UTF-16BE 编码损坏

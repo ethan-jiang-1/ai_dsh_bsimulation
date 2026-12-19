@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-bounded-untrusted-parsing
 family: bounded-untrusted-parsing
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:containment-reviewer
+review_note: backlog:prove-red BUG-825-ooxml-pdf-algorithmic-dos RED then GREEN; independent review subagent:containment-reviewer APPROVED
 ---
 
 # BUG-825: OOXML 与 PDF 算法复杂度 DoS 三联（立方递归、引用放大、二次方 ReDoS）
