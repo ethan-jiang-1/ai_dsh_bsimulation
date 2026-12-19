@@ -13,7 +13,7 @@
 ## Delivery Record
 
 - 外部行为: any H2 option that offers adoption (by value, protocol_option or label, including no-revision wording) runs the existing adoption guard.
-- 影响面: `packages/bizsim-pack/src/hitl/egress.ts`, `tests/hitl/round1-host-guard-boundary.spec.ts`
+- 影响面: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/hitl/role-guard.ts`, `packages/bizsim-pack/src/host/retry-breaker.ts`, `packages/bizsim-pack/src/host/trace-log.ts`, `packages/bizsim-pack/src/index.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `tests/hitl/round1-host-guard-boundary.spec.ts`, `tests/lib/host/host-role-guards.spec.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: H2 option classification bypass / prompt-choice drift

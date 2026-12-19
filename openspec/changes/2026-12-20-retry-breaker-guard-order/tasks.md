@@ -15,7 +15,7 @@
 ## Delivery Record
 
 - 外部行为: after three same-code policy denials, the retry breaker takes precedence and denies further non-readonly calls; poison session getters are handled without escaping the guard chain.
-- 影响面: `packages/bizsim-pack/src/index.ts`, `packages/bizsim-pack/src/host/retry-breaker.ts`, `tests/hitl/round1-host-guard-boundary.spec.ts`, `tests/lib/host/host-role-guards.spec.ts`
+- 影响面: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/hitl/role-guard.ts`, `packages/bizsim-pack/src/host/retry-breaker.ts`, `packages/bizsim-pack/src/host/trace-log.ts`, `packages/bizsim-pack/src/index.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `tests/hitl/round1-host-guard-boundary.spec.ts`, `tests/lib/host/host-role-guards.spec.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: guard ordering / retry breaker shadowing / poison getter exception

@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: one shell argument model resolves every write/egress question before execution; all seven shell-boundary bypasses are denied and legal work/read commands stay green.
-- 影响面: `packages/bizsim-pack/src/lib/shell.ts`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/hitl/role-guard.ts`, `packages/bizsim-pack/src/host/trace-log.ts`, `tests/hitl/round1-host-guard-boundary.spec.ts`
+- 影响面: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/hitl/role-guard.ts`, `packages/bizsim-pack/src/host/retry-breaker.ts`, `packages/bizsim-pack/src/host/trace-log.ts`, `packages/bizsim-pack/src/index.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `tests/hitl/round1-host-guard-boundary.spec.ts`, `tests/lib/host/host-role-guards.spec.ts`
 - 验收面: none
 - 证据等级: deterministic test
 - 失败类: host guard bypass / shell parser regression / path containment drift
