@@ -52,7 +52,7 @@ family: artifact-grammar-gate-integrity
 ## 红绿证据
 
 - 先红: 修复前 scenario gate gSc=true:[]，Studio 输出 999999999 / 重复 M1 / 无 id 的 888888888；Round 1 C6 探针与命名回归均被观察到。
-- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates/method/run-record 25 files 353 tests 通过。
+- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates + 4 个 method 规格 + run-record/human-control/state 25 files 353 tests 通过（命令见 tasks.md）。
 - 变异: `pnpm backlog:prove-red BUG-849-scenario-gate-duplicate-metric-studio` RED then GREEN（下方 reverse patch 只回退本卡修复）。
 
 ````diff

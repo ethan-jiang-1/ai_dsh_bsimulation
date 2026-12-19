@@ -203,7 +203,9 @@ test('gates and calculators stay total for prototype-shaped lookups and panel se
   if (basis.items[0]) basis.items[0].role = { toString: null }
   fs.writeFileSync(basisFile, JSON.stringify(basis, null, 2))
   const basisGate = runGate(r, 'basis')
+  assert.equal(basisGate.ok, false)
   assert.equal(basisGate.errors.some(line => line.includes('gate crashed')), false)
+  assert.match(basisGate.errors.join('; '), /role/)
   if (basis.items[0]) basis.items[0].role = originalRole
   fs.writeFileSync(basisFile, JSON.stringify(basis, null, 2))
 
@@ -255,4 +257,6 @@ test('scenario gate and studio reject duplicate or missing metric ids', () => {
   const studio = buildWhatIfStudioModel(r, numBasis, unitMap, studioErrors)
   const outputs = (studio?.derived ?? []).map(entry => [entry.metric_id, entry.output])
   assert.equal(outputs.some(([, value]) => value === 999999999), false)
+  assert.equal(outputs.some(([metricId]) => metricId === 'M1'), false)
+  assert.equal(outputs.some(([, value]) => value === 888888888), false)
 })

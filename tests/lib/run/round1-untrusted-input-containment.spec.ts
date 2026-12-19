@@ -7,17 +7,17 @@ import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
-import { caseFiles, readTextResult } from '../../packages/bizsim-pack/src/lib/read.ts'
-import { exportCase, importCase } from '../../packages/bizsim-pack/src/lib/case-export.ts'
-import { archiveCase, restoreCase } from '../../packages/bizsim-pack/src/lib/case-archive.ts'
-import { buildTar, readTar } from '../../packages/bizsim-pack/src/lib/case-tar.ts'
-import { forEachSessionEvent, readSessionHeader, readSessionTailText, readSessionText } from '../../packages/bizsim-pack/src/lib/session-log.ts'
-import { extractPdfText } from '../../packages/bizsim-pack/src/lib/ingest-pdf.ts'
-import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../packages/bizsim-pack/src/lib/ingest-ooxml.ts'
-import { ingestToInbox } from '../../packages/bizsim-pack/src/lib/ingest.ts'
-import { diagnoseExportZip } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts'
-import { BP } from '../helpers/paths.ts'
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { caseFiles, readTextResult } from '../../../packages/bizsim-pack/src/lib/read.ts'
+import { exportCase, importCase } from '../../../packages/bizsim-pack/src/lib/case-export.ts'
+import { archiveCase, restoreCase } from '../../../packages/bizsim-pack/src/lib/case-archive.ts'
+import { buildTar, readTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts'
+import { forEachSessionEvent, readSessionHeader, readSessionTailText, readSessionText } from '../../../packages/bizsim-pack/src/lib/session-log.ts'
+import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.ts'
+import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts'
+import { ingestToInbox } from '../../../packages/bizsim-pack/src/lib/ingest.ts'
+import { diagnoseExportZip } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts'
+import { BP } from '../../helpers/paths.ts'
 
 const tempDirs: string[] = []
 function tempDir(prefix: string): string {
@@ -29,7 +29,7 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
 })
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
 function runChild(
   dir: string,

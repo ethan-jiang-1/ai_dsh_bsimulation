@@ -30,7 +30,7 @@ Round 1 的 C6 候选簇证明：BizSim 写入的 Markdown 账本与简报必须
 ## Impact
 
 - Owner files: `packages/bizsim-pack/src/lib/document.ts`, `packages/bizsim-pack/src/lib/ledger.ts`, `packages/bizsim-pack/src/lib/brief-render.ts`, `packages/bizsim-pack/src/lib/gates/brief.ts`, `packages/bizsim-pack/src/lib/gates/final.ts`, `packages/bizsim-pack/src/lib/gates/panel.ts`, `packages/bizsim-pack/src/lib/gates/structure.ts`, `packages/bizsim-pack/src/lib/check.ts`, `packages/bizsim-pack/src/lib/read.ts`, `packages/bizsim-pack/src/lib/write.ts`, `packages/bizsim-pack/src/lib/value.ts`, `packages/bizsim-pack/src/lib/calc.ts`, `packages/bizsim-pack/src/lib/methods/what-if.ts`, `packages/bizsim-pack/src/client/contract/what-if-calc.ts`, `tests/lib/gates/round1-artifact-grammar-gates.spec.ts`
-- Compatibility: 合法文档/既有 gate 输出保持；新增拒绝只针对已可证明的畸形或伪造输入。
+- Compatibility: 合法数据、合法文档与 gate 判定保持。旧 writer 生成的非规范 brief region（例如未转义单反引号的 change 单元、裸 `CAC:` gap）digest 仍对但正文已经不可能仅凭 digest 证明是自身渲染；这类旧 body 需要执行一次 `bsim brief --write` 重新渲染，属明确迁移动作，不改变 DECISION.json 或状态。
 - Acceptance: `tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7 条命名回归，以及既有 gates/grammar/brief/calc 套件。
 
 ## Decomposition

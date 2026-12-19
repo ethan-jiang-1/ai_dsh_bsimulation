@@ -52,7 +52,7 @@ family: artifact-grammar-gate-integrity
 ## 红绿证据
 
 - 先红: 修复前 writeBrief wA=true 而 checkBrief false（G11 row 1 has 1 cells, header has 7）；两条 CAC: gap 使 wB=true 而 cB=false（G15 repeats "cac"）；Round 1 C6 探针与命名回归均被观察到。
-- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates/method/run-record 25 files 353 tests 通过。
+- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates + 4 个 method 规格 + run-record/human-control/state 25 files 353 tests 通过（命令见 tasks.md）。
 - 变异: `pnpm backlog:prove-red BUG-838-write-brief-output-fails-check-brief` RED then GREEN（下方 reverse patch 只回退本卡修复）。
 
 ````diff

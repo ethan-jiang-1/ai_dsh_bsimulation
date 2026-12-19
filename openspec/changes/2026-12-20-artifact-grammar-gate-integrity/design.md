@@ -37,7 +37,8 @@
 
 ## Risks / Trade-offs
 
-- Additional rejections may surface on previously tolerated malformed input; the existing valid docs and gates remain covered by the 353-test adjacent run.
+- Additional rejections may surface on previously tolerated malformed input; the existing valid docs and gates remain covered by the adjacent run (`tests/lib/gates` plus the four method specs plus run-record/human-control/state = 25 files 353 tests).
+- Existing brief regions produced by the old escaping writer (unpaired backtick in a change cell or a raw `CAC:` gap) fail the new re-render comparison until the operator runs `bsim brief --write` once; this is intentional because a self-declared digest alone cannot authenticate such a region.
 - `asText` tolerance hides a broken object's string form, but callers treat the fallback as missing data and the gate remains failed via required-column checks.
 - `appendContained` keeps opening the lexical leaf after validation; outside/symlink escapes remain blocked by the pre-walk and O_NOFOLLOW.
 

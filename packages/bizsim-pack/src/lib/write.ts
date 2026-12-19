@@ -10,7 +10,18 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { GrammarError, RULE } from './document.ts'
 import { archivedReplacementHint, assertContainedPath, assertRealPath, type ContainedPath } from './paths.ts'
-import { asText, errorCodeOf, fsFailureClauseOf } from './value.ts'
+import { errorCodeOf, fsFailureClauseOf } from './value.ts'
+
+/** Writers still fail loudly on a content object whose toString cannot make text. */
+function writerText(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return `${value}`
+  const convert = (value as { toString?: unknown }).toString
+  if (typeof convert !== 'function') throw new TypeError('value.toString is not a function')
+  const text: unknown = convert.call(value)
+  if (typeof text !== 'string') throw new TypeError('Cannot convert object to primitive value')
+  return text
+}
 
 export type RenameSyncFn = (oldPath: fs.PathLike, newPath: fs.PathLike) => void
 
@@ -109,7 +120,7 @@ export function writeAtomic(rootDir: string, targetFile: string, content: unknow
   ensureSubdirBelowRoot(rootDir, rel)
   const tmp = tempFor(target)
   try {
-    fs.writeFileSync(tmp, asText(content), { encoding: 'utf8', mode })
+    fs.writeFileSync(tmp, writerText(content), { encoding: 'utf8', mode })
     if (mode !== 0o600) fs.chmodSync(tmp, mode)
     rename(tmp, target)
   } catch (error) {
@@ -140,7 +151,7 @@ export function writeTransaction(
     }
     const existed = stat !== null
     const original = existed ? fs.readFileSync(target, 'utf8') : null
-    const body = asText(entry.text)
+    const body = writerText(entry.text)
     return {
       rel,
       file: target,
@@ -234,7 +245,7 @@ export function appendContained(rootDir: string, targetFile: string, content: un
     if (!stat.isFile()) {
       throw new GrammarError(RULE.ATOMIC, `cannot append ${rel}: it is not a regular file`)
     }
-    fs.writeSync(fd, asText(content), undefined, 'utf8')
+    fs.writeSync(fd, writerText(content), undefined, 'utf8')
   } catch (error) {
     if (error instanceof GrammarError) throw error
     throw new GrammarError(RULE.ATOMIC, writeFailureText(rel, error, 'append'))

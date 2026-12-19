@@ -53,7 +53,7 @@ Markdown 注释/标题/字段解析必须满足 G8/G16/G21 不变量且与节顺
 ## 红绿证据
 
 - 先红: 修复前 G21 未报且 Forged 标题可见；g16a/g16b 都返回 adopted；G8 同输入在两种标题顺序下一个返回 real、一个抛 G8；Round 1 C6 探针与命名回归均被观察到。
-- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates/method/run-record 25 files 353 tests 通过。
+- 后绿: 修复后该命名回归通过；`tests/lib/gates/round1-artifact-grammar-gates.spec.ts` 7/7 通过，相邻 gates + 4 个 method 规格 + run-record/human-control/state 25 files 353 tests 通过（命令见 tasks.md）。
 - 变异: `pnpm backlog:prove-red BUG-846-markdown-lone-backtick-g21-g16-g8-bypass` RED then GREEN（下方 reverse patch 只回退本卡修复）。
 
 ````diff

@@ -217,7 +217,8 @@ export function caseFiles(runDir: string): CaseFilesHandle {
     root,
     /** The contained absolute path (for a parser that needs a path, not text). */
     path(target: string): ContainedPath {
-      return contained(target)
+      contained(target)
+      return (path.isAbsolute(target) ? path.resolve(target) : path.resolve(root, target)) as ContainedPath
     },
     exists(target: string): boolean {
       return fs.existsSync(contained(target))
