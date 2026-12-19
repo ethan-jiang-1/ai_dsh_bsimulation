@@ -168,7 +168,7 @@ index 83c5777a..bdabb93b 100644
    const files = caseFiles(runDir)
    if (!files.exists(RECEIPT_FILE)) return []
 diff --git b/packages/bizsim-pack/src/lib/publish.ts a/packages/bizsim-pack/src/lib/publish.ts
-index c3882bdc..03ea0a5f 100644
+index e533ad5d..03ea0a5f 100644
 --- b/packages/bizsim-pack/src/lib/publish.ts
 +++ a/packages/bizsim-pack/src/lib/publish.ts
 @@ -4,13 +4,7 @@ import { finalFile, readJsonObject } from './read.ts'
@@ -186,11 +186,14 @@ index c3882bdc..03ea0a5f 100644
  import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
  import { stateSchemaVersion } from './compat.ts'
  import { mutateStateWithAudit, readState, type RunState } from './state.ts'
-@@ -140,16 +134,6 @@ export function publishRun(runDir: string): RunState {
+@@ -140,19 +134,6 @@ export function publishRun(runDir: string): RunState {
    } catch (error) {
      fail(runDir, `receipt file at ${receiptFile} is unreadable: ${errorMessageOf(error)}`)
    }
 -  const invalidation = presentEvidenceInvalidation(runDir)
+-  if (invalidation !== null && invalidation.at === Number.MAX_SAFE_INTEGER) {
+-    fail(runDir, 'cannot publish: present invalidation marker is unreadable; present FINAL again')
+-  }
 -  const watermarkApplies = invalidation !== null && invalidation.sessionId === state.session_id
 -  if (invalidation !== null && receipt !== null) {
 -    const presentedAt = Date.parse(receipt.presented_at)
@@ -203,7 +206,7 @@ index c3882bdc..03ea0a5f 100644
    const lookup = describeSessionLookup(state.session_id)
  
    // A readable log is the evidence; a receipt only has to corroborate it.
-@@ -168,19 +152,11 @@ export function publishRun(runDir: string): RunState {
+@@ -171,19 +152,11 @@ export function publishRun(runDir: string): RunState {
        }
        return accept(runDir, 'session log', state)
      }
@@ -224,7 +227,7 @@ index c3882bdc..03ea0a5f 100644
        const outside = scan(
          lookup.log,
          event => asText(event.type) === 'deliverables/presented' && eventNamesOutsidePath(event, runDir),
-@@ -197,9 +173,6 @@ export function publishRun(runDir: string): RunState {
+@@ -200,9 +173,6 @@ export function publishRun(runDir: string): RunState {
  
    // No readable log: the receipt is the evidence that travelled with the case.
    if (receipt) {

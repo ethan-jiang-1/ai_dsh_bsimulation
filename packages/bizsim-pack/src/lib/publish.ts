@@ -141,6 +141,9 @@ export function publishRun(runDir: string): RunState {
     fail(runDir, `receipt file at ${receiptFile} is unreadable: ${errorMessageOf(error)}`)
   }
   const invalidation = presentEvidenceInvalidation(runDir)
+  if (invalidation !== null && invalidation.at === Number.MAX_SAFE_INTEGER) {
+    fail(runDir, 'cannot publish: present invalidation marker is unreadable; present FINAL again')
+  }
   const watermarkApplies = invalidation !== null && invalidation.sessionId === state.session_id
   if (invalidation !== null && receipt !== null) {
     const presentedAt = Date.parse(receipt.presented_at)

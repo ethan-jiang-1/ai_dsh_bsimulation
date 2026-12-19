@@ -156,6 +156,16 @@ test('publish rejects a pre-rerun receipt and a seq-less receipt-only publicatio
     fs.writeFileSync(path.join(badz, 'session.v4.jsonl.zstd'), Buffer.from([0x28, 0xb5, 0x2f, 0xfd]))
     assert.doesNotThrow(() => rerun.run({ positional: ['rerun', r5], flags: { reason: 'revise' } }))
     assert.equal(readState(r5).phase, 'basis')
+
+    const r6 = path.join(root, 'ws', 'runs', 'case-malformed-marker')
+    seedReadyCase(r6, 'quick_review', 'reviewed')
+    setState(r6, { session_id: 'session-1' })
+    writeFinal(r6)
+    rerun.run({ positional: ['rerun', r6], flags: { reason: 'revise' } })
+    writeFinal(r6)
+    setState(r6, { phase: 'closed', status: 'closed_unpublished' })
+    fs.writeFileSync(path.join(r6, 'logs/present.invalidated.json'), '{not json')
+    assert.throws(() => publishRun(r6), /invalidation marker is unreadable/)
   } finally {
     if (previousHome !== undefined) process.env.DSH_HOME = previousHome
   }
