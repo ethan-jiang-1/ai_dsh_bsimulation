@@ -69,8 +69,9 @@ test('publish rejects a pre-rerun receipt and a seq-less receipt-only publicatio
   const home = path.join(root, 'home')
   const bucket = path.join(home, 'sessions', 'ws', 'session-1')
   fs.mkdirSync(bucket, { recursive: true })
+  const sessionLog = path.join(bucket, 'session.v4.jsonl')
   fs.writeFileSync(
-    path.join(bucket, 'session.v4.jsonl'),
+    sessionLog,
     [
       JSON.stringify({ type: 'session', id: 'session-1', cwd: path.join(root, 'ws') }),
       JSON.stringify({ type: 'deliverables/presented', seq: 10, data: { files: ['deliverables/FINAL.md'] } }),
@@ -98,6 +99,8 @@ test('publish rejects a pre-rerun receipt and a seq-less receipt-only publicatio
     fs.writeFileSync(path.join(r, 'deliverables/FINAL.md'), 'COMPLETELY DIFFERENT UNPRESENTED V2\n')
     setState(r, { phase: 'closed', status: 'closed_unpublished' })
     assert.throws(() => publishRun(r), /present evidence predates the latest rerun/)
+    fs.appendFileSync(sessionLog, `${JSON.stringify({ type: 'deliverables/presented', seq: 11, data: { files: ['deliverables/FINAL.md'] } })}\n`)
+    assert.equal(publishRun(r).status, 'accepted_working_view')
   } finally {
     if (previousHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previousHome
@@ -116,6 +119,43 @@ test('publish rejects a pre-rerun receipt and a seq-less receipt-only publicatio
       JSON.stringify({ schema: 1, session_id: 'session-1', path: 'deliverables/FINAL.md' }) + '\n',
     )
     assert.throws(() => publishRun(r2), /has no seq/)
+
+    const outside = path.join(root, 'outside-logs')
+    fs.mkdirSync(outside, { recursive: true })
+    fs.writeFileSync(path.join(outside, 'present.jsonl'), 'keep\n')
+    const r3 = path.join(root, 'ws', 'runs', 'case-symlink')
+    seedReadyCase(r3, 'quick_review', 'reviewed')
+    fs.rmSync(path.join(r3, 'logs'), { recursive: true, force: true })
+    fs.symlinkSync(outside, path.join(r3, 'logs'))
+    const revision = readState(r3).revision
+    assert.throws(() => rerun.run({ positional: ['rerun', r3], flags: { reason: 'revise' } }), /symlink/)
+    assert.equal(fs.readFileSync(path.join(outside, 'present.jsonl'), 'utf8'), 'keep\n')
+    assert.equal(readState(r3).revision, revision)
+
+    process.env.DSH_HOME = home
+    const r4 = path.join(root, 'ws', 'runs', 'case-relink')
+    seedReadyCase(r4, 'quick_review', 'reviewed')
+    setState(r4, { session_id: 'session-1' })
+    writeFinal(r4)
+    rerun.run({ positional: ['rerun', r4], flags: { reason: 'revise' } })
+    writeFinal(r4)
+    const secondSession = path.join(home, 'sessions', 'ws', 'session-2')
+    fs.mkdirSync(secondSession, { recursive: true })
+    fs.writeFileSync(
+      path.join(secondSession, 'session.v4.jsonl'),
+      `${JSON.stringify({ type: 'deliverables/presented', seq: 1, data: { files: ['deliverables/FINAL.md'] } })}\n`,
+    )
+    setState(r4, { session_id: 'session-2', phase: 'closed', status: 'closed_unpublished' })
+    assert.equal(publishRun(r4).status, 'accepted_working_view')
+
+    const r5 = path.join(root, 'ws', 'runs', 'case-badz-rerun')
+    seedReadyCase(r5, 'quick_review', 'reviewed')
+    setState(r5, { session_id: 'session-badz' })
+    const badz = path.join(home, 'sessions', 'ws', 'session-badz')
+    fs.mkdirSync(badz, { recursive: true })
+    fs.writeFileSync(path.join(badz, 'session.v4.jsonl.zstd'), Buffer.from([0x28, 0xb5, 0x2f, 0xfd]))
+    assert.doesNotThrow(() => rerun.run({ positional: ['rerun', r5], flags: { reason: 'revise' } }))
+    assert.equal(readState(r5).phase, 'basis')
   } finally {
     if (previousHome !== undefined) process.env.DSH_HOME = previousHome
   }
@@ -185,6 +225,15 @@ test('conditional_go critical guards block brief writing, brief gate, and final 
   assert.equal(adoptionGuardsRejection(r, readState(r)) === null, false)
   assert.match(checkBrief(r).errors.join('; '), /critical guard unsatisfied/)
   assert.match(checkFinal(r).errors.join('; '), /critical guard unsatisfied/)
+  dj.instrument = {
+    ...(dj.instrument as Record<string, unknown>),
+    validation: { conditions: { malformed: true } },
+  }
+  fs.writeFileSync(decFile, JSON.stringify(dj, null, 2))
+  assert.doesNotThrow(() => checkBrief(r))
+  assert.equal(checkBrief(r).ok, false)
+  assert.doesNotThrow(() => writeBrief(r))
+  assert.equal(writeBrief(r).ok, false)
 })
 
 test('question-shaped control text and review_route keep CURRENT.md aligned; quick_review refuses candidates', () => {
@@ -205,7 +254,9 @@ test('question-shaped control text and review_route keep CURRENT.md aligned; qui
   const quickRun = path.join(root, 'quick', 'runs', 'case-c')
   seedReadyCase(quickRun, 'quick_review', 'reviewed')
   appendDecision(quickRun, { type: 'review_route', option: 'candidates' })
-  assert.equal(checkReview(quickRun).ok, false)
+  const reviewResult = checkReview(quickRun)
+  assert.equal(reviewResult.ok, false)
+  assert.match(reviewResult.errors.join('; '), /decision_review/)
 })
 
 test('sources and digest tolerate escaped URL pipes and reordered source columns; settings partial updates and retry caps hold', async () => {

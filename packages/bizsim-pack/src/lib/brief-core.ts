@@ -5,7 +5,7 @@ import { latestDecision } from './decisions.ts'
 import { isPlaceholderText } from './document.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
 import { PHASES, sha256, type RunState } from './state.ts'
-import { asText, isRecord, stableStringify } from './value.ts'
+import { asText, errorMessageOf, isRecord, stableStringify } from './value.ts'
 
 /** The authored brief schema; v9 is the schema that owns it. */
 export const BRIEF_SCHEMA = 'decision-brief/1'
@@ -119,8 +119,8 @@ export function adoptionGuardsOpen(brief: DecisionBrief | null | undefined): Dec
 /**
  * Single-owner check for whether `adopt` / `h2_disposition` `adopt` has
  * satisfied critical guards in `assessment/DECISION.json`. Returns `null` when
- * satisfied or legacy-exempt; throws on malformed `conditions`; returns a
- * descriptive refusal message when unreadable or blocked by open critical guards.
+ * satisfied or legacy-exempt; returns a descriptive refusal message when
+ * unreadable, malformed, or blocked by open critical guards.
  */
 export function adoptionGuardsRejection(
   runDir: string,
@@ -140,7 +140,12 @@ export function adoptionGuardsRejection(
     }
     return null
   }
-  const open = adoptionGuardsOpen(briefRes.value)
+  let open: DecisionBriefGuard[]
+  try {
+    open = adoptionGuardsOpen(briefRes.value)
+  } catch (error) {
+    return `cannot verify adoption guards: ${errorMessageOf(error)}`
+  }
   if (open.length > 0) {
     const ids = open.map(guard => asText(guard.id, 'guard')).join(', ')
     return `critical guard unsatisfied; adoption requires verified guard evidence (${ids})`

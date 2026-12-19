@@ -99,7 +99,7 @@ function reviewedGateText(state: RunState, runDir: string): string {
   if (reviewRoute !== 'stop') {
     if (reviewRoute === 'finalize' || (candidateDisposition && canDispose)) {
       target = 'closed'
-      gates = phaseGates(state.run_type, 'closed')
+      gates = phaseGates(state.run_type, 'closed', state.run_schema_version)
     } else if (reviewRoute === 'candidates') {
       target = 'candidates'
       gates = ['review']
@@ -120,7 +120,7 @@ function expectedGateLine(state: RunState, runDir: string): string | null {
   else if (state.phase === 'candidates') target = 'validated'
   else if (state.phase === 'validated') target = 'closed'
   if (target === null) return null
-  const gates = phaseGates(state.run_type, target)
+  const gates = phaseGates(state.run_type, target, state.run_schema_version)
   const text = gates.length ? gates.map(name => `\`${name}\``).join(' + ') : 'none'
   return `${target}: ${text}`
 }

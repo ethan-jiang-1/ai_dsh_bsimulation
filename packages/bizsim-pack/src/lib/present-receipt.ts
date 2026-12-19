@@ -4,6 +4,7 @@ import { removePathForce } from './case-ops.ts'
 import { GrammarError, RULE } from './document.ts'
 import { assertContainedPath, canonicalPath, type ContainedPath } from './paths.ts'
 import { caseFiles, readJsonObject } from './read.ts'
+import { describeSessionLookup, forEachSessionEvent } from './session-log.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from './value.ts'
 import { isDirectoryPath } from './workspace.ts'
 import { appendContained, writeAtomic } from './write.ts'
@@ -119,18 +120,82 @@ export function appendPresentReceipt(runDir: string, row: PresentReceiptRow): Co
  * A rerun archives the old deliverables. Retire their presentation evidence too:
  * a new presentation (and its fresh receipt) is required for the new iteration.
  */
-export function invalidatePresentEvidence(runDir: string): void {
-  removePathForce(path.join(runDir, RECEIPT_FILE))
-  writeAtomic(runDir, INVALIDATED_FILE, `${JSON.stringify({ invalidated_at: new Date().toISOString() })}\n`)
+export interface PresentEvidenceInvalidationPlan {
+  readonly sessionId: string | null
+  readonly maxSeq: number | null
+}
+
+/** Validate the receipt path and capture the pre-rerun session-log sequence watermark. */
+export function preparePresentEvidenceInvalidation(runDir: string, sessionId: string | null): PresentEvidenceInvalidationPlan {
+  assertContainedPath(runDir, RECEIPT_FILE, { rejectSymlinks: true })
+  let maxSeq: number | null = null
+  const remember = (value: unknown): void => {
+    if (typeof value === 'number' && Number.isInteger(value) && (maxSeq === null || value > maxSeq)) maxSeq = value
+  }
+  if (sessionId) {
+    const previousReceipt = findPresentReceipt(runDir, sessionId, 'deliverables/FINAL.md')
+    remember(previousReceipt?.seq)
+    const lookup = describeSessionLookup(sessionId)
+    if (lookup.log) {
+      try {
+        forEachSessionEvent(lookup.log, (event) => {
+          remember(event.seq)
+          return true
+        })
+      } catch (error) {
+        if (!(error instanceof Error)) throw error
+        // A corrupt session log must not block rerun; the previous receipt seq,
+        // when present, remains a usable watermark.
+      }
+    }
+  }
+  return { sessionId, maxSeq }
+}
+
+export function invalidatePresentEvidence(
+  runDir: string,
+  plan: PresentEvidenceInvalidationPlan = { sessionId: null, maxSeq: null },
+): void {
+  const receipt = assertContainedPath(runDir, RECEIPT_FILE, { rejectSymlinks: true }).target
+  removePathForce(receipt)
+  writeAtomic(
+    runDir,
+    INVALIDATED_FILE,
+    `${JSON.stringify({ invalidated_at: new Date().toISOString(), session_id: plan.sessionId, max_seq: plan.maxSeq })}\n`,
+  )
+}
+
+export interface PresentEvidenceInvalidation {
+  readonly at: number
+  readonly sessionId: string | null
+  readonly maxSeq: number | null
+}
+
+/** The last rerun invalidation marker, or null when none was recorded. */
+export function presentEvidenceInvalidation(runDir: string): PresentEvidenceInvalidation | null {
+  const res = readJsonObject(runDir, INVALIDATED_FILE)
+  if (!res.ok) {
+    return res.status === 'absent'
+      ? null
+      : { at: Number.MAX_SAFE_INTEGER, sessionId: null, maxSeq: Number.MAX_SAFE_INTEGER }
+  }
+  const value = res.value.invalidated_at
+  const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
+  const sessionId = typeof res.value.session_id === 'string' ? res.value.session_id : null
+  const rawMax = res.value.max_seq
+  const maxSeq = typeof rawMax === 'number' && Number.isInteger(rawMax)
+    ? rawMax
+    : rawMax === undefined || rawMax === null ? null : Number.MAX_SAFE_INTEGER
+  return {
+    at: Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER,
+    sessionId,
+    maxSeq,
+  }
 }
 
 /** The timestamp of the last rerun invalidation, or null when none was recorded. */
 export function presentEvidenceInvalidatedAt(runDir: string): number | null {
-  const res = readJsonObject(runDir, INVALIDATED_FILE)
-  if (!res.ok) return res.status === 'absent' ? null : Number.MAX_SAFE_INTEGER
-  const value = res.value.invalidated_at
-  const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
-  return Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER
+  return presentEvidenceInvalidation(runDir)?.at ?? null
 }
 
 export function readPresentReceipts(runDir: string): PresentReceiptRow[] {

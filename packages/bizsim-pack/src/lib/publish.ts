@@ -7,7 +7,7 @@ import { canonicalPath, insidePath } from './paths.ts'
 import {
   findPresentReceipt,
   findReceiptContainmentError,
-  presentEvidenceInvalidatedAt,
+  presentEvidenceInvalidation,
   receiptPath,
   type PresentReceiptRow,
 } from './present-receipt.ts'
@@ -140,10 +140,13 @@ export function publishRun(runDir: string): RunState {
   } catch (error) {
     fail(runDir, `receipt file at ${receiptFile} is unreadable: ${errorMessageOf(error)}`)
   }
-  const invalidatedAt = presentEvidenceInvalidatedAt(runDir)
-  if (invalidatedAt !== null) {
-    const presentedAt = receipt ? Date.parse(receipt.presented_at) : Number.NaN
-    if (!Number.isFinite(presentedAt) || presentedAt < invalidatedAt) {
+  const invalidation = presentEvidenceInvalidation(runDir)
+  const watermarkApplies = invalidation !== null && invalidation.sessionId === state.session_id
+  if (invalidation !== null && receipt !== null) {
+    const presentedAt = Date.parse(receipt.presented_at)
+    const staleSeq = watermarkApplies && invalidation.maxSeq !== null
+      && (!Number.isInteger(receipt.seq) || (receipt.seq as number) <= invalidation.maxSeq)
+    if (!Number.isFinite(presentedAt) || presentedAt < invalidation.at || staleSeq) {
       fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
     }
   }
@@ -165,11 +168,19 @@ export function publishRun(runDir: string): RunState {
       }
       return accept(runDir, 'session log', state)
     }
-    const found = scan(lookup.log, event => isPresentedFinal(event, final.path, runDir))
+    const found = scan(
+      lookup.log,
+      event => isPresentedFinal(event, final.path, runDir)
+        && (!watermarkApplies || invalidation.maxSeq === null
+          || (typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.maxSeq)),
+    )
     if (!found.ok) {
       fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${errorMessageOf(found.error)}`)
     }
     if (!found.event) {
+      if (watermarkApplies && invalidation.maxSeq !== null) {
+        fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
+      }
       const outside = scan(
         lookup.log,
         event => asText(event.type) === 'deliverables/presented' && eventNamesOutsidePath(event, runDir),

@@ -57,7 +57,7 @@ family: protocol-evidence-integrity
 
 ````diff
 diff --git b/packages/bizsim-pack/src/lib/gates/structure.ts a/packages/bizsim-pack/src/lib/gates/structure.ts
-index 1b3dac99..63027eb0 100644
+index ddf74c48..63027eb0 100644
 --- b/packages/bizsim-pack/src/lib/gates/structure.ts
 +++ a/packages/bizsim-pack/src/lib/gates/structure.ts
 @@ -70,17 +70,8 @@ function visibleText(text: string): string {
@@ -98,7 +98,7 @@ index 1b3dac99..63027eb0 100644
    if (gateLine === null) {
      if (versionedRun) errors.push('CURRENT.md is missing the Gate line')
 diff --git b/packages/bizsim-pack/src/lib/gates/review.ts a/packages/bizsim-pack/src/lib/gates/review.ts
-index e66bdb0c..d3dcf706 100644
+index 69e6534b..d3dcf706 100644
 --- b/packages/bizsim-pack/src/lib/gates/review.ts
 +++ a/packages/bizsim-pack/src/lib/gates/review.ts
 @@ -11,8 +11,5 @@ export function checkReview(runDir: string): GateCheckResult {
@@ -106,7 +106,7 @@ index e66bdb0c..d3dcf706 100644
      return { ok: false, errors: [`unknown review_route option ${row.option}`] }
    }
 -  if (row.option === 'candidates' && res.state.run_type === 'quick_review') {
--    return { ok: false, errors: ['quick_review does not run the candidates route'] }
+-    return { ok: false, errors: ['candidates is decision_review-only; quick_review cannot enter it'] }
 -  }
    return { ok: true, errors: [] }
  }

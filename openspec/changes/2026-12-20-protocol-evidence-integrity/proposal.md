@@ -12,8 +12,8 @@ Round 1 的 C7 候选簇把协议证据的写入口与读入口逐一对照后�
 
 ## What Changes
 
-- **发布与审批证据**：rerun 删除旧 present receipt 并写 `logs/present.invalidated.json`；`publishRun` 只接受晚于该时间的新 receipt 或 session log 证据，receipt-only 路径同时要求整数 seq。`researchApprovalOf` 识别后续 `research_approve reject` 以及 `blocked`/`superseded` 状态，web egress、record、approve 共用同一判定。
-- **当前决定驱动下游**：`adoptionGuardsRejection` 同时接入 `writeBrief`、brief gate、final gate；`deriveCompass` 叠加 pending `review_route`/`candidate_disposition`；compass 控制字段忽略 Question section；quick_review 在 `checkReview` 拒绝 `review_route candidates`。
+- **发布与审批证据**：rerun 在校验 receipt 路径（拒绝 symlink）后记录当前 session 的 `session_id`/`max_seq` 水位、删除旧 present receipt 并写 `logs/present.invalidated.json`；`publishRun` 对同一 linked session 接受晚于该时间且（已知水位时）晚于 seq 的 receipt，或 seq 高于水位的新 session-log `deliverables/presented` 事件；重链到新 session 时水位不跨 session 比较，仍可由后时间戳 receipt 或新 session 日志证明；receipt-only 路径同时要求整数 seq。`researchApprovalOf` 识别后续 `research_approve reject` 以及 `blocked`/`superseded` 状态，web egress、record、approve 共用同一判定。
+- **当前决定驱动下游**：`adoptionGuardsRejection` 同时接入 `writeBrief`、brief gate、final gate，畸形 guard 容器返回 gate/writer 错误而不是抛出；`deriveCompass` 叠加 pending `review_route`/`candidate_disposition`；compass 控制字段忽略 Question section；quick_review 在 `checkReview` 拒绝 `review_route candidates`。
 - **来源、设置与 PEV 同源**：`checkSources` 比较前解码 Markdown 的 `\|`；v2 digest 按表头定位 `source_id` 而不是列位置；部分 run-settings 更新不把已记录自定义 pace 降为 auto（`locale: null` 继续保留既有 locale，属既定 `preserve locale` 契约）；单候选 `select` 走同一 `retryExhausted` 上限；PEV gate 对 v4 JSON-string `arguments` 使用和普通对象同一的 shellCommandText/write target 解析，并读取 bash `workdir`。
 - 明确不做：不改 state schema 或 phase 机；不改 `locale: null` 的既有契约；不扩展 PEV 的新工具名；不改发布 receipt 的外部形状。
 

@@ -3,7 +3,7 @@ import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
 import { archivedDecisionLines, checkAppend, journalAppend } from '../../../src/lib/ledger.ts'
 import { templateDir } from '../../../src/lib/paths.ts'
 import { stateSchemaVersion } from '../../../src/lib/compat.ts'
-import { invalidatePresentEvidence } from '../../../src/lib/present-receipt.ts'
+import { invalidatePresentEvidence, preparePresentEvidenceInvalidation } from '../../../src/lib/present-receipt.ts'
 import { mutateStateWithAudit, readState, withLock } from '../../../src/lib/state.ts'
 import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
 
@@ -33,6 +33,7 @@ export const rerun = {
         throw new Error(`cannot rerun a ${state.status} run; resolve the control state first`)
       }
       const old = state.iteration
+      const invalidation = preparePresentEvidenceInvalidation(runDir, state.session_id)
       const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir())
       let next
       try {
@@ -73,7 +74,7 @@ export const rerun = {
         rotation.undo()
         throw error
       }
-      invalidatePresentEvidence(runDir)
+      invalidatePresentEvidence(runDir, invalidation)
       process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
       return 0
     })

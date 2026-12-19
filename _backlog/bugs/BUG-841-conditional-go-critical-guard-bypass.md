@@ -56,6 +56,44 @@ family: protocol-evidence-integrity
 - 变异: `pnpm backlog:prove-red BUG-841-conditional-go-critical-guard-bypass` RED→GREEN；下方 reverse patch 只回退本卡修复。
 
 ````diff
+diff --git b/packages/bizsim-pack/src/lib/brief-core.ts a/packages/bizsim-pack/src/lib/brief-core.ts
+index 218fe1e0..ba495d13 100644
+--- b/packages/bizsim-pack/src/lib/brief-core.ts
++++ a/packages/bizsim-pack/src/lib/brief-core.ts
+@@ -5,7 +5,7 @@ import { latestDecision } from './decisions.ts'
+ import { isPlaceholderText } from './document.ts'
+ import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
+ import { PHASES, sha256, type RunState } from './state.ts'
+-import { asText, errorMessageOf, isRecord, stableStringify } from './value.ts'
++import { asText, isRecord, stableStringify } from './value.ts'
+ 
+ /** The authored brief schema; v9 is the schema that owns it. */
+ export const BRIEF_SCHEMA = 'decision-brief/1'
+@@ -119,8 +119,8 @@ export function adoptionGuardsOpen(brief: DecisionBrief | null | undefined): Dec
+ /**
+  * Single-owner check for whether `adopt` / `h2_disposition` `adopt` has
+  * satisfied critical guards in `assessment/DECISION.json`. Returns `null` when
+- * satisfied or legacy-exempt; returns a descriptive refusal message when
+- * unreadable, malformed, or blocked by open critical guards.
++ * satisfied or legacy-exempt; throws on malformed `conditions`; returns a
++ * descriptive refusal message when unreadable or blocked by open critical guards.
+  */
+ export function adoptionGuardsRejection(
+   runDir: string,
+@@ -140,12 +140,7 @@ export function adoptionGuardsRejection(
+     }
+     return null
+   }
+-  let open: DecisionBriefGuard[]
+-  try {
+-    open = adoptionGuardsOpen(briefRes.value)
+-  } catch (error) {
+-    return `cannot verify adoption guards: ${errorMessageOf(error)}`
+-  }
++  const open = adoptionGuardsOpen(briefRes.value)
+   if (open.length > 0) {
+     const ids = open.map(guard => asText(guard.id, 'guard')).join(', ')
+     return `critical guard unsatisfied; adoption requires verified guard evidence (${ids})`
 diff --git b/packages/bizsim-pack/src/lib/brief-render.ts a/packages/bizsim-pack/src/lib/brief-render.ts
 index d58b7941..9b773133 100644
 --- b/packages/bizsim-pack/src/lib/brief-render.ts

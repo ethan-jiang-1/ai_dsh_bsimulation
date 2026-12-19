@@ -56,6 +56,28 @@ family: cli-deployment-trace-integrity
 - 变异: `pnpm backlog:prove-red BUG-856-v8-gates-migrate-adopt-start-boundaries` RED→GREEN；下方 reverse patch 只回退本卡修复。
 
 ````diff
+diff --git b/packages/bizsim-pack/src/lib/gates/structure.ts a/packages/bizsim-pack/src/lib/gates/structure.ts
+index ddf74c48..63027eb0 100644
+--- b/packages/bizsim-pack/src/lib/gates/structure.ts
++++ a/packages/bizsim-pack/src/lib/gates/structure.ts
+@@ -99,7 +90,7 @@ function reviewedGateText(state: RunState, runDir: string): string {
+   if (reviewRoute !== 'stop') {
+     if (reviewRoute === 'finalize' || (candidateDisposition && canDispose)) {
+       target = 'closed'
+-      gates = phaseGates(state.run_type, 'closed', state.run_schema_version)
++      gates = phaseGates(state.run_type, 'closed')
+     } else if (reviewRoute === 'candidates') {
+       target = 'candidates'
+       gates = ['review']
+@@ -120,7 +111,7 @@ function expectedGateLine(state: RunState, runDir: string): string | null {
+   else if (state.phase === 'candidates') target = 'validated'
+   else if (state.phase === 'validated') target = 'closed'
+   if (target === null) return null
+-  const gates = phaseGates(state.run_type, target, state.run_schema_version)
++  const gates = phaseGates(state.run_type, target)
+   const text = gates.length ? gates.map(name => `\`${name}\``).join(' + ') : 'none'
+   return `${target}: ${text}`
+ }
 diff --git b/packages/bizsim-pack/src/lib/navigation.ts a/packages/bizsim-pack/src/lib/navigation.ts
 index bd3b29f9..13dce8e9 100644
 --- b/packages/bizsim-pack/src/lib/navigation.ts

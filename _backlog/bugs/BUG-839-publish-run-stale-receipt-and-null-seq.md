@@ -57,16 +57,17 @@ family: protocol-evidence-integrity
 
 ````diff
 diff --git b/packages/bizsim-pack/src/lib/present-receipt.ts a/packages/bizsim-pack/src/lib/present-receipt.ts
-index a7f512f7..bdabb93b 100644
+index 83c5777a..bdabb93b 100644
 --- b/packages/bizsim-pack/src/lib/present-receipt.ts
 +++ a/packages/bizsim-pack/src/lib/present-receipt.ts
-@@ -1,15 +1,13 @@
+@@ -1,16 +1,13 @@
  import fs from 'node:fs'
  import path from 'node:path'
 -import { removePathForce } from './case-ops.ts'
  import { GrammarError, RULE } from './document.ts'
  import { assertContainedPath, canonicalPath, type ContainedPath } from './paths.ts'
  import { caseFiles, readJsonObject } from './read.ts'
+-import { describeSessionLookup, forEachSessionEvent } from './session-log.ts'
  import { errorCodeOf, errorMessageOf, isRecord } from './value.ts'
  import { isDirectoryPath } from './workspace.ts'
 -import { appendContained, writeAtomic } from './write.ts'
@@ -77,7 +78,7 @@ index a7f512f7..bdabb93b 100644
  const RECEIPT_SCHEMA = 1
  
  export interface PresentReceiptRow {
-@@ -115,24 +113,6 @@ export function appendPresentReceipt(runDir: string, row: PresentReceiptRow): Co
+@@ -116,88 +113,6 @@ export function appendPresentReceipt(runDir: string, row: PresentReceiptRow): Co
    return file
  }
  
@@ -85,25 +86,89 @@ index a7f512f7..bdabb93b 100644
 - * A rerun archives the old deliverables. Retire their presentation evidence too:
 - * a new presentation (and its fresh receipt) is required for the new iteration.
 - */
--export function invalidatePresentEvidence(runDir: string): void {
--  removePathForce(path.join(runDir, RECEIPT_FILE))
--  writeAtomic(runDir, INVALIDATED_FILE, `${JSON.stringify({ invalidated_at: new Date().toISOString() })}\n`)
+-export interface PresentEvidenceInvalidationPlan {
+-  readonly sessionId: string | null
+-  readonly maxSeq: number | null
+-}
+-
+-/** Validate the receipt path and capture the pre-rerun session-log sequence watermark. */
+-export function preparePresentEvidenceInvalidation(runDir: string, sessionId: string | null): PresentEvidenceInvalidationPlan {
+-  assertContainedPath(runDir, RECEIPT_FILE, { rejectSymlinks: true })
+-  let maxSeq: number | null = null
+-  const remember = (value: unknown): void => {
+-    if (typeof value === 'number' && Number.isInteger(value) && (maxSeq === null || value > maxSeq)) maxSeq = value
+-  }
+-  if (sessionId) {
+-    const previousReceipt = findPresentReceipt(runDir, sessionId, 'deliverables/FINAL.md')
+-    remember(previousReceipt?.seq)
+-    const lookup = describeSessionLookup(sessionId)
+-    if (lookup.log) {
+-      try {
+-        forEachSessionEvent(lookup.log, (event) => {
+-          remember(event.seq)
+-          return true
+-        })
+-      } catch (error) {
+-        if (!(error instanceof Error)) throw error
+-        // A corrupt session log must not block rerun; the previous receipt seq,
+-        // when present, remains a usable watermark.
+-      }
+-    }
+-  }
+-  return { sessionId, maxSeq }
+-}
+-
+-export function invalidatePresentEvidence(
+-  runDir: string,
+-  plan: PresentEvidenceInvalidationPlan = { sessionId: null, maxSeq: null },
+-): void {
+-  const receipt = assertContainedPath(runDir, RECEIPT_FILE, { rejectSymlinks: true }).target
+-  removePathForce(receipt)
+-  writeAtomic(
+-    runDir,
+-    INVALIDATED_FILE,
+-    `${JSON.stringify({ invalidated_at: new Date().toISOString(), session_id: plan.sessionId, max_seq: plan.maxSeq })}\n`,
+-  )
+-}
+-
+-export interface PresentEvidenceInvalidation {
+-  readonly at: number
+-  readonly sessionId: string | null
+-  readonly maxSeq: number | null
+-}
+-
+-/** The last rerun invalidation marker, or null when none was recorded. */
+-export function presentEvidenceInvalidation(runDir: string): PresentEvidenceInvalidation | null {
+-  const res = readJsonObject(runDir, INVALIDATED_FILE)
+-  if (!res.ok) {
+-    return res.status === 'absent'
+-      ? null
+-      : { at: Number.MAX_SAFE_INTEGER, sessionId: null, maxSeq: Number.MAX_SAFE_INTEGER }
+-  }
+-  const value = res.value.invalidated_at
+-  const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
+-  const sessionId = typeof res.value.session_id === 'string' ? res.value.session_id : null
+-  const rawMax = res.value.max_seq
+-  const maxSeq = typeof rawMax === 'number' && Number.isInteger(rawMax)
+-    ? rawMax
+-    : rawMax === undefined || rawMax === null ? null : Number.MAX_SAFE_INTEGER
+-  return {
+-    at: Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER,
+-    sessionId,
+-    maxSeq,
+-  }
 -}
 -
 -/** The timestamp of the last rerun invalidation, or null when none was recorded. */
 -export function presentEvidenceInvalidatedAt(runDir: string): number | null {
--  const res = readJsonObject(runDir, INVALIDATED_FILE)
--  if (!res.ok) return res.status === 'absent' ? null : Number.MAX_SAFE_INTEGER
--  const value = res.value.invalidated_at
--  const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
--  return Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER
+-  return presentEvidenceInvalidation(runDir)?.at ?? null
 -}
 -
  export function readPresentReceipts(runDir: string): PresentReceiptRow[] {
    const files = caseFiles(runDir)
    if (!files.exists(RECEIPT_FILE)) return []
 diff --git b/packages/bizsim-pack/src/lib/publish.ts a/packages/bizsim-pack/src/lib/publish.ts
-index b004d69d..03ea0a5f 100644
+index c3882bdc..03ea0a5f 100644
 --- b/packages/bizsim-pack/src/lib/publish.ts
 +++ a/packages/bizsim-pack/src/lib/publish.ts
 @@ -4,13 +4,7 @@ import { finalFile, readJsonObject } from './read.ts'
@@ -113,7 +178,7 @@ index b004d69d..03ea0a5f 100644
 -import {
 -  findPresentReceipt,
 -  findReceiptContainmentError,
--  presentEvidenceInvalidatedAt,
+-  presentEvidenceInvalidation,
 -  receiptPath,
 -  type PresentReceiptRow,
 -} from './present-receipt.ts'
@@ -121,21 +186,45 @@ index b004d69d..03ea0a5f 100644
  import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
  import { stateSchemaVersion } from './compat.ts'
  import { mutateStateWithAudit, readState, type RunState } from './state.ts'
-@@ -140,13 +134,6 @@ export function publishRun(runDir: string): RunState {
+@@ -140,16 +134,6 @@ export function publishRun(runDir: string): RunState {
    } catch (error) {
      fail(runDir, `receipt file at ${receiptFile} is unreadable: ${errorMessageOf(error)}`)
    }
--  const invalidatedAt = presentEvidenceInvalidatedAt(runDir)
--  if (invalidatedAt !== null) {
--    const presentedAt = receipt ? Date.parse(receipt.presented_at) : Number.NaN
--    if (!Number.isFinite(presentedAt) || presentedAt < invalidatedAt) {
+-  const invalidation = presentEvidenceInvalidation(runDir)
+-  const watermarkApplies = invalidation !== null && invalidation.sessionId === state.session_id
+-  if (invalidation !== null && receipt !== null) {
+-    const presentedAt = Date.parse(receipt.presented_at)
+-    const staleSeq = watermarkApplies && invalidation.maxSeq !== null
+-      && (!Number.isInteger(receipt.seq) || (receipt.seq as number) <= invalidation.maxSeq)
+-    if (!Number.isFinite(presentedAt) || presentedAt < invalidation.at || staleSeq) {
 -      fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
 -    }
 -  }
    const lookup = describeSessionLookup(state.session_id)
  
    // A readable log is the evidence; a receipt only has to corroborate it.
-@@ -186,9 +173,6 @@ export function publishRun(runDir: string): RunState {
+@@ -168,19 +152,11 @@ export function publishRun(runDir: string): RunState {
+       }
+       return accept(runDir, 'session log', state)
+     }
+-    const found = scan(
+-      lookup.log,
+-      event => isPresentedFinal(event, final.path, runDir)
+-        && (!watermarkApplies || invalidation.maxSeq === null
+-          || (typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.maxSeq)),
+-    )
++    const found = scan(lookup.log, event => isPresentedFinal(event, final.path, runDir))
+     if (!found.ok) {
+       fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${errorMessageOf(found.error)}`)
+     }
+     if (!found.event) {
+-      if (watermarkApplies && invalidation.maxSeq !== null) {
+-        fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
+-      }
+       const outside = scan(
+         lookup.log,
+         event => asText(event.type) === 'deliverables/presented' && eventNamesOutsidePath(event, runDir),
+@@ -197,9 +173,6 @@ export function publishRun(runDir: string): RunState {
  
    // No readable log: the receipt is the evidence that travelled with the case.
    if (receipt) {
@@ -146,22 +235,30 @@ index b004d69d..03ea0a5f 100644
      return accept(runDir, `receipt-only${generation}`, state)
    }
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
-index 76d6e828..3f2013ec 100644
+index 170bcdde..3f2013ec 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
 +++ a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
 @@ -3,7 +3,6 @@ import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
  import { archivedDecisionLines, checkAppend, journalAppend } from '../../../src/lib/ledger.ts'
  import { templateDir } from '../../../src/lib/paths.ts'
  import { stateSchemaVersion } from '../../../src/lib/compat.ts'
--import { invalidatePresentEvidence } from '../../../src/lib/present-receipt.ts'
+-import { invalidatePresentEvidence, preparePresentEvidenceInvalidation } from '../../../src/lib/present-receipt.ts'
  import { mutateStateWithAudit, readState, withLock } from '../../../src/lib/state.ts'
  import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
  
-@@ -73,7 +72,6 @@ export const rerun = {
+@@ -33,7 +32,6 @@ export const rerun = {
+         throw new Error(`cannot rerun a ${state.status} run; resolve the control state first`)
+       }
+       const old = state.iteration
+-      const invalidation = preparePresentEvidenceInvalidation(runDir, state.session_id)
+       const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir())
+       let next
+       try {
+@@ -74,7 +72,6 @@ export const rerun = {
          rotation.undo()
          throw error
        }
--      invalidatePresentEvidence(runDir)
+-      invalidatePresentEvidence(runDir, invalidation)
        process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
        return 0
      })
