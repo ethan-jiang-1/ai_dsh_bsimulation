@@ -20,10 +20,10 @@
 - 失败类: projection/UI state truth drift / stale eligibility / publish readiness
 - 选层理由: `buildProjection` and `deriveCaseViewModel` plus one real SSR of the dossier reproduce each lie at the lowest in-process seam; `/bizsim/projection` harness covers the session query.
 - 台阶: 2
-- 实际跑了什么: `pnpm exec vitest run --config vitest.config.ts tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 passed; adjacent cockpit/view-model/situation/workspace/breaker 14 files 162 tests passed; `pnpm typecheck` PASS; `pnpm lint` PASS after the final edits.
+- 实际跑了什么: `pnpm exec vitest run --config vitest.config.ts tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 7/7 passed; adjacent cockpit/view-model/situation/workspace/breaker 14 files 162 tests passed; `pnpm typecheck` PASS; `pnpm lint` PASS after the final edits; final `pnpm verify` 32 gates PASS (1 archive warning), after reviewer-requested fixes.
 - 证据坐标: `tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts`, `tests/lib/cockpit/projection-v9.spec.ts`, `tests/contracts/cockpit-view-model.spec.ts`, `tests/contracts/situation-engine.spec.ts`
 - 先红检查: before fixes, stale dossier derived inner `none/canAct=true`, G12 produced empty readErrors plus an unreadable blocker and corrupt status, feedback dir errors were 0/0, rerunCount was 0, legacy readiness was not legacy, FINAL directory verified true, superseded stage was published, and `?session` projection had no breaker field.
-- 未执行的检查: full `pnpm verify` after this cluster, `pnpm test:spec`, `pnpm test:client:whole`, `pnpm test:checks`, `pnpm test:coverage`, `pnpm test:mutants` and all-lanes `pnpm test` (this change claims no acceptance face).
+- 未执行的检查: `pnpm test:spec`, `pnpm test:client:whole`, `pnpm test:checks`, `pnpm test:coverage`, `pnpm test:mutants` and all-lanes `pnpm test` (this change claims no acceptance face).
 
 ## Deviation Register
 
