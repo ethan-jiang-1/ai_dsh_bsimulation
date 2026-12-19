@@ -60,7 +60,9 @@ diff --git a/packages/bizsim-pack/src/lib/brief-render.ts b/packages/bizsim-pack
 index 9b773133..db694255 100644
 --- a/packages/bizsim-pack/src/lib/brief-render.ts
 +++ b/packages/bizsim-pack/src/lib/brief-render.ts
-@@ -138,9 +138,6 @@ function cell(value: unknown): string {
+@@ -136,13 +136,10 @@ function renderCrux(brief: DecisionBrief): string {
+ /** One table cell: a pipe is data (G10 `\|`), and a newline cannot break the row. */
+ function cell(value: unknown): string {
    return asText(value)
      .replace(/\\/g, '\\\\')
      .replace(/\|/g, '\\|')
@@ -70,7 +72,11 @@ index 9b773133..db694255 100644
      .replace(/[\r\n]+/g, ' ')
  }
  
-@@ -185,8 +182,7 @@ function renderGaps(brief: DecisionBrief): string {
+ function renderChange(brief: DecisionBrief): string {
+   const rows = array(brief.change).filter(isRecord).map((item) => {
+@@ -183,12 +180,11 @@ function renderGaps(brief: DecisionBrief): string {
+     const prefix = `${kind}:`
+     const route = kind && rawRoute.toLowerCase().startsWith(prefix.toLowerCase())
        ? rawRoute.slice(prefix.length).trimStart()
        : rawRoute
      const criticalTag = item.critical ? ' (critical)' : ''
@@ -79,6 +85,9 @@ index 9b773133..db694255 100644
 +    return `- ${asText(item.gap)}${criticalTag} — ${asText(item.impact)}; owner ${asText(item.owner)}; route ${kind}:${route}; due ${asText(item.due)}`
    }).join('\n') || '- none'
  }
+ 
+ function renderInstrument(brief: DecisionBrief): string {
+   const instrument = brief.instrument ?? {}
 ````
 
 ## 修复关联
