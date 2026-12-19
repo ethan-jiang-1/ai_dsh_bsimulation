@@ -57,7 +57,7 @@ BP 解析服务抗畸形输入可用性。
 
 ````diff
 diff --git a/packages/bizsim-pack/src/lib/ingest-pdf.ts b/packages/bizsim-pack/src/lib/ingest-pdf.ts
-index 229d0dd8..873e1c3d 100644
+index 933def3b..873e1c3d 100644
 --- a/packages/bizsim-pack/src/lib/ingest-pdf.ts
 +++ b/packages/bizsim-pack/src/lib/ingest-pdf.ts
 @@ -243,18 +208,12 @@ function collectPreScanObjects(latin: string): {

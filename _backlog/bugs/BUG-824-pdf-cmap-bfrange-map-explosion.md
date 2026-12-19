@@ -57,7 +57,7 @@ family: bounded-untrusted-parsing
 
 ````diff
 diff --git a/packages/bizsim-pack/src/lib/ingest-pdf.ts b/packages/bizsim-pack/src/lib/ingest-pdf.ts
-index 229d0dd8..873e1c3d 100644
+index 933def3b..873e1c3d 100644
 --- a/packages/bizsim-pack/src/lib/ingest-pdf.ts
 +++ b/packages/bizsim-pack/src/lib/ingest-pdf.ts
 @@ -20,19 +20,11 @@ interface CMapRange {
@@ -204,7 +204,7 @@ index 229d0dd8..873e1c3d 100644
        } else if (m[4] !== undefined) {
 -        if (end >= start) {
 -          keyLengths.add(width)
--          ranges.push({ min: start, max: end, width, target: m[4] ?? '' })
+-          ranges.push({ min: start, max: end, width, target: m[4] })
 +        let dst = Number.parseInt(m[4], 16)
 +        const limit = Math.min(end, start + 4096)
 +        for (let code = start; code <= limit; code += 1, dst += 1) {

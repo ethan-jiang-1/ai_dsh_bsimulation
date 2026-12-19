@@ -57,7 +57,7 @@ family: bounded-untrusted-parsing
 
 ````diff
 diff --git a/packages/bizsim-pack/src/lib/trajectory-diagnose.ts b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
-index 3d777569..80cd6f98 100644
+index 5c0e40a3..80cd6f98 100644
 --- a/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
 +++ b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
 @@ -34,13 +34,11 @@ const EOCD_SIG = 0x06054b50
@@ -112,7 +112,7 @@ index 3d777569..80cd6f98 100644
 -function usageFromAssistantStream(stream: unknown): unknown {
 -  if (!Array.isArray(stream)) return undefined
 -  for (let index = stream.length - 1; index >= 0; index -= 1) {
--    const record = stream[index]
+-    const record: unknown = stream[index]
 -    if (!isRecord(record) || record.type !== 'chunk' || !isRecord(record.chunk)) continue
 -    const chunk = record.chunk
 -    if (chunk.type === 'usage' && isRecord(chunk.usage)) return chunk.usage

@@ -57,14 +57,14 @@ G17/G18 容器边界（不得越出 `runDir` 读取外部文件）。
 
 ````diff
 diff --git a/packages/bizsim-pack/src/lib/paths.ts b/packages/bizsim-pack/src/lib/paths.ts
-index bdd22c79..8a219f33 100644
+index 615e6e0b..8a219f33 100644
 --- a/packages/bizsim-pack/src/lib/paths.ts
 +++ b/packages/bizsim-pack/src/lib/paths.ts
 @@ -209,7 +209,7 @@ export function assertContainedPath(
      throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`)
    }
    return {
--    target: canonicalTarget as ContainedPath,
+-    target: canonicalTarget,
 +    target: resolvedTarget as ContainedPath,
      canonical: canonicalTarget,
      rel: rel.split(path.sep).join('/'),
