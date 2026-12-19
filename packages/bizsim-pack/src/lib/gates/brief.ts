@@ -12,6 +12,7 @@ import {
   renderBriefText,
   type DecisionBrief,
 } from '../brief.ts'
+import { adoptionGuardsRejection } from '../brief-core.ts'
 import { GrammarError, isPlaceholderText } from '../document.ts'
 import { decisionRows } from '../decisions.ts'
 import { asText, errorMessageOf } from '../value.ts'
@@ -115,6 +116,8 @@ function checkBriefInner(runDir: string): GateCheckResult {
     const why = status.readiness.errors?.length ? `: ${status.readiness.errors.slice(0, 3).join('; ')}` : ''
     errors.push(`readiness not_ready${why}`)
   }
+  const guardRejection = adoptionGuardsRejection(runDir, state)
+  if (guardRejection) errors.push(guardRejection)
 
   const digest = status.digest ?? ''
   const expectedBody = readRegion(renderBriefText(status.brief, digest))?.body ?? null

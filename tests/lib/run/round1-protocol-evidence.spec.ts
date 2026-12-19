@@ -1,0 +1,351 @@
+import { afterEach, test } from 'vitest'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
+import { researchApprovalOf } from '../../../packages/bizsim-pack/src/lib/research.ts'
+import { webEgressDecision } from '../../../packages/bizsim-pack/src/hitl/egress.ts'
+import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
+import { adoptionGuardsRejection } from '../../../packages/bizsim-pack/src/lib/brief-core.ts'
+import { deriveCompass } from '../../../packages/bizsim-pack/src/lib/navigation.ts'
+import { checkStructure } from '../../../packages/bizsim-pack/src/lib/gates/structure.ts'
+import { checkReview } from '../../../packages/bizsim-pack/src/lib/gates/review.ts'
+import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
+import { checkFinal } from '../../../packages/bizsim-pack/src/lib/gates/final.ts'
+import { checkSources } from '../../../packages/bizsim-pack/src/lib/gates/sources.ts'
+import { writeRunSettings, readRunSettingsResult } from '../../../packages/bizsim-pack/src/lib/run-settings.ts'
+import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts'
+import { appendPresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
+import { rerun } from '../../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts'
+import { research } from '../../../packages/bizsim-pack/scripts/bsim/commands/research.ts'
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
+import {
+  writeAssessment,
+  writeBasis,
+  writeFinal,
+  writeFrame,
+  writePanel,
+  writePevLane,
+  writeScenarios,
+} from '../../helpers/run.ts'
+import { BP } from '../../helpers/paths.ts'
+
+const tempDirs: string[] = []
+function tempDir(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `bsim-r1e-${prefix}-`))
+  tempDirs.push(dir)
+  return dir
+}
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
+})
+
+function setState(runDir: string, patch: Record<string, unknown>): void {
+  const file = path.join(runDir, 'state.json')
+  const current = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+  fs.writeFileSync(file, `${JSON.stringify({ ...current, ...patch }, null, 2)}\n`)
+}
+
+function seedReadyCase(runDir: string, runType = 'quick_review', phase = 'reviewed'): void {
+  initRun({ runDir, bpPath: BP, runType, question: 'Should we launch?' })
+  writeFrame(runDir)
+  writeBasis(runDir)
+  const digest = basisDigest(runDir)
+  setState(runDir, { phase: 'basis', status: 'draft_by_agent', basis_digest: digest })
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  writePanel(runDir)
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  setState(runDir, { phase, status: 'human_review_needed', basis_digest: digest })
+}
+
+test('publish rejects a pre-rerun receipt and a seq-less receipt-only publication', () => {
+  const root = tempDir('839')
+  const home = path.join(root, 'home')
+  const bucket = path.join(home, 'sessions', 'ws', 'session-1')
+  fs.mkdirSync(bucket, { recursive: true })
+  fs.writeFileSync(
+    path.join(bucket, 'session.v4.jsonl'),
+    [
+      JSON.stringify({ type: 'session', id: 'session-1', cwd: path.join(root, 'ws') }),
+      JSON.stringify({ type: 'deliverables/presented', seq: 10, data: { files: ['deliverables/FINAL.md'] } }),
+    ].join('\n') + '\n',
+  )
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const r = path.join(root, 'ws', 'runs', 'case-pub')
+    seedReadyCase(r, 'quick_review', 'reviewed')
+    setState(r, { session_id: 'session-1' })
+    writeFinal(r)
+    appendPresentReceipt(r, {
+      schema: 1,
+      session_id: 'session-1',
+      path: 'deliverables/FINAL.md',
+      seq: 10,
+      call_id: null,
+      turn: null,
+      presented_at: new Date().toISOString(),
+      pack: null,
+    })
+    rerun.run({ positional: ['rerun', r], flags: { reason: 'revise' } })
+    fs.mkdirSync(path.join(r, 'deliverables'), { recursive: true })
+    fs.writeFileSync(path.join(r, 'deliverables/FINAL.md'), 'COMPLETELY DIFFERENT UNPRESENTED V2\n')
+    setState(r, { phase: 'closed', status: 'closed_unpublished' })
+    assert.throws(() => publishRun(r), /present evidence predates the latest rerun/)
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+  }
+
+  delete process.env.DSH_HOME
+  try {
+    const r2 = path.join(root, 'ws', 'runs', 'case-nullseq')
+    initRun({ runDir: r2, bpPath: BP, runType: 'quick_review', question: 'q' })
+    setState(r2, { phase: 'closed', status: 'closed_unpublished', session_id: 'session-1' })
+    fs.mkdirSync(path.join(r2, 'deliverables'), { recursive: true })
+    fs.writeFileSync(path.join(r2, 'deliverables/FINAL.md'), 'corrupt\n')
+    fs.mkdirSync(path.join(r2, 'logs'), { recursive: true })
+    fs.writeFileSync(
+      path.join(r2, 'logs/present.jsonl'),
+      JSON.stringify({ schema: 1, session_id: 'session-1', path: 'deliverables/FINAL.md' }) + '\n',
+    )
+    assert.throws(() => publishRun(r2), /has no seq/)
+  } finally {
+    if (previousHome !== undefined) process.env.DSH_HOME = previousHome
+  }
+})
+
+test('research approval follows later revocation and block state', () => {
+  const root = tempDir('840')
+  const r = path.join(root, 'case-res', 'runs', 'case-res')
+  const url = 'https://example.com/report'
+  initRun({ runDir: r, bpPath: BP, runType: 'quick_review', question: 'q' })
+  writeFrame(r)
+  writeBasis(r)
+  setState(r, { phase: 'basis', status: 'draft_by_agent' })
+  const approveId = appendDecision(r, { type: 'research_approve', option: 'approve', owner: 'human', note: 'plan=P1' })
+  const plan = {
+    schema: 1,
+    plan_id: 'P1',
+    gap_basis_refs: ['B-1'],
+    purpose: 'market size',
+    urls: [{ url, purpose: 'benchmark' }],
+    limits: { max_pages: 1 },
+    output_handling: 'summarize in basis/sources.json',
+    status: 'approved',
+    approved_by: approveId,
+  }
+  fs.mkdirSync(path.join(r, 'research'), { recursive: true })
+  fs.writeFileSync(path.join(r, 'research/plan.json'), `${JSON.stringify(plan, null, 2)}\n`)
+  assert.equal(researchApprovalOf(r, plan).approved, true)
+  assert.equal(webEgressDecision(r, 'web_fetch', { url }), null)
+
+  appendDecision(r, { type: 'research_approve', option: 'reject', note: 'revoked' })
+  assert.equal(researchApprovalOf(r, plan).approved, false)
+  assert.ok(webEgressDecision(r, 'web_fetch', { url }))
+
+  appendDecision(r, { type: 'block_disposition', option: 'block', note: 'halt' })
+  assert.equal(researchApprovalOf(r, plan).approved, false)
+  assert.ok(webEgressDecision(r, 'web_fetch', { url }))
+})
+
+test('conditional_go critical guards block brief writing, brief gate, and final gate after H2', () => {
+  const root = tempDir('841')
+  const r = path.join(root, 'case-cg', 'runs', 'case-cg')
+  seedReadyCase(r, 'quick_review', 'reviewed')
+  appendDecision(r, { type: 'review_route', option: 'finalize', owner: 'human' })
+  writeFinal(r)
+  const decFile = path.join(r, 'assessment/DECISION.json')
+  const dj = JSON.parse(fs.readFileSync(decFile, 'utf8')) as Record<string, unknown>
+  dj.call = { ...(dj.call as Record<string, unknown>), recommendation: 'go' }
+  fs.writeFileSync(decFile, JSON.stringify(dj, null, 2))
+  assert.equal(writeBrief(r).ok, true)
+  appendDecision(r, { type: 'candidate_disposition', option: 'adopt', owner: 'human' })
+  dj.call = { ...(dj.call as Record<string, unknown>), recommendation: 'conditional_go' }
+  dj.instrument = {
+    ...(dj.instrument as Record<string, unknown>),
+    validation: {
+      ...((dj.instrument as Record<string, unknown>)?.validation as Record<string, unknown>),
+      conditions: [{ id: 'G-1', severity: 'critical', status: 'pending', text: 'Need signed LOI' }],
+    },
+  }
+  fs.writeFileSync(decFile, JSON.stringify(dj, null, 2))
+  assert.equal(writeBrief(r).ok, false)
+  const finalFile = path.join(r, 'deliverables/FINAL.md')
+  fs.writeFileSync(
+    finalFile,
+    fs.readFileSync(finalFile, 'utf8').replace('## Human decision record\n', '## Human decision record\n\n- H2 decision: DEC-002\n'),
+  )
+  assert.equal(adoptionGuardsRejection(r, readState(r)) === null, false)
+  assert.match(checkBrief(r).errors.join('; '), /critical guard unsatisfied/)
+  assert.match(checkFinal(r).errors.join('; '), /critical guard unsatisfied/)
+})
+
+test('question-shaped control text and review_route keep CURRENT.md aligned; quick_review refuses candidates', () => {
+  const root = tempDir('842')
+  const questionRun = path.join(root, 'question', 'runs', 'case-a')
+  initRun({ runDir: questionRun, bpPath: BP, runType: 'quick_review', language: 'en', question: '- phase: Should we enter Phase 2 now?' })
+  appendDecision(questionRun, { type: 'frame_run', option: 'confirm' })
+  assert.equal(checkStructure(questionRun).ok, true, JSON.stringify(checkStructure(questionRun).errors))
+
+  const compassRun = path.join(root, 'compass', 'runs', 'case-b')
+  seedReadyCase(compassRun, 'quick_review', 'reviewed')
+  appendDecision(compassRun, { type: 'review_route', option: 'finalize' })
+  const current = fs.readFileSync(path.join(compassRun, 'CURRENT.md'), 'utf8')
+  const derived = deriveCompass(compassRun)
+  assert.equal(current, derived)
+  assert.ok(derived.includes('`deliver`'))
+
+  const quickRun = path.join(root, 'quick', 'runs', 'case-c')
+  seedReadyCase(quickRun, 'quick_review', 'reviewed')
+  appendDecision(quickRun, { type: 'review_route', option: 'candidates' })
+  assert.equal(checkReview(quickRun).ok, false)
+})
+
+test('sources and digest tolerate escaped URL pipes and reordered source columns; settings partial updates and retry caps hold', async () => {
+  const root = tempDir('843')
+  const runA = path.join(root, 'pipe', 'runs', 'case-pipe')
+  initRun({ runDir: runA, bpPath: BP, runType: 'quick_review', question: 'q' })
+  writeFrame(runA)
+  writeBasis(runA)
+  setState(runA, { phase: 'basis', status: 'draft_by_agent' })
+  const pipeUrl = 'https://example.com/api?fields=a|b'
+  const planFile = path.join(root, 'pipe', 'plan.json')
+  fs.writeFileSync(planFile, JSON.stringify({
+    schema: 1,
+    plan_id: 'P1',
+    gap_basis_refs: ['B-1'],
+    purpose: 'api',
+    urls: [{ url: pipeUrl, purpose: 'data' }],
+    limits: { max_pages: 1 },
+    output_handling: 'summarize in basis/sources.json',
+    status: 'draft',
+  }))
+  await research.run({ positional: ['research', 'plan', runA], flags: { file: planFile } })
+  await research.run({ positional: ['research', 'approve', runA], flags: { plan: 'P1' } })
+  await research.run({
+    positional: ['research', 'record', runA],
+    flags: { url: pipeUrl, sha256: 'b'.repeat(64), 'retrieved-at': '2026-12-01T00:00:00Z', license: 'public', freshness: 'current', quality: 'high', note: 'ok' },
+  })
+  assert.equal(checkSources(runA).ok, true)
+
+  const runB = path.join(root, 'reorder', 'runs', 'case-reorder')
+  initRun({ runDir: runB, bpPath: BP, runType: 'quick_review', question: 'q' })
+  writeFrame(runB)
+  writeBasis(runB)
+  setState(runB, { phase: 'basis', status: 'draft_by_agent' })
+  const basisPath = path.join(runB, 'basis/BASIS.md')
+  fs.writeFileSync(basisPath, fs.readFileSync(basisPath, 'utf8').replace(
+    '| source_id | kind | locator | owner | sha256 | readiness | sensitivity | note |',
+    '| kind | source_id | locator | owner | sha256 | readiness | sensitivity | note |',
+  ).replace(/\| (SRC-\d+) \| ([^|]+) \|/g, '| $2 | $1 |'))
+  const reorderPlan = path.join(root, 'reorder', 'plan.json')
+  fs.writeFileSync(reorderPlan, JSON.stringify({
+    schema: 1,
+    plan_id: 'P1',
+    gap_basis_refs: ['B-1'],
+    purpose: 'data',
+    urls: [{ url: 'https://example.com/d', purpose: 'd' }],
+    limits: { max_pages: 1 },
+    output_handling: 'summarize in basis/sources.json',
+    status: 'draft',
+  }))
+  await research.run({ positional: ['research', 'plan', runB], flags: { file: reorderPlan } })
+  await research.run({ positional: ['research', 'approve', runB], flags: { plan: 'P1' } })
+  await research.run({
+    positional: ['research', 'record', runB],
+    flags: { url: 'https://example.com/d', sha256: 'c'.repeat(64), 'retrieved-at': '2026-12-01T00:00:00Z', license: 'public', freshness: 'current', quality: 'high', note: 'ok' },
+  })
+  const frozenDigest = basisDigest(runB)
+  setState(runB, { phase: 'reviewed', status: 'human_review_needed', basis_digest: frozenDigest })
+  const srcDoc = JSON.parse(fs.readFileSync(path.join(runB, 'basis/sources.json'), 'utf8')) as { sources: Array<{ source_id: string }> }
+  const newId = srcDoc.sources.find(source => source.source_id !== 'SRC-1')?.source_id
+  assert.ok(newId)
+  await research.run({ positional: ['research', 'accept', runB], flags: { source: newId, reviewer: 'DEC-001' } })
+  assert.equal(basisDigest(runB), frozenDigest)
+
+  const ws = path.join(root, 'settings-ws')
+  fs.mkdirSync(ws, { recursive: true })
+  writeRunSettings(ws, { pace: 'custom', pace_text: 'Keep tight', locale: 'en' })
+  const afterEmpty = writeRunSettings(ws, { pace_text: '' })
+  assert.equal(afterEmpty.pace, 'custom')
+  const afterNullLocale = writeRunSettings(ws, { locale: null })
+  assert.equal(afterNullLocale.locale, 'en')
+  assert.equal(readRunSettingsResult(ws).ok, true)
+
+  const retry = path.join(root, 'retry', 'runs', 'case-retry')
+  seedReadyCase(retry, 'decision_review', 'reviewed')
+  appendDecision(retry, { type: 'review_route', option: 'candidates' })
+  const c1 = path.join(retry, 'candidates/C1')
+  fs.mkdirSync(path.join(c1, 'pev/c/iter-1'), { recursive: true })
+  fs.writeFileSync(path.join(c1, 'PLAN.md'), '# PLAN\n')
+  appendDecision(retry, { type: 'candidate_selection', option: 'select', candidates: 'C1' })
+  const planDig = createHash('sha256').update(fs.readFileSync(path.join(c1, 'PLAN.md'))).digest('hex')
+  for (const n of [1, 2, 3]) {
+    const dir = path.join(c1, `pev/c/iter-${n}`)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'VALIDATE.md'), `# VALIDATE\n\n- validation_verdict: fail\n- plan_digest: ${planDig}\n`)
+  }
+  setState(retry, { phase: 'candidates', status: 'draft_by_agent' })
+  assert.throws(() => appendDecision(retry, { type: 'candidate_selection', option: 'select', candidates: 'C1' }), /retry cap exhausted/)
+  assert.throws(() => appendDecision(retry, { type: 'candidate_selection', option: 'select', candidate: 'C1' }), /retry cap exhausted/)
+})
+
+test('PEV gate attributes DSH v4 string-argument writes and bash workdir to the Lead', () => {
+  const root = tempDir('844')
+  const home = path.join(root, 'home')
+  const makePevCase = (slug: string, leadToolCall: Record<string, unknown>): string => {
+    const runDir = path.join(root, 'ws', 'runs', slug)
+    initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+    writeFrame(runDir)
+    writeBasis(runDir)
+    const digest = basisDigest(runDir)
+    setState(runDir, { phase: 'basis', status: 'draft_by_agent', basis_digest: digest })
+    writeScenarios(runDir)
+    writeAssessment(runDir)
+    writePanel(runDir)
+    writePevLane(runDir, 'pev/a', 1, 'pass')
+    const leadId = `session-lead-${slug}`
+    const valId = `session-val-${slug}`
+    const leadDir = path.join(home, 'sessions/ws', leadId)
+    const valDir = path.join(home, 'sessions/ws', valId)
+    fs.mkdirSync(leadDir, { recursive: true })
+    fs.mkdirSync(valDir, { recursive: true })
+    fs.writeFileSync(path.join(leadDir, 'session.v4.jsonl'), [
+      JSON.stringify({ type: 'session', id: leadId, cwd: runDir, agentPreset: 'lead' }),
+      JSON.stringify({ type: 'subagent/catalog', data: { childId: valId, label: 'validator', agentPreset: 'validator' } }),
+      JSON.stringify(leadToolCall),
+    ].join('\n') + '\n')
+    fs.writeFileSync(path.join(valDir, 'session.v4.jsonl'), [
+      JSON.stringify({ type: 'session', id: valId, cwd: runDir, agentPreset: 'validator', origin: 'subagent', parentSession: leadId }),
+      JSON.stringify({ type: 'tool/call', data: { turn: 1, step: 1, callId: 'v1', name: 'write', arguments: JSON.stringify({ file_path: 'pev/a/iter-1/VALIDATE.md', content: 'pass' }) } }),
+    ].join('\n') + '\n')
+    const valFile = path.join(runDir, 'pev/a/iter-1/VALIDATE.md')
+    fs.writeFileSync(valFile, fs.readFileSync(valFile, 'utf8').replace(/- session_id: .*/, `- session_id: ${valId}`))
+    setState(runDir, { phase: 'reviewed', status: 'human_review_needed', session_id: leadId, basis_digest: basisDigest(runDir) })
+    return runDir
+  }
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const writeRun = makePevCase('case-write', {
+      type: 'tool/call',
+      data: { turn: 1, step: 1, callId: 'c1', name: 'write', arguments: JSON.stringify({ file_path: 'pev/a/iter-1/VALIDATE.md', content: 'validation_verdict: pass' }) },
+    })
+    const bashRun = makePevCase('case-bash', {
+      type: 'tool/call',
+      data: { turn: 1, step: 2, callId: 'c2', name: 'bash', arguments: JSON.stringify({ command: 'printf forged > VALIDATE.md', workdir: 'pev/a/iter-1' }) },
+    })
+    assert.equal(runGate(writeRun, 'pev').ok, false)
+    assert.equal(runGate(bashRun, 'pev').ok, false)
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+  }
+})

@@ -8,8 +8,11 @@ import {
   SHARED_DOMAIN_CHECKS,
   SHARED_FORMULAS,
   formulaUnitError,
+  parseStrictNumeric,
   type FormulaDefinition,
 } from '../shared/what-if.ts'
+
+export { parseStrictNumeric } from '../shared/what-if.ts'
 
 /** Closed formula definition shared across host and client. */
 export type FormulaEntry = FormulaDefinition
@@ -52,29 +55,6 @@ export function validateMetricUnits(formulaRef: string, inputUnits: unknown): vo
   if (!isRecord(inputUnits)) return
   const problem = formulaUnitError(formulaRef, inputUnits)
   if (problem) throw new Error(problem)
-}
-
-const STRICT_DECIMAL = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/
-const EN_THOUSANDS_DECIMAL = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/
-
-/**
- * Single-owner strict decimal parser (BUG-343, BUG-421).
- * Accepts finite JS numbers and canonical decimal or English thousands-grouped
- * strings (`1234.56`, `1,234.56`), failing closed (`null`) on booleans, arrays,
- * objects, non-decimal radix literals (`0x10`, `0o10`, `0b10`), and ambiguous
- * European comma-decimal strings (`1.234,56`, `12,34`).
- */
-export function parseStrictNumeric(raw: unknown): number | null {
-  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null
-  if (typeof raw !== 'string') return null
-  const trimmed = raw.trim()
-  if (trimmed === '') return null
-  let normalized: string | null = null
-  if (STRICT_DECIMAL.test(trimmed)) normalized = trimmed
-  else if (EN_THOUSANDS_DECIMAL.test(trimmed)) normalized = trimmed.replaceAll(',', '')
-  if (normalized === null) return null
-  const value = Number(normalized)
-  return Number.isFinite(value) ? value : null
 }
 
 /** Numeric Basis values only; rules, statements, gaps, and invalid/ambiguous types are skipped. */

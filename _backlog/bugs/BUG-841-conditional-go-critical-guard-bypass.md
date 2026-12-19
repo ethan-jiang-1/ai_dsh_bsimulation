@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-protocol-evidence-integrity
+family: protocol-evidence-integrity
 ---
 
 # BUG-841: H2 采纳后切换 `conditional_go` 并挂起 critical guard，`writeBrief`/`checkBrief`/`checkFinal` 全绿
@@ -38,22 +38,93 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C7（协议状态机、发布回执与 PEV 证据）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
+- 编组: cluster
+- 共同契约: Protocol, research, brief, settings, and PEV gates all read the same current state and evidence; revocation, pending critical guards, semantic identity, and schema-string arguments cannot be bypassed.
+- 同组: BUG-839-publish-run-stale-receipt-and-null-seq, BUG-840-research-approval-ignores-revocation-block, BUG-841-conditional-go-critical-guard-bypass, BUG-842-question-phase-line-and-compass-drift, BUG-843-source-pipe-digest-settings-retry-bypasses, BUG-844-pev-lead-v4-string-arguments-tamper-blind
 - 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/lib/run/round1-protocol-evidence.spec.ts` :: conditional_go critical guards block brief writing, brief gate, and final gate after H2
+- 必须保持绿色：既有对应的 protocol / publish / research / brief / calc / CLI / trace 套件。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: R1-33 saw pending critical guard after H2 still let `writeBrief` succeed and `checkBrief`/`checkFinal` stay green. After the fix writer and both gates surface `critical guard unsatisfied`.
+- 后绿: 命名回归通过；相邻套件结果与命令见本 change 的 `tasks.md`。
+- 变异: `pnpm backlog:prove-red BUG-841-conditional-go-critical-guard-bypass` RED→GREEN；下方 reverse patch 只回退本卡修复。
+
+````diff
+diff --git b/packages/bizsim-pack/src/lib/brief-render.ts a/packages/bizsim-pack/src/lib/brief-render.ts
+index d58b7941..9b773133 100644
+--- b/packages/bizsim-pack/src/lib/brief-render.ts
++++ a/packages/bizsim-pack/src/lib/brief-render.ts
+@@ -16,7 +16,6 @@ import {
+   assessmentPath,
+   briefDigest,
+   briefPath,
+-  adoptionGuardsRejection,
+   readBrief,
+   text,
+   validateBrief,
+@@ -336,8 +335,6 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
+   }
+   const validation = validateBrief(synced, { runType: state.run_type, state })
+   if (validation.errors.length > 0) return { ok: false, errors: validation.errors }
+-  const guardRejection = adoptionGuardsRejection(runDir, state)
+-  if (guardRejection) return { ok: false, errors: [guardRejection] }
+   const digest = briefDigest(runDir, synced)
+   const block = renderBriefText(synced, digest)
+   if (/(?::|\|)\s*undefined(?:\s*[—|]|\s*$)/m.test(block) || block.includes('[object Object]')) {
+diff --git b/packages/bizsim-pack/src/lib/gates/brief.ts a/packages/bizsim-pack/src/lib/gates/brief.ts
+index 70bb8c4a..9b298c01 100644
+--- b/packages/bizsim-pack/src/lib/gates/brief.ts
++++ a/packages/bizsim-pack/src/lib/gates/brief.ts
+@@ -12,7 +12,6 @@ import {
+   renderBriefText,
+   type DecisionBrief,
+ } from '../brief.ts'
+-import { adoptionGuardsRejection } from '../brief-core.ts'
+ import { GrammarError, isPlaceholderText } from '../document.ts'
+ import { decisionRows } from '../decisions.ts'
+ import { asText, errorMessageOf } from '../value.ts'
+@@ -116,8 +115,6 @@ function checkBriefInner(runDir: string): GateCheckResult {
+     const why = status.readiness.errors?.length ? `: ${status.readiness.errors.slice(0, 3).join('; ')}` : ''
+     errors.push(`readiness not_ready${why}`)
+   }
+-  const guardRejection = adoptionGuardsRejection(runDir, state)
+-  if (guardRejection) errors.push(guardRejection)
+ 
+   const digest = status.digest ?? ''
+   const expectedBody = readRegion(renderBriefText(status.brief, digest))?.body ?? null
+diff --git b/packages/bizsim-pack/src/lib/gates/final.ts a/packages/bizsim-pack/src/lib/gates/final.ts
+index 7e9c8e08..db60fc13 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.ts
++++ a/packages/bizsim-pack/src/lib/gates/final.ts
+@@ -5,7 +5,6 @@ import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '..
+ import { stateSchemaVersion } from '../compat.ts'
+ import { readState, type RunState } from '../state.ts'
+ import { briefDigest, readBrief, readRegion, regionDigest, renderBriefText, type DecisionBrief } from '../brief.ts'
+-import { adoptionGuardsRejection } from '../brief-core.ts'
+ import { GrammarError, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
+ import { asText, errorMessageOf, isRecord } from '../value.ts'
+ import type { GateCheckResult } from './read-state.ts'
+@@ -235,10 +234,6 @@ function checkFinalInner(runDir: string): GateCheckResult {
+   }
+   const version = stateSchemaVersion(state)
+   const v9 = version >= 9
+-  if (state) {
+-    const guardRejection = adoptionGuardsRejection(runDir, state)
+-    if (guardRejection) errors.push(guardRejection)
+-  }
+   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS
+   checkFinalSections(text, sections, errors)
+   const unfenced = unfencedText(parseDocument(text))
+````
 
 ## 修复关联
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[brief-render.ts](../../packages/bizsim-pack/src/lib/brief-render.ts#L310) · [gates/brief.ts](../../packages/bizsim-pack/src/lib/gates/brief.ts#L141) · [gates/final.ts](../../packages/bizsim-pack/src/lib/gates/final.ts#L326) · [brief-core.ts](../../packages/bizsim-pack/src/lib/brief-core.ts#L125)（`adoptionGuardsRejection`）
-- 建议修复泳道：`tests/lib/run / tests/lib/gates`（待修时落盘）。
+- 永久回归落点：`tests/lib/run/round1-protocol-evidence.spec.ts` :: conditional_go critical guards block brief writing, brief gate, and final gate after H2

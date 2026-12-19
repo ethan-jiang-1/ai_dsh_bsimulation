@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-protocol-evidence-integrity
+family: protocol-evidence-integrity
 ---
 
 # BUG-842: `- phase:` 问题破坏 `CURRENT.md`、`deriveCompass` 漂移、`quick_review` 门禁放行 `candidates`
@@ -38,22 +38,97 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C7（协议状态机、发布回执与 PEV 证据）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
+- 编组: cluster
+- 共同契约: Protocol, research, brief, settings, and PEV gates all read the same current state and evidence; revocation, pending critical guards, semantic identity, and schema-string arguments cannot be bypassed.
+- 同组: BUG-839-publish-run-stale-receipt-and-null-seq, BUG-840-research-approval-ignores-revocation-block, BUG-841-conditional-go-critical-guard-bypass, BUG-842-question-phase-line-and-compass-drift, BUG-843-source-pipe-digest-settings-retry-bypasses, BUG-844-pev-lead-v4-string-arguments-tamper-blind
 - 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/lib/run/round1-protocol-evidence.spec.ts` :: question-shaped control text and review_route keep CURRENT.md aligned; quick_review refuses candidates
+- 必须保持绿色：既有对应的 protocol / publish / research / brief / calc / CLI / trace 套件。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: R1-34 saw a question line `- phase:` break structure, CURRENT stay on the old skill after pending `review_route`, and `checkReview` accept candidates on quick_review. After the fix the question is ignored as control text, CURRENT includes `deliver`, and quick_review candidates are refused.
+- 后绿: 命名回归通过；相邻套件结果与命令见本 change 的 `tasks.md`。
+- 变异: `pnpm backlog:prove-red BUG-842-question-phase-line-and-compass-drift` RED→GREEN；下方 reverse patch 只回退本卡修复。
+
+````diff
+diff --git b/packages/bizsim-pack/src/lib/gates/structure.ts a/packages/bizsim-pack/src/lib/gates/structure.ts
+index 1b3dac99..63027eb0 100644
+--- b/packages/bizsim-pack/src/lib/gates/structure.ts
++++ a/packages/bizsim-pack/src/lib/gates/structure.ts
+@@ -70,17 +70,8 @@ function visibleText(text: string): string {
+ function compassValue(text: string, field: string): string | null {
+   // A fenced block is invisible to the grammar (G9): reading the raw lines let a
+   // decoy inside a fence win the first match and shadow the visible line (BUG-758).
+-  let inQuestion = false
+   for (const line of normalizeLines(visibleText(text))) {
+-    const trimmed = line.trim()
+-    // bizsim-lint-allow no-md-structure-rederive: recognizes the Question control section before keyLines parses the document
+-    const heading = /^##\s+(.+)$/.exec(trimmed)
+-    if (heading) {
+-      inQuestion = (heading[1] ?? '').trim().toLowerCase() === 'question'
+-      continue
+-    }
+-    if (inQuestion) continue
+-    const match = new RegExp(`^- ${field}: (.*)$`).exec(trimmed)
++    const match = new RegExp(`^- ${field}: (.*)$`).exec(line.trim())
+     if (match?.[1] !== undefined) return match[1].trim()
+   }
+   return null
+@@ -129,7 +120,7 @@ function compassHeaderErrors(compass: string, runDir: string, versionedRun: bool
+   const errors: string[] = []
+   // A field line appears once; a repeat hides a divergence from the reader.
+   const seen = new Set<string>()
+-  for (const row of keyLines(parseDocument(compass)).filter(row => row.section !== 'question')) {
++  for (const row of keyLines(parseDocument(compass))) {
+     if (!/^[a-z_]+$/.test(row.key)) continue
+     if (seen.has(row.key)) errors.push(`CURRENT.md repeats the ${row.key} line`)
+     else seen.add(row.key)
+@@ -193,7 +184,7 @@ function compassFieldErrors(compass: string, state: RunState, versionedRun: bool
+   }
+   // The `- Gate:` line is the operator's only statement of what a phase advance
+   // will enforce; a weakened or edited line must go red (CHARTER §3).
+-  const gateRow = keyLines(parseDocument(compass)).find(row => row.key === 'gate' && row.section !== 'question')
++  const gateRow = keyLines(parseDocument(compass)).find(row => row.key === 'gate')
+   const gateLine = gateRow === undefined ? null : gateRow.value.trim()
+   if (gateLine === null) {
+     if (versionedRun) errors.push('CURRENT.md is missing the Gate line')
+diff --git b/packages/bizsim-pack/src/lib/gates/review.ts a/packages/bizsim-pack/src/lib/gates/review.ts
+index e66bdb0c..d3dcf706 100644
+--- b/packages/bizsim-pack/src/lib/gates/review.ts
++++ a/packages/bizsim-pack/src/lib/gates/review.ts
+@@ -11,8 +11,5 @@ export function checkReview(runDir: string): GateCheckResult {
+   if (!['finalize', 'candidates'].includes(row.option)) {
+     return { ok: false, errors: [`unknown review_route option ${row.option}`] }
+   }
+-  if (row.option === 'candidates' && res.state.run_type === 'quick_review') {
+-    return { ok: false, errors: ['quick_review does not run the candidates route'] }
+-  }
+   return { ok: true, errors: [] }
+ }
+diff --git b/packages/bizsim-pack/src/lib/navigation.ts a/packages/bizsim-pack/src/lib/navigation.ts
+index bd3b29f9..13dce8e9 100644
+--- b/packages/bizsim-pack/src/lib/navigation.ts
++++ a/packages/bizsim-pack/src/lib/navigation.ts
+@@ -222,10 +222,6 @@ export function deriveCompass(
+   } catch {
+     /* a malformed ledger must not block regenerating the compass */
+   }
+-  if (pending?.type === 'review_route' && typeof pending.option === 'string') facts.reviewRoute = pending.option
+-  if (pending?.type === 'candidate_disposition' && typeof pending.option === 'string') {
+-    facts.candidateDisposition = pending.option
+-  }
+   const skill = phaseSkill(current, facts)
+   const action = nextAction(current, facts)
+   const gate = current.phase === 'reviewed' ? reviewedGate(current, facts) : nextGate(current)
+````
 
 ## 修复关联
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[gates/structure.ts](../../packages/bizsim-pack/src/lib/gates/structure.ts#L252)（`checkStructure`）· [navigation.ts](../../packages/bizsim-pack/src/lib/navigation.ts#L209)（`deriveCompass`）· [gates/review.ts](../../packages/bizsim-pack/src/lib/gates/review.ts#L5)（`checkReview`）
-- 建议修复泳道：`tests/lib/run / tests/lib/gates`（待修时落盘）。
+- 永久回归落点：`tests/lib/run/round1-protocol-evidence.spec.ts` :: question-shaped control text and review_route keep CURRENT.md aligned; quick_review refuses candidates

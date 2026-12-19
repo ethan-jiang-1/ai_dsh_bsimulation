@@ -3,6 +3,7 @@ import { decisionRows } from './ledger.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { writeAtomic, writeTransaction, type TransactionEntry } from './write.ts'
 import { asText, isRecord } from './value.ts'
+import { readState } from './state.ts'
 
 const PLAN_FILE = 'research/plan.json'
 const RESULTS_FILE = 'research/results.json'
@@ -175,6 +176,18 @@ export function researchApprovalOf(runDir: string, plan: unknown): ResearchAppro
   }
   if (!confirmed.some(row => row.id === approvedBy)) {
     return { approved: false, reason: `the plan names ${approvedBy}, which no research_approve row matches` }
+  }
+  const approvedIndex = rows.findIndex(row => row.id === approvedBy)
+  if (rows.slice(approvedIndex + 1).some(row => row.type === 'research_approve' && row.status === 'confirmed' && row.option === 'reject')) {
+    return { approved: false, reason: 'the research approval was revoked by a later research_approve reject' }
+  }
+  try {
+    const status = readState(runDir).status
+    if (status === 'blocked' || status === 'superseded') {
+      return { approved: false, reason: `the case is ${status}; research approval is no longer effective` }
+    }
+  } catch {
+    return { approved: false, reason: 'state.json is unreadable' }
   }
   return { approved: true, reason: '' }
 }

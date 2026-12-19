@@ -1,13 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { removePathForce } from './case-ops.ts'
 import { GrammarError, RULE } from './document.ts'
 import { assertContainedPath, canonicalPath, type ContainedPath } from './paths.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from './value.ts'
 import { isDirectoryPath } from './workspace.ts'
-import { appendContained } from './write.ts'
+import { appendContained, writeAtomic } from './write.ts'
 
 const RECEIPT_FILE = 'logs/present.jsonl'
+const INVALIDATED_FILE = 'logs/present.invalidated.json'
 const RECEIPT_SCHEMA = 1
 
 export interface PresentReceiptRow {
@@ -111,6 +113,24 @@ export function appendPresentReceipt(runDir: string, row: PresentReceiptRow): Co
     /* an existing file keeps its mode */
   }
   return file
+}
+
+/**
+ * A rerun archives the old deliverables. Retire their presentation evidence too:
+ * a new presentation (and its fresh receipt) is required for the new iteration.
+ */
+export function invalidatePresentEvidence(runDir: string): void {
+  removePathForce(path.join(runDir, RECEIPT_FILE))
+  writeAtomic(runDir, INVALIDATED_FILE, `${JSON.stringify({ invalidated_at: new Date().toISOString() })}\n`)
+}
+
+/** The timestamp of the last rerun invalidation, or null when none was recorded. */
+export function presentEvidenceInvalidatedAt(runDir: string): number | null {
+  const res = readJsonObject(runDir, INVALIDATED_FILE)
+  if (!res.ok) return res.status === 'absent' ? null : Number.MAX_SAFE_INTEGER
+  const value = res.value.invalidated_at
+  const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
+  return Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER
 }
 
 export function readPresentReceipts(runDir: string): PresentReceiptRow[] {

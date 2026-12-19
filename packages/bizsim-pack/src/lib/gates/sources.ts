@@ -178,7 +178,7 @@ function checkSourceTable(
     const json = byId.get(id)
     if (json) {
       for (const field of ['kind', 'locator', 'owner', 'readiness', 'sensitivity', 'sha256']) {
-        const markdown = cell(row, field)
+        const markdown = cell(row, field).replaceAll('\\|', '|')
         const ledger = asText(json[field]).trim()
         if (markdown && ledger && markdown !== ledger) {
           errors.push(`${id} ${field} disagrees between ## Sources (${markdown}) and basis/sources.json (${ledger})`)

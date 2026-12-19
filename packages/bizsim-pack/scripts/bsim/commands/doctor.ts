@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validateFlags, type CliCommand } from '../args.ts'
 import { packIdentity } from '../../../src/lib/pack-id.ts'
+import { dshHomeRoots } from '../../../src/lib/paths.ts'
 import type { SetupProfileEntry, SetupRecord } from '../../../src/lib/setup-record.ts'
 import { asText, errorCodeOf, errorMessageOf } from '../../../src/lib/value.ts'
 import {
@@ -464,13 +465,15 @@ function checkDoctorWorkspace({
     }
   }
   if (inside(workspace, home)) add('workspace-boundary', false, `home ${home} is inside the workspace ${workspace}`)
-  if (inside(home, workspace)) {
+  const homes = [...new Set([home, ...dshHomeRoots()])]
+  for (const dshHome of homes) {
+    if (!inside(dshHome, workspace)) continue
     add(
       'workspace-in-home',
       false,
-      `${workspace} is inside the DSH home; deleting or reinstalling the home deletes the runs; move it outside ${home}`,
-      'warning',
+      `${workspace} is inside the DSH home; deleting or reinstalling the home deletes the runs; move it outside ${dshHome}`,
     )
+    break
   }
   return { workspace, runSet }
 }

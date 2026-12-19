@@ -36,6 +36,9 @@ export const adopt = {
     const slug = optionalText(flags, 'slug', null)
     const finalSlug = slug === null ? null : assertCaseSlug(slug)
     const name = finalSlug === null ? path.basename(resolvedSource) : `case-${finalSlug}`
+    if (name.startsWith('.') || name.startsWith('_')) {
+      throw new Error(`cannot adopt hidden source directory name: ${name}`)
+    }
     const runs = runSetDir(workspace)
     const rawTarget = path.join(rawWorkspace, 'runs', name)
 

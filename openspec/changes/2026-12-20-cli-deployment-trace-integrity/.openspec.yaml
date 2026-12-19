@@ -1,0 +1,15 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "platform/deployment::CLI commands enforce flag/target schemas and destructive guards"
+  - "platform/deployment::Doctor reports environment readiness and data inventory"
+  - "platform/deployment::Setup validates the profile and records an installed deployment"
+  - "platform/deployment::Case adopt and move validate paths and leave no partial state"
+  - "platform/deployment::bsim start resolves a workspace and launches the native profile"
+  - "run/evidence::Trace projection identifies Lead preset and child sessions with portable paths"
+  - "run/evidence::A closed run keeps a frozen trace summary"
+  - "run/evidence::Trajectory diagnosis analyzes a run's session tree read-only"
+  - "run/legacy::v8 runs keep phase-aware structure without brief artifacts"
+  - "run/lifecycle::A case records its agent pack and migrates or accepts compat explicitly"
+x-schema-rev: 4

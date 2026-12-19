@@ -23,6 +23,29 @@ export interface UnitSpec {
   readonly period: 'year' | 'quarter' | 'week' | 'day' | 'month' | null
 }
 
+const STRICT_DECIMAL = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/
+const EN_THOUSANDS_DECIMAL = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/
+
+/**
+ * Single-owner strict decimal parser shared by the host and the Cockpit.
+ * Accepts finite JS numbers and canonical decimal or English thousands-grouped
+ * strings (`1234.56`, `1,234.56`), failing closed (`null`) on booleans, arrays,
+ * objects, non-decimal radix literals (`0x10`, `0o10`, `0b10`), and ambiguous
+ * European comma-decimal strings (`1.234,56`, `12,34`).
+ */
+export function parseStrictNumeric(raw: unknown): number | null {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (trimmed === '') return null
+  let normalized: string | null = null
+  if (STRICT_DECIMAL.test(trimmed)) normalized = trimmed
+  else if (EN_THOUSANDS_DECIMAL.test(trimmed)) normalized = trimmed.replaceAll(',', '')
+  if (normalized === null) return null
+  const value = Number(normalized)
+  return Number.isFinite(value) ? value : null
+}
+
 function n(args: Readonly<Record<string, number>>, key: string): number {
   return args[key] ?? Number.NaN
 }
@@ -165,11 +188,11 @@ export function parseUnitSpec(raw: unknown): UnitSpec {
   const currency = UNIT_CURRENCY_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? null
   const scale = UNIT_SCALE_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? 'base'
   let period: UnitSpec['period'] = null
-  if (/\/\s*(?:year|yr)\b|\b(?:year|yearly|annual|annually)\b|(?:\/|每|按)\s*年|年度/i.test(text)) period = 'year'
-  else if (/\/\s*(?:quarter|qtr)\b|\b(?:quarter|quarterly)\b|(?:\/|每|按)\s*季|季度/i.test(text)) period = 'quarter'
-  else if (/\/\s*(?:week|wk)\b|\b(?:week|weekly)\b|(?:\/|每|按)\s*周|周度/i.test(text)) period = 'week'
-  else if (/\/\s*(?:day|d)\b|\b(?:day|daily)\b|(?:\/|每|按)\s*[日天]/i.test(text)) period = 'day'
-  else if (/\/\s*(?:month|mo)\b|\b(?:month|monthly)\b|(?:\/|每|按)\s*月|月度/i.test(text)) period = 'month'
+  if (/\/\s*(?:years?|yrs?)\b|\b(?:years?|yr|yrs|yearly|annual|annually)\b|(?:\/|每|按)\s*年|年度/i.test(text)) period = 'year'
+  else if (/\/\s*(?:quarters?|qtrs?)\b|\b(?:quarters?|qtr|qtrs|quarterly)\b|(?:\/|每|按)\s*季|季度/i.test(text)) period = 'quarter'
+  else if (/\/\s*(?:weeks?|wks?)\b|\b(?:weeks?|wk|wks|weekly)\b|(?:\/|每|按)\s*周|周度/i.test(text)) period = 'week'
+  else if (/\/\s*(?:days?|d)\b|\b(?:days?|daily)\b|(?:\/|每|按)\s*[日天]/i.test(text)) period = 'day'
+  else if (/\/\s*(?:months?|mos?)\b|\b(?:months?|mo|mos|monthly)\b|(?:\/|每|按)\s*月|月度/i.test(text)) period = 'month'
   return { raw: text, currency, scale, period }
 }
 
@@ -179,10 +202,12 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
   if (formulaRef === 'calc.runway.v1') {
     const cash = parseUnitSpec(inputUnits.cash)
     const burn = parseUnitSpec(inputUnits.monthly_burn)
+    if (cash.raw && !cash.currency) return `${formulaRef} cash unit "${cash.raw}" does not name a currency`
+    if (burn.raw && !burn.currency) return `${formulaRef} monthly_burn unit "${burn.raw}" does not name a currency`
     if (cash.currency && burn.currency && cash.currency !== burn.currency) {
       return `${formulaRef} mismatched input currencies: cash (${cash.currency}) vs monthly_burn (${burn.currency})`
     }
-    if (cash.raw && burn.raw && cash.scale !== burn.scale) {
+    if ((cash.raw || burn.raw) && cash.scale !== burn.scale) {
       return `${formulaRef} mismatched input unit scales: cash (${cash.scale}) vs monthly_burn (${burn.scale})`
     }
     if (burn.period && burn.period !== 'month') {
@@ -195,12 +220,18 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
     const [param, expectedCurrency] = pinned
     const spec = parseUnitSpec(inputUnits[param])
     if (spec.raw) {
-      if ((spec.currency && spec.currency !== expectedCurrency) || spec.scale !== 'base') {
+      if (spec.currency !== expectedCurrency || spec.scale !== 'base') {
         return `${formulaRef} requires ${param} in base ${expectedCurrency} (got "${spec.raw}")`
       }
       if (formulaRef === 'calc.ltv.v1' && spec.period && spec.period !== 'month') {
         return `${formulaRef} arpu unit "${spec.raw}" must be monthly to match lifetime_months`
       }
+    }
+  }
+  if (formulaRef === 'calc.ltv.v1') {
+    const lifetime = parseUnitSpec(inputUnits.lifetime_months)
+    if (lifetime.raw && (lifetime.period !== 'month' || lifetime.scale !== 'base')) {
+      return `${formulaRef} lifetime_months unit "${lifetime.raw}" must be months`
     }
   }
   const countParam = UNIT_COUNT_PIN[formulaRef]

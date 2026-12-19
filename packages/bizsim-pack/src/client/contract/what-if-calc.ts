@@ -4,6 +4,7 @@ import {
   SHARED_FORMULAS,
   SHARED_METRIC_LABELS,
   formulaUnitError,
+  parseStrictNumeric,
 } from '../../shared/what-if.ts'
 import type { DriverDomainRule } from '../../shared/what-if.ts'
 import { tr, trParams } from './style.ts'
@@ -56,8 +57,8 @@ export function computeWhatIfMetric(
     const rawVal = values[param]
     if (typeof rawVal !== 'number' && typeof rawVal !== 'string') return null
     if (typeof rawVal === 'string' && rawVal.trim() === '') return null
-    const num = Number(rawVal)
-    if (!Number.isFinite(num)) return null
+    const num = parseStrictNumeric(rawVal)
+    if (num === null) return null
     args[param] = num
   }
   const check = tableValue(SHARED_DOMAIN_CHECKS, formulaRef)

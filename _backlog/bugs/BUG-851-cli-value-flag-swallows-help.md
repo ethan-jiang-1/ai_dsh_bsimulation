@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-cli-deployment-trace-integrity
+family: cli-deployment-trace-integrity
 ---
 
 # BUG-851: CLI 参数解析把 `--help` / 未知旗标吞作值参数并真实执行写操作
@@ -38,22 +38,58 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C9（CLI、Profile YAML、迁移与轨迹诊断）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
+- 编组: cluster
+- 共同契约: CLI input, profile-patch ownership, deployment isolation, trace projection, session summary, and migration/navigation boundaries fail closed without residue or host-path leakage.
+- 同组: BUG-851-cli-value-flag-swallows-help, BUG-852-profile-patch-yaml-destruction-symlink, BUG-853-doctor-home-warning-setup-leftover, BUG-854-trace-summary-host-path-and-broken-table, BUG-855-session-summary-tool-latch-zstd-crash, BUG-856-v8-gates-migrate-adopt-start-boundaries
 - 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/lib/run/round1-cli-deployment-trace.e2e.ts` :: CLI flags refuse help-like values instead of swallowing them
+- 必须保持绿色：既有对应的 calc / CLI / trace / session 套件。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: R1-43 saw parsed note/reason `--help` and reason `--bogus`, CLI block status 0, and feedback containing `--help`. After the fix parseCommand throws missing-value and the CLI prints help without writing feedback.
+- 后绿: 命名回归通过；相邻套件结果与命令见本 change 的 `tasks.md`。
+- 变异: `pnpm backlog:prove-red BUG-851-cli-value-flag-swallows-help` RED→GREEN；下方 reverse patch 只回退本卡修复。
+
+````diff
+diff --git b/packages/bizsim-pack/scripts/bsim/args.ts a/packages/bizsim-pack/scripts/bsim/args.ts
+index 2c756388..3a0a5342 100644
+--- b/packages/bizsim-pack/scripts/bsim/args.ts
++++ a/packages/bizsim-pack/scripts/bsim/args.ts
+@@ -94,8 +94,8 @@ export function parseCommand(argv: readonly string[], schema: Readonly<Record<st
+       continue
+     }
+     const next = argv[i + 1]
+-    const looksLikeFlag = next !== undefined && next.startsWith('--')
+-    if (next === undefined || next.trim() === '' || looksLikeFlag) {
++    const isKnownFlag = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
++    if (next === undefined || next.trim() === '' || isKnownFlag) {
+       throw missingValueError(key, spec)
+     }
+     flags[key] = next
+diff --git b/packages/bizsim-pack/scripts/bsim/cli-main.ts a/packages/bizsim-pack/scripts/bsim/cli-main.ts
+index 267488c3..8f976593 100644
+--- b/packages/bizsim-pack/scripts/bsim/cli-main.ts
++++ a/packages/bizsim-pack/scripts/bsim/cli-main.ts
+@@ -96,9 +96,7 @@ function isHelpRequest(raw: readonly string[]): boolean {
+     const key = arg.slice(2)
+     if (!arg.startsWith('--') || !schema || !Object.hasOwn(schema, key)) continue
+     const spec = schema[key]
+-    const next = raw[i + 1]
+-    if (spec && spec.type !== 'boolean' && spec.type !== 'removed'
+-      && next !== undefined && !next.startsWith('--')) {
++    if (spec && spec.type !== 'boolean' && spec.type !== 'removed' && raw[i + 1] !== undefined) {
+       i += 1
+     }
+   }
+````
 
 ## 修复关联
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[scripts/bsim/args.ts](../../packages/bizsim-pack/scripts/bsim/args.ts)
-- 建议修复泳道：`tests/cli / tests/lib/evidence`（待修时落盘）。
+- 永久回归落点：`tests/lib/run/round1-cli-deployment-trace.e2e.ts` :: CLI flags refuse help-like values instead of swallowing them

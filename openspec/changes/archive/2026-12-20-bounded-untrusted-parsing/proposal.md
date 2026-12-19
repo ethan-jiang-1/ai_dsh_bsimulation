@@ -30,7 +30,7 @@ Round 1 动态审计发现 6 个 Untrusted-input parser 池的缺陷：zstd 会�
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/lib/ingest-ooxml.ts`, `packages/bizsim-pack/src/lib/ingest-pdf.ts`, `packages/bizsim-pack/src/lib/ingest.ts`, `packages/bizsim-pack/src/lib/session-log.ts`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `packages/bizsim-pack/src/lib/paths.ts`, `packages/bizsim-pack/src/lib/case-archive.ts`, `packages/bizsim-pack/src/lib/case-export.ts`, `packages/bizsim-pack/src/lib/case-tar.ts`, `tests/lib/round1-untrusted-input-containment.spec.ts`
+- Owner files: `packages/bizsim-pack/src/lib/ingest-ooxml.ts`, `packages/bizsim-pack/src/lib/ingest-pdf.ts`, `packages/bizsim-pack/src/lib/ingest.ts`, `packages/bizsim-pack/src/lib/session-log.ts`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `packages/bizsim-pack/src/lib/paths.ts`, `packages/bizsim-pack/src/lib/case-archive.ts`, `packages/bizsim-pack/src/lib/case-export.ts`, `packages/bizsim-pack/src/lib/case-tar.ts`, `tests/lib/run/round1-untrusted-input-containment.e2e.ts`
 - Compatibility: 保留有效文档文本/条目计数与新格式；仅对超限或畸形输入 fail closed。
 - Acceptance: 6 条 parsed-bound 回归，以及 ingest/session-log/trajectory/case 既有套件。
 
@@ -50,7 +50,7 @@ Round 1 动态审计发现 6 个 Untrusted-input parser 池的缺陷：zstd 会�
 - seam: state
 - bounded question: Does every untrusted input decoder obey a fixed budget while preserving valid text structure?
 - adjacent contracts: `run/lifecycle`, `run/evidence`
-- evidence seam: `tests/lib/round1-untrusted-input-containment.spec.ts`
+- evidence seam: `tests/lib/run/round1-untrusted-input-containment.e2e.ts`
 - not in scope: contained path canonicalization and archive import/restore leaves
 - triggered policies: `openspec/rejected/run.md`
 
@@ -63,4 +63,4 @@ Round 1 动态审计发现 6 个 Untrusted-input parser 池的缺陷：zstd 会�
 - class: contract
 - single home: `packages/bizsim-pack/src/lib/session-log.ts`
 - discovery entry: `openspec/specs/run/evidence/spec.md`
-- earliest capture layer: `tests/lib/round1-untrusted-input-containment.spec.ts`
+- earliest capture layer: `tests/lib/run/round1-untrusted-input-containment.e2e.ts`

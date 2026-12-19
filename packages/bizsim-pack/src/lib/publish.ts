@@ -4,7 +4,13 @@ import { finalFile, readJsonObject } from './read.ts'
 import { RULE } from './document.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
 import { canonicalPath, insidePath } from './paths.ts'
-import { findPresentReceipt, findReceiptContainmentError, receiptPath, type PresentReceiptRow } from './present-receipt.ts'
+import {
+  findPresentReceipt,
+  findReceiptContainmentError,
+  presentEvidenceInvalidatedAt,
+  receiptPath,
+  type PresentReceiptRow,
+} from './present-receipt.ts'
 import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
 import { stateSchemaVersion } from './compat.ts'
 import { mutateStateWithAudit, readState, type RunState } from './state.ts'
@@ -134,6 +140,13 @@ export function publishRun(runDir: string): RunState {
   } catch (error) {
     fail(runDir, `receipt file at ${receiptFile} is unreadable: ${errorMessageOf(error)}`)
   }
+  const invalidatedAt = presentEvidenceInvalidatedAt(runDir)
+  if (invalidatedAt !== null) {
+    const presentedAt = receipt ? Date.parse(receipt.presented_at) : Number.NaN
+    if (!Number.isFinite(presentedAt) || presentedAt < invalidatedAt) {
+      fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
+    }
+  }
   const lookup = describeSessionLookup(state.session_id)
 
   // A readable log is the evidence; a receipt only has to corroborate it.
@@ -173,6 +186,9 @@ export function publishRun(runDir: string): RunState {
 
   // No readable log: the receipt is the evidence that travelled with the case.
   if (receipt) {
+    if (!Number.isInteger(receipt.seq)) {
+      fail(runDir, `cannot publish: receipt at ${receiptFile} has no seq; the presentation cannot be reconciled`)
+    }
     const generation = lookup.unsupported.length ? `; unsupported session generation ${lookup.unsupported.join(', ')}` : ''
     return accept(runDir, `receipt-only${generation}`, state)
   }

@@ -31,21 +31,32 @@ export interface RemoveRowsResult {
 }
 
 function stripScalar(raw: unknown): string {
-  let value = asText(raw).trim()
-  if (value.startsWith('"') || value.startsWith("'")) {
-    const quote = value[0]
-    let escaped = false
+  const value = asText(raw).trim()
+  if (value.startsWith("'")) {
+    let out = ''
     for (let i = 1; i < value.length; i += 1) {
-      const char = value[i]
-      if (quote === '"' && char === '\\' && !escaped) {
-        escaped = true
+      if (value[i] === "'") {
+        if (value[i + 1] === "'") {
+          out += "'"
+          i += 1
+          continue
+        }
+        return out
+      }
+      out += value[i] ?? ''
+    }
+    return value.slice(1)
+  }
+  if (value.startsWith('"')) {
+    let out = ''
+    for (let i = 1; i < value.length; i += 1) {
+      if (value[i] === '\\' && i + 1 < value.length) {
+        out += value[i + 1] ?? ''
+        i += 1
         continue
       }
-      if (char === quote && !escaped) {
-        value = value.slice(1, i)
-        return value.replaceAll('\\"', '"').replaceAll("\\'", "'").replaceAll('\\\\', '\\')
-      }
-      escaped = false
+      if (value[i] === '"') return out
+      out += value[i] ?? ''
     }
     return value.slice(1)
   }
@@ -54,11 +65,6 @@ function stripScalar(raw: unknown): string {
 
 function indentation(line: string): number {
   return line.match(/^\s*/)?.[0].length ?? 0
-}
-
-function entryId(line: string): string | null {
-  const match = /^-\s+id\s*:\s*(.*)$/.exec(line.trim())
-  return match ? stripScalar(match[1]) : null
 }
 
 function splitLines(patch: unknown): string[] {
@@ -78,44 +84,6 @@ function nonEmptyFlowArray(patch: unknown): boolean {
   return text.startsWith('[') && text !== '[]' && !text.startsWith('[]')
 }
 
-/** Parse the last top-level row carrying `id`. */
-export function findBlockRow(patch: unknown, id: string): BlockRowResult {
-  if (nonEmptyFlowArray(patch)) {
-    return { found: false, unsupported: 'flow-style root array' }
-  }
-  if (flowWorkspaceRow(patch) && id === 'workspace-controller') {
-    return { found: false, unsupported: 'flow-style workspace-controller row' }
-  }
-  const lines = splitLines(patch)
-  let current: BlockEntryDraft | null = null
-  let result: BlockEntryDraft | null = null
-  for (const line of lines) {
-    const indent = indentation(line)
-    if (indent === 0 && /^-\s+/.test(line)) {
-      current = entryId(line) === id ? { id, documentsDirectory: null, disabled: false } : null
-      if (current) result = current
-      continue
-    }
-    if (!current) continue
-    // bizsim-lint-allow no-md-structure-rederive: YAML comment prefix in cordis.patch.yml
-    if (line.trim() === '' || line.trim().startsWith('#')) continue
-    if (indent === 0) {
-      current = null
-      continue
-    }
-    const docs = /^\s+documentsDirectory\s*:\s*(.*)$/.exec(line)
-    if (docs) current.documentsDirectory = stripScalar(docs[1])
-    const disabled = /^\s+disabled\s*:\s*(.*)$/.exec(line)
-    if (disabled) current.disabled = /^(true|yes|on)$/i.test(stripScalar(disabled[1]))
-  }
-  return { found: Boolean(result), ...(result ?? {}), unsupported: null }
-}
-
-/** True when a top-level block row names `id` (quoted or unquoted). */
-export function hasBlockRow(patch: unknown, id: string): boolean {
-  return findBlockRow(patch, id).found
-}
-
 interface RawBlock {
   readonly lines: string[]
 }
@@ -126,7 +94,7 @@ function splitRows(patch: unknown): { readonly head: string[]; readonly blocks: 
   const blocks: RawBlock[] = []
   let current: RawBlock | null = null
   for (const line of splitLines(patch)) {
-    if (indentation(line) === 0 && /^-\s+/.test(line)) {
+    if (indentation(line) === 0 && /^-(?:\s|$)/.test(line)) {
       current = { lines: [line] }
       blocks.push(current)
       continue
@@ -137,6 +105,77 @@ function splitRows(patch: unknown): { readonly head: string[]; readonly blocks: 
   return { head, blocks }
 }
 
+function blockTopFields(block: RawBlock): Map<string, string> {
+  const entries: Array<{ readonly indent: number; readonly text: string }> = []
+  const first = block.lines[0] ?? ''
+  const inline = first.replace(/^\s*-\s?/, '').trim()
+  if (inline !== '') entries.push({ indent: 2, text: inline })
+  for (let index = 1; index < block.lines.length; index += 1) {
+    const line = block.lines[index] ?? ''
+    const text = line.trim()
+    if (text === '' || text.charAt(0) === '#') continue
+    entries.push({ indent: indentation(line), text })
+  }
+  if (entries.length === 0) return new Map()
+  const base = entries.reduce((lowest, entry) => Math.min(lowest, entry.indent), entries[0]?.indent ?? 0)
+  const fields = new Map<string, string>()
+  for (const entry of entries) {
+    if (entry.indent !== base) continue
+    const match = /^([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$/.exec(entry.text)
+    if (!match) continue
+    const key = (match[1] ?? '').toLowerCase()
+    if (!fields.has(key)) fields.set(key, match[2] ?? '')
+  }
+  return fields
+}
+
+function blockId(block: RawBlock): string | null {
+  const raw = blockTopFields(block).get('id')
+  return raw === undefined ? null : stripScalar(raw)
+}
+
+function blockDocumentsDirectory(block: RawBlock): string | null {
+  for (const line of block.lines) {
+    const inline = line.replace(/^\s*-\s?/, '').trim()
+    const match = /^documentsDirectory\s*:\s*(.*)$/.exec(inline)
+    if (match) return stripScalar(match[1])
+  }
+  return null
+}
+
+function blockDisabled(block: RawBlock): boolean {
+  const raw = blockTopFields(block).get('disabled')
+  return raw !== undefined && /^(true|yes|on)$/i.test(stripScalar(raw))
+}
+
+function toBlockEntry(block: RawBlock): BlockEntryDraft | null {
+  const id = blockId(block)
+  if (id === null) return null
+  return { id, documentsDirectory: blockDocumentsDirectory(block), disabled: blockDisabled(block) }
+}
+
+/** Parse the last top-level row carrying `id`. */
+export function findBlockRow(patch: unknown, id: string): BlockRowResult {
+  if (nonEmptyFlowArray(patch)) {
+    return { found: false, unsupported: 'flow-style root array' }
+  }
+  if (flowWorkspaceRow(patch) && id === 'workspace-controller') {
+    return { found: false, unsupported: 'flow-style workspace-controller row' }
+  }
+  const { blocks } = splitRows(patch)
+  let result: BlockEntryDraft | null = null
+  for (const block of blocks) {
+    const entry = toBlockEntry(block)
+    if (entry?.id === id) result = entry
+  }
+  return { found: Boolean(result), ...(result ?? {}), unsupported: null }
+}
+
+/** True when a top-level block row names `id` (quoted or unquoted). */
+export function hasBlockRow(patch: unknown, id: string): boolean {
+  return findBlockRow(patch, id).found
+}
+
 function joinRows(head: readonly string[], blocks: readonly RawBlock[]): string {
   const header = head.join('\n').trimEnd()
   const body = blocks.map(block => block.lines.join('\n').trimEnd()).filter(Boolean).join('\n\n')
@@ -144,6 +183,16 @@ function joinRows(head: readonly string[], blocks: readonly RawBlock[]): string 
   // overlay with "must be a top-level YAML array of loader patch entries".
   if (!body) return `${header ? `${header}\n` : ''}[]\n`
   return `${header ? `${header}\n\n` : ''}${body}\n`
+}
+
+function splitTrailingTrivia(lines: readonly string[]): { readonly body: string[]; readonly trivia: string[] } {
+  let end = lines.length
+  while (end > 1) {
+    const text = (lines[end - 1] ?? '').trim()
+    if (text !== '' && text.charAt(0) !== '#') break
+    end -= 1
+  }
+  return { body: lines.slice(0, end), trivia: lines.slice(end) }
 }
 
 /**
@@ -161,14 +210,15 @@ export function removeRows(
   const removed: string[] = []
   const kept: string[] = []
   for (const block of blocks) {
-    const first = block.lines[0] ?? ''
-    const id = entryId(first)
+    const id = blockId(block)
     if (id === null) {
       remaining.push(block)
       continue
     }
-    if (shouldRemove(id, block.lines.join('\n').trimEnd())) {
+    const { body, trivia } = splitTrailingTrivia(block.lines)
+    if (shouldRemove(id, body.join('\n').trimEnd())) {
       removed.push(id)
+      if (trivia.some(line => line.trim() !== '')) remaining.push({ lines: trivia.filter(line => line.trim() !== '') })
       continue
     }
     kept.push(id)

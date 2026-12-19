@@ -30,7 +30,7 @@ Round 1 动态审计发现 3 个同一 Case 边界契约的绕过：内部符号
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/lib/paths.ts`, `packages/bizsim-pack/src/lib/case-export.ts`, `packages/bizsim-pack/src/lib/case-archive.ts`, `packages/bizsim-pack/src/lib/case-tar.ts`, `packages/bizsim-pack/src/lib/ingest-ooxml.ts`, `packages/bizsim-pack/src/lib/ingest-pdf.ts`, `packages/bizsim-pack/src/lib/ingest.ts`, `packages/bizsim-pack/src/lib/session-log.ts`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `tests/lib/round1-untrusted-input-containment.spec.ts`
+- Owner files: `packages/bizsim-pack/src/lib/paths.ts`, `packages/bizsim-pack/src/lib/case-export.ts`, `packages/bizsim-pack/src/lib/case-archive.ts`, `packages/bizsim-pack/src/lib/case-tar.ts`, `packages/bizsim-pack/src/lib/ingest-ooxml.ts`, `packages/bizsim-pack/src/lib/ingest-pdf.ts`, `packages/bizsim-pack/src/lib/ingest.ts`, `packages/bizsim-pack/src/lib/session-log.ts`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `tests/lib/run/round1-untrusted-input-containment.e2e.ts`
 - Compatibility: 合法 case read/list、导入导出、restore 与 tar 正常输入保持行为。
 - Acceptance: 3 条 containment 回归与既有 case/archive/path 套件。
 
@@ -50,7 +50,7 @@ Round 1 动态审计发现 3 个同一 Case 边界契约的绕过：内部符号
 - seam: state
 - bounded question: Does every path crossing the case/archive boundary resolve to a canonical, validated target before use?
 - adjacent contracts: `run/lifecycle`
-- evidence seam: `tests/lib/round1-untrusted-input-containment.spec.ts`
+- evidence seam: `tests/lib/run/round1-untrusted-input-containment.e2e.ts`
 - not in scope: parser resource budgets and edits to run state semantics
 - triggered policies: `openspec/rejected/run.md`, `openspec/rejected/platform.md`
 
@@ -63,4 +63,4 @@ Round 1 动态审计发现 3 个同一 Case 边界契约的绕过：内部符号
 - class: contract
 - single home: `packages/bizsim-pack/src/lib/paths.ts`
 - discovery entry: `openspec/specs/run/lifecycle/spec.md`
-- earliest capture layer: `tests/lib/round1-untrusted-input-containment.spec.ts`
+- earliest capture layer: `tests/lib/run/round1-untrusted-input-containment.e2e.ts`

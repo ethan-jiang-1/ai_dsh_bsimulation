@@ -193,6 +193,21 @@ export function readProfilePatch(home: string, profile: string = DEFAULT_PROFILE
 
 /** Replace the profile patch atomically, keeping its mode. */
 export function writeProfilePatch(file: string, text: string): void {
+  let component = path.resolve(file)
+  for (let depth = 0; depth < 4; depth += 1) {
+    let stat: fs.Stats | null = null
+    try {
+      stat = fs.lstatSync(component)
+    } catch (error) {
+      if (errorCodeOf(error) !== 'ENOENT') throw error
+    }
+    if (stat?.isSymbolicLink()) {
+      throw new Error(`refusing to write the profile patch through a symbolic link: ${component}`)
+    }
+    const parent = path.dirname(component)
+    if (parent === component) break
+    component = parent
+  }
   let mode = 0o644
   try {
     mode = fs.statSync(file).mode & 0o777

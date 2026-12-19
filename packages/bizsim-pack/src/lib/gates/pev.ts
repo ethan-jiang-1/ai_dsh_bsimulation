@@ -274,16 +274,21 @@ function toolInputText(input: unknown): string {
   return JSON.stringify(input)
 }
 
-function shellCommandText(rawInput: unknown, fallbackPayload: string): string {
-  let obj: unknown = rawInput
-  if (typeof rawInput === 'string' && rawInput.trim().startsWith('{')) {
-    try {
-      const parsed: unknown = JSON.parse(rawInput)
-      if (isRecord(parsed)) obj = parsed
-    } catch {
-      // Malformed/partial JSON string falls back to raw command text inspection.
-    }
+function toolArguments(input: unknown): Record<string, unknown> | null {
+  if (isRecord(input)) return input
+  if (typeof input !== 'string' || !input.trim().startsWith('{')) return null
+  try {
+    const parsed: unknown = JSON.parse(input)
+    return isRecord(parsed) ? parsed : null
+  } catch (error) {
+    if (error instanceof SyntaxError) return null
+    throw error
   }
+}
+
+function shellCommandText(rawInput: unknown, fallbackPayload: string): string {
+  const parsed = toolArguments(rawInput)
+  const obj: unknown = parsed ?? rawInput
   if (typeof obj === 'string') return obj.replaceAll('\\', '/')
   if (isRecord(obj)) {
     const cmd = obj.command ?? obj.CommandLine
@@ -307,7 +312,7 @@ function normalizeTargetPath(value: string): string {
  */
 function writeToolTargets(input: unknown): string[] {
   const out: string[] = []
-  const record = isRecord(input) ? input : {}
+  const record = toolArguments(input) ?? {}
   // Tool schemas spell the target `file_path`, `path`, or `Path`; compare keys
   // case-insensitively so a schema rename cannot silently un-target the audit.
   const targetKeys = new Set(['file_path', 'filepath', 'path', 'file', 'target'])
@@ -335,18 +340,19 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
   const rawInput = msg.input ?? msg.arguments ?? data.arguments ?? data.input ?? data.args
   const payload = toolInputText(rawInput).replaceAll('\\', '/')
   if (!/validate\.md/i.test(payload)) return null
-  const strReplaceCommand = isRecord(rawInput) ? rawInput.command : undefined
+  const argRecord = toolArguments(rawInput)
+  const strReplaceCommand = argRecord?.command
   if ((lower === 'str_replace_editor' && strReplaceCommand !== 'view')
     || WRITE_TOOLS.has(lower)
     || /^(write|edit|patch|replace)/.test(lower)) {
-    return { tool: name || 'write', payload, targets: writeToolTargets(rawInput) }
+    return { tool: name || 'write', payload, targets: writeToolTargets(argRecord ?? rawInput) }
   }
   if (SHELL_TOOLS.has(lower)) {
     const cmdText = shellCommandText(rawInput, payload)
     // A `workdir` or `cd` splits the path in the serialized payload; resolve the
     // statement's real write targets so the attribution cannot be evaded (BUG-741).
-    const workdir = isRecord(rawInput) && typeof rawInput.workdir === 'string' && rawInput.workdir.trim() !== ''
-      ? rawInput.workdir.trim()
+    const workdir = typeof argRecord?.workdir === 'string' && argRecord.workdir.trim() !== ''
+      ? argRecord.workdir.trim()
       : ''
     const targets = shellWriteTargets(cmdText, workdir)
     // Only a call that writes *a* VALIDATE.md counts; a redirect elsewhere

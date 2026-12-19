@@ -794,16 +794,14 @@ export function summarizeSessionLog(logPath: string): SessionSummary {
     typeSet.add(asText(event.type ?? event.kind ?? event.event, 'unknown'))
     const data = isRecord(event.data) ? event.data : {}
     readSessionMeta(event, data, meta)
-    if (!tools.length) {
-      const headerObj = isRecord(data.header) ? data.header : null
-      const dataReq = isRecord(data.request) ? data.request : null
-      const evReq = isRecord(event.request) ? event.request : null
-      const candidate = data.tools ?? headerObj?.tools ?? dataReq?.tools ?? event.tools ?? evReq?.tools
-      if (Array.isArray(candidate)) {
-        tools = candidate.filter(
-          (item): item is string | { readonly name?: string } => typeof item === 'string' || isRecord(item),
-        )
-      }
+    const headerObj = isRecord(data.header) ? data.header : null
+    const dataReq = isRecord(data.request) ? data.request : null
+    const evReq = isRecord(event.request) ? event.request : null
+    const candidate = data.tools ?? headerObj?.tools ?? dataReq?.tools ?? event.tools ?? evReq?.tools
+    if (Array.isArray(candidate)) {
+      tools = candidate.filter(
+        (item): item is string | { readonly name?: string } => typeof item === 'string' || isRecord(item),
+      )
     }
     if (type === 'system/message') {
       systemText += `\n${contentText(data.message ?? data.content)}`

@@ -70,8 +70,17 @@ function visibleText(text: string): string {
 function compassValue(text: string, field: string): string | null {
   // A fenced block is invisible to the grammar (G9): reading the raw lines let a
   // decoy inside a fence win the first match and shadow the visible line (BUG-758).
+  let inQuestion = false
   for (const line of normalizeLines(visibleText(text))) {
-    const match = new RegExp(`^- ${field}: (.*)$`).exec(line.trim())
+    const trimmed = line.trim()
+    // bizsim-lint-allow no-md-structure-rederive: recognizes the Question control section before keyLines parses the document
+    const heading = /^##\s+(.+)$/.exec(trimmed)
+    if (heading) {
+      inQuestion = (heading[1] ?? '').trim().toLowerCase() === 'question'
+      continue
+    }
+    if (inQuestion) continue
+    const match = new RegExp(`^- ${field}: (.*)$`).exec(trimmed)
     if (match?.[1] !== undefined) return match[1].trim()
   }
   return null
@@ -120,7 +129,7 @@ function compassHeaderErrors(compass: string, runDir: string, versionedRun: bool
   const errors: string[] = []
   // A field line appears once; a repeat hides a divergence from the reader.
   const seen = new Set<string>()
-  for (const row of keyLines(parseDocument(compass))) {
+  for (const row of keyLines(parseDocument(compass)).filter(row => row.section !== 'question')) {
     if (!/^[a-z_]+$/.test(row.key)) continue
     if (seen.has(row.key)) errors.push(`CURRENT.md repeats the ${row.key} line`)
     else seen.add(row.key)
@@ -184,7 +193,7 @@ function compassFieldErrors(compass: string, state: RunState, versionedRun: bool
   }
   // The `- Gate:` line is the operator's only statement of what a phase advance
   // will enforce; a weakened or edited line must go red (CHARTER §3).
-  const gateRow = keyLines(parseDocument(compass)).find(row => row.key === 'gate')
+  const gateRow = keyLines(parseDocument(compass)).find(row => row.key === 'gate' && row.section !== 'question')
   const gateLine = gateRow === undefined ? null : gateRow.value.trim()
   if (gateLine === null) {
     if (versionedRun) errors.push('CURRENT.md is missing the Gate line')

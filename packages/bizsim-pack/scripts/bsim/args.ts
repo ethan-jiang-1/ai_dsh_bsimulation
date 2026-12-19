@@ -94,8 +94,8 @@ export function parseCommand(argv: readonly string[], schema: Readonly<Record<st
       continue
     }
     const next = argv[i + 1]
-    const isKnownFlag = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
-    if (next === undefined || next.trim() === '' || isKnownFlag) {
+    const looksLikeFlag = next !== undefined && next.startsWith('--')
+    if (next === undefined || next.trim() === '' || looksLikeFlag) {
       throw missingValueError(key, spec)
     }
     flags[key] = next

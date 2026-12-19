@@ -349,6 +349,9 @@ function resolveSelectionCandidate(
     // A confirmed set is the H1 fact; one selection may pick a member, but a
     // candidate outside the set would silently replace it (BUG-167).
     const members = comparisonSet(runDir)
+    if (members && retryExhausted(runDir, members)) {
+      throw new Error('retry cap exhausted for the comparison set; the candidate route is terminal-blocked with no H2 or FINAL')
+    }
     if (members && !members.includes(candidate)) {
       throw new Error('a single selection cannot replace the confirmed comparison set; record a PLAN revision and reconfirm the set')
     }

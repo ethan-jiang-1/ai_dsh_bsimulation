@@ -5,6 +5,7 @@ import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '..
 import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
 import { briefDigest, readBrief, readRegion, regionDigest, renderBriefText, type DecisionBrief } from '../brief.ts'
+import { adoptionGuardsRejection } from '../brief-core.ts'
 import { GrammarError, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
@@ -234,6 +235,10 @@ function checkFinalInner(runDir: string): GateCheckResult {
   }
   const version = stateSchemaVersion(state)
   const v9 = version >= 9
+  if (state) {
+    const guardRejection = adoptionGuardsRejection(runDir, state)
+    if (guardRejection) errors.push(guardRejection)
+  }
   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS
   checkFinalSections(text, sections, errors)
   const unfenced = unfencedText(parseDocument(text))

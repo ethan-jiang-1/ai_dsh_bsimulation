@@ -266,13 +266,21 @@ function dshHome(): string | null {
  */
 export function portableCaseText(runDir: string, text: unknown): string {
   let out = asText(text)
-  for (const root of new Set([path.resolve(runDir), canonicalPath(runDir)])) {
-    if (root.length > 1) out = out.split(root).join('.')
+  const replaceRoot = (root: string, replacement: string): void => {
+    if (root.length <= 1) return
+    const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    out = out.replace(
+      new RegExp(`(^|[^A-Za-z0-9._-])${escaped}(?=$|[^A-Za-z0-9._-])`, 'g'),
+      (_match, lead: string) => `${lead}${replacement}`,
+    )
+  }
+  for (const root of [...new Set([path.resolve(runDir), canonicalPath(runDir)])].sort((left, right) => right.length - left.length)) {
+    replaceRoot(root, '.')
   }
   const home = dshHome()
-  if (home) out = out.split(home).join('$DSH_HOME')
+  if (home) replaceRoot(home, '$DSH_HOME')
   const userHome = os.homedir()
-  if (userHome && userHome.length > 1) out = out.split(userHome).join('~')
+  if (userHome) replaceRoot(userHome, '~')
   return out
 }
 

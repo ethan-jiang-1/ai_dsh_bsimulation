@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-protocol-evidence-integrity
+family: protocol-evidence-integrity
 ---
 
 # BUG-840: `researchApprovalOf` 忽略撤销决定，且撤销与 `block_disposition: block` 后仍放行外网抓取与记录（限定项）
@@ -38,22 +38,59 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C7（协议状态机、发布回执与 PEV 证据）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
+- 编组: cluster
+- 共同契约: Protocol, research, brief, settings, and PEV gates all read the same current state and evidence; revocation, pending critical guards, semantic identity, and schema-string arguments cannot be bypassed.
+- 同组: BUG-839-publish-run-stale-receipt-and-null-seq, BUG-840-research-approval-ignores-revocation-block, BUG-841-conditional-go-critical-guard-bypass, BUG-842-question-phase-line-and-compass-drift, BUG-843-source-pipe-digest-settings-retry-bypasses, BUG-844-pev-lead-v4-string-arguments-tamper-blind
 - 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/lib/run/round1-protocol-evidence.spec.ts` :: research approval follows later revocation and block state
+- 必须保持绿色：既有对应的 protocol / publish / research / brief / calc / CLI / trace 套件。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: R1-32 saw `appAfterReject.approved=true`, `webAfterReject=null`, `webAfterBlock=null`, and record accepted after block. After the fix latest reject and blocked state both deny through the shared approval predicate.
+- 后绿: 命名回归通过；相邻套件结果与命令见本 change 的 `tasks.md`。
+- 变异: `pnpm backlog:prove-red BUG-840-research-approval-ignores-revocation-block` RED→GREEN；下方 reverse patch 只回退本卡修复。
+
+````diff
+diff --git b/packages/bizsim-pack/src/lib/research.ts a/packages/bizsim-pack/src/lib/research.ts
+index f24e7028..65fecaa6 100644
+--- b/packages/bizsim-pack/src/lib/research.ts
++++ a/packages/bizsim-pack/src/lib/research.ts
+@@ -3,7 +3,6 @@ import { decisionRows } from './ledger.ts'
+ import { caseFiles, readJsonObject } from './read.ts'
+ import { writeAtomic, writeTransaction, type TransactionEntry } from './write.ts'
+ import { asText, isRecord } from './value.ts'
+-import { readState } from './state.ts'
+ 
+ const PLAN_FILE = 'research/plan.json'
+ const RESULTS_FILE = 'research/results.json'
+@@ -177,18 +176,6 @@ export function researchApprovalOf(runDir: string, plan: unknown): ResearchAppro
+   if (!confirmed.some(row => row.id === approvedBy)) {
+     return { approved: false, reason: `the plan names ${approvedBy}, which no research_approve row matches` }
+   }
+-  const approvedIndex = rows.findIndex(row => row.id === approvedBy)
+-  if (rows.slice(approvedIndex + 1).some(row => row.type === 'research_approve' && row.status === 'confirmed' && row.option === 'reject')) {
+-    return { approved: false, reason: 'the research approval was revoked by a later research_approve reject' }
+-  }
+-  try {
+-    const status = readState(runDir).status
+-    if (status === 'blocked' || status === 'superseded') {
+-      return { approved: false, reason: `the case is ${status}; research approval is no longer effective` }
+-    }
+-  } catch {
+-    return { approved: false, reason: 'state.json is unreadable' }
+-  }
+   return { approved: true, reason: '' }
+ }
+ 
+````
 
 ## 修复关联
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[research.ts](../../packages/bizsim-pack/src/lib/research.ts#L163)（`researchApprovalOf`）· [egress.ts](../../packages/bizsim-pack/src/hitl/egress.ts#L1235)（`webEgressDecision`）
-- 建议修复泳道：`tests/lib/run / tests/lib/gates`（待修时落盘）。
+- 永久回归落点：`tests/lib/run/round1-protocol-evidence.spec.ts` :: research approval follows later revocation and block state

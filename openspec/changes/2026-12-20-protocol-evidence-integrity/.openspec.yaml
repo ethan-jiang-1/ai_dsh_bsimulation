@@ -1,0 +1,17 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "run/evidence::Closed runs publish only after present via log or portable receipt"
+  - "run/protocol::Public research runs only from an approved frozen batch with provenance"
+  - "run/protocol::A block is a human-routed control state"
+  - "run/gates::Advance enforces phase acceptance gates and adoption guards"
+  - "artifacts/decision-brief::The brief gate rejects placeholders and structural escapes"
+  - "run/gates::Derived CURRENT.md compass is singular, complete, and gate-aligned"
+  - "run/protocol::Decision options are finite and phase-bound"
+  - "artifacts/basis::Every run owns one Basis ledger"
+  - "artifacts/scenarios::Derived metrics use a registered formula"
+  - "run/protocol::A run declares a closed-enum run posture"
+  - "run/gates::PEV gate enforces disposition, validator identity, attempt cap, and anti-tamper"
+  - "run/gates::PEV gate requires a passing verdict with hook coverage"
+x-schema-rev: 4

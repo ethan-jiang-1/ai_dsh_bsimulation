@@ -9,12 +9,12 @@
 
 | Card | Trigger | Symptom | Permanent regression |
 |---|---|---|---|
-| BUG-823 | 588 B zstd → 16 MiB session log | `readSessionTailText` ignores the 128 KiB window and header decompresses unbounded | `tests/lib/round1-untrusted-input-containment.spec.ts` :: readSessionTailText and header bound zstd decompression output |
-| BUG-824 | 100 bfrange lines + Flate/ASCII85 stream | CMap map explosion and number-array memory amplification | `tests/lib/round1-untrusted-input-containment.spec.ts` :: PDF CMap ranges expand lazily and ASCII85 decoding stays memory-bounded |
-| BUG-825 | nested mc:AlternateContent, duplicate sldId/sheet, `<!--`/`1 0 obj ` prefixes | cubic/quadratic CPU and slide/sheet output amplification | `tests/lib/round1-untrusted-input-containment.spec.ts` :: OOXML nesting, repeated slide/sheet ids, and ReDoS prefixes stay bounded |
-| BUG-826 | overlapping central-directory ZIP entries; v3+v4 child; assistant/attempt; toString tool | 50 sessions, double-count, dropped usage, prototype pollution | `tests/lib/round1-untrusted-input-containment.spec.ts` :: export ZIP diagnosis dedupes overlapping entries and counts attempts with own-property maps |
-| BUG-827 | Info title contains literal `stream\n`; wide CJK bfrange; multi-unit UTF-16BE target | scanned PDF, dropped CJK chars, `"AN"` instead of `"A一"` | `tests/lib/round1-untrusted-input-containment.spec.ts` :: PDF extraction keeps CJK ranges, UTF-16 targets, and a literal stream title |
-| BUG-828 | x: prefixed XLSX, DOCX CDATA, CSV containing NUL | empty markdown, XML leakage, binary BP rejected by init | `tests/lib/round1-untrusted-input-containment.spec.ts` :: OOXML prefixed namespaces, CDATA, and NUL-bearing CSV are handled without poisoning init |
+| BUG-823 | 588 B zstd → 16 MiB session log | `readSessionTailText` ignores the 128 KiB window and header decompresses unbounded | `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: readSessionTailText and header bound zstd decompression output |
+| BUG-824 | 100 bfrange lines + Flate/ASCII85 stream | CMap map explosion and number-array memory amplification | `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: PDF CMap ranges expand lazily and ASCII85 decoding stays memory-bounded |
+| BUG-825 | nested mc:AlternateContent, duplicate sldId/sheet, `<!--`/`1 0 obj ` prefixes | cubic/quadratic CPU and slide/sheet output amplification | `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: OOXML nesting, repeated slide/sheet ids, and ReDoS prefixes stay bounded |
+| BUG-826 | overlapping central-directory ZIP entries; v3+v4 child; assistant/attempt; toString tool | 50 sessions, double-count, dropped usage, prototype pollution | `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: export ZIP diagnosis dedupes overlapping entries and counts attempts with own-property maps |
+| BUG-827 | Info title contains literal `stream\n`; wide CJK bfrange; multi-unit UTF-16BE target | scanned PDF, dropped CJK chars, `"AN"` instead of `"A一"` | `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: PDF extraction keeps CJK ranges, UTF-16 targets, and a literal stream title |
+| BUG-828 | x: prefixed XLSX, DOCX CDATA, CSV containing NUL | empty markdown, XML leakage, binary BP rejected by init | `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: OOXML prefixed namespaces, CDATA, and NUL-bearing CSV are handled without poisoning init |
 
 ## Goals / Non-Goals
 

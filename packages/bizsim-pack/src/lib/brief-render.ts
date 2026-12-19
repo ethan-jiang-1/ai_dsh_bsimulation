@@ -16,6 +16,7 @@ import {
   assessmentPath,
   briefDigest,
   briefPath,
+  adoptionGuardsRejection,
   readBrief,
   text,
   validateBrief,
@@ -335,6 +336,8 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
   }
   const validation = validateBrief(synced, { runType: state.run_type, state })
   if (validation.errors.length > 0) return { ok: false, errors: validation.errors }
+  const guardRejection = adoptionGuardsRejection(runDir, state)
+  if (guardRejection) return { ok: false, errors: [guardRejection] }
   const digest = briefDigest(runDir, synced)
   const block = renderBriefText(synced, digest)
   if (/(?::|\|)\s*undefined(?:\s*[—|]|\s*$)/m.test(block) || block.includes('[object Object]')) {

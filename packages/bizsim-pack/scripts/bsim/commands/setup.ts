@@ -5,7 +5,7 @@ import { assertWorkspace, assertWorkspaceBoundary } from '../workspace.ts'
 import { canonicalPath } from '../../../src/lib/paths.ts'
 import { refreshWorkspaceCliShims } from '../../../src/lib/pack-accept.ts'
 import { packIdentity } from '../../../src/lib/pack-id.ts'
-import { asText } from '../../../src/lib/value.ts'
+import { asText, errorCodeOf } from '../../../src/lib/value.ts'
 import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
@@ -136,7 +136,7 @@ const SETUP_FLAGS: Readonly<Record<string, CliFlagSpec>> = {
   ...REMOVED_FLAG_SPECS,
 }
 
-function executeSetup(flags: Record<string, string | boolean | undefined>): number {
+function executeSetupInner(flags: Record<string, string | boolean | undefined>): number {
   validateFlags(flags, SETUP_FLAGS)
   const home = resolveHome(flags)
   if (isGlobalHome(home) && flags['allow-global'] !== true) {
@@ -276,6 +276,36 @@ function executeSetup(flags: Record<string, string | boolean | undefined>): numb
     '',
   ].join('\n'))
   return 0
+}
+
+function setupPathPresent(target: string): boolean {
+  try {
+    fs.lstatSync(target)
+    return true
+  } catch (error) {
+    if (errorCodeOf(error) === 'ENOENT') return false
+    throw error
+  }
+}
+
+function executeSetup(flags: Record<string, string | boolean | undefined>): number {
+  let home: string | null = null
+  let profilePath: string | null = null
+  try {
+    home = resolveHome(flags)
+    profilePath = profileDir(home, optionalText(flags, 'profile', DEFAULT_PROFILE))
+  } catch {
+    // Let the inner command produce the same validation error as before.
+  }
+  const hadHome = home === null ? true : setupPathPresent(home)
+  const hadProfile = profilePath === null ? true : setupPathPresent(profilePath)
+  try {
+    return executeSetupInner(flags)
+  } catch (error) {
+    if (!hadProfile && profilePath !== null) fs.rmSync(profilePath, { recursive: true, force: true })
+    if (!hadHome && home !== null) fs.rmSync(home, { recursive: true, force: true })
+    throw error
+  }
 }
 
 /** CLI command for `bsim setup ...`. */

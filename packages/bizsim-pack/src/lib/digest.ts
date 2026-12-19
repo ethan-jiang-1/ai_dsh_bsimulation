@@ -54,15 +54,16 @@ function canonicalBasisText(text: string, version = 1): string {
   if (!table) return text
   const lines = [...doc.lines]
   const readinessIndex = version >= 2 ? table.headers.indexOf('readiness') : -1
+  const sourceIdIndex = version >= 2 ? table.headers.indexOf('source_id') : 0
   for (let i = table.startLine + 2; i < table.endLine; i += 1) {
     const line = lines[i]
     if (line === undefined) continue
     const cells = splitRow(line)
-    const id = cells[0] ?? ''
+    const id = sourceIdIndex >= 0 ? (cells[sourceIdIndex] ?? '') : ''
     if (version >= 2 && readinessIndex >= 0 && /^SRC-\d+$/.test(id)) {
       cells[readinessIndex] = '<readiness>'
       lines[i] = `| ${cells.join(' | ')} |`
-    } else if (/^SRC-\d+$/.test(id) && cells.length >= 8) {
+    } else if (version < 2 && /^SRC-\d+$/.test(id) && cells.length >= 8) {
       cells[5] = '<readiness>'
       lines[i] = `| ${cells.join(' | ')} |`
     }

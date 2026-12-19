@@ -129,6 +129,11 @@ export const start = {
       process.exitCode = signal ? 128 : (code ?? 0)
     })
     return new Promise((resolve) => {
+      child.on('error', (error) => {
+        process.stderr.write(`bsim: start failed: ${errorMessageOf(error)}\n`)
+        process.exitCode = 1
+        resolve(1)
+      })
       child.on('close', (code, signal) => { resolve(signal ? 128 : (code ?? 0)) })
     })
   },

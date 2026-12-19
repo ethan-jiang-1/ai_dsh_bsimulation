@@ -178,13 +178,13 @@ export function nextGate(state: RunState): CompassGateTarget {
   if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] }
   if (state.phase === 'intake') return { target: 'framed', gates: ['frame'] }
   if (state.phase === 'framed') return { target: 'basis', gates: [] }
-  if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated') }
+  if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated', state.run_schema_version) }
   if (state.phase === 'simulated') {
-    return { target: 'reviewed', gates: phaseGates(state.run_type, 'reviewed') }
+    return { target: 'reviewed', gates: phaseGates(state.run_type, 'reviewed', state.run_schema_version) }
   }
-  if (state.phase === 'candidates') return { target: 'validated', gates: phaseGates(state.run_type, 'validated') }
+  if (state.phase === 'candidates') return { target: 'validated', gates: phaseGates(state.run_type, 'validated', state.run_schema_version) }
   if (state.phase === 'validated') {
-    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') }
+    return { target: 'closed', gates: phaseGates(state.run_type, 'closed', state.run_schema_version) }
   }
   if (state.phase === 'reviewed') {
     // The caller renders the decision branch; without facts, no advance gate.
@@ -199,7 +199,7 @@ function reviewedGate(state: RunState, facts: CompassFacts = {}): CompassGateTar
   if (facts.reviewRoute === 'stop') return { target: null, gates: [] }
   const canDispose = acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0
   if (facts.reviewRoute === 'finalize' || (facts.candidateDisposition && canDispose)) {
-    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') }
+    return { target: 'closed', gates: phaseGates(state.run_type, 'closed', state.run_schema_version) }
   }
   if (facts.reviewRoute === 'candidates') return { target: 'candidates', gates: ['review'] }
   return { target: null, gates: [] }
@@ -221,6 +221,10 @@ export function deriveCompass(
     facts = { ...readCompassFacts(runDir), routeExhausted: routeExhausted(runDir) }
   } catch {
     /* a malformed ledger must not block regenerating the compass */
+  }
+  if (pending?.type === 'review_route' && typeof pending.option === 'string') facts.reviewRoute = pending.option
+  if (pending?.type === 'candidate_disposition' && typeof pending.option === 'string') {
+    facts.candidateDisposition = pending.option
   }
   const skill = phaseSkill(current, facts)
   const action = nextAction(current, facts)

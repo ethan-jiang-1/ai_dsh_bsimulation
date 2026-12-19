@@ -11,5 +11,8 @@ export function checkReview(runDir: string): GateCheckResult {
   if (!['finalize', 'candidates'].includes(row.option)) {
     return { ok: false, errors: [`unknown review_route option ${row.option}`] }
   }
+  if (row.option === 'candidates' && res.state.run_type === 'quick_review') {
+    return { ok: false, errors: ['quick_review does not run the candidates route'] }
+  }
   return { ok: true, errors: [] }
 }

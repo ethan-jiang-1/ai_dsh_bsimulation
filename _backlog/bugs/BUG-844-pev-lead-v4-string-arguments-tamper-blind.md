@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-20
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-protocol-evidence-integrity
+family: protocol-evidence-integrity
 ---
 
 # BUG-844: 真实 DSH v4 字符串 `data.arguments` 下 PEV Lead 篡改 `VALIDATE.md` 完全失明
@@ -38,22 +38,96 @@ Lead 不得直接修改 `pev/*/iter-*/VALIDATE.md`，一旦发生 PEV 门禁必�
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C7（协议状态机、发布回执与 PEV 证据）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
+- 编组: cluster
+- 共同契约: Protocol, research, brief, settings, and PEV gates all read the same current state and evidence; revocation, pending critical guards, semantic identity, and schema-string arguments cannot be bypassed.
+- 同组: BUG-839-publish-run-stale-receipt-and-null-seq, BUG-840-research-approval-ignores-revocation-block, BUG-841-conditional-go-critical-guard-bypass, BUG-842-question-phase-line-and-compass-drift, BUG-843-source-pipe-digest-settings-retry-bypasses, BUG-844-pev-lead-v4-string-arguments-tamper-blind
 - 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/lib/run/round1-protocol-evidence.spec.ts` :: PEV gate attributes DSH v4 string-argument writes and bash workdir to the Lead
+- 必须保持绿色：既有对应的 protocol / publish / research / brief / calc / CLI / trace 套件。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: R1-36 saw DSH v4 string `arguments` for Lead `write` and `bash` with workdir stay invisible to PEV anti-tamper. After the fix both named regressions report `pev` gate false for the Lead evidence.
+- 后绿: 命名回归通过；相邻套件结果与命令见本 change 的 `tasks.md`。
+- 变异: `pnpm backlog:prove-red BUG-844-pev-lead-v4-string-arguments-tamper-blind` RED→GREEN；下方 reverse patch 只回退本卡修复。
+
+````diff
+diff --git b/packages/bizsim-pack/src/lib/gates/pev.ts a/packages/bizsim-pack/src/lib/gates/pev.ts
+index c8315e3a..3564d62b 100644
+--- b/packages/bizsim-pack/src/lib/gates/pev.ts
++++ a/packages/bizsim-pack/src/lib/gates/pev.ts
+@@ -274,21 +274,16 @@ function toolInputText(input: unknown): string {
+   return JSON.stringify(input)
+ }
+ 
+-function toolArguments(input: unknown): Record<string, unknown> | null {
+-  if (isRecord(input)) return input
+-  if (typeof input !== 'string' || !input.trim().startsWith('{')) return null
+-  try {
+-    const parsed: unknown = JSON.parse(input)
+-    return isRecord(parsed) ? parsed : null
+-  } catch (error) {
+-    if (error instanceof SyntaxError) return null
+-    throw error
+-  }
+-}
+-
+ function shellCommandText(rawInput: unknown, fallbackPayload: string): string {
+-  const parsed = toolArguments(rawInput)
+-  const obj: unknown = parsed ?? rawInput
++  let obj: unknown = rawInput
++  if (typeof rawInput === 'string' && rawInput.trim().startsWith('{')) {
++    try {
++      const parsed: unknown = JSON.parse(rawInput)
++      if (isRecord(parsed)) obj = parsed
++    } catch {
++      // Malformed/partial JSON string falls back to raw command text inspection.
++    }
++  }
+   if (typeof obj === 'string') return obj.replaceAll('\\', '/')
+   if (isRecord(obj)) {
+     const cmd = obj.command ?? obj.CommandLine
+@@ -312,7 +307,7 @@ function normalizeTargetPath(value: string): string {
+  */
+ function writeToolTargets(input: unknown): string[] {
+   const out: string[] = []
+-  const record = toolArguments(input) ?? {}
++  const record = isRecord(input) ? input : {}
+   // Tool schemas spell the target `file_path`, `path`, or `Path`; compare keys
+   // case-insensitively so a schema rename cannot silently un-target the audit.
+   const targetKeys = new Set(['file_path', 'filepath', 'path', 'file', 'target'])
+@@ -340,19 +335,18 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
+   const rawInput = msg.input ?? msg.arguments ?? data.arguments ?? data.input ?? data.args
+   const payload = toolInputText(rawInput).replaceAll('\\', '/')
+   if (!/validate\.md/i.test(payload)) return null
+-  const argRecord = toolArguments(rawInput)
+-  const strReplaceCommand = argRecord?.command
++  const strReplaceCommand = isRecord(rawInput) ? rawInput.command : undefined
+   if ((lower === 'str_replace_editor' && strReplaceCommand !== 'view')
+     || WRITE_TOOLS.has(lower)
+     || /^(write|edit|patch|replace)/.test(lower)) {
+-    return { tool: name || 'write', payload, targets: writeToolTargets(argRecord ?? rawInput) }
++    return { tool: name || 'write', payload, targets: writeToolTargets(rawInput) }
+   }
+   if (SHELL_TOOLS.has(lower)) {
+     const cmdText = shellCommandText(rawInput, payload)
+     // A `workdir` or `cd` splits the path in the serialized payload; resolve the
+     // statement's real write targets so the attribution cannot be evaded (BUG-741).
+-    const workdir = typeof argRecord?.workdir === 'string' && argRecord.workdir.trim() !== ''
+-      ? argRecord.workdir.trim()
++    const workdir = isRecord(rawInput) && typeof rawInput.workdir === 'string' && rawInput.workdir.trim() !== ''
++      ? rawInput.workdir.trim()
+       : ''
+     const targets = shellWriteTargets(cmdText, workdir)
+     // Only a call that writes *a* VALIDATE.md counts; a redirect elsewhere
+````
 
 ## 修复关联
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[gates/pev.ts](../../packages/bizsim-pack/src/lib/gates/pev.ts#L329)（`mutatingValidateToolCall`）· [gates/pev.ts](../../packages/bizsim-pack/src/lib/gates/pev.ts#L383)（`checkLeadValidateTampering`）
-- 建议修复泳道：`tests/lib/run / tests/lib/gates`（待修时落盘）。
+- 永久回归落点：`tests/lib/run/round1-protocol-evidence.spec.ts` :: PEV gate attributes DSH v4 string-argument writes and bash workdir to the Lead

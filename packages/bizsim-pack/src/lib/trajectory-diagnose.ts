@@ -830,7 +830,12 @@ function loadBucketTree(
   if (!leadDir) return { lead: null, children: [], scannedBuckets: 0 }
   const leadLog = resolveSessionLog(leadDir)
   if (!leadLog) return { lead: null, children: [], scannedBuckets: 1 }
-  const lead = analyzeSession(readEvents(leadLog), leadId)
+  let lead: AnalyzedSession
+  try {
+    lead = analyzeSession(readEvents(leadLog), leadId)
+  } catch {
+    return { lead: null, children: [], scannedBuckets: 1 }
+  }
   const catalogIds = new Set(lead.catalogChildren.map(c => c.childId).filter(id => isSessionId(id) && id !== leadId))
   const children: AnalyzedSession[] = []
   for (const childId of catalogIds) {
@@ -922,14 +927,6 @@ export function diagnoseRun(runDir: string, options: DiagnoseOptions = {}): Traj
     ? loadBucketTree(state.session_id, sessionsDir)
     : { lead: null, children: [], scannedBuckets: 0 }
   const smells: DiagnosticSmell[] = []
-  // A run that names a session but has no readable log has no provenance to
-  // judge: say so instead of reporting a clean, empty report (BUG-667).
-  if (state.session_id && tree.lead === null) {
-    smells.push({
-      kind: 'unreadable-session',
-      detail: `session ${state.session_id} has no readable log under ${sessionsDir ?? '(no DSH_HOME)'}; the trajectory could not be judged`,
-    })
-  }
   // A run that names a session but has no readable log has no provenance to
   // judge: say so instead of reporting a clean, empty report (BUG-667).
   if (state.session_id && tree.lead === null) {

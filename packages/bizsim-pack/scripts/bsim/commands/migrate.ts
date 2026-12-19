@@ -18,6 +18,8 @@ import { packIdentity } from '../../../src/lib/pack-id.ts'
 import { packRoot, templateDir } from '../../../src/lib/paths.ts'
 import { writeRunCli, writeRunMd, writeRunRecord } from '../../../src/lib/init.ts'
 import { scanFences } from '../../../src/lib/document.ts'
+import { sectionBody } from '../../../src/lib/md.ts'
+import { declaredRecordVersion } from '../../../src/lib/gates/record.ts'
 import { caseFiles } from '../../../src/lib/read.ts'
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.ts'
 import { writeAtomic } from '../../../src/lib/write.ts'
@@ -26,6 +28,19 @@ const SKIP = new Set(['state.json', 'RUN.md', 'RUN_RECORD.md', 'CURRENT.md', '.b
 
 function refuse(message: string): never {
   throw new Error(`cannot migrate case: ${message}`)
+}
+
+function sourceQuestion(runDir: string): string {
+  try {
+    const files = caseFiles(runDir)
+    if (files.exists('RUN.md')) {
+      const body = sectionBody(files.read('RUN.md'), 'Decision question')
+      if (body) return body.replace(/\s+/g, ' ').trim()
+    }
+  } catch {
+    // Fall back to the confirmation-aware reader for a malformed source.
+  }
+  return readQuestion(runDir)
 }
 
 /** Copy a case forward to a new directory and a new identity; never edit the source. */
@@ -56,8 +71,9 @@ export const migrateCase = {
       },
       ({ targetExists }) => {
         const state = readState(rawSource)
-        if (!isSupportedSchema(state.run_schema_version)) {
-          refuse(`source schema v${String(state.run_schema_version)} is outside this pack's supported range ${describeSchemaRange()}`)
+        const declaredVersion = declaredRecordVersion(rawSource)
+        if (!isSupportedSchema(state.run_schema_version) || (declaredVersion !== null && !isSupportedSchema(declaredVersion))) {
+          refuse(`source schema v${String(state.run_schema_version ?? declaredVersion)} is outside this pack's supported range ${describeSchemaRange()}`)
         }
         const current = packIdentity()
         const at = nowIso()
@@ -113,7 +129,7 @@ export const migrateCase = {
               }).join('\n')
               if (rewritten !== briefText) writeAtomic(staging, panelBrief, rewritten)
             }
-            writeRunMd(staging, next, readQuestion(rawSource))
+            writeRunMd(staging, next, sourceQuestion(rawSource))
             writeRunRecord(staging, next)
             writeCurrent(staging, next)
             appendCheckLog(

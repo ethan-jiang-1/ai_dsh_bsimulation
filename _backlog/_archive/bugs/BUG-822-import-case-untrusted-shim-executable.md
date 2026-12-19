@@ -50,13 +50,13 @@ review_note: backlog:prove-red BUG-822-import-case-untrusted-shim-executable RED
 
 ## 修好判据
 
-- 永久回归: `tests/lib/round1-untrusted-input-containment.spec.ts` :: importCase strips executable bits and refuses embedded session logs
+- 永久回归: `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: importCase strips executable bits and refuses embedded session logs
 - 必须保持绿色：`tests/lib/case/case-export.spec.ts`、`tests/lib/case/case-archive.spec.ts`、`tests/lib/case/case-tar.spec.ts`、`tests/lib/evidence/session-log.spec.ts`、`tests/lib/evidence/trajectory-diagnose.spec.ts`、`tests/lib/run/ingest.spec.ts`、`tests/lib/run/paths.spec.ts` 的既有合法输入。
 
 ## 红绿证据
 
 - 先红: 修复前 importCase 成功、bin/bsim mode 0o755 可执行，且 session.v4.jsonl 被抽出；首轮该文件 9/9 失败。
-- 后绿: 修复后该命名回归通过；`tests/lib/round1-untrusted-input-containment.spec.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
+- 后绿: 修复后该命名回归通过；`tests/lib/run/round1-untrusted-input-containment.e2e.ts` 9/9 通过，`tests/hitl` + `tests/lib/host` 21 files / 214 tests 通过。
 - 变异: `pnpm backlog:prove-red BUG-822-import-case-untrusted-shim-executable` RED then GREEN（下方 reverse patch 只回退本卡修复）。
 
 ````diff
@@ -82,4 +82,4 @@ index d89ccd2f..d2f23822 100644
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[case-export.ts](../../packages/bizsim-pack/src/lib/case-export.ts#L153)（`importCase`）
-- 永久回归落点：`tests/lib/round1-untrusted-input-containment.spec.ts` :: importCase strips executable bits and refuses embedded session logs
+- 永久回归落点：`tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: importCase strips executable bits and refuses embedded session logs

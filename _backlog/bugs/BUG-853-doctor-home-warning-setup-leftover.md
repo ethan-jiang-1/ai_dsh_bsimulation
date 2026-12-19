@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-20
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-20-cli-deployment-trace-integrity
+family: cli-deployment-trace-integrity
 ---
 
 # BUG-853: `doctor` 仅对 home 内工作区发警告且对 `~/.dsh` 放行无告警；`setup` 失败后残留 home 与 profile 目录（限定项）
@@ -38,22 +38,118 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 候选簇 C9（CLI、Profile YAML、迁移与轨迹诊断）；修就绪时再按同一契约确认 cluster / solo。
-- 同组: none
+- 编组: cluster
+- 共同契约: CLI input, profile-patch ownership, deployment isolation, trace projection, session summary, and migration/navigation boundaries fail closed without residue or host-path leakage.
+- 同组: BUG-851-cli-value-flag-swallows-help, BUG-852-profile-patch-yaml-destruction-symlink, BUG-853-doctor-home-warning-setup-leftover, BUG-854-trace-summary-host-path-and-broken-table, BUG-855-session-summary-tool-latch-zstd-crash, BUG-856-v8-gates-migrate-adopt-start-boundaries
 - 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 用 `## 复现` 的最小输入复跑，旧实现的错误结果不再出现（改为拒绝、结构化错误、有界结果或正确投影）。
-- 在建议泳道新增永久回归：旧实现先红、修复后绿；合法输入与相邻路径的既有行为保持绿色。
+- 永久回归: `tests/lib/run/round1-cli-deployment-trace.e2e.ts` :: doctor rejects every DSH-home workspace and failed setup leaves no home or profile
+- 必须保持绿色：既有对应的 calc / CLI / trace / session 套件。
 
 ## 红绿证据
 
-尚未修复（状态 `调查中`）；`修就绪` / `已落修` 时补先红、后绿、变异与 reverse diff。
+- 先红: R1-45 saw `docBadWs=0`, `docGlobal=0`, `setup=2`, and `leftoverHome=true` / `leftoverProfile=true`. After the fix both doctor calls fail with workspace-in-home and the failed setup leaves neither path.
+- 后绿: 命名回归通过；相邻套件结果与命令见本 change 的 `tasks.md`。
+- 变异: `pnpm backlog:prove-red BUG-853-doctor-home-warning-setup-leftover` RED→GREEN；下方 reverse patch 只回退本卡修复。
+
+````diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/doctor.ts a/packages/bizsim-pack/scripts/bsim/commands/doctor.ts
+index eefdf5e3..cb1f32b8 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/doctor.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/doctor.ts
+@@ -4,7 +4,6 @@ import path from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ import { validateFlags, type CliCommand } from '../args.ts'
+ import { packIdentity } from '../../../src/lib/pack-id.ts'
+-import { dshHomeRoots } from '../../../src/lib/paths.ts'
+ import type { SetupProfileEntry, SetupRecord } from '../../../src/lib/setup-record.ts'
+ import { asText, errorCodeOf, errorMessageOf } from '../../../src/lib/value.ts'
+ import {
+@@ -465,15 +464,13 @@ function checkDoctorWorkspace({
+     }
+   }
+   if (inside(workspace, home)) add('workspace-boundary', false, `home ${home} is inside the workspace ${workspace}`)
+-  const homes = [...new Set([home, ...dshHomeRoots()])]
+-  for (const dshHome of homes) {
+-    if (!inside(dshHome, workspace)) continue
++  if (inside(home, workspace)) {
+     add(
+       'workspace-in-home',
+       false,
+-      `${workspace} is inside the DSH home; deleting or reinstalling the home deletes the runs; move it outside ${dshHome}`,
++      `${workspace} is inside the DSH home; deleting or reinstalling the home deletes the runs; move it outside ${home}`,
++      'warning',
+     )
+-    break
+   }
+   return { workspace, runSet }
+ }
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.ts a/packages/bizsim-pack/scripts/bsim/commands/setup.ts
+index cdc4dcdb..2488ba90 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/setup.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/setup.ts
+@@ -5,7 +5,7 @@ import { assertWorkspace, assertWorkspaceBoundary } from '../workspace.ts'
+ import { canonicalPath } from '../../../src/lib/paths.ts'
+ import { refreshWorkspaceCliShims } from '../../../src/lib/pack-accept.ts'
+ import { packIdentity } from '../../../src/lib/pack-id.ts'
+-import { asText, errorCodeOf } from '../../../src/lib/value.ts'
++import { asText } from '../../../src/lib/value.ts'
+ import {
+   DEFAULT_PORT,
+   DEFAULT_PROFILE,
+@@ -136,7 +136,7 @@ const SETUP_FLAGS: Readonly<Record<string, CliFlagSpec>> = {
+   ...REMOVED_FLAG_SPECS,
+ }
+ 
+-function executeSetupInner(flags: Record<string, string | boolean | undefined>): number {
++function executeSetup(flags: Record<string, string | boolean | undefined>): number {
+   validateFlags(flags, SETUP_FLAGS)
+   const home = resolveHome(flags)
+   if (isGlobalHome(home) && flags['allow-global'] !== true) {
+@@ -278,36 +278,6 @@ function executeSetupInner(flags: Record<string, string | boolean | undefined>):
+   return 0
+ }
+ 
+-function setupPathPresent(target: string): boolean {
+-  try {
+-    fs.lstatSync(target)
+-    return true
+-  } catch (error) {
+-    if (errorCodeOf(error) === 'ENOENT') return false
+-    throw error
+-  }
+-}
+-
+-function executeSetup(flags: Record<string, string | boolean | undefined>): number {
+-  let home: string | null = null
+-  let profilePath: string | null = null
+-  try {
+-    home = resolveHome(flags)
+-    profilePath = profileDir(home, optionalText(flags, 'profile', DEFAULT_PROFILE))
+-  } catch {
+-    // Let the inner command produce the same validation error as before.
+-  }
+-  const hadHome = home === null ? true : setupPathPresent(home)
+-  const hadProfile = profilePath === null ? true : setupPathPresent(profilePath)
+-  try {
+-    return executeSetupInner(flags)
+-  } catch (error) {
+-    if (!hadProfile && profilePath !== null) fs.rmSync(profilePath, { recursive: true, force: true })
+-    if (!hadHome && home !== null) fs.rmSync(home, { recursive: true, force: true })
+-    throw error
+-  }
+-}
+-
+ /** CLI command for `bsim setup ...`. */
+ export const setup = {
+   usage: 'bsim setup [--home <dir>] [--profile <name>] [--workspace <dir>] [--create] [--port <n>] [--dsh <path>] [--allow-global] [--json]',
+````
 
 ## 修复关联
 
 - 本卡来源：`contract`（Round 1 动态猎虫，`[CONFIRMED]` 实测）。
 - 建议迭代入口：[commands/doctor.ts](../../packages/bizsim-pack/scripts/bsim/commands/doctor.ts#L465) · [commands/setup.ts](../../packages/bizsim-pack/scripts/bsim/commands/setup.ts)
-- 建议修复泳道：`tests/cli / tests/lib/evidence`（待修时落盘）。
+- 永久回归落点：`tests/lib/run/round1-cli-deployment-trace.e2e.ts` :: doctor rejects every DSH-home workspace and failed setup leaves no home or profile

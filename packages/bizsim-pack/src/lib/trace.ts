@@ -264,9 +264,13 @@ function tableRows(files: CaseFilesHandle, file: string, limit = 20): string[] {
     const data = docTableRows(doc)
     const tables = [...doc.documentTables, ...doc.sections.flatMap(section => section.tables)]
     const firstTable = tables[0]
-    const header = firstTable ? [`| ${firstTable.headers.join(' | ')} |`] : []
+    if (!firstTable) return []
+    const header = [
+      `| ${firstTable.headers.join(' | ')} |`,
+      `| ${firstTable.headers.map(() => '---').join(' | ')} |`,
+    ]
     const body = data.map(({ cells }) => `| ${cells.join(' | ')} |`)
-    return [...header, ...body].slice(-limit)
+    return [...header, ...body.slice(-limit)]
   } catch (error) {
     if (error instanceof GrammarError || errorCodeOf(error) === 'ENOENT') return []
     throw error
@@ -697,10 +701,22 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
 
 /** Regenerate and atomically persist `TRACE.md` under the run lock. */
 export function writeTrace(runDir: string): string {
-  return withLock(runDir, () => writeAtomic(runDir, 'TRACE.md', portableCaseText(runDir, traceRun(runDir))))
+  return withLock(runDir, () => {
+    writeAtomic(runDir, 'TRACE.md', portableCaseText(runDir, traceRun(runDir)))
+    return path.join(runDir, 'TRACE.md')
+  })
 }
 
 const SUMMARY_FILE = 'logs/session-summary.json'
+
+function portableSummaryPath(runDir: string, value: string | null | undefined): string | null {
+  if (typeof value !== 'string' || value === '') return value ?? null
+  const workspace = workspaceKeysOf(runDir).workspace
+  const relative = path.relative(workspace, value)
+  if (relative === '') return '.'
+  if (!relative.startsWith('..') && !path.isAbsolute(relative)) return relative.split(path.sep).join('/')
+  return portableCaseText(runDir, value)
+}
 
 /**
  * The frozen trace summary as a commit entry, or null when the run has no
@@ -722,10 +738,14 @@ export function traceSummaryDocument(runDir: string): { file: string; text: stri
         log: portableCaseText(runDir, facts.lookup.log),
         preset: facts.summary.agentPreset,
       },
-      summary: facts.summary,
+      summary: {
+        ...facts.summary,
+        cwd: portableSummaryPath(runDir, facts.summary.cwd),
+        workingDirectory: portableSummaryPath(runDir, facts.summary.workingDirectory),
+      },
       childSessions: facts.childSessions,
     }
-    return { file: SUMMARY_FILE, text: `${JSON.stringify(record, null, 2)}\n` }
+    return { file: SUMMARY_FILE, text: `${portableCaseText(runDir, JSON.stringify(record, null, 2))}\n` }
   } catch (error) {
     if (error instanceof GrammarError) throw error
     return null

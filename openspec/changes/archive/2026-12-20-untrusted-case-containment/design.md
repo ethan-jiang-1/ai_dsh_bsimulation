@@ -9,9 +9,9 @@
 
 | Card | Trigger | Symptom | Permanent regression |
 |---|---|---|---|
-| BUG-821 | `jump -> a/b/c`, path `jump/../../outside-secret.txt` | `readTextResult` and `caseFiles.list` read outside the case via lexical collapse | `tests/lib/round1-untrusted-input-containment.spec.ts` :: symlink plus dotdot containment cannot read or list outside a case |
-| BUG-822 | tampered export tar with 0o755 `bin/bsim` + `session.v4.jsonl` | import preserves executable shim and extracts session log | `tests/lib/round1-untrusted-input-containment.spec.ts` :: importCase strips executable bits and refuses embedded session logs |
-| BUG-829 | tampered archive state.run_id `../../escaped-case` + sidecar original_basename `..`; NFC/NFD tar pair | restore writes outside workspace; readTar accepts two colliding names | `tests/lib/round1-untrusted-input-containment.spec.ts` :: case restore stays inside runs and tar reader rejects NFC/NFD collisions |
+| BUG-821 | `jump -> a/b/c`, path `jump/../../outside-secret.txt` | `readTextResult` and `caseFiles.list` read outside the case via lexical collapse | `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: symlink plus dotdot containment cannot read or list outside a case |
+| BUG-822 | tampered export tar with 0o755 `bin/bsim` + `session.v4.jsonl` | import preserves executable shim and extracts session log | `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: importCase strips executable bits and refuses embedded session logs |
+| BUG-829 | tampered archive state.run_id `../../escaped-case` + sidecar original_basename `..`; NFC/NFD tar pair | restore writes outside workspace; readTar accepts two colliding names | `tests/lib/run/round1-untrusted-input-containment.e2e.ts` :: case restore stays inside runs and tar reader rejects NFC/NFD collisions |
 
 ## Goals / Non-Goals
 

@@ -292,6 +292,16 @@ export function writeRunSettings(workspace: string, input: unknown): RunSettings
   const recorded = recordedSettings.locale
   const inputRecord = isRecord(input) ? input : {}
   const merged = { ...recordedSettings, ...inputRecord }
+  for (const field of SETTINGS_FIELDS) {
+    const textField = `${field}_text`
+    // A partial edit of the prose alone cannot demote a recorded custom mode
+    // merely because the text happens to be empty in this request.
+    if (!(field in inputRecord) && textField in inputRecord
+      && recordedSettings[field] === 'custom'
+      && typeof inputRecord[textField] === 'string' && inputRecord[textField].trim() === '') {
+      merged[textField] = recordedSettings[textField]
+    }
+  }
   const requested = 'locale' in inputRecord ? inputRecord.locale : undefined
   const cleaned = typeof requested === 'string' ? requested.trim() : ''
   // Surrounding whitespace is the same value, not an unknown one that silently

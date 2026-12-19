@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "artifacts/scenarios::Deterministic calculator validates numeric Basis inputs"
+  - "artifacts/scenarios::Multi-period cashflow method computes deterministic trajectories and validates accounting conservation"
+  - "artifacts/scenarios::Derived metrics use a registered formula"
+x-schema-rev: 4

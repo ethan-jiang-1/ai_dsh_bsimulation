@@ -174,6 +174,7 @@ const EXPECTED_SHAPE_HINT = 'expected schema "bizsim-timeseries/1" with { curren
 /** Round a finite number to 2 decimal places, normalizing `-0` to `0`. */
 export function roundCashflow2(value: number): number {
   const rounded = Math.round((value + Number.EPSILON) * 100) / 100
+  if (!Number.isFinite(rounded)) throw new Error('cashflow arithmetic overflowed to a non-finite value')
   return Object.is(rounded, -0) ? 0 : rounded
 }
 
