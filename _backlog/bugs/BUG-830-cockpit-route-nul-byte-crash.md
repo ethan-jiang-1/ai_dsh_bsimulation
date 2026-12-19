@@ -57,34 +57,47 @@ HTTP 路由面对畸形路径应返回结构化 400 错误而非抛出未捕获�
 
 ````diff
 diff --git a/packages/bizsim-pack/src/cockpit/routes.ts b/packages/bizsim-pack/src/cockpit/routes.ts
-index a58e8aa5..6c2436e3 100644
+index 084a4025..6c2436e3 100644
 --- a/packages/bizsim-pack/src/cockpit/routes.ts
 +++ b/packages/bizsim-pack/src/cockpit/routes.ts
-@@ -253,11 +253,6 @@ function projectionRoute(
+@@ -164,12 +164,6 @@ function runSetRefusal(req: CockpitRouteRequest): { readonly code: string; reado
+   return null
+ }
+ 
+-function nulRunRefusal(value: string | null): { readonly error: string; readonly code: string } | null {
+-  return value !== null && value.includes('\0')
+-    ? { error: 'run path contains a NUL byte', code: 'invalid-run' }
+-    : null
+-}
+-
+ function symlinkedRunRefusal(run: string): { readonly error: string; readonly code: string } | null {
+   const resolved = path.resolve(run)
+   if (lstatOrNull(resolved)?.isSymbolicLink()) {
+@@ -259,11 +253,6 @@ function projectionRoute(
      return
    }
    const url = new URL(req.url ?? '/', 'http://localhost')
--  const rawRun = url.searchParams.get('run')
--  if (rawRun !== null && rawRun.includes('\0')) {
--    send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+-  const nulRun = nulRunRefusal(url.searchParams.get('run'))
+-  if (nulRun) {
+-    send(res, 400, nulRun)
 -    return
 -  }
    const onRunSet = runSetRefusal(req)
    if (onRunSet) {
      send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
-@@ -340,11 +335,6 @@ function finalRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: Coc
+@@ -346,11 +335,6 @@ function finalRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: Coc
      send(res, 405, { error: 'FINAL is a read-only route; use GET', code: 'method-not-allowed' })
      return
    }
--  const rawRun = new URL(req.url ?? '/', 'http://localhost').searchParams.get('run')
--  if (rawRun !== null && rawRun.includes('\0')) {
--    send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+-  const nulRun = nulRunRefusal(new URL(req.url ?? '/', 'http://localhost').searchParams.get('run'))
+-  if (nulRun) {
+-    send(res, 400, nulRun)
 -    return
 -  }
    const onRunSet = runSetRefusal(req)
    if (onRunSet) {
      send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
-@@ -454,10 +444,6 @@ async function casesRoute(
+@@ -460,10 +444,6 @@ async function casesRoute(
      send(res, 400, { error: `at most ${MAX_CASE_PATHS} paths` })
      return
    }
@@ -95,12 +108,13 @@ index a58e8aa5..6c2436e3 100644
    // `readCase` degrades one bad bundle as a row and never throws. A workspace
    // whose `runs` is a symlink or a non-directory is a payload refusal: answer
    // 400 rather than listing runs from outside the workspace.
-@@ -992,10 +978,6 @@ function acceptPackRoute(): RouteHandler {
+@@ -998,11 +978,6 @@ function acceptPackRoute(): RouteHandler {
        send(res, 400, { error: 'run must be an absolute run directory path', code: 'invalid-run' })
        return
      }
--    if (rawRun.includes('\0')) {
--      send(res, 400, { error: 'run path contains a NUL byte', code: 'invalid-run' })
+-    const nulRun = nulRunRefusal(rawRun)
+-    if (nulRun) {
+-      send(res, 400, nulRun)
 -      return
 -    }
      const target = path.resolve(rawRun)

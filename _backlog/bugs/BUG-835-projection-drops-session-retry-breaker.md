@@ -57,10 +57,10 @@ family: cockpit-projection-truth
 
 ````diff
 diff --git a/packages/bizsim-pack/src/cockpit/routes.ts b/packages/bizsim-pack/src/cockpit/routes.ts
-index a58e8aa5..6c2436e3 100644
+index 084a4025..6c2436e3 100644
 --- a/packages/bizsim-pack/src/cockpit/routes.ts
 +++ b/packages/bizsim-pack/src/cockpit/routes.ts
-@@ -1051,6 +1033,7 @@ function applyResolvedRunToUrl(
+@@ -1058,6 +1033,7 @@ function applyResolvedRunToUrl(
  ): void {
    if (resolved?.run) {
      url.searchParams.set('run', resolved.run)

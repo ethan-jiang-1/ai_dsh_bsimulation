@@ -57,7 +57,7 @@ family: cockpit-route-input-boundary
 
 ````diff
 diff --git a/packages/bizsim-pack/src/cockpit/routes.ts b/packages/bizsim-pack/src/cockpit/routes.ts
-index a58e8aa5..6c2436e3 100644
+index 084a4025..6c2436e3 100644
 --- a/packages/bizsim-pack/src/cockpit/routes.ts
 +++ b/packages/bizsim-pack/src/cockpit/routes.ts
 @@ -151,7 +151,7 @@ function runFrom(req: CockpitRouteRequest): string | null {
