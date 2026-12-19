@@ -12,7 +12,7 @@ Round 1 的 C9 候选簇把 CLI 输入、profile 补丁所有权、隔离部署�
 
 ## What Changes
 
-- **CLI 与用户文件边界**：值旗标拒绝任何以 `--` 开头的下一 token；help 扫描不跳过这类 token。profile 块切分同时识别裸 `-`、按 top-level 字段读取 id/disabled、仅把 config 内 `documentsDirectory` 作为路径，修复单引号 `''` 转义；尾随注释保留，removeRows 谓词只看块正文；writer 在 rename 前拒绝叶/父链 symlink。
+- **CLI 与用户文件边界**：值旗标拒绝任何以 `--` 开头的下一 token；help 扫描不跳过这类 token。唯一明示例外是既有 `feedback --text` 自由文本契约（既有测试固定允许 `--foo`/`--help` 字面值），通过 `allowFlagLike` 保留，其它值旗标不放宽。profile 块切分同时识别裸 `-`、按 top-level 字段读取 id/disabled、仅把 config 内 `documentsDirectory` 作为路径，修复单引号 `''` 转义；尾随注释保留，removeRows 谓词只看块正文；writer 在 rename 前拒绝叶/父链 symlink。
 - **部署与安装**：doctor 用 `dshHomeRoots()` 检查当前和默认 `~/.dsh` 对 workspace 的包含并作为 error；setup 失败时清理本轮新建的 profile/home。
 - **trace/session 投影**：`portableCaseText` 的 root 替换按路径边界锚定；冻结 summary 的 cwd/workingDirectory 相对 workspace/. 化并做全文去主机路径；最近 20 行表保留表头与分隔行；session 摘要每次 request/header 都更新 tools；lead 日志读取异常被归一为单个 unreadable-session。
 - **版本、迁移、adopt、start**：导航的所有 `phaseGates` 调用传 `state.run_schema_version`；migrate 检查 RUN_RECORD 声明的版本并拒绝不受支持的 v99，同时从源 RUN.md 原文读取问题而不是 readQuestion 的确认态占位；adopt 拒绝 `.`/`_` 开头的隐藏源目录名；`start` 监听 child `error` 并以 `bsim: start failed` 非零退出。

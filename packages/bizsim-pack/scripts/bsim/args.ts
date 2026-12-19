@@ -4,6 +4,8 @@ import { simulationMethodOf, type RunState, type SimulationState } from '../../s
 /** Declaration for one CLI flag schema entry read by `parseCommand` and `validateFlags`. */
 export interface CliFlagSpec {
   readonly type: string
+  /** A free-form literal (for example feedback --text) may begin with `--`. */
+  readonly allowFlagLike?: boolean | undefined
   readonly role?: string | undefined
   readonly missingMessage?: string | undefined
   readonly message?: string | undefined
@@ -95,7 +97,9 @@ export function parseCommand(argv: readonly string[], schema: Readonly<Record<st
     }
     const next = argv[i + 1]
     const looksLikeFlag = next !== undefined && next.startsWith('--')
-    if (next === undefined || next.trim() === '' || looksLikeFlag) {
+    const knownFlag = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
+    const literalValue = looksLikeFlag && spec.allowFlagLike === true && !knownFlag
+    if (next === undefined || next.trim() === '' || (looksLikeFlag && !literalValue)) {
       throw missingValueError(key, spec)
     }
     flags[key] = next

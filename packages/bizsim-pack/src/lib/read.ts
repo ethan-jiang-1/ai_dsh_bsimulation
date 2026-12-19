@@ -213,12 +213,15 @@ export function isArtifactReadError(error: unknown): boolean {
 export function caseFiles(runDir: string): CaseFilesHandle {
   const root = path.resolve(runDir)
   const contained = (target: string): ContainedPath => assertContainedPath(root, target).target
+  const lexical = (target: string): ContainedPath => (
+    path.isAbsolute(target) ? path.resolve(target) : path.resolve(root, target)
+  ) as ContainedPath
   return {
     root,
     /** The contained absolute path (for a parser that needs a path, not text). */
     path(target: string): ContainedPath {
       contained(target)
-      return (path.isAbsolute(target) ? path.resolve(target) : path.resolve(root, target)) as ContainedPath
+      return lexical(target)
     },
     exists(target: string): boolean {
       return fs.existsSync(contained(target))
@@ -227,7 +230,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
       const resolved = contained(target)
       try {
         assertRegularFileStat(resolved, root, target)
-        return fs.readFileSync(resolved, 'utf8')
+        return fs.readFileSync(lexical(target), 'utf8')
       } catch (error) {
         // A directory or a permission failure is data the gate names, never a
         // kernel errno the operator has to decode (CHARTER §3), and never a

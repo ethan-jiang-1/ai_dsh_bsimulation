@@ -97,8 +97,10 @@ function isHelpRequest(raw: readonly string[]): boolean {
     if (!arg.startsWith('--') || !schema || !Object.hasOwn(schema, key)) continue
     const spec = schema[key]
     const next = raw[i + 1]
+    const knownNext = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
+    const takesValue = next !== undefined && (!next.startsWith('--') || (spec?.allowFlagLike === true && !knownNext))
     if (spec && spec.type !== 'boolean' && spec.type !== 'removed'
-      && next !== undefined && !next.startsWith('--')) {
+      && takesValue) {
       i += 1
     }
   }

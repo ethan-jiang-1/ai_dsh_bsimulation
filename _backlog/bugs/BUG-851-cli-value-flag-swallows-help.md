@@ -57,35 +57,61 @@ family: cli-deployment-trace-integrity
 
 ````diff
 diff --git b/packages/bizsim-pack/scripts/bsim/args.ts a/packages/bizsim-pack/scripts/bsim/args.ts
-index 2c756388..3a0a5342 100644
+index 957a5c90..3a0a5342 100644
 --- b/packages/bizsim-pack/scripts/bsim/args.ts
 +++ a/packages/bizsim-pack/scripts/bsim/args.ts
-@@ -94,8 +94,8 @@ export function parseCommand(argv: readonly string[], schema: Readonly<Record<st
+@@ -4,8 +4,6 @@ import { simulationMethodOf, type RunState, type SimulationState } from '../../s
+ /** Declaration for one CLI flag schema entry read by `parseCommand` and `validateFlags`. */
+ export interface CliFlagSpec {
+   readonly type: string
+-  /** A free-form literal (for example feedback --text) may begin with `--`. */
+-  readonly allowFlagLike?: boolean | undefined
+   readonly role?: string | undefined
+   readonly missingMessage?: string | undefined
+   readonly message?: string | undefined
+@@ -96,10 +94,8 @@ export function parseCommand(argv: readonly string[], schema: Readonly<Record<st
        continue
      }
      const next = argv[i + 1]
 -    const looksLikeFlag = next !== undefined && next.startsWith('--')
--    if (next === undefined || next.trim() === '' || looksLikeFlag) {
+-    const knownFlag = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
+-    const literalValue = looksLikeFlag && spec.allowFlagLike === true && !knownFlag
+-    if (next === undefined || next.trim() === '' || (looksLikeFlag && !literalValue)) {
 +    const isKnownFlag = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
 +    if (next === undefined || next.trim() === '' || isKnownFlag) {
        throw missingValueError(key, spec)
      }
      flags[key] = next
 diff --git b/packages/bizsim-pack/scripts/bsim/cli-main.ts a/packages/bizsim-pack/scripts/bsim/cli-main.ts
-index 267488c3..8f976593 100644
+index 2e3a68e5..8f976593 100644
 --- b/packages/bizsim-pack/scripts/bsim/cli-main.ts
 +++ a/packages/bizsim-pack/scripts/bsim/cli-main.ts
-@@ -96,9 +96,7 @@ function isHelpRequest(raw: readonly string[]): boolean {
+@@ -96,11 +96,7 @@ function isHelpRequest(raw: readonly string[]): boolean {
      const key = arg.slice(2)
      if (!arg.startsWith('--') || !schema || !Object.hasOwn(schema, key)) continue
      const spec = schema[key]
 -    const next = raw[i + 1]
+-    const knownNext = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
+-    const takesValue = next !== undefined && (!next.startsWith('--') || (spec?.allowFlagLike === true && !knownNext))
 -    if (spec && spec.type !== 'boolean' && spec.type !== 'removed'
--      && next !== undefined && !next.startsWith('--')) {
+-      && takesValue) {
 +    if (spec && spec.type !== 'boolean' && spec.type !== 'removed' && raw[i + 1] !== undefined) {
        i += 1
      }
    }
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+index d4d83a94..27357ad5 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+@@ -101,7 +101,7 @@ export const feedback = {
+   usage: 'bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--route <route>] [--evidence <ref>]',
+   positionalMax: 1,
+   flags: {
+-    text: { type: 'string', allowFlagLike: true },
++    text: { type: 'string' },
+     source: { type: 'string' },
+     disposition: { type: 'string' },
+     route: { type: 'string' },
 ````
 
 ## 修复关联

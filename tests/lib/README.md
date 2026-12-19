@@ -51,7 +51,8 @@ the CLI without appearing here fails the suite.
 
 - `run/adoption-guard`, `run/comparison-set`, `run/failure-rerun`,
   `run/h2-no-candidate`, `run/human-control`, `run/isolation`, `run/navigation`,
-  `run/on-demand`, `run/state`
+  `run/on-demand`, `run/round1-cli-deployment-trace`,
+  `run/round1-untrusted-input-containment`, `run/state`
 - `gates/did-settlement`, `gates/iteration-binding`, `gates/agent-pack`,
   `gates/candidate-plan`, `gates/brief`, `gates/comparison-round`,
   `gates/pev-contract`

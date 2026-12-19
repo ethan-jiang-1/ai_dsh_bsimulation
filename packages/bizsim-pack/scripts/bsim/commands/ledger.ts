@@ -101,7 +101,7 @@ export const feedback = {
   usage: 'bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--route <route>] [--evidence <ref>]',
   positionalMax: 1,
   flags: {
-    text: { type: 'string' },
+    text: { type: 'string', allowFlagLike: true },
     source: { type: 'string' },
     disposition: { type: 'string' },
     route: { type: 'string' },
