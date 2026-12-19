@@ -188,10 +188,10 @@ index da349b65..19e19a1e 100644
    if (options.inputUnits) validateMetricUnits(formulaRef, options.inputUnits)
    const raw = formula.compute(args)
 diff --git a/packages/bizsim-pack/src/lib/methods/what-if.ts b/packages/bizsim-pack/src/lib/methods/what-if.ts
-index 77496551..caa76843 100644
+index c4ca5b61..caa76843 100644
 --- a/packages/bizsim-pack/src/lib/methods/what-if.ts
 +++ b/packages/bizsim-pack/src/lib/methods/what-if.ts
-@@ -478,10 +462,9 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] =
+@@ -483,10 +462,9 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] =
  
  /** Explain a `what-if` formula identifier in human-readable form, or `null` when unknown. */
  export function explainWhatIfRef(ref: string): string | null {

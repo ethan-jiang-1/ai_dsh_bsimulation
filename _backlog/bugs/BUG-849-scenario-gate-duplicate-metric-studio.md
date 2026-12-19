@@ -57,7 +57,7 @@ family: artifact-grammar-gate-integrity
 
 ````diff
 diff --git a/packages/bizsim-pack/src/lib/methods/what-if.ts b/packages/bizsim-pack/src/lib/methods/what-if.ts
-index 77496551..caa76843 100644
+index c4ca5b61..caa76843 100644
 --- a/packages/bizsim-pack/src/lib/methods/what-if.ts
 +++ b/packages/bizsim-pack/src/lib/methods/what-if.ts
 @@ -219,16 +219,7 @@ function checkDerivedV6(runDir: string, text: string, errors: string[]): void {
@@ -78,22 +78,34 @@ index 77496551..caa76843 100644
    }
    const basisData = basisInputs(runDir, errors)
    const seen = new Set<string>()
-@@ -418,18 +409,11 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] =
+@@ -389,16 +380,6 @@ function deriveMetricLabel(
+   return clipStudioText(SHARED_METRIC_LABELS[formulaRef] || metricId || formulaRef, 80)
+ }
+ 
+-function repeatedDerivedMetricIds(rawDerived: readonly unknown[]): Set<string> {
+-  const counts = new Map<string, number>()
+-  for (const entry of rawDerived) {
+-    if (!isRecord(entry)) continue
+-    const metricId = clipStudioText(entry.metric_id ?? '', 64)
+-    if (metricId) counts.set(metricId, (counts.get(metricId) ?? 0) + 1)
+-  }
+-  return new Set([...counts].filter(([, count]) => count > 1).map(([id]) => id))
+-}
+-
+ /** Project read-only `what-if` derived metrics and numeric Basis subset for Decision Studio. */
+ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = createStudioModelProjector(
+   DEFAULT_SIMULATION_METHOD,
+@@ -428,13 +409,11 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] =
        }
      }
      const rawDerived = Array.isArray(doc.derived) ? doc.derived : []
--    const metricIdCounts = new Map<string, number>()
--    for (const entry of rawDerived) {
--      if (!isRecord(entry)) continue
--      const metricId = clipStudioText(entry.metric_id ?? '', 64)
--      if (metricId) metricIdCounts.set(metricId, (metricIdCounts.get(metricId) ?? 0) + 1)
--    }
+-    const repeatedMetricIds = repeatedDerivedMetricIds(rawDerived)
      const derived: StudioDerivedMetric[] = []
      const referencedNumeric: Record<string, number> = {}
      for (const entry of rawDerived) {
        if (!isRecord(entry)) continue
        const metricId = clipStudioText(entry.metric_id ?? '', 64)
--      if (!metricId || (metricIdCounts.get(metricId) ?? 0) > 1) continue
+-      if (!metricId || repeatedMetricIds.has(metricId)) continue
        const md: MetricMdMeta = mdById.get(metricId) ?? {}
        const formulaRef = clipStudioText(entry.formula_ref || md.formula_ref || '', 64)
        if (!Object.prototype.hasOwnProperty.call(FORMULAS, formulaRef)) continue
