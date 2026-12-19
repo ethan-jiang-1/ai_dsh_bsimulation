@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cli-deployment-trace-integrity
 family: cli-deployment-trace-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-854-trace-summary-host-path-and-broken-table RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-854: `traceSummaryDocument` 泄漏宿主机 `cwd`、`portableCaseText` 破坏 macOS `/private/tmp` 路径且 `TRACE.md` 输出无分隔行表格

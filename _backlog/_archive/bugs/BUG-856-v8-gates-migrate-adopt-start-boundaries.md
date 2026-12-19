@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cli-deployment-trace-integrity
 family: cli-deployment-trace-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-856-v8-gates-migrate-adopt-start-boundaries RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-856: `v8` 门禁列表不一致、`migrate` 洗白剥离 schema 的 `v99` 并清空 H0 问题、`adopt` 接收 `.archive`、`start` 未捕获 spawn `'error'`（限定项）

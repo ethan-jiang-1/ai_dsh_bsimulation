@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cli-deployment-trace-integrity
 family: cli-deployment-trace-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-852-profile-patch-yaml-destruction-symlink RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-852: `profile-patch.ts` 破坏 YAML 结构/注释、漏删受注释旧行且 `writeProfilePatch` 跟随符号链接越界写入

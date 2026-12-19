@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-protocol-evidence-integrity
 family: protocol-evidence-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-843-source-pipe-digest-settings-retry-bypasses RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-843: URL 含 `|` 破坏 `checkSources`、重排列序漂移 `basis_digest`、设置部分更新降级及 `--candidate` 单值绕过重试上限

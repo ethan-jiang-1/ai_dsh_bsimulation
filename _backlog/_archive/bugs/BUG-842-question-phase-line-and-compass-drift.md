@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-protocol-evidence-integrity
 family: protocol-evidence-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-842-question-phase-line-and-compass-drift RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-842: `- phase:` 问题破坏 `CURRENT.md`、`deriveCompass` 漂移、`quick_review` 门禁放行 `candidates`

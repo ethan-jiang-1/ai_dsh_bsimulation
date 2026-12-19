@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-protocol-evidence-integrity
 family: protocol-evidence-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-844-pev-lead-v4-string-arguments-tamper-blind RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-844: 真实 DSH v4 字符串 `data.arguments` 下 PEV Lead 篡改 `VALIDATE.md` 完全失明

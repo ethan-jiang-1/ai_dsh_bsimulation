@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cli-deployment-trace-integrity
 family: cli-deployment-trace-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-853-doctor-home-warning-setup-leftover RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-853: `doctor` 仅对 home 内工作区发警告且对 `~/.dsh` 放行无告警；`setup` 失败后残留 home 与 profile 目录（限定项）

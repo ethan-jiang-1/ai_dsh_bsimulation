@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-cli-deployment-trace-integrity
 family: cli-deployment-trace-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-855-session-summary-tool-latch-zstd-crash RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-855: `summarizeSessionLog` 锁死首个工具列表导致预设切换误判；`diagnoseRun` 遇损坏 zstd 崩溃且重复报 `unreadable-session`

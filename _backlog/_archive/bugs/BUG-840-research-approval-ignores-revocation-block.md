@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-protocol-evidence-integrity
 family: protocol-evidence-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-840-research-approval-ignores-revocation-block RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-840: `researchApprovalOf` 忽略撤销决定，且撤销与 `block_disposition: block` 后仍放行外网抓取与记录（限定项）

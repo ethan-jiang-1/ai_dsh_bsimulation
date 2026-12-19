@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P0
 source: contract
 fix: 2026-12-20-protocol-evidence-integrity
 family: protocol-evidence-integrity
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-839-publish-run-stale-receipt-and-null-seq RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-839: `publishRun` 复用 `rerun` 前旧 `present.jsonl` 回执且在无 `DSH_HOME` 下放行 `seq: null` 回执

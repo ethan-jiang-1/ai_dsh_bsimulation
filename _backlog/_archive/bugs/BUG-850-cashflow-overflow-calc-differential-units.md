@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-20
 severity: P1
 source: contract
 fix: 2026-12-20-numeric-kernel-conformance
 family: numeric-kernel-conformance
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:efg-reviewer
+review_note: backlog:prove-red BUG-850-cashflow-overflow-calc-differential-units RED then GREEN; independent review subagent:efg-reviewer APPROVED
 ---
 
 # BUG-850: 多期现金流溢出产生 `NaN`、前后端数值解析分叉（`PBT-2`）与单位校验 4 处绕过
