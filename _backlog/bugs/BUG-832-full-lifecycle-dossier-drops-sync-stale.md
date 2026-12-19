@@ -90,7 +90,7 @@ index ec8cd595..324477f7 100644
    const situation = deriveCaseSituation({
      projection: proj,
 diff --git a/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx b/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx
-index 0eb1f0c7..d50252c3 100644
+index 72c298e6..d50252c3 100644
 --- a/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx
 +++ b/packages/bizsim-pack/src/client/decision/brief-not-ready.tsx
 @@ -68,7 +68,6 @@ export function renderCaseStatusOrNotReady(opts: {
@@ -101,6 +101,14 @@ index 0eb1f0c7..d50252c3 100644
      studio: opts.studio,
      studioError: opts.studioError,
      cwd: opts.cwd ?? '',
+@@ -103,7 +102,6 @@ export function briefNotReady(props: BriefPreviewRenderProps): ReactElement {
+   const unreadable = isUnreadableBrief(p)
+   const vm = deriveCaseViewModel({
+     projection: p,
+-    syncStale: props.syncStale,
+     readonly: props.readonly,
+     inputActions: props.inputActions,
+     onResumePendingCase: props.onResumePendingCase,
 diff --git a/packages/bizsim-pack/src/client/decision/brief.tsx b/packages/bizsim-pack/src/client/decision/brief.tsx
 index b2ea4e68..1bf7e1ac 100644
 --- a/packages/bizsim-pack/src/client/decision/brief.tsx

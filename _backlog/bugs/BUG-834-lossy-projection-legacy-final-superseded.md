@@ -57,7 +57,7 @@ family: cockpit-projection-truth
 
 ````diff
 diff --git a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
-index 5e414c8c..618a50d9 100644
+index cc6dc87b..618a50d9 100644
 --- a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
 +++ b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
 @@ -200,12 +200,10 @@ function collectPublishState(

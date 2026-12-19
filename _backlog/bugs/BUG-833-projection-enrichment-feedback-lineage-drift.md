@@ -56,22 +56,8 @@ family: cockpit-projection-truth
 - 变异: `pnpm backlog:prove-red BUG-833-projection-enrichment-feedback-lineage-drift` RED then GREEN（下方 reverse patch 只回退本卡修复）。
 
 ````diff
-diff --git a/packages/bizsim-pack/src/cockpit/projection.ts b/packages/bizsim-pack/src/cockpit/projection.ts
-index 53d484c0..382eabbf 100644
---- a/packages/bizsim-pack/src/cockpit/projection.ts
-+++ b/packages/bizsim-pack/src/cockpit/projection.ts
-@@ -774,8 +773,5 @@ export function buildProjection(runDir: string): RunProjection {
-   }
-   for (const line of gateErrors) pushUniqueError(errors, line)
-   for (const line of readFailures) pushUniqueError(errors, line)
--  return {
--    ...payload,
--    blockers: enriched.blockers.filter(blocker => blocker.kind !== 'unreadable' || readFailures.includes(blocker.message)),
--  }
-+  return payload
- }
 diff --git a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
-index 5e414c8c..618a50d9 100644
+index cc6dc87b..618a50d9 100644
 --- a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
 +++ b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
 @@ -216,24 +214,20 @@ function collectPublishState(
@@ -116,6 +102,17 @@ index 5e414c8c..618a50d9 100644
        for (const { cells } of tableRows(parseDocument(files.read(file)))) {
          if (cells.length < 8) continue
          entries.push({
+diff --git a/packages/bizsim-pack/src/cockpit/projection.ts b/packages/bizsim-pack/src/cockpit/projection.ts
+--- a/packages/bizsim-pack/src/cockpit/projection.ts
++++ b/packages/bizsim-pack/src/cockpit/projection.ts
+@@ -797,7 +797,6 @@
+     .map(blocker => blocker.kind === 'unreadable'
+       ? { ...blocker, message: portableProjectionText(runDir, blocker.message) }
+       : blocker)
+-    .filter(blocker => blocker.kind !== 'unreadable' || portableReadFailures.includes(blocker.message))
+   return {
+     ...payload,
+     blockers: portableBlockers,
 ````
 
 ## 修复关联
