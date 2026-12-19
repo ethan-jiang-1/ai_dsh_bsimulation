@@ -481,7 +481,7 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
       } else if (m[4] !== undefined) {
         if (end >= start) {
           keyLengths.add(width)
-          ranges.push({ min: start, max: end, width, target: m[4] ?? '' })
+          ranges.push({ min: start, max: end, width, target: m[4] })
         }
       }
     }

@@ -209,7 +209,7 @@ export function assertContainedPath(
     throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`)
   }
   return {
-    target: canonicalTarget as ContainedPath,
+    target: canonicalTarget,
     canonical: canonicalTarget,
     rel: rel.split(path.sep).join('/'),
   }

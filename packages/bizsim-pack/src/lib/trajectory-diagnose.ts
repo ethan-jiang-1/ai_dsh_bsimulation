@@ -332,7 +332,7 @@ function bumpOwnCount(record: Record<string, number>, key: string): void {
 function usageFromAssistantStream(stream: unknown): unknown {
   if (!Array.isArray(stream)) return undefined
   for (let index = stream.length - 1; index >= 0; index -= 1) {
-    const record = stream[index]
+    const record: unknown = stream[index]
     if (!isRecord(record) || record.type !== 'chunk' || !isRecord(record.chunk)) continue
     const chunk = record.chunk
     if (chunk.type === 'usage' && isRecord(chunk.usage)) return chunk.usage

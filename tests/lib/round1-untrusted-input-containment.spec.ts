@@ -174,6 +174,7 @@ test('PDF CMap ranges expand lazily and ASCII85 decoding stays memory-bounded', 
     '<< /Type /Font /ToUnicode 2 0 R >>',
     { dict: `<< /Filter /FlateDecode /Length ${compressed.length} >>`, stream: compressed },
   ])
+  // oxlint-disable-next-line typescript/unbound-method
   const originalSet = Map.prototype.set
   let setCalls = 0
   Map.prototype.set = function setCounted(this: Map<unknown, unknown>, key: unknown, value: unknown): Map<unknown, unknown> {
@@ -293,7 +294,7 @@ test('export ZIP diagnosis dedupes overlapping entries and counts attempts with 
   const lead = mix.sessions.find(session => session.sessionId === 'lead-1')
   assert.ok(lead)
   assert.equal(Object.hasOwn(lead.toolCounts, 'toString'), true)
-  assert.equal(lead.toolCounts.toString, 1)
+  assert.equal(Object.getOwnPropertyDescriptor(lead.toolCounts, 'toString')?.value, 1)
 })
 
 test('PDF extraction keeps CJK ranges, UTF-16 targets, and a literal stream title', () => {
@@ -311,7 +312,7 @@ test('PDF extraction keeps CJK ranges, UTF-16 targets, and a literal stream titl
   assert.ok(swallow.text.includes('Hello world this is a real business plan'))
 
   const cjkChars = '一市户融资盈利营收产品客'
-  const cjkHex = [...cjkChars].map(ch => ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')).join('')
+  const cjkHex = Array.from(cjkChars).map(ch => ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')).join('')
   const cjkCmap = 'begincmap\nbeginbfrange\n<4E00> <9FFF> <4E00>\nendbfrange\nendcmap\n'
   const cjkPdf = makeStreamPdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
