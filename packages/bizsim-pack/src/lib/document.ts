@@ -125,6 +125,7 @@ interface OpenFenceState {
  * closes it; an unclosed span returns -1 and stays literal text.
  */
 function inlineCodeEnd(line: string, start: number): number {
+  if (isEscapedBacktick(line, start)) return -1
   let run = 1
   while (line[start + run] === '`') run += 1
   let pos = start + run
@@ -141,6 +142,18 @@ function inlineCodeEnd(line: string, start: number): number {
   return -1
 }
 
+function isEscapedBacktick(text: string, index: number): boolean {
+  let slashes = 0
+  for (let cursor = index - 1; cursor >= 0 && text[cursor] === '\\'; cursor -= 1) slashes += 1
+  return slashes % 2 === 1
+}
+
+function backtickRunEnd(text: string, start: number): number {
+  let end = start + 1
+  while (text[end] === '`') end += 1
+  return end
+}
+
 /**
  * G21: the first `-->` outside an inline backtick code span. A span that opens
  * before the close hides it; an unclosed span leaves the close literal, matching
@@ -153,7 +166,10 @@ function commentClose(line: string): number {
     const end = line.indexOf('-->', offset)
     if (tick >= 0 && (end < 0 || tick < end)) {
       const spanEnd = inlineCodeEnd(line, tick)
-      if (spanEnd < 0) return end
+      if (spanEnd < 0) {
+        offset = backtickRunEnd(line, tick)
+        continue
+      }
       offset = spanEnd
       continue
     }
@@ -256,8 +272,9 @@ function stripComments(line: string): { text: string; touched: boolean; open: bo
         text += rest.slice(0, tick)
         const end = inlineCodeEnd(rest, tick)
         if (end < 0) {
-          text += rest.slice(tick)
-          rest = ''
+          const runEnd = backtickRunEnd(rest, tick)
+          text += rest.slice(tick, runEnd)
+          rest = rest.slice(runEnd)
         } else {
           text += rest.slice(tick, end)
           rest = rest.slice(end)
@@ -517,6 +534,7 @@ function wireSectionHierarchy(
       byName.set(section.normalized, section)
     } else {
       existingByName.flatAmbiguous = true
+      section.flatAmbiguous = true
     }
   }
 }
@@ -637,13 +655,11 @@ export function parseDocument(text: unknown): ParsedDocument {
 
   // G14-G16: key lines. The document header (before the first section) accepts
   // both `- key: value` and top-level `key: value`, case-folded under one scope.
-  const sectionOfLine = (line: number): DocumentSection | null => sectionAt({ sections }, line)
+  const firstSectionStart = sections.reduce((first, section) => Math.min(first, section.start), lines.length)
   const header = new Map<string, string>()
   const headerKeys: HeaderKeyEntry[] = []
   const headerIssues: HeaderIssue[] = []
-  for (let index = 0; index < lines.length; index += 1) {
-    const section = sectionOfLine(index)
-    if (section) break
+  for (let index = 0; index < firstSectionStart; index += 1) {
     if (flags[index]) continue
     const line = visible[index] ?? ''
     const match = line.match(HEADER_KEY_LINE)
@@ -813,13 +829,15 @@ export function headerOf(doc: ParsedDocument, key: unknown): string | null {
   const keyIssue = doc.headerIssues.find(issue => issue.key === wanted)
   if (keyIssue) throw new GrammarError(keyIssue.rule, keyIssue.message)
   const firstHeader = doc.headerKeys.find(entry => entry.key === wanted)
+  const firstSectionStart = doc.sections.reduce((first, section) => Math.min(first, section.start), doc.visible.length)
   for (let index = 0; index < doc.visible.length; index += 1) {
     if (doc.fences[index] || index === firstHeader?.line) continue
-    const section = sectionAt(doc, index)
-    if (!section) continue
+    if (index < firstSectionStart) continue
     const match = (doc.visible[index] ?? '').match(HEADER_KEY_LINE)
     if (match?.[1]?.toLowerCase() === wanted) {
-      throw new GrammarError(RULE.KEY_SCOPE, `header key "${wanted}" appears under section "${section.name}", after the first heading`)
+      const section = sectionAt(doc, index)
+      const where = section ? `section "${section.name}"` : 'a section body'
+      throw new GrammarError(RULE.KEY_SCOPE, `header key "${wanted}" appears under ${where}, after the first heading`)
     }
   }
   return doc.header.get(wanted) ?? null

@@ -32,6 +32,7 @@ function checkBrief(text: string, runId: string | null = null): string[] {
   const doc = parseDocument(text)
   const rows = labeledLines(doc)
   const run = rows.find(row => row.label.toLowerCase() === 'run')
+  if (!run) errors.push('brief.md: missing - Run field')
   if (runId && run && run.value !== '' && run.value !== runId) {
     errors.push(`brief.md: - Run is ${run.value}, not this run (${runId})`)
   }
@@ -285,6 +286,8 @@ export function checkPanel(runDir: string): GateCheckResult {
     if (new Set(lenses).size < 3) {
       errors.push(`panel needs >=3 distinct lenses; found ${lenses.join(', ') || 'none'}`)
     }
+    const repeated = [...new Set(lenses.filter((lens, index) => lenses.indexOf(lens) !== index))]
+    if (repeated.length > 0) errors.push(`panel verdicts repeat lens ${repeated.join(', ')}`)
     if (panelReadable) checkChairConsistency(files.read(panelPath), verdicts, errors)
   }
   return { ok: errors.length === 0, errors }

@@ -9,8 +9,26 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { assertContainedPath, type ContainedPath } from './paths.ts'
-import { assertNever, errorCodeOf, errorMessageOf, fsFailureCategoryOf, isRecord } from './value.ts'
+import { assertContainedPath, canonicalPath, type ContainedPath } from './paths.ts'
+import { assertNever, errorCodeOf, errorMessageOf, fsFailureCategoryOf, fsFailureClauseOf, isRecord } from './value.ts'
+
+function artifactShownPath(root: string, resolved: string, target: string): string {
+  let displayRoot = root
+  try {
+    displayRoot = canonicalPath(root)
+  } catch {
+    // The lexical root still yields the closest run-relative label.
+  }
+  return path.relative(displayRoot, resolved).replaceAll('\\', '/') || target
+}
+
+function artifactListError(error: unknown, root: string, resolved: string, target: string): Error {
+  const shown = artifactShownPath(root, resolved, target)
+  return Object.assign(new Error(`${shown}: ${fsFailureClauseOf(error)}`), {
+    code: errorCodeOf(error),
+    syscall: 'read',
+  })
+}
 
 export interface ReadTextOk {
   readonly ok: true
@@ -98,7 +116,7 @@ function assertRegularFileStat(resolved: string, root: string, target: string): 
   if (stat.isFile()) return
   const code = stat.isDirectory() ? 'EISDIR' : 'EINVAL'
   const kind = stat.isDirectory() ? 'a directory' : 'not a regular file'
-  const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+  const shown = artifactShownPath(root, resolved, target)
   throw Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
 }
 
@@ -128,7 +146,7 @@ export function readTextResult(runDir: string, target: string): ReadTextResult {
     // classifier rather than each keeping its own errno table (BUG-787).
     const category = fsFailureCategoryOf(error)
     const kind = category === 'directory' ? 'a directory' : category === 'permission' ? 'unreadable' : null
-    const shown = path.relative(path.resolve(runDir), resolved).replaceAll('\\', '/') || target
+    const shown = artifactShownPath(path.resolve(runDir), resolved, target)
     const err = kind !== null
       ? Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
       : error instanceof Error ? error : new Error(errorMessageOf(error) || 'read failed')
@@ -217,7 +235,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
         const category = fsFailureCategoryOf(error)
         const kind = category === 'directory' ? 'a directory' : category === 'permission' ? 'unreadable' : null
         if (kind !== null) {
-          const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+          const shown = artifactShownPath(root, resolved, target)
           throw Object.assign(new Error(`${shown}: is ${kind}, not a regular file`), { code, syscall: 'read' })
         }
         throw error
@@ -231,7 +249,7 @@ export function caseFiles(runDir: string): CaseFilesHandle {
      */
     requireFile(target: string): string | null {
       const resolved = contained(target)
-      const shown = path.relative(root, resolved).replaceAll('\\', '/') || target
+      const shown = artifactShownPath(root, resolved, target)
       const kind = this.kind(resolved)
       if (kind === 'file') return null
       if (kind === 'missing') return `${shown} is missing`
@@ -269,11 +287,23 @@ export function caseFiles(runDir: string): CaseFilesHandle {
     },
     /** File names under a contained directory. */
     list(target: string): string[] {
-      return fs.readdirSync(contained(target))
+      const resolved = contained(target)
+      try {
+        return fs.readdirSync(resolved)
+      } catch (error) {
+        if (errorCodeOf(error) === undefined) throw error
+        throw artifactListError(error, root, resolved, target)
+      }
     },
     /** `Dirent` entries under a contained directory. */
     dirents(target: string): fs.Dirent[] {
-      return fs.readdirSync(contained(target), { withFileTypes: true })
+      const resolved = contained(target)
+      try {
+        return fs.readdirSync(resolved, { withFileTypes: true })
+      } catch (error) {
+        if (errorCodeOf(error) === undefined) throw error
+        throw artifactListError(error, root, resolved, target)
+      }
     },
   }
 }

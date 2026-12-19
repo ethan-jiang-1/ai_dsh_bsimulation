@@ -103,7 +103,7 @@ export function computeMetric(
   values: unknown,
   options: ComputeMetricOptions = {},
 ): ComputeMetricResult {
-  const formula = FORMULAS[formulaRef]
+  const formula = Object.hasOwn(FORMULAS, formulaRef) ? FORMULAS[formulaRef] : undefined
   if (!formula) throw new Error(`unknown formula_ref: ${formulaRef}`)
   if (!values || typeof values !== 'object' || Array.isArray(values)) {
     throw new Error(`${formulaRef} parameters must be an object`)
@@ -122,7 +122,8 @@ export function computeMetric(
     if (value === null) throw new Error(`${formulaRef} parameter ${param} is not numeric`)
     args[param] = value
   }
-  const domainError = SHARED_DOMAIN_CHECKS[formulaRef]?.(args)
+  const domainCheck = Object.hasOwn(SHARED_DOMAIN_CHECKS, formulaRef) ? SHARED_DOMAIN_CHECKS[formulaRef] : undefined
+  const domainError = domainCheck?.(args)
   if (domainError) throw new Error(`${formulaRef} ${domainError}`)
   if (options.inputUnits) validateMetricUnits(formulaRef, options.inputUnits)
   const raw = formula.compute(args)

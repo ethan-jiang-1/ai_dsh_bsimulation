@@ -217,9 +217,10 @@ export function appendContained(rootDir: string, targetFile: string, content: un
   } = fs.constants
   const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = constants
   const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0)
+  const openTarget = path.isAbsolute(targetFile) ? path.resolve(targetFile) : path.resolve(rootDir, targetFile)
   let fd: number
   try {
-    fd = fs.openSync(target, flags, mode)
+    fd = fs.openSync(openTarget, flags, mode)
   } catch (error) {
     if (error instanceof GrammarError) throw error
     const code = errorCodeOf(error)

@@ -159,7 +159,12 @@ export function runGates(
 
 /** Evaluate one named gate (or `'all'` / `'full'`) for `runDir`. */
 export function runGate(runDir: string, gate: string): RunGateResult {
-  const version = runSchemaVersion(runDir)
+  let version: number | null
+  try {
+    version = runSchemaVersion(runDir)
+  } catch (error) {
+    return { gate, ok: false, errors: [isArtifactReadError(error) ? errorMessageOf(error) : `gate crashed: ${errorMessageOf(error)}`] }
+  }
   if (gate === 'all' || gate === 'full') {
     const result = evaluate(runDir, GATE_NAMES, version)
     return {
@@ -173,7 +178,7 @@ export function runGate(runDir: string, gate: string): RunGateResult {
   const composite = gate.split(/[/,+]/).map(part => part.trim()).filter(Boolean)
   if (composite.length > 1) {
     for (const name of composite) {
-      if (!CHECKS[name]) throw new Error(`unknown gate: ${gate}`)
+      if (!Object.hasOwn(CHECKS, name)) throw new Error(`unknown gate: ${gate}`)
     }
     const result = evaluate(runDir, composite, version)
     return {
@@ -182,6 +187,6 @@ export function runGate(runDir: string, gate: string): RunGateResult {
       legacy: result.parts.filter(part => part.legacy).map(part => part.name),
     }
   }
-  if (!CHECKS[gate]) throw new Error(`unknown gate: ${gate}`)
+  if (!Object.hasOwn(CHECKS, gate)) throw new Error(`unknown gate: ${gate}`)
   return { gate, ...evaluateGate(runDir, gate, version) }
 }

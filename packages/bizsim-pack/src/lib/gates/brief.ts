@@ -9,6 +9,7 @@ import {
   briefStatus,
   readRegion,
   regionDigest,
+  renderBriefText,
   type DecisionBrief,
 } from '../brief.ts'
 import { GrammarError, isPlaceholderText } from '../document.ts'
@@ -26,7 +27,14 @@ function isPlaceholderLine(trimmed: string): boolean {
   return stripped !== '' && isPlaceholderText(stripped)
 }
 
-function regionErrors(runDir: string, file: string, label: string, digest: string, errors: string[]): void {
+function regionErrors(
+  runDir: string,
+  file: string,
+  label: string,
+  digest: string,
+  errors: string[],
+  expectedBody: string | null,
+): void {
   const files = caseFiles(runDir)
   if (!files.exists(file)) {
     errors.push(`missing ${path.relative(runDir, file)}`)
@@ -48,6 +56,9 @@ function regionErrors(runDir: string, file: string, label: string, digest: strin
     return
   }
   if (actual !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`)
+  if (expectedBody !== null && region.body !== expectedBody) {
+    errors.push(`${label} brief region does not match the authored brief (re-render with bsim brief --write)`)
+  }
   for (const line of region.body.split('\n')) {
     const trimmed = line.trim()
     if (isPlaceholderLine(trimmed)) {
@@ -106,15 +117,16 @@ function checkBriefInner(runDir: string): GateCheckResult {
   }
 
   const digest = status.digest ?? ''
+  const expectedBody = readRegion(renderBriefText(status.brief, digest))?.body ?? null
   checkConfirmedDecisions(runDir, status.brief, errors)
-  regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', digest, errors)
+  regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', digest, errors, expectedBody)
   const final = finalFile(runDir)
   if (!final.isFile && final.exists) {
     // The writer and the final gate both refuse a same-named directory; this gate
     // silently skipped the FINAL region instead (BUG-760).
     errors.push('deliverables/FINAL.md is not a regular file inside the case')
   } else if (final.isFile) {
-    regionErrors(runDir, final.path, 'FINAL.md', digest, errors)
+    regionErrors(runDir, final.path, 'FINAL.md', digest, errors, expectedBody)
     const text = caseFiles(runDir).read(final.path)
     for (const section of V9_FINAL_SECTIONS) {
       if (section === 'Evidence map' || section === 'Decision brief') continue

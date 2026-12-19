@@ -101,7 +101,15 @@ export function fsFailureCategoryOf(error: unknown): FsFailureCategory {
 export function asText(value: unknown, fallback = ''): string {
   if (value === null || value === undefined) return fallback
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return `${value}`
-  return (value as { toString(): string }).toString()
+  const convert = (value as { toString?: unknown }).toString
+  if (typeof convert !== 'function') return fallback
+  try {
+    const text: unknown = convert.call(value)
+    return typeof text === 'string' ? text : fallback
+  } catch {
+    // A hostile or broken toString is data, not a reason to crash a gate.
+    return fallback
+  }
 }
 
 /**

@@ -138,6 +138,9 @@ function cell(value: unknown): string {
   return asText(value)
     .replace(/\\/g, '\\\\')
     .replace(/\|/g, '\\|')
+    .replace(/`/g, '\\`')
+    .replaceAll('<!--', '&lt;!--')
+    .replaceAll('-->', '--&gt;')
     .replace(/[\r\n]+/g, ' ')
 }
 
@@ -182,7 +185,8 @@ function renderGaps(brief: DecisionBrief): string {
       ? rawRoute.slice(prefix.length).trimStart()
       : rawRoute
     const criticalTag = item.critical ? ' (critical)' : ''
-    return `- ${asText(item.gap)}${criticalTag} — ${asText(item.impact)}; owner ${asText(item.owner)}; route ${kind}:${route}; due ${asText(item.due)}`
+    const gap = asText(item.gap).replace(/^(\s*[A-Za-z_][A-Za-z0-9_-]*\s*):/, '$1\\:')
+    return `- ${gap}${criticalTag} — ${asText(item.impact)}; owner ${asText(item.owner)}; route ${kind}:${route}; due ${asText(item.due)}`
   }).join('\n') || '- none'
 }
 

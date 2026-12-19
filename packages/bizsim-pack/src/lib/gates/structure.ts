@@ -2,7 +2,7 @@ import path from 'node:path'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../read.ts'
 import { basisDigest } from '../digest.ts'
 import { keyLines, normalizeLines, parseDocument, unfencedText } from '../document.ts'
-import { comparisonSet } from '../decisions.ts'
+import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision } from '../decisions.ts'
 import { hasDecisionTypeAt } from '../ledger.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { phaseGates } from './phase-gates.ts'
@@ -79,8 +79,30 @@ function compassValue(text: string, field: string): string | null {
 
 /** The exact `- Gate:` text the writer derives for this state, or null when the
  * runtime branch depends on facts the compass does not carry (reviewed). */
-function expectedGateLine(state: RunState): string | null {
+function reviewedGateText(state: RunState, runDir: string): string {
+  const reviewRoute = latestDecision(runDir, 'review_route', ['reviewed'])?.option ?? null
+  const candidateDisposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])?.option ?? null
+  const canDispose = (DECISION_OPTIONS.candidate_disposition ?? []).some(
+    option => decisionRejection(null, state, 'candidate_disposition', option, { route: reviewRoute }) === null,
+  )
+  let target: string | null = null
+  let gates: string[] = []
+  if (reviewRoute !== 'stop') {
+    if (reviewRoute === 'finalize' || (candidateDisposition && canDispose)) {
+      target = 'closed'
+      gates = phaseGates(state.run_type, 'closed')
+    } else if (reviewRoute === 'candidates') {
+      target = 'candidates'
+      gates = ['review']
+    }
+  }
+  if (target === null) return 'none (decision step; see `reference/PHASES.md`)'
+  return `${target}: ${gates.length ? gates.map(name => `\`${name}\``).join(' + ') : 'none'}`
+}
+
+function expectedGateLine(state: RunState, runDir: string): string | null {
   if (state.status === 'blocked' || state.status === 'superseded') return 'none (decision step; see `reference/PHASES.md`)'
+  if (state.phase === 'reviewed') return reviewedGateText(state, runDir)
   let target: string | null = null
   if (state.phase === 'intake') target = 'framed'
   else if (state.phase === 'framed') target = 'basis'
@@ -131,7 +153,7 @@ function compassHeaderErrors(compass: string, runDir: string, versionedRun: bool
   return errors
 }
 
-function compassFieldErrors(compass: string, state: RunState, versionedRun: boolean): string[] {
+function compassFieldErrors(compass: string, state: RunState, versionedRun: boolean, runDir: string): string[] {
   const errors: string[] = []
   const schemaVer = stateSchemaVersion(state)
   const expected: readonly [string, string][] = [
@@ -167,7 +189,7 @@ function compassFieldErrors(compass: string, state: RunState, versionedRun: bool
   if (gateLine === null) {
     if (versionedRun) errors.push('CURRENT.md is missing the Gate line')
   } else {
-    const expectedGate = expectedGateLine(state)
+    const expectedGate = expectedGateLine(state, runDir)
     if (expectedGate !== null && gateLine !== expectedGate) {
       errors.push(`CURRENT.md Gate line is not derived from state.json (expected ${expectedGate}, got ${gateLine})`)
     }
@@ -180,7 +202,7 @@ function compassErrors(compass: string, state: RunState, runDir: string): string
   const versionedRun = Number.isInteger(state.run_schema_version)
   return [
     ...compassHeaderErrors(compass, runDir, versionedRun),
-    ...compassFieldErrors(compass, state, versionedRun),
+    ...compassFieldErrors(compass, state, versionedRun, runDir),
   ]
 }
 

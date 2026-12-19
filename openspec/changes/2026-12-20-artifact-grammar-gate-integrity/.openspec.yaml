@@ -1,0 +1,13 @@
+schema: bizsim
+created: 2026-12-20
+skip_specs: true
+x-conforms-to:
+  - "run/gates::Artifact grammar parses document structure fail-closed"
+  - "run/gates::bsim check evaluates one named gate and audits failures"
+  - "run/gates::Derived CURRENT.md compass is singular, complete, and gate-aligned"
+  - "artifacts/decision-brief::The brief gate rejects placeholders and structural escapes"
+  - "artifacts/decision-brief::The region digest covers the rendered inputs"
+  - "artifacts/decision-brief::Brief rendering is deterministic, grammar-safe, and normalized"
+  - "artifacts/decision-brief::The brief writer commits all documents or none"
+  - "artifacts/scenarios::Derived metrics use a registered formula"
+x-schema-rev: 4

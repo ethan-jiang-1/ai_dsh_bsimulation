@@ -4,7 +4,7 @@ import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../r
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
-import { briefDigest, readBrief, readRegion, regionDigest, type DecisionBrief } from '../brief.ts'
+import { briefDigest, readBrief, readRegion, regionDigest, renderBriefText, type DecisionBrief } from '../brief.ts'
 import { GrammarError, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
@@ -258,8 +258,15 @@ function checkFinalInner(runDir: string): GateCheckResult {
       try { ({ brief } = readBrief(runDir)) } catch { brief = null }
       if (!brief) {
         errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid')
-      } else if (!threw && actual !== briefDigest(runDir, brief)) {
-        errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)')
+      } else if (!threw) {
+        const expectedDigest = briefDigest(runDir, brief)
+        if (actual !== expectedDigest) {
+          errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)')
+        }
+        const expectedBody = readRegion(renderBriefText(brief, expectedDigest))?.body ?? null
+        if (expectedBody !== null && region.body !== expectedBody) {
+          errors.push('FINAL brief region does not match the authored brief (re-render with bsim brief --write)')
+        }
       }
     } else if (!threw) {
       errors.push('FINAL has no marked decision-brief region')

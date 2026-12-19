@@ -73,7 +73,13 @@ export interface AppendFeedbackInput {
 }
 
 function cell(value: unknown): string {
-  return asText(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ')
+  return asText(value)
+    .replaceAll('\\', '\\\\')
+    .replaceAll('|', '\\|')
+    .replaceAll('`', '\\`')
+    .replaceAll('<!--', '&lt;!--')
+    .replaceAll('-->', '--&gt;')
+    .replace(/[\r\n]+/g, ' ')
 }
 
 const FEEDBACK_FILE = 'human/FEEDBACK.md'

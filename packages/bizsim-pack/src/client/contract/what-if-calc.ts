@@ -11,6 +11,10 @@ import { isArrayOf, type StudioBasisItem, type StudioData, type StudioDerivedEnt
 
 export const WHAT_IF_FORMULAS = SHARED_FORMULAS
 
+function tableValue<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined
+}
+
 export interface ComputedWhatIfMetric {
   value: number
   raw: number
@@ -44,7 +48,7 @@ export function computeWhatIfMetric(
   formulaRef: string,
   values: Readonly<Record<string, unknown>> | null | undefined,
 ): ComputedWhatIfMetric | null {
-  const formula = WHAT_IF_FORMULAS[formulaRef]
+  const formula = tableValue(WHAT_IF_FORMULAS, formulaRef)
   if (!formula || !values || typeof values !== 'object' || Array.isArray(values)) return null
   const args: Record<string, number> = {}
   for (const param of formula.params) {
@@ -56,7 +60,7 @@ export function computeWhatIfMetric(
     if (!Number.isFinite(num)) return null
     args[param] = num
   }
-  const check = SHARED_DOMAIN_CHECKS[formulaRef]
+  const check = tableValue(SHARED_DOMAIN_CHECKS, formulaRef)
   if (check && check(args) !== null) return null
   const raw = formula.compute(args)
   if (!Number.isFinite(raw)) return null
@@ -73,7 +77,7 @@ function isValidWhatIfUnits(
   entry: StudioDerivedEntry,
   byId: Readonly<Record<string, StudioBasisItem>>,
 ): boolean {
-  const formula = WHAT_IF_FORMULAS[formulaRef]
+  const formula = tableValue(WHAT_IF_FORMULAS, formulaRef)
   if (!formula || !entry.inputs) return false
   const inputUnits: Record<string, string> = {}
   for (const p of formula.params) {
@@ -174,7 +178,7 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
   const byId = indexBasisItems(studio)
   const domainById: Record<string, MutableDomainRule> = {}
   for (const entry of derived) {
-    const formula = WHAT_IF_FORMULAS[entry.formula_ref]
+    const formula = tableValue(WHAT_IF_FORMULAS, entry.formula_ref)
     if (!formula || !entry.inputs) continue
     if (!isValidWhatIfUnits(entry.formula_ref, entry, byId)) continue
     for (const p of formula.params) {
@@ -186,7 +190,7 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
   const seen: Record<string, boolean> = {}
   const drivers: WhatIfDriver[] = []
   for (const entry of derived) {
-    const formula = WHAT_IF_FORMULAS[entry.formula_ref]
+    const formula = tableValue(WHAT_IF_FORMULAS, entry.formula_ref)
     if (!formula || !entry.inputs) continue
     if (!isValidWhatIfUnits(entry.formula_ref, entry, byId)) continue
     const args: Record<string, number> = {}
@@ -197,7 +201,7 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
       return true
     })
     if (!allNumeric) continue
-    const domainCheck = SHARED_DOMAIN_CHECKS[entry.formula_ref]
+    const domainCheck = tableValue(SHARED_DOMAIN_CHECKS, entry.formula_ref)
     if (domainCheck && domainCheck(args) !== null) {
       const impossible = formula.params.some((p) => {
         const id = entry.inputs?.[p]
@@ -238,7 +242,7 @@ export function formatWhatIfMetricLabel(
 ): string {
   const raw = typeof r.label === 'string' ? r.label.trim() : ''
   const ref = r.formula_ref || ''
-  const fallback = SHARED_METRIC_LABELS[ref] ?? ''
+  const fallback = tableValue(SHARED_METRIC_LABELS, ref) ?? ''
   if (raw && raw !== fallback && raw !== r.metric_id && raw !== ref) return raw
   const key = ref ? `studio.metric.${ref}` : ''
   const localized = key ? tr(t, key, '') : ''
@@ -257,7 +261,7 @@ export function evaluateWhatIf(
   const byId = indexBasisItems(studio)
   const out: WhatIfEvaluationRow[] = []
   for (const entry of derived) {
-    const formula = WHAT_IF_FORMULAS[entry.formula_ref]
+    const formula = tableValue(WHAT_IF_FORMULAS, entry.formula_ref)
     if (!formula || !entry.inputs) continue
     if (!isValidWhatIfUnits(entry.formula_ref, entry, byId)) continue
     const baseArgs: Record<string, number> = {}

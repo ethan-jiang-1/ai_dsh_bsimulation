@@ -219,7 +219,16 @@ function checkDerivedV6(runDir: string, text: string, errors: string[]): void {
       errors.push(`scenarios/model.json derived[${index}] must be an object`)
       continue
     }
-    if (typeof entry.metric_id === 'string') entries.set(entry.metric_id, entry)
+    const metricId = typeof entry.metric_id === 'string' ? entry.metric_id.trim() : ''
+    if (!metricId) {
+      errors.push(`scenarios/model.json derived[${index}] has no metric_id`)
+      continue
+    }
+    if (entries.has(metricId)) {
+      errors.push(`scenarios/model.json derived metric ${metricId} is duplicated`)
+      continue
+    }
+    entries.set(metricId, entry)
   }
   const basisData = basisInputs(runDir, errors)
   const seen = new Set<string>()
@@ -409,11 +418,18 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
       }
     }
     const rawDerived = Array.isArray(doc.derived) ? doc.derived : []
+    const metricIdCounts = new Map<string, number>()
+    for (const entry of rawDerived) {
+      if (!isRecord(entry)) continue
+      const metricId = clipStudioText(entry.metric_id ?? '', 64)
+      if (metricId) metricIdCounts.set(metricId, (metricIdCounts.get(metricId) ?? 0) + 1)
+    }
     const derived: StudioDerivedMetric[] = []
     const referencedNumeric: Record<string, number> = {}
     for (const entry of rawDerived) {
       if (!isRecord(entry)) continue
       const metricId = clipStudioText(entry.metric_id ?? '', 64)
+      if (!metricId || (metricIdCounts.get(metricId) ?? 0) > 1) continue
       const md: MetricMdMeta = mdById.get(metricId) ?? {}
       const formulaRef = clipStudioText(entry.formula_ref || md.formula_ref || '', 64)
       if (!Object.prototype.hasOwnProperty.call(FORMULAS, formulaRef)) continue
@@ -462,9 +478,10 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
 
 /** Explain a `what-if` formula identifier in human-readable form, or `null` when unknown. */
 export function explainWhatIfRef(ref: string): string | null {
+  if (!Object.hasOwn(SHARED_FORMULAS, ref)) return null
   const def = SHARED_FORMULAS[ref]
   if (!def) return null
-  const label = SHARED_METRIC_LABELS[ref] ?? ref
+  const label = Object.hasOwn(SHARED_METRIC_LABELS, ref) ? SHARED_METRIC_LABELS[ref] : ref
   return `${label}: ${ref}(${def.params.join(', ')}) -> ${def.unit} (decimals=${def.decimals})`
 }
 
