@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 type: Task
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:reviewer-family-metadata
+review_note: 独立 review subagent:reviewer-family-metadata APPROVED (no blocking findings; 5 wording/owner-scope nits fixed); acceptance evidence itemized in 落地关联
 ---
 
 # Issue: 给 Round 1 的 10 个缺陷家族补 owner/asset/status 元数据
@@ -12,7 +16,7 @@ type: Task
 
 期望：把 BUG-810–856 的 10 个 family 补进 `defect-families.json` 的 `families` 元数据（不改已有 337–424 的 bugs 映射，也不必重复 frontmatter 已有的 membership）；补一条 `escape-rate --families` 的 Round 1 fixture，确认 label/owner/asset 取自账本且不会出现裸 `live`。
 
-这是 [Round 1 复盘](../research/2026-12-20-round1-retro-early-prevention/README.md) §5.6 的候选。
+这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.6 的候选。
 
 ## 当前情况
 
@@ -55,4 +59,8 @@ type: Task
 
 ## 落地关联
 
-- change: `2026-12-21-round1-defect-family-metadata` (proposed)
+- change: `2026-12-21-round1-defect-family-metadata` (archived 2026-12-21)
+- AC1: `probes/analyze/defect-families.json` families 增补 Round 1 的 10 个 family 的 label/owner/asset/status（`bugs` 映射不变）；`tests/checks/analyze/escape-rate.test.ts` 的 Round 1 metadata 用例断言 10 条完整且 report 行与账本一致。
+- AC2: `tests/checks/analyze/escape-rate.test.ts` 新增 Round 1 ledger metadata + temp-root fixture；删除 `host-tool-guard-boundary` 条目时新用例红（`missing ledger metadata for Round 1 family host-tool-guard-boundary`），恢复后 7/7 绿。
+- AC3: `probes/analyze/README.md` 与 `docs/engineering/dev-loop.md` Closeout 写明「每波结束把新 family 登记完整」。
+- AC4: `pnpm verify` 32 gates PASS；`pnpm test:checks` 104 files / 862 tests；`pnpm test:spec` 156 files / 1584 tests；无 vendor 改动。
