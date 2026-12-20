@@ -555,6 +555,31 @@ export function unrunEvidenceErrors(tasksText: string | null | undefined): strin
   return errors
 }
 
+/**
+ * A completed change that touches shipped pack code must say it actually ran
+ * the two full test lanes. `pnpm verify` is static/structure only; a green
+ * verify cannot stand in for `test:spec` or `test:e2e`. Accept either both lane
+ * names or a command that runs them (`pnpm test`, `pnpm verify:closeout`).
+ */
+export function closeoutLaneEvidenceErrors(tasksText: string | null | undefined): string[] {
+  const text = tasksText ?? ''
+  const record = section(text, 'Delivery Record')
+  if (record === null) return []
+  const boxes = text.split('\n').filter(line => /^\s*-\s*\[[ xX]\]/.test(line))
+  if (boxes.length === 0 || boxes.some(line => /^\s*-\s*\[ \]/.test(line))) return []
+  const body = stripComments(record)
+  const impact = field(body, '影响面') ?? ''
+  if (!/packages\/bizsim-pack\/(?:src|scripts)\//.test(impact)) return []
+  const actual = field(body, '实际跑了什么') ?? ''
+  const runsBothLanes = /\btest:spec\b/.test(actual) && /\btest:e2e\b/.test(actual)
+  const runsAll = /\bpnpm\s+test\b(?!:)/.test(actual) || /\bverify:closeout\b/.test(actual)
+  if (runsBothLanes || runsAll) return []
+  return [
+    'Delivery Record.实际跑了什么 omits test:spec/test:e2e for a change touching packages/bizsim-pack/src or scripts '
+    + '(run `pnpm verify:closeout` or name both lanes); `pnpm verify` alone is not the test suite',
+  ]
+}
+
 export function landingEvidenceErrors(tasksText: string | null | undefined): string[] {
   const record = section(tasksText ?? '', 'Delivery Record')
   if (record === null) return []
@@ -1448,6 +1473,7 @@ export function checkChangeShape(
     if (deviation === null) errors.push('tasks.md missing Deviation Register')
     else if (!hasContent(tasks, 'Deviation Register')) errors.push('tasks.md Deviation Register is empty')
     for (const error of unrunEvidenceErrors(tasks)) errors.push(error)
+    for (const error of closeoutLaneEvidenceErrors(tasks)) errors.push(error)
     for (const error of landingEvidenceErrors(tasks)) errors.push(error)
     if (revision >= 2) for (const error of uncollectedEvidenceErrors(tasks)) errors.push(error)
   }

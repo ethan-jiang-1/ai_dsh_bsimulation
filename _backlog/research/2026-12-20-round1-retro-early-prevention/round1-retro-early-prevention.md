@@ -124,11 +124,11 @@ E/F/G 的 reviewer 在实现和 `pnpm verify` 已经通过之后，仍连续指�
 - gate 永远返回 `{ok:false, errors}`，不把异常泄漏给调用者；对 `runGate`、brief/final/PEV 等共享一个「hostile artifact」小矩阵，一个坏对象同时喂给所有 gate，断言无 throw、无绝对路径。
 - reviewer 第一轮读设计/补丁时先做 falsifier，而不是最后只看测试绿不绿；实现者的上下文压力最大，reviewer 的低上下文正是它的价值。
 
-### 6. 顺手补齐：把 Round 1 的 47 张卡接回缺陷家族账本（流程）
+### 6. 顺手补齐：给 Round 1 的家族补 owner/asset/status 元数据（流程）
 
-**本次证据**：`probes/analyze/defect-families.json` 的 scope 仍是 `BUG-337..BUG-424`；47 张新卡的 `family` 已写，却不在账本。于是现有 `escape-rate --families` 看不到这轮，更无法回答「哪些家族在复发」。这也说明上一轮 prevention-odds 的「家族账本」落了形，但没有形成每波结账动作。
+**本次证据**：`probes/analyze/defect-families.json` 的静态范围仍是 `BUG-337..BUG-424`；但 `escape-rate --families` 也会直接读卡片 frontmatter 的 `family`，所以 Round 1 的 10 个家族**并非看不见**——它们已经以 `live`、`owner: -`、`label` 等于 slug 的裸条目出现，firstAsset 也能从永久回归推出。真正缺的是这些新家族的 owner、asset、status 元数据，以及「每波结束把家族登记完整」的结账动作；否则 `--families` 只能列名字，无法直接当下一轮探针地图。
 
-**最小改动**：把 810–856 的 10 个家族加入 `defect-families.json`（或让仪表盘自动从归档卡的 `family` 读取并做 unmapped 报错）；在每个 wave 结束的 closeout 步骤里保证新 `family` 被账本收录。这个改动小，却能让下一轮选探针时有真实的分母。
+**最小改动**：把 810–856 的 10 个家族补进 `defect-families.json` 的 `families` 元数据（不改已有 337–424 的 bugs 映射，也不必重复 frontmatter 已有的 membership）；补一条 `escape-rate --families` 的 Round 1 fixture，确认 label/owner/asset 取自账本且不会出现裸 `live`。这个改动小，却能让下一轮选探针时有真实的分母和负责人。
 
 ### 7. 有余力再做：修复证明的机械摩擦（工具经济）
 

@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Sixty-seven `.spec.ts` suites, one subject each, all in the spec lane: in-process,
+Sixty-eight `.spec.ts` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser; the whole-client `.vitest.ts` suites are
 listed at the end of the table. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
@@ -78,6 +78,7 @@ policy suites stay under `tests/checks/`.
 | `locale-default.spec.ts` | the bundle sets a Chinese locale base that a profile or user preference overrides |
 | `manual-shape.spec.ts` | the generated manual carries the ten install sections |
 | `module-surface.spec.ts` | the pack's public module surface matches its declared map |
+| `owner-pair-parity.spec.ts` | host/client formula owners share one strict-numeric corpus; navigation and phase-gate owners share one versioned gate list across run types and phases |
 | `presets.spec.ts` | only the Lead has the web tool face |
 | `profile-patch-writer.spec.ts` | exactly one module writes the user profile patch |
 | `readme-facts.spec.ts` | the root README repeats the release version, tarball and DSH range |
@@ -97,4 +98,3 @@ policy suites stay under `tests/checks/`.
 - Which suite proves which requirement: [docs/reference/spec-trace.md](../../docs/reference/spec-trace.md)
 - The lane grammar: [docs/engineering/testing.md](../../docs/engineering/testing.md)
 - The policy lane: [tests/checks](../checks/README.md)
-

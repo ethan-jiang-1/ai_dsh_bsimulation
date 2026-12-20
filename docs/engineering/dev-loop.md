@@ -43,6 +43,15 @@ The same proof is not repeated at every step:
 
 Release/handoff settlement (`pnpm export-dist` and `pnpm test:mutants --record-baseline`) is decoupled from daily pack edits and enforced at release/tag/handoff boundaries (`pnpm handoff`, `pnpm release:preflight`, tagged commits, or `pnpm verify --strict-release`). Whenever adding defensive `try/catch` or guard branches in shipped files, ship the fault-injection test (or delete unreachable dead alternatives) in the same change so `coverage-baseline.json` headroom is never silently consumed.
 
+`pnpm verify` is a structure/static gate and does not run either test lane. For a
+change whose `Delivery Record.影响面` touches `packages/bizsim-pack/src/` or
+`packages/bizsim-pack/scripts/`, register the full lanes with
+`pnpm verify:closeout` (or explicitly name `test:spec` and `test:e2e`) before archiving;
+`pnpm test` or `verify:closeout` also satisfies the closeout evidence check. The
+closeout-shape gate rejects a checked Delivery Record that only says `verify`;
+docs/tools-only changes are exempt. This does not change pre-push lane routing or
+the CI coverage matrix.
+
 The full tarball install gate is `pack-install` in `pnpm verify`; `pnpm test --all`
 also runs a separate entry-lane tarball install (`tests/entry/`). See
 [tests/README](../../tests/README.md) for the test lanes. A fast verify records the
@@ -100,6 +109,7 @@ this guide links the rule instead of restating its parameters.
 
 ```sh
 pnpm verify
+pnpm verify:closeout # verify + test:spec + test:e2e before archiving a code change
 pnpm test:spec       # the cheap lane while iterating
 pnpm test            # all lanes before push
 pnpm openspec:rejected --domain <d>  # active R-NNN guardrails + linked triggers

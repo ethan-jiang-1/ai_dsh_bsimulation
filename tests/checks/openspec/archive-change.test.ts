@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { closeout } from '../../../tools/openspec/archive-change.ts'
-import { unrunEvidenceErrors } from '../../../checks/gates/openspec.ts'
+import { closeoutLaneEvidenceErrors, unrunEvidenceErrors } from '../../../checks/gates/openspec.ts'
 import { tempRoot, write } from '../../helpers/paths.ts'
 
 interface GateOutcome {
@@ -290,6 +290,39 @@ test('the archive door surfaces the unrun-task rule and archives nothing', () =>
     /repository gate failed: .*names task 2\.4/,
   )
   assert.equal(archived, false)
+})
+
+test('closeout evidence requires both full test lanes for shipped pack code', () => {
+  const text = (impact: string, actual: string): string => `# Tasks
+
+- [x] 1.1 touch shipped code
+
+## Delivery Record
+
+- 外部行为: x
+- 影响面: ${impact}
+- 验收面: none
+- 证据等级: deterministic test
+- 失败类: x
+- 选层理由: x
+- 台阶: 2
+- 实际跑了什么: ${actual}
+- 证据坐标: x
+- 先红检查: x
+- 未执行的检查: none
+
+## Deviation Register
+
+- none: no deviation
+`
+  assert.match(
+    closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm verify` 32 gates PASS')).join('; '),
+    /omits test:spec\/test:e2e/,
+  )
+  assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm test:spec` 1 passed; `pnpm test:e2e` 1 passed')), [])
+  assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/scripts/bsim/x.ts`', '`pnpm test` 1 file 1 test passed')), [])
+  assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm verify:closeout` PASS')), [])
+  assert.deepEqual(closeoutLaneEvidenceErrors(text('`tests/lib/run/x.spec.ts`', '`pnpm verify` 32 gates PASS')), [])
 })
 
 test('link-only leaves the card live and records the archived change', () => {

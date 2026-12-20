@@ -159,6 +159,25 @@ name the copy/obligation, and open one carrier (issue → OpenSpec change) that
 removes it. The closeout is the archived change plus its wiring mutant in
 `checks/mutants/run.ts`; no new standing ledger or gate is added.
 
+## Owner-pair witnesses
+
+When one rule has two implementations (writer/reader, host/client, state/projection,
+navigation/gate), one-side unit tests can both be green while the pair drifts.
+Keep a shared-corpus witness for the pair and, when that pair changes, make the
+corpus assert the same acceptance/value on both sides (or one explicit red case).
+The current seed map:
+
+| Owner pair | Witness |
+|---|---|
+| `computeMetric` ↔ `computeWhatIfMetric` | [owner-pair-parity.spec.ts](../../tests/contracts/owner-pair-parity.spec.ts) across `SHARED_FORMULAS` |
+| `nextGate` ↔ `phaseGates` / structure gate line | [owner-pair-parity.spec.ts](../../tests/contracts/owner-pair-parity.spec.ts) across run types, phases, and schema versions; [on-demand.e2e.ts](../../tests/lib/run/on-demand.e2e.ts) for v8 structure |
+| `writeBrief` → `checkBrief` | [round1-artifact-grammar-gates.spec.ts](../../tests/lib/gates/round1-artifact-grammar-gates.spec.ts) |
+| shell guard ↔ `/bin/bash` | [bash-differential.e2e.ts](../../tests/hitl/bash-differential.e2e.ts) |
+| protocol state ←→ CURRENT/gate/derived evidence | [round1-protocol-evidence.spec.ts](../../tests/lib/run/round1-protocol-evidence.spec.ts) |
+
+This is a test-asset map, not a new registry or gate: add a witness where an
+owner pair already has a suite; do not duplicate a rule into a table.
+
 ## Kill-rate baseline
 
 `pnpm test:mutants` injects the canonical defect corpus registered in `checks/mutants/run.ts` (`pnpm test:mutants --list`, tracked in `checks/mutants/baseline.json` — covering grammar fence-blindness, header/table shape, path/symlink containment, transactional rollback, CLI flag coercion, shipped surface globs, and comment-marker escapes), runs the narrowest gate/CLI suite
@@ -198,7 +217,7 @@ and a ratio gate would invite splitting tests to fit a number.
 - **Baseline anti-relaxation guard:** the registered `baseline-guard` gate in `pnpm verify` and the CLI (`pnpm check:baseline-guard [-- --base <ref>]`) compare the working tree against a base and guard `coverage-baseline.json`, `mutants/baseline.json`, `complexity-budget.json`, and `lint-ruleset.baseline.json` against silent loosening (lowered branch floors, raised uncovered limits, mutant count drops/survivors, raised complexity debt, or Oxlint override scope-glob removals / rule downgrades), while unconditionally rejecting any resurrection of the retired zero-debt `no-unknown-casts.baseline.json` file. The base resolves in this order: `BSIM_BASELINE_BASE`, the pull-request base CI fetched (`GITHUB_BASE_REF`, matched as `origin/<ref>`), then `HEAD`. Outside a git checkout the comparison cannot run and the gate emits a warning — under `--strict-warnings` that is still red, so "unrun" never reads as "pass". Any deliberate relaxation requires independent review and a recorded `BSIM_ALLOW_BASELINE_RELAX="<reason>"`, which downgrades delta findings to a warning (still red in strict mode).
 - **Gate rule-set and red-proof ledgers:** `checks/quality/lint-ruleset.baseline.json` pins every Oxlint rule at its severity, so a silent `error` → `off` downgrade fails `pnpm test:checks` with the override, the rule, and both levels. `checks/quality/gate-red-proofs.json` names one exact test per `GATE_LIST` entry; registering a gate without a red proof, or pointing at a test title that does not exist, fails the same lane. Both ledgers are diffed against their source in both directions (missing entry and orphan entry are both red).
 - **Non-empty test execution:** `checks/test/run.ts` asserts `executedTests > 0` on every non-empty run; an empty suite file or unmatched `--test-name-pattern` exits non-zero even if the runner reports zero failures.
-- **Probe evidence independence & honest closeout:** Any probe cited as evidence MUST carry a committed `known-bad` fixture proving the probe itself fails on the defect class (a probe written inside a fix cannot serve as that fix's sole end-to-end proof). Delivery Records write `未执行的检查: none` only when every required full suite actually ran; otherwise they name each unrun required suite explicitly.
+- **Probe evidence independence & honest closeout:** Any probe cited as evidence MUST carry a committed `known-bad` fixture proving the probe itself fails on the defect class (a probe written inside a fix cannot serve as that fix's sole end-to-end proof). Delivery Records write `未执行的检查: none` only when every required full suite actually ran; otherwise they name each unrun required suite explicitly. A change whose `影响面` includes `packages/bizsim-pack/src/` or `packages/bizsim-pack/scripts/` must name both `test:spec` and `test:e2e` in `实际跑了什么` (or `pnpm verify:closeout` / `pnpm test`); `pnpm verify` alone is structural and never counts as a test run.
 - **Anti-flake iron law:** never hide flakiness with bare `sleep()` delays, blind retry loops, loosened assertions, or blanket serialization. Synchronize on observable DOM, filesystem, or host `whenIdle()` state and fix the race or deterministic boundary.
 
 ## UI/UX pre-merge verification contract
@@ -216,6 +235,7 @@ Any change touching `packages/bizsim-pack/src/client/**`, `packages/bizsim-pack/
 ```sh
 pnpm test:spec      # the cheap lane while iterating
 pnpm test:e2e       # the suites that spawn the product
+pnpm verify:closeout # structure gates + both full lanes before archiving code changes
 pnpm test           # all lanes, one process
 pnpm test:mutants   # canonical defect kill-rate baseline (clean tree; pre-push/CI/release)
 pnpm test:coverage  # all lanes + per-file ledger & branch floor in checks/quality/coverage-baseline.json (client: test:coverage:client)

@@ -165,6 +165,10 @@ test('performance & hygiene anti-regression guards stay pinned (fast pre-commit,
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }
   assert.ok(pkg.scripts?.['verify:commit'], 'package.json must expose verify:commit')
   assert.ok(pkg.scripts?.['verify:ci'], 'package.json must expose verify:ci')
+  const closeout = pkg.scripts?.['verify:closeout'] ?? ''
+  assert.match(closeout, /\bverify\b/, 'verify:closeout must include the structural verify gate')
+  assert.match(closeout, /\btest:spec\b/, 'verify:closeout must include the spec lane')
+  assert.match(closeout, /\btest:e2e\b/, 'verify:closeout must include the e2e lane')
   assert.equal(pkg.scripts?.['test:census'], undefined, 'retired test:census script must not be re-introduced')
 
   for (const retired of [
