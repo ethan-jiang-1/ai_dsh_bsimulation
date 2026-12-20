@@ -68,7 +68,12 @@ test('nextGate and phaseGates owners use the state schema version for every run 
   for (const runType of RUN_TYPES) {
     for (const phase of RUN_PHASES) {
       const target = targets[phase]
-      if (!target) continue
+      if (!target) {
+        // reviewed (decision facts) and closed (no next gate) are deliberately
+        // outside this matrix. Any new advancing phase must enter it.
+        assert.ok(phase === 'reviewed' || phase === 'closed', `unmapped advancing phase: ${phase}`)
+        continue
+      }
       for (const version of versions) {
         const state: RunState = {
           run_id: 'case-owner-pair',

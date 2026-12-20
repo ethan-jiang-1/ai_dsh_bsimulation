@@ -5,6 +5,7 @@
 - [x] 1.1 Add the negative/positive cases in `tests/checks/openspec/archive-change.test.ts` for shipped-code impact missing `test:spec`/`test:e2e`, both lane names, combined commands, and docs-only exemption.
 - [x] 1.2 Add `pnpm verify:closeout` and `closeoutLaneEvidenceErrors` in `checks/gates/openspec.ts`; wire it into `checkChangeShape`.
 - [x] 1.3 Update `docs/engineering/dev-loop.md`, `docs/engineering/testing.md`, and the tasks template to distinguish verify from the test lanes.
+- [x] 1.4 Review hardening: classify declared paths with `extractDeclaredPaths` (bare directories work, prose in parentheses does not); reject negated lane claims and `未执行的检查` contradictions; add a `checkChangeShape` wiring case, not only helper unit assertions.
 
 ## 2. Sighting
 

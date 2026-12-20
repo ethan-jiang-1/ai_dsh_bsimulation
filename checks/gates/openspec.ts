@@ -561,6 +561,23 @@ export function unrunEvidenceErrors(tasksText: string | null | undefined): strin
  * verify cannot stand in for `test:spec` or `test:e2e`. Accept either both lane
  * names or a command that runs them (`pnpm test`, `pnpm verify:closeout`).
  */
+const CLOSEOUT_CORE_DIRS = ['packages/bizsim-pack/src', 'packages/bizsim-pack/scripts'] as const
+const CLOSEOUT_NEGATION = /\bnot\s+(?:run|executed|exercised)\b|未跑|未执行|未运行|没有跑|没跑|未跑过/i
+
+function impactTouchesShippedCode(impact: string): boolean {
+  for (const token of extractDeclaredPaths(impact)) {
+    const norm = normalizeRepoPath(token).replace(/\/+$/, '')
+    if (CLOSEOUT_CORE_DIRS.some(dir => norm === dir || norm.startsWith(`${dir}/`) || `${dir}/`.startsWith(`${norm}/`))) {
+      return true
+    }
+  }
+  return false
+}
+
+function positiveClauseMentions(text: string, pattern: RegExp): boolean {
+  return text.split(/[;；\n。]+/).some(clause => pattern.test(clause) && !CLOSEOUT_NEGATION.test(clause))
+}
+
 export function closeoutLaneEvidenceErrors(tasksText: string | null | undefined): string[] {
   const text = tasksText ?? ''
   const record = section(text, 'Delivery Record')
@@ -569,10 +586,19 @@ export function closeoutLaneEvidenceErrors(tasksText: string | null | undefined)
   if (boxes.length === 0 || boxes.some(line => /^\s*-\s*\[ \]/.test(line))) return []
   const body = stripComments(record)
   const impact = field(body, '影响面') ?? ''
-  if (!/packages\/bizsim-pack\/(?:src|scripts)\//.test(impact)) return []
+  if (!impactTouchesShippedCode(impact)) return []
   const actual = field(body, '实际跑了什么') ?? ''
-  const runsBothLanes = /\btest:spec\b/.test(actual) && /\btest:e2e\b/.test(actual)
-  const runsAll = /\bpnpm\s+test\b(?!:)/.test(actual) || /\bverify:closeout\b/.test(actual)
+  const unrun = field(body, '未执行的检查') ?? ''
+  if (/(?:\btest:(?:spec|e2e)\b|\bverify:closeout\b|\bpnpm\s+test\b(?!:))/.test(unrun)) {
+    return [
+      'Delivery Record.未执行的检查 reports a required full test lane for a change touching '
+      + 'packages/bizsim-pack/src or scripts; run it and record it in 实际跑了什么',
+    ]
+  }
+  const runsBothLanes = positiveClauseMentions(actual, /\btest:spec\b/)
+    && positiveClauseMentions(actual, /\btest:e2e\b/)
+  const runsAll = positiveClauseMentions(actual, /\bpnpm\s+test\b(?!:)/)
+    || positiveClauseMentions(actual, /\bverify:closeout\b/)
   if (runsBothLanes || runsAll) return []
   return [
     'Delivery Record.实际跑了什么 omits test:spec/test:e2e for a change touching packages/bizsim-pack/src or scripts '

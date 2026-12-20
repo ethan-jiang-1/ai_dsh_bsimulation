@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { closeout } from '../../../tools/openspec/archive-change.ts'
-import { closeoutLaneEvidenceErrors, unrunEvidenceErrors } from '../../../checks/gates/openspec.ts'
-import { tempRoot, write } from '../../helpers/paths.ts'
+import { checkChangeShape, closeoutLaneEvidenceErrors, unrunEvidenceErrors } from '../../../checks/gates/openspec.ts'
+import { ROOT, tempRoot, write } from '../../helpers/paths.ts'
 
 interface GateOutcome {
   ok: boolean
@@ -293,7 +293,7 @@ test('the archive door surfaces the unrun-task rule and archives nothing', () =>
 })
 
 test('closeout evidence requires both full test lanes for shipped pack code', () => {
-  const text = (impact: string, actual: string): string => `# Tasks
+  const text = (impact: string, actual: string, unrun = 'none'): string => `# Tasks
 
 - [x] 1.1 touch shipped code
 
@@ -309,7 +309,7 @@ test('closeout evidence requires both full test lanes for shipped pack code', ()
 - 实际跑了什么: ${actual}
 - 证据坐标: x
 - 先红检查: x
-- 未执行的检查: none
+- 未执行的检查: ${unrun}
 
 ## Deviation Register
 
@@ -323,6 +323,46 @@ test('closeout evidence requires both full test lanes for shipped pack code', ()
   assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/scripts/bsim/x.ts`', '`pnpm test` 1 file 1 test passed')), [])
   assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm verify:closeout` PASS')), [])
   assert.deepEqual(closeoutLaneEvidenceErrors(text('`tests/lib/run/x.spec.ts`', '`pnpm verify` 32 gates PASS')), [])
+  assert.match(
+    closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/scripts`', '`pnpm verify` 32 gates PASS')).join('; '),
+    /omits test:spec\/test:e2e/,
+    'a bare directory token must scope the pack code rule just like impact reconciliation does',
+  )
+  assert.deepEqual(
+    closeoutLaneEvidenceErrors(text('`docs/engineering/testing.md` (describes `packages/bizsim-pack/src/lib/x.ts`)', '`pnpm verify` 32 gates PASS')),
+    [],
+    'a docs path that merely mentions a code path in prose is exempt',
+  )
+  assert.match(
+    closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', 'pnpm verify PASS；未跑 test:spec / test:e2e')).join('; '),
+    /omits test:spec\/test:e2e/,
+  )
+  assert.match(
+    closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', '未跑 verify:closeout，只跑了 pnpm verify')).join('; '),
+    /omits test:spec\/test:e2e/,
+  )
+  assert.match(
+    closeoutLaneEvidenceErrors(text(
+      '`packages/bizsim-pack/src/lib/x.ts`',
+      '`pnpm test:spec` 1 passed; `pnpm test:e2e` 1 passed',
+      'test:e2e 未跑',
+    )).join('; '),
+    /未执行的检查 reports a required full test lane/,
+  )
+
+  // Prove the error is surfaced through the real change-shape gate, not only through the helper.
+  const root = tempRoot()
+  try {
+    const dir = path.join(root, 'openspec/changes/closeout-lane-wiring')
+    write(root, 'openspec/changes/closeout-lane-wiring/.openspec.yaml', 'schema: bizsim\nskip_specs: true\nx-schema-rev: 4\n')
+    write(root, 'openspec/changes/closeout-lane-wiring/proposal.md', '# Proposal: closeout-lane-wiring\n\n## Why\n\nx\n')
+    write(root, 'openspec/changes/closeout-lane-wiring/design.md', '# Design\n')
+    write(root, 'openspec/changes/closeout-lane-wiring/tasks.md', text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm verify` 32 gates PASS'))
+    const errors = checkChangeShape(ROOT, dir, { changedFiles: ['packages/bizsim-pack/src/lib/x.ts'] })
+    assert.match(errors.join('; '), /omits test:spec\/test:e2e/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('link-only leaves the card live and records the archived change', () => {
