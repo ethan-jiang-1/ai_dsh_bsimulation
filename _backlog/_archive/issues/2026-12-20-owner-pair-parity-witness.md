@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-20
 type: Task
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:prevention-reviewer
+review_note: independent review subagent:prevention-reviewer APPROVED after one REQUEST CHANGES cycle at e9760c51; acceptance evidence itemized in 落地关联
 ---
 
 # Issue: Owner-pair parity witnesses：把同规则双实现的分叉先冻进 spec
@@ -17,7 +21,7 @@ Round 1 的多张 P0/P1 不是单点逻辑错误，而是**同一条规则在两
 - `cockpit-charts-whatif.spec.ts` 有一些 host/client 数值相等断言，但只覆盖少量例子；没有遍历 `SHARED_FORMULAS` 的全部公式和边界字符串。
 - `navigation.e2e.ts` 验证导航覆盖所有 reachable state；`round1-cli-deployment-trace.e2e.ts` 只锁定了一个 v8 `nextGate`/`phaseGates` 对比。没有「所有 run type × phase × schema version 的 gate 列表来自同一张表」的矩阵。
 - `docs/engineering/testing.md` 描述了 lane、fixture 与真实入口，但没有一张 「Owner pair → witness」 的可查表；Round 1 的复盘把 owner-pair 列为最高回报测试资产之一。
-- 相关复盘：[Round 1 47 bug 复盘](../research/2026-12-20-round1-retro-early-prevention/README.md) §5.2；研究本身明确：不要新增巨型 registry/gate，先把 witness 种到已有 suite map 里。
+- 相关复盘：[Round 1 47 bug 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.2；研究本身明确：不要新增巨型 registry/gate，先把 witness 种到已有 suite map 里。
 
 ## 未决问题
 
@@ -53,4 +57,9 @@ Round 1 的多张 P0/P1 不是单点逻辑错误，而是**同一条规则在两
 
 ## 落地关联
 
-- change: `2026-12-20-owner-pair-parity-witness` (proposed)
+- change: `2026-12-20-owner-pair-parity-witness` (archived 2026-12-20)
+- AC1: `tests/contracts/owner-pair-parity.spec.ts` enumerates `Object.keys(SHARED_FORMULAS)`, base acceptance/value parity + per-param `0x10` rejection + comma case.
+- AC2: `tests/contracts/owner-pair-parity.spec.ts` enumerates `RUN_TYPES` × advancing phases × `[undefined, 7..12]` with `nextGate` and `phaseGates`, including v8 `brief` boundary.
+- AC3: `tests/contracts/README.md` (68 suites) + `docs/engineering/testing.md` Owner-pair witnesses; doc-structure/check-layout batch 22 passed.
+- AC4: temporary removal of all 5 `state.run_schema_version` arguments in `packages/bizsim-pack/src/lib/navigation.ts` made `tests/contracts/owner-pair-parity.spec.ts` fail (1 failed); restored and passed. `pnpm test:spec` 156 files / 1584 tests passed.
+- AC5: `pnpm verify` 32 gates PASS (2 archive warnings); `pnpm test:checks` 104 files / 860 tests passed; no runtime behavior changed; independent reviewer APPROVED at `e9760c51`.

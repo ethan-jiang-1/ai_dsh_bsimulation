@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-20
 type: Task
+review: agent
+reviewed: 2026-12-20
+reviewer: subagent:prevention-reviewer
+review_note: independent review subagent:prevention-reviewer APPROVED after one REQUEST CHANGES cycle at e9760c51; acceptance evidence itemized in 落地关联
 ---
 
 # Issue: Closeout 测试证据：verify 绿不能替代 test:spec + test:e2e
@@ -12,7 +16,7 @@ type: Task
 
 期望：对一个改动到 `packages/bizsim-pack/src|scripts` 的 applied change，closeout 不能把 `verify` PASS 当成测试全绿；在归档前，`test:spec` 和 `test:e2e` 的结果必须被实际执行并写入 Delivery Record，且归档门禁会发现缺失。
 
-这是 [Round 1 复盘](../research/2026-12-20-round1-retro-early-prevention/README.md) 的最高优先改进：先让“绿”这句话真实。
+这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) 的最高优先改进：先让“绿”这句话真实。
 
 ## 当前情况
 
@@ -54,4 +58,8 @@ type: Task
 
 ## 落地关联
 
-- change: `2026-12-20-closeout-test-lane-proof` (proposed)
+- change: `2026-12-20-closeout-test-lane-proof` (archived 2026-12-20)
+- AC1: `package.json` (`verify:closeout`) + `tests/checks/verify/verify-entry.test.ts` script assertions; actual `pnpm verify:closeout` PASS (verify 32 gates + test:spec 155/1582 + test:e2e 65/610).
+- AC2: `checks/gates/openspec.ts` `closeoutLaneEvidenceErrors` + `tests/checks/openspec/archive-change.test.ts` helper and `checkChangeShape` wiring cases.
+- AC3: `docs/engineering/dev-loop.md`, `docs/engineering/testing.md`, `openspec/schemas/bizsim/templates/tasks.md`; `pnpm verify` PASS.
+- AC4: `tests/checks/openspec/archive-change.test.ts` + `tests/checks/verify/verify-entry.test.ts`; `pnpm test:checks` = 104 files / 860 tests passed; independent reviewer APPROVED at `e9760c51`.
