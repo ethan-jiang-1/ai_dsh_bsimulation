@@ -90,6 +90,21 @@ cross rows; give each row its own evidence.
    uses: a probe wider than the test exempts a file whose suite would have run,
    which is a silent hole dressed as green.
 
+## Fixture provenance: producer-shaped or fake green
+
+A fixture that is not produced by the same serializer as the real producer is a
+fake-green risk, not a test detail. Session events must carry DSH v4's
+JSON-string `tool/call.data.arguments` (the object-arguments fixture is the
+BUG-844 blind spot): write the JSONL, read it back, and only then feed the gate.
+Build them with the shared `sessionHeader` / `toolCallEvent` /
+`writeSessionEvents` / `readSessionEvents` helpers in
+[tests/helpers/session-events.ts](../../tests/helpers/session-events.ts)
+(`producerShapeErrors` flags non-string arguments); the golden and its
+object-arguments counterexample live in
+[tests/fixtures/session/README.md](../../tests/fixtures/session/README.md). If a
+fixture cannot show it has the producer's shape, record it as a fake-green risk
+instead of calling it coverage.
+
 ## Evidence ladder for the pack
 
 The pack is a plugin: its production behavior is assembly plus a model turn, not

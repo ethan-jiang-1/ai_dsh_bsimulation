@@ -34,6 +34,7 @@ import {
   writeScenarios,
 } from '../../helpers/run.ts'
 import { BP } from '../../helpers/paths.ts'
+import { producerShapeErrors, readSessionEvents, sessionHeader, toolCallEvent, writeSessionEvents } from '../../helpers/session-events.ts'
 
 const tempDirs: string[] = []
 function tempDir(prefix: string): string {
@@ -378,15 +379,18 @@ test('PEV gate attributes DSH v4 string-argument writes and bash workdir to the 
     const valDir = path.join(home, 'sessions/ws', valId)
     fs.mkdirSync(leadDir, { recursive: true })
     fs.mkdirSync(valDir, { recursive: true })
-    fs.writeFileSync(path.join(leadDir, 'session.v4.jsonl'), [
-      JSON.stringify({ type: 'session', id: leadId, cwd: runDir, agentPreset: 'lead' }),
-      JSON.stringify({ type: 'subagent/catalog', data: { childId: valId, label: 'validator', agentPreset: 'validator' } }),
-      JSON.stringify(leadToolCall),
-    ].join('\n') + '\n')
-    fs.writeFileSync(path.join(valDir, 'session.v4.jsonl'), [
-      JSON.stringify({ type: 'session', id: valId, cwd: runDir, agentPreset: 'validator', origin: 'subagent', parentSession: leadId }),
-      JSON.stringify({ type: 'tool/call', data: { turn: 1, step: 1, callId: 'v1', name: 'write', arguments: JSON.stringify({ file_path: 'pev/a/iter-1/VALIDATE.md', content: 'pass' }) } }),
-    ].join('\n') + '\n')
+    const leadLog = path.join(leadDir, 'session.v4.jsonl')
+    writeSessionEvents(leadLog, [
+      sessionHeader({ id: leadId, cwd: runDir, agentPreset: 'lead' }),
+      { type: 'subagent/catalog', data: { childId: valId, label: 'validator', agentPreset: 'validator' } },
+      leadToolCall,
+    ])
+    writeSessionEvents(path.join(valDir, 'session.v4.jsonl'), [
+      sessionHeader({ id: valId, cwd: runDir, agentPreset: 'validator', origin: 'subagent', parentSession: leadId }),
+      toolCallEvent({ callId: 'v1', name: 'write', args: { file_path: 'pev/a/iter-1/VALIDATE.md', content: 'pass' } }),
+    ])
+    // The gate reads the JSONL back from disk; the round-trip must keep the producer's string arguments.
+    assert.deepEqual(producerShapeErrors(readSessionEvents(leadLog)), [])
     const valFile = path.join(runDir, 'pev/a/iter-1/VALIDATE.md')
     fs.writeFileSync(valFile, fs.readFileSync(valFile, 'utf8').replace(/- session_id: .*/, `- session_id: ${valId}`))
     setState(runDir, { phase: 'reviewed', status: 'human_review_needed', session_id: leadId, basis_digest: basisDigest(runDir) })
@@ -395,14 +399,17 @@ test('PEV gate attributes DSH v4 string-argument writes and bash workdir to the 
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = home
   try {
-    const writeRun = makePevCase('case-write', {
-      type: 'tool/call',
-      data: { turn: 1, step: 1, callId: 'c1', name: 'write', arguments: JSON.stringify({ file_path: 'pev/a/iter-1/VALIDATE.md', content: 'validation_verdict: pass' }) },
-    })
-    const bashRun = makePevCase('case-bash', {
-      type: 'tool/call',
-      data: { turn: 1, step: 2, callId: 'c2', name: 'bash', arguments: JSON.stringify({ command: 'printf forged > VALIDATE.md', workdir: 'pev/a/iter-1' }) },
-    })
+    const writeRun = makePevCase('case-write', toolCallEvent({
+      callId: 'c1',
+      name: 'write',
+      args: { file_path: 'pev/a/iter-1/VALIDATE.md', content: 'validation_verdict: pass' },
+    }))
+    const bashRun = makePevCase('case-bash', toolCallEvent({
+      callId: 'c2',
+      name: 'bash',
+      step: 2,
+      args: { command: 'printf forged > VALIDATE.md', workdir: 'pev/a/iter-1' },
+    }))
     assert.equal(runGate(writeRun, 'pev').ok, false)
     assert.equal(runGate(bashRun, 'pev').ok, false)
   } finally {

@@ -53,3 +53,7 @@ Round 1 最强的假绿来自 BUG-844：很多已有测试把 v4 `tool/call.data
 - why_this_many: 一个共享 fixture builder 与它的 golden/反例样本是同一测试资产契约，不拆。
 - not_split_because: builder 与样本互为证据；拆开会让「同形」再次只剩口号。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `2026-12-21-production-shaped-fixtures` (proposed)

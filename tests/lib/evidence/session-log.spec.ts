@@ -14,6 +14,8 @@ import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.ts
 import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceFacts, traceRun } from '../../../packages/bizsim-pack/src/lib/trace.ts'
 import { freshRun, withHome, writePevLane } from '../../helpers/run.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { ROOT } from '../../helpers/paths.ts'
+import { producerShapeErrors, readSessionEvents, sessionHeader, toolCallEvent } from '../../helpers/session-events.ts'
 
 const events = [
   { type: 'session', agentPreset: 'lead' },
@@ -816,4 +818,29 @@ test('sessionTimeline names a team member event', () => {
   const file = tempFile('session.v4.jsonl')
   fs.writeFileSync(file, `${JSON.stringify({ type: 'team/member', data: { member: { name: 'analyst' } } })}\n`)
   assert.equal(sessionTimeline(file)[0]?.detail, 'analyst')
+})
+
+test('producer-shaped session fixture keeps tool/call arguments as a JSON string', () => {
+  const golden = readSessionEvents(path.join(ROOT, 'tests/fixtures/session/tool-call.golden.v4.jsonl'))
+  assert.deepEqual(producerShapeErrors(golden), [])
+  const goldenCall = golden.find(event => event.type === 'tool/call')
+  assert.ok(goldenCall)
+  const goldenData = goldenCall.data as Record<string, unknown>
+  assert.equal(typeof goldenData.arguments, 'string')
+  assert.equal(typeof JSON.parse(goldenData.arguments as string), 'object')
+
+  const goldenHeader = golden.find(event => event.type === 'session')
+  assert.ok(goldenHeader)
+  const builtHeader = sessionHeader({ id: '{{session:1}}', cwd: '{{cwd}}' })
+  assert.deepEqual(Object.keys(builtHeader).sort(), Object.keys(goldenHeader).sort())
+  assert.equal(sessionHeader({ id: 'child', cwd: '/w', origin: 'subagent' }).delegationDepth, 1)
+
+  const built = toolCallEvent({ callId: 'call_bsim_init', name: 'bash', args: { command: 'echo ok' } })
+  assert.deepEqual(Object.keys(built.data as Record<string, unknown>).sort(), Object.keys(goldenData).sort())
+  assert.equal(typeof (built.data as Record<string, unknown>).arguments, 'string')
+
+  const counterexample = readSessionEvents(path.join(ROOT, 'tests/fixtures/session/tool-call.arguments-object.v4.jsonl'))
+  const errors = producerShapeErrors(counterexample)
+  assert.equal(errors.length, 1)
+  assert.match(errors[0] ?? '', /data\.arguments must be a JSON string/)
 })

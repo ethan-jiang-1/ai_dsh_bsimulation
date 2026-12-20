@@ -18,6 +18,7 @@ seam can be read independently.
 | `fake-dsh.ts` | the smallest DSH stand-in for deployment tests (`--version`, profile creation, `plugin add`) |
 | `hash.ts` | `fileHashes(dir)` — SHA-256 per file, keyed by relative path |
 | `refusal.ts` | `refusalOf(fn)` — the error a command threw, so a refusal test can assert the half-committed world first and the message second |
+| `session-events.ts` | shared producer-shaped DSH v4 session-event builder: `sessionHeader`, `toolCallEvent` (JSON-string `data.arguments`), the `writeSessionEvents` / `readSessionEvents` JSONL round-trip, and `producerShapeErrors` for the golden/counterexample fixtures |
 | `in-memory-host-fetch.ts` | `createInMemoryHostFetch()` — mounts real `registerCockpitRoutes` in memory behind a standard `fetch()` interface for `SlotTestRuntime` integration tests |
 | `legacy.ts` | `makeLegacy(runDir)` — fill a run, then strip the v8 record fields |
 | `snapshot-replay.ts` | `bootAndReplay()` — boot the real vendored DSH host, mount `llm-replay` (with optional `childFiles` + `paceMs` + `childLogs` settlement) on one committed fixture, seed the workspace, drive one turn, return the live log; `normalizeWorkspaceText()` for a workspace oracle; no tests of its own |
