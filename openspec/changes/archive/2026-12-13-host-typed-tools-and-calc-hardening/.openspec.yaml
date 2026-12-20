@@ -1,9 +1,0 @@
-schema: bizsim
-created: 2026-12-13
-skip_specs: true
-x-conforms-to:
-  - "platform/host-boundary::The host half registers Lead-only case-scoped BizSim typed tools"
-  - "cockpit/ui::Case session binding, viewer retirement, and new-case entry stay isolated"
-  - "run/gates::The pack gate fails a mismatched agent pack"
-  - "run/protocol::state.json has one atomic writer with bounded lock wait"
-x-schema-rev: 4

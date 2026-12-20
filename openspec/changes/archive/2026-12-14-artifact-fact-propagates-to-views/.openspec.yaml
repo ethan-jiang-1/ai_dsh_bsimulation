@@ -1,9 +1,0 @@
-schema: bizsim
-created: 2026-12-14
-skip_specs: true
-x-conforms-to:
-  - "run/gates::Artifact grammar parses document structure fail-closed"
-  - "run/gates::Case artifact reads stay contained and fail closed on wrong file kinds"
-  - "artifacts/decision-brief::The decision pack renders one page and degrades explicitly"
-  - "cockpit/projection::Read-route failures are coded, portable refusals"
-x-schema-rev: 4

@@ -1,7 +1,0 @@
-schema: bizsim
-created: 2026-12-14
-skip_specs: true
-x-conforms-to:
-  - "run/protocol::BP and Basis are frozen with source provenance and digest fail-closed"
-  - "artifacts/decision-brief::The brief gate rejects placeholders and structural escapes"
-x-schema-rev: 4

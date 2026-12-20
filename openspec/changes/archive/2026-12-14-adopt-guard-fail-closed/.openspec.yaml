@@ -1,7 +1,0 @@
-schema: bizsim
-created: 2026-12-14
-skip_specs: true
-x-conforms-to:
-  - "run/gates::A current-schema case requires the decision brief"
-  - "run/gates::Advance enforces phase acceptance gates and adoption guards"
-x-schema-rev: 4
