@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-20-round1-retro-early-prevention/](2026-12-20-round1-retro-early-prevention/README.md) | Round 1 的 47 个 P0/P1 缺陷借助哪些测试思路被发现；现有测试资产、门禁与流程中哪些缺口本可以提前拦住它们，接下来最值得先补哪几件事？ | 用户委托（2026-12-20 retrospective） | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
