@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 type: Task
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:reviewer-producer-fixtures
+review_note: 独立 review subagent:reviewer-producer-fixtures APPROVED (no blocking findings; provenance wording and 4 nits fixed); acceptance evidence itemized in 落地关联
 ---
 
 # Issue: Fixture 用真实生产形状：session event 过 JSON 序列化，二进制样本留 golden 与反例
@@ -12,7 +16,7 @@ Round 1 最强的假绿来自 BUG-844：很多已有测试把 v4 `tool/call.data
 
 期望：session event 的共享 fixture 从真实 v4 JSONL（或同一 `JSON.stringify` 序列化）生成，`arguments` 永远是字符串，写盘读回后再喂 gate；ingest/archive/session-log 的二进制/结构化样本至少保留一份真实 golden 与一份反例；无法证明与生产者同形的 fixture 明确记为「假绿风险」。
 
-这是 [Round 1 复盘](../research/2026-12-20-round1-retro-early-prevention/README.md) §5.3 的候选，是 §6 最短行动单之外的「下一批」第一项。
+这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.3 的候选，是 §6 最短行动单之外的「下一批」第一项。
 
 ## 当前情况
 
@@ -56,4 +60,8 @@ Round 1 最强的假绿来自 BUG-844：很多已有测试把 v4 `tool/call.data
 
 ## 落地关联
 
-- change: `2026-12-21-production-shaped-fixtures` (proposed)
+- change: `2026-12-21-production-shaped-fixtures` (archived 2026-12-21)
+- AC1: `tests/helpers/session-events.ts` 的 `toolCallEvent` 让 `data.arguments` 恒为 JSON 字符串；`tests/lib/run/round1-protocol-evidence.spec.ts` 的 BUG-844 PEV 回归改走 builder → 写盘 → 读回 → gate（测试标题不变）。
+- AC2: `tests/fixtures/session/tool-call.golden.v4.jsonl`（authored snapshot 逐字 session+tool/call 行）、`tests/fixtures/session/tool-call.arguments-object.v4.jsonl` 反例、`tests/fixtures/session/README.md`；`tests/README.md` fixture 表点名来源/用途。
+- AC3: `docs/engineering/testing.md` 新增 "Fixture provenance: producer-shaped or fake green" 段并指向 builder；`tests/helpers/README.md` 列 `session-events.ts`。
+- AC4: `pnpm verify` 32 gates PASS；`pnpm test:checks` 104 files / 862 tests；`pnpm test:spec` 156 files / 1585 tests；无 vendor 改动、无运行时行为改动。
