@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {
   analyzeBugEscapes,
   formatEscapeReport,
+  loadFamilyLedger,
   runCli,
 } from '../../../probes/analyze/escape-rate.ts'
 import { ROOT, tempRoot, write } from '../../helpers/paths.ts'
@@ -261,6 +262,85 @@ test('escape-rate --families aggregates frontmatter family, static ledger mappin
   const status = runEscapeCli(['--families', '--now', '2026-12-03'], { stdout: { write: (c) => { stdout += c } }, stderr: { write() {} } })
   assert.equal(status, 0)
   assert.match(stdout, /- defect families:/)
+})
+
+const ROUND1_FAMILIES = [
+  'host-tool-guard-boundary',
+  'host-role-isolation-boundary',
+  'untrusted-case-containment',
+  'bounded-untrusted-parsing',
+  'cockpit-route-input-boundary',
+  'cockpit-projection-truth',
+  'artifact-grammar-gate-integrity',
+  'protocol-evidence-integrity',
+  'numeric-kernel-conformance',
+  'cli-deployment-trace-integrity',
+] as const
+
+test('Round 1 defect families carry complete ledger metadata, not bare live rows', () => {
+  const ledger = loadFamilyLedger(ROOT)
+  const report = analyzeBugEscapes(ROOT, { days: 30, now: '2026-12-21' })
+  const byFamily = report.all.families.byFamily
+  for (const family of ROUND1_FAMILIES) {
+    const def = ledger.families[family]
+    assert.ok(def, `missing ledger metadata for Round 1 family ${family}`)
+    assert.ok(def.label && def.label !== family, `${family}: label must not be the slug`)
+    assert.ok(def.owner && def.owner !== '-', `${family}: owner must be recorded`)
+    assert.ok(def.asset, `${family}: asset must be recorded`)
+    assert.ok(def.status && def.status !== 'live', `${family}: status must not be bare live`)
+    const row = byFamily.find(item => item.family === family)
+    assert.ok(row, `Round 1 family ${family} missing from escape-rate report`)
+    assert.equal(row.label, def.label)
+    assert.equal(row.owner, def.owner)
+    assert.equal(row.asset, def.asset)
+    assert.equal(row.status, def.status)
+  }
+  const text = formatEscapeReport(report, { showFamilies: true })
+  assert.match(
+    text,
+    /host-tool-guard-boundary: count=\d+ open=\d+ status=covered owner=packages\/bizsim-pack\/src\/lib\/shell\.ts/,
+  )
+  assert.doesNotMatch(text, /host-tool-guard-boundary: .*status=live owner=-/)
+})
+
+test('Round 1 fixture: escape-rate --families reads label/owner/asset from the ledger', () => {
+  const root = tempRoot()
+  write(root, 'probes/analyze/defect-families.json', JSON.stringify({
+    schema: 1,
+    families: {
+      'host-tool-guard-boundary': {
+        label: 'R1: Shell fence and host tool-guard boundary',
+        owner: 'packages/bizsim-pack/src/lib/shell.ts',
+        asset: 'tests/hitl/round1-host-guard-boundary.spec.ts',
+        status: 'covered',
+      },
+    },
+    bugs: {},
+  }))
+  write(root, '_backlog/_archive/bugs/BUG-810-round1.md', [
+    '---',
+    'status: 已修',
+    'opened: 2026-12-20',
+    'severity: P0',
+    'fix: fix-810',
+    'family: host-tool-guard-boundary',
+    '---',
+    '',
+    '# BUG-810: round1 family fixture',
+  ].join('\n'))
+
+  const report = analyzeBugEscapes(root, { days: 30, now: '2026-12-21' })
+  const row = report.all.families.byFamily.find(item => item.family === 'host-tool-guard-boundary')
+  assert.ok(row)
+  assert.equal(row.label, 'R1: Shell fence and host tool-guard boundary')
+  assert.equal(row.owner, 'packages/bizsim-pack/src/lib/shell.ts')
+  assert.equal(row.asset, 'tests/hitl/round1-host-guard-boundary.spec.ts')
+  assert.equal(row.status, 'covered')
+  const text = formatEscapeReport(report, { showFamilies: true })
+  assert.match(
+    text,
+    /host-tool-guard-boundary: count=1 open=0 status=covered owner=packages\/bizsim-pack\/src\/lib\/shell\.ts/,
+  )
 })
 
 test('analyzeBugEscapes merges _backlog/_archive/escape-stats.json recentDailyBuckets and historicalRollup with zero drift', () => {

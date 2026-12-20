@@ -98,8 +98,14 @@ Read-only (`show` surface). Scans `_backlog/_archive/bugs/` and live
 coverage, escaped barriers, and `- 永久回归:` lane distribution across all
 history and the recent window. `--families` prints the defect-family ledger
 computed from live `family` frontmatter and the committed static mapping in
-`defect-families.json` for historical waves (`BUG-337..BUG-424`, with barriers
-kept as a secondary axis). Always exits 0 unless CLI arguments are invalid.
+`defect-families.json` (`BUG-337..BUG-424` membership, plus Round 1 family
+metadata, with barriers kept as a secondary axis). Always exits 0 unless CLI
+arguments are invalid. The `families` block supplies each family's `label`,
+`owner`, `asset`, and `status` (the `--json` report includes `label`; the text
+line shows status/owner/asset); a family known only from card frontmatter shows
+up as a bare `status=live owner=-` row. After a bug wave closes, register every
+new family slug in that block (membership still comes from card frontmatter;
+do not add a second `bugs` mapping).
 
 ## Model surface and KV-Cache hygiene
 

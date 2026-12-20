@@ -149,6 +149,10 @@ compensates for a red one.
 - tests/gates actually run (not "should pass");
 - `pnpm verify` + `pnpm test` green; `pnpm test:coverage` above its floor when
   you touched library code;
+- when a bug wave closes, register every new defect-family slug with
+  `label`/`owner`/`asset`/`status` in `probes/analyze/defect-families.json`
+  (membership stays on card frontmatter) so `pnpm probe:escape-rate -- --families`
+  does not show bare `live` rows;
 - review recorded on the card (`review: agent|user|skipped` + `reviewed` +
   `reviewer` + `review_note`); `skipped` never written as verified;
 - the card and its carrier archive in one closeout:

@@ -52,3 +52,7 @@ type: Task
 - why_this_many: 10 个 family 的元数据与一条 fixture 是同一账本更新，不拆。
 - not_split_because: 只改账本元数据与一条验证，拆开无意义。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `2026-12-21-round1-defect-family-metadata` (proposed)

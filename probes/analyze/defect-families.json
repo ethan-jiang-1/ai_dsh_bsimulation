@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scope": "BUG-337..BUG-424 (2026-12-02 exploratory wave + R1/R2 fix waves)",
+  "scope": "BUG-337..BUG-424 historical mapping (2026-12-02 exploratory wave + R1/R2 fix waves) + BUG-810..BUG-856 Round 1 family metadata (membership from card frontmatter)",
   "families": {
     "projection-writer-sync": {
       "label": "F1: Reader duplicates writer acceptance/state rules",
@@ -54,6 +54,66 @@
       "label": "F8: Pack upgrade/migration & compat smoke integrity",
       "owner": "checks/release/upgrade-smoke.ts + packages/bizsim-pack/src/lib/case-ops.ts",
       "asset": "checks/release/upgrade-smoke.ts + tests/cli/lifecycle.e2e.ts",
+      "status": "covered"
+    },
+    "host-tool-guard-boundary": {
+      "label": "R1: Shell fence and host tool-guard boundary",
+      "owner": "packages/bizsim-pack/src/lib/shell.ts + src/hitl/egress.ts + src/hitl/role-guard.ts + src/host/trace-log.ts",
+      "asset": "tests/hitl/round1-host-guard-boundary.spec.ts",
+      "status": "covered"
+    },
+    "host-role-isolation-boundary": {
+      "label": "R1: Host role isolation and panel verdict ownership",
+      "owner": "packages/bizsim-pack/src/hitl/role-guard.ts",
+      "asset": "tests/hitl/round1-host-guard-boundary.spec.ts",
+      "status": "covered"
+    },
+    "untrusted-case-containment": {
+      "label": "R1: Untrusted case containment for restore, import and export",
+      "owner": "packages/bizsim-pack/src/lib/paths.ts + src/lib/case-{archive,export,tar}.ts",
+      "asset": "tests/lib/run/round1-untrusted-input-containment.e2e.ts",
+      "status": "covered"
+    },
+    "bounded-untrusted-parsing": {
+      "label": "R1: Bounded parsing for untrusted ingest and session logs",
+      "owner": "packages/bizsim-pack/src/lib/ingest.ts + src/lib/ingest-{ooxml,pdf}.ts + src/lib/session-log.ts + src/lib/trajectory-diagnose.ts",
+      "asset": "tests/lib/run/round1-untrusted-input-containment.e2e.ts",
+      "status": "covered"
+    },
+    "cockpit-route-input-boundary": {
+      "label": "R1: Cockpit route input boundary and refusal atomicity",
+      "owner": "packages/bizsim-pack/src/cockpit/routes.ts + src/cockpit/cases.ts + src/cockpit/new-case.ts",
+      "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
+      "status": "covered"
+    },
+    "cockpit-projection-truth": {
+      "label": "R1: Cockpit projection derived-view truth",
+      "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/cockpit/projection-enrichment.ts",
+      "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
+      "status": "covered"
+    },
+    "artifact-grammar-gate-integrity": {
+      "label": "R1: Artifact grammar and gate roundtrip integrity",
+      "owner": "packages/bizsim-pack/src/lib/document.ts + src/lib/ledger.ts + src/lib/brief-render.ts + src/lib/gates/{brief,final,panel,structure}.ts",
+      "asset": "tests/lib/gates/round1-artifact-grammar-gates.spec.ts",
+      "status": "covered"
+    },
+    "protocol-evidence-integrity": {
+      "label": "R1: Protocol evidence currency and gate re-derivation",
+      "owner": "packages/bizsim-pack/src/lib/publish.ts + src/lib/research.ts + src/lib/navigation.ts + src/lib/gates/{brief,final,pev,sources,structure,review}.ts",
+      "asset": "tests/lib/run/round1-protocol-evidence.spec.ts",
+      "status": "covered"
+    },
+    "numeric-kernel-conformance": {
+      "label": "R1: Numeric kernel overflow and unit conformance",
+      "owner": "packages/bizsim-pack/src/shared/what-if.ts + src/shared/methods/multi-period-cashflow.ts + src/lib/calc.ts + src/client/contract/what-if-calc.ts",
+      "asset": "tests/lib/method/round1-numeric-truth.spec.ts",
+      "status": "covered"
+    },
+    "cli-deployment-trace-integrity": {
+      "label": "R1: CLI flag, deployment and trace boundary integrity",
+      "owner": "packages/bizsim-pack/scripts/bsim/args.ts + scripts/bsim/{cli-main,profile-patch,env}.ts + scripts/bsim/commands/{doctor,setup,adopt,migrate,start}.ts",
+      "asset": "tests/lib/run/round1-cli-deployment-trace.e2e.ts",
       "status": "covered"
     }
   },
