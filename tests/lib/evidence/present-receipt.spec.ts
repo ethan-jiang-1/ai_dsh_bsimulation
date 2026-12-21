@@ -15,7 +15,8 @@ import {
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts'
 import { errorMessage } from '../../../checks/gates/lib.ts'
-import { freshRun } from '../../helpers/run.ts'
+import { freshRun, writeFinal } from '../../helpers/run.ts'
+import { sessionHeader, writeSessionEvents } from '../../helpers/session-events.ts'
 
 const SESSION = 'session-receipt-0001'
 
@@ -153,5 +154,60 @@ test('presentEvidenceInvalidation returns a discriminated PresentWatermark for s
 
   fs.writeFileSync(marker, '{not-json')
   assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+})
+
+test('receipt-backed publishRun honors since_rerun invalidation marker timestamps', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-since-rerun-receipt-'))
+  const home = path.join(base, 'home')
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const runDir = caseWithSession()
+    mutateState(runDir, (state) => {
+      state.phase = 'closed'
+      state.status = 'closed_unpublished'
+    })
+    writeFinal(runDir)
+    const finalFile = path.join(runDir, 'deliverables/FINAL.md')
+    const invalidatedAtMs = Date.parse('2026-12-21T12:00:00.000Z')
+    const marker = path.join(runDir, 'logs', 'present.invalidated.json')
+    fs.mkdirSync(path.dirname(marker), { recursive: true })
+    fs.writeFileSync(
+      marker,
+      JSON.stringify({ invalidated_at: new Date(invalidatedAtMs).toISOString(), session_id: SESSION, max_seq: null }),
+    )
+
+    const sessionFile = path.join(home, 'sessions', 'ws', SESSION, 'session.v4.jsonl')
+    writeSessionEvents(sessionFile, [
+      sessionHeader({ id: SESSION, cwd: path.dirname(path.dirname(runDir)) }),
+      { type: 'deliverables/presented', seq: 10, time: invalidatedAtMs - 1000, data: { files: ['deliverables/FINAL.md'] } },
+      { type: 'deliverables/presented', seq: 11, time: invalidatedAtMs + 1000, data: { files: ['deliverables/FINAL.md'] } },
+    ])
+
+    // Stale receipt predating invalidated_at must be rejected.
+    appendPresentReceipt(runDir, makePresentReceipt({
+      sessionId: SESSION,
+      seq: 10,
+      caseDir: runDir,
+      file: finalFile,
+      now: new Date(invalidatedAtMs - 1000).toISOString(),
+    }))
+    assert.throws(() => publishRun(runDir), /present evidence predates the latest rerun/)
+
+    // Replace with a fresh receipt postdating invalidated_at; publishRun succeeds.
+    fs.writeFileSync(path.join(runDir, 'logs', 'present.receipts.jsonl'), '')
+    appendPresentReceipt(runDir, makePresentReceipt({
+      sessionId: SESSION,
+      seq: 11,
+      caseDir: runDir,
+      file: finalFile,
+      now: new Date(invalidatedAtMs + 1000).toISOString(),
+    }))
+    assert.equal(publishRun(runDir).status, 'accepted_working_view')
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+    fs.rmSync(base, { recursive: true, force: true })
+  }
 })
 

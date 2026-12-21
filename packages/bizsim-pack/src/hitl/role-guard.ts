@@ -3,7 +3,7 @@ import { hasDecisionTypeAt } from '../lib/ledger.ts'
 import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, readJsonObject } from '../lib/read.ts'
 import { expandHome } from '../lib/setup-record.ts'
-import { hasOpaqueShellMetasyntax, scanShellWriteTargets } from '../lib/shell.ts'
+import { scanShellWriteTargets } from '../lib/shell.ts'
 import { errorCodeOf, isRecord } from '../lib/value.ts'
 import {
   SHELL_TOOLS,
@@ -435,12 +435,6 @@ function evaluateLeadBoundary(
   if (write) rawTargets = argPathsOf(toolName, toolArgs)
   else {
     const command = argCommandOf(toolArgs)
-    if (hasOpaqueShellMetasyntax(command)) {
-      return makeDeny(
-        BIZSIM_ERROR_CODES.MINEFIELD_ROLE_WRITE,
-        'role write denied: Lead cannot execute opaque dynamic or metaprogramming shell syntax inside a bound case',
-      )
-    }
     const scan = scanShellWriteTargets(command, shellCwd)
     rawTargets = scan.targets
     // A write whose target still contains expansion syntax could not be

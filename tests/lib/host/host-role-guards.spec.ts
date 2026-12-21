@@ -788,3 +788,26 @@ test('a host-marked view session cannot write case files through any write tool 
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('Lead cannot execute opaque dynamic shell syntax inside a bound case', () => {
+  const { tmp, runDir } = seedRestrictedCase({ phase: 'reviewed', withH2: true, restricted: false })
+  try {
+    const leadAgent = {
+      session: { header: { id: 'session-lead-opaque', cwd: runDir, agentPreset: 'lead', origin: 'user' } },
+    }
+    const fakeCtx = {
+      workingDirectory: { get: () => runDir },
+      get: () => undefined,
+    }
+    const denial = evaluateHostToolGuard(fakeCtx, {
+      name: 'bash',
+      arguments: { command: 'exec 3>work/out.txt' },
+      agent: leadAgent,
+    })
+    assert.ok(denial, 'Lead opaque dynamic bash syntax must be denied')
+    assert.equal(denial.info?.code, 'BIZSIM_HITL_SHELL_WRITE_DENIED')
+    assert.match(denial.reason, /HITL write denied|cannot be attributed/i)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

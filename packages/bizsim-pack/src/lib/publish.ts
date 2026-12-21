@@ -10,6 +10,7 @@ import {
   presentEvidenceInvalidation,
   receiptPath,
   type PresentReceiptRow,
+  type PresentWatermark,
 } from './present-receipt.ts'
 import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
 import { stateSchemaVersion } from './compat.ts'
@@ -152,26 +153,41 @@ export function publishRun(runDir: string): RunState {
   // Evidence from a different session only counts when it is provably newer
   // than the rerun (a real v4 event carries its time; a receipt its presented_at).
   const foreignWatermark = invalidation !== null && !watermarkApplies
+  const timeMsOf = (time: unknown): number => (
+    typeof time === 'number' ? time : typeof time === 'string' ? Date.parse(time) : Number.NaN
+  )
+  const watermarkAllowsEvidence = (
+    watermark: PresentWatermark,
+    opts: { seq: unknown; time: unknown; invalidatedAt: number },
+  ): boolean => {
+    switch (watermark.kind) {
+      case 'seq':
+        return typeof opts.seq === 'number' && Number.isInteger(opts.seq) && opts.seq > watermark.maxSeq
+      case 'since_rerun': {
+        // The rerun could not read the session log, so there is no sequence
+        // watermark. Fail closed on the marker's time: only evidence that
+        // postdates the rerun can publish the new iteration (BUG-908).
+        const ms = timeMsOf(opts.time)
+        return Number.isFinite(ms) && ms >= opts.invalidatedAt
+      }
+      default:
+        return assertNever(watermark)
+    }
+  }
   const afterInvalidation = (time: unknown): boolean => {
-    const ms = typeof time === 'number' ? time : typeof time === 'string' ? Date.parse(time) : Number.NaN
+    const ms = timeMsOf(time)
     return invalidation !== null && Number.isFinite(ms) && ms >= invalidation.at
   }
   if (invalidation !== null && receipt !== null) {
     const presentedAt = Date.parse(receipt.presented_at)
-    let staleSeq = false
-    if (watermarkApplies) {
-      switch (invalidation.watermark.kind) {
-        case 'seq':
-          staleSeq = !Number.isInteger(receipt.seq) || (receipt.seq as number) <= invalidation.watermark.maxSeq
-          break
-        case 'since_rerun':
-          staleSeq = false
-          break
-        default:
-          return assertNever(invalidation.watermark)
-      }
-    }
-    if (!Number.isFinite(presentedAt) || presentedAt < invalidation.at || staleSeq) {
+    const allowed = watermarkApplies
+      ? watermarkAllowsEvidence(invalidation.watermark, {
+        seq: receipt.seq,
+        time: presentedAt,
+        invalidatedAt: invalidation.at,
+      })
+      : true
+    if (!Number.isFinite(presentedAt) || presentedAt < invalidation.at || !allowed) {
       fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
     }
   }
@@ -199,17 +215,11 @@ export function publishRun(runDir: string): RunState {
         if (!isPresentedFinal(event, final.path, runDir)) return false
         if (invalidation === null) return true
         if (watermarkApplies) {
-          switch (invalidation.watermark.kind) {
-            case 'since_rerun':
-              // The rerun could not read the session log, so there is no sequence
-              // watermark. Fail closed on the marker's time: only evidence that
-              // postdates the rerun can publish the new iteration (BUG-908).
-              return afterInvalidation(event.time)
-            case 'seq':
-              return typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.watermark.maxSeq
-            default:
-              return assertNever(invalidation.watermark)
-          }
+          return watermarkAllowsEvidence(invalidation.watermark, {
+            seq: event.seq,
+            time: event.time,
+            invalidatedAt: invalidation.at,
+          })
         }
         // Foreign watermark: only a presentation newer than the rerun counts.
         return afterInvalidation(event.time)
