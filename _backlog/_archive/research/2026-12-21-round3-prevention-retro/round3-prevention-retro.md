@@ -17,7 +17,7 @@ intent: Round 3 收口后，基于三轮 126 个 bug 与仓库真实结构数据
      - 静态猜任意 Bash 写目标（`BUG-910..916`，7 P0）：`shell.ts`（1,834 行）+ `egress.ts`（1,698 行）+ `role-guard.ts`（618 行）= **4,150 行**，属不可判定问题（莱斯定理），补一个特例就开新绕过面。
      - 零依赖手写解析器缺少统一预算原语（`BUG-928..937`，3 P0 + 7 P1/P2）：`session-log.ts` 多处各自写 zstd 循环（`BUG-931` 漏调），`ingest-pdf.ts` 循环缺少统一步数/输出预算。
   2. **构造期允许「写错」（~18 张）**：
-     - 手抄第二份事实或清单：`BUG-894`（手列 `projectionFingerprint` 字段）、`BUG-897/898`（三处重复 stale-owner 判定）、`BUG-899`（`retry-breaker` 自建只读清单且仅豁免了 observer 没豁免 guard）、`BUG-903`（`doctor`/`list` 校验分叉）、`BUG-922`（`renderDecisionPack` 没复用权威 `checkBrief`）。
+     - 手抄第二份事实或清单：`BUG-894`（手列 `projectionFingerprint` 字段）、`BUG-897/898`（三处重复 stale-owner 判定）、`BUG-899`（`retry-breaker` 自建只读清单；核查源码后确认 observer 与 guard 两侧均已豁免只读调用，Track 2 将其单主人穷尽收口至 `BIZSIM_HOST_TOOL_READONLY`）、`BUG-903`（`doctor`/`list` 校验分叉）、`BUG-922`（`renderDecisionPack` 没复用权威 `checkBrief`）。
      - 调用方手工记住的义务：`BUG-902`（各子命令各写 `BSIM_CASES` 检查）、`BUG-905`/`907`/`890`（调用方漏调锁或 `assertAgentPack`）。
      - Fail-open 哨兵值与非穷尽分支：`BUG-908`（`max_seq: null` 同时表示无水位和日志不可读，fail-open）、`BUG-895`（`superseded` 掉进兜底分支成 `running`）。
   3. **假 Mock、工具链盲区与流程内耗（~11 张）**：
@@ -28,13 +28,13 @@ intent: Round 3 收口后，基于三轮 126 个 bug 与仓库真实结构数据
 
 ### 第 1 层：封死两个无限 P0 黑洞（Track 1：`shell-fence-fail-closed-and-parser-budget`）
 1. **动态 Bash 元语法 fail-closed 边界 + `R-060`**：在 `shell.ts` 增加 `hasOpaqueShellMetasyntax(command)`（仅扫 `shellCodeOnly`），在受管 case 内对 `<(`/`>(`、`${!`、`exec` FD 重定向、`declare -n`/`typeset -n`/`local -n`/`alias`/`shopt`/`enable`/函数定义及动态命令头直接 fail-closed 拒绝，停止无限模拟任意 Bash 语法。
-2. **统一 `ParseBudget` 原语 + 单一有界 zstd 帧迭代器**：新建 `parse-budget` 模块（待 Track 1 落地），把 `session-log.ts` 的 4 条 zstd 循环收口到 `forEachBoundedZstdFrame`，在 `ingest-pdf.ts` 用统一步数/输出预算替换分散计数器。
+2. **统一 `ParseBudget` 原语 + 单一有界 zstd 帧迭代器**：新建 `packages/bizsim-pack/src/lib/parse-budget.ts`，把 `session-log.ts` 的 4 条 zstd 循环收口到 `forEachBoundedZstdFrame`，在 `ingest-pdf.ts` 用统一步数/输出预算替换分散计数器。
 
 ### 第 2 层：删除第二实现、调用方义务与 fail-open 哨兵（Track 2：`single-owner-structural-prevention`）
 1. `cli-main.ts` 唯一分发入口拦截 `BSIM_CASES`（仅豁免结构化诊断命令 `doctor`）。
 2. `trace.ts` 导出唯一 `canRelinkStaleOwner`，供 `attachSession`、`validateEnterTarget`、`ownerAllowsLink` 复用。
 3. `projectionFingerprint` 改为全量规范化 `canonicalJson(data)` 哈希/序列化，杜绝漏字段。
-4. `typed-tools.ts` 导出穷尽类型 `BIZSIM_HOST_TOOL_READONLY`，`retry-breaker.ts` 在 observer **与** guard 两侧共用（同时修掉已触发熔断器仍误拦 `bizsim_check`/只读 `bizsim_calc` 的 live bug）。
+4. `typed-tools.ts` 导出穷尽类型 `BIZSIM_HOST_TOOL_READONLY` 与 `isReadOnlyBizSimHostTool`，`retry-breaker.ts` 通过单一 `isBreakerExemptToolCall` 在 observer 与 guard 两侧共用（核查现状两者已均豁免只读调用，本项为单主人穷尽收口）。
 5. `mutateState` / `mutateStateWithAudit` 默认在锁内强制 `assertAgentPack`（仅 `allowPackMismatch: true` 显式放行），并提供 `withGuardedCaseLock`。
 6. `PresentWatermark` 改判别联合类型 `{ kind: 'seq'; maxSeq: number } | { kind: 'since_rerun' }`，消除 `maxSeq: null` fail-open 哨兵。
 7. `situation.ts` / `stage-spine.ts` 用穷尽 `switch` + `assertNever` 分类 `RUN_STATUSES`。
@@ -42,7 +42,7 @@ intent: Round 3 收口后，基于三轮 126 个 bug 与仓库真实结构数据
 ### 第 3 层：升级 3 个真有牙齿的验证底座（Track 3：`submit-time-verification-hardening`）
 1. `dsh-client-contracts.spec.ts` 从真实 `vendor/dsh` 源码 AST 发现所有客户端服务，校验 `ctx.get('<service>')` 与 whole-client 测试中的 fake `.provide(...)`，根治 `BUG-893`。
 2. `state-sequence-invariants.spec.ts` 引入 `fast-check`（复用 `vendor/dsh`，零新依赖）+ **故障动作**（不可读 `DSH_HOME`、坏失效标记、pack mismatch、拒绝命令）做确定性状态序列 PBT。
-3. 把 Guard 6 格决策表做成可执行代码夹具 `guard-contract` helper 与对应 spec（待 Track 3 落地），而非 Markdown 正则检表。
+3. 把 Guard 6 格决策表做成可执行代码夹具 `tests/helpers/guard-contract.ts` 与 `tests/hitl/guard-contract.spec.ts`，而非 Markdown 正则检表。
 
 ### 第 4 层：低摩擦收口与治理卫生（并入 Track 3）
 - `verify:closeout` 补入 `test:checks`（+ 同步 `docs/engineering/testing.md`、`dev-loop.md`、`tasks.md` 模板、`verify-entry.test.ts`）。
