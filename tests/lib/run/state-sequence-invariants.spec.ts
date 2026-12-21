@@ -1,6 +1,7 @@
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
@@ -10,7 +11,9 @@ import {
   TRANSITIONS,
   deriveCurrent,
   isTransitionAllowed,
+  mutateState,
   readState,
+  withGuardedCaseLock,
   writeCurrent,
 } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { deriveCompass, nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.ts'
@@ -23,6 +26,7 @@ import { researchApprovalOf } from '../../../packages/bizsim-pack/src/lib/resear
 import { webEgressDecision } from '../../../packages/bizsim-pack/src/hitl/egress.ts'
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts'
 import { appendPresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
+import { packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.ts'
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
 import { decisionRows } from '../../../packages/bizsim-pack/src/lib/decisions.ts'
 import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
@@ -41,7 +45,7 @@ import {
   writePevLane,
   writeScenarios,
 } from '../../helpers/run.ts'
-import { BP } from '../../helpers/paths.ts'
+import { BP, ROOT } from '../../helpers/paths.ts'
 import { fileHashes } from '../../helpers/hash.ts'
 import { sessionHeader, writeSessionEvents } from '../../helpers/session-events.ts'
 
@@ -496,3 +500,253 @@ test('a reviewed H2 does not validate a later candidate comparison set', async (
   assert.equal(closed.status, 2, 'the run must not close on the reviewed H2')
   assert.equal(readState(runDir).phase, 'validated')
 })
+
+type FaultAction =
+  | 'present_fresh'
+  | 'rerun_normal'
+  | 'rerun_unreadable_home'
+  | 'corrupt_invalidation_marker'
+  | 'pack_mismatch_refusal'
+  | 'attempt_publish'
+  | 'research_approve'
+  | 'research_reject'
+  | 'research_block'
+
+interface FcArb<T> {
+  readonly _type?: T
+}
+
+interface FcPbtApi {
+  assert: (prop: unknown, params?: { seed?: number; numRuns?: number }) => void
+  property: <T>(arb: FcArb<T>, fn: (v: T) => void) => unknown
+  array: <T>(arb: FcArb<T>, opts?: { minLength?: number; maxLength?: number }) => FcArb<T[]>
+  constantFrom: <T>(...vs: T[]) => FcArb<T>
+}
+
+const fc = createRequire(path.join(ROOT, 'vendor/dsh/package.json'))('fast-check') as FcPbtApi
+
+test('fault-injected fast-check state-sequence PBT preserves derived views, refusal atomicity, and fail-closed publish', () => {
+  const actionsArb = fc.constantFrom<FaultAction>(
+    'present_fresh',
+    'rerun_normal',
+    'rerun_unreadable_home',
+    'corrupt_invalidation_marker',
+    'pack_mismatch_refusal',
+    'attempt_publish',
+    'research_approve',
+    'research_reject',
+    'research_block',
+  )
+
+  const cachedPack = packIdentity()
+  const templateRoot = tempDir('fc-pbt-tmpl-')
+  const templateRun = path.join(templateRoot, 'case-pbt')
+  seedReviewedCase(templateRun)
+  setState(templateRun, { session_id: 'session-pbt', agent_pack: cachedPack })
+  writeFinal(templateRun)
+  writeCurrent(templateRun)
+  appendPresentReceipt(templateRun, {
+    schema: 1,
+    session_id: 'session-pbt',
+    path: 'deliverables/FINAL.md',
+    seq: 1,
+    call_id: null,
+    turn: null,
+    presented_at: new Date().toISOString(),
+    pack: null,
+  })
+  const url = 'https://example.test/pbt'
+  const basePlan: Record<string, unknown> = {
+    schema: 1,
+    plan_id: 'PBT-P1',
+    gap_basis_refs: ['B-1'],
+    purpose: 'pbt check',
+    urls: [{ url, purpose: 'benchmark' }],
+    limits: { max_pages: 1 },
+    output_handling: 'summarize in basis/sources.json',
+    status: 'approved',
+    approved_by: null,
+  }
+  fs.mkdirSync(path.join(templateRun, 'research'), { recursive: true })
+  fs.writeFileSync(path.join(templateRun, 'research/plan.json'), `${JSON.stringify(basePlan, null, 2)}\n`, 'utf8')
+
+  fc.assert(
+    fc.property(fc.array(actionsArb, { minLength: 4, maxLength: 10 }), (actions: FaultAction[]) => {
+      const root = tempDir('fc-pbt-')
+      const home = path.join(root, 'home')
+      const missingHome = path.join(root, 'missing-home')
+      const ws = path.join(root, 'ws')
+      const runDir = path.join(ws, 'runs', 'case-pbt')
+      const previousHome = process.env.DSH_HOME
+      process.env.DSH_HOME = home
+      try {
+        fs.mkdirSync(path.dirname(runDir), { recursive: true })
+        fs.cpSync(templateRun, runDir, { recursive: true })
+        const sessionFile = path.join(home, 'sessions', 'ws', 'session-pbt', 'session.v4.jsonl')
+        writeSessionEvents(sessionFile, [
+          sessionHeader({ id: 'session-pbt', cwd: ws }),
+          { type: 'deliverables/presented', seq: 1, time: Date.now(), data: { files: ['deliverables/FINAL.md'] } },
+        ])
+        const planFile = path.join(runDir, 'research/plan.json')
+        const plan: Record<string, unknown> = { ...basePlan }
+        const writePlan = (): void => {
+          fs.writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`, 'utf8')
+        }
+
+        let nextSeq = 2
+        let lastReceiptSeq: number | null = 1
+        let staleSinceRerun = false
+        let markerCorrupt = false
+        let researchApproved = false
+        let blocked = false
+
+        const closeToUnpublished = (): void => {
+          setState(runDir, { phase: 'closed', status: blocked ? 'blocked' : 'closed_unpublished' })
+          writeCurrent(runDir)
+        }
+
+        for (const action of actions) {
+          if (action === 'present_fresh') {
+            const markerFile = path.join(runDir, 'logs/present.invalidated.json')
+            let timeMs = Date.now()
+            if (fs.existsSync(markerFile) && !markerCorrupt) {
+              const marker = JSON.parse(fs.readFileSync(markerFile, 'utf8')) as { invalidated_at?: string }
+              const parsed = typeof marker.invalidated_at === 'string' ? Date.parse(marker.invalidated_at) : Number.NaN
+              if (Number.isFinite(parsed)) timeMs = Math.max(timeMs, parsed + 1000)
+            }
+            const seq = nextSeq
+            nextSeq += 1
+            fs.appendFileSync(
+              sessionFile,
+              `${JSON.stringify({ type: 'deliverables/presented', seq, time: timeMs, data: { files: ['deliverables/FINAL.md'] } })}\n`,
+            )
+            appendPresentReceipt(runDir, {
+              schema: 1,
+              session_id: 'session-pbt',
+              path: 'deliverables/FINAL.md',
+              seq,
+              call_id: null,
+              turn: null,
+              presented_at: new Date(timeMs).toISOString(),
+              pack: null,
+            })
+            lastReceiptSeq = seq
+            if (!markerCorrupt) staleSinceRerun = false
+          } else if (action === 'rerun_normal' || action === 'rerun_unreadable_home') {
+            if (blocked) {
+              const before = fileHashes(runDir)
+              assert.throws(
+                () => rerun.run({ positional: ['rerun', runDir], flags: { reason: `pbt-${action}` } }),
+                /cannot rerun a blocked run|rerun is allowed at/,
+              )
+              assert.deepEqual(fileHashes(runDir), before, 'refused rerun on blocked case must leave files unchanged')
+            } else {
+              const prev: string | undefined = process.env.DSH_HOME
+              if (action === 'rerun_unreadable_home') process.env.DSH_HOME = missingHome
+              try {
+                setState(runDir, { phase: 'reviewed', status: 'human_review_needed' })
+                writeCurrent(runDir)
+                rerun.run({ positional: ['rerun', runDir], flags: { reason: `pbt-${action}` } })
+                if (action === 'rerun_unreadable_home') {
+                  const marker = JSON.parse(fs.readFileSync(path.join(runDir, 'logs/present.invalidated.json'), 'utf8')) as {
+                    max_seq: number | null
+                  }
+                  assert.equal(
+                    marker.max_seq,
+                    lastReceiptSeq,
+                    'unreadable DSH_HOME during rerun must preserve receipt seq or emit null/since_rerun watermark',
+                  )
+                }
+              } finally {
+                if (prev === undefined) delete process.env.DSH_HOME
+                else process.env.DSH_HOME = prev
+              }
+              lastReceiptSeq = null
+              staleSinceRerun = true
+              markerCorrupt = false
+              fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
+              fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `FINAL-${nextSeq}\n`, 'utf8')
+              closeToUnpublished()
+            }
+          } else if (action === 'corrupt_invalidation_marker') {
+            fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true })
+            const bad = nextSeq % 2 === 0
+              ? '{corrupt-marker'
+              : JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: 'session-pbt', max_seq: -1 })
+            fs.writeFileSync(path.join(runDir, 'logs/present.invalidated.json'), `${bad}\n`, 'utf8')
+            markerCorrupt = true
+            staleSinceRerun = true
+          } else if (action === 'pack_mismatch_refusal') {
+            const originalPack = readState(runDir).agent_pack
+            setState(runDir, { agent_pack: { ...cachedPack, digest: 'f'.repeat(64), behaviorDigest: 'f'.repeat(64) } })
+            const before = fileHashes(runDir)
+            assert.throws(() => { mutateState(runDir, (draft) => { draft.iteration += 1 }) }, /agent pack mismatch/)
+            assert.throws(() => { withGuardedCaseLock(runDir, () => true) }, /agent pack mismatch/)
+            assert.deepEqual(fileHashes(runDir), before, 'pack mismatch refusal must leave all files byte-identical')
+            setState(runDir, { agent_pack: originalPack })
+          } else if (action === 'attempt_publish') {
+            closeToUnpublished()
+            if (staleSinceRerun || markerCorrupt || blocked) {
+              const before = fileHashes(runDir)
+              const beforeRev = readState(runDir).revision
+              assert.throws(() => publishRun(runDir))
+              const after = fileHashes(runDir)
+              delete before['logs/checks.md']
+              delete after['logs/checks.md']
+              assert.deepEqual(after, before, 'refused publishRun must leave state and artifacts unchanged')
+              assert.equal(readState(runDir).revision, beforeRev)
+            } else {
+              assert.equal(publishRun(runDir).status, 'accepted_working_view')
+            }
+          } else if (action === 'research_approve') {
+            if (!blocked) {
+              setState(runDir, { phase: 'basis', status: 'draft_by_agent' })
+              writeCurrent(runDir)
+              const decId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human', note: 'plan=PBT-P1' })
+              plan.approved_by = decId
+              writePlan()
+              researchApproved = true
+            }
+            assert.equal(researchApprovalOf(runDir, plan).approved, researchApproved && !blocked)
+            if (researchApproved && !blocked) assert.equal(webEgressDecision(runDir, 'web_fetch', { url }), null)
+            else assert.ok(webEgressDecision(runDir, 'web_fetch', { url }))
+          } else if (action === 'research_reject') {
+            if (blocked) {
+              const before = fileHashes(runDir)
+              assert.throws(() => appendDecision(runDir, { type: 'research_approve', option: 'reject', note: 'pbt revoke' }))
+              assert.deepEqual(fileHashes(runDir), before, 'refused research_reject on blocked case must leave files unchanged')
+            } else {
+              setState(runDir, { phase: 'basis', status: 'draft_by_agent' })
+              writeCurrent(runDir)
+              appendDecision(runDir, { type: 'research_approve', option: 'reject', note: 'pbt revoke' })
+              researchApproved = false
+            }
+            assert.equal(researchApprovalOf(runDir, plan).approved, false)
+            assert.ok(webEgressDecision(runDir, 'web_fetch', { url }))
+          } else {
+            if (readState(runDir).phase === 'closed' || blocked) {
+              const before = fileHashes(runDir)
+              assert.throws(
+                () => appendDecision(runDir, { type: 'block_disposition', option: 'block', note: 'pbt halt' }),
+                /closed run|terminal|already blocked/i,
+              )
+              assert.deepEqual(fileHashes(runDir), before, 'refused block_disposition on terminal/blocked case must leave files unchanged')
+            } else {
+              appendDecision(runDir, { type: 'block_disposition', option: 'block', note: 'pbt halt' })
+              blocked = true
+              assert.equal(readState(runDir).status, 'blocked')
+              assert.equal(researchApprovalOf(runDir, plan).approved, false)
+              assert.ok(webEgressDecision(runDir, 'web_fetch', { url }))
+            }
+          }
+
+          assertDerivedViewsAgree(runDir)
+        }
+      } finally {
+        if (previousHome === undefined) delete process.env.DSH_HOME
+        else process.env.DSH_HOME = previousHome
+      }
+    }),
+    { seed: 20261221, numRuns: 20 },
+  )
+}, 60_000)

@@ -262,6 +262,11 @@ invariant true, not the smallest diff that makes the recorded example pass:
   where it is generated; editing the output is a symptom patch the next run
   erases.
 
+Before editing, answer three construction-time anti-drift questions:
+1. **删副本（delete the duplicate）**: does this rule exist in two places? Merge to one owner instead of synchronizing two copies.
+2. **上收唯一入口（hoist to the single entry）**: is every caller expected to remember a guard? Move the guard into the dispatcher, lock helper, or shared constructor so forgetting is impossible.
+3. **消 fail-open 哨兵与非穷尽分支（replace sentinels & fallthroughs）**: does a nullable sentinel or `if/else` default mask "unreadable / unknown" as "ok"? Replace it with a discriminated union and exhaustive `switch` + `assertNever`.
+
 If the fix requires `vendor/dsh`, stop: the vendor is read-only (root
 [AGENTS.md](../../AGENTS.md)).
 
@@ -289,11 +294,12 @@ describes the fix.
 
 In a cluster, each card keeps its own `## 红绿证据` and `- 永久回归:`; a shared
 test file is fine, but each card's case/title names its own symptom, so each
-proof says what it observes. Each card's reverse patch is the minimal hunk(s)
-that reintroduce *its* symptom, not the whole cluster diff. If the members share
-one hunk the patches may be identical; `prove-red` still runs each card's test.
-The change's delivery record reports the aggregate; the cards carry the
-per-symptom proof.
+proof says what it observes. Each card's reverse patch is the minimal hunk(s) that reintroduce *its* symptom,
+not the whole cluster diff. When coupled cluster fixes touch one shared invariant
+hunk, members may share that minimal-scope reverse patch — provided each card
+still owns its own distinct symptom test and its own `pnpm backlog:prove-red`
+RED→GREEN run. The change's delivery record reports the aggregate; the cards
+carry the per-symptom proof.
 
 `已落修` is the claim that the fix is in the tree and the experiment reproduces;
 it is not the review. The card keeps `fix: <change>` and the evidence.
@@ -301,7 +307,11 @@ it is not the review. The card keeps `fix: <change>` and the evidence.
 When the fix adds or changes a guard, fill the change design's
 `Guard Decision Table` first: 缺省 / malformed / 旧版本或旧身份 / 新身份 /
 同 session & 新 session / 失败后重试 (a governance guard also adds symlink and
-unreadable input). A guard is a new contract, not a side effect of the fix.
+unreadable input), and wire the guard into the executable harness
+[guard-contract.ts](../../tests/helpers/guard-contract.ts) /
+[guard-contract.spec.ts](../../tests/hitl/guard-contract.spec.ts) instead of
+relying on prose checklists. A guard is a new contract, not a side effect of the
+fix.
 
 ## Step 7 — land the fix change
 

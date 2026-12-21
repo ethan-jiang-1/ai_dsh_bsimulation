@@ -20,7 +20,7 @@
 - 失败类: <what this change can break (schema / prompt / loader / persistence / browser / CLI exit / rule drift)>
 - 选层理由: <why the chosen lane is the lowest one that sees that class — name the cheaper rung and why it is blind>
 - 台阶: <1-5 per docs/engineering/testing.md "Evidence ladder for the pack", or n/a>
-- 实际跑了什么: <!-- when 影响面 touches packages/bizsim-pack/src or scripts, name test:spec and test:e2e, or pnpm verify:closeout / pnpm test -->
+- 实际跑了什么: <!-- when 影响面 touches packages/bizsim-pack/src or scripts, name test:spec and test:e2e, or pnpm verify:closeout (includes test:checks) / pnpm test -->
 - 证据坐标:
 - 先红检查:
 - 未执行的检查: <!-- `none` ONLY when all required suites actually ran; otherwise list every unrun required suite explicitly. `pnpm verify` is not a test lane -->

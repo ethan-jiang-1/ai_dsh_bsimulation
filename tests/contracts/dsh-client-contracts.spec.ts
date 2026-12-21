@@ -609,3 +609,320 @@ test('recursive vendor/dsh SlotMap walk validates every client slot registration
   assert.equal(negUnkeyed.violations.length, 1, `expected unkeyed keyed-slot error, got ${JSON.stringify(negUnkeyed.violations)}`)
   assert.match(negUnkeyed.violations[0] ?? '', /without required key/)
 })
+
+/**
+ * Zero-allowlist client service discovery from read-only `vendor/dsh`:
+ * 1) `vendor/dsh/packages/<...>/src/client/` (all `.ts`/`.tsx` files, excluding tests):
+ *    - `<expr>.provide('<name>', ...)` (ctx.provide, ctx.reflect.provide, rootCtx.reflect.provide)
+ *    - `super(ctx, '<name>', ...)` (Cordis Service subclasses)
+ *    - `declare module '@deepseek-ai/cordis' { interface Context { ... } }`
+ * 2) `vendor/dsh/packages/<...>/lib/typert.remote-client.d.ts`:
+ *    - keys of `interface TypertRemoteNamespaceMap` registered as `remote.<ns>`
+ */
+function collectDshClientServices(): Set<string> {
+  const services = new Set<string>()
+  const walkFiles = (dir: string, pred: (full: string) => boolean, out: string[] = []): string[] => {
+    if (!fs.existsSync(dir)) return out
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.') || entry.name === 'tests' || entry.name === '__tests__') continue
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walkFiles(full, pred, out)
+      else if (pred(full)) out.push(full)
+    }
+    return out
+  }
+
+  const clientFiles = walkFiles(
+    path.join(ROOT, 'vendor/dsh/packages'),
+    (full) => {
+      const norm = full.replaceAll('\\', '/')
+      return /\.(ts|tsx)$/.test(norm) && !norm.endsWith('.d.ts') && norm.includes('/src/client/')
+    },
+  ).sort()
+  for (const file of clientFiles) {
+    const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, scriptKindFor(file))
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'provide') {
+        const arg0 = node.arguments[0]
+        if (arg0 && ts.isStringLiteral(arg0)) services.add(arg0.text)
+      }
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.SuperKeyword && node.arguments.length >= 2) {
+        const arg1 = node.arguments[1]
+        if (arg1 && ts.isStringLiteral(arg1)) services.add(arg1.text)
+      }
+      if (
+        ts.isModuleDeclaration(node)
+        && ts.isStringLiteral(node.name)
+        && node.name.text === '@deepseek-ai/cordis'
+        && node.body
+        && ts.isModuleBlock(node.body)
+      ) {
+        for (const stmt of node.body.statements) {
+          if (ts.isInterfaceDeclaration(stmt) && stmt.name.text === 'Context') {
+            for (const member of stmt.members) {
+              const name = member.name
+              if (name && (ts.isIdentifier(name) || ts.isStringLiteral(name))) services.add(name.text)
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+
+  const remoteDts = walkFiles(
+    path.join(ROOT, 'vendor/dsh/packages'),
+    full => full.replaceAll('\\', '/').endsWith('/lib/typert.remote-client.d.ts'),
+  ).sort()
+  for (const file of remoteDts) {
+    const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
+    const visit = (node: ts.Node): void => {
+      if (ts.isInterfaceDeclaration(node) && node.name.text === 'TypertRemoteNamespaceMap') {
+        for (const member of node.members) {
+          const name = member.name
+          if (name && (ts.isStringLiteral(name) || ts.isIdentifier(name))) services.add(`remote.${name.text}`)
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+
+  return services
+}
+
+function findClientServiceLookupViolations(
+  fileLabel: string,
+  sourceText: string,
+  validServices: ReadonlySet<string>,
+): { violations: string[]; lookups: string[] } {
+  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, scriptKindFor(fileLabel))
+  const violations: string[] = []
+  const lookups: string[] = []
+  const ctxNames = new Set(['ctx', 'scope', 'pluginCtx'])
+
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node)
+      && ts.isPropertyAccessExpression(node.expression)
+      && node.expression.name.text === 'get'
+      && ts.isIdentifier(node.expression.expression)
+      && ctxNames.has(node.expression.expression.text)
+    ) {
+      const arg0 = node.arguments[0]
+      if (arg0 && ts.isStringLiteral(arg0)) {
+        lookups.push(arg0.text)
+        if (!validServices.has(arg0.text)) {
+          violations.push(`${fileLabel}: ${node.expression.expression.text}.get('${arg0.text}') is absent from vendor/dsh client services`)
+        }
+      }
+    }
+    if (
+      ts.isCallExpression(node)
+      && ts.isPropertyAccessExpression(node.expression)
+      && node.expression.name.text === 'inject'
+      && ts.isIdentifier(node.expression.expression)
+      && ctxNames.has(node.expression.expression.text)
+    ) {
+      const arg0 = node.arguments[0]
+      if (arg0 && ts.isArrayLiteralExpression(arg0)) {
+        for (const el of arg0.elements) {
+          if (ts.isStringLiteral(el)) {
+            lookups.push(`ctx.inject:${el.text}`)
+            if (!validServices.has(el.text)) {
+              violations.push(
+                `${fileLabel}: ${node.expression.expression.text}.inject(['${el.text}']) is absent from vendor/dsh client services`,
+              )
+            }
+          }
+        }
+      }
+    }
+    if (
+      ts.isVariableDeclaration(node)
+      && ts.isIdentifier(node.name)
+      && node.name.text === 'inject'
+      && node.initializer
+    ) {
+      const init = ts.isAsExpression(node.initializer) ? node.initializer.expression : node.initializer
+      if (ts.isArrayLiteralExpression(init)) {
+        for (const el of init.elements) {
+          if (ts.isStringLiteral(el)) {
+            lookups.push(`inject:${el.text}`)
+            if (!validServices.has(el.text)) {
+              violations.push(`${fileLabel}: export const inject names '${el.text}', which is absent from vendor/dsh client services`)
+            }
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return { violations, lookups }
+}
+
+function findTestFakeServiceViolations(
+  fileLabel: string,
+  sourceText: string,
+  validServices: ReadonlySet<string>,
+): string[] {
+  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, scriptKindFor(fileLabel))
+  const violations: string[] = []
+
+  const checkGetHandlerBody = (fnNode: ts.FunctionLikeDeclaration): void => {
+    const param = fnNode.parameters[0]
+    if (!param || !ts.isIdentifier(param.name)) return
+    const paramName = param.name.text
+    const body = fnNode.body
+    if (!body) return
+    const scan = (node: ts.Node): void => {
+      if (
+        ts.isBinaryExpression(node)
+        && (
+          node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken
+          || node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken
+        )
+      ) {
+        const leftId = ts.isIdentifier(node.left) && node.left.text === paramName
+        const rightId = ts.isIdentifier(node.right) && node.right.text === paramName
+        const lit = leftId && ts.isStringLiteral(node.right)
+          ? node.right.text
+          : rightId && ts.isStringLiteral(node.left)
+            ? node.left.text
+            : null
+        if (lit !== null && !validServices.has(lit)) {
+          violations.push(`${fileLabel}: fake ctx get() matches nonexistent vendor/dsh service '${lit}'`)
+        }
+      }
+      if (ts.isCaseClause(node) && ts.isStringLiteral(node.expression) && !validServices.has(node.expression.text)) {
+        violations.push(`${fileLabel}: fake ctx get() case matches nonexistent vendor/dsh service '${node.expression.text}'`)
+      }
+      if (
+        ts.isElementAccessExpression(node)
+        && ts.isObjectLiteralExpression(node.expression)
+        && ts.isIdentifier(node.argumentExpression)
+        && node.argumentExpression.text === paramName
+      ) {
+        for (const prop of node.expression.properties) {
+          if (ts.isPropertyAssignment(prop) && (ts.isStringLiteral(prop.name) || ts.isIdentifier(prop.name))) {
+            if (!validServices.has(prop.name.text)) {
+              violations.push(`${fileLabel}: fake ctx get() map exposes nonexistent vendor/dsh service '${prop.name.text}'`)
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, scan)
+    }
+    scan(body)
+  }
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'provide') {
+      const arg0 = node.arguments[0]
+      if (arg0 && ts.isStringLiteral(arg0) && !validServices.has(arg0.text)) {
+        violations.push(`${fileLabel}: fake .provide('${arg0.text}', ...) registers nonexistent vendor/dsh service`)
+      }
+    }
+    if (
+      ts.isCallExpression(node)
+      && ts.isIdentifier(node.expression)
+      && (node.expression.text === 'makeMinimalPluginCtx' || node.expression.text === 'makePluginCtx')
+    ) {
+      const arg0 = node.arguments[0]
+      if (arg0 && ts.isObjectLiteralExpression(arg0)) {
+        for (const prop of arg0.properties) {
+          if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'get') {
+            if (ts.isArrowFunction(prop.initializer) || ts.isFunctionExpression(prop.initializer)) {
+              checkGetHandlerBody(prop.initializer)
+            }
+          } else if (ts.isMethodDeclaration(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'get') {
+            checkGetHandlerBody(prop)
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return violations
+}
+
+test('real vendor/dsh client services validate src/client ctx.get/inject and whole-client fake service handlers', () => {
+  const validServices = collectDshClientServices()
+  for (const required of [
+    'workspaces',
+    'userQuestionPanels',
+    'layout',
+    'sessions',
+    'uiWorkspace',
+    'conversation',
+    'remote.agentPresets',
+    'sidebarRight',
+    'slots',
+    'locale',
+    'remote',
+  ]) {
+    assert.equal(validServices.has(required), true, `expected vendor/dsh discovery to include '${required}'`)
+  }
+  assert.equal(validServices.has('inputActions'), false, 'inputActions is a slot prop, not a Cordis ctx service')
+  assert.equal(validServices.has('sessionController'), false, 'host-only sessionController must not leak into client services')
+  assert.equal(validServices.has('typertGateway'), false, 'host-only typertGateway must not leak into client services')
+
+  const clientViolations: string[] = []
+  const seenLookups = new Set<string>()
+  for (const file of walkClientCode(CLIENT_SRC_DIR)) {
+    const rel = path.relative(ROOT, file).replaceAll('\\', '/')
+    const res = findClientServiceLookupViolations(rel, fs.readFileSync(file, 'utf8'), validServices)
+    clientViolations.push(...res.violations)
+    for (const item of res.lookups) seenLookups.add(item)
+  }
+  assert.deepEqual(clientViolations, [], `client service lookup violations:\n${clientViolations.join('\n')}`)
+  assert.ok(seenLookups.size >= 8, `expected >= 8 real client service lookups, got ${seenLookups.size}`)
+
+  const contractsDir = path.join(ROOT, 'tests/contracts')
+  const wholeClientFiles = fs.readdirSync(contractsDir)
+    .filter(name => /^dsh-whole-client-.*\.vitest\.ts$/.test(name))
+    .sort()
+    .map(name => path.join(contractsDir, name))
+  wholeClientFiles.push(path.join(contractsDir, 'dsh-slot-runtime.vitest.ts'))
+  wholeClientFiles.push(path.join(ROOT, 'tests/helpers/whole-client-harness.ts'))
+  wholeClientFiles.push(path.join(ROOT, 'tests/contracts/cockpit-client-interactions.spec.ts'))
+  assert.ok(wholeClientFiles.length >= 5, 'expected whole-client + slot-runtime suites + harness to be scanned')
+
+  const fakeViolations: string[] = []
+  for (const file of wholeClientFiles) {
+    const rel = path.relative(ROOT, file).replaceAll('\\', '/')
+    fakeViolations.push(...findTestFakeServiceViolations(rel, fs.readFileSync(file, 'utf8'), validServices))
+  }
+  assert.deepEqual(fakeViolations, [], `fake test service violations:\n${fakeViolations.join('\n')}`)
+})
+
+test('negative controls: client service verifier catches ctx.get(inputActions), fake provide, and fake get handlers', () => {
+  const validServices = collectDshClientServices()
+  const badLookup = findClientServiceLookupViolations('synthetic/viewer-lock.ts', `
+    export const inject = ['slots', 'inputActions'] as const;
+    export function read(ctx) {
+      ctx.inject(['sessionController'], () => {});
+      return ctx.get('inputActions');
+    }
+  `, validServices)
+  assert.equal(
+    badLookup.violations.length,
+    3,
+    `expected 3 violations (inject const + ctx.inject + ctx.get), got ${JSON.stringify(badLookup.violations)}`,
+  )
+  assert.match(badLookup.violations.join('\n'), /inputActions/)
+  assert.match(badLookup.violations.join('\n'), /sessionController/)
+
+  const badFake = findTestFakeServiceViolations('synthetic/whole-client.vitest.ts', `
+    ctx.provide('inputActions', {});
+    ctx.reflect.provide('inputActions', {});
+    const fakeCtx = makeMinimalPluginCtx({
+      get: (n) => (n === 'inputActions' ? {} : undefined),
+    });
+  `, validServices)
+  assert.equal(badFake.length, 3, `expected 3 fake-service violations, got ${JSON.stringify(badFake)}`)
+  assert.match(badFake.join('\n'), /inputActions/)
+})

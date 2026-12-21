@@ -15,7 +15,7 @@
     "verify:fast": "tsx checks/verify/verify.ts --skip-pack",
     "verify:commit": "tsx checks/verify/verify.ts --commit",
     "verify:ci": "tsx tools/dev/pre-push.ts --full",
-    "verify:closeout": "pnpm verify && pnpm test:spec && pnpm test:e2e",
+    "verify:closeout": "pnpm verify && pnpm test:spec && pnpm test:e2e && pnpm test:checks",
     "typecheck": "tsx checks/verify/typecheck.ts",
     "coverage:gate": "tsx checks/verify/coverage.ts",
     "check:baseline-guard": "tsx checks/quality/baseline-guard.ts",

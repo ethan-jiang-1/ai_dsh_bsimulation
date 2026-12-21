@@ -198,15 +198,20 @@ owner pair already has a suite; do not duplicate a rule into a table.
 A one-command test can pass while the sequence around it is wrong (`rerun → present
 → publish`; `approve → reject → approve → block`). The asset
 [state-sequence-invariants.spec.ts](../../tests/lib/run/state-sequence-invariants.spec.ts)
-has two halves: a seeded walk over the real `TRANSITIONS` / `RUN_TYPES` tables
-(covering run types, legacy v8, blocked/superseded terminals), and the two named
-command sequences that, after every step, re-derive from authored state:
+has three parts: a seeded walk over the real `TRANSITIONS` / `RUN_TYPES` tables
+(covering run types, legacy v8, blocked/superseded terminals), the two named
+command sequences, and a deterministic fault-injected `fast-check` PBT
+(`seed: 20261221`, reusing `vendor/dsh`'s `fast-check`) covering `present_fresh`,
+`rerun_normal`, `rerun_unreadable_home`, `corrupt_invalidation_marker`,
+`pack_mismatch_refusal`, `attempt_publish`, `research_approve`, `research_reject`,
+and `research_block`. After every
+step, derived views are re-derived from authored state:
 `CURRENT.md` equals `deriveCompass(runDir, state)`, `buildProjection(runDir)`
 agrees with the state, `nextGate(state).gates` equals
 `phaseGates(run_type, target, version)`, and the structure gate's Gate line is
-re-derived. An invalidated receipt or approval must stop working, and a refused
-command must leave state and artifacts unchanged (only its `logs/checks.md` audit
-row may be appended).
+re-derived. An invalidated receipt, corrupt marker, or approval must stop
+working, and a refused command must leave state and artifacts unchanged (only
+its `logs/checks.md` audit row may be appended).
 
 ## Guard decision table and hostile-artifact matrix
 
@@ -214,8 +219,13 @@ A change that adds or changes a guard fills the design's `Guard Decision Table`
 (缺省 / malformed / 旧版本或旧身份 / 新身份 / 同 session & 新 session / 失败后
 重试; a governance guard adds symlink and unreadable input) and the first review
 round falsifies every cell before reading the green tests
-([bug-fix method](../../openspec/methods/bug-fix.md)). The shared hostile-artifact
-matrix in
+([bug-fix method](../../openspec/methods/bug-fix.md)). The executable harness
+[guard-contract.ts](../../tests/helpers/guard-contract.ts) (`assertGuardContract`)
+turns those cells into runnable checks, exercised against live production guards
+(`answersWriteDecision`, `webEgressDecision`, `checkAgentPack`,
+`presentEvidenceInvalidation`) plus a fail-open negative control in
+[guard-contract.spec.ts](../../tests/hitl/guard-contract.spec.ts). The shared
+hostile-artifact matrix in
 [hostile-artifact-matrix.spec.ts](../../tests/lib/gates/hostile-artifact-matrix.spec.ts)
 first asserts its seeded reviewed case passes brief / final / PEV, then feeds one
 bad artifact (state.json shapes, DECISION.json, DECISIONS.md, and FINAL.md /
@@ -269,7 +279,7 @@ and a ratio gate would invite splitting tests to fit a number.
 
 Any change touching `packages/bizsim-pack/src/client/**`, `packages/bizsim-pack/lib/client.js`, `src/cockpit/**`, or `locale/**` must clear five concrete real-seam checks before merge (never relying solely on fake-`ctx` unit stubs or screenshots):
 
-1. **Real `vendor/dsh` client/host contract (`pnpm test:spec`, `pnpm typecheck`)**: `packages/bizsim-pack/tsconfig.client.json` compiles `packages/bizsim-pack/src/client/**` and `packages/bizsim-pack/src/shared/**` directly against real `vendor/dsh` `.d.ts` types via `pnpm typecheck`, while `tests/contracts/dsh-client-contracts.spec.ts` verifies every `dshIcon(...)`, `setStrictPrimitivesCheck(true)`, `PRIMITIVES.*`, recursive `SlotMap` registration, DSH client service call/arity (`layout`, `inputActions`, `sidebarRight`, `sidebarRightTabs`, `commandUi`, `shortcuts`, `uiWorkspace`, `conversation`, `blocks`, `sessions`, `workspaces`, `workspaceFiles`), and host `Config` schema against real read-only `vendor/dsh` sources, and `tests/contracts/dsh-host-contracts.spec.ts` compiles live host `.ts` modules (`src/index.ts`, `src/hitl/egress.ts`, `src/cockpit/routes.ts`) directly against `vendor/dsh` host `.d.ts` contracts (`PreToolDecision`, `WebRoute`, `WebServer`, `WorkingDirectoryService`, `WorkspaceController`, `InspectorService`).
+1. **Real `vendor/dsh` client/host contract (`pnpm test:spec`, `pnpm typecheck`)**: `packages/bizsim-pack/tsconfig.client.json` compiles `packages/bizsim-pack/src/client/**` and `packages/bizsim-pack/src/shared/**` directly against real `vendor/dsh` `.d.ts` types via `pnpm typecheck`, while `tests/contracts/dsh-client-contracts.spec.ts` verifies every `dshIcon(...)`, `setStrictPrimitivesCheck(true)`, `PRIMITIVES.*`, recursive `SlotMap` registration, zero-allowlist AST-discovered client & `remote.*` service lookups (`ctx.get('<svc>')`, `export const inject`, and fake `.provide`/`get` handlers in whole-client tests), DSH client service call/arity (`layout`, `inputActions`, `sidebarRight`, `sidebarRightTabs`, `commandUi`, `shortcuts`, `uiWorkspace`, `conversation`, `blocks`, `sessions`, `workspaces`, `workspaceFiles`), and host `Config` schema against real read-only `vendor/dsh` sources, and `tests/contracts/dsh-host-contracts.spec.ts` compiles live host `.ts` modules (`src/index.ts`, `src/hitl/egress.ts`, `src/cockpit/routes.ts`) directly against `vendor/dsh` host `.d.ts` contracts (`PreToolDecision`, `WebRoute`, `WebServer`, `WorkingDirectoryService`, `WorkspaceController`, `InspectorService`).
 2. **Cross-surface React parity & 66-plugin whole-client journeys (`pnpm test:spec`, `pnpm test:client:whole`, enforced for pack/UI changes in `pre-push`)**: `tests/contracts/cockpit-surface-parity.spec.ts` renders real disk case fixtures with real `react` + `react-dom/server` (`renderToStaticMarkup`) across `CaseCard`, `Brief`, `Decision Studio`, and `Process` in `zh` and `en` to enforce single-truth invariants and structural ARIA checks (`assertAccessibleMarkup`). `tests/contracts/dsh-whole-client-*.vitest.ts` and `tests/contracts/dsh-slot-runtime.vitest.ts` mount the real DSH `webApp` / `SlotTestRuntime` + BizSim bundle with real `SessionInputShell`, `conversation.blocks`, `RemoteMock`, and in-memory `registerCockpitRoutes` HTTP adapter (`fast-check` fuzzing). **Freeze rule:** do NOT add new fake-`ctx` (`makePluginCtx`) / fake-`elementReact` interactive UI tests in `tests/contracts/cockpit-*.spec.ts` (existing tests remain green; add interactive tests to `tests/contracts/dsh-whole-client-*.vitest.ts`, `tests/contracts/dsh-slot-runtime.vitest.ts`, or `probes/e2e/dom-replay.ts`, and SSR parity checks to `tests/contracts/cockpit-surface-parity.spec.ts`).
 3. **Real-Chrome viewport, DSH input & focus geometry (`pnpm test:page`, path-scoped in `pre-push`)**: `probes/e2e/dom-replay.ts` (`composerNarrow390`, `surfaceMatrix` across `390x820` + `1280x800`, and `anchoredPanels` dark+coarse edge-stress check, also targetable directly via `--only <view>`) mounts the shipped `client.js` bundle, live-clicks popovers and tests `SettingsTab` DSH input wrapper geometry, degraded/HITL states, error visibility, interactive nesting freedom, and real CDP `Enter`/`Escape` keyboard focus retention with zero horizontal overflow and pairwise zero button overlap. `tools/dev/hooks/pre-push` automatically runs `pnpm test:page` whenever outgoing diffs touch `packages/bizsim-pack/(src/client|client|src/cockpit)/`.
 4. **Bilingual copy & key completeness (`pnpm test:bilingual`)**: every shipped UI string ships `zh` + `en` together with zero leaked keys or raw error strings; `tests/contracts/cockpit-client.spec.ts` enforces canonical state/decision enum dictionary completeness and AST hardcoded-English UI literal checks outside bilingual dictionaries.
@@ -280,7 +290,7 @@ Any change touching `packages/bizsim-pack/src/client/**`, `packages/bizsim-pack/
 ```sh
 pnpm test:spec      # the cheap lane while iterating
 pnpm test:e2e       # the suites that spawn the product
-pnpm verify:closeout # structure gates + both full lanes before archiving code changes
+pnpm verify:closeout # structure gates + spec + e2e + checks lanes before archiving code changes
 pnpm test           # all lanes, one process
 pnpm test:mutants   # canonical defect kill-rate baseline (clean tree; pre-push/CI/release)
 pnpm test:coverage  # all lanes + per-file ledger & branch floor in checks/quality/coverage-baseline.json (client: test:coverage:client)

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scope": "BUG-337..BUG-424 historical mapping (2026-12-02 exploratory wave + R1/R2 fix waves) + BUG-810..BUG-856 Round 1 family metadata + BUG-857/858 hostile-artifact-gate-totality (membership from card frontmatter)",
+  "scope": "BUG-337..BUG-424 historical mapping (2026-12-02 exploratory wave + R1/R2 fix waves) + BUG-810..BUG-856 Round 1 family metadata + BUG-857/858 hostile-artifact-gate-totality + BUG-892..BUG-937 Round 3 family metadata (membership from card frontmatter)",
   "families": {
     "projection-writer-sync": {
       "label": "F1: Reader duplicates writer acceptance/state rules",
@@ -120,6 +120,24 @@
       "label": "R2: Gate errors stay contained data on hostile artifacts",
       "owner": "packages/bizsim-pack/src/lib/state.ts + packages/bizsim-pack/src/lib/gates/brief.ts + packages/bizsim-pack/src/lib/gates/gate-data.ts",
       "asset": "tests/lib/gates/hostile-artifact-matrix.spec.ts",
+      "status": "covered"
+    },
+    "round3-shell-guard-bash-semantics": {
+      "label": "R3: Fail-closed opaque shell metasyntax fence & Bash semantics parity",
+      "owner": "packages/bizsim-pack/src/lib/shell.ts + src/hitl/egress.ts + src/hitl/role-guard.ts",
+      "asset": "tests/hitl/bash-differential.e2e.ts + tests/hitl/egress.spec.ts + tests/hitl/guard-contract.spec.ts",
+      "status": "covered"
+    },
+    "round3-untrusted-parser-bounds": {
+      "label": "R3: Shared ParseBudget bounds & single bounded zstd frame iterator",
+      "owner": "packages/bizsim-pack/src/lib/parse-budget.ts + src/lib/session-log.ts + src/lib/ingest-pdf.ts",
+      "asset": "tests/lib/evidence/parse-budget.spec.ts + tests/lib/run/round2-parser-budgets.e2e.ts",
+      "status": "covered"
+    },
+    "round3-case-truth-hardening": {
+      "label": "R3: Single-owner case truth, fail-closed watermarks, and real DSH service contracts",
+      "owner": "packages/bizsim-pack/src/lib/{state,trace,present-receipt,publish}.ts + src/shared/contracts.ts + src/client/contract/{store,situation,stage-spine}.ts + scripts/bsim/cli-main.ts",
+      "asset": "tests/contracts/dsh-client-contracts.spec.ts + tests/lib/run/state-sequence-invariants.spec.ts + tests/hitl/guard-contract.spec.ts + tests/lib/run/lock-internals.spec.ts",
       "status": "covered"
     }
   },

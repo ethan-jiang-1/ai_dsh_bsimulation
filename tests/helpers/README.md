@@ -17,6 +17,7 @@ seam can be read independently.
 | `cockpit-client-fixture.ts` | shared boot, mountTab, tree-query, and case-row fixtures for split `cockpit-client*.spec.ts` suites |
 | `fake-dsh.ts` | the smallest DSH stand-in for deployment tests (`--version`, profile creation, `plugin add`) |
 | `hash.ts` | `fileHashes(dir)` — SHA-256 per file, keyed by relative path |
+| `guard-contract.ts` | `assertGuardContract()` — executable 6-cell + `symlink` / `unreadable` Guard Decision Table harness |
 | `refusal.ts` | `refusalOf(fn)` — the error a command threw, so a refusal test can assert the half-committed world first and the message second |
 | `session-events.ts` | shared producer-shaped DSH v4 session-event builder: `sessionHeader`, `toolCallEvent` (JSON-string `data.arguments`), the `writeSessionEvents` / `readSessionEvents` JSONL round-trip, and `producerShapeErrors` for the golden/counterexample fixtures |
 | `in-memory-host-fetch.ts` | `createInMemoryHostFetch()` — mounts real `registerCockpitRoutes` in memory behind a standard `fetch()` interface for `SlotTestRuntime` integration tests |

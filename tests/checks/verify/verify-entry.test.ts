@@ -169,6 +169,7 @@ test('performance & hygiene anti-regression guards stay pinned (fast pre-commit,
   assert.match(closeout, /\bverify\b/, 'verify:closeout must include the structural verify gate')
   assert.match(closeout, /\btest:spec\b/, 'verify:closeout must include the spec lane')
   assert.match(closeout, /\btest:e2e\b/, 'verify:closeout must include the e2e lane')
+  assert.match(closeout, /\btest:checks\b/, 'verify:closeout must include the checks lane')
   assert.equal(pkg.scripts?.['test:census'], undefined, 'retired test:census script must not be re-introduced')
 
   for (const retired of [
