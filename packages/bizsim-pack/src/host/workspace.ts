@@ -3,7 +3,7 @@ import { lstatOrNull, removePathForce, writeKernelFile } from '../lib/case-ops.t
 import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, isRenderableRun, readJsonObject } from '../lib/read.ts'
 import { describeSessionLookup, isWorkingDirectoryChangeType, summarizeSessionLog } from '../lib/session-log.ts'
-import { releaseOwnerForTakeover } from '../lib/trace.ts'
+import { canRelinkStaleOwner, releaseOwnerForTakeover } from '../lib/trace.ts'
 import { refreshCaseCliShims } from '../lib/pack-accept.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
@@ -672,9 +672,7 @@ function validateEnterTarget(
     // An owner whose log is nowhere in this home cannot be verified (a copied
     // case or a pruned runtime home); the documented relink must be allowed so
     // the case can be traced again instead of staying wedged.
-    const lookup = describeSessionLookup(owner)
-    const requested = describeSessionLookup(sessionId)
-    const stale = lookup.home !== null && lookup.log === null && requested.log !== null
+    const stale = canRelinkStaleOwner(owner, sessionId)
     const allowedTakeover = takeover && !isLiveOwnerAgent(ctx, owner)
     if (!stale && !allowedTakeover) {
       const why = takeover && isLiveOwnerAgent(ctx, owner)

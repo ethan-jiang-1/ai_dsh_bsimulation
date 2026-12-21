@@ -17,7 +17,14 @@ import {
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision, appendFeedback } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { mutateState, readState, type RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+
+function patchStateJson(runDir: string, mutate: (state: RunState) => void): void {
+  const file = path.join(runDir, 'state.json')
+  const state = JSON.parse(fs.readFileSync(file, 'utf8')) as RunState
+  mutate(state)
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+}
 import { BP, tempDir } from '../../helpers/paths.ts'
 
 type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
@@ -114,7 +121,7 @@ test('buildProjection emits read-only v9 middle-state fields and StudioSourceIte
     caseDir: runDir,
     file: path.join(runDir, 'deliverables/FINAL.md'),
   }))
-  mutateState(runDir, (s) => {
+  patchStateJson(runDir, (s) => {
     s.status = 'blocked'
     s.session_id = presentationSession
     if (s.agent_pack) s.agent_pack = { ...s.agent_pack, version: '0.6.1' }
@@ -128,24 +135,24 @@ test('buildProjection emits read-only v9 middle-state fields and StudioSourceIte
   assert.ok(drifted.blockers.some(b => b.kind === 'blocked'))
 
   // closed_unpublished vs accepted_working_view publish states
-  mutateState(runDir, (s) => { s.phase = 'closed'; s.status = 'closed_unpublished' })
+  patchStateJson(runDir, (s) => { s.phase = 'closed'; s.status = 'closed_unpublished' })
   const closedUnpub = buildProjection(runDir)
   assert.equal(closedUnpub.publish.closedUnpublished, true)
   assert.equal(closedUnpub.publish.published, false)
 
-  mutateState(runDir, (s) => { s.phase = 'closed'; s.status = 'accepted_working_view' })
+  patchStateJson(runDir, (s) => { s.phase = 'closed'; s.status = 'accepted_working_view' })
   const acceptedView = buildProjection(runDir)
   assert.equal(acceptedView.publish.acceptedWorkingView, true)
   assert.equal(acceptedView.publish.published, true)
 
   // Unsupported schema v1 and unpinned legacy cases map to incompatible / legacy cleanly.
-  mutateState(runDir, (s) => { s.run_schema_version = 1 })
+  patchStateJson(runDir, (s) => { s.run_schema_version = 1 })
   const incompat = buildProjection(runDir)
   assert.equal(incompat.pack_compat.status, 'incompatible')
   assert.equal(incompat.pack_compat.recoverable, false)
   assert.deepEqual(incompat.pack_compat.commands, [])
 
-  mutateState(runDir, (s) => { s.run_schema_version = 9; s.agent_pack = undefined; s.pack_accept = undefined })
+  patchStateJson(runDir, (s) => { s.run_schema_version = 9; s.agent_pack = undefined; s.pack_accept = undefined })
   const legacy = buildProjection(runDir)
   assert.equal(legacy.pack_compat.status, 'legacy')
   assert.equal(legacy.pack_compat.recoverable, true)

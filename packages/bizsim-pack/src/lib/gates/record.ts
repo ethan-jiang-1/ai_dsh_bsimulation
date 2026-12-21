@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { caseFiles } from '../read.ts'
 import { sectionTable } from '../md.ts'
+import { recordSchemaVersionOf } from '../state.ts'
 import { readRunState, type GateCheckResult } from './read-state.ts'
 import { gateData } from './gate-data.ts'
 
@@ -16,15 +17,7 @@ const FIELDS = [
 const PACK_FIELDS = ['agent_pack_name', 'agent_pack_version', 'agent_pack_digest'] as const
 
 /** The version `RUN_RECORD.md` declares, or null when the record has none. */
-export function declaredRecordVersion(runDir: string): number | null {
-  const files = caseFiles(runDir)
-  const file = path.join(runDir, 'RUN_RECORD.md')
-  if (!files.exists(file)) return null
-  const table = sectionTable(files.read(file), 'Identity')
-  const row = table?.data.find(cells => cells[0] === 'run_schema_version')
-  const version = Number(row?.[1])
-  return Number.isInteger(version) ? version : null
-}
+export const declaredRecordVersion = recordSchemaVersionOf
 
 /**
  * Cross-check the write-once identity record against the mutable state.

@@ -1,5 +1,5 @@
 import { requireDir, validateFlags, type CliCommand } from '../args.ts'
-import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+import { withGuardedCaseLock } from '../../../src/lib/state.ts'
 import { briefDigest, briefStatus, renderBriefText, writeBrief } from '../../../src/lib/brief.ts'
 
 /** CLI command for `bsim brief <runDir> [--write] [--json]`. */
@@ -14,8 +14,7 @@ export const brief = {
     validateFlags(flags, brief.flags)
     const runDir = requireDir(positional[1])
     if (flags.write) {
-      assertAgentPack(runDir)
-      const result = writeBrief(runDir)
+      const result = withGuardedCaseLock(runDir, () => writeBrief(runDir))
       if (!result.ok) throw new Error(result.errors.join('; '))
       process.stdout.write(`${result.digest}\n`)
       return 0

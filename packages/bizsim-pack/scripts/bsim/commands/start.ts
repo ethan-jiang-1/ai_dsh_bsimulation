@@ -65,9 +65,6 @@ export const start = {
   },
   run({ flags }) {
     validateFlags(flags, start.flags)
-    if ((process.env.BSIM_CASES || '').trim() !== '') {
-      throw new Error('BSIM_CASES was removed in 0.3.0; pass --workspace <project directory>')
-    }
     const home = resolveHome(flags)
     const requestedProfile = flags.profile !== undefined ? optionalText(flags, 'profile', '') : null
     const setup = readSetup(home, requestedProfile)

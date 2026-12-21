@@ -16,6 +16,12 @@ import {
   installRetryCircuitBreaker,
   installRetryCircuitBreakerObserver,
 } from '../../../packages/bizsim-pack/src/host/retry-breaker.ts'
+import {
+  BIZSIM_CASE_ENTRY_TOOL_NAME,
+  BIZSIM_HOST_TOOL_READONLY,
+  BIZSIM_TYPED_TOOL_NAMES,
+  isReadOnlyBizSimHostTool,
+} from '../../../packages/bizsim-pack/src/host/typed-tools.ts'
 import { enterSession } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import { BIZSIM_ERROR_CODES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
@@ -587,4 +593,18 @@ test('read-only bizsim_check and bizsim_calc preview stay exempt while the break
   } finally {
     dispose()
   }
+})
+
+test('BIZSIM_HOST_TOOL_READONLY exhaustively covers every registered host tool name and ignores prototype keys', () => {
+  const expectedNames = [...BIZSIM_TYPED_TOOL_NAMES, BIZSIM_CASE_ENTRY_TOOL_NAME].sort()
+  assert.deepEqual(Object.keys(BIZSIM_HOST_TOOL_READONLY).sort(), expectedNames)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_state', {}), true)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_check', { gate: 'structure' }), true)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_calc', {}), true)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_calc', { write: false }), true)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_calc', { write: true }), false)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_enter_case', { run: '/ws/runs/case-a' }), false)
+  assert.equal(isReadOnlyBizSimHostTool('toString', {}), false)
+  assert.equal(isReadOnlyBizSimHostTool('__proto__', {}), false)
+  assert.equal(isReadOnlyBizSimHostTool('write', {}), false)
 })

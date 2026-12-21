@@ -79,4 +79,10 @@ test('trace --write and a failing check refuse an agent-pack mismatch without wr
   assert.match(check.stderr, /agent pack mismatch/)
   assert.equal(fs.readFileSync(checksFile, 'utf8'), before.checks, 'a refused check appended an audit row')
   assert.equal(fs.readFileSync(stateFile, 'utf8'), before.state, 'a refused writer changed the state')
+
+  // `--gate pack` diagnoses the mismatch itself, so its FAIL row MUST still append to logs/checks.md.
+  const packCheck = bsim(['check', runDir, '--gate', 'pack'])
+  assert.equal(packCheck.status, 1, packCheck.stdout + packCheck.stderr)
+  const afterPackChecks = fs.readFileSync(checksFile, 'utf8')
+  assert.match(afterPackChecks.slice(before.checks.length), /\|\s*check:pack\s*\|\s*FAIL\s*\|/)
 })

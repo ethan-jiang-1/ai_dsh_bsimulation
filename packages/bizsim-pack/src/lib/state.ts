@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { deriveCompass } from './navigation.ts'
-import { packIdentity, type PackIdentity } from './pack-id.ts'
+import { compareAgentPack, describeAgentPack, packIdentity, type PackIdentity } from './pack-id.ts'
+import { sectionTable } from './md.ts'
 import { archivedReplacementHint, canonicalPath } from './paths.ts'
 import { writeAtomic, writeTransaction, type TransactionEntry } from './write.ts'
 import { caseFiles } from './read.ts'
@@ -39,6 +40,9 @@ export const LANGUAGES = ['zh', 'en'] as const
 export const DEFAULT_LANGUAGE = 'zh' as const
 
 export type RunLanguage = (typeof LANGUAGES)[number]
+
+/** Oldest case contract version this pack still evaluates and writes. */
+export const SUPPORTED_SCHEMA_MIN = 7
 
 /** Current run-contract version; bumped when a new required artifact/gate lands. */
 export const RUN_SCHEMA_VERSION = 12
@@ -114,6 +118,79 @@ export interface NewStateInput {
 export interface MutateStateOptions {
   readonly expect?: ((state: RunState) => boolean) | undefined
   readonly staleMessage?: string | undefined
+  /** Explicit opt-out solely for pack-acceptance recovery (`pack-accept.ts`). */
+  readonly allowPackMismatch?: boolean | undefined
+}
+
+/** Schema version declared inside `RUN_RECORD.md`, or null when absent. */
+export function recordSchemaVersionOf(runDir: string): number | null {
+  const files = caseFiles(runDir)
+  const file = path.join(runDir, 'RUN_RECORD.md')
+  if (!files.exists(file)) return null
+  const table = sectionTable(files.read(file), 'Identity')
+  const row = table?.data.find(cells => cells[0] === 'run_schema_version')
+  const version = Number(row?.[1])
+  return Number.isInteger(version) ? version : null
+}
+
+/** Effective schema version from `state.json`, falling back to `RUN_RECORD.md`. */
+export function effectiveStateSchemaVersion(runDir: string, state: RunState): number | null {
+  return typeof state.run_schema_version === 'number' && Number.isInteger(state.run_schema_version)
+    ? state.run_schema_version
+    : recordSchemaVersionOf(runDir)
+}
+
+/** True when `version` is within the supported schema range (or unversioned legacy). */
+export function isSupportedSchemaVersion(version: unknown): boolean {
+  if (typeof version !== 'number' || !Number.isInteger(version)) return true
+  return version >= SUPPORTED_SCHEMA_MIN && version <= RUN_SCHEMA_VERSION
+}
+
+/** Human-readable supported run schema range string. */
+export function describeSupportedSchemaRange(): string {
+  return `v${SUPPORTED_SCHEMA_MIN}..v${RUN_SCHEMA_VERSION}`
+}
+
+/** Build the canonical error message for a case schema outside the supported range. */
+export function unsupportedSchemaError(version: unknown): string {
+  return (
+    `case schema v${String(version)} is outside this pack's supported range ${describeSupportedSchemaRange()}; `
+    + 'install a pack that supports it or migrate the case'
+  )
+}
+
+/** Throw when a case's schema is outside the supported range or its `agent_pack` mismatches. */
+export function assertAgentPackCompat(
+  runDir: string,
+  state: RunState,
+  options: { readonly allowPackMismatch?: boolean | undefined } = {},
+): ReturnType<typeof compareAgentPack> {
+  const version = effectiveStateSchemaVersion(runDir, state)
+  if (!isSupportedSchemaVersion(version)) {
+    throw new Error(unsupportedSchemaError(version))
+  }
+  const result = compareAgentPack(state.agent_pack, undefined, state.pack_accept)
+  if (result.status === 'mismatch' && options.allowPackMismatch !== true) {
+    throw new Error(describeAgentPack(result) ?? 'agent pack mismatch')
+  }
+  return result
+}
+
+/**
+ * Acquire the run lock, read `state.json`, and enforce `assertAgentPackCompat`
+ * inside the lock so writers have zero TOCTOU gap and cannot forget the guard.
+ * `allowPackMismatch` relaxes same-schema digest mismatches only; schema range stays enforced.
+ */
+export function withGuardedCaseLock<T>(
+  runDir: string,
+  fn: (state: RunState) => T,
+  options: { readonly allowPackMismatch?: boolean | undefined } = {},
+): T {
+  return withLock(runDir, () => {
+    const state = readState(runDir)
+    assertAgentPackCompat(runDir, state, options)
+    return fn(state)
+  })
 }
 
 /** Reject a delivery language outside the two supported values. */
@@ -649,6 +726,7 @@ export function mutateStateWithAudit(
 ): RunState {
   return withLock(runDir, () => {
     const state = readState(runDir)
+    assertAgentPackCompat(runDir, state, options)
     const next = { ...state }
     mutate(next)
     next.updated_at = nowIso()
@@ -682,6 +760,7 @@ export function mutateStateWithAudit(
 export function mutateState(runDir: string, mutate: (draft: RunState) => void, options: MutateStateOptions = {}): RunState {
   return withLock(runDir, () => {
     const state = readState(runDir)
+    assertAgentPackCompat(runDir, state, options)
     // A writer that decided on an earlier snapshot can refuse instead of
     // overwriting a fact another writer committed while it was parked.
     if (typeof options.expect === 'function' && !options.expect(state)) {

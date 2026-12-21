@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { describeSessionLookup, isWorkingDirectoryChangeType } from '../lib/session-log.ts'
-import { attachSession } from '../lib/trace.ts'
+import { attachSession, canRelinkStaleOwner } from '../lib/trace.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { emitHostTrace, hostService, logHost, type HostLoggerContext } from './trace-log.ts'
 import {
@@ -139,10 +139,7 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
     // A recorded owner whose log is absent from this home cannot be
     // verified (copied case, pruned runtime home): the verified requesting
     // session may relink it, as validateEnterTarget and attachSession allow.
-    const ownerLookup = describeSessionLookup(owner)
-    const requestedLookup = describeSessionLookup(sessionId)
-    const staleOwner = ownerLookup.home !== null && ownerLookup.log === null && requestedLookup.log !== null
-    if (staleOwner) return true
+    if (canRelinkStaleOwner(owner, sessionId)) return true
     const refusalKey = `${sessionId}\u0000${candidateDir}`
     if (!refused.has(refusalKey)) {
       refused.add(refusalKey)

@@ -8,6 +8,7 @@ import { ZH_INTAKE } from '../../packages/bizsim-pack/src/client/contract/dictio
 import { EN_INTAKE } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en-intake.ts'
 import type { ProjectionData } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import { PHASES } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { classifyRunStatus, RUN_STATUSES } from '../../packages/bizsim-pack/src/shared/contracts.ts'
 
 // Change B of 2026-12-09-kickoff-briefing-and-stage-spine: the progress strip speaks the five-stage vocabulary the
 // Lead speaks (change A) and always answers "do you need me now?". Pure derivation from fields the projection
@@ -120,5 +121,32 @@ test('both dictionaries name the five stages, the need tags and the roadmap line
     const value = zh[key] ?? ''
     assert.match(value, /依据/u, `${key} must use the glossary word`)
     assert.doesNotMatch(value, /基准|基座/u, `${key} must not call the Basis a baseline or a pedestal`)
+  }
+})
+
+test('RUN_STATUSES × RUN_PHASES matrix classifies superseded and blocked statuses exhaustively', () => {
+  for (const status of RUN_STATUSES) {
+    const cls = classifyRunStatus(status)
+    assert.ok(['working', 'human_wait', 'blocked', 'superseded'].includes(cls))
+    for (const phase of PHASES) {
+      const p: ProjectionData = {
+        ...proj(phase, 'decision_review'),
+        run: { id: 'case-matrix', phase, type: 'decision_review', status },
+      }
+      const spine = deriveStageSpine(p)
+      const situation = deriveCaseSituation({ projection: p })
+      if (status === 'superseded') {
+        assert.notEqual(spine.need, 'running', `superseded/${phase} must not be running`)
+        assert.equal(spine.steps.some(step => step.state === 'active'), false)
+        assert.equal(situation.stage, 'closed')
+        assert.equal(situation.canAct, false)
+      } else if (status === 'blocked' && phase !== 'closed') {
+        assert.equal(spine.need, 'you', `blocked/${phase} must require human`)
+        assert.equal(situation.fault, 'blocked')
+      } else if (status === 'human_review_needed' && phase !== 'closed') {
+        assert.equal(spine.need, 'you', `human_review_needed/${phase} must require human`)
+        assert.equal(situation.owner, 'human')
+      }
+    }
   }
 })

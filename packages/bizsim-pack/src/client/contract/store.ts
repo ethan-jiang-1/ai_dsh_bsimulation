@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { stableStringify } from '../../shared/contracts.ts'
 import { begin, bump, createGeneration, isCurrent, type CounterRef } from './async-guard.ts'
 import { KIND, MAX_CASE_PATHS, POLL_MS } from './constants.ts'
 import type {
@@ -165,26 +166,9 @@ export function onStoreData(fn: (key: string) => void): () => void {
 export function projectionFingerprint(key?: string | null): string {
   const data = key ? store[key]?.data : null
   if (!data || data.code === 'no-run' || !data.run) return ''
-  return [
-    data.run.path ?? '',
-    data.run.phase ?? '',
-    data.run.status ?? '',
-    data.run.revision !== undefined ? String(data.run.revision) : '',
-    data.run.iteration !== undefined ? String(data.run.iteration) : '',
-    data.run.updated_at ?? data.run.as_of ?? '',
-    data.readiness?.state ?? '',
-    data.ask?.hitl?.type ?? '',
-    data.process?.refusals ? `${data.process.refusals.length}:${data.process.refusals[data.process.refusals.length - 1] ?? ''}` : '',
-    data.process?.steps ? data.process.steps.map(step => `${step.id}:${step.state}`).join(',') : '',
-    data.audit ? `${data.audit.dids ?? 0}:${data.audit.sources ?? 0}:${data.audit.decisions ?? 0}:${data.audit.checks ?? 0}` : '',
-    data.pack_compat?.status ?? '',
-    data.blockers ? String(data.blockers.length) : '',
-    data.decisions ? String(data.decisions.length) : '',
-    data.candidates ? `${data.candidates.retryRound}:${data.candidates.comparisonSet.join(',')}` : '',
-    data.research?.status ?? '',
-    data.publish?.published !== undefined ? String(data.publish.published) : '',
-    data.breaker?.active ? String(data.breaker.count) : '',
-  ].join('|')
+  // `observed_at` is stamped on every server read; exclude it so idle polls do not thrash detail refetches.
+  const { observed_at: _observedAt, ...stable } = data
+  return stableStringify(stable)
 }
 
 export function getCachedProjection(sessionId?: string | null): PassiveProjectionRecord | null {

@@ -963,7 +963,7 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
     // 2. Terminal and blocked control states: both bizsim_calc({ write: true }) and CLI bsim calc refuse writes.
     mutateState(runDir, (draft) => {
       draft.agent_pack = packIdentity()
-    })
+    }, { allowPackMismatch: true })
     const terminalCases: Array<{ phase: string; status: string }> = [
       { phase: 'closed', status: 'accepted_working_view' },
       { phase: 'closed', status: 'closed_unpublished' },

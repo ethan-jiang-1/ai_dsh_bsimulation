@@ -15,6 +15,7 @@ import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type Se
 import { stateSchemaVersion } from './compat.ts'
 import { mutateStateWithAudit, readState, type RunState } from './state.ts'
 import { traceSummaryDocument } from './trace.ts'
+import { assertNever } from '../shared/contracts.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
 
 function fail(runDir: string, message: string): never {
@@ -157,8 +158,19 @@ export function publishRun(runDir: string): RunState {
   }
   if (invalidation !== null && receipt !== null) {
     const presentedAt = Date.parse(receipt.presented_at)
-    const staleSeq = watermarkApplies && invalidation.maxSeq !== null
-      && (!Number.isInteger(receipt.seq) || (receipt.seq as number) <= invalidation.maxSeq)
+    let staleSeq = false
+    if (watermarkApplies) {
+      switch (invalidation.watermark.kind) {
+        case 'seq':
+          staleSeq = !Number.isInteger(receipt.seq) || (receipt.seq as number) <= invalidation.watermark.maxSeq
+          break
+        case 'since_rerun':
+          staleSeq = false
+          break
+        default:
+          return assertNever(invalidation.watermark)
+      }
+    }
     if (!Number.isFinite(presentedAt) || presentedAt < invalidation.at || staleSeq) {
       fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
     }
@@ -187,13 +199,17 @@ export function publishRun(runDir: string): RunState {
         if (!isPresentedFinal(event, final.path, runDir)) return false
         if (invalidation === null) return true
         if (watermarkApplies) {
-          if (invalidation.maxSeq === null) {
-            // The rerun could not read the session log, so there is no sequence
-            // watermark. Fail closed on the marker's time: only evidence that
-            // postdates the rerun can publish the new iteration (BUG-908).
-            return afterInvalidation(event.time)
+          switch (invalidation.watermark.kind) {
+            case 'since_rerun':
+              // The rerun could not read the session log, so there is no sequence
+              // watermark. Fail closed on the marker's time: only evidence that
+              // postdates the rerun can publish the new iteration (BUG-908).
+              return afterInvalidation(event.time)
+            case 'seq':
+              return typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.watermark.maxSeq
+            default:
+              return assertNever(invalidation.watermark)
           }
-          return typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.maxSeq
         }
         // Foreign watermark: only a presentation newer than the rerun counts.
         return afterInvalidation(event.time)

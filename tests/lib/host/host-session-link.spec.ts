@@ -6,7 +6,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
-import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
+import { attachSession, canRelinkStaleOwner } from '../../../packages/bizsim-pack/src/lib/trace.ts'
 import { installSessionLink, type HostSessionLinkContext } from '../../../packages/bizsim-pack/src/host/session-link.ts'
 import { activeLeadCaseDirOf, enterSession, type HostWorkspaceContext } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import { BP } from '../../helpers/paths.ts'
@@ -603,6 +603,25 @@ test('a verified session relinks a stale owner through session/enter', async () 
     handlers.get('session/event')!(session, { type: 'working-directory/change', data: { cwd: run } })
     assert.equal(readState(run).session_id, sessionId, 'the stale owner must be replaced by the verified session')
     assert.equal(activeLeadCaseDirOf(ctx, agent), run)
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
+})
+
+test('canRelinkStaleOwner decides fresh, same, live foreign, stale, and unverified requester uniformly', () => {
+  const { workspace, run, home } = project()
+  writeSessionLog(home, 'session-live-owner', workspace, run)
+  writeSessionLog(home, 'session-requester-ok', workspace, run)
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    assert.equal(canRelinkStaleOwner(null, 'session-requester-ok'), false)
+    assert.equal(canRelinkStaleOwner('', 'session-requester-ok'), false)
+    assert.equal(canRelinkStaleOwner('session-requester-ok', 'session-requester-ok'), false)
+    assert.equal(canRelinkStaleOwner('session-live-owner', 'session-requester-ok'), false)
+    assert.equal(canRelinkStaleOwner('session-gone-owner', 'session-unverified-req'), false)
+    assert.equal(canRelinkStaleOwner('session-gone-owner', 'session-requester-ok'), true)
   } finally {
     if (previous === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previous

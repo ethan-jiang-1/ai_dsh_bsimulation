@@ -2,6 +2,7 @@ import path from 'node:path'
 import { packRoot } from '../../src/lib/paths.ts'
 import { asText } from '../../src/lib/value.ts'
 import { readJson } from './env.ts'
+import { assertNoLegacyCasesEnv } from './workspace.ts'
 import { assertPositionalLimit, parseCommand, type CliCommand, type CliFlagSpec } from './args.ts'
 import { brief } from './commands/brief.ts'
 import { calc } from './commands/calc.ts'
@@ -146,6 +147,9 @@ export async function main(raw: readonly string[] = process.argv.slice(2)): Prom
   const name = raw[0] ?? ''
   const command = ownCommand(COMMANDS, name)
   if (!command) throw new Error(`unknown command: ${name}`)
+  // Single CLI dispatch guard: every command except `doctor` (which reports
+  // `BSIM_CASES` as a structured diagnostic row) refuses the removed env var.
+  if (name !== 'doctor') assertNoLegacyCasesEnv()
   if (command.subcommands) {
     const sub = raw[1]
     const subCommand = ownCommand(command.subcommands, sub)

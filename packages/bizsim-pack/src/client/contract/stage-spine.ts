@@ -1,3 +1,4 @@
+import { classifyRunStatus, isKnownRunStatus } from '../../shared/contracts.ts'
 import type { ProjectionData, ProjectionStep } from './types.ts'
 
 /**
@@ -51,14 +52,16 @@ export function deriveStageSpine(p: ProjectionData | null | undefined): StageSpi
   const hitl = p?.ask?.hitl?.type ?? null
   const refusals = p?.process?.refusals ?? []
   const stopped = refusals.includes('review_route: stop')
-  const superseded = p?.run?.status === 'superseded'
+  const status = p?.run?.status
+  const statusClass = isKnownRunStatus(status) ? classifyRunStatus(status) : null
+  const superseded = statusClass === 'superseded'
   const need: SpineNeed = phase === 'closed' || superseded
     ? 'done'
     : hitl
       ? 'you'
       : stopped
         ? 'stopped'
-        : refusals.length > 0 ? 'you' : 'running'
+        : statusClass === 'blocked' || statusClass === 'human_wait' || refusals.length > 0 ? 'you' : 'running'
   const quick = p?.run?.type === 'quick_review'
   const current = currentStage(phase, quick, rawSteps, hitl, stopped)
   if (current < 0) return { steps: rawSteps.filter(step => step.state !== 'n/a'), need }
@@ -68,7 +71,7 @@ export function deriveStageSpine(p: ProjectionData | null | undefined): StageSpi
       : index < current
         ? 'ran'
         : index === current
-          ? (superseded ? 'superseded' : hitl === 'blocked' ? 'blocked' : 'active')
+          ? (superseded ? 'superseded' : (hitl === 'blocked' || statusClass === 'blocked') ? 'blocked' : 'active')
           : 'missing'
     return { id: `stage.${id}`, state }
   })

@@ -191,10 +191,18 @@ export function invalidatePresentEvidence(
   )
 }
 
+/**
+ * Discriminated union replacing nullable `maxSeq`: callers must handle both
+ * an observed sequence watermark and a rerun whose linked log was unreadable.
+ */
+export type PresentWatermark =
+  | { readonly kind: 'seq'; readonly maxSeq: number }
+  | { readonly kind: 'since_rerun' }
+
 export interface PresentEvidenceInvalidation {
   readonly at: number
   readonly sessionId: string | null
-  readonly maxSeq: number | null
+  readonly watermark: PresentWatermark
 }
 
 /** The last rerun invalidation marker, or null when none was recorded. */
@@ -203,19 +211,21 @@ export function presentEvidenceInvalidation(runDir: string): PresentEvidenceInva
   if (!res.ok) {
     return res.status === 'absent'
       ? null
-      : { at: Number.MAX_SAFE_INTEGER, sessionId: null, maxSeq: Number.MAX_SAFE_INTEGER }
+      : { at: Number.MAX_SAFE_INTEGER, sessionId: null, watermark: { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER } }
   }
   const value = res.value.invalidated_at
   const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
   const sessionId = typeof res.value.session_id === 'string' ? res.value.session_id : null
   const rawMax = res.value.max_seq
-  const maxSeq = typeof rawMax === 'number' && Number.isInteger(rawMax)
-    ? rawMax
-    : rawMax === undefined || rawMax === null ? null : Number.MAX_SAFE_INTEGER
+  const watermark: PresentWatermark = typeof rawMax === 'number' && Number.isInteger(rawMax) && rawMax >= 0
+    ? { kind: 'seq', maxSeq: rawMax }
+    : rawMax === undefined || rawMax === null
+      ? { kind: 'since_rerun' }
+      : { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER }
   return {
     at: Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER,
     sessionId,
-    maxSeq,
+    watermark,
   }
 }
 

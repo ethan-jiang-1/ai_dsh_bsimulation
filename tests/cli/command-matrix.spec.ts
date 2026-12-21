@@ -211,3 +211,21 @@ test('compiled lib/bsim-cli.js exports the same COMMANDS registry as cli-main.ts
   assert.equal(versionRes.status, 0)
   assert.match(versionRes.stdout, /^bsim \d+\.\d+\.\d+ \(dsh-bizsim-pack\)\n$/)
 })
+
+test('every CLI command except doctor refuses BSIM_CASES at the single dispatch entry', async () => {
+  const names = Object.keys(COMMANDS as Record<string, unknown>).sort()
+  assert.ok(names.length >= 20, 'auto-enumerate COMMANDS rather than hardcoding a subset')
+  for (const name of names) {
+    if (name === 'doctor') continue
+    const res = await runCliInProcess([name], { BSIM_CASES: '/tmp/legacy-bsim-cases' })
+    assert.notEqual(res.status, 0, `${name} must fail closed when BSIM_CASES is set`)
+    assert.match(res.stderr, /BSIM_CASES was removed in 0\.3\.0/, `${name} must report the single-entry BSIM_CASES refusal`)
+  }
+  // Exempt metadata/help commands and blank BSIM_CASES still succeed cleanly.
+  for (const exempt of [['--help'], ['--version'], ['-v'], ['--which'], ['status', '--help']]) {
+    const res = await runCliInProcess(exempt, { BSIM_CASES: '/tmp/legacy-bsim-cases' })
+    assert.equal(res.status, 0, `${exempt.join(' ')} must remain exempt from BSIM_CASES refusal`)
+  }
+  const blank = await runCliInProcess(['--version'], { BSIM_CASES: '   ' })
+  assert.equal(blank.status, 0)
+})

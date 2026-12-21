@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { optionalText, requireDir, requireText, validateFlags, type CliCommand } from '../args.ts'
-import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+import { requireDir, requireText, optionalText, validateFlags, type CliCommand } from '../args.ts'
 import { appendDecision, journalAppend } from '../../../src/lib/ledger.ts'
 import {
   hasDecision,
@@ -19,7 +18,7 @@ import {
   writePlan,
 } from '../../../src/lib/research.ts'
 import { writeTransaction } from '../../../src/lib/write.ts'
-import { nowIso, readState, withLock } from '../../../src/lib/state.ts'
+import { nowIso, withGuardedCaseLock, withLock } from '../../../src/lib/state.ts'
 import { errorCodeOf } from '../../../src/lib/value.ts'
 
 const plan = {
@@ -51,12 +50,11 @@ const plan = {
       throw new Error(`research plan file is not valid JSON: ${file}`)
     }
     if (!validatePlan(data)) throw new Error(`invalid research plan: ${file}`)
-    withLock(runDir, () => {
-      assertAgentPack(runDir)
+    withGuardedCaseLock(runDir, (state) => {
       // A terminal or blocked case must not have its artifact set rewritten;
       // `approve`/`record`/`accept` are all phase-bound, `plan` was not (BUG-779).
-      const status = readState(runDir).status
-      if (status === 'blocked' || status === 'superseded' || readState(runDir).phase === 'closed') {
+      const status = state.status
+      if (status === 'blocked' || status === 'superseded' || state.phase === 'closed') {
         throw new Error(`research plan refused: case is ${status === 'blocked' || status === 'superseded' ? status : 'closed'}`)
       }
       writePlan(runDir, data)
@@ -130,14 +128,12 @@ const record = {
     if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error('--sha256 must be 64 lowercase hex')
     if (Number.isNaN(Date.parse(retrievedAt))) throw new Error('--retrieved-at must be an ISO-8601 timestamp')
 
-    const sourceId = withLock(runDir, () => {
-      assertAgentPack(runDir)
+    const sourceId = withGuardedCaseLock(runDir, (state) => {
       const currentPlan = readPlan(runDir)
       if (currentPlan.status !== 'approved') throw new Error('research plan is not approved')
       const approval = researchApprovalOf(runDir, currentPlan)
       if (!approval.approved) throw new Error(`research plan is not approved in the decision ledger: ${approval.reason}`)
       if (!currentPlan.urls.some(entry => entry.url === url)) throw new Error(`URL ${url} is not in the approved plan`)
-      const state = readState(runDir)
       if (!['intake', 'framed', 'basis'].includes(state.phase)) {
         throw new Error(`research record is pre-simulation (intake|framed|basis); current: ${state.phase}`)
       }
@@ -185,9 +181,7 @@ const accept = {
     const sourceId = requireText(flags, 'source')
     const reviewer = requireText(flags, 'reviewer')
     if (!/^DEC-\d+$/.test(reviewer)) throw new Error('--reviewer must be a DEC-* id')
-    withLock(runDir, () => {
-      assertAgentPack(runDir)
-      const state = readState(runDir)
+    withGuardedCaseLock(runDir, (state) => {
       if (state.phase !== 'reviewed') throw new Error(`research accept is an H1 review at reviewed (current: ${state.phase})`)
       if (!hasDecision(runDir, reviewer)) throw new Error(`reviewer ${reviewer} is not in decisions/DECISIONS.md`)
       const sources = readSources(runDir)

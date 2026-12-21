@@ -7,19 +7,13 @@
  * they live here now.
  */
 
+import { stableStringify } from '../shared/contracts.ts'
+
+export { stableStringify }
+
 /** True for a plain JSON object: not null, not an array, not a primitive. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** A deterministic JSON form: object keys sort, array order is kept. */
-export function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>
-    return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`
-  }
-  return JSON.stringify(value)
 }
 
 /** Extract the Node errno/custom `code` property from an unknown thrown value. */

@@ -1,3 +1,4 @@
+import { classifyRunStatus, isKnownRunStatus } from '../../shared/contracts.ts'
 import type {
   ActionOwner,
   CaseLifecycleStage,
@@ -20,9 +21,14 @@ function isStoppedRoute(p: ProjectionData | null | undefined): boolean {
   return refusals.some(line => /review_route:\s*stop/i.test(line))
 }
 
+function statusClassOf(p: ProjectionData | null | undefined) {
+  const status = p?.run?.status
+  return isKnownRunStatus(status) ? classifyRunStatus(status) : null
+}
+
 function resolveStage(p: ProjectionData | null | undefined): CaseLifecycleStage {
   if (!p || p.code === 'no-run' || !p.run) return 'no_run'
-  if (p.run.status === 'superseded') return 'closed'
+  if (statusClassOf(p) === 'superseded') return 'closed'
   if (isStoppedRoute(p)) return 'stopped'
   if (p.publish?.published) return 'published'
   const phase = p.run.phase ?? 'intake'
@@ -57,7 +63,7 @@ function resolveFault(
   const compat = p?.pack_compat?.status
   if (compat === 'compatible_drift' || compat === 'incompatible') return 'pack_drift'
   if (
-    p?.run?.status === 'blocked'
+    statusClassOf(p) === 'blocked'
     || p?.ask?.hitl?.type === 'blocked'
     || Boolean(p?.feedback_notes?.pendingBlock)
     || p?.blockers?.some(b => b.kind === 'blocked')
@@ -75,7 +81,7 @@ function resolveOwner(
 ): ActionOwner {
   if (stage === 'no_run' || stage === 'published' || stage === 'closed') return 'none'
   if (fault === 'blocked' || stage === 'stopped') return 'human'
-  if (p?.ask?.hitl?.type || p?.run?.status === 'human_review_needed') return 'human'
+  if (p?.ask?.hitl?.type || statusClassOf(p) === 'human_wait') return 'human'
   if (p?.ask?.recorded?.owner === 'operator') return 'operator'
   return 'agent'
 }
@@ -122,7 +128,7 @@ export function deriveCaseSituation(input: DeriveCaseSituationInput = {}): CaseS
   const owner = resolveOwner(stage, p, fault)
   const incompatible = p?.pack_compat?.status === 'incompatible'
   const canAct = fault !== 'disconnected' && fault !== 'sync_stale' && fault !== 'corrupt' && !incompatible
-    && p?.run?.status !== 'superseded'
+    && statusClassOf(p) !== 'superseded'
   const qSync = resolveQuestionSync(input.userQuestions)
   return {
     stage,

@@ -29,6 +29,20 @@ export type BizSimHostToolName = BizSimTypedToolName | typeof BIZSIM_CASE_ENTRY_
 
 const BIZSIM_TYPED_TOOL_NAME_SET = new Set<string>(BIZSIM_TYPED_TOOL_NAMES)
 
+/** Exhaustive single-owner read-only classification for every registered BizSim host tool. */
+export const BIZSIM_HOST_TOOL_READONLY: Readonly<Record<BizSimHostToolName, (args: unknown) => boolean>> = {
+  bizsim_state: () => true,
+  bizsim_check: () => true,
+  bizsim_calc: args => !isRecord(args) || args.write !== true,
+  bizsim_enter_case: () => false,
+}
+
+/** True when `toolName` is a registered BizSim host tool whose call with `args` is read-only. */
+export function isReadOnlyBizSimHostTool(toolName: string, args: unknown): boolean {
+  if (!Object.hasOwn(BIZSIM_HOST_TOOL_READONLY, toolName)) return false
+  return BIZSIM_HOST_TOOL_READONLY[toolName as BizSimHostToolName](args)
+}
+
 /** Rendered plain-text block compatible with DSH `ContentBlock`. */
 export interface HostToolTextBlock {
   readonly type: 'text'

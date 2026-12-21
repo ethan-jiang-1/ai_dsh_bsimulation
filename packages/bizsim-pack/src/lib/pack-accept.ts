@@ -1,12 +1,20 @@
 import path from 'node:path'
-import { describeSchemaRange, isSupportedSchema } from './compat.ts'
+import { isSupportedSchema } from './compat.ts'
 import { copyKernelFile, lstatOrNull, pathExists, readKernelText } from './case-ops.ts'
 import { writeRunCli } from './init.ts'
 import { checkAppend } from './ledger.ts'
 import { compareAgentPack, packIdentity } from './pack-id.ts'
 import { templateDir } from './paths.ts'
 import { isRenderableRun } from './read.ts'
-import { mutateStateWithAudit, nowIso, readState, withLock, type RunState } from './state.ts'
+import {
+  effectiveStateSchemaVersion,
+  mutateStateWithAudit,
+  nowIso,
+  readState,
+  unsupportedSchemaError,
+  withLock,
+  type RunState,
+} from './state.ts'
 import { errorCodeOf } from './value.ts'
 import { readRunSetEntries, runSetDir } from './workspace.ts'
 
@@ -95,10 +103,9 @@ export function acceptPackForRun(runDir: string): RunState {
   const current = packIdentity()
   const updated = withLock(runDir, () => {
     const state = readState(runDir)
-    if (!isSupportedSchema(state.run_schema_version)) {
-      throw new Error(
-        `case schema v${String(state.run_schema_version)} is outside this pack's supported range ${describeSchemaRange()}`,
-      )
+    const version = effectiveStateSchemaVersion(runDir, state)
+    if (!isSupportedSchema(version)) {
+      throw new Error(unsupportedSchemaError(version))
     }
     const comparison = compareAgentPack(state.agent_pack, current, state.pack_accept)
     if (comparison.status === 'match') {
@@ -124,6 +131,8 @@ export function acceptPackForRun(runDir: string): RunState {
         previous_version: state.pack_accept?.version ?? state.agent_pack?.version ?? null,
       }
     }, {
+      // Explicit recovery writer: accepts a same-schema pack mismatch atomically.
+      allowPackMismatch: true,
       // The acceptance and the row that records it are one fact: a retry is
       // refused as already accepted, so a lost row can never be added (BUG-789).
       appends: [checkAppend(

@@ -19,7 +19,7 @@ import {
   type SessionSummary,
   type TimelineEntry,
 } from './session-log.ts'
-import { mutateStateWithAudit, readState, withLock, type RunState } from './state.ts'
+import { mutateStateWithAudit, readState, withGuardedCaseLock, type RunState } from './state.ts'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './read.ts'
 import { asText, errorCodeOf, errorMessageOf, isRecord } from './value.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
@@ -115,6 +115,17 @@ function isUnverifiableOwner(owner: unknown): boolean {
   if (typeof owner !== 'string' || owner === '') return false
   const lookup = describeSessionLookup(owner)
   return lookup.home !== null && lookup.log === null
+}
+
+/**
+ * Single authoritative predicate deciding whether a recorded session owner is
+ * stale (no log in this home) and may be relinked by a verified requesting
+ * session. Shared by `attachSession`, `validateEnterTarget`, and `session-link`.
+ */
+export function canRelinkStaleOwner(currentOwner: string | null | undefined, requestingSessionId: string): boolean {
+  if (typeof currentOwner !== 'string' || currentOwner === '' || currentOwner === requestingSessionId) return false
+  if (!isUnverifiableOwner(currentOwner)) return false
+  return describeSessionLookup(requestingSessionId).log !== null
 }
 
 /** One owner, one error: the fast check and the locked repeat share it. */
@@ -217,7 +228,7 @@ export function attachSession(runDir: string, sessionId: string, options: Attach
   // A recorded owner with no log anywhere in this home cannot be verified: it is
   // a stale link (a copied case, a pruned runtime home), so the documented relink
   // must be allowed instead of wedging every path.
-  if (takeover || (lookup.log !== null && isUnverifiableOwner(current.session_id))) {
+  if (takeover || canRelinkStaleOwner(current.session_id, sessionId)) {
     // fall through to the locked mutation, which overwrites the prior owner
   } else {
     assertNoForeignOwner(current, sessionId)
@@ -233,8 +244,7 @@ export function attachSession(runDir: string, sessionId: string, options: Attach
     // mutation so two concurrent binds cannot both observe an unbound run and
     // let the later writer replace the earlier owner. A stale owner (no log in
     // this home) is the one case the relink must replace, not refuse.
-    const stale = draft.session_id !== sessionId && isUnverifiableOwner(draft.session_id) && lookup.log !== null
-    if (!takeover && !stale) assertNoForeignOwner(draft, sessionId)
+    if (!takeover && !canRelinkStaleOwner(draft.session_id, sessionId)) assertNoForeignOwner(draft, sessionId)
     draft.session_id = sessionId
   }, { appends: [journalAppend('lead', journalMsg)] })
   return state
@@ -701,10 +711,8 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
 
 /** Regenerate and atomically persist `TRACE.md` under the run lock. */
 export function writeTrace(runDir: string): string {
-  // TRACE.md is a case write: a same-schema agent-pack mismatch refuses it like
-  // every other writer until `bsim accept-pack` records acceptance (BUG-907).
-  assertAgentPack(runDir)
-  return withLock(runDir, () => {
+  // TRACE.md is a case write: guarded lock checks pack identity before writing (BUG-907).
+  return withGuardedCaseLock(runDir, () => {
     writeAtomic(runDir, 'TRACE.md', portableCaseText(runDir, traceRun(runDir)))
     return path.join(runDir, 'TRACE.md')
   })

@@ -1,0 +1,11 @@
+schema: bizsim
+created: 2026-12-21
+skip_specs: true
+x-conforms-to:
+  - "run/protocol::state.json has one atomic writer with bounded lock wait"
+  - "platform/deployment::CLI commands enforce flag/target schemas and destructive guards"
+  - "platform/host-boundary::The host half binds a session to its run bundle"
+  - "platform/host-boundary::The host half enforces a non-mutating observe-and-guard retry circuit breaker"
+  - "run/evidence::Closed runs publish only after present via log or portable receipt"
+  - "cockpit/ui::Client tracks sync freshness, watches case state files, and derives uniform three-axis situations"
+x-schema-rev: 4

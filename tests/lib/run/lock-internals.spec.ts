@@ -4,7 +4,15 @@ import fs from 'node:fs'
 import type { PathOrFileDescriptor } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { mutateState, newState, readState, validateState, withLock } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import {
+  mutateState,
+  mutateStateWithAudit,
+  newState,
+  readState,
+  validateState,
+  withGuardedCaseLock,
+  withLock,
+} from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { BP } from '../../helpers/paths.ts'
 
@@ -349,6 +357,52 @@ test('withLock re-enters through a symlink alias without self-deadlock', () => {
   } finally {
     if (prevWait === undefined) delete process.env.BSIM_LOCK_WAIT_MS
     else process.env.BSIM_LOCK_WAIT_MS = prevWait
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('mutateState, mutateStateWithAudit, and withGuardedCaseLock refuse pack mismatch by default unless opted out', () => {
+  const base = tempDir()
+  const runDir = path.join(base, 'ws', 'runs', 'case-pack-guard')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Pack guard?' })
+  try {
+    const stateFile = path.join(runDir, 'state.json')
+    const raw = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as {
+      agent_pack: Record<string, unknown>
+    }
+    delete raw.agent_pack.behaviorDigest
+    delete raw.agent_pack.assetsDigest
+    raw.agent_pack.digest = 'f'.repeat(64)
+    fs.writeFileSync(stateFile, `${JSON.stringify(raw, null, 2)}\n`)
+
+    const before = fs.readFileSync(stateFile, 'utf8')
+    assert.throws(() => { mutateState(runDir, (draft) => { draft.iteration += 1 }) }, /agent pack mismatch/)
+    assert.throws(() => { mutateStateWithAudit(runDir, (draft) => { draft.iteration += 1 }) }, /agent pack mismatch/)
+    assert.throws(() => { withGuardedCaseLock(runDir, () => true) }, /agent pack mismatch/)
+    assert.equal(fs.readFileSync(stateFile, 'utf8'), before, 'refused writes must leave state.json unchanged')
+
+    // Explicit opt-out (used solely by pack-accept.ts) allows same-schema digest mismatch.
+    const allowed = withGuardedCaseLock(runDir, () => 'ok', { allowPackMismatch: true })
+    assert.equal(allowed, 'ok')
+    const updated = mutateState(runDir, (draft) => { draft.iteration = 2 }, { allowPackMismatch: true })
+    assert.equal(updated.iteration, 2)
+
+    // `allowPackMismatch: true` must still enforce schema range (including RUN_RECORD.md fallback).
+    const unsupported: Record<string, unknown> = { ...JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Record<string, unknown>, run_schema_version: 6 }
+    fs.writeFileSync(stateFile, `${JSON.stringify(unsupported, null, 2)}\n`)
+    assert.throws(
+      () => { mutateState(runDir, (draft) => { draft.iteration = 3 }, { allowPackMismatch: true }) },
+      /outside this pack's supported range/,
+    )
+    delete unsupported.run_schema_version
+    fs.writeFileSync(stateFile, `${JSON.stringify(unsupported, null, 2)}\n`)
+    const recordFile = path.join(runDir, 'RUN_RECORD.md')
+    fs.writeFileSync(recordFile, fs.readFileSync(recordFile, 'utf8').replace(/\| run_schema_version \| \d+ \|/, '| run_schema_version | 6 |'))
+    assert.throws(
+      () => { withGuardedCaseLock(runDir, () => true, { allowPackMismatch: true }) },
+      /outside this pack's supported range/,
+    )
+  } finally {
     fs.rmSync(base, { recursive: true, force: true })
   }
 })

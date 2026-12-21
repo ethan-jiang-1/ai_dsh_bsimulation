@@ -426,3 +426,40 @@ test('mountEnhancements and registration wire connection, userQuestions, and laz
     resetSettings()
   }
 })
+
+test('projectionFingerprint uses full canonical serialization: detects unlisted nested changes and ignores key order', () => {
+  resetStore()
+  const key = 'session:s-canon'
+  const slot = entry(key)
+  slot.data = {
+    run: { id: 'case-1', path: '/ws/runs/case-1', phase: 'basis', status: 'draft_by_agent', revision: 1 },
+    readiness: { state: 'ready', completeness: 'complete' },
+    readErrors: [],
+  }
+  const fpA = projectionFingerprint(key)
+  assert.ok(fpA.length > 0)
+
+  // Key-order permutation produces the identical fingerprint.
+  slot.data = {
+    readErrors: [],
+    readiness: { completeness: 'complete', state: 'ready' },
+    run: { revision: 1, status: 'draft_by_agent', phase: 'basis', path: '/ws/runs/case-1', id: 'case-1' },
+  }
+  assert.equal(projectionFingerprint(key), fpA, 'key order must not perturb canonical fingerprint')
+
+  // Volatile `observed_at` refreshed on every server poll must NOT invalidate the fingerprint.
+  const fpStable = projectionFingerprint(key)
+  slot.data = {
+    ...slot.data,
+    observed_at: '2026-12-21T23:59:59.000Z',
+  }
+  assert.equal(projectionFingerprint(key), fpStable, 'observed_at-only poll must not thrash detail refetches')
+
+  // Previously unlisted nested field changes invalidate the fingerprint automatically.
+  slot.data = {
+    ...slot.data,
+    readErrors: ['basis/BASIS.md: unreadable'],
+  }
+  assert.notEqual(projectionFingerprint(key), fpStable, 'readErrors change must invalidate fingerprint')
+  resetStore()
+})

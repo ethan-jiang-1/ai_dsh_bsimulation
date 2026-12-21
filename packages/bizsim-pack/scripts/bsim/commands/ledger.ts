@@ -1,6 +1,6 @@
 import { optionalText, requireDir, requireText, statusOf, validateFlags, type CliCommand } from '../args.ts'
 import { appendDecision, appendFeedback, feedbackAppend, journalAppend } from '../../../src/lib/ledger.ts'
-import { readState, withLock } from '../../../src/lib/state.ts'
+import { withGuardedCaseLock } from '../../../src/lib/state.ts'
 import { writeTransaction } from '../../../src/lib/write.ts'
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.ts'
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
@@ -70,10 +70,8 @@ export const block = {
   run({ positional, flags }) {
     validateFlags(flags, block.flags)
     const runDir = requireDir(positional[1])
-    assertAgentPack(runDir)
     const reason = requireText(flags, 'reason')
-    withLock(runDir, () => {
-      const state = readState(runDir)
+    withGuardedCaseLock(runDir, (state) => {
       if (state.phase === 'closed') throw new Error('cannot request a block on a closed run')
       if (state.status === 'blocked') throw new Error('run is already blocked')
       if (state.status === 'superseded') throw new Error('run is superseded')
@@ -111,14 +109,13 @@ export const feedback = {
   run({ positional, flags }) {
     validateFlags(flags, feedback.flags)
     const runDir = requireDir(positional[1])
-    assertAgentPack(runDir)
-    const row = appendFeedback(runDir, {
+    const row = withGuardedCaseLock(runDir, () => appendFeedback(runDir, {
       source: optionalText(flags, 'source', 'human'),
       text: requireText(flags, 'text'),
       disposition: optionalText(flags, 'disposition', 'pending'),
       route: optionalText(flags, 'route', 'polish'),
       evidence: optionalText(flags, 'evidence', ''),
-    })
+    }))
     process.stdout.write(row)
     return 0
   },

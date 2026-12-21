@@ -3,7 +3,7 @@ import { requireDir, validateFlags, type CliCommand } from '../args.ts'
 import { GATES, runGate } from '../../../src/lib/check.ts'
 import { appendCheckLog } from '../../../src/lib/ledger.ts'
 import { caseFiles } from '../../../src/lib/read.ts'
-import { withLock } from '../../../src/lib/state.ts'
+import { withGuardedCaseLock, withLock } from '../../../src/lib/state.ts'
 import { errorMessageOf } from '../../../src/lib/value.ts'
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
 
@@ -43,9 +43,12 @@ export const check = {
     // path is not a bundle: do not create <missing>/logs/ just to audit it.
     try {
       if (caseFiles(runDir).exists('state.json')) {
-        withLock(runDir, () => {
+        const writeAudit = (): void => {
           appendCheckLog(runDir, `check:${gate}`, false, result.errors.join('; '))
-        })
+        }
+        // `--gate pack` diagnoses mismatches/unsupported schemas, so its FAIL row must still record.
+        if (gate === 'pack') withLock(runDir, writeAudit)
+        else withGuardedCaseLock(runDir, writeAudit)
         process.stderr.write(`bsim: audit row check:${gate} written to ${path.join(runDir, 'logs/checks.md')}\n`)
       }
     } catch (error) {

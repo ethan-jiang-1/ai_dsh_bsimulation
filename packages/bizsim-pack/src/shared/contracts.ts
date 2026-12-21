@@ -433,3 +433,44 @@ export interface RunSettingsDto {
   readonly locale: LocaleId | null
   readonly updatedAt?: string | null
 }
+
+/** A deterministic JSON form: object keys sort recursively while array order is kept. */
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+/** Compile-time exhaustiveness helper for discriminated unions and closed enums. */
+export function assertNever(value: never): never {
+  throw new Error(`unexpected variant: ${String(value)}`)
+}
+
+/** Coarse lifecycle class derived exhaustively from `RUN_STATUSES`. */
+export type RunStatusClass = 'working' | 'human_wait' | 'blocked' | 'superseded'
+
+/** Classify a known `RunStatus` exhaustively so new terminal states cannot fall into an active default. */
+export function classifyRunStatus(status: RunStatus): RunStatusClass {
+  switch (status) {
+    case 'draft_by_agent':
+    case 'accepted_working_view':
+    case 'closed_unpublished':
+      return 'working'
+    case 'human_review_needed':
+      return 'human_wait'
+    case 'blocked':
+      return 'blocked'
+    case 'superseded':
+      return 'superseded'
+    default:
+      return assertNever(status)
+  }
+}
+
+/** Narrow an arbitrary runtime status string into a known `RunStatus`. */
+export function isKnownRunStatus(value: unknown): value is RunStatus {
+  return typeof value === 'string' && (RUN_STATUSES as readonly string[]).includes(value)
+}

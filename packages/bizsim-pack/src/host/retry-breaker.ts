@@ -11,11 +11,12 @@ import {
   toolErrorCodeOf,
   toolErrorMessageOf,
 } from './trace-log.ts'
-import type {
-  BizSimToolsHostContext,
-  HostToolGuardDenialLike,
-  HostToolGuardExecutionLike,
-  HostToolsServiceLike,
+import {
+  isReadOnlyBizSimHostTool,
+  type BizSimToolsHostContext,
+  type HostToolGuardDenialLike,
+  type HostToolGuardExecutionLike,
+  type HostToolsServiceLike,
 } from './typed-tools.ts'
 import { activeLeadCaseDirOf, sessionDirectoryOf } from './workspace.ts'
 
@@ -35,18 +36,14 @@ export const BREAKER_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   'read_file',
   'fs_grep',
   'fs_glob',
-  'bizsim_state',
 ])
 
 /**
- * Whether a BizSim typed-tool call is read-only for breaker purposes.
- * `bizsim_check` is read-only by definition; `bizsim_calc` defaults to a
- * write:false preview and only its explicit write:true form writes artifacts.
+ * True when a tool invocation is read-only and exempt from retry-breaker trips.
+ * Delegates BizSim host tools to the exhaustive `BIZSIM_HOST_TOOL_READONLY` owner.
  */
-function isReadOnlyTypedToolCall(toolName: string, args: unknown): boolean {
-  if (toolName === 'bizsim_check') return true
-  if (toolName === 'bizsim_calc') return !isRecord(args) || args.write !== true
-  return false
+function isBreakerExemptToolCall(toolName: string, args: unknown): boolean {
+  return BREAKER_EXEMPT_TOOLS.has(toolName) || isReadOnlyBizSimHostTool(toolName, args)
 }
 
 interface RetryStreakState {
@@ -226,7 +223,7 @@ export function installRetryCircuitBreakerObserver(
         tracker.streaks.delete(sessionId)
         return
       }
-      if (BREAKER_EXEMPT_TOOLS.has(toolName) || isReadOnlyTypedToolCall(toolName, execRec?.arguments)) return
+      if (isBreakerExemptToolCall(toolName, execRec?.arguments)) return
 
       const prev = clearIfStateChanged(ctx, tracker, sessionId, agent)
       const count = prev && prev.signature === classification.signature ? prev.count + 1 : 1
@@ -271,8 +268,7 @@ export function installRetryCircuitBreakerGuard(
   if (!tools || typeof tools.guard !== 'function') return () => {}
 
   return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
-    if (BREAKER_EXEMPT_TOOLS.has(exec.name)) return undefined
-    if (isReadOnlyTypedToolCall(exec.name, exec.arguments)) return undefined
+    if (isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined
     const sessionId = sessionIdFromAgent(exec.agent)
     if (!sessionId) return undefined
 

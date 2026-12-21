@@ -9,6 +9,7 @@ import {
   findCaseRootForFile,
   findPresentReceipt,
   makePresentReceipt,
+  presentEvidenceInvalidation,
   readPresentReceipts,
 } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
@@ -128,5 +129,29 @@ test('publishRun logs a FAIL audit row and names receipt when present.jsonl is E
   } finally {
     fs.rmSync(outside, { force: true })
   }
+})
+
+test('presentEvidenceInvalidation returns a discriminated PresentWatermark for seq and null max_seq markers', () => {
+  const runDir = freshRun()
+  assert.equal(presentEvidenceInvalidation(runDir), null)
+  const marker = path.join(runDir, 'logs', 'present.invalidated.json')
+  fs.mkdirSync(path.dirname(marker), { recursive: true })
+  fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION, max_seq: 12 }))
+  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'seq', maxSeq: 12 })
+
+  fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION, max_seq: null }))
+  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'since_rerun' })
+
+  fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION }))
+  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'since_rerun' })
+
+  fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION, max_seq: -1 }))
+  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+
+  fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION, max_seq: 'bad' }))
+  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+
+  fs.writeFileSync(marker, '{not-json')
+  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
 })
 
