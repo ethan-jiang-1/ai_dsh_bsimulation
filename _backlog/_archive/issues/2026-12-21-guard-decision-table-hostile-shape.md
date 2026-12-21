@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 type: Task
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:reviewer-guard-hostile
+review_note: 独立 review subagent:reviewer-guard-hostile 首轮 REQUEST CHANGES（baseline 非绿使 final/all 断言空转）→ 修成 gate-clean baseline + artifact-attributable rejects → 复审 APPROVE；acceptance evidence itemized in 落地关联
 ---
 
 # Issue: 新 guard 的决策表与 gate 的 hostile-shape 共形测试
@@ -12,7 +16,7 @@ E/F/G 的 reviewer 在实现和 `pnpm verify` 已通过后仍连续指出新 gua
 
 期望：任何新 guard 的改动先写「缺省 / malformed / 旧版本或旧身份 / 新身份 / 同 session & 新 session / 失败后重试」六格决策表（治理 guard 另加 symlink 与不可读输入），reviewer 第一轮按表逐格打；gate 永远返回 `{ok:false, errors}`，一个共享的 hostile-artifact 小矩阵同时喂给 `runGate`、brief/final/PEV 等 gate，断言无 throw、无绝对路径。
 
-这是 [Round 1 复盘](../research/2026-12-20-round1-retro-early-prevention/README.md) §5.5 的候选，也是 §6 最短行动单的第 3 条。
+这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.5 的候选，也是 §6 最短行动单的第 3 条。
 
 ## 当前情况
 
@@ -55,4 +59,8 @@ E/F/G 的 reviewer 在实现和 `pnpm verify` 已通过后仍连续指出新 gua
 
 ## 落地关联
 
-- change: `2026-12-21-guard-decision-table-hostile-shape` (proposed)
+- change: `2026-12-21-guard-decision-table-hostile-shape` (archived 2026-12-21)
+- AC1: `openspec/schemas/bizsim/templates/design.md` 六格 `Guard Decision Table`（+ 治理 guard 的 symlink / 不可读行）；`openspec/methods/bug-fix.md` Step 6/8 写明先填表、reviewer 第一轮逐格 falsify。
+- AC2: `tests/lib/gates/hostile-artifact-matrix.spec.ts`：baseline 断言 brief / final / PEV 全绿；state.json 形态 + DECISION.json / DECISIONS.md / FINAL.md / ASSESSMENT.md 目录形态逐 gate（brief / final / pev / all）经 `runGate` 断言消费该 artifact 的 gate `{ok:false, errors}` 且错误点名 artifact，不抛异常、无绝对路径。
+- AC3: 去掉 `evaluateGate` 的 try/catch 后矩阵 1 failed / 1 passed；恢复后 2 passed。
+- AC4: `pnpm verify` 32 gates PASS；`pnpm test:checks` 104 files / 862 tests；`pnpm test:spec` 158 files / 1590 tests；无 vendor 改动、无运行时改动（发现的 BUG-857 / BUG-858 另卡）。
