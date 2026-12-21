@@ -34,7 +34,7 @@ Round 2 动态猎虫在 2026-12-21 新报 33 张卡：BUG-859..891（28 P0/P1 + 
 - **projection**（873, 875, 876, 883）：process detail 相对路径；research approved 用 `researchApprovalOf`；publish verified 用真实 FINAL receipt；phaseGates 传 schema version。
 - **roundtrip**（881, 882, 884, 885）：research `escapeMdCell` 处理 backtick/反斜杠；init 拒前导空白 heading 问题；brief placeholder 谓词与 writer 对齐；closed Gate 行。
 - **CLI/tooling**（870, 871, 872, 889, 890）：setup 创建 workspace 的回滚；archive-change 先验证 change id；pre-push rename 展开旧+新路径；未知命令的 --help 优先级；feedback/block 接 assertAgentPack。
-- **shell guard**（880）：解析 bash ANSI-C quoting 后，写边界/角色守卫按真实 bash 语义判断。
+- **shell guard**（880, 891）：解析 bash ANSI-C quoting 与反斜杠+换行 line continuation 后，写边界/角色守卫按真实 bash 语义判断。
 - 明确不做：不改 `vendor/dsh`；不新增 spec 条款（全部 `x-conforms-to` 既有 requirement）；不做 drive-by 重构；不重开已归档 Round 1 卡。
 
 ## Capabilities
