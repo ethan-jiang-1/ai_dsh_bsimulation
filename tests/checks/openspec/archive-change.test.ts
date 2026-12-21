@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { closeout } from '../../../tools/openspec/archive-change.ts'
-import { checkChangeShape, closeoutLaneEvidenceErrors, unrunEvidenceErrors } from '../../../checks/gates/openspec.ts'
+import { changeFileManifest, checkChangeShape, closeoutLaneEvidenceErrors, impactReconciliationErrors, unrunEvidenceErrors } from '../../../checks/gates/openspec.ts'
 import { ROOT, tempRoot, write } from '../../helpers/paths.ts'
 
 interface GateOutcome {
@@ -578,4 +578,90 @@ test('closeout aborts on structureFn failure and surfaces pack settlement guidan
   assert.match(ok.settlementNotice ?? '', /export-dist/)
   assert.match(ok.settlementNotice ?? '', /test:mutants --record-baseline/)
   assert.match(ok.settlementNotice ?? '', /verify --strict-warnings/)
+})
+
+test('Delivery Record 归属文件 narrows a shared-commit change to its own files', () => {
+  const record = (manifest: string, impact = '`tools/a.ts`'): string => `# Tasks
+
+- [x] 1.1 touch tools
+
+## Delivery Record
+
+- 外部行为: x
+- 影响面: ${impact}
+- 验收面: L0
+- 证据等级: deterministic test
+- 失败类: x
+- 选层理由: x
+- 台阶: 2
+- 实际跑了什么: pnpm verify 32 gates PASS
+- 证据坐标: x
+- 先红检查: x
+- 未执行的检查: none
+- 归属文件: ${manifest}
+
+## Deviation Register
+
+- none: no deviation
+`
+  const changed = ['tools/a.ts', 'tools/b.ts']
+  assert.match(
+    impactReconciliationErrors(record(''), changed).join('; '),
+    /omits modified core file `tools\/b\.ts`/,
+    'without the manifest the union diff makes the change look like it omitted tools/b.ts',
+  )
+  const manifest = changeFileManifest(record('`tools/a.ts`'), changed)
+  assert.deepEqual(manifest.errors, [])
+  assert.deepEqual(manifest.files, ['tools/a.ts'])
+  assert.deepEqual(impactReconciliationErrors(record('`tools/a.ts`'), manifest.files), [])
+  assert.match(
+    changeFileManifest(record('`tools/a.ts`, `tools/ghost.ts`'), changed).errors.join('; '),
+    /not in this change's git diff/,
+  )
+
+  const root = tempRoot()
+  try {
+    const dir = path.join(root, 'openspec/changes/ch-shared')
+    write(root, 'openspec/changes/ch-shared/.openspec.yaml', 'schema: bizsim\nskip_specs: true\nx-schema-rev: 4\n')
+    write(root, 'openspec/changes/ch-shared/proposal.md', '# Proposal: ch-shared\n\n## Why\n\nx\n')
+    write(root, 'openspec/changes/ch-shared/design.md', '# Design\n')
+    write(root, 'openspec/changes/ch-shared/tasks.md', record('`tools/a.ts`'))
+    const errors = checkChangeShape(ROOT, dir, { changedFiles: changed })
+    assert.equal(errors.some(error => /omits modified core file/.test(error)), false, errors.join('; '))
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('closeout accepts a shared-commit change that names its own files via 归属文件', () => {
+  const root = tempRoot()
+  activeChange(root, 'change-shared')
+  write(root, 'openspec/changes/change-shared/tasks.md', `# Tasks
+
+- [x] 1.1 touch tools
+
+## Delivery Record
+
+- 影响面: \`tools/a.ts\`
+- 归属文件: \`tools/a.ts\`
+`)
+  card(root, 'card-shared', ['change-shared'])
+  let archived = false
+  const result = runCloseout(root, {
+    id: 'change-shared',
+    issue: 'card-shared',
+    close: true,
+    review: 'agent',
+    reviewer: 'agent',
+    note: 'reviewed',
+    changedFiles: ['tools/a.ts', 'tools/b.ts'],
+    gateFn: gateOk,
+    indexFn: noIndex,
+    archiveFn: (r, id) => {
+      archived = true
+      archiveChange(r, id)
+    },
+  })
+  assert.equal(result.closed, true)
+  assert.equal(archived, true)
 })

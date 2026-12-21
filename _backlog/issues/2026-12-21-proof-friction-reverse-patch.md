@@ -51,3 +51,7 @@ Round 1 的 E/F/G 三个 change 同批落地时，`影响面` 只能把三套文
 - why_this_many: 同一「修复证明机械摩擦」工具经济，一起改。
 - not_split_because: 研究 §5.7 把两者列为同一候选；拆开是文件级切分。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `2026-12-21-proof-friction-reverse-patch` (proposed)

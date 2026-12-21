@@ -29,7 +29,10 @@ Authoritative for current behavior and pending changes (`_backlog` is intent; co
 - **归档前置:** `pnpm openspec:archive` runs the doc-structure + spec-trace map suites first; missing map rows fail before rename.
 - **写入时机:** ready selects the change set; only archive writes `specs/`.
 - **验证对账:** `Delivery Record` reports what ran, `验收面` (L0–L4/none), `证据等级`,
-  and reconciles `影响面` with actual changed files (no phantom untouched files, no omitted core files);
+  and reconciles `影响面` with actual changed files (no phantom untouched files, no omitted core files).
+  When several changes share a commit, the git-derived changed set is their union; the optional
+  `Delivery Record.归属文件` manifest lists only this change's own files (every named file must
+  be in the git diff) and `影响面` then reconciles against that manifest instead of the union (the shipped-surface guards still read the full git diff);
   issue `--close` itemizes every `ACk: <coordinate>`; skipped checks are named, never hidden.
 - **证明层级:** `run-gates` rows in `docs/reference/spec-trace.md` and `checks/mutants/run.ts` suites must target
   public gate/CLI suites, never an internal helper suite (matched by basename anywhere under `tests/`; `tests/cli/*.e2e.ts` is the public CLI exception).

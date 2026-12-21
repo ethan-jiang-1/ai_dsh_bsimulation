@@ -20,6 +20,7 @@ import { flag } from '../lib/cli-flags.ts'
 import { formatScalar, localDate, repoRoot, resolveChange } from '../../checks/gates/lib.ts'
 import { assertDocMapsGreen } from './map-guard.ts'
 import {
+  changeFileManifest,
   checkOpenSpec,
   conformsToErrors,
   designRejectedErrors,
@@ -227,7 +228,9 @@ export function closeout(root: string, {
       const skipErrors = skipSpecsRuntimeErrors(proposalText, tasksText, diffFiles ?? [], { root, metadata: metaText })
       if (skipErrors.length > 0) throw new Error(`cannot archive ${id}: ${skipErrors.join('; ')}`)
     }
-    const impactErrors = impactReconciliationErrors(tasksText, diffFiles, { force: true, root })
+    const manifest = changeFileManifest(tasksText, diffFiles)
+    if (manifest.errors.length > 0) throw new Error(`cannot archive ${id}: ${manifest.errors.join('; ')}`)
+    const impactErrors = impactReconciliationErrors(tasksText, manifest.files ?? diffFiles, { force: true, root })
     if (impactErrors.length > 0) throw new Error(`cannot archive ${id}: ${impactErrors.join('; ')}`)
     const designFile = path.join(activeDir, 'design.md')
     const designText = fs.existsSync(designFile) ? fs.readFileSync(designFile, 'utf8') : ''

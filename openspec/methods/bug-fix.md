@@ -283,7 +283,8 @@ Then fix, re-run, and commit the touched paths. `pnpm backlog:prove-red <card>`
 is the experiment: it applies the card's reverse patch in a throwaway worktree,
 requires the named test to fail, and requires it to pass on the clean tree. The
 reverse patch is the fix only — no test hunk, no unrelated file. If it does not
-apply, regenerate it with `git diff -R`; do not hand-edit a patch that no longer
+apply, regenerate it with `pnpm backlog:reverse-patch <card-id>` (it runs
+`git apply --check` before printing); do not hand-edit a patch that no longer
 describes the fix.
 
 In a cluster, each card keeps its own `## 红绿证据` and `- 永久回归:`; a shared

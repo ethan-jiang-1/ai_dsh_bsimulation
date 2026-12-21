@@ -120,6 +120,7 @@ pnpm openspec:archive <name> [--skip-specs] [--issue <card-id>] \
   [--close --review agent|user|skipped --reviewer <who> --note <why>]
 pnpm openspec:index          # regenerate archive/INDEX.md after archive
 pnpm backlog:new issue|bug|research --slug <slug>
+pnpm backlog:reverse-patch <card-id>   # card-scoped reverse patch, git-apply-checked
 pnpm backlog:status          # live cards, next action, triggers, in-flight changes
 pnpm backlog:move <id> --status <state> [--change <id>]... [--review ...]
 pnpm bsim --help
@@ -144,6 +145,8 @@ compensates for a red one.
 
 - docs updated to now;
 - `openspec/rejected/` reconciled (`Checked rejected:` / `Supersedes:` / `Promote to openspec/rejected/:`);
+- when several changes share a commit, each change's `Delivery Record.归属文件` lists only its
+  own files so `影响面` does not reconcile against the union diff;
 - Delivery Record names the `验收面` and `证据等级`, and reconciles with the
   card's acceptance;
 - tests/gates actually run (not "should pass");

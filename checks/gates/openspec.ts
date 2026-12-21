@@ -976,6 +976,31 @@ function isAllowedCoreDirPrefix(dir: string): boolean {
     || (dir.startsWith('tools/') && dir !== 'tools/')
 }
 
+/**
+ * Optional per-change changed-files manifest: the Delivery Record `归属文件`
+ * field. When several changes share a commit, the git-derived changed set is
+ * their union; this manifest names only this change's own files and narrows the
+ * reconciliation set. Every named file must still be in the git diff.
+ */
+export function changeFileManifest(
+  tasksText: string | null | undefined,
+  changedFiles: readonly string[] | null | undefined,
+): { files: string[] | null; errors: string[] } {
+  const record = section(tasksText ?? '', 'Delivery Record')
+  if (!record) return { files: null, errors: [] }
+  const value = field(stripComments(record), '归属文件')
+  if (!value) return { files: null, errors: [] }
+  const files = extractDeclaredPaths(value).map(normalizeRepoPath).filter(Boolean)
+  if (files.length === 0) return { files: null, errors: ['Delivery Record.归属文件 names no concrete file'] }
+  if (!Array.isArray(changedFiles)) return { files: null, errors: [] }
+  const changedSet = new Set(changedFiles.map(normalizeRepoPath))
+  const errors: string[] = []
+  for (const file of files) {
+    if (!changedSet.has(file)) errors.push(`Delivery Record.归属文件 names \`${file}\`, which is not in this change's git diff`)
+  }
+  return { files: files.filter(file => changedSet.has(file)), errors }
+}
+
 export function impactReconciliationErrors(
   tasksText: string | null | undefined,
   changedFiles: readonly string[] | null = null,
@@ -1506,8 +1531,14 @@ export function checkChangeShape(
   const changedFiles = options.changedFiles !== undefined
     ? options.changedFiles
     : (resolveChangeModifiedFiles(root, changeDir))
+  const manifest = changeFileManifest(tasks, changedFiles)
+  for (const error of manifest.errors) errors.push(error)
+  // Only the 影响面 attribution narrows to this change's manifest: the
+  // shipped-surface guards still see the full git-derived set, so a manifest
+  // cannot self-attest away a pack file the change actually touched.
+  const impactFiles = manifest.files ?? changedFiles
   if (tasks) {
-    for (const error of impactReconciliationErrors(tasks, changedFiles, { root })) errors.push(error)
+    for (const error of impactReconciliationErrors(tasks, impactFiles, { root })) errors.push(error)
   }
   for (const error of conformsToErrors(root, metadata, tasks ?? '', { changedFiles: changedFiles ?? [] })) {
     errors.push(error)

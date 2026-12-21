@@ -24,6 +24,7 @@
 - 证据坐标:
 - 先红检查:
 - 未执行的检查: <!-- `none` ONLY when all required suites actually ran; otherwise list every unrun required suite explicitly. `pnpm verify` is not a test lane -->
+- 归属文件: <!-- optional: when several changes share a commit, list only this change's own files (backticked); 影响面 then reconciles against this manifest instead of the union git diff -->
 
 ## Deviation Register
 
