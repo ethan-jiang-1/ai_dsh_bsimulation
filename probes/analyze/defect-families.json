@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scope": "BUG-337..BUG-424 historical mapping (2026-12-02 exploratory wave + R1/R2 fix waves) + BUG-810..BUG-856 Round 1 family metadata (membership from card frontmatter)",
+  "scope": "BUG-337..BUG-424 historical mapping (2026-12-02 exploratory wave + R1/R2 fix waves) + BUG-810..BUG-856 Round 1 family metadata + BUG-857/858 hostile-artifact-gate-totality (membership from card frontmatter)",
   "families": {
     "projection-writer-sync": {
       "label": "F1: Reader duplicates writer acceptance/state rules",
@@ -114,6 +114,12 @@
       "label": "R1: CLI flag, deployment and trace boundary integrity",
       "owner": "packages/bizsim-pack/scripts/bsim/args.ts + scripts/bsim/{cli-main,profile-patch,env}.ts + scripts/bsim/commands/{doctor,setup,adopt,migrate,start}.ts",
       "asset": "tests/lib/run/round1-cli-deployment-trace.e2e.ts",
+      "status": "covered"
+    },
+    "hostile-artifact-gate-totality": {
+      "label": "R2: Gate errors stay contained data on hostile artifacts",
+      "owner": "packages/bizsim-pack/src/lib/state.ts + packages/bizsim-pack/src/lib/gates/brief.ts",
+      "asset": "tests/lib/gates/hostile-artifact-matrix.spec.ts",
       "status": "covered"
     }
   },

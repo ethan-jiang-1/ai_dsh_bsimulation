@@ -299,7 +299,7 @@ test('readState handles concurrent read disappearance and mutateState uses defau
   }
   Reflect.set(fs, 'readFileSync', patchedReadFileSync)
   try {
-    assert.throws(() => readState(runDir), /state\.json missing/)
+    assert.throws(() => readState(runDir), /state\.json (?:is )?missing/)
   } finally {
     Reflect.set(fs, 'readFileSync', origReadFileSync)
     fs.rmSync(root, { recursive: true, force: true })

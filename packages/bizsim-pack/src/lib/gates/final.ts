@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.ts'
-import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../read.ts'
+import { caseFiles, finalFile, isArtifactReadError, readJsonObject, type CaseFilesHandle } from '../read.ts'
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
@@ -343,6 +343,7 @@ export function checkFinal(runDir: string): GateCheckResult {
     return checkFinalInner(runDir)
   } catch (error) {
     if (error instanceof GrammarError) return { ok: false, errors: [error.message] }
+    if (isArtifactReadError(error)) return { ok: false, errors: [errorMessageOf(error)] }
     throw error
   }
 }

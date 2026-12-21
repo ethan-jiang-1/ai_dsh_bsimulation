@@ -272,7 +272,7 @@ test('status on a missing run names the run instead of a lock temp file', async 
   const empty = tempDir()
   const emptyResult = await runCliInProcess(['status', empty])
   assert.equal(emptyResult.status, 2)
-  assert.match(emptyResult.stderr, /state\.json missing/)
+  assert.match(emptyResult.stderr, /state\.json (?:is )?missing/)
 })
 
 test('every bsim command printed in the run playbook executes', async () => {

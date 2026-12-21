@@ -228,7 +228,7 @@ export function readState(runDir: string): RunState {
   if (!files.exists(file)) {
     const archived = archivedReplacementHint(runDir)
     if (archived) throw new Error(archived)
-    throw new Error(`state.json missing in ${runDir}`)
+    throw new Error('state.json is missing')
   }
   let raw: string
   try {
@@ -238,7 +238,7 @@ export function readState(runDir: string): RunState {
     if (code === 'ENOENT' || code === 'ENOTDIR') {
       const archived = archivedReplacementHint(runDir)
       if (archived) throw new Error(archived)
-      throw new Error(`state.json missing in ${runDir}`)
+      throw new Error('state.json is missing')
     }
     throw error
   }

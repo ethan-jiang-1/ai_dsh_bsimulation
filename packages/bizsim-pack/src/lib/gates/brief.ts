@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { caseFiles, finalFile } from '../read.ts'
+import { caseFiles, finalFile, isArtifactReadError } from '../read.ts'
 import { sectionBody } from '../md.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
@@ -159,6 +159,7 @@ export function checkBrief(runDir: string): GateCheckResult {
     return checkBriefInner(runDir)
   } catch (error) {
     if (error instanceof GrammarError) return { ok: false, errors: [error.message] }
+    if (isArtifactReadError(error)) return { ok: false, errors: [errorMessageOf(error)] }
     throw error
   }
 }

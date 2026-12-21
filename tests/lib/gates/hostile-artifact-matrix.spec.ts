@@ -7,6 +7,7 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
+import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
 import { writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import {
   syncEvidenceHeaders,
@@ -19,6 +20,21 @@ import {
   writeScenarios,
 } from '../../helpers/run.ts'
 import { BP } from '../../helpers/paths.ts'
+import { checkAgentPack } from '../../../packages/bizsim-pack/src/lib/gates/agent-pack.ts'
+import { checkAssessment } from '../../../packages/bizsim-pack/src/lib/gates/assessment.ts'
+import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.ts'
+import { checkBasis } from '../../../packages/bizsim-pack/src/lib/gates/basis.ts'
+import { checkFinal } from '../../../packages/bizsim-pack/src/lib/gates/final.ts'
+import { checkFrame } from '../../../packages/bizsim-pack/src/lib/gates/frame.ts'
+import { checkPanel } from '../../../packages/bizsim-pack/src/lib/gates/panel.ts'
+import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.ts'
+import { checkPlan } from '../../../packages/bizsim-pack/src/lib/gates/plan.ts'
+import { checkRecord } from '../../../packages/bizsim-pack/src/lib/gates/record.ts'
+import { checkReview } from '../../../packages/bizsim-pack/src/lib/gates/review.ts'
+import { checkScenario } from '../../../packages/bizsim-pack/src/lib/gates/scenario.ts'
+import { checkSources } from '../../../packages/bizsim-pack/src/lib/gates/sources.ts'
+import { checkStructure } from '../../../packages/bizsim-pack/src/lib/gates/structure.ts'
+import { checkTrace } from '../../../packages/bizsim-pack/src/lib/gates/trace.ts'
 
 const tempDirs: string[] = []
 function tempDir(prefix: string): string {
@@ -83,8 +99,13 @@ const STATE_REJECTS: Partial<Record<GateName, RegExp>> = {
 }
 
 const STATE_ARTIFACTS: readonly HostileArtifact[] = [
-  // state.json missing is excluded while BUG-857 is open: readState's message
-  // embeds the absolute run dir, so the no-host-path assertion cannot hold yet.
+  {
+    name: 'state.json missing',
+    apply: (runDir) => {
+      fs.rmSync(path.join(runDir, 'state.json'))
+    },
+    rejects: STATE_REJECTS,
+  },
   {
     name: 'state.json empty',
     apply: (runDir) => {
@@ -220,6 +241,95 @@ test('hostile-artifact matrix: one bad artifact is fed to brief, final, PEV, and
         assert.equal(result.ok, false, `${artifact.name} / ${gate}: the gate must reject the hostile artifact`)
         assert.match(result.errors.join('; '), expected, `${artifact.name} / ${gate}: the error must name the artifact`)
       }
+    }
+  }
+})
+
+test('state.json missing is rejected without leaking the run dir', () => {
+  const root = tempDir('state-missing')
+  const runDir = path.join(root, 'case')
+  seedHostileBase(runDir)
+  fs.rmSync(path.join(runDir, 'state.json'))
+  for (const gate of ['brief', 'final', 'pev', 'all'] as const) {
+    let result: ReturnType<typeof runGate> | undefined
+    assert.doesNotThrow(() => {
+      result = runGate(runDir, gate)
+    }, `${gate}: a missing state must be data, not a throw`)
+    assert.ok(result)
+    assert.equal(result.ok, false)
+    const text = result.errors.join('; ')
+    assert.match(text, /state: /)
+    assert.match(text, /state\.json is missing/)
+    assert.equal(text.includes(runDir), false, `${gate} leaks the run dir: ${text}`)
+    assert.equal(text.includes(os.tmpdir()), false, `${gate} leaks the temp root: ${text}`)
+  }
+})
+
+test('checkBrief returns data when ASSESSMENT.md is a directory', () => {
+  const root = tempDir('checkbrief-dir')
+  const runDir = path.join(root, 'case')
+  seedHostileBase(runDir)
+  fs.rmSync(path.join(runDir, 'assessment/ASSESSMENT.md'), { force: true })
+  fs.mkdirSync(path.join(runDir, 'assessment/ASSESSMENT.md'), { recursive: true })
+  let result: ReturnType<typeof checkBrief> | undefined
+  assert.doesNotThrow(() => {
+    result = checkBrief(runDir)
+  }, 'the gate function itself must stay total')
+  assert.ok(result)
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /is a directory, not a regular file/)
+})
+
+const DIRECT_GATES: ReadonlyArray<[string, (runDir: string) => { ok: boolean; errors: readonly string[] }]> = [
+  ['agentPack', checkAgentPack],
+  ['assessment', checkAssessment],
+  ['authorize', checkAuthorize],
+  ['basis', checkBasis],
+  ['brief', checkBrief],
+  ['final', checkFinal],
+  ['frame', checkFrame],
+  ['panel', checkPanel],
+  ['pev', checkPev],
+  ['plan', checkPlan],
+  ['record', checkRecord],
+  ['review', checkReview],
+  ['scenario', checkScenario],
+  ['sources', checkSources],
+  ['structure', checkStructure],
+  ['trace', checkTrace],
+]
+
+const SWEEP_SHAPES: readonly HostileArtifact[] = [
+  {
+    name: 'assessment/DECISIONS.md is a directory',
+    apply: (runDir) => {
+      const file = path.join(runDir, 'assessment/DECISIONS.md')
+      fs.rmSync(file, { force: true })
+      fs.mkdirSync(file, { recursive: true })
+    },
+    rejects: {},
+  },
+  {
+    name: 'decisions/DECISIONS.md is a directory',
+    apply: (runDir) => {
+      const file = path.join(runDir, 'decisions/DECISIONS.md')
+      fs.rmSync(file, { force: true })
+      fs.mkdirSync(file, { recursive: true })
+    },
+    rejects: {},
+  },
+]
+
+test('direct gate functions stay total on the hostile artifacts', () => {
+  const root = tempDir('direct')
+  const base = path.join(root, 'base')
+  seedHostileBase(base)
+  for (const artifact of [...HOSTILE, ...SWEEP_SHAPES]) {
+    for (const [name, gate] of DIRECT_GATES) {
+      const runDir = path.join(root, artifact.name.replaceAll(/[^a-z0-9]+/gi, '-'), name)
+      fs.cpSync(base, runDir, { recursive: true })
+      artifact.apply(runDir)
+      assert.doesNotThrow(() => gate(runDir), `${artifact.name} / ${name}: the gate function must not throw`)
     }
   }
 })

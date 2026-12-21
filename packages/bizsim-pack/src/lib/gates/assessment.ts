@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { gateData } from './gate-data.ts'
 import { decisionRows } from '../ledger.ts'
 import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.ts'
@@ -159,6 +160,10 @@ function checkSettlement(runDir: string, table: DocumentTable | null, errors: st
 
 /** Validate `assessment/ASSESSMENT.md` and `assessment/DECISIONS.md` settlement. */
 export function checkAssessment(runDir: string): GateCheckResult {
+  return gateData(() => checkAssessmentInner(runDir))
+}
+
+function checkAssessmentInner(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   const errors: string[] = []
   const assessment = path.join(runDir, 'assessment/ASSESSMENT.md')

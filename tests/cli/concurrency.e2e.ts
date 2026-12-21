@@ -286,7 +286,7 @@ describe.concurrent('bsim concurrency', () => {
     // not falsely claim it was archived just because a prior archive shares its basename.
     fs.mkdirSync(runDir, { recursive: true })
     try {
-      assert.throws(() => readState(runDir), /state\.json missing/)
+      assert.throws(() => readState(runDir), /state\.json (?:is )?missing/)
     } finally {
       fs.rmSync(runDir, { recursive: true, force: true })
     }

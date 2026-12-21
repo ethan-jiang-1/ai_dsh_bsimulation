@@ -1,10 +1,15 @@
 import { basisDigest } from '../digest.ts'
+import { gateData } from './gate-data.ts'
 import { decisionNoteValue, latestDecision } from '../ledger.ts'
 import { errorMessageOf } from '../value.ts'
 import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 
 /** Pre-simulation authorization: an approve row bound to the current Basis digest. */
 export function checkAuthorize(runDir: string): GateCheckResult {
+  return gateData(() => checkAuthorizeInner(runDir))
+}
+
+function checkAuthorizeInner(runDir: string): GateCheckResult {
   const res = readVersionedGateState(runDir)
   if (res.early !== undefined) return res.early
   const row = latestDecision(runDir, 'basis_authorize', ['basis'])

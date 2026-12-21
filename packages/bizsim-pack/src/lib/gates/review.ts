@@ -1,8 +1,13 @@
 import { latestDecision } from '../ledger.ts'
+import { gateData } from './gate-data.ts'
 import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 
 /** H1 route: a non-stop review_route at reviewed; the target check is in advance. */
 export function checkReview(runDir: string): GateCheckResult {
+  return gateData(() => checkReviewInner(runDir))
+}
+
+function checkReviewInner(runDir: string): GateCheckResult {
   const res = readVersionedGateState(runDir)
   if (res.early !== undefined) return res.early
   const row = latestDecision(runDir, 'review_route', ['reviewed'])

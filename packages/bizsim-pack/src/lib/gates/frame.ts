@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { gateData } from './gate-data.ts'
 import { caseFiles } from '../read.ts'
 import { isPlaceholderBlock, isPlaceholderText } from '../document.ts'
 import { sectionBody, sectionTable } from '../md.ts'
@@ -73,6 +74,10 @@ function checkTable(
 
 /** H0 frame: one filled GOAL and a confirmed frame_run at intake. */
 export function checkFrame(runDir: string): GateCheckResult {
+  return gateData(() => checkFrameInner(runDir))
+}
+
+function checkFrameInner(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   let state: RunState
   try {

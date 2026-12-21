@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: gate
-fix: none
-family: none
+fix: 2026-12-21-hostile-artifact-gate-totality
+family: hostile-artifact-gate-totality
 ---
 
 # BUG-857: state.json missing leaks the absolute run dir in gate errors
@@ -30,12 +30,16 @@ P1：缺的是 hostile-shape 共形矩阵这一检查面——旧 BUG-845 回归
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: solo
+- 编组: cluster
+- 共同契约: gate artifact reads return contained data on hostile shapes — no host path in the error, no throw out of the gate
+- 同组: BUG-857-hostile-artifact-gate-totality-gaps, BUG-858-checkbrief-directory-throw
+- 不并组: none: no other open card shares this contract
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/hostile-artifact-matrix.spec.ts` :: hostile-artifact matrix: one bad artifact is fed to brief, final, PEV, and runGate all without a throw or a host path
-- 修好时把矩阵注释里的 state.json missing 行加回，并断言错误不带 runDir。
+- 永久回归: `tests/lib/gates/hostile-artifact-matrix.spec.ts` :: state.json missing is rejected without leaking the run dir
+- 修好时把矩阵注释里的 state.json missing 行加回。
 
 ## 红绿证据
 

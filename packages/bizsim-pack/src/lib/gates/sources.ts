@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { gateData } from './gate-data.ts'
 import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSectionContent, sectionTable } from '../md.ts'
 import { parseDocument, registerRows } from '../document.ts'
@@ -286,6 +287,10 @@ function checkDecisionRefs(runDir: string, ids: ReadonlySet<string>, errors: str
  * never reports PASS.
  */
 export function checkSources(runDir: string): GateCheckResult {
+  return gateData(() => checkSourcesInner(runDir))
+}
+
+function checkSourcesInner(runDir: string): GateCheckResult {
   const res = readVersionedGateState(runDir)
   if (res.early !== undefined) return res.early
   const { state } = res
