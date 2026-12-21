@@ -540,6 +540,11 @@ test('the PDF trailer scan stays linear in objects and trailer tokens', () => {
   assert.equal(extractPdfText(at64).status, 'scanned_pdf', 'a trailer dict at offset 64 is outside the 64-char window')
   const inStream = Buffer.from('%PDF-1.7\n1 0 obj << /Length 32 >>\nstream\ntrailer << /Encrypt 2 0 R >>\nendstream\nendobj\n%%EOF\n', 'latin1')
   assert.equal(extractPdfText(inStream).status, 'scanned_pdf')
+  const streamEncryptPlusPlainTrailer = Buffer.from(
+    '%PDF-1.7\n1 0 obj << /Length 32 >>\nstream\ntrailer << /Encrypt 2 0 R >>\nendstream\nendobj\ntrailer << /Root 1 0 R >>\n%%EOF\n',
+    'latin1',
+  )
+  assert.equal(extractPdfText(streamEncryptPlusPlainTrailer).status, 'scanned_pdf')
 })
 
 test('DOCX AlternateContent emits only the first understood Choice', () => {

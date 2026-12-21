@@ -439,6 +439,8 @@ function findPdfStreamKeyword(head: string): number {
   return -1
 }
 
+const ENCRYPT_ENTRY_RE = /\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/
+
 function hasEncryptedTrailerOrDict(
   latin: string,
   objects: ReadonlyMap<number, PdfObject>,
@@ -447,8 +449,9 @@ function hasEncryptedTrailerOrDict(
 ): boolean {
   for (const obj of objects.values()) {
     budget.chargeSteps()
-    if (/\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/.test(obj.dict)) return true
+    if (ENCRYPT_ENTRY_RE.test(obj.dict)) return true
   }
+  if (!latin.includes('/Encrypt')) return false
   const merged = mergeStreamRanges(streamRanges)
   const trailerRe = /\btrailer\b/g
   let m: RegExpExecArray | null
@@ -457,12 +460,15 @@ function hasEncryptedTrailerOrDict(
     const pos = m.index
     if (insideStreamRange(merged, pos)) continue
     // Only a dict that starts within 64 chars counts (offset 63 is the last
-    // accepted start, so the lookahead includes it). The dict read is bounded:
-    // an unterminated `<<` must not scan to EOF once per trailer token.
+    // accepted start, so the lookahead includes it). The dict read is bounded
+    // and skipped unless `/Encrypt` appears in the window, so unterminated `<<`
+    // tokens cannot force 4 KiB character scans per trailer token.
     const dictAt = latin.slice(pos, pos + 65).indexOf('<<')
     if (dictAt >= 0 && dictAt < 64) {
-      const dict = readBalancedDict(latin.slice(pos + dictAt, pos + dictAt + MAX_TRAILER_DICT_CHARS), 0).text
-      if (/\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/.test(dict)) return true
+      const dictWindow = latin.slice(pos + dictAt, pos + dictAt + MAX_TRAILER_DICT_CHARS)
+      if (!ENCRYPT_ENTRY_RE.test(dictWindow)) continue
+      const dict = readBalancedDict(dictWindow, 0).text
+      if (ENCRYPT_ENTRY_RE.test(dict)) return true
     }
   }
   return false
