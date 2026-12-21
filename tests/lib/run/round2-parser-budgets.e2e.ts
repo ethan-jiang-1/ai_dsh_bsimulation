@@ -369,7 +369,7 @@ test('a long PDF bfrange target cannot amplify decoded output past the budget', 
   const pdfPath = path.join(dir, 'long-target.pdf')
   fs.writeFileSync(pdfPath, pdf)
 
-  const child = runChild(dir, 'long-target.ts', [
+  const childSource = [
     "import fs from 'node:fs'",
     `import { extractPdfText } from ${JSON.stringify(path.join(ROOT, 'packages/bizsim-pack/src/lib/ingest-pdf.ts'))}`,
     'try {',
@@ -378,12 +378,35 @@ test('a long PDF bfrange target cannot amplify decoded output past the budget', 
     '} catch (error) {',
     '  process.stdout.write(JSON.stringify({ error: error instanceof Error ? error.message : String(error), textLen: 0 }))',
     '}',
-  ].join('\n'), [pdfPath], 20_000, ['--max-old-space-size=128'])
+  ].join('\n')
+  const child = runChild(dir, 'long-target.ts', childSource, [pdfPath], 20_000, ['--max-old-space-size=128'])
   assert.equal(child.status, 0, `a long bfrange target must fail closed without OOM (${childFailure(child)})`)
   const result = JSON.parse(String(child.stdout)) as { error: string | null; textLen: number }
   assert.ok(result.error, 'a long target multiplied by codes must be refused')
   assert.match(result.error, /limit/i)
   assert.equal(result.textLen, 0)
+
+  // Carry growth: incrementing an all-F target adds a hex digit and switches the
+  // decode path, so the charge must use the decoded result (charging the
+  // pre-increment target undercounts by ~2x).
+  const carryTarget = 'F'.repeat(8 * 1024 * 1024)
+  const carryCmap = `begincmap\nbeginbfrange\n<0000> <FFFF> <${carryTarget}>\nendbfrange\nendcmap\n`
+  const carryContent = 'BT /F1 12 Tf <0001000100010001> Tj ET'
+  const carryPdf = makeStreamPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /ToUnicode 5 0 R >>',
+    { dict: `<< /Length ${carryCmap.length} >>`, stream: Buffer.from(carryCmap, 'latin1') },
+    { dict: `<< /Length ${carryContent.length} >>`, stream: Buffer.from(carryContent, 'latin1') },
+  ])
+  const carryPath = path.join(dir, 'carry-target.pdf')
+  fs.writeFileSync(carryPath, carryPdf)
+  const carryChild = runChild(dir, 'carry-target.ts', childSource, [carryPath], 20_000)
+  assert.equal(carryChild.status, 0, `a carry-grown bfrange target must fail closed (${childFailure(carryChild)})`)
+  const carryResult = JSON.parse(String(carryChild.stdout)) as { error: string | null; textLen: number }
+  assert.ok(carryResult.error, 'a carry-grown target must be charged at its decoded length')
+  assert.match(carryResult.error, /limit/i)
 
   // Boundary: a normal short target still decodes with the code offset.
   const shortCmap = 'begincmap\nbeginbfrange\n<0000> <0001> <0041>\nendbfrange\nendcmap\n'
@@ -466,8 +489,16 @@ test('the PDF trailer scan stays linear in objects and trailer tokens', () => {
   ].join(''), 'latin1')
   const fewPath = path.join(dir, 'few-trailers.pdf')
   const manyPath = path.join(dir, 'many-trailers.pdf')
+  const dictManyPath = path.join(dir, 'many-trailer-dicts.pdf')
   fs.writeFileSync(fewPath, build(64_000, 10))
   fs.writeFileSync(manyPath, build(64_000, 32_000))
+  fs.writeFileSync(dictManyPath, Buffer.from([
+    '%PDF-1.7\n',
+    '1 0 obj\n<< /Length 0 >>\nstream\nX\n'.repeat(64_000),
+    '\n',
+    'trailer << '.repeat(32_000),
+    '\n%%EOF\n',
+  ].join(''), 'latin1'))
 
   const child = runChild(dir, 'trailers.ts', [
     "import fs from 'node:fs'",
@@ -476,22 +507,37 @@ test('the PDF trailer scan stays linear in objects and trailer tokens', () => {
     'run(process.argv[2])',
     'const few = run(process.argv[2])',
     'const many = run(process.argv[3])',
-    'process.stdout.write(JSON.stringify({ few, many }))',
-  ].join('\n'), [fewPath, manyPath], 20_000)
+    'const dictMany = run(process.argv[4])',
+    'process.stdout.write(JSON.stringify({ few, many, dictMany }))',
+  ].join('\n'), [fewPath, manyPath, dictManyPath], 20_000)
   assert.equal(child.status, 0, `the PDF trailer scan must stay linear (${childFailure(child)})`)
-  const result = JSON.parse(String(child.stdout)) as { few: { status: string; ms: number }; many: { status: string; ms: number } }
+  const result = JSON.parse(String(child.stdout)) as {
+    few: { status: string; ms: number }
+    many: { status: string; ms: number }
+    dictMany: { status: string; ms: number }
+  }
   assert.equal(result.few.status, 'scanned_pdf')
   assert.equal(result.many.status, 'scanned_pdf')
+  assert.equal(result.dictMany.status, 'scanned_pdf')
   assert.ok(result.many.ms < 10_000, `64000 objects x 32000 trailers took ${Math.round(result.many.ms)}ms; quadratic trailer scans are far over this bound`)
   assert.ok(
     result.many.ms < result.few.ms * 5 + 500,
     `32000 trailers took ${Math.round(result.many.ms)}ms vs ${Math.round(result.few.ms)}ms for 10 trailers at the same object count; the scan must not be objects x trailers`,
+  )
+  assert.ok(
+    result.dictMany.ms < result.few.ms * 5 + 500,
+    `32000 unterminated trailer dicts took ${Math.round(result.dictMany.ms)}ms vs ${Math.round(result.few.ms)}ms for 10 trailers at the same object count; the dict scan must stay bounded`,
   )
 
   // Boundary: a real trailer dict still flags encryption, and a trailer word inside
   // a stream is ignored.
   const encrypted = Buffer.from('%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R /Encrypt 2 0 R >>\n%%EOF\n', 'latin1')
   assert.equal(extractPdfText(encrypted).status, 'encrypted_pdf')
+  // The trailer dict may start at offset 63 (the old `< 64` window) but not 64.
+  const at63 = Buffer.from(`%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer${' '.repeat(56)}<< /Root 1 0 R /Encrypt 2 0 R >>\n%%EOF\n`, 'latin1')
+  assert.equal(extractPdfText(at63).status, 'encrypted_pdf', 'a trailer dict at offset 63 must still be in the 64-char window')
+  const at64 = Buffer.from(`%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer${' '.repeat(57)}<< /Root 1 0 R /Encrypt 2 0 R >>\n%%EOF\n`, 'latin1')
+  assert.equal(extractPdfText(at64).status, 'scanned_pdf', 'a trailer dict at offset 64 is outside the 64-char window')
   const inStream = Buffer.from('%PDF-1.7\n1 0 obj << /Length 32 >>\nstream\ntrailer << /Encrypt 2 0 R >>\nendstream\nendobj\n%%EOF\n', 'latin1')
   assert.equal(extractPdfText(inStream).status, 'scanned_pdf')
 })

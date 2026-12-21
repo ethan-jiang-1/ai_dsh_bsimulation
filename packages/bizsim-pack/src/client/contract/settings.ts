@@ -164,6 +164,12 @@ export function loadSettings(workspace?: string | null): Promise<void> {
   const writeSeq = current.writeSeq
   const saveEpoch = current.saveEpoch
   const generation = settingsGeneration.value
+  const retireStaleRead = (): void => {
+    if (seq === current.loadSeq && generation === settingsGeneration.value) {
+      current.loading = false
+      notifySettings(current)
+    }
+  }
   clearReadRetry(current)
   current.loading = true
   current.error = null
@@ -176,7 +182,13 @@ export function loadSettings(workspace?: string | null): Promise<void> {
     .then((data) => {
       const stale = seq !== current.loadSeq || writeSeq !== current.writeSeq
         || saveEpoch !== current.saveEpoch || generation !== settingsGeneration.value
-      if (stale) return
+      if (stale) {
+        // A save that settled while this read was in flight retires it. Stop
+        // reporting the abandoned read as loading so the cross-tab sync gate
+        // (!current.loading) reopens; a newer load owns its own loading state.
+        retireStaleRead()
+        return
+      }
       current.settings = data.settings ?? null
       current.persisted = current.settings
       current.loading = false
@@ -193,7 +205,10 @@ export function loadSettings(workspace?: string | null): Promise<void> {
     .catch((err: unknown) => {
       const stale = seq !== current.loadSeq || writeSeq !== current.writeSeq
         || saveEpoch !== current.saveEpoch || generation !== settingsGeneration.value
-      if (stale) return
+      if (stale) {
+        retireStaleRead()
+        return
+      }
       current.loading = false
       current.error = err instanceof Error ? err.message : String(err)
       notifySettings(current)
@@ -243,6 +258,7 @@ export function saveSettings(
       current.saveEpoch += 1
       if (seq !== current.writeSeq) return null
       current.saving = false
+      current.loading = false
       current.settings = current.persisted
       current.failedDraft = next
       current.failedPatch = patch ?? null
@@ -276,6 +292,7 @@ export function saveSettings(
           if (seq !== current.writeSeq) return current.settings
           current.settings = resolved ?? current.settings
           current.saving = false
+          current.loading = false
           current.saved = true
           current.saveError = null
           current.failedDraft = null

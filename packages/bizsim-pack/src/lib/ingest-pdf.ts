@@ -4,6 +4,7 @@ import { errorCodeOf } from './value.ts'
 const MAX_PDF_STREAM_BYTES = 16 * 1024 * 1024
 const MAX_PDF_TOTAL_STREAM_BYTES = 64 * 1024 * 1024
 const MAX_PDF_TEXT_CHARS = MAX_PDF_STREAM_BYTES
+const MAX_TRAILER_DICT_CHARS = 4096
 const MIN_TOTAL_CHARS = 40
 const MIN_CHARS_PER_PAGE = 20
 
@@ -68,14 +69,6 @@ function chargePdfText(budget: PdfTextBudget, chars: number): void {
   if (budget.used > MAX_PDF_TEXT_CHARS) {
     throw Object.assign(new Error('PDF decoded text exceeds size limit'), { code: 'corrupt_pdf' })
   }
-}
-
-/** UTF-16 code units `hexToUtf16String` will produce for a CMap target. */
-function hexDecodedLength(hex: string): number {
-  const digits = hex.replace(/[^0-9a-fA-F]/g, '').length
-  if (digits === 0) return 0
-  const padded = digits % 2 === 1 ? digits + 1 : digits
-  return padded >= 4 && padded % 4 === 0 ? padded / 4 : padded / 2
 }
 
 export interface PdfExtractionResult {
@@ -454,11 +447,12 @@ function hasEncryptedTrailerOrDict(
   while ((m = trailerRe.exec(latin))) {
     const pos = m.index
     if (insideStreamRange(merged, pos)) continue
-    // Only a dict that starts within 64 chars counts; look no further than that
-    // window so a stream of trailer tokens cannot rescan the rest of the file.
-    const dictAt = latin.slice(pos, pos + 64).indexOf('<<')
-    if (dictAt >= 0) {
-      const dict = readBalancedDict(latin, pos + dictAt).text
+    // Only a dict that starts within 64 chars counts (offset 63 is the last
+    // accepted start, so the lookahead includes it). The dict read is bounded:
+    // an unterminated `<<` must not scan to EOF once per trailer token.
+    const dictAt = latin.slice(pos, pos + 65).indexOf('<<')
+    if (dictAt >= 0 && dictAt < 64) {
+      const dict = readBalancedDict(latin.slice(pos + dictAt, pos + dictAt + MAX_TRAILER_DICT_CHARS), 0).text
       if (/\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/.test(dict)) return true
     }
   }
@@ -606,8 +600,9 @@ function lookupFontCMap(cmap: FontCMap, key: string, budget: PdfTextBudget): str
   const interval = index.intervals[at]
   if (!interval || code > interval.max) return undefined
   const range = interval.range
-  chargePdfText(budget, hexDecodedLength(range.target))
-  return hexToUtf16String(incrementCMapTarget(range.target, code - range.min))
+  const mapped = hexToUtf16String(incrementCMapTarget(range.target, code - range.min))
+  chargePdfText(budget, mapped.length)
+  return mapped
 }
 
 /** Bodies of `opener ... closer` blocks in one left-to-right pass (an unterminated opener ends the scan). */

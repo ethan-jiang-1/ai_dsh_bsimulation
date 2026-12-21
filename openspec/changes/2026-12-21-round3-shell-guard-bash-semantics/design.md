@@ -32,9 +32,10 @@
 - **BUG-911**：`shellStatements` / 写目标解析识别 bash 花括号展开，把展开后的词作为候选（至少覆盖 `{a,b}` 形式）；只有操作数位置可被利用（redirect 词在 bash 是 ambiguous redirect）。
 - **BUG-912**：`$"..."` 按 `"..."` 处理，不把 `$` 留在 token。
 - **BUG-913**：`eval` 的脚本词、`bash -c` / here-string 的命令替换结果、管道消费 `sh`/`bash` 的 printf 输出，按 shell 代码递归分析或 fail closed。
-- **BUG-914**：`bash file` / `python3 file` / `sed -f` / `awk -f` / `source` 读脚本文件内容并在 guard 内分析（case 内、有预算、不可读 fail closed）。
+- **BUG-914**：`bash file` / `python3 file` / `sed -f` / `awk -f` / `source` 读脚本文件内容并在 guard 内分析（case 内、有预算、不可读 fail closed；脚本路径先按变量/命令替换展开并 canonicalize，进程替换与未解析展开 fail closed）。
 - **BUG-915**：tokenizer 跳过 `#` 注释（词首）与 heredoc body，不把其中的引号当 quote。
 - **BUG-916**：`shellWriteTargets` 解析命令替换/参数展开（`$(...)`、反引号、`${x:+x}`、`${x:-...}`）后再匹配 `PEV_VALIDATE_RE` / `PANEL_VERDICT_FILE_RE`；不可解析时 fail closed。
+- **Review follow-up**：未加引号的 heredoc body 会做命令替换（仅 quoted delimiter 的 body 惰性）；花括号展开超预算 fail closed（不再静默丢候选）；`$(…)`/变量路径的脚本文件展开并 canonicalize；管道下游 shell 的未建模 producer fail closed（已加 boundary 断言）。
 - 全 7 卡：先写红测试（在未修树上断言失败），再改代码；不弱化现有测试。
 
 ## Guard Decision Table
@@ -42,7 +43,7 @@
 | Guard | 缺省 | malformed | 旧版本或旧身份 | 新身份 | 同 session & 新 session | 失败后重试 |
 |---|---|---|---|---|---|---|
 | shell write / role guard | 合法命令（读、work/ 普通写）放行 | 未闭合 quote、NUL、brace、comment/heredoc 等按 bash 语义归约；写受保护目标则 deny | n/a（无身份） | n/a | n/a（不读 session） | 幂等；无状态 |
-| shell script-file guard | inline 脚本按现状 | 脚本文件不可读 / 超预算 / 不存在 → fail closed | n/a | n/a | n/a | 幂等 |
+| shell script-file guard | inline 脚本按现状 | 脚本文件不可读 / 超预算 / 逃逸 / 未解析展开 / 进程替换 → fail closed；字面脚本不存在 → 允许（bash 会失败，guard 不改变其后果） | n/a | n/a | n/a | 幂等 |
 | role path expansion | literal 路径按现状 | 命令替换/参数展开解析后仍命中 role 目标 → deny；解析不了 → fail closed | n/a | n/a | n/a | 幂等 |
 
 | Governance guard | symlink | 不可读输入 |

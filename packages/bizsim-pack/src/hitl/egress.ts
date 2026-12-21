@@ -13,7 +13,8 @@ import {
   sedUsesScriptFile,
   sedWriteTarget,
   shellCodeOnly,
-  shellHeredocBodies,
+  shellHeredocParts,
+  shellHeredocSubstitutions,
   shellPipelines,
   shellScriptFilesOfStatement,
   shellStageOutputText,
@@ -1158,7 +1159,7 @@ function shellCommandTouchesProtected(
     const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases)
     if (nested.touched) return nested
   }
-  const heredocBodies = shellHeredocBodies(normalized)
+  const heredocParts = shellHeredocParts(normalized)
   let heredocIndex = 0
   const statements = shellStatements(sanitized)
   for (const statement of statements) {
@@ -1182,12 +1183,20 @@ function shellCommandTouchesProtected(
     // shell code and must be analysed like `sh -c` (BUG-915).
     const heredocCount = statement.filter(word => word.startsWith('<<') && !word.startsWith('<<<')).length
     if (heredocCount > 0) {
-      const bodies = heredocBodies.slice(heredocIndex, heredocIndex + heredocCount)
+      const parts = heredocParts.slice(heredocIndex, heredocIndex + heredocCount)
       heredocIndex += heredocCount
       const { head: heredocHead } = statementHead(statement)
-      if (SHELLS.has(heredocHead) && script === null) {
-        for (const body of bodies) {
-          const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases)
+      for (const part of parts) {
+        // An unquoted heredoc body is expanded by bash: its command
+        // substitutions run even though the body is not outer shell code.
+        if (!part.quoted) {
+          for (const body of shellHeredocSubstitutions(part.body)) {
+            const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases)
+            if (nested.touched) return nested
+          }
+        }
+        if (SHELLS.has(heredocHead) && script === null) {
+          const nested = shellCommandTouchesProtected(part.body, depth + 1, curDir, cases)
           if (nested.touched) return nested
         }
       }

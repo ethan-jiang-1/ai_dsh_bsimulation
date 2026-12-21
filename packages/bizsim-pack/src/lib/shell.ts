@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { canonicalPath } from './paths.ts'
 import { caseFiles } from './read.ts'
 
 /** A brace boundary only splits a statement when it is its own word. */
@@ -79,7 +80,9 @@ export function shellStatements(command: string): string[][] {
           else pendingHeredocs.push(heredoc)
         }
       }
-      for (const expanded of expandBraces(word, wordQuoted)) words.push(expanded)
+      const expanded = expandBraces(word, wordQuoted)
+      if (expanded === null) words.push(SHELL_EXPANSION_OVERFLOW_WORD)
+      else for (const candidate of expanded) words.push(candidate)
     }
     word = ''
     quoted = false
@@ -310,7 +313,12 @@ interface BraceAlternative {
   readonly quoted: boolean[]
 }
 
-function braceSequence(body: string): BraceAlternative[] | null {
+const BRACE_SEQUENCE_LIMIT = 256
+const BRACE_EXPANSION_LIMIT = 512
+/** A word bash would expand beyond the guard's budget; a write naming it fails closed. */
+export const SHELL_EXPANSION_OVERFLOW_WORD = '$__BSIM_SHELL_EXPANSION_OVERFLOW__'
+
+function braceSequence(body: string): BraceAlternative[] | 'overflow' | null {
   const numeric = /^(-?\d+)\.\.(-?\d+)(?:\.\.(-?\d+))?$/.exec(body)
   if (numeric !== null) {
     const start = Number(numeric[1])
@@ -321,7 +329,7 @@ function braceSequence(body: string): BraceAlternative[] | null {
     const padded = /^-?0\d/.test(numeric[1] ?? '') || /^-?0\d/.test(numeric[2] ?? '')
     const out: BraceAlternative[] = []
     for (let value = start; step > 0 ? value <= end : value >= end; value += step) {
-      if (out.length >= 256) return null
+      if (out.length >= BRACE_SEQUENCE_LIMIT) return 'overflow'
       const text = padded ? String(value).padStart(width, '0') : String(value)
       out.push({ text, quoted: new Array<boolean>(text.length).fill(false) })
     }
@@ -335,7 +343,7 @@ function braceSequence(body: string): BraceAlternative[] | null {
     if (step === 0 || (end - start) * step < 0) return null
     const out: BraceAlternative[] = []
     for (let code = start; step > 0 ? code <= end : code >= end; code += step) {
-      if (out.length >= 256) return null
+      if (out.length >= BRACE_SEQUENCE_LIMIT) return 'overflow'
       const text = String.fromCharCode(code)
       out.push({ text, quoted: [false] })
     }
@@ -349,7 +357,7 @@ function splitBraceBody(
   quoted: readonly boolean[],
   from: number,
   to: number,
-): BraceAlternative[] | null {
+): BraceAlternative[] | 'overflow' | null {
   let depth = 0
   const parts: BraceAlternative[] = []
   let partStart = from
@@ -373,8 +381,12 @@ function splitBraceBody(
   return braceSequence(word.slice(from, to))
 }
 
-/** Expand unquoted bash brace expressions (`{a,b}`, `{1..3}`) in one word. */
-function expandBraces(word: string, quoted: readonly boolean[]): string[] {
+/**
+ * Expand unquoted bash brace expressions (`{a,b}`, `{1..3}`) in one word.
+ * Returns null when the expansion would exceed the budget: the caller then
+ * fails closed rather than silently dropping candidates.
+ */
+function expandBraces(word: string, quoted: readonly boolean[]): string[] | null {
   for (let index = 0; index < word.length; index += 1) {
     if (word[index] !== '{' || quoted[index] === true) continue
     if (index > 0 && word[index - 1] === '$' && quoted[index - 1] !== true) {
@@ -386,6 +398,7 @@ function expandBraces(word: string, quoted: readonly boolean[]): string[] {
     const end = findClosingBrace(word, quoted, index)
     if (end < 0) continue
     const alternatives = splitBraceBody(word, quoted, index + 1, end)
+    if (alternatives === 'overflow') return null
     if (alternatives === null) {
       index = end
       continue
@@ -398,8 +411,10 @@ function expandBraces(word: string, quoted: readonly boolean[]): string[] {
         ...alternative.quoted,
         ...quoted.slice(end + 1),
       ]
-      out.push(...expandBraces(nextWord, nextQuoted))
-      if (out.length > 512) break
+      const expanded = expandBraces(nextWord, nextQuoted)
+      if (expanded === null) return null
+      if (out.length + expanded.length > BRACE_EXPANSION_LIMIT) return null
+      out.push(...expanded)
     }
     return out
   }
@@ -1467,14 +1482,30 @@ export function shellScriptFilesOfStatement(
   const { head, args } = unwrapStatementHead(statement)
   const paths = shellScriptPathsOf(head, args)
   if (paths.length === 0) return []
-  const created = shellLiteralFileWrites(command, startCwd)
+  // Process substitution is a runtime-generated script (bash <(…)): its text is
+  // not a path the guard can read, so fail closed rather than treat it as missing.
+  if (statement.some(word => word.includes('<(') || word.includes('>('))) {
+    return [{ path: '<process-substitution>', content: null, missing: false, head }]
+  }
+  const createdRaw = shellLiteralFileWrites(command, startCwd)
+  const created = new Map<string, string>()
+  for (const [key, value] of createdRaw) created.set(canonicalPath(key), value)
+  // Replay `NAME=value` assignments so `f=work/s.sh; bash $f` names the real
+  // script file (review finding: raw operands were not expanded).
+  const vars = new Map<string, string>()
+  for (const st of shellStatements(command)) recordShellAssignments(st, vars, text => expandShellWord(text, vars))
   const files: ShellScriptFile[] = []
   for (const raw of paths) {
-    const pathAbs = path.posix.normalize(raw.startsWith('/') ? raw : `${cwd}/${raw}`)
+    const expandedRaw = expandShellWord(raw, vars)
+    if (/[$`]/.test(expandedRaw)) {
+      files.push({ path: expandedRaw, content: null, missing: false, head })
+      continue
+    }
+    const pathAbs = path.posix.normalize(expandedRaw.startsWith('/') ? expandedRaw : `${cwd}/${expandedRaw}`)
     // The governed case CLI is not an arbitrary script: its subcommand decides,
     // and shellEgressDecision still reads the wrapper to prove it is canonical.
     if (CASE_CLI_SCRIPT_BASENAMES.has(path.posix.basename(pathAbs).toLowerCase()) && path.posix.basename(path.posix.dirname(pathAbs)) === 'bin') continue
-    const literal = created.get(pathAbs)
+    const literal = created.get(canonicalPath(pathAbs))
     if (literal !== undefined) {
       files.push({ path: pathAbs, content: literal, missing: false, head })
       continue
@@ -1578,26 +1609,68 @@ export function sedWriteTarget(args: readonly string[], words: readonly string[]
   return null
 }
 
-const HEREDOC_MARKER = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g
+const HEREDOC_MARKER = /<<-?\s*(?:'([^'\n]*)'|"([^"\n]*)"|\\([A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*))/g
 
-/** The bodies of every heredoc in one command, in order. */
-export function shellHeredocBodies(command: string): string[] {
-  const bodies: string[] = []
+export interface ShellHeredocPart {
+  readonly body: string
+  /** True when the delimiter was quoted or escaped: bash expands nothing in the body. */
+  readonly quoted: boolean
+}
+
+/** Every heredoc body in one command, with whether bash expands it. */
+export function shellHeredocParts(command: string): ShellHeredocPart[] {
+  const parts: ShellHeredocPart[] = []
   const lines = command.split('\n')
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? ''
     HEREDOC_MARKER.lastIndex = 0
     const marker = HEREDOC_MARKER.exec(line)
-    const delimiter = marker?.[2]
+    const delimiter = marker?.[1] ?? marker?.[2] ?? marker?.[3] ?? marker?.[4]
     if (delimiter === undefined) continue
+    const quoted = marker?.[4] === undefined
     const body: string[] = []
     for (index += 1; index < lines.length; index += 1) {
       if ((lines[index] ?? '').trim() === delimiter) break
       body.push(lines[index] ?? '')
     }
-    bodies.push(body.join('\n'))
+    parts.push({ body: body.join('\n'), quoted })
   }
-  return bodies
+  return parts
+}
+
+/** The bodies of every heredoc in one command, in order. */
+export function shellHeredocBodies(command: string): string[] {
+  return shellHeredocParts(command).map(part => part.body)
+}
+
+/**
+ * Command substitutions inside an unquoted heredoc body. Quotes are literal
+ * text in a heredoc body, so only backslash escapes suppress expansion.
+ */
+export function shellHeredocSubstitutions(body: string): string[] {
+  const out: string[] = []
+  for (let index = 0; index < body.length; index += 1) {
+    const char = body[index] ?? ''
+    if (char === '\\') { index += 1; continue }
+    if (char === '$' && body[index + 1] === '(') {
+      const end = scanShellParenEnd(body, index + 1)
+      if (end >= 0) {
+        const text = body.slice(index + 2, end).trim()
+        if (text !== '') out.push(text)
+        index = end
+        continue
+      }
+    }
+    if (char === '`') {
+      const end = scanShellBacktickEnd(body, index)
+      if (end >= 0) {
+        const text = body.slice(index + 1, end).trim()
+        if (text !== '') out.push(text)
+        index = end
+      }
+    }
+  }
+  return out
 }
 
 /** Path-shaped string literals in one script body. */

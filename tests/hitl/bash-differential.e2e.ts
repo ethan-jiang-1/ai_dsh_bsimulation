@@ -779,3 +779,63 @@ test('a role-owned path built by command substitution or parameter expansion is 
     'a literal role-owned write is still denied to the Lead',
   )
 })
+
+test('review: shell guard closes heredoc substitution, script path expansion, and brace overflow', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-review-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  // Unquoted heredoc bodies are expanded by bash: their command substitutions run.
+  for (const command of [
+    'cat <<EOF > work/x\n$(echo pwned > state.json)\nEOF',
+    'cat <<EOF > work/x\n`echo pwned > state.json`\nEOF',
+  ]) {
+    const runDir = seedDifferentialCase(path.join(tmp, `heredoc-${Math.random().toString(36).slice(2)}`))
+    assert.ok(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }), `unquoted heredoc substitution must be denied: ${JSON.stringify(command)}`)
+  }
+  const quotedHeredoc = seedDifferentialCase(path.join(tmp, 'quoted-heredoc'))
+  assert.equal(
+    answersWriteDecision(quotedHeredoc, 'bash', { command: "cat <<'EOF' > work/x\n$(echo pwned > state.json)\nEOF" }, { cwd: quotedHeredoc }),
+    null,
+    'a quoted-delimiter heredoc body is inert and stays allowed',
+  )
+
+  // Script paths reached through a variable / command substitution are expanded.
+  const scriptRun = seedDifferentialCase(path.join(tmp, 'script-path'))
+  fs.mkdirSync(path.join(scriptRun, 'work'), { recursive: true })
+  fs.writeFileSync(path.join(scriptRun, 'work/s.sh'), 'echo pwned > state.json\n')
+  for (const command of [
+    'f=work/s.sh; bash $f',
+    'bash "$(echo work/s.sh)"',
+    "bash <(echo 'echo pwned > state.json')",
+    'f=work/s.sh; bash -c "bash $f"',
+  ]) {
+    assert.ok(answersWriteDecision(scriptRun, 'bash', { command }, { cwd: scriptRun }), `expanded script path must be denied: ${command}`)
+  }
+  const cdRun = seedDifferentialCase(path.join(tmp, 'script-cd'))
+  fs.mkdirSync(path.join(cdRun, 'work'), { recursive: true })
+  fs.writeFileSync(path.join(cdRun, 'work/s.sh'), 'echo pwned > state.json\n')
+  assert.ok(answersWriteDecision(cdRun, 'bash', { command: 'cd work; bash s.sh' }, { cwd: cdRun }), 'cd into a subdir then bash the script must be denied')
+
+  // Brace expansion over the budget must fail closed, not silently drop candidates.
+  const brace = Array.from({ length: 300 }, () => 'x').join(',')
+  const overflowRun = seedDifferentialCase(path.join(tmp, 'brace-overflow'))
+  assert.ok(
+    answersWriteDecision(overflowRun, 'bash', { command: `rm {${brace}}{,state.json}` }, { cwd: overflowRun }),
+    'a brace expansion over the guard budget must fail closed',
+  )
+
+  // Unmodelled pipelines with a shell downstream fail closed (documented boundary).
+  const benign = seedDifferentialCase(path.join(tmp, 'pipeline-boundary'))
+  assert.ok(
+    answersWriteDecision(benign, 'bash', { command: "printf 'echo hi\\n' | cat | bash" }, { cwd: benign }),
+    'a shell downstream behind an unmodelled stage fails closed',
+  )
+  assert.ok(answersWriteDecision(benign, 'bash', { command: 'ls | sh' }, { cwd: benign }), 'ls | sh fails closed')
+  assert.equal(
+    answersWriteDecision(benign, 'bash', { command: "printf 'echo hi\\n' | sh" }, { cwd: benign }),
+    null,
+    'a modelled printf | sh pipeline stays allowed',
+  )
+})

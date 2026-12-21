@@ -1164,6 +1164,12 @@ test('a read started during an in-flight save does not revert the saved settings
     assert.equal(after?.settings?.pace, 'fast', 'the read must not revert the saved settings')
     assert.equal(after?.persisted?.pace, 'fast', 'the persisted snapshot stays on the saved settings')
     assert.equal(after?.saved, true, 'the save remains acknowledged')
+    assert.equal(after?.loading, false, 'the retired read must clear loading so cross-tab sync is not blocked')
+    window.dispatchEvent(new Event('focus'))
+    await flushSettings()
+    assert.equal(requests.length, 4, 'a focus-triggered cross-tab sync read is allowed once the retired read stops loading')
+    requests[3]?.resolve(jsonRes({ settings: settings({ pace: 'fast' }) }))
+    await flushSettings()
 
     // Natural trigger: the initial read fails and arms the 250ms read-retry
     // timer; the user saves while the timer is armed, and the timer's GET is
