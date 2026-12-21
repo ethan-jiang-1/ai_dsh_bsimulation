@@ -15,6 +15,7 @@ import { errorMessage } from '../../../checks/gates/lib.ts'
 interface ManifestFile {
   status?: string
   reason?: string
+  truncated?: boolean
   relPath: string
   rawRel: string
   extractedRel: string
@@ -1594,3 +1595,47 @@ test('ingestToInbox and assertContainedInbox reject malformed source paths, form
   assert.throws(() => assertContainedInbox(ws, badBpDir), err => errorCode(err) === 'invalid_inbox')
 })
 
+
+test('a 200+ row CSV records its truncation like XLSX', () => {
+  const root = tempDir()
+  const ws = path.join(root, 'workspace')
+  const folder = path.join(root, 'csv-truncation')
+  fs.mkdirSync(ws, { recursive: true })
+  fs.mkdirSync(folder, { recursive: true })
+  fs.writeFileSync(path.join(folder, '01-plan.md'), '# Plan\n\nNarrative business plan.\n')
+  const rows = ['id,name']
+  for (let i = 1; i <= 250; i += 1) rows.push(`${i},row-${i}`)
+  fs.writeFileSync(path.join(folder, '02-data.csv'), `${rows.join('\n')}\n`)
+
+  const res = ingestToInbox({ workspace: ws, sourcePath: folder })
+  const record = res.files.find(f => f.relPath === '02-data.csv')
+  assert.ok(record)
+  assert.equal(record.truncated, true)
+  const extracted = fs.readFileSync(path.join(ws, res.inboxRel, record.extractedRel!), 'utf8')
+  assert.match(extracted, /> Truncated to first 200 rows/)
+  assert.equal(extracted.includes('row-250'), false)
+  const manifest = readManifest(path.join(ws, res.manifestRel))
+  assert.equal(manifest.files.find(f => f.relPath === '02-data.csv')?.truncated, true)
+
+  // Boundary: exactly 200 rows is not truncation; no note and no flag.
+  const exactFolder = path.join(root, 'csv-exact')
+  fs.mkdirSync(exactFolder, { recursive: true })
+  fs.writeFileSync(path.join(exactFolder, '01-plan.md'), '# Plan\n\nNarrative business plan.\n')
+  const exactRows = ['id,name']
+  for (let i = 1; i <= 199; i += 1) exactRows.push(`${i},row-${i}`)
+  fs.writeFileSync(path.join(exactFolder, '02-data.csv'), `${exactRows.join('\n')}\n`)
+  const exact = ingestToInbox({ workspace: ws, sourcePath: exactFolder })
+  const exactRecord = exact.files.find(f => f.relPath === '02-data.csv')
+  assert.ok(exactRecord)
+  assert.equal(exactRecord.truncated, undefined)
+  const exactExtracted = fs.readFileSync(path.join(ws, exact.inboxRel, exactRecord.extractedRel!), 'utf8')
+  assert.equal(/truncat/i.test(exactExtracted), false)
+  assert.ok(exactExtracted.includes('row-199'))
+
+  // Boundary: XLSX exposes the same record flag for its own row truncation.
+  const xlsxRows = Array.from({ length: 201 }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}"><v>${i + 1}</v></c></row>`).join('')
+  const xlsx = buildZip([{ name: 'xl/worksheets/sheet1.xml', content: `<worksheet><sheetData>${xlsxRows}</sheetData></worksheet>` }])
+  const xlsxResult = extractXlsxMarkdown(xlsx)
+  assert.match(xlsxResult.markdown, /> Truncated to first 200 rows/)
+  assert.equal(xlsxResult.truncated, true)
+})

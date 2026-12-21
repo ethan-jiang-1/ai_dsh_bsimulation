@@ -127,10 +127,18 @@ export function safeArchivePath(rel: unknown): boolean {
 /**
  * Fold a path the way a case-insensitive host compares it. Plain `toLowerCase`
  * leaves ß/ss, ς/σ and ẞ/ss distinct, so round-trip through upper case to catch
- * full Unicode case folding (the host folds those names onto one inode).
+ * full Unicode case folding (the host folds those names onto one inode). Dotless
+ * `ı` (U+0131) is an exception: the host keeps it distinct from `i`, but the
+ * upper-case round trip would map it to `I` -> `i`, so fold around it.
  */
 function foldArchiveCase(rel: string): string {
-  return rel.normalize('NFC').toLowerCase().toUpperCase().toLowerCase().normalize('NFC')
+  const normalized = rel.normalize('NFC')
+  if (!normalized.includes('\u0131')) return normalized.toLowerCase().toUpperCase().toLowerCase().normalize('NFC')
+  return normalized
+    .split('\u0131')
+    .map(part => part.toLowerCase().toUpperCase().toLowerCase())
+    .join('\u0131')
+    .normalize('NFC')
 }
 
 /** Build a deterministic USTAR archive buffer. `entries` is [{path, data}] in final order. */

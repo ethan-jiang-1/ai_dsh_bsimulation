@@ -332,39 +332,56 @@ export function readSessionTailText(logPath: string, windowBytes = 128 * 1024): 
   }
   try {
     const size = fs.fstatSync(fd).size
-    const length = Math.min(windowBytes, size)
-    if (length <= 0) return ''
-    const start = size - length
-    const buf = Buffer.alloc(length)
-    fs.readSync(fd, buf, 0, length, start)
-    if (!/\.zstd$/.test(logPath)) return buf.toString('utf8')
+    if (size <= 0 || windowBytes <= 0) return ''
+    if (!/\.zstd$/.test(logPath)) return readTailBytes(fd, size, Math.min(windowBytes, size)).toString('utf8')
     if (typeof zlib.zstdDecompressSync !== 'function') return ''
     // The window may start mid-frame; a zstd frame always starts with its magic.
-    const starts: number[] = []
-    for (let index = 0; index + 4 <= buf.length; index += 1) {
-      if (buf.readUInt32LE(index) === ZSTD_MAGIC) starts.push(index)
+    // When the last valid frame is compressed larger than the window its start
+    // is before the window: grow the read (bounded by the frame ceiling) until
+    // the frame start is in view.
+    const maxLength = Math.min(size, Math.max(windowBytes, MAX_ZSTD_FRAME_BYTES))
+    let length = Math.min(windowBytes, size)
+    for (;;) {
+      const buf = readTailBytes(fd, size, length)
+      const last = lastFrameStart(buf)
+      if (last !== undefined) return decompressTailFrame(buf.subarray(last), windowBytes)
+      if (length >= maxLength) return ''
+      length = Math.min(length * 2, maxLength)
     }
-    const last = starts.at(-1)
-    if (last === undefined) return ''
-    let frame = buf.subarray(last)
-    // The tail may be cut by a crash: keep the longest prefix that decompresses.
-    for (let attempt = 0; attempt < 4 && frame.length > 8; attempt += 1) {
-      // A frame is one durable event batch, so it may decompress larger than the
-      // tail window. Bound the decode by the frame ceiling, then keep only the
-      // last `windowBytes` of the committed text.
-      const decoded = zstdDecompressBounded(frame, MAX_ZSTD_FRAME_BYTES)
-      if (decoded !== null) {
-        const tail = decoded.length > windowBytes ? decoded.subarray(decoded.length - windowBytes) : decoded
-        return tail.toString('utf8')
-      }
-      frame = frame.subarray(0, frame.length - 1)
-    }
-    return ''
   } catch {
     return ''
   } finally {
     fs.closeSync(fd)
   }
+}
+
+function readTailBytes(fd: number, size: number, length: number): Buffer {
+  const buf = Buffer.alloc(length)
+  fs.readSync(fd, buf, 0, length, size - length)
+  return buf
+}
+
+function lastFrameStart(buf: Buffer): number | undefined {
+  for (let index = buf.length - 4; index >= 0; index -= 1) {
+    if (buf.readUInt32LE(index) === ZSTD_MAGIC) return index
+  }
+  return undefined
+}
+
+function decompressTailFrame(frame: Buffer, windowBytes: number): string {
+  // The tail may be cut by a crash: keep the longest prefix that decompresses.
+  for (let attempt = 0; attempt < 4 && frame.length > 8; attempt += 1) {
+    // A frame is one durable event batch, so it may decompress larger than the
+    // tail window. Bound the decode by the frame ceiling, then keep only the
+    // last `windowBytes` of the committed text.
+    const decoded = zstdDecompressBounded(frame, MAX_ZSTD_FRAME_BYTES)
+    if (decoded !== null) {
+      const tail = decoded.length > windowBytes ? decoded.subarray(decoded.length - windowBytes) : decoded
+      return tail.toString('utf8')
+    }
+    frame = frame.subarray(0, frame.length - 1)
+  }
+  return ''
 }
 
 export function readSessionText(logPath: string): string {
@@ -617,9 +634,13 @@ export function readSessionHeader(
   if (!frames) throw new Error('bad zstd framing')
   const decoder = new StringDecoder('utf8')
   let carry = ''
+  let total = 0
   for (const [start, end] of frames) {
-    const part = zstdDecompressBounded(buf.subarray(start, end), HEADER_HEAD_BYTES)
+    const remaining = MAX_ZSTD_TOTAL_BYTES - total
+    if (remaining <= 0) return null
+    const part = zstdDecompressBounded(buf.subarray(start, end), Math.min(HEADER_HEAD_BYTES, remaining))
     if (part === null) return null
+    total += part.length
     const chunk = carry + decoder.write(part)
     const lines = chunk.split('\n')
     carry = lines.pop() ?? ''

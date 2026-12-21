@@ -54,6 +54,7 @@ export interface IngestFileRecord {
   readonly charCount?: number | undefined
   readonly slideCount?: number | undefined
   readonly sheetCount?: number | undefined
+  readonly truncated?: boolean | undefined
   readonly rawOnly?: boolean | undefined
 }
 
@@ -219,6 +220,7 @@ interface ConversionMeta {
   readonly charCount?: number
   readonly slideCount?: number
   readonly sheetCount?: number
+  readonly truncated?: boolean
   readonly rawOnly?: boolean
 }
 
@@ -257,11 +259,23 @@ function convertSupportedBuffer(buf: Buffer, ext: string, relPath: string): Conv
   throw ingestError('unsupported_format', `unsupported file extension: ${ext}`)
 }
 
-function parseDelimitedTextRows(text: string, delim: string): string[][] {
+const MAX_DELIMITED_ROWS = 200
+
+function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]; truncated: boolean } {
   const rows: string[][] = []
   let row: string[] = []
   let field = ''
   let inQuotes = false
+  let truncated = false
+  const pushRow = (): void => {
+    row.push(field.trim())
+    if (row.some(c => c !== '')) {
+      if (rows.length < MAX_DELIMITED_ROWS) rows.push(row)
+      else truncated = true
+    }
+    row = []
+    field = ''
+  }
   const clean = text.replace(/^\uFEFF/, '')
   for (let i = 0; i < clean.length; i += 1) {
     const ch = clean[i] ?? ''
@@ -283,20 +297,13 @@ function parseDelimitedTextRows(text: string, delim: string): string[][] {
       field = ''
     } else if (ch === '\r' || ch === '\n') {
       if (ch === '\r' && clean[i + 1] === '\n') i += 1
-      row.push(field.trim())
-      if (row.some(c => c !== '')) rows.push(row)
-      row = []
-      field = ''
-      if (rows.length >= 200) break
+      pushRow()
     } else {
       field += ch
     }
   }
-  if (rows.length < 200 && (field !== '' || row.length > 0)) {
-    row.push(field.trim())
-    if (row.some(c => c !== '')) rows.push(row)
-  }
-  return rows
+  if (field !== '' || row.length > 0) pushRow()
+  return { rows, truncated }
 }
 
 function escapeGfmCell(value: string): string {
@@ -305,14 +312,15 @@ function escapeGfmCell(value: string): string {
 
 function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: string): ConversionResult {
   if (ext === '.xlsx' || ext === '.xlsm') {
-    const { markdown, sheetCount } = extractXlsxMarkdown(buf)
+    const { markdown, sheetCount, truncated } = extractXlsxMarkdown(buf)
+    const meta = truncated ? { sheetCount, truncated: true } : { sheetCount }
     return markdown.trim().length === 0
-      ? { status: 'empty_document', format: ext.slice(1), markdown: '', meta: { sheetCount } }
-      : { status: 'converted', format: ext.slice(1), markdown, meta: { sheetCount } }
+      ? { status: 'empty_document', format: ext.slice(1), markdown: '', meta }
+      : { status: 'converted', format: ext.slice(1), markdown, meta }
   }
   if (ext === '.csv' || ext === '.tsv') {
     const rawText = assertSafeTextBpBuffer(buf, relPath)
-    const rows = parseDelimitedTextRows(rawText, ext === '.tsv' ? '\t' : ',')
+    const { rows, truncated } = parseDelimitedTextRows(rawText, ext === '.tsv' ? '\t' : ',')
     const headerRow = rows[0]
     if (!headerRow) return { status: 'empty_document', format: ext.slice(1), markdown: '', meta: {} }
     const width = Math.min(64, Math.max(...rows.map(r => r.length)))
@@ -322,7 +330,13 @@ function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: strin
       `| ${Array.from({ length: width }, () => '---').join(' | ')} |`,
       ...rows.slice(1).map(r => `| ${pad(r).join(' | ')} |`),
     ]
-    return { status: 'converted', format: ext.slice(1), markdown: `# ${path.basename(relPath)}\n\n${lines.join('\n')}\n`, meta: {} }
+    if (truncated) lines.push('', `> Truncated to first ${MAX_DELIMITED_ROWS} rows; full workbook preserved in raw/.`)
+    return {
+      status: 'converted',
+      format: ext.slice(1),
+      markdown: `# ${path.basename(relPath)}\n\n${lines.join('\n')}\n`,
+      meta: truncated ? { truncated: true } : {},
+    }
   }
   // Binary spreadsheets (.xls, .xlsb) inside folders: preserve raw copy in inbox & emit reference note
   const note = `# Supporting Spreadsheet: ${relPath}\n\nBinary spreadsheet preserved raw inside inbox \`raw/\`; consult source file for tabular figures.\n`

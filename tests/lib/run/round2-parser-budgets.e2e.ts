@@ -4,8 +4,9 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { forEachSessionEvent, readSessionTailText, readSessionText } from '../../../packages/bizsim-pack/src/lib/session-log.ts'
+import { forEachSessionEvent, readSessionHeader, readSessionTailText, readSessionText } from '../../../packages/bizsim-pack/src/lib/session-log.ts'
 import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.ts'
+import { extractDocxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts'
 import { ROOT, tempDir } from '../../helpers/paths.ts'
 
 interface ZipEntryInput {
@@ -74,10 +75,11 @@ function runChild(
   source: string,
   args: readonly string[],
   timeoutMs: number,
+  nodeArgs: readonly string[] = [],
 ): ReturnType<typeof spawnSync> {
   const script = path.join(dir, name)
   fs.writeFileSync(script, source)
-  return spawnSync(process.execPath, ['--import', 'tsx', script, ...args], {
+  return spawnSync(process.execPath, [...nodeArgs, '--import', 'tsx', script, ...args], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: timeoutMs,
@@ -247,4 +249,269 @@ test('a valid zstd frame larger than the tail window still yields its last commi
   const bombPath = path.join(dir, 'bomb.v4.jsonl.zstd')
   fs.writeFileSync(bombPath, zlib.zstdCompressSync(Buffer.alloc(64 * 1024 * 1024 + 1, 0x20)))
   assert.equal(readSessionTailText(bombPath, 128 * 1024), '', 'an over-ceiling frame still yields no tail')
+})
+
+test('overlapping PDF bfrange ranges keep lookup linear', () => {
+  const dir = tempDir('bsim-round3-bfrange-overlap-')
+  const ranges = 64_000
+  const codes = 320_000
+  const lines: string[] = []
+  for (let i = 0; i < ranges; i += 1) lines.push('<0000> <FFFF> <0041>')
+  const cmap = `begincmap\nbeginbfrange\n${lines.join('\n')}\nendbfrange\nendcmap\n`
+  const content = `BT /F1 12 Tf <${'FFFF'.repeat(codes)}> Tj ET`
+  const pdf = makeStreamPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /ToUnicode 5 0 R >>',
+    { dict: `<< /Length ${cmap.length} >>`, stream: Buffer.from(cmap, 'latin1') },
+    { dict: `<< /Length ${content.length} >>`, stream: Buffer.from(content, 'latin1') },
+  ])
+  const pdfPath = path.join(dir, 'overlap.pdf')
+  fs.writeFileSync(pdfPath, pdf)
+
+  const child = runChild(dir, 'overlap.ts', [
+    "import fs from 'node:fs'",
+    `import { extractPdfText } from ${JSON.stringify(path.join(ROOT, 'packages/bizsim-pack/src/lib/ingest-pdf.ts'))}`,
+    'const started = performance.now()',
+    'const result = extractPdfText(fs.readFileSync(process.argv[2]))',
+    'process.stdout.write(JSON.stringify({ status: result.status, ms: performance.now() - started }))',
+  ].join('\n'), [pdfPath], 15_000)
+  assert.equal(child.status, 0, `overlapping bfrange lookup must stay linear (${childFailure(child)})`)
+  const result = JSON.parse(String(child.stdout)) as { status: string; ms: number }
+  assert.equal(result.status, 'scanned_pdf')
+  assert.ok(result.ms < 10_000, `64000 overlapping ranges x 320000 codes took ${Math.round(result.ms)}ms; quadratic lookup is far over this bound`)
+
+  // Boundary: where ranges overlap, the first declared range still wins and its
+  // target still increments by the code offset.
+  const smallCmap = 'begincmap\nbeginbfrange\n<0000> <0001> <0041>\n<0000> <0001> <0058>\nendbfrange\nendcmap\n'
+  const smallContent = 'BT /F1 12 Tf <00000001> Tj ET'
+  const small = makeStreamPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /ToUnicode 5 0 R >>',
+    { dict: `<< /Length ${smallCmap.length} >>`, stream: Buffer.from(smallCmap, 'latin1') },
+    { dict: `<< /Length ${smallContent.length} >>`, stream: Buffer.from(smallContent, 'latin1') },
+  ])
+  assert.equal(extractPdfText(small).text, 'AB', 'the first declared range must win and increment its target')
+})
+
+test('unterminated PDF CMap blocks stay linear', () => {
+  const dir = tempDir('bsim-round3-cmap-blocks-')
+  const n = 64_000
+  const content = 'BT /F1 12 Tf (Hello world this is a text layer with enough chars to pass) Tj ET'
+  const files = ['beginbfrange', 'beginbfchar', 'begincodespacerange'].map((opener, index) => {
+    const cmap = opener.repeat(n)
+    const pdf = makeStreamPdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+      '<< /Type /Font /ToUnicode 5 0 R >>',
+      { dict: `<< /Length ${cmap.length} >>`, stream: Buffer.from(cmap, 'latin1') },
+      { dict: `<< /Length ${content.length} >>`, stream: Buffer.from(content, 'latin1') },
+    ])
+    const file = path.join(dir, `unterminated-${index}.pdf`)
+    fs.writeFileSync(file, pdf)
+    return file
+  })
+
+  const child = runChild(dir, 'cmap-blocks.ts', [
+    "import fs from 'node:fs'",
+    `import { extractPdfText } from ${JSON.stringify(path.join(ROOT, 'packages/bizsim-pack/src/lib/ingest-pdf.ts'))}`,
+    'const started = performance.now()',
+    'const statuses = process.argv.slice(2).map(file => extractPdfText(fs.readFileSync(file)).status)',
+    'process.stdout.write(JSON.stringify({ statuses, ms: performance.now() - started }))',
+  ].join('\n'), files, 15_000)
+  assert.equal(child.status, 0, `unterminated CMap blocks must stay linear (${childFailure(child)})`)
+  const result = JSON.parse(String(child.stdout)) as { statuses: string[]; ms: number }
+  assert.deepEqual(result.statuses, ['ok', 'ok', 'ok'])
+  assert.ok(result.ms < 10_000, `64000 unterminated blocks per opener took ${Math.round(result.ms)}ms; quadratic block scans are far over this bound`)
+
+  // Boundary: terminated bfrange and bfchar blocks still decode the same text.
+  const rangeCmap = 'begincmap\nbeginbfrange\n<0000> <0002> <0041>\nendbfrange\nendcmap\n'
+  const rangeContent = 'BT /F1 12 Tf <000000010002> Tj ET'
+  const rangePdf = makeStreamPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /ToUnicode 5 0 R >>',
+    { dict: `<< /Length ${rangeCmap.length} >>`, stream: Buffer.from(rangeCmap, 'latin1') },
+    { dict: `<< /Length ${rangeContent.length} >>`, stream: Buffer.from(rangeContent, 'latin1') },
+  ])
+  assert.equal(extractPdfText(rangePdf).text, 'ABC')
+  const charCmap = 'begincmap\nbeginbfchar\n<0000> <0058>\nendbfchar\nendcmap\n'
+  const charContent = 'BT /F1 12 Tf <0000> Tj ET'
+  const charPdf = makeStreamPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /ToUnicode 5 0 R >>',
+    { dict: `<< /Length ${charCmap.length} >>`, stream: Buffer.from(charCmap, 'latin1') },
+    { dict: `<< /Length ${charContent.length} >>`, stream: Buffer.from(charContent, 'latin1') },
+  ])
+  assert.equal(extractPdfText(charPdf).text, 'X')
+})
+
+test('a long PDF bfrange target cannot amplify decoded output past the budget', () => {
+  const dir = tempDir('bsim-round3-bfrange-target-')
+  const targetHex = '0041'.repeat(250_000)
+  const cmap = `begincmap\nbeginbfrange\n<0000> <FFFF> <${targetHex}>\nendbfrange\nendcmap\n`
+  const content = `BT /F1 12 Tf <${'0000'.repeat(2000)}> Tj ET`
+  const pdf = makeStreamPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /ToUnicode 5 0 R >>',
+    { dict: `<< /Length ${cmap.length} >>`, stream: Buffer.from(cmap, 'latin1') },
+    { dict: `<< /Length ${content.length} >>`, stream: Buffer.from(content, 'latin1') },
+  ])
+  const pdfPath = path.join(dir, 'long-target.pdf')
+  fs.writeFileSync(pdfPath, pdf)
+
+  const child = runChild(dir, 'long-target.ts', [
+    "import fs from 'node:fs'",
+    `import { extractPdfText } from ${JSON.stringify(path.join(ROOT, 'packages/bizsim-pack/src/lib/ingest-pdf.ts'))}`,
+    'try {',
+    '  const result = extractPdfText(fs.readFileSync(process.argv[2]))',
+    '  process.stdout.write(JSON.stringify({ error: null, textLen: result.text.length, status: result.status }))',
+    '} catch (error) {',
+    '  process.stdout.write(JSON.stringify({ error: error instanceof Error ? error.message : String(error), textLen: 0 }))',
+    '}',
+  ].join('\n'), [pdfPath], 20_000, ['--max-old-space-size=128'])
+  assert.equal(child.status, 0, `a long bfrange target must fail closed without OOM (${childFailure(child)})`)
+  const result = JSON.parse(String(child.stdout)) as { error: string | null; textLen: number }
+  assert.ok(result.error, 'a long target multiplied by codes must be refused')
+  assert.match(result.error, /limit/i)
+  assert.equal(result.textLen, 0)
+
+  // Boundary: a normal short target still decodes with the code offset.
+  const shortCmap = 'begincmap\nbeginbfrange\n<0000> <0001> <0041>\nendbfrange\nendcmap\n'
+  const shortContent = 'BT /F1 12 Tf <00000001> Tj ET'
+  const shortPdf = makeStreamPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /ToUnicode 5 0 R >>',
+    { dict: `<< /Length ${shortCmap.length} >>`, stream: Buffer.from(shortCmap, 'latin1') },
+    { dict: `<< /Length ${shortContent.length} >>`, stream: Buffer.from(shortContent, 'latin1') },
+  ])
+  assert.equal(extractPdfText(shortPdf).text, 'AB')
+})
+
+test('readSessionHeader shares the zstd aggregate budget', () => {
+  const dir = tempDir('bsim-round3-header-budget-')
+  const frame = zlib.zstdCompressSync(Buffer.from(`${'x'.repeat(1024 * 1024 - 1)}\n`))
+  const headerFrame = zlib.zstdCompressSync(Buffer.from(`${JSON.stringify({ type: 'session', id: 's-after-budget', cwd: '/tmp' })}\n`))
+  const logPath = path.join(dir, 'session.v4.jsonl.zstd')
+  fs.writeFileSync(logPath, Buffer.concat([...Array.from({ length: 64 }, () => frame), headerFrame]))
+
+  // A header placed after 64 MiB of decompressed frames must be unreachable: the
+  // aggregate budget is shared, not reset for every frame.
+  assert.equal(readSessionHeader(logPath), null, 'a header beyond the shared 64 MiB budget must not be decoded')
+  assert.throws(() => readSessionText(logPath), /decompressed size limit/)
+
+  // Boundary: a normal zstd header still returns its session event.
+  const normal = path.join(dir, 'normal.v4.jsonl.zstd')
+  fs.writeFileSync(normal, zlib.zstdCompressSync(Buffer.from(`${JSON.stringify({ type: 'session', id: 's-normal', cwd: '/tmp' })}\n`)))
+  assert.equal(readSessionHeader(normal)?.id, 's-normal')
+})
+
+test('a compressed frame larger than the tail window still yields its last committed lines', () => {
+  const dir = tempDir('bsim-round3-tail-')
+  let state = 0x9e3779b9
+  const nextByte = (): number => {
+    state ^= state << 13
+    state >>>= 0
+    state ^= state >>> 17
+    state ^= state << 5
+    state >>>= 0
+    return state & 0xff
+  }
+  const payload = Buffer.from(Array.from({ length: 200 * 1024 }, () => nextByte()))
+  const head = `${JSON.stringify({ type: 'session', version: 4, id: 's1', cwd: '/tmp' })}\n`
+  const filler = `${JSON.stringify({ type: 'assistant/message', data: { text: payload.toString('base64') } })}\n`
+  const move = `${JSON.stringify({ type: 'workspace-root/change', data: { cwd: '/tmp/run-after' } })}\n`
+  const bigFrame = zlib.zstdCompressSync(Buffer.from(filler + move))
+  assert.ok(bigFrame.length > 128 * 1024, 'the last valid frame must be compressed larger than the 128 KiB tail window')
+  const logPath = path.join(dir, 'session.v4.jsonl.zstd')
+  fs.writeFileSync(logPath, Buffer.concat([zlib.zstdCompressSync(Buffer.from(head)), bigFrame]))
+
+  const tail = readSessionTailText(logPath, 128 * 1024)
+  assert.ok(tail.length > 0, 'a valid over-window frame must not read as an empty tail')
+  assert.ok(tail.length <= 128 * 1024, `tail must stay bounded; got ${tail.length}`)
+  assert.ok(tail.includes('/tmp/run-after'), 'the last committed working-directory line must survive the window')
+  assert.equal(tail.includes('"id":"s1"'), false, 'the tail must not fall back to the head frame')
+
+  // Boundary: the existing sub-window big-frame tail still reads end to end.
+  const smallPayload = 'y'.repeat(200 * 1024)
+  const smallFrame = zlib.zstdCompressSync(Buffer.from(
+    `${JSON.stringify({ type: 'assistant/message', data: { text: smallPayload } })}\n`
+    + `${JSON.stringify({ type: 'workspace-root/change', data: { cwd: '/tmp/run-small' } })}\n`,
+  ))
+  assert.ok(smallFrame.length < 128 * 1024)
+  const smallPath = path.join(dir, 'small.v4.jsonl.zstd')
+  fs.writeFileSync(smallPath, Buffer.concat([zlib.zstdCompressSync(Buffer.from(head)), smallFrame]))
+  assert.ok(readSessionTailText(smallPath, 128 * 1024).includes('/tmp/run-small'))
+})
+
+test('the PDF trailer scan stays linear in objects and trailer tokens', () => {
+  const dir = tempDir('bsim-round3-pdf-trailers-')
+  const build = (objects: number, trailers: number): Buffer => Buffer.from([
+    '%PDF-1.7\n',
+    '1 0 obj\n<< /Length 0 >>\nstream\nX\n'.repeat(objects),
+    '\n',
+    'trailer '.repeat(trailers),
+    '\n%%EOF\n',
+  ].join(''), 'latin1')
+  const fewPath = path.join(dir, 'few-trailers.pdf')
+  const manyPath = path.join(dir, 'many-trailers.pdf')
+  fs.writeFileSync(fewPath, build(64_000, 10))
+  fs.writeFileSync(manyPath, build(64_000, 32_000))
+
+  const child = runChild(dir, 'trailers.ts', [
+    "import fs from 'node:fs'",
+    `import { extractPdfText } from ${JSON.stringify(path.join(ROOT, 'packages/bizsim-pack/src/lib/ingest-pdf.ts'))}`,
+    'const run = file => { const started = performance.now(); const result = extractPdfText(fs.readFileSync(file)); return { status: result.status, ms: performance.now() - started } }',
+    'run(process.argv[2])',
+    'const few = run(process.argv[2])',
+    'const many = run(process.argv[3])',
+    'process.stdout.write(JSON.stringify({ few, many }))',
+  ].join('\n'), [fewPath, manyPath], 20_000)
+  assert.equal(child.status, 0, `the PDF trailer scan must stay linear (${childFailure(child)})`)
+  const result = JSON.parse(String(child.stdout)) as { few: { status: string; ms: number }; many: { status: string; ms: number } }
+  assert.equal(result.few.status, 'scanned_pdf')
+  assert.equal(result.many.status, 'scanned_pdf')
+  assert.ok(result.many.ms < 10_000, `64000 objects x 32000 trailers took ${Math.round(result.many.ms)}ms; quadratic trailer scans are far over this bound`)
+  assert.ok(
+    result.many.ms < result.few.ms * 5 + 500,
+    `32000 trailers took ${Math.round(result.many.ms)}ms vs ${Math.round(result.few.ms)}ms for 10 trailers at the same object count; the scan must not be objects x trailers`,
+  )
+
+  // Boundary: a real trailer dict still flags encryption, and a trailer word inside
+  // a stream is ignored.
+  const encrypted = Buffer.from('%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R /Encrypt 2 0 R >>\n%%EOF\n', 'latin1')
+  assert.equal(extractPdfText(encrypted).status, 'encrypted_pdf')
+  const inStream = Buffer.from('%PDF-1.7\n1 0 obj << /Length 32 >>\nstream\ntrailer << /Encrypt 2 0 R >>\nendstream\nendobj\n%%EOF\n', 'latin1')
+  assert.equal(extractPdfText(inStream).status, 'scanned_pdf')
+})
+
+test('DOCX AlternateContent emits only the first understood Choice', () => {
+  const dir = tempDir('bsim-round3-docx-choice-')
+  const documentXml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><w:body>'
+    + '<mc:AlternateContent>'
+    + '<mc:Choice Requires="wps"><w:p><w:r><w:t>ChoiceA</w:t></w:r></w:p></mc:Choice>'
+    + '<mc:Choice Requires="wpg"><w:p><w:r><w:t>ChoiceB</w:t></w:r></w:p></mc:Choice>'
+    + '<mc:Fallback><w:p><w:r><w:t>FallbackBranch</w:t></w:r></w:p></mc:Fallback>'
+    + '</mc:AlternateContent>'
+    + '<mc:AlternateContent><mc:Fallback><w:p><w:r><w:t>FallbackOnly</w:t></w:r></w:p></mc:Fallback></mc:AlternateContent>'
+    + '</w:body></w:document>'
+  const docxPath = path.join(dir, 'choices.docx')
+  fs.writeFileSync(docxPath, makeZip([{ name: 'word/document.xml', data: Buffer.from(documentXml, 'utf8') }]))
+
+  const markdown = extractDocxMarkdown(fs.readFileSync(docxPath))
+  assert.equal(markdown.match(/ChoiceA/g)?.length ?? 0, 1, markdown)
+  assert.equal(markdown.includes('ChoiceB'), false, `the second Choice must not be concatenated: ${markdown}`)
+  assert.equal(markdown.includes('FallbackBranch'), false, `a Choice branch must suppress its Fallback: ${markdown}`)
+  assert.ok(markdown.includes('FallbackOnly'), `a Fallback with no Choice must still be emitted: ${markdown}`)
 })

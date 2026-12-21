@@ -19,6 +19,7 @@ export interface PptxExtractionResult {
 export interface XlsxExtractionResult {
   readonly markdown: string
   readonly sheetCount: number
+  readonly truncated: boolean
 }
 
 export function decodeXmlEntities(text: unknown): string {
@@ -144,7 +145,9 @@ function unwrapAlternateContent(xml: string, depth = 0): string {
     const inner = unwrapOuterTag(xml.slice(start, end))
     const choices = extractBalancedTags(inner, 'mc:Choice').map(unwrapOuterTag)
     if (choices.length > 0) {
-      result += unwrapAlternateContent(choices.join(''), depth + 1)
+      // OOXML: a consumer processes the first Choice it understands. This parser
+      // has no namespace-preference table, so the first Choice is the understood one.
+      result += unwrapAlternateContent(choices[0] ?? '', depth + 1)
     } else {
       const fallbacks = extractBalancedTags(inner, 'mc:Fallback').map(unwrapOuterTag)
       result += unwrapAlternateContent(fallbacks.join(''), depth + 1)
@@ -617,16 +620,21 @@ export function extractXlsxMarkdown(buf: Buffer): XlsxExtractionResult {
   const sstBuf = entries.get('xl/sharedStrings.xml')
   const sharedStrings = sstBuf ? parseSharedStringsXml(sstBuf.toString('utf8')) : []
   const sections: string[] = []
+  let truncatedAny = false
   for (const sheet of sheets) {
     const { rows, truncated } = parseXlsxSheetRows(sheet.buf.toString('utf8'), sharedStrings)
     const table = renderGfmTable(rows)
     if (!table) continue
     const part = [`## Sheet: ${sheet.name}`, '', table]
-    if (truncated) part.push('', `> Truncated to first ${XLSX_MAX_ROWS} rows; full workbook preserved in raw/.`)
+    if (truncated) {
+      truncatedAny = true
+      part.push('', `> Truncated to first ${XLSX_MAX_ROWS} rows; full workbook preserved in raw/.`)
+    }
     sections.push(part.join('\n'))
   }
   return {
     markdown: sections.length > 0 ? `${sections.join('\n\n').trim()}\n` : '',
     sheetCount: sheets.length,
+    truncated: truncatedAny,
   }
 }

@@ -64,3 +64,24 @@ test('tar import rejects entries that collide under host case folding', () => {
   ]))
   assert.throws(() => readTar(nfdTar), /duplicate/i, 'NFC/NFD collisions must still be rejected')
 })
+
+test('names the host keeps apart are not treated as a tar collision', () => {
+  const tmp = tempDir('bsim-round3-fold-dotless-')
+  const archive = path.join(tmp, 'dotless.tar')
+  fs.writeFileSync(archive, buildTar([
+    { path: 'i.md', data: 'PLAIN\n' },
+    { path: 'ı.md', data: 'DOTLESS\n' },
+  ]))
+  const entries = readTar(archive)
+  assert.equal(entries.get('i.md')?.toString('utf8'), 'PLAIN\n')
+  assert.equal(entries.get('ı.md')?.toString('utf8'), 'DOTLESS\n')
+  assert.equal(entries.size, 2)
+
+  // Boundary: ordinary ASCII case variants still collide on the host.
+  const ascii = path.join(tmp, 'ascii-case.tar')
+  fs.writeFileSync(ascii, buildTar([
+    { path: 'Notes.md', data: 'A' },
+    { path: 'notes.md', data: 'B' },
+  ]))
+  assert.throws(() => readTar(ascii), /duplicate/i)
+})

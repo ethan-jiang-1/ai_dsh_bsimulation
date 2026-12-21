@@ -546,3 +546,35 @@ test('diagnoseRun extracts DSH v4 error.code & error.info.code, triggers FS_NOT_
     fs.rmSync(workspace, { recursive: true, force: true })
   }
 })
+
+test('a real export ZIP with attachments is diagnosed', () => {
+  const tmp = makeTempDir('bizsim-diag-zip-attachments-')
+  onTestFinished(() =>{  fs.rmSync(tmp, { recursive: true, force: true }) })
+
+  const rootLog = [
+    JSON.stringify({ type: 'session', id: 'lead-attachments-1', cwd: '/ws' }),
+    JSON.stringify({ type: 'turn/start', data: { turn: 1 } }),
+    JSON.stringify({ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } }),
+  ].join('\n') + '\n'
+  const entries = [{ name: 'session.v4.jsonl', content: rootLog }]
+  for (let i = 0; i < 128; i += 1) {
+    entries.push({
+      name: i % 2 === 0 ? `media/attachment-${i}.png` : `files/attachment-${i}.bin`,
+      content: 'x',
+    })
+  }
+  const zipPath = path.join(tmp, 'dsh-export-with-attachments.zip')
+  fs.writeFileSync(zipPath, buildZip(entries))
+
+  const report = diagnoseExportZip(zipPath)
+  assert.equal(report.totals.sessions, 1)
+  assert.equal(report.sessions[0]?.sessionId, 'lead-attachments-1')
+
+  // Boundary: the 129-log-entry cap still applies to session logs.
+  const tooMany = path.join(tmp, 'too-many-logs.zip')
+  fs.writeFileSync(tooMany, buildZip(Array.from({ length: 129 }, (_, i) => ({
+    name: `subagents/c${i}/session.v4.jsonl`,
+    content: '{"type":"session"}\n',
+  }))))
+  assert.throws(() => diagnoseExportZip(tooMany), /too many entries/)
+})
