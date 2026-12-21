@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-21-round3-prevention-retro/](2026-12-21-round3-prevention-retro/README.md) | 三轮猎虫（126 个 bug）之后：哪些测试资产、流程与门禁能把同类缺陷提前到提交时拦住？下一轮最值得先做的 3–5 件事是什么？ | — | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
