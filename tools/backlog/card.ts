@@ -628,7 +628,11 @@ export function redGreenEvidence(text: string): RedGreenEvidence | null {
   // The opener may be longer than three backticks (the Markdown escape) and the
   // close must use the same run length; trailing spaces after either are fine.
   const fence = body.match(/(^|\n)(`{3,})diff[ \t]*\r?\n([\s\S]*?)\r?\n\2[ \t]*(?:\r?\n|$)/)
-  const patch = fence?.[3]?.trim() ?? ''
+  // Strip newline padding only. A unified diff's blank context line is a single
+  // space; `trim()` eats it when it is the last line of the hunk, and the next
+  // `git apply` rejects the truncated patch as corrupt (BUG-924/925 round 3,
+  // fixed 1cda8f0b via `git diff -U1`; the reader must not need that workaround).
+  const patch = (fence?.[3] ?? '').replace(/^\n+/, '').replace(/\n+$/, '')
   return {
     firstRed: field(body, '先红'),
     green: field(body, '后绿'),

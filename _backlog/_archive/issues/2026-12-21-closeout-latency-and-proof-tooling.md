@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 type: Task
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:closeout-proof-reviewer
+review_note: review PASS (subagent:closeout-proof-reviewer; 2 blockers fixed); AC1: tests/checks/backlog/prove-red.test.ts + pnpm backlog:prove-red --batch (6 archived cards in 23.4s, one shared worktree and one Vitest instance); AC2: tests/checks/backlog/prove-red.test.ts :: --leading dash title bites (reverting to -t argv reds it); AC3: tests/checks/backlog/prove-red.test.ts :: redGreenEvidence keeps a trailing blank context line (trim mutation reds it); AC4: openspec/methods/bug-fix.md Closeout contract (file-level precedent, reviewer timebox, targeted then one closeout); AC5: pnpm verify:closeout PASS (32 gates; spec 1655; e2e 644; checks 884), no product diff, reviewer PASS
 ---
 
 # Issue: Closeout 成本与证明工具：批量 prove-red、修 -t/trim 两个坑、把收口契约写进 bug-fix.md
@@ -81,3 +85,7 @@ Round 3 从 46 张卡落地到 3 个 change 归档用了 **5h31m**（7.2 min/bug
 - why_this_many: 工具成本 + 两个证明工具缺陷 + 收口契约文档，同一「下一轮收口快 3–4 倍」目标，一次 `--no-spec` 落地。
 - not_split_because: 三件套共享同一验证入口（prove-red / reverse-patch / bug-fix.md），拆开只多一次 change 成本。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `closeout-latency-and-proof-tooling` (archived 2026-12-22)

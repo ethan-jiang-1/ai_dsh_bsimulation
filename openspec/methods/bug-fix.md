@@ -294,12 +294,15 @@ describes the fix.
 
 In a cluster, each card keeps its own `## 红绿证据` and `- 永久回归:`; a shared
 test file is fine, but each card's case/title names its own symptom, so each
-proof says what it observes. Each card's reverse patch is the minimal hunk(s) that reintroduce *its* symptom,
-not the whole cluster diff. When coupled cluster fixes touch one shared invariant
-hunk, members may share that minimal-scope reverse patch — provided each card
-still owns its own distinct symptom test and its own `pnpm backlog:prove-red`
-RED→GREEN run. The change's delivery record reports the aggregate; the cards
-carry the per-symptom proof.
+proof says what it observes. Each card's reverse patch is the fix only for its
+symptom — no test hunk, no unrelated file — at **file-level granularity by
+default** (`pnpm backlog:reverse-patch <card-id>` emits the card's `影响面` file
+diff). Hunk-level minimality is not a review requirement; ask to cut a hunk only
+when that hunk is not part of this card's fix. When coupled cluster fixes touch
+one shared invariant hunk, members may share that file-level reverse patch —
+provided each card still owns its own distinct symptom test and its own
+`pnpm backlog:prove-red` RED→GREEN run. The change's delivery record reports the
+aggregate; the cards carry the per-symptom proof.
 
 `已落修` is the claim that the fix is in the tree and the experiment reproduces;
 it is not the review. The card keeps `fix: <change>` and the evidence.
@@ -404,6 +407,33 @@ open an issue; do not expand the fix into a test-infrastructure project.
   to remember by hand, did this diff delete and hand to one owner? If the answer
   is "none, I fixed this one line", the same bug will reappear at the next entry.
 
+## Closeout contract — the round default
+
+The last mile is a pipeline, not a negotiation. These are the defaults for a
+round that lands many bug cards:
+
+- **A file-level reverse patch is a valid precedent.** The bar is the fix only —
+  no test hunk, no unrelated file — not hunk-level minimality. A reviewer may
+  ask to cut a hunk only when that hunk is unrelated to the card's fix. Do not
+  regenerate 46 patches to chase hunks the method never required.
+- **Review is time-boxed and blocker-only.** ≤20 minutes per change; the
+  reviewer reports blockers only and samples 3–5 cards with
+  `pnpm backlog:prove-red <card>`. The rest of the proof is the lead's batch
+  run; the reviewer does not re-run the full suite or all cards. An implementer
+  also gets ≤20 minutes per cluster. Optional polish is a follow-up, never a
+  blocker.
+- **Targeted while implementing; one `pnpm verify:closeout` at the end.**
+  Implementers run only the suites their change touches. The lead runs
+  `pnpm verify:closeout` once after the last code or evidence edit — not a lane
+  after every fix — and quotes its numbers in the Delivery Record.
+- **Evidence is scripted.** Generate reverse patches with
+  `pnpm backlog:reverse-patch <card-id>`, take `影响面`/`归属文件` from the git
+  diff, and prove all cards once with
+  `pnpm backlog:prove-red --batch <card>...` (or `--cards-from <file>`): one
+  worktree and one Vitest instance, with the per-card RED→GREEN lines unchanged.
+  A permanent regression title may begin with `--`; do not rename it to dodge
+  argument parsing.
+
 ## Stop conditions
 
 Stop and return to the card, or open an issue, when:
@@ -474,8 +504,8 @@ the whole surface family before writing the fix:
 - one giant change with two contract families;
 - a member riding the cluster without its own symptom and test;
 - one shared test with no distinct case/title per symptom;
-- duplicating the whole cluster patch into every card when a minimal hunk would
-  do;
+- a reverse patch that includes another card's fix or a test hunk (file-level
+  granularity is fine; hunk-level minimality is not required);
 - closing carried cards with the primary's note;
 - a cluster proposal whose Why lists only the primary bug.
 

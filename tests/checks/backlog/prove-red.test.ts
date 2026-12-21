@@ -4,7 +4,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { firstFailure, matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.ts'
+import {
+  firstFailure,
+  matchesFailure,
+  parseProveRedArgs,
+  proveRed,
+  proveRedBatch,
+  selectRunner,
+  vitestCounts,
+} from '../../../tools/backlog/prove-red.ts'
 import { redGreenEvidence } from '../../../tools/backlog/card.ts'
 import { vendorSourcePlugin, vendorTypesToSource } from '../../../checks/test/vendor-source.ts'
 import { ROOT, write } from '../../helpers/paths.ts'
@@ -35,6 +43,8 @@ const PATCH = [
   '-export const guard = true;',
   '+export const guard = false;',
 ].join('\n')
+
+const DASH_TITLE = '--leading dash title bites'
 
 test('a reverse patch that contains a fenced code line is read whole', () => {
   // A patch whose own content quotes a code fence must not end the card's block.
@@ -125,8 +135,14 @@ function repo() {
   write(root, 'tests/guard.spec.ts', [
     "import { test } from 'vitest'",
     "import assert from 'node:assert/strict'",
+    "import fs from 'node:fs'",
     "import { guard } from '../guard.mjs'",
-    "test('a guard bites', () => assert.equal(guard, true))",
+    "test('a guard bites', () => {",
+    '  assert.equal(guard, true)',
+    '  // The proof must run with cwd = the throwaway worktree, like the single-card spawn does.',
+    "  assert.match(fs.readFileSync('guard.mjs', 'utf8'), /export const guard = true;/)",
+    '})',
+    "test('--leading dash title bites', () => assert.equal(guard, true))",
     '',
   ].join('\n'))
   // The temp repo resolves Vitest (and the suite's `vitest` import) through the
@@ -167,6 +183,125 @@ test('prove-red refuses dirty code and a missing reverse patch', () => {
   }
 })
 
+test('prove-red accepts a permanent regression title that begins with --', () => {
+  const root = repo()
+  try {
+    write(root, '_backlog/bugs/bug-dash.md', card().replace('a guard bites', DASH_TITLE))
+    const result = runProveRed(root, 'bug-dash')
+    assert.equal(result.ok, true)
+    assert.match(result.red.first, /--leading dash title bites/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('redGreenEvidence keeps a trailing blank context line of the reverse patch', () => {
+  // The last hunk line is the blank context line of the old file: a single
+  // space. `.trim()` dropped it, so `git apply` called the patch corrupt.
+  const patch = [
+    '--- a/note.txt',
+    '+++ b/note.txt',
+    '@@ -1,3 +1,3 @@',
+    ' one',
+    '-two',
+    '+TWO',
+    ' ',
+  ].join('\n')
+  const body = `## 红绿证据\n\n- 先红: x\n- 后绿: y\n- 变异: pnpm backlog:prove-red bug-a\n\n\`\`\`diff\n${patch}\n\`\`\`\n`
+  const evidence = redGreenEvidence(body)
+  assert.ok(evidence)
+  assert.equal(evidence.patch, patch)
+  assert.ok(evidence.patch.endsWith('\n '), 'the blank context line must survive the read')
+
+  const dir = fs.mkdtempSync(path.join(realTmp(), 'bsim-context-patch-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'note.txt'), 'one\ntwo\n\n')
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    fs.writeFileSync(path.join(dir, 'card.patch'), `${evidence.patch}\n`)
+    execFileSync('git', ['apply', 'card.patch'], { cwd: dir })
+    assert.equal(fs.readFileSync(path.join(dir, 'note.txt'), 'utf8'), 'one\nTWO\n\n')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+function realTmp(): string {
+  return fs.realpathSync(os.tmpdir())
+}
+
+test('prove-red --batch shares one worktree and proves each card red then green', async () => {
+  const root = repo()
+  try {
+    write(root, '_backlog/bugs/bug-dash.md', card().replace('a guard bites', DASH_TITLE))
+    const result = await proveRedBatch(root, ['bug-guard', 'bug-dash'], { keep: true })
+    assert.equal(result.ok, true)
+    assert.deepEqual(result.cards.map(item => item.card), ['bug-guard', 'bug-dash'])
+    assert.match(result.cards[0]?.red.first ?? '', /a guard bites/)
+    assert.match(result.cards[1]?.red.first ?? '', /--leading dash title bites/)
+    assert.ok(result.worktree, '--keep returns the one shared worktree')
+    const listed = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: root, encoding: 'utf8' })
+    assert.equal(listed.trim().split('\n\n').length, 2, 'the batch must share exactly one worktree')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('prove-red --batch resets the worktree between cards and cleans up', async () => {
+  const root = repo()
+  try {
+    write(root, '_backlog/bugs/bug-dash.md', card().replace('a guard bites', DASH_TITLE))
+    const result = await proveRedBatch(root, ['bug-guard', 'bug-dash'])
+    assert.equal(result.cards.length, 2)
+    assert.equal(result.worktree, undefined)
+    assert.equal(fs.readFileSync(path.join(root, 'guard.mjs'), 'utf8'), 'export const guard = true;\n')
+    const listed = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: root, encoding: 'utf8' })
+    assert.equal(listed.trim().split('\n\n').length, 1, 'the shared worktree must be removed')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('prove-red --batch names the card whose reverse patch does not bite', async () => {
+  const root = repo()
+  try {
+    const harmless = [
+      '--- a/guard.mjs',
+      '+++ b/guard.mjs',
+      '@@ -1 +1 @@',
+      '-export const guard = true;',
+      '+export const guard = true; // harmless',
+    ].join('\n')
+    write(root, '_backlog/bugs/bug-nobite.md', card(harmless))
+    await assert.rejects(
+      () => proveRedBatch(root, ['bug-guard', 'bug-nobite']),
+      /bug-nobite: the named test passed with the reverse patch applied; it does not bite/,
+    )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('parseProveRedArgs accepts --batch ids and --cards-from lines', () => {
+  assert.deepEqual(parseProveRedArgs(['--batch', 'bug-a', 'bug-b', '--json']), {
+    ids: ['bug-a', 'bug-b'],
+    json: true,
+    keep: false,
+    batch: true,
+  })
+  const dir = fs.mkdtempSync(path.join(realTmp(), 'bsim-prove-args-'))
+  try {
+    const list = path.join(dir, 'cards.txt')
+    fs.writeFileSync(list, '# round 3\nbug-a\n\nbug-b  # trailing\n')
+    const parsed = parseProveRedArgs(['--cards-from', list, '--keep'])
+    assert.deepEqual(parsed.ids, ['bug-a', 'bug-b'])
+    assert.equal(parsed.batch, true)
+    assert.equal(parsed.keep, true)
+    assert.throws(() => parseProveRedArgs(['--cards-from']), /needs a file path/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('selectRunner routes vitest/dom-replay regressions and rejects retired .mjs suites', () => {
   // The node:test fork is retired: a `.mjs` target can no longer be routed.
   assert.throws(
@@ -178,7 +313,7 @@ test('selectRunner routes vitest/dom-replay regressions and rejects retired .mjs
   assert.equal(vitestRunner.kind, 'vitest')
   assert.equal(vitestRunner.needsVendorSymlink, true)
   assert.match(vitestRunner.command, /node_modules\/\.bin\/vitest/)
-  assert.ok(vitestRunner.args.includes('-t') && vitestRunner.args.includes('real journey'))
+  assert.ok(vitestRunner.args.includes('--testNamePattern=real journey'))
 
   const vitestTsRunner = selectRunner(ROOT, 'tests/checks/gates/language-discipline.test.ts', 'live repository passes')
   assert.equal(vitestTsRunner.kind, 'vitest')
@@ -196,9 +331,15 @@ test('selectRunner routes vitest/dom-replay regressions and rejects retired .mjs
   assert.deepEqual(domRunner.args, ['probes/e2e/dom-replay.ts', '--only', 'surfaceMatrix'])
 
   const escRunner = selectRunner('/repo', 'tests/contracts/dsh-whole-client.vitest.ts', 'locks readonly (BUG-548/591)')
-  assert.ok(escRunner.args.includes('locks readonly \\(BUG-548/591\\)'))
+  assert.ok(escRunner.args.includes('--testNamePattern=locks readonly \\(BUG-548/591\\)'))
   assert.equal(matchesFailure({ kind: 'vitest', out: 'Tests  1 failed (1)\n × locks readonly (BUG-548/591)' }, 'locks readonly (BUG-548/591)'), true)
   assert.equal(matchesFailure({ kind: 'vitest', out: 'Tests  6 skipped (6)' }, 'locks readonly (BUG-548/591)'), false)
+
+  // A title beginning with `--` used to be parsed as a Vitest option when it
+  // was the separate argv token after `-t`; the `--name=value` form keeps it.
+  const dashRunner = selectRunner('/repo', 'tests/contracts/dsh-whole-client.vitest.ts', '--leading dash title')
+  assert.ok(dashRunner.args.includes('--testNamePattern=--leading dash title'))
+  assert.ok(!dashRunner.args.includes('--leading dash title'))
 
   assert.throws(() => selectRunner('/repo', 'packages/bizsim-pack/src/client/helpers.mjs', 'x'), /unsupported permanent regression runner/)
 })
