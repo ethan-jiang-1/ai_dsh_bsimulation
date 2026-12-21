@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
 fix: none
-family: none
+family: round3-case-truth-hardening
 ---
 
 # BUG-897: A session auto-linked once can never relink: a valid session/enter bind leaves state.session_id null
@@ -29,8 +29,11 @@ A session auto-linked once to case A (first turn) is explicitly bound to case B 
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-799/802/803/804 (session ownership family, different mechanism)
+- 编组: cluster
+- 共同契约: case truth 必须与 authored truth 一致、fail closed、失败无残留：client 投影、host 服务、CLI 生命周期、协议证据、grammar/gates 的派生与判定等于权威状态。
+- 同组: BUG-908-rerun-watermark-null-publish
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 

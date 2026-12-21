@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P0
 source: contract
 fix: none
-family: none
+family: round3-untrusted-parser-bounds
 ---
 
 # BUG-928: PDF overlapping bfrange ranges re-open O(ranges × codes) lookup
@@ -29,8 +29,11 @@ BUG-861 replaced the linear scan with a per-width index sorted by min plus `pref
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-861 (same index, overlapping-range regression)
+- 编组: cluster
+- 共同契约: 每个 untrusted 文档/会话解码器都 bounded、对输入类线性、对 well-formed 输入无损，预算失败 fail closed。
+- 同组: BUG-928-pdf-overlap-bfrange-quadratic, BUG-929-pdf-cmap-block-regex-quadratic, BUG-930-pdf-long-bfrange-target-amplification, BUG-931-session-header-zstd-aggregate-budget, BUG-932-session-tail-compressed-window-empty, BUG-933-pdf-trailer-scan-quadratic, BUG-934-tar-dotless-i-overfold, BUG-935-export-zip-attachment-cap, BUG-936-csv-tsv-truncation-no-note, BUG-937-docx-multiple-choice-duplicated-text
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 

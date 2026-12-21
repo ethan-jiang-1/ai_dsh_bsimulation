@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round3-shell-guard-bash-semantics
+family: round3-shell-guard-bash-semantics
 ---
 
 # BUG-914: Script-file content is opaque: bash file, python3 file, sed -f, awk -f, source execute a file the guard never reads
@@ -29,8 +29,11 @@ bash-differential A27 is `sed -n -f work/w.sed state.json` — caught only becau
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: T5-04 — different channel (script file vs runtime text)
+- 编组: cluster
+- 共同契约: shell 守卫必须看到 bash 真正会执行的那个写目标：引号、展开、注释、脚本与重解析语义在放行前归约到同一写目标。
+- 同组: BUG-910-ansi-c-nul-truncation-word-seal
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 

@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P0
 source: contract
 fix: none
-family: none
+family: round3-untrusted-parser-bounds
 ---
 
 # BUG-930: PDF long bfrange target × codes amplifies decoded output to OOM
@@ -29,8 +29,11 @@ No budget assertion on decoded text from one CMap lookup / total extracted text;
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: PB-1/PB-2 (same parser, amplification vs quadratic)
+- 编组: cluster
+- 共同契约: 每个 untrusted 文档/会话解码器都 bounded、对输入类线性、对 well-formed 输入无损，预算失败 fail closed。
+- 同组: BUG-928-pdf-overlap-bfrange-quadratic
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 

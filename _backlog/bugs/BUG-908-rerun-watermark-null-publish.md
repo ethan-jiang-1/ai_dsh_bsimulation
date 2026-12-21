@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P0
 source: contract
 fix: none
-family: none
+family: round3-case-truth-hardening
 ---
 
 # BUG-908: rerun with an unreadable linked-session log writes max_seq:null, so a pre-rerun presentation publishes the new FINAL
@@ -29,8 +29,11 @@ A reviewed run has `session_id=session-a` and a real v4 `deliverables/presented`
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-877/878/839 (rerun watermark family, new null-watermark path)
+- 编组: cluster
+- 共同契约: case truth 必须与 authored truth 一致、fail closed、失败无残留：client 投影、host 服务、CLI 生命周期、协议证据、grammar/gates 的派生与判定等于权威状态。
+- 同组: BUG-892-settings-stale-read-reverts-saved-pace, BUG-893-resume-pending-draft-inputactions-missing, BUG-894-projection-fingerprint-omits-process-steps, BUG-895-superseded-run-stage-running, BUG-896-sync-stale-accept-pack-enabled, BUG-897-session-link-linked-set-never-cleared, BUG-898-session-link-stale-owner-relink-refused, BUG-899-retry-breaker-readonly-exempt-list, BUG-900-config-default-workspace-env-types, BUG-901-credentials-refs-four-space-indent, BUG-902-bsim-cases-ignored-by-init-setup, BUG-903-doctor-passes-casesroot-setup-record, BUG-904-doctor-data-hint-missing-profile, BUG-905-adopt-move-ignores-writer-lock, BUG-906-uninstall-legacy-rows-partial-write, BUG-907-trace-check-agent-pack-mismatch-write, BUG-908-rerun-watermark-null-publish, BUG-909-rerun-erases-review-route-stop, BUG-917-research-record-comment-crlf-sources, BUG-918-final-key-judgments-unresolved-refs, BUG-919-final-evidence-map-placeholder-passes, BUG-920-unit-predicate-mixed-scale-bypass, BUG-921-pev-validated-missing-candidate-lane, BUG-922-pack-degraded-false-stale-brief-digest
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 

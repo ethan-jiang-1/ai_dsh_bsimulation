@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
 fix: none
-family: none
+family: round3-untrusted-parser-bounds
 ---
 
 # BUG-932: The tail window still returns '' when the valid last frame is compressed larger than 128 KiB
@@ -29,8 +29,11 @@ The round-2 test asserts `bigFrame.length < 128 * 1024` ("the whole compressed f
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-864 (same tail path, compressed-over-window boundary)
+- 编组: cluster
+- 共同契约: 每个 untrusted 文档/会话解码器都 bounded、对输入类线性、对 well-formed 输入无损，预算失败 fail closed。
+- 同组: BUG-928-pdf-overlap-bfrange-quadratic
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 

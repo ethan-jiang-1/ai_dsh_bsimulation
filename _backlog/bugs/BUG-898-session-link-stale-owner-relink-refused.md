@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
 fix: none
-family: none
+family: round3-case-truth-hardening
 ---
 
 # BUG-898: A documented stale-owner relink succeeds at session/enter but the session-link listener refuses to write state.session_id
@@ -29,8 +29,11 @@ A copied case / pruned home has `state.session_id = session-gone-0001` (no log i
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: T2-01 (same listener, different trigger/owner check)
+- 编组: cluster
+- 共同契约: case truth 必须与 authored truth 一致、fail closed、失败无残留：client 投影、host 服务、CLI 生命周期、协议证据、grammar/gates 的派生与判定等于权威状态。
+- 同组: BUG-908-rerun-watermark-null-publish
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 

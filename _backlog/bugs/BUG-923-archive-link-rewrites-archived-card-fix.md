@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
 fix: none
-family: none
+family: round3-dev-tooling-truth
 ---
 
 # BUG-923: openspec:archive --issue (link-only) rewrites a frozen archived bug card's fix:
@@ -29,8 +29,11 @@ _backlog/_archive/AGENTS.md — "History only, never current authority."; _backl
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-871 (same archived-card guard, link-only branch not covered)
+- 编组: cluster
+- 共同契约: 仓库工具链只报告实际跑过的东西，不静默放宽 baseline，不改写归档历史。
+- 同组: BUG-923-archive-link-rewrites-archived-card-fix, BUG-924-run-silent-timeout-orphan-children, BUG-925-mutants-changed-since-rename-miss, BUG-926-coverage-update-partial-ledger-delete, BUG-927-runner-multilane-filter-ignored
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 

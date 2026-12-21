@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P2
 source: contract
 fix: none
-family: none
+family: round3-dev-tooling-truth
 ---
 
 # BUG-927: checks/test/run.ts --lane A --lane B ignores the filter and runs every lane
@@ -29,8 +29,11 @@ No test invokes the runner with more than one --lane (executed-guard / suite-dis
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: none
+- 编组: cluster
+- 共同契约: 仓库工具链只报告实际跑过的东西，不静默放宽 baseline，不改写归档历史。
+- 同组: BUG-923-archive-link-rewrites-archived-card-fix
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 

@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round3-shell-guard-bash-semantics
+family: round3-shell-guard-bash-semantics
 ---
 
 # BUG-910: ANSI-C NUL truncation seals the whole word: bash keeps the adjacent suffix, guard loses it
@@ -29,8 +29,11 @@ CHARTER.md §2 — "`<workspace>/runs/case-<slug>/state.json` is written by `bsi
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-880 (ANSI-C quoting), BUG-891 (line continuation) — new NUL-suffix mechanism
+- 编组: cluster
+- 共同契约: shell 守卫必须看到 bash 真正会执行的那个写目标：引号、展开、注释、脚本与重解析语义在放行前归约到同一写目标。
+- 同组: BUG-910-ansi-c-nul-truncation-word-seal, BUG-911-bash-brace-expansion-guard-bypass, BUG-912-bash-locale-quote-guard-bypass, BUG-913-shell-reparsed-runtime-text-bypass, BUG-914-shell-script-file-content-opaque, BUG-915-shell-comment-heredoc-quote-desync, BUG-916-role-guard-path-expansion-bypass
+- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 落地顺序: 1/1
 
 ## 修好判据
 
