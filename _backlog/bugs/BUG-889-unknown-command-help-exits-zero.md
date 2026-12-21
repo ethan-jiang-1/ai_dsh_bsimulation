@@ -1,0 +1,53 @@
+---
+status: 调查中
+opened: 2026-12-21
+severity: P2
+source: contract
+fix: none
+family: none
+---
+
+# BUG-889: bsim <unknown> --help prints global help and exits 0 instead of refusing the command
+
+## 症状
+
+```text
+bsim bogus --help  -> exit 0, prints HELP（全局帮助）
+bsim bogus         -> exit 2: unknown command: bogus
+```
+
+未知命令本应被拒绝；带 `--help` 反而成功。违反 deployment spec 的 unknown flags/commands exit 2 期望，也与既有 unknown-command 测试的语义不一致（它们从不传 `--help`）。
+
+## 根因
+
+scripts/bsim/cli-main.ts 的 `isHelpRequest` 在 `ownCommand` 拒绝未知命令名之前，扫描所有原始 argv 中的 `--help` 并返回 true；于是打印全局帮助并返回 0。
+
+## 复现
+
+```sh
+node packages/bizsim-pack/scripts/bsim/cli.mjs bogus --help   # exit 0
+node packages/bizsim-pack/scripts/bsim/cli.mjs bogus          # exit 2
+```
+
+## 本该红的检查
+
+help 优先级只测了已知命令与未知 flag，没有「未知命令 + --help」组合。
+
+## 修复编组
+
+- 编组: solo
+- 不并组: none
+
+## 修好判据
+
+- 永久回归: tests/cli/commands-errors.spec.ts :: `an unknown command with --help still exits 2`
+- 必须保持：已知命令的 --help 行为。
+
+## 红绿证据
+
+未修（调查中）。
+
+## 修复关联
+
+- `packages/bizsim-pack/scripts/bsim/cli-main.ts`（`isHelpRequest` 先于命令解析）
+- 契约：`openspec/specs/platform/deployment/spec.md`
