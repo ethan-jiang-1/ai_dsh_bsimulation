@@ -74,6 +74,13 @@ export function shellStatements(command: string): string[][] {
       continue
     }
     if (char === '\\' && index + 1 < command.length) {
+      // bash removes a backslash-newline pair before tokenization (line
+      // continuation); keeping the newline inside the word hides `state.json`
+      // from the write fence (BUG-891).
+      if (command[index + 1] === '\n') {
+        index += 1
+        continue
+      }
       index += 1
       append(command[index] ?? '')
       continue
@@ -760,6 +767,10 @@ export function shellPipelines(command: string): string[] {
       }
     }
     if (char === '\\' && index + 1 < command.length) {
+      if (command[index + 1] === '\n') {
+        index += 1
+        continue
+      }
       current += char + (command[index + 1] ?? '')
       index += 1
       continue

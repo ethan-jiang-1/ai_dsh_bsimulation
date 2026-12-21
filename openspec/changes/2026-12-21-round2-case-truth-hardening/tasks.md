@@ -12,9 +12,11 @@
 - [x] 1.8 CLI/tooling — BUG-870, 871, 872, 889, 890: setup rollback, archive-change ordering, pre-push renames, unknown --help, agent_pack writers.
 - [x] 1.9 docs/maps: register new suites in `tests/lib/README.md` and `tests/checks/README.md`; design.md Bug cluster + Guard Decision Table.
 
+- [x] 1.10 shell line-continuation follow-up — BUG-891: red test in bash-differential, skip backslash-newline before tokenization in shellStatements/shellPipelines.
+
 ## 2. Sighting
 
-- [x] 2.1 Real entry: the 32 permanent regressions plus the WP PoCs exercise `bsim check`, `bsim init`, `bsim rerun`, `bsim session --takeover`, `bsim publish`, `bsim setup`, the cockpit projection route, the bash guard, archive-change and pre-push.
+- [x] 2.1 Real entry: the 33 permanent regressions plus the WP PoCs exercise `bsim check`, `bsim init`, `bsim rerun`, `bsim session --takeover`, `bsim publish`, `bsim setup`, the cockpit projection route, the bash guard, archive-change and pre-push.
 - [x] 2.2 Falsifier: each card's reverse patch re-introduces its symptom and its named regression goes red (`pnpm backlog:prove-red <card>` RED→GREEN).
 
 ## 3. Integration
@@ -25,7 +27,7 @@
 
 ## Delivery Record
 
-- 外部行为: 32 张卡（BUG-859..890）全部修复：gate hostile 读取返回 contained data（无 throw、无 gate crashed、无 errno/绝对路径）；解析器 bounded；writer→reader 与 projection↔谓词一致；状态序列原子；CLI/工具链回滚与守卫；ANSI-C quoting 被 shell 守卫识别。
+- 外部行为: 33 张卡（BUG-859..891）全部修复：gate hostile 读取返回 contained data（无 throw、无 gate crashed、无 errno/绝对路径）；解析器 bounded；writer→reader 与 projection↔谓词一致；状态序列原子；CLI/工具链回滚与守卫；ANSI-C quoting 被 shell 守卫识别。
 - 影响面: `packages/bizsim-pack/scripts/bsim/cli-main.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/scripts/bsim/commands/rerun.ts`, `packages/bizsim-pack/scripts/bsim/commands/setup.ts`, `packages/bizsim-pack/src/cockpit/process.ts`, `packages/bizsim-pack/src/cockpit/projection-enrichment.ts`, `packages/bizsim-pack/src/cockpit/projection.ts`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/lib/brief-core.ts`, `packages/bizsim-pack/src/lib/case-tar.ts`, `packages/bizsim-pack/src/lib/check.ts`, `packages/bizsim-pack/src/lib/decisions.ts`, `packages/bizsim-pack/src/lib/digest.ts`, `packages/bizsim-pack/src/lib/gates/basis.ts`, `packages/bizsim-pack/src/lib/gates/brief.ts`, `packages/bizsim-pack/src/lib/gates/final.ts`, `packages/bizsim-pack/src/lib/gates/gate-data.ts`, `packages/bizsim-pack/src/lib/gates/panel.ts`, `packages/bizsim-pack/src/lib/gates/pev.ts`, `packages/bizsim-pack/src/lib/gates/plan.ts`, `packages/bizsim-pack/src/lib/gates/record.ts`, `packages/bizsim-pack/src/lib/gates/scenario.ts`, `packages/bizsim-pack/src/lib/gates/sources.ts`, `packages/bizsim-pack/src/lib/gates/structure.ts`, `packages/bizsim-pack/src/lib/gates/trace.ts`, `packages/bizsim-pack/src/lib/ingest-ooxml.ts`, `packages/bizsim-pack/src/lib/ingest-pdf.ts`, `packages/bizsim-pack/src/lib/init.ts`, `packages/bizsim-pack/src/lib/present-receipt.ts`, `packages/bizsim-pack/src/lib/publish.ts`, `packages/bizsim-pack/src/lib/read.ts`, `packages/bizsim-pack/src/lib/research.ts`, `packages/bizsim-pack/src/lib/session-log.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `packages/bizsim-pack/src/lib/state.ts`, `tests/checks/README.md`, `tests/checks/dev/pre-push-route.test.ts`, `tests/checks/openspec/archive-change.test.ts`, `tests/cli/agent-pack-writers.e2e.ts`, `tests/cli/commands-errors.spec.ts`, `tests/cli/setup-leftover.e2e.ts`, `tests/contracts/defensive-coverage.spec.ts`, `tests/hitl/bash-differential.e2e.ts`, `tests/lib/README.md`, `tests/lib/cockpit/process-detail-portability.spec.ts`, `tests/lib/cockpit/projection-v9.spec.ts`, `tests/lib/cockpit/round2-projection-truth.spec.ts`, `tests/lib/gates/hostile-artifact-matrix.spec.ts`, `tests/lib/gates/round2-brief-roundtrip.spec.ts`, `tests/lib/gates/round2-gate-totality.spec.ts`, `tests/lib/host/round2-takeover-journal.spec.ts`, `tests/lib/run/lock-internals.spec.ts`, `tests/lib/run/round1-protocol-evidence.spec.ts`, `tests/lib/run/round2-containment-residuals.spec.ts`, `tests/lib/run/round2-parser-budgets.e2e.ts`, `tests/lib/run/round2-question-roundtrip.spec.ts`, `tests/lib/run/round2-read-containment.spec.ts`, `tests/lib/run/round2-rerun-transaction.spec.ts`, `tests/lib/run/round2-writer-roundtrip.spec.ts`, `tests/lib/run/state-sequence-invariants.spec.ts`, `tools/dev/pre-push.ts`, `tools/openspec/archive-change.ts`
 - 验收面: L0
 - 证据等级: deterministic test
@@ -34,7 +36,7 @@
 - 台阶: 2
 - 实际跑了什么: `pnpm verify:closeout` = `pnpm verify` 32 gates PASS + `pnpm test:spec` 168 files / 1615 tests + `pnpm test:e2e` 68 files / 620 tests；`pnpm test:checks` = 106 files / 873 tests；`pnpm typecheck` PASS；`pnpm build:pack` OK。
 - 证据坐标: design.md Bug cluster 表；各 WP 的 round2-* 测试文件
-- 先红检查: 32 条永久回归在修复前分别红（每卡独立 title）；逐卡 prove-red RED→GREEN。
+- 先红检查: 33 条永久回归在修复前分别红（每卡独立 title）；逐卡 prove-red RED→GREEN。
 - 未执行的检查: none
 
 ## Deviation Register

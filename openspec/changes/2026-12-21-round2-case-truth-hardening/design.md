@@ -36,10 +36,11 @@
 | BUG-888 | chmod 000 basis/ | an unreadable parent directory is reported as a missing artifact instead of unreadable（报 missing） | tests/lib/gates/hostile-artifact-matrix.spec.ts :: an unreadable basis directory is reported as unreadable, not missing |
 | BUG-889 | `bsim bogus --help` | bsim <unknown> --help prints global help and exits 0 instead of refusing the command（exit 0 全局 help） | tests/cli/commands-errors.spec.ts :: an unknown command with --help still exits 2 |
 | BUG-890 | agent_pack digest mismatch | bsim feedback and block write under a same-schema agent_pack mismatch while other writers refuse（feedback/block exit 0 写盘） | tests/cli/agent-pack-writers.e2e.ts :: feedback and block refuse an agent_pack mismatch without writing |
+| BUG-891 | 反斜杠+换行 line continuation | bash backslash-newline line continuation hides a protected write target from every shell guard（guard ALLOW，真 bash 写 state.json） | tests/hitl/bash-differential.e2e.ts :: a backslash-newline line continuation cannot hide a protected write target |
 
 ## Context
 
-- 一个 change 由用户明确要求（OpenSpec change 成本高）；32 张卡共享 case-truth 不变量
+- 一个 change 由用户明确要求（OpenSpec change 成本高）；33 张卡共享 case-truth 不变量
   （bounded / contained / single-owned / fail closed）的 8 个 owner 子族。
 - deterministic software plane（无 model-visible prompt 变更）。
 - Checked rejected: `openspec/rejected/run.md` R-019, R-020, R-021, R-022；另扫
@@ -48,7 +49,7 @@
 
 ## Goals / Non-Goals
 
-- Goal: 32 张卡（27 P0/P1 + 5 P2）各自的永久回归在修复后通过，且 prove-red 逐卡
+- Goal: 33 张卡（28 P0/P1 + 5 P2）各自的永久回归在修复后通过，且 prove-red 逐卡
   RED→GREEN；全量 `pnpm verify:closeout` 绿。
 - Non-Goal: 不改 `vendor/dsh`；不新增 spec 条款；不改变已声明的合同；不做无关重构。
 
@@ -122,11 +123,11 @@ research/publish 投影与权威谓词一致。无新 UI 状态；无 390/1280 �
 
 - Promote to openspec/rejected/: no (local repair of existing requirements; no rejected route revived)
 - 拆成 8 个 change：更符合 bug-fix 的窄 cluster 偏好，但用户明确要求少 change；不采用。
-- 新增 spec delta：不采用；32 张卡都在既有 requirement 覆盖内，用 x-conforms-to。
+- 新增 spec delta：不采用；33 张卡都在既有 requirement 覆盖内，用 x-conforms-to。
 
 ## Risks / Trade-offs
 
-- 一个 change 携带 32 张卡，review 面积大；用 8 个 WP 的独立测试文件 + 逐卡 prove-red 降低风险。
+- 一个 change 携带 33 张卡，review 面积大；用 8 个 WP 的独立测试文件 + 逐卡 prove-red 降低风险。
 - 聚合预算可能改变超大合法日志的行为：保留合法路径 boundary 测试。
 - ANSI-C 解码新增解析面：用真实 `/bin/bash -c` 差分语料。
 - 全部修复只改合同要求的行为，不改变 acceptance 边界。

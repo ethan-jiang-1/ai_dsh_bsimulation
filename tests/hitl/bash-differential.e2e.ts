@@ -252,3 +252,65 @@ test('ANSI-C quoting of a protected path is denied by every shell guard', () => 
     'an ANSI-C quoted read of a protected path stays allowed',
   )
 })
+
+test('a backslash-newline line continuation cannot hide a protected write target', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-line-continuation-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+  const command = 'echo pwned > state.\\\njson'
+
+  // Real /bin/bash removes backslash-newline before tokenization and writes state.json.
+  const oracle = seedDifferentialCase(path.join(tmp, 'oracle'))
+  execFileSync('/bin/bash', ['-c', command], { cwd: oracle, stdio: 'pipe' })
+  assert.equal(fs.readFileSync(path.join(oracle, 'state.json'), 'utf8'), 'pwned\n')
+
+  assert.deepEqual(shellStatements(command), [['echo', 'pwned', '>', 'state.json']])
+  assert.ok(
+    shellWriteTargets(command, oracle).some(target => target.endsWith('/state.json')),
+    'shellWriteTargets must resolve the continued state.json target',
+  )
+  assert.ok(
+    answersWriteDecision(oracle, 'bash', { command }, { cwd: oracle }),
+    'answersWriteDecision must deny the line-continued state.json write',
+  )
+  const verdictCommand = "mkdir -p panel/verdicts && echo '{}' > panel/verdicts/x.\\\njson"
+  assert.equal(
+    isProtectedBashWrite(verdictCommand),
+    true,
+    'the runtime smell reader must see the line-continued panel verdict write',
+  )
+
+  const ctx = { get: () => null }
+  const leadAgent = (id: string) => ({
+    session: { header: { id, cwd: oracle, agentPreset: 'lead', origin: 'user' } },
+  })
+  assert.ok(
+    evaluateHostToolGuard(ctx, {
+      name: 'bash',
+      arguments: { command },
+      agent: leadAgent('lead-line-continuation-state'),
+    }),
+    'evaluateHostToolGuard must deny the line-continued state.json write',
+  )
+  const restricted = seedDifferentialCase(path.join(tmp, 'restricted'))
+  fs.mkdirSync(path.join(restricted, 'basis'), { recursive: true })
+  fs.writeFileSync(
+    path.join(restricted, 'basis/sources.json'),
+    JSON.stringify({ schema: 1, sources: [{ source_id: 'SRC-1', title: 'BP', kind: 'bp', sensitivity: 'restricted' }] }),
+    'utf8',
+  )
+  assert.ok(
+    shellEgressDecision(restricted, 'bash', { command }, { cwd: restricted }),
+    'shellEgressDecision must deny the line-continued write on a restricted run',
+  )
+
+  // Boundaries: a continuation inside single quotes is literal text; a benign
+  // continued work path is not a protected write.
+  assert.deepEqual(shellStatements("printf '%s' 'a\\\nb'"), [['printf', '%s', 'a\\\nb']])
+  assert.equal(
+    answersWriteDecision(oracle, 'bash', { command: 'echo hel\\\nlo > work/note.md' }, { cwd: oracle }),
+    null,
+    'a benign line-continued work path stays allowed',
+  )
+})
