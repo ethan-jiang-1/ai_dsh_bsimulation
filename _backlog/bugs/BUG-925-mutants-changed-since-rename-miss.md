@@ -37,12 +37,12 @@ After `git mv` of a mutated file, `git diff --name-only ref..HEAD` reports only 
 
 ## 修好判据
 
-- 永久回归: tests/checks/quality/mutants.test.ts :: --changed-since selects a renamed mutated file from its old path
+- 永久回归: tests/checks/quality/mutants.test.ts :: mutants --changed-since selects a renamed mutated file from its old path
 - 必须保持：Normal changed-since selection and the zero-match exit 0 stay.
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "--changed-since selects a renamed mutated file from its old path" tests/checks/quality/mutants.test.ts` -> emptyNotice = mutants: no curated mutants affect files changed since HEAD~1 (0 selected)
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "mutants --changed-since selects a renamed mutated file from its old path" tests/checks/quality/mutants.test.ts` -> emptyNotice = mutants: no curated mutants affect files changed since HEAD~1 (0 selected)
 - 后绿: 同一命令 -> pass（修复后）
 - 变异: `pnpm backlog:prove-red BUG-925` -> RED then GREEN（反向补丁见下）
 

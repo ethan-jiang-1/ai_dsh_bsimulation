@@ -247,7 +247,7 @@ test('selectMutants supports --files, --changed-since, zero-match exit, and mutu
   }
 })
 
-test('--changed-since selects a renamed mutated file from its old path', () => {
+test('mutants --changed-since selects a renamed mutated file from its old path', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mutants-changed-since-rename-'))
   const git = (args: readonly string[]): string => {
     const res = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], {

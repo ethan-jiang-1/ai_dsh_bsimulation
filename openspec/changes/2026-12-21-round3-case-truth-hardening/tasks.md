@@ -28,8 +28,8 @@
 - [x] 1.24 BUG-922 — `tests/lib/run/run.spec.ts` :: renderDecisionPack degrades when the brief gate rejects a stale digest.
 - [x] 1.25 boundary: keep existing boundary tests green for each subfamily (valid settings, healthy session link, live owner refusal, breaker reset, valid config, two-space credentials, normal init/doctor/adopt/uninstall, readable rerun, valid route, valid research URL, valid FINAL, real units, candidates-phase PEV, clean pack).
 - [x] 1.26 BUG-923 — `tests/checks/openspec/archive-change.test.ts` :: a link-only --issue refuses an archived card.
-- [x] 1.27 BUG-924 — `tests/checks/dev/run-silent.test.ts` :: --timeout stops the whole process group.
-- [x] 1.28 BUG-925 — `tests/checks/quality/mutants.test.ts` :: --changed-since selects a renamed mutated file from its old path.
+- [x] 1.27 BUG-924 — `tests/checks/dev/run-silent.test.ts` :: run-silent --timeout stops the whole process group.
+- [x] 1.28 BUG-925 — `tests/checks/quality/mutants.test.ts` :: mutants --changed-since selects a renamed mutated file from its old path.
 - [x] 1.29 BUG-926 — `tests/checks/quality/coverage-gate.test.ts` :: coverage --update refuses a partial lcov and leaves the ledger intact.
 - [x] 1.30 BUG-927 — `tests/checks/test/suite-discovery.test.ts` :: multiple --lane flags run only the selected lanes.
 - [x] 1.31 boundary: existing archive/coverage/mutants/runner/timeout behaviour stays green.

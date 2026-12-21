@@ -37,12 +37,12 @@ The timed branch runs `( exec "$@" >"$log_file" 2>&1 ) &` and records `cmd_pid=$
 
 ## 修好判据
 
-- 永久回归: tests/checks/dev/run-silent.test.ts :: --timeout stops the whole process group
+- 永久回归: tests/checks/dev/run-silent.test.ts :: run-silent --timeout stops the whole process group
 - 必须保持：Non-timeout run-silent success/failure exit codes stay.
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "--timeout stops the whole process group" tests/checks/dev/run-silent.test.ts` -> grandchild pid 73730 is still alive after run-silent returned 124
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "run-silent --timeout stops the whole process group" tests/checks/dev/run-silent.test.ts` -> grandchild pid 73730 is still alive after run-silent returned 124
 - 后绿: 同一命令 -> pass（修复后）
 - 变异: `pnpm backlog:prove-red BUG-924` -> RED then GREEN（反向补丁见下）
 

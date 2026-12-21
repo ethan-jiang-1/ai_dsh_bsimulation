@@ -29,8 +29,8 @@
 | BUG-921 | validated 单 candidate 后删 `candidates/C1/pev/c` | checkPev ok（structure 仍红） | `tests/lib/run/run.spec.ts` :: a validated candidate route still needs its candidate PEV-C lane |
 | BUG-922 | 新 H2 后未重渲染 brief | brief gate 拒，但 renderDecisionPack degraded:false | `tests/lib/run/run.spec.ts` :: renderDecisionPack degrades when the brief gate rejects a stale digest |
 | BUG-923 | `openspec:archive change-b --issue <archived BUG-001>`（无 `--close`） | exit 0 改写归档卡 `fix:` change-a → change-b | `tests/checks/openspec/archive-change.test.ts` :: a link-only --issue refuses an archived card |
-| BUG-924 | `run-silent.sh --timeout 1 sh -c 'sleep 20 & … wait'` | exit 124 但 grandchild 仍活着 | `tests/checks/dev/run-silent.test.ts` :: --timeout stops the whole process group |
-| BUG-925 | `git mv` 被变异文件后 `mutants --changed-since` | git diff 只报目的路径 → 0 mutant selected，exit 0 | `tests/checks/quality/mutants.test.ts` :: --changed-since selects a renamed mutated file from its old path |
+| BUG-924 | `run-silent.sh --timeout 1 sh -c 'sleep 20 & … wait'` | exit 124 但 grandchild 仍活着 | `tests/checks/dev/run-silent.test.ts` :: run-silent --timeout stops the whole process group |
+| BUG-925 | `git mv` 被变异文件后 `mutants --changed-since` | git diff 只报目的路径 → 0 mutant selected，exit 0 | `tests/checks/quality/mutants.test.ts` :: mutants --changed-since selects a renamed mutated file from its old path |
 | BUG-926 | `coverage:gate --update` + 1 文件 lcov | ledger 121→1，exit 0；baseline-guard 不报删条目 | `tests/checks/quality/coverage-gate.test.ts` :: coverage --update refuses a partial lcov and leaves the ledger intact |
 | BUG-927 | `checks/test/run.ts --lane spec --lane checks` | 过滤失效，4 lane 全跑（e2e/entry 也跑） | `tests/checks/test/suite-discovery.test.ts` :: multiple --lane flags run only the selected lanes |
 

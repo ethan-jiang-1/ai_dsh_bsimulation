@@ -87,7 +87,7 @@ test('rejects unsafe path-traversal labels cleanly without writing outside RUN_S
   }
 })
 
-test('--timeout stops the whole process group', () => {
+test('run-silent --timeout stops the whole process group', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'run-silent-timeout-'))
   const pidFile = path.join(tmp, 'grandchild.pid')
   let pid = 0
