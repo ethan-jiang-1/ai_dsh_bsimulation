@@ -3,7 +3,7 @@ status: 修就绪
 opened: 2026-12-21
 severity: P0
 source: contract
-fix: none
+fix: 2026-12-21-round3-case-truth-hardening
 family: round3-case-truth-hardening
 ---
 

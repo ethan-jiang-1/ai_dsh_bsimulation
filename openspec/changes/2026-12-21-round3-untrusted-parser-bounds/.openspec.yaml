@@ -1,0 +1,13 @@
+schema: bizsim
+created: 2026-12-21
+skip_specs: true
+x-conforms-to:
+  - "run/lifecycle::Intake ingest copies and converts closed-format documents or directories into a workspace inbox"
+  - "run/evidence::Session-log adapter reads supported generations safely and skips corrupt JSONL rows"
+  - "run/evidence::Trajectory diagnosis analyzes a run's session tree read-only"
+  - "run/evidence::Closed runs publish only after present via log or portable receipt"
+  - "run/lifecycle::Export and import transfer verifiable cases without DSH session logs or pointers"
+  - "run/lifecycle::Case operations use contained I/O channels and reject invalid paths"
+  - "platform/deployment::Case archive, restore, and purge stay contained in the run set"
+  - "run/evidence::Trace projection identifies Lead preset and child sessions with portable paths"
+x-schema-rev: 4
