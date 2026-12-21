@@ -1,9 +1,11 @@
 import zlib from 'node:zlib'
+import { createParseBudget, type ParseBudget } from './parse-budget.ts'
 import { errorCodeOf } from './value.ts'
 
 const MAX_PDF_STREAM_BYTES = 16 * 1024 * 1024
 const MAX_PDF_TOTAL_STREAM_BYTES = 64 * 1024 * 1024
 const MAX_PDF_TEXT_CHARS = MAX_PDF_STREAM_BYTES
+const MAX_PDF_PARSE_STEPS = 500_000
 const MAX_TRAILER_DICT_CHARS = 4096
 const MIN_TOTAL_CHARS = 40
 const MIN_CHARS_PER_PAGE = 20
@@ -50,7 +52,7 @@ interface CMapRangeIndex {
 interface PdfTextState {
   readonly blockParts: string[]
   readonly numStack: number[]
-  readonly budget: PdfTextBudget
+  readonly budget: ParseBudget
   lastTmX: number | null
   lastTmY: number | null
   fontSize: number
@@ -59,16 +61,18 @@ interface PdfTextState {
   actualTextDepth: number
 }
 
-interface PdfTextBudget {
-  used: number
+function newPdfBudget(): ParseBudget {
+  return createParseBudget({
+    maxOutputBytes: MAX_PDF_TEXT_CHARS,
+    maxSteps: MAX_PDF_PARSE_STEPS,
+    errorMessage: 'PDF parse exceeds size or step limit',
+    errorCode: 'corrupt_pdf',
+  })
 }
 
-function chargePdfText(budget: PdfTextBudget, chars: number): void {
+function chargePdfText(budget: ParseBudget, chars: number): void {
   if (chars <= 0) return
-  budget.used += chars
-  if (budget.used > MAX_PDF_TEXT_CHARS) {
-    throw Object.assign(new Error('PDF decoded text exceeds size limit'), { code: 'corrupt_pdf' })
-  }
+  budget.chargeOutput(chars)
 }
 
 export interface PdfExtractionResult {
@@ -329,8 +333,9 @@ function resolveStreamBounds(
   return { streamEnd: -1, nextObjPos: -1 }
 }
 
-function unpackObjectStreams(objects: Map<number, PdfObject>): void {
+function unpackObjectStreams(objects: Map<number, PdfObject>, budget: ParseBudget): void {
   for (const obj of [...objects.values()]) {
+    budget.chargeSteps()
     if (!obj.stream || !/\/Type\s*\/ObjStm\b/.test(obj.dict)) continue
     const nMatch = /\/N\s+(\d+)/.exec(obj.dict)
     const firstMatch = /\/First\s+(\d+)/.exec(obj.dict)
@@ -365,7 +370,7 @@ function unpackObjectStreams(objects: Map<number, PdfObject>): void {
   }
 }
 
-function parsePdfObjects(buf: Buffer): {
+function parsePdfObjects(buf: Buffer, budget: ParseBudget): {
   objects: Map<number, PdfObject>
   streamRanges: [number, number][]
 } {
@@ -379,6 +384,7 @@ function parsePdfObjects(buf: Buffer): {
   let totalStreamBytes = 0
   let match: RegExpExecArray | null
   while ((match = objRe.exec(latin))) {
+    budget.chargeSteps()
     const id = Number.parseInt(match[1] ?? '0', 10)
     const start = match.index + match[0].length
     const windowEnd = Math.min(latin.length, start + 4096)
@@ -415,7 +421,7 @@ function parsePdfObjects(buf: Buffer): {
     objects.set(id, { id, dict: latin.slice(start, endIdx), stream: null })
     objRe.lastIndex = endIdx + 6
   }
-  unpackObjectStreams(objects)
+  unpackObjectStreams(objects, budget)
   return { objects, streamRanges }
 }
 
@@ -437,14 +443,17 @@ function hasEncryptedTrailerOrDict(
   latin: string,
   objects: ReadonlyMap<number, PdfObject>,
   streamRanges: readonly [number, number][],
+  budget: ParseBudget,
 ): boolean {
   for (const obj of objects.values()) {
+    budget.chargeSteps()
     if (/\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/.test(obj.dict)) return true
   }
   const merged = mergeStreamRanges(streamRanges)
   const trailerRe = /\btrailer\b/g
   let m: RegExpExecArray | null
   while ((m = trailerRe.exec(latin))) {
+    budget.chargeSteps()
     const pos = m.index
     if (insideStreamRange(merged, pos)) continue
     // Only a dict that starts within 64 chars counts (offset 63 is the last
@@ -574,7 +583,7 @@ function buildCMapRangeIndex(list: readonly CMapRangeMapping[]): CMapRangeInterv
   return intervals
 }
 
-function lookupFontCMap(cmap: FontCMap, key: string, budget: PdfTextBudget): string | undefined {
+function lookupFontCMap(cmap: FontCMap, key: string, budget: ParseBudget): string | undefined {
   const direct = cmap.map.get(key)
   if (direct !== undefined) {
     chargePdfText(budget, direct.length)
@@ -619,12 +628,13 @@ function* cmapBlocks(text: string, opener: string, closer: string): Generator<st
   }
 }
 
-function parseToUnicodeCMap(text: string): FontCMap | null {
+function parseToUnicodeCMap(text: string, budget: ParseBudget): FontCMap | null {
   const map = new Map<string, string>()
   const ranges: CMapRangeMapping[] = []
   const keyLengths = new Set<number>()
   const codespaceRanges: CMapRange[] = []
   const record = (codeHex: string, targetHex: string): void => {
+    budget.chargeSteps()
     const key = codeHex.toUpperCase()
     keyLengths.add(key.length)
     map.set(key, hexToUtf16String(targetHex))
@@ -660,6 +670,7 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
         }
       } else if (m[4] !== undefined) {
         if (end >= start) {
+          budget.chargeSteps()
           keyLengths.add(width)
           ranges.push({ min: start, max: end, width, target: m[4], order: ranges.length })
         }
@@ -687,7 +698,7 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
   }
 }
 
-function buildFontCMapIndex(objects: ReadonlyMap<number, PdfObject>): {
+function buildFontCMapIndex(objects: ReadonlyMap<number, PdfObject>, budget: ParseBudget): {
   byObjId: Map<number, FontCMap>
   cmapByStreamId: Map<number, FontCMap>
   byFontName: Map<string, FontCMap>
@@ -703,7 +714,7 @@ function buildFontCMapIndex(objects: ReadonlyMap<number, PdfObject>): {
     if (!parsed) {
       const cmapObj = objects.get(streamId)
       if (!cmapObj?.stream) continue
-      parsed = parseToUnicodeCMap(cmapObj.stream.toString('latin1'))
+      parsed = parseToUnicodeCMap(cmapObj.stream.toString('latin1'), budget)
       if (parsed) cmapByStreamId.set(streamId, parsed)
     }
     if (parsed) byObjId.set(obj.id, parsed)
@@ -861,7 +872,7 @@ function unmappedStride(hex: string, offset: number, cmap: FontCMap): number {
   return cmap.minKeyLength || 2
 }
 
-function decodeHexPayload(hexRaw: string, cmap: FontCMap | null, budget: PdfTextBudget): string {
+function decodeHexPayload(hexRaw: string, cmap: FontCMap | null, budget: ParseBudget): string {
   const hex = hexRaw.replace(/\s+/g, '').toUpperCase()
   if (hex.length === 0) return ''
   if (cmap) {
@@ -920,7 +931,7 @@ function parseLiteralBytes(raw: string): number[] {
   return bytes
 }
 
-function decodeLiteralString(raw: string, cmap: FontCMap | null, budget: PdfTextBudget): string {
+function decodeLiteralString(raw: string, cmap: FontCMap | null, budget: ParseBudget): string {
   const bytes = parseLiteralBytes(raw)
   if (cmap) {
     if (cmap.keyLengths.every(l => l === 2)) {
@@ -967,7 +978,7 @@ function readBalancedLiteral(src: string, startIdx: number): { text: string; end
   return { text: out, end: src.length }
 }
 
-function decodeActualTextFromDict(dictText: string, budget: PdfTextBudget): string | null {
+function decodeActualTextFromDict(dictText: string, budget: ParseBudget): string | null {
   const hexMatch = /\/ActualText\s*<([0-9a-fA-F\s]+)>/.exec(dictText)
   if (hexMatch?.[1]) return decodeHexPayload(hexMatch[1], null, budget)
   const litMatch = /\/ActualText\s*\(/.exec(dictText)
@@ -1019,6 +1030,7 @@ function endsWithWhitespace(parts: readonly string[]): boolean {
 function decodeTjArray(arrBody: string, activeCMap: FontCMap | null, state: PdfTextState): void {
   let j = 0
   while (j < arrBody.length) {
+    state.budget.chargeSteps()
     if (arrBody[j] === '(') {
       const lit = readBalancedLiteral(arrBody, j)
       appendEmittedText(state, decodeLiteralString(lit.text, activeCMap, state.budget))
@@ -1135,7 +1147,7 @@ function consumeTextOperand(block: string, i: number, state: PdfTextState, activ
   return next
 }
 
-function freshTextState(budget: PdfTextBudget): PdfTextState {
+function freshTextState(budget: ParseBudget): PdfTextState {
   return {
     blockParts: [],
     numStack: [],
@@ -1206,7 +1218,7 @@ function consumeInlineDictBdc(content: string, i: number, state: PdfTextState): 
   return next
 }
 
-function extractTextFromContentStream(content: string, fontCMaps: ReadonlyMap<string, FontCMap>, budget: PdfTextBudget): string {
+function extractTextFromContentStream(content: string, fontCMaps: ReadonlyMap<string, FontCMap>, budget: ParseBudget): string {
   const chunks: string[] = []
   let activeCMap: FontCMap | null = null
   let inText = false
@@ -1215,6 +1227,7 @@ function extractTextFromContentStream(content: string, fontCMaps: ReadonlyMap<st
   while (i < content.length) {
     const ch = content[i]
     if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') { i += 1; continue }
+    budget.chargeSteps()
     if (ch === '%') {
       const nl = content.indexOf('\n', i)
       i = nl < 0 ? content.length : nl + 1
@@ -1293,16 +1306,16 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
     throw Object.assign(new Error('file is not a valid PDF document'), { code: 'corrupt_pdf' })
   }
   const latin = buf.toString('latin1')
-  const { objects, streamRanges } = parsePdfObjects(buf)
-  if (hasEncryptedTrailerOrDict(latin, objects, streamRanges)) {
+  const budget = newPdfBudget()
+  const { objects, streamRanges } = parsePdfObjects(buf, budget)
+  if (hasEncryptedTrailerOrDict(latin, objects, streamRanges, budget)) {
     return { status: 'encrypted_pdf', text: '', pageCount: 0, charCount: 0 }
   }
   const pageObjs = [...objects.values()].filter(obj => /\/Type\s*\/Page\b(?!s)/.test(obj.dict))
   const pageCount = Math.max(1, pageObjs.length, (latin.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length)
-  const { byObjId, cmapByStreamId, byFontName } = buildFontCMapIndex(objects)
+  const { byObjId, cmapByStreamId, byFontName } = buildFontCMapIndex(objects, budget)
 
   const pieces: string[] = []
-  const budget: PdfTextBudget = { used: 0 }
   const visitedStreams = new Set<number>()
   const extractStreamObj = (obj: PdfObject | undefined, cmaps: ReadonlyMap<string, FontCMap>): void => {
     if (!obj?.stream) return

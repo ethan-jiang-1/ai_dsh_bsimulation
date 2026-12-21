@@ -104,6 +104,14 @@ designs for the `run` domain (`run/protocol`, `run/lifecycle`, `run/evidence`,
 - **Reopen when**: never: zero-dep portable archive invariant (`openspec/specs/run/lifecycle/spec.md`).
 - **Origin**: `2026-10-27-case-archive`, `2026-10-27-case-export`, `docs/architecture/data-and-storage.md` (Legacy: D73)
 
+### <a id="r-060"></a>R-060 — Extending an open-ended static Bash emulator to decide arbitrary shell writes
+- **Seam**: `protocol | gate`
+- **Rejected**: Continuing to add ad-hoc static emulation cases to `shell.ts` / `egress.ts` / `role-guard.ts` to predict whether arbitrary dynamic or metaprogramming Bash constructs (`<(`, `>(`, `${!`, `exec` FD redirects, namerefs, aliases, shell functions, dynamic command heads) mutate protected case files.
+- **Why**: Statically deciding write targets of arbitrary Turing-complete Bash is undecidable; Round 1–3 grew `shell.ts` to 1,834 lines (4,150 across the three guard files) while producing 7 P0 bypasses in Round 3 alone, and each new parser branch introduced fresh bugs during review.
+- **Instead**: Fail closed on opaque dynamic or metaprogramming Bash constructs inside bound BizSim cases via `hasOpaqueShellMetasyntax`, keeping the existing simple-command path for benign reads/work writes and routing complex mutations through `bsim` CLI or path-guarded `read`/`write`/typed tools (`CHARTER.md` §2).
+- **Reopen when**: Upstream DSH provides an OS-level per-path sandbox restricting writes inside a bound case without relying on static command parsing.
+- **Origin**: `shell-fence-fail-closed-and-parser-budget`
+
 ## Superseded
 
 - none

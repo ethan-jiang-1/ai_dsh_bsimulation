@@ -3,6 +3,7 @@ import path from 'node:path'
 import * as zlib from 'node:zlib'
 import { StringDecoder } from 'node:string_decoder'
 import { insidePath } from './paths.ts'
+import { createParseBudget } from './parse-budget.ts'
 import { asText, isRecord } from './value.ts'
 
 /** Newest first; a generation is a contract with the DSH session format. */
@@ -253,13 +254,37 @@ function zstdDecompressBounded(frame: Buffer, maxOutputLength: number): Buffer |
   }
 }
 
-/** Decompress one frame under both the per-frame cap and the shared total budget. */
-function decompressFrameWithinBudget(raw: Buffer, start: number, end: number, total: number): Buffer {
-  const remaining = MAX_ZSTD_TOTAL_BYTES - total
-  if (remaining <= 0) throw new Error('session log exceeds decompressed size limit')
-  const part = zstdDecompressBounded(raw.subarray(start, end), Math.min(MAX_ZSTD_FRAME_BYTES, remaining))
-  if (part === null) throw new Error('session log exceeds decompressed size limit')
-  return part
+/**
+ * Shared bounded zstd frame iterator: every session-log reader enforces both
+ * its per-frame cap and a shared cumulative output budget via `ParseBudget`.
+ */
+function forEachBoundedZstdFrame(
+  raw: Buffer,
+  frames: readonly (readonly [number, number])[],
+  options: {
+    readonly maxFrameBytes: number
+    readonly maxTotalBytes: number
+    readonly throwOnOverflow: boolean
+  },
+  visit: (part: Buffer) => boolean | void,
+): boolean {
+  const errorMessage = 'session log exceeds decompressed size limit'
+  const budget = createParseBudget({ maxOutputBytes: options.maxTotalBytes, errorMessage })
+  for (const [start, end] of frames) {
+    const remaining = budget.remainingOutput()
+    if (remaining <= 0) {
+      if (options.throwOnOverflow) throw new Error(errorMessage)
+      return false
+    }
+    const part = zstdDecompressBounded(raw.subarray(start, end), Math.min(options.maxFrameBytes, remaining))
+    if (part === null) {
+      if (options.throwOnOverflow) throw new Error(errorMessage)
+      return false
+    }
+    budget.chargeOutput(part.length)
+    if (visit(part) === false) return true
+  }
+  return true
 }
 
 /**
@@ -305,12 +330,12 @@ function scanFrames(buf: Buffer, { allowTruncated = false } = {}): (readonly [nu
 
 function decompressZstdFrames(raw: Buffer, frames: readonly (readonly [number, number])[]): Buffer {
   const parts: Buffer[] = []
-  let total = 0
-  for (const [start, end] of frames) {
-    const part = decompressFrameWithinBudget(raw, start, end, total)
-    total += part.length
-    parts.push(part)
-  }
+  forEachBoundedZstdFrame(
+    raw,
+    frames,
+    { maxFrameBytes: MAX_ZSTD_FRAME_BYTES, maxTotalBytes: MAX_ZSTD_TOTAL_BYTES, throwOnOverflow: true },
+    (part) => { parts.push(part) },
+  )
   return Buffer.concat(parts)
 }
 
@@ -467,13 +492,15 @@ export function forEachSessionEvent(logPath: string, visit: SessionEventVisitor)
     const frames = scanFrames(raw, { allowTruncated: true })
     if (!frames) throw new Error('bad zstd framing')
     const decoder = new StringDecoder('utf8')
-    let total = 0
-    for (const [start, end] of frames) {
-      const part = decompressFrameWithinBudget(raw, start, end, total)
-      total += part.length
-      feeder.feed(decoder.write(part))
-      if (feeder.stats().stopped) break
-    }
+    forEachBoundedZstdFrame(
+      raw,
+      frames,
+      { maxFrameBytes: MAX_ZSTD_FRAME_BYTES, maxTotalBytes: MAX_ZSTD_TOTAL_BYTES, throwOnOverflow: true },
+      (part) => {
+        feeder.feed(decoder.write(part))
+        return !feeder.stats().stopped
+      },
+    )
     if (!feeder.stats().stopped) feeder.feed(decoder.end(), true)
   }
   return feeder.stats()
@@ -548,14 +575,17 @@ function forEachSessionHeadEvent(logPath: string, visit: SessionEventVisitor): v
   const { buf: raw, frames } = readHeadFrames(logPath, META_HEAD_BYTES)
   if (!frames) throw new Error('bad zstd framing')
   const decoder = new StringDecoder('utf8')
-  for (const [start, end] of frames) {
-    if (feeder.stats().stopped || consumed >= META_HEAD_BYTES) break
-    const part = zstdDecompressBounded(raw.subarray(start, end), HEADER_HEAD_BYTES)
-    if (part === null) break
-    const text = decoder.write(part)
-    consumed += text.length
-    feeder.feed(text)
-  }
+  forEachBoundedZstdFrame(
+    raw,
+    frames,
+    { maxFrameBytes: HEADER_HEAD_BYTES, maxTotalBytes: MAX_ZSTD_TOTAL_BYTES, throwOnOverflow: false },
+    (part) => {
+      const text = decoder.write(part)
+      consumed += text.length
+      feeder.feed(text)
+      return !feeder.stats().stopped && consumed < META_HEAD_BYTES
+    },
+  )
   if (!feeder.stats().stopped) feeder.feed(decoder.end(), true)
 }
 
@@ -634,19 +664,25 @@ export function readSessionHeader(
   if (!frames) throw new Error('bad zstd framing')
   const decoder = new StringDecoder('utf8')
   let carry = ''
-  let total = 0
-  for (const [start, end] of frames) {
-    const remaining = MAX_ZSTD_TOTAL_BYTES - total
-    if (remaining <= 0) return null
-    const part = zstdDecompressBounded(buf.subarray(start, end), Math.min(HEADER_HEAD_BYTES, remaining))
-    if (part === null) return null
-    total += part.length
-    const chunk = carry + decoder.write(part)
-    const lines = chunk.split('\n')
-    carry = lines.pop() ?? ''
-    const event = firstSessionEvent(lines.join('\n'))
-    if (event) return event
-  }
+  const result: { event: SessionEventRecord | null } = { event: null }
+  const completed = forEachBoundedZstdFrame(
+    buf,
+    frames,
+    { maxFrameBytes: HEADER_HEAD_BYTES, maxTotalBytes: MAX_ZSTD_TOTAL_BYTES, throwOnOverflow: false },
+    (part) => {
+      const chunk = carry + decoder.write(part)
+      const lines = chunk.split('\n')
+      carry = lines.pop() ?? ''
+      const event = firstSessionEvent(lines.join('\n'))
+      if (event) {
+        result.event = event
+        return false
+      }
+      return true
+    },
+  )
+  if (!completed) return null
+  if (result.event) return result.event
   const tail = carry + decoder.end()
   return tail ? firstSessionEvent(tail) : null
 }

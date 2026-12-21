@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { apply } from '../../packages/bizsim-pack/src/index.ts'
+import { hasOpaqueShellMetasyntax } from '../../packages/bizsim-pack/src/lib/shell.ts'
 import {
   answersWriteDecision,
   askTimeoutDecision,
@@ -608,6 +609,76 @@ test('answersWriteDecision resolves apply_patch batch targets and fences every c
     answersWriteDecision(scope, 'write', { file_path: path.join(sibling, 'human/ANSWERS.json') })?.info,
     { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_WRITE_DENIED' },
   )
+})
+
+test('hasOpaqueShellMetasyntax flags dynamic/metaprogramming Bash constructs and spares inert text', () => {
+  assert.equal(hasOpaqueShellMetasyntax(''), false)
+  assert.equal(hasOpaqueShellMetasyntax('   '), false)
+  for (const opaque of [
+    'diff <(cat a) <(cat b)',
+    'echo hi > >(cat > work/x)',
+    'echo "${!ref}"',
+    'echo ${!ref}',
+    'exec 3>work/x',
+    'exec &>work/x',
+    'exec &>>work/x',
+    'exec 3>&-',
+    'declare -n r=t',
+    'typeset -gn r=t',
+    'local -rn r=t',
+    'alias ll="ls -l"',
+    'shopt -s expand_aliases',
+    'enable -n echo',
+    'function foo { echo hi; }',
+    'foo() { echo hi; }',
+    'foo () { echo hi; }',
+    '$CMD work/x',
+    'env X=1 $CMD work/x',
+    'timeout 5 alias',
+    'bash -c "echo ${!x}"',
+    'FOO=bar `echo ls`',
+    '>/dev/null alias w=tee',
+    '>/dev/null shopt -s expand_aliases',
+    '>/dev/null declare -n r=t',
+    '>/dev/null function w { echo hi; }',
+    '>/dev/null w() { echo hi; }',
+    '>/dev/null enable -n echo',
+    'env -u FOO >/dev/null exec 3>work/x',
+    'echo hi > work/x; 3>work/y exec',
+    "e'x'ec 3>state.json && echo forged >&3",
+    "'alias' w='tee state.json'",
+    's"h"opt -s expand_aliases',
+    "d'e'clare -n r=t",
+    "declare '-n' r=t",
+    "f'u'nction w { echo hi; }",
+    "$'exec' 3>state.json && echo forged >&3",
+    'ex\\\nec 3>state.json',
+    'al\\\nias w=tee',
+    'w-1() { echo ok > work/x; }; w-1',
+    'w ( ) { echo ok > work/x; }; w',
+    'echo "$(exec 3>state.json)"',
+    'echo "$(echo "x" $(cat <(echo hi)))"',
+    'echo "$(echo "hi" && exec 3>state.json)"',
+    'cat <<<EOF\nexec 3>state.json && echo forged >&3',
+  ]) {
+    assert.equal(hasOpaqueShellMetasyntax(opaque), true, `expected opaque: ${opaque}`)
+  }
+  for (const safe of [
+    "echo '${!ref} <(a) >(b)' > work/note.md",
+    "echo $'\\x24{!ref}' > work/note.md",
+    'cat \\<(echo hi)',
+    'declare -- -n',
+    'declare -r x=1',
+    'exec env',
+    'echo "hello \\"world\\"" > work/note.md',
+    'echo "unterminated',
+    "echo 'unterminated",
+    'echo "()"',
+    'DIGEST=$(cat state.json); echo "$DIGEST" > work/out.txt',
+    'FOO=bar; echo hi',
+  ]) {
+    assert.equal(hasOpaqueShellMetasyntax(safe), false, `expected safe: ${safe}`)
+  }
 })
 
 test('the human-owned approval files are fenced for shell mutations and stay readable', () => {

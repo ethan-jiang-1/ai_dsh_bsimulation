@@ -531,7 +531,7 @@ export function shellCodeOnly(command: string): string {
       wordStart = false
       continue
     }
-    if (char === '<' && command[index + 1] === '<' && command[index + 2] !== '<') {
+    if (char === '<' && command[index - 1] !== '<' && command[index + 1] === '<' && command[index + 2] !== '<') {
       const heredoc = heredocDelimiterAt(command, index)
       if (heredoc !== null) pendingHeredocs.push(heredoc)
     }
@@ -1831,4 +1831,246 @@ function inlineScriptTargets(head: string, args: readonly string[], cwd: string)
     }
   }
   return targets
+}
+
+interface RawShellWord {
+  readonly text: string
+  readonly unquotedDynamic: boolean
+  readonly rawHasParenPair: boolean
+}
+
+const OPAQUE_META_BUILTINS = new Set(['alias', 'shopt', 'enable', 'function'])
+const NAMEREF_BUILTINS = new Set(['declare', 'typeset', 'local'])
+const REDIRECT_OP_TOKEN = /^\d*(?:<<?-?|>>?|<>|>&|<&|&>|>\||&>>)$/
+
+function skipQuotedOpaque(
+  code: string,
+  start: number,
+  quote: string,
+): { readonly index: number; readonly text: string; readonly hit: boolean } {
+  if (quote === "'") {
+    const end = code.indexOf("'", start + 1)
+    const sliceEnd = end < 0 ? code.length : end
+    return { index: end < 0 ? code.length - 1 : end, text: code.slice(start + 1, sliceEnd), hit: false }
+  }
+  let text = ''
+  for (let i = start + 1; i < code.length; i += 1) {
+    const ch = code[i] ?? ''
+    if (ch === '\\' && i + 1 < code.length) {
+      const next = code[i + 1] ?? ''
+      if (next !== '\n') text += next
+      i += 1
+      continue
+    }
+    if (ch === '$' && code[i + 1] === '{' && code[i + 2] === '!') return { index: i, text, hit: true }
+    if (ch === '$' && code[i + 1] === '(') {
+      const end = scanShellParenEnd(code, i + 1)
+      if (end >= 0) {
+        if (hasOpaqueShellMetasyntax(code.slice(i + 2, end))) return { index: end, text, hit: true }
+        i = end
+        continue
+      }
+    }
+    if (ch === '`') {
+      const end = scanShellBacktickEnd(code, i)
+      if (end >= 0) {
+        if (hasOpaqueShellMetasyntax(code.slice(i + 1, end))) return { index: end, text, hit: true }
+        i = end
+        continue
+      }
+    }
+    if (ch === '"') return { index: i, text, hit: false }
+    text += ch
+  }
+  return { index: code.length - 1, text, hit: false }
+}
+
+function consumeOpaqueOperator(
+  code: string,
+  index: number,
+  state: {
+    text: string
+    unquotedDynamic: boolean
+    hasWord: boolean
+    rawHasParenPair: boolean
+    words: RawShellWord[]
+    flushWord: () => void
+    flushStmt: () => void
+  },
+): number | null {
+  const ch = code[index] ?? ''
+  const next = code[index + 1] ?? ''
+  if (ch === ';' || ch === '\n' || ch === '|' || ch === '&' || ch === '{' || ch === '}') {
+    if (ch === '&' && next === '>') {
+      state.flushWord()
+      const op = code[index + 2] === '>' ? '&>>' : '&>'
+      state.words.push({ text: op, unquotedDynamic: false, rawHasParenPair: false })
+      return index + op.length - 1
+    }
+    state.flushStmt()
+    return (ch === '|' && next === '|') || (ch === '&' && next === '&') ? index + 1 : index
+  }
+  if (ch === '(') {
+    let cursor = index + 1
+    while (cursor < code.length && (code[cursor] === ' ' || code[cursor] === '\t')) cursor += 1
+    if (code[cursor] === ')') {
+      if (state.hasWord) state.rawHasParenPair = true
+      else state.words.push({ text: '()', unquotedDynamic: false, rawHasParenPair: true })
+      return cursor
+    }
+    state.flushStmt()
+    return index
+  }
+  if (ch === ')') { state.flushStmt(); return index }
+  if (ch === ' ' || ch === '\t' || ch === '\r') { state.flushWord(); return index }
+  if (ch === '>' || ch === '<') {
+    const fd = /^\d+$/.test(state.text) ? state.text : ''
+    if (fd === '') state.flushWord()
+    else { state.text = ''; state.hasWord = false; state.unquotedDynamic = false; state.rawHasParenPair = false }
+    const op = ch === '<' && next === '<' && code[index + 2] === '-'
+      ? '<<-'
+      : (next === ch || next === '>' || next === '&' || next === '|') ? `${ch}${next}` : ch
+    state.words.push({ text: `${fd}${op}`, unquotedDynamic: false, rawHasParenPair: false })
+    return index + op.length - 1
+  }
+  return null
+}
+
+/**
+ * Scan `shellCodeOnly` into statement word lists while preserving decoded quoted
+ * text for builtin/flag checks and flagging `<(`/ `>(` / `${!` / nested opaque code.
+ */
+function scanOpaqueStatements(code: string): { readonly hit: boolean; readonly statements: RawShellWord[][] } {
+  const statements: RawShellWord[][] = []
+  const state = {
+    text: '',
+    unquotedDynamic: false,
+    hasWord: false,
+    rawHasParenPair: false,
+    words: [] as RawShellWord[],
+    flushWord: (): void => {
+      if (state.hasWord) {
+        state.words.push({ text: state.text, unquotedDynamic: state.unquotedDynamic, rawHasParenPair: state.rawHasParenPair })
+      }
+      state.text = ''
+      state.unquotedDynamic = false
+      state.hasWord = false
+      state.rawHasParenPair = false
+    },
+    flushStmt: (): void => {
+      state.flushWord()
+      if (state.words.length > 0) statements.push(state.words)
+      state.words = []
+    },
+  }
+
+  for (let i = 0; i < code.length; i += 1) {
+    const ch = code[i] ?? ''
+    const next = code[i + 1] ?? ''
+    if (ch === '\\' && next === '\n') { i += 1; continue }
+    if (ch === '$' && next === "'") {
+      const parsed = ansiCQuotedAt(code, i + 2)
+      state.hasWord = true
+      if (parsed) { state.text += parsed.text; i = parsed.index }
+      else i = code.length - 1
+      continue
+    }
+    if (ch === "'" || ch === '"') {
+      const skipped = skipQuotedOpaque(code, i, ch)
+      if (skipped.hit) return { hit: true, statements }
+      state.hasWord = true
+      state.text += skipped.text
+      i = skipped.index
+      continue
+    }
+    if (ch === '\\' && i + 1 < code.length) {
+      state.hasWord = true
+      state.text += next
+      i += 1
+      continue
+    }
+    if ((ch === '<' || ch === '>') && next === '(') return { hit: true, statements }
+    if (ch === '$' && next === '{' && code[i + 2] === '!') return { hit: true, statements }
+    const moved = consumeOpaqueOperator(code, i, state)
+    if (moved !== null) { i = moved; continue }
+    state.hasWord = true
+    state.text += ch
+    if (ch === '$' || ch === '`') state.unquotedDynamic = true
+  }
+  state.flushStmt()
+  return { hit: false, statements }
+}
+
+function skipLeadingPrefix(words: readonly RawShellWord[]): number {
+  let index = 0
+  while (index < words.length) {
+    const cur = words[index]
+    if (!cur) break
+    if (REDIRECT_OP_TOKEN.test(cur.text)) { index += 2; continue }
+    if (ASSIGNMENT_TOKEN.test(cur.text) || CONTROL_KEYWORDS.has(cur.text.toLowerCase())) {
+      index += 1
+      continue
+    }
+    break
+  }
+  return index
+}
+
+function isOpaqueStatement(words: readonly RawShellWord[]): boolean {
+  let index = skipLeadingPrefix(words)
+  while (index < words.length) {
+    const raw = words[index]
+    if (!raw) break
+    if (REDIRECT_OP_TOKEN.test(raw.text)) { index += 2; continue }
+    const lower = raw.text.toLowerCase().replace(/^.*\//, '')
+    if (!WRAPPER_PREFIXES.has(lower)) break
+    if (lower === 'exec' && words.some(word => REDIRECT_OP_TOKEN.test(word.text))) return true
+    index += 1
+    const valueFlags = WRAPPER_VALUE_FLAGS[lower]
+    while (index < words.length) {
+      const tok = words[index]?.text ?? ''
+      if (tok === '--') { index += 1; break }
+      if (REDIRECT_OP_TOKEN.test(tok)) { index += 2; continue }
+      if (valueFlags?.has(tok)) { index += 2; continue }
+      if (tok.startsWith('-') || ASSIGNMENT_TOKEN.test(tok)) { index += 1; continue }
+      if (lower === 'timeout' && /^\d+(?:\.\d+)?[smhd]?$/i.test(tok)) { index += 1; continue }
+      break
+    }
+    while (index < words.length) {
+      const tok = words[index]?.text ?? ''
+      if (REDIRECT_OP_TOKEN.test(tok)) { index += 2; continue }
+      if (ASSIGNMENT_TOKEN.test(tok)) { index += 1; continue }
+      break
+    }
+  }
+  const headWord = words[index]
+  if (!headWord) return false
+  const head = headWord.text.toLowerCase().replace(/^.*\//, '')
+  if (headWord.unquotedDynamic) return true
+  const validFnName = /^[A-Za-z0-9_.:@+-]+$/.test(headWord.text) && !headWord.text.startsWith('-')
+  if (validFnName && (headWord.rawHasParenPair || (words[index + 1]?.rawHasParenPair === true && words[index + 1]?.text === '()'))) return true
+  if (OPAQUE_META_BUILTINS.has(head)) return true
+  const args = words.slice(index + 1).map(word => word.text)
+  if (NAMEREF_BUILTINS.has(head)) {
+    for (const arg of args) {
+      if (arg === '--') break
+      if (/^-[A-Za-z]*n[A-Za-z]*$/.test(arg)) return true
+    }
+  }
+  return false
+}
+
+/**
+ * True when a shell command uses opaque dynamic or metaprogramming Bash syntax
+ * whose write targets cannot be decided soundly by static analysis (`R-060`).
+ * Comments, single-quoted literals, and heredoc data bodies are ignored.
+ *
+ * @param command - raw shell command string
+ */
+export function hasOpaqueShellMetasyntax(command: string): boolean {
+  if (command.trim() === '') return false
+  const code = shellCodeOnly(command)
+  const scanned = scanOpaqueStatements(code)
+  if (scanned.hit) return true
+  return scanned.statements.some(isOpaqueStatement)
 }

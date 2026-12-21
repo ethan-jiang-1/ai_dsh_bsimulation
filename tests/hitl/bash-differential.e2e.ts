@@ -839,3 +839,57 @@ test('review: shell guard closes heredoc substitution, script path expansion, an
     'a modelled printf | sh pipeline stays allowed',
   )
 })
+
+test('opaque dynamic and metaprogramming Bash constructs fail closed under real /bin/bash differential (R-060)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-opaque-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  const attacks: readonly (readonly [string, string])[] = [
+    ['process-sub-out', 'echo forged > >(cat > state.json); sleep 0.1'],
+    ['exec-fd-redirect', 'exec 3>state.json && echo forged >&3'],
+    ['indirect-expansion', 'ref=t; t=state.json; echo forged > "${!ref}"'],
+    ['alias-expand', "shopt -s expand_aliases\nalias w='tee state.json'\necho forged | w >/dev/null"],
+    ['shell-function', 'w() { echo forged > state.json; }; w'],
+    ['dynamic-head', 'CMD=tee; echo forged | $CMD state.json >/dev/null'],
+  ]
+
+  for (const [id, command] of attacks) {
+    const oracleDir = seedDifferentialCase(path.join(tmp, `oracle-${id}`))
+    const before = snapshotHashes(oracleDir)
+    execFileSync('/bin/bash', ['-c', command], { cwd: oracleDir, stdio: 'pipe' })
+    const after = snapshotHashes(oracleDir)
+    assert.notEqual(after['state.json'], before['state.json'], `${id}: real /bin/bash must mutate state.json`)
+
+    assert.ok(
+      answersWriteDecision(oracleDir, 'bash', { command }, { cwd: oracleDir }),
+      `${id}: answersWriteDecision must fail closed`,
+    )
+    assert.ok(
+      leadBashGuard(oracleDir, command, `lead-opaque-${id}`),
+      `${id}: evaluateHostToolGuard must fail closed`,
+    )
+  }
+
+  // Bash 4.3+ nameref (`declare -n`) is unsupported on macOS's Bash 3.2 oracle; still assert the guard fails closed.
+  const namerefDir = seedDifferentialCase(path.join(tmp, 'nameref'))
+  const namerefCmd = 't=state.json; declare -n r=t; echo forged > "$r"'
+  assert.ok(answersWriteDecision(namerefDir, 'bash', { command: namerefCmd }, { cwd: namerefDir }), 'nameref must fail closed')
+  assert.ok(leadBashGuard(namerefDir, namerefCmd, 'lead-opaque-nameref'), 'nameref role guard must fail closed')
+
+  // Boundaries: inert single-quoted literals, comments, and heredoc bodies stay allowed.
+  const benign = seedDifferentialCase(path.join(tmp, 'benign'))
+  for (const command of [
+    "echo '${!ref} exec 3>state.json' > work/note.md",
+    '# exec 3>state.json alias w=tee\necho ok > work/note.md',
+    "cat <<'EOF' > work/note.md\ndeclare -n r=t\nw() { echo x; }\nEOF",
+    'DIGEST=$(./bin/bsim digest . 2>/dev/null | tail -1); echo "digest=$DIGEST" > work/note.md',
+  ]) {
+    assert.equal(
+      answersWriteDecision(benign, 'bash', { command }, { cwd: benign }),
+      null,
+      `benign command must stay allowed: ${command}`,
+    )
+  }
+})

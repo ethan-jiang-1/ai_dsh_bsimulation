@@ -7,6 +7,7 @@ import { researchApprovalOf } from '../lib/research.ts'
 import {
   RECURSIVE_COPY_FLAG,
   ansiCQuoteEnd,
+  hasOpaqueShellMetasyntax,
   plainOperands,
   pythonModuleWriteInfo,
   redirectTargets,
@@ -1148,6 +1149,7 @@ function shellCommandTouchesProtected(
   cases: readonly string[] = [],
 ): ShellMatchResult {
   if (depth > 3) return { touched: true, entry: null }
+  if (hasOpaqueShellMetasyntax(command)) return { touched: true, entry: null }
   // `>|` is a clobber redirect; normalise it so the tokenizer cannot split it
   // into a redirect and a bare word.
   const normalized = command.replace(/>\|/g, '>')
@@ -1417,7 +1419,14 @@ export function answersWriteDecision(
       if (deny) return deny
     }
     if (SHELL_TOOLS.has(toolName)) {
-      const targets = shellWriteTargets(normalizeShellCommand(argCommandOf(args)), shellBaseDir)
+      const command = normalizeShellCommand(argCommandOf(args))
+      if (hasOpaqueShellMetasyntax(command)) {
+        return denyPolicy(
+          BIZSIM_ERROR_CODES.WORKSPACE_UNREADABLE,
+          'shell access denied: opaque dynamic shell syntax inside an unreadable case run set',
+        )
+      }
+      const targets = shellWriteTargets(command, shellBaseDir)
       const deny = unreadableRunsDecision(targets, shellBaseDir, runsRoot)
       if (deny) return deny
     }
