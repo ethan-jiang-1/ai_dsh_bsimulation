@@ -41,7 +41,7 @@ packages/bizsim-pack/
 - **No tracked `.agents/` files**: `checks/gates/hygiene.ts` blocks `.agents/` and `.pi/` in Git; developer workflows live in `docs/engineering/` and `openspec/methods/`, while agent-loaded runtime skills live under `packages/bizsim-pack/presets/<role>/skills/`.
 - **No experimental DSH packages**: `checks/gates/host-boundary.ts` and `checks/gates/pack.ts` forbid importing `vendor/dsh/packages/experimental/<pkg>`.
 - **Directory maps and censuses are gated**: keep `packages/bizsim-pack/src/README.md`, `packages/bizsim-pack/src/client/README.md`, and `tests/contracts/README.md` synchronized (`doc-maps` and `doc-structure.spec.ts`).
-- **Keep generated ledgers in sync**: run `pnpm surface:record` after preset/skill edits and `pnpm catalog:gen` after changing extension inventory; CI fails on drift via `pnpm catalog:check`.
+- **Keep generated ledgers in sync**: run `pnpm surface:record` after preset/skill edits and `pnpm catalog:gen` after changing extension inventory; the `extension-catalog` contract suite fails on drift in CI (run `pnpm catalog:check` locally).
 - **Single decision authority**: do not revive a `docs/` decision ledger or `notes/` layer ([R-047](../../openspec/rejected/repo.md#r-047)). Record change rationale in `openspec/changes/<id>/design.md`.
 
 ## Task SOPs
