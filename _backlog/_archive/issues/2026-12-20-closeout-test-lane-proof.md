@@ -16,7 +16,7 @@ review_note: independent review subagent:prevention-reviewer APPROVED after one 
 
 期望：对一个改动到 `packages/bizsim-pack/src|scripts` 的 applied change，closeout 不能把 `verify` PASS 当成测试全绿；在归档前，`test:spec` 和 `test:e2e` 的结果必须被实际执行并写入 Delivery Record，且归档门禁会发现缺失。
 
-这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) 的最高优先改进：先让“绿”这句话真实。
+这是 [Round 1 复盘](../../_archive/research/2026-12-20-round1-retro-early-prevention/README.md) 的最高优先改进：先让“绿”这句话真实。
 
 ## 当前情况
 

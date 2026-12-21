@@ -16,7 +16,7 @@ Round 1 的 BUG-839–843、851、855 都是「单条命令各自正确、连起
 
 期望：用已有的 run-protocol phase graph 生成 10–20 条带种子的确定性序列（含 block/superseded/legacy v8 等旁支），每一步后断言不变量：状态与 CURRENT/compass/projection 一致；gate 结果等于从当前 authored truth 重新推导；任何已失效的 receipt、guard、accept、预设都不再生效；被拒绝的命令不留下状态或磁盘变化。
 
-这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.4 的候选。
+这是 [Round 1 复盘](../../_archive/research/2026-12-20-round1-retro-early-prevention/README.md) §5.4 的候选。
 
 ## 当前情况
 

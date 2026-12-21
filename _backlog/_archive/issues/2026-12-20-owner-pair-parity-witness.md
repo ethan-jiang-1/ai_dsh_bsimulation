@@ -21,7 +21,7 @@ Round 1 的多张 P0/P1 不是单点逻辑错误，而是**同一条规则在两
 - `cockpit-charts-whatif.spec.ts` 有一些 host/client 数值相等断言，但只覆盖少量例子；没有遍历 `SHARED_FORMULAS` 的全部公式和边界字符串。
 - `navigation.e2e.ts` 验证导航覆盖所有 reachable state；`round1-cli-deployment-trace.e2e.ts` 只锁定了一个 v8 `nextGate`/`phaseGates` 对比。没有「所有 run type × phase × schema version 的 gate 列表来自同一张表」的矩阵。
 - `docs/engineering/testing.md` 描述了 lane、fixture 与真实入口，但没有一张 「Owner pair → witness」 的可查表；Round 1 的复盘把 owner-pair 列为最高回报测试资产之一。
-- 相关复盘：[Round 1 47 bug 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.2；研究本身明确：不要新增巨型 registry/gate，先把 witness 种到已有 suite map 里。
+- 相关复盘：[Round 1 47 bug 复盘](../../_archive/research/2026-12-20-round1-retro-early-prevention/README.md) §5.2；研究本身明确：不要新增巨型 registry/gate，先把 witness 种到已有 suite map 里。
 
 ## 未决问题
 

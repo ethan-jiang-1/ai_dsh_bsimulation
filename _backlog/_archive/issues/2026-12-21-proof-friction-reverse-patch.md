@@ -16,7 +16,7 @@ Round 1 的 E/F/G 三个 change 同批落地时，`影响面` 只能把三套文
 
 期望：closeout 接受每个 change 自己的 changed-files manifest（或默认按 cluster 独立提交/归档），避免并集污染归属；给「按卡的 reverse patch 生成」一个标准工具，并在嵌入前做 `git apply --check`，不用手工挑 hunk。
 
-这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.7 的候选（有余力再做）。
+这是 [Round 1 复盘](../../_archive/research/2026-12-20-round1-retro-early-prevention/README.md) §5.7 的候选（有余力再做）。
 
 ## 当前情况
 

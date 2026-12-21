@@ -16,7 +16,7 @@ review_note: 独立 review subagent:reviewer-family-metadata APPROVED (no blocki
 
 期望：把 BUG-810–856 的 10 个 family 补进 `defect-families.json` 的 `families` 元数据（不改已有 337–424 的 bugs 映射，也不必重复 frontmatter 已有的 membership）；补一条 `escape-rate --families` 的 Round 1 fixture，确认 label/owner/asset 取自账本且不会出现裸 `live`。
 
-这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.6 的候选。
+这是 [Round 1 复盘](../../_archive/research/2026-12-20-round1-retro-early-prevention/README.md) §5.6 的候选。
 
 ## 当前情况
 

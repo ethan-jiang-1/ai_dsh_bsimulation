@@ -16,7 +16,7 @@ E/F/G 的 reviewer 在实现和 `pnpm verify` 已通过后仍连续指出新 gua
 
 期望：任何新 guard 的改动先写「缺省 / malformed / 旧版本或旧身份 / 新身份 / 同 session & 新 session / 失败后重试」六格决策表（治理 guard 另加 symlink 与不可读输入），reviewer 第一轮按表逐格打；gate 永远返回 `{ok:false, errors}`，一个共享的 hostile-artifact 小矩阵同时喂给 `runGate`、brief/final/PEV 等 gate，断言无 throw、无绝对路径。
 
-这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.5 的候选，也是 §6 最短行动单的第 3 条。
+这是 [Round 1 复盘](../../_archive/research/2026-12-20-round1-retro-early-prevention/README.md) §5.5 的候选，也是 §6 最短行动单的第 3 条。
 
 ## 当前情况
 

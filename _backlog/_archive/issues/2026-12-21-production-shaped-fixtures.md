@@ -16,7 +16,7 @@ Round 1 最强的假绿来自 BUG-844：很多已有测试把 v4 `tool/call.data
 
 期望：session event 的共享 fixture 从真实 v4 JSONL（或同一 `JSON.stringify` 序列化）生成，`arguments` 永远是字符串，写盘读回后再喂 gate；ingest/archive/session-log 的二进制/结构化样本至少保留一份真实 golden 与一份反例；无法证明与生产者同形的 fixture 明确记为「假绿风险」。
 
-这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.3 的候选，是 §6 最短行动单之外的「下一批」第一项。
+这是 [Round 1 复盘](../../_archive/research/2026-12-20-round1-retro-early-prevention/README.md) §5.3 的候选，是 §6 最短行动单之外的「下一批」第一项。
 
 ## 当前情况
 
