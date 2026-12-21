@@ -63,6 +63,7 @@
 | [2026-12-21-production-shaped-fixtures](2026-12-21-production-shaped-fixtures/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 1 的最强假绿来自 BUG-844：很多已有测试把 v4 `tool/call.data.arguments` 写成普通对象，PEV anti-tamper 永远「看得见」；真实 DSH v4 发的是 JSON 字符串，Lead 篡改检测静默失明。BUG-852/855 的 YAML … | — |
 | [2026-12-21-proof-friction-reverse-patch](2026-12-21-proof-friction-reverse-patch/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 1 的 E/F/G 三个 change 同批落地时，`影响面` 只能把三套文件并集写给每个 change（reviewer 记为 non-blocking，归属变粗）；`prove-red` 的 reverse patch 需手工按卡切 diff，`.trim()` 在末尾空白 con… | — |
 | [2026-12-21-round1-defect-family-metadata](2026-12-21-round1-defect-family-metadata/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 1 复盘 §5.6：`probes/analyze/defect-families.json` 的 `families` 元数据只覆盖 `BUG-337..BUG-424` 的 9 个家族。Round 1 的 10 个 family 虽已通过归档卡 frontmatter 的 `fam… | — |
+| [2026-12-21-round2-case-truth-hardening](2026-12-21-round2-case-truth-hardening/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 2 动态猎虫在 2026-12-21 新报 33 张卡：BUG-859..891（28 P0/P1 + 5 P2）。用户明确要求把 OpenSpec change 的数量压到最少（每个 change 成本很高），因此 33 张卡作为一个 cluster 进入本 change，共享契约是… | — |
 | [2026-12-21-state-sequence-invariants](2026-12-21-state-sequence-invariants/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 1 的 BUG-839–843、851、855 都是「单条命令各自正确、连起来才成漏洞」：rerun 之后旧 receipt 仍被信任；reject 放在 approve 后面才暴露；H2 后 pending guard、review_route 的 compass/gate、retr… | — |
 
 ## Sealed epochs
