@@ -124,9 +124,8 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M4',
     name: 'header reads past a section',
     file: 'packages/bizsim-pack/src/lib/document.ts',
-    from: `    const section = sectionOfLine(index)
-    if (section) break`,
-    to: '    const section = sectionOfLine(index)',
+    from: '  for (let index = 0; index < firstSectionStart; index += 1) {',
+    to: '  for (let index = 0; index < lines.length; index += 1) {',
     suite: 'tests/lib/gates/artifact-gates.spec.ts',
   },
   {
@@ -214,8 +213,8 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M15',
     name: 'valueless flag coerced to boolean',
     file: 'packages/bizsim-pack/scripts/bsim/args.ts',
-    from: '    if (next === undefined || next.trim() === \'\' || isKnownFlag) {\n      throw missingValueError(key, spec)\n    }',
-    to: '    if (next === undefined || next.trim() === \'\' || isKnownFlag) {\n      flags[key] = true\n      continue\n    }',
+    from: '    if (next === undefined || next.trim() === \'\' || (looksLikeFlag && !literalValue)) {\n      throw missingValueError(key, spec)\n    }',
+    to: '    if (next === undefined || next.trim() === \'\' || (looksLikeFlag && !literalValue)) {\n      flags[key] = true\n      continue\n    }',
     alsoFrom: '    if (typeof value === \'boolean\') throw missingValueError(key, spec)',
     alsoTo: '    if (typeof value === \'boolean\') continue',
     suite: 'tests/cli/command-matrix.spec.ts',
@@ -530,8 +529,8 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M50',
     name: 'host trace-log isProtectedBashWrite misses protected artifact shell mutation',
     file: 'packages/bizsim-pack/src/host/trace-log.ts',
-    from: 'export function isProtectedBashWrite(command: unknown): boolean {\n  if (typeof command !== \'string\' || !PROTECTED_PATH_IN_CMD_RE.test(command)) return false',
-    to: 'export function isProtectedBashWrite(command: unknown): boolean {\n  if (true || typeof command !== \'string\' || !PROTECTED_PATH_IN_CMD_RE.test(command)) return false',
+    from: 'export function isProtectedBashWrite(command: unknown, cwd = \'/\'): boolean {\n  if (typeof command !== \'string\') return false',
+    to: 'export function isProtectedBashWrite(command: unknown, cwd = \'/\'): boolean {\n  if (true || typeof command !== \'string\') return false',
     suite: 'tests/lib/host/dsh-agent-loop-host.spec.ts',
   },
   {
@@ -755,9 +754,9 @@ export const MUTANTS: MutantSpec[] = [
     name: 'retry-breaker guard blocks read-only exempt inspection tools while tripped',
     file: 'packages/bizsim-pack/src/host/retry-breaker.ts',
     from: `  return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
-    if (BREAKER_EXEMPT_TOOLS.has(exec.name)) return undefined`,
+    if (isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined`,
     to: `  return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
-    if (false && BREAKER_EXEMPT_TOOLS.has(exec.name)) return undefined`,
+    if (false && isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined`,
     suite: 'tests/lib/host/host-reanchor-and-breaker.spec.ts',
   },
   {
