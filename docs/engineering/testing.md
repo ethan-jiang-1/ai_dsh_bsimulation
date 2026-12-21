@@ -193,6 +193,21 @@ The current seed map:
 This is a test-asset map, not a new registry or gate: add a witness where an
 owner pair already has a suite; do not duplicate a rule into a table.
 
+## State-sequence invariants
+
+A one-command test can pass while the sequence around it is wrong (`rerun → present
+→ publish`; `approve → reject → approve → block`). The asset
+[state-sequence-invariants.spec.ts](../../tests/lib/run/state-sequence-invariants.spec.ts)
+has two halves: a seeded walk over the real `TRANSITIONS` / `RUN_TYPES` tables
+(covering run types, legacy v8, blocked/superseded terminals), and the two named
+command sequences that, after every step, re-derive from authored state:
+`CURRENT.md` equals `deriveCompass(runDir, state)`, `buildProjection(runDir)`
+agrees with the state, `nextGate(state).gates` equals
+`phaseGates(run_type, target, version)`, and the structure gate's Gate line is
+re-derived. An invalidated receipt or approval must stop working, and a refused
+command must leave state and artifacts unchanged (only its `logs/checks.md` audit
+row may be appended).
+
 ## Kill-rate baseline
 
 `pnpm test:mutants` injects the canonical defect corpus registered in `checks/mutants/run.ts` (`pnpm test:mutants --list`, tracked in `checks/mutants/baseline.json` — covering grammar fence-blindness, header/table shape, path/symlink containment, transactional rollback, CLI flag coercion, shipped surface globs, and comment-marker escapes), runs the narrowest gate/CLI suite

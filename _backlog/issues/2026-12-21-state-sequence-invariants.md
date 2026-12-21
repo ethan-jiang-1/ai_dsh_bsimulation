@@ -52,3 +52,7 @@ Round 1 的 BUG-839–843、851、855 都是「单条命令各自正确、连起
 - why_this_many: 一个 seeded 序列生成器与它的不变量断言是同一测试资产，不拆。
 - not_split_because: 生成器与断言互为证据，拆开无法独立验收。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `2026-12-21-state-sequence-invariants` (proposed)
