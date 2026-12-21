@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 type: Task
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:reviewer-state-sequence
+review_note: 独立 review subagent:reviewer-state-sequence APPROVED (no blocking findings; seed coverage assertions and docs wording tightened); acceptance evidence itemized in 落地关联
 ---
 
 # Issue: 状态序列 + 不变量：用合法 phase 序列覆盖单命令看不到的协议盲区
@@ -12,7 +16,7 @@ Round 1 的 BUG-839–843、851、855 都是「单条命令各自正确、连起
 
 期望：用已有的 run-protocol phase graph 生成 10–20 条带种子的确定性序列（含 block/superseded/legacy v8 等旁支），每一步后断言不变量：状态与 CURRENT/compass/projection 一致；gate 结果等于从当前 authored truth 重新推导；任何已失效的 receipt、guard、accept、预设都不再生效；被拒绝的命令不留下状态或磁盘变化。
 
-这是 [Round 1 复盘](../research/2026-12-20-round1-retro-early-prevention/README.md) §5.4 的候选。
+这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.4 的候选。
 
 ## 当前情况
 
@@ -55,4 +59,8 @@ Round 1 的 BUG-839–843、851、855 都是「单条命令各自正确、连起
 
 ## 落地关联
 
-- change: `2026-12-21-state-sequence-invariants` (proposed)
+- change: `2026-12-21-state-sequence-invariants` (archived 2026-12-21)
+- AC1: `tests/lib/run/state-sequence-invariants.spec.ts` 的 seeded phase walk 从 `PHASES` / `TRANSITIONS` / `RUN_TYPES` 枚举（12 seeds，覆盖 3 个 RUN_TYPE、v8 与 blocked/superseded），并覆盖 `rerun → present → publish` 与 `approve → reject → approve → block` 两条序列。
+- AC2: 每步 `assertDerivedViewsAgree` 重读 state 并重推导 `CURRENT.md === deriveCompass`、projection 的 phase/status/revision/gates、`nextGate.gates === phaseGates` 与 structure gate 的 Gate line；旧 receipt / research approval 失效，被拒绝的 publish 除 `logs/checks.md` 审计行外 state 与磁盘不变。
+- AC3: `publish.ts` 的 `watermarkApplies` 改 `false` 后新 spec 1 failed / 2 passed（`predates the latest rerun` 断言不抛），恢复后 3 passed。
+- AC4: `tests/lib/README.md` suite 表与 `docs/engineering/testing.md` "State-sequence invariants" 段登记；`pnpm test:spec` 157 files / 1588 tests、`pnpm test:checks` 104 files / 862 tests、`pnpm verify` 32 gates PASS；无 vendor / 运行时改动。
