@@ -5,14 +5,14 @@ opened: 2026-12-21
 
 # Round 3 复盘：如何让提交时就高质量，而不是靠猎虫兜底
 
-> 问题：三轮猎虫（126 个 bug）之后：哪些测试资产、流程与门禁能把同类缺陷提前到提交时拦住？下一轮最值得先做的 3–5 件事是什么？
-> 消费者：用户委托（Round 3 收口后的预防研究）
-> 产出的卡：—（本文只给候选，不新增卡；用户决定哪些升格）
-> 结论：不是再加一层门禁，而是把「新守卫的邻域语料 / 同一规则的两个 owner / 状态序列 / 真实 oracle 差分」做成提交时可跑的资产；最优先：diff-scoped mutation、owner-pair 同语料强制、closeout 补齐 test:checks、state-sequence PBT、以及新守卫必带 mutant + 反例。
+> 问题：三轮猎虫（126 个 bug）之后：哪些架构收口、构造期不变量与验证底座能把同类缺陷提前到构造期就拦住，而不是每轮靠猎虫兜底？
+> 消费者：用户委托（Round 3 收口后的预防研究；用户已授权 repo owner 自主拍板并推进落地）
+> 产出的卡：—（Track 1–3 立卡后补齐相对链接并转 `已定性`）
+> 结论：不是在最晚、最贵的事后测试层继续加码，而是落 4 层架构级预防：封死动态 Bash 与统一 ParseBudget 两个无限 P0 黑洞、删除第二实现与调用方手工义务、升级真实 DSH 服务契约/含故障动作的状态机 PBT/可执行 Guard Contract Harness、以及补齐 closeout 与治理卫生；手工逐 guard mutant 入 pre-push 与常设 owner-pair 登记表 gate 明确降级/否决。
 > 归档：—
 
 ## 材料
 
 | 文件 | 作用 | 日期 |
 |---|---|---|
-| [round3-prevention-retro.md](round3-prevention-retro.md) | 主分析：三轮数据、6 类假绿机制、按 ROI 排序的可执行预防清单 | 2026-12-21 |
+| [round3-prevention-retro.md](round3-prevention-retro.md) | 主分析：三轮数据、病因重分类、owner 拍板的 4 层预防架构与被否决路线 | 2026-12-21 |

@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-21-round3-closeout-speed-retro/](2026-12-21-round3-closeout-speed-retro/README.md) | Round 3 的修复→证据→评审→归档花了 5h32m（46 bug，~7.2 min/bug；Round 2 是 2h22m/33 bug）。时间花在哪里？哪些是编排问题？下一轮如何把同样的收口压到 1.5–2h 且不降质量？ | — | — |
 | [2026-12-21-round3-prevention-retro/](2026-12-21-round3-prevention-retro/README.md) | 三轮猎虫（126 个 bug）之后：哪些测试资产、流程与门禁能把同类缺陷提前到提交时拦住？下一轮最值得先做的 3–5 件事是什么？ | — | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
