@@ -28,11 +28,16 @@
 | BUG-920 | 单位 `EUR/USD`、`EUR m`、`EUR millions`、`EUR/1000` | formulaUnitError null，scenario gate 接受 | `tests/lib/method/round1-numeric-truth.spec.ts` :: a unit naming two currencies or an unparsed scale token is rejected by the scenario gate |
 | BUG-921 | validated 单 candidate 后删 `candidates/C1/pev/c` | checkPev ok（structure 仍红） | `tests/lib/run/run.spec.ts` :: a validated candidate route still needs its candidate PEV-C lane |
 | BUG-922 | 新 H2 后未重渲染 brief | brief gate 拒，但 renderDecisionPack degraded:false | `tests/lib/run/run.spec.ts` :: renderDecisionPack degrades when the brief gate rejects a stale digest |
+| BUG-923 | `openspec:archive change-b --issue <archived BUG-001>`（无 `--close`） | exit 0 改写归档卡 `fix:` change-a → change-b | `tests/checks/openspec/archive-change.test.ts` :: a link-only --issue refuses an archived card |
+| BUG-924 | `run-silent.sh --timeout 1 sh -c 'sleep 20 & … wait'` | exit 124 但 grandchild 仍活着 | `tests/checks/dev/run-silent.test.ts` :: --timeout stops the whole process group |
+| BUG-925 | `git mv` 被变异文件后 `mutants --changed-since` | git diff 只报目的路径 → 0 mutant selected，exit 0 | `tests/checks/quality/mutants.test.ts` :: --changed-since selects a renamed mutated file from its old path |
+| BUG-926 | `coverage:gate --update` + 1 文件 lcov | ledger 121→1，exit 0；baseline-guard 不报删条目 | `tests/checks/quality/coverage-gate.test.ts` :: coverage --update refuses a partial lcov and leaves the ledger intact |
+| BUG-927 | `checks/test/run.ts --lane spec --lane checks` | 过滤失效，4 lane 全跑（e2e/entry 也跑） | `tests/checks/test/suite-discovery.test.ts` :: multiple --lane flags run only the selected lanes |
 
 ## Context
 
 - deterministic software plane；无 model-visible prompt 变更。
-- Owner: client contract/store/settings/situation/stage-spine/viewer-lock、host session-link/retry-breaker/credentials/workspace、scripts/bsim 生命周期命令、lib/publish/present-receipt/decisions/research/gates/pack、shared/what-if。
+- Owner: client contract/store/settings/situation/stage-spine/viewer-lock、host session-link/retry-breaker/credentials/workspace、scripts/bsim 生命周期命令、lib/publish/present-receipt/decisions/research/gates/pack、shared/what-if、tools/openspec、tools/backlog、tools/dev、checks/mutants、checks/verify、checks/quality、checks/test。
 - Checked rejected: `openspec/rejected/run.md` R-019/R-020/R-021/R-022/R-023/R-024/R-026/R-029/R-031, `platform.md` R-001/R-009/R-013, `cockpit.md` — 无一条被复活（修复只让派生/判定与既有合同一致）。
 - 与 Round 2 同一 shape：一个 change 携带多个 owner 子族，逐卡独立回归 + 逐卡 prove-red。
 
@@ -49,7 +54,8 @@
 - **CLI**：`BSIM_CASES` 在 init/setup/ingest/adopt 都拒绝；doctor 检查 `casesRoot`；doctor --data hint 加 `--profile`；adopt --move `lockSource: true`；uninstall 先校验/回滚；trace/check 接 `assertAgentPack`。
 - **state**：`publishRun` 在 `max_seq:null` 时用 `invalidated_at` fail closed；`rerun` 读 latest `review_route`，`stop` 不被 agent rerun 抹掉。
 - **gates**：research escape/refuse comment 与 CRLF；checkFinal 全节解析引用；Evidence map placeholder 用共享谓词；单位闭词表（未知 scale 拒、多币拒）；PEV candidate lane 在 validated/closed 也检查；pack 与 brief gate 同谓词。
-- 全 24 卡：先写红测试，再改代码；不弱化现有测试。
+- **dev tooling（923–927）**：archive link-only 先拒 archived card；run-silent timeout 用独立 process group 杀整个组；mutants changed-since 禁 rename 检测；coverage --update 对部分 lcov fail closed + baseline-guard 报删条目；runner 多 lane 只跑所选 lane。
+- 全 29 卡：先写红测试，再改代码；不弱化现有测试。
 
 ## Guard Decision Table
 
@@ -61,6 +67,9 @@
 | review_route stop | 无 stop 正常 | stop 后 rerun 被拒 | n/a | n/a | n/a | 幂等 |
 | agent-pack writer | 匹配写 | mismatch → exit 2 不写 | 旧 pack 不写 | accept-pack 后写 | n/a | 幂等 |
 | unit predicate | 正常单位 | 多币/未知 scale → 拒 | n/a | n/a | n/a | 幂等 |
+| archive archived-card guard | live card link 正常 | archived card + --issue → 拒，不改历史 | 归档 change 的 issue 也拒 | 新 change 正常 | n/a | 幂等 |
+| coverage --update guard | 完整 lcov 正常更新 | 部分/空 lcov → 拒、ledger 不变 | 旧 ledger 同判 | 新 ledger 同判 | n/a | 幂等 |
+| runner lane filter | 单 lane 正常 | 多 lane 只选所选 lane | n/a | n/a | n/a | 幂等 |
 
 | Governance guard | symlink | 不可读输入 |
 |---|---|---|
@@ -68,13 +77,13 @@
 
 ## Alternatives
 
-- 拆成 5 个 change（client / host / CLI / state / gates）：更符合窄 cluster 偏好，但用户明确要求少 change，且 24 卡共享 case-truth 不变量；不采用。
+- 拆成 6 个 change（client / host / CLI / state / gates / tooling）：更符合窄 cluster 偏好，但用户明确要求少 change，且 29 卡共享 case-truth 不变量；不采用。
 - 只修 P0/P1、P2 留待以后：用户要求 46 张全修；不采用。
 - Promote to openspec/rejected/: no (local repair of existing requirements; no rejected route revived)
 
 ## Risks / Trade-offs
 
-- 24 卡一个大 change：review 面积大；用 5 个子族的独立测试文件 + 逐卡 prove-red 降低风险。
+- 29 卡一个大 change：review 面积大；用 6 个子族的独立测试文件 + 逐卡 prove-red 降低风险。
 - client 侧（893）需要真实 whole-client harness：沿用既有 `dsh-whole-client-decision.vitest.ts`，不引入新 fake ctx。
 - 不新增 spec 条款：全部 x-conforms-to 既有 requirement。
 - 修改可能引入新的 stale/边界：保留既有 boundary 测试。

@@ -701,6 +701,9 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
 
 /** Regenerate and atomically persist `TRACE.md` under the run lock. */
 export function writeTrace(runDir: string): string {
+  // TRACE.md is a case write: a same-schema agent-pack mismatch refuses it like
+  // every other writer until `bsim accept-pack` records acceptance (BUG-907).
+  assertAgentPack(runDir)
   return withLock(runDir, () => {
     writeAtomic(runDir, 'TRACE.md', portableCaseText(runDir, traceRun(runDir)))
     return path.join(runDir, 'TRACE.md')

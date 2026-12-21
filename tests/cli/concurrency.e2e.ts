@@ -579,4 +579,29 @@ describe.concurrent('bsim concurrency', () => {
     const basisRows = afterChecks.split('\n').filter(line => line.includes('| check:basis | FAIL |'))
     assert.equal(basisRows.length, 1, `expected 1 serialized check:basis row, got ${basisRows.length}`)
   })
+
+  test('adopt --move waits for or refuses a live writer lock', async () => {
+    const runDir = initViaCli()
+    const workspace = path.join(path.dirname(path.dirname(runDir)), 'adopt-target')
+    fs.mkdirSync(workspace, { recursive: true })
+    const holder = holdManual(runDir)
+    await holder.held
+    try {
+      const blocked = bsim(['adopt', runDir, '--workspace', workspace, '--move'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' })
+      assert.notEqual(blocked.status, 0, 'adopt --move must refuse while another process holds the lock')
+      assert.match(blocked.stderr, /locked by another bsim process/)
+      assert.equal(fs.existsSync(runDir), true, 'the locked source must stay in place')
+      assert.equal(
+        fs.existsSync(path.join(workspace, 'runs', 'case-run')),
+        false,
+        'no copy may appear while the source is locked',
+      )
+    } finally {
+      await holder.release()
+    }
+    const moved = bsim(['adopt', runDir, '--workspace', workspace, '--move'], { DSH_HOME: '' })
+    assert.equal(moved.status, 0, moved.stderr)
+    assert.equal(fs.existsSync(runDir), false, 'the unlocked source is removed after the copy')
+    assert.equal(fs.existsSync(path.join(workspace, 'runs', 'case-run', 'state.json')), true)
+  })
 })

@@ -346,3 +346,42 @@ test('doctor --data delete hints include --profile <name> for default and custom
   assert.match(customData.find(r => r.id === 'profile')?.delete ?? '', /dsh plugin --profile analyst remove dsh-bizsim-pack/)
   assert.match(customData.find(r => r.id === 'pack')?.delete ?? '', /dsh plugin --profile analyst remove dsh-bizsim-pack/)
 })
+
+test('doctor fails a setup record that still carries casesRoot', () => {
+  const { dsh, home, workspace } = temp()
+  assert.equal(setup(dsh, home, workspace).status, 0)
+  const file = path.join(home, 'bizsim/setup.json')
+  const value = registry(home)
+  const stored = value.profiles.bizsim
+  assert.ok(stored)
+  const legacy = { ...stored, casesRoot: path.join(home, 'legacy-cases') }
+  delete (legacy as { workspace?: unknown }).workspace
+  fs.writeFileSync(file, `${JSON.stringify({ ...value, profiles: { ...value.profiles, bizsim: legacy } }, null, 2)}\n`)
+
+  const doctor = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port'])
+  assert.equal(doctor.status, 1, doctor.stdout + doctor.stderr)
+  assert.match(doctor.stdout, /FAIL setup-record/)
+  assert.match(doctor.stdout, /casesRoot/)
+  assert.match(doctor.stdout, /rerun bsim setup/)
+})
+
+test('the doctor --data setup-record delete hint is profile-scoped', () => {
+  const { root, dsh, home, workspace } = temp()
+  const workspaceTwo = path.join(root, 'project-two')
+  fs.mkdirSync(workspaceTwo, { recursive: true })
+  assert.equal(setup(dsh, home, workspace).status, 0)
+  assert.equal(setup(dsh, home, workspaceTwo, ['--profile', 'analyst']).status, 0)
+
+  const result = bsim(['doctor', '--home', home, '--profile', 'analyst', '--dsh', dsh, '--no-port', '--data', '--json'])
+  assert.equal(result.status, 0, result.stderr)
+  const row = doctorData(result.stdout).data.find(entry => entry.id === 'setup-record')
+  assert.ok(row, 'doctor --data must report the setup-record row')
+  assert.match(row.delete, /--profile analyst\b/)
+
+  // Follow the printed hint verbatim: it must remove only the selected profile.
+  const hint = row.delete.split(/\s+/)
+  assert.equal(hint[0], 'bsim')
+  const cleaned = bsim(hint.slice(1), { DSH_HOME: '' })
+  assert.equal(cleaned.status, 0, cleaned.stderr)
+  assert.deepEqual(Object.keys(registry(home).profiles), ['bizsim'])
+})

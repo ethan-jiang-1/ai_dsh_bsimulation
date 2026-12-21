@@ -547,3 +547,44 @@ test('case-anchor UTF-8 truncation, plain-object install, and retry-breaker stan
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+// BUG-899 regression
+test('read-only bizsim_check and bizsim_calc preview stay exempt while the breaker is tripped', () => {
+  type BreakerGuardExec = { readonly name: string; readonly agent?: unknown; readonly arguments?: unknown }
+  const listeners = new Map<string, (a: unknown, b?: unknown) => void>()
+  let guardFn: ((exec: BreakerGuardExec) => unknown) | null = null
+  const dispose = installRetryCircuitBreaker({
+    on: (event: string, fn: (a: unknown, b?: unknown) => void) => {
+      listeners.set(event, fn)
+      return () => { listeners.delete(event) }
+    },
+    tools: {
+      register: () => () => {},
+      guard: (fn: (exec: BreakerGuardExec) => unknown) => {
+        guardFn = fn
+        return () => {}
+      },
+    },
+  } as never)
+  try {
+    const agent = { session: { header: { id: 'session-readonly-exempt-1', cwd: '/tmp/does-not-exist-workspace' } } }
+    const exec = (name: string, args: Record<string, unknown> = {}) => ({ name, agent, arguments: args })
+    for (let i = 0; i < 3; i += 1) {
+      listeners.get('tools/result')!(exec('write', { file_path: '/x' }), {
+        isError: true,
+        error: { message: 'denied', info: { code: 'BIZSIM_FEEDBACK_WRITE_DENIED' } },
+      })
+    }
+
+    assert.ok(guardFn, 'the breaker guard must be registered')
+    const guard = guardFn as (exec: BreakerGuardExec) => unknown
+    assert.equal(guard(exec('bizsim_check', { gate: 'structure' })), undefined, 'bizsim_check is read-only')
+    assert.equal(guard(exec('bizsim_calc', { write: false, explain_ref: 'margin' })), undefined, 'write:false preview is read-only')
+    assert.equal(guard(exec('bizsim_calc', { explain_ref: 'margin' })), undefined, 'the default calc preview is read-only')
+    const blockedWrite = guard(exec('bizsim_calc', { write: true })) as
+      { readonly info?: { readonly code?: string } } | undefined
+    assert.equal(blockedWrite?.info?.code, BIZSIM_ERROR_CODES.RETRY_CIRCUIT_BREAKER, 'write:true must stay blocked while tripped')
+  } finally {
+    dispose()
+  }
+})

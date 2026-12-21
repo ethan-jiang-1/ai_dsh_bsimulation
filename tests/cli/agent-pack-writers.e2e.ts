@@ -48,3 +48,35 @@ test('matching pack feedback and block still write', () => {
   assert.match(text, /feedback under the matching pack/)
   assert.match(text, /BLOCK REQUEST: block under the matching pack/)
 })
+
+test('trace --write and a failing check refuse an agent-pack mismatch without writing', () => {
+  const runDir = freshRun()
+  const stateFile = path.join(runDir, 'state.json')
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as {
+    run_schema_version: number
+    agent_pack: Record<string, unknown>
+  }
+  delete state.agent_pack.behaviorDigest
+  delete state.agent_pack.assetsDigest
+  state.agent_pack.digest = 'f'.repeat(64)
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`)
+
+  const traceFile = path.join(runDir, 'TRACE.md')
+  const checksFile = path.join(runDir, 'logs/checks.md')
+  const before = {
+    checks: fs.readFileSync(checksFile, 'utf8'),
+    state: fs.readFileSync(stateFile, 'utf8'),
+  }
+  assert.equal(fs.existsSync(traceFile), false)
+
+  const trace = bsim(['trace', runDir, '--write'])
+  assert.equal(trace.status, 2, trace.stdout + trace.stderr)
+  assert.match(trace.stderr, /agent pack mismatch/)
+  assert.equal(fs.existsSync(traceFile), false, 'trace --write wrote TRACE.md under a pack mismatch')
+
+  const check = bsim(['check', runDir, '--gate', 'structure'])
+  assert.equal(check.status, 2, check.stdout + check.stderr)
+  assert.match(check.stderr, /agent pack mismatch/)
+  assert.equal(fs.readFileSync(checksFile, 'utf8'), before.checks, 'a refused check appended an audit row')
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), before.state, 'a refused writer changed the state')
+})

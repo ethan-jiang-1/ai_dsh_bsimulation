@@ -155,3 +155,65 @@ test('runner runs --list and --lane checks cleanly without suite-census.json and
     fs.rmSync(root, { recursive: true, force: true })
   }
 }, 90000)
+
+test('multiple --lane flags run only the selected lanes', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-multilane-'))
+  try {
+    for (const dir of ['tests/spec', 'tests/checks', 'tests/e2e', 'tests/entry', 'node_modules/.bin', 'runtime/reports/test']) {
+      fs.mkdirSync(path.join(root, dir), { recursive: true })
+    }
+    for (const rel of [
+      'vendor/dsh/vendor/loader/lib/index.js',
+      'vendor/dsh/vendor/include/lib/index.js',
+      'vendor/dsh/packages/client/ui-slots/lib/index.js',
+      'vendor/dsh/packages/client/ui-renderer/lib/client.js',
+      'vendor/dsh/packages/test-support/session-snapshot/lib/index.js',
+      'vendor/dsh/packages/test-support/llm-mock-server/lib/index.js',
+    ]) {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+      fs.writeFileSync(path.join(root, rel), '')
+    }
+    fs.writeFileSync(path.join(root, 'tests/spec/a.spec.ts'), "import { test } from 'vitest'\ntest('spec-a', () => {})\n")
+    fs.writeFileSync(path.join(root, 'tests/checks/b.test.ts'), "import { test } from 'vitest'\ntest('checks-b', () => {})\n")
+    fs.writeFileSync(
+      path.join(root, 'tests/e2e/c.e2e.ts'),
+      "import { test } from 'vitest'\nimport { spawnSync } from 'node:child_process'\ntest('e2e-c', () => { void spawnSync })\n",
+    )
+    fs.writeFileSync(path.join(root, 'tests/entry/d.entry.ts'), "import { test } from 'vitest'\ntest('entry-d', () => {})\n")
+    fs.writeFileSync(path.join(root, 'vitest.config.ts'), 'export default {}\n')
+    const fakeVitest = path.join(root, 'node_modules/.bin/vitest')
+    fs.writeFileSync(fakeVitest, [
+      '#!/usr/bin/env node',
+      "import fs from 'node:fs'",
+      'const args = process.argv.slice(2)',
+      "fs.appendFileSync(new URL('../invocations.log', import.meta.url), JSON.stringify(args) + '\\n')",
+      "const files = args.filter(arg => arg.startsWith('tests/'))",
+      "const out = args.find(arg => arg.startsWith('--outputFile.junit='))?.slice('--outputFile.junit='.length)",
+      "const cases = files.map(file => '      <testcase classname=\"' + file + '\" name=\"' + file + '\"></testcase>').join('\\n')",
+      "const xml = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<testsuites tests=\"' + files.length + '\" failures=\"0\" errors=\"0\" time=\"0.01\">\\n  <testsuite name=\"' + (files[0] ?? 'none') + '\" tests=\"' + files.length + '\" failures=\"0\" errors=\"0\" skipped=\"0\" time=\"0.01\">\\n' + cases + '\\n  </testsuite>\\n</testsuites>\\n'",
+      'if (out) fs.writeFileSync(out, xml)',
+      'process.exit(0)',
+      '',
+    ].join('\n'))
+    fs.chmodSync(fakeVitest, 0o755)
+
+    const runner = path.join(ROOT, 'checks/test/run.ts')
+    const env = { ...process.env, BSIM_TEST_ROOT: root }
+    const res = spawnSync(process.execPath, [runner, '--lane', 'spec', '--lane', 'checks'], {
+      cwd: root,
+      encoding: 'utf8',
+      env,
+    })
+    assert.equal(res.status, 0, `runner failed: ${res.stderr}\n${res.stdout}`)
+    const invocations = fs.readFileSync(path.join(root, 'node_modules/invocations.log'), 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line) as string[])
+    const handed = invocations.flatMap(args => args.filter(arg => arg.startsWith('tests/'))).sort()
+    assert.deepEqual(handed, ['tests/checks/b.test.ts', 'tests/spec/a.spec.ts'])
+    assert.match(res.stdout, /\(spec=1 checks=1\)/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

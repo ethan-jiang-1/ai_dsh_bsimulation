@@ -18,7 +18,7 @@ import {
 } from '../helpers/client-hooks.ts'
 import { textOf as sharedTextOf, type TestNode } from '../helpers/client-bundle.ts'
 import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitRouteResponse, type RegisterCockpitRoutesOptions } from '../../packages/bizsim-pack/src/cockpit/routes.ts'
-import { saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts'
+import { loadSettings, saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts'
 import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import { SettingsEntry, SettingsTab, heroPaceLabel, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/settings/settings.tsx'
 import { settingsLocalePatch } from '../../packages/bizsim-pack/src/client/contract/settings-sync.ts'
@@ -1113,6 +1113,102 @@ test('a read superseded by a save does not overwrite it', async () => {
   } finally {
     off()
     globalThis.fetch = previousFetch
+  }
+})
+
+test('a read started during an in-flight save does not revert the saved settings', async () => {
+  resetSettings()
+  const previousFetch = globalThis.fetch
+  const requests: PendingRequest[] = []
+  globalThis.fetch = (url, options = {}) => new Promise<Response>((resolve, reject) => {
+    requests.push({
+      url: normalizedPath(url),
+      method: options.method ?? 'GET',
+      body: parseBodyRecord(options),
+      resolve,
+      reject,
+    })
+  })
+  const seen: SettingsViewState[] = []
+  let off = subscribeSettings(WORKSPACE, snapshot => seen.push(snapshot))
+  try {
+    assert.equal(requests.length, 1)
+    requests[0]?.resolve(jsonRes({ settings: settings() }))
+    await flushSettings()
+    assert.equal(seen[seen.length - 1]?.settings?.pace, 'auto')
+
+    const save = saveSettings(WORKSPACE, runSettings({ pace: 'fast' }))
+    await flushSettings()
+    assert.equal(requests[1]?.method, 'POST')
+    assert.equal(seen[seen.length - 1]?.settings?.pace, 'fast', 'the optimistic save is visible')
+
+    // A read issued while the save POST is in flight (the 250ms read-retry timer,
+    // a re-subscribe after the last listener left, or the Retry button) snapshots
+    // the already-incremented writeSeq. It must not overwrite the save that
+    // settles after it with the pre-save snapshot the host read earlier.
+    const reading = loadSettings(WORKSPACE)
+    await flushSettings()
+    assert.equal(requests.length, 3, 'the read is issued while the save POST is still in flight')
+    assert.equal(requests[2]?.method, 'GET')
+
+    requests[1]?.resolve(jsonRes({ settings: settings({ pace: 'fast' }) }))
+    await save
+    await flushSettings()
+    assert.equal(seen[seen.length - 1]?.saved, true)
+
+    requests[2]?.resolve(jsonRes({ settings: settings({ pace: 'auto' }) }))
+    await reading
+    await flushSettings()
+
+    const after = seen[seen.length - 1]
+    assert.equal(after?.settings?.pace, 'fast', 'the read must not revert the saved settings')
+    assert.equal(after?.persisted?.pace, 'fast', 'the persisted snapshot stays on the saved settings')
+    assert.equal(after?.saved, true, 'the save remains acknowledged')
+
+    // Natural trigger: the initial read fails and arms the 250ms read-retry
+    // timer; the user saves while the timer is armed, and the timer's GET is
+    // issued while the save POST is still in flight.
+    off()
+    resetSettings()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const retryRequests: PendingRequest[] = []
+    globalThis.fetch = (url, options = {}) => new Promise<Response>((resolve, reject) => {
+      retryRequests.push({
+        url: normalizedPath(url),
+        method: options.method ?? 'GET',
+        body: parseBodyRecord(options),
+        resolve,
+        reject,
+      })
+    })
+    const retrySeen: SettingsViewState[] = []
+    off = subscribeSettings(WORKSPACE, snapshot => retrySeen.push(snapshot))
+    assert.equal(retryRequests.length, 1)
+    retryRequests[0]?.resolve(jsonRes({ error: 'temporary', code: 'settings-error' }, 500))
+    await flushSettings()
+    assert.match(retrySeen[retrySeen.length - 1]?.error ?? '', /temporary/)
+
+    const retrySave = saveSettings(WORKSPACE, runSettings({ pace: 'fast' }))
+    await flushSettings()
+    assert.equal(retryRequests[1]?.method, 'POST')
+    vi.advanceTimersByTime(300)
+    await flushSettings()
+    assert.equal(retryRequests.length, 3, 'the read-retry timer GET is issued while the save POST is still in flight')
+    assert.equal(retryRequests[2]?.method, 'GET')
+
+    retryRequests[1]?.resolve(jsonRes({ settings: settings({ pace: 'fast' }) }))
+    await retrySave
+    await flushSettings()
+    retryRequests[2]?.resolve(jsonRes({ settings: settings({ pace: 'auto' }) }))
+    await flushSettings()
+    const retryAfter = retrySeen[retrySeen.length - 1]
+    assert.equal(retryAfter?.settings?.pace, 'fast', 'the read-retry timer must not revert the saved settings')
+    assert.equal(retryAfter?.saved, true, 'the save remains acknowledged')
+  } finally {
+    vi.useRealTimers()
+    off()
+    globalThis.fetch = previousFetch
+    resetSettings()
   }
 })
 
@@ -2463,4 +2559,3 @@ test('settingsEntryLabel and heroPaceLabel render bare settings entry on no-work
   assert.equal(settingsEntryLabel(zhT, unavail), zhText('settings.entry'))
   assert.equal(heroPaceLabel(zhT, unavail), zhText('settings.entry'))
 })
-

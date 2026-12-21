@@ -175,6 +175,7 @@ export function projectionFingerprint(key?: string | null): string {
     data.readiness?.state ?? '',
     data.ask?.hitl?.type ?? '',
     data.process?.refusals ? `${data.process.refusals.length}:${data.process.refusals[data.process.refusals.length - 1] ?? ''}` : '',
+    data.process?.steps ? data.process.steps.map(step => `${step.id}:${step.state}`).join(',') : '',
     data.audit ? `${data.audit.dids ?? 0}:${data.audit.sources ?? 0}:${data.audit.decisions ?? 0}:${data.audit.checks ?? 0}` : '',
     data.pack_compat?.status ?? '',
     data.blockers ? String(data.blockers.length) : '',

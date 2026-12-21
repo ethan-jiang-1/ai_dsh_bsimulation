@@ -296,7 +296,9 @@ test('a fourth identical policy denial trips the retry circuit breaker before th
   const agent = {
     session: { header: { id: 'sess-r1-breaker', cwd: runDir, agentPreset: 'analyst', origin: 'subagent' } },
   }
-  const exec = { name: 'bizsim_calc', arguments: {}, agent }
+  // A write:true calc is not read-only, so its repeated policy denials count
+  // toward the retry breaker (the read-only preview is exempt).
+  const exec = { name: 'bizsim_calc', arguments: { write: true }, agent }
   const codes: Array<string | null> = []
   for (let i = 0; i < 4; i += 1) {
     let denial: { info?: { code?: string }; reason?: string } | undefined

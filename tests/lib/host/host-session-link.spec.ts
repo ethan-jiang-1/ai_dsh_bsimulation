@@ -8,7 +8,7 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
 import { installSessionLink, type HostSessionLinkContext } from '../../../packages/bizsim-pack/src/host/session-link.ts'
-import { enterSession, type HostWorkspaceContext } from '../../../packages/bizsim-pack/src/host/workspace.ts'
+import { activeLeadCaseDirOf, enterSession, type HostWorkspaceContext } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import { BP } from '../../helpers/paths.ts'
 
 const EVENTS = [
@@ -62,6 +62,38 @@ function harnessWithRun(current: () => string) {
     get: (name: string) => (name === 'workingDirectory' ? { get: () => current() } : undefined),
   }
   return { ctx, handlers, warnings }
+}
+
+/** A harness with a mutable working directory and live agent lookup for enterSession. */
+function bindableHarness(
+  session: { readonly header: { readonly id: string; readonly cwd: string; readonly agentPreset?: string } },
+  initialDir: string | null = null,
+) {
+  const handlers = new Map<string, SessionLinkHandler>()
+  const warnings: string[] = []
+  let current: string | null = initialDir
+  const agent = { session }
+  const on: HostSessionLinkContext['on'] = (event: string, handler: SessionLinkHandler) => {
+    handlers.set(event, handler)
+  }
+  const ctx: HostSessionLinkContext & HostWorkspaceContext = {
+    on,
+    logger: { warn: (text: string) => warnings.push(text) },
+    get: (name: string) => {
+      if (name === 'workingDirectory') {
+        return {
+          get: () => current,
+          set: async (_agent: unknown, target: string) => {
+            current = target
+            return target
+          },
+        }
+      }
+      if (name === 'agents') return { get: (id: string) => (id === session.header.id ? agent : null) }
+      return undefined
+    },
+  }
+  return { ctx, handlers, warnings, agent, session, setCurrent: (dir: string | null) => { current = dir } }
 }
 
 function withHome<T>(home: string, fn: () => T): T {
@@ -168,6 +200,9 @@ test('a different session cannot steal a run that already has an owner', () => {
 test('a refused run does not stop a session from linking its own later case', () => {
   const { workspace, run: owned, home } = project()
   mutateState(owned, (state) => { state.session_id = 'session-owner-0001' })
+  // The owner is verifiable (its log works in this run), so the guard must hold;
+  // an unverifiable owner is the stale case the documented relink may replace.
+  writeSessionLog(home, 'session-owner-0001', workspace, owned)
   const ownRun = path.join(workspace, 'runs', 'case-second')
   let current = owned
   const { ctx, handlers, warnings } = harnessWithRun(() => current)
@@ -516,4 +551,60 @@ test('a non-Lead named session cannot become a case owner through enter or the a
   withHome(home, () => {
     assert.throws(() => attachSession(run, analystId), /lead|non-lead|preset|subagent/i)
   })
+})
+
+// BUG-897 regression
+test('a session auto-linked once relinks after a valid bind to another case', async () => {
+  const { workspace, run: runA, home } = project()
+  const runB = path.join(workspace, 'runs', 'case-relink')
+  initRun({ runDir: runB, bpPath: BP, runType: 'quick_review', question: 'Q?' })
+  const sessionId = 'session-relink-0001'
+  writeSessionLog(home, sessionId, workspace, runA)
+  const { ctx, handlers, session } = bindableHarness(
+    { header: { id: sessionId, cwd: workspace, agentPreset: 'lead' } },
+    runA,
+  )
+  installSessionLink(ctx)
+
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    handlers.get('session/event')!(session, { type: 'turn/start' })
+    assert.equal(readState(runA).session_id, sessionId, 'the first event auto-links the original case')
+    const entered = await enterSession(ctx, { sessionId, run: runB, mode: 'bind' })
+    assert.equal(entered.error, undefined)
+    assert.equal(entered.run, runB)
+    writeSessionLog(home, sessionId, workspace, runB)
+    handlers.get('session/event')!(session, { type: 'working-directory/change', data: { cwd: runB } })
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
+  assert.equal(readState(runB).session_id, sessionId, 'a valid bind to another case must relink the session')
+})
+
+// BUG-898 regression
+test('a verified session relinks a stale owner through session/enter', async () => {
+  const { workspace, run, home } = project()
+  mutateState(run, (state) => { state.session_id = 'session-gone-0001' })
+  const sessionId = 'session-live-0001'
+  writeSessionLog(home, sessionId, workspace, run)
+  const { ctx, handlers, agent, session } = bindableHarness({
+    header: { id: sessionId, cwd: workspace, agentPreset: 'lead' },
+  })
+  installSessionLink(ctx)
+
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const entered = await enterSession(ctx, { sessionId, run, mode: 'bind' })
+    assert.equal(entered.error, undefined)
+    assert.equal(entered.run, run)
+    handlers.get('session/event')!(session, { type: 'working-directory/change', data: { cwd: run } })
+    assert.equal(readState(run).session_id, sessionId, 'the stale owner must be replaced by the verified session')
+    assert.equal(activeLeadCaseDirOf(ctx, agent), run)
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
 })

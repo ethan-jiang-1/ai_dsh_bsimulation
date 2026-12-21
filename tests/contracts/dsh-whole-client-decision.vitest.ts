@@ -1039,6 +1039,57 @@ describe('Whole-Client DSH Web + BizSim decision, cockpit tabs, readonly viewers
     }
   })
 
+  it('resume pending HITL inserts the localized draft into the real composer', async () => {
+    const prevFetch = globalThis.fetch
+    const enterBodies: Array<Record<string, unknown>> = []
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = requestUrl(input)
+      if (url.includes('bizsim/session/enter')) {
+        enterBodies.push(JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<string, unknown>)
+        return new Response(JSON.stringify({ run: '/ws/runs/case-h2', retired: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    const { mock } = makeWholeClientMock()
+    let client: TestClient | undefined
+    try {
+      client = await startWholeClient({ mock })
+      const ctx = readWholeClientCtx(client)
+      ctx.locale.setLocale('zh')
+      await waitForCondition(() => ctx.locale.bind('bizsim')('tab.guide') === '商业决策简报', 4000, 'zh locale active')
+      const t = ctx.locale.bind('bizsim')
+
+      const pluginCtx = makeMinimalPluginCtx({ get: name => ctx.get(name) })
+      await resumePendingCaseInChat(
+        pluginCtx,
+        '/ws/runs/case-h2',
+        { type: 'candidate_disposition', question: 'Approve pilot?' },
+        t,
+      )
+
+      expect(enterBodies).toEqual([{
+        sessionId: 'sess-alpha-1',
+        run: '/ws/runs/case-h2',
+        mode: 'bind',
+        takeover: true,
+      }])
+
+      const binding = ctx.sessions?.binding?.('sess-alpha-1')
+      expect(binding).toBeTruthy()
+      const draft = ctx.conversation?.input?.for?.(binding?.ctx)?.state?.getSnapshot?.().draft ?? ''
+      expect(draft).toContain('/ws/runs/case-h2')
+      expect(draft).toContain(ZH['hitl.candidate_disposition'])
+      expect(draft).toContain('Approve pilot?')
+      expect(draft).not.toMatch(/[:：]\s*$/)
+    } finally {
+      globalThis.fetch = prevFetch
+      await client?.dispose()
+    }
+  })
+
   it('SessionRowHover renders commercial case headline instead of raw case slug while keeping slug on title tooltip', async () => {
     resetStore()
     const t = (key: string) => ZH[key] ?? key

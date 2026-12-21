@@ -124,3 +124,20 @@ test('the host route admission seam uses the injected connection service and fai
     assert.equal(response.status, variant.expected, `${variant.label}: unexpected admission result`)
   }
 })
+
+// BUG-900 regression
+test('Loader config rejects a non-string defaultWorkspace.env value', () => {
+  for (const value of [5, true, null]) {
+    const invalid = Config['~standard'].validate({
+      defaultWorkspace: { env: { BSIM_AUTO_DEFAULT_WORKSPACE: value } },
+    })
+    assert.ok(
+      'issues' in invalid && invalid.issues.some(issue => issue.message.includes('defaultWorkspace.env')),
+      `defaultWorkspace.env value ${JSON.stringify(value)} must be rejected`,
+    )
+  }
+  const valid = Config['~standard'].validate({
+    defaultWorkspace: { env: { BSIM_AUTO_DEFAULT_WORKSPACE: '1', BSIM_WORKSPACE: '~/workspace' } },
+  })
+  assert.ok('value' in valid, 'string defaultWorkspace.env values must still validate')
+})

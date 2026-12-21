@@ -9,8 +9,9 @@
  *   research: [--title "..."] [--question "..."] [--consumer <card-id>]...
  *
  * Issue/research stems are `YYYY-MM-DD-<slug>`; bug stems are
- * `BUG-<NNN>-<slug>` with a monotonic ID allocated from active + archived bug
- * cards. Templates live in `tools/backlog/templates/`; this command is the
+ * `BUG-<ID>-<slug>` with a monotonic ID allocated from active + archived bug
+ * cards (`pad3` zero-pads to three digits and carries into four past 999).
+ * Templates live in `tools/backlog/templates/`; this command is the
  * only scaffolder, so the initial status and section skeleton cannot drift.
  */
 import fs from 'node:fs'

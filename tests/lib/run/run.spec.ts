@@ -9,8 +9,18 @@ import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { decisionRows } from '../../../packages/bizsim-pack/src/lib/decisions.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { describeManualDrift, manualDrift, referenceFiles } from '../../../packages/bizsim-pack/src/lib/manual.ts'
+import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
 import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts'
-import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.ts'
+import {
+  BP as bp,
+  freshRun as makeRun,
+  writeAssessment,
+  writeBasis,
+  writeCandidate,
+  writeFinal,
+  writePevLane,
+  writeScenarios,
+} from '../../helpers/run.ts'
 
 function freshRun(type = 'stress_test') {
   return makeRun({ type })
@@ -309,6 +319,45 @@ test('decision_review at candidates needs a candidate PEV-C lane', () => {
   const result = runGate(runDir, 'pev')
   assert.equal(result.ok, false, 'PEV-A alone must not satisfy the validated step')
   assert.match(result.errors.join('; '), /candidate|PEV-C/i)
+})
+
+test('a validated candidate route still needs its candidate PEV-C lane', () => {
+  const runDir = freshRun('decision_review')
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  writeCandidate(runDir, 'C1')
+  writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass')
+  mutateState(runDir, (state) => { state.phase = 'reviewed' })
+  appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'operator' })
+  appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidate: 'C1', owner: 'operator' })
+  mutateState(runDir, (state) => { state.phase = 'validated' })
+  writeCurrent(runDir, readState(runDir))
+  assert.equal(readState(runDir).phase, 'validated')
+  assert.equal(runGate(runDir, 'pev').ok, true, 'the fixture starts with a passing candidate PEV-C lane')
+
+  fs.rmSync(path.join(runDir, 'candidates/C1/pev/c'), { recursive: true, force: true })
+  const result = runGate(runDir, 'pev')
+  assert.equal(result.ok, false, 'a validated candidate route still needs its candidate PEV-C lane')
+  assert.match(result.errors.join('; '), /PEV-C|candidate/)
+})
+
+test('renderDecisionPack degrades when the brief gate rejects a stale digest', () => {
+  const runDir = freshRun('quick_review')
+  writeBasis(runDir)
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  mutateState(runDir, (state) => { state.phase = 'reviewed' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  writeFinal(runDir)
+  assert.equal(runGate(runDir, 'brief').ok, true, 'the fixture brief passes the gate')
+  assert.equal(renderDecisionPack(runDir).degraded, false, 'the clean pack does not degrade')
+
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'revise' })
+  const gate = runGate(runDir, 'brief')
+  assert.equal(gate.ok, false, 'the new H2 makes the rendered digest stale')
+  assert.match(gate.errors.join('; '), /brief digest does not match/)
+  const pack = renderDecisionPack(runDir)
+  assert.equal(pack.degraded, true, 'the pack degrades with the gate')
+  assert.match(pack.errors.join('; '), /brief digest does not match/)
 })
 
 

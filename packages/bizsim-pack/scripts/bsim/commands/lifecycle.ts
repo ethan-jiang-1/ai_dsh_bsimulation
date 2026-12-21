@@ -25,7 +25,7 @@ import {
   ensureRunsDir,
   writeRunSetMarker,
 } from '../../../src/lib/case-create.ts'
-import { assertWorkspace, runSetDir } from '../workspace.ts'
+import { assertNoLegacyCasesEnv, assertWorkspace, runSetDir } from '../workspace.ts'
 import { assertContainedInbox, assertSafeTextBpBuffer } from '../../../src/lib/ingest.ts'
 
 /** CLI command for `bsim init ...`. */
@@ -44,6 +44,7 @@ export const init = {
   },
   run({ flags }) {
     validateFlags(flags, init.flags)
+    assertNoLegacyCasesEnv()
     const workspaceInput = requireText(flags, 'workspace', init.flags.workspace.missingMessage)
     const home = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim()
     const workspace = assertWorkspace(path.resolve(workspaceInput), {

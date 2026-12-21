@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { requireText, validateFlags, type CliCommand } from '../args.ts'
+import { assertNoLegacyCasesEnv } from '../workspace.ts'
 import { ingestToInbox } from '../../../src/lib/ingest.ts'
 import { errorCodeOf, errorMessageOf } from '../../../src/lib/value.ts'
 
@@ -13,6 +14,7 @@ export const ingest = {
   },
   run({ positional, flags }) {
     validateFlags(flags, ingest.flags)
+    assertNoLegacyCasesEnv()
     const sourcePath = positional[1]
     if (typeof sourcePath !== 'string' || sourcePath.trim() === '') {
       throw new Error('missing <source> file or directory path')

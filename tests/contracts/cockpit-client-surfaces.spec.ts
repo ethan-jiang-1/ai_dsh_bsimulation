@@ -1174,10 +1174,18 @@ test('client helpers, settings no-fetch fallback, doc-actions, case-card, and vi
           subscribe: () => () => {},
         },
         refreshProjections: async (id: string) => { refreshed.push(id) },
+        binding: (sid: string) => ({ sessionId: sid }),
       },
       uiWorkspace: fakeUiWs,
-      conversation: { blocks: { set: (id: string, v: unknown) => blocksSet.push({ id, v }) } },
-      inputActions: { insertText: (sid: string, text: string) => inserted.push({ sid, text }) },
+      conversation: {
+        blocks: { set: (id: string, v: unknown) => blocksSet.push({ id, v }) },
+        input: {
+          requestDraftInitialization: (binding: { sessionId?: string }, options: { prompt?: string }) => {
+            inserted.push({ sid: binding.sessionId ?? '', text: options.prompt ?? '' })
+            return 'applied'
+          },
+        },
+      },
     }
     const ctxGuard = makePluginCtx({
       workspaces: guardServices.workspaces as ClientPluginContext['workspaces'],
@@ -1218,7 +1226,8 @@ test('client helpers, settings no-fetch fallback, doc-actions, case-card, and vi
     const resumeServices: Record<string, unknown> = {
       workspaces: ctxGuard.workspaces,
       uiWorkspace: { openWorkspace: async (_ws?: string, cb?: (sid: string) => void) => { cb?.('s-open'); return 's-open' } },
-      inputActions: guardServices.inputActions,
+      sessions: guardServices.sessions,
+      conversation: guardServices.conversation,
     }
     await resumePendingCaseInChat(
       makePluginCtx({
@@ -1293,7 +1302,15 @@ test('useCases passive seeding preserves run.question for SessionRowHover and hi
     const resumeMap: Record<string, unknown> = {
       workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }] }) } },
       uiWorkspace: { openWorkspace: async (_ws?: string, cb?: (sid: string) => void) => { cb?.('s-res'); return 's-res' } },
-      inputActions: { insertText: (_sid: string, text: string) => insertedDrafts.push(text) },
+      sessions: { binding: (sid: string) => ({ sessionId: sid }) },
+      conversation: {
+        input: {
+          requestDraftInitialization: (_binding: unknown, options: { prompt?: string }) => {
+            insertedDrafts.push(options.prompt ?? '')
+            return 'applied'
+          },
+        },
+      },
     }
     await resumePendingCaseInChat(
       makePluginCtx({

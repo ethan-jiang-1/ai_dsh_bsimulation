@@ -296,13 +296,14 @@ function BlockerAlertList(props: {
 function CompatAcceptControl(props: {
   t: Translator
   runPath: string
+  disabled?: boolean | undefined
 }): ReactElement {
-  const { t, runPath } = props
+  const { t, runPath, disabled = false } = props
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const onAccept = (): void => {
-    if (busyRef.current) return
+    if (disabled || busyRef.current) return
     busyRef.current = true
     setBusy(true)
     setError(null)
@@ -319,7 +320,7 @@ function CompatAcceptControl(props: {
   }
   return (
     <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-      <DshButton variant="primary" size="sm" disabled={busy} onClick={onAccept}>
+      <DshButton variant="primary" size="sm" disabled={busy || disabled} onClick={onAccept}>
         {tr(t, busy ? 'dossier.compatAcceptPending' : 'dossier.compatAcceptAction')}
       </DshButton>
       {error
@@ -380,7 +381,9 @@ export function CompatBreakerBanners(props: {
                 </div>
               )
               : null}
-            {canAcceptPack && runPath ? <CompatAcceptControl t={t} runPath={runPath} /> : null}
+            {canAcceptPack && runPath
+              ? <CompatAcceptControl t={t} runPath={runPath} disabled={Boolean(syncStale)} />
+              : null}
           </div>
         )
         : null}

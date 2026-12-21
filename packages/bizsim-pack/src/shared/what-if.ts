@@ -182,6 +182,53 @@ export const UNIT_COUNT_PIN: Readonly<Record<string, string>> = {
   'calc.cac.v1': 'customers',
 }
 
+const UNIT_NUMBER = /\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?/g
+const UNIT_SCALE_RESIDUE = new RegExp(
+  '(?<![a-z])(?:thousand|thousands|million|millions|billion|billions|trillion|trillions|mn|bn|mm|k|m|b)(?![a-z])',
+  'i',
+)
+
+function unitPatternSpans(text: string, patterns: readonly (readonly [string, RegExp])[]): Array<{ start: number; end: number }> {
+  const spans: Array<{ start: number; end: number }> = []
+  for (const [, re] of patterns) {
+    const flags = re.flags.includes('g') ? re.flags : `${re.flags}g`
+    for (const match of text.matchAll(new RegExp(re.source, flags))) {
+      const start = match.index
+      spans.push({ start, end: start + match[0].length })
+    }
+  }
+  return spans
+}
+
+/**
+ * The closed unit vocabulary: a unit names at most one currency and any
+ * magnitude token it contains must be one the scale parser recognizes. A
+ * leftover `m`, `millions`, or `/1000` is not silently read as base (BUG-920).
+ */
+export function unitVocabularyError(raw: unknown): string | null {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!text) return null
+  const currencies = [...new Set(UNIT_CURRENCY_PATTERNS.filter(([, re]) => re.test(text)).map(([code]) => code))]
+  if (currencies.length > 1) return `unit "${text}" names more than one currency (${currencies.join(', ')})`
+  const scaleSpans = unitPatternSpans(text, UNIT_SCALE_PATTERNS)
+  const currencySpans = unitPatternSpans(text, UNIT_CURRENCY_PATTERNS)
+  for (const match of text.matchAll(UNIT_NUMBER)) {
+    const start = match.index
+    const end = start + match[0].length
+    // `$100K` / `100K` is an amount times a recognized scale, not a bare multiplier.
+    if (!scaleSpans.some(span => start < span.end && end > span.start)) {
+      return `unit "${text}" names an unrecognized scale token "${match[0]}"`
+    }
+  }
+  const chars = text.split('')
+  for (const span of [...scaleSpans, ...currencySpans]) {
+    for (let index = span.start; index < span.end; index += 1) chars[index] = ' '
+  }
+  const residue = UNIT_SCALE_RESIDUE.exec(chars.join(''))
+  if (residue) return `unit "${text}" names an unrecognized scale token "${residue[0]}"`
+  return null
+}
+
 export function parseUnitSpec(raw: unknown): UnitSpec {
   const text = typeof raw === 'string' ? raw.trim() : ''
   if (!text) return { raw: '', currency: null, scale: 'base', period: null }
@@ -199,6 +246,10 @@ export function parseUnitSpec(raw: unknown): UnitSpec {
 /** Return the unit mismatch reason for a formula invocation, or `null` when consistent. */
 export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record<string, unknown>> | null | undefined): string | null {
   if (!inputUnits || typeof inputUnits !== 'object') return null
+  for (const [param, unit] of Object.entries(inputUnits)) {
+    const problem = unitVocabularyError(unit)
+    if (problem) return `${formulaRef} input ${param} ${problem}`
+  }
   if (formulaRef === 'calc.runway.v1') {
     const cash = parseUnitSpec(inputUnits.cash)
     const burn = parseUnitSpec(inputUnits.monthly_burn)

@@ -1,5 +1,6 @@
 import { requireDir, requireText, statusOf, validateFlags, type CliCommand } from '../args.ts'
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+import { latestDecision } from '../../../src/lib/decisions.ts'
 import { archivedDecisionLines, checkAppend, journalAppend } from '../../../src/lib/ledger.ts'
 import { templateDir } from '../../../src/lib/paths.ts'
 import { stateSchemaVersion } from '../../../src/lib/compat.ts'
@@ -31,6 +32,11 @@ export const rerun = {
       }
       if (state.status === 'blocked' || state.status === 'superseded') {
         throw new Error(`cannot rerun a ${state.status} run; resolve the control state first`)
+      }
+      // The review route is a human decision: a `stop` leaves the run at
+      // reviewed and an agent rerun must not rotate it away (BUG-909).
+      if (latestDecision(runDir, 'review_route')?.option === 'stop') {
+        throw new Error('cannot rerun: review_route is stop; the human stopped this review')
       }
       const old = state.iteration
       const invalidation = preparePresentEvidenceInvalidation(runDir, state.session_id)

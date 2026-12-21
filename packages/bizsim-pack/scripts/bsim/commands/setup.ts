@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { optionalText, validateFlags, type CliCommand, type CliFlagSpec } from '../args.ts'
-import { assertWorkspace, assertWorkspaceBoundary } from '../workspace.ts'
+import { assertNoLegacyCasesEnv, assertWorkspace, assertWorkspaceBoundary } from '../workspace.ts'
 import { canonicalPath } from '../../../src/lib/paths.ts'
 import { refreshWorkspaceCliShims } from '../../../src/lib/pack-accept.ts'
 import { packIdentity } from '../../../src/lib/pack-id.ts'
@@ -293,6 +293,7 @@ function setupPathPresent(target: string): boolean {
 }
 
 function executeSetup(flags: Record<string, string | boolean | undefined>): number {
+  assertNoLegacyCasesEnv()
   let home: string | null = null
   let profilePath: string | null = null
   const createdWorkspaces: string[] = []

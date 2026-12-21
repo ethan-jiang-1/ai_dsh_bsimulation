@@ -234,3 +234,50 @@ test('a workspace inside an existing run bundle is refused by init, the cases/ne
   assert.notEqual(importNested.status, 0, 'import inside an existing run bundle must be refused')
 })
 
+test('BSIM_CASES is refused before bsim init writes', () => {
+  const base = tmp()
+  const legacy = path.join(base, 'legacy-cases')
+  fs.mkdirSync(legacy)
+  const bp = path.join(base, 'bp.md')
+  fs.writeFileSync(bp, '# bp\n')
+  const env = { BSIM_CASES: legacy, BSIM_WORKSPACE: '', BSIM_HOME: '' }
+
+  const ws = path.join(base, 'project')
+  fs.mkdirSync(ws)
+  const init = bsim(['init', '--workspace', ws, '--slug', 'legacy-env', '--bp', bp, '--type', 'quick_review'], env)
+  assert.notEqual(init.status, 0, 'BSIM_CASES must refuse bsim init')
+  assert.match(init.stderr, /BSIM_CASES was removed in 0\.3\.0/)
+  assert.equal(fs.existsSync(path.join(ws, 'runs')), false, 'init wrote a run set under the removed BSIM_CASES')
+
+  const ingestWs = path.join(base, 'ingest-project')
+  fs.mkdirSync(ingestWs)
+  const note = path.join(base, 'note.md')
+  fs.writeFileSync(note, '# Note\n\nSome text.\n')
+  const ingest = bsim(['ingest', note, '--workspace', ingestWs], env)
+  assert.notEqual(ingest.status, 0, 'BSIM_CASES must refuse bsim ingest')
+  assert.match(ingest.stderr, /BSIM_CASES was removed in 0\.3\.0/)
+  assert.equal(fs.existsSync(path.join(ingestWs, 'runs')), false, 'ingest staged an inbox under the removed BSIM_CASES')
+
+  const sourceWs = path.join(base, 'source-project')
+  fs.mkdirSync(sourceWs)
+  assert.equal(bsim(['init', '--workspace', sourceWs, '--slug', 'source', '--bp', bp, '--type', 'quick_review']).status, 0)
+  const source = path.join(sourceWs, 'runs', 'case-source')
+  const adoptWs = path.join(base, 'adopt-project')
+  fs.mkdirSync(adoptWs)
+  const adopt = bsim(['adopt', source, '--workspace', adoptWs, '--move'], env)
+  assert.notEqual(adopt.status, 0, 'BSIM_CASES must refuse bsim adopt')
+  assert.match(adopt.stderr, /BSIM_CASES was removed in 0\.3\.0/)
+  assert.equal(fs.existsSync(source), true, 'adopt removed the source under the removed BSIM_CASES')
+  assert.equal(fs.existsSync(path.join(adoptWs, 'runs')), false)
+
+  const home = path.join(base, 'home')
+  const setupWs = path.join(base, 'setup-project')
+  fs.mkdirSync(setupWs)
+  const setup = bsim(
+    ['setup', '--home', home, '--workspace', setupWs, '--dsh', path.join(base, 'missing-dsh')],
+    { ...env, DSH_HOME: home },
+  )
+  assert.notEqual(setup.status, 0, 'BSIM_CASES must refuse bsim setup')
+  assert.match(setup.stderr, /BSIM_CASES was removed in 0\.3\.0/)
+  assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false)
+})

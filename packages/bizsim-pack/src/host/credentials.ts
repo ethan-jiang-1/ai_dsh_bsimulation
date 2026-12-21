@@ -98,21 +98,28 @@ function isNonObjectCtor(value: unknown): value is StoreConstructor {
  * Names only, never values: a name this misses is a reference not inherited,
  * and a name it invents resolves to nothing in the provider, so the scan can
  * never corrupt a value. Top-level keys are at column 0 and a `refs:` entry at
- * exactly two spaces; a block-scalar body is indented deeper than its key, so it
- * cannot match the entry pattern.
+ * the indentation of its first entry (two spaces in the usual document, but any
+ * legal YAML indentation is accepted); a block-scalar body is indented deeper
+ * than its key, so it cannot match the entry pattern.
  */
 export function refsSectionNames(text: unknown): string[] {
   const names = new Set<string>()
   let inRefs = false
+  let refsIndent: number | null = null
   for (const line of asText(text).split('\n')) {
     if (/^[A-Za-z"']/.test(line)) {
       inRefs = /^["']?refs["']?:\s*(?:#.*)?$/.test(line)
+      refsIndent = null
       continue
     }
     if (!inRefs) continue
+    if (/^\s*(?:#.*)?$/.test(line)) continue
+    const indent = /^ */.exec(line)?.[0].length ?? 0
+    if (refsIndent === null) refsIndent = indent
+    if (indent !== refsIndent) continue
     // A hand-written store may quote the key (escaped quotes included); the host
     // provider resolves both forms, so the candidate name is the unquoted scalar.
-    const match = /^ {2}(?:"((?:[^"\\]|\\.)+)"|'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line)
+    const match = /^(?:"((?:[^"\\]|\\.)+)"|'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line.slice(refsIndent))
     if (match) {
       const name = match[1] !== undefined
         ? match[1].replace(/\\(["\\])/g, '$1')

@@ -3,7 +3,7 @@ import { hasDecisionTypeAt } from '../lib/ledger.ts'
 import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, readJsonObject } from '../lib/read.ts'
 import { expandHome } from '../lib/setup-record.ts'
-import { shellWriteTargets } from '../lib/shell.ts'
+import { scanShellWriteTargets } from '../lib/shell.ts'
 import { errorCodeOf, isRecord } from '../lib/value.ts'
 import {
   SHELL_TOOLS,
@@ -431,7 +431,25 @@ function evaluateLeadBoundary(
   const shellCwd = isRecord(toolArgs) && typeof toolArgs.workdir === 'string' && toolArgs.workdir.trim() !== ''
     ? path.resolve(info.cwd, expandHome(toolArgs.workdir))
     : info.cwd
-  const rawTargets = write ? argPathsOf(toolName, toolArgs) : shellWriteTargets(argCommandOf(toolArgs), shellCwd)
+  let rawTargets: string[]
+  if (write) rawTargets = argPathsOf(toolName, toolArgs)
+  else {
+    const scan = scanShellWriteTargets(argCommandOf(toolArgs), shellCwd)
+    rawTargets = scan.targets
+    // A write whose target still contains expansion syntax could not be
+    // resolved; an unreadable script file is equally opaque. Fail closed
+    // rather than letting an expanded role-owned path through (BUG-916).
+    const unresolved = [
+      ...scan.unresolved,
+      ...scan.targets.filter(target => /[$`]/.test(target)),
+    ]
+    if (unresolved.length > 0) {
+      return makeDeny(
+        BIZSIM_ERROR_CODES.MINEFIELD_ROLE_WRITE,
+        `role write denied: Lead cannot write an unresolved shell path ${unresolved[0]}`,
+      )
+    }
+  }
   for (const hit of caseTargetHits(rawTargets, info.cwd, info.cases)) {
     if (PEV_VALIDATE_RE.test(hit.rel) || PANEL_VERDICT_FILE_RE.test(hit.rel)) {
       return makeDeny(

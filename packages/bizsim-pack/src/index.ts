@@ -273,6 +273,18 @@ function validateHostConfig(value: unknown): StandardSchemaResult<BizSimHostConf
     directoryName: 'string',
   }, issues)
 
+  const envBlock = isPlainRecord(value.defaultWorkspace) ? value.defaultWorkspace.env : undefined
+  if (isPlainRecord(envBlock)) {
+    for (const [name, envValue] of Object.entries(envBlock)) {
+      if (envValue !== undefined && typeof envValue !== 'string') {
+        issues.push({
+          message: `$.defaultWorkspace.env.${name} expected string`,
+          path: ['defaultWorkspace', 'env', name],
+        })
+      }
+    }
+  }
+
   const wsBlock = value.defaultWorkspace
   if (isPlainRecord(wsBlock) && typeof wsBlock.directoryName === 'string') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(wsBlock.directoryName)) {

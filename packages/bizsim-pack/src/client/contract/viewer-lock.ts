@@ -311,6 +311,29 @@ export function installReadOnlyViewerComposerLock(ctx: Partial<ClientPluginConte
   }
 }
 
+/**
+ * Put the resume draft into the real DSH composer. `conversation.input` is the
+ * per-session input registry (a SessionInputResolver): the draft is addressed
+ * by the retained Session binding, not by a ctx service.
+ */
+function requestResumeDraft(
+  ctx: ClientPluginContext | null | undefined,
+  sessions: ClientPluginContext['sessions'] | null,
+  sessionId: string,
+  draft: string,
+): void {
+  if (!sessions || typeof sessions.binding !== 'function') return
+  const conversation = ctx && (
+    ctx.conversation
+    ?? (typeof ctx.get === 'function' ? (ctx.get('conversation') as ClientPluginContext['conversation']) : undefined)
+  )
+  const input = conversation?.input
+  if (!input || typeof input.requestDraftInitialization !== 'function') return
+  const binding = sessions.binding(sessionId)
+  if (!binding) return
+  input.requestDraftInitialization(binding, { prompt: draft, whenDraftExists: 'replace' })
+}
+
 export function resumePendingCaseInChat(
   ctx: ClientPluginContext | null | undefined,
   runPath: string | null | undefined,
@@ -340,9 +363,6 @@ export function resumePendingCaseInChat(
   if (!question) draft = draft.replace(/[:\uFF1A]\s*$/, '')
   const uiWorkspace = ctx && (typeof ctx.get === 'function' ? (ctx.get('uiWorkspace') as ClientPluginContext['uiWorkspace']) : ctx.uiWorkspace)
   const sessions = ctx && (ctx.sessions ?? (typeof ctx.get === 'function' ? (ctx.get('sessions') as ClientPluginContext['sessions']) : undefined))
-  const inputActions = ctx && (typeof ctx.get === 'function' ? ctx.get('inputActions') : undefined) as {
-    insertText?: ((sid: string, text: string) => void) | undefined
-  } | undefined
   if (sessions && typeof sessions.create === 'function' && uiWorkspace && typeof uiWorkspace.openSession === 'function') {
     const createSession = sessions.create.bind(sessions)
     const openSession = uiWorkspace.openSession.bind(uiWorkspace)
@@ -373,9 +393,7 @@ export function resumePendingCaseInChat(
           : Promise.resolve(sessionId))
           .then((sid) => {
             openSession(sid)
-            if (inputActions && typeof inputActions.insertText === 'function') {
-              inputActions.insertText(sid, draft)
-            }
+            requestResumeDraft(ctx, sessions, sid, draft)
             return sid
           })
       })
@@ -389,9 +407,7 @@ export function resumePendingCaseInChat(
   }
   if (uiWorkspace && typeof uiWorkspace.openWorkspace === 'function') {
     return Promise.resolve(uiWorkspace.openWorkspace(wsId, (sid) => {
-      if (inputActions && typeof inputActions.insertText === 'function') {
-        inputActions.insertText(sid, draft)
-      }
+      requestResumeDraft(ctx, sessions, sid, draft)
     }, { agentPreset: 'lead' }))
   }
   return Promise.reject(new Error(tr(translate, 'cases.noService')))

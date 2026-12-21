@@ -340,6 +340,9 @@ test('a brief the gate rejects renders as degraded, never as a clean page', () =
   const legal = JSON.parse(fs.readFileSync(legalFile, 'utf8')) as { call: { confidence_reason?: string } }
   legal.call.confidence_reason = '>50% of cases hold; -10% churn'
   fs.writeFileSync(legalFile, `${JSON.stringify(legal, null, 2)}\n`, 'utf8')
+  // Re-render so the gate's digest binding stays green: the pack degrades when
+  // the brief gate rejects a stale rendered digest (BUG-922).
+  ensureBrief(legalRun)
   const clean = renderDecisionPack(legalRun)
   assert.equal(clean.degraded, false)
   assert.ok(clean.markdown.includes('>50% of cases hold; -10% churn'), 'a legal value is byte-identical')

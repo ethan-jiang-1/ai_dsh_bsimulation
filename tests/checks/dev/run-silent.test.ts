@@ -86,3 +86,43 @@ test('rejects unsafe path-traversal labels cleanly without writing outside RUN_S
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('--timeout stops the whole process group', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'run-silent-timeout-'))
+  const pidFile = path.join(tmp, 'grandchild.pid')
+  let pid = 0
+  try {
+    const res = spawnSync(
+      'bash',
+      [SCRIPT, '--timeout', '1', 'timeout-group', 'sh', '-c', 'sleep 30 & echo $! > "$GRANDCHILD_PIDFILE"; wait'],
+      {
+        cwd: ROOT,
+        env: { ...process.env, RUN_SILENT_LOG_DIR: tmp, GRANDCHILD_PIDFILE: pidFile },
+        encoding: 'utf8',
+      },
+    )
+    assert.equal(res.status, 124, `run-silent --timeout must exit 124: ${res.stderr}`)
+    assert.match(res.stderr, /exceeded 1s and was stopped/)
+    pid = Number(fs.readFileSync(pidFile, 'utf8').trim())
+    assert.ok(Number.isInteger(pid) && pid > 0, 'the grandchild must have recorded its pid')
+    let alive = true
+    for (let attempt = 0; attempt < 30 && alive; attempt += 1) {
+      try {
+        process.kill(pid, 0)
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
+      } catch {
+        alive = false
+      }
+    }
+    assert.equal(alive, false, `grandchild pid ${pid} is still alive after run-silent returned 124`)
+  } finally {
+    if (pid > 0) {
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch {
+        // Already gone: the timeout killed the whole group.
+      }
+    }
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

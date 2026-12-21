@@ -165,6 +165,9 @@ export function closeout(root: string, {
     }
     return { id, issue, closed: false, already: true }
   }
+  if (archivedCard(card)) {
+    throw new Error(`cannot link ${issue}: card is archived; archived cards are history and are never rewritten`)
+  }
 
   const activeChange = Boolean(change && !change.archived)
   const today = date ?? (now instanceof Date

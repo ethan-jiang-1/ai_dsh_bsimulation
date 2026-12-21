@@ -346,6 +346,26 @@ test('the candidate scan reads only the refs section', () => {
   assert.deepEqual(refsSectionNames('version: 1\nrecords:\n  NEXT_KEY: x\n'), [])
 })
 
+// BUG-901 regression
+test('a valid four-space refs document yields the candidate names', () => {
+  const text = [
+    'version: 1',
+    'refs:',
+    '    DEEPSEEK_API_KEY: sk-a',
+    '    "OPENROUTER_API_KEY": "sk: b # not a comment"',
+    "    'QUOTED_KEY': sk-quoted",
+    '    BLOCK_KEY: |',
+    '        sk-line-one',
+    '        NESTED_LOOKING: not a ref',
+    '    # a comment is not a reference',
+    'records:',
+    '    client-connection/browser-session:',
+    '        kind: grant',
+    '',
+  ].join('\n')
+  assert.deepEqual(refsSectionNames(text), ['DEEPSEEK_API_KEY', 'OPENROUTER_API_KEY', 'QUOTED_KEY', 'BLOCK_KEY'])
+})
+
 test('a context with no credential seam copies nothing', async () => {
   const ctx = { get: () => undefined }
   assert.deepEqual(await inheritCredentials(ctx, { env: {} }), { copied: [], reason: 'no-seam' })

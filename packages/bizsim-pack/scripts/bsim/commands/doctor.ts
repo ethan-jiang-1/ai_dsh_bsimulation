@@ -201,6 +201,13 @@ function setupRecordChecks({
     add('setup-profile', sameProfile, sameProfile
       ? setup.profile
       : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`)
+    if (setup.casesRoot !== undefined) {
+      add(
+        'setup-record',
+        false,
+        'the setup record still points at a legacy casesRoot; rerun bsim setup --workspace <project directory>',
+      )
+    }
   } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
     add(
       'setup-record',
@@ -501,7 +508,12 @@ function buildDoctorDataRows({
       'DSH local credential store (0600 owner-only; inherited refs)',
       'manage via DSH Settings or rm manually; bsim never deletes credentials',
     ),
-    dataRow('setup-record', setupPath(home), 'bsim deployment metadata', `bsim clean --home ${home} --yes`),
+    dataRow(
+      'setup-record',
+      setupPath(home),
+      'bsim deployment metadata',
+      `bsim clean --home ${home} --profile ${profile} --yes`,
+    ),
     ...(workspace && runSet
       ? [
         dataRow(

@@ -38,6 +38,17 @@ export const BREAKER_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   'bizsim_state',
 ])
 
+/**
+ * Whether a BizSim typed-tool call is read-only for breaker purposes.
+ * `bizsim_check` is read-only by definition; `bizsim_calc` defaults to a
+ * write:false preview and only its explicit write:true form writes artifacts.
+ */
+function isReadOnlyTypedToolCall(toolName: string, args: unknown): boolean {
+  if (toolName === 'bizsim_check') return true
+  if (toolName === 'bizsim_calc') return !isRecord(args) || args.write !== true
+  return false
+}
+
 interface RetryStreakState {
   readonly signature: string
   readonly threshold: number
@@ -215,7 +226,7 @@ export function installRetryCircuitBreakerObserver(
         tracker.streaks.delete(sessionId)
         return
       }
-      if (BREAKER_EXEMPT_TOOLS.has(toolName)) return
+      if (BREAKER_EXEMPT_TOOLS.has(toolName) || isReadOnlyTypedToolCall(toolName, execRec?.arguments)) return
 
       const prev = clearIfStateChanged(ctx, tracker, sessionId, agent)
       const count = prev && prev.signature === classification.signature ? prev.count + 1 : 1
@@ -261,6 +272,7 @@ export function installRetryCircuitBreakerGuard(
 
   return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
     if (BREAKER_EXEMPT_TOOLS.has(exec.name)) return undefined
+    if (isReadOnlyTypedToolCall(exec.name, exec.arguments)) return undefined
     const sessionId = sessionIdFromAgent(exec.agent)
     if (!sessionId) return undefined
 

@@ -495,6 +495,21 @@ function comparisonRoundOf(state: RunState): number {
   return typeof state.comparison_round === 'number' && Number.isInteger(state.comparison_round) ? state.comparison_round : 0
 }
 
+/** The candidate-lane requirement a decision_review carries at candidates, validated, or closed. */
+function candidateLaneRequirementErrors(
+  state: RunState,
+  setMembers: readonly string[] | null,
+  active: string | null,
+  candidateLanes: number,
+): string[] {
+  if (state.run_type !== 'decision_review' || candidateLanes !== 0) return []
+  if (state.phase !== 'candidates' && state.phase !== 'validated' && state.phase !== 'closed') return []
+  if (setMembers) return [`decision_review at ${state.phase} needs a current-round PEV-C lane for every confirmed set member`]
+  if (active) return [`decision_review at ${state.phase} needs a candidate PEV-C lane (${CANDIDATE_PEV_PATH})`]
+  if (state.phase === 'candidates') return ['decision_review at candidates needs an active candidate; select one first']
+  return []
+}
+
 /** Validate assessment and candidate PEV-A / PEV-C lanes, hooks, verdicts, and validator independence. */
 export const checkPev = withGateData(function checkPev(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
@@ -632,13 +647,7 @@ export const checkPev = withGateData(function checkPev(runDir: string): GateChec
     if (errors.length === 0 && state.run_type === 'quick_review') return { ok: true, errors, note: 'quick_review: no PEV lane required' }
     errors.push('no PEV lane with iter-* (expected PEV-A or PEV-C)')
   }
-  if (state.run_type === 'decision_review' && state.phase === 'candidates' && candidateLanes === 0) {
-    errors.push(setMembers
-      ? 'decision_review at candidates needs a current-round PEV-C lane for every confirmed set member'
-      : active
-        ? `decision_review at candidates needs a candidate PEV-C lane (${CANDIDATE_PEV_PATH})`
-        : 'decision_review at candidates needs an active candidate; select one first')
-  }
+  errors.push(...candidateLaneRequirementErrors(state, setMembers, active, candidateLanes))
   const allNotes = [...new Set(notes)]
   if (superseded.length > 0) allNotes.push(`superseded candidate lanes ignored: ${superseded.join(', ')}`)
   return {

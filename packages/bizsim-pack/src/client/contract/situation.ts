@@ -22,6 +22,7 @@ function isStoppedRoute(p: ProjectionData | null | undefined): boolean {
 
 function resolveStage(p: ProjectionData | null | undefined): CaseLifecycleStage {
   if (!p || p.code === 'no-run' || !p.run) return 'no_run'
+  if (p.run.status === 'superseded') return 'closed'
   if (isStoppedRoute(p)) return 'stopped'
   if (p.publish?.published) return 'published'
   const phase = p.run.phase ?? 'intake'
@@ -121,6 +122,7 @@ export function deriveCaseSituation(input: DeriveCaseSituationInput = {}): CaseS
   const owner = resolveOwner(stage, p, fault)
   const incompatible = p?.pack_compat?.status === 'incompatible'
   const canAct = fault !== 'disconnected' && fault !== 'sync_stale' && fault !== 'corrupt' && !incompatible
+    && p?.run?.status !== 'superseded'
   const qSync = resolveQuestionSync(input.userQuestions)
   return {
     stage,

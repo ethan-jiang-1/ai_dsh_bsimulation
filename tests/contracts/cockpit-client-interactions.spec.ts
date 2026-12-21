@@ -1395,6 +1395,7 @@ test('continue-pending-case calls session/enter with the case run before the fir
             events.push(`sessions.create:${String(opts.agentPreset)}`)
             return 'session-resume-0793'
           },
+          binding: (sid: string) => ({ sessionId: sid }),
         },
         get: (name) => {
           if (name === 'uiWorkspace') {
@@ -1403,11 +1404,14 @@ test('continue-pending-case calls session/enter with the case run before the fir
               startSession: () => { events.push('startSession') },
             }
           }
-          if (name === 'inputActions') {
+          if (name === 'conversation') {
             return {
-              insertText: (sid: string, text: string) => {
-                events.push(`insertText:${sid}`)
-                drafts.push({ sid, text })
+              input: {
+                requestDraftInitialization: (binding: { sessionId?: string }, options: { prompt?: string }) => {
+                  events.push(`requestDraftInitialization:${binding.sessionId ?? ''}`)
+                  drafts.push({ sid: binding.sessionId ?? '', text: options.prompt ?? '' })
+                  return 'applied'
+                },
               },
             }
           }
@@ -1429,6 +1433,7 @@ test('continue-pending-case calls session/enter with the case run before the fir
     assert.ok(enterIdx >= 0 && openIdx > enterIdx, `expected session/enter before openSession: ${JSON.stringify(events)}`)
     assert.equal(events.includes('startSession'), false, 'must use sessions.create + session/enter instead of unlinked startSession')
     assert.equal(drafts[0]?.sid, 'session-resume-0793')
+    assert.ok(events.indexOf('requestDraftInitialization:session-resume-0793') > openIdx, 'the draft is initialized after the session opens')
 
     // Degraded path: when session/enter refuses, the newly created session is archived instead of opened unbound.
     const retired: string[] = []

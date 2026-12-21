@@ -187,8 +187,13 @@ export function publishRun(runDir: string): RunState {
         if (!isPresentedFinal(event, final.path, runDir)) return false
         if (invalidation === null) return true
         if (watermarkApplies) {
-          return invalidation.maxSeq === null
-            || (typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.maxSeq)
+          if (invalidation.maxSeq === null) {
+            // The rerun could not read the session log, so there is no sequence
+            // watermark. Fail closed on the marker's time: only evidence that
+            // postdates the rerun can publish the new iteration (BUG-908).
+            return afterInvalidation(event.time)
+          }
+          return typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.maxSeq
         }
         // Foreign watermark: only a presentation newer than the rerun counts.
         return afterInvalidation(event.time)
@@ -198,7 +203,7 @@ export function publishRun(runDir: string): RunState {
       fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${errorMessageOf(found.error)}`)
     }
     if (!found.event) {
-      if ((watermarkApplies && invalidation.maxSeq !== null) || foreignWatermark) {
+      if (watermarkApplies || foreignWatermark) {
         fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
       }
       const outside = scan(

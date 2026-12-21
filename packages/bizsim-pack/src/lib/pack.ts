@@ -1,5 +1,6 @@
 import path from 'node:path'
-import { readBrief, validateBrief, type DecisionBrief } from './brief.ts'
+import { briefDigest, readBrief, validateBrief, type DecisionBrief } from './brief.ts'
+import { briefBindingErrors } from './gates/brief.ts'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './read.ts'
 import { parseDocument, unfencedText } from './document.ts'
 import { topHeaderValue } from './md.ts'
@@ -427,8 +428,22 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
   // The gate passes `state`; the pack did not, so the two state-bound provenance
   // checks never ran and a clean page rendered for a brief the gate rejects (BUG-759).
   const invalid = validateBrief(brief, { runType: state.run_type, state })
-  const degraded = invalid.errors.length > 0
-  errors = [...errors, ...invalid.errors.map(errLine => `assessment/DECISION.json: ${errLine}`)]
+  // The brief gate's own digest and confirmed-decision bindings decide too:
+  // a rendered region that no longer matches the authored brief must degrade
+  // exactly as the gate rejects it (BUG-922). A case without a rendered region
+  // still renders; a region that is there must match.
+  let bindingErrors: string[] = []
+  try {
+    bindingErrors = briefBindingErrors(runDir, brief, briefDigest(runDir, brief), { optional: true })
+  } catch (error) {
+    bindingErrors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
+  }
+  const degraded = invalid.errors.length > 0 || bindingErrors.length > 0
+  errors = [
+    ...errors,
+    ...invalid.errors.map(errLine => `assessment/DECISION.json: ${errLine}`),
+    ...bindingErrors,
+  ]
   const safe = foldRecord(brief)
 
   const call = recField(safe.call)

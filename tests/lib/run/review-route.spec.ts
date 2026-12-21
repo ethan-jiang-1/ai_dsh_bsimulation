@@ -1,6 +1,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { reviewRouteProblem } from '../../../packages/bizsim-pack/src/lib/decisions.ts'
+import { decisionRows, reviewRouteProblem } from '../../../packages/bizsim-pack/src/lib/decisions.ts'
+import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { reviewedViaCli, runCliInProcess } from '../../helpers/run.ts'
 
 const decide = (overrides = {}) => reviewRouteProblem({
   target: 'closed',
@@ -66,5 +68,24 @@ test('re-entering the phase the run is already in is an idempotent repair', () =
     decide({ target: 'closed', phase: 'reviewed', route: { option: 'candidates' } }) ?? '',
     /can close only after a validated/,
     'a real cross-phase close stays refused',
+  )
+})
+
+test('rerun does not erase a human review_route stop', async () => {
+  const runDir = reviewedViaCli('quick_review')
+  const before = readState(runDir)
+  const stop = await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'stop', '--owner', 'human'])
+  assert.equal(stop.status, 0, stop.stderr)
+  assert.equal(readState(runDir).phase, 'reviewed')
+
+  const rerun = await runCliInProcess(['rerun', runDir, '--reason', 'agent wants another pass'])
+  assert.notEqual(rerun.status, 0, 'an agent rerun must not move a human-stopped run')
+  assert.match(rerun.stderr, /review_route is stop/)
+  const after = readState(runDir)
+  assert.equal(after.phase, 'reviewed')
+  assert.equal(after.iteration, before.iteration)
+  assert.ok(
+    decisionRows(runDir).some(row => row.type === 'review_route' && row.option === 'stop'),
+    'the human stop row must still be in the live decision ledger',
   )
 })

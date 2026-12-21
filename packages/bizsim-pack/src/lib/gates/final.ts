@@ -7,7 +7,7 @@ import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
 import { briefDigest, readBrief, readRegion, regionDigest, renderBriefText, type DecisionBrief } from '../brief.ts'
 import { adoptionGuardsRejection } from '../brief-core.ts'
-import { GrammarError, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
+import { GrammarError, isPlaceholderBlock, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 
@@ -101,6 +101,7 @@ function sourceIds(runDir: string): Set<string> {
 }
 
 const EVIDENCE_EXT = /\.(?:md|json|jsonl|csv|txt|ya?ml|png|svg|tgz)$/i
+const EVIDENCE_PATH_EXT = /\.[A-Za-z][A-Za-z0-9]{0,7}$/
 const EVIDENCE_DELIMS = /[\s`|,;:!?()[\]{}<>"'、，；：。！？（）【】《》“”‘’]+/u
 const EVIDENCE_URL = /https?:\/\/[^\s,;:()[\]{}<>"'、，；：（）【】《》“”‘’]+/gu
 
@@ -109,7 +110,10 @@ function extractEvidenceFiles(cell: unknown): string[] {
   const files = new Set<string>()
   for (const raw of cleaned.split(EVIDENCE_DELIMS)) {
     const token = raw.replace(/\.+$/g, '')
-    if (!token || !EVIDENCE_EXT.test(token)) continue
+    if (!token) continue
+    // Any case-relative path is a named evidence file, whatever its extension:
+    // a fixed suffix allowlist let a missing .pdf/.xlsx/.html token pass (BUG-918).
+    if (!EVIDENCE_EXT.test(token) && !(token.includes('/') && EVIDENCE_PATH_EXT.test(token))) continue
     // Separate CJK prose directly glued before an ASCII relative path (e.g. "见basis/BASIS.md").
     const cjkPrefixAsciiPath = /^[\u3400-\u9fff\uf900-\ufaff]+([A-Za-z0-9_.-]+\/[^\s]+)$/.exec(token)
     files.add(cjkPrefixAsciiPath?.[1] ? cjkPrefixAsciiPath[1] : token)
@@ -117,36 +121,37 @@ function extractEvidenceFiles(cell: unknown): string[] {
   return [...files]
 }
 
-/** A source-map row's basis ids, source ids, and named evidence files resolve in the case. */
-function referenceErrors(runDir: string, cells: readonly string[], columns: readonly number[], claim: string): string[] {
+/** Every B-*, SRC-*, DEC-*, and named evidence file in a FINAL text resolves in the case. */
+function referenceErrors(runDir: string, text: string): string[] {
   const files = caseFiles(runDir)
   const errors: string[] = []
   const basis = basisIds(runDir)
   const sources = sourceIds(runDir)
-  const basisCell = cells[columns[1] ?? -1] ?? ''
-  const evidenceCell = cells[columns[4] ?? -1] ?? ''
-  for (const ref of new Set([...basisCell.matchAll(/B-\d+/g)].map(match => match[0]))) {
-    if (!basis.has(ref)) errors.push(`FINAL source map ${claim} cites ${ref}, which is not in basis/basis.json`)
+  for (const ref of new Set([...text.matchAll(/B-\d+/g)].map(match => match[0]))) {
+    if (!basis.has(ref)) errors.push(`FINAL cites ${ref}, which is not in basis/basis.json`)
   }
-  for (const ref of new Set([...evidenceCell.matchAll(/SRC-\d+/g)].map(match => match[0]))) {
-    if (!sources.has(ref)) errors.push(`FINAL source map ${claim} cites ${ref}, which is not in basis/sources.json`)
+  for (const ref of new Set([...text.matchAll(/SRC-\d+/g)].map(match => match[0]))) {
+    if (!sources.has(ref)) errors.push(`FINAL cites ${ref}, which is not in basis/sources.json`)
   }
-  for (const file of extractEvidenceFiles(evidenceCell)) {
+  for (const ref of new Set([...text.matchAll(/DEC-\d+/g)].map(match => match[0]))) {
+    if (!decisionExists(runDir, ref)) errors.push(`FINAL cites ${ref}, which is not in decisions/DECISIONS.md`)
+  }
+  for (const file of extractEvidenceFiles(text)) {
     // `path.join(runDir, '/etc/hosts.md')` re-anchors the absolute fragment under
     // the case, so a same-named decoy passed while a real absolute path was
     // reported missing. The record is case-relative (BUG-761).
     if (path.isAbsolute(file)) {
-      errors.push(`FINAL source map ${claim} names evidence ${file}, which is not case-relative`)
+      errors.push(`FINAL names evidence ${file}, which is not case-relative`)
       continue
     }
     if (!files.exists(path.join(runDir, file))) {
-      errors.push(`FINAL source map ${claim} names evidence ${file}, which does not exist in the case`)
+      errors.push(`FINAL names evidence ${file}, which does not exist in the case`)
     }
   }
   return errors
 }
 
-function checkSourceMap(runDir: string, text: string, statuses: ReadonlyMap<string, string>, errors: string[]): void {
+function checkSourceMap(text: string, statuses: ReadonlyMap<string, string>, errors: string[]): void {
   const table = sectionTable(text, 'Evidence map')
   if (!table) {
     errors.push('FINAL Evidence map needs a source-map table (claim | basis | judgment | decision | evidence)')
@@ -164,20 +169,27 @@ function checkSourceMap(runDir: string, text: string, statuses: ReadonlyMap<stri
   }
   const c0 = columns[0] ?? -1
   const c2 = columns[2] ?? -1
-  const c3 = columns[3] ?? -1
   for (const cells of rows) {
     const claim = cells[c0] ?? ''
     if (!claim) errors.push('FINAL Evidence map row has no claim')
+    else if (isPlaceholderText(claim)) errors.push(`FINAL Evidence map row claim "${claim}" is a placeholder`)
     if (cells.slice(1).every(cell => !cell.trim())) {
       errors.push(`FINAL Evidence map row "${claim || '?'}" names no basis, judgment, decision, or evidence`)
     }
     const dids = [...new Set([...(cells[c2] ?? '').matchAll(/D-\d+/g)].map(match => match[0]))]
     checkDids(dids, statuses, errors, `FINAL source map ${claim || '?'}`)
-    for (const id of [...new Set([...(cells[c3] ?? '').matchAll(/DEC-\d+/g)].map(match => match[0]))]) {
-      if (!decisionExists(runDir, id)) errors.push(`FINAL source map cites ${id}, which is not in decisions/DECISIONS.md`)
-    }
-    errors.push(...referenceErrors(runDir, cells, columns, claim || '?'))
   }
+}
+
+/** Evidence-map claim cells that are placeholders; shared by the final and brief gates. */
+export function evidenceMapPlaceholderClaims(text: string): string[] {
+  const table = sectionTable(text, 'Evidence map')
+  if (!table) return []
+  const claimIndex = table.headers.indexOf('claim')
+  if (claimIndex < 0) return []
+  return table.data
+    .map(cells => (cells[claimIndex] ?? '').trim())
+    .filter(claim => claim !== '' && isPlaceholderText(claim))
 }
 
 type ReadFinalResult =
@@ -304,7 +316,8 @@ function checkFinalInner(runDir: string): GateCheckResult {
       const refs = [...new Set([...keyJudgments.matchAll(/D-\d+/g)].map(match => match[0]))]
       checkDids(refs, statuses, errors, 'FINAL Key judgments')
     }
-    checkSourceMap(runDir, text, statuses, errors)
+    checkSourceMap(text, statuses, errors)
+    errors.push(...referenceErrors(runDir, unfenced))
   } else {
     const evidenceMap = sectionBody(text, 'Evidence map')
     if (evidenceMap === null) {
@@ -327,7 +340,7 @@ function checkFinalInner(runDir: string): GateCheckResult {
   }
   const openGaps = sectionBody(text, 'Open gaps')
   if (openGaps === null) errors.push('FINAL missing section: Open gaps')
-  else if (!hasSectionContent(text, 'Open gaps') || isPlaceholderText(openGaps)) {
+  else if (!hasSectionContent(text, 'Open gaps') || isPlaceholderBlock(openGaps)) {
     errors.push('FINAL Open gaps is empty; disclose a gap or write "none"')
   }
   return { ok: errors.length === 0, errors }

@@ -30,9 +30,9 @@ With two setup records (`bizsim`, `analyst`), `bsim doctor --profile analyst --d
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: case truth 必须与 authored truth 一致、fail closed、失败无残留：client 投影、host 服务、CLI 生命周期、协议证据、grammar/gates 的派生与判定等于权威状态。
+- 共同契约: case truth 必须与 authored truth 一致、fail closed、失败无残留：client 投影、host 服务、CLI 生命周期、协议证据、grammar/gates 与仓库工具链只报告实际跑过/实际存在的证据，派生与判定等于权威状态。
 - 同组: BUG-908-rerun-watermark-null-publish
-- 不并组: Round 3 其他 3 个 cluster（不同 owner 与契约）
+- 不并组: Round 3 其他 2 个 cluster（shell / parser）
 - 落地顺序: 1/1
 
 ## 修好判据

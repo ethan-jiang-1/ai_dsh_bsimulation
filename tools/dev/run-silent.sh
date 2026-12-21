@@ -66,23 +66,33 @@ log_file="$log_dir/${label}.log"
 start_ts=$(date +%s)
 set +e
 if [[ "$timeout_s" -gt 0 ]]; then
-  # `exec` inside the subshell makes cmd_pid the command itself, so the watchdog
-  # signals the work and not an intermediate shell; the redirect keeps bash's
-  # job-control notice out of the caller's stderr.
-  ( exec "$@" >"$log_file" 2>&1 ) &
+  # Job control puts the background command in its own process group (PGID =
+  # cmd_pid) on both macOS bash 3.2 and Linux; the watchdog can then signal the
+  # whole tree instead of only the direct child. `exec` makes cmd_pid the
+  # command itself, and redirecting the wait keeps bash's job notice off stderr.
+  set -m
+  ( exec "$@" >"$log_file" 2>&1 </dev/null ) &
   cmd_pid=$!
+  set +m
   ( sleep "$timeout_s"
-    kill -TERM "$cmd_pid" 2>/dev/null
+    kill -TERM -- "-$cmd_pid" 2>/dev/null
     sleep 3
-    kill -KILL "$cmd_pid" 2>/dev/null
-  ) &
+    kill -KILL -- "-$cmd_pid" 2>/dev/null
+  ) >/dev/null 2>&1 &
   watch_pid=$!
-  wait "$cmd_pid"
+  wait "$cmd_pid" 2>/dev/null
   rc=$?
   kill "$watch_pid" 2>/dev/null
   wait "$watch_pid" 2>/dev/null
   elapsed=$(( $(date +%s) - start_ts ))
   if [[ "$elapsed" -ge "$timeout_s" && "$rc" -ne 0 ]]; then
+    # The watchdog stops after TERM, so its KILL escalation never runs when the
+    # direct child exits first. Finish the whole group before returning 124.
+    kill -KILL -- "-$cmd_pid" 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      kill -0 -- "-$cmd_pid" 2>/dev/null || break
+      sleep 0.2
+    done
     printf '✗ %s exceeded %ss and was stopped (exit %s; full log: %s)\n' "$label" "$timeout_s" "$rc" "$log_file" >&2
     tail -n 38 "$log_file" 2>/dev/null || true
     exit 124

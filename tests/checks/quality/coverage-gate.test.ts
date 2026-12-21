@@ -1,5 +1,9 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import {
   baselineFrom,
   coverageProblems,
@@ -8,6 +12,8 @@ import {
   type CoverageFileEntry,
   type CoverageIgnoreConfig,
 } from '../../../checks/quality/coverage-gate.ts'
+import { baselineRelaxationProblems } from '../../../checks/quality/baseline-guard.ts'
+import { ROOT } from '../../helpers/paths.ts'
 
 interface LcovEntry {
   file: string
@@ -182,4 +188,45 @@ test('a combined lcov isolates host and client branch floors and baseline update
   assert.deepEqual(Object.keys(nextHost.files ?? {}), [hostRec.file])
   const nextClient = baselineFrom([hostRec, clientRec], base, { scope: 'client', productFiles: [clientRec.file] })
   assert.deepEqual(Object.keys(nextClient.client?.files ?? {}), [clientRec.file])
+})
+
+test('coverage --update refuses a partial lcov and leaves the ledger intact', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'coverage-update-partial-'))
+  try {
+    const ledgerText = fs.readFileSync(path.join(ROOT, 'checks/quality/coverage-baseline.json'), 'utf8')
+    const ledger = JSON.parse(ledgerText) as CoverageBaseline
+    const hostFiles = Object.keys(ledger.files ?? {})
+    const first = hostFiles[0]
+    assert.ok(hostFiles.length > 1, 'the real ledger names more than one host file')
+    assert.ok(first, 'the real ledger names a host file')
+    const partial = path.join(root, 'partial.lcov')
+    fs.writeFileSync(
+      partial,
+      lcov([{ file: first, lf: 1, lh: 1, brf: 1, brh: 1, fnf: 1, fnh: 1, uncoveredLines: [] }]),
+      'utf8',
+    )
+    const scratchLedger = path.join(root, 'coverage-baseline.json')
+    fs.writeFileSync(scratchLedger, ledgerText, 'utf8')
+
+    const update = spawnSync(
+      process.execPath,
+      [path.join(ROOT, 'checks/verify/coverage.ts'), '--update', '--lcov', partial, '--baseline', scratchLedger],
+      { cwd: ROOT, encoding: 'utf8' },
+    )
+    assert.notEqual(update.status, 0, `a partial lcov must not update the ledger: ${update.stdout}${update.stderr}`)
+    assert.match(update.stderr, /partial lcov report/)
+    assert.equal(fs.readFileSync(scratchLedger, 'utf8'), ledgerText, 'the ledger must be left intact')
+
+    const relaxed: CoverageBaseline = {
+      ...ledger,
+      files: Object.fromEntries(Object.entries(ledger.files ?? {}).filter(([file]) => file !== first)),
+    }
+    const errors = baselineRelaxationProblems({ base: { coverage: ledger }, current: { coverage: relaxed } })
+    assert.ok(
+      errors.some(error => error.includes(first) && error.includes('ledger entry removed')),
+      `baseline-guard must report the removed per-file entry: ${errors.join('; ')}`,
+    )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
 })

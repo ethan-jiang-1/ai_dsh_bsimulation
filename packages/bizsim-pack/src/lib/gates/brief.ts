@@ -16,7 +16,7 @@ import { adoptionGuardsRejection } from '../brief-core.ts'
 import { GrammarError, isPlaceholderText } from '../document.ts'
 import { candidateDispositionProblem, decisionRows } from '../decisions.ts'
 import { asText, errorMessageOf } from '../value.ts'
-import { V9_FINAL_SECTIONS } from './final.ts'
+import { V9_FINAL_SECTIONS, evidenceMapPlaceholderClaims } from './final.ts'
 import type { GateCheckResult } from './read-state.ts'
 
 const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i
@@ -35,10 +35,11 @@ function regionErrors(
   digest: string,
   errors: string[],
   expectedBody: string | null,
+  optional = false,
 ): void {
   const files = caseFiles(runDir)
   if (!files.exists(file)) {
-    errors.push(`missing ${path.relative(runDir, file)}`)
+    if (!optional) errors.push(`missing ${path.relative(runDir, file)}`)
     return
   }
   const text = files.read(file)
@@ -53,7 +54,7 @@ function regionErrors(
     return
   }
   if (!region) {
-    errors.push(`${label} has no marked decision-brief region`)
+    if (!optional) errors.push(`${label} has no marked decision-brief region`)
     return
   }
   if (actual !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`)
@@ -66,6 +67,31 @@ function regionErrors(
       errors.push(`${label} brief region still has a placeholder: ${trimmed}`)
     }
   }
+}
+
+/**
+ * The gate-only bindings of an authored brief to its case: the rendered
+ * digest/body and the confirmed-decision provenance. The pack consumes this
+ * same predicate with `optional` so a case that carries no rendered region
+ * still renders, while a stale region can never render clean (BUG-922).
+ */
+export function briefBindingErrors(
+  runDir: string,
+  brief: DecisionBrief,
+  digest: string,
+  options: { readonly optional?: boolean | undefined } = {},
+): string[] {
+  const errors: string[] = []
+  checkConfirmedDecisions(runDir, brief, errors)
+  const expectedBody = readRegion(renderBriefText(brief, digest))?.body ?? null
+  regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', digest, errors, expectedBody, options.optional === true)
+  const final = finalFile(runDir)
+  if (!final.isFile && final.exists) {
+    errors.push('deliverables/FINAL.md is not a regular file inside the case')
+  } else if (final.isFile) {
+    regionErrors(runDir, final.path, 'FINAL.md', digest, errors, expectedBody, options.optional === true)
+  }
+  return errors
 }
 
 function checkConfirmedDecisions(runDir: string, brief: DecisionBrief, errors: string[]): void {
@@ -122,16 +148,9 @@ function checkBriefInner(runDir: string): GateCheckResult {
   if (dispositionProblem) errors.push(dispositionProblem)
 
   const digest = status.digest ?? ''
-  const expectedBody = readRegion(renderBriefText(status.brief, digest))?.body ?? null
-  checkConfirmedDecisions(runDir, status.brief, errors)
-  regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', digest, errors, expectedBody)
+  errors.push(...briefBindingErrors(runDir, status.brief, digest))
   const final = finalFile(runDir)
-  if (!final.isFile && final.exists) {
-    // The writer and the final gate both refuse a same-named directory; this gate
-    // silently skipped the FINAL region instead (BUG-760).
-    errors.push('deliverables/FINAL.md is not a regular file inside the case')
-  } else if (final.isFile) {
-    regionErrors(runDir, final.path, 'FINAL.md', digest, errors, expectedBody)
+  if (final.isFile) {
     const text = caseFiles(runDir).read(final.path)
     for (const section of V9_FINAL_SECTIONS) {
       if (section === 'Evidence map' || section === 'Decision brief') continue
@@ -140,6 +159,9 @@ function checkBriefInner(runDir: string): GateCheckResult {
       if (body.split('\n').every(line => !line.trim() || isPlaceholderLine(line.trim()))) {
         errors.push(`FINAL section "${section}" is only a placeholder`)
       }
+    }
+    for (const claim of evidenceMapPlaceholderClaims(text)) {
+      errors.push(`FINAL Evidence map claim "${claim}" is a placeholder`)
     }
   }
 

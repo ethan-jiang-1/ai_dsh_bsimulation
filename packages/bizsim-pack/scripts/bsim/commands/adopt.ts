@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { optionalText, validateFlags, type CliCommand } from '../args.ts'
-import { assertWorkspace, runSetDir } from '../workspace.ts'
+import { assertNoLegacyCasesEnv, assertWorkspace, runSetDir } from '../workspace.ts'
 import { assertCaseSlug, ensureRunsDir } from '../../../src/lib/case-create.ts'
 import { copyCaseInto } from '../../../src/lib/case-adopt.ts'
 import { listDirNames, pathExists, removePathForce, withCaseMove } from '../../../src/lib/case-ops.ts'
@@ -22,6 +22,7 @@ export const adopt = {
   },
   run({ positional, flags }) {
     validateFlags(flags, adopt.flags)
+    assertNoLegacyCasesEnv()
     if (!positional[1]) throw new Error('missing <caseDir>')
     const resolvedSource = path.resolve(positional[1])
     const workspaceFlag = optionalText(flags, 'workspace', null)
@@ -54,6 +55,9 @@ export const adopt = {
         checkCaseTarget: true,
         checkRunSetChild: true,
         allowExistingEmptyDir: false,
+        // A move removes the source: it must join the writer lock like archive,
+        // restore, and purge so a live writer cannot lose its bundle (BUG-905).
+        lockSource: flags.move === true,
       },
       () => {
         const target = path.join(runs, name)

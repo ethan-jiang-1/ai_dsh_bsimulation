@@ -51,7 +51,8 @@ export function deriveStageSpine(p: ProjectionData | null | undefined): StageSpi
   const hitl = p?.ask?.hitl?.type ?? null
   const refusals = p?.process?.refusals ?? []
   const stopped = refusals.includes('review_route: stop')
-  const need: SpineNeed = phase === 'closed'
+  const superseded = p?.run?.status === 'superseded'
+  const need: SpineNeed = phase === 'closed' || superseded
     ? 'done'
     : hitl
       ? 'you'
@@ -67,7 +68,7 @@ export function deriveStageSpine(p: ProjectionData | null | undefined): StageSpi
       : index < current
         ? 'ran'
         : index === current
-          ? (hitl === 'blocked' ? 'blocked' : 'active')
+          ? (superseded ? 'superseded' : hitl === 'blocked' ? 'blocked' : 'active')
           : 'missing'
     return { id: `stage.${id}`, state }
   })

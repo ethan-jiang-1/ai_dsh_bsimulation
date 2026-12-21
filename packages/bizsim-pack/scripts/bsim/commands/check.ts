@@ -5,6 +5,7 @@ import { appendCheckLog } from '../../../src/lib/ledger.ts'
 import { caseFiles } from '../../../src/lib/read.ts'
 import { withLock } from '../../../src/lib/state.ts'
 import { errorMessageOf } from '../../../src/lib/value.ts'
+import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
 
 /** CLI command for `bsim check <runDir> --gate <gate>`. */
 export const check = {
@@ -20,6 +21,11 @@ export const check = {
     if (typeof gate !== 'string' || gate === '') {
       throw new Error(`missing --gate; one of ${GATES.join(', ')}`)
     }
+    // A failing check appends an audit row, so the command is a case writer.
+    // Refuse a same-schema agent-pack mismatch before evaluating or writing.
+    // The pack gate itself is the diagnostic that names the mismatch (and a
+    // path with no state is not a bundle): both keep their plain gate result.
+    if (gate !== 'pack' && caseFiles(runDir).exists('state.json')) assertAgentPack(runDir)
     const result = runGate(runDir, gate)
     if (result.legacy === true) {
       process.stdout.write(`LEGACY ${gate} (${result.note ?? ''})\n`)

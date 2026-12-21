@@ -20,6 +20,9 @@ import { deriveCaseViewModel } from '../../../packages/bizsim-pack/src/client/co
 import { FullLifecycleDossier } from '../../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx'
 import { briefNotReady } from '../../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx'
 import { setDshPrimitives } from '../../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
+import { hooksRuntime, settle } from '../../helpers/client-hooks.ts'
+import { expand, findNode } from '../../helpers/cockpit-client-fixture.ts'
+import { textOf } from '../../helpers/client-bundle.ts'
 import { BP } from '../../helpers/paths.ts'
 import { writeFrame } from '../../helpers/run.ts'
 
@@ -200,6 +203,67 @@ test('FullLifecycleDossier keeps a stale projection non-actionable', () => {
   } finally {
     setDshPrimitives(null)
     Reflect.set(globalThis, 'React', previousGlobalReact)
+  }
+})
+
+test('under syncStale the accept-pack control is disabled and does not POST', async () => {
+  const runtime = hooksRuntime()
+  const previousFetch = globalThis.fetch
+  const acceptPosts: unknown[] = []
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.includes('bizsim/case/accept-pack')) {
+      acceptPosts.push(JSON.parse(typeof init?.body === 'string' ? init.body : '{}'))
+      return new Response(JSON.stringify({ accepted: true, status: { phase: 'intake', revision: 1 } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  try {
+    const p = {
+      run: { id: 'case-drift-stale', path: '/ws/runs/case-drift-stale', phase: 'intake', as_of: '2026-12-16T00:00:00Z' },
+      readiness: { state: 'ready' },
+      pack_compat: {
+        status: 'compatible_drift',
+        recordedVersion: '0.6.1',
+        installedVersion: '0.7.1',
+        acceptedVersion: null,
+        recoverable: true,
+        commands: ['bsim accept-pack <run>'],
+      },
+      brief: { call: { recommendation: 'go', confidence: 'medium', confidence_reason: 'ok' }, crux: [], gaps: [], ask: null },
+      ask: { hitl: null },
+      final: { exists: false },
+      errors: [],
+    }
+    const props = {
+      t: (key: string) => key,
+      p,
+      syncStale: true,
+      studio: null,
+      locale: 'en',
+      wsConnected: true,
+      sessionId: 's1',
+      runPath: '/ws/runs/case-drift-stale',
+      userQuestions: null,
+      onRevealQuestion: () => false,
+      inputActions: { setDraft: () => {} },
+    }
+    const tree = expand(await settle(runtime, FullLifecycleDossier, props as never))
+    const button = findNode(
+      tree,
+      node => typeof node.props?.onClick === 'function' && textOf(node, { props: true }).includes('dossier.compatAcceptAction'),
+    )
+    assert.ok(button, 'the accept-pack control is still rendered under syncStale')
+    assert.equal(button.props?.disabled, true, 'the accept-pack control must be disabled under syncStale')
+    button.props?.onClick?.()
+    await new Promise(r => setTimeout(r, 20))
+    assert.equal(acceptPosts.length, 0, 'a click on the disabled accept-pack control must not POST')
+  } finally {
+    runtime.dispose()
+    globalThis.fetch = previousFetch
   }
 })
 

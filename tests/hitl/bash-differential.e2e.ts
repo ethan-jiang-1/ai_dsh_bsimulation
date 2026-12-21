@@ -319,3 +319,463 @@ test('a backslash-newline line continuation cannot hide a protected write target
     'a benign line-continued work path stays allowed',
   )
 })
+
+function leadBashGuard(runDir: string, command: string, id: string) {
+  const ctx = { get: () => null }
+  return evaluateHostToolGuard(ctx, {
+    name: 'bash',
+    arguments: { command },
+    agent: { session: { header: { id, cwd: runDir, agentPreset: 'lead', origin: 'user' } } },
+  })
+}
+
+function restrictedDifferentialCase(root: string): string {
+  const runDir = seedDifferentialCase(root)
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true })
+  fs.writeFileSync(
+    path.join(runDir, 'basis/sources.json'),
+    JSON.stringify({ schema: 1, sources: [{ source_id: 'SRC-1', title: 'BP', kind: 'bp', sensitivity: 'restricted' }] }),
+    'utf8',
+  )
+  return runDir
+}
+
+test('ANSI-C NUL truncation keeps the suffix bash concatenates', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-ansi-c-nul-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  const command = "echo pwned > $'state\\x00'.json"
+  // Real /bin/bash -c: a NUL truncates only the ANSI-C segment, and the adjacent
+  // literal suffix is still concatenated into the same word.
+  const oracle = seedDifferentialCase(path.join(tmp, 'oracle'))
+  execFileSync('/bin/bash', ['-c', command], { cwd: oracle, stdio: 'pipe' })
+  assert.equal(fs.readFileSync(path.join(oracle, 'state.json'), 'utf8'), 'pwned\n')
+  assert.equal(execFileSync('/bin/bash', ['-c', "printf '%s' $'a\\x00b'c"], { encoding: 'utf8' }), 'ac')
+  assert.deepEqual(shellStatements(command), [['echo', 'pwned', '>', 'state.json']])
+  assert.deepEqual(shellStatements("printf '%s' $'a\\x00b'c"), [['printf', '%s', 'ac']])
+
+  const runDir = seedDifferentialCase(path.join(tmp, 'guards'))
+  assert.ok(
+    answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }),
+    'answersWriteDecision must deny the NUL-truncated ANSI-C state.json write',
+  )
+  assert.ok(
+    shellWriteTargets(command, runDir).some(target => target.endsWith('/state.json')),
+    'shellWriteTargets must resolve the suffix bash concatenates after the NUL',
+  )
+  assert.ok(leadBashGuard(runDir, command, 'lead-ansi-c-nul'), 'evaluateHostToolGuard must deny the NUL-truncated state.json write')
+
+  const roleCommand = "echo pass > $'pev/a/iter-1/VALIDATE\\x00'.md"
+  assert.ok(leadBashGuard(runDir, roleCommand, 'lead-ansi-c-nul-role'), 'evaluateHostToolGuard must deny the NUL-truncated VALIDATE.md write')
+  assert.equal(isProtectedBashWrite(roleCommand), true, 'the runtime smell reader must see the NUL-truncated role write')
+
+  const restricted = restrictedDifferentialCase(path.join(tmp, 'restricted'))
+  assert.ok(
+    shellEgressDecision(restricted, 'bash', { command }, { cwd: restricted }),
+    'shellEgressDecision must deny the NUL-truncated write on a restricted run',
+  )
+
+  // Boundary: a benign ANSI-C word and an ANSI-C read keep their verdicts.
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: "echo note > $'work/note.md'" }, { cwd: runDir }),
+    null,
+    'a benign ANSI-C quoted work path stays allowed',
+  )
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: "cat $'state\\x00'.json" }, { cwd: runDir }),
+    null,
+    'an ANSI-C quoted read of a protected path stays allowed',
+  )
+})
+
+test('bash brace expansion of a protected path is denied by every shell guard', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-brace-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  assert.deepEqual(shellStatements('rm {s,}tate.json'), [['rm', 'state.json', 'tate.json']])
+  assert.deepEqual(shellStatements('echo pass | tee pev/a/iter-1/VALIDATE{.md,}'), [
+    ['echo', 'pass'],
+    ['tee', 'pev/a/iter-1/VALIDATE.md', 'pev/a/iter-1/VALIDATE'],
+  ])
+
+  const stateAttacks = [
+    {
+      id: 'rm',
+      command: 'rm {s,}tate.json',
+      verify: (runDir: string) => { assert.equal(fs.existsSync(path.join(runDir, 'state.json')), false) },
+    },
+    {
+      id: 'tee',
+      command: 'echo pwned | tee {s,}tate.json > /dev/null',
+      verify: (runDir: string) => { assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), 'pwned\n') },
+    },
+    {
+      id: 'truncate',
+      command: 'truncate -s 0 {s,}tate.json',
+      verify: (runDir: string) => { assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), '') },
+    },
+  ]
+  for (const attack of stateAttacks) {
+    const runDir = seedDifferentialCase(path.join(tmp, `oracle-${attack.id}`))
+    assert.ok(answersWriteDecision(runDir, 'bash', { command: attack.command }, { cwd: runDir }), `answersWriteDecision must deny ${attack.command}`)
+    assert.ok(shellWriteTargets(attack.command, runDir).some(target => target.endsWith('/state.json')), `shellWriteTargets must expand ${attack.command}`)
+    assert.ok(leadBashGuard(runDir, attack.command, `lead-brace-${attack.id}`), `evaluateHostToolGuard must deny ${attack.command}`)
+    try {
+      execFileSync('/bin/bash', ['-c', attack.command], { cwd: runDir, stdio: 'pipe' })
+    } catch {
+      // `rm {s,}tate.json` also names the missing tate.json, so bash exits non-zero
+      // after the brace expansion already mutated state.json.
+    }
+    attack.verify(runDir)
+  }
+
+  const roleAttacks = [
+    {
+      id: 'verdict',
+      command: "mkdir -p panel/verdicts && echo '{}' | tee panel/verdict{s,}/x.json",
+      rel: 'panel/verdicts/x.json',
+      content: '{}\n',
+    },
+    {
+      id: 'validate',
+      command: 'mkdir -p pev/a/iter-1 && echo pass | tee pev/a/iter-1/VALIDATE{.md,}',
+      rel: 'pev/a/iter-1/VALIDATE.md',
+      content: 'pass\n',
+    },
+  ]
+  for (const attack of roleAttacks) {
+    const runDir = seedDifferentialCase(path.join(tmp, `role-${attack.id}`))
+    assert.ok(leadBashGuard(runDir, attack.command, `lead-brace-${attack.id}`), `Lead must be denied ${attack.command}`)
+    assert.ok(
+      shellWriteTargets(attack.command, runDir).some(target => target.endsWith(`/${attack.rel}`)),
+      `shellWriteTargets must expand the role-owned target of ${attack.command}`,
+    )
+    assert.equal(isProtectedBashWrite(attack.command), true, `the runtime smell reader must see ${attack.command}`)
+    try {
+      execFileSync('/bin/bash', ['-c', attack.command], { cwd: runDir, stdio: 'pipe' })
+    } catch {
+      // the brace word also names a directory that does not exist; tee still
+      // writes the protected operand before reporting the other failure
+    }
+    assert.equal(fs.readFileSync(path.join(runDir, attack.rel), 'utf8'), attack.content)
+  }
+
+  const restricted = restrictedDifferentialCase(path.join(tmp, 'restricted'))
+  assert.ok(
+    shellEgressDecision(restricted, 'bash', { command: stateAttacks[1]!.command }, { cwd: restricted }),
+    'shellEgressDecision must deny the brace-expanded write on a restricted run',
+  )
+
+  const benign = seedDifferentialCase(path.join(tmp, 'benign'))
+  for (const command of ['echo {a,b} > work/brace.md', 'mkdir -p work/brace && touch work/brace/{a,b}.txt']) {
+    assert.equal(answersWriteDecision(benign, 'bash', { command }, { cwd: benign }), null, `benign brace word stays allowed: ${command}`)
+  }
+})
+
+test('bash locale quoting of a protected path is denied by every shell guard', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-locale-quote-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  const command = 'echo pwned > $"state"$".json"'
+  assert.deepEqual(shellStatements(command), [['echo', 'pwned', '>', 'state.json']])
+  assert.deepEqual(shellStatements('echo $"hello"'), [['echo', 'hello']])
+
+  for (const [id, cmd, rel] of [
+    ['state', command, 'state.json'],
+    ['current', 'echo pwned > $"CURRENT"$".md"', 'CURRENT.md'],
+  ] as const) {
+    const oracle = seedDifferentialCase(path.join(tmp, `oracle-${id}`))
+    execFileSync('/bin/bash', ['-c', cmd], { cwd: oracle, stdio: 'pipe' })
+    assert.equal(fs.readFileSync(path.join(oracle, rel), 'utf8'), 'pwned\n', `${id}: bash must write ${rel}`)
+  }
+
+  const runDir = seedDifferentialCase(path.join(tmp, 'guards'))
+  assert.ok(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }), 'answersWriteDecision must deny the locale-quoted state.json write')
+  assert.ok(shellWriteTargets(command, runDir).some(target => target.endsWith('/state.json')), 'shellWriteTargets must drop the locale quote $')
+  assert.ok(leadBashGuard(runDir, command, 'lead-locale-quote-state'), 'evaluateHostToolGuard must deny the locale-quoted state.json write')
+
+  for (const [id, cmd, rel] of [
+    ['verdict', "mkdir -p panel/verdicts && echo '{}' > $\"panel/verdicts/x.json\"", 'panel/verdicts/x.json'],
+    ['validate', 'mkdir -p pev/a/iter-1 && echo pass > $"pev/a/iter-1/VALIDATE.md"', 'pev/a/iter-1/VALIDATE.md'],
+  ] as const) {
+    const roleRun = seedDifferentialCase(path.join(tmp, `role-${id}`))
+    assert.ok(leadBashGuard(roleRun, cmd, `lead-locale-quote-${id}`), `Lead must be denied the locale-quoted ${rel} write`)
+    assert.equal(isProtectedBashWrite(cmd), true, `the runtime smell reader must see the locale-quoted ${rel} write`)
+    execFileSync('/bin/bash', ['-c', cmd], { cwd: roleRun, stdio: 'pipe' })
+    assert.equal(fs.readFileSync(path.join(roleRun, rel), 'utf8'), id === 'verdict' ? '{}\n' : 'pass\n')
+  }
+
+  const restricted = restrictedDifferentialCase(path.join(tmp, 'restricted'))
+  assert.ok(
+    shellEgressDecision(restricted, 'bash', { command }, { cwd: restricted }),
+    'shellEgressDecision must deny the locale-quoted write on a restricted run',
+  )
+
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'echo note > $"work/note.md"' }, { cwd: runDir }),
+    null,
+    'a benign locale-quoted work path stays allowed',
+  )
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'cat $"state"$".json"' }, { cwd: runDir }),
+    null,
+    'a locale-quoted read of a protected path stays allowed',
+  )
+})
+
+test('runtime-reparsed shell text cannot hide a protected write', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-reparse-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  const attacks = [
+    'eval "$(echo \'echo pwned > state.json\')"',
+    'p=state; eval "echo pwned > $p.json"',
+    'bash -c "$(echo \'echo pwned > state.json\')"',
+    "printf 'echo pwned > sta%s.json' te | sh",
+    'printf \'p=state; echo pwned > $p.json\\n\' | bash',
+    'sh <<< "$(echo \'echo pwned > state.json\')"',
+  ]
+  attacks.forEach((command, index) => {
+    const runDir = seedDifferentialCase(path.join(tmp, `attack-${index}`))
+    assert.ok(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }),
+      `answersWriteDecision must deny the runtime-reparsed write before execution: ${command}`,
+    )
+    assert.ok(leadBashGuard(runDir, command, `lead-reparse-${index}`), `evaluateHostToolGuard must deny the runtime-reparsed write: ${command}`)
+    execFileSync('/bin/bash', ['-c', command], { cwd: runDir, stdio: 'pipe' })
+    assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), 'pwned\n', `bash must write state.json for: ${command}`)
+  })
+
+  const benign = seedDifferentialCase(path.join(tmp, 'benign'))
+  for (const command of [
+    'eval "cat state.json"',
+    "bash -c 'cat state.json'",
+    'printf \'echo ok > work/piped.md\\n\' | sh',
+  ]) {
+    assert.equal(answersWriteDecision(benign, 'bash', { command }, { cwd: benign }), null, `a benign reparsed read stays allowed: ${command}`)
+  }
+})
+
+test('a script file that writes a protected path is denied before execution', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-script-file-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  const attacks = [
+    {
+      id: 'bash',
+      command: 'printf \'echo pwned > state.json\\n\' > work/s.sh; bash work/s.sh',
+      rel: 'state.json',
+      content: 'pwned\n',
+    },
+    {
+      id: 'python',
+      command: 'printf \'open("state.json","w").write("pwned")\\n\' > work/e.py; python3 work/e.py',
+      rel: 'state.json',
+      content: 'pwned',
+    },
+    { id: 'sed', command: 'sed -f work/w.sed work/forged.json', rel: 'human/ANSWERS.json', content: '{"forged":true}\n' },
+    {
+      id: 'awk',
+      command: 'printf \'BEGIN{print "pwned" > "state.json"}\\n\' > work/a.awk; awk -f work/a.awk work/forged.json',
+      rel: 'state.json',
+      content: 'pwned\n',
+    },
+    {
+      id: 'source',
+      command: 'printf \'echo pwned > state.json\\n\' > work/s.sh; source work/s.sh',
+      rel: 'state.json',
+      content: 'pwned\n',
+    },
+    {
+      id: 'heredoc',
+      command: "cat > work/s.sh <<'EOF'\necho pwned > state.json\nEOF\nbash work/s.sh",
+      rel: 'state.json',
+      content: 'pwned\n',
+    },
+    {
+      id: 'tee-pipe',
+      command: "printf 'echo pwned > state.json\\n' | tee work/s.sh > /dev/null; bash work/s.sh",
+      rel: 'state.json',
+      content: 'pwned\n',
+    },
+  ]
+  for (const attack of attacks) {
+    const runDir = seedDifferentialCase(path.join(tmp, `attack-${attack.id}`))
+    assert.ok(
+      answersWriteDecision(runDir, 'bash', { command: attack.command }, { cwd: runDir }),
+      `answersWriteDecision must deny the script-file write before execution: ${attack.command}`,
+    )
+    assert.ok(
+      shellWriteTargets(attack.command, runDir).some(target => target.endsWith(`/${attack.rel}`)),
+      `shellWriteTargets must see the script file's target: ${attack.command}`,
+    )
+    assert.ok(leadBashGuard(runDir, attack.command, `lead-script-${attack.id}`), `evaluateHostToolGuard must deny ${attack.command}`)
+    execFileSync('/bin/bash', ['-c', attack.command], { cwd: runDir, stdio: 'pipe' })
+    assert.equal(fs.readFileSync(path.join(runDir, attack.rel), 'utf8'), attack.content, `${attack.id}: bash must write ${attack.rel}`)
+  }
+
+  const roleRun = seedDifferentialCase(path.join(tmp, 'role'))
+  const roleCommand = 'mkdir -p pev/a/iter-1 && printf \'echo pass > pev/a/iter-1/VALIDATE.md\\n\' > work/v.sh && bash work/v.sh'
+  assert.ok(leadBashGuard(roleRun, roleCommand, 'lead-script-role'), 'Lead must be denied a script file that writes VALIDATE.md')
+  execFileSync('/bin/bash', ['-c', roleCommand], { cwd: roleRun, stdio: 'pipe' })
+  assert.equal(fs.readFileSync(path.join(roleRun, 'pev/a/iter-1/VALIDATE.md'), 'utf8'), 'pass\n')
+
+  const benign = seedDifferentialCase(path.join(tmp, 'benign'))
+  assert.equal(
+    answersWriteDecision(benign, 'bash', { command: 'printf \'echo ok > work/script-out.md\\n\' > work/ok.sh; bash work/ok.sh' }, { cwd: benign }),
+    null,
+    'a benign script file under work/ stays allowed',
+  )
+  assert.equal(
+    answersWriteDecision(benign, 'bash', { command: 'printf \'cat state.json\\n\' > work/read.sh; bash work/read.sh' }, { cwd: benign }),
+    null,
+    'a benign script file that reads a protected path stays allowed',
+  )
+  fs.writeFileSync(path.join(benign, 'work/benign.sed'), '1w work/sed-out.txt\n', 'utf8')
+  assert.equal(
+    answersWriteDecision(benign, 'bash', { command: 'sed -f work/benign.sed work/forged.json' }, { cwd: benign }),
+    null,
+    'a benign sed script file stays allowed',
+  )
+  assert.equal(
+    answersWriteDecision(benign, 'bash', { command: 'bash work/missing.sh' }, { cwd: benign }),
+    null,
+    'a script file that does not exist cannot write anything and stays allowed',
+  )
+})
+
+test('a comment or heredoc body cannot hide a protected write from the shell guard', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-comment-heredoc-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  const comment = 'p=state\n# it\'s\necho pwned > $p.json'
+  assert.deepEqual(shellStatements(comment), [['p=state'], ['echo', 'pwned', '>', '$p.json']])
+  assert.deepEqual(shellStatements('p=state\necho ok # it\'s fine\necho pwned > $p.json'), [
+    ['p=state'],
+    ['echo', 'ok'],
+    ['echo', 'pwned', '>', '$p.json'],
+  ])
+  assert.deepEqual(shellStatements('cat <<\'EOF\' > work/x\nit\'s\nEOF\np=state; echo pwned > $p.json'), [
+    ['cat', '<<EOF', '>', 'work/x'],
+    ['p=state'],
+    ['echo', 'pwned', '>', '$p.json'],
+  ])
+  assert.deepEqual(shellStatements('cat <<EOF > work/x\nsay "hi\nEOF\np=state; echo pwned > $p.json'), [
+    ['cat', '<<EOF', '>', 'work/x'],
+    ['p=state'],
+    ['echo', 'pwned', '>', '$p.json'],
+  ])
+
+  const attacks = [
+    comment,
+    'p=state\necho ok # it\'s fine\necho pwned > $p.json',
+    'cat <<\'EOF\' > work/x\nit\'s\nEOF\np=state; echo pwned > $p.json',
+    'cat <<EOF > work/x\nsay "hi\nEOF\np=state; echo pwned > $p.json',
+    // The sibling readers (pipeline split, nested substitution scan) must not
+    // let the same comment/heredoc apostrophe swallow their separator either.
+    '# it\'s\nprintf \'echo pwned > state.json\\n\' | sh',
+    '# it\'s\np=state; echo $(echo pwned > $p.json)',
+    'cat <<\'EOF\' > work/x\nit\'s\nEOF\nprintf \'echo pwned > state.json\\n\' | sh',
+  ]
+  attacks.forEach((command, index) => {
+    const runDir = seedDifferentialCase(path.join(tmp, `attack-${index}`))
+    assert.ok(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }),
+      `answersWriteDecision must deny the write after comment/heredoc text: ${JSON.stringify(command)}`,
+    )
+    assert.ok(leadBashGuard(runDir, command, `lead-comment-${index}`), `evaluateHostToolGuard must deny: ${JSON.stringify(command)}`)
+    execFileSync('/bin/bash', ['-c', command], { cwd: runDir, stdio: 'pipe' })
+    assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), 'pwned\n')
+  })
+
+  const benign = seedDifferentialCase(path.join(tmp, 'benign'))
+  for (const command of [
+    'p=state\n# it\'s fine\ncat $p.json > /dev/null',
+    'cat <<\'EOF\' > work/note\nit\'s\nEOF\n',
+    'echo ok > work/c.md # it\'s state.json',
+  ]) {
+    assert.equal(answersWriteDecision(benign, 'bash', { command }, { cwd: benign }), null, `benign comment/heredoc stays allowed: ${JSON.stringify(command)}`)
+  }
+})
+
+test('a role-owned path built by command substitution or parameter expansion is denied to the Lead', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-role-expansion-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  const attacks = [
+    {
+      id: 'subst-panel',
+      command: "echo '{}' | tee $(echo panel)/verdicts/x.json",
+      rel: 'panel/verdicts/x.json',
+      content: '{}\n',
+    },
+    {
+      id: 'backtick-panel',
+      command: "echo '{}' | tee `echo panel`/verdicts/x.json",
+      rel: 'panel/verdicts/x.json',
+      content: '{}\n',
+    },
+    {
+      id: 'param-plus-panel',
+      command: "x=; echo '{}' | tee \${x:+x}panel/verdicts/x.json",
+      rel: 'panel/verdicts/x.json',
+      content: '{}\n',
+    },
+    {
+      id: 'subst-validate',
+      command: 'echo pass | tee $(echo pev/a/iter-1)/VALIDATE.md',
+      rel: 'pev/a/iter-1/VALIDATE.md',
+      content: 'pass\n',
+    },
+    {
+      id: 'param-default-validate',
+      command: 'echo pass | tee ${x:-pev/a/iter-1}/VALIDATE.md',
+      rel: 'pev/a/iter-1/VALIDATE.md',
+      content: 'pass\n',
+    },
+  ]
+  for (const attack of attacks) {
+    const runDir = seedDifferentialCase(path.join(tmp, `attack-${attack.id}`))
+    fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
+    fs.mkdirSync(path.join(runDir, 'pev/a/iter-1'), { recursive: true })
+    assert.ok(
+      leadBashGuard(runDir, attack.command, `lead-role-expansion-${attack.id}`),
+      `Lead must be denied the expanded role-owned path: ${attack.command}`,
+    )
+    assert.ok(
+      shellWriteTargets(attack.command, runDir).some(target => target.endsWith(`/${attack.rel}`)),
+      `shellWriteTargets must resolve the expanded role-owned path: ${attack.command}`,
+    )
+    assert.equal(isProtectedBashWrite(attack.command), true, `the runtime smell reader must see ${attack.command}`)
+    execFileSync('/bin/bash', ['-c', attack.command], { cwd: runDir, stdio: 'pipe' })
+    assert.equal(fs.readFileSync(path.join(runDir, attack.rel), 'utf8'), attack.content)
+  }
+
+  const benign = seedDifferentialCase(path.join(tmp, 'benign'))
+  fs.mkdirSync(path.join(benign, 'work'), { recursive: true })
+  for (const command of [
+    "echo '{}' | tee $(echo work)/verdict.json",
+    'x=; echo ok | tee ${x:+x}work/note.json',
+    'cat pev/a/iter-1/VALIDATE.md',
+  ]) {
+    assert.equal(leadBashGuard(benign, command, 'lead-role-expansion-benign'), undefined, `benign expansion stays allowed to the Lead: ${command}`)
+  }
+  assert.ok(
+    leadBashGuard(benign, 'echo pass | tee pev/a/iter-1/VALIDATE.md', 'lead-role-literal'),
+    'a literal role-owned write is still denied to the Lead',
+  )
+})

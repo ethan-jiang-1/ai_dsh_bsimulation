@@ -160,3 +160,15 @@ test('uninstall refuses a home that is a file', () => {
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /not a directory/)
 })
+
+test('a failed setup-record removal leaves the profile patch byte-identical', () => {
+  const { home, patch } = temp()
+  const before = readPatch(patch)
+  // A corrupt setup record makes removeSetup throw after reading the registry.
+  fs.writeFileSync(path.join(home, 'bizsim/setup.json'), '{ not json\n')
+  const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--legacy-rows', '--json'])
+  assert.notEqual(result.status, 0, 'a corrupt setup record must fail the uninstall')
+  assert.match(result.stderr, /invalid setup\.json/)
+  assert.equal(readPatch(patch), before, 'the failed uninstall edited the user-owned profile patch')
+  assert.equal(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'), '{ not json\n')
+})

@@ -84,6 +84,8 @@ export interface SessionsService {
   list?: StoreList<SessionsSnapshot> | undefined
   create?: ((opts: { workspaceId?: string; cwd?: string; agentPreset?: string }) => Promise<string> | string) | undefined
   refreshProjections?: ((sessionId: string) => Promise<void> | void) | undefined
+  /** Live retained Session generation; the DSH composer draft is addressed by this binding. */
+  binding?: ((id: string) => unknown) | undefined
 }
 
 export interface WorkspaceItem {
@@ -570,6 +572,16 @@ export interface ClientPluginContext {
   conversation?: {
     blocks?: { set: (id: string, value: ComposerBlockState | undefined) => void } | undefined
     resolveDraftAttachments?: ((ids: readonly string[]) => readonly DraftAttachment[]) | undefined
+    input?: {
+      requestDraftInitialization?: (
+        binding: unknown,
+        options: {
+          prompt?: string | undefined
+          clearPreviousDraft?: boolean | undefined
+          whenDraftExists?: 'replace' | 'append' | 'keep' | undefined
+        },
+      ) => 'applied' | 'preserved' | 'blocked'
+    } | undefined
   } | undefined
   get?: ((name: string) => unknown) | undefined
   inject?: ((deps: readonly string[], fn: (scope: ClientPluginContext) => void) => void) | undefined

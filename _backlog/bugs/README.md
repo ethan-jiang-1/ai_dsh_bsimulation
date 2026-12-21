@@ -6,13 +6,16 @@ procedure is [bug-fix](../../openspec/methods/bug-fix.md).
 
 ## File name and ID
 
-One file per bug: `BUG-<NNN>-<slug>.md`. The ID is the identity; `opened` is the
+One file per bug: `BUG-<ID>-<slug>.md`. `<ID>` is the monotonic number,
+zero-padded to three digits (`BUG-074`); past 999 it carries into four digits
+(`BUG-1000-…`) — allocation, scanning, and gates all parse `\d+`, so no
+rollover change is needed. The ID is the identity; `opened` is the
 date. IDs are monotonic across the active pool, `_backlog/_archive/bugs`, and
 `_backlog/_archive/ledger.json` (`watermark.nextBugIdFloor`), and
 `pnpm backlog:new bug --slug <slug>` allocates the next one and updates the
 counter below. Issues and research threads keep `YYYY-MM-DD-<slug>`.
 
-**下一个缺陷号**：Next BUG ID = 938；已分配 BUG-001..074。
+**下一个缺陷号**：Next BUG ID = 938；已分配 BUG-001..937。
 
 ## Template
 

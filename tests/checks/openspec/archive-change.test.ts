@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { closeout } from '../../../tools/openspec/archive-change.ts'
+import { linkCard } from '../../../tools/backlog/move.ts'
 import { changeFileManifest, checkChangeShape, closeoutLaneEvidenceErrors, impactReconciliationErrors, unrunEvidenceErrors } from '../../../checks/gates/openspec.ts'
 import { ROOT, tempRoot, write } from '../../helpers/paths.ts'
 
@@ -743,4 +744,49 @@ x
     /not the change named by the card/,
   )
   assert.equal(gateCalls, 0)
+})
+
+test('a link-only --issue refuses an archived card', () => {
+  const root = tempRoot()
+  for (const id of ['change-a', 'change-b']) {
+    activeChange(root, id)
+    tasks(root, id)
+    archiveChange(root, id)
+  }
+  const file = write(root, '_backlog/_archive/bugs/BUG-1-archived.md', `---
+status: 已修
+opened: 2026-12-21
+severity: P1
+fix: change-a
+---
+
+# BUG-1: archived card
+
+## 症状
+
+x
+`)
+  const before = fs.readFileSync(file, 'utf8')
+  let gateCalls = 0
+  assert.throws(
+    () => runCloseout(root, {
+      id: 'change-b',
+      issue: 'BUG-1-archived',
+      close: false,
+      gateFn: () => {
+        gateCalls += 1
+        return { ok: true, errors: [] }
+      },
+      indexFn: noIndex,
+      archiveFn: () => { throw new Error('must not touch archived history') },
+    }),
+    /archived/,
+  )
+  assert.equal(gateCalls, 0, 'an archived card is refused before any gate or archive work')
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'the archived card must keep its original fix: change-a')
+  assert.throws(
+    () => linkCard(root, { id: 'BUG-1-archived', change: 'change-b', date: '2026-12-21' }),
+    /archived/,
+  )
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'linkCard must never rewrite an archived card')
 })

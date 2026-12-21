@@ -589,9 +589,9 @@ async function main(): Promise<void> {
     ? 'runtime/reports/test/junit.xml'
     : `runtime/reports/test/junit-${firstSelected}.xml`
 
-  const targets = options.coverage || selected.length > 1 || !firstSelected
-    ? files.map(entry => entry.rel)
-    : (byLane.get(firstSelected) ?? [])
+  const targets = files
+    .filter(entry => selected.includes(entry.lane))
+    .map(entry => entry.rel)
 
   if (targets.length === 0) {
     if (empty.length === selected.length && selected.length === 1 && options.allowEmpty) {

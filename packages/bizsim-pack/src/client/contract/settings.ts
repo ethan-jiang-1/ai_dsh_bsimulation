@@ -41,6 +41,7 @@ export interface SettingsCacheRecord {
   localeSyncing: boolean
   localeError: string | null
   writeSeq: number
+  saveEpoch: number
   writeChain: Promise<RunSettings | null>
   loadSeq: number
   retryTimer: ReturnType<typeof setTimeout> | null
@@ -81,6 +82,7 @@ export function settingsEntry(workspace?: string | null): SettingsCacheRecord | 
       localeSyncing: false,
       localeError: null,
       writeSeq: 0,
+      saveEpoch: 0,
       writeChain: Promise.resolve(null),
       loadSeq: 0,
       retryTimer: null,
@@ -160,6 +162,7 @@ export function loadSettings(workspace?: string | null): Promise<void> {
   }
   const seq = (current.loadSeq += 1)
   const writeSeq = current.writeSeq
+  const saveEpoch = current.saveEpoch
   const generation = settingsGeneration.value
   clearReadRetry(current)
   current.loading = true
@@ -171,7 +174,9 @@ export function loadSettings(workspace?: string | null): Promise<void> {
       return await response.json() as { settings?: RunSettings | null; code?: string }
     })
     .then((data) => {
-      if (seq !== current.loadSeq || writeSeq !== current.writeSeq || generation !== settingsGeneration.value) return
+      const stale = seq !== current.loadSeq || writeSeq !== current.writeSeq
+        || saveEpoch !== current.saveEpoch || generation !== settingsGeneration.value
+      if (stale) return
       current.settings = data.settings ?? null
       current.persisted = current.settings
       current.loading = false
@@ -186,7 +191,9 @@ export function loadSettings(workspace?: string | null): Promise<void> {
       notifySettings(current)
     })
     .catch((err: unknown) => {
-      if (seq !== current.loadSeq || writeSeq !== current.writeSeq || generation !== settingsGeneration.value) return
+      const stale = seq !== current.loadSeq || writeSeq !== current.writeSeq
+        || saveEpoch !== current.saveEpoch || generation !== settingsGeneration.value
+      if (stale) return
       current.loading = false
       current.error = err instanceof Error ? err.message : String(err)
       notifySettings(current)
@@ -232,7 +239,9 @@ export function saveSettings(
   const request = (): Promise<RunSettings | null> => {
     if (generation !== settingsGeneration.value) return Promise.resolve(null)
     const handleSaveError = (err: unknown): null => {
-      if (seq !== current.writeSeq || generation !== settingsGeneration.value) return null
+      if (generation !== settingsGeneration.value) return null
+      current.saveEpoch += 1
+      if (seq !== current.writeSeq) return null
       current.saving = false
       current.settings = current.persisted
       current.failedDraft = next
@@ -259,6 +268,9 @@ export function saveSettings(
         .then(parseSettingsPayload)
         .then((data) => {
           if (generation !== settingsGeneration.value) return current.settings
+          // A save settlement (success or failure) retires every read that was
+          // issued before it: that read may carry a snapshot the save replaced.
+          current.saveEpoch += 1
           const resolved = data.settings ?? null
           if (resolved) current.persisted = resolved
           if (seq !== current.writeSeq) return current.settings

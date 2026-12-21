@@ -78,8 +78,27 @@ function jsonText(data: unknown): string {
   return `${JSON.stringify(data, null, 2)}\n`
 }
 
+/**
+ * The shared table-cell escape. Comment delimiters are broken inside the token
+ * (`<\!--`, `--\>`) so the artifact grammar never reads a source cell as an
+ * HTML comment (G21); the Sources gate reverses these escapes for comparison.
+ */
+function escapeMdCellBody(value: unknown): string {
+  return asText(value)
+    .replaceAll('\\', '\\\\')
+    .replaceAll('|', '\\|')
+    .replaceAll('`', '\\`')
+    .replaceAll('<!--', '<\\!--')
+    .replaceAll('-->', '--\\>')
+}
+
 function escapeMdCell(value: unknown): string {
-  return asText(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll('`', '\\`').replaceAll(/[\r\n]+/g, ' ')
+  return escapeMdCellBody(value).replaceAll(/[\r\n]+/g, ' ')
+}
+
+/** A cell whose value must round-trip exactly: CR/LF become `\r`/`\n` escapes. */
+function escapeMdCellExact(value: unknown): string {
+  return escapeMdCellBody(value).replaceAll('\r', '\\r').replaceAll('\n', '\\n')
 }
 
 function tableRow(cells: readonly unknown[]): string {
@@ -324,13 +343,11 @@ function sourceRow(source: SourceEntry, headers: readonly string[] | null = null
     sensitivity: source.sensitivity,
     note: source.note ?? '',
   }
-  if (headers && headers.length > 0) {
-    return tableRow(headers.map(header => byHeader[header.trim().toLowerCase()] ?? ''))
-  }
-  return tableRow([
-    source.source_id, source.kind, source.locator, source.owner,
-    source.sha256, source.readiness, source.sensitivity, source.note ?? '',
-  ])
+  const names = headers && headers.length > 0
+    ? headers.map(header => header.trim().toLowerCase())
+    : ['source_id', 'kind', 'locator', 'owner', 'sha256', 'readiness', 'sensitivity', 'note']
+  const cells = names.map(name => (name === 'locator' ? escapeMdCellExact(byHeader[name] ?? '') : escapeMdCell(byHeader[name] ?? '')))
+  return `| ${cells.join(' | ')} |`
 }
 
 /** The BASIS text with one source row appended (the JSON is the machine view). */

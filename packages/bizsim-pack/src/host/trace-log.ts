@@ -188,9 +188,9 @@ const SHELL_TIMEOUT_RE = /\n\[timed out after (\d+ms)\]/
 const SHELL_SANDBOX_DENIED_RE = /\n\[sandbox: file access denied[^\]]*\]/
 
 /** True only when a shell command mentions a protected artifact AND performs a write/mutation (not read-only inspection). */
-export function isProtectedBashWrite(command: unknown): boolean {
+export function isProtectedBashWrite(command: unknown, cwd = '/'): boolean {
   if (typeof command !== 'string') return false
-  if (shellWriteTargets(command, '/').some(target => PROTECTED_ARTIFACT_RE.test(target.replaceAll('\\', '/')))) return true
+  if (shellWriteTargets(command, cwd).some(target => PROTECTED_ARTIFACT_RE.test(target.replaceAll('\\', '/')))) return true
   if (!PROTECTED_PATH_IN_CMD_RE.test(command)) return false
   return SHELL_REDIRECT_PROTECTED_RE.test(command)
     || SHELL_MUTATE_PROTECTED_RE.test(command)
@@ -512,7 +512,7 @@ export function detectRuntimeToolSmells(
     || (tool === 'str_replace_editor' && (!isRecord(args) || args.command !== 'view'))
 
   if (isLeadOrUnknown && ((writeTool && protectedTarget !== '')
-    || (SHELL_TOOLS.has(tool) && isProtectedBashWrite(command)))) {
+    || (SHELL_TOOLS.has(tool) && isProtectedBashWrite(command, runDir ?? '/')))) {
     smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: protectedTarget || targetPath || command })
   }
   if (SHELL_TOOLS.has(tool) && SLEEP_POLL_RE.test(command)) {

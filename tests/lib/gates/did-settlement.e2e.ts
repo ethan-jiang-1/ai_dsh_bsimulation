@@ -259,6 +259,55 @@ test('FINAL source map resolves basis ids and evidence files', () => {
   assert.match(missingFile.errors.join('; '), /missing\.md|SRC-999/)
 })
 
+test('every B-*/DEC-*/SRC-* and named evidence file in FINAL sections resolves', () => {
+  const runDir = atReviewed()
+  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0)
+  writeFinal(runDir)
+  const file = final(runDir)
+  const good = fs.readFileSync(file, 'utf8')
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture resolves')
+
+  const body = 'The plan depends on seat pricing and cash.'
+  const cases: Array<[string, string, RegExp]> = [
+    ['unknown basis id', 'B-999', /B-999/],
+    ['unknown decision id', 'DEC-999', /DEC-999/],
+    ['unknown source id', 'SRC-999', /SRC-999/],
+    ['missing markdown evidence', 'deliverables/missing-evidence.md', /missing-evidence\.md/],
+    ['missing pdf evidence', 'deliverables/missing-evidence.pdf', /missing-evidence\.pdf/],
+  ]
+  for (const [label, token, pattern] of cases) {
+    fs.writeFileSync(file, good.replace(`## Key judgments\n\n${body}`, `## Key judgments\n\n${token} cited here.`), 'utf8')
+    const result = runGate(runDir, 'final')
+    assert.equal(result.ok, false, `${label} must fail final`)
+    assert.match(result.errors.join('; '), pattern, label)
+  }
+
+  // A reference outside the source map and Key judgments resolves the same way.
+  fs.writeFileSync(
+    file,
+    good.replace(`## Red team\n\n${body}`, '## Red team\n\nDEC-999 and deliverables/missing-evidence.pdf are named here.'),
+    'utf8',
+  )
+  const other = runGate(runDir, 'final')
+  assert.equal(other.ok, false, 'a reference outside Key judgments must resolve too')
+  assert.match(other.errors.join('; '), /DEC-999/)
+  assert.match(other.errors.join('; '), /missing-evidence\.pdf/)
+
+  // The Evidence map cannot exempt a non-allowlisted evidence extension either.
+  fs.writeFileSync(file, good.replace('| BP |', '| SRC-1, deliverables/missing-evidence.pdf |'), 'utf8')
+  const map = runGate(runDir, 'final')
+  assert.equal(map.ok, false, 'a missing .pdf in the Evidence map must fail')
+  assert.match(map.errors.join('; '), /missing-evidence\.pdf/)
+
+  // Boundary: real ids and an existing case file still resolve.
+  fs.writeFileSync(
+    file,
+    good.replace(`## Key judgments\n\n${body}`, '## Key judgments\n\nB-001 and SRC-1 are settled; see basis/BASIS.md.'),
+    'utf8',
+  )
+  assert.equal(runGate(runDir, 'final').ok, true, runGate(runDir, 'final').errors.join('; '))
+})
+
 test('checkAssessment resolves columns by table headers and rejects bare human reviewer prefix', () => {
   const runDir = atReviewed()
   const reg = register(runDir)
@@ -298,4 +347,3 @@ test('checkAssessment resolves columns by table headers and rejects bare human r
   assert.equal(badCol.ok, false)
   assert.match(badCol.errors.join('; '), /needs a d-id column/i)
 })
-

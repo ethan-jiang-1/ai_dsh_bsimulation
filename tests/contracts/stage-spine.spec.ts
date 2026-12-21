@@ -1,6 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { deriveStageSpine, STAGE_IDS } from '../../packages/bizsim-pack/src/client/contract/stage-spine.ts'
+import { deriveCaseSituation } from '../../packages/bizsim-pack/src/client/contract/situation.ts'
 import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
 import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts'
 import { ZH_INTAKE } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh-intake.ts'
@@ -88,6 +89,20 @@ test('the stage spine degrades to the raw evidence steps for an unknown phase an
   assert.deepEqual(deriveStageSpine(legacy).steps, [{ id: 'frame', state: 'ran' }, { id: 'scenarios', state: 'running' }])
   assert.deepEqual(deriveStageSpine({}).steps, [])
   assert.equal(deriveStageSpine({}).need, 'running')
+})
+
+test('a superseded run is not derived as running and has no active stage', () => {
+  const superseded: ProjectionData = {
+    ...proj('intake', 'decision_review'),
+    run: { id: 'case-x', phase: 'intake', type: 'decision_review', status: 'superseded' },
+  }
+  const spine = deriveStageSpine(superseded)
+  assert.notEqual(spine.need, 'running', 'a superseded terminal run must not claim to be in progress')
+  assert.equal(spine.steps.some(step => step.state === 'active'), false, 'a superseded run must have no active stage')
+  const situation = deriveCaseSituation({ projection: superseded })
+  assert.equal(situation.stage, 'closed')
+  assert.equal(situation.owner, 'none')
+  assert.equal(situation.canAct, false, 'a superseded run accepts no further actions')
 })
 
 test('both dictionaries name the five stages, the need tags and the roadmap line, and the Basis has one word', () => {

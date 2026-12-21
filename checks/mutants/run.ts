@@ -1044,7 +1044,9 @@ function normalizeRepoRelPath(raw: string): string {
 }
 
 function defaultChangedFilesSince(ref: string, root: string): ChangedFilesResult {
-  const res = git(['diff', '--name-only', `${ref}..HEAD`], root)
+  // Rename detection reports only the destination for --name-only; disable it
+  // so a rename contributes both its old and its new path to the selector.
+  const res = git(['diff', '--name-only', '--no-renames', `${ref}..HEAD`], root)
   if (res.status !== 0) {
     const detail = (res.stderr || res.stdout || '').trim() || `git diff failed for ${ref}`
     return { ok: false, files: [], error: detail }

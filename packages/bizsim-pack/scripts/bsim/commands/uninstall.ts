@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { optionalText, validateFlags, type CliCommand } from '../args.ts'
 import { hasBlockRow, removeRows } from '../profile-patch.ts'
+import { errorCodeOf } from '../../../src/lib/value.ts'
 import {
   DEFAULT_PROFILE,
   isGlobalHome,
@@ -9,6 +10,7 @@ import {
   readProfilePatch,
   removeSetup,
   resolveHome,
+  setupPath,
   writeProfilePatch,
 } from '../env.ts'
 
@@ -69,6 +71,7 @@ export const uninstall = {
     let rowsRemoved: string[] = []
     let rowsKept: string[] = []
     let patch: string | null = null
+    let pendingPatch: { readonly file: string; readonly text: string } | null = null
     if (legacy) {
       const current = readProfilePatch(home, profile)
       patch = current.file
@@ -77,11 +80,33 @@ export const uninstall = {
         const outcome = removeRows(current.text, (id, block) => canonical.get(id) === block)
         rowsRemoved = outcome.removed
         rowsKept = [...canonical.keys()].filter(id => !outcome.removed.includes(id) && hasBlockRow(outcome.text, id))
-        if (rowsRemoved.length > 0) writeProfilePatch(current.file, outcome.text)
+        if (rowsRemoved.length > 0) pendingPatch = { file: current.file, text: outcome.text }
       }
     }
 
+    // The setup record is the failure-prone half (a corrupt registry, or a
+    // read-only bizsim directory). Remove it before touching the user-owned
+    // profile patch, so a refusal leaves the patch byte-identical (BUG-906).
+    let setupBefore: Buffer | null = null
+    try {
+      setupBefore = fs.readFileSync(setupPath(home))
+    } catch (error) {
+      if (errorCodeOf(error) !== 'ENOENT') throw error
+    }
     const setupRecord = removeSetup(home, profile).removed.length > 0 ? 'removed' : 'absent'
+    if (pendingPatch !== null) {
+      try {
+        writeProfilePatch(pendingPatch.file, pendingPatch.text)
+      } catch (error) {
+        // The record is already gone: put it back so a failed patch write is
+        // not a partial uninstall either.
+        if (setupBefore !== null) {
+          fs.mkdirSync(path.dirname(setupPath(home)), { recursive: true, mode: 0o700 })
+          fs.writeFileSync(setupPath(home), setupBefore, { mode: 0o600 })
+        }
+        throw error
+      }
+    }
     const pluginRemoveCommand = `dsh plugin --profile ${profile} remove dsh-bizsim-pack`
     const payload = {
       home,

@@ -383,6 +383,59 @@ test('a takeover after rerun cannot reuse a pre-rerun presentation', () => {
   }
 })
 
+test('a null rerun watermark still refuses evidence that predates invalidated_at', () => {
+  const root = tempDir('rerun-null')
+  const home = path.join(root, 'home')
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const ws = path.join(root, 'ws')
+    const runDir = path.join(ws, 'runs', 'case-null-watermark')
+    seedReviewedCase(runDir)
+    setState(runDir, { session_id: 'session-null' })
+    writeFinal(runDir)
+    writeCurrent(runDir)
+    const sessionFile = path.join(home, 'sessions', 'ws', 'session-null', 'session.v4.jsonl')
+    writeSessionEvents(sessionFile, [
+      sessionHeader({ id: 'session-null', cwd: ws }),
+      { type: 'deliverables/presented', seq: 10, data: { files: ['deliverables/FINAL.md'] } },
+    ])
+
+    // The rerun cannot read the linked session log, so its marker has no seq
+    // watermark: max_seq:null. It must still refuse the pre-rerun presentation
+    // once the home is readable again.
+    process.env.DSH_HOME = path.join(root, 'empty-home')
+    rerun.run({ positional: ['rerun', runDir], flags: { reason: 'revise' } })
+    const marker = JSON.parse(fs.readFileSync(path.join(runDir, 'logs/present.invalidated.json'), 'utf8')) as {
+      invalidated_at: string
+      max_seq: number | null
+    }
+    assert.equal(marker.max_seq, null)
+
+    process.env.DSH_HOME = home
+    fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), 'NEW ITERATION FINAL NEVER PRESENTED\n')
+    setState(runDir, { phase: 'closed', status: 'closed_unpublished' })
+    writeCurrent(runDir)
+    assert.throws(
+      () => publishRun(runDir),
+      /present evidence predates the latest rerun/,
+      'a null watermark must not accept a presentation from before invalidated_at',
+    )
+
+    // Boundary: a presentation that really postdates the rerun still publishes.
+    const freshTime = Date.parse(marker.invalidated_at) + 1000
+    fs.appendFileSync(
+      sessionFile,
+      `${JSON.stringify({ type: 'deliverables/presented', seq: 11, time: freshTime, data: { files: ['deliverables/FINAL.md'] } })}\n`,
+    )
+    assert.equal(publishRun(runDir).status, 'accepted_working_view')
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+  }
+})
+
 /** A PEV-C lane for a candidate, with the plan digest the pev gate expects. */
 function writeCandidateLane(runDir: string, candidate: string): void {
   const state = readState(runDir)

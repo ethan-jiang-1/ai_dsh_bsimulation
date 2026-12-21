@@ -244,6 +244,37 @@ test('brief and plan gates accept concrete English prose containing pending or a
   assert.equal(runGate(planRun, 'plan').ok, true, 'Chinese 未知 with 负责人：/路径： must pass')
 })
 
+test('a placeholder in the Evidence map claim cell fails final and brief', () => {
+  const runDir = freshRun({ type: 'quick_review', language: 'zh' } as { type?: string })
+  writeBasis(runDir)
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  mutateState(runDir, (s) => { s.phase = 'reviewed' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  writeFinal(runDir)
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md')
+  const cleanFinal = fs.readFileSync(finalPath, 'utf8')
+  assert.equal(runGate(runDir, 'final').ok, true, 'baseline clean FINAL must pass')
+  assert.equal(runGate(runDir, 'brief').ok, true, 'baseline clean brief must pass')
+
+  for (const token of ['待定', '...', '<claim>', 'TBD.']) {
+    fs.writeFileSync(finalPath, cleanFinal.replace('| summary | B-001 |', `| ${token} | B-001 |`), 'utf8')
+    const finalRes = runGate(runDir, 'final')
+    assert.equal(finalRes.ok, false, `Evidence map claim "${token}" must fail final`)
+    assert.match(finalRes.errors.join('; '), /claim|placeholder/i, token)
+    const briefRes = runGate(runDir, 'brief')
+    assert.equal(briefRes.ok, false, `Evidence map claim "${token}" must fail brief`)
+    assert.match(briefRes.errors.join('; '), /claim|placeholder/i, token)
+  }
+
+  // Boundary: a concrete claim still passes, and a multi-line placeholder body fails final.
+  fs.writeFileSync(finalPath, cleanFinal.replace('| summary | B-001 |', '| seat pricing holds | B-001 |'), 'utf8')
+  assert.equal(runGate(runDir, 'final').ok, true, runGate(runDir, 'final').errors.join('; '))
+  fs.writeFileSync(finalPath, cleanFinal.replace(/## Open gaps\n\n[\s\S]*$/, '## Open gaps\n\n待定\n待定\n'), 'utf8')
+  const multi = runGate(runDir, 'final')
+  assert.equal(multi.ok, false, 'a multi-line placeholder Open gaps must fail final')
+})
+
 test('sources gate resolves SRC refs across CJK delimiters and backticks identically to basis gate', () => {
   // BUG-418: SRC-1、SRC-2, SRC-1，SRC-2, SRC-1；SRC-2, and `SRC-1` must pass both basis and sources gates
   const runDir = freshRun({ type: 'quick_review', language: 'zh' } as { type?: string })

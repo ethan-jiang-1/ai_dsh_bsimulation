@@ -4,7 +4,7 @@
  * Shared across Node (`src/lib/`, `scripts/bsim/`) and browser (`src/client/`).
  * Zero `node:*` imports.
  */
-import { parseUnitSpec } from '../what-if.ts'
+import { parseUnitSpec, unitVocabularyError } from '../what-if.ts'
 import type { SharedSimulationMethod } from './types.ts'
 
 /** Method identifier for Method #2 (`multi-period-cashflow`). */
@@ -207,6 +207,8 @@ function assertScaleFactor(value: number | undefined, label: string): number {
 export function normalizeCashflowCurrency(raw: unknown): string {
   const text = typeof raw === 'string' ? raw.trim() : ''
   if (!text) throw new Error(`currency is required; ${EXPECTED_SHAPE_HINT}`)
+  const vocabulary = unitVocabularyError(text)
+  if (vocabulary) throw new Error(`currency "${text}" is invalid: ${vocabulary}`)
   const spec = parseUnitSpec(text)
   if (!spec.currency || spec.scale !== 'base') {
     throw new Error(`currency "${text}" must be an unscaled ISO currency (e.g. EUR, USD, CNY)`)
@@ -243,6 +245,11 @@ export function validateCashflowUnitConsistency(
       if (isAnchor) {
         errors.push(`${basisId} cash stock anchor unit "" must declare model currency ${normalizedCurrency}`)
       }
+      continue
+    }
+    const vocabulary = unitVocabularyError(rawUnit)
+    if (vocabulary) {
+      errors.push(`${basisId} ${vocabulary}`)
       continue
     }
     const spec = parseUnitSpec(rawUnit)

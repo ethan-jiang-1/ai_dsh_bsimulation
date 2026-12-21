@@ -1,5 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import path from 'node:path'
 import { projectionState } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 import { deriveCaseSituation } from '../../packages/bizsim-pack/src/client/contract/situation.ts'
 import {
@@ -9,11 +10,18 @@ import {
   resetStore,
   setConnectionConnected,
   setSessionUserQuestions,
+  useProcess,
 } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import { mountEnhancements } from '../../packages/bizsim-pack/src/client/contract/enhancements.tsx'
 import { apply } from '../../packages/bizsim-pack/src/client/index.ts'
 import type { ClientPluginContext, ProjectionData, StudioSourceItem } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import { deriveCaseViewModel } from '../../packages/bizsim-pack/src/client/contract/view-model.ts'
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
+import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.ts'
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { freshRun } from '../helpers/run.ts'
+import { writeFile } from '../helpers/paths.ts'
+import { hooksRuntime, settle } from '../helpers/client-hooks.ts'
 
 test('deriveCaseSituation maps every stage, owner, and fault axis deterministically and freezes actions when sync_stale or disconnected', () => {
   // No run yet
@@ -226,6 +234,71 @@ test('store preserves stale projection with syncStale on fetch failure, evicts o
     assert.equal(entry(key).syncStale, false)
   } finally {
     globalThis.fetch = origFetch
+    resetStore()
+  }
+})
+
+test('a panel verdict write changes the fingerprint and refetches process detail', async () => {
+  resetStore()
+  const runtime = hooksRuntime()
+  const runDir = freshRun({ type: 'decision_review' })
+  const key = 'session:probe-panel-verdict'
+  const before = buildProjection(runDir)
+  const detailBefore = buildProcessDetail(runDir, readState(runDir))
+  for (const lens of ['finance', 'operations_delivery', 'outsider_board']) {
+    writeFile(path.join(runDir, 'panel/verdicts', `${lens}.json`), JSON.stringify({
+      lens,
+      verdict: 'conditional',
+      confidence: 3,
+      dissent_note: '',
+      top_risks: ['r1', 'r2'],
+    }))
+  }
+  const after = buildProjection(runDir)
+  const detailAfter = buildProcessDetail(runDir, readState(runDir))
+  assert.notDeepEqual(before.process, after.process, 'the panel verdict write must change the projection process')
+  assert.equal(detailBefore.verdicts?.length ?? 0, 0)
+  assert.equal(detailAfter.verdicts?.length ?? 0, 3)
+
+  const previousFetch = globalThis.fetch
+  let detailCalls = 0
+  let projectionPayload: unknown = before
+  globalThis.fetch = async (input: string | URL | Request): Promise<Response> => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.includes('detail=process')) {
+      detailCalls += 1
+      const body = detailCalls === 1 ? detailBefore : detailAfter
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    return new Response(JSON.stringify(projectionPayload), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  let captured: ReturnType<typeof useProcess> | undefined
+  function Component(): null {
+    captured = useProcess(key)
+    return null
+  }
+  try {
+    load(key)
+    await new Promise(r => setTimeout(r, 20))
+    assert.equal(detailCalls, 0)
+
+    await settle(runtime, Component, {})
+    await settle(runtime, Component, {})
+    assert.equal(detailCalls, 1, 'useProcess fetches the detail once on mount')
+    assert.equal(captured?.data?.verdicts?.length ?? 0, 0)
+
+    const fpBefore = projectionFingerprint(key)
+    projectionPayload = after
+    load(key)
+    await new Promise(r => setTimeout(r, 20))
+    assert.notEqual(projectionFingerprint(key), fpBefore, 'a panel verdict write must change the projection fingerprint')
+    await settle(runtime, Component, {})
+    await settle(runtime, Component, {})
+    assert.equal(detailCalls, 2, 'useProcess must refetch detail after the fingerprint changes')
+    assert.equal(captured?.data?.verdicts?.length ?? 0, 3, 'the Process tab shows the new panel verdicts')
+  } finally {
+    globalThis.fetch = previousFetch
+    runtime.dispose()
     resetStore()
   }
 })

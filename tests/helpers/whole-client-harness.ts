@@ -441,6 +441,7 @@ export function captureBenignSlotCrashes(): {
 
 export interface WholeClientSessionsService {
   refresh?: () => Promise<void>
+  binding?: (id: string) => { ctx: unknown } | undefined
   list?: {
     getSnapshot?: () => {
       ids?: readonly string[]
@@ -479,6 +480,7 @@ export interface WholeClientConversationService {
   }
   input?: {
     getSnapshot?: () => { draft?: string }
+    for?: (actx: unknown) => { state?: { getSnapshot?: () => { draft?: string } } }
   }
 }
 

@@ -1,5 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -243,5 +244,39 @@ test('selectMutants supports --files, --changed-since, zero-match exit, and mutu
   ]) {
     const recErr = selectMutants(args, sample)
     assert.match(recErr.errors.join('\n'), /--record-baseline needs the full set/, args.join(' '))
+  }
+})
+
+test('--changed-since selects a renamed mutated file from its old path', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mutants-changed-since-rename-'))
+  const git = (args: readonly string[]): string => {
+    const res = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    assert.equal(res.status, 0, `git ${args.join(' ')}: ${res.stderr}`)
+    return res.stdout
+  }
+  try {
+    fs.mkdirSync(path.join(root, 'packages/bizsim-pack/src/lib'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'packages/bizsim-pack/src/lib/document.ts'), 'export const x = 1\n')
+    fs.writeFileSync(path.join(root, 'README.md'), 'x\n')
+    git(['init', '-q'])
+    git(['add', '.'])
+    git(['commit', '-q', '-m', 'initial'])
+    git(['mv', 'packages/bizsim-pack/src/lib/document.ts', 'packages/bizsim-pack/src/lib/document-moved.ts'])
+    git(['commit', '-q', '-m', 'rename the mutated module'])
+
+    const selection = selectMutants(
+      ['--changed-since', 'HEAD~1'],
+      [spec('M1', 'renamed module', 'tests/lib/x.spec.ts')],
+      { root },
+    )
+    assert.deepEqual(selection.errors, [])
+    assert.equal(selection.mode, 'changed-since')
+    assert.equal(selection.emptyNotice, null)
+    assert.deepEqual(selection.selected.map(entry => entry.id), ['M1'])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
   }
 })

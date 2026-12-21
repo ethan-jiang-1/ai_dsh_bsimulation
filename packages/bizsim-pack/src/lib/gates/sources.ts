@@ -10,15 +10,20 @@ import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 const KINDS = ['bp', 'local_file', 'url', 'human_statement', 'model_inference', 'tool_output']
 const READINESS = ['evidence_ready', 'reference_only', 'missing', 'stale']
 const SENSITIVITY = ['public', 'internal', 'restricted', 'secret']
-/** Reverse escapeMdCell's backslash, pipe, and backtick escapes for comparison. */
+/** Reverse the research table-cell escapes (backslash, pipe, backtick, comment, CR/LF). */
 function unescapeMdCell(text: string): string {
   let out = ''
   for (let index = 0; index < text.length; index += 1) {
     const ch = text[index] ?? ''
     if (ch === '\\' && index + 1 < text.length) {
       const next = text[index + 1] ?? ''
-      if (next === '\\' || next === '|' || next === '`') {
+      if (next === '\\' || next === '|' || next === '`' || next === '!' || next === '>') {
         out += next
+        index += 1
+        continue
+      }
+      if (next === 'n' || next === 'r') {
+        out += next === 'n' ? '\n' : '\r'
         index += 1
         continue
       }

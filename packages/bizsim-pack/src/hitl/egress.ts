@@ -12,7 +12,11 @@ import {
   redirectTargets,
   sedUsesScriptFile,
   sedWriteTarget,
+  shellCodeOnly,
+  shellHeredocBodies,
   shellPipelines,
+  shellScriptFilesOfStatement,
+  shellStageOutputText,
   shellStatements,
   shellWriteTargets,
   targetDirectoryOf,
@@ -440,6 +444,48 @@ function wrappedShellScript(words: readonly string[]): string | null {
   const hereString = args.indexOf('<<<')
   if (hereString >= 0) return args[hereString + 1] ?? null
   return null
+}
+
+/**
+ * A script word whose value only exists at runtime (a command substitution
+ * placeholder, a backtick, or a bare variable) cannot be read statically, so
+ * the re-parsing channel fails closed instead of trusting a read-only producer.
+ */
+function shellScriptIsDynamic(script: string): boolean {
+  const trimmed = script.trim()
+  if (trimmed === '') return false
+  if (trimmed.includes('$__SUB__') || trimmed.includes('`')) return true
+  const first = trimmed.split(/\s+/)[0] ?? ''
+  return /^\$(?:\{[^}]*\}|[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-])$/.test(first)
+}
+
+/** `eval` joins its arguments with spaces into the script bash parses next. */
+function evalScriptOf(words: readonly string[]): string | null {
+  const { head, args } = statementHead(words)
+  if (head !== 'eval' || args.length === 0) return null
+  return args.join(' ')
+}
+
+/** Keep only redirect tokens (and their targets) after the script has been analysed. */
+function redirectOnlyWords(words: readonly string[]): string[] {
+  const out: string[] = []
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index] ?? ''
+    const match = /^\d*(>>?|<>|<)(.*)$/.exec(word)
+    if (match === null) continue
+    out.push(word)
+    if ((match[2] ?? '').trim() === '' && words[index + 1] !== undefined) {
+      out.push(words[index + 1] ?? '')
+      index += 1
+    }
+  }
+  return out
+}
+
+function awkScriptWrites(content: string): boolean {
+  return /\bsystem\s*\(/i.test(content)
+    || /\|\s*getline\b/i.test(content)
+    || /\b(?:print|printf)\b[^;}\n]*(?:>>?|\|)/i.test(content)
 }
 
 /** Resolve a raw path against `curDir` and match it against every case's protected files and dirs. */
@@ -982,11 +1028,61 @@ function archivePatchMutatesCase(head: string, args: readonly string[], curDir: 
   return targetTouchesAnyCase(archiveTargetDir(head, args, curDir), curDir, cases)
 }
 
+/** Script files a statement executes are command input, not opaque data (BUG-914). */
+function scriptFilesTouched(
+  statement: readonly string[],
+  rawCommand: string,
+  curDir: string,
+  cases: readonly string[],
+  depth: number,
+  startCwd: string,
+): { readonly touched: boolean; readonly entry: ProtectedFile | null } | null {
+  const scriptBase = cases.find(c => curDir === c || curDir.startsWith(`${c}${path.sep}`)) ?? cases[0] ?? curDir
+  for (const file of shellScriptFilesOfStatement(statement, rawCommand, curDir, scriptBase, startCwd)) {
+    if (file.content === null) {
+      // Missing files make bash fail before executing anything; a file that
+      // exists but cannot be read (outside the case, over budget, unreadable)
+      // is a write the guard cannot prove safe, so it fails closed.
+      if (!file.missing) return { touched: true, entry: null }
+      continue
+    }
+    if (SHELLS.has(file.head) || file.head === 'source' || file.head === '.') {
+      const nested = shellCommandTouchesProtected(file.content, depth + 1, curDir, cases)
+      if (nested.touched) return nested
+      continue
+    }
+    if (file.head === 'sed') {
+      for (const line of file.content.split('\n')) {
+        const target = sedWriteTarget([line], [line])
+        if (target !== null && targetNamesOrResolvesProtected(target, curDir, cases)) {
+          return { touched: true, entry: null }
+        }
+      }
+      continue
+    }
+    if (file.head === 'awk' || file.head === 'gawk' || file.head === 'mawk' || file.head === 'nawk') {
+      if (awkScriptWrites(file.content) && mentionsProtectedPath(file.content)) return { touched: true, entry: null }
+      continue
+    }
+    if (INTERPRETER_HEADS.has(file.head)) {
+      // The governed case CLI is executed by its interpreter (`node bin/bsim.mjs
+      // status .`); its subcommand verdict already decides the invocation.
+      if (/(?:^|\/)bin\/bsim(?:\.mjs|\.cmd)?$/i.test(file.path)) continue
+      if (SCRIPT_WRITE_PRIMITIVE.test(file.content) && mentionsProtectedPath(file.content)) {
+        return { touched: true, entry: null }
+      }
+    }
+  }
+  return null
+}
+
 function statementTouchesProtected(
   statement: readonly string[],
   curDir = '',
   cases: readonly string[] = [],
   rawCommand = '',
+  depth = 0,
+  startCwd = curDir,
 ): { readonly touched: boolean; readonly entry: ProtectedFile | null } {
   const withoutSources = statement.filter((word, index) => {
     if (!/^<?$/.test(word) && !/^\d*<$/.test(word)) return true
@@ -995,6 +1091,8 @@ function statementTouchesProtected(
   const directMatch = resolvedStatementMatch(statement, curDir, cases)
   if (directMatch !== null) return { touched: true, entry: directMatch }
   const { head, args } = statementHead(statement)
+  const scriptHit = scriptFilesTouched(statement, rawCommand, curDir, cases, depth, startCwd)
+  if (scriptHit !== null) return scriptHit
   if (head === 'ln' && args.some(arg => /^-[a-zA-Z]*s/.test(arg)) && curDir !== '') {
     const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
     const source = operands[0] ?? ''
@@ -1053,19 +1151,46 @@ function shellCommandTouchesProtected(
   // into a redirect and a bare word.
   const normalized = command.replace(/>\|/g, '>')
   let curDir = initialCwd
-  const { bodies, sanitized } = scanNestedSubstitutions(normalized)
+  // Comment text and heredoc bodies are data; blanking them keeps their quotes
+  // from desynchronising the substitution scanner (BUG-915).
+  const { bodies, sanitized } = scanNestedSubstitutions(shellCodeOnly(normalized))
   for (const body of bodies) {
     const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases)
     if (nested.touched) return nested
   }
+  const heredocBodies = shellHeredocBodies(normalized)
+  let heredocIndex = 0
   const statements = shellStatements(sanitized)
   for (const statement of statements) {
     const script = wrappedShellScript(statement)
     let evalStmt = statement
     if (script !== null) {
+      if (shellScriptIsDynamic(script)) return { touched: true, entry: null }
       const nested = shellCommandTouchesProtected(script, depth + 1, curDir, cases)
       if (nested.touched) return nested
       evalStmt = statement.map(word => (word === script ? '__SCRIPT__' : word))
+    }
+    const evalScript = evalScriptOf(evalStmt)
+    if (evalScript !== null) {
+      if (shellScriptIsDynamic(evalScript)) return { touched: true, entry: null }
+      const nested = shellCommandTouchesProtected(evalScript, depth + 1, curDir, cases)
+      if (nested.touched) return nested
+      evalStmt = redirectOnlyWords(evalStmt)
+    }
+    // The tokenizer skips a heredoc body because it is data for the outer
+    // command; when a shell reads its script from it (`sh <<EOF`), the body is
+    // shell code and must be analysed like `sh -c` (BUG-915).
+    const heredocCount = statement.filter(word => word.startsWith('<<') && !word.startsWith('<<<')).length
+    if (heredocCount > 0) {
+      const bodies = heredocBodies.slice(heredocIndex, heredocIndex + heredocCount)
+      heredocIndex += heredocCount
+      const { head: heredocHead } = statementHead(statement)
+      if (SHELLS.has(heredocHead) && script === null) {
+        for (const body of bodies) {
+          const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases)
+          if (nested.touched) return nested
+        }
+      }
     }
     const { head, args } = statementHead(evalStmt)
     if ((head === 'cd' || head === 'pushd') && curDir !== '') {
@@ -1073,7 +1198,7 @@ function shellCommandTouchesProtected(
       if (target) curDir = canonicalPath(path.resolve(curDir, expandHome(target)))
       if (redirectTargets(evalStmt).length === 0) continue
     }
-    const hit = statementTouchesProtected(evalStmt, curDir, cases, normalized)
+    const hit = statementTouchesProtected(evalStmt, curDir, cases, normalized, depth, initialCwd)
     if (hit.touched) return hit
   }
   // A pipeline hands the path to a consumer in another stage
@@ -1088,6 +1213,19 @@ function shellCommandTouchesProtected(
       return head === 'xargs' || head === 'rm' || head === 'tee' || head === 'sed' || head === 'sh' || head === 'bash'
     })
     if (namesProtected && destructiveStage) return { touched: true, entry: null }
+    // A shell that reads its script from a pipe (`printf … | sh`) executes the
+    // producer's stdout as code; reconstruct it or fail closed (BUG-913).
+    for (let index = 1; index < stages.length; index += 1) {
+      const [first] = shellStatements(stages[index] ?? '')
+      const { head } = statementHead(first ?? [])
+      if (!SHELLS.has(head)) continue
+      if (wrappedShellScript(first ?? []) !== null) continue
+      if (index !== 1) return { touched: true, entry: null }
+      const text = shellStageOutputText(stages[0] ?? '', curDir)
+      if (text === null) return { touched: true, entry: null }
+      const nested = shellCommandTouchesProtected(text, depth + 1, curDir, cases)
+      if (nested.touched) return nested
+    }
   }
   return { touched: false, entry: null }
 }
