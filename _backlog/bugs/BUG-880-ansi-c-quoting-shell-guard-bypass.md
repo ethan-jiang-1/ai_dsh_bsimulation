@@ -49,7 +49,7 @@ shell-parser 差分测试覆盖了引号、反斜杠、glob、展开与 heredoc�
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "ANSI-C quoting of a protected path is denied by every shell guard" tests/hitl/bash-differential.e2e.ts` -> `pnpm exec vitest run --config vitest.config.ts -t "ANSI-C quoting of a protected path is denied by every shell guard" tests/hitl/bash-differential.e2e.ts` -> shellStatements tokenized ## 修复关联
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "ANSI-C quoting of a protected path is denied by every shell guard" tests/hitl/bash-differential.e2e.ts` -> shellStatements tokenized $'state\x2ejson' as $state\x2ejson (not state.json); guard ALLOW
 - 后绿: 同一命令 -> pass（修复后）
 - 变异: `pnpm backlog:prove-red BUG-880-ansi-c-quoting-shell-guard-bypass` -> RED then GREEN（反向补丁见下）
 

@@ -34,7 +34,7 @@
 - 失败类: gate error path / parser budget / containment / state sequence / projection drift / writer roundtrip / CLI exit / shell guard
 - 选层理由: 每条都是 in-process spec（最低真实 seam）或 CLI e2e；无 browser/model 参与。解析器的时耗/超时预算用 .e2e（子进程才能强制超时），其余为 spec。
 - 台阶: 2
-- 实际跑了什么: `pnpm verify:closeout` = `pnpm verify` 32 gates PASS + `pnpm test:spec` 168 files / 1615 tests + `pnpm test:e2e` 68 files / 620 tests；`pnpm test:checks` = 106 files / 873 tests；`pnpm typecheck` PASS；`pnpm build:pack` OK。
+- 实际跑了什么: `pnpm verify:closeout` = `pnpm verify` 32 gates PASS + `pnpm test:spec` 168 files / 1615 tests + `pnpm test:e2e` 68 files / 621 tests；`pnpm test:checks` = 106 files / 873 tests；`pnpm typecheck` PASS；`pnpm build:pack` OK。
 - 证据坐标: design.md Bug cluster 表；各 WP 的 round2-* 测试文件
 - 先红检查: 33 条永久回归在修复前分别红（每卡独立 title）；逐卡 prove-red RED→GREEN。
 - 未执行的检查: none
