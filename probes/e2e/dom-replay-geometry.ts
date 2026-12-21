@@ -70,7 +70,7 @@ export interface SurfaceMatrixGeom {
   overlapButtons?: string[]
   occlusionSamplesCount?: number
   occludedControls?: OcclusionHit[]
-  dshInput?: { present?: boolean; wrapBorderTop?: string; inputBorderTop?: string; contained?: boolean } | null
+  input?: { present?: boolean; borderTop?: string; contained?: boolean } | null
   pageErrors?: string[]
   textSample?: string
 }

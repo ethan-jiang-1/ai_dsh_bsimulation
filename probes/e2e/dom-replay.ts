@@ -1646,7 +1646,7 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
       pngFile: png,
       width,
       height,
-      waitUntil: "Boolean(document.querySelector('#matrix-settings .dsh-input-wrap > input') && document.querySelector('#matrix-brief [aria-expanded]') && document.querySelector('#matrix-process .bsim-state--error') && document.querySelector('#matrix-cases .bsim-case'))",
+      waitUntil: "Boolean(document.querySelector('#matrix-settings input.bsim-input') && document.querySelector('#matrix-brief [aria-expanded]') && document.querySelector('#matrix-process .bsim-state--error') && document.querySelector('#matrix-cases .bsim-case'))",
       waitTimeoutMs: 4000,
       afterNavigate: async ({ send, evaluate }) => {
         const waitForDom = async (expr: string, ms = 2000): Promise<boolean> => {
@@ -1691,11 +1691,10 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
               }
             }
           });
-          const wrap = document.querySelector('#matrix-settings .dsh-input-wrap');
-          const input = wrap ? wrap.querySelector('input') : null;
-          const wr = wrap ? wrap.getBoundingClientRect() : null;
+          const input = document.querySelector('#matrix-settings input.bsim-input');
+          const inputHost = document.querySelector('#matrix-settings');
           const ir = input ? input.getBoundingClientRect() : null;
-          const ws = wrap ? getComputedStyle(wrap) : null;
+          const hr = inputHost ? inputHost.getBoundingClientRect() : null;
           const is = input ? getComputedStyle(input) : null;
           const occlusionSamples = [];
           document.querySelectorAll('.bsim-matrix-card button, .bsim-matrix-card input, .bsim-matrix-card [role="radio"]').forEach((el) => {
@@ -1726,11 +1725,10 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
             overlapButtons,
             occlusionSamplesCount: occlusionSamples.length,
             occludedControls: occlusionSamples.filter((s) => !s.sameOrContained),
-            dshInput: {
-              present: Boolean(wrap && input),
-              wrapBorderTop: ws ? ws.borderTopWidth : '',
-              inputBorderTop: is ? is.borderTopWidth : '',
-              contained: Boolean(wr && ir && ir.left >= wr.left - 1 && ir.right <= wr.right + 1),
+            input: {
+              present: Boolean(input),
+              borderTop: is ? is.borderTopWidth : '',
+              contained: Boolean(ir && hr && ir.left >= hr.left - 1 && ir.right <= hr.right + 1),
             },
             pageErrors: window.__surfaceMatrixErrors || [],
             textSample: (document.body.innerText || ''),
@@ -1758,10 +1756,9 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
       zeroCardOverflow: Boolean(g && (g.cardOverflows ?? []).length === 0),
       pairwiseZeroOverlap: Boolean(g && (g.overlapButtons ?? []).length === 0),
       zeroControlOcclusion: Boolean(g && (g.occlusionSamplesCount ?? 0) > 0 && evaluateOcclusionChecks(g.occludedControls ?? []).ok),
-      dshInputSingleBorderContained: g?.dshInput?.present === true
-        && parseFloat(g.dshInput.wrapBorderTop ?? '') > 0
-        && parseFloat(g.dshInput.inputBorderTop ?? '') === 0
-        && g.dshInput.contained === true,
+      inputBorderContained: g?.input?.present === true
+        && parseFloat(g.input.borderTop ?? '') > 0
+        && g.input.contained === true,
       askOptionsEnterExpandsAndKeepsFocus: Boolean(f && f.initialExpanded === 'false' && f.afterEnterExpanded === 'true' && f.afterEnterHasFocus === true),
       askOptionsEscapeCollapsesAndRestoresFocus: Boolean(f && f.afterEscapeExpanded === 'false' && f.afterEscapeFocusReturned === true),
       noPageErrors: Boolean(g && (g.pageErrors ?? []).length === 0) && view.exceptions.length === 0,
