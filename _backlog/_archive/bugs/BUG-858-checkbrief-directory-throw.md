@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-21
 severity: P1
 source: gate
 fix: 2026-12-21-hostile-artifact-gate-totality
 family: hostile-artifact-gate-totality
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:reviewer-gate-totality
+review_note: 独立 review subagent:reviewer-gate-totality APPROVE after one REQUEST CHANGES cycle; backlog:prove-red BUG-858-checkbrief-directory-throw RED then GREEN
 ---
 
 # BUG-858: checkBrief throws ArtifactReadError instead of returning {ok:false} when ASSESSMENT.md is a directory

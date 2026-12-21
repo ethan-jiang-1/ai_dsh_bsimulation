@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-21
 severity: P1
 source: gate
 fix: 2026-12-21-hostile-artifact-gate-totality
 family: hostile-artifact-gate-totality
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:reviewer-gate-totality
+review_note: 独立 review subagent:reviewer-gate-totality 首轮 REQUEST CHANGES → 补 gateData sweep + 直调矩阵 + 两卡已落修 → APPROVE; backlog:prove-red BUG-857-hostile-artifact-gate-totality-gaps RED then GREEN
 ---
 
 # BUG-857: state.json missing leaks the absolute run dir in gate errors
