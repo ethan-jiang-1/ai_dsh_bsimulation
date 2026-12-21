@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -48,7 +48,34 @@ node tools/openspec/archive-change.ts no-such-change-xyz \
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "an archived card does not close out a nonexistent change id" tests/checks/openspec/archive-change.test.ts` -> archive-change returned already:true for a nonexistent change id (Missing expected exception)
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-871-openspec-archive-unknown-change-archived-card` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/tools/openspec/archive-change.ts a/tools/openspec/archive-change.ts
+index bfdbe507..cb5d9892 100644
+--- b/tools/openspec/archive-change.ts
++++ a/tools/openspec/archive-change.ts
+@@ -156,16 +156,11 @@ export function closeout(root: string, {
+   const located = issue ? findCard(root, issue) : null
+   if (issue && !located) throw new Error(`card not found: ${issue}`)
+   const card = issue ? readCard(root, issue) : null
+-  const change = resolveChange(root, id)
+   if (close && archivedCard(card)) {
+-    if (!change) throw new Error(`cannot close ${issue}: change not found: ${id}`)
+-    const named = namedChangesOf(card)
+-    if (named.length > 0 && !named.includes(change.id)) {
+-      throw new Error(`cannot close ${issue}: ${id} is not the change named by the card (${named.join(', ')})`)
+-    }
+     return { id, issue, closed: false, already: true }
+   }
+ 
++  const change = resolveChange(root, id)
+   const activeChange = Boolean(change && !change.archived)
+   const today = date ?? (now instanceof Date
+     ? localDate(now)
+```
 
 ## 修复关联
 

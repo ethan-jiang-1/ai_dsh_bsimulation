@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P0
 source: contract
@@ -46,7 +46,60 @@ state-sequence invariant 只走同 session 的 rerun→present→publish；Round
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a takeover after rerun cannot reuse a pre-rerun presentation" tests/lib/run/state-sequence-invariants.spec.ts` -> Missing expected exception: a takeover after a rerun must not drop the watermark
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-877-session-takeover-drops-rerun-watermark` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/publish.ts a/packages/bizsim-pack/src/lib/publish.ts
+index fe1593b1..e533ad5d 100644
+--- b/packages/bizsim-pack/src/lib/publish.ts
++++ a/packages/bizsim-pack/src/lib/publish.ts
+@@ -145,16 +145,6 @@ export function publishRun(runDir: string): RunState {
+     fail(runDir, 'cannot publish: present invalidation marker is unreadable; present FINAL again')
+   }
+   const watermarkApplies = invalidation !== null && invalidation.sessionId === state.session_id
+-  // A rerun watermark belongs to the session it was captured from. A takeover
+-  // changes the linked session while the marker stays; reading that as "no
+-  // watermark" let a pre-rerun presentation publish the new FINAL (BUG-877).
+-  // Evidence from a different session only counts when it is provably newer
+-  // than the rerun (a real v4 event carries its time; a receipt its presented_at).
+-  const foreignWatermark = invalidation !== null && !watermarkApplies
+-  const afterInvalidation = (time: unknown): boolean => {
+-    const ms = typeof time === 'number' ? time : typeof time === 'string' ? Date.parse(time) : Number.NaN
+-    return invalidation !== null && Number.isFinite(ms) && ms >= invalidation.at
+-  }
+   if (invalidation !== null && receipt !== null) {
+     const presentedAt = Date.parse(receipt.presented_at)
+     const staleSeq = watermarkApplies && invalidation.maxSeq !== null
+@@ -183,22 +173,15 @@ export function publishRun(runDir: string): RunState {
+     }
+     const found = scan(
+       lookup.log,
+-      (event) => {
+-        if (!isPresentedFinal(event, final.path, runDir)) return false
+-        if (invalidation === null) return true
+-        if (watermarkApplies) {
+-          return invalidation.maxSeq === null
+-            || (typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.maxSeq)
+-        }
+-        // Foreign watermark: only a presentation newer than the rerun counts.
+-        return afterInvalidation(event.time)
+-      },
++      event => isPresentedFinal(event, final.path, runDir)
++        && (!watermarkApplies || invalidation.maxSeq === null
++          || (typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.maxSeq)),
+     )
+     if (!found.ok) {
+       fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${errorMessageOf(found.error)}`)
+     }
+     if (!found.event) {
+-      if ((watermarkApplies && invalidation.maxSeq !== null) || foreignWatermark) {
++      if (watermarkApplies && invalidation.maxSeq !== null) {
+         fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
+       }
+       const outside = scan(
+```
 
 ## 修复关联
 

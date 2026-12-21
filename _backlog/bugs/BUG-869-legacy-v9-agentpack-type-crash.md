@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -48,7 +48,28 @@ hostile-artifact 矩阵没有 legacy v9 `agent_pack` 身份形状，也没有 `{
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "legacy v9 agent_pack wrong types return gate data" tests/lib/gates/round2-gate-totality.spec.ts` -> checkAgentPack must not throw on a legacy agent_pack: Cannot convert object to primitive value
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-869-legacy-v9-agentpack-type-crash` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/state.ts a/packages/bizsim-pack/src/lib/state.ts
+index 3fbc37f0..30a3bfac 100644
+--- b/packages/bizsim-pack/src/lib/state.ts
++++ a/packages/bizsim-pack/src/lib/state.ts
+@@ -268,11 +268,6 @@ function validateLanguageAndSimulation(state: Record<string, unknown>): void {
+ }
+ 
+ function validatePackAndMigration(state: Record<string, unknown>): void {
+-  if (state.agent_pack !== null && state.agent_pack !== undefined && !isAgentPack(state.agent_pack)) {
+-    // A present agent_pack is an identity tuple at every schema: legacy v9 was
+-    // the hole that let non-string name/version reach describeAgentPack.
+-    throw new Error('agent_pack must name, version, and digest the pack')
+-  }
+   if (typeof state.run_schema_version === 'number' && state.run_schema_version >= 10 && !isAgentPack(state.agent_pack)) {
+     throw new Error('agent_pack must name, version, and digest the pack for run_schema_version 10')
+   }
+```
 
 ## 修复关联
 

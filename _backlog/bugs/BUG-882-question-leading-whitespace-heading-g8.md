@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -50,7 +50,25 @@ BUG-842 的回归只测 `- phase:` 形状的问题；没有 `writeRunMd → read
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a leading-whitespace heading question is refused before the case is published" tests/lib/run/round2-question-roundtrip.spec.ts` -> Missing expected exception: question "  ## Next" must be refused at init
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-882-question-leading-whitespace-heading-g8` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/init.ts a/packages/bizsim-pack/src/lib/init.ts
+index 46826454..61f5fe24 100644
+--- b/packages/bizsim-pack/src/lib/init.ts
++++ a/packages/bizsim-pack/src/lib/init.ts
+@@ -182,7 +182,7 @@ function renderValidatedRunMd(
+   }
+   // A question that begins as structure is parsed as something else even when the
+   // document stays legal; refuse the shape before the round-trip check.
+-  if (startsAsBlockStructure(question) || startsAsBlockStructure(question.trim())) {
++  if (startsAsBlockStructure(question)) {
+     throw new Error(`question would be read as structure: ${JSON.stringify(question.slice(0, 40))}`)
+   }
+   // A legal document can still have swallowed the question: a heading-looking or
+```
 
 ## 修复关联
 

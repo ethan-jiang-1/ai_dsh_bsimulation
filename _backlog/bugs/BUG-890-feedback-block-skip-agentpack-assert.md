@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P2
 source: contract
@@ -49,7 +49,35 @@ advance  status= 2   bsim: agent pack mismatch: …
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "feedback and block refuse an agent_pack mismatch without writing" tests/cli/agent-pack-writers.e2e.ts` -> feedback exited 0 (expected 2) under an agent_pack mismatch
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-890-feedback-block-skip-agentpack-assert` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+index 5c263971..d4d83a94 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+@@ -70,7 +70,6 @@ export const block = {
+   run({ positional, flags }) {
+     validateFlags(flags, block.flags)
+     const runDir = requireDir(positional[1])
+-    assertAgentPack(runDir)
+     const reason = requireText(flags, 'reason')
+     withLock(runDir, () => {
+       const state = readState(runDir)
+@@ -110,9 +109,7 @@ export const feedback = {
+   },
+   run({ positional, flags }) {
+     validateFlags(flags, feedback.flags)
+-    const runDir = requireDir(positional[1])
+-    assertAgentPack(runDir)
+-    const row = appendFeedback(runDir, {
++    const row = appendFeedback(requireDir(positional[1]), {
+       source: optionalText(flags, 'source', 'human'),
+       text: requireText(flags, 'text'),
+       disposition: optionalText(flags, 'disposition', 'pending'),
+```
 
 ## 修复关联
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -46,7 +46,41 @@ Round 1 只覆盖 café 的 NFC/NFD；没有 `ß`/`ss`、`ς`/`σ` 的 full case
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "tar import rejects entries that collide under host case folding" tests/lib/run/round2-containment-residuals.spec.ts` -> Missing expected exception: notes/aß.md and notes/ass.md collide under host case folding
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-865-tar-unicode-casefold-collision` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/case-tar.ts a/packages/bizsim-pack/src/lib/case-tar.ts
+index 30c3fee2..46eba11b 100644
+--- b/packages/bizsim-pack/src/lib/case-tar.ts
++++ a/packages/bizsim-pack/src/lib/case-tar.ts
+@@ -124,15 +124,6 @@ export function safeArchivePath(rel: unknown): boolean {
+   return segments.every(segment => segment !== '' && segment !== '.' && segment !== '..')
+ }
+ 
+-/**
+- * Fold a path the way a case-insensitive host compares it. Plain `toLowerCase`
+- * leaves ß/ss, ς/σ and ẞ/ss distinct, so round-trip through upper case to catch
+- * full Unicode case folding (the host folds those names onto one inode).
+- */
+-function foldArchiveCase(rel: string): string {
+-  return rel.normalize('NFC').toLowerCase().toUpperCase().toLowerCase().normalize('NFC')
+-}
+-
+ /** Build a deterministic USTAR archive buffer. `entries` is [{path, data}] in final order. */
+ export function buildTar(entries: readonly TarEntryInput[]): Buffer {
+   const chunks: Buffer[] = []
+@@ -234,7 +225,7 @@ export function readTar(file: string): Map<string, Buffer> {
+     if (Buffer.byteLength(rel, 'utf8') > MAX_PATH_BYTES) throw new Error(`tar path is too long: ${rel}`)
+     if (!safeArchivePath(rel)) throw new Error(`unsafe archive path: ${rel}`)
+     if (type !== 0 && type !== 0x30) throw new Error(`unsupported tar entry type for ${rel}`)
+-    const lower = foldArchiveCase(rel)
++    const lower = rel.normalize('NFC').toLowerCase()
+     if (files.has(rel)) throw new Error(`duplicate tar entry: ${rel}`)
+     if (seenLower.has(lower)) throw new Error(`case-insensitive duplicate tar entry: ${rel}`)
+     seenLower.add(lower)
+```
 
 ## 修复关联
 

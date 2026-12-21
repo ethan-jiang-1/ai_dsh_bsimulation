@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -47,7 +47,47 @@ plan = docs [["verify:fast"],["test:docs"]]
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a pack source renamed into docs keeps the pack lane" tests/checks/dev/pre-push-route.test.ts` -> a committed rename keeps the old path: docs/gate.md
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-872-prepush-rename-destination-only` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/tools/dev/pre-push.ts a/tools/dev/pre-push.ts
+index 690a5031..7e4eba3e 100644
+--- b/tools/dev/pre-push.ts
++++ a/tools/dev/pre-push.ts
+@@ -241,23 +241,19 @@ export function changedBase(cwd: string = ROOT): string | null {
+ /** Read the changed paths from git, or null when git cannot answer (fail safe). */
+ export function changedPaths(cwd: string = ROOT, base: string | null = changedBase(cwd)): string[] | null {
+   try {
+-    // Rename detection reports only the destination for `--name-only`. Disable
+-    // it so a rename contributes both its old and its new path to the router.
+     const diff = base
+-      ? gitOut(cwd, ['diff', '--no-renames', '--name-only', `${base}..HEAD`])
++      ? gitOut(cwd, ['diff', '--name-only', `${base}..HEAD`])
+       : (() => {
+         try {
+-          return gitOut(cwd, ['diff', '--no-renames', '--name-only', 'HEAD~1'])
++          return gitOut(cwd, ['diff', '--name-only', 'HEAD~1'])
+         } catch {
+-          return gitOut(cwd, ['show', '--no-renames', '--name-only', '--pretty=format:', 'HEAD'])
++          return gitOut(cwd, ['show', '--name-only', '--pretty=format:', 'HEAD'])
+         }
+       })()
+-    // `git status --porcelain --no-renames` likewise prints a renamed file as
+-    // a deleted old path and an added new path on separate rows.
+-    const status = gitOut(cwd, ['status', '--porcelain', '--no-renames'])
+-      .split('\n')
+-      .filter(Boolean)
+-      .map(line => line.slice(3).trim())
++    const status = gitOut(cwd, ['status', '--porcelain']).split('\n').filter(Boolean).map((line) => {
++      const raw = line.slice(3).trim()
++      return raw.includes(' -> ') ? raw.split(' -> ').pop() ?? raw : raw
++    })
+     return [...diff.split('\n').filter(Boolean), ...status]
+   } catch {
+     return null
+```
 
 ## 修复关联
 

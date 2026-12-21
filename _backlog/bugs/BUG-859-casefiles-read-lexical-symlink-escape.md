@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P0
 source: contract
@@ -51,7 +51,80 @@ Round 1 的 symlink+`..` 回归用 `jump -> a/b/c`，walker 本身落到 case �
 
 ## 红绿证据
 
-未修（调查中）。修就绪时补先红/后绿与 reverse diff。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "caseFiles.read reads the canonical target, not the lexical path" tests/lib/run/round2-read-containment.spec.ts` -> caseFiles.path returned the lexical path instead of the canonical contained target
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-859-casefiles-read-lexical-symlink-escape` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/read.ts a/packages/bizsim-pack/src/lib/read.ts
+index 2b06dc1d..440986b4 100644
+--- b/packages/bizsim-pack/src/lib/read.ts
++++ a/packages/bizsim-pack/src/lib/read.ts
+@@ -30,14 +30,6 @@ function artifactListError(error: unknown, root: string, resolved: string, targe
+   })
+ }
+ 
+-function artifactUnreadableError(error: unknown, root: string, resolved: string, target: string): Error {
+-  const shown = artifactShownPath(root, resolved, target)
+-  return Object.assign(new Error(`${shown}: is unreadable, not a regular file`), {
+-    code: errorCodeOf(error),
+-    syscall: 'lstat',
+-  })
+-}
+-
+ export interface ReadTextOk {
+   readonly ok: true
+   readonly status: 'ok'
+@@ -221,31 +213,24 @@ export function isArtifactReadError(error: unknown): boolean {
+ export function caseFiles(runDir: string): CaseFilesHandle {
+   const root = path.resolve(runDir)
+   const contained = (target: string): ContainedPath => assertContainedPath(root, target).target
++  const lexical = (target: string): ContainedPath => (
++    path.isAbsolute(target) ? path.resolve(target) : path.resolve(root, target)
++  ) as ContainedPath
+   return {
+     root,
+     /** The contained absolute path (for a parser that needs a path, not text). */
+     path(target: string): ContainedPath {
+-      return contained(target)
++      contained(target)
++      return lexical(target)
+     },
+     exists(target: string): boolean {
+-      const resolved = contained(target)
+-      try {
+-        fs.statSync(resolved)
+-        return true
+-      } catch (error) {
+-        if (isMissingFsError(error)) return false
+-        if (errorCodeOf(error) === undefined) throw error
+-        // existsSync answered false for an EACCES parent, so a gate reported the
+-        // existing artifact as missing (BUG-888). An entry that cannot be
+-        // stat'ed is unreadable data naming the artifact, never missing.
+-        throw artifactUnreadableError(error, root, resolved, target)
+-      }
++      return fs.existsSync(contained(target))
+     },
+     read(target: string): string {
+       const resolved = contained(target)
+       try {
+         assertRegularFileStat(resolved, root, target)
+-        return fs.readFileSync(resolved, 'utf8')
++        return fs.readFileSync(lexical(target), 'utf8')
+       } catch (error) {
+         // A directory or a permission failure is data the gate names, never a
+         // kernel errno the operator has to decode (CHARTER §3), and never a
+@@ -358,8 +343,7 @@ export function finalFile(runDir: string): FinalFileInfo {
+     stat = fs.lstatSync(target)
+   } catch (error) {
+     if (isMissingFsError(error)) stat = null
+-    else if (errorCodeOf(error) === undefined) throw error
+-    else throw artifactUnreadableError(error, root, target, 'deliverables/FINAL.md')
++    else throw error
+   }
+   return {
+     path: target,
+```
 
 ## 修复关联
 

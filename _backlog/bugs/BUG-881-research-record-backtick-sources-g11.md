@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -49,7 +49,63 @@ checkBasis -> 同一 G11
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "research record round-trips a backtick and backslash URL through checkSources" tests/lib/run/round2-writer-roundtrip.spec.ts` -> checkSources: G11: table under "Sources" row 2 has 3 cells, header has 8
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-881-research-record-backtick-sources-g11` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/sources.ts a/packages/bizsim-pack/src/lib/gates/sources.ts
+index ce236159..74ee4c15 100644
+--- b/packages/bizsim-pack/src/lib/gates/sources.ts
++++ a/packages/bizsim-pack/src/lib/gates/sources.ts
+@@ -10,24 +10,6 @@ import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
+ const KINDS = ['bp', 'local_file', 'url', 'human_statement', 'model_inference', 'tool_output']
+ const READINESS = ['evidence_ready', 'reference_only', 'missing', 'stale']
+ const SENSITIVITY = ['public', 'internal', 'restricted', 'secret']
+-/** Reverse escapeMdCell's backslash, pipe, and backtick escapes for comparison. */
+-function unescapeMdCell(text: string): string {
+-  let out = ''
+-  for (let index = 0; index < text.length; index += 1) {
+-    const ch = text[index] ?? ''
+-    if (ch === '\\' && index + 1 < text.length) {
+-      const next = text[index + 1] ?? ''
+-      if (next === '\\' || next === '|' || next === '`') {
+-        out += next
+-        index += 1
+-        continue
+-      }
+-    }
+-    out += ch
+-  }
+-  return out
+-}
+-
+ const SOURCE_COLUMNS = ['source_id', 'kind', 'locator', 'owner', 'sha256', 'readiness', 'sensitivity'] as const
+ const COVERAGE_COLUMNS = ['item', 'requirement', 'state', 'route'] as const
+ const COVERAGE_ROUTES = /^(human_now|hard_stop|research_batch|revisit:)/i
+@@ -197,7 +179,7 @@ function checkSourceTable(
+     const json = byId.get(id)
+     if (json) {
+       for (const field of ['kind', 'locator', 'owner', 'readiness', 'sensitivity', 'sha256']) {
+-        const markdown = unescapeMdCell(cell(row, field))
++        const markdown = cell(row, field).replaceAll('\\|', '|')
+         const ledger = asText(json[field]).trim()
+         if (markdown && ledger && markdown !== ledger) {
+           errors.push(`${id} ${field} disagrees between ## Sources (${markdown}) and basis/sources.json (${ledger})`)
+diff --git b/packages/bizsim-pack/src/lib/research.ts a/packages/bizsim-pack/src/lib/research.ts
+index b425ed93..f24e7028 100644
+--- b/packages/bizsim-pack/src/lib/research.ts
++++ a/packages/bizsim-pack/src/lib/research.ts
+@@ -79,7 +79,7 @@ function jsonText(data: unknown): string {
+ }
+ 
+ function escapeMdCell(value: unknown): string {
+-  return asText(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll('`', '\\`').replaceAll(/[\r\n]+/g, ' ')
++  return asText(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll(/[\r\n]+/g, ' ')
+ }
+ 
+ function tableRow(cells: readonly unknown[]): string {
+```
 
 ## 修复关联
 

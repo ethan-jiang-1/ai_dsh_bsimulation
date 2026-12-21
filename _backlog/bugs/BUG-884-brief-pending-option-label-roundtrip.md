@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -49,7 +49,47 @@ Round 1 的 writeBrief→checkBrief 语料缺 placeholder 形状的单行字符�
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "writeBrief refuses or escapes a pending: ask option label" tests/lib/gates/round2-brief-roundtrip.spec.ts` -> `pnpm exec vitest run --config vitest.config.ts -t "writeBrief refuses or escapes a pending: ask option label" tests/lib/gates/round2-brief-roundtrip.spec.ts` -> writeBrief ok=true but checkBrief ok=false (placeholder: - pending: x ...)
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-884-brief-pending-option-label-roundtrip` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/brief-core.ts a/packages/bizsim-pack/src/lib/brief-core.ts
+index 209662a9..218fe1e0 100644
+--- b/packages/bizsim-pack/src/lib/brief-core.ts
++++ a/packages/bizsim-pack/src/lib/brief-core.ts
+@@ -159,5 +159,2 @@ const INLINE_PLACEHOLDER = [
+   /^Cited\s+[A-Z]+-\d+\.?$/i,
+-  // checkBrief.isPlaceholderLine rejects rendered `- pending: ...` option
+-  // lines; the writer must refuse the same value before rendering (BUG-884).
+-  /^\(?pending\s*:/i,
+ ]
+@@ -201,18 +198,2 @@ export function briefDigest(runDir: string, brief: unknown): string {
+ 
+-/** Bound JSON nesting so recursive brief validation never overflows the stack. */
+-function exceedsJsonDepth(value: unknown, max = 64): boolean {
+-  const stack: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }]
+-  while (stack.length > 0) {
+-    const current = stack.pop()
+-    if (!current) break
+-    if (current.depth > max) return true
+-    if (Array.isArray(current.value)) {
+-      for (const item of current.value) stack.push({ value: item, depth: current.depth + 1 })
+-    } else if (isRecord(current.value)) {
+-      for (const item of Object.values(current.value)) stack.push({ value: item, depth: current.depth + 1 })
+-    }
+-  }
+-  return false
+-}
+-
+ export function readBrief(runDir: string): { brief: DecisionBrief | null; text: string | null } {
+@@ -226,5 +207,2 @@ export function readBrief(runDir: string): { brief: DecisionBrief | null; text:
+   if (!isRecord(brief)) throw new Error('assessment/DECISION.json must contain a JSON object')
+-  if (exceedsJsonDepth(brief)) {
+-    throw Object.assign(new Error('assessment/DECISION.json nesting depth exceeds 64'), { code: 'EINVAL', syscall: 'read' })
+-  }
+   return { brief, text: rawText }
+```
 
 ## 修复关联
 

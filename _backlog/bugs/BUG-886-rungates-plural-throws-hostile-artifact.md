@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P2
 source: contract
@@ -47,7 +47,43 @@ runGates(runDir, ['brief']) -> THREW Error EISDIR
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "runGates returns data for a legacy run with a directory RUN_RECORD.md" tests/lib/gates/round2-gate-totality.spec.ts` -> runGates must return data instead of throwing: RUN_RECORD.md: is a directory, not a regular file
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-886-rungates-plural-throws-hostile-artifact` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/check.ts a/packages/bizsim-pack/src/lib/check.ts
+index 1119af6e..acb17226 100644
+--- b/packages/bizsim-pack/src/lib/check.ts
++++ a/packages/bizsim-pack/src/lib/check.ts
+@@ -142,23 +142,12 @@ function evaluate(
+ export function runGates(
+   runDir: string,
+   gates: readonly string[],
+-  version?: number | null,
++  version: number | null = runSchemaVersion(runDir),
+   options: GateEvalOptions = {},
+ ): GateAggregateResult {
+-  let resolvedVersion: number | null
+-  if (version !== undefined) resolvedVersion = version
+-  else {
+-    try {
+-      resolvedVersion = runSchemaVersion(runDir)
+-    } catch (error) {
+-      // The plural entry reads the same state as runGate: a hostile record is
+-      // data, never a throw out of the aggregate (BUG-886).
+-      return { ok: false, errors: [errorMessageOf(error)], parts: [], legacy: [] }
+-    }
+-  }
+   const parts = gates.flatMap((name): NamedGateResult[] => {
+-    if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES, resolvedVersion, options).parts
+-    return [evaluateGate(runDir, name, resolvedVersion, options)]
++    if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES, version, options).parts
++    return [evaluateGate(runDir, name, version, options)]
+   })
+   return {
+     ok: parts.every(part => part.ok),
+```
 
 ## 修复关联
 

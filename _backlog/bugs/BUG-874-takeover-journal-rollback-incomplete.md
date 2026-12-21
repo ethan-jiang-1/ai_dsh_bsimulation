@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -49,7 +49,65 @@ BUG-831 回归只比 `state.json` 的 owner/revision；没有对 `journal.md`（
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a failed takeover leaves journal.md unchanged" tests/lib/host/round2-takeover-journal.spec.ts` -> journal.md gained session released for takeover: session-old -> session-new after a failed takeover
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-874-takeover-journal-rollback-incomplete` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
+index cefabed4..b98cefc7 100644
+--- b/packages/bizsim-pack/src/host/workspace.ts
++++ a/packages/bizsim-pack/src/host/workspace.ts
+@@ -7,9 +7,7 @@ import { releaseOwnerForTakeover } from '../lib/trace.ts'
+ import { refreshCaseCliShims } from '../lib/pack-accept.ts'
+ import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
+ import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
+-import { readState, withLock, type RunState } from '../lib/state.ts'
+-import { deriveCompass } from '../lib/navigation.ts'
+-import { writeTransaction } from '../lib/write.ts'
++import { readState, withLock, writeCurrent, writeStateAtomic, type RunState } from '../lib/state.ts'
+ import { hostService, hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
+ 
+ /** The renderable-run predicate shared with the cockpit (`lib/read.ts`). */
+@@ -951,18 +949,12 @@ export async function enterSession(
+   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' }
+   const wasView = isHostViewSession(ctx, sessionId)
+   let takeoverSnapshot: RunState | null = null
+-  // The takeover release appends a journal line in the same commit as the
+-  // owner change (BUG-874). A failed workingDirectory.set must restore that
+-  // line too, or the state and the journal disagree about who owns the run.
+-  let takeoverJournal: string | null = null
+   if (mode === 'bind' && takeover && check.owner && check.owner !== sessionId) {
+     // Release the prior non-live owner BEFORE mutating workingDirectory so
+     // any release failure leaves directory untouched and the synchronous
+     // session/event from service.set does not observe a foreign owner.
+     try {
+       takeoverSnapshot = readState(run)
+-      const files = caseFiles(run)
+-      takeoverJournal = files.exists('journal.md') ? files.read('journal.md') : null
+       releaseOwnerForTakeover(run, check.owner, sessionId)
+     } catch (error) {
+       return { error: `could not transfer ownership of ${run}: ${errorMessageOf(error)}` }
+@@ -982,16 +974,8 @@ export async function enterSession(
+         withLock(run, () => {
+           const current = readState(run)
+           if (current.session_id === null && current.revision === takeoverSnapshot.revision + 1) {
+-            // State, compass, and the journal line the release appended are one
+-            // snapshot: restoring only the first two left a journal that said
+-            // the session had been released after a failed takeover (BUG-874).
+-            const restored = [
+-              { file: 'state.json', text: `${JSON.stringify(takeoverSnapshot, null, 2)}\n` },
+-              { file: 'CURRENT.md', text: deriveCompass(run, takeoverSnapshot) },
+-              ...(takeoverJournal !== null ? [{ file: 'journal.md', text: takeoverJournal }] : []),
+-            ]
+-            writeTransaction(run, restored)
+-            if (takeoverJournal === null) removePathForce(path.join(run, 'journal.md'))
++            writeStateAtomic(run, takeoverSnapshot)
++            writeCurrent(run, takeoverSnapshot)
+           }
+         })
+       } catch (restoreError) {
+```
 
 ## 修复关联
 

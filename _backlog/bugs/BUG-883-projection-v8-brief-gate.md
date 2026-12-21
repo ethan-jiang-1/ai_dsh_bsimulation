@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -50,7 +50,25 @@ state-sequence invariant 的投影断言只在 v12 的真实 seed 上跑；seede
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "v8 projection.process.gates uses the versioned phase-gate table" tests/lib/cockpit/round2-projection-truth.spec.ts` -> v8 projection.process.gates included brief (expected phaseGates(...8) without brief)
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-883-projection-v8-brief-gate` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/projection.ts a/packages/bizsim-pack/src/cockpit/projection.ts
+index 2bb86257..b31afc49 100644
+--- b/packages/bizsim-pack/src/cockpit/projection.ts
++++ a/packages/bizsim-pack/src/cockpit/projection.ts
+@@ -746,7 +746,7 @@ export function buildProjection(runDir: string): RunProjection {
+       level: processLevel(state.run_type),
+       steps: processEvidence(runDir, state, panel, readErrors),
+       refusals,
+-      gates: phaseGates(state.run_type, state.phase, state.run_schema_version),
++      gates: phaseGates(state.run_type, state.phase),
+       conditions: brief?.instrument?.validation?.conditions ?? [],
+     },
+     ask: {
+```
 
 ## 修复关联
 

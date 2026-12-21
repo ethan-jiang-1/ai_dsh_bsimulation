@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -45,7 +45,84 @@ Round 1 回归用 4 MiB 单帧断言 `tail.length <= 128*1024`，把 `''` 固化
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a valid zstd frame larger than the tail window still yields its last committed lines" tests/lib/run/round2-parser-budgets.e2e.ts` -> AssertionError: a valid over-window frame must not read as an empty tail
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-864-session-tail-frame-over-window` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/session-log.ts a/packages/bizsim-pack/src/lib/session-log.ts
+index 1a5a0e98..210e36d9 100644
+--- b/packages/bizsim-pack/src/lib/session-log.ts
++++ a/packages/bizsim-pack/src/lib/session-log.ts
+@@ -241,8 +241,6 @@ export function describeSessionLookup(sessionId: string): SessionLookupDescripti
+ 
+ const ZSTD_MAGIC = 0xfd2fb528
+ const MAX_ZSTD_FRAME_BYTES = 64 * 1024 * 1024
+-/** One log may not decompress past this total, no matter how many frames it holds. */
+-const MAX_ZSTD_TOTAL_BYTES = 64 * 1024 * 1024
+ 
+ function zstdDecompressBounded(frame: Buffer, maxOutputLength: number): Buffer | null {
+   try {
+@@ -253,15 +251,6 @@ function zstdDecompressBounded(frame: Buffer, maxOutputLength: number): Buffer |
+   }
+ }
+ 
+-/** Decompress one frame under both the per-frame cap and the shared total budget. */
+-function decompressFrameWithinBudget(raw: Buffer, start: number, end: number, total: number): Buffer {
+-  const remaining = MAX_ZSTD_TOTAL_BYTES - total
+-  if (remaining <= 0) throw new Error('session log exceeds decompressed size limit')
+-  const part = zstdDecompressBounded(raw.subarray(start, end), Math.min(MAX_ZSTD_FRAME_BYTES, remaining))
+-  if (part === null) throw new Error('session log exceeds decompressed size limit')
+-  return part
+-}
+-
+ /**
+  * Frame offsets over `buf`. A head-only reader passes a prefix of the file, so the
+  * last frame it holds may be cut in half: `allowTruncated` keeps the frames that are
+@@ -305,10 +294,9 @@ function scanFrames(buf: Buffer, { allowTruncated = false } = {}): (readonly [nu
+ 
+ function decompressZstdFrames(raw: Buffer, frames: readonly (readonly [number, number])[]): Buffer {
+   const parts: Buffer[] = []
+-  let total = 0
+   for (const [start, end] of frames) {
+-    const part = decompressFrameWithinBudget(raw, start, end, total)
+-    total += part.length
++    const part = zstdDecompressBounded(raw.subarray(start, end), MAX_ZSTD_FRAME_BYTES)
++    if (part === null) throw new Error('session log exceeds decompressed size limit')
+     parts.push(part)
+   }
+   return Buffer.concat(parts)
+@@ -349,14 +337,8 @@ export function readSessionTailText(logPath: string, windowBytes = 128 * 1024):
+     let frame = buf.subarray(last)
+     // The tail may be cut by a crash: keep the longest prefix that decompresses.
+     for (let attempt = 0; attempt < 4 && frame.length > 8; attempt += 1) {
+-      // A frame is one durable event batch, so it may decompress larger than the
+-      // tail window. Bound the decode by the frame ceiling, then keep only the
+-      // last `windowBytes` of the committed text.
+-      const decoded = zstdDecompressBounded(frame, MAX_ZSTD_FRAME_BYTES)
+-      if (decoded !== null) {
+-        const tail = decoded.length > windowBytes ? decoded.subarray(decoded.length - windowBytes) : decoded
+-        return tail.toString('utf8')
+-      }
++      const decoded = zstdDecompressBounded(frame, windowBytes)
++      if (decoded !== null) return decoded.toString('utf8')
+       frame = frame.subarray(0, frame.length - 1)
+     }
+     return ''
+@@ -450,10 +432,9 @@ export function forEachSessionEvent(logPath: string, visit: SessionEventVisitor)
+     const frames = scanFrames(raw, { allowTruncated: true })
+     if (!frames) throw new Error('bad zstd framing')
+     const decoder = new StringDecoder('utf8')
+-    let total = 0
+     for (const [start, end] of frames) {
+-      const part = decompressFrameWithinBudget(raw, start, end, total)
+-      total += part.length
++      const part = zstdDecompressBounded(raw.subarray(start, end), MAX_ZSTD_FRAME_BYTES)
++      if (part === null) throw new Error('session log exceeds decompressed size limit')
+       feeder.feed(decoder.write(part))
+       if (feeder.stats().stopped) break
+     }
+```
 
 ## 修复关联
 

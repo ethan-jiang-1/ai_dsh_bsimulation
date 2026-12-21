@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -49,7 +49,90 @@ commands/rerun.ts 顺序为 rotate → `mutateStateWithAudit`（state+CURRENT+ap
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a failed invalidation write rolls back the rerun" tests/lib/run/round2-rerun-transaction.spec.ts` -> a failed rerun must not advance the phase (got basis vs reviewed)
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-878-rerun-invalidation-not-transactional` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
+index 67086822..170bcdde 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/rerun.ts
+@@ -3,7 +3,7 @@ import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+ import { archivedDecisionLines, checkAppend, journalAppend } from '../../../src/lib/ledger.ts'
+ import { templateDir } from '../../../src/lib/paths.ts'
+ import { stateSchemaVersion } from '../../../src/lib/compat.ts'
+-import { preparePresentEvidenceInvalidation, presentEvidenceInvalidationEntries } from '../../../src/lib/present-receipt.ts'
++import { invalidatePresentEvidence, preparePresentEvidenceInvalidation } from '../../../src/lib/present-receipt.ts'
+ import { mutateStateWithAudit, readState, withLock } from '../../../src/lib/state.ts'
+ import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
+ 
+@@ -67,10 +67,6 @@ export const rerun = {
+             journalAppend('lead', `Rerun from iteration ${old}: ${reason}`),
+             checkAppend(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`),
+           ],
+-          // Retiring the old presentation evidence is part of the same commit:
+-          // a marker write failure must roll the state and history back, not
+-          // leave an advanced, unretryable case (BUG-878).
+-          entries: presentEvidenceInvalidationEntries(runDir, invalidation),
+         })
+       } catch (error) {
+         // state.json (and the compass derived from it) never committed: put the
+@@ -78,6 +74,7 @@ export const rerun = {
+         rotation.undo()
+         throw error
+       }
++      invalidatePresentEvidence(runDir, invalidation)
+       process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
+       return 0
+     })
+diff --git b/packages/bizsim-pack/src/lib/present-receipt.ts a/packages/bizsim-pack/src/lib/present-receipt.ts
+index 4e46a90b..83c5777a 100644
+--- b/packages/bizsim-pack/src/lib/present-receipt.ts
++++ a/packages/bizsim-pack/src/lib/present-receipt.ts
+@@ -7,7 +7,7 @@ import { caseFiles, readJsonObject } from './read.ts'
+ import { describeSessionLookup, forEachSessionEvent } from './session-log.ts'
+ import { errorCodeOf, errorMessageOf, isRecord } from './value.ts'
+ import { isDirectoryPath } from './workspace.ts'
+-import { appendContained, writeAtomic, type TransactionEntry } from './write.ts'
++import { appendContained, writeAtomic } from './write.ts'
+ 
+ const RECEIPT_FILE = 'logs/present.jsonl'
+ const INVALIDATED_FILE = 'logs/present.invalidated.json'
+@@ -152,32 +152,6 @@ export function preparePresentEvidenceInvalidation(runDir: string, sessionId: st
+   return { sessionId, maxSeq }
+ }
+ 
+-/**
+- * The transaction entries that retire pre-rerun presentation evidence: clear
+- * the receipt file and write the invalidation marker. Both land in the rerun's
+- * state commit so a marker write failure rolls the whole rerun back (BUG-878);
+- * a marker path that is a directory fails the transaction before anything is
+- * written, leaving the case retryable.
+- */
+-export function presentEvidenceInvalidationEntries(
+-  runDir: string,
+-  plan: PresentEvidenceInvalidationPlan,
+-  now = new Date(),
+-): TransactionEntry[] {
+-  const entries: TransactionEntry[] = []
+-  assertContainedPath(runDir, RECEIPT_FILE, { rejectSymlinks: true })
+-  const kind = caseFiles(runDir).kind(RECEIPT_FILE)
+-  if (kind === 'file') entries.push({ file: RECEIPT_FILE, text: '' })
+-  else if (kind !== 'missing') {
+-    throw new GrammarError(RULE.TRANSACTION, `cannot retire ${RECEIPT_FILE}: it is not a regular file`)
+-  }
+-  entries.push({
+-    file: INVALIDATED_FILE,
+-    text: `${JSON.stringify({ invalidated_at: now.toISOString(), session_id: plan.sessionId, max_seq: plan.maxSeq })}\n`,
+-  })
+-  return entries
+-}
+-
+ export function invalidatePresentEvidence(
+   runDir: string,
+   plan: PresentEvidenceInvalidationPlan = { sessionId: null, maxSeq: null },
+```
 
 ## 修复关联
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P2
 source: contract
@@ -48,7 +48,29 @@ help 优先级只测了已知命令与未知 flag，没有「未知命令 + --he
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "an unknown command with --help still exits 2" tests/cli/commands-errors.spec.ts` -> unknown command + --help exited 0 (expected 2)
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-889-unknown-command-help-exits-zero` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/cli-main.ts a/packages/bizsim-pack/scripts/bsim/cli-main.ts
+index 718e67b7..2e3a68e5 100644
+--- b/packages/bizsim-pack/scripts/bsim/cli-main.ts
++++ a/packages/bizsim-pack/scripts/bsim/cli-main.ts
+@@ -80,10 +80,9 @@ function ownCommand(table: Readonly<Record<string, CliCommand>>, key: string | u
+ function isHelpRequest(raw: readonly string[]): boolean {
+   if (raw.length === 0 || raw[0] === 'help' || raw[0] === '--help') return true
+   const command = ownCommand(COMMANDS, raw[0])
+-  if (!command) return false
+   let startIndex = 1
+-  let schema = command.flags
+-  if (command.subcommands) {
++  let schema = command?.flags
++  if (command?.subcommands) {
+     if (raw[1] === '--help' || raw[1] === 'help') return true
+     const subCommand = ownCommand(command.subcommands, raw[1])
+     if (!subCommand) return false
+```
 
 ## 修复关联
 

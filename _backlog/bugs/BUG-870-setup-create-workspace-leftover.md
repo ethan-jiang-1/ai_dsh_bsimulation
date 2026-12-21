@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: contract
@@ -50,7 +50,57 @@ symlink 的 `$DSH_HOME/bizsim` 触发同样结果。契约明确「It SHALL NOT 
 
 ## 红绿证据
 
-未修（调查中）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a failed setup removes a workspace it created" tests/cli/setup-leftover.e2e.ts` -> a failed setup left the workspace it created
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-870-setup-create-workspace-leftover` -> RED then GREEN（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.ts a/packages/bizsim-pack/scripts/bsim/commands/setup.ts
+index dc690e50..cdc4dcdb 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/setup.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/setup.ts
+@@ -136,10 +136,7 @@ const SETUP_FLAGS: Readonly<Record<string, CliFlagSpec>> = {
+   ...REMOVED_FLAG_SPECS,
+ }
+ 
+-function executeSetupInner(
+-  flags: Record<string, string | boolean | undefined>,
+-  onWorkspaceCreated?: (workspace: string) => void,
+-): number {
++function executeSetupInner(flags: Record<string, string | boolean | undefined>): number {
+   validateFlags(flags, SETUP_FLAGS)
+   const home = resolveHome(flags)
+   if (isGlobalHome(home) && flags['allow-global'] !== true) {
+@@ -236,7 +233,6 @@ function executeSetupInner(
+   }
+   if (wsCandidate) {
+     wsTarget = assertWorkspace(wsCandidate, { packRoot: pack.root, home, create: true })
+-    onWorkspaceCreated?.(wsTarget)
+   }
+ 
+   const record = {
+@@ -295,7 +291,6 @@ function setupPathPresent(target: string): boolean {
+ function executeSetup(flags: Record<string, string | boolean | undefined>): number {
+   let home: string | null = null
+   let profilePath: string | null = null
+-  const createdWorkspaces: string[] = []
+   try {
+     home = resolveHome(flags)
+     profilePath = profileDir(home, optionalText(flags, 'profile', DEFAULT_PROFILE))
+@@ -305,11 +300,8 @@ function executeSetup(flags: Record<string, string | boolean | undefined>): numb
+   const hadHome = home === null ? true : setupPathPresent(home)
+   const hadProfile = profilePath === null ? true : setupPathPresent(profilePath)
+   try {
+-    return executeSetupInner(flags, (workspace) => {
+-      createdWorkspaces.push(workspace)
+-    })
++    return executeSetupInner(flags)
+   } catch (error) {
+-    for (const workspace of createdWorkspaces) fs.rmSync(workspace, { recursive: true, force: true })
+     if (!hadProfile && profilePath !== null) fs.rmSync(profilePath, { recursive: true, force: true })
+     if (!hadHome && home !== null) fs.rmSync(home, { recursive: true, force: true })
+     throw error
+```
 
 ## 修复关联
 
