@@ -305,6 +305,11 @@ test('a backslash-newline line continuation cannot hide a protected write target
     'shellEgressDecision must deny the line-continued write on a restricted run',
   )
 
+  assert.ok(
+    answersWriteDecision(oracle, 'bash', { command: 'ls state.\\\njson | xargs rm' }, { cwd: oracle }),
+    'the pipeline consumer guard must see the line-continued state.json path',
+  )
+
   // Boundaries: a continuation inside single quotes is literal text; a benign
   // continued work path is not a protected write.
   assert.deepEqual(shellStatements("printf '%s' 'a\\\nb'"), [['printf', '%s', 'a\\\nb']])

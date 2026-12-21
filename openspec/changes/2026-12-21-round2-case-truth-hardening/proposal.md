@@ -2,7 +2,7 @@
 
 ## Why
 
-Round 2 动态猎虫在 2026-12-21 新报 33 张卡：BUG-859..890（28 P0/P1 + 5 P2）。用户明确要求把 OpenSpec change 的数量压到最少（每个 change 成本很高），因此 33 张卡作为一个 cluster 进入本 change，共享契约是：
+Round 2 动态猎虫在 2026-12-21 新报 33 张卡：BUG-859..891（28 P0/P1 + 5 P2）。用户明确要求把 OpenSpec change 的数量压到最少（每个 change 成本很高），因此 33 张卡作为一个 cluster 进入本 change，共享契约是：
 
 > **case truth 必须 bounded、contained、single-owned 且 fail closed**：每个 gate 读 hostile artifact 都返回 contained data；每个 untrusted 解析器不越预算；每个 writer 的输出能过自己的 reader；每个派生视图等于权威谓词；每个状态序列原子提交。
 
@@ -15,7 +15,7 @@ Round 2 动态猎虫在 2026-12-21 新报 33 张卡：BUG-859..890（28 P0/P1 + 
 - **投影/谓词一致**（873, 875, 876, 883）：detail=process 路径泄漏、research approved 漂移、publish.verified 任意 receipt、v8 gate 列表。
 - **写者→读者 roundtrip**（881, 882, 884, 885）：research record 反引号、前导空白 heading 问题、brief pending label、closed Gate 行。
 - **CLI / 工具链**（870, 871, 872, 889, 890）：setup 残留、archive 早退、pre-push rename、未知命令 --help、feedback/block pack guard。
-- **shell guard**（880）：ANSI-C quoting `$'...'` 绕过写边界。
+- **shell guard**（880, 891）：ANSI-C quoting `$'...'` 与反斜杠+换行 line continuation 绕过写边界。
 
 ## 可观察断言
 

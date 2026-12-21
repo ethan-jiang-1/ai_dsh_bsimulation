@@ -105,7 +105,7 @@ research/publish 投影与权威谓词一致。无新 UI 状态；无 390/1280 �
 | H2 / review_route | 无 H2 正常 | H2 后切 route → 拒 | reviewed H2 不验证 candidates | validated H2 → 接受 | — | 幂等 |
 | research approved | 无审批 false | malformed false | 撤销/blocked/superseded false | approve true | — | — |
 | publish verified | 无 receipt false | 任意 receipt 仍 false | 旧 session/seq false | FINAL receipt true | 当前 session match true | — |
-| shell guard | 合法 bash 通过 | `$'...'` 解码后按真实路径判 | — | — | — | 幂等 |
+| shell guard | 合法 bash 通过 | `$'...'` 解码与 `\`+换行 line continuation 后按真实路径判 | — | — | — | 幂等 |
 | question init | 普通问题通过 | 前导空白 heading 拒 | — | — | — | 幂等 |
 | brief placeholder | 普通 label 通过 | `pending:` label → 拒/转义 | — | — | — | 幂等 |
 | closed Gate line | 派生值通过 | 篡改拒 | — | — | — | 幂等 |
