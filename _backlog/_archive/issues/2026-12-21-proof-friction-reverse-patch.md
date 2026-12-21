@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 type: Task
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:reviewer-proof-friction
+review_note: 独立 review subagent:reviewer-proof-friction 三轮 REQUEST CHANGES（closeout 未接 manifest、默认 patch 含回归测试、归档 base 与日期前缀 id 错误）→ 修复后 FINAL APPROVE；acceptance evidence itemized in 落地关联
 ---
 
 # Issue: 修复证明的机械摩擦：按 change 的归属与按卡 reverse patch 工具
@@ -12,7 +16,7 @@ Round 1 的 E/F/G 三个 change 同批落地时，`影响面` 只能把三套文
 
 期望：closeout 接受每个 change 自己的 changed-files manifest（或默认按 cluster 独立提交/归档），避免并集污染归属；给「按卡的 reverse patch 生成」一个标准工具，并在嵌入前做 `git apply --check`，不用手工挑 hunk。
 
-这是 [Round 1 复盘](../research/2026-12-20-round1-retro-early-prevention/README.md) §5.7 的候选（有余力再做）。
+这是 [Round 1 复盘](../../research/2026-12-20-round1-retro-early-prevention/README.md) §5.7 的候选（有余力再做）。
 
 ## 当前情况
 
@@ -54,4 +58,8 @@ Round 1 的 E/F/G 三个 change 同批落地时，`影响面` 只能把三套文
 
 ## 落地关联
 
-- change: `2026-12-21-proof-friction-reverse-patch` (proposed)
+- change: `2026-12-21-proof-friction-reverse-patch` (archived 2026-12-21)
+- AC1: `tools/backlog/reverse-patch.ts` + `pnpm backlog:reverse-patch <card-id>`：base = change 的 open commit，end = 活跃 change 的 HEAD / 归档 change 的 archive commit，缺省 paths = `影响面` 减去 `tests/`，输出前跑 `git apply --check`；`tests/checks/backlog/reverse-patch.test.ts` 6 tests。
+- AC2: `checks/gates/openspec.ts` 的 `changeFileManifest` + `tools/openspec/archive-change.ts` 的 closeout 接线：Delivery Record 可选 `归属文件` 只对 `影响面` 对账窄化（shipped-surface guard 仍看全量 diff）；`tests/checks/openspec/archive-change.test.ts` 16 tests。
+- AC3: `tests/checks/backlog/reverse-patch.test.ts` + `tests/checks/openspec/archive-change.test.ts`；`pnpm test:checks` 105 files / 870 tests、`pnpm test:spec` 158 files / 1590 tests、`pnpm verify` 32 gates PASS。
+- AC4: 无 vendor 改动；未新增第二可信账本（`归属文件` 是 Delivery Record 的字段，见 `openspec/schemas/bizsim/templates/tasks.md`）。
