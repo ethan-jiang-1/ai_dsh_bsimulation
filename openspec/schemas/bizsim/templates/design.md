@@ -36,6 +36,22 @@
 - [ ] Keyboard Enter / Escape focus retention verified
 -->
 
+## Guard Decision Table
+
+<!-- Required when this change adds or changes a guard (any check that decides
+     allow/deny); delete this section when no guard is touched. Fill all six
+     cells, and add the symlink / unreadable-input rows for a governance guard.
+     The reviewer falsifies every cell in the first review round, before
+     reading the green tests. -->
+
+| Guard | 缺省 | malformed | 旧版本或旧身份 | 新身份 | 同 session & 新 session | 失败后重试 |
+|---|---|---|---|---|---|---|
+| <guard> | | | | | | |
+
+| Governance guard | symlink | 不可读输入 |
+|---|---|---|
+| <guard> | | |
+
 ## Alternatives
 
 <!-- Real alternatives that lost and the failure each would cause; if none: `none: <reason>` -->

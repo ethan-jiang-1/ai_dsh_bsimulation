@@ -297,6 +297,11 @@ per-symptom proof.
 `已落修` is the claim that the fix is in the tree and the experiment reproduces;
 it is not the review. The card keeps `fix: <change>` and the evidence.
 
+When the fix adds or changes a guard, fill the change design's
+`Guard Decision Table` first: 缺省 / malformed / 旧版本或旧身份 / 新身份 /
+同 session & 新 session / 失败后重试 (a governance guard also adds symlink and
+unreadable input). A guard is a new contract, not a side effect of the fix.
+
 ## Step 7 — land the fix change
 
 Every bug lands through a fix change; `fix: direct` is retired. Because Step 5
@@ -352,6 +357,7 @@ Review is a guard, not a state; the level comes from the change
 - if a probe is cited as evidence, does it carry a committed `known-bad` fixture proving it goes red (a probe born inside the fix is never the sole E2E proof)?
 - do ACs require `"X and Y"` across every affected face rather than hiding a blind spot behind `"X or Y"`?
 - does `Delivery Record.未执行的检查` list every required suite that was skipped (`none` only when all required suites actually ran)?
+- when the fix adds or changes a guard, does the design carry the six-cell `Guard Decision Table` (缺省 / malformed / 旧版本或旧身份 / 新身份 / 同 session & 新 session / 失败后重试; a governance guard adds symlink and unreadable input), and did the first review round falsify every cell instead of only reading the green tests?
 
 For a cluster, also:
 

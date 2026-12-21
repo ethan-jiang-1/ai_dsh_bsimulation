@@ -52,3 +52,7 @@ E/F/G 的 reviewer 在实现和 `pnpm verify` 已通过后仍连续指出新 gua
 - why_this_many: 决策表与 hostile-shape 矩阵是同一个「新 guard 按契约测」的资产，不拆。
 - not_split_because: 模板要求与测试证据互为验收。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `2026-12-21-guard-decision-table-hostile-shape` (proposed)

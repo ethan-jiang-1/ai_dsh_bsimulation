@@ -208,6 +208,21 @@ re-derived. An invalidated receipt or approval must stop working, and a refused
 command must leave state and artifacts unchanged (only its `logs/checks.md` audit
 row may be appended).
 
+## Guard decision table and hostile-artifact matrix
+
+A change that adds or changes a guard fills the design's `Guard Decision Table`
+(缺省 / malformed / 旧版本或旧身份 / 新身份 / 同 session & 新 session / 失败后
+重试; a governance guard adds symlink and unreadable input) and the first review
+round falsifies every cell before reading the green tests
+([bug-fix method](../../openspec/methods/bug-fix.md)). The shared hostile-artifact
+matrix in
+[hostile-artifact-matrix.spec.ts](../../tests/lib/gates/hostile-artifact-matrix.spec.ts)
+first asserts its seeded reviewed case passes brief / final / PEV, then feeds one
+bad artifact (state.json shapes, DECISION.json, DECISIONS.md, and FINAL.md /
+ASSESSMENT.md as directories) to `runGate` for brief, final, PEV, and `all`: the
+gates that consume the artifact return `{ok:false, errors}` naming it, and all
+four stay total (no throw, no host path).
+
 ## Kill-rate baseline
 
 `pnpm test:mutants` injects the canonical defect corpus registered in `checks/mutants/run.ts` (`pnpm test:mutants --list`, tracked in `checks/mutants/baseline.json` — covering grammar fence-blindness, header/table shape, path/symlink containment, transactional rollback, CLI flag coercion, shipped surface globs, and comment-marker escapes), runs the narrowest gate/CLI suite
