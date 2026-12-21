@@ -70,6 +70,7 @@
 | [2026-12-21-shell-fence-fail-closed-and-parser-budget](2026-12-21-shell-fence-fail-closed-and-parser-budget/proposal.md) | 2026-12-21 | platform/host-boundary | 0 | 1 | 0 | Round 3 的 11 个 P0 中有 10 个来自两个无界架构黑洞：其一是静态模拟任意图灵完备 Bash 的黑名单解析器（`BUG-910..916`，7 P0，`shell.ts` + `egress.ts` + `role-guard.ts` 共 4,150 行），其二是零依赖解析器缺少统… | R-060 |
 | [2026-12-21-single-owner-structural-prevention](2026-12-21-single-owner-structural-prevention/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 3 的 18 张非黑洞 P1/P2 与 `BUG-908` P0 均源自三类构造期缺陷：同一规则存在第二份事实或清单（`projectionFingerprint` 手列字段、三处 `staleOwner` 判定、`retry-breaker` 自判只读工具）、调用方需手工记得守卫义务… | — |
 | [2026-12-21-state-sequence-invariants](2026-12-21-state-sequence-invariants/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 1 的 BUG-839–843、851、855 都是「单条命令各自正确、连起来才成漏洞」：rerun 之后旧 receipt 仍被信任；reject 放在 approve 后面才暴露；H2 后 pending guard、review_route 的 compass/gate、retr… | — |
+| [2026-12-21-submit-time-verification-hardening](2026-12-21-submit-time-verification-hardening/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 3 的 46 张缺陷卡暴露出提交期验证底座的四项盲区与卫生缺口：`tests/contracts/dsh-client-contracts.spec.ts` 未从真实 `vendor/dsh` 源码发现全部客户端与 `remote.*` 服务来拦截虚假 `ctx.get('<svc>'… | — |
 
 ## Sealed epochs
 

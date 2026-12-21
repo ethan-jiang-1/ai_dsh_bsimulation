@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 type: Task
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:ab2d2569-6c79-4f9d-b270-6eacabe95d7f
+review_note: Independent reviewer APPROVE after blocking-fix re-audit. AC1: tests/contracts/dsh-client-contracts.spec.ts; AC2: tests/lib/run/state-sequence-invariants.spec.ts; AC3: tests/helpers/guard-contract.ts + tests/hitl/guard-contract.spec.ts + tests/lib/README.md + tests/helpers/README.md; AC4: package.json + tests/checks/verify/verify-entry.test.ts + docs/engineering/{testing,dev-loop}.md + openspec/schemas/bizsim/templates/tasks.md + openspec/methods/bug-fix.md + probes/analyze/defect-families.json; AC5: pnpm verify:closeout (32 gates, 170 spec/1653, 68 e2e/644, 106 checks/878) + pnpm test:client:whole (6/46) + pnpm probe:escape-rate -- --families (all 3 round3-* covered)
 ---
 
 # Issue: Submit-time verification hardening and closeout hygiene
@@ -56,4 +60,4 @@ Round 3 复盘（`_backlog/research/2026-12-21-round3-prevention-retro/`）识�
 
 ## 落地关联
 
-- change: `submit-time-verification-hardening` (proposed)
+- change: `submit-time-verification-hardening` (archived 2026-12-21)
