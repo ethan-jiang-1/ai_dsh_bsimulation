@@ -119,18 +119,19 @@ index 2e8a1fad..69b662ff 100644
    }
  }
 diff --git b/packages/bizsim-pack/src/lib/ingest-pdf.ts a/packages/bizsim-pack/src/lib/ingest-pdf.ts
-index 5e4e5fb6..82972e2f 100644
+index d942b185..82972e2f 100644
 --- b/packages/bizsim-pack/src/lib/ingest-pdf.ts
 +++ a/packages/bizsim-pack/src/lib/ingest-pdf.ts
-@@ -3,7 +3,6 @@ import { errorCodeOf } from './value.ts'
+@@ -3,8 +3,6 @@ import { errorCodeOf } from './value.ts'
  
  const MAX_PDF_STREAM_BYTES = 16 * 1024 * 1024
  const MAX_PDF_TOTAL_STREAM_BYTES = 64 * 1024 * 1024
 -const MAX_PDF_TEXT_CHARS = MAX_PDF_STREAM_BYTES
+-const MAX_TRAILER_DICT_CHARS = 4096
  const MIN_TOTAL_CHARS = 40
  const MIN_CHARS_PER_PAGE = 20
  
-@@ -35,21 +34,15 @@ interface CMapRangeMapping {
+@@ -36,21 +34,15 @@ interface CMapRangeMapping {
    readonly order: number
  }
  
@@ -155,7 +156,7 @@ index 5e4e5fb6..82972e2f 100644
    lastTmX: number | null
    lastTmY: number | null
    fontSize: number
-@@ -58,26 +51,6 @@ interface PdfTextState {
+@@ -59,18 +51,6 @@ interface PdfTextState {
    actualTextDepth: number
  }
  
@@ -171,18 +172,10 @@ index 5e4e5fb6..82972e2f 100644
 -  }
 -}
 -
--/** UTF-16 code units `hexToUtf16String` will produce for a CMap target. */
--function hexDecodedLength(hex: string): number {
--  const digits = hex.replace(/[^0-9a-fA-F]/g, '').length
--  if (digits === 0) return 0
--  const padded = digits % 2 === 1 ? digits + 1 : digits
--  return padded >= 4 && padded % 4 === 0 ? padded / 4 : padded / 2
--}
--
  export interface PdfExtractionResult {
    readonly status: 'ok' | 'scanned_pdf' | 'encrypted_pdf'
    readonly text: string
-@@ -448,55 +421,21 @@ function hasEncryptedTrailerOrDict(
+@@ -441,56 +421,21 @@ function hasEncryptedTrailerOrDict(
    for (const obj of objects.values()) {
      if (/\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/.test(obj.dict)) return true
    }
@@ -192,11 +185,12 @@ index 5e4e5fb6..82972e2f 100644
    while ((m = trailerRe.exec(latin))) {
      const pos = m.index
 -    if (insideStreamRange(merged, pos)) continue
--    // Only a dict that starts within 64 chars counts; look no further than that
--    // window so a stream of trailer tokens cannot rescan the rest of the file.
--    const dictAt = latin.slice(pos, pos + 64).indexOf('<<')
--    if (dictAt >= 0) {
--      const dict = readBalancedDict(latin, pos + dictAt).text
+-    // Only a dict that starts within 64 chars counts (offset 63 is the last
+-    // accepted start, so the lookahead includes it). The dict read is bounded:
+-    // an unterminated `<<` must not scan to EOF once per trailer token.
+-    const dictAt = latin.slice(pos, pos + 65).indexOf('<<')
+-    if (dictAt >= 0 && dictAt < 64) {
+-      const dict = readBalancedDict(latin.slice(pos + dictAt, pos + dictAt + MAX_TRAILER_DICT_CHARS), 0).text
 +    const insideStream = streamRanges.some(([s, e]) => pos >= s && pos < e)
 +    if (insideStream) continue
 +    const dictStart = latin.indexOf('<<', pos)
@@ -243,7 +237,7 @@ index 5e4e5fb6..82972e2f 100644
  function hexToUtf16String(hex: string): string {
    const clean = hex.replace(/[^0-9a-fA-F]/g, '')
    if (clean.length === 0) return ''
-@@ -518,110 +457,37 @@ function incrementCMapTarget(hex: string, delta: number): string {
+@@ -512,111 +457,37 @@ function incrementCMapTarget(hex: string, delta: number): string {
    }
  }
  
@@ -342,8 +336,9 @@ index 5e4e5fb6..82972e2f 100644
 -  const interval = index.intervals[at]
 -  if (!interval || code > interval.max) return undefined
 -  const range = interval.range
--  chargePdfText(budget, hexDecodedLength(range.target))
--  return hexToUtf16String(incrementCMapTarget(range.target, code - range.min))
+-  const mapped = hexToUtf16String(incrementCMapTarget(range.target, code - range.min))
+-  chargePdfText(budget, mapped.length)
+-  return mapped
 -}
 -
 -/** Bodies of `opener ... closer` blocks in one left-to-right pass (an unterminated opener ends the scan). */
@@ -369,7 +364,7 @@ index 5e4e5fb6..82972e2f 100644
  }
  
  function parseToUnicodeCMap(text: string): FontCMap | null {
-@@ -634,8 +500,8 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
+@@ -629,8 +500,8 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
      keyLengths.add(key.length)
      map.set(key, hexToUtf16String(targetHex))
    }
@@ -380,7 +375,7 @@ index 5e4e5fb6..82972e2f 100644
        const loHex = pair[1] ?? ''
        const hiHex = pair[2] ?? ''
        const lo = Number.parseInt(loHex, 16)
-@@ -645,14 +511,14 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
+@@ -640,14 +511,14 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
        }
      }
    }
@@ -399,7 +394,7 @@ index 5e4e5fb6..82972e2f 100644
        const startHex = m[1] ?? ''
        const endHex = m[2] ?? ''
        const start = Number.parseInt(startHex, 16)
-@@ -681,7 +547,14 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
+@@ -676,7 +547,14 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
    }
    const rangesByWidth = new Map<number, CMapRangeIndex>()
    for (const [width, list] of byWidth) {
@@ -415,7 +410,7 @@ index 5e4e5fb6..82972e2f 100644
    }
    return {
      map,
-@@ -866,7 +739,7 @@ function unmappedStride(hex: string, offset: number, cmap: FontCMap): number {
+@@ -861,7 +739,7 @@ function unmappedStride(hex: string, offset: number, cmap: FontCMap): number {
    return cmap.minKeyLength || 2
  }
  
@@ -424,7 +419,7 @@ index 5e4e5fb6..82972e2f 100644
    const hex = hexRaw.replace(/\s+/g, '').toUpperCase()
    if (hex.length === 0) return ''
    if (cmap) {
-@@ -876,7 +749,7 @@ function decodeHexPayload(hexRaw: string, cmap: FontCMap | null, budget: PdfText
+@@ -871,7 +749,7 @@ function decodeHexPayload(hexRaw: string, cmap: FontCMap | null, budget: PdfText
        let matched = false
        for (const len of cmap.keyLengths) {
          const chunk = hex.slice(i, i + len)
@@ -433,7 +428,7 @@ index 5e4e5fb6..82972e2f 100644
          if (mapped !== undefined) {
            out += mapped
            i += len
-@@ -888,11 +761,11 @@ function decodeHexPayload(hexRaw: string, cmap: FontCMap | null, budget: PdfText
+@@ -883,11 +761,11 @@ function decodeHexPayload(hexRaw: string, cmap: FontCMap | null, budget: PdfText
      }
      return out
    }
@@ -450,7 +445,7 @@ index 5e4e5fb6..82972e2f 100644
  }
  
  function parseLiteralBytes(raw: string): number[] {
-@@ -925,30 +798,28 @@ function parseLiteralBytes(raw: string): number[] {
+@@ -920,30 +798,28 @@ function parseLiteralBytes(raw: string): number[] {
    return bytes
  }
  
@@ -488,7 +483,7 @@ index 5e4e5fb6..82972e2f 100644
  }
  
  function readBalancedLiteral(src: string, startIdx: number): { text: string; end: number } {
-@@ -972,13 +843,13 @@ function readBalancedLiteral(src: string, startIdx: number): { text: string; end
+@@ -967,13 +843,13 @@ function readBalancedLiteral(src: string, startIdx: number): { text: string; end
    return { text: out, end: src.length }
  }
  
@@ -505,7 +500,7 @@ index 5e4e5fb6..82972e2f 100644
    }
    return null
  }
-@@ -1026,12 +897,12 @@ function decodeTjArray(arrBody: string, activeCMap: FontCMap | null, state: PdfT
+@@ -1021,12 +897,12 @@ function decodeTjArray(arrBody: string, activeCMap: FontCMap | null, state: PdfT
    while (j < arrBody.length) {
      if (arrBody[j] === '(') {
        const lit = readBalancedLiteral(arrBody, j)
@@ -520,7 +515,7 @@ index 5e4e5fb6..82972e2f 100644
        j = hexEnd + 1
      } else {
        const num = /^-?\d+(?:\.\d+)?/.exec(arrBody.slice(j))
-@@ -1121,13 +992,13 @@ function consumeTextOperand(block: string, i: number, state: PdfTextState, activ
+@@ -1116,13 +992,13 @@ function consumeTextOperand(block: string, i: number, state: PdfTextState, activ
    const ch = block[i]
    if (ch === '(') {
      const lit = readBalancedLiteral(block, i)
@@ -536,7 +531,7 @@ index 5e4e5fb6..82972e2f 100644
    }
    const close = findArrayEnd(block, i)
    if (close < 0) return block.length
-@@ -1140,11 +1011,10 @@ function consumeTextOperand(block: string, i: number, state: PdfTextState, activ
+@@ -1135,11 +1011,10 @@ function consumeTextOperand(block: string, i: number, state: PdfTextState, activ
    return next
  }
  
@@ -549,7 +544,7 @@ index 5e4e5fb6..82972e2f 100644
      lastTmX: null,
      lastTmY: null,
      fontSize: 12,
-@@ -1201,7 +1071,7 @@ function consumeInlineDictBdc(content: string, i: number, state: PdfTextState):
+@@ -1196,7 +1071,7 @@ function consumeInlineDictBdc(content: string, i: number, state: PdfTextState):
      if (state.actualTextDepth > 0) {
        state.actualTextDepth += 1
      } else {
@@ -558,7 +553,7 @@ index 5e4e5fb6..82972e2f 100644
        if (actual) {
          appendEmittedText(state, actual)
          state.actualTextDepth = 1
-@@ -1211,11 +1081,11 @@ function consumeInlineDictBdc(content: string, i: number, state: PdfTextState):
+@@ -1206,11 +1081,11 @@ function consumeInlineDictBdc(content: string, i: number, state: PdfTextState):
    return next
  }
  
@@ -572,7 +567,7 @@ index 5e4e5fb6..82972e2f 100644
    let i = 0
    while (i < content.length) {
      const ch = content[i]
-@@ -1233,7 +1103,7 @@ function extractTextFromContentStream(content: string, fontCMaps: ReadonlyMap<st
+@@ -1228,7 +1103,7 @@ function extractTextFromContentStream(content: string, fontCMaps: ReadonlyMap<st
        const bt = /^BT(?=$|[\s/%<(\[])/.exec(content.slice(i))
        if (bt) {
          inText = true
@@ -581,7 +576,7 @@ index 5e4e5fb6..82972e2f 100644
          i += 2
          continue
        }
-@@ -1307,14 +1177,13 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
+@@ -1302,14 +1177,13 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
    const { byObjId, cmapByStreamId, byFontName } = buildFontCMapIndex(objects)
  
    const pieces: string[] = []

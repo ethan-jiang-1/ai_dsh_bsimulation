@@ -47,81 +47,6 @@ A session auto-linked once to case A (first turn) is explicitly bound to case B 
 - 变异: `pnpm backlog:prove-red BUG-897` -> RED then GREEN（反向补丁见下）
 
 ````diff
-diff --git b/packages/bizsim-pack/src/host/credentials.ts a/packages/bizsim-pack/src/host/credentials.ts
-index 33c817a3..6d2be553 100644
---- b/packages/bizsim-pack/src/host/credentials.ts
-+++ a/packages/bizsim-pack/src/host/credentials.ts
-@@ -98,28 +98,21 @@ function isNonObjectCtor(value: unknown): value is StoreConstructor {
-  * Names only, never values: a name this misses is a reference not inherited,
-  * and a name it invents resolves to nothing in the provider, so the scan can
-  * never corrupt a value. Top-level keys are at column 0 and a `refs:` entry at
-- * the indentation of its first entry (two spaces in the usual document, but any
-- * legal YAML indentation is accepted); a block-scalar body is indented deeper
-- * than its key, so it cannot match the entry pattern.
-+ * exactly two spaces; a block-scalar body is indented deeper than its key, so it
-+ * cannot match the entry pattern.
-  */
- export function refsSectionNames(text: unknown): string[] {
-   const names = new Set<string>()
-   let inRefs = false
--  let refsIndent: number | null = null
-   for (const line of asText(text).split('\n')) {
-     if (/^[A-Za-z"']/.test(line)) {
-       inRefs = /^["']?refs["']?:\s*(?:#.*)?$/.test(line)
--      refsIndent = null
-       continue
-     }
-     if (!inRefs) continue
--    if (/^\s*(?:#.*)?$/.test(line)) continue
--    const indent = /^ */.exec(line)?.[0].length ?? 0
--    if (refsIndent === null) refsIndent = indent
--    if (indent !== refsIndent) continue
-     // A hand-written store may quote the key (escaped quotes included); the host
-     // provider resolves both forms, so the candidate name is the unquoted scalar.
--    const match = /^(?:"((?:[^"\\]|\\.)+)"|'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line.slice(refsIndent))
-+    const match = /^ {2}(?:"((?:[^"\\]|\\.)+)"|'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line)
-     if (match) {
-       const name = match[1] !== undefined
-         ? match[1].replace(/\\(["\\])/g, '$1')
-diff --git b/packages/bizsim-pack/src/host/retry-breaker.ts a/packages/bizsim-pack/src/host/retry-breaker.ts
-index fa670f27..fe0ba55b 100644
---- b/packages/bizsim-pack/src/host/retry-breaker.ts
-+++ a/packages/bizsim-pack/src/host/retry-breaker.ts
-@@ -38,17 +38,6 @@ export const BREAKER_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
-   'bizsim_state',
- ])
- 
--/**
-- * Whether a BizSim typed-tool call is read-only for breaker purposes.
-- * `bizsim_check` is read-only by definition; `bizsim_calc` defaults to a
-- * write:false preview and only its explicit write:true form writes artifacts.
-- */
--function isReadOnlyTypedToolCall(toolName: string, args: unknown): boolean {
--  if (toolName === 'bizsim_check') return true
--  if (toolName === 'bizsim_calc') return !isRecord(args) || args.write !== true
--  return false
--}
--
- interface RetryStreakState {
-   readonly signature: string
-   readonly threshold: number
-@@ -226,7 +215,7 @@ export function installRetryCircuitBreakerObserver(
-         tracker.streaks.delete(sessionId)
-         return
-       }
--      if (BREAKER_EXEMPT_TOOLS.has(toolName) || isReadOnlyTypedToolCall(toolName, execRec?.arguments)) return
-+      if (BREAKER_EXEMPT_TOOLS.has(toolName)) return
- 
-       const prev = clearIfStateChanged(ctx, tracker, sessionId, agent)
-       const count = prev && prev.signature === classification.signature ? prev.count + 1 : 1
-@@ -272,7 +261,6 @@ export function installRetryCircuitBreakerGuard(
- 
-   return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
-     if (BREAKER_EXEMPT_TOOLS.has(exec.name)) return undefined
--    if (isReadOnlyTypedToolCall(exec.name, exec.arguments)) return undefined
-     const sessionId = sessionIdFromAgent(exec.agent)
-     if (!sessionId) return undefined
- 
 diff --git b/packages/bizsim-pack/src/host/session-link.ts a/packages/bizsim-pack/src/host/session-link.ts
 index 485a481c..1dd9cf95 100644
 --- b/packages/bizsim-pack/src/host/session-link.ts
@@ -211,29 +136,6 @@ index 485a481c..1dd9cf95 100644
        if (!caseDir) return
        if (remember) {
          linked.add(sessionId)
-diff --git b/packages/bizsim-pack/src/index.ts a/packages/bizsim-pack/src/index.ts
-index 051194ac..9287847d 100644
---- b/packages/bizsim-pack/src/index.ts
-+++ a/packages/bizsim-pack/src/index.ts
-@@ -273,18 +273,6 @@ function validateHostConfig(value: unknown): StandardSchemaResult<BizSimHostConf
-     directoryName: 'string',
-   }, issues)
- 
--  const envBlock = isPlainRecord(value.defaultWorkspace) ? value.defaultWorkspace.env : undefined
--  if (isPlainRecord(envBlock)) {
--    for (const [name, envValue] of Object.entries(envBlock)) {
--      if (envValue !== undefined && typeof envValue !== 'string') {
--        issues.push({
--          message: `$.defaultWorkspace.env.${name} expected string`,
--          path: ['defaultWorkspace', 'env', name],
--        })
--      }
--    }
--  }
--
-   const wsBlock = value.defaultWorkspace
-   if (isPlainRecord(wsBlock) && typeof wsBlock.directoryName === 'string') {
-     if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(wsBlock.directoryName)) {
 ````
 
 ## 修复关联

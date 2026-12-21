@@ -47,296 +47,19 @@ CHARTER.md §2 — "`<workspace>/runs/case-<slug>/state.json` is written by `bsi
 - 变异: `pnpm backlog:prove-red BUG-910` -> RED then GREEN（反向补丁见下）
 
 ````diff
-diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
-index a7d2db21..be541ffb 100644
---- b/packages/bizsim-pack/src/hitl/egress.ts
-+++ a/packages/bizsim-pack/src/hitl/egress.ts
-@@ -12,11 +12,7 @@ import {
-   redirectTargets,
-   sedUsesScriptFile,
-   sedWriteTarget,
--  shellCodeOnly,
--  shellHeredocBodies,
-   shellPipelines,
--  shellScriptFilesOfStatement,
--  shellStageOutputText,
-   shellStatements,
-   shellWriteTargets,
-   targetDirectoryOf,
-@@ -446,48 +442,6 @@ function wrappedShellScript(words: readonly string[]): string | null {
-   return null
- }
- 
--/**
-- * A script word whose value only exists at runtime (a command substitution
-- * placeholder, a backtick, or a bare variable) cannot be read statically, so
-- * the re-parsing channel fails closed instead of trusting a read-only producer.
-- */
--function shellScriptIsDynamic(script: string): boolean {
--  const trimmed = script.trim()
--  if (trimmed === '') return false
--  if (trimmed.includes('$__SUB__') || trimmed.includes('`')) return true
--  const first = trimmed.split(/\s+/)[0] ?? ''
--  return /^\$(?:\{[^}]*\}|[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-])$/.test(first)
--}
--
--/** `eval` joins its arguments with spaces into the script bash parses next. */
--function evalScriptOf(words: readonly string[]): string | null {
--  const { head, args } = statementHead(words)
--  if (head !== 'eval' || args.length === 0) return null
--  return args.join(' ')
--}
--
--/** Keep only redirect tokens (and their targets) after the script has been analysed. */
--function redirectOnlyWords(words: readonly string[]): string[] {
--  const out: string[] = []
--  for (let index = 0; index < words.length; index += 1) {
--    const word = words[index] ?? ''
--    const match = /^\d*(>>?|<>|<)(.*)$/.exec(word)
--    if (match === null) continue
--    out.push(word)
--    if ((match[2] ?? '').trim() === '' && words[index + 1] !== undefined) {
--      out.push(words[index + 1] ?? '')
--      index += 1
--    }
--  }
--  return out
--}
--
--function awkScriptWrites(content: string): boolean {
--  return /\bsystem\s*\(/i.test(content)
--    || /\|\s*getline\b/i.test(content)
--    || /\b(?:print|printf)\b[^;}\n]*(?:>>?|\|)/i.test(content)
--}
--
- /** Resolve a raw path against `curDir` and match it against every case's protected files and dirs. */
- function resolvedProtectedEntry(rawTarget: string, curDir: string, cases: readonly string[]): ProtectedFile | null {
-   if (rawTarget.trim() === '' || curDir === '' || cases.length === 0) return null
-@@ -1028,61 +982,11 @@ function archivePatchMutatesCase(head: string, args: readonly string[], curDir:
-   return targetTouchesAnyCase(archiveTargetDir(head, args, curDir), curDir, cases)
- }
- 
--/** Script files a statement executes are command input, not opaque data (BUG-914). */
--function scriptFilesTouched(
--  statement: readonly string[],
--  rawCommand: string,
--  curDir: string,
--  cases: readonly string[],
--  depth: number,
--  startCwd: string,
--): { readonly touched: boolean; readonly entry: ProtectedFile | null } | null {
--  const scriptBase = cases.find(c => curDir === c || curDir.startsWith(`${c}${path.sep}`)) ?? cases[0] ?? curDir
--  for (const file of shellScriptFilesOfStatement(statement, rawCommand, curDir, scriptBase, startCwd)) {
--    if (file.content === null) {
--      // Missing files make bash fail before executing anything; a file that
--      // exists but cannot be read (outside the case, over budget, unreadable)
--      // is a write the guard cannot prove safe, so it fails closed.
--      if (!file.missing) return { touched: true, entry: null }
--      continue
--    }
--    if (SHELLS.has(file.head) || file.head === 'source' || file.head === '.') {
--      const nested = shellCommandTouchesProtected(file.content, depth + 1, curDir, cases)
--      if (nested.touched) return nested
--      continue
--    }
--    if (file.head === 'sed') {
--      for (const line of file.content.split('\n')) {
--        const target = sedWriteTarget([line], [line])
--        if (target !== null && targetNamesOrResolvesProtected(target, curDir, cases)) {
--          return { touched: true, entry: null }
--        }
--      }
--      continue
--    }
--    if (file.head === 'awk' || file.head === 'gawk' || file.head === 'mawk' || file.head === 'nawk') {
--      if (awkScriptWrites(file.content) && mentionsProtectedPath(file.content)) return { touched: true, entry: null }
--      continue
--    }
--    if (INTERPRETER_HEADS.has(file.head)) {
--      // The governed case CLI is executed by its interpreter (`node bin/bsim.mjs
--      // status .`); its subcommand verdict already decides the invocation.
--      if (/(?:^|\/)bin\/bsim(?:\.mjs|\.cmd)?$/i.test(file.path)) continue
--      if (SCRIPT_WRITE_PRIMITIVE.test(file.content) && mentionsProtectedPath(file.content)) {
--        return { touched: true, entry: null }
--      }
--    }
--  }
--  return null
--}
--
- function statementTouchesProtected(
-   statement: readonly string[],
-   curDir = '',
-   cases: readonly string[] = [],
-   rawCommand = '',
--  depth = 0,
--  startCwd = curDir,
- ): { readonly touched: boolean; readonly entry: ProtectedFile | null } {
-   const withoutSources = statement.filter((word, index) => {
-     if (!/^<?$/.test(word) && !/^\d*<$/.test(word)) return true
-@@ -1091,8 +995,6 @@ function statementTouchesProtected(
-   const directMatch = resolvedStatementMatch(statement, curDir, cases)
-   if (directMatch !== null) return { touched: true, entry: directMatch }
-   const { head, args } = statementHead(statement)
--  const scriptHit = scriptFilesTouched(statement, rawCommand, curDir, cases, depth, startCwd)
--  if (scriptHit !== null) return scriptHit
-   if (head === 'ln' && args.some(arg => /^-[a-zA-Z]*s/.test(arg)) && curDir !== '') {
-     const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
-     const source = operands[0] ?? ''
-@@ -1151,54 +1053,27 @@ function shellCommandTouchesProtected(
-   // into a redirect and a bare word.
-   const normalized = command.replace(/>\|/g, '>')
-   let curDir = initialCwd
--  // Comment text and heredoc bodies are data; blanking them keeps their quotes
--  // from desynchronising the substitution scanner (BUG-915).
--  const { bodies, sanitized } = scanNestedSubstitutions(shellCodeOnly(normalized))
-+  const { bodies, sanitized } = scanNestedSubstitutions(normalized)
-   for (const body of bodies) {
-     const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases)
-     if (nested.touched) return nested
-   }
--  const heredocBodies = shellHeredocBodies(normalized)
--  let heredocIndex = 0
-   const statements = shellStatements(sanitized)
-   for (const statement of statements) {
-     const script = wrappedShellScript(statement)
-     let evalStmt = statement
-     if (script !== null) {
--      if (shellScriptIsDynamic(script)) return { touched: true, entry: null }
-       const nested = shellCommandTouchesProtected(script, depth + 1, curDir, cases)
-       if (nested.touched) return nested
-       evalStmt = statement.map(word => (word === script ? '__SCRIPT__' : word))
-     }
--    const evalScript = evalScriptOf(evalStmt)
--    if (evalScript !== null) {
--      if (shellScriptIsDynamic(evalScript)) return { touched: true, entry: null }
--      const nested = shellCommandTouchesProtected(evalScript, depth + 1, curDir, cases)
--      if (nested.touched) return nested
--      evalStmt = redirectOnlyWords(evalStmt)
--    }
--    // The tokenizer skips a heredoc body because it is data for the outer
--    // command; when a shell reads its script from it (`sh <<EOF`), the body is
--    // shell code and must be analysed like `sh -c` (BUG-915).
--    const heredocCount = statement.filter(word => word.startsWith('<<') && !word.startsWith('<<<')).length
--    if (heredocCount > 0) {
--      const bodies = heredocBodies.slice(heredocIndex, heredocIndex + heredocCount)
--      heredocIndex += heredocCount
--      const { head: heredocHead } = statementHead(statement)
--      if (SHELLS.has(heredocHead) && script === null) {
--        for (const body of bodies) {
--          const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases)
--          if (nested.touched) return nested
--        }
--      }
--    }
-     const { head, args } = statementHead(evalStmt)
-     if ((head === 'cd' || head === 'pushd') && curDir !== '') {
-       const target = plainOperands(args).find(arg => !arg.startsWith('-'))
-       if (target) curDir = canonicalPath(path.resolve(curDir, expandHome(target)))
-       if (redirectTargets(evalStmt).length === 0) continue
-     }
--    const hit = statementTouchesProtected(evalStmt, curDir, cases, normalized, depth, initialCwd)
-+    const hit = statementTouchesProtected(evalStmt, curDir, cases, normalized)
-     if (hit.touched) return hit
-   }
-   // A pipeline hands the path to a consumer in another stage
-@@ -1213,19 +1088,6 @@ function shellCommandTouchesProtected(
-       return head === 'xargs' || head === 'rm' || head === 'tee' || head === 'sed' || head === 'sh' || head === 'bash'
-     })
-     if (namesProtected && destructiveStage) return { touched: true, entry: null }
--    // A shell that reads its script from a pipe (`printf … | sh`) executes the
--    // producer's stdout as code; reconstruct it or fail closed (BUG-913).
--    for (let index = 1; index < stages.length; index += 1) {
--      const [first] = shellStatements(stages[index] ?? '')
--      const { head } = statementHead(first ?? [])
--      if (!SHELLS.has(head)) continue
--      if (wrappedShellScript(first ?? []) !== null) continue
--      if (index !== 1) return { touched: true, entry: null }
--      const text = shellStageOutputText(stages[0] ?? '', curDir)
--      if (text === null) return { touched: true, entry: null }
--      const nested = shellCommandTouchesProtected(text, depth + 1, curDir, cases)
--      if (nested.touched) return nested
--    }
-   }
-   return { touched: false, entry: null }
- }
-diff --git b/packages/bizsim-pack/src/hitl/role-guard.ts a/packages/bizsim-pack/src/hitl/role-guard.ts
-index f2a54da8..3deeabc7 100644
---- b/packages/bizsim-pack/src/hitl/role-guard.ts
-+++ a/packages/bizsim-pack/src/hitl/role-guard.ts
-@@ -3,7 +3,7 @@ import { hasDecisionTypeAt } from '../lib/ledger.ts'
- import { canonicalPath } from '../lib/paths.ts'
- import { caseFiles, readJsonObject } from '../lib/read.ts'
- import { expandHome } from '../lib/setup-record.ts'
--import { scanShellWriteTargets } from '../lib/shell.ts'
-+import { shellWriteTargets } from '../lib/shell.ts'
- import { errorCodeOf, isRecord } from '../lib/value.ts'
- import {
-   SHELL_TOOLS,
-@@ -431,25 +431,7 @@ function evaluateLeadBoundary(
-   const shellCwd = isRecord(toolArgs) && typeof toolArgs.workdir === 'string' && toolArgs.workdir.trim() !== ''
-     ? path.resolve(info.cwd, expandHome(toolArgs.workdir))
-     : info.cwd
--  let rawTargets: string[]
--  if (write) rawTargets = argPathsOf(toolName, toolArgs)
--  else {
--    const scan = scanShellWriteTargets(argCommandOf(toolArgs), shellCwd)
--    rawTargets = scan.targets
--    // A write whose target still contains expansion syntax could not be
--    // resolved; an unreadable script file is equally opaque. Fail closed
--    // rather than letting an expanded role-owned path through (BUG-916).
--    const unresolved = [
--      ...scan.unresolved,
--      ...scan.targets.filter(target => /[$`]/.test(target)),
--    ]
--    if (unresolved.length > 0) {
--      return makeDeny(
--        BIZSIM_ERROR_CODES.MINEFIELD_ROLE_WRITE,
--        `role write denied: Lead cannot write an unresolved shell path ${unresolved[0]}`,
--      )
--    }
--  }
-+  const rawTargets = write ? argPathsOf(toolName, toolArgs) : shellWriteTargets(argCommandOf(toolArgs), shellCwd)
-   for (const hit of caseTargetHits(rawTargets, info.cwd, info.cases)) {
-     if (PEV_VALIDATE_RE.test(hit.rel) || PANEL_VERDICT_FILE_RE.test(hit.rel)) {
-       return makeDeny(
-diff --git b/packages/bizsim-pack/src/host/trace-log.ts a/packages/bizsim-pack/src/host/trace-log.ts
-index dc60c511..a14f84e5 100644
---- b/packages/bizsim-pack/src/host/trace-log.ts
-+++ a/packages/bizsim-pack/src/host/trace-log.ts
-@@ -188,9 +188,9 @@ const SHELL_TIMEOUT_RE = /\n\[timed out after (\d+ms)\]/
- const SHELL_SANDBOX_DENIED_RE = /\n\[sandbox: file access denied[^\]]*\]/
- 
- /** True only when a shell command mentions a protected artifact AND performs a write/mutation (not read-only inspection). */
--export function isProtectedBashWrite(command: unknown, cwd = '/'): boolean {
-+export function isProtectedBashWrite(command: unknown): boolean {
-   if (typeof command !== 'string') return false
--  if (shellWriteTargets(command, cwd).some(target => PROTECTED_ARTIFACT_RE.test(target.replaceAll('\\', '/')))) return true
-+  if (shellWriteTargets(command, '/').some(target => PROTECTED_ARTIFACT_RE.test(target.replaceAll('\\', '/')))) return true
-   if (!PROTECTED_PATH_IN_CMD_RE.test(command)) return false
-   return SHELL_REDIRECT_PROTECTED_RE.test(command)
-     || SHELL_MUTATE_PROTECTED_RE.test(command)
-@@ -512,7 +512,7 @@ export function detectRuntimeToolSmells(
-     || (tool === 'str_replace_editor' && (!isRecord(args) || args.command !== 'view'))
- 
-   if (isLeadOrUnknown && ((writeTool && protectedTarget !== '')
--    || (SHELL_TOOLS.has(tool) && isProtectedBashWrite(command, runDir ?? '/')))) {
-+    || (SHELL_TOOLS.has(tool) && isProtectedBashWrite(command)))) {
-     smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: protectedTarget || targetPath || command })
-   }
-   if (SHELL_TOOLS.has(tool) && SLEEP_POLL_RE.test(command)) {
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
-index 85770688..6ea28707 100644
+index d894ab89..6ea28707 100644
 --- b/packages/bizsim-pack/src/lib/shell.ts
 +++ a/packages/bizsim-pack/src/lib/shell.ts
-@@ -1,6 +1,4 @@
+@@ -1,7 +1,4 @@
 -import fs from 'node:fs'
  import path from 'node:path'
+-import { canonicalPath } from './paths.ts'
 -import { caseFiles } from './read.ts'
  
  /** A brace boundary only splits a statement when it is its own word. */
  function isBlockBoundary(command: string, index: number, char: string, word: string): boolean {
-@@ -10,36 +8,6 @@ function isBlockBoundary(command: string, index: number, char: string, word: str
+@@ -11,36 +8,6 @@ function isBlockBoundary(command: string, index: number, char: string, word: str
    return false
  }
  
@@ -373,7 +96,7 @@ index 85770688..6ea28707 100644
  /**
   * One shell command, tokenized into statements.
   *
-@@ -58,148 +26,83 @@ export function shellStatements(command: string): string[][] {
+@@ -59,150 +26,83 @@ export function shellStatements(command: string): string[][] {
    let word = ''
    let quoted = false
    let quote = ''
@@ -403,7 +126,9 @@ index 85770688..6ea28707 100644
 -          else pendingHeredocs.push(heredoc)
 -        }
 -      }
--      for (const expanded of expandBraces(word, wordQuoted)) words.push(expanded)
+-      const expanded = expandBraces(word, wordQuoted)
+-      if (expanded === null) words.push(SHELL_EXPANSION_OVERFLOW_WORD)
+-      else for (const candidate of expanded) words.push(candidate)
 -    }
 +    if (quoted || word !== '') words.push(word)
      word = ''
@@ -571,7 +296,7 @@ index 85770688..6ea28707 100644
        endStatement()
        continue
      }
-@@ -214,12 +117,7 @@ export function shellStatements(command: string): string[][] {
+@@ -217,12 +117,7 @@ export function shellStatements(command: string): string[][] {
        continue
      }
      if (isRedirectionJoiner(command, index, char)) continue
@@ -585,7 +310,7 @@ index 85770688..6ea28707 100644
        const doubled = (char === '&' && command[index + 1] === '&') || (char === '|' && command[index + 1] === '|')
        if (doubled) index += 1
        endStatement()
-@@ -229,312 +127,12 @@ export function shellStatements(command: string): string[][] {
+@@ -232,324 +127,12 @@ export function shellStatements(command: string): string[][] {
        endWord()
        continue
      }
@@ -671,7 +396,12 @@ index 85770688..6ea28707 100644
 -  readonly quoted: boolean[]
 -}
 -
--function braceSequence(body: string): BraceAlternative[] | null {
+-const BRACE_SEQUENCE_LIMIT = 256
+-const BRACE_EXPANSION_LIMIT = 512
+-/** A word bash would expand beyond the guard's budget; a write naming it fails closed. */
+-export const SHELL_EXPANSION_OVERFLOW_WORD = '$__BSIM_SHELL_EXPANSION_OVERFLOW__'
+-
+-function braceSequence(body: string): BraceAlternative[] | 'overflow' | null {
 -  const numeric = /^(-?\d+)\.\.(-?\d+)(?:\.\.(-?\d+))?$/.exec(body)
 -  if (numeric !== null) {
 -    const start = Number(numeric[1])
@@ -682,7 +412,7 @@ index 85770688..6ea28707 100644
 -    const padded = /^-?0\d/.test(numeric[1] ?? '') || /^-?0\d/.test(numeric[2] ?? '')
 -    const out: BraceAlternative[] = []
 -    for (let value = start; step > 0 ? value <= end : value >= end; value += step) {
--      if (out.length >= 256) return null
+-      if (out.length >= BRACE_SEQUENCE_LIMIT) return 'overflow'
 -      const text = padded ? String(value).padStart(width, '0') : String(value)
 -      out.push({ text, quoted: new Array<boolean>(text.length).fill(false) })
 -    }
@@ -696,7 +426,7 @@ index 85770688..6ea28707 100644
 -    if (step === 0 || (end - start) * step < 0) return null
 -    const out: BraceAlternative[] = []
 -    for (let code = start; step > 0 ? code <= end : code >= end; code += step) {
--      if (out.length >= 256) return null
+-      if (out.length >= BRACE_SEQUENCE_LIMIT) return 'overflow'
 -      const text = String.fromCharCode(code)
 -      out.push({ text, quoted: [false] })
 -    }
@@ -710,7 +440,7 @@ index 85770688..6ea28707 100644
 -  quoted: readonly boolean[],
 -  from: number,
 -  to: number,
--): BraceAlternative[] | null {
+-): BraceAlternative[] | 'overflow' | null {
 -  let depth = 0
 -  const parts: BraceAlternative[] = []
 -  let partStart = from
@@ -734,8 +464,12 @@ index 85770688..6ea28707 100644
 -  return braceSequence(word.slice(from, to))
 -}
 -
--/** Expand unquoted bash brace expressions (`{a,b}`, `{1..3}`) in one word. */
--function expandBraces(word: string, quoted: readonly boolean[]): string[] {
+-/**
+- * Expand unquoted bash brace expressions (`{a,b}`, `{1..3}`) in one word.
+- * Returns null when the expansion would exceed the budget: the caller then
+- * fails closed rather than silently dropping candidates.
+- */
+-function expandBraces(word: string, quoted: readonly boolean[]): string[] | null {
 -  for (let index = 0; index < word.length; index += 1) {
 -    if (word[index] !== '{' || quoted[index] === true) continue
 -    if (index > 0 && word[index - 1] === '$' && quoted[index - 1] !== true) {
@@ -747,6 +481,7 @@ index 85770688..6ea28707 100644
 -    const end = findClosingBrace(word, quoted, index)
 -    if (end < 0) continue
 -    const alternatives = splitBraceBody(word, quoted, index + 1, end)
+-    if (alternatives === 'overflow') return null
 -    if (alternatives === null) {
 -      index = end
 -      continue
@@ -759,8 +494,10 @@ index 85770688..6ea28707 100644
 -        ...alternative.quoted,
 -        ...quoted.slice(end + 1),
 -      ]
--      out.push(...expandBraces(nextWord, nextQuoted))
--      if (out.length > 512) break
+-      const expanded = expandBraces(nextWord, nextQuoted)
+-      if (expanded === null) return null
+-      if (out.length + expanded.length > BRACE_EXPANSION_LIMIT) return null
+-      out.push(...expanded)
 -    }
 -    return out
 -  }
@@ -899,7 +636,7 @@ index 85770688..6ea28707 100644
  /**
   * Decode the body of a bash ANSI-C word (`$'...'`), starting just after the
   * opening quote, and return the closing quote's index and the decoded text.
-@@ -893,25 +491,14 @@ function appendStatementTargets(
+@@ -908,25 +491,14 @@ function appendStatementTargets(
    cwd: string,
    resolve: (raw: string) => string,
    targets: string[],
@@ -927,7 +664,7 @@ index 85770688..6ea28707 100644
    }
    const inline = inlineScriptTargets(head, args, cwd)
    if (inline.length > 0) targets.push(...inline)
-@@ -1003,54 +590,22 @@ function tarCreateFile(args: readonly string[]): string | null {
+@@ -1018,54 +590,22 @@ function tarCreateFile(args: readonly string[]): string | null {
    return null
  }
  
@@ -988,7 +725,7 @@ index 85770688..6ea28707 100644
      if (!WRITE_PRIMITIVE.test(body)) continue
      for (const literal of quotedPathLiterals(body)) targets.push(resolve(literal))
    }
-@@ -1060,486 +615,21 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
+@@ -1075,502 +615,21 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
      for (const literal of stage.sources) targets.push(resolve(literal))
    }
    for (const statement of shellStatements(command)) {
@@ -1003,8 +740,10 @@ index 85770688..6ea28707 100644
      if (head === 'cd' || head === 'pushd') {
 -      const next = shellCdTarget(args, cwd)
 -      if (next !== null) cwd = next
--      continue
--    }
++      const next = plainOperands(args).find(arg => !arg.startsWith('-'))
++      if (next) cwd = path.posix.normalize(next.startsWith('/') ? next : `${cwd}/${next}`)
+       continue
+     }
 -    appendStatementTargets(statement, command, cwd, resolve, targets, baseDir, depth, unresolved)
 -    for (const file of shellScriptFilesOfStatement(statement, command, cwd, baseDir, cwdStart)) {
 -      if (file.content === null) {
@@ -1334,7 +1073,8 @@ index 85770688..6ea28707 100644
 -      out.push(args[index + 1] ?? '')
 -      index += 1
 -    }
--  }
++    appendStatementTargets(statement, command, cwd, resolve, targets)
+   }
 -  return out
 -}
 -
@@ -1403,24 +1143,37 @@ index 85770688..6ea28707 100644
 -  const { head, args } = unwrapStatementHead(statement)
 -  const paths = shellScriptPathsOf(head, args)
 -  if (paths.length === 0) return []
--  const created = shellLiteralFileWrites(command, startCwd)
+-  // Process substitution is a runtime-generated script (bash <(…)): its text is
+-  // not a path the guard can read, so fail closed rather than treat it as missing.
+-  if (statement.some(word => word.includes('<(') || word.includes('>('))) {
+-    return [{ path: '<process-substitution>', content: null, missing: false, head }]
+-  }
+-  const createdRaw = shellLiteralFileWrites(command, startCwd)
+-  const created = new Map<string, string>()
+-  for (const [key, value] of createdRaw) created.set(canonicalPath(key), value)
+-  // Replay `NAME=value` assignments so `f=work/s.sh; bash $f` names the real
+-  // script file (review finding: raw operands were not expanded).
+-  const vars = new Map<string, string>()
+-  for (const st of shellStatements(command)) recordShellAssignments(st, vars, text => expandShellWord(text, vars))
 -  const files: ShellScriptFile[] = []
 -  for (const raw of paths) {
--    const pathAbs = path.posix.normalize(raw.startsWith('/') ? raw : `${cwd}/${raw}`)
+-    const expandedRaw = expandShellWord(raw, vars)
+-    if (/[$`]/.test(expandedRaw)) {
+-      files.push({ path: expandedRaw, content: null, missing: false, head })
+-      continue
+-    }
+-    const pathAbs = path.posix.normalize(expandedRaw.startsWith('/') ? expandedRaw : `${cwd}/${expandedRaw}`)
 -    // The governed case CLI is not an arbitrary script: its subcommand decides,
 -    // and shellEgressDecision still reads the wrapper to prove it is canonical.
 -    if (CASE_CLI_SCRIPT_BASENAMES.has(path.posix.basename(pathAbs).toLowerCase()) && path.posix.basename(path.posix.dirname(pathAbs)) === 'bin') continue
--    const literal = created.get(pathAbs)
+-    const literal = created.get(canonicalPath(pathAbs))
 -    if (literal !== undefined) {
 -      files.push({ path: pathAbs, content: literal, missing: false, head })
-+      const next = plainOperands(args).find(arg => !arg.startsWith('-'))
-+      if (next) cwd = path.posix.normalize(next.startsWith('/') ? next : `${cwd}/${next}`)
-       continue
-     }
+-      continue
+-    }
 -    const read = readScriptFile(pathAbs, baseDir)
 -    files.push({ path: pathAbs, content: read.content, missing: read.missing, head })
-+    appendStatementTargets(statement, command, cwd, resolve, targets)
-   }
+-  }
 -  return files
 -}
 -
@@ -1483,16 +1236,83 @@ index 85770688..6ea28707 100644
  }
  
  /** Extract the destination file of a `sed` `w`/`W` or `s///w` command, if any. */
-@@ -1581,7 +671,7 @@ export function sedWriteTarget(args: readonly string[], words: readonly string[]
- const HEREDOC_MARKER = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g
+@@ -1609,68 +668,26 @@ export function sedWriteTarget(args: readonly string[], words: readonly string[]
+   return null
+ }
  
- /** The bodies of every heredoc in one command, in order. */
--export function shellHeredocBodies(command: string): string[] {
+-const HEREDOC_MARKER = /<<-?\s*(?:'([^'\n]*)'|"([^"\n]*)"|\\([A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*))/g
++const HEREDOC_MARKER = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g
+ 
+-export interface ShellHeredocPart {
+-  readonly body: string
+-  /** True when the delimiter was quoted or escaped: bash expands nothing in the body. */
+-  readonly quoted: boolean
+-}
+-
+-/** Every heredoc body in one command, with whether bash expands it. */
+-export function shellHeredocParts(command: string): ShellHeredocPart[] {
+-  const parts: ShellHeredocPart[] = []
++/** The bodies of every heredoc in one command, in order. */
 +function heredocBodies(command: string): string[] {
-   const bodies: string[] = []
++  const bodies: string[] = []
    const lines = command.split('\n')
    for (let index = 0; index < lines.length; index += 1) {
-@@ -1648,18 +738,15 @@ function pipelineConsumers(command: string): Array<{ readonly sources: string[]
+     const line = lines[index] ?? ''
+     HEREDOC_MARKER.lastIndex = 0
+     const marker = HEREDOC_MARKER.exec(line)
+-    const delimiter = marker?.[1] ?? marker?.[2] ?? marker?.[3] ?? marker?.[4]
++    const delimiter = marker?.[2]
+     if (delimiter === undefined) continue
+-    const quoted = marker?.[4] === undefined
+     const body: string[] = []
+     for (index += 1; index < lines.length; index += 1) {
+       if ((lines[index] ?? '').trim() === delimiter) break
+       body.push(lines[index] ?? '')
+     }
+-    parts.push({ body: body.join('\n'), quoted })
+-  }
+-  return parts
+-}
+-
+-/** The bodies of every heredoc in one command, in order. */
+-export function shellHeredocBodies(command: string): string[] {
+-  return shellHeredocParts(command).map(part => part.body)
+-}
+-
+-/**
+- * Command substitutions inside an unquoted heredoc body. Quotes are literal
+- * text in a heredoc body, so only backslash escapes suppress expansion.
+- */
+-export function shellHeredocSubstitutions(body: string): string[] {
+-  const out: string[] = []
+-  for (let index = 0; index < body.length; index += 1) {
+-    const char = body[index] ?? ''
+-    if (char === '\\') { index += 1; continue }
+-    if (char === '$' && body[index + 1] === '(') {
+-      const end = scanShellParenEnd(body, index + 1)
+-      if (end >= 0) {
+-        const text = body.slice(index + 2, end).trim()
+-        if (text !== '') out.push(text)
+-        index = end
+-        continue
+-      }
+-    }
+-    if (char === '`') {
+-      const end = scanShellBacktickEnd(body, index)
+-      if (end >= 0) {
+-        const text = body.slice(index + 1, end).trim()
+-        if (text !== '') out.push(text)
+-        index = end
+-      }
+-    }
++    bodies.push(body.join('\n'))
+   }
+-  return out
++  return bodies
+ }
+ 
+ /** Path-shaped string literals in one script body. */
+@@ -1721,18 +738,15 @@ function pipelineConsumers(command: string): Array<{ readonly sources: string[]
   * @returns one string per pipeline stage (a plain command is one stage)
   */
  export function shellPipelines(command: string): string[] {
@@ -1515,7 +1335,7 @@ index 85770688..6ea28707 100644
          index += 1
          continue
        }
-@@ -1671,29 +758,29 @@ export function shellPipelines(command: string): string[] {
+@@ -1744,29 +758,29 @@ export function shellPipelines(command: string): string[] {
        current += char
        continue
      }
