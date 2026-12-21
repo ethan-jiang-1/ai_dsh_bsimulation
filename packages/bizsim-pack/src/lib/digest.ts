@@ -11,6 +11,11 @@ import {
 } from './read.ts'
 import { isRecord } from './value.ts'
 
+/** A malformed or unreadable Basis digest input is gate data, not a crash. */
+function digestDataError(message: string): Error {
+  return Object.assign(new Error(message), { code: 'EINVAL', syscall: 'read' })
+}
+
 /** The digest of one candidate PLAN, used by PEV-C binding. */
 export function planDigest(runDir: string, candidateId: string): string {
   const file = path.join(runDir, 'candidates', candidateId, 'PLAN.md')
@@ -20,15 +25,15 @@ export function planDigest(runDir: string, candidateId: string): string {
 /** The ledger identity for the digest: readiness/review are review state, not material identity. */
 function canonicalLedger(text: string): string {
   const parsed = parseJsonObject(text, 'basis/sources.json')
-  if (!parsed.ok) throw new Error(parsed.error.message)
+  if (!parsed.ok) throw digestDataError(parsed.error.message)
   const data = parsed.value
   if (data.sources !== undefined && !Array.isArray(data.sources)) {
-    throw new Error('basis/sources.json sources must be an array')
+    throw digestDataError('basis/sources.json sources must be an array')
   }
   const rawSources = Array.isArray(data.sources) ? data.sources : []
   const sources = rawSources.map((source) => {
     if (!isRecord(source)) {
-      throw new Error('basis/sources.json source entry must be a JSON object')
+      throw digestDataError('basis/sources.json source entry must be a JSON object')
     }
     const identity = { ...source }
     delete identity.readiness
@@ -77,20 +82,20 @@ export function basisDigest(runDir: string): string {
   const stateRes = readJsonObject(runDir, 'state.json')
   if (stateRes.status !== 'absent') {
     if (!stateRes.ok) {
-      throw new Error(describeReadFailure(stateRes))
+      throw digestDataError(describeReadFailure(stateRes))
     }
     version = readState(runDir).basis_digest_version ?? 1
   }
   const files = caseFiles(runDir)
   const basisRes = readTextResult(runDir, 'basis/BASIS.md')
   if (!basisRes.ok) {
-    throw new Error(basisRes.status === 'absent'
+    throw digestDataError(basisRes.status === 'absent'
       ? 'basis/BASIS.md is missing; this run has not reached the basis phase'
       : describeArtifactProblem('basis/BASIS.md', basisRes))
   }
   const jsonRes = readTextResult(runDir, 'basis/basis.json')
   if (!jsonRes.ok) {
-    throw new Error(jsonRes.status === 'absent'
+    throw digestDataError(jsonRes.status === 'absent'
       ? 'basis/basis.json is missing; this run has not reached the basis phase'
       : describeArtifactProblem('basis/basis.json', jsonRes))
   }

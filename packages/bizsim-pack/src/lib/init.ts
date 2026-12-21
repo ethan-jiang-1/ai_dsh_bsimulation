@@ -182,7 +182,7 @@ function renderValidatedRunMd(
   }
   // A question that begins as structure is parsed as something else even when the
   // document stays legal; refuse the shape before the round-trip check.
-  if (startsAsBlockStructure(question)) {
+  if (startsAsBlockStructure(question) || startsAsBlockStructure(question.trim())) {
     throw new Error(`question would be read as structure: ${JSON.stringify(question.slice(0, 40))}`)
   }
   // A legal document can still have swallowed the question: a heading-looking or

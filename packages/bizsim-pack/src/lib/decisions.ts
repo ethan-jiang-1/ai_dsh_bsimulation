@@ -115,10 +115,50 @@ export function decisionRows(runDir: string): DecisionRow[] {
   return parseDecisionRows(files.read(file))
 }
 
+/**
+ * True when an H2 row still belongs to the current review route and comparison
+ * set. On the candidates route an H2 is recorded after validation and after the
+ * newest comparison set; an H2 recorded at reviewed on the finalize route does
+ * not carry over a later route switch (BUG-879).
+ */
+function dispositionInForce(rows: readonly DecisionRow[], row: DecisionRow): boolean {
+  let route: string | null = null
+  let setIndex = -1
+  for (let index = 0; index < rows.length; index += 1) {
+    const entry = rows[index]
+    if (!entry) continue
+    if (entry.type === 'review_route') route = entry.option
+    if (entry.type === 'candidate_selection' && entry.option === 'select' && entry.candidate !== 'none') setIndex = index
+  }
+  if (route === 'stop') return false
+  if (route !== 'candidates') return true
+  if (row.phase !== 'validated') return false
+  const rowIndex = rows.indexOf(row)
+  if (setIndex < 0 || rowIndex < setIndex) return false
+  const members = (rows[setIndex]?.candidate ?? '').split(',').map(id => id.trim()).filter(Boolean)
+  return members.includes(row.candidate)
+}
+
 /** Latest row of one type, optionally restricted to the row's phase. */
 export function latestDecision(runDir: string, type: string, phases: readonly string[] | null = null): DecisionRow | null {
-  const rows = decisionRows(runDir).filter(row => row.type === type && (!phases || phases.includes(row.phase)))
-  return rows.at(-1) ?? null
+  const rows = decisionRows(runDir)
+  const latest = rows.filter(row => row.type === type && (!phases || phases.includes(row.phase))).at(-1) ?? null
+  if (latest && type === 'candidate_disposition' && !dispositionInForce(rows, latest)) return null
+  return latest
+}
+
+/**
+ * Why the recorded H2 is not in force for the current review route and
+ * comparison set, or null when there is no H2 or it is current.
+ */
+export function candidateDispositionProblem(runDir: string): string | null {
+  const rows = decisionRows(runDir)
+  let latest: DecisionRow | null = null
+  for (const row of rows) {
+    if (row.type === 'candidate_disposition' && (row.phase === 'reviewed' || row.phase === 'validated')) latest = row
+  }
+  if (latest === null || dispositionInForce(rows, latest)) return null
+  return `candidate_disposition (H2) ${latest.id} recorded at ${latest.phase} is not in force for the current review route and comparison set; record H2 after validation for the comparison set`
 }
 
 /** Read one `key=value` token from a decision note without partial key-suffix matches. */
@@ -144,6 +184,7 @@ export function comparisonSet(runDir: string): string[] | null {
 
 /** True when a row of `type` was recorded at one of `phases` (the row's node). */
 export function hasDecisionTypeAt(runDir: string, type: string, phases: readonly string[]): boolean {
+  if (type === 'candidate_disposition') return latestDecision(runDir, type, phases) !== null
   return decisionRows(runDir).some(row => row.type === type && phases.includes(row.phase))
 }
 
@@ -213,6 +254,20 @@ function dispositionPhaseRejection(
 }
 
 /**
+ * An H2 in force belongs to the route that produced it: switching to the
+ * candidates route afterwards would leave a reviewed H2 (which names no
+ * candidate and predates validation) as the disposition of a new comparison
+ * set (BUG-879). Recording the closing finalize route after a quick_review H2
+ * stays allowed.
+ */
+function reviewRouteRejection(runDir: string | null, type: string, option: string): string | null {
+  if (type !== 'review_route' || option !== 'candidates' || runDir === null) return null
+  const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])
+  if (disposition === null) return null
+  return `review_route candidates cannot supersede candidate_disposition ${disposition.id} (${disposition.option}) already in force; record H2 after validation for the comparison set`
+}
+
+/**
  * The one owner of "may this decision be recorded?": the state writer's gate
  * order, shared with every read-only consumer so none of them re-derives it.
  */
@@ -244,5 +299,7 @@ export function decisionRejection(
       return 'no confirmed comparison set to reconfirm at candidates'
     }
   }
+  const routeRejection = reviewRouteRejection(runDir, type, option)
+  if (routeRejection) return routeRejection
   return dispositionPhaseRejection(runDir, state, type, options.route)
 }

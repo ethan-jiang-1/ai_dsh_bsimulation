@@ -16,6 +16,7 @@ import {
 } from '../../../packages/bizsim-pack/src/host/retry-breaker.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision, appendFeedback } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { BP, tempDir } from '../../helpers/paths.ts'
 
@@ -47,18 +48,19 @@ test('buildProjection emits read-only v9 middle-state fields and StudioSourceIte
     }),
     'utf8',
   )
+  appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human', callId: 'call_v9_h0' })
+  const researchApprovalId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human' })
   fs.mkdirSync(path.join(runDir, 'research'), { recursive: true })
   fs.writeFileSync(
     path.join(runDir, 'research/plan.json'),
     JSON.stringify({
       schema: 1,
       status: 'approved',
+      approved_by: researchApprovalId,
       urls: [{ url: 'https://example.com/a' }, { url: 'https://example.com/b' }],
     }),
     'utf8',
   )
-  appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human', callId: 'call_v9_h0' })
-  appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human' })
   mutateState(runDir, (s) => { s.phase = 'reviewed' })
   appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'human', callId: 'call_v9_r1' })
 
@@ -104,10 +106,17 @@ test('buildProjection emits read-only v9 middle-state fields and StudioSourceIte
   fs.mkdirSync(path.join(runDir, 'reruns/iter-1'), { recursive: true })
   fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true })
   fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
-  fs.writeFileSync(path.join(runDir, 'logs/present.jsonl'), '{"ok":true}\n', 'utf8')
   fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# Final\n', 'utf8')
+  const presentationSession = 'session-proj-v9'
+  appendPresentReceipt(runDir, makePresentReceipt({
+    sessionId: presentationSession,
+    seq: 1,
+    caseDir: runDir,
+    file: path.join(runDir, 'deliverables/FINAL.md'),
+  }))
   mutateState(runDir, (s) => {
     s.status = 'blocked'
+    s.session_id = presentationSession
     if (s.agent_pack) s.agent_pack = { ...s.agent_pack, version: '0.6.1' }
   })
   const drifted = buildProjection(runDir)

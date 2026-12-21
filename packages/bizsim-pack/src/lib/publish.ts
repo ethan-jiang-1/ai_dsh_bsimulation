@@ -145,6 +145,16 @@ export function publishRun(runDir: string): RunState {
     fail(runDir, 'cannot publish: present invalidation marker is unreadable; present FINAL again')
   }
   const watermarkApplies = invalidation !== null && invalidation.sessionId === state.session_id
+  // A rerun watermark belongs to the session it was captured from. A takeover
+  // changes the linked session while the marker stays; reading that as "no
+  // watermark" let a pre-rerun presentation publish the new FINAL (BUG-877).
+  // Evidence from a different session only counts when it is provably newer
+  // than the rerun (a real v4 event carries its time; a receipt its presented_at).
+  const foreignWatermark = invalidation !== null && !watermarkApplies
+  const afterInvalidation = (time: unknown): boolean => {
+    const ms = typeof time === 'number' ? time : typeof time === 'string' ? Date.parse(time) : Number.NaN
+    return invalidation !== null && Number.isFinite(ms) && ms >= invalidation.at
+  }
   if (invalidation !== null && receipt !== null) {
     const presentedAt = Date.parse(receipt.presented_at)
     const staleSeq = watermarkApplies && invalidation.maxSeq !== null
@@ -173,15 +183,22 @@ export function publishRun(runDir: string): RunState {
     }
     const found = scan(
       lookup.log,
-      event => isPresentedFinal(event, final.path, runDir)
-        && (!watermarkApplies || invalidation.maxSeq === null
-          || (typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.maxSeq)),
+      (event) => {
+        if (!isPresentedFinal(event, final.path, runDir)) return false
+        if (invalidation === null) return true
+        if (watermarkApplies) {
+          return invalidation.maxSeq === null
+            || (typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq > invalidation.maxSeq)
+        }
+        // Foreign watermark: only a presentation newer than the rerun counts.
+        return afterInvalidation(event.time)
+      },
     )
     if (!found.ok) {
       fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${errorMessageOf(found.error)}`)
     }
     if (!found.event) {
-      if (watermarkApplies && invalidation.maxSeq !== null) {
+      if ((watermarkApplies && invalidation.maxSeq !== null) || foreignWatermark) {
         fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
       }
       const outside = scan(

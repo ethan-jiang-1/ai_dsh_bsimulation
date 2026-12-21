@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-863: OOXML extractInlineText lazy closing-tag regex is O(n²) on unclosed <w:t>
@@ -31,12 +31,15 @@ Round 1 OOXML 回归只覆盖 `<!--` 与深嵌套 AlternateContent；没有未�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-825: 旧 OOXML 复杂度已修；此卡是 lazy 闭合标签正则的残余
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape
+- 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/round2-parser-budgets.spec.ts :: `unclosed OOXML inline tags do not scan to EOF per tag`
+- 永久回归: tests/lib/run/round2-parser-budgets.e2e.ts :: `unclosed OOXML inline tags do not scan to EOF per tag`
 - 必须保持：合法 DOCX/PPTX/XLSX 文本抽取。
 
 ## 红绿证据

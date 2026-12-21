@@ -3,7 +3,7 @@ import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
 import { archivedDecisionLines, checkAppend, journalAppend } from '../../../src/lib/ledger.ts'
 import { templateDir } from '../../../src/lib/paths.ts'
 import { stateSchemaVersion } from '../../../src/lib/compat.ts'
-import { invalidatePresentEvidence, preparePresentEvidenceInvalidation } from '../../../src/lib/present-receipt.ts'
+import { preparePresentEvidenceInvalidation, presentEvidenceInvalidationEntries } from '../../../src/lib/present-receipt.ts'
 import { mutateStateWithAudit, readState, withLock } from '../../../src/lib/state.ts'
 import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
 
@@ -67,6 +67,10 @@ export const rerun = {
             journalAppend('lead', `Rerun from iteration ${old}: ${reason}`),
             checkAppend(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`),
           ],
+          // Retiring the old presentation evidence is part of the same commit:
+          // a marker write failure must roll the state and history back, not
+          // leave an advanced, unretryable case (BUG-878).
+          entries: presentEvidenceInvalidationEntries(runDir, invalidation),
         })
       } catch (error) {
         // state.json (and the compass derived from it) never committed: put the
@@ -74,7 +78,6 @@ export const rerun = {
         rotation.undo()
         throw error
       }
-      invalidatePresentEvidence(runDir, invalidation)
       process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`)
       return 0
     })

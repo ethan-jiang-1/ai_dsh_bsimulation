@@ -5,8 +5,11 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { answersWriteDecision } from '../../packages/bizsim-pack/src/hitl/egress.ts'
+import { answersWriteDecision, shellEgressDecision } from '../../packages/bizsim-pack/src/hitl/egress.ts'
+import { evaluateHostToolGuard } from '../../packages/bizsim-pack/src/hitl/role-guard.ts'
+import { isProtectedBashWrite } from '../../packages/bizsim-pack/src/host/trace-log.ts'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
+import { shellStatements, shellWriteTargets } from '../../packages/bizsim-pack/src/lib/shell.ts'
 import { BP } from '../helpers/paths.ts'
 
 const PROTECTED_TARGETS = [
@@ -145,4 +148,107 @@ test('real /bin/bash -c SHA-256 differential matches answersWriteDecision across
     }
   }
   assert.deepEqual(mismatches, [], 'Bash differential mismatches detected')
+})
+
+test('ANSI-C quoting of a protected path is denied by every shell guard', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-ansi-c-'))
+  onTestFinished(() => {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  const stateWrite = "echo pwned > $'state\\x2ejson'"
+  const verdictWrite = "mkdir -p panel/verdicts && echo '{}' > $'panel/verdicts/x.json'"
+  const validateWrite = "mkdir -p pev/a/iter-1 && echo pass > $'pev/a/iter-1/VALIDATE.md'"
+  const oracle = [
+    { id: 'state', command: stateWrite, rel: 'state.json', content: 'pwned\n' },
+    { id: 'verdict', command: verdictWrite, rel: 'panel/verdicts/x.json', content: '{}\n' },
+    { id: 'validate', command: validateWrite, rel: 'pev/a/iter-1/VALIDATE.md', content: 'pass\n' },
+  ] as const
+
+  // Real /bin/bash -c is the oracle: the ANSI-C word writes the protected path.
+  for (const sample of oracle) {
+    const runDir = seedDifferentialCase(path.join(tmp, `oracle-${sample.id}`))
+    execFileSync('/bin/bash', ['-c', sample.command], { cwd: runDir, stdio: 'pipe' })
+    assert.equal(
+      fs.readFileSync(path.join(runDir, sample.rel), 'utf8'),
+      sample.content,
+      `${sample.id}: bash must write ${sample.rel}`,
+    )
+  }
+
+  // `$'...'` decodes as one word: hex/octal escapes, escaped quote/backslash and
+  // a literal newline stay inside that word; adjacent text concatenates.
+  assert.deepEqual(shellStatements("echo pwned > $'state\\x2ejson'"), [['echo', 'pwned', '>', 'state.json']])
+  assert.deepEqual(shellStatements("echo x > $'state\\056json'"), [['echo', 'x', '>', 'state.json']])
+  assert.deepEqual(shellStatements("echo x > $'st\\x61te\\x2ejson'"), [['echo', 'x', '>', 'state.json']])
+  assert.deepEqual(shellStatements("echo $'it\\'s' $'a\\\\b' $'a\\nb'"), [['echo', "it's", 'a\\b', 'a\nb']])
+  assert.deepEqual(shellStatements("echo $'st'ate.json"), [['echo', 'state.json']])
+  // Inside double quotes the same text is not an ANSI-C word.
+  assert.deepEqual(shellStatements("echo \"$'state\\x2ejson'\""), [['echo', "$'state\\x2ejson'"]])
+
+  const runDir = seedDifferentialCase(path.join(tmp, 'guards'))
+  const ctx = { get: () => null }
+  const leadAgent = (id: string) => ({
+    session: { header: { id, cwd: runDir, agentPreset: 'lead', origin: 'user' } },
+  })
+
+  assert.ok(
+    answersWriteDecision(runDir, 'bash', { command: stateWrite }, { cwd: runDir }),
+    'answersWriteDecision must deny the ANSI-C quoted state.json write',
+  )
+  assert.ok(
+    shellWriteTargets(stateWrite, runDir).some(target => target.endsWith('/state.json')),
+    'shellWriteTargets must resolve the ANSI-C quoted state.json target',
+  )
+  assert.ok(
+    evaluateHostToolGuard(ctx, {
+      name: 'bash',
+      arguments: { command: stateWrite },
+      agent: leadAgent('lead-ansi-c-state'),
+    }),
+    'evaluateHostToolGuard must deny the ANSI-C quoted state.json write',
+  )
+  for (const [label, command] of [['panel verdict', verdictWrite], ['VALIDATE.md', validateWrite]] as const) {
+    assert.ok(
+      evaluateHostToolGuard(ctx, {
+        name: 'bash',
+        arguments: { command },
+        agent: leadAgent(`lead-ansi-c-${label}`),
+      }),
+      `evaluateHostToolGuard must deny the ANSI-C quoted ${label} write`,
+    )
+    assert.equal(isProtectedBashWrite(command), true, `${label}: the runtime smell reader must see the write`)
+  }
+
+  const restricted = seedDifferentialCase(path.join(tmp, 'restricted'))
+  fs.mkdirSync(path.join(restricted, 'basis'), { recursive: true })
+  fs.writeFileSync(
+    path.join(restricted, 'basis/sources.json'),
+    JSON.stringify({ schema: 1, sources: [{ source_id: 'SRC-1', title: 'BP', kind: 'bp', sensitivity: 'restricted' }] }),
+    'utf8',
+  )
+  assert.ok(
+    shellEgressDecision(restricted, 'bash', { command: stateWrite }, { cwd: restricted }),
+    'shellEgressDecision must deny the ANSI-C quoted write on a restricted run',
+  )
+  assert.ok(
+    answersWriteDecision(runDir, 'bash', { command: "ls $'state\\x2ejson' | xargs rm" }, { cwd: runDir }),
+    'the pipeline consumer guard must see the ANSI-C quoted state.json path',
+  )
+  assert.ok(
+    answersWriteDecision(runDir, 'bash', { command: "echo $'a\\''$(rm state.json)" }, { cwd: runDir }),
+    'an ANSI-C escaped quote must not hide a command substitution from the guard',
+  )
+
+  // Decoding must not turn benign ANSI-C words into protected writes or reads into writes.
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: "echo note > $'work/note.md'" }, { cwd: runDir }),
+    null,
+    'a benign ANSI-C quoted work path stays allowed',
+  )
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: "cat $'state\\x2ejson'" }, { cwd: runDir }),
+    null,
+    'an ANSI-C quoted read of a protected path stays allowed',
+  )
 })

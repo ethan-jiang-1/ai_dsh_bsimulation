@@ -7,6 +7,7 @@ import { readState, type RunState } from '../state.ts'
 import { asText, errorMessageOf } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 import type { GateEvalOptions } from '../check.ts'
+import { gateData } from './gate-data.ts'
 
 const LEVELS = ['sketch', 'draft', 'candidate'] as const
 
@@ -143,7 +144,7 @@ function checkCandidatePlan(runDir: string, candidate: string, targetPhase: stri
  * Validate the candidate PLAN.md gate for `decision_review` runs. The optional
  * target phase lets `bsim advance` evaluate the boundary the run is entering.
  */
-export function checkPlan(runDir: string, options?: GateEvalOptions): GateCheckResult {
+function checkPlanInner(runDir: string, options?: GateEvalOptions): GateCheckResult {
   let state: RunState
   try {
     state = readState(runDir)
@@ -164,4 +165,8 @@ export function checkPlan(runDir: string, options?: GateEvalOptions): GateCheckR
     else errors.push(...found)
   }
   return { ok: errors.length === 0, errors }
+}
+
+export function checkPlan(runDir: string, options?: GateEvalOptions): GateCheckResult {
+  return gateData(() => checkPlanInner(runDir, options))
 }

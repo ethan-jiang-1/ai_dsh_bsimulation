@@ -70,6 +70,7 @@ export const block = {
   run({ positional, flags }) {
     validateFlags(flags, block.flags)
     const runDir = requireDir(positional[1])
+    assertAgentPack(runDir)
     const reason = requireText(flags, 'reason')
     withLock(runDir, () => {
       const state = readState(runDir)
@@ -109,7 +110,9 @@ export const feedback = {
   },
   run({ positional, flags }) {
     validateFlags(flags, feedback.flags)
-    const row = appendFeedback(requireDir(positional[1]), {
+    const runDir = requireDir(positional[1])
+    assertAgentPack(runDir)
+    const row = appendFeedback(runDir, {
       source: optionalText(flags, 'source', 'human'),
       text: requireText(flags, 'text'),
       disposition: optionalText(flags, 'disposition', 'pending'),

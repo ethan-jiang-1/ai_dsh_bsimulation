@@ -241,19 +241,23 @@ export function changedBase(cwd: string = ROOT): string | null {
 /** Read the changed paths from git, or null when git cannot answer (fail safe). */
 export function changedPaths(cwd: string = ROOT, base: string | null = changedBase(cwd)): string[] | null {
   try {
+    // Rename detection reports only the destination for `--name-only`. Disable
+    // it so a rename contributes both its old and its new path to the router.
     const diff = base
-      ? gitOut(cwd, ['diff', '--name-only', `${base}..HEAD`])
+      ? gitOut(cwd, ['diff', '--no-renames', '--name-only', `${base}..HEAD`])
       : (() => {
         try {
-          return gitOut(cwd, ['diff', '--name-only', 'HEAD~1'])
+          return gitOut(cwd, ['diff', '--no-renames', '--name-only', 'HEAD~1'])
         } catch {
-          return gitOut(cwd, ['show', '--name-only', '--pretty=format:', 'HEAD'])
+          return gitOut(cwd, ['show', '--no-renames', '--name-only', '--pretty=format:', 'HEAD'])
         }
       })()
-    const status = gitOut(cwd, ['status', '--porcelain']).split('\n').filter(Boolean).map((line) => {
-      const raw = line.slice(3).trim()
-      return raw.includes(' -> ') ? raw.split(' -> ').pop() ?? raw : raw
-    })
+    // `git status --porcelain --no-renames` likewise prints a renamed file as
+    // a deleted old path and an added new path on separate rows.
+    const status = gitOut(cwd, ['status', '--porcelain', '--no-renames'])
+      .split('\n')
+      .filter(Boolean)
+      .map(line => line.slice(3).trim())
     return [...diff.split('\n').filter(Boolean), ...status]
   } catch {
     return null

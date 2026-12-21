@@ -104,7 +104,7 @@ test('calc, digest, document, brief, final, ledger, and read defensive branches 
   assert.equal(fenceRes.issues.length, 1)
 
   const files = caseFiles(runDir)
-  assert.equal(files.path('state.json'), path.join(runDir, 'state.json'))
+  assert.equal(files.path('state.json'), path.join(fs.realpathSync(runDir), 'state.json'))
   assert.ok(Array.isArray(files.dirents('basis')))
 
   const { runDir: legacyDir } = makeCase(root, 'legacy')

@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.ts'
+import { candidateDispositionProblem } from '../decisions.ts'
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject, type CaseFilesHandle } from '../read.ts'
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts'
 import { stateSchemaVersion } from '../compat.ts'
@@ -293,6 +294,7 @@ function checkFinalInner(runDir: string): GateCheckResult {
     }
   }
   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])
+  errors.push(...dispositionPresenceErrors(runDir))
 
   if (v5) {
     checkFinalOutcome(text, disposition, errors)
@@ -328,10 +330,17 @@ function checkFinalInner(runDir: string): GateCheckResult {
   else if (!hasSectionContent(text, 'Open gaps') || isPlaceholderText(openGaps)) {
     errors.push('FINAL Open gaps is empty; disclose a gap or write "none"')
   }
-  if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
-    errors.push('decisions/DECISIONS.md has no candidate_disposition (H2) row recorded at reviewed or validated')
-  }
   return { ok: errors.length === 0, errors }
+}
+
+/** One owner for "an in-force H2 exists": the route problem wins over the generic missing row. */
+function dispositionPresenceErrors(runDir: string): string[] {
+  const problem = candidateDispositionProblem(runDir)
+  if (problem) return [problem]
+  if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
+    return ['decisions/DECISIONS.md has no candidate_disposition (H2) row recorded at reviewed or validated']
+  }
+  return []
 }
 
 /** Validate `deliverables/FINAL.md` structure, brief digest binding, evidence map, and H2 record. */

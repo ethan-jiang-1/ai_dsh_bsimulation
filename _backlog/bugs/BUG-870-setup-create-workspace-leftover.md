@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-870: bsim setup --create leaves the newly created workspace behind when the setup-record write fails
@@ -37,8 +37,11 @@ symlink 的 `$DSH_HOME/bizsim` 触发同样结果。契约明确「It SHALL NOT 
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-45: 旧 setup 残留只修 home/profile；此卡是 workspace 残留
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape
+- 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 

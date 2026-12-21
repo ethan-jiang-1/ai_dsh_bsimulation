@@ -1,0 +1,130 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
+import { phaseGates } from '../../../packages/bizsim-pack/src/lib/check.ts'
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
+import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts'
+import { researchApprovalOf } from '../../../packages/bizsim-pack/src/lib/research.ts'
+import { mutateState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { deriveCaseSituation } from '../../../packages/bizsim-pack/src/client/contract/situation.ts'
+import { BP, tempDir } from '../../helpers/paths.ts'
+
+function approvedResearchRun(root: string, label: string): { runDir: string; plan: Record<string, unknown> } {
+  const runDir = path.join(root, 'runs', `case-${label}`)
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Research approval?' })
+  const approveId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human', note: 'plan=P1' })
+  const plan = {
+    schema: 1,
+    plan_id: 'P1',
+    gap_basis_refs: ['B-1'],
+    purpose: 'market size',
+    urls: [{ url: 'https://example.com/report', purpose: 'benchmark' }],
+    limits: { max_pages: 1 },
+    output_handling: 'summarize in basis/sources.json',
+    status: 'approved',
+    approved_by: approveId,
+  }
+  fs.mkdirSync(path.join(runDir, 'research'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'research/plan.json'), `${JSON.stringify(plan, null, 2)}\n`, 'utf8')
+  return { runDir, plan }
+}
+
+test('projection research approval equals researchApprovalOf after block, superseded, and revise', () => {
+  const root = tempDir('bsim-round2-research-')
+
+  const approved = approvedResearchRun(root, 'approved')
+  assert.equal(researchApprovalOf(approved.runDir, approved.plan).approved, true)
+  assert.equal(buildProjection(approved.runDir).research.approved, true)
+
+  const blocked = approvedResearchRun(root, 'blocked')
+  mutateState(blocked.runDir, (state) => { state.status = 'blocked' })
+  assert.equal(researchApprovalOf(blocked.runDir, blocked.plan).approved, false)
+  assert.equal(buildProjection(blocked.runDir).research.approved, false)
+
+  const superseded = approvedResearchRun(root, 'superseded')
+  mutateState(superseded.runDir, (state) => { state.status = 'superseded' })
+  assert.equal(researchApprovalOf(superseded.runDir, superseded.plan).approved, false)
+  assert.equal(buildProjection(superseded.runDir).research.approved, false)
+
+  const revised = approvedResearchRun(root, 'revised')
+  appendDecision(revised.runDir, { type: 'research_approve', option: 'revise', owner: 'human', note: 'narrow the scope' })
+  assert.equal(researchApprovalOf(revised.runDir, revised.plan).approved, true)
+  assert.equal(buildProjection(revised.runDir).research.approved, true)
+})
+
+function closedRun(root: string, label: string): { runDir: string; sessionId: string } {
+  const runDir = path.join(root, 'runs', `case-${label}`)
+  const sessionId = 'session-projection-0001'
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Publish truth?' })
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n', 'utf8')
+  fs.writeFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), '# Assessment\n', 'utf8')
+  mutateState(runDir, (state) => {
+    state.phase = 'closed'
+    state.status = 'closed_unpublished'
+    state.session_id = sessionId
+  })
+  return { runDir, sessionId }
+}
+
+function presentReceipt(runDir: string, sessionId: string, file: string, seq: number) {
+  return makePresentReceipt({ sessionId, seq, caseDir: runDir, file: path.join(runDir, file) })
+}
+
+test('publish.verified requires a FINAL.md receipt for the current session', () => {
+  const root = tempDir('bsim-round2-publish-')
+  const { runDir, sessionId } = closedRun(root, 'publish')
+
+  // A present receipt for another artifact is not publish evidence.
+  appendPresentReceipt(runDir, presentReceipt(runDir, sessionId, 'assessment/ASSESSMENT.md', 1))
+  const otherArtifact = buildProjection(runDir)
+  assert.equal(otherArtifact.publish.receiptCount, 1)
+  assert.equal(otherArtifact.publish.finalExists, true)
+  assert.equal(otherArtifact.publish.verified, false)
+  assert.equal(otherArtifact.publish.closedUnpublished, true)
+  // The client's publish label is derived from `verified`; the lifecycle stage
+  // must not claim published either.
+  assert.notEqual(deriveCaseSituation({ projection: otherArtifact as never }).stage, 'published')
+  assert.throws(() => publishRun(runDir), /cannot publish/)
+
+  // A FINAL.md receipt for another session is not this session's evidence either.
+  appendPresentReceipt(runDir, presentReceipt(runDir, 'session-other-0001', 'deliverables/FINAL.md', 2))
+  assert.equal(buildProjection(runDir).publish.verified, false)
+
+  // A FINAL.md receipt for the linked session is the evidence publishRun accepts.
+  appendPresentReceipt(runDir, presentReceipt(runDir, sessionId, 'deliverables/FINAL.md', 3))
+  const verified = buildProjection(runDir)
+  assert.equal(verified.publish.verified, true)
+  assert.equal(verified.publish.finalExists, true)
+  assert.equal(verified.publish.receiptCount, 3)
+  assert.equal(publishRun(runDir).status, 'accepted_working_view')
+  const published = buildProjection(runDir)
+  assert.equal(published.publish.published, true)
+  assert.equal(published.publish.verified, true)
+})
+
+test('v8 projection.process.gates uses the versioned phase-gate table', () => {
+  const root = tempDir('bsim-round2-gates-')
+  const runDir = path.join(root, 'runs', 'case-v8-gates')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Versioned gates?' })
+  mutateState(runDir, (state) => {
+    state.phase = 'reviewed'
+    state.status = 'human_review_needed'
+    state.run_schema_version = 8
+  })
+  writeCurrent(runDir)
+
+  const v8 = buildProjection(runDir)
+  assert.deepEqual(v8.process.gates, phaseGates('quick_review', 'reviewed', 8))
+  assert.deepEqual(v8.process.gates, ['authorize', 'structure', 'assessment', 'scenario'])
+  assert.equal(v8.process.gates.includes('brief'), false)
+
+  for (const version of [9, 10, 11, 12]) {
+    mutateState(runDir, (state) => { state.run_schema_version = version })
+    writeCurrent(runDir)
+    assert.deepEqual(buildProjection(runDir).process.gates, phaseGates('quick_review', 'reviewed', version))
+  }
+})

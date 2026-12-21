@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-886: runGates (plural) throws on a hostile artifact where runGate returns data
@@ -34,12 +34,15 @@ runGates(runDir, ['brief']) -> THREW Error EISDIR
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-866..869: gate 读取 totality 家族；此卡是复数入口的默认参数抛错
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape
+- 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: tests/lib/gates/hostile-artifact-matrix.spec.ts :: `runGates returns data for a legacy run with a directory RUN_RECORD.md`
+- 永久回归: tests/lib/gates/round2-gate-totality.spec.ts :: `runGates returns data for a legacy run with a directory RUN_RECORD.md`
 - 必须保持：正常 runGates 聚合结果。
 
 ## 红绿证据

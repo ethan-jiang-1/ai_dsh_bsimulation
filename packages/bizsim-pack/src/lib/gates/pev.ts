@@ -12,6 +12,7 @@ import { readState, type RunState } from '../state.ts'
 import { shellWriteTargets } from '../shell.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
+import { withGateData } from './gate-data.ts'
 
 const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'] as const
 
@@ -495,7 +496,7 @@ function comparisonRoundOf(state: RunState): number {
 }
 
 /** Validate assessment and candidate PEV-A / PEV-C lanes, hooks, verdicts, and validator independence. */
-export function checkPev(runDir: string): GateCheckResult {
+export const checkPev = withGateData(function checkPev(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   const errors: string[] = []
   const notes: string[] = []
@@ -645,4 +646,4 @@ export function checkPev(runDir: string): GateCheckResult {
     errors,
     ...(allNotes.length > 0 ? { note: allNotes.join('; ') } : {}),
   }
-}
+})

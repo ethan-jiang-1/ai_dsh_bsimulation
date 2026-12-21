@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-883: projection.process.gates ignores run_schema_version and advertises the v9-only brief gate to v8 runs
@@ -37,12 +37,15 @@ state-sequence invariant 的投影断言只在 v12 的真实 seed 上跑；seede
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-856: 旧 v8 gate 列表已修；此卡是 projection 的同一版本参数遗漏
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape
+- 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/state-sequence-invariants.spec.ts :: `v8 projection.process.gates uses the versioned phase-gate table`
+- 永久回归: tests/lib/cockpit/round2-projection-truth.spec.ts :: `v8 projection.process.gates uses the versioned phase-gate table`
 - 必须保持：v9..v12 投影 gate 列表。
 
 ## 红绿证据

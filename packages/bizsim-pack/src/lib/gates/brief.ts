@@ -14,7 +14,7 @@ import {
 } from '../brief.ts'
 import { adoptionGuardsRejection } from '../brief-core.ts'
 import { GrammarError, isPlaceholderText } from '../document.ts'
-import { decisionRows } from '../decisions.ts'
+import { candidateDispositionProblem, decisionRows } from '../decisions.ts'
 import { asText, errorMessageOf } from '../value.ts'
 import { V9_FINAL_SECTIONS } from './final.ts'
 import type { GateCheckResult } from './read-state.ts'
@@ -118,6 +118,8 @@ function checkBriefInner(runDir: string): GateCheckResult {
   }
   const guardRejection = adoptionGuardsRejection(runDir, state)
   if (guardRejection) errors.push(guardRejection)
+  const dispositionProblem = candidateDispositionProblem(runDir)
+  if (dispositionProblem) errors.push(dispositionProblem)
 
   const digest = status.digest ?? ''
   const expectedBody = readRegion(renderBriefText(status.brief, digest))?.body ?? null

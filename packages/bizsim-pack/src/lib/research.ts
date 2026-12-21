@@ -79,7 +79,7 @@ function jsonText(data: unknown): string {
 }
 
 function escapeMdCell(value: unknown): string {
-  return asText(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll(/[\r\n]+/g, ' ')
+  return asText(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll('`', '\\`').replaceAll(/[\r\n]+/g, ' ')
 }
 
 function tableRow(cells: readonly unknown[]): string {

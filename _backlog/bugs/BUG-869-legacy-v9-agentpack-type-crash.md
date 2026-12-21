@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-869: legacy v9 state with non-string agent_pack name/version makes pack/record/structure gate crash
@@ -35,12 +35,15 @@ hostile-artifact 矩阵没有 legacy v9 `agent_pack` 身份形状，也没有 `{
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape
 - 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/hostile-artifact-matrix.spec.ts` :: `legacy v9 agent_pack wrong types return gate data`
+- 永久回归: `tests/lib/gates/round2-gate-totality.spec.ts` :: `legacy v9 agent_pack wrong types return gate data`
 - 必须保持：v9 合法 agent_pack 的 pack/record 判定。
 
 ## 红绿证据

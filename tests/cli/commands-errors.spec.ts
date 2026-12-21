@@ -439,3 +439,15 @@ test('a failed audit append names the artifact, not the host path', async () => 
     fs.chmodSync(historyIter, 0o755)
   }
 })
+
+test('an unknown command with --help still exits 2', async () => {
+  const unknown = await runCliInProcess(['bogus', '--help'])
+  assert.equal(unknown.status, 2)
+  assert.match(unknown.stderr, /unknown command: bogus/)
+  assert.doesNotMatch(unknown.stdout, /Usage:/, 'an unknown command must not print the global help')
+
+  // Known commands keep their help behaviour.
+  const help = await runCliInProcess(['status', '--help'])
+  assert.equal(help.status, 0)
+  assert.match(help.stdout, /Usage:/)
+})

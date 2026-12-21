@@ -30,6 +30,14 @@ function artifactListError(error: unknown, root: string, resolved: string, targe
   })
 }
 
+function artifactUnreadableError(error: unknown, root: string, resolved: string, target: string): Error {
+  const shown = artifactShownPath(root, resolved, target)
+  return Object.assign(new Error(`${shown}: is unreadable, not a regular file`), {
+    code: errorCodeOf(error),
+    syscall: 'lstat',
+  })
+}
+
 export interface ReadTextOk {
   readonly ok: true
   readonly status: 'ok'
@@ -213,24 +221,31 @@ export function isArtifactReadError(error: unknown): boolean {
 export function caseFiles(runDir: string): CaseFilesHandle {
   const root = path.resolve(runDir)
   const contained = (target: string): ContainedPath => assertContainedPath(root, target).target
-  const lexical = (target: string): ContainedPath => (
-    path.isAbsolute(target) ? path.resolve(target) : path.resolve(root, target)
-  ) as ContainedPath
   return {
     root,
     /** The contained absolute path (for a parser that needs a path, not text). */
     path(target: string): ContainedPath {
-      contained(target)
-      return lexical(target)
+      return contained(target)
     },
     exists(target: string): boolean {
-      return fs.existsSync(contained(target))
+      const resolved = contained(target)
+      try {
+        fs.statSync(resolved)
+        return true
+      } catch (error) {
+        if (isMissingFsError(error)) return false
+        if (errorCodeOf(error) === undefined) throw error
+        // existsSync answered false for an EACCES parent, so a gate reported the
+        // existing artifact as missing (BUG-888). An entry that cannot be
+        // stat'ed is unreadable data naming the artifact, never missing.
+        throw artifactUnreadableError(error, root, resolved, target)
+      }
     },
     read(target: string): string {
       const resolved = contained(target)
       try {
         assertRegularFileStat(resolved, root, target)
-        return fs.readFileSync(lexical(target), 'utf8')
+        return fs.readFileSync(resolved, 'utf8')
       } catch (error) {
         // A directory or a permission failure is data the gate names, never a
         // kernel errno the operator has to decode (CHARTER §3), and never a
@@ -343,7 +358,8 @@ export function finalFile(runDir: string): FinalFileInfo {
     stat = fs.lstatSync(target)
   } catch (error) {
     if (isMissingFsError(error)) stat = null
-    else throw error
+    else if (errorCodeOf(error) === undefined) throw error
+    else throw artifactUnreadableError(error, root, target, 'deliverables/FINAL.md')
   }
   return {
     path: target,

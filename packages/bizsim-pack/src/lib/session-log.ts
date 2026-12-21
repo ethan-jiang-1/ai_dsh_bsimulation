@@ -241,6 +241,8 @@ export function describeSessionLookup(sessionId: string): SessionLookupDescripti
 
 const ZSTD_MAGIC = 0xfd2fb528
 const MAX_ZSTD_FRAME_BYTES = 64 * 1024 * 1024
+/** One log may not decompress past this total, no matter how many frames it holds. */
+const MAX_ZSTD_TOTAL_BYTES = 64 * 1024 * 1024
 
 function zstdDecompressBounded(frame: Buffer, maxOutputLength: number): Buffer | null {
   try {
@@ -249,6 +251,15 @@ function zstdDecompressBounded(frame: Buffer, maxOutputLength: number): Buffer |
     if (error instanceof Error) return null
     throw error
   }
+}
+
+/** Decompress one frame under both the per-frame cap and the shared total budget. */
+function decompressFrameWithinBudget(raw: Buffer, start: number, end: number, total: number): Buffer {
+  const remaining = MAX_ZSTD_TOTAL_BYTES - total
+  if (remaining <= 0) throw new Error('session log exceeds decompressed size limit')
+  const part = zstdDecompressBounded(raw.subarray(start, end), Math.min(MAX_ZSTD_FRAME_BYTES, remaining))
+  if (part === null) throw new Error('session log exceeds decompressed size limit')
+  return part
 }
 
 /**
@@ -294,9 +305,10 @@ function scanFrames(buf: Buffer, { allowTruncated = false } = {}): (readonly [nu
 
 function decompressZstdFrames(raw: Buffer, frames: readonly (readonly [number, number])[]): Buffer {
   const parts: Buffer[] = []
+  let total = 0
   for (const [start, end] of frames) {
-    const part = zstdDecompressBounded(raw.subarray(start, end), MAX_ZSTD_FRAME_BYTES)
-    if (part === null) throw new Error('session log exceeds decompressed size limit')
+    const part = decompressFrameWithinBudget(raw, start, end, total)
+    total += part.length
     parts.push(part)
   }
   return Buffer.concat(parts)
@@ -337,8 +349,14 @@ export function readSessionTailText(logPath: string, windowBytes = 128 * 1024): 
     let frame = buf.subarray(last)
     // The tail may be cut by a crash: keep the longest prefix that decompresses.
     for (let attempt = 0; attempt < 4 && frame.length > 8; attempt += 1) {
-      const decoded = zstdDecompressBounded(frame, windowBytes)
-      if (decoded !== null) return decoded.toString('utf8')
+      // A frame is one durable event batch, so it may decompress larger than the
+      // tail window. Bound the decode by the frame ceiling, then keep only the
+      // last `windowBytes` of the committed text.
+      const decoded = zstdDecompressBounded(frame, MAX_ZSTD_FRAME_BYTES)
+      if (decoded !== null) {
+        const tail = decoded.length > windowBytes ? decoded.subarray(decoded.length - windowBytes) : decoded
+        return tail.toString('utf8')
+      }
       frame = frame.subarray(0, frame.length - 1)
     }
     return ''
@@ -432,9 +450,10 @@ export function forEachSessionEvent(logPath: string, visit: SessionEventVisitor)
     const frames = scanFrames(raw, { allowTruncated: true })
     if (!frames) throw new Error('bad zstd framing')
     const decoder = new StringDecoder('utf8')
+    let total = 0
     for (const [start, end] of frames) {
-      const part = zstdDecompressBounded(raw.subarray(start, end), MAX_ZSTD_FRAME_BYTES)
-      if (part === null) throw new Error('session log exceeds decompressed size limit')
+      const part = decompressFrameWithinBudget(raw, start, end, total)
+      total += part.length
       feeder.feed(decoder.write(part))
       if (feeder.stats().stopped) break
     }

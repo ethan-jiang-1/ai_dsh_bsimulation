@@ -746,7 +746,7 @@ export function buildProjection(runDir: string): RunProjection {
       level: processLevel(state.run_type),
       steps: processEvidence(runDir, state, panel, readErrors),
       refusals,
-      gates: phaseGates(state.run_type, state.phase),
+      gates: phaseGates(state.run_type, state.phase, state.run_schema_version),
       conditions: brief?.instrument?.validation?.conditions ?? [],
     },
     ask: {

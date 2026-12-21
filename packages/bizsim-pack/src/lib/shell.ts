@@ -1,5 +1,13 @@
 import path from 'node:path'
 
+/** A brace boundary only splits a statement when it is its own word. */
+function isBlockBoundary(command: string, index: number, char: string, word: string): boolean {
+  if (word !== '') return false
+  if (char === '{') return /\s/.test(command[index + 1] ?? '')
+  if (char === '}') return command[index + 1] === undefined || /[\s;|&]/.test(command[index + 1] ?? '')
+  return false
+}
+
 /**
  * One shell command, tokenized into statements.
  *
@@ -19,10 +27,16 @@ export function shellStatements(command: string): string[][] {
   let quoted = false
   let quote = ''
   let parenSubstDepth = 0
+  /** A NUL in an ANSI-C word truncates the word, as a C string does in bash. */
+  let wordSealed = false
+  const append = (text: string): void => {
+    if (!wordSealed) word += text
+  }
   const endWord = (): void => {
     if (quoted || word !== '') words.push(word)
     word = ''
     quoted = false
+    wordSealed = false
   }
   const endStatement = (): void => {
     endWord()
@@ -35,14 +49,24 @@ export function shellStatements(command: string): string[][] {
       const escaped = doubleQuotedEscapeAt(command, index, quote, char)
       if (escaped !== null) {
         index = escaped.index
-        word += escaped.text
+        append(escaped.text)
         quoted = true
         continue
       }
       if (char === quote) quote = ''
-      else word += char
+      else append(char)
       quoted = true
       continue
+    }
+    if (char === '$' && command[index + 1] === "'") {
+      const ansiC = ansiCQuotedAt(command, index + 2)
+      if (ansiC !== null) {
+        append(ansiC.text)
+        if (ansiC.truncated) wordSealed = true
+        quoted = true
+        index = ansiC.index
+        continue
+      }
     }
     if (char === '"' || char === "'") {
       quote = char
@@ -51,14 +75,14 @@ export function shellStatements(command: string): string[][] {
     }
     if (char === '\\' && index + 1 < command.length) {
       index += 1
-      word += command[index] ?? ''
+      append(command[index] ?? '')
       continue
     }
     const prev = index > 0 ? command[index - 1] : ''
     if (char === '(') {
       if (prev === '$' || prev === '<' || prev === '>') {
         parenSubstDepth += 1
-        word += char
+        append(char)
         continue
       }
       if (word === '') {
@@ -69,17 +93,13 @@ export function shellStatements(command: string): string[][] {
     if (char === ')') {
       if (parenSubstDepth > 0) {
         parenSubstDepth -= 1
-        word += char
+        append(char)
         continue
       }
       endStatement()
       continue
     }
-    if (char === '{' && word === '' && /\s/.test(command[index + 1] ?? '')) {
-      endStatement()
-      continue
-    }
-    if (char === '}' && word === '' && (command[index + 1] === undefined || /[\s;|&]/.test(command[index + 1] ?? ''))) {
+    if (isBlockBoundary(command, index, char, word)) {
       endStatement()
       continue
     }
@@ -100,10 +120,123 @@ export function shellStatements(command: string): string[][] {
       endWord()
       continue
     }
-    word += char
+    append(char)
   }
   endStatement()
   return statements
+}
+
+/**
+ * Decode the body of a bash ANSI-C word (`$'...'`), starting just after the
+ * opening quote, and return the closing quote's index and the decoded text.
+ *
+ * Bash applies the C escapes here instead of treating the body as literal
+ * text. The guard must see the same word bash will pass to the command:
+ * `$'state\x2ejson'` names `state.json`. Unknown escapes keep their backslash,
+ * `\u`/`\U` follow bash 4.2+, and a NUL truncates the word like a C string.
+ */
+const ANSI_C_SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
+  a: '\x07',
+  b: '\b',
+  e: '\x1b',
+  E: '\x1b',
+  f: '\f',
+  n: '\n',
+  r: '\r',
+  t: '\t',
+  v: '\v',
+  '\\': '\\',
+  "'": "'",
+  '"': '"',
+  '?': '?',
+}
+
+function ansiCOctalEscape(command: string, index: number): { readonly index: number; readonly code: number } {
+  let digits = command[index] ?? ''
+  while (digits.length < 3 && index + 1 < command.length) {
+    const next = command[index + 1] ?? ''
+    if (next < '0' || next > '7') break
+    index += 1
+    digits += next
+  }
+  return { index, code: Number.parseInt(digits, 8) & 0xff }
+}
+
+function ansiCHexEscape(
+  command: string,
+  index: number,
+  escape: string,
+): { readonly index: number; readonly code: number | null } {
+  const limit = escape === 'x' ? 2 : escape === 'u' ? 4 : 8
+  let digits = ''
+  while (digits.length < limit && index + 1 < command.length && /[0-9a-fA-F]/.test(command[index + 1] ?? '')) {
+    index += 1
+    digits += command[index] ?? ''
+  }
+  return { index, code: digits === '' ? null : Number.parseInt(digits, 16) }
+}
+
+function ansiCQuotedAt(
+  command: string,
+  start: number,
+): { readonly index: number; readonly text: string; readonly truncated: boolean } | null {
+  let text = ''
+  let truncated = false
+  const append = (value: string): void => {
+    if (!truncated) text += value
+  }
+  const appendCode = (code: number): void => {
+    if (code === 0) truncated = true
+    else append(String.fromCharCode(code))
+  }
+  for (let index = start; index < command.length; index += 1) {
+    const char = command[index] ?? ''
+    if (char === "'") return { index, text, truncated }
+    if (char !== '\\') {
+      append(char)
+      continue
+    }
+    index += 1
+    const escape = command[index]
+    if (escape === undefined) return null
+    const simple = Object.hasOwn(ANSI_C_SIMPLE_ESCAPES, escape) ? ANSI_C_SIMPLE_ESCAPES[escape] : undefined
+    if (simple !== undefined) {
+      append(simple)
+      continue
+    }
+    if (escape === 'c' && index + 1 < command.length) {
+      index += 1
+      const control = command[index] ?? ''
+      appendCode(control === '?' ? 0x7f : control.charCodeAt(0) & 0x1f)
+      continue
+    }
+    if (escape >= '0' && escape <= '7') {
+      const parsed = ansiCOctalEscape(command, index)
+      index = parsed.index
+      appendCode(parsed.code)
+      continue
+    }
+    if (escape === 'x' || escape === 'u' || escape === 'U') {
+      const parsed = ansiCHexEscape(command, index, escape)
+      index = parsed.index
+      if (parsed.code === null) append(`\\${escape}`)
+      else appendCode(parsed.code)
+      continue
+    }
+    // Bash leaves an unrecognised escape as its two literal characters.
+    append(`\\${escape}`)
+  }
+  return null
+}
+
+/**
+ * Index of the closing quote of the bash ANSI-C word starting at `$'` in
+ * `command`, or -1 when it is unterminated. Other shell scanners use this to
+ * skip the word, so an escaped quote inside it does not end a quote span.
+ */
+export function ansiCQuoteEnd(command: string, dollarIndex: number): number {
+  const word = ansiCQuotedAt(command, dollarIndex + 2)
+  return word === null ? -1 : word.index
 }
 
 function doubleQuotedEscapeAt(
@@ -573,8 +706,15 @@ function pipelineConsumers(command: string): Array<{ readonly sources: string[] 
     // writers made a legitimate `cat VALIDATE.md | sed -n 1p` permanently
     // tamper-flagged, because the audit source is an immutable session log.
     if (head !== 'xargs') continue
-    const sources = parts.slice(0, index).flatMap(part => quotedPathLiterals(part)
-      .concat((part.match(/(?:^|\s)([^\s|;&'"]+\/[^\s|;&'"]*)/g) ?? []).map(token => token.trim())))
+    const sources = parts.slice(0, index).flatMap((part) => {
+      // The tokenizer decodes ANSI-C words; their paths reach xargs like any other.
+      const decoded = shellStatements(part).flatMap(words => words)
+        .filter(word => word !== '' && !word.startsWith('-')
+          && (word.includes('/') || /\.[A-Za-z0-9]+$/.test(word)))
+      return quotedPathLiterals(part)
+        .concat((part.match(/(?:^|\s)([^\s|;&'"]+\/[^\s|;&'"]*)/g) ?? []).map(token => token.trim()))
+        .concat(decoded)
+    })
     if (sources.length > 0) consumers.push({ sources })
   }
   return consumers
@@ -610,6 +750,14 @@ export function shellPipelines(command: string): string[] {
       quote = char
       current += char
       continue
+    }
+    if (char === '$' && command[index + 1] === "'") {
+      const end = ansiCQuoteEnd(command, index)
+      if (end >= 0) {
+        current += command.slice(index, end + 1)
+        index = end
+        continue
+      }
     }
     if (char === '\\' && index + 1 < command.length) {
       current += char + (command[index + 1] ?? '')

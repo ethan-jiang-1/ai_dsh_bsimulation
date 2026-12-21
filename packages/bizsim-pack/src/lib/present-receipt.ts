@@ -7,7 +7,7 @@ import { caseFiles, readJsonObject } from './read.ts'
 import { describeSessionLookup, forEachSessionEvent } from './session-log.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from './value.ts'
 import { isDirectoryPath } from './workspace.ts'
-import { appendContained, writeAtomic } from './write.ts'
+import { appendContained, writeAtomic, type TransactionEntry } from './write.ts'
 
 const RECEIPT_FILE = 'logs/present.jsonl'
 const INVALIDATED_FILE = 'logs/present.invalidated.json'
@@ -150,6 +150,32 @@ export function preparePresentEvidenceInvalidation(runDir: string, sessionId: st
     }
   }
   return { sessionId, maxSeq }
+}
+
+/**
+ * The transaction entries that retire pre-rerun presentation evidence: clear
+ * the receipt file and write the invalidation marker. Both land in the rerun's
+ * state commit so a marker write failure rolls the whole rerun back (BUG-878);
+ * a marker path that is a directory fails the transaction before anything is
+ * written, leaving the case retryable.
+ */
+export function presentEvidenceInvalidationEntries(
+  runDir: string,
+  plan: PresentEvidenceInvalidationPlan,
+  now = new Date(),
+): TransactionEntry[] {
+  const entries: TransactionEntry[] = []
+  assertContainedPath(runDir, RECEIPT_FILE, { rejectSymlinks: true })
+  const kind = caseFiles(runDir).kind(RECEIPT_FILE)
+  if (kind === 'file') entries.push({ file: RECEIPT_FILE, text: '' })
+  else if (kind !== 'missing') {
+    throw new GrammarError(RULE.TRANSACTION, `cannot retire ${RECEIPT_FILE}: it is not a regular file`)
+  }
+  entries.push({
+    file: INVALIDATED_FILE,
+    text: `${JSON.stringify({ invalidated_at: now.toISOString(), session_id: plan.sessionId, max_seq: plan.maxSeq })}\n`,
+  })
+  return entries
 }
 
 export function invalidatePresentEvidence(

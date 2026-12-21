@@ -6,6 +6,7 @@ import { pendingBlockRequest } from '../lib/ledger.ts'
 import { researchApprovalOf } from '../lib/research.ts'
 import {
   RECURSIVE_COPY_FLAG,
+  ansiCQuoteEnd,
   plainOperands,
   pythonModuleWriteInfo,
   redirectTargets,
@@ -347,6 +348,10 @@ function scanParenSpan(command: string, openIndex: number): number {
       if (ch === quote) quote = ''
       continue
     }
+    if (ch === '$' && command[i + 1] === "'") {
+      const end = ansiCQuoteEnd(command, i)
+      if (end >= 0) { i = end; continue }
+    }
     if (ch === "'" || ch === '"') { quote = ch; continue }
     if (ch === '\\') { i += 1; continue }
     if (ch === '(') depth += 1
@@ -369,6 +374,14 @@ function scanNestedSubstitutions(command: string): { readonly bodies: string[]; 
       sanitized += ch
       if (ch === "'") quote = ''
       continue
+    }
+    if (quote === '' && ch === '$' && command[i + 1] === "'") {
+      const end = ansiCQuoteEnd(command, i)
+      if (end >= 0) {
+        sanitized += command.slice(i, end + 1)
+        i = end
+        continue
+      }
     }
     if (ch === '\\' && i + 1 < command.length) {
       sanitized += ch + (command[i + 1] ?? '')

@@ -18,15 +18,23 @@ import { phaseGates } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { checkStructure } from '../../../packages/bizsim-pack/src/lib/gates/structure.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
-import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
+import { basisDigest, planDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
 import { researchApprovalOf } from '../../../packages/bizsim-pack/src/lib/research.ts'
 import { webEgressDecision } from '../../../packages/bizsim-pack/src/hitl/egress.ts'
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts'
 import { appendPresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
+import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
+import { decisionRows } from '../../../packages/bizsim-pack/src/lib/decisions.ts'
+import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
+import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
+import { checkFinal } from '../../../packages/bizsim-pack/src/lib/gates/final.ts'
 import { rerun } from '../../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts'
 import {
+  decisionReviewedViaCli,
+  runCliInProcess,
   writeAssessment,
   writeBasis,
+  writeCandidate,
   writeFinal,
   writeFrame,
   writePanel,
@@ -303,4 +311,135 @@ test('sequence: research approve → reject → approve → block invalidates ap
   assert.equal(researchApprovalOf(runDir, plan).approved, false)
   assert.ok(webEgressDecision(runDir, 'web_fetch', { url }))
   assertDerivedViewsAgree(runDir)
+})
+
+test('a takeover after rerun cannot reuse a pre-rerun presentation', () => {
+  const root = tempDir('relink')
+  const home = path.join(root, 'home')
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const ws = path.join(root, 'ws')
+    const runDir = path.join(ws, 'runs', 'case-relink')
+    seedReviewedCase(runDir)
+    writeFinal(runDir)
+
+    const writeLog = (id: string, events: Array<Record<string, unknown>>): string => {
+      const file = path.join(home, 'sessions', 'ws', id, 'session.v4.jsonl')
+      writeSessionEvents(file, [
+        sessionHeader({ id, cwd: ws }),
+        { type: 'workspace-root/change', seq: 2, data: { cwd: runDir } },
+        ...events,
+      ])
+      return file
+    }
+    // session-b presented FINAL in iteration 0 (seq 10). session-a is the
+    // session linked when the rerun happens, and its log reaches seq 50.
+    const sessionB = writeLog('session-b', [
+      { type: 'deliverables/presented', seq: 10, data: { files: ['deliverables/FINAL.md'] } },
+    ])
+    writeLog('session-a', [
+      { type: 'assistant/message', seq: 50, data: { content: [{ type: 'text', text: 'working' }] } },
+    ])
+
+    attachSession(runDir, 'session-b')
+    attachSession(runDir, 'session-a', { takeover: true })
+    assert.equal(readState(runDir).session_id, 'session-a')
+    rerun.run({ positional: ['rerun', runDir], flags: { reason: 'revise' } })
+
+    // The new iteration's FINAL is different and has never been presented.
+    fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), 'NEW ITERATION FINAL NEVER PRESENTED\n')
+    setState(runDir, { phase: 'closed', status: 'closed_unpublished' })
+    writeCurrent(runDir)
+
+    // Control: the watermark refuses the old evidence while session-a is linked.
+    assert.throws(() => publishRun(runDir), /present evidence predates the latest rerun/)
+
+    // A takeover to session-b (whose only presented event predates the rerun)
+    // must not make that old presentation current again.
+    attachSession(runDir, 'session-b', { takeover: true })
+    assert.equal(readState(runDir).session_id, 'session-b')
+    assert.throws(
+      () => publishRun(runDir),
+      /present evidence predates the latest rerun/,
+      'a takeover after a rerun must not drop the watermark',
+    )
+
+    // A legitimate fresh present in the new session (a real v4 event carries
+    // its time) is accepted again.
+    const marker = JSON.parse(fs.readFileSync(path.join(runDir, 'logs/present.invalidated.json'), 'utf8')) as {
+      invalidated_at: string
+    }
+    const freshTime = Date.parse(marker.invalidated_at) + 1000
+    fs.appendFileSync(
+      sessionB,
+      `${JSON.stringify({ type: 'deliverables/presented', seq: 11, time: freshTime, data: { files: ['deliverables/FINAL.md'] } })}\n`,
+    )
+    assert.equal(publishRun(runDir).status, 'accepted_working_view')
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+  }
+})
+
+/** A PEV-C lane for a candidate, with the plan digest the pev gate expects. */
+function writeCandidateLane(runDir: string, candidate: string): void {
+  const state = readState(runDir)
+  const lane = path.join(runDir, 'candidates', candidate, 'pev/c', 'iter-1')
+  fs.mkdirSync(lane, { recursive: true })
+  const headers = [
+    `- source_iteration: ${state.iteration}`,
+    `- plan_digest: ${planDigest(runDir, candidate)}`,
+    '- validated_by: validator',
+    '- source_set: PLAN.md',
+  ].join('\n')
+  const plan = `# PLAN\n\n${headers}\n\n## Hooks\n\n| hook_id | check | required evidence | pass condition |\n|---|---|---|---|\n| H-001 | artifact exists | the artifact | non-empty |\n`
+  const validate = `# VALIDATE\n\n${headers}\n\nvalidation_verdict: pass\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | pass | the artifact was read |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`
+  const disposition = '# DISPOSITION\n\n## Disposition\n\n| finding_id | disposition | reason | landing |\n|---|---|---|---|\n\n## Next\n\n- advance\n'
+  fs.writeFileSync(path.join(lane, 'PLAN.md'), plan, 'utf8')
+  fs.writeFileSync(path.join(lane, 'EXECUTE.md'), '# EXECUTE\n', 'utf8')
+  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), validate, 'utf8')
+  fs.writeFileSync(path.join(lane, 'DISPOSITION.md'), disposition, 'utf8')
+}
+
+test('a reviewed H2 does not validate a later candidate comparison set', async () => {
+  const runDir = decisionReviewedViaCli()
+  writeCandidate(runDir, 'C1')
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'human'])).status, 0)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])).status, 0)
+
+  // The writer must not let a later route switch supersede an H2 that is in force.
+  const switched = await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'human'])
+  assert.equal(switched.status, 2, 'review_route candidates must not supersede a reviewed H2')
+  assert.match(switched.stderr, /H2|candidate_disposition|comparison set/i)
+
+  // A ledger that already carries the switch (hand-edited or written before the
+  // guard) must not let the reviewed H2 validate the later comparison set: the
+  // gates re-derive the route and comparison set from the ledger.
+  assert.equal(
+    (await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1', '--owner', 'human'])).status,
+    0,
+  )
+  const nextId = `DEC-${String(Math.max(...decisionRows(runDir).map(row => Number(row.id.slice(4)))) + 1).padStart(3, '0')}`
+  fs.appendFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    `| ${nextId} | review_route | reviewed | candidates | none | user | confirmed | |\n`,
+  )
+  assert.equal((await runCliInProcess(['advance', runDir, '--to', 'candidates'])).status, 0)
+  writeCandidateLane(runDir, 'C1')
+  const validated = await runCliInProcess(['advance', runDir, '--to', 'validated'])
+  assert.equal(validated.status, 0, validated.stderr)
+
+  writeFinal(runDir)
+  writeBrief(runDir)
+  const brief = checkBrief(runDir)
+  const final = checkFinal(runDir)
+  assert.equal(brief.ok, false, 'checkBrief must not accept a reviewed H2 for a later comparison set')
+  assert.equal(final.ok, false, 'checkFinal must not accept a reviewed H2 for a later comparison set')
+  assert.match(final.errors.join('; '), /candidate_disposition|H2/)
+
+  const closed = await runCliInProcess(['advance', runDir, '--to', 'closed'])
+  assert.equal(closed.status, 2, 'the run must not close on the reviewed H2')
+  assert.equal(readState(runDir).phase, 'validated')
 })

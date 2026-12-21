@@ -20,7 +20,7 @@ interface CMapRange {
 
 interface FontCMap {
   readonly map: ReadonlyMap<string, string>
-  readonly ranges: readonly CMapRangeMapping[]
+  readonly rangesByWidth: ReadonlyMap<number, CMapRangeIndex>
   readonly keyLengths: readonly number[]
   readonly minKeyLength: number
   readonly codespaceRanges: readonly CMapRange[]
@@ -31,6 +31,13 @@ interface CMapRangeMapping {
   readonly max: number
   readonly width: number
   readonly target: string
+  readonly order: number
+}
+
+interface CMapRangeIndex {
+  /** Sorted by `min`; `prefixMax[i]` is the greatest `max` in `[0, i]`. */
+  readonly ranges: readonly CMapRangeMapping[]
+  readonly prefixMax: readonly number[]
 }
 
 interface PdfTextState {
@@ -237,7 +244,28 @@ function trimTrailingEol(buf: Buffer, streamStart: number, streamEnd: number): n
   return end
 }
 
-function collectPreScanObjects(latin: string): {
+function occurrenceIndex(text: string, needle: string): number[] {
+  const positions: number[] = []
+  let at = text.indexOf(needle)
+  while (at >= 0) {
+    positions.push(at)
+    at = text.indexOf(needle, at + needle.length)
+  }
+  return positions
+}
+
+function nextOccurrence(positions: readonly number[], from: number): number {
+  let low = 0
+  let high = positions.length
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    if ((positions[mid] ?? 0) < from) low = mid + 1
+    else high = mid
+  }
+  return positions[low] ?? -1
+}
+
+function collectPreScanObjects(latin: string, endObjs: readonly number[]): {
   intObjects: Map<number, number>
   rawObjects: Map<number, string>
 } {
@@ -248,7 +276,7 @@ function collectPreScanObjects(latin: string): {
   while ((m = re.exec(latin))) {
     const id = Number.parseInt(m[1] ?? '0', 10)
     const bodyStart = re.lastIndex
-    const end = latin.indexOf('endobj', bodyStart)
+    const end = nextOccurrence(endObjs, bodyStart)
     if (end < 0) break
     const body = latin.slice(bodyStart, end)
     rawObjects.set(id, body)
@@ -261,20 +289,21 @@ function collectPreScanObjects(latin: string): {
 
 function resolveStreamBounds(
   buf: Buffer,
-  latin: string,
   streamStart: number,
   declaredLen: number,
+  endStreams: readonly number[],
+  endObjs: readonly number[],
 ): { streamEnd: number; nextObjPos: number } {
   if (declaredLen >= 0 && streamStart + declaredLen <= buf.length) {
     const streamEnd = streamStart + declaredLen
-    const afterEndStream = latin.indexOf('endstream', streamEnd)
-    const afterEndObj = afterEndStream >= 0 ? latin.indexOf('endobj', afterEndStream + 9) : latin.indexOf('endobj', streamEnd)
+    const afterEndStream = nextOccurrence(endStreams, streamEnd)
+    const afterEndObj = afterEndStream >= 0 ? nextOccurrence(endObjs, afterEndStream + 9) : nextOccurrence(endObjs, streamEnd)
     return { streamEnd, nextObjPos: afterEndObj >= 0 ? afterEndObj + 6 : streamEnd }
   }
-  const endStreamAbs = latin.indexOf('endstream', streamStart)
+  const endStreamAbs = nextOccurrence(endStreams, streamStart)
   if (endStreamAbs >= 0) {
     const streamEnd = trimTrailingEol(buf, streamStart, endStreamAbs)
-    const afterEndObj = latin.indexOf('endobj', endStreamAbs + 9)
+    const afterEndObj = nextOccurrence(endObjs, endStreamAbs + 9)
     return { streamEnd, nextObjPos: afterEndObj >= 0 ? afterEndObj + 6 : endStreamAbs + 9 }
   }
   return { streamEnd: -1, nextObjPos: -1 }
@@ -321,7 +350,9 @@ function parsePdfObjects(buf: Buffer): {
   streamRanges: [number, number][]
 } {
   const latin = buf.toString('latin1')
-  const { intObjects, rawObjects } = collectPreScanObjects(latin)
+  const endStreams = occurrenceIndex(latin, 'endstream')
+  const endObjs = occurrenceIndex(latin, 'endobj')
+  const { intObjects, rawObjects } = collectPreScanObjects(latin, endObjs)
   const objects = new Map<number, PdfObject>()
   const streamRanges: [number, number][] = []
   const objRe = /(\d+)\s+(\d+)\s+obj\b/g
@@ -339,7 +370,7 @@ function parsePdfObjects(buf: Buffer): {
       const eol = head[streamAt + 6] === '\r' && head[streamAt + 7] === '\n' ? 2 : 1
       const streamStart = start + streamAt + 6 + eol
       const declaredLen = resolveStreamLength(dict, intObjects)
-      const { streamEnd, nextObjPos } = resolveStreamBounds(buf, latin, streamStart, declaredLen)
+      const { streamEnd, nextObjPos } = resolveStreamBounds(buf, streamStart, declaredLen, endStreams, endObjs)
       let stream: Buffer | null = null
       if (streamEnd >= streamStart) {
         streamRanges.push([streamStart, streamEnd])
@@ -359,7 +390,7 @@ function parsePdfObjects(buf: Buffer): {
       if (nextObjPos > start) objRe.lastIndex = nextObjPos
       continue
     }
-    const endIdx = latin.indexOf('endobj', start)
+    const endIdx = nextOccurrence(endObjs, start)
     if (endIdx < 0) break
     objects.set(id, { id, dict: latin.slice(start, endIdx), stream: null })
     objRe.lastIndex = endIdx + 6
@@ -431,10 +462,30 @@ function lookupFontCMap(cmap: FontCMap, key: string): string | undefined {
   if (direct !== undefined) return direct
   const code = Number.parseInt(key, 16)
   if (!Number.isFinite(code)) return undefined
-  for (const range of cmap.ranges) {
-    if (key.length === range.width && code >= range.min && code <= range.max) {
-      return hexToUtf16String(incrementCMapTarget(range.target, code - range.min))
+  const index = cmap.rangesByWidth.get(key.length)
+  if (!index) return undefined
+  // Rightmost range whose start is at or below the code; prefix maxima tell us
+  // how far back a still-covering range can be. Non-overlapping ranges (the
+  // normal CMap shape) resolve in one step.
+  let low = 0
+  let high = index.ranges.length - 1
+  let at = -1
+  while (low <= high) {
+    const mid = (low + high) >>> 1
+    if ((index.ranges[mid]?.min ?? 0) <= code) {
+      at = mid
+      low = mid + 1
+    } else {
+      high = mid - 1
     }
+  }
+  let found: CMapRangeMapping | undefined
+  for (let i = at; i >= 0 && (index.prefixMax[i] ?? -1) >= code; i -= 1) {
+    const range = index.ranges[i]
+    if (range && code <= range.max && (found === undefined || range.order < found.order)) found = range
+  }
+  if (found) {
+    return hexToUtf16String(incrementCMapTarget(found.target, code - found.min))
   }
   return undefined
 }
@@ -481,16 +532,33 @@ function parseToUnicodeCMap(text: string): FontCMap | null {
       } else if (m[4] !== undefined) {
         if (end >= start) {
           keyLengths.add(width)
-          ranges.push({ min: start, max: end, width, target: m[4] })
+          ranges.push({ min: start, max: end, width, target: m[4], order: ranges.length })
         }
       }
     }
   }
   if (map.size === 0 && ranges.length === 0) return null
   const sortedLengths = [...keyLengths].sort((a, b) => b - a)
+  const byWidth = new Map<number, CMapRangeMapping[]>()
+  for (const range of ranges) {
+    const list = byWidth.get(range.width)
+    if (list) list.push(range)
+    else byWidth.set(range.width, [range])
+  }
+  const rangesByWidth = new Map<number, CMapRangeIndex>()
+  for (const [width, list] of byWidth) {
+    list.sort((a, b) => a.min - b.min)
+    const prefixMax: number[] = []
+    let running = -1
+    for (const range of list) {
+      running = Math.max(running, range.max)
+      prefixMax.push(running)
+    }
+    rangesByWidth.set(width, { ranges: list, prefixMax })
+  }
   return {
     map,
-    ranges,
+    rangesByWidth,
     keyLengths: sortedLengths,
     minKeyLength: sortedLengths[sortedLengths.length - 1] ?? 2,
     codespaceRanges,

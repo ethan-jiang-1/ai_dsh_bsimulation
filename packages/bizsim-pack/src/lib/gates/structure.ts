@@ -13,6 +13,7 @@ import { readQuestionSafe } from '../run-question.ts'
 import { errorMessageOf } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 import { checkRecord } from './record.ts'
+import { gateData } from './gate-data.ts'
 
 const LEGACY_REQUIRED = [
   'state.json',
@@ -112,6 +113,9 @@ function reviewedGateText(state: RunState, runDir: string): string {
 function expectedGateLine(state: RunState, runDir: string): string | null {
   if (state.status === 'blocked' || state.status === 'superseded') return 'none (decision step; see `reference/PHASES.md`)'
   if (state.phase === 'reviewed') return reviewedGateText(state, runDir)
+  // The closed phase has no advance target, but deriveCompass still writes the
+  // decision-step line; a missing check let an edited Gate line pass (BUG-885).
+  if (state.phase === 'closed') return 'none (decision step; see `reference/PHASES.md`)'
   let target: string | null = null
   if (state.phase === 'intake') target = 'framed'
   else if (state.phase === 'framed') target = 'basis'
@@ -280,7 +284,7 @@ function v8Required(state: RunState | null, runDir: string, errors: string[]): s
 }
 
 /** Validate run-bundle structural completeness, CURRENT.md parity, and basis freeze. */
-export function checkStructure(runDir: string): GateCheckResult {
+function checkStructureInner(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   const errors: string[] = []
   let state: RunState | null = null
@@ -340,4 +344,8 @@ export function checkStructure(runDir: string): GateCheckResult {
     }
   }
   return { ok: errors.length === 0, errors }
+}
+
+export function checkStructure(runDir: string): GateCheckResult {
+  return gateData(() => checkStructureInner(runDir))
 }

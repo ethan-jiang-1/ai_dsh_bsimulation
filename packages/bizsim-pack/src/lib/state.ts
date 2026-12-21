@@ -268,6 +268,11 @@ function validateLanguageAndSimulation(state: Record<string, unknown>): void {
 }
 
 function validatePackAndMigration(state: Record<string, unknown>): void {
+  if (state.agent_pack !== null && state.agent_pack !== undefined && !isAgentPack(state.agent_pack)) {
+    // A present agent_pack is an identity tuple at every schema: legacy v9 was
+    // the hole that let non-string name/version reach describeAgentPack.
+    throw new Error('agent_pack must name, version, and digest the pack')
+  }
   if (typeof state.run_schema_version === 'number' && state.run_schema_version >= 10 && !isAgentPack(state.agent_pack)) {
     throw new Error('agent_pack must name, version, and digest the pack for run_schema_version 10')
   }

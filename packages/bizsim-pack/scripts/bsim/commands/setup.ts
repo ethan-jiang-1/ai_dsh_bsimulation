@@ -136,7 +136,10 @@ const SETUP_FLAGS: Readonly<Record<string, CliFlagSpec>> = {
   ...REMOVED_FLAG_SPECS,
 }
 
-function executeSetupInner(flags: Record<string, string | boolean | undefined>): number {
+function executeSetupInner(
+  flags: Record<string, string | boolean | undefined>,
+  onWorkspaceCreated?: (workspace: string) => void,
+): number {
   validateFlags(flags, SETUP_FLAGS)
   const home = resolveHome(flags)
   if (isGlobalHome(home) && flags['allow-global'] !== true) {
@@ -233,6 +236,7 @@ function executeSetupInner(flags: Record<string, string | boolean | undefined>):
   }
   if (wsCandidate) {
     wsTarget = assertWorkspace(wsCandidate, { packRoot: pack.root, home, create: true })
+    onWorkspaceCreated?.(wsTarget)
   }
 
   const record = {
@@ -291,6 +295,7 @@ function setupPathPresent(target: string): boolean {
 function executeSetup(flags: Record<string, string | boolean | undefined>): number {
   let home: string | null = null
   let profilePath: string | null = null
+  const createdWorkspaces: string[] = []
   try {
     home = resolveHome(flags)
     profilePath = profileDir(home, optionalText(flags, 'profile', DEFAULT_PROFILE))
@@ -300,8 +305,11 @@ function executeSetup(flags: Record<string, string | boolean | undefined>): numb
   const hadHome = home === null ? true : setupPathPresent(home)
   const hadProfile = profilePath === null ? true : setupPathPresent(profilePath)
   try {
-    return executeSetupInner(flags)
+    return executeSetupInner(flags, (workspace) => {
+      createdWorkspaces.push(workspace)
+    })
   } catch (error) {
+    for (const workspace of createdWorkspaces) fs.rmSync(workspace, { recursive: true, force: true })
     if (!hadProfile && profilePath !== null) fs.rmSync(profilePath, { recursive: true, force: true })
     if (!hadHome && home !== null) fs.rmSync(home, { recursive: true, force: true })
     throw error

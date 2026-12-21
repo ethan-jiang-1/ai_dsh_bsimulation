@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-884: writeBrief accepts an ask option label pending: … that checkBrief then rejects as a placeholder
@@ -36,12 +36,15 @@ Round 1 的 writeBrief→checkBrief 语料缺 placeholder 形状的单行字符�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-838: 旧 brief writer/gate roundtrip 已修；此卡是 option label 字段的残余
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape
+- 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: tests/lib/gates/round2-writer-roundtrip.spec.ts :: `writeBrief refuses or escapes a pending: ask option label`
+- 永久回归: tests/lib/gates/round2-brief-roundtrip.spec.ts :: `writeBrief refuses or escapes a pending: ask option label`
 - 必须保持：正常 option label 与 `ask.recommended` 的引用。
 
 ## 红绿证据

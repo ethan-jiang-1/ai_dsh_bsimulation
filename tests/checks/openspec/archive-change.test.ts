@@ -665,3 +665,82 @@ test('closeout accepts a shared-commit change that names its own files via 归�
   assert.equal(result.closed, true)
   assert.equal(archived, true)
 })
+
+test('an archived card does not close out a nonexistent change id', () => {
+  const root = tempRoot()
+  activeChange(root, 'change-a')
+  tasks(root, 'change-a')
+  archiveChange(root, 'change-a')
+  write(root, '_backlog/_archive/bugs/BUG-1-archived.md', `---
+status: 已修
+opened: 2026-12-21
+severity: P1
+fix: change-a
+---
+
+# BUG-1: archived card
+
+## 症状
+
+x
+`)
+  let gateCalls = 0
+  assert.throws(
+    () => runCloseout(root, {
+      id: 'no-such-change-xyz',
+      issue: 'BUG-1-archived',
+      close: true,
+      review: 'skipped',
+      note: 'probe',
+      gateFn: () => {
+        gateCalls += 1
+        return { ok: true, errors: [] }
+      },
+      indexFn: noIndex,
+      archiveFn: () => { throw new Error('must not archive a nonexistent change') },
+    }),
+    /change not found: no-such-change-xyz/,
+  )
+  assert.equal(gateCalls, 0, 'a missing change id must be refused before any gate runs')
+  assert.equal(fs.existsSync(path.join(root, '_backlog/_archive/bugs/BUG-1-archived.md')), true)
+})
+
+test('an archived card closes only the change its fix names', () => {
+  const root = tempRoot()
+  for (const id of ['change-a', 'change-b']) {
+    activeChange(root, id)
+    tasks(root, id)
+    archiveChange(root, id)
+  }
+  write(root, '_backlog/_archive/bugs/BUG-1-archived.md', `---
+status: 已修
+opened: 2026-12-21
+severity: P1
+fix: change-a
+---
+
+# BUG-1: archived card
+
+## 症状
+
+x
+`)
+  let gateCalls = 0
+  assert.throws(
+    () => runCloseout(root, {
+      id: 'change-b',
+      issue: 'BUG-1-archived',
+      close: true,
+      review: 'skipped',
+      note: 'probe',
+      gateFn: () => {
+        gateCalls += 1
+        return { ok: true, errors: [] }
+      },
+      indexFn: noIndex,
+      archiveFn: () => { throw new Error('must not archive an unrelated change') },
+    }),
+    /not the change named by the card/,
+  )
+  assert.equal(gateCalls, 0)
+})

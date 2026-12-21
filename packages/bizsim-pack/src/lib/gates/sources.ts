@@ -10,6 +10,24 @@ import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 const KINDS = ['bp', 'local_file', 'url', 'human_statement', 'model_inference', 'tool_output']
 const READINESS = ['evidence_ready', 'reference_only', 'missing', 'stale']
 const SENSITIVITY = ['public', 'internal', 'restricted', 'secret']
+/** Reverse escapeMdCell's backslash, pipe, and backtick escapes for comparison. */
+function unescapeMdCell(text: string): string {
+  let out = ''
+  for (let index = 0; index < text.length; index += 1) {
+    const ch = text[index] ?? ''
+    if (ch === '\\' && index + 1 < text.length) {
+      const next = text[index + 1] ?? ''
+      if (next === '\\' || next === '|' || next === '`') {
+        out += next
+        index += 1
+        continue
+      }
+    }
+    out += ch
+  }
+  return out
+}
+
 const SOURCE_COLUMNS = ['source_id', 'kind', 'locator', 'owner', 'sha256', 'readiness', 'sensitivity'] as const
 const COVERAGE_COLUMNS = ['item', 'requirement', 'state', 'route'] as const
 const COVERAGE_ROUTES = /^(human_now|hard_stop|research_batch|revisit:)/i
@@ -179,7 +197,7 @@ function checkSourceTable(
     const json = byId.get(id)
     if (json) {
       for (const field of ['kind', 'locator', 'owner', 'readiness', 'sensitivity', 'sha256']) {
-        const markdown = cell(row, field).replaceAll('\\|', '|')
+        const markdown = unescapeMdCell(cell(row, field))
         const ledger = asText(json[field]).trim()
         if (markdown && ledger && markdown !== ledger) {
           errors.push(`${id} ${field} disagrees between ## Sources (${markdown}) and basis/sources.json (${ledger})`)

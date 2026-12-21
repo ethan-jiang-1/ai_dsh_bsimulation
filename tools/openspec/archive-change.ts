@@ -156,11 +156,16 @@ export function closeout(root: string, {
   const located = issue ? findCard(root, issue) : null
   if (issue && !located) throw new Error(`card not found: ${issue}`)
   const card = issue ? readCard(root, issue) : null
+  const change = resolveChange(root, id)
   if (close && archivedCard(card)) {
+    if (!change) throw new Error(`cannot close ${issue}: change not found: ${id}`)
+    const named = namedChangesOf(card)
+    if (named.length > 0 && !named.includes(change.id)) {
+      throw new Error(`cannot close ${issue}: ${id} is not the change named by the card (${named.join(', ')})`)
+    }
     return { id, issue, closed: false, already: true }
   }
 
-  const change = resolveChange(root, id)
   const activeChange = Boolean(change && !change.archived)
   const today = date ?? (now instanceof Date
     ? localDate(now)

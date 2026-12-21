@@ -347,3 +347,63 @@ test('direct gate functions stay total on the hostile artifacts', () => {
     'every gate in GATES must be covered by the direct-gate sweep',
   )
 })
+
+test('unreadable deliverables directory is a contained gate error', (ctx) => {
+  if (process.platform === 'win32') return ctx.skip('POSIX permissions only')
+  if (typeof process.getuid === 'function' && process.getuid() === 0) return ctx.skip('root ignores directory modes')
+  const root = tempDir('deliverables-unreadable')
+  const runDir = path.join(root, 'case')
+  seedHostileBase(runDir)
+  const deliverables = path.join(runDir, 'deliverables')
+  fs.chmodSync(deliverables, 0o000)
+  try {
+    for (const gate of ['structure', 'brief', 'final', 'all', 'full', 'structure/brief/final'] as const) {
+      let result: ReturnType<typeof runGate> | undefined
+      assert.doesNotThrow(() => {
+        result = runGate(runDir, gate)
+      }, `${gate}: an unreadable deliverables directory must be data, not a throw`)
+      assert.ok(result, `${gate}: the gate must return a result`)
+      assert.equal(result.ok, false, `${gate}: the unreadable artifact must reject the gate`)
+      assertHostileGateResult(result, runDir)
+      const text = result.errors.join('; ')
+      assert.match(text, /deliverables\/FINAL\.md/, `${gate}: the error must name the artifact`)
+      assert.match(text, /unreadable/, `${gate}: the error must classify the artifact as unreadable`)
+      assert.doesNotMatch(text, /EACCES|lstat|gate crashed:/, `${gate}: no errno, lstat, or crash prefix`)
+    }
+  } finally {
+    fs.chmodSync(deliverables, 0o755)
+  }
+})
+
+test('an unreadable basis directory is reported as unreadable, not missing', (ctx) => {
+  if (process.platform === 'win32') return ctx.skip('POSIX permissions only')
+  if (typeof process.getuid === 'function' && process.getuid() === 0) return ctx.skip('root ignores directory modes')
+  const root = tempDir('basis-unreadable')
+  const runDir = path.join(root, 'case')
+  seedHostileBase(runDir)
+  const basis = path.join(runDir, 'basis')
+  fs.chmodSync(basis, 0o000)
+  try {
+    let result: ReturnType<typeof runGate> | undefined
+    assert.doesNotThrow(() => {
+      result = runGate(runDir, 'all')
+    }, 'an unreadable basis directory must be data, not a throw')
+    assert.ok(result)
+    assert.equal(result.ok, false)
+    assertHostileGateResult(result, runDir)
+    const text = result.errors.join('; ')
+    const basisErrors = result.errors.filter(error => error.startsWith('basis: '))
+    assert.ok(basisErrors.length > 0, 'the basis gate must report the unreadable directory')
+    assert.ok(basisErrors.some(error => /unreadable/.test(error)), `basis must be reported as unreadable: ${basisErrors.join('; ')}`)
+    assert.doesNotMatch(text, /missing basis\/BASIS\.md/, 'an unreadable directory is not a missing artifact')
+    assert.match(text, /basis\/BASIS\.md/, 'the error must name the artifact')
+    assert.doesNotMatch(text, /EACCES|lstat|gate crashed:/, 'no errno, lstat, or crash prefix')
+  } finally {
+    fs.chmodSync(basis, 0o755)
+  }
+
+  // Boundary: a genuinely missing artifact keeps its missing notice.
+  fs.rmSync(path.join(basis, 'BASIS.md'))
+  const missing = runGate(runDir, 'basis')
+  assert.match(missing.errors.join('; '), /missing basis\/BASIS\.md/)
+})

@@ -12,6 +12,7 @@ import { readState, type RunState } from '../state.ts'
 import { childSessionsForRun, type ChildSessionRecord } from '../trace.ts'
 import { asText, errorMessageOf } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
+import { gateData } from './gate-data.ts'
 
 /** Require the run-level goal once the run reached a terminal phase. */
 function checkRunGoal(state: RunState, summary: SessionSummary, errors: string[]): void {
@@ -61,7 +62,7 @@ function completedChildPresets(childSessions: readonly ChildSessionRecord[], err
 }
 
 /** Verify the run's DSH session link, Lead log, goal, and required subagent traces. */
-export function checkTrace(runDir: string): GateCheckResult {
+function checkTraceInner(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   const errors: string[] = []
   let state: RunState
@@ -150,4 +151,8 @@ export function checkTrace(runDir: string): GateCheckResult {
     errors,
     ...(notes.length > 0 ? { note: notes.join('; ') } : {}),
   }
+}
+
+export function checkTrace(runDir: string): GateCheckResult {
+  return gateData(() => checkTraceInner(runDir))
 }

@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-859: caseFiles.read validates the canonical target but reads the lexical path (symlink + .. escapes the case)
@@ -38,12 +38,15 @@ Round 1 的 symlink+`..` 回归用 `jump -> a/b/c`，walker 本身落到 case �
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-821: 旧 canonical 修复已归档；此卡是 `read.ts` 仍用 lexical 读取的残余
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape, BUG-860-zstd-multiframe-total-budget, BUG-861-pdf-bfrange-lazy-quadratic, BUG-862-pdf-object-scan-quadratic, BUG-863-ooxml-unclosed-text-quadratic, BUG-864-session-tail-frame-over-window, BUG-865-tar-unicode-casefold-collision, BUG-866-structure-gate-basis-source-crash, BUG-867-deliverables-eacces-path-leak, BUG-868-direct-gates-throw-hostile-artifacts, BUG-869-legacy-v9-agentpack-type-crash, BUG-870-setup-create-workspace-leftover, BUG-871-openspec-archive-unknown-change-archived-card, BUG-872-prepush-rename-destination-only, BUG-873-process-detail-absolute-path-leak, BUG-874-takeover-journal-rollback-incomplete, BUG-875-projection-research-approved-drift, BUG-876-projection-publish-verified-any-receipt, BUG-877-session-takeover-drops-rerun-watermark, BUG-878-rerun-invalidation-not-transactional, BUG-879-route-switch-after-reviewed-h2, BUG-880-ansi-c-quoting-shell-guard-bypass, BUG-881-research-record-backtick-sources-g11, BUG-882-question-leading-whitespace-heading-g8, BUG-883-projection-v8-brief-gate, BUG-884-brief-pending-option-label-roundtrip, BUG-885-closed-gate-line-edit-unchecked, BUG-886-rungates-plural-throws-hostile-artifact, BUG-887-deep-nested-decision-json-gate-crash, BUG-888-unreadable-parent-dir-reported-missing, BUG-889-unknown-command-help-exits-zero, BUG-890-feedback-block-skip-agentpack-assert
+- 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/round2-containment-residuals.spec.ts :: `caseFiles.read reads the canonical target, not the lexical path`
+- 永久回归: tests/lib/run/round2-read-containment.spec.ts :: `caseFiles.read reads the canonical target, not the lexical path`
 - 必须保持：`readTextResult`、合法 `caseFiles.read`、G17/G18 拒绝路径。
 
 ## 红绿证据

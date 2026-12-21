@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P0
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-861: PDF lazy bfrange lookup is O(ranges × codes)
@@ -31,12 +31,15 @@ Round 1 的 CMap 回归只测 1,000 ranges 的堆/OOM；没有「ranges 与 code
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-824: 旧 Map 爆炸已修；此卡是懒查找的二次方
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape
+- 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/round2-parser-budgets.spec.ts :: `PDF bfrange lookup stays linear in ranges and codes`
+- 永久回归: tests/lib/run/round2-parser-budgets.e2e.ts :: `PDF bfrange lookup stays linear in ranges and codes`
 - 必须保持：合法 CMap（含 CJK、UTF-16）的解码结果。
 
 ## 红绿证据

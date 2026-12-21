@@ -5,7 +5,6 @@ import {
   decisionNoteValue,
   decisionRows,
   iterationNumber,
-  latestDecision,
   retryExhausted,
 } from '../lib/decisions.ts'
 import { planDigest } from '../lib/digest.ts'
@@ -13,7 +12,9 @@ import { parseDocument, tableRows } from '../lib/document.ts'
 import { pendingBlockRequest } from '../lib/ledger.ts'
 import { validationVerdict } from '../lib/md.ts'
 import { compareAgentPack } from '../lib/pack-id.ts'
+import { findPresentReceipt } from '../lib/present-receipt.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
+import { researchApprovalOf } from '../lib/research.ts'
 import type { RunState } from '../lib/state.ts'
 import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
 import type {
@@ -168,16 +169,10 @@ function collectResearchState(runDir: string, errors: string[]): ProjectionResea
     return { status: 'absent', urlCount: 0, approved: false }
   }
   const urls = Array.isArray(res.value.urls) ? res.value.urls : []
-  let approved = false
-  try {
-    approved = res.value.status === 'approved' && latestDecision(runDir, 'research_approve')?.option === 'approve'
-  } catch (error) {
-    recordReadFailure(errors, 'decisions/DECISIONS.md', error)
-  }
   return {
     status: typeof res.value.status === 'string' ? res.value.status : 'draft',
     urlCount: urls.length,
-    approved,
+    approved: researchApprovalOf(runDir, res.value).approved,
   }
 }
 
@@ -188,11 +183,16 @@ function collectPublishState(
   errors: string[],
 ): ProjectionPublishState {
   let receiptCount = 0
+  let finalReceipt = false
   const files = caseFiles(runDir)
   const receiptFile = path.join(runDir, 'logs/present.jsonl')
   try {
     if (files.exists(receiptFile)) {
       receiptCount = files.read(receiptFile).split('\n').filter(line => line.trim() !== '').length
+      const sessionId = typeof state.session_id === 'string' && state.session_id.trim() !== '' ? state.session_id : null
+      if (sessionId !== null) {
+        finalReceipt = findPresentReceipt(runDir, sessionId, 'deliverables/FINAL.md') !== null
+      }
     }
   } catch (error) {
     recordReadFailure(errors, 'logs/present.jsonl', error)
@@ -205,7 +205,7 @@ function collectPublishState(
   const finalIsFile = finalInfo.exists && !errors.some(line => /^deliverables\/FINAL\.md:/.test(line))
   return {
     published,
-    verified: receiptCount > 0 && finalIsFile,
+    verified: finalReceipt && finalIsFile,
     finalExists: finalInfo.exists,
     receiptCount,
     status,

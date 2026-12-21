@@ -5,6 +5,7 @@ import { stateSchemaVersion } from '../compat.ts'
 import { isPlaceholderBlock, parseDocument, registerRows, type DocumentTable } from '../document.ts'
 import { asText, isRecord } from '../value.ts'
 import { readRunState, type GateCheckResult } from './read-state.ts'
+import { gateData } from './gate-data.ts'
 
 /** Required machine and Markdown columns for each `B-*` basis item. */
 export const REQUIRED_COLUMNS = [
@@ -198,7 +199,7 @@ function checkJsonView(
 }
 
 /** Validate `basis/BASIS.md` and `basis/basis.json` ledger completeness and parity. */
-export function checkBasis(runDir: string): GateCheckResult {
+function checkBasisInner(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   const errors: string[] = []
   const requireFrame = runVersion(runDir, errors) >= 3
@@ -265,4 +266,8 @@ export function checkBasis(runDir: string): GateCheckResult {
   }
   checkViewAgreement(errors, table, markdownRows, jsonItems)
   return { ok: errors.length === 0, errors }
+}
+
+export function checkBasis(runDir: string): GateCheckResult {
+  return gateData(() => checkBasisInner(runDir))
 }

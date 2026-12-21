@@ -124,6 +124,15 @@ export function safeArchivePath(rel: unknown): boolean {
   return segments.every(segment => segment !== '' && segment !== '.' && segment !== '..')
 }
 
+/**
+ * Fold a path the way a case-insensitive host compares it. Plain `toLowerCase`
+ * leaves ß/ss, ς/σ and ẞ/ss distinct, so round-trip through upper case to catch
+ * full Unicode case folding (the host folds those names onto one inode).
+ */
+function foldArchiveCase(rel: string): string {
+  return rel.normalize('NFC').toLowerCase().toUpperCase().toLowerCase().normalize('NFC')
+}
+
 /** Build a deterministic USTAR archive buffer. `entries` is [{path, data}] in final order. */
 export function buildTar(entries: readonly TarEntryInput[]): Buffer {
   const chunks: Buffer[] = []
@@ -225,7 +234,7 @@ export function readTar(file: string): Map<string, Buffer> {
     if (Buffer.byteLength(rel, 'utf8') > MAX_PATH_BYTES) throw new Error(`tar path is too long: ${rel}`)
     if (!safeArchivePath(rel)) throw new Error(`unsafe archive path: ${rel}`)
     if (type !== 0 && type !== 0x30) throw new Error(`unsupported tar entry type for ${rel}`)
-    const lower = rel.normalize('NFC').toLowerCase()
+    const lower = foldArchiveCase(rel)
     if (files.has(rel)) throw new Error(`duplicate tar entry: ${rel}`)
     if (seenLower.has(lower)) throw new Error(`case-insensitive duplicate tar entry: ${rel}`)
     seenLower.add(lower)

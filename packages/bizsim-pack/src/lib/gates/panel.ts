@@ -5,6 +5,7 @@ import { caseFiles } from '../read.ts'
 import { readState } from '../state.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
+import { gateData } from './gate-data.ts'
 
 const VERDICT_KEYS = ['lens', 'verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'] as const
 
@@ -226,7 +227,7 @@ function checkVerdict(file: string, verdict: Record<string, unknown>): string[] 
 }
 
 /** Validate `panel/RUBRIC.md`, `panel/brief.md`, `panel/PANEL.md`, and `panel/verdicts/*.json`. */
-export function checkPanel(runDir: string): GateCheckResult {
+function checkPanelInner(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   const errors: string[] = []
   for (const rel of ['panel/RUBRIC.md', 'panel/brief.md', 'panel/PANEL.md']) {
@@ -291,4 +292,8 @@ export function checkPanel(runDir: string): GateCheckResult {
     if (panelReadable) checkChairConsistency(files.read(panelPath), verdicts, errors)
   }
   return { ok: errors.length === 0, errors }
+}
+
+export function checkPanel(runDir: string): GateCheckResult {
+  return gateData(() => checkPanelInner(runDir))
 }

@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-878: bsim rerun commits state and history before the invalidation write; a marker write failure leaves the run advanced and unretryable
@@ -36,8 +36,11 @@ commands/rerun.ts 顺序为 rotate → `mutateStateWithAudit`（state+CURRENT+ap
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-839: 旧 rerun 水位语义已修；此卡是失效写入不在事务内
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape
+- 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 

@@ -2,6 +2,7 @@ import path from 'node:path'
 import { caseFiles } from '../read.ts'
 import { sectionTable } from '../md.ts'
 import { readRunState, type GateCheckResult } from './read-state.ts'
+import { gateData } from './gate-data.ts'
 
 const FIELDS = [
   'run_id',
@@ -31,7 +32,7 @@ export function declaredRecordVersion(runDir: string): number | null {
  * A legacy run (no `run_schema_version`) has no record contract and reports
  * `legacy`, not PASS; the caller must not count it as a satisfied gate.
  */
-export function checkRecord(runDir: string): GateCheckResult {
+function checkRecordInner(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   const res = readRunState(runDir)
   if (res.error !== undefined) return { ok: false, errors: [res.error] }
@@ -88,4 +89,8 @@ export function checkRecord(runDir: string): GateCheckResult {
     if (actual !== expected[field]) errors.push(`RUN_RECORD.${field} is ${actual ?? 'missing'}, expected ${expected[field]}`)
   }
   return { ok: errors.length === 0, errors }
+}
+
+export function checkRecord(runDir: string): GateCheckResult {
+  return gateData(() => checkRecordInner(runDir))
 }

@@ -157,6 +157,9 @@ const TOP_LEVEL = ['call', 'criteria', 'crux', 'change', 'against', 'gaps', 'ins
 const INLINE_PLACEHOLDER = [
   /\b(?:TBD|TODO)\b/i,
   /^Cited\s+[A-Z]+-\d+\.?$/i,
+  // checkBrief.isPlaceholderLine rejects rendered `- pending: ...` option
+  // lines; the writer must refuse the same value before rendering (BUG-884).
+  /^\(?pending\s*:/i,
 ]
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/
 
@@ -196,6 +199,22 @@ export function briefDigest(runDir: string, brief: unknown): string {
   return sha256(`${stableStringify(withoutBriefDigest(brief))}\n${dispositionSignature(runDir)}`)
 }
 
+/** Bound JSON nesting so recursive brief validation never overflows the stack. */
+function exceedsJsonDepth(value: unknown, max = 64): boolean {
+  const stack: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }]
+  while (stack.length > 0) {
+    const current = stack.pop()
+    if (!current) break
+    if (current.depth > max) return true
+    if (Array.isArray(current.value)) {
+      for (const item of current.value) stack.push({ value: item, depth: current.depth + 1 })
+    } else if (isRecord(current.value)) {
+      for (const item of Object.values(current.value)) stack.push({ value: item, depth: current.depth + 1 })
+    }
+  }
+  return false
+}
+
 export function readBrief(runDir: string): { brief: DecisionBrief | null; text: string | null } {
   const file = briefPath(runDir)
   const files = caseFiles(runDir)
@@ -205,6 +224,9 @@ export function readBrief(runDir: string): { brief: DecisionBrief | null; text: 
   // A parsed non-object (null, array, scalar) is not a brief; it is an invalid
   // shape, not an absent file. The caller's unreadable branch names it.
   if (!isRecord(brief)) throw new Error('assessment/DECISION.json must contain a JSON object')
+  if (exceedsJsonDepth(brief)) {
+    throw Object.assign(new Error('assessment/DECISION.json nesting depth exceeds 64'), { code: 'EINVAL', syscall: 'read' })
+  }
   return { brief, text: rawText }
 }
 

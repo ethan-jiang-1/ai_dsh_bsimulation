@@ -147,6 +147,20 @@ test('publish rejects a pre-rerun receipt and a seq-less receipt-only publicatio
       `${JSON.stringify({ type: 'deliverables/presented', seq: 1, data: { files: ['deliverables/FINAL.md'] } })}\n`,
     )
     setState(r4, { session_id: 'session-2', phase: 'closed', status: 'closed_unpublished' })
+    // A relink after a rerun still needs a presentation newer than the rerun;
+    // a real v4 event carries its time (BUG-877).
+    const relinkMarker = JSON.parse(
+      fs.readFileSync(path.join(r4, 'logs/present.invalidated.json'), 'utf8'),
+    ) as { invalidated_at: string }
+    fs.appendFileSync(
+      path.join(secondSession, 'session.v4.jsonl'),
+      `${JSON.stringify({
+        type: 'deliverables/presented',
+        seq: 11,
+        time: Date.parse(relinkMarker.invalidated_at) + 1000,
+        data: { files: ['deliverables/FINAL.md'] },
+      })}\n`,
+    )
     assert.equal(publishRun(r4).status, 'accepted_working_view')
 
     const r5 = path.join(root, 'ws', 'runs', 'case-badz-rerun')

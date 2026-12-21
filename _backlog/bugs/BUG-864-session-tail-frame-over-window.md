@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-21
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-21-round2-case-truth-hardening
+family: round2-case-truth-hardening
 ---
 
 # BUG-864: readSessionTailText returns empty for a valid frame larger than the 128 KiB window
@@ -32,12 +32,15 @@ Round 1 回归用 4 MiB 单帧断言 `tail.length <= 128*1024`，把 `''` 固化
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-823: 旧 zstd 炸弹已修；此卡是窗口上限把合法帧误判为空的回归
+- 编组: cluster
+- 共同契约: case truth 的读取、派生与提交必须 bounded、contained、single-owned 且 fail closed：gate 读 hostile artifact 返回 contained data，untrusted 解析器不越预算，writer 输出过自己的 reader，派生视图等于权威谓词，状态序列原子提交。
+- 同组: BUG-859-casefiles-read-lexical-symlink-escape
+- 不并组: none
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/round2-parser-budgets.spec.ts :: `a valid zstd frame larger than the tail window still yields its last committed lines`
+- 永久回归: tests/lib/run/round2-parser-budgets.e2e.ts :: `a valid zstd frame larger than the tail window still yields its last committed lines`
 - 必须保持：单帧炸弹仍被拒绝；尾部窗口内存有界。
 
 ## 红绿证据

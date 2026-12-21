@@ -17,3 +17,13 @@ export function gateData(run: () => GateCheckResult): GateCheckResult {
     throw error
   }
 }
+
+/**
+ * Wrap a gate function while keeping the named function's identity for the
+ * complexity allowlist. The returned arrow only calls gateData.
+ */
+export function withGateData<Args extends readonly unknown[]>(
+  fn: (...args: Args) => GateCheckResult,
+): (...args: Args) => GateCheckResult {
+  return (...args) => gateData(() => fn(...args))
+}

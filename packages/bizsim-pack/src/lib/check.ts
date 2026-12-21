@@ -142,12 +142,23 @@ function evaluate(
 export function runGates(
   runDir: string,
   gates: readonly string[],
-  version: number | null = runSchemaVersion(runDir),
+  version?: number | null,
   options: GateEvalOptions = {},
 ): GateAggregateResult {
+  let resolvedVersion: number | null
+  if (version !== undefined) resolvedVersion = version
+  else {
+    try {
+      resolvedVersion = runSchemaVersion(runDir)
+    } catch (error) {
+      // The plural entry reads the same state as runGate: a hostile record is
+      // data, never a throw out of the aggregate (BUG-886).
+      return { ok: false, errors: [errorMessageOf(error)], parts: [], legacy: [] }
+    }
+  }
   const parts = gates.flatMap((name): NamedGateResult[] => {
-    if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES, version, options).parts
-    return [evaluateGate(runDir, name, version, options)]
+    if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES, resolvedVersion, options).parts
+    return [evaluateGate(runDir, name, resolvedVersion, options)]
   })
   return {
     ok: parts.every(part => part.ok),

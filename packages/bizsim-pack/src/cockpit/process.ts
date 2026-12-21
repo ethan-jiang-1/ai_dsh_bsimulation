@@ -16,7 +16,7 @@ import { validationVerdict } from '../lib/md.ts'
 import { PHASES, type RunState } from '../lib/state.ts'
 import { PHASE_LOG_GATES, phaseGates } from '../lib/check.ts'
 import { hasSessionLog, listChildSubagents, type ChildSubagentSummary } from '../lib/session-log.ts'
-import { asText, errorMessageOf, isRecord } from '../lib/value.ts'
+import { asText, fsFailureClauseOf, isRecord } from '../lib/value.ts'
 
 /**
  * Read-only process document for the cockpit. It reads only known bundle files,
@@ -137,17 +137,17 @@ export interface ProcessDetail {
   readonly errors: string[]
 }
 
-function readBounded(files: CaseFilesHandle, file: string, errors: string[]): string | null {
+function readBounded(files: CaseFilesHandle, file: string, label: string, errors: string[]): string | null {
   try {
     const stat = files.stat(file)
     if (stat === null) throw new Error('missing')
     if (stat.size > MAX_FILE_BYTES) {
-      errors.push(`${file}: larger than ${MAX_FILE_BYTES} bytes; ignored`)
+      errors.push(`${label}: larger than ${MAX_FILE_BYTES} bytes; ignored`)
       return null
     }
     return files.read(file)
   } catch (error) {
-    errors.push(`${file}: ${errorMessageOf(error)}`)
+    errors.push(`${label}: ${fsFailureClauseOf(error)}`)
     return null
   }
 }
@@ -221,7 +221,7 @@ function parseHitl(runDir: string, errors: string[]): HitlProcessRow[] {
   } catch (error) {
     // A directory or an unreadable ledger is reportable data for the surface.
     if (!isArtifactReadError(error)) throw error
-    errors.push(`decisions/DECISIONS.md: ${errorMessageOf(error)}`)
+    errors.push(`decisions/DECISIONS.md: ${fsFailureClauseOf(error)}`)
     return []
   }
 }
@@ -231,7 +231,7 @@ function artifactPresent(files: CaseFilesHandle, runDir: string, rel: string, er
     return files.exists(path.join(runDir, rel))
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `${rel}: ${errorMessageOf(error)}`)
+    pushUniqueError(errors, `${rel}: ${fsFailureClauseOf(error)}`)
     return false
   }
 }
@@ -245,13 +245,13 @@ function readVerdicts(runDir: string, errors: string[]): { readonly verdicts: Pr
     names = files.list(dir).filter(name => name.endsWith('.json')).sort()
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(errors, `panel/verdicts: ${errorMessageOf(error)}`)
+    pushUniqueError(errors, `panel/verdicts: ${fsFailureClauseOf(error)}`)
     return { verdicts: [], truncated: false }
   }
   const truncated = names.length > MAX_VERDICTS
   const verdicts: ProcessVerdictRow[] = []
   for (const name of names.slice(0, MAX_VERDICTS)) {
-    const text = readBounded(files, path.join(dir, name), errors)
+    const text = readBounded(files, path.join(dir, name), `panel/verdicts/${name}`, errors)
     if (text === null) continue
     const parsed = parseJsonObject(text, `panel/verdicts/${name}`)
     if (!parsed.ok) {
@@ -319,9 +319,10 @@ function readPev(runDir: string, state: RunState, errors: string[]): ProcessPevS
   }
   const { dir, iteration: latest, truncated } = picked
   const file = path.join(dir, latest, 'VALIDATE.md')
+  const label = `${picked.label}/${latest}/VALIDATE.md`
   const files = caseFiles(runDir)
   const beforeCount = errors.length
-  const text = readBounded(files, file, errors)
+  const text = readBounded(files, file, label, errors)
   // Avoid duplicating errors already pushed by selectLatestPevLane for the same file.
   if (errors.length > beforeCount) {
     const deduped = [...new Set(errors)]
@@ -335,7 +336,7 @@ function readPev(runDir: string, state: RunState, errors: string[]): ProcessPevS
       verdict = validationVerdict(text)
     } catch (error) {
       if (error instanceof GrammarError) {
-        pushUniqueError(errors, `${file}: ${error.message}`)
+        pushUniqueError(errors, `${label}: ${error.message}`)
       } else {
         throw error
       }
@@ -372,7 +373,7 @@ function phaseArtifacts(
       }
       return final.isFile
     } catch (error) {
-      errors.push(`deliverables/FINAL.md: ${errorMessageOf(error)}`)
+      errors.push(`deliverables/FINAL.md: ${fsFailureClauseOf(error)}`)
       return false
     }
   })()
@@ -595,7 +596,7 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
   const errors: string[] = []
   const hitl = parseHitl(runDir, errors)
   const files = caseFiles(runDir)
-  const checksText = readBounded(files, path.join(runDir, 'logs/checks.md'), errors)
+  const checksText = readBounded(files, path.join(runDir, 'logs/checks.md'), 'logs/checks.md', errors)
   const checks = checksText === null ? [] : parseChecks(checksText, errors)
   const { gates, unresolved } = aggregateGates(checks, state)
   const { verdicts, truncated: verdictsTruncated } = readVerdicts(runDir, errors)

@@ -80,9 +80,10 @@ function ownCommand(table: Readonly<Record<string, CliCommand>>, key: string | u
 function isHelpRequest(raw: readonly string[]): boolean {
   if (raw.length === 0 || raw[0] === 'help' || raw[0] === '--help') return true
   const command = ownCommand(COMMANDS, raw[0])
+  if (!command) return false
   let startIndex = 1
-  let schema = command?.flags
-  if (command?.subcommands) {
+  let schema = command.flags
+  if (command.subcommands) {
     if (raw[1] === '--help' || raw[1] === 'help') return true
     const subCommand = ownCommand(command.subcommands, raw[1])
     if (!subCommand) return false
