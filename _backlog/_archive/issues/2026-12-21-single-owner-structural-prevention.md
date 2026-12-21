@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 type: Task
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:ab4b822e-bde8-4b0a-bbad-3db6a3084e90
+review_note: Independent reviewer APPROVE after blocking-fix re-audit. AC1: packages/bizsim-pack/scripts/bsim/cli-main.ts + tests/cli/command-matrix.spec.ts; AC2: packages/bizsim-pack/src/lib/trace.ts + tests/lib/host/host-session-link.spec.ts; AC3: packages/bizsim-pack/src/shared/contracts.ts + src/client/contract/store.ts + tests/contracts/situation-engine.spec.ts; AC4: packages/bizsim-pack/src/host/typed-tools.ts + src/host/retry-breaker.ts + tests/lib/host/host-reanchor-and-breaker.spec.ts; AC5: packages/bizsim-pack/src/lib/state.ts + tests/lib/run/lock-internals.spec.ts + tests/cli/agent-pack-writers.e2e.ts + tests/contracts/module-surface.spec.ts; AC6: packages/bizsim-pack/src/lib/present-receipt.ts + src/lib/publish.ts + tests/lib/evidence/present-receipt.spec.ts; AC7: packages/bizsim-pack/src/shared/contracts.ts + src/client/contract/{situation,stage-spine}.ts + tests/contracts/stage-spine.spec.ts; AC8: pnpm build:pack + pnpm verify:closeout (32 gates, 169 spec/1645, 68 e2e/644) + pnpm test:client:whole (6/46) + pnpm test:page (exit 0, problems=[], exceptions=[], leaked=[])
 ---
 
 # Issue: single-owner-structural-prevention
@@ -55,4 +59,4 @@ Round 3 的 18 张非黑洞 P1/P2（以及 `BUG-908` P0）都来自三类构造�
 
 ## 落地关联
 
-- change: `single-owner-structural-prevention` (proposed)
+- change: `single-owner-structural-prevention` (archived 2026-12-21)
