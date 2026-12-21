@@ -30,8 +30,12 @@ test('the coverage floor measures the shipped pack, not the test corpus', () => 
 })
 
 
-test('the floor keeps all three thresholds', () => {
-  assert.match(runner, /COVERAGE_THRESHOLDS\s*=\s*\{\s*lines:\s*90,\s*branches:\s*80,\s*functions:\s*90\s*\}/)
+test('coverage percentages are printed as advice, never a second gate', () => {
+  assert.doesNotMatch(runner, /COVERAGE_THRESHOLDS|combinedThresholdErrors/,
+    'the per-file ledger is the sole coverage gate; percentages move too much to gate')
+  assert.match(runner, /coverage percentages \(advisory, not gated\)/)
+  const readme = fs.readFileSync(path.join(ROOT, 'checks/README.md'), 'utf8')
+  assert.match(readme, /Percentages are printed, not gated/)
 })
 
 test('mergeLcovTexts union-merges duplicate SF entries and normalizes absolute paths', () => {

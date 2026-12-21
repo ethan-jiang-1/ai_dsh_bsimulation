@@ -72,9 +72,11 @@ export function evaluateVerifyOutcome(
 
 /**
  * The four independent bottom lines a "green" claim must not blur (CHARTER §11,
- * `docs/engineering/evaluation.md`). One gate may exercise more than one line —
- * `pack-install` boots a real profile, serves the page, and reads the rows back —
- * but a skipped gate proves none of the lines it carries.
+ * `docs/engineering/evaluation.md`). `pnpm verify` only observes registered
+ * gates: line ③ is deliberately NOT in this table because `pack-install` proves
+ * the profile boots and serves the client bundle, not that a page behaves.
+ * Page behavior has its own route (whole-client, dom-replay, dsh-page) and is
+ * named by `OFF_VERIFY_EVIDENCE` without a green status.
  */
 export const EVIDENCE_LINES: readonly {
   readonly id: string
@@ -83,9 +85,19 @@ export const EVIDENCE_LINES: readonly {
 }[] = [
   { id: '①', label: 'static-type', gates: ['lint', 'static-shapes', 'node-next-types'] },
   { id: '②', label: 'loader-mount', gates: ['pack-install'] },
-  { id: '③', label: 'page-behavior', gates: ['pack-install'] },
   { id: '④', label: 'clean-profile-pack', gates: ['pack-artifact', 'pack-install'] },
 ]
+
+/** The bottom line `pnpm verify` cannot observe; route it separately instead of faking a gate. */
+export const OFF_VERIFY_EVIDENCE = {
+  id: '③',
+  label: 'page-behavior',
+  routes: ['pnpm test:client:whole', 'probes/e2e/dom-replay.ts', 'pnpm test:page:dsh'],
+} as const
+
+/** Printed after the gate verdicts so the missing line can never read as a gate pass. */
+export const OFF_VERIFY_EVIDENCE_LINE =
+  '③page-behavior is not a verify gate: use pnpm test:client:whole + pnpm test:page:dsh'
 
 /**
  * Report which bottom lines this run actually exercised, so a fast or commit-lane
@@ -106,7 +118,7 @@ export function evidenceLine(result: VerifyResultLike): string {
     const worst = states.includes('❌') ? '❌' : states.includes('➖') ? '➖' : '✅'
     return `${line.id}${line.label} ${worst}`
   })
-  return `evidence: ${parts.join(' · ')}`
+  return `evidence: ${parts.join(' · ')} · ${OFF_VERIFY_EVIDENCE_LINE}`
 }
 
 export function formatVerifySummary(result: VerifyResultLike, outcome: VerifyOutcome, reportRel: string): string {

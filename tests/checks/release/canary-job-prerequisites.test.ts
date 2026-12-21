@@ -338,3 +338,16 @@ test('workflow routes docs-only changes to a fast path, checks out vendor/dsh sh
   assert.match(winBlock, /if:\s*needs\.changes\.outputs\.run_windows\s*==\s*'true'/)
   assert.match(winBlock, /submodules:\s*false/)
 })
+
+test('the dsh-page host install is derived from vendor/MANIFEST.json, not a hand-copied floor', () => {
+  const pageBlock = withoutComments(blocks.get('dsh-page') ?? '')
+  const install = pageBlock.split('\n').find(line => line.includes('npm install -g') && line.includes('@deepseek-ai/dsh'))
+  assert.ok(install, 'dsh-page must install a DSH host')
+  assert.match(install, /vendor\/MANIFEST\.json/, 'the installed host must come from the single manifest source')
+  assert.match(install, /tag\.replace\(\/\^dsh-v\/, ''\)/, 'the manifest tag becomes the npm version')
+  assert.doesNotMatch(install, /@deepseek-ai\/dsh@\d+\./, 'a literal version is a second source that drifts')
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor/MANIFEST.json'), 'utf8')) as { tag: string }
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/package.json'), 'utf8')) as { engines: { dsh: string } }
+  const pinned = manifest.tag.replace(/^dsh-v/, '')
+  assert.ok(pkg.engines.dsh.includes(pinned), 'the manifest pin must satisfy the pack engines range')
+})

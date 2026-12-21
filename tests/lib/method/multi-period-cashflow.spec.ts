@@ -801,3 +801,35 @@ test('validateState rejects v12 state.json missing simulation while keeping v7..
     fs.rmSync(ws, { recursive: true, force: true })
   }
 })
+
+test('cashflow validation covers non-finite anchors, scalar currency, anchor units, and margin/cogs exclusivity', () => {
+  const ts = makeSampleTimeseries(3)
+  const base = ts.strategies[0]
+  assert.ok(base)
+  assert.throws(
+    () => evaluateCashflowModel(ts, { opening_cash: Number.NaN }),
+    /opening_cash must be a finite number/,
+  )
+  const bothBases = base.periods.map((period, index) => (index === 0 ? { ...period, cogs: 1 } : period))
+  assert.throws(
+    () => evaluateCashflowModel({ ...ts, strategies: [{ ...base, periods: bothBases }] }, { opening_cash: 100 }),
+    /exactly one of gross_margin/,
+  )
+  const badMargin = base.periods.map((period, index) => (index === 0 ? { ...period, gross_margin: 1.2 } : period))
+  assert.throws(
+    () => evaluateCashflowModel({ ...ts, strategies: [{ ...base, periods: badMargin }] }, { opening_cash: 100 }),
+    /gross_margin must be within 0\.\.1/,
+  )
+  assert.match(
+    validateCashflowUnitConsistency('CNY million', 'month', {}, []).join('; '),
+    /must be an unscaled ISO currency/,
+  )
+  assert.match(
+    validateCashflowUnitConsistency('CNY', 'month', { 'B-001': '' }, ['B-001'], { cashAnchorIds: ['B-001'] }).join('; '),
+    /cash stock anchor unit "" must declare model currency CNY/,
+  )
+  assert.match(
+    validateCashflowUnitConsistency('CNY', 'month', { 'B-001': 'USD EUR' }, ['B-001']).join('; '),
+    /names more than one currency/,
+  )
+})

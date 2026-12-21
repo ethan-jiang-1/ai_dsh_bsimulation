@@ -223,7 +223,7 @@ export function resolveRunForSession(
  * reached through a symlink failed it. Containment has one implementation; this
  * adds only the domain rule that the run set itself is not a run.
  */
-function runInsideWorkspace(run: string, workspace: string): boolean {
+export function runInsideWorkspace(run: string, workspace: string): boolean {
   let root: string
   try {
     root = runSetDir(workspace)

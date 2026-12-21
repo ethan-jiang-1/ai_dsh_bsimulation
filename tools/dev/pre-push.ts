@@ -3,7 +3,7 @@
  * Path-scoped local pre-push router.
  *
  * The full coverage/mutants matrix is the CI and release proof, not the cost of
- * every daily push. The hook selects the narrowest local proof (<60s) for the
+ * every daily push. The hook selects the narrowest path-scoped local proof for the
  * paths that moved; CI owns the full `verify` + coverage + mutants matrix, and
  * `pnpm verify:ci` (`--full`) opts in locally on demand.
  */

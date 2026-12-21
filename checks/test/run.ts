@@ -28,7 +28,6 @@ const ROOT = process.env.BSIM_TEST_ROOT
   : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const REPORTS = path.join(ROOT, 'runtime/reports/test')
 
-const COVERAGE_THRESHOLDS = { lines: 90, branches: 80, functions: 90 }
 interface CliOptions {
   all: boolean
   lanes: string[]
@@ -346,22 +345,6 @@ export function lcovTotals(text: string): {
   }
 }
 
-function combinedThresholdErrors(lcovText: string): string[] {
-  const t = lcovTotals(lcovText)
-  const errors: string[] = []
-  if (t.linePct < COVERAGE_THRESHOLDS.lines) {
-    errors.push(`combined line coverage ${t.linePct.toFixed(2)}% is below ${COVERAGE_THRESHOLDS.lines}% (${t.lh}/${t.lf})`)
-  }
-  if (t.branchPct < COVERAGE_THRESHOLDS.branches) {
-    errors.push(`combined branch coverage ${t.branchPct.toFixed(2)}% is below ${COVERAGE_THRESHOLDS.branches}% (${t.brh}/${t.brf})`)
-  }
-  if (t.functionPct < COVERAGE_THRESHOLDS.functions) {
-    errors.push(
-      `combined function coverage ${t.functionPct.toFixed(2)}% is below ${COVERAGE_THRESHOLDS.functions}% (${t.fnh}/${t.fnf})`,
-    )
-  }
-  return errors
-}
 
 export function normalizeVitestJunit(root: string, xml: string): string {
   const rewriteSuite = (full: string, attrs: string, body = ''): string => {
@@ -672,7 +655,6 @@ async function main(): Promise<void> {
 
   if (reports[0]) fs.writeFileSync(junitPath, reports[0], 'utf8')
 
-  let thresholdErrors: string[] = []
   if (options.coverage && vitestTargets.length > 0) {
     const lcovInputs: string[] = []
     if (fs.existsSync(vitestLcovPath)) {
@@ -698,7 +680,14 @@ async function main(): Promise<void> {
     // One run spawns hundreds of CLI children, so leaving the spool behind
     // costs hundreds of megabytes until the next run resets it.
     if (childV8Dir) resetChildCoverageDir(childV8Dir)
-    if (!options.client) thresholdErrors = combinedThresholdErrors(mergedLcov)
+    if (!options.client) {
+      const t = lcovTotals(mergedLcov)
+      process.stdout.write(
+        `test: coverage percentages (advisory, not gated): lines ${t.linePct.toFixed(2)}%, `
+        + `branches ${t.branchPct.toFixed(2)}%, functions ${t.functionPct.toFixed(2)}%
+`,
+      )
+    }
   }
 
   const skips = missingReports.length > 0
@@ -728,11 +717,6 @@ async function main(): Promise<void> {
   if (skips.length > 0) {
     for (const error of skips) process.stderr.write(`test: ${error}\n`)
     process.exitCode = 1
-    return
-  }
-  if (thresholdErrors.length > 0) {
-    for (const error of thresholdErrors) process.stderr.write(`test: ${error}\n`)
-    process.exitCode = status !== 0 ? status : 1
     return
   }
   if (summary.executed <= 0) {

@@ -259,9 +259,8 @@ jobs:
             pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:pack
-      # Test the declared floor of engines.dsh, not an arbitrary middle version:
-      # see probes/e2e/README.md.
-      - run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
+      # Test the pinned host baseline from vendor/MANIFEST.json, not a hand-copied version.
+      - run: npm install -g "@deepseek-ai/dsh@$(node -p "require('./vendor/MANIFEST.json').tag.replace(/^dsh-v/, '')")"
       - run: pnpm test:page:dsh
       # The probe wrote runtime/reports/e2e/page-evidence.json; this is the same
       # verdict `pnpm handoff` applies, so CI proves the record is usable.

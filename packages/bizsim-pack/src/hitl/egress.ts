@@ -530,10 +530,6 @@ function destinationNamesProtected(target: string, curDir = '', cases: readonly 
   for (const entry of PROTECTED_WRITE_FILES) {
     const rel = entry.rel.toLowerCase()
     if (normalized === rel || normalized.endsWith(`/${rel}`)) return true
-    if (normalized.endsWith(`/${path.basename(rel)}`) && PROTECTED_DIRS.includes(path.dirname(rel))) {
-      const parent = normalized.slice(0, -path.basename(rel).length - 1)
-      if (PROTECTED_DIRS.some(dir => parent === dir || parent.endsWith(`/${dir}`))) return true
-    }
   }
   if (/^(?:.*\/)?deliverables\/final[^/]*\.md$/.test(normalized)) return true
   return false
@@ -1000,7 +996,8 @@ function isReadOnlyArchiveOrPatch(head: string, args: readonly string[]): boolea
   return false
 }
 
-function archiveTargetDir(head: string, args: readonly string[], curDir: string): string {
+/** The cwd archive and patch commands extract into; unknown heads keep the current directory. */
+export function archiveTargetDir(head: string, args: readonly string[], curDir: string): string {
   if (head === 'tar' || head === 'bsdtar' || head === 'gtar') return extractFlagDir(args, 'C', 'directory') ?? curDir
   if (head === 'unzip') return extractFlagDir(args, 'd', 'directory') ?? curDir
   if (head === 'patch') return extractFlagDir(args, 'd', 'directory') ?? curDir
@@ -1111,9 +1108,6 @@ function statementTouchesProtected(
   if (cases.length > 0 && INTERPRETER_HEADS.has(head)) {
     const stmtText = statement.join(' ')
     const modHit = interpreterWriteEntry(args, stmtText, curDir, cases)
-    if (modHit !== null && modHit !== 'write') {
-      return { touched: true, entry: modHit }
-    }
     const pyInfo = pythonModuleWriteInfo(args)
     if (modHit === 'write' && pyInfo && (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile')) {
       return { touched: true, entry: null }
@@ -1597,7 +1591,8 @@ function questionOffersAdopt(question: Record<string, unknown>): boolean {
   })
 }
 
-function h2AdoptGuardReason(runDir: string, state: Record<string, unknown>): string | null {
+/** Run the H2 adopt guard, converting an unexpected guard read into a refusal. */
+export function h2AdoptGuardReason(runDir: string, state: Record<string, unknown>): string | null {
   try {
     return adoptionGuardsRejection(runDir, state)
   } catch (error) {

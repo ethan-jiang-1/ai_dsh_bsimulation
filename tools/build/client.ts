@@ -30,8 +30,6 @@ const PLATFORM_MODULES = new Set([
   '@deepseek-ai/dsh-client-ui-dockkit',
 ])
 
-const OPTIONAL_PRIMITIVES_SPEC = '@deepseek-ai/dsh-client-ui-primitives/client'
-const OPTIONAL_PRIMITIVES_ID = '\0optional:dsh-ui-primitives'
 
 /**
  * The bundler dependencies resolve through `tsdown`'s own install (see
@@ -119,10 +117,6 @@ function createClientBuildPlugins(entryDir: string, lightningcss: LightningCss):
     {
       name: 'bizsim-client-externals-and-styles',
       resolveId(id, importer) {
-        if (id === OPTIONAL_PRIMITIVES_SPEC) {
-          if (importer === OPTIONAL_PRIMITIVES_ID) return { id, external: true }
-          return OPTIONAL_PRIMITIVES_ID
-        }
         if (PLATFORM_MODULES.has(id)) {
           return { id, external: true }
         }
@@ -135,17 +129,6 @@ function createClientBuildPlugins(entryDir: string, lightningcss: LightningCss):
         return null
       },
       load(id) {
-        if (id === OPTIONAL_PRIMITIVES_ID) {
-          return [
-            'let _mod = {};',
-            'try {',
-            `  _mod = require(${JSON.stringify(OPTIONAL_PRIMITIVES_SPEC)}) || {};`,
-            '} catch {',
-            '  _mod = {};',
-            '}',
-            'module.exports = _mod;',
-          ].join('\n')
-        }
         if (id.endsWith('.css?inline')) {
           const abs = id.slice(0, -'?inline'.length)
           const key = path.relative(entryDir, abs).split(path.sep).join('/')

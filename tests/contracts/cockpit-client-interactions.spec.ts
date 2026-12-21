@@ -1533,3 +1533,61 @@ test('a drifted case exposes an accept-pack action that records pack_accept and 
     resetStore()
   }
 })
+
+test('a failed accept-pack request is shown by CompatAcceptControl without an unhandled rejection', async () => {
+  const { Brief } = await import('../../packages/bizsim-pack/src/client/decision/brief.tsx')
+  const { EN } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts')
+  const prevFetch = globalThis.fetch
+  const runtime = hooksRuntime()
+  let acceptCalls = 0
+  const projectionPayload = {
+    run: { id: 'case-drift-796', path: '/ws/runs/case-drift-796', phase: 'intake', as_of: '2026-12-16T00:00:00Z' },
+    readiness: { state: 'ready' },
+    pack_compat: {
+      status: 'compatible_drift',
+      recordedVersion: '0.6.1',
+      installedVersion: '0.7.1',
+      acceptedVersion: null,
+      recoverable: true,
+      commands: ['bsim accept-pack <run>'],
+    },
+    brief: { call: { recommendation: 'go', confidence: 'medium', confidence_reason: 'ok' }, crux: [], gaps: [], ask: null },
+    ask: { hitl: null },
+    final: { exists: false },
+    errors: [],
+  }
+  globalThis.fetch = async (url) => {
+    if (requestUrl(url) === 'bizsim/case/accept-pack') {
+      acceptCalls += 1
+      throw new Error('accept refused for the test')
+    }
+    if (requestUrl(url).includes('bizsim/projection')) return jsonRes(projectionPayload)
+    return jsonRes({})
+  }
+  try {
+    const settledBrief = await settle(runtime, Brief, {
+      t: (key: string) => EN[key] ?? key,
+      cwd: '/ws',
+      sessionId: 'sess-drift-796',
+      readonly: false,
+      useSessions: <R>(sel: (s: SessionsSnapshot) => R): R => sel({ byId: { 'sess-drift-796': { id: 'sess-drift-796', cwd: '/ws' } } }),
+    })
+    const control = findNode(expandTree(settledBrief, new Set(['CompatAcceptControl'])), n => typeof n.type === 'function' && n.type.name === 'CompatAcceptControl')
+    assert.ok(control && typeof control.type === 'function')
+    const view = expand(await settle(runtime, control.type, control.props))
+    const acceptLabel = EN['dossier.compatAcceptAction']
+    assert.ok(typeof acceptLabel === 'string' && acceptLabel.length > 0)
+    const clickable = findNode(
+      view,
+      n => typeof n.props?.onClick === 'function' && textOf(n, { props: true }).includes(acceptLabel),
+    )
+    assert.ok(clickable)
+    callHandler(clickable.props.onClick)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.equal(acceptCalls, 1)
+  } finally {
+    globalThis.fetch = prevFetch
+    runtime.dispose()
+    resetStore()
+  }
+})

@@ -186,7 +186,8 @@ test('the shipped artifact is the client object, not a default-export wrapper', 
   evalBundle(fs.readFileSync(BUNDLE, 'utf8'), fakeWindow)
   assert.equal(requested.includes('react'), true)
   assert.equal(requested.includes('react/jsx-runtime'), true)
-  assert.equal(requested.includes('@deepseek-ai/dsh-client-ui-primitives/client'), true)
+  assert.equal(requested.includes('@deepseek-ai/dsh-client-ui-primitives/client'), false,
+    'the shipped client uses its local controls; the host package was a build-time-only seam')
   assert.ok(exported)
   assert.equal('default' in exported, false, 'the loader would drop inject if the artifact exposed default')
   assert.deepEqual(Object.keys(exported).sort(), ['apply', 'inject'], 'shipped client factory must export only { apply, inject }')

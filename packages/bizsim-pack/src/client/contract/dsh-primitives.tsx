@@ -1,4 +1,3 @@
-import * as hostPrimitives from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   useEffect,
   useRef,
@@ -33,15 +32,14 @@ export interface DshPrimitivesMap {
   writeClipboard?: unknown
 }
 
-function hasAnyPrimitive(mod: DshPrimitivesMap | null | undefined): mod is DshPrimitivesMap {
-  return Boolean(
-    mod
-    && typeof mod === 'object'
-    && (isHostPrimitive(mod.Button) || isHostPrimitive(mod.Tag) || isHostPrimitive(mod.StateDot) || isHostPrimitive(mod.Input)),
-  )
-}
-
-export let PRIMITIVES: DshPrimitivesMap | null = hasAnyPrimitive(hostPrimitives) ? hostPrimitives : null
+/**
+ * Host-supplied primitives are a test-only compatibility seam now. The shipped
+ * client uses the local controls below: the pinned upstream authoring guide
+ * forbids runtime-importing Harness Client package values because they change
+ * without notice. `setDshPrimitives` remains for contract tests that exercise
+ * the adapter against the real host shapes.
+ */
+export let PRIMITIVES: DshPrimitivesMap | null = null
 let strictPrimitivesCheck = false
 
 export function setDshPrimitives(mod: DshPrimitivesMap | null | undefined): void {

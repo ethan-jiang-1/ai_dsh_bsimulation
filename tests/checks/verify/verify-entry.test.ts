@@ -85,16 +85,18 @@ test('the verify summary names which of the four bottom lines this run exercised
   }
   assert.equal(
     evidenceLine(full),
-    'evidence: ①static-type ✅ · ②loader-mount ✅ · ③page-behavior ✅ · ④clean-profile-pack ✅',
+    'evidence: ①static-type ✅ · ②loader-mount ✅ · ④clean-profile-pack ✅ · '
+    + '③page-behavior is not a verify gate: use pnpm test:client:whole + pnpm test:page:dsh',
   )
 
   // A fast/commit-lane pass must not read as proof of the install or the page.
   const fast = { ...full, skipped: ['pack-artifact', 'pack-install'] }
   const fastLine = evidenceLine(fast)
   assert.match(fastLine, /②loader-mount ➖/)
-  assert.match(fastLine, /③page-behavior ➖/)
   assert.match(fastLine, /④clean-profile-pack ➖/)
   assert.match(fastLine, /①static-type ✅/, 'the static line still holds in the fast lane')
+  assert.match(fastLine, /③page-behavior is not a verify gate/, 'verify must not report page behavior as a gate pass')
+  assert.doesNotMatch(fastLine, /③page-behavior ✅/)
 
   // A gate that ran and failed is never softened into "skipped".
   const red = { ...full, results: [...full.results.filter(g => g.name !== 'pack-install'), gate('pack-install', false)] }
@@ -111,11 +113,11 @@ test('the verify summary names which of the four bottom lines this run exercised
   assert.match(formatVerifySummary(fast, outcome, 'runtime/reports/verify/r.json'), /②loader-mount ➖/)
 })
 
-test('the four evidence lines name only registered gates and match the evaluation contract', async () => {
-  const { EVIDENCE_LINES } = await import('../../../checks/verify/verify.ts')
+test('the verify evidence lines name only registered gates and page behavior is explicitly off-verify', async () => {
+  const { EVIDENCE_LINES, OFF_VERIFY_EVIDENCE } = await import('../../../checks/verify/verify.ts')
   const { GATE_LIST } = await import('../../../checks/gates/index.ts')
   const registered = new Set(GATE_LIST.map(([name]) => name))
-  assert.equal(EVIDENCE_LINES.length, 4, 'the contract fixes four independent bottom lines')
+  assert.equal(EVIDENCE_LINES.length, 3, 'verify may only claim the three lines its gates observe')
   for (const line of EVIDENCE_LINES) {
     for (const gate of line.gates) {
       assert.ok(
@@ -124,8 +126,11 @@ test('the four evidence lines name only registered gates and match the evaluatio
       )
     }
   }
+  assert.equal(OFF_VERIFY_EVIDENCE.label, 'page-behavior')
+  assert.ok(OFF_VERIFY_EVIDENCE.routes.includes('pnpm test:client:whole'))
   const doc = fs.readFileSync(path.join(ROOT, 'docs/engineering/evaluation.md'), 'utf8')
   assert.match(doc, /mounts ≠ behaves ≠ installs/, 'evaluation.md owns the four inequalities the lines encode')
+  assert.match(doc, /`pnpm verify` does not prove page behavior/i)
 })
 
 test('dev-loop gate table aligns with the pre-push router, CI dsh-page checkout depth, and single-command vendor:build', () => {
@@ -167,9 +172,7 @@ test('performance & hygiene anti-regression guards stay pinned (fast pre-commit,
   assert.ok(pkg.scripts?.['verify:ci'], 'package.json must expose verify:ci')
   const closeout = pkg.scripts?.['verify:closeout'] ?? ''
   assert.match(closeout, /\bverify\b/, 'verify:closeout must include the structural verify gate')
-  assert.match(closeout, /\btest:spec\b/, 'verify:closeout must include the spec lane')
-  assert.match(closeout, /\btest:e2e\b/, 'verify:closeout must include the e2e lane')
-  assert.match(closeout, /\btest:checks\b/, 'verify:closeout must include the checks lane')
+  assert.match(closeout, /\btest:coverage\b/, 'verify:closeout must include every lane and the coverage ledger')
   assert.equal(pkg.scripts?.['test:census'], undefined, 'retired test:census script must not be re-introduced')
 
   for (const retired of [

@@ -132,8 +132,7 @@ registry row whose path is a run is legacy and is not a project workspace.
   `apply(ctx)` (no hex, `0.5px` neutral hairlines, `--dsw-radius-*` corners,
   `--dsw-alias-state-error-primary`, `color-mix` / `-tertiary` soft fills, and
   `--dsw-alias-link`) paired with `contract/dsh-primitives.tsx` wrapping shell-static
-  `@deepseek-ai/dsh-client-ui-primitives` (zero runtime npm dep; HTML fallback
-  when absent). `FINAL.md` and case evidence artifacts open in DSH native
+  local `bizsim-` controls (no runtime import of a host Client package). `FINAL.md` and case evidence artifacts open in DSH native
   `ui-sidebar-documentpreview` via `ctx.sidebarRight.openResource` when bound,
   keeping `/bizsim/final` as fallback. Start-page `guide` entries carry
   `BizSimMark` icons.

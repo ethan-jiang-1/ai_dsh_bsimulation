@@ -86,6 +86,12 @@ belongs to is a different axis from its evidence class; see
 L0 green does not prove the agent reasons well, the panel is independent, or the
 numbers are right. Those need L3/L4 and human review.
 
+`pnpm verify` does not prove page behavior: its printed evidence lines cover
+only static checks, loader mount, and the clean-profile pack. The third
+inequality has its own route — `pnpm test:client:whole` and
+`probes/e2e/dom-replay.ts` in CI, plus the real-host `pnpm test:page:dsh`
+controlled observation — and never inherits a green from `pack-install`.
+
 ## Commands
 
 ```sh

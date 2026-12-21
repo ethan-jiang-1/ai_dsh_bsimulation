@@ -220,3 +220,71 @@ test('an edited Gate line at closed fails structure', () => {
   const after = checkStructure(runDir).errors.join('; ')
   assert.match(after, /Gate line is not derived from state\.json/)
 })
+
+test('a reviewed candidates route derives the candidates gate rather than the closed gate', () => {
+  const root = tempDir('candidates-gate')
+  const runDir = path.join(root, 'case')
+  initRun({ runDir, bpPath: BP, runType: 'decision_review', question: 'Which path should win?' })
+  writeFrame(runDir)
+  writeBasis(runDir)
+  const digest = basisDigest(runDir)
+  setState(runDir, { phase: 'basis', status: 'draft_by_agent', basis_digest: digest })
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  writePanel(runDir)
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  setState(runDir, { phase: 'reviewed', status: 'human_review_needed', basis_digest: digest })
+  appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'operator' })
+  writeCurrent(runDir)
+  const current = fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8')
+  assert.match(current, /- Gate: candidates: `review`/)
+  const result = checkStructure(runDir)
+  assert.equal(result.errors.some(error => error.includes('Gate line is not derived')), false)
+})
+
+test('a versioned CURRENT.md without its Gate line is structurally incomplete', () => {
+  const root = tempDir('missing-gate')
+  const runDir = path.join(root, 'case')
+  seedGateReviewed(runDir)
+  const currentFile = path.join(runDir, 'CURRENT.md')
+  const current = fs.readFileSync(currentFile, 'utf8')
+  fs.writeFileSync(currentFile, current.replace(/^- Gate: .*$/m, ''))
+  assert.match(checkStructure(runDir).errors.join('; '), /CURRENT\.md is missing the Gate line/)
+})
+
+test('a corrupt BP.source.json note is named by the structure gate', () => {
+  const root = tempDir('corrupt-bp-note')
+  const runDir = path.join(root, 'case')
+  seedGateReviewed(runDir)
+  fs.writeFileSync(path.join(runDir, 'input/BP.source.json'), '{broken\n')
+  assert.match(checkStructure(runDir).errors.join('; '), /input\/BP\.source\.json:/)
+})
+
+test('an unexpected RUN.md read failure is contained by the question comparison', () => {
+  const root = tempDir('question-read-eio')
+  const runDir = path.join(root, 'case')
+  seedGateReviewed(runDir)
+  const original = fs.readFileSync
+  fs.readFileSync = ((file: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
+    if (String(file).endsWith(`${path.sep}RUN.md`)) {
+      throw Object.assign(new Error('EIO'), { code: 'EIO' })
+    }
+    return (original as (...args: unknown[]) => unknown)(file, ...rest)
+  }) as typeof fs.readFileSync
+  try {
+    assert.doesNotThrow(() => { checkStructure(runDir) })
+  } finally {
+    fs.readFileSync = original
+  }
+})
+
+test('a comparison round with no comparison set and no active candidate fails the structure gate', () => {
+  const root = tempDir('comparison-empty')
+  const runDir = path.join(root, 'case')
+  seedGateReviewed(runDir)
+  setState(runDir, { phase: 'candidates', comparison_round: 1, active_candidate: null })
+  assert.match(
+    checkStructure(runDir).errors.join('; '),
+    /comparison_round >= 1 requires a non-empty candidate_selection comparison set/,
+  )
+})
