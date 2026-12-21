@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: gate
@@ -19,7 +19,7 @@ family: hostile-artifact-gate-totality
 
 ## 复现
 
-`tests/lib/gates/hostile-artifact-matrix.spec.ts` 的矩阵：seed 一个 reviewed quick_review run → 删 `state.json` → `runGate(runDir, 'brief')` 的 errors 含绝对 runDir。矩阵目前把 state-missing 一行留给本卡（见该文件的注释）。
+`tests/lib/gates/hostile-artifact-matrix.spec.ts` 的矩阵：seed 一个 reviewed quick_review run → 删 `state.json` → `runGate(runDir, 'brief')` 的 errors 含绝对 runDir（修复前）。修复后矩阵恢复 state.json missing 行，新增回归 `state.json missing is rejected without leaking the run dir`。
 
 ## 本该红的检查
 
@@ -43,16 +43,38 @@ P1：缺的是 hostile-shape 共形矩阵这一检查面——旧 BUG-845 回归
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "state.json missing is rejected without leaking the run dir" tests/lib/gates/hostile-artifact-matrix.spec.ts` -> 1 failed（旧 message 是 `state: state.json missing in <绝对 runDir>`）
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-857-hostile-artifact-gate-totality-gaps`（反向补丁见下）
 
-```diff
-<reverse patch of the fix; must apply to HEAD>
-```
+````diff
+diff --git b/packages/bizsim-pack/src/lib/state.ts a/packages/bizsim-pack/src/lib/state.ts
+index 30a3bfac..ae80b2a9 100644
+--- b/packages/bizsim-pack/src/lib/state.ts
++++ a/packages/bizsim-pack/src/lib/state.ts
+@@ -228,7 +228,7 @@ export function readState(runDir: string): RunState {
+   if (!files.exists(file)) {
+     const archived = archivedReplacementHint(runDir)
+     if (archived) throw new Error(archived)
+-    throw new Error('state.json is missing')
++    throw new Error(`state.json missing in ${runDir}`)
+   }
+   let raw: string
+   try {
+@@ -238,7 +238,7 @@ export function readState(runDir: string): RunState {
+     if (code === 'ENOENT' || code === 'ENOTDIR') {
+       const archived = archivedReplacementHint(runDir)
+       if (archived) throw new Error(archived)
+-      throw new Error('state.json is missing')
++      throw new Error(`state.json missing in ${runDir}`)
+     }
+     throw error
+   }
+````
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- fix change: `2026-12-21-hostile-artifact-gate-totality` (cluster primary; carried `BUG-858-checkbrief-directory-throw`)
+- 修复点：`packages/bizsim-pack/src/lib/state.ts`（`readState` 两处 missing message 去掉 runDir）
+- 回归：`tests/lib/gates/hostile-artifact-matrix.spec.ts`
+- 扫过：同 contract 的 gate 直抛兄弟已在 `packages/bizsim-pack/src/lib/gates/gate-data.ts` 与 assessment/authorize/frame/review/sources/final 的 wrapper 修；`archivedReplacementHint` 仍带 archived 路径，超出本卡（见 change design Risks）。

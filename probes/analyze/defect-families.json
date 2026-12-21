@@ -118,7 +118,7 @@
     },
     "hostile-artifact-gate-totality": {
       "label": "R2: Gate errors stay contained data on hostile artifacts",
-      "owner": "packages/bizsim-pack/src/lib/state.ts + packages/bizsim-pack/src/lib/gates/brief.ts",
+      "owner": "packages/bizsim-pack/src/lib/state.ts + packages/bizsim-pack/src/lib/gates/brief.ts + packages/bizsim-pack/src/lib/gates/gate-data.ts",
       "asset": "tests/lib/gates/hostile-artifact-matrix.spec.ts",
       "status": "covered"
     }

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
+import { GATES as CHECK_GATES, runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
 import { writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import {
@@ -281,7 +281,7 @@ test('checkBrief returns data when ASSESSMENT.md is a directory', () => {
 })
 
 const DIRECT_GATES: ReadonlyArray<[string, (runDir: string) => { ok: boolean; errors: readonly string[] }]> = [
-  ['agentPack', checkAgentPack],
+  ['pack', checkAgentPack],
   ['assessment', checkAssessment],
   ['authorize', checkAuthorize],
   ['basis', checkBasis],
@@ -329,7 +329,21 @@ test('direct gate functions stay total on the hostile artifacts', () => {
       const runDir = path.join(root, artifact.name.replaceAll(/[^a-z0-9]+/gi, '-'), name)
       fs.cpSync(base, runDir, { recursive: true })
       artifact.apply(runDir)
-      assert.doesNotThrow(() => gate(runDir), `${artifact.name} / ${name}: the gate function must not throw`)
+      let result: { ok: boolean; errors: readonly string[] } | undefined
+      assert.doesNotThrow(() => {
+        result = gate(runDir)
+      }, `${artifact.name} / ${name}: the gate function must not throw`)
+      assert.ok(result)
+      assert.equal(typeof result.ok, 'boolean')
+      assert.ok(Array.isArray(result.errors))
+      const text = result.errors.join('; ')
+      assert.equal(text.includes(runDir), false, `${artifact.name} / ${name}: the gate error leaks the run dir`)
+      assert.equal(text.includes(os.tmpdir()), false, `${artifact.name} / ${name}: the gate error leaks the temp root`)
     }
   }
+  assert.deepEqual(
+    DIRECT_GATES.map(([name]) => name).sort(),
+    CHECK_GATES.filter(name => name !== 'all' && name !== 'full').sort(),
+    'every gate in GATES must be covered by the direct-gate sweep',
+  )
 })

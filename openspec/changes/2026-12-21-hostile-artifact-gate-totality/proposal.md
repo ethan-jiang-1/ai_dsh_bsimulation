@@ -20,7 +20,7 @@
 - `tests/lib/gates/hostile-artifact-matrix.spec.ts`：恢复 `state.json missing` 矩阵行，并新增两条按卡回归：`state.json missing is rejected without leaking the run dir`、`checkBrief returns data when ASSESSMENT.md is a directory`；再加 `direct gate functions stay total on the hostile artifacts` 扫过全部 16 个 gate 函数。
 - 扫描发现同机制兄弟：`checkAssessment`（ASSESSMENT.md 目录）、`checkAssessment`/`checkFinal`/`checkSources`（`assessment/DECISIONS.md` 目录）、`checkAssessment`/`checkAuthorize`/`checkFinal`/`checkFrame`/`checkReview`（`decisions/DECISIONS.md` 目录）也直抛 ArtifactReadError。新增 `packages/bizsim-pack/src/lib/gates/gate-data.ts` 的 `gateData` 包住 assessment / authorize / frame / review / sources 五个 gate；`checkFinal` 补 `isArtifactReadError` 分支。
 - `probes/analyze/defect-families.json`：按 closeout 规则登记新 family `hostile-artifact-gate-totality`（label/owner/asset/status）。
-- 明确不做：不改其他 gate 的 catch，不改 `runGate` 的 catch，不动 vendor。
+- 明确不做：不改 `runGate` 的 catch，不动 vendor；同 contract 的 gate 直抛兄弟在本 change 的 sweep 里一起修（见下）。
 
 ## Capabilities
 
@@ -55,7 +55,7 @@
 - bounded question: hostile artifact 的 gate 读取是否返回 contained data（无宿主路径、不向调用者抛错）？
 - adjacent contracts: `openspec/specs/run/gates/spec.md`, `tests/lib/gates/hostile-artifact-matrix.spec.ts`
 - evidence seam: `tests/lib/gates/hostile-artifact-matrix.spec.ts`
-- not in scope: 其他 gate 的 catch；`runGate`；vendor
+- not in scope: `runGate` 的 catch；vendor
 - triggered policies: `openspec/rejected/repo.md` R-049, R-052, R-053, R-057 (checked; no new rejected route)
 
 ## Approval
@@ -65,6 +65,6 @@
 ## Routing
 
 - class: contract
-- single home: `packages/bizsim-pack/src/lib/state.ts`
+- single home: `packages/bizsim-pack/src/lib/gates/gate-data.ts`
 - discovery entry: `tests/lib/gates/hostile-artifact-matrix.spec.ts`
 - earliest capture layer: `tests/lib/gates/hostile-artifact-matrix.spec.ts`

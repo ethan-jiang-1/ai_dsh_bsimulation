@@ -22,7 +22,7 @@
 - 失败类: gate error path leak / gate throw on hostile artifact
 - 选层理由: both regressions are in-process specs over the real gates; the CLI/e2e wording assertions were updated where they pinned the old text. No browser or model involved.
 - 台阶: 2
-- 实际跑了什么: `pnpm exec vitest run --config vitest.config.ts tests/lib/gates/hostile-artifact-matrix.spec.ts` = 4 tests passed; `pnpm test:spec` = 158 files / 1593 tests; `pnpm test:e2e` = 65 files / 610 tests; `pnpm test:checks` = 105 files / 870 tests; `pnpm verify` = 32 gates PASS.
+- 实际跑了什么: `pnpm exec vitest run --config vitest.config.ts tests/lib/gates/hostile-artifact-matrix.spec.ts` = 5 tests passed; `pnpm test:spec` = 158 files / 1593 tests; `pnpm test:e2e` = 65 files / 610 tests; `pnpm test:checks` = 105 files / 870 tests; `pnpm verify` = 32 gates PASS.
 - 证据坐标: `tests/lib/gates/hostile-artifact-matrix.spec.ts`, `packages/bizsim-pack/src/lib/state.ts`, `packages/bizsim-pack/src/lib/gates/brief.ts`, `packages/bizsim-pack/src/lib/gates/gate-data.ts`
 - 先红检查: 两条新回归在修复前红（`state.json missing is rejected without leaking the run dir` 见 runDir 泄漏；`checkBrief returns data when ASSESSMENT.md is a directory` 抛 ArtifactReadError）；恢复旧 message / 旧 catch 会再红，`prove-red` 用每卡 reverse patch 复现。
 - 未执行的检查: `pnpm test:mutants`, `pnpm verify:ci` (not required for this change).

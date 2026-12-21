@@ -31,6 +31,7 @@
 |---|---|---|---|---|---|---|
 | `readState` missing message | state.json absent → `state: state.json is missing` | other state corrupt shapes unchanged (`is not valid JSON`, `must be a JSON object`) | archived-replacement hint unchanged | n/a | n/a | same error each call |
 | `checkBrief` catch | directory ASSESSMENT.md → `{ok:false, errors}` | GrammarError path unchanged | legacy brief gate unchanged | n/a | n/a | same data each call |
+| `gateData` wrapper (assessment/authorize/frame/review/sources) + checkFinal catch | directory ASSESSMENT.md / assessment-DECISIONS.md / decisions-DECISIONS.md → `{ok:false, errors}` | GrammarError path unchanged | legacy gate unchanged | n/a | n/a | same data each call |
 
 ## Alternatives
 

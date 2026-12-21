@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-21
 severity: P1
 source: gate
@@ -42,16 +42,35 @@ P1：旧 BUG-845 回归只覆盖 `RUN_RECORD.md` 目录与 `pev/a` 非目录，�
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "checkBrief returns data when ASSESSMENT.md is a directory" tests/lib/gates/hostile-artifact-matrix.spec.ts` -> 1 failed（`checkBrief` 抛 `assessment/ASSESSMENT.md: is a directory, not a regular file`）
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-858-checkbrief-directory-throw`（反向补丁见下）
 
-```diff
-<reverse patch of the fix; must apply to HEAD>
-```
+````diff
+diff --git b/packages/bizsim-pack/src/lib/gates/brief.ts a/packages/bizsim-pack/src/lib/gates/brief.ts
+index 83c62b3e..70bb8c4a 100644
+--- b/packages/bizsim-pack/src/lib/gates/brief.ts
++++ a/packages/bizsim-pack/src/lib/gates/brief.ts
+@@ -1,5 +1,5 @@
+ import path from 'node:path'
+-import { caseFiles, finalFile, isArtifactReadError } from '../read.ts'
++import { caseFiles, finalFile } from '../read.ts'
+ import { sectionBody } from '../md.ts'
+ import { stateSchemaVersion } from '../compat.ts'
+ import { readState, type RunState } from '../state.ts'
+@@ -159,7 +159,6 @@ export function checkBrief(runDir: string): GateCheckResult {
+     return checkBriefInner(runDir)
+   } catch (error) {
+     if (error instanceof GrammarError) return { ok: false, errors: [error.message] }
+-    if (isArtifactReadError(error)) return { ok: false, errors: [errorMessageOf(error)] }
+     throw error
+   }
+ }
+````
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- fix change: `2026-12-21-hostile-artifact-gate-totality` (cluster carried; primary `BUG-857-hostile-artifact-gate-totality-gaps`)
+- 修复点：`packages/bizsim-pack/src/lib/gates/brief.ts`（`checkBrief` 的 catch 把 ArtifactReadError 转成 `{ok:false, errors}`）
+- 回归：`tests/lib/gates/hostile-artifact-matrix.spec.ts`
+- 扫过：同机制兄弟（checkAssessment / checkFinal / checkSources / checkAuthorize / checkFrame / checkReview）经 `packages/bizsim-pack/src/lib/gates/gate-data.ts` 与各 gate wrapper 一起修。
