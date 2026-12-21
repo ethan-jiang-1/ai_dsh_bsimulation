@@ -155,6 +155,5 @@ index 8e7cf453..1a5a0e98 100644
 ## 修复关联
 
 - `packages/bizsim-pack/src/lib/session-log.ts` (`readSessionHeader`)
-- `packages/bizsim-pack/src/lib/trace.ts`
 - 本轮来源：Round 3 Round 1（contract 定向探索）；PoC 与日志在 `runtime/round3-hunt/`（gitignored）。
 

@@ -44,7 +44,7 @@ Round 2 刚把 PDF/OOXML/zstd/tail 的若干条路径线性化/加上预算；�
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/lib/ingest-pdf.ts`, `ingest-ooxml.ts`, `ingest.ts`, `session-log.ts`, `case-tar.ts`, `trajectory-diagnose.ts`, `trace.ts`; tests: `tests/lib/run/round2-parser-budgets.e2e.ts` 及 parser spec
+- Owner files: `packages/bizsim-pack/src/lib/ingest-pdf.ts`, `ingest-ooxml.ts`, `ingest.ts`, `session-log.ts`, `case-tar.ts`, `trajectory-diagnose.ts`; tests: `tests/lib/run/round2-parser-budgets.e2e.ts` 及 parser spec
 - Compatibility: 合法 PDF/DOCX/CSV/session log/tar 的输出保持；攻击输入从“慢/OOM/静默丢”变为“预算内失败或线性完成”
 - Acceptance: 10 条永久回归（design.md Bug cluster 表）；`pnpm test:spec`、`pnpm test:e2e`、`pnpm verify:closeout` 全绿；10 张卡各自 `prove-red` RED→GREEN
 

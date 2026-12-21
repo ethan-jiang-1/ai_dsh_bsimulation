@@ -47,7 +47,7 @@
 - 失败类: parser budget / quadratic time / output amplification / lossless text
 - 选层理由: 预算/超时只能在子进程 `.e2e.ts` 里断言；其余 spec 级可测。`round2-parser-budgets.e2e.ts` 是既有 parser budget 资产的同一入口。
 - 台阶: 2
-- 实际跑了什么: `pnpm typecheck` PASS；`pnpm test:spec` 168 files / 1634 tests PASS；`pnpm test:e2e` 68 files / 642 tests PASS；`pnpm test:checks` 106 files / 878 tests PASS；`pnpm verify:fast` PASS；`pnpm verify:closeout` PASS。
+- 实际跑了什么: `pnpm typecheck` PASS；`pnpm test:spec` 168 files / 1634 tests PASS；`pnpm test:e2e` 68 files / 643 tests PASS；`pnpm test:checks` 106 files / 878 tests PASS；`pnpm build:pack` OK；`pnpm verify` 32 gates PASS（`pnpm verify:closeout` exit 0）。
 - 证据坐标: design.md Bug cluster 表；`tests/lib/run/round2-parser-budgets.e2e.ts` 等
 - 先红检查: 10 条新永久回归修复前分别红（`runtime/round3-hunt/parser-bounds/RED-EVIDENCE.md`、`red-929-930.log` 等）；逐卡 `prove-red` RED→GREEN。
 - 未执行的检查: none

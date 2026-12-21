@@ -18,7 +18,7 @@
 ## Context
 
 - deterministic software plane；无 model-visible prompt 变更。
-- Owner: `lib/ingest-pdf.ts`, `ingest-ooxml.ts`, `ingest.ts`, `session-log.ts`, `case-tar.ts`, `trajectory-diagnose.ts`, `trace.ts`。
+- Owner: `lib/ingest-pdf.ts`, `ingest-ooxml.ts`, `ingest.ts`, `session-log.ts`, `case-tar.ts`, `trajectory-diagnose.ts`。
 - Checked rejected: `openspec/rejected/run.md` R-019/R-024/R-031, `openspec/rejected/platform.md` R-001 — 无一条被复活。
 - 预算口径：bounded = 输出/时间在既有预算内；linear = 对输入类线性；lossless = well-formed 输入文本/结构保持。
 

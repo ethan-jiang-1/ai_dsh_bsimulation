@@ -42,7 +42,7 @@
 - 失败类: shell guard parse-gap / role boundary / write fence
 - 选层理由: bash-differential e2e 是唯一能以真 `/bin/bash -c` 做 oracle 的 lane；纯 spec 只能证明 tokenizer，看不到真实写。
 - 台阶: 2
-- 实际跑了什么: `pnpm typecheck` PASS；`pnpm test:spec` 168 files / 1631 tests PASS；`pnpm test:e2e` 68 files / 635 tests PASS；`pnpm test:checks` 106 files / 878 tests PASS；`pnpm build:pack` OK；`pnpm verify:fast` PASS；`pnpm verify:closeout` PASS。
+- 实际跑了什么: `pnpm typecheck` PASS；`pnpm test:spec` 168 files / 1634 tests PASS；`pnpm test:e2e` 68 files / 643 tests PASS；`pnpm test:checks` 106 files / 878 tests PASS；`pnpm build:pack` OK；`pnpm verify` 32 gates PASS（`pnpm verify:closeout` exit 0）。
 - 证据坐标: design.md Bug cluster 表；`tests/hitl/bash-differential.e2e.ts`
 - 先红检查: 7 条新永久回归修复前 7 failed / 3 passed（`runtime/round3-hunt/shell-guard/new-tests-red.log`），修复后 10 passed（`new-tests-green.log`）；逐卡 `prove-red` RED→GREEN。
 - 未执行的检查: none
