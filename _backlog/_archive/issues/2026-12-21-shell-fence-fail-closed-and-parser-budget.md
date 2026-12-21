@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 type: Task
+review: agent
+reviewed: 2026-12-21
+reviewer: subagent:7fffd08d-5584-495a-8838-5c04814885b4
+review_note: AC1: shell.ts hasOpaqueShellMetasyntax wired in egress.ts+role-guard.ts (tests/hitl/egress.spec.ts + bash-differential.e2e.ts); AC2: R-060 registered in openspec/rejected/run.md and platform/host-boundary delta merged; AC3: parse-budget.ts (20/20 lines covered), session-log.ts 4 zstd loops unified, ingest-pdf.ts step budget wired; AC4: pnpm verify:closeout PASS (32 gates, spec 169/1638, e2e 68/644) and subagent:7fffd08d APPROVE
 ---
 
 # Issue: shell-fence-fail-closed-and-parser-budget
@@ -53,4 +57,4 @@ Round 3 的 11 个 P0 中有 10 个来自两个无界架构黑洞：
 
 ## 落地关联
 
-- change: `shell-fence-fail-closed-and-parser-budget` (proposed)
+- change: `shell-fence-fail-closed-and-parser-budget` (archived 2026-12-21)
