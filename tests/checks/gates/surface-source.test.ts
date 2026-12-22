@@ -7,7 +7,7 @@ import { surfaceOf } from '../../../tools/evidence/surface.ts'
 import { DECISION_TYPES } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { phaseGates } from '../../../packages/bizsim-pack/src/lib/gates/phase-gates.ts'
 import { decide } from '../../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
-import { tempRoot, write } from '../../helpers/paths.ts'
+import { at, tempRoot, write } from '../../helpers/paths.ts'
 
 const PACK = 'packages/bizsim-pack'
 const SNAPSHOT = 'snapshots/surface/assembled.json'
@@ -107,8 +107,8 @@ test('a snapshot whose byte ledger moved is not ignored', () => {
 
 // BUG-1061 regression
 test('validator preset/skill name validated_by, decide usage matches DECISION_TYPES, and reference docs match phase-gates and multi-member PEV-C', () => {
-  const validatorPatch = fs.readFileSync(path.resolve('packages/bizsim-pack/presets/validator/preset.patch.yml'), 'utf8')
-  const pevSkill = fs.readFileSync(path.resolve('packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md'), 'utf8')
+  const validatorPatch = fs.readFileSync(at('packages/bizsim-pack/presets/validator/preset.patch.yml'), 'utf8')
+  const pevSkill = fs.readFileSync(at('packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md'), 'utf8')
   assert.match(validatorPatch, /validated_by:\s*validator/)
   assert.match(pevSkill, /validated_by:\s*validator/)
 
@@ -116,15 +116,15 @@ test('validator preset/skill name validated_by, decide usage matches DECISION_TY
     assert.ok(decide.usage.includes(type), `decide.usage must include ${type}`)
   }
 
-  const evidence = fs.readFileSync(path.resolve('packages/bizsim-pack/scaffold/templates/run/reference/EVIDENCE.md'), 'utf8')
+  const evidence = fs.readFileSync(at('packages/bizsim-pack/scaffold/templates/run/reference/EVIDENCE.md'), 'utf8')
   assert.match(evidence, /comparisonSet/)
   assert.doesNotMatch(evidence, /checks only `active_candidate`/)
 
-  const startSkill = fs.readFileSync(path.resolve('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8')
+  const startSkill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8')
   assert.doesNotMatch(startSkill, /stop option \(recommended first\)/i)
   assert.match(startSkill, /Confirm option \(recommended first\)/i)
 
-  const phasesDoc = fs.readFileSync(path.resolve('packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md'), 'utf8')
+  const phasesDoc = fs.readFileSync(at('packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md'), 'utf8')
   for (const target of ['reviewed', 'closed'] as const) {
     for (const gate of phaseGates('quick_review', target)) {
       assert.match(phasesDoc, new RegExp(`\`${gate}\``), `PHASES.md must mention ${gate} for ${target}`)

@@ -114,7 +114,135 @@ function scan(logPath: string, predicate: (event: SessionEventRecord) => boolean
   }
 }
 
-/** Verify presentation evidence (session log or portable receipt) and mark a closed run published. */
+function eventTimeMs(time: unknown): number {
+  return typeof time === 'number' ? time : typeof time === 'string' ? Date.parse(time) : Number.NaN
+}
+
+function watermarkAllowsEvidence(
+  watermark: PresentWatermark,
+  opts: { seq: unknown; time: unknown; invalidatedAt: number },
+): boolean {
+  switch (watermark.kind) {
+    case 'seq':
+      return typeof opts.seq === 'number' && Number.isInteger(opts.seq) && opts.seq > watermark.maxSeq
+    case 'since_rerun': {
+      // The rerun could not read the session log, so there is no sequence
+      // watermark. Fail closed on the marker's time: only evidence that
+      // postdates the rerun can publish the new iteration (BUG-908).
+      const ms = eventTimeMs(opts.time)
+      return Number.isFinite(ms) && ms >= opts.invalidatedAt
+    }
+    default:
+      return assertNever(watermark)
+  }
+}
+
+function isAfterInvalidation(invalidation: NonNullable<ReturnType<typeof presentEvidenceInvalidation>> | null, time: unknown): boolean {
+  const ms = eventTimeMs(time)
+  return invalidation !== null && Number.isFinite(ms) && ms >= invalidation.at
+}
+
+function assertReceiptAfterInvalidation(
+  runDir: string,
+  receipt: PresentReceiptRow | null,
+  invalidation: ReturnType<typeof presentEvidenceInvalidation>,
+  watermarkApplies: boolean,
+): void {
+  if (invalidation === null || receipt === null) return
+  const presentedAt = Date.parse(receipt.presented_at)
+  const allowed = watermarkApplies
+    ? watermarkAllowsEvidence(invalidation.watermark, {
+      seq: receipt.seq,
+      time: presentedAt,
+      invalidatedAt: invalidation.at,
+    })
+    : true
+  if (!Number.isFinite(presentedAt) || presentedAt < invalidation.at || !allowed) {
+    fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
+  }
+}
+
+function publishFromSessionLog(
+  runDir: string,
+  state: RunState,
+  finalPath: string,
+  receiptFile: string,
+  receipt: PresentReceiptRow | null,
+  logPath: string,
+  invalidation: ReturnType<typeof presentEvidenceInvalidation>,
+  watermarkApplies: boolean,
+  foreignWatermark: boolean,
+): RunState {
+  if (receipt) {
+    const targetSeq = receipt.seq
+    const found = scan(logPath, event => typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq === targetSeq)
+    if (!found.ok) {
+      if (!Number.isInteger(receipt.seq)) {
+        fail(runDir, `cannot publish: receipt at ${receiptFile} has no seq; the presentation cannot be reconciled`)
+      }
+      return accept(runDir, 'receipt-only; session log unreadable', state)
+    }
+    const mustCheckEventTime = invalidation !== null && (
+      foreignWatermark
+      || (watermarkApplies && invalidation.watermark.kind === 'since_rerun')
+    )
+    if (mustCheckEventTime && (!found.event || !isAfterInvalidation(invalidation, found.event.time))) {
+      fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
+    }
+    if (!reconciles(receipt, found.event, finalPath, runDir)) {
+      const prefix = eventNamesOutsidePath(found.event, runDir) ? `${RULE.CONTAINMENT}: ` : ''
+      fail(
+        runDir,
+        `${prefix}cannot publish: receipt at ${receiptFile} does not reconcile with the session log ${logPath}; `
+          + 'the receipt seq must name a deliverables/presented event for this session, and a shared call id must match',
+      )
+    }
+    return accept(runDir, 'session log', state)
+  }
+  const found = scan(
+    logPath,
+    (event) => {
+      if (!isPresentedFinal(event, finalPath, runDir)) return false
+      if (invalidation === null) return true
+      if (watermarkApplies) {
+        return watermarkAllowsEvidence(invalidation.watermark, {
+          seq: event.seq,
+          time: event.time,
+          invalidatedAt: invalidation.at,
+        })
+      }
+      // Foreign watermark: only a presentation newer than the rerun counts.
+      return isAfterInvalidation(invalidation, event.time)
+    },
+  )
+  if (!found.ok) {
+    fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${errorMessageOf(found.error)}`)
+  }
+  if (!found.event) {
+    if (watermarkApplies || foreignWatermark) {
+      fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
+    }
+    const outside = scan(
+      logPath,
+      event => asText(event.type) === 'deliverables/presented' && eventNamesOutsidePath(event, runDir),
+    )
+    const prefix = outside.event ? `${RULE.CONTAINMENT}: ` : ''
+    fail(
+      runDir,
+      `${prefix}cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record `
+        + `for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
+    )
+  }
+  return accept(runDir, 'session log', state)
+}
+
+/**
+ * Publish a closed run after proving `FINAL.md` was presented.
+ *
+ * Precondition: `state.phase === 'closed'`, `state.status === 'closed_unpublished'`,
+ * `deliverables/FINAL.md` exists, and a presentation receipt or readable v4
+ * session event reconciles against any active rerun invalidation watermark.
+ */
 export function publishRun(runDir: string): RunState {
   assertAgentPack(runDir)
   const state = readState(runDir)
@@ -155,109 +283,22 @@ export function publishRun(runDir: string): RunState {
   // Evidence from a different session only counts when it is provably newer
   // than the rerun (a real v4 event carries its time; a receipt its presented_at).
   const foreignWatermark = invalidation !== null && !watermarkApplies
-  const timeMsOf = (time: unknown): number => (
-    typeof time === 'number' ? time : typeof time === 'string' ? Date.parse(time) : Number.NaN
-  )
-  const watermarkAllowsEvidence = (
-    watermark: PresentWatermark,
-    opts: { seq: unknown; time: unknown; invalidatedAt: number },
-  ): boolean => {
-    switch (watermark.kind) {
-      case 'seq':
-        return typeof opts.seq === 'number' && Number.isInteger(opts.seq) && opts.seq > watermark.maxSeq
-      case 'since_rerun': {
-        // The rerun could not read the session log, so there is no sequence
-        // watermark. Fail closed on the marker's time: only evidence that
-        // postdates the rerun can publish the new iteration (BUG-908).
-        const ms = timeMsOf(opts.time)
-        return Number.isFinite(ms) && ms >= opts.invalidatedAt
-      }
-      default:
-        return assertNever(watermark)
-    }
-  }
-  const afterInvalidation = (time: unknown): boolean => {
-    const ms = timeMsOf(time)
-    return invalidation !== null && Number.isFinite(ms) && ms >= invalidation.at
-  }
-  if (invalidation !== null && receipt !== null) {
-    const presentedAt = Date.parse(receipt.presented_at)
-    const allowed = watermarkApplies
-      ? watermarkAllowsEvidence(invalidation.watermark, {
-        seq: receipt.seq,
-        time: presentedAt,
-        invalidatedAt: invalidation.at,
-      })
-      : true
-    if (!Number.isFinite(presentedAt) || presentedAt < invalidation.at || !allowed) {
-      fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
-    }
-  }
+  assertReceiptAfterInvalidation(runDir, receipt, invalidation, watermarkApplies)
   const lookup = describeSessionLookup(state.session_id)
 
   // A readable log is the evidence; a receipt only has to corroborate it.
   if (lookup.log) {
-    if (receipt) {
-      const targetSeq = receipt.seq
-      const found = scan(lookup.log, event => typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq === targetSeq)
-      if (!found.ok) {
-        if (!Number.isInteger(receipt.seq)) {
-          fail(runDir, `cannot publish: receipt at ${receiptFile} has no seq; the presentation cannot be reconciled`)
-        }
-        return accept(runDir, 'receipt-only; session log unreadable', state)
-      }
-      const mustCheckEventTime = invalidation !== null && (
-        foreignWatermark
-        || (watermarkApplies && invalidation.watermark.kind === 'since_rerun')
-      )
-      if (mustCheckEventTime && (!found.event || !afterInvalidation(found.event.time))) {
-        fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
-      }
-      if (!reconciles(receipt, found.event, final.path, runDir)) {
-        const prefix = eventNamesOutsidePath(found.event, runDir) ? `${RULE.CONTAINMENT}: ` : ''
-        fail(
-          runDir,
-          `${prefix}cannot publish: receipt at ${receiptFile} does not reconcile with the session log ${lookup.log}; `
-            + 'the receipt seq must name a deliverables/presented event for this session, and a shared call id must match',
-        )
-      }
-      return accept(runDir, 'session log', state)
-    }
-    const found = scan(
+    return publishFromSessionLog(
+      runDir,
+      state,
+      final.path,
+      receiptFile,
+      receipt,
       lookup.log,
-      (event) => {
-        if (!isPresentedFinal(event, final.path, runDir)) return false
-        if (invalidation === null) return true
-        if (watermarkApplies) {
-          return watermarkAllowsEvidence(invalidation.watermark, {
-            seq: event.seq,
-            time: event.time,
-            invalidatedAt: invalidation.at,
-          })
-        }
-        // Foreign watermark: only a presentation newer than the rerun counts.
-        return afterInvalidation(event.time)
-      },
+      invalidation,
+      watermarkApplies,
+      foreignWatermark,
     )
-    if (!found.ok) {
-      fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${errorMessageOf(found.error)}`)
-    }
-    if (!found.event) {
-      if (watermarkApplies || foreignWatermark) {
-        fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
-      }
-      const outside = scan(
-        lookup.log,
-        event => asText(event.type) === 'deliverables/presented' && eventNamesOutsidePath(event, runDir),
-      )
-      const prefix = outside.event ? `${RULE.CONTAINMENT}: ` : ''
-      fail(
-        runDir,
-        `${prefix}cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record `
-          + `for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
-      )
-    }
-    return accept(runDir, 'session log', state)
   }
 
   // No readable log: the receipt is the evidence that travelled with the case.

@@ -16,6 +16,7 @@ import {
   argPathsOf,
 } from '../host/trace-log.ts'
 import { GrammarError, parseDocument, tableRows } from './document.ts'
+import { crc32 } from './ingest-zip.ts'
 import { packRoot } from './paths.ts'
 import { caseFiles } from './read.ts'
 import {
@@ -207,17 +208,6 @@ function findZipEocd(buf: Buffer, zipPath: string): number {
   throw new Error(`not a valid ZIP archive: ${zipPath}`)
 }
 
-function zipCrc32(buf: Buffer): number {
-  let crc = 0xffffffff
-  for (let i = 0; i < buf.length; i += 1) {
-    crc ^= buf[i] ?? 0
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc & 1) !== 0 ? ((crc >>> 1) ^ 0xedb88320) : (crc >>> 1)
-    }
-  }
-  return (crc ^ 0xffffffff) >>> 0
-}
-
 /** Extract one bounded entry payload from a local file header. */
 function extractZipEntry(
   buf: Buffer,
@@ -249,7 +239,7 @@ function extractZipEntry(
       : null
   if (!content) throw new Error(`unsupported ZIP compression method ${method} for ${name}`)
   if (content.length !== rawSize) throw new Error(`ZIP entry uncompressed size mismatch for ${name}`)
-  if (zipCrc32(content) !== expectedCrc) throw new Error(`ZIP entry CRC32 mismatch for ${name}`)
+  if (crc32(content) !== expectedCrc) throw new Error(`ZIP entry CRC32 mismatch for ${name}`)
   return content.toString('utf8')
 }
 

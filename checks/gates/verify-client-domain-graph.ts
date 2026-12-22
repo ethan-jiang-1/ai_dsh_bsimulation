@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { repoRoot } from './lib.ts'
-import { parseTsSourceFile } from './ts-ast.ts'
+import { isModuleResolutionCall, parseTsSourceFile, stringArgText } from './ts-ast.ts'
 
 export const CLIENT_DOMAIN_BASELINE_PATH = 'checks/quality/client-domain-graph.baseline.json'
 
@@ -67,22 +67,6 @@ function domainUnitOf(rel: string): string {
     return sub ? `surfaces/${sub}` : `surfaces/${stripExt(rest)}`
   }
   return top
-}
-
-function stringArgText(expr: ts.Expression | undefined): string | null {
-  if (!expr) return null
-  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text
-  return null
-}
-
-function isModuleResolutionCall(callee: ts.LeftHandSideExpression): boolean {
-  if (callee.kind === ts.SyntaxKind.ImportKeyword) return true
-  if (ts.isIdentifier(callee) && callee.text === 'require') return true
-  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'resolve') return false
-  if (ts.isIdentifier(callee.expression) && callee.expression.text === 'require') return true
-  return ts.isMetaProperty(callee.expression)
-    && callee.expression.keywordToken === ts.SyntaxKind.ImportKeyword
-    && callee.expression.name.text === 'meta'
 }
 
 function collectRelativeImports(rel: string, sourceText: string): string[] {

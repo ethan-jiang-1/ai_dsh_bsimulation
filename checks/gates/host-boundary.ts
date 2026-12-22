@@ -2,26 +2,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { collectVendorExperimentalPackages, toRootPackageName, walk } from './lib.ts'
-import { parseTsSourceFile } from './ts-ast.ts'
+import { isModuleResolutionCall, parseTsSourceFile, stringArgText } from './ts-ast.ts'
 import { checkZeroApproval } from './zero-approval.ts'
 
 const CODE_FILE_RE = /\.(mjs|cjs|js|jsx|mts|cts|ts|tsx)$/
-
-function stringArgText(expr: ts.Expression | undefined): string | null {
-  if (!expr) return null
-  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text
-  return null
-}
-
-function isModuleResolutionCall(callee: ts.LeftHandSideExpression): boolean {
-  if (callee.kind === ts.SyntaxKind.ImportKeyword) return true
-  if (ts.isIdentifier(callee) && callee.text === 'require') return true
-  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'resolve') return false
-  if (ts.isIdentifier(callee.expression) && callee.expression.text === 'require') return true
-  return ts.isMetaProperty(callee.expression)
-    && callee.expression.keywordToken === ts.SyntaxKind.ImportKeyword
-    && callee.expression.name.text === 'meta'
-}
 
 function collectModuleSpecifiers(rel: string, sourceText: string): string[] {
   const sf = parseTsSourceFile(rel, sourceText)

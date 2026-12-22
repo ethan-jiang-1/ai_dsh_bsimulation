@@ -34,3 +34,21 @@ export function parseTsSourceFile(rel: string, sourceText: string): ts.SourceFil
   }
   return sf
 }
+
+/** Extract static string literal text from a call argument expression, if any. */
+export function stringArgText(expr: ts.Expression | undefined): string | null {
+  if (!expr) return null
+  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text
+  return null
+}
+
+/** True when a callee performs dynamic `import()`, `require()`, `require.resolve()`, or `import.meta.resolve()`. */
+export function isModuleResolutionCall(callee: ts.LeftHandSideExpression): boolean {
+  if (callee.kind === ts.SyntaxKind.ImportKeyword) return true
+  if (ts.isIdentifier(callee) && callee.text === 'require') return true
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'resolve') return false
+  if (ts.isIdentifier(callee.expression) && callee.expression.text === 'require') return true
+  return ts.isMetaProperty(callee.expression)
+    && callee.expression.keywordToken === ts.SyntaxKind.ImportKeyword
+    && callee.expression.name.text === 'meta'
+}

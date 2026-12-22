@@ -355,6 +355,16 @@ export function removePathForce(target: string, { recursive = false }: { readonl
   fs.rmSync(target, { recursive, force: true })
 }
 
+/** True when resolving a path fails with ELOOP (a circular symlink chain). */
+export function isLoopingSymlink(target: string): boolean {
+  try {
+    fs.statSync(target)
+    return false
+  } catch (error) {
+    return errorCodeOf(error) === 'ELOOP'
+  }
+}
+
 /** Rename a directory with automatic rollback when the follow-up commit step fails. */
 export function renameDirWithRollback<T>(
   from: string,

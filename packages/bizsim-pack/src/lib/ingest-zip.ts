@@ -49,7 +49,8 @@ function normalizeEntryName(rawName: string): string {
   return name
 }
 
-function crc32(buf: Buffer): number {
+/** Compute standard IEEE CRC32 over a byte buffer. */
+export function crc32(buf: Buffer): number {
   let crc = 0xffffffff
   for (let i = 0; i < buf.length; i += 1) {
     crc ^= buf[i] ?? 0

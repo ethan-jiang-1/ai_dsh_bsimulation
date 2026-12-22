@@ -185,9 +185,17 @@ function isNoDissent(dissent: string): boolean {
   })
 }
 
+function stripUnansweredSections(text: string): string {
+  const doc = parseDocument(text)
+  const skipped = doc.sections.filter(s => s.level === 2 && /^unanswered\b/i.test(s.name.trim()))
+  if (skipped.length === 0) return text
+  return doc.lines
+    .filter((_, idx) => !skipped.some(s => idx >= s.start && idx < s.end))
+    .join('\n')
+}
+
 function hasStrongOpposeH1Option(text: string): boolean {
-  const withoutUnanswered = text
-    .replace(/^##\s+unanswered\b[\s\S]*?(?=^##\s+|(?![\s\S]))/gim, ' ')
+  const withoutUnanswered = stripUnansweredSections(text)
     .replace(/^(?:[-*]\s*)?unanswered\s*[:：][^\n]*$/gim, ' ')
     .toLowerCase()
   const negatedH1Re = new RegExp([

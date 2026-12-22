@@ -535,72 +535,74 @@ function destinationNamesProtected(target: string, curDir = '', cases: readonly 
   return false
 }
 
+function sortOutputTargets(args: readonly string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? ''
+    if (arg === '--') break
+    if (arg === '-o' || arg === '--output' || /^-[a-zA-Z]*o$/.test(arg)) {
+      if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
+      i += 1
+    } else if (arg.startsWith('--output=')) {
+      out.push(arg.slice('--output='.length))
+    } else if (/^-[a-zA-Z]*o./.test(arg) && !arg.startsWith('--')) {
+      out.push(arg.slice(arg.indexOf('o') + 1))
+    }
+  }
+  return out
+}
+
+function treeOutputTargets(args: readonly string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? ''
+    if (arg === '--') break
+    if (arg === '-o' && args[i + 1] !== undefined) {
+      out.push(args[i + 1] ?? '')
+      i += 1
+    } else if (arg.startsWith('-o') && !arg.startsWith('--') && arg.length > 2) {
+      out.push(arg.slice(2))
+    }
+  }
+  return out
+}
+
+function gitOutputTargets(args: readonly string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? ''
+    if (arg === '--') break
+    if (arg.startsWith('--output=')) out.push(arg.slice('--output='.length))
+    else if (arg === '--output' && args[i + 1] !== undefined) {
+      out.push(args[i + 1] ?? '')
+      i += 1
+    }
+  }
+  return out
+}
+
+function xxdOutputTargets(args: readonly string[]): string[] {
+  // `-` is the stdin placeholder, not a flag; after `--` every token is an operand.
+  const operands: string[] = []
+  const valueFlags = new Set(['-s', '-l', '-c', '-g', '-o'])
+  let afterDoubleDash = false
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? ''
+    if (!afterDoubleDash && arg === '--') { afterDoubleDash = true; continue }
+    if (!afterDoubleDash && valueFlags.has(arg)) { index += 1; continue }
+    if (afterDoubleDash || arg === '-' || !arg.startsWith('-')) operands.push(arg)
+  }
+  const out = operands[1] ?? ''
+  return args.some(arg => /^-[a-zA-Z]*r/.test(arg)) && out !== '' && out !== '-' ? [out] : []
+}
+
 /** All output targets a read-only head writes (handles repeated flags and `--`). */
 function outputTargetsOf(head: string, args: readonly string[], words: readonly string[]): string[] {
-  if (head === 'sed') {
-    return sedWriteTargets(args, words)
-  }
-  if (head === 'sort') {
-    const out: string[] = []
-    for (let i = 0; i < args.length; i += 1) {
-      const arg = args[i] ?? ''
-      if (arg === '--') break
-      if (arg === '-o' || arg === '--output') {
-        if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
-        i += 1
-        continue
-      }
-      if (arg.startsWith('--output=')) { out.push(arg.slice('--output='.length)); continue }
-      if (/^-[a-zA-Z]*o$/.test(arg)) {
-        if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
-        i += 1
-        continue
-      }
-      if (/^-[a-zA-Z]*o./.test(arg) && !arg.startsWith('--')) out.push(arg.slice(arg.indexOf('o') + 1))
-    }
-    return out
-  }
-  if (head === 'tree') {
-    const out: string[] = []
-    for (let i = 0; i < args.length; i += 1) {
-      const arg = args[i] ?? ''
-      if (arg === '--') break
-      if (arg === '-o' && args[i + 1] !== undefined) {
-        out.push(args[i + 1] ?? '')
-        i += 1
-      } else if (arg.startsWith('-o') && !arg.startsWith('--') && arg.length > 2) {
-        out.push(arg.slice(2))
-      }
-    }
-    return out
-  }
-  if (head === 'git') {
-    const out: string[] = []
-    for (let i = 0; i < args.length; i += 1) {
-      const arg = args[i] ?? ''
-      if (arg === '--') break
-      if (arg.startsWith('--output=')) out.push(arg.slice('--output='.length))
-      else if (arg === '--output' && args[i + 1] !== undefined) {
-        out.push(args[i + 1] ?? '')
-        i += 1
-      }
-    }
-    return out
-  }
-  if (head === 'xxd') {
-    // `-` is the stdin placeholder, not a flag; after `--` every token is an operand.
-    const operands: string[] = []
-    const valueFlags = new Set(['-s', '-l', '-c', '-g', '-o'])
-    let afterDoubleDash = false
-    for (let index = 0; index < args.length; index += 1) {
-      const arg = args[index] ?? ''
-      if (!afterDoubleDash && arg === '--') { afterDoubleDash = true; continue }
-      if (!afterDoubleDash && valueFlags.has(arg)) { index += 1; continue }
-      if (afterDoubleDash || arg === '-' || !arg.startsWith('-')) operands.push(arg)
-    }
-    const out = operands[1] ?? ''
-    return args.some(arg => /^-[a-zA-Z]*r/.test(arg)) && out !== '' && out !== '-' ? [out] : []
-  }
+  if (head === 'sed') return sedWriteTargets(args, words)
+  if (head === 'sort') return sortOutputTargets(args)
+  if (head === 'tree') return treeOutputTargets(args)
+  if (head === 'git') return gitOutputTargets(args)
+  if (head === 'xxd') return xxdOutputTargets(args)
   return []
 }
 

@@ -15,7 +15,7 @@ import {
 import { emitHostTrace, hostService, type HostLoggerContext } from '../host/trace-log.ts'
 import { readRetryBreakerSnapshot, type RetryBreakerTracker } from '../host/retry-breaker.ts'
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.ts'
-import { lstatOrNull } from '../lib/case-ops.ts'
+import { isLoopingSymlink, lstatOrNull } from '../lib/case-ops.ts'
 import { acceptPackForRun } from '../lib/pack-accept.ts'
 import type { ChildSubagentSummary } from '../lib/session-log.ts'
 import { readState } from '../lib/state.ts'
@@ -183,12 +183,7 @@ function symlinkedRunRefusal(run: string): { readonly error: string; readonly co
     throw error
   }
   if (leaf?.isSymbolicLink()) {
-    try {
-      // bizsim-lint-allow no-raw-case-fs: probe symlink target without reading bytes so ELOOP stays 404 not-a-run
-      fs.statSync(resolved)
-    } catch (error) {
-      if (errorCodeOf(error) === 'ELOOP') return null
-    }
+    if (isLoopingSymlink(resolved)) return null
     return { error: 'symlinked run directory is refused', code: 'symlink-run' }
   }
   const parent = path.dirname(resolved)
