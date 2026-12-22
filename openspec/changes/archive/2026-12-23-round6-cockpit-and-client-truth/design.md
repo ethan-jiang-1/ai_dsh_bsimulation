@@ -69,7 +69,7 @@
 
 ## Alternatives
 
-- Promote to openspec/rejected/: no (local bug fixes aligned with existing `R-037`..`R-046` and `R-050`).
+- Promote to openspec/rejected/: no (local bug fixes aligned with existing `R-037`..`R-046` and `R-050`)
 
 ## Risks / Trade-offs
 

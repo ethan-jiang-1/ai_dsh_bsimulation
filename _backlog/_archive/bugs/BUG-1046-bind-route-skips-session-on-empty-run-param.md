@@ -1,63 +1,66 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
-severity: P0
+severity: P1
 source: contract
 fix: round6-cockpit-and-client-truth
 family: round6-cockpit-route-boundary
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
+review_note: pnpm backlog:prove-red BUG-1046-bind-route-skips-session-on-empty-run-param: RED->GREEN; approved by subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
 ---
 
-# BUG-1034: `POST /bizsim/case/accept-pack` lacks workspace/protected-root boundary checks and leaks host paths
+# BUG-1046: `bindRoute()` skips `session=` resolution when URL contains empty `run=` (`?run=&session=...`)
 
 ## 症状
 
-`POST /bizsim/case/accept-pack` accepts an arbitrary absolute `run` path outside user project workspaces — including a run bundle inside `DSH_HOME` (`<DSH_HOME>/runs/case-in-home`) — and mutates `state.json`, appends `logs/checks.md`, and refreshes `bin/bsim*` with HTTP `200`. On a non-run directory it echoes the full host path (`{"error":"run /var/folders/.../plain-dir-secret is not a run bundle","code":"not-a-run"}`).
+当请求 URL 同时包含空参数 `run=` 与合法已绑定 `session=`（如 `GET /bizsim/projection?run=&session=sess-1` 或 `GET /bizsim/final?run=&session=session-enter-1`）时，`bindRoute` 跳过 session 绑定解析，导致 `/bizsim/projection` 返回 `200 { code: 'no-run', run: null }`、`/bizsim/final` 返回 `404 { code: 'no-run' }`，而去掉 `run=` 后同一 session 正常返回绑定 case。
 
-Contrasts with the boundary rules enforced by `POST /bizsim/cases/new`, `POST /bizsim/run-settings`, and `POST /bizsim/intake/import` (`assertWorkspace` / `assertWorkspaceBoundary`, refusing `DSH_HOME`, `packRoot`, `profiles`, `sessions`, and DSH-owned roots) and with portable coded error responses in `openspec/specs/cockpit/projection/spec.md`.
+违反 `openspec/specs/cockpit/projection/spec.md` 中 session 绑定解析合同。
 
 ## 根因
 
-`acceptPackRoute` in `packages/bizsim-pack/src/cockpit/routes.ts` validates only `path.isAbsolute`, NUL bytes, `symlinkedRunRefusal`, and `isRunDir` before delegating to `acceptPackForRun`. It never resolves the owning workspace or calls `assertWorkspaceBoundary`, so any run bundle residing inside `DSH_HOME` or other protected roots is mutated directly. On failure, `acceptPackRoute` interpolates `${target}` directly into the `not-a-run` response and forwards raw `errorMessageOf(error)` for `accept-pack-refused`.
+`bindRoute`（`packages/bizsim-pack/src/cockpit/routes.ts`）使用正则 `!/[?&]run=/.test(req.url)` 判断请求是否已提供 `run` 参数。当 URL 含空 `run=` 时正则匹配为 true，提前跳过 `URL.searchParams` 解析与 `resolveRunForSession` / `resolveSessionRun`。
 
-Boundary: legitimate same-schema pack acceptance for a run bundle strictly inside a valid user project workspace's `runs/` directory must continue returning HTTP `200 { accepted: true, status }`; symlinked runs, non-run dirs, and unauthenticated callers must remain refused.
+Boundary: 非空 `run=<path>` 仍须优先于 `session=`（不得被 session 绑定覆盖）；缺失或空 `run=` 且提供 `session=` 时应按 session 解析。
 
 ## 复现
 
-动态复现脚本（`pnpm exec tsx` 调真实 `registerCockpitRoutes`，`admitConnection: () => ({ peer: { id: 'test-peer' } })`，隔离临时 `DSH_HOME`）：
+动态复现脚本（`pnpm exec tsx` 调真实 `registerCockpitRoutes`，`sess-1` 已绑定 `case-bind-empty`）：
 
-1. 在 `<DSH_HOME>/runs/case-in-home` 用 `initRun` 创建合法 run 并写入不匹配的 `agent_pack`（`version: "0.0.1"`, 64×`0` digest）。
-2. 发送 `POST /bizsim/case/accept-pack`，body：`{"run":"<DSH_HOME>/runs/case-in-home"}`。
-3. 对非 run 目录 `<tmp>/plain-dir-secret` 发送 `POST /bizsim/case/accept-pack`，body：`{"run":"<tmp>/plain-dir-secret"}`。
+1. 对照：`GET /bizsim/projection?session=sess-1`
+2. 复现：`GET /bizsim/projection?run=&session=sess-1`
+3. 复现：`GET /bizsim/final?run=&session=session-enter-1`
 
 **Observed**:
-- Case 1 (inside `DSH_HOME`): HTTP `200` `{"accepted":true,"status":{"run_id":"case-in-home","phase":"intake","revision":1,"pack_accept":{"version":"0.7.3","schema":12,"previous_version":"0.0.1",...}}}`
-- Case 2 (non-run): HTTP `400` `{"error":"run /var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/plain-dir-secret is not a run bundle","code":"not-a-run"}`
+- (1) `200`, `run.id = 'case-bind-empty'`
+- (2) `200`, `{"code":"no-run","run":null}`
+- (3) `404`, `{"error":"no run bound to this session","code":"no-run"}`
 
 **Expected**:
-- Case 1: Refused with HTTP `400` and coded protected-root/workspace refusal without modifying `state.json`, `logs/checks.md`, or `bin/bsim*`.
-- Case 2: HTTP `400` `{"error":"run bundle not found","code":"not-a-run"}` (no absolute host path echoed).
+- (2)(3) 与省略 `run=` 一致，通过 `session=` 解析出已绑定的 run。
 
 ## 本该红的检查
 
-**缺失检查面：空间/边界 + 断言**。现有 `accept-pack` 路由测试仅覆盖合法工作区 case、符号链接逃逸和未认证拒绝，未测试位于 `DSH_HOME`/`packRoot` 内的 run 目标，也未断言错误响应不包含宿主绝对路径。
+**缺失检查面：边界输入断言**。现有路由测试未覆盖 `?run=&session=...` 空查询参数组合。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: 所有 cockpit HTTP 路由必须执行完整工作区/受保护根目录边界与符号链接序检查，并对外部返回可移植、无宿主绝对路径与非 500 的编码拒绝。
-- 同组: BUG-1034, BUG-1035, BUG-1036, BUG-1046, BUG-1047
+- 同组: BUG-1034
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/routes-adversarial.spec.ts` :: `POST /bizsim/case/accept-pack refuses runs inside DSH_HOME and omits host paths`
+- 永久回归: `tests/lib/cockpit/routes-adversarial.spec.ts` :: `bindRoute resolves session when run query param is empty`
 
 ## 红绿证据
 
 fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth`)
 
-- 先红: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/case/accept-pack refuses runs inside DSH_HOME and omits host paths"` -> fail before `477abd70` (verified by prove-red reverse patch)
-- 后绿: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/case/accept-pack refuses runs inside DSH_HOME and omits host paths"` -> pass at `477abd70`
-- 变异: `pnpm backlog:prove-red BUG-1034-accept-pack-route-missing-boundary` (reverse patch embedded below)
+- 先红: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "bindRoute resolves session when run query param is empty"` -> fail before `477abd70` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "bindRoute resolves session when run query param is empty"` -> pass at `477abd70`
+- 变异: `pnpm backlog:prove-red BUG-1046-bind-route-skips-session-on-empty-run-param` (reverse patch embedded below)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/routes.ts a/packages/bizsim-pack/src/cockpit/routes.ts
@@ -342,7 +345,5 @@ index 7b9bce04..8fbe51c5 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/cockpit/routes.ts` (`acceptPackRoute`)
-- `packages/bizsim-pack/src/lib/workspace.ts` (`assertWorkspaceBoundary`)
-- `packages/bizsim-pack/src/lib/pack-accept.ts` (`acceptPackForRun`)
+- `packages/bizsim-pack/src/cockpit/routes.ts` (`bindRoute`)
 - `openspec/specs/cockpit/projection/spec.md`

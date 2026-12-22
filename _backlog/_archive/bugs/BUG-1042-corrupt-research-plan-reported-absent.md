@@ -7,7 +7,7 @@ fix: none
 family: round6-cockpit-projection-truth
 review: agent
 reviewed: 2026-12-22
-reviewer: subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
+reviewer: subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
 review_note: Direct contradiction with pinned test tests/lib/cockpit/projection-v9.spec.ts:165 asserting degraded.research.status === 'absent' while blockers reports kind: 'unreadable'.
 ---
 

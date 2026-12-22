@@ -9,22 +9,22 @@
 
 ## 2. Sighting & Proofs
 
-- [x] 2.1 Real entry: `pnpm build:pack`, `pnpm typecheck`, `pnpm lint`, `pnpm test:spec` (1788/1791 + 5 affected files re-run 76/76 after `routes.ts`/`host/workspace.ts`/`BUG-1042` fix), `pnpm test:e2e` (68/68, 649/649), `pnpm test:client:whole` (45/46 + `dsh-whole-client-decision.vitest.ts` `CaseDocActions` solo 1/1).
-- [ ] 2.2 Per-card `pnpm backlog:prove-red` RED→GREEN evidence on all 14 fixed cards.
-- [ ] 2.3 Independent `research` subagent review (`APPROVED`).
+- [x] 2.1 Real entry: `pnpm build:pack`, `pnpm typecheck`, `pnpm lint`, `pnpm test:spec` (1788/1791 pre-blocker; post-blocker 5 affected files 124/124), `pnpm test:e2e` (68/68, 649/649), `pnpm test:client:whole` (45/46 + `dsh-whole-client-decision.vitest.ts` `CaseDocActions` solo 1/1).
+- [x] 2.2 Per-card `pnpm backlog:prove-red` RED→GREEN evidence on all 14 fixed cards (14/14: 5/5 unchanged cards from `task-1650` + 9/9 refreshed-patch cards at `faf94426` in `task-1682`).
+- [x] 2.3 Independent `research` subagent review (`APPROVED`, `subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1` on `953f22d7..04bd3c46`).
 
 ## Delivery Record
 
 - 外部行为: Change 5 closes all 15 cockpit route-boundary, projection-truth, and client state-sync P0/P1 bugs (`BUG-1034..1048`).
-- 影响面: `packages/bizsim-pack/src/cockpit/`, `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/client/contract/`, `packages/bizsim-pack/lib/`, `tests/`.
+- 影响面: `packages/bizsim-pack/src/cockpit/`, `packages/bizsim-pack/src/host/workspace.ts`, `packages/bizsim-pack/src/client/contract/`, `tests/`.
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: protected-root write / host path leak / symlink oracle / stale client cache / concurrent settings overwrite / misclassified projection state
 - 选层理由: route/projection/client `.spec.ts`, `.e2e.ts`, and `test:client:whole` exercise the real handlers, projections, and client state machines in-process.
 - 台阶: 3
-- 实际跑了什么: `pnpm build:pack`, `pnpm typecheck`, `pnpm lint`, `pnpm test:spec` (1788/1791 + 5 affected files re-run 76/76 green), `pnpm test:e2e` (68/68, 649/649), `pnpm test:client:whole` (45/46 + solo re-run 1/1 green)
-- 证据坐标: pending checkpoint commit + `prove-red` + independent review
-- 先红检查: pending per-card `pnpm backlog:prove-red`
+- 实际跑了什么: `pnpm build:pack`, `pnpm typecheck`, `pnpm lint`, `pnpm test:spec` (1788/1791 pre-blocker; post-blocker 5 affected files 124/124 green), `pnpm test:e2e` (68/68, 649/649), `pnpm test:client:whole` (45/46 + solo re-run 1/1 green)
+- 证据坐标: commits `477abd70`, `04bd3c46`, `faf94426`; reviewer `subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1` (`APPROVED`)
+- 先红检查: `pnpm backlog:prove-red` 14/14 RED→GREEN (`BUG-1038`, `1041`, `1043`, `1044`, `1048` + 9 refreshed cards at `faf94426`: `BUG-1034..1037`, `1039..1040`, `1045..1047`)
 - 未执行的检查: `pnpm test:mutants`
 
 ## Deviation Register

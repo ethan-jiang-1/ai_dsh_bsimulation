@@ -1,61 +1,67 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-cockpit-and-client-truth
 family: round6-cockpit-route-boundary
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
+review_note: pnpm backlog:prove-red BUG-1034-accept-pack-route-missing-boundary: RED->GREEN; 14/14 Change 5 fixes verified; BUG-1042 closed 不修; approved by subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
 ---
 
-# BUG-1035: Anonymous `POST /bizsim/cases` leaks resolved host symlink target paths
+# BUG-1034: `POST /bizsim/case/accept-pack` lacks workspace/protected-root boundary checks and leaks host paths
 
 ## 症状
 
-无认证读路由 `POST /bizsim/cases`（`auth: 'anonymous'`）在遇到 `runs` 为符号链接的工作区时，把工作区绝对路径以及**符号链接解析后的宿主真实目标路径**一并原样返回给调用方。
+`POST /bizsim/case/accept-pack` accepts an arbitrary absolute `run` path outside user project workspaces — including a run bundle inside `DSH_HOME` (`<DSH_HOME>/runs/case-in-home`) — and mutates `state.json`, appends `logs/checks.md`, and refreshes `bin/bsim*` with HTTP `200`. On a non-run directory it echoes the full host path (`{"error":"run /var/folders/.../plain-dir-secret is not a run bundle","code":"not-a-run"}`).
 
-违反 `openspec/specs/cockpit/projection/spec.md` 中 "Read-route failures are coded, portable refusals"（读路由失败不得泄露宿主绝对路径）。
+Contrasts with the boundary rules enforced by `POST /bizsim/cases/new`, `POST /bizsim/run-settings`, and `POST /bizsim/intake/import` (`assertWorkspace` / `assertWorkspaceBoundary`, refusing `DSH_HOME`, `packRoot`, `profiles`, `sessions`, and DSH-owned roots) and with portable coded error responses in `openspec/specs/cockpit/projection/spec.md`.
 
 ## 根因
 
-`casesRoute`（`packages/bizsim-pack/src/cockpit/routes.ts`）捕获 `readCases` 抛出的 `symlink-runs` / `runs-not-directory` 拒绝后，直接把 `errorMessageOf(error)` 放进 HTTP `400` JSON 响应体；而底层 `runSetDir`（`packages/bizsim-pack/src/lib/workspace.ts`）构造的错误文案包含 `workspace ${dir} has a symlinked runs directory (${runs} -> ${canonical})`，导致匿名调用方可探测任意宿主符号链接目标。
+`acceptPackRoute` in `packages/bizsim-pack/src/cockpit/routes.ts` validates only `path.isAbsolute`, NUL bytes, `symlinkedRunRefusal`, and `isRunDir` before delegating to `acceptPackForRun`. It never resolves the owning workspace or calls `assertWorkspaceBoundary`, so any run bundle residing inside `DSH_HOME` or other protected roots is mutated directly. On failure, `acceptPackRoute` interpolates `${target}` directly into the `not-a-run` response and forwards raw `errorMessageOf(error)` for `accept-pack-refused`.
 
-Boundary: 符号链接或非目录 `runs` 仍须以 HTTP `400` 与 `code: 'symlink-runs'` / `'runs-not-directory'` 拒绝；普通可读工作区和不可读 `runs`（`EACCES`/`EPERM`/`EIO` 降级为行级 `runs directory is unreadable`）保持不变。
+Boundary: legitimate same-schema pack acceptance for a run bundle strictly inside a valid user project workspace's `runs/` directory must continue returning HTTP `200 { accepted: true, status }`; symlinked runs, non-run dirs, and unauthenticated callers must remain refused.
 
 ## 复现
 
-动态复现脚本（`pnpm exec tsx` 调真实 `registerCockpitRoutes`）：
+动态复现脚本（`pnpm exec tsx` 调真实 `registerCockpitRoutes`，`admitConnection: () => ({ peer: { id: 'test-peer' } })`，隔离临时 `DSH_HOME`）：
 
-1. 创建 `<tmp>/ws-sym-runs`，令 `<tmp>/ws-sym-runs/runs` 为指向 `<tmp>/ws-bind-empty/runs` 的符号链接。
-2. 无认证发送 `POST /bizsim/cases`，body：`{"paths":["<tmp>/ws-sym-runs"]}`。
+1. 在 `<DSH_HOME>/runs/case-in-home` 用 `initRun` 创建合法 run 并写入不匹配的 `agent_pack`（`version: "0.0.1"`, 64×`0` digest）。
+2. 发送 `POST /bizsim/case/accept-pack`，body：`{"run":"<DSH_HOME>/runs/case-in-home"}`。
+3. 对非 run 目录 `<tmp>/plain-dir-secret` 发送 `POST /bizsim/case/accept-pack`，body：`{"run":"<tmp>/plain-dir-secret"}`。
 
 **Observed**:
-- HTTP `400`
-- `{"error":"workspace /var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/ws-sym-runs has a symlinked runs directory (/var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/ws-sym-runs/runs -> /private/var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/ws-bind-empty/runs); move the real run set into the workspace and pass the project directory","code":"symlink-runs"}`
+- Case 1 (inside `DSH_HOME`): HTTP `200` `{"accepted":true,"status":{"run_id":"case-in-home","phase":"intake","revision":1,"pack_accept":{"version":"0.7.3","schema":12,"previous_version":"0.0.1",...}}}`
+- Case 2 (non-run): HTTP `400` `{"error":"run /var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/plain-dir-secret is not a run bundle","code":"not-a-run"}`
 
 **Expected**:
-- HTTP `400` `{"error":"symlinked runs directory is refused","code":"symlink-runs"}`（不包含任何宿主路径或符号链接目标路径；诊断细节仅写入 host log）。
+- Case 1: Refused with HTTP `400` and coded protected-root/workspace refusal without modifying `state.json`, `logs/checks.md`, or `bin/bsim*`.
+- Case 2: HTTP `400` `{"error":"run bundle not found","code":"not-a-run"}` (no absolute host path echoed).
 
 ## 本该红的检查
 
-**缺失检查面：断言**。现有 `cases` 路由符号链接测试只检查状态码 `400` 与 `code: 'symlink-runs'`，未断言响应正文不含工作区路径和解析后的 symlink target。
+**缺失检查面：空间/边界 + 断言**。现有 `accept-pack` 路由测试仅覆盖合法工作区 case、符号链接逃逸和未认证拒绝，未测试位于 `DSH_HOME`/`packRoot` 内的 run 目标，也未断言错误响应不包含宿主绝对路径。
 
 ## 修复编组
 
 - 编组: cluster
-- 同组: BUG-1034
-- 不并组: BUG-942（仅覆盖 `GET /bizsim/run-settings` 缺失 workspace 路径泄露，已归档）
+- 共同契约: 所有 cockpit HTTP 路由必须执行完整工作区/受保护根目录边界与符号链接序检查，并对外部返回可移植、无宿主绝对路径与非 500 的编码拒绝。
+- 同组: BUG-1034, BUG-1035, BUG-1036, BUG-1046, BUG-1047
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/routes-adversarial.spec.ts` :: `POST /bizsim/cases refuses symlinked runs without leaking host or target paths`
+- 永久回归: `tests/lib/cockpit/routes-adversarial.spec.ts` :: `POST /bizsim/case/accept-pack refuses runs inside DSH_HOME and omits host paths`
 
 ## 红绿证据
 
 fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth`)
 
-- 先红: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/cases refuses symlinked runs without leaking host or target paths"` -> fail before `477abd70` (verified by prove-red reverse patch)
-- 后绿: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/cases refuses symlinked runs without leaking host or target paths"` -> pass at `477abd70`
-- 变异: `pnpm backlog:prove-red BUG-1035-cases-route-leaks-symlink-target` (reverse patch embedded below)
+- 先红: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/case/accept-pack refuses runs inside DSH_HOME and omits host paths"` -> fail before `477abd70` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/case/accept-pack refuses runs inside DSH_HOME and omits host paths"` -> pass at `477abd70`
+- 变异: `pnpm backlog:prove-red BUG-1034-accept-pack-route-missing-boundary` (reverse patch embedded below)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/routes.ts a/packages/bizsim-pack/src/cockpit/routes.ts
@@ -340,7 +346,7 @@ index 7b9bce04..8fbe51c5 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/cockpit/routes.ts` (`casesRoute`)
-- `packages/bizsim-pack/src/cockpit/cases.ts` (`readWorkspace`, `readCases`)
-- `packages/bizsim-pack/src/lib/workspace.ts` (`runSetDir`)
+- `packages/bizsim-pack/src/cockpit/routes.ts` (`acceptPackRoute`)
+- `packages/bizsim-pack/src/lib/workspace.ts` (`assertWorkspaceBoundary`)
+- `packages/bizsim-pack/src/lib/pack-accept.ts` (`acceptPackForRun`)
 - `openspec/specs/cockpit/projection/spec.md`

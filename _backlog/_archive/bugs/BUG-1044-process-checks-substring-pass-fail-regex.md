@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-cockpit-and-client-truth
 family: round6-cockpit-projection-truth
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
+review_note: pnpm backlog:prove-red BUG-1044-process-checks-substring-pass-fail-regex: RED->GREEN; approved by subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
 ---
 
 # BUG-1044: `process.ts` substring regex `/FAIL/i` and `/PASS/i` misclassify `PASS (0 failed)` as `blocked` and `NOT_PASS` as `PASS`

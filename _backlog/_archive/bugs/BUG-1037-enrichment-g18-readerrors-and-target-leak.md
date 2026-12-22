@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-cockpit-and-client-truth
 family: round6-cockpit-projection-truth
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
+review_note: pnpm backlog:prove-red BUG-1037-enrichment-g18-readerrors-and-target-leak: RED->GREEN; approved by subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
 ---
 
 # BUG-1037: `projection-enrichment.ts` puts `G18` escaping-symlink `GrammarError` in `readErrors` and leaks external target paths across `projection`, `process`, and `studio`

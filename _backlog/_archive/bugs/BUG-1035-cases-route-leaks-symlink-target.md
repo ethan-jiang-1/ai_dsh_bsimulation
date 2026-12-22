@@ -1,67 +1,65 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
-severity: P1
+severity: P0
 source: contract
 fix: round6-cockpit-and-client-truth
 family: round6-cockpit-route-boundary
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
+review_note: pnpm backlog:prove-red BUG-1035-cases-route-leaks-symlink-target: RED->GREEN; approved by subagent:2b9608b4-751b-49b3-91cb-8636fc29aac1
 ---
 
-# BUG-1036: `POST /bizsim/run-settings` returns HTTP 500 + canonical absolute path on symlink and leaks path on missing workspace
+# BUG-1035: Anonymous `POST /bizsim/cases` leaks resolved host symlink target paths
 
 ## 症状
 
-`POST /bizsim/run-settings` 在遇到符号链接 `_run-settings.json` 时返回 HTTP `500` 并泄露解析后的宿主绝对路径；在遇到不存在的 `workspace` 时返回 HTTP `400` 无 `code` 且泄露原始宿主绝对路径。同路由的 `GET` 分支在 Round 4 `BUG-942` 修复后已返回可移植 `400` + `code: 'invalid-workspace'`，但 `POST` 分支仍未收口。
+无认证读路由 `POST /bizsim/cases`（`auth: 'anonymous'`）在遇到 `runs` 为符号链接的工作区时，把工作区绝对路径以及**符号链接解析后的宿主真实目标路径**一并原样返回给调用方。
 
-（注：同类 `errorMessageOf(error)` 泄露也存在于 `POST /bizsim/intake/import` 和 `POST /bizsim/cases/new` 的无效 workspace / 已存在 slug 响应中，已一并复现。）
+违反 `openspec/specs/cockpit/projection/spec.md` 中 "Read-route failures are coded, portable refusals"（读路由失败不得泄露宿主绝对路径）。
 
 ## 根因
 
-`runSettingsRoute`（`packages/bizsim-pack/src/cockpit/routes.ts`）的 `POST` catch 直接发送 `errorMessageOf(error)`，并硬编码 `code === 'settings-unreadable' ? 500 : 400`。`writeRunSettings` 对 symlink/非普通文件抛出的 `RunSettingsError` 文案携带 `${file}` 绝对路径，`assertWorkspace` 抛出的错误携带 `${workspace}` 绝对路径。
+`casesRoute`（`packages/bizsim-pack/src/cockpit/routes.ts`）捕获 `readCases` 抛出的 `symlink-runs` / `runs-not-directory` 拒绝后，直接把 `errorMessageOf(error)` 放进 HTTP `400` JSON 响应体；而底层 `runSetDir`（`packages/bizsim-pack/src/lib/workspace.ts`）构造的错误文案包含 `workspace ${dir} has a symlinked runs directory (${runs} -> ${canonical})`，导致匿名调用方可探测任意宿主符号链接目标。
 
-Boundary: 合法工作区设置写入与未知枚举/空 custom 的 `400` + `code` + `field` 校验语义必须保持不变；损坏/symlinked `_run-settings.json` 仍不得被覆盖写入。
+Boundary: 符号链接或非目录 `runs` 仍须以 HTTP `400` 与 `code: 'symlink-runs'` / `'runs-not-directory'` 拒绝；普通可读工作区和不可读 `runs`（`EACCES`/`EPERM`/`EIO` 降级为行级 `runs directory is unreadable`）保持不变。
 
 ## 复现
 
-动态复现脚本（`pnpm exec tsx` 调真实 `registerCockpitRoutes`，已认证 caller）：
+动态复现脚本（`pnpm exec tsx` 调真实 `registerCockpitRoutes`）：
 
-1. 在 `<ws>/runs/_run-settings.json` 创建指向外部文件的符号链接，发送 `POST /bizsim/run-settings`，body：`{"workspace":"<ws>","settings":{"pace":"fast"}}`。
-2. 对不存在的 `<tmp>/does-not-exist-ws` 发送 `POST /bizsim/run-settings`，body：`{"workspace":"<tmp>/does-not-exist-ws","settings":{"pace":"fast"}}`。
-3. 对照：`GET /bizsim/run-settings?workspace=<tmp>/does-not-exist-ws`。
-4. 同类复现：`POST /bizsim/intake/import`（缺失 workspace）与 `POST /bizsim/cases/new`（已存在 slug）。
+1. 创建 `<tmp>/ws-sym-runs`，令 `<tmp>/ws-sym-runs/runs` 为指向 `<tmp>/ws-bind-empty/runs` 的符号链接。
+2. 无认证发送 `POST /bizsim/cases`，body：`{"paths":["<tmp>/ws-sym-runs"]}`。
 
 **Observed**:
-- (1) HTTP `500` `{"error":"settings file /private/var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/ws-sym-settings/runs/_run-settings.json is a symlink","code":"settings-unreadable"}`
-- (2) HTTP `400` `{"error":"workspace /var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/does-not-exist-ws does not exist; create it first or pass an existing directory"}`
-- (3) 对照 GET：HTTP `400` `{"error":"workspace is unavailable; create it first or pass an existing directory","code":"invalid-workspace"}`
-- (4) `intake/import`: HTTP `400` `{"error":"workspace /var/folders/.../does-not-exist-ws does not exist; create it first or pass an existing directory","code":"invalid-workspace"}`; `cases/new`: HTTP `400` `{"error":"case already exists: /private/var/folders/.../ws-dup-case/runs/case-dup-case"}`
+- HTTP `400`
+- `{"error":"workspace /var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/ws-sym-runs has a symlinked runs directory (/var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/ws-sym-runs/runs -> /private/var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp/T/laneE-qoWt0f/ws-bind-empty/runs); move the real run set into the workspace and pass the project directory","code":"symlink-runs"}`
 
 **Expected**:
-- (1) HTTP `400` `code: 'settings-unreadable'`，可移植 artifact 文案且无宿主绝对路径。
-- (2) HTTP `400` `code: 'invalid-workspace'`，可移植文案且无宿主绝对路径（与 GET 对齐）。
-- (4) `intake/import` 与 `cases/new` 同样返回可移植 `code` + 无宿主绝对路径的错误文案。
+- HTTP `400` `{"error":"symlinked runs directory is refused","code":"symlink-runs"}`（不包含任何宿主路径或符号链接目标路径；诊断细节仅写入 host log）。
 
 ## 本该红的检查
 
-**缺失检查面：断言**。Round 4 `BUG-942` 回归仅覆盖 `GET /bizsim/run-settings`，未对 `POST /bizsim/run-settings`（及 `intake/import`、`cases/new`）断言可移植无路径与非 `500` 状态码。
+**缺失检查面：断言**。现有 `cases` 路由符号链接测试只检查状态码 `400` 与 `code: 'symlink-runs'`，未断言响应正文不含工作区路径和解析后的 symlink target。
 
 ## 修复编组
 
 - 编组: cluster
 - 同组: BUG-1034
-- 不并组: BUG-942（仅覆盖 GET 分支，已归档）
+- 不并组: BUG-942（仅覆盖 `GET /bizsim/run-settings` 缺失 workspace 路径泄露，已归档）
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/routes-adversarial.spec.ts` :: `POST /bizsim/run-settings returns portable 400 on symlinked settings and missing workspace`
+- 永久回归: `tests/lib/cockpit/routes-adversarial.spec.ts` :: `POST /bizsim/cases refuses symlinked runs without leaking host or target paths`
 
 ## 红绿证据
 
 fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth`)
 
-- 先红: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/run-settings returns portable 400 on symlinked settings and missing workspace"` -> fail before `477abd70` (verified by prove-red reverse patch)
-- 后绿: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/run-settings returns portable 400 on symlinked settings and missing workspace"` -> pass at `477abd70`
-- 变异: `pnpm backlog:prove-red BUG-1036-run-settings-post-500-and-path-leak` (reverse patch embedded below)
+- 先红: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/cases refuses symlinked runs without leaking host or target paths"` -> fail before `477abd70` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/cockpit/routes-adversarial.spec.ts -t "POST /bizsim/cases refuses symlinked runs without leaking host or target paths"` -> pass at `477abd70`
+- 变异: `pnpm backlog:prove-red BUG-1035-cases-route-leaks-symlink-target` (reverse patch embedded below)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/routes.ts a/packages/bizsim-pack/src/cockpit/routes.ts
@@ -346,6 +344,7 @@ index 7b9bce04..8fbe51c5 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/cockpit/routes.ts` (`runSettingsRoute`, `intakeImportRoute`, `newCaseRoute`)
-- `packages/bizsim-pack/src/lib/run-settings.ts` (`writeRunSettings`)
+- `packages/bizsim-pack/src/cockpit/routes.ts` (`casesRoute`)
+- `packages/bizsim-pack/src/cockpit/cases.ts` (`readWorkspace`, `readCases`)
+- `packages/bizsim-pack/src/lib/workspace.ts` (`runSetDir`)
 - `openspec/specs/cockpit/projection/spec.md`
