@@ -53,7 +53,7 @@ family: round6-pdf-parser-bounds
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-pdf.ts a/packages/bizsim-pack/src/lib/ingest-pdf.ts
-index d6fdca68..dcffdb57 100644
+index 9f264e4f..dcffdb57 100644
 --- b/packages/bizsim-pack/src/lib/ingest-pdf.ts
 +++ a/packages/bizsim-pack/src/lib/ingest-pdf.ts
 @@ -57,7 +57,6 @@ interface PdfTextState {
@@ -248,7 +248,7 @@ index d6fdca68..dcffdb57 100644
 -  } else {
 -    const tmp = freshTextState(state.budget)
 -    decodeTjArray(arrBody, activeCMap, tmp)
--    if (tmp.blockParts.length > 0) state.actualTextFallbackParts.push(...tmp.blockParts)
+-    for (const part of tmp.blockParts) state.actualTextFallbackParts.push(part)
 -  }
 +  if (state.actualTextDepth === 0) decodeTjArray(arrBody, activeCMap, state)
    state.numStack.length = 0
@@ -275,7 +275,7 @@ index d6fdca68..dcffdb57 100644
        i += opToken[0].length
        if (opToken[0] === 'ET') {
 -        if (state.actualTextDepth > 0 && state.actualTextFallbackParts.length > 0) {
--          state.blockParts.push(...state.actualTextFallbackParts)
+-          for (const part of state.actualTextFallbackParts) state.blockParts.push(part)
 -          state.actualTextFallbackParts.length = 0
 -        }
          const joined = state.blockParts.join('').trim()
