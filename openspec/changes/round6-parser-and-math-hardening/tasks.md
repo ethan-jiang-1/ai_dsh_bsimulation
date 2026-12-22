@@ -30,4 +30,4 @@
 ## Deviation Register
 
 - `BUG-1018` item 3 (>64B trailer gap): preserved the pinned `< 64` trailer dict window asserted by `tests/lib/run/round2-parser-budgets.e2e.ts:540` (`BUG-933`) while still fixing no-space `/Encrypt<<` and `#XX` hex name escapes.
-- `BUG-1022` `calc.runway.v1` period check: preserved the pinned `BUG-850` invariant asserted by `tests/lib/method/round1-numeric-truth.spec.ts:64` (`{ cash: 'EUR', monthly_burn: 'EUR' }` and `{ cash: 'EUR/month', monthly_burn: 'EUR/month' }` remain accepted) while fixing per-magnitude denominator scales, currency-typed counts, and `calc.revenue.v1` period mismatch.
+- `BUG-1022` `calc.runway.v1` period check and `calc.revenue.v1` `arpu` period check: preserved the pinned `BUG-850` invariant asserted by `tests/lib/method/round1-numeric-truth.spec.ts:64` and `tests/contracts/cockpit-charts-whatif.spec.ts:514` (`{ cash: 'EUR', monthly_burn: 'EUR' }`, `{ cash: 'EUR/month', monthly_burn: 'EUR/month' }`, and `{ arpu: 'EUR/month', customers: 'users' }` remain accepted) while fixing per-magnitude denominator scales and currency-typed counts.

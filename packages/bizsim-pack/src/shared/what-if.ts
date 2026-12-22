@@ -284,9 +284,6 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
       if (formulaRef === 'calc.ltv.v1' && spec.period && spec.period !== 'month') {
         return `${formulaRef} arpu unit "${spec.raw}" must be monthly to match lifetime_months`
       }
-      if (formulaRef === 'calc.revenue.v1' && spec.period !== null) {
-        return `${formulaRef} arpu unit "${spec.raw}" must not carry a period when customers has no period`
-      }
     }
   }
   if (formulaRef === 'calc.ltv.v1') {

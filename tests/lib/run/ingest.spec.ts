@@ -1765,6 +1765,16 @@ test('PDF extracts stream after >4096B dict and handles unclosed ActualText BDC'
   const bdcResult = extractPdfText(bdcPdf)
   assert.equal(bdcResult.status, 'ok')
   assert.ok(bdcResult.text.includes('Revenue $50M'), bdcResult.text)
+
+  const pairedBdc = Buffer.from('BT /F1 12 Tf << /ActualText (Net Revenue) >> BDC (NET) Tj EMC ET', 'latin1')
+  const pairedPdf = buildSimplePdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>',
+    { dict: `<< /Length ${pairedBdc.length} >>`, stream: pairedBdc },
+  ])
+  const pairedResult = extractPdfText(pairedPdf)
+  assert.equal(pairedResult.text, 'Net Revenue')
 })
 
 test('CSV trims leading space before quoted field and TSV recovers from unclosed leading quote', () => {

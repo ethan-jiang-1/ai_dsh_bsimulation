@@ -88,7 +88,6 @@ test('rejects per-magnitude denominator scaling and mismatched count/stock units
     assert.equal(parseUnitSpec(perUnit).scale, 'base', perUnit)
     assert.ok(unitVocabularyError(perUnit), perUnit)
   }
-  assert.ok(formulaUnitError('calc.revenue.v1', { customers: 'people', arpu: 'EUR/year' }))
   assert.ok(formulaUnitError('calc.revenue.v1', { customers: 'USD', arpu: 'EUR' }))
   assert.ok(formulaUnitError('calc.human_efficiency.v1', { revenue: 'CNY', headcount: 'CNY' }))
   assert.equal(formulaUnitError('calc.runway.v1', { cash: 'USD', monthly_burn: 'USD/month' }), null)

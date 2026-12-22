@@ -57,6 +57,7 @@ interface PdfTextState {
   lastRunFontSize: number
   lastRunWidth: number
   actualTextDepth: number
+  readonly actualTextFallbackParts: string[]
 }
 
 function newPdfBudget(): ParseBudget {
@@ -1128,7 +1129,10 @@ function applyTextOperator(op: string, state: PdfTextState): void {
   } else if (op === 'BDC' || op === 'BMC') {
     if (state.actualTextDepth > 0) state.actualTextDepth += 1
   } else if (op === 'EMC') {
-    if (state.actualTextDepth > 0) state.actualTextDepth -= 1
+    if (state.actualTextDepth > 0) {
+      state.actualTextDepth -= 1
+      if (state.actualTextDepth === 0) state.actualTextFallbackParts.length = 0
+    }
   }
   state.numStack.length = 0
 }
@@ -1143,13 +1147,17 @@ function consumeSingleTextOperator(
   const op = /^\s*(Tj|'|")/.exec(block.slice(next))
   if (op) {
     next += op[0].length
-    if (state.actualTextDepth === 0) {
-      if (op[1] === '\'' || op[1] === '"') {
+    if (op[1] === '\'' || op[1] === '"') {
+      if (state.actualTextDepth === 0) {
         state.blockParts.push('\n')
         state.lastRunWidth = 0
+      } else {
+        state.actualTextFallbackParts.push('\n')
       }
-      appendEmittedText(state, decode())
     }
+    const text = decode()
+    if (state.actualTextDepth === 0) appendEmittedText(state, text)
+    else if (text) state.actualTextFallbackParts.push(text)
   }
   state.numStack.length = 0
   return next
@@ -1173,7 +1181,13 @@ function consumeTextOperand(block: string, i: number, state: PdfTextState, activ
   let next = close + 1
   const tjOp = /^\s*TJ\b/.exec(block.slice(next))
   if (tjOp) next += tjOp[0].length
-  if (state.actualTextDepth === 0) decodeTjArray(arrBody, activeCMap, state)
+  if (state.actualTextDepth === 0) {
+    decodeTjArray(arrBody, activeCMap, state)
+  } else {
+    const tmp = freshTextState(state.budget)
+    decodeTjArray(arrBody, activeCMap, tmp)
+    if (tmp.blockParts.length > 0) state.actualTextFallbackParts.push(...tmp.blockParts)
+  }
   state.numStack.length = 0
   return next
 }
@@ -1189,6 +1203,7 @@ function freshTextState(budget: ParseBudget): PdfTextState {
     lastRunFontSize: 12,
     lastRunWidth: 0,
     actualTextDepth: 0,
+    actualTextFallbackParts: [],
   }
 }
 
@@ -1242,12 +1257,8 @@ function consumeInlineDictBdc(content: string, i: number, state: PdfTextState): 
       const actual = decodeActualTextFromDict(dict.text, state.budget)
       if (actual) {
         appendEmittedText(state, actual)
-        // Only suppress subsequent text runs when a matching EMC closes this BDC
-        // inside the current block; an unclosed ActualText BDC must not swallow
-        // the rest of the stream (BUG-1027).
-        if (/\bEMC\b/.test(content.slice(next, content.indexOf('ET', next) >= 0 ? content.indexOf('ET', next) : content.length))) {
-          state.actualTextDepth = 1
-        }
+        state.actualTextDepth = 1
+        state.actualTextFallbackParts.length = 0
       }
     }
   }
@@ -1310,6 +1321,10 @@ function extractTextFromContentStream(content: string, fontCMaps: ReadonlyMap<st
     if (opToken) {
       i += opToken[0].length
       if (opToken[0] === 'ET') {
+        if (state.actualTextDepth > 0 && state.actualTextFallbackParts.length > 0) {
+          state.blockParts.push(...state.actualTextFallbackParts)
+          state.actualTextFallbackParts.length = 0
+        }
         const joined = state.blockParts.join('').trim()
         if (joined) chunks.push(joined)
         inText = false

@@ -293,18 +293,15 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
     }
     if (ch === '"' && (field === '' || (!isTsv && field.trim() === ''))) {
       if (isTsv) {
-        // Recover from an unclosed leading quote in TSV instead of swallowing
-        // the rest of the file into a single cell (BUG-1028).
-        const nextQuote = clean.indexOf('"', i + 1)
-        const restOfLineEnd = (() => {
-          const r = clean.indexOf('\r', i + 1)
-          const n = clean.indexOf('\n', i + 1)
-          if (r < 0 && n < 0) return clean.length
-          if (r < 0) return n
-          if (n < 0) return r
-          return Math.min(r, n)
-        })()
-        if (nextQuote < 0 || nextQuote > restOfLineEnd) {
+        // Recover from an unclosed leading quote in TSV in O(field) without
+        // scanning to EOF or swallowing remaining rows (BUG-1028).
+        let hasCloseOnLine = false
+        for (let j = i + 1; j < clean.length; j += 1) {
+          const c = clean[j]
+          if (c === '\r' || c === '\n') break
+          if (c === '"') { hasCloseOnLine = true; break }
+        }
+        if (!hasCloseOnLine) {
           field += ch
           continue
         }
