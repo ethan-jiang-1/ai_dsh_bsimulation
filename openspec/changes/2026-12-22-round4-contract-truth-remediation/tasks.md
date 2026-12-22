@@ -14,7 +14,7 @@
 - [x] 1.10 BUG-960 — `tests/lib/gates/round4-field-semantics.spec.ts :: FINAL checks D-IDs in every Evidence map column`.
 - [x] 1.11 BUG-961 — `tests/lib/gates/round4-field-semantics.spec.ts :: FINAL rejects a directory named as evidence`.
 - [x] 1.12 BUG-963 — `tests/lib/run/ingest.spec.ts :: short text-layer PDF is not misclassified as an image-only scan`.
-- [x] 1.13 BUG-964 — `tests/lib/evidence/round4-unreadable-child.spec.ts :: PEV anti-tamper rejects a bounded for-loop write to VALIDATE`.
+- [x] 1.13 BUG-964 — `tests/lib/evidence/trace.spec.ts :: PEV anti-tamper rejects a bounded for-loop write to VALIDATE`.
 - [x] 1.14 BUG-965 — `tests/lib/gates/round4-field-semantics.spec.ts :: decision pack degrades when brief gate rejects a FINAL placeholder`.
 - [x] 1.15 BUG-966 — `tests/cli/commands.spec.ts :: pack --json with --out honors the output and refuses an in-case target`.
 - [x] 1.16 BUG-967 — `tests/contracts/stage-spine.spec.ts :: an answered review route is blocked on Decide rather than Review`.

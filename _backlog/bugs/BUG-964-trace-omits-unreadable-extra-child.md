@@ -53,12 +53,12 @@ real CLI check --gate trace over corrupt-child   status=0, "PASS trace (child se
 
 ## 修好判据
 
-- 永久回归: `tests/lib/evidence/round4-unreadable-child.spec.ts` :: `trace gate rejects catalogued child with unreadable or missing log`
+- 永久回归: `tests/lib/evidence/trace.spec.ts` :: `trace gate rejects catalogued child with unreadable or missing log`
 - boundary：原有正控与负控由同名回归及现有 suites 覆盖。
 
 ## 红绿证据
 
-- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/evidence/round4-unreadable-child.spec.ts` :: `trace gate rejects catalogued child with unreadable or missing log` 失败（断言非导入错误）。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/evidence/trace.spec.ts` :: `trace gate rejects catalogued child with unreadable or missing log` 失败（断言非导入错误）。
 - 后绿: 恢复修复后同一测试通过。
 - 变异: `pnpm backlog:prove-red BUG-964-trace-omits-unreadable-extra-child` → RED then GREEN（反向补丁见下）。
 
