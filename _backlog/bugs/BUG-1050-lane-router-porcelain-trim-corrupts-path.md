@@ -1,0 +1,70 @@
+---
+status: 调查中
+opened: 2026-12-23
+severity: P0
+source: toolchain
+fix: none
+family: round6-runner-integrity
+---
+
+# BUG-1050: lane-router changedPaths trims line 1 leading space from git status --porcelain, corrupting path routing
+
+## 症状
+
+`tools/dev/lane-router.ts` (`changedPaths`) returns corrupted paths whenever the first line of `git status --porcelain --no-renames` begins with a leading space (the standard unstaged-modification marker ` M <path>`). Editing `packages/bizsim-pack/scaffold/AGENTS.md` unstaged yields `["ackages/bizsim-pack/scaffold/AGENTS.md"]`, causing both `selectPrePushPlan` and `selectCloseoutPlan` to misroute the change to the `docs` lane (`verify:fast` + `test:docs`) and silently skip `verify --strict-warnings`, `test:spec`, `test:e2e`, `test:evidence`, and `test:client:whole`. Editing a client file (e.g. `<tmp>/packages/bizsim-pack/src/client/app.tsx`) unstaged yields `["ackages/bizsim-pack/src/client/app.tsx"]` with `page: false`.
+
+## 根因
+
+`gitOut(cwd, args)` calls `.trim()` on the entire stdout of `git`. When `changedPaths()` parses `gitOut(cwd, ['status', '--porcelain', '--no-renames'])`, the leading space on the very first line (`" M packages/..."`) is stripped (`"M packages/..."`). Subsequent `line.slice(3)` then drops the first character of the filename (`"ackages/..."`), which no longer matches `PACK_PATH`, `SCAFFOLD_PATH`, `UI_PATH`, `RELEASE_PATHS`, or `CHECK_PATH`. For `.md` files under `packages/bizsim-pack/scaffold/`, the truncated path still matches `DOC_PATH` (`.*\.md$`), downgrading a shipped pack/oracle edit to a docs-only check.
+
+Boundary: committed/staged diffs (`M  ...`), untracked files (`?? ...`), renamed paths (`--no-renames`), and empty working trees must continue to return exact repo-relative paths. Also verify `packageJsonScriptsOnly()` when calling `git status --porcelain` without trimming away structural prefix columns.
+
+## 复现
+
+In a temp git repo with committed `packages/bizsim-pack/scaffold/AGENTS.md` (and/or `<tmp>/packages/bizsim-pack/src/client/app.tsx`), modify the file without staging, then call `changedPaths(tmp, 'HEAD')`, `selectPrePushPlan(paths)`, and `selectCloseoutPlan(paths)` from `tools/dev/lane-router.ts`.
+
+Observed output (scaffold edit):
+```json
+F-6 scaffold changedPaths: ["ackages/bizsim-pack/scaffold/AGENTS.md"]
+F-6 scaffold pre-push: {"profile":"docs","commands":[["verify:fast"],["test:docs"]],"page":false,"reasons":["docs/contract prose moved"]}
+F-6 scaffold closeout: {"profile":"docs","commands":[["verify:fast"],["test:docs"]],"page":false,"reasons":["docs/contract prose moved"]}
+```
+
+Observed output (client edit):
+```text
+raw git status: " M packages/bizsim-pack/src/client/app.tsx\n"
+changedPaths(): ["ackages/bizsim-pack/src/client/app.tsx"]
+selectCloseoutPlan: {"profile":"full","commands":[["verify","--strict-warnings"],["test:coverage"]],"page":false,"reasons":["unrecognized path; fail safe"]}
+selectPrePushPlan: {"profile":"full","commands":[["verify","--strict-warnings"],["test:spec"],["test:checks"],["test:client:whole"]],"page":false,"reasons":["unrecognized path; fail safe"]}
+```
+
+Expected output: `["packages/bizsim-pack/scaffold/AGENTS.md"]` routed to `pack` with `test:evidence`; `["packages/bizsim-pack/src/client/app.tsx"]` routed to `pack` with `page: true`.
+
+## 本该红的检查
+
+检查面：路由与入口自检（执行/断言）。`lane-router` 测试直接向 `selectPrePushPlan` / `selectCloseoutPlan` 传人工路径数组或仅用已暂存/已提交改动，未在真实临时 git 仓库中覆盖首个变更仅为未暂存修改（` M <path>`）的 `changedPaths()` 解析。
+
+## 修复编组
+
+- 编组: cluster
+- 共同契约: 验证 runner/router 必须保真读取 git/子进程状态并把非测试失败与漏跑显式判红，不得截断路径、吞错伪造通过或遗留孤儿进程。
+- 同组: BUG-1050, BUG-1057, BUG-1060
+- 不并组: BUG-1049, BUG-1051..1056, BUG-1058, BUG-1059（静态门禁绕过）; BUG-1061（prompt/scaffold 漂移）
+
+## 修好判据
+
+- 永久回归: `tests/checks/dev/pre-push-route.test.ts` :: `changedPaths preserves leading path character for unstaged first porcelain line`
+- 必须保持：多行状态、暂存改动、删除/重命名（`--no-renames`）与 `runtime/` 过滤语义不变。
+
+## 红绿证据
+
+- 先红: 待落修时补齐（当前 `调查中`）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1050`（反向补丁待落修时填）
+
+## 修复关联
+
+- `tools/dev/lane-router.ts`
+- `tools/dev/pre-push.ts`
+- `tools/dev/closeout-receipt.ts`
+- `tools/dev/verify-closeout.ts`
