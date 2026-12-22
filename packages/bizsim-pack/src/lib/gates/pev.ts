@@ -373,10 +373,9 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
       const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
       return normalized.endsWith('/validate.md')
     })
-    const loopWrite = /\bfor\s+[A-Za-z_][A-Za-z0-9_]*\s+in\b/.test(cmdText) && /validate\.md/i.test(cmdText) && />/.test(cmdText)
-    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate || loopWrite
-      || shellLoopMutatesValidate(cmdText)) {
-      const loopTarget = loopWrite || shellLoopMutatesValidate(cmdText)
+    const loopWrite = shellLoopMutatesValidate(cmdText)
+    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate || loopWrite) {
+      const loopTarget = loopWrite
         ? /(?:^|[\s"'])([^\s"';]*validate\.md)(?=$|[\s"';])/i.exec(cmdText)?.[1]
         : undefined
       return { tool: name || 'bash', payload, targets: loopTarget ? [...targets, path.posix.resolve(workdir || '/', loopTarget)] : targets }

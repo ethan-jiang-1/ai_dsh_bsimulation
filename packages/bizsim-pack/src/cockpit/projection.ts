@@ -700,8 +700,10 @@ export function buildProjection(runDir: string): RunProjection {
   // reported through `readiness.missing` and stay out of this list.
   const statusReadErrors = status.readErrors ?? []
   const gateErrors = status.errors.filter(error => !/^brief: missing /.test(error) && !statusReadErrors.includes(error))
-  for (const error of checkBrief(runDir).errors) {
-    if (!statusReadErrors.includes(error)) pushUniqueError(gateErrors, error)
+  if (status.brief) {
+    for (const error of checkBrief(runDir).errors) {
+      if (!statusReadErrors.includes(error) && !/^brief: missing /.test(error)) pushUniqueError(gateErrors, error)
+    }
   }
   // Read failures are collected apart from the gate/readiness errors: the page
   // must be able to say "a file could not be read" only when that is true.

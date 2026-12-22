@@ -34,7 +34,7 @@
 | BUG-960 | FINAL ignores D-IDs outside judgment column | false acceptance/loss of authoritative value | `tests/lib/gates/round4-field-semantics.spec.ts` :: `FINAL checks D-IDs in every Evidence map column` |
 | BUG-961 | FINAL accepts a directory as named evidence | false acceptance/loss of authoritative value | `tests/lib/gates/round4-field-semantics.spec.ts` :: `FINAL rejects a directory named as evidence` |
 | BUG-963 | short text-layer PDF classified as scanned | false acceptance/loss of authoritative value | `tests/lib/run/ingest.spec.ts` :: `short text-layer PDF is not misclassified as an image-only scan` |
-| BUG-964 | trace omits catalogued child with unreadable log | false acceptance/loss of authoritative value | `tests/lib/evidence/trace.spec.ts` :: `PEV anti-tamper rejects a bounded for-loop write to VALIDATE` |
+| BUG-964 | trace omits catalogued child with unreadable log | false acceptance/loss of authoritative value | `tests/lib/evidence/trace.spec.ts` :: `trace gate rejects catalogued child with unreadable or missing log` |
 | BUG-965 | pack reports clean when brief gate rejects FINAL placeholder | false acceptance/loss of authoritative value | `tests/lib/gates/round4-field-semantics.spec.ts` :: `decision pack degrades when brief gate rejects a FINAL placeholder` |
 | BUG-966 | pack --json ignores out and in-case refusal | false acceptance/loss of authoritative value | `tests/cli/commands.spec.ts` :: `pack --json with --out honors the output and refuses an in-case target` |
 | BUG-967 | answered blocked review route shown on Review | false acceptance/loss of authoritative value | `tests/contracts/stage-spine.spec.ts` :: `an answered review route is blocked on Decide rather than Review` |

@@ -241,6 +241,14 @@ test('panel gate rejects content-free verdicts', () => {
 })
 
 test('panel gate accepts ordinary unanimous approval and rejection wording', () => {
+  for (const wording of ['The panel does not approve the plan.', 'All three seats do not recommend proceeding.']) {
+    const runDir = freshRun()
+    writeFilledBrief(runDir)
+    writePanel(runDir, [writtenVerdict({ verdict: 'support' }), writtenVerdict({ verdict: 'support' }), writtenVerdict({ verdict: 'support' })])
+    const panel = path.join(runDir, 'panel/PANEL.md')
+    fs.writeFileSync(panel, fs.readFileSync(panel, 'utf8').replace('Consensus: conditional.', `Consensus: ${wording}`).replace('Dissent: ops.', 'Dissent: none.'))
+    assert.equal(runGate(runDir, 'panel').ok, false, `${wording} must contradict support`)
+  }
   for (const [verdict, wording] of [
     ['support', 'The panel unanimously approves.'],
     ['support', 'All three seats recommend proceeding.'],

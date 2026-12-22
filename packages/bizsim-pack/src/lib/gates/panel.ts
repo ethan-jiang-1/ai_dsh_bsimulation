@@ -85,7 +85,11 @@ const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
       '\\b(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
       '支持|赞成|通过|同意',
     ].join('|'), 'i'),
-    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
+    contradict: new RegExp([
+      '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose|strong_oppose|conditional)\\b',
+      '\\b(?:not|no|never|without|do(?:es)?\\s+not)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
+      '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持',
+    ].join('|'), 'i'),
   },
   strong_support: {
     match: new RegExp([
@@ -93,7 +97,11 @@ const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
       '\\brecommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal))\\b',
       '强烈支持|强力支持|全力支持|支持|赞成|通过',
     ].join('|'), 'i'),
-    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
+    contradict: new RegExp([
+      '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose|strong_oppose|conditional)\\b',
+      '\\b(?:not|no|never|without|do(?:es)?\\s+not)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
+      '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持',
+    ].join('|'), 'i'),
   },
   conditional: {
     match: /\bconditional\b|有条件|附条件|附加条件|条件性/i,
