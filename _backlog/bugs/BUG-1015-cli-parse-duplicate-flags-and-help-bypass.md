@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-cli-flags-contract
 ---
 
@@ -73,11 +73,84 @@ C-19 OBSERVED: {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/cli/commands.spec.ts -t "parseCommand rejects duplicate flags and handles --, --flag=val, and unknown flag before --help"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/cli/commands.spec.ts -t "parseCommand rejects duplicate flags and handles --, --flag=val, and unknown flag before --help"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1015-cli-parse-duplicate-flags-and-help-bypass` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/args.ts a/packages/bizsim-pack/scripts/bsim/args.ts
+index 5cce897d..957a5c90 100644
+--- b/packages/bizsim-pack/scripts/bsim/args.ts
++++ a/packages/bizsim-pack/scripts/bsim/args.ts
+@@ -75,22 +75,14 @@ function missingValueError(key: string, spec: CliFlagSpec): Error {
+ export function parseCommand(argv: readonly string[], schema: Readonly<Record<string, CliFlagSpec>> = {}): ParsedCommand {
+   const positional: string[] = []
+   const flags: Record<string, string | boolean | undefined> = {}
+-  let endOfFlags = false
+   for (let i = 0; i < argv.length; i += 1) {
+     const arg = argv[i]
+     if (arg === undefined) continue
+-    if (endOfFlags || !arg.startsWith('--')) {
++    if (!arg.startsWith('--')) {
+       positional.push(arg)
+       continue
+     }
+-    if (arg === '--') {
+-      endOfFlags = true
+-      continue
+-    }
+-    const rawFlag = arg.slice(2)
+-    const eqIdx = rawFlag.indexOf('=')
+-    const key = eqIdx >= 0 ? rawFlag.slice(0, eqIdx) : rawFlag
+-    const inlineVal = eqIdx >= 0 ? rawFlag.slice(eqIdx + 1) : undefined
++    const key = arg.slice(2)
+     if (!Object.hasOwn(schema, key)) {
+       throw unknownFlagsError([key], schema)
+     }
+@@ -100,18 +92,9 @@ export function parseCommand(argv: readonly string[], schema: Readonly<Record<st
+       throw new Error(spec.message ?? `removed flag: --${key}`)
+     }
+     if (spec.type === 'boolean') {
+-      if (inlineVal !== undefined) throw new Error(`boolean flag --${key} does not accept a value`)
+       flags[key] = true
+       continue
+     }
+-    if (Object.hasOwn(flags, key)) {
+-      throw new Error(`duplicate flag: --${key}`)
+-    }
+-    if (inlineVal !== undefined) {
+-      if (inlineVal.trim() === '') throw missingValueError(key, spec)
+-      flags[key] = inlineVal
+-      continue
+-    }
+     const next = argv[i + 1]
+     const looksLikeFlag = next !== undefined && next.startsWith('--')
+     const knownFlag = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
+diff --git b/packages/bizsim-pack/scripts/bsim/cli-main.ts a/packages/bizsim-pack/scripts/bsim/cli-main.ts
+index 9757b0e0..674d0ee1 100644
+--- b/packages/bizsim-pack/scripts/bsim/cli-main.ts
++++ a/packages/bizsim-pack/scripts/bsim/cli-main.ts
+@@ -94,15 +94,10 @@ function isHelpRequest(raw: readonly string[]): boolean {
+   for (let i = startIndex; i < raw.length; i += 1) {
+     const arg = raw[i]
+     if (!arg) continue
+-    if (arg === '--') return false
+     if (arg === '--help') return true
+-    if (!arg.startsWith('--')) continue
+-    const rawFlag = arg.slice(2)
+-    const eqIdx = rawFlag.indexOf('=')
+-    const key = eqIdx >= 0 ? rawFlag.slice(0, eqIdx) : rawFlag
+-    if (!schema || !Object.hasOwn(schema, key)) return false
++    const key = arg.slice(2)
++    if (!arg.startsWith('--') || !schema || !Object.hasOwn(schema, key)) continue
+     const spec = schema[key]
+-    if (eqIdx >= 0) continue
+     const next = raw[i + 1]
+     const knownNext = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
+     const takesValue = next !== undefined && (!next.startsWith('--') || (spec?.allowFlagLike === true && !knownNext))
+```
 
 ## 修复关联
 

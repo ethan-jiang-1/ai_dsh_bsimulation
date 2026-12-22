@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-state-owner-parity
 ---
 
@@ -58,11 +58,64 @@ C-12 OBSERVED: {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/host/host-workspace.spec.ts -t "ancestor workspace lookup skips unrelated ancestors with a non-directory or symlink runs"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/host/host-workspace.spec.ts -t "ancestor workspace lookup skips unrelated ancestors with a non-directory or symlink runs"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1008-ancestor-workspace-lookup-crashes-on-runs-file` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/runs.ts a/packages/bizsim-pack/scripts/bsim/commands/runs.ts
+index 031e90da..5e22a645 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/runs.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/runs.ts
+@@ -94,8 +94,9 @@ export function resolveWorkspace({ explicit = null }: ResolveWorkspaceOptions =
+   }
+   let dir = path.resolve(process.cwd())
+   for (;;) {
++    const runSet = runSetDir(dir)
+     if (qualifiesAsWorkspace(dir)) {
+-      return { workspace: dir, root: runSetDir(dir), source: 'ancestor' }
++      return { workspace: dir, root: runSet, source: 'ancestor' }
+     }
+     const parent = path.dirname(dir)
+     if (parent === dir) break
+diff --git b/packages/bizsim-pack/src/lib/workspace.ts a/packages/bizsim-pack/src/lib/workspace.ts
+index e78265e2..b7dfc442 100644
+--- b/packages/bizsim-pack/src/lib/workspace.ts
++++ a/packages/bizsim-pack/src/lib/workspace.ts
+@@ -47,17 +47,9 @@ export function qualifiesAsRunSet(dir: string): boolean {
+   }
+ }
+ 
+-/** A workspace is a directory whose `runs/` is a real qualifying directory. */
++/** A workspace is a directory whose `runs/` qualifies. */
+ export function qualifiesAsWorkspace(dir: string): boolean {
+-  const runs = path.join(dir, 'runs')
+-  try {
+-    if (fs.lstatSync(runs).isSymbolicLink()) return false
+-  } catch (error) {
+-    const code = errorCodeOf(error)
+-    if (code === 'ENOENT' || code === 'ENOTDIR') return false
+-    throw error
+-  }
+-  return qualifiesAsRunSet(runs)
++  return qualifiesAsRunSet(path.join(dir, 'runs'))
+ }
+ 
+ /** A typed refusal: `code` is what the routes and doctor report. */
+@@ -206,8 +198,9 @@ export function resolveTarget({
+ 
+   let dir: string = canonicalPath(cwd)
+   for (;;) {
++    const runSet = runSetDir(dir)
+     if (qualifiesAsWorkspace(dir)) {
+-      return { kind: 'workspace', workspace: dir, runSet: runSetDir(dir), source: 'ancestor' }
++      return { kind: 'workspace', workspace: dir, runSet, source: 'ancestor' }
+     }
+     const parent = path.dirname(dir)
+     if (parent === dir) break
+```
 
 ## 修复关联
 

@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-state-owner-parity
 ---
 
@@ -61,11 +61,58 @@ C-15 OBSERVED: { status: 'accepted', expectedStatusIfTupleBound: 'mismatch' }
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/case/pack-id.spec.ts -t "compareAgentPack applies the same identity tuple rule before and after accept-pack"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/case/pack-id.spec.ts -t "compareAgentPack applies the same identity tuple rule before and after accept-pack"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1011-pack-id-accepted-ignores-assets-drift` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/pack-id.ts a/packages/bizsim-pack/src/lib/pack-id.ts
+index 55b44c11..3480024f 100644
+--- b/packages/bizsim-pack/src/lib/pack-id.ts
++++ a/packages/bizsim-pack/src/lib/pack-id.ts
+@@ -9,7 +9,7 @@ import { stableStringify } from './value.ts'
+ const SURFACE = ['package.json', 'cordis.patch.yml', 'lib', 'presets', 'scaffold', 'scripts'] as const
+ /** Behavior surfaces a case depends on; docs/templates are snapshotted. */
+ const BEHAVIOR_SURFACE = ['package.json', 'cordis.patch.yml', 'lib', 'presets', 'scripts'] as const
+-/** Read-only assets copied into a case; their drift is gated as part of the pack identity tuple. */
++/** Read-only assets copied into a case; their drift is warned, not gated. */
+ const ASSETS_SURFACE = ['scaffold'] as const
+ 
+ export interface PackIdentity {
+@@ -31,9 +31,6 @@ export interface RecordedPackIdentity {
+ export interface AcceptedPackRecord {
+   readonly digest?: string | undefined
+   readonly behavior_digest?: string | undefined
+-  readonly assets_digest?: string | null | undefined
+-  readonly name?: string | undefined
+-  readonly version?: string | undefined
+ }
+ 
+ export type CompareAgentPackResult =
+@@ -222,19 +219,8 @@ function acceptedMatches(
+   current: PackIdentity,
+ ): boolean {
+   if (!accepted) return false
+-  // Enforce the same identity tuple fields as `compareAgentPack`'s match branch
+-  // whenever the acceptance record carries them (BUG-1011). Legacy records
+-  // without `assets_digest` fall back to digest/behavior matching.
+-  if (accepted.name !== undefined && accepted.name !== current.name) return false
+-  if (accepted.version !== undefined && accepted.version !== current.version) return false
+-  if (accepted.assets_digest !== undefined && (accepted.assets_digest ?? null) !== (current.assetsDigest || null)) {
+-    return false
+-  }
+   if (recorded.behaviorDigest) {
+-    if (accepted.behavior_digest !== undefined) {
+-      return accepted.behavior_digest === current.behaviorDigest
+-    }
+-    return accepted.digest === current.digest
++    return accepted.behavior_digest === current.behaviorDigest || accepted.digest === current.digest
+   }
+   return accepted.digest === current.digest
+ }
+```
 
 ## 修复关联
 

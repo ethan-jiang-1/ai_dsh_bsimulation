@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-state-owner-parity
 ---
 
@@ -61,11 +61,56 @@ C-8c OBSERVED (second table in ## Sources silently swallowed): { returnedDigest:
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/run/round1-protocol-evidence.spec.ts -t "basisDigest ignores sources.json key order and refuses malformed Sources tables"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/run/round1-protocol-evidence.spec.ts -t "basisDigest ignores sources.json key order and refuses malformed Sources tables"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1004-digest-key-order-and-swallowed-grammar-error` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/digest.ts a/packages/bizsim-pack/src/lib/digest.ts
+index f6c6f1d2..8c07a2f6 100644
+--- b/packages/bizsim-pack/src/lib/digest.ts
++++ a/packages/bizsim-pack/src/lib/digest.ts
+@@ -1,5 +1,5 @@
+ import path from 'node:path'
+-import { findSection, parseDocument, splitRow, tableOf } from './document.ts'
++import { findSection, parseDocument, splitRow, tableOf, type DocumentTable } from './document.ts'
+ import { readState, sha256 } from './state.ts'
+ import {
+   caseFiles,
+@@ -9,7 +9,6 @@ import {
+   readJsonObject,
+   readTextResult,
+ } from './read.ts'
+-import { stableStringify } from '../shared/contracts.ts'
+ import { isRecord } from './value.ts'
+ 
+ /** A malformed or unreadable Basis digest input is gate data, not a crash. */
+@@ -41,7 +40,7 @@ function canonicalLedger(text: string): string {
+     delete identity.reviewed_by
+     return identity
+   })
+-  return stableStringify({ schema: data.schema, sources })
++  return JSON.stringify({ schema: data.schema, sources })
+ }
+ 
+ /**
+@@ -51,7 +50,12 @@ function canonicalLedger(text: string): string {
+  */
+ function canonicalBasisText(text: string, version = 1): string {
+   const doc = parseDocument(text)
+-  const table = tableOf(findSection(doc, 'Sources'))
++  let table: DocumentTable | null = null
++  try {
++    table = tableOf(findSection(doc, 'Sources'))
++  } catch {
++    return text
++  }
+   if (!table) return text
+   const lines = [...doc.lines]
+   const readinessIndex = version >= 2 ? table.headers.indexOf('readiness') : -1
+```
 
 ## 修复关联
 

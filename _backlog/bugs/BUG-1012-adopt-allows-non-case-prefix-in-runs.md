@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-case-archive-tar
 ---
 
@@ -60,11 +60,28 @@ C-16 OBSERVED: {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/case/adopt.spec.ts -t "adopt refuses a non-case-* directory name when --slug is omitted"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/case/adopt.spec.ts -t "adopt refuses a non-case-* directory name when --slug is omitted"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1012-adopt-allows-non-case-prefix-in-runs` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/adopt.ts a/packages/bizsim-pack/scripts/bsim/commands/adopt.ts
+index 88d62b4b..84d38546 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/adopt.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/adopt.ts
+@@ -60,9 +60,6 @@ export const adopt = {
+         lockSource: flags.move === true,
+       },
+       () => {
+-        if (!/^case-/.test(name)) {
+-          throw new Error(`adopted directory inside runs/ must start with "case-" (got "${name}"); pass --slug <slug>`)
+-        }
+         const target = path.join(runs, name)
+         if (!isRun(resolvedSource)) throw new Error(`${resolvedSource} is not a run bundle (no state.json)`)
+         const runsExisted = pathExists(runs)
+```
 
 ## 修复关联
 

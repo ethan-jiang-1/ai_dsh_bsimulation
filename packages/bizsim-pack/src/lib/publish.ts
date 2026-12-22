@@ -206,7 +206,11 @@ export function publishRun(runDir: string): RunState {
         }
         return accept(runDir, 'receipt-only; session log unreadable', state)
       }
-      if (invalidation !== null && foreignWatermark && (!found.event || !afterInvalidation(found.event.time))) {
+      const mustCheckEventTime = invalidation !== null && (
+        foreignWatermark
+        || (watermarkApplies && invalidation.watermark.kind === 'since_rerun')
+      )
+      if (mustCheckEventTime && (!found.event || !afterInvalidation(found.event.time))) {
         fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
       }
       if (!reconciles(receipt, found.event, final.path, runDir)) {

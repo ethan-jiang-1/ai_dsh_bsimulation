@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-document-grammar
 ---
 
@@ -40,7 +40,26 @@ Boundary：真正的单个尖括号占位符（如 `"<question>"`、`"<> "`）�
 
 ## 红绿证据
 
-待调查与修复。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
+
+- 先红: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "readQuestion preserves confirmed questions containing multiple angle-bracket tokens"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "readQuestion preserves confirmed questions containing multiple angle-bracket tokens"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-976-run-question-greedy-angle-bracket-regex` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/run-question.ts a/packages/bizsim-pack/src/lib/run-question.ts
+index 39954b82..0e11ab71 100644
+--- b/packages/bizsim-pack/src/lib/run-question.ts
++++ a/packages/bizsim-pack/src/lib/run-question.ts
+@@ -28,7 +28,7 @@ export function readQuestion(
+   const body = sectionBody(files.read(file), 'Decision question')
+   if (!body) return '(H0 pending)'
+   const text = body.replace(/\s+/g, ' ').trim()
+-  if (!text || /^(?:TBD in H0\.?|<[^>]*>)$/i.test(text) || isPlaceholderText(text)) return '(H0 pending)'
++  if (!text || /^(?:TBD in H0\.?|<.*>)$/i.test(text) || isPlaceholderText(text)) return '(H0 pending)'
+   return text
+ }
+```
 
 ## 修复关联
 

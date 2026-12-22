@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-id-regex-boundary
 ---
 
@@ -53,7 +53,101 @@ Boundary：真实的独立引用（包括紧跟标点、反引号、括号或中
 
 ## 红绿证据
 
-待调查与修复。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
+
+- 先红: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "id extraction ignores embedded alphanumeric prefixes in prose"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "id extraction ignores embedded alphanumeric prefixes in prose"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-972-unbounded-id-regexes-false-reject-prose` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/assessment.ts a/packages/bizsim-pack/src/lib/gates/assessment.ts
+index 0c94fb1d..6776aad0 100644
+--- b/packages/bizsim-pack/src/lib/gates/assessment.ts
++++ a/packages/bizsim-pack/src/lib/gates/assessment.ts
+@@ -131,7 +131,7 @@ function checkSettlement(runDir: string, table: DocumentTable | null, errors: st
+     } else if (/^DEC-\d+$/.test(reviewerText) && !ledger.some(row => row.id === reviewerText)) {
+       errors.push(`${label} reviewer ${reviewerText} is not in decisions/DECISIONS.md`)
+     }
+-    const refs = [...evidence.matchAll(/(?<![A-Za-z0-9_])SRC-\d+/g)].map(match => match[0])
++    const refs = [...evidence.matchAll(/SRC-\d+/g)].map(match => match[0])
+     if (refs.length === 0) {
+       errors.push(`${label} is ${status} without an SRC-* evidence ref`)
+       continue
+@@ -147,7 +147,7 @@ function checkSettlement(runDir: string, table: DocumentTable | null, errors: st
+ 
+   const conclusion = sectionBody(files.read(path.join(runDir, 'assessment/ASSESSMENT.md')), 'Core conclusion')
+   if (conclusion) {
+-    for (const ref of [...new Set([...conclusion.matchAll(/(?<![A-Za-z0-9_])D-\d+/g)].map(match => match[0]))]) {
++    for (const ref of [...new Set([...conclusion.matchAll(/D-\d+/g)].map(match => match[0]))]) {
+       const cells = known.get(ref)
+       const status = cells?.[cols.status] ?? ''
+       if (!cells) errors.push(`Core conclusion cites ${ref}, which is not in assessment/DECISIONS.md`)
+diff --git b/packages/bizsim-pack/src/lib/gates/final.ts a/packages/bizsim-pack/src/lib/gates/final.ts
+index 1cfbf2d5..2ab8ccaa 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.ts
++++ a/packages/bizsim-pack/src/lib/gates/final.ts
+@@ -127,13 +127,13 @@ function referenceErrors(runDir: string, text: string): string[] {
+   const errors: string[] = []
+   const basis = basisIds(runDir)
+   const sources = sourceIds(runDir)
+-  for (const ref of new Set([...text.matchAll(/(?<![A-Za-z0-9_])B-\d+/g)].map(match => match[0]))) {
++  for (const ref of new Set([...text.matchAll(/B-\d+/g)].map(match => match[0]))) {
+     if (!basis.has(ref)) errors.push(`FINAL cites ${ref}, which is not in basis/basis.json`)
+   }
+-  for (const ref of new Set([...text.matchAll(/(?<![A-Za-z0-9_])SRC-\d+/g)].map(match => match[0]))) {
++  for (const ref of new Set([...text.matchAll(/SRC-\d+/g)].map(match => match[0]))) {
+     if (!sources.has(ref)) errors.push(`FINAL cites ${ref}, which is not in basis/sources.json`)
+   }
+-  for (const ref of new Set([...text.matchAll(/(?<![A-Za-z0-9_])DEC-\d+/g)].map(match => match[0]))) {
++  for (const ref of new Set([...text.matchAll(/DEC-\d+/g)].map(match => match[0]))) {
+     if (!decisionExists(runDir, ref)) errors.push(`FINAL cites ${ref}, which is not in decisions/DECISIONS.md`)
+   }
+   for (const file of extractEvidenceFiles(text)) {
+@@ -175,10 +175,10 @@ function checkSourceMap(text: string, statuses: ReadonlyMap<string, string>, err
+     const claim = cells[c0] ?? ''
+     if (!claim) errors.push('FINAL Evidence map row has no claim')
+     else if (isPlaceholderText(claim)) errors.push(`FINAL Evidence map row claim "${claim}" is a placeholder`)
+-    if (cells.slice(1).every(cell => isPlaceholderText(cell))) {
++    if (cells.slice(1).every(cell => !cell.trim())) {
+       errors.push(`FINAL Evidence map row "${claim || '?'}" names no basis, judgment, decision, or evidence`)
+     }
+-    const dids = [...new Set(cells.flatMap(cell => [...cell.matchAll(/(?<![A-Za-z0-9_])D-\d+/g)].map(match => match[0])))]
++    const dids = [...new Set(cells.flatMap(cell => [...cell.matchAll(/D-\d+/g)].map(match => match[0])))]
+     checkDids(dids, statuses, errors, `FINAL source map ${claim || '?'}`)
+   }
+ }
+@@ -317,7 +317,7 @@ function checkFinalInner(runDir: string): GateCheckResult {
+ 
+     const keyJudgments = sectionBody(text, 'Key judgments')
+     if (keyJudgments !== null) {
+-      const refs = [...new Set([...keyJudgments.matchAll(/(?<![A-Za-z0-9_])D-\d+/g)].map(match => match[0]))]
++      const refs = [...new Set([...keyJudgments.matchAll(/D-\d+/g)].map(match => match[0]))]
+       checkDids(refs, statuses, errors, 'FINAL Key judgments')
+     }
+     checkSourceMap(text, statuses, errors)
+@@ -333,7 +333,7 @@ function checkFinalInner(runDir: string): GateCheckResult {
+ 
+   const human = sectionBody(text, 'Human decision record')
+   if (human !== null) {
+-    const ids = [...new Set([...human.matchAll(/(?<![A-Za-z0-9_])DEC-\d+/g)].map(match => match[0]))]
++    const ids = [...new Set([...human.matchAll(/DEC-\d+/g)].map(match => match[0]))]
+     if (ids.length === 0) errors.push('FINAL Human decision record has no DEC-* reference')
+     for (const id of ids) {
+       if (!decisionExists(runDir, id)) errors.push(`FINAL Human decision record cites ${id}, which is not in decisions/DECISIONS.md`)
+diff --git b/packages/bizsim-pack/src/lib/gates/sources.ts a/packages/bizsim-pack/src/lib/gates/sources.ts
+index dd2ed507..6128ed9f 100644
+--- b/packages/bizsim-pack/src/lib/gates/sources.ts
++++ a/packages/bizsim-pack/src/lib/gates/sources.ts
+@@ -46,7 +46,7 @@ function tokens(value: unknown): string[] {
+ }
+ 
+ function sourceTokens(value: unknown): string[] {
+-  return [...asText(value).matchAll(/(?<![A-Za-z0-9_])SRC-\d+/g)].map(match => match[0])
++  return [...asText(value).matchAll(/SRC-\d+/g)].map(match => match[0])
+ }
+ 
+ function readJson(runDir: string, relFile: string, errors: string[], label: string): Record<string, unknown> | null {
+```
 
 ## 修复关联
 

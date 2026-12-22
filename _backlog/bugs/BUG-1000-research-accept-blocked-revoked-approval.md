@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -66,11 +66,34 @@ C-4 OBSERVED (blocked + revoked research_approve): {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/method/research.e2e.ts -t "research accept refuses blocked or superseded cases and revoked research_approve"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/method/research.e2e.ts -t "research accept refuses blocked or superseded cases and revoked research_approve"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1000-research-accept-blocked-revoked-approval` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/research.ts a/packages/bizsim-pack/scripts/bsim/commands/research.ts
+index 09262d1d..2f32d24d 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/research.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/research.ts
+@@ -182,15 +182,7 @@ const accept = {
+     const reviewer = requireText(flags, 'reviewer')
+     if (!/^DEC-\d+$/.test(reviewer)) throw new Error('--reviewer must be a DEC-* id')
+     withGuardedCaseLock(runDir, (state) => {
+-      if (state.status === 'blocked' || state.status === 'superseded') {
+-        throw new Error(`research accept refused: case status is ${state.status}`)
+-      }
+       if (state.phase !== 'reviewed') throw new Error(`research accept is an H1 review at reviewed (current: ${state.phase})`)
+-      const currentPlan = readPlan(runDir)
+-      const approval = researchApprovalOf(runDir, currentPlan)
+-      if (!approval.approved) {
+-        throw new Error(`research accept refused: research approval is not active (${approval.reason})`)
+-      }
+       if (!hasDecision(runDir, reviewer)) throw new Error(`reviewer ${reviewer} is not in decisions/DECISIONS.md`)
+       const sources = readSources(runDir)
+       const source = sources.sources.find(entry => entry.source_id === sourceId)
+```
 
 ## 修复关联
 

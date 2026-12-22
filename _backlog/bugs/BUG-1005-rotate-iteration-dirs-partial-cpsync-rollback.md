@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-transactional-rollback
 ---
 
@@ -59,11 +59,29 @@ C-9 OBSERVED: {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/contracts/defensive-coverage.spec.ts -t "rotateRunIterationDirs rolls back all moved dirs when cpSync fails mid-directory"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/contracts/defensive-coverage.spec.ts -t "rotateRunIterationDirs rolls back all moved dirs when cpSync fails mid-directory"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1005-rotate-iteration-dirs-partial-cpsync-rollback` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/write.ts a/packages/bizsim-pack/src/lib/write.ts
+index 501df3c5..ef75f785 100644
+--- b/packages/bizsim-pack/src/lib/write.ts
++++ a/packages/bizsim-pack/src/lib/write.ts
+@@ -333,9 +333,8 @@ export function rotateRunIterationDirs(
+     for (const name of dirs) {
+       const source = path.join(templateRoot, name)
+       if (!fs.existsSync(source)) continue
+-      // Record before cpSync so undo() removes partial output if copying throws mid-directory (BUG-1005).
+-      copied.push(name)
+       fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true })
++      copied.push(name)
+     }
+   } catch (error) {
+     undo()
+```
 
 ## 修复关联
 

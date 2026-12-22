@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-case-archive-tar
 ---
 
@@ -67,11 +67,41 @@ C-7b OBSERVED (buildTar duplicate): {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/case/case-tar.spec.ts -t "tar round-trip preserves trailing spaces and buildTar rejects duplicate entries"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/case/case-tar.spec.ts -t "tar round-trip preserves trailing spaces and buildTar rejects duplicate entries"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1003-case-tar-trailing-space-and-build-dups` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/case-tar.ts a/packages/bizsim-pack/src/lib/case-tar.ts
+index da10a7d1..dc15cb5f 100644
+--- b/packages/bizsim-pack/src/lib/case-tar.ts
++++ a/packages/bizsim-pack/src/lib/case-tar.ts
+@@ -144,13 +144,9 @@ function foldArchiveCase(rel: string): string {
+ /** Build a deterministic USTAR archive buffer. `entries` is [{path, data}] in final order. */
+ export function buildTar(entries: readonly TarEntryInput[]): Buffer {
+   const chunks: Buffer[] = []
+-  const seenLower = new Set<string>()
+   let total = 0
+   for (const entry of entries) {
+     if (!safeArchivePath(entry.path)) throw new Error(`unsafe archive path: ${entry.path}`)
+-    const folded = foldArchiveCase(entry.path)
+-    if (seenLower.has(folded)) throw new Error(`duplicate tar entry: ${entry.path}`)
+-    seenLower.add(folded)
+     const data = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data)
+     if (data.length > MAX_FILE_BYTES) throw new Error(`file is too large to export: ${entry.path}`)
+     total += data.length
+@@ -179,7 +175,7 @@ export function writeTar(outFile: string, entries: readonly TarEntryInput[]): st
+ 
+ function readString(buffer: Buffer, offset: number, length: number): string {
+   const end = buffer.indexOf(0, offset)
+-  return buffer.toString('utf8', offset, end >= 0 && end < offset + length ? end : offset + length)
++  return buffer.toString('utf8', offset, end >= 0 && end < offset + length ? end : offset + length).trimEnd()
+ }
+ 
+ function readOctal(buffer: Buffer, offset: number, length: number): number {
+```
 
 ## 修复关联
 

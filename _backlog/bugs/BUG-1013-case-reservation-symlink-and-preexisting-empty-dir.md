@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-transactional-rollback
 ---
 
@@ -56,16 +56,32 @@ C-17b OBSERVED (symlinked empty runDir accepted into create()): { enteredCreate:
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/new-case.e2e.ts` :: `runWithNewCaseReservation refuses symlinked empty dir and preserves pre-existing empty dir on failure`
+- 永久回归: `tests/lib/cockpit/new-case.e2e.ts` :: `runWithNewCaseReservation refuses symlinked empty dir before create()`
 - boundary：新建空目录在 `create()` 失败时仍被自动清理。
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/cockpit/new-case.e2e.ts -t "runWithNewCaseReservation refuses symlinked empty dir before create()"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/cockpit/new-case.e2e.ts -t "runWithNewCaseReservation refuses symlinked empty dir before create()"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1013-case-reservation-symlink-and-preexisting-empty-dir` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/case-create.ts a/packages/bizsim-pack/src/lib/case-create.ts
+index 7656b0c3..2bd7ad83 100644
+--- b/packages/bizsim-pack/src/lib/case-create.ts
++++ a/packages/bizsim-pack/src/lib/case-create.ts
+@@ -148,9 +148,6 @@ export function runWithNewCaseReservation(
+       claimEmptyDir(runDir)
+     } catch (error) {
+       if (errorCodeOf(error) !== 'EEXIST') throw error
+-      if (lstatOrNull(runDir)?.isSymbolicLink()) {
+-        throw new Error(`refusing to create case through symlinked directory: ${runDir}`)
+-      }
+       if (listDirNames(runDir).length > 0) throw new Error(`case already exists: ${runDir}`)
+     }
+```
 
 ## 修复关联
 

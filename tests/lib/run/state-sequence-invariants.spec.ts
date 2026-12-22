@@ -792,4 +792,43 @@ test('publishRun refuses a foreign-watermark receipt referencing a pre-rerun eve
     if (previousHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previousHome
   }
+
+  // Same-session since_rerun watermark must also check found.event.time, not only receipt.presented_at.
+  const root2 = tempDir('bug997-since-rerun')
+  const home2 = path.join(root2, 'home')
+  const sid2 = 'session-bug997-2'
+  const bucket2 = path.join(home2, 'sessions', 'ws', sid2)
+  const prevHome2 = process.env.DSH_HOME
+  process.env.DSH_HOME = home2
+  try {
+    const runDir2 = path.join(root2, 'ws', 'runs', 'case-997b')
+    seedReviewedCase(runDir2)
+    setState(runDir2, { session_id: sid2 })
+    writeFinal(runDir2)
+    // Run rerun while session log is absent so it records a since_rerun watermark.
+    rerun.run({ positional: ['rerun', runDir2], flags: { reason: 'revise' } })
+    fs.mkdirSync(bucket2, { recursive: true })
+    const log2 = path.join(bucket2, 'session.v4.jsonl')
+    writeSessionEvents(log2, [
+      sessionHeader({ id: sid2, cwd: path.join(root2, 'ws') }),
+      { type: 'deliverables/presented', seq: 10, time: new Date(Date.now() - 60_000).toISOString(), data: { files: ['deliverables/FINAL.md'] } },
+    ])
+    fs.mkdirSync(path.join(runDir2, 'deliverables'), { recursive: true })
+    fs.writeFileSync(path.join(runDir2, 'deliverables/FINAL.md'), '# FINAL v2\n')
+    setState(runDir2, { phase: 'closed', status: 'closed_unpublished' })
+    appendPresentReceipt(runDir2, {
+      schema: 1,
+      session_id: sid2,
+      path: 'deliverables/FINAL.md',
+      seq: 10,
+      call_id: null,
+      turn: null,
+      presented_at: new Date(Date.now() + 60_000).toISOString(),
+      pack: null,
+    })
+    assert.throws(() => publishRun(runDir2), /predates the latest rerun|invalidated|present evidence/i)
+  } finally {
+    if (prevHome2 === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome2
+  }
 })

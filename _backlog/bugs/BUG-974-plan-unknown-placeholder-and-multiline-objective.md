@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-gate-placeholder
 ---
 
@@ -56,7 +56,55 @@ Boundary：带真实责任人与验证路径的 `unknown — owner: founder; rou
 
 ## 红绿证据
 
-待调查与修复。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
+
+- 先红: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "PLAN rejects vacuous unknown owner/route tokens and multiline Objective placeholders"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "PLAN rejects vacuous unknown owner/route tokens and multiline Objective placeholders"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-974-plan-unknown-placeholder-and-multiline-objective` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/plan.ts a/packages/bizsim-pack/src/lib/gates/plan.ts
+index 5f2bd22a..52aed587 100644
+--- b/packages/bizsim-pack/src/lib/gates/plan.ts
++++ a/packages/bizsim-pack/src/lib/gates/plan.ts
+@@ -1,6 +1,6 @@
+ import path from 'node:path'
+ import { caseFiles } from '../read.ts'
+-import { isPlaceholderBlock, isPlaceholderText } from '../document.ts'
++import { isPlaceholderText } from '../document.ts'
+ import { headerValue, sectionBody, sectionTable } from '../md.ts'
+ import { comparisonSet } from '../decisions.ts'
+ import { readState, type RunState } from '../state.ts'
+@@ -52,8 +52,6 @@ function labelledValue(text: string, label: RegExp): string | null {
+   return match ? text.slice(match.index + match[0].length).split(/[;；,，]/)[0]?.trim() ?? '' : null
+ }
+ 
+-const UNKNOWN_PLACEHOLDER_RE = /^(?:unknown|未知|none|无|暂无)$/i
+-
+ function badCell(value: unknown): boolean {
+   const text = asText(value).trim()
+   if (isPlaceholderText(text)) return true
+@@ -61,9 +59,7 @@ function badCell(value: unknown): boolean {
+   if (UNKNOWN_LEAD.test(text)) {
+     const owner = labelledValue(text, HAS_OWNER)
+     const route = labelledValue(text, HAS_ROUTE)
+-    return owner === null || route === null
+-      || isPlaceholderText(owner) || UNKNOWN_PLACEHOLDER_RE.test(owner)
+-      || isPlaceholderText(route) || UNKNOWN_PLACEHOLDER_RE.test(route)
++    return owner === null || route === null || isPlaceholderText(owner) || isPlaceholderText(route)
+   }
+   return false
+ }
+@@ -148,7 +144,7 @@ function checkCandidatePlan(runDir: string, candidate: string, targetPhase: stri
+   if (validLevel && level === 'candidate') {
+     const objective = sectionBody(text, 'Objective And Boundary')
+     if (objective === null) errors.push('candidate plan missing ## Objective And Boundary')
+-    else if (isPlaceholderBlock(objective) || badCell(objective)) errors.push('## Objective And Boundary is empty or a placeholder')
++    else if (badCell(objective)) errors.push('## Objective And Boundary is empty or a placeholder')
+   }
+   return errors
+ }
+```
 
 ## 修复关联
 

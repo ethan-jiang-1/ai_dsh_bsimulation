@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-case-archive-tar
 ---
 
@@ -60,11 +60,59 @@ C-6 OBSERVED: {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/case/case-export.spec.ts -t "importCase preserves validated manifest pack and excluded metadata"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/case/case-export.spec.ts -t "importCase preserves validated manifest pack and excluded metadata"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1002-case-export-validate-manifest-drops-pack` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/case-export.ts a/packages/bizsim-pack/src/lib/case-export.ts
+index 673b760d..d89ccd2f 100644
+--- b/packages/bizsim-pack/src/lib/case-export.ts
++++ a/packages/bizsim-pack/src/lib/case-export.ts
+@@ -86,29 +86,6 @@ function validateManifest(manifest: unknown): ExportManifest {
+     }
+     validFiles.push({ path: file.path, bytes: file.bytes, sha256: asText(file.sha256) })
+   }
+-  let pack: ExportManifest['pack'] = null
+-  if (manifest.pack !== undefined && manifest.pack !== null) {
+-    if (!isRecord(manifest.pack)
+-      || typeof manifest.pack.name !== 'string' || manifest.pack.name.trim() === ''
+-      || typeof manifest.pack.version !== 'string' || manifest.pack.version.trim() === ''
+-      || typeof manifest.pack.digest !== 'string' || manifest.pack.digest.trim() === '') {
+-      throw new Error('manifest pack metadata is malformed')
+-    }
+-    pack = {
+-      name: manifest.pack.name,
+-      version: manifest.pack.version,
+-      digest: manifest.pack.digest,
+-      behaviorDigest: typeof manifest.pack.behaviorDigest === 'string' ? manifest.pack.behaviorDigest : null,
+-      assetsDigest: typeof manifest.pack.assetsDigest === 'string' ? manifest.pack.assetsDigest : null,
+-    }
+-  }
+-  let excluded: string[] = []
+-  if (manifest.excluded !== undefined) {
+-    if (!Array.isArray(manifest.excluded) || manifest.excluded.some((item): boolean => typeof item !== 'string')) {
+-      throw new Error('manifest excluded must be an array of strings')
+-    }
+-    excluded = (manifest.excluded as unknown[]).filter((item): item is string => typeof item === 'string')
+-  }
+   return {
+     schema: manifest.schema,
+     kind: manifest.kind,
+@@ -119,9 +96,9 @@ function validateManifest(manifest: unknown): ExportManifest {
+       run_schema_version: typeof caseRec.run_schema_version === 'number' ? caseRec.run_schema_version : null,
+       run_type: asText(caseRec.run_type),
+     },
+-    pack,
++    pack: null,
+     files: validFiles,
+-    excluded,
++    excluded: [],
+   }
+ }
+```
 
 ## 修复关联
 

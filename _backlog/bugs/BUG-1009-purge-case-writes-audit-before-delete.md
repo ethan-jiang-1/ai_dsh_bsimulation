@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-transactional-rollback
 ---
 
@@ -60,11 +60,128 @@ C-13 OBSERVED: {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/case/case-archive.spec.ts -t "purgeCase does not record a completed purge audit when deletion fails"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/case/case-archive.spec.ts -t "purgeCase does not record a completed purge audit when deletion fails"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1009-purge-case-writes-audit-before-delete` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/case-archive.ts a/packages/bizsim-pack/src/lib/case-archive.ts
+index 0e020990..0a39ad8a 100644
+--- b/packages/bizsim-pack/src/lib/case-archive.ts
++++ a/packages/bizsim-pack/src/lib/case-archive.ts
+@@ -1,10 +1,7 @@
+-import fs from 'node:fs'
+ import path from 'node:path'
+ import {
+   appendAuditRecord,
+-  assertAuditWritable,
+   ensurePrivateDir,
+-  lstatOrNull,
+   pathExists,
+   readOptionalJson,
+   removeDirIfEmpty,
+@@ -206,25 +203,6 @@ export function purgeCase(
+       if (state.run_id !== id) throw new Error(`run id mismatch: ${state.run_id} != ${id}`)
+       const archiveDir = path.dirname(resolvedSource)
+       try {
+-        assertAuditWritable(archiveDir, AUDIT_FILE)
+-      } catch (error) {
+-        throw new Error(`purge audit failed; the archived case is unchanged: ${errorMessageOf(error)}`)
+-      }
+-      // Stage deletion with same-directory renames so an audit write failure
+-      // (e.g. ENOSPC) restores the archived case intact without leaving a
+-      // completed purge audit behind (BUG-787, BUG-1009).
+-      const nonce = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+-      const stagedCase = path.join(archiveDir, `.purge-${nonce}`)
+-      const sidecar = sidecarFor(resolvedSource)
+-      const stagedSidecar = path.join(archiveDir, `.purge-${nonce}.json`)
+-      const hasSidecar = lstatOrNull(sidecar) !== null
+-      fs.renameSync(resolvedSource, stagedCase)
+-      let sidecarMoved = false
+-      try {
+-        if (hasSidecar) {
+-          fs.renameSync(sidecar, stagedSidecar)
+-          sidecarMoved = true
+-        }
+         appendAuditRecord(archiveDir, AUDIT_FILE, {
+           schema: 1,
+           run_id: state.run_id,
+@@ -232,14 +210,10 @@ export function purgeCase(
+           purged_at: new Date().toISOString(),
+         })
+       } catch (error) {
+-        if (sidecarMoved) {
+-          try { fs.renameSync(stagedSidecar, sidecar) } catch { /* best-effort rollback */ }
+-        }
+-        try { fs.renameSync(stagedCase, resolvedSource) } catch { /* best-effort rollback */ }
+         throw new Error(`purge audit failed; the archived case is unchanged: ${errorMessageOf(error)}`)
+       }
+-      removePathForce(stagedCase, { recursive: true })
+-      if (sidecarMoved) removePathForce(stagedSidecar)
++      removePathForce(resolvedSource, { recursive: true })
++      removePathForce(sidecarFor(resolvedSource))
+       return { purged: resolvedSource, runId: state.run_id }
+     },
+   )
+diff --git b/packages/bizsim-pack/src/lib/case-ops.ts a/packages/bizsim-pack/src/lib/case-ops.ts
+index d0679b96..01d913c4 100644
+--- b/packages/bizsim-pack/src/lib/case-ops.ts
++++ a/packages/bizsim-pack/src/lib/case-ops.ts
+@@ -378,7 +378,8 @@ export function renameDirWithRollback<T>(
+   }
+ }
+ 
+-function openAuditAppend(archiveDir: string, fileName: string): number {
++/** Append one JSONL record to a symlink-refused file opened with O_NOFOLLOW. */
++export function appendAuditRecord(archiveDir: string, fileName: string, row: Record<string, unknown>): void {
+   ensurePrivateDir(archiveDir, 0o700)
+   const file = path.join(archiveDir, fileName)
+   const leaf = lstatOrNull(file)
+@@ -390,8 +391,9 @@ function openAuditAppend(archiveDir: string, fileName: string): number {
+   }
+   const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = fs.constants
+   const flags = O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW
++  let fd: number
+   try {
+-    return fs.openSync(file, flags, 0o600)
++    fd = fs.openSync(file, flags, 0o600)
+   } catch (error) {
+     const code = errorCodeOf(error)
+     if (code === 'ELOOP' || code === 'EMLINK') {
+@@ -401,17 +403,6 @@ function openAuditAppend(archiveDir: string, fileName: string): number {
+     // host path or the errno (BUG-787).
+     throw new GrammarError(RULE.ATOMIC, `cannot append ${fileName}: ${fsFailureClauseOf(error)}`)
+   }
+-}
+-
+-/** Preflight one JSONL audit sink without appending a row. */
+-export function assertAuditWritable(archiveDir: string, fileName: string): void {
+-  const fd = openAuditAppend(archiveDir, fileName)
+-  fs.closeSync(fd)
+-}
+-
+-/** Append one JSONL record to a symlink-refused file opened with O_NOFOLLOW. */
+-export function appendAuditRecord(archiveDir: string, fileName: string, row: Record<string, unknown>): void {
+-  const fd = openAuditAppend(archiveDir, fileName)
+   try {
+     fs.writeSync(fd, `${JSON.stringify(row)}\n`)
+   } catch (error) {
+@@ -583,11 +574,8 @@ export function withExternalCaseOutput<T>(
+   { caseDir, out = null, defaultOut = null, force = false, allowOverwrite = false, label = 'output' }: ExternalOutputOptions,
+   produceFn: (target: string, helpers: ExternalOutputHelpers) => T | string | Buffer,
+ ): T | string {
+-  if (out !== null && (typeof out !== 'string' || out.trim() === '')) {
+-    throw new Error(`${label} path must be a non-empty string`)
+-  }
+   const fallback = defaultOut ?? ''
+-  const target = out !== null ? path.resolve(out) : path.resolve(fallback)
++  const target = out ? path.resolve(out) : path.resolve(fallback)
+   assertOutputOutsideCase(caseDir, target, { label })
+   assertNoOutputParentSymlinks(target, label)
+   const existsMessage = `${label} exists: ${target}; pass --force to replace it`
+```
 
 ## 修复关联
 

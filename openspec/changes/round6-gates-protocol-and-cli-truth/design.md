@@ -37,7 +37,7 @@
 | `BUG-1010` | `routeExhausted === true` | `phaseSkill`/`reviewedGate`/`structure` emitted active skill/gate | `tests/lib/cockpit/reachability.spec.ts` :: `phaseSkill and reviewedGate return terminal none when routeExhausted is true` |
 | `BUG-1011` | Post-`accept-pack` `assetsDigest` or `version` drift | `acceptedMatches` stayed `accepted` | `tests/lib/case/pack-id.spec.ts` :: `compareAgentPack applies the same identity tuple rule before and after accept-pack` |
 | `BUG-1012` | `bsim adopt` non-`case-*` dir without `--slug` | Allowed unprefixed run dir | `tests/lib/case/adopt.spec.ts` :: `adopt refuses a non-case-* directory name when --slug is omitted` |
-| `BUG-1013` | Symlinked empty `runDir` or pre-existing empty `runDir` | Entered `create()` or deleted caller dir | `tests/lib/cockpit/new-case.e2e.ts` :: `runWithNewCaseReservation refuses symlinked empty dir and preserves pre-existing empty dir on failure` |
+| `BUG-1013` | Symlinked empty `runDir` (item 2 fixed; item 1 deferred per pinned test `new-case.e2e.ts:149`) | Entered `create()` through symlink | `tests/lib/cockpit/new-case.e2e.ts` :: `runWithNewCaseReservation refuses symlinked empty dir before create()` |
 | `BUG-1014` | Explicit `out: ''` or whitespace | `withExternalCaseOutput` fell back to default path | `tests/lib/case/case-export.spec.ts` :: `withExternalCaseOutput rejects explicit empty out instead of falling back` |
 | `BUG-1015` | Duplicate flags, `--`, `--flag=val`, `--unknown --help` | Silent overwrite / false help exit 0 | `tests/cli/commands.spec.ts` :: `parseCommand rejects duplicate flags and handles --, --flag=val, and unknown flag before --help` |
 | `BUG-1061` | Prompt/skill/scaffold/CLI drift vs runtime gates | Missing `validated_by`, `research_approve`, `comparisonSet`, H0 order, `PHASES.md` gates | `tests/checks/gates/surface-source.test.ts` :: `validator preset/skill name validated_by, decide usage matches DECISION_TYPES, and reference docs match phase-gates and multi-member PEV-C` |
@@ -52,7 +52,7 @@
 - **No import cycle between `gates/structure.ts` and `navigation.ts`**: `gates/structure.ts` imports `retryExhausted` directly from `../decisions.ts` instead of `routeExhausted` from `../navigation.ts` (since `navigation.ts` imports `./check.ts`).
 - **Two-phase staged `purgeCase`**: `purgeCase` preflights `_audit.jsonl` via `openAuditAppend` (reusing `GrammarError(RULE.ATOMIC, ...)` error mapping), renames the archived case and sidecar to `.purge-<nonce>`, appends `_audit.jsonl`, restores both renames on any write error (e.g. `ENOSPC`), and removes the staged entries only after audit append succeeds.
 - **`hasStrongOpposeH1Option`**: strips `## Unanswered` (and `Unanswered:` inline line) using JS-valid regex (`(?![\s\S])` instead of PCRE `\Z`), then strips negated `evidence`/`rerun`/`conditional` phrases before matching — keeping valid options in `## Conditions`, `## Dissent`, `## Consensus`, or trailing `H1 option:` lines.
-- **Backward-compatible `acceptedMatches`**: enforces `name`, `version`, and `assets_digest` whenever present on `pack_accept` (all real `acceptPackForRun` records emit them), while preserving legacy records without `assets_digest` pinned by `tests/lib/case/pack-id.spec.ts:107`.
+- **Backward-compatible `acceptedMatches`**: enforces `name`, `version`, and `assets_digest` whenever present on `pack_accept` (`acceptPackForRun` emits `digest`, `behavior_digest`, `assets_digest`, and `version`), while preserving legacy records without `assets_digest` pinned by `tests/lib/case/pack-id.spec.ts:107`.
 - **Test-only raw tar fixture builder**: `tests/helpers/raw-tar.ts` builds duplicate/case-colliding tar bytes purely for negative `readTar`/`importCase` tests so `buildTar` strictly rejects duplicates.
 - **`BUG-1006` closed `不修`**: `run-settings.spec.ts:109`, `round1-protocol-evidence.spec.ts:354`, and `routes-adversarial.spec.ts:761` pin `writeRunSettings` preserving `locale` on `null`/invalid values while `routes.ts:694-705` already returns HTTP `400` on invalid locales.
 
@@ -63,7 +63,7 @@
 | `publishRun` receipt/status | rejects missing receipt | rejects `seq: null` even on unreadable log | rejects `blocked`/`superseded`/`draft_by_agent` v7-v12 | requires post-invalidation event | verifies receipt belongs to current session/watermark | re-present + retry succeeds |
 | `purgeCase` audit & delete | requires `--yes` and `--id` | refuses non-regular / symlink `_audit.jsonl` | preserves legacy `G19: cannot append` messages | staged `.purge-*` rename before audit | n/a | audit write failure restores case intact |
 | `acceptedMatches` pack identity | `false` when null | rejects mismatched `assets_digest`/`version`/`name` | legacy record without `assets_digest` keeps digest check | real `acceptPackForRun` tuple enforced strictly | n/a | re-run `accept-pack` after drift |
-| `runWithNewCaseReservation` | creates fresh dir | refuses symlinked empty dir | preserves pre-existing empty dir | cleans newly created dir on failure | n/a | retry succeeds once lock cleared |
+| `runWithNewCaseReservation` | creates fresh dir | refuses symlinked empty dir | item 1 (pre-existing empty dir removal) pinned by `new-case.e2e.ts:149` | cleans newly created dir on failure | n/a | retry succeeds once lock cleared |
 
 | Governance guard | symlink | 不可读输入 |
 |---|---|---|

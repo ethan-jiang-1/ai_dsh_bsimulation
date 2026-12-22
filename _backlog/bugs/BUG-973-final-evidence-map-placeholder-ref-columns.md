@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-gate-placeholder
 ---
 
@@ -43,7 +43,66 @@ Boundary：只要引用列中至少有一列包含真实的非占位引用（例
 
 ## 红绿证据
 
-待调查与修复。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
+
+- 先红: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "FINAL Evidence map rejects rows where all reference columns are placeholders"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "FINAL Evidence map rejects rows where all reference columns are placeholders"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-973-final-evidence-map-placeholder-ref-columns` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/final.ts a/packages/bizsim-pack/src/lib/gates/final.ts
+index 1cfbf2d5..2ab8ccaa 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.ts
++++ a/packages/bizsim-pack/src/lib/gates/final.ts
+@@ -127,13 +127,13 @@ function referenceErrors(runDir: string, text: string): string[] {
+   const errors: string[] = []
+   const basis = basisIds(runDir)
+   const sources = sourceIds(runDir)
+-  for (const ref of new Set([...text.matchAll(/(?<![A-Za-z0-9_])B-\d+/g)].map(match => match[0]))) {
++  for (const ref of new Set([...text.matchAll(/B-\d+/g)].map(match => match[0]))) {
+     if (!basis.has(ref)) errors.push(`FINAL cites ${ref}, which is not in basis/basis.json`)
+   }
+-  for (const ref of new Set([...text.matchAll(/(?<![A-Za-z0-9_])SRC-\d+/g)].map(match => match[0]))) {
++  for (const ref of new Set([...text.matchAll(/SRC-\d+/g)].map(match => match[0]))) {
+     if (!sources.has(ref)) errors.push(`FINAL cites ${ref}, which is not in basis/sources.json`)
+   }
+-  for (const ref of new Set([...text.matchAll(/(?<![A-Za-z0-9_])DEC-\d+/g)].map(match => match[0]))) {
++  for (const ref of new Set([...text.matchAll(/DEC-\d+/g)].map(match => match[0]))) {
+     if (!decisionExists(runDir, ref)) errors.push(`FINAL cites ${ref}, which is not in decisions/DECISIONS.md`)
+   }
+   for (const file of extractEvidenceFiles(text)) {
+@@ -175,10 +175,10 @@ function checkSourceMap(text: string, statuses: ReadonlyMap<string, string>, err
+     const claim = cells[c0] ?? ''
+     if (!claim) errors.push('FINAL Evidence map row has no claim')
+     else if (isPlaceholderText(claim)) errors.push(`FINAL Evidence map row claim "${claim}" is a placeholder`)
+-    if (cells.slice(1).every(cell => isPlaceholderText(cell))) {
++    if (cells.slice(1).every(cell => !cell.trim())) {
+       errors.push(`FINAL Evidence map row "${claim || '?'}" names no basis, judgment, decision, or evidence`)
+     }
+-    const dids = [...new Set(cells.flatMap(cell => [...cell.matchAll(/(?<![A-Za-z0-9_])D-\d+/g)].map(match => match[0])))]
++    const dids = [...new Set(cells.flatMap(cell => [...cell.matchAll(/D-\d+/g)].map(match => match[0])))]
+     checkDids(dids, statuses, errors, `FINAL source map ${claim || '?'}`)
+   }
+ }
+@@ -317,7 +317,7 @@ function checkFinalInner(runDir: string): GateCheckResult {
+ 
+     const keyJudgments = sectionBody(text, 'Key judgments')
+     if (keyJudgments !== null) {
+-      const refs = [...new Set([...keyJudgments.matchAll(/(?<![A-Za-z0-9_])D-\d+/g)].map(match => match[0]))]
++      const refs = [...new Set([...keyJudgments.matchAll(/D-\d+/g)].map(match => match[0]))]
+       checkDids(refs, statuses, errors, 'FINAL Key judgments')
+     }
+     checkSourceMap(text, statuses, errors)
+@@ -333,7 +333,7 @@ function checkFinalInner(runDir: string): GateCheckResult {
+ 
+   const human = sectionBody(text, 'Human decision record')
+   if (human !== null) {
+-    const ids = [...new Set([...human.matchAll(/(?<![A-Za-z0-9_])DEC-\d+/g)].map(match => match[0]))]
++    const ids = [...new Set([...human.matchAll(/DEC-\d+/g)].map(match => match[0]))]
+     if (ids.length === 0) errors.push('FINAL Human decision record has no DEC-* reference')
+     for (const id of ids) {
+       if (!decisionExists(runDir, id)) errors.push(`FINAL Human decision record cites ${id}, which is not in decisions/DECISIONS.md`)
+```
 
 ## 修复关联
 

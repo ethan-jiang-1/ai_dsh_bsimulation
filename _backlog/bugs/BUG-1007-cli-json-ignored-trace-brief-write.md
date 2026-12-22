@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-cli-flags-contract
 ---
 
@@ -74,11 +74,89 @@ BRIEF_OUT="de289b5bf7583d607c03a3113c22b3c387df4ebb5748997ec65591cbd63db7ca\n"
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/cli/commands.spec.ts -t "trace --events/--write and brief --write honor --json or reject it explicitly"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/cli/commands.spec.ts -t "trace --events/--write and brief --write honor --json or reject it explicitly"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1007-cli-json-ignored-trace-brief-write` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/brief.ts a/packages/bizsim-pack/scripts/bsim/commands/brief.ts
+index 99ae36a5..3bac51ab 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/brief.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/brief.ts
+@@ -16,11 +16,7 @@ export const brief = {
+     if (flags.write) {
+       const result = withGuardedCaseLock(runDir, () => writeBrief(runDir))
+       if (!result.ok) throw new Error(result.errors.join('; '))
+-      if (flags.json) {
+-        process.stdout.write(`${JSON.stringify({ ok: true, digest: result.digest }, null, 2)}\n`)
+-      } else {
+-        process.stdout.write(`${result.digest}\n`)
+-      }
++      process.stdout.write(`${result.digest}\n`)
+       return 0
+     }
+     const status = briefStatus(runDir)
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+index cbca615a..f9d0dc94 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+@@ -8,7 +8,7 @@ import { asText, errorMessageOf } from '../../../src/lib/value.ts'
+ 
+ /** CLI command for `bsim decide <runDir> ...`. */
+ export const decide = {
+-  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|research_approve|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--call-id <id>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',
++  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--call-id <id>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',
+   positionalMax: 1,
+   flags: {
+     type: { type: 'string' },
+@@ -175,11 +175,7 @@ export const trace = {
+     if (flags.events) {
+       const facts = traceFacts(runDir)
+       if (!facts.state.session_id) {
+-        if (flags.json) {
+-          process.stdout.write(`${JSON.stringify({ session_id: null, events: [], error: 'no session linked' }, null, 2)}\n`)
+-        } else {
+-          process.stdout.write('no session linked; run bsim session <run> --id <sessionId>, then retry\n')
+-        }
++        process.stdout.write('no session linked; run bsim session <run> --id <sessionId>, then retry\n')
+         return 0
+       }
+       if (facts.logError) {
+@@ -203,24 +199,15 @@ export const trace = {
+       const tail = flags.tail === undefined ? 50 : Number(flags.tail)
+       if (!Number.isInteger(tail) || tail <= 0) throw new Error('--tail must be a positive integer')
+       const rows = traceEvents(runDir, { limit: tail })
+-      if (flags.json) {
+-        process.stdout.write(`${JSON.stringify({ session_id: facts.state.session_id, events: rows }, null, 2)}\n`)
+-      } else {
+-        if (rows.length === 0) process.stdout.write('no session log to replay\n')
+-        for (const row of rows) {
+-          // Full ISO instant: a symptom timeline can span midnight, and HH:MM:SS
+-          // alone is ambiguous when grepping across days.
+-          const when = row.time ? new Date(row.time).toISOString() : '--'
+-          process.stdout.write(`${when} ${row.type.padEnd(18)} ${row.detail}\n`)
+-        }
++      if (rows.length === 0) process.stdout.write('no session log to replay\n')
++      for (const row of rows) {
++        // Full ISO instant: a symptom timeline can span midnight, and HH:MM:SS
++        // alone is ambiguous when grepping across days.
++        const when = row.time ? new Date(row.time).toISOString() : '--'
++        process.stdout.write(`${when} ${row.type.padEnd(18)} ${row.detail}\n`)
+       }
+     } else if (flags.write) {
+-      const written = writeTrace(runDir)
+-      if (flags.json) {
+-        process.stdout.write(`${JSON.stringify({ wrote: written }, null, 2)}\n`)
+-      } else {
+-        process.stdout.write(`wrote ${written}\n`)
+-      }
++      process.stdout.write(`wrote ${writeTrace(runDir)}\n`)
+     } else if (flags.json) {
+       process.stdout.write(`${JSON.stringify(traceFacts(runDir), null, 2)}\n`)
+     } else {
+```
 
 ## 修复关联
 

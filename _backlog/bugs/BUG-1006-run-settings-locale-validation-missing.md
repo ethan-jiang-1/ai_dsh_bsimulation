@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 不修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -64,11 +64,11 @@ C-10 OBSERVED: {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+**闭环结论：`不修`（与既有契约测试直接冲突）**
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- `tests/lib/run/run-settings.spec.ts:109` (`a null or invalid locale keeps the recorded interface locale`) 显式锁定 `writeRunSettings(ws, { pace: 'fast', locale: null })` 与 `writeRunSettings(ws, { pace: 'slow', locale: 'fr' })` 必须成功且保留原有 `locale: 'en'`。
+- `tests/lib/run/round1-protocol-evidence.spec.ts:354` 显式锁定 `writeRunSettings(ws, { locale: null }).locale === 'en'`。
+- 唯一对外 HTTP 入口 `POST /bizsim/run-settings`（`packages/bizsim-pack/src/cockpit/routes.ts:694-705`）已由 `tests/lib/cockpit/routes-adversarial.spec.ts:761`（`BUG-454`）锁定对非法 `locale` 返回 `400`（`code: 'invalid-settings-value'`, `field: 'locale'`）。
 
 ## 修复关联
 

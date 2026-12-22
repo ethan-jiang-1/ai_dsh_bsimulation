@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-gate-column-lookup
 ---
 
@@ -48,7 +48,55 @@ Boundary：规范列顺序下 `status` 位于索引 6 时的 `'draft'` / `'settl
 
 ## 红绿证据
 
-待调查与修复。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
+
+- 先红: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "judgmentState resolves status column by header after reorder"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "judgmentState resolves status column by header after reorder"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-971-brief-readiness-hardcoded-status-column` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/brief-readiness.ts a/packages/bizsim-pack/src/lib/brief-readiness.ts
+index 42d031a8..8928a7c6 100644
+--- b/packages/bizsim-pack/src/lib/brief-readiness.ts
++++ a/packages/bizsim-pack/src/lib/brief-readiness.ts
+@@ -1,6 +1,6 @@
+ import path from 'node:path'
+ import { stateSchemaVersion } from './compat.ts'
+-import { parseDocument, registerColumn, registerTable } from './document.ts'
++import { parseDocument, registerRows } from './document.ts'
+ import { readState, type RunState } from './state.ts'
+ import { caseFiles, isArtifactReadError } from './read.ts'
+ import { errorMessageOf, isRecord } from './value.ts'
+@@ -52,25 +52,17 @@ export interface ReadinessOptions {
+ export function judgmentState(runDir: string): 'draft' | 'settled' {
+   const file = path.join(runDir, 'assessment/DECISIONS.md')
+   const files = caseFiles(runDir)
+-  let table: ReturnType<typeof registerTable> = null
++  let rows: string[][] = []
+   try {
+     if (!files.exists(file)) return 'draft'
+-    table = registerTable(parseDocument(files.read(file)))
++    rows = registerRows(parseDocument(files.read(file)), /^D-\d+$/)
+   } catch (error) {
+     if (!isArtifactReadError(error)) throw error
+     return 'draft'
+   }
+-  if (!table) return 'draft'
+-  const statusCol = registerColumn(table.headers, 'status')
+-  const idCol = registerColumn(table.headers, 'd-id')
+-  const resolvedIdCol = idCol >= 0 ? idCol : 0
+-  if (statusCol < 0) return 'draft'
+-  const rows = table.data
+-    .map(cells => cells.map(cell => cell.trim()))
+-    .filter(cells => /^D-\d+$/.test(cells[resolvedIdCol] ?? ''))
+   if (rows.length === 0) return 'draft'
+   for (const cells of rows) {
+-    if (!['accepted', 'revised'].includes((cells[statusCol] ?? '').trim())) return 'draft'
++    if (!['accepted', 'revised'].includes(cells[6] ?? '')) return 'draft'
+   }
+   return 'settled'
+ }
+```
 
 ## 修复关联
 

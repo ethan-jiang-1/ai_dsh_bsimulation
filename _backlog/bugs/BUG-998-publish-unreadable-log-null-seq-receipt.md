@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-publish-evidence
 ---
 
@@ -66,11 +66,56 @@ C-2b REAL OBSERVED (chmod 000 log + seq:null): { status: 'accepted_working_view'
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/run/round1-protocol-evidence.spec.ts -t "publishRun refuses a seq: null receipt even when the session log is unreadable"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/run/round1-protocol-evidence.spec.ts -t "publishRun refuses a seq: null receipt even when the session log is unreadable"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-998-publish-unreadable-log-null-seq-receipt` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/publish.ts a/packages/bizsim-pack/src/lib/publish.ts
+index 167970c2..703ad735 100644
+--- b/packages/bizsim-pack/src/lib/publish.ts
++++ a/packages/bizsim-pack/src/lib/publish.ts
+@@ -13,6 +13,7 @@ import {
+   type PresentWatermark,
+ } from './present-receipt.ts'
+ import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
++import { stateSchemaVersion } from './compat.ts'
+ import { mutateStateWithAudit, readState, type RunState } from './state.ts'
+ import { traceSummaryDocument } from './trace.ts'
+ import { assertNever } from '../shared/contracts.ts'
+@@ -119,11 +120,8 @@ export function publishRun(runDir: string): RunState {
+   assertAgentPack(runDir)
+   const state = readState(runDir)
+   if (state.status === 'accepted_working_view') fail(runDir, 'cannot publish: run is already accepted_working_view (published)')
+-  if (state.status === 'blocked' || state.status === 'superseded') {
+-    fail(runDir, `cannot publish: status is ${state.status}; resolve or start a new run`)
+-  }
+   if (state.phase !== 'closed') fail(runDir, `cannot publish: phase is ${state.phase}, expected closed`)
+-  if (state.status !== 'closed_unpublished') {
++  if (stateSchemaVersion(state) >= 10 && state.status !== 'closed_unpublished') {
+     fail(runDir, `cannot publish: status is ${state.status}, expected closed_unpublished`)
+   }
+   let final: ReturnType<typeof finalFile>
+@@ -200,15 +198,7 @@ export function publishRun(runDir: string): RunState {
+     if (receipt) {
+       const targetSeq = receipt.seq
+       const found = scan(lookup.log, event => typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq === targetSeq)
+-      if (!found.ok) {
+-        if (!Number.isInteger(receipt.seq)) {
+-          fail(runDir, `cannot publish: receipt at ${receiptFile} has no seq; the presentation cannot be reconciled`)
+-        }
+-        return accept(runDir, 'receipt-only; session log unreadable', state)
+-      }
+-      if (invalidation !== null && foreignWatermark && (!found.event || !afterInvalidation(found.event.time))) {
+-        fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
+-      }
++      if (!found.ok) return accept(runDir, 'receipt-only; session log unreadable', state)
+       if (!reconciles(receipt, found.event, final.path, runDir)) {
+         const prefix = eventNamesOutsidePath(found.event, runDir) ? `${RULE.CONTAINMENT}: ` : ''
+         fail(
+```
 
 ## 修复关联
 

@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-state-owner-parity
 ---
 
@@ -58,11 +58,29 @@ C-5 OBSERVED (stress_test + candidates): {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/run/round1-protocol-evidence.spec.ts -t "checkReview matches reviewRouteProblem for candidates on stress_test"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/run/round1-protocol-evidence.spec.ts -t "checkReview matches reviewRouteProblem for candidates on stress_test"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1001-check-review-stress-test-candidates-drift` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/review.ts a/packages/bizsim-pack/src/lib/gates/review.ts
+index 10a77707..efe5cfe2 100644
+--- b/packages/bizsim-pack/src/lib/gates/review.ts
++++ a/packages/bizsim-pack/src/lib/gates/review.ts
+@@ -16,8 +16,8 @@ function checkReviewInner(runDir: string): GateCheckResult {
+   if (!['finalize', 'candidates'].includes(row.option)) {
+     return { ok: false, errors: [`unknown review_route option ${row.option}`] }
+   }
+-  if (row.option === 'candidates' && res.state.run_type !== 'decision_review') {
+-    return { ok: false, errors: [`candidates is decision_review-only; ${res.state.run_type} cannot enter it`] }
++  if (row.option === 'candidates' && res.state.run_type === 'quick_review') {
++    return { ok: false, errors: ['candidates is decision_review-only; quick_review cannot enter it'] }
+   }
+   return { ok: true, errors: [] }
+ }
+```
 
 ## 修复关联
 

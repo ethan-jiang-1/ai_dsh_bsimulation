@@ -73,19 +73,29 @@ const FALSE_UNANIMITY = new RegExp([
 const NO_DISSENT = /^(?:none|no dissent|n\/a|—|-|无|无分歧|无异议|暂无|没有分歧)$/i
 
 const UNANIMOUS_SUPPORT_NEGATED_EN = new RegExp([
-  '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose[sd]?|strong_oppose|conditional(?:ly)?|reject(?:s|ed|ing)?|veto(?:es|ed|ing)?|declin(?:e|es|ed)\\s+to|refus(?:e|es|ed)\\s+to|fail(?:s|ed)\\s+to|unable\\s+to)\\b',
+  '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose[sd]?|strong_oppose|conditional(?:ly)?|reject(?:s|ed|ing)?|veto(?:es|ed|ing)?'
+  + '|declin(?:e|es|ed)\\s+to|refus(?:e|es|ed)\\s+to|fail(?:s|ed)\\s+to|unable\\s+to)\\b',
   '\\b(?:neither|zero)\\s+(?:[A-Za-z-]+\\s+){0,3}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|support(?:s|ed)?|recommend(?:s|ed)?)\\b',
-  '\\b(?:do(?:es)?\\s+not|did\\s+not|can\\s+not|could\\s+not|will\\s+not|would\\s+not|should\\s+not|must\\s+not|may\\s+not|might\\s+not|is\\s+not|are\\s+not|was\\s+not|were\\s+not|cannot|(?:ca|wo|do|does|did|could|would|should|must|is|are|was|were|has|have|had|need|ai)n[\\x27\\u2019]t|not|never)\\b[^.!?;]{0,40}\\b(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
-  '\\bno\\s+(?!(?:split\\s+)?(?:dissent|disagreement|objection|opposition)\\b)(?:[A-Za-z-]+\\s+){0,3}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
-  '\\b(?:nobody|none|no-one)\\b[^.!?;]{0,30}\\b(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
-  '\\bwithout\\s+(?:[A-Za-z-]+\\s+){0,3}(?:approv(?:ing|e|es|ed)|endors(?:ing|e|es|ed)|recommend(?:ing|s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
-  '\\b(?:approv(?:e|es|ed)|endors(?:e|es|ed))\\s+(?:nothing|rejecting|rejection|opposition)\\b',
+  '\\b(?:do(?:es)?\\s+not|did\\s+not|can\\s+not|could\\s+not|will\\s+not|would\\s+not|should\\s+not|must\\s+not|may\\s+not'
+  + '|might\\s+not|is\\s+not|are\\s+not|was\\s+not|were\\s+not|cannot'
+  + '|(?:ca|wo|do|does|did|could|would|should|must|is|are|was|were|has|have|had|need|ai)n[\\x27\\u2019]t|not|never)\\b'
+  + '[^.!?;]{0,40}\\b(?:support(?:s|ed)?|approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
+  '\\bno\\s+(?!(?:split\\s+)?(?:dissent|disagreement|objection|opposition)\\b)(?:[A-Za-z-]+\\s+){0,3}'
+  + '(?:support(?:s|ed)?|approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
+  '\\b(?:nobody|none|no-one)\\b[^.!?;]{0,30}'
+  + '(?:support(?:s|ed)?|approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
+  '\\bwithout\\s+(?:[A-Za-z-]+\\s+){0,3}'
+  + '(?:support(?:ing|s|ed)?|approv(?:ing|e|es|ed)|endors(?:ing|e|es|ed)|recommend(?:ing|s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
+  '\\b(?:support(?:s|ed)?|approv(?:e|es|ed)|endors(?:e|es|ed))\\s+(?:nothing|rejecting|rejection|opposition)\\b',
   '\\?\\s*no\\b',
-  '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不(?:支持|同意|赞成|通过)|未(?:获)?(?:通过|同意|赞成|支持)|(?:无人|没有[^，,。；;]{0,8})(?:支持|同意|赞成|通过)',
+  '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不(?:再|作|予|能|会|愿|再予)?(?:支持|同意|赞成|通过)'
+  + '|未(?:获)?(?:通过|同意|赞成|支持)|(?:无人|没有[^，,。；;]{0,8})(?:支持|同意|赞成|通过)',
 ].join('|'), 'i')
 
 const UNANIMOUS_OPPOSE_CONTRADICT = new RegExp([
-  '(?<!\\b(?:not|no|never|without|neither|zero|nobody|none)\\s+(?:(?:seat|panelist|member|one|three|all)\\s+){0,2})\\b(?:support(?:s|ed)?|strong_support|approv(?:e|es|ed)|endors(?:e|es|ed))\\b',
+  '(?<!\\b(?:not|no|never|without|neither|zero|nobody|none)\\s+'
+  + '(?:(?:of|the|them|a|single|seats?|panelists?|members?|one|three|all)\\s+){0,4})'
+  + '\\b(?:support(?:s|ed)?|strong_support|approv(?:e|es|ed)|endors(?:e|es|ed))\\b',
 ].join('|'), 'i')
 
 interface UnanimousRule {
@@ -180,10 +190,14 @@ function hasStrongOpposeH1Option(text: string): boolean {
     .replace(/^##\s+unanswered\b[\s\S]*?(?=^##\s+|(?![\s\S]))/gim, ' ')
     .replace(/^(?:[-*]\s*)?unanswered\s*[:：][^\n]*$/gim, ' ')
     .toLowerCase()
+  const negatedH1Re = new RegExp([
+    '\\b(?:no|without|zero|lacks?|do(?:es)?\\s+not|cannot|can\\s+not|never|not)\\s+',
+    '(?:new\\s+|more\\s+|further\\s+)?(?:evidence|rerun|re-?run|conditional)\\b',
+  ].join(''), 'g')
   const cleaned = withoutUnanswered
-    .replace(/\b(?:no|without|zero|lacks?)\s+(?:new\s+|more\s+|further\s+)?(?:evidence|rerun|re-?run|conditional)\b/g, ' ')
-    .replace(/(?:无|没有|缺乏)(?:新|更多)?(?:证据|重跑|有条件)/g, ' ')
-  return /evidence|rerun|re-?run|conditional|证据|重跑|有条件/.test(cleaned)
+    .replace(negatedH1Re, ' ')
+    .replace(/(?:无|没有|缺乏|不)(?:新|更多)?(?:证据|重跑|有条件)/g, ' ')
+  return /\b(?:evidence|rerun|re-?run|conditional)\b|证据|重跑|有条件/.test(cleaned)
 }
 
 /** The chair's consensus and dissent must agree with the verdict values (BUG-156, BUG-320, BUG-341, BUG-419, BUG-463, BUG-464). */

@@ -1497,7 +1497,11 @@ test('panel gate rejects negated and contradictory unanimous consensus prose', (
     'Zero panelists support this proposal.',
     'The panel conditionally supports launch.',
     'Do the seats support launch? No.',
+    'All three seats do not support proceeding.',
+    'All three seats cannot support this plan.',
+    'The panel does not support launch.',
     '三席一致不同意推进。',
+    '三席不予支持。',
     '无人支持该方案。',
   ]
   for (const consensus of cases) {
@@ -1578,6 +1582,13 @@ test('panel gate rejects strong_oppose when only negated evidence appears in Una
   const bad = runGate(runDir, 'panel')
   assert.equal(bad.ok, false)
   assert.match(bad.errors.join('; '), /strong_oppose/)
+
+  fs.writeFileSync(
+    path.join(runDir, 'panel/PANEL.md'),
+    '# PANEL\n\nConsensus: All seats strongly oppose.\nDissent: none.\nConditions: None; do not rerun; unconditional rejection.\n\n## Unanswered\n\nNo evidence exists for this market.\n',
+    'utf8',
+  )
+  assert.equal(runGate(runDir, 'panel').ok, false, 'do not rerun and unconditional must not count as H1 options')
 
   fs.writeFileSync(
     path.join(runDir, 'panel/PANEL.md'),

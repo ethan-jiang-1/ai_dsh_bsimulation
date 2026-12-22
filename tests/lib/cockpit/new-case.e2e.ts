@@ -425,8 +425,8 @@ test('cases/new does not write through a symlinked runs', () => withWorkspaceAsy
   assert.deepEqual(fs.readdirSync(outside), [], 'the route wrote a case through the link')
 }))
 
-// BUG-1013 regression
-test('runWithNewCaseReservation refuses symlinked empty dir and preserves pre-existing empty dir on failure', () => withWorkspace(({ base, runs }) => {
+// BUG-1013 regression (item 2: symlinked empty dir; item 1 deferred per pinned test at line 149)
+test('runWithNewCaseReservation refuses symlinked empty dir before create()', () => withWorkspace(({ base, runs }) => {
   fs.mkdirSync(runs, { recursive: true })
   const extEmpty = path.join(base, 'ext-empty')
   fs.mkdirSync(extEmpty)

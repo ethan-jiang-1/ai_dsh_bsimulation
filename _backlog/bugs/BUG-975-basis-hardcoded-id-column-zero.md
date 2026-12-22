@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-gate-column-lookup
 ---
 
@@ -42,7 +42,32 @@ Boundary：规范列顺序下跨表（例如冲突表）对 `B-*` 的检查必�
 
 ## 红绿证据
 
-待调查与修复。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
+
+- 先红: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "basis gate accepts reordered Basis Items columns"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/gates/round4-field-semantics.spec.ts -t "basis gate accepts reordered Basis Items columns"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-975-basis-hardcoded-id-column-zero` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/basis.ts a/packages/bizsim-pack/src/lib/gates/basis.ts
+index 93c2be84..0a11cf63 100644
+--- b/packages/bizsim-pack/src/lib/gates/basis.ts
++++ a/packages/bizsim-pack/src/lib/gates/basis.ts
+@@ -255,12 +255,8 @@ function checkBasisInner(runDir: string): GateCheckResult {
+   }
+ 
+   // A conflict register may be a second human table; the id must still be a
+-  // full basis.json item, so cross-check against header-resolved Basis Items ids
+-  // plus every other table row carrying a B-* id.
+-  const allMarkdownIds = new Set(markdownIds)
+-  for (const cells of registerRows(parseDocument(text), /^B-\d+$/)) {
+-    if (cells[0]) allMarkdownIds.add(cells[0])
+-  }
++  // full basis.json item, so cross-check against every table row in the file.
++  const allMarkdownIds = new Set(registerRows(parseDocument(text), /^B-\d+$/).map(cells => cells[0] ?? ''))
+ 
+   const { jsonIds, jsonItems } = checkJsonView(runDir, errors, frame, requireFrame)
+```
 
 ## 修复关联
 

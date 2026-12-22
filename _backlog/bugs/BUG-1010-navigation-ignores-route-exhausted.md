@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-state-owner-parity
 ---
 
@@ -58,11 +58,73 @@ C-14 OBSERVED: {
 
 ## 红绿证据
 
-待修复阶段补齐（当前状态：`调查中`）。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run tests/lib/cockpit/reachability.spec.ts -t "phaseSkill and reviewedGate return terminal none when routeExhausted is true"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/cockpit/reachability.spec.ts -t "phaseSkill and reviewedGate return terminal none when routeExhausted is true"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-1010-navigation-ignores-route-exhausted` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/structure.ts a/packages/bizsim-pack/src/lib/gates/structure.ts
+index b39c3755..ac1af1b7 100644
+--- b/packages/bizsim-pack/src/lib/gates/structure.ts
++++ a/packages/bizsim-pack/src/lib/gates/structure.ts
+@@ -2,7 +2,7 @@ import path from 'node:path'
+ import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../read.ts'
+ import { basisDigest } from '../digest.ts'
+ import { keyLines, normalizeLines, parseDocument, unfencedText } from '../document.ts'
+-import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, retryExhausted } from '../decisions.ts'
++import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision } from '../decisions.ts'
+ import { hasDecisionTypeAt } from '../ledger.ts'
+ import { stateSchemaVersion } from '../compat.ts'
+ import { phaseGates } from './phase-gates.ts'
+@@ -90,14 +90,6 @@ function compassValue(text: string, field: string): string | null {
+ /** The exact `- Gate:` text the writer derives for this state, or null when the
+  * runtime branch depends on facts the compass does not carry (reviewed). */
+ function reviewedGateText(state: RunState, runDir: string): string {
+-  try {
+-    const members = comparisonSet(runDir)
+-    if (members !== null && retryExhausted(runDir, members)) {
+-      return 'none (decision step; see `reference/PHASES.md`)'
+-    }
+-  } catch {
+-    /* a malformed ledger is reported by review/structure checks */
+-  }
+   const reviewRoute = latestDecision(runDir, 'review_route', ['reviewed'])?.option ?? null
+   const candidateDisposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])?.option ?? null
+   const canDispose = (DECISION_OPTIONS.candidate_disposition ?? []).some(
+diff --git b/packages/bizsim-pack/src/lib/navigation.ts a/packages/bizsim-pack/src/lib/navigation.ts
+index df78118b..bd3b29f9 100644
+--- b/packages/bizsim-pack/src/lib/navigation.ts
++++ a/packages/bizsim-pack/src/lib/navigation.ts
+@@ -90,7 +90,7 @@ function acceptedDecisionOptions(state: RunState, type: string, facts: CompassFa
+  * the state and the recorded review facts.
+  */
+ export function phaseSkill(state: RunState, facts: CompassFacts = {}): string | null {
+-  if (state.status === 'blocked' || state.status === 'superseded' || facts.routeExhausted) return null
++  if (state.status === 'blocked' || state.status === 'superseded') return null
+   if (state.phase === 'reviewed') {
+     const route = facts.reviewRoute ?? null
+     if (route === 'finalize') return 'deliver'
+@@ -106,7 +106,7 @@ export function phaseSkill(state: RunState, facts: CompassFacts = {}): string |
+ }
+ 
+ /** True when the confirmed comparison set has used up its retry budget. */
+-export function routeExhausted(runDir: string): boolean {
++function routeExhausted(runDir: string): boolean {
+   const members = comparisonSet(runDir)
+   return members !== null && retryExhausted(runDir, members)
+ }
+@@ -195,7 +195,7 @@ export function nextGate(state: RunState): CompassGateTarget {
+ 
+ /** The gate set for a reviewed state, once its route is known. */
+ function reviewedGate(state: RunState, facts: CompassFacts = {}): CompassGateTarget {
+-  if (state.status === 'blocked' || state.status === 'superseded' || facts.routeExhausted) return { target: null, gates: [] }
++  if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] }
+   if (facts.reviewRoute === 'stop') return { target: null, gates: [] }
+   const canDispose = acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0
+   if (facts.reviewRoute === 'finalize' || (facts.candidateDisposition && canDispose)) {
+```
 
 ## 修复关联
 

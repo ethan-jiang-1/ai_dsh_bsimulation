@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-gates-protocol-and-cli-truth
 family: round6-brief-contract
 ---
 
@@ -50,7 +50,44 @@ Boundary：合法的 `refs: ["B-001"]`、缺省或 `null` 的 `conditions`、`co
 
 ## 红绿证据
 
-待调查与修复。
+fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
+
+- 先红: `pnpm exec vitest run tests/lib/gates/round2-brief-roundtrip.spec.ts -t "validateBrief rejects hollow crux refs and non-array validation conditions"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/gates/round2-brief-roundtrip.spec.ts -t "validateBrief rejects hollow crux refs and non-array validation conditions"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-977-brief-core-hollow-refs-and-non-array-conditions` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/brief-core.ts a/packages/bizsim-pack/src/lib/brief-core.ts
+index 3ea0dc16..209662a9 100644
+--- b/packages/bizsim-pack/src/lib/brief-core.ts
++++ a/packages/bizsim-pack/src/lib/brief-core.ts
+@@ -311,14 +311,7 @@ function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn):
+         }
+       }
+     }
+-    const rawRefs = item.refs
+-    const validRefs = Array.isArray(rawRefs)
+-      ? rawRefs.filter(r => typeof r === 'string' && r.trim() !== '')
+-      : []
+-    if (Array.isArray(rawRefs) && rawRefs.some(r => typeof r !== 'string' || r.trim() === '')) {
+-      fail(`${where}.refs`, 'every ref must be a non-empty string')
+-    }
+-    if (item.status === 'verified' && validRefs.length === 0 && !hasValidFormula) {
++    if (item.status === 'verified' && array(item.refs).length === 0 && !hasValidFormula) {
+       fail(`${where}.refs`, 'a verified crux needs refs or a formula_ref')
+     }
+     if (item.status === 'not_verified' && !text(item.owner) && !text(item.route)) {
+@@ -422,9 +415,6 @@ function validateInstrument(instrument: Record<string, unknown> | null, fail: Fa
+   else {
+     if (!text(validation.assessment)) fail('instrument.validation.assessment', 'is required')
+     if (!text(validation.candidate)) fail('instrument.validation.candidate', 'is required')
+-    if (validation.conditions !== undefined && validation.conditions !== null && !Array.isArray(validation.conditions)) {
+-      fail('instrument.validation.conditions', `must be an array; found ${typeof validation.conditions}`)
+-    }
+     for (const [index, rawCond] of array(validation.conditions).entries()) {
+       const where = `instrument.validation.conditions[${index}]`
+       const condition = isRecord(rawCond) ? rawCond : {}
+```
 
 ## 修复关联
 
