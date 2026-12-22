@@ -1350,5 +1350,5 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
   if (nonWs === 0) {
     return { status: 'scanned_pdf', text, pageCount, charCount: nonWs }
   }
-  return { status: 'ok', text: `${text}\n`, pageCount, charCount: nonWs }
+  return { status: 'ok', text, pageCount, charCount: nonWs }
 }

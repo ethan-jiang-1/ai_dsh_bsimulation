@@ -438,7 +438,8 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
   } catch (error) {
     bindingErrors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
   }
-  const gateErrors = checkBrief(runDir).errors.filter(line => !errors.includes(line) && !bindingErrors.includes(line)
+  const gateErrors = checkBrief(runDir).errors.filter(line => (line.startsWith('FINAL section ') || line.startsWith('FINAL Evidence map claim '))
+    && !errors.includes(line) && !bindingErrors.includes(line)
     && !invalid.errors.some(validationError => line === validationError || line.endsWith(validationError)))
   const degraded = invalid.errors.length > 0 || bindingErrors.length > 0 || gateErrors.length > 0
   errors = [
