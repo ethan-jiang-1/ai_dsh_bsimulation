@@ -29,7 +29,7 @@ family: none
 node --import tsx runtime/tmp/round4-hunt/gates3/trace-unreadable-child-probe.ts
 ```
 
-[首轮输出](../../runtime/tmp/round4-hunt/gates3/trace-unreadable-child-probe.log) 与 [lead 重跑](../../runtime/tmp/round4-hunt/gates3/lead-trace-unreadable-child.log)：
+`runtime/tmp/round4-hunt/gates3/trace-unreadable-child-probe.log` 与 `runtime/tmp/round4-hunt/gates3/lead-trace-unreadable-child.log`：
 
 ```text
 baseline healthy analyst+critic                 ok=true, note=child sessions: 2

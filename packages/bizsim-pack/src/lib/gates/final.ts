@@ -229,7 +229,9 @@ function checkFinalSections(text: string, sections: readonly string[], errors: s
     if (section === 'Evidence map' || section === 'Open gaps') continue
     const body = sectionBody(text, section)
     if (body === null) errors.push(`FINAL missing section: ${section}`)
-    else if (!hasSectionContent(text, section) || isPlaceholderText(body)) errors.push(`FINAL section is empty: ${section}`)
+    else if (!hasSectionContent(text, section) || isPlaceholderText(body) || isPlaceholderBlock(body, { allowTable: true })) {
+      errors.push(`FINAL section is empty: ${section}`)
+    }
   }
 }
 

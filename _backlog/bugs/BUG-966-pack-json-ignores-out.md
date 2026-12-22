@@ -29,7 +29,7 @@ family: none
 node runtime/tmp/round4-hunt/cli3/repro-pack-out-json.mjs
 ```
 
-[首轮日志](../../runtime/tmp/round4-hunt/cli3/repro-pack-out-json.log) 与 [lead 重跑](../../runtime/tmp/round4-hunt/cli3/lead-repro-pack-out-json.log) 的主要结果：
+`runtime/tmp/round4-hunt/cli3/repro-pack-out-json.log` 与 `runtime/tmp/round4-hunt/cli3/lead-repro-pack-out-json.log` 的主要结果：
 
 ```text
 controlOutOnly      exit 0, control-out.md exists (107 bytes)
@@ -38,7 +38,7 @@ probeOutAndJson     exit 0, JSON, outExists=false, stderr=""
 stateUnchanged      true (state.json sha256 before/after same)
 ```
 
-Lead 还对该 fixture 单独重跑了 `--json --out <run>/lead-leak.md`：exit 0、`file_absent`；对照 `--out <run>/lead-leak-control.md`：exit 2、明确 `pack target is inside the case: ...`。输出保留在 [probe JSON 输出](../../runtime/tmp/round4-hunt/cli3/lead-incase-json.out)、[probe stderr](../../runtime/tmp/round4-hunt/cli3/lead-incase-json.err)、[control stderr](../../runtime/tmp/round4-hunt/cli3/lead-incase-control.err)。测试只在 owned fixture，不触碰真实用户目录。
+Lead 还对该 fixture 单独重跑了 `--json --out <run>/lead-leak.md`：exit 0、`file_absent`；对照 `--out <run>/lead-leak-control.md`：exit 2、明确 `pack target is inside the case: ...`。输出保留在 `runtime/tmp/round4-hunt/cli3/lead-incase-json.out`、`runtime/tmp/round4-hunt/cli3/lead-incase-json.err`、`runtime/tmp/round4-hunt/cli3/lead-incase-control.err`。测试只在 owned fixture，不触碰真实用户目录。
 
 ## 本该红的检查
 

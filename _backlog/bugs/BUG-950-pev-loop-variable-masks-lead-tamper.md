@@ -29,7 +29,7 @@ PEV 的 Lead 篡改检查先以 `shellWriteTargets` 求写入目标，再用目�
 
 ## 复现
 
-2026-12-22、`0fe378a5`、Node `v24.23.0`。探针在隔离临时 case 用真实 `initRun`、frame、Basis、模拟计算/授权、`writePevLane` 与 `runGate`，写一个与已通过 PEV gate 的普通 validator 关联的 Lead+validator 会话日志。日志包含真实形状的 `tool/call` 事件与 Bash 命令；外部 `/bin/bash` 只在隔离 case 执行该命令以核对实际写入。两条正／负对照和循环见证执行在[同一探针](../../runtime/tmp/round4-hunt/grammar-gates/pev-pass2-probe.ts)，结果留在 [pev-pass2-probe.log](../../runtime/tmp/round4-hunt/grammar-gates/pev-pass2-probe.log)：
+2026-12-22、`0fe378a5`、Node `v24.23.0`。探针在隔离临时 case 用真实 `initRun`、frame、Basis、模拟计算/授权、`writePevLane` 与 `runGate`，写一个与已通过 PEV gate 的普通 validator 关联的 Lead+validator 会话日志。日志包含真实形状的 `tool/call` 事件与 Bash 命令；外部 `/bin/bash` 只在隔离 case 执行该命令以核对实际写入。两条正／负对照和循环见证执行在`runtime/tmp/round4-hunt/grammar-gates/pev-pass2-probe.ts`，结果留在 `runtime/tmp/round4-hunt/grammar-gates/pev-pass2-probe.log`：
 
 ```sh
 pnpm exec tsx runtime/tmp/round4-hunt/grammar-gates/pev-pass2-probe.ts

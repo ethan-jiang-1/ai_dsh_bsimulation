@@ -29,7 +29,7 @@ family: none
 node --import tsx runtime/tmp/round4-hunt/report3/probe-final-drefs.ts
 ```
 
-[首轮](../../runtime/tmp/round4-hunt/report3/probe-final-drefs.log) 与 [lead 重跑](../../runtime/tmp/round4-hunt/report3/lead-probe-final-drefs.log)：
+`runtime/tmp/round4-hunt/report3/probe-final-drefs.log` 与 `runtime/tmp/round4-hunt/report3/lead-probe-final-drefs.log`：
 
 ```text
 baseline / original row judgment=none                        finalOk=true

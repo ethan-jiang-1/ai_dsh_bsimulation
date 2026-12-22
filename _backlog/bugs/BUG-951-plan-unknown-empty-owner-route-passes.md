@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-placeholder-field-semantics
+family: placeholder-field-semantics
 ---
 
 # BUG-951: Plan gate accepts unknown with empty owner and route values
@@ -29,7 +29,7 @@ family: none
 pnpm exec tsx runtime/tmp/round4-hunt/grammar-gates/plan-pass2-probe.ts
 ```
 
-实跑输出在 [plan-pass2-probe.log](../../runtime/tmp/round4-hunt/grammar-gates/plan-pass2-probe.log)。目标行（保留完整表格其它行及列）：
+实跑输出在 `runtime/tmp/round4-hunt/grammar-gates/plan-pass2-probe.log`。目标行（保留完整表格其它行及列）：
 
 ```text
 baseline draft                                            ok:true
@@ -47,8 +47,10 @@ KPI target unknown — owner: founder; route: TBD             ok:false  same dia
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: 与现金流单位、panel 共识、设置路径泄漏不属于同一合同家族；本卡只指 unknown owner/route 的取值断言。
+- 编组: cluster
+- 共同契约: 必填语义字段必须验证实际值；占位文本或只有标签没有内容不得当作已填写。
+- 同组: BUG-951, BUG-952, BUG-956, BUG-962
+- 不并组: BUG-953/960/961 是引用解析与文件种类；BUG-957 是 Coverage 路由闭集；BUG-949 是现金流单位，均不是占位值谓词。
 
 ## 修好判据
 

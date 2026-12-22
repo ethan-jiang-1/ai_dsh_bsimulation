@@ -29,7 +29,7 @@ family: none
 node --import tsx runtime/tmp/round4-hunt/readers2/probe-final-evidence-directory.ts
 ```
 
-[首轮输出](../../runtime/tmp/round4-hunt/readers2/probe-final-evidence-directory.out.txt) 与 [lead 重跑](../../runtime/tmp/round4-hunt/readers2/lead-final-evidence-directory.log) 一致：
+`runtime/tmp/round4-hunt/readers2/probe-final-evidence-directory.out.txt` 与 `runtime/tmp/round4-hunt/readers2/lead-final-evidence-directory.log` 一致：
 
 ```text
 baseline (no named file)        ok=true

@@ -38,7 +38,7 @@ Lead 实跑回放留于 `runtime/tmp/round4-hunt/grammar-gates/panel-lead-replay
 {"label":"zh oppose 不建议","ok":false,"errors":["PANEL consensus \"三席都不建议推进。\" does not agree with the verdicts (all oppose)"]}
 ```
 
-探针中出现的少数支持对照表明不是缺失整个 PANEL 或环境导入失败。[触发脚本](../../runtime/tmp/round4-hunt/grammar-gates/panel-probe.ts) 包含正控、假一致负控和英文/中文变体；并非使用模型评委。
+探针中出现的少数支持对照表明不是缺失整个 PANEL 或环境导入失败。`runtime/tmp/round4-hunt/grammar-gates/panel-probe.ts` 包含正控、假一致负控和英文/中文变体；并非使用模型评委。
 
 ## 本该红的检查
 

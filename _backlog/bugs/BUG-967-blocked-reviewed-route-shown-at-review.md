@@ -29,7 +29,7 @@ family: none
 node --import tsx runtime/tmp/round4-hunt/ui4/stage-reviewed-blocked.ts
 ```
 
-[首轮输出](../../runtime/tmp/round4-hunt/ui4/stage-reviewed-blocked.log) 与 [lead 重跑](../../runtime/tmp/round4-hunt/ui4/lead-stage-reviewed-blocked.log)：phase reviewed、status blocked、hitl blocked、decisions 含 DEC-006 finalize；spine 为 `frame:ran,basis:ran,simulate:ran,review:blocked,decide:missing`、need you。[对照](../../runtime/tmp/round4-hunt/ui4/stage-reviewed-blocked-controls.log)：route-finalize only 的 draft/human_review_needed 均为 `review:ran,decide:active`；原始 pending route 为 `review:active,decide:missing`，说明不是整个路由派生失败。
+`runtime/tmp/round4-hunt/ui4/stage-reviewed-blocked.log` 与 `runtime/tmp/round4-hunt/ui4/lead-stage-reviewed-blocked.log`：phase reviewed、status blocked、hitl blocked、decisions 含 DEC-006 finalize；spine 为 `frame:ran,basis:ran,simulate:ran,review:blocked,decide:missing`、need you。`runtime/tmp/round4-hunt/ui4/stage-reviewed-blocked-controls.log`：route-finalize only 的 draft/human_review_needed 均为 `review:ran,decide:active`；原始 pending route 为 `review:active,decide:missing`，说明不是整个路由派生失败。
 
 这是 seeded owned scratch 的合法状态组合，未声称通过真实 CLI 顺序产生该状态或实际浏览器截图；产品导出的 projection/stage 函数实际运行。该状态可由 H1 回答后进入 human block 产生，block 合同规定它只改变 control status、不撤销 state。
 

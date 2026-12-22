@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-placeholder-field-semantics
+family: placeholder-field-semantics
 ---
 
 # BUG-952: Confirmed H0 frame accepts placeholder decision questions
@@ -29,7 +29,7 @@ family: none
 pnpm exec tsx runtime/tmp/round4-hunt/gates2/frame-question-probe.ts
 ```
 
-[探针](../../runtime/tmp/round4-hunt/gates2/frame-question-probe.ts) 的 [首轮日志](../../runtime/tmp/round4-hunt/gates2/frame-question-probe.log) 与 [lead 重跑日志](../../runtime/tmp/round4-hunt/gates2/lead-frame-recheck.log) 结果一致：
+`runtime/tmp/round4-hunt/gates2/frame-question-probe.ts` 的 `runtime/tmp/round4-hunt/gates2/frame-question-probe.log` 与 `runtime/tmp/round4-hunt/gates2/lead-frame-recheck.log` 结果一致：
 
 ```text
 positive "Should we launch the pilot in Q3?"  frameOk:true,  errors:[]
@@ -49,8 +49,10 @@ angle    "<what decision>"                    frameOk:false, same diagnostic
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-951` 是 candidate PLAN 的 `unknown` 标签取值谓词；本卡是 H0 决策问题本身未调用共享占位检测，发生在不同 phase/gate。`BUG-949` 是现金流单位，`BUG-950` 是 PEV 日志归属。
+- 编组: cluster
+- 共同契约: 必填语义字段必须验证实际值；占位文本或只有标签没有内容不得当作已填写。
+- 同组: BUG-951, BUG-952, BUG-956, BUG-962
+- 不并组: BUG-953/960/961 是引用解析与文件种类；BUG-957 是 Coverage 路由闭集；BUG-949 是现金流单位，均不是占位值谓词。
 
 ## 修好判据
 

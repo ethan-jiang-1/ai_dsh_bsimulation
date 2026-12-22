@@ -1,13 +1,29 @@
 ---
-status: 调查中
+status: 不修
 opened: 2026-12-22
 severity: P2
 source: contract
 fix: none
 family: none
+review: skipped
+reviewed: 2026-12-22
+review_note: Rechecked field semantics: what_would_resolve states an open condition; resolved_by is the settlement marker used by readiness tests. Correct ready_with_gaps is not a defect; no product change.
 ---
 
 # BUG-958: Readiness reports gaps for a template-shaped dissent using what_would_resolve
+
+## 复核结论（2026-12-22，撤卡，不是已修）
+
+修复前按合同逐字复核发现本卡把两个语义字段误当成别名。`what_would_resolve` 的模板说明是
+“what evidence resolves it”——仍待解决的条件；`resolved_by` 才是该 dissent 已解决的标记。
+`brief-readiness` 只把没有 `resolved_by` 的 dissent 计为 gap pressure，正符合“未解决仍有
+gap”的语义。现有 readiness 正控在需要达到 `ready` 时明确补 `resolved_by: evidence`，
+同时保留 `what_would_resolve`；renderer 对两种历史形状的显示 fallback 不能证明 readiness
+应把未解决的建议当作解决。`ops` 下的字段列举也未规定二者可互换解决状态。
+
+因此“使用模板字段就应 ready”这一缺陷前提不成立；不修改 readiness、不放宽 gap 判定。
+原探针的观察值仍真实（仅 `what_would_resolve` 时是 `ready_with_gaps`），但它是正确行为。
+本卡以 `不修` 结案，不计入已修缺陷；其余有效缺陷不受影响。
 
 ## 症状
 

@@ -29,7 +29,7 @@ family: none
 node --import tsx runtime/tmp/round4-hunt/readers2/probe-short-text-pdf.ts
 ```
 
-[首轮输出](../../runtime/tmp/round4-hunt/readers2/probe-short-text-pdf.out.txt) 与 [lead 重跑](../../runtime/tmp/round4-hunt/readers2/lead-short-text-pdf.log)：
+`runtime/tmp/round4-hunt/readers2/probe-short-text-pdf.out.txt` 与 `runtime/tmp/round4-hunt/readers2/lead-short-text-pdf.log`：
 
 ```text
 short "Hello world"  -> status=scanned_pdf, charCount=10, text included

@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-placeholder-field-semantics
+family: placeholder-field-semantics
 ---
 
 # BUG-956: Final gate accepts multi-line placeholder Key judgments when brief gate fails it
@@ -36,7 +36,7 @@ family: none
 pnpm exec tsx runtime/tmp/round4-hunt/gates2/final-placeholder-probe.ts
 ```
 
-[首轮结果](../../runtime/tmp/round4-hunt/gates2/final-placeholder-probe.log) 与 [lead 重跑](../../runtime/tmp/round4-hunt/gates2/lead-final-placeholder.log) 一致：
+`runtime/tmp/round4-hunt/gates2/final-placeholder-probe.log` 与 `runtime/tmp/round4-hunt/gates2/lead-final-placeholder.log` 一致：
 
 ```text
 baseline                          finalOk=true  briefOk=true
@@ -54,8 +54,10 @@ Open gaps = 待定\n待定              finalOk=false ("FINAL Open gaps is empty
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: 与其它 active gate 输入谓词缺陷不同：`BUG-952` 是尚未确认的 H0 question，本卡是已确认 FINAL 的一般 prose placeholder block，也是 `BUG-919` 归档修复的残余覆盖。先引用旧卡排除重复而非另报同症状。
+- 编组: cluster
+- 共同契约: 必填语义字段必须验证实际值；占位文本或只有标签没有内容不得当作已填写。
+- 同组: BUG-951, BUG-952, BUG-956, BUG-962
+- 不并组: 本卡是 `BUG-919` 归档修复的残余覆盖；BUG-953/960/961 是引用解析与文件种类，BUG-957 是 Coverage 路由闭集。
 
 ## 修好判据
 

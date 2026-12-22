@@ -47,11 +47,20 @@ const UNKNOWN_LEAD = /^(?:unknown(?=$|\b)|未知(?=$|[\s—–\-:：,，;；.。
 const HAS_OWNER = /(?:\bowner|负责人)\s*[:：]/i
 const HAS_ROUTE = /(?:\broute|路径|验证路径)\s*[:：]/i
 
+function labelledValue(text: string, label: RegExp): string | null {
+  const match = label.exec(text)
+  return match ? text.slice(match.index + match[0].length).split(/[;；,，]/)[0]?.trim() ?? '' : null
+}
+
 function badCell(value: unknown): boolean {
   const text = asText(value).trim()
   if (isPlaceholderText(text)) return true
   if (INLINE_PLACEHOLDER.test(text)) return true
-  if (UNKNOWN_LEAD.test(text)) return !(HAS_OWNER.test(text) && HAS_ROUTE.test(text))
+  if (UNKNOWN_LEAD.test(text)) {
+    const owner = labelledValue(text, HAS_OWNER)
+    const route = labelledValue(text, HAS_ROUTE)
+    return owner === null || route === null || isPlaceholderText(owner) || isPlaceholderText(route)
+  }
   return false
 }
 

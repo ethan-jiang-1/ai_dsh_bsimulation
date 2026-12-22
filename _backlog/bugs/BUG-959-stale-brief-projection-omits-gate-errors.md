@@ -29,7 +29,7 @@ family: none
 node --import tsx runtime/tmp/round4-hunt/report3/probe-readiness.ts
 ```
 
-该探针还打印 A 组别名对照（另案 BUG-958）；只取 B 段的 stale-after-H2 观测。[探针实跑](../../runtime/tmp/round4-hunt/report3/lead-probe-readiness.log) 与 [CLI 原始输出](../../runtime/tmp/round4-hunt/report3/cli-stale-projection.log)：
+该探针还打印 A 组别名对照（另案 BUG-958）；只取 B 段的 stale-after-H2 观测。`runtime/tmp/round4-hunt/report3/lead-probe-readiness.log` 与 `runtime/tmp/round4-hunt/report3/cli-stale-projection.log`：
 
 ```text
 bsim check --gate brief -> FAIL 3 items: missing DEC-001/DEC-002; digest mismatch; body mismatch

@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-placeholder-field-semantics
+family: placeholder-field-semantics
 ---
 
 # BUG-962: Scenario gate accepts TBD as a driver formula
@@ -29,7 +29,7 @@ family: none
 pnpm exec tsx runtime/tmp/round4-hunt/grammar-gates/scenario-pass2-probe.ts
 ```
 
-[首轮结果](../../runtime/tmp/round4-hunt/grammar-gates/scenario-pass2-probe.log) 与 [lead 重跑](../../runtime/tmp/round4-hunt/grammar-gates/lead-scenario-pass2.log)：
+`runtime/tmp/round4-hunt/grammar-gates/scenario-pass2-probe.log` 与 `runtime/tmp/round4-hunt/grammar-gates/lead-scenario-pass2.log`：
 
 ```text
 baseline                                       ok=true
@@ -49,8 +49,10 @@ driver D1 input_basis_refs "B-999"             ok=false "cites unknown basis id 
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-954` 是 ingest 列截断，`BUG-956` 是 final占位，本卡是 scenario 文档的 driver formula 占位值；与其它 active 的 sources/plan/frame 字段不同。
+- 编组: cluster
+- 共同契约: 必填语义字段必须验证实际值；占位文本或只有标签没有内容不得当作已填写。
+- 同组: BUG-951, BUG-952, BUG-956, BUG-962
+- 不并组: BUG-954 是 ingest 列截断；BUG-953/960/961 是引用解析与文件种类，BUG-957 是 Coverage 路由闭集。
 
 ## 修好判据
 

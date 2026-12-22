@@ -23,13 +23,13 @@ product 校验器允许 `recommended` 为在界整数或现成 label／protocol�
 
 ## 复现
 
-2026-12-22、`0fe378a5`、Node `v24.23.0`。探针用真实 `initRun`、frame/Basis/Scenarios/Assessment、合法 `sampleBrief` 构造 `quick_review` v12 case，`ask.recommended` 分别为整数 0、整数 1、label 字符串和越界 99；调用真实 validator/writeBrief，并由真实 CLI 另存 `brief --json`、`check --gate brief`、`brief` 与 `pack` 输出。lead 重跑探针保存于 [lead-probe-recommended.log](../../runtime/tmp/round4-hunt/report3/lead-probe-recommended.log)：
+2026-12-22、`0fe378a5`、Node `v24.23.0`。探针用真实 `initRun`、frame/Basis/Scenarios/Assessment、合法 `sampleBrief` 构造 `quick_review` v12 case，`ask.recommended` 分别为整数 0、整数 1、label 字符串和越界 99；调用真实 validator/writeBrief，并由真实 CLI 另存 `brief --json`、`check --gate brief`、`brief` 与 `pack` 输出。lead 重跑探针保存于 `runtime/tmp/round4-hunt/report3/lead-probe-recommended.log`：
 
 ```sh
 node --import tsx runtime/tmp/round4-hunt/report3/probe-recommended.ts
 ```
 
-关键观测（[首轮记录](../../runtime/tmp/round4-hunt/report3/probe-recommended.log)、[CLI](../../runtime/tmp/round4-hunt/report3/cli-numeric-recommended.log)，探针本身打印的真实字段）：
+关键观测（`runtime/tmp/round4-hunt/report3/probe-recommended.log`、`runtime/tmp/round4-hunt/report3/cli-numeric-recommended.log`，探针本身打印的真实字段）：
 
 ```text
 numeric-index-0: validationErrors=[], gateBriefOk=true, callSection 末尾 "Recommended: 0"
@@ -39,7 +39,7 @@ index-1:         callSection "Recommended: 1", pack 正确 "Recommended: Capped 
 out-of-bounds-99: validationErrors 含 ask.recommended invalid；不是被当合法
 ```
 
-真实 `buildProjection` 输入另交给导出 `askOptions` 的 [result](../../runtime/tmp/round4-hunt/report3/probe-askoptions.log)：`projectionAskRecommended:0`, `briefAskRecommended:0`, `viewRecommended:null`, 两 items `recommended:false`。这证明的是实际 client normalizer 的输出，不是声称已启动浏览器截图或点击；完整 cockpit UI 文案由该 normalizer 驱动，已留归因。
+真实 `buildProjection` 输入另交给导出 `askOptions` 的 `runtime/tmp/round4-hunt/report3/probe-askoptions.log`：`projectionAskRecommended:0`, `briefAskRecommended:0`, `viewRecommended:null`, 两 items `recommended:false`。这证明的是实际 client normalizer 的输出，不是声称已启动浏览器截图或点击；完整 cockpit UI 文案由该 normalizer 驱动，已留归因。
 
 ## 本该红的检查
 

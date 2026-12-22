@@ -23,13 +23,13 @@ family: none
 
 ## 复现
 
-2026-12-22，`0fe378a5`，Node `v24.23.0`。实际 CLI 建立的 case 保留在 `runtime/tmp/round4-hunt/numbers-calc/n3-cur/project/runs/case-n3-save`。其 [`scenarios/timeseries.json`](../../runtime/tmp/round4-hunt/numbers-calc/n3-cur/project/runs/case-n3-save/scenarios/timeseries.json) 抬头及 base 摘要：
+2026-12-22，`0fe378a5`，Node `v24.23.0`。实际 CLI 建立的 case 保留在 `runtime/tmp/round4-hunt/numbers-calc/n3-cur/project/runs/case-n3-save`。其 `runtime/tmp/round4-hunt/numbers-calc/n3-cur/project/runs/case-n3-save/scenarios/timeseries.json` 抬头及 base 摘要：
 
 ```json
 {"schema":"bizsim-timeseries/1","currency":"EUR/year","period_unit":"month","horizon_periods":3,"opening_cash_basis_ref":"B-001","strategies":[{"id":"base","periods":[{"t":1,"revenue":29000,"cogs":17000,"fixed_opex":12000,"ar_days":0,"ap_days":0},{"t":2,"revenue":29000,"cogs":17000,"fixed_opex":12000,"ar_days":0,"ap_days":0},{"t":3,"revenue":29000,"cogs":17000,"fixed_opex":12000,"ar_days":0,"ap_days":0}]}]}
 ```
 
-该实际 case 另有 `direct` 策略；B-001 是开局现金 `45000`，单位为 `EUR`。对留下的 case 执行真实 `bsim calc`、`bsim check --gate scenario` 以及原生 `runGate`，[完整捕获](../../runtime/tmp/round4-hunt/numbers-calc/n3-currency-proof.json) 记录 `calc: 0`、gate `ok: true, errors: []`、输出 `afterCurrency: "EUR/year"`、`min_cash: 45000`、`ending_cash: 45000`、`tco_total: 87000`。工件只证明输入被接受及声明原样保留；不把它作为真实换算错误的证据。
+该实际 case 另有 `direct` 策略；B-001 是开局现金 `45000`，单位为 `EUR`。对留下的 case 执行真实 `bsim calc`、`bsim check --gate scenario` 以及原生 `runGate`，`runtime/tmp/round4-hunt/numbers-calc/n3-currency-proof.json` 记录 `calc: 0`、gate `ok: true, errors: []`、输出 `afterCurrency: "EUR/year"`、`min_cash: 45000`、`ending_cash: 45000`、`tco_total: 87000`。工件只证明输入被接受及声明原样保留；不把它作为真实换算错误的证据。
 
 ## 本该红的检查
 

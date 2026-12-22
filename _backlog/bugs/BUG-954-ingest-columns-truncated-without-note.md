@@ -32,7 +32,7 @@ family: none
 node --import tsx runtime/tmp/round4-hunt/readers2/probe-column-truncation.ts
 ```
 
-主要实跑结果（[首轮](../../runtime/tmp/round4-hunt/readers2/probe-column-truncation.out.txt)、[lead 重跑](../../runtime/tmp/round4-hunt/readers2/lead-column-truncation.log) 一致）：
+主要实跑结果（`runtime/tmp/round4-hunt/readers2/probe-column-truncation.out.txt`、`runtime/tmp/round4-hunt/readers2/lead-column-truncation.log` 一致）：
 
 ```text
 cols64-control   CSV marker retained, XLSX marker retained; header=64; no truncation note; manifestTruncated=null

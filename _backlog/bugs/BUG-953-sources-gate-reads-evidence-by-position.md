@@ -29,7 +29,7 @@ family: none
 node --import tsx runtime/tmp/round4-hunt/readers2/probe-decision-column-order.ts
 ```
 
-[探针](../../runtime/tmp/round4-hunt/readers2/probe-decision-column-order.ts)、[首轮结果](../../runtime/tmp/round4-hunt/readers2/probe-decision-column-order.out.txt) 与 [lead 重跑](../../runtime/tmp/round4-hunt/readers2/lead-recheck.log) 一致：
+`runtime/tmp/round4-hunt/readers2/probe-decision-column-order.ts`、`runtime/tmp/round4-hunt/readers2/probe-decision-column-order.out.txt` 与 `runtime/tmp/round4-hunt/readers2/lead-recheck.log` 一致：
 
 ```text
 A default order, evidence SRC-999         sources.ok=false ("D-001 evidence cites SRC-999..."), assessment.ok=false

@@ -3,6 +3,7 @@ import { sectionBody } from './md.ts'
 import { caseFiles } from './read.ts'
 import { latestDecision } from './ledger.ts'
 import { errorCodeOf } from './value.ts'
+import { isPlaceholderText } from './document.ts'
 
 /**
  * The exact H0 question from RUN.md, or the pending marker.
@@ -27,7 +28,7 @@ export function readQuestion(
   const body = sectionBody(files.read(file), 'Decision question')
   if (!body) return '(H0 pending)'
   const text = body.replace(/\s+/g, ' ').trim()
-  if (!text || /^(?:TBD in H0\.?|<.*>)$/i.test(text)) return '(H0 pending)'
+  if (!text || /^(?:TBD in H0\.?|<.*>)$/i.test(text) || isPlaceholderText(text)) return '(H0 pending)'
   return text
 }
 

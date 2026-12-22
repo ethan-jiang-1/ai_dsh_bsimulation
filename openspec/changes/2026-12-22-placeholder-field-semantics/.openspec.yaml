@@ -1,0 +1,9 @@
+schema: bizsim
+created: 2026-12-22
+skip_specs: true
+x-conforms-to:
+  - "artifacts/candidate-plan::Candidate plans declare a level and its minimum rows"
+  - "run/protocol::H0 writes a confirmed frame and verbatim question"
+  - "run/gates::bsim check evaluates one named gate and audits failures"
+  - "artifacts/scenarios::Scenarios include a base and an alternative"
+x-schema-rev: 4

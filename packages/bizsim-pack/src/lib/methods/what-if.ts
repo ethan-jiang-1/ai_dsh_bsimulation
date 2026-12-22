@@ -15,6 +15,7 @@ import {
   type ComputeMetricResult,
 } from '../calc.ts'
 import { stateSchemaVersion } from '../compat.ts'
+import { isPlaceholderText } from '../document.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import { columnIndex, sectionContentLines, sectionTable } from '../md.ts'
 import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
@@ -278,7 +279,7 @@ function checkDriverTree(text: string, errors: string[], knownBasis: ReadonlySet
   if (rows.length === 0) errors.push('Driver Tree has no driver rows')
   for (const row of rows) {
     const name = idCol >= 0 && row[idCol] ? row[idCol] : '?'
-    if (!row[formulaCol]) errors.push(`driver ${name} has no formula`)
+    if (isPlaceholderText(row[formulaCol])) errors.push(`driver ${name} has no formula`)
     if (!/B-\d+/.test(row[refsCol] ?? '')) errors.push(`driver ${name} has no B-* basis ref`)
     for (const ref of (row[refsCol] ?? '').match(/B-\d+/g) ?? []) {
       if (knownBasis !== null && !knownBasis.has(ref)) errors.push(`driver ${name} cites unknown basis id ${ref}`)

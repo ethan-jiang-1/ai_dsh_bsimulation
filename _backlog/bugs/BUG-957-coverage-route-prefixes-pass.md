@@ -38,7 +38,7 @@ revisit:
 node --import tsx runtime/tmp/round4-hunt/readers2/probe-coverage-route-enum.ts
 ```
 
-[首轮输出](../../runtime/tmp/round4-hunt/readers2/probe-coverage-route-enum.out.txt) 与 [lead 重跑](../../runtime/tmp/round4-hunt/readers2/lead-coverage-route.log) 一致：
+`runtime/tmp/round4-hunt/readers2/probe-coverage-route-enum.out.txt` 与 `runtime/tmp/round4-hunt/readers2/lead-coverage-route.log` 一致：
 
 ```text
 valid human_now / valid revisit: 2027-01-01   ok=true

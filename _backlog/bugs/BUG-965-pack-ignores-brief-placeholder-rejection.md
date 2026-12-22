@@ -29,7 +29,7 @@ family: none
 node --import tsx runtime/tmp/round4-hunt/report3/probe-pack-final-placeholder.ts
 ```
 
-[首轮输出](../../runtime/tmp/round4-hunt/report3/probe-pack-final-placeholder.log)、[lead 重跑](../../runtime/tmp/round4-hunt/report3/lead-pack-final-placeholder.log) 与 [真实 CLI 输出](../../runtime/tmp/round4-hunt/report3/cli-pack-final-placeholder.log) 一致：
+`runtime/tmp/round4-hunt/report3/probe-pack-final-placeholder.log`、`runtime/tmp/round4-hunt/report3/lead-pack-final-placeholder.log` 与 `runtime/tmp/round4-hunt/report3/cli-pack-final-placeholder.log` 一致：
 
 ```text
 A baseline: briefGateOk=true, finalGateOk=true, packDegraded=false
