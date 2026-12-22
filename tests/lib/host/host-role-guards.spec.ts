@@ -11,6 +11,7 @@ import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/types
 import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts'
 import { evaluateHostToolGuard, installHostToolGuards } from '../../../packages/bizsim-pack/src/hitl/role-guard.ts'
 import { markHostViewSession } from '../../../packages/bizsim-pack/src/host/workspace.ts'
+import { scanShellWriteTargets } from '../../../packages/bizsim-pack/src/lib/shell.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
@@ -869,6 +870,8 @@ test('Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes
       'pushd work; popd; echo pwned > panel/verdicts/lens.json',
       'cd work; cd -; echo pwned > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md',
     ]) {
+      const scan = scanShellWriteTargets(command, runDir)
+      assert.ok(scan.unresolved.length > 0, `expected unresolved cwd marker for: ${command}`)
       const denial = evaluateHostToolGuard(ctx, { name: 'bash', arguments: { command }, agent: leadAgent })
       assert.ok(denial, `expected deny for: ${command}`)
     }
