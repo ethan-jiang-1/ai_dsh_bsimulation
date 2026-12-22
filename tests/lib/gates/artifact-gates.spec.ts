@@ -241,7 +241,7 @@ test('panel gate rejects content-free verdicts', () => {
 })
 
 test('panel gate accepts ordinary unanimous approval and rejection wording', () => {
-  for (const wording of ['The panel does not approve the plan.', 'All three seats do not recommend proceeding.', 'The panel cannot approve the plan.', "The panel can't approve the plan.", "The panel doesn't approve the plan.", 'No seat approves the plan.', 'No panelist endorses the plan.', 'No dissent and the panel approves.']) {
+  for (const wording of ['The panel does not approve the plan.', 'All three seats do not recommend proceeding.', 'The panel cannot approve the plan.', "The panel can't approve the plan.", "The panel doesn't approve the plan.", 'No seat approves the plan.', 'No panelist endorses the plan.']) {
     const runDir = freshRun()
     writeFilledBrief(runDir)
     writePanel(runDir, [writtenVerdict({ verdict: 'support' }), writtenVerdict({ verdict: 'support' }), writtenVerdict({ verdict: 'support' })])
@@ -252,6 +252,7 @@ test('panel gate accepts ordinary unanimous approval and rejection wording', () 
   for (const [verdict, wording] of [
     ['support', 'The panel unanimously approves.'],
     ['support', 'All three seats recommend proceeding.'],
+    ['support', 'No dissent and the panel approves.'],
     ['oppose', 'The panel advises against the plan.'],
     ['oppose', 'All three seats recommend rejection of the plan.'],
     ['oppose', '三席都不建议推进。'],
