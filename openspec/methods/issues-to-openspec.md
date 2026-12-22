@@ -1,107 +1,53 @@
 # Method: card → OpenSpec change
 
-This is the only bridge from `_backlog` intent to an implemented contract. It
-stops at the change handoff: the card state machine is
-[_backlog/AGENTS.md](../../_backlog/AGENTS.md); the change lifecycle, review level, and closeout are
-[openspec/AGENTS.md](../AGENTS.md). Do not restate either here.
+The single bridge from `_backlog` intent to an OpenSpec change. Card states live
+in [_backlog/AGENTS.md](../../_backlog/AGENTS.md); change lifecycle, review
+levels, and closeout live in [openspec/AGENTS.md](../AGENTS.md). Do not restate
+either here.
 
 **Change cardinality:** one issue maps to the **fewest** OpenSpec changes that
-preserve the contract. Default **1**; **0** for a pure direct edit/decision;
-**N** only at independent capability/contract or independent-landing
-boundaries. Every bug uses a fix change. A **bug cluster** — several cards that
-share one contract family (one rule, in one owner or a small set of owners that
-must apply it) — uses **one** change: the primary is `--issue`, the rest are
-`--carried`. Card count is not the boundary; contract families are. The cluster
-pass and the per-member evidence rule are [bug-fix](bug-fix.md). `fix: direct`
-is retired. OpenSpec owns the boundaries; this method does not invent a finer
-partition.
+preserve the contract. Default **1**; **0** for pure direct edits/decisions
+(issues only); **N** only at independent capability/contract or landing
+boundaries. Every bug uses a fix change (`fix: direct` is retired); a bug
+cluster sharing one contract family uses one change (`--issue` + `--carried`,
+see [bug-fix](bug-fix.md)).
 
 ## When to use it
 
-Use it when **all** are true:
-
-- the card is ready: an issue is `待落地` with a decided `## Change map`, or a
-  bug is `修就绪` with root cause and `## 修好判据`;
-- there is an acceptance means (what observation would prove it);
-- the change is **requirement-level** (observable, testable behavior), **or**
-  the card explicitly says it is implementation-only;
-- an owner file / capability is identifiable;
-- a human has approved the change scope when the change is `protected`.
-
-If the card is still `推敲中`/`调查中`/`需要人`, stay in `_backlog`. Pure implementation, tests, wording, formatting, CI/tooling maintenance, or a decision (that does not alter product specs, shipped pack contracts, or `protected` surfaces) may use `change_count: 0` with itemized evidence on the card and close with `- change: none (<reason>)`; formally routed or guarded maintenance contracts use **1** change with `schema: bizsim` + `skip_specs: true`.
+- Card is ready (`待落地` with decided `## Change map`, or bug `修就绪` with
+  root cause and `## 修好判据`), acceptance is observable, owner/capability is
+  identifiable, and `protected` changes have human approval.
+- Pure docs/tooling/tests/wording/decision maintenance (no product spec or
+  `protected` impact) may settle as `change_count: 0` with itemized `ACk`
+  evidence; formally routed or guarded maintenance changes use **1** change
+  with `schema: bizsim` + `skip_specs: true`.
 
 ## Step 1 — ready the card
 
-The card is the intent record; the change is the contract. Set the frontmatter:
-
-```yaml
----
-status: 待落地          # issue; bugs use 修就绪
-opened: YYYY-MM-DD
-type: Feature | Task | 未定   # issue only
----
-```
-
-Issue `待落地` needs `## 问题与期望结果`, `## 验收标准`, `## 方案与取舍`, and a
-decided `## Change map`. A 0-change map's `why_this_many` starts with `direct:`
-or `none:`. `待落地` is not authorization.
-
-Bug `修就绪` needs root cause and `## 修好判据`; its `## 修复编组` records
-solo or cluster, and its `fix` is set when the change is created. Every bug
-opens or joins a fix change and lands as `已落修` with the red→green evidence
-before review. A cluster shares one change: the primary card is `--issue`, each
-member is `--carried`, and every card keeps its own red→green. The grouping pass
-is [bug-fix](bug-fix.md), not a second partition here.
+Issue `待落地` needs `## 问题与期望结果`, `## 验收标准`, `## 方案与取舍`, and
+decided `## Change map` (0-change `why_this_many` starts with `direct:` or
+`none:`). Bug `修就绪` needs root cause, `## 修好判据`, and `## 修复编组`.
 
 ## Step 2 — decide the capability
 
-The capability catalog and the choose/create procedure live in one place:
-[`../CAPABILITIES.md`](../CAPABILITIES.md). Read its Decision flow before
-filling a proposal's `Capabilities` section — reuse an existing capability
-path when it owns the behavior; create a new capability only when no current
-owner exists and `../CAPABILITIES.md`'s four positive signals hold.
+Read [`../CAPABILITIES.md`](../CAPABILITIES.md) (sole Capability Catalog owner)
+before filling `Capabilities`; reuse an existing owner unless no owner exists
+and all four positive signals hold.
 
 ## Step 2.5 — decide the change set
 
-Do this **after** the capability is identified and **before** writing any
-`openspec/changes/<id>/` directory. The answer is a change set, not a task list.
-
 | Outcome | Changes | Action |
 |---|---|---|
-| No OpenSpec-managed change: direct edit, test, wording, formatting, non-contract CI/tooling maintenance, or a decision (issues only) | **0** | No change directory. Record the direct edit or decision in `## 落地关联` as `- change: none (<reason>)` with itemized `ACk: <coordinate>` evidence when the card closes. A bug never takes this row: it needs a fix change, using `skip_specs: true` for test/tooling-only work. Formally routed or guarded maintenance contracts use **1**. |
-| One observable behavior owned by one capability | **1** | Default. One proposal, one delta spec, one landing. |
-| Several independently landable observable behaviors, or a prerequisite + dependent change | **N** | Exceptional. Each change needs its own proposal, delta spec, approval, and landing order. |
+| Direct edit, tests, wording, non-contract CI/tooling, or decision (issues only) | **0** | No change dir; close with `- change: none (<reason>)` and itemized `ACk: <coordinate>`. Bugs never take this row. |
+| One observable behavior / one contract family | **1** | Default. One proposal, one delta (or `skip_specs: true`), one landing. |
+| Independent capability contracts, landing prerequisites, or `protected` boundary | **N** | Exceptional. Separate proposal, delta, approval, and landing order (`N > 3` is a smell). |
 
-### Split only at OpenSpec boundaries
-
-Start from 1. Split only when at least one is true:
-
-- **Independent capability contracts** — the issue changes observable behavior
-  in two or more capabilities, each with its own delta spec and acceptance.
-- **Independent landing** — one part can be implemented, verified, and archived
-  without the other; a prerequisite/dependent pair.
-- **Review or approval boundary** — one part is a `contract` change and another
-  is `protected` (state semantics, human decisions, FINAL provenance, identity
-  or digest versioning, the vendor boundary), or the combined delta is too large
-  to review as one coherent behavior.
-
-Do **not** split by file, module, layer, task, test, owner, agent parallelism, or
-"one requirement per change". Those are implementation details, not OpenSpec
-boundaries.
-
-**N > 3 is a smell.** Re-scope the issue (probably two issues) or return it to
-`_backlog`; do not create a change factory.
-
-**Bugs split by contract family, not by card.** One family (one rule, applied by
-one owner or a small set of owners) → one change, however many cards it carries.
-Two families → two changes. A member that needs a different contract, approval,
-or an independent landing leaves the cluster; it does not become a second change
-for the same family. The cluster pass and the group/split table are
-[bug-fix](bug-fix.md); `N > 3` counts families for bugs, not cards.
+**Split only at OpenSpec boundaries** — independent capability contracts,
+independent landing, or review/approval boundary (`contract` vs `protected`).
+Never split by file, module, layer, task, test, owner, or agent parallelism.
+Bugs split by contract family, not card count.
 
 ### Change map
-
-Record this in the issue before the first change is written:
 
 ```markdown
 ## Change map
@@ -113,141 +59,69 @@ Record this in the issue before the first change is written:
 - landing_order:
 ```
 
-`pending` is the legal "not decided" state: it names no changes and its
-`why_this_many` says which capability boundary is still open. `0` means no
-OpenSpec change (direct edit or decision). A card delivered by another card's
-change uses `change_count: 0`, `changes: none`, and `carried_by: <change>`; the
-carrier proposal lists it under `carried_issues` while `source_issue` stays the
-primary card. A multi-change card's proposals carry `this_change: n/N` in
-`## Decomposition`. `N > 3` is a smell; `backlog:status` warns, the human decides.
-
-The human approves the **change set** for a `protected` change, not just the
-first change. Each change's proposal repeats the map in `## Decomposition`, so
-the reason survives after the card is archived.
+`pending` is legal only while a capability boundary is open. Carried cards
+use `change_count: 0`, `changes: none`, `carried_by: <change>` and appear in
+the carrier's `carried_issues`. Multi-change proposals record `this_change: n/N`.
 
 ## Step 3 — carry intent into the change
 
-A ready card supplies intent and acceptance; it is not a second spec or a complete
-technical design. Follow `openspec/schemas/bizsim/schema.yaml` and its templates
-for exact shapes; this mapping describes responsibility, not a copy operation:
+Follow `openspec/schemas/bizsim/schema.yaml` and its templates:
 
-| Card material | OpenSpec artifact | Carry forward |
+| Card material | Artifact | Responsibility |
 |---|---|---|
-| Trigger, current state, intended result | `proposal.md` — Why / What Changes | Concise motivation and observable scope, ending with concrete non-scope; link the source card. Keep implementation mechanics out of the rationale. |
-| Requirement-level behavior and acceptance intent | `specs/<capability>/spec.md` | For each changed capability, one normative observable behavior and scenarios with WHEN/THEN. Preserve the complete existing requirement when modifying it. Do not invent a delta for documentation/tooling-only work; use `skip_specs`. |
-| Technical approach and constraints | `design.md` | How the behavior fits current owners/seams, active `openspec/rejected/` guardrails checked, decisions and rationale, actual alternatives that lost and their failure modes, risks, migration/rollback. Leave only choices that cannot change the agreed contract unresolved. |
-| Implementation and verification | `tasks.md` | Order bounded work by dependencies; each task names its completion check. The Delivery Record reports only checks actually run; name unrun checks explicitly. |
+| Trigger, state, outcome | `proposal.md` | Concise Why / What Changes + concrete non-scope; link source card. |
+| Observable requirements | `specs/<cap>/spec.md` | WHEN/THEN scenarios; prefer `MODIFIED` over micro `ADDED`; use `skip_specs` for non-behavior work. |
+| Technical approach | `design.md` | Owners/seams, checked `openspec/rejected/` entries, decisions, losing alternatives, risks, migration. |
+| Implementation & proof | `tasks.md` | Dependency-ordered tasks; Delivery Record synced via `pnpm closeout -- --sync-record` with honest unrun checks. |
 
-The source card remains linked as intent and acceptance history; do not paste it
-wholesale into a proposal. A requirement should trace from the agreed outcome to
-a spec scenario, then to a task-level check when implementation is in scope. For
-`skip_specs` changes, state why there is no behavior delta and make each task
-verify its documentation/tooling result instead.
-
-### Semantic review before handoff
-
-Before treating the change as ready for review, check that:
-
-- the proposal solves the card at the approved size, names the existing/new
-  capability owner accurately, and makes the non-scope concrete;
-- every load-bearing behavior is represented by a requirement/scenario or
-  explicitly outside this change, and scenarios distinguish pass from failure;
-- important rejection, failure, recovery, or complementary cases are included
-  where relevant; assumptions have not become normative requirements without
-  confirmation;
-- design explains technical decisions without smuggling in new product choices,
-  and tasks cover the proposed behavior with credible checks rather than
-  unrelated work;
-- claims match their evidence owner and limits: structural validation proves
-  shape, not semantic correctness or user acceptance; live/page claims need live
-  evidence, and uncollected evidence remains uncollected.
-
-This is a human/agent review, not a prose-quality gate. The artifact inventory
-(`openspec status --change <id>`) and the shape check
-(`openspec validate --all --strict`) are mechanical; run the repository checks
-and make any remaining human judgment explicit.
+Before review, verify semantically: proposal matches approved scope and names
+the real owner; scenarios distinguish pass from failure; design does not
+smuggle product choices; claims match their evidence owner and limits.
 
 ## Step 4 — create the change
 
 ```sh
-pnpm openspec:new <change-name> --issue <card-id> [--domain <d>]... [--carried <card-id>]... \
-  [--count N] [--this-change n/N] [--no-spec | --conforms-to <cap>::<req>]...
+pnpm openspec:new <change-name> --issue <card-id> [--domain <d>]... \
+  [--carried <card-id>]... [--count N] [--this-change n/N] \
+  [--no-spec | --conforms-to <cap>::<req>]...
 ```
 
-The wrapper creates through `openspec new change --schema bizsim`, renders the
-schema templates, resolves `source_issue`/`carried_issues`, and links the card
-(`## 落地关联` for an issue; `fix` for a bug). It refuses an issue that is not
-`待落地`, a bug that is not `修就绪`/`已落修`, a `pending` map, or a change the
-card does not name. For a bug cluster it links the primary and every carried
-bug's `fix` to the same change; each card keeps its own red→green.
-
-**The card does not move.** `openspec:new` only links the carrier; the issue stays
-`待落地` and the bug stays `修就绪` until the fix lands. There is no `已转化`
-state. The change's own lifecycle is
-[openspec/AGENTS.md](../AGENTS.md).
-
-**The change lives in git cleanly.** You may commit at open, landing, and archive separately, or land and archive a single bounded change together in one clean commit — never fold two independent changes into one commit.
-
-Do not create the change directory by hand: `.openspec.yaml` is what `openspec
-status` and `archive` read. Shapes are owned by
-`openspec/schemas/bizsim/templates/` and `pnpm openspec:check`; do not retype them
-here.
+The wrapper runs `openspec new change --schema bizsim`, renders templates,
+resolves `source_issue`/`carried_issues`, and links cards without changing card
+status (`待落地` / `修就绪` stay until landing). Never create change directories
+by hand; never fold two independent changes into one commit.
 
 ## Step 5 — hand off, review, close
 
-- Issue: stays `待落地` through apply/verify/review.
-- Bug: `修就绪 → 已落修` after the fix is in the tree (before review).
-- Red test first; narrow diff; docs updated to now; `pnpm verify`, `pnpm test`,
-  and the narrowest behavior check. Fill the change's `Delivery Record` with what
-  actually ran; name unrun checks.
-- Review is a guard, not a state. The level comes from the change:
-  `protected → user`, `contract with a delta → agent|user`,
-  `skip_specs/0-change → skipped` with a note. Mechanical checks never skip.
-- Close out: `pnpm openspec:archive <change> --issue <card> --close --review ...`
-  archives the change, applies the delta to `openspec/specs/`, closes the card
-  (`已结`/`已修`), and archives it in the same closeout. A 0-change card closes
-  with `pnpm backlog:move <card> --status 已结 --review ...`.
-- Before archiving, scan [`../triggers.md`](../triggers.md) and record why each
-  active trigger does not fire; promote any durable rejected route passing
-  [`../rejected/README.md`](../rejected/README.md) admission (or move any
-  reopened `R-NNN` to `## Superseded`) into `openspec/rejected/<domain>.md`.
-  Update `docs/reference/spec-trace.md` for every changed requirement;
-  `pnpm test` requires exactly one row per requirement.
-- If the archived change is superseded/amended or load-bearing,
-  update `openspec/changes/archive/STATUS.md`; `pnpm openspec:check` audits it.
+Recommended flow: **Checkpoint Commit → Review (`pnpm closeout -- --review-packet <change>`) → single scoped `pnpm closeout -- --apply` → atomic Archive**.
 
-The closeout order, review validation, and archive rules are in
-[openspec/AGENTS.md](../AGENTS.md). This step only states the bridge's
-obligation: the card and its carrier close together.
+- Red test first; narrow diff; docs updated to now; bugs move `修就绪 → 已落修`
+  before review.
+- Review level: `protected → user`, `contract with a delta → agent|user`,
+  `skip_specs/0-change → skipped` (`seam: tooling|docs` allowed without guarded
+  paths; `gate|protocol|state`, `CHARTER.md`, `checks/gates/` require
+  independent review).
+- Archive atomically with `pnpm closeout -- --apply` (or `pnpm openspec:archive`),
+  scanning [`../triggers.md`](../triggers.md), reconciling
+  [`../rejected/README.md`](../rejected/README.md), updating
+  `docs/reference/spec-trace.md` for changed requirements, and updating
+  `openspec/changes/archive/STATUS.md` when superseding/load-bearing.
+- Carried `已落修` bug cards close strictly with per-card `prove-red` RED/GREEN
+  evidence (`R-050`).
 
 ## Stop conditions
 
-Stop and return to the card when:
-
-- no observable behavior can be named;
-- the capability owner is ambiguous;
-- approval is missing on a `protected` change;
-- acceptance cannot be observed;
-- the change would create a second state/authority;
-- the implementation requires editing `vendor/dsh`.
+Stop when: no observable behavior exists; capability owner is ambiguous;
+`protected` approval is missing; acceptance is unobservable; the change creates
+a second state/authority; or it requires editing `vendor/dsh`.
 
 ## Anti-patterns
 
-- card text becomes a second spec;
-- `--skip-specs` for a behavior change;
-- `skip_specs: true` without a doc/tooling-only reason;
-- design without alternatives;
-- tasks without a delivery record;
-- an archived card rewritten to look successful;
-- a "plan" directory parallel to changes;
-- a `去途`/`去向` field beside `## Change map`;
-- a card moved to a `review` state instead of recording `review`.
+- card text pasted as a second spec; `--skip-specs` for a behavior change;
+- design without alternatives; tasks without a Delivery Record;
+- rewriting archived cards; parallel `plans/`/`notes/` directories;
+- `去途`/`去向` beside `## Change map`; treating `review` as a state.
 
 ## See also
 
-- Card states and review recording: [_backlog/AGENTS.md](../../_backlog/AGENTS.md)
-- Downstream lifecycle: [openspec/AGENTS.md](../AGENTS.md)
-- Pools and lifecycles: [_backlog README](../../_backlog/README.md)
-- Card templates: [issues](../../_backlog/issues/README.md), [bugs](../../_backlog/bugs/README.md),
-  [research](../../_backlog/research/README.md)
-- The rules the change must satisfy: [openspec config](../config.yaml)
+- [_backlog/AGENTS.md](../../_backlog/AGENTS.md) · [openspec/AGENTS.md](../AGENTS.md) · [_backlog README](../../_backlog/README.md) · [openspec config](../config.yaml)

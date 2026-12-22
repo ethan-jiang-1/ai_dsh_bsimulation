@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-22
 type: Task
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:16307200-cafc-411e-afa8-92e6674e5799
+review_note: AC1: probes/analyze/closeout.ts + package.json#scripts.probe:closeout + tests/checks/analyze/closeout-probe.test.ts (healthy/empty/known-bad/unreadable/strict exit 1); AC2: checks/gates/process.ts budgets (260/200) + tests/checks/gates/repo-gates.test.ts + tests/checks/verify/verify-entry.test.ts single-truth lane-router.ts parity; AC3: tests/contracts/doc-structure.spec.ts + tests/contracts/README.md retired English suite count, slimmed openspec/methods/bug-fix.md (141 non-empty), issues-to-openspec.md (97 non-empty), docs/engineering/testing.md; AC4: openspec/rejected/repo.md R-061 (17.2KB < 35KB) + probes/analyze/README.md + tests/checks/README.md + INDEX.md, reviewer APPROVED, closed via pnpm closeout -- --apply.
 ---
 
 # Issue: Closeout Wave 4: add closeout telemetry probe, disclosure/speed budgets, doc slimming, and R-061
@@ -55,3 +59,7 @@ Wave 3 归档后移至 `待落地`，通过 `pnpm openspec:new closeout-metaboli
 - why_this_many: 遥测探针、预算守卫、治理文档减脂与 `R-061` 宪章固化共同构成防止第 7 次复发的免疫层。
 - not_split_because: 同一“长远防复发”契约与一次 `pnpm closeout` 归档验收，拆开只会增加多余的治理开销。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `closeout-metabolism-and-budget-guard` (archived 2026-12-22)

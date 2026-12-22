@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { runAllGates, type GateEntry } from '../../../checks/gates/index.ts'
+import { selectCloseoutPlan } from '../../../tools/dev/lane-router.ts'
 import { ROOT } from '../../helpers/run.ts'
 
 test('a crashing gate is reported, not thrown past the report writer', () => {
@@ -175,9 +176,15 @@ test('performance & hygiene anti-regression guards stay pinned (fast pre-commit,
   const closeout = pkg.scripts?.['verify:closeout'] ?? ''
   assert.match(closeout, /tools\/dev\/verify-closeout\.ts/, 'verify:closeout must delegate to tools/dev/verify-closeout.ts')
   const closeoutSrc = fs.readFileSync(path.join(ROOT, 'tools/dev/verify-closeout.ts'), 'utf8')
-  assert.match(closeoutSrc, /lane-router\.ts/, 'verify-closeout must consume lane-router.ts')
+  assert.match(closeoutSrc, /runRoutedCli/, 'verify-closeout must delegate through runRoutedCli')
   const laneRouterSrc = fs.readFileSync(path.join(ROOT, 'tools/dev/lane-router.ts'), 'utf8')
   assert.match(laneRouterSrc, /CLOSEOUT_FULL_COMMANDS[\s\S]*?'test:coverage'/, 'verify:closeout --full must include test:coverage')
+  const receiptSrc = fs.readFileSync(path.join(ROOT, 'tools/dev/closeout-receipt.ts'), 'utf8')
+  const closeoutOrchSrc = fs.readFileSync(path.join(ROOT, 'tools/openspec/closeout.ts'), 'utf8')
+  assert.match(receiptSrc, /lane-router\.ts/, 'closeout-receipt CLI helper must consume lane-router.ts')
+  assert.match(closeoutOrchSrc, /lane-router\.ts/, 'closeout orchestrator must consume lane-router.ts')
+  const toolsPlan = selectCloseoutPlan(['tools/dev/lane-router.ts'])
+  assert.equal(toolsPlan.commands.some(cmd => cmd.includes('test:coverage')), false, 'tools-only closeout must never run test:coverage')
   assert.equal(pkg.scripts?.['test:census'], undefined, 'retired test:census script must not be re-introduced')
 
   for (const retired of [

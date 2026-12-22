@@ -21,7 +21,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 
 | Family | Subject group(s) | Suites |
 |---|---|---|
-| `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `backlog-history`, `dev-incident`, `escape-rate`, `openspec-history`, `run-audit`, `surface-audit` |
+| `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `backlog-history`, `closeout-probe`, `dev-incident`, `escape-rate`, `openspec-history`, `run-audit`, `surface-audit` |
 | `backlog/` | `tools/backlog/` | `backlog-card`, `backlog-gc`, `backlog-move`, `backlog-new`, `prove-red`, `reverse-patch` |
 | `dev/` | `tools/dev/` | `bootstrap`, `closeout-receipt`, `dev-headless`, `docs-lane`, `dev-instance`, `e2e-sandbox`, `fresh-start`, `gui-permission-mode`, `node-version`, `pre-push`, `pre-push-route`, `run-silent`, `runtime-clean`, `worktree` |
 | `e2e/` | `probes/e2e/` | `cdp-harness`, `dom-replay-geometry`, `e2e-preflight`, `inspector-dump`, `page-fixture`, `probe-report`, `probes-ia` |

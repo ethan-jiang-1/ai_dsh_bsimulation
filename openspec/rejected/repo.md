@@ -113,6 +113,14 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 - **Reopen when**: never: vocabulary and disclosure-budget invariant (`CHARTER.md` §8).
 - **Origin**: `2026-11-02-distribution-contract`, `2026-11-30-dsh-test-doctrine-internalization` (Legacy: D93, D149)
 
+### <a id="r-061"></a>R-061 — Un-tiered local full-coverage closeout, cross-tree mutation locks blocking read-only checks, or hand-copied machine-derivable closeout fields
+- **Seam**: `governance | testing`
+- **Rejected**: Hardcoding un-tiered local `pnpm verify && pnpm test:coverage` in `verify:closeout`, holding a global lock across worktree-isolated mutation runs that aborts unrelated read-only `verify`/`test` runs, running `test:entry` tarball install redundantly beside `pack-install` in daily closeout, forcing pure `tools/`/`docs/` changes through `seam: gate` review, or hand-copying diff-derived `影响面`/`归属文件`/`实际跑了什么` fields into `tasks.md`.
+- **Why**: Un-tiered full coverage turned small tool/doc closeouts into 5m04s waits; global locks poisoned parallel worktrees; duplicate installs and misclassified `tooling`/`docs` seams inflated closeout tail latency past 1.5h; hand-copied fields drifted repeatedly from git and receipt state.
+- **Instead**: Route `pre-push`, `verify:closeout`, and `pnpm closeout` through the single `tools/dev/lane-router.ts` SSOT with byte-digest receipts in `runtime/cache/closeout-receipts/` (bypassed on `CI`/`--no-cache`, `doc-maps` stamped only by `test:spec`/`test`/`test:coverage`/`assertDocMapsGreen`), isolate concurrent worktrees via `pnpm wt` and per-PID report staging, lock mutation runs only for baseline writes, classify non-guarded `tooling`/`docs` changes cleanly, sync machine-derivable Delivery Record fields via `pnpm closeout -- --sync-record`, and monitor soft budgets via `pnpm probe:closeout`.
+- **Reopen when**: never: tiered closeout, worktree isolation, and single-truth telemetry invariant (`docs/engineering/dev-loop.md`, `openspec/AGENTS.md`).
+- **Origin**: `2026-12-22-closeout-isolation-and-lock-fix`, `2026-12-22-closeout-tier-unification-and-receipts`, `2026-12-22-closeout-orchestrator-and-review-flow`, `2026-12-22-closeout-metabolism-and-budget-guard`
+
 ## Superseded
 
 - none

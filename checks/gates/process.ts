@@ -128,6 +128,8 @@ export function checkProcess(root: string): { ok: boolean; errors: string[] } {
     ['AGENTS.md', 100],
     ['_backlog/AGENTS.md', 55],
     ['openspec/AGENTS.md', 60],
+    ['openspec/methods/bug-fix.md', 260],
+    ['openspec/methods/issues-to-openspec.md', 200],
   ]
   for (const [rel, budget] of budgets) {
     const file = path.join(root, rel)

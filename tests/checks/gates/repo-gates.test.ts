@@ -646,6 +646,17 @@ test('process gate enforces slim 100-line budget on root AGENTS.md', () => {
   expectError(checkProcess(root), /AGENTS\.md has 101 non-empty lines \(budget 100\)/, 'process AGENTS budget')
 })
 
+test('process gate enforces disclosure budgets on bug-fix.md and issues-to-openspec.md', () => {
+  const root = processRoot()
+  write(root, 'openspec/methods/bug-fix.md', `${Array.from({ length: 261 }, (_, i) => `line ${i + 1}`).join('\n')}\n`)
+  expectError(checkProcess(root), /openspec\/methods\/bug-fix\.md has 261 non-empty lines \(budget 260\)/, 'bug-fix budget')
+
+  const root2 = processRoot()
+  const base = '# Method\nChange cardinality\nChange map\nStep 2.5\n'
+  write(root2, 'openspec/methods/issues-to-openspec.md', `${base}${Array.from({ length: 197 }, (_, i) => `line ${i + 1}`).join('\n')}\n`)
+  expectError(checkProcess(root2), /openspec\/methods\/issues-to-openspec\.md has 201 non-empty lines \(budget 200\)/, 'issues-to-openspec budget')
+})
+
 test('dev-isolation gate catches a global-home reference', () => {
   const root = tempRoot()
   write(root, 'tools/dev/env.sh', 'export DSH_HOME="runtime/harness-home"\n')
