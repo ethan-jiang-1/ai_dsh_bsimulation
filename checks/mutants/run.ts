@@ -932,6 +932,8 @@ function cleanupWorktreePool(root: string, poolDir: string, workerDirs: readonly
   git(['worktree', 'prune'], root)
 }
 
+type SpawnOutcome = 'passed' | 'failed' | 'error'
+
 function spawnPassFail(
   command: string,
   args: readonly string[],
@@ -939,19 +941,31 @@ function spawnPassFail(
   env: NodeJS.ProcessEnv,
   shell: boolean,
   activeChildren: Set<ChildProcess>,
-): Promise<boolean> {
+): Promise<SpawnOutcome> {
   return new Promise((resolve) => {
-    const child = spawn(command, [...args], { cwd, env, shell, stdio: 'ignore' })
+    const child = spawn(command, [...args], { cwd, env, shell, stdio: ['ignore', 'pipe', 'pipe'] })
     activeChildren.add(child)
+    let stderr = ''
+    child.stderr?.on('data', (chunk: Buffer) => {
+      if (stderr.length < 4096) stderr += chunk.toString('utf8')
+    })
     let settled = false
-    const finish = (passed: boolean): void => {
+    const finish = (outcome: SpawnOutcome): void => {
       if (settled) return
       settled = true
       activeChildren.delete(child)
-      resolve(passed)
+      resolve(outcome)
     }
-    child.on('error', () => { finish(false) })
-    child.on('close', (code) => { finish(code === 0) })
+    child.on('error', () => { finish('error') })
+    child.on('close', (code, signal) => {
+      if (signal !== null || code === null) { finish('error'); return }
+      if (code === 0) { finish('passed'); return }
+      if (code >= 2 && /ENOENT|SyntaxError|Cannot find module|Failed to load/i.test(stderr)) {
+        finish('error')
+        return
+      }
+      finish('failed')
+    })
   })
 }
 
@@ -969,7 +983,7 @@ function runSuiteInWorktree(
   suite: string,
   project: VitestProject | null,
   activeChildren: Set<ChildProcess>,
-): Promise<boolean> {
+): Promise<SpawnOutcome> {
   if (project !== null) {
     const childEnv: NodeJS.ProcessEnv = { ...process.env }
     delete childEnv.BSIM_REPO_ROOT
@@ -1012,11 +1026,10 @@ export function suiteConfigErrors(mutants: readonly MutantSpec[], root: string =
 }
 
 export function onlySelectionErrors(argv: readonly string[], mutants: readonly MutantSpec[] = MUTANTS): string[] {
-  const index = argv.indexOf('--only')
-  if (index < 0) return []
-  const value = argv[index + 1]
-  if (!value || value.startsWith('--')) return ['--only needs a mutant id']
-  if (!mutants.some(mutant => mutant.id === value)) return [`unknown mutant id: ${value}`]
+  const only = flagValueOf(argv, '--only')
+  if (!only.present) return []
+  if (!only.value) return ['--only needs a mutant id']
+  if (!mutants.some(mutant => mutant.id === only.value)) return [`unknown mutant id: ${only.value}`]
   return []
 }
 
@@ -1054,11 +1067,46 @@ function defaultChangedFilesSince(ref: string, root: string): ChangedFilesResult
   return { ok: true, files }
 }
 
+const KNOWN_MUTANT_FLAGS = new Set([
+  '--list',
+  '--record-baseline',
+  '--only',
+  '--files',
+  '--changed-since',
+  '--workers',
+  '--json',
+])
+
 function flagValueOf(argv: readonly string[], flag: string): { present: boolean; value: string | null } {
-  const index = argv.indexOf(flag)
-  if (index < 0) return { present: false, value: null }
-  const value = argv[index + 1]
-  return { present: true, value: value && !value.startsWith('--') ? value : null }
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i] ?? ''
+    if (token === flag) {
+      const value = argv[i + 1]
+      return { present: true, value: value && !value.startsWith('--') ? value : null }
+    }
+    if (token.startsWith(`${flag}=`)) {
+      const value = token.slice(flag.length + 1)
+      return { present: true, value: value.length > 0 ? value : null }
+    }
+  }
+  return { present: false, value: null }
+}
+
+function unknownMutantFlags(argv: readonly string[]): string[] {
+  const unknown: string[] = []
+  const valueFlags = new Set(['--only', '--files', '--changed-since', '--workers'])
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i] ?? ''
+    if (!token.startsWith('--')) continue
+    const eq = token.indexOf('=')
+    const name = eq >= 0 ? token.slice(0, eq) : token
+    if (!KNOWN_MUTANT_FLAGS.has(name)) {
+      unknown.push(token)
+    } else if (eq < 0 && valueFlags.has(name)) {
+      i += 1
+    }
+  }
+  return unknown
 }
 
 /** Resolve active mutant subset from `--only`, `--files`, or `--changed-since` CLI flags. */
@@ -1067,6 +1115,15 @@ export function selectMutants(
   mutants: readonly MutantSpec[] = MUTANTS,
   options: MutantSelectionOptions = {},
 ): MutantSelectionResult {
+  const unknown = unknownMutantFlags(argv)
+  if (unknown.length > 0) {
+    return {
+      mode: 'all',
+      selected: [],
+      errors: [`unknown flag(s): ${unknown.join(', ')}`],
+      emptyNotice: null,
+    }
+  }
   const record = argv.includes('--record-baseline')
   const only = flagValueOf(argv, '--only')
   const filesFlag = flagValueOf(argv, '--files')
@@ -1161,13 +1218,17 @@ async function runPoolWorkers(
         continue
       }
       fs.writeFileSync(file, applied.next, 'utf8')
-      let passed = false
+      let outcome: SpawnOutcome = 'error'
       try {
-        passed = await runSuiteInWorktree(workerDir, mutant.suite, projectBySuite.get(mutant.suite) ?? null, activeChildren)
+        outcome = await runSuiteInWorktree(workerDir, mutant.suite, projectBySuite.get(mutant.suite) ?? null, activeChildren)
       } finally {
         fs.writeFileSync(file, original, 'utf8')
       }
-      results[index] = { ...mutant, result: passed ? 'SURVIVED' : 'KILLED', detail: mutant.suite }
+      results[index] = {
+        ...mutant,
+        result: outcome === 'passed' ? 'SURVIVED' : outcome === 'failed' ? 'KILLED' : 'INVALID',
+        detail: mutant.suite,
+      }
     }
   }
   await Promise.all(workerDirs.map(workerDir => runOneWorker(workerDir)))

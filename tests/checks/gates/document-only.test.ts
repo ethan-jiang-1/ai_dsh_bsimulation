@@ -299,3 +299,44 @@ test('checkDocumentOnly enforces the monotonic MAX_PACK_LINT_ALLOW ceiling', () 
   assert.equal(strict.ok, false)
   assert.match(strict.errors.join('\n'), /bizsim-lint-allow count \(\d+\) exceeds ceiling 1/)
 })
+
+test('no-raw-case-fs catches aliased, bracket, dynamic import, extracted, destructured, and promises aliases', () => {
+  const file = 'packages/bizsim-pack/src/lib/example.ts'
+  const samples = [
+    "import fs from 'node:fs'; const f = fs; f.writeFileSync('state.json', '{}')",
+    "import * as fs from 'node:fs'; fs['writeFileSync']('state.json', '{}')",
+    "export async function go() { const m = await import('node:fs'); m.writeFileSync('state.json', '{}') }",
+    "import fs from 'node:fs'; const w = fs.writeFileSync; w('state.json', '{}')",
+    "import fs from 'node:fs'; const { writeFileSync: wf } = fs; wf('state.json', '{}')",
+    "import fs from 'node:fs'; const p = fs.promises; export const go = () => p.writeFile('state.json', '{}')",
+  ]
+  for (const sample of samples) {
+    assert.match(violationsIn(sample, file).join('; '), /no-raw-case-fs/, sample)
+  }
+})
+
+test('no-ambient-default-in-destructive-cli catches bracket env, destructuring, named homedir/cwd, and alias names', () => {
+  const file = 'packages/bizsim-pack/scripts/bsim/commands/clean.ts'
+  const samples = [
+    "export const clean = { destructive: true, run() { return process.env['DSH_HOME'] } }",
+    'export const clean = { destructive: true, run() { const { DSH_HOME, BSIM_HOME } = process.env; return DSH_HOME ?? BSIM_HOME } }',
+    "import { homedir } from 'node:os'; import { cwd } from 'node:process'; export const clean = { destructive: true, run() { return homedir() + cwd() } }",
+    'export const cleanCommand = { run() { return process.env.DSH_HOME } }',
+  ]
+  for (const sample of samples) {
+    assert.match(violationsIn(sample, file).join('; '), /no-ambient-default-in-destructive-cli/, sample)
+  }
+})
+
+test('no-silent-error-collapse ignores single-letter substring hits and catches wrapped partial-catch returns', () => {
+  const file = 'packages/bizsim-pack/src/lib/example.ts'
+  const samples = [
+    "function f() { try { return JSON.parse('x') } catch (e) { errors.push('ignored'); return null } }",
+    "function f() { try { return JSON.parse('x') } catch (e) { console.warn('failed'); return null } }",
+    "function f() { try { return JSON.parse('x') } catch (err: any) { if (err.code === 'ENOENT') return null; if (true) return null } }",
+    "function f() { try { return JSON.parse('x') } catch (err: any) { if (err.code === 'ENOENT') return null; const out = null; return out } }",
+  ]
+  for (const sample of samples) {
+    assert.match(violationsIn(sample, file).join('; '), /no-silent-error-collapse/, sample)
+  }
+})

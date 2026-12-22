@@ -94,6 +94,7 @@ test('verify-plugin-entry-exports passes live repo, rejects extra exports/defaul
   }
 
   const clean = [
+    "import { Service } from '@deepseek-ai/cordis'",
     'export type HostOnlyType = { ok: boolean }',
     'export class CustomService extends Service {}',
     'export class CustomError extends Error {}',
@@ -269,4 +270,51 @@ test('lanes, product-files, complexity, document-only, hygiene, and static-shape
 
   // Also ensure checkHygiene accepts ROOT cleanly
   assert.equal(checkHygiene(ROOT).ok, true)
+})
+
+test('client-domain-graph catches dynamic imports, import types, and repo re-entry paths', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'client-domain-bypass-'))
+  try {
+    fs.mkdirSync(path.join(tmp, 'packages/bizsim-pack/src/client/cases'), { recursive: true })
+    fs.mkdirSync(path.join(tmp, 'packages/bizsim-pack/src/client/decision'), { recursive: true })
+    fs.writeFileSync(
+      path.join(tmp, 'packages/bizsim-pack/src/client/cases/a.ts'),
+      "export const load = () => import('../decision/b.ts')\n",
+    )
+    fs.writeFileSync(
+      path.join(tmp, 'packages/bizsim-pack/src/client/cases/c.ts'),
+      "export type T = import('../decision/b.ts').B\n",
+    )
+    fs.writeFileSync(
+      path.join(tmp, 'packages/bizsim-pack/src/client/cases/d.ts'),
+      "import { B } from '../../../src/client/decision/b.ts'\nexport { B }\n",
+    )
+    fs.writeFileSync(
+      path.join(tmp, 'packages/bizsim-pack/src/client/decision/b.ts'),
+      "export const B = 1\nexport const back = () => import('../cases/a.ts')\n",
+    )
+    const res = checkClientDomainGraph(tmp)
+    assert.equal(res.ok, false)
+    const joined = res.errors.join('\n')
+    assert.match(joined, /cases\/a\.ts -> decision\/b\.ts/)
+    assert.match(joined, /cases\/c\.ts -> decision\/b\.ts/)
+    assert.match(joined, /cases\/d\.ts -> decision\/b\.ts/)
+    assert.match(joined, /cycle detected/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('plugin-entry-exports rejects classes extending fake Error or Service bindings', () => {
+  const src = [
+    'class FakeError {}',
+    'const fake = { Service: class {} }',
+    'export const apply = () => {}',
+    'export class ArbitraryHelper extends FakeError {}',
+    'export class ArbitraryHelper2 extends fake.Service {}',
+  ].join('\n')
+  const res = analyzePluginEntryExports('packages/bizsim-pack/src/index.ts', src, 'dsh-bizsim-pack')
+  assert.ok(res.reportedNames.includes('ArbitraryHelper'), res.errors.join('\n'))
+  assert.ok(res.reportedNames.includes('ArbitraryHelper2'), res.errors.join('\n'))
+  assert.equal(res.errors.length, 2, res.errors.join('\n'))
 })

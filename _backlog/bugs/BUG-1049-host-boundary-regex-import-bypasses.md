@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
 ---
 
@@ -49,7 +49,7 @@ Expected output: `ok: false` with 6 violations naming `bad1.ts`, `bad2.ts`, `bad
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/dependency-direction.test.ts` :: `rejects all AST module specifier forms targeting vendor/dsh and scripts/bsim`
+- 永久回归: tests/checks/gates/repo-gates.test.ts :: host-boundary rejects side-effect, require, commented dynamic import, and resolve forms
 - 必须保持：合法的 `@deepseek-ai/*` 公共槽位导入与非导入字符串字面量继续通过，`checkZeroApproval` 继续生效。
 
 ## 红绿证据

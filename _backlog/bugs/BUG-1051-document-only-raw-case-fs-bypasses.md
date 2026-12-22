@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
 ---
 
@@ -78,7 +78,7 @@ Expected output: each snippet reports a `[no-raw-case-fs]` violation.
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/document-only.test.ts` :: `no-raw-case-fs rejects aliased, bracket, dynamic import, extracted, destructured, and promises-alias fs access`
+- 永久回归: tests/checks/gates/document-only.test.ts :: no-raw-case-fs catches aliased, bracket, dynamic import, extracted, destructured, and promises aliases
 - 必须保持：`CASE_IO_KERNEL_FILES` 与既有 `bizsim-lint-allow` 注释继续通过。
 
 ## 红绿证据

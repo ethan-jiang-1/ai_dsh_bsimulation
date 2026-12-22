@@ -387,6 +387,21 @@ function checkLintRulesetRelaxation(baseRaw: unknown, currRaw: unknown, errors: 
   for (let index = 0; index < baseOverrides.length; index += 1) {
     checkLintOverrideRelaxation(index, baseOverrides[index], currOverrides[index], errors)
   }
+  const errorRank = LINT_RULE_RANK.error ?? 2
+  for (let index = baseOverrides.length; index < currOverrides.length; index += 1) {
+    const added = currOverrides[index]
+    if (!isPlainRecord(added) || !isPlainRecord(added.rules)) continue
+    for (const rule of Object.keys(added.rules).sort()) {
+      const rawLevel = added.rules[rule]
+      const level = typeof rawLevel === 'string' ? rawLevel : ''
+      const rank = LINT_RULE_RANK[level] ?? -1
+      if (rank < errorRank) {
+        errors.push(
+          `${BASELINE_PATHS.lintRuleset} (override[${index}]): appended override sets ${rule} to ${level || String(rawLevel)} (${RELAX_HINT})`,
+        )
+      }
+    }
+  }
 }
 
 /** Detect unidirectional relaxation across the active baseline JSON ledgers. */

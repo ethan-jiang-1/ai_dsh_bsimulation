@@ -70,13 +70,23 @@ if [[ "$timeout_s" -gt 0 ]]; then
   # cmd_pid) on both macOS bash 3.2 and Linux; the watchdog can then signal the
   # whole tree instead of only the direct child. `exec` makes cmd_pid the
   # command itself, and redirecting the wait keeps bash's job notice off stderr.
+  timeout_flag=$(mktemp "${TMPDIR:-/tmp}/run-silent-timeout.XXXXXX")
+  rm -f "$timeout_flag"
   set -m
   ( exec "$@" >"$log_file" 2>&1 </dev/null ) &
   cmd_pid=$!
   set +m
-  ( sleep "$timeout_s"
+  ( sleep_pid=""
+    trap 'if [[ -n "$sleep_pid" ]]; then kill "$sleep_pid" 2>/dev/null; fi; exit 0' TERM INT
+    sleep "$timeout_s" &
+    sleep_pid=$!
+    wait "$sleep_pid" 2>/dev/null || exit 0
+    sleep_pid=""
+    : >"$timeout_flag"
     kill -TERM -- "-$cmd_pid" 2>/dev/null
-    sleep 3
+    sleep 3 &
+    sleep_pid=$!
+    wait "$sleep_pid" 2>/dev/null || exit 0
     kill -KILL -- "-$cmd_pid" 2>/dev/null
   ) >/dev/null 2>&1 &
   watch_pid=$!
@@ -84,8 +94,13 @@ if [[ "$timeout_s" -gt 0 ]]; then
   rc=$?
   kill "$watch_pid" 2>/dev/null
   wait "$watch_pid" 2>/dev/null
+  timed_out=0
+  if [[ -f "$timeout_flag" ]]; then
+    timed_out=1
+    rm -f "$timeout_flag"
+  fi
   elapsed=$(( $(date +%s) - start_ts ))
-  if [[ "$elapsed" -ge "$timeout_s" && "$rc" -ne 0 ]]; then
+  if [[ "$timed_out" -eq 1 ]]; then
     # The watchdog stops after TERM, so its KILL escalation never runs when the
     # direct child exits first. Finish the whole group before returning 124.
     kill -KILL -- "-$cmd_pid" 2>/dev/null

@@ -59,19 +59,20 @@ export function checkHostBoundary(root: string): { ok: boolean; errors: string[]
     const rel = path.relative(root, file)
     const packRel = path.relative(pack, file)
     const text = fs.readFileSync(file, 'utf8')
-    if (/from\s+['"][^'"]*vendor\/dsh/.test(text) || /import\s*\(['"][^'"]*vendor\/dsh/.test(text)) {
+    const specs = collectModuleSpecifiers(rel, text)
+    if (specs.some(spec => /(?:^|[\\/])vendor[\\/]dsh(?:[\\/]|$)/.test(spec))) {
       errors.push(
         `${rel} imports vendor/dsh internals `
         + '(remove the vendor/dsh import; record host gaps in _backlog/issues/ and consume public DSH slots instead)',
       )
     }
-    if (packRel.startsWith('src/') && /from\s+['"][^'"]*scripts\/bsim/.test(text)) {
+    if (packRel.startsWith('src/') && specs.some(spec => /(?:^|[\\/])scripts[\\/]bsim(?:[\\/]|$)/.test(spec))) {
       errors.push(
         `${rel} imports the CLI tree from the host half `
         + '(extract shared helpers into packages/bizsim-pack/src/lib/ instead)',
       )
     }
-    for (const spec of collectModuleSpecifiers(rel, text)) {
+    for (const spec of specs) {
       const rootPkg = toRootPackageName(spec)
       if (experimentalSet.has(rootPkg)) {
         errors.push(

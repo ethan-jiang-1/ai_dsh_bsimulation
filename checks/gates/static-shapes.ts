@@ -153,7 +153,7 @@ function runTscAsync(
  */
 const FORBIDDEN_SUPPRESSION = new RegExp(
   [
-    String.raw`\/\/\s*@ts-(?:ignore|expect-error|nocheck)\b`,
+    String.raw`(?:\/\/|\/\*\*?)\s*@ts-(?:ignore|expect-error|nocheck)\b`,
     String.raw`\/\*\s*eslint-disable\b`,
     String.raw`\/\/\s*eslint-disable(?:-next-line|-line)?\b`,
     String.raw`\/\*\s*oxlint-disable\b`,

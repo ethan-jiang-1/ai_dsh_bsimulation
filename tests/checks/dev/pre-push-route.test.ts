@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { changedBase, changedPaths, selectPrePushPlan } from '../../../tools/dev/pre-push.ts'
+import { selectCloseoutPlan } from '../../../tools/dev/lane-router.ts'
 
 function git(cwd: string, args: readonly string[]): void {
   const result = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], {
@@ -53,6 +54,28 @@ test('a pack source renamed into docs keeps the pack lane', () => {
       `a staged rename keeps the old path: ${staged.join(', ')}`,
     )
     assert.equal(selectPrePushPlan(staged).profile, 'pack')
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('changedPaths preserves line 1 leading status space for unstaged porcelain edits', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pre-push-unstaged-porcelain-'))
+  try {
+    git(tmp, ['init'])
+    git(tmp, ['config', 'user.email', 'test@example.invalid'])
+    git(tmp, ['config', 'user.name', 'Test'])
+    const scaffold = path.join(tmp, 'packages/bizsim-pack/scaffold/AGENTS.md')
+    fs.mkdirSync(path.dirname(scaffold), { recursive: true })
+    fs.writeFileSync(scaffold, '# baseline\n')
+    git(tmp, ['add', '.'])
+    git(tmp, ['commit', '-m', 'init'])
+    fs.writeFileSync(scaffold, '# edited\n')
+    const paths = changedPaths(tmp, 'HEAD')
+    assert.ok(paths, 'git returned unstaged paths')
+    assert.ok(paths.includes('packages/bizsim-pack/scaffold/AGENTS.md'), `got: ${JSON.stringify(paths)}`)
+    assert.equal(selectPrePushPlan(paths).profile, 'pack')
+    assert.equal(selectCloseoutPlan(paths).profile, 'pack')
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

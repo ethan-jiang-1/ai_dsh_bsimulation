@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
 ---
 
@@ -50,7 +50,7 @@ Expected output: errors rejecting `ArbitraryHelper` and `ArbitraryHelper2` as no
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/ts-structural-guards.test.ts` :: `rejects exported classes extending local fake *Error or *.Service bases`
+- 永久回归: tests/checks/gates/ts-structural-guards.test.ts :: plugin-entry-exports rejects classes extending fake Error or Service bindings
 - 必须保持：继承真实全局 `Error` 或导入 `Service` 的导出类继续允许。
 
 ## 红绿证据

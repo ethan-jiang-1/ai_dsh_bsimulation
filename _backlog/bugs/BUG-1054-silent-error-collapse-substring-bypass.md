@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
 ---
 
@@ -51,7 +51,7 @@ Expected output: each snippet reports a `[no-silent-error-collapse]` violation.
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/document-only.test.ts` :: `no-silent-error-collapse catches single-letter catch substring tricks and nested/aliased sentinel returns`
+- 永久回归: tests/checks/gates/document-only.test.ts :: no-silent-error-collapse ignores single-letter substring hits and catches wrapped partial-catch returns
 - 必须保持：真正引用并上报异常对象的 `catch (e)` 与对未知错误 rethrow 的分支继续通过。
 
 ## 红绿证据

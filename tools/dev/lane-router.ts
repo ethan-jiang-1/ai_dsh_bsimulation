@@ -309,12 +309,16 @@ export function printPlanLine(prefix: string, plan: PrePushPlan, count: number):
   )
 }
 
-function gitOut(cwd: string, args: readonly string[]): string {
+function gitOutRaw(cwd: string, args: readonly string[]): string {
   return execFileSync('git', args, {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim()
+  })
+}
+
+function gitOut(cwd: string, args: readonly string[]): string {
+  return gitOutRaw(cwd, args).trim()
 }
 
 /** Resolve the merge base with the upstream (or a local fallback). */
@@ -347,7 +351,7 @@ export function changedPaths(cwd: string = ROOT, base: string | null = changedBa
           return gitOut(cwd, ['show', '--no-renames', '--name-only', '--pretty=format:', 'HEAD'])
         }
       })()
-    const status = gitOut(cwd, ['status', '--porcelain', '--no-renames'])
+    const status = gitOutRaw(cwd, ['status', '--porcelain', '--no-renames'])
       .split('\n')
       .filter(Boolean)
       .map(line => line.slice(3).trim())

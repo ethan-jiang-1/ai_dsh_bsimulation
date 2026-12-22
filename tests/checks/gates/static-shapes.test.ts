@@ -192,3 +192,24 @@ test('checkStaticShapesAsync with noWrite skips creating runtime/cache build-inf
   assert.equal(res.ok, true, res.errors.join('\n'))
   assert.equal(fs.existsSync(path.join(root, 'runtime/cache')), false, 'noWrite must not create runtime/cache')
 })
+
+test('static-shapes rejects block-comment ts-ignore, ts-expect-error, and ts-nocheck suppressions', () => {
+  const root = tmp()
+  fs.mkdirSync(path.join(root, 'packages/bizsim-pack/src'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'packages/bizsim-pack/src/a.ts'), '/* @ts-ignore */\nexport const x: number = "oops"\n')
+  fs.writeFileSync(path.join(root, 'packages/bizsim-pack/src/b.ts'), '/** @ts-expect-error */\nexport const y: number = "oops"\n')
+  fs.writeFileSync(path.join(root, 'packages/bizsim-pack/src/c.ts'), '/* @ts-nocheck */\nexport const z: number = 1\n')
+  const res = checkStaticShapes(root, {
+    files: [
+      'packages/bizsim-pack/src/a.ts',
+      'packages/bizsim-pack/src/b.ts',
+      'packages/bizsim-pack/src/c.ts',
+    ],
+    types: [],
+  })
+  assert.equal(res.ok, false)
+  const joined = res.errors.join('\n')
+  assert.match(joined, /a\.ts/)
+  assert.match(joined, /b\.ts/)
+  assert.match(joined, /c\.ts/)
+})

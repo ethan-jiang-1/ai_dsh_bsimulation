@@ -519,3 +519,21 @@ test('checkBaselineGuard catches lint-ruleset downgrades against git base and re
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('baseline-guard rejects appended oxlint overrides that disable or downgrade rules', () => {
+  const base = {
+    lintRuleset: {
+      overrides: [{ files: ['**/*.ts'], rules: { 'no-unused-vars': 'error' } }],
+    },
+  }
+  const current = {
+    lintRuleset: {
+      overrides: [
+        { files: ['**/*.ts'], rules: { 'no-unused-vars': 'error' } },
+        { files: ['**/*.ts'], rules: { 'no-unused-vars': 'off' } },
+      ],
+    },
+  }
+  const problems = baselineRelaxationProblems({ base, current })
+  assert.ok(problems.some(line => /override\[1\].*no-unused-vars.*off/.test(line)), problems.join('\n'))
+})

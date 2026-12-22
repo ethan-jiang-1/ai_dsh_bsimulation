@@ -1079,3 +1079,39 @@ test('pack-install gate fails closed when its smoke entry is missing', () => {
   assert.equal(result.ok, false, 'a missing install-smoke producer must not read as a pass')
   assert.match(result.errors.join('\n'), /profile\/standalone smoke failed/)
 })
+
+test('host-boundary rejects side-effect, require, commented dynamic import, and resolve forms', () => {
+  const root = tempRoot()
+  write(root, 'vendor/dsh/packages/experimental/exp-pkg/package.json', '{"name":"exp-pkg"}\n')
+  write(root, 'packages/bizsim-pack/src/bad1.ts', "import '../../../vendor/dsh/packages/foo/index.js'\n")
+  write(root, 'packages/bizsim-pack/src/bad2.ts', "const m = require('../../../vendor/dsh/packages/foo/index.js'); export { m }\n")
+  write(root, 'packages/bizsim-pack/src/bad3.ts', "import '../../scripts/bsim/args.ts'\n")
+  write(root, 'packages/bizsim-pack/src/bad4.ts', "export const load = () => import(/* c */ '../../../vendor/dsh/packages/foo/index.js')\n")
+  write(root, 'packages/bizsim-pack/src/bad5.ts', "export const r = import.meta.resolve('../../../vendor/dsh/packages/foo/index.js')\n")
+  write(root, 'packages/bizsim-pack/src/bad6.ts', "export const load2 = () => import('../../scripts/bsim/args.ts')\n")
+  const result = checkHostBoundary(root)
+  assert.equal(result.ok, false)
+  for (const name of ['bad1.ts', 'bad2.ts', 'bad3.ts', 'bad4.ts', 'bad5.ts', 'bad6.ts']) {
+    assert.ok(result.errors.some(err => err.includes(name)), `expected violation for ${name}: ${result.errors.join('\n')}`)
+  }
+})
+
+test('dev-isolation rejects braced HOME, homedir join, and alternate port 3080 spellings', () => {
+  const root = tempRoot()
+  write(root, 'tools/dev/env.sh', 'export DSH_HOME=runtime/harness-home\n')
+  write(root, 'tools/dev/README.md', '# Isolation contract\n')
+  write(root, 'docs/engineering/dev-environment.md', '# Guide\n')
+  write(root, 'AGENTS.md', '# Isolated dev home\n')
+  write(root, 'package.json', '{"scripts":{"dsh":"vendor/dsh/bin"}}\n')
+  write(root, 'probes/ok.ts', 'export const ok = 1\n')
+  write(root, 'checks/ok.ts', 'export const ok = 1\n')
+  write(root, 'tools/bad-home.sh', ['export DSH_HOME="${HOME}/', '.dsh"\n'].join(''))
+  write(root, 'tools/bad-port-eq.sh', ['dsh --port', '=3080\n'].join(''))
+  write(root, 'tools/bad-port-sp.sh', ['dsh --port', '  3080\n'].join(''))
+  write(root, 'tools/bad-homedir.ts', ['import os from "node:os"; export const p = os.homedir() + "/', '.dsh"\n'].join(''))
+  const result = checkDevIsolation(root)
+  assert.equal(result.ok, false)
+  for (const file of ['bad-home.sh', 'bad-port-eq.sh', 'bad-port-sp.sh', 'bad-homedir.ts']) {
+    assert.ok(result.errors.some(err => err.includes(file)), `expected violation for ${file}: ${result.errors.join('\n')}`)
+  }
+})

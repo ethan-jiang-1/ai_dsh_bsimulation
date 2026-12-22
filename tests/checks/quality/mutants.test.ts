@@ -295,3 +295,20 @@ test('strict release refuses a mutation baseline that no longer measures the cur
   assert.equal(result.errors.some(error => error.includes('mutants baseline: the pack changed')), false,
     'the tracked baseline must be refreshed for the current pack before a strict release')
 })
+
+test('selectMutants supports --flag=value and rejects unknown flags instead of running all', () => {
+  const eq = selectMutants(['--only=M1'], MUTANTS)
+  assert.deepEqual(eq.errors, [])
+  assert.equal(eq.mode, 'only')
+  assert.equal(eq.selected.length, 1)
+  assert.equal(eq.selected[0]?.id, 'M1')
+
+  const filesEq = selectMutants(['--files=packages/bizsim-pack/src/lib/document.ts'], MUTANTS)
+  assert.deepEqual(filesEq.errors, [])
+  assert.equal(filesEq.mode, 'files')
+  assert.ok(filesEq.selected.length > 0)
+
+  const typo = selectMutants(['--record-baselin'], MUTANTS)
+  assert.equal(typo.selected.length, 0)
+  assert.match(typo.errors.join('; '), /unknown flag.*--record-baselin/)
+})

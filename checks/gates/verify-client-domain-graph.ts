@@ -69,15 +69,39 @@ function domainUnitOf(rel: string): string {
   return top
 }
 
+function stringArgText(expr: ts.Expression | undefined): string | null {
+  if (!expr) return null
+  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text
+  return null
+}
+
+function isModuleResolutionCall(callee: ts.LeftHandSideExpression): boolean {
+  if (callee.kind === ts.SyntaxKind.ImportKeyword) return true
+  if (ts.isIdentifier(callee) && callee.text === 'require') return true
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'resolve') return false
+  if (ts.isIdentifier(callee.expression) && callee.expression.text === 'require') return true
+  return ts.isMetaProperty(callee.expression)
+    && callee.expression.keywordToken === ts.SyntaxKind.ImportKeyword
+    && callee.expression.name.text === 'meta'
+}
+
 function collectRelativeImports(rel: string, sourceText: string): string[] {
   const sourceFile = parseTsSourceFile(rel, sourceText)
   const specs: string[] = []
+  const push = (spec: string | null): void => {
+    if (spec && spec.startsWith('.')) specs.push(spec)
+  }
   const visit = (node: ts.Node): void => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
       && node.moduleSpecifier
       && ts.isStringLiteral(node.moduleSpecifier)) {
-      const spec = node.moduleSpecifier.text
-      if (spec.startsWith('.')) specs.push(spec)
+      push(node.moduleSpecifier.text)
+    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+      push(stringArgText(node.moduleReference.expression))
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
+      push(node.argument.literal.text)
+    } else if (ts.isCallExpression(node) && isModuleResolutionCall(node.expression)) {
+      push(stringArgText(node.arguments[0]))
     }
     ts.forEachChild(node, visit)
   }
@@ -86,8 +110,12 @@ function collectRelativeImports(rel: string, sourceText: string): string[] {
 }
 
 function resolveImport(rel: string, spec: string, availableSet: Set<string>): string | null {
-  const raw = path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec))
-  if (raw === '..' || raw.startsWith('../')) return null
+  let raw = path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec))
+  if (raw === '..' || raw.startsWith('../')) {
+    const fromRepo = path.posix.normalize(path.posix.join(CLIENT_DIR, path.posix.dirname(rel), spec))
+    if (!fromRepo.startsWith(`${CLIENT_DIR}/`)) return null
+    raw = fromRepo.slice(`${CLIENT_DIR}/`.length)
+  }
   if (availableSet.has(raw)) return raw
   for (const ext of ['.ts', '.tsx', '.mjs', '.js', '/index.ts', '/index.tsx', '/index.mjs']) {
     if (availableSet.has(`${raw}${ext}`)) return `${raw}${ext}`

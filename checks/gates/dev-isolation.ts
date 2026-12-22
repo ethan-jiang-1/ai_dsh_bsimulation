@@ -34,19 +34,34 @@ export function checkDevIsolation(root: string): { ok: boolean; errors: string[]
     }
     codeFiles.push(...found)
   }
-  // Build the forbidden literals by concatenation so this gate does not match itself.
-  const globalHome = ['~', '.dsh'].join('/')
-  const homeHome = ['$HOME', '.dsh'].join('/')
-  const globalPort = ['--port', '3080'].join(' ')
+  // Build the forbidden literals/patterns by concatenation so this gate does not match itself.
+  const dshDir = '.dsh'
+  const globalHome = ['~', dshDir].join('/')
+  const homeHome = ['$HOME', dshDir].join('/')
+  const bracedHome = ['${HOME}', dshDir].join('/')
+  const homedirJoinRe = new RegExp(`\\bhomedir\\s*\\(\\s*\\)[^\\n]*['"\`]\\/?${dshDir.replace('.', '\\.')}['"\`/]`)
+  const globalPortRe = new RegExp(['--port', '(?:=|\\s+)', '3080\\b'].join(''))
+  // Allow only isolation guard files that name the global home solely to refuse it.
+  const GLOBAL_HOME_GUARD_ALLOW = new Set([
+    'tools/dev/lib/dev-instance.ts',
+    'tools/dev/lib/e2e-sandbox.ts',
+    'probes/analyze/runs.ts',
+    'probes/e2e/session.ts',
+  ])
   for (const file of codeFiles) {
+    const rel = path.relative(root, file).split(path.sep).join('/')
     const lines = fs.readFileSync(file, 'utf8').split('\n')
       .filter(line => !line.trim().startsWith('#'))
     for (const line of lines) {
-      if (line.includes(globalHome) || line.includes(homeHome)) {
+      if (line.includes(globalHome) || line.includes(homeHome) || line.includes(bracedHome)) {
         errors.push(`${path.relative(root, file)} references the global home`)
         break
       }
-      if (line.includes(globalPort)) {
+      if (homedirJoinRe.test(line) && !GLOBAL_HOME_GUARD_ALLOW.has(rel)) {
+        errors.push(`${path.relative(root, file)} references the global home`)
+        break
+      }
+      if (globalPortRe.test(line)) {
         errors.push(`${path.relative(root, file)} binds the global GUI port 3080`)
         break
       }

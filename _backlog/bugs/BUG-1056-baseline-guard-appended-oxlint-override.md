@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
 ---
 
@@ -46,7 +46,7 @@ Expected output: `baselineRelaxationProblems` reports a protected baseline relax
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/baseline-guard.test.ts` :: `flags appended lint-ruleset override that disables or downgrades rules`
+- 永久回归: tests/checks/gates/baseline-guard.test.ts :: baseline-guard rejects appended oxlint overrides that disable or downgrade rules
 - 必须保持：无变化或仅收紧规则的基线比较保持通过。
 
 ## 红绿证据

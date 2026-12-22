@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
 ---
 
@@ -50,7 +50,7 @@ Expected output: snippets 1–3 report forbidden ambient default fallback; snipp
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/document-only.test.ts` :: `no-ambient-default-in-destructive-cli rejects bracket env, destructuring, named homedir/cwd, and renamed command objects`
+- 永久回归: tests/checks/gates/document-only.test.ts :: no-ambient-default-in-destructive-cli catches bracket env, destructuring, named homedir/cwd, and alias names
 - 必须保持：非破坏性命令与显式参数路径不受影响。
 
 ## 红绿证据

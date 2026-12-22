@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-runner-integrity
 ---
 
@@ -51,7 +51,7 @@ Expected output: `--only=M1` and `--files=...` select the requested subset (or e
 
 ## 修好判据
 
-- 永久回归: `tests/checks/quality/mutants.test.ts` :: `rejects unknown flags, supports --flag=value, and never classifies spawn errors as KILLED`
+- 永久回归: tests/checks/quality/mutants.test.ts :: selectMutants supports --flag=value and rejects unknown flags instead of running all
 - 必须保持：`--changed-since` 无重命名检测（BUG-925）与既有 `baseline.json` 校验不变。
 
 ## 红绿证据

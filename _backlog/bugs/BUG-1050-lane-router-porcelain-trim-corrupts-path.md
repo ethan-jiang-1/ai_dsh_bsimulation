@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-runner-integrity
 ---
 
@@ -53,7 +53,7 @@ Expected output: `["packages/bizsim-pack/scaffold/AGENTS.md"]` routed to `pack` 
 
 ## 修好判据
 
-- 永久回归: `tests/checks/dev/pre-push-route.test.ts` :: `changedPaths preserves leading path character for unstaged first porcelain line`
+- 永久回归: tests/checks/dev/pre-push-route.test.ts :: changedPaths preserves line 1 leading status space for unstaged porcelain edits
 - 必须保持：多行状态、暂存改动、删除/重命名（`--no-renames`）与 `runtime/` 过滤语义不变。
 
 ## 红绿证据

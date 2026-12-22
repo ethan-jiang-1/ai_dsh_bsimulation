@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
 ---
 
@@ -49,7 +49,7 @@ Expected output: `static-shapes` rejects `a.ts`, `b.ts`, `c.ts`, and `d.ts` with
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/static-shapes.test.ts` :: `rejects block-comment @ts-ignore, @ts-expect-error, and @ts-nocheck directives`
+- 永久回归: tests/checks/gates/static-shapes.test.ts :: static-shapes rejects block-comment ts-ignore, ts-expect-error, and ts-nocheck suppressions
 - 必须保持：`M33`（`--strictNullChecks` ratchet）单点匹配不受影响；既有合法代码与注释保持绿色。
 
 ## 红绿证据

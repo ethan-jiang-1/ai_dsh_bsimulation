@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
 ---
 
@@ -53,7 +53,7 @@ Expected output: `ok: false` reporting both `<tmp>/tools/bad.sh` and `<tmp>/tool
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/repo-gates.test.ts` :: `flags ${HOME}/.dsh, os.homedir()+'.dsh', --port=3080, and multi-space --port 3080`
+- 永久回归: tests/checks/gates/repo-gates.test.ts :: dev-isolation rejects braced HOME, homedir join, and alternate port 3080 spellings
 - 必须保持：合法的 `runtime/harness-home` 与非 3080 端口（如 0 或 3132 隔离实例配置）保持通过。
 
 ## 红绿证据

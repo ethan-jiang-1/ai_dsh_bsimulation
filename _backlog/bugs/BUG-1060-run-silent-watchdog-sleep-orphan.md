@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: toolchain
-fix: none
+fix: round6-harness-gates-and-runners
 family: round6-runner-integrity
 ---
 
@@ -61,7 +61,7 @@ Expected: timeout exit `124` only when the watchdog actually tripped (never via 
 
 ## 修好判据
 
-- 永久回归: `tests/checks/dev/run-silent.test.ts` :: `run-silent --timeout leaves no orphaned watchdog sleep on fast exit`
+- 永久回归: tests/checks/dev/run-silent.test.ts :: run-silent watchdog exits cleanly without orphaning sleep or converting exit 1 into 124
 - 必须保持：BUG-924 `run-silent --timeout stops the whole process group` 与非超时退出码保持绿色。
 
 ## 红绿证据
