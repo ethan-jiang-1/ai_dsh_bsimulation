@@ -58,8 +58,9 @@ bounded `bizsim-studio/1` visual data via `src/cockpit/studio.ts`), `/bizsim/fin
 project's runs; no root walk, no writes), and `GET /bizsim/workspace` (env →
 setup record → null) — plus five write routes, `POST /bizsim/cases/new`,
 `POST /bizsim/workspace/default`, `POST /bizsim/session/enter`,
-`POST /bizsim/intake/import`, and `POST /bizsim/case/accept-pack` (stages external local files or multi-file folders
-read-only into `<workspace>/runs/_inbox-<id>/` via the shared ingest kernel), and
+`POST /bizsim/intake/import` (stages external local files or multi-file folders
+read-only into `<workspace>/runs/_inbox-<id>/` via the shared ingest kernel),
+`POST /bizsim/case/accept-pack`, and
 `GET/POST /bizsim/run-settings` (one
 workspace-level `runs/_run-settings.json`, no run file; it carries the three
 run defaults plus the `locale` the client observed, which `bsim init` reads when
