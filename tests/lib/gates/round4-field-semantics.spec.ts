@@ -301,10 +301,10 @@ test('FINAL Evidence map rejects rows where all reference columns are placeholde
   const original = fs.readFileSync(file, 'utf8')
   const row = original.split('\n').find(line => line.startsWith('| summary |'))
   assert.ok(row)
-  fs.writeFileSync(file, original.replace(row, '| summary | TBD | n/a | - |'))
+  fs.writeFileSync(file, original.replace(row, '| summary | — | — | — | — |'))
   const result = runGate(dir, 'final')
   assert.equal(result.ok, false)
-  assert.match(result.errors.join('; '), /Evidence map|reference|placeholder/i)
+  assert.match(result.errors.join('; '), /names no basis, judgment, decision, or evidence/)
 })
 
 // BUG-974 regression
@@ -364,7 +364,7 @@ test('basis gate accepts reordered Basis Items columns', () => {
 // BUG-976 regression
 test('readQuestion preserves confirmed questions containing multiple angle-bracket tokens', () => {
   const dir = path.join(scratch('angle-q'), 'case')
-  const q = 'Should CAC < 100 when LTV > 300?'
+  const q = '<alpha> vs <beta>'
   initRun({ runDir: dir, bpPath: BP, runType: 'quick_review', question: q, language: 'en' })
   writeFrame(dir)
   appendDecision(dir, { type: 'frame_run', option: 'confirm', owner: 'human' })

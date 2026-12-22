@@ -438,7 +438,10 @@ test('publishRun refuses a seq: null receipt even when the session log is unread
   const home = path.join(root, 'home')
   const sessionId = 'session-bug998'
   const bucket = path.join(home, 'sessions', 'ws', sessionId)
-  fs.mkdirSync(path.join(bucket, 'session.v4.jsonl'), { recursive: true })
+  fs.mkdirSync(bucket, { recursive: true })
+  const logFile = path.join(bucket, 'session.v4.jsonl')
+  fs.writeFileSync(logFile, `${JSON.stringify(sessionHeader({ id: sessionId, cwd: path.join(root, 'ws') }))}\n`)
+  fs.chmodSync(logFile, 0o000)
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = home
   try {
@@ -452,8 +455,9 @@ test('publishRun refuses a seq: null receipt even when the session log is unread
       path.join(runDir, 'logs/present.jsonl'),
       `${JSON.stringify({ schema: 1, session_id: sessionId, path: 'deliverables/FINAL.md', seq: null })}\n`,
     )
-    assert.throws(() => publishRun(runDir), /receipt|seq|session log|present/i)
+    assert.throws(() => publishRun(runDir), /has no seq|reconciled/i)
   } finally {
+    fs.chmodSync(logFile, 0o600)
     if (previousHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previousHome
   }

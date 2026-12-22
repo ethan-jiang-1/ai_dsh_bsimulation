@@ -67,6 +67,7 @@ index 93c2be84..0a11cf63 100644
 +  const allMarkdownIds = new Set(registerRows(parseDocument(text), /^B-\d+$/).map(cells => cells[0] ?? ''))
  
    const { jsonIds, jsonItems } = checkJsonView(runDir, errors, frame, requireFrame)
+ 
 ```
 
 ## 修复关联
