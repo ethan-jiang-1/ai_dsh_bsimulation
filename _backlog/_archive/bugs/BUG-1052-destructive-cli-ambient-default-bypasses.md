@@ -1,73 +1,49 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: toolchain
 fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
+review_note: pnpm backlog:prove-red BUG-1052-destructive-cli-ambient-default-bypasses -> RED (no-ambient-default missed bracket env) / GREEN (tests/checks/gates/document-only.test.ts :: no-ambient-default-in-destructive-cli catches bracket env, destructuring, named homedir/cwd, and alias names); approved by subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
 ---
 
-# BUG-1051: document-only no-raw-case-fs bypassed by fs aliasing, bracket access, dynamic import, extraction, destructuring, and promises alias
+# BUG-1052: document-only no-ambient-default-in-destructive-cli bypassed by bracket env, destructuring, named homedir/cwd, and renamed variable
 
 ## 症状
 
-`checks/gates/document-only.ts` (`violationsIn`, rule `no-raw-case-fs`) enforces that case-domain modules under `packages/bizsim-pack/src/` and `scripts/` perform case I/O through `caseFiles` / `writeAtomic` instead of raw `node:fs` calls. All 6 common indirect call patterns return `[]` (0 violations).
+`checks/gates/document-only.ts` (`violationsIn`, rule `no-ambient-default-in-destructive-cli`) forbids destructive CLI commands under `packages/bizsim-pack/scripts/bsim/` from falling back to `DSH_HOME`, `BSIM_HOME`, `BSIM_WORKSPACE`, `os.homedir()`, or `process.cwd()`, and requires listed destructive commands to declare `destructive: true`. All 4 equivalent spellings return `[]` (0 violations).
 
 ## 根因
 
-`collectFsBindings()` only collects top-level `ImportDeclaration` default/namespace identifiers and named `FS_METHODS` imports. `fsCallInfo()` only inspects `PropertyAccessExpression` nodes whose expression text literally matches one of those names, and `checkRawCaseFs()` ignores local variable rebindings (`const f = fs`), `ElementAccessExpression` (`fs['writeFileSync']`), dynamic `import('node:fs')`, method extraction (`const w = fs.writeFileSync`), destructured renames (`const { writeFileSync: wf } = fs`), and `const p = fs.promises`.
+`checkAmbientDefaultInDestructiveCli()` compares `node.getText(sourceFile)` literally against `'process.env.DSH_HOME'`, `'process.env.BSIM_HOME'`, `'process.env.BSIM_WORKSPACE'`, `'os.homedir'`, and `'process.cwd'`, and checks `DESTRUCTIVE_COMMANDS.has(varName)` only against the exact variable identifier (`clean`, `uninstall`, `archive`, `restore`, `purge`). Bracket access (`process.env['DSH_HOME']`), destructuring (`const { DSH_HOME } = process.env`), named imports (`homedir()`, `cwd()`), and renamed bindings (`cleanCommand`) all evade detection.
 
-Boundary: allowlisted kernel files (`CASE_IO_KERNEL_FILES`, `DSH_HOME_DEPLOY_FILES`, `PACK_META_FILES`) and explicit single-line `// bizsim-lint-allow no-raw-case-fs: <reason>` exemptions must keep working without false positives on non-fs objects that happen to share method names.
+Boundary: non-destructive CLI commands and explicit caller-supplied `--workspace`/`--home` flags must remain unaffected; avoid flagging ordinary property names unrelated to `process.env` or `node:os`/`node:process`.
 
 ## 复现
 
-Call `violationsIn(src, 'packages/bizsim-pack/src/lib/example.ts')` from `checks/gates/document-only.ts` on each snippet:
-
-```ts
-// 1. alias
-import fs from 'node:fs'
-const f = fs
-f.writeFileSync('state.json', '{}')
-
-// 2. bracket (computed element access on fs — space before call avoids markdown link regex)
-import * as fs from 'node:fs'
-const method = 'writeFileSync'
-fs[method] ('state.json', '{}')
-
-// 3. dynImport
-export async function go() { const m = await import('node:fs'); m.writeFileSync('state.json', '{}') }
-
-// 4. extracted
-import fs from 'node:fs'
-const w = fs.writeFileSync
-w('state.json', '{}')
-
-// 5. destructured
-import fs from 'node:fs'
-const { writeFileSync: wf } = fs
-wf('state.json', '{}')
-
-// 6. promisesAlias
-import fs from 'node:fs'
-const p = fs.promises
-export const go = () => p.writeFile('state.json', '{}')
-```
+Call `violationsIn(src, 'packages/bizsim-pack/scripts/bsim/commands/clean.ts')` on each snippet:
+1. `export const clean = { destructive: true, run() { return process.env['DSH_HOME'] } }\n`
+2. `export const clean = { destructive: true, run() { const { DSH_HOME, BSIM_HOME } = process.env; return DSH_HOME ?? BSIM_HOME } }\n`
+3. `import { homedir } from 'node:os'\nimport { cwd } from 'node:process'\nexport const clean = { destructive: true, run() { return homedir() + cwd() } }\n`
+4. `export const cleanCommand = { run() { return process.env.DSH_HOME } }\n`
 
 Observed output:
 ```text
-alias => []
-bracket => []
-dynImport => []
-extracted => []
-destructured => []
-promisesAlias => []
+bracketEnv => []
+destructuredEnv => []
+namedHomedir => []
+renamedVar => []
 ```
 
-Expected output: each snippet reports a `[no-raw-case-fs]` violation.
+Expected output: snippets 1–3 report forbidden ambient default fallback; snippet 4 reports missing `destructive: true` and ambient fallback.
 
 ## 本该红的检查
 
-检查面：静态域名不变量门禁（断言/语法覆盖）。`document-only` 规则仅匹配直接导入名与点号调用，未追踪导入绑定/解构/别名/动态 `import('node:fs')`/下标访问。
+检查面：破坏性 CLI 安全门禁（语法/语义覆盖）。既有测试仅验证 `export const clean = { destructive: true, ... process.env.DSH_HOME }` 字面形态，未覆盖下标读取、解构、具名导入 `homedir`/`cwd` 或非字面变量名。
 
 ## 修复编组
 
@@ -78,14 +54,14 @@ Expected output: each snippet reports a `[no-raw-case-fs]` violation.
 
 ## 修好判据
 
-- 永久回归: tests/checks/gates/document-only.test.ts :: no-raw-case-fs catches aliased, bracket, dynamic import, extracted, destructured, and promises aliases
-- 必须保持：`CASE_IO_KERNEL_FILES` 与既有 `bizsim-lint-allow` 注释继续通过。
+- 永久回归: tests/checks/gates/document-only.test.ts :: no-ambient-default-in-destructive-cli catches bracket env, destructuring, named homedir/cwd, and alias names
+- 必须保持：非破坏性命令与显式参数路径不受影响。
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/checks/gates/document-only.test.ts :: no-raw-case-fs catches aliased, bracket, dynamic import, extracted, destructured, and promises aliases` 失败（见 `prove-red --batch`）。
+- 先红: 反向补丁回退生产修复后 `tests/checks/gates/document-only.test.ts :: no-ambient-default-in-destructive-cli catches bracket env, destructuring, named homedir/cwd, and alias names` 失败（见 `prove-red --batch`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-1051-document-only-raw-case-fs-bypasses`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-1052-destructive-cli-ambient-default-bypasses`（反向补丁见下）。
 
 ```diff
 diff --git b/checks/gates/document-only.ts a/checks/gates/document-only.ts
@@ -410,4 +386,6 @@ index 3018c58a..ceb4293b 100644
 ## 修复关联
 
 - `checks/gates/document-only.ts`
-- `checks/gates/ts-ast.ts`
+- `packages/bizsim-pack/scripts/bsim/commands/clean.ts`
+- `packages/bizsim-pack/scripts/bsim/commands/uninstall.ts`
+- `packages/bizsim-pack/scripts/bsim/commands/archive.ts`

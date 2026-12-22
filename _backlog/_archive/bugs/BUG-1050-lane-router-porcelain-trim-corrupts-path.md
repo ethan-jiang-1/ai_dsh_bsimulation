@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: toolchain
 fix: round6-harness-gates-and-runners
 family: round6-runner-integrity
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
+review_note: pnpm backlog:prove-red BUG-1050-lane-router-porcelain-trim-corrupts-path -> RED (got: ["ackages/bizsim-pack/scaffold/AGENTS.md"]) / GREEN (tests/checks/dev/pre-push-route.test.ts :: changedPaths preserves line 1 leading status space for unstaged porcelain edits); approved by subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
 ---
 
 # BUG-1050: lane-router changedPaths trims line 1 leading space from git status --porcelain, corrupting path routing

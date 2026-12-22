@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: toolchain
 fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
+review_note: pnpm backlog:prove-red BUG-1053-client-domain-graph-import-bypasses -> RED (Expected values to be strictly equal) / GREEN (tests/checks/gates/ts-structural-guards.test.ts :: client-domain-graph catches dynamic imports, import types, and repo re-entry paths); approved by subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
 ---
 
 # BUG-1053: verify-client-domain-graph ignores dynamic import(), ImportTypeNode, and escaping re-entry paths

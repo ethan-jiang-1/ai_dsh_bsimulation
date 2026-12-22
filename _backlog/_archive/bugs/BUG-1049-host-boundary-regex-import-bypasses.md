@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: toolchain
 fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
+review_note: pnpm backlog:prove-red BUG-1049-host-boundary-regex-import-bypasses -> RED (Expected values to be strictly equal) / GREEN (tests/checks/gates/repo-gates.test.ts :: host-boundary rejects side-effect, require, commented dynamic import, and resolve forms); approved by subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
 ---
 
 # BUG-1049: host-boundary regex checks miss 6 of 7 vendor/dsh and scripts/bsim import forms

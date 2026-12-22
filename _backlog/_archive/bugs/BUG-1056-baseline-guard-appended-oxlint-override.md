@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: toolchain
 fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
+review_note: pnpm backlog:prove-red BUG-1056-baseline-guard-appended-oxlint-override -> RED (appended override escaped) / GREEN (tests/checks/gates/baseline-guard.test.ts :: baseline-guard rejects appended oxlint overrides that disable or downgrade rules); approved by subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
 ---
 
 # BUG-1056: baseline-guard ignores appended Oxlint overrides past baseOverrides.length

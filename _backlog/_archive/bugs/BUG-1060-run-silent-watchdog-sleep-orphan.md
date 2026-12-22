@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: toolchain
 fix: round6-harness-gates-and-runners
 family: round6-runner-integrity
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
+review_note: pnpm backlog:prove-red BUG-1060-run-silent-watchdog-sleep-orphan -> RED (watchdog sleep child orphaned: 77624) / GREEN (tests/checks/dev/run-silent.test.ts :: run-silent watchdog exits cleanly without orphaning sleep or converting exit 1 into 124); approved by subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56 (4edb89b7 + single-process node watchdog 4046c226)
 ---
 
 # BUG-1060: run-silent.sh --timeout orphans watchdog sleep child on fast exit and races exit-1 at deadline into exit 124

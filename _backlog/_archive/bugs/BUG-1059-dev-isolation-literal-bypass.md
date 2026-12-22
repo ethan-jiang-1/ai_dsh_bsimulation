@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: toolchain
 fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
+review_note: pnpm backlog:prove-red BUG-1059-dev-isolation-literal-bypass -> RED (Expected values to be strictly equal) / GREEN (tests/checks/gates/repo-gates.test.ts :: dev-isolation rejects braced HOME, homedir join, and alternate port 3080 spellings); approved by subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
 ---
 
 # BUG-1059: dev-isolation misses ${HOME}/.dsh, os.homedir()+'.dsh', --port=3080, and --port  3080

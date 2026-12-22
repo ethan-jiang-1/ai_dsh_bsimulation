@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: toolchain
 fix: round6-harness-gates-and-runners
 family: round6-runner-integrity
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
+review_note: pnpm backlog:prove-red BUG-1057-mutants-runner-false-kill-and-flag-parse -> RED (Expected values to be strictly equal) / GREEN (tests/checks/quality/mutants.test.ts :: selectMutants supports --flag=value and rejects unknown flags instead of running all); approved by subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
 ---
 
 # BUG-1057: mutants runner collapses spawn/crash errors to KILLED and silently ignores --flag=value or unknown flags

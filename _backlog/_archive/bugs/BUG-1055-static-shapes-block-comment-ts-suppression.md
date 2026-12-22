@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: toolchain
 fix: round6-harness-gates-and-runners
 family: round6-static-gate-bypass
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
+review_note: pnpm backlog:prove-red BUG-1055-static-shapes-block-comment-ts-suppression -> RED (Expected values to be strictly equal) / GREEN (tests/checks/gates/static-shapes.test.ts :: static-shapes rejects block-comment ts-ignore, ts-expect-error, and ts-nocheck suppressions); approved by subagent:fc1655f8-bdd5-453d-ae1d-f3481fe5bb56
 ---
 
 # BUG-1055: static-shapes FORBIDDEN_SUPPRESSION misses block-comment @ts-ignore and @ts-expect-error honored by tsc
