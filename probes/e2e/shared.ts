@@ -350,7 +350,7 @@ export function launchDshServer({
   dshBin: string | null
   workspace?: string | null | undefined
 }): ProbeChild {
-  const env: NodeJS.ProcessEnv = { ...process.env, DSH_HOME: dshHome }
+  const env: NodeJS.ProcessEnv = { ...process.env, DSH_HOME: dshHome, BSIM_INHERIT_CREDENTIALS: '0' }
   if (typeof workspace === 'string' && workspace.trim() !== '') env.BSIM_WORKSPACE = workspace
   else delete env.BSIM_WORKSPACE
   const args = [

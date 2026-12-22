@@ -1246,7 +1246,7 @@ async function main(): Promise<number> {
       process.stdout.write(`${entry.result.padEnd(9)} ${entry.id} ${entry.name} (${entry.detail})\n`)
     }
     fs.mkdirSync(path.dirname(REPORT), { recursive: true })
-    fs.writeFileSync(REPORT, `${JSON.stringify({ at: new Date().toISOString(), killed, total: results.length, results }, null, 2)}\n`)
+    fs.writeFileSync(REPORT, `${JSON.stringify({ at: new Date().toISOString(), commit: startedCommit, packDigest: startedDigest, killed, total: results.length, results }, null, 2)}\n`)
     if (record) {
       const baseline = {
         format: 1,

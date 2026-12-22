@@ -158,7 +158,15 @@ test('a pack change stays under the fast local push lane unless fullMatrix is re
 
   const fullMatrix = selectPrePushPlan(['packages/bizsim-pack/src/lib/document.ts'], { fullMatrix: true })
   assert.equal(fullMatrix.profile, 'full')
-  assert.deepEqual(names(fullMatrix), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole'])
+  assert.deepEqual(names(fullMatrix), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole', 'test:page'])
+  assert.equal(fullMatrix.page, false, 'test:page is an explicit matrix command so appending it again would double-run Chrome')
+})
+
+test('the local full matrix runs the DOM replay CI runs, even for a non-UI path', () => {
+  const plan = selectPrePushPlan(['packages/bizsim-pack/src/lib/document.ts'], { fullMatrix: true })
+  assert.ok(names(plan).includes('test:page'))
+  const workflow = fs.readFileSync(new URL('../../../.github/workflows/release-canary.yml', import.meta.url), 'utf8')
+  assert.match(workflow, /probes\/e2e\/dom-replay\.ts/, 'CI must still run the same DOM replay the local full matrix names')
 })
 
 test('a scaffold template move replays the recorded-session oracles', () => {

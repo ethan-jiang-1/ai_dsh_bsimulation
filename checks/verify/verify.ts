@@ -189,9 +189,11 @@ function main(): void {
     const gatesMs = result.results.reduce((sum, gate) => sum + gate.durationMs, 0)
     let commit: string | null = null
     let dirty: boolean | null = null
+    let packDirty: boolean | null = null
     try {
       commit = git(root, ['rev-parse', 'HEAD'])
-      dirty = git(root, ['status', '--porcelain', '--', 'packages/bizsim-pack']).length > 0
+      dirty = git(root, ['status', '--porcelain']).length > 0
+      packDirty = git(root, ['status', '--porcelain', '--', 'packages/bizsim-pack']).length > 0
     } catch {
       // A source copy outside git still gets a report; it simply cannot name a commit.
     }
@@ -201,6 +203,7 @@ function main(): void {
       argv,
       commit,
       dirty,
+      packDirty,
       strictWarnings: outcome.strictWarnings,
       warningFailure: outcome.warningFailure,
       startedAt: startedAt.toISOString(),

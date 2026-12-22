@@ -57,6 +57,7 @@ const CI_MATRIX_COMMANDS: readonly (readonly string[])[] = [
   ['test:coverage'],
   ['test:mutants'],
   ['test:client:whole'],
+  ['test:page'],
 ]
 
 /**
@@ -158,7 +159,7 @@ export function selectPrePushPlan(
   const hasAny = (res: readonly RegExp[]): boolean => paths.some(rel => res.some(re => re.test(rel)))
   const page = options.page ?? paths.some(rel => UI_PATH.test(rel))
   if (options.fullMatrix) {
-    return fullPlan(['--full CI matrix requested'], page, 'full', CI_MATRIX_COMMANDS)
+    return fullPlan(['--full CI matrix requested'], false, 'full', CI_MATRIX_COMMANDS)
   }
   if (paths.length === 0) {
     return { profile: 'empty', commands: [FAST], page: false, reasons: ['no changed paths'] }

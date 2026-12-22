@@ -351,3 +351,22 @@ test('the dsh-page host install is derived from vendor/MANIFEST.json, not a hand
   const pinned = manifest.tag.replace(/^dsh-v/, '')
   assert.ok(pkg.engines.dsh.includes(pinned), 'the manifest pin must satisfy the pack engines range')
 })
+
+test('the change router re-runs the real page job for every dsh-page input', () => {
+  const match = /UI_RE='([^']+)'/.exec(source)
+  assert.ok(match?.[1], 'the workflow still names its UI path regex')
+  const ui = new RegExp(match[1])
+  for (const rel of [
+    'probes/e2e/dsh-page.ts',
+    'probes/e2e/page-replay.ts',
+    'probes/e2e/shared.ts',
+    'checks/release/page-evidence.ts',
+    'checks/release/smoke-run.ts',
+    'tests/fixtures/page/session-cache.json',
+    'tests/fixtures/page/session.v4.jsonl.zstd',
+    'tests/helpers/run.ts',
+    'vendor/MANIFEST.json',
+  ]) {
+    assert.ok(ui.test(rel), `${rel} must trigger the dsh-page job, not silently skip the real-page evidence`)
+  }
+})

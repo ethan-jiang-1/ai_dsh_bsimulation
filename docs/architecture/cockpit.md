@@ -51,14 +51,14 @@ The process detail document (`buildProcessDetail`) adds `stage`
 (`done|current|pending|skipped|n/a|blocked`) stays for compatibility; the client
 renders `stage`, and the raw gate attempts stay under `gates[]`.
 
-`src/cockpit/routes.ts` registers nine routes: four read-only —
+`src/cockpit/routes.ts` registers ten routes: four read-only —
 `/bizsim/projection?run=<path>` (plus `&detail=process` and `&detail=studio` for
 bounded `bizsim-studio/1` visual data via `src/cockpit/studio.ts`), `/bizsim/final?run=<path>` (markdown),
 `POST /bizsim/cases` (JSON, at most 50 posted **project** paths; returns each
 project's runs; no root walk, no writes), and `GET /bizsim/workspace` (env →
-setup record → null) — plus four write routes, `POST /bizsim/cases/new`,
-`POST /bizsim/workspace/default`, `POST /bizsim/session/enter`, and
-`POST /bizsim/intake/import` (stages external local files or multi-file folders
+setup record → null) — plus five write routes, `POST /bizsim/cases/new`,
+`POST /bizsim/workspace/default`, `POST /bizsim/session/enter`,
+`POST /bizsim/intake/import`, and `POST /bizsim/case/accept-pack` (stages external local files or multi-file folders
 read-only into `<workspace>/runs/_inbox-<id>/` via the shared ingest kernel), and
 `GET/POST /bizsim/run-settings` (one
 workspace-level `runs/_run-settings.json`, no run file; it carries the three

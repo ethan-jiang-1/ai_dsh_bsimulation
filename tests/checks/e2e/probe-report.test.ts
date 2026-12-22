@@ -18,11 +18,20 @@ test('a probe report keeps a dated copy when the latest is overwritten', () => {
   assert.ok(archived.some(name => name.startsWith('2026-10-28T00-00-01')))
 })
 
-test('dsh-page cleanup never deletes an explicit home parent', () => {
+test('dsh-page cleanup never deletes an explicit home parent and cleans on failure too', () => {
   const source = fs.readFileSync(new URL('../../../probes/e2e/dsh-page.ts', import.meta.url), 'utf8')
   assert.match(source, /const temporaryRoot = !explicitHome\b/)
-  assert.match(source, /if \(temporaryRoot && !keep && summary\.ok\)/)
-  assert.doesNotMatch(source, /if \(!keep && summary\.ok\) fs\.rmSync\(root/)
+  assert.match(source, /if \(!temporaryRoot \|\| keep\) return/)
+  assert.match(source, /process\.once\('exit', cleanupTemporaryRoot\)/)
+  assert.doesNotMatch(source, /summary\.ok\)\s*\{[\s\S]{0,200}fs\.rmSync\(root/)
+})
+
+test('model-free page probes disable credential inheritance and keep the incognito env', () => {
+  const dshPage = fs.readFileSync(new URL('../../../probes/e2e/dsh-page.ts', import.meta.url), 'utf8')
+  const shared = fs.readFileSync(new URL('../../../probes/e2e/shared.ts', import.meta.url), 'utf8')
+  assert.match(dshPage, /BSIM_INHERIT_CREDENTIALS: '0'/)
+  assert.match(shared, /BSIM_INHERIT_CREDENTIALS: '0'/)
+  assert.match(shared, /DSH_HOME: dshHome, BSIM_INHERIT_CREDENTIALS: '0'/)
 })
 
 interface FailureTimelineInput {

@@ -75,3 +75,11 @@ test('the install signs name the labels the client renders', () => {
   assert.ok(!read('_dist/安装手册.md').includes('**BizSim Cockpit**'))
   assert.ok(read('packages/bizsim-pack/src/client/contract/dictionaries-en.ts').includes("'tab.title': 'BizSim'"))
 })
+
+test('the cockpit route count in the architecture doc matches the registered paths', () => {
+  const routes = read('packages/bizsim-pack/src/cockpit/routes.ts')
+  const paths = new Set([...routes.matchAll(/path:\s*'(\/bizsim\/[^']+)'/g)].map(match => match[1]))
+  assert.equal(paths.size, 10)
+  assert.match(read('docs/architecture/cockpit.md'), /registers ten routes: four read-only/)
+  assert.match(routes, /ten routes \(four read-only, five write, one settings pair\)/)
+})

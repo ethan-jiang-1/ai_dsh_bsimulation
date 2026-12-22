@@ -845,7 +845,7 @@ function observeRouteErrors(
   }
 }
 
-/** Register the pack's nine routes (four read-only, four write, one settings pair) on the host webserver. */
+/** Register the pack's ten routes (four read-only, five write, one settings pair) on the host webserver. */
 export function registerCockpitRoutes(
   ctx: CockpitRouteContext,
   options: RegisterCockpitRoutesOptions = {},

@@ -18,6 +18,7 @@ import {
   type MutantSpec,
 } from '../../../checks/mutants/run.ts'
 import { packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.ts'
+import { checkRelease } from '../../../checks/gates/release.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -279,4 +280,18 @@ test('mutants --changed-since selects a renamed mutated file from its old path',
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('the runtime mutant report names the commit and pack digest it measured', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'checks/mutants/run.ts'), 'utf8')
+  assert.match(
+    source,
+    /commit: startedCommit, packDigest: startedDigest, killed, total: results\.length, results/,
+  )
+})
+
+test('strict release refuses a mutation baseline that no longer measures the current pack', () => {
+  const result = checkRelease(ROOT, { strictRelease: true })
+  assert.equal(result.errors.some(error => error.includes('mutants baseline: the pack changed')), false,
+    'the tracked baseline must be refreshed for the current pack before a strict release')
 })

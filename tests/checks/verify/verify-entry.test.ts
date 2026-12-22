@@ -191,3 +191,10 @@ test('performance & hygiene anti-regression guards stay pinned (fast pre-commit,
   assert.ok(charterLines <= 135, `CHARTER.md must stay <= 135 lines (got ${charterLines})`)
   assert.ok(agentsLines <= 100, `AGENTS.md must stay <= 100 lines (got ${agentsLines})`)
 })
+
+test('the verify report records whole-tree dirty state and keeps the pack-only flag separate', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'checks/verify/verify.ts'), 'utf8')
+  assert.match(source, /dirty = git\(root, \['status', '--porcelain'\]\)\.length > 0/)
+  assert.match(source, /packDirty = git\(root, \['status', '--porcelain', '--', 'packages\/bizsim-pack'\]\)\.length > 0/)
+  assert.match(source, /dirty,\n\s+packDirty,/)
+})

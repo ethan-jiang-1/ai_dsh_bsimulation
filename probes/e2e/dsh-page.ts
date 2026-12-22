@@ -211,11 +211,27 @@ function main(): void {
   fs.mkdirSync(path.dirname(caseDir), { recursive: true })
   fs.rmSync(caseDir, { recursive: true, force: true })
 
+  let temporaryRootCleaned = false
+  const cleanupTemporaryRoot = (): void => {
+    if (temporaryRootCleaned) return
+    temporaryRootCleaned = true
+    if (!temporaryRoot || keep) return
+    // A failure must not leave a copied credential home behind. The report and
+    // screenshot live beside --out, not in this temporary root.
+    try {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 12, retryDelay: 100 })
+    } catch (error) {
+      process.stderr.write(`dsh-page: left ${path.relative(ROOT, root)} behind (${errorCode(error) ?? errorMessage(error)}); remove it by hand\n`)
+    }
+  }
+  // Early throws (bad profile/add/setup) must clean too, not only the success path.
+  process.once('exit', cleanupTemporaryRoot)
+
   if (!explicitHome) {
-    const env = { ...process.env, DSH_HOME: home }
+    const env = { ...process.env, DSH_HOME: home, BSIM_INHERIT_CREDENTIALS: '0' }
     run(dshBin, ['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], { env })
     run(dshBin, ['plugin', '--profile', 'bizsim', 'add', `link:${path.join(ROOT, 'packages/bizsim-pack')}`], { env })
-    run(process.execPath, [SETUP, 'setup', '--home', home, '--workspace', project, '--dsh', dshBin, '--json'])
+    run(process.execPath, [SETUP, 'setup', '--home', home, '--workspace', project, '--dsh', dshBin, '--json'], { env })
   } else if (!fs.existsSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack'))) {
     throw new Error(`--dsh-home ${home} has no bizsim profile with dsh-bizsim-pack installed`)
   }
@@ -257,7 +273,7 @@ function main(): void {
     '--out', out,
     '--port', port,
     '--cdp-port', cdpPort,
-  ], { cwd: ROOT, encoding: 'utf8', timeout: 180000 })
+  ], { cwd: ROOT, encoding: 'utf8', timeout: 180000, env: { ...process.env, BSIM_INHERIT_CREDENTIALS: '0' } })
   let report: ReplayReport | null = null
   let staleReport = false
   try {
@@ -322,17 +338,7 @@ function main(): void {
     `${JSON.stringify(summary, null, 2)}\n`,
   )
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`)
-  if (temporaryRoot && !keep && summary.ok) {
-    // page-replay now waits for the DSH server to exit before returning, so this
-    // should find a quiet tree. Retry anyway: `rmSync` can still lose a race with
-    // a process that flushes one last file, and a leftover temp root is debris —
-    // never a product verdict. Report it, keep the exit status.
-    try {
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 12, retryDelay: 100 })
-    } catch (error) {
-      process.stderr.write(`dsh-page: left ${path.relative(ROOT, root)} behind (${errorCode(error) ?? errorMessage(error)}); remove it by hand\n`)
-    }
-  }
+  cleanupTemporaryRoot()
   if (!summary.ok) {
     process.stderr.write(`dsh-page: ${summary.error ?? 'see checks'}\n`)
     process.exitCode = 1

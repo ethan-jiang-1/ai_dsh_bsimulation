@@ -5,6 +5,8 @@ import { errorMessage, errorStderrOrMessage, exists, formatScalar, git } from '.
 import { artifactManifestProblems, artifactSourceLagProblems, packDriftedPastCommit, type PackManifestLike } from '../release/artifact-manifest.ts'
 import { taggedArtifactProblems } from '../release/tag-artifact.ts'
 import { tagManifestProblems } from '../release/tag-manifest.ts'
+import { baselineProblems, MUTANTS } from '../mutants/run.ts'
+import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
 const VERSION_TAG = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
@@ -229,6 +231,26 @@ function isHeadAtReleaseTag(root: string, version: string): boolean {
   }
 }
 
+/** The mutant baseline's self-consistency and the pack digest it measured (strict release only). */
+export function mutantBaselineProblems(root: string): { errors: string[]; warnings: string[] } {
+  let baseline: unknown = null
+  try {
+    baseline = JSON.parse(fs.readFileSync(path.join(root, 'checks/mutants/baseline.json'), 'utf8'))
+  } catch {
+    baseline = null
+  }
+  try {
+    const digest = packIdentity(path.join(root, 'packages/bizsim-pack')).digest
+    const result = baselineProblems({ baseline, mutants: MUTANTS, packDigest: digest })
+    return {
+      errors: result.errors.map(problem => `mutants baseline: ${problem}`),
+      warnings: result.warnings.map(problem => `mutants baseline: ${problem}`),
+    }
+  } catch (error) {
+    return { errors: [`mutants baseline: cannot verify: ${errorMessage(error)}`], warnings: [] }
+  }
+}
+
 /** Check release version consistency, tag alignment, manual/tarball identity, and release-time cut lag. */
 export function checkRelease(
   root: string,
@@ -353,6 +375,10 @@ export function checkRelease(
         for (const finding of drift) errors.push(`artifact cut-commit drift: ${finding}`)
       }
     }
+  }
+  if (strictRelease) {
+    const baseline = mutantBaselineProblems(root)
+    errors.push(...baseline.errors, ...baseline.warnings)
   }
   if (exists(path.join(root, '.git')) && exists(path.join(root, '_dist'))) {
     const tracked = git(root, ['-c', 'core.quotePath=false', 'ls-files', '_dist']).split('\n').filter(Boolean)
