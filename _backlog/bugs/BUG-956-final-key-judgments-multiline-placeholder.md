@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -61,12 +61,32 @@ Open gaps = 待定\n待定              finalOk=false ("FINAL Open gaps is empty
 
 ## 修好判据
 
-- 永久回归：后续在 `final` gate 测试中，对 Key judgments和其它一般 required section 用多行 `待定`/占位 block 断言红且点名 section，`TODO` 与单行占位仍红，具体正文、空 disclosure 等既有控制不变。勿只修当前 section。
+- 永久回归: `tests/lib/gates/round4-field-semantics.spec.ts` :: `FINAL rejects a multi-line placeholder prose section`
+- boundary：具体正文正控、单行占位及 `TODO` 既有拒绝、Open gaps 对照保持；`allowTable: true` 保护表格型正文。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。只把归档 BUG-919 作为残余覆盖来源，不把其历史 red/green 当成本卡的修复证明。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "FINAL rejects a multi-line placeholder prose section" tests/lib/gates/round4-field-semantics.spec.ts`（修复前/反向补丁）→ `Key judgments = 待定\n待定` 被 final gate 接受；见 `runtime/logs/remediation-placeholder-red.log`。
+- 后绿: 同一标题命令 → 1 passed / 3 skipped；完整文件 4 passed、test:spec 1699 passed、test:e2e 644 passed。
+- 变异: `pnpm backlog:prove-red BUG-956-final-key-judgments-multiline-placeholder` → RED then GREEN（反向补丁见下；不继承 BUG-919 的历史证据）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/final.ts a/packages/bizsim-pack/src/lib/gates/final.ts
+--- b/packages/bizsim-pack/src/lib/gates/final.ts
++++ a/packages/bizsim-pack/src/lib/gates/final.ts
+@@ -229,9 +229,7 @@ function checkFinalSections(text: string, sections: readonly string[], errors: s
+     if (section === 'Evidence map' || section === 'Open gaps') continue
+     const body = sectionBody(text, section)
+     if (body === null) errors.push(`FINAL missing section: ${section}`)
+-    else if (!hasSectionContent(text, section) || isPlaceholderText(body) || isPlaceholderBlock(body, { allowTable: true })) {
+-      errors.push(`FINAL section is empty: ${section}`)
+-    }
++    else if (!hasSectionContent(text, section) || isPlaceholderText(body)) errors.push(`FINAL section is empty: ${section}`)
+   }
+ }
+ 
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/gates/final.ts` 的 `checkFinalSections`（对照同文件 Open gaps 已用 block predicate）及 `packages/bizsim-pack/src/lib/document.ts` 的 `isPlaceholderText`/`isPlaceholderBlock`；`gates/brief.ts` 的正确拒绝作为同一 FINAL 输入的对照。`tests/lib/gates/bilingual-gates.spec.ts` 的旧占位回归应扩展；尚无 fix change。
+- fix change: `2026-12-22-placeholder-field-semantics`。`packages/bizsim-pack/src/lib/gates/final.ts` 的 `checkFinalSections`（同文件 Open gaps 已用 block predicate）及 `packages/bizsim-pack/src/lib/document.ts` 的 `isPlaceholderText`/`isPlaceholderBlock`；`gates/brief.ts` 的正确拒绝作为同一 FINAL 输入的对照，旧 bilingual/artifact gate suites 保持绿。

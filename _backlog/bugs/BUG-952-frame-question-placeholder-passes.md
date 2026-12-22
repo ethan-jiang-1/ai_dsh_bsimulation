@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -56,12 +56,38 @@ angle    "<what decision>"                    frameOk:false, same diagnostic
 
 ## 修好判据
 
-- 永久回归：后续在真实 init 路径后的 frame 回归中，确认 `TBD`/`TODO`/`待定`/`placeholder` 被作为 pending 拒绝，正常单行问题与原先两个 marker 对照保持各自语义。若产品选择在 init 时就规范化为 pending 亦必须使其无法被 confirm 后绕过，不依赖评测者手工编辑。
+- 永久回归: `tests/lib/gates/round4-field-semantics.spec.ts` :: `confirmed frame rejects placeholder decision questions`
+- boundary：具体问题正控通过，`TBD in H0.`/尖括号显式 pending 路径保持；ledger confirm 是真实写入。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。上述是真实 gate 的动态复现。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "confirmed frame rejects placeholder decision questions" tests/lib/gates/round4-field-semantics.spec.ts`（修复前/反向补丁）→ `TBD` 等被 frame gate 接受而断言失败；见 `runtime/logs/remediation-placeholder-red.log`。
+- 后绿: 同一标题命令 → 1 passed / 3 skipped；完整文件 4 passed、test:spec 1699 passed、test:e2e 644 passed。
+- 变异: `pnpm backlog:prove-red BUG-952-frame-question-placeholder-passes` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/run-question.ts a/packages/bizsim-pack/src/lib/run-question.ts
+--- b/packages/bizsim-pack/src/lib/run-question.ts
++++ a/packages/bizsim-pack/src/lib/run-question.ts
+@@ -3,7 +3,6 @@ import { sectionBody } from './md.ts'
+ import { caseFiles } from './read.ts'
+ import { latestDecision } from './ledger.ts'
+ import { errorCodeOf } from './value.ts'
+-import { isPlaceholderText } from './document.ts'
+ 
+ /**
+  * The exact H0 question from RUN.md, or the pending marker.
+@@ -28,7 +27,7 @@ export function readQuestion(
+   const body = sectionBody(files.read(file), 'Decision question')
+   if (!body) return '(H0 pending)'
+   const text = body.replace(/\s+/g, ' ').trim()
+-  if (!text || /^(?:TBD in H0\.?|<.*>)$/i.test(text) || isPlaceholderText(text)) return '(H0 pending)'
++  if (!text || /^(?:TBD in H0\.?|<.*>)$/i.test(text)) return '(H0 pending)'
+   return text
+ }
+ 
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/run-question.ts` 的 `readQuestion`、`packages/bizsim-pack/src/lib/gates/frame.ts` 的 question predicate；共享 `packages/bizsim-pack/src/lib/document.ts` 的 `isPlaceholderText` 是相邻正确实现。`init` 对 `RUN.md` 的写入及 `advance --to framed` 的同族 pending 检查应一并 sweep；尚无 fix change。
+- fix change: `2026-12-22-placeholder-field-semantics`。`packages/bizsim-pack/src/lib/run-question.ts` 的 `readQuestion`、`packages/bizsim-pack/src/lib/gates/frame.ts` 的 question predicate；共享 `packages/bizsim-pack/src/lib/document.ts` 的 `isPlaceholderText` 是单一词汇。`init` 写入及 `advance --to framed` 的同族 pending 检查使用同一读回路径，已 sweep。

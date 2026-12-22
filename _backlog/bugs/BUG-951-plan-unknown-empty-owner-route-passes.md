@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -54,12 +54,43 @@ KPI target unknown — owner: founder; route: TBD             ok:false  same dia
 
 ## 修好判据
 
-- 永久回归：后续在真实 plan gate 测试断言 `unknown — owner: ; route: `、只填一侧或任一侧是占位内容的行失败；`unknown — owner: founder; route: PEV-C`、普通已填写值、现有空 owner 负控保持行为。也应对共享 `badCell` 的 objective/workstream 同类单元格 sweep，但未另外计数。
+- 永久回归: `tests/lib/gates/round4-field-semantics.spec.ts` :: `PLAN unknown needs non-placeholder owner and route values`
+- boundary：`unknown — owner: founder; route: PEV-C` 正控、仅 `unknown` 和路线 `TBD` 负控、concrete rows 及共享 `badCell` 的其它列保持；不另计其它字段。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。实际探针的真实 `runGate` 结果与同脚本正负控见上。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "PLAN unknown needs non-placeholder owner and route values" tests/lib/gates/round4-field-semantics.spec.ts`（修复前/反向补丁）→ `unknown — owner: ; route: ` 被接受，断言失败；见 `runtime/logs/remediation-placeholder-red.log`。
+- 后绿: 同一标题命令（修复后）→ 1 passed / 3 skipped；完整文件 4 passed。完整 test:spec 1699 passed、test:e2e 644 passed。
+- 变异: `pnpm backlog:prove-red BUG-951-plan-unknown-empty-owner-route-passes` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/plan.ts a/packages/bizsim-pack/src/lib/gates/plan.ts
+--- b/packages/bizsim-pack/src/lib/gates/plan.ts
++++ a/packages/bizsim-pack/src/lib/gates/plan.ts
+@@ -47,20 +47,11 @@ const UNKNOWN_LEAD = /^(?:unknown(?=$|\b)|未知(?=$|[\s—–\-:：,，;；.。
+ const HAS_OWNER = /(?:\bowner|负责人)\s*[:：]/i
+ const HAS_ROUTE = /(?:\broute|路径|验证路径)\s*[:：]/i
+ 
+-function labelledValue(text: string, label: RegExp): string | null {
+-  const match = label.exec(text)
+-  return match ? text.slice(match.index + match[0].length).split(/[;；,，]/)[0]?.trim() ?? '' : null
+-}
+-
+ function badCell(value: unknown): boolean {
+   const text = asText(value).trim()
+   if (isPlaceholderText(text)) return true
+   if (INLINE_PLACEHOLDER.test(text)) return true
+-  if (UNKNOWN_LEAD.test(text)) {
+-    const owner = labelledValue(text, HAS_OWNER)
+-    const route = labelledValue(text, HAS_ROUTE)
+-    return owner === null || route === null || isPlaceholderText(owner) || isPlaceholderText(route)
+-  }
++  if (UNKNOWN_LEAD.test(text)) return !(HAS_OWNER.test(text) && HAS_ROUTE.test(text))
+   return false
+ }
+ 
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/gates/plan.ts` 的 `badCell`、`HAS_OWNER`／`HAS_ROUTE` 和 `checkTable`；相邻调用是 candidate plan 的 KPI、workstreams 与 `Objective And Boundary`。尚无 fix change。
+- fix change: `2026-12-22-placeholder-field-semantics`。`packages/bizsim-pack/src/lib/gates/plan.ts` 的 `badCell`、`labelledValue`、`HAS_OWNER`／`HAS_ROUTE` 和 `checkTable`；相邻调用是 candidate plan 的 KPI、workstreams 与 `Objective And Boundary`，共享四卡换值语义，未另计。

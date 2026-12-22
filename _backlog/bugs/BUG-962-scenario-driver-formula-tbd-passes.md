@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -56,12 +56,38 @@ driver D1 input_basis_refs "B-999"             ok=false "cites unknown basis id 
 
 ## 修好判据
 
-- 永久回归：后续用真实 scenario gate 在 `Driver Tree.formula` 填 `TBD` 等占位文本断言失败并点名 driver；空 formula 原诊断、真实公式、B-* 存在性对照和真实 baseline 保持绿。
+- 永久回归: `tests/lib/gates/round4-field-semantics.spec.ts` :: `scenario Driver Tree rejects placeholder formulas`
+- boundary：空 formula 原诊断、真实公式正控、baseline 及 B-* 存在性既有测试保持；不改变语义公式校验。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。实跑 gate 结果和独立控制见上，lead 已重跑。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "scenario Driver Tree rejects placeholder formulas" tests/lib/gates/round4-field-semantics.spec.ts`（修复前/反向补丁）→ formula `TBD` 被接受；见 `runtime/logs/remediation-placeholder-red.log`。
+- 后绿: 同一标题命令 → 1 passed / 3 skipped；完整文件 4 passed、test:spec 1699 passed、test:e2e 644 passed。
+- 变异: `pnpm backlog:prove-red BUG-962-scenario-driver-formula-tbd-passes` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/methods/what-if.ts a/packages/bizsim-pack/src/lib/methods/what-if.ts
+--- b/packages/bizsim-pack/src/lib/methods/what-if.ts
++++ a/packages/bizsim-pack/src/lib/methods/what-if.ts
+@@ -15,7 +15,6 @@ import {
+   type ComputeMetricResult,
+ } from '../calc.ts'
+ import { stateSchemaVersion } from '../compat.ts'
+-import { isPlaceholderText } from '../document.ts'
+ import type { GateCheckResult } from '../gates/read-state.ts'
+ import { columnIndex, sectionContentLines, sectionTable } from '../md.ts'
+ import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
+@@ -279,7 +278,7 @@ function checkDriverTree(text: string, errors: string[], knownBasis: ReadonlySet
+   if (rows.length === 0) errors.push('Driver Tree has no driver rows')
+   for (const row of rows) {
+     const name = idCol >= 0 && row[idCol] ? row[idCol] : '?'
+-    if (isPlaceholderText(row[formulaCol])) errors.push(`driver ${name} has no formula`)
++    if (!row[formulaCol]) errors.push(`driver ${name} has no formula`)
+     if (!/B-\d+/.test(row[refsCol] ?? '')) errors.push(`driver ${name} has no B-* basis ref`)
+     for (const ref of (row[refsCol] ?? '').match(/B-\d+/g) ?? []) {
+       if (knownBasis !== null && !knownBasis.has(ref)) errors.push(`driver ${name} cites unknown basis id ${ref}`)
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/methods/what-if.ts` 的 `checkDriverTree`（对照同门禁使用共享 placeholder 谓词的字段）、`openspec/specs/artifacts/scenarios/spec.md`。其它 Driver Tree 字段如 formula/trigger 的占位一致性应 sweep，尚无 fix change。
+- fix change: `2026-12-22-placeholder-field-semantics`。`packages/bizsim-pack/src/lib/methods/what-if.ts` 的 `checkDriverTree`（复用 `packages/bizsim-pack/src/lib/document.ts` 的共享 placeholder 谓词）、`openspec/specs/artifacts/scenarios/spec.md`。其它 Driver Tree 字段如 trigger 的占位既有检查保持，不以本卡另计。
