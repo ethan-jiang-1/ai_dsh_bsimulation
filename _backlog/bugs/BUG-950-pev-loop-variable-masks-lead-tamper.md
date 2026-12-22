@@ -67,7 +67,7 @@ for-loop: leadTargets=["<case>/$target"], actualMutated=true, pevOk=true, errors
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/pev.ts a/packages/bizsim-pack/src/lib/gates/pev.ts
-index 390abdce..444309c0 100644
+index a9c58cf0..444309c0 100644
 --- b/packages/bizsim-pack/src/lib/gates/pev.ts
 +++ a/packages/bizsim-pack/src/lib/gates/pev.ts
 @@ -269,17 +269,6 @@ const SHELL_MUTATE = new RegExp([
@@ -88,14 +88,13 @@ index 390abdce..444309c0 100644
  function toolInputText(input: unknown): string {
    if (typeof input === 'string') return input
    if (!isRecord(input)) return ''
-@@ -373,13 +362,8 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
+@@ -373,12 +362,8 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
        const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
        return normalized.endsWith('/validate.md')
      })
--    const loopWrite = /\bfor\s+[A-Za-z_][A-Za-z0-9_]*\s+in\b/.test(cmdText) && /validate\.md/i.test(cmdText) && />/.test(cmdText)
--    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate || loopWrite
--      || shellLoopMutatesValidate(cmdText)) {
--      const loopTarget = loopWrite || shellLoopMutatesValidate(cmdText)
+-    const loopWrite = shellLoopMutatesValidate(cmdText)
+-    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate || loopWrite) {
+-      const loopTarget = loopWrite
 -        ? /(?:^|[\s"'])([^\s"';]*validate\.md)(?=$|[\s"';])/i.exec(cmdText)?.[1]
 -        : undefined
 -      return { tool: name || 'bash', payload, targets: loopTarget ? [...targets, path.posix.resolve(workdir || '/', loopTarget)] : targets }

@@ -62,10 +62,10 @@ Lead 实跑回放留于 `runtime/tmp/round4-hunt/grammar-gates/panel-lead-replay
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/panel.ts a/packages/bizsim-pack/src/lib/gates/panel.ts
-index 382b535c..9f935bbc 100644
+index 348df36c..9f935bbc 100644
 --- b/packages/bizsim-pack/src/lib/gates/panel.ts
 +++ a/packages/bizsim-pack/src/lib/gates/panel.ts
-@@ -80,19 +80,11 @@ interface UnanimousRule {
+@@ -80,48 +80,24 @@ interface UnanimousRule {
  
  const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
    support: {
@@ -74,8 +74,13 @@ index 382b535c..9f935bbc 100644
 -      '\\b(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
 -      '支持|赞成|通过|同意',
 -    ].join('|'), 'i'),
+-    contradict: new RegExp([
+-      '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose|strong_oppose|conditional)\\b',
+-      '\\b(?:not|no|never|without|do(?:es)?\\s+not)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
+-      '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持',
+-    ].join('|'), 'i'),
 +    match: /\bsupport\b|支持|赞成|通过|同意/i,
-     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
++    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
    },
    strong_support: {
 -    match: new RegExp([
@@ -83,11 +88,16 @@ index 382b535c..9f935bbc 100644
 -      '\\brecommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal))\\b',
 -      '强烈支持|强力支持|全力支持|支持|赞成|通过',
 -    ].join('|'), 'i'),
+-    contradict: new RegExp([
+-      '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose|strong_oppose|conditional)\\b',
+-      '\\b(?:not|no|never|without|do(?:es)?\\s+not)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
+-      '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持',
+-    ].join('|'), 'i'),
 +    match: /\b(?:strong[_\s-]?support|support)\b|强烈支持|强力支持|全力支持|支持|赞成|通过/i,
-     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
++    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
    },
    conditional: {
-@@ -100,20 +92,12 @@ const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
+     match: /\bconditional\b|有条件|附条件|附加条件|条件性/i,
      contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose)\b|一致反对|全票反对|一致否决|强烈反对/i,
    },
    oppose: {

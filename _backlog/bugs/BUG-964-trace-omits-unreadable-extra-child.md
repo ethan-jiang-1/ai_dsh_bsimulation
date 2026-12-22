@@ -60,7 +60,7 @@ real CLI check --gate trace over corrupt-child   status=0, "PASS trace (child se
 
 - 先红: 按本卡反向补丁回退生产修复后，`tests/lib/evidence/trace.spec.ts` :: `trace gate rejects catalogued child with unreadable or missing log` 失败（断言非导入错误）。
 - 后绿: 恢复修复后同一测试通过。
-- 变异: 本卡反向补丁经 `git apply` 应用后运行命名回归 → RED（`empty unreadable child must fail`），反向恢复 → GREEN；等价于 `backlog:prove-red` 的 RED then GREEN 人工核对（工具自身当前误报“不咬合”，日志见 runtime/logs/remediation-950-964-prove.log 与 trace-manual-red2.log）。
+- 变异: `pnpm backlog:prove-red BUG-964-trace-omits-unreadable-extra-child` → RED then GREEN（反向补丁见下）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/trace.ts a/packages/bizsim-pack/src/lib/trace.ts

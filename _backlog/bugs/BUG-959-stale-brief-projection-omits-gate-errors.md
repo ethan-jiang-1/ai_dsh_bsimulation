@@ -62,7 +62,7 @@ buildProjection(...)    -> readiness:ready_with_gaps; errors:[]; readErrors:[]; 
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/projection.ts a/packages/bizsim-pack/src/cockpit/projection.ts
-index 51fd58ea..2bb86257 100644
+index 0a4ecde7..2bb86257 100644
 --- b/packages/bizsim-pack/src/cockpit/projection.ts
 +++ a/packages/bizsim-pack/src/cockpit/projection.ts
 @@ -17,7 +17,6 @@ import { readState, type RunState } from '../lib/state.ts'
@@ -73,12 +73,14 @@ index 51fd58ea..2bb86257 100644
  import type { DecisionBrief } from '../lib/brief-core.ts'
  import { parseDocument, registerRows, tableRows } from '../lib/document.ts'
  import { validationVerdict } from '../lib/md.ts'
-@@ -700,9 +699,6 @@ export function buildProjection(runDir: string): RunProjection {
+@@ -700,11 +699,6 @@ export function buildProjection(runDir: string): RunProjection {
    // reported through `readiness.missing` and stay out of this list.
    const statusReadErrors = status.readErrors ?? []
    const gateErrors = status.errors.filter(error => !/^brief: missing /.test(error) && !statusReadErrors.includes(error))
--  for (const error of checkBrief(runDir).errors) {
--    if (!statusReadErrors.includes(error)) pushUniqueError(gateErrors, error)
+-  if (status.brief) {
+-    for (const error of checkBrief(runDir).errors) {
+-      if (!statusReadErrors.includes(error) && !/^brief: missing /.test(error)) pushUniqueError(gateErrors, error)
+-    }
 -  }
    // Read failures are collected apart from the gate/readiness errors: the page
    // must be able to say "a file could not be read" only when that is true.
