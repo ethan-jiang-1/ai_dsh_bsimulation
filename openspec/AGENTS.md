@@ -21,7 +21,7 @@ Authoritative for current behavior and pending changes (`_backlog` is intent; co
 
 - **proposed** — `pnpm openspec:new <id> --issue <card>` from a `待落地` issue or `修就绪|已落修` bug whose map names it; `## 可观察断言` names its entry. Do not edit `specs/`.
 - **applied** — tasks checked; `Delivery Record` filled; `证据坐标` + `先红检查` collected; `Delivery Record.影响面` reconciles with git diff. Issue stays `待落地`; bug moves to `已落修`.
-- **archived** — `pnpm openspec:archive <id> --issue <card> --close --review ...` merges delta, archives change, and closes/archives the card (`已结`/`已修`).
+- **archived** — `pnpm closeout -- --apply <id> --issue <card> --review ...` (or `pnpm openspec:archive`) merges delta, archives change, and closes/archives the card (`已结`/`已修`, plus carried `已落修` bug cards with per-card `prove-red` evidence). Flow: `Checkpoint Commit → Review (--review-packet) → single scoped closeout → atomic Archive`.
 
 ## Entry and closeout rules
 
@@ -38,7 +38,7 @@ Authoritative for current behavior and pending changes (`_backlog` is intent; co
   public gate/CLI suites, never an internal helper suite (matched by basename anywhere under `tests/`; `tests/cli/*.e2e.ts` is the public CLI exception).
 - **卡关闭 ≠ 批准:** `待落地` is not authorization; `protected` needs human `Approval` before apply.
 - **review level:** `protected → user`, `contract with a delta → agent|user`,
-  `skip_specs/0-change → skipped` with a note. Guarded seams (`gate|protocol|state` or `CHARTER.md` / `checks/gates/`) require `review: user` or `reviewer: subagent:<id>`.
+  `skip_specs/0-change → skipped` with a note (`seam: tooling|docs` allowed when no guarded path moves). Guarded seams (`gate|protocol|state` or `CHARTER.md` / `checks/gates/`) require `review: user` or `reviewer: subagent:<id>`.
 - **no second tracker:** the card keeps its gate; no "card closed, change alive".
 - **skip_specs & 0-change:** pure docs/CI/tooling/test maintenance that does not alter product specs, shipped pack contracts, or `protected` surfaces may settle as a `change_count: 0` issue with itemized `ACk` evidence; formally routed maintenance changes use `skip_specs: true` (archive with `--skip-specs`). Touching shipped `packages/bizsim-pack` files (`package.json#files` + `src/client/**`, incl. `presets/`/`scaffold/`) requires either a spec delta or `x-conforms-to: <cap>::<req>` (`--conforms-to`, with regression test evidence) for contract-conforming fixes/refactors. Single coherent changes may land and archive in one clean commit.
 - **bugs are changes:** every bug lands through a fix change; a cluster sharing one contract family uses one change (`--carried`), each member keeping its own red→green; `fix: direct` is retired; the diagnosis method is [bug-fix](methods/bug-fix.md).
@@ -53,6 +53,7 @@ pnpm openspec:rejected [--domain <d>] [--seam <s>] [--cap <domain/cap>] [--json]
 pnpm openspec:new <change> --issue <card> [--domain <d>] [--no-spec | --conforms-to <cap>::<req>]
 pnpm openspec:check
 pnpm openspec:archive <change> --issue <card> --close --review agent|user|skipped
+pnpm closeout -- --status|--sync-record|--review-packet|--apply <change>
 pnpm openspec:index
 pnpm openspec:audit
 pnpm openspec:gc [--dry-run | --apply] [--keep 50]

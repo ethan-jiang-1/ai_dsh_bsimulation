@@ -73,6 +73,7 @@
 | [2026-12-21-submit-time-verification-hardening](2026-12-21-submit-time-verification-hardening/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 3 的 46 张缺陷卡暴露出提交期验证底座的四项盲区与卫生缺口：`tests/contracts/dsh-client-contracts.spec.ts` 未从真实 `vendor/dsh` 源码发现全部客户端与 `remote.*` 服务来拦截虚假 `ctx.get('<svc>'… | — |
 | [2026-12-22-closeout-isolation-and-lock-fix](2026-12-22-closeout-isolation-and-lock-fix/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Multi-session work on the shared checkout repeatedly blocked closeouts for reasons unrelated to the change being closed: a stale `runtime/mutants.loc… | — |
 | [2026-12-22-closeout-latency-and-proof-tooling](2026-12-22-closeout-latency-and-proof-tooling/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Round 3 从 46 张卡落地到 3 个 change 归档用了 5h31m（7.2 min/bug，Round 2 是 4.3 min/bug；见 `_backlog/research/2026-12-21-round3-closeout-speed-retro`）。其中工具本身的成本与缺陷… | — |
+| [2026-12-22-closeout-orchestrator-and-review-flow](2026-12-22-closeout-orchestrator-and-review-flow/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Three structural friction points remain in the closeout tail: 1. `SEAMS` in `checks/gates/openspec.ts` omits `tooling` and `docs`, forcing pure `tool… | — |
 | [2026-12-22-closeout-tier-unification-and-receipts](2026-12-22-closeout-tier-unification-and-receipts/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | The repository's path-scoped gate tiers were bypassed by three consecutive escalations of `package.json#scripts.verify:closeout` (`pnpm verify && pnp… | — |
 
 ## Sealed epochs

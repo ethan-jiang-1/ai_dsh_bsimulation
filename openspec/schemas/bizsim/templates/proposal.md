@@ -49,7 +49,7 @@
 ## Change Focus
 
 - primary owner:
-- seam: config | skill | protocol | state | gate | ui | distribution
+- seam: config | skill | protocol | state | gate | ui | distribution | tooling | docs
 - bounded question:
 - adjacent contracts:
 - evidence seam:

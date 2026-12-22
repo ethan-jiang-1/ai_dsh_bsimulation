@@ -149,25 +149,23 @@ compensates for a red one.
 
 ## Closeout
 
+Recommended sequence: **Checkpoint Commit → Review (`pnpm closeout -- --review-packet <change>`) → single scoped `pnpm closeout -- --apply` → atomic Archive** (so review blockers never trigger a second full closeout pass, and `tooling`/`docs` changes without guarded paths can skip independent review):
+
 - docs updated to now;
 - `openspec/rejected/` reconciled (`Checked rejected:` / `Supersedes:` / `Promote to openspec/rejected/:`);
-- when several changes share a commit, each change's `Delivery Record.归属文件` lists only its
-  own files so `影响面` does not reconcile against the union diff;
+- run `pnpm closeout -- --sync-record <change>` to derive `影响面`, `归属文件`, `实际跑了什么` (verified receipts only), and `未执行的检查` without overwriting judgment fields;
 - Delivery Record names the `验收面` and `证据等级`, and reconciles with the
   card's acceptance;
-- tests/gates actually run (not "should pass");
-- `pnpm verify` + `pnpm test` green; `pnpm test:coverage` above its floor when
-  you touched library code;
+- tests/gates actually run (not "should pass") via `pnpm verify:closeout` or `pnpm closeout -- --apply` (telemetry appended to `runtime/reports/closeout/history.jsonl`);
+- `pnpm test:coverage` above its floor when you touched library code in CI/release (`--full`);
 - when a bug wave closes, register every new defect-family slug with
   `label`/`owner`/`asset`/`status` in `probes/analyze/defect-families.json`
   (membership stays on card frontmatter) so `pnpm probe:escape-rate -- --families`
   does not show bare `live` rows;
 - review recorded on the card (`review: agent|user|skipped` + `reviewed` +
   `reviewer` + `review_note`); `skipped` never written as verified;
-- the card and its carrier archive in one closeout:
-  `pnpm openspec:archive <change> --issue <card> --close --review ...`;
-- after archive, `pnpm openspec:index` regenerates the archive index and
-  `pnpm openspec:check` is green again;
+- carried `已落修` bug cards close only with per-card `backlog:prove-red` RED/GREEN evidence (`R-050`), never inheriting the primary card's generic note;
+- the card and its carrier archive in one closeout (`pnpm closeout -- --apply` or `pnpm openspec:archive <change> --issue <card> --close --review ...`), regenerating `INDEX.md` and checking `pnpm openspec:check`;
 - when the archived change is superseded/amended or load-bearing,
   update `openspec/changes/archive/STATUS.md`; the gate audits its names,
   banners, `R-NNN` successors, and links.

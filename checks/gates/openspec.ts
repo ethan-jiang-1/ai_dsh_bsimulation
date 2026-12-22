@@ -84,7 +84,7 @@ export const LADDER_RUNGS = [
 const UNCOLLECTED = /^(not collected|not run|planned|未采集|未跑|无)/i
 const ACCEPTANCE_FACES = /^(none|L[0-4](\s*[+,、]\s*L[0-4])*)$/
 const EVIDENCE_CLASSES = ['deterministic test', 'accepted-contract consistency', 'controlled observation', 'human review'] as const
-const SEAMS = ['config', 'skill', 'protocol', 'state', 'gate', 'ui', 'distribution'] as const
+const SEAMS = ['config', 'skill', 'protocol', 'state', 'gate', 'ui', 'distribution', 'tooling', 'docs'] as const
 const NON_HUMAN = /^(operator|agent|assistant|model|ai|system|bot)\b/i
 
 const MAX_DELTA_CAPABILITIES = 2

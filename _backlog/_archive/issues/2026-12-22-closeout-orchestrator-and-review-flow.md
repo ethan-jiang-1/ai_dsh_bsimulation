@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-22
 type: Task
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:83ba9193-f011-4657-824a-20230b1ee03e
+review_note: AC1: checks/gates/openspec.ts + openspec/schemas/bizsim/templates/proposal.md + tests/checks/openspec/closeout.test.ts (tooling/docs non-guarded, CHARTER.md/checks/gates/ remain guarded); AC2: tools/openspec/archive-change.ts carriedCards enforces ownership + R-050 per-card prove-red mutation line; AC3: tools/openspec/closeout.ts + package.json#scripts.closeout + tests/checks/openspec/closeout.test.ts (--status/--sync-record/--review-packet/--apply + history.jsonl); AC4: tools/README.md + tests/checks/README.md + openspec/AGENTS.md + docs/engineering/dev-loop.md, dogfooded via pnpm closeout -- --review-packet and --apply, reviewer APPROVED.
 ---
 
 # Issue: Closeout Wave 3: add tooling/docs seams, unified pnpm closeout orchestrator, and review-before-final-verify flow
@@ -58,3 +62,7 @@ Wave 2 归档后移至 `待落地`，通过 `pnpm openspec:new closeout-orchestr
 - why_this_many: seam 精细化、单入口 `pnpm closeout`（含 carried bug 关闭与审阅包）和 review 前移流程共同构成同一收尾编排层。
 - not_split_because: `--review-packet`、`--sync-record` 与 `--apply` 共享同一套 change 状态解析与收据接口，合一落地才能 dogfood 整条闭环。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `closeout-orchestrator-and-review-flow` (archived 2026-12-22)

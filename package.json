@@ -22,6 +22,7 @@
     "openspec:check": "tsx checks/verify/openspec.ts",
     "openspec:new": "tsx tools/openspec/new-change.ts",
     "openspec:archive": "tsx tools/openspec/archive-change.ts",
+    "closeout": "tsx tools/openspec/closeout.ts",
     "openspec:audit": "tsx probes/analyze/archive.ts",
     "openspec:rejected": "tsx probes/analyze/rejected.ts",
     "openspec:index": "tsx tools/openspec/archive-index.ts",

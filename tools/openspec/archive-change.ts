@@ -48,7 +48,7 @@ import {
   recordCommandReceipt,
 } from '../dev/closeout-receipt.ts'
 import { findCard, linkCard, moveCard } from '../backlog/move.ts'
-import { field, namedChangesOf, readCard, reviewErrors, section } from '../backlog/card.ts'
+import { field, isGenericPlaceholder, namedChangesOf, readCard, redGreenEvidence, reviewErrors, section } from '../backlog/card.ts'
 
 /** What a gate (or a test stub) reports back. */
 export interface GateOutcome {
@@ -81,6 +81,7 @@ export interface CloseoutOptions {
   indexFn?: ((root: string) => void) | undefined
   reviewFn?: typeof reviewErrors | undefined
   changedFiles?: string[] | undefined
+  carriedNotes?: Readonly<Record<string, string>> | undefined
 }
 
 export interface CloseoutResult {
@@ -89,6 +90,8 @@ export interface CloseoutResult {
   closed: boolean
   already?: boolean
   settlementNotice?: string | null
+  closedCarried?: string[]
+  skippedCarried?: string[]
 }
 
 function defaultArchive(root: string, id: string, { skipSpecs = false }: { skipSpecs?: boolean } = {}): void {
@@ -113,16 +116,85 @@ function archivedCard(card: Card | null): boolean {
   return (card?.file ?? '').includes(`${path.sep}_archive${path.sep}`)
 }
 
-function carriedCards(root: string, changeId: string): Card[] {
-  const dir = path.join(root, '_backlog/issues')
-  if (!fs.existsSync(dir)) return []
+const TEMPLATE_PLACEHOLDER_RE = /<card-id>|<observed failure>|<test title>|<file>|<reverse patch/i
+const NEGATIVE_MUTATION_RE = /\b(pending|failed|todo|tbd|not run|not collected|unverified)\b|未采集|未跑/i
+
+function normalizeCardId(raw: string): string {
+  return raw.replaceAll('`', '').trim().replace(/\.md$/i, '')
+}
+
+function isValidProveRedNote(text: string): boolean {
+  const cleaned = text.replaceAll('`', '').trim()
+  if (!cleaned || isGenericPlaceholder(cleaned) || TEMPLATE_PLACEHOLDER_RE.test(cleaned) || NEGATIVE_MUTATION_RE.test(cleaned)) {
+    return false
+  }
+  return /backlog:prove-red/i.test(cleaned) && /\bRED\b/.test(cleaned) && /\bGREEN\b/.test(cleaned)
+}
+
+function extractBugProveRedNote(card: Card): string | null {
+  const fmNote = (card.fm?.review_note ?? '').trim()
+  if (fmNote && isValidProveRedNote(fmNote)) return fmNote
+  const evidence = redGreenEvidence(card.text)
+  const mutation = (evidence?.mutation ?? '').trim()
+  if (mutation && isValidProveRedNote(mutation)) {
+    return mutation.replaceAll('`', '').trim()
+  }
+  return null
+}
+
+function cardBelongsToChange(root: string, card: Card, changeId: string): boolean {
+  if (card.pool === 'research') return false
+  const raw = card.pool === 'bugs'
+    ? (card.fm?.fix ?? card.header.fix ?? '')
+    : (card.map?.carriedBy ?? '')
+  const by = raw.replaceAll('`', '').trim()
+  if (!by || /^(none|direct)$/i.test(by)) return false
+  return by === changeId || resolveChange(root, by)?.id === changeId
+}
+
+/** Discover deduplicated carried issue and bug cards owned by a change (excluding the primary issue). */
+export function carriedCards(root: string, changeId: string, primaryIssue: string | null = null): Card[] {
+  const normalizedPrimary = primaryIssue ? normalizeCardId(primaryIssue) : null
+  const seen = new Set<string>()
   const out: Card[] = []
-  for (const name of fs.readdirSync(dir)) {
-    if (!name.endsWith('.md') || name === 'README.md') continue
-    const card = readCard(root, name.replace(/\.md$/, ''))
-    const by = (card?.map?.carriedBy ?? '').replaceAll('`', '').trim()
-    if (!by) continue
-    if (card && (by === changeId || resolveChange(root, by)?.id === changeId)) out.push(card)
+  const add = (card: Card | null, requireOwnership = true): void => {
+    if (!card || card.pool === 'research') return
+    const id = card.id
+    if (normalizedPrimary && normalizeCardId(id) === normalizedPrimary) return
+    if (requireOwnership && !cardBelongsToChange(root, card, changeId)) return
+    if (seen.has(id)) return
+    seen.add(id)
+    out.push(card)
+  }
+
+  for (const subdir of ['_backlog/issues', '_backlog/bugs'] as const) {
+    const dir = path.join(root, subdir)
+    if (!fs.existsSync(dir)) continue
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith('.md') || name === 'README.md') continue
+      add(readCard(root, name.replace(/\.md$/, '')), true)
+    }
+  }
+
+  const change = resolveChange(root, changeId)
+  const proposalCandidates = [
+    path.join(root, 'openspec/changes', changeId, 'proposal.md'),
+    ...(change?.path ? [path.join(change.path, 'proposal.md')] : []),
+  ]
+  for (const proposalFile of proposalCandidates) {
+    if (!fs.existsSync(proposalFile)) continue
+    const decomp = section(fs.readFileSync(proposalFile, 'utf8'), 'Decomposition') ?? ''
+    const rawCarried = field(decomp, 'carried_issues') ?? ''
+    if (rawCarried && !/^none\b/i.test(rawCarried.trim())) {
+      for (const token of rawCarried.split(/[,，\s]+/)) {
+        const cleaned = normalizeCardId(token)
+        if (!cleaned || /^none$/i.test(cleaned)) continue
+        // Require explicit ownership (`map.carriedBy` / `fm.fix`) so a typo or stale
+        // token in `carried_issues` can never close another change's card.
+        add(readCard(root, cleaned), true)
+      }
+    }
+    break
   }
   return out
 }
@@ -159,6 +231,7 @@ export function closeout(root: string, {
   indexFn = defaultIndex,
   reviewFn = reviewErrors,
   changedFiles,
+  carriedNotes,
 }: CloseoutOptions): CloseoutResult {
   if (!id) throw new Error('missing change id')
   if (close && !issue) throw new Error('--close needs --issue <card-id>')
@@ -281,6 +354,8 @@ export function closeout(root: string, {
     }
   }
 
+  const closedCarried: string[] = []
+  const skippedCarried: string[] = []
   if (issue) {
     if (close) {
       const status = card?.pool === 'bugs' ? '已修' : '已结'
@@ -295,11 +370,45 @@ export function closeout(root: string, {
         note,
         date: today,
       })
-      for (const carried of carriedCards(root, id)) {
+      for (const carried of carriedCards(root, id, issue)) {
         if (archivedCard(carried)) continue
+        const carriedId = path.basename(carried.file).replace(/\.md$/, '')
+        if (carried.pool === 'bugs') {
+          if (carried.header.status !== '已落修') {
+            skippedCarried.push(carriedId)
+            process.stderr.write(`carried bug ${carriedId} not closed: status is ${carried.header.status ?? 'missing'}, expected 已落修\n`)
+            continue
+          }
+          // R-050: never inherit the primary card's generic note for a carried bug card.
+          const explicitNote = (carriedNotes?.[carriedId] ?? '').trim()
+          const perCardNote = explicitNote ? (isValidProveRedNote(explicitNote) ? explicitNote : null) : extractBugProveRedNote(carried)
+          if (!perCardNote) {
+            skippedCarried.push(carriedId)
+            process.stderr.write(`carried bug ${carriedId} not closed: missing valid per-card backlog:prove-red RED/GREEN evidence (R-050)\n`)
+            continue
+          }
+          try {
+            moveCard(root, {
+              id: carriedId,
+              status: '已修',
+              change: id,
+              archive: true,
+              review,
+              reviewed: reviewed ?? today,
+              reviewer,
+              note: perCardNote,
+              date: today,
+            })
+            closedCarried.push(carriedId)
+          } catch (error) {
+            skippedCarried.push(carriedId)
+            process.stderr.write(`carried bug ${carriedId} not closed: ${errorMessageOf(error)}\n`)
+          }
+          continue
+        }
         try {
           moveCard(root, {
-            id: path.basename(carried.file).replace(/\.md$/, ''),
+            id: carriedId,
             status: '已结',
             change: id,
             archive: true,
@@ -309,15 +418,17 @@ export function closeout(root: string, {
             note,
             date: today,
           })
+          closedCarried.push(carriedId)
         } catch (error) {
-          process.stderr.write(`carried card ${path.basename(carried.file)} not closed: ${errorMessageOf(error)}\n`)
+          skippedCarried.push(carriedId)
+          process.stderr.write(`carried card ${carriedId} not closed: ${errorMessageOf(error)}\n`)
         }
       }
     } else {
       linkCard(root, { id: issue, change: id, date: today })
     }
   }
-  return { id, issue, closed: close, settlementNotice }
+  return { id, issue, closed: close, settlementNotice, closedCarried, skippedCarried }
 }
 
 /** Build a bounded worktree name (`<= 64` chars) conforming to `tools/dev/worktree.ts` `NAME_RE`. */
@@ -330,6 +441,23 @@ export function isolatedWorktreeName(id: string, pid: number = process.pid): str
   const hash = crypto.createHash('sha256').update(id).digest('hex').slice(0, 8)
   const head = sanitized.slice(0, Math.max(1, maxSlug - hash.length - 1)).replace(/-+$/, '')
   return `${prefix}${head}-${hash}${suffix}`
+}
+
+/** Run `assertDocMapsGreen` unless a valid byte-digest `doc-maps` receipt exists. */
+export function runDocMapsGuardWithReceipt(
+  storeRoot: string,
+  guardRoot: string,
+  noCache: boolean,
+): boolean {
+  const bypassed = isCacheBypassed({ noCache })
+  const docMapsDigests = bypassed ? null : computeCloseoutDigests(guardRoot)
+  if (bypassed || !hasCommandReceipt(guardRoot, DOC_MAPS_RECEIPT_KEY, { digests: docMapsDigests, storeRoot })) {
+    assertDocMapsGreen({ root: guardRoot })
+    if (!bypassed) recordCommandReceipt(guardRoot, DOC_MAPS_RECEIPT_KEY, { digests: docMapsDigests, storeRoot })
+    return false
+  }
+  process.stdout.write(`openspec:archive: receipt hit: ${DOC_MAPS_RECEIPT_KEY}\n`)
+  return true
 }
 
 function main(): void {
@@ -361,14 +489,7 @@ function main(): void {
     // when the author has moved on). Under `--isolated`, the guard runs in a
     // clean worktree and `BSIM_CHANGE_SCOPE=committed` scopes `checkOpenSpec`
     // so foreign untracked/dirty WIP cannot poison the archive.
-    const bypassed = isCacheBypassed({ noCache })
-    const docMapsDigests = bypassed ? null : computeCloseoutDigests(guardRoot)
-    if (bypassed || !hasCommandReceipt(guardRoot, DOC_MAPS_RECEIPT_KEY, { digests: docMapsDigests, storeRoot: root })) {
-      assertDocMapsGreen({ root: guardRoot })
-      if (!bypassed) recordCommandReceipt(guardRoot, DOC_MAPS_RECEIPT_KEY, { digests: docMapsDigests, storeRoot: root })
-    } else {
-      process.stdout.write(`openspec:archive: receipt hit: ${DOC_MAPS_RECEIPT_KEY}\n`)
-    }
+    runDocMapsGuardWithReceipt(root, guardRoot, noCache)
     const result = closeout(root, {
       id,
       skipSpecs: rest.includes('--skip-specs'),
