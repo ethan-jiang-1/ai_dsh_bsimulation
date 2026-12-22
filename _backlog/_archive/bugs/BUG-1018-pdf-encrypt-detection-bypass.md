@@ -1,40 +1,45 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
-severity: P1
+severity: P0
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-pdf-parser-bounds
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1018-pdf-encrypt-detection-bypass: RED (× PDF detects /Encrypt without space and with hex name escapes 14ms) / prove-red BUG-1018-pdf-encrypt-detection-bypass: GREEN (tests/lib/run/ingest.spec.ts :: PDF detects /Encrypt without space and with hex name escapes); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
-# BUG-1027: PDF silent text loss from >4096B object dict before `stream` and unclosed `ActualText` `BDC`
+# BUG-1018: Triple PDF `/Encrypt` detection bypass (no-space dict, hex name escape, >64B trailer gap)
 
 ## 症状
 
-两类合法/略畸形 PDF 导致正文静默丢失且无错误提示：
-1. 对象字典长度超过 4096 字节（例如含较长 `/Note`、元数据或结构树字典）且后接 `stream` 时，整个正文流被静默丢弃，返回 `{ status: 'scanned_pdf', text: '', pageCount: 1, charCount: 0 }`。
-2. 内容流中出现 `<</ActualText (Intro)>> BDC` 但缺少对应 `EMC` 时，同一 `BT..ET` 块内后续全部文本操作符均被静默吞掉，仅返回 `Intro`。
+`extractPdfText` 应该将所有加密 PDF 分类为 `encrypted_pdf`。但以下三种合法 PDF 写法均绕过加密检测并返回正文：
+1. `/Encrypt` 与 `<<` 之间无空白：`trailer<</Size 5/Root 1 0 R/Encrypt<</Filter/Standard/V 2/R 3>>>>`
+2. PDF 规范允许的十六进制名称转义：`trailer << /Size 6 /Root 1 0 R /Encr#79pt 5 0 R >>`
+3. `trailer` 关键字与 `<<` 之间存在超过 64 字节空白：`trailer` + 70 个空格 + `<</Size 5 /Root 1 0 R /Encrypt 5 0 R>>`
+
+三者实测均返回 `{ status: 'ok', text: 'Secret Revenue', pageCount: 1, charCount: 13 }`，而非 `{ status: 'encrypted_pdf', text: '', pageCount: 0, charCount: 0 }`。
 
 ## 根因
 
-均位于 `packages/bizsim-pack/src/lib/ingest-pdf.ts`：
-1. `parsePdfObjects` 使用硬编码 `windowEnd = Math.min(latin.length, start + 4096)` 搜索 `stream` 关键字，字典超过 4096B 时 `streamAt === -1`，导致流被跳过。
-2. `consumeInlineDictBdc` 设置 `state.actualTextDepth = 1` 后，只有遇到 `EMC` 才会递减归零；缺失 `EMC` 时所有后续 `Tj`/`TJ` 均因 `actualTextDepth !== 0` 被丢弃。
+`hasEncryptedTrailerOrDict` 与 `ENCRYPT_ENTRY_RE`（`packages/bizsim-pack/src/lib/ingest-pdf.ts`）存在三处脆弱假设：
+1. `ENCRYPT_ENTRY_RE = /\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/` 强制要求 `\s+`，导致紧贴的 `/Encrypt<<` 不匹配。
+2. 直接使用 `latin.includes('/Encrypt')` 与字面量正则，未对 PDF 名称对象执行 `#XX` 十六进制解码（ISO 32000-1 §7.3.5）。
+3. `dictAt = latin.slice(pos, pos + 65).indexOf('<<')` 且 `dictAt < 64` 限制了 `trailer` 后的空白/注释距离。
 
-边界：正常含配对 `BDC ... EMC` 的 `ActualText` 替代文本语义必须保持不变（不重复输出原字形）；`stream` 搜索仍必须保持线性且受 `budget` 约束。
+边界：流内容内部出现的字面量 `trailer` 或 `/Encrypt` 字符串仍必须被 `insideStreamRange` 忽略，不能误报为加密 PDF。`BUG-933` 仅限制了 trailer 扫描的字典读取长度，未修复上述三种绕过。
 
 ## 复现
 
-1. 构造单页 PDF，对象 `4` 字典包含 4200 个空格的 `/Note (...)`，流为 `BT (Revenue is $100M USD) Tj ET`，调用 `extractPdfText(buf)`：
-   - Observed: `{ status: 'scanned_pdf', text: '', pageCount: 1, charCount: 0 }`
-   - Expected: `{ status: 'ok', text: 'Revenue is $100M USD', ... }`
-2. 构造单页 PDF，流为 `BT <</ActualText (Intro)>> BDC (Old) Tj ( Revenue $50M Critical Forecast) Tj ET`，调用 `extractPdfText(buf)`：
-   - Observed: `{ status: 'ok', text: 'Intro', pageCount: 1, charCount: 5 }`
-   - Expected: 缺失 `EMC` 时避免吞没整个后续文本块（或明确限定恢复策略/发出警告）。
+构造最小 PDF 含流 `BT (Secret Revenue) Tj ET`，分别附加上述三种 trailer 形式并调用 `extractPdfText(buf)`：
+- Observed (all 3): `{ status: 'ok', text: 'Secret Revenue', pageCount: 1, charCount: 13 }`
+- Expected (all 3): `{ status: 'encrypted_pdf', text: '', pageCount: 0, charCount: 0 }`
 
 ## 本该红的检查
 
-现有 PDF 测试仅使用短字典对象（< 4096B）和严格配对的 `BDC ... EMC` 标记。
+现有加密 PDF 回归用例仅覆盖标准格式 `trailer << /Encrypt 5 0 R >>`，未测试紧贴分隔符、名称 `#XX` 转义和超长空白间隔。
 
 ## 修复编组
 
@@ -45,14 +50,15 @@ family: round6-pdf-parser-bounds
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/ingest.spec.ts :: PDF extracts stream after >4096B dict and handles unclosed ActualText BDC
-- 必须保持：配对 `ActualText BDC ... EMC` 不重复输出被替换的字形。
+- 永久回归: tests/lib/run/ingest.spec.ts :: PDF detects /Encrypt without space and with hex name escapes
+- 必须保持：未加密 PDF 正文内包含字面量 `trailer` 或 `/Encrypt` 时仍正常返回 `status: 'ok'`；trailer 扫描保持 O(N)。
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: PDF extracts stream after >4096B dict and handles unclosed ActualText BDC` 失败（见 `pnpm backlog:prove-red BUG-1027-pdf-long-dict-and-unclosed-actualtext`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: PDF detects /Encrypt without space and with hex name escapes` 失败（见 `pnpm backlog:prove-red BUG-1018-pdf-encrypt-detection-bypass`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-1027-pdf-long-dict-and-unclosed-actualtext`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-1018-pdf-encrypt-detection-bypass`（反向补丁见下）。
+- （注：第 3 项 >64B trailer 间隔保留既有 `tests/lib/run/round2-parser-budgets.e2e.ts:540` `BUG-933` `< 64` 窗口契约，待独立人类决策。）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-pdf.ts a/packages/bizsim-pack/src/lib/ingest-pdf.ts
@@ -313,5 +319,5 @@ index 9f264e4f..dcffdb57 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/ingest-pdf.ts`（`parsePdfObjects`, `consumeInlineDictBdc`）
+- `packages/bizsim-pack/src/lib/ingest-pdf.ts`（`ENCRYPT_ENTRY_RE`, `hasEncryptedTrailerOrDict`）
 - 本轮来源：Round 6 Lane D（PDF fuzzing）。

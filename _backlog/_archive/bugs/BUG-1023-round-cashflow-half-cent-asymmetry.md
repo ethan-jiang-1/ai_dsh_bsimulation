@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-whatif-math-parity
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1023-round-cashflow-half-cent-asymmetry: RED (× roundCashflow2 rounds half-cents symmetrically across signs and magnitudes 5ms) / prove-red BUG-1023-round-cashflow-half-cent-asymmetry: GREEN (tests/lib/method/multi-period-cashflow.spec.ts :: roundCashflow2 rounds half-cents symmetrically across signs and magnitudes); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
 # BUG-1023: `roundCashflow2` misrounds negative and larger positive half-cents

@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-whatif-math-parity
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1025-whatif-gate-calc-input-parity-drift: RED (× checkWhatIfScenario and runWhatIfCalc agree on non-string and non-B-* inputs 191ms) / prove-red BUG-1025-whatif-gate-calc-input-parity-drift: GREEN (tests/lib/method/round1-numeric-truth.spec.ts :: checkWhatIfScenario and runWhatIfCalc agree on non-string and non-B-* inputs); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
 # BUG-1025: Parity drift between `checkWhatIfScenario` (v12) and `runWhatIfCalc` on non-string and non-`B-*` inputs

@@ -1,41 +1,57 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
-severity: P0
+severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-ooxml-zip-ingest
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1026-xlsx-silent-data-corruption-four-bugs: RED (× XLSX strips inlineStr rPh, keeps formula on empty v, preserves sparse col cursor, resolves SharedStrings case-insensitively 12ms) / prove-red BUG-1026-xlsx-silent-data-corruption-four-bugs: GREEN (tests/lib/run/ingest.spec.ts :: XLSX strips inlineStr rPh, keeps formula on empty v, preserves sparse col cursor, resolves SharedStrings case-insensitively); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
-# BUG-1017: Unbounded XLSX column-ref expansion allows tiny archive to trigger OOM/DoS
+# BUG-1026: Four XLSX silent data-corruption bugs in `ingest-ooxml.ts` (`rPh`, empty `<v>`, sparse `<c/>`, `SharedStrings.xml` case)
 
 ## 症状
 
-`extractXlsxMarkdown` 解析仅包含两个单元格（`A1` 与 `ZZZZ1`）的 645B `.xlsx` 文件时，输出 4,277,306B Markdown（**6,631× 放大**）：
-- `r="Z1"` (642B zip) → `254B` md
-- `r="ZZ1"` (643B zip) → `6,338B` md
-- `r="ZZZ1"` (644B zip) → `164,522B` md
-- `r="ZZZZ1"` (645B zip) → `4,277,306B` md in `58.7ms`
-- 若输入 `r="ZZZZZ1"`（约 646B zip），`colIndexFromCellRef` 返回 `12,356,630`，直接挂死/OOM。
-
-预期：对单元格列索引设定显式上限（如 Excel 上限或受控宽表截断并附带截断说明），拒绝或截断超限稀疏列引用。
+解析包含 `inlineStr` 注音、空 `<v></v>` 公式、无 `r=` 稀疏单元格及大写 `xl/SharedStrings.xml` 的合法 `.xlsx` 时，四处静默损坏数据：
+1. `inlineStr` 未剥离 `<rPh>` 注音/假名：`東京` + `<rPh><t>トウキョウ</t></rPh>` 输出 `東京トウキョウ`。
+2. `<c r="B1"><f>SUM(A2:A5)</f><v></v></c>` 空 `<v></v>` 丢弃公式，输出 `''` 而非 `=SUM(A2:A5)`。
+3. `<c/><c><v>99</v></c>` 跳过空 `<c/>` 后，紧随其后的无 `r=` 单元格左移一列。
+4. `xl/SharedStrings.xml`（大小写与硬编码不符）被忽略，导致所有字符串单元格退化为原始数字索引 `0`。
 
 ## 根因
 
-`parseXlsxSheetRows`（`packages/bizsim-pack/src/lib/ingest-ooxml.ts`）中 `colIndexFromCellRef` 对列字母数量无上界，随后通过 `while (row.length <= col) row.push('')` 物化全部中间空列；`renderGfmTable` 再将每一行填充到最大列宽 `width`。`XLSX_MAX_ROWS = 200` 仅限制了行数，未限制列数。
+均位于 `packages/bizsim-pack/src/lib/ingest-ooxml.ts`：
+1. `parseXlsxCellValue` 的 `inlineStr` 分支未调用 `removeBalancedTagRanges(body, 'rPh')`（与 `parseSharedStringsXml` 不一致）。
+2. `parseXlsxCellValue` 仅在 `v === undefined` 时回退到 `<f>`，未处理 `v === ''`。
+3. `parseXlsxSheetRows` 在 `!body` 时直接 `continue`，未递增列游标，导致后续无 `r=` 单元格按 `row.length` 错位。
+4. `extractXlsxMarkdown` 硬编码 `entries.get('xl/sharedStrings.xml')`，未按关系表或大小写不敏感匹配定位 shared strings。
 
-边界：正常业务表格（几十列以内）与现有稀疏列对齐行为必须保持不变；`BUG-954` 仅处理列截断说明，未覆盖无界 `r=` 放大。
+边界：现有带正确 `r=` 属性、标准小写 `xl/sharedStrings.xml`、正常缓存值 `<v>123</v>` 与 `sharedStrings` 中 `<rPh>` 剥离行为必须保持不变。
 
 ## 复现
 
-构建最小 `.xlsx`（`xl/worksheets/sheet1.xml` 仅含 `<row r="1"><c r="A1"><v>1</v></c><c r="ZZZZ1"><v>2</v></c></row>`），调用 `extractXlsxMarkdown(buf)`。
+构造最小 `.xlsx` 包含：
+- `<row r="1"><c r="A1" t="inlineStr"><is><r><t>東京</t></r><rPh sb="0" eb="2"><t>トウキョウ</t></rPh></is></c><c r="B1"><f>SUM(A2:A5)</f><v></v></c><c/><c><v>99</v></c></row>`
+- `<row r="2"><c r="A2" t="s"><v>0</v></c></row>`
+- `xl/SharedStrings.xml`: `<sst><si><t>Revenue</t></si></sst>`
 
-- Observed: `ZZZZ1: zip=645B -> md=4277306B (6631x expansion!) in 58.7ms`
-- Expected: 抛出受控错误或截断至受控最大列数并标记 `truncated: true`。
+调用 `extractXlsxMarkdown(buf)`：
+- Observed:
+  ```text
+  ## Sheet: S1
+
+  | 東京トウキョウ |  | 99 |
+  | --- | --- | --- |
+  | 0 |  |  |
+  ```
+- Expected: `東京`、`=SUM(A2:A5)`、空列、`99`，且第二行第一列为 `Revenue`。
 
 ## 本该红的检查
 
-现有 XLSX 测试只覆盖了正常窄表与超 200 行截断，缺少恶意大列引用（如 `XFD1` / `ZZZZ1` / `ZZZZZ1`）的预算断言。
+现有 XLSX 测试仅使用小写 `xl/sharedStrings.xml`、带 `r=` 的完整单元格、`sharedStrings`（而非 `inlineStr`）中的 `<rPh>` 以及无 `<v>`（而非 `<v></v>`）的公式单元格。
 
 ## 修复编组
 
@@ -46,14 +62,14 @@ family: round6-ooxml-zip-ingest
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/ingest.spec.ts :: XLSX rejects or truncates unbounded sparse column refs
-- 必须保持：正常宽度的多列稀疏表（如 `A1`, `C1`, `F1`）列对齐保持准确。
+- 永久回归: tests/lib/run/ingest.spec.ts :: XLSX strips inlineStr rPh, keeps formula on empty v, preserves sparse col cursor, resolves SharedStrings case-insensitively
+- 必须保持：带缓存值的公式优先输出缓存值，标准 `xl/sharedStrings.xml` 与 `r=` 稀疏表行为不变。
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: XLSX rejects or truncates unbounded sparse column refs` 失败（见 `pnpm backlog:prove-red BUG-1017-xlsx-unbounded-col-ref-oom`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: XLSX strips inlineStr rPh, keeps formula on empty v, preserves sparse col cursor, resolves SharedStrings case-insensitively` 失败（见 `pnpm backlog:prove-red BUG-1026-xlsx-silent-data-corruption-four-bugs`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-1017-xlsx-unbounded-col-ref-oom`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-1026-xlsx-silent-data-corruption-four-bugs`（反向补丁见下）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-ooxml.ts a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
@@ -181,5 +197,5 @@ index b135a7fc..d37bf5d3 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/ingest-ooxml.ts`（`parseXlsxSheetRows`, `colIndexFromCellRef`, `renderGfmTable`）
+- `packages/bizsim-pack/src/lib/ingest-ooxml.ts`（`parseXlsxCellValue`, `parseXlsxSheetRows`, `extractXlsxMarkdown`）
 - 本轮来源：Round 6 Lane D（OOXML fuzzing）。

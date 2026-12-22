@@ -1,43 +1,46 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-whatif-math-parity
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1022-per-magnitude-scale-and-unit-blindspots: RED (× rejects per-magnitude denominator scaling and mismatched count/stock units 5ms) / prove-red BUG-1022-per-magnitude-scale-and-unit-blindspots: GREEN (tests/lib/method/round1-numeric-truth.spec.ts :: rejects per-magnitude denominator scaling and mismatched count/stock units); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
-# BUG-1021: Currency parser misses `¥` and misclassifies AUD/CAD/SGD/NZD/KRW/TWD CJK names as `CNY`
+# BUG-1022: Per-magnitude units parsed as multiplied scale (1000x–1Mx inversion) and `formulaUnitError` blind spots
 
 ## 症状
 
-单位解析器 `parseUnitSpec`（及下游 `formulaUnitError`、`normalizeCashflowCurrency`、`validateCashflowUnitConsistency`）存在两类币种错误：
-1. `¥` 未被识别为任何币种：`parseUnitSpec('¥')` 返回 `currency: null`，导致 `formulaUnitError('calc.runway.v1', { cash: '¥', monthly_burn: '¥/month' })` 报错 `cash unit "¥" does not name a currency`（而同一文件内的 `COMPACT_CURRENCY_PREFIX` 与 `MILLION_UNIT_RE` 均显式包含 `¥`）。
-2. 多字外币中文全称被误判为 `CNY`：`澳大利亚元`、`加拿大元`、`新加坡元`、`新西兰元`、`韩国元`、`台湾元` 均返回 `currency: 'CNY'`；`normalizeCashflowCurrency('澳大利亚元')` 返回 `'CNY'`；`validateCashflowUnitConsistency('CNY', 'month', { 'B-1': '澳大利亚元' }, ['B-1'], { cashAnchorIds: ['B-1'] })` 返回 `[]`（误放行）。
+1. 分母语境中的量级词被解析为正向乘法量级（倒置 1,000×–1,000,000×）且 `unitVocabularyError` 放行：
+   - `parseUnitSpec('EUR per thousand')` → `{ currency: 'EUR', scale: 'K' }`，`vocabErr = null`
+   - `parseUnitSpec('USD/thousand')` → `{ currency: 'USD', scale: 'K' }`，`vocabErr = null`
+   - `parseUnitSpec('CNY per million')` → `{ currency: 'CNY', scale: 'M' }`，`vocabErr = null`
+   - `parseUnitSpec('EUR / M')` → `{ currency: 'EUR', scale: 'M' }`，`vocabErr = null`
+   - `parseUnitSpec('EUR per k customers')` → `{ currency: 'EUR', scale: 'K' }`，`vocabErr = null`
+2. `formulaUnitError` 存在多处周期与币种盲区，返回 `null` 误放行：
+   - `calc.revenue.v1` `{ customers: 'people', arpu: 'EUR/year' }` → `null`
+   - `calc.revenue.v1` `{ customers: 'USD', arpu: 'EUR' }` → `null`
+   - `calc.human_efficiency.v1` `{ revenue: 'CNY', headcount: 'CNY' }` → `null`
+   - `calc.runway.v1` `{ cash: 'USD', monthly_burn: 'USD' }` → `null`（`monthly_burn` 未标周期仍通过）
+   - `calc.runway.v1` `{ cash: 'USD/month', monthly_burn: 'USD/month' }` → `null`（流量单位被接受为存量现金）
 
 ## 根因
 
-`UNIT_CURRENCY_PATTERNS`（`packages/bizsim-pack/src/shared/what-if.ts`）：
-1. 未包含 `¥` 符号（注：`¥` 在中文与日文间存在歧义时应至少显式拒绝或按约定处理，不应与 `COMPACT_CURRENCY_PREFIX` 自相矛盾地静默返回 `null`）。
-2. `CNY` 正则使用单字符负向后顾 `(?<![美欧日港英加澳新韩台])元`，对于多字国名（`澳大利亚元` 的前一字为 `亚`、`加拿大元` 为 `大`、`新加坡元` 为 `坡`、`新西兰元` 为 `兰`、`韩国元` 为 `国`、`台湾元` 为 `湾`）负向后顾全部失效，导致误命中 `CNY`。
+`packages/bizsim-pack/src/shared/what-if.ts` 中 `MILLION_UNIT_RE` / `THOUSAND_UNIT_RE` / `BILLION_UNIT_RE` 未排除前置 `per` 或 `/` 分母语境；`formulaUnitError` 未对数量型参数（`customers`/`headcount`）拒绝币种、未对 `calc.runway.v1` 的 `cash` 拒绝周期速率、也未校验 `monthly_burn` 必须声明月度或无冲突周期。
 
-边界：`欧元`/`日元`/`美元`/`人民币`/`CNY`/`RMB` 必须继续正确解析；`BUG-920` 与 `BUG-949` 未覆盖此多字中文币种与 `¥` 规则。
+边界：`EUR thousand` / `USD million` / `10M EUR` 等正向金额量级仍必须正确识别为 `K`/`M`；`BUG-920` 仅检查残余未知 token，`BUG-949` 仅加固了 `multi-period-cashflow`。
 
 ## 复现
 
-直接调用 `parseUnitSpec`、`formulaUnitError`、`normalizeCashflowCurrency`、`validateCashflowUnitConsistency`：
-- Observed:
-  - `parseUnitSpec('¥')` → `{ raw: '¥', currency: null, scale: 'base', period: null }`
-  - `formulaUnitError('calc.runway.v1', { cash: '¥', monthly_burn: '¥/month' })` → `'calc.runway.v1 cash unit "¥" does not name a currency'`
-  - `parseUnitSpec('澳大利亚元')` → `{ raw: '澳大利亚元', currency: 'CNY', scale: 'base', period: null }`
-  - `normalizeCashflowCurrency('加拿大元')` → `'CNY'`
-  - `normalizeCashflowCurrency('新加坡元')` → `'CNY'`
-  - `validateCashflowUnitConsistency('CNY', 'month', { 'B-1': '澳大利亚元' }, ['B-1'], { cashAnchorIds: ['B-1'] })` → `[]`
-- Expected: 多字外币中文名称不得被误判为 `CNY`；`¥` 行为明确一致（不与 `COMPACT_CURRENCY_PREFIX` 脱节）。
+调用 `parseUnitSpec`、`unitVocabularyError`、`formulaUnitError` 输入上述用例，均得到症状中所示错误结果（期望：分母语境不得识别为正向 `K`/`M`，冲突/错误的币种与周期组合返回明确错误字符串）。
 
 ## 本该红的检查
 
-现有单位解析测试仅使用 ISO 代码和单字简称（如 `澳元`/`加元`），未覆盖完整中文国名币种与裸 `¥`。
+现有单位门禁测试未包含 `per thousand` / `/million` 分母写法，也未包含 `calc.runway.v1` 存量现金带周期及数量参数带币种的反例。
 
 ## 修复编组
 
@@ -48,14 +51,15 @@ family: round6-whatif-math-parity
 
 ## 修好判据
 
-- 永久回归: tests/lib/method/round1-numeric-truth.spec.ts :: rejects multi-char non-CNY CJK currency names and handles yen symbol explicitly
-- 必须保持：`欧元`/`日元`/`美元`/`人民币`/`EUR`/`USD`/`CNY` 正常解析。
+- 永久回归: tests/lib/method/round1-numeric-truth.spec.ts :: rejects per-magnitude denominator scaling and mismatched count/stock units
+- 必须保持：`calc.runway.v1` `{ cash: 'USD', monthly_burn: 'USD/month' }` 及正常正向量级单位通过。
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/method/round1-numeric-truth.spec.ts :: rejects multi-char non-CNY CJK currency names and handles yen symbol explicitly` 失败（见 `pnpm backlog:prove-red BUG-1021-currency-parser-yen-and-cjk-names`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/method/round1-numeric-truth.spec.ts :: rejects per-magnitude denominator scaling and mismatched count/stock units` 失败（见 `pnpm backlog:prove-red BUG-1022-per-magnitude-scale-and-unit-blindspots`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-1021-currency-parser-yen-and-cjk-names`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-1022-per-magnitude-scale-and-unit-blindspots`（反向补丁见下）。
+- （注：`calc.runway.v1` 周期与 `calc.revenue.v1` `arpu` 周期保留既有 `round1-numeric-truth.spec.ts:64` 与 `cockpit-charts-whatif.spec.ts:514` 契约。）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/shared/what-if.ts a/packages/bizsim-pack/src/shared/what-if.ts
@@ -108,6 +112,5 @@ index f4678e0c..b299c4e9 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/shared/what-if.ts`（`UNIT_CURRENCY_PATTERNS`）
-- `packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts`（`normalizeCashflowCurrency`, `validateCashflowUnitConsistency`）
+- `packages/bizsim-pack/src/shared/what-if.ts`（`MILLION_UNIT_RE`, `THOUSAND_UNIT_RE`, `BILLION_UNIT_RE`, `formulaUnitError`）
 - 本轮来源：Round 6 Lane D（differential/boundary testing）。

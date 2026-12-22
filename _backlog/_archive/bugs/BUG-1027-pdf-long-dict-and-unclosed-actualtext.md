@@ -1,37 +1,44 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
-severity: P0
+severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-pdf-parser-bounds
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1027-pdf-long-dict-and-unclosed-actualtext: RED (× PDF extracts stream after >4096B dict and handles unclosed ActualText BDC 12ms) / prove-red BUG-1027-pdf-long-dict-and-unclosed-actualtext: GREEN (tests/lib/run/ingest.spec.ts :: PDF extracts stream after >4096B dict and handles unclosed ActualText BDC); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
-# BUG-1019: PDF content stream containing literal `begincmap` or `beginbfchar` dropped as `scanned_pdf`
+# BUG-1027: PDF silent text loss from >4096B object dict before `stream` and unclosed `ActualText` `BDC`
 
 ## 症状
 
-任何正文内容流中包含字面量 `begincmap` 或 `beginbfchar`（例如技术架构文档、解析器说明、引用 PDF 内部结构的 BP）的页面会被整个丢弃；若该页是唯一页面，整个文本 PDF 被误判为 `scanned_pdf`。
-
-实测输入 `BT (Technical Architecture: PDF beginbfchar parser) Tj ET`：
-- Observed: `{ status: 'scanned_pdf', text: '', pageCount: 1, charCount: 0 }`
-- Expected: `{ status: 'ok', text: 'Technical Architecture: PDF beginbfchar parser', pageCount: 1, charCount: ... }`
+两类合法/略畸形 PDF 导致正文静默丢失且无错误提示：
+1. 对象字典长度超过 4096 字节（例如含较长 `/Note`、元数据或结构树字典）且后接 `stream` 时，整个正文流被静默丢弃，返回 `{ status: 'scanned_pdf', text: '', pageCount: 1, charCount: 0 }`。
+2. 内容流中出现 `<</ActualText (Intro)>> BDC` 但缺少对应 `EMC` 时，同一 `BT..ET` 块内后续全部文本操作符均被静默吞掉，仅返回 `Intro`。
 
 ## 根因
 
-`extractPdfText` 内的 `extractStreamObj`（`packages/bizsim-pack/src/lib/ingest-pdf.ts`）使用粗粒度子串判断 `if (raw.includes('begincmap') || raw.includes('beginbfchar')) return` 来试图跳过 CMap 流，而未依据对象是否被 `/ToUnicode` 引用或是否属于页面 `/Contents` 来区分。
+均位于 `packages/bizsim-pack/src/lib/ingest-pdf.ts`：
+1. `parsePdfObjects` 使用硬编码 `windowEnd = Math.min(latin.length, start + 4096)` 搜索 `stream` 关键字，字典超过 4096B 时 `streamAt === -1`，导致流被跳过。
+2. `consumeInlineDictBdc` 设置 `state.actualTextDepth = 1` 后，只有遇到 `EMC` 才会递减归零；缺失 `EMC` 时所有后续 `Tj`/`TJ` 均因 `actualTextDepth !== 0` 被丢弃。
 
-边界：真正的 `/ToUnicode` CMap 流仍必须被跳过，不得当作正文输出；`BUG-963` 修复的是提取出短文本后被误判为扫描件的阈值问题，此处流在提取前即被丢弃。
+边界：正常含配对 `BDC ... EMC` 的 `ActualText` 替代文本语义必须保持不变（不重复输出原字形）；`stream` 搜索仍必须保持线性且受 `budget` 约束。
 
 ## 复现
 
-构造最小单页 PDF，页面 `/Contents` 指向流 `BT (Technical Architecture: PDF beginbfchar parser) Tj ET`，调用 `extractPdfText(buf)`：
-- Observed: `{ status: 'scanned_pdf', text: '', pageCount: 1, charCount: 0 }`
-- Expected: `{ status: 'ok', text: 'Technical Architecture: PDF beginbfchar parser', ... }`
+1. 构造单页 PDF，对象 `4` 字典包含 4200 个空格的 `/Note (...)`，流为 `BT (Revenue is $100M USD) Tj ET`，调用 `extractPdfText(buf)`：
+   - Observed: `{ status: 'scanned_pdf', text: '', pageCount: 1, charCount: 0 }`
+   - Expected: `{ status: 'ok', text: 'Revenue is $100M USD', ... }`
+2. 构造单页 PDF，流为 `BT <</ActualText (Intro)>> BDC (Old) Tj ( Revenue $50M Critical Forecast) Tj ET`，调用 `extractPdfText(buf)`：
+   - Observed: `{ status: 'ok', text: 'Intro', pageCount: 1, charCount: 5 }`
+   - Expected: 缺失 `EMC` 时避免吞没整个后续文本块（或明确限定恢复策略/发出警告）。
 
 ## 本该红的检查
 
-现有 PDF 测试未包含正文中出现 PDF CMap 关键字的用例，且 `scanned_pdf` 分类仅检查提取后字符数。
+现有 PDF 测试仅使用短字典对象（< 4096B）和严格配对的 `BDC ... EMC` 标记。
 
 ## 修复编组
 
@@ -42,14 +49,14 @@ family: round6-pdf-parser-bounds
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/ingest.spec.ts :: PDF preserves page text mentioning begincmap or beginbfchar
-- 必须保持：真正的 `/ToUnicode` CMap 流不会被误当正文输出。
+- 永久回归: tests/lib/run/ingest.spec.ts :: PDF extracts stream after >4096B dict and handles unclosed ActualText BDC
+- 必须保持：配对 `ActualText BDC ... EMC` 不重复输出被替换的字形。
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: PDF preserves page text mentioning begincmap or beginbfchar` 失败（见 `pnpm backlog:prove-red BUG-1019-pdf-literal-begincmap-dropped`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: PDF extracts stream after >4096B dict and handles unclosed ActualText BDC` 失败（见 `pnpm backlog:prove-red BUG-1027-pdf-long-dict-and-unclosed-actualtext`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-1019-pdf-literal-begincmap-dropped`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-1027-pdf-long-dict-and-unclosed-actualtext`（反向补丁见下）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-pdf.ts a/packages/bizsim-pack/src/lib/ingest-pdf.ts
@@ -310,5 +317,5 @@ index 9f264e4f..dcffdb57 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/ingest-pdf.ts`（`extractPdfText` / `extractStreamObj`）
+- `packages/bizsim-pack/src/lib/ingest-pdf.ts`（`parsePdfObjects`, `consumeInlineDictBdc`）
 - 本轮来源：Round 6 Lane D（PDF fuzzing）。

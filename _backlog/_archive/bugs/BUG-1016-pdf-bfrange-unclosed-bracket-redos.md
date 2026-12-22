@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-pdf-parser-bounds
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1016-pdf-bfrange-unclosed-bracket-redos -> RED (PDF bfrange with repeated unclosed brackets stays linear 826ms) / GREEN (passed); test:spec 1748/1749 + build:pack client-modules 5/5; test:e2e 68/68 (646/646); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
 # BUG-1016: PDF `bfrange` unclosed `[` regex triggers quadratic ReDoS bypassing `MAX_PDF_PARSE_STEPS`

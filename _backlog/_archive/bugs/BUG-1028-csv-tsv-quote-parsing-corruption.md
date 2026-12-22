@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-ooxml-zip-ingest
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1028-csv-tsv-quote-parsing-corruption: RED (× CSV trims leading space before quoted field and TSV recovers from unclosed leading quote 44ms) / prove-red BUG-1028-csv-tsv-quote-parsing-corruption: GREEN (tests/lib/run/ingest.spec.ts :: CSV trims leading space before quoted field and TSV recovers from unclosed leading quote); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
 # BUG-1028: `parseDelimitedTextRows` CSV leading-space quote split and TSV leading-quote swallow

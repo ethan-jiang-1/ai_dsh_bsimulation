@@ -1,122 +1,75 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
-family: round6-ooxml-zip-ingest
+family: round6-session-trace-fidelity
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1033-diagnose-iso-time-dup-callid-errorcode: RED (× parses ISO timestamps, handles duplicate callId, and aligns errorCode with toolErrors 26ms) / prove-red BUG-1033-diagnose-iso-time-dup-callid-errorcode: GREEN (tests/lib/evidence/trajectory-diagnose.spec.ts :: parses ISO timestamps, handles duplicate callId, and aligns errorCode with toolErrors); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
-# BUG-1029: ZIP readers accept encrypted flag (returning ciphertext), bogus CRC, wrong `uncompSize`, and duplicate entry names
+# BUG-1033: `trajectory-diagnose.ts` drops ISO timestamps, clobbers duplicate `callId`, and hides `data.error.code` without `isError`
 
 ## 症状
 
-仓库内两个 ZIP 解析器（`readZipEntries` 与 `diagnoseExportZip` 的 `readZipJsonlEntries`）均未校验关键归档完整性与安全字段：
-1. `readZipEntries` 接受含加密标志位（`flag=0x0001`）、伪造 CRC（`0xdeadbeef`）、不匹配 `uncompSize`（1 vs 实际字节数）及重复条目名 `a.txt` 的归档，静默返回后者 `[ [ 'a.txt', 'shadowed-second' ] ]`。
-2. `diagnoseExportZip` 接受含加密标志位（`method=0, flag=0x0001`）的 `session.v4.jsonl`，将密文当作有效条目解析并返回 `[ { id: 's1', events: 1 } ]`。
+`diagnoseExportZip` / `diagnoseRun` 在分析会话日志时存在三处指标失真：
+1. 忽略 ISO 字符串格式的 `event.time`（`step/start` `"2026-12-01T00:00:00Z"` → `assistant/message` `"2026-12-01T00:00:05Z"`）：`llmMs` 统计为 `0`（预期 `5000`），且 `wallClockMs` 与宿主事件时间窗口过滤一并退化。
+2. 相同 `callId` 的并发/重复 `tool/call` 会覆盖 `pendingCalls` Map 中前一条记录，使首个调用永不关联结果、耗时统计丢弃。
+3. `tool/result` 包含 `data.error: { code: 'E_CUSTOM' }` 但省略 `isError: true` 时，`errorCodes` 计数为 `{ E_CUSTOM: 1 }` 而 `toolErrors` 仍为 `0`。
 
 ## 根因
 
-`packages/bizsim-pack/src/lib/ingest-zip.ts` 与 `packages/bizsim-pack/src/lib/trajectory-diagnose.ts` 的 `extractZipEntry` / `readZipJsonlEntries` 均未检查：
-- 通用标志位 bit 0（加密条目，必须 fail closed 拒绝）；
-- CRC32 与解压后字节校验；
-- 实际解压长度与 central directory `uncompSize` 一致性；
-- 重复规范化条目名（`entries.set(name, data)` 静默覆盖前项）。
+均位于 `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`：
+1. `eventTimeOf` 仅接受 `typeof event.time === 'number'`（对比 `session-log.ts` 明确允许 `string | number`），未解析有效 ISO 时间字符串。
+2. `applyToolEvent` 使用 `acc.pendingCalls.set(callId, callRecord)` 直接覆盖既有未决调用，而非队列或仅匹配最先/独立追踪。
+3. `applyToolEvent` 仅以 `msg.isError === true || data.isError === true` 判定 `isErr`，未将携带 `errorCode`（`data.error.code`）的错误结果纳入或显式一致性处理。
 
-边界：合法未加密的 `.docx`/`.pptx`/`.xlsx`/export ZIP（含标准 method 0/8）必须继续正常解析。
+边界：合法毫秒时间戳、`callId` 唯一且正常配对的调用及普通成功 `tool/result` 统计保持不变。
 
 ## 复现
 
-1. 构造含两个 `a.txt` 条目的 ZIP（首项 `flag=0x0001, crc=0xdeadbeef, uncompSize=1`，次项 `a.txt` 覆盖），调用 `readZipEntries(badZip)`：
-   - Observed: `[ [ 'a.txt', 'shadowed-second' ] ]`（无错误）
-   - Expected: 抛出 `corrupt_archive` 错误。
-2. 构造含 `session.v4.jsonl`（`method=0, flag=0x0001`）的 ZIP，调用 `diagnoseExportZip(encZip)`：
-   - Observed: `encrypted export ZIP accepted: [ { id: 's1', events: 1 } ]`
-   - Expected: 拒绝加密条目并抛出错误。
+将以下 JSONL 打包为 export ZIP（`session.v4.jsonl`）并调用 `diagnoseExportZip`：
+
+```json
+{"type":"session","id":"session-1","cwd":"/tmp/ws","agentPreset":"lead"}
+{"type":"step/start","time":"2026-12-01T00:00:00Z"}
+{"type":"assistant/message","time":"2026-12-01T00:00:05Z","data":{"usage":{"inputTokens":100,"outputTokens":20}}}
+{"type":"tool/call","time":1000,"data":{"callId":"dup","name":"first_tool","arguments":{}}}
+{"type":"tool/call","time":2000,"data":{"callId":"dup","name":"second_tool","arguments":{}}}
+{"type":"tool/result","time":2500,"data":{"callId":"dup","isError":true,"content":"fail1"}}
+{"type":"tool/result","time":2600,"data":{"callId":"dup","error":{"code":"E_CUSTOM"},"content":"no-isError"}}
+{"type":"turn/end","time":"2026-12-01T00:00:10Z","data":{"reason":{"kind":"completed"}}}
+```
+
+- Observed: `{ toolCalls: 2, toolErrors: 1, errorCodes: { E_CUSTOM: 1 }, llmMs: 0, toolMs: 500, wallClockMs: 1600 }`
+- Expected: `llmMs: 5000`；两次重复 `callId` 调用均正确关联结果；`errorCodes` 与 `toolErrors` 计数一致。
 
 ## 本该红的检查
 
-现有 ZIP 测试仅验证路径穿越、条目数与解压总字节上限，未对加密标志、CRC、尺寸一致性及重名条目做负例测试。
+现有诊断测试只使用数值毫秒时间戳、唯一 `callId` 以及显式 `isError: true` 的工具错误样本。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: OOXML / ZIP / 文本表格解析器（`ingest-ooxml.ts`、`ingest-zip.ts`、`ingest.ts`）必须 bounded、fail-closed 拒绝不安全归档，且不得静默篡改或错位数据。
-- 同组: BUG-1017, BUG-1026, BUG-1028, BUG-1029
-- 不并组: round6-pdf-parser-bounds / round6-whatif-math-parity / round6-session-trace-fidelity（不同 owner 与契约）
+- 共同契约: 会话日志、trace 与轨迹诊断（`session-log.ts`、`trace.ts`、`trajectory-diagnose.ts`）必须容错解析边界输入、一致统计错误与时间指标，不得静默丢弃子会话故障。
+- 同组: BUG-1020, BUG-1030, BUG-1031, BUG-1032, BUG-1033
+- 不并组: round6-pdf-parser-bounds / round6-ooxml-zip-ingest / round6-whatif-math-parity（不同 owner 与契约）
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/ingest.spec.ts :: readZipEntries rejects encrypted entries, CRC/size mismatch, and duplicate names
-- 必须保持：正常未加密 OOXML 与 export ZIP 解析不受影响。
+- 永久回归: tests/lib/evidence/trajectory-diagnose.spec.ts :: parses ISO timestamps, handles duplicate callId, and aligns errorCode with toolErrors
+- 必须保持：毫秒时间戳与唯一 `callId` 统计完全不变。
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: readZipEntries rejects encrypted entries, CRC/size mismatch, and duplicate names` 失败（见 `pnpm backlog:prove-red BUG-1029-zip-readers-accept-encrypted-corrupt-dup`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/evidence/trajectory-diagnose.spec.ts :: parses ISO timestamps, handles duplicate callId, and aligns errorCode with toolErrors` 失败（见 `pnpm backlog:prove-red BUG-1033-diagnose-iso-time-dup-callid-errorcode`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-1029-zip-readers-accept-encrypted-corrupt-dup`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-1033-diagnose-iso-time-dup-callid-errorcode`（反向补丁见下）。
 
 ```diff
-diff --git b/packages/bizsim-pack/src/lib/ingest-zip.ts a/packages/bizsim-pack/src/lib/ingest-zip.ts
-index 5422bb99..da800b7e 100644
---- b/packages/bizsim-pack/src/lib/ingest-zip.ts
-+++ a/packages/bizsim-pack/src/lib/ingest-zip.ts
-@@ -49,17 +49,6 @@ function normalizeEntryName(rawName: string): string {
-   return name
- }
- 
--function crc32(buf: Buffer): number {
--  let crc = 0xffffffff
--  for (let i = 0; i < buf.length; i += 1) {
--    crc ^= buf[i] ?? 0
--    for (let bit = 0; bit < 8; bit += 1) {
--      crc = (crc & 1) !== 0 ? ((crc >>> 1) ^ 0xedb88320) : (crc >>> 1)
--    }
--  }
--  return (crc ^ 0xffffffff) >>> 0
--}
--
- function extractEntryData(
-   buf: Buffer,
-   headerOffset: number,
-@@ -73,10 +62,6 @@ function extractEntryData(
-   if (buf.readUInt32LE(headerOffset) !== LOCAL_SIG) {
-     throw zipError('archive local header signature mismatch')
-   }
--  const localFlag = buf.readUInt16LE(headerOffset + 6)
--  if ((localFlag & 0x0001) !== 0) {
--    throw zipError('archive contains encrypted entry')
--  }
-   const nameLen = buf.readUInt16LE(headerOffset + 26)
-   const extraLen = buf.readUInt16LE(headerOffset + 28)
-   const dataStart = headerOffset + 30 + nameLen + extraLen
-@@ -125,10 +110,7 @@ export function readZipEntries(buf: Buffer, options: ZipLimits = {}): Map<string
-     if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== CENTRAL_SIG) {
-       throw zipError('archive central directory header is corrupt')
-     }
--    const flag = buf.readUInt16LE(cursor + 8)
--    if ((flag & 0x0001) !== 0) throw zipError('archive contains encrypted entry')
-     const method = buf.readUInt16LE(cursor + 10)
--    const expectedCrc = buf.readUInt32LE(cursor + 16)
-     const compSize = buf.readUInt32LE(cursor + 20)
-     const uncompSize = buf.readUInt32LE(cursor + 24)
-     const nameLen = buf.readUInt16LE(cursor + 28)
-@@ -140,15 +122,8 @@ export function readZipEntries(buf: Buffer, options: ZipLimits = {}): Map<string
-     const name = normalizeEntryName(buf.subarray(cursor + 46, nameEnd).toString('utf8'))
-     cursor = nameEnd + extraLen + commentLen
-     if (name.endsWith('/')) continue
--    if (entries.has(name)) throw zipError(`archive contains duplicate entry: ${name}`)
-     if (uncompSize > maxEntryBytes) throw zipError(`archive entry ${name} exceeds size limit`)
-     const data = extractEntryData(buf, localOffset, compSize, method, maxEntryBytes)
--    if (data.length !== uncompSize) {
--      throw zipError(`archive entry ${name} uncompressed size mismatch (expected ${uncompSize}, got ${data.length})`)
--    }
--    if (crc32(data) !== expectedCrc) {
--      throw zipError(`archive entry ${name} CRC32 checksum mismatch`)
--    }
-     totalBytes += data.length
-     if (totalBytes > maxTotalBytes) throw zipError('archive uncompressed size exceeds total limit')
-     entries.set(name, data)
 diff --git b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts a/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
 index 85744a62..d4dd8bf2 100644
 --- b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
@@ -362,6 +315,5 @@ index 85744a62..d4dd8bf2 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/ingest-zip.ts`（`readZipEntries`, `extractEntryData`）
-- `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（`readZipJsonlEntries`, `extractZipEntry`）
-- 本轮来源：Round 6 Lane D（ZIP fuzzing）。
+- `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（`eventTimeOf`, `applyToolEvent`）
+- 本轮来源：Round 6 Lane D（session/trace fuzzing）。

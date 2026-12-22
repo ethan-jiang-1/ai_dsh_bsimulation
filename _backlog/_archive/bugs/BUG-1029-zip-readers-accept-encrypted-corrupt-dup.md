@@ -1,197 +1,126 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
-family: round6-session-trace-fidelity
+family: round6-ooxml-zip-ingest
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1029-zip-readers-accept-encrypted-corrupt-dup: RED (× readZipEntries rejects encrypted entries, CRC/size mismatch, and duplicate names 91ms) / prove-red BUG-1029-zip-readers-accept-encrypted-corrupt-dup: GREEN (tests/lib/run/ingest.spec.ts :: readZipEntries rejects encrypted entries, CRC/size mismatch, and duplicate names); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
-# BUG-1032: `diagnoseRun` and `trace.childSessionsForRun` silently omit corrupt, missing, and BOM-header cataloged children
+# BUG-1029: ZIP readers accept encrypted flag (returning ciphertext), bogus CRC, wrong `uncompSize`, and duplicate entry names
 
 ## 症状
 
-当 Lead 的 `subagent/catalog` 明确记录了子会话 ID，但子会话日志损坏、缺失或因 BOM 导致 header 为 `null` 时：
-1. `diagnoseRun`（`loadBucketTree`）同时静默吞掉损坏的 `.zstd` 子日志与缺失的子目录，报告 `{ sessionsCount: 1, sessionIds: ['session-lead-1'], smells: [], consistency: [] }`（零警告、零 smell、零 consistency 问题，对比缺失 Lead 时会发出 `unreadable-session` smell）。
-2. `trace.childSessionsForRun` 仅返回损坏的 `.zstd` 子会话（`unavailable: 'bad zstd framing'`），但静默丢弃了缺失的子目录以及 header 无法解析（BOM 首行）的子会话。
+仓库内两个 ZIP 解析器（`readZipEntries` 与 `diagnoseExportZip` 的 `readZipJsonlEntries`）均未校验关键归档完整性与安全字段：
+1. `readZipEntries` 接受含加密标志位（`flag=0x0001`）、伪造 CRC（`0xdeadbeef`）、不匹配 `uncompSize`（1 vs 实际字节数）及重复条目名 `a.txt` 的归档，静默返回后者 `[ [ 'a.txt', 'shadowed-second' ] ]`。
+2. `diagnoseExportZip` 接受含加密标志位（`method=0, flag=0x0001`）的 `session.v4.jsonl`，将密文当作有效条目解析并返回 `[ { id: 's1', events: 1 } ]`。
 
 ## 根因
 
-1. `loadBucketTree`（`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`）遇到 `!childDir`、`!childLog` 或 `readEvents(childLog)` 抛错时均直接 `continue` / 空 `catch` 忽略，不向上返回不可读子会话记录。
-2. `childSessionsForRun`（`packages/bizsim-pack/src/lib/trace.ts`）依赖的 `childSessionCandidates` 会过滤掉目录不存在的 catalog 子项；且在 `if (!header || header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue` 处将 `!header` 与非子会话混为一谈，静默跳过。
+`packages/bizsim-pack/src/lib/ingest-zip.ts` 与 `packages/bizsim-pack/src/lib/trajectory-diagnose.ts` 的 `extractZipEntry` / `readZipJsonlEntries` 均未检查：
+- 通用标志位 bit 0（加密条目，必须 fail closed 拒绝）；
+- CRC32 与解压后字节校验；
+- 实际解压长度与 central directory `uncompSize` 一致性；
+- 重复规范化条目名（`entries.set(name, data)` 静默覆盖前项）。
 
-边界：真正的 `mode: 'external'` catalog 条目仍不得被当作缺失本地日志误报；可读子会话行为保持不变。`BUG-964` 处理的是不可读额外子目录，未覆盖 `diagnoseRun`、缺失 catalog 子目录与 `header === null`。
+边界：合法未加密的 `.docx`/`.pptx`/`.xlsx`/export ZIP（含标准 method 0/8）必须继续正常解析。
 
 ## 复现
 
-创建有效 v12 run（`session_id: 'session-lead-1'`），Lead 日志 `subagent/catalog` 记录三个子 ID：损坏 `.zstd` 的 `11111111-...`、目录缺失的 `22222222-...`、首行带 `\uFEFF` 的 `33333333-...`：
-- `diagnoseRun(runDir, { home: fakeHome })`:
-  - Observed: `{ sessionsCount: 1, sessionIds: ['session-lead-1'], smells: [], consistency: [] }`
-  - Expected: 对不可读/缺失的本地 cataloged 子会话发射显式 smell（或 `unavailable` 诊断）。
-- `trace.childSessionsForRun(runDir, 'session-lead-1')`:
-  - Observed: 仅返回 `11111111-...`（`unavailable: 'bad zstd framing'`），静默丢弃 `22222222-...` 与 `33333333-...`
-  - Expected: 三者均应以 `unavailable` 记录或显式报错，不得静默消失。
+1. 构造含两个 `a.txt` 条目的 ZIP（首项 `flag=0x0001, crc=0xdeadbeef, uncompSize=1`，次项 `a.txt` 覆盖），调用 `readZipEntries(badZip)`：
+   - Observed: `[ [ 'a.txt', 'shadowed-second' ] ]`（无错误）
+   - Expected: 抛出 `corrupt_archive` 错误。
+2. 构造含 `session.v4.jsonl`（`method=0, flag=0x0001`）的 ZIP，调用 `diagnoseExportZip(encZip)`：
+   - Observed: `encrypted export ZIP accepted: [ { id: 's1', events: 1 } ]`
+   - Expected: 拒绝加密条目并抛出错误。
 
 ## 本该红的检查
 
-现有 `trace` 与 `trajectory-diagnose` 测试未对本地 cataloged 子会话缺失目录或 `header === null` 做覆盖断言。
+现有 ZIP 测试仅验证路径穿越、条目数与解压总字节上限，未对加密标志、CRC、尺寸一致性及重名条目做负例测试。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: 会话日志、trace 与轨迹诊断（`session-log.ts`、`trace.ts`、`trajectory-diagnose.ts`）必须容错解析边界输入、一致统计错误与时间指标，不得静默丢弃子会话故障。
-- 同组: BUG-1020, BUG-1030, BUG-1031, BUG-1032, BUG-1033
-- 不并组: round6-pdf-parser-bounds / round6-ooxml-zip-ingest / round6-whatif-math-parity（不同 owner 与契约）
+- 共同契约: OOXML / ZIP / 文本表格解析器（`ingest-ooxml.ts`、`ingest-zip.ts`、`ingest.ts`）必须 bounded、fail-closed 拒绝不安全归档，且不得静默篡改或错位数据。
+- 同组: BUG-1017, BUG-1026, BUG-1028, BUG-1029
+- 不并组: round6-pdf-parser-bounds / round6-whatif-math-parity / round6-session-trace-fidelity（不同 owner 与契约）
 
 ## 修好判据
 
-- 永久回归: tests/lib/evidence/trajectory-diagnose.spec.ts :: diagnoseRun flags corrupt and missing cataloged children
-- 必须保持：`mode: 'external'` catalog 条目不会产生本地缺失告警。
+- 永久回归: tests/lib/run/ingest.spec.ts :: readZipEntries rejects encrypted entries, CRC/size mismatch, and duplicate names
+- 必须保持：正常未加密 OOXML 与 export ZIP 解析不受影响。
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/evidence/trajectory-diagnose.spec.ts :: diagnoseRun flags corrupt and missing cataloged children` 失败（见 `pnpm backlog:prove-red BUG-1032-diagnose-trace-omit-unreadable-catalog-children`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: readZipEntries rejects encrypted entries, CRC/size mismatch, and duplicate names` 失败（见 `pnpm backlog:prove-red BUG-1029-zip-readers-accept-encrypted-corrupt-dup`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-1032-diagnose-trace-omit-unreadable-catalog-children`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-1029-zip-readers-accept-encrypted-corrupt-dup`（反向补丁见下）。
 
 ```diff
-diff --git b/packages/bizsim-pack/src/lib/session-log.ts a/packages/bizsim-pack/src/lib/session-log.ts
-index 1b9e54b5..a5c57314 100644
---- b/packages/bizsim-pack/src/lib/session-log.ts
-+++ a/packages/bizsim-pack/src/lib/session-log.ts
-@@ -368,8 +368,8 @@ export function readSessionTailText(logPath: string, windowBytes = 128 * 1024):
-     let length = Math.min(windowBytes, size)
-     for (;;) {
-       const buf = readTailBytes(fd, size, length)
--      const tailText = decodeLastValidTailFrame(buf, windowBytes)
--      if (tailText !== null) return tailText
-+      const last = lastFrameStart(buf)
-+      if (last !== undefined) return decompressTailFrame(buf.subarray(last), windowBytes)
-       if (length >= maxLength) return ''
-       length = Math.min(length * 2, maxLength)
-     }
-@@ -386,13 +386,11 @@ function readTailBytes(fd: number, size: number, length: number): Buffer {
-   return buf
+diff --git b/packages/bizsim-pack/src/lib/ingest-zip.ts a/packages/bizsim-pack/src/lib/ingest-zip.ts
+index 5422bb99..da800b7e 100644
+--- b/packages/bizsim-pack/src/lib/ingest-zip.ts
++++ a/packages/bizsim-pack/src/lib/ingest-zip.ts
+@@ -49,17 +49,6 @@ function normalizeEntryName(rawName: string): string {
+   return name
  }
  
--function decodeLastValidTailFrame(buf: Buffer, windowBytes: number): string | null {
-+function lastFrameStart(buf: Buffer): number | undefined {
-   for (let index = buf.length - 4; index >= 0; index -= 1) {
--    if (buf.readUInt32LE(index) !== ZSTD_MAGIC) continue
--    const decoded = decompressTailFrame(buf.subarray(index), windowBytes)
--    if (decoded !== '') return decoded
-+    if (buf.readUInt32LE(index) === ZSTD_MAGIC) return index
-   }
--  return null
-+  return undefined
- }
- 
- function decompressTailFrame(frame: Buffer, windowBytes: number): string {
-@@ -435,8 +433,7 @@ function createEventLineFeeder(visit: SessionEventVisitor): {
-     if (state.stopped) return
-     const lines = (state.carry + text).split('\n')
-     state.carry = final ? '' : (lines.pop() ?? '')
--    for (const rawLine of lines) {
--      const line = rawLine.replace(/^\uFEFF/, '')
-+    for (const line of lines) {
-       if (!line.trim()) continue
-       let event: unknown
-       try {
-@@ -616,8 +613,7 @@ export function readEvents(logPath: string): SessionEventRecord[] {
- }
- 
- function firstSessionEvent(text: string): SessionEventRecord | null {
--  for (const rawLine of text.split('\n')) {
--    const line = rawLine.replace(/^\uFEFF/, '')
-+  for (const line of text.split('\n')) {
-     if (!line.trim()) continue
-     try {
-       const event: unknown = JSON.parse(line)
-@@ -786,8 +782,8 @@ export function sessionTimeline(logPath: string, { limit = 50 }: { readonly limi
-       detail = input === undefined ? name : `${name} ${JSON.stringify(input).slice(0, 160)}`
-     }
-     if (type === 'tool/result') {
--      detail = (msg?.isError === true || data.isError === true)
--        ? `ERROR ${contentText(msg?.content ?? data.content).trim().slice(0, 160)}`
-+      detail = msg?.isError === true
-+        ? `ERROR ${contentText(msg.content ?? data.content).trim().slice(0, 160)}`
-         : 'ok'
-     }
-     if (type === 'assistant/message') detail = contentText(data.message ?? data.content).trim().slice(0, 160)
-@@ -905,9 +901,9 @@ export function summarizeSessionLog(logPath: string): SessionSummary {
-       else counts.aborted += 1
-     }
-     const msg = isRecord(data.message) ? data.message : null
--    if (type === 'tool/result' && (msg?.isError === true || data.isError === true)) {
-+    if (type === 'tool/result' && msg?.isError === true) {
-       counts.toolErrors += 1
--      const text = contentText(msg?.content ?? data.content).trim()
-+      const text = contentText(msg.content ?? data.content).trim()
-       if (text) lastError = text.slice(0, 240)
-     }
-     if (type === 'llm/retry') counts.retries += 1
-@@ -999,10 +995,7 @@ function readParentCatalog(dir: string): string[] {
-  */
- export function childSessionCandidates(
-   parentSessionId: unknown,
--  {
--    sessionsDir = configuredSessionsRoot(),
--    includeMissing = false,
--  }: { readonly sessionsDir?: string | null | undefined; readonly includeMissing?: boolean | undefined } = {},
-+  { sessionsDir = configuredSessionsRoot() }: { readonly sessionsDir?: string | null | undefined } = {},
- ): { name: string; dir: string }[] {
-   if (typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir) return []
-   const parentDir = findSessionDir(parentSessionId, sessionsDir)
-@@ -1011,7 +1004,6 @@ export function childSessionCandidates(
-   for (const id of readParentCatalog(parentDir)) {
-     const dir = findSessionDir(id, sessionsDir)
-     if (dir) out.push({ name: id, dir })
--    else if (includeMissing) out.push({ name: id, dir: '' })
-   }
-   return out
- }
-diff --git b/packages/bizsim-pack/src/lib/trace.ts a/packages/bizsim-pack/src/lib/trace.ts
-index 7586f700..8d26c525 100644
---- b/packages/bizsim-pack/src/lib/trace.ts
-+++ a/packages/bizsim-pack/src/lib/trace.ts
-@@ -662,22 +662,18 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
-   const { runKey, workspaceKey } = workspaceKeysOf(runDir)
-   let candidates: { name: string; dir: string }[] = []
-   try {
--    candidates = childSessionCandidates(leadSessionId, { includeMissing: true })
-+    candidates = childSessionCandidates(leadSessionId)
-   } catch {
-     // bizsim-lint-allow no-silent-error-collapse: child-session lookup returns empty list when DSH_HOME is unset
-     return []
-   }
-   const children: ChildSessionRecord[] = []
-   for (const candidate of candidates) {
-+    const log = resolveSessionLog(candidate.dir)
-     const unavailableChild = (reason: string): ChildSessionRecord => ({
-       id: candidate.name, agentPreset: null, delegationDepth: null, label: null, unavailable: reason,
-       turnEnded: false, lastTurnOutcome: null, aborted: 0, hasAssistantText: false,
-     })
--    if (!candidate.dir) {
--      children.push(unavailableChild('session directory missing'))
--      continue
+-function crc32(buf: Buffer): number {
+-  let crc = 0xffffffff
+-  for (let i = 0; i < buf.length; i += 1) {
+-    crc ^= buf[i] ?? 0
+-    for (let bit = 0; bit < 8; bit += 1) {
+-      crc = (crc & 1) !== 0 ? ((crc >>> 1) ^ 0xedb88320) : (crc >>> 1)
 -    }
--    const log = resolveSessionLog(candidate.dir)
-     if (!log) {
-       children.push(unavailableChild('session log unavailable'))
-       continue
-@@ -689,11 +685,7 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
-       children.push(unavailableChild(errorMessageOf(cause)))
-       continue
+-  }
+-  return (crc ^ 0xffffffff) >>> 0
+-}
+-
+ function extractEntryData(
+   buf: Buffer,
+   headerOffset: number,
+@@ -73,10 +62,6 @@ function extractEntryData(
+   if (buf.readUInt32LE(headerOffset) !== LOCAL_SIG) {
+     throw zipError('archive local header signature mismatch')
+   }
+-  const localFlag = buf.readUInt16LE(headerOffset + 6)
+-  if ((localFlag & 0x0001) !== 0) {
+-    throw zipError('archive contains encrypted entry')
+-  }
+   const nameLen = buf.readUInt16LE(headerOffset + 26)
+   const extraLen = buf.readUInt16LE(headerOffset + 28)
+   const dataStart = headerOffset + 30 + nameLen + extraLen
+@@ -125,10 +110,7 @@ export function readZipEntries(buf: Buffer, options: ZipLimits = {}): Map<string
+     if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== CENTRAL_SIG) {
+       throw zipError('archive central directory header is corrupt')
      }
--    if (!header) {
--      children.push(unavailableChild('session header unreadable or missing'))
--      continue
+-    const flag = buf.readUInt16LE(cursor + 8)
+-    if ((flag & 0x0001) !== 0) throw zipError('archive contains encrypted entry')
+     const method = buf.readUInt16LE(cursor + 10)
+-    const expectedCrc = buf.readUInt32LE(cursor + 16)
+     const compSize = buf.readUInt32LE(cursor + 20)
+     const uncompSize = buf.readUInt32LE(cursor + 24)
+     const nameLen = buf.readUInt16LE(cursor + 28)
+@@ -140,15 +122,8 @@ export function readZipEntries(buf: Buffer, options: ZipLimits = {}): Map<string
+     const name = normalizeEntryName(buf.subarray(cursor + 46, nameEnd).toString('utf8'))
+     cursor = nameEnd + extraLen + commentLen
+     if (name.endsWith('/')) continue
+-    if (entries.has(name)) throw zipError(`archive contains duplicate entry: ${name}`)
+     if (uncompSize > maxEntryBytes) throw zipError(`archive entry ${name} exceeds size limit`)
+     const data = extractEntryData(buf, localOffset, compSize, method, maxEntryBytes)
+-    if (data.length !== uncompSize) {
+-      throw zipError(`archive entry ${name} uncompressed size mismatch (expected ${uncompSize}, got ${data.length})`)
 -    }
--    if (header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue
-+    if (!header || header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue
-     if (typeof header.cwd !== 'string') continue
-     const cwdKey = canonicalPath(header.cwd)
-     if (cwdKey !== runKey && cwdKey !== workspaceKey) continue
+-    if (crc32(data) !== expectedCrc) {
+-      throw zipError(`archive entry ${name} CRC32 checksum mismatch`)
+-    }
+     totalBytes += data.length
+     if (totalBytes > maxTotalBytes) throw zipError('archive uncompressed size exceeds total limit')
+     entries.set(name, data)
 diff --git b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts a/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
 index 85744a62..d4dd8bf2 100644
 --- b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
@@ -437,7 +366,6 @@ index 85744a62..d4dd8bf2 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（`loadBucketTree`, `diagnoseRun`）
-- `packages/bizsim-pack/src/lib/trace.ts`（`childSessionsForRun`）
-- `packages/bizsim-pack/src/lib/session-log.ts`（`childSessionCandidates`）
-- 本轮来源：Round 6 Lane D（BUG-964 follow-up）。
+- `packages/bizsim-pack/src/lib/ingest-zip.ts`（`readZipEntries`, `extractEntryData`）
+- `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（`readZipJsonlEntries`, `extractZipEntry`）
+- 本轮来源：Round 6 Lane D（ZIP fuzzing）。

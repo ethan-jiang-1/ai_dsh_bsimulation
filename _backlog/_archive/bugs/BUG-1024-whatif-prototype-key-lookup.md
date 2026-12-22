@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-whatif-math-parity
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1024-whatif-prototype-key-lookup: RED (× rejects prototype keys in buildWhatIfStudioModel and inherited params in computeMetric 113ms) / prove-red BUG-1024-whatif-prototype-key-lookup: GREEN (tests/lib/method/round1-numeric-truth.spec.ts :: rejects prototype keys in buildWhatIfStudioModel and inherited params in computeMetric); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
 # BUG-1024: Prototype-key lookup in `buildWhatIfStudioModel` and `computeMetric`

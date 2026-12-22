@@ -1,51 +1,43 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
-severity: P1
+severity: P0
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-session-trace-fidelity
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1020-diagnose-extract-text-stack-overflow: RED (× extractText survives deeply nested tool/result content 14ms) / prove-red BUG-1020-diagnose-extract-text-stack-overflow: GREEN (tests/lib/evidence/trajectory-diagnose.spec.ts :: extractText survives deeply nested tool/result content); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
-# BUG-1033: `trajectory-diagnose.ts` drops ISO timestamps, clobbers duplicate `callId`, and hides `data.error.code` without `isError`
+# BUG-1020: `trajectory-diagnose.ts` `extractText` crashes with stack overflow on deeply nested content
 
 ## 症状
 
-`diagnoseExportZip` / `diagnoseRun` 在分析会话日志时存在三处指标失真：
-1. 忽略 ISO 字符串格式的 `event.time`（`step/start` `"2026-12-01T00:00:00Z"` → `assistant/message` `"2026-12-01T00:00:05Z"`）：`llmMs` 统计为 `0`（预期 `5000`），且 `wallClockMs` 与宿主事件时间窗口过滤一并退化。
-2. 相同 `callId` 的并发/重复 `tool/call` 会覆盖 `pendingCalls` Map 中前一条记录，使首个调用永不关联结果、耗时统计丢弃。
-3. `tool/result` 包含 `data.error: { code: 'E_CUSTOM' }` 但省略 `isError: true` 时，`errorCodes` 计数为 `{ E_CUSTOM: 1 }` 而 `toolErrors` 仍为 `0`。
+调用 `diagnoseExportZip`（或 `diagnoseRun`）分析包含深层嵌套 `content` 数组的 `tool/result` 会话事件时，进程直接崩溃抛出 `RangeError: Maximum call stack size exceeded`。
 
 ## 根因
 
-均位于 `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`：
-1. `eventTimeOf` 仅接受 `typeof event.time === 'number'`（对比 `session-log.ts` 明确允许 `string | number`），未解析有效 ISO 时间字符串。
-2. `applyToolEvent` 使用 `acc.pendingCalls.set(callId, callRecord)` 直接覆盖既有未决调用，而非队列或仅匹配最先/独立追踪。
-3. `applyToolEvent` 仅以 `msg.isError === true || data.isError === true` 判定 `isErr`，未将携带 `errorCode`（`data.error.code`）的错误结果纳入或显式一致性处理。
+`extractText`（`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`）递归遍历 `Array` 与 `value.content` 时没有深度上限或迭代保护（对比 `packages/bizsim-pack/src/lib/session-log.ts` 中的 `contentText` 已限制 `depth > 5`）。
 
-边界：合法毫秒时间戳、`callId` 唯一且正常配对的调用及普通成功 `tool/result` 统计保持不变。
+边界：常规 1–5 层嵌套的文本块（`[{ type: 'text', text: '...' }]`、`{ content: [...] }`）必须保持完全一致的文本提取结果。
 
 ## 复现
 
-将以下 JSONL 打包为 export ZIP（`session.v4.jsonl`）并调用 `diagnoseExportZip`：
+构建包含 `session.v4.jsonl` 的 export ZIP，内含单行：
 
 ```json
-{"type":"session","id":"session-1","cwd":"/tmp/ws","agentPreset":"lead"}
-{"type":"step/start","time":"2026-12-01T00:00:00Z"}
-{"type":"assistant/message","time":"2026-12-01T00:00:05Z","data":{"usage":{"inputTokens":100,"outputTokens":20}}}
-{"type":"tool/call","time":1000,"data":{"callId":"dup","name":"first_tool","arguments":{}}}
-{"type":"tool/call","time":2000,"data":{"callId":"dup","name":"second_tool","arguments":{}}}
-{"type":"tool/result","time":2500,"data":{"callId":"dup","isError":true,"content":"fail1"}}
-{"type":"tool/result","time":2600,"data":{"callId":"dup","error":{"code":"E_CUSTOM"},"content":"no-isError"}}
-{"type":"turn/end","time":"2026-12-01T00:00:10Z","data":{"reason":{"kind":"completed"}}}
+{"type":"tool/result","data":{"callId":"c1","isError":true,"content":[[[...12000层... "x" ...]]]}}
 ```
 
-- Observed: `{ toolCalls: 2, toolErrors: 1, errorCodes: { E_CUSTOM: 1 }, llmMs: 0, toolMs: 500, wallClockMs: 1600 }`
-- Expected: `llmMs: 5000`；两次重复 `callId` 调用均正确关联结果；`errorCodes` 与 `toolErrors` 计数一致。
+调用 `diagnoseExportZip(zipPath)`：
+- Observed: `depth=12000 CRASHED: RangeError: Maximum call stack size exceeded`
+- Expected: 在受控深度上限处截断并返回诊断报告，不崩溃。
 
 ## 本该红的检查
 
-现有诊断测试只使用数值毫秒时间戳、唯一 `callId` 以及显式 `isError: true` 的工具错误样本。
+现有 `trajectory-diagnose` 测试只使用浅层结构事件，缺少深层嵌套 JSON 负载的 fail-safe 回归测试。
 
 ## 修复编组
 
@@ -56,14 +48,14 @@ family: round6-session-trace-fidelity
 
 ## 修好判据
 
-- 永久回归: tests/lib/evidence/trajectory-diagnose.spec.ts :: parses ISO timestamps, handles duplicate callId, and aligns errorCode with toolErrors
-- 必须保持：毫秒时间戳与唯一 `callId` 统计完全不变。
+- 永久回归: tests/lib/evidence/trajectory-diagnose.spec.ts :: extractText survives deeply nested tool/result content
+- 必须保持：常规嵌套结构的 `tool/result` 文本提取不变。
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/evidence/trajectory-diagnose.spec.ts :: parses ISO timestamps, handles duplicate callId, and aligns errorCode with toolErrors` 失败（见 `pnpm backlog:prove-red BUG-1033-diagnose-iso-time-dup-callid-errorcode`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/evidence/trajectory-diagnose.spec.ts :: extractText survives deeply nested tool/result content` 失败（见 `pnpm backlog:prove-red BUG-1020-diagnose-extract-text-stack-overflow`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-1033-diagnose-iso-time-dup-callid-errorcode`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-1020-diagnose-extract-text-stack-overflow`（反向补丁见下）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts a/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
@@ -311,5 +303,6 @@ index 85744a62..d4dd8bf2 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（`eventTimeOf`, `applyToolEvent`）
+- `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（`extractText`）
+- `packages/bizsim-pack/src/lib/session-log.ts`（`contentText` 参考深度限制）
 - 本轮来源：Round 6 Lane D（session/trace fuzzing）。

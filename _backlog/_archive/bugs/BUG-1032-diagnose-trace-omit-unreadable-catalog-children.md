@@ -1,39 +1,44 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
-severity: P0
+severity: P1
 source: contract
 fix: round6-parser-and-math-hardening
 family: round6-session-trace-fidelity
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
+review_note: pnpm backlog:prove-red BUG-1032-diagnose-trace-omit-unreadable-catalog-children: RED (× diagnoseRun flags corrupt and missing cataloged children 51ms) / prove-red BUG-1032-diagnose-trace-omit-unreadable-catalog-children: GREEN (tests/lib/evidence/trajectory-diagnose.spec.ts :: diagnoseRun flags corrupt and missing cataloged children); approved by subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d
 ---
 
-# BUG-1020: `trajectory-diagnose.ts` `extractText` crashes with stack overflow on deeply nested content
+# BUG-1032: `diagnoseRun` and `trace.childSessionsForRun` silently omit corrupt, missing, and BOM-header cataloged children
 
 ## 症状
 
-调用 `diagnoseExportZip`（或 `diagnoseRun`）分析包含深层嵌套 `content` 数组的 `tool/result` 会话事件时，进程直接崩溃抛出 `RangeError: Maximum call stack size exceeded`。
+当 Lead 的 `subagent/catalog` 明确记录了子会话 ID，但子会话日志损坏、缺失或因 BOM 导致 header 为 `null` 时：
+1. `diagnoseRun`（`loadBucketTree`）同时静默吞掉损坏的 `.zstd` 子日志与缺失的子目录，报告 `{ sessionsCount: 1, sessionIds: ['session-lead-1'], smells: [], consistency: [] }`（零警告、零 smell、零 consistency 问题，对比缺失 Lead 时会发出 `unreadable-session` smell）。
+2. `trace.childSessionsForRun` 仅返回损坏的 `.zstd` 子会话（`unavailable: 'bad zstd framing'`），但静默丢弃了缺失的子目录以及 header 无法解析（BOM 首行）的子会话。
 
 ## 根因
 
-`extractText`（`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`）递归遍历 `Array` 与 `value.content` 时没有深度上限或迭代保护（对比 `packages/bizsim-pack/src/lib/session-log.ts` 中的 `contentText` 已限制 `depth > 5`）。
+1. `loadBucketTree`（`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`）遇到 `!childDir`、`!childLog` 或 `readEvents(childLog)` 抛错时均直接 `continue` / 空 `catch` 忽略，不向上返回不可读子会话记录。
+2. `childSessionsForRun`（`packages/bizsim-pack/src/lib/trace.ts`）依赖的 `childSessionCandidates` 会过滤掉目录不存在的 catalog 子项；且在 `if (!header || header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue` 处将 `!header` 与非子会话混为一谈，静默跳过。
 
-边界：常规 1–5 层嵌套的文本块（`[{ type: 'text', text: '...' }]`、`{ content: [...] }`）必须保持完全一致的文本提取结果。
+边界：真正的 `mode: 'external'` catalog 条目仍不得被当作缺失本地日志误报；可读子会话行为保持不变。`BUG-964` 处理的是不可读额外子目录，未覆盖 `diagnoseRun`、缺失 catalog 子目录与 `header === null`。
 
 ## 复现
 
-构建包含 `session.v4.jsonl` 的 export ZIP，内含单行：
-
-```json
-{"type":"tool/result","data":{"callId":"c1","isError":true,"content":[[[...12000层... "x" ...]]]}}
-```
-
-调用 `diagnoseExportZip(zipPath)`：
-- Observed: `depth=12000 CRASHED: RangeError: Maximum call stack size exceeded`
-- Expected: 在受控深度上限处截断并返回诊断报告，不崩溃。
+创建有效 v12 run（`session_id: 'session-lead-1'`），Lead 日志 `subagent/catalog` 记录三个子 ID：损坏 `.zstd` 的 `11111111-...`、目录缺失的 `22222222-...`、首行带 `\uFEFF` 的 `33333333-...`：
+- `diagnoseRun(runDir, { home: fakeHome })`:
+  - Observed: `{ sessionsCount: 1, sessionIds: ['session-lead-1'], smells: [], consistency: [] }`
+  - Expected: 对不可读/缺失的本地 cataloged 子会话发射显式 smell（或 `unavailable` 诊断）。
+- `trace.childSessionsForRun(runDir, 'session-lead-1')`:
+  - Observed: 仅返回 `11111111-...`（`unavailable: 'bad zstd framing'`），静默丢弃 `22222222-...` 与 `33333333-...`
+  - Expected: 三者均应以 `unavailable` 记录或显式报错，不得静默消失。
 
 ## 本该红的检查
 
-现有 `trajectory-diagnose` 测试只使用浅层结构事件，缺少深层嵌套 JSON 负载的 fail-safe 回归测试。
+现有 `trace` 与 `trajectory-diagnose` 测试未对本地 cataloged 子会话缺失目录或 `header === null` 做覆盖断言。
 
 ## 修复编组
 
@@ -44,16 +49,153 @@ family: round6-session-trace-fidelity
 
 ## 修好判据
 
-- 永久回归: tests/lib/evidence/trajectory-diagnose.spec.ts :: extractText survives deeply nested tool/result content
-- 必须保持：常规嵌套结构的 `tool/result` 文本提取不变。
+- 永久回归: tests/lib/evidence/trajectory-diagnose.spec.ts :: diagnoseRun flags corrupt and missing cataloged children
+- 必须保持：`mode: 'external'` catalog 条目不会产生本地缺失告警。
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/evidence/trajectory-diagnose.spec.ts :: extractText survives deeply nested tool/result content` 失败（见 `pnpm backlog:prove-red BUG-1020-diagnose-extract-text-stack-overflow`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/evidence/trajectory-diagnose.spec.ts :: diagnoseRun flags corrupt and missing cataloged children` 失败（见 `pnpm backlog:prove-red BUG-1032-diagnose-trace-omit-unreadable-catalog-children`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-1020-diagnose-extract-text-stack-overflow`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-1032-diagnose-trace-omit-unreadable-catalog-children`（反向补丁见下）。
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/session-log.ts a/packages/bizsim-pack/src/lib/session-log.ts
+index 1b9e54b5..a5c57314 100644
+--- b/packages/bizsim-pack/src/lib/session-log.ts
++++ a/packages/bizsim-pack/src/lib/session-log.ts
+@@ -368,8 +368,8 @@ export function readSessionTailText(logPath: string, windowBytes = 128 * 1024):
+     let length = Math.min(windowBytes, size)
+     for (;;) {
+       const buf = readTailBytes(fd, size, length)
+-      const tailText = decodeLastValidTailFrame(buf, windowBytes)
+-      if (tailText !== null) return tailText
++      const last = lastFrameStart(buf)
++      if (last !== undefined) return decompressTailFrame(buf.subarray(last), windowBytes)
+       if (length >= maxLength) return ''
+       length = Math.min(length * 2, maxLength)
+     }
+@@ -386,13 +386,11 @@ function readTailBytes(fd: number, size: number, length: number): Buffer {
+   return buf
+ }
+ 
+-function decodeLastValidTailFrame(buf: Buffer, windowBytes: number): string | null {
++function lastFrameStart(buf: Buffer): number | undefined {
+   for (let index = buf.length - 4; index >= 0; index -= 1) {
+-    if (buf.readUInt32LE(index) !== ZSTD_MAGIC) continue
+-    const decoded = decompressTailFrame(buf.subarray(index), windowBytes)
+-    if (decoded !== '') return decoded
++    if (buf.readUInt32LE(index) === ZSTD_MAGIC) return index
+   }
+-  return null
++  return undefined
+ }
+ 
+ function decompressTailFrame(frame: Buffer, windowBytes: number): string {
+@@ -435,8 +433,7 @@ function createEventLineFeeder(visit: SessionEventVisitor): {
+     if (state.stopped) return
+     const lines = (state.carry + text).split('\n')
+     state.carry = final ? '' : (lines.pop() ?? '')
+-    for (const rawLine of lines) {
+-      const line = rawLine.replace(/^\uFEFF/, '')
++    for (const line of lines) {
+       if (!line.trim()) continue
+       let event: unknown
+       try {
+@@ -616,8 +613,7 @@ export function readEvents(logPath: string): SessionEventRecord[] {
+ }
+ 
+ function firstSessionEvent(text: string): SessionEventRecord | null {
+-  for (const rawLine of text.split('\n')) {
+-    const line = rawLine.replace(/^\uFEFF/, '')
++  for (const line of text.split('\n')) {
+     if (!line.trim()) continue
+     try {
+       const event: unknown = JSON.parse(line)
+@@ -786,8 +782,8 @@ export function sessionTimeline(logPath: string, { limit = 50 }: { readonly limi
+       detail = input === undefined ? name : `${name} ${JSON.stringify(input).slice(0, 160)}`
+     }
+     if (type === 'tool/result') {
+-      detail = (msg?.isError === true || data.isError === true)
+-        ? `ERROR ${contentText(msg?.content ?? data.content).trim().slice(0, 160)}`
++      detail = msg?.isError === true
++        ? `ERROR ${contentText(msg.content ?? data.content).trim().slice(0, 160)}`
+         : 'ok'
+     }
+     if (type === 'assistant/message') detail = contentText(data.message ?? data.content).trim().slice(0, 160)
+@@ -905,9 +901,9 @@ export function summarizeSessionLog(logPath: string): SessionSummary {
+       else counts.aborted += 1
+     }
+     const msg = isRecord(data.message) ? data.message : null
+-    if (type === 'tool/result' && (msg?.isError === true || data.isError === true)) {
++    if (type === 'tool/result' && msg?.isError === true) {
+       counts.toolErrors += 1
+-      const text = contentText(msg?.content ?? data.content).trim()
++      const text = contentText(msg.content ?? data.content).trim()
+       if (text) lastError = text.slice(0, 240)
+     }
+     if (type === 'llm/retry') counts.retries += 1
+@@ -999,10 +995,7 @@ function readParentCatalog(dir: string): string[] {
+  */
+ export function childSessionCandidates(
+   parentSessionId: unknown,
+-  {
+-    sessionsDir = configuredSessionsRoot(),
+-    includeMissing = false,
+-  }: { readonly sessionsDir?: string | null | undefined; readonly includeMissing?: boolean | undefined } = {},
++  { sessionsDir = configuredSessionsRoot() }: { readonly sessionsDir?: string | null | undefined } = {},
+ ): { name: string; dir: string }[] {
+   if (typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir) return []
+   const parentDir = findSessionDir(parentSessionId, sessionsDir)
+@@ -1011,7 +1004,6 @@ export function childSessionCandidates(
+   for (const id of readParentCatalog(parentDir)) {
+     const dir = findSessionDir(id, sessionsDir)
+     if (dir) out.push({ name: id, dir })
+-    else if (includeMissing) out.push({ name: id, dir: '' })
+   }
+   return out
+ }
+diff --git b/packages/bizsim-pack/src/lib/trace.ts a/packages/bizsim-pack/src/lib/trace.ts
+index 7586f700..8d26c525 100644
+--- b/packages/bizsim-pack/src/lib/trace.ts
++++ a/packages/bizsim-pack/src/lib/trace.ts
+@@ -662,22 +662,18 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
+   const { runKey, workspaceKey } = workspaceKeysOf(runDir)
+   let candidates: { name: string; dir: string }[] = []
+   try {
+-    candidates = childSessionCandidates(leadSessionId, { includeMissing: true })
++    candidates = childSessionCandidates(leadSessionId)
+   } catch {
+     // bizsim-lint-allow no-silent-error-collapse: child-session lookup returns empty list when DSH_HOME is unset
+     return []
+   }
+   const children: ChildSessionRecord[] = []
+   for (const candidate of candidates) {
++    const log = resolveSessionLog(candidate.dir)
+     const unavailableChild = (reason: string): ChildSessionRecord => ({
+       id: candidate.name, agentPreset: null, delegationDepth: null, label: null, unavailable: reason,
+       turnEnded: false, lastTurnOutcome: null, aborted: 0, hasAssistantText: false,
+     })
+-    if (!candidate.dir) {
+-      children.push(unavailableChild('session directory missing'))
+-      continue
+-    }
+-    const log = resolveSessionLog(candidate.dir)
+     if (!log) {
+       children.push(unavailableChild('session log unavailable'))
+       continue
+@@ -689,11 +685,7 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
+       children.push(unavailableChild(errorMessageOf(cause)))
+       continue
+     }
+-    if (!header) {
+-      children.push(unavailableChild('session header unreadable or missing'))
+-      continue
+-    }
+-    if (header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue
++    if (!header || header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue
+     if (typeof header.cwd !== 'string') continue
+     const cwdKey = canonicalPath(header.cwd)
+     if (cwdKey !== runKey && cwdKey !== workspaceKey) continue
 diff --git b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts a/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
 index 85744a62..d4dd8bf2 100644
 --- b/packages/bizsim-pack/src/lib/trajectory-diagnose.ts
@@ -299,6 +441,7 @@ index 85744a62..d4dd8bf2 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（`extractText`）
-- `packages/bizsim-pack/src/lib/session-log.ts`（`contentText` 参考深度限制）
-- 本轮来源：Round 6 Lane D（session/trace fuzzing）。
+- `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（`loadBucketTree`, `diagnoseRun`）
+- `packages/bizsim-pack/src/lib/trace.ts`（`childSessionsForRun`）
+- `packages/bizsim-pack/src/lib/session-log.ts`（`childSessionCandidates`）
+- 本轮来源：Round 6 Lane D（BUG-964 follow-up）。

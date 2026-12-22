@@ -79,6 +79,7 @@
 | [2026-12-22-placeholder-field-semantics](2026-12-22-placeholder-field-semantics/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Four shipped gates validate a required semantic field by presence or truthiness instead of its value. A confirmed H0 question `TBD`, a PLAN `unknown`… | — |
 | [2026-12-22-round4-contract-truth-remediation](2026-12-22-round4-contract-truth-remediation/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Round 4 的 16 个有效缺陷共享同一条系统事实合同：gate、转换器、projection、pack、CLI 和 client 必须从权威结构化值推导并 fail closed，不得把占位/前缀/错误列/缺失子会话当有效，也不得静默丢失或隐藏合同已要求的错误。前一 change 已修复四个… | — |
 | [2026-12-23-round6-harness-gates-and-runners](2026-12-23-round6-harness-gates-and-runners/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 6 found 12 repository-side verification defects (`BUG-1049..1060`: 5 P0, 7 P1) where static gates could be bypassed via ordinary JS/TS syntax (… | — |
+| [2026-12-23-round6-parser-and-math-hardening](2026-12-23-round6-parser-and-math-hardening/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 6 found 18 live P0/P1 defects across untrusted document parsing (PDF, XLSX, CSV/TSV, ZIP), financial math / what-if unit parity, and session-lo… | — |
 | [2026-12-23-round6-shell-and-host-fences](2026-12-23-round6-shell-and-host-fences/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 6 found 16 live P0/P1 defects in shell parsing, host egress/role guards, session/workspace fencing, retry-breaker canonicalization, transaction… | — |
 
 ## Sealed epochs
