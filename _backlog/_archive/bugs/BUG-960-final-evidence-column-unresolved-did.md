@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-22
 severity: P2
 source: contract
 fix: 2026-12-22-round4-contract-truth-remediation
 family: round4-contract-truth
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:review-mega
+review_note: pnpm backlog:prove-red BUG-960-final-evidence-column-unresolved-did → RED then GREEN（反向补丁见下）。
 ---
 
 # BUG-960: Final gate misses rejected or unknown D-IDs in Evidence map evidence column

@@ -77,6 +77,7 @@
 | [2026-12-22-closeout-orchestrator-and-review-flow](2026-12-22-closeout-orchestrator-and-review-flow/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Three structural friction points remain in the closeout tail: 1. `SEAMS` in `checks/gates/openspec.ts` omits `tooling` and `docs`, forcing pure `tool… | R-061 |
 | [2026-12-22-closeout-tier-unification-and-receipts](2026-12-22-closeout-tier-unification-and-receipts/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | The repository's path-scoped gate tiers were bypassed by three consecutive escalations of `package.json#scripts.verify:closeout` (`pnpm verify && pnp… | R-061 |
 | [2026-12-22-placeholder-field-semantics](2026-12-22-placeholder-field-semantics/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Four shipped gates validate a required semantic field by presence or truthiness instead of its value. A confirmed H0 question `TBD`, a PLAN `unknown`… | — |
+| [2026-12-22-round4-contract-truth-remediation](2026-12-22-round4-contract-truth-remediation/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Round 4 的 16 个有效缺陷共享同一条系统事实合同：gate、转换器、projection、pack、CLI 和 client 必须从权威结构化值推导并 fail closed，不得把占位/前缀/错误列/缺失子会话当有效，也不得静默丢失或隐藏合同已要求的错误。前一 change 已修复四个… | — |
 
 ## Sealed epochs
 

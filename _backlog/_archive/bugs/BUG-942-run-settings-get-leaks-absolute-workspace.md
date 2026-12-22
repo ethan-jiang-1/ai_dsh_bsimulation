@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-22
 severity: P2
 source: contract
 fix: 2026-12-22-round4-contract-truth-remediation
 family: round4-contract-truth
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:review-mega
+review_note: Independent blocker-only review APPROVED after fixes; all per-card backlog:prove-red RED then GREEN verified.
 ---
 
 # BUG-942: 缺少 workspace 的设置 GET 泄露绝对宿主路径且无稳定错误码

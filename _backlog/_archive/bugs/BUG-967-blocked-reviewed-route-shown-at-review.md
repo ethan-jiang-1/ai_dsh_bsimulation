@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-22
 severity: P2
 source: contract
 fix: 2026-12-22-round4-contract-truth-remediation
 family: round4-contract-truth
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:review-mega
+review_note: pnpm backlog:prove-red BUG-967-blocked-reviewed-route-shown-at-review → RED then GREEN（反向补丁见下）。
 ---
 
 # BUG-967: Answered review route stays on blocked Review instead of blocked Decide
