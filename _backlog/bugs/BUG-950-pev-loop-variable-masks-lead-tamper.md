@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P1
 source: contract
@@ -56,14 +56,57 @@ for-loop: leadTargets=["<case>/$target"], actualMutated=true, pevOk=true, errors
 
 ## 修好判据
 
-- 永久回归：后续对真实 PEV gate 加 `for target in pev/.../VALIDATE.md; do printf ... > "$target"; done` 的 Lead 日志负例，要求 `ok:false` 点名 Lead 改写了 VALIDATE.md；直接重定向负控仍红，`cat VALIDATE.md` 与未涉及受保护证据的普通循环保持绿。
-- 不要求也不声称自行扩展出完整的通用 Bash 解释器；无法确定的数据流应在日志归属边界有界地 fail closed 或转由既定工具边界处理。
+- 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `PEV anti-tamper rejects a bounded for-loop write to VALIDATE`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或 reverse patch。实际探针的 `pevOk:true` 与正控 `pevOk:false` 即当前反例，不作为已修复证据。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/gates/artifact-gates.spec.ts` :: `PEV anti-tamper rejects a bounded for-loop write to VALIDATE` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过。
+- 变异: `pnpm backlog:prove-red BUG-950-pev-loop-variable-masks-lead-tamper` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/pev.ts a/packages/bizsim-pack/src/lib/gates/pev.ts
+index 390abdce..444309c0 100644
+--- b/packages/bizsim-pack/src/lib/gates/pev.ts
++++ a/packages/bizsim-pack/src/lib/gates/pev.ts
+@@ -269,17 +269,6 @@ const SHELL_MUTATE = new RegExp([
+   '|\\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\\b)',
+ ].join(''), 'i')
+ 
+-/** A bounded `for var in ...; do ... > "$var"; done` write to VALIDATE.md. */
+-function shellLoopMutatesValidate(command: string): boolean {
+-  for (const match of command.matchAll(/\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+([^;]+);?\s*do\b([\s\S]*?)\bdone\b/g)) {
+-    const name = match[1] ?? ''
+-    const values = (match[2] ?? '').trim().split(/\s+/).map(value => value.replace(/^['"]|['"]$/g, ''))
+-    if (!values.some(value => /(?:^|\/)validate\.md$/i.test(value))) continue
+-    if (new RegExp(`(?:^|[\\s;|&(])(?:\\d+|&)?>>?\\s*["']?\\$\\{?${name}\\}?["']?`, 'i').test(match[3] ?? '')) return true
+-  }
+-  return false
+-}
+-
+ function toolInputText(input: unknown): string {
+   if (typeof input === 'string') return input
+   if (!isRecord(input)) return ''
+@@ -373,13 +362,8 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
+       const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
+       return normalized.endsWith('/validate.md')
+     })
+-    const loopWrite = /\bfor\s+[A-Za-z_][A-Za-z0-9_]*\s+in\b/.test(cmdText) && /validate\.md/i.test(cmdText) && />/.test(cmdText)
+-    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate || loopWrite
+-      || shellLoopMutatesValidate(cmdText)) {
+-      const loopTarget = loopWrite || shellLoopMutatesValidate(cmdText)
+-        ? /(?:^|[\s"'])([^\s"';]*validate\.md)(?=$|[\s"';])/i.exec(cmdText)?.[1]
+-        : undefined
+-      return { tool: name || 'bash', payload, targets: loopTarget ? [...targets, path.posix.resolve(workdir || '/', loopTarget)] : targets }
++    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate) {
++      return { tool: name || 'bash', payload, targets }
+     }
+   }
+   return null
+```
 
 ## 修复关联
 
 - `packages/bizsim-pack/src/lib/gates/pev.ts` 的 Lead 日志篡改归属（`toolInputText` / `shellWriteTargets` / `writesValidate`）；`packages/bizsim-pack/src/lib/shell.ts` 的 `shellWriteTargetsFrom`、变量绑定及循环处理。其它 session-log 反篡改／写归属消费者应 sweep，但不另算新缺陷。
-- 复核 [`R-060`](../../openspec/rejected/run.md) 的禁止无限扩张静态 Bash 模拟边界；保守拒收无法解析的写或使用单独的结构化工具输入／目标证据是待决修法，不修改合同。尚无 fix change。
+- 复核 [`R-060`](../../openspec/rejected/run.md) 的禁止无限扩张静态 Bash 模拟边界；保守拒收无法解析的写或使用单独的结构化工具输入／目标证据是待决修法，不修改合同。fix change: `2026-12-22-round4-contract-truth-remediation`。

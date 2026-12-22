@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -53,12 +53,46 @@ real CLI check --gate trace over corrupt-child   status=0, "PASS trace (child se
 
 ## 修好判据
 
-- 永久回归：后续 trace gate 真实 attach/log fixture 中，catalog 的额外 child日志缺失/损坏/不可读应产生点名 unavailable child 的错误并计数包含；健康孩子、未知 preset、缺必需角色和 normal body-summary 错误既有控制保持；non-catalog unrelated session 不纳入。
+- 永久回归: `tests/lib/evidence/round4-unreadable-child.spec.ts` :: `trace gate rejects catalogued child with unreadable or missing log`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。以上为真实 runGate 和公共 CLI 结果，lead 已重跑。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/evidence/round4-unreadable-child.spec.ts` :: `trace gate rejects catalogued child with unreadable or missing log` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过。
+- 变异: `pnpm backlog:prove-red BUG-964-trace-omits-unreadable-extra-child` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/trace.ts a/packages/bizsim-pack/src/lib/trace.ts
+index 8d26c525..16f66d39 100644
+--- b/packages/bizsim-pack/src/lib/trace.ts
++++ a/packages/bizsim-pack/src/lib/trace.ts
+@@ -670,20 +670,12 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
+   const children: ChildSessionRecord[] = []
+   for (const candidate of candidates) {
+     const log = resolveSessionLog(candidate.dir)
+-    const unavailableChild = (reason: string): ChildSessionRecord => ({
+-      id: candidate.name, agentPreset: null, delegationDepth: null, label: null, unavailable: reason,
+-      turnEnded: false, lastTurnOutcome: null, aborted: 0, hasAssistantText: false,
+-    })
+-    if (!log) {
+-      children.push(unavailableChild('session log unavailable'))
+-      continue
+-    }
++    if (!log) continue
+     let header: SessionEventRecord | null = null
+     try {
+       header = readSessionHeader(log)
+-    } catch (cause) {
+-      children.push(unavailableChild(errorMessageOf(cause)))
+-      continue
++    } catch {
++      header = null
+     }
+     if (!header || header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue
+     if (typeof header.cwd !== 'string') continue
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/trace.ts` 的 `childSessionsForRun`、`resolveSessionLog`/`readSessionHeader` 错误处理；`packages/bizsim-pack/src/lib/gates/trace.ts` 的 `unavailable` 与 notes 消费。其它 session-log 列表/读取消费者同用该 resolver，可 sweep 但不另计。尚无 fix change。
+- `packages/bizsim-pack/src/lib/trace.ts` 的 `childSessionsForRun`、`resolveSessionLog`/`readSessionHeader` 错误处理；`packages/bizsim-pack/src/lib/gates/trace.ts` 的 `unavailable` 与 notes 消费。其它 session-log 列表/读取消费者同用该 resolver，可 sweep 但不另计。fix change: `2026-12-22-round4-contract-truth-remediation`。
