@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { lstatOrNull } from '../lib/case-ops.ts'
+import { canonicalPath } from '../lib/paths.ts'
 import { readJsonObject } from '../lib/read.ts'
 import { isRecord } from '../lib/value.ts'
 import { BIZSIM_ERROR_CODES, type ProjectionBreakerSnapshot } from '../shared/contracts.ts'
@@ -306,8 +307,8 @@ export function readRetryBreakerSnapshot(
   const active = tracker.streaks.get(sid)
   if (!active || active.count < active.threshold) return null
   if (typeof runDir === 'string' && runDir.trim() !== '') {
-    const resolvedRun = path.resolve(runDir)
-    const activeResolved = active.stateRunDir ? path.resolve(active.stateRunDir) : null
+    const resolvedRun = canonicalPath(path.resolve(runDir))
+    const activeResolved = active.stateRunDir ? canonicalPath(path.resolve(active.stateRunDir)) : null
     if (activeResolved === null || activeResolved !== resolvedRun) return null
     const fp = fingerprintStateFile(resolvedRun)
     if (active.stateFingerprint !== null && fp !== active.stateFingerprint) {

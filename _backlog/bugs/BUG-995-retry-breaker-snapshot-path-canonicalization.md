@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-host-state-side-effects
 ---
 
@@ -43,7 +43,7 @@ readRetryBreakerSnapshot(tracker, 's1', symlinkedCase)  // null
 
 ## 修好判据
 
-- 永久回归: `tests/lib/host/retry-breaker-edge-paths.spec.ts` :: readRetryBreakerSnapshot matches canonicalized runDir aliases
+- 永久回归: `tests/lib/host/retry-breaker-edge-paths.spec.ts` :: `readRetryBreakerSnapshot matches active trips across symlinked runDir aliases`
 
 ## 红绿证据
 

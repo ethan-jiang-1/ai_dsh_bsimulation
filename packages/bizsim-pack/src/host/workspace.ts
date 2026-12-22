@@ -387,6 +387,11 @@ const VIEW_SESSION_ID_RE = /^[A-Za-z0-9._-]+$/
 const viewSessionFallback = new Set<string>()
 const resetSessionFallback = new Set<string>()
 
+function fallbackMarkKey(ctx: unknown, sessionId: string): string {
+  const stateDir = hostStateDirOf(ctx as HostLoggerContext | null | undefined)
+  return `${stateDir ?? '__no_home__'}\0${sessionId}`
+}
+
 function sessionMarkFileOf(ctx: unknown, dirName: string, sessionId: string): string | null {
   if (!VIEW_SESSION_ID_RE.test(sessionId)) return null
   const stateDir = hostStateDirOf(ctx as HostLoggerContext | null | undefined)
@@ -396,7 +401,7 @@ function sessionMarkFileOf(ctx: unknown, dirName: string, sessionId: string): st
 /** Record a session as a read-only viewer so session-link never claims ownership and tools stay hidden. */
 export function markHostViewSession(ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
-  viewSessionFallback.add(sessionId)
+  viewSessionFallback.add(fallbackMarkKey(ctx, sessionId))
   const file = sessionMarkFileOf(ctx, VIEW_MARK_DIR, sessionId)
   if (file === null) return
   try {
@@ -415,7 +420,7 @@ export function markHostViewSession(ctx: unknown, sessionId: unknown): void {
 /** Clear read-only viewer status once a session binds, resets, or retires. */
 export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
-  viewSessionFallback.delete(sessionId)
+  viewSessionFallback.delete(fallbackMarkKey(ctx, sessionId))
   const file = sessionMarkFileOf(ctx, VIEW_MARK_DIR, sessionId)
   if (file === null) return
   try {
@@ -428,7 +433,7 @@ export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
 /** True when this session was opened in read-only view mode, in this process or a previous one. */
 export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
   if (typeof sessionId !== 'string' || sessionId === '') return false
-  if (viewSessionFallback.has(sessionId)) return true
+  if (viewSessionFallback.has(fallbackMarkKey(ctx, sessionId))) return true
   const file = sessionMarkFileOf(ctx, VIEW_MARK_DIR, sessionId)
   if (file === null) return false
   try {
@@ -444,7 +449,7 @@ export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
 /** Record that a session explicitly left its case via `mode: 'reset'` until a later bind/view clears it. */
 export function markHostResetSession(ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
-  resetSessionFallback.add(sessionId)
+  resetSessionFallback.add(fallbackMarkKey(ctx, sessionId))
   const file = sessionMarkFileOf(ctx, RESET_MARK_DIR, sessionId)
   if (file === null) return
   try {
@@ -457,7 +462,7 @@ export function markHostResetSession(ctx: unknown, sessionId: unknown): void {
 /** Clear reset marker once a session re-enters a run via bind/view or case-entry tool. */
 export function clearHostResetSession(ctx: unknown, sessionId: unknown): void {
   if (typeof sessionId !== 'string' || sessionId === '') return
-  resetSessionFallback.delete(sessionId)
+  resetSessionFallback.delete(fallbackMarkKey(ctx, sessionId))
   const file = sessionMarkFileOf(ctx, RESET_MARK_DIR, sessionId)
   if (file === null) return
   try {
@@ -470,7 +475,7 @@ export function clearHostResetSession(ctx: unknown, sessionId: unknown): void {
 /** True when this session explicitly exited its case via `mode: 'reset'`. */
 export function isHostResetSession(ctx: unknown, sessionId: unknown): boolean {
   if (typeof sessionId !== 'string' || sessionId === '') return false
-  if (resetSessionFallback.has(sessionId)) return true
+  if (resetSessionFallback.has(fallbackMarkKey(ctx, sessionId))) return true
   const file = sessionMarkFileOf(ctx, RESET_MARK_DIR, sessionId)
   if (file === null) return false
   try {
@@ -966,6 +971,7 @@ export async function enterSession(
       return { error: `could not transfer ownership of ${run}: ${errorMessageOf(error)}` }
     }
   }
+  const wasReset = isHostResetSession(ctx, sessionId)
   if (mode === 'view') markHostViewSession(ctx, sessionId)
   else clearHostViewSession(ctx, sessionId)
   clearHostResetSession(ctx, sessionId)
@@ -975,6 +981,7 @@ export async function enterSession(
   } catch (error) {
     if (wasView) markHostViewSession(ctx, sessionId)
     else clearHostViewSession(ctx, sessionId)
+    if (wasReset) markHostResetSession(ctx, sessionId)
     if (takeoverSnapshot !== null) {
       try {
         withLock(run, () => {

@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
 ---
 
@@ -45,7 +45,7 @@ cd work; cd -; echo pwned > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/bash-differential.e2e.ts` :: subshell cd, pushd/popd, and cd - cannot desync Lead write-fence targets
+- 永久回归: `tests/lib/host/host-role-guards.spec.ts` :: `Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes`
 
 ## 红绿证据
 

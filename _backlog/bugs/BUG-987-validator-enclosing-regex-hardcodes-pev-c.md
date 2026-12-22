@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-role-guard-scope
 ---
 
@@ -39,7 +39,7 @@ validator 盲读测试夹具仅使用了固定 lane 名 `c`，未覆盖任意 la
 
 ## 修好判据
 
-- 永久回归: `tests/lib/host/host-role-guards.spec.ts` :: validator blind-read blocks grep and glob on any candidate pev lane name
+- 永久回归: `tests/lib/host/host-role-guards.spec.ts` :: `validator blind-read guard blocks grep and glob on non-c candidate pev lanes`
 
 ## 红绿证据
 

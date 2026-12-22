@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-host-state-side-effects
 ---
 
@@ -40,7 +40,7 @@ boundary：无 `stateDir` 的裸测试上下文仍应保留进程内 fallback �
 
 ## 修好判据
 
-- 永久回归: `tests/lib/host/host-workspace.spec.ts` :: view and reset fallback marks do not leak across distinct DSH_HOME contexts
+- 永久回归: `tests/lib/host/host-workspace.spec.ts` :: `view and reset fallback marks stay isolated across distinct DSH_HOME contexts`
 
 ## 红绿证据
 

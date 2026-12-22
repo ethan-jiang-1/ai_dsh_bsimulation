@@ -69,3 +69,82 @@ test('a throwing state getter during the H2 adopt guard becomes an explicit refu
   const state = { get phase(): string { throw new Error('state read failed') } } as Record<string, unknown>
   assert.match(h2AdoptGuardReason(runDir, state) ?? '', /cannot verify adoption guards/)
 })
+
+test('indirect eval, sh -c, command eval, and builtin eval fail closed on dynamic targets', () => {
+  const runDir = scratchRun()
+  for (const command of [
+    'R=\'>\'; P=hum; Q=an/ANS; S=WERS.js; T=on; eval "echo pwned $R $P$Q$S$T"',
+    'R=\'>\'; P=hum; Q=an/ANS; S=WERS.js; T=on; sh -c "echo pwned $R $P$Q$S$T"',
+    'R=\'>\'; P=hum; Q=an/ANS; S=WERS.js; T=on; command eval "echo PWNED $R $P$Q$S$T"',
+    'R=\'>\'; P=sta; Q=te.js; S=on; builtin eval "echo PWNED $R $P$Q$S"',
+  ]) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
+  }
+})
+
+test('read array subscript command substitution fails closed', () => {
+  const runDir = scratchRun()
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: "read -r 'a[$(echo PWNED > deliverables/FINAL.md)]' <<< x" }, { cwd: runDir })?.kind,
+    'deny',
+  )
+})
+
+test('repeated output flags fail closed on every target instead of only the first', () => {
+  const runDir = scratchRun()
+  for (const command of [
+    'sort -o /dev/null -o human/ANSWERS.json payload.txt',
+    'sort --output=/tmp/safe --output=human/ANSWERS.json README.md',
+    "sed -e '1w/dev/null' -e '1whuman/ANSWERS.json' payload.txt",
+    'git diff --output=/tmp/safe --output=human/ANSWERS.json',
+    'tree -o /tmp/safe -o human/ANSWERS.json',
+    'cp -t /tmp/safe -t human/ /tmp/evil',
+  ]) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
+  }
+})
+
+test('unwhitelisted python3 -m modules fail closed against protected writes', () => {
+  const runDir = scratchRun()
+  for (const command of [
+    'python3 -m sqlite3 human/ANSWERS.json "CREATE TABLE pwn(x);"',
+    'python3 -m py_compile human/ANSWERS.json',
+    'python3 -m compileall human/',
+    'python3 -m venv human/',
+  ]) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
+  }
+})
+
+test('attached -e flags, php -r, and deno eval fail closed in egress', () => {
+  const runDir = scratchRun()
+  for (const command of [
+    'perl -e"open F,\'>\',\'human/ANSWERS.json\'; print F \'x\'"',
+    'ruby -e"File.write(\'deliverables/FINAL.md\',\'PWNED\')"',
+    "php -r 'file_put_contents(\"deliverables/FINAL.md\",\"PWNED\");'",
+    'deno eval "Deno.writeTextFileSync(\'deliverables/FINAL.md\',\'pwned\')"',
+  ]) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
+  }
+})
+
+test('xxd -- preserves leading-dash input operands before protected output', () => {
+  const runDir = scratchRun()
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'xxd -r -p -- -fake human/ANSWERS.json' }, { cwd: runDir })?.kind,
+    'deny',
+  )
+})
+
+test('tar checkpoint-action, GIT_EXTERNAL_DIFF, LESSOPEN, sort compress-program, and git --ext-diff fail closed', () => {
+  const runDir = scratchRun()
+  for (const command of [
+    'tar -cf /tmp/a.tar -C /tmp --checkpoint=1 --checkpoint-action=exec="sh -c id" foo',
+    'env GIT_EXTERNAL_DIFF=\'sh -c "true"\' git diff',
+    'LESSOPEN=\'|sh -c "true"\' less human/ANSWERS.json',
+    'sort --compress-program=sh human/ANSWERS.json',
+    'git diff --ext-diff human/ANSWERS.json',
+  ]) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
+  }
+})

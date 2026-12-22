@@ -140,7 +140,9 @@ export function writeTransaction(
   assertExistingRootDir(rootDir)
   const rename = deps.rename ?? fs.renameSync
   const rejectSymlinks = deps.rejectSymlinks ?? true
-  const plans: CommitPlan[] = entries.map((entry) => {
+  const plans: CommitPlan[] = []
+  const pendingAppend = new Map<string, string>()
+  for (const entry of entries) {
     const { target, rel } = assertContainedPath(rootDir, entry.file, { rejectSymlinks })
     const stat = fs.existsSync(target) ? fs.statSync(target) : null
     // A directory or a special file where an artifact belongs is the write's
@@ -151,17 +153,20 @@ export function writeTransaction(
     }
     const existed = stat !== null
     const original = existed ? fs.readFileSync(target, 'utf8') : null
+    const prior = pendingAppend.get(target)
     const body = writerText(entry.text)
-    return {
+    const text = entry.append === true ? `${prior ?? original ?? entry.header ?? ''}${body}` : body
+    pendingAppend.set(target, text)
+    plans.push({
       rel,
       file: target,
-      text: entry.append === true ? `${original ?? entry.header ?? ''}${body}` : body,
+      text,
       existed,
       mode: existed ? (stat.mode & 0o777) : 0o600,
       original,
       tmp: '',
-    }
-  })
+    })
+  }
   const temps: string[] = []
   const renamed: CommitPlan[] = []
   let current: CommitPlan | null = null

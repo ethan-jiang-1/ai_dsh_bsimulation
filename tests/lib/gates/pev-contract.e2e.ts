@@ -304,3 +304,38 @@ test('PEV attributes tampering in every iteration, not only the newest', () => {
   assert.equal(gate.ok, false, 'an older iteration rewrite must be attributed')
   assert.match(gate.errors.join('; '), /pev\/a\/iter-1: Lead session directly modified VALIDATE\.md/)
 })
+
+test('PEV detects VALIDATE.md loop tampering with decoys and non-redirect writers', () => {
+  // BUG-968: decoy earlier validate.md tokens and non-redirect loop writers
+  // (`cp`, `tee`, `sed -i`) must still attribute tampering to the real lane target.
+  const mutatingCommands = [
+    'cat other/VALIDATE.md >/dev/null; for f in pev/a/iter-1/VALIDATE.md; do echo pass > "$f"; done',
+    'for f in other/VALIDATE.md pev/a/iter-1/VALIDATE.md; do echo pass > "$f"; done',
+    'for f in pev/a/iter-1/VALIDATE.md; do cp /tmp/pass "$f"; done',
+    'for f in pev/a/iter-1/VALIDATE.md; do tee "$f" <<< pass; done',
+    'for f in pev/a/iter-1/VALIDATE.md; do sed -i "s/fail/pass/" "$f"; done',
+  ]
+  for (const command of mutatingCommands) {
+    const runDir = freshLane('pass')
+    const home = leadLogWithCalls(runDir, [
+      { type: 'tool/call', data: { message: { name: 'bash', input: { command } } } },
+    ])
+    const gate = withHome(home, () => runGate(runDir, 'pev'))
+    assert.equal(gate.ok, false, `expected tamper rejection for: ${command}`)
+    assert.match(gate.errors.join('; '), /pev\/a\/iter-1: Lead session directly modified VALIDATE\.md/)
+  }
+
+  // Boundary: read-only loops and loops writing unrelated paths stay green.
+  for (const command of [
+    'for f in pev/a/iter-1/VALIDATE.md; do cat "$f"; done',
+    'cat other/VALIDATE.md >/dev/null',
+    'for f in work/notes.md; do echo ok > "$f"; done',
+  ]) {
+    const runDir = freshLane('pass')
+    const home = leadLogWithCalls(runDir, [
+      { type: 'tool/call', data: { message: { name: 'bash', input: { command } } } },
+    ])
+    const gate = withHome(home, () => runGate(runDir, 'pev'))
+    assert.equal(gate.ok, true, `read-only/unrelated loop must pass (${command}): ${gate.errors.join('; ')}`)
+  }
+})

@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
 ---
 
@@ -42,7 +42,7 @@ xxd -r -p -- -fake human/ANSWERS.json
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/bash-differential.e2e.ts` :: xxd -r honours -- before leading-dash input operands
+- 永久回归: `tests/hitl/egress-edge-paths.spec.ts` :: `xxd -- preserves leading-dash input operands before protected output`
 
 ## 红绿证据
 

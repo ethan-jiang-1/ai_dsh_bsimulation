@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
 ---
 
@@ -46,7 +46,7 @@ R='>'; P=sta; Q=te.js; S=on; builtin eval "echo PWNED $R $P$Q$S"
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/bash-differential.e2e.ts` :: indirect eval/sh -c and command/builtin eval fail closed
+- 永久回归: `tests/hitl/egress-edge-paths.spec.ts` :: `indirect eval, sh -c, command eval, and builtin eval fail closed on dynamic targets`
 
 ## 红绿证据
 

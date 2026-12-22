@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
 ---
 
@@ -48,7 +48,7 @@ deno eval "Deno.writeTextFileSync('deliverables/FINAL.md','pwned')"
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/bash-differential.e2e.ts` :: attached -e and php -r/deno eval inline scripts cannot bypass egress or role guards
+- 永久回归: `tests/hitl/egress-edge-paths.spec.ts` :: `attached -e flags, php -r, and deno eval fail closed in egress`
 
 ## 红绿证据
 

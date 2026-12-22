@@ -811,3 +811,88 @@ test('Lead cannot execute opaque dynamic shell syntax inside a bound case', () =
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('Lead role-guard denies bundled bash -ce, eval, and bash heredoc writes to FINAL, verdicts, and VALIDATE', () => {
+  const { tmp, runDir } = seedRestrictedCase({ phase: 'simulated', withH2: false, restricted: false })
+  try {
+    const leadAgent = { session: { header: { id: 'sess-lead-ce', cwd: path.dirname(path.dirname(runDir)), agentPreset: 'lead' } } }
+    const ctx = { workingDirectory: { get: () => runDir }, get: () => undefined }
+    for (const command of [
+      "bash -ce 'echo PWNED > deliverables/FINAL.md'",
+      "bash -ce 'echo PWNED > panel/verdicts/lens.json'",
+      "bash -ce 'echo PWNED > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md'",
+      "env bash -ce 'echo PWNED > deliverables/FINAL.md'",
+      "eval 'echo PWNED > deliverables/FINAL.md'",
+      "bash <<'EOF'\necho PWNED > deliverables/FINAL.md\nEOF",
+    ]) {
+      const denial = evaluateHostToolGuard(ctx, { name: 'bash', arguments: { command }, agent: leadAgent })
+      assert.ok(denial, `expected deny for: ${command}`)
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('validator blind-read guard blocks grep and glob on non-c candidate pev lanes', () => {
+  const { tmp, runDir } = seedRestrictedCase({ phase: 'simulated', withH2: false, restricted: false })
+  try {
+    const validatorAgent = { session: { header: { id: 'sess-val-pricing', cwd: path.dirname(path.dirname(runDir)), agentPreset: 'validator' } } }
+    const ctx = { workingDirectory: { get: () => runDir }, get: () => undefined }
+    for (const [name, args] of [
+      ['grep', { path: path.join(runDir, 'candidates/cand-1/pev/pricing'), pattern: 'secret' }],
+      ['glob', { path: path.join(runDir, 'candidates/cand-1/pev/pricing'), pattern: '*' }],
+      ['glob', { path: path.join(runDir, 'candidates/cand-1/pev/pricing'), pattern: '**/EXECUTE.md' }],
+      ['grep', { path: path.join(runDir, 'candidates/cand-1/pev/pricing/iter-1'), pattern: 'secret' }],
+    ] as const) {
+      const denial = evaluateHostToolGuard(ctx, { name, arguments: args, agent: validatorAgent })
+      assert.equal(denial?.info?.code, 'BIZSIM_VALIDATOR_BLIND_READ', `${name} ${JSON.stringify(args)}`)
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes', () => {
+  const { tmp, runDir } = seedRestrictedCase({ phase: 'simulated', withH2: false, restricted: false })
+  try {
+    const leadAgent = { session: { header: { id: 'sess-lead-cwd', cwd: path.dirname(path.dirname(runDir)), agentPreset: 'lead' } } }
+    const ctx = { workingDirectory: { get: () => runDir }, get: () => undefined }
+    for (const command of [
+      '(cd work && true) && echo pwned > deliverables/FINAL.md',
+      '(cd work && true) && echo pwned > panel/verdicts/lens.json',
+      'pushd work; popd; echo pwned > panel/verdicts/lens.json',
+      'cd work; cd -; echo pwned > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md',
+    ]) {
+      const denial = evaluateHostToolGuard(ctx, { name: 'bash', arguments: { command }, agent: leadAgent })
+      assert.ok(denial, `expected deny for: ${command}`)
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('failed or rejected panelist write does not permanently poison ownedVerdicts', () => {
+  const { tmp, runDir } = seedRestrictedCase({ phase: 'simulated', withH2: false, restricted: false })
+  try {
+    fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
+    let guardFn: ((exec: unknown) => unknown) | undefined
+    let resultFn: ((exec: unknown, res: unknown) => void) | undefined
+    const ctx = {
+      workingDirectory: { get: () => runDir },
+      get: (name: string) => (name === 'tools' ? { guard: (fn: (exec: unknown) => unknown) => { guardFn = fn; return () => {} } } : undefined),
+      on: (event: string, fn: (exec: unknown, res: unknown) => void) => { if (event === 'tools/result') resultFn = fn; return () => {} },
+    }
+    const dispose = installHostToolGuards(ctx as never)
+    const panelist = { session: { header: { id: 'pan-retry-1', cwd: path.dirname(path.dirname(runDir)), agentPreset: 'panelist' } } }
+    assert.equal(guardFn?.({ name: 'write', arguments: { file_path: path.join(runDir, 'panel/verdicts/typo.json') }, agent: panelist }), undefined)
+    // Tool execution failed before creating typo.json -> reservation must be released.
+    resultFn?.({ name: 'write', arguments: { file_path: path.join(runDir, 'panel/verdicts/typo.json') }, agent: panelist }, { isError: true })
+    assert.equal(
+      guardFn?.({ name: 'write', arguments: { file_path: path.join(runDir, 'panel/verdicts/real.json') }, agent: panelist }),
+      undefined,
+    )
+    dispose()
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

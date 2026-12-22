@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
 ---
 
@@ -46,7 +46,7 @@ python3 -m venv human/
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/bash-differential.e2e.ts` :: unenumerated python -m modules fail closed on protected and role-owned targets
+- 永久回归: `tests/hitl/egress-edge-paths.spec.ts` :: `unwhitelisted python3 -m modules fail closed against protected writes`
 
 ## 红绿证据
 

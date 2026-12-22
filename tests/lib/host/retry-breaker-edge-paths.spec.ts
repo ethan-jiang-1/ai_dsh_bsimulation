@@ -1,8 +1,12 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import {
   createRetryBreakerTracker,
   installRetryCircuitBreakerObserver,
+  readRetryBreakerSnapshot,
 } from '../../../packages/bizsim-pack/src/host/retry-breaker.ts'
 
 type Handler = (first?: unknown, second?: unknown) => unknown
@@ -45,4 +49,28 @@ test('a throwing agent session getter is swallowed for an Error and rethrown for
     () => { handlers.get('tools/result')?.({ name: 'bash', agent: nonErrorAgent }, result) },
     (error: unknown) => error === thrown,
   )
+})
+
+test('readRetryBreakerSnapshot matches active trips across symlinked runDir aliases', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-rb-canon-'))
+  try {
+    const realCase = path.join(tmp, 'real-case')
+    const linkCase = path.join(tmp, 'link-case')
+    fs.mkdirSync(realCase, { recursive: true })
+    fs.writeFileSync(path.join(realCase, 'state.json'), '{"phase":"intake","revision":1}\n')
+    fs.symlinkSync(realCase, linkCase)
+    const tracker = createRetryBreakerTracker()
+    const realCanon = fs.realpathSync(realCase)
+    tracker.streaks.set('s-canon', {
+      signature: 'bash:fail',
+      count: 3,
+      threshold: 3,
+      stateRunDir: realCanon,
+      stateFingerprint: null,
+    })
+    assert.equal(readRetryBreakerSnapshot(tracker, 's-canon', realCase)?.active, true)
+    assert.equal(readRetryBreakerSnapshot(tracker, 's-canon', linkCase)?.active, true)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })

@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
 ---
 
@@ -48,7 +48,7 @@ git diff --ext-diff human/ANSWERS.json
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/bash-differential.e2e.ts` :: read-only commands and tar -cf reject external exec flags and env hooks
+- 永久回归: `tests/hitl/egress-edge-paths.spec.ts` :: `tar checkpoint-action, GIT_EXTERNAL_DIFF, LESSOPEN, sort compress-program, and git --ext-diff fail closed`
 
 ## 红绿证据
 

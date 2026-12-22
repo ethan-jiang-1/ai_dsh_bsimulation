@@ -68,3 +68,17 @@ test('writeTransaction removes every newly created file when a later rename fail
   assert.equal(fs.existsSync(path.join(root, 'one/new-a.md')), false)
   assert.equal(fs.existsSync(path.join(root, 'two/new-b.md')), false)
 })
+
+test('writeTransaction preserves all bytes for duplicate append entries targeting one canonical file', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-tx-dup-append-'))
+  try {
+    fs.writeFileSync(path.join(root, 'log.md'), 'init\n', 'utf8')
+    writeTransaction(root, [
+      { file: 'log.md', text: 'first\n', append: true },
+      { file: './log.md', text: 'second\n', append: true },
+    ])
+    assert.equal(fs.readFileSync(path.join(root, 'log.md'), 'utf8'), 'init\nfirst\nsecond\n')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

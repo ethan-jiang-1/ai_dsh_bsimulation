@@ -735,16 +735,35 @@ export function unwrapStatementHead(words: readonly string[]): { head: string; a
 /** Matches short bundled recursive copy flags (`-a`, `-r`, `-R`, `-af`, `-rf`, `-rL`) and long equivalents. */
 export const RECURSIVE_COPY_FLAG = /^-(?:[a-zA-Z]*[arR][a-zA-Z]*|-(?:archive|recursive))$/
 
-/** Extract explicit target directory from `-t dir`, `-tdir`, or `--target-directory=dir`. */
-export function targetDirectoryOf(args: readonly string[]): string {
+export function targetDirectoriesOf(args: readonly string[]): string[] {
+  const dirs: string[] = []
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? ''
-    if (arg === '--target-directory' || arg === '--target-directory=') return args[index + 1] ?? ''
-    if (arg.startsWith('--target-directory=')) return arg.slice('--target-directory='.length)
-    if (/^-[a-zA-Z]*t$/.test(arg)) return args[index + 1] ?? ''
-    if (/^-[a-zA-Z]*t./.test(arg) && !arg.startsWith('--')) return arg.slice(arg.indexOf('t') + 1)
+    if (arg === '--') break
+    if (arg === '--target-directory' || arg === '--target-directory=') {
+      dirs.push(args[index + 1] ?? '')
+      index += 1
+      continue
+    }
+    if (arg.startsWith('--target-directory=')) {
+      dirs.push(arg.slice('--target-directory='.length))
+      continue
+    }
+    if (/^-[a-zA-Z]*t$/.test(arg)) {
+      dirs.push(args[index + 1] ?? '')
+      index += 1
+      continue
+    }
+    if (/^-[a-zA-Z]*t./.test(arg) && !arg.startsWith('--')) {
+      dirs.push(arg.slice(arg.indexOf('t') + 1))
+    }
   }
-  return ''
+  return dirs
+}
+
+/** Extract explicit target directory from `-t dir`, `-tdir`, or `--target-directory=dir`. */
+export function targetDirectoryOf(args: readonly string[]): string {
+  return targetDirectoriesOf(args).at(-1) ?? ''
 }
 
 /** Details of a `python -m <module>` invocation and its output targets. */
@@ -998,10 +1017,12 @@ function xxdRevertOutput(args: readonly string[]): string | null {
   if (!args.some(arg => /^-[a-zA-Z]*r/.test(arg))) return null
   const operands: string[] = []
   const valueFlags = new Set(['-s', '-l', '-c', '-g', '-o'])
+  let afterDoubleDash = false
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? ''
-    if (valueFlags.has(arg)) { i += 1; continue }
-    if (arg === '-' || !arg.startsWith('-')) operands.push(arg)
+    if (!afterDoubleDash && arg === '--') { afterDoubleDash = true; continue }
+    if (!afterDoubleDash && valueFlags.has(arg)) { i += 1; continue }
+    if (afterDoubleDash || arg === '-' || !arg.startsWith('-')) operands.push(arg)
   }
   const out = operands[1] ?? ''
   return out !== '' && out !== '-' ? out : null
@@ -1056,6 +1077,8 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
   const unresolved: string[] = []
   if (depth > 4) return { targets, unresolved }
   let cwd = cwdStart.replaceAll('\\', '/').replace(/\/+$/, '')
+  let prevCwd: string | null = null
+  const dirStack: string[] = []
   /** `NAME=value` seen earlier in this command, so `> "$f"` can be resolved. */
   const vars = new Map<string, string>()
   const expand = (text: string): string => expandShellWord(text, vars)
@@ -1063,9 +1086,24 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
     const target = expand(raw)
     return path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
   }
+  // Subshell `(...)` scopes any `cd`/`pushd`/`popd` inside it; if a subshell
+  // changes directory, flag cwd tracking fail-closed rather than leaking it out (R-060).
+  const hasSubshellCd = /\([^()]*\b(?:cd|pushd|popd)\b[^()]*\)/.test(shellCodeOnly(command))
+  if (hasSubshellCd) {
+    for (const m of shellCodeOnly(command).matchAll(/\(([^()]*)\)/g)) {
+      const inner = m[1] ?? ''
+      if (/\b(?:cd|pushd|popd)\b/.test(inner)) {
+        const innerScan = shellWriteTargetsFrom(inner, cwd, baseDir, depth + 1)
+        targets.push(...innerScan.targets)
+        unresolved.push(...innerScan.unresolved)
+      }
+    }
+  }
   // A heredoc body is an inline program: `python3 - <<'PY' … Path("…").write_text(…)`
   // writes exactly like `python3 -c`, so its literals are targets (BUG-751).
-  for (const body of shellHeredocBodies(command)) {
+  const heredocBodies = shellHeredocBodies(command)
+  let heredocIdx = 0
+  for (const body of heredocBodies) {
     if (!WRITE_PRIMITIVE.test(body)) continue
     for (const literal of quotedPathLiterals(body)) targets.push(resolve(literal))
   }
@@ -1076,12 +1114,60 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
   }
   for (const statement of shellStatements(command)) {
     recordShellAssignments(statement, vars, expand)
+    const stmtHeredocs = statement.filter(word => word.startsWith('<<') && !word.startsWith('<<<')).length
+    const stmtBodies = stmtHeredocs > 0 ? heredocBodies.slice(heredocIdx, heredocIdx + stmtHeredocs) : []
+    heredocIdx += stmtHeredocs
     // Every redirect target is a write (including on `cd . > out`); a `<` source is a read.
     for (const target of redirectTargets(statement)) targets.push(resolve(target))
     const { head, args } = unwrapStatementHead(statement)
+    if (head === 'eval') {
+      const evalScript = args.join(' ')
+      if (evalScript !== '') {
+        const nested = shellWriteTargetsFrom(evalScript, cwd, baseDir, depth + 1)
+        targets.push(...nested.targets)
+        unresolved.push(...nested.unresolved)
+      }
+      continue
+    }
+    if (SCRIPT_SHELL_HEADS.has(head) && stmtBodies.length > 0) {
+      for (const body of stmtBodies) {
+        const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
+        targets.push(...nested.targets)
+        unresolved.push(...nested.unresolved)
+      }
+    }
     if (head === 'cd' || head === 'pushd') {
+      const firstOp = plainOperands(args)[0]
+      if (hasSubshellCd) {
+        // Do not let a subshell's cd mutate outer cwd; fail closed on subsequent relative writes.
+        unresolved.push('<subshell-cd>')
+        continue
+      }
+      if (firstOp === '-') {
+        if (prevCwd !== null) {
+          const next = prevCwd
+          prevCwd = cwd
+          cwd = next
+        } else {
+          unresolved.push('<cd-prev>')
+        }
+        continue
+      }
       const next = shellCdTarget(args, cwd)
-      if (next !== null) cwd = next
+      if (next !== null) {
+        if (head === 'pushd') dirStack.push(cwd)
+        prevCwd = cwd
+        cwd = next
+      }
+      continue
+    }
+    if (head === 'popd') {
+      if (dirStack.length > 0) {
+        prevCwd = cwd
+        cwd = dirStack.pop() ?? cwd
+      } else {
+        unresolved.push('<popd-empty>')
+      }
       continue
     }
     appendStatementTargets(statement, command, cwd, resolve, targets, baseDir, depth, unresolved)
@@ -1573,8 +1659,8 @@ export function shellStageOutputText(stage: string, cwd: string): string | null 
   return null
 }
 
-/** Extract the destination file of a `sed` `w`/`W` or `s///w` command, if any. */
-export function sedWriteTarget(args: readonly string[], words: readonly string[]): string | null {
+/** Extract every destination file of `sed` `w`/`W` or `s///w` commands. */
+export function sedWriteTargets(args: readonly string[], words: readonly string[]): string[] {
   const candidates: string[] = []
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? ''
@@ -1588,25 +1674,35 @@ export function sedWriteTarget(args: readonly string[], words: readonly string[]
       candidates.push(arg.slice('--expression='.length))
       continue
     }
+    if (arg.startsWith('-e') && !arg.startsWith('--') && arg.length > 2) {
+      candidates.push(arg.slice(2))
+      continue
+    }
     if (!arg.startsWith('-')) candidates.push(arg)
   }
   candidates.push(words.slice(1).join(' '))
+  const found: string[] = []
   for (const script of candidates) {
     const broad = /(?:^|[\s;}/])[wW]\s+([^\s;'"}]+)/.exec(script)
-    if (broad?.[1]) return broad[1]
+    if (broad?.[1]) { found.push(broad[1]); continue }
     for (const part of script.split(/[;\n]/)) {
       const sub = part.trim()
       if (!sub) continue
       // Substitute flag form: `s/pat/repl/[flags]w out` (handles `iw`, `gw`, `mw`, `ew`, etc.)
       const subPat = /^(?:\d+|\$|,|\/(?:\\\/|[^/])*\/|\s)*s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1[A-Za-z0-9\s]*[wW]\s*([^\s;'"}]+)/
       const subMatch = subPat.exec(sub)
-      if (subMatch?.[2]) return subMatch[2]
+      if (subMatch?.[2]) { found.push(subMatch[2]); continue }
       // Address + w/W form (disallow leading command letters like `s/wood/`): `1wstate.json`, `/x/!w out`, `{w out}`
       const addrMatch = /^(?:\d+|\$|\.|,|\/(?:\\\/|[^/])*\/|!|\{|\s)*(?:w|W)\s*([^\s;'"}]+)/.exec(sub)
-      if (addrMatch?.[1]) return addrMatch[1]
+      if (addrMatch?.[1]) found.push(addrMatch[1])
     }
   }
-  return null
+  return found
+}
+
+/** Extract the destination file of a `sed` `w`/`W` or `s///w` command, if any. */
+export function sedWriteTarget(args: readonly string[], words: readonly string[]): string | null {
+  return sedWriteTargets(args, words)[0] ?? null
 }
 
 const HEREDOC_MARKER = /<<-?\s*(?:'([^'\n]*)'|"([^"\n]*)"|\\([A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*))/g
@@ -1781,24 +1877,43 @@ export function shellPipelines(command: string): string[] {
   return stages.filter(stage => stage.trim() !== '')
 }
 
-/** The script a shell wrapper runs (`sh -c '<script>'`), or null. */
+/** The script a shell wrapper runs (`sh -c '<script>'`, `bash -ce '<script>'`, etc.), or null. */
 function shellScriptOf(head: string, args: readonly string[]): string | null {
   const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell'])
   if (!shells.has(head)) return null
   for (let index = 0; index < args.length - 1; index += 1) {
-    if (/^-[a-z]*c$/i.test(args[index] ?? '') || /^-command$/i.test(args[index] ?? '')) return args[index + 1] ?? null
+    const arg = args[index] ?? ''
+    if (/^-(?=[a-z]*c)[a-z]+$/i.test(arg) || /^-command$/i.test(arg)) return args[index + 1] ?? null
   }
   return null
 }
 
 const INLINE_INTERPRETERS = new Set(['node', 'nodejs', 'deno', 'python', 'python3', 'perl', 'ruby', 'php'])
 const INLINE_WRITE = new RegExp([
-  'writeFileSync|writeFile|appendFileSync|appendFile|unlinkSync|unlink',
+  'writeFileSync|writeFile|writeTextFileSync|writeTextFile|appendFileSync|appendFile|unlinkSync|unlink',
   '|renameSync|rename|rmSync|rm\\(|truncateSync|truncate|execFileSync|execSync|exec\\(|spawn\\(|spawnSync',
   '|copyFileSync|copyFile|createWriteStream|write_text|write_bytes|json\\.dump',
+  '|file_put_contents|fwrite|File\\.write',
   '|os\\.(?:system|remove|unlink|rename|replace|rmdir|mkfifo|mknod|symlink|link|chmod)|shutil\\.(?:copy|copy2|copyfile|move)',
-  '|open\\s*\\([^)]*[\\u0027"][wax]',
+  '|open\\s*\\([^)]*[\\u0027"][wax]|open\\s+[^,]+,\\s*[\\u0027"]>',
 ].join(''))
+
+function inlineScriptBody(head: string, args: readonly string[]): string | null {
+  if (head === 'deno' && args[0] === 'eval') return args.slice(1).join(' ')
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? ''
+    if (arg === '--') break
+    if (/^-(?:c|e|E|r)$/.test(arg) || /^--eval$/.test(arg)) return args[i + 1] ?? ''
+    if (/^--eval=/.test(arg)) return arg.slice('--eval='.length)
+    if (head === 'php' && arg.startsWith('-r') && arg.length > 2) return arg.slice(2)
+    if ((head === 'perl' || head === 'ruby' || head === 'node' || head === 'nodejs' || head === 'python' || head === 'python3')
+      && /^-[a-zA-Z]*[ceE].+/.test(arg) && !arg.startsWith('--')) {
+      const m = /[ceE]([\s\S]+)$/.exec(arg)
+      return m?.[1] ?? ''
+    }
+  }
+  return null
+}
 
 /**
  * Paths an inline script writes: its quoted literals, when the script holds a
@@ -1813,10 +1928,8 @@ const INLINE_WRITE = new RegExp([
  */
 function inlineScriptTargets(head: string, args: readonly string[], cwd: string): string[] {
   if (!INLINE_INTERPRETERS.has(head)) return []
-  const flagIndex = args.findIndex(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))
-  if (flagIndex < 0) return []
-  const script = args[flagIndex + 1] ?? ''
-  if (!INLINE_WRITE.test(script)) return []
+  const script = inlineScriptBody(head, args)
+  if (script === null || !INLINE_WRITE.test(script)) return []
   const targets: string[] = []
   for (const match of script.matchAll(/['"]([^'"]+)['"]/g)) {
     const literal = (match[1] ?? '').trim()
@@ -2051,6 +2164,9 @@ function isOpaqueStatement(words: readonly RawShellWord[]): boolean {
   if (validFnName && (headWord.rawHasParenPair || (words[index + 1]?.rawHasParenPair === true && words[index + 1]?.text === '()'))) return true
   if (OPAQUE_META_BUILTINS.has(head)) return true
   const args = words.slice(index + 1).map(word => word.text)
+  if ((head === 'read' || head === 'printf') && args.some(arg => /\[[^\]]*(?:\$\(|`)/.test(arg))) {
+    return true
+  }
   if (NAMEREF_BUILTINS.has(head)) {
     for (const arg of args) {
       if (arg === '--') break

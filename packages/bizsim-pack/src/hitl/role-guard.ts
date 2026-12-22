@@ -51,7 +51,10 @@ const CRITIC_WORK_FILE_RE = /^work\/red-team\.md$/i
 const PANEL_VERDICT_FILE_RE = /^panel\/verdicts\/[^/]+\.json$/i
 const PANEL_VERDICTS_DIR_RE = /^panel\/verdicts(?:\/.*)?$/i
 const PANELIST_ENCLOSING_DIRS_RE = /^(?:\.|panel)$/i
-const VALIDATOR_ENCLOSING_DIRS_RE = /^(?:\.|panel|pev(?:\/[^/]+(?:\/iter-\d+)?)?|candidates(?:\/[^/]+(?:\/pev(?:\/c(?:\/iter-\d+)?)?)?)?)$/i
+const VALIDATOR_ENCLOSING_DIRS_RE = new RegExp(
+  '^(?:\\.|panel|pev(?:/[^/]+(?:/iter-\\d+)?)?|candidates(?:/[^/]+(?:/pev(?:/[^/]+(?:/iter-\\d+)?)?)?)?)$',
+  'i',
+)
 const PEV_VALIDATE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md$/i
 const PEV_EXECUTE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/EXECUTE\.md$/i
 const FINAL_DELIVERABLE_RE = /^deliverables\/FINAL[^/]*\.md$/i
@@ -600,6 +603,24 @@ function resolveGuardToolsService(
   return null
 }
 
+/** Release a panelist's verdict reservation when a tool write failed before creating the file. */
+export function releasePanelistVerdictOnFailure(
+  ownedVerdicts: Map<string, string>,
+  sessionId: string | null | undefined,
+  caseDir: string | null | undefined,
+  relOrTarget: string | null | undefined,
+): boolean {
+  const ownerKey = sessionId ?? ANONYMOUS_PANELIST_KEY
+  const reserved = ownedVerdicts.get(ownerKey)
+  if (!reserved) return false
+  if (typeof relOrTarget === 'string' && relOrTarget !== '' && canonicalPath(relOrTarget) !== reserved) return false
+  if (caseDir) {
+    const rel = path.relative(canonicalPath(caseDir), reserved).replaceAll('\\', '/')
+    if (rel && !rel.startsWith('..') && caseFiles(caseDir).exists(rel)) return false
+  }
+  return ownedVerdicts.delete(ownerKey)
+}
+
 /**
  * Mount the unified monotonic `ctx.tools.guard()` fence on DSH `ToolsService`,
  * returning an idempotent disposer for clean plugin-fiber teardown.
@@ -609,11 +630,23 @@ export function installHostToolGuards(ctx: HostRoleGuardContext): () => void {
   if (!tools) return () => {}
   const ownedVerdicts = new Map<string, string>()
   const disposeGuard = tools.guard(execution => evaluateHostToolGuard(ctx, execution, ownedVerdicts))
+  const maybeOn = isRecord(ctx) && typeof ctx.on === 'function'
+    ? (ctx.on as (event: string, listener: (exec: unknown, result: unknown) => void) => unknown)
+    : null
+  const offResult = maybeOn?.('tools/result', (exec, result) => {
+    if (!isRecord(result) || result.isError !== true || !isRecord(exec)) return
+    const meta = sessionMetaOf(exec.agent)
+    const scope = fenceScopeOf(ctx, exec.agent)
+    const reserved = ownedVerdicts.get(meta.sessionId ?? ANONYMOUS_PANELIST_KEY)
+    if (!reserved) return
+    releasePanelistVerdictOnFailure(ownedVerdicts, meta.sessionId, scope.run, reserved)
+  })
   let disposed = false
   return () => {
     if (disposed) return
     disposed = true
     ownedVerdicts.clear()
+    if (typeof offResult === 'function') (offResult as () => void)()
     disposeGuard()
   }
 }

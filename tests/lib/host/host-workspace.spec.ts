@@ -5,7 +5,11 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   enterSession,
+  isHostResetSession,
+  isHostViewSession,
   isRunDir,
+  markHostResetSession,
+  markHostViewSession,
   resolveRunForSession,
   resolveSessionRun,
   resolveStartupWorkspace,
@@ -899,6 +903,47 @@ test('after reset the active Lead case is null even when the run still records t
   assert.equal(currentDir, fs.realpathSync(ws))
   assert.equal(activeLeadCaseDirOf(ctx, agent), null, 'after reset activeLeadCaseDirOf must return null despite owner fallback')
   assert.equal(resolveRunForSession(agent.session, { ctx, workingDirectory: { get: () => currentDir } }).run, undefined, 'reset clears resolveRunForSession affinity')
+})
+
+test('enterSession restores reset mark when workingDirectory.set throws', async () => {
+  const ws = tmp()
+  const home = path.join(ws, '.home')
+  const caseDir = run(ws, 'case-demo')
+  fs.mkdirSync(home, { recursive: true })
+  const sid = 'session-reset-fail-1'
+  fs.writeFileSync(path.join(caseDir, 'state.json'), JSON.stringify({ run_id: 'case-demo', session_id: sid, phase: 'intake', revision: 1 }))
+  const agent = { session: { id: sid, header: { id: sid, cwd: ws, agentPreset: 'lead' } } }
+  const ctx: HostWorkspaceContext = {
+    get(name: string) {
+      if (name === 'profileContext') return { home }
+      if (name === 'agents') return { get: (id: string) => (id === sid ? agent : null) }
+      if (name === 'workingDirectory') {
+        return {
+          get: () => ws,
+          set: async () => { throw new Error('disk full') },
+        }
+      }
+      return null
+    },
+  }
+  markHostResetSession(ctx, sid)
+  assert.equal(isHostResetSession(ctx, sid), true)
+  const res = await enterSession(ctx, { sessionId: sid, run: caseDir, mode: 'bind' })
+  assert.match(res.error ?? '', /disk full/)
+  assert.equal(isHostResetSession(ctx, sid), true, 'failed bind must preserve reset mark')
+})
+
+test('view and reset fallback marks stay isolated across distinct DSH_HOME contexts', () => {
+  const homeA = path.join(os.tmpdir(), 'bsim-home-iso-a')
+  const homeB = path.join(os.tmpdir(), 'bsim-home-iso-b')
+  const ctxA = { get: (name: string) => (name === 'profileContext' ? { home: homeA } : null) }
+  const ctxB = { get: (name: string) => (name === 'profileContext' ? { home: homeB } : null) }
+  markHostViewSession(ctxA, 'session-shared-iso')
+  markHostResetSession(ctxA, 'session-shared-iso')
+  assert.equal(isHostViewSession(ctxA, 'session-shared-iso'), true)
+  assert.equal(isHostResetSession(ctxA, 'session-shared-iso'), true)
+  assert.equal(isHostViewSession(ctxB, 'session-shared-iso'), false)
+  assert.equal(isHostResetSession(ctxB, 'session-shared-iso'), false)
 })
 
 

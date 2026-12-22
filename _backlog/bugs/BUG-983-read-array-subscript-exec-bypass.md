@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
 ---
 
@@ -42,7 +42,7 @@ read -r 'a[$(echo PWNED > deliverables/FINAL.md)]' <<< x
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/bash-differential.e2e.ts` :: read and printf -v array subscript substitutions fail closed as opaque
+- 永久回归: `tests/hitl/egress-edge-paths.spec.ts` :: `read array subscript command substitution fails closed`
 
 ## 红绿证据
 

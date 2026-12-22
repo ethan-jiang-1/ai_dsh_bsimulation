@@ -1,10 +1,12 @@
 ---
-status: 调查中
+status: 不修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
 family: round6-write-containment
+review: skipped
+reviewed: 2026-12-22
+review_note: intentional O_NOFOLLOW security invariant pinned by tests/lib/gates/artifact-gates.spec.ts:924
 ---
 
 # BUG-996: `appendContained` throws `G18` even when `rejectSymlinks: false` on a valid in-case symlink
@@ -46,7 +48,7 @@ appendContained(wdir, 'link.md', 'more\n', { rejectSymlinks: false })
 
 ## 红绿证据
 
-- 待 `修就绪` / `已落修` 阶段补充先红/后绿及反向补丁。
+- 不修（与既有安全不变量冲突）：`tests/lib/gates/artifact-gates.spec.ts:924` 明确要求 `appendContained(runDir, 'logs/checks-link.md', 'via-link\n', { rejectSymlinks: false })` 通过 `O_NOFOLLOW` 拒绝一切符号链接叶子（抛出 `/G18|symlink|ELOOP/i`）。因此保留 `O_NOFOLLOW` 纵深防御，不放宽 `openTarget`。
 
 ## 修复关联
 
