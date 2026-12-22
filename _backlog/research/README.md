@@ -85,8 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-22-closeout-tail-anatomy/](2026-12-22-closeout-tail-anatomy/README.md) | 同一类收尾问题在 11-25 到 12-22 之间修了至少 6 次，为什么“做完之后”仍然要再花 1.5–2 小时？Git 时间账、门禁耗时和本次会话的收尾记录，能不能把时间归因到等待、验证或协议增长，并指出还没被碰过的根因？ | — | — |
-| [2026-12-21-round3-closeout-speed-retro/](2026-12-21-round3-closeout-speed-retro/README.md) | Round 3 的修复→证据→评审→归档花了 5h32m（46 bug，~7.2 min/bug；Round 2 是 2h22m/33 bug）。时间花在哪里？哪些是编排问题？下一轮如何把同样的收口压到 1.5–2h 且不降质量？ | — | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

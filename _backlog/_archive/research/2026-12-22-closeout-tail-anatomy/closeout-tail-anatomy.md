@@ -105,3 +105,14 @@ archive 结果 + 用 `git apply --cached --unidiff-zero` 只暂存 docs 里自�
 - 前序：`2026-12-21-round3-closeout-speed-retro`（Round 3 时间账）、`2026-12-13-closing-cost-root-cause`（门禁成本）、`2026-12-20-closeout-test-lane-proof`。
 - 未做：没有测 Windows；没有分析 `test:mutants` 的耗时；没有统计历史所有 change 的 wall-clock（没有现成数据源，只有本次会话的时间戳）。
 - 时间账来自本会话的时间戳记录（tool 的 `Time sampled` 与日志 mtime），不是落盘的收据；数字与复算见测量记录。
+
+## 9. 落地闭环与实测对照（2026-12-22）
+
+四波根治已全部通过独立 `subagent` 复核并归档提交：
+
+| 波次 | Commit | 根治内容 | 关键实测对照 |
+|---|---|---|---|
+| Wave 1 | `3c689525` | 变异锁收窄为 baseline 写锁、`pnpm wt` 隔离工作树、并发报告按 PID 隔离、`archive --isolated` | 隔离工作树 `56.6s → 10.9s`；活 PID `mutants.lock` 不再误阻 `verify` |
+| Wave 2 | `927335f5` | `lane-router.ts` 单一分档真理、`closeout-receipt.ts` 内容寻址收据、`verify:closeout` 重写、四块去肥 | `docs` 冷 `19.8–22.9s` / 热收据 `0.96s`（原 `5m04s`）；`tools` 冷 `94–111s`；`dsh-client-contracts` 全矩阵 `90.3s → 30.7s`；`dsh-host-contracts` 全矩阵 `56.2s → <15s`；`eval-self-check` 去重 |
+| Wave 3 | `d8e7d382` | `tooling`/`docs` 非受控 seam、`carriedCards` 严格 `R-050` 逐卡闭环、`pnpm closeout` 单入口 + 遥测 | `--review-packet` 收敛为 69 行紧凑包；首条遥测写入 `runtime/reports/closeout/history.jsonl` |
+| Wave 4 | `df6a504e` | `pnpm probe:closeout` 软预算探针、方法披露预算、退役英文拼字计数、文档瘦身、`R-061` | `bug-fix.md` `437 → 141` 非空行；`issues-to-openspec.md` `202 → 97` 非空行；`R-061` 入库（17.2 KB < 35 KB） |

@@ -1,15 +1,18 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-12-22
+review: skipped
+reviewed: 2026-12-22
+review_note: Waves 1-4 each landed with independent subagent review
 ---
 
 # 收尾尾部解剖：同一类收尾问题修了至少 6 次，为什么“做完之后”还要 1.5–2 小时
 
 > 问题：同一类收尾问题在 11-25 到 12-22 之间修了至少 6 次，为什么“做完之后”仍然要再花 1.5–2 小时？Git 时间账、门禁耗时和本次会话的收尾记录，能不能把时间归因到等待、验证或协议增长，并指出还没被碰过的根因？
-> 消费者：用户委托（2026-12-22 追问）；由 [2026-12-21-closeout-latency-and-proof-tooling](../../_archive/issues/2026-12-21-closeout-latency-and-proof-tooling.md) 的收尾过程触发
-> 产出的卡：[2026-12-22-closeout-isolation-and-lock-fix](../../_archive/issues/2026-12-22-closeout-isolation-and-lock-fix.md) · [2026-12-22-closeout-tier-unification-and-receipts](../../_archive/issues/2026-12-22-closeout-tier-unification-and-receipts.md) · [2026-12-22-closeout-orchestrator-and-review-flow](../../_archive/issues/2026-12-22-closeout-orchestrator-and-review-flow.md) · [2026-12-22-closeout-metabolism-and-budget-guard](../../issues/2026-12-22-closeout-metabolism-and-budget-guard.md)
-> 结论：—（调研中。目前最有力的读法：收尾的**固定成本**没被度量也没被压下来——一次 `verify:closeout` 实测 5m04s、review 等待 44m、还要为共享工作树的干扰另造隔离树；六次修复都是“加一道检查”，不是“缩短闭环”。）
-> 归档：—
+> 消费者：用户委托（2026-12-22 追问）；由 [2026-12-21-closeout-latency-and-proof-tooling](../../issues/2026-12-21-closeout-latency-and-proof-tooling.md) 的收尾过程触发
+> 产出的卡：[2026-12-22-closeout-isolation-and-lock-fix](../../issues/2026-12-22-closeout-isolation-and-lock-fix.md) · [2026-12-22-closeout-tier-unification-and-receipts](../../issues/2026-12-22-closeout-tier-unification-and-receipts.md) · [2026-12-22-closeout-orchestrator-and-review-flow](../../issues/2026-12-22-closeout-orchestrator-and-review-flow.md) · [2026-12-22-closeout-metabolism-and-budget-guard](../../issues/2026-12-22-closeout-metabolism-and-budget-guard.md)
+> 结论：已通过四波变更根治并归档（`3c689525`、`927335f5`、`d8e7d382`、`df6a504e`）：工作树与并发锁彻底隔离，单一路径路由 + 内容寻址收据消除无分档全量 `test:coverage` 与重复计算，`tooling`/`docs` seam + `pnpm closeout` 单入口前置审阅并自动派生机器事实，`pnpm probe:closeout` + 披露预算 + `R-061` 固化防复发。
+> 归档：2026-12-22
 
 ## 材料
 
