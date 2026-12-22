@@ -62,7 +62,7 @@ Lead 实跑回放留于 `runtime/tmp/round4-hunt/grammar-gates/panel-lead-replay
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/panel.ts a/packages/bizsim-pack/src/lib/gates/panel.ts
-index 348df36c..9f935bbc 100644
+index 3684f2b6..9f935bbc 100644
 --- b/packages/bizsim-pack/src/lib/gates/panel.ts
 +++ a/packages/bizsim-pack/src/lib/gates/panel.ts
 @@ -80,48 +80,24 @@ interface UnanimousRule {
@@ -76,7 +76,7 @@ index 348df36c..9f935bbc 100644
 -    ].join('|'), 'i'),
 -    contradict: new RegExp([
 -      '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose|strong_oppose|conditional)\\b',
--      '\\b(?:not|no|never|without|do(?:es)?\\s+not)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
+-      '\\b(?:do(?:es)?\\s+not|did\\s+not|can\\s+not|could\\s+not|will\\s+not|would\\s+not|should\\s+not|must\\s+not|may\\s+not|might\\s+not|is\\s+not|are\\s+not|was\\s+not|were\\s+not|cannot|[A-Za-z]+n\\x27?t|not|never)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
 -      '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持',
 -    ].join('|'), 'i'),
 +    match: /\bsupport\b|支持|赞成|通过|同意/i,
@@ -90,7 +90,7 @@ index 348df36c..9f935bbc 100644
 -    ].join('|'), 'i'),
 -    contradict: new RegExp([
 -      '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose|strong_oppose|conditional)\\b',
--      '\\b(?:not|no|never|without|do(?:es)?\\s+not)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
+-      '\\b(?:do(?:es)?\\s+not|did\\s+not|can\\s+not|could\\s+not|will\\s+not|would\\s+not|should\\s+not|must\\s+not|may\\s+not|might\\s+not|is\\s+not|are\\s+not|was\\s+not|were\\s+not|cannot|[A-Za-z]+n\\x27?t|not|never)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
 -      '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持',
 -    ].join('|'), 'i'),
 +    match: /\b(?:strong[_\s-]?support|support)\b|强烈支持|强力支持|全力支持|支持|赞成|通过/i,
