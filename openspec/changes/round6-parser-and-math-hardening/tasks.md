@@ -6,12 +6,12 @@
 - [x] 1.2 Fix currency/unit, `roundCashflow2`, prototype-key, and gate/calc parity defects (`BUG-1021..1025`)
 - [x] 1.3 Fix `extractText` depth, BOM/flat `data.isError`, zstd magic collision, unavailable cataloged children, ISO time, dup `callId`, and `errorCode` alignment (`BUG-1020`, `1030..1033`)
 - [x] 1.4 Add 18 regression tests across 7 existing suites and update 2 synthetic ZIP test builders to emit real CRC32
-- [ ] 1.5 Pass `pnpm typecheck`, `pnpm lint`, `pnpm openspec:check`, commit checkpoint, run per-card `prove-red`, complete independent review, and archive
+- [x] 1.5 Resolve all 4 independent reviewer findings (`45d13e95`, `48df0663`), rebuild `lib/client.js` (`pnpm build:pack`), pass `pnpm typecheck`, `pnpm lint`, `pnpm openspec:check`, `pnpm test:spec`, `pnpm test:e2e`, and receive `APPROVED` from `subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d`
 
 ## 2. Sighting
 
 - [x] 2.1 Real entry: `extractPdfText`, `extractXlsxMarkdown`, `ingestToInbox`, `readZipEntries`, `parseUnitSpec`, `formulaUnitError`, `roundCashflow2`, `computeMetric`, `checkWhatIfScenario`, `runWhatIfCalc`, `readSessionHeader`, `readSessionTailText`, `childSessionsForRun`, `diagnoseRun`, `diagnoseExportZip` exercised directly
-- [ ] 2.2 Falsifier: per-card fix-only reverse patches verified RED→GREEN via `pnpm backlog:prove-red`
+- [x] 2.2 Falsifier: 18/18 per-card fix-only reverse patches verified RED→GREEN via `pnpm backlog:prove-red` (`task-939`)
 
 ## Delivery Record
 
@@ -22,10 +22,10 @@
 - 失败类: ReDoS / OOM / encryption bypass / silent data corruption / math drift / omitted child failure
 - 选层理由: 直接覆盖每个解析器、数学公式校验器与日志诊断适配器函数及端到端 `ingestToInbox` / `diagnoseRun` / `diagnoseExportZip`
 - 台阶: 2
-- 实际跑了什么: 10 targeted suites (`129/129` passed across `task-838`, `task-852`, `task-862`, `task-868`), `pnpm typecheck` (`PASS`)
-- 证据坐标: pending checkpoint commit + `prove-red` + reviewer ID
-- 先红检查: pending `pnpm backlog:prove-red`
-- 未执行的检查: `pnpm lint`, `pnpm test:spec`, `pnpm test:e2e`, `pnpm verify --strict-warnings`, `pnpm test:mutants`
+- 实际跑了什么: `pnpm test:spec` (1748/1749; rebuilt `lib/client.js` via `pnpm build:pack` → `client-modules.spec.ts` 5/5 pass), `pnpm test:e2e` (68/68 files, 646/646 pass), `pnpm typecheck` (`PASS`), `pnpm lint` (`PASS`), `pnpm backlog:prove-red` (`18/18` RED→GREEN in `task-939`)
+- 证据坐标: commits `beb75c05`, `45d13e95`, `572db871`, `48df0663`, `941ccf0f`; reviewer `subagent:017a2bc9-7316-48fa-b7fa-274f31545a1d` (`APPROVED`)
+- 先红检查: 18/18 individual `pnpm backlog:prove-red <stem>` runs exited 0 printing RED then GREEN
+- 未执行的检查: `pnpm verify --strict-warnings`, `pnpm test:mutants` (deferred to final Round 6 sweep after Changes 4–5)
 
 ## Deviation Register
 
