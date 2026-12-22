@@ -56,7 +56,7 @@ python3 -m venv human/
 
 ```diff
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
-index 68d21217..d13b6566 100644
+index 5c4d67ff..d13b6566 100644
 --- b/packages/bizsim-pack/src/hitl/egress.ts
 +++ a/packages/bizsim-pack/src/hitl/egress.ts
 @@ -12,7 +12,7 @@ import {
@@ -77,7 +77,7 @@ index 68d21217..d13b6566 100644
    unwrapStatementHead,
  } from '../lib/shell.ts'
  import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.ts'
-@@ -434,12 +434,12 @@ function nestedShellBodies(command: string): string[] {
+@@ -434,13 +434,13 @@ function nestedShellBodies(command: string): string[] {
    return scanNestedSubstitutions(command).bodies
  }
  
@@ -88,10 +88,12 @@ index 68d21217..d13b6566 100644
    if (!SHELLS.has(head)) return null
    for (let index = 0; index < args.length - 1; index += 1) {
 -    if (/^-(?=[a-z]*c)[a-z]+$/i.test(args[index] ?? '') || /^-command$/i.test(args[index] ?? '')) {
+-      return args[index + 1] === '--' ? (args[index + 2] ?? null) : (args[index + 1] ?? null)
 +    if (/^-[a-z]*c$/i.test(args[index] ?? '') || /^-command$/i.test(args[index] ?? '')) {
-       return args[index + 1] ?? null
++      return args[index + 1] ?? null
      }
    }
+   const hereString = args.indexOf('<<<')
 @@ -450,20 +450,20 @@ function wrappedShellScript(words: readonly string[]): string | null {
  
  /**
@@ -368,7 +370,7 @@ index 68d21217..d13b6566 100644
  function isReadOnlyArchiveOrPatch(head: string, args: readonly string[]): boolean {
    if (head === 'tar' || head === 'bsdtar' || head === 'gtar') {
 -    if (args.some(a => a === '--remove-files' || a === '--checkpoint-action' || a.startsWith('--checkpoint-action=')
--      || a === '--use-compress-program' || a.startsWith('--use-compress-program=') || a === '-I')) {
+-      || a === '--use-compress-program' || a.startsWith('--use-compress-program=') || /^-I/.test(a))) {
 -      return false
 -    }
 +    if (args.some(a => a === '--remove-files')) return false
@@ -407,7 +409,7 @@ index 68d21217..d13b6566 100644
 -  }
 -  if ((head === 'tar' || head === 'bsdtar' || head === 'gtar')
 -    && args.some(a => a === '--checkpoint-action' || a.startsWith('--checkpoint-action=')
--      || a === '--use-compress-program' || a.startsWith('--use-compress-program=') || a === '-I')) {
+-      || a === '--use-compress-program' || a.startsWith('--use-compress-program=') || /^-I/.test(a))) {
 -    return { touched: true, entry: null }
 -  }
 -  if (head === 'sort' && args.some(a => a === '--compress-program' || a.startsWith('--compress-program='))) {

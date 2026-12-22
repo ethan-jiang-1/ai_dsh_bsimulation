@@ -64,7 +64,7 @@ Boundary：只读命令（如 `cat pev/a/iter-1/VALIDATE.md`、`cat other/VALIDA
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/pev.ts a/packages/bizsim-pack/src/lib/gates/pev.ts
-index 38aa5df9..a9c58cf0 100644
+index 240c8134..a9c58cf0 100644
 --- b/packages/bizsim-pack/src/lib/gates/pev.ts
 +++ a/packages/bizsim-pack/src/lib/gates/pev.ts
 @@ -269,23 +269,15 @@ const SHELL_MUTATE = new RegExp([
@@ -83,7 +83,7 @@ index 38aa5df9..a9c58cf0 100644
 -    const validateValues = values.filter(value => /(?:^|\/)validate\.md$/i.test(value))
 -    if (validateValues.length === 0) continue
 -    const body = match[3] ?? ''
--    const varRef = new RegExp(`["']?\\$\\{?${name}\\}?["']?`)
+-    const varRef = new RegExp(`["']?\\$(?:\\{${name}\\}|${name}(?![A-Za-z0-9_]))["']?`)
 -    const redirectsVar = new RegExp(`(?:^|[\\s;|&(])(?:\\d+|&)?>>?\\s*["']?\\$\\{?${name}\\}?["']?`, 'i').test(body)
 -    if (redirectsVar || (writeVerb.test(body) && varRef.test(body))) {
 -      out.push(...validateValues)
