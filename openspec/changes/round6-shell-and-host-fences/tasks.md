@@ -4,12 +4,12 @@
 
 - [x] 1.1 Add regression tests for all 16 carried bugs across `tests/hitl/egress-edge-paths.spec.ts`, `tests/lib/host/host-role-guards.spec.ts`, `tests/lib/host/host-workspace.spec.ts`, `tests/lib/host/retry-breaker-edge-paths.spec.ts`, `tests/lib/run/transaction-matrix.spec.ts`, and `tests/lib/gates/pev-contract.e2e.ts`
 - [x] 1.2 Implement fail-closed fixes in `pev.ts`, `shell.ts`, `egress.ts`, `role-guard.ts`, `workspace.ts`, `write.ts`, and `retry-breaker.ts`; close `BUG-996` as `不修` (`artifact-gates.spec.ts:924`)
-- [ ] 1.3 Run `pnpm openspec:check`, `pnpm lint`, `pnpm typecheck`, commit checkpoint, generate per-card reverse patches, run `prove-red`, complete independent review, and archive
+- [x] 1.3 Resolve all 6 independent reviewer blockers (`fc095adc`), refresh reverse patches (`fa31ad0b`), sharpen `BUG-988` test (`0a5f7872`), pass `pnpm typecheck`, `pnpm lint`, `pnpm openspec:check`, and receive `APPROVED` from `subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d`
 
 ## 2. Sighting
 
 - [x] 2.1 Real entry: `answersWriteDecision` / `evaluateHostToolGuard` / `runGate(runDir, 'pev')` / `enterSession` / `writeTransaction` / `readRetryBreakerSnapshot` exercised directly in unit & e2e suites including `bash-differential.e2e.ts`
-- [ ] 2.2 Falsifier: per-card fix-only reverse patches verified RED→GREEN via `pnpm backlog:prove-red`
+- [x] 2.2 Falsifier: 16/16 per-card fix-only reverse patches verified RED→GREEN via `pnpm backlog:prove-red` (`task-689` for 15 cards + `task-700` for `BUG-988`)
 
 ## Delivery Record
 
@@ -18,12 +18,12 @@
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: gate bypass / host isolation leak / silent data drop / state desync
-- 选层理由: 直接覆盖 `answersWriteDecision`、`evaluateHostToolGuard`、`installHostToolGuards`、`runGate('pev')`、`enterSession`、`writeTransaction`、`readRetryBreakerSnapshot` 与真实 `/bin/bash -c` 差分测试
+- 选层理由: 直接覆盖 `answersWriteDecision`、`evaluateHostToolGuard`、`installHostToolGuards`、`runGate('pev')`、`enterSession`、`writeTransaction`、`readRetryBreakerSnapshot`、`scanShellWriteTargets` 与真实 `/bin/bash -c` 差分测试
 - 台阶: 2
-- 实际跑了什么: pending final checkpoint run (`tests/hitl/*.spec.ts`, `bash-differential.e2e.ts`, `tests/lib/host/*.spec.ts`, `transaction-matrix.spec.ts`, `artifact-gates.spec.ts`, `pev-contract.e2e.ts` — 188/188 passed)
-- 证据坐标: pending `prove-red` + reviewer ID
-- 先红检查: pending `pnpm backlog:prove-red`
-- 未执行的检查: `pnpm verify --strict-warnings`, `pnpm test`, `pnpm test:mutants` (deferred to final Round 6 sweep after Changes 3–5)
+- 实际跑了什么: `pnpm test:spec` (1729/1730 initially; caught async `withHome` bug in `host-session-link.spec.ts:454`, fixed via `withHomeAsync` → 17/17 pass), `pnpm test:e2e` (68/68 files, 645/645 pass), `pnpm typecheck` (`PASS`), `pnpm lint` (`PASS`), `pnpm backlog:prove-red` (`16/16` RED→GREEN in `task-689` + `task-700`)
+- 证据坐标: commits `3dbf783a`, `fc095adc`, `fa31ad0b`, `0a5f7872`; reviewer `subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d` (`APPROVED`)
+- 先红检查: 16/16 individual `pnpm backlog:prove-red <stem>` runs exited 0 printing RED then GREEN
+- 未执行的检查: `pnpm verify --strict-warnings`, `pnpm test:mutants` (deferred to final Round 6 sweep after Changes 3–5)
 
 ## Deviation Register
 

@@ -107,6 +107,17 @@ function withHome<T>(home: string, fn: () => T): T {
   }
 }
 
+async function withHomeAsync<T>(home: string, fn: () => Promise<T>): Promise<T> {
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    return await fn()
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
+}
+
 function project() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-'))
   const workspace = path.join(root, 'project')
@@ -451,7 +462,7 @@ test('view-mode enterSession never links unlinked state.json or logs session.lin
   }
   installSessionLink(ctx)
 
-  await withHome(home, async () => {
+  await withHomeAsync(home, async () => {
     const res = await enterSession(ctx, { sessionId: viewerId, run, mode: 'view' })
     assert.equal(res.error, undefined)
     assert.equal(res.run, run)
