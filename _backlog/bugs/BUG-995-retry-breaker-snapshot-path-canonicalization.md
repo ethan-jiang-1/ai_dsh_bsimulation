@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -43,11 +43,38 @@ readRetryBreakerSnapshot(tracker, 's1', symlinkedCase)  // null
 
 ## 修好判据
 
-- 永久回归: `tests/lib/host/retry-breaker-edge-paths.spec.ts` :: `readRetryBreakerSnapshot matches active trips across symlinked runDir aliases`
+- 永久回归: tests/lib/host/retry-breaker-edge-paths.spec.ts :: readRetryBreakerSnapshot matches active trips across symlinked runDir aliases
 
 ## 红绿证据
 
-- 待 `修就绪` / `已落修` 阶段补充先红/后绿及反向补丁。
+- 先红: 反向补丁回退生产修复后 `tests/lib/host/retry-breaker-edge-paths.spec.ts :: readRetryBreakerSnapshot matches active trips across symlinked runDir aliases` 失败（见 `pnpm backlog:prove-red BUG-995-retry-breaker-snapshot-path-canonicalization`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-995-retry-breaker-snapshot-path-canonicalization`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/host/retry-breaker.ts a/packages/bizsim-pack/src/host/retry-breaker.ts
+index 17068305..04fcad3e 100644
+--- b/packages/bizsim-pack/src/host/retry-breaker.ts
++++ a/packages/bizsim-pack/src/host/retry-breaker.ts
+@@ -1,6 +1,5 @@
+ import path from 'node:path'
+ import { lstatOrNull } from '../lib/case-ops.ts'
+-import { canonicalPath } from '../lib/paths.ts'
+ import { readJsonObject } from '../lib/read.ts'
+ import { isRecord } from '../lib/value.ts'
+ import { BIZSIM_ERROR_CODES, type ProjectionBreakerSnapshot } from '../shared/contracts.ts'
+@@ -307,8 +306,8 @@ export function readRetryBreakerSnapshot(
+   const active = tracker.streaks.get(sid)
+   if (!active || active.count < active.threshold) return null
+   if (typeof runDir === 'string' && runDir.trim() !== '') {
+-    const resolvedRun = canonicalPath(path.resolve(runDir))
+-    const activeResolved = active.stateRunDir ? canonicalPath(path.resolve(active.stateRunDir)) : null
++    const resolvedRun = path.resolve(runDir)
++    const activeResolved = active.stateRunDir ? path.resolve(active.stateRunDir) : null
+     if (activeResolved === null || activeResolved !== resolvedRun) return null
+     const fp = fingerprintStateFile(resolvedRun)
+     if (active.stateFingerprint !== null && fp !== active.stateFingerprint) {
+```
 
 ## 修复关联
 

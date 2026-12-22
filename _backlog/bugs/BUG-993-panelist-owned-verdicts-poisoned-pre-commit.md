@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -37,11 +37,81 @@ boundary：panelist 成功写入自己拥有的 verdict 文件后，仍须禁止
 
 ## 修好判据
 
-- 永久回归: `tests/lib/host/host-role-guards.spec.ts` :: failed or rejected panelist write does not permanently poison ownedVerdicts
+- 永久回归: tests/lib/host/host-role-guards.spec.ts :: failed or rejected panelist write does not permanently poison ownedVerdicts
 
 ## 红绿证据
 
-- 待 `修就绪` / `已落修` 阶段补充先红/后绿及反向补丁。
+- 先红: 反向补丁回退生产修复后 `tests/lib/host/host-role-guards.spec.ts :: failed or rejected panelist write does not permanently poison ownedVerdicts` 失败（见 `pnpm backlog:prove-red BUG-993-panelist-owned-verdicts-poisoned-pre-commit`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-993-panelist-owned-verdicts-poisoned-pre-commit`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/hitl/role-guard.ts a/packages/bizsim-pack/src/hitl/role-guard.ts
+index df311753..f1999091 100644
+--- b/packages/bizsim-pack/src/hitl/role-guard.ts
++++ a/packages/bizsim-pack/src/hitl/role-guard.ts
+@@ -51,10 +51,7 @@ const CRITIC_WORK_FILE_RE = /^work\/red-team\.md$/i
+ const PANEL_VERDICT_FILE_RE = /^panel\/verdicts\/[^/]+\.json$/i
+ const PANEL_VERDICTS_DIR_RE = /^panel\/verdicts(?:\/.*)?$/i
+ const PANELIST_ENCLOSING_DIRS_RE = /^(?:\.|panel)$/i
+-const VALIDATOR_ENCLOSING_DIRS_RE = new RegExp(
+-  '^(?:\\.|panel|pev(?:/[^/]+(?:/iter-\\d+)?)?|candidates(?:/[^/]+(?:/pev(?:/[^/]+(?:/iter-\\d+)?)?)?)?)$',
+-  'i',
+-)
++const VALIDATOR_ENCLOSING_DIRS_RE = /^(?:\.|panel|pev(?:\/[^/]+(?:\/iter-\d+)?)?|candidates(?:\/[^/]+(?:\/pev(?:\/c(?:\/iter-\d+)?)?)?)?)$/i
+ const PEV_VALIDATE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md$/i
+ const PEV_EXECUTE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/EXECUTE\.md$/i
+ const FINAL_DELIVERABLE_RE = /^deliverables\/FINAL[^/]*\.md$/i
+@@ -603,24 +600,6 @@ function resolveGuardToolsService(
+   return null
+ }
+ 
+-/** Release a panelist's verdict reservation when a tool write failed before creating the file. */
+-export function releasePanelistVerdictOnFailure(
+-  ownedVerdicts: Map<string, string>,
+-  sessionId: string | null | undefined,
+-  caseDir: string | null | undefined,
+-  relOrTarget: string | null | undefined,
+-): boolean {
+-  const ownerKey = sessionId ?? ANONYMOUS_PANELIST_KEY
+-  const reserved = ownedVerdicts.get(ownerKey)
+-  if (!reserved) return false
+-  if (typeof relOrTarget === 'string' && relOrTarget !== '' && canonicalPath(relOrTarget) !== reserved) return false
+-  if (caseDir) {
+-    const rel = path.relative(canonicalPath(caseDir), reserved).replaceAll('\\', '/')
+-    if (rel && !rel.startsWith('..') && caseFiles(caseDir).exists(rel)) return false
+-  }
+-  return ownedVerdicts.delete(ownerKey)
+-}
+-
+ /**
+  * Mount the unified monotonic `ctx.tools.guard()` fence on DSH `ToolsService`,
+  * returning an idempotent disposer for clean plugin-fiber teardown.
+@@ -630,23 +609,11 @@ export function installHostToolGuards(ctx: HostRoleGuardContext): () => void {
+   if (!tools) return () => {}
+   const ownedVerdicts = new Map<string, string>()
+   const disposeGuard = tools.guard(execution => evaluateHostToolGuard(ctx, execution, ownedVerdicts))
+-  const maybeOn = isRecord(ctx) && typeof ctx.on === 'function'
+-    ? (ctx.on as (event: string, listener: (exec: unknown, result: unknown) => void) => unknown)
+-    : null
+-  const offResult = maybeOn?.('tools/result', (exec, result) => {
+-    if (!isRecord(result) || result.isError !== true || !isRecord(exec)) return
+-    const meta = sessionMetaOf(exec.agent)
+-    const scope = fenceScopeOf(ctx, exec.agent)
+-    const reserved = ownedVerdicts.get(meta.sessionId ?? ANONYMOUS_PANELIST_KEY)
+-    if (!reserved) return
+-    releasePanelistVerdictOnFailure(ownedVerdicts, meta.sessionId, scope.run, reserved)
+-  })
+   let disposed = false
+   return () => {
+     if (disposed) return
+     disposed = true
+     ownedVerdicts.clear()
+-    if (typeof offResult === 'function') (offResult as () => void)()
+     disposeGuard()
+   }
+ }
+```
 
 ## 修复关联
 

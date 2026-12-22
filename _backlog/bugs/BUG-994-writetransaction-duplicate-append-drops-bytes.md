@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -44,11 +44,56 @@ writeTransaction(wdir, [
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/transaction-matrix.spec.ts` :: `writeTransaction preserves all bytes for duplicate append entries targeting one canonical file`
+- 永久回归: tests/lib/run/transaction-matrix.spec.ts :: writeTransaction preserves all bytes for duplicate append entries targeting one canonical file
 
 ## 红绿证据
 
-- 待 `修就绪` / `已落修` 阶段补充先红/后绿及反向补丁。
+- 先红: 反向补丁回退生产修复后 `tests/lib/run/transaction-matrix.spec.ts :: writeTransaction preserves all bytes for duplicate append entries targeting one canonical file` 失败（见 `pnpm backlog:prove-red BUG-994-writetransaction-duplicate-append-drops-bytes`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-994-writetransaction-duplicate-append-drops-bytes`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/write.ts a/packages/bizsim-pack/src/lib/write.ts
+index ef75f785..929c8ae6 100644
+--- b/packages/bizsim-pack/src/lib/write.ts
++++ a/packages/bizsim-pack/src/lib/write.ts
+@@ -140,9 +140,7 @@ export function writeTransaction(
+   assertExistingRootDir(rootDir)
+   const rename = deps.rename ?? fs.renameSync
+   const rejectSymlinks = deps.rejectSymlinks ?? true
+-  const plans: CommitPlan[] = []
+-  const pendingAppend = new Map<string, string>()
+-  for (const entry of entries) {
++  const plans: CommitPlan[] = entries.map((entry) => {
+     const { target, rel } = assertContainedPath(rootDir, entry.file, { rejectSymlinks })
+     const stat = fs.existsSync(target) ? fs.statSync(target) : null
+     // A directory or a special file where an artifact belongs is the write's
+@@ -153,20 +151,17 @@ export function writeTransaction(
+     }
+     const existed = stat !== null
+     const original = existed ? fs.readFileSync(target, 'utf8') : null
+-    const prior = pendingAppend.get(target)
+     const body = writerText(entry.text)
+-    const text = entry.append === true ? `${prior ?? original ?? entry.header ?? ''}${body}` : body
+-    pendingAppend.set(target, text)
+-    plans.push({
++    return {
+       rel,
+       file: target,
+-      text,
++      text: entry.append === true ? `${original ?? entry.header ?? ''}${body}` : body,
+       existed,
+       mode: existed ? (stat.mode & 0o777) : 0o600,
+       original,
+       tmp: '',
+-    })
+-  }
++    }
++  })
+   const temps: string[] = []
+   const renamed: CommitPlan[] = []
+   let current: CommitPlan | null = null
+```
 
 ## 修复关联
 

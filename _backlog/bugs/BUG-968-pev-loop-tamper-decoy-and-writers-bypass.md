@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P0
 source: contract
@@ -54,11 +54,66 @@ Boundary：只读命令（如 `cat pev/a/iter-1/VALIDATE.md`、`cat other/VALIDA
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/pev-contract.e2e.ts` :: `PEV detects VALIDATE.md loop tampering with decoys and non-redirect writers`
+- 永久回归: tests/lib/gates/pev-contract.e2e.ts :: PEV detects VALIDATE.md loop tampering with decoys and non-redirect writers
 
 ## 红绿证据
 
-待调查与修复。
+- 先红: 反向补丁回退生产修复后 `tests/lib/gates/pev-contract.e2e.ts :: PEV detects VALIDATE.md loop tampering with decoys and non-redirect writers` 失败（见 `pnpm backlog:prove-red BUG-968-pev-loop-tamper-decoy-and-writers-bypass`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-968-pev-loop-tamper-decoy-and-writers-bypass`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/pev.ts a/packages/bizsim-pack/src/lib/gates/pev.ts
+index 38aa5df9..a9c58cf0 100644
+--- b/packages/bizsim-pack/src/lib/gates/pev.ts
++++ a/packages/bizsim-pack/src/lib/gates/pev.ts
+@@ -269,23 +269,15 @@ const SHELL_MUTATE = new RegExp([
+   '|\\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\\b)',
+ ].join(''), 'i')
+ 
+-/** Bounded `for var in ...; do ... <write> "$var"; done` writes to VALIDATE.md. */
+-function shellLoopValidateTargets(command: string): string[] {
+-  const out: string[] = []
+-  const writeVerb = /\b(?:cp|mv|tee|install|dd|touch|rm|ln|truncate|chmod|sed\s+-i|perl|python3?|ruby|node)\b/i
++/** A bounded `for var in ...; do ... > "$var"; done` write to VALIDATE.md. */
++function shellLoopMutatesValidate(command: string): boolean {
+   for (const match of command.matchAll(/\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+([^;]+);?\s*do\b([\s\S]*?)\bdone\b/g)) {
+     const name = match[1] ?? ''
+     const values = (match[2] ?? '').trim().split(/\s+/).map(value => value.replace(/^['"]|['"]$/g, ''))
+-    const validateValues = values.filter(value => /(?:^|\/)validate\.md$/i.test(value))
+-    if (validateValues.length === 0) continue
+-    const body = match[3] ?? ''
+-    const varRef = new RegExp(`["']?\\$\\{?${name}\\}?["']?`)
+-    const redirectsVar = new RegExp(`(?:^|[\\s;|&(])(?:\\d+|&)?>>?\\s*["']?\\$\\{?${name}\\}?["']?`, 'i').test(body)
+-    if (redirectsVar || (writeVerb.test(body) && varRef.test(body))) {
+-      out.push(...validateValues)
+-    }
++    if (!values.some(value => /(?:^|\/)validate\.md$/i.test(value))) continue
++    if (new RegExp(`(?:^|[\\s;|&(])(?:\\d+|&)?>>?\\s*["']?\\$\\{?${name}\\}?["']?`, 'i').test(match[3] ?? '')) return true
+   }
+-  return out
++  return false
+ }
+ 
+ function toolInputText(input: unknown): string {
+@@ -381,10 +373,12 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
+       const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
+       return normalized.endsWith('/validate.md')
+     })
+-    const loopTargets = shellLoopValidateTargets(cmdText)
+-    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate || loopTargets.length > 0) {
+-      const resolvedLoopTargets = loopTargets.map(target => path.posix.resolve(workdir || '/', target))
+-      return { tool: name || 'bash', payload, targets: [...targets, ...resolvedLoopTargets] }
++    const loopWrite = shellLoopMutatesValidate(cmdText)
++    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate || loopWrite) {
++      const loopTarget = loopWrite
++        ? /(?:^|[\s"'])([^\s"';]*validate\.md)(?=$|[\s"';])/i.exec(cmdText)?.[1]
++        : undefined
++      return { tool: name || 'bash', payload, targets: loopTarget ? [...targets, path.posix.resolve(workdir || '/', loopTarget)] : targets }
+     }
+   }
+   return null
+```
 
 ## 修复关联
 
