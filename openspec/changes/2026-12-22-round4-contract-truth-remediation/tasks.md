@@ -35,10 +35,10 @@
 - 失败类: gate validation / projection truth / data loss / CLI option / UI derivation
 - 选层理由: seeded real gate/CLI/exported-function seams observe the exact contract without browser overhead.
 - 台阶: n/a
-- 实际跑了什么: targeted vitest suites (205 passed), `pnpm typecheck` PASS; full routed verification pending
+- 实际跑了什么: `pnpm test:spec` (177 files / 1715 passed); `pnpm test:e2e` (68 files / 644 passed); `pnpm test:checks` (110 files / 910 passed); `pnpm typecheck` PASS; `pnpm verify:fast` PASS
 - 证据坐标: named regressions and per-card reverse patches; runtime probe logs for BUG-950/964; logs runtime/logs/remediation-*.log
 - 先红检查: each regression fails before its production hunk and passes after; see per-card red/green logs.
-- 未执行的检查: test:spec, test:e2e, test:checks (final closeout pending)
+- 未执行的检查: none
 - 归属文件: `packages/bizsim-pack/scripts/bsim/commands/pack.ts`, `packages/bizsim-pack/src/client/contract/format.ts`, `packages/bizsim-pack/src/client/contract/stage-spine.ts`, `packages/bizsim-pack/src/cockpit/projection.ts`, `packages/bizsim-pack/src/cockpit/routes.ts`, `packages/bizsim-pack/src/lib/brief-render.ts`, `packages/bizsim-pack/src/lib/gates/final.ts`, `packages/bizsim-pack/src/lib/gates/panel.ts`, `packages/bizsim-pack/src/lib/gates/pev.ts`, `packages/bizsim-pack/src/lib/gates/sources.ts`, `packages/bizsim-pack/src/lib/ingest-ooxml.ts`, `packages/bizsim-pack/src/lib/ingest-pdf.ts`, `packages/bizsim-pack/src/lib/ingest.ts`, `packages/bizsim-pack/src/lib/pack.ts`, `packages/bizsim-pack/src/lib/trace.ts`, `packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts`, `tests/cli/commands.spec.ts`, `tests/contracts/stage-spine.spec.ts`, `tests/lib/cockpit/routes-adversarial.spec.ts`, `tests/lib/gates/artifact-gates.spec.ts`, `tests/lib/gates/round4-field-semantics.spec.ts`, `tests/lib/gates/sources.spec.ts`, `tests/lib/method/multi-period-cashflow.spec.ts`, `tests/lib/run/ingest.spec.ts`
 
 ## Deviation Register
