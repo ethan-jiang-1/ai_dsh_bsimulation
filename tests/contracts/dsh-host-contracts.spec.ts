@@ -21,6 +21,8 @@ const HOST_CONTRACT_OPTIONS: ts.CompilerOptions = {
 }
 
 let cachedHostProgram: ts.Program | null = null
+let cachedBaseHost: ts.CompilerHost | null = null
+const cachedHostSourceFiles = new Map<string, ts.SourceFile>()
 
 interface HostDiagnostic {
   code: number
@@ -28,9 +30,14 @@ interface HostDiagnostic {
   message: string
 }
 
-function compileVirtualHostProbe(probeName: string, probeSource: string): HostDiagnostic[] {
+function compileVirtualHostProbe(
+  probeName: string,
+  probeSource: string,
+  { onlyVirtual = false }: { onlyVirtual?: boolean } = {},
+): HostDiagnostic[] {
   const virtualPath = path.join(ROOT, 'tests/contracts', probeName).replaceAll('\\', '/')
-  const baseHost = ts.createCompilerHost(HOST_CONTRACT_OPTIONS, true)
+  if (!cachedBaseHost) cachedBaseHost = ts.createCompilerHost(HOST_CONTRACT_OPTIONS, true)
+  const baseHost = cachedBaseHost
   const host: ts.CompilerHost = {
     ...baseHost,
     fileExists: (fileName: string) => fileName.replaceAll('\\', '/') === virtualPath || baseHost.fileExists(fileName),
@@ -41,15 +48,21 @@ function compileVirtualHostProbe(probeName: string, probeSource: string): HostDi
       onError?: (message: string) => void,
       shouldCreateNewSourceFile?: boolean,
     ) => {
-      if (fileName.replaceAll('\\', '/') === virtualPath) {
+      const normalized = fileName.replaceAll('\\', '/')
+      if (normalized === virtualPath) {
         return ts.createSourceFile(fileName, probeSource, languageVersion, true, ts.ScriptKind.TS)
       }
-      return baseHost.getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile)
+      const cached = cachedHostSourceFiles.get(normalized)
+      if (cached) return cached
+      const sf = baseHost.getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile)
+      if (sf) cachedHostSourceFiles.set(normalized, sf)
+      return sf
     },
   }
   const program = ts.createProgram([virtualPath], HOST_CONTRACT_OPTIONS, host, cachedHostProgram ?? undefined)
   cachedHostProgram = program
-  return ts.getPreEmitDiagnostics(program).map(d => ({
+  const targetSf = onlyVirtual ? program.getSourceFile(virtualPath) : undefined
+  return ts.getPreEmitDiagnostics(program, targetSf).map(d => ({
     code: d.code,
     file: d.file?.fileName.replaceAll('\\', '/') ?? '',
     message: ts.flattenDiagnosticMessageText(d.messageText, '\n'),
@@ -182,7 +195,7 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
       reason: 'denied',
       info: { name: 'BizSimPolicyError', code: 123 },
     };
-  `)
+  `, { onlyVirtual: true })
   assert.ok(
     badDenyCode.some(d => /number.*string|Type 'number' is not assignable/i.test(d.message)),
     `expected TS diagnostic on numeric ToolErrorInfo.code, got ${JSON.stringify(badDenyCode)}`,
@@ -193,7 +206,7 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
     export const missingReason: PreToolDecision = {
       kind: 'deny',
     };
-  `)
+  `, { onlyVirtual: true })
   assert.ok(
     badDenyMissingReason.some(d => /reason/i.test(d.message)),
     `expected TS diagnostic on missing deny reason, got ${JSON.stringify(badDenyMissingReason)}`,
@@ -204,7 +217,7 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
     export function badPublish(inspector: InspectorService) {
       inspector.publish(123, { ok: true });
     }
-  `)
+  `, { onlyVirtual: true })
   assert.ok(
     badInspector.some(d => /number|string/i.test(d.message)),
     `expected TS diagnostic on non-string InspectorService.publish topic, got ${JSON.stringify(badInspector)}`,
@@ -217,7 +230,7 @@ test('live host .ts modules compile cleanly against real vendor/dsh .d.ts contra
       path: '/bizsim/projection',
       handler: () => {},
     };
-  `)
+  `, { onlyVirtual: true })
   assert.ok(
     badRouteKind.some(d => /wildcard|WebRouteKind|kind/i.test(d.message)),
     `expected TS diagnostic on invalid WebRoute.kind, got ${JSON.stringify(badRouteKind)}`,

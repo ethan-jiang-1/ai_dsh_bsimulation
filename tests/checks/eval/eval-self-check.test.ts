@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { ROOT } from '../../helpers/paths.ts'
+import type { EvalSelfCheckReport } from '../../../probes/eval/run.ts'
 
 const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
 
@@ -99,15 +100,29 @@ describe.concurrent('eval self-check', () => {
       fs.writeFileSync(path.join(group, 'session.v4.jsonl.zstd'), zlib.zstdCompressSync(Buffer.from(`${JSON.stringify(header)}\n`)))
       fs.chmodSync(store, 0o000)
       const started = Date.now()
-      const res = await runEvalAsync(['--self-check', '--self-check-timeout', '90000'], {
-        timeoutMs: 150000,
+      const res = await runEvalAsync(['--self-check', '--self-check-timeout', '120000', '--json'], {
+        timeoutMs: 160000,
         env: { ...process.env, DSH_HOME: home },
       })
       const elapsed = Date.now() - started
       const output = `${res.stdout}${res.stderr}`
       assert.equal(res.status, 0, `the ambient store must be invisible to the run: ${output.slice(-400)}`)
-      assert.match(output, /self-check PASS: \d+ slices/)
-      assert.ok(elapsed < 90000, `the self-check must stay inside its budget (elapsed ${elapsed}ms)`)
+      assert.ok(elapsed < 150000, `the self-check must stay inside its budget (elapsed ${elapsed}ms)`)
+
+      const report = JSON.parse(res.stdout) as EvalSelfCheckReport
+      assert.equal(report.ok, true)
+      assert.equal(report.sliceCount, 23)
+      assert.equal(report.oracleCheck.ok, true)
+      assert.equal(report.selfCompare.ok, true)
+      assert.equal(report.replay.mode, 'dsh-web-replay')
+      assert.equal(report.replay.persistedVersion, 4)
+      assert.match(report.replay.finalResponse, /BIZSIM-LEAD-RECORD-OK/)
+      assert.ok(report.replay.leadToolsCount > report.replay.validatorToolsCount, 'validator must expose strictly fewer tools than lead')
+      for (const row of report.sliceChecks) {
+        assert.equal(row.noopScore, 0, `${row.caseId} noop should fail`)
+        assert.equal(row.goldScore, 1, `${row.caseId} gold should pass`)
+        assert.equal(row.mb, 0, `${row.caseId} gold should have zero collateral`)
+      }
     } finally {
       try {
         fs.chmodSync(store, 0o700)

@@ -2,6 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   ASYNC_GATE_LIST,
+  defaultAsyncGateConcurrency,
   GATE_LIST,
   runAllGates,
   runAllGatesConcurrently,
@@ -137,4 +138,30 @@ test('GATE_LIST stays capped at <= 32 while keeping node-next-types and export-j
     assert.ok(syncNames.has(retained), `GATE_LIST must retain ${retained}`)
     assert.ok(asyncNames.has(retained), `ASYNC_GATE_LIST must retain ${retained}`)
   }
+})
+
+test('runAllGatesConcurrently caps in-flight async-first gates while preserving declaration order', async () => {
+  const defaultLimit = defaultAsyncGateConcurrency()
+  assert.ok(defaultLimit >= 2 && defaultLimit <= 4, `expected defaultAsyncGateConcurrency in [2,4], got ${defaultLimit}`)
+
+  let inFlight = 0
+  let peak = 0
+  const makeSlow = (name: string): AsyncGateEntry => [name, async () => {
+    inFlight += 1
+    if (inFlight > peak) peak = inFlight
+    await new Promise(resolve => setTimeout(resolve, 25))
+    inFlight -= 1
+    return { ok: true, errors: [] }
+  }]
+  const gates: readonly AsyncGateEntry[] = [
+    makeSlow('static-shapes'),
+    makeSlow('node-next-types'),
+    makeSlow('dup'),
+    makeSlow('lint'),
+    makeSlow('openspec'),
+  ]
+  const res = await runAllGatesConcurrently(ROOT, gates, { maxConcurrency: 2 })
+  assert.equal(res.ok, true)
+  assert.ok(peak <= 2, `expected peak concurrency <= 2, got ${peak}`)
+  assert.deepEqual(res.results.map(g => g.name), ['static-shapes', 'node-next-types', 'dup', 'lint', 'openspec'])
 })

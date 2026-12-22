@@ -290,7 +290,7 @@ Any change touching `packages/bizsim-pack/src/client/**`, `packages/bizsim-pack/
 ```sh
 pnpm test:spec      # the cheap lane while iterating
 pnpm test:e2e       # the suites that spawn the product
-pnpm verify:closeout # structure gates + all lanes with the coverage ledger before archiving code changes
+pnpm verify:closeout # path-scoped closeout via lane-router.ts + byte-digest receipts (--full runs verify + test:coverage)
 pnpm test           # all lanes, one process
 pnpm test:mutants   # canonical defect kill-rate baseline (clean tree; pre-push/CI/release)
 pnpm test:coverage  # all lanes + per-file ledger & branch floor in checks/quality/coverage-baseline.json (client: test:coverage:client)

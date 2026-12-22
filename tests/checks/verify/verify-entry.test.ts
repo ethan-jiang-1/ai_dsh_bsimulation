@@ -135,9 +135,11 @@ test('the verify evidence lines name only registered gates and page behavior is 
 
 test('dev-loop gate table aligns with the pre-push router, CI dsh-page checkout depth, and single-command vendor:build', () => {
   const prePush = fs.readFileSync(path.join(ROOT, 'tools/dev/hooks/pre-push'), 'utf8')
-  const router = fs.readFileSync(path.join(ROOT, 'tools/dev/pre-push.ts'), 'utf8')
+  const router = fs.readFileSync(path.join(ROOT, 'tools/dev/lane-router.ts'), 'utf8')
+  const prePushEntry = fs.readFileSync(path.join(ROOT, 'tools/dev/pre-push.ts'), 'utf8')
   const devLoop = fs.readFileSync(path.join(ROOT, 'docs/engineering/dev-loop.md'), 'utf8')
   assert.match(prePush, /tools\/dev\/pre-push\.ts/, 'pre-push must invoke the router')
+  assert.match(prePushEntry, /lane-router\.ts/, 'pre-push entry must consume lane-router.ts')
   assert.ok(devLoop.includes('pnpm verify --strict-warnings'), 'dev-loop must document the full verify command')
   assert.match(router, /'verify', '--strict-warnings'/, 'router must carry the full verify command')
   for (const cmd of ['test:coverage', 'test:mutants', 'test:client:whole', 'test:page']) {
@@ -171,8 +173,11 @@ test('performance & hygiene anti-regression guards stay pinned (fast pre-commit,
   assert.ok(pkg.scripts?.['verify:commit'], 'package.json must expose verify:commit')
   assert.ok(pkg.scripts?.['verify:ci'], 'package.json must expose verify:ci')
   const closeout = pkg.scripts?.['verify:closeout'] ?? ''
-  assert.match(closeout, /\bverify\b/, 'verify:closeout must include the structural verify gate')
-  assert.match(closeout, /\btest:coverage\b/, 'verify:closeout must include every lane and the coverage ledger')
+  assert.match(closeout, /tools\/dev\/verify-closeout\.ts/, 'verify:closeout must delegate to tools/dev/verify-closeout.ts')
+  const closeoutSrc = fs.readFileSync(path.join(ROOT, 'tools/dev/verify-closeout.ts'), 'utf8')
+  assert.match(closeoutSrc, /lane-router\.ts/, 'verify-closeout must consume lane-router.ts')
+  const laneRouterSrc = fs.readFileSync(path.join(ROOT, 'tools/dev/lane-router.ts'), 'utf8')
+  assert.match(laneRouterSrc, /CLOSEOUT_FULL_COMMANDS[\s\S]*?'test:coverage'/, 'verify:closeout --full must include test:coverage')
   assert.equal(pkg.scripts?.['test:census'], undefined, 'retired test:census script must not be re-introduced')
 
   for (const retired of [

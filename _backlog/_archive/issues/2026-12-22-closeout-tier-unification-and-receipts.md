@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-22
 type: Task
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:6c07b10c-bf74-4c49-8308-fa90fe2aae05
+review_note: AC1: tools/dev/lane-router.ts + tools/dev/verify-closeout.ts + package.json; AC2: tools/dev/closeout-receipt.ts + tests/checks/dev/closeout-receipt.test.ts + tools/openspec/archive-change.ts + tools/dev/pre-push.ts; AC3: tests/checks/eval/eval-self-check.test.ts + tests/contracts/dsh-host-contracts.spec.ts + tests/contracts/dsh-client-contracts.spec.ts + checks/gates/index.ts + tests/checks/verify/local-gates.test.ts; AC4: pnpm verify:closeout measured in openspec/changes/closeout-tier-unification-and-receipts/tasks.md (docs cold 19.8-22.9s, hit 0.96s env -u CI, tools cold 94.1-111.0s vs 304s before); AC5: docs/engineering/dev-loop.md + docs/engineering/testing.md + tools/dev/README.md + tests/checks/README.md + tests/checks/verify/verify-entry.test.ts, pnpm verify --strict-warnings 32/32 PASS, pnpm test:checks 108/108 PASS, reviewer APPROVED.
 ---
 
 # Issue: Closeout Wave 2: unify lane-router tiers, add content-addressed receipts, and remove compute bottlenecks
@@ -56,3 +60,7 @@ Wave 1 归档后移至 `待落地`，通过 `pnpm openspec:new closeout-tier-uni
 - why_this_many: 统一路由、内容寻址收据与四块计算去肥共同实现“closeout 按面付费且同内容免重跑”，属同一验证执行层变化。
 - not_split_because: 路由与收据直接决定 `verify-closeout.ts` 跑什么及何时命中缓存，性能去肥在同一验收度量下核对前后收益，合一落地可避免中间反复改契约。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `closeout-tier-unification-and-receipts` (archived 2026-12-22)

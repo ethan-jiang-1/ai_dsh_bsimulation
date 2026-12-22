@@ -1,3 +1,4 @@
+import os from 'node:os'
 import { beginVerifyCache, endVerifyCache, repoRoot } from './lib.ts'
 import { checkBaselineGuard } from './baseline-guard.ts'
 import { checkComplexity } from './complexity.ts'
@@ -254,6 +255,10 @@ export function runAllGates(
  */
 export const SEQUENTIAL_GATES: readonly string[] = ['pack', 'pack-artifact', 'pack-install']
 
+export function defaultAsyncGateConcurrency(): number {
+  return Math.max(2, Math.min(4, os.availableParallelism()))
+}
+
 function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
   return typeof value === 'object' && value !== null && 'then' in value && typeof value.then === 'function'
 }
@@ -261,7 +266,7 @@ function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
 function startGateEntry(
   [name, fn]: AsyncGateEntry,
   root: string,
-  opts: { skip: readonly string[]; fast: boolean; strictRelease: boolean },
+  opts: { skip: readonly string[]; fast: boolean; strictRelease: boolean; noWrite: boolean },
 ): GateRunResult | Promise<GateRunResult> {
   const started = Date.now()
   try {
@@ -281,11 +286,12 @@ function startGateEntry(
 export async function runAllGatesConcurrently(
   root: string = repoRoot(),
   gateList: readonly AsyncGateEntry[] | null = null,
-  { skip = [], fast = false, strictRelease = false, noWrite = false }: {
+  { skip = [], fast = false, strictRelease = false, noWrite = false, maxConcurrency }: {
     skip?: readonly string[]
     fast?: boolean
     strictRelease?: boolean
     noWrite?: boolean
+    maxConcurrency?: number
   } = {},
 ): Promise<RunAllGatesResult> {
   const all = gateList ?? ASYNC_GATE_LIST
@@ -293,47 +299,75 @@ export async function runAllGatesConcurrently(
   const gates = all.filter(([name]) => !skip.includes(name))
   const sequential = gates.filter(([name]) => SEQUENTIAL_GATES.includes(name))
   const concurrent = gates.filter(([name]) => !SEQUENTIAL_GATES.includes(name))
-  const orderedConcurrent = [
-    ...concurrent.filter(([name]) => ASYNC_FIRST_GATES.has(name)),
-    ...concurrent.filter(([name]) => !ASYNC_FIRST_GATES.has(name)),
-  ]
+  const asyncFirst = concurrent.filter(([name]) => ASYNC_FIRST_GATES.has(name))
+  const syncFirst = concurrent.filter(([name]) => !ASYNC_FIRST_GATES.has(name))
 
   const byName = new Map<string, GateRunResult>()
-  const pending: Promise<void>[] = []
   const runOpts = { skip, fast, strictRelease, noWrite }
+  const limit = maxConcurrency !== undefined && Number.isFinite(maxConcurrency) && maxConcurrency >= 1
+    ? Math.floor(maxConcurrency)
+    : defaultAsyncGateConcurrency()
+
+  const queue: Array<() => Promise<void>> = []
+  let active = 0
+  let resolveAll!: () => void
+  const allDone = new Promise<void>((resolve) => { resolveAll = resolve })
+
+  const pump = (): void => {
+    while (active < limit && queue.length > 0) {
+      const task = queue.shift()
+      if (!task) break
+      active += 1
+      void task().finally(() => {
+        active -= 1
+        pump()
+        if (active === 0 && queue.length === 0) resolveAll()
+      })
+    }
+    if (active === 0 && queue.length === 0) resolveAll()
+  }
+
+  const extraPending: Promise<void>[] = []
 
   beginVerifyCache(root)
   try {
-    const runSequential = async (): Promise<void> => {
-      for (const entry of sequential) {
+    if (sequential.length > 0) {
+      queue.push(async () => {
+        for (const entry of sequential) {
+          const outcome = startGateEntry(entry, root, runOpts)
+          const settled = isPromiseLike(outcome) ? await outcome : outcome
+          byName.set(entry[0], settled)
+        }
+      })
+    }
+    for (const entry of asyncFirst) {
+      queue.push(async () => {
         const outcome = startGateEntry(entry, root, runOpts)
         const settled = isPromiseLike(outcome) ? await outcome : outcome
         byName.set(entry[0], settled)
-      }
+      })
     }
-    if (sequential.length > 0) {
-      pending.push(runSequential())
-    }
+    // Kick off up to `limit` subprocess-backed tasks before running sync gates
+    // so heavy children overlap while sync gates record their own durationMs.
+    pump()
 
     let lastYield = Date.now()
-    for (const entry of orderedConcurrent) {
+    for (const entry of syncFirst) {
       const outcome = startGateEntry(entry, root, runOpts)
       if (isPromiseLike(outcome)) {
-        pending.push(outcome.then((settled) => {
+        extraPending.push(outcome.then((settled) => {
           byName.set(entry[0], settled)
         }))
         continue
       }
       byName.set(entry[0], outcome)
-      // Yield periodically while async chains (e.g. pack -> pack-artifact -> pack-install)
-      // are awaiting child transitions so they advance without waiting for every sync gate.
-      if (pending.length > 0 && Date.now() - lastYield >= 50) {
+      if ((active > 0 || extraPending.length > 0) && Date.now() - lastYield >= 50) {
         await new Promise<void>(resolve => setImmediate(resolve))
         lastYield = Date.now()
       }
     }
 
-    await Promise.all(pending)
+    await Promise.all([allDone, ...extraPending])
   } finally {
     endVerifyCache()
   }

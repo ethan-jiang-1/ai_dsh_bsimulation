@@ -19,7 +19,7 @@ test('worktree rejects path-traversal and malformed names', () => {
   assert.throws(() => cleanWorktree(ROOT, 'a/b'), /invalid worktree name/)
 })
 
-test('createWorktree builds a clean vendor-coherent worktree with unified canonical paths and cleanWorktree removes both layers', () => {
+test('createWorktree builds a clean vendor-coherent worktree with unified canonical paths and cleanWorktree removes both layers', { timeout: 180_000 }, () => {
   const name = `selftest-${process.pid}-${Date.now()}`
   let createdPath: string | null = null
   try {

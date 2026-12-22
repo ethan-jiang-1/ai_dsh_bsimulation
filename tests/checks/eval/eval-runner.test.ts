@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { computeEvalSetSha, loadEvalCases } from '../../../probes/eval/fixtures.ts'
-import { main as evalMain, resolveCredentialConfig, runLiveEval, runSelfCheck } from '../../../probes/eval/run.ts'
+import { main as evalMain, resolveCredentialConfig, runLiveEval } from '../../../probes/eval/run.ts'
 import { ROOT } from '../../helpers/paths.ts'
 
 const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
@@ -88,22 +88,5 @@ test('--list and --compare report expected exit codes cleanly', async () => {
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
-  }
-})
-
-test('runSelfCheck calibrates all 23 slices (No-op=0, Gold=1) and runs keyless DSH web-profile replay', { timeout: 180_000 }, async () => {
-  const res = await runSelfCheck()
-  assert.equal(res.ok, true)
-  assert.equal(res.sliceCount, 23)
-  assert.equal(res.oracleCheck.ok, true)
-  assert.equal(res.selfCompare.ok, true)
-  assert.equal(res.replay.mode, 'dsh-web-replay')
-  assert.equal(res.replay.persistedVersion, 4)
-  assert.match(res.replay.finalResponse, /BIZSIM-LEAD-RECORD-OK/)
-  assert.ok(res.replay.leadToolsCount > res.replay.validatorToolsCount, 'validator must expose strictly fewer tools than lead')
-  for (const row of res.sliceChecks) {
-    assert.equal(row.noopScore, 0, `${row.caseId} noop should fail`)
-    assert.equal(row.goldScore, 1, `${row.caseId} gold should pass`)
-    assert.equal(row.mb, 0, `${row.caseId} gold should have zero collateral`)
   }
 })

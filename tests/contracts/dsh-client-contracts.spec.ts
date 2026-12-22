@@ -619,7 +619,9 @@ test('recursive vendor/dsh SlotMap walk validates every client slot registration
  * 2) `vendor/dsh/packages/<...>/lib/typert.remote-client.d.ts`:
  *    - keys of `interface TypertRemoteNamespaceMap` registered as `remote.<ns>`
  */
+let cachedDshClientServices: Set<string> | null = null
 function collectDshClientServices(): Set<string> {
+  if (cachedDshClientServices) return cachedDshClientServices
   const services = new Set<string>()
   const walkFiles = (dir: string, pred: (full: string) => boolean, out: string[] = []): string[] => {
     if (!fs.existsSync(dir)) return out
@@ -689,6 +691,7 @@ function collectDshClientServices(): Set<string> {
     visit(sf)
   }
 
+  cachedDshClientServices = services
   return services
 }
 

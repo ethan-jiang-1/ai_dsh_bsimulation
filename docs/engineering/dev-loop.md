@@ -45,13 +45,18 @@ Release/handoff settlement (`pnpm export-dist` and `pnpm test:mutants --record-b
 
 `pnpm verify` is a structure/static gate and does not run test lanes. For a
 change whose `Delivery Record.影响面` touches `packages/bizsim-pack/src/` or
-`packages/bizsim-pack/scripts/`, register the full closeout check with
-`pnpm verify:closeout` (`verify` + `test:coverage`: all lanes plus the per-file
-coverage ledger, or explicitly name `test:spec` and `test:e2e`) before archiving;
-`pnpm test` or `verify:closeout` also satisfies the closeout evidence check. The
+`packages/bizsim-pack/scripts/`, run `pnpm verify:closeout`
+(`tools/dev/verify-closeout.ts`, backed by `tools/dev/lane-router.ts` and
+content-addressed receipts in `runtime/cache/closeout-receipts/`) before
+archiving: it scopes checks to the changed surface (`pack` runs
+`verify --strict-warnings` + `test:spec` + `test:e2e`, plus `test:evidence` for
+scaffold/evidence, `test:checks` for mixed checks/tools/release, and
+`test:client:whole` + `test:page` for UI; `checks`/`docs` run `verify:fast` +
+`test:checks`/`test:docs`; `--full` runs `verify --strict-warnings` +
+`test:coverage`). `CI` truthy or `--no-cache` always bypasses receipts. The
 closeout-shape gate rejects a checked Delivery Record that only says `verify`;
-docs/tools-only changes are exempt. This does not change pre-push lane routing or
-the CI coverage matrix.
+docs/tools-only changes are exempt. CI retains the full `test:coverage` +
+`test:mutants` matrix.
 
 The full tarball install gate is `pack-install` in `pnpm verify`; `pnpm test --all`
 also runs a separate entry-lane tarball install (`tests/entry/`). See
@@ -110,7 +115,7 @@ this guide links the rule instead of restating its parameters.
 
 ```sh
 pnpm verify
-pnpm verify:closeout # verify + all test lanes with coverage ledger before archiving a code change
+pnpm verify:closeout # path-scoped closeout via lane-router.ts + byte-digest receipts (--full runs verify + test:coverage)
 pnpm test:spec       # the cheap lane while iterating
 pnpm test            # all lanes before push
 pnpm openspec:rejected --domain <d>  # active R-NNN guardrails + linked triggers

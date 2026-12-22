@@ -40,6 +40,13 @@ import { findPrunedChangeCollision, readOpenspecLedgerStrict } from './archive-l
 import { errorMessageOf } from '../lib/errors.ts'
 import type { Card } from '../backlog/card.ts'
 import { cleanWorktree, createWorktree } from '../dev/worktree.ts'
+import {
+  DOC_MAPS_RECEIPT_KEY,
+  computeCloseoutDigests,
+  hasCommandReceipt,
+  isCacheBypassed,
+  recordCommandReceipt,
+} from '../dev/closeout-receipt.ts'
 import { findCard, linkCard, moveCard } from '../backlog/move.ts'
 import { field, namedChangesOf, readCard, reviewErrors, section } from '../backlog/card.ts'
 
@@ -261,7 +268,7 @@ export function closeout(root: string, {
     })
     if (rejectedErrors.length > 0) throw new Error(`cannot archive ${id}: ${rejectedErrors.join('; ')}`)
     if ((diffFiles ?? []).some(file => file.startsWith('packages/bizsim-pack/'))) {
-      settlementNotice = 'pack changed: verify `pnpm verify --strict-warnings && pnpm test:spec && pnpm test:client:whole` (CI/release owns `pnpm test:coverage`, `pnpm export-dist`, and `pnpm test:mutants --record-baseline`)'
+      settlementNotice = 'pack changed: run `pnpm verify:closeout` (`pnpm verify --strict-warnings && pnpm test:spec && pnpm test:e2e`, plus UI checks when applicable; CI/release owns `pnpm test:coverage`, `pnpm export-dist`, and `pnpm test:mutants --record-baseline`)'
     }
     archiveFn(root, id, { skipSpecs })
     indexFn(root)
@@ -328,10 +335,11 @@ export function isolatedWorktreeName(id: string, pid: number = process.pid): str
 function main(): void {
   const [id, ...rest] = process.argv.slice(2)
   if (!id || id.startsWith('-')) {
-    console.error('usage: node tools/openspec/archive-change.ts <change-id> [--skip-specs] [--isolated] [--issue <card-id>] [--close --review agent|user|skipped --reviewer <who> --note <why>]')
+    console.error('usage: node tools/openspec/archive-change.ts <change-id> [--skip-specs] [--isolated] [--no-cache] [--issue <card-id>] [--close --review agent|user|skipped --reviewer <who> --note <why>]')
     process.exit(2)
   }
   const isolated = rest.includes('--isolated')
+  const noCache = rest.includes('--no-cache')
   const root = repoRoot()
   let isolatedName: string | null = null
   const prevScope = process.env.BSIM_CHANGE_SCOPE
@@ -353,7 +361,14 @@ function main(): void {
     // when the author has moved on). Under `--isolated`, the guard runs in a
     // clean worktree and `BSIM_CHANGE_SCOPE=committed` scopes `checkOpenSpec`
     // so foreign untracked/dirty WIP cannot poison the archive.
-    assertDocMapsGreen({ root: guardRoot })
+    const bypassed = isCacheBypassed({ noCache })
+    const docMapsDigests = bypassed ? null : computeCloseoutDigests(guardRoot)
+    if (bypassed || !hasCommandReceipt(guardRoot, DOC_MAPS_RECEIPT_KEY, { digests: docMapsDigests, storeRoot: root })) {
+      assertDocMapsGreen({ root: guardRoot })
+      if (!bypassed) recordCommandReceipt(guardRoot, DOC_MAPS_RECEIPT_KEY, { digests: docMapsDigests, storeRoot: root })
+    } else {
+      process.stdout.write(`openspec:archive: receipt hit: ${DOC_MAPS_RECEIPT_KEY}\n`)
+    }
     const result = closeout(root, {
       id,
       skipSpecs: rest.includes('--skip-specs'),
