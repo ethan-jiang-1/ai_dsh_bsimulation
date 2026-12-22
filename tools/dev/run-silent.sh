@@ -75,22 +75,29 @@ if [[ "$timeout_s" -gt 0 ]]; then
   set -m
   ( exec "$@" >"$log_file" 2>&1 </dev/null ) &
   cmd_pid=$!
-  ( sleep "$timeout_s"
-    : >"$timeout_flag"
-    kill -TERM -- "-$cmd_pid" 2>/dev/null
-    sleep 3
-    kill -KILL -- "-$cmd_pid" 2>/dev/null
-  ) >/dev/null 2>&1 &
-  watch_pid=$!
   set +m
+  # Single-process watchdog (no child `sleep` to orphan on fast exit or bash
+  # 3.2 setpgid/fork races). Killing $watch_pid atomically removes the timer.
+  node -e '
+    const fs = require("node:fs");
+    const [flag, pidRaw, secsRaw] = process.argv.slice(1);
+    const pid = Number(pidRaw);
+    const ms = Number(secsRaw) * 1000;
+    const t = setTimeout(() => {
+      try { fs.writeFileSync(flag, "1"); } catch {}
+      try { process.kill(-pid, "SIGTERM"); } catch {}
+      setTimeout(() => {
+        try { process.kill(-pid, "SIGKILL"); } catch {}
+        process.exit(0);
+      }, 3000);
+    }, ms);
+    void t;
+  ' "$timeout_flag" "$cmd_pid" "$timeout_s" >/dev/null 2>&1 </dev/null &
+  watch_pid=$!
   wait "$cmd_pid" 2>/dev/null
   rc=$?
-  # Kill the watchdog group before and after waiting so even if the first
-  # group signal raced with the watchdog's setpgid()/fork(), any child left
-  # in PGID=$watch_pid is guaranteed dead once wait returns.
-  kill -KILL -- "-$watch_pid" 2>/dev/null || kill -KILL "$watch_pid" 2>/dev/null
-  wait "$watch_pid" 2>/dev/null
-  kill -KILL -- "-$watch_pid" 2>/dev/null || true
+  kill -KILL "$watch_pid" 2>/dev/null || true
+  wait "$watch_pid" 2>/dev/null || true
   timed_out=0
   if [[ -f "$timeout_flag" ]]; then
     timed_out=1
