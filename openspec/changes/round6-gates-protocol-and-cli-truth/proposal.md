@@ -21,13 +21,11 @@ Round 6 adversarial auditing filed 32 P0/P1 defects across the deterministic gat
 
 ### New Capabilities
 
-- none (pack bug-fix change; `skip_specs: true` with `x-conforms-to`)
+- none
 
 ### Modified Capabilities
 
-- `run/gates`: publish receipt/status, panel negation, placeholder/ID grammar, basis/plan/final/brief/structure parity, manual/prompt drift (`skip_specs: true`)
-- `run/protocol`: `research accept`, `checkReview`, `digest`, `pack-id`, `routeExhausted`
-- `run/lifecycle`: `case-export`, `case-tar`, `write.ts` rollback, `case-archive` staged purge, `case-create` reservation, `workspace` ancestor lookup, `adopt`, CLI flags/`--json`
+- none
 
 ## Impact
 
@@ -40,7 +38,7 @@ Round 6 adversarial auditing filed 32 P0/P1 defects across the deterministic gat
 - source_issue: `BUG-1000-research-accept-blocked-revoked-approval`
 - change_count: 1
 - this_change: `round6-gates-protocol-and-cli-truth`
-- carried_issues: `BUG-969`, `BUG-970`, `BUG-971`, `BUG-972`, `BUG-973`, `BUG-974`, `BUG-975`, `BUG-976`, `BUG-977`, `BUG-978`, `BUG-979`, `BUG-980`, `BUG-997`, `BUG-998`, `BUG-999`, `BUG-1001`, `BUG-1002`, `BUG-1003`, `BUG-1004`, `BUG-1005`, `BUG-1006`, `BUG-1007`, `BUG-1008`, `BUG-1009`, `BUG-1010`, `BUG-1011`, `BUG-1012`, `BUG-1013`, `BUG-1014`, `BUG-1015`, `BUG-1061`
+- carried_issues: `BUG-969-panel-unanimous-support-negation-bypass`, `BUG-970-panel-oppose-conditional-contradiction-bypass`, `BUG-971-brief-readiness-hardcoded-status-column`, `BUG-972-unbounded-id-regexes-false-reject-prose`, `BUG-973-final-evidence-map-placeholder-ref-columns`, `BUG-974-plan-unknown-placeholder-and-multiline-objective`, `BUG-975-basis-hardcoded-id-column-zero`, `BUG-976-run-question-greedy-angle-bracket-regex`, `BUG-977-brief-core-hollow-refs-and-non-array-conditions`, `BUG-978-document-comment-close-fence-open-desync`, `BUG-979-zero-width-space-placeholder-bypass`, `BUG-980-panel-strong-oppose-negated-no-evidence-pass`, `BUG-997-publish-foreign-watermark-receipt-bypass`, `BUG-998-publish-unreadable-log-null-seq-receipt`, `BUG-999-publish-v9-blocked-superseded-bypass`, `BUG-1001-check-review-stress-test-candidates-drift`, `BUG-1002-case-export-validate-manifest-drops-pack`, `BUG-1003-case-tar-trailing-space-and-build-dups`, `BUG-1004-digest-key-order-and-swallowed-grammar-error`, `BUG-1005-rotate-iteration-dirs-partial-cpsync-rollback`, `BUG-1007-cli-json-ignored-trace-brief-write`, `BUG-1008-ancestor-workspace-lookup-crashes-on-runs-file`, `BUG-1009-purge-case-writes-audit-before-delete`, `BUG-1010-navigation-ignores-route-exhausted`, `BUG-1011-pack-id-accepted-ignores-assets-drift`, `BUG-1012-adopt-allows-non-case-prefix-in-runs`, `BUG-1013-case-reservation-symlink-and-preexisting-empty-dir`, `BUG-1014-external-output-empty-string-fallback`, `BUG-1015-cli-parse-duplicate-flags-and-help-bypass`, `BUG-1061-prompt-skill-scaffold-runtime-drift`
 - why_this_many: All 32 cards share the deterministic gate/protocol/CLI/lifecycle validation layer and ship cleanly as one cohesive Change 4 bundle.
 - not_split_because: Keeping gates, protocol, CLI, and prompt-parity fixes together minimizes OpenSpec change overhead and ensures cross-owner parity (e.g. `navigation.ts` + `gates/structure.ts`, `phase-gates.ts` + `PHASES.md`, `ledger.ts` + `decide.usage`) lands atomically.
 - landing_order: Change 4 of 5 (follows `round6-parser-and-math-hardening`; precedes `round6-cockpit-and-client-truth`).
@@ -53,7 +51,7 @@ Round 6 adversarial auditing filed 32 P0/P1 defects across the deterministic gat
 - adjacent contracts: `run/gates`, `run/protocol`, `run/lifecycle`, `surface-source`, `extension-catalog`
 - evidence seam: Vitest spec/e2e + `backlog:prove-red` + `typecheck` + `lint` + `surface-source`
 - not in scope: `src/client/**` and `src/cockpit/**` (Change 5: `round6-cockpit-and-client-truth`), `vendor/dsh/`
-- triggered policies: `zero-approval-runtime`
+- triggered policies: none
 
 ## Approval
 

@@ -5,6 +5,10 @@ severity: P1
 source: contract
 fix: none
 family: round6-cli-flags-contract
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
+review_note: Direct contradiction with pinned tests run-settings.spec.ts:109 and round1-protocol-evidence.spec.ts:354; public HTTP route routes.ts:694-705 already enforces 400 per routes-adversarial.spec.ts:761.
 ---
 
 # BUG-1006: validateRunSettingsInput omits locale validation so invalid or null locale silently succeeds

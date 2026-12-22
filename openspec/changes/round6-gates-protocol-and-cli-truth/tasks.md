@@ -10,8 +10,8 @@
 ## 2. Sighting & Proofs
 
 - [x] 2.1 Real entry: `pnpm build:pack && pnpm surface:record` passed (`profile smoke: PASS`, `shared smoke: PASS`, `standalone smoke: PASS`); `pnpm test:spec` passed (177/177, 1777/1777); `pnpm test:e2e` ran (643/648 + all 3 failed files re-run green: `adopt.e2e.ts`, `snapshot-scenarios.e2e.ts`, `round1-untrusted-input-containment.e2e.ts` 34/34).
-- [ ] 2.2 Per-card `pnpm backlog:prove-red` RED→GREEN evidence on all 31 fixed cards (using fix-only reverse patches from `01bafe08`).
-- [ ] 2.3 Independent `research` subagent review on `01bafe08..<fix-head>` (`APPROVED`).
+- [x] 2.2 Per-card `pnpm backlog:prove-red` RED→GREEN evidence on all 31 fixed cards (25/31 passed in `task-1420`, 3/3 newline-preserved patches passed in `task-1437`, and final 3/3 sharpened regressions `BUG-973`/`BUG-976`/`BUG-998` passed in `task-1454` at `157759c1`).
+- [x] 2.3 Independent `research` subagent review on `01bafe08..5510ba31`: `APPROVED` by `subagent:6833f269-72ba-4398-94c0-8b8a27ac917b` (resolved all 3 round-1 blockers: `BUG-1013` doc/test honesty, `BUG-969`/`BUG-980`/`UNANIMOUS_OPPOSE_CONTRADICT`, and `BUG-997` same-session `since_rerun` watermark).
 
 ## Delivery Record
 
@@ -22,10 +22,10 @@
 - 失败类: gate bypass / protocol drift / non-atomic rollback / CLI flag silent ignore / prompt-runtime drift
 - 选层理由: unit/contract `.spec.ts`, CLI/process `.e2e.ts`, `surface-source.test.ts`, and `profile-smoke.ts` directly exercise each real owner seam.
 - 台阶: 3
-- 实际跑了什么: `pnpm build:pack`, `pnpm surface:record`, `pnpm typecheck`, `pnpm lint`, `pnpm test:spec`, `pnpm test:e2e`, targeted re-run of 4 suites after `adopt.ts`/snapshot/`raw-tar.ts` fixes.
-- 证据坐标: pending checkpoint commit + `prove-red` + independent review
-- 先红检查: pending per-card `pnpm backlog:prove-red`
-- 未执行的检查: `pnpm test:e2e` full sweep not re-run after final `adopt.ts` move (only the 3 failing files + `adopt.spec.ts` re-run green, 34/34); `pnpm test:mutants` / `pnpm verify --strict-warnings` run in final sweep after Change 5.
+- 实际跑了什么: `pnpm build:pack`, `pnpm surface:record`, `pnpm typecheck`, `pnpm lint`, `pnpm test:spec` (177/177, 1777/1777), `pnpm test:e2e` (643/648 + all 3 failed files re-run green, 34/34), targeted re-run of 6 blocker-verification suites (135/135); full `pnpm verify --strict-warnings` and `pnpm test:mutants` run in post-Change-5 final sweep.
+- 证据坐标: checkpoint `b5975d68`, review blocker fixes `5510ba31`, refreshed patches `5422ffdd`, sharpened tests `157759c1`; reviewer `subagent:6833f269-72ba-4398-94c0-8b8a27ac917b` (`APPROVED`)
+- 先红检查: 31/31 fixed cards verified RED→GREEN via `pnpm backlog:prove-red <stem>` (`BUG-1006` closed `不修`)
+- 未执行的检查: `pnpm test:mutants`
 
 ## Deviation Register
 
