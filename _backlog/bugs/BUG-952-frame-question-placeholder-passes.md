@@ -1,0 +1,65 @@
+---
+status: 调查中
+opened: 2026-12-22
+severity: P2
+source: contract
+fix: none
+family: none
+---
+
+# BUG-952: Confirmed H0 frame accepts placeholder decision questions
+
+## 症状
+
+用 `bsim init` 的真实初始化入口提交单行问题 `TBD`，完成 frame/H0 confirm 后，真实 `runGate(dir,'frame')` 返回 `ok:true, errors:[]`，`structure` gate 也通过；`RUN.md` 的 Decision question 读回原样 `TBD`。`待定`、`TODO`、`placeholder` 同样通过。正常具体问题 `Should we launch the pilot in Q3?` 是对照通过；`TBD in H0.` 与 `<what decision>` 两个已识别的 pending 形态仍被 frame gate 正确拒绝。
+
+违反 [H0 合同：advance 到 framed 必须已有最新 confirm、非占位问题及完整 frame](../../openspec/specs/run/protocol/spec.md#L70)。这里 H0 确认已经真实写入 ledger，但被确认的问题只是占位文字，不能提供可回答的决策对象；本卡没有声称已经实际成功执行 `bsim advance`，证明的是它必经的 frame gate 对明确占位词放行。
+
+## 根因
+
+`initRun` 接收的单行问题被写入 `RUN.md ## Decision question`；确认后的 `readQuestion` 只把缺失/空文本、`TBD in H0.` 和尖括号占位形态映射为 `(H0 pending)`。frame gate 随后仅比较读回值是否等于该字面 marker，未调用已有的共享 `isPlaceholderText`（frame 的其它 prose 字段与其它表字段使用它）。因此已确认的 `TBD`、`TODO`、`待定`、`placeholder` 不是 marker，frame 直接通过。其它 frame 必需分区完整，排除了整个 gate 被跳过。
+
+边界：`TBD in H0.` 的真正未确认/待定 marker 必须继续拒绝；正常单行决策问题必须继续逐字通过；结构破坏问题在 init 阶段拒绝是另一层，不把两者混淆。修法需在问题语义边界复用统一占位谓词或统一 pending 表达，不把包含 `TBD` 的正常决策句子一概拒绝。
+
+## 复现
+
+2026-12-22、`0fe378a5`、Node `v24.23.0`。探针逐个用真实 `initRun({question, runType:'quick_review'})` 建隔离 case，填写完整合法 frame，用实际 ledger `appendDecision` 写 `frame_run / confirm / owner: human`，然后对同一 case 调真实 `runGate(dir,'frame')` 与 `runGate(dir,'structure')`：
+
+```sh
+pnpm exec tsx runtime/tmp/round4-hunt/gates2/frame-question-probe.ts
+```
+
+[探针](../../runtime/tmp/round4-hunt/gates2/frame-question-probe.ts) 的 [首轮日志](../../runtime/tmp/round4-hunt/gates2/frame-question-probe.log) 与 [lead 重跑日志](../../runtime/tmp/round4-hunt/gates2/lead-frame-recheck.log) 结果一致：
+
+```text
+positive "Should we launch the pilot in Q3?"  frameOk:true,  errors:[]
+tbd      "TBD"                                frameOk:true,  errors:[]; question readback "TBD"
+zh       "待定"                               frameOk:true,  errors:[]; question readback "待定"
+todo     "TODO"                               frameOk:true,  errors:[]; question readback "TODO"
+placeholder "placeholder"                      frameOk:true,  errors:[]
+tbd_in_h0 "TBD in H0."                        frameOk:false, "RUN.md decision question is missing or pending H0 confirmation"
+angle    "<what decision>"                    frameOk:false, same diagnostic
+```
+
+探针的 `writeFrame` 是仓库测试 helper，会填好 frame 其它段；对 `TBD in H0.` 对照特地在 helper 后恢复该问题文本以测试现有 pending 路径。所有隔离 case 在系统临时目录，未改 product 文件；本卡不主张真实用户点击或 3080 页面操作。
+
+## 本该红的检查
+
+**缺失检查面：断言**。现有 frame 测试覆盖缺 confirm、合法问题逐字读回与显式 pending marker，未把共享占位谓词识别出的普通占位词通过真实 init 路径送入确认后 frame。只断言 equals `(H0 pending)` 会漏掉同义占位文本。回归应在真实 init→confirm→frame gate 测试 `TBD`、`TODO`、`待定`，断言拒绝且不进入 framed，同时保留具体问题和真正 pending marker 的对照。
+
+## 修复编组
+
+- 编组: solo
+- 不并组: `BUG-951` 是 candidate PLAN 的 `unknown` 标签取值谓词；本卡是 H0 决策问题本身未调用共享占位检测，发生在不同 phase/gate。`BUG-949` 是现金流单位，`BUG-950` 是 PEV 日志归属。
+
+## 修好判据
+
+- 永久回归：后续在真实 init 路径后的 frame 回归中，确认 `TBD`/`TODO`/`待定`/`placeholder` 被作为 pending 拒绝，正常单行问题与原先两个 marker 对照保持各自语义。若产品选择在 init 时就规范化为 pending 亦必须使其无法被 confirm 后绕过，不依赖评测者手工编辑。
+
+## 红绿证据
+
+调查中、未修；没有 red-green 或反向补丁。上述是真实 gate 的动态复现。
+
+## 修复关联
+
+- `packages/bizsim-pack/src/lib/run-question.ts` 的 `readQuestion`、`packages/bizsim-pack/src/lib/gates/frame.ts` 的 question predicate；共享 `packages/bizsim-pack/src/lib/document.ts` 的 `isPlaceholderText` 是相邻正确实现。`init` 对 `RUN.md` 的写入及 `advance --to framed` 的同族 pending 检查应一并 sweep；尚无 fix change。

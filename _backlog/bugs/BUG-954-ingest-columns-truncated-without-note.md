@@ -1,0 +1,64 @@
+---
+status: 调查中
+opened: 2026-12-22
+severity: P2
+source: contract
+fix: none
+family: none
+---
+
+# BUG-954: CSV and XLSX ingest silently drop columns after 64
+
+## 症状
+
+一个含 65 个命名列的合法 CSV 或 XLSX 被真实 folder ingest 转成 `extracted/*.md` 后，第 65 列 `COL65_MARKER` 在提取文本中消失。再检查 `manifest.json` 的转换记录、警告、`truncated` 字段及提取文件的截断注记，全部没有说列被丢弃。64 列对照完整保留 `COL64_MARKER`。给 65 列 CSV 同时放 250 行时，才会出现“Truncated to first 200 rows”的注记及 `truncated:true`，但该注记只解释行数，仍不提第 65 列；65 列 XLSX 仍无任何注记／flag。
+
+违反 [可读电子表格须转换为提取文本与有界 BP 的总合同](../../openspec/specs/run/lifecycle/spec.md#L112) 以及其下已接受的 Round 3 parser-bound 契约：**每个 untrusted decoder bounded、对 well-formed 输入无损，截断必须显式记录**（[proposal](../../openspec/changes/archive/2026-12-21-round3-untrusted-parser-bounds/proposal.md#L7-L25)、[design 的 CSV/文本边界行](../../openspec/changes/archive/2026-12-21-round3-untrusted-parser-bounds/design.md#L53)）。同一轮已修的 `BUG-936` 只记录了行维度，这次遗漏的是列维度。原始文件保留在 raw/ 不等同于从 Lead 实际读取的提取文本中静默删列有告知。
+
+## 根因
+
+两条转换路径各自硬性裁掉了超出列数的单元格，而截断状态只由行截断设置：
+
+- CSV/TSV 的 `convertFolderSpreadsheetBuffer` 把表宽计算成 `Math.min(64, max row length)`，再只按该宽度铺格；`parseDelimitedTextRows` 返回的 `truncated` 只取决于行数上限。因此多出的 header 和数据列既不在 Markdown，也不在注记/manifest。
+- XLSX/XLSM 的 `extractXlsxMarkdown` 遍历单元格时对 `col >= XLSX_MAX_COLS` 直接 `continue`，返回的 `truncated` 仅反映行数上限；`convertFolderSpreadsheetBuffer` 也只把该值放进提取注记与 manifest 记录。
+
+边界：64 列输入和少量行必须继续无损、转换成功；行数 200 的上限与已有 note/flag 保持；bounded 解析可继续限流，但不能让合法文档唯一超标维度的数据静默消失。JSON 原始工作表/输入仍未被改写；缺陷是实际给 Lead 阅读的 `extracted/*.md` 和机器记录不提列截断。不把单纯性能上限或保留 raw 的策略当 bug。
+
+## 复现
+
+2026-12-22、`0fe378a5`、Node `v24.23.0`。在隔离临时输入目录生成一份叙述 Markdown、合法 CSV 和由真实 XLSX 库标准写出的一份 65 列表；调用真实 `ingestToInbox` 后读取 `manifest.json`、转换的 `extracted/*.md` 与直接 `extractXlsxMarkdown` 结果：
+
+```sh
+node --import tsx runtime/tmp/round4-hunt/readers2/probe-column-truncation.ts
+```
+
+主要实跑结果（[首轮](../../runtime/tmp/round4-hunt/readers2/probe-column-truncation.out.txt)、[lead 重跑](../../runtime/tmp/round4-hunt/readers2/lead-column-truncation.log) 一致）：
+
+```text
+cols64-control   CSV marker retained, XLSX marker retained; header=64; no truncation note; manifestTruncated=null
+cols65-probe     CSV marker LOST, XLSX marker LOST; header=64; no truncation note; manifestTruncated=null; warnings=[]
+cols65-rows250   CSV row note/flag=true but COL65 still LOST; XLSX no note/flag
+```
+
+`probe-column-truncation.ts` 的 64 列正控、65 列实际丢失以及直接 XLSX decoder 的 `truncated=false` 相互独立。只写 owned 临时目录，不触碰真实用户文件；未改 tracked 代码。
+
+## 本该红的检查
+
+**缺失检查面：断言**。`BUG-936` 的回归只断言 200 行 CSV 的注记和 `record.truncated`，没有断言超过 64 列时数据是否保留或至少显式 flagged；XLSX 测试也是少量列。需要 64/65 列的 CSV、TSV、XLSX 真实转换对照，断言截断 note、manifest `truncated` 或其它书面约定告知，不能只测逐行边界。不能仅检查返回值类型或输出非空。
+
+## 修复编组
+
+- 编组: solo
+- 不并组: `BUG-936` 是已修行数无提示；本卡是独立列上界、两条 decoder 的相同列丢失机制。其它 active 卡均是 gate/数值/设置，不同合同域。
+
+## 修好判据
+
+- 永久回归：后续对合法 65 列 CSV、TSV、XLSX 断言提取物包含最后一列/附近标志，或至少注记和 `record.truncated` 明确标为截断；64 列与 200 行以内完整保留继续绿，行截断既有回归保持绿。如按实际约束提高上限，则不用任意更大阈值换测试通过。
+
+## 红绿证据
+
+调查中、未修；没有 red-green 或反向补丁。[前一条卡](../../_backlog/_archive/bugs/BUG-936-csv-tsv-truncation-no-note.md)只作为同类已接受 promise 与覆盖缺口证据，不把原卡重开。
+
+## 修复关联
+
+- `packages/bizsim-pack/src/lib/ingest.ts` 的 `convertFolderSpreadsheetBuffer`/`parseDelimitedTextRows`（CSV/TSV 列宽）及 `packages/bizsim-pack/src/lib/ingest-ooxml.ts` 的 `extractXlsxMarkdown` 列上界；上游 `ingestToInbox` 的 manifest 投影需要同修。既有 `tests/lib/run/ingest.spec.ts` 的截断回归作为边界。尚无 fix change。

@@ -1,0 +1,70 @@
+---
+status: 调查中
+opened: 2026-12-22
+severity: P2
+source: contract
+fix: none
+family: none
+---
+
+# BUG-956: Final gate accepts multi-line placeholder Key judgments when brief gate fails it
+
+## 症状
+
+真实完成的合法 quick_review case，只把 `deliverables/FINAL.md` 的 `## Key judgments` 内容替换为两行中文占位：
+
+```text
+待定
+待定
+```
+
+随后 `runGate(dir,'final')` 返回 `ok:true, errors:[]`，尽管同一 FINAL 的 `runGate(dir,'brief')` 正确返回 `ok:false`，错误 `FINAL section "Key judgments" is only a placeholder`。单行 `待定` 时 final gate 正确报 `FINAL section is empty: Key judgments`；`## Open gaps` 的两行 `待定` 也仍被 final 正确拒绝。正常已填写正文的 baseline 两个 gate 均通过。
+
+违反 [gate 必须对占位块（placeholder block）失败并点名 section 的总合同](../../openspec/specs/run/gates/spec.md#L44-L54)。不是声称整条 advance 可以被绕过：brief gate 对同一文件报错，本卡只证明 `bsim check --gate final` 单独给出 false PASS，审计与消费者会得到矛盾的 gate 裁决，也说明前次 BUG-919 的占位修复仍有未覆盖的 section。
+
+## 根因
+
+`gates/final.ts` 的 `checkFinalSections` 对普通 required prose section 只判 `isPlaceholderText(body)`（已知该 helper 是单行谓词）；对 `Open gaps` 与 `Evidence map` 才分别转专用检查。BUG-919 的修复主要覆盖 Evidence map claim cell 与 Open gaps 的 `isPlaceholderBlock`，没有将多行 block 谓词应用到 Key judgments 等通用 section。`brief` gate 的独立逐行/占位块扫描同样输入却返回红，是现成对照；global TBD/TODO 扫描只能拦那些英文枚举，不能替代中文占位的 block 判定。
+
+边界：单行 `待定` 必须继续失败，真实具体的多行正文必须通过；`Open gaps` 与 Evidence map 已修路径保持；不要把真正以“待定事项：...”写作的正常叙述误杀（使用共享 block 谓词即可）。同一根因在别的基础 FINAL section 的潜在覆盖也应 sweep，但本卡只计一个 section 的真实动态反例。
+
+## 复现
+
+2026-12-22、`0fe378a5`、Node `v24.23.0`。探针用真实 `initRun(quick_review)`、writeFrame/writeBasis/writeScenarios/writeAssessment、真实 ledger 确认、写 brief 与 FINAL，然后仅修改 FINAL 指定 section 文本，调用真实 `runGate(dir,'final')`、`runGate(dir,'brief')`：
+
+```sh
+pnpm exec tsx runtime/tmp/round4-hunt/gates2/final-placeholder-probe.ts
+```
+
+[首轮结果](../../runtime/tmp/round4-hunt/gates2/final-placeholder-probe.log) 与 [lead 重跑](../../runtime/tmp/round4-hunt/gates2/lead-final-placeholder.log) 一致：
+
+```text
+baseline                          finalOk=true  briefOk=true
+Key judgments = 待定\n待定         finalOk=true  briefOk=false ("... is only a placeholder")
+Key judgments = 待定               finalOk=false ("FINAL section is empty: Key judgments") briefOk=false
+Key judgments = TODO\nTODO        finalOk=false (global TBD/TODO rule)
+Open gaps = 待定\n待定              finalOk=false ("FINAL Open gaps is empty...")
+```
+
+所有 fixture 临时位于系统 temp；不修改真实 case 或产品文件。注意本卡是 BUG-919 修复未覆盖的 **Key judgments residual**；原卡归档为已修，不重开、不假称同一 Open gaps 症状仍存在。
+
+## 本该红的检查
+
+**缺失检查面：断言／参数化覆盖**。既有 `BUG-919` 回归测了 Evidence map 占位 cells 与 Open gaps 多行占位，没有对普通 `checkFinalSections` 也断言 `isPlaceholderBlock`。升级共享 placeholder helper 后需要验证所有 required prose sections；只测 Open gaps 会把残余形态留绿。回归应要求该两行中文占位 final gate 失败且点名 Key judgments，同时 baseline、具体多行正文与旧 Open gaps 用例通过。
+
+## 修复编组
+
+- 编组: solo
+- 不并组: 与其它 active gate 输入谓词缺陷不同：`BUG-952` 是尚未确认的 H0 question，本卡是已确认 FINAL 的一般 prose placeholder block，也是 `BUG-919` 归档修复的残余覆盖。先引用旧卡排除重复而非另报同症状。
+
+## 修好判据
+
+- 永久回归：后续在 `final` gate 测试中，对 Key judgments和其它一般 required section 用多行 `待定`/占位 block 断言红且点名 section，`TODO` 与单行占位仍红，具体正文、空 disclosure 等既有控制不变。勿只修当前 section。
+
+## 红绿证据
+
+调查中、未修；没有 red-green 或反向补丁。只把归档 BUG-919 作为残余覆盖来源，不把其历史 red/green 当成本卡的修复证明。
+
+## 修复关联
+
+- `packages/bizsim-pack/src/lib/gates/final.ts` 的 `checkFinalSections`（对照同文件 Open gaps 已用 block predicate）及 `packages/bizsim-pack/src/lib/document.ts` 的 `isPlaceholderText`/`isPlaceholderBlock`；`gates/brief.ts` 的正确拒绝作为同一 FINAL 输入的对照。`tests/lib/gates/bilingual-gates.spec.ts` 的旧占位回归应扩展；尚无 fix change。
