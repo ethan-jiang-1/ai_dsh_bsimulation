@@ -287,8 +287,9 @@ function isFsModuleSpecifier(spec: string): boolean {
 
 function isDynamicFsImport(expr: ts.Expression): boolean {
   let inner = unwrapParens(expr)
+  if (!inner) return false
   if (ts.isAwaitExpression(inner)) inner = unwrapParens(inner.expression)
-  if (!ts.isCallExpression(inner)) return false
+  if (!inner || !ts.isCallExpression(inner)) return false
   const isImportOrRequire = inner.expression.kind === ts.SyntaxKind.ImportKeyword
     || (ts.isIdentifier(inner.expression) && inner.expression.text === 'require')
   if (!isImportOrRequire) return false
@@ -335,6 +336,7 @@ function collectFsBindings(sourceFile: ts.SourceFile): FsBindings {
     for (const decl of decls) {
       if (!decl.initializer) continue
       const init = unwrapParens(decl.initializer)
+      if (!init) continue
       const initText = init.getText(sourceFile)
       const isFsAliasInit = aliases.has(initText) || isDynamicFsImport(init)
       if (ts.isIdentifier(decl.name)) {
@@ -909,7 +911,7 @@ function checkSilentErrorCollapse(sourceFile: ts.SourceFile, rel: string, out: V
               }
               return
             }
-            if (ts.isIfStatement(stmt) && unwrapParens(stmt.expression).kind === ts.SyntaxKind.TrueKeyword) {
+            if (ts.isIfStatement(stmt) && unwrapParens(stmt.expression)?.kind === ts.SyntaxKind.TrueKeyword) {
               if (ts.isBlock(stmt.thenStatement)) stmt.thenStatement.statements.forEach(checkPartialStmt)
               else checkPartialStmt(stmt.thenStatement)
             }

@@ -946,7 +946,7 @@ function spawnPassFail(
     const child = spawn(command, [...args], { cwd, env, shell, stdio: ['ignore', 'ignore', 'pipe'] })
     activeChildren.add(child)
     let stderr = ''
-    child.stderr?.on('data', (chunk: Buffer) => {
+    child.stderr.on('data', (chunk: Buffer) => {
       if (stderr.length < 4096) stderr += chunk.toString('utf8')
     })
     let settled = false
