@@ -71,6 +71,7 @@
 | [2026-12-21-single-owner-structural-prevention](2026-12-21-single-owner-structural-prevention/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 3 的 18 张非黑洞 P1/P2 与 `BUG-908` P0 均源自三类构造期缺陷：同一规则存在第二份事实或清单（`projectionFingerprint` 手列字段、三处 `staleOwner` 判定、`retry-breaker` 自判只读工具）、调用方需手工记得守卫义务… | — |
 | [2026-12-21-state-sequence-invariants](2026-12-21-state-sequence-invariants/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 1 的 BUG-839–843、851、855 都是「单条命令各自正确、连起来才成漏洞」：rerun 之后旧 receipt 仍被信任；reject 放在 approve 后面才暴露；H2 后 pending guard、review_route 的 compass/gate、retr… | — |
 | [2026-12-21-submit-time-verification-hardening](2026-12-21-submit-time-verification-hardening/proposal.md) | 2026-12-21 | — | 0 | 0 | 0 | Round 3 的 46 张缺陷卡暴露出提交期验证底座的四项盲区与卫生缺口：`tests/contracts/dsh-client-contracts.spec.ts` 未从真实 `vendor/dsh` 源码发现全部客户端与 `remote.*` 服务来拦截虚假 `ctx.get('<svc>'… | — |
+| [2026-12-22-closeout-isolation-and-lock-fix](2026-12-22-closeout-isolation-and-lock-fix/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Multi-session work on the shared checkout repeatedly blocked closeouts for reasons unrelated to the change being closed: a stale `runtime/mutants.loc… | — |
 | [2026-12-22-closeout-latency-and-proof-tooling](2026-12-22-closeout-latency-and-proof-tooling/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Round 3 从 46 张卡落地到 3 个 change 归档用了 5h31m（7.2 min/bug，Round 2 是 4.3 min/bug；见 `_backlog/research/2026-12-21-round3-closeout-speed-retro`）。其中工具本身的成本与缺陷… | — |
 
 ## Sealed epochs

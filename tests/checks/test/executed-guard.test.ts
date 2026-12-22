@@ -97,7 +97,16 @@ test('checks/test/run.ts reports suite before() hook failure in JUnit and delete
     assert.doesNotMatch(xml, /stale/)
     assert.match(xml, /failures="[^0]/)
     assert.match(xml, /hook boom|before hook/)
+    const leftovers = fs.readdirSync(path.join(root, 'runtime/reports/test')).filter(name => name.endsWith('.tmp.xml') || name.endsWith('.tmp'))
+    assert.deepEqual(leftovers, [], 'per-PID staged JUnit temp files must be cleaned up')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('childCoverageDir isolates per-PID spool directories while preserving default path', async () => {
+  const { childCoverageDir } = await import('../../../checks/test/child-coverage.ts')
+  assert.equal(childCoverageDir('/repo'), path.join('/repo', 'runtime/reports/test/child-v8'))
+  assert.equal(childCoverageDir('/repo', 4242), path.join('/repo', 'runtime/reports/test/child-v8-4242'))
+  assert.notEqual(childCoverageDir('/repo', 1001), childCoverageDir('/repo', 1002))
 })

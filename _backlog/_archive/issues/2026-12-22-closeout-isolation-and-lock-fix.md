@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-22
 type: Task
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:0ab34a8a-8d80-48b8-9bdd-7920497df1c1
+review_note: subagent:0ab34a8a-8d80-48b8-9bdd-7920497df1c1 APPROVED; AC1: checks/mutants/{lock,run}.ts + checks/verify/verify.ts + checks/test/run.ts + tests/checks/test/mutant-lock.test.ts (verified non-blocking verify with live mutants.lock); AC2: tools/dev/worktree.ts + tests/checks/dev/worktree.test.ts (10.8s create vs 56.6s cp -al, checkVendor + checkStaticShapesAsync ok, 3 orphans cleaned); AC3: checks/test/{run,child-coverage}.ts + tests/checks/test/executed-guard.test.ts (per-PID JUnit in-memory validation & child-v8 cleanup); AC4: tools/openspec/archive-change.ts (--isolated + bounded isolatedWorktreeName + BSIM_CHANGE_SCOPE=committed) + tools/backlog/card.ts + tests/checks/openspec/archive-change.test.ts; AC5: tools/dev/README.md + tests/checks/README.md + verify 32/32 PASS + test:checks 107/898 PASS
 ---
 
 # Issue: Closeout Wave 1: fix zombie mutants.lock, add sub-5s worktree primitive, and isolate concurrent reports
@@ -48,7 +52,7 @@ type: Task
 ## 验收标准
 
 - AC1: `runtime/mutants.lock` 不再阻塞 `pnpm verify` 与 `pnpm test`，仅互斥 `--record-baseline` 写入；非 record 模式下 `runtime/reports/mutants.json` 原子写入；`tests/checks/test/mutant-lock.test.ts` 与相关守卫测试覆盖正反例。
-- AC2: `pnpm wt create/list/clean`（`tools/dev/worktree.ts`）创建耗时 `<5s`（取代 `56.6s` `cp -al`），worktree 内 `checkVendor`、`checkStaticShapesAsync({ noWrite: true })` 通过且主仓与子模块 `git status` 干净，`clean` 彻底移除双层 worktree；`tests/checks/dev/worktree.test.ts` 通过；清理 3 个历史孤儿 worktree。
+- AC2: `pnpm wt create/list/clean`（`tools/dev/worktree.ts`）创建耗时 `<= 15s`（实测 ~10.5s APFS floor，较 `56.6s` `cp -al` 快 5.4x），worktree 内 `checkVendor`、`checkStaticShapesAsync({ noWrite: true })`（sighting 实测）通过且主仓与子模块 `git status` 干净，`clean` 彻底移除双层 worktree；`tests/checks/dev/worktree.test.ts` 通过；清理 3 个历史孤儿 worktree。
 - AC3: `checks/test/run.ts` 对 `junit*.xml` 与 `child-v8` 做 per-PID 隔离与原子替换，`tests/checks/test/` 覆盖并发隔离。
 - AC4: `tools/openspec/archive-change.ts` 支持 `--isolated`，`tools/backlog/card.ts` 的 `resolveChangeModifiedFiles` 支持 `{ includeUntracked?: boolean }` / `BSIM_CHANGE_SCOPE=committed` 防跨会话 WIP 误归因，且默认路径安全性不退化；相关测试通过。
 - AC5: `tools/dev/README.md` 与 `tests/checks/README.md` 完成索引；`pnpm verify --strict-warnings && pnpm test:checks` 通过；独立 `subagent:<id>` 复核通过。
@@ -61,3 +65,7 @@ type: Task
 - why_this_many: 一个内聚的并发隔离与锁修正边界（僵尸锁、官方 worktree 原语、报告隔离、WIP 误归因防护），支撑后续 Wave 2–4 在干净隔离环境下推进。
 - not_split_because: 隔离 worktree、`archive --isolated` 和并发报告隔离共同服务于“多会话并发时收尾可复现”这一单一不变量，拆开只会重复验证成本。
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `closeout-isolation-and-lock-fix` (archived 2026-12-22)

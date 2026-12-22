@@ -790,3 +790,81 @@ x
   )
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'linkCard must never rewrite an archived card')
 })
+
+test('resolveChangeModifiedFiles excludes foreign untracked files under includeUntracked: false and committed scope', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { resolveChangeModifiedFiles } = await import('../../../tools/backlog/card.ts')
+  const root = tempRoot()
+  execFileSync('git', ['init', '-q'], { cwd: root })
+  execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: root })
+  execFileSync('git', ['config', 'user.name', 'tester'], { cwd: root })
+  write(root, 'openspec/changes/ch1/.openspec.yaml', 'schema: bizsim\n')
+  write(root, 'tools/a.ts', 'export const a = 1\n')
+  execFileSync('git', ['add', '.'], { cwd: root })
+  execFileSync('git', ['commit', '-q', '-m', 'open ch1'], { cwd: root })
+  write(root, 'tools/tracked-dirty.ts', 'export const dirty = 1\n')
+  execFileSync('git', ['add', 'tools/tracked-dirty.ts'], { cwd: root })
+  execFileSync('git', ['commit', '-q', '-m', 'track second'], { cwd: root })
+  write(root, 'tools/tracked-dirty.ts', 'export const dirty = 2\n')
+  write(root, 'tests/lib/zz-foreign-untracked.spec.ts', 'export {}\n')
+
+  const changeDir = path.join(root, 'openspec/changes/ch1')
+  const all = resolveChangeModifiedFiles(root, changeDir) ?? []
+  assert.ok(all.includes('tests/lib/zz-foreign-untracked.spec.ts'), 'default scope still sees untracked files')
+  const noUntracked = resolveChangeModifiedFiles(root, changeDir, { includeUntracked: false }) ?? []
+  assert.equal(noUntracked.includes('tests/lib/zz-foreign-untracked.spec.ts'), false)
+  assert.ok(noUntracked.includes('tools/a.ts'))
+
+  const prev = process.env.BSIM_CHANGE_SCOPE
+  process.env.BSIM_CHANGE_SCOPE = 'committed'
+  try {
+    const committed = resolveChangeModifiedFiles(root, changeDir) ?? []
+    assert.equal(committed.includes('tests/lib/zz-foreign-untracked.spec.ts'), false)
+    assert.equal(committed.includes('tools/tracked-dirty.ts'), true, 'committed change history stays included')
+    assert.ok(committed.includes('tools/a.ts'))
+
+    write(root, 'tools/uncommitted-tracked-edit.ts', 'export const x = 1\n')
+    execFileSync('git', ['add', 'tools/uncommitted-tracked-edit.ts'], { cwd: root })
+    execFileSync('git', ['commit', '-q', '-m', 'track third'], { cwd: root })
+    write(root, 'tools/uncommitted-tracked-edit.ts', 'export const x = 2\n')
+    const committed2 = resolveChangeModifiedFiles(root, changeDir) ?? []
+    assert.equal(committed2.includes('tests/lib/zz-foreign-untracked.spec.ts'), false)
+
+    // Verify dirty-only file never leaks under committed scope.
+    write(root, 'tools/already-tracked.ts', 'export const base = 1\n')
+    execFileSync('git', ['add', 'tools/already-tracked.ts'], { cwd: root })
+    const foreignRoot = tempRoot()
+    execFileSync('git', ['init', '-q'], { cwd: foreignRoot })
+    execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: foreignRoot })
+    execFileSync('git', ['config', 'user.name', 'tester'], { cwd: foreignRoot })
+    write(foreignRoot, 'tools/base.ts', 'export const base = 1\n')
+    execFileSync('git', ['add', '.'], { cwd: foreignRoot })
+    execFileSync('git', ['commit', '-q', '-m', 'base'], { cwd: foreignRoot })
+    write(foreignRoot, 'openspec/changes/ch2/.openspec.yaml', 'schema: bizsim\n')
+    write(foreignRoot, 'tools/mine.ts', 'export const m = 1\n')
+    execFileSync('git', ['add', '.'], { cwd: foreignRoot })
+    execFileSync('git', ['commit', '-q', '-m', 'ch2'], { cwd: foreignRoot })
+    write(foreignRoot, 'tools/base.ts', 'export const base = 2\n')
+    write(foreignRoot, 'tests/lib/foreign-wip.spec.ts', 'export {}\n')
+    const scoped = resolveChangeModifiedFiles(foreignRoot, path.join(foreignRoot, 'openspec/changes/ch2')) ?? []
+    assert.deepEqual(scoped.sort(), ['openspec/changes/ch2/.openspec.yaml', 'tools/mine.ts'])
+  } finally {
+    if (prev === undefined) delete process.env.BSIM_CHANGE_SCOPE
+    else process.env.BSIM_CHANGE_SCOPE = prev
+  }
+})
+
+test('isolatedWorktreeName stays within 64 chars for long change IDs and archive-change scopes checkOpenSpec', async () => {
+  const { isolatedWorktreeName } = await import('../../../tools/openspec/archive-change.ts')
+  const longId = 'adaptive-brief-commercial-terms-and-typed-toolviews'
+  const built = isolatedWorktreeName(longId, 123456)
+  assert.ok(built.length <= 64, `expected <= 64 chars, got ${built.length}: ${built}`)
+  assert.match(built, /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)
+
+  const src = fs.readFileSync(path.join(ROOT, 'tools/openspec/archive-change.ts'), 'utf8')
+  assert.match(src, /\[--isolated\]/, 'usage must advertise --isolated')
+  assert.match(src, /process\.env\.BSIM_CHANGE_SCOPE = 'committed'/, 'isolated archive must scope checkOpenSpec via BSIM_CHANGE_SCOPE=committed')
+  assert.match(src, /createWorktree\(root, isolatedName, \{ ref: 'HEAD' \}\)/, 'isolated archive must create a clean HEAD worktree')
+  assert.match(src, /assertDocMapsGreen\(\{ root: guardRoot \}\)/, 'map-guard must run against the isolated guardRoot')
+  assert.match(src, /cleanWorktree\(root, isolatedName\)/, 'isolated archive must clean up the worktree in finally')
+})

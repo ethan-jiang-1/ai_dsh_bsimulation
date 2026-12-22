@@ -4,7 +4,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runAllGates, runAllGatesConcurrently, repoRoot, type RunAllGatesResult } from '../gates/index.ts'
 import { git, pruneReports } from '../gates/lib.ts'
-import { activeMutantRun, mutantLockMessage } from '../mutants/lock.ts'
 import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
 /**
@@ -142,12 +141,6 @@ function main(): void {
   assertSupportedNode()
   const startedAt = new Date()
   const root = repoRoot()
-  const mutation = activeMutantRun(root)
-  if (mutation) {
-    process.stderr.write(`verify: ${mutantLockMessage(mutation)}\n`)
-    process.exitCode = 2
-    return
-  }
   const argv = process.argv.slice(2)
   const commitMode = argv.includes('--commit')
   const noWrite = argv.includes('--no-write')

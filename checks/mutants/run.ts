@@ -1207,10 +1207,13 @@ async function main(): Promise<number> {
     for (const error of configErrors) process.stdout.write(`  ${error}\n`)
     return 2
   }
-  const lock = acquireMutantLock(ROOT, startedCommit)
-  if (!lock) {
+  // Worker pools run strictly in detached worktrees under runtime/tmp/ and never
+  // mutate tracked source files in the main tree, so only `--record-baseline`
+  // needs the exclusive lock to serialize writes to `checks/mutants/baseline.json`.
+  const lock = record ? acquireMutantLock(ROOT, startedCommit, 'baseline') : null
+  if (record && !lock) {
     const held = readMutantLock(ROOT)
-    process.stdout.write(`mutants: ${held ? mutantLockMessage(held) : 'another mutation run holds the lock'}\n`)
+    process.stdout.write(`mutants: ${held ? mutantLockMessage(held) : 'another mutation baseline recording holds the lock'}\n`)
     return 2
   }
 
@@ -1221,7 +1224,7 @@ async function main(): Promise<number> {
   const onSignal = (signal: NodeJS.Signals): void => {
     killActiveChildren(activeChildren)
     cleanupWorktreePool(ROOT, poolDir, workerDirs)
-    releaseMutantLock(ROOT)
+    if (lock) releaseMutantLock(ROOT)
     process.stdout.write(`mutants: ${signal}; cleaned worktree pool\n`)
     process.exit(signal === 'SIGINT' ? 130 : 143)
   }
@@ -1246,7 +1249,13 @@ async function main(): Promise<number> {
       process.stdout.write(`${entry.result.padEnd(9)} ${entry.id} ${entry.name} (${entry.detail})\n`)
     }
     fs.mkdirSync(path.dirname(REPORT), { recursive: true })
-    fs.writeFileSync(REPORT, `${JSON.stringify({ at: new Date().toISOString(), commit: startedCommit, packDigest: startedDigest, killed, total: results.length, results }, null, 2)}\n`)
+    const reportTmp = `${REPORT}.${process.pid}.${Date.now()}.tmp`
+    try {
+      fs.writeFileSync(reportTmp, `${JSON.stringify({ at: new Date().toISOString(), commit: startedCommit, packDigest: startedDigest, killed, total: results.length, results }, null, 2)}\n`)
+      fs.renameSync(reportTmp, REPORT)
+    } finally {
+      fs.rmSync(reportTmp, { force: true })
+    }
     if (record) {
       const baseline = {
         format: 1,
@@ -1258,7 +1267,13 @@ async function main(): Promise<number> {
         killed,
         survivors: results.filter(entry => entry.result !== 'KILLED').map(entry => entry.id),
       }
-      fs.writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`)
+      const baselineTmp = `${BASELINE}.${process.pid}.${Date.now()}.tmp`
+      try {
+        fs.writeFileSync(baselineTmp, `${JSON.stringify(baseline, null, 2)}\n`)
+        fs.renameSync(baselineTmp, BASELINE)
+      } finally {
+        fs.rmSync(baselineTmp, { force: true })
+      }
       process.stdout.write(`mutants: baseline written to ${path.relative(ROOT, BASELINE)} (${baseline.commit.slice(0, 8)}, ${baseline.killed}/${baseline.total})\n`)
     }
     return killed === results.length ? 0 : 1
@@ -1267,7 +1282,7 @@ async function main(): Promise<number> {
     process.off('SIGTERM', onSignal)
     killActiveChildren(activeChildren)
     cleanupWorktreePool(ROOT, poolDir, workerDirs)
-    releaseMutantLock(ROOT)
+    if (lock) releaseMutantLock(ROOT)
   }
 }
 

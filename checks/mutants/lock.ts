@@ -1,16 +1,15 @@
 /**
- * The mutation-run lock.
+ * The mutation-baseline lock.
  *
- * `pnpm test:mutants` rewrites a tracked source file in place, runs one suite,
- * and restores it with `git checkout`. A concurrent `pnpm verify`/`pnpm test`
- * or a human inspection would see the mutant as the real tree. The lock makes
- * that window explicit: the runner owns it, the other entrypoints refuse to
- * start while the owner is alive, and a stale lock (a crashed run) is cleared
- * by the next caller once the pid is gone.
+ * `pnpm test:mutants` executes every mutation in detached worker worktrees
+ * under `runtime/tmp/mutants-pool-*` and never edits tracked source files in
+ * the main tree. Read-only `pnpm verify` and `pnpm test` runs are therefore
+ * safe to execute concurrently. This lock serializes `--record-baseline` writes
+ * to `checks/mutants/baseline.json` so two baseline recorders never race, and
+ * clears a stale lock once its owning pid is gone.
  *
- * A pid is only evidence that the process exists; the restore itself is
- * asserted by the runner (`git diff --exit-code` after every mutant), so a
- * stale lock cannot hide a dirty tree.
+ * A pid is only evidence that the process exists; the recorder itself still
+ * asserts `cleanTree(scopePaths)` before writing the baseline.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -21,6 +20,7 @@ export interface MutantLock {
   readonly pid: number
   readonly at: string
   readonly commit?: string | undefined
+  readonly scope?: 'baseline' | 'pool' | undefined
 }
 
 export function mutantLockPath(root: string): string {
@@ -53,6 +53,7 @@ export function readMutantLock(root: string): MutantLock | null {
       pid: parsed.pid,
       at: parsed.at,
       commit: typeof parsed.commit === 'string' ? parsed.commit : undefined,
+      scope: parsed.scope === 'baseline' || parsed.scope === 'pool' ? parsed.scope : undefined,
     }
   } catch {
     return null
@@ -73,10 +74,14 @@ export function activeMutantRun(root: string): MutantLock | null {
   return null
 }
 
-/** Take the lock, or return null when another live run already owns it. */
-export function acquireMutantLock(root: string, commit: string): MutantLock | null {
+/** Take the baseline lock, or return null when another live recorder already owns it. */
+export function acquireMutantLock(
+  root: string,
+  commit: string,
+  scope: 'baseline' | 'pool' = 'baseline',
+): MutantLock | null {
   if (activeMutantRun(root)) return null
-  const lock: MutantLock = { pid: process.pid, at: new Date().toISOString(), commit }
+  const lock: MutantLock = { pid: process.pid, at: new Date().toISOString(), commit, scope }
   fs.mkdirSync(path.dirname(mutantLockPath(root)), { recursive: true })
   fs.writeFileSync(mutantLockPath(root), `${JSON.stringify(lock, null, 2)}\n`, 'utf8')
   return lock
@@ -94,5 +99,5 @@ export function releaseMutantLock(root: string): void {
 }
 
 export function mutantLockMessage(lock: MutantLock): string {
-  return `a mutation run owns the tree (pid ${lock.pid}, started ${lock.at}); wait for it to finish`
+  return `a mutation baseline recording owns baseline writes (pid ${lock.pid}, started ${lock.at}); wait for it to finish`
 }

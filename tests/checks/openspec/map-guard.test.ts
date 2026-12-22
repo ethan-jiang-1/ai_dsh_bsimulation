@@ -71,7 +71,7 @@ test('a missing suite is named, not silently skipped', () => {
 
 test('the archive CLI runs the guard before it renames the change', () => {
   const source = fs.readFileSync(path.join(ROOT, 'tools/openspec/archive-change.ts'), 'utf8')
-  const guard = source.indexOf('assertDocMapsGreen({ root })')
+  const guard = source.search(/assertDocMapsGreen\(\{ root(?::\s*guardRoot)? \}\)/)
   const rename = source.indexOf('const result = closeout(root, {')
   assert.ok(guard > 0, 'archive-change must call the map guard')
   assert.ok(rename > guard, 'the guard must run before closeout/archive')

@@ -12,6 +12,7 @@
  * archived change still supports `--close` for the card (idempotent). See
  * `openspec/AGENTS.md`.
  */
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -38,6 +39,7 @@ import { statusAuditErrors } from '../../checks/gates/archive-status.ts'
 import { findPrunedChangeCollision, readOpenspecLedgerStrict } from './archive-ledger.ts'
 import { errorMessageOf } from '../lib/errors.ts'
 import type { Card } from '../backlog/card.ts'
+import { cleanWorktree, createWorktree } from '../dev/worktree.ts'
 import { findCard, linkCard, moveCard } from '../backlog/move.ts'
 import { field, namedChangesOf, readCard, reviewErrors, section } from '../backlog/card.ts'
 
@@ -311,18 +313,47 @@ export function closeout(root: string, {
   return { id, issue, closed: close, settlementNotice }
 }
 
+/** Build a bounded worktree name (`<= 64` chars) conforming to `tools/dev/worktree.ts` `NAME_RE`. */
+export function isolatedWorktreeName(id: string, pid: number = process.pid): string {
+  const sanitized = id.replace(/[^a-z0-9_-]/gi, '-')
+  const suffix = `-${pid}`
+  const prefix = 'archive-'
+  const maxSlug = 64 - prefix.length - suffix.length
+  if (sanitized.length <= maxSlug) return `${prefix}${sanitized}${suffix}`
+  const hash = crypto.createHash('sha256').update(id).digest('hex').slice(0, 8)
+  const head = sanitized.slice(0, Math.max(1, maxSlug - hash.length - 1)).replace(/-+$/, '')
+  return `${prefix}${head}-${hash}${suffix}`
+}
+
 function main(): void {
   const [id, ...rest] = process.argv.slice(2)
   if (!id || id.startsWith('-')) {
-    console.error('usage: node tools/openspec/archive-change.ts <change-id> [--skip-specs] [--issue <card-id>] [--close --review agent|user|skipped --reviewer <who> --note <why>]')
+    console.error('usage: node tools/openspec/archive-change.ts <change-id> [--skip-specs] [--isolated] [--issue <card-id>] [--close --review agent|user|skipped --reviewer <who> --note <why>]')
     process.exit(2)
   }
+  const isolated = rest.includes('--isolated')
+  const root = repoRoot()
+  let isolatedName: string | null = null
+  const prevScope = process.env.BSIM_CHANGE_SCOPE
   try {
-    const root = repoRoot()
+    let guardRoot = root
+    let changedFiles: string[] | undefined
+    if (isolated) {
+      isolatedName = isolatedWorktreeName(id, process.pid)
+      const wt = createWorktree(root, isolatedName, { ref: 'HEAD' })
+      guardRoot = wt.path
+      process.env.BSIM_CHANGE_SCOPE = 'committed'
+      const activeDir = path.join(root, 'openspec/changes', id)
+      if (fs.existsSync(activeDir)) {
+        changedFiles = resolveChangeModifiedFiles(root, activeDir, { scope: 'committed' }) ?? undefined
+      }
+    }
     // A change may add a source module or a requirement; the archive must not
     // rename it while its map row is missing (the tree would be red afterwards,
-    // when the author has moved on).
-    assertDocMapsGreen({ root })
+    // when the author has moved on). Under `--isolated`, the guard runs in a
+    // clean worktree and `BSIM_CHANGE_SCOPE=committed` scopes `checkOpenSpec`
+    // so foreign untracked/dirty WIP cannot poison the archive.
+    assertDocMapsGreen({ root: guardRoot })
     const result = closeout(root, {
       id,
       skipSpecs: rest.includes('--skip-specs'),
@@ -332,12 +363,25 @@ function main(): void {
       reviewed: flag(rest, '--reviewed'),
       reviewer: flag(rest, '--reviewer'),
       note: flag(rest, '--note'),
+      ...(changedFiles !== undefined ? { changedFiles } : {}),
     })
     process.stdout.write(`archived ${result.id}${result.issue ? `; card ${result.issue} ${result.closed ? 'closed' : 'linked'}` : ''}${result.already ? ' (already archived)' : ''}\n`)
     if (result.settlementNotice) process.stdout.write(`note: ${result.settlementNotice}\n`)
   } catch (error) {
     process.stderr.write(`openspec:archive: ${errorMessageOf(error)}\n`)
     process.exitCode = 2
+  } finally {
+    if (isolated) {
+      if (prevScope === undefined) delete process.env.BSIM_CHANGE_SCOPE
+      else process.env.BSIM_CHANGE_SCOPE = prevScope
+    }
+    if (isolatedName) {
+      try {
+        cleanWorktree(root, isolatedName)
+      } catch {
+        // Best-effort cleanup; stale worktrees can also be pruned via `pnpm wt clean --stale`.
+      }
+    }
   }
 }
 

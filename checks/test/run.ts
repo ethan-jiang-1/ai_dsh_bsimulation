@@ -16,7 +16,6 @@ import {
   type LaneSpec,
 } from './lanes.ts'
 import { errorMessage } from '../gates/lib.ts'
-import { activeMutantRun, mutantLockMessage } from '../mutants/lock.ts'
 import { childCoverageDir, resetChildCoverageDir, safeChildCoverageLcov } from './child-coverage.ts'
 import { assertSupportedNode } from '../../tools/dev/require-node.ts'
 
@@ -447,9 +446,9 @@ function runVitest(files: string[], {
 }
 
 /** Fail when a required lane skipped a case: a skip is a hole, not a pass. */
-function skipErrors(junitPath: string): string[] {
-  if (!fs.existsSync(junitPath)) return [`no JUnit report at ${junitPath}`]
-  const byFile = skippedByFile(fs.readFileSync(junitPath, 'utf8'))
+function skipErrors(junitXml: string | null, junitPath: string): string[] {
+  if (junitXml === null) return [`no JUnit report at ${junitPath}`]
+  const byFile = skippedByFile(junitXml)
   const errors: string[] = []
   for (const [file, count] of byFile) {
     const lane = laneOf(file)
@@ -462,12 +461,6 @@ function skipErrors(junitPath: string): string[] {
 
 async function main(): Promise<void> {
   assertSupportedNode()
-  const mutation = activeMutantRun(ROOT)
-  if (mutation) {
-    process.stderr.write(`test: ${mutantLockMessage(mutation)}\n`)
-    process.exitCode = 2
-    return
-  }
   let options: CliOptions
   try {
     options = parse(process.argv.slice(2))
@@ -588,7 +581,6 @@ async function main(): Promise<void> {
   }
 
   const junitPath = path.join(ROOT, junitFile)
-  fs.rmSync(junitPath, { force: true })
 
   const vitestAll: string[] = []
   const vitestClientTargets: string[] = []
@@ -625,7 +617,10 @@ async function main(): Promise<void> {
     fs.rmSync(vitestLcovPath, { force: true })
   }
 
-  const vitestJunitPath = path.join(ROOT, junitFile)
+  const junitTmpFile = `runtime/reports/test/.junit-${firstSelected ?? 'all'}-${process.pid}.tmp.xml`
+  const vitestJunitPath = path.join(ROOT, junitTmpFile)
+  const junitStage = `${junitPath}.${process.pid}.tmp`
+  const lcovStage = `${finalLcovPath}.${process.pid}.tmp`
   fs.rmSync(vitestJunitPath, { force: true })
 
   let status = 0
@@ -633,76 +628,87 @@ async function main(): Promise<void> {
   const missingReports: string[] = []
   const reports: string[] = []
 
-  const childV8Dir = options.coverage && !options.client ? childCoverageDir(ROOT) : null
+  const childV8Dir = options.coverage && !options.client ? childCoverageDir(ROOT, process.pid) : null
   if (childV8Dir) resetChildCoverageDir(childV8Dir)
-  if (vitestTargets.length > 0) {
-    const vitestRun = runVitest(vitestTargets, {
-      coverage: options.coverage,
-      clientOnly: options.client,
-      projects: selectedProjects,
-      junitFile,
-      testNamePattern: options.testNamePattern,
-      childV8Dir,
-    })
-    totalWall += vitestRun.wall
-    if (vitestRun.status !== 0 && status === 0) status = vitestRun.status
-    if (fs.existsSync(vitestJunitPath)) {
-      reports.push(normalizeVitestJunit(ROOT, fs.readFileSync(vitestJunitPath, 'utf8')))
-    } else {
-      missingReports.push(junitFile)
-    }
-  }
-
-  if (reports[0]) fs.writeFileSync(junitPath, reports[0], 'utf8')
-
-  if (options.coverage && vitestTargets.length > 0) {
-    const lcovInputs: string[] = []
-    if (fs.existsSync(vitestLcovPath)) {
-      lcovInputs.push(fs.readFileSync(vitestLcovPath, 'utf8'))
-    }
-    if (childV8Dir) {
-      const child = await safeChildCoverageLcov({ v8Dir: childV8Dir, root: ROOT })
-      if (child.error) {
-        process.stderr.write(`test: child coverage conversion failed: ${child.error}\n`)
-        process.exitCode = 1
-        return
+  try {
+    if (vitestTargets.length > 0) {
+      const vitestRun = runVitest(vitestTargets, {
+        coverage: options.coverage,
+        clientOnly: options.client,
+        projects: selectedProjects,
+        junitFile: junitTmpFile,
+        testNamePattern: options.testNamePattern,
+        childV8Dir,
+      })
+      totalWall += vitestRun.wall
+      if (vitestRun.status !== 0 && status === 0) status = vitestRun.status
+      if (fs.existsSync(vitestJunitPath)) {
+        reports.push(normalizeVitestJunit(ROOT, fs.readFileSync(vitestJunitPath, 'utf8')))
+      } else {
+        missingReports.push(junitFile)
       }
-      if (child.lcov) lcovInputs.push(child.lcov)
     }
-    const mergedLcov = mergeLcovTexts(ROOT, lcovInputs, {
-      prefix: options.client ? 'packages/bizsim-pack/src/client/' : 'packages/bizsim-pack/',
-      excludePrefixes: options.client
-        ? ['packages/bizsim-pack/lib/']
-        : ['packages/bizsim-pack/src/client/', 'packages/bizsim-pack/lib/'],
-    })
-    fs.writeFileSync(finalLcovPath, mergedLcov, 'utf8')
-    // The merged lcov is the artifact; the per-process V8 dumps are not.
-    // One run spawns hundreds of CLI children, so leaving the spool behind
-    // costs hundreds of megabytes until the next run resets it.
-    if (childV8Dir) resetChildCoverageDir(childV8Dir)
-    if (!options.client) {
-      const t = lcovTotals(mergedLcov)
-      process.stdout.write(
-        `test: coverage percentages (advisory, not gated): lines ${t.linePct.toFixed(2)}%, `
-        + `branches ${t.branchPct.toFixed(2)}%, functions ${t.functionPct.toFixed(2)}%
+
+    if (reports[0]) {
+      fs.writeFileSync(junitStage, reports[0], 'utf8')
+      fs.renameSync(junitStage, junitPath)
+    } else {
+      fs.rmSync(junitPath, { force: true })
+    }
+
+    if (options.coverage && vitestTargets.length > 0) {
+      const lcovInputs: string[] = []
+      if (fs.existsSync(vitestLcovPath)) {
+        lcovInputs.push(fs.readFileSync(vitestLcovPath, 'utf8'))
+      }
+      if (childV8Dir) {
+        const child = await safeChildCoverageLcov({ v8Dir: childV8Dir, root: ROOT })
+        if (child.error) {
+          process.stderr.write(`test: child coverage conversion failed: ${child.error}\n`)
+          process.exitCode = 1
+          return
+        }
+        if (child.lcov) lcovInputs.push(child.lcov)
+      }
+      const mergedLcov = mergeLcovTexts(ROOT, lcovInputs, {
+        prefix: options.client ? 'packages/bizsim-pack/src/client/' : 'packages/bizsim-pack/',
+        excludePrefixes: options.client
+          ? ['packages/bizsim-pack/lib/']
+          : ['packages/bizsim-pack/src/client/', 'packages/bizsim-pack/lib/'],
+      })
+      fs.writeFileSync(lcovStage, mergedLcov, 'utf8')
+      fs.renameSync(lcovStage, finalLcovPath)
+      if (!options.client) {
+        const t = lcovTotals(mergedLcov)
+        process.stdout.write(
+          `test: coverage percentages (advisory, not gated): lines ${t.linePct.toFixed(2)}%, `
+          + `branches ${t.branchPct.toFixed(2)}%, functions ${t.functionPct.toFixed(2)}%
 `,
-      )
+        )
+      }
     }
+  } finally {
+    fs.rmSync(vitestJunitPath, { force: true })
+    fs.rmSync(junitStage, { force: true })
+    fs.rmSync(lcovStage, { force: true })
+    // The merged lcov is the artifact; the per-process V8 dumps are not.
+    if (childV8Dir) fs.rmSync(childV8Dir, { recursive: true, force: true })
   }
 
+  const reportXml = reports[0] ?? null
   const skips = missingReports.length > 0
     ? missingReports.map(rel => `missing JUnit report from child runner (${rel})`)
-    : skipErrors(junitPath)
-  const summary = fs.existsSync(junitPath)
-    ? executedTestSummary(fs.readFileSync(junitPath, 'utf8'))
+    : skipErrors(reportXml, junitPath)
+  const summary = reportXml !== null
+    ? executedTestSummary(reportXml)
     : { total: 0, skipped: 0, executed: 0 }
   const laneCounts = selected.map(id => `${id}=${byLane.get(id)?.length ?? 0}`).join(' ')
   process.stdout.write(
     `\ntest: ${activeTargets.length} file(s), ${summary.executed} executed case(s) `
     + `${options.coverage ? 'with coverage ' : ''}(${laneCounts}) in ${totalWall.toFixed(1)}s\n`,
   )
-  if (fs.existsSync(junitPath)) {
-    const byLaneTimes = suiteTimeByLane(fs.readFileSync(junitPath, 'utf8'))
+  if (reportXml !== null) {
+    const byLaneTimes = suiteTimeByLane(reportXml)
     const total = [...byLaneTimes.values()].reduce((sum, value) => sum + value, 0)
     if (total > 0) {
       const parts = [...byLaneTimes.entries()]

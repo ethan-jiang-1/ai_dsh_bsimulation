@@ -305,8 +305,19 @@ export function extractDeclaredPaths(value: unknown): string[] {
   return [...new Set(out)]
 }
 
+export interface ResolveChangeModifiedFilesOptions {
+  /** Include untracked working-tree files (default true unless `BSIM_CHANGE_SCOPE=committed`). */
+  includeUntracked?: boolean | undefined
+  /** When `'committed'`, inspect committed change history only (skip working-tree `git status`). */
+  scope?: 'working' | 'committed' | undefined
+}
+
 /** Resolve all files touched across a change's commits (from `.openspec.yaml` creation) plus active working tree. */
-export function resolveChangeModifiedFiles(root: string | undefined, changeDir: string | undefined): string[] | null {
+export function resolveChangeModifiedFiles(
+  root: string | undefined,
+  changeDir: string | undefined,
+  options: ResolveChangeModifiedFilesOptions = {},
+): string[] | null {
   if (!root || !changeDir || !exists(path.join(root, '.git'))) return null
   const relDir = path.relative(root, changeDir).replaceAll('\\', '/')
   if (!relDir || relDir.startsWith('..')) return null
@@ -314,6 +325,8 @@ export function resolveChangeModifiedFiles(root: string | undefined, changeDir: 
   const archived = relDir.startsWith('openspec/changes/archive/')
   const stem = path.basename(relDir).replace(/^\d{4}-\d{2}-\d{2}-/, '')
   const openMetaRel = archived ? `openspec/changes/${stem}/.openspec.yaml` : metaRel
+  const scope = options.scope ?? (process.env.BSIM_CHANGE_SCOPE === 'committed' ? 'committed' : 'working')
+  const includeUntracked = options.includeUntracked ?? (scope !== 'committed')
   const files = new Set<string>()
   const addLines = (out: unknown): void => {
     for (const line of formatScalar(out).split('\n')) {
@@ -352,10 +365,11 @@ export function resolveChangeModifiedFiles(root: string | undefined, changeDir: 
         { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
       ))
     }
-    if (!archived) {
+    if (!archived && scope !== 'committed') {
+      const untrackedFlag = includeUntracked ? '-uall' : '-uno'
       const status = execFileSync(
         'git',
-        ['-c', 'core.quotePath=false', 'status', '--porcelain', '-uall'],
+        ['-c', 'core.quotePath=false', 'status', '--porcelain', untrackedFlag],
         { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
       )
       for (const raw of status.split('\n')) {

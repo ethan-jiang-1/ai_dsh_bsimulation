@@ -362,9 +362,10 @@ export async function safeChildCoverageLcov(options: ChildCoverageOptions): Prom
   }
 }
 
-/** The directory a run uses for child V8 files, removed before each run. */
-export function childCoverageDir(root: string): string {
-  return path.join(root, 'runtime/reports/test/child-v8')
+/** The directory a run uses for child V8 files, optionally scoped by pid for concurrency. */
+export function childCoverageDir(root: string, pid?: number): string {
+  const name = typeof pid === 'number' && Number.isInteger(pid) && pid > 0 ? `child-v8-${pid}` : 'child-v8'
+  return path.join(root, 'runtime/reports/test', name)
 }
 
 /** Remove the previous run's files; a stale file would inflate coverage. */

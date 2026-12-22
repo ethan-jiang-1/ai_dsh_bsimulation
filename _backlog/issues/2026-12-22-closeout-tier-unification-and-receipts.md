@@ -11,8 +11,8 @@ type: Task
 12-13 搭好的路径分档体系在 12-20～12-22 被三次加码的 `verify:closeout`（当前为无分档的 `pnpm verify && pnpm test:coverage`，实测 `5m04s`）击穿，仓内出现 `pre-push.ts`、`archive-change.ts`、`openspec.ts`、`package.json` 四处各说各话的收尾契约；同时缺少内容寻址收据导致同一棵未改代码树反复重跑，且管线内部存在多处重复计算。
 
 期望结果：
-1. 抽取唯一路径路由真理 `tools/dev/lane-router.ts`，由 `pre-push.ts`、`verify-closeout.ts`、`archive-change.ts` 共同消费，消除无分档本地 `test:coverage`。
-2. 落地合规的内容寻址验证收据 `tools/dev/closeout-receipt.ts`（`codeDigest` + `docsDigest` 落在 `runtime/cache/closeout-receipts/`），同内容免重跑、改 1 字节必失效、`CI=true`/`--no-cache` 强制绕过。
+1. 抽取唯一路径路由真理（拟建 lane-router.ts），由 `pre-push.ts`、verify-closeout.ts、`archive-change.ts` 共同消费，消除无分档本地 `test:coverage`。
+2. 落地合规的内容寻址验证收据（拟建 closeout-receipt.ts，`codeDigest` + `docsDigest` 落在 `runtime/cache/closeout-receipts/`），同内容免重跑、改 1 字节必失效、`CI=true`/`--no-cache` 强制绕过。
 3. 零断言损失削掉 4 块实测性能肥肉：合并 `eval-runner` / `eval-self-check` 重复 self-check、复用 `dsh-client-contracts` / `dsh-host-contracts` 的 TS `SourceFile` 缓存、消除日常收尾双份 tarball 安装、在 `checks/gates/index.ts` 为重型子进程并发加限流。
 
 ## 当前情况
@@ -42,8 +42,8 @@ Wave 1 归档后移至 `待落地`，通过 `pnpm openspec:new closeout-tier-uni
 
 ## 验收标准
 
-- AC1: `tools/dev/lane-router.ts` 成为 `pre-push.ts` 与 `verify-closeout.ts` 的唯一路径分档源；`package.json` 的 `verify:closeout` 指向 `tsx tools/dev/verify-closeout.ts`（支持 `--print`/`--full`/`--no-cache`/`--base`/`--files`），且 `--full` 仍包含 `test:coverage`。
-- AC2: `tools/dev/closeout-receipt.ts` 落盘 `runtime/cache/closeout-receipts/<codeDigest>.json`；`tests/checks/dev/closeout-receipt.test.ts` 证明：1 字节代码变动必失效、仅改文档保持 `codeDigest` 命中代码测试而文档检查失效、`CI=true` 与 `--no-cache` 必绕过；`archive-change.ts` 与 `pre-push.ts` 复用收据。
+- AC1: 拟建 lane-router.ts 成为 `pre-push.ts` 与 verify-closeout.ts 的唯一路径分档源；`package.json` 的 `verify:closeout` 指向拟建 verify-closeout.ts（支持 `--print`/`--full`/`--no-cache`/`--base`/`--files`），且 `--full` 仍包含 `test:coverage`。
+- AC2: 拟建 closeout-receipt.ts 落盘 `runtime/cache/closeout-receipts/<codeDigest>.json`；拟建 closeout-receipt.test.ts 证明：1 字节代码变动必失效、仅改文档保持 `codeDigest` 命中代码测试而文档检查失效、`CI=true` 与 `--no-cache` 必绕过；`archive-change.ts` 与 `pre-push.ts` 复用收据。
 - AC3: 四块性能肥肉零断言损失收口：`eval-runner` / `eval-self-check` 去重、`dsh-client-contracts` / `dsh-host-contracts` 复用 TS `SourceFile` 缓存、日常 pack closeout 不双跑 tarball 安装、`runAllGatesConcurrently` 限流重型子进程；前后耗时实测写入 Delivery Record。
 - AC4: 实测达成目标量级：tools/docs closeout `≤35s`（原 `5m04s`）、pack 首趟 closeout 明显下降、仅改 `tasks.md`/`docs/` 复验 `≤5s`（收据命中）、`verify` 并发稳定性提升且结果与 `runAllGates` 等价。
 - AC5: 文档（`tools/dev/README.md`、`tests/checks/README.md`、`docs/engineering/dev-loop.md`、`docs/engineering/testing.md`）与 `verify-entry.test.ts` 同步更新；`pnpm verify --strict-warnings && pnpm test:checks` 通过；独立 `subagent:<id>` 复核通过。
