@@ -57,7 +57,7 @@ Expected output: `baselineRelaxationProblems` reports a protected baseline relax
 
 ```diff
 diff --git b/checks/quality/baseline-guard.ts a/checks/quality/baseline-guard.ts
-index 7c1df8c6..b474ca61 100644
+index d9dcae59..b474ca61 100644
 --- b/checks/quality/baseline-guard.ts
 +++ a/checks/quality/baseline-guard.ts
 @@ -387,21 +387,6 @@ function checkLintRulesetRelaxation(baseRaw: unknown, currRaw: unknown, errors:
@@ -71,7 +71,7 @@ index 7c1df8c6..b474ca61 100644
 -    for (const rule of Object.keys(added.rules).sort()) {
 -      const rawLevel = added.rules[rule]
 -      const level = typeof rawLevel === 'string' ? rawLevel : ''
--      const rank = LINT_RULE_RANK[level] ?? -1
+-      const rank = Object.hasOwn(LINT_RULE_RANK, level) ? LINT_RULE_RANK[level] : -1
 -      if (rank < errorRank) {
 -        errors.push(
 -          `${BASELINE_PATHS.lintRuleset} (override[${index}]): appended override sets ${rule} to ${level || String(rawLevel)} (${RELAX_HINT})`,

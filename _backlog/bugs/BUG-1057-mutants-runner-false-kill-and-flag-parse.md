@@ -62,7 +62,7 @@ Expected output: `--only=M1` and `--files=...` select the requested subset (or e
 
 ```diff
 diff --git b/checks/mutants/run.ts a/checks/mutants/run.ts
-index bf06be58..c6917a71 100644
+index 6cd0b38f..c6917a71 100644
 --- b/checks/mutants/run.ts
 +++ a/checks/mutants/run.ts
 @@ -932,8 +932,6 @@ function cleanupWorktreePool(root: string, poolDir: string, workerDirs: readonly
@@ -81,7 +81,7 @@ index bf06be58..c6917a71 100644
 -): Promise<SpawnOutcome> {
 +): Promise<boolean> {
    return new Promise((resolve) => {
--    const child = spawn(command, [...args], { cwd, env, shell, stdio: ['ignore', 'pipe', 'pipe'] })
+-    const child = spawn(command, [...args], { cwd, env, shell, stdio: ['ignore', 'ignore', 'pipe'] })
 +    const child = spawn(command, [...args], { cwd, env, shell, stdio: 'ignore' })
      activeChildren.add(child)
 -    let stderr = ''
