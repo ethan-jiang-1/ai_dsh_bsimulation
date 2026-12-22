@@ -75,7 +75,6 @@ if [[ "$timeout_s" -gt 0 ]]; then
   set -m
   ( exec "$@" >"$log_file" 2>&1 </dev/null ) &
   cmd_pid=$!
-  set +m
   ( sleep_pid=""
     trap 'if [[ -n "$sleep_pid" ]]; then kill "$sleep_pid" 2>/dev/null; fi; exit 0' TERM INT
     sleep "$timeout_s" &
@@ -90,9 +89,10 @@ if [[ "$timeout_s" -gt 0 ]]; then
     kill -KILL -- "-$cmd_pid" 2>/dev/null
   ) >/dev/null 2>&1 &
   watch_pid=$!
+  set +m
   wait "$cmd_pid" 2>/dev/null
   rc=$?
-  kill "$watch_pid" 2>/dev/null
+  kill -TERM -- "-$watch_pid" 2>/dev/null || kill "$watch_pid" 2>/dev/null
   wait "$watch_pid" 2>/dev/null
   timed_out=0
   if [[ -f "$timeout_flag" ]]; then
