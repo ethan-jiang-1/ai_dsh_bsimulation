@@ -1186,7 +1186,7 @@ function consumeTextOperand(block: string, i: number, state: PdfTextState, activ
   } else {
     const tmp = freshTextState(state.budget)
     decodeTjArray(arrBody, activeCMap, tmp)
-    if (tmp.blockParts.length > 0) state.actualTextFallbackParts.push(...tmp.blockParts)
+    for (const part of tmp.blockParts) state.actualTextFallbackParts.push(part)
   }
   state.numStack.length = 0
   return next
@@ -1322,7 +1322,7 @@ function extractTextFromContentStream(content: string, fontCMaps: ReadonlyMap<st
       i += opToken[0].length
       if (opToken[0] === 'ET') {
         if (state.actualTextDepth > 0 && state.actualTextFallbackParts.length > 0) {
-          state.blockParts.push(...state.actualTextFallbackParts)
+          for (const part of state.actualTextFallbackParts) state.blockParts.push(part)
           state.actualTextFallbackParts.length = 0
         }
         const joined = state.blockParts.join('').trim()
