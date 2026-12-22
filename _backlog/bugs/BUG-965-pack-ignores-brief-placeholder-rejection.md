@@ -64,7 +64,7 @@ fixture 只位于系统临时目录，未启动浏览器或改产品；实际 CL
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/pack.ts a/packages/bizsim-pack/src/lib/pack.ts
-index 42d1679b..16d82a3f 100644
+index f3a7fc2c..16d82a3f 100644
 --- b/packages/bizsim-pack/src/lib/pack.ts
 +++ a/packages/bizsim-pack/src/lib/pack.ts
 @@ -1,6 +1,6 @@
@@ -75,11 +75,12 @@ index 42d1679b..16d82a3f 100644
  import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './read.ts'
  import { parseDocument, unfencedText } from './document.ts'
  import { topHeaderValue } from './md.ts'
-@@ -438,14 +438,11 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
+@@ -438,15 +438,11 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
    } catch (error) {
      bindingErrors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
    }
--  const gateErrors = checkBrief(runDir).errors.filter(line => !errors.includes(line) && !bindingErrors.includes(line)
+-  const gateErrors = checkBrief(runDir).errors.filter(line => (line.startsWith('FINAL section ') || line.startsWith('FINAL Evidence map claim '))
+-    && !errors.includes(line) && !bindingErrors.includes(line)
 -    && !invalid.errors.some(validationError => line === validationError || line.endsWith(validationError)))
 -  const degraded = invalid.errors.length > 0 || bindingErrors.length > 0 || gateErrors.length > 0
 +  const degraded = invalid.errors.length > 0 || bindingErrors.length > 0

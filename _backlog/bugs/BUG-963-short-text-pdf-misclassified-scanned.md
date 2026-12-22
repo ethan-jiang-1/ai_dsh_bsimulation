@@ -63,7 +63,7 @@ ingestToInbox(short) -> ok:false, code:"scanned_pdf", "no extractable text layer
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-pdf.ts a/packages/bizsim-pack/src/lib/ingest-pdf.ts
-index 00442003..d34513db 100644
+index dcffdb57..d34513db 100644
 --- b/packages/bizsim-pack/src/lib/ingest-pdf.ts
 +++ a/packages/bizsim-pack/src/lib/ingest-pdf.ts
 @@ -7,6 +7,8 @@ const MAX_PDF_TOTAL_STREAM_BYTES = 64 * 1024 * 1024
@@ -75,7 +75,7 @@ index 00442003..d34513db 100644
  
  interface PdfObject {
    readonly id: number
-@@ -1347,7 +1349,8 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
+@@ -1347,8 +1349,9 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
    }
    const text = cleanExtractedText(pieces.join('\n\n'))
    const nonWs = text.replace(/\s+/g, '').length
@@ -84,7 +84,9 @@ index 00442003..d34513db 100644
 +  if (nonWs < threshold) {
      return { status: 'scanned_pdf', text, pageCount, charCount: nonWs }
    }
-   return { status: 'ok', text: `${text}\n`, pageCount, charCount: nonWs }
+-  return { status: 'ok', text, pageCount, charCount: nonWs }
++  return { status: 'ok', text: `${text}\n`, pageCount, charCount: nonWs }
+ }
 ```
 
 ## 修复关联
