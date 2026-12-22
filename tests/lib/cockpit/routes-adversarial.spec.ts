@@ -938,3 +938,146 @@ test('GET /bizsim/run-settings refuses a missing workspace portably', async () =
   assert.equal(result.json?.code, 'invalid-workspace')
   assert.doesNotMatch(result.json?.error ?? '', new RegExp(missing.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
 })
+
+// BUG-1034 regression
+test('POST /bizsim/case/accept-pack refuses runs inside DSH_HOME and omits host paths', async () => {
+  const { root } = makeProject()
+  const home = path.join(root, 'dsh-home')
+  const inHomeRun = path.join(home, 'runs', 'case-in-home')
+  initRun({ runDir: inHomeRun, bpPath: BP, runType: 'quick_review', question: 'q' })
+  const statePath = path.join(inHomeRun, 'state.json')
+  const st = JSON.parse(fs.readFileSync(statePath, 'utf8')) as { agent_pack?: Record<string, unknown> }
+  st.agent_pack = { name: 'dsh-bizsim-pack', version: '0.0.1', digest: '0'.repeat(64), behaviorDigest: '0'.repeat(64), assetsDigest: '0'.repeat(64) }
+  fs.writeFileSync(statePath, `${JSON.stringify(st, null, 2)}\n`)
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const { routes } = makeRouter()
+    const refused = await callRoute(routes, '/bizsim/case/accept-pack', {
+      method: 'POST',
+      body: { run: inHomeRun },
+    })
+    assert.equal(refused.status, 400)
+    assert.equal(refused.json?.code, 'protected-root')
+    assert.ok(!(refused.json?.error ?? '').includes(home), 'must not leak DSH_HOME path')
+
+    const plainDir = path.join(root, 'plain-dir-secret')
+    fs.mkdirSync(plainDir, { recursive: true })
+    const nonRun = await callRoute(routes, '/bizsim/case/accept-pack', {
+      method: 'POST',
+      body: { run: plainDir },
+    })
+    assert.equal(nonRun.status, 400)
+    assert.equal(nonRun.json?.code, 'not-a-run')
+    assert.ok(!(nonRun.json?.error ?? '').includes(plainDir), 'must not leak non-run host path')
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+  }
+})
+
+// BUG-1035 regression
+test('POST /bizsim/cases refuses symlinked runs without leaking host or target paths', async () => {
+  const { root, runs } = makeProject()
+  const symWs = path.join(root, 'ws-sym-runs')
+  fs.mkdirSync(symWs, { recursive: true })
+  fs.symlinkSync(runs, path.join(symWs, 'runs'), 'dir')
+  const { routes } = makeRouter()
+  const res = await callRoute(routes, '/bizsim/cases', {
+    method: 'POST',
+    body: { paths: [symWs] },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json?.code, 'symlink-runs')
+  const body = JSON.stringify(res.json ?? {})
+  assert.ok(!body.includes(symWs), 'must not leak workspace path')
+  assert.ok(!body.includes(runs), 'must not leak symlink target path')
+})
+
+// BUG-1036 regression (HTTP 500 on symlinked settings preserved per pinned test at line 513; host paths redacted)
+test('POST /bizsim/run-settings returns portable 400 on symlinked settings and missing workspace', async () => {
+  const { root, project, runs } = makeProject()
+  const { routes } = makeRouter()
+  const ext = path.join(root, 'ext-settings.json')
+  fs.writeFileSync(ext, '{}')
+  const settingsFile = path.join(runs, '_run-settings.json')
+  fs.symlinkSync(ext, settingsFile)
+  const symRes = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: project, settings: { pace: 'fast' } },
+  })
+  assert.equal(symRes.json?.code, 'settings-unreadable')
+  assert.ok(!(symRes.json?.error ?? '').includes(project), 'must not leak project path')
+  assert.ok(!(symRes.json?.error ?? '').includes(ext), 'must not leak target path')
+
+  const missing = path.join(root, 'does-not-exist-ws')
+  const missRes = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: missing, settings: { pace: 'fast' } },
+  })
+  assert.equal(missRes.status, 400)
+  assert.equal(missRes.json?.code, 'invalid-workspace')
+  assert.ok(!(missRes.json?.error ?? '').includes(missing), 'must not leak missing workspace path')
+
+  const intakeRes = await callRoute(routes, '/bizsim/intake/import', {
+    method: 'POST',
+    body: { workspace: missing, sourcePath: path.join(root, 'bp.md') },
+  })
+  assert.equal(intakeRes.status, 400)
+  assert.equal(intakeRes.json?.code, 'invalid-workspace')
+  assert.ok(!(intakeRes.json?.error ?? '').includes(missing), 'intake/import must not leak workspace path')
+})
+
+// BUG-1046 regression
+test('bindRoute resolves session when run query param is empty', async () => {
+  const { project, runs } = makeProject()
+  const runDir = path.join(runs, 'case-empty-run')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+  const sid = 'session-empty-run-1'
+  const stPath = path.join(runDir, 'state.json')
+  const st = JSON.parse(fs.readFileSync(stPath, 'utf8')) as { session_id?: string }
+  st.session_id = sid
+  fs.writeFileSync(stPath, `${JSON.stringify(st, null, 2)}\n`)
+  const agent = { session: { id: sid, header: { id: sid, cwd: project } } }
+  const { routes } = makeRouter({
+    get: (name: string) => {
+      if (name === 'agents') return { get: (id: string) => (id === sid ? agent : null) }
+      if (name === 'workingDirectory') return { get: () => runDir }
+      return undefined
+    },
+  })
+  const projRes = await callRoute(routes, '/bizsim/projection', { query: `run=&session=${encodeURIComponent(sid)}` })
+  assert.equal(projRes.status, 200, JSON.stringify(projRes.json))
+  assert.equal((projRes.json?.run as { id?: string } | undefined)?.id, path.basename(runDir))
+})
+
+// BUG-1047 regression
+test('read routes reject symlink runs before isRunDir and session enter rejects same-workspace symlink runs', async () => {
+  const { root, project, runs, runDir } = makeProject()
+  const plainDir = path.join(root, 'plain-dir')
+  fs.mkdirSync(plainDir, { recursive: true })
+  const symToRun = path.join(runs, 'case-sym-run')
+  const symToNonRun = path.join(runs, 'case-sym-plain')
+  fs.symlinkSync(runDir, symToRun, 'dir')
+  fs.symlinkSync(plainDir, symToNonRun, 'dir')
+  const { routes } = makeRouter({
+    get: (name: string) => {
+      if (name === 'agents') return { get: () => ({ session: { id: 's-sym', header: { id: 's-sym', cwd: project } } }) }
+      if (name === 'workingDirectory') return { get: () => project, set: async () => symToRun }
+      return undefined
+    },
+  })
+  for (const endpoint of ['/bizsim/projection', '/bizsim/final']) {
+    for (const sym of [symToRun, symToNonRun]) {
+      const res = await callRoute(routes, endpoint, { query: `run=${encodeURIComponent(sym)}` })
+      assert.equal(res.status, 400, `${endpoint} ${path.basename(sym)} must return 400`)
+      assert.equal(res.json?.code, 'symlink-run')
+    }
+  }
+  const enterRes = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { sessionId: 's-sym', run: symToRun, mode: 'bind' },
+  })
+  assert.equal(enterRes.status, 400)
+  assert.match(enterRes.json?.error ?? '', /symlink/i)
+})

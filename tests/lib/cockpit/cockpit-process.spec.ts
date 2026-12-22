@@ -1002,3 +1002,39 @@ test('/bizsim/projection?detail=process prefers live ctx.sessionQuery.traceSessi
     fallbackDispose()
   }
 })
+
+// BUG-1044 regression
+test('process gate aggregation anchors PASS and FAIL tokens', () => {
+  const runDir = freshRun()
+  mutateState(runDir, (s) => { s.phase = 'basis'; s.status = 'draft_by_agent' })
+  fs.writeFileSync(
+    path.join(runDir, 'logs/checks.md'),
+    [
+      '| timestamp | gate | result | detail |',
+      '|---|---|---|---|',
+      '| 2026-12-22T00:00:00Z | check:basis | PASS (0 failed) | ok |',
+      '',
+    ].join('\n'),
+  )
+  const passDetail = buildProcessDetail(runDir, readState(runDir))
+  const passBasis = passDetail.phases.find(p => p.id === 'basis')
+  assert.equal(passDetail.gates.find(g => g.gate === 'check:basis')?.fails, 0)
+  assert.equal(passBasis?.stage, 'active')
+  assert.equal(passBasis?.exception, null)
+
+  fs.writeFileSync(
+    path.join(runDir, 'logs/checks.md'),
+    [
+      '| timestamp | gate | result | detail |',
+      '|---|---|---|---|',
+      '| 2026-12-22T00:00:00Z | check:basis | FAIL | bad |',
+      '| 2026-12-22T00:01:00Z | check:basis | NOT_PASS | still bad |',
+      '',
+    ].join('\n'),
+  )
+  const failDetail = buildProcessDetail(runDir, readState(runDir))
+  assert.equal(failDetail.gates.find(g => g.gate === 'check:basis')?.fails, 1)
+  assert.equal(failDetail.phases.find(p => p.id === 'basis')?.stage, 'active')
+  // NOT_PASS must not clear the prior FAIL from unresolved (check:basis still fails).
+  assert.equal(failDetail.gates.find(g => g.gate === 'check:basis')?.last, 'NOT_PASS')
+})

@@ -10,7 +10,7 @@ import { parseStrictNumeric } from '../lib/calc.ts'
 import { readState, simulationMethodOf, type RunState } from '../lib/state.ts'
 import { asText, errorMessageOf, isRecord } from '../lib/value.ts'
 import { basisCounts, type BasisStatusCounts } from './basis-counts.ts'
-import { pushUniqueError } from './projection.ts'
+import { portableProjectionText, pushUniqueError } from './projection.ts'
 
 export type { StudioCashflowData, StudioDerivedMetric }
 
@@ -378,6 +378,6 @@ export function buildStudioDetail(runDir: string, state: RunState | null = null)
     scenarios,
     verdicts,
     criteria,
-    errors,
+    errors: errors.map(line => portableProjectionText(runDir, line)),
   }
 }

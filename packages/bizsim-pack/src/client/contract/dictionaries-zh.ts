@@ -189,6 +189,7 @@ export const ZH: Record<string, string> = {
   'process.summary.simulatedPending': '情景与评估待生成',
   'process.summary.reviewedStats': '{seats} 席独立评审：支持 {support} / 有条件 {conditional} / 反对 {oppose}',
   'process.summary.reviewedNone': '评审未跑',
+  'process.summary.reviewedUnreadable': '评审意见不可读',
   'process.summary.candidatesSkipped': '未走候选流程',
   'process.summary.candidatesPending': '待走候选',
   'process.summary.candidatesBlocked': '候选路线已阻塞',

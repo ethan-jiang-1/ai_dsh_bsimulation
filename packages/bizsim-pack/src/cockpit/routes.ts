@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { buildProjection, isRunDir } from './projection.ts'
 import { buildProcessDetail } from './process.ts'
@@ -24,6 +25,7 @@ import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.ts'
 import { GrammarError, RULE } from '../lib/document.ts'
 import {
   assertWorkspace,
+  assertWorkspaceBoundary,
   hasDirectStateFile,
   isDirectoryPath,
   qualifiesAsRunSet,
@@ -172,11 +174,37 @@ function nulRunRefusal(value: string | null): { readonly error: string; readonly
 
 function symlinkedRunRefusal(run: string): { readonly error: string; readonly code: string } | null {
   const resolved = path.resolve(run)
-  if (lstatOrNull(resolved)?.isSymbolicLink()) {
+  let leaf: fs.Stats | null = null
+  try {
+    leaf = lstatOrNull(resolved)
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ELOOP' || code === 'ENAMETOOLONG' || code === 'EACCES') return null
+    throw error
+  }
+  if (leaf?.isSymbolicLink()) {
+    try {
+      // bizsim-lint-allow no-raw-case-fs: probe symlink target without reading bytes so ELOOP stays 404 not-a-run
+      fs.statSync(resolved)
+    } catch (error) {
+      if (errorCodeOf(error) === 'ELOOP') return null
+    }
     return { error: 'symlinked run directory is refused', code: 'symlink-run' }
   }
-  if (lstatOrNull(path.dirname(resolved))?.isSymbolicLink()) {
-    return { error: 'symlinked runs directory is refused', code: 'symlink-runs' }
+  const parent = path.dirname(resolved)
+  // Skip depth-1 OS symlinks (e.g., macOS /tmp, /var, /etc) so /tmp/nope stays 404 not-a-run.
+  if (path.dirname(parent) !== path.parse(parent).root) {
+    let parentStat: fs.Stats | null = null
+    try {
+      parentStat = lstatOrNull(parent)
+    } catch (error) {
+      const code = errorCodeOf(error)
+      if (code === 'ELOOP' || code === 'ENAMETOOLONG' || code === 'EACCES') return null
+      throw error
+    }
+    if (parentStat?.isSymbolicLink()) {
+      return { error: 'symlinked runs directory is refused', code: 'symlink-runs' }
+    }
   }
   return null
 }
@@ -278,13 +306,13 @@ function projectionRoute(
     send(res, 200, { code: 'no-run', run: null })
     return
   }
-  if (!isRunDir(run)) {
-    send(res, 404, { error: 'run bundle not found', code: 'not-a-run' })
-    return
-  }
   const symRefusal = symlinkedRunRefusal(run)
   if (symRefusal) {
     send(res, 400, symRefusal)
+    return
+  }
+  if (!isRunDir(run)) {
+    send(res, 404, { error: 'run bundle not found', code: 'not-a-run' })
     return
   }
   // A damaged state is a data condition, not a bad request: name the artifact
@@ -361,13 +389,13 @@ function finalRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: Coc
     send(res, 404, { error: 'no run bound to this session', code: 'no-run' })
     return
   }
-  if (!isRunDir(run)) {
-    send(res, 404, { error: 'run bundle not found', code: 'not-a-run' })
-    return
-  }
   const symRefusal = symlinkedRunRefusal(run)
   if (symRefusal) {
     send(res, 400, symRefusal)
+    return
+  }
+  if (!isRunDir(run)) {
+    send(res, 404, { error: 'run bundle not found', code: 'not-a-run' })
     return
   }
   // The one FINAL predicate: a symlinked FINAL or a symlinked `deliverables/`
@@ -472,7 +500,14 @@ async function casesRoute(
     const defaultWorkspacePath = defaultBsimWorkspacePath(defaultWorkspaceConfig)
     cases = readCases(paths, { defaultWorkspacePath })
   } catch (error) {
-    send(res, 400, { error: errorMessageOf(error), code: errorCodeOf(error) ?? 'cases-unreadable' })
+    const code = errorCodeOf(error) ?? 'cases-unreadable'
+    emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.cases', code, message: errorMessageOf(error) })
+    const message = code === 'symlink-runs'
+      ? 'symlinked runs directory is refused'
+      : code === 'runs-not-directory'
+        ? 'runs path is not a directory'
+        : 'workspace cases are unreadable'
+    send(res, 400, { error: message, code })
     return
   }
   // The caller asks which run its session is bound to: only the host can resolve
@@ -561,7 +596,16 @@ function newCaseRoute(
       send(res, 201, { ...created, session: 'pending' })
     } catch (error) {
       const code = errorCodeOf(error)
-      send(res, 400, code !== undefined ? { error: errorMessageOf(error), code } : { error: errorMessageOf(error) })
+      const rawMessage = errorMessageOf(error)
+      emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.cases.new', code, message: rawMessage })
+      const portable = /already exists/i.test(rawMessage)
+        ? 'case already exists for that slug'
+        : /inside the DSH home/i.test(rawMessage)
+          ? 'workspace is inside the DSH home; choose a project directory outside it'
+          : /workspace/i.test(rawMessage) && /(?:does not exist|not a directory|inside|root|protected)/i.test(rawMessage)
+            ? 'workspace is unavailable or protected'
+            : rawMessage
+      send(res, 400, code !== undefined ? { error: portable, code } : { error: portable })
     }
   }
 }
@@ -708,11 +752,31 @@ function runSettingsRoute(
     } catch (error) {
       // A refused settings write keeps its machine code and field so the client
       // can point at the group instead of showing a generic failure.
-      const body: { error: string; code?: string; field?: string } = { error: errorMessageOf(error) }
+      const rawMessage = errorMessageOf(error)
       const code = errorCodeOf(error)
+      emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.run-settings', code, message: rawMessage })
+      if (code === 'settings-unreadable') {
+        send(res, 500, {
+          error: 'runs/_run-settings.json is unreadable; repair or delete it and retry',
+          code: 'settings-unreadable',
+        })
+        return
+      }
+      if (!code && /workspace/i.test(rawMessage)) {
+        const portable = /run bundle, not a project directory/i.test(rawMessage)
+          ? 'workspace is a run bundle, not a project directory'
+          : /run set, not a project directory/i.test(rawMessage)
+            ? 'workspace is a run set, not a project directory'
+            : /absolute/i.test(rawMessage)
+              ? rawMessage
+              : 'workspace is unavailable; create it first or pass an existing directory'
+        send(res, 400, { error: portable, code: 'invalid-workspace' })
+        return
+      }
+      const body: { error: string; code?: string; field?: string } = { error: rawMessage }
       if (code !== undefined) body.code = code
       if (isRecord(error) && typeof error.field === 'string') body.field = error.field
-      send(res, code === 'settings-unreadable' ? 500 : 400, body)
+      send(res, 400, body)
     }
   }
 }
@@ -919,7 +983,7 @@ export function registerCockpitRoutes(
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/case/accept-pack',
-      handler: observeRouteErrors(ctx, '/bizsim/case/accept-pack', acceptPackRoute(), () => true, options.admitConnection),
+      handler: observeRouteErrors(ctx, '/bizsim/case/accept-pack', acceptPackRoute(ctx, defaultWorkspaceConfig), () => true, options.admitConnection),
     }),
   ]
   return () => {
@@ -964,7 +1028,14 @@ function intakeImportRoute(
     try {
       workspace = workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig)
     } catch (error) {
-      send(res, 400, { error: errorMessageOf(error), code: 'invalid-workspace' })
+      const rawMessage = errorMessageOf(error)
+      emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.intake.import', message: rawMessage })
+      send(res, 400, {
+        error: /absolute/i.test(rawMessage)
+          ? rawMessage
+          : 'workspace is unavailable; create it first or pass an existing directory',
+        code: 'invalid-workspace',
+      })
       return
     }
     if (typeof payload.sourcePath !== 'string' || payload.sourcePath.trim() === '' || !path.isAbsolute(payload.sourcePath.trim())) {
@@ -994,7 +1065,10 @@ function intakeImportRoute(
  * Host write path for one session binding. The session id travels in the body so
  * the route stays an exact path; every refusal is a 4xx with a readable error.
  */
-function acceptPackRoute(): RouteHandler {
+function acceptPackRoute(
+  ctx?: CockpitRouteContext,
+  defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
+): RouteHandler {
   return async function acceptPackHandler(req, res) {
     const body = await readPostJsonObject(req, res, 16 * 1024)
     if (!body) return
@@ -1015,7 +1089,23 @@ function acceptPackRoute(): RouteHandler {
       return
     }
     if (!isRunDir(target)) {
-      send(res, 400, { error: `run ${target} is not a run bundle`, code: 'not-a-run' })
+      send(res, 400, { error: 'run bundle not found', code: 'not-a-run' })
+      return
+    }
+    const runsParent = path.dirname(target)
+    const workspaceDir = path.basename(runsParent) === 'runs' ? path.dirname(runsParent) : runsParent
+    const { home } = resolveHostHomeAndProfile(ctx ?? { get: () => undefined }, {
+      home: defaultWorkspaceConfig?.home,
+      env: defaultWorkspaceConfig?.env ?? process.env,
+    })
+    try {
+      assertWorkspaceBoundary(workspaceDir, { packRoot: packRoot(), home })
+    } catch (error) {
+      emitHostTrace(ctx ?? { get: () => undefined }, 'bizsim:cockpit', 'warn', {
+        kind: 'cockpit.accept-pack',
+        message: errorMessageOf(error),
+      })
+      send(res, 400, { error: 'run is outside an allowed project workspace', code: 'protected-root' })
       return
     }
     try {
@@ -1030,7 +1120,19 @@ function acceptPackRoute(): RouteHandler {
         },
       })
     } catch (error) {
-      send(res, 400, { error: errorMessageOf(error), code: 'accept-pack-refused' })
+      const rawMessage = errorMessageOf(error)
+      emitHostTrace(ctx ?? { get: () => undefined }, 'bizsim:cockpit', 'warn', {
+        kind: 'cockpit.accept-pack',
+        message: rawMessage,
+      })
+      const portable = /already matches/i.test(rawMessage)
+        ? 'case already matches the running pack'
+        : /already accepted/i.test(rawMessage)
+          ? 'case already accepted the running pack'
+          : /supported range/i.test(rawMessage)
+            ? 'case schema version is outside this pack\'s supported range'
+            : 'pack acceptance was refused'
+      send(res, 400, { error: portable, code: 'accept-pack-refused' })
     }
   }
 }
@@ -1069,10 +1171,11 @@ function applyResolvedRunToUrl(
 
 function bindRoute(ctx: CockpitRouteContext, handler: RouteHandler): RouteHandler {
   return function bound(req, res) {
-    if (req.url && !/[?&]run=/.test(req.url) && /[?&]session=/.test(req.url)) {
+    if (req.url && /[?&]session=/.test(req.url)) {
       const url = new URL(req.url, 'http://localhost')
+      const explicitRun = url.searchParams.get('run')
       const sessionId = url.searchParams.get('session') ?? ''
-      if (sessionId) {
+      if ((!explicitRun || explicitRun.trim() === '') && sessionId) {
         let agent: unknown = null
         try {
           const rawAgents = hostService(ctx, 'agents')

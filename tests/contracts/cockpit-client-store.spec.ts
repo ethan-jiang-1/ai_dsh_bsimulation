@@ -13,7 +13,8 @@ import {
   flushMicro,
   mountTab,
 } from '../helpers/cockpit-client-fixture.ts'
-import { entry, load, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/contract/store.ts'
+import { entry, load, onStoreData, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/contract/store.ts'
+import { projectionState } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 import { RunSetState } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx'
 import type {
   ClientPluginContext,
@@ -944,4 +945,60 @@ test('the no-case hint names the live entry', () => {
   assert.match(en['brief.noCaseHint'] ?? '', /new session/)
   assert.match(en['brief.noCaseHint'] ?? '', /paste the BP/)
   assert.match(zh['cases.entryHint'] ?? '', /新会话/)
+})
+
+// BUG-1039 regression
+test('terminal not-a-run and state-unreadable responses clear stale projection data', async () => {
+  resetStore()
+  const prevFetch = globalThis.fetch
+  let mode: 'ok' | 'not-a-run' | 'state-unreadable' = 'ok'
+  globalThis.fetch = async () => {
+    if (mode === 'ok') return jsonRes({ run: { id: 'case-A', phase: 'reviewed' }, readiness: { state: 'ready' } })
+    if (mode === 'not-a-run') return jsonRes({ error: 'run bundle not found', code: 'not-a-run' }, 404)
+    return jsonRes({ error: 'state.json is unreadable', code: 'state-unreadable' }, 400)
+  }
+  try {
+    load('session:s-term')
+    await flushMicro()
+    assert.equal(entry('session:s-term').data?.run?.id, 'case-A')
+
+    for (const nextMode of ['not-a-run', 'state-unreadable'] as const) {
+      mode = 'ok'
+      load('session:s-term')
+      await flushMicro()
+      mode = nextMode
+      load('session:s-term')
+      await flushMicro()
+      const view = entry('session:s-term')
+      assert.equal(view.data, null, `${nextMode} must clear stale data`)
+      assert.equal(view.syncStale, false)
+      assert.equal(projectionState(view).kind, 'error')
+    }
+  } finally {
+    globalThis.fetch = prevFetch
+    resetStore()
+  }
+})
+
+// BUG-1040 regression
+test('late projection response after last unsubscribe does not mutate cache or fire dataHooks', async () => {
+  resetStore()
+  const prevFetch = globalThis.fetch
+  let resolveFetch: ((res: Response) => void) | undefined
+  globalThis.fetch = () => new Promise<Response>((resolve) => { resolveFetch = resolve })
+  const events: string[] = []
+  const offData = onStoreData((key) => { events.push(`data:${key}`) })
+  try {
+    const unsub = subscribe('session:s-unsub', () => {})
+    unsub()
+    assert.ok(resolveFetch, 'fetch must have been started')
+    resolveFetch(jsonRes({ run: { id: 'case-LATE', phase: 'closed' }, readiness: { state: 'ready' } }))
+    await flushMicro()
+    assert.equal(entry('session:s-unsub').data, null, 'late response after last unsubscribe must be dropped')
+    assert.deepEqual(events, [], 'dataHooks must not fire for stale response after unsubscribe')
+  } finally {
+    offData()
+    globalThis.fetch = prevFetch
+    resetStore()
+  }
 })

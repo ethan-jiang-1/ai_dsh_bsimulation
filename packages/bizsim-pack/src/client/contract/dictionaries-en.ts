@@ -189,6 +189,7 @@ export const EN: Record<string, string> = {
   'process.summary.simulatedPending': 'Scenarios and assessment pending',
   'process.summary.reviewedStats': '{seats} independent reviews: {support} support / {conditional} conditional / {oppose} oppose',
   'process.summary.reviewedNone': 'Review not run',
+  'process.summary.reviewedUnreadable': 'Review verdicts unreadable',
   'process.summary.candidatesSkipped': 'Candidate path skipped',
   'process.summary.candidatesPending': 'Candidate path pending',
   'process.summary.candidatesBlocked': 'Candidate route blocked',

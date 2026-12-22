@@ -465,7 +465,7 @@ export function syncSettingsLocale(workspace: string | null | undefined, locale:
   }
   current.localeSyncing = true
   const syncGeneration = settingsGeneration.value
-  const localePatch: Partial<RunSettings> | null = current.localeRetryCount === 0 ? { locale: next.locale } : null
+  const localePatch: Partial<RunSettings> = { locale: next.locale }
   void saveSettings(workspace, next, localePatch).then((saved) => {
     if (syncGeneration !== settingsGeneration.value) return
     current.localeSyncing = false

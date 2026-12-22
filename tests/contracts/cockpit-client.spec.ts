@@ -22,6 +22,7 @@ import {
 import { settingsCache, settingsEntry } from '../../packages/bizsim-pack/src/client/contract/settings.ts'
 import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts'
 import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
+import { askOptions, askWithRecorded } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.ts'
 import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
@@ -1350,4 +1351,35 @@ test('AST i18n guard detects zero hardcoded English UI prose outside dictionarie
   `)
   assert.equal(badProp.length, 1)
   assert.match(badProp[0] ?? '', /Enter company name/)
+})
+
+// BUG-1045 regression
+test('askWithRecorded resolves numeric recommended indices before filtering options', () => {
+  const proj: ProjectionData = {
+    ask: { hitl: { type: 'review_route', phase: 'reviewed', options: 'finalize|candidates|stop' } },
+  }
+  const merged1 = askWithRecorded({
+    ask: {
+      question: 'Pick route',
+      options: [
+        { label: 'Go fast', protocol_option: 'finalize' },
+        { label: 'Compare', protocol_option: 'candidates' },
+      ],
+      recommended: 1 as never,
+    },
+  }, proj)
+  assert.equal(askOptions(merged1, true).recommended, 'Compare')
+
+  const merged2 = askWithRecorded({
+    ask: {
+      question: 'Pick route',
+      options: [
+        { label: 'Removed opt', protocol_option: 'obsolete' },
+        { label: 'Compare', protocol_option: 'candidates' },
+        { label: 'Go fast', protocol_option: 'finalize' },
+      ],
+      recommended: 0 as never,
+    },
+  }, proj)
+  assert.equal(askOptions(merged2, true).recommended, null)
 })

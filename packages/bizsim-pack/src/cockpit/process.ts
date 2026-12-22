@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { BasisStatusCounts } from './basis-counts.ts'
 import {
   basisStats,
+  portableProjectionText,
   pushUniqueError,
   safeComparisonSet,
   safeRetryExhausted,
@@ -175,7 +176,7 @@ function parseChecks(text: string, errors: string[]): CheckRow[] {
 
 /** Mark `check:<g>` failures resolved when a later `advance:<phase> PASS` re-evaluates them. */
 function markCoveredGates(unresolved: Set<string>, row: CheckRow, state: RunState | null): void {
-  if (row.gate.startsWith('advance:') && /PASS/i.test(row.result)) {
+  if (row.gate.startsWith('advance:') && /^PASS\b/i.test(row.result)) {
     const target = row.gate.slice('advance:'.length)
     const covered = phaseGates(state?.run_type ?? 'decision_review', target, state?.run_schema_version ?? 0)
     for (const name of covered) unresolved.delete(`check:${name}`)
@@ -183,8 +184,8 @@ function markCoveredGates(unresolved: Set<string>, row: CheckRow, state: RunStat
     unresolved.delete(row.gate)
     return
   }
-  if (/FAIL/i.test(row.result)) unresolved.add(row.gate)
-  else if (/PASS/i.test(row.result)) unresolved.delete(row.gate)
+  if (/^FAIL\b/i.test(row.result)) unresolved.add(row.gate)
+  else if (/^PASS\b/i.test(row.result)) unresolved.delete(row.gate)
 }
 
 /** Aggregate attempts per gate name; the last row wins, the counts keep the friction. */
@@ -197,7 +198,7 @@ function aggregateGates(rows: readonly CheckRow[], state: RunState | null = null
   for (const row of rows) {
     const current = byGate.get(row.gate) ?? { gate: row.gate, attempts: 0, fails: 0, last: null, at: null }
     current.attempts += 1
-    if (/FAIL/i.test(row.result)) current.fails += 1
+    if (/^FAIL\b/i.test(row.result)) current.fails += 1
     current.last = row.result
     current.at = row.at
     byGate.set(row.gate, current)
@@ -461,7 +462,7 @@ function stageOf(phase: PhaseEntry, state: RunState, unresolved: ReadonlySet<str
   if (phase.state === 'pending') return 'pending'
   const gates = phase.gates
   if (phase.state === 'current') {
-    const blockedByGate = gates.some(gate => unresolved.has(gate.gate) && /FAIL/i.test(gate.last ?? ''))
+    const blockedByGate = gates.some(gate => unresolved.has(gate.gate) && /^FAIL\b/i.test(gate.last ?? ''))
     if (blockedByGate) return 'blocked'
     return phase.id === 'closed'
       && (state.status === 'accepted_working_view' || state.status === 'closed_unpublished')
@@ -477,6 +478,7 @@ function summaryOf(
   context: {
     readonly basis: BasisStatusCounts | null
     readonly verdicts: readonly ProcessVerdictRow[]
+    readonly verdictsUnreadable: boolean
     readonly distribution: PanelDistribution
     readonly pev: ProcessPevSummary
     readonly quick: boolean
@@ -500,6 +502,7 @@ function summaryOf(
     case 'reviewed': {
       if (phase.state === 'n/a') return null
       if (!context.verdicts.length) {
+        if (context.verdictsUnreadable) return { key: 'reviewedUnreadable' }
         return context.quick ? { key: 'reviewedQuick' } : { key: 'reviewedNone' }
       }
       const distribution = context.distribution
@@ -619,6 +622,7 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
       summary: summaryOf(withGates, {
         basis,
         verdicts,
+        verdictsUnreadable: errors.some(line => /^panel\/verdicts(?:\/|:)/.test(line)),
         distribution,
         pev,
         quick: state.run_type === 'quick_review',
@@ -640,6 +644,6 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
     scope: scopeOf(hitl, state),
     subagents: readSubagents(state, options),
     truncated: checksTruncated || verdictsTruncated || pev.truncated,
-    errors,
+    errors: errors.map(line => portableProjectionText(runDir, line)),
   }
 }

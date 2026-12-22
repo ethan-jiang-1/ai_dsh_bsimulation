@@ -1,0 +1,10 @@
+schema: bizsim
+created: 2026-12-23
+skip_specs: true
+x-conforms-to:
+  - "cockpit/projection::Read-route failures are coded, portable refusals"
+  - "cockpit/projection::Projection separates unreadable artifacts from content-gate errors"
+  - "cockpit/projection::Write routes require the host's authenticated caller"
+  - "cockpit/ui::Client tracks sync freshness, watches case state files, and derives uniform three-axis situations"
+  - "cockpit/ui::Cases hub lists, groups, previews, and opens cases read-only"
+x-schema-rev: 4

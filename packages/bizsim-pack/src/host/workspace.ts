@@ -667,6 +667,7 @@ function validateEnterTarget(
   }
   if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` }
   if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }
+  if (lstatOrNull(run)?.isSymbolicLink()) return { error: 'symlinked run directory is refused' }
   let owner: string | null
   try {
     owner = sessionOwnerOf(run)

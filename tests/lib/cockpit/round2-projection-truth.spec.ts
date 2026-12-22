@@ -3,13 +3,15 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts'
+import { buildStudioDetail } from '../../../packages/bizsim-pack/src/cockpit/studio.ts'
 import { phaseGates } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts'
 import { researchApprovalOf } from '../../../packages/bizsim-pack/src/lib/research.ts'
-import { mutateState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { deriveCaseSituation } from '../../../packages/bizsim-pack/src/client/contract/situation.ts'
 import { BP, tempDir } from '../../helpers/paths.ts'
 
@@ -127,4 +129,58 @@ test('v8 projection.process.gates uses the versioned phase-gate table', () => {
     writeCurrent(runDir)
     assert.deepEqual(buildProjection(runDir).process.gates, phaseGates('quick_review', 'reviewed', version))
   }
+})
+
+// BUG-1037 regression
+test('G18 escaping symlinks stay out of readErrors and redact external targets', () => {
+  const root = tempDir('bsim-bug1037-')
+  const secret = path.join(root, 'secret.txt')
+  fs.writeFileSync(secret, 'secret\n')
+  const runDir = path.join(root, 'runs', 'case-g18')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+  fs.mkdirSync(path.join(runDir, 'candidates/c1'), { recursive: true })
+  fs.symlinkSync(secret, path.join(runDir, 'candidates/c1/PLAN.md'))
+
+  const proj = buildProjection(runDir)
+  assert.deepEqual(proj.readErrors, [], 'G18 GrammarError must stay out of readErrors')
+  assert.ok(proj.errors.some(line => /G18/.test(line)))
+  assert.ok(!proj.errors.join('\n').includes(secret), 'projection must redact external symlink target')
+
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true })
+  fs.symlinkSync(secret, path.join(runDir, 'basis/basis.json'))
+  const proc = buildProcessDetail(runDir, readState(runDir))
+  assert.ok(!proc.errors.join('\n').includes(secret), 'process must redact external symlink target')
+  const studio = buildStudioDetail(runDir, readState(runDir))
+  assert.ok(!studio.errors.join('\n').includes(secret), 'studio must redact external symlink target')
+})
+
+// BUG-1041 regression: closed+blocked must not report published;
+// accepted_working_view is the terminal published status pinned at line 107.
+test('accepted_working_view and closed blocked runs are not reported as published', () => {
+  const root = tempDir('bsim-bug1041-')
+  const runDir = path.join(root, 'runs', 'case-1041')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+  mutateState(runDir, (state) => { state.phase = 'closed'; state.status = 'blocked' })
+  const blocked = buildProjection(runDir)
+  assert.equal(blocked.publish.published, false, 'status=blocked must not report published: true')
+  assert.notEqual(deriveCaseSituation({ projection: blocked as never }).stage, 'published')
+
+  mutateState(runDir, (state) => { state.phase = 'closed'; state.status = 'closed_unpublished' })
+  const unpub = buildProjection(runDir)
+  assert.equal(unpub.publish.published, false, 'status=closed_unpublished must not report published: true')
+  assert.notEqual(deriveCaseSituation({ projection: unpub as never }).stage, 'published')
+})
+
+// BUG-1043 regression
+test('present.jsonl receiptCount ignores corrupt and non-FINAL lines', () => {
+  const root = tempDir('bsim-bug1043-')
+  const runDir = path.join(root, 'runs', 'case-1043')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+  mutateState(runDir, (state) => { state.phase = 'closed'; state.status = 'accepted_working_view'; state.session_id = 'session-real' })
+  fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true })
+  fs.writeFileSync(
+    path.join(runDir, 'logs/present.jsonl'),
+    'not json\n{"foo":"bar"}\n\n{"session_id":"other","path":"basis/BASIS.md"}\n',
+  )
+  assert.equal(buildProjection(runDir).publish.receiptCount, 0)
 })

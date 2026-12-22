@@ -1073,6 +1073,13 @@ test('a failed save still hands the pending locale off', async () => {
     await save
     vi.advanceTimersByTime(650)
     await flushSettings()
+    for (const request of requests) {
+      if (request.method === 'GET' && !request.settled) {
+        request.settled = true
+        request.resolve(jsonRes({ settings: settings({ locale: null }) }))
+      }
+    }
+    await flushSettings()
     const localePosts = requests.filter((request) => {
       const reqSettings = recordProp(request.body, 'settings')
       return request.method === 'POST' && reqSettings?.locale === 'en'
@@ -2564,4 +2571,42 @@ test('settingsEntryLabel and heroPaceLabel render bare settings entry on no-work
   const unavail = makeSettingsView({ unavailable: 'dsh-default-workspace' })
   assert.equal(settingsEntryLabel(zhT, unavail), zhText('settings.entry'))
   assert.equal(heroPaceLabel(zhT, unavail), zhText('settings.entry'))
+})
+
+// BUG-1038 regression
+test('syncSettingsLocale retry preserves concurrent remote pace updates', async () => {
+  resetSettings()
+  vi.useFakeTimers()
+  const remote = runSettings({ pace: 'auto', locale: 'zh' })
+  let postCount = 0
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = async (_url, options = {}) => {
+    const method = (options.method ?? 'GET').toUpperCase()
+    if (method === 'GET') {
+      return jsonRes({ settings: { ...remote } })
+    }
+    postCount += 1
+    if (postCount === 1) {
+      remote.pace = 'slow'
+      return jsonRes({ error: 'transient' }, 500)
+    }
+    const body = parseBodyRecord(options)
+    const sent = recordProp(body, 'settings') ?? {}
+    Object.assign(remote, sent)
+    return jsonRes({ settings: { ...remote } })
+  }
+  const off = subscribeSettings('/ws-bug1038', () => {})
+  try {
+    await vi.advanceTimersByTimeAsync(20)
+    syncSettingsLocale('/ws-bug1038', 'en')
+    await vi.advanceTimersByTimeAsync(20)
+    await vi.advanceTimersByTimeAsync(700)
+    assert.equal(remote.pace, 'slow', 'retry must merge remote pace instead of overwriting with stale auto')
+    assert.equal(remote.locale, 'en')
+  } finally {
+    vi.useRealTimers()
+    off()
+    resetSettings()
+    globalThis.fetch = prevFetch
+  }
 })

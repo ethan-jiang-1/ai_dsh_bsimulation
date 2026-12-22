@@ -204,7 +204,7 @@ export function pushUniqueError(errors: string[], line: string): void {
 }
 
 /** Keep projection diagnostics portable: artifact paths are run-relative, never host paths. */
-function portableProjectionText(runDir: string, text: string): string {
+export function portableProjectionText(runDir: string, text: string): string {
   const roots = new Set([path.resolve(runDir)])
   try {
     roots.add(canonicalPath(runDir))
@@ -216,7 +216,8 @@ function portableProjectionText(runDir: string, text: string): string {
     if (root === path.parse(root).root) continue
     shown = shown.split(`${root}${path.sep}`).join('').split(root).join('.')
   }
-  return shown
+  // Redact external symlink targets in G18 diagnostics (`symlink <rel> -> <hostPath> leaves ...`).
+  return shown.replace(/(symlink\s+\S+\s*->\s*)\S+(\s+leaves the case root)/g, '$1<external>$2')
 }
 
 /** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */

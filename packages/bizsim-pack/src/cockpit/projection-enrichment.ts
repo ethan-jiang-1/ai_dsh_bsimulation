@@ -8,7 +8,7 @@ import {
   retryExhausted,
 } from '../lib/decisions.ts'
 import { planDigest } from '../lib/digest.ts'
-import { parseDocument, tableRows } from '../lib/document.ts'
+import { GrammarError, parseDocument, tableRows } from '../lib/document.ts'
 import { pendingBlockRequest } from '../lib/ledger.ts'
 import { validationVerdict } from '../lib/md.ts'
 import { compareAgentPack } from '../lib/pack-id.ts'
@@ -47,6 +47,11 @@ export interface ProjectionEnrichment {
 function recordReadFailure(errors: string[], label: string, error: unknown): void {
   if (!isArtifactReadError(error)) throw error
   const line = `${label}: ${fsFailureClauseOf(error)}`
+  const sink = errors as string[] & { gate?: string[] }
+  if (error instanceof GrammarError && sink.gate) {
+    if (!sink.gate.includes(line)) sink.gate.push(line)
+    return
+  }
   if (!errors.includes(line)) errors.push(line)
 }
 
@@ -188,7 +193,20 @@ function collectPublishState(
   const receiptFile = path.join(runDir, 'logs/present.jsonl')
   try {
     if (files.exists(receiptFile)) {
-      receiptCount = files.read(receiptFile).split('\n').filter(line => line.trim() !== '').length
+      const lines = files.read(receiptFile).split('\n').filter(line => line.trim() !== '')
+      for (const line of lines) {
+        try {
+          const parsed: unknown = JSON.parse(line)
+          if (isRecord(parsed)
+            && parsed.schema === 1
+            && typeof parsed.session_id === 'string' && parsed.session_id.trim() !== ''
+            && typeof parsed.path === 'string' && parsed.path.trim() !== '') {
+            receiptCount += 1
+          }
+        } catch {
+          // Ignore corrupt JSONL lines in receipt count.
+        }
+      }
       const sessionId = typeof state.session_id === 'string' && state.session_id.trim() !== '' ? state.session_id : null
       if (sessionId !== null) {
         finalReceipt = findPresentReceipt(runDir, sessionId, 'deliverables/FINAL.md') !== null
@@ -200,8 +218,7 @@ function collectPublishState(
   const status = typeof state.status === 'string' ? state.status : ''
   const closedUnpublished = state.phase === 'closed' && status === 'closed_unpublished'
   const acceptedWorkingView = state.phase === 'closed' && status === 'accepted_working_view'
-  const superseded = state.phase === 'closed' && status === 'superseded'
-  const published = state.phase === 'closed' && !closedUnpublished && !superseded
+  const published = acceptedWorkingView
   const finalIsFile = finalInfo.exists && !errors.some(line => /^deliverables\/FINAL\.md:/.test(line))
   return {
     published,

@@ -200,10 +200,21 @@ export function askWithRecorded(b?: ProjectionBrief | null, p?: ProjectionData |
           }
         })
         ask.options = kept
-        if (ask.recommended) {
-          const rec = ask.recommended
-          const stillPresent = kept.some(item => item.label === rec || item.protocol_option === rec)
+        const rawRec = ask.recommended
+        if (typeof rawRec === 'number' && Number.isInteger(rawRec) && rawRec >= 0) {
+          const intended = authored[rawRec]
+          const match = intended
+            ? kept.find(item => (
+              (intended.protocol_option && item.protocol_option === intended.protocol_option)
+              || (intended.label && item.label === intended.label)
+            ))
+            : undefined
+          ask.recommended = match ? (match.label || match.protocol_option || null) : null
+        } else if (rawRec) {
+          const stillPresent = kept.some(item => item.label === rawRec || item.protocol_option === rawRec)
           if (!stillPresent) ask.recommended = null
+        } else if (rawRec === '') {
+          ask.recommended = null
         }
       }
     }
@@ -286,6 +297,9 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
   if (code === 'no-run') return { kind: 'no-case' }
   if (code === 'run-set-as-workspace') {
     return { kind: 'run-set', workspace: failure?.workspace ?? null }
+  }
+  if (code === 'not-a-run' || code === 'state-unreadable' || code === 'state-invalid' || code === 'symlink-run' || code === 'symlink-runs') {
+    return { kind: 'error', code, detail: typeof view.error === 'string' ? view.error : '' }
   }
   if (view.data && view.data.code === 'no-run') return { kind: 'no-case' }
   if (view.data) return { kind: 'ready', data: view.data, stale: Boolean(view.syncStale), lastSuccessAt: view.lastSuccessAt ?? null }

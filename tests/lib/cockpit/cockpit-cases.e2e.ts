@@ -6,6 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { MAX_CASE_PATHS, readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.ts'
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts'
+import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitRouteResponse } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
 
 type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
@@ -634,5 +636,22 @@ test('the settings route treats DSH internal default workspace as unconfigured o
     else process.env.BSIM_HOME = prevBsimHome
     fs.rmSync(tmpHome, { recursive: true, force: true })
   }
+})
+
+// BUG-1048 regression
+test('readCases surfaces corrupt DECISION.json and process distinguishes corrupt verdicts from reviewedNone', () => {
+  const runDir = makeRun('case-corrupt-1048')
+  const ws = path.dirname(path.dirname(runDir))
+  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), '{broken json')
+  const [wsRow] = readCases([ws])
+  const row = wsRow?.runs.find(r => r.slug === 'case-corrupt-1048')
+  assert.ok(row?.error && /DECISION\.json/.test(row.error), `expected DECISION.json error, got ${String(row?.error)}`)
+
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts/finance.json'), '{bad json')
+  const detail = buildProcessDetail(runDir, readState(runDir))
+  const rev = detail.phases.find(p => p.id === 'reviewed')
+  assert.equal(rev?.summary?.key, 'reviewedUnreadable')
 })
 

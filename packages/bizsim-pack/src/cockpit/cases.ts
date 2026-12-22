@@ -49,21 +49,34 @@ export interface WorkspaceCasesRow {
 }
 
 /** The derived readiness state & optional call recommendation, or nulls when unreadable. */
-function briefMetaOf(runDir: string): { readonly ready: string | null; readonly recommendation: unknown } {
+function briefMetaOf(runDir: string): {
+  readonly ready: string | null
+  readonly recommendation: unknown
+  readonly error: string | null
+} {
   try {
     const status = briefStatus(runDir)
     const readyState = status.readiness.state
     const canRecommend = readyState === 'ready' || readyState === 'ready_with_gaps'
+    const unreadableBrief = status.readErrors?.find(line => /^assessment\/DECISION\.json:/.test(line))
+      ?? (status.readiness.completeness === 'unreadable:brief'
+        ? 'assessment/DECISION.json: unreadable or invalid JSON'
+        : null)
     return {
       ready: readyState,
       recommendation: canRecommend ? (status.brief?.call?.recommendation ?? null) : null,
+      error: unreadableBrief,
     }
   } catch (error) {
     const name = error instanceof Error ? error.name : undefined
     const code = errorCodeOf(error)
     if (name === 'GrammarError' || name === 'SyntaxError'
       || code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR' || code === 'EACCES') {
-      return { ready: null, recommendation: null }
+      return {
+        ready: null,
+        recommendation: null,
+        error: code === 'ENOENT' ? null : `assessment/DECISION.json: ${errorMessageOf(error)}`,
+      }
     }
     throw error
   }
@@ -105,6 +118,7 @@ function readCase(pathValue: string): CaseRunRow {
     error = error ?? unreadableLedger ?? null
   }
   const briefMeta = briefMetaOf(runDir)
+  error = error ?? briefMeta.error ?? null
   return {
     path: runDir,
     isRun: true,

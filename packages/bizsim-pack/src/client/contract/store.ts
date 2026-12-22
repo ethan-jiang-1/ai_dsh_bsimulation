@@ -245,6 +245,16 @@ export function projectionUrl(key: string, detail?: string): string {
   return detail ? `${base}&detail=${detail}` : base
 }
 
+const TERMINAL_FAILURE_CODES = new Set([
+  'no-run',
+  'no-case',
+  'not-a-run',
+  'state-unreadable',
+  'state-invalid',
+  'symlink-run',
+  'symlink-runs',
+])
+
 export function load(key: string): void {
   const current = entry(key)
   const token = begin(current.seq, storeGeneration)
@@ -294,7 +304,7 @@ export function load(key: string): void {
         ...(errObj?.workspace ? { workspace: errObj.workspace } : {}),
       }
       current.loading = false
-      if (current.failure.code === 'no-run' || current.failure.code === 'no-case') {
+      if (TERMINAL_FAILURE_CODES.has(current.failure.code)) {
         current.data = null
         current.syncStale = false
         current.lastSuccessAt = null
@@ -326,6 +336,7 @@ export function subscribe(key: string, listener: (next: ProjectionViewState) => 
     current.listeners = current.listeners.filter(item => item !== listener)
     if (current.listeners.length === 0) {
       current.started = false
+      bump(current.seq)
       pause(key)
       subscribeHooks.slice().forEach((fn) => { fn(key, false) })
     }
