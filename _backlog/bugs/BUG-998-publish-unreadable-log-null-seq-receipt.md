@@ -74,7 +74,7 @@ fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-t
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/publish.ts a/packages/bizsim-pack/src/lib/publish.ts
-index 167970c2..703ad735 100644
+index 5e7bb372..703ad735 100644
 --- b/packages/bizsim-pack/src/lib/publish.ts
 +++ a/packages/bizsim-pack/src/lib/publish.ts
 @@ -13,6 +13,7 @@ import {
@@ -98,7 +98,7 @@ index 167970c2..703ad735 100644
      fail(runDir, `cannot publish: status is ${state.status}, expected closed_unpublished`)
    }
    let final: ReturnType<typeof finalFile>
-@@ -200,15 +198,7 @@ export function publishRun(runDir: string): RunState {
+@@ -200,19 +198,7 @@ export function publishRun(runDir: string): RunState {
      if (receipt) {
        const targetSeq = receipt.seq
        const found = scan(lookup.log, event => typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq === targetSeq)
@@ -108,7 +108,11 @@ index 167970c2..703ad735 100644
 -        }
 -        return accept(runDir, 'receipt-only; session log unreadable', state)
 -      }
--      if (invalidation !== null && foreignWatermark && (!found.event || !afterInvalidation(found.event.time))) {
+-      const mustCheckEventTime = invalidation !== null && (
+-        foreignWatermark
+-        || (watermarkApplies && invalidation.watermark.kind === 'since_rerun')
+-      )
+-      if (mustCheckEventTime && (!found.event || !afterInvalidation(found.event.time))) {
 -        fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
 -      }
 +      if (!found.ok) return accept(runDir, 'receipt-only; session log unreadable', state)
