@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-22
 severity: P2
 source: contract
 fix: 2026-12-22-placeholder-field-semantics
 family: placeholder-field-semantics
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:review-placeholders
+review_note: Independent blocker-only review APPROVED at fb321e9e; backlog:prove-red BUG-951-plan-unknown-empty-owner-route-passes RED then GREEN; backlog:prove-red BUG-952-frame-question-placeholder-passes RED then GREEN; backlog:prove-red BUG-956-final-key-judgments-multiline-placeholder RED then GREEN; backlog:prove-red BUG-962-scenario-driver-formula-tbd-passes RED then GREEN.
 ---
 
 # BUG-951: Plan gate accepts unknown with empty owner and route values

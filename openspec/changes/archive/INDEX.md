@@ -76,6 +76,7 @@
 | [2026-12-22-closeout-metabolism-and-budget-guard](2026-12-22-closeout-metabolism-and-budget-guard/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Between 2026-11-25 and 2026-12-22, the same closeout-latency failure recurred at least six times because quality had hard ratchets while closeout spe… | R-061 |
 | [2026-12-22-closeout-orchestrator-and-review-flow](2026-12-22-closeout-orchestrator-and-review-flow/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Three structural friction points remain in the closeout tail: 1. `SEAMS` in `checks/gates/openspec.ts` omits `tooling` and `docs`, forcing pure `tool… | R-061 |
 | [2026-12-22-closeout-tier-unification-and-receipts](2026-12-22-closeout-tier-unification-and-receipts/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | The repository's path-scoped gate tiers were bypassed by three consecutive escalations of `package.json#scripts.verify:closeout` (`pnpm verify && pnp… | R-061 |
+| [2026-12-22-placeholder-field-semantics](2026-12-22-placeholder-field-semantics/proposal.md) | 2026-12-22 | — | 0 | 0 | 0 | Four shipped gates validate a required semantic field by presence or truthiness instead of its value. A confirmed H0 question `TBD`, a PLAN `unknown`… | — |
 
 ## Sealed epochs
 

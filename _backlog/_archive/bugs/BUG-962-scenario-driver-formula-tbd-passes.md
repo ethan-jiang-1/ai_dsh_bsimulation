@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-22
 severity: P2
 source: contract
 fix: 2026-12-22-placeholder-field-semantics
 family: placeholder-field-semantics
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:review-placeholders
+review_note: Independent blocker-only review APPROVED; backlog:prove-red for the scenario Driver Tree regression RED then GREEN.
 ---
 
 # BUG-962: Scenario gate accepts TBD as a driver formula

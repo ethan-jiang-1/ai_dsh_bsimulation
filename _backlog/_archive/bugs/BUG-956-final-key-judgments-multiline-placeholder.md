@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-22
 severity: P2
 source: contract
 fix: 2026-12-22-placeholder-field-semantics
 family: placeholder-field-semantics
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:review-placeholders
+review_note: pnpm backlog:prove-red BUG-956-final-key-judgments-multiline-placeholder → RED then GREEN（反向补丁见下；不继承 BUG-919 的历史证据）。
 ---
 
 # BUG-956: Final gate accepts multi-line placeholder Key judgments when brief gate fails it
