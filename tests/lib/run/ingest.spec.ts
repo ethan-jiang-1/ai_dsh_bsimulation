@@ -285,6 +285,36 @@ test('extractPdfText decodes FlateDecode ASCII, CJK ToUnicode CMaps, scanned PDF
   assert.equal(encRes.status, 'encrypted_pdf')
 })
 
+test('short text-layer PDF is not misclassified as an image-only scan', () => {
+  const pdf = buildFlatePdf({ textOps: 'BT /F1 12 Tf (Hello world) Tj ET' })
+  const result = extractPdfText(pdf)
+  assert.equal(result.status, 'ok')
+  assert.match(result.text, /Hello world/)
+  assert.equal(extractPdfText(buildFlatePdf({ textOps: 'q Q' })).status, 'scanned_pdf')
+})
+
+test('CSV and XLSX folder ingestion preserves columns past 64', () => {
+  const root = tempDir()
+  const ws = path.join(root, 'workspace')
+  const folder = path.join(root, 'wide')
+  fs.mkdirSync(ws, { recursive: true })
+  fs.mkdirSync(folder, { recursive: true })
+  fs.writeFileSync(path.join(folder, '01-plan.md'), '# Plan\nA narrative for the wide table.\n')
+  const headers = Array.from({ length: 65 }, (_, index) => `COL${index + 1}_MARKER`)
+  fs.writeFileSync(path.join(folder, '02-wide.csv'), `${headers.join(',')}\n${headers.map(() => '1').join(',')}\n`)
+  const col = (n: number): string => { let s = ''; while (n > 0) { n -= 1; s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) } return s }
+  const cells = headers.map((h, index) => `<c r="${col(index + 1)}1" t="inlineStr"><is><t>${h}</t></is></c>`).join('')
+  const xlsx = buildZip([
+    { name: 'xl/workbook.xml', content: '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Wide" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', content: '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>' },
+    { name: 'xl/worksheets/sheet1.xml', content: `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">${cells}</row></sheetData></worksheet>` },
+  ])
+  fs.writeFileSync(path.join(folder, '03-wide.xlsx'), xlsx)
+  const res = ingestToInbox({ workspace: ws, sourcePath: folder })
+  const extracted = fs.readdirSync(path.join(ws, res.inboxRel, 'extracted')).map(name => fs.readFileSync(path.join(ws, res.inboxRel, 'extracted', name), 'utf8')).join('\n')
+  assert.match(extracted, /COL65_MARKER/, 'last column survives CSV and XLSX extraction')
+})
+
 test('readZipEntries refuses corrupt archives, traversal entries, and uncompressed size bombs', () => {
   assert.throws(() => readZipEntries(Buffer.from('not a zip')), err => errorCode(err) === 'corrupt_archive')
   const traversal = buildZip([{ name: '../escape.xml', content: 'x', method: 0 }])

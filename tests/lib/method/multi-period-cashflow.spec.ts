@@ -406,6 +406,12 @@ test('multi-period-cashflow fails closed on malformed timeseries documents, miss
   }
 })
 
+test('multi-period-cashflow rejects a period-qualified model currency', () => {
+  const ts = makeSampleTimeseries(3)
+  assert.throws(() => evaluateCashflowModel({ ...ts, currency: 'EUR/year' }, { opening_cash: 1000 }), /without a period/)
+  assert.doesNotThrow(() => evaluateCashflowModel({ ...ts, currency: 'EUR' }, { opening_cash: 1000 }))
+})
+
 // BUG-724 regression
 test('checkCashflowScenario fails closed on every tampered computed.series field and non-scalar anchor or basis_refs types', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cf-724-'))

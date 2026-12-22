@@ -928,3 +928,13 @@ test('/bizsim/session/enter handles mode=retire/reset validation, ENOENT canonic
   assert.equal(throwingCases.status, 200)
   assert.equal(throwingCases.json?.currentRun, null)
 })
+
+test('GET /bizsim/run-settings refuses a missing workspace portably', async () => {
+  const { root } = makeProject()
+  const { routes } = makeRouter()
+  const missing = path.join(root, 'missing-workspace')
+  const result = await callRoute(routes, '/bizsim/run-settings', { query: `workspace=${encodeURIComponent(missing)}` })
+  assert.equal(result.status, 400)
+  assert.equal(result.json?.code, 'invalid-workspace')
+  assert.doesNotMatch(result.json?.error ?? '', new RegExp(missing.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+})

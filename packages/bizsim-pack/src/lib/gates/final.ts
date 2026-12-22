@@ -144,8 +144,11 @@ function referenceErrors(runDir: string, text: string): string[] {
       errors.push(`FINAL names evidence ${file}, which is not case-relative`)
       continue
     }
-    if (!files.exists(path.join(runDir, file))) {
+    const evidencePath = path.join(runDir, file)
+    if (!files.exists(evidencePath)) {
       errors.push(`FINAL names evidence ${file}, which does not exist in the case`)
+    } else if (files.kind(evidencePath) !== 'file') {
+      errors.push(`FINAL names evidence ${file}, which is not a regular file`)
     }
   }
   return errors
@@ -168,7 +171,6 @@ function checkSourceMap(text: string, statuses: ReadonlyMap<string, string>, err
     return
   }
   const c0 = columns[0] ?? -1
-  const c2 = columns[2] ?? -1
   for (const cells of rows) {
     const claim = cells[c0] ?? ''
     if (!claim) errors.push('FINAL Evidence map row has no claim')
@@ -176,7 +178,7 @@ function checkSourceMap(text: string, statuses: ReadonlyMap<string, string>, err
     if (cells.slice(1).every(cell => !cell.trim())) {
       errors.push(`FINAL Evidence map row "${claim || '?'}" names no basis, judgment, decision, or evidence`)
     }
-    const dids = [...new Set([...(cells[c2] ?? '').matchAll(/D-\d+/g)].map(match => match[0]))]
+    const dids = [...new Set(cells.flatMap(cell => [...cell.matchAll(/D-\d+/g)].map(match => match[0])))]
     checkDids(dids, statuses, errors, `FINAL source map ${claim || '?'}`)
   }
 }

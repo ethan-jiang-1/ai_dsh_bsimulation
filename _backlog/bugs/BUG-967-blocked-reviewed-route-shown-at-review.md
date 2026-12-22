@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-967: Answered review route stays on blocked Review instead of blocked Decide
@@ -39,8 +39,8 @@ node --import tsx runtime/tmp/round4-hunt/ui4/stage-reviewed-blocked.ts
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-958`/`959` 是 readiness 别名与 stale projection errors；本卡是已答 route 在 blocked 状态下的 stage 索引，字段与判定独立。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

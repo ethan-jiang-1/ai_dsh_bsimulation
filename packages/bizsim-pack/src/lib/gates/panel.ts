@@ -80,11 +80,19 @@ interface UnanimousRule {
 
 const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
   support: {
-    match: /\bsupport\b|支持|赞成|通过|同意/i,
+    match: new RegExp([
+      '\\bsupport\\b',
+      '\\b(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
+      '支持|赞成|通过|同意',
+    ].join('|'), 'i'),
     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
   },
   strong_support: {
-    match: /\b(?:strong[_\s-]?support|support)\b|强烈支持|强力支持|全力支持|支持|赞成|通过/i,
+    match: new RegExp([
+      '\\b(?:strong[_\\s-]?support|support|approv(?:e|es|ed)|endors(?:e|es|ed))\\b',
+      '\\brecommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal))\\b',
+      '强烈支持|强力支持|全力支持|支持|赞成|通过',
+    ].join('|'), 'i'),
     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
   },
   conditional: {
@@ -92,12 +100,20 @@ const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose)\b|一致反对|全票反对|一致否决|强烈反对/i,
   },
   oppose: {
-    match: /\boppose\b|反对|否决|拒绝|不通过|不支持|不建议进入/i,
+    match: new RegExp([
+      '\\boppos(?:e|es|ed)\\b',
+      '\\b(?:advises?\\s+against|recommend(?:s|ed)?\\s+rejection|do(?:es)?\\s+not\\s+recommend)\\b',
+      '反对|否决|拒绝|不通过|不支持|不建议推进|不建议进入|建议否决|建议拒绝',
+    ].join('|'), 'i'),
     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b/i,
     checkZhContradict: true,
   },
   strong_oppose: {
-    match: /\b(?:strong[_\s-]?oppose|oppose)\b|强烈反对|坚决反对|反对|否决|拒绝|不通过/i,
+    match: new RegExp([
+      '\\b(?:strong[_\\s-]?oppos(?:e|es|ed)|oppos(?:e|es|ed))\\b',
+      '\\b(?:advises?\\s+against|recommend(?:s|ed)?\\s+rejection|do(?:es)?\\s+not\\s+recommend)\\b',
+      '强烈反对|坚决反对|反对|否决|拒绝|不通过|不建议推进|建议否决|建议拒绝',
+    ].join('|'), 'i'),
     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b/i,
     checkZhContradict: true,
   },

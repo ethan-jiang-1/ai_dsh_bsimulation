@@ -133,7 +133,13 @@ export interface AskOptionsView {
 
 export function askOptions(ask: AskSpec | null | undefined, expanded: boolean, limit?: number): AskOptionsView {
   const options = asList(ask?.options)
-  const recommended = ask?.recommended || null
+  const rawRecommended = ask?.recommended
+  const selected = typeof rawRecommended === 'number' && Number.isInteger(rawRecommended) && rawRecommended >= 0
+    ? options[rawRecommended]
+    : undefined
+  const recommended = typeof rawRecommended === 'number'
+    ? (selected && typeof selected === 'object' && 'label' in selected ? text(selected.label, '') || null : null)
+    : rawRecommended || null
   const recorded = ask?.recorded?.option || null
   const max = typeof limit === 'number' ? limit : ASK_LIMIT
   const visible = expanded ? options : options.slice(0, max)

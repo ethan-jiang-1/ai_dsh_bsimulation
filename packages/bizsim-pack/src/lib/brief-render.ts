@@ -210,11 +210,17 @@ function renderInstrument(brief: DecisionBrief): string {
 
 function renderAsk(brief: DecisionBrief): string {
   const ask = brief.ask ?? {}
-  const options = array(ask.options)
+  const rawOptions = array(ask.options)
+  const options = rawOptions
     .filter(isRecord)
     .map(item => `- ${asText(item.label)} — ${asText(item.consequence)} (protocol: ${asText(item.protocol_option)})`)
     .join('\n')
-  return [`Question: ${asText(ask.question, 'missing')}`, '', options, '', `Recommended: ${asText(ask.recommended, 'not stated')}`].join('\n')
+  const rawRecommended = ask.recommended
+  const selected = typeof rawRecommended === 'number' && Number.isInteger(rawRecommended) && rawRecommended >= 0 && rawRecommended < rawOptions.length
+    ? rawOptions[rawRecommended]
+    : undefined
+  const recommended = isRecord(selected) ? asText(selected.label, 'not stated') : asText(rawRecommended, 'not stated')
+  return [`Question: ${asText(ask.question, 'missing')}`, '', options, '', `Recommended: ${recommended}`].join('\n')
 }
 
 /** Render a validated decision brief and its digest into the bounded comment block. */

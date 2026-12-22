@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-965: Decision pack renders clean when brief gate rejects a FINAL placeholder
@@ -48,8 +48,8 @@ fixture 只位于系统临时目录，未启动浏览器或改产品；实际 CL
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-956` 是 final gate 对 Key judgments 多行占位漏检；这里 brief gate 和 final gate 都正确拒绝同一输入，独占问题是 `bsim pack` 的 degraded 状态遗漏，pack owner 与 gate owner 不同。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

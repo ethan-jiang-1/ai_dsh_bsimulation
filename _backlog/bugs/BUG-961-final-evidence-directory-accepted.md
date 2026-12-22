@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-961: Final gate accepts a directory named evidence.md as named evidence
@@ -46,8 +46,8 @@ directory named evidence.md     isDirectory=true, ok=true, errors=[]
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-956`/`BUG-960` 是 final gate 的占位与 D-ID 结算漏检；本卡是 named evidence 的目录被 `exists` 当成常规文件，不同谓词。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

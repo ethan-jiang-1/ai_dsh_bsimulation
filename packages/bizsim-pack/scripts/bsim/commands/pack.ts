@@ -14,17 +14,21 @@ export const pack = {
     validateFlags(flags, pack.flags)
     const runDir = requireDir(positional[1])
     const result = renderDecisionPack(runDir)
-    if (flags.json) {
-      process.stdout.write(`${JSON.stringify({ degraded: result.degraded, errors: result.errors }, null, 2)}\n`)
-      return 0
-    }
     const out = optionalText(flags, 'out', null)
     if (out) {
       const file = withExternalCaseOutput(
         { caseDir: runDir, out, allowOverwrite: true, label: 'pack target' },
         () => result.markdown,
       )
-      process.stdout.write(`${file}\n`)
+      if (flags.json) {
+        process.stdout.write(`${JSON.stringify({ degraded: result.degraded, errors: result.errors }, null, 2)}\n`)
+      } else {
+        process.stdout.write(`${file}\n`)
+      }
+      return 0
+    }
+    if (flags.json) {
+      process.stdout.write(`${JSON.stringify({ degraded: result.degraded, errors: result.errors }, null, 2)}\n`)
       return 0
     }
     process.stdout.write(result.markdown)

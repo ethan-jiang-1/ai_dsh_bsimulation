@@ -493,7 +493,6 @@ export function extractPptxMarkdown(buf: Buffer): PptxExtractionResult {
 }
 
 const XLSX_MAX_ROWS = 200
-const XLSX_MAX_COLS = 64
 
 function parseSharedStringsXml(xml: string): string[] {
   const clean = stripXmlComments(stripXmlTagPrefixes(xml))
@@ -564,7 +563,6 @@ function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { ro
       const ref = /\br=["']([^"']+)["']/.exec(attrs)?.[1]
       const idx = colIndexFromCellRef(ref)
       const col = idx >= 0 ? idx : row.length
-      if (col >= XLSX_MAX_COLS) continue
       while (row.length <= col) row.push('')
       row[col] = parseXlsxCellValue(attrs, body, sharedStrings)
     }

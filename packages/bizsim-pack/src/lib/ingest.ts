@@ -323,7 +323,7 @@ function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: strin
     const { rows, truncated } = parseDelimitedTextRows(rawText, ext === '.tsv' ? '\t' : ',')
     const headerRow = rows[0]
     if (!headerRow) return { status: 'empty_document', format: ext.slice(1), markdown: '', meta: {} }
-    const width = Math.min(64, Math.max(...rows.map(r => r.length)))
+    const width = Math.max(...rows.map(r => r.length))
     const pad = (r: readonly string[]): string[] => Array.from({ length: width }, (_, idx) => escapeGfmCell(r[idx] ?? '').trim())
     const lines = [
       `| ${pad(headerRow).join(' | ')} |`,

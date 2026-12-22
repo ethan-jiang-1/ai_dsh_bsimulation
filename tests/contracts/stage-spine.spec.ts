@@ -92,6 +92,16 @@ test('the stage spine degrades to the raw evidence steps for an unknown phase an
   assert.equal(deriveStageSpine({}).need, 'running')
 })
 
+test('an answered review route is blocked on Decide rather than Review', () => {
+  const answered = {
+    ...proj('reviewed', 'decision_review', [['panel', 'ran'], ['pev-a', 'ran']], 'blocked'),
+    decisions: [{ id: 'DEC-006', type: 'review_route', phase: 'reviewed', option: 'finalize', candidate: '', owner: 'human', status: 'confirmed' }],
+  }
+  const result = deriveStageSpine(answered)
+  assert.deepEqual(result.steps.map(step => step.state), ['ran', 'ran', 'ran', 'ran', 'blocked'])
+  assert.equal(result.need, 'you')
+})
+
 test('a superseded run is not derived as running and has no active stage', () => {
   const superseded: ProjectionData = {
     ...proj('intake', 'decision_review'),

@@ -1,0 +1,20 @@
+schema: bizsim
+created: 2026-12-22
+skip_specs: true
+x-conforms-to:
+  - "cockpit/projection::Read-route failures are coded, portable refusals"
+  - "artifacts/expert-panel::The chair preserves dissent"
+  - "artifacts/scenarios::Multi-period cashflow method computes deterministic trajectories and validates accounting conservation"
+  - "run/gates::PEV gate enforces disposition, validator identity, attempt cap, and anti-tamper"
+  - "artifacts/basis::Basis rows resolve source ids"
+  - "run/lifecycle::Intake ingest copies and converts closed-format documents or directories into a workspace inbox"
+  - "artifacts/decision-brief::Current cases author DECISION.json as the sole brief source"
+  - "artifacts/decision-brief::Brief rendering is deterministic, grammar-safe, and normalized"
+  - "artifacts/basis::Source readiness and sensitivity are declared"
+  - "cockpit/projection::Projection separates unreadable artifacts from content-gate errors"
+  - "artifacts/decision-brief::FINAL carries a source map and settled judgments"
+  - "run/gates::Case artifact reads stay contained and fail closed on wrong file kinds"
+  - "run/gates::The trace gate reports child session evidence"
+  - "artifacts/decision-brief::The decision pack renders one page and degrades explicitly"
+  - "cockpit/ui::The progress strip speaks one five-stage vocabulary and always says whether the human is needed"
+x-schema-rev: 4

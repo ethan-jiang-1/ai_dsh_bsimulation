@@ -17,6 +17,7 @@ import { readState, type RunState } from '../lib/state.ts'
 import { readQuestionSafe } from '../lib/navigation.ts'
 import { phaseGates } from '../lib/check.ts'
 import { briefStatus, type ReadinessMissingItem, type ReadinessSummary } from '../lib/brief-readiness.ts'
+import { checkBrief } from '../lib/gates/brief.ts'
 import type { DecisionBrief } from '../lib/brief-core.ts'
 import { parseDocument, registerRows, tableRows } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
@@ -699,6 +700,9 @@ export function buildProjection(runDir: string): RunProjection {
   // reported through `readiness.missing` and stay out of this list.
   const statusReadErrors = status.readErrors ?? []
   const gateErrors = status.errors.filter(error => !/^brief: missing /.test(error) && !statusReadErrors.includes(error))
+  for (const error of checkBrief(runDir).errors) {
+    if (!statusReadErrors.includes(error)) pushUniqueError(gateErrors, error)
+  }
   // Read failures are collected apart from the gate/readiness errors: the page
   // must be able to say "a file could not be read" only when that is true.
   const readErrors: ArtifactSink = [...statusReadErrors]

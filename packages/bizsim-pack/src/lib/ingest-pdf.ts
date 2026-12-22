@@ -7,8 +7,6 @@ const MAX_PDF_TOTAL_STREAM_BYTES = 64 * 1024 * 1024
 const MAX_PDF_TEXT_CHARS = MAX_PDF_STREAM_BYTES
 const MAX_PDF_PARSE_STEPS = 500_000
 const MAX_TRAILER_DICT_CHARS = 4096
-const MIN_TOTAL_CHARS = 40
-const MIN_CHARS_PER_PAGE = 20
 
 interface PdfObject {
   readonly id: number
@@ -1349,8 +1347,7 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
   }
   const text = cleanExtractedText(pieces.join('\n\n'))
   const nonWs = text.replace(/\s+/g, '').length
-  const threshold = Math.max(MIN_TOTAL_CHARS, pageCount * MIN_CHARS_PER_PAGE)
-  if (nonWs < threshold) {
+  if (nonWs === 0) {
     return { status: 'scanned_pdf', text, pageCount, charCount: nonWs }
   }
   return { status: 'ok', text: `${text}\n`, pageCount, charCount: nonWs }

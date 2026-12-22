@@ -269,6 +269,17 @@ const SHELL_MUTATE = new RegExp([
   '|\\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\\b)',
 ].join(''), 'i')
 
+/** A bounded `for var in ...; do ... > "$var"; done` write to VALIDATE.md. */
+function shellLoopMutatesValidate(command: string): boolean {
+  for (const match of command.matchAll(/\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+([^;]+);?\s*do\b([\s\S]*?)\bdone\b/g)) {
+    const name = match[1] ?? ''
+    const values = (match[2] ?? '').trim().split(/\s+/).map(value => value.replace(/^['"]|['"]$/g, ''))
+    if (!values.some(value => /(?:^|\/)validate\.md$/i.test(value))) continue
+    if (new RegExp(`(?:^|[\\s;|&(])(?:\\d+|&)?>>?\\s*["']?\\$\\{?${name}\\}?["']?`, 'i').test(match[3] ?? '')) return true
+  }
+  return false
+}
+
 function toolInputText(input: unknown): string {
   if (typeof input === 'string') return input
   if (!isRecord(input)) return ''
@@ -362,7 +373,7 @@ function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCa
       const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
       return normalized.endsWith('/validate.md')
     })
-    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate) {
+    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate || shellLoopMutatesValidate(cmdText)) {
       return { tool: name || 'bash', payload, targets }
     }
   }

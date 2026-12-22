@@ -2,7 +2,7 @@ import path from 'node:path'
 import { gateData } from './gate-data.ts'
 import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSectionContent, sectionTable } from '../md.ts'
-import { parseDocument, registerRows } from '../document.ts'
+import { parseDocument, registerColumn, registerTable } from '../document.ts'
 import type { RunState } from '../state.ts'
 import { asText, isRecord } from '../value.ts'
 import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
@@ -35,7 +35,7 @@ function unescapeMdCell(text: string): string {
 
 const SOURCE_COLUMNS = ['source_id', 'kind', 'locator', 'owner', 'sha256', 'readiness', 'sensitivity'] as const
 const COVERAGE_COLUMNS = ['item', 'requirement', 'state', 'route'] as const
-const COVERAGE_ROUTES = /^(human_now|hard_stop|research_batch|revisit:)/i
+const COVERAGE_ROUTES = /^(?:human_now|hard_stop|research_batch|revisit:\s*\d{4}-\d{2}-\d{2})$/i
 
 function tokens(value: unknown): string[] {
   return asText(value)
@@ -295,9 +295,13 @@ function checkDecisionRefs(runDir: string, ids: ReadonlySet<string>, errors: str
   const files = caseFiles(runDir)
   const file = path.join(runDir, 'assessment/DECISIONS.md')
   if (!files.exists(file)) return
-  for (const cells of registerRows(parseDocument(files.read(file)), /^D-\d+$/)) {
-    const id = cells[0] ?? ''
-    const evidence = cells[3] ?? ''
+  const table = registerTable(parseDocument(files.read(file)))
+  if (!table) return
+  const evidenceCol = registerColumn(table.headers, 'evidence_refs')
+  if (evidenceCol < 0) return
+  for (const cells of table.data.filter(row => /^D-\d+$/.test((row[0] ?? '').trim()))) {
+    const id = cells[0]?.trim() ?? ''
+    const evidence = cells[evidenceCol] ?? ''
     for (const token of sourceTokens(evidence)) {
       if (!ids.has(token)) errors.push(`${id} evidence cites ${token}, which is not in basis/sources.json`)
     }

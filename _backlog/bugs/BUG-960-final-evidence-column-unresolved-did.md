@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-960: Final gate misses rejected or unknown D-IDs in Evidence map evidence column
@@ -50,8 +50,8 @@ rejected D-002 in claim cell                                 finalOk=true (addit
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-956` 是最终报告 Key judgments 的占位块漏检；本卡是 Evidence map 对 D-ID 结算状态读取范围，具体字段/机制不同。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

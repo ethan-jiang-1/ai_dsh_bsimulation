@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-954: CSV and XLSX ingest silently drop columns after 64
@@ -48,8 +48,8 @@ cols65-rows250   CSV row note/flag=true but COL65 still LOST; XLSX no note/flag
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-936` 是已修行数无提示；本卡是独立列上界、两条 decoder 的相同列丢失机制。其它 active 卡均是 gate/数值/设置，不同合同域。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

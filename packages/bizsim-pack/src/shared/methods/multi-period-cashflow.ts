@@ -210,8 +210,8 @@ export function normalizeCashflowCurrency(raw: unknown): string {
   const vocabulary = unitVocabularyError(text)
   if (vocabulary) throw new Error(`currency "${text}" is invalid: ${vocabulary}`)
   const spec = parseUnitSpec(text)
-  if (!spec.currency || spec.scale !== 'base') {
-    throw new Error(`currency "${text}" must be an unscaled ISO currency (e.g. EUR, USD, CNY)`)
+  if (!spec.currency || spec.scale !== 'base' || spec.period !== null) {
+    throw new Error(`currency "${text}" must be an unscaled ISO currency without a period (e.g. EUR, USD, CNY)`)
   }
   return spec.currency
 }

@@ -7,7 +7,11 @@ import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
-import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
+import { renderBriefText, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
+import { readBrief } from '../../../packages/bizsim-pack/src/lib/brief-core.ts'
+import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
+import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
+import { askOptions } from '../../../packages/bizsim-pack/src/client/contract/format.ts'
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.ts'
 import { syncEvidenceHeaders, writeFinal, writeFrame, writeBasis, writeScenarios, writeAssessment, writeCandidate, writePanel, writePevLane } from '../../helpers/run.ts'
 import { BP } from '../../helpers/paths.ts'
@@ -25,6 +29,26 @@ function scratch(label: string): string {
 
 function stateFile(runDir: string): string {
   return path.join(runDir, 'state.json')
+}
+
+function seedReviewedFinal(label: string): string {
+  const dir = path.join(scratch(label), 'case')
+  initRun({ runDir: dir, bpPath: BP, runType: 'quick_review', question: 'Should we launch?', language: 'en' })
+  writeFrame(dir)
+  writeBasis(dir)
+  fs.writeFileSync(stateFile(dir), `${JSON.stringify({ ...JSON.parse(fs.readFileSync(stateFile(dir), 'utf8')) as object, phase: 'basis', status: 'draft_by_agent', basis_digest: basisDigest(dir) }, null, 2)}\n`)
+  appendDecision(dir, { type: 'basis_authorize', option: 'approve', digest: basisDigest(dir), owner: 'human' })
+  writeScenarios(dir)
+  writeAssessment(dir)
+  writePanel(dir)
+  writePevLane(dir, 'pev/a', 1, 'pass')
+  fs.writeFileSync(stateFile(dir), `${JSON.stringify({ ...JSON.parse(fs.readFileSync(stateFile(dir), 'utf8')) as object, phase: 'reviewed', status: 'human_review_needed' }, null, 2)}\n`)
+  appendDecision(dir, { type: 'review_route', option: 'finalize' })
+  appendDecision(dir, { type: 'candidate_disposition', option: 'adopt' })
+  writeBrief(dir)
+  writeFinal(dir)
+  syncEvidenceHeaders(dir)
+  return dir
 }
 
 test('PLAN unknown needs non-placeholder owner and route values', () => {
@@ -124,4 +148,99 @@ test('scenario Driver Tree rejects placeholder formulas', () => {
   assert.match(result.errors.join('; '), /driver D1 has no formula/)
   fs.writeFileSync(file, original)
   assert.equal(runGate(dir, 'scenario').ok, true)
+})
+
+test('sources gate reads D-* evidence_refs by header after column reorder', () => {
+  const dir = path.join(scratch('source-columns'), 'case')
+  initRun({ runDir: dir, bpPath: BP, runType: 'quick_review', question: 'q', language: 'en' })
+  writeFrame(dir)
+  writeBasis(dir)
+  fs.writeFileSync(stateFile(dir), `${JSON.stringify({ ...JSON.parse(fs.readFileSync(stateFile(dir), 'utf8')) as object, phase: 'basis', status: 'draft_by_agent', basis_digest: basisDigest(dir) }, null, 2)}\n`)
+  writeAssessment(dir)
+  const register = path.join(dir, 'assessment/DECISIONS.md')
+  const head = '# Decision register (D-*)\n\n| D-ID | claim / judgment | evidence_refs | basis_refs | confidence | impact | status | reviewer | plan_effect |\n|---|---|---|---|---|---|---|---|---|\n'
+  for (const [evidence, expected] of [['SRC-999', false], ['SRC-1', true]] as const) {
+    fs.writeFileSync(register, `${head}| D-001 | Seat pricing holds at 120 | ${evidence} | B-001 | medium | high | accepted | human:founder | base |\n`)
+    const result = runGate(dir, 'sources')
+    assert.equal(result.ok, expected, `${evidence}: ${result.errors.join('; ')}`)
+  }
+})
+
+test('FINAL checks D-IDs in every Evidence map column', () => {
+  const dir = seedReviewedFinal('final-dids')
+  const file = path.join(dir, 'deliverables/FINAL.md')
+  const original = fs.readFileSync(file, 'utf8')
+  const row = original.split('\n').find(line => line.startsWith('| summary |'))
+  assert.ok(row)
+  for (const cell of ['D-999', 'D-998']) {
+    const changed = cell === 'D-999'
+      ? row.replace(/\| BP \|$/, `| ${cell} |`)
+      : row.replace('| summary | B-001 | none |', `| summary | ${cell} | none |`)
+    fs.writeFileSync(file, original.replace(row, changed))
+    const result = runGate(dir, 'final')
+    assert.equal(result.ok, false, `${cell} in Evidence map must be rejected: ${result.errors.join('; ')}`)
+    assert.match(result.errors.join('; '), new RegExp(cell))
+  }
+  fs.writeFileSync(file, original)
+  assert.equal(runGate(dir, 'final').ok, true)
+})
+
+test('FINAL rejects a directory named as evidence', () => {
+  const dir = seedReviewedFinal('final-evidence-dir')
+  const file = path.join(dir, 'deliverables/FINAL.md')
+  const original = fs.readFileSync(file, 'utf8')
+  const row = original.split('\n').find(line => line.startsWith('| summary |'))
+  assert.ok(row)
+  fs.writeFileSync(file, original.replace(row, row.replace(/\| BP \|$/, '| work/evidence.md |')))
+  fs.mkdirSync(path.join(dir, 'work'), { recursive: true })
+  const evidence = path.join(dir, 'work/evidence.md')
+  fs.writeFileSync(evidence, '# evidence\n')
+  assert.equal(runGate(dir, 'final').ok, true)
+  fs.rmSync(evidence)
+  fs.mkdirSync(evidence)
+  const result = runGate(dir, 'final')
+  assert.equal(result.ok, false, 'a directory is not named evidence')
+  assert.match(result.errors.join('; '), /not a regular file/)
+})
+
+test('numeric recommended option resolves to its label in brief and cockpit', () => {
+  const dir = seedReviewedFinal('recommended')
+  const decisionFile = path.join(dir, 'assessment/DECISION.json')
+  const decision = JSON.parse(fs.readFileSync(decisionFile, 'utf8')) as { ask: { recommended: unknown; options: Array<{ label: string }> } }
+  decision.ask.recommended = 0
+  fs.writeFileSync(decisionFile, `${JSON.stringify(decision, null, 2)}\n`)
+  assert.equal(writeBrief(dir).ok, true)
+  const brief = readBrief(dir).brief
+  assert.ok(brief)
+  const text = renderBriefText(brief, '0'.repeat(64))
+  assert.match(text, new RegExp(`Recommended: ${decision.ask.options[0]!.label}`))
+  assert.doesNotMatch(text, /Recommended: 0\b/)
+  const view = askOptions(brief.ask as never, true)
+  assert.equal(view.recommended, decision.ask.options[0]!.label)
+  assert.equal(view.items[0]?.recommended, true)
+  assert.equal(view.items[1]?.recommended, false)
+})
+
+test('projection reports brief gate errors when the rendered brief is stale', () => {
+  const dir = seedReviewedFinal('stale-projection')
+  appendDecision(dir, { type: 'candidate_disposition', option: 'revise' })
+  const gate = runGate(dir, 'brief')
+  assert.equal(gate.ok, false, 'the seeded post-render decision must stale the brief')
+  const projection = buildProjection(dir)
+  assert.ok(projection.errors.length > 0, 'projection must surface the brief gate rejection')
+  assert.deepEqual(projection.readErrors, [], 'these are content errors, not read failures')
+  assert.ok(projection.errors.some(error => /brief digest|brief region|decisions_recorded/.test(error)), projection.errors.join('; '))
+})
+
+test('decision pack degrades when brief gate rejects a FINAL placeholder', () => {
+  const dir = seedReviewedFinal('pack-placeholder')
+  const file = path.join(dir, 'deliverables/FINAL.md')
+  const original = fs.readFileSync(file, 'utf8')
+  const risks = '## Risks and triggers\n\nThe plan depends on seat pricing and cash.'
+  assert.ok(original.includes(risks))
+  fs.writeFileSync(file, original.replace(risks, '## Risks and triggers\n\nTBD'))
+  assert.equal(runGate(dir, 'brief').ok, false)
+  const packed = renderDecisionPack(dir)
+  assert.equal(packed.degraded, true)
+  assert.match(packed.errors.join('; '), /Risks and triggers.*placeholder/)
 })

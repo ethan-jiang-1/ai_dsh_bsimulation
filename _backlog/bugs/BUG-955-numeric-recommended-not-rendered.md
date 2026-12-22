@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-955: Legal numeric ask.recommended renders raw index and loses cockpit tag
@@ -47,8 +47,8 @@ out-of-bounds-99: validationErrors 含 ask.recommended invalid；不是被当合
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-945` 是 panel gate 对一致结论文句的误拒；本卡是已合法 brief 的呈现索引解析。`BUG-951`/`BUG-952` 是输入准入，不涉推荐字段显示。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

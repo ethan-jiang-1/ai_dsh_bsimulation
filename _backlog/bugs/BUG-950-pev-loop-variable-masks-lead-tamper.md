@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P1
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-950: PEV anti-tamper ignores a Lead loop variable write to VALIDATE.md
@@ -51,8 +51,8 @@ for-loop: leadTargets=["<case>/$target"], actualMutated=true, pevOk=true, errors
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-916` 等历史 shell 安全卡处理实时 host guard 的静态展开/路径漏洞；本卡只触发 PEV 日志反篡改 gate 的独立证据校验，不把另一个 host-write 绕过重复计数。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

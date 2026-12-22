@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-963: Short text-layer PDF is refused as an image-only scan
@@ -47,8 +47,8 @@ ingestToInbox(short) -> ok:false, code:"scanned_pdf", "no extractable text layer
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-954` 是电子表格列截断，`BUG-961` 是 final 证据路径种类；本卡是 PDF 文本层/扫描分类的阈值误判。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

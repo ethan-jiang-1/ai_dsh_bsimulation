@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-959: Projection stays ready with no errors after H2 invalidates a rendered brief
@@ -46,8 +46,8 @@ buildProjection(...)    -> readiness:ready_with_gaps; errors:[]; readErrors:[]; 
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-958` 是 template dissent 别名漏读并使正常 brief 的 readiness 误报 gaps；本卡是 H2 后 projection 没带上真实 brief gate 的 stale/error 绑定检查，是不同的解析/读写路径。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

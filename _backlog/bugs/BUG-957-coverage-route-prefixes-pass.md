@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-957: Sources gate accepts invented coverage routes and empty revisit date
@@ -54,8 +54,8 @@ human_now_later, hard_stopXYZ, research_batch_typo, revisit:  all ok=true, error
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-953` 是 sources gate 按固定列号读 evidence_refs；本卡是 Coverage route 闭集验证，不同字段/表/机制。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

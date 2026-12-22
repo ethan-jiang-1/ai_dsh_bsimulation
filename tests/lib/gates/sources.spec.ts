@@ -91,6 +91,17 @@ test('a required missing coverage row needs a route', () => {
   assert.match(result.errors.join('; '), /required\+missing/)
 })
 
+test('coverage route values require an exact closed value and dated revisit', () => {
+  for (const route of ['human_now_later', 'hard_stopXYZ', 'research_batch_typo', 'revisit:']) {
+    const runDir = freshRun({ type: 'quick_review' })
+    writeBasis(runDir)
+    const basis = read(runDir, 'basis/BASIS.md').replace('| pricing | required | available | none |', `| pricing | required | missing | ${route} |`)
+    write(runDir, 'basis/BASIS.md', basis)
+    const result = runGate(runDir, 'sources')
+    assert.equal(result.ok, false, `${route} must be rejected`)
+  }
+})
+
 test('the Markdown Sources table and the JSON ledger must name the same ids', () => {
   const runDir = freshRun({ type: 'quick_review' })
   writeBasis(runDir)

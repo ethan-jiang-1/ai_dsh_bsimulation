@@ -670,12 +670,20 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
   const children: ChildSessionRecord[] = []
   for (const candidate of candidates) {
     const log = resolveSessionLog(candidate.dir)
-    if (!log) continue
+    const unavailableChild = (reason: string): ChildSessionRecord => ({
+      id: candidate.name, agentPreset: null, delegationDepth: null, label: null, unavailable: reason,
+      turnEnded: false, lastTurnOutcome: null, aborted: 0, hasAssistantText: false,
+    })
+    if (!log) {
+      children.push(unavailableChild('session log unavailable'))
+      continue
+    }
     let header: SessionEventRecord | null = null
     try {
       header = readSessionHeader(log)
-    } catch {
-      header = null
+    } catch (cause) {
+      children.push(unavailableChild(errorMessageOf(cause)))
+      continue
     }
     if (!header || header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue
     if (typeof header.cwd !== 'string') continue

@@ -658,7 +658,12 @@ function runSettingsRoute(
         }
         send(res, 200, { settings: result.settings })
       } catch (error) {
-        send(res, 400, { error: errorMessageOf(error) })
+        const message = errorMessageOf(error)
+        emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.run-settings', message })
+        send(res, 400, {
+          error: /absolute/i.test(message) ? message : 'workspace is unavailable; create it first or pass an existing directory',
+          code: 'invalid-workspace',
+        })
       }
       return
     }

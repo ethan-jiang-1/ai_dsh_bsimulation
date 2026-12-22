@@ -240,6 +240,25 @@ test('panel gate rejects content-free verdicts', () => {
   assert.equal(noKill.ok, true, 'an empty kill_criteria is honest, not hollow')
 })
 
+test('panel gate accepts ordinary unanimous approval and rejection wording', () => {
+  for (const [verdict, wording] of [
+    ['support', 'The panel unanimously approves.'],
+    ['support', 'All three seats recommend proceeding.'],
+    ['oppose', 'The panel advises against the plan.'],
+    ['oppose', 'All three seats recommend rejection of the plan.'],
+    ['oppose', '三席都不建议推进。'],
+  ] as const) {
+    const runDir = freshRun()
+    writeFilledBrief(runDir)
+    writePanel(runDir, [writtenVerdict({ verdict }), writtenVerdict({ verdict }), writtenVerdict({ verdict })])
+    const panel = path.join(runDir, 'panel/PANEL.md')
+    const text = fs.readFileSync(panel, 'utf8').replace('Consensus: conditional.', `Consensus: ${wording}`).replace('Dissent: ops.', 'Dissent: none.')
+    fs.writeFileSync(panel, text)
+    const result = runGate(runDir, 'panel')
+    assert.equal(result.ok, true, `${wording}: ${result.errors.join('; ')}`)
+  }
+})
+
 test('basis gate names every structural hole', () => {
   const runDir = freshRun()
 

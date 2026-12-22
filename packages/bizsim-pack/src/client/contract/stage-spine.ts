@@ -31,14 +31,16 @@ function started(steps: readonly ProjectionStep[], id: string): boolean {
 }
 
 /** Index of the stage in progress; `STAGE_IDS.length` when the run is closed; -1 for an unknown phase. */
-function currentStage(phase: string, quick: boolean, steps: readonly ProjectionStep[], hitl: string | null, stopped: boolean): number {
+function currentStage(
+  phase: string, quick: boolean, steps: readonly ProjectionStep[], hitl: string | null, stopped: boolean, answeredRoute: boolean,
+): number {
   switch (phase) {
     case 'intake': return 0
     case 'framed':
     case 'basis': return 1
     case 'simulated': return !quick && (started(steps, 'panel') || started(steps, 'pev-a')) ? REVIEW : 2
     // The route choice (H1) is the last Review act; once it is answered the finalize/H2 work is Decide.
-    case 'reviewed': return !quick && (hitl === 'review_route' || hitl === 'blocked' || stopped) ? REVIEW : DECIDE
+    case 'reviewed': return !quick && (hitl === 'review_route' || (hitl === 'blocked' && !answeredRoute) || stopped) ? REVIEW : DECIDE
     case 'candidates':
     case 'validated': return DECIDE
     case 'closed': return STAGE_IDS.length
@@ -52,6 +54,7 @@ export function deriveStageSpine(p: ProjectionData | null | undefined): StageSpi
   const hitl = p?.ask?.hitl?.type ?? null
   const refusals = p?.process?.refusals ?? []
   const stopped = refusals.includes('review_route: stop')
+  const answeredRoute = (p?.decisions ?? []).some(decision => decision.type === 'review_route' && (decision.option === 'finalize' || decision.option === 'candidates'))
   const status = p?.run?.status
   const statusClass = isKnownRunStatus(status) ? classifyRunStatus(status) : null
   const superseded = statusClass === 'superseded'
@@ -63,7 +66,7 @@ export function deriveStageSpine(p: ProjectionData | null | undefined): StageSpi
         ? 'stopped'
         : statusClass === 'blocked' || statusClass === 'human_wait' || refusals.length > 0 ? 'you' : 'running'
   const quick = p?.run?.type === 'quick_review'
-  const current = currentStage(phase, quick, rawSteps, hitl, stopped)
+  const current = currentStage(phase, quick, rawSteps, hitl, stopped, answeredRoute)
   if (current < 0) return { steps: rawSteps.filter(step => step.state !== 'n/a'), need }
   const steps = STAGE_IDS.map((id, index): ProjectionStep => {
     const state = quick && index === REVIEW

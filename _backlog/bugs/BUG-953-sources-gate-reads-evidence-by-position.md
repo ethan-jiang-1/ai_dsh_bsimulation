@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-953: Sources gate misses unknown evidence SRC after legal column reorder
@@ -45,8 +45,8 @@ C reordered,      evidence SRC-999         sources.ok=true [], publicGateSources
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-951` 是 PLAN 的 unknown owner/route 值谓词；`BUG-952` 是 frame 的决策问题占位检测。本卡是 sources gate 对 D-* 表的列语义解析，和 assessment 读取同一表但非同一 gate 缺陷。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

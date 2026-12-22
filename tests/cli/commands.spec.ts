@@ -289,6 +289,15 @@ test('pack --out still writes outside the case', () => {
   }
 })
 
+test('pack --json with --out honors the output and refuses an in-case target', () => {
+  const runDir = freshRun()
+  writeAssessment(runDir)
+  const out = path.join(path.dirname(runDir), 'pack-json-out.md')
+  assert.equal(pack.run({ positional: ['pack', runDir], flags: { json: true, out } }), 0)
+  assert.match(fs.readFileSync(out, 'utf8'), /^# /)
+  assert.throws(() => pack.run({ positional: ['pack', runDir], flags: { json: true, out: path.join(runDir, 'leak.md') } }), /inside the case/)
+})
+
 test('digest and calc name a missing artifact instead of leaking ENOENT', () => {
   const runDir = freshRun({ type: 'quick_review' })
   assert.throws(() => digest.run({ positional: ['digest', runDir], flags: {} }), /basis\/BASIS\.md is missing/)

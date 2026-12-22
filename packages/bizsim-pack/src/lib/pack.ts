@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { briefDigest, readBrief, validateBrief, type DecisionBrief } from './brief.ts'
-import { briefBindingErrors } from './gates/brief.ts'
+import { briefBindingErrors, checkBrief } from './gates/brief.ts'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './read.ts'
 import { parseDocument, unfencedText } from './document.ts'
 import { topHeaderValue } from './md.ts'
@@ -438,11 +438,14 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
   } catch (error) {
     bindingErrors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
   }
-  const degraded = invalid.errors.length > 0 || bindingErrors.length > 0
+  const gateErrors = checkBrief(runDir).errors.filter(line => !errors.includes(line) && !bindingErrors.includes(line)
+    && !invalid.errors.some(validationError => line === validationError || line.endsWith(validationError)))
+  const degraded = invalid.errors.length > 0 || bindingErrors.length > 0 || gateErrors.length > 0
   errors = [
     ...errors,
     ...invalid.errors.map(errLine => `assessment/DECISION.json: ${errLine}`),
     ...bindingErrors,
+    ...gateErrors,
   ]
   const safe = foldRecord(brief)
 

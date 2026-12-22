@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-942: 缺少 workspace 的设置 GET 泄露绝对宿主路径且无稳定错误码
@@ -44,8 +44,8 @@ body: {"error":"workspace /private/var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-873` 在另一路由的流程明细输出泄漏真实 run 路径；此卡是设置 GET 的解析失败。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 

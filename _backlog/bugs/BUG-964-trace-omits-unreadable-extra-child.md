@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-22
 severity: P2
 source: contract
-fix: none
-family: none
+fix: 2026-12-22-round4-contract-truth-remediation
+family: round4-contract-truth
 ---
 
 # BUG-964: Trace gate omits catalogued children with a missing or unreadable log header
@@ -48,8 +48,8 @@ real CLI check --gate trace over corrupt-child   status=0, "PASS trace (child se
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: `BUG-950` 是 PEV 日志防篡改的 shell 写入归属；本卡是 trace gate 对 DSH 子会话 catalog 中不可读日志的省略。
+- 编组: cluster
+- 不并组: BUG-958 已复核撤卡（未解决条件与已解决标记不同）；占位值四卡 BUG-951/952/956/962 已由前一 change 修复归档。
 
 ## 修好判据
 
