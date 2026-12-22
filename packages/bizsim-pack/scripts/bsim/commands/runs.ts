@@ -94,9 +94,8 @@ export function resolveWorkspace({ explicit = null }: ResolveWorkspaceOptions = 
   }
   let dir = path.resolve(process.cwd())
   for (;;) {
-    const runSet = runSetDir(dir)
     if (qualifiesAsWorkspace(dir)) {
-      return { workspace: dir, root: runSet, source: 'ancestor' }
+      return { workspace: dir, root: runSetDir(dir), source: 'ancestor' }
     }
     const parent = path.dirname(dir)
     if (parent === dir) break

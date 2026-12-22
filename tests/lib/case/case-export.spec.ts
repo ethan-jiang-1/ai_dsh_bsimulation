@@ -5,7 +5,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { MANIFEST_NAME, exportCase, importCase, type ExportManifest } from '../../../packages/bizsim-pack/src/lib/case-export.ts'
+import { withExternalCaseOutput } from '../../../packages/bizsim-pack/src/lib/case-ops.ts'
 import { readTar, writeTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts'
+import { buildRawTar } from '../../helpers/raw-tar.ts'
 import { freshRun } from '../../helpers/run.ts'
 
 function caseDir() {
@@ -323,7 +325,7 @@ test('readTar and importCase reject case-insensitive duplicate entry collisions'
     { path: MANIFEST_NAME, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) },
   ]
   const evilTar = path.join(path.dirname(runDir), 'case-ci-collision.tar')
-  writeTar(evilTar, evilEntries)
+  fs.writeFileSync(evilTar, buildRawTar(evilEntries))
 
   assert.throws(() => readTar(evilTar), /case-insensitive|duplicate tar entry/i)
   const wsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-ci-'))
@@ -353,4 +355,34 @@ test('a corrupt manifest names the manifest and the class, not the parser text',
       return true
     },
   )
+})
+
+// BUG-1002 regression
+test('importCase preserves validated manifest pack and excluded metadata', () => {
+  const runDir = caseDir()
+  const out = path.join(path.dirname(runDir), 'case-meta.tar')
+  const exported = exportCase(runDir, { out, noHistory: true })
+  assert.ok(exported.manifest.pack, 'export must record pack metadata')
+  const imported = importCase(out, target())
+  assert.deepEqual(imported.manifest.pack, exported.manifest.pack)
+  assert.deepEqual(imported.manifest.excluded, exported.manifest.excluded)
+
+  const entries = readTar(out)
+  const badPack = { ...exported.manifest, pack: { name: '', version: '1', digest: 'x' } }
+  assert.throws(() => importCase(variant(entries, badPack), target()), /pack metadata is malformed/i)
+  const badExcluded = { ...exported.manifest, excluded: [123] }
+  assert.throws(() => importCase(variant(entries, badExcluded), target()), /excluded must be an array of strings/i)
+})
+
+// BUG-1014 regression
+test('withExternalCaseOutput rejects explicit empty out instead of falling back', () => {
+  const runDir = caseDir()
+  const fallback = path.join(path.dirname(runDir), 'fallback.tar')
+  for (const badOut of ['', '   ']) {
+    assert.throws(
+      () => withExternalCaseOutput({ caseDir: runDir, out: badOut, defaultOut: fallback, label: 'export' }, () => 'data'),
+      /non-empty string/i,
+    )
+    assert.equal(fs.existsSync(fallback), false)
+  }
 })

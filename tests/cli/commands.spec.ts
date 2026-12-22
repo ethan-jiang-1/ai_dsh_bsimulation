@@ -9,7 +9,9 @@ import { digest } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.ts
 import { check } from '../../packages/bizsim-pack/scripts/bsim/commands/check.ts'
 import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.ts'
 import { advance, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
-import { block, decide, session } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
+import { block, decide, session, trace } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts'
+import { parseCommand } from '../../packages/bizsim-pack/scripts/bsim/args.ts'
+import { main as cliMain } from '../../packages/bizsim-pack/scripts/bsim/cli-main.ts'
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { mutateState, mutateStateWithAudit, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
@@ -1071,5 +1073,63 @@ test('one command, one commit: a failed second write leaves the case byte-identi
     assert.throws(() => cell.run(runDir, home), `${cell.name} must refuse a broken write target`)
     assert.deepEqual(fileHashes(runDir), before, `${cell.name}: every artifact is byte-identical after the failed write`)
     assert.ok(fs.lstatSync(sink).isDirectory(), `${cell.name}: the refusal leaves the swapped entry alone`)
+  }
+})
+
+// BUG-1007 regression
+test('trace --events/--write and brief --write honor --json or reject it explicitly', () => {
+  const runDir = freshRun()
+  writeBasis(runDir)
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  writePanel(runDir)
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  mutateState(runDir, (s) => { s.phase = 'reviewed'; s.status = 'human_review_needed' })
+  ensureBrief(runDir)
+
+  const captured: string[] = []
+  const origWrite = process.stdout.write.bind(process.stdout)
+  process.stdout.write = (chunk: string | Uint8Array) => {
+    captured.push(String(chunk))
+    return true
+  }
+  try {
+    captured.length = 0
+    assert.equal(trace.run({ positional: ['trace', runDir], flags: { events: true, json: true } }), 0)
+    const ev = JSON.parse(captured.join('')) as { events?: unknown[] }
+    assert.ok(Array.isArray(ev.events))
+
+    captured.length = 0
+    assert.equal(trace.run({ positional: ['trace', runDir], flags: { write: true, json: true } }), 0)
+    const wr = JSON.parse(captured.join('')) as { wrote?: string }
+    assert.equal(typeof wr.wrote, 'string')
+
+    captured.length = 0
+    assert.equal(brief.run({ positional: ['brief', runDir], flags: { write: true, json: true } }), 0)
+    const br = JSON.parse(captured.join('')) as { ok?: boolean; digest?: string }
+    assert.equal(br.ok, true)
+    assert.match(br.digest ?? '', /^[a-f0-9]{64}$/)
+  } finally {
+    process.stdout.write = origWrite
+  }
+})
+
+// BUG-1015 regression
+test('parseCommand rejects duplicate flags and handles --, --flag=val, and unknown flag before --help', async () => {
+  assert.throws(
+    () => parseCommand(['--out', 'safe.tar', '--out', 'evil.tar'], { out: { type: 'string' } }),
+    /duplicate flag/i,
+  )
+  const afterDashDash = parseCommand(['--', 'foo'], { out: { type: 'string' } })
+  assert.deepEqual(afterDashDash.positional, ['foo'])
+  const eqParsed = parseCommand(['--out=a.tar'], { out: { type: 'string' } })
+  assert.equal(eqParsed.flags.out, 'a.tar')
+
+  const origErr = process.stderr.write.bind(process.stderr)
+  process.stderr.write = () => true
+  try {
+    await assert.rejects(() => cliMain(['status', '--unknown-flag', '--help']), /unknown flag/i)
+  } finally {
+    process.stderr.write = origErr
   }
 })

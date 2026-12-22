@@ -12,10 +12,10 @@ gate's `check` message names what it rejects; follow it.
 | `intake` | `intake` | BP | `frame/GOAL.md`, the `RUN.md` question, `frame_run` | `frame` | `framed` |
 | `framed` | `basis` | BP, frame | `basis/BASIS.md`, `basis/basis.json`, `basis/sources.json` | none to `basis`; `basis`+`sources`+`authorize` to `simulated` | `basis` |
 | `basis` | `basis` | basis files | `basis_authorize`, digest | `basis`+`sources`+`authorize` | `simulated` |
-| `simulated` | `simulate` → `synthesize` | basis, scenarios | `scenarios/`, `work/`, `panel/`, `pev/a/`, `assessment/` | `structure`+`assessment`+`scenario` (+`panel`+`pev` for long runs) | `reviewed` |
+| `simulated` | `simulate` → `synthesize` | basis, scenarios | `scenarios/`, `work/`, `panel/`, `pev/a/`, `assessment/` | `authorize`+`structure`+`brief`+`assessment`+`scenario` (+`panel`+`pev` for long runs) | `reviewed` |
 | `reviewed` | `synthesize` without a route; `deliver` on finalize; `candidate` on candidates without H2; `deliver` after PEV-C/H2; none on stop | assessment, panel | H1 `review_route`; H2 and FINAL on finalize | `review` to `candidates`; final set to `closed` | `candidates` / `closed` / stop |
 | `candidates` | `candidate` | H1, basis | `candidates/C*/PLAN.md`, PEV-C | `structure`+`pev`+`plan` | `validated` |
-| `validated` | `deliver` | candidate, PEV-C | H2, FINAL | `structure`+`record`+`final`+`review` (+`panel`+`pev`) | `closed` / `reviewed` |
+| `validated` | `deliver` | candidate, PEV-C | H2, FINAL | `authorize`+`structure`+`brief`+`record`+`final`+`review` (+`panel`+`pev`) | `closed` / `reviewed` |
 | `closed` | `deliver` until publish, then none | FINAL | `present`, `publish` | none; `publish` checks the session log | end |
 
 Control states: `blocked` and `superseded` name no entry skill; the compass

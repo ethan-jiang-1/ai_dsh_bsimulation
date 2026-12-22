@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { MAX_BP_BYTES, createCase } from '../../../packages/bizsim-pack/src/cockpit/new-case.ts'
+import { runWithNewCaseReservation } from '../../../packages/bizsim-pack/src/lib/case-create.ts'
 import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitRouteResponse } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
 
 type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
@@ -422,4 +423,21 @@ test('cases/new does not write through a symlinked runs', () => withWorkspaceAsy
   assert.equal(sink.status, 400, sink.out)
   assert.match((JSON.parse(sink.out) as { error?: string }).error ?? '', /symlinked runs/)
   assert.deepEqual(fs.readdirSync(outside), [], 'the route wrote a case through the link')
+}))
+
+// BUG-1013 regression
+test('runWithNewCaseReservation refuses symlinked empty dir and preserves pre-existing empty dir on failure', () => withWorkspace(({ base, runs }) => {
+  fs.mkdirSync(runs, { recursive: true })
+  const extEmpty = path.join(base, 'ext-empty')
+  fs.mkdirSync(extEmpty)
+  const symDir = path.join(runs, 'case-sym')
+  fs.symlinkSync(extEmpty, symDir, 'dir')
+  let enteredCreate = false
+  assert.throws(
+    () => runWithNewCaseReservation(runs, 'sym', BP, () => { enteredCreate = true }),
+    /symlink/i,
+  )
+  assert.equal(enteredCreate, false, 'must refuse symlinked empty runDir before calling create()')
+  assert.equal(fs.lstatSync(symDir).isSymbolicLink(), true, 'refused symlink must remain untouched')
+  assert.equal(fs.existsSync(extEmpty), true, 'symlink target must remain untouched')
 }))

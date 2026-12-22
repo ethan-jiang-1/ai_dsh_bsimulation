@@ -255,8 +255,12 @@ function checkBasisInner(runDir: string): GateCheckResult {
   }
 
   // A conflict register may be a second human table; the id must still be a
-  // full basis.json item, so cross-check against every table row in the file.
-  const allMarkdownIds = new Set(registerRows(parseDocument(text), /^B-\d+$/).map(cells => cells[0] ?? ''))
+  // full basis.json item, so cross-check against header-resolved Basis Items ids
+  // plus every other table row carrying a B-* id.
+  const allMarkdownIds = new Set(markdownIds)
+  for (const cells of registerRows(parseDocument(text), /^B-\d+$/)) {
+    if (cells[0]) allMarkdownIds.add(cells[0])
+  }
 
   const { jsonIds, jsonItems } = checkJsonView(runDir, errors, frame, requireFrame)
 

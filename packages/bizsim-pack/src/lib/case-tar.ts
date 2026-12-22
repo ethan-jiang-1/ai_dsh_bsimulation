@@ -144,9 +144,13 @@ function foldArchiveCase(rel: string): string {
 /** Build a deterministic USTAR archive buffer. `entries` is [{path, data}] in final order. */
 export function buildTar(entries: readonly TarEntryInput[]): Buffer {
   const chunks: Buffer[] = []
+  const seenLower = new Set<string>()
   let total = 0
   for (const entry of entries) {
     if (!safeArchivePath(entry.path)) throw new Error(`unsafe archive path: ${entry.path}`)
+    const folded = foldArchiveCase(entry.path)
+    if (seenLower.has(folded)) throw new Error(`duplicate tar entry: ${entry.path}`)
+    seenLower.add(folded)
     const data = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data)
     if (data.length > MAX_FILE_BYTES) throw new Error(`file is too large to export: ${entry.path}`)
     total += data.length
@@ -175,7 +179,7 @@ export function writeTar(outFile: string, entries: readonly TarEntryInput[]): st
 
 function readString(buffer: Buffer, offset: number, length: number): string {
   const end = buffer.indexOf(0, offset)
-  return buffer.toString('utf8', offset, end >= 0 && end < offset + length ? end : offset + length).trimEnd()
+  return buffer.toString('utf8', offset, end >= 0 && end < offset + length ? end : offset + length)
 }
 
 function readOctal(buffer: Buffer, offset: number, length: number): number {

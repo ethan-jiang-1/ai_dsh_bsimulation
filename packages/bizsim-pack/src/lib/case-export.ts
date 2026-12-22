@@ -86,6 +86,29 @@ function validateManifest(manifest: unknown): ExportManifest {
     }
     validFiles.push({ path: file.path, bytes: file.bytes, sha256: asText(file.sha256) })
   }
+  let pack: ExportManifest['pack'] = null
+  if (manifest.pack !== undefined && manifest.pack !== null) {
+    if (!isRecord(manifest.pack)
+      || typeof manifest.pack.name !== 'string' || manifest.pack.name.trim() === ''
+      || typeof manifest.pack.version !== 'string' || manifest.pack.version.trim() === ''
+      || typeof manifest.pack.digest !== 'string' || manifest.pack.digest.trim() === '') {
+      throw new Error('manifest pack metadata is malformed')
+    }
+    pack = {
+      name: manifest.pack.name,
+      version: manifest.pack.version,
+      digest: manifest.pack.digest,
+      behaviorDigest: typeof manifest.pack.behaviorDigest === 'string' ? manifest.pack.behaviorDigest : null,
+      assetsDigest: typeof manifest.pack.assetsDigest === 'string' ? manifest.pack.assetsDigest : null,
+    }
+  }
+  let excluded: string[] = []
+  if (manifest.excluded !== undefined) {
+    if (!Array.isArray(manifest.excluded) || manifest.excluded.some((item): boolean => typeof item !== 'string')) {
+      throw new Error('manifest excluded must be an array of strings')
+    }
+    excluded = (manifest.excluded as unknown[]).filter((item): item is string => typeof item === 'string')
+  }
   return {
     schema: manifest.schema,
     kind: manifest.kind,
@@ -96,9 +119,9 @@ function validateManifest(manifest: unknown): ExportManifest {
       run_schema_version: typeof caseRec.run_schema_version === 'number' ? caseRec.run_schema_version : null,
       run_type: asText(caseRec.run_type),
     },
-    pack: null,
+    pack,
     files: validFiles,
-    excluded: [],
+    excluded,
   }
 }
 

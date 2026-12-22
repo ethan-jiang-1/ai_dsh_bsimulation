@@ -1488,3 +1488,101 @@ test('PEV anti-tamper rejects a bounded for-loop write to VALIDATE', () => {
     fs.rmSync(home, { recursive: true, force: true })
   }
 })
+
+// BUG-969 regression
+test('panel gate rejects negated and contradictory unanimous consensus prose', () => {
+  const cases: string[] = [
+    'All three seats decline to support the plan.',
+    'Neither CFO nor ops supports launch.',
+    'Zero panelists support this proposal.',
+    'The panel conditionally supports launch.',
+    'Do the seats support launch? No.',
+    '三席一致不同意推进。',
+    '无人支持该方案。',
+  ]
+  for (const consensus of cases) {
+    const runDir = freshRun({ type: 'stress_test' })
+    writeFilledBrief(runDir)
+    writePanel(runDir, [
+      writtenVerdict({ verdict: 'support' }),
+      writtenVerdict({ verdict: 'support' }),
+      writtenVerdict({ verdict: 'support' }),
+    ])
+    fs.writeFileSync(
+      path.join(runDir, 'panel/PANEL.md'),
+      `# PANEL\n\nConsensus: ${consensus}\nDissent: none.\nConditions: none.\nUnanswered: none.\n`,
+      'utf8',
+    )
+    assert.equal(runGate(runDir, 'panel').ok, false, `unanimous support must reject: ${consensus}`)
+  }
+  const okRun = freshRun({ type: 'stress_test' })
+  writeFilledBrief(okRun)
+  writePanel(okRun, [
+    writtenVerdict({ verdict: 'support' }),
+    writtenVerdict({ verdict: 'support' }),
+    writtenVerdict({ verdict: 'support' }),
+  ])
+  fs.writeFileSync(
+    path.join(okRun, 'panel/PANEL.md'),
+    '# PANEL\n\nConsensus: All three seats support proceeding.\nDissent: none.\nConditions: monitor churn.\nUnanswered: none.\n',
+    'utf8',
+  )
+  assert.equal(runGate(okRun, 'panel').ok, true)
+})
+
+// BUG-970 regression
+test('panel gate rejects contradictory oppose and conditional consensus prose', () => {
+  const oppRun = freshRun({ type: 'stress_test' })
+  writeFilledBrief(oppRun)
+  writePanel(oppRun, [
+    writtenVerdict({ verdict: 'oppose' }),
+    writtenVerdict({ verdict: 'oppose' }),
+    writtenVerdict({ verdict: 'oppose' }),
+  ])
+  fs.writeFileSync(
+    path.join(oppRun, 'panel/PANEL.md'),
+    '# PANEL\n\nConsensus: All three seats oppose, though CFO supports proceeding.\nDissent: none.\nConditions: none.\nUnanswered: none.\n',
+    'utf8',
+  )
+  assert.equal(runGate(oppRun, 'panel').ok, false, 'oppose consensus must reject positive support clause')
+
+  const condRun = freshRun({ type: 'stress_test' })
+  writeFilledBrief(condRun)
+  writePanel(condRun, [
+    writtenVerdict({ verdict: 'conditional' }),
+    writtenVerdict({ verdict: 'conditional' }),
+    writtenVerdict({ verdict: 'conditional' }),
+  ])
+  fs.writeFileSync(
+    path.join(condRun, 'panel/PANEL.md'),
+    '# PANEL\n\nConsensus: All three seats are conditional and reject the launch outright.\nDissent: none.\nConditions: pilot first.\nUnanswered: none.\n',
+    'utf8',
+  )
+  assert.equal(runGate(condRun, 'panel').ok, false, 'conditional consensus must reject outright reject/veto')
+})
+
+// BUG-980 regression
+test('panel gate rejects strong_oppose when only negated evidence appears in Unanswered', () => {
+  const runDir = freshRun({ type: 'stress_test' })
+  writeFilledBrief(runDir)
+  writePanel(runDir, [
+    writtenVerdict({ verdict: 'strong_oppose' }),
+    writtenVerdict({ verdict: 'strong_oppose' }),
+    writtenVerdict({ verdict: 'strong_oppose' }),
+  ])
+  fs.writeFileSync(
+    path.join(runDir, 'panel/PANEL.md'),
+    '# PANEL\n\nConsensus: All seats strongly oppose.\nDissent: none.\nConditions: None; abandon completely.\n\n## Unanswered\n\nNo evidence exists for this market.\n',
+    'utf8',
+  )
+  const bad = runGate(runDir, 'panel')
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join('; '), /strong_oppose/)
+
+  fs.writeFileSync(
+    path.join(runDir, 'panel/PANEL.md'),
+    '# PANEL\n\nConsensus: All seats strongly oppose.\nDissent: none.\nConditions: collect more evidence before any rerun.\n\n## Unanswered\n\nMarket size.\n',
+    'utf8',
+  )
+  assert.equal(runGate(runDir, 'panel').ok, true)
+})

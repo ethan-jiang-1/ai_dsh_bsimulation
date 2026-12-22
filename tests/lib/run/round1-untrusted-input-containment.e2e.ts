@@ -12,6 +12,7 @@ import { caseFiles, readTextResult } from '../../../packages/bizsim-pack/src/lib
 import { exportCase, importCase } from '../../../packages/bizsim-pack/src/lib/case-export.ts'
 import { archiveCase, restoreCase } from '../../../packages/bizsim-pack/src/lib/case-archive.ts'
 import { buildTar, readTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts'
+import { buildRawTar } from '../../helpers/raw-tar.ts'
 import { forEachSessionEvent, readSessionHeader, readSessionTailText, readSessionText } from '../../../packages/bizsim-pack/src/lib/session-log.ts'
 import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.ts'
 import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts'
@@ -437,7 +438,7 @@ test('case restore stays inside runs and tar reader rejects NFC/NFD collisions',
   assert.ok(fs.existsSync(archived.to), 'archived case must stay in place after refusal')
 
   const nfdTarPath = path.join(tmp, 'nfd.tar')
-  fs.writeFileSync(nfdTarPath, buildTar([
+  fs.writeFileSync(nfdTarPath, buildRawTar([
     { path: 'caf\u00e9.md', data: 'NFC' },
     { path: 'cafe\u0301.md', data: 'NFD' },
   ]))

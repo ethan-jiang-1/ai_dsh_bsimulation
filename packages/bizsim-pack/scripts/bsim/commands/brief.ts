@@ -16,7 +16,11 @@ export const brief = {
     if (flags.write) {
       const result = withGuardedCaseLock(runDir, () => writeBrief(runDir))
       if (!result.ok) throw new Error(result.errors.join('; '))
-      process.stdout.write(`${result.digest}\n`)
+      if (flags.json) {
+        process.stdout.write(`${JSON.stringify({ ok: true, digest: result.digest }, null, 2)}\n`)
+      } else {
+        process.stdout.write(`${result.digest}\n`)
+      }
       return 0
     }
     const status = briefStatus(runDir)

@@ -148,6 +148,9 @@ export function runWithNewCaseReservation(
       claimEmptyDir(runDir)
     } catch (error) {
       if (errorCodeOf(error) !== 'EEXIST') throw error
+      if (lstatOrNull(runDir)?.isSymbolicLink()) {
+        throw new Error(`refusing to create case through symlinked directory: ${runDir}`)
+      }
       if (listDirNames(runDir).length > 0) throw new Error(`case already exists: ${runDir}`)
     }
 

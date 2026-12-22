@@ -90,7 +90,7 @@ function acceptedDecisionOptions(state: RunState, type: string, facts: CompassFa
  * the state and the recorded review facts.
  */
 export function phaseSkill(state: RunState, facts: CompassFacts = {}): string | null {
-  if (state.status === 'blocked' || state.status === 'superseded') return null
+  if (state.status === 'blocked' || state.status === 'superseded' || facts.routeExhausted) return null
   if (state.phase === 'reviewed') {
     const route = facts.reviewRoute ?? null
     if (route === 'finalize') return 'deliver'
@@ -106,7 +106,7 @@ export function phaseSkill(state: RunState, facts: CompassFacts = {}): string | 
 }
 
 /** True when the confirmed comparison set has used up its retry budget. */
-function routeExhausted(runDir: string): boolean {
+export function routeExhausted(runDir: string): boolean {
   const members = comparisonSet(runDir)
   return members !== null && retryExhausted(runDir, members)
 }
@@ -195,7 +195,7 @@ export function nextGate(state: RunState): CompassGateTarget {
 
 /** The gate set for a reviewed state, once its route is known. */
 function reviewedGate(state: RunState, facts: CompassFacts = {}): CompassGateTarget {
-  if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] }
+  if (state.status === 'blocked' || state.status === 'superseded' || facts.routeExhausted) return { target: null, gates: [] }
   if (facts.reviewRoute === 'stop') return { target: null, gates: [] }
   const canDispose = acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0
   if (facts.reviewRoute === 'finalize' || (facts.candidateDisposition && canDispose)) {

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { stateSchemaVersion } from './compat.ts'
-import { parseDocument, registerRows } from './document.ts'
+import { parseDocument, registerColumn, registerTable } from './document.ts'
 import { readState, type RunState } from './state.ts'
 import { caseFiles, isArtifactReadError } from './read.ts'
 import { errorMessageOf, isRecord } from './value.ts'
@@ -52,17 +52,25 @@ export interface ReadinessOptions {
 export function judgmentState(runDir: string): 'draft' | 'settled' {
   const file = path.join(runDir, 'assessment/DECISIONS.md')
   const files = caseFiles(runDir)
-  let rows: string[][] = []
+  let table: ReturnType<typeof registerTable> = null
   try {
     if (!files.exists(file)) return 'draft'
-    rows = registerRows(parseDocument(files.read(file)), /^D-\d+$/)
+    table = registerTable(parseDocument(files.read(file)))
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
     return 'draft'
   }
+  if (!table) return 'draft'
+  const statusCol = registerColumn(table.headers, 'status')
+  const idCol = registerColumn(table.headers, 'd-id')
+  const resolvedIdCol = idCol >= 0 ? idCol : 0
+  if (statusCol < 0) return 'draft'
+  const rows = table.data
+    .map(cells => cells.map(cell => cell.trim()))
+    .filter(cells => /^D-\d+$/.test(cells[resolvedIdCol] ?? ''))
   if (rows.length === 0) return 'draft'
   for (const cells of rows) {
-    if (!['accepted', 'revised'].includes(cells[6] ?? '')) return 'draft'
+    if (!['accepted', 'revised'].includes((cells[statusCol] ?? '').trim())) return 'draft'
   }
   return 'settled'
 }

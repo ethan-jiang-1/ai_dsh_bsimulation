@@ -750,3 +750,46 @@ test('fault-injected fast-check state-sequence PBT preserves derived views, refu
     { seed: 20261221, numRuns: 20 },
   )
 }, 60_000)
+
+// BUG-997 regression
+test('publishRun refuses a foreign-watermark receipt referencing a pre-rerun event', () => {
+  const root = tempDir('bug997')
+  const home = path.join(root, 'home')
+  const sessionId = 'session-bug997-1'
+  const bucket = path.join(home, 'sessions', 'ws', sessionId)
+  fs.mkdirSync(bucket, { recursive: true })
+  const sessionLog = path.join(bucket, 'session.v4.jsonl')
+  const preTime = new Date(Date.now() - 60_000).toISOString()
+  const postTime = new Date(Date.now() + 60_000).toISOString()
+  writeSessionEvents(sessionLog, [
+    sessionHeader({ id: sessionId, cwd: path.join(root, 'ws') }),
+    { type: 'deliverables/presented', seq: 10, time: preTime, data: { files: ['deliverables/FINAL.md'] } },
+    { type: 'deliverables/presented', seq: 11, time: postTime, data: { files: ['deliverables/FINAL.md'] } },
+  ])
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const runDir = path.join(root, 'ws', 'runs', 'case-997')
+    seedReviewedCase(runDir)
+    setState(runDir, { session_id: sessionId })
+    writeFinal(runDir)
+    rerun.run({ positional: ['rerun', runDir], flags: { reason: 'revise' } })
+    fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL v2\n')
+    setState(runDir, { phase: 'closed', status: 'closed_unpublished' })
+    appendPresentReceipt(runDir, {
+      schema: 1,
+      session_id: sessionId,
+      path: 'deliverables/FINAL.md',
+      seq: 10,
+      call_id: null,
+      turn: null,
+      presented_at: postTime,
+      pack: null,
+    })
+    assert.throws(() => publishRun(runDir), /predates the latest rerun|invalidated|present evidence/i)
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+  }
+})

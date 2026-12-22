@@ -131,7 +131,7 @@ function checkSettlement(runDir: string, table: DocumentTable | null, errors: st
     } else if (/^DEC-\d+$/.test(reviewerText) && !ledger.some(row => row.id === reviewerText)) {
       errors.push(`${label} reviewer ${reviewerText} is not in decisions/DECISIONS.md`)
     }
-    const refs = [...evidence.matchAll(/SRC-\d+/g)].map(match => match[0])
+    const refs = [...evidence.matchAll(/(?<![A-Za-z0-9_])SRC-\d+/g)].map(match => match[0])
     if (refs.length === 0) {
       errors.push(`${label} is ${status} without an SRC-* evidence ref`)
       continue
@@ -147,7 +147,7 @@ function checkSettlement(runDir: string, table: DocumentTable | null, errors: st
 
   const conclusion = sectionBody(files.read(path.join(runDir, 'assessment/ASSESSMENT.md')), 'Core conclusion')
   if (conclusion) {
-    for (const ref of [...new Set([...conclusion.matchAll(/D-\d+/g)].map(match => match[0]))]) {
+    for (const ref of [...new Set([...conclusion.matchAll(/(?<![A-Za-z0-9_])D-\d+/g)].map(match => match[0]))]) {
       const cells = known.get(ref)
       const status = cells?.[cols.status] ?? ''
       if (!cells) errors.push(`Core conclusion cites ${ref}, which is not in assessment/DECISIONS.md`)

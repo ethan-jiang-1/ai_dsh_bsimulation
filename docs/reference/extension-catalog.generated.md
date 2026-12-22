@@ -12,7 +12,7 @@
 | `critic` | 2862 | `red-team` |
 | `lead` | 5927 | `basis`, `candidate`, `deliver`, `intake`, `multi-period-cashflow`, `simulate`, `start`, `synthesize` |
 | `panelist` | 2342 | `panel-review` |
-| `validator` | 2481 | `pev-validate` |
+| `validator` | 2496 | `pev-validate` |
 
 ## Closed Formulas (`packages/bizsim-pack/src/shared/what-if.ts`)
 

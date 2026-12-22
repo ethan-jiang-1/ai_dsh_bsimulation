@@ -5,6 +5,7 @@ import path from 'node:path'
 import { exportCase } from '../../../packages/bizsim-pack/src/lib/case-export.ts'
 import { readTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts'
 import { copyCaseInto } from '../../../packages/bizsim-pack/src/lib/case-adopt.ts'
+import { adopt } from '../../../packages/bizsim-pack/scripts/bsim/commands/adopt.ts'
 import { freshRun } from '../../helpers/run.ts'
 import { tempDir } from '../../helpers/paths.ts'
 
@@ -104,4 +105,18 @@ test('copyCaseInto preserves input materials manifest while excluding root manif
   assert.equal(fs.existsSync(path.join(target, 'input', 'materials', 'manifest.json')), true)
   assert.equal(fs.readFileSync(path.join(target, 'input', 'materials', 'manifest.json'), 'utf8'), matBody)
   assert.equal(fs.existsSync(path.join(target, 'manifest.json')), false, 'stray root manifest.json must be excluded')
+})
+
+// BUG-1012 regression
+test('adopt refuses a non-case-* directory name when --slug is omitted', () => {
+  const base = tmp()
+  const badSource = path.join(base, 'unprefixed-dir')
+  const runDir = freshRun()
+  fs.cpSync(runDir, badSource, { recursive: true })
+  const ws = path.join(base, 'ws')
+  fs.mkdirSync(ws, { recursive: true })
+  assert.throws(
+    () => adopt.run({ positional: ['adopt', badSource], flags: { workspace: ws } }),
+    /case-/i,
+  )
 })

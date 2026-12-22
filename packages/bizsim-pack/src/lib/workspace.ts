@@ -47,9 +47,17 @@ export function qualifiesAsRunSet(dir: string): boolean {
   }
 }
 
-/** A workspace is a directory whose `runs/` qualifies. */
+/** A workspace is a directory whose `runs/` is a real qualifying directory. */
 export function qualifiesAsWorkspace(dir: string): boolean {
-  return qualifiesAsRunSet(path.join(dir, 'runs'))
+  const runs = path.join(dir, 'runs')
+  try {
+    if (fs.lstatSync(runs).isSymbolicLink()) return false
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR') return false
+    throw error
+  }
+  return qualifiesAsRunSet(runs)
 }
 
 /** A typed refusal: `code` is what the routes and doctor report. */
@@ -198,9 +206,8 @@ export function resolveTarget({
 
   let dir: string = canonicalPath(cwd)
   for (;;) {
-    const runSet = runSetDir(dir)
     if (qualifiesAsWorkspace(dir)) {
-      return { kind: 'workspace', workspace: dir, runSet, source: 'ancestor' }
+      return { kind: 'workspace', workspace: dir, runSet: runSetDir(dir), source: 'ancestor' }
     }
     const parent = path.dirname(dir)
     if (parent === dir) break

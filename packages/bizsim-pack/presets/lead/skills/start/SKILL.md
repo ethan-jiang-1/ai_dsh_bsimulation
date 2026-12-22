@@ -34,7 +34,7 @@ No case exists yet; create nothing before human confirmation. Pre-case CLI (not 
    - Five stages, one line each, marking `需要你` / `needs you`: 确认问题 · 整理依据 · 推演测算 · 专家会审 · 定案交付 (English: Frame · Basis · Simulate · Review · Decide); only 推演测算 / Simulate runs without the human. Trim to pace: quick review has no 专家会审 / Review; stress test's route step is finalize-or-stop.
    - Duration as a level only ("几分钟"/"30+ minutes"). Say the human is asked again if the Basis proves wrong; progress shows in the bar above the input. Case-bound twin: `reference/COMMUNICATION.md` §0 / §8.0.
 
-   **Ask one H0 card**: question, boundaries, resolved pace + reason, delivery language, `header` 确认问题 / "Frame" (never `H0`; still one question, one card), posture (`evidence`, `output`, custom `note`), research preview (if needed), BP summary + gaps, and stop option (recommended first). Never pass `timeout` to `ask_user_question`.
+   **Ask one H0 card**: question, boundaries, resolved pace + reason, delivery language, `header` 确认问题 / "Frame" (never `H0`; still one question, one card), posture (`evidence`, `output`, custom `note`), research preview (if needed), BP summary + gaps, Confirm option (recommended first), and stop option last. Never pass `timeout` to `ask_user_question`.
    On stop: state gaps, create nothing, and close the goal (`update_goal complete`, `"H0 stopped; no case"`) in a goal round or direct human turn (not bare `user-question-reply`).
 
 5. **On confirm, create once** (do not start Basis work in this turn):

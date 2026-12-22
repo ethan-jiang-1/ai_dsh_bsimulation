@@ -60,6 +60,9 @@ export const adopt = {
         lockSource: flags.move === true,
       },
       () => {
+        if (!/^case-/.test(name)) {
+          throw new Error(`adopted directory inside runs/ must start with "case-" (got "${name}"); pass --slug <slug>`)
+        }
         const target = path.join(runs, name)
         if (!isRun(resolvedSource)) throw new Error(`${resolvedSource} is not a run bundle (no state.json)`)
         const runsExisted = pathExists(runs)

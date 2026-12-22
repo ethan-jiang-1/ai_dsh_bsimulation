@@ -46,7 +46,7 @@ function tokens(value: unknown): string[] {
 }
 
 function sourceTokens(value: unknown): string[] {
-  return [...asText(value).matchAll(/SRC-\d+/g)].map(match => match[0])
+  return [...asText(value).matchAll(/(?<![A-Za-z0-9_])SRC-\d+/g)].map(match => match[0])
 }
 
 function readJson(runDir: string, relFile: string, errors: string[], label: string): Record<string, unknown> | null {

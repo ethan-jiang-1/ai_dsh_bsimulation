@@ -13,7 +13,6 @@ import {
   type PresentWatermark,
 } from './present-receipt.ts'
 import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
-import { stateSchemaVersion } from './compat.ts'
 import { mutateStateWithAudit, readState, type RunState } from './state.ts'
 import { traceSummaryDocument } from './trace.ts'
 import { assertNever } from '../shared/contracts.ts'
@@ -120,8 +119,11 @@ export function publishRun(runDir: string): RunState {
   assertAgentPack(runDir)
   const state = readState(runDir)
   if (state.status === 'accepted_working_view') fail(runDir, 'cannot publish: run is already accepted_working_view (published)')
+  if (state.status === 'blocked' || state.status === 'superseded') {
+    fail(runDir, `cannot publish: status is ${state.status}; resolve or start a new run`)
+  }
   if (state.phase !== 'closed') fail(runDir, `cannot publish: phase is ${state.phase}, expected closed`)
-  if (stateSchemaVersion(state) >= 10 && state.status !== 'closed_unpublished') {
+  if (state.status !== 'closed_unpublished') {
     fail(runDir, `cannot publish: status is ${state.status}, expected closed_unpublished`)
   }
   let final: ReturnType<typeof finalFile>
@@ -198,7 +200,15 @@ export function publishRun(runDir: string): RunState {
     if (receipt) {
       const targetSeq = receipt.seq
       const found = scan(lookup.log, event => typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq === targetSeq)
-      if (!found.ok) return accept(runDir, 'receipt-only; session log unreadable', state)
+      if (!found.ok) {
+        if (!Number.isInteger(receipt.seq)) {
+          fail(runDir, `cannot publish: receipt at ${receiptFile} has no seq; the presentation cannot be reconciled`)
+        }
+        return accept(runDir, 'receipt-only; session log unreadable', state)
+      }
+      if (invalidation !== null && foreignWatermark && (!found.event || !afterInvalidation(found.event.time))) {
+        fail(runDir, 'cannot publish: present evidence predates the latest rerun; present FINAL again')
+      }
       if (!reconciles(receipt, found.event, final.path, runDir)) {
         const prefix = eventNamesOutsidePath(found.event, runDir) ? `${RULE.CONTAINMENT}: ` : ''
         fail(

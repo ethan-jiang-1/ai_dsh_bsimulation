@@ -378,8 +378,7 @@ export function renameDirWithRollback<T>(
   }
 }
 
-/** Append one JSONL record to a symlink-refused file opened with O_NOFOLLOW. */
-export function appendAuditRecord(archiveDir: string, fileName: string, row: Record<string, unknown>): void {
+function openAuditAppend(archiveDir: string, fileName: string): number {
   ensurePrivateDir(archiveDir, 0o700)
   const file = path.join(archiveDir, fileName)
   const leaf = lstatOrNull(file)
@@ -391,9 +390,8 @@ export function appendAuditRecord(archiveDir: string, fileName: string, row: Rec
   }
   const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = fs.constants
   const flags = O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW
-  let fd: number
   try {
-    fd = fs.openSync(file, flags, 0o600)
+    return fs.openSync(file, flags, 0o600)
   } catch (error) {
     const code = errorCodeOf(error)
     if (code === 'ELOOP' || code === 'EMLINK') {
@@ -403,6 +401,17 @@ export function appendAuditRecord(archiveDir: string, fileName: string, row: Rec
     // host path or the errno (BUG-787).
     throw new GrammarError(RULE.ATOMIC, `cannot append ${fileName}: ${fsFailureClauseOf(error)}`)
   }
+}
+
+/** Preflight one JSONL audit sink without appending a row. */
+export function assertAuditWritable(archiveDir: string, fileName: string): void {
+  const fd = openAuditAppend(archiveDir, fileName)
+  fs.closeSync(fd)
+}
+
+/** Append one JSONL record to a symlink-refused file opened with O_NOFOLLOW. */
+export function appendAuditRecord(archiveDir: string, fileName: string, row: Record<string, unknown>): void {
+  const fd = openAuditAppend(archiveDir, fileName)
   try {
     fs.writeSync(fd, `${JSON.stringify(row)}\n`)
   } catch (error) {
@@ -574,8 +583,11 @@ export function withExternalCaseOutput<T>(
   { caseDir, out = null, defaultOut = null, force = false, allowOverwrite = false, label = 'output' }: ExternalOutputOptions,
   produceFn: (target: string, helpers: ExternalOutputHelpers) => T | string | Buffer,
 ): T | string {
+  if (out !== null && (typeof out !== 'string' || out.trim() === '')) {
+    throw new Error(`${label} path must be a non-empty string`)
+  }
   const fallback = defaultOut ?? ''
-  const target = out ? path.resolve(out) : path.resolve(fallback)
+  const target = out !== null ? path.resolve(out) : path.resolve(fallback)
   assertOutputOutsideCase(caseDir, target, { label })
   assertNoOutputParentSymlinks(target, label)
   const existsMessage = `${label} exists: ${target}; pass --force to replace it`

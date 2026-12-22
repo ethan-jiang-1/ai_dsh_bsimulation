@@ -311,7 +311,14 @@ function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn): 
         }
       }
     }
-    if (item.status === 'verified' && array(item.refs).length === 0 && !hasValidFormula) {
+    const rawRefs = item.refs
+    const validRefs = Array.isArray(rawRefs)
+      ? rawRefs.filter(r => typeof r === 'string' && r.trim() !== '')
+      : []
+    if (Array.isArray(rawRefs) && rawRefs.some(r => typeof r !== 'string' || r.trim() === '')) {
+      fail(`${where}.refs`, 'every ref must be a non-empty string')
+    }
+    if (item.status === 'verified' && validRefs.length === 0 && !hasValidFormula) {
       fail(`${where}.refs`, 'a verified crux needs refs or a formula_ref')
     }
     if (item.status === 'not_verified' && !text(item.owner) && !text(item.route)) {
@@ -415,6 +422,9 @@ function validateInstrument(instrument: Record<string, unknown> | null, fail: Fa
   else {
     if (!text(validation.assessment)) fail('instrument.validation.assessment', 'is required')
     if (!text(validation.candidate)) fail('instrument.validation.candidate', 'is required')
+    if (validation.conditions !== undefined && validation.conditions !== null && !Array.isArray(validation.conditions)) {
+      fail('instrument.validation.conditions', `must be an array; found ${typeof validation.conditions}`)
+    }
     for (const [index, rawCond] of array(validation.conditions).entries()) {
       const where = `instrument.validation.conditions[${index}]`
       const condition = isRecord(rawCond) ? rawCond : {}

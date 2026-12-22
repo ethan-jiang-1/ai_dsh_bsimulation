@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
+import { isPlaceholderText } from '../../../packages/bizsim-pack/src/lib/document.ts'
 import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
@@ -545,4 +546,19 @@ test('metamorphic EN/EUR and ZH/CNY full runs behave identically across frame, b
       { passAll: true, failFinal: false },
     ],
   )
+})
+
+// BUG-979 regression
+test('isPlaceholderText and brief gate reject zero-width padded placeholders', () => {
+  assert.equal(isPlaceholderText('\u200BTBD\uFEFF'), true)
+  assert.equal(isPlaceholderText('\u2060待定\u200D'), true)
+  assert.equal(isPlaceholderText('Real grounded finding'), false)
+
+  const runDir = freshRun({ type: 'quick_review' })
+  writeFrame(runDir)
+  writeBasis(runDir)
+  mutateState(runDir, (s) => { s.phase = 'basis'; s.status = 'draft_by_agent'; s.basis_digest = null })
+  const brief = sampleBrief(runDir)
+  brief.call.confidence_reason = '\u200BTBD\uFEFF'
+  assert.ok(validateBrief(brief, { runType: 'quick_review' }).errors.length > 0)
 })

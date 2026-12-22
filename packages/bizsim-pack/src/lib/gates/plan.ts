@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { caseFiles } from '../read.ts'
-import { isPlaceholderText } from '../document.ts'
+import { isPlaceholderBlock, isPlaceholderText } from '../document.ts'
 import { headerValue, sectionBody, sectionTable } from '../md.ts'
 import { comparisonSet } from '../decisions.ts'
 import { readState, type RunState } from '../state.ts'
@@ -52,6 +52,8 @@ function labelledValue(text: string, label: RegExp): string | null {
   return match ? text.slice(match.index + match[0].length).split(/[;；,，]/)[0]?.trim() ?? '' : null
 }
 
+const UNKNOWN_PLACEHOLDER_RE = /^(?:unknown|未知|none|无|暂无)$/i
+
 function badCell(value: unknown): boolean {
   const text = asText(value).trim()
   if (isPlaceholderText(text)) return true
@@ -59,7 +61,9 @@ function badCell(value: unknown): boolean {
   if (UNKNOWN_LEAD.test(text)) {
     const owner = labelledValue(text, HAS_OWNER)
     const route = labelledValue(text, HAS_ROUTE)
-    return owner === null || route === null || isPlaceholderText(owner) || isPlaceholderText(route)
+    return owner === null || route === null
+      || isPlaceholderText(owner) || UNKNOWN_PLACEHOLDER_RE.test(owner)
+      || isPlaceholderText(route) || UNKNOWN_PLACEHOLDER_RE.test(route)
   }
   return false
 }
@@ -144,7 +148,7 @@ function checkCandidatePlan(runDir: string, candidate: string, targetPhase: stri
   if (validLevel && level === 'candidate') {
     const objective = sectionBody(text, 'Objective And Boundary')
     if (objective === null) errors.push('candidate plan missing ## Objective And Boundary')
-    else if (badCell(objective)) errors.push('## Objective And Boundary is empty or a placeholder')
+    else if (isPlaceholderBlock(objective) || badCell(objective)) errors.push('## Objective And Boundary is empty or a placeholder')
   }
   return errors
 }

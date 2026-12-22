@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { findSection, parseDocument, splitRow, tableOf, type DocumentTable } from './document.ts'
+import { findSection, parseDocument, splitRow, tableOf } from './document.ts'
 import { readState, sha256 } from './state.ts'
 import {
   caseFiles,
@@ -9,6 +9,7 @@ import {
   readJsonObject,
   readTextResult,
 } from './read.ts'
+import { stableStringify } from '../shared/contracts.ts'
 import { isRecord } from './value.ts'
 
 /** A malformed or unreadable Basis digest input is gate data, not a crash. */
@@ -40,7 +41,7 @@ function canonicalLedger(text: string): string {
     delete identity.reviewed_by
     return identity
   })
-  return JSON.stringify({ schema: data.schema, sources })
+  return stableStringify({ schema: data.schema, sources })
 }
 
 /**
@@ -50,12 +51,7 @@ function canonicalLedger(text: string): string {
  */
 function canonicalBasisText(text: string, version = 1): string {
   const doc = parseDocument(text)
-  let table: DocumentTable | null = null
-  try {
-    table = tableOf(findSection(doc, 'Sources'))
-  } catch {
-    return text
-  }
+  const table = tableOf(findSection(doc, 'Sources'))
   if (!table) return text
   const lines = [...doc.lines]
   const readinessIndex = version >= 2 ? table.headers.indexOf('readiness') : -1

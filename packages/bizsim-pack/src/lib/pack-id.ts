@@ -9,7 +9,7 @@ import { stableStringify } from './value.ts'
 const SURFACE = ['package.json', 'cordis.patch.yml', 'lib', 'presets', 'scaffold', 'scripts'] as const
 /** Behavior surfaces a case depends on; docs/templates are snapshotted. */
 const BEHAVIOR_SURFACE = ['package.json', 'cordis.patch.yml', 'lib', 'presets', 'scripts'] as const
-/** Read-only assets copied into a case; their drift is warned, not gated. */
+/** Read-only assets copied into a case; their drift is gated as part of the pack identity tuple. */
 const ASSETS_SURFACE = ['scaffold'] as const
 
 export interface PackIdentity {
@@ -31,6 +31,9 @@ export interface RecordedPackIdentity {
 export interface AcceptedPackRecord {
   readonly digest?: string | undefined
   readonly behavior_digest?: string | undefined
+  readonly assets_digest?: string | null | undefined
+  readonly name?: string | undefined
+  readonly version?: string | undefined
 }
 
 export type CompareAgentPackResult =
@@ -219,8 +222,19 @@ function acceptedMatches(
   current: PackIdentity,
 ): boolean {
   if (!accepted) return false
+  // Enforce the same identity tuple fields as `compareAgentPack`'s match branch
+  // whenever the acceptance record carries them (BUG-1011). Legacy records
+  // without `assets_digest` fall back to digest/behavior matching.
+  if (accepted.name !== undefined && accepted.name !== current.name) return false
+  if (accepted.version !== undefined && accepted.version !== current.version) return false
+  if (accepted.assets_digest !== undefined && (accepted.assets_digest ?? null) !== (current.assetsDigest || null)) {
+    return false
+  }
   if (recorded.behaviorDigest) {
-    return accepted.behavior_digest === current.behaviorDigest || accepted.digest === current.digest
+    if (accepted.behavior_digest !== undefined) {
+      return accepted.behavior_digest === current.behaviorDigest
+    }
+    return accepted.digest === current.digest
   }
   return accepted.digest === current.digest
 }

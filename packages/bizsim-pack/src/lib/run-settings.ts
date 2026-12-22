@@ -136,8 +136,14 @@ function localeOf(input: Record<string, unknown>): string | null {
 export function validateRunSettingsInput(input: unknown): true {
   const record = isRecord(input) ? input : {}
   // A POST is validated, not normalized: an unknown value is a client error,
-  // not a silent fall back to `auto`.
-  const enums: Readonly<Record<string, readonly string[]>> = { pace: PACE_VALUES, evidence: EVIDENCE_VALUES, output: OUTPUT_VALUES }
+  // not a silent fall back to `auto`. `locale` stays governed by the HTTP
+  // route (routes.ts) because pinned library tests preserve recorded locale on
+  // null/invalid direct writeRunSettings calls (BUG-1006 / run-settings.spec.ts).
+  const enums: Readonly<Record<string, readonly string[]>> = {
+    pace: PACE_VALUES,
+    evidence: EVIDENCE_VALUES,
+    output: OUTPUT_VALUES,
+  }
   for (const [field, allowed] of Object.entries(enums)) {
     if (!(field in record)) continue
     const value = record[field]

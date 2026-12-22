@@ -333,8 +333,9 @@ export function rotateRunIterationDirs(
     for (const name of dirs) {
       const source = path.join(templateRoot, name)
       if (!fs.existsSync(source)) continue
-      fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true })
+      // Record before cpSync so undo() removes partial output if copying throws mid-directory (BUG-1005).
       copied.push(name)
+      fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true })
     }
   } catch (error) {
     undo()

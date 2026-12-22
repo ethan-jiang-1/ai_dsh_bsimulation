@@ -669,3 +669,38 @@ test('host defensive branches: brief-render, brief/scenario gates, and session-l
   handlers['session/created']?.({ get header() { throw new Error('bad session header') } })
   assert.ok(warnings.length >= 1, 'session-link emits pending warning when attempt throws')
 })
+
+// BUG-1005 regression
+test('rotateRunIterationDirs rolls back all moved dirs when cpSync fails mid-directory', () => {
+  const root = tempDir('bsim-bug1005-')
+  const { runDir } = makeCase(root, 'rot')
+  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true })
+  fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), 'orig-assessment\n')
+  fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'orig-decisions\n')
+  const tpl = path.join(root, 'tpl')
+  fs.mkdirSync(path.join(tpl, 'assessment/ok'), { recursive: true })
+  fs.mkdirSync(path.join(tpl, 'decisions/sub'), { recursive: true })
+  fs.writeFileSync(path.join(tpl, 'assessment/ok/f.txt'), 'new-a\n')
+  fs.writeFileSync(path.join(tpl, 'decisions/sub/a.txt'), 'new-d\n')
+  const realCpSync = fs.cpSync
+  const spy = vi.spyOn(fs, 'cpSync').mockImplementation((src, dst, opts) => {
+    if (String(dst).endsWith('decisions')) {
+      fs.mkdirSync(path.join(String(dst), 'sub'), { recursive: true })
+      fs.writeFileSync(path.join(String(dst), 'sub/partial.txt'), 'half-written\n')
+      throw new Error('simulated mid-directory copy failure')
+    }
+    realCpSync(src, dst, opts)
+  })
+  try {
+    assert.throws(
+      () => rotateRunIterationDirs(runDir, 0, ['assessment', 'decisions'], tpl),
+      /simulated mid-directory copy failure|rotate/i,
+    )
+  } finally {
+    spy.mockRestore()
+  }
+  assert.equal(fs.readFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), 'utf8'), 'orig-assessment\n')
+  assert.equal(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), 'orig-decisions\n')
+  assert.equal(fs.existsSync(path.join(runDir, 'history/iter-0')), false)
+})

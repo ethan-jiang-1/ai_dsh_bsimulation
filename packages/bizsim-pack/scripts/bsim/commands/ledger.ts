@@ -8,7 +8,7 @@ import { asText, errorMessageOf } from '../../../src/lib/value.ts'
 
 /** CLI command for `bsim decide <runDir> ...`. */
 export const decide = {
-  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--call-id <id>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',
+  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|research_approve|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--call-id <id>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',
   positionalMax: 1,
   flags: {
     type: { type: 'string' },
@@ -175,7 +175,11 @@ export const trace = {
     if (flags.events) {
       const facts = traceFacts(runDir)
       if (!facts.state.session_id) {
-        process.stdout.write('no session linked; run bsim session <run> --id <sessionId>, then retry\n')
+        if (flags.json) {
+          process.stdout.write(`${JSON.stringify({ session_id: null, events: [], error: 'no session linked' }, null, 2)}\n`)
+        } else {
+          process.stdout.write('no session linked; run bsim session <run> --id <sessionId>, then retry\n')
+        }
         return 0
       }
       if (facts.logError) {
@@ -199,15 +203,24 @@ export const trace = {
       const tail = flags.tail === undefined ? 50 : Number(flags.tail)
       if (!Number.isInteger(tail) || tail <= 0) throw new Error('--tail must be a positive integer')
       const rows = traceEvents(runDir, { limit: tail })
-      if (rows.length === 0) process.stdout.write('no session log to replay\n')
-      for (const row of rows) {
-        // Full ISO instant: a symptom timeline can span midnight, and HH:MM:SS
-        // alone is ambiguous when grepping across days.
-        const when = row.time ? new Date(row.time).toISOString() : '--'
-        process.stdout.write(`${when} ${row.type.padEnd(18)} ${row.detail}\n`)
+      if (flags.json) {
+        process.stdout.write(`${JSON.stringify({ session_id: facts.state.session_id, events: rows }, null, 2)}\n`)
+      } else {
+        if (rows.length === 0) process.stdout.write('no session log to replay\n')
+        for (const row of rows) {
+          // Full ISO instant: a symptom timeline can span midnight, and HH:MM:SS
+          // alone is ambiguous when grepping across days.
+          const when = row.time ? new Date(row.time).toISOString() : '--'
+          process.stdout.write(`${when} ${row.type.padEnd(18)} ${row.detail}\n`)
+        }
       }
     } else if (flags.write) {
-      process.stdout.write(`wrote ${writeTrace(runDir)}\n`)
+      const written = writeTrace(runDir)
+      if (flags.json) {
+        process.stdout.write(`${JSON.stringify({ wrote: written }, null, 2)}\n`)
+      } else {
+        process.stdout.write(`wrote ${written}\n`)
+      }
     } else if (flags.json) {
       process.stdout.write(`${JSON.stringify(traceFacts(runDir), null, 2)}\n`)
     } else {

@@ -94,10 +94,15 @@ function isHelpRequest(raw: readonly string[]): boolean {
   for (let i = startIndex; i < raw.length; i += 1) {
     const arg = raw[i]
     if (!arg) continue
+    if (arg === '--') return false
     if (arg === '--help') return true
-    const key = arg.slice(2)
-    if (!arg.startsWith('--') || !schema || !Object.hasOwn(schema, key)) continue
+    if (!arg.startsWith('--')) continue
+    const rawFlag = arg.slice(2)
+    const eqIdx = rawFlag.indexOf('=')
+    const key = eqIdx >= 0 ? rawFlag.slice(0, eqIdx) : rawFlag
+    if (!schema || !Object.hasOwn(schema, key)) return false
     const spec = schema[key]
+    if (eqIdx >= 0) continue
     const next = raw[i + 1]
     const knownNext = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
     const takesValue = next !== undefined && (!next.startsWith('--') || (spec?.allowFlagLike === true && !knownNext))

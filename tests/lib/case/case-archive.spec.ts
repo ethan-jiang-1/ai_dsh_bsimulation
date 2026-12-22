@@ -433,3 +433,27 @@ test('a dead lock is reclaimed and never travels into the archive', () => {
   const archived = archiveCase(runDir, { yes: true })
   assert.equal(fs.existsSync(path.join(archived.to, '.bsim.lock')), false)
 })
+
+// BUG-1009 regression
+test('purgeCase does not record a completed purge audit when deletion fails', () => {
+  const runDir = caseDir()
+  const archived = archiveCase(runDir, { yes: true })
+  const archiveDir = path.dirname(archived.to)
+  const auditFile = path.join(archiveDir, AUDIT_FILE)
+  const origAudit = fs.existsSync(auditFile) ? fs.readFileSync(auditFile, 'utf8') : ''
+  const origRenameSync = fs.renameSync
+  fs.renameSync = function wrappedRename(from, to) {
+    if (String(from) === archived.to && String(to).includes('.purge-')) {
+      throw Object.assign(new Error('simulated rename failure'), { code: 'EACCES' })
+    }
+    origRenameSync(from, to)
+  }
+  try {
+    assert.throws(() => purgeCase(archived.to, { id: archived.runId, yes: true }), /simulated rename failure|EACCES/i)
+  } finally {
+    fs.renameSync = origRenameSync
+  }
+  assert.equal(fs.existsSync(archived.to), true, 'archived case must stay when deletion fails')
+  const afterAudit = fs.existsSync(auditFile) ? fs.readFileSync(auditFile, 'utf8') : ''
+  assert.equal(afterAudit, origAudit, 'must not append a completed purge audit when deletion fails')
+})

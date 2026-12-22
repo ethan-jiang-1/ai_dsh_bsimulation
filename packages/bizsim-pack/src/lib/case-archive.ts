@@ -1,7 +1,10 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import {
   appendAuditRecord,
+  assertAuditWritable,
   ensurePrivateDir,
+  lstatOrNull,
   pathExists,
   readOptionalJson,
   removeDirIfEmpty,
@@ -203,6 +206,25 @@ export function purgeCase(
       if (state.run_id !== id) throw new Error(`run id mismatch: ${state.run_id} != ${id}`)
       const archiveDir = path.dirname(resolvedSource)
       try {
+        assertAuditWritable(archiveDir, AUDIT_FILE)
+      } catch (error) {
+        throw new Error(`purge audit failed; the archived case is unchanged: ${errorMessageOf(error)}`)
+      }
+      // Stage deletion with same-directory renames so an audit write failure
+      // (e.g. ENOSPC) restores the archived case intact without leaving a
+      // completed purge audit behind (BUG-787, BUG-1009).
+      const nonce = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      const stagedCase = path.join(archiveDir, `.purge-${nonce}`)
+      const sidecar = sidecarFor(resolvedSource)
+      const stagedSidecar = path.join(archiveDir, `.purge-${nonce}.json`)
+      const hasSidecar = lstatOrNull(sidecar) !== null
+      fs.renameSync(resolvedSource, stagedCase)
+      let sidecarMoved = false
+      try {
+        if (hasSidecar) {
+          fs.renameSync(sidecar, stagedSidecar)
+          sidecarMoved = true
+        }
         appendAuditRecord(archiveDir, AUDIT_FILE, {
           schema: 1,
           run_id: state.run_id,
@@ -210,10 +232,14 @@ export function purgeCase(
           purged_at: new Date().toISOString(),
         })
       } catch (error) {
+        if (sidecarMoved) {
+          try { fs.renameSync(stagedSidecar, sidecar) } catch { /* best-effort rollback */ }
+        }
+        try { fs.renameSync(stagedCase, resolvedSource) } catch { /* best-effort rollback */ }
         throw new Error(`purge audit failed; the archived case is unchanged: ${errorMessageOf(error)}`)
       }
-      removePathForce(resolvedSource, { recursive: true })
-      removePathForce(sidecarFor(resolvedSource))
+      removePathForce(stagedCase, { recursive: true })
+      if (sidecarMoved) removePathForce(stagedSidecar)
       return { purged: resolvedSource, runId: state.run_id }
     },
   )

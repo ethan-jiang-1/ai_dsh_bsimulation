@@ -32,6 +32,8 @@ import { childrenOf, hooksRuntime, withHookDispatcher, withInertHooks } from '..
 import { BP } from '../../helpers/run.ts'
 import { at, tempDir, writeFile } from '../../helpers/paths.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { deriveCompass, phaseSkill } from '../../../packages/bizsim-pack/src/lib/navigation.ts'
+import { checkStructure } from '../../../packages/bizsim-pack/src/lib/gates/structure.ts'
 import { writeExhaustedCandidate } from './fixtures.ts'
 import type { RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 
@@ -474,4 +476,28 @@ test('CaseCard distinguishes unreadable decisions/DECISIONS.md from state.json',
   } finally {
     runtime.dispose()
   }
+})
+
+// BUG-1010 regression
+test('phaseSkill and reviewedGate return terminal none when routeExhausted is true', () => {
+  const { runDir, state } = seedCase({ status: 'human_review_needed', phase: 'reviewed' })
+  state.run_type = 'decision_review'
+  assert.equal(phaseSkill(state, { reviewRoute: 'candidates', routeExhausted: false }), 'candidate')
+  assert.equal(phaseSkill(state, { reviewRoute: 'candidates', routeExhausted: true }), null)
+
+  fs.writeFileSync(path.join(runDir, 'state.json'), `${JSON.stringify(state, null, 2)}\n`)
+  writeExhaustedCandidate(runDir)
+  const existingDecs = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
+  fs.writeFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    existingDecs.replace(
+      '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |',
+      '| DEC-001 | review_route | reviewed | candidates | none | user | confirmed | |\n| DEC-002 | candidate_selection | reviewed | select | C1 | user | confirmed | |',
+    ),
+  )
+  const compass = deriveCompass(runDir, state)
+  assert.match(compass, /- Gate: none \(decision step; see `reference\/PHASES\.md`\)/)
+  fs.writeFileSync(path.join(runDir, 'CURRENT.md'), compass)
+  const struct = checkStructure(runDir)
+  assert.ok(!struct.errors.some(err => /Gate line/.test(err)), struct.errors.join('; '))
 })

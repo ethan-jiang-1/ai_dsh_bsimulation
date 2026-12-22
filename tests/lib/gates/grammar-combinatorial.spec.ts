@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { parseDocument, findSection, splitRow } from '../../../packages/bizsim-pack/src/lib/document.ts'
+import { parseDocument, findSection, scanStructure, splitRow } from '../../../packages/bizsim-pack/src/lib/document.ts'
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { freshRun, writeBasis } from '../../helpers/run.ts'
 
@@ -117,4 +117,12 @@ test('inlineCodeEnd matches only exact-length backtick runs', () => {
   const shorterInside = parseDocument('<!-- ```a `` --> ```\n## Still Hidden\n-->\n')
   assert.deepEqual(shorterInside.issues, [])
   assert.deepEqual(shorterInside.sections.map(s => s.name), [])
+})
+
+// BUG-978 regression
+test('scanStructure opens a fence starting after an HTML comment closes on the same line', () => {
+  const doc = scanStructure(['<!-- c --> ```js', '## Hidden Inside Fence', '```', '## Visible'])
+  assert.deepEqual(doc.issues, [])
+  assert.equal(doc.fences[1], true, 'line after comment-close + fence-open must be fenced')
+  assert.equal(doc.fences[3], false, 'line after closing fence must be visible')
 })

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { readTar, safeArchivePath, writeTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts'
+import { buildTar, readTar, safeArchivePath, writeTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts'
 import { tempDir } from '../../helpers/paths.ts'
 
 function tmp() {
@@ -167,5 +167,26 @@ test('a missing or non-file archive names the archive, not a kernel errno', () =
       assert.doesNotMatch(error.message, /EISDIR/)
       return true
     },
+  )
+})
+
+// BUG-1003 regression
+test('tar round-trip preserves trailing spaces and buildTar rejects duplicate entries', () => {
+  const dir = tmp()
+  const file = path.join(dir, 'trailing-space.tar')
+  writeTar(file, [
+    { path: 'notes/file ', data: Buffer.from('one\n') },
+    { path: 'notes/file', data: Buffer.from('two\n') },
+  ])
+  const parsed = readTar(file)
+  assert.equal(parsed.get('notes/file ')?.toString('utf8'), 'one\n')
+  assert.equal(parsed.get('notes/file')?.toString('utf8'), 'two\n')
+  assert.throws(
+    () => buildTar([{ path: 'notes/a.md', data: '1' }, { path: 'notes/a.md', data: '2' }]),
+    /duplicate tar entry/i,
+  )
+  assert.throws(
+    () => buildTar([{ path: 'notes/A.md', data: '1' }, { path: 'notes/a.md', data: '2' }]),
+    /duplicate tar entry/i,
   )
 })

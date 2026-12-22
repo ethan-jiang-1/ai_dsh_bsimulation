@@ -13,6 +13,7 @@ description: Use when the Lead assigns a PEV lane and the validator must check t
    the PLAN names. Do not read `EXECUTE.md`.
 3. For each hook, record pass/fail and the exact evidence.
 4. Write `pev/<lane>/iter-<n>/VALIDATE.md`:
+   - `validated_by: validator`;
    - `source_iteration` and `source_basis_digest` (PEV-A) or `plan_digest`,
      `comparison_round`, and `source_set` naming `PLAN.md` (PEV-C), copied from
      PLAN without backticks;

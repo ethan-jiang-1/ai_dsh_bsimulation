@@ -23,6 +23,7 @@ import {
   type CockpitRouteResponse,
 } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { freshRun } from '../../helpers/run.ts'
+import { resolveTarget } from '../../../packages/bizsim-pack/src/lib/workspace.ts'
 import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { tempDir } from '../../helpers/paths.ts'
 
@@ -944,6 +945,37 @@ test('view and reset fallback marks stay isolated across distinct DSH_HOME conte
   assert.equal(isHostResetSession(ctxA, 'session-shared-iso'), true)
   assert.equal(isHostViewSession(ctxB, 'session-shared-iso'), false)
   assert.equal(isHostResetSession(ctxB, 'session-shared-iso'), false)
+})
+
+// BUG-1008 regression
+test('ancestor workspace lookup skips unrelated ancestors with a non-directory or symlink runs', () => {
+  const outer = tmp()
+  fs.mkdirSync(path.join(outer, 'runs'), { recursive: true })
+  fs.writeFileSync(path.join(outer, 'runs', '.bizsim.json'), '{"schema":1}\n')
+
+  const fileAncestor = path.join(outer, 'bad-file')
+  const nestedFile = path.join(fileAncestor, 'sub', 'deep')
+  fs.mkdirSync(nestedFile, { recursive: true })
+  fs.writeFileSync(path.join(fileAncestor, 'runs'), 'not a dir\n')
+  const resFile = resolveTarget({ cwd: nestedFile, env: null, record: null, explicit: null })
+  assert.equal(resFile.kind, 'workspace')
+  assert.equal(resFile.workspace, fs.realpathSync.native(outer))
+
+  const otherWs = tmp()
+  fs.mkdirSync(path.join(otherWs, 'runs'), { recursive: true })
+  fs.writeFileSync(path.join(otherWs, 'runs', '.bizsim.json'), '{"schema":1}\n')
+  const symAncestor = path.join(outer, 'bad-sym')
+  const nestedSym = path.join(symAncestor, 'sub')
+  fs.mkdirSync(nestedSym, { recursive: true })
+  fs.symlinkSync(path.join(otherWs, 'runs'), path.join(symAncestor, 'runs'), 'dir')
+  const resSym = resolveTarget({ cwd: nestedSym, env: null, record: null, explicit: null })
+  assert.equal(resSym.kind, 'workspace')
+  assert.equal(resSym.workspace, fs.realpathSync.native(outer))
+
+  assert.throws(
+    () => resolveTarget({ explicit: fileAncestor, env: null, record: null, cwd: nestedFile }),
+    /not a run set directory|runs-not-directory/i,
+  )
 })
 
 

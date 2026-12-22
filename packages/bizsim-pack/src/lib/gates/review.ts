@@ -16,8 +16,8 @@ function checkReviewInner(runDir: string): GateCheckResult {
   if (!['finalize', 'candidates'].includes(row.option)) {
     return { ok: false, errors: [`unknown review_route option ${row.option}`] }
   }
-  if (row.option === 'candidates' && res.state.run_type === 'quick_review') {
-    return { ok: false, errors: ['candidates is decision_review-only; quick_review cannot enter it'] }
+  if (row.option === 'candidates' && res.state.run_type !== 'decision_review') {
+    return { ok: false, errors: [`candidates is decision_review-only; ${res.state.run_type} cannot enter it`] }
   }
   return { ok: true, errors: [] }
 }

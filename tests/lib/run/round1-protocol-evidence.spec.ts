@@ -431,3 +431,87 @@ test('PEV gate attributes DSH v4 string-argument writes and bash workdir to the 
     else process.env.DSH_HOME = previousHome
   }
 })
+
+// BUG-998 regression
+test('publishRun refuses a seq: null receipt even when the session log is unreadable', () => {
+  const root = tempDir('bug998')
+  const home = path.join(root, 'home')
+  const sessionId = 'session-bug998'
+  const bucket = path.join(home, 'sessions', 'ws', sessionId)
+  fs.mkdirSync(path.join(bucket, 'session.v4.jsonl'), { recursive: true })
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const runDir = path.join(root, 'ws', 'runs', 'case-998')
+    initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+    setState(runDir, { phase: 'closed', status: 'closed_unpublished', session_id: sessionId })
+    fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n')
+    fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true })
+    fs.writeFileSync(
+      path.join(runDir, 'logs/present.jsonl'),
+      `${JSON.stringify({ schema: 1, session_id: sessionId, path: 'deliverables/FINAL.md', seq: null })}\n`,
+    )
+    assert.throws(() => publishRun(runDir), /receipt|seq|session log|present/i)
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+  }
+})
+
+// BUG-999 regression
+test('publishRun refuses blocked and superseded runs across v7-v12', () => {
+  const root = tempDir('bug999')
+  for (const schema of [7, 8, 9, 12]) {
+    for (const badStatus of ['blocked', 'superseded', 'draft_by_agent']) {
+      const runDir = path.join(root, 'ws', 'runs', `case-999-${schema}-${badStatus}`)
+      initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+      setState(runDir, { run_schema_version: schema, phase: 'closed', status: badStatus })
+      fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
+      fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n')
+      assert.throws(() => publishRun(runDir), /blocked|superseded|closed_unpublished/i, `v${schema} ${badStatus}`)
+    }
+  }
+})
+
+// BUG-1001 regression
+test('checkReview matches reviewRouteProblem for candidates on stress_test', () => {
+  const root = tempDir('bug1001')
+  const runDir = path.join(root, 'ws', 'runs', 'case-1001')
+  seedReadyCase(runDir, 'stress_test', 'reviewed')
+  fs.writeFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | review_route | reviewed | candidates | none | human | confirmed | forced |',
+      '',
+    ].join('\n'),
+  )
+  const review = checkReview(runDir)
+  assert.equal(review.ok, false)
+  assert.match(review.errors.join('; '), /decision_review|candidates/i)
+})
+
+// BUG-1004 regression
+test('basisDigest ignores sources.json key order and refuses malformed Sources tables', () => {
+  const root = tempDir('bug1004')
+  const runA = path.join(root, 'case-a')
+  const runB = path.join(root, 'case-b')
+  for (const dir of [runA, runB]) {
+    initRun({ runDir: dir, bpPath: BP, runType: 'quick_review', question: 'q' })
+    writeBasis(dir)
+  }
+  fs.copyFileSync(path.join(runA, 'basis/BASIS.md'), path.join(runB, 'basis/BASIS.md'))
+  fs.copyFileSync(path.join(runA, 'basis/basis.json'), path.join(runB, 'basis/basis.json'))
+  const srcA = JSON.parse(fs.readFileSync(path.join(runA, 'basis/sources.json'), 'utf8')) as { schema: unknown; sources: Record<string, unknown>[] }
+  const reordered = {
+    schema: srcA.schema,
+    sources: srcA.sources.map(item => Object.fromEntries(Object.keys(item).reverse().map(k => [k, item[k]]))),
+  }
+  fs.writeFileSync(path.join(runB, 'basis/sources.json'), `${JSON.stringify(reordered, null, 2)}\n`)
+  assert.equal(basisDigest(runA), basisDigest(runB), 'sources.json key order must not change basisDigest')
+
+  fs.writeFileSync(path.join(runB, 'basis/BASIS.md'), '# Basis\n\n```\nunclosed fence\n')
+  assert.throws(() => basisDigest(runB), /fence|grammar|G4/i)
+})

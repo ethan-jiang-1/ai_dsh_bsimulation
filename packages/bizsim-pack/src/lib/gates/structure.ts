@@ -2,7 +2,7 @@ import path from 'node:path'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from '../read.ts'
 import { basisDigest } from '../digest.ts'
 import { keyLines, normalizeLines, parseDocument, unfencedText } from '../document.ts'
-import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision } from '../decisions.ts'
+import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, retryExhausted } from '../decisions.ts'
 import { hasDecisionTypeAt } from '../ledger.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { phaseGates } from './phase-gates.ts'
@@ -90,6 +90,14 @@ function compassValue(text: string, field: string): string | null {
 /** The exact `- Gate:` text the writer derives for this state, or null when the
  * runtime branch depends on facts the compass does not carry (reviewed). */
 function reviewedGateText(state: RunState, runDir: string): string {
+  try {
+    const members = comparisonSet(runDir)
+    if (members !== null && retryExhausted(runDir, members)) {
+      return 'none (decision step; see `reference/PHASES.md`)'
+    }
+  } catch {
+    /* a malformed ledger is reported by review/structure checks */
+  }
   const reviewRoute = latestDecision(runDir, 'review_route', ['reviewed'])?.option ?? null
   const candidateDisposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])?.option ?? null
   const canDispose = (DECISION_OPTIONS.candidate_disposition ?? []).some(

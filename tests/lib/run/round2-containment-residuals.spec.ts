@@ -6,6 +6,7 @@ import path from 'node:path'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { exportCase, importCase } from '../../../packages/bizsim-pack/src/lib/case-export.ts'
 import { buildTar, readTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts'
+import { buildRawTar } from '../../helpers/raw-tar.ts'
 import { BP, tempDir } from '../../helpers/paths.ts'
 
 interface ManifestShape {
@@ -44,7 +45,7 @@ test('tar import rejects entries that collide under host case folding', () => {
     }
     entries.set('manifest.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'))
     const colliding = path.join(tmp, `collide-${index}.tar`)
-    fs.writeFileSync(colliding, buildTar([...entries.entries()].map(([name, data]) => ({ path: name, data }))))
+    fs.writeFileSync(colliding, buildRawTar([...entries.entries()].map(([name, data]) => ({ path: name, data }))))
 
     assert.throws(
       () => readTar(colliding),
@@ -58,7 +59,7 @@ test('tar import rejects entries that collide under host case folding', () => {
 
   // Boundary: the existing NFC/NFD guard still rejects composed vs decomposed names.
   const nfdTar = path.join(tmp, 'nfd.tar')
-  fs.writeFileSync(nfdTar, buildTar([
+  fs.writeFileSync(nfdTar, buildRawTar([
     { path: 'caf\u00e9.md', data: 'NFC' },
     { path: 'cafe\u0301.md', data: 'NFD' },
   ]))
@@ -79,7 +80,7 @@ test('names the host keeps apart are not treated as a tar collision', () => {
 
   // Boundary: ordinary ASCII case variants still collide on the host.
   const ascii = path.join(tmp, 'ascii-case.tar')
-  fs.writeFileSync(ascii, buildTar([
+  fs.writeFileSync(ascii, buildRawTar([
     { path: 'Notes.md', data: 'A' },
     { path: 'notes.md', data: 'B' },
   ]))

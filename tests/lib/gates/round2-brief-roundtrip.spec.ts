@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
+import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief-core.ts'
 import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
 import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
 import {
@@ -62,4 +63,19 @@ test('writeBrief refuses or escapes a pending: ask option label', () => {
   } else {
     assert.ok(written.errors.some(error => /pending/i.test(error)), `refusal must name the label: ${written.errors.join('; ')}`)
   }
+})
+
+// BUG-977 regression
+test('validateBrief rejects hollow crux refs and non-array validation conditions', () => {
+  const root = tempDir('hollow-refs')
+  const runDir = path.join(root, 'case')
+  seedBriefReviewed(runDir)
+  const badRefs = sampleBrief(runDir)
+  const crux = badRefs.crux as Array<{ refs: unknown[] }>
+  crux[0]!.refs = ['', 42]
+  assert.ok(validateBrief(badRefs, { runType: 'quick_review' }).errors.length > 0)
+
+  const badCond = sampleBrief(runDir)
+  ;(badCond as { instrument: { validation: { conditions: unknown } } }).instrument.validation.conditions = 'not-an-array'
+  assert.ok(validateBrief(badCond, { runType: 'quick_review' }).errors.length > 0)
 })

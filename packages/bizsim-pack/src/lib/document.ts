@@ -345,8 +345,16 @@ export function scanStructure(lines: readonly string[]): {
         visible[index] = ''
       } else {
         const tail = stripComments(line.slice(end + 3))
-        visible[index] = tail.text
         inComment = tail.open
+        const tailFence = !inComment ? tail.text.match(/^\s*(?:(`{3,})([^`]*)|(~{3,})(.*))$/) : null
+        if (tailFence) {
+          const fence = tailFence[1] ?? tailFence[3] ?? ''
+          openFence = { char: fence[0] ?? '`', length: fence.length, index }
+          fences[index] = true
+          visible[index] = tail.text
+        } else {
+          visible[index] = tail.text
+        }
       }
       continue
     }
@@ -359,6 +367,14 @@ export function scanStructure(lines: readonly string[]): {
       continue
     }
     const stripped = stripComments(line)
+    if (stripped.touched && !stripped.open) {
+      const tailFence = stripped.text.match(/^\s*(?:(`{3,})([^`]*)|(~{3,})(.*))$/)
+      if (tailFence) {
+        const fence = tailFence[1] ?? tailFence[3] ?? ''
+        openFence = { char: fence[0] ?? '`', length: fence.length, index }
+        fences[index] = true
+      }
+    }
     visible[index] = stripped.text
     if (stripped.touched) comments[index] = true
     if (stripped.open) inComment = true
@@ -401,8 +417,10 @@ const TRAILING_PLACEHOLDER_PUNCT = /[.!?;,。！？；，…]+$/g
  * without rejecting concrete prose that merely uses words like "pending" or
  * "as needed".
  */
+const ZERO_WIDTH_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g
+
 export function isPlaceholderText(value: unknown): boolean {
-  const trimmed = asText(value).trim()
+  const trimmed = asText(value).replace(ZERO_WIDTH_RE, '').trim()
   if (trimmed === '') return true
   if (BARE_PLACEHOLDER.test(trimmed)) return true
   const unbulleted = trimmed.replace(/^[-*]\s+/, '').trim()

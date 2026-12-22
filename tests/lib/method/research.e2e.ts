@@ -379,3 +379,31 @@ test('researchApprovalOf rejects blank approved_by and writePlan/writeSources pe
   writeSources(runDir, ledger)
   assert.equal(readSources(runDir).sources.length, ledger.sources.length)
 })
+
+// BUG-1000 regression
+test('research accept refuses blocked or superseded cases and revoked research_approve', () => {
+  const runDir = plannedAtBasis()
+  assert.equal(bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', '2026-10-22', '--quality', 'primary']).status, 0)
+  advanceViaCli(runDir, ['simulated', 'reviewed'])
+
+  const statePath = path.join(runDir, 'state.json')
+  const origState = fs.readFileSync(statePath, 'utf8')
+  for (const status of ['blocked', 'superseded']) {
+    const parsed = JSON.parse(origState) as Record<string, unknown>
+    parsed.status = status
+    fs.writeFileSync(statePath, `${JSON.stringify(parsed, null, 2)}\n`)
+    const refused = bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-001'])
+    assert.equal(refused.status, 2, `status=${status} must be refused`)
+    assert.match(refused.stderr, /blocked|superseded/i)
+  }
+  fs.writeFileSync(statePath, origState)
+
+  const preRevoke = JSON.parse(origState) as Record<string, unknown>
+  preRevoke.phase = 'basis'
+  fs.writeFileSync(statePath, `${JSON.stringify(preRevoke, null, 2)}\n`)
+  assert.equal(bsim(['decide', runDir, '--type', 'research_approve', '--option', 'reject', '--note', 'revoke']).status, 0)
+  fs.writeFileSync(statePath, origState)
+  const revoked = bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-001'])
+  assert.equal(revoked.status, 2, 'revoked research_approve must refuse accept')
+  assert.match(revoked.stderr, /research_approve|not active|revoked|reject/i)
+})

@@ -9,6 +9,8 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { renderBriefText, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
 import { readBrief } from '../../../packages/bizsim-pack/src/lib/brief-core.ts'
+import { judgmentState } from '../../../packages/bizsim-pack/src/lib/brief-readiness.ts'
+import { readQuestion } from '../../../packages/bizsim-pack/src/lib/run-question.ts'
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { askOptions } from '../../../packages/bizsim-pack/src/client/contract/format.ts'
@@ -243,4 +245,128 @@ test('decision pack degrades when brief gate rejects a FINAL placeholder', () =>
   const packed = renderDecisionPack(dir)
   assert.equal(packed.degraded, true)
   assert.match(packed.errors.join('; '), /Risks and triggers.*placeholder/)
+})
+
+// BUG-971 regression
+test('judgmentState resolves status column by header after reorder', () => {
+  const dir = path.join(scratch('judgment-cols'), 'case')
+  initRun({ runDir: dir, bpPath: BP, runType: 'quick_review', question: 'Should we launch?', language: 'en' })
+  fs.mkdirSync(path.join(dir, 'assessment'), { recursive: true })
+  fs.writeFileSync(
+    path.join(dir, 'assessment/DECISIONS.md'),
+    [
+      '# Decision register',
+      '',
+      '| status | D-ID | claim / judgment | evidence_refs | basis_refs | confidence | impact | reviewer | plan_effect |',
+      '|---|---|---|---|---|---|---|---|---|',
+      '| accepted | D-001 | Seat pricing holds | SRC-1 | B-001 | high | high | human:founder | base |',
+      '| draft | D-002 | Churn TBD | SRC-1 | B-001 | low | high | pending | base |',
+      '',
+    ].join('\n'),
+  )
+  assert.equal(judgmentState(dir), 'draft')
+  fs.writeFileSync(
+    path.join(dir, 'assessment/DECISIONS.md'),
+    [
+      '# Decision register',
+      '',
+      '| status | D-ID | claim / judgment | evidence_refs | basis_refs | confidence | impact | reviewer | plan_effect |',
+      '|---|---|---|---|---|---|---|---|---|',
+      '| accepted | D-001 | Seat pricing holds | SRC-1 | B-001 | high | high | human:founder | base |',
+      '| accepted | D-002 | Churn verified | SRC-1 | B-001 | medium | high | human:founder | base |',
+      '',
+    ].join('\n'),
+  )
+  assert.equal(judgmentState(dir), 'settled')
+})
+
+// BUG-972 regression
+test('id extraction ignores embedded alphanumeric prefixes in prose', () => {
+  const dir = seedReviewedFinal('embedded-id-prose')
+  const finalPath = path.join(dir, 'deliverables/FINAL.md')
+  const original = fs.readFileSync(finalPath, 'utf8')
+  const updated = original.replace(
+    '## Key judgments\n\nThe plan depends on seat pricing and cash.',
+    '## Key judgments\n\nReference model AB-999, XSRC-999, and ED-999 are external labels, not case IDs. The plan depends on seat pricing and cash.',
+  )
+  fs.writeFileSync(finalPath, updated)
+  const res = runGate(dir, 'final')
+  assert.equal(res.ok, true, `embedded prefixes must not be parsed as B-/SRC-/D- IDs: ${res.errors.join('; ')}`)
+})
+
+// BUG-973 regression
+test('FINAL Evidence map rejects rows where all reference columns are placeholders', () => {
+  const dir = seedReviewedFinal('final-placeholder-map')
+  const file = path.join(dir, 'deliverables/FINAL.md')
+  const original = fs.readFileSync(file, 'utf8')
+  const row = original.split('\n').find(line => line.startsWith('| summary |'))
+  assert.ok(row)
+  fs.writeFileSync(file, original.replace(row, '| summary | TBD | n/a | - |'))
+  const result = runGate(dir, 'final')
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('; '), /Evidence map|reference|placeholder/i)
+})
+
+// BUG-974 regression
+test('PLAN rejects vacuous unknown owner/route tokens and multiline Objective placeholders', () => {
+  const root = scratch('plan-vacuous')
+  const dir = path.join(root, 'case')
+  initRun({ runDir: dir, bpPath: BP, runType: 'decision_review', question: 'Which option?', language: 'en' })
+  writeFrame(dir)
+  writeBasis(dir)
+  fs.writeFileSync(stateFile(dir), `${JSON.stringify({ ...JSON.parse(fs.readFileSync(stateFile(dir), 'utf8')) as object, phase: 'basis', status: 'draft_by_agent', basis_digest: basisDigest(dir) }, null, 2)}\n`)
+  appendDecision(dir, { type: 'basis_authorize', option: 'approve', digest: basisDigest(dir), owner: 'human' })
+  writeScenarios(dir)
+  writeAssessment(dir)
+  writeCandidate(dir, 'C1')
+  fs.writeFileSync(stateFile(dir), `${JSON.stringify({ ...JSON.parse(fs.readFileSync(stateFile(dir), 'utf8')) as object, phase: 'reviewed', status: 'human_review_needed' }, null, 2)}\n`)
+  appendDecision(dir, { type: 'review_route', option: 'candidates' })
+  appendDecision(dir, { type: 'candidate_selection', option: 'select', candidate: 'C1' })
+  const plan = path.join(dir, 'candidates/C1/PLAN.md')
+  const original = fs.readFileSync(plan, 'utf8')
+  const cell = '| gross margin | guardrail | 0.4 | stop below 0.35 |'
+  fs.writeFileSync(plan, original.replace(cell, '| gross margin | guardrail | 0.4 | unknown — owner: none; route: unknown |'))
+  assert.equal(runGate(dir, 'plan').ok, false, 'vacuous unknown owner/route must be rejected')
+
+  const withCandidate = original.replace(/^- plan_level: .*$/m, '- plan_level: candidate')
+  const withBadObj = `${withCandidate.trimEnd()}\n\n## Objective And Boundary\n\nTBD\n待定\n`
+  fs.writeFileSync(plan, withBadObj)
+  const objRes = runGate(dir, 'plan')
+  assert.equal(objRes.ok, false, 'multiline placeholder Objective must be rejected')
+  assert.match(objRes.errors.join('; '), /Objective And Boundary/)
+})
+
+// BUG-975 regression
+test('basis gate accepts reordered Basis Items columns', () => {
+  const dir = path.join(scratch('basis-reorder'), 'case')
+  initRun({ runDir: dir, bpPath: BP, runType: 'quick_review', question: 'Should we launch?', language: 'en' })
+  writeFrame(dir)
+  writeBasis(dir)
+  const basisPath = path.join(dir, 'basis/BASIS.md')
+  const original = fs.readFileSync(basisPath, 'utf8')
+  const lines = original.split('\n')
+  const headerIdx = lines.findIndex(line => /^\|\s*basis_id\s*\|/.test(line))
+  assert.ok(headerIdx >= 0, 'BASIS.md must contain a basis_id table header')
+  const reorderRow = (row: string) => {
+    const cells = row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())
+    if (cells.length < 2) return row
+    return `| ${cells[1]} | ${cells[0]} | ${cells.slice(2).join(' | ')} |`
+  }
+  lines[headerIdx] = reorderRow(lines[headerIdx] ?? '')
+  for (let i = headerIdx + 2; i < lines.length && (lines[i] ?? '').startsWith('|'); i += 1) {
+    lines[i] = reorderRow(lines[i] ?? '')
+  }
+  fs.writeFileSync(basisPath, lines.join('\n'))
+  const res = runGate(dir, 'basis')
+  assert.equal(res.ok, true, `reordered Basis Items columns must pass: ${res.errors.join('; ')}`)
+})
+
+// BUG-976 regression
+test('readQuestion preserves confirmed questions containing multiple angle-bracket tokens', () => {
+  const dir = path.join(scratch('angle-q'), 'case')
+  const q = 'Should CAC < 100 when LTV > 300?'
+  initRun({ runDir: dir, bpPath: BP, runType: 'quick_review', question: q, language: 'en' })
+  writeFrame(dir)
+  appendDecision(dir, { type: 'frame_run', option: 'confirm', owner: 'human' })
+  assert.equal(readQuestion(dir), q)
 })

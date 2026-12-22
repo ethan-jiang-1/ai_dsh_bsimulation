@@ -182,7 +182,15 @@ const accept = {
     const reviewer = requireText(flags, 'reviewer')
     if (!/^DEC-\d+$/.test(reviewer)) throw new Error('--reviewer must be a DEC-* id')
     withGuardedCaseLock(runDir, (state) => {
+      if (state.status === 'blocked' || state.status === 'superseded') {
+        throw new Error(`research accept refused: case status is ${state.status}`)
+      }
       if (state.phase !== 'reviewed') throw new Error(`research accept is an H1 review at reviewed (current: ${state.phase})`)
+      const currentPlan = readPlan(runDir)
+      const approval = researchApprovalOf(runDir, currentPlan)
+      if (!approval.approved) {
+        throw new Error(`research accept refused: research approval is not active (${approval.reason})`)
+      }
       if (!hasDecision(runDir, reviewer)) throw new Error(`reviewer ${reviewer} is not in decisions/DECISIONS.md`)
       const sources = readSources(runDir)
       const source = sources.sources.find(entry => entry.source_id === sourceId)

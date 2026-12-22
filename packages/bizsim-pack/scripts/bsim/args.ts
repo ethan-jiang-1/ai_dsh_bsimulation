@@ -75,14 +75,22 @@ function missingValueError(key: string, spec: CliFlagSpec): Error {
 export function parseCommand(argv: readonly string[], schema: Readonly<Record<string, CliFlagSpec>> = {}): ParsedCommand {
   const positional: string[] = []
   const flags: Record<string, string | boolean | undefined> = {}
+  let endOfFlags = false
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === undefined) continue
-    if (!arg.startsWith('--')) {
+    if (endOfFlags || !arg.startsWith('--')) {
       positional.push(arg)
       continue
     }
-    const key = arg.slice(2)
+    if (arg === '--') {
+      endOfFlags = true
+      continue
+    }
+    const rawFlag = arg.slice(2)
+    const eqIdx = rawFlag.indexOf('=')
+    const key = eqIdx >= 0 ? rawFlag.slice(0, eqIdx) : rawFlag
+    const inlineVal = eqIdx >= 0 ? rawFlag.slice(eqIdx + 1) : undefined
     if (!Object.hasOwn(schema, key)) {
       throw unknownFlagsError([key], schema)
     }
@@ -92,7 +100,16 @@ export function parseCommand(argv: readonly string[], schema: Readonly<Record<st
       throw new Error(spec.message ?? `removed flag: --${key}`)
     }
     if (spec.type === 'boolean') {
+      if (inlineVal !== undefined) throw new Error(`boolean flag --${key} does not accept a value`)
       flags[key] = true
+      continue
+    }
+    if (Object.hasOwn(flags, key)) {
+      throw new Error(`duplicate flag: --${key}`)
+    }
+    if (inlineVal !== undefined) {
+      if (inlineVal.trim() === '') throw missingValueError(key, spec)
+      flags[key] = inlineVal
       continue
     }
     const next = argv[i + 1]

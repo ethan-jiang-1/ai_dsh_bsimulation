@@ -195,3 +195,35 @@ test('build-only manifest fields are not part of the installed identity', () => 
   fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
   assert.notEqual(packIdentity(root).digest, before.digest)
 })
+
+// BUG-1011 regression
+test('compareAgentPack applies the same identity tuple rule before and after accept-pack', () => {
+  const cur = packIdentity()
+  const recorded = {
+    name: cur.name,
+    version: cur.version,
+    digest: '1'.repeat(64),
+    behaviorDigest: '2'.repeat(64),
+    assetsDigest: '3'.repeat(64),
+  }
+  const accepted = {
+    name: cur.name,
+    version: cur.version,
+    digest: cur.digest,
+    behavior_digest: cur.behaviorDigest,
+    assets_digest: cur.assetsDigest,
+  }
+  assert.equal(compareAgentPack(recorded, cur, accepted).status, 'accepted')
+  assert.equal(
+    compareAgentPack(recorded, { ...cur, digest: '5'.repeat(64), assetsDigest: '6'.repeat(64) }, accepted).status,
+    'mismatch',
+  )
+  assert.equal(
+    compareAgentPack(recorded, { ...cur, behaviorDigest: '7'.repeat(64) }, accepted).status,
+    'mismatch',
+  )
+  assert.equal(
+    compareAgentPack(recorded, { ...cur, version: '9.9.9' }, accepted).status,
+    'mismatch',
+  )
+})
