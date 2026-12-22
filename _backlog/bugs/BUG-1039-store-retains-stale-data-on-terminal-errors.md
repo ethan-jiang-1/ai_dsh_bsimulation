@@ -59,10 +59,10 @@ fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/format.ts a/packages/bizsim-pack/src/client/contract/format.ts
-index 8d6be923..dadb7a83 100644
+index de75cd4f..dadb7a83 100644
 --- b/packages/bizsim-pack/src/client/contract/format.ts
 +++ a/packages/bizsim-pack/src/client/contract/format.ts
-@@ -200,21 +200,10 @@ export function askWithRecorded(b?: ProjectionBrief | null, p?: ProjectionData |
+@@ -200,22 +200,10 @@ export function askWithRecorded(b?: ProjectionBrief | null, p?: ProjectionData |
            }
          })
          ask.options = kept
@@ -71,8 +71,9 @@ index 8d6be923..dadb7a83 100644
 -          const intended = authored[rawRec]
 -          const match = intended
 -            ? kept.find(item => (
--              (intended.protocol_option && item.protocol_option === intended.protocol_option)
--              || (intended.label && item.label === intended.label)
+-              intended.protocol_option
+-                ? item.protocol_option === intended.protocol_option
+-                : Boolean(intended.label && item.label === intended.label)
 -            ))
 -            : undefined
 -          ask.recommended = match ? (match.label || match.protocol_option || null) : null
@@ -87,7 +88,7 @@ index 8d6be923..dadb7a83 100644
          }
        }
      }
-@@ -298,9 +287,6 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
+@@ -299,9 +287,6 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
    if (code === 'run-set-as-workspace') {
      return { kind: 'run-set', workspace: failure?.workspace ?? null }
    }
@@ -98,7 +99,7 @@ index 8d6be923..dadb7a83 100644
    if (view.data) return { kind: 'ready', data: view.data, stale: Boolean(view.syncStale), lastSuccessAt: view.lastSuccessAt ?? null }
    if (view.loading) return { kind: 'loading' }
 diff --git b/packages/bizsim-pack/src/client/contract/store.ts a/packages/bizsim-pack/src/client/contract/store.ts
-index d535d1ea..203d90fb 100644
+index 5fc0a49c..203d90fb 100644
 --- b/packages/bizsim-pack/src/client/contract/store.ts
 +++ a/packages/bizsim-pack/src/client/contract/store.ts
 @@ -245,16 +245,6 @@ export function projectionUrl(key: string, detail?: string): string {
@@ -118,7 +119,7 @@ index d535d1ea..203d90fb 100644
  export function load(key: string): void {
    const current = entry(key)
    const token = begin(current.seq, storeGeneration)
-@@ -304,7 +294,7 @@ export function load(key: string): void {
+@@ -304,14 +294,14 @@ export function load(key: string): void {
          ...(errObj?.workspace ? { workspace: errObj.workspace } : {}),
        }
        current.loading = false
@@ -127,6 +128,14 @@ index d535d1ea..203d90fb 100644
          current.data = null
          current.syncStale = false
          current.lastSuccessAt = null
+       } else {
+         current.syncStale = current.data !== null
+       }
+-      if (/^session:/.test(key) && TERMINAL_FAILURE_CODES.has(current.failure.code)) {
++      if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
+         const missSid = key.slice('session:'.length)
+         passiveSeeded.delete(missSid)
+         passiveBySession.set(missSid, { data: null, noCase: true })
 @@ -336,7 +326,6 @@ export function subscribe(key: string, listener: (next: ProjectionViewState) =>
      current.listeners = current.listeners.filter(item => item !== listener)
      if (current.listeners.length === 0) {

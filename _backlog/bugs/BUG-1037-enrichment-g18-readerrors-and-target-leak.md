@@ -203,7 +203,7 @@ index 6706ac84..359d7b98 100644
    return {
      published,
 diff --git b/packages/bizsim-pack/src/cockpit/projection.ts a/packages/bizsim-pack/src/cockpit/projection.ts
-index 3ecb0c1b..0a4ecde7 100644
+index fdd4e1b9..0a4ecde7 100644
 --- b/packages/bizsim-pack/src/cockpit/projection.ts
 +++ a/packages/bizsim-pack/src/cockpit/projection.ts
 @@ -204,7 +204,7 @@ export function pushUniqueError(errors: string[], line: string): void {
@@ -219,8 +219,8 @@ index 3ecb0c1b..0a4ecde7 100644
      if (root === path.parse(root).root) continue
      shown = shown.split(`${root}${path.sep}`).join('').split(root).join('.')
    }
--  // Redact external symlink targets in G18 diagnostics (`symlink <rel> -> <hostPath> leaves ...`).
--  return shown.replace(/(symlink\s+\S+\s*->\s*)\S+(\s+leaves the case root)/g, '$1<external>$2')
+-  // Redact external symlink targets (including paths with spaces) in G18 diagnostics.
+-  return shown.replace(/(symlink\s+.+?\s*->\s*).+?(\s+leaves the case root)/g, '$1<external>$2')
 +  return shown
  }
  

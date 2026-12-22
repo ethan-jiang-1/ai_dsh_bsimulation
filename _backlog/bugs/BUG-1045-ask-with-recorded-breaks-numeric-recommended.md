@@ -64,10 +64,10 @@ fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/format.ts a/packages/bizsim-pack/src/client/contract/format.ts
-index 8d6be923..dadb7a83 100644
+index de75cd4f..dadb7a83 100644
 --- b/packages/bizsim-pack/src/client/contract/format.ts
 +++ a/packages/bizsim-pack/src/client/contract/format.ts
-@@ -200,21 +200,10 @@ export function askWithRecorded(b?: ProjectionBrief | null, p?: ProjectionData |
+@@ -200,22 +200,10 @@ export function askWithRecorded(b?: ProjectionBrief | null, p?: ProjectionData |
            }
          })
          ask.options = kept
@@ -76,8 +76,9 @@ index 8d6be923..dadb7a83 100644
 -          const intended = authored[rawRec]
 -          const match = intended
 -            ? kept.find(item => (
--              (intended.protocol_option && item.protocol_option === intended.protocol_option)
--              || (intended.label && item.label === intended.label)
+-              intended.protocol_option
+-                ? item.protocol_option === intended.protocol_option
+-                : Boolean(intended.label && item.label === intended.label)
 -            ))
 -            : undefined
 -          ask.recommended = match ? (match.label || match.protocol_option || null) : null
@@ -92,7 +93,7 @@ index 8d6be923..dadb7a83 100644
          }
        }
      }
-@@ -298,9 +287,6 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
+@@ -299,9 +287,6 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
    if (code === 'run-set-as-workspace') {
      return { kind: 'run-set', workspace: failure?.workspace ?? null }
    }

@@ -59,7 +59,7 @@ fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/store.ts a/packages/bizsim-pack/src/client/contract/store.ts
-index d535d1ea..203d90fb 100644
+index 5fc0a49c..203d90fb 100644
 --- b/packages/bizsim-pack/src/client/contract/store.ts
 +++ a/packages/bizsim-pack/src/client/contract/store.ts
 @@ -245,16 +245,6 @@ export function projectionUrl(key: string, detail?: string): string {
@@ -79,7 +79,7 @@ index d535d1ea..203d90fb 100644
  export function load(key: string): void {
    const current = entry(key)
    const token = begin(current.seq, storeGeneration)
-@@ -304,7 +294,7 @@ export function load(key: string): void {
+@@ -304,14 +294,14 @@ export function load(key: string): void {
          ...(errObj?.workspace ? { workspace: errObj.workspace } : {}),
        }
        current.loading = false
@@ -88,6 +88,14 @@ index d535d1ea..203d90fb 100644
          current.data = null
          current.syncStale = false
          current.lastSuccessAt = null
+       } else {
+         current.syncStale = current.data !== null
+       }
+-      if (/^session:/.test(key) && TERMINAL_FAILURE_CODES.has(current.failure.code)) {
++      if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
+         const missSid = key.slice('session:'.length)
+         passiveSeeded.delete(missSid)
+         passiveBySession.set(missSid, { data: null, noCase: true })
 @@ -336,7 +326,6 @@ export function subscribe(key: string, listener: (next: ProjectionViewState) =>
      current.listeners = current.listeners.filter(item => item !== listener)
      if (current.listeners.length === 0) {

@@ -61,7 +61,7 @@ fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/routes.ts a/packages/bizsim-pack/src/cockpit/routes.ts
-index dfda576d..8fbe51c5 100644
+index 7b9bce04..8fbe51c5 100644
 --- b/packages/bizsim-pack/src/cockpit/routes.ts
 +++ a/packages/bizsim-pack/src/cockpit/routes.ts
 @@ -1,4 +1,3 @@
@@ -174,25 +174,33 @@ index dfda576d..8fbe51c5 100644
      return
    }
    // The caller asks which run its session is bound to: only the host can resolve
-@@ -596,16 +561,7 @@ function newCaseRoute(
+@@ -596,24 +561,7 @@ function newCaseRoute(
        send(res, 201, { ...created, session: 'pending' })
      } catch (error) {
        const code = errorCodeOf(error)
 -      const rawMessage = errorMessageOf(error)
 -      emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.cases.new', code, message: rawMessage })
--      const portable = /already exists/i.test(rawMessage)
--        ? 'case already exists for that slug'
--        : /inside the DSH home/i.test(rawMessage)
--          ? 'workspace is inside the DSH home; choose a project directory outside it'
--          : /workspace/i.test(rawMessage) && /(?:does not exist|not a directory|inside|root|protected)/i.test(rawMessage)
--            ? 'workspace is unavailable or protected'
--            : rawMessage
+-      const portable = code === 'symlink-runs'
+-        ? 'symlinked runs directory is refused'
+-        : code === 'runs-not-directory'
+-          ? 'runs path is not a directory'
+-          : /already exists/i.test(rawMessage)
+-            ? 'case already exists for that slug'
+-            : /inside the DSH home/i.test(rawMessage)
+-              ? 'workspace is inside the DSH home; choose a project directory outside it'
+-              : /run bundle, not a project directory/i.test(rawMessage)
+-                ? 'workspace is a run bundle, not a project directory'
+-                : /run set, not a project directory/i.test(rawMessage)
+-                  ? 'workspace is a run set, not a project directory'
+-                  : /workspace/i.test(rawMessage) && /(?:does not exist|not a directory|inside|root|protected)/i.test(rawMessage)
+-                    ? 'workspace is unavailable or protected'
+-                    : rawMessage
 -      send(res, 400, code !== undefined ? { error: portable, code } : { error: portable })
 +      send(res, 400, code !== undefined ? { error: errorMessageOf(error), code } : { error: errorMessageOf(error) })
      }
    }
  }
-@@ -752,31 +708,11 @@ function runSettingsRoute(
+@@ -760,38 +708,11 @@ function runSettingsRoute(
      } catch (error) {
        // A refused settings write keeps its machine code and field so the client
        // can point at the group instead of showing a generic failure.
@@ -204,6 +212,13 @@ index dfda576d..8fbe51c5 100644
 -        send(res, 500, {
 -          error: 'runs/_run-settings.json is unreadable; repair or delete it and retry',
 -          code: 'settings-unreadable',
+-        })
+-        return
+-      }
+-      if (code === 'symlink-runs' || code === 'runs-not-directory') {
+-        send(res, 400, {
+-          error: code === 'symlink-runs' ? 'symlinked runs directory is refused' : 'runs path is not a directory',
+-          code,
 -        })
 -        return
 -      }
@@ -226,7 +241,7 @@ index dfda576d..8fbe51c5 100644
      }
    }
  }
-@@ -983,7 +919,7 @@ export function registerCockpitRoutes(
+@@ -998,7 +919,7 @@ export function registerCockpitRoutes(
      ctx.webServer.register({
        kind: 'exact',
        path: '/bizsim/case/accept-pack',
@@ -235,7 +250,7 @@ index dfda576d..8fbe51c5 100644
      }),
    ]
    return () => {
-@@ -1028,14 +964,7 @@ function intakeImportRoute(
+@@ -1043,14 +964,7 @@ function intakeImportRoute(
      try {
        workspace = workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig)
      } catch (error) {
@@ -251,7 +266,7 @@ index dfda576d..8fbe51c5 100644
        return
      }
      if (typeof payload.sourcePath !== 'string' || payload.sourcePath.trim() === '' || !path.isAbsolute(payload.sourcePath.trim())) {
-@@ -1065,10 +994,7 @@ function intakeImportRoute(
+@@ -1080,10 +994,7 @@ function intakeImportRoute(
   * Host write path for one session binding. The session id travels in the body so
   * the route stays an exact path; every refusal is a 4xx with a readable error.
   */
@@ -263,7 +278,7 @@ index dfda576d..8fbe51c5 100644
    return async function acceptPackHandler(req, res) {
      const body = await readPostJsonObject(req, res, 16 * 1024)
      if (!body) return
-@@ -1089,23 +1015,7 @@ function acceptPackRoute(
+@@ -1104,23 +1015,7 @@ function acceptPackRoute(
        return
      }
      if (!isRunDir(target)) {
@@ -288,7 +303,7 @@ index dfda576d..8fbe51c5 100644
        return
      }
      try {
-@@ -1120,19 +1030,7 @@ function acceptPackRoute(
+@@ -1135,19 +1030,7 @@ function acceptPackRoute(
          },
        })
      } catch (error) {
@@ -309,29 +324,37 @@ index dfda576d..8fbe51c5 100644
      }
    }
  }
-@@ -1171,11 +1069,10 @@ function applyResolvedRunToUrl(
+@@ -1186,11 +1069,10 @@ function applyResolvedRunToUrl(
  
  function bindRoute(ctx: CockpitRouteContext, handler: RouteHandler): RouteHandler {
    return function bound(req, res) {
 -    if (req.url && /[?&]session=/.test(req.url)) {
 +    if (req.url && !/[?&]run=/.test(req.url) && /[?&]session=/.test(req.url)) {
        const url = new URL(req.url, 'http://localhost')
--      const explicitRun = url.searchParams.get('run')
+-      const allRuns = url.searchParams.getAll('run')
        const sessionId = url.searchParams.get('session') ?? ''
--      if ((!explicitRun || explicitRun.trim() === '') && sessionId) {
+-      if (allRuns.every(v => v.trim() === '') && sessionId) {
 +      if (sessionId) {
          let agent: unknown = null
          try {
            const rawAgents = hostService(ctx, 'agents')
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
-index 7f8806c5..34a068e4 100644
+index fde76f6f..34a068e4 100644
 --- b/packages/bizsim-pack/src/host/workspace.ts
 +++ a/packages/bizsim-pack/src/host/workspace.ts
-@@ -667,7 +667,6 @@ function validateEnterTarget(
+@@ -665,13 +665,8 @@ function validateEnterTarget(
+       error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
+     }
    }
-   if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` }
-   if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }
--  if (lstatOrNull(run)?.isSymbolicLink()) return { error: 'symlinked run directory is refused' }
+-  // Resolve trailing slashes before lstat so `<symlink>/` cannot bypass symlink detection (BUG-1047).
+-  const normalizedRun = path.resolve(run)
+-  if (lstatOrNull(normalizedRun)?.isSymbolicLink()) {
+-    return { error: 'symlinked run directory outside workspace is refused' }
+-  }
+-  if (!isRunDir(normalizedRun)) return { error: `run ${normalizedRun} is not a run bundle` }
+-  if (!runInsideWorkspace(normalizedRun, workspace)) return { error: `run ${normalizedRun} is outside ${workspace}/runs` }
++  if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` }
++  if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }
    let owner: string | null
    try {
      owner = sessionOwnerOf(run)
