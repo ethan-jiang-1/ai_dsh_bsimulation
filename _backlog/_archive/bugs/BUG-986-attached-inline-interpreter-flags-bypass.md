@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-986-attached-inline-interpreter-flags-bypass: RED (× attached -e flags, php -r, and deno eval fail closed in egress 106ms) / prove-red BUG-986-attached-inline-interpreter-flags-bypass: GREEN (tests/hitl/egress-edge-paths.spec.ts :: attached -e flags, php -r, and deno eval fail closed in egress); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
 # BUG-986: Attached `-e"..."` and alternate inline flags (`perl -e"..."`, `ruby -e"..."`, `php -r`, `deno eval`) bypass guards

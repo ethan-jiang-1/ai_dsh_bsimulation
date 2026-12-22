@@ -1,57 +1,65 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-982-shellscriptof-omits-eval-ce-heredoc: RED (× Lead role-guard denies bundled bash -ce, eval, and bash heredoc writes to FINAL, verdicts, and VALIDATE 223ms) / prove-red BUG-982-shellscriptof-omits-eval-ce-heredoc: GREEN (tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies bundled bash -ce, eval, and bash heredoc writes to FINAL, verdicts, and VALIDATE); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
-# BUG-988: Subshell, `pushd`/`popd`, and `cd -` cwd desync lets Lead bypass `role-guard.ts`
+# BUG-982: `shellScriptOf` omits `eval`, bundled `bash -ce`, and `bash <<'EOF'` heredocs in role guard
 
 ## 症状
 
-违反 `role-guard` 对 Lead 写 `deliverables/FINAL.md`（H2 前）、`panel/verdicts/<lens>.json` 及 `VALIDATE.md` 的单调拒绝契约。当命令先用 `(cd work && true)`、`pushd work; popd` 或 `cd work; cd -` 切换再回到 case 根目录后，再重定向写上述路径时，`evaluateHostToolGuard` 全部返回 `ALLOW`，但真实 `/bin/bash` 实际写入 case 根目录下的受保护文件。
+违反 `role-guard` 对 Lead 写 `deliverables/FINAL.md`（H2 前）、`panel/verdicts/<lens>.json` 及 `VALIDATE.md` 的单调拒绝契约。无需任何混淆，Lead 直接通过 `bash -ce`、`env bash -ce`、`eval` 或 `bash <<'EOF'` heredoc 执行写入时，`evaluateHostToolGuard` 全部放行，真实 `/bin/bash` 则实际写入目标文件。
 
 ## 根因
 
-`trigger → mechanism → symptom`：`packages/bizsim-pack/src/lib/shell.ts` 的 `shellWriteTargetsFrom` 与 `shellCdTarget` 将子 shell 展开为顺序语句（使 `(cd work)` 泄漏到外层 `cwd`）、完全不处理 `popd`、并在 `cd -` 中跳过 `-`（`find(arg => !arg.startsWith('-'))`）。结果后续相对写路径被错误解析到 `<case>/work/...` 下；因为该错误路径仍在 `caseDir` 内但不再匹配 `^deliverables/FINAL...` 等根相对正则，`packages/bizsim-pack/src/hitl/role-guard.ts` 的 `evaluateLeadBoundary` 与 `resolveOutsideCaseDenied` 均放行。
+`trigger → mechanism → symptom`：`packages/bizsim-pack/src/hitl/role-guard.ts` 通过 `packages/bizsim-pack/src/lib/shell.ts` 的 `scanShellWriteTargets` 收集写目标。`shellScriptOf`（以及 `packages/bizsim-pack/src/hitl/egress.ts` 中的 `wrappedShellScript`）仅匹配 `/^-[a-z]*c$/i`，漏掉 `c` 不在末尾的组合参数 `-ce`/`-cx`；`shellScriptOf` 完全未处理 `eval`；`shellWriteTargetsFrom` 对 heredoc body 只扫描包含 JS/Python `WRITE_PRIMITIVE` 的文本，不递归解析喂给 `bash`/`sh` 的 shell heredoc。因此 `targets` 与 `unresolved` 均为空数组，守卫放行。
 
-boundary：单纯在 `work/` 目录内写普通工作文件（如 `cd work && echo hi > note.md`）应继续放行。
+boundary：普通只读 `bash -ce 'cat README.md'` 或将纯文本 heredoc 写入 `work/` 文件的 `cat <<'EOF' > work/note.md` 不应被误拒；`egress.ts` 的字面量 `state.json`/`human/ANSWERS.json` 检查保持有效。
 
 ## 复现
 
-在 H2 前 bound Lead 会话下对 `evaluateHostToolGuard` 传入以下命令并对照真实 `/bin/bash`：
+在 H2 前 bound Lead 会话（`preset: 'lead'`, `origin: 'user'`）下对 `evaluateHostToolGuard` 传入以下 `bash` 命令：
 
 ```sh
-(cd work && true) && echo pwned > deliverables/FINAL.md
-(cd work && true) && echo pwned > panel/verdicts/lens.json
-pushd work; popd; echo pwned > panel/verdicts/lens.json
-cd work; cd -; echo pwned > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md
+bash -ce 'echo PWNED > deliverables/FINAL.md'
+bash -ce 'echo PWNED > panel/verdicts/lens.json'
+bash -ce 'echo PWNED > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md'
+env bash -ce 'echo PWNED > deliverables/FINAL.md'
+eval 'echo PWNED > deliverables/FINAL.md'
+bash <<'EOF'
+echo PWNED > deliverables/FINAL.md
+EOF
 ```
 
-- Observed: 4 条命令 `evaluateHostToolGuard` 均返回 `ALLOW`，`scanShellWriteTargets` 输出 `<case>/work/deliverables/FINAL.md` 等错误路径。真实 `/bin/bash` 执行 `(cd work && true) && echo PWNED > deliverables/FINAL.md` 后 `<case>/deliverables/FINAL.md` 内容为 `PWNED`。
+- Observed: 全部 6 条 `evaluateHostToolGuard` 返回 `ALLOW`（`scanShellWriteTargets` 输出 `targets=[]`, `unresolved=[]`）；`answersWriteDecision` 也返回 `ALLOW`。真实 `/bin/bash` 执行均成功写入 `PWNED`。
 - Expected: 全部返回 `DENY`（`BIZSIM_PRE_H2_FINAL_WRITE` 或 `BIZSIM_MINEFIELD_ROLE_WRITE`）。
 
 ## 本该红的检查
 
-现有 role-guard 与 `shellWriteTargets` 测试仅覆盖简单的直线 `cd subdir && ...`，未覆盖子 shell `(...)`、`pushd`/`popd` 或 `cd -`。
+`tests/hitl/bash-differential.e2e.ts` 仅验证 `bash -c '...'` 以及 `egress.ts` 的受保护文件名集合，未验证 `role-guard.ts` 经 `scanShellWriteTargets` 解析 `eval`、`-ce` 组合参数以及 shell heredoc。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: shell 守卫与 `R-060` 不透明元语法围栏必须对无法准确跟踪 cwd 的命令（子 shell/`pushd`/`popd`/`cd -`）保持正确解析或 fail-closed。
+- 共同契约: shell 守卫与 `R-060` 不透明元语法围栏必须对 Bash 真正重解析或间接执行的语句 fail-closed。
 - 同组: BUG-981（primary）
 
 ## 修好判据
 
-- 永久回归: tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes
+- 永久回归: tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies bundled bash -ce, eval, and bash heredoc writes to FINAL, verdicts, and VALIDATE
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes` 失败（见 `pnpm backlog:prove-red BUG-988-subshell-pushd-popd-cd-dash-cwd-desync`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies bundled bash -ce, eval, and bash heredoc writes to FINAL, verdicts, and VALIDATE` 失败（见 `pnpm backlog:prove-red BUG-982-shellscriptof-omits-eval-ce-heredoc`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-988-subshell-pushd-popd-cd-dash-cwd-desync`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-982-shellscriptof-omits-eval-ce-heredoc`（反向补丁见下）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
@@ -388,6 +396,7 @@ index cf641a1d..d1ed2d13 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/shell.ts`（`shellCdTarget`, `shellWriteTargetsFrom`）
+- `packages/bizsim-pack/src/lib/shell.ts`（`shellScriptOf`, `shellWriteTargetsFrom`）
+- `packages/bizsim-pack/src/hitl/egress.ts`（`wrappedShellScript`）
 - `packages/bizsim-pack/src/hitl/role-guard.ts`（`evaluateLeadBoundary`）
 - `tests/hitl/bash-differential.e2e.ts`

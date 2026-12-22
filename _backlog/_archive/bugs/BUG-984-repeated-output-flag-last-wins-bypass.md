@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-984-repeated-output-flag-last-wins-bypass: RED (× repeated output flags fail closed on every target instead of only the first 77ms) / prove-red BUG-984-repeated-output-flag-last-wins-bypass: GREEN (tests/hitl/egress-edge-paths.spec.ts :: repeated output flags fail closed on every target instead of only the first); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
 # BUG-984: Repeated output flags (`sort -o`, `sed -e`, `git diff --output=`, `tree -o`, `cp -t`) bypass `egress.ts`

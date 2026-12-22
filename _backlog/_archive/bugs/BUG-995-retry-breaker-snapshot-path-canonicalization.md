@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-host-state-side-effects
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-995-retry-breaker-snapshot-path-canonicalization: RED (× readRetryBreakerSnapshot matches active trips across symlinked runDir aliases 4ms) / prove-red BUG-995-retry-breaker-snapshot-path-canonicalization: GREEN (tests/lib/host/retry-breaker-edge-paths.spec.ts :: readRetryBreakerSnapshot matches active trips across symlinked runDir aliases); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
 # BUG-995: `readRetryBreakerSnapshot` misses active trips when `runDir` differs by macOS `/var` vs `/private/var` symlink

@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-host-state-side-effects
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-991-entersession-wipes-reset-mark-on-failure: RED (× enterSession restores reset mark when workingDirectory.set throws 7ms) / prove-red BUG-991-entersession-wipes-reset-mark-on-failure: GREEN (tests/lib/host/host-workspace.spec.ts :: enterSession restores reset mark when workingDirectory.set throws); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
 # BUG-991: `enterSession` clears the `reset` mark before `workingDirectory.set()` and never restores it on failure

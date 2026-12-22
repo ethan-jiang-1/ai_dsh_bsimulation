@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-role-guard-scope
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-987-validator-enclosing-regex-hardcodes-pev-c: RED (× validator blind-read guard blocks grep and glob on non-c candidate pev lanes 238ms) / prove-red BUG-987-validator-enclosing-regex-hardcodes-pev-c: GREEN (tests/lib/host/host-role-guards.spec.ts :: validator blind-read guard blocks grep and glob on non-c candidate pev lanes); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
 # BUG-987: `VALIDATOR_ENCLOSING_DIRS_RE` hardcodes `/pev/c`, letting validator read `EXECUTE.md` via `grep`/`glob`

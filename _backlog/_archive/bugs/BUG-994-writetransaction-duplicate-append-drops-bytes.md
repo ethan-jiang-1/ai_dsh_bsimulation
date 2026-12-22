@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-write-containment
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-994-writetransaction-duplicate-append-drops-bytes: RED (× writeTransaction preserves all bytes for duplicate append entries targeting one canonical file 6ms) / prove-red BUG-994-writetransaction-duplicate-append-drops-bytes: GREEN (tests/lib/run/transaction-matrix.spec.ts :: writeTransaction preserves all bytes for duplicate append entries targeting one canonical file); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
 # BUG-994: `writeTransaction` silently drops bytes on duplicate `append: true` entries targeting the same canonical file

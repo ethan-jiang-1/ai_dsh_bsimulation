@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-pev-tamper
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red 16/16 RED->GREEN (task-689 + task-700); test:spec 1729/1730 + withHomeAsync 17/17; test:e2e 68/68 (645/645); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
 # BUG-968: `pev.ts` shell loop tamper detection bypassed by decoy target or non-redirect writers

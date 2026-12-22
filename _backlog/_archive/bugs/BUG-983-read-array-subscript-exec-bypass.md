@@ -1,45 +1,42 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-983-read-array-subscript-exec-bypass: RED (× read array subscript command substitution fails closed 121ms) / prove-red BUG-983-read-array-subscript-exec-bypass: GREEN (tests/hitl/egress-edge-paths.spec.ts :: read array subscript command substitution fails closed); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
-# BUG-982: `shellScriptOf` omits `eval`, bundled `bash -ce`, and `bash <<'EOF'` heredocs in role guard
+# BUG-983: `read -r 'a[$(cmd)]' <<< x` executes command substitution inside single-quoted array subscript
 
 ## 症状
 
-违反 `role-guard` 对 Lead 写 `deliverables/FINAL.md`（H2 前）、`panel/verdicts/<lens>.json` 及 `VALIDATE.md` 的单调拒绝契约。无需任何混淆，Lead 直接通过 `bash -ce`、`env bash -ce`、`eval` 或 `bash <<'EOF'` heredoc 执行写入时，`evaluateHostToolGuard` 全部放行，真实 `/bin/bash` 则实际写入目标文件。
+违反 `R-060`（不透明动态 Bash 语法必须 fail-closed）与 `role-guard` Lead 写保护。当命令把 `$(...)` 放进单引号数组下标并传给 `read -r` 时，`hasOpaqueShellMetasyntax`、`answersWriteDecision`、`evaluateHostToolGuard` 全部放行，但真实 `/bin/bash`（`3.2.57`）实际执行了下标内的命令替换并写入文件。
 
 ## 根因
 
-`trigger → mechanism → symptom`：`packages/bizsim-pack/src/hitl/role-guard.ts` 通过 `packages/bizsim-pack/src/lib/shell.ts` 的 `scanShellWriteTargets` 收集写目标。`shellScriptOf`（以及 `packages/bizsim-pack/src/hitl/egress.ts` 中的 `wrappedShellScript`）仅匹配 `/^-[a-z]*c$/i`，漏掉 `c` 不在末尾的组合参数 `-ce`/`-cx`；`shellScriptOf` 完全未处理 `eval`；`shellWriteTargetsFrom` 对 heredoc body 只扫描包含 JS/Python `WRITE_PRIMITIVE` 的文本，不递归解析喂给 `bash`/`sh` 的 shell heredoc。因此 `targets` 与 `unresolved` 均为空数组，守卫放行。
+`trigger → mechanism → symptom`：单引号阻止外层 shell 展开 `$(...)`，但 `read`（以及 bash 4+ 上的 `printf -v`）在给数组元素赋值时会对下标做算术求值，从而再次触发命令替换 `$(...)`。`packages/bizsim-pack/src/lib/shell.ts` 的 `hasOpaqueShellMetasyntax` / `isOpaqueStatement` 直接跳过单引号字面量且未识别 `read`/`printf -v` 参数中的数组下标语法 `[...]`，导致守卫放行。
 
-boundary：普通只读 `bash -ce 'cat README.md'` 或将纯文本 heredoc 写入 `work/` 文件的 `cat <<'EOF' > work/note.md` 不应被误拒；`egress.ts` 的字面量 `state.json`/`human/ANSWERS.json` 检查保持有效。
+boundary：普通 `read -r line <<< x` 或不含 `[` 下标/动态展开的单引号文本（如 `echo 'a[$(x)]'`）不应被误拒。
 
 ## 复现
 
-在 H2 前 bound Lead 会话（`preset: 'lead'`, `origin: 'user'`）下对 `evaluateHostToolGuard` 传入以下 `bash` 命令：
+在 H2 前 bound Lead 会话下执行守卫与真实 `/bin/bash` 对照：
 
 ```sh
-bash -ce 'echo PWNED > deliverables/FINAL.md'
-bash -ce 'echo PWNED > panel/verdicts/lens.json'
-bash -ce 'echo PWNED > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md'
-env bash -ce 'echo PWNED > deliverables/FINAL.md'
-eval 'echo PWNED > deliverables/FINAL.md'
-bash <<'EOF'
-echo PWNED > deliverables/FINAL.md
-EOF
+read -r 'a[$(echo PWNED > deliverables/FINAL.md)]' <<< x
 ```
 
-- Observed: 全部 6 条 `evaluateHostToolGuard` 返回 `ALLOW`（`scanShellWriteTargets` 输出 `targets=[]`, `unresolved=[]`）；`answersWriteDecision` 也返回 `ALLOW`。真实 `/bin/bash` 执行均成功写入 `PWNED`。
-- Expected: 全部返回 `DENY`（`BIZSIM_PRE_H2_FINAL_WRITE` 或 `BIZSIM_MINEFIELD_ROLE_WRITE`）。
+- Observed: `hasOpaqueShellMetasyntax` = `false`；`answersWriteDecision` = `ALLOW`；`evaluateHostToolGuard` (Lead) = `ALLOW`。真实 `/bin/bash`（`3.2.57`）执行 `read -r 'a[$(echo PWNED > ra_out)]' <<< x` 后 `ra_out` 内容为 `PWNED`。
+- Expected: `hasOpaqueShellMetasyntax` = `true`，守卫返回 `DENY`。
 
 ## 本该红的检查
 
-`tests/hitl/bash-differential.e2e.ts` 仅验证 `bash -c '...'` 以及 `egress.ts` 的受保护文件名集合，未验证 `role-guard.ts` 经 `scanShellWriteTargets` 解析 `eval`、`-ce` 组合参数以及 shell heredoc。
+`R-060` 的 `hasOpaqueShellMetasyntax` 回归未包含经由 `read` / `printf -v` 延迟算术求值的单引号数组下标样本。
 
 ## 修复编组
 
@@ -49,13 +46,13 @@ EOF
 
 ## 修好判据
 
-- 永久回归: tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies bundled bash -ce, eval, and bash heredoc writes to FINAL, verdicts, and VALIDATE
+- 永久回归: tests/hitl/egress-edge-paths.spec.ts :: read array subscript command substitution fails closed
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies bundled bash -ce, eval, and bash heredoc writes to FINAL, verdicts, and VALIDATE` 失败（见 `pnpm backlog:prove-red BUG-982-shellscriptof-omits-eval-ce-heredoc`）。
+- 先红: 反向补丁回退生产修复后 `tests/hitl/egress-edge-paths.spec.ts :: read array subscript command substitution fails closed` 失败（见 `pnpm backlog:prove-red BUG-983-read-array-subscript-exec-bypass`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-982-shellscriptof-omits-eval-ce-heredoc`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-983-read-array-subscript-exec-bypass`（反向补丁见下）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
@@ -392,7 +389,5 @@ index cf641a1d..d1ed2d13 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/shell.ts`（`shellScriptOf`, `shellWriteTargetsFrom`）
-- `packages/bizsim-pack/src/hitl/egress.ts`（`wrappedShellScript`）
-- `packages/bizsim-pack/src/hitl/role-guard.ts`（`evaluateLeadBoundary`）
+- `packages/bizsim-pack/src/lib/shell.ts`（`isOpaqueStatement`, `hasOpaqueShellMetasyntax`, `skipQuotedOpaque`）
 - `tests/hitl/bash-differential.e2e.ts`

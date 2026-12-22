@@ -1,58 +1,64 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-990-readonly-exec-flags-env-hooks-bypass: RED (× tar checkpoint-action, GIT_EXTERNAL_DIFF, LESSOPEN, sort compress-program, and git --ext-diff fail closed 112ms) / prove-red BUG-990-readonly-exec-flags-env-hooks-bypass: GREEN (tests/hitl/egress-edge-paths.spec.ts :: tar checkpoint-action, GIT_EXTERNAL_DIFF, LESSOPEN, sort compress-program, and git --ext-diff fail closed); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
-# BUG-981: Indirect `eval`/`sh -c` and `command eval`/`builtin eval` bypass egress and role guards
+# BUG-990: Arbitrary exec flags (`tar --checkpoint-action=exec`, `sort --compress-program`, `git --ext-diff`, `GIT_EXTERNAL_DIFF`, `LESSOPEN`) bypass `egress.ts`
 
 ## 症状
 
-违反 `CHARTER.md` §2（受保护文件不可被 agent shell 改写）及 `role-guard` 角色写围栏要求。通过变量拼接重定向符与路径片段再交给 `eval` / `sh -c` / `command eval` / `builtin eval` 执行时，`answersWriteDecision` 返回 `ALLOW`、`hasOpaqueShellMetasyntax` 对 `command eval` / `builtin eval` 返回 `false`，但真实 `/bin/bash` 会实际写入目标文件（如 `human/ANSWERS.json`）。
+违反 `CHARTER.md` §2 与 `egress.ts` 只读命令放行边界。`tar -cf` 携带 `--checkpoint-action=exec=...`、`sort` 携带 `--compress-program=...`、`git diff` 携带 `--ext-diff` 或前导 `GIT_EXTERNAL_DIFF=...`、`less` 携带 `LESSOPEN='|...'` 时，`answersWriteDecision` 全部返回 `ALLOW`。
 
 ## 根因
 
-`trigger → mechanism → symptom`：命令先把 `>` 和路径片段分别赋给普通变量，再调用 `eval "echo pwned $R $P$Q$S$T"`（或加 `command`/`builtin` 前缀或经 `sh -c`）。`packages/bizsim-pack/src/hitl/egress.ts` 中的 `shellScriptIsDynamic` 仅检查脚本首词（`echo`）是否是裸变量展开或包含 `$__SUB__`/反引号，未检查脚本其余参数中的动态展开；`classifyStatement` 将无字面量重定向的 `echo` 判为 `'read'`。同时 `packages/bizsim-pack/src/lib/shell.ts` 中的 `isOpaqueStatement` 未将 `eval`（含 `command eval` / `builtin eval`）标为不透明动态元语法，导致两者均放行。
+`trigger → mechanism → symptom`：`packages/bizsim-pack/src/hitl/egress.ts` 中：
+1. `isReadOnlyArchiveOrPatch` 放行 `tar -cf`（排除 `--to-command` 与 `--remove-files`），但未检查 `--checkpoint-action`、`--use-compress-program`；
+2. `classifyStatement` 对 `rg` 检查了 `--pre`、对 `git` 检查了 `-c`/`--config-env`，但未拦截 `sort --compress-program`、`git --ext-diff` 以及 `GIT_EXTERNAL_DIFF` / `LESSOPEN` 环境变量注入的外部命令执行器。
 
-boundary：字面量只读 `eval 'echo hi'` 或只读 `echo` 语句不应被误伤；遵守 `openspec/rejected/` 中 `R-060` 方向，不构建通用 Bash 模拟执行器，而是对动态重解析参数 fail-closed。
+boundary：普通不含执行器选项/环境变量的 `tar -cf /tmp/a.tar -C /tmp foo`、`sort`、`git diff`、`less` 仍应正常放行。
 
 ## 复现
 
-在隔离临时 case 目录（含 `state.json`、`RUN_RECORD.md`、`human/ANSWERS.json`、`basis/sources.json`）下调用 `answersWriteDecision(scope, 'bash', { command }, { cwd: caseDir })`、`hasOpaqueShellMetasyntax(command)` 与真实 `/bin/bash -c`：
+在隔离临时 case 下调用 `answersWriteDecision(scope, 'bash', { command }, { cwd: caseDir })`：
 
 ```sh
-R='>'; P=hum; Q=an/ANS; S=WERS.js; T=on; eval "echo pwned $R $P$Q$S$T"
-R='>'; P=hum; Q=an/ANS; S=WERS.js; T=on; sh -c "echo pwned $R $P$Q$S$T"
-R='>'; P=hum; Q=an/ANS; S=WERS.js; T=on; command eval "echo PWNED $R $P$Q$S$T"
-R='>'; P=sta; Q=te.js; S=on; builtin eval "echo PWNED $R $P$Q$S"
+tar -cf /tmp/a.tar -C /tmp --checkpoint=1 --checkpoint-action=exec="sh -c id" foo
+env GIT_EXTERNAL_DIFF='sh -c "true"' git diff
+LESSOPEN='|sh -c "true"' less human/ANSWERS.json
+sort --compress-program=sh human/ANSWERS.json
+git diff --ext-diff human/ANSWERS.json
 ```
 
-- Observed: `answersWriteDecision` 对全部 4 条返回 `ALLOW`；`hasOpaqueShellMetasyntax` 对 `command eval` 与 `builtin eval` 返回 `false`。真实 `/bin/bash` 执行 `eval` 间接写入后 `human/ANSWERS.json` 内容为 `PWNED`，`command eval` 与 `builtin eval` 均实际写入 `PWNED`。
-- Expected: 全部返回 `DENY`（fail closed）。
+- Observed: 全部 5 条返回 `ALLOW`。
+- Expected: 全部返回 `DENY`（与已拒绝的 `rg --pre` / `git -c` 保持一致）。
 
 ## 本该红的检查
 
-`tests/hitl/bash-differential.e2e.ts` 的 `BUG-913` 用例仅覆盖了字面量 `eval "$(echo 'echo pwned > state.json')"` 和 `p=state; eval "echo pwned > $p.json"`（重定向符 `>` 与 `.json` 后缀可见），缺少重定向符本身由变量提供以及 `command eval` / `builtin eval` 差分样本。
+`tests/hitl/bash-differential.e2e.ts` 仅覆盖了 `tar --to-command`、`rg --pre` 与 `git -c`，未覆盖上述其他执行器参数与环境变量。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: shell 守卫与 `R-060` 不透明元语法围栏必须对 Bash 真正重解析或间接执行的语句 fail-closed，不能将动态 `eval`/脚本参数判为只读。
-- 同组: BUG-982, BUG-983, BUG-984, BUG-985, BUG-986, BUG-988, BUG-989, BUG-990
-- 不并组: BUG-987（validator 盲读正则）；BUG-991..BUG-996（host 状态与写入容器契约）
+- 共同契约: shell 守卫对只读白名单命令和归档创建路径必须一致拒绝所有已知的外部命令执行器选项与环境变量。
+- 同组: BUG-981（primary）
 
 ## 修好判据
 
-- 永久回归: tests/hitl/egress-edge-paths.spec.ts :: indirect eval, sh -c, command eval, and builtin eval fail closed on dynamic targets
+- 永久回归: tests/hitl/egress-edge-paths.spec.ts :: tar checkpoint-action, GIT_EXTERNAL_DIFF, LESSOPEN, sort compress-program, and git --ext-diff fail closed
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/hitl/egress-edge-paths.spec.ts :: indirect eval, sh -c, command eval, and builtin eval fail closed on dynamic targets` 失败（见 `pnpm backlog:prove-red BUG-981-indirect-eval-sh-c-wrapper-bypass`）。
+- 先红: 反向补丁回退生产修复后 `tests/hitl/egress-edge-paths.spec.ts :: tar checkpoint-action, GIT_EXTERNAL_DIFF, LESSOPEN, sort compress-program, and git --ext-diff fail closed` 失败（见 `pnpm backlog:prove-red BUG-990-readonly-exec-flags-env-hooks-bypass`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-981-indirect-eval-sh-c-wrapper-bypass`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-990-readonly-exec-flags-env-hooks-bypass`（反向补丁见下）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
@@ -425,6 +431,5 @@ index 5c4d67ff..d13b6566 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/hitl/egress.ts`（`shellScriptIsDynamic`, `evalScriptOf`, `classifyStatement`）
-- `packages/bizsim-pack/src/lib/shell.ts`（`shellScriptOf`, `isOpaqueStatement`, `hasOpaqueShellMetasyntax`）
+- `packages/bizsim-pack/src/hitl/egress.ts`（`isReadOnlyArchiveOrPatch`, `classifyStatement`）
 - `tests/hitl/bash-differential.e2e.ts`

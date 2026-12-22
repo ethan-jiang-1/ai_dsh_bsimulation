@@ -1,54 +1,61 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-988-subshell-pushd-popd-cd-dash-cwd-desync: RED (× Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes 544ms) / prove-red BUG-988-subshell-pushd-popd-cd-dash-cwd-desync: GREEN (tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
-# BUG-983: `read -r 'a[$(cmd)]' <<< x` executes command substitution inside single-quoted array subscript
+# BUG-988: Subshell, `pushd`/`popd`, and `cd -` cwd desync lets Lead bypass `role-guard.ts`
 
 ## 症状
 
-违反 `R-060`（不透明动态 Bash 语法必须 fail-closed）与 `role-guard` Lead 写保护。当命令把 `$(...)` 放进单引号数组下标并传给 `read -r` 时，`hasOpaqueShellMetasyntax`、`answersWriteDecision`、`evaluateHostToolGuard` 全部放行，但真实 `/bin/bash`（`3.2.57`）实际执行了下标内的命令替换并写入文件。
+违反 `role-guard` 对 Lead 写 `deliverables/FINAL.md`（H2 前）、`panel/verdicts/<lens>.json` 及 `VALIDATE.md` 的单调拒绝契约。当命令先用 `(cd work && true)`、`pushd work; popd` 或 `cd work; cd -` 切换再回到 case 根目录后，再重定向写上述路径时，`evaluateHostToolGuard` 全部返回 `ALLOW`，但真实 `/bin/bash` 实际写入 case 根目录下的受保护文件。
 
 ## 根因
 
-`trigger → mechanism → symptom`：单引号阻止外层 shell 展开 `$(...)`，但 `read`（以及 bash 4+ 上的 `printf -v`）在给数组元素赋值时会对下标做算术求值，从而再次触发命令替换 `$(...)`。`packages/bizsim-pack/src/lib/shell.ts` 的 `hasOpaqueShellMetasyntax` / `isOpaqueStatement` 直接跳过单引号字面量且未识别 `read`/`printf -v` 参数中的数组下标语法 `[...]`，导致守卫放行。
+`trigger → mechanism → symptom`：`packages/bizsim-pack/src/lib/shell.ts` 的 `shellWriteTargetsFrom` 与 `shellCdTarget` 将子 shell 展开为顺序语句（使 `(cd work)` 泄漏到外层 `cwd`）、完全不处理 `popd`、并在 `cd -` 中跳过 `-`（`find(arg => !arg.startsWith('-'))`）。结果后续相对写路径被错误解析到 `<case>/work/...` 下；因为该错误路径仍在 `caseDir` 内但不再匹配 `^deliverables/FINAL...` 等根相对正则，`packages/bizsim-pack/src/hitl/role-guard.ts` 的 `evaluateLeadBoundary` 与 `resolveOutsideCaseDenied` 均放行。
 
-boundary：普通 `read -r line <<< x` 或不含 `[` 下标/动态展开的单引号文本（如 `echo 'a[$(x)]'`）不应被误拒。
+boundary：单纯在 `work/` 目录内写普通工作文件（如 `cd work && echo hi > note.md`）应继续放行。
 
 ## 复现
 
-在 H2 前 bound Lead 会话下执行守卫与真实 `/bin/bash` 对照：
+在 H2 前 bound Lead 会话下对 `evaluateHostToolGuard` 传入以下命令并对照真实 `/bin/bash`：
 
 ```sh
-read -r 'a[$(echo PWNED > deliverables/FINAL.md)]' <<< x
+(cd work && true) && echo pwned > deliverables/FINAL.md
+(cd work && true) && echo pwned > panel/verdicts/lens.json
+pushd work; popd; echo pwned > panel/verdicts/lens.json
+cd work; cd -; echo pwned > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md
 ```
 
-- Observed: `hasOpaqueShellMetasyntax` = `false`；`answersWriteDecision` = `ALLOW`；`evaluateHostToolGuard` (Lead) = `ALLOW`。真实 `/bin/bash`（`3.2.57`）执行 `read -r 'a[$(echo PWNED > ra_out)]' <<< x` 后 `ra_out` 内容为 `PWNED`。
-- Expected: `hasOpaqueShellMetasyntax` = `true`，守卫返回 `DENY`。
+- Observed: 4 条命令 `evaluateHostToolGuard` 均返回 `ALLOW`，`scanShellWriteTargets` 输出 `<case>/work/deliverables/FINAL.md` 等错误路径。真实 `/bin/bash` 执行 `(cd work && true) && echo PWNED > deliverables/FINAL.md` 后 `<case>/deliverables/FINAL.md` 内容为 `PWNED`。
+- Expected: 全部返回 `DENY`（`BIZSIM_PRE_H2_FINAL_WRITE` 或 `BIZSIM_MINEFIELD_ROLE_WRITE`）。
 
 ## 本该红的检查
 
-`R-060` 的 `hasOpaqueShellMetasyntax` 回归未包含经由 `read` / `printf -v` 延迟算术求值的单引号数组下标样本。
+现有 role-guard 与 `shellWriteTargets` 测试仅覆盖简单的直线 `cd subdir && ...`，未覆盖子 shell `(...)`、`pushd`/`popd` 或 `cd -`。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: shell 守卫与 `R-060` 不透明元语法围栏必须对 Bash 真正重解析或间接执行的语句 fail-closed。
+- 共同契约: shell 守卫与 `R-060` 不透明元语法围栏必须对无法准确跟踪 cwd 的命令（子 shell/`pushd`/`popd`/`cd -`）保持正确解析或 fail-closed。
 - 同组: BUG-981（primary）
 
 ## 修好判据
 
-- 永久回归: tests/hitl/egress-edge-paths.spec.ts :: read array subscript command substitution fails closed
+- 永久回归: tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/hitl/egress-edge-paths.spec.ts :: read array subscript command substitution fails closed` 失败（见 `pnpm backlog:prove-red BUG-983-read-array-subscript-exec-bypass`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/host/host-role-guards.spec.ts :: Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes` 失败（见 `pnpm backlog:prove-red BUG-988-subshell-pushd-popd-cd-dash-cwd-desync`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-983-read-array-subscript-exec-bypass`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-988-subshell-pushd-popd-cd-dash-cwd-desync`（反向补丁见下）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
@@ -385,5 +392,6 @@ index cf641a1d..d1ed2d13 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/shell.ts`（`isOpaqueStatement`, `hasOpaqueShellMetasyntax`, `skipQuotedOpaque`）
+- `packages/bizsim-pack/src/lib/shell.ts`（`shellCdTarget`, `shellWriteTargetsFrom`）
+- `packages/bizsim-pack/src/hitl/role-guard.ts`（`evaluateLeadBoundary`）
 - `tests/hitl/bash-differential.e2e.ts`

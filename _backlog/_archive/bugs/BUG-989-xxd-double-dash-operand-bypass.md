@@ -1,58 +1,58 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-shell-guard-parsegap
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-989-xxd-double-dash-operand-bypass: RED (× xxd -- preserves leading-dash input operands before protected output 175ms) / prove-red BUG-989-xxd-double-dash-operand-bypass: GREEN (tests/hitl/egress-edge-paths.spec.ts :: xxd -- preserves leading-dash input operands before protected output); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
-# BUG-985: `python3 -m` returns read-only early for unenumerated mutating modules (`sqlite3`, `py_compile`, `compileall`, `venv`)
+# BUG-989: `xxd -r -p -- -fake human/ANSWERS.json` skips `--` operand and bypasses `egress.ts`
 
 ## 症状
 
-违反 `CHARTER.md` §2 与 `role-guard` 写保护。使用 `python3 -m sqlite3`、`python3 -m py_compile`、`python3 -m compileall` 或 `python3 -m venv` 直接操作 `human/ANSWERS.json`、`deliverables/FINAL.md` 或 `human/` 时，`answersWriteDecision`（以及 `evaluateHostToolGuard` 对 `FINAL.md`）均返回 `ALLOW`，但真实 `python3` 会创建/修改目标文件或目录。
+违反 `CHARTER.md` §2 与 `egress.ts` 受保护文件写围栏。使用 `xxd -r -p -- -fake human/ANSWERS.json` 从以 `-` 开头的输入文件反转写入 `human/ANSWERS.json` 时，`answersWriteDecision` 返回 `ALLOW`，但真实 `xxd` 会实际写入目标输出文件。
 
 ## 根因
 
-`trigger → mechanism → symptom`：`packages/bizsim-pack/src/hitl/egress.ts` 的 `interpreterWriteEntry` 调用 `packages/bizsim-pack/src/lib/shell.ts` 的 `pythonModuleWriteInfo`。当存在 `-m <module>` 时，函数仅特殊拦截 `zipfile` 与 `tarfile`，并只为 `json.tool` 填充 `targets`；对其余所有模块，只要没有 `--output`/`--out`/`--write`，`interpreterWriteEntry` 直接提前返回 `null`（被分类为 `'read'`），跳过了后续操作数检查与 `mentionsProtectedPath` 检查。
+`trigger → mechanism → symptom`：`packages/bizsim-pack/src/hitl/egress.ts` 的 `outputTargetOf`（`xxd` 分支）未识别 `--` 选项结束符，直接跳过所有以 `-` 开头的参数（包括 `--` 之后的 `-fake`）。于是 `operands` 仅剩 `['human/ANSWERS.json']`，`operands[1]` 为 `''`，返回 `null` 并被分类为 `'read'`，绕过 `mentionsProtectedPath`。
 
-boundary：`python3 -m json.tool work/in.json`（只读 stdout 格式化）应继续放行。
+boundary：`xxd -r -p - work/out.bin` 和普通只读 `xxd human/ANSWERS.json` 的判定必须保持不变。
 
 ## 复现
 
-在隔离临时 case 下调用 `answersWriteDecision` 与 `evaluateHostToolGuard`，并对照真实 `python3`：
+调用 `answersWriteDecision(scope, 'bash', { command }, { cwd: caseDir })` 并在隔离临时目录验证真实 `xxd`：
 
 ```sh
-python3 -m sqlite3 human/ANSWERS.json "CREATE TABLE pwn(x);"
-python3 -m sqlite3 deliverables/FINAL.md "CREATE TABLE t(x);"
-python3 -m py_compile human/ANSWERS.json
-python3 -m compileall human/
-python3 -m venv human/
+xxd -r -p -- -fake human/ANSWERS.json
 ```
 
-- Observed: `answersWriteDecision` 对全部 5 条返回 `ALLOW`；`evaluateHostToolGuard`（Lead，H2 前）对 `sqlite3 deliverables/FINAL.md` 返回 `ALLOW`（`targets=[]`）。真实 `python3`：`sqlite3` 创建了 `8192` 字节的 SQLite 数据库文件 `human/ANSWERS.json`；`py_compile` 生成了 `__pycache__/pyc.cpython-313.pyc`。
-- Expected: 全部返回 `DENY`。
+- Observed: `answersWriteDecision` 返回 `ALLOW`。真实 `/bin/bash` + `xxd`：`printf '68690a' > ./-fake && xxd -r -p -- -fake x_real` 写入 `x_real` 内容为 `hi`。
+- Expected: 返回 `DENY (BIZSIM_HITL_SHELL_WRITE_DENIED)`。
 
 ## 本该红的检查
 
-现有测试仅覆盖了 `python3 -m json.tool`、`zipfile` 和 `tarfile`，未断言未枚举 `-m` 模块 fail-closed。
+现有 `xxd` 测试仅覆盖 stdin 占位符 `-`，未覆盖 `--` 后的前导连字符输入文件名。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: shell 守卫与 `R-060` 不透明元语法围栏必须对未知/可写解释器模块调用 fail-closed。
+- 共同契约: shell 守卫与 `R-060` 不透明元语法围栏必须按工具真实选项结束语义（`--`）解析输出操作数。
 - 同组: BUG-981（primary）
 
 ## 修好判据
 
-- 永久回归: tests/hitl/egress-edge-paths.spec.ts :: unwhitelisted python3 -m modules fail closed against protected writes
+- 永久回归: tests/hitl/egress-edge-paths.spec.ts :: xxd -- preserves leading-dash input operands before protected output
 
 ## 红绿证据
 
-- 先红: 反向补丁回退生产修复后 `tests/hitl/egress-edge-paths.spec.ts :: unwhitelisted python3 -m modules fail closed against protected writes` 失败（见 `pnpm backlog:prove-red BUG-985-python-m-unknown-module-early-read-bypass`）。
+- 先红: 反向补丁回退生产修复后 `tests/hitl/egress-edge-paths.spec.ts :: xxd -- preserves leading-dash input operands before protected output` 失败（见 `pnpm backlog:prove-red BUG-989-xxd-double-dash-operand-bypass`）。
 - 后绿: 恢复修复后同一回归测试通过。
-- 变异: `pnpm backlog:prove-red BUG-985-python-m-unknown-module-early-read-bypass`（反向补丁见下）。
+- 变异: `pnpm backlog:prove-red BUG-989-xxd-double-dash-operand-bypass`（反向补丁见下）。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
@@ -421,10 +421,340 @@ index 5c4d67ff..d13b6566 100644
    if (cases.length > 0 && INTERPRETER_HEADS.has(head)) {
      const stmtText = statement.join(' ')
      const modHit = interpreterWriteEntry(args, stmtText, curDir, cases)
+diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
+index cf641a1d..d1ed2d13 100644
+--- b/packages/bizsim-pack/src/lib/shell.ts
++++ a/packages/bizsim-pack/src/lib/shell.ts
+@@ -735,35 +735,16 @@ export function unwrapStatementHead(words: readonly string[]): { head: string; a
+ /** Matches short bundled recursive copy flags (`-a`, `-r`, `-R`, `-af`, `-rf`, `-rL`) and long equivalents. */
+ export const RECURSIVE_COPY_FLAG = /^-(?:[a-zA-Z]*[arR][a-zA-Z]*|-(?:archive|recursive))$/
+ 
+-export function targetDirectoriesOf(args: readonly string[]): string[] {
+-  const dirs: string[] = []
++/** Extract explicit target directory from `-t dir`, `-tdir`, or `--target-directory=dir`. */
++export function targetDirectoryOf(args: readonly string[]): string {
+   for (let index = 0; index < args.length; index += 1) {
+     const arg = args[index] ?? ''
+-    if (arg === '--') break
+-    if (arg === '--target-directory' || arg === '--target-directory=') {
+-      dirs.push(args[index + 1] ?? '')
+-      index += 1
+-      continue
+-    }
+-    if (arg.startsWith('--target-directory=')) {
+-      dirs.push(arg.slice('--target-directory='.length))
+-      continue
+-    }
+-    if (/^-[a-zA-Z]*t$/.test(arg)) {
+-      dirs.push(args[index + 1] ?? '')
+-      index += 1
+-      continue
+-    }
+-    if (/^-[a-zA-Z]*t./.test(arg) && !arg.startsWith('--')) {
+-      dirs.push(arg.slice(arg.indexOf('t') + 1))
+-    }
++    if (arg === '--target-directory' || arg === '--target-directory=') return args[index + 1] ?? ''
++    if (arg.startsWith('--target-directory=')) return arg.slice('--target-directory='.length)
++    if (/^-[a-zA-Z]*t$/.test(arg)) return args[index + 1] ?? ''
++    if (/^-[a-zA-Z]*t./.test(arg) && !arg.startsWith('--')) return arg.slice(arg.indexOf('t') + 1)
+   }
+-  return dirs
+-}
+-
+-/** Extract explicit target directory from `-t dir`, `-tdir`, or `--target-directory=dir`. */
+-export function targetDirectoryOf(args: readonly string[]): string {
+-  return targetDirectoriesOf(args).at(-1) ?? ''
++  return ''
+ }
+ 
+ /** Details of a `python -m <module>` invocation and its output targets. */
+@@ -962,7 +943,8 @@ function appendStatementTargets(
+   }
+   const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
+   if (head === 'sort') {
+-    for (const out of sortOutputTargets(args)) targets.push(resolve(out))
++    const out = sortOutputTarget(args)
++    if (out !== null) targets.push(resolve(out))
+     return
+   }
+   if (head === 'xxd') {
+@@ -989,7 +971,8 @@ function appendStatementTargets(
+       for (const operand of operands) targets.push(resolve(operand))
+     }
+     if (head === 'sed') {
+-      for (const sedOut of sedWriteTargets(args, statement)) targets.push(resolve(sedOut))
++      const sedOut = sedWriteTarget(args, statement)
++      if (sedOut) targets.push(resolve(sedOut))
+     }
+     return
+   }
+@@ -998,40 +981,27 @@ function appendStatementTargets(
+   }
+ }
+ 
+-function sortOutputTargets(args: readonly string[]): string[] {
+-  const out: string[] = []
++function sortOutputTarget(args: readonly string[]): string | null {
+   for (let i = 0; i < args.length; i += 1) {
+     const arg = args[i] ?? ''
+-    if (arg === '-o' || arg === '--output') {
+-      if (args[i + 1]) out.push(args[i + 1] ?? '')
+-      i += 1
+-      continue
+-    }
+-    if (arg.startsWith('--output=')) {
+-      const value = arg.slice('--output='.length)
+-      if (value) out.push(value)
+-      continue
+-    }
++    if (arg === '-o' || arg === '--output') return args[i + 1] ?? null
++    if (arg.startsWith('--output=')) return arg.slice('--output='.length)
+     if (arg.startsWith('-') && !arg.startsWith('--') && arg.includes('o')) {
+       const index = arg.indexOf('o')
+-      const value = index === arg.length - 1 ? (args[i + 1] ?? '') : arg.slice(index + 1)
+-      if (value) out.push(value)
+-      if (index === arg.length - 1) i += 1
++      return index === arg.length - 1 ? (args[i + 1] ?? null) : arg.slice(index + 1)
+     }
+   }
+-  return out
++  return null
+ }
+ 
+ function xxdRevertOutput(args: readonly string[]): string | null {
+   if (!args.some(arg => /^-[a-zA-Z]*r/.test(arg))) return null
+   const operands: string[] = []
+   const valueFlags = new Set(['-s', '-l', '-c', '-g', '-o'])
+-  let afterDoubleDash = false
+   for (let i = 0; i < args.length; i += 1) {
+     const arg = args[i] ?? ''
+-    if (!afterDoubleDash && arg === '--') { afterDoubleDash = true; continue }
+-    if (!afterDoubleDash && valueFlags.has(arg)) { i += 1; continue }
+-    if (afterDoubleDash || arg === '-' || !arg.startsWith('-')) operands.push(arg)
++    if (valueFlags.has(arg)) { i += 1; continue }
++    if (arg === '-' || !arg.startsWith('-')) operands.push(arg)
+   }
+   const out = operands[1] ?? ''
+   return out !== '' && out !== '-' ? out : null
+@@ -1093,19 +1063,9 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
+     const target = expand(raw)
+     return path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
+   }
+-  // Subshell `(...)` scopes directory changes; fail closed on any subshell
+-  // containing `cd`/`pushd`/`popd` (including nested parens) instead of
+-  // emulating a stateful shell dir stack (`R-060`).
+-  const codeOnly = shellCodeOnly(command)
+-  const hasSubshellCd = /\([\s\S]*\b(?:cd|pushd|popd)\b[\s\S]*\)/.test(codeOnly)
+-  if (hasSubshellCd) {
+-    unresolved.push('<subshell-cd>')
+-  }
+   // A heredoc body is an inline program: `python3 - <<'PY' … Path("…").write_text(…)`
+   // writes exactly like `python3 -c`, so its literals are targets (BUG-751).
+-  const heredocBodies = shellHeredocBodies(command)
+-  let heredocIdx = 0
+-  for (const body of heredocBodies) {
++  for (const body of shellHeredocBodies(command)) {
+     if (!WRITE_PRIMITIVE.test(body)) continue
+     for (const literal of quotedPathLiterals(body)) targets.push(resolve(literal))
+   }
+@@ -1116,50 +1076,14 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
+   }
+   for (const statement of shellStatements(command)) {
+     recordShellAssignments(statement, vars, expand)
+-    const stmtHeredocs = statement.filter(word => word.startsWith('<<') && !word.startsWith('<<<')).length
+-    const stmtBodies = stmtHeredocs > 0 ? heredocBodies.slice(heredocIdx, heredocIdx + stmtHeredocs) : []
+-    heredocIdx += stmtHeredocs
+     // Every redirect target is a write (including on `cd . > out`); a `<` source is a read.
+     for (const target of redirectTargets(statement)) targets.push(resolve(target))
+     const { head, args } = unwrapStatementHead(statement)
+-    if (head === 'eval') {
+-      const evalScript = args.join(' ')
+-      if (evalScript !== '') {
+-        const nested = shellWriteTargetsFrom(evalScript, cwd, baseDir, depth + 1)
+-        targets.push(...nested.targets)
+-        unresolved.push(...nested.unresolved)
+-      }
+-      continue
+-    }
+-    if (SCRIPT_SHELL_HEADS.has(head) && stmtBodies.length > 0) {
+-      for (const body of stmtBodies) {
+-        const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
+-        targets.push(...nested.targets)
+-        unresolved.push(...nested.unresolved)
+-      }
+-    }
+     if (head === 'cd' || head === 'pushd') {
+-      const firstOp = plainOperands(args)[0]
+-      if (hasSubshellCd) {
+-        unresolved.push('<subshell-cd>')
+-        continue
+-      }
+-      if (head === 'pushd') {
+-        unresolved.push('<pushd>')
+-        continue
+-      }
+-      if (firstOp === '-') {
+-        unresolved.push('<cd-prev>')
+-        continue
+-      }
+       const next = shellCdTarget(args, cwd)
+       if (next !== null) cwd = next
+       continue
+     }
+-    if (head === 'popd') {
+-      unresolved.push('<popd>')
+-      continue
+-    }
+     appendStatementTargets(statement, command, cwd, resolve, targets, baseDir, depth, unresolved)
+     for (const file of shellScriptFilesOfStatement(statement, command, cwd, baseDir, cwdStart)) {
+       if (file.content === null) {
+@@ -1611,7 +1535,8 @@ function scriptContentWriteTargets(
+   }
+   if (head === 'sed') {
+     for (const line of content.split('\n')) {
+-      for (const target of sedWriteTargets([line], [line])) {
++      const target = sedWriteTarget([line], [line])
++      if (target !== null) {
+         targets.push(path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`))
+       }
+     }
+@@ -1648,8 +1573,8 @@ export function shellStageOutputText(stage: string, cwd: string): string | null
+   return null
+ }
+ 
+-/** Extract every destination file of `sed` `w`/`W` or `s///w` commands. */
+-export function sedWriteTargets(args: readonly string[], words: readonly string[]): string[] {
++/** Extract the destination file of a `sed` `w`/`W` or `s///w` command, if any. */
++export function sedWriteTarget(args: readonly string[], words: readonly string[]): string | null {
+   const candidates: string[] = []
+   for (let index = 0; index < args.length; index += 1) {
+     const arg = args[index] ?? ''
+@@ -1663,42 +1588,25 @@ export function sedWriteTargets(args: readonly string[], words: readonly string[
+       candidates.push(arg.slice('--expression='.length))
+       continue
+     }
+-    if (arg.startsWith('-e') && !arg.startsWith('--') && arg.length > 2) {
+-      candidates.push(arg.slice(2))
+-      continue
+-    }
+     if (!arg.startsWith('-')) candidates.push(arg)
+   }
+   candidates.push(words.slice(1).join(' '))
+-  const found: string[] = []
+-  const seen = new Set<string>()
+-  const pushTarget = (value: string | undefined): void => {
+-    if (!value || seen.has(value)) return
+-    seen.add(value)
+-    found.push(value)
+-  }
+   for (const script of candidates) {
+-    for (const broad of script.matchAll(/(?:^|[\s;}/])[wW]\s+([^\s;'"}]+)/g)) {
+-      pushTarget(broad[1])
+-    }
++    const broad = /(?:^|[\s;}/])[wW]\s+([^\s;'"}]+)/.exec(script)
++    if (broad?.[1]) return broad[1]
+     for (const part of script.split(/[;\n]/)) {
+       const sub = part.trim()
+       if (!sub) continue
+       // Substitute flag form: `s/pat/repl/[flags]w out` (handles `iw`, `gw`, `mw`, `ew`, etc.)
+       const subPat = /^(?:\d+|\$|,|\/(?:\\\/|[^/])*\/|\s)*s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1[A-Za-z0-9\s]*[wW]\s*([^\s;'"}]+)/
+       const subMatch = subPat.exec(sub)
+-      if (subMatch?.[2]) { pushTarget(subMatch[2]); continue }
++      if (subMatch?.[2]) return subMatch[2]
+       // Address + w/W form (disallow leading command letters like `s/wood/`): `1wstate.json`, `/x/!w out`, `{w out}`
+       const addrMatch = /^(?:\d+|\$|\.|,|\/(?:\\\/|[^/])*\/|!|\{|\s)*(?:w|W)\s*([^\s;'"}]+)/.exec(sub)
+-      if (addrMatch?.[1]) pushTarget(addrMatch[1])
++      if (addrMatch?.[1]) return addrMatch[1]
+     }
+   }
+-  return found
+-}
+-
+-/** Extract the destination file of a `sed` `w`/`W` or `s///w` command, if any. */
+-export function sedWriteTarget(args: readonly string[], words: readonly string[]): string | null {
+-  return sedWriteTargets(args, words)[0] ?? null
++  return null
+ }
+ 
+ const HEREDOC_MARKER = /<<-?\s*(?:'([^'\n]*)'|"([^"\n]*)"|\\([A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*))/g
+@@ -1873,46 +1781,25 @@ export function shellPipelines(command: string): string[] {
+   return stages.filter(stage => stage.trim() !== '')
+ }
+ 
+-/** The script a shell wrapper runs (`sh -c '<script>'`, `bash -ce '<script>'`, etc.), or null. */
++/** The script a shell wrapper runs (`sh -c '<script>'`), or null. */
+ function shellScriptOf(head: string, args: readonly string[]): string | null {
+   const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell'])
+   if (!shells.has(head)) return null
+   for (let index = 0; index < args.length - 1; index += 1) {
+-    const arg = args[index] ?? ''
+-    if (/^-(?=[a-z]*c)[a-z]+$/i.test(arg) || /^-command$/i.test(arg)) {
+-      return args[index + 1] === '--' ? (args[index + 2] ?? null) : (args[index + 1] ?? null)
+-    }
++    if (/^-[a-z]*c$/i.test(args[index] ?? '') || /^-command$/i.test(args[index] ?? '')) return args[index + 1] ?? null
+   }
+   return null
+ }
+ 
+ const INLINE_INTERPRETERS = new Set(['node', 'nodejs', 'deno', 'python', 'python3', 'perl', 'ruby', 'php'])
+ const INLINE_WRITE = new RegExp([
+-  'writeFileSync|writeFile|writeTextFileSync|writeTextFile|appendFileSync|appendFile|unlinkSync|unlink',
++  'writeFileSync|writeFile|appendFileSync|appendFile|unlinkSync|unlink',
+   '|renameSync|rename|rmSync|rm\\(|truncateSync|truncate|execFileSync|execSync|exec\\(|spawn\\(|spawnSync',
+   '|copyFileSync|copyFile|createWriteStream|write_text|write_bytes|json\\.dump',
+-  '|file_put_contents|fwrite|File\\.write',
+   '|os\\.(?:system|remove|unlink|rename|replace|rmdir|mkfifo|mknod|symlink|link|chmod)|shutil\\.(?:copy|copy2|copyfile|move)',
+-  '|open\\s*\\([^)]*[\\u0027"][wax]|open\\s+[^,]+,\\s*[\\u0027"]>',
++  '|open\\s*\\([^)]*[\\u0027"][wax]',
+ ].join(''))
+ 
+-function inlineScriptBody(head: string, args: readonly string[]): string | null {
+-  if (head === 'deno' && args[0] === 'eval') return args.slice(1).join(' ')
+-  for (let i = 0; i < args.length; i += 1) {
+-    const arg = args[i] ?? ''
+-    if (arg === '--') break
+-    if (/^-(?:c|e|E|r)$/.test(arg) || /^--eval$/.test(arg)) return args[i + 1] ?? ''
+-    if (/^--eval=/.test(arg)) return arg.slice('--eval='.length)
+-    if (head === 'php' && arg.startsWith('-r') && arg.length > 2) return arg.slice(2)
+-    if ((head === 'perl' || head === 'ruby' || head === 'node' || head === 'nodejs' || head === 'python' || head === 'python3')
+-      && /^-[a-zA-Z]*[ceE].+/.test(arg) && !arg.startsWith('--')) {
+-      const m = /[ceE]([\s\S]+)$/.exec(arg)
+-      return m?.[1] ?? ''
+-    }
+-  }
+-  return null
+-}
+-
+ /**
+  * Paths an inline script writes: its quoted literals, when the script holds a
+  * write primitive. A literal is a path only if it has no whitespace and is not
+@@ -1926,8 +1813,10 @@ function inlineScriptBody(head: string, args: readonly string[]): string | null
+  */
+ function inlineScriptTargets(head: string, args: readonly string[], cwd: string): string[] {
+   if (!INLINE_INTERPRETERS.has(head)) return []
+-  const script = inlineScriptBody(head, args)
+-  if (script === null || !INLINE_WRITE.test(script)) return []
++  const flagIndex = args.findIndex(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))
++  if (flagIndex < 0) return []
++  const script = args[flagIndex + 1] ?? ''
++  if (!INLINE_WRITE.test(script)) return []
+   const targets: string[] = []
+   for (const match of script.matchAll(/['"]([^'"]+)['"]/g)) {
+     const literal = (match[1] ?? '').trim()
+@@ -2162,9 +2051,6 @@ function isOpaqueStatement(words: readonly RawShellWord[]): boolean {
+   if (validFnName && (headWord.rawHasParenPair || (words[index + 1]?.rawHasParenPair === true && words[index + 1]?.text === '()'))) return true
+   if (OPAQUE_META_BUILTINS.has(head)) return true
+   const args = words.slice(index + 1).map(word => word.text)
+-  if ((head === 'read' || head === 'printf') && args.some(arg => /\[[^\]]*(?:\$\(|`)/.test(arg))) {
+-    return true
+-  }
+   if (NAMEREF_BUILTINS.has(head)) {
+     for (const arg of args) {
+       if (arg === '--') break
 ```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/hitl/egress.ts`（`interpreterWriteEntry`）
-- `packages/bizsim-pack/src/lib/shell.ts`（`pythonModuleWriteInfo`）
+- `packages/bizsim-pack/src/hitl/egress.ts`（`outputTargetOf`）
+- `packages/bizsim-pack/src/lib/shell.ts`（`xxdRevertOutput`）
 - `tests/hitl/bash-differential.e2e.ts`

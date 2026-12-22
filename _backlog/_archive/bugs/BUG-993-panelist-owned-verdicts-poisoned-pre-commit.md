@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-shell-and-host-fences
 family: round6-role-guard-scope
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
+review_note: pnpm backlog:prove-red BUG-993-panelist-owned-verdicts-poisoned-pre-commit: RED (× failed or rejected panelist write does not permanently poison ownedVerdicts 137ms) / prove-red BUG-993-panelist-owned-verdicts-poisoned-pre-commit: GREEN (tests/lib/host/host-role-guards.spec.ts :: failed or rejected panelist write does not permanently poison ownedVerdicts); approved by subagent:ecb10744-3705-4e33-b5a4-eb7e7b06ae9d
 ---
 
 # BUG-993: `evaluatePanelistWrite` mutates `ownedVerdicts` pre-commit, poisoning ownership on failed writes
