@@ -67,7 +67,7 @@ family: round6-ooxml-zip-ingest
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest.ts a/packages/bizsim-pack/src/lib/ingest.ts
-index 58660841..891932d0 100644
+index 7498b38d..891932d0 100644
 --- b/packages/bizsim-pack/src/lib/ingest.ts
 +++ a/packages/bizsim-pack/src/lib/ingest.ts
 @@ -277,7 +277,6 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
@@ -78,24 +78,21 @@ index 58660841..891932d0 100644
    for (let i = 0; i < clean.length; i += 1) {
      const ch = clean[i] ?? ''
      if (inQuotes) {
-@@ -291,25 +290,7 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
+@@ -291,22 +290,7 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
        }
        continue
      }
 -    if (ch === '"' && (field === '' || (!isTsv && field.trim() === ''))) {
 -      if (isTsv) {
--        // Recover from an unclosed leading quote in TSV instead of swallowing
--        // the rest of the file into a single cell (BUG-1028).
--        const nextQuote = clean.indexOf('"', i + 1)
--        const restOfLineEnd = (() => {
--          const r = clean.indexOf('\r', i + 1)
--          const n = clean.indexOf('\n', i + 1)
--          if (r < 0 && n < 0) return clean.length
--          if (r < 0) return n
--          if (n < 0) return r
--          return Math.min(r, n)
--        })()
--        if (nextQuote < 0 || nextQuote > restOfLineEnd) {
+-        // Recover from an unclosed leading quote in TSV in O(field) without
+-        // scanning to EOF or swallowing remaining rows (BUG-1028).
+-        let hasCloseOnLine = false
+-        for (let j = i + 1; j < clean.length; j += 1) {
+-          const c = clean[j]
+-          if (c === '\r' || c === '\n') break
+-          if (c === '"') { hasCloseOnLine = true; break }
+-        }
+-        if (!hasCloseOnLine) {
 -          field += ch
 -          continue
 -        }

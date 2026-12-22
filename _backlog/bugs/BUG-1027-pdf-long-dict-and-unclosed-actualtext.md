@@ -56,10 +56,18 @@ family: round6-pdf-parser-bounds
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-pdf.ts a/packages/bizsim-pack/src/lib/ingest-pdf.ts
-index fbd49879..dcffdb57 100644
+index d6fdca68..dcffdb57 100644
 --- b/packages/bizsim-pack/src/lib/ingest-pdf.ts
 +++ a/packages/bizsim-pack/src/lib/ingest-pdf.ts
-@@ -385,13 +385,13 @@ function parsePdfObjects(buf: Buffer, budget: ParseBudget): {
+@@ -57,7 +57,6 @@ interface PdfTextState {
+   lastRunFontSize: number
+   lastRunWidth: number
+   actualTextDepth: number
+-  readonly actualTextFallbackParts: string[]
+ }
+ 
+ function newPdfBudget(): ParseBudget {
+@@ -386,13 +385,13 @@ function parsePdfObjects(buf: Buffer, budget: ParseBudget): {
      budget.chargeSteps()
      const id = Number.parseInt(match[1] ?? '0', 10)
      const start = match.index + match[0].length
@@ -80,7 +88,7 @@ index fbd49879..dcffdb57 100644
        const streamStart = start + streamAt + 6 + eol
        const declaredLen = resolveStreamLength(dict, intObjects)
        const { streamEnd, nextObjPos } = resolveStreamBounds(buf, streamStart, declaredLen, endStreams, endObjs)
-@@ -414,17 +414,17 @@ function parsePdfObjects(buf: Buffer, budget: ParseBudget): {
+@@ -415,17 +414,17 @@ function parsePdfObjects(buf: Buffer, budget: ParseBudget): {
        if (nextObjPos > start) objRe.lastIndex = nextObjPos
        continue
      }
@@ -101,7 +109,7 @@ index fbd49879..dcffdb57 100644
      if (head[i] === '(') {
        i = readBalancedLiteral(head, i).end - 1
        continue
-@@ -437,12 +437,7 @@ function findPdfStreamKeyword(head: string, budget?: ParseBudget): number {
+@@ -438,12 +437,7 @@ function findPdfStreamKeyword(head: string, budget?: ParseBudget): number {
    return -1
  }
  
@@ -115,7 +123,7 @@ index fbd49879..dcffdb57 100644
  
  function hasEncryptedTrailerOrDict(
    latin: string,
-@@ -452,8 +447,9 @@ function hasEncryptedTrailerOrDict(
+@@ -453,8 +447,9 @@ function hasEncryptedTrailerOrDict(
  ): boolean {
    for (const obj of objects.values()) {
      budget.chargeSteps()
@@ -126,7 +134,7 @@ index fbd49879..dcffdb57 100644
    const merged = mergeStreamRanges(streamRanges)
    const trailerRe = /\btrailer\b/g
    let m: RegExpExecArray | null
-@@ -462,14 +458,14 @@ function hasEncryptedTrailerOrDict(
+@@ -463,14 +458,14 @@ function hasEncryptedTrailerOrDict(
      const pos = m.index
      if (insideStreamRange(merged, pos)) continue
      // Only a dict that starts within 64 chars counts (offset 63 is the last
@@ -146,7 +154,7 @@ index fbd49879..dcffdb57 100644
        if (ENCRYPT_ENTRY_RE.test(dict)) return true
      }
    }
-@@ -664,47 +660,24 @@ function parseToUnicodeCMap(text: string, budget: ParseBudget): FontCMap | null
+@@ -665,47 +660,24 @@ function parseToUnicodeCMap(text: string, budget: ParseBudget): FontCMap | null
      }
    }
    for (const body of cmapBlocks(text, 'beginbfrange', 'endbfrange')) {
@@ -201,21 +209,82 @@ index fbd49879..dcffdb57 100644
        }
      }
    }
-@@ -1242,12 +1215,7 @@ function consumeInlineDictBdc(content: string, i: number, state: PdfTextState):
-       const actual = decodeActualTextFromDict(dict.text, state.budget)
+@@ -1129,10 +1101,7 @@ function applyTextOperator(op: string, state: PdfTextState): void {
+   } else if (op === 'BDC' || op === 'BMC') {
+     if (state.actualTextDepth > 0) state.actualTextDepth += 1
+   } else if (op === 'EMC') {
+-    if (state.actualTextDepth > 0) {
+-      state.actualTextDepth -= 1
+-      if (state.actualTextDepth === 0) state.actualTextFallbackParts.length = 0
+-    }
++    if (state.actualTextDepth > 0) state.actualTextDepth -= 1
+   }
+   state.numStack.length = 0
+ }
+@@ -1147,17 +1116,13 @@ function consumeSingleTextOperator(
+   const op = /^\s*(Tj|'|")/.exec(block.slice(next))
+   if (op) {
+     next += op[0].length
+-    if (op[1] === '\'' || op[1] === '"') {
+-      if (state.actualTextDepth === 0) {
++    if (state.actualTextDepth === 0) {
++      if (op[1] === '\'' || op[1] === '"') {
+         state.blockParts.push('\n')
+         state.lastRunWidth = 0
+-      } else {
+-        state.actualTextFallbackParts.push('\n')
+       }
++      appendEmittedText(state, decode())
+     }
+-    const text = decode()
+-    if (state.actualTextDepth === 0) appendEmittedText(state, text)
+-    else if (text) state.actualTextFallbackParts.push(text)
+   }
+   state.numStack.length = 0
+   return next
+@@ -1181,13 +1146,7 @@ function consumeTextOperand(block: string, i: number, state: PdfTextState, activ
+   let next = close + 1
+   const tjOp = /^\s*TJ\b/.exec(block.slice(next))
+   if (tjOp) next += tjOp[0].length
+-  if (state.actualTextDepth === 0) {
+-    decodeTjArray(arrBody, activeCMap, state)
+-  } else {
+-    const tmp = freshTextState(state.budget)
+-    decodeTjArray(arrBody, activeCMap, tmp)
+-    if (tmp.blockParts.length > 0) state.actualTextFallbackParts.push(...tmp.blockParts)
+-  }
++  if (state.actualTextDepth === 0) decodeTjArray(arrBody, activeCMap, state)
+   state.numStack.length = 0
+   return next
+ }
+@@ -1203,7 +1162,6 @@ function freshTextState(budget: ParseBudget): PdfTextState {
+     lastRunFontSize: 12,
+     lastRunWidth: 0,
+     actualTextDepth: 0,
+-    actualTextFallbackParts: [],
+   }
+ }
+ 
+@@ -1258,7 +1216,6 @@ function consumeInlineDictBdc(content: string, i: number, state: PdfTextState):
        if (actual) {
          appendEmittedText(state, actual)
--        // Only suppress subsequent text runs when a matching EMC closes this BDC
--        // inside the current block; an unclosed ActualText BDC must not swallow
--        // the rest of the stream (BUG-1027).
--        if (/\bEMC\b/.test(content.slice(next, content.indexOf('ET', next) >= 0 ? content.indexOf('ET', next) : content.length))) {
--          state.actualTextDepth = 1
--        }
-+        state.actualTextDepth = 1
+         state.actualTextDepth = 1
+-        state.actualTextFallbackParts.length = 0
        }
      }
    }
-@@ -1350,23 +1318,13 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
+@@ -1321,10 +1278,6 @@ function extractTextFromContentStream(content: string, fontCMaps: ReadonlyMap<st
+     if (opToken) {
+       i += opToken[0].length
+       if (opToken[0] === 'ET') {
+-        if (state.actualTextDepth > 0 && state.actualTextFallbackParts.length > 0) {
+-          state.blockParts.push(...state.actualTextFallbackParts)
+-          state.actualTextFallbackParts.length = 0
+-        }
+         const joined = state.blockParts.join('').trim()
+         if (joined) chunks.push(joined)
+         inText = false
+@@ -1365,23 +1318,13 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
    const pageObjs = [...objects.values()].filter(obj => /\/Type\s*\/Page\b(?!s)/.test(obj.dict))
    const pageCount = Math.max(1, pageObjs.length, (latin.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length)
    const { byObjId, cmapByStreamId, byFontName } = buildFontCMapIndex(objects, budget)

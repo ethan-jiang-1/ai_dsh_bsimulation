@@ -59,7 +59,7 @@ family: round6-whatif-math-parity
 
 ```diff
 diff --git b/packages/bizsim-pack/src/shared/what-if.ts a/packages/bizsim-pack/src/shared/what-if.ts
-index 3253eff1..b299c4e9 100644
+index f4678e0c..b299c4e9 100644
 --- b/packages/bizsim-pack/src/shared/what-if.ts
 +++ a/packages/bizsim-pack/src/shared/what-if.ts
 @@ -145,7 +145,7 @@ export const UNIT_CURRENCY_PATTERNS: readonly (readonly [string, RegExp])[] = [
@@ -94,17 +94,7 @@ index 3253eff1..b299c4e9 100644
    let period: UnitSpec['period'] = null
    if (/\/\s*(?:years?|yrs?)\b|\b(?:years?|yr|yrs|yearly|annual|annually)\b|(?:\/|每|按)\s*年|年度/i.test(text)) period = 'year'
    else if (/\/\s*(?:quarters?|qtrs?)\b|\b(?:quarters?|qtr|qtrs|quarterly)\b|(?:\/|每|按)\s*季|季度/i.test(text)) period = 'quarter'
-@@ -284,9 +277,6 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
-       if (formulaRef === 'calc.ltv.v1' && spec.period && spec.period !== 'month') {
-         return `${formulaRef} arpu unit "${spec.raw}" must be monthly to match lifetime_months`
-       }
--      if (formulaRef === 'calc.revenue.v1' && spec.period !== null) {
--        return `${formulaRef} arpu unit "${spec.raw}" must not carry a period when customers has no period`
--      }
-     }
-   }
-   if (formulaRef === 'calc.ltv.v1') {
-@@ -298,9 +288,6 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
+@@ -295,9 +288,6 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
    const countParam = UNIT_COUNT_PIN[formulaRef]
    if (countParam) {
      const countSpec = parseUnitSpec(inputUnits[countParam])
