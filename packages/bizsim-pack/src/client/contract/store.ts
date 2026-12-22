@@ -311,7 +311,7 @@ export function load(key: string): void {
       } else {
         current.syncStale = current.data !== null
       }
-      if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
+      if (/^session:/.test(key) && TERMINAL_FAILURE_CODES.has(current.failure.code)) {
         const missSid = key.slice('session:'.length)
         passiveSeeded.delete(missSid)
         passiveBySession.set(missSid, { data: null, noCase: true })

@@ -665,9 +665,13 @@ function validateEnterTarget(
       error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
     }
   }
-  if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` }
-  if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }
-  if (lstatOrNull(run)?.isSymbolicLink()) return { error: 'symlinked run directory is refused' }
+  // Resolve trailing slashes before lstat so `<symlink>/` cannot bypass symlink detection (BUG-1047).
+  const normalizedRun = path.resolve(run)
+  if (lstatOrNull(normalizedRun)?.isSymbolicLink()) {
+    return { error: 'symlinked run directory outside workspace is refused' }
+  }
+  if (!isRunDir(normalizedRun)) return { error: `run ${normalizedRun} is not a run bundle` }
+  if (!runInsideWorkspace(normalizedRun, workspace)) return { error: `run ${normalizedRun} is outside ${workspace}/runs` }
   let owner: string | null
   try {
     owner = sessionOwnerOf(run)

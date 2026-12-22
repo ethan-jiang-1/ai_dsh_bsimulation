@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-cockpit-and-client-truth
 family: round6-client-state-sync
 ---
 
@@ -51,7 +51,91 @@ Boundary: 网络断开、超时、HTTP `5xx` 等瞬态失败仍须保留 `curren
 
 ## 红绿证据
 
-- 待修（当前状态 `调查中`）。
+fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth`)
+
+- 先红: `pnpm exec vitest run tests/contracts/cockpit-client-store.spec.ts -t "terminal not-a-run and state-unreadable responses clear stale projection data"` -> fail before `477abd70` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/contracts/cockpit-client-store.spec.ts -t "terminal not-a-run and state-unreadable responses clear stale projection data"` -> pass at `477abd70`
+- 变异: `pnpm backlog:prove-red BUG-1039-store-retains-stale-data-on-terminal-errors` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/format.ts a/packages/bizsim-pack/src/client/contract/format.ts
+index 8d6be923..dadb7a83 100644
+--- b/packages/bizsim-pack/src/client/contract/format.ts
++++ a/packages/bizsim-pack/src/client/contract/format.ts
+@@ -200,21 +200,10 @@ export function askWithRecorded(b?: ProjectionBrief | null, p?: ProjectionData |
+           }
+         })
+         ask.options = kept
+-        const rawRec = ask.recommended
+-        if (typeof rawRec === 'number' && Number.isInteger(rawRec) && rawRec >= 0) {
+-          const intended = authored[rawRec]
+-          const match = intended
+-            ? kept.find(item => (
+-              (intended.protocol_option && item.protocol_option === intended.protocol_option)
+-              || (intended.label && item.label === intended.label)
+-            ))
+-            : undefined
+-          ask.recommended = match ? (match.label || match.protocol_option || null) : null
+-        } else if (rawRec) {
+-          const stillPresent = kept.some(item => item.label === rawRec || item.protocol_option === rawRec)
++        if (ask.recommended) {
++          const rec = ask.recommended
++          const stillPresent = kept.some(item => item.label === rec || item.protocol_option === rec)
+           if (!stillPresent) ask.recommended = null
+-        } else if (rawRec === '') {
+-          ask.recommended = null
+         }
+       }
+     }
+@@ -298,9 +287,6 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
+   if (code === 'run-set-as-workspace') {
+     return { kind: 'run-set', workspace: failure?.workspace ?? null }
+   }
+-  if (code === 'not-a-run' || code === 'state-unreadable' || code === 'state-invalid' || code === 'symlink-run' || code === 'symlink-runs') {
+-    return { kind: 'error', code, detail: typeof view.error === 'string' ? view.error : '' }
+-  }
+   if (view.data && view.data.code === 'no-run') return { kind: 'no-case' }
+   if (view.data) return { kind: 'ready', data: view.data, stale: Boolean(view.syncStale), lastSuccessAt: view.lastSuccessAt ?? null }
+   if (view.loading) return { kind: 'loading' }
+diff --git b/packages/bizsim-pack/src/client/contract/store.ts a/packages/bizsim-pack/src/client/contract/store.ts
+index d535d1ea..203d90fb 100644
+--- b/packages/bizsim-pack/src/client/contract/store.ts
++++ a/packages/bizsim-pack/src/client/contract/store.ts
+@@ -245,16 +245,6 @@ export function projectionUrl(key: string, detail?: string): string {
+   return detail ? `${base}&detail=${detail}` : base
+ }
+ 
+-const TERMINAL_FAILURE_CODES = new Set([
+-  'no-run',
+-  'no-case',
+-  'not-a-run',
+-  'state-unreadable',
+-  'state-invalid',
+-  'symlink-run',
+-  'symlink-runs',
+-])
+-
+ export function load(key: string): void {
+   const current = entry(key)
+   const token = begin(current.seq, storeGeneration)
+@@ -304,7 +294,7 @@ export function load(key: string): void {
+         ...(errObj?.workspace ? { workspace: errObj.workspace } : {}),
+       }
+       current.loading = false
+-      if (TERMINAL_FAILURE_CODES.has(current.failure.code)) {
++      if (current.failure.code === 'no-run' || current.failure.code === 'no-case') {
+         current.data = null
+         current.syncStale = false
+         current.lastSuccessAt = null
+@@ -336,7 +326,6 @@ export function subscribe(key: string, listener: (next: ProjectionViewState) =>
+     current.listeners = current.listeners.filter(item => item !== listener)
+     if (current.listeners.length === 0) {
+       current.started = false
+-      bump(current.seq)
+       pause(key)
+       subscribeHooks.slice().forEach((fn) => { fn(key, false) })
+     }
+```
 
 ## 修复关联
 

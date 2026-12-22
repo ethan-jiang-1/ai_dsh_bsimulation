@@ -134,7 +134,9 @@ test('v8 projection.process.gates uses the versioned phase-gate table', () => {
 // BUG-1037 regression
 test('G18 escaping symlinks stay out of readErrors and redact external targets', () => {
   const root = tempDir('bsim-bug1037-')
-  const secret = path.join(root, 'secret.txt')
+  const spacedDir = path.join(root, 'My Documents')
+  fs.mkdirSync(spacedDir, { recursive: true })
+  const secret = path.join(spacedDir, 'secret.txt')
   fs.writeFileSync(secret, 'secret\n')
   const runDir = path.join(root, 'runs', 'case-g18')
   initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })

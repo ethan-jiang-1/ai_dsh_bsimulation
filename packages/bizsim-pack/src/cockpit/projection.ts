@@ -216,8 +216,8 @@ export function portableProjectionText(runDir: string, text: string): string {
     if (root === path.parse(root).root) continue
     shown = shown.split(`${root}${path.sep}`).join('').split(root).join('.')
   }
-  // Redact external symlink targets in G18 diagnostics (`symlink <rel> -> <hostPath> leaves ...`).
-  return shown.replace(/(symlink\s+\S+\s*->\s*)\S+(\s+leaves the case root)/g, '$1<external>$2')
+  // Redact external symlink targets (including paths with spaces) in G18 diagnostics.
+  return shown.replace(/(symlink\s+.+?\s*->\s*).+?(\s+leaves the case root)/g, '$1<external>$2')
 }
 
 /** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */

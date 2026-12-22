@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-cockpit-and-client-truth
 family: round6-client-state-sync
 ---
 
@@ -54,7 +54,27 @@ Boundary: 首次同步与重试都必须仅合并 `{ locale }`（保留远端 `p
 
 ## 红绿证据
 
-- 待修（当前状态 `调查中`）。
+fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth`)
+
+- 先红: `pnpm exec vitest run tests/contracts/cockpit-settings-client.spec.ts -t "syncSettingsLocale retry preserves concurrent remote pace updates"` -> fail before `477abd70` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/contracts/cockpit-settings-client.spec.ts -t "syncSettingsLocale retry preserves concurrent remote pace updates"` -> pass at `477abd70`
+- 变异: `pnpm backlog:prove-red BUG-1038-locale-retry-overwrites-concurrent-settings` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/settings.ts a/packages/bizsim-pack/src/client/contract/settings.ts
+index ad22dcb6..cc9c6e6b 100644
+--- b/packages/bizsim-pack/src/client/contract/settings.ts
++++ a/packages/bizsim-pack/src/client/contract/settings.ts
+@@ -465,7 +465,7 @@ export function syncSettingsLocale(workspace: string | null | undefined, locale:
+   }
+   current.localeSyncing = true
+   const syncGeneration = settingsGeneration.value
+-  const localePatch: Partial<RunSettings> = { locale: next.locale }
++  const localePatch: Partial<RunSettings> | null = current.localeRetryCount === 0 ? { locale: next.locale } : null
+   void saveSettings(workspace, next, localePatch).then((saved) => {
+     if (syncGeneration !== settingsGeneration.value) return
+     current.localeSyncing = false
+```
 
 ## 修复关联
 

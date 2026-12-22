@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-cockpit-and-client-truth
 family: round6-client-state-sync
 ---
 
@@ -51,7 +51,52 @@ Boundary: 当仍有其他订阅者存活时，退订其中一个订阅者不得�
 
 ## 红绿证据
 
-- 待修（当前状态 `调查中`）。
+fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth`)
+
+- 先红: `pnpm exec vitest run tests/contracts/cockpit-client-store.spec.ts -t "late projection response after last unsubscribe does not mutate cache or fire dataHooks"` -> fail before `477abd70` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/contracts/cockpit-client-store.spec.ts -t "late projection response after last unsubscribe does not mutate cache or fire dataHooks"` -> pass at `477abd70`
+- 变异: `pnpm backlog:prove-red BUG-1040-store-late-resolve-after-unsubscribe` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/store.ts a/packages/bizsim-pack/src/client/contract/store.ts
+index d535d1ea..203d90fb 100644
+--- b/packages/bizsim-pack/src/client/contract/store.ts
++++ a/packages/bizsim-pack/src/client/contract/store.ts
+@@ -245,16 +245,6 @@ export function projectionUrl(key: string, detail?: string): string {
+   return detail ? `${base}&detail=${detail}` : base
+ }
+ 
+-const TERMINAL_FAILURE_CODES = new Set([
+-  'no-run',
+-  'no-case',
+-  'not-a-run',
+-  'state-unreadable',
+-  'state-invalid',
+-  'symlink-run',
+-  'symlink-runs',
+-])
+-
+ export function load(key: string): void {
+   const current = entry(key)
+   const token = begin(current.seq, storeGeneration)
+@@ -304,7 +294,7 @@ export function load(key: string): void {
+         ...(errObj?.workspace ? { workspace: errObj.workspace } : {}),
+       }
+       current.loading = false
+-      if (TERMINAL_FAILURE_CODES.has(current.failure.code)) {
++      if (current.failure.code === 'no-run' || current.failure.code === 'no-case') {
+         current.data = null
+         current.syncStale = false
+         current.lastSuccessAt = null
+@@ -336,7 +326,6 @@ export function subscribe(key: string, listener: (next: ProjectionViewState) =>
+     current.listeners = current.listeners.filter(item => item !== listener)
+     if (current.listeners.length === 0) {
+       current.started = false
+-      bump(current.seq)
+       pause(key)
+       subscribeHooks.slice().forEach((fn) => { fn(key, false) })
+     }
+```
 
 ## 修复关联
 

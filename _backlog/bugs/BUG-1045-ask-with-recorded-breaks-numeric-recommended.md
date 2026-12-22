@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-cockpit-and-client-truth
 family: round6-client-state-sync
 ---
 
@@ -56,7 +56,53 @@ Boundary: 字符串 `label`/`protocol_option` 推荐及越界/已移除选项的
 
 ## 红绿证据
 
-- 待修（当前状态 `调查中`）。
+fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth`)
+
+- 先红: `pnpm exec vitest run tests/contracts/cockpit-client.spec.ts -t "askWithRecorded resolves numeric recommended indices before filtering options"` -> fail before `477abd70` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/contracts/cockpit-client.spec.ts -t "askWithRecorded resolves numeric recommended indices before filtering options"` -> pass at `477abd70`
+- 变异: `pnpm backlog:prove-red BUG-1045-ask-with-recorded-breaks-numeric-recommended` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/format.ts a/packages/bizsim-pack/src/client/contract/format.ts
+index 8d6be923..dadb7a83 100644
+--- b/packages/bizsim-pack/src/client/contract/format.ts
++++ a/packages/bizsim-pack/src/client/contract/format.ts
+@@ -200,21 +200,10 @@ export function askWithRecorded(b?: ProjectionBrief | null, p?: ProjectionData |
+           }
+         })
+         ask.options = kept
+-        const rawRec = ask.recommended
+-        if (typeof rawRec === 'number' && Number.isInteger(rawRec) && rawRec >= 0) {
+-          const intended = authored[rawRec]
+-          const match = intended
+-            ? kept.find(item => (
+-              (intended.protocol_option && item.protocol_option === intended.protocol_option)
+-              || (intended.label && item.label === intended.label)
+-            ))
+-            : undefined
+-          ask.recommended = match ? (match.label || match.protocol_option || null) : null
+-        } else if (rawRec) {
+-          const stillPresent = kept.some(item => item.label === rawRec || item.protocol_option === rawRec)
++        if (ask.recommended) {
++          const rec = ask.recommended
++          const stillPresent = kept.some(item => item.label === rec || item.protocol_option === rec)
+           if (!stillPresent) ask.recommended = null
+-        } else if (rawRec === '') {
+-          ask.recommended = null
+         }
+       }
+     }
+@@ -298,9 +287,6 @@ export function projectionState(view?: ProjectionViewState | null): ProjectionUi
+   if (code === 'run-set-as-workspace') {
+     return { kind: 'run-set', workspace: failure?.workspace ?? null }
+   }
+-  if (code === 'not-a-run' || code === 'state-unreadable' || code === 'state-invalid' || code === 'symlink-run' || code === 'symlink-runs') {
+-    return { kind: 'error', code, detail: typeof view.error === 'string' ? view.error : '' }
+-  }
+   if (view.data && view.data.code === 'no-run') return { kind: 'no-case' }
+   if (view.data) return { kind: 'ready', data: view.data, stale: Boolean(view.syncStale), lastSuccessAt: view.lastSuccessAt ?? null }
+   if (view.loading) return { kind: 'loading' }
+```
 
 ## 修复关联
 

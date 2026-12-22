@@ -1026,6 +1026,27 @@ test('POST /bizsim/run-settings returns portable 400 on symlinked settings and m
   assert.equal(intakeRes.status, 400)
   assert.equal(intakeRes.json?.code, 'invalid-workspace')
   assert.ok(!(intakeRes.json?.error ?? '').includes(missing), 'intake/import must not leak workspace path')
+
+  const symWs = path.join(root, 'ws-sym-post-settings')
+  fs.mkdirSync(symWs, { recursive: true })
+  fs.symlinkSync(runs, path.join(symWs, 'runs'), 'dir')
+  const symSettingsRes = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: symWs, settings: { pace: 'fast' } },
+  })
+  assert.equal(symSettingsRes.status, 400)
+  assert.equal(symSettingsRes.json?.code, 'symlink-runs')
+  assert.ok(!(symSettingsRes.json?.error ?? '').includes(symWs), 'run-settings symlink-runs must not leak ws path')
+  assert.ok(!(symSettingsRes.json?.error ?? '').includes(runs), 'run-settings symlink-runs must not leak target path')
+
+  const symNewRes = await callRoute(routes, '/bizsim/cases/new', {
+    method: 'POST',
+    body: { question: 'q', bpText: '# BP\n', workspace: symWs },
+  })
+  assert.equal(symNewRes.status, 400)
+  assert.equal(symNewRes.json?.code, 'symlink-runs')
+  assert.ok(!(symNewRes.json?.error ?? '').includes(symWs), 'cases/new symlink-runs must not leak ws path')
+  assert.ok(!(symNewRes.json?.error ?? '').includes(runs), 'cases/new symlink-runs must not leak target path')
 })
 
 // BUG-1046 regression
@@ -1080,4 +1101,18 @@ test('read routes reject symlink runs before isRunDir and session enter rejects 
   })
   assert.equal(enterRes.status, 400)
   assert.match(enterRes.json?.error ?? '', /symlink/i)
+
+  const enterSlashRes = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { sessionId: 's-sym', run: `${symToRun}/`, mode: 'bind' },
+  })
+  assert.equal(enterSlashRes.status, 400)
+  assert.match(enterSlashRes.json?.error ?? '', /symlink/i)
+
+  const enterNonRunSym = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { sessionId: 's-sym', run: symToNonRun, mode: 'bind' },
+  })
+  assert.equal(enterNonRunSym.status, 400)
+  assert.match(enterNonRunSym.json?.error ?? '', /symlink/i)
 })

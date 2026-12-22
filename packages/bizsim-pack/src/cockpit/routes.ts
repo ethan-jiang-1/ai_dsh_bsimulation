@@ -598,13 +598,21 @@ function newCaseRoute(
       const code = errorCodeOf(error)
       const rawMessage = errorMessageOf(error)
       emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.cases.new', code, message: rawMessage })
-      const portable = /already exists/i.test(rawMessage)
-        ? 'case already exists for that slug'
-        : /inside the DSH home/i.test(rawMessage)
-          ? 'workspace is inside the DSH home; choose a project directory outside it'
-          : /workspace/i.test(rawMessage) && /(?:does not exist|not a directory|inside|root|protected)/i.test(rawMessage)
-            ? 'workspace is unavailable or protected'
-            : rawMessage
+      const portable = code === 'symlink-runs'
+        ? 'symlinked runs directory is refused'
+        : code === 'runs-not-directory'
+          ? 'runs path is not a directory'
+          : /already exists/i.test(rawMessage)
+            ? 'case already exists for that slug'
+            : /inside the DSH home/i.test(rawMessage)
+              ? 'workspace is inside the DSH home; choose a project directory outside it'
+              : /run bundle, not a project directory/i.test(rawMessage)
+                ? 'workspace is a run bundle, not a project directory'
+                : /run set, not a project directory/i.test(rawMessage)
+                  ? 'workspace is a run set, not a project directory'
+                  : /workspace/i.test(rawMessage) && /(?:does not exist|not a directory|inside|root|protected)/i.test(rawMessage)
+                    ? 'workspace is unavailable or protected'
+                    : rawMessage
       send(res, 400, code !== undefined ? { error: portable, code } : { error: portable })
     }
   }
@@ -759,6 +767,13 @@ function runSettingsRoute(
         send(res, 500, {
           error: 'runs/_run-settings.json is unreadable; repair or delete it and retry',
           code: 'settings-unreadable',
+        })
+        return
+      }
+      if (code === 'symlink-runs' || code === 'runs-not-directory') {
+        send(res, 400, {
+          error: code === 'symlink-runs' ? 'symlinked runs directory is refused' : 'runs path is not a directory',
+          code,
         })
         return
       }
@@ -1173,9 +1188,9 @@ function bindRoute(ctx: CockpitRouteContext, handler: RouteHandler): RouteHandle
   return function bound(req, res) {
     if (req.url && /[?&]session=/.test(req.url)) {
       const url = new URL(req.url, 'http://localhost')
-      const explicitRun = url.searchParams.get('run')
+      const allRuns = url.searchParams.getAll('run')
       const sessionId = url.searchParams.get('session') ?? ''
-      if ((!explicitRun || explicitRun.trim() === '') && sessionId) {
+      if (allRuns.every(v => v.trim() === '') && sessionId) {
         let agent: unknown = null
         try {
           const rawAgents = hostService(ctx, 'agents')

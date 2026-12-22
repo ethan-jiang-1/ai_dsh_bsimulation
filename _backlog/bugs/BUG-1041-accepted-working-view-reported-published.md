@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-cockpit-and-client-truth
 family: round6-cockpit-projection-truth
 ---
 
@@ -52,7 +52,71 @@ Boundary: 真正已收口且已发布的闭案状态（以及 `publish.verified`
 
 ## 红绿证据
 
-- 待修（当前状态 `调查中`）。
+fix commit: `477abd70` (base `953f22d7`, change `round6-cockpit-and-client-truth`)
+
+- 先红: `pnpm exec vitest run tests/lib/cockpit/round2-projection-truth.spec.ts -t "accepted_working_view and closed blocked runs are not reported as published"` -> fail before `477abd70` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/cockpit/round2-projection-truth.spec.ts -t "accepted_working_view and closed blocked runs are not reported as published"` -> pass at `477abd70`
+- 变异: `pnpm backlog:prove-red BUG-1041-accepted-working-view-reported-published` (reverse patch embedded below)
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
+index 6706ac84..359d7b98 100644
+--- b/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
++++ a/packages/bizsim-pack/src/cockpit/projection-enrichment.ts
+@@ -8,7 +8,7 @@ import {
+   retryExhausted,
+ } from '../lib/decisions.ts'
+ import { planDigest } from '../lib/digest.ts'
+-import { GrammarError, parseDocument, tableRows } from '../lib/document.ts'
++import { parseDocument, tableRows } from '../lib/document.ts'
+ import { pendingBlockRequest } from '../lib/ledger.ts'
+ import { validationVerdict } from '../lib/md.ts'
+ import { compareAgentPack } from '../lib/pack-id.ts'
+@@ -47,11 +47,6 @@ export interface ProjectionEnrichment {
+ function recordReadFailure(errors: string[], label: string, error: unknown): void {
+   if (!isArtifactReadError(error)) throw error
+   const line = `${label}: ${fsFailureClauseOf(error)}`
+-  const sink = errors as string[] & { gate?: string[] }
+-  if (error instanceof GrammarError && sink.gate) {
+-    if (!sink.gate.includes(line)) sink.gate.push(line)
+-    return
+-  }
+   if (!errors.includes(line)) errors.push(line)
+ }
+ 
+@@ -193,20 +188,7 @@ function collectPublishState(
+   const receiptFile = path.join(runDir, 'logs/present.jsonl')
+   try {
+     if (files.exists(receiptFile)) {
+-      const lines = files.read(receiptFile).split('\n').filter(line => line.trim() !== '')
+-      for (const line of lines) {
+-        try {
+-          const parsed: unknown = JSON.parse(line)
+-          if (isRecord(parsed)
+-            && parsed.schema === 1
+-            && typeof parsed.session_id === 'string' && parsed.session_id.trim() !== ''
+-            && typeof parsed.path === 'string' && parsed.path.trim() !== '') {
+-            receiptCount += 1
+-          }
+-        } catch {
+-          // Ignore corrupt JSONL lines in receipt count.
+-        }
+-      }
++      receiptCount = files.read(receiptFile).split('\n').filter(line => line.trim() !== '').length
+       const sessionId = typeof state.session_id === 'string' && state.session_id.trim() !== '' ? state.session_id : null
+       if (sessionId !== null) {
+         finalReceipt = findPresentReceipt(runDir, sessionId, 'deliverables/FINAL.md') !== null
+@@ -218,7 +200,8 @@ function collectPublishState(
+   const status = typeof state.status === 'string' ? state.status : ''
+   const closedUnpublished = state.phase === 'closed' && status === 'closed_unpublished'
+   const acceptedWorkingView = state.phase === 'closed' && status === 'accepted_working_view'
+-  const published = acceptedWorkingView
++  const superseded = state.phase === 'closed' && status === 'superseded'
++  const published = state.phase === 'closed' && !closedUnpublished && !superseded
+   const finalIsFile = finalInfo.exists && !errors.some(line => /^deliverables\/FINAL\.md:/.test(line))
+   return {
+     published,
+```
 
 ## 修复关联
 

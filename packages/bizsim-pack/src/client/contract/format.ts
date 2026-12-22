@@ -205,8 +205,9 @@ export function askWithRecorded(b?: ProjectionBrief | null, p?: ProjectionData |
           const intended = authored[rawRec]
           const match = intended
             ? kept.find(item => (
-              (intended.protocol_option && item.protocol_option === intended.protocol_option)
-              || (intended.label && item.label === intended.label)
+              intended.protocol_option
+                ? item.protocol_option === intended.protocol_option
+                : Boolean(intended.label && item.label === intended.label)
             ))
             : undefined
           ask.recommended = match ? (match.label || match.protocol_option || null) : null
