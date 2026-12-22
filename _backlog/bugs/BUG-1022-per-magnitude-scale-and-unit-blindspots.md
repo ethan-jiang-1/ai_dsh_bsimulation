@@ -55,7 +55,7 @@ family: round6-whatif-math-parity
 - 先红: 反向补丁回退生产修复后 `tests/lib/method/round1-numeric-truth.spec.ts :: rejects per-magnitude denominator scaling and mismatched count/stock units` 失败（见 `pnpm backlog:prove-red BUG-1022-per-magnitude-scale-and-unit-blindspots`）。
 - 后绿: 恢复修复后同一回归测试通过。
 - 变异: `pnpm backlog:prove-red BUG-1022-per-magnitude-scale-and-unit-blindspots`（反向补丁见下）。
-- （注： 周期与   周期保留既有  与  契约。）
+- （注：`calc.runway.v1` 周期与 `calc.revenue.v1` `arpu` 周期保留既有 `round1-numeric-truth.spec.ts:64` 与 `cockpit-charts-whatif.spec.ts:514` 契约。）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/shared/what-if.ts a/packages/bizsim-pack/src/shared/what-if.ts

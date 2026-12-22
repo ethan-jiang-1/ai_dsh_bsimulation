@@ -54,7 +54,7 @@ family: round6-pdf-parser-bounds
 - 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: PDF detects /Encrypt without space and with hex name escapes` 失败（见 `pnpm backlog:prove-red BUG-1018-pdf-encrypt-detection-bypass`）。
 - 后绿: 恢复修复后同一回归测试通过。
 - 变异: `pnpm backlog:prove-red BUG-1018-pdf-encrypt-detection-bypass`（反向补丁见下）。
-- （注：第 3 项 >64B trailer 间隔保留既有    窗口契约，待独立人类决策。）
+- （注：第 3 项 >64B trailer 间隔保留既有 `tests/lib/run/round2-parser-budgets.e2e.ts:540` `BUG-933` `< 64` 窗口契约，待独立人类决策。）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-pdf.ts a/packages/bizsim-pack/src/lib/ingest-pdf.ts
