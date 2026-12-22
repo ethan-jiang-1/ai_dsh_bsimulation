@@ -129,6 +129,17 @@ test('run-silent --timeout stops the whole process group', () => {
 
 test('run-silent watchdog exits cleanly without orphaning sleep or converting exit 1 into 124', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'run-silent-watchdog-'))
+  const listWatchdogSleeps = (): number[] => {
+    const ps = spawnSync('ps', ['-ax', '-o', 'pid,command='], { encoding: 'utf8' })
+    return ps.stdout
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => /\bsleep 47$/.test(line))
+      .map(line => Number(line.split(/\s+/)[0]))
+      .filter(pid => Number.isInteger(pid) && pid > 0)
+  }
+  const before = new Set(listWatchdogSleeps())
+  let leaked: number[] = []
   try {
     const fast = spawnSync('bash', ['tools/dev/run-silent.sh', '--timeout', '47', 'fast-pass', 'true'], {
       cwd: ROOT,
@@ -136,9 +147,8 @@ test('run-silent watchdog exits cleanly without orphaning sleep or converting ex
       encoding: 'utf8',
     })
     assert.equal(fast.status, 0, fast.stderr)
-    const ps = spawnSync('ps', ['-ax', '-o', 'pid,ppid,pgid,command='], { encoding: 'utf8' })
-    const matches = ps.stdout.split('\n').filter(line => /\bsleep 47$/.test(line.trim()))
-    assert.deepEqual(matches, [], `watchdog sleep child must not be orphaned after fast exit: ${matches.join('; ')}`)
+    leaked = listWatchdogSleeps().filter(pid => !before.has(pid))
+    assert.deepEqual(leaked, [], `watchdog sleep child must not be orphaned after fast exit: ${leaked.join(', ')}`)
 
     // Align exit-1 just past the next wall-clock second boundary so old `elapsed >= timeout_s`
     // misclassified a natural exit 1 as timeout 124 while the 1s watchdog has not fired yet.
@@ -161,6 +171,13 @@ test('run-silent watchdog exits cleanly without orphaning sleep or converting ex
     )
     assert.equal(race.status, 1, `expected legitimate exit 1 (not 124): ${race.stderr}`)
   } finally {
+    for (const pid of leaked) {
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch {
+        // Already exited.
+      }
+    }
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
