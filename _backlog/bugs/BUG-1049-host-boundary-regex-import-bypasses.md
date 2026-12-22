@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P0
 source: toolchain
@@ -54,9 +54,40 @@ Expected output: `ok: false` with 6 violations naming `bad1.ts`, `bad2.ts`, `bad
 
 ## 红绿证据
 
-- 先红: 待落修时补齐（当前 `调查中`）
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1049`（反向补丁待落修时填）
+- 先红: 反向补丁回退生产修复后 `tests/checks/gates/repo-gates.test.ts :: host-boundary rejects side-effect, require, commented dynamic import, and resolve forms` 失败（见 `prove-red --batch`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1049-host-boundary-regex-import-bypasses`（反向补丁见下）。
+
+```diff
+diff --git b/checks/gates/host-boundary.ts a/checks/gates/host-boundary.ts
+index b056ccb4..f698cb3e 100644
+--- b/checks/gates/host-boundary.ts
++++ a/checks/gates/host-boundary.ts
+@@ -59,20 +59,19 @@ export function checkHostBoundary(root: string): { ok: boolean; errors: string[]
+     const rel = path.relative(root, file)
+     const packRel = path.relative(pack, file)
+     const text = fs.readFileSync(file, 'utf8')
+-    const specs = collectModuleSpecifiers(rel, text)
+-    if (specs.some(spec => /(?:^|[\\/])vendor[\\/]dsh(?:[\\/]|$)/.test(spec))) {
++    if (/from\s+['"][^'"]*vendor\/dsh/.test(text) || /import\s*\(['"][^'"]*vendor\/dsh/.test(text)) {
+       errors.push(
+         `${rel} imports vendor/dsh internals `
+         + '(remove the vendor/dsh import; record host gaps in _backlog/issues/ and consume public DSH slots instead)',
+       )
+     }
+-    if (packRel.startsWith('src/') && specs.some(spec => /(?:^|[\\/])scripts[\\/]bsim(?:[\\/]|$)/.test(spec))) {
++    if (packRel.startsWith('src/') && /from\s+['"][^'"]*scripts\/bsim/.test(text)) {
+       errors.push(
+         `${rel} imports the CLI tree from the host half `
+         + '(extract shared helpers into packages/bizsim-pack/src/lib/ instead)',
+       )
+     }
+-    for (const spec of specs) {
++    for (const spec of collectModuleSpecifiers(rel, text)) {
+       const rootPkg = toRootPackageName(spec)
+       if (experimentalSet.has(rootPkg)) {
+         errors.push(
+```
 
 ## 修复关联
 

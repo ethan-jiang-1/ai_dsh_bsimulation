@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: toolchain
@@ -51,9 +51,38 @@ Expected output: `baselineRelaxationProblems` reports a protected baseline relax
 
 ## 红绿证据
 
-- 先红: 待落修时补齐（当前 `调查中`）
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1056`（反向补丁待落修时填）
+- 先红: 反向补丁回退生产修复后 `tests/checks/gates/baseline-guard.test.ts :: baseline-guard rejects appended oxlint overrides that disable or downgrade rules` 失败（见 `prove-red --batch`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1056-baseline-guard-appended-oxlint-override`（反向补丁见下）。
+
+```diff
+diff --git b/checks/quality/baseline-guard.ts a/checks/quality/baseline-guard.ts
+index 7c1df8c6..b474ca61 100644
+--- b/checks/quality/baseline-guard.ts
++++ a/checks/quality/baseline-guard.ts
+@@ -387,21 +387,6 @@ function checkLintRulesetRelaxation(baseRaw: unknown, currRaw: unknown, errors:
+   for (let index = 0; index < baseOverrides.length; index += 1) {
+     checkLintOverrideRelaxation(index, baseOverrides[index], currOverrides[index], errors)
+   }
+-  const errorRank = LINT_RULE_RANK.error ?? 2
+-  for (let index = baseOverrides.length; index < currOverrides.length; index += 1) {
+-    const added = currOverrides[index]
+-    if (!isPlainRecord(added) || !isPlainRecord(added.rules)) continue
+-    for (const rule of Object.keys(added.rules).sort()) {
+-      const rawLevel = added.rules[rule]
+-      const level = typeof rawLevel === 'string' ? rawLevel : ''
+-      const rank = LINT_RULE_RANK[level] ?? -1
+-      if (rank < errorRank) {
+-        errors.push(
+-          `${BASELINE_PATHS.lintRuleset} (override[${index}]): appended override sets ${rule} to ${level || String(rawLevel)} (${RELAX_HINT})`,
+-        )
+-      }
+-    }
+-  }
+ }
+ 
+ /** Detect unidirectional relaxation across the active baseline JSON ledgers. */
+```
 
 ## 修复关联
 

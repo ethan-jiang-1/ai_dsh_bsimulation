@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: toolchain
@@ -54,9 +54,25 @@ Expected output: `static-shapes` rejects `a.ts`, `b.ts`, `c.ts`, and `d.ts` with
 
 ## 红绿证据
 
-- 先红: 待落修时补齐（当前 `调查中`）
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1055`（反向补丁待落修时填）
+- 先红: 反向补丁回退生产修复后 `tests/checks/gates/static-shapes.test.ts :: static-shapes rejects block-comment ts-ignore, ts-expect-error, and ts-nocheck suppressions` 失败（见 `prove-red --batch`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1055-static-shapes-block-comment-ts-suppression`（反向补丁见下）。
+
+```diff
+diff --git b/checks/gates/static-shapes.ts a/checks/gates/static-shapes.ts
+index 8712ffa6..c24226a2 100644
+--- b/checks/gates/static-shapes.ts
++++ a/checks/gates/static-shapes.ts
+@@ -153,7 +153,7 @@ function runTscAsync(
+  */
+ const FORBIDDEN_SUPPRESSION = new RegExp(
+   [
+-    String.raw`(?:\/\/|\/\*\*?)\s*@ts-(?:ignore|expect-error|nocheck)\b`,
++    String.raw`\/\/\s*@ts-(?:ignore|expect-error|nocheck)\b`,
+     String.raw`\/\*\s*eslint-disable\b`,
+     String.raw`\/\/\s*eslint-disable(?:-next-line|-line)?\b`,
+     String.raw`\/\*\s*oxlint-disable\b`,
+```
 
 ## 修复关联
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: toolchain
@@ -58,9 +58,57 @@ Expected output: `ok: false` reporting both `<tmp>/tools/bad.sh` and `<tmp>/tool
 
 ## 红绿证据
 
-- 先红: 待落修时补齐（当前 `调查中`）
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1059`（反向补丁待落修时填）
+- 先红: 反向补丁回退生产修复后 `tests/checks/gates/repo-gates.test.ts :: dev-isolation rejects braced HOME, homedir join, and alternate port 3080 spellings` 失败（见 `prove-red --batch`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1059-dev-isolation-literal-bypass`（反向补丁见下）。
+
+```diff
+diff --git b/checks/gates/dev-isolation.ts a/checks/gates/dev-isolation.ts
+index a4a10bff..6543369c 100644
+--- b/checks/gates/dev-isolation.ts
++++ a/checks/gates/dev-isolation.ts
+@@ -34,34 +34,19 @@ export function checkDevIsolation(root: string): { ok: boolean; errors: string[]
+     }
+     codeFiles.push(...found)
+   }
+-  // Build the forbidden literals/patterns by concatenation so this gate does not match itself.
+-  const dshDir = '.dsh'
+-  const globalHome = ['~', dshDir].join('/')
+-  const homeHome = ['$HOME', dshDir].join('/')
+-  const bracedHome = ['${HOME}', dshDir].join('/')
+-  const homedirJoinRe = new RegExp(`\\bhomedir\\s*\\(\\s*\\)[^\\n]*['"\`]\\/?${dshDir.replace('.', '\\.')}['"\`/]`)
+-  const globalPortRe = new RegExp(['--port', '(?:=|\\s+)', '3080\\b'].join(''))
+-  // Allow only isolation guard files that name the global home solely to refuse it.
+-  const GLOBAL_HOME_GUARD_ALLOW = new Set([
+-    'tools/dev/lib/dev-instance.ts',
+-    'tools/dev/lib/e2e-sandbox.ts',
+-    'probes/analyze/runs.ts',
+-    'probes/e2e/session.ts',
+-  ])
++  // Build the forbidden literals by concatenation so this gate does not match itself.
++  const globalHome = ['~', '.dsh'].join('/')
++  const homeHome = ['$HOME', '.dsh'].join('/')
++  const globalPort = ['--port', '3080'].join(' ')
+   for (const file of codeFiles) {
+-    const rel = path.relative(root, file).split(path.sep).join('/')
+     const lines = fs.readFileSync(file, 'utf8').split('\n')
+       .filter(line => !line.trim().startsWith('#'))
+     for (const line of lines) {
+-      if (line.includes(globalHome) || line.includes(homeHome) || line.includes(bracedHome)) {
++      if (line.includes(globalHome) || line.includes(homeHome)) {
+         errors.push(`${path.relative(root, file)} references the global home`)
+         break
+       }
+-      if (homedirJoinRe.test(line) && !GLOBAL_HOME_GUARD_ALLOW.has(rel)) {
+-        errors.push(`${path.relative(root, file)} references the global home`)
+-        break
+-      }
+-      if (globalPortRe.test(line)) {
++      if (line.includes(globalPort)) {
+         errors.push(`${path.relative(root, file)} binds the global GUI port 3080`)
+         break
+       }
+```
 
 ## 修复关联
 

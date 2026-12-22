@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P0
 source: toolchain
@@ -53,9 +53,73 @@ Expected output: `ok: false` reporting sibling-domain layering violations (`case
 
 ## 红绿证据
 
-- 先红: 待落修时补齐（当前 `调查中`）
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1053`（反向补丁待落修时填）
+- 先红: 反向补丁回退生产修复后 `tests/checks/gates/ts-structural-guards.test.ts :: client-domain-graph catches dynamic imports, import types, and repo re-entry paths` 失败（见 `prove-red --batch`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1053-client-domain-graph-import-bypasses`（反向补丁见下）。
+
+```diff
+diff --git b/checks/gates/verify-client-domain-graph.ts a/checks/gates/verify-client-domain-graph.ts
+index 329b6828..e7a4423f 100644
+--- b/checks/gates/verify-client-domain-graph.ts
++++ a/checks/gates/verify-client-domain-graph.ts
+@@ -69,39 +69,15 @@ function domainUnitOf(rel: string): string {
+   return top
+ }
+ 
+-function stringArgText(expr: ts.Expression | undefined): string | null {
+-  if (!expr) return null
+-  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text
+-  return null
+-}
+-
+-function isModuleResolutionCall(callee: ts.LeftHandSideExpression): boolean {
+-  if (callee.kind === ts.SyntaxKind.ImportKeyword) return true
+-  if (ts.isIdentifier(callee) && callee.text === 'require') return true
+-  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'resolve') return false
+-  if (ts.isIdentifier(callee.expression) && callee.expression.text === 'require') return true
+-  return ts.isMetaProperty(callee.expression)
+-    && callee.expression.keywordToken === ts.SyntaxKind.ImportKeyword
+-    && callee.expression.name.text === 'meta'
+-}
+-
+ function collectRelativeImports(rel: string, sourceText: string): string[] {
+   const sourceFile = parseTsSourceFile(rel, sourceText)
+   const specs: string[] = []
+-  const push = (spec: string | null): void => {
+-    if (spec && spec.startsWith('.')) specs.push(spec)
+-  }
+   const visit = (node: ts.Node): void => {
+     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+       && node.moduleSpecifier
+       && ts.isStringLiteral(node.moduleSpecifier)) {
+-      push(node.moduleSpecifier.text)
+-    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+-      push(stringArgText(node.moduleReference.expression))
+-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
+-      push(node.argument.literal.text)
+-    } else if (ts.isCallExpression(node) && isModuleResolutionCall(node.expression)) {
+-      push(stringArgText(node.arguments[0]))
++      const spec = node.moduleSpecifier.text
++      if (spec.startsWith('.')) specs.push(spec)
+     }
+     ts.forEachChild(node, visit)
+   }
+@@ -110,12 +86,8 @@ function collectRelativeImports(rel: string, sourceText: string): string[] {
+ }
+ 
+ function resolveImport(rel: string, spec: string, availableSet: Set<string>): string | null {
+-  let raw = path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec))
+-  if (raw === '..' || raw.startsWith('../')) {
+-    const fromRepo = path.posix.normalize(path.posix.join(CLIENT_DIR, path.posix.dirname(rel), spec))
+-    if (!fromRepo.startsWith(`${CLIENT_DIR}/`)) return null
+-    raw = fromRepo.slice(`${CLIENT_DIR}/`.length)
+-  }
++  const raw = path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec))
++  if (raw === '..' || raw.startsWith('../')) return null
+   if (availableSet.has(raw)) return raw
+   for (const ext of ['.ts', '.tsx', '.mjs', '.js', '/index.ts', '/index.tsx', '/index.mjs']) {
+     if (availableSet.has(`${raw}${ext}`)) return `${raw}${ext}`
+```
 
 ## 修复关联
 

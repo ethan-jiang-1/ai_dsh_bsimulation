@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: toolchain
@@ -56,9 +56,176 @@ Expected output: `--only=M1` and `--files=...` select the requested subset (or e
 
 ## 红绿证据
 
-- 先红: 待落修时补齐（当前 `调查中`）
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1057`（反向补丁待落修时填）
+- 先红: 反向补丁回退生产修复后 `tests/checks/quality/mutants.test.ts :: selectMutants supports --flag=value and rejects unknown flags instead of running all` 失败（见 `prove-red --batch`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1057-mutants-runner-false-kill-and-flag-parse`（反向补丁见下）。
+
+```diff
+diff --git b/checks/mutants/run.ts a/checks/mutants/run.ts
+index bf06be58..c6917a71 100644
+--- b/checks/mutants/run.ts
++++ a/checks/mutants/run.ts
+@@ -932,8 +932,6 @@ function cleanupWorktreePool(root: string, poolDir: string, workerDirs: readonly
+   git(['worktree', 'prune'], root)
+ }
+ 
+-type SpawnOutcome = 'passed' | 'failed' | 'error'
+-
+ function spawnPassFail(
+   command: string,
+   args: readonly string[],
+@@ -941,31 +939,19 @@ function spawnPassFail(
+   env: NodeJS.ProcessEnv,
+   shell: boolean,
+   activeChildren: Set<ChildProcess>,
+-): Promise<SpawnOutcome> {
++): Promise<boolean> {
+   return new Promise((resolve) => {
+-    const child = spawn(command, [...args], { cwd, env, shell, stdio: ['ignore', 'pipe', 'pipe'] })
++    const child = spawn(command, [...args], { cwd, env, shell, stdio: 'ignore' })
+     activeChildren.add(child)
+-    let stderr = ''
+-    child.stderr?.on('data', (chunk: Buffer) => {
+-      if (stderr.length < 4096) stderr += chunk.toString('utf8')
+-    })
+     let settled = false
+-    const finish = (outcome: SpawnOutcome): void => {
++    const finish = (passed: boolean): void => {
+       if (settled) return
+       settled = true
+       activeChildren.delete(child)
+-      resolve(outcome)
++      resolve(passed)
+     }
+-    child.on('error', () => { finish('error') })
+-    child.on('close', (code, signal) => {
+-      if (signal !== null || code === null) { finish('error'); return }
+-      if (code === 0) { finish('passed'); return }
+-      if (code >= 2 && /ENOENT|SyntaxError|Cannot find module|Failed to load/i.test(stderr)) {
+-        finish('error')
+-        return
+-      }
+-      finish('failed')
+-    })
++    child.on('error', () => { finish(false) })
++    child.on('close', (code) => { finish(code === 0) })
+   })
+ }
+ 
+@@ -983,7 +969,7 @@ function runSuiteInWorktree(
+   suite: string,
+   project: VitestProject | null,
+   activeChildren: Set<ChildProcess>,
+-): Promise<SpawnOutcome> {
++): Promise<boolean> {
+   if (project !== null) {
+     const childEnv: NodeJS.ProcessEnv = { ...process.env }
+     delete childEnv.BSIM_REPO_ROOT
+@@ -1026,10 +1012,11 @@ export function suiteConfigErrors(mutants: readonly MutantSpec[], root: string =
+ }
+ 
+ export function onlySelectionErrors(argv: readonly string[], mutants: readonly MutantSpec[] = MUTANTS): string[] {
+-  const only = flagValueOf(argv, '--only')
+-  if (!only.present) return []
+-  if (!only.value) return ['--only needs a mutant id']
+-  if (!mutants.some(mutant => mutant.id === only.value)) return [`unknown mutant id: ${only.value}`]
++  const index = argv.indexOf('--only')
++  if (index < 0) return []
++  const value = argv[index + 1]
++  if (!value || value.startsWith('--')) return ['--only needs a mutant id']
++  if (!mutants.some(mutant => mutant.id === value)) return [`unknown mutant id: ${value}`]
+   return []
+ }
+ 
+@@ -1067,46 +1054,11 @@ function defaultChangedFilesSince(ref: string, root: string): ChangedFilesResult
+   return { ok: true, files }
+ }
+ 
+-const KNOWN_MUTANT_FLAGS = new Set([
+-  '--list',
+-  '--record-baseline',
+-  '--only',
+-  '--files',
+-  '--changed-since',
+-  '--workers',
+-  '--json',
+-])
+-
+ function flagValueOf(argv: readonly string[], flag: string): { present: boolean; value: string | null } {
+-  for (let i = 0; i < argv.length; i += 1) {
+-    const token = argv[i] ?? ''
+-    if (token === flag) {
+-      const value = argv[i + 1]
+-      return { present: true, value: value && !value.startsWith('--') ? value : null }
+-    }
+-    if (token.startsWith(`${flag}=`)) {
+-      const value = token.slice(flag.length + 1)
+-      return { present: true, value: value.length > 0 ? value : null }
+-    }
+-  }
+-  return { present: false, value: null }
+-}
+-
+-function unknownMutantFlags(argv: readonly string[]): string[] {
+-  const unknown: string[] = []
+-  const valueFlags = new Set(['--only', '--files', '--changed-since', '--workers'])
+-  for (let i = 0; i < argv.length; i += 1) {
+-    const token = argv[i] ?? ''
+-    if (!token.startsWith('--')) continue
+-    const eq = token.indexOf('=')
+-    const name = eq >= 0 ? token.slice(0, eq) : token
+-    if (!KNOWN_MUTANT_FLAGS.has(name)) {
+-      unknown.push(token)
+-    } else if (eq < 0 && valueFlags.has(name)) {
+-      i += 1
+-    }
+-  }
+-  return unknown
++  const index = argv.indexOf(flag)
++  if (index < 0) return { present: false, value: null }
++  const value = argv[index + 1]
++  return { present: true, value: value && !value.startsWith('--') ? value : null }
+ }
+ 
+ /** Resolve active mutant subset from `--only`, `--files`, or `--changed-since` CLI flags. */
+@@ -1115,15 +1067,6 @@ export function selectMutants(
+   mutants: readonly MutantSpec[] = MUTANTS,
+   options: MutantSelectionOptions = {},
+ ): MutantSelectionResult {
+-  const unknown = unknownMutantFlags(argv)
+-  if (unknown.length > 0) {
+-    return {
+-      mode: 'all',
+-      selected: [],
+-      errors: [`unknown flag(s): ${unknown.join(', ')}`],
+-      emptyNotice: null,
+-    }
+-  }
+   const record = argv.includes('--record-baseline')
+   const only = flagValueOf(argv, '--only')
+   const filesFlag = flagValueOf(argv, '--files')
+@@ -1218,17 +1161,13 @@ async function runPoolWorkers(
+         continue
+       }
+       fs.writeFileSync(file, applied.next, 'utf8')
+-      let outcome: SpawnOutcome = 'error'
++      let passed = false
+       try {
+-        outcome = await runSuiteInWorktree(workerDir, mutant.suite, projectBySuite.get(mutant.suite) ?? null, activeChildren)
++        passed = await runSuiteInWorktree(workerDir, mutant.suite, projectBySuite.get(mutant.suite) ?? null, activeChildren)
+       } finally {
+         fs.writeFileSync(file, original, 'utf8')
+       }
+-      results[index] = {
+-        ...mutant,
+-        result: outcome === 'passed' ? 'SURVIVED' : outcome === 'failed' ? 'KILLED' : 'INVALID',
+-        detail: mutant.suite,
+-      }
++      results[index] = { ...mutant, result: passed ? 'SURVIVED' : 'KILLED', detail: mutant.suite }
+     }
+   }
+   await Promise.all(workerDirs.map(workerDir => runOneWorker(workerDir)))
+```
 
 ## 修复关联
 

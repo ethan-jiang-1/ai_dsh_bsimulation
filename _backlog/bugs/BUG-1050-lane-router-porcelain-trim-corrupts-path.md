@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P0
 source: toolchain
@@ -58,9 +58,44 @@ Expected output: `["packages/bizsim-pack/scaffold/AGENTS.md"]` routed to `pack` 
 
 ## 红绿证据
 
-- 先红: 待落修时补齐（当前 `调查中`）
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1050`（反向补丁待落修时填）
+- 先红: 反向补丁回退生产修复后 `tests/checks/dev/pre-push-route.test.ts :: changedPaths preserves line 1 leading status space for unstaged porcelain edits` 失败（见 `prove-red --batch`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1050-lane-router-porcelain-trim-corrupts-path`（反向补丁见下）。
+
+```diff
+diff --git b/tools/dev/lane-router.ts a/tools/dev/lane-router.ts
+index a662c485..0ba41568 100644
+--- b/tools/dev/lane-router.ts
++++ a/tools/dev/lane-router.ts
+@@ -309,16 +309,12 @@ export function printPlanLine(prefix: string, plan: PrePushPlan, count: number):
+   )
+ }
+ 
+-function gitOutRaw(cwd: string, args: readonly string[]): string {
++function gitOut(cwd: string, args: readonly string[]): string {
+   return execFileSync('git', args, {
+     cwd,
+     encoding: 'utf8',
+     stdio: ['ignore', 'pipe', 'pipe'],
+-  })
+-}
+-
+-function gitOut(cwd: string, args: readonly string[]): string {
+-  return gitOutRaw(cwd, args).trim()
++  }).trim()
+ }
+ 
+ /** Resolve the merge base with the upstream (or a local fallback). */
+@@ -351,7 +347,7 @@ export function changedPaths(cwd: string = ROOT, base: string | null = changedBa
+           return gitOut(cwd, ['show', '--no-renames', '--name-only', '--pretty=format:', 'HEAD'])
+         }
+       })()
+-    const status = gitOutRaw(cwd, ['status', '--porcelain', '--no-renames'])
++    const status = gitOut(cwd, ['status', '--porcelain', '--no-renames'])
+       .split('\n')
+       .filter(Boolean)
+       .map(line => line.slice(3).trim())
+```
 
 ## 修复关联
 
@@ -68,3 +103,4 @@ Expected output: `["packages/bizsim-pack/scaffold/AGENTS.md"]` routed to `pack` 
 - `tools/dev/pre-push.ts`
 - `tools/dev/closeout-receipt.ts`
 - `tools/dev/verify-closeout.ts`
+- 回归: `tests/checks/dev/pre-push-route.test.ts` · fix change: `round6-harness-gates-and-runners`

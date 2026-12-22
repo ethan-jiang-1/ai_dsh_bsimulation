@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: toolchain
@@ -55,9 +55,91 @@ Expected output: errors rejecting `ArbitraryHelper` and `ArbitraryHelper2` as no
 
 ## 红绿证据
 
-- 先红: 待落修时补齐（当前 `调查中`）
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1058`（反向补丁待落修时填）
+- 先红: 反向补丁回退生产修复后 `tests/checks/gates/ts-structural-guards.test.ts :: plugin-entry-exports rejects classes extending fake Error or Service bindings` 失败（见 `prove-red --batch`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1058-plugin-entry-exports-syntactic-base-bypass`（反向补丁见下）。
+
+```diff
+diff --git b/checks/gates/verify-plugin-entry-exports.ts a/checks/gates/verify-plugin-entry-exports.ts
+index 2039ae93..6872b440 100644
+--- b/checks/gates/verify-plugin-entry-exports.ts
++++ a/checks/gates/verify-plugin-entry-exports.ts
+@@ -27,64 +27,9 @@ function lineOf(node: ts.Node, sourceFile: ts.SourceFile): number {
+   return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+ }
+ 
+-const CORDIS_MODULES = new Set(['cordis', '@deepseek-ai/cordis'])
+-
+-function collectAllowedBaseBindings(sourceFile: ts.SourceFile): {
+-  serviceNames: Set<string>
+-  serviceNamespaces: Set<string>
+-  shadowedError: boolean
+-} {
+-  const serviceNames = new Set<string>()
+-  const serviceNamespaces = new Set<string>()
+-  let shadowedError = false
+-  for (const stmt of sourceFile.statements) {
+-    if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && stmt.importClause) {
+-      const fromCordis = CORDIS_MODULES.has(stmt.moduleSpecifier.text)
+-      if (stmt.importClause.name?.text === 'Error') shadowedError = true
+-      const named = stmt.importClause.namedBindings
+-      if (named && ts.isNamespaceImport(named)) {
+-        if (fromCordis) serviceNamespaces.add(named.name.text)
+-        if (named.name.text === 'Error') shadowedError = true
+-      } else if (named && ts.isNamedImports(named)) {
+-        for (const el of named.elements) {
+-          const imported = (el.propertyName ?? el.name).text
+-          const local = el.name.text
+-          if (local === 'Error') shadowedError = true
+-          if (fromCordis && imported === 'Service') serviceNames.add(local)
+-        }
+-      }
+-    } else if (ts.isClassDeclaration(stmt) && stmt.name?.text === 'Error') {
+-      shadowedError = true
+-    } else if (ts.isFunctionDeclaration(stmt) && stmt.name?.text === 'Error') {
+-      shadowedError = true
+-    } else if (ts.isVariableStatement(stmt)) {
+-      for (const decl of stmt.declarationList.declarations) {
+-        if (bindingNames(decl.name).includes('Error')) shadowedError = true
+-      }
+-    }
+-  }
+-  return { serviceNames, serviceNamespaces, shadowedError }
+-}
+-
+-function isAllowedHeritageBase(
+-  expr: ts.Expression,
+-  allowed: ReturnType<typeof collectAllowedBaseBindings>,
+-): boolean {
+-  if (ts.isIdentifier(expr)) {
+-    if (expr.text === 'Error') return !allowed.shadowedError
+-    return allowed.serviceNames.has(expr.text)
+-  }
+-  if (ts.isPropertyAccessExpression(expr) && ts.isIdentifier(expr.expression)) {
+-    if (expr.name.text === 'Service' && allowed.serviceNamespaces.has(expr.expression.text)) return true
+-    if (expr.name.text === 'Error' && expr.expression.text === 'globalThis') return true
+-  }
+-  return false
+-}
+-
+ /** Collect runtime value exports of an entry file via TS AST (type-only exports emit nothing). */
+ export function collectRuntimeValueExports(rel: string, sourceText: string): Map<string, RuntimeValueExport> {
+   const sourceFile = parseTsSourceFile(rel, sourceText)
+-  const allowedBases = collectAllowedBaseBindings(sourceFile)
+   const exportsMap = new Map<string, RuntimeValueExport>()
+   const add = (name: string, node: ts.Node, isClass = false): void => {
+     if (!exportsMap.has(name)) exportsMap.set(name, { name, line: lineOf(node, sourceFile), isClass })
+@@ -119,7 +64,8 @@ export function collectRuntimeValueExports(rel: string, sourceText: string): Map
+       for (const clause of stmt.heritageClauses ?? []) {
+         if (clause.token !== ts.SyntaxKind.ExtendsKeyword) continue
+         for (const typeNode of clause.types) {
+-          if (isAllowedHeritageBase(typeNode.expression, allowedBases)) {
++          const baseName = typeNode.expression.getText(sourceFile)
++          if (baseName === 'Service' || baseName.endsWith('.Service') || baseName === 'Error' || baseName.endsWith('Error')) {
+             extendsAllowed = true
+           }
+         }
+```
 
 ## 修复关联
 

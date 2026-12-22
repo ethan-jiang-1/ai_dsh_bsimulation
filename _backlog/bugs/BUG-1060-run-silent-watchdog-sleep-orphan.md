@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: toolchain
@@ -66,9 +66,59 @@ Expected: timeout exit `124` only when the watchdog actually tripped (never via 
 
 ## 红绿证据
 
-- 先红: 待落修时补齐（当前 `调查中`）
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1060`（反向补丁待落修时填）
+- 先红: 反向补丁回退生产修复后 `tests/checks/dev/run-silent.test.ts :: run-silent watchdog exits cleanly without orphaning sleep or converting exit 1 into 124` 失败（见 `prove-red --batch`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1060-run-silent-watchdog-sleep-orphan`（反向补丁见下）。
+
+```diff
+diff --git b/tools/dev/run-silent.sh a/tools/dev/run-silent.sh
+index 243e3f48..2993ba88 100755
+--- b/tools/dev/run-silent.sh
++++ a/tools/dev/run-silent.sh
+@@ -70,37 +70,22 @@ if [[ "$timeout_s" -gt 0 ]]; then
+   # cmd_pid) on both macOS bash 3.2 and Linux; the watchdog can then signal the
+   # whole tree instead of only the direct child. `exec` makes cmd_pid the
+   # command itself, and redirecting the wait keeps bash's job notice off stderr.
+-  timeout_flag=$(mktemp "${TMPDIR:-/tmp}/run-silent-timeout.XXXXXX")
+-  rm -f "$timeout_flag"
+   set -m
+   ( exec "$@" >"$log_file" 2>&1 </dev/null ) &
+   cmd_pid=$!
+-  ( sleep_pid=""
+-    trap 'if [[ -n "$sleep_pid" ]]; then kill "$sleep_pid" 2>/dev/null; fi; exit 0' TERM INT
+-    sleep "$timeout_s" &
+-    sleep_pid=$!
+-    wait "$sleep_pid" 2>/dev/null || exit 0
+-    sleep_pid=""
+-    : >"$timeout_flag"
++  set +m
++  ( sleep "$timeout_s"
+     kill -TERM -- "-$cmd_pid" 2>/dev/null
+-    sleep 3 &
+-    sleep_pid=$!
+-    wait "$sleep_pid" 2>/dev/null || exit 0
++    sleep 3
+     kill -KILL -- "-$cmd_pid" 2>/dev/null
+   ) >/dev/null 2>&1 &
+   watch_pid=$!
+-  set +m
+   wait "$cmd_pid" 2>/dev/null
+   rc=$?
+-  kill -TERM -- "-$watch_pid" 2>/dev/null || kill "$watch_pid" 2>/dev/null
++  kill "$watch_pid" 2>/dev/null
+   wait "$watch_pid" 2>/dev/null
+-  timed_out=0
+-  if [[ -f "$timeout_flag" ]]; then
+-    timed_out=1
+-    rm -f "$timeout_flag"
+-  fi
+   elapsed=$(( $(date +%s) - start_ts ))
+-  if [[ "$timed_out" -eq 1 ]]; then
++  if [[ "$elapsed" -ge "$timeout_s" && "$rc" -ne 0 ]]; then
+     # The watchdog stops after TERM, so its KILL escalation never runs when the
+     # direct child exits first. Finish the whole group before returning 124.
+     kill -KILL -- "-$cmd_pid" 2>/dev/null
+```
 
 ## 修复关联
 
