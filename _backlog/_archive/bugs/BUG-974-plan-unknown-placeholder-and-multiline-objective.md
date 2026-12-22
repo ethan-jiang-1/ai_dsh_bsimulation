@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-gates-protocol-and-cli-truth
 family: round6-gate-placeholder
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
+review_note: pnpm backlog:prove-red BUG-974-plan-unknown-placeholder-and-multiline-objective: RED->GREEN; approved by subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
 ---
 
 # BUG-974: `plan.ts` accepts placeholder `owner`/`route` under `unknown` and multiline placeholders in `Objective And Boundary`

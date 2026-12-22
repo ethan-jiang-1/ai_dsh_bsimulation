@@ -1,60 +1,64 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-gates-protocol-and-cli-truth
 family: round6-panel-negation
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
+review_note: pnpm backlog:prove-red BUG-980-panel-strong-oppose-negated-no-evidence-pass: RED->GREEN; approved by subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
 ---
 
-# BUG-970: `panel.ts` unanimous `oppose` and `conditional` accept directly contradictory consensus prose
+# BUG-980: `panel.ts` `strong_oppose` H1-option check passes on negated `"No evidence"` in unrelated section
 
 ## 症状
 
-三席一致 `oppose` 时，`Consensus` 写出 `"All seats oppose the plan, though everyone supports it."` 或 `"All seats oppose; all three seats approve the plan."` 仍通过 `checkPanel`；三席一致 `conditional` 时，`Consensus` 写出 `"All seats are conditional; wait actually they reject the plan."` 仍通过 `checkPanel`。
+三席一致给出 `strong_oppose` 且 `PANEL.md` 的 `Conditions` 明确写 `None; abandon completely.`（未提供任何 H1 选项：补证据、重跑、有条件推进）时，只要 `Unanswered` 等无关段落中出现 `"No evidence exists for this market."`，`runGate(runDir, 'panel')` 仍返回 `ok: true, errors: []`。
 
 ## 根因
 
-`packages/bizsim-pack/src/lib/gates/panel.ts` 中 `UNANIMOUS_AGREEMENT.oppose.contradict` 仅匹配 `/(?<!...)\b(?:support|strong_support)\b/i`：
-- 词边界 `\b` 漏掉了屈折形式 `supports`；
-- 完全未检查 `approve`/`approves`/`approved`/`endorse`/`endorses`/`endorsed` 等正向词汇（与 `support` 规则的 `match` 集合不对称）。
-- `UNANIMOUS_AGREEMENT.conditional.contradict` 同样漏掉了 `reject`/`veto`。
+`packages/bizsim-pack/src/lib/gates/panel.ts` 的 `checkChairConsistency` 使用 `!/evidence|rerun|re-?run|conditional|证据|重跑|有条件/.test(text.toLowerCase())` 对整个 `PANEL.md` 原文做子串匹配，既未限制在 H1 选项/条件相关内容中，也未排除否定语义（如 `no evidence`）。
 
-Boundary：`"All seats oppose the plan; no seat supports it."`、`"三席反对，无人支持。"`、`"All seats are conditional."` 等正当表达必须继续通过。
+Boundary：在 `Conditions` / 决议选项中真实提供补证据、重跑或有条件推进选项的 `strong_oppose` 面板必须继续通过。
 
 ## 复现
 
-创建三席全为 `oppose` 或 `conditional` 的 `stress_test` case，`PANEL.md` 写入对应 `Consensus` 与 `Dissent: none.`，执行 `runGate(runDir, 'panel')`：
+创建三席全为 `strong_oppose` 的 `stress_test` case，`panel/PANEL.md` 写入：
 
-- All `oppose`：
-  - `"All seats oppose the plan, though everyone supports it."` → 观察：`PASS`（预期：`FAIL`）
-  - `"All seats oppose; all three seats approve the plan."` → 观察：`PASS`（预期：`FAIL`）
-  - `"All seats oppose the plan and strongly endorse proceeding."` → 观察：`PASS`（预期：`FAIL`）
-  - `"All seats do not recommend the plan and strongly endorse proceeding."` → 观察：`PASS`（预期：`FAIL`）
-- All `conditional`：
-  - `"All seats are conditional; wait actually they reject the plan."` → 观察：`PASS`（预期：`FAIL`）
+```markdown
+# PANEL
+
+Consensus: All seats strongly oppose.
+Dissent: none.
+Conditions: None; abandon completely.
+Unanswered: No evidence exists for this market.
+```
+
+执行 `runGate(runDir, 'panel')`：
+- 观察：`ok=true, errors=[]`
+- 预期：`ok=false`，报错 `PANEL has a strong_oppose verdict but surfaces no H1 option (more evidence, rerun, or conditional progression)`
 
 ## 本该红的检查
 
-`tests/lib/gates/artifact-gates.spec.ts` 未覆盖 `oppose` 配 `supports`/`approve`/`endorse` 以及 `conditional` 配 `reject` 的反例矩阵。
+`BUG-738` 仅把该检查移到一致 verdict 早退之前，未收紧正则对全文与否定词 `no evidence` 的误放行。
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: `panel.ts` 的 `UNANIMOUS_AGREEMENT` 必须基于统一的中英文肯定/否定与冲突语义判定，禁止仅靠零散 ASCII 短语黑名单判断一致决议是否与席位 verdict 冲突。
-- 同组: `BUG-969`, `BUG-970`
+- 编组: solo
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `panel gate rejects contradictory oppose and conditional consensus prose`
+- 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `panel gate rejects strong_oppose when only negated evidence appears in Unanswered`
 
 ## 红绿证据
 
 fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: `pnpm exec vitest run tests/lib/gates/artifact-gates.spec.ts -t "panel gate rejects contradictory oppose and conditional consensus prose"` -> fail before `b5975d68` (verified by prove-red reverse patch)
-- 后绿: `pnpm exec vitest run tests/lib/gates/artifact-gates.spec.ts -t "panel gate rejects contradictory oppose and conditional consensus prose"` -> pass at `b5975d68`
-- 变异: `pnpm backlog:prove-red BUG-970-panel-oppose-conditional-contradiction-bypass` (reverse patch embedded below)
+- 先红: `pnpm exec vitest run tests/lib/gates/artifact-gates.spec.ts -t "panel gate rejects strong_oppose when only negated evidence appears in Unanswered"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/gates/artifact-gates.spec.ts -t "panel gate rejects strong_oppose when only negated evidence appears in Unanswered"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-980-panel-strong-oppose-negated-no-evidence-pass` (reverse patch embedded below)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/panel.ts a/packages/bizsim-pack/src/lib/gates/panel.ts
@@ -187,5 +191,5 @@ index 7e77ce12..5d8bbb01 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/gates/panel.ts` (`UNANIMOUS_AGREEMENT`, `matchesUnanimousVerdict`)
+- `packages/bizsim-pack/src/lib/gates/panel.ts` (`checkChairConsistency`)
 - `tests/lib/gates/artifact-gates.spec.ts`

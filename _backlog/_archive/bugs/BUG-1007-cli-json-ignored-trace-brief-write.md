@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-gates-protocol-and-cli-truth
 family: round6-cli-flags-contract
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
+review_note: pnpm backlog:prove-red BUG-1007-cli-json-ignored-trace-brief-write: RED->GREEN; approved by subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
 ---
 
 # BUG-1007: CLI --json flag silently ignored by trace --events, trace --write, and brief --write

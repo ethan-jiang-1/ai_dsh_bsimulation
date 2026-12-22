@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: contract
 fix: round6-gates-protocol-and-cli-truth
 family: round6-publish-evidence
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
+review_note: pnpm backlog:prove-red BUG-999-publish-v9-blocked-superseded-bypass: RED->GREEN; approved by subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
 ---
 
 # BUG-999: publishRun publishes blocked, superseded, and draft_by_agent v7-v9 runs

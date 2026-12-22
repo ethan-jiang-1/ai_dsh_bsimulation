@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round6-gates-protocol-and-cli-truth
 family: round6-state-owner-parity
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
+review_note: pnpm backlog:prove-red BUG-1004-digest-key-order-and-swallowed-grammar-error: RED->GREEN; approved by subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
 ---
 
 # BUG-1004: digest.ts canonicalLedger is JSON key-order sensitive and canonicalBasisText swallows GrammarError

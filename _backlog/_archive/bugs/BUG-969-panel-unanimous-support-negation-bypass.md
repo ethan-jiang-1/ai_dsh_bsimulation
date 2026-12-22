@@ -1,60 +1,83 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
-severity: P1
+severity: P0
 source: contract
 fix: round6-gates-protocol-and-cli-truth
 family: round6-panel-negation
+review: agent
+reviewed: 2026-12-22
+reviewer: subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
+review_note: pnpm backlog:prove-red BUG-969-panel-unanimous-support-negation-bypass: RED->GREEN; approved by subagent:6833f269-72ba-4398-94c0-8b8a27ac917b
 ---
 
-# BUG-980: `panel.ts` `strong_oppose` H1-option check passes on negated `"No evidence"` in unrelated section
+# BUG-969: `panel.ts` unanimous `support`/`strong_support` accepts direct English and Chinese rejections
 
 ## 症状
 
-三席一致给出 `strong_oppose` 且 `PANEL.md` 的 `Conditions` 明确写 `None; abandon completely.`（未提供任何 H1 选项：补证据、重跑、有条件推进）时，只要 `Unanswered` 等无关段落中出现 `"No evidence exists for this market."`，`runGate(runDir, 'panel')` 仍返回 `ok: true, errors: []`。
+在三席一致 `support` 或 `strong_support` 的专家评审中，`panel/PANEL.md` 的 `Consensus` 直接写出拒绝或否定结论（例如 `"The panel declines to approve the plan."`、`"The panel don’t approve the plan."`、`"三席都不同意该方案。"`、`"全票未通过。"`）时，`runGate(runDir, 'panel')` 仍返回 `ok: true`。Round 4 在 `BUG-945` 及后续多次补丁（`1910545a`、`36c222d3`、`31489c0c`、`e279763e`、`deb25ac5`）之后，仍存在大面积否定/反对绕过。
 
 ## 根因
 
-`packages/bizsim-pack/src/lib/gates/panel.ts` 的 `checkChairConsistency` 使用 `!/evidence|rerun|re-?run|conditional|证据|重跑|有条件/.test(text.toLowerCase())` 对整个 `PANEL.md` 原文做子串匹配，既未限制在 H1 选项/条件相关内容中，也未排除否定语义（如 `no evidence`）。
+`packages/bizsim-pack/src/lib/gates/panel.ts` 中 `UNANIMOUS_AGREEMENT.support` 与 `UNANIMOUS_AGREEMENT.strong_support` 依赖脆弱的正则黑名单：
+1. 缩写否定仅匹配 ASCII 单引号 `\x27`，未匹配弯引号 `’`（U+2019）。
+2. 否定词与动词之间仅允许 `{0,3}`/`{0,4}` 个纯英文字母词，遇到逗号、副词插入语或并列连词即失效。
+3. 缺少常见否定/拒批表达：`declines to`、`refuses to`、`fails to`、`unable to`、`neither`、`zero`、`conditionally`、`reject`/`veto`、`approve? no`、`endorse rejecting` 等。
+4. 中文规则未复用 `oppose` 已有的 `ZH_CLAUSE_NEGATION` 分句否定逻辑，遗漏 `不同意`、`不赞成`、`不通过`、`未通过`、`未同意`、`未获通过`、`无人支持`、`没有.*支持` 等表达。
 
-Boundary：在 `Conditions` / 决议选项中真实提供补证据、重跑或有条件推进选项的 `strong_oppose` 面板必须继续通过。
+Boundary：正当的一致支持表述（如 `"The panel unanimously approves."`、`"No dissent and the panel approves."`）必须继续通过。
 
 ## 复现
 
-创建三席全为 `strong_oppose` 的 `stress_test` case，`panel/PANEL.md` 写入：
+创建三席全为 `support`（或 `strong_support`）的 `stress_test` case，`PANEL.md` 写入 `Consensus: <wording>`、`Dissent: none.`，执行 `runGate(runDir, 'panel')`：
 
-```markdown
-# PANEL
-
-Consensus: All seats strongly oppose.
-Dissent: none.
-Conditions: None; abandon completely.
-Unanswered: No evidence exists for this market.
-```
-
-执行 `runGate(runDir, 'panel')`：
-- 观察：`ok=true, errors=[]`
-- 预期：`ok=false`，报错 `PANEL has a strong_oppose verdict but surfaces no H1 option (more evidence, rerun, or conditional progression)`
+- 对照（应通过）：`"The panel unanimously approves."` → `PASS`
+- 以下全部**观察 `PASS`（`ok=true`）**，预期 `FAIL`：
+  - `"The panel declines to approve the plan."`（`support` & `strong_support`）
+  - `"The panel refuses to approve the plan."`（`support`）
+  - `"The panel fails to approve the plan."`（`support`）
+  - `"The panel is unable to approve the plan."`（`support`）
+  - `"All seats reject the plan and refuse to approve it."`（`support`）
+  - `"The panel don’t approve the plan."` / `"won’t"` / `"can’t"` / `"doesn’t"`（U+2019 `’`；`support` & `strong_support`）
+  - `"Neither seat approves the plan."`（`support` & `strong_support`）
+  - `"Zero panelists approve the plan."`（`support`）
+  - `"The panel conditionally approves the plan."`（`support` & `strong_support`）
+  - `"All three seats endorse rejecting the plan."`（`support`）
+  - `"All seats approve. All seats reject the proposal."`（`support`）
+  - `"All seats approve? No."`（`support`）
+  - `"The panel does not, in fact, approve the plan."`（`support`）
+  - `"The panel says it will not and cannot, ever, approve."`（`support`）
+  - `"No panelist, even conditionally, approves the plan."`（`support`）
+  - `"The panel approves nothing and vetoes the plan."`（`support`）
+  - `"三席都不同意该方案。"`（`support`）
+  - `"三席均不赞成推进。"`（`support` & `strong_support`）
+  - `"全票未通过。"`（`support` & `strong_support`）
+  - `"三席无人支持该方案。"`（`support`）
+  - `"没有一位专家支持。"`（`support`）
+  - `"三席未获通过。"`（`support`）
+  - `"三席均未同意。"`（`support`）
 
 ## 本该红的检查
 
-`BUG-738` 仅把该检查移到一致 verdict 早退之前，未收紧正则对全文与否定词 `no evidence` 的误放行。
+`tests/lib/gates/artifact-gates.spec.ts` 的 `panel gate accepts ordinary unanimous approval and rejection wording` 用例仅枚举了少数 ASCII 否定句（`do not`/`cannot`/`can't`/`doesn't`/`No`/`Nobody`/`None`），未覆盖弯引号、插入语、语义拒批动词及中文 `不同意/不赞成/未通过/无人支持`。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: `panel.ts` 的 `UNANIMOUS_AGREEMENT` 必须基于统一的中英文肯定/否定与冲突语义判定，禁止仅靠零散 ASCII 短语黑名单判断一致决议是否与席位 verdict 冲突。
+- 同组: `BUG-969`, `BUG-970`
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `panel gate rejects strong_oppose when only negated evidence appears in Unanswered`
+- 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `panel gate rejects negated and contradictory unanimous consensus prose`
 
 ## 红绿证据
 
 fix commit: `b5975d68` (base `01bafe08`, change `round6-gates-protocol-and-cli-truth`)
 
-- 先红: `pnpm exec vitest run tests/lib/gates/artifact-gates.spec.ts -t "panel gate rejects strong_oppose when only negated evidence appears in Unanswered"` -> fail before `b5975d68` (verified by prove-red reverse patch)
-- 后绿: `pnpm exec vitest run tests/lib/gates/artifact-gates.spec.ts -t "panel gate rejects strong_oppose when only negated evidence appears in Unanswered"` -> pass at `b5975d68`
-- 变异: `pnpm backlog:prove-red BUG-980-panel-strong-oppose-negated-no-evidence-pass` (reverse patch embedded below)
+- 先红: `pnpm exec vitest run tests/lib/gates/artifact-gates.spec.ts -t "panel gate rejects negated and contradictory unanimous consensus prose"` -> fail before `b5975d68` (verified by prove-red reverse patch)
+- 后绿: `pnpm exec vitest run tests/lib/gates/artifact-gates.spec.ts -t "panel gate rejects negated and contradictory unanimous consensus prose"` -> pass at `b5975d68`
+- 变异: `pnpm backlog:prove-red BUG-969-panel-unanimous-support-negation-bypass` (reverse patch embedded below)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/panel.ts a/packages/bizsim-pack/src/lib/gates/panel.ts
@@ -187,5 +210,5 @@ index 7e77ce12..5d8bbb01 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/gates/panel.ts` (`checkChairConsistency`)
+- `packages/bizsim-pack/src/lib/gates/panel.ts` (`UNANIMOUS_AGREEMENT`, `matchesUnanimousVerdict`, `ZH_CLAUSE_NEGATION`)
 - `tests/lib/gates/artifact-gates.spec.ts`
