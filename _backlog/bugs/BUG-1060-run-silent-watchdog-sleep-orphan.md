@@ -72,10 +72,10 @@ Expected: timeout exit `124` only when the watchdog actually tripped (never via 
 
 ```diff
 diff --git b/tools/dev/run-silent.sh a/tools/dev/run-silent.sh
-index a9c7666c..2993ba88 100755
+index fb480c40..2993ba88 100755
 --- b/tools/dev/run-silent.sh
 +++ a/tools/dev/run-silent.sh
-@@ -70,34 +70,22 @@ if [[ "$timeout_s" -gt 0 ]]; then
+@@ -70,41 +70,22 @@ if [[ "$timeout_s" -gt 0 ]]; then
    # cmd_pid) on both macOS bash 3.2 and Linux; the watchdog can then signal the
    # whole tree instead of only the direct child. `exec` makes cmd_pid the
    # command itself, and redirecting the wait keeps bash's job notice off stderr.
@@ -84,29 +84,41 @@ index a9c7666c..2993ba88 100755
    set -m
    ( exec "$@" >"$log_file" 2>&1 </dev/null ) &
    cmd_pid=$!
-+  set +m
-   ( sleep "$timeout_s"
--    : >"$timeout_flag"
-     kill -TERM -- "-$cmd_pid" 2>/dev/null
-     sleep 3
-     kill -KILL -- "-$cmd_pid" 2>/dev/null
-   ) >/dev/null 2>&1 &
+   set +m
+-  # Single-process watchdog (no child `sleep` to orphan on fast exit or bash
+-  # 3.2 setpgid/fork races). Killing $watch_pid atomically removes the timer.
+-  node -e '
+-    const fs = require("node:fs");
+-    const [flag, pidRaw, secsRaw] = process.argv.slice(1);
+-    const pid = Number(pidRaw);
+-    const ms = Number(secsRaw) * 1000;
+-    const t = setTimeout(() => {
+-      try { fs.writeFileSync(flag, "1"); } catch {}
+-      try { process.kill(-pid, "SIGTERM"); } catch {}
+-      setTimeout(() => {
+-        try { process.kill(-pid, "SIGKILL"); } catch {}
+-        process.exit(0);
+-      }, 3000);
+-    }, ms);
+-    void t;
+-  ' "$timeout_flag" "$cmd_pid" "$timeout_s" >/dev/null 2>&1 </dev/null &
++  ( sleep "$timeout_s"
++    kill -TERM -- "-$cmd_pid" 2>/dev/null
++    sleep 3
++    kill -KILL -- "-$cmd_pid" 2>/dev/null
++  ) >/dev/null 2>&1 &
    watch_pid=$!
--  set +m
    wait "$cmd_pid" 2>/dev/null
    rc=$?
--  # Kill the watchdog group before and after waiting so even if the first
--  # group signal raced with the watchdog's setpgid()/fork(), any child left
--  # in PGID=$watch_pid is guaranteed dead once wait returns.
--  kill -KILL -- "-$watch_pid" 2>/dev/null || kill -KILL "$watch_pid" 2>/dev/null
-+  kill "$watch_pid" 2>/dev/null
-   wait "$watch_pid" 2>/dev/null
--  kill -KILL -- "-$watch_pid" 2>/dev/null || true
+-  kill -KILL "$watch_pid" 2>/dev/null || true
+-  wait "$watch_pid" 2>/dev/null || true
 -  timed_out=0
 -  if [[ -f "$timeout_flag" ]]; then
 -    timed_out=1
 -    rm -f "$timeout_flag"
 -  fi
++  kill "$watch_pid" 2>/dev/null
++  wait "$watch_pid" 2>/dev/null
    elapsed=$(( $(date +%s) - start_ts ))
 -  if [[ "$timed_out" -eq 1 ]]; then
 +  if [[ "$elapsed" -ge "$timeout_s" && "$rc" -ne 0 ]]; then
