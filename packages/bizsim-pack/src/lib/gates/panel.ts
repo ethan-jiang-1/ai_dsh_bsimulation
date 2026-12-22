@@ -87,7 +87,7 @@ const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
     ].join('|'), 'i'),
     contradict: new RegExp([
       '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose|strong_oppose|conditional)\\b',
-      '\\b(?:not|no|never|without|do(?:es)?\\s+not)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
+      '\\b(?:do(?:es)?\\s+not|did\\s+not|can\\s+not|could\\s+not|will\\s+not|would\\s+not|should\\s+not|must\\s+not|may\\s+not|might\\s+not|is\\s+not|are\\s+not|was\\s+not|were\\s+not|cannot|[A-Za-z]+n\\x27?t|not|never)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
       '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持',
     ].join('|'), 'i'),
   },
@@ -99,7 +99,7 @@ const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
     ].join('|'), 'i'),
     contradict: new RegExp([
       '(?<!\\b(?:not|no|never|without)\\s+)\\b(?:oppose|strong_oppose|conditional)\\b',
-      '\\b(?:not|no|never|without|do(?:es)?\\s+not)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
+      '\\b(?:do(?:es)?\\s+not|did\\s+not|can\\s+not|could\\s+not|will\\s+not|would\\s+not|should\\s+not|must\\s+not|may\\s+not|might\\s+not|is\\s+not|are\\s+not|was\\s+not|were\\s+not|cannot|[A-Za-z]+n\\x27?t|not|never)\\s+(?:[A-Za-z]+\\s+){0,4}(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))',
       '(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持',
     ].join('|'), 'i'),
   },
