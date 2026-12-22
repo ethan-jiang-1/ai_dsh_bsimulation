@@ -943,7 +943,7 @@ function spawnPassFail(
   activeChildren: Set<ChildProcess>,
 ): Promise<SpawnOutcome> {
   return new Promise((resolve) => {
-    const child = spawn(command, [...args], { cwd, env, shell, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(command, [...args], { cwd, env, shell, stdio: ['ignore', 'ignore', 'pipe'] })
     activeChildren.add(child)
     let stderr = ''
     child.stderr?.on('data', (chunk: Buffer) => {

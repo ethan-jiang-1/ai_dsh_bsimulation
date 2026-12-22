@@ -394,7 +394,7 @@ function checkLintRulesetRelaxation(baseRaw: unknown, currRaw: unknown, errors: 
     for (const rule of Object.keys(added.rules).sort()) {
       const rawLevel = added.rules[rule]
       const level = typeof rawLevel === 'string' ? rawLevel : ''
-      const rank = LINT_RULE_RANK[level] ?? -1
+      const rank = Object.hasOwn(LINT_RULE_RANK, level) ? LINT_RULE_RANK[level] : -1
       if (rank < errorRank) {
         errors.push(
           `${BASELINE_PATHS.lintRuleset} (override[${index}]): appended override sets ${rule} to ${level || String(rawLevel)} (${RELAX_HINT})`,

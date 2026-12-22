@@ -75,25 +75,22 @@ if [[ "$timeout_s" -gt 0 ]]; then
   set -m
   ( exec "$@" >"$log_file" 2>&1 </dev/null ) &
   cmd_pid=$!
-  ( sleep_pid=""
-    trap 'if [[ -n "$sleep_pid" ]]; then kill "$sleep_pid" 2>/dev/null; fi; exit 0' TERM INT
-    sleep "$timeout_s" &
-    sleep_pid=$!
-    wait "$sleep_pid" 2>/dev/null || exit 0
-    sleep_pid=""
+  ( sleep "$timeout_s"
     : >"$timeout_flag"
     kill -TERM -- "-$cmd_pid" 2>/dev/null
-    sleep 3 &
-    sleep_pid=$!
-    wait "$sleep_pid" 2>/dev/null || exit 0
+    sleep 3
     kill -KILL -- "-$cmd_pid" 2>/dev/null
   ) >/dev/null 2>&1 &
   watch_pid=$!
   set +m
   wait "$cmd_pid" 2>/dev/null
   rc=$?
-  kill -TERM -- "-$watch_pid" 2>/dev/null || kill "$watch_pid" 2>/dev/null
+  # Kill the watchdog group before and after waiting so even if the first
+  # group signal raced with the watchdog's setpgid()/fork(), any child left
+  # in PGID=$watch_pid is guaranteed dead once wait returns.
+  kill -KILL -- "-$watch_pid" 2>/dev/null || kill -KILL "$watch_pid" 2>/dev/null
   wait "$watch_pid" 2>/dev/null
+  kill -KILL -- "-$watch_pid" 2>/dev/null || true
   timed_out=0
   if [[ -f "$timeout_flag" ]]; then
     timed_out=1
