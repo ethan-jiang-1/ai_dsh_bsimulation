@@ -25,7 +25,7 @@
 | BUG-942 | settings GET leaks an absolute workspace path | false acceptance/loss of authoritative value | `tests/lib/cockpit/routes-adversarial.spec.ts` :: `GET /bizsim/run-settings refuses a missing workspace portably` |
 | BUG-945 | panel rejects ordinary unanimous wording | false acceptance/loss of authoritative value | `tests/lib/gates/artifact-gates.spec.ts` :: `panel gate accepts ordinary unanimous approval and rejection wording` |
 | BUG-949 | cashflow header accepts annual-qualified currency | false acceptance/loss of authoritative value | `tests/lib/method/multi-period-cashflow.spec.ts` :: `multi-period-cashflow rejects a period-qualified model currency` |
-| BUG-950 | PEV log tamper check misses a bounded for-loop write | false acceptance/loss of authoritative value | `runtime evidence: pev-pass2-probe.ts` :: `pending permanent regression` |
+| BUG-950 | PEV log tamper check misses a bounded for-loop write | false acceptance/loss of authoritative value | `tests/lib/gates/artifact-gates.spec.ts` :: `PEV anti-tamper rejects a bounded for-loop write to VALIDATE` |
 | BUG-953 | sources reads D evidence by fixed column | false acceptance/loss of authoritative value | `tests/lib/gates/round4-field-semantics.spec.ts` :: `sources gate reads D-* evidence_refs by header after column reorder` |
 | BUG-954 | CSV/XLSX silently drop columns past 64 | false acceptance/loss of authoritative value | `tests/lib/run/ingest.spec.ts` :: `CSV and XLSX folder ingestion preserves columns past 64` |
 | BUG-955 | numeric recommended renders raw/loses cockpit tag | false acceptance/loss of authoritative value | `tests/lib/gates/round4-field-semantics.spec.ts` :: `numeric recommended option resolves to its label in brief and cockpit` |
@@ -34,7 +34,7 @@
 | BUG-960 | FINAL ignores D-IDs outside judgment column | false acceptance/loss of authoritative value | `tests/lib/gates/round4-field-semantics.spec.ts` :: `FINAL checks D-IDs in every Evidence map column` |
 | BUG-961 | FINAL accepts a directory as named evidence | false acceptance/loss of authoritative value | `tests/lib/gates/round4-field-semantics.spec.ts` :: `FINAL rejects a directory named as evidence` |
 | BUG-963 | short text-layer PDF classified as scanned | false acceptance/loss of authoritative value | `tests/lib/run/ingest.spec.ts` :: `short text-layer PDF is not misclassified as an image-only scan` |
-| BUG-964 | trace omits catalogued child with unreadable log | false acceptance/loss of authoritative value | `runtime evidence: trace-unreadable-child-probe.ts` :: `pending permanent regression` |
+| BUG-964 | trace omits catalogued child with unreadable log | false acceptance/loss of authoritative value | `tests/lib/evidence/round4-unreadable-child.spec.ts` :: `PEV anti-tamper rejects a bounded for-loop write to VALIDATE` |
 | BUG-965 | pack reports clean when brief gate rejects FINAL placeholder | false acceptance/loss of authoritative value | `tests/lib/gates/round4-field-semantics.spec.ts` :: `decision pack degrades when brief gate rejects a FINAL placeholder` |
 | BUG-966 | pack --json ignores out and in-case refusal | false acceptance/loss of authoritative value | `tests/cli/commands.spec.ts` :: `pack --json with --out honors the output and refuses an in-case target` |
 | BUG-967 | answered blocked review route shown on Review | false acceptance/loss of authoritative value | `tests/contracts/stage-spine.spec.ts` :: `an answered review route is blocked on Decide rather than Review` |

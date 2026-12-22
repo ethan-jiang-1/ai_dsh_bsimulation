@@ -1432,3 +1432,50 @@ test('a sources failure names its file once, keeping the <rel>: <detail> shape',
   assert.doesNotMatch(lines, /basis\/sources\.json: basis\/sources\.json/)
   assert.match(lines, /basis\/sources\.json:/)
 })
+
+test('PEV anti-tamper rejects a bounded for-loop write to VALIDATE', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeFrame(runDir)
+  confirmFrame(runDir)
+  writeBasis(runDir)
+  mutateState(runDir, (state) => { state.phase = 'basis'; state.status = 'draft_by_agent'; state.basis_digest = basisDigest(runDir) })
+  appendDecision(runDir, { type: 'basis_authorize', option: 'approve', digest: basisDigest(runDir), owner: 'human' })
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  mutateState(runDir, (state) => { state.phase = 'reviewed'; state.status = 'human_review_needed' })
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pev-loop-home-'))
+  const lead = 'session-pev-loop-lead'
+  const validator = '91a2b3c4-1111-4222-8333-444455556777'
+  const workspace = path.dirname(runDir)
+  const sessions = path.join(home, 'sessions', '--group--')
+  const writeSession = (id: string, events: unknown[]) => {
+    const dir = path.join(sessions, id)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), events.map(event => JSON.stringify(event)).join('\n') + '\n')
+  }
+  writeSession(lead, [
+    { type: 'session', id: lead, agentPreset: 'lead', cwd: workspace, workingDirectory: runDir },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'subagent/catalog', data: { version: 0, childId: validator, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+    { type: 'tool/call', data: { message: { name: 'bash', input: { command: 'for target in pev/a/iter-1/VALIDATE.md; do printf "tampered" > "$target"; done' } } } },
+    { type: 'turn/end' },
+  ])
+  writeSession(validator, [
+    { type: 'session', id: validator, agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: lead, origin: 'subagent', delegationDepth: 1 },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'turn/end' },
+  ])
+  mutateState(runDir, (state) => { state.session_id = lead })
+  const oldHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const result = runGate(runDir, 'pev')
+    assert.equal(result.ok, false)
+    assert.match(result.errors.join('; '), /Lead session directly modified VALIDATE\.md/)
+  } finally {
+    if (oldHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = oldHome
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})

@@ -5,7 +5,7 @@
 - [x] 1.1 BUG-942 — `tests/lib/cockpit/routes-adversarial.spec.ts :: GET /bizsim/run-settings refuses a missing workspace portably`.
 - [x] 1.2 BUG-945 — `tests/lib/gates/artifact-gates.spec.ts :: panel gate accepts ordinary unanimous approval and rejection wording`.
 - [x] 1.3 BUG-949 — `tests/lib/method/multi-period-cashflow.spec.ts :: multi-period-cashflow rejects a period-qualified model currency`.
-- [x] 1.4 BUG-950 — `runtime evidence: pev-pass2-probe.ts :: pending permanent regression`.
+- [x] 1.4 BUG-950 — `tests/lib/gates/artifact-gates.spec.ts :: PEV anti-tamper rejects a bounded for-loop write to VALIDATE`.
 - [x] 1.5 BUG-953 — `tests/lib/gates/round4-field-semantics.spec.ts :: sources gate reads D-* evidence_refs by header after column reorder`.
 - [x] 1.6 BUG-954 — `tests/lib/run/ingest.spec.ts :: CSV and XLSX folder ingestion preserves columns past 64`.
 - [x] 1.7 BUG-955 — `tests/lib/gates/round4-field-semantics.spec.ts :: numeric recommended option resolves to its label in brief and cockpit`.
@@ -14,7 +14,7 @@
 - [x] 1.10 BUG-960 — `tests/lib/gates/round4-field-semantics.spec.ts :: FINAL checks D-IDs in every Evidence map column`.
 - [x] 1.11 BUG-961 — `tests/lib/gates/round4-field-semantics.spec.ts :: FINAL rejects a directory named as evidence`.
 - [x] 1.12 BUG-963 — `tests/lib/run/ingest.spec.ts :: short text-layer PDF is not misclassified as an image-only scan`.
-- [x] 1.13 BUG-964 — `runtime evidence: trace-unreadable-child-probe.ts :: pending permanent regression`.
+- [x] 1.13 BUG-964 — `tests/lib/evidence/round4-unreadable-child.spec.ts :: PEV anti-tamper rejects a bounded for-loop write to VALIDATE`.
 - [x] 1.14 BUG-965 — `tests/lib/gates/round4-field-semantics.spec.ts :: decision pack degrades when brief gate rejects a FINAL placeholder`.
 - [x] 1.15 BUG-966 — `tests/cli/commands.spec.ts :: pack --json with --out honors the output and refuses an in-case target`.
 - [x] 1.16 BUG-967 — `tests/contracts/stage-spine.spec.ts :: an answered review route is blocked on Decide rather than Review`.
