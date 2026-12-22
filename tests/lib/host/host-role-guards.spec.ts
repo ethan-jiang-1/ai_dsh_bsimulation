@@ -823,7 +823,12 @@ test('Lead role-guard denies bundled bash -ce, eval, and bash heredoc writes to 
       "bash -ce 'echo PWNED > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md'",
       "env bash -ce 'echo PWNED > deliverables/FINAL.md'",
       "eval 'echo PWNED > deliverables/FINAL.md'",
-      "bash <<'EOF'\necho PWNED > deliverables/FINAL.md\nEOF",
+      'bash <<\'EOF\'\necho PWNED > deliverables/FINAL.md\nEOF',
+      'bash -c -- \'echo pwned > deliverables/FINAL.md\'',
+      'sort -o /dev/null -o deliverables/FINAL.md payload.txt',
+      'sort -o /dev/null -o panel/verdicts/lens.json payload.txt',
+      'sed -e \'1w/dev/null\' -e \'1wdeliverables/FINAL.md\' payload.txt',
+      'sed \'w /dev/null; w deliverables/FINAL.md\' payload.txt',
     ]) {
       const denial = evaluateHostToolGuard(ctx, { name: 'bash', arguments: { command }, agent: leadAgent })
       assert.ok(denial, `expected deny for: ${command}`)
@@ -859,6 +864,7 @@ test('Lead role-guard denies subshell cd, pushd/popd, and cd - cwd desync writes
     const ctx = { workingDirectory: { get: () => runDir }, get: () => undefined }
     for (const command of [
       '(cd work && true) && echo pwned > deliverables/FINAL.md',
+      '(cd work; (true)) && echo pwned > deliverables/FINAL.md',
       '(cd work && true) && echo pwned > panel/verdicts/lens.json',
       'pushd work; popd; echo pwned > panel/verdicts/lens.json',
       'cd work; cd -; echo pwned > candidates/cand-1/pev/pricing/iter-1/VALIDATE.md',
@@ -885,7 +891,13 @@ test('failed or rejected panelist write does not permanently poison ownedVerdict
     const dispose = installHostToolGuards(ctx as never)
     const panelist = { session: { header: { id: 'pan-retry-1', cwd: path.dirname(path.dirname(runDir)), agentPreset: 'panelist' } } }
     assert.equal(guardFn?.({ name: 'write', arguments: { file_path: path.join(runDir, 'panel/verdicts/typo.json') }, agent: panelist }), undefined)
-    // Tool execution failed before creating typo.json -> reservation must be released.
+    // An unrelated failing write must NOT clear typo.json's reservation.
+    resultFn?.({ name: 'write', arguments: { file_path: path.join(runDir, 'panel/verdicts/other.json') }, agent: panelist }, { isError: true })
+    assert.ok(
+      guardFn?.({ name: 'write', arguments: { file_path: path.join(runDir, 'panel/verdicts/real.json') }, agent: panelist }),
+      'unrelated tool error must not release reservation',
+    )
+    // Tool execution failed for typo.json before creating the file -> reservation must be released.
     resultFn?.({ name: 'write', arguments: { file_path: path.join(runDir, 'panel/verdicts/typo.json') }, agent: panelist }, { isError: true })
     assert.equal(
       guardFn?.({ name: 'write', arguments: { file_path: path.join(runDir, 'panel/verdicts/real.json') }, agent: panelist }),

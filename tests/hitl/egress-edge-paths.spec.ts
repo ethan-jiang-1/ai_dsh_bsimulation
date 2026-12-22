@@ -77,6 +77,7 @@ test('indirect eval, sh -c, command eval, and builtin eval fail closed on dynami
     'R=\'>\'; P=hum; Q=an/ANS; S=WERS.js; T=on; sh -c "echo pwned $R $P$Q$S$T"',
     'R=\'>\'; P=hum; Q=an/ANS; S=WERS.js; T=on; command eval "echo PWNED $R $P$Q$S$T"',
     'R=\'>\'; P=sta; Q=te.js; S=on; builtin eval "echo PWNED $R $P$Q$S"',
+    'bash -c -- \'echo pwned > human/ANSWERS.json\'',
   ]) {
     assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
   }
@@ -95,7 +96,10 @@ test('repeated output flags fail closed on every target instead of only the firs
   for (const command of [
     'sort -o /dev/null -o human/ANSWERS.json payload.txt',
     'sort --output=/tmp/safe --output=human/ANSWERS.json README.md',
-    "sed -e '1w/dev/null' -e '1whuman/ANSWERS.json' payload.txt",
+    'sed -e \'1w/dev/null\' -e \'1whuman/ANSWERS.json\' payload.txt',
+    'sed \'w /dev/null; w human/ANSWERS.json\' payload.txt',
+    'sed -e \'w /dev/null; w human/ANSWERS.json\' payload.txt',
+    'sed \'w /dev/null; s/a/b/w human/ANSWERS.json\' payload.txt',
     'git diff --output=/tmp/safe --output=human/ANSWERS.json',
     'tree -o /tmp/safe -o human/ANSWERS.json',
     'cp -t /tmp/safe -t human/ /tmp/evil',
@@ -140,6 +144,8 @@ test('tar checkpoint-action, GIT_EXTERNAL_DIFF, LESSOPEN, sort compress-program,
   const runDir = scratchRun()
   for (const command of [
     'tar -cf /tmp/a.tar -C /tmp --checkpoint=1 --checkpoint-action=exec="sh -c id" foo',
+    'tar -cf /tmp/a.tar -Ish foo',
+    'tar -cf /tmp/a.tar -I\'sh -c id\' foo',
     'env GIT_EXTERNAL_DIFF=\'sh -c "true"\' git diff',
     'LESSOPEN=\'|sh -c "true"\' less human/ANSWERS.json',
     'sort --compress-program=sh human/ANSWERS.json',

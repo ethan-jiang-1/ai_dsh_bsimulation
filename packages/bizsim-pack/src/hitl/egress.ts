@@ -440,7 +440,7 @@ function wrappedShellScript(words: readonly string[]): string | null {
   if (!SHELLS.has(head)) return null
   for (let index = 0; index < args.length - 1; index += 1) {
     if (/^-(?=[a-z]*c)[a-z]+$/i.test(args[index] ?? '') || /^-command$/i.test(args[index] ?? '')) {
-      return args[index + 1] ?? null
+      return args[index + 1] === '--' ? (args[index + 2] ?? null) : (args[index + 1] ?? null)
     }
   }
   const hereString = args.indexOf('<<<')
@@ -1017,7 +1017,7 @@ function targetTouchesAnyCase(targetDir: string, curDir: string, cases: readonly
 function isReadOnlyArchiveOrPatch(head: string, args: readonly string[]): boolean {
   if (head === 'tar' || head === 'bsdtar' || head === 'gtar') {
     if (args.some(a => a === '--remove-files' || a === '--checkpoint-action' || a.startsWith('--checkpoint-action=')
-      || a === '--use-compress-program' || a.startsWith('--use-compress-program=') || a === '-I')) {
+      || a === '--use-compress-program' || a.startsWith('--use-compress-program=') || /^-I/.test(a))) {
       return false
     }
     const hasList = args.some(a => a === '--list' || (/^-[^-]*t/.test(a) && !/^-[^-]*[xcru]/.test(a)))
@@ -1157,7 +1157,7 @@ function statementTouchesProtected(
   }
   if ((head === 'tar' || head === 'bsdtar' || head === 'gtar')
     && args.some(a => a === '--checkpoint-action' || a.startsWith('--checkpoint-action=')
-      || a === '--use-compress-program' || a.startsWith('--use-compress-program=') || a === '-I')) {
+      || a === '--use-compress-program' || a.startsWith('--use-compress-program=') || /^-I/.test(a))) {
     return { touched: true, entry: null }
   }
   if (head === 'sort' && args.some(a => a === '--compress-program' || a.startsWith('--compress-program='))) {

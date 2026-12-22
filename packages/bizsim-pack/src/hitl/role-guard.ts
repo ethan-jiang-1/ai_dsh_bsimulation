@@ -607,14 +607,19 @@ function resolveGuardToolsService(
 export function releasePanelistVerdictOnFailure(
   ownedVerdicts: Map<string, string>,
   sessionId: string | null | undefined,
-  caseDir: string | null | undefined,
+  caseDirs: string | readonly string[] | null | undefined,
   relOrTarget: string | null | undefined,
 ): boolean {
   const ownerKey = sessionId ?? ANONYMOUS_PANELIST_KEY
   const reserved = ownedVerdicts.get(ownerKey)
   if (!reserved) return false
-  if (typeof relOrTarget === 'string' && relOrTarget !== '' && canonicalPath(relOrTarget) !== reserved) return false
-  if (caseDir) {
+  if (typeof relOrTarget !== 'string' || relOrTarget === '') return false
+  if (canonicalPath(relOrTarget) !== reserved) return false
+  const dirs = typeof caseDirs === 'string'
+    ? [caseDirs]
+    : Array.isArray(caseDirs) ? caseDirs : []
+  for (const caseDir of dirs) {
+    if (typeof caseDir !== 'string' || caseDir === '') continue
     const rel = path.relative(canonicalPath(caseDir), reserved).replaceAll('\\', '/')
     if (rel && !rel.startsWith('..') && caseFiles(caseDir).exists(rel)) return false
   }
@@ -635,11 +640,21 @@ export function installHostToolGuards(ctx: HostRoleGuardContext): () => void {
     : null
   const offResult = maybeOn?.('tools/result', (exec, result) => {
     if (!isRecord(result) || result.isError !== true || !isRecord(exec)) return
+    const toolName = typeof exec.name === 'string' ? exec.name : ''
+    if (!WRITE_TOOLS.has(toolName)) return
     const meta = sessionMetaOf(exec.agent)
-    const scope = fenceScopeOf(ctx, exec.agent)
-    const reserved = ownedVerdicts.get(meta.sessionId ?? ANONYMOUS_PANELIST_KEY)
+    const ownerKey = meta.sessionId ?? ANONYMOUS_PANELIST_KEY
+    const reserved = ownedVerdicts.get(ownerKey)
     if (!reserved) return
-    releasePanelistVerdictOnFailure(ownedVerdicts, meta.sessionId, scope.run, reserved)
+    const scope = fenceScopeOf(ctx, exec.agent)
+    const baseDir = scope.run ?? scope.cases[0] ?? scope.workspace ?? effectiveWorkingDirOf(ctx, exec.agent) ?? ''
+    const rawPaths = argPathsOf(toolName, exec.arguments)
+    const matchingTarget = rawPaths
+      .map(raw => canonicalPath(baseDir !== '' ? path.resolve(baseDir, expandHome(raw)) : path.resolve(expandHome(raw))))
+      .find(target => target === reserved)
+    if (!matchingTarget) return
+    const caseDirs = scope.run ? [scope.run, ...scope.cases] : scope.cases
+    releasePanelistVerdictOnFailure(ownedVerdicts, meta.sessionId, caseDirs, matchingTarget)
   })
   let disposed = false
   return () => {

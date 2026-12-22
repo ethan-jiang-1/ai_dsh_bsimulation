@@ -962,8 +962,7 @@ function appendStatementTargets(
   }
   const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
   if (head === 'sort') {
-    const out = sortOutputTarget(args)
-    if (out !== null) targets.push(resolve(out))
+    for (const out of sortOutputTargets(args)) targets.push(resolve(out))
     return
   }
   if (head === 'xxd') {
@@ -990,8 +989,7 @@ function appendStatementTargets(
       for (const operand of operands) targets.push(resolve(operand))
     }
     if (head === 'sed') {
-      const sedOut = sedWriteTarget(args, statement)
-      if (sedOut) targets.push(resolve(sedOut))
+      for (const sedOut of sedWriteTargets(args, statement)) targets.push(resolve(sedOut))
     }
     return
   }
@@ -1000,17 +998,28 @@ function appendStatementTargets(
   }
 }
 
-function sortOutputTarget(args: readonly string[]): string | null {
+function sortOutputTargets(args: readonly string[]): string[] {
+  const out: string[] = []
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? ''
-    if (arg === '-o' || arg === '--output') return args[i + 1] ?? null
-    if (arg.startsWith('--output=')) return arg.slice('--output='.length)
+    if (arg === '-o' || arg === '--output') {
+      if (args[i + 1]) out.push(args[i + 1] ?? '')
+      i += 1
+      continue
+    }
+    if (arg.startsWith('--output=')) {
+      const value = arg.slice('--output='.length)
+      if (value) out.push(value)
+      continue
+    }
     if (arg.startsWith('-') && !arg.startsWith('--') && arg.includes('o')) {
       const index = arg.indexOf('o')
-      return index === arg.length - 1 ? (args[i + 1] ?? null) : arg.slice(index + 1)
+      const value = index === arg.length - 1 ? (args[i + 1] ?? '') : arg.slice(index + 1)
+      if (value) out.push(value)
+      if (index === arg.length - 1) i += 1
     }
   }
-  return null
+  return out
 }
 
 function xxdRevertOutput(args: readonly string[]): string | null {
@@ -1077,8 +1086,6 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
   const unresolved: string[] = []
   if (depth > 4) return { targets, unresolved }
   let cwd = cwdStart.replaceAll('\\', '/').replace(/\/+$/, '')
-  let prevCwd: string | null = null
-  const dirStack: string[] = []
   /** `NAME=value` seen earlier in this command, so `> "$f"` can be resolved. */
   const vars = new Map<string, string>()
   const expand = (text: string): string => expandShellWord(text, vars)
@@ -1086,18 +1093,13 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
     const target = expand(raw)
     return path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
   }
-  // Subshell `(...)` scopes any `cd`/`pushd`/`popd` inside it; if a subshell
-  // changes directory, flag cwd tracking fail-closed rather than leaking it out (R-060).
-  const hasSubshellCd = /\([^()]*\b(?:cd|pushd|popd)\b[^()]*\)/.test(shellCodeOnly(command))
+  // Subshell `(...)` scopes directory changes; fail closed on any subshell
+  // containing `cd`/`pushd`/`popd` (including nested parens) instead of
+  // emulating a stateful shell dir stack (`R-060`).
+  const codeOnly = shellCodeOnly(command)
+  const hasSubshellCd = /\([\s\S]*\b(?:cd|pushd|popd)\b[\s\S]*\)/.test(codeOnly)
   if (hasSubshellCd) {
-    for (const m of shellCodeOnly(command).matchAll(/\(([^()]*)\)/g)) {
-      const inner = m[1] ?? ''
-      if (/\b(?:cd|pushd|popd)\b/.test(inner)) {
-        const innerScan = shellWriteTargetsFrom(inner, cwd, baseDir, depth + 1)
-        targets.push(...innerScan.targets)
-        unresolved.push(...innerScan.unresolved)
-      }
-    }
+    unresolved.push('<subshell-cd>')
   }
   // A heredoc body is an inline program: `python3 - <<'PY' … Path("…").write_text(…)`
   // writes exactly like `python3 -c`, so its literals are targets (BUG-751).
@@ -1139,35 +1141,23 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
     if (head === 'cd' || head === 'pushd') {
       const firstOp = plainOperands(args)[0]
       if (hasSubshellCd) {
-        // Do not let a subshell's cd mutate outer cwd; fail closed on subsequent relative writes.
         unresolved.push('<subshell-cd>')
         continue
       }
+      if (head === 'pushd') {
+        unresolved.push('<pushd>')
+        continue
+      }
       if (firstOp === '-') {
-        if (prevCwd !== null) {
-          const next = prevCwd
-          prevCwd = cwd
-          cwd = next
-        } else {
-          unresolved.push('<cd-prev>')
-        }
+        unresolved.push('<cd-prev>')
         continue
       }
       const next = shellCdTarget(args, cwd)
-      if (next !== null) {
-        if (head === 'pushd') dirStack.push(cwd)
-        prevCwd = cwd
-        cwd = next
-      }
+      if (next !== null) cwd = next
       continue
     }
     if (head === 'popd') {
-      if (dirStack.length > 0) {
-        prevCwd = cwd
-        cwd = dirStack.pop() ?? cwd
-      } else {
-        unresolved.push('<popd-empty>')
-      }
+      unresolved.push('<popd>')
       continue
     }
     appendStatementTargets(statement, command, cwd, resolve, targets, baseDir, depth, unresolved)
@@ -1621,8 +1611,7 @@ function scriptContentWriteTargets(
   }
   if (head === 'sed') {
     for (const line of content.split('\n')) {
-      const target = sedWriteTarget([line], [line])
-      if (target !== null) {
+      for (const target of sedWriteTargets([line], [line])) {
         targets.push(path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`))
       }
     }
@@ -1682,19 +1671,26 @@ export function sedWriteTargets(args: readonly string[], words: readonly string[
   }
   candidates.push(words.slice(1).join(' '))
   const found: string[] = []
+  const seen = new Set<string>()
+  const pushTarget = (value: string | undefined): void => {
+    if (!value || seen.has(value)) return
+    seen.add(value)
+    found.push(value)
+  }
   for (const script of candidates) {
-    const broad = /(?:^|[\s;}/])[wW]\s+([^\s;'"}]+)/.exec(script)
-    if (broad?.[1]) { found.push(broad[1]); continue }
+    for (const broad of script.matchAll(/(?:^|[\s;}/])[wW]\s+([^\s;'"}]+)/g)) {
+      pushTarget(broad[1])
+    }
     for (const part of script.split(/[;\n]/)) {
       const sub = part.trim()
       if (!sub) continue
       // Substitute flag form: `s/pat/repl/[flags]w out` (handles `iw`, `gw`, `mw`, `ew`, etc.)
       const subPat = /^(?:\d+|\$|,|\/(?:\\\/|[^/])*\/|\s)*s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1[A-Za-z0-9\s]*[wW]\s*([^\s;'"}]+)/
       const subMatch = subPat.exec(sub)
-      if (subMatch?.[2]) { found.push(subMatch[2]); continue }
+      if (subMatch?.[2]) { pushTarget(subMatch[2]); continue }
       // Address + w/W form (disallow leading command letters like `s/wood/`): `1wstate.json`, `/x/!w out`, `{w out}`
       const addrMatch = /^(?:\d+|\$|\.|,|\/(?:\\\/|[^/])*\/|!|\{|\s)*(?:w|W)\s*([^\s;'"}]+)/.exec(sub)
-      if (addrMatch?.[1]) found.push(addrMatch[1])
+      if (addrMatch?.[1]) pushTarget(addrMatch[1])
     }
   }
   return found
@@ -1883,7 +1879,9 @@ function shellScriptOf(head: string, args: readonly string[]): string | null {
   if (!shells.has(head)) return null
   for (let index = 0; index < args.length - 1; index += 1) {
     const arg = args[index] ?? ''
-    if (/^-(?=[a-z]*c)[a-z]+$/i.test(arg) || /^-command$/i.test(arg)) return args[index + 1] ?? null
+    if (/^-(?=[a-z]*c)[a-z]+$/i.test(arg) || /^-command$/i.test(arg)) {
+      return args[index + 1] === '--' ? (args[index + 2] ?? null) : (args[index + 1] ?? null)
+    }
   }
   return null
 }

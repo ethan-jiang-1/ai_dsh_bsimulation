@@ -279,7 +279,7 @@ function shellLoopValidateTargets(command: string): string[] {
     const validateValues = values.filter(value => /(?:^|\/)validate\.md$/i.test(value))
     if (validateValues.length === 0) continue
     const body = match[3] ?? ''
-    const varRef = new RegExp(`["']?\\$\\{?${name}\\}?["']?`)
+    const varRef = new RegExp(`["']?\\$(?:\\{${name}\\}|${name}(?![A-Za-z0-9_]))["']?`)
     const redirectsVar = new RegExp(`(?:^|[\\s;|&(])(?:\\d+|&)?>>?\\s*["']?\\$\\{?${name}\\}?["']?`, 'i').test(body)
     if (redirectsVar || (writeVerb.test(body) && varRef.test(body))) {
       out.push(...validateValues)
