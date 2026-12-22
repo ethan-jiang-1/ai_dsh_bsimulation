@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-parser-and-math-hardening
 family: round6-ooxml-zip-ingest
 ---
 
@@ -63,7 +63,133 @@ family: round6-ooxml-zip-ingest
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: XLSX strips inlineStr rPh, keeps formula on empty v, preserves sparse col cursor, resolves SharedStrings case-insensitively` 失败（见 `pnpm backlog:prove-red BUG-1026-xlsx-silent-data-corruption-four-bugs`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1026-xlsx-silent-data-corruption-four-bugs`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/ingest-ooxml.ts a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
+index b135a7fc..d37bf5d3 100644
+--- b/packages/bizsim-pack/src/lib/ingest-ooxml.ts
++++ a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
+@@ -493,7 +493,6 @@ export function extractPptxMarkdown(buf: Buffer): PptxExtractionResult {
+ }
+ 
+ const XLSX_MAX_ROWS = 200
+-const XLSX_MAX_COLS = 128
+ 
+ function parseSharedStringsXml(xml: string): string[] {
+   const clean = stripXmlComments(stripXmlTagPrefixes(xml))
+@@ -516,7 +515,6 @@ function colIndexFromCellRef(ref: string | undefined): number {
+   let col = 0
+   for (let i = 0; i < letters.length; i += 1) {
+     col = col * 26 + (letters.toUpperCase().charCodeAt(i) - 64)
+-    if (col - 1 >= XLSX_MAX_COLS) return XLSX_MAX_COLS
+   }
+   return col - 1
+ }
+@@ -524,16 +522,15 @@ function colIndexFromCellRef(ref: string | undefined): number {
+ function parseXlsxCellValue(attrs: string, body: string, sharedStrings: readonly string[]): string {
+   const type = /\bt=["']([^"']+)["']/.exec(attrs)?.[1] ?? ''
+   if (type === 'inlineStr') {
+-    const withoutPhonetic = removeBalancedTagRanges(body, 'rPh')
+     const parts: string[] = []
+-    for (const [start, end] of collectBalancedTagRanges(withoutPhonetic, 't').ranges) {
+-      parts.push(decodeXmlEntities(unwrapOuterTag(withoutPhonetic.slice(start, end))))
++    for (const [start, end] of collectBalancedTagRanges(body, 't').ranges) {
++      parts.push(decodeXmlEntities(unwrapOuterTag(body.slice(start, end))))
+     }
+     return parts.join('')
+   }
+   const vRange = collectBalancedTagRanges(body, 'v').ranges[0]
+   const v = vRange ? unwrapOuterTag(body.slice(vRange[0], vRange[1])) : undefined
+-  if (v === undefined || v === '') {
++  if (v === undefined) {
+     const fRange = collectBalancedTagRanges(body, 'f').ranges[0]
+     const f = fRange ? unwrapOuterTag(body.slice(fRange[0], fRange[1])) : undefined
+     return f ? `=${decodeXmlEntities(f)}` : ''
+@@ -557,52 +554,17 @@ function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { ro
+       break
+     }
+     const row: string[] = []
+-    let cursor = 0
+-    let depth = 0
+-    let openStart = -1
+-    let openEnd = -1
+-    let openAttrs = ''
+-    const cellTagRe = /<(\/?)c(?=[\s/>])([^>]*)>/g
+-    let match: RegExpExecArray | null
+-    while ((match = cellTagRe.exec(rowXml))) {
+-      const isClose = match[1] === '/'
+-      const rawAttrs = match[2] ?? ''
+-      const isSelfClose = !isClose && rawAttrs.trimEnd().endsWith('/')
+-      if (isSelfClose) {
+-        if (depth === 0) {
+-          const ref = /\br=["']([^"']+)["']/.exec(rawAttrs)?.[1]
+-          const idx = colIndexFromCellRef(ref)
+-          const col = idx >= 0 ? idx : cursor
+-          if (col >= XLSX_MAX_COLS) truncated = true
+-          else while (row.length <= col) row.push('')
+-          cursor = col + 1
+-        }
+-        continue
+-      }
+-      if (!isClose) {
+-        if (depth === 0) {
+-          openStart = match.index
+-          openEnd = cellTagRe.lastIndex
+-          openAttrs = rawAttrs
+-        }
+-        depth += 1
+-      } else if (depth > 0) {
+-        depth -= 1
+-        if (depth === 0 && openStart >= 0) {
+-          const body = rowXml.slice(openEnd, match.index)
+-          const ref = /\br=["']([^"']+)["']/.exec(openAttrs)?.[1]
+-          const idx = colIndexFromCellRef(ref)
+-          const col = idx >= 0 ? idx : cursor
+-          if (col >= XLSX_MAX_COLS) {
+-            truncated = true
+-          } else {
+-            while (row.length <= col) row.push('')
+-            if (body) row[col] = parseXlsxCellValue(openAttrs, body, sharedStrings)
+-          }
+-          cursor = col + 1
+-          openStart = -1
+-        }
+-      }
++    for (const [cellStart, cellEnd] of collectBalancedTagRanges(rowXml, 'c').ranges) {
++      const cell = rowXml.slice(cellStart, cellEnd)
++      const openEnd = cell.indexOf('>')
++      const attrs = cell.slice(0, openEnd)
++      const body = cell.slice(openEnd + 1, cell.lastIndexOf('</'))
++      if (!body) continue
++      const ref = /\br=["']([^"']+)["']/.exec(attrs)?.[1]
++      const idx = colIndexFromCellRef(ref)
++      const col = idx >= 0 ? idx : row.length
++      while (row.length <= col) row.push('')
++      row[col] = parseXlsxCellValue(attrs, body, sharedStrings)
+     }
+     if (row.some(cell => cell.trim() !== '')) rows.push(row)
+   }
+@@ -653,15 +615,7 @@ export function extractXlsxMarkdown(buf: Buffer): XlsxExtractionResult {
+   if (sheets.length === 0) {
+     throw Object.assign(new Error('XLSX archive contains no readable worksheets'), { code: 'corrupt_archive' })
+   }
+-  let sstBuf = entries.get('xl/sharedStrings.xml')
+-  if (!sstBuf) {
+-    for (const [name, buf] of entries) {
+-      if (name.toLowerCase() === 'xl/sharedstrings.xml') {
+-        sstBuf = buf
+-        break
+-      }
+-    }
+-  }
++  const sstBuf = entries.get('xl/sharedStrings.xml')
+   const sharedStrings = sstBuf ? parseSharedStringsXml(sstBuf.toString('utf8')) : []
+   const sections: string[] = []
+   let truncatedAny = false
+```
 
 ## 修复关联
 

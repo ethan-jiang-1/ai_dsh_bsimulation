@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-parser-and-math-hardening
 family: round6-whatif-math-parity
 ---
 
@@ -53,7 +53,54 @@ family: round6-whatif-math-parity
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/method/round1-numeric-truth.spec.ts :: checkWhatIfScenario and runWhatIfCalc agree on non-string and non-B-* inputs` 失败（见 `pnpm backlog:prove-red BUG-1025-whatif-gate-calc-input-parity-drift`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1025-whatif-gate-calc-input-parity-drift`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/methods/what-if.ts a/packages/bizsim-pack/src/lib/methods/what-if.ts
+index cc1fd40d..4e6a4996 100644
+--- b/packages/bizsim-pack/src/lib/methods/what-if.ts
++++ a/packages/bizsim-pack/src/lib/methods/what-if.ts
+@@ -115,8 +115,8 @@ function checkDerivedRow(
+   const inputUnits: Record<string, string> = {}
+   const refs: string[] = []
+   for (const [param, basisIdRaw] of Object.entries(inputs)) {
+-    const basisId = typeof basisIdRaw === 'string' ? basisIdRaw.trim() : ''
+-    if (!basisId || !/^B-\d+$/.test(basisId)) {
++    const basisId = asText(basisIdRaw)
++    if (!/^B-\d+$/.test(basisId)) {
+       errors.push(`derived metric ${id} input ${param} is not a B-* id`)
+       continue
+     }
+@@ -335,14 +335,11 @@ export function runWhatIfCalc(
+     const args: Record<string, number> = {}
+     const inputUnits: Record<string, string> = {}
+     for (const [param, rawBasisId] of Object.entries(rawInputs)) {
+-      const basisId = typeof rawBasisId === 'string' ? rawBasisId.trim() : ''
+-      if (!basisId || !/^B-\d+$/.test(basisId)) {
+-        throw new Error(`${metricId} input ${param} is not a B-* id`)
+-      }
+-      const value = values.get(basisId)
++      const basisId = asText(rawBasisId, 'undefined')
++      const value = typeof rawBasisId === 'string' ? values.get(rawBasisId) : undefined
+       if (value === undefined) throw new Error(`${metricId} input ${basisId} is missing or non-numeric`)
+       args[param] = value
+-      const unit = units.get(basisId)
++      const unit = units.get(rawBasisId as string)
+       if (unit !== undefined) inputUnits[param] = unit
+     }
+     const formulaRef = typeof entry.formula_ref === 'string' ? entry.formula_ref : asText(entry.formula_ref, 'undefined')
+@@ -451,7 +448,7 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] =
+       let validInputs = true
+       for (const param of formula.params) {
+         const refId = clipStudioText(inputs[param] ?? '', 48)
+-        if (!refId || !Object.hasOwn(numericBasis, refId)) {
++        if (!refId || !(refId in numericBasis)) {
+           validInputs = false
+           break
+         }
+```
 
 ## 修复关联
 

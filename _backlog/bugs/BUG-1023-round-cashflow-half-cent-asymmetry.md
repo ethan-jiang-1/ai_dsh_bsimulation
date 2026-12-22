@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-parser-and-math-hardening
 family: round6-whatif-math-parity
 ---
 
@@ -49,7 +49,36 @@ family: round6-whatif-math-parity
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/method/multi-period-cashflow.spec.ts :: roundCashflow2 rounds half-cents symmetrically across signs and magnitudes` 失败（见 `pnpm backlog:prove-red BUG-1023-round-cashflow-half-cent-asymmetry`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1023-round-cashflow-half-cent-asymmetry`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts a/packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts
+index 6b1e5baf..f887ce67 100644
+--- b/packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts
++++ a/packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts
+@@ -171,17 +171,9 @@ const STRATEGY_ID_RE = /^[a-z0-9_-]+$/
+ const BASIS_REF_RE = /^B-\d+$/
+ const EXPECTED_SHAPE_HINT = 'expected schema "bizsim-timeseries/1" with { currency, period_unit: "month"|"quarter", horizon_periods: 3..60, opening_cash_basis_ref: "B-*", strategies: [{ id: "base", periods: [{ t: 1..N, revenue, gross_margin|cogs, fixed_opex }] }] }'
+ 
+-/** Round a finite number to 2 decimal places half-away-from-zero, normalizing `-0` to `0`. */
++/** Round a finite number to 2 decimal places, normalizing `-0` to `0`. */
+ export function roundCashflow2(value: number): number {
+-  if (!Number.isFinite(value)) throw new Error('cashflow arithmetic overflowed to a non-finite value')
+-  const sign = value < 0 ? -1 : 1
+-  const abs = Math.abs(value)
+-  // Scale via exponential notation to avoid IEEE-754 half-cent drift on values
+-  // such as 35.855, 10.075, and 10000.005 while keeping sign symmetry (BUG-1023).
+-  const scaled = Number(`${abs}e2`)
+-  const rounded = Number.isFinite(scaled)
+-    ? sign * (Math.floor(scaled + 0.5 + 1e-12) / 100)
+-    : Math.round(value * 100) / 100
++  const rounded = Math.round((value + Number.EPSILON) * 100) / 100
+   if (!Number.isFinite(rounded)) throw new Error('cashflow arithmetic overflowed to a non-finite value')
+   return Object.is(rounded, -0) ? 0 : rounded
+ }
+```
 
 ## 修复关联
 

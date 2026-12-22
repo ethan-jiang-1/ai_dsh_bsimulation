@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-parser-and-math-hardening
 family: round6-whatif-math-parity
 ---
 
@@ -52,7 +52,68 @@ family: round6-whatif-math-parity
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/method/round1-numeric-truth.spec.ts :: rejects per-magnitude denominator scaling and mismatched count/stock units` 失败（见 `pnpm backlog:prove-red BUG-1022-per-magnitude-scale-and-unit-blindspots`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1022-per-magnitude-scale-and-unit-blindspots`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/shared/what-if.ts a/packages/bizsim-pack/src/shared/what-if.ts
+index 3253eff1..b299c4e9 100644
+--- b/packages/bizsim-pack/src/shared/what-if.ts
++++ a/packages/bizsim-pack/src/shared/what-if.ts
+@@ -145,7 +145,7 @@ export const UNIT_CURRENCY_PATTERNS: readonly (readonly [string, RegExp])[] = [
+   ['HKD', new RegExp(`${COMPACT_CURRENCY_PREFIX}HKD(?![A-Za-z])|港币|港元`, 'i')],
+   ['SGD', new RegExp(`${COMPACT_CURRENCY_PREFIX}SGD(?![A-Za-z])|新元`, 'i')],
+   ['CHF', new RegExp(`${COMPACT_CURRENCY_PREFIX}CHF(?![A-Za-z])`, 'i')],
+-  ['CNY', new RegExp(`${COMPACT_CURRENCY_PREFIX}(?:CNY|RMB)(?![A-Za-z])|人民币|(?<![美欧日港英加澳新韩台亚大坡兰国湾])元`, 'i')],
++  ['CNY', new RegExp(`${COMPACT_CURRENCY_PREFIX}(?:CNY|RMB)(?![A-Za-z])|人民币|(?<![美欧日港英加澳新韩台])元`, 'i')],
+ ]
+ 
+ const MILLION_UNIT_RE = new RegExp(
+@@ -208,12 +208,6 @@ function unitPatternSpans(text: string, patterns: readonly (readonly [string, Re
+ export function unitVocabularyError(raw: unknown): string | null {
+   const text = typeof raw === 'string' ? raw.trim() : ''
+   if (!text) return null
+-  if (text.includes('¥')) {
+-    return `unit "${text}" uses ambiguous symbol "¥" (specify CNY or JPY explicitly)`
+-  }
+-  if (/(?:\bper\s+|\/\s*)(?:thousands?|millions?|billions?|[kmb])(?![a-z])|每[千百万亿]/i.test(text)) {
+-    return `unit "${text}" uses a per-magnitude denominator scale instead of an amount scale`
+-  }
+   const currencies = [...new Set(UNIT_CURRENCY_PATTERNS.filter(([, re]) => re.test(text)).map(([code]) => code))]
+   if (currencies.length > 1) return `unit "${text}" names more than one currency (${currencies.join(', ')})`
+   const scaleSpans = unitPatternSpans(text, UNIT_SCALE_PATTERNS)
+@@ -239,8 +233,7 @@ export function parseUnitSpec(raw: unknown): UnitSpec {
+   const text = typeof raw === 'string' ? raw.trim() : ''
+   if (!text) return { raw: '', currency: null, scale: 'base', period: null }
+   const currency = UNIT_CURRENCY_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? null
+-  const scaleSource = text.replace(/(?:\bper\s+|\/\s*)(?:thousands?|millions?|billions?|[kmb])(?![a-z])|每[千百万亿]/gi, ' ')
+-  const scale = UNIT_SCALE_PATTERNS.find(([, re]) => re.test(scaleSource))?.[0] ?? 'base'
++  const scale = UNIT_SCALE_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? 'base'
+   let period: UnitSpec['period'] = null
+   if (/\/\s*(?:years?|yrs?)\b|\b(?:years?|yr|yrs|yearly|annual|annually)\b|(?:\/|每|按)\s*年|年度/i.test(text)) period = 'year'
+   else if (/\/\s*(?:quarters?|qtrs?)\b|\b(?:quarters?|qtr|qtrs|quarterly)\b|(?:\/|每|按)\s*季|季度/i.test(text)) period = 'quarter'
+@@ -284,9 +277,6 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
+       if (formulaRef === 'calc.ltv.v1' && spec.period && spec.period !== 'month') {
+         return `${formulaRef} arpu unit "${spec.raw}" must be monthly to match lifetime_months`
+       }
+-      if (formulaRef === 'calc.revenue.v1' && spec.period !== null) {
+-        return `${formulaRef} arpu unit "${spec.raw}" must not carry a period when customers has no period`
+-      }
+     }
+   }
+   if (formulaRef === 'calc.ltv.v1') {
+@@ -298,9 +288,6 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
+   const countParam = UNIT_COUNT_PIN[formulaRef]
+   if (countParam) {
+     const countSpec = parseUnitSpec(inputUnits[countParam])
+-    if (countSpec.raw && countSpec.currency !== null) {
+-      return `${formulaRef} requires ${countParam} as a non-currency count (got "${countSpec.raw}")`
+-    }
+     if (countSpec.raw && countSpec.scale !== 'base') {
+       return `${formulaRef} requires ${countParam} in base units without magnitude scaling (got "${countSpec.raw}")`
+     }
+```
 
 ## 修复关联
 

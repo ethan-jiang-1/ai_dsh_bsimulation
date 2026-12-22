@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-parser-and-math-hardening
 family: round6-ooxml-zip-ingest
 ---
 
@@ -61,7 +61,51 @@ family: round6-ooxml-zip-ingest
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/run/ingest.spec.ts :: CSV trims leading space before quoted field and TSV recovers from unclosed leading quote` 失败（见 `pnpm backlog:prove-red BUG-1028-csv-tsv-quote-parsing-corruption`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1028-csv-tsv-quote-parsing-corruption`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/ingest.ts a/packages/bizsim-pack/src/lib/ingest.ts
+index 58660841..891932d0 100644
+--- b/packages/bizsim-pack/src/lib/ingest.ts
++++ a/packages/bizsim-pack/src/lib/ingest.ts
+@@ -277,7 +277,6 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
+     field = ''
+   }
+   const clean = text.replace(/^\uFEFF/, '')
+-  const isTsv = delim === '\t'
+   for (let i = 0; i < clean.length; i += 1) {
+     const ch = clean[i] ?? ''
+     if (inQuotes) {
+@@ -291,25 +290,7 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
+       }
+       continue
+     }
+-    if (ch === '"' && (field === '' || (!isTsv && field.trim() === ''))) {
+-      if (isTsv) {
+-        // Recover from an unclosed leading quote in TSV instead of swallowing
+-        // the rest of the file into a single cell (BUG-1028).
+-        const nextQuote = clean.indexOf('"', i + 1)
+-        const restOfLineEnd = (() => {
+-          const r = clean.indexOf('\r', i + 1)
+-          const n = clean.indexOf('\n', i + 1)
+-          if (r < 0 && n < 0) return clean.length
+-          if (r < 0) return n
+-          if (n < 0) return r
+-          return Math.min(r, n)
+-        })()
+-        if (nextQuote < 0 || nextQuote > restOfLineEnd) {
+-          field += ch
+-          continue
+-        }
+-      }
+-      field = ''
++    if (ch === '"' && field === '') {
+       inQuotes = true
+     } else if (ch === delim) {
+       row.push(field.trim())
+```
 
 ## 修复关联
 

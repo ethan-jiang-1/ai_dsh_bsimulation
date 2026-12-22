@@ -1,9 +1,9 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round6-parser-and-math-hardening
 family: round6-session-trace-fidelity
 ---
 
@@ -60,7 +60,107 @@ family: round6-session-trace-fidelity
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`）。
+- 先红: 反向补丁回退生产修复后 `tests/lib/evidence/session-log.spec.ts :: handles UTF-8 BOM header and flat data.isError tool results` 失败（见 `pnpm backlog:prove-red BUG-1030-session-log-bom-and-data-iserror`）。
+- 后绿: 恢复修复后同一回归测试通过。
+- 变异: `pnpm backlog:prove-red BUG-1030-session-log-bom-and-data-iserror`（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/session-log.ts a/packages/bizsim-pack/src/lib/session-log.ts
+index 1b9e54b5..a5c57314 100644
+--- b/packages/bizsim-pack/src/lib/session-log.ts
++++ a/packages/bizsim-pack/src/lib/session-log.ts
+@@ -368,8 +368,8 @@ export function readSessionTailText(logPath: string, windowBytes = 128 * 1024):
+     let length = Math.min(windowBytes, size)
+     for (;;) {
+       const buf = readTailBytes(fd, size, length)
+-      const tailText = decodeLastValidTailFrame(buf, windowBytes)
+-      if (tailText !== null) return tailText
++      const last = lastFrameStart(buf)
++      if (last !== undefined) return decompressTailFrame(buf.subarray(last), windowBytes)
+       if (length >= maxLength) return ''
+       length = Math.min(length * 2, maxLength)
+     }
+@@ -386,13 +386,11 @@ function readTailBytes(fd: number, size: number, length: number): Buffer {
+   return buf
+ }
+ 
+-function decodeLastValidTailFrame(buf: Buffer, windowBytes: number): string | null {
++function lastFrameStart(buf: Buffer): number | undefined {
+   for (let index = buf.length - 4; index >= 0; index -= 1) {
+-    if (buf.readUInt32LE(index) !== ZSTD_MAGIC) continue
+-    const decoded = decompressTailFrame(buf.subarray(index), windowBytes)
+-    if (decoded !== '') return decoded
++    if (buf.readUInt32LE(index) === ZSTD_MAGIC) return index
+   }
+-  return null
++  return undefined
+ }
+ 
+ function decompressTailFrame(frame: Buffer, windowBytes: number): string {
+@@ -435,8 +433,7 @@ function createEventLineFeeder(visit: SessionEventVisitor): {
+     if (state.stopped) return
+     const lines = (state.carry + text).split('\n')
+     state.carry = final ? '' : (lines.pop() ?? '')
+-    for (const rawLine of lines) {
+-      const line = rawLine.replace(/^\uFEFF/, '')
++    for (const line of lines) {
+       if (!line.trim()) continue
+       let event: unknown
+       try {
+@@ -616,8 +613,7 @@ export function readEvents(logPath: string): SessionEventRecord[] {
+ }
+ 
+ function firstSessionEvent(text: string): SessionEventRecord | null {
+-  for (const rawLine of text.split('\n')) {
+-    const line = rawLine.replace(/^\uFEFF/, '')
++  for (const line of text.split('\n')) {
+     if (!line.trim()) continue
+     try {
+       const event: unknown = JSON.parse(line)
+@@ -786,8 +782,8 @@ export function sessionTimeline(logPath: string, { limit = 50 }: { readonly limi
+       detail = input === undefined ? name : `${name} ${JSON.stringify(input).slice(0, 160)}`
+     }
+     if (type === 'tool/result') {
+-      detail = (msg?.isError === true || data.isError === true)
+-        ? `ERROR ${contentText(msg?.content ?? data.content).trim().slice(0, 160)}`
++      detail = msg?.isError === true
++        ? `ERROR ${contentText(msg.content ?? data.content).trim().slice(0, 160)}`
+         : 'ok'
+     }
+     if (type === 'assistant/message') detail = contentText(data.message ?? data.content).trim().slice(0, 160)
+@@ -905,9 +901,9 @@ export function summarizeSessionLog(logPath: string): SessionSummary {
+       else counts.aborted += 1
+     }
+     const msg = isRecord(data.message) ? data.message : null
+-    if (type === 'tool/result' && (msg?.isError === true || data.isError === true)) {
++    if (type === 'tool/result' && msg?.isError === true) {
+       counts.toolErrors += 1
+-      const text = contentText(msg?.content ?? data.content).trim()
++      const text = contentText(msg.content ?? data.content).trim()
+       if (text) lastError = text.slice(0, 240)
+     }
+     if (type === 'llm/retry') counts.retries += 1
+@@ -999,10 +995,7 @@ function readParentCatalog(dir: string): string[] {
+  */
+ export function childSessionCandidates(
+   parentSessionId: unknown,
+-  {
+-    sessionsDir = configuredSessionsRoot(),
+-    includeMissing = false,
+-  }: { readonly sessionsDir?: string | null | undefined; readonly includeMissing?: boolean | undefined } = {},
++  { sessionsDir = configuredSessionsRoot() }: { readonly sessionsDir?: string | null | undefined } = {},
+ ): { name: string; dir: string }[] {
+   if (typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir) return []
+   const parentDir = findSessionDir(parentSessionId, sessionsDir)
+@@ -1011,7 +1004,6 @@ export function childSessionCandidates(
+   for (const id of readParentCatalog(parentDir)) {
+     const dir = findSessionDir(id, sessionsDir)
+     if (dir) out.push({ name: id, dir })
+-    else if (includeMissing) out.push({ name: id, dir: '' })
+   }
+   return out
+ }
+```
 
 ## 修复关联
 
