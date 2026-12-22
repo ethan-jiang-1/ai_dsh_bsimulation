@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -44,7 +44,7 @@ family: round6-whatif-math-parity
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/multi-period-cashflow.spec.ts :: roundCashflow2 rounds half-cents symmetrically across signs and magnitudes`
+- 永久回归: tests/lib/method/multi-period-cashflow.spec.ts :: roundCashflow2 rounds half-cents symmetrically across signs and magnitudes
 - 必须保持：`-0` 归一化为 `0`，非有限值抛错，1000 次随机现金流守恒不退化。
 
 ## 红绿证据

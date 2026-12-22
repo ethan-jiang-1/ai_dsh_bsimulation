@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
-fix: none
+fix: round6-parser-and-math-hardening
 family: round6-pdf-parser-bounds
 ---
 
@@ -55,7 +55,7 @@ endcmap
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/round2-parser-budgets.e2e.ts :: PDF bfrange with repeated unclosed brackets stays linear`
+- 永久回归: tests/lib/run/round2-parser-budgets.e2e.ts :: PDF bfrange with repeated unclosed brackets stays linear
 - 必须保持：正常闭合的 array/range 形式 `bfrange` 映射结果不变，重叠区间仍为线性。
 
 ## 红绿证据

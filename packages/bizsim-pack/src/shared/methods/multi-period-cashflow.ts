@@ -171,9 +171,17 @@ const STRATEGY_ID_RE = /^[a-z0-9_-]+$/
 const BASIS_REF_RE = /^B-\d+$/
 const EXPECTED_SHAPE_HINT = 'expected schema "bizsim-timeseries/1" with { currency, period_unit: "month"|"quarter", horizon_periods: 3..60, opening_cash_basis_ref: "B-*", strategies: [{ id: "base", periods: [{ t: 1..N, revenue, gross_margin|cogs, fixed_opex }] }] }'
 
-/** Round a finite number to 2 decimal places, normalizing `-0` to `0`. */
+/** Round a finite number to 2 decimal places half-away-from-zero, normalizing `-0` to `0`. */
 export function roundCashflow2(value: number): number {
-  const rounded = Math.round((value + Number.EPSILON) * 100) / 100
+  if (!Number.isFinite(value)) throw new Error('cashflow arithmetic overflowed to a non-finite value')
+  const sign = value < 0 ? -1 : 1
+  const abs = Math.abs(value)
+  // Scale via exponential notation to avoid IEEE-754 half-cent drift on values
+  // such as 35.855, 10.075, and 10000.005 while keeping sign symmetry (BUG-1023).
+  const scaled = Number(`${abs}e2`)
+  const rounded = Number.isFinite(scaled)
+    ? sign * (Math.floor(scaled + 0.5 + 1e-12) / 100)
+    : Math.round(value * 100) / 100
   if (!Number.isFinite(rounded)) throw new Error('cashflow arithmetic overflowed to a non-finite value')
   return Object.is(rounded, -0) ? 0 : rounded
 }

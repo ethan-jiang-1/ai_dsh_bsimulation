@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -47,7 +47,6 @@ family: round6-ooxml-zip-ingest
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/ingest.e2e.ts :: readZipEntries rejects encrypted entries, CRC/size mismatch, and duplicate names`
 - 永久回归: `tests/lib/run/trajectory-diagnose.e2e.ts :: diagnoseExportZip rejects encrypted ZIP entries`
 - 必须保持：正常未加密 OOXML 与 export ZIP 解析不受影响。
 

@@ -1669,3 +1669,169 @@ test('a 200+ row CSV records its truncation like XLSX', () => {
   assert.match(xlsxResult.markdown, /> Truncated to first 200 rows/)
   assert.equal(xlsxResult.truncated, true)
 })
+
+function buildSimplePdf(objs: readonly (string | { readonly dict: string; readonly stream: Buffer })[]): Buffer {
+  const chunks: Buffer[] = [Buffer.from('%PDF-1.7\n', 'latin1')]
+  objs.forEach((obj, index) => {
+    chunks.push(Buffer.from(`${index + 1} 0 obj\n`, 'latin1'))
+    if (typeof obj === 'string') {
+      chunks.push(Buffer.from(`${obj}\nendobj\n`, 'latin1'))
+    } else {
+      chunks.push(Buffer.from(`${obj.dict}\nstream\n`, 'latin1'))
+      chunks.push(obj.stream)
+      chunks.push(Buffer.from('\nendstream\nendobj\n', 'latin1'))
+    }
+  })
+  chunks.push(Buffer.from('%%EOF\n', 'latin1'))
+  return Buffer.concat(chunks)
+}
+
+test('XLSX rejects or truncates unbounded sparse column refs', () => {
+  const xml = '<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c><c r="ZZZZ1"><v>2</v></c></row></sheetData></worksheet>'
+  const xlsx = buildZip([{ name: 'xl/worksheets/sheet1.xml', content: xml }])
+  const result = extractXlsxMarkdown(xlsx)
+  assert.equal(result.truncated, true)
+  assert.ok(result.markdown.length < 20_000, `sparse ZZZZ1 expanded to ${result.markdown.length} bytes`)
+})
+
+test('PDF detects /Encrypt without space and with hex name escapes', () => {
+  const content = Buffer.from('BT (Secret Revenue) Tj ET', 'latin1')
+  const base = buildSimplePdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>',
+    { dict: `<< /Length ${content.length} >>`, stream: content },
+  ])
+  const noSpace = Buffer.concat([base, Buffer.from('\ntrailer<</Size 5/Root 1 0 R/Encrypt<</Filter/Standard/V 2/R 3>>>>\n%%EOF\n', 'latin1')])
+  const hexEsc = Buffer.concat([base, Buffer.from('\ntrailer << /Size 6 /Root 1 0 R /Encr#79pt 5 0 R >>\n%%EOF\n', 'latin1')])
+  assert.equal(extractPdfText(noSpace).status, 'encrypted_pdf')
+  assert.equal(extractPdfText(hexEsc).status, 'encrypted_pdf')
+})
+
+test('PDF preserves page text mentioning begincmap or beginbfchar', () => {
+  const content = Buffer.from('BT (Technical Architecture: PDF beginbfchar parser) Tj ET', 'latin1')
+  const pdf = buildSimplePdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>',
+    { dict: `<< /Length ${content.length} >>`, stream: content },
+  ])
+  const result = extractPdfText(pdf)
+  assert.equal(result.status, 'ok')
+  assert.ok(result.text.includes('beginbfchar'), result.text)
+})
+
+test('XLSX strips inlineStr rPh, keeps formula on empty v, preserves sparse col cursor, resolves SharedStrings case-insensitively', () => {
+  const sheetXml = '<worksheet><sheetData>'
+    + '<row r="1">'
+    + '<c r="A1" t="inlineStr"><is><r><t>東京</t></r><rPh sb="0" eb="2"><t>トウキョウ</t></rPh></is></c>'
+    + '<c r="B1"><f>SUM(A2:A5)</f><v></v></c>'
+    + '<c/><c><v>99</v></c>'
+    + '</row>'
+    + '<row r="2"><c r="A2" t="s"><v>0</v></c></row>'
+    + '</sheetData></worksheet>'
+  const xlsx = buildZip([
+    { name: 'xl/worksheets/sheet1.xml', content: sheetXml },
+    { name: 'xl/SharedStrings.xml', content: '<sst><si><t>Revenue</t></si></sst>' },
+  ])
+  const result = extractXlsxMarkdown(xlsx)
+  assert.ok(result.markdown.includes('東京'), result.markdown)
+  assert.equal(result.markdown.includes('トウキョウ'), false, result.markdown)
+  assert.ok(result.markdown.includes('=SUM(A2:A5)'), result.markdown)
+  assert.ok(result.markdown.includes('| Revenue |'), result.markdown)
+  assert.match(result.markdown, /\|\s*東京\s*\|\s*=SUM\(A2:A5\)\s*\|\s*\|\s*99\s*\|/)
+})
+
+test('PDF extracts stream after >4096B dict and handles unclosed ActualText BDC', () => {
+  const longDict = `<< /Note (${' '.repeat(4200)}) /Length 31 >>`
+  const longContent = Buffer.from('BT (Revenue is $100M USD) Tj ET', 'latin1')
+  const longPdf = buildSimplePdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>',
+    { dict: longDict, stream: longContent },
+  ])
+  const longResult = extractPdfText(longPdf)
+  assert.equal(longResult.status, 'ok')
+  assert.ok(longResult.text.includes('Revenue is $100M USD'), longResult.text)
+
+  const unclosedBdc = Buffer.from('BT <</ActualText (Intro)>> BDC (Old) Tj ( Revenue $50M) Tj ET', 'latin1')
+  const bdcPdf = buildSimplePdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>',
+    { dict: `<< /Length ${unclosedBdc.length} >>`, stream: unclosedBdc },
+  ])
+  const bdcResult = extractPdfText(bdcPdf)
+  assert.equal(bdcResult.status, 'ok')
+  assert.ok(bdcResult.text.includes('Revenue $50M'), bdcResult.text)
+})
+
+test('CSV trims leading space before quoted field and TSV recovers from unclosed leading quote', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-csv-tsv-'))
+  const src = path.join(ws, 'src')
+  fs.mkdirSync(src, { recursive: true })
+  fs.writeFileSync(path.join(src, 'bp.md'), '# BP\n')
+  fs.writeFileSync(path.join(src, 'metrics.csv'), 'Metric, Value, Note\nRev, "1,000,000", Q1\n')
+  fs.writeFileSync(path.join(src, 'parts.tsv'), 'Item\tPrice\n"Pro Plan\t100\nBasic Plan\t50\n')
+  const out = ingestToInbox({ workspace: ws, sourcePath: src })
+  const csvRec = out.files.find(f => f.relPath === 'metrics.csv')
+  const tsvRec = out.files.find(f => f.relPath === 'parts.tsv')
+  assert.ok(csvRec?.extractedRel && tsvRec?.extractedRel)
+  const csvMd = fs.readFileSync(path.join(ws, out.inboxRel, csvRec.extractedRel), 'utf8')
+  const tsvMd = fs.readFileSync(path.join(ws, out.inboxRel, tsvRec.extractedRel), 'utf8')
+  assert.match(csvMd, /\|\s*Rev\s*\|\s*1,000,000\s*\|\s*Q1\s*\|/)
+  assert.match(tsvMd, /\|\s*"Pro Plan\s*\|\s*100\s*\|/)
+  assert.match(tsvMd, /\|\s*Basic Plan\s*\|\s*50\s*\|/)
+})
+
+test('readZipEntries rejects encrypted entries, CRC/size mismatch, and duplicate names', () => {
+  const nameBuf = Buffer.from('a.txt', 'utf8')
+  const data = Buffer.from('hello', 'utf8')
+  const validCrc = zlib.crc32(data)
+  const buildSingle = (flag: number, crc: number, uncompSize: number, dup = false): Buffer => {
+    const locals: Buffer[] = []
+    const cds: Buffer[] = []
+    let off = 0
+    const count = dup ? 2 : 1
+    for (let i = 0; i < count; i += 1) {
+      const lh = Buffer.alloc(30 + nameBuf.length)
+      lh.writeUInt32LE(0x04034b50, 0)
+      lh.writeUInt16LE(20, 4)
+      lh.writeUInt16LE(flag, 6)
+      lh.writeUInt16LE(0, 8)
+      lh.writeUInt32LE(crc, 14)
+      lh.writeUInt32LE(data.length, 18)
+      lh.writeUInt32LE(uncompSize, 22)
+      lh.writeUInt16LE(nameBuf.length, 26)
+      nameBuf.copy(lh, 30)
+      locals.push(lh, data)
+      const cd = Buffer.alloc(46 + nameBuf.length)
+      cd.writeUInt32LE(0x02014b50, 0)
+      cd.writeUInt16LE(20, 4)
+      cd.writeUInt16LE(20, 6)
+      cd.writeUInt16LE(flag, 8)
+      cd.writeUInt16LE(0, 10)
+      cd.writeUInt32LE(crc, 16)
+      cd.writeUInt32LE(data.length, 20)
+      cd.writeUInt32LE(uncompSize, 24)
+      cd.writeUInt16LE(nameBuf.length, 28)
+      cd.writeUInt32LE(off, 42)
+      nameBuf.copy(cd, 46)
+      cds.push(cd)
+      off += lh.length + data.length
+    }
+    const cdBuf = Buffer.concat(cds)
+    const eocd = Buffer.alloc(22)
+    eocd.writeUInt32LE(0x06054b50, 0)
+    eocd.writeUInt16LE(count, 8)
+    eocd.writeUInt16LE(count, 10)
+    eocd.writeUInt32LE(cdBuf.length, 12)
+    eocd.writeUInt32LE(off, 16)
+    return Buffer.concat([...locals, cdBuf, eocd])
+  }
+  assert.throws(() => readZipEntries(buildSingle(0x0001, validCrc, data.length)), /encrypted/)
+  assert.throws(() => readZipEntries(buildSingle(0, 0xdeadbeef, data.length)), /CRC32/)
+  assert.throws(() => readZipEntries(buildSingle(0, validCrc, 1)), /size mismatch/)
+  assert.throws(() => readZipEntries(buildSingle(0, validCrc, data.length, true)), /duplicate/)
+})

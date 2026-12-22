@@ -115,8 +115,8 @@ function checkDerivedRow(
   const inputUnits: Record<string, string> = {}
   const refs: string[] = []
   for (const [param, basisIdRaw] of Object.entries(inputs)) {
-    const basisId = asText(basisIdRaw)
-    if (!/^B-\d+$/.test(basisId)) {
+    const basisId = typeof basisIdRaw === 'string' ? basisIdRaw.trim() : ''
+    if (!basisId || !/^B-\d+$/.test(basisId)) {
       errors.push(`derived metric ${id} input ${param} is not a B-* id`)
       continue
     }
@@ -335,11 +335,14 @@ export function runWhatIfCalc(
     const args: Record<string, number> = {}
     const inputUnits: Record<string, string> = {}
     for (const [param, rawBasisId] of Object.entries(rawInputs)) {
-      const basisId = asText(rawBasisId, 'undefined')
-      const value = typeof rawBasisId === 'string' ? values.get(rawBasisId) : undefined
+      const basisId = typeof rawBasisId === 'string' ? rawBasisId.trim() : ''
+      if (!basisId || !/^B-\d+$/.test(basisId)) {
+        throw new Error(`${metricId} input ${param} is not a B-* id`)
+      }
+      const value = values.get(basisId)
       if (value === undefined) throw new Error(`${metricId} input ${basisId} is missing or non-numeric`)
       args[param] = value
-      const unit = units.get(rawBasisId as string)
+      const unit = units.get(basisId)
       if (unit !== undefined) inputUnits[param] = unit
     }
     const formulaRef = typeof entry.formula_ref === 'string' ? entry.formula_ref : asText(entry.formula_ref, 'undefined')
@@ -448,7 +451,7 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
       let validInputs = true
       for (const param of formula.params) {
         const refId = clipStudioText(inputs[param] ?? '', 48)
-        if (!refId || !(refId in numericBasis)) {
+        if (!refId || !Object.hasOwn(numericBasis, refId)) {
           validInputs = false
           break
         }

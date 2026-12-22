@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -46,7 +46,7 @@ family: round6-whatif-math-parity
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/what-if-units.spec.ts :: rejects prototype keys in buildWhatIfStudioModel and inherited params in computeMetric`
+- 永久回归: tests/lib/method/round1-numeric-truth.spec.ts :: rejects prototype keys in buildWhatIfStudioModel and inherited params in computeMetric
 - 必须保持：正常自有键 `B-*` 与 plain object 参数计算不变。
 
 ## 红绿证据

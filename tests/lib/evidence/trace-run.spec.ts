@@ -80,3 +80,31 @@ test('findWorkspaceSessions sees modern project-workspace sessions and skips ano
     'a workspace-bound session (R-020) has cwd = project workspace; another run\'s session must not appear',
   )
 })
+
+test('childSessionsForRun reports missing and unreadable-header cataloged children as unavailable', async () => {
+  const { childSessionsForRun } = await import('../../../packages/bizsim-pack/src/lib/trace.ts')
+  const runDir = freshRun({ type: 'quick_review' })
+  const workspace = path.dirname(path.dirname(runDir))
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-trace-children-'))
+  const leadId = 'session-lead-children'
+  const missingId = '22222222-2222-4222-8222-222222222222'
+  const badHeaderId = '33333333-3333-4333-8333-333333333333'
+  const leadDir = path.join(home, 'sessions', '--ws--', leadId)
+  const badHeaderDir = path.join(home, 'sessions', '--ws--', badHeaderId)
+  fs.mkdirSync(leadDir, { recursive: true })
+  fs.mkdirSync(badHeaderDir, { recursive: true })
+  fs.writeFileSync(path.join(badHeaderDir, 'session.v4.jsonl'), '{not valid json\n', 'utf8')
+  const leadEvents = [
+    { type: 'session', id: leadId, cwd: workspace, agentPreset: 'lead' },
+    { type: 'subagent/catalog', data: { childId: missingId, mode: 'one-shot' } },
+    { type: 'subagent/catalog', data: { childId: badHeaderId, mode: 'one-shot' } },
+    { type: 'subagent/catalog', data: { childId: '44444444-4444-4444-8444-444444444444', mode: 'external' } },
+  ]
+  fs.writeFileSync(path.join(leadDir, 'session.v4.jsonl'), `${leadEvents.map(e => JSON.stringify(e)).join('\n')}\n`, 'utf8')
+  const children = withHome(home, () => childSessionsForRun(runDir, leadId))
+  const missing = children.find(c => c.id === missingId)
+  const badHeader = children.find(c => c.id === badHeaderId)
+  assert.ok(missing?.unavailable, 'missing cataloged child must be reported as unavailable')
+  assert.ok(badHeader?.unavailable, 'unreadable-header cataloged child must be reported as unavailable')
+  assert.equal(children.find(c => c.id === '44444444-4444-4444-8444-444444444444'), undefined)
+})

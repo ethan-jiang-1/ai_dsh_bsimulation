@@ -20,11 +20,13 @@ function makeZip(entries: readonly ZipEntryInput[]): Buffer {
   let offset = 0
   for (const entry of entries) {
     const nameBuf = Buffer.from(entry.name, 'utf8')
+    const crc = zlib.crc32(entry.data)
     const payload = zlib.deflateRawSync(entry.data)
     const local = Buffer.alloc(30 + nameBuf.length)
     local.writeUInt32LE(0x04034b50, 0)
     local.writeUInt16LE(20, 4)
     local.writeUInt16LE(8, 8)
+    local.writeUInt32LE(crc, 14)
     local.writeUInt32LE(payload.length, 18)
     local.writeUInt32LE(entry.data.length, 22)
     local.writeUInt16LE(nameBuf.length, 26)
@@ -35,6 +37,7 @@ function makeZip(entries: readonly ZipEntryInput[]): Buffer {
     cd.writeUInt16LE(20, 4)
     cd.writeUInt16LE(20, 6)
     cd.writeUInt16LE(8, 10)
+    cd.writeUInt32LE(crc, 16)
     cd.writeUInt32LE(payload.length, 20)
     cd.writeUInt32LE(entry.data.length, 24)
     cd.writeUInt16LE(nameBuf.length, 28)
@@ -565,4 +568,24 @@ test('DOCX AlternateContent emits only the first understood Choice', () => {
   assert.equal(markdown.includes('ChoiceB'), false, `the second Choice must not be concatenated: ${markdown}`)
   assert.equal(markdown.includes('FallbackBranch'), false, `a Choice branch must suppress its Fallback: ${markdown}`)
   assert.ok(markdown.includes('FallbackOnly'), `a Fallback with no Choice must still be emitted: ${markdown}`)
+})
+
+test('PDF bfrange with repeated unclosed brackets stays linear', () => {
+  const repeated = '<0001> <0002> ['.repeat(16_000)
+  const cmap = Buffer.from(`begincmap\nbeginbfrange\n${repeated}\nendbfrange\nendcmap\n`, 'latin1')
+  const compressed = zlib.deflateSync(cmap)
+  const content = Buffer.from('BT /F1 12 Tf <0001> Tj ET', 'latin1')
+  const pdf = makeStreamPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /ToUnicode 5 0 R >>',
+    { dict: `<< /Length ${compressed.length} /Filter /FlateDecode >>`, stream: compressed },
+    { dict: `<< /Length ${content.length} >>`, stream: content },
+  ])
+  const started = performance.now()
+  const result = extractPdfText(pdf)
+  const elapsed = performance.now() - started
+  assert.equal(result.status, 'scanned_pdf')
+  assert.ok(elapsed < 200, `repeated unclosed bfrange brackets took ${Math.round(elapsed)}ms (expected linear < 200ms)`)
 })

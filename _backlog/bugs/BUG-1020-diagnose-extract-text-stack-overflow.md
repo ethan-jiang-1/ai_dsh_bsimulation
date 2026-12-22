@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
@@ -44,7 +44,7 @@ family: round6-session-trace-fidelity
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/trajectory-diagnose.e2e.ts :: extractText survives deeply nested tool/result content`
+- 永久回归: tests/lib/evidence/trajectory-diagnose.spec.ts :: extractText survives deeply nested tool/result content
 - 必须保持：常规嵌套结构的 `tool/result` 文本提取不变。
 
 ## 红绿证据

@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
@@ -46,7 +46,7 @@ family: round6-ooxml-zip-ingest
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/ingest.e2e.ts :: XLSX rejects or truncates unbounded sparse column refs`
+- 永久回归: tests/lib/run/ingest.spec.ts :: XLSX rejects or truncates unbounded sparse column refs
 - 必须保持：正常宽度的多列稀疏表（如 `A1`, `C1`, `F1`）列对齐保持准确。
 
 ## 红绿证据

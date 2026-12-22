@@ -91,7 +91,7 @@ export function computeMetric(
   const input = values as Record<string, unknown>
   const given = Object.keys(input)
   for (const param of formula.params) {
-    if (!(param in input)) throw new Error(`${formulaRef} missing parameter: ${param}`)
+    if (!Object.hasOwn(input, param)) throw new Error(`${formulaRef} missing parameter: ${param}`)
   }
   for (const param of given) {
     if (!formula.params.includes(param)) throw new Error(`${formulaRef} unknown parameter: ${param}`)

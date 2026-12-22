@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -58,7 +58,7 @@ family: round6-ooxml-zip-ingest
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/ingest.e2e.ts :: XLSX strips inlineStr rPh, keeps formula on empty v, preserves sparse col cursor, resolves SharedStrings case-insensitively`
+- 永久回归: tests/lib/run/ingest.spec.ts :: XLSX strips inlineStr rPh, keeps formula on empty v, preserves sparse col cursor, resolves SharedStrings case-insensitively
 - 必须保持：带缓存值的公式优先输出缓存值，标准 `xl/sharedStrings.xml` 与 `r=` 稀疏表行为不变。
 
 ## 红绿证据

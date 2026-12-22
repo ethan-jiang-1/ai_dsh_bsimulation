@@ -368,8 +368,8 @@ export function readSessionTailText(logPath: string, windowBytes = 128 * 1024): 
     let length = Math.min(windowBytes, size)
     for (;;) {
       const buf = readTailBytes(fd, size, length)
-      const last = lastFrameStart(buf)
-      if (last !== undefined) return decompressTailFrame(buf.subarray(last), windowBytes)
+      const tailText = decodeLastValidTailFrame(buf, windowBytes)
+      if (tailText !== null) return tailText
       if (length >= maxLength) return ''
       length = Math.min(length * 2, maxLength)
     }
@@ -386,11 +386,13 @@ function readTailBytes(fd: number, size: number, length: number): Buffer {
   return buf
 }
 
-function lastFrameStart(buf: Buffer): number | undefined {
+function decodeLastValidTailFrame(buf: Buffer, windowBytes: number): string | null {
   for (let index = buf.length - 4; index >= 0; index -= 1) {
-    if (buf.readUInt32LE(index) === ZSTD_MAGIC) return index
+    if (buf.readUInt32LE(index) !== ZSTD_MAGIC) continue
+    const decoded = decompressTailFrame(buf.subarray(index), windowBytes)
+    if (decoded !== '') return decoded
   }
-  return undefined
+  return null
 }
 
 function decompressTailFrame(frame: Buffer, windowBytes: number): string {
@@ -433,7 +435,8 @@ function createEventLineFeeder(visit: SessionEventVisitor): {
     if (state.stopped) return
     const lines = (state.carry + text).split('\n')
     state.carry = final ? '' : (lines.pop() ?? '')
-    for (const line of lines) {
+    for (const rawLine of lines) {
+      const line = rawLine.replace(/^\uFEFF/, '')
       if (!line.trim()) continue
       let event: unknown
       try {
@@ -613,7 +616,8 @@ export function readEvents(logPath: string): SessionEventRecord[] {
 }
 
 function firstSessionEvent(text: string): SessionEventRecord | null {
-  for (const line of text.split('\n')) {
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.replace(/^\uFEFF/, '')
     if (!line.trim()) continue
     try {
       const event: unknown = JSON.parse(line)
@@ -782,8 +786,8 @@ export function sessionTimeline(logPath: string, { limit = 50 }: { readonly limi
       detail = input === undefined ? name : `${name} ${JSON.stringify(input).slice(0, 160)}`
     }
     if (type === 'tool/result') {
-      detail = msg?.isError === true
-        ? `ERROR ${contentText(msg.content ?? data.content).trim().slice(0, 160)}`
+      detail = (msg?.isError === true || data.isError === true)
+        ? `ERROR ${contentText(msg?.content ?? data.content).trim().slice(0, 160)}`
         : 'ok'
     }
     if (type === 'assistant/message') detail = contentText(data.message ?? data.content).trim().slice(0, 160)
@@ -901,9 +905,9 @@ export function summarizeSessionLog(logPath: string): SessionSummary {
       else counts.aborted += 1
     }
     const msg = isRecord(data.message) ? data.message : null
-    if (type === 'tool/result' && msg?.isError === true) {
+    if (type === 'tool/result' && (msg?.isError === true || data.isError === true)) {
       counts.toolErrors += 1
-      const text = contentText(msg.content ?? data.content).trim()
+      const text = contentText(msg?.content ?? data.content).trim()
       if (text) lastError = text.slice(0, 240)
     }
     if (type === 'llm/retry') counts.retries += 1
@@ -995,7 +999,10 @@ function readParentCatalog(dir: string): string[] {
  */
 export function childSessionCandidates(
   parentSessionId: unknown,
-  { sessionsDir = configuredSessionsRoot() }: { readonly sessionsDir?: string | null | undefined } = {},
+  {
+    sessionsDir = configuredSessionsRoot(),
+    includeMissing = false,
+  }: { readonly sessionsDir?: string | null | undefined; readonly includeMissing?: boolean | undefined } = {},
 ): { name: string; dir: string }[] {
   if (typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir) return []
   const parentDir = findSessionDir(parentSessionId, sessionsDir)
@@ -1004,6 +1011,7 @@ export function childSessionCandidates(
   for (const id of readParentCatalog(parentDir)) {
     const dir = findSessionDir(id, sessionsDir)
     if (dir) out.push({ name: id, dir })
+    else if (includeMissing) out.push({ name: id, dir: '' })
   }
   return out
 }

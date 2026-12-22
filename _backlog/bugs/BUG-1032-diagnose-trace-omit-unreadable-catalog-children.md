@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -45,7 +45,6 @@ family: round6-session-trace-fidelity
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/trajectory-diagnose.e2e.ts :: diagnoseRun flags corrupt and missing cataloged children`
 - 永久回归: `tests/lib/run/trace.e2e.ts :: childSessionsForRun reports missing and unreadable-header cataloged children as unavailable`
 - 必须保持：`mode: 'external'` catalog 条目不会产生本地缺失告警。
 

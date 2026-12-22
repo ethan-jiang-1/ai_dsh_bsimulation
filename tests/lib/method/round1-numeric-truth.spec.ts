@@ -70,3 +70,75 @@ test('a unit naming two currencies or an unparsed scale token is rejected by the
     assert.equal(result.ok, true, `${JSON.stringify(unit)} must stay accepted: ${result.errors.join('; ')}`)
   }
 })
+
+test('rejects multi-char non-CNY CJK currency names and handles yen symbol explicitly', async () => {
+  const { parseUnitSpec, unitVocabularyError } = await import('../../../packages/bizsim-pack/src/shared/what-if.ts')
+  for (const foreign of ['澳大利亚元', '加拿大元', '新加坡元', '新西兰元', '韩国元', '台湾元']) {
+    assert.notEqual(parseUnitSpec(foreign).currency, 'CNY', foreign)
+  }
+  assert.match(unitVocabularyError('¥') ?? '', /ambiguous/i)
+  assert.equal(parseUnitSpec('人民币').currency, 'CNY')
+  assert.equal(parseUnitSpec('欧元').currency, 'EUR')
+  assert.equal(parseUnitSpec('日元').currency, 'JPY')
+})
+
+test('rejects per-magnitude denominator scaling and mismatched count/stock units', async () => {
+  const { parseUnitSpec, unitVocabularyError } = await import('../../../packages/bizsim-pack/src/shared/what-if.ts')
+  for (const perUnit of ['EUR per thousand', 'USD/thousand', 'CNY per million', 'EUR / M', 'EUR per k customers']) {
+    assert.equal(parseUnitSpec(perUnit).scale, 'base', perUnit)
+    assert.ok(unitVocabularyError(perUnit), perUnit)
+  }
+  assert.ok(formulaUnitError('calc.revenue.v1', { customers: 'people', arpu: 'EUR/year' }))
+  assert.ok(formulaUnitError('calc.revenue.v1', { customers: 'USD', arpu: 'EUR' }))
+  assert.ok(formulaUnitError('calc.human_efficiency.v1', { revenue: 'CNY', headcount: 'CNY' }))
+  assert.equal(formulaUnitError('calc.runway.v1', { cash: 'USD', monthly_burn: 'USD/month' }), null)
+})
+
+test('rejects prototype keys in buildWhatIfStudioModel and inherited params in computeMetric', async () => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const { buildWhatIfStudioModel } = await import('../../../packages/bizsim-pack/src/lib/methods/what-if.ts')
+  const dir = freshRun({ type: 'quick_review' })
+  fs.mkdirSync(path.join(dir, 'scenarios'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'scenarios/model.json'), JSON.stringify({
+    derived: [{ metric_id: 'rev', formula_ref: 'calc.revenue.v1', inputs: { customers: 'constructor', arpu: 'toString' } }],
+  }))
+  const errors: string[] = []
+  const studio = buildWhatIfStudioModel(dir, { 'B-1': 10 }, { 'B-1': 'people' }, errors)
+  assert.equal(studio.derived.length, 0)
+  assert.deepEqual(Object.keys(studio.numericBasis), [])
+
+  const inherited = Object.create({ customers: 10, arpu: 5 }) as Record<string, unknown>
+  assert.throws(() => computeMetric('calc.revenue.v1', inherited), /missing parameter/)
+})
+
+test('checkWhatIfScenario and runWhatIfCalc agree on non-string and non-B-* inputs', async () => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const { checkWhatIfScenario, runWhatIfCalc } = await import('../../../packages/bizsim-pack/src/lib/methods/what-if.ts')
+  const dir = freshRun({ type: 'quick_review' })
+  const row1 = defaultBasisRow('B-1')
+  row1[4] = '10'
+  row1[5] = 'people'
+  const row2 = defaultBasisRow('B-2')
+  row2[4] = '50'
+  row2[5] = 'EUR'
+  writeBasis(dir, [row1, row2])
+  const basisPath = path.join(dir, 'basis/basis.json')
+  const basisJson = JSON.parse(fs.readFileSync(basisPath, 'utf8')) as { items: Array<Record<string, unknown>> }
+  basisJson.items.push({ basis_id: 'cust_raw', value: 10, unit: 'people' })
+  fs.writeFileSync(basisPath, JSON.stringify(basisJson))
+  writeScenarios(dir)
+
+  fs.writeFileSync(path.join(dir, 'scenarios/model.json'), JSON.stringify({
+    derived: [{ metric_id: 'rev', formula_ref: 'calc.revenue.v1', inputs: { customers: ['B-1'], arpu: 'B-2' } }],
+  }))
+  assert.equal(checkWhatIfScenario(dir, { run_schema_version: 12 } as never).ok, false)
+  assert.throws(() => runWhatIfCalc(dir, { write: false }), /not a B-\* id/)
+
+  fs.writeFileSync(path.join(dir, 'scenarios/model.json'), JSON.stringify({
+    derived: [{ metric_id: 'rev', formula_ref: 'calc.revenue.v1', inputs: { customers: 'cust_raw', arpu: 'B-2' } }],
+  }))
+  assert.equal(checkWhatIfScenario(dir, { run_schema_version: 12 } as never).ok, false)
+  assert.throws(() => runWhatIfCalc(dir, { write: false }), /not a B-\* id/)
+})

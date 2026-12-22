@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -47,7 +47,7 @@ family: round6-whatif-math-parity
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/what-if-units.spec.ts :: rejects per-magnitude denominator scaling and mismatched count/stock units`
+- 永久回归: tests/lib/method/round1-numeric-truth.spec.ts :: rejects per-magnitude denominator scaling and mismatched count/stock units
 - 必须保持：`calc.runway.v1` `{ cash: 'USD', monthly_burn: 'USD/month' }` 及正常正向量级单位通过。
 
 ## 红绿证据

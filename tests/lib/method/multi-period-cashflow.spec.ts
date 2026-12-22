@@ -839,3 +839,15 @@ test('cashflow validation covers non-finite anchors, scalar currency, anchor uni
     /names more than one currency/,
   )
 })
+
+test('roundCashflow2 rounds half-cents symmetrically across signs and magnitudes', async () => {
+  const { roundCashflow2 } = await import('../../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
+  assert.equal(roundCashflow2(1.005), 1.01)
+  assert.equal(roundCashflow2(-1.005), -1.01)
+  assert.equal(roundCashflow2(35.855), 35.86)
+  assert.equal(roundCashflow2(10.075), 10.08)
+  assert.equal(roundCashflow2(100.005), 100.01)
+  assert.equal(roundCashflow2(10000.005), 10000.01)
+  assert.equal(Object.is(roundCashflow2(-0), 0), true)
+  assert.throws(() => roundCashflow2(Number.POSITIVE_INFINITY))
+})

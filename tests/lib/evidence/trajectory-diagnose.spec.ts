@@ -578,3 +578,103 @@ test('a real export ZIP with attachments is diagnosed', () => {
   }))))
   assert.throws(() => diagnoseExportZip(tooMany), /too many entries/)
 })
+
+test('extractText survives deeply nested tool/result content', () => {
+  const tmp = makeTempDir('bsim-traj-depth-')
+  let nested: unknown = 'x'
+  for (let i = 0; i < 4000; i += 1) nested = [nested]
+  const line = JSON.stringify({ type: 'tool/result', data: { callId: 'c1', isError: true, content: nested } })
+  const zipPath = path.join(tmp, 'deep.zip')
+  fs.writeFileSync(zipPath, buildZip([{ name: 'session.v4.jsonl', content: `${line}\n` }]))
+  const report = diagnoseExportZip(zipPath)
+  assert.equal(report.totals.sessions, 1)
+  assert.equal(report.totals.toolErrors, 1)
+})
+
+test('diagnoseExportZip rejects encrypted ZIP entries', () => {
+  const tmp = makeTempDir('bsim-traj-enc-')
+  const nameBuf = Buffer.from('session.v4.jsonl', 'utf8')
+  const data = Buffer.from('{"type":"session","id":"s1"}\n', 'utf8')
+  const crc = zlib.crc32(data)
+  const lh = Buffer.alloc(30 + nameBuf.length)
+  lh.writeUInt32LE(0x04034b50, 0)
+  lh.writeUInt16LE(20, 4)
+  lh.writeUInt16LE(0x0001, 6)
+  lh.writeUInt32LE(crc, 14)
+  lh.writeUInt32LE(data.length, 18)
+  lh.writeUInt32LE(data.length, 22)
+  lh.writeUInt16LE(nameBuf.length, 26)
+  nameBuf.copy(lh, 30)
+  const cd = Buffer.alloc(46 + nameBuf.length)
+  cd.writeUInt32LE(0x02014b50, 0)
+  cd.writeUInt16LE(20, 4)
+  cd.writeUInt16LE(20, 6)
+  cd.writeUInt16LE(0x0001, 8)
+  cd.writeUInt32LE(crc, 16)
+  cd.writeUInt32LE(data.length, 20)
+  cd.writeUInt32LE(data.length, 24)
+  cd.writeUInt16LE(nameBuf.length, 28)
+  cd.writeUInt32LE(0, 42)
+  nameBuf.copy(cd, 46)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(1, 8)
+  eocd.writeUInt16LE(1, 10)
+  eocd.writeUInt32LE(cd.length, 12)
+  eocd.writeUInt32LE(lh.length + data.length, 16)
+  const zipPath = path.join(tmp, 'enc.zip')
+  fs.writeFileSync(zipPath, Buffer.concat([lh, data, cd, eocd]))
+  assert.throws(() => diagnoseExportZip(zipPath), /encrypted/)
+})
+
+test('diagnoseRun flags corrupt and missing cataloged children', () => {
+  const tmp = makeTempDir('bsim-traj-missing-child-')
+  const ws = path.join(tmp, 'ws')
+  const runDir = path.join(ws, 'runs', 'case-diag-child')
+  const home = path.join(tmp, 'home')
+  fs.mkdirSync(runDir, { recursive: true })
+  const state = {
+    ...newState({ runId: 'case-diag-child', runType: 'quick_review', bpSha256: 'a'.repeat(64) }),
+    session_id: 'session-lead-1',
+  }
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify(state))
+  const leadDir = path.join(home, 'sessions', '--ws--', 'session-lead-1')
+  const corruptDir = path.join(home, 'sessions', '--ws--', '11111111-1111-4111-8111-111111111111')
+  fs.mkdirSync(leadDir, { recursive: true })
+  fs.mkdirSync(corruptDir, { recursive: true })
+  fs.writeFileSync(path.join(corruptDir, 'session.v4.jsonl.zstd'), Buffer.from('not-zstd'))
+  const leadLines = [
+    { type: 'session', id: 'session-lead-1', cwd: ws, agentPreset: 'lead' },
+    { type: 'subagent/catalog', data: { childId: '11111111-1111-4111-8111-111111111111', mode: 'one-shot' } },
+    { type: 'subagent/catalog', data: { childId: '22222222-2222-4222-8222-222222222222', mode: 'one-shot' } },
+    { type: 'subagent/catalog', data: { childId: '33333333-3333-4333-8333-333333333333', mode: 'external' } },
+  ]
+  fs.writeFileSync(path.join(leadDir, 'session.v4.jsonl'), `${leadLines.map(l => JSON.stringify(l)).join('\n')}\n`)
+  const report = diagnoseRun(runDir, { home })
+  const details = report.smells.filter(s => s.kind === 'unreadable-session').map(s => s.detail).join('\n')
+  assert.ok(details.includes('11111111-1111-4111-8111-111111111111'), details)
+  assert.ok(details.includes('22222222-2222-4222-8222-222222222222'), details)
+  assert.equal(details.includes('33333333-3333-4333-8333-333333333333'), false, details)
+})
+
+test('parses ISO timestamps, handles duplicate callId, and aligns errorCode with toolErrors', () => {
+  const tmp = makeTempDir('bsim-traj-iso-dup-')
+  const lines = [
+    { type: 'session', id: 'session-1', cwd: '/tmp/ws', agentPreset: 'lead' },
+    { type: 'step/start', time: '2026-12-01T00:00:00Z' },
+    { type: 'assistant/message', time: '2026-12-01T00:00:05Z', data: { usage: { inputTokens: 100, outputTokens: 20 } } },
+    { type: 'tool/call', time: 1000, data: { callId: 'dup', name: 'first_tool', arguments: {} } },
+    { type: 'tool/call', time: 2000, data: { callId: 'dup', name: 'second_tool', arguments: {} } },
+    { type: 'tool/result', time: 2500, data: { callId: 'dup', isError: true, content: 'fail1' } },
+    { type: 'tool/result', time: 2600, data: { callId: 'dup', error: { code: 'E_CUSTOM' }, content: 'no-isError' } },
+    { type: 'turn/end', time: '2026-12-01T00:00:10Z', data: { reason: { kind: 'completed' } } },
+  ]
+  const zipPath = path.join(tmp, 'iso-dup.zip')
+  fs.writeFileSync(zipPath, buildZip([{ name: 'session.v4.jsonl', content: `${lines.map(l => JSON.stringify(l)).join('\n')}\n` }]))
+  const report = diagnoseExportZip(zipPath)
+  assert.equal(report.totals.llmMs, 5000)
+  assert.equal(report.totals.toolCalls, 2)
+  assert.equal(report.totals.toolErrors, 2)
+  assert.equal(report.totals.toolMs, 2100)
+  assert.equal(report.sessions[0]?.errorCodes.E_CUSTOM, 1)
+})

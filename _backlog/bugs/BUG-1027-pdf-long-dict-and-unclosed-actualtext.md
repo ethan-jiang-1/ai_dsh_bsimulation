@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -45,7 +45,7 @@ family: round6-pdf-parser-bounds
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/ingest.e2e.ts :: PDF extracts stream after >4096B dict and handles unclosed ActualText BDC`
+- 永久回归: tests/lib/run/ingest.spec.ts :: PDF extracts stream after >4096B dict and handles unclosed ActualText BDC
 - 必须保持：配对 `ActualText BDC ... EMC` 不重复输出被替换的字形。
 
 ## 红绿证据

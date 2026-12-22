@@ -277,6 +277,7 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
     field = ''
   }
   const clean = text.replace(/^\uFEFF/, '')
+  const isTsv = delim === '\t'
   for (let i = 0; i < clean.length; i += 1) {
     const ch = clean[i] ?? ''
     if (inQuotes) {
@@ -290,7 +291,25 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
       }
       continue
     }
-    if (ch === '"' && field === '') {
+    if (ch === '"' && (field === '' || (!isTsv && field.trim() === ''))) {
+      if (isTsv) {
+        // Recover from an unclosed leading quote in TSV instead of swallowing
+        // the rest of the file into a single cell (BUG-1028).
+        const nextQuote = clean.indexOf('"', i + 1)
+        const restOfLineEnd = (() => {
+          const r = clean.indexOf('\r', i + 1)
+          const n = clean.indexOf('\n', i + 1)
+          if (r < 0 && n < 0) return clean.length
+          if (r < 0) return n
+          if (n < 0) return r
+          return Math.min(r, n)
+        })()
+        if (nextQuote < 0 || nextQuote > restOfLineEnd) {
+          field += ch
+          continue
+        }
+      }
+      field = ''
       inQuotes = true
     } else if (ch === delim) {
       row.push(field.trim())

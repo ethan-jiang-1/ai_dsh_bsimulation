@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -56,7 +56,7 @@ family: round6-ooxml-zip-ingest
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/ingest.e2e.ts :: CSV trims leading space before quoted field and TSV recovers from unclosed leading quote`
+- 永久回归: tests/lib/run/ingest.spec.ts :: CSV trims leading space before quoted field and TSV recovers from unclosed leading quote
 - 必须保持：RFC-4180 转义引号 `""` 与多行引号字段行为不变。
 
 ## 红绿证据

@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -55,7 +55,7 @@ family: round6-session-trace-fidelity
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/session-log.spec.ts :: handles UTF-8 BOM header and flat data.isError tool results`
+- 永久回归: tests/lib/evidence/session-log.spec.ts :: handles UTF-8 BOM header and flat data.isError tool results
 - 必须保持：无 BOM 日志、畸形 JSON 行跳过计数与 `data.message.isError` 行为不变。
 
 ## 红绿证据

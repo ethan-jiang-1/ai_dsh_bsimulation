@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -48,7 +48,7 @@ family: round6-whatif-math-parity
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/what-if-units.spec.ts :: rejects multi-char non-CNY CJK currency names and handles yen symbol explicitly`
+- 永久回归: tests/lib/method/round1-numeric-truth.spec.ts :: rejects multi-char non-CNY CJK currency names and handles yen symbol explicitly
 - 必须保持：`欧元`/`日元`/`美元`/`人民币`/`EUR`/`USD`/`CNY` 正常解析。
 
 ## 红绿证据

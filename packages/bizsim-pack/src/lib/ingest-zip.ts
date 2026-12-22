@@ -49,6 +49,17 @@ function normalizeEntryName(rawName: string): string {
   return name
 }
 
+function crc32(buf: Buffer): number {
+  let crc = 0xffffffff
+  for (let i = 0; i < buf.length; i += 1) {
+    crc ^= buf[i] ?? 0
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc & 1) !== 0 ? ((crc >>> 1) ^ 0xedb88320) : (crc >>> 1)
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
 function extractEntryData(
   buf: Buffer,
   headerOffset: number,
@@ -61,6 +72,10 @@ function extractEntryData(
   }
   if (buf.readUInt32LE(headerOffset) !== LOCAL_SIG) {
     throw zipError('archive local header signature mismatch')
+  }
+  const localFlag = buf.readUInt16LE(headerOffset + 6)
+  if ((localFlag & 0x0001) !== 0) {
+    throw zipError('archive contains encrypted entry')
   }
   const nameLen = buf.readUInt16LE(headerOffset + 26)
   const extraLen = buf.readUInt16LE(headerOffset + 28)
@@ -110,7 +125,10 @@ export function readZipEntries(buf: Buffer, options: ZipLimits = {}): Map<string
     if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== CENTRAL_SIG) {
       throw zipError('archive central directory header is corrupt')
     }
+    const flag = buf.readUInt16LE(cursor + 8)
+    if ((flag & 0x0001) !== 0) throw zipError('archive contains encrypted entry')
     const method = buf.readUInt16LE(cursor + 10)
+    const expectedCrc = buf.readUInt32LE(cursor + 16)
     const compSize = buf.readUInt32LE(cursor + 20)
     const uncompSize = buf.readUInt32LE(cursor + 24)
     const nameLen = buf.readUInt16LE(cursor + 28)
@@ -122,8 +140,15 @@ export function readZipEntries(buf: Buffer, options: ZipLimits = {}): Map<string
     const name = normalizeEntryName(buf.subarray(cursor + 46, nameEnd).toString('utf8'))
     cursor = nameEnd + extraLen + commentLen
     if (name.endsWith('/')) continue
+    if (entries.has(name)) throw zipError(`archive contains duplicate entry: ${name}`)
     if (uncompSize > maxEntryBytes) throw zipError(`archive entry ${name} exceeds size limit`)
     const data = extractEntryData(buf, localOffset, compSize, method, maxEntryBytes)
+    if (data.length !== uncompSize) {
+      throw zipError(`archive entry ${name} uncompressed size mismatch (expected ${uncompSize}, got ${data.length})`)
+    }
+    if (crc32(data) !== expectedCrc) {
+      throw zipError(`archive entry ${name} CRC32 checksum mismatch`)
+    }
     totalBytes += data.length
     if (totalBytes > maxTotalBytes) throw zipError('archive uncompressed size exceeds total limit')
     entries.set(name, data)

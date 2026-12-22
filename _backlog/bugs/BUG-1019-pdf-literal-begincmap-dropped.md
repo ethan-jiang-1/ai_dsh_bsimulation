@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
@@ -42,7 +42,7 @@ family: round6-pdf-parser-bounds
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/ingest.e2e.ts :: PDF preserves page text mentioning begincmap or beginbfchar`
+- 永久回归: tests/lib/run/ingest.spec.ts :: PDF preserves page text mentioning begincmap or beginbfchar
 - 必须保持：真正的 `/ToUnicode` CMap 流不会被误当正文输出。
 
 ## 红绿证据

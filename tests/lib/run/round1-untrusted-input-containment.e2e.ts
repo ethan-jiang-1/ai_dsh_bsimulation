@@ -68,6 +68,7 @@ function makeZip(entries: readonly ZipEntryInput[]): Buffer {
   let offset = 0
   for (const entry of entries) {
     const nameBuf = Buffer.from(entry.name, 'utf8')
+    const crc = zlib.crc32(entry.data)
     const method = entry.compMethod ?? 8
     const payload = method === 8 ? zlib.deflateRawSync(entry.data) : entry.data
     let localOffset = offset
@@ -78,6 +79,7 @@ function makeZip(entries: readonly ZipEntryInput[]): Buffer {
       lh.writeUInt32LE(0x04034b50, 0)
       lh.writeUInt16LE(20, 4)
       lh.writeUInt16LE(method, 8)
+      lh.writeUInt32LE(crc, 14)
       lh.writeUInt32LE(payload.length, 18)
       lh.writeUInt32LE(entry.data.length, 22)
       lh.writeUInt16LE(nameBuf.length, 26)
@@ -90,6 +92,7 @@ function makeZip(entries: readonly ZipEntryInput[]): Buffer {
     cd.writeUInt16LE(20, 4)
     cd.writeUInt16LE(20, 6)
     cd.writeUInt16LE(method, 10)
+    cd.writeUInt32LE(crc, 16)
     cd.writeUInt32LE(payload.length, 20)
     cd.writeUInt32LE(entry.rawSizeOverride ?? entry.data.length, 24)
     cd.writeUInt16LE(nameBuf.length, 28)

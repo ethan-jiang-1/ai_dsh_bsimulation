@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -40,7 +40,7 @@ family: round6-session-trace-fidelity
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/session-log.spec.ts :: readSessionTailText skips false ZSTD_MAGIC collisions inside frame payload`
+- 永久回归: tests/lib/evidence/session-log.spec.ts :: readSessionTailText skips false ZSTD_MAGIC collisions inside frame payload
 - 必须保持：大压缩帧窗口扩容与尾部半帧容错（`BUG-932`）继续通过。
 
 ## 红绿证据

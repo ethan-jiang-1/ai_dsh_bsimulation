@@ -844,3 +844,43 @@ test('producer-shaped session fixture keeps tool/call arguments as a JSON string
   assert.equal(errors.length, 1)
   assert.match(errors[0] ?? '', /data\.arguments must be a JSON string/)
 })
+
+test('handles UTF-8 BOM header and flat data.isError tool results', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bom-log-'))
+  const log = path.join(dir, 'bom.jsonl')
+  fs.writeFileSync(log, [
+    '\uFEFF{"type":"session","id":"session-1","cwd":"/tmp/ws","agentPreset":"lead"}',
+    '{"type":"tool/call","time":1000,"data":{"callId":"c1","name":"bash","arguments":{"command":"echo hi"}}}',
+    '{"type":"tool/result","time":1500,"data":{"callId":"c1","isError":true,"content":"BOOM"}}',
+    '{"type":"turn/end","time":2000,"data":{"reason":{"kind":"completed"}}}',
+  ].join('\n'), 'utf8')
+  const header = readSessionHeader(log)
+  assert.equal(header?.id, 'session-1')
+  const summary = summarizeSessionLog(log)
+  assert.equal(summary.skippedLines, 0)
+  assert.equal(summary.cwd, '/tmp/ws')
+  assert.equal(summary.agentPreset, 'lead')
+  assert.equal(summary.counts.toolErrors, 1)
+  assert.equal(summary.lastError, 'BOOM')
+  const timeline = sessionTimeline(log)
+  assert.ok(timeline.some(row => row.type === 'tool/result' && row.detail.includes('ERROR BOOM')))
+})
+
+test('readSessionTailText skips false ZSTD_MAGIC collisions inside frame payload', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-zstd-magic-'))
+  const log = path.join(dir, 'magic-collision.v4.jsonl.zstd')
+  const payload = Buffer.concat([
+    Buffer.from('{"type":"workspace-root/change","data":{"cwd":"/tmp/ws/runs/case-a"}}\n', 'utf8'),
+    Buffer.from([0x28, 0xb5, 0x2f, 0xfd, 0x01, 0x02, 0x03, 0x04]),
+    Buffer.from('\n', 'utf8'),
+  ])
+  // Valid RFC 8878 single-segment raw-block zstd frame (magic + FHD=0x20 + 1-byte FCS + 3-byte block header + payload).
+  const frameHeader = Buffer.from([0x28, 0xb5, 0x2f, 0xfd, 0x20, payload.length])
+  const blockHeaderVal = (payload.length << 3) | 1
+  const blockHeader = Buffer.from([blockHeaderVal & 0xff, (blockHeaderVal >> 8) & 0xff, (blockHeaderVal >> 16) & 0xff])
+  const frameBytes = Buffer.concat([frameHeader, blockHeader, payload])
+  assert.ok(zlib.zstdDecompressSync(frameBytes).equals(payload), 'test fixture must be a valid zstd frame')
+  fs.writeFileSync(log, frameBytes)
+  const tail = readSessionTailText(log)
+  assert.ok(tail.includes('workspace-root/change'), `expected workspace-root/change in tail, got: ${JSON.stringify(tail)}`)
+})

@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -48,7 +48,7 @@ family: round6-whatif-math-parity
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/what-if-parity.spec.ts :: checkWhatIfScenario and runWhatIfCalc agree on non-string and non-B-* inputs`
+- 永久回归: tests/lib/method/round1-numeric-truth.spec.ts :: checkWhatIfScenario and runWhatIfCalc agree on non-string and non-B-* inputs
 - 必须保持：合法字符串 `B-*` 引用在两个入口保持一致结果。
 
 ## 红绿证据

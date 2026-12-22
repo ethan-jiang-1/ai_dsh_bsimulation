@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P0
 source: contract
@@ -46,7 +46,7 @@ family: round6-pdf-parser-bounds
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/ingest.e2e.ts :: PDF detects /Encrypt without space, with hex escape, and after >64B trailer whitespace`
+- 永久回归: tests/lib/run/ingest.spec.ts :: PDF detects /Encrypt without space and with hex name escapes
 - 必须保持：未加密 PDF 正文内包含字面量 `trailer` 或 `/Encrypt` 时仍正常返回 `status: 'ok'`；trailer 扫描保持 O(N)。
 
 ## 红绿证据

@@ -662,18 +662,22 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
   const { runKey, workspaceKey } = workspaceKeysOf(runDir)
   let candidates: { name: string; dir: string }[] = []
   try {
-    candidates = childSessionCandidates(leadSessionId)
+    candidates = childSessionCandidates(leadSessionId, { includeMissing: true })
   } catch {
     // bizsim-lint-allow no-silent-error-collapse: child-session lookup returns empty list when DSH_HOME is unset
     return []
   }
   const children: ChildSessionRecord[] = []
   for (const candidate of candidates) {
-    const log = resolveSessionLog(candidate.dir)
     const unavailableChild = (reason: string): ChildSessionRecord => ({
       id: candidate.name, agentPreset: null, delegationDepth: null, label: null, unavailable: reason,
       turnEnded: false, lastTurnOutcome: null, aborted: 0, hasAssistantText: false,
     })
+    if (!candidate.dir) {
+      children.push(unavailableChild('session directory missing'))
+      continue
+    }
+    const log = resolveSessionLog(candidate.dir)
     if (!log) {
       children.push(unavailableChild('session log unavailable'))
       continue
@@ -685,7 +689,11 @@ export function childSessionsForRun(runDir: string, leadSessionId: unknown): Chi
       children.push(unavailableChild(errorMessageOf(cause)))
       continue
     }
-    if (!header || header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue
+    if (!header) {
+      children.push(unavailableChild('session header unreadable or missing'))
+      continue
+    }
+    if (header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue
     if (typeof header.cwd !== 'string') continue
     const cwdKey = canonicalPath(header.cwd)
     if (cwdKey !== runKey && cwdKey !== workspaceKey) continue

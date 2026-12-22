@@ -145,7 +145,7 @@ export const UNIT_CURRENCY_PATTERNS: readonly (readonly [string, RegExp])[] = [
   ['HKD', new RegExp(`${COMPACT_CURRENCY_PREFIX}HKD(?![A-Za-z])|港币|港元`, 'i')],
   ['SGD', new RegExp(`${COMPACT_CURRENCY_PREFIX}SGD(?![A-Za-z])|新元`, 'i')],
   ['CHF', new RegExp(`${COMPACT_CURRENCY_PREFIX}CHF(?![A-Za-z])`, 'i')],
-  ['CNY', new RegExp(`${COMPACT_CURRENCY_PREFIX}(?:CNY|RMB)(?![A-Za-z])|人民币|(?<![美欧日港英加澳新韩台])元`, 'i')],
+  ['CNY', new RegExp(`${COMPACT_CURRENCY_PREFIX}(?:CNY|RMB)(?![A-Za-z])|人民币|(?<![美欧日港英加澳新韩台亚大坡兰国湾])元`, 'i')],
 ]
 
 const MILLION_UNIT_RE = new RegExp(
@@ -208,6 +208,12 @@ function unitPatternSpans(text: string, patterns: readonly (readonly [string, Re
 export function unitVocabularyError(raw: unknown): string | null {
   const text = typeof raw === 'string' ? raw.trim() : ''
   if (!text) return null
+  if (text.includes('¥')) {
+    return `unit "${text}" uses ambiguous symbol "¥" (specify CNY or JPY explicitly)`
+  }
+  if (/(?:\bper\s+|\/\s*)(?:thousands?|millions?|billions?|[kmb])(?![a-z])|每[千百万亿]/i.test(text)) {
+    return `unit "${text}" uses a per-magnitude denominator scale instead of an amount scale`
+  }
   const currencies = [...new Set(UNIT_CURRENCY_PATTERNS.filter(([, re]) => re.test(text)).map(([code]) => code))]
   if (currencies.length > 1) return `unit "${text}" names more than one currency (${currencies.join(', ')})`
   const scaleSpans = unitPatternSpans(text, UNIT_SCALE_PATTERNS)
@@ -233,7 +239,8 @@ export function parseUnitSpec(raw: unknown): UnitSpec {
   const text = typeof raw === 'string' ? raw.trim() : ''
   if (!text) return { raw: '', currency: null, scale: 'base', period: null }
   const currency = UNIT_CURRENCY_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? null
-  const scale = UNIT_SCALE_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? 'base'
+  const scaleSource = text.replace(/(?:\bper\s+|\/\s*)(?:thousands?|millions?|billions?|[kmb])(?![a-z])|每[千百万亿]/gi, ' ')
+  const scale = UNIT_SCALE_PATTERNS.find(([, re]) => re.test(scaleSource))?.[0] ?? 'base'
   let period: UnitSpec['period'] = null
   if (/\/\s*(?:years?|yrs?)\b|\b(?:years?|yr|yrs|yearly|annual|annually)\b|(?:\/|每|按)\s*年|年度/i.test(text)) period = 'year'
   else if (/\/\s*(?:quarters?|qtrs?)\b|\b(?:quarters?|qtr|qtrs|quarterly)\b|(?:\/|每|按)\s*季|季度/i.test(text)) period = 'quarter'
@@ -277,6 +284,9 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
       if (formulaRef === 'calc.ltv.v1' && spec.period && spec.period !== 'month') {
         return `${formulaRef} arpu unit "${spec.raw}" must be monthly to match lifetime_months`
       }
+      if (formulaRef === 'calc.revenue.v1' && spec.period !== null) {
+        return `${formulaRef} arpu unit "${spec.raw}" must not carry a period when customers has no period`
+      }
     }
   }
   if (formulaRef === 'calc.ltv.v1') {
@@ -288,6 +298,9 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
   const countParam = UNIT_COUNT_PIN[formulaRef]
   if (countParam) {
     const countSpec = parseUnitSpec(inputUnits[countParam])
+    if (countSpec.raw && countSpec.currency !== null) {
+      return `${formulaRef} requires ${countParam} as a non-currency count (got "${countSpec.raw}")`
+    }
     if (countSpec.raw && countSpec.scale !== 'base') {
       return `${formulaRef} requires ${countParam} in base units without magnitude scaling (got "${countSpec.raw}")`
     }

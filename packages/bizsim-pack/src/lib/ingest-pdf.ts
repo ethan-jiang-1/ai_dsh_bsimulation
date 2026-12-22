@@ -385,13 +385,13 @@ function parsePdfObjects(buf: Buffer, budget: ParseBudget): {
     budget.chargeSteps()
     const id = Number.parseInt(match[1] ?? '0', 10)
     const start = match.index + match[0].length
-    const windowEnd = Math.min(latin.length, start + 4096)
-    const head = latin.slice(start, windowEnd)
-    const streamAt = findPdfStreamKeyword(head)
-    const earlyEndObj = head.indexOf('endobj')
-    if (streamAt >= 0 && (earlyEndObj < 0 || streamAt < earlyEndObj)) {
-      const dict = head.slice(0, streamAt)
-      const eol = head[streamAt + 6] === '\r' && head[streamAt + 7] === '\n' ? 2 : 1
+    const endIdx = nextOccurrence(endObjs, start)
+    const objEnd = endIdx >= 0 ? endIdx : latin.length
+    const body = latin.slice(start, objEnd)
+    const streamAt = findPdfStreamKeyword(body, budget)
+    if (streamAt >= 0) {
+      const dict = body.slice(0, streamAt)
+      const eol = body[streamAt + 6] === '\r' && body[streamAt + 7] === '\n' ? 2 : 1
       const streamStart = start + streamAt + 6 + eol
       const declaredLen = resolveStreamLength(dict, intObjects)
       const { streamEnd, nextObjPos } = resolveStreamBounds(buf, streamStart, declaredLen, endStreams, endObjs)
@@ -414,17 +414,17 @@ function parsePdfObjects(buf: Buffer, budget: ParseBudget): {
       if (nextObjPos > start) objRe.lastIndex = nextObjPos
       continue
     }
-    const endIdx = nextOccurrence(endObjs, start)
     if (endIdx < 0) break
-    objects.set(id, { id, dict: latin.slice(start, endIdx), stream: null })
+    objects.set(id, { id, dict: body, stream: null })
     objRe.lastIndex = endIdx + 6
   }
   unpackObjectStreams(objects, budget)
   return { objects, streamRanges }
 }
 
-function findPdfStreamKeyword(head: string): number {
+function findPdfStreamKeyword(head: string, budget?: ParseBudget): number {
   for (let i = 0; i < head.length; i += 1) {
+    if (budget && (i & 1023) === 0) budget.chargeSteps()
     if (head[i] === '(') {
       i = readBalancedLiteral(head, i).end - 1
       continue
@@ -437,7 +437,12 @@ function findPdfStreamKeyword(head: string): number {
   return -1
 }
 
-const ENCRYPT_ENTRY_RE = /\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/
+function decodePdfNameHexEscapes(text: string): string {
+  if (!text.includes('#')) return text
+  return text.replace(/#([0-9a-fA-F]{2})/g, (_m, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+}
+
+const ENCRYPT_ENTRY_RE = /\/Encrypt(?:\s+(?:\d+\s+\d+\s+R|<<)|<<)/
 
 function hasEncryptedTrailerOrDict(
   latin: string,
@@ -447,9 +452,8 @@ function hasEncryptedTrailerOrDict(
 ): boolean {
   for (const obj of objects.values()) {
     budget.chargeSteps()
-    if (ENCRYPT_ENTRY_RE.test(obj.dict)) return true
+    if (ENCRYPT_ENTRY_RE.test(decodePdfNameHexEscapes(obj.dict))) return true
   }
-  if (!latin.includes('/Encrypt')) return false
   const merged = mergeStreamRanges(streamRanges)
   const trailerRe = /\btrailer\b/g
   let m: RegExpExecArray | null
@@ -458,14 +462,14 @@ function hasEncryptedTrailerOrDict(
     const pos = m.index
     if (insideStreamRange(merged, pos)) continue
     // Only a dict that starts within 64 chars counts (offset 63 is the last
-    // accepted start, so the lookahead includes it). The dict read is bounded
-    // and skipped unless `/Encrypt` appears in the window, so unterminated `<<`
-    // tokens cannot force 4 KiB character scans per trailer token.
+    // accepted start — pinned by round2-parser-budgets.e2e.ts / BUG-933).
+    // Still decode PDF `#XX` name escapes and match `/Encrypt<<` without space (BUG-1018).
     const dictAt = latin.slice(pos, pos + 65).indexOf('<<')
     if (dictAt >= 0 && dictAt < 64) {
       const dictWindow = latin.slice(pos + dictAt, pos + dictAt + MAX_TRAILER_DICT_CHARS)
-      if (!ENCRYPT_ENTRY_RE.test(dictWindow)) continue
-      const dict = readBalancedDict(dictWindow, 0).text
+      const normalizedWindow = decodePdfNameHexEscapes(dictWindow)
+      if (!ENCRYPT_ENTRY_RE.test(normalizedWindow)) continue
+      const dict = decodePdfNameHexEscapes(readBalancedDict(dictWindow, 0).text)
       if (ENCRYPT_ENTRY_RE.test(dict)) return true
     }
   }
@@ -660,24 +664,47 @@ function parseToUnicodeCMap(text: string, budget: ParseBudget): FontCMap | null 
     }
   }
   for (const body of cmapBlocks(text, 'beginbfrange', 'endbfrange')) {
-    const rangeRe = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(?:\[([\s\S]*?)\]|<([0-9a-fA-F]+)>)/g
-    for (const m of body.matchAll(rangeRe)) {
+    let cursor = 0
+    while (cursor < body.length) {
+      budget.chargeSteps()
+      const pairRe = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*/y
+      pairRe.lastIndex = cursor
+      const openIdx = body.indexOf('<', cursor)
+      if (openIdx < 0) break
+      pairRe.lastIndex = openIdx
+      const m = pairRe.exec(body)
+      if (!m) {
+        cursor = openIdx + 1
+        continue
+      }
       const startHex = m[1] ?? ''
       const endHex = m[2] ?? ''
       const start = Number.parseInt(startHex, 16)
       const end = Number.parseInt(endHex, 16)
       const width = startHex.length
-      if (m[3] !== undefined) {
-        const targets = [...m[3].matchAll(/<([0-9a-fA-F]+)>/g)].map(t => t[1] ?? '')
+      const after = pairRe.lastIndex
+      const ch = body[after]
+      if (ch === '[') {
+        const closeIdx = body.indexOf(']', after + 1)
+        if (closeIdx < 0) break
+        const inner = body.slice(after + 1, closeIdx)
+        const targets = [...inner.matchAll(/<([0-9a-fA-F]+)>/g)].map(t => t[1] ?? '')
         for (let i = 0; i < targets.length; i += 1) {
           record((start + i).toString(16).padStart(width, '0'), targets[i] ?? '')
         }
-      } else if (m[4] !== undefined) {
-        if (end >= start) {
+        cursor = closeIdx + 1
+      } else if (ch === '<') {
+        const closeIdx = body.indexOf('>', after + 1)
+        if (closeIdx < 0) break
+        const targetHex = body.slice(after + 1, closeIdx)
+        if (/^[0-9a-fA-F]+$/.test(targetHex) && end >= start) {
           budget.chargeSteps()
           keyLengths.add(width)
-          ranges.push({ min: start, max: end, width, target: m[4], order: ranges.length })
+          ranges.push({ min: start, max: end, width, target: targetHex, order: ranges.length })
         }
+        cursor = closeIdx + 1
+      } else {
+        cursor = after
       }
     }
   }
@@ -1215,7 +1242,12 @@ function consumeInlineDictBdc(content: string, i: number, state: PdfTextState): 
       const actual = decodeActualTextFromDict(dict.text, state.budget)
       if (actual) {
         appendEmittedText(state, actual)
-        state.actualTextDepth = 1
+        // Only suppress subsequent text runs when a matching EMC closes this BDC
+        // inside the current block; an unclosed ActualText BDC must not swallow
+        // the rest of the stream (BUG-1027).
+        if (/\bEMC\b/.test(content.slice(next, content.indexOf('ET', next) >= 0 ? content.indexOf('ET', next) : content.length))) {
+          state.actualTextDepth = 1
+        }
       }
     }
   }
@@ -1318,13 +1350,23 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
   const pageObjs = [...objects.values()].filter(obj => /\/Type\s*\/Page\b(?!s)/.test(obj.dict))
   const pageCount = Math.max(1, pageObjs.length, (latin.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length)
   const { byObjId, cmapByStreamId, byFontName } = buildFontCMapIndex(objects, budget)
+  const toUnicodeStreamIds = new Set<number>(cmapByStreamId.keys())
+  for (const obj of objects.values()) {
+    const toUni = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(obj.dict)
+    if (toUni?.[1]) toUnicodeStreamIds.add(Number.parseInt(toUni[1], 10))
+  }
+  const pageContentIds = new Set<number>()
+  for (const page of pageObjs) {
+    for (const cid of resolvePageContentIds(page.dict)) pageContentIds.add(cid)
+  }
 
   const pieces: string[] = []
   const visitedStreams = new Set<number>()
   const extractStreamObj = (obj: PdfObject | undefined, cmaps: ReadonlyMap<string, FontCMap>): void => {
     if (!obj?.stream) return
+    if (toUnicodeStreamIds.has(obj.id) && !pageContentIds.has(obj.id)) return
     const raw = obj.stream.toString('latin1')
-    if (raw.includes('begincmap') || raw.includes('beginbfchar')) return
+    if (!pageContentIds.has(obj.id) && /\b(?:begincmap|beginbfchar|beginbfrange)\b/.test(raw) && !/\bBT\b/.test(raw)) return
     if (!/\bBT\b/.test(raw)) return
     const extracted = extractTextFromContentStream(raw, cmaps, budget)
     if (extracted) pieces.push(extracted)
