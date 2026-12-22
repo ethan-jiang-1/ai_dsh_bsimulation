@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -49,12 +49,35 @@ body: {"error":"workspace /private/var/folders/0_/42sp51652_79fdjkf6s2xj3w0000gp
 
 ## 修好判据
 
-- 永久回归：后续增加真实挂载的 `/bizsim/run-settings` 错误响应断言与普通合法路径的正控，确保文件名相对消息有 `code` 且不含实际临时绝对路径。
-- 保持设置读、写、认证与既有默认工作区逻辑；同上限检查不会把错误吞掉。
+- 永久回归: `tests/lib/cockpit/routes-adversarial.spec.ts` :: `GET /bizsim/run-settings refuses a missing workspace portably`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-未修；没有 red-green。此次运行仅 Vitest 单条结果作为复现证据。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/cockpit/routes-adversarial.spec.ts` :: `GET /bizsim/run-settings refuses a missing workspace portably` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-942-run-settings-get-leaks-absolute-workspace` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/routes.ts a/packages/bizsim-pack/src/cockpit/routes.ts
+index 8fbe51c5..91591bc6 100644
+--- b/packages/bizsim-pack/src/cockpit/routes.ts
++++ a/packages/bizsim-pack/src/cockpit/routes.ts
+@@ -658,12 +658,7 @@ function runSettingsRoute(
+         }
+         send(res, 200, { settings: result.settings })
+       } catch (error) {
+-        const message = errorMessageOf(error)
+-        emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.run-settings', message })
+-        send(res, 400, {
+-          error: /absolute/i.test(message) ? message : 'workspace is unavailable; create it first or pass an existing directory',
+-          code: 'invalid-workspace',
+-        })
++        send(res, 400, { error: errorMessageOf(error) })
+       }
+       return
+     }
+```
 
 ## 修复关联
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -52,12 +52,61 @@ out-of-bounds-99: validationErrors 含 ask.recommended invalid；不是被当合
 
 ## 修好判据
 
-- 永久回归：后续用真实 seeded brief（至少两选项）覆盖整数 0、1、label、protocol 和 null/越界：合法索引的 render、projection client normalizer 应指向对应选项；0 不可被 falsy 丢掉；非法 index 仍由验证器拒绝；pack 的既有解析保持。
+- 永久回归: `tests/lib/gates/round4-field-semantics.spec.ts` :: `numeric recommended option resolves to its label in brief and cockpit`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-调查中、未修；尚无 red-green 或反向补丁。以上是真实 CLI、validator 与导出的 client normalizer 动态观测，未声称实际浏览器操作。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/gates/round4-field-semantics.spec.ts` :: `numeric recommended option resolves to its label in brief and cockpit` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-955-numeric-recommended-not-rendered` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/format.ts a/packages/bizsim-pack/src/client/contract/format.ts
+index dadb7a83..3a81c99d 100644
+--- b/packages/bizsim-pack/src/client/contract/format.ts
++++ a/packages/bizsim-pack/src/client/contract/format.ts
+@@ -133,13 +133,7 @@ export interface AskOptionsView {
+ 
+ export function askOptions(ask: AskSpec | null | undefined, expanded: boolean, limit?: number): AskOptionsView {
+   const options = asList(ask?.options)
+-  const rawRecommended = ask?.recommended
+-  const selected = typeof rawRecommended === 'number' && Number.isInteger(rawRecommended) && rawRecommended >= 0
+-    ? options[rawRecommended]
+-    : undefined
+-  const recommended = typeof rawRecommended === 'number'
+-    ? (selected && typeof selected === 'object' && 'label' in selected ? text(selected.label, '') || null : null)
+-    : rawRecommended || null
++  const recommended = ask?.recommended || null
+   const recorded = ask?.recorded?.option || null
+   const max = typeof limit === 'number' ? limit : ASK_LIMIT
+   const visible = expanded ? options : options.slice(0, max)
+diff --git b/packages/bizsim-pack/src/lib/brief-render.ts a/packages/bizsim-pack/src/lib/brief-render.ts
+index d7f9f450..d58b7941 100644
+--- b/packages/bizsim-pack/src/lib/brief-render.ts
++++ a/packages/bizsim-pack/src/lib/brief-render.ts
+@@ -210,17 +210,11 @@ function renderInstrument(brief: DecisionBrief): string {
+ 
+ function renderAsk(brief: DecisionBrief): string {
+   const ask = brief.ask ?? {}
+-  const rawOptions = array(ask.options)
+-  const options = rawOptions
++  const options = array(ask.options)
+     .filter(isRecord)
+     .map(item => `- ${asText(item.label)} — ${asText(item.consequence)} (protocol: ${asText(item.protocol_option)})`)
+     .join('\n')
+-  const rawRecommended = ask.recommended
+-  const selected = typeof rawRecommended === 'number' && Number.isInteger(rawRecommended) && rawRecommended >= 0 && rawRecommended < rawOptions.length
+-    ? rawOptions[rawRecommended]
+-    : undefined
+-  const recommended = isRecord(selected) ? asText(selected.label, 'not stated') : asText(rawRecommended, 'not stated')
+-  return [`Question: ${asText(ask.question, 'missing')}`, '', options, '', `Recommended: ${recommended}`].join('\n')
++  return [`Question: ${asText(ask.question, 'missing')}`, '', options, '', `Recommended: ${asText(ask.recommended, 'not stated')}`].join('\n')
+ }
+ 
+ /** Render a validated decision brief and its digest into the bounded comment block. */
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/brief-render.ts` 的 `renderAsk`、`packages/bizsim-pack/src/client/contract/format.ts` 的 `askOptions`；对照 `packages/bizsim-pack/src/lib/pack.ts` 已存在的 resolved recommendation，以及 `brief-core.ts` / projection 的字段投影。应 sweep 其它直接读取 `recommended` 的展示消费者但不在本卡另计。尚无 fix change。
+- `packages/bizsim-pack/src/lib/brief-render.ts` 的 `renderAsk`、`packages/bizsim-pack/src/client/contract/format.ts` 的 `askOptions`；对照 `packages/bizsim-pack/src/lib/pack.ts` 已存在的 resolved recommendation，以及 `brief-core.ts` / projection 的字段投影。应 sweep 其它直接读取 `recommended` 的展示消费者但不在本卡另计。fix change: `2026-12-22-round4-contract-truth-remediation`。

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -50,11 +50,56 @@ C reordered,      evidence SRC-999         sources.ok=true [], publicGateSources
 
 ## 修好判据
 
-- 永久回归：后续用真实初始化/写入的 D-* 登记表重排合法表头，evidence_refs 中 `SRC-999` 应让 `runGate('sources')` 失败并点名 D-001/SRC-999，`SRC-1` 仍通过；默认列序与其它 D-* 各已命名列的定位保持正确，不以固定列号作为合同。
+- 永久回归: `tests/lib/gates/round4-field-semantics.spec.ts` :: `sources gate reads D-* evidence_refs by header after column reorder`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。上述真实 gate 结果已由 lead 独立重跑。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/gates/round4-field-semantics.spec.ts` :: `sources gate reads D-* evidence_refs by header after column reorder` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-953-sources-gate-reads-evidence-by-position` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/sources.ts a/packages/bizsim-pack/src/lib/gates/sources.ts
+index 6128ed9f..84516cdf 100644
+--- b/packages/bizsim-pack/src/lib/gates/sources.ts
++++ a/packages/bizsim-pack/src/lib/gates/sources.ts
+@@ -2,7 +2,7 @@ import path from 'node:path'
+ import { gateData } from './gate-data.ts'
+ import { caseFiles, readJsonObject } from '../read.ts'
+ import { hasSectionContent, sectionTable } from '../md.ts'
+-import { parseDocument, registerColumn, registerTable } from '../document.ts'
++import { parseDocument, registerRows } from '../document.ts'
+ import type { RunState } from '../state.ts'
+ import { asText, isRecord } from '../value.ts'
+ import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
+@@ -35,7 +35,7 @@ function unescapeMdCell(text: string): string {
+ 
+ const SOURCE_COLUMNS = ['source_id', 'kind', 'locator', 'owner', 'sha256', 'readiness', 'sensitivity'] as const
+ const COVERAGE_COLUMNS = ['item', 'requirement', 'state', 'route'] as const
+-const COVERAGE_ROUTES = /^(?:human_now|hard_stop|research_batch|revisit:\s*\d{4}-\d{2}-\d{2})$/i
++const COVERAGE_ROUTES = /^(human_now|hard_stop|research_batch|revisit:)/i
+ 
+ function tokens(value: unknown): string[] {
+   return asText(value)
+@@ -295,13 +295,9 @@ function checkDecisionRefs(runDir: string, ids: ReadonlySet<string>, errors: str
+   const files = caseFiles(runDir)
+   const file = path.join(runDir, 'assessment/DECISIONS.md')
+   if (!files.exists(file)) return
+-  const table = registerTable(parseDocument(files.read(file)))
+-  if (!table) return
+-  const evidenceCol = registerColumn(table.headers, 'evidence_refs')
+-  if (evidenceCol < 0) return
+-  for (const cells of table.data.filter(row => /^D-\d+$/.test((row[0] ?? '').trim()))) {
+-    const id = cells[0]?.trim() ?? ''
+-    const evidence = cells[evidenceCol] ?? ''
++  for (const cells of registerRows(parseDocument(files.read(file)), /^D-\d+$/)) {
++    const id = cells[0] ?? ''
++    const evidence = cells[3] ?? ''
+     for (const token of sourceTokens(evidence)) {
+       if (!ids.has(token)) errors.push(`${id} evidence cites ${token}, which is not in basis/sources.json`)
+     }
+```
 
 ## 修复关联
 

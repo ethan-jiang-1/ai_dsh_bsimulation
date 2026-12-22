@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -52,12 +52,41 @@ ingestToInbox(short) -> ok:false, code:"scanned_pdf", "no extractable text layer
 
 ## 修好判据
 
-- 永久回归：后续在 ingest/PDF 测试中用真实含 `Hello world` 文本层 PDF 断言转换成功且 extracted/BP.md 保留该文字；无文本图像 PDF、空文档及明确损坏输入仍在对应失败类别，长文本与 CJK 正控保持。
+- 永久回归: `tests/lib/run/ingest.spec.ts` :: `short text-layer PDF is not misclassified as an image-only scan`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。提取与 ingest 结果都是实际动态输出，lead 已重跑。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/run/ingest.spec.ts` :: `short text-layer PDF is not misclassified as an image-only scan` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-963-short-text-pdf-misclassified-scanned` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/ingest-pdf.ts a/packages/bizsim-pack/src/lib/ingest-pdf.ts
+index 00442003..d34513db 100644
+--- b/packages/bizsim-pack/src/lib/ingest-pdf.ts
++++ a/packages/bizsim-pack/src/lib/ingest-pdf.ts
+@@ -7,6 +7,8 @@ const MAX_PDF_TOTAL_STREAM_BYTES = 64 * 1024 * 1024
+ const MAX_PDF_TEXT_CHARS = MAX_PDF_STREAM_BYTES
+ const MAX_PDF_PARSE_STEPS = 500_000
+ const MAX_TRAILER_DICT_CHARS = 4096
++const MIN_TOTAL_CHARS = 40
++const MIN_CHARS_PER_PAGE = 20
+ 
+ interface PdfObject {
+   readonly id: number
+@@ -1347,7 +1349,8 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
+   }
+   const text = cleanExtractedText(pieces.join('\n\n'))
+   const nonWs = text.replace(/\s+/g, '').length
+-  if (nonWs === 0) {
++  const threshold = Math.max(MIN_TOTAL_CHARS, pageCount * MIN_CHARS_PER_PAGE)
++  if (nonWs < threshold) {
+     return { status: 'scanned_pdf', text, pageCount, charCount: nonWs }
+   }
+   return { status: 'ok', text: `${text}\n`, pageCount, charCount: nonWs }
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/ingest-pdf.ts` 的 `extractPdfText` 文本阈值与 scanned 分类，`packages/bizsim-pack/src/lib/ingest.ts` 的 standalone ingest 消费方；相关 PDF/ingest 既有测试是边界对照。尚无 fix change。
+- `packages/bizsim-pack/src/lib/ingest-pdf.ts` 的 `extractPdfText` 文本阈值与 scanned 分类，`packages/bizsim-pack/src/lib/ingest.ts` 的 standalone ingest 消费方；相关 PDF/ingest 既有测试是边界对照。fix change: `2026-12-22-round4-contract-truth-remediation`。

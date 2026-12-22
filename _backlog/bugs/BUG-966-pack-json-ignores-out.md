@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -51,12 +51,49 @@ Lead 还对该 fixture 单独重跑了 `--json --out <run>/lead-leak.md`：exit 
 
 ## 修好判据
 
-- 永久回归：后续用真实 `bsim pack --json --out` 参数组合测试，外部 out 的约定语义明确，in-case/symlink out 非零拒绝且无残留；普通 `--out`、`--json`、stdout 模式及路径包含检查既有回归保持。
+- 永久回归: `tests/cli/commands.spec.ts` :: `pack --json with --out honors the output and refuses an in-case target`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。实际公共 CLI 的参数对照和 state hash 见上，lead 已重新运行。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/cli/commands.spec.ts` :: `pack --json with --out honors the output and refuses an in-case target` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-966-pack-json-ignores-out` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/pack.ts a/packages/bizsim-pack/scripts/bsim/commands/pack.ts
+index 4cee7628..71cf13a4 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/pack.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/pack.ts
+@@ -14,21 +14,17 @@ export const pack = {
+     validateFlags(flags, pack.flags)
+     const runDir = requireDir(positional[1])
+     const result = renderDecisionPack(runDir)
++    if (flags.json) {
++      process.stdout.write(`${JSON.stringify({ degraded: result.degraded, errors: result.errors }, null, 2)}\n`)
++      return 0
++    }
+     const out = optionalText(flags, 'out', null)
+     if (out) {
+       const file = withExternalCaseOutput(
+         { caseDir: runDir, out, allowOverwrite: true, label: 'pack target' },
+         () => result.markdown,
+       )
+-      if (flags.json) {
+-        process.stdout.write(`${JSON.stringify({ degraded: result.degraded, errors: result.errors }, null, 2)}\n`)
+-      } else {
+-        process.stdout.write(`${file}\n`)
+-      }
+-      return 0
+-    }
+-    if (flags.json) {
+-      process.stdout.write(`${JSON.stringify({ degraded: result.degraded, errors: result.errors }, null, 2)}\n`)
++      process.stdout.write(`${file}\n`)
+       return 0
+     }
+     process.stdout.write(result.markdown)
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/scripts/bsim/commands/pack.ts` 的 `run` 中 `flags.json` 早退；`packages/bizsim-pack/src/lib/case-ops.ts` 的 `withExternalCaseOutput` 是应被共享的拒绝/写出路径；对照 `export.ts` 的 JSON 与写输出顺序。尚无 fix change。
+- `packages/bizsim-pack/scripts/bsim/commands/pack.ts` 的 `run` 中 `flags.json` 早退；`packages/bizsim-pack/src/lib/case-ops.ts` 的 `withExternalCaseOutput` 是应被共享的拒绝/写出路径；对照 `export.ts` 的 JSON 与写输出顺序。fix change: `2026-12-22-round4-contract-truth-remediation`。

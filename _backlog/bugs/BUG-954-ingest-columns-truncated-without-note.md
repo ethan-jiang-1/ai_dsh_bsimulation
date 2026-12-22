@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -53,12 +53,51 @@ cols65-rows250   CSV row note/flag=true but COL65 still LOST; XLSX no note/flag
 
 ## 修好判据
 
-- 永久回归：后续对合法 65 列 CSV、TSV、XLSX 断言提取物包含最后一列/附近标志，或至少注记和 `record.truncated` 明确标为截断；64 列与 200 行以内完整保留继续绿，行截断既有回归保持绿。如按实际约束提高上限，则不用任意更大阈值换测试通过。
+- 永久回归: `tests/lib/run/ingest.spec.ts` :: `CSV and XLSX folder ingestion preserves columns past 64`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。[前一条卡](../../_backlog/_archive/bugs/BUG-936-csv-tsv-truncation-no-note.md)只作为同类已接受 promise 与覆盖缺口证据，不把原卡重开。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/run/ingest.spec.ts` :: `CSV and XLSX folder ingestion preserves columns past 64` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-954-ingest-columns-truncated-without-note` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/ingest-ooxml.ts a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
+index d37bf5d3..2e8a1fad 100644
+--- b/packages/bizsim-pack/src/lib/ingest-ooxml.ts
++++ a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
+@@ -493,6 +493,7 @@ export function extractPptxMarkdown(buf: Buffer): PptxExtractionResult {
+ }
+ 
+ const XLSX_MAX_ROWS = 200
++const XLSX_MAX_COLS = 64
+ 
+ function parseSharedStringsXml(xml: string): string[] {
+   const clean = stripXmlComments(stripXmlTagPrefixes(xml))
+@@ -563,6 +564,7 @@ function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { ro
+       const ref = /\br=["']([^"']+)["']/.exec(attrs)?.[1]
+       const idx = colIndexFromCellRef(ref)
+       const col = idx >= 0 ? idx : row.length
++      if (col >= XLSX_MAX_COLS) continue
+       while (row.length <= col) row.push('')
+       row[col] = parseXlsxCellValue(attrs, body, sharedStrings)
+     }
+diff --git b/packages/bizsim-pack/src/lib/ingest.ts a/packages/bizsim-pack/src/lib/ingest.ts
+index 891932d0..ed72b100 100644
+--- b/packages/bizsim-pack/src/lib/ingest.ts
++++ a/packages/bizsim-pack/src/lib/ingest.ts
+@@ -323,7 +323,7 @@ function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: strin
+     const { rows, truncated } = parseDelimitedTextRows(rawText, ext === '.tsv' ? '\t' : ',')
+     const headerRow = rows[0]
+     if (!headerRow) return { status: 'empty_document', format: ext.slice(1), markdown: '', meta: {} }
+-    const width = Math.max(...rows.map(r => r.length))
++    const width = Math.min(64, Math.max(...rows.map(r => r.length)))
+     const pad = (r: readonly string[]): string[] => Array.from({ length: width }, (_, idx) => escapeGfmCell(r[idx] ?? '').trim())
+     const lines = [
+       `| ${pad(headerRow).join(' | ')} |`,
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/ingest.ts` 的 `convertFolderSpreadsheetBuffer`/`parseDelimitedTextRows`（CSV/TSV 列宽）及 `packages/bizsim-pack/src/lib/ingest-ooxml.ts` 的 `extractXlsxMarkdown` 列上界；上游 `ingestToInbox` 的 manifest 投影需要同修。既有 `tests/lib/run/ingest.spec.ts` 的截断回归作为边界。尚无 fix change。
+- `packages/bizsim-pack/src/lib/ingest.ts` 的 `convertFolderSpreadsheetBuffer`/`parseDelimitedTextRows`（CSV/TSV 列宽）及 `packages/bizsim-pack/src/lib/ingest-ooxml.ts` 的 `extractXlsxMarkdown` 列上界；上游 `ingestToInbox` 的 manifest 投影需要同修。既有 `tests/lib/run/ingest.spec.ts` 的截断回归作为边界。fix change: `2026-12-22-round4-contract-truth-remediation`。

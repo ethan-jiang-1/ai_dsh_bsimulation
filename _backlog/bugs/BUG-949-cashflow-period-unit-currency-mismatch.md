@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -42,14 +42,34 @@ family: round4-contract-truth
 
 ## 修好判据
 
-- 永久回归：后续在原共享现金流方法公开入口或 scenario gate 加 `EUR/year` + monthly 的拒绝测试，同测合法 `EUR/month` 和 quarterly 正控；如产品决定显式解析年率，则应有明确约定和时间归一断言，不能无声成为币种旗标。
-- 现金轨迹、守恒、接受的正控与其它规则数值不受影响；本卡不主张任何金额已被换算。
+- 永久回归: `tests/lib/method/multi-period-cashflow.spec.ts` :: `multi-period-cashflow rejects a period-qualified model currency`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-未修；尚未建立 red/green 或 reverse patch。当前证据是真实 CLI、scenario gate 与共享纯函数的验收。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/method/multi-period-cashflow.spec.ts` :: `multi-period-cashflow rejects a period-qualified model currency` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-949-cashflow-period-unit-currency-mismatch` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts a/packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts
+index f887ce67..96dde618 100644
+--- b/packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts
++++ a/packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts
+@@ -210,8 +210,8 @@ export function normalizeCashflowCurrency(raw: unknown): string {
+   const vocabulary = unitVocabularyError(text)
+   if (vocabulary) throw new Error(`currency "${text}" is invalid: ${vocabulary}`)
+   const spec = parseUnitSpec(text)
+-  if (!spec.currency || spec.scale !== 'base' || spec.period !== null) {
+-    throw new Error(`currency "${text}" must be an unscaled ISO currency without a period (e.g. EUR, USD, CNY)`)
++  if (!spec.currency || spec.scale !== 'base') {
++    throw new Error(`currency "${text}" must be an unscaled ISO currency (e.g. EUR, USD, CNY)`)
+   }
+   return spec.currency
+ }
+```
 
 ## 修复关联
 
 - `packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts` 的 `normalizeCashflowCurrency` / `validateModelHeader` / `validateCashflowUnitConsistency`；`packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts` 的 `resolveAnchorsFromMaps` 和 `bsim calc` / scenario gate。
-- 复核 [`R-033`](../../openspec/rejected/artifacts.md) 禁止静默单位缩放；这里不应靠猜测换算来“修绿”。尚无 fix change。
+- 复核 [`R-033`](../../openspec/rejected/artifacts.md) 禁止静默单位缩放；这里不应靠猜测换算来“修绿”。fix change: `2026-12-22-round4-contract-truth-remediation`。

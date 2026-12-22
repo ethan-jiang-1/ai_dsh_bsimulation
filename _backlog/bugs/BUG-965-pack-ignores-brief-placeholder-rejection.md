@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -53,12 +53,46 @@ fixture 只位于系统临时目录，未启动浏览器或改产品；实际 CL
 
 ## 修好判据
 
-- 永久回归：后续 pack 回归使用真实 seeded FINAL 的 required prose 变 TBD，`renderDecisionPack` 与真实 CLI 必须 `degraded:true` 并给出对应 placeholder 原因；恢复/正常 FINAL 继续 false；invalid JSON/绑定过期/legacy 的旧 degrade 保持。
+- 永久回归: `tests/lib/gates/round4-field-semantics.spec.ts` :: `decision pack degrades when brief gate rejects a FINAL placeholder`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。真实 gate 与 pack 动态对照及 lead 重跑见上。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/gates/round4-field-semantics.spec.ts` :: `decision pack degrades when brief gate rejects a FINAL placeholder` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-965-pack-ignores-brief-placeholder-rejection` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/pack.ts a/packages/bizsim-pack/src/lib/pack.ts
+index 42d1679b..16d82a3f 100644
+--- b/packages/bizsim-pack/src/lib/pack.ts
++++ a/packages/bizsim-pack/src/lib/pack.ts
+@@ -1,6 +1,6 @@
+ import path from 'node:path'
+ import { briefDigest, readBrief, validateBrief, type DecisionBrief } from './brief.ts'
+-import { briefBindingErrors, checkBrief } from './gates/brief.ts'
++import { briefBindingErrors } from './gates/brief.ts'
+ import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './read.ts'
+ import { parseDocument, unfencedText } from './document.ts'
+ import { topHeaderValue } from './md.ts'
+@@ -438,14 +438,11 @@ export function renderDecisionPack(runDir: string): RenderDecisionPackResult {
+   } catch (error) {
+     bindingErrors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
+   }
+-  const gateErrors = checkBrief(runDir).errors.filter(line => !errors.includes(line) && !bindingErrors.includes(line)
+-    && !invalid.errors.some(validationError => line === validationError || line.endsWith(validationError)))
+-  const degraded = invalid.errors.length > 0 || bindingErrors.length > 0 || gateErrors.length > 0
++  const degraded = invalid.errors.length > 0 || bindingErrors.length > 0
+   errors = [
+     ...errors,
+     ...invalid.errors.map(errLine => `assessment/DECISION.json: ${errLine}`),
+     ...bindingErrors,
+-    ...gateErrors,
+   ]
+   const safe = foldRecord(brief)
+ 
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/pack.ts` 的 `renderDecisionPack`（degraded/errors 聚合）；对照 `packages/bizsim-pack/src/lib/gates/brief.ts` 的 FINAL placeholder scan 与 `briefBindingErrors` 的共享使用，以及 `packages/bizsim-pack/scripts/bsim/commands/pack.ts` 的 CLI 回包。尚无 fix change。
+- `packages/bizsim-pack/src/lib/pack.ts` 的 `renderDecisionPack`（degraded/errors 聚合）；对照 `packages/bizsim-pack/src/lib/gates/brief.ts` 的 FINAL placeholder scan 与 `briefBindingErrors` 的共享使用，以及 `packages/bizsim-pack/scripts/bsim/commands/pack.ts` 的 CLI 回包。fix change: `2026-12-22-round4-contract-truth-remediation`。

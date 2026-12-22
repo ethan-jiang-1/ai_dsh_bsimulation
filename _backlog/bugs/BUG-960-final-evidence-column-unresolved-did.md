@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -55,12 +55,52 @@ rejected D-002 in claim cell                                 finalOk=true (addit
 
 ## 修好判据
 
-- 永久回归：后续对真实 final gate 的 Evidence map 列参数化测试，rejected/unknown D-ID 在 judgment/evidence/decision 等有语义的列任一出现都应失败并点名 D-ID；accepted 引用、普通正文、B-/SRC-/DEC- 解析与 Key judgments 既有测试保持绿。
+- 永久回归: `tests/lib/gates/round4-field-semantics.spec.ts` :: `FINAL checks D-IDs in every Evidence map column`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。上述是实际 gate 结果及同脚本正负控，lead 已重跑。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/gates/round4-field-semantics.spec.ts` :: `FINAL checks D-IDs in every Evidence map column` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-960-final-evidence-column-unresolved-did` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/final.ts a/packages/bizsim-pack/src/lib/gates/final.ts
+index 2ab8ccaa..4607f5c1 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.ts
++++ a/packages/bizsim-pack/src/lib/gates/final.ts
+@@ -144,11 +144,8 @@ function referenceErrors(runDir: string, text: string): string[] {
+       errors.push(`FINAL names evidence ${file}, which is not case-relative`)
+       continue
+     }
+-    const evidencePath = path.join(runDir, file)
+-    if (!files.exists(evidencePath)) {
++    if (!files.exists(path.join(runDir, file))) {
+       errors.push(`FINAL names evidence ${file}, which does not exist in the case`)
+-    } else if (files.kind(evidencePath) !== 'file') {
+-      errors.push(`FINAL names evidence ${file}, which is not a regular file`)
+     }
+   }
+   return errors
+@@ -171,6 +168,7 @@ function checkSourceMap(text: string, statuses: ReadonlyMap<string, string>, err
+     return
+   }
+   const c0 = columns[0] ?? -1
++  const c2 = columns[2] ?? -1
+   for (const cells of rows) {
+     const claim = cells[c0] ?? ''
+     if (!claim) errors.push('FINAL Evidence map row has no claim')
+@@ -178,7 +176,7 @@ function checkSourceMap(text: string, statuses: ReadonlyMap<string, string>, err
+     if (cells.slice(1).every(cell => !cell.trim())) {
+       errors.push(`FINAL Evidence map row "${claim || '?'}" names no basis, judgment, decision, or evidence`)
+     }
+-    const dids = [...new Set(cells.flatMap(cell => [...cell.matchAll(/D-\d+/g)].map(match => match[0])))]
++    const dids = [...new Set([...(cells[c2] ?? '').matchAll(/D-\d+/g)].map(match => match[0]))]
+     checkDids(dids, statuses, errors, `FINAL source map ${claim || '?'}`)
+   }
+ }
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/gates/final.ts` 的 `checkSourceMap`、`checkDids` 及 `referenceErrors`；对照决定简报合同和 `tests/lib/gates` 中 BUG-918 的已有 D-ID 结算回归。尚无 fix change。
+- `packages/bizsim-pack/src/lib/gates/final.ts` 的 `checkSourceMap`、`checkDids` 及 `referenceErrors`；对照决定简报合同和 `tests/lib/gates` 中 BUG-918 的已有 D-ID 结算回归。fix change: `2026-12-22-round4-contract-truth-remediation`。

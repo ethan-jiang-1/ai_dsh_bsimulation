@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P1
 source: contract
@@ -51,12 +51,66 @@ Lead 实跑回放留于 `runtime/tmp/round4-hunt/grammar-gates/panel-lead-replay
 
 ## 修好判据
 
-- 永久回归：后补真实的 `runGate('panel')` 正常支持／反对措辞通过与混合意见隐藏分歧失败的成组断言，保留真实四个分区、合法 lens 的边界。
-- 语言处理与用户可见结论一致，不将措辞补丁扩成不可审阅的自然语言投机器；若需统一语义规则，修复者评估方向后落地。
+- 永久回归: `tests/lib/gates/artifact-gates.spec.ts` :: `panel gate accepts ordinary unanimous approval and rejection wording`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-未修，没有 red-green 或反向补丁；报告为调查中。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/gates/artifact-gates.spec.ts` :: `panel gate accepts ordinary unanimous approval and rejection wording` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-945-panel-rejects-unanimous-approves-prose` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/panel.ts a/packages/bizsim-pack/src/lib/gates/panel.ts
+index 382b535c..9f935bbc 100644
+--- b/packages/bizsim-pack/src/lib/gates/panel.ts
++++ a/packages/bizsim-pack/src/lib/gates/panel.ts
+@@ -80,19 +80,11 @@ interface UnanimousRule {
+ 
+ const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
+   support: {
+-    match: new RegExp([
+-      '\\bsupport\\b',
+-      '\\b(?:approv(?:e|es|ed)|endors(?:e|es|ed)|recommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal)))\\b',
+-      '支持|赞成|通过|同意',
+-    ].join('|'), 'i'),
++    match: /\bsupport\b|支持|赞成|通过|同意/i,
+     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
+   },
+   strong_support: {
+-    match: new RegExp([
+-      '\\b(?:strong[_\\s-]?support|support|approv(?:e|es|ed)|endors(?:e|es|ed))\\b',
+-      '\\brecommend(?:s|ed)?\\s+(?:proceeding|launch|the\\s+(?:plan|proposal))\\b',
+-      '强烈支持|强力支持|全力支持|支持|赞成|通过',
+-    ].join('|'), 'i'),
++    match: /\b(?:strong[_\s-]?support|support)\b|强烈支持|强力支持|全力支持|支持|赞成|通过/i,
+     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
+   },
+   conditional: {
+@@ -100,20 +92,12 @@ const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
+     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose)\b|一致反对|全票反对|一致否决|强烈反对/i,
+   },
+   oppose: {
+-    match: new RegExp([
+-      '\\boppos(?:e|es|ed)\\b',
+-      '\\b(?:advises?\\s+against|recommend(?:s|ed)?\\s+rejection|do(?:es)?\\s+not\\s+recommend)\\b',
+-      '反对|否决|拒绝|不通过|不支持|不建议推进|不建议进入|建议否决|建议拒绝',
+-    ].join('|'), 'i'),
++    match: /\boppose\b|反对|否决|拒绝|不通过|不支持|不建议进入/i,
+     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b/i,
+     checkZhContradict: true,
+   },
+   strong_oppose: {
+-    match: new RegExp([
+-      '\\b(?:strong[_\\s-]?oppos(?:e|es|ed)|oppos(?:e|es|ed))\\b',
+-      '\\b(?:advises?\\s+against|recommend(?:s|ed)?\\s+rejection|do(?:es)?\\s+not\\s+recommend)\\b',
+-      '强烈反对|坚决反对|反对|否决|拒绝|不通过|不建议推进|建议否决|建议拒绝',
+-    ].join('|'), 'i'),
++    match: /\b(?:strong[_\s-]?oppose|oppose)\b|强烈反对|坚决反对|反对|否决|拒绝|不通过/i,
+     contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b/i,
+     checkZhContradict: true,
+   },
+```
 
 ## 修复关联
 

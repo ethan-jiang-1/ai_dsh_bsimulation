@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -51,12 +51,40 @@ buildProjection(...)    -> readiness:ready_with_gaps; errors:[]; readErrors:[]; 
 
 ## 修好判据
 
-- 永久回归：后续真实 seeded H2 后未重渲染的 brief，projection.errors 应包含 brief gate 的缺失确认 provenance／ digest／body 问题（可标准化文本），readErrors 仍空且 readiness 不得无条件 ready；已重渲染正控恢复 ready、原本只有 gap 的情形维持。若修法是自动重渲染，也必须保证真实投影内容已更新且 gate/投影一致。
+- 永久回归: `tests/lib/gates/round4-field-semantics.spec.ts` :: `projection reports brief gate errors when the rendered brief is stale`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。此卡来自真实 projection、CLI 与 gate 的动态结果，lead 重跑探针并读 CLI 日志。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/lib/gates/round4-field-semantics.spec.ts` :: `projection reports brief gate errors when the rendered brief is stale` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-959-stale-brief-projection-omits-gate-errors` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/projection.ts a/packages/bizsim-pack/src/cockpit/projection.ts
+index 51fd58ea..2bb86257 100644
+--- b/packages/bizsim-pack/src/cockpit/projection.ts
++++ a/packages/bizsim-pack/src/cockpit/projection.ts
+@@ -17,7 +17,6 @@ import { readState, type RunState } from '../lib/state.ts'
+ import { readQuestionSafe } from '../lib/navigation.ts'
+ import { phaseGates } from '../lib/check.ts'
+ import { briefStatus, type ReadinessMissingItem, type ReadinessSummary } from '../lib/brief-readiness.ts'
+-import { checkBrief } from '../lib/gates/brief.ts'
+ import type { DecisionBrief } from '../lib/brief-core.ts'
+ import { parseDocument, registerRows, tableRows } from '../lib/document.ts'
+ import { validationVerdict } from '../lib/md.ts'
+@@ -700,9 +699,6 @@ export function buildProjection(runDir: string): RunProjection {
+   // reported through `readiness.missing` and stay out of this list.
+   const statusReadErrors = status.readErrors ?? []
+   const gateErrors = status.errors.filter(error => !/^brief: missing /.test(error) && !statusReadErrors.includes(error))
+-  for (const error of checkBrief(runDir).errors) {
+-    if (!statusReadErrors.includes(error)) pushUniqueError(gateErrors, error)
+-  }
+   // Read failures are collected apart from the gate/readiness errors: the page
+   // must be able to say "a file could not be read" only when that is true.
+   const readErrors: ArtifactSink = [...statusReadErrors]
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/cockpit/projection.ts` 的 `buildProjection` content/gate errors 汇聚；`packages/bizsim-pack/src/lib/brief-readiness.ts` 的 `briefStatus` 与 `packages/bizsim-pack/src/lib/gates/brief.ts` 的完整绑定检查；`packages/bizsim-pack/scripts/bsim/commands/brief.ts` 同用 briefStatus，需要在修复同时 sweep。尚无 fix change。
+- `packages/bizsim-pack/src/cockpit/projection.ts` 的 `buildProjection` content/gate errors 汇聚；`packages/bizsim-pack/src/lib/brief-readiness.ts` 的 `briefStatus` 与 `packages/bizsim-pack/src/lib/gates/brief.ts` 的完整绑定检查；`packages/bizsim-pack/scripts/bsim/commands/brief.ts` 同用 briefStatus，需要在修复同时 sweep。fix change: `2026-12-22-round4-contract-truth-remediation`。

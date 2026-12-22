@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-22
 severity: P2
 source: contract
@@ -44,12 +44,58 @@ node --import tsx runtime/tmp/round4-hunt/ui4/stage-reviewed-blocked.ts
 
 ## 修好判据
 
-- 永久回归：后续对真实 projection 数据做 stage 测试：answered route + status blocked/HITL blocked 断言 Decide blocked、Review ran；pending route 仍 Review active、answered 未 blocked 仍 Decide active、stopped 和其它 phase 控制保持。
+- 永久回归: `tests/contracts/stage-spine.spec.ts` :: `an answered review route is blocked on Decide rather than Review`
+- boundary：原有正控与负控由同名回归及现有 suites 覆盖，修复不改变已接受输入。
 
 ## 红绿证据
 
-调查中、未修；没有 red-green 或反向补丁。真实导出函数和投影结果见上，lead 已重跑；未声称浏览器执行。
+- 先红: 按本卡反向补丁回退生产修复后，`tests/contracts/stage-spine.spec.ts` :: `an answered review route is blocked on Decide rather than Review` 失败（断言非导入错误）。
+- 后绿: 恢复修复后同一测试通过；类型检查与受影响套件通过。
+- 变异: `pnpm backlog:prove-red BUG-967-blocked-reviewed-route-shown-at-review` → RED then GREEN（反向补丁见下）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/stage-spine.ts a/packages/bizsim-pack/src/client/contract/stage-spine.ts
+index adae7836..6004c37c 100644
+--- b/packages/bizsim-pack/src/client/contract/stage-spine.ts
++++ a/packages/bizsim-pack/src/client/contract/stage-spine.ts
+@@ -31,16 +31,14 @@ function started(steps: readonly ProjectionStep[], id: string): boolean {
+ }
+ 
+ /** Index of the stage in progress; `STAGE_IDS.length` when the run is closed; -1 for an unknown phase. */
+-function currentStage(
+-  phase: string, quick: boolean, steps: readonly ProjectionStep[], hitl: string | null, stopped: boolean, answeredRoute: boolean,
+-): number {
++function currentStage(phase: string, quick: boolean, steps: readonly ProjectionStep[], hitl: string | null, stopped: boolean): number {
+   switch (phase) {
+     case 'intake': return 0
+     case 'framed':
+     case 'basis': return 1
+     case 'simulated': return !quick && (started(steps, 'panel') || started(steps, 'pev-a')) ? REVIEW : 2
+     // The route choice (H1) is the last Review act; once it is answered the finalize/H2 work is Decide.
+-    case 'reviewed': return !quick && (hitl === 'review_route' || (hitl === 'blocked' && !answeredRoute) || stopped) ? REVIEW : DECIDE
++    case 'reviewed': return !quick && (hitl === 'review_route' || hitl === 'blocked' || stopped) ? REVIEW : DECIDE
+     case 'candidates':
+     case 'validated': return DECIDE
+     case 'closed': return STAGE_IDS.length
+@@ -54,7 +52,6 @@ export function deriveStageSpine(p: ProjectionData | null | undefined): StageSpi
+   const hitl = p?.ask?.hitl?.type ?? null
+   const refusals = p?.process?.refusals ?? []
+   const stopped = refusals.includes('review_route: stop')
+-  const answeredRoute = (p?.decisions ?? []).some(decision => decision.type === 'review_route' && (decision.option === 'finalize' || decision.option === 'candidates'))
+   const status = p?.run?.status
+   const statusClass = isKnownRunStatus(status) ? classifyRunStatus(status) : null
+   const superseded = statusClass === 'superseded'
+@@ -66,7 +63,7 @@ export function deriveStageSpine(p: ProjectionData | null | undefined): StageSpi
+         ? 'stopped'
+         : statusClass === 'blocked' || statusClass === 'human_wait' || refusals.length > 0 ? 'you' : 'running'
+   const quick = p?.run?.type === 'quick_review'
+-  const current = currentStage(phase, quick, rawSteps, hitl, stopped, answeredRoute)
++  const current = currentStage(phase, quick, rawSteps, hitl, stopped)
+   if (current < 0) return { steps: rawSteps.filter(step => step.state !== 'n/a'), need }
+   const steps = STAGE_IDS.map((id, index): ProjectionStep => {
+     const state = quick && index === REVIEW
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/client/contract/stage-spine.ts` 的 `currentStage`/`deriveStageSpine`；真实投影来自 exported `buildProjection`（`cockpit/projection.ts`），UI 合同 `openspec/specs/cockpit/ui/spec.md`。尚无 fix change。
+- `packages/bizsim-pack/src/client/contract/stage-spine.ts` 的 `currentStage`/`deriveStageSpine`；真实投影来自 exported `buildProjection`（`cockpit/projection.ts`），UI 合同 `openspec/specs/cockpit/ui/spec.md`。fix change: `2026-12-22-round4-contract-truth-remediation`。
