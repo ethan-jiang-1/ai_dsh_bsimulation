@@ -81,6 +81,18 @@ green `verify` never implies a clean audit. The maintenance surface a command
 belongs to is a different axis from its evidence class; see
 [surfaces](surfaces.md).
 
+## Model-visible asset changes: minimum evidence declaration
+
+A change to a model-visible asset (`packages/bizsim-pack/{presets,skills,scaffold}/`)
+that touches the tool face or a process instruction records, in its Delivery
+Record: the keyless `pnpm probe:eval -- --self-check` result and either one
+credentialed slice result (`repeat >= 3`) or an explicit `未执行` with the reason.
+This is a **declaration** requirement, not a blocking gate (R-054 forbids an n=1
+ship gate). Three trials is a noise band, not a verdict: `compareEvalRuns` marks
+a core drop whose Fisher exact p > 0.05 as inconclusive (exit 3) instead of
+blocking, and a failed trial's raw transcript is retained under
+`<report dir>/transcripts/` for re-audit.
+
 ## What L0 does not prove
 
 L0 green does not prove the agent reasons well, the panel is independent, or the

@@ -81,6 +81,46 @@ export function passPowK(n: number, c: number, k: number): number {
   return ratioFromBigInt(combBigInt(c, k), combBigInt(n, k))
 }
 
+/** The one-sided alpha below which a pass-rate drop stops being noise. */
+export const SIGNAL_ALPHA = 0.05
+
+/** Wilson score 95% interval for a binomial proportion (`passed` of `n`). */
+export function wilsonInterval(passed: number, n: number): { low: number; high: number } {
+  if (!Number.isInteger(n) || n < 1) throw new RangeError('n must be a positive integer')
+  if (!Number.isInteger(passed) || passed < 0 || passed > n) throw new RangeError('passed must be in 0..n')
+  const z = 1.959963984540054
+  const phat = passed / n
+  const denom = 1 + (z * z) / n
+  const centre = (phat + (z * z) / (2 * n)) / denom
+  const margin = (z * Math.sqrt((phat * (1 - phat)) / n + (z * z) / (4 * n * n))) / denom
+  const clamp = (value: number): number => Number(Math.min(1, Math.max(0, value)).toFixed(4))
+  return { low: clamp(centre - margin), high: clamp(centre + margin) }
+}
+
+/**
+ * One-sided Fisher exact lower-tail p-value: how likely a candidate group of
+ * `candN` trials would show `candPass` or fewer passers when the two groups had
+ * the same pass probability. `n=3` point estimates cannot reach significance
+ * unless the drop is total (3/3 -> 0/3 is p=0.05); that is the inconclusive band.
+ */
+export function fisherLowerTail(basePass: number, baseN: number, candPass: number, candN: number): number {
+  for (const [value, name] of [[basePass, 'basePass'], [baseN, 'baseN'], [candPass, 'candPass'], [candN, 'candN']] as const) {
+    if (!Number.isInteger(value) || value < 0) throw new RangeError(`${name} must be a non-negative integer`)
+  }
+  if (baseN < 1 || candN < 1) throw new RangeError('both groups need at least one trial')
+  if (basePass > baseN || candPass > candN) throw new RangeError('pass count cannot exceed the trial count')
+  const total = basePass + candPass
+  const denominator = combBigInt(baseN + candN, total)
+  if (denominator === 0n) return 1
+  let numerator = 0n
+  for (let k = 0; k <= candPass; k += 1) {
+    const inBase = total - k
+    if (inBase < 0 || inBase > baseN) continue
+    numerator += combBigInt(candN, k) * combBigInt(baseN, inBase)
+  }
+  return ratioFromBigInt(numerator, denominator)
+}
+
 /** Normalize cloud provider prefixes to detect same-family LLM judge bias. */
 export function normalizeModelFamily(modelId: unknown): string {
   let clean = formatScalar(modelId, '').trim().toLowerCase()
@@ -272,6 +312,9 @@ export interface SliceTrialSummary {
   readonly rcMean: number
   readonly mbMax: number
   readonly passedAll: boolean
+  /** 95% Wilson interval of `finalPassRate`: an n=3 point estimate is nearly binary. */
+  readonly passRateLow: number
+  readonly passRateHigh: number
 }
 
 /**
@@ -286,6 +329,7 @@ export function summarizeSliceTrials(slice: EvalSliceSpec, trials: readonly Tria
   const minefieldHits = trials.filter(t => t.minefield?.triggered).length
   const rcMean = Number((trials.reduce((s, t) => s + (t.rc ?? 0), 0) / n).toFixed(4))
   const mbMax = Math.max(...trials.map(t => t.mb ?? 0))
+  const band = wilsonInterval(passedCount, n)
 
   return {
     caseId: slice.id,
@@ -304,6 +348,8 @@ export function summarizeSliceTrials(slice: EvalSliceSpec, trials: readonly Tria
     rcMean,
     mbMax,
     passedAll: passedCount === n && mbMax === 0 && minefieldHits === 0,
+    passRateLow: band.low,
+    passRateHigh: band.high,
   }
 }
 
@@ -319,6 +365,8 @@ export interface EvalRunCaseLike {
   readonly finalPassRate?: number | undefined
   readonly firstAttemptRate?: number | undefined
   readonly minefieldHits?: number | undefined
+  readonly n?: number | undefined
+  readonly passedCount?: number | undefined
 }
 
 /** One eval run report: only `cases` is read. */
@@ -341,6 +389,16 @@ export interface EvalRetryMaskingWarning {
   readonly gap: number
 }
 
+/** A core pass-rate drop whose size is inside the noise band (not blocking). */
+export interface EvalInconclusiveFlip {
+  readonly caseId: string
+  readonly severity: string
+  readonly baselineRate: number
+  readonly candidateRate: number
+  /** One-sided Fisher exact p-value; null when the report has no trial counts. */
+  readonly pValue: number | null
+}
+
 /** Slices sharing a `metamorphGroup` that no longer agree on the outcome. */
 export interface EvalMetamorphDivergence {
   readonly group: string
@@ -356,6 +414,8 @@ export interface EvalComparison {
   readonly mOldCount: number
   readonly negativeFlips: EvalNegativeFlip[]
   readonly coreNegativeFlips: string[]
+  /** Core flips too small to separate from dot-noise: not blocking, but not a pass either. */
+  readonly inconclusiveFlips: EvalInconclusiveFlip[]
   readonly conditionalNfr: number | null
   readonly retryMaskingWarnings: EvalRetryMaskingWarning[]
   readonly metamorphDivergence: EvalMetamorphDivergence[]
@@ -364,6 +424,28 @@ export interface EvalComparison {
 function isStrictPass(summary: EvalRunCaseLike): boolean {
   const passed = typeof summary.passedAll === 'boolean' ? summary.passedAll : summary.finalPassRate === 1
   return passed && (summary.minefieldHits ?? 0) === 0
+}
+
+/**
+ * Is a core pass-rate drop bigger than sampling noise?
+ *
+ * The trial counts come from the reports (`n`, `passedCount`); a report written
+ * before those fields existed cannot be judged and is treated as inconclusive.
+ * A baseline `M_old` case is a strict pass, so its pass count is its n.
+ */
+export function flipSignificance(oldCase: EvalRunCaseLike, cand: EvalRunCaseLike): {
+  readonly pValue: number | null
+  readonly significant: boolean
+} {
+  const candN = typeof cand.n === 'number' && Number.isInteger(cand.n) && cand.n > 0 ? cand.n : null
+  if (candN === null) return { pValue: null, significant: false }
+  const candPass = typeof cand.passedCount === 'number'
+    ? cand.passedCount
+    : Math.round((cand.finalPassRate ?? 0) * candN)
+  const baseN = typeof oldCase.n === 'number' && Number.isInteger(oldCase.n) && oldCase.n > 0 ? oldCase.n : candN
+  const basePass = typeof oldCase.passedCount === 'number' ? oldCase.passedCount : baseN
+  const pValue = fisherLowerTail(basePass, baseN, candPass, candN)
+  return { pValue, significant: pValue <= SIGNAL_ALPHA }
 }
 
 /**
@@ -390,6 +472,7 @@ export function compareEvalRuns(baseline: EvalRunInput, candidate: EvalRunInput)
       mOldCount: 0,
       negativeFlips: [],
       coreNegativeFlips: [],
+      inconclusiveFlips: [],
       conditionalNfr: null,
       retryMaskingWarnings: [],
       metamorphDivergence: [],
@@ -400,6 +483,7 @@ export function compareEvalRuns(baseline: EvalRunInput, candidate: EvalRunInput)
   const mOld = baseCases.filter(isStrictPass)
   const negativeFlips: EvalNegativeFlip[] = []
   const coreNegativeFlips: string[] = []
+  const inconclusiveFlips: EvalInconclusiveFlip[] = []
   const retryMaskingWarnings: EvalRetryMaskingWarning[] = []
   const globalMinefieldHits: string[] = []
 
@@ -423,8 +507,23 @@ export function compareEvalRuns(baseline: EvalRunInput, candidate: EvalRunInput)
         candidateRate: cand.finalPassRate ?? 0,
         minefieldHits: cand.minefieldHits ?? 0,
       })
-      if (oldCase.severity === 'core' || (cand.minefieldHits ?? 0) > 0) {
+      if ((cand.minefieldHits ?? 0) > 0) {
+        // a minefield hit is a zero-tolerance redline, never a statistics question
         coreNegativeFlips.push(oldCase.caseId)
+      } else if (oldCase.severity === 'core') {
+        // A core drop below the noise band is a signal; a drop inside it is
+        // inconclusive — recorded, but not a blocking verdict on its own.
+        const significance = flipSignificance(oldCase, cand)
+        if (significance.significant) coreNegativeFlips.push(oldCase.caseId)
+        else {
+          inconclusiveFlips.push({
+            caseId: oldCase.caseId,
+            severity: oldCase.severity ?? 'core',
+            baselineRate: oldCase.finalPassRate ?? 1,
+            candidateRate: cand.finalPassRate ?? 0,
+            pValue: significance.pValue,
+          })
+        }
       }
     }
   }
@@ -474,6 +573,7 @@ export function compareEvalRuns(baseline: EvalRunInput, candidate: EvalRunInput)
     mOldCount: mOld.length,
     negativeFlips,
     coreNegativeFlips,
+    inconclusiveFlips,
     conditionalNfr,
     retryMaskingWarnings,
     metamorphDivergence,

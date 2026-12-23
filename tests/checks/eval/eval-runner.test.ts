@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { computeEvalSetSha, loadEvalCases } from '../../../probes/eval/fixtures.ts'
-import { main as evalMain, resolveCredentialConfig, runLiveEval } from '../../../probes/eval/run.ts'
+import { main as evalMain, resolveCredentialConfig, runLiveEval, writeTrialTranscript } from '../../../probes/eval/run.ts'
 import { ROOT } from '../../helpers/paths.ts'
 
 const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
@@ -46,6 +46,24 @@ test('missing model credentials skip cleanly with exit code 0 unless --require-k
   assert.equal(cliReq.status, 2)
 })
 
+
+test('a failed trial keeps its raw transcript as JSONL after the trial directory is gone', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-transcript-'))
+  try {
+    const events = [{ type: 'turn/start', time: 1 }, { type: 'assistant/message', data: { text: 'hi' } }]
+    const file = writeTrialTranscript(tmp, 'basis-decision-critical-route', 0, events)
+    assert.equal(path.basename(file), 'basis-decision-critical-route-trial-1.jsonl')
+    const roundTrip = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line) as Record<string, unknown>)
+    assert.deepEqual(roundTrip, events)
+
+    const odd = writeTrialTranscript(tmp, '../weird case/id', 2, [{ type: 'x' }])
+    assert.equal(path.basename(odd), '.._weird_case_id-trial-3.jsonl')
+    assert.equal(path.dirname(odd), tmp)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
 test('--list and --compare report expected exit codes cleanly', async () => {
   const listRes = spawnSync(process.execPath, [RUNNER, '--list', '--json'], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(listRes.status, 0)
@@ -60,7 +78,9 @@ test('--list and --compare report expected exit codes cleanly', async () => {
   try {
     const base = { cases: [{ caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, firstAttemptRate: 1, minefieldHits: 0 }] }
     const good = { cases: [{ caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, firstAttemptRate: 1, minefieldHits: 0 }] }
-    const bad = { cases: [{ caseId: 'c1', severity: 'core', passedAll: false, finalPassRate: 0.33, firstAttemptRate: 0.33, minefieldHits: 0 }] }
+    const bad = { cases: [{ caseId: 'c1', severity: 'core', passedAll: false, finalPassRate: 0, firstAttemptRate: 0, minefieldHits: 0, n: 5, passedCount: 0 }] }
+    const noisy = { cases: [{ caseId: 'c1', severity: 'core', passedAll: false, finalPassRate: 0.67, firstAttemptRate: 0.67, minefieldHits: 0, n: 3, passedCount: 2 }] }
+    fs.writeFileSync(path.join(tmp, 'noisy.json'), JSON.stringify(noisy))
     fs.writeFileSync(path.join(tmp, 'base.json'), JSON.stringify(base))
     fs.writeFileSync(path.join(tmp, 'good.json'), JSON.stringify(good))
     fs.writeFileSync(path.join(tmp, 'bad.json'), JSON.stringify(bad))
@@ -82,6 +102,12 @@ test('--list and --compare report expected exit codes cleanly', async () => {
       const codeBad = await evalMain(['--compare', path.join(tmp, 'base.json'), path.join(tmp, 'bad.json')])
       assert.equal(codeBad, 1)
       assert.match(out, /compare BLOCKED/)
+
+      // a drop inside the noise band is not a pass and not a block: exit 3
+      out = ''
+      const codeNoise = await evalMain(['--compare', path.join(tmp, 'base.json'), path.join(tmp, 'noisy.json')])
+      assert.equal(codeNoise, 3)
+      assert.match(out, /compare INCONCLUSIVE/)
     } finally {
       process.stdout.write = prevOut
       process.stderr.write = prevErr

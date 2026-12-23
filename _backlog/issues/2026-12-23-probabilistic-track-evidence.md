@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-23
 type: Task
 ---
@@ -56,17 +56,23 @@ type: Task
 
 ## 未决问题
 
-1. **transcript 留存的体积与保留策略**：只留失败 trial、留全部，还是留最近 N 次？`runtime/` 是
-   gitignored，是否够用？
-2. **inconclusive 带的定义**：固定阈值，还是按 n 与 `pass^k` 区间？n=3 是否需要把 `repeat` 提到 5+？
-3. **最低证据声明放哪里**：`openspec/methods/` 新增一节、Delivery Record 字段，还是
-   `docs/engineering/evaluation.md`？注意 R-054 禁止把它变成阻塞门禁。
-4. **本卡现在做，还是等有 key 的 eval 能进 CI 之后再谈？**（当前台账证据 5/243。）
+已由本轮自行判定（依据见 `## 方案与取舍`）：
+
+1. **只留失败 trial 的原始 transcript**，写到 `<report dir>/transcripts/<caseId>-trial-<n>.jsonl`，
+   report 行用相对 `transcript` 指路。`runtime/` gitignored，够用；全留会把每次 run 变几十 MB。
+2. **inconclusive 带 = 单侧 Fisher exact p > 0.05**（`SIGNAL_ALPHA`）。n=3 时 3/3→2/3 是 p=0.5
+   → inconclusive；3/3→0/3 恰为 p=0.05 → 仍可阻塞；球门线是「样本量够了才谈显著」。不把 `repeat`
+   提到 5+（下界仍是 3，多跑是离开噪声带的办法）。minefield 与 metamorphic 分歧仍是零容忍。
+3. **最低证据声明写进 `docs/engineering/evaluation.md`**（+ `openspec/policies/agent-eval-and-harness.md`
+   一条），措辞为「Delivery Record 记录：self-check + 一次有 key 切片或显式 `未执行`」。记录要求，
+   不是门禁（R-054）。
+4. **现在做**：只做不依赖 key 的两件（transcript 留存 + inconclusive 带）与文档声明；有 key 的
+   eval 仍 credential-gated。
 
 ## 下一步
 
-1. 用户回答上述 4 问 → 定 `## Change map`。
-2. 若选「等 CI」，本卡可先只落 transcript 留存——最小改动、收益最大、无争议。
+1. 1 个 `skip_specs: true` 变更（`probes/eval/*` 与两份文档），落地后独立复核再归档。
+2. 依赖：无（不依赖前两张卡；`CHARTER.md` §14 与 `R-054` 的约束照旧）。
 
 ## 方案与取舍
 
@@ -82,6 +88,14 @@ type: Task
 3. **不把声明变成阻塞门禁**：`agent-eval-and-harness.md` 是 guidance only，R-054 禁止 n=1 当
    ship gate；在有 key 的 eval 能进 CI 之前，只能是记录要求。
 4. **不做 A/B/C 文档消融**：模型可见资产仅约 2000 行，删减收益低于机制成本。
+5. **不做 transcript 全量留存**：只留失败 trial（见未决问题 1）。写盘发生在 `mat.cleanup()` 之前，
+   因为 cleanup 会把 trial 目录连 session log 一起删掉。
+6. **inconclusive 是一条**判决**，不是 pass**：`--compare` 在只剩 inconclusive 翻转时打
+   `INCONCLUSIVE` 并 exit 3（0=pass，1=blocked）；`EvalComparison.inconclusiveFlips` 记 caseId、
+   baseRate、candidateRate、pValue。`summarizeSliceTrials` 同时给 95% Wilson 区间
+   （`passRateLow`/`passRateHigh`），n=3 的点估计不再冒充结论。
+7. **没有 trial count 的旧报告无法判定**：`n`/`passedCount` 缺失时按 inconclusive 处理
+   （不能算 pass）。`asRunCase` 因此把这两个字段从 report 读进来。
 
 ## 验收标准
 
@@ -89,15 +103,20 @@ type: Task
   trial 上验证事后可复核（记录路径与复核方式）。
 - `AC2`: 报告与 `compareEvalRuns` 有显式 inconclusive 带，n=3 的点估计不再被当作可阻塞信号；配
   先红单测（`tests/checks/eval/`）。
-- `AC3`: 模型可见资产改动的最低证据声明落地为**记录要求**（不是门禁），并在一次真实 prompt / skill
-  改动上被回答；R-054 与 `CHARTER.md` §14 不被违反。
+- `AC3`: 模型可见资产改动的最低证据声明落地为**记录要求**（不是门禁，写进
+  `docs/engineering/evaluation.md` + `agent-eval-and-harness` 政策）；本变更自己不碰 model-visible
+  资产，其 Delivery Record 明确写「未执行 / n/a」；R-054 与 `CHARTER.md` §14 不被违反。
 - `AC4`: `pnpm verify --strict-warnings`、`pnpm test:checks`、`pnpm probe:eval -- --self-check`、
   `pnpm openspec:check` 全绿；零 `vendor/dsh/` 改动。
 
 ## Change map
 
-- change_count: pending
-- changes: none
-- why_this_many: 预计落 1 个 `skip_specs: true` 变更；具体数量在未决问题 1–4 回答后定
+- change_count: 1
+- changes: probabilistic-track-evidence
+- why_this_many: 一个 `skip_specs: true` 治理变更，落在 `probes/eval/*` 与两份评估文档
 - not_split_because: transcript 留存与 inconclusive 带同属「eval 报告可信度」，分开落会各自不完整
 - landing_order: 3/3
+
+## 落地关联
+
+- change: `probabilistic-track-evidence` (proposed)

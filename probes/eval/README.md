@@ -21,3 +21,19 @@ pnpm probe:eval                         # skips exit 0 if uncredentialed
 slice loop and announces it on stderr (`[self-check] isolated DSH_HOME <path>`), so a
 throwaway slice never reads the caller's session store. A run that exceeds its budget
 prints `no verdict` and exits 1 instead of staying silent.
+
+## Evidence kept, and the inconclusive band
+
+A failed live trial's raw events are written as JSONL under
+`<report dir>/transcripts/<caseId>-trial-<n>.jsonl`; the report row names the
+relative `transcript` path. The trial directory (and its session log) is removed
+by `mat.cleanup()`, so this is the only record left to re-audit.
+
+`compareEvalRuns` no longer lets an n=3 point estimate block on its own: a core
+pass-rate drop whose one-sided Fisher exact p-value is above `SIGNAL_ALPHA`
+(0.05) is an **inconclusive flip** — recorded, not blocking. A minefield hit and
+a metamorphic divergence are still zero-tolerance. `--compare` prints
+`INCONCLUSIVE` and exits 3 when only inconclusive flips remain (0 = pass,
+1 = blocked); `summarizeSliceTrials` reports a 95% Wilson interval
+(`passRateLow` / `passRateHigh`) beside each point estimate. Reports without
+trial counts (`n` / `passedCount`) cannot be judged and are inconclusive.

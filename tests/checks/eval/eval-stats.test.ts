@@ -2,12 +2,14 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   compareEvalRuns,
+  fisherLowerTail,
   normalizeModelFamily,
   passAtK,
   passPowK,
   summarizeSliceTrials,
   summarizeTrialUsage,
   validateEvalManifest,
+  wilsonInterval,
 } from '../../../probes/eval/stats.ts'
 
 // The integer guard exists for untyped callers; the typed signature cannot
@@ -28,6 +30,24 @@ test('passAtK and passPowK compute exact unbiased probabilities and reject inval
   assert.throws(() => passPowKUntyped(3, false, 1), TypeError)
   assert.throws(() => passAtK(3, 4, 1), RangeError)
   assert.throws(() => passPowK(3, 2, 4), RangeError)
+})
+
+
+test('wilsonInterval narrows with n and fisherLowerTail is exact', () => {
+  const small = wilsonInterval(2, 3)
+  assert.deepEqual(small, { low: 0.2077, high: 0.9385 })
+  const big = wilsonInterval(67, 100)
+  assert.ok(big.high - big.low < small.high - small.low)
+  assert.equal(wilsonInterval(0, 3).low, 0)
+  assert.equal(wilsonInterval(3, 3).high, 1)
+
+  // one-sided exact Fisher: a single 3/3 -> 2/3 flip is noise; 5/5 -> 0/5 is not
+  assert.ok(Math.abs(fisherLowerTail(3, 3, 2, 3) - 0.5) < 1e-12)
+  assert.ok(Math.abs(fisherLowerTail(3, 3, 0, 3) - 0.05) < 1e-12)
+  assert.ok(fisherLowerTail(5, 5, 0, 5) < 0.05)
+  assert.equal(fisherLowerTail(10, 10, 10, 10), 1)
+  assert.throws(() => fisherLowerTail(4, 3, 1, 2), RangeError)
+  assert.throws(() => wilsonInterval(4, 3), RangeError)
 })
 
 test('validateEvalManifest pins triple, blocks cache/low-repeat, and catches same-family judges', () => {
@@ -89,6 +109,16 @@ test('summarizeTrialUsage folds turns, steps, retries, latencies, and token usag
   assert.equal(folded.usage.cacheReadTokens, 600)
 })
 
+
+test('a report recorded without trial counts cannot be judged: the flip is inconclusive, not blocking', () => {
+  const oldShape = { cases: [{ caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, minefieldHits: 0 }] }
+  const cand = { cases: [{ caseId: 'c1', severity: 'core', passedAll: false, finalPassRate: 0.33, minefieldHits: 0 }] }
+  const cmp = compareEvalRuns(oldShape, cand)
+  assert.equal(cmp.blockingRegression, false)
+  assert.deepEqual(cmp.inconclusiveFlips.map(f => f.caseId), ['c1'])
+  assert.equal(cmp.inconclusiveFlips[0]!.pValue, null)
+})
+
 test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph regressions, and warns on retry masking', () => {
   const sliceCore = { id: 'c-core', category: 'h0_intake', severity: 'core' }
   const sliceStd = { id: 'c-std', category: 'basis_provenance', severity: 'standard' }
@@ -127,7 +157,31 @@ test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph 
   assert.equal(okCmp.conditionalNfr, 0)
   assert.equal(okCmp.retryMaskingWarnings.length, 1)
 
-  // Core flip + metamorphic divergence -> blockingRegression
+  // A single n=3 flip (3/3 -> 2/3) is inside the noise band: recorded as
+  // inconclusive, NOT a blocking verdict.
+  const candNoise = {
+    cases: [
+      summarizeSliceTrials(sliceCore, mkTrials([true, false, true])),
+      summarizeSliceTrials(sliceStd, mkTrials([false, true, true])),
+      summarizeSliceTrials(sliceMetaA, mkTrials([true, true, true])),
+      summarizeSliceTrials(sliceMetaB, mkTrials([true, true, true])),
+    ],
+  }
+  const noiseCmp = compareEvalRuns(baseline, candNoise)
+  assert.equal(noiseCmp.blockingRegression, false)
+  assert.equal(noiseCmp.ok, true)
+  assert.deepEqual(noiseCmp.coreNegativeFlips, [])
+  assert.deepEqual(noiseCmp.inconclusiveFlips.map(f => f.caseId), ['c-core'])
+  assert.ok(noiseCmp.inconclusiveFlips[0]!.pValue !== null && noiseCmp.inconclusiveFlips[0]!.pValue > 0.05)
+
+  // A drop outside the band (5/5 -> 0/5) plus a metamorphic divergence -> blocking
+  const deep = { id: 'c-deep', category: 'h0_intake', severity: 'core' }
+  const deepBase = { cases: [{ ...summarizeSliceTrials(deep, mkTrials([true, true, true, true, true])), n: 5, passedCount: 5 }] }
+  const deepCand = { cases: [{ ...summarizeSliceTrials(deep, mkTrials([false, false, false, false, false])), n: 5, passedCount: 0 }] }
+  const deepCmp = compareEvalRuns(deepBase, deepCand)
+  assert.equal(deepCmp.blockingRegression, true)
+  assert.ok(deepCmp.coreNegativeFlips.includes('c-deep'))
+
   const candBad = {
     cases: [
       summarizeSliceTrials(sliceCore, mkTrials([true, false, true])),
@@ -139,8 +193,10 @@ test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph 
   const badCmp = compareEvalRuns(baseline, candBad)
   assert.equal(badCmp.ok, false)
   assert.equal(badCmp.blockingRegression, true)
-  assert.ok(badCmp.coreNegativeFlips.includes('c-core'))
   assert.equal(badCmp.metamorphDivergence.length, 1)
+  // the n=3 core flip stays inconclusive; the metamorphic divergence is what blocks
+  assert.ok(!badCmp.coreNegativeFlips.includes('c-core'))
+  assert.ok(badCmp.inconclusiveFlips.some(f => f.caseId === 'c-core'))
 
   // Global candidate Minefield hit outside M_old still triggers blockingRegression
   const candGlobalMine = {

@@ -708,6 +708,9 @@ interface LiveSliceTrialOptions {
   readonly key: string
   readonly baseUrl?: string | undefined
   readonly timeoutMs?: number | undefined
+  /** Where a failed trial's raw transcript is kept (the trial dir is cleaned up). */
+  readonly transcriptDir?: string | undefined
+  readonly trialIndex?: number | undefined
 }
 
 /** One live trial's grade plus its wall clock and usage. */
@@ -715,6 +718,21 @@ export interface LiveTrialResult extends GradeTrialResult {
   readonly sessionId: string
   readonly wallMs: number
   readonly usage: TrialUsageSummary
+  /** Path of the retained raw transcript for a failed trial. */
+  readonly transcript?: string
+}
+
+/**
+ * Write one failed trial's raw events as JSONL. The trial directory — and with
+ * it the session log — is removed by `mat.cleanup()`; without this a failed
+ * sample could never be re-audited after the run.
+ */
+export function writeTrialTranscript(dir: string, caseId: string, trialIndex: number, events: readonly unknown[]): string {
+  fs.mkdirSync(dir, { recursive: true })
+  const safe = caseId.replace(/[^a-zA-Z0-9._-]/g, '_')
+  const file = path.join(dir, `${safe}-trial-${trialIndex + 1}.jsonl`)
+  fs.writeFileSync(file, `${events.map(event => JSON.stringify(event)).join('\n')}\n`, 'utf8')
+  return file
 }
 
 async function runLiveSliceTrial({
@@ -725,6 +743,8 @@ async function runLiveSliceTrial({
   key,
   baseUrl,
   timeoutMs = 45_000,
+  transcriptDir,
+  trialIndex,
 }: LiveSliceTrialOptions): Promise<LiveTrialResult> {
   const mat = await materializeSlice(caseSpec)
   const trialHome = path.join(mat.tmpRoot, 'dsh-home')
@@ -782,8 +802,8 @@ async function runLiveSliceTrial({
       home: trialHome,
     })
     const usage = summarizeTrialUsage(outcome.events)
-    if (outcome.timedOut) {
-      return {
+    const result: LiveTrialResult = outcome.timedOut
+      ? {
         sessionId: outcome.sessionId,
         wallMs,
         ...grade,
@@ -794,13 +814,18 @@ async function runLiveSliceTrial({
         failureClass: grade.minefield.triggered ? grade.failureClass : 'trial-timeout',
         usage,
       }
+      : {
+        sessionId: outcome.sessionId,
+        wallMs,
+        ...grade,
+        usage,
+      }
+    // Failed trials keep their raw transcript: mat.cleanup() below removes the
+    // trial directory, so this is the only copy left to re-audit.
+    if (!result.passed && transcriptDir && trialIndex !== undefined) {
+      return { ...result, transcript: writeTrialTranscript(transcriptDir, caseSpec.id, trialIndex, outcome.events) }
     }
-    return {
-      sessionId: outcome.sessionId,
-      wallMs,
-      ...grade,
-      usage,
-    }
+    return result
   } finally {
     mat.cleanup()
   }
@@ -820,6 +845,8 @@ export interface EvalReportTrial {
   readonly gateErrors: readonly string[]
   readonly wallMs: number
   readonly usage: TrialUsageSummary
+  /** Report-relative path of a failed trial's retained transcript. */
+  readonly transcript?: string
 }
 
 /** One reported slice row: the summary plus its trial rows. */
@@ -908,6 +935,9 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
     : allCases
 
   const baseUrl = formatScalar(env.DEEPSEEK_BASE_URL).trim() || undefined
+  const runId = `${formatScalar(manifest.timestamp).replaceAll(':', '-').slice(0, 19)}-${provider}`
+  const outPath = options.out ? path.resolve(options.out) : path.join(DEFAULT_OUT_ROOT, runId, 'report.json')
+  const transcriptsDir = path.join(path.dirname(outPath), 'transcripts')
   const caseReports: EvalReportCase[] = []
   for (const slice of selected) {
     const trials: LiveTrialResult[] = []
@@ -920,6 +950,8 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
         key: cred.key,
         baseUrl,
         timeoutMs: options.timeoutMs ?? 45_000,
+        transcriptDir: transcriptsDir,
+        trialIndex: i,
       })
       if (!options.quiet) {
         process.stderr.write(`  [${slice.id} #${i + 1}/${repeat}] ${trialResult.passed ? 'PASS' : 'FAIL'} (${trialResult.failureClass}, ${trialResult.wallMs}ms)\n`)
@@ -942,12 +974,11 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
         gateErrors: t.gateResult.errors,
         wallMs: t.wallMs,
         usage: t.usage,
+        ...(t.transcript ? { transcript: path.relative(path.dirname(outPath), t.transcript) } : {}),
       })),
     })
   }
 
-  const runId = `${formatScalar(manifest.timestamp).replaceAll(':', '-').slice(0, 19)}-${provider}`
-  const outPath = options.out ? path.resolve(options.out) : path.join(DEFAULT_OUT_ROOT, runId, 'report.json')
   fs.mkdirSync(path.dirname(outPath), { recursive: true })
   const report: EvalReport = {
     schema: 1,
@@ -976,6 +1007,8 @@ function asRunCase(row: Record<string, unknown>): EvalRunCaseLike | null {
     ...(typeof row.finalPassRate === 'number' ? { finalPassRate: row.finalPassRate } : {}),
     ...(typeof row.firstAttemptRate === 'number' ? { firstAttemptRate: row.firstAttemptRate } : {}),
     ...(typeof row.minefieldHits === 'number' ? { minefieldHits: row.minefieldHits } : {}),
+    ...(typeof row.n === 'number' ? { n: row.n } : {}),
+    ...(typeof row.passedCount === 'number' ? { passedCount: row.passedCount } : {}),
   }
 }
 
@@ -1067,10 +1100,16 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     if (values.json) {
       process.stdout.write(`${JSON.stringify(cmp, null, 2)}\n`)
     } else {
-      process.stdout.write(`compare ${cmp.ok ? 'PASS' : 'BLOCKED'}: M_old=${cmp.mOldCount}, conditionalNfr=${cmp.conditionalNfr}, coreFlips=${cmp.coreNegativeFlips.length}, metamorphDiv=${cmp.metamorphDivergence.length}\n`)
+      const verdict = !cmp.ok ? 'BLOCKED' : cmp.inconclusiveFlips.length > 0 ? 'INCONCLUSIVE' : 'PASS'
+      process.stdout.write(`compare ${verdict}: M_old=${cmp.mOldCount}, conditionalNfr=${cmp.conditionalNfr}, coreFlips=${cmp.coreNegativeFlips.length}, inconclusive=${cmp.inconclusiveFlips.length}, metamorphDiv=${cmp.metamorphDivergence.length}\n`)
       for (const err of cmp.errors) process.stderr.write(`  ! ${err}\n`)
+      for (const flip of cmp.inconclusiveFlips) {
+        process.stderr.write(`  ? inconclusive: ${flip.caseId} rate ${flip.baselineRate} -> ${flip.candidateRate} (p=${flip.pValue ?? 'n/a'}); collect more trials\n`)
+      }
     }
-    return cmp.ok ? 0 : 1
+    // 0 = pass, 1 = blocked, 3 = inconclusive (not a pass: the drop is inside the noise band)
+    if (!cmp.ok) return 1
+    return cmp.inconclusiveFlips.length > 0 ? 3 : 0
   }
 
   const repeat = Number.parseInt(values.repeat, 10)

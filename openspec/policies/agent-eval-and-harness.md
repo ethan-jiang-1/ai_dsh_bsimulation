@@ -38,14 +38,22 @@ while keeping `vendor/dsh` read-only and absent from shipped
      without key, aligned with DSH's with-key policy); never substitute an
      unconstrained LLM user simulator for deterministic HITL fixtures
      (`human/ANSWERS.json`).
-2. **LLM-as-a-Judge restraint.** Rules expressible in `bsim check` or
+2. **Model-visible asset changes declare their evidence.** A change to
+   `packages/bizsim-pack/{presets,skills,scaffold}/` that touches the tool face or a
+   process instruction records, in its Delivery Record, the keyless
+   `pnpm probe:eval -- --self-check` result and either one credentialed slice result
+   (`repeat >= 3`) or an explicit `未执行` with the reason. This is a **declaration**
+   requirement, not a blocking gate: `repeat < 3` and uncalibrated judges stay
+   refused by the manifest, and a drop inside the noise band (`compareEvalRuns`
+   Fisher exact p > 0.05) is *inconclusive*, never a pass.
+3. **LLM-as-a-Judge restraint.** Rules expressible in `bsim check` or
    trajectory assertions SHALL stay in deterministic code. Any future LLM Judge
    SHALL use a pinned cross-family model (never same-family self-grading), keep
    asymmetric business penalties and thresholds in deterministic code (never in
    the judge prompt), report `TPR`/`TNR`/`Youden J` (falling back to human
    trace review when calibration fails), and never act as an uncalibrated
    blocking gate.
-3. **Test and baseline honesty.** Changes SHALL NOT silently relax
+4. **Test and baseline honesty.** Changes SHALL NOT silently relax
    `coverage-baseline.json`, `mutants/baseline.json`, or
    `complexity-budget.json` inside unrelated feature diffs; any relaxation is
    protected and requires explicit justification and review. Test runners SHALL
@@ -53,7 +61,7 @@ while keeping `vendor/dsh` read-only and absent from shipped
    fixes (arbitrary sleeps, blind local retries, weakened assertions, blanket
    serialization). Track real defense effectiveness through defect escape-rate
    attribution rather than vanity line-coverage gains.
-4. **Harness metabolism and Model Experience.** Keep root `AGENTS.md` lean
+5. **Harness metabolism and Model Experience.** Keep root `AGENTS.md` lean
    (no duplicated linter/gate prose; embed remediation hints in gate errors).
    Every standing prompt/skill rule encodes a falsifiable model-weakness
    assumption: review model-visible edits (`presets/`, `skills/`, `scaffold/`)
