@@ -16,6 +16,8 @@ intent: 复盘 Waves 1-4 落地后 Round 6/7 批量修 bug 仍慢（~1/3 速度�
 
 完整原始时间戳与缓存取证见 [2026-12-23-round6-round7-measurements.md](2026-12-23-round6-round7-measurements.md)。
 
+**这不是 Round 6/7 才出现的问题**：同题复盘 6 天内已有 3 次（Round 3 retro → tail-anatomy → 本卡）；per-card 反向补丁税自 2026-11-16 起累计 98 次提交、早于第一波大规模猎虫一个月；已有机制（verify:closeout、reverse-patch 生成器、batch prove-red、receipt 缓存）逐个审计的结局见 [2026-12-23-recurrence-history.md](2026-12-23-recurrence-history.md)（逐波时间线、失败模式复发台账 M1–M8、已试机制结局表）。
+
 ## 2. 结论摘要
 
 **OpenSpec 模板本身只贡献了 ~20% 的摩擦；真正的 3x 速度折损来自 5 个未被 Waves 1–4 解决的结构性病根：**

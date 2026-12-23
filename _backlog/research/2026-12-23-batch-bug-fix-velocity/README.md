@@ -17,3 +17,4 @@ opened: 2026-12-23
 |---|---|---|
 | [batch-bug-fix-velocity.md](batch-bug-fix-velocity.md) | 活文档：5 大根因深度拆解、P0/P1 改造蓝图、红线守恒与建议拆卡路线 | 2026-12-23 |
 | [2026-12-23-round6-round7-measurements.md](2026-12-23-round6-round7-measurements.md) | 时点记录：Round 6/7 精确 git 时间账、`history.jsonl` 遥测、缓存与源码坐标取证 | 2026-12-23 |
+| [2026-12-23-recurrence-history.md](2026-12-23-recurrence-history.md) | 时点记录：复发史建账——逐波时间线（11-16 起）、失败模式复发台账 M1–M8、已试机制结局审计、runtime/ 考古 | 2026-12-23 |

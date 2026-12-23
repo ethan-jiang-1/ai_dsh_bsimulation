@@ -128,7 +128,7 @@ test('clears stale data on run-set-as-workspace, invalid-run, and projection-unr
     ] as const) {
       resetStore()
       const rec = entry('session:s-term')
-      rec.data = { code: 'ok' } as never
+      rec.data = { code: 'ok' }
       globalThis.fetch = async () => new Response(JSON.stringify({ code, error: code }), {
         status,
         headers: { 'content-type': 'application/json' },
@@ -260,7 +260,7 @@ test('preserves referenced Basis unit and label beyond CAPS.basis = 60 in buildS
     derived: [{ metric_id: 'rw', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-65', monthly_burn: 'B-1' } }],
   }))
   const studio = buildStudioDetail(runDir)
-  const drivers = extractWhatIfDrivers(studio)
+  const drivers = extractWhatIfDrivers(studio as never)
   const d65 = drivers.find(d => d.id === 'B-65')
   assert.equal(studio.basis.truncated, true)
   assert.ok(d65, 'expected B-65 driver')
@@ -303,8 +303,8 @@ test('rejects empty-string coercion and handles subnormal MIN_VALUE without NaN 
     schema: 'bizsim-studio/1',
     method: 'what-if',
     basis: { counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 }, items: [
-      { id: 'B-1', label: 'Cash', role: '', value: '', unit: 'EUR', scope: '', materiality: '', status: '', source_ref: '', route: '' },
-      { id: 'B-2', label: 'Burn', role: '', value: '100', unit: 'EUR/month', scope: '', materiality: '', status: '', source_ref: '', route: '' },
+      { id: 'B-1', label: 'Cash', value: '', unit: 'EUR' },
+      { id: 'B-2', label: 'Burn', value: '100', unit: 'EUR/month' },
     ], truncated: false },
     sources: [],
     model: {
@@ -322,8 +322,8 @@ test('rejects empty-string coercion and handles subnormal MIN_VALUE without NaN 
     schema: 'bizsim-studio/1',
     method: 'what-if',
     basis: { counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 }, items: [
-      { id: 'B-1', label: 'Tiny', role: '', value: String(Number.MIN_VALUE), unit: 'EUR', scope: '', materiality: '', status: '', source_ref: '', route: '' },
-      { id: 'B-2', label: 'Burn', role: '', value: '100', unit: 'EUR/month', scope: '', materiality: '', status: '', source_ref: '', route: '' },
+      { id: 'B-1', label: 'Tiny', value: String(Number.MIN_VALUE), unit: 'EUR' },
+      { id: 'B-2', label: 'Burn', value: '100', unit: 'EUR/month' },
     ], truncated: false },
     sources: [],
     model: {
@@ -343,7 +343,7 @@ test('rejects empty-string coercion and handles subnormal MIN_VALUE without NaN 
 // BUG-1113
 test('fixes askOptions recommended 0 fallback, null verdict tag tone, NaN elapsed, and empty basis.json fallback', () => {
   const ask = askOptions(
-    { options: [{ protocol_option: 'approve' }, { protocol_option: 'revise' }], recommended: 0 },
+    { options: [{ protocol_option: 'approve' }, { protocol_option: 'revise' }], recommended: 0 as never },
     true,
   )
   assert.equal(ask.recommended, 'approve')
@@ -351,7 +351,7 @@ test('fixes askOptions recommended 0 fallback, null verdict tag tone, NaN elapse
   const procHtml = renderToStaticMarkup(
     processDocument({
       t,
-      p: { run: { id: 'case-1' } } as never,
+      p: { run: { id: 'case-1' } },
       d: { pev: { lane: 'a', iteration: 'iter-1', verdict: null } } as never,
     }),
   )
