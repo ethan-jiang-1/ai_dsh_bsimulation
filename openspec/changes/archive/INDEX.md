@@ -88,6 +88,7 @@
 | [2026-12-23-round7-gates-cli-and-unit-truth](2026-12-23-round7-gates-cli-and-unit-truth/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 7 bug hunting (`BUG-1075..BUG-1102`, `BUG-1128..BUG-1129`) identified 30 verified defects (3 P0, 27 P1) across the CLI/profile-patch/workspace … | — |
 | [2026-12-23-round7-harness-gates-and-runners](2026-12-23-round7-harness-gates-and-runners/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 7 found 14 repository-side verification and tooling defects (`BUG-1114..1127`: 2 P0, 12 P1) where quality gates, test runners, backlog ledgers,… | — |
 | [2026-12-23-round7-host-fences-and-session-lifecycle](2026-12-23-round7-host-fences-and-session-lifecycle/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 7 found 13 host runtime, fence, and session lifecycle defects (`BUG-1062..1074`: 4 P0, 9 P1): - `BUG-1062` (P0): `apply_patch` Unicode NEL (`\u… | — |
+| [2026-12-23-rule-enforcer-column-and-subtraction](2026-12-23-rule-enforcer-column-and-subtraction/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | 1. **The rule ↔ enforcer column did not exist, so "this rule has no detector" was invisible.** `CHARTER.md` names an `Owner` and a `Detector` for eac… | — |
 
 ## Sealed epochs
 

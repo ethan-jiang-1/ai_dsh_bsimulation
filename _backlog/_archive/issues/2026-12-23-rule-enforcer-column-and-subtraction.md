@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-23
 type: Task
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:review-change-b
+review_note: Reviewed by subagent:review-change-b APPROVED after 2 review rounds (commits 46803f4b, 9c1b85f5). AC1: checks/gates/charter-detectors.ts + tests/checks/gates/charter-detectors.test.ts (17 invariants: 16 resolving detectors, 1 reasoned 无) and CHARTER.md 134 lines kept (doc-contract.spec.ts); AC2: checks/quality/coverage-gate.ts exemptionLockErrors + checks/quality/baseline-guard.ts expiryPushoutProblems/parseRelaxGrants, tests/checks/quality/coverage-gate.test.ts and tests/checks/gates/baseline-guard.test.ts; AC3: checks/gates/openspec.ts SUBTRACTION_FIELD + openspec/schemas/bizsim/templates/tasks.md + tests/checks/openspec/rejected-workflow.test.ts; AC4: pnpm verify PASS 32 gates (1 pre-existing archive-capacity warning blocks --strict-warnings), pnpm openspec:check PASS, pnpm probe:rule-enforcement 17/16/1, pnpm test:checks 945/947 with 2 pre-existing failures.
 ---
 
 # Issue: 规则↔强制器「无」列与减法义务：到期日、归属人与门禁生效后的删除
 
-> 来源研究：[recurring-bug-prevention](../research/2026-12-23-recurring-bug-prevention/README.md)（根因 R2/R4；映射：[2026-12-23-pstack-ladder-mapping.md](../research/2026-12-23-recurring-bug-prevention/2026-12-23-pstack-ladder-mapping.md)）
+> 来源研究：[recurring-bug-prevention](../../research/2026-12-23-recurring-bug-prevention/README.md)（根因 R2/R4；映射：[2026-12-23-pstack-ladder-mapping.md](../../research/2026-12-23-recurring-bug-prevention/2026-12-23-pstack-ladder-mapping.md)）
 
 ## 问题与期望结果
 
@@ -70,7 +74,7 @@ type: Task
 ## 下一步
 
 1. 依赖：铁律「无强制器复发必须升维」的前置是能判定复发，即
-   [2026-12-23-defect-class-key-and-recurrence-breaker](../_archive/issues/2026-12-23-defect-class-key-and-recurrence-breaker.md)；
+   [2026-12-23-defect-class-key-and-recurrence-breaker(2026-12-23-defect-class-key-and-recurrence-breaker.md)；
    本卡的到期日 / 归属人 / 删除义务部分已经落地。
 
 ## 方案与取舍
@@ -117,4 +121,4 @@ type: Task
 
 ## 落地关联
 
-- change: `rule-enforcer-column-and-subtraction` (proposed)
+- change: `rule-enforcer-column-and-subtraction` (archived 2026-12-23)
