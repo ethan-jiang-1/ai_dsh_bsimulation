@@ -166,7 +166,7 @@ test('does not claim unowned case during enterSession reset', async () => {
       get: () => cwd,
       set: async (_a: unknown, next: string) => {
         cwd = next
-        emit('working-directory/change', agentSession, next)
+        emit('session/event', agentSession, { type: 'working-directory/change', data: { cwd: next } })
         return next
       },
     }
