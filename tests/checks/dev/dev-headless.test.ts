@@ -60,6 +60,7 @@ test('rejects dotdot and symlink escapes in BSIM_DSH_HOME', async () => {
   const linkDir = path.join(ROOT, 'runtime', `bsim-dangling-link-${process.pid}`)
   const targetOutside = path.join(ROOT, '..', `nonexistent-outside-${process.pid}`)
   try {
+    fs.mkdirSync(path.dirname(linkDir), { recursive: true })
     fs.symlinkSync(targetOutside, linkDir)
     const symRes = spawnSync('bash', [path.join(ROOT, 'tools/dev/headless.sh'), '--help'], {
       cwd: ROOT,
