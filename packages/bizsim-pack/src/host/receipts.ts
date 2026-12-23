@@ -9,7 +9,7 @@ import { readState } from '../lib/state.ts'
 import { errorMessageOf, isRecord } from '../lib/value.ts'
 import { sessionIdOf } from './session-link.ts'
 import { emitHostTrace, hostService, logHost, type HostLoggerContext } from './trace-log.ts'
-import { resolveRunForSession } from './workspace.ts'
+import { isHostViewSession, resolveRunForSession, runInsideWorkspace } from './workspace.ts'
 
 export interface PresentSkipNotice {
   readonly path: string | null
@@ -24,6 +24,7 @@ export interface RecordPresentInput {
   readonly session: unknown
   readonly event: unknown
   readonly workingDirectory?: unknown
+  readonly ctx?: HostLoggerContext | null | undefined
   readonly onSkip?: ((skip: PresentSkipNotice) => void) | null | undefined
 }
 
@@ -31,14 +32,25 @@ function hasGetMethod(value: unknown): value is { readonly get: (session: unknow
   return isRecord(value) && typeof value.get === 'function'
 }
 
+function caseAllowedForWorkspace(caseDir: string, workspace: string | null): boolean {
+  if (workspace === null) return true
+  if (path.resolve(caseDir) === path.resolve(workspace)) return true
+  return runInsideWorkspace(caseDir, workspace)
+}
+
 function resolvePresentedCaseTarget(
   rawPath: string,
   session: unknown,
   workingDirectory: unknown,
 ): { readonly file: string; readonly caseDir: string } | null {
+  const sessionRec = isRecord(session) ? session : null
+  const headerRec = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
+  const workspace = typeof headerRec?.cwd === 'string' && headerRec.cwd.trim() !== '' ? headerRec.cwd : null
   if (path.isAbsolute(rawPath)) {
     const caseDir = findCaseRootForFile(rawPath)
-    return caseDir ? { file: rawPath, caseDir } : null
+    if (!caseDir) return null
+    if (!caseAllowedForWorkspace(caseDir, workspace)) return null
+    return { file: rawPath, caseDir }
   }
   const bases: unknown[] = []
   if (hasGetMethod(workingDirectory)) {
@@ -48,14 +60,14 @@ function resolvePresentedCaseTarget(
       /* ignore unreadable workingDirectory */
     }
   }
-  const sessionRec = isRecord(session) ? session : null
-  const headerRec = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
   bases.push(headerRec?.cwd, resolveRunForSession(session, { allowSingle: false }).run)
   for (const base of bases) {
     if (typeof base !== 'string' || base.trim() === '') continue
     const candidate = path.resolve(base, rawPath)
     const caseDir = findCaseRootForFile(candidate)
-    if (caseDir) return { file: candidate, caseDir }
+    if (!caseDir) continue
+    if (!caseAllowedForWorkspace(caseDir, workspace)) continue
+    return { file: candidate, caseDir }
   }
   return null
 }
@@ -71,6 +83,7 @@ export function recordPresentEvent({
   session,
   event,
   workingDirectory = null,
+  ctx = null,
   onSkip = null,
 }: RecordPresentInput): ContainedPath[] {
   const eventRec = isRecord(event) ? event : null
@@ -78,8 +91,12 @@ export function recordPresentEvent({
   const data = isRecord(eventRec.data) ? eventRec.data : null
   const files: unknown[] | null = data && Array.isArray(data.files) ? data.files : null
   if (!files) return []
+  const sessionRec = isRecord(session) ? session : null
+  const headerRec = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
+  if (sessionRec?.origin === 'subagent' || headerRec?.origin === 'subagent') return []
   const sessionId = sessionIdOf(session)
   if (typeof sessionId !== 'string' || sessionId.trim() === '') return []
+  if (ctx && isHostViewSession(ctx, sessionId)) return []
   const written: ContainedPath[] = []
   const skipped: PresentSkipNotice[] = []
   for (const entry of files) {
@@ -132,7 +149,7 @@ export function installPresentReceipts(ctx: HostReceiptContext): unknown {
   const dispose = ctx.on('session/event', (session, event) => {
     try {
       const workingDirectory = hostService(ctx, 'workingDirectory')
-      recordPresentEvent({ session, event, workingDirectory, onSkip: warnSkip })
+      recordPresentEvent({ session, event, workingDirectory, ctx, onSkip: warnSkip })
     } catch (error) {
       try {
         warnSkip({ path: null, error: errorMessageOf(error) })

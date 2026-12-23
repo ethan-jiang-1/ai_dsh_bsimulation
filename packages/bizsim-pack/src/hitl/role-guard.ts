@@ -641,13 +641,14 @@ export function installHostToolGuards(ctx: HostRoleGuardContext): () => void {
   const offResult = maybeOn?.('tools/result', (exec, result) => {
     if (!isRecord(result) || result.isError !== true || !isRecord(exec)) return
     const toolName = typeof exec.name === 'string' ? exec.name : ''
-    if (!WRITE_TOOLS.has(toolName)) return
+    if (!WRITE_TOOLS.has(toolName) && toolName !== 'str_replace_editor') return
+    if (toolName === 'str_replace_editor' && isRecord(exec.arguments) && exec.arguments.command === 'view') return
     const meta = sessionMetaOf(exec.agent)
     const ownerKey = meta.sessionId ?? ANONYMOUS_PANELIST_KEY
     const reserved = ownedVerdicts.get(ownerKey)
     if (!reserved) return
     const scope = fenceScopeOf(ctx, exec.agent)
-    const baseDir = scope.run ?? scope.cases[0] ?? scope.workspace ?? effectiveWorkingDirOf(ctx, exec.agent) ?? ''
+    const baseDir = effectiveWorkingDirOf(ctx, exec.agent) ?? scope.run ?? scope.workspace ?? scope.cases[0] ?? ''
     const rawPaths = argPathsOf(toolName, exec.arguments)
     const matchingTarget = rawPaths
       .map(raw => canonicalPath(baseDir !== '' ? path.resolve(baseDir, expandHome(raw)) : path.resolve(expandHome(raw))))

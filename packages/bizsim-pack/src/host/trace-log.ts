@@ -396,8 +396,10 @@ export function argPathOf(args: unknown): string {
 }
 
 /** Patch headers that name a file the batch writes (`*** Add File:`, `*** Update File:`, `*** Delete File:`). */
-const PATCH_FILE_HEADER_RE = /^\*{3}[ \t]*(?:Add|Update|Delete)[ \t]+File:[ \t]*(.+?)[ \t]*$/u
-const PATCH_MOVE_HEADER_RE = /^\*{3}[ \t]*Move[ \t]+to:[ \t]*(.+?)[ \t]*$/u
+// Match DSH parsePatch's Unicode `\p{White_Space}` (includes `\u0085` NEL) so leading/trailing whitespace cannot smuggle paths.
+const PATCH_WHITE_SPACE_TRIM_RE = /^\p{White_Space}+|\p{White_Space}+$/gu
+const PATCH_FILE_HEADER_RE = /^\*{3}\p{White_Space}*(?:Add|Update|Delete)\p{White_Space}+File:\p{White_Space}*(.+?)\p{White_Space}*$/u
+const PATCH_MOVE_HEADER_RE = /^\*{3}\p{White_Space}*Move\p{White_Space}+to:\p{White_Space}*(.+?)\p{White_Space}*$/u
 
 /**
  * Every case-relative target one mutating tool call writes.
@@ -412,11 +414,10 @@ export function argPathsOf(toolName: string, args: unknown): string[] {
     const patch = isRecord(args) && typeof args.input === 'string' ? args.input : ''
     const paths: string[] = []
     for (const raw of patch.split(/\r?\n/)) {
-      // The DSH parser trims a header line before matching, so an indented
-      // `*** Add File:` is a real target; read it the same way.
-      const line = raw.trimStart()
+      // Match DSH parsePatch Unicode `\p{White_Space}` trimming (incl. `\u0085` NEL).
+      const line = raw.replace(PATCH_WHITE_SPACE_TRIM_RE, '')
       const header = PATCH_FILE_HEADER_RE.exec(line) ?? PATCH_MOVE_HEADER_RE.exec(line)
-      const target = header?.[1]?.trim() ?? ''
+      const target = (header?.[1] ?? '').replace(PATCH_WHITE_SPACE_TRIM_RE, '')
       if (target !== '') paths.push(target)
     }
     return paths

@@ -30,6 +30,7 @@ export function readOperatorAnswerBatch(runDir: unknown, questions: unknown): Op
   const answers: OperatorAnswerEntry[] = []
   for (const question of questionItems) {
     if (!isRecord(question) || typeof question.id !== 'string' || question.id.length === 0) return null
+    if (!Object.hasOwn(data.answers, question.id)) return null
     const entry = data.answers[question.id]
     if (!isRecord(entry)) return null
     const selected: string[] = []

@@ -56,7 +56,7 @@ test('a view-mark cleanup that cannot delete logs a warning instead of throwing'
   })
 })
 
-test('an unreadable reset mark logs and reads as not reset instead of throwing', () => {
+test('an unreadable reset mark logs and fails closed as reset instead of throwing', () => {
   const home = tmp('bsim-hostws-reset-')
   withHome(home, () => {
     const original = fs.lstatSync
@@ -67,7 +67,7 @@ test('an unreadable reset mark logs and reads as not reset instead of throwing',
       return original(target)
     })
     try {
-      assert.equal(isHostResetSession({}, 'session-reset-unreadable'), false)
+      assert.equal(isHostResetSession({}, 'session-reset-unreadable'), true)
     } finally {
       Reflect.set(fs, 'lstatSync', original)
     }

@@ -21,8 +21,8 @@ import {
 } from './host/retry-breaker.ts'
 import { installSessionLink } from './host/session-link.ts'
 import { emitHostTrace, hostService, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.ts'
-import { installBizSimTypedTools, type HostToolEventsLike, type HostToolsServiceLike } from './host/typed-tools.ts'
-import { sessionDirectoryOf } from './host/workspace.ts'
+import { installBizSimTypedTools, resolveCallerPreset, type HostToolEventsLike, type HostToolsServiceLike } from './host/typed-tools.ts'
+import { isHostViewSession, sessionDirectoryOf } from './host/workspace.ts'
 import { isRecord } from './lib/value.ts'
 
 /**
@@ -427,11 +427,18 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
   })
 
   ctx.on('user-questions/request', async (request, next) => {
-    const runDir = sessionDirectoryOf(ctx, request.agent)
+    const agent = request.agent
+    const session = isRecord(agent) && isRecord(agent.session) ? agent.session : null
+    const header = session && isRecord(session.header) ? session.header : null
+    const sessionId = stringOrNull(header?.id) ?? stringOrNull(session?.id)
+    if (sessionId && isHostViewSession(ctx, sessionId)) return next()
+    if (session?.origin === 'subagent' || header?.origin === 'subagent') return next()
+    const preset = resolveCallerPreset(ctx, agent)
+    if (preset !== null && preset !== 'lead') return next()
+    const runDir = sessionDirectoryOf(ctx, agent)
     if (typeof runDir !== 'string') return next()
     const batch = readHeadlessAnswerBatch(runDir, request.questions)
     if (batch) {
-      const sessionId = stringOrNull(request.agent?.session?.header?.id)
       emitHostTrace(ctx, 'bizsim:hitl', 'info', {
         kind: 'hitl.headless',
         sessionId,

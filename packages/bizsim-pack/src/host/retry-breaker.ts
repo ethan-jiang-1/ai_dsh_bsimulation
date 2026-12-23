@@ -170,9 +170,11 @@ function clearIfStateChanged(
 ): RetryStreakState | null {
   const current = tracker.streaks.get(sessionId)
   if (!current) return null
-  const runDir = resolveRunScope(ctx, agent)
+  const rawRunDir = resolveRunScope(ctx, agent)
+  const runDir = rawRunDir === null ? null : canonicalPath(rawRunDir)
   const fp = fingerprintStateFile(runDir)
-  if (current.stateRunDir !== runDir || (current.stateFingerprint !== null && fp !== current.stateFingerprint)) {
+  const prevRunDir = current.stateRunDir === null ? null : canonicalPath(current.stateRunDir)
+  if (prevRunDir !== runDir || (current.stateFingerprint !== null && fp !== current.stateFingerprint)) {
     tracker.streaks.delete(sessionId)
     return null
   }

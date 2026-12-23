@@ -1,0 +1,9 @@
+schema: bizsim
+created: 2026-12-23
+skip_specs: true
+x-conforms-to:
+  - "platform/host-boundary::The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()"
+  - "platform/host-boundary::The host half binds a session to its run bundle"
+  - "platform/host-boundary::The host half enforces a non-mutating observe-and-guard retry circuit breaker"
+  - "agent/orchestration::Subagent collaboration enforces one-way messaging and role write boundaries"
+x-schema-rev: 4

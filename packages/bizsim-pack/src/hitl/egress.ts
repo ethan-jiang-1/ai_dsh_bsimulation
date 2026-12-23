@@ -106,7 +106,10 @@ function restrictedSourceOf(runDir: unknown): Record<string, unknown> | null {
   const res = readJsonObject(runDir, 'basis/sources.json')
   if (res.status === 'absent') return null
   if (!res.ok) return { source_id: 'basis/sources.json', sensitivity: res.status }
-  const sources: unknown[] = Array.isArray(res.value.sources) ? res.value.sources : []
+  if (!Array.isArray(res.value.sources)) {
+    return { source_id: 'basis/sources.json', sensitivity: 'invalid-sources' }
+  }
+  const sources: unknown[] = res.value.sources
   const hit = sources.find(src => isRecord(src) && (src.sensitivity === 'restricted' || src.sensitivity === 'secret'))
   return isRecord(hit) ? hit : null
 }
@@ -1634,7 +1637,7 @@ function reservedCheckpointKind(id: string): ReservedCheckpointKind | null {
 }
 
 function classifyAskOptionText(raw: string): 'adopt' | 'non_adopt' | 'unknown' {
-  const text = raw.trim().replace(/\bno\s+(?:revision|revise|revisions|amend(?:ment)?)(?:\s+needed)?\b/gi, '')
+  const text = raw.trim().replace(/\b(?:no|without|w\/o)\s+(?:revision|revise|revisions|amend(?:ment|ments)?)(?:\s+needed)?\b/gi, '')
   if (/\b(?:revise|revision|amend)\b|修订后采纳|修订/i.test(text)) return 'non_adopt'
   if (/^(?:\d+[.)]\s*)?(?:(?:choose an alternative|alternative|reject|stop)\b|选替代|拒绝|停)/i.test(text)) return 'non_adopt'
   if (/\badopt\b|采纳/i.test(text)) return 'adopt'
