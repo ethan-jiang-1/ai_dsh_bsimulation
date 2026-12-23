@@ -210,3 +210,16 @@ test('cleanRuntime removes the marker-owned E2E sandbox only on explicit request
   assert.equal(fs.existsSync(sandbox), true)
   assert.equal(live.skipped.some(item => item.path === 'runtime/workspaces/e2e-sandbox'), true)
 })
+
+test('rejects empty or non-integer --ttl-days and --keep-logs flags', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const { ROOT } = await import('../../helpers/paths.ts')
+  for (const args of [['--ttl-days', ''], ['--keep-logs', ''], ['--ttl-days', '1.5'], ['--keep-logs', '-1']]) {
+    const res = spawnSync(process.execPath, [path.join(ROOT, 'tools/dev/runtime-clean.ts'), ...args], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    })
+    assert.notEqual(res.status, 0, `expected refusal for ${JSON.stringify(args)}`)
+    assert.match(res.stderr + res.stdout, /invalid number/)
+  }
+})

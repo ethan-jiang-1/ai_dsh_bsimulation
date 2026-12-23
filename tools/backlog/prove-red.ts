@@ -163,12 +163,17 @@ export function vitestCounts(out: unknown): { passed: number; failed: number; sk
 }
 
 export function matchesFailure(red: { kind: RunnerSpec['kind']; out: string }, title: string): boolean {
+  const clean = red.out.replace(ANSI_SGR_RE, '')
   if (red.kind === 'dom-replay') {
-    return red.out.includes(title) || /failed|Error/i.test(red.out)
+    return clean.includes(title) && /fail|error|mismatch|overflow|overlap|assert/i.test(clean)
   }
-  const counts = vitestCounts(red.out)
-  return (counts.failed > 0 || red.out.includes('FAIL') || red.out.includes('×') || red.out.includes('AssertionError'))
-    && red.out.includes(title)
+  const counts = vitestCounts(clean)
+  if (counts.failed > 0 && clean.includes(title)) {
+    const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    if (new RegExp(`^[ \\t]*(?:✓|✔|PASS\\b)[ \\t]+.*${escaped}`, 'm').test(clean)) return false
+    return true
+  }
+  return false
 }
 
 function linkWorktreeSupport(root: string, worktree: string, needsVendorSymlink: boolean, needsClientBundle = false): void {

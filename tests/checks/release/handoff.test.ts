@@ -121,6 +121,12 @@ test('manual rows are checked, so a hand-edited manual cannot describe another s
 test('the host range must include the pin and a tested ceiling', () => {
   const noFloor = handoffReport({ ...base, manifest: { ...manifest, engines: { dsh: '<0.3.0' } } })
   assert.match(noFloor.errors.join('\n'), /does not include the pinned host/)
+  const overlap = handoffReport({
+    ...base,
+    vendorTag: 'dsh-v0.3.0-rc.4',
+    manifest: { ...manifest, engines: { dsh: '>=0.3.0-rc.40 <1.0.0' } },
+  })
+  assert.match(overlap.errors.join('\n'), /does not include the pinned host 0\.3\.0-rc\.4/)
   const noCeiling = handoffReport({ ...base, manifest: { ...manifest, engines: { dsh: '>=0.2.1-rc.5' } } })
   assert.match(noCeiling.errors.join('\n'), /no tested upper bound/)
 })

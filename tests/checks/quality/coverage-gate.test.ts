@@ -230,3 +230,20 @@ test('coverage --update refuses a partial lcov and leaves the ledger intact', ()
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('rejects non-finite branch floors and duplicate SF records', () => {
+  const recBad = { file: FILE, lf: 2, lh: 0, brf: 10, brh: 0, fnf: 1, fnh: 0, uncoveredLines: [1, 2] }
+  const recGood = { file: FILE, lf: 2, lh: 2, brf: 10, brh: 10, fnf: 1, fnh: 1, uncoveredLines: [] }
+  const nanFloor = coverageProblems([recBad], {
+    format: 3,
+    files: { [FILE]: { maxUncovered: 2 } },
+    branchFloor: Number.NaN,
+  }, { productFiles: [FILE] })
+  assert.ok(nanFloor.some(e => e.includes('branchFloor must be a finite number')), nanFloor.join('; '))
+  const dup = coverageProblems([recBad, recGood], {
+    format: 3,
+    files: { [FILE]: { maxUncovered: 0 } },
+    branchFloor: 80,
+  }, { productFiles: [FILE] })
+  assert.ok(dup.some(e => e.includes('duplicate coverage SF record')), dup.join('; '))
+})

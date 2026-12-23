@@ -463,6 +463,46 @@ function normalizeEscapeStats(raw: Record<string, unknown>): BacklogEscapeStats 
   }
 }
 
+/** Read and parse `_backlog/_archive/ledger.json`, returning `null` if absent and throwing if corrupt. */
+export function readBacklogLedgerStrict(root: string): BacklogArchiveLedger | null {
+  const file = path.join(root, BACKLOG_LEDGER_REL)
+  if (!fs.existsSync(file)) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (error) {
+    throw new Error(`${BACKLOG_LEDGER_REL}: corrupt JSON (${error instanceof Error ? error.message : String(error)})`)
+  }
+  if (!isPlainObject(parsed)) {
+    throw new Error(`${BACKLOG_LEDGER_REL}: expected a JSON object`)
+  }
+  const shapeErrors = validateLedgerShape(parsed)
+  if (shapeErrors.length > 0) {
+    throw new Error(`${BACKLOG_LEDGER_REL}: invalid schema (${shapeErrors.join('; ')})`)
+  }
+  return normalizeLedger(parsed)
+}
+
+/** Read and parse `_backlog/_archive/escape-stats.json`, returning `null` if absent and throwing if corrupt. */
+export function readBacklogEscapeStatsStrict(root: string): BacklogEscapeStats | null {
+  const file = path.join(root, BACKLOG_ESCAPE_STATS_REL)
+  if (!fs.existsSync(file)) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (error) {
+    throw new Error(`${BACKLOG_ESCAPE_STATS_REL}: corrupt JSON (${error instanceof Error ? error.message : String(error)})`)
+  }
+  if (!isPlainObject(parsed)) {
+    throw new Error(`${BACKLOG_ESCAPE_STATS_REL}: expected a JSON object`)
+  }
+  const shapeErrors = validateEscapeStatsShape(parsed)
+  if (shapeErrors.length > 0) {
+    throw new Error(`${BACKLOG_ESCAPE_STATS_REL}: invalid schema (${shapeErrors.join('; ')})`)
+  }
+  return normalizeEscapeStats(parsed)
+}
+
 /** Read and parse `_backlog/_archive/ledger.json`, returning `null` if missing or invalid. */
 export function readBacklogLedger(root: string): BacklogArchiveLedger | null {
   const file = path.join(root, BACKLOG_LEDGER_REL)

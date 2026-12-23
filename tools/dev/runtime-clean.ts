@@ -530,8 +530,10 @@ function parseCli(argv: string[]): CliOptions {
   const num = (flag: string, fallback: number): number => {
     const idx = argv.indexOf(flag)
     if (idx < 0) return fallback
-    const value = Number(argv[idx + 1])
-    if (!Number.isFinite(value) || value < 0) throw new Error(`invalid number for ${flag}`)
+    const raw = argv[idx + 1]
+    if (raw === undefined || !/^\d+$/.test(raw)) throw new Error(`invalid number for ${flag}`)
+    const value = Number(raw)
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error(`invalid number for ${flag}`)
     return value
   }
   return {

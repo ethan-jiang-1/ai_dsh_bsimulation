@@ -278,7 +278,7 @@ export function checkHygiene(root: string): { ok: boolean; errors: string[]; war
     return { ok: errors.length === 0, errors, warnings: ['no .git; tracked-file scan skipped'] }
   }
 
-  const files = git(root, ['ls-files']).split('\n').filter(Boolean)
+  const files = git(root, ['-c', 'core.quotePath=false', 'ls-files', '-z']).split('\0').filter(Boolean)
   const largeFiles: string[] = []
   let ingestFixtureBytes = 0
   for (const rel of files) {

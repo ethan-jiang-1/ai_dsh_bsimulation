@@ -143,7 +143,9 @@ function combineLcovRuntimes(perText: Array<Map<string, MergedLcovFile>>): Map<s
     // The most precise report (fewest listed lines: V8/istanbul reports only executable
     // lines, Node's reporter lists every line of the file) defines the executable set;
     // hits still sum across every runtime, so a line any runtime executed stays covered.
-    const precise = entries.reduce((best, entry) => (entry.lines.size < best.lines.size ? entry : best))
+    const nonEmptyEntries = entries.filter(entry => entry.lines.size > 0)
+    const pool = nonEmptyEntries.length > 0 ? nonEmptyEntries : entries
+    const precise = pool.reduce((best, entry) => (entry.lines.size < best.lines.size ? entry : best))
     for (const lineNo of precise.lines.keys()) lines.set(lineNo, 0)
     for (const entry of entries) {
       for (const [lineNo, hits] of entry.lines) {
@@ -446,12 +448,16 @@ function runVitest(files: string[], {
 }
 
 /** Fail when a required lane skipped a case: a skip is a hole, not a pass. */
-function skipErrors(junitXml: string | null, junitPath: string): string[] {
+export function skipErrors(junitXml: string | null, junitPath: string): string[] {
   if (junitXml === null) return [`no JUnit report at ${junitPath}`]
   const byFile = skippedByFile(junitXml)
   const errors: string[] = []
   for (const [file, count] of byFile) {
     const lane = laneOf(file)
+    if (lane === null) {
+      errors.push(`${file}: ${count} skipped case(s) in unresolved lane`)
+      continue
+    }
     const spec = LANES.find(entry => entry.id === lane)
     if (!spec?.required) continue
     errors.push(`${file}: ${count} skipped case(s) in lane ${lane}`)

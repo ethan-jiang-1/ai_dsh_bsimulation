@@ -18,7 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { localDate, repoRoot } from '../../checks/gates/lib.ts'
-import { readBacklogLedger } from './archive-ledger.ts'
+import { readBacklogLedgerStrict } from './archive-ledger.ts'
 import { BUG_SOURCES } from './card.ts'
 import { errorMessageOf } from '../lib/errors.ts'
 
@@ -84,7 +84,7 @@ function pad3(value: string | number): string {
 
 /** Return next monotonic bug id: max(scan active + hot archive, README counter, ledger floor) + 1. */
 export function nextBugId(root: string): number {
-  let max = readBacklogLedger(root)?.watermark.nextBugIdFloor ?? 0
+  let max = readBacklogLedgerStrict(root)?.watermark.nextBugIdFloor ?? 0
   for (const dir of [path.join(root, '_backlog/bugs'), path.join(root, '_backlog/_archive/bugs')]) {
     if (!fs.existsSync(dir)) continue
     for (const name of fs.readdirSync(dir)) {

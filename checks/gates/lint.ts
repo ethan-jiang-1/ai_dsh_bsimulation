@@ -70,18 +70,43 @@ export function ensureNativeOxlintConfig(root: string): string {
   const ignorePatterns = Array.isArray(parsed.ignorePatterns)
     ? parsed.ignorePatterns.filter((entry): entry is string => typeof entry === 'string').map(rebasePattern)
     : undefined
+  const pluginNamespaceOf = (plugin: string): string => {
+    const base = plugin.trim().split('/').pop() ?? ''
+    if (plugin.startsWith('@') && plugin.includes('/')) return plugin.split('/')[0] ?? ''
+    return base.replace(/^eslint-plugin-/, '').replace(/\.[^.]+$/, '')
+  }
   const overrides = Array.isArray(parsed.overrides)
     ? parsed.overrides
-      .filter((entry): entry is OxlintOverrideLike => {
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false
-        const jsPlugins = (entry as OxlintOverrideLike).jsPlugins
-        return !Array.isArray(jsPlugins) || jsPlugins.length === 0
-      })
+      .filter((entry): entry is OxlintOverrideLike => Boolean(entry) && typeof entry === 'object' && !Array.isArray(entry))
       .map((entry) => {
         const files = Array.isArray(entry.files)
           ? entry.files.filter((item): item is string => typeof item === 'string').map(rebasePattern)
           : entry.files
-        return { ...entry, ...(files !== undefined ? { files } : {}) }
+        const jsPlugins = Array.isArray(entry.jsPlugins)
+          ? entry.jsPlugins.filter((item): item is string => typeof item === 'string')
+          : []
+        if (jsPlugins.length === 0) {
+          return { ...entry, ...(files !== undefined ? { files } : {}) }
+        }
+        const prefixes = jsPlugins.map(pluginNamespaceOf).filter(Boolean).map(ns => `${ns}/`)
+        const { jsPlugins: _dropPlugins, rules: rawRules, ...entryRest } = entry
+        const keptRules: Record<string, unknown> = {}
+        if (rawRules && typeof rawRules === 'object' && !Array.isArray(rawRules)) {
+          for (const [rule, level] of Object.entries(rawRules as Record<string, unknown>)) {
+            if (prefixes.some(prefix => rule.startsWith(prefix))) continue
+            keptRules[rule] = level
+          }
+        }
+        return {
+          ...entryRest,
+          ...(files !== undefined ? { files } : {}),
+          rules: keptRules,
+        }
+      })
+      .filter((entry) => {
+        const rules = (entry as OxlintOverrideLike).rules
+        if (!rules || typeof rules !== 'object' || Array.isArray(rules)) return true
+        return Object.keys(rules).length > 0
       })
     : undefined
   const { $schema: _dropSchema, ...rest } = parsed

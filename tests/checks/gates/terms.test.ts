@@ -76,8 +76,13 @@ test('a retired word in a live carrier fails the scan', () => {
   assert.match(result.errors.join('\n'), /retired term "plugin product"/)
 })
 
-test('the retirement register line is the one allowed spelling', () => {
+test('the retirement register line in docs/glossary.md is the one allowed spelling', () => {
   const root = fixture({ bad: 'Retired: plugin product.', policy: true })
+  const badRes = checkTerms(root)
+  assert.equal(badRes.ok, false, 'docs/page.md must not bypass retired-term check via term-policy comment')
+  assert.match(badRes.errors.join('\n'), /docs\/page\.md/)
+  fs.writeFileSync(path.join(root, 'docs', 'page.md'), 'Clean page.\n')
+  fs.appendFileSync(path.join(root, 'docs', 'glossary.md'), 'Retired: plugin product. <!-- term-policy: register -->\n')
   assert.deepEqual(checkTerms(root).errors, [])
 })
 
@@ -89,9 +94,10 @@ test('a missing registered term fails the ledger check', () => {
   assert.ok(result.errors.some(error => error.includes('is missing from the ledger')))
 })
 
-test('retiredHits ignores the marker and reports the line', () => {
+test('retiredHits restricts term-policy marker exemption to callers opting in for docs/glossary.md', () => {
   assert.deepEqual(retiredHits('plugin product'), [{ term: 'plugin product', line: 1, text: 'plugin product' }])
-  assert.deepEqual(retiredHits('plugin product <!-- term-policy -->'), [])
+  assert.equal(retiredHits('plugin product <!-- term-policy -->').length, 1)
+  assert.deepEqual(retiredHits('plugin product <!-- term-policy -->', { allowPolicyMarker: true }), [])
 })
 
 test('every word the gate retires is spelled out in the register', () => {

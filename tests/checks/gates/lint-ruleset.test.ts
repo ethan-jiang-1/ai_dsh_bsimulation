@@ -57,3 +57,28 @@ test('a missing or empty ledger fails closed instead of passing vacuously', () =
   const empty = rulesetProblems({ overrides: [] }, normalizeRuleset({ overrides: [] })).join('\n')
   assert.match(empty, /no overrides parsed/)
 })
+
+test('maps or rejects numeric ESLint rule severities instead of coercing to error', () => {
+  const live = normalizeRuleset({
+    overrides: [{
+      files: ['src/**/*.ts'],
+      rules: { 'no-var': 0, 'prefer-const': [1], 'eqeqeq': 2, 'bad': 9 },
+    }],
+  })
+  assert.deepEqual(live.overrides[0]?.rules, {
+    bad: 'invalid:9',
+    eqeqeq: 'error',
+    'no-var': 'off',
+    'prefer-const': 'warn',
+  })
+  const trackedRules = {
+    overrides: [{
+      files: 'src/**/*.ts',
+      rules: { bad: 'error', eqeqeq: 'error', 'no-var': 'error', 'prefer-const': 'error' },
+    }],
+  }
+  const problems = rulesetProblems(trackedRules, live).join('\n')
+  assert.match(problems, /no-var error -> off/)
+  assert.match(problems, /prefer-const error -> warn/)
+  assert.match(problems, /bad.*invalid:9/)
+})

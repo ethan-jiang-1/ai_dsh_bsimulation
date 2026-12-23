@@ -43,3 +43,16 @@ test('a missing headless profile is a clear error, not a write', () => {
   assert.equal(result.ok, false)
   assert.match(result.reason ?? '', /not installed/)
 })
+
+test('rejects dotdot and symlink escapes in BSIM_DSH_HOME', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const { ROOT } = await import('../../helpers/paths.ts')
+  const escaped = path.join(ROOT, 'runtime', '..', '..', 'escaped-home')
+  const res = spawnSync('bash', [path.join(ROOT, 'tools/dev/headless.sh'), '--help'], {
+    cwd: ROOT,
+    env: { ...process.env, BSIM_DSH_HOME: escaped },
+    encoding: 'utf8',
+  })
+  assert.equal(res.status, 2)
+  assert.match(res.stderr, /refusing DSH_HOME/)
+})

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ROOT } from '../../helpers/paths.ts'
-import { lcovTotals, mergeLcovTexts } from '../../../checks/test/run.ts'
+import { lcovTotals, mergeLcovTexts, skipErrors } from '../../../checks/test/run.ts'
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
   scripts?: Record<string, string>
@@ -191,4 +191,30 @@ test('the floor numbers live in the runner and nowhere else', () => {
     /--test-coverage-lines/,
     'the thresholds belong to the runner; package.json keeps only the entry',
   )
+})
+
+test('ignores zero-DA runtime records when merging LCOV coverage', () => {
+  const real = [
+    'SF:packages/bizsim-pack/src/a.ts',
+    'DA:1,1',
+    'DA:2,0',
+    'DA:3,0',
+    'end_of_record',
+  ].join('\n')
+  const zeroDa = [
+    'SF:packages/bizsim-pack/src/a.ts',
+    'FN:1,foo',
+    'FNDA:0,foo',
+    'end_of_record',
+  ].join('\n')
+  const merged = mergeLcovTexts('/repo', [real, zeroDa])
+  assert.match(merged, /^LF:3$/m)
+  assert.match(merged, /^LH:1$/m)
+})
+
+test('fails closed on skipped cases with unresolved lane identity', () => {
+  const xml = '<testsuite name="display-name"><testcase classname="display-name" name="a"><skipped/></testcase></testsuite>'
+  const errs = skipErrors(xml, 'fake.xml')
+  assert.equal(errs.length, 1)
+  assert.match(errs[0] ?? '', /unresolved lane/)
 })

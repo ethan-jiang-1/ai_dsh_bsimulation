@@ -61,8 +61,29 @@ export function checkVendor(root: string): { ok: boolean; errors: string[] } {
     errors.push('missing .gitmodules (vendor/dsh must be a submodule)')
   } else {
     const text = fs.readFileSync(modules, 'utf8')
-    if (!text.includes('path = vendor/dsh')) errors.push('.gitmodules missing path = vendor/dsh')
-    if (!urlStr || !text.includes(urlStr)) errors.push('.gitmodules URL does not match MANIFEST.json')
+    const sections: Array<{ path?: string | undefined; url?: string | undefined }> = []
+    let current: { path?: string | undefined; url?: string | undefined } | null = null
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim()
+      if (!line || line.startsWith('#') || line.startsWith(';')) continue
+      if (line.startsWith('[')) {
+        if (/^\[submodule\s+"[^"]+"\]$/.test(line)) {
+          current = {}
+          sections.push(current)
+        } else {
+          current = null
+        }
+        continue
+      }
+      if (!current) continue
+      const pathMatch = /^path\s*=\s*(.+)$/.exec(line)
+      if (pathMatch) current.path = pathMatch[1]?.trim()
+      const urlMatch = /^url\s*=\s*(.+)$/.exec(line)
+      if (urlMatch) current.url = urlMatch[1]?.trim()
+    }
+    const vendorSection = sections.find(section => section.path === 'vendor/dsh')
+    if (!vendorSection) errors.push('.gitmodules missing path = vendor/dsh')
+    if (!urlStr || vendorSection?.url !== urlStr) errors.push('.gitmodules URL does not match MANIFEST.json')
   }
 
   try {

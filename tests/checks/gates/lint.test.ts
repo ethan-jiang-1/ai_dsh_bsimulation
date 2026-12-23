@@ -96,3 +96,28 @@ test('nativeOnly checkLintAsync fails on native and type-aware violations while 
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
 })
+
+test('preserves native Rust rules when stripping jsPlugins overrides', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-oxlint-keep-native-'))
+  try {
+    fs.writeFileSync(path.join(tmp, '.oxlintrc.json'), JSON.stringify({
+      overrides: [{
+        files: ['src/**/*.ts'],
+        jsPlugins: ['./my-plugin.js'],
+        rules: {
+          'no-var': 'error',
+          'my-plugin/custom': 'error',
+        },
+      }],
+    }))
+    const outPath = ensureNativeOxlintConfig(tmp)
+    const parsed = JSON.parse(fs.readFileSync(outPath, 'utf8')) as {
+      overrides: Array<{ jsPlugins?: unknown[]; rules?: Record<string, unknown> }>
+    }
+    assert.equal(parsed.overrides.length, 1)
+    assert.equal(parsed.overrides[0]?.jsPlugins, undefined)
+    assert.deepEqual(parsed.overrides[0]?.rules, { 'no-var': 'error' })
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

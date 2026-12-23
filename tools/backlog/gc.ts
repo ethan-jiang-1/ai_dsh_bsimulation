@@ -33,8 +33,8 @@ import {
   isoDayDiff,
   maxBugIntervalId,
   normalizeBugIntervals,
-  readBacklogEscapeStats,
-  readBacklogLedger,
+  readBacklogEscapeStatsStrict,
+  readBacklogLedgerStrict,
   writeBacklogEscapeStats,
   writeBacklogLedger,
   type BacklogArchiveLedger,
@@ -720,6 +720,8 @@ export function runBacklogGc(root: string = repoRoot(), opts: BacklogGcOptions =
   const now = opts.now ?? localDate()
 
   if (!isValidIsoDate(now)) throw new Error(`invalid --now date: ${now}`)
+  const existingLedger = readBacklogLedgerStrict(root) ?? createEmptyBacklogLedger()
+  const existingEscapeStats = readBacklogEscapeStatsStrict(root) ?? createEmptyEscapeStats()
   const before = backlogArchiveCapacityStats(root)
   const notices: string[] = []
   const candidates: GcCandidate[] = []
@@ -772,8 +774,6 @@ export function runBacklogGc(root: string = repoRoot(), opts: BacklogGcOptions =
   }
 
   const parentSha = verifyCandidateGitCleanliness(root, prunable)
-  const existingLedger = readBacklogLedger(root) ?? createEmptyBacklogLedger()
-  const existingEscapeStats = readBacklogEscapeStats(root) ?? createEmptyEscapeStats()
   const {
     updatedLedger,
     updatedEscapeStats,

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, spawnCommandAsync, toRootPackageName } from './lib.ts'
+import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, rangeIncludesVersion, spawnCommandAsync, toRootPackageName } from './lib.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BUILD_CLIENT_SCRIPT = path.join(REPO_ROOT, 'tools/build/client.ts')
@@ -325,7 +325,7 @@ function checkPackStatic(root: string): {
   const hostVersion = hostTag.replace(/^dsh-v/, '')
   const enginesField = isPlainObject(manifest.engines) ? manifest.engines : undefined
   const dshRange = enginesField?.dsh
-  if (typeof dshRange !== 'string' || !dshRange.includes(hostVersion)) {
+  if (typeof dshRange !== 'string' || !rangeIncludesVersion(dshRange, hostVersion)) {
     errors.push(`engines.dsh must include the pinned host ${hostVersion}`)
   }
   if (typeof dshRange === 'string' && !/<\s*\d/.test(dshRange)) {
@@ -382,7 +382,7 @@ function checkPackStatic(root: string): {
     const range = peers[pkg]
     if (typeof range !== 'string' || range.trim() === '') {
       errors.push(`peerDependencies missing ${pkg}`)
-    } else if (!range.includes(hostVersion)) {
+    } else if (!rangeIncludesVersion(range, hostVersion)) {
       errors.push(`peerDependencies[${pkg}] (${range}) must include pinned host ${hostVersion}`)
     }
   }

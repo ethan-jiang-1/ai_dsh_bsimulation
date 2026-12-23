@@ -112,10 +112,10 @@ function markdownFiles(root: string): string[] {
   return [...new Set(files)]
 }
 
-export function retiredHits(text: string): RetiredTermHit[] {
+export function retiredHits(text: string, options: { allowPolicyMarker?: boolean } = {}): RetiredTermHit[] {
   const hits: RetiredTermHit[] = []
   text.split('\n').forEach((line, index) => {
-    if (line.includes(TERM_POLICY)) return
+    if (options.allowPolicyMarker && line.includes(TERM_POLICY)) return
     const lower = line.toLowerCase()
     for (const term of RETIRED_TERMS) {
       if (lower.includes(term)) hits.push({ term, line: index + 1, text: line.trim() })
@@ -148,7 +148,7 @@ export function checkTerms(root: string): { ok: boolean; errors: string[] } {
       errors.push(`${rel}: unreadable`)
       continue
     }
-    for (const hit of retiredHits(text)) {
+    for (const hit of retiredHits(text, { allowPolicyMarker: rel === LEDGER })) {
       errors.push(`${rel}:${hit.line}: retired term ${JSON.stringify(hit.term)} — ${hit.text}`)
     }
   }

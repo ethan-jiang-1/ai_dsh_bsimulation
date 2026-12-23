@@ -272,7 +272,7 @@ export function exceptionCovers(row: string | undefined, group: string): boolean
   const target = pathCell(row)
   const head = trimSlash(target.split('*')[0] ?? '')
   if (head === group || head.startsWith(`${group}/`)) return true
-  return target.includes('*') && head !== '' && group.startsWith(head)
+  return target.includes('*') && head !== '' && group.startsWith(`${head}/`)
 }
 
 export function isEntry(file: string): boolean {

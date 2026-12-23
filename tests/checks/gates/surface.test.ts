@@ -776,3 +776,9 @@ test('sectionRows stops at the next heading and skips the separator', () => {
   assert.deepEqual(sectionRows(text, 'B'), [['c', 'd']])
   assert.equal(sectionRows(text, 'C'), null)
 })
+
+test('does not let wildcard exception cover sibling prefix directories', () => {
+  assert.equal(exceptionCovers('checks/foo/*', 'checks/foo/sub'), true)
+  assert.equal(exceptionCovers('checks/foo/*', 'checks/foobar'), false)
+  assert.equal(exceptionCovers('checks/foo/*', 'checks/foo-bar'), false)
+})

@@ -116,7 +116,16 @@ export function coverageProblems(
   const entries = scopeEntries(baseline, scope)
   if (entries === null) return [`coverage baseline has no ${scope === 'client' ? 'client' : ''} entries`]
   const exempt = baseline.exempt ?? {}
-  const byFile = new Map(records.map(record => [record.file, record]))
+  const byFile = new Map<string, LcovRecord>()
+  const dupFiles = new Set<string>()
+  for (const record of records) {
+    if (byFile.has(record.file)) {
+      dupFiles.add(record.file)
+      errors.push(`${record.file}: duplicate coverage SF record`)
+      continue
+    }
+    byFile.set(record.file, record)
+  }
 
   for (const file of productFiles) {
     if (exempt[file]) continue
@@ -161,7 +170,9 @@ export function coverageProblems(
     ? records.filter(record => productFiles.includes(record.file))
     : records
   const branchFloor = scope === 'client' ? baseline.clientBranchFloor : baseline.branchFloor
-  if (typeof branchFloor === 'number' && Number.isFinite(branchFloor)) {
+  if (typeof branchFloor !== 'number' || !Number.isFinite(branchFloor) || branchFloor < 0 || branchFloor > 100) {
+    errors.push(`coverage baseline ${scope === 'client' ? 'clientBranchFloor' : 'branchFloor'} must be a finite number in 0..100`)
+  } else {
     const total = totalBranch(scoped)
     if (total < branchFloor) errors.push(`total branch coverage ${total}% is below floor ${branchFloor}%`)
   }

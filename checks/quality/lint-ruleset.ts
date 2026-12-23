@@ -28,7 +28,14 @@ const RANK: Record<string, number> = { error: 2, warn: 1, off: 0 }
 
 function levelOf(raw: unknown): string {
   const value = Array.isArray(raw) ? (raw as unknown[])[0] : raw
-  return typeof value === 'string' ? value : 'error'
+  if (typeof value === 'number') {
+    if (value === 0) return 'off'
+    if (value === 1) return 'warn'
+    if (value === 2) return 'error'
+    return `invalid:${String(value)}`
+  }
+  if (typeof value === 'string') return value
+  return `invalid:${String(value)}`
 }
 
 function filesOf(raw: unknown): string {

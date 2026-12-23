@@ -7,10 +7,14 @@ repo="$(cd "$here/../.." && pwd)"
 # Never inherit a global DSH_HOME: this wrapper always uses the isolated home
 # unless BSIM_DSH_HOME names another directory under the repo runtime.
 export DSH_HOME="${BSIM_DSH_HOME:-$repo/runtime/harness-home}"
-case "$DSH_HOME" in
-  "$repo"/runtime/*) ;;
+# Canonicalize before checking containment so `..` or symlinks cannot escape runtime/.
+canon_runtime="$(node -e 'const fs=require("node:fs"),p=require("node:path");const r=p.resolve(process.argv[1]);console.log(fs.existsSync(r)?fs.realpathSync(r):r)' "$repo/runtime")"
+canon_home="$(node -e 'const fs=require("node:fs"),p=require("node:path");const t=p.resolve(process.argv[1]);let c=t;const tail=[];while(!fs.existsSync(c)&&c!==p.dirname(c)){tail.unshift(p.basename(c));c=p.dirname(c);}const base=fs.existsSync(c)?fs.realpathSync(c):c;console.log(tail.length?p.join(base,...tail):base)' "$DSH_HOME")"
+case "$canon_home" in
+  "$canon_runtime"/*) ;;
   *) echo "tools/dev/headless.sh: refusing DSH_HOME=$DSH_HOME (must be under $repo/runtime)" >&2; exit 2 ;;
 esac
+export DSH_HOME="$canon_home"
 cd "$repo"
 # This machine's outer sandbox cannot host a nested seatbelt, so the default
 # workspace-write would fail closed on the first bash call and ask for

@@ -1,4 +1,4 @@
-import { errorStderrOrMessage } from '../gates/lib.ts'
+import { errorStderrOrMessage, rangeIncludesVersion } from '../gates/lib.ts'
 import { artifactManifestProblems, type ArtifactManifestRecord, type PackManifestLike } from './artifact-manifest.ts'
 import { evidenceBaselineOf, evidenceCollectedAtOf, evidenceCommitOf, pageEvidenceProblems } from './page-evidence.ts'
 
@@ -109,7 +109,7 @@ export function handoffReport({
     errors.push('engines.dsh is missing; the receiver cannot tell which host this cut was tested on')
   } else if (vendorTag) {
     const hostVersion = vendorTag.replace(/^dsh-v/, '')
-    if (!enginesDsh.includes(hostVersion)) {
+    if (!rangeIncludesVersion(enginesDsh, hostVersion)) {
       errors.push(`engines.dsh ${JSON.stringify(enginesDsh)} does not include the pinned host ${hostVersion}`)
     }
     if (!/<\s*\d/.test(enginesDsh)) {

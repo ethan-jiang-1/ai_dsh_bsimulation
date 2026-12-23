@@ -508,3 +508,16 @@ test('backlog:gc CLI validates flags cleanly', () => {
   assert.equal(runGcCli(['--bad-flag'], io), 2)
   assert.match(errs.join(''), /unknown argument/)
 })
+
+test('fails closed when archive ledger.json or escape-stats.json is corrupt', () => {
+  const root = minimalRepo({ git: true })
+  try {
+    write(root, '_backlog/_archive/ledger.json', '{corrupt json')
+    write(root, '_backlog/_archive/escape-stats.json', '{corrupt json')
+    assert.throws(() => nextBugId(root), /corrupt JSON/)
+    assert.throws(() => runBacklogGc(root, { apply: true, pool: 'bugs', keepBugs: 0, now: '2026-12-23' }), /corrupt JSON/)
+    assert.equal(fs.readFileSync(path.join(root, '_backlog/_archive/ledger.json'), 'utf8'), '{corrupt json')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

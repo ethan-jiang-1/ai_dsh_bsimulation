@@ -407,3 +407,30 @@ test('a symlinked vendor prefix maps a types import to the same source as the ch
     fs.rmSync(base, { recursive: true, force: true })
   }
 })
+
+test('rejects unrelated ENOENT and passing named tests in matchesFailure', async () => {
+  const { matchesFailure } = await import('../../../tools/backlog/prove-red.ts')
+  assert.equal(matchesFailure({ kind: 'dom-replay', out: 'Error: ENOENT: no such file or directory' }, 'my-view'), false)
+  assert.equal(matchesFailure({ kind: 'dom-replay', out: 'FAIL my-view: overflow 12px' }, 'my-view'), true)
+  assert.equal(
+    matchesFailure({
+      kind: 'vitest',
+      out: 'FAIL tests/other.spec.ts\n ✓ my-regression-title\n Tests  1 passed (1)\n',
+    }, 'my-regression-title'),
+    false,
+  )
+  assert.equal(
+    matchesFailure({
+      kind: 'vitest',
+      out: 'FAIL tests/other.spec.ts\n ✓ my-regression-title\n × other-test\n Tests  1 failed | 1 passed (2)\n',
+    }, 'my-regression-title'),
+    false,
+  )
+  assert.equal(
+    matchesFailure({
+      kind: 'vitest',
+      out: 'FAIL tests/a.spec.ts > my-regression-title\n × my-regression-title\n Tests  1 failed (1)\n',
+    }, 'my-regression-title'),
+    true,
+  )
+})

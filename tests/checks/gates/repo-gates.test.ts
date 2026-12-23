@@ -1115,3 +1115,45 @@ test('dev-isolation rejects braced HOME, homedir join, and alternate port 3080 s
     assert.ok(result.errors.some(err => err.includes(file)), `expected violation for ${file}: ${result.errors.join('\n')}`)
   }
 })
+
+test('checks non-ASCII tracked files using git ls-files -z', () => {
+  const root = tempRoot()
+  const nonAscii = '_dist/安装手册.md'
+  write(root, nonAscii, `leaked ${['/Users', 'alice', 'secret'].join('/')}\n`)
+  gitIn(root, ['init', '-q'])
+  gitIn(root, ['config', 'user.email', 'test@example.com'])
+  gitIn(root, ['config', 'user.name', 'test'])
+  gitIn(root, ['add', '-f', nonAscii])
+  const result = checkHygiene(root)
+  assert.equal(result.ok, false)
+  assert.ok(result.errors.some(err => err.includes(nonAscii) && err.includes('absolute home path')), result.errors.join('\n'))
+})
+
+test('requires exact submodule URL equality in .gitmodules', () => {
+  const root = tempRoot()
+  const url = 'https://github.com/example/dsh.git'
+  write(root, 'vendor/MANIFEST.json', JSON.stringify({
+    mode: 'submodule',
+    tag: 'dsh-v0.3.0-rc.4',
+    commit: 'a'.repeat(40),
+    url,
+  }))
+  write(root, '.gitmodules', `[submodule "vendor/dsh"]\n\tpath = vendor/dsh\n\turl = https://evil.example/fork.git?orig=${url}\n`)
+  const result = checkVendor(root)
+  assert.equal(result.ok, false)
+  assert.ok(result.errors.some(err => err.includes('.gitmodules URL does not match')), result.errors.join('\n'))
+})
+
+test('rejects non-matching prefix-overlapping engines.dsh ranges in checkPack', () => {
+  const root = tempRoot()
+  write(root, 'vendor/MANIFEST.json', JSON.stringify({ tag: 'dsh-v0.3.0-rc.4' }))
+  write(root, 'packages/bizsim-pack/package.json', JSON.stringify({
+    name: 'dsh-bizsim-pack',
+    version: '0.1.0',
+    engines: { dsh: '>=0.3.0-rc.40 <1.0.0' },
+    peerDependencies: {},
+  }))
+  const result = checkPack(root)
+  assert.equal(result.ok, false)
+  assert.ok(result.errors.some(err => err.includes('engines.dsh must include the pinned host 0.3.0-rc.4')), result.errors.join('\n'))
+})
