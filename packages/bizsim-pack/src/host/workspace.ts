@@ -173,6 +173,10 @@ export function resolveRunForSession(
       runs: [],
     }
   }
+  const sessionId = header?.id ?? sessionRec?.id ?? null
+  if (typeof sessionId === 'string' && sessionId !== '' && isHostResetSession(ctx, sessionId)) {
+    return { error: 'session was reset; no run bound to this session', runs: runsIn(workspace).cases }
+  }
   let effective: unknown = null
   const wdService = isRecord(workingDirectory) ? (workingDirectory as WorkingDirectoryService) : null
   try {
@@ -187,10 +191,6 @@ export function resolveRunForSession(
     }
   }
   const runs = runsIn(workspace).cases
-  const sessionId = header?.id ?? sessionRec?.id ?? null
-  if (typeof sessionId === 'string' && sessionId !== '' && isHostResetSession(ctx, sessionId)) {
-    return { error: 'session was reset; no run bound to this session', runs }
-  }
   if (typeof sessionId === 'string' && sessionId !== '') {
     for (const candidate of runs) {
       try {
