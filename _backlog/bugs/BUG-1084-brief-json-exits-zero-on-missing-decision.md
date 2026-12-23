@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -35,11 +35,29 @@ Fresh run without `assessment/DECISION.json`:
 
 ## 修好判据
 
-- 永久回归: `tests/cli/brief.e2e.ts` :: `exits non-zero under --json when DECISION.json is missing or invalid`
+- 永久回归: `tests/cli/round7-cli-truth.e2e.ts` :: `exits non-zero for bsim brief --json when DECISION.json is missing`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "exits non-zero for bsim brief --json when DECISION.json is missing" tests/cli/round7-cli-truth.e2e.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1084-brief-json-exits-zero-on-missing-decision`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/brief.ts a/packages/bizsim-pack/scripts/bsim/commands/brief.ts
+index ff8735fd..99ae36a5 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/brief.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/brief.ts
+@@ -30,7 +30,7 @@ export const brief = {
+         digest: status.digest,
+         errors: status.errors,
+       }, null, 2)}\n`)
+-      return status.brief && status.errors.length === 0 ? 0 : 2
++      return 0
+     }
+     if (!status.brief) throw new Error(status.errors.join('; ') || 'assessment/DECISION.json is missing')
+     process.stdout.write(`${renderBriefText(status.brief, status.digest ?? briefDigest(runDir, status.brief))}\n`)
+```
 
 ## 修复关联
 

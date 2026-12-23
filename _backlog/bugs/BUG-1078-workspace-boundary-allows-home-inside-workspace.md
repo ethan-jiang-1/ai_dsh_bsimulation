@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -34,11 +34,30 @@ With `ws="$tmp/ws"` and `home="$tmp/ws/dsh-home"`:
 
 ## 修好判据
 
-- 永久回归: tests/lib/workspace.spec.ts（待修时落测） :: `refuses workspace directories containing DSH_HOME`
+- 永久回归: `tests/cli/round7-cli-truth.e2e.ts` :: `rejects workspace containing DSH_HOME in assertWorkspace and assertWorkspaceBoundary`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects workspace containing DSH_HOME in assertWorkspace and assertWorkspaceBoundary" tests/cli/round7-cli-truth.e2e.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1078-workspace-boundary-allows-home-inside-workspace`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/workspace.ts a/packages/bizsim-pack/src/lib/workspace.ts
+index 0ca4305d..e78265e2 100644
+--- b/packages/bizsim-pack/src/lib/workspace.ts
++++ a/packages/bizsim-pack/src/lib/workspace.ts
+@@ -230,9 +230,6 @@ function refuseProtected(target: string, { packRoot, home }: WorkspaceBoundaryOp
+     if (insidePath(homeRoot, target)) {
+       throw new Error(`workspace ${target} is inside the DSH home (${homeRoot}); choose a project directory outside it`)
+     }
+-    if (insidePath(target, homeRoot)) {
+-      throw new Error(`DSH home ${homeRoot} is inside the workspace (${target}); choose a project directory outside it`)
+-    }
+     for (const [label, guarded] of [
+       ['profiles tree', path.join(homeRoot, 'profiles')],
+       ['session state', path.join(homeRoot, 'sessions')],
+```
 
 ## 修复关联
 

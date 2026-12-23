@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -33,11 +33,30 @@ Flip `readiness` on `` `SRC-1` `` vs `SRC-1`:
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/digest.spec.ts（待修时落测） :: `blanks readiness on backticked SRC-* rows in canonicalBasisText`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `canonicalizes backticked source_id readiness when computing basisDigest`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "canonicalizes backticked source_id readiness when computing basisDigest" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1098-basis-digest-fails-to-blank-backticked-src-readiness`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/digest.ts a/packages/bizsim-pack/src/lib/digest.ts
+index 1e83aa82..f6c6f1d2 100644
+--- b/packages/bizsim-pack/src/lib/digest.ts
++++ a/packages/bizsim-pack/src/lib/digest.ts
+@@ -60,8 +60,7 @@ function canonicalBasisText(text: string, version = 1): string {
+     const line = lines[i]
+     if (line === undefined) continue
+     const cells = splitRow(line)
+-    const rawId = sourceIdIndex >= 0 ? (cells[sourceIdIndex] ?? '').trim() : ''
+-    const id = rawId.replaceAll('`', '').trim()
++    const id = sourceIdIndex >= 0 ? (cells[sourceIdIndex] ?? '') : ''
+     if (version >= 2 && readinessIndex >= 0 && /^SRC-\d+$/.test(id)) {
+       cells[readinessIndex] = '<readiness>'
+       lines[i] = `| ${cells.join(' | ')} |`
+```
 
 ## 修复关联
 

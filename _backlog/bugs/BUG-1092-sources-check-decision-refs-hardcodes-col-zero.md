@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -33,11 +33,35 @@ Table `| Claim / Judgment | D-ID | basis_refs | evidence_refs | ... |` with row 
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/sources.spec.ts` :: `resolves D-ID column by header in checkDecisionRefs`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `resolves D-ID column by header name in checkSources even on reordered tables`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "resolves D-ID column by header name in checkSources even on reordered tables" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1092-sources-check-decision-refs-hardcodes-col-zero`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/sources.ts a/packages/bizsim-pack/src/lib/gates/sources.ts
+index f6565502..dd2ed507 100644
+--- b/packages/bizsim-pack/src/lib/gates/sources.ts
++++ a/packages/bizsim-pack/src/lib/gates/sources.ts
+@@ -297,12 +297,10 @@ function checkDecisionRefs(runDir: string, ids: ReadonlySet<string>, errors: str
+   if (!files.exists(file)) return
+   const table = registerTable(parseDocument(files.read(file)))
+   if (!table) return
+-  const idCol = registerColumn(table.headers, 'd-id')
+-  const dIdCol = idCol >= 0 ? idCol : 0
+   const evidenceCol = registerColumn(table.headers, 'evidence_refs')
+   if (evidenceCol < 0) return
+-  for (const cells of table.data.filter(row => /^D-\d+$/.test((row[dIdCol] ?? '').trim()))) {
+-    const id = cells[dIdCol]?.trim() ?? ''
++  for (const cells of table.data.filter(row => /^D-\d+$/.test((row[0] ?? '').trim()))) {
++    const id = cells[0]?.trim() ?? ''
+     const evidence = cells[evidenceCol] ?? ''
+     for (const token of sourceTokens(evidence)) {
+       if (!ids.has(token)) errors.push(`${id} evidence cites ${token}, which is not in basis/sources.json`)
+```
 
 ## 修复关联
 

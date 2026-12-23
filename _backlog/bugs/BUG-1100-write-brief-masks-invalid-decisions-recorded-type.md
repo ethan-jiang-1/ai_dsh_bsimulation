@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -32,11 +32,31 @@ When `assessment/DECISION.json` contains `provenance.decisions_recorded: "NOT_AN
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/round1-artifact-grammar-gates.spec.ts` :: `rejects non-array decisions_recorded in writeBrief matching validateBrief`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `refuses non-array provenance.decisions_recorded in writeBrief before normalizing`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "refuses non-array provenance.decisions_recorded in writeBrief before normalizing" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1100-write-brief-masks-invalid-decisions-recorded-type`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/brief-render.ts a/packages/bizsim-pack/src/lib/brief-render.ts
+index f5323bcf..d7f9f450 100644
+--- b/packages/bizsim-pack/src/lib/brief-render.ts
++++ a/packages/bizsim-pack/src/lib/brief-render.ts
+@@ -334,10 +334,6 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
+       errors: [`run_schema_version ${state.run_schema_version ?? 'legacy'} is brief-legacy; --write requires v${BRIEF_SCHEMA_VERSION} and does not migrate`],
+     }
+   }
+-  const rawRecorded = brief.provenance?.decisions_recorded
+-  if (rawRecorded !== undefined && !Array.isArray(rawRecorded)) {
+-    return { ok: false, errors: ['provenance.decisions_recorded: must be an array'] }
+-  }
+   let synced: DecisionBrief
+   try {
+     synced = syncRecordedDecisions(runDir, brief)
+```
 
 ## 修复关联
 

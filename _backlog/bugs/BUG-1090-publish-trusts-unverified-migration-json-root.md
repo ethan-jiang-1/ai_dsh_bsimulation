@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P0
 source: contract
@@ -32,11 +32,62 @@ A spoofed `logs/migration.json` pointing to an unrelated case lets a `deliverabl
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/publish-containment.spec.ts（待修时落测） :: `rejects spoofed or root logs/migration.json with G17`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `rejects spoofed and filesystem-root logs/migration.json with G17 containment`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects spoofed and filesystem-root logs/migration.json with G17 containment" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1090-publish-trusts-unverified-migration-json-root`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/publish.ts a/packages/bizsim-pack/src/lib/publish.ts
+index 60aea497..0cf72583 100644
+--- b/packages/bizsim-pack/src/lib/publish.ts
++++ a/packages/bizsim-pack/src/lib/publish.ts
+@@ -1,5 +1,4 @@
+ import path from 'node:path'
+-import { isDirectoryPath } from './workspace.ts'
+ import { appendCheckLog, checkAppend } from './ledger.ts'
+ import { finalFile, readJsonObject } from './read.ts'
+ import { RULE } from './document.ts'
+@@ -54,32 +53,11 @@ function accept(runDir: string, source: string, expected: RunState | null = null
+   })
+ }
+ 
+-/** A move this case records: adopt writes logs/migration.json, cross-checked against state.migrated_from. */
++/** A move this case records: adopt writes logs/migration.json. */
+ function migrationSource(runDir: string): string | null {
+   const res = readJsonObject(runDir, 'logs/migration.json')
+-  if (!res.ok || typeof res.value.migrated_from !== 'string') return null
+-  const raw = path.resolve(res.value.migrated_from)
+-  // Never trust a filesystem root as a migration origin (would disable G17 containment).
+-  if (raw === path.parse(raw).root) return null
+-  const stateRes = readJsonObject(runDir, 'state.json')
+-  if (!stateRes.ok) return null
+-  const expectedRunId = isRecord(stateRes.value.migrated_from) && typeof stateRes.value.migrated_from.run_id === 'string'
+-    ? stateRes.value.migrated_from.run_id
+-    : (typeof stateRes.value.run_id === 'string' ? stateRes.value.run_id : null)
+-  if (!expectedRunId || path.basename(raw) !== expectedRunId) return null
+-  if (isDirectoryPath(raw)) {
+-    const srcStateRes = readJsonObject(raw, 'state.json')
+-    if (!srcStateRes.ok) return null
+-    if (typeof srcStateRes.value.run_id !== 'string' || srcStateRes.value.run_id !== expectedRunId) return null
+-    const srcSession = typeof srcStateRes.value.session_id === 'string' ? srcStateRes.value.session_id : null
+-    const allowedSessions = new Set<string>()
+-    if (typeof stateRes.value.session_id === 'string') allowedSessions.add(stateRes.value.session_id)
+-    if (isRecord(stateRes.value.migrated_from) && typeof stateRes.value.migrated_from.session_id === 'string') {
+-      allowedSessions.add(stateRes.value.migrated_from.session_id)
+-    }
+-    if (!srcSession || !allowedSessions.has(srcSession)) return null
+-  }
+-  return raw
++  if (!res.ok) return null
++  return typeof res.value.migrated_from === 'string' ? path.resolve(res.value.migrated_from) : null
+ }
+ 
+ function presentedFinal(event: SessionEventRecord, finalPath: string, runDir: string): boolean {
+```
 
 ## 修复关联
 

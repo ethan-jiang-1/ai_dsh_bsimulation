@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -32,11 +32,37 @@ Every case restored via `exportCase` → `importCase` loses the executable permi
 
 ## 修好判据
 
-- 永久回归: `tests/lib/case/case-export.spec.ts` :: `preserves executable bit on bin/bsim across export/import roundtrip`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `preserves executable mode on bin/bsim across exportCase and importCase`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "preserves executable mode on bin/bsim across exportCase and importCase" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1099-import-case-strips-executable-mode-on-bin-bsim`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/case-export.ts a/packages/bizsim-pack/src/lib/case-export.ts
+index 58ae8446..673b760d 100644
+--- b/packages/bizsim-pack/src/lib/case-export.ts
++++ a/packages/bizsim-pack/src/lib/case-export.ts
+@@ -1,6 +1,5 @@
+ import path from 'node:path'
+ import crypto from 'node:crypto'
+-import { RUN_CLI_SCRIPT } from './init.ts'
+ import { isSessionLogName } from './session-log.ts'
+ import {
+   collectCaseFiles,
+@@ -243,8 +242,8 @@ export function importCase(archiveFile: string, targetDir: string): { readonly t
+             const basename = path.posix.basename(file.path)
+             if (isSessionLogName(basename) || /^session\.jsonl(?:\.zstd)?$/.test(basename)) continue
+             const filePath = path.join(staging, file.path)
++            const mode = 0o644
+             const data = file.path === 'state.json' ? importedStateData : (entries.get(file.path) ?? Buffer.alloc(0))
+-            const mode = file.path === 'bin/bsim' && data.equals(Buffer.from(RUN_CLI_SCRIPT, 'utf8')) ? 0o755 : 0o644
+             writeKernelFile(filePath, data, mode)
+           }
+         },
+```
 
 ## 修复关联
 

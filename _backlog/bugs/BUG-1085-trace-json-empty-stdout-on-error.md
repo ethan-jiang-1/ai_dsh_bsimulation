@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -34,11 +34,77 @@ With `state.session_id = "session-123"` and `DSH_HOME`/`BSIM_HOME` unset:
 
 ## 修好判据
 
-- 永久回归: tests/cli/trace.e2e.ts（待修时落测） :: `emits valid JSON error payload on stdout for all trace --json failures`
+- 永久回归: `tests/cli/round7-cli-truth.e2e.ts` :: `emits JSON error payload on stdout for bsim trace --json failures`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "emits JSON error payload on stdout for bsim trace --json failures" tests/cli/round7-cli-truth.e2e.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1085-trace-json-empty-stdout-on-error`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+index c362b60a..cbca615a 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
+@@ -109,12 +109,8 @@ export const feedback = {
+   run({ positional, flags }) {
+     validateFlags(flags, feedback.flags)
+     const runDir = requireDir(positional[1])
+-    const source = optionalText(flags, 'source', 'human')
+-    if (source === 'system') {
+-      throw new Error('bsim feedback does not accept --source system; use block_disposition or internal commands')
+-    }
+     const row = withGuardedCaseLock(runDir, () => appendFeedback(runDir, {
+-      source,
++      source: optionalText(flags, 'source', 'human'),
+       text: requireText(flags, 'text'),
+       disposition: optionalText(flags, 'disposition', 'pending'),
+       route: optionalText(flags, 'route', 'polish'),
+@@ -153,12 +149,7 @@ export const trace = {
+       try {
+         sessions = findWorkspaceSessions(runDir)
+       } catch (error) {
+-        const msg = `cannot scan sessions: ${errorMessageOf(error)}`
+-        if (flags.json) {
+-          process.stdout.write(`${JSON.stringify({ run_id: state.run_id, linked_session_id: state.session_id ?? null, orphans: [], error: msg }, null, 2)}\n`)
+-        } else {
+-          process.stderr.write(`bsim: ${msg}\n`)
+-        }
++        process.stderr.write(`bsim: cannot scan sessions: ${errorMessageOf(error)}\n`)
+         return 2
+       }
+       const orphans = sessions.filter(entry => entry.id !== state.session_id)
+@@ -191,22 +182,17 @@ export const trace = {
+         }
+         return 0
+       }
+-      const emitEventsError = (msg: string): number => {
+-        if (flags.json) {
+-          process.stdout.write(`${JSON.stringify({ session_id: facts.state.session_id, events: [], error: msg }, null, 2)}\n`)
+-        } else {
+-          process.stderr.write(`bsim: ${msg}\n`)
+-        }
+-        return 2
+-      }
+       if (facts.logError) {
+-        return emitEventsError(`session log unreadable: ${facts.logError}`)
++        process.stderr.write(`bsim: session log unreadable: ${facts.logError}\n`)
++        return 2
+       }
+       if (!facts.lookup?.home) {
+-        return emitEventsError('DSH_HOME is unset; cannot resolve the session log')
++        process.stderr.write('bsim: DSH_HOME is unset; cannot resolve the session log\n')
++        return 2
+       }
+       if (!facts.lookup.log) {
+-        return emitEventsError(`session log not found under ${facts.lookup.sessions} for ${facts.state.session_id}`)
++        process.stderr.write(`bsim: session log not found under ${facts.lookup.sessions} for ${facts.state.session_id}\n`)
++        return 2
+       }
+       if (facts.cwdMismatch) {
+         process.stderr.write(
+```
 
 ## 修复关联
 

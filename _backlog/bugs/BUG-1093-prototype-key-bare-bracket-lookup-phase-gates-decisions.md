@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -36,11 +36,73 @@ family: round7-prototype-key-lookup
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/phase-graph.spec.ts` :: `handles prototype keys safely in phaseGates, gateApplies, and decisionRejection`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `uses Object.hasOwn guards against prototype keys in phase-gates and decisions`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "uses Object.hasOwn guards against prototype keys in phase-gates and decisions" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1093-prototype-key-bare-bracket-lookup-phase-gates-decisions`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/decisions.ts a/packages/bizsim-pack/src/lib/decisions.ts
+index 7133ee85..60846427 100644
+--- b/packages/bizsim-pack/src/lib/decisions.ts
++++ a/packages/bizsim-pack/src/lib/decisions.ts
+@@ -59,9 +59,9 @@ function pevAttempts(runDir: string, candidate: string): PevAttempt[] {
+     if (iteration === null) continue
+     // The retry cap counts rounds, not directories: a duplicate number is one round.
+     if (seenIterations.has(iteration)) continue
++    seenIterations.add(iteration)
+     const validate = path.join(lane, name, 'VALIDATE.md')
+     if (!files.exists(validate)) continue
+-    seenIterations.add(iteration)
+     let verdict = 'unreadable'
+     try {
+       const raw = topHeaderValue(files.read(validate), 'validation_verdict')
+@@ -131,7 +131,7 @@ function dispositionInForce(rows: readonly DecisionRow[], row: DecisionRow): boo
+     if (entry.type === 'candidate_selection' && entry.option === 'select' && entry.candidate !== 'none') setIndex = index
+   }
+   if (route === 'stop') return false
+-  if (route !== 'candidates') return row.phase !== 'validated'
++  if (route !== 'candidates') return true
+   if (row.phase !== 'validated') return false
+   const rowIndex = rows.indexOf(row)
+   if (setIndex < 0 || rowIndex < setIndex) return false
+@@ -287,8 +287,7 @@ export function decisionRejection(
+   } else if (state.status === 'blocked') {
+     return 'run is blocked; record block_disposition resume first'
+   }
+-  const allowed = Object.hasOwn(DECISION_PHASES, type) ? DECISION_PHASES[type] : undefined
+-  if (!allowed && type !== 'block_disposition') return `unknown decision type: ${type}`
++  const allowed = DECISION_PHASES[type]
+   if (allowed && (!state.phase || !allowed.includes(state.phase))) {
+     return `${type} is recorded at ${allowed.join(' or ')} (current: ${String(state.phase)})`
+   }
+diff --git b/packages/bizsim-pack/src/lib/gates/phase-gates.ts a/packages/bizsim-pack/src/lib/gates/phase-gates.ts
+index a96615f2..69dcbc8e 100644
+--- b/packages/bizsim-pack/src/lib/gates/phase-gates.ts
++++ a/packages/bizsim-pack/src/lib/gates/phase-gates.ts
+@@ -32,8 +32,7 @@ export const GATE_MIN_SCHEMA: Readonly<Record<string, number>> = {
+  */
+ export function gateApplies(gate: string, version: number | null | undefined): boolean {
+   if (version === null || version === undefined) return true
+-  const min = Object.hasOwn(GATE_MIN_SCHEMA, gate) ? (GATE_MIN_SCHEMA[gate] ?? 0) : 0
+-  return min <= version
++  return (GATE_MIN_SCHEMA[gate] ?? 0) <= version
+ }
+ 
+ /**
+@@ -58,7 +57,7 @@ const PHASE_GATES: Readonly<Record<string, { readonly all: readonly string[]; re
+  * silently passed.
+  */
+ export function phaseGates(runType: string, target: string, version: number | null = RUN_SCHEMA_VERSION): string[] {
+-  const row = Object.hasOwn(PHASE_GATES, target) ? PHASE_GATES[target] : undefined
++  const row = PHASE_GATES[target]
+   if (!row) return []
+   const gates = PANEL_RUN_TYPES.includes(runType) ? [...row.all, ...(row.long ?? [])] : [...row.all]
+   return gates.filter(name => gateApplies(name, version))
+```
 
 ## 修复关联
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -35,11 +35,29 @@ Write `setup.json` with `schema: 2, profiles: { "..": { ... profile: ".." } }`:
 
 ## 修好判据
 
-- 永久回归: `tests/cli/doctor.e2e.ts` :: `reports invalid setup profile names as structured setup-record failure`
+- 永久回归: `tests/cli/round7-cli-truth.e2e.ts` :: `rejects invalid profile keys like ., .., and node_modules in readSetupRegistry`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects invalid profile keys like ., .., and node_modules in readSetupRegistry" tests/cli/round7-cli-truth.e2e.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1081-setup-record-invalid-profile-key-crashes-doctor`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/setup-record.ts a/packages/bizsim-pack/src/lib/setup-record.ts
+index ad8e6480..05c4583c 100644
+--- b/packages/bizsim-pack/src/lib/setup-record.ts
++++ a/packages/bizsim-pack/src/lib/setup-record.ts
+@@ -165,7 +165,7 @@ export function readSetupRegistry(home: string): SetupRegistry | null {
+   }
+   const profiles = Object.create(null) as Record<string, SetupRecord>
+   for (const [name, record] of Object.entries(value.profiles)) {
+-    if (name === '' || name === '.' || name === '..' || name === 'node_modules' || name.includes('/') || name.includes('\\')) {
++    if (name === '' || name.includes('/') || name.includes('\\')) {
+       throw invalid(`invalid profile key ${JSON.stringify(name)}`)
+     }
+     if (isPlainRecord(record) && (record.profile === undefined || record.profile === name)) {
+```
 
 ## 修复关联
 

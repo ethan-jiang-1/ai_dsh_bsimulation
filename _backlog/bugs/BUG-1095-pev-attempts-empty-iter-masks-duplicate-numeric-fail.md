@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -33,11 +33,50 @@ Create `iter-01/` (empty) + `iter-1/2/3` (`VALIDATE.md` = `fail`):
 
 ## 修好判据
 
-- 永久回归: tests/lib/gates/pev.spec.ts（待修时落测） :: `does not let empty padded iter-01 mask iter-1 fail verdict`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `ignores empty iter-01 directory when counting numeric PEV retry slots`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "ignores empty iter-01 directory when counting numeric PEV retry slots" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1095-pev-attempts-empty-iter-masks-duplicate-numeric-fail`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/decisions.ts a/packages/bizsim-pack/src/lib/decisions.ts
+index 7133ee85..60846427 100644
+--- b/packages/bizsim-pack/src/lib/decisions.ts
++++ a/packages/bizsim-pack/src/lib/decisions.ts
+@@ -59,9 +59,9 @@ function pevAttempts(runDir: string, candidate: string): PevAttempt[] {
+     if (iteration === null) continue
+     // The retry cap counts rounds, not directories: a duplicate number is one round.
+     if (seenIterations.has(iteration)) continue
++    seenIterations.add(iteration)
+     const validate = path.join(lane, name, 'VALIDATE.md')
+     if (!files.exists(validate)) continue
+-    seenIterations.add(iteration)
+     let verdict = 'unreadable'
+     try {
+       const raw = topHeaderValue(files.read(validate), 'validation_verdict')
+@@ -131,7 +131,7 @@ function dispositionInForce(rows: readonly DecisionRow[], row: DecisionRow): boo
+     if (entry.type === 'candidate_selection' && entry.option === 'select' && entry.candidate !== 'none') setIndex = index
+   }
+   if (route === 'stop') return false
+-  if (route !== 'candidates') return row.phase !== 'validated'
++  if (route !== 'candidates') return true
+   if (row.phase !== 'validated') return false
+   const rowIndex = rows.indexOf(row)
+   if (setIndex < 0 || rowIndex < setIndex) return false
+@@ -287,8 +287,7 @@ export function decisionRejection(
+   } else if (state.status === 'blocked') {
+     return 'run is blocked; record block_disposition resume first'
+   }
+-  const allowed = Object.hasOwn(DECISION_PHASES, type) ? DECISION_PHASES[type] : undefined
+-  if (!allowed && type !== 'block_disposition') return `unknown decision type: ${type}`
++  const allowed = DECISION_PHASES[type]
+   if (allowed && (!state.phase || !allowed.includes(state.phase))) {
+     return `${type} is recorded at ${allowed.join(' or ')} (current: ${String(state.phase)})`
+   }
+```
 
 ## 修复关联
 

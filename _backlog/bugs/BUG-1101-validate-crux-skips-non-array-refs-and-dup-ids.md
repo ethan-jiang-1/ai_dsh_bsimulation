@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -32,11 +32,45 @@ Two crux rows both with `id: "C1"`, `refs: 12345` (`not_verified`) and `refs: "n
 
 ## 修好判据
 
-- 永久回归: tests/lib/gates/brief.spec.ts（待修时落测） :: `rejects duplicate crux ids and non-array crux refs`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `rejects duplicate crux ids and non-array crux refs in validateBrief`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects duplicate crux ids and non-array crux refs in validateBrief" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1101-validate-crux-skips-non-array-refs-and-dup-ids`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/brief-core.ts a/packages/bizsim-pack/src/lib/brief-core.ts
+index 8b90763d..3ea0dc16 100644
+--- b/packages/bizsim-pack/src/lib/brief-core.ts
++++ a/packages/bizsim-pack/src/lib/brief-core.ts
+@@ -285,14 +285,10 @@ function validateCriteria(criteria: Record<string, unknown>, runType: string, fa
+ function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn): void {
+   if (crux.length === 0) fail('crux', 'needs at least one item')
+   const claims = new Set<string>()
+-  const ids = new Set<string>()
+   for (const [index, item] of crux.entries()) {
+     const where = `crux[${index}]`
+     if (!isRecord(item)) { fail(where, 'must be an object'); continue }
+     for (const key of ['id', 'claim', 'why', 'status']) if (!text(item[key])) fail(`${where}.${key}`, 'is required')
+-    const id = text(item.id)
+-    if (id && ids.has(id)) fail(`${where}.id`, `repeats ${id}`)
+-    if (id) ids.add(id)
+     if (typeof item.status !== 'string' || !(CRUX_STATUSES as readonly string[]).includes(item.status)) {
+       fail(`${where}.status`, `must be ${CRUX_STATUSES.join('|')}`)
+     }
+@@ -316,9 +312,6 @@ function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn):
+       }
+     }
+     const rawRefs = item.refs
+-    if (rawRefs !== undefined && rawRefs !== null && !Array.isArray(rawRefs)) {
+-      fail(`${where}.refs`, 'must be an array')
+-    }
+     const validRefs = Array.isArray(rawRefs)
+       ? rawRefs.filter(r => typeof r === 'string' && r.trim() !== '')
+       : []
+```
 
 ## 修复关联
 

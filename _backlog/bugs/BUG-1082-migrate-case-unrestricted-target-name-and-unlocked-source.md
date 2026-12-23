@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -32,11 +32,62 @@ family: none
 
 ## 修好判据
 
-- 永久回归: tests/cli/migrate.e2e.ts（待修时落测） :: `refuses hidden, .archive, and non-case targets in runs/ and writes markers`
+- 永久回归: `tests/cli/round7-cli-truth.e2e.ts` :: `refuses hidden, .archive, and non-case targets in runs/ and writes markers on migrate-case`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "refuses hidden, .archive, and non-case targets in runs/ and writes markers on migrate-case" tests/cli/round7-cli-truth.e2e.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1082-migrate-case-unrestricted-target-name-and-unlocked-source`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/migrate.ts a/packages/bizsim-pack/scripts/bsim/commands/migrate.ts
+index 2b21ca24..e753c784 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/migrate.ts
++++ a/packages/bizsim-pack/scripts/bsim/commands/migrate.ts
+@@ -1,6 +1,5 @@
+ import path from 'node:path'
+ import { statusOf, validateFlags, type CliCommand } from '../args.ts'
+-import { ensureRunsDir, writeRunSetMarker } from '../../../src/lib/case-create.ts'
+ import {
+   copyCaseTree,
+   copyKernelFile,
+@@ -54,8 +53,7 @@ export const migrateCase = {
+     if (!positional[1] || !positional[2]) throw new Error('usage: bsim migrate-case <oldRunDir> <newRunDir>')
+     const rawSource = path.resolve(positional[1])
+     const rawTarget = path.resolve(positional[2])
+-    const runsParent = path.dirname(rawTarget)
+-    const workspace = path.dirname(runsParent)
++    const workspace = path.dirname(path.dirname(rawTarget))
+ 
+     return withCaseMove(
+       {
+@@ -70,13 +68,8 @@ export const migrateCase = {
+         checkCaseTarget: true,
+         checkRunSetChild: true,
+         allowExistingEmptyDir: true,
+-        lockSource: true,
+       },
+       ({ targetExists }) => {
+-        const targetName = path.basename(rawTarget)
+-        if (path.basename(runsParent) === 'runs' && (!/^case-/.test(targetName) || targetName.startsWith('.') || targetName.startsWith('_'))) {
+-          refuse(`migrate target inside runs/ must be named case-<slug> (got "${targetName}")`)
+-        }
+         const state = readState(rawSource)
+         const declaredVersion = declaredRecordVersion(rawSource)
+         if (!isSupportedSchema(state.run_schema_version) || (declaredVersion !== null && !isSupportedSchema(declaredVersion))) {
+@@ -90,10 +83,6 @@ export const migrateCase = {
+           at,
+           bumpMeta: true,
+         })
+-        if (path.basename(runsParent) === 'runs') {
+-          ensureRunsDir(workspace)
+-          writeRunSetMarker(runsParent)
+-        }
+         return withStagedCaseDir(
+           { target: rawTarget, prefix: `.${path.basename(rawTarget)}.migrate-`, replaceEmptyTarget: targetExists },
+           (staging) => {
+```
 
 ## 修复关联
 

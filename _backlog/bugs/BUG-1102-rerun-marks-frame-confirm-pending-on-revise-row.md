@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -32,11 +32,53 @@ Archived `history/iter-0/decisions/DECISIONS.md` with only `| DEC-001 | frame_ru
 
 ## 修好判据
 
-- 永久回归: tests/cli/rerun.e2e.ts（待修时落测） :: `does not carry frame_run revise or reject as confirm on rerun`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `excludes confirmed frame_run revise/reject rows from archivedDecisionLines`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "excludes confirmed frame_run revise/reject rows from archivedDecisionLines" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1102-rerun-marks-frame-confirm-pending-on-revise-row`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/ledger.ts a/packages/bizsim-pack/src/lib/ledger.ts
+index 0f081010..f9f5fc12 100644
+--- b/packages/bizsim-pack/src/lib/ledger.ts
++++ a/packages/bizsim-pack/src/lib/ledger.ts
+@@ -134,11 +134,7 @@ export function archivedDecisionLines(runDir: string, iteration: string | number
+     if (!(error instanceof Error && error.name === 'GrammarError')) throw error
+     return []
+   }
+-  const ids = new Set(
+-    rows
+-      .filter(row => row.type === type && row.status === 'confirmed' && (type !== 'frame_run' || row.option === 'confirm'))
+-      .map(row => row.id),
+-  )
++  const ids = new Set(rows.filter(row => row.type === type && row.status === 'confirmed').map(row => row.id))
+   const lines: string[] = []
+   for (const raw of files.read(file).split('\n')) {
+     const line = raw.trim()
+@@ -590,16 +586,9 @@ export function pendingBlockRequest(runDir: string, problems: string[] | null =
+     // Only the writer's own answer resolves a request. A free-form human row on
+     // the same route (`bsim feedback --route human_decision`) is not a
+     // block_disposition and must not clear one.
+-    const evidence = cells[7] ?? ''
+-    if (source === 'system' && disposition === 'accepted' && /^block_disposition\b/.test(textVal)) {
+-      const decId = /\b(DEC-\d+)\b/.exec(evidence)?.[1] ?? null
+-      const confirmed = decId !== null && decisionRows(runDir).some(
+-        row => row.id === decId && row.type === 'block_disposition' && row.status === 'confirmed',
+-      )
+-      if (confirmed) {
+-        latest = null
+-        continue
+-      }
++    if (source === 'system' && /^block_disposition\b/.test(textVal)) {
++      latest = null
++      continue
+     }
+     if (disposition === 'pending') latest = textVal
+   }
+```
 
 ## 修复关联
 

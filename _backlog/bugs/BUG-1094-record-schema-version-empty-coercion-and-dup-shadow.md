@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -33,11 +33,36 @@ In `RUN_RECORD.md`, an empty `run_schema_version` cell returns `0` (not `null`),
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/state-schema.spec.ts（待修时落测） :: `rejects empty, negative, and duplicate run_schema_version rows`
+- 永久回归: `tests/lib/gates/round7-gates-and-unit.spec.ts` :: `rejects empty, negative, and duplicate run_schema_version rows in RUN_RECORD.md`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects empty, negative, and duplicate run_schema_version rows in RUN_RECORD.md" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1094-record-schema-version-empty-coercion-and-dup-shadow`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/state.ts a/packages/bizsim-pack/src/lib/state.ts
+index fbac1709..76bb22a9 100644
+--- b/packages/bizsim-pack/src/lib/state.ts
++++ a/packages/bizsim-pack/src/lib/state.ts
+@@ -128,12 +128,9 @@ export function recordSchemaVersionOf(runDir: string): number | null {
+   const file = path.join(runDir, 'RUN_RECORD.md')
+   if (!files.exists(file)) return null
+   const table = sectionTable(files.read(file), 'Identity')
+-  const matches = (table?.data ?? []).filter(cells => cells[0] === 'run_schema_version')
+-  if (matches.length !== 1) return null
+-  const raw = (matches[0]?.[1] ?? '').trim()
+-  if (!/^[1-9]\d*$/.test(raw)) return null
+-  const version = Number(raw)
+-  return Number.isSafeInteger(version) ? version : null
++  const row = table?.data.find(cells => cells[0] === 'run_schema_version')
++  const version = Number(row?.[1])
++  return Number.isInteger(version) ? version : null
+ }
+ 
+ /** Effective schema version from `state.json`, falling back to `RUN_RECORD.md`. */
+```
 
 ## 修复关联
 
