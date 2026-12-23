@@ -437,13 +437,21 @@ export function flipSignificance(oldCase: EvalRunCaseLike, cand: EvalRunCaseLike
   readonly pValue: number | null
   readonly significant: boolean
 } {
-  const candN = typeof cand.n === 'number' && Number.isInteger(cand.n) && cand.n > 0 ? cand.n : null
-  if (candN === null) return { pValue: null, significant: false }
+  const validN = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
+  // Both sides must carry a trial count: fabricating the baseline's n from the
+  // candidate would turn a count-less baseline into a blocking verdict.
+  const candN = validN(cand.n)
+  const baseN = validN(oldCase.n)
+  if (candN === null || baseN === null) return { pValue: null, significant: false }
+  const inRange = (value: number, n: number): boolean => Number.isInteger(value) && value >= 0 && value <= n
   const candPass = typeof cand.passedCount === 'number'
     ? cand.passedCount
     : Math.round((cand.finalPassRate ?? 0) * candN)
-  const baseN = typeof oldCase.n === 'number' && Number.isInteger(oldCase.n) && oldCase.n > 0 ? oldCase.n : candN
   const basePass = typeof oldCase.passedCount === 'number' ? oldCase.passedCount : baseN
+  // A report is untrusted input: an out-of-range or fractional count must be a
+  // clean inconclusive verdict, not a RangeError out of the Fisher helper.
+  if (!inRange(candPass, candN) || !inRange(basePass, baseN)) return { pValue: null, significant: false }
   const pValue = fisherLowerTail(basePass, baseN, candPass, candN)
   return { pValue, significant: pValue <= SIGNAL_ALPHA }
 }

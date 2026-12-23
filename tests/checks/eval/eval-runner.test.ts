@@ -76,8 +76,8 @@ test('--list and --compare report expected exit codes cleanly', async () => {
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-cmp-cli-'))
   try {
-    const base = { cases: [{ caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, firstAttemptRate: 1, minefieldHits: 0 }] }
-    const good = { cases: [{ caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, firstAttemptRate: 1, minefieldHits: 0 }] }
+    const base = { cases: [{ caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, firstAttemptRate: 1, minefieldHits: 0, n: 5, passedCount: 5 }] }
+    const good = { cases: [{ caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, firstAttemptRate: 1, minefieldHits: 0, n: 5, passedCount: 5 }] }
     const bad = { cases: [{ caseId: 'c1', severity: 'core', passedAll: false, finalPassRate: 0, firstAttemptRate: 0, minefieldHits: 0, n: 5, passedCount: 0 }] }
     const noisy = { cases: [{ caseId: 'c1', severity: 'core', passedAll: false, finalPassRate: 0.67, firstAttemptRate: 0.67, minefieldHits: 0, n: 3, passedCount: 2 }] }
     fs.writeFileSync(path.join(tmp, 'noisy.json'), JSON.stringify(noisy))

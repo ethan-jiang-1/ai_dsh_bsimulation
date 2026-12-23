@@ -6,6 +6,7 @@
  *   --list                    List registered slices and evalSetSha
  *   --self-check              Keyless oracle, 23-slice Gold/No-op calibration, and DSH web replay smoke
  *   --compare <base> <cand>   Compare two JSON reports (conditional NFR, core flips, metamorphic drift)
+ *                             exit 0 pass, 1 blocked, 3 inconclusive (drop inside the noise band)
  *   [default]                 Run selected slices via DSH Web host composition (skips exit 0 if uncredentialed)
  */
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -51,6 +52,7 @@ Options:
   --list                     List registered slices and evalSetSha
   --self-check               Run keyless Oracle, slice Gold/No-op, and DSH replay smoke checks
   --compare <base> <cand>    Compare baseline vs candidate eval report JSON files
+                             (exit 0 pass, 1 blocked, 3 inconclusive: a drop inside the noise band)
   --case <id>                Run only the named slice id (repeatable)
   --repeat <n>               Trials per slice (default: 3; must be >= 3)
   --provider <id>            DSH provider (default: deepseek-official)

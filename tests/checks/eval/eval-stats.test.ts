@@ -117,6 +117,19 @@ test('a report recorded without trial counts cannot be judged: the flip is incon
   assert.equal(cmp.blockingRegression, false)
   assert.deepEqual(cmp.inconclusiveFlips.map(f => f.caseId), ['c1'])
   assert.equal(cmp.inconclusiveFlips[0]!.pValue, null)
+
+  // the baseline count is required too: fabricating it from the candidate would block
+  const candCounts = { cases: [{ caseId: 'c1', severity: 'core', passedAll: false, finalPassRate: 0.2, n: 5, passedCount: 1, minefieldHits: 0 }] }
+  const missingBase = compareEvalRuns(oldShape, candCounts)
+  assert.equal(missingBase.blockingRegression, false)
+  assert.equal(missingBase.inconclusiveFlips[0]!.pValue, null)
+
+  // a malformed count is a clean inconclusive verdict, not a RangeError
+  const badCounts = { cases: [{ caseId: 'c1', severity: 'core', passedAll: false, finalPassRate: 0.5, n: 3, passedCount: 4, minefieldHits: 0 }] }
+  const baseCounts = { cases: [{ caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, n: 3, passedCount: 3, minefieldHits: 0 }] }
+  const malformed = compareEvalRuns(baseCounts, badCounts)
+  assert.equal(malformed.blockingRegression, false)
+  assert.equal(malformed.inconclusiveFlips[0]!.pValue, null)
 })
 
 test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph regressions, and warns on retry masking', () => {
