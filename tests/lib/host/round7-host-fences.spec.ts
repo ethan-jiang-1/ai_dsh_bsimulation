@@ -47,7 +47,7 @@ function makeCase(ws: string, slug: string): string {
 function writeV4Session(home: string, sessionId: string, cwd: string, extraEvents: Record<string, unknown>[] = []): void {
   const dir = path.join(home, 'sessions', sessionId)
   fs.mkdirSync(dir, { recursive: true })
-  writeSessionEvents(path.join(dir, 'events.jsonl'), [
+  writeSessionEvents(path.join(dir, 'session.v4.jsonl'), [
     sessionHeader({ id: sessionId, cwd }),
     ...extraEvents,
   ])
