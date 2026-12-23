@@ -505,8 +505,8 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M47',
     name: 'host enterSession allows cross-workspace run binding',
     file: 'packages/bizsim-pack/src/host/workspace.ts',
-    from: '  if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }',
-    to: '  if (false && !runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }',
+    from: '  if (!runInsideWorkspace(normalizedRun, workspace)) return { error: `run ${normalizedRun} is outside ${workspace}/runs` }',
+    to: '  if (false && !runInsideWorkspace(normalizedRun, workspace)) return { error: `run ${normalizedRun} is outside ${workspace}/runs` }',
     suite: 'tests/lib/cockpit/routes-adversarial.spec.ts',
   },
   {
@@ -641,12 +641,12 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M64',
     name: 'egress copyWriteEntry skips explicit target directory (-t)',
     file: 'packages/bizsim-pack/src/hitl/egress.ts',
-    from: `  if (explicitDir !== '') {
-    const resolved = resolvedProtectedEntry(explicitDir, curDir, cases)
-    if (resolved) return resolved`,
-    to: `  if (false && explicitDir !== '') {
-    const resolved = resolvedProtectedEntry(explicitDir, curDir, cases)
-    if (resolved) return resolved`,
+    from: `      if (explicitDir === '') continue
+      const resolved = resolvedProtectedEntry(explicitDir, curDir, cases)
+      if (resolved) return resolved`,
+    to: `      if (false && explicitDir === '') continue
+      const resolved = resolvedProtectedEntry(explicitDir, curDir, cases)
+      if (resolved) return resolved`,
     suite: 'tests/hitl/write-fence-matrix.spec.ts',
   },
   {
