@@ -97,7 +97,7 @@ export const block = {
 
 /** CLI command for `bsim feedback <runDir> --text <text> ...`. */
 export const feedback = {
-  usage: 'bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--route <route>] [--evidence <ref>]',
+  usage: 'bsim feedback <runDir> --text <text> [--source human] [--disposition <state>] [--route <route>] [--evidence <ref>]',
   positionalMax: 1,
   flags: {
     text: { type: 'string', allowFlagLike: true },

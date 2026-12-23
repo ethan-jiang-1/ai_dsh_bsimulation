@@ -13,6 +13,7 @@ import {
   retryExhausted,
 } from '../../../packages/bizsim-pack/src/lib/decisions.ts'
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
+import { checkFrame } from '../../../packages/bizsim-pack/src/lib/gates/frame.ts'
 import { checkAssessment } from '../../../packages/bizsim-pack/src/lib/gates/assessment.ts'
 import { gateApplies, phaseGates } from '../../../packages/bizsim-pack/src/lib/gates/phase-gates.ts'
 import { readVersionedGateState } from '../../../packages/bizsim-pack/src/lib/gates/read-state.ts'
@@ -48,6 +49,10 @@ test('fails closed when state.json drops run_schema_version while RUN_RECORD dec
   assert.ok('early' in result && result.early)
   assert.equal(result.early.ok, false)
   assert.match(result.early.errors.join('; '), /run_schema_version/i)
+
+  const frameResult = checkFrame(runDir)
+  assert.equal(frameResult.ok, false)
+  assert.match(frameResult.errors.join('; '), /run_schema_version/i)
 })
 
 // BUG-1090
@@ -223,7 +228,7 @@ test('canonicalizes backticked source_id readiness when computing basisDigest', 
   writeBasis(runDir)
   const mdPath = path.join(runDir, 'basis/BASIS.md')
   const baseMd = fs.readFileSync(mdPath, 'utf8')
-  const backticked = baseMd.replace('| SRC-1 |', '| `SRC-1` |')
+  const backticked = baseMd.replace('| SRC-1 | bp |', '| `SRC-1` | bp |')
   fs.writeFileSync(mdPath, backticked, 'utf8')
   const before = basisDigest(runDir)
 
@@ -251,6 +256,14 @@ test('preserves executable mode on bin/bsim across exportCase and importCase', (
 test('refuses non-array provenance.decisions_recorded in writeBrief before normalizing', () => {
   const runDir = freshRun({ type: 'quick_review' })
   writeBasis(runDir)
+  write(runDir, 'decisions/DECISIONS.md', [
+    '# Decisions',
+    '',
+    '| id | type | phase | option | target | owner | status | note |',
+    '|---|---|---|---|---|---|---|---|',
+    '| DEC-001 | frame_run | intake | confirm | none | human | confirmed | ok |',
+    '',
+  ].join('\n'))
   write(runDir, 'assessment/DECISION.json', JSON.stringify({
     schema: 'decision-brief/1',
     provenance: { decisions_recorded: 'DEC-001' },
@@ -303,7 +316,7 @@ test('rejects flow-rate cash in runway and currency/scale/period on ltv margin a
 
 // BUG-1129
 test('rejects suffix-scaled currency tokens, invalid slash denominators, and conflicting periods', () => {
-  for (const bad of ['USDk', 'EUR/month/year', 'USD/USD', 'USD/abc']) {
+  for (const bad of ['USDk', '100 USDk', 'EUR/month/year', 'USD/USD', 'USD/abc', 'USD/yearfoo', 'USD/seatbelt', 'USD//month']) {
     assert.notEqual(unitVocabularyError(bad), null, `expected unitVocabularyError(${bad}) to be non-null`)
   }
   assert.equal(parseUnitSpec('USDk').currency, null)

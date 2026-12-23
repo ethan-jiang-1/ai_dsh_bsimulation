@@ -75,7 +75,7 @@ function flowWorkspaceRow(patch: unknown): boolean {
   const text = splitLines(patch)
     .map(line => (line.trim().charAt(0) === '#' ? '' : line))
     .join('\n')
-  return /^\s*-\s*\{[\s\S]*?\bid\s*:\s*['"]?workspace-controller\b/m.test(text)
+  return /^\s*-\s*\{[^}]*?\bid\s*:\s*['"]?workspace-controller\b/m.test(text)
 }
 
 function nonEmptyFlowArray(patch: unknown): boolean {

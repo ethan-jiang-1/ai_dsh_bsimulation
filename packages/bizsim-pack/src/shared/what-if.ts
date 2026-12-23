@@ -233,17 +233,19 @@ export function unitVocabularyError(raw: unknown): string | null {
   }
   const residue = UNIT_SCALE_RESIDUE.exec(chars.join(''))
   if (residue) return `unit "${text}" names an unrecognized scale token "${residue[0]}"`
-  if (/^[A-Z]{3}[kMB](?=$|[\s/])/i.test(text)) {
+  if (/(?:^|\s)[A-Z]{3}[kMB](?=$|[\s/])/i.test(text)) {
     return `unit "${text}" uses unsupported suffix magnitude scaling`
   }
-  const slashParts = text.split('/').map(part => part.trim()).filter(Boolean)
-  if (slashParts.length > 1) {
+  const rawSlashParts = text.split('/')
+  if (rawSlashParts.length > 1) {
+    const slashParts = rawSlashParts.map(part => part.trim())
+    if (slashParts.some(part => !part)) return `unit "${text}" has an empty slash qualifier`
     if (slashParts.length > 2) return `unit "${text}" has multiple slash-separated qualifiers`
     const denom = slashParts[1] ?? ''
     const denomLower = denom.toLowerCase()
-    const validPeriod = /^(?:years?|yr|yrs|yearly|annual|annually|quarters?|qtr|qtrs|quarterly|weeks?|wk|wks|weekly)/i.test(denomLower)
+    const validPeriod = /^(?:years?|yr|yrs|yearly|annual|annually|quarters?|qtr|qtrs|quarterly|weeks?|wk|wks|weekly)$/i.test(denomLower)
       || /^(?:days?|d|daily|months?|mo|mos|monthly|年|季|周|日|天|月)$/i.test(denomLower)
-    const validCount = /^(?:person|persons|people|head|heads|fte|customer|customers|user|users|seat|seats)/i.test(denomLower)
+    const validCount = /^(?:person|persons|people|head|heads|fte|customer|customers|user|users|seat|seats)$/i.test(denomLower)
       || /^(?:account|accounts|unit|units|order|orders|tx|txn|transactions?|人|户|单|件|个|名|位)$/i.test(denomLower)
     if (!validPeriod && !validCount) {
       return `unit "${text}" has invalid denominator "${denom}"`

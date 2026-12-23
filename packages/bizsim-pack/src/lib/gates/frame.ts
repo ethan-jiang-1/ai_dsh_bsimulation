@@ -85,6 +85,13 @@ function checkFrameInner(runDir: string): GateCheckResult {
     return { ok: false, errors: [`state: ${errorMessageOf(error)}`] }
   }
   if (!Number.isInteger(state.run_schema_version)) {
+    const effectiveVersion = effectiveStateSchemaVersion(runDir, state)
+    if (effectiveVersion !== null) {
+      return {
+        ok: false,
+        errors: [`state.json is missing run_schema_version while RUN_RECORD.md declares v${effectiveVersion}`],
+      }
+    }
     // The explicit-H0-confirm boundary applies to every schema: a legacy run
     // without a confirm row stays pending and cannot advance. No migration.
     const decision = latestDecision(runDir, 'frame_run', ['intake'])

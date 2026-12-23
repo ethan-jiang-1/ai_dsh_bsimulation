@@ -80,6 +80,10 @@ test('flags unsupported shape for --- prefix flow arrays and multiline flow rows
   assert.ok(flowDoc.unsupported !== null)
   const multiline = findBlockRow('- {\n  id: workspace-controller,\n  disabled: true\n}\n', 'workspace-controller')
   assert.ok(multiline.unsupported !== null)
+  // Cross-row boundary: an earlier unrelated flow row must not taint a later block row
+  const mixed = findBlockRow('- { id: other }\n- id: workspace-controller\n  disabled: true\n', 'workspace-controller')
+  assert.equal(mixed.unsupported, null)
+  assert.equal(mixed.found, true)
 })
 
 // BUG-1078
@@ -192,9 +196,17 @@ test('rejects invalid profile keys like ., .., and node_modules in readSetupRegi
     writeFile(path.join(home, 'bizsim', 'setup.json'), JSON.stringify({
       schema: 2,
       default_profile: badKey,
-      profiles: { [badKey]: { profile: badKey } },
+      profiles: {
+        [badKey]: {
+          home,
+          profile: badKey,
+          installSpec: 'dsh-bizsim-pack',
+          port: 3132,
+          pack: { name: 'dsh-bizsim-pack', version: '0.7.3', digest: 'a'.repeat(64) },
+        },
+      },
     }))
-    assert.throws(() => readSetupRegistry(home))
+    assert.throws(() => readSetupRegistry(home), /invalid profile key/i)
   }
 })
 
@@ -259,6 +271,7 @@ test('rejects bare https:// URL and invalid ISO-8601 timestamp in research recor
     '--quality', 'high',
   ])
   assert.notEqual(badUrl.status, 0)
+  assert.match(badUrl.stderr, /valid https URL/i)
 
   const badTime = bsim([
     'research', 'record', runDir,
@@ -270,6 +283,7 @@ test('rejects bare https:// URL and invalid ISO-8601 timestamp in research recor
     '--quality', 'high',
   ])
   assert.notEqual(badTime.status, 0)
+  assert.match(badTime.stderr, /ISO-8601/i)
 })
 
 // BUG-1087

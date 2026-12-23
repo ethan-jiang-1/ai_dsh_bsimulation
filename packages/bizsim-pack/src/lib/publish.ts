@@ -70,6 +70,7 @@ function migrationSource(runDir: string): string | null {
   if (isDirectoryPath(raw)) {
     const srcStateRes = readJsonObject(raw, 'state.json')
     if (!srcStateRes.ok) return null
+    if (typeof srcStateRes.value.run_id !== 'string' || srcStateRes.value.run_id !== expectedRunId) return null
     const srcSession = typeof srcStateRes.value.session_id === 'string' ? srcStateRes.value.session_id : null
     const allowedSessions = new Set<string>()
     if (typeof stateRes.value.session_id === 'string') allowedSessions.add(stateRes.value.session_id)
