@@ -38,7 +38,7 @@ A v5+ `assessment/DECISIONS.md` row filled with `"TBD"` across required columns 
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects draft/stop reviewer DEC-id and TBD placeholder cells in checkAssessment" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1097-assessment-settlement-accepts-draft-stop-reviewer-and-tbd`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1097-assessment-settlement-accepts-draft-stop-reviewer-and-tbd` -> RED (reverse patch) -> GREEN (clean HEAD at 88186969)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/assessment.ts a/packages/bizsim-pack/src/lib/gates/assessment.ts

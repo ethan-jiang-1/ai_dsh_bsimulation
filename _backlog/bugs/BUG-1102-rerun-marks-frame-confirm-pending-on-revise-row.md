@@ -38,7 +38,7 @@ Archived `history/iter-0/decisions/DECISIONS.md` with only `| DEC-001 | frame_ru
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "excludes confirmed frame_run revise/reject rows from archivedDecisionLines" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1102-rerun-marks-frame-confirm-pending-on-revise-row`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1102-rerun-marks-frame-confirm-pending-on-revise-row` -> RED (reverse patch) -> GREEN (clean HEAD at 88186969)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ledger.ts a/packages/bizsim-pack/src/lib/ledger.ts

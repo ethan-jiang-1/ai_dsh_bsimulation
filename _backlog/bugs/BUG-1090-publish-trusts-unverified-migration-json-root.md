@@ -38,7 +38,7 @@ A spoofed `logs/migration.json` pointing to an unrelated case lets a `deliverabl
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects spoofed and filesystem-root logs/migration.json with G17 containment" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1090-publish-trusts-unverified-migration-json-root`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1090-publish-trusts-unverified-migration-json-root` -> RED (reverse patch) -> GREEN (clean HEAD at 88186969)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/publish.ts a/packages/bizsim-pack/src/lib/publish.ts

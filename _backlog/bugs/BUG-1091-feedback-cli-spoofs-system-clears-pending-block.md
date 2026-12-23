@@ -38,7 +38,7 @@ Any caller invoking `bsim feedback --source system --text "block_disposition res
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "does not clear pending block request on spoofed system feedback row without confirmed DEC-id" tests/lib/gates/round7-gates-and-unit.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1091-feedback-cli-spoofs-system-clears-pending-block`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1091-feedback-cli-spoofs-system-clears-pending-block` -> RED (reverse patch) -> GREEN (clean HEAD at 88186969)
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/ledger.ts a/packages/bizsim-pack/scripts/bsim/commands/ledger.ts
