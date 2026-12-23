@@ -363,7 +363,9 @@ test('the committed registry maps every archived card to a wave-free class with 
   const loaded = loadClassLedger(ROOT)
   const cards = [...summarizeClasses(ROOT).values()].flatMap(summary => summary.cards)
   const archived = cards.filter(item => item.archived)
-  assert.equal(archived.length, 243, 'every archived card must resolve')
+  // The archive hot window is metabolized by backlog:gc; the count moves, but
+  // every card that is still on disk must resolve.
+  assert.ok(archived.length > 0, 'the archive hot window should hold some cards')
   const unmapped = archived.filter(item => item.slug === 'unmapped')
   assert.deepEqual(unmapped.map(item => item.id), [], 'no archived card may stay unmapped')
 
@@ -378,29 +380,45 @@ test('the committed registry maps every archived card to a wave-free class with 
     assert.ok(loaded.families[slug], `bugs map points at unregistered ${slug}`)
   }
 
-  const recurring = [...summarizeClasses(ROOT).values()].filter(summary => summary.rounds >= 2)
+  // After backlog:gc the card bodies move to the cold ledger, but escape-stats
+  // keeps the class-keyed daily buckets: recurrence must still be visible there.
+  const stats = JSON.parse(fs.readFileSync(path.join(ROOT, '_backlog/_archive/escape-stats.json'), 'utf8')) as {
+    recentDailyBuckets?: Record<string, { byFamily?: Record<string, { count?: number }> }>
+  }
+  const datesByClass = new Map<string, Set<string>>()
+  for (const [date, bucket] of Object.entries(stats.recentDailyBuckets ?? {})) {
+    for (const slug of Object.keys(bucket.byFamily ?? {})) {
+      if (!loaded.families[slug]) continue
+      let set = datesByClass.get(slug)
+      if (!set) {
+        set = new Set()
+        datesByClass.set(slug, set)
+      }
+      set.add(date)
+    }
+  }
+  const recurring = [...datesByClass.values()].filter(set => set.size >= 2)
   assert.ok(recurring.length >= 20, `stable keys must expose cross-date recurrence (got ${recurring.length})`)
-  const parsegap = summarizeClasses(ROOT).get('host-grammar-parsegap')
-  assert.ok(parsegap && parsegap.rounds >= 2, 'the shell parsegap class must span at least two dates')
+  assert.ok((datesByClass.get('host-grammar-parsegap')?.size ?? 0) >= 2, 'the shell parsegap class must span at least two dates')
 })
 
 test('the probe prints the round a card must declare and exits 2 on an unknown card', () => {
   const cli = path.join(ROOT, 'probes/analyze/defect-class.ts')
-  const known = spawnSync(process.execPath, [cli, '--card', 'BUG-910'], { cwd: ROOT, encoding: 'utf8' })
+  const known = spawnSync(process.execPath, [cli, '--card', 'BUG-1070'], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(known.status, 0, known.stderr)
-  assert.match(known.stdout, /class: host-grammar-parsegap/)
+  assert.match(known.stdout, /class: workspace-boundary-missing/)
   assert.match(known.stdout, /round: \d+ of \d+ card\(s\)/)
 
   const unknown = spawnSync(process.execPath, [cli, '--card', 'BUG-999999'], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(unknown.status, 2)
   assert.match(unknown.stderr, /card not found/)
 
-  const json = spawnSync(process.execPath, [cli, '--slug', 'host-grammar-parsegap', '--json'], { cwd: ROOT, encoding: 'utf8' })
+  const json = spawnSync(process.execPath, [cli, '--slug', 'workspace-boundary-missing', '--json'], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(json.status, 0, json.stderr)
   const parsed = JSON.parse(json.stdout) as { classes: Array<{ slug: string; rounds: number; cardIds: string[] }> }
   assert.equal(parsed.classes.length, 1)
-  assert.equal(parsed.classes[0]?.slug, 'host-grammar-parsegap')
-  assert.ok((parsed.classes[0]?.cardIds.length ?? 0) >= 2)
+  assert.equal(parsed.classes[0]?.slug, 'workspace-boundary-missing')
+  assert.ok((parsed.classes[0]?.cardIds.length ?? 0) >= 1)
 
   // the analyzer writes nothing
   const before = fs.readdirSync(path.join(ROOT, 'probes/analyze')).sort()

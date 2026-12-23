@@ -131,7 +131,12 @@ test('run-silent watchdog exits cleanly without orphaning sleep or converting ex
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'run-silent-watchdog-'))
   const listWatchdogSleeps = (): number[] => {
     const ps = spawnSync('ps', ['-ax', '-o', 'pid,command='], { encoding: 'utf8' })
-    return ps.stdout
+    // Some sandboxes refuse the setuid `ps` binary (EPERM); `pgrep` still lists
+    // the process table, so fall back to it rather than reading empty stdout.
+    const listing = ps.error
+      ? spawnSync('pgrep', ['-fl', 'sleep 47'], { encoding: 'utf8' }).stdout ?? ''
+      : ps.stdout ?? ''
+    return listing
       .split('\n')
       .map(line => line.trim())
       .filter(line => /\bsleep 47$/.test(line))
