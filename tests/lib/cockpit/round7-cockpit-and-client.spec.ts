@@ -305,7 +305,7 @@ test('rejects empty-string coercion and handles subnormal MIN_VALUE without NaN 
     basis: { counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 }, items: [
       { id: 'B-1', label: 'Cash', value: '', unit: 'EUR' },
       { id: 'B-2', label: 'Burn', value: '100', unit: 'EUR/month' },
-    ], truncated: false },
+    ] },
     sources: [],
     model: {
       derived: [{ metric_id: 'rw', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' } }],
@@ -324,7 +324,7 @@ test('rejects empty-string coercion and handles subnormal MIN_VALUE without NaN 
     basis: { counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 }, items: [
       { id: 'B-1', label: 'Tiny', value: String(Number.MIN_VALUE), unit: 'EUR' },
       { id: 'B-2', label: 'Burn', value: '100', unit: 'EUR/month' },
-    ], truncated: false },
+    ] },
     sources: [],
     model: {
       derived: [{ metric_id: 'rw', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' } }],

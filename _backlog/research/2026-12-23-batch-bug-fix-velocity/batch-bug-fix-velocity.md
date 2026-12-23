@@ -36,7 +36,7 @@ intent: 复盘 Waves 1-4 落地后 Round 6/7 批量修 bug 仍慢（~1/3 速度�
 - **结构原因**：在 [closeout-receipt.ts](../../../tools/dev/closeout-receipt.ts#L59) 中：
   - `DOCS_FIXED_ROOTS = ['docs', 'openspec', '_backlog', '_dist']`
   - 除 `test:client:whole` / `test:page` / `test:evidence` / `test:entry` 外，**`test:spec`（~64s）、`test:e2e`（~98s）、`verify*`、`test:checks` 全部绑在 `fullPassed`（`${docsDigest}::${commandKey}`）上！**
-  - 这意味着只要往 `_backlog/bugs/*.md` 写入反向补丁、或者往 `openspec/changes/*/tasks.md` 写入 `Delivery Record` 和评审记录，**哪怕一行代码没变，`docsDigest` 也会变，整轮 `test:spec` 和 `test:e2e` 收据缓存全部击穿**。
+  - 这意味着只要往 `_backlog/bugs/*.md` 写入反向补丁、或者往 change 目录下的 tasks.md 写入 `Delivery Record` 和评审记录，**哪怕一行代码没变，`docsDigest` 也会变，整轮 `test:spec` 和 `test:e2e` 收据缓存全部击穿**。
   - 这也是为什么 agent 倾向于手工跑 `git commit` + `verify:fast` + `openspec:archive`，绕开了 `closeout`。
 
 ### 根因 B：把反向补丁“静态拷贝”进 bug 卡，形成第二事实源（Refresh Tax）
