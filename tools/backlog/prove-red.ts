@@ -164,16 +164,15 @@ export function vitestCounts(out: unknown): { passed: number; failed: number; sk
 
 export function matchesFailure(red: { kind: RunnerSpec['kind']; out: string }, title: string): boolean {
   const clean = red.out.replace(ANSI_SGR_RE, '')
+  const lines = clean.split(/\r?\n/)
   if (red.kind === 'dom-replay') {
-    return clean.includes(title) && /fail|error|mismatch|overflow|overlap|assert/i.test(clean)
+    return lines.some(line => line.includes(title) && /\b(?:fail(?:ed|ure)?|error|mismatch|overflow|overlap|assert)\b/i.test(line))
   }
   const counts = vitestCounts(clean)
-  if (counts.failed > 0 && clean.includes(title)) {
-    const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    if (new RegExp(`^[ \\t]*(?:✓|✔|PASS\\b)[ \\t]+.*${escaped}`, 'm').test(clean)) return false
-    return true
-  }
-  return false
+  if (counts.failed <= 0) return false
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const failedLineRe = new RegExp(`(?:^[ \\t]*(?:×|FAIL\\b|AssertionError\\b).*${escaped}|>${escaped}(?:\\s|$)|>\\s+${escaped}(?:\\s|$))`)
+  return lines.some(line => failedLineRe.test(line))
 }
 
 function linkWorktreeSupport(root: string, worktree: string, needsVendorSymlink: boolean, needsClientBundle = false): void {

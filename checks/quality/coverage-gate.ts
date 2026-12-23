@@ -117,10 +117,8 @@ export function coverageProblems(
   if (entries === null) return [`coverage baseline has no ${scope === 'client' ? 'client' : ''} entries`]
   const exempt = baseline.exempt ?? {}
   const byFile = new Map<string, LcovRecord>()
-  const dupFiles = new Set<string>()
   for (const record of records) {
     if (byFile.has(record.file)) {
-      dupFiles.add(record.file)
       errors.push(`${record.file}: duplicate coverage SF record`)
       continue
     }

@@ -7,9 +7,34 @@ repo="$(cd "$here/../.." && pwd)"
 # Never inherit a global DSH_HOME: this wrapper always uses the isolated home
 # unless BSIM_DSH_HOME names another directory under the repo runtime.
 export DSH_HOME="${BSIM_DSH_HOME:-$repo/runtime/harness-home}"
-# Canonicalize before checking containment so `..` or symlinks cannot escape runtime/.
+# Canonicalize (including dangling symlinks) before checking containment so `..` or symlinks cannot escape runtime/.
 canon_runtime="$(node -e 'const fs=require("node:fs"),p=require("node:path");const r=p.resolve(process.argv[1]);console.log(fs.existsSync(r)?fs.realpathSync(r):r)' "$repo/runtime")"
-canon_home="$(node -e 'const fs=require("node:fs"),p=require("node:path");const t=p.resolve(process.argv[1]);let c=t;const tail=[];while(!fs.existsSync(c)&&c!==p.dirname(c)){tail.unshift(p.basename(c));c=p.dirname(c);}const base=fs.existsSync(c)?fs.realpathSync(c):c;console.log(tail.length?p.join(base,...tail):base)' "$DSH_HOME")"
+canon_home="$(node -e '
+const fs = require("node:fs"), p = require("node:path");
+function canon(target, depth = 0) {
+  if (depth > 40) process.exit(2);
+  let cur = p.resolve(target);
+  const parts = [];
+  while (true) {
+    let st = null;
+    try { st = fs.lstatSync(cur); } catch {}
+    if (st && st.isSymbolicLink()) {
+      const link = fs.readlinkSync(cur);
+      const next = p.isAbsolute(link) ? link : p.resolve(p.dirname(cur), link);
+      return canon(parts.length ? p.join(next, ...parts) : next, depth + 1);
+    }
+    if (st) {
+      const base = fs.realpathSync(cur);
+      return parts.length ? p.join(base, ...parts) : base;
+    }
+    const parent = p.dirname(cur);
+    if (parent === cur) return parts.length ? p.join(cur, ...parts) : cur;
+    parts.unshift(p.basename(cur));
+    cur = parent;
+  }
+}
+console.log(canon(process.argv[1]));
+' "$DSH_HOME")"
 case "$canon_home" in
   "$canon_runtime"/*) ;;
   *) echo "tools/dev/headless.sh: refusing DSH_HOME=$DSH_HOME (must be under $repo/runtime)" >&2; exit 2 ;;

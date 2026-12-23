@@ -55,4 +55,20 @@ test('rejects dotdot and symlink escapes in BSIM_DSH_HOME', async () => {
   })
   assert.equal(res.status, 2)
   assert.match(res.stderr, /refusing DSH_HOME/)
+
+  // Dangling symlink inside runtime/ pointing outside runtime/ must also be rejected.
+  const linkDir = path.join(ROOT, 'runtime', `bsim-dangling-link-${process.pid}`)
+  const targetOutside = path.join(ROOT, '..', `nonexistent-outside-${process.pid}`)
+  try {
+    fs.symlinkSync(targetOutside, linkDir)
+    const symRes = spawnSync('bash', [path.join(ROOT, 'tools/dev/headless.sh'), '--help'], {
+      cwd: ROOT,
+      env: { ...process.env, BSIM_DSH_HOME: path.join(linkDir, 'sub') },
+      encoding: 'utf8',
+    })
+    assert.equal(symRes.status, 2)
+    assert.match(symRes.stderr, /refusing DSH_HOME/)
+  } finally {
+    fs.rmSync(linkDir, { force: true })
+  }
 })
