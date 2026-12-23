@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-23
 type: Task
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:review-change-c
+review_note: Reviewed by subagent:review-change-c APPROVED after 2 review rounds (commits acb05a25, e6a9695e, then nit fix 24823adb). AC1: probes/eval/run.ts writeTrialTranscript + transcript report row, tests/checks/eval/eval-runner.test.ts; AC2: probes/eval/stats.ts wilsonInterval/fisherLowerTail/flipSignificance, tests/checks/eval/eval-stats.test.ts (3/3->2/3 inconclusive, 5/5->0/5 blocks, count-less reports inconclusive), --compare exit 3; AC3: docs/engineering/evaluation.md + openspec/policies/agent-eval-and-harness.md state the model-visible evidence declaration (a record requirement); AC4: pnpm verify PASS 32 gates (1 pre-existing archive warning), pnpm test:checks 945/947 with 2 pre-existing failures, pnpm probe:eval -- --self-check PASS 23 slices, pnpm openspec:check PASS.
 ---
 
 # Issue: 概率轨道证据：保留失败 transcript、inconclusive 带与模型可见资产的最低证据声明
 
-> 来源研究：[recurring-bug-prevention](../research/2026-12-23-recurring-bug-prevention/README.md)（根因 R5；实测：[2026-12-23-ledger-evidence.md](../research/2026-12-23-recurring-bug-prevention/2026-12-23-ledger-evidence.md) §7）
+> 来源研究：[recurring-bug-prevention](../../research/2026-12-23-recurring-bug-prevention/README.md)（根因 R5；实测：[2026-12-23-ledger-evidence.md](../../research/2026-12-23-recurring-bug-prevention/2026-12-23-ledger-evidence.md) §7）
 
 ## 问题与期望结果
 
@@ -119,4 +123,4 @@ type: Task
 
 ## 落地关联
 
-- change: `probabilistic-track-evidence` (proposed)
+- change: `probabilistic-track-evidence` (archived 2026-12-23)

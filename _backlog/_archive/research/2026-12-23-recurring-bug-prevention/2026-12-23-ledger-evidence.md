@@ -47,7 +47,7 @@ ls _backlog/_archive/bugs/*.md | wc -l                     # 243
 - 44 个 family 值中 **42 个以 `round<N>-` 开头**，覆盖 **201/243** 张卡；`none` 38 张；
   唯一与波次无关的具名 family 是 `placeholder-field-semantics`（4 张）。
 - **没有任何具名 family 跨两个日期**；唯一跨日的是 `none`（12-22 与 12-23）。
-- 「复发」在 243 张卡里出现 **0** 次；「同类」9 次；**196/243** 张卡正文引用了别的 BUG id
+- 「复发」在 243 张卡里出现 **0** 次；「同类」10 次（9 张卡）；**196/243** 张卡正文引用了别的 BUG id
   （其中 62 张引用了已不在盘的 BUG-001..876）。
 - 永久回归：**103 张卡的回归落在 16 个 `roundN-` 命名的测试文件**里——
   `round7-gates-and-unit.spec.ts` 16、`round4-field-semantics.spec.ts` 16、
@@ -94,7 +94,7 @@ ls _backlog/_archive/bugs/*.md | wc -l                     # 243
   指向 `checks`/`tools`/`probes`/`tests` 的：**30/243（12.3%）**。
 - 提到 `vendor/dsh` 的卡 **14** 张；提到 `presets/`/`skills/`/`scaffold/` 的卡 **5** 张
   （`BUG-957`、`BUG-958`、`BUG-1011`、`BUG-1050`、`BUG-1061`）。
-- 模型可见资产规模：5 个 preset patch + 9 个 `SKILL.md` + scaffold，合计约 **2000 行**。
+- 模型可见资产规模：5 个 preset patch + 12 个 `SKILL.md` + scaffold，合计 **2,275 行**。
 
 ## 6. 门禁、基线与账本
 

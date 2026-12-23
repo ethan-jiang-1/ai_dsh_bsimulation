@@ -28,7 +28,7 @@ intent: 把 pstack 04 的五层杠杆、三条反顾忌铁律与六道 eval 纪�
 | **L4** 盲测行为 Eval | `repeat>=3`、`pass@k`/`pass^k`、No-op 必失败 + Gold 必通过、over-refusal 反例、metamorphic 变体、全确定性 oracle（无 judge） | 约一半已有（纪律比 pstack 严） | `probes/eval/stats.ts:67-82,131-149`；`probes/eval/run.ts:594-628`；`probes/eval/oracle.ts:770-850` |
 | **L4** 落地前置（prompt 改动必须过 eval） | **无**。`presets/`/`skills/` 改动只路由到 `pack` 档静态门禁；唯一硬门禁是字节快照 | **对症，缺** | `tools/dev/lane-router.ts:127`；`checks/gates/surface-source.ts:28-46` |
 | **L5** 规则↔强制器对照表 | `CHARTER.md` 是弱化版（17 条 Invariant/Owner/Detector/Anti-pattern/Limit），但**没有「强制器 = 无」这一列**，也没有升维/删除铁律；`process.ts` 不校验 detector 是否真实存在 | **对症，缺关键一列** | `CHARTER.md:5,9-131`；`checks/gates/process.ts:100-141` |
-| **L5** A/B/C 盲测消融砍文档 | 无。模型可见资产仅约 2000 行 | **暂不适用**（收益低于机制成本） | 本题目 `2026-12-23-ledger-evidence.md` §5 |
+| **L5** A/B/C 盲测消融砍文档 | 无。模型可见资产仅 2,275 行 | **暂不适用**（收益低于机制成本） | 本题目 `2026-12-23-ledger-evidence.md` §5 |
 
 ## 2. 三条反顾忌铁律
 
@@ -68,4 +68,4 @@ intent: 把 pstack 04 的五层杠杆、三条反顾忌铁律与六道 eval 纪�
 | 异厂商盲评 / LLM judge | `R-054`；`agent-eval-and-harness.md` 禁止同族自评当阻塞门禁；无 judge 实现 | **不做** |
 | pstack 的 L1–L5 词汇 | 本仓 `L0–L4` 已是验收面（`evaluation.md:16-23`） | **落地必须换名**并在 `docs/glossary.md` 登记，否则一定混淆 |
 | 破壁验收加到每个 change | 与活跃研究 `batch-bug-fix-velocity` 的结论（实现 25% / 收尾 75%）直接冲突 | **只加在熔断类与 guarded seam 上**，并计入收尾预算 |
-| A/B/C 文档消融 | 模型可见资产仅约 2000 行 | **暂不做**；先做规则层减法 |
+| A/B/C 文档消融 | 模型可见资产仅 2,275 行 | **暂不做**；先做规则层减法 |
