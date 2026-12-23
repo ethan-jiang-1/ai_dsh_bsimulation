@@ -641,12 +641,8 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M64',
     name: 'egress copyWriteEntry skips explicit target directory (-t)',
     file: 'packages/bizsim-pack/src/hitl/egress.ts',
-    from: `      if (explicitDir === '') continue
-      const resolved = resolvedProtectedEntry(explicitDir, curDir, cases)
-      if (resolved) return resolved`,
-    to: `      if (false && explicitDir === '') continue
-      const resolved = resolvedProtectedEntry(explicitDir, curDir, cases)
-      if (resolved) return resolved`,
+    from: '  if (explicitDirs.length > 0) {',
+    to: '  if (false && explicitDirs.length > 0) {',
     suite: 'tests/hitl/write-fence-matrix.spec.ts',
   },
   {
