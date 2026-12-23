@@ -1137,6 +1137,8 @@ test('a fixed P1 card names a permanent regression that exists', () => {
     },
     bugs: {},
   }))
+  // the class row's asset must exist before the card is judged
+  write(root, 'tests/demo.spec.mjs', "import test from 'node:test';\ntest('a demo regression', () => {});\n")
   const card = (line: string, fix = 'fix-x'): string => `---
 status: 已落修
 opened: 2026-11-13
@@ -1162,6 +1164,7 @@ R.
 ## 修复编组
 
 - 编组: solo
+- 类别: placeholder-predicate-gap
 - 第几轮: 1
 - 升格: none
 

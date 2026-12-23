@@ -76,6 +76,7 @@
   `tests/checks/analyze/defect-class.test.ts` assertions failed the same way before the module landed.
 - 未执行的检查: `pnpm test:e2e` (no `.e2e.ts` file in 影响面), `pnpm test:client:whole`
   (no client file), `pnpm test:mutants` (no pack source), `pnpm test:coverage` (tools/docs-only change).
+- 删除项: `_backlog/AGENTS.md` 的旧 `修就绪` 守卫里「cluster 才要求非 `none` 的 kebab-case `family`，solo 不管」这一条被删除——它正是 12-05 记录的 24 小时退化根源（solo 卡永远不分类）；`docs/engineering/dev-loop.md` 里「每波结束登记新 family slug」这条文字职责被删除，换成 `修就绪` 之前的机械前置；`probes/analyze/README.md` 里「不要再加第二份 `bugs` 映射」这句被删除，因为注册表现在就是那份映射。
 - 归属文件: `tools/backlog/defect-class.ts`, `tools/backlog/move.ts`,
   `tools/backlog/templates/bug.md`, `checks/gates/openspec.ts`, `probes/analyze/defect-class.ts`,
   `probes/analyze/escape-rate.ts`, `probes/analyze/defect-families.json`, `probes/analyze/README.md`,

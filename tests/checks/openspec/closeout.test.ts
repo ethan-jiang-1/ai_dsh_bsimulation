@@ -217,11 +217,13 @@ test('carriedCards enforces ownership and strict per-card prove-red mutation evi
     const grouping = [
       '## 修复编组',
       '- 编组: solo',
+      '- 类别: shell-guard-parsegap',
       '- 第几轮: 1',
       '- 升格: none',
       '',
     ].join('\n')
     write(root, 'tests/checks/dev/sample.test.ts', "test('works', () => {})\n")
+    write(root, 'tests/hitl/bash-differential.e2e.ts', '// class asset\n')
     write(root, '_backlog/bugs/BUG-101.md', [
       '---',
       'status: 已落修',

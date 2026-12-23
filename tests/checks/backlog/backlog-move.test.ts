@@ -34,6 +34,8 @@ function registerClass(root: string, slug: string): void {
   const current: { schema: number; families: Record<string, unknown>; bugs: Record<string, string> } = fs.existsSync(file)
     ? JSON.parse(fs.readFileSync(file, 'utf8')) as { schema: number; families: Record<string, unknown>; bugs: Record<string, string> }
     : { schema: 1, families: {}, bugs: {} }
+  // a class row's asset must be a real file, or minting a class is free
+  write(root, 'tests/a.spec.ts', '// class asset\n')
   write(root, 'probes/analyze/defect-families.json', JSON.stringify({
     ...current,
     families: {
@@ -44,8 +46,16 @@ function registerClass(root: string, slug: string): void {
 }
 
 /** The `## 修复编组` block a ready card needs once the class gate is live. */
-function groupingBlock({ grouping = 'solo', round = 1, escalation = 'none', asset = null, reason = null }: {
+function groupingBlock({
+  grouping = 'solo',
+  slug = 'shell-guard-parsegap',
+  round = 1,
+  escalation = 'none',
+  asset = null,
+  reason = null,
+}: {
   grouping?: string
+  slug?: string
   round?: number
   escalation?: string
   asset?: string | null
@@ -55,6 +65,7 @@ function groupingBlock({ grouping = 'solo', round = 1, escalation = 'none', asse
     '## 修复编组',
     '',
     `- 编组: ${grouping}`,
+    `- 类别: ${slug}`,
     `- 第几轮: ${round}`,
     `- 升格: ${escalation}`,
     ...(asset ? [`- 升格资产: ${asset}`] : []),
@@ -411,7 +422,7 @@ family: ${family}
 
 Shared contract defect.
 
-${groupingBlock({ grouping, round })}
+${groupingBlock({ grouping, slug: family, round })}
 
 ## 修好判据
 
@@ -494,6 +505,7 @@ r
 ## 修复编组
 <!-- - 编组: cluster -->
 - 编组: solo
+- 类别: dsh-client-contract
 - 第几轮: 1
 - 升格: none
 ## 修好判据
@@ -546,7 +558,7 @@ ${claim}
 `)
 
   // a class with no earlier card is round 1 and needs only the declared round
-  const first = live('BUG-902', groupingBlock({ round: 1 }), 'placeholder-field-semantics')
+  const first = live('BUG-902', groupingBlock({ slug: 'placeholder-field-semantics', round: 1 }), 'placeholder-field-semantics')
   runMoveCard(root, { id: 'BUG-902', status: '修就绪' })
   assert.match(fs.readFileSync(first, 'utf8'), /^status: 修就绪$/m)
 
@@ -615,12 +627,12 @@ ${claim}
 
 - 永久回归: tests/fixture.spec.mjs :: r
 `)
-  make('BUG-911', groupingBlock({ round: 2, escalation: 'none' }))
+  make('BUG-911', groupingBlock({ slug: 'untrusted-parse-bounds', round: 2, escalation: 'none' }))
   assert.throws(
     () => runMoveCard(root, { id: 'BUG-911', status: '修就绪' }),
     /局部补丁理由/,
   )
-  const justified = make('BUG-912', groupingBlock({ round: 2, escalation: 'none', reason: 'the parser owner is vendor-side; a matrix cannot land here' }))
+  const justified = make('BUG-912', groupingBlock({ slug: 'untrusted-parse-bounds', round: 2, escalation: 'none', reason: 'the parser owner is vendor-side; a matrix cannot land here' }))
   runMoveCard(root, { id: 'BUG-912', status: '修就绪' })
   assert.match(fs.readFileSync(justified, 'utf8'), /^status: 修就绪$/m)
 })

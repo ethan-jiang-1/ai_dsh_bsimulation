@@ -13,12 +13,11 @@
  * `## 修复编组` block must declare, so the declared number is read from the
  * ledger instead of believed.
  */
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { exitOnEpipe } from './cli-io.ts'
-import { errorMessage, formatScalar, repoRoot } from '../../checks/gates/lib.ts'
+import { runProbeCli } from './cli-io.ts'
+import { formatScalar, repoRoot } from '../../checks/gates/lib.ts'
 import {
   bugIdOf,
+  canonicalBugId,
   loadClassLedger,
   readClassCards,
   roundOrdinal,
@@ -88,8 +87,9 @@ function toRow(summary: ClassSummary, root: string): ClassRow {
 function cardReport(root: string, cardId: string): Record<string, unknown> {
   const ledger = loadClassLedger(root)
   const cards = readClassCards(root, ledger)
-  const wanted = bugIdOf(cardId) ?? cardId
-  const card = cards.find(item => item.bugId === wanted || item.id === cardId || item.id.startsWith(`${cardId}-`))
+  // padding-insensitive, like the reader itself: `BUG-0910` and `BUG-910` are one card
+  const wanted = canonicalBugId(bugIdOf(cardId) ?? cardId) ?? cardId
+  const card = cards.find(item => (item.bugId && canonicalBugId(item.bugId) === wanted) || item.id === cardId || item.id.startsWith(`${cardId}-`))
   if (!card) throw new Error(`card not found: ${cardId}`)
   const summaries = summarizeClasses(root, ledger)
   const summary = summaries.get(card.slug)
@@ -182,7 +182,25 @@ function main(argv: readonly string[]): number {
     return 0
   }
   const summaries = summarizeClasses(root)
+  const ledger = loadClassLedger(root)
   let rows = [...summaries.values()].map(summary => toRow(summary, root))
+  // a registered class with no card yet is still inspectable
+  for (const [slug, def] of Object.entries(ledger.families)) {
+    if (summaries.has(slug)) continue
+    rows.push({
+      slug,
+      label: def.label ?? slug,
+      owner: def.owner ?? '-',
+      asset: def.asset ?? '-',
+      status: def.status ?? 'live',
+      registered: true,
+      count: 0,
+      rounds: 0,
+      dates: [],
+      regressionFiles: [],
+      cardIds: [],
+    })
+  }
   if (args.slug) {
     rows = rows.filter(row => row.slug === args.slug)
     if (rows.length === 0) throw new Error(`class not found: ${args.slug}`)
@@ -196,14 +214,4 @@ function main(argv: readonly string[]): number {
   return 0
 }
 
-process.stdout.on('error', exitOnEpipe)
-
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-if (isMain) {
-  try {
-    process.exitCode = main(process.argv.slice(2))
-  } catch (error) {
-    process.stderr.write(`defect-class: ${errorMessage(error)}\n`)
-    process.exitCode = 2
-  }
-}
+runProbeCli('defect-class', main, import.meta.url)

@@ -429,7 +429,7 @@
     "BUG-1034": "workspace-boundary-missing",
     "BUG-1035": "error-detail-leak",
     "BUG-1036": "error-detail-leak",
-    "BUG-1037": "unreadable-collapsed-to-absent",
+    "BUG-1037": "error-detail-leak",
     "BUG-1038": "ui-async-lifecycle",
     "BUG-1039": "client-derived-state-stale",
     "BUG-1040": "ui-async-lifecycle",

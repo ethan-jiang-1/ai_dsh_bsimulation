@@ -71,7 +71,18 @@ export function loadClassLedger(root: string): ClassLedger {
   if (typeof record.bugs === 'object' && record.bugs !== null) {
     for (const [key, value] of Object.entries(record.bugs as Record<string, unknown>)) {
       const id = canonicalBugId(key)
-      if (id && typeof value === 'string' && value.trim()) bugs[id] = value.trim()
+      if (!id || typeof value !== 'string' || !value.trim()) continue
+      const slug = value.trim()
+      // A mapping that is not a usable class key must not fall through to
+      // frontmatter: that would silently resurrect the wave-scoped value the
+      // registry exists to replace.
+      if (classSlugProblem(slug) !== null) {
+        throw new Error(
+          `${CLASS_LEDGER_REL}: bugs["${key}"] = "${slug}" is not a usable class key `
+          + '(wave-scoped, dated, ticked, or not kebab-case); fix the mapping',
+        )
+      }
+      bugs[id] = slug
     }
   }
   return { families, bugs }
@@ -115,6 +126,25 @@ export function resolveClass(cardId: string, fmFamily: string | null | undefined
   const raw = (fmFamily ?? '').replaceAll('`', '').trim()
   if (raw && raw.toLowerCase() !== 'none' && classSlugProblem(raw) === null) return raw
   return 'unmapped'
+}
+
+/** A repo-relative path that resolves to a regular file inside the repo. */
+export function assetFileProblem(root: string, raw: string | null | undefined): string | null {
+  const value = (raw ?? '').replaceAll('`', '').trim()
+  if (!value) return 'is empty'
+  if (path.isAbsolute(value)) return `"${value}" is absolute; name a repo-relative file`
+  if (value.split(/[\\/]/).includes('..')) return `"${value}" escapes the repo`
+  const full = path.resolve(root, value)
+  const rel = path.relative(root, full)
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return `"${value}" resolves outside the repo`
+  let stat: fs.Stats
+  try {
+    stat = fs.statSync(full)
+  } catch {
+    return `"${value}" does not exist`
+  }
+  if (!stat.isFile()) return `"${value}" is not a regular file`
+  return null
 }
 
 /** One bug card reduced to what class attribution needs. */
@@ -214,18 +244,30 @@ export function summarizeClasses(root: string, ledger: ClassLedger = loadClassLe
 
 /**
  * Which round of its class a card is: the number of distinct dates in the class
- * up to and including the card's own date. A wave that opens ten cards on one
+ * up to and including the card's own date. A wave that opens ten cards in one
  * day is one round, not ten recurrences.
+ *
+ * A **live** card always counts every archived date of its class, whatever its
+ * own `opened` says: `opened` is author-written, so counting only the dates up
+ * to it would let a third round be reset to a first one by editing one
+ * frontmatter line. Live siblings still order among themselves by date.
  */
 export function roundOrdinal(summary: ClassSummary | undefined, card: ClassCard): number {
-  if (!summary || !card.opened) return 1
-  const upTo = summary.dates.filter(date => date <= card.opened)
-  return Math.max(1, upTo.length)
+  if (!summary) return 1
+  if (card.archived) {
+    return Math.max(1, summary.dates.filter(date => date <= card.opened).length)
+  }
+  const archivedDates = new Set(summary.cards.filter(item => item.archived && item.opened).map(item => item.opened))
+  const liveDates = new Set(
+    summary.cards.filter(item => !item.archived && item.opened && item.opened <= card.opened).map(item => item.opened),
+  )
+  return Math.max(1, archivedDates.size + liveDates.size)
 }
 
 /** The `- …:` lines a card declares under `## 修复编组`. */
 export interface ClassClaim {
   grouping: string | null
+  declaredClass: string | null
   round: number | null
   escalation: string | null
   escalationAsset: string | null
@@ -271,6 +313,7 @@ export function readClassClaim(text: string): ClassClaim {
   const round = roundRaw === null ? null : Number(roundRaw.replaceAll('`', '').trim())
   return {
     grouping: classField(body, '编组'),
+    declaredClass: classField(body, '类别'),
     round: Number.isInteger(round) && round !== null && round > 0 ? round : null,
     escalation: classField(body, '升格'),
     escalationAsset: classField(body, '升格资产'),
@@ -308,6 +351,13 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
   if (problem) return [`family ${problem}`]
   if (!required) return errors
 
+  // A card with no usable `opened` is invisible to its own class: the round is a
+  // function of dates, so an undated card would silently read as round 1.
+  const opened = (card.fm.opened ?? '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(opened)) {
+    errors.push(`opened "${opened || 'missing'}" must be YYYY-MM-DD; the class round is counted from dates`)
+  }
+
   const ledger = loadClassLedger(root)
   const declared = (card.fm.family ?? '').replaceAll('`', '').trim()
   const slug = resolveClass(card.id, card.fm.family, ledger)
@@ -338,10 +388,23 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
         `${CLASS_LEDGER_REL} families["${slug}"] has placeholder ${missing.join('/')}; a class row needs a real label, owner, asset, and status (not \`-\`, the slug itself, or \`live\`)`,
       )
     }
+    // Minting a class must not be free: a row whose asset does not exist is a
+    // name, not a defense, and it would reset the round count to 1.
+    const assetProblem = assetFileProblem(root, def.asset)
+    if (assetProblem) {
+      errors.push(`${CLASS_LEDGER_REL} families["${slug}"].asset ${assetProblem}; a class row must point at a real file`)
+    }
   }
 
   const claim = readClassClaim(card.text)
   if (!claim.grouping) errors.push('## 修复编组 needs `- 编组: <solo | cluster>`')
+  if (!claim.declaredClass) {
+    errors.push('## 修复编组 needs `- 类别: <family slug>`; it must equal frontmatter `family`')
+  } else if (claim.declaredClass.replaceAll('`', '').trim() !== declared) {
+    errors.push(
+      `## 修复编组 类别 "${claim.declaredClass.replaceAll('`', '').trim()}" disagrees with frontmatter family "${declared}"`,
+    )
+  }
   if (claim.round === null) {
     errors.push('## 修复编组 needs `- 第几轮: <n>`; read it with `pnpm probe:defect-class --card <card-id>`')
   }
@@ -377,11 +440,12 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
         )
       }
     } else {
-      const asset = (claim.escalationAsset ?? '').replaceAll('`', '').trim()
-      if (!asset) {
-        errors.push(`## 修复编组 needs \`- 升格资产: <path>\` for 升格 "${claim.escalation}"`)
-      } else if (!fs.existsSync(path.join(root, asset))) {
-        errors.push(`## 修复编组 升格资产 "${asset}" does not exist; the escalation must point at a real asset`)
+      const assetProblem = assetFileProblem(root, claim.escalationAsset)
+      if (assetProblem) {
+        errors.push(
+          `## 修复编组 升格资产 ${assetProblem}; an escalation must point at a repo-relative file that exists `
+          + `(for 升格 "${claim.escalation.replaceAll('`', '').trim()}")`,
+        )
       }
     }
   }

@@ -19,6 +19,8 @@ import {
 import { ROOT, tempRoot, write } from '../../helpers/paths.ts'
 
 function ledger(root: string, families: Record<string, unknown>, bugs: Record<string, string> = {}): void {
+  // a class row's asset must be a real file, or minting a class is free
+  write(root, 'tests/a.spec.ts', '// class asset\n')
   write(root, CLASS_LEDGER_REL, JSON.stringify({ schema: 1, families, bugs }))
 }
 
@@ -63,7 +65,7 @@ test('a class key is mechanism-named: wave, date, ticket and shape tokens are re
 
 test('the registry lookup is padding-insensitive and survives a malformed file', () => {
   const root = tempRoot()
-  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'a', status: 'seeded' } }, { 'BUG-074': 'fam-a' })
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } }, { 'BUG-074': 'fam-a' })
   const loaded = loadClassLedger(root)
   assert.deepEqual(Object.keys(loaded.bugs), ['BUG-74'])
   assert.equal(resolveClass('BUG-0074-thing', 'none', loaded), 'fam-a')
@@ -84,7 +86,7 @@ test('the registry wins over a wave-scoped frontmatter value, and an unregistere
 
 test('a round is a distinct date, so one wave of ten cards is one round and three dates are three', () => {
   const root = tempRoot()
-  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'a', status: 'seeded' } })
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } })
   const archive = (id: string, opened: string): void => {
     card(root, `_backlog/_archive/bugs/${id}.md`, `---
 status: 已修
@@ -120,10 +122,10 @@ r
 
 test('the class gate refuses an unregistered slug, a placeholder row, and a card the registry contradicts', () => {
   const root = tempRoot()
-  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'a', status: 'seeded' } })
-  const grouping = '## 修复编组\n- 编组: solo\n- 第几轮: 1\n- 升格: none\n'
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } })
+  const grouping = '## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 1\n- 升格: none\n'
   const errorsFor = (family: string, status = '修就绪', text = READY_CARD(family, grouping)): string[] =>
-    classGateErrors(root, { id: 'BUG-1', text, fm: { family }, status })
+    classGateErrors(root, { id: 'BUG-1', text, fm: { family, opened: '2026-12-23' }, status })
 
   assert.deepEqual(errorsFor('fam-a'), [])
   assert.match(errorsFor('fam-b').join('; '), /is not registered/)
@@ -136,13 +138,13 @@ test('the class gate refuses an unregistered slug, a placeholder row, and a card
 
   // the registry is the authority: a card that disagrees with it is red
   ledger(root, {
-    'fam-a': { label: 'A', owner: 'o', asset: 'a', status: 'seeded' },
-    'fam-b': { label: 'B', owner: 'o', asset: 'a', status: 'seeded' },
+    'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' },
+    'fam-b': { label: 'B', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' },
   }, { 'BUG-1': 'fam-b' })
   assert.match(errorsFor('fam-a').join('; '), /disagrees with .*maps this bug to "fam-b"/)
 
   // an unclassified live card cannot dodge the recurrence gate
-  ledger(root, { unclassified: { label: 'U', owner: 'o', asset: 'a', status: 'seeded' } })
+  ledger(root, { unclassified: { label: 'U', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } })
   assert.match(errorsFor('unclassified').join('; '), /`unclassified` is a historical bucket/)
 
   // 调查中 may still be unclassified: the class is unknown before diagnosis
@@ -151,7 +153,7 @@ test('the class gate refuses an unregistered slug, a placeholder row, and a card
 
 test('the declared round must match the ledger, and a third local patch is refused', () => {
   const root = tempRoot()
-  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'a', status: 'seeded' } })
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } })
   for (const [id, opened] of [['BUG-900', '2026-12-21'], ['BUG-901', '2026-12-22']] as const) {
     card(root, `_backlog/_archive/bugs/${id}.md`, `---
 status: 已修
@@ -173,33 +175,33 @@ r
   const errorsFor = (grouping: string): string[] => {
     const text = READY_CARD('fam-a', grouping)
     card(root, '_backlog/bugs/BUG-902.md', text)
-    return classGateErrors(root, { id: 'BUG-902', text, fm: { family: 'fam-a' }, status: '修就绪' })
+    return classGateErrors(root, { id: 'BUG-902', text, fm: { family: 'fam-a', opened: '2026-12-23' }, status: '修就绪' })
   }
 
-  assert.match(errorsFor('## 修复编组\n- 编组: solo\n').join('; '), /needs `- 第几轮: <n>`/)
-  assert.match(errorsFor('## 修复编组\n- 编组: solo\n- 第几轮: 1\n- 升格: none\n').join('; '), /declares 第几轮 1 but the ledger says 3/)
+  assert.match(errorsFor('## 修复编组\n- 编组: solo\n- 类别: fam-a\n').join('; '), /needs `- 第几轮: <n>`/)
+  assert.match(errorsFor('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 1\n- 升格: none\n').join('; '), /declares 第几轮 1 but the ledger says 3/)
   assert.match(
-    errorsFor('## 修复编组\n- 编组: solo\n- 第几轮: 3\n- 升格: none\n- 局部补丁理由: already differential\n').join('; '),
+    errorsFor('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: none\n- 局部补丁理由: already differential\n').join('; '),
     /a third local patch is refused/,
   )
   assert.match(
-    errorsFor('## 修复编组\n- 编组: solo\n- 第几轮: 3\n- 升格: pbt\n').join('; '),
-    /needs `- 升格资产: <path>`/,
+    errorsFor('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: pbt\n').join('; '),
+    /升格资产 is empty/,
   )
   assert.match(
-    errorsFor('## 修复编组\n- 编组: solo\n- 第几轮: 3\n- 升格: pbt\n- 升格资产: tests/missing.spec.ts\n').join('; '),
+    errorsFor('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: pbt\n- 升格资产: tests/missing.spec.ts\n').join('; '),
     /does not exist/,
   )
   assert.match(
-    errorsFor('## 修复编组\n- 编组: solo\n- 第几轮: 3\n- 升格: not-a-known-escalation\n').join('; '),
+    errorsFor('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: not-a-known-escalation\n').join('; '),
     /is not one of/,
   )
   write(root, 'tests/hitl/bash-differential.e2e.ts', '// asset\n')
   assert.deepEqual(
-    errorsFor('## 修复编组\n- 编组: solo\n- 第几轮: 3\n- 升格: differential-oracle\n- 升格资产: tests/hitl/bash-differential.e2e.ts\n'),
+    errorsFor('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: differential-oracle\n- 升格资产: tests/hitl/bash-differential.e2e.ts\n'),
     [],
   )
-  assert.deepEqual(errorsFor('## 修复编组\n- 第几轮: 3\n- 升格: differential-oracle\n- 升格资产: tests/hitl/bash-differential.e2e.ts\n'), [
+  assert.deepEqual(errorsFor('## 修复编组\n- 类别: fam-a\n- 第几轮: 3\n- 升格: differential-oracle\n- 升格资产: tests/hitl/bash-differential.e2e.ts\n'), [
     '## 修复编组 needs `- 编组: <solo | cluster>`',
   ])
 })
@@ -221,6 +223,78 @@ test('readClassClaim reads both colon forms and isLocalEscalation names the loca
   assert.equal(isLocalEscalation('局部'), true)
   assert.equal(isLocalEscalation(null), true)
   assert.equal(isLocalEscalation('pbt'), false)
+})
+
+
+test('the round cannot be reset by backdating, and an escalation asset must be a repo file', () => {
+  const root = tempRoot()
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } })
+  for (const [id, opened] of [['BUG-900', '2026-12-21'], ['BUG-901', '2026-12-22']] as const) {
+    card(root, `_backlog/_archive/bugs/${id}.md`, `---
+status: 已修
+opened: ${opened}
+severity: P1
+fix: fix-${id}
+family: fam-a
+---
+
+# ${id}
+
+## 根因
+
+r
+`)
+  }
+  const live = (id: string, opened: string, grouping: string): string[] => {
+    const text = READY_CARD('fam-a', grouping, opened)
+    card(root, `_backlog/bugs/${id}.md`, text)
+    return classGateErrors(root, { id, text, fm: { family: 'fam-a', opened }, status: '修就绪' })
+  }
+
+  // backdating `opened` must not turn a third round into a first one
+  const backdated = live('BUG-902', '2026-12-01', '## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 1\n- 升格: none\n')
+  assert.match(backdated.join('; '), /declares 第几轮 1 but the ledger says 3/)
+  assert.match(backdated.join('; '), /a third local patch is refused/)
+
+  // a missing or malformed `opened` is refused here too, so both callers agree
+  const undated = classGateErrors(root, {
+    id: 'BUG-903',
+    text: READY_CARD('fam-a', '## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 1\n- 升格: none\n'),
+    fm: { family: 'fam-a' },
+    status: '修就绪',
+  })
+  assert.match(undated.join('; '), /opened "missing" must be YYYY-MM-DD/)
+
+  // an escalation asset must be a repo-relative regular file
+  for (const [asset, pattern] of [
+    ['.', /is not a regular file|resolves outside the repo/],
+    ['../../etc/hosts', /escapes the repo/],
+    ['/etc/hosts', /is absolute/],
+    ['tests', /is not a regular file/],
+  ] as const) {
+    const errors = live('BUG-904', '2026-12-23', `## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: pbt\n- 升格资产: ${asset}\n`)
+    assert.match(errors.join('; '), pattern, `asset ${asset} must be refused`)
+  }
+
+  // a class row whose asset does not exist is a name, not a defense
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/gone.spec.ts', status: 'seeded' } })
+  const ghost = live('BUG-905', '2026-12-23', '## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: pbt\n- 升格资产: tests/a.spec.ts\n')
+  assert.match(ghost.join('; '), /families\["fam-a"\]\.asset "tests\/gone\.spec\.ts" does not exist/)
+
+  // `类别` must equal frontmatter `family`
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } })
+  const mismatched = live('BUG-906', '2026-12-23', '## 修复编组\n- 编组: solo\n- 类别: some-other-class\n- 第几轮: 3\n- 升格: pbt\n- 升格资产: tests/a.spec.ts\n')
+  assert.match(mismatched.join('; '), /类别 "some-other-class" disagrees with frontmatter family "fam-a"/)
+})
+
+test('a registry mapping that is not a usable class key is an error, not a silent fallback', () => {
+  const root = tempRoot()
+  write(root, CLASS_LEDGER_REL, JSON.stringify({
+    schema: 1,
+    families: { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } },
+    bugs: { 'BUG-900': 'Round3-Wave-Scoped' },
+  }))
+  assert.throws(() => loadClassLedger(root), /is not a usable class key/)
 })
 
 test('the committed registry maps every archived card to a wave-free class with real metadata', () => {

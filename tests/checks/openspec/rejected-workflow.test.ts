@@ -341,10 +341,11 @@ test('backlog:move emits non-blocking advisory when ready card has no rejected-r
   write(root, 'probes/analyze/defect-families.json', JSON.stringify({
     schema: 1,
     families: {
-      'loose-value-coercion': { label: 'permissive coercion', owner: 'src/lib/state.ts', asset: 'tests/lib/run/run.spec.ts', status: 'seeded' },
+      'loose-value-coercion': { label: 'permissive coercion', owner: 'src/lib/state.ts', asset: 'tests/a.spec.mjs', status: 'seeded' },
     },
     bugs: {},
   }))
+  write(root, 'tests/a.spec.mjs', "import test from 'node:test';\ntest('case', () => {});\n")
   write(root, '_backlog/issues/2026-12-04-no-check.md', [
     '---',
     'status: 推敲中',
@@ -438,6 +439,7 @@ test('backlog:move emits non-blocking advisory when ready card has no rejected-r
     '',
     '## 修复编组',
     '- 编组: solo',
+    '- 类别: loose-value-coercion',
     '- 第几轮: 1',
     '- 升格: none',
     '',
