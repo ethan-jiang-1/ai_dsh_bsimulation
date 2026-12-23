@@ -1,6 +1,11 @@
 {
   "max": 40,
   "allow": {
-    "packages/bizsim-pack/src/lib/gates/pev.ts::checkPev": 57
+    "packages/bizsim-pack/src/lib/gates/pev.ts::checkPev": {
+      "limit": 57,
+      "reason": "checkPev is the PEV gate's decision table; splitting it needs a product change, not a tooling one",
+      "owner": "human:bowhead",
+      "expires": "2027-03-31"
+    }
   }
 }

@@ -70,6 +70,8 @@ const FOCUS_FIELDS = [
 ] as const
 const ROUTING_FIELDS = ['single home', 'discovery entry', 'earliest capture layer'] as const
 const DELIVERY_FIELDS = ['外部行为', '影响面', '验收面', '证据等级', '实际跑了什么', '未执行的检查'] as const
+/** The subtraction obligation: what this change deleted, or why it could not yet. */
+export const SUBTRACTION_FIELD = '删除项' as const
 const OBSERVABLE_FIELDS = ['入口', '看到', '反例'] as const
 const PROOF_FIELDS = ['证据坐标', '先红检查'] as const
 
@@ -1506,6 +1508,17 @@ export function checkChangeShape(
           else if (!(label === '台阶' && /^n\/a\b/i.test(value.trim())) && isPlaceholderValue(value)) {
             errors.push(`Delivery Record.${label} is a placeholder`)
           }
+        }
+      }
+      if (revision >= 4) {
+        const value = field(stripComments(delivery), SUBTRACTION_FIELD)
+        if (!value) {
+          errors.push(
+            `Delivery Record.${SUBTRACTION_FIELD} is empty — name the rule, doc sentence, gate, or lane this change made `
+            + 'redundant and deleted, or say why nothing could be deleted yet',
+          )
+        } else if (isPlaceholderValue(value)) {
+          errors.push(`Delivery Record.${SUBTRACTION_FIELD} is a placeholder`)
         }
       }
       const face = field(stripComments(delivery), '验收面')

@@ -19,6 +19,8 @@ export interface CoverageIgnoreConfig {
   lines?: number[]
   reason?: string
   remove?: string
+  owner?: string
+  expires?: string
 }
 
 export interface CoverageFileEntry {
@@ -29,6 +31,8 @@ export interface CoverageFileEntry {
 export interface CoverageExemptEntry {
   reason?: string
   remove?: string
+  owner?: string
+  expires?: string
 }
 
 export interface CoverageBaseline {
@@ -87,7 +91,49 @@ function lineLabel(lines: number[]): string {
   return lines.length > 8 ? `${head}, … (${lines.length} total)` : head
 }
 
-function ignoreConfig(file: string, entry: CoverageFileEntry | undefined, errors: string[]): Set<number> {
+/** `YYYY-MM-DD`; an exemption or ignore must say when it stops being allowed. */
+export const EXPIRY_DATE = /^\d{4}-\d{2}-\d{2}$/
+/** The owner an exemption names: a human, not a team or a placeholder. */
+export const OWNER_ID = /^human:\s*\S+/
+
+export interface ExemptionClock {
+  /** Today as `YYYY-MM-DD`; injected so a suite never depends on the wall clock. */
+  now?: string | undefined
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/**
+ * The two locks an exemption must carry beyond its reason: a named human owner
+ * and an expiry date. An undated exemption is a permanent hole; a renewal is a
+ * decision someone has to make in the open.
+ */
+export function exemptionLockErrors(
+  label: string,
+  entry: { owner?: string | undefined; expires?: string | undefined },
+  clock: ExemptionClock = {},
+): string[] {
+  const errors: string[] = []
+  const owner = (entry.owner ?? '').trim()
+  if (!owner) errors.push(`${label}: needs an owner (human:<name>)`)
+  else if (!OWNER_ID.test(owner)) errors.push(`${label}: owner "${owner}" must be human:<name>`)
+  const expires = (entry.expires ?? '').trim()
+  if (!expires) errors.push(`${label}: needs an expiry date (YYYY-MM-DD)`)
+  else if (!EXPIRY_DATE.test(expires)) errors.push(`${label}: expires "${expires}" must be YYYY-MM-DD`)
+  else if (expires < (clock.now ?? today())) {
+    errors.push(`${label}: expired on ${expires}; renew it deliberately (owner + new date) or remove the exemption`)
+  }
+  return errors
+}
+
+function ignoreConfig(
+  file: string,
+  entry: CoverageFileEntry | undefined,
+  errors: string[],
+  clock: ExemptionClock = {},
+): Set<number> {
   const ignore = entry?.ignore
   if (!ignore) return new Set()
   const lines = Array.isArray(ignore.lines) ? ignore.lines : []
@@ -101,13 +147,18 @@ function ignoreConfig(file: string, entry: CoverageFileEntry | undefined, errors
   if (new Set(lines).size !== lines.length) errors.push(`${file}: ignore lines must be unique`)
   if (!(ignore.reason ?? '').trim()) errors.push(`${file}: ignore needs a reason`)
   if (!(ignore.remove ?? '').trim()) errors.push(`${file}: ignore needs a removal condition`)
+  errors.push(...exemptionLockErrors(`${file}: ignore`, ignore, clock))
   return new Set(lines.filter(line => Number.isInteger(line) && line > 0))
 }
 
 export function coverageProblems(
   records: LcovRecord[],
   baseline: CoverageBaseline | null | undefined,
-  { productFiles = [], scope = 'files' }: { productFiles?: string[]; scope?: 'files' | 'client' } = {},
+  {
+    productFiles = [],
+    scope = 'files',
+    now,
+  }: { productFiles?: string[]; scope?: 'files' | 'client'; now?: string } = {},
 ): string[] {
   const errors: string[] = []
   if (!baseline || baseline.format !== 3) {
@@ -147,7 +198,7 @@ export function coverageProblems(
       errors.push(`${file}: ledger needs a non-negative maxUncovered`)
       continue
     }
-    const ignored = ignoreConfig(file, target, errors)
+    const ignored = ignoreConfig(file, target, errors, { now })
     const uncovered = record.uncoveredLines.filter(line => !ignored.has(line))
     if (uncovered.length > target.maxUncovered) {
       errors.push(`${file}: ${uncovered.length} uncovered line(s) exceed the ledger's ${target.maxUncovered} (${lineLabel(uncovered)})`)
@@ -161,6 +212,7 @@ export function coverageProblems(
     if (!productFiles.includes(file)) errors.push(`${file}: exemption is not a product file`)
     if (!(entry.reason ?? '').trim()) errors.push(`${file}: exemption needs a reason`)
     if (!(entry.remove ?? '').trim()) errors.push(`${file}: exemption needs a removal condition`)
+    errors.push(...exemptionLockErrors(`${file}: exemption`, entry, { now }))
     if (entries[file]) errors.push(`${file}: cannot be exempt and measured at once`)
   }
 

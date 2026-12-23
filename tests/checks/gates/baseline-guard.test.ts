@@ -38,7 +38,7 @@ interface SampleBaselines {
   }
   complexity: {
     max: number
-    allow: Record<string, number>
+    allow: Record<string, { limit: number; reason: string; owner: string; expires: string }>
   }
   lintRuleset: {
     format: number
@@ -48,6 +48,11 @@ interface SampleBaselines {
       rules: Record<string, string>
     }>
   }
+}
+
+/** A dated, owned allowlist entry: the only shape the guards accept. */
+function debt(limit: number, expires = '2027-03-31'): { limit: number; reason: string; owner: string; expires: string } {
+  return { limit, reason: 'decision table split needs a product change', owner: 'human:bowhead', expires }
 }
 
 function sampleBaselines(): SampleBaselines {
@@ -70,7 +75,7 @@ function sampleBaselines(): SampleBaselines {
     },
     complexity: {
       max: 40,
-      allow: { 'packages/bizsim-pack/src/lib/state.ts::validateState': 46 },
+      allow: { 'packages/bizsim-pack/src/lib/state.ts::validateState': debt(46) },
     },
     lintRuleset: {
       format: 1,
@@ -164,8 +169,8 @@ test('baselineRelaxationProblems catches all three baseline relaxation classes',
   // 3. Complexity relaxation: raised max, raised allow entry, or new debt entry
   const compRelaxed = structuredClone(base)
   compRelaxed.complexity.max = 45
-  compRelaxed.complexity.allow['packages/bizsim-pack/src/lib/state.ts::validateState'] = 52
-  compRelaxed.complexity.allow['packages/bizsim-pack/src/lib/new.ts::fn'] = 48
+  compRelaxed.complexity.allow['packages/bizsim-pack/src/lib/state.ts::validateState'] = debt(52)
+  compRelaxed.complexity.allow['packages/bizsim-pack/src/lib/new.ts::fn'] = debt(48)
   const compErrs = baselineRelaxationProblems({ base, current: compRelaxed }).join('\n')
   assert.match(compErrs, /max complexity raised 40 -> 45/)
   assert.match(compErrs, /validateState raised 46 -> 52/)
@@ -181,7 +186,7 @@ test('baselineRelaxationProblems allows tightening across all three baselines', 
   tightenedHost.maxUncovered = 2
   tightened.mutants = { format: 1, total: 55, killed: 55, survivors: [] }
   tightened.complexity.max = 35
-  tightened.complexity.allow['packages/bizsim-pack/src/lib/state.ts::validateState'] = 42
+  tightened.complexity.allow['packages/bizsim-pack/src/lib/state.ts::validateState'] = debt(42)
   assert.deepEqual(baselineRelaxationProblems({ base, current: tightened }), [])
 })
 
@@ -228,7 +233,7 @@ test('baselineRelaxationProblems caps maxUncovered on newly added host and clien
     assert.match(blocked.errors.join('\n'), /new file maxUncovered \(9\) exceeds cap 8/)
     assert.match(blocked.errors.join('\n'), /new file maxUncovered \(13\) exceeds cap 12/)
 
-    const waived = checkBaselineGuard(tmp, { baseRef: 'HEAD', allowRelax: 'approved new parser waiver' })
+    const waived = checkBaselineGuard(tmp, { baseRef: 'HEAD', allowRelax: `${BASELINE_PATHS.coverage}: approved new parser waiver` })
     assert.equal(waived.ok, true)
     assert.match((waived.warnings ?? []).join('\n'), /acknowledged \(approved new parser waiver\)/)
   } finally {
@@ -262,7 +267,7 @@ test('checkBaselineGuard compares against git baseRef and supports explicit allo
     assert.equal(red.ok, false)
     assert.match(red.errors.join('\n'), /max complexity raised 40 -> 45/)
 
-    const acked = checkBaselineGuard(tmp, { baseRef: 'HEAD', allowRelax: 'reviewed by user' })
+    const acked = checkBaselineGuard(tmp, { baseRef: 'HEAD', allowRelax: `${BASELINE_PATHS.complexity}: reviewed by user` })
     assert.equal(acked.ok, true)
     assert.match((acked.warnings ?? []).join('\n'), /acknowledged \(reviewed by user\)/)
   } finally {
@@ -357,11 +362,24 @@ test('the registered baseline-guard gate fails a relaxed baseline without an exp
     assert.equal(red.ok, false, 'the registered gate must compare the working tree against the committed baseline')
     assert.match(red.errors.join('\n'), /maxUncovered raised 4 -> 44/)
 
-    // A recorded reason still downgrades to a warning (CI --strict-warnings keeps it red).
-    process.env.BSIM_ALLOW_BASELINE_RELAX = 'approved by the baseline owner'
+    // A grant naming this baseline still downgrades its own relaxation to a
+    // warning (CI --strict-warnings keeps it red); a free-text reason no longer
+    // waives anything.
+    process.env.BSIM_ALLOW_BASELINE_RELAX = `${BASELINE_PATHS.coverage}: approved by the baseline owner`
     const waived = entry[1](tmp)
     assert.equal(waived.ok, true, waived.errors.join('; '))
     assert.match((waived.warnings ?? []).join('\n'), /acknowledged \(approved by the baseline owner\)/)
+    delete process.env.BSIM_ALLOW_BASELINE_RELAX
+
+    // A grant for another baseline must not waive this one, and an unknown path
+    // is an error rather than a silent no-op.
+    process.env.BSIM_ALLOW_BASELINE_RELAX = `${BASELINE_PATHS.mutants}: unrelated waiver`
+    const other = entry[1](tmp)
+    assert.equal(other.ok, false, 'a grant for another baseline must not waive this relaxation')
+    process.env.BSIM_ALLOW_BASELINE_RELAX = 'free text is no longer a grant'
+    const unknown = entry[1](tmp)
+    assert.equal(unknown.ok, false)
+    assert.match(unknown.errors.join('\n'), /is not a baseline; grant one of/)
     delete process.env.BSIM_ALLOW_BASELINE_RELAX
 
     // Without git the comparison cannot run; that must be a named warning, never a silent pass.
@@ -512,7 +530,7 @@ test('checkBaselineGuard catches lint-ruleset downgrades against git base and re
     fs.writeFileSync(path.join(tmp, BASELINE_PATHS.lintRuleset), `${JSON.stringify(base.lintRuleset, null, 2)}\n`, 'utf8')
     const retired = path.join(tmp, 'checks/quality/no-unknown-casts.baseline.json')
     fs.writeFileSync(retired, '{"casts":[]}\n', 'utf8')
-    const redRetired = checkBaselineGuard(tmp, { baseRef: 'HEAD', allowRelax: 'waiver cannot revive retired ledger' })
+    const redRetired = checkBaselineGuard(tmp, { baseRef: 'HEAD', allowRelax: `${BASELINE_PATHS.mutants}: waiver cannot revive retired ledger` })
     assert.equal(redRetired.ok, false, 'retired zero-debt baseline must fail non-waivably')
     assert.match(redRetired.errors.join('\n'), /no-unknown-casts\.baseline\.json.*retired zero-debt baseline must not be recreated/)
   } finally {

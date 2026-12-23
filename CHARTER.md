@@ -15,7 +15,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** `<workspace>/runs/case-<slug>/state.json` is written by `bsim` only. The Lead session is created on the project workspace; the run is its bound working directory.
 - **Owner:** [run/protocol spec](openspec/specs/run/protocol/spec.md).
-- **Detector:** structure gate + the CLI tamper test.
+- **Detector:** `packages/bizsim-pack/src/lib/gates/structure.ts` + `tests/cli/surface.e2e.ts` (observes a tampered state without rewriting it) + `tests/cli/calc.e2e.ts`.
 - **Limit:** a coherent hand edit that also repairs `CURRENT.md` and the digests is not distinguishable from a legitimate write without a trusted external log. Do not claim more.
 - **Anti-pattern:** a second state file, or a checker that writes state.
 
@@ -23,14 +23,14 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** wrong types, wrong columns, and prose where a section is required must fail; a gate returns data, never a raw fs exception.
 - **Owner:** the gate and its requirement in `openspec/specs/`.
-- **Detector:** a negative test per gate; fixtures are minimal-realistic.
+- **Detector:** `checks/quality/gate-red-proofs.ts` (one red-capable test per registered gate, diffed both ways) + `tests/checks/verify/local-gates.test.ts`.
 - **Anti-pattern:** `has(text, 'section')` for a heading, empty-array-only checks, `not_<column>` accepted as `<column>`, or a gate that has never caught a violation.
 - **Policy:** [evidence and claims](openspec/policies/evidence-and-claims.md).
 
 ## 4. A proof names the assertion and matches the public seam
 
 - **Invariant:** every requirement in `docs/reference/spec-trace.md` points at a test that goes red if the requirement regressed and exercises that capability's public entry (`runGate` or CLI for `run-gates`, never an internal helper suite — the former `core/` subjects, matched by name under `tests/lib/`); mutant baselines follow the same rule.
-- **Owner:** [spec-trace](docs/reference/spec-trace.md) + `checks/gates/openspec.ts` (`seamProofErrors`).
+- **Owner / Detector:** [spec-trace](docs/reference/spec-trace.md) + `checks/gates/openspec.ts` (its seamProofErrors predicate).
 - **Limit:** the guard checks proof existence and seam layer, not semantic strength of every THEN; `pnpm test:mutants` narrows that gap on canonical defects.
 - **Anti-pattern:** proving a `run-gates` rule or mutant only against an internal helper suite, or a substring that proves a nearby behavior.
 - **Policy:** [evidence and claims](openspec/policies/evidence-and-claims.md).
@@ -46,7 +46,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** H0/H1/H2 are recorded as decision rows; an operator-prepared answer is `operator`.
 - **Owner:** [run/protocol spec](openspec/specs/run/protocol/spec.md) + [human decision boundaries](openspec/policies/human-decision-boundaries.md).
-- **Detector:** the decisions ledger and human review.
+- **Detector:** 无（H0/H1 记录是流程性的，见 Limit；裁决权在人工，任何门禁绿都不等于人的决定）
 - **Limit:** H0/H1 recording is procedural, not fully gated; a green gate is never a human decision.
 - **Tier:** L4 human review is release acceptance, not a per-change R&D gate ([R-054](openspec/rejected/repo.md#r-054)); R&D is L0-L3.
 
@@ -69,7 +69,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** a run's manual is a versioned copy; when it drifts, `bsim status` warns first.
 - **Owner:** run-protocol + [run manual](packages/bizsim-pack/scaffold/AGENTS.md) (pack scaffold).
-- **Detector:** the manual-drift warning and the run audit.
+- **Detector:** `packages/bizsim-pack/src/lib/manual.ts` (its describeManualDrift warning, surfaced by `bsim status`) + `tests/lib/case/portability.e2e.ts`.
 - **Anti-pattern:** a reviewed run still following a stale manual contract.
 
 ## 10. Every interface string is bilingual from the first commit
@@ -83,7 +83,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** `.spec.ts` in-process, `.e2e.ts` spawns the product, `.entry.ts` real entry, `tests/checks/**/*.test.ts` policy tests (no overlap). Use live E2E to discover cross-layer risks, never as the default regression home; demote every finding to the cheapest deterministic seam using `vendor/dsh` production runtimes (`SlotRegistry`, `cordis-plugin-include`, Cordis HMR `dispose()`, `dsh-llm-replay`) instead of fake runtimes or repeated-spawn E2E.
 - **Owner:** [docs/engineering/testing.md](docs/engineering/testing.md#explore-at-the-top-demote-the-defense) + `checks/test/lanes.ts`.
-- **Detector:** `suite-discovery.test.ts`, `dsh-plugin-lifecycle.spec.ts`, `dsh-bundle-composition.spec.ts`, `pnpm test:mutants`, `dom-replay.ts`.
+- **Detector:** `suite-discovery.test.ts`, `dsh-plugin-lifecycle.spec.ts`, `dsh-bundle-composition.spec.ts`, `pnpm test:mutants`, `probes/e2e/dom-replay.ts`.
 - **Anti-pattern:** `*.proc.test.ts`; blocking CI on exploratory browser/LLM scripts; fake React/fake `ctx` where DSH's real runtime runs in-process; repeating multi-process CLI fixture setup per test.
 
 ## 12. One artifact channel — fail-closed grammar and contained writes
@@ -104,7 +104,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** agent behavior claims pin `(model snapshot, pack digest, eval SHA)`, isolate read-only per-trial snapshots (`Rc` + `Mb = 0`, Minefield, first-attempt, `repeat >= 3` `pass^k`/conditional NFR), keep uncalibrated or same-family LLM judges out of blocking gates, guard test/coverage/mutant baselines against silent relaxation, and metabolize prompt/rule crutches atop `vendor/dsh` primitives.
 - **Owner:** [evaluation](docs/engineering/evaluation.md) + [testing](docs/engineering/testing.md).
-- **Detector:** `pnpm verify` (`process`, `host-boundary`, `vendor`, `baseline-guard`) + `pnpm test` (`executedTests > 0`, `lane-grammar`, `recorded-turn-replay`, `dsh-agent-loop-host`) + `pnpm test:mutants` + `pnpm probe:trajectory` + `pnpm probe:escape-rate` + `pnpm probe:eval -- --self-check` + `pnpm probe:surface-audit` + `tools/dev/run-silent.sh`.
+- **Detector:** `pnpm verify` (`process`, `host-boundary`, `vendor`, `baseline-guard`) + `pnpm test` (`tests/checks/test/executed-guard.test.ts`, `tests/checks/test/lane-ssot.test.ts`, `tests/evidence/recorded-turn-replay.e2e.ts`, `tests/lib/host/dsh-agent-loop-host.spec.ts`) + `pnpm test:mutants` + `pnpm probe:trajectory` + `pnpm probe:escape-rate` + `pnpm probe:eval -- --self-check` + `pnpm probe:surface-audit` + `tools/dev/run-silent.sh`.
 - **Limit:** L0–L3.5 harness gates and rule-metabolism detectors are live; with-key L3.5 evals remain credential-gated (`SKIP` when unset) and L4 / [T-023](openspec/triggers.md) remains human-owned.
 - **Anti-pattern:** `n=1` ship claims, silent baseline loosening, flake-masking sleeps/retries, or parallel non-DSH eval harnesses.
 - **Policy:** [agent evaluation and harness metabolism](openspec/policies/agent-eval-and-harness.md).
@@ -127,7 +127,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 ## 17. Designed paths put no approval card in front of the user
 
 - **Invariant:** every BizSim-driven path — dev launch/restart and agent operations, product launch/activation, and product runtime (Lead sessions, the `bsim` CLI, the cockpit client, presets/skills/scaffold copy) — confines reads, writes, and commands to the bound workspace and isolated home so that, under the host default file policy (`workspace-write`, approval=ask), no step submits a host approval card; the pack hides `ui-permission`, so a card is an unactionable dead end for the user. Governed product questions (`basis_authorize`, `research_approve`, H0–H2) are not host cards and stay. Unforeseeable host/OS reality may ask only through the metered valve: in conversation, bilingual, named, recorded, and metabolized back to a zero-card path — never as a designed step.
-- **Owner / Detector:** [zero-approval-runtime policy](openspec/policies/zero-approval-runtime.md) + [host-boundary spec](openspec/specs/platform/host-boundary/spec.md); `pnpm verify` (`host-boundary` gate, zero-approval scan) + the e2e turn probe's zero-`approval/asked`-card assertion over a real launch + one turn.
+- **Owner / Detector:** [zero-approval-runtime policy](openspec/policies/zero-approval-runtime.md) + [host-boundary spec](openspec/specs/platform/host-boundary/spec.md); `pnpm verify` (`host-boundary` gate, zero-approval scan) + `probes/e2e/session.ts` (asserts zero approval cards over a real launch + one turn).
 - **Anti-pattern:** calling `plugin_manager` at runtime, copy recommending `danger-full-access`/`auto-approval`, workspace-escaping writes, "let the user approve" as a workaround, or a recurring extreme situation that is never metabolized.
 ## See also
 

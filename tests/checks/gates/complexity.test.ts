@@ -2,11 +2,25 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { analyzeComplexity, checkComplexity } from '../../../checks/gates/complexity.ts'
-import { tempDir } from '../../helpers/paths.ts'
+import { analyzeComplexity, checkComplexity, complexityProblems, type ComplexityAllowEntry } from '../../../checks/gates/complexity.ts'
+import { tempDir, write } from '../../helpers/paths.ts'
 
+/** A dated, owned allowlist entry: the only shape the gate accepts. */
+function debt(limit: number, extra: Record<string, string> = {}): ComplexityAllowEntry {
+  write(root, 'tests/a.spec.ts', '// asset\n')
+  return {
+    limit,
+    reason: 'the decision table cannot be split without a product change',
+    owner: 'human:bowhead',
+    expires: '2027-03-31',
+    ...extra,
+  }
+}
+
+let root = ''
 function tmp() {
-  return tempDir('bsim-cx-')
+  root = tempDir('bsim-cx-')
+  return root
 }
 
 const BUSY = [
@@ -33,7 +47,7 @@ test('a matching allowlist entry keeps the gate green', () => {
   fs.writeFileSync(path.join(root, 'busy.mjs'), BUSY)
   const result = checkComplexity(root, {
     files: ['busy.mjs'],
-    budget: { max: 3, allow: { 'busy.mjs::busy': 5 } },
+    budget: { max: 3, allow: { 'busy.mjs::busy': debt(5) } },
   })
   assert.deepEqual(result, { ok: true, errors: [] })
 })
@@ -43,7 +57,7 @@ test('an allowlist entry that grows past its budget fails', () => {
   fs.writeFileSync(path.join(root, 'busy.mjs'), BUSY)
   const result = checkComplexity(root, {
     files: ['busy.mjs'],
-    budget: { max: 3, allow: { 'busy.mjs::busy': 4 } },
+    budget: { max: 3, allow: { 'busy.mjs::busy': debt(4) } },
   })
   assert.match(result.errors.join('\n'), /exceeds allowlist 4/)
 })
@@ -53,7 +67,7 @@ test('a stale allowlist entry fails', () => {
   fs.writeFileSync(path.join(root, 'busy.mjs'), BUSY)
   const result = checkComplexity(root, {
     files: ['busy.mjs'],
-    budget: { max: 3, allow: { 'busy.mjs::gone': 10 } },
+    budget: { max: 3, allow: { 'busy.mjs::gone': debt(10) } },
   })
   assert.match(result.errors.join('\n'), /does not match a function/)
 })
@@ -63,7 +77,7 @@ test('an entry inside the max is reported as removable', () => {
   fs.writeFileSync(path.join(root, 'busy.mjs'), BUSY)
   const result = checkComplexity(root, {
     files: ['busy.mjs'],
-    budget: { max: 10, allow: { 'busy.mjs::busy': 5 } },
+    budget: { max: 10, allow: { 'busy.mjs::busy': debt(5) } },
   })
   assert.match(result.errors.join('\n'), /remove the allowlist entry/)
 })
@@ -79,4 +93,29 @@ test('a nested anonymous function gets a stable enclosing key', () => {
   assert.ok(nested)
   assert.equal(nested.key, 'outer.mjs::outer/anonymous#1')
   assert.equal(nested.complexity, 3)
+})
+
+test('a bare-number allowlist entry is refused: an undated, unowned debt', () => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'busy.mjs'), BUSY)
+  const rows = analyzeComplexity(root, { files: ['busy.mjs'] })
+  // `complexityProblems` takes an unknown budget on purpose: this is the shape a
+  // pre-object ledger still has on disk.
+  const errors = complexityProblems(rows, { max: 3, allow: { 'busy.mjs::busy': 5 } })
+  assert.match(errors.join('\n'), /must be \{ limit, reason, owner, expires \}/)
+})
+
+test('an allowlist entry needs an owner and an expiry, and an expired one is red', () => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'busy.mjs'), BUSY)
+  const rows = analyzeComplexity(root, { files: ['busy.mjs'] })
+  const noOwner = complexityProblems(rows, { max: 3, allow: { 'busy.mjs::busy': { limit: 5, reason: 'r', expires: '2027-03-31' } } })
+  assert.match(noOwner.join('\n'), /needs an owner \(human:<name>\)/)
+
+  const expired = complexityProblems(
+    rows,
+    { max: 3, allow: { 'busy.mjs::busy': { limit: 5, reason: 'r', owner: 'human:bowhead', expires: '2020-01-01' } } },
+    { now: '2026-12-23' },
+  )
+  assert.match(expired.join('\n'), /expired on 2020-01-01/)
 })

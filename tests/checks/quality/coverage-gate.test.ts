@@ -75,14 +75,22 @@ test('a file above its ledger fails, naming the lines', () => {
   assert.match(errors.join('\n'), /2 uncovered line\(s\) exceed the ledger's 1 \(4, 7\)/)
 })
 
-test('an ignored dead line is filtered from the count and needs a reason and removal condition', () => {
+const LOCKS = { owner: 'human:bowhead', expires: '2027-03-31' }
+
+test('an ignored dead line is filtered from the count and needs a reason, removal condition, owner and expiry', () => {
   const reviewed = (ignore: CoverageIgnoreConfig): CoverageBaseline => baseline({ [FILE]: { maxUncovered: 1, ignore } })
-  const ok = reviewed({ lines: [7], reason: 'unreachable guard', remove: 'when the guard is removed' })
-  assert.deepEqual(coverageProblems([record], ok, { productFiles: [FILE] }), [])
-  const noReason = reviewed({ lines: [7], remove: 'when the guard is removed' })
+  const ok = reviewed({ lines: [7], reason: 'unreachable guard', remove: 'when the guard is removed', ...LOCKS })
+  assert.deepEqual(coverageProblems([record], ok, { productFiles: [FILE], now: '2026-12-23' }), [])
+  const noReason = reviewed({ lines: [7], remove: 'when the guard is removed', ...LOCKS })
   assert.match(coverageProblems([record], noReason, { productFiles: [FILE] }).join('\n'), /ignore needs a reason/)
-  const noRemove = reviewed({ lines: [7], reason: 'unreachable guard' })
+  const noRemove = reviewed({ lines: [7], reason: 'unreachable guard', ...LOCKS })
   assert.match(coverageProblems([record], noRemove, { productFiles: [FILE] }).join('\n'), /ignore needs a removal condition/)
+  const noOwner = reviewed({ lines: [7], reason: 'unreachable guard', remove: 'when the guard is removed', expires: '2027-03-31' })
+  assert.match(coverageProblems([record], noOwner, { productFiles: [FILE] }).join('\n'), /needs an owner \(human:<name>\)/)
+  const noExpiry = reviewed({ lines: [7], reason: 'unreachable guard', remove: 'when the guard is removed', owner: 'human:bowhead' })
+  assert.match(coverageProblems([record], noExpiry, { productFiles: [FILE] }).join('\n'), /needs an expiry date/)
+  const expired = reviewed({ lines: [7], reason: 'unreachable guard', remove: 'when the guard is removed', owner: 'human:bowhead', expires: '2020-01-01' })
+  assert.match(coverageProblems([record], expired, { productFiles: [FILE], now: '2026-12-23' }).join('\n'), /expired on 2020-01-01/)
 })
 
 test('ignore lines must be unique positive integers', () => {
@@ -129,12 +137,14 @@ test('total branch coverage below the floor fails', () => {
   assert.match(coverageProblems([record], base, { productFiles: [FILE] }).join('\n'), /total branch coverage 80% is below floor 90%/)
 })
 
-test('an exemption needs a reason and a removal condition, and cannot also be measured', () => {
-  const ok = baseline({}, { exempt: { [FILE]: { reason: 'external runner', remove: 'TODO(owner): when the runner lands' } } })
-  assert.deepEqual(coverageProblems([], ok, { productFiles: [FILE] }), [])
-  const noReason = baseline({}, { exempt: { [FILE]: { remove: 'TODO(x)' } } })
+test('an exemption needs a reason, a removal condition, an owner and an expiry, and cannot also be measured', () => {
+  const ok = baseline({}, { exempt: { [FILE]: { reason: 'external runner', remove: 'TODO(owner): when the runner lands', ...LOCKS } } })
+  assert.deepEqual(coverageProblems([], ok, { productFiles: [FILE], now: '2026-12-23' }), [])
+  const noReason = baseline({}, { exempt: { [FILE]: { remove: 'TODO(x)', ...LOCKS } } })
   assert.match(coverageProblems([], noReason, { productFiles: [FILE] }).join('\n'), /needs a reason/)
-  const both = baseline({ [FILE]: { maxUncovered: 3 } }, { exempt: { [FILE]: { reason: 'x', remove: 'y' } } })
+  const noLocks = baseline({}, { exempt: { [FILE]: { reason: 'x', remove: 'y' } } })
+  assert.match(coverageProblems([], noLocks, { productFiles: [FILE] }).join('\n'), /needs an owner|needs an expiry/)
+  const both = baseline({ [FILE]: { maxUncovered: 3 } }, { exempt: { [FILE]: { reason: 'x', remove: 'y', ...LOCKS } } })
   assert.match(coverageProblems([record], both, { productFiles: [FILE] }).join('\n'), /cannot be exempt and measured/)
 })
 

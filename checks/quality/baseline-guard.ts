@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { errorMessage, formatScalar, repoRoot, type GateOutcome } from '../gates/lib.ts'
 import { UNKNOWN_CASTS_BASELINE_PATH } from '../gates/verify-no-unknown-casts.ts'
 import { LINT_RULESET_BASELINE } from './lint-ruleset.ts'
+import { exemptionLockErrors } from './coverage-gate.ts'
 
 export const BASELINE_PATHS = {
   coverage: 'checks/quality/coverage-baseline.json',
@@ -72,6 +73,7 @@ function validateIgnoreEntry(scopeLabel: string, file: string, ignore: unknown, 
   if (!formatScalar(rec.remove).trim()) {
     errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${file}): ignore needs a remove condition`)
   }
+  errors.push(...exemptionLockErrors(`${BASELINE_PATHS.coverage} (${scopeLabel} ${file}): ignore`, rec))
 }
 
 function checkStaticCoverage(coverage: unknown, errors: string[]): void {
@@ -107,6 +109,7 @@ function checkStaticCoverage(coverage: unknown, errors: string[]): void {
     if (!formatScalar(rec.remove).trim()) {
       errors.push(`${BASELINE_PATHS.coverage} (exempt ${file}): exemption needs a remove condition`)
     }
+    errors.push(...exemptionLockErrors(`${BASELINE_PATHS.coverage} (exempt ${file}): exemption`, rec))
   }
 }
 
@@ -141,11 +144,34 @@ function checkStaticComplexity(complexity: unknown, errors: string[]): void {
     errors.push(`${BASELINE_PATHS.complexity}: allow must be an object`)
     return
   }
-  for (const [fn, limit] of Object.entries(allow)) {
-    if (!Number.isInteger(limit) || Number(limit) <= max) {
-      errors.push(`${BASELINE_PATHS.complexity} (${fn}): allowlist value (${String(limit)}) must be an integer > max (${max})`)
+  for (const [fn, raw] of Object.entries(allow)) {
+    const limit = allowlistLimit(raw)
+    if (limit === null) {
+      errors.push(
+        `${BASELINE_PATHS.complexity} (${fn}): allowlist entry must be { limit, reason, owner, expires } — `
+        + 'a bare number is an undated, unowned debt',
+      )
+      continue
     }
+    if (!Number.isInteger(limit) || limit <= max) {
+      errors.push(`${BASELINE_PATHS.complexity} (${fn}): allowlist limit (${limit}) must be an integer > max (${max})`)
+    }
+    if (!isPlainRecord(raw)) continue
+    if (!formatScalar(raw.reason).trim()) errors.push(`${BASELINE_PATHS.complexity} (${fn}): allowlist needs a reason`)
+    errors.push(...exemptionLockErrors(`${BASELINE_PATHS.complexity} (${fn}): allowlist`, raw))
   }
+}
+
+/** The integer limit of an allowlist entry, or null when the entry is not an object. */
+export function allowlistLimit(raw: unknown): number | null {
+  if (!isPlainRecord(raw)) return null
+  const limit = raw.limit
+  return typeof limit === 'number' && Number.isInteger(limit) ? limit : null
+}
+
+/** The pre-object allowlist shape: a bare integer. */
+function legacyAllowLimit(raw: unknown): number {
+  return typeof raw === 'number' && Number.isInteger(raw) ? raw : 0
 }
 
 export interface BaselineBundle {
@@ -310,12 +336,22 @@ function checkComplexityRelaxation(baseRaw: unknown, currRaw: unknown, errors: s
   }
   const baseAllow = isPlainRecord(baseRaw.allow) ? baseRaw.allow : {}
   const currAllow = isPlainRecord(currRaw.allow) ? currRaw.allow : {}
-  for (const [fn, rawLimit] of Object.entries(currAllow)) {
-    const limit = typeof rawLimit === 'number' ? rawLimit : 0
+  for (const [fn, rawEntry] of Object.entries(currAllow)) {
+    const limit = allowlistLimit(rawEntry) ?? 0
     if (baseAllow[fn] !== undefined) {
-      const oldLimit = typeof baseAllow[fn] === 'number' ? baseAllow[fn] : 0
+      // A legacy bare number and an object entry are the same debt: compare the
+      // limits, not the shapes, so migrating to the dated form is not read as a
+      // loosening.
+      const oldLimit = allowlistLimit(baseAllow[fn]) ?? legacyAllowLimit(baseAllow[fn])
       if (limit > oldLimit) {
         errors.push(`${BASELINE_PATHS.complexity}: allowlist for ${fn} raised ${oldLimit} -> ${limit} (${RELAX_HINT})`)
+      }
+      // Kicking the can is a relaxation too: an expiry that moves later buys
+      // time the debt did not earn.
+      const oldExpires = isPlainRecord(baseAllow[fn]) ? formatScalar(baseAllow[fn].expires).trim() : ''
+      const newExpires = isPlainRecord(rawEntry) ? formatScalar(rawEntry.expires).trim() : ''
+      if (oldExpires && newExpires && newExpires > oldExpires) {
+        errors.push(`${BASELINE_PATHS.complexity}: allowlist for ${fn} expiry pushed out ${oldExpires} -> ${newExpires} (${RELAX_HINT})`)
       }
       continue
     }
@@ -467,6 +503,49 @@ export function resolveBaselineBase(
   return { ref: null, source: 'none' }
 }
 
+const KNOWN_BASELINES = new Set<string>(Object.values(BASELINE_PATHS))
+
+/**
+ * A relaxation grant names the baseline it relaxes: `<path>[: reason]`, `;`-separated.
+ *
+ * The old form was one free-text reason that downgraded *every* relaxation at
+ * once, so acknowledging one loosened number silently waived the others. A grant
+ * that names an unknown path is an error rather than a silent no-op: a typo must
+ * not read as "nothing was relaxed".
+ */
+export function parseRelaxGrants(raw: string): {
+  problems: string[]
+  reasonFor: (message: string) => string | null
+} {
+  const grants = new Map<string, string>()
+  const problems: string[] = []
+  for (const part of raw.split(';').map(item => item.trim()).filter(Boolean)) {
+    const separator = part.indexOf(':')
+    const target = (separator < 0 ? part : part.slice(0, separator)).trim()
+    const reason = (separator < 0 ? '' : part.slice(separator + 1)).trim()
+    if (!KNOWN_BASELINES.has(target)) {
+      problems.push(
+        `BSIM_ALLOW_BASELINE_RELAX: "${target}" is not a baseline; grant one of ${[...KNOWN_BASELINES].join(', ')} as "<path>: <reason>"`,
+      )
+      continue
+    }
+    if (!reason) {
+      problems.push(`BSIM_ALLOW_BASELINE_RELAX: the grant for ${target} needs a reason`)
+      continue
+    }
+    grants.set(target, reason)
+  }
+  return {
+    problems,
+    reasonFor: (message: string) => {
+      for (const [target, reason] of grants) {
+        if (message.startsWith(`${target}:`) || message.startsWith(`${target} (`)) return reason
+      }
+      return null
+    },
+  }
+}
+
 /** Repository gate entry: checks static invariants and the delta against a base. */
 export function checkBaselineGuard(
   root: string = repoRoot(),
@@ -495,7 +574,9 @@ export function checkBaselineGuard(
     { autodetect },
   )
   const effectiveBase = resolution.ref
-  const relaxReason = (allowRelax ?? process.env.BSIM_ALLOW_BASELINE_RELAX ?? '').trim() || null
+  const relaxRaw = (allowRelax ?? process.env.BSIM_ALLOW_BASELINE_RELAX ?? '').trim()
+  const grants = parseRelaxGrants(relaxRaw)
+  for (const problem of grants.problems) errors.push(problem)
 
   if (effectiveBase) {
     const base: BaselineBundle = {}
@@ -508,13 +589,10 @@ export function checkBaselineGuard(
     if (gitErrors.length > 0) {
       errors.push(...gitErrors)
     } else {
-      const relaxErrors = baselineRelaxationProblems({ base, current })
-      if (relaxErrors.length > 0) {
-        if (relaxReason) {
-          for (const msg of relaxErrors) warnings.push(`acknowledged (${relaxReason}): ${msg}`)
-        } else {
-          errors.push(...relaxErrors)
-        }
+      for (const msg of baselineRelaxationProblems({ base, current })) {
+        const reason = grants.reasonFor(msg)
+        if (reason) warnings.push(`acknowledged (${reason}): ${msg}`)
+        else errors.push(msg)
       }
     }
   } else if (resolution.source === 'pull-request-missing') {
@@ -565,7 +643,7 @@ function parseCli(argv: string[]): ParsedGuardCli {
       i += 1
     } else if (arg === '--allow-relax') {
       const val = normalized[i + 1]
-      if (!val || val.startsWith('--')) throw new Error('--allow-relax needs a reason')
+      if (!val || val.startsWith('--')) throw new Error('--allow-relax needs "<baseline path>: <reason>"')
       out.allowRelax = val
       i += 1
     } else {
@@ -585,7 +663,7 @@ function main(): number {
   }
   if (opts.help) {
     process.stdout.write(
-      'usage: tsx checks/quality/baseline-guard.ts [--root <dir>] [--base <ref>] [--allow-relax "<reason>"] [--json]\n',
+      'usage: tsx checks/quality/baseline-guard.ts [--root <dir>] [--base <ref>] [--allow-relax "<baseline path>: <reason>[; ...]"] [--json]\n',
     )
     return 0
   }

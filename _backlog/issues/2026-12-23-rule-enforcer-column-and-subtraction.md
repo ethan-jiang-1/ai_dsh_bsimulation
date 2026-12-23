@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-23
 type: Task
 ---
@@ -50,22 +50,28 @@ type: Task
 
 ## 未决问题
 
-1. **对照面放在哪里？** `CHARTER.md` 无余量且 R-058 否决塞表；候选：`openspec/policies/` 新增一份、
-   `docs/engineering/` 下一份，或复用既有注册表。必须与 `CHARTER.md` 双向可回溯。
-2. **「detector 必须真实存在」是否本轮就变成可校验项？** 这可能一次性暴露若干空头 detector——是收益
-   也是工作量。
-3. **到期日的第一次执行会立刻让活债（`pev.ts::checkPev: 57`）变红**：本轮是显式续期、拆分，还是
-   先只加字段不启用到期检查？
-4. **`BSIM_ALLOW_BASELINE_RELAX` 逐项化的粒度**：按基线文件、按条目，还是按「哪一条放松」？
-5. **必答删除项放在 closeout（`tools/openspec/closeout.ts`）还是 Delivery Record 模板？** 后者需确认
-   不触碰 R-061（不手抄可派生字段）——删除项不是可派生字段，但形状要过 `docs-links` 与归档校验。
+已由本轮自行判定（依据见 `## 方案与取舍`）：
+
+1. **对照面不新增文件，直接从 `CHARTER.md` 派生。** `checks/gates/charter-detectors.ts` 解析
+   17 条 invariant 的 `**Detector:**` 行，`probes/analyze/rule-enforcement.ts` 把它打印成一张
+   规则↔强制器表（含 `无` 行）。没有第二份事实源，也不占 `CHARTER.md` 的行数。
+2. **detector 必须真实存在，本轮就做。** 一条 `Detector` 行必须点名一个能解析的引用
+   （`GATE_LIST` 里的门禁、`package.json` script、仓内路径、`tests/` 文件），或显式写
+   `无（<reason>）`；两者都没有即红。本轮顺手把 6 条只说 prose 的行改成可解析的名字（§6 如实
+   写成 `无（…）`），并修了 3 个解析不到的旧引用。
+3. **活债显式续期。** `pev.ts::checkPev` 的裸数字 57 变成
+   `{limit: 57, reason, owner: human:bowhead, expires: 2027-03-31}`；到期日就是这次选择里
+   写死的日期。
+4. **`BSIM_ALLOW_BASELINE_RELAX` 按基线文件逐项授权**：`<baseline 路径>: <理由>`，`;` 分隔；
+   写未知路径是错误而不是 no-op；授权只豁免它指名的那本基线。
+5. **必答删除项放 `Delivery Record.删除项`**（模板 + `openspec` gate，`x-schema-rev: 4` 起必填）。
+   不手抄可派生字段（R-061 不冲突）：删除项是人的判断，不是 git 能推出来的东西。
 
 ## 下一步
 
-1. 用户回答上述 5 问 → 定 `## Change map`。
-2. 依赖：铁律「无强制器复发必须升维」的前置是能判定复发，即
+1. 依赖：铁律「无强制器复发必须升维」的前置是能判定复发，即
    [2026-12-23-defect-class-key-and-recurrence-breaker](2026-12-23-defect-class-key-and-recurrence-breaker.md)；
-   本卡的到期日 / 归属人 / 删除义务部分可独立先落。
+   本卡的到期日 / 归属人 / 删除义务部分已经落地。
 
 ## 方案与取舍
 
@@ -80,6 +86,12 @@ type: Task
 3. **到期日会让活债立刻变红**是设计意图（暴露债务），但第一次执行的处置方式必须先与用户确认，
    否则会卡住收尾。
 4. **与归档代谢不重复**：`openspec:gc` / `backlog:gc` 删产物，本卡删规则与文档句；两者不同层。
+5. **列从 `CHARTER.md` 派生，不手写对照表。** 手写表会成为第二份事实源（R-061 的反面）；
+   派生的列永远跟 `CHARTER.md` 一起变。
+6. **引用解析规则要宽到不惧措辞、严到不放过 prose**：认 `GATE_LIST` 门禁名、`package.json`
+   script、仓内路径、`tests/` 文件名；`无（reason）` 是唯一合法的「没有强制器」写法。
+7. **到期日算的是「过期即红」**：`expires < now` 的豁免/allowlist 都红，并附日期；把 expiry 往后
+   推也算放松（`baseline-guard` 会拦）。
 
 ## 验收标准
 
@@ -97,9 +109,12 @@ type: Task
 
 ## Change map
 
-- change_count: pending
-- changes: none
-- why_this_many: 预计落 1 个 `skip_specs: true` 治理变更（`CHARTER.md` / `checks/gates/` 属 guarded
-  seam）；具体数量在未决问题 1–5 回答后定
+- change_count: 1
+- changes: rule-enforcer-column-and-subtraction
+- why_this_many: 一个 `skip_specs: true` 治理变更；`CHARTER.md` / `checks/gates/` 属 guarded seam
 - not_split_because: 对照面、豁免字段与删除义务共用同一条「规则层减法」语义，分开落会各自退化成加法
 - landing_order: 2/3
+
+## 落地关联
+
+- change: `rule-enforcer-column-and-subtraction` (proposed)

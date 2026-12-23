@@ -188,6 +188,17 @@ tool guard must justify its token cost and carry a retirement trigger. See
   records the failure it prevents, its mechanical detector, and the condition under
   which it can be deleted. Root `AGENTS.md` is capped at the disclosure budget
   enforced by `checks/gates/process.ts` and `doc-contract.spec.ts`.
+- **A rule with no detector is a countdown.** `CHARTER.md`'s rule ↔ enforcer
+  column is derived, not written: `checks/gates/charter-detectors.ts` requires every
+  invariant's `**Detector:**` line to name a registered gate, a `package.json`
+  script, a repo path, or a `tests/` file — or to declare `无（<reason>）` on
+  purpose. Read the column with `pnpm probe:rule-enforcement`. Two iron rules ride
+  on it: a `无` rule that fails again must be **escalated in the same change**
+  (name the layer that can carry it and why the harder one was impossible), and a
+  rule the structure has made unnecessary must be **deleted in the same change**
+  from `CHARTER.md` / `AGENTS.md` / the owning doc. Every change answers
+  `Delivery Record.删除项` for the same reason: a round that only adds is a
+  ratchet step, and saying so out loud is the point.
 - **Stress-test & Strip.** On base-model upgrades or major skill edits, ablate legacy
   instruction crutches, verify with `pnpm probe:eval -- --self-check` and
   over-refusal counter-examples (`sec-counterexample-*`), and delete any rule whose

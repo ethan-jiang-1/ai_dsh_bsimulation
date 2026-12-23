@@ -24,6 +24,7 @@
 - 证据坐标:
 - 先红检查:
 - 未执行的检查: <!-- `none` ONLY when all required suites actually ran; otherwise list every unrun required suite explicitly. `pnpm verify` is not a test lane -->
+- 删除项: <!-- the subtraction obligation: which rule, doc sentence, gate, or lane this change made redundant and deleted; or why nothing could be deleted yet. A change that only adds is a ratchet step, and saying so out loud is the point -->
 - 归属文件: <!-- optional: when several changes share a commit, list only this change's own files (backticked); 影响面 then reconciles against this manifest instead of the union git diff -->
 
 ## Deviation Register

@@ -2,7 +2,7 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
-Read-only reports over repository artifacts — `runs.ts`, `trajectory.ts`, `closeout.ts`, `backlog.ts`, `backlog-history.ts`, `openspec-history.ts`, `archive.ts`, `rejected.ts`, `escape-rate.ts`, `defect-class.ts`, `surface-audit.ts`, `dev-incident.ts`, plus the shared `cli-io.ts` EPIPE listener. None
+Read-only reports over repository artifacts — `runs.ts`, `trajectory.ts`, `closeout.ts`, `backlog.ts`, `backlog-history.ts`, `openspec-history.ts`, `archive.ts`, `rejected.ts`, `escape-rate.ts`, `defect-class.ts`, `rule-enforcement.ts`, `surface-audit.ts`, `dev-incident.ts`, plus the shared `cli-io.ts` EPIPE listener. None
 is a registered gate and none is scheduled by `pnpm test`, but the `openspec`
 gate calls `auditArchive` from `archive.ts`, so an incomplete archive record
 can make `pnpm verify` red. The CLI forms still exit 0 unless their `--strict`

@@ -4,6 +4,7 @@ import ts from 'typescript'
 import { errorMessage } from './lib.ts'
 import { productFiles } from './product-files.ts'
 import { parseTsSourceFile } from './ts-ast.ts'
+import { exemptionLockErrors } from '../quality/coverage-gate.ts'
 
 const BUDGET_FILE = path.join('checks', 'quality', 'complexity-budget.json')
 
@@ -15,9 +16,16 @@ export interface ComplexityRow {
   complexity: number
 }
 
+export interface ComplexityAllowEntry {
+  limit: number
+  reason: string
+  owner: string
+  expires: string
+}
+
 export interface ComplexityBudget {
   max: number
-  allow?: Record<string, number> | undefined
+  allow?: Record<string, ComplexityAllowEntry> | undefined
   error?: string | undefined
 }
 
@@ -161,7 +169,11 @@ function readBudget(root: string): ComplexityBudget | { error: string } {
 }
 
 /** Pure comparison of one row set against a budget; used by the gate and tests. */
-export function complexityProblems(rows: readonly ComplexityRow[], budget: unknown): string[] {
+export function complexityProblems(
+  rows: readonly ComplexityRow[],
+  budget: unknown,
+  { now }: { now?: string } = {},
+): string[] {
   const errors: string[] = []
   const b = budget as { max?: unknown; allow?: unknown } | null
   if (!b || typeof b.max !== 'number' || !Number.isInteger(b.max) || b.max < 1) {
@@ -174,15 +186,22 @@ export function complexityProblems(rows: readonly ComplexityRow[], budget: unkno
   const allowObj = allow as Record<string, unknown>
   const byKey = new Map(rows.map(row => [row.key, row]))
   for (const row of rows) {
-    const allowed = allowObj[row.key]
-    if (allowed === undefined) {
+    const entry = allowObj[row.key]
+    if (entry === undefined) {
       if (row.complexity > b.max) {
         errors.push(`${row.key}: complexity ${row.complexity} exceeds max ${b.max}`)
       }
       continue
     }
-    if (typeof allowed !== 'number' || !Number.isInteger(allowed) || allowed < 1) {
-      errors.push(`${row.key}: allowlist value must be a positive integer`)
+    const allowed = entryLimit(entry)
+    if (allowed === null) {
+      errors.push(
+        `${row.key}: allowlist entry must be { limit, reason, owner, expires } — a bare number is an undated, unowned debt`,
+      )
+      continue
+    }
+    if (allowed < 1) {
+      errors.push(`${row.key}: allowlist limit must be a positive integer`)
       continue
     }
     if (row.complexity > allowed) {
@@ -191,11 +210,19 @@ export function complexityProblems(rows: readonly ComplexityRow[], budget: unkno
     if (row.complexity <= b.max) {
       errors.push(`${row.key}: complexity ${row.complexity} is within max ${b.max}; remove the allowlist entry`)
     }
+    errors.push(...exemptionLockErrors(`${row.key}: allowlist`, entry as { owner?: string; expires?: string }, { now }))
   }
   for (const key of Object.keys(allowObj)) {
     if (!byKey.has(key)) errors.push(`${key}: allowlist entry does not match a function`)
   }
   return errors.sort()
+}
+
+/** The integer limit of an allowlist entry, or null when it is not an object. */
+function entryLimit(entry: unknown): number | null {
+  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return null
+  const limit = (entry as { limit?: unknown }).limit
+  return typeof limit === 'number' && Number.isInteger(limit) ? limit : null
 }
 
 export function checkComplexity(

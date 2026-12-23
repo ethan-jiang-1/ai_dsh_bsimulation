@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { charterDetectorProblems } from './charter-detectors.ts'
 import { discoverSpecFiles, exists, has } from './lib.ts'
 
 const CAPABILITY_ID = /^`([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*)`$/
@@ -188,5 +189,8 @@ export function checkProcess(root: string): { ok: boolean; errors: string[] } {
   }
   if (!exists(path.join(root, 'docs/README.md'))) errors.push('missing docs/README.md')
   if (!exists(path.join(root, 'docs/engineering/evaluation.md'))) errors.push('missing docs/engineering/evaluation.md')
+  // The rule ↔ enforcer column, derived from CHARTER.md: a detector that
+  // resolves to nothing is a rule carried by prose alone.
+  errors.push(...charterDetectorProblems(root))
   return { ok: errors.length === 0, errors }
 }

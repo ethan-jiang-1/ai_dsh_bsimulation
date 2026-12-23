@@ -534,6 +534,18 @@ Change cardinality. Change map.
 |---|---|
 | phases, state, transitions, HITL | \`run-protocol\` |
 `)
+  // The rule ↔ enforcer column is derived from CHARTER.md; a fixture without
+  // one is red by design, so every process fixture carries a minimal charter
+  // whose detectors resolve (or declare 无 with a reason).
+  write(root, 'CHARTER.md', `# CHARTER
+
+## 1. One rule
+
+- **Invariant:** x.
+- **Owner:** y.
+- **Detector:** \`pnpm verify\`.
+`)
+  write(root, 'package.json', JSON.stringify({ scripts: { verify: 'true' } }))
   return root
 }
 
