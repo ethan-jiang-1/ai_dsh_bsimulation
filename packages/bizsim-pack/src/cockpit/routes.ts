@@ -565,6 +565,17 @@ async function readPostJsonObject(
  * Host write path for one new simulation. The project folder, slug, BP size, and
  * init are validated in `createCase`; the client never writes the case.
  */
+function redactCockpitFsError(code: string | undefined, rawMessage: string): string | null {
+  if (code === 'EACCES' || code === 'EPERM') return 'permission denied while accessing workspace files'
+  if (code === 'ENOSPC') return 'insufficient disk space while writing workspace files'
+  if (code === 'EROFS') return 'workspace filesystem is read-only'
+  if (code === 'EIO') return 'I/O error while accessing workspace files'
+  if (/permission denied|no space left|read-only file system|input\/output error/i.test(rawMessage)) {
+    return 'unable to access workspace files due to a filesystem error'
+  }
+  return null
+}
+
 function newCaseRoute(
   ctx: CockpitRouteContext,
   defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
@@ -593,7 +604,8 @@ function newCaseRoute(
       const code = errorCodeOf(error)
       const rawMessage = errorMessageOf(error)
       emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.cases.new', code, message: rawMessage })
-      const portable = code === 'symlink-runs'
+      const fsError = redactCockpitFsError(code, rawMessage)
+      const portable = fsError ?? (code === 'symlink-runs'
         ? 'symlinked runs directory is refused'
         : code === 'runs-not-directory'
           ? 'runs path is not a directory'
@@ -607,7 +619,7 @@ function newCaseRoute(
                   ? 'workspace is a run set, not a project directory'
                   : /workspace/i.test(rawMessage) && /(?:does not exist|not a directory|inside|root|protected)/i.test(rawMessage)
                     ? 'workspace is unavailable or protected'
-                    : rawMessage
+                    : rawMessage)
       send(res, 400, code !== undefined ? { error: portable, code } : { error: portable })
     }
   }
@@ -781,6 +793,11 @@ function runSettingsRoute(
               ? rawMessage
               : 'workspace is unavailable; create it first or pass an existing directory'
         send(res, 400, { error: portable, code: 'invalid-workspace' })
+        return
+      }
+      const fsError = redactCockpitFsError(code, rawMessage)
+      if (fsError) {
+        send(res, code === 'ENOSPC' ? 507 : 400, code !== undefined ? { error: fsError, code } : { error: fsError })
         return
       }
       const body: { error: string; code?: string; field?: string } = { error: rawMessage }
@@ -1061,11 +1078,13 @@ function intakeImportRoute(
       send(res, 201, result)
     } catch (error) {
       const msg = isRecord(error) && typeof error.message === 'string' ? error.message : errorMessageOf(error)
+      const errCode = errorCodeOf(error)
+      const fsError = redactCockpitFsError(errCode, msg)
       const body: { error: string; code: string; details?: unknown } = {
-        error: msg,
-        code: errorCodeOf(error) ?? 'ingest-failed',
+        error: fsError ?? msg,
+        code: errCode ?? 'ingest-failed',
       }
-      if (isRecord(error) && error.details !== undefined) body.details = error.details
+      if (!fsError && isRecord(error) && error.details !== undefined) body.details = error.details
       send(res, 400, body)
     }
   }

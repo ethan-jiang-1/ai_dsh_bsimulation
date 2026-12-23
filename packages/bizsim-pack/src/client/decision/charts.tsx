@@ -250,7 +250,7 @@ export function SensitivityTornado(props: {
         const isUncomputed = Boolean(item.not_computed)
         const val = !isUncomputed ? parseEffect(item.effect) : null
         const neg = val !== null ? val < 0 : /^-\s*/.test(text(item.effect, ''))
-        const groupMax = maxAbsByGroup[sensitivityUnitGroup(item.unit)] ?? 1
+        const groupMax = maxAbsByGroup[sensitivityUnitGroup(item.unit)] || 1
         const ratio = val !== null ? Math.max(0.08, Math.min(1, Math.abs(val) / groupMax)) : 0
         const barWidth = Math.round(ratio * 220)
         const fillToken = neg ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)'

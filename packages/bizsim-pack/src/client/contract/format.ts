@@ -138,7 +138,9 @@ export function askOptions(ask: AskSpec | null | undefined, expanded: boolean, l
     ? options[rawRecommended]
     : undefined
   const recommended = typeof rawRecommended === 'number'
-    ? (selected && typeof selected === 'object' && 'label' in selected ? text(selected.label, '') || null : null)
+    ? (selected && typeof selected === 'object'
+      ? (text(selected.label, '') || text(selected.protocol_option, '') || null)
+      : null)
     : rawRecommended || null
   const recorded = ask?.recorded?.option || null
   const max = typeof limit === 'number' ? limit : ASK_LIMIT

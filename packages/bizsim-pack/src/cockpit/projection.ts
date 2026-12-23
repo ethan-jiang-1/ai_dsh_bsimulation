@@ -132,7 +132,7 @@ export interface RunProjection {
       | { readonly seats: number; readonly distribution: PanelDistribution; readonly state: 'ok' }
       | { readonly state: 'unreadable' | 'missing' }
     readonly validation:
-      | { readonly state: 'na' | 'missing' }
+      | { readonly state: 'na' | 'missing' | 'unreadable' }
       | {
         readonly verdict: string
         readonly iteration: string
@@ -431,8 +431,12 @@ export function selectLatestPevLane(
  * protocol, gates, and scaffold write.
  */
 function latestValidation(runDir: string, state: RunState, errors: string[]) {
+  const before = errors.length
   const picked = selectLatestPevLane(runDir, state, errors)
-  if (!picked || !picked.verdict) return null
+  const readFailed = errors.length > before
+  if (!picked || !picked.verdict) {
+    return readFailed ? { unreadable: true as const } : null
+  }
   return {
     verdict: picked.verdict,
     iteration: picked.iteration,
@@ -457,7 +461,7 @@ function reliability(runDir: string, state: RunState, errors: string[], panel: P
     validation: quick
       ? { state: 'na' }
       : validation
-        ? { ...validation, state: validation.verdict }
+        ? ('unreadable' in validation ? { state: 'unreadable' } : { ...validation, state: validation.verdict })
         : { state: 'missing' },
   }
 }

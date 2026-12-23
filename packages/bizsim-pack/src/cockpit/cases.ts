@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { briefStatus } from '../lib/brief.ts'
 import { comparisonSet } from '../lib/decisions.ts'
-import { isArtifactReadError } from '../lib/read.ts'
+import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
 import { readQuestionSafe } from '../lib/navigation.ts'
 import { readState, type RunState } from '../lib/state.ts'
 import { errorCodeOf, errorMessageOf } from '../lib/value.ts'
@@ -58,7 +58,7 @@ function briefMetaOf(runDir: string): {
     const status = briefStatus(runDir)
     const readyState = status.readiness.state
     const canRecommend = readyState === 'ready' || readyState === 'ready_with_gaps'
-    const unreadableBrief = status.readErrors?.find(line => /^assessment\/DECISION\.json:/.test(line))
+    const unreadableBrief = status.readErrors?.[0]
       ?? (status.readiness.completeness === 'unreadable:brief'
         ? 'assessment/DECISION.json: unreadable or invalid JSON'
         : null)
@@ -80,6 +80,32 @@ function briefMetaOf(runDir: string): {
     }
     throw error
   }
+}
+
+function checkCaseArtifactReadErrors(runDir: string): string | null {
+  const basisRes = readJsonObject(runDir, 'basis/basis.json')
+  if (basisRes.status !== 'absent' && !basisRes.ok) {
+    return `basis/basis.json: ${basisRes.error.message}`
+  }
+  const files = caseFiles(runDir)
+  const verdictsDir = path.join(runDir, 'panel/verdicts')
+  if (files.kind(verdictsDir) === 'dir') {
+    let entries: string[]
+    try {
+      entries = files.list(verdictsDir)
+    } catch (error) {
+      if (isArtifactReadError(error)) return `panel/verdicts: ${errorMessageOf(error)}`
+      throw error
+    }
+    for (const name of entries) {
+      if (!name.endsWith('.json')) continue
+      const res = readJsonObject(runDir, `panel/verdicts/${name}`)
+      if (res.status !== 'absent' && !res.ok) {
+        return `panel/verdicts/${name}: ${res.error.message}`
+      }
+    }
+  }
+  return null
 }
 
 /**
@@ -115,7 +141,8 @@ function readCase(pathValue: string): CaseRunRow {
     // The pending prompt swallows an unreadable ledger to stay renderable; the
     // row still has to name what it could not read.
     const unreadableLedger = ledgerErrors.find(line => /^decisions\/DECISIONS\.md:/.test(line))
-    error = error ?? unreadableLedger ?? null
+    const artifactError = checkCaseArtifactReadErrors(runDir)
+    error = error ?? unreadableLedger ?? artifactError ?? null
   }
   const briefMeta = briefMetaOf(runDir)
   error = error ?? briefMeta.error ?? null

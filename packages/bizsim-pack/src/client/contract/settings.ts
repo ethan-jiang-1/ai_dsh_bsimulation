@@ -290,7 +290,9 @@ export function saveSettings(
           const resolved = data.settings ?? null
           if (resolved) current.persisted = resolved
           if (seq !== current.writeSeq) return current.settings
-          current.settings = resolved ?? current.settings
+          current.settings = patch && current.settings
+            ? settingsForSave({ ...current.settings, ...patch }, resolved ?? current.persisted)
+            : (resolved ?? current.settings)
           current.saving = false
           current.loading = false
           current.saved = true
@@ -453,7 +455,8 @@ export function syncSettingsLocale(workspace: string | null | undefined, locale:
     clearLocaleRetry(current)
   }
   if (current.localeSyncing || current.saving || !current.persisted) return
-  const next = settingsLocalePatch(settingsForSave(current.persisted, current.persisted), locale)
+  const draft = current.settings ?? current.persisted
+  const next = settingsLocalePatch(settingsForSave(draft, current.persisted), locale)
   if (!next) {
     current.localeRetryCount = 0
     if (current.localeError) {

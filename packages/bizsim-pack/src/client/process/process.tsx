@@ -245,7 +245,7 @@ export function processDocument(props: {
         ? (
           <Section title={tr(t, 'process.pev')}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <Tag tone={d.pev.verdict === 'pass' ? 'success' : 'danger'}>
+              <Tag tone={d.pev.verdict === 'pass' ? 'success' : (d.pev.verdict ? 'danger' : 'neutral')}>
                 {tr(t, `process.verdict.${d.pev.verdict ?? ''}`, d.pev.verdict || '—')}
               </Tag>
               <span className="bsim-note" style={{ margin: 0 }}>

@@ -164,7 +164,20 @@ function basisTableMeta(runDir: string, errors: string[]): Map<string, BasisMdMe
   return byId
 }
 
-function readBasis(runDir: string, errors: string[]) {
+function referencedBasisIdsOf(runDir: string): Set<string> {
+  const refs = new Set<string>()
+  const modelRes = readJsonObject(runDir, 'scenarios/model.json')
+  if (!modelRes.ok || !Array.isArray(modelRes.value.derived)) return refs
+  for (const entry of modelRes.value.derived) {
+    if (!isRecord(entry) || !isRecord(entry.inputs)) continue
+    for (const val of Object.values(entry.inputs)) {
+      if (typeof val === 'string' && val.trim()) refs.add(val.trim())
+    }
+  }
+  return refs
+}
+
+function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<string> = new Set()) {
   const empty: StudioDetail['basis'] = {
     counts: { total: 0, usable: 0, conditional: 0, missing: 0, conflicting: 0 },
     items: [],
@@ -176,7 +189,11 @@ function readBasis(runDir: string, errors: string[]) {
     errors.push(`basis/basis.json: ${res.error.message}`)
     return { basis: empty, numericBasis: {} as Record<string, number>, unitMap: {} as Record<string, string> }
   }
-  const rawItems = Array.isArray(res.value.items) ? res.value.items : []
+  if (!Array.isArray(res.value.items)) {
+    errors.push('basis/basis.json: items must be an array')
+    return { basis: empty, numericBasis: {} as Record<string, number>, unitMap: {} as Record<string, string> }
+  }
+  const rawItems = res.value.items
   const meta = basisTableMeta(runDir, errors)
   const counts = basisCounts(rawItems) || empty.counts
   const numericBasis: Record<string, number> = {}
@@ -187,12 +204,18 @@ function readBasis(runDir: string, errors: string[]) {
     const id = clip(raw.basis_id, 48)
     if (!id) continue
     const md: BasisMdMeta = meta.get(id) ?? {}
-    const valStr = clip(raw.value ?? md.value ?? '', 64)
-    const num = parseStrictNumeric(raw.value ?? md.value)
+    const effectiveVal = raw.value !== undefined && raw.value !== null && String(raw.value).trim() !== ''
+      ? raw.value
+      : (md.value ?? '')
+    const effectiveUnit = raw.unit !== undefined && raw.unit !== null && String(raw.unit).trim() !== ''
+      ? raw.unit
+      : (md.unit ?? '')
+    const valStr = clip(effectiveVal, 64)
+    const num = parseStrictNumeric(effectiveVal)
     if (num !== null) numericBasis[id] = num
-    const unitVal = clip(raw.unit ?? md.unit ?? '', 32)
+    const unitVal = clip(effectiveUnit, 32)
     unitMap[id] = unitVal
-    if (items.length < CAPS.basis) {
+    if (items.length < CAPS.basis || referencedIds.has(id)) {
       items.push({
         id,
         label: deriveBasisLabel(raw, md, id),
@@ -221,7 +244,11 @@ function readSources(runDir: string, errors: string[]): StudioSourceItem[] {
     errors.push(`basis/sources.json: ${res.error.message}`)
     return []
   }
-  const list = Array.isArray(res.value.sources) ? res.value.sources : []
+  if (!Array.isArray(res.value.sources)) {
+    errors.push('basis/sources.json: sources must be an array')
+    return []
+  }
+  const list = res.value.sources
   const out: StudioSourceItem[] = []
   for (const s of list) {
     if (!isRecord(s) || typeof s.source_id !== 'string') continue
@@ -351,7 +378,8 @@ export function buildStudioDetail(runDir: string, state: RunState | null = null)
     }
   }
   const { method } = simulationMethodOf(resolvedState)
-  const { basis, numericBasis, unitMap } = readBasis(runDir, errors)
+  const referencedIds = referencedBasisIdsOf(runDir)
+  const { basis, numericBasis, unitMap } = readBasis(runDir, errors, referencedIds)
   const sources = readSources(runDir, errors)
   const modelResult = getNodeSimulationMethod(method).buildStudioModel(
     runDir,

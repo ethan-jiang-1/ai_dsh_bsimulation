@@ -253,7 +253,7 @@ function elapsedLabel(t: Translator, block: ToolCallBlockLike, phase: string): s
   const startTs = typeof block.callTime === 'number'
     ? block.callTime
     : (typeof block.call?.time === 'number' ? block.call.time : null)
-  if (endTs === null || startTs === null || endTs < startTs) return null
+  if (endTs === null || startTs === null || !Number.isFinite(endTs) || !Number.isFinite(startTs) || endTs < startTs) return null
   const sec = Math.max(0, (endTs - startTs) / 1000)
   const formatted = sec >= 10 ? `${Math.round(sec)}s` : `${sec.toFixed(1)}s`
   return `${tr(t, 'tool.elapsed')} ${formatted}`

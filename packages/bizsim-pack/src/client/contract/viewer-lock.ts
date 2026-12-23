@@ -80,6 +80,13 @@ export function syncRetiredSessions(
   })).then(() => undefined)
 }
 
+function matchesWorkspacePath(target: string | null | undefined, workspacePath: string | null | undefined): boolean {
+  if (!target || !workspacePath) return false
+  const norm = workspacePath.length > 1 ? workspacePath.replace(/\/+$/, '') : workspacePath
+  if (norm === '/') return target.startsWith('/')
+  return target === norm || target.startsWith(`${norm}/`)
+}
+
 export function resolveTargetWorkspace(
   ctx: ClientPluginContext | null | undefined,
   workspaceId?: string | null,
@@ -109,7 +116,7 @@ export function resolveTargetWorkspace(
   }
   if (activeSession?.cwd) {
     const cwd = activeSession.cwd
-    const byCwd = items.find(item => item.path && (cwd === item.path || cwd.startsWith(`${item.path}/`)))
+    const byCwd = items.find(item => matchesWorkspacePath(cwd, item.path))
     if (byCwd) return { listed, workspace: byCwd }
   }
   return { listed, workspace: items[0] ?? null }
@@ -346,7 +353,7 @@ export function resumePendingCaseInChat(
     ? workspaces.list.getSnapshot()
     : null
   const items = asList(listed?.items)
-  const wsMatch = items.find(item => item.path && typeof runPath === 'string' && runPath.startsWith(`${item.path}/`))
+  const wsMatch = items.find(item => typeof runPath === 'string' && matchesWorkspacePath(runPath, item.path))
     ?? resolveTargetWorkspace(ctx).workspace
   const wsId = wsMatch?.workspaceId ?? wsMatch?.id
   if (!wsId) return Promise.reject(new Error(tr(translate, 'cases.noService')))

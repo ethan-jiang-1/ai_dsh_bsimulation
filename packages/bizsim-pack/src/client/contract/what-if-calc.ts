@@ -116,9 +116,10 @@ function mergeDomainConstraint(existing: MutableDomainRule | undefined, rule: Dr
 
 function niceStep(base: number): number {
   const abs = Math.abs(base)
-  if (abs === 0) return 1
+  if (abs === 0 || !Number.isFinite(abs)) return 1
   if (abs < 0.05) {
     const mag = Math.pow(10, Math.floor(Math.log10(abs)) - 1)
+    if (!Number.isFinite(mag) || mag <= 0) return abs
     return abs / mag >= 20 ? Number((mag * 5).toPrecision(1)) : Number(mag.toPrecision(1))
   }
   if (abs <= 0.2) return 0.01
@@ -151,7 +152,8 @@ function driverBounds(base: number, domain?: MutableDomainRule): { min: number; 
   const abs = Math.abs(base)
   const unitInterval = abs === 0 && domain?.min !== undefined && domain.max !== undefined && domain.max - domain.min <= 1
   const span = abs > 0 ? abs * 0.5 : (unitInterval ? (domain.max ?? 1) - (domain.min ?? 0) : 10)
-  const step = unitInterval ? 0.05 : niceStep(abs)
+  const rawStep = unitInterval ? 0.05 : niceStep(abs)
+  const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : (abs > 0 ? abs : 1)
   const domainMin = domain?.min !== undefined ? domain.min : 0
   const lowLimit = base >= 0 ? domainMin : -Infinity
   const highLimit = domain?.max !== undefined ? domain.max : Infinity
@@ -162,12 +164,15 @@ function driverBounds(base: number, domain?: MutableDomainRule): { min: number; 
   const maxUpSteps = Number.isFinite(highLimit) ? Math.floor((highLimit - base) / step + 1e-9) : Infinity
   const kDown = Math.min(Math.floor(span / step + 1e-9), Math.max(0, adjDownSteps))
   const kUp = Math.min(Math.ceil(span / step), Math.max(0, maxUpSteps))
-  let min = roundCoord(base - kDown * step, step, base)
-  let max = roundCoord(base + kUp * step, step, base)
+  let min = Number.isFinite(kDown) ? roundCoord(base - kDown * step, step, base) : base
+  let max = Number.isFinite(kUp) ? roundCoord(base + kUp * step, step, base) : base
+  if (!Number.isFinite(min)) min = base
+  if (!Number.isFinite(max)) max = base
   if (base > 0 && domain?.strictPositive && min <= 0) min = base
   if (max <= min) {
     const fallbackUp = Number.isFinite(highLimit) ? Math.floor((highLimit - min) / step + 1e-9) : 4
-    max = roundCoord(min + step * Math.max(1, Math.min(4, fallbackUp)), step, base)
+    const nextMax = roundCoord(min + step * Math.max(1, Math.min(4, fallbackUp)), step, base)
+    max = Number.isFinite(nextMax) && nextMax > min ? nextMax : min + step
   }
   return { min, max, step }
 }
@@ -197,8 +202,10 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
     const args: Record<string, number> = {}
     const allNumeric = formula.params.every((p) => {
       const id = entry.inputs?.[p]
-      if (!id || !Number.isFinite(Number(numeric[id]))) return false
-      args[p] = Number(numeric[id])
+      if (!id) return false
+      const parsed = parseStrictNumeric(numeric[id])
+      if (parsed === null) return false
+      args[p] = parsed
       return true
     })
     if (!allNumeric) continue
@@ -219,7 +226,8 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
       const id = entry.inputs[p]
       if (!id || seen[id]) continue
       seen[id] = true
-      const base = Number(numeric[id])
+      const base = parseStrictNumeric(numeric[id])
+      if (base === null) continue
       const meta = byId[id]
       const bounds = driverBounds(base, domainById[id])
       drivers.push({
