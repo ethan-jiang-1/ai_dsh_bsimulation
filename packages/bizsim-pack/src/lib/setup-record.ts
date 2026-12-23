@@ -165,7 +165,7 @@ export function readSetupRegistry(home: string): SetupRegistry | null {
   }
   const profiles = Object.create(null) as Record<string, SetupRecord>
   for (const [name, record] of Object.entries(value.profiles)) {
-    if (name === '' || name.includes('/') || name.includes('\\')) {
+    if (name === '' || name === '.' || name === '..' || name === 'node_modules' || name.includes('/') || name.includes('\\')) {
       throw invalid(`invalid profile key ${JSON.stringify(name)}`)
     }
     if (isPlainRecord(record) && (record.profile === undefined || record.profile === name)) {

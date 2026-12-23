@@ -109,8 +109,12 @@ export const feedback = {
   run({ positional, flags }) {
     validateFlags(flags, feedback.flags)
     const runDir = requireDir(positional[1])
+    const source = optionalText(flags, 'source', 'human')
+    if (source === 'system') {
+      throw new Error('bsim feedback does not accept --source system; use block_disposition or internal commands')
+    }
     const row = withGuardedCaseLock(runDir, () => appendFeedback(runDir, {
-      source: optionalText(flags, 'source', 'human'),
+      source,
       text: requireText(flags, 'text'),
       disposition: optionalText(flags, 'disposition', 'pending'),
       route: optionalText(flags, 'route', 'polish'),
@@ -149,7 +153,12 @@ export const trace = {
       try {
         sessions = findWorkspaceSessions(runDir)
       } catch (error) {
-        process.stderr.write(`bsim: cannot scan sessions: ${errorMessageOf(error)}\n`)
+        const msg = `cannot scan sessions: ${errorMessageOf(error)}`
+        if (flags.json) {
+          process.stdout.write(`${JSON.stringify({ run_id: state.run_id, linked_session_id: state.session_id ?? null, orphans: [], error: msg }, null, 2)}\n`)
+        } else {
+          process.stderr.write(`bsim: ${msg}\n`)
+        }
         return 2
       }
       const orphans = sessions.filter(entry => entry.id !== state.session_id)
@@ -182,17 +191,22 @@ export const trace = {
         }
         return 0
       }
-      if (facts.logError) {
-        process.stderr.write(`bsim: session log unreadable: ${facts.logError}\n`)
+      const emitEventsError = (msg: string): number => {
+        if (flags.json) {
+          process.stdout.write(`${JSON.stringify({ session_id: facts.state.session_id, events: [], error: msg }, null, 2)}\n`)
+        } else {
+          process.stderr.write(`bsim: ${msg}\n`)
+        }
         return 2
+      }
+      if (facts.logError) {
+        return emitEventsError(`session log unreadable: ${facts.logError}`)
       }
       if (!facts.lookup?.home) {
-        process.stderr.write('bsim: DSH_HOME is unset; cannot resolve the session log\n')
-        return 2
+        return emitEventsError('DSH_HOME is unset; cannot resolve the session log')
       }
       if (!facts.lookup.log) {
-        process.stderr.write(`bsim: session log not found under ${facts.lookup.sessions} for ${facts.state.session_id}\n`)
-        return 2
+        return emitEventsError(`session log not found under ${facts.lookup.sessions} for ${facts.state.session_id}`)
       }
       if (facts.cwdMismatch) {
         process.stderr.write(

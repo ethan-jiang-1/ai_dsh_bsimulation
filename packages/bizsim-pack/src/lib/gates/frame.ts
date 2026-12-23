@@ -5,8 +5,7 @@ import { isPlaceholderBlock, isPlaceholderText } from '../document.ts'
 import { sectionBody, sectionTable } from '../md.ts'
 import { latestDecision } from '../ledger.ts'
 import { readQuestion } from '../run-question.ts'
-import { stateSchemaVersion } from '../compat.ts'
-import { readState, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
 import { parsePosture } from '../posture.ts'
 import { errorMessageOf } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
@@ -108,13 +107,13 @@ function checkFrameInner(runDir: string): GateCheckResult {
     for (const table of FRAME_TABLES) {
       checkTable(text, table.heading, table.idPattern, table.fields, errors, { required: table.required })
     }
-    if (stateSchemaVersion(state) >= 11) {
+    if ((effectiveStateSchemaVersion(runDir, state) ?? 0) >= 11) {
       const posture = parsePosture(text)
       if (!posture.present) errors.push('missing ## Run posture table')
       else errors.push(...posture.errors)
     }
   }
-  if (stateSchemaVersion(state) >= 8 && readQuestion(runDir) === '(H0 pending)') {
+  if ((effectiveStateSchemaVersion(runDir, state) ?? 0) >= 8 && readQuestion(runDir) === '(H0 pending)') {
     errors.push('RUN.md decision question is missing or pending H0 confirmation')
   }
   const decision = latestDecision(runDir, 'frame_run', ['intake'])

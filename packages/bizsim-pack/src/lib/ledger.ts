@@ -134,7 +134,11 @@ export function archivedDecisionLines(runDir: string, iteration: string | number
     if (!(error instanceof Error && error.name === 'GrammarError')) throw error
     return []
   }
-  const ids = new Set(rows.filter(row => row.type === type && row.status === 'confirmed').map(row => row.id))
+  const ids = new Set(
+    rows
+      .filter(row => row.type === type && row.status === 'confirmed' && (type !== 'frame_run' || row.option === 'confirm'))
+      .map(row => row.id),
+  )
   const lines: string[] = []
   for (const raw of files.read(file).split('\n')) {
     const line = raw.trim()
@@ -586,9 +590,16 @@ export function pendingBlockRequest(runDir: string, problems: string[] | null = 
     // Only the writer's own answer resolves a request. A free-form human row on
     // the same route (`bsim feedback --route human_decision`) is not a
     // block_disposition and must not clear one.
-    if (source === 'system' && /^block_disposition\b/.test(textVal)) {
-      latest = null
-      continue
+    const evidence = cells[7] ?? ''
+    if (source === 'system' && disposition === 'accepted' && /^block_disposition\b/.test(textVal)) {
+      const decId = /\b(DEC-\d+)\b/.exec(evidence)?.[1] ?? null
+      const confirmed = decId !== null && decisionRows(runDir).some(
+        row => row.id === decId && row.type === 'block_disposition' && row.status === 'confirmed',
+      )
+      if (confirmed) {
+        latest = null
+        continue
+      }
     }
     if (disposition === 'pending') latest = textVal
   }

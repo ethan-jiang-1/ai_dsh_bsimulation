@@ -71,11 +71,10 @@ export function resolveWorkspace({ explicit = null }: ResolveWorkspaceOptions = 
   if ((process.env.BSIM_CASES || '').trim() !== '') {
     throw new Error('BSIM_CASES was removed in 0.3.0; pass --workspace <project directory> or set BSIM_WORKSPACE')
   }
-  const home = path.resolve(expandHome(
-    (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim() || path.join(os.homedir(), '.dsh'),
-  ))
+  const envHome = (process.env.BSIM_HOME ?? '').trim() || (process.env.DSH_HOME ?? '').trim()
+  const home = path.resolve(expandHome(envHome || path.join(os.homedir(), '.dsh')))
   let setupError: Error | null = null
-  if (process.env.BSIM_HOME || process.env.DSH_HOME) {
+  if (envHome !== '') {
     let entries: ReturnType<typeof setupProfiles> = []
     let record: SetupRecord | null = null
     try {

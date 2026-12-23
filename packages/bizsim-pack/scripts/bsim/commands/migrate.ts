@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { statusOf, validateFlags, type CliCommand } from '../args.ts'
+import { ensureRunsDir, writeRunSetMarker } from '../../../src/lib/case-create.ts'
 import {
   copyCaseTree,
   copyKernelFile,
@@ -53,7 +54,8 @@ export const migrateCase = {
     if (!positional[1] || !positional[2]) throw new Error('usage: bsim migrate-case <oldRunDir> <newRunDir>')
     const rawSource = path.resolve(positional[1])
     const rawTarget = path.resolve(positional[2])
-    const workspace = path.dirname(path.dirname(rawTarget))
+    const runsParent = path.dirname(rawTarget)
+    const workspace = path.dirname(runsParent)
 
     return withCaseMove(
       {
@@ -68,8 +70,13 @@ export const migrateCase = {
         checkCaseTarget: true,
         checkRunSetChild: true,
         allowExistingEmptyDir: true,
+        lockSource: true,
       },
       ({ targetExists }) => {
+        const targetName = path.basename(rawTarget)
+        if (path.basename(runsParent) === 'runs' && (!/^case-/.test(targetName) || targetName.startsWith('.') || targetName.startsWith('_'))) {
+          refuse(`migrate target inside runs/ must be named case-<slug> (got "${targetName}")`)
+        }
         const state = readState(rawSource)
         const declaredVersion = declaredRecordVersion(rawSource)
         if (!isSupportedSchema(state.run_schema_version) || (declaredVersion !== null && !isSupportedSchema(declaredVersion))) {
@@ -83,6 +90,10 @@ export const migrateCase = {
           at,
           bumpMeta: true,
         })
+        if (path.basename(runsParent) === 'runs') {
+          ensureRunsDir(workspace)
+          writeRunSetMarker(runsParent)
+        }
         return withStagedCaseDir(
           { target: rawTarget, prefix: `.${path.basename(rawTarget)}.migrate-`, replaceEmptyTarget: targetExists },
           (staging) => {

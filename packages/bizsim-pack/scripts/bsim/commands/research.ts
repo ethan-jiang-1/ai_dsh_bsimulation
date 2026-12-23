@@ -124,9 +124,20 @@ const record = {
     const freshness = requireText(flags, 'freshness')
     const quality = requireText(flags, 'quality')
     const note = optionalText(flags, 'note', '')
-    if (!/^https:\/\//.test(url)) throw new Error('research URL must be https')
+    let parsedUrl: URL
+    try {
+      parsedUrl = new URL(url)
+    } catch {
+      throw new Error('research URL must be a valid https URL')
+    }
+    if (parsedUrl.protocol !== 'https:' || !parsedUrl.hostname || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(url)) {
+      throw new Error('research URL must be a valid https URL')
+    }
     if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error('--sha256 must be 64 lowercase hex')
-    if (Number.isNaN(Date.parse(retrievedAt))) throw new Error('--retrieved-at must be an ISO-8601 timestamp')
+    const isoRe = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))?$/
+    if (!isoRe.test(retrievedAt) || Number.isNaN(Date.parse(retrievedAt))) {
+      throw new Error('--retrieved-at must be an ISO-8601 timestamp')
+    }
 
     const sourceId = withGuardedCaseLock(runDir, (state) => {
       const currentPlan = readPlan(runDir)

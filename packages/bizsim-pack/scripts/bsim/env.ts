@@ -45,7 +45,7 @@ export interface PackageManifestJson {
   readonly dependencies?: Readonly<Record<string, unknown>> | undefined
   readonly dsh?: {
     readonly profile?: { readonly bundles?: readonly unknown[] | undefined } | undefined
-    readonly bundle?: { readonly patch?: readonly unknown[] | undefined } | undefined
+    readonly bundle?: { readonly patch?: string | readonly unknown[] | undefined } | undefined
   } | undefined
   readonly [key: string]: unknown
 }
@@ -293,6 +293,16 @@ export function skillRootCheck(dir: string): { readonly ok: boolean; readonly de
 /** Return the running pack root directory and computed pack identity digests. */
 export function currentPack(): { readonly root: string; readonly identity: PackIdentity } {
   return { root: packRoot(), identity: packIdentity() }
+}
+
+/** Resolve the `dsh` executable from a setup record without treating flag strings as binaries. */
+export function recordedDshOf(
+  setup: { readonly dsh?: unknown; readonly dshArgs?: readonly unknown[] | undefined } | null | undefined,
+): string | undefined {
+  const firstArg = setup?.dshArgs?.[0]
+  const setupIsNode = typeof setup?.dsh === 'string' && /(?:^|[\\/])node(?:\.exe)?$/i.test(setup.dsh)
+  if (setupIsNode && typeof firstArg === 'string' && /\.(?:mjs|cjs|js)$/i.test(firstArg)) return firstArg
+  return typeof setup?.dsh === 'string' && setup.dsh !== '' ? setup.dsh : undefined
 }
 
 /** One executable + fixed args; a source CLI runs through Node. */

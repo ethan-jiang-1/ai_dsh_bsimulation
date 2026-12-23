@@ -30,7 +30,7 @@ export const brief = {
         digest: status.digest,
         errors: status.errors,
       }, null, 2)}\n`)
-      return 0
+      return status.brief && status.errors.length === 0 ? 0 : 2
     }
     if (!status.brief) throw new Error(status.errors.join('; ') || 'assessment/DECISION.json is missing')
     process.stdout.write(`${renderBriefText(status.brief, status.digest ?? briefDigest(runDir, status.brief))}\n`)

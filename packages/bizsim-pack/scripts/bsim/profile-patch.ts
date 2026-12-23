@@ -72,14 +72,16 @@ function splitLines(patch: unknown): string[] {
 }
 
 function flowWorkspaceRow(patch: unknown): boolean {
-  return splitLines(patch)
-    .some(line => /^\s*-\s*\{[^\n]*\bid\s*:\s*['"]?workspace-controller\b/.test(line))
+  const text = splitLines(patch)
+    .map(line => (line.trim().charAt(0) === '#' ? '' : line))
+    .join('\n')
+  return /^\s*-\s*\{[\s\S]*?\bid\s*:\s*['"]?workspace-controller\b/m.test(text)
 }
 
 function nonEmptyFlowArray(patch: unknown): boolean {
   const text = splitLines(patch)
     .map(line => line.trim())
-    .filter(line => line && !line.startsWith('#')) // bizsim-lint-allow no-md-structure-rederive: YAML comment prefix in cordis.patch.yml
+    .filter(line => line && line !== '---' && line !== '...' && !line.startsWith('#')) // bizsim-lint-allow no-md-structure-rederive: YAML comment prefix in cordis.patch.yml
     .join('\n')
   return text.startsWith('[') && text !== '[]' && !text.startsWith('[]')
 }
@@ -108,8 +110,10 @@ function splitRows(patch: unknown): { readonly head: string[]; readonly blocks: 
 function blockTopFields(block: RawBlock): Map<string, string> {
   const entries: Array<{ readonly indent: number; readonly text: string }> = []
   const first = block.lines[0] ?? ''
+  const dashMatch = /^(\s*-\s*)/.exec(first)
+  const inlineIndent = dashMatch?.[1]?.length ?? 2
   const inline = first.replace(/^\s*-\s?/, '').trim()
-  if (inline !== '') entries.push({ indent: 2, text: inline })
+  if (inline !== '') entries.push({ indent: inlineIndent, text: inline })
   for (let index = 1; index < block.lines.length; index += 1) {
     const line = block.lines[index] ?? ''
     const text = line.trim()
@@ -135,9 +139,31 @@ function blockId(block: RawBlock): string | null {
 }
 
 function blockDocumentsDirectory(block: RawBlock): string | null {
-  for (const line of block.lines) {
-    const inline = line.replace(/^\s*-\s?/, '').trim()
-    const match = /^documentsDirectory\s*:\s*(.*)$/.exec(inline)
+  const top = blockTopFields(block).get('documentsdirectory')
+  if (top !== undefined) return stripScalar(top)
+  let inConfig = false
+  let configIndent = -1
+  let childIndent = -1
+  for (let i = 1; i < block.lines.length; i += 1) {
+    const raw = block.lines[i] ?? ''
+    const text = raw.trim()
+    if (text === '' || text.charAt(0) === '#') continue
+    const indent = indentation(raw)
+    if (!inConfig) {
+      if (/^config\s*:\s*$/.test(text)) {
+        inConfig = true
+        configIndent = indent
+      }
+      continue
+    }
+    if (indent <= configIndent) {
+      inConfig = false
+      childIndent = -1
+      continue
+    }
+    if (childIndent < 0) childIndent = indent
+    if (indent !== childIndent) continue
+    const match = /^documentsDirectory\s*:\s*(.*)$/.exec(text)
     if (match) return stripScalar(match[1])
   }
   return null
@@ -181,7 +207,11 @@ function joinRows(head: readonly string[], blocks: readonly RawBlock[]): string 
   const body = blocks.map(block => block.lines.join('\n').trimEnd()).filter(Boolean).join('\n\n')
   // An emptied patch must stay a top-level array: the host refuses a comments-only
   // overlay with "must be a top-level YAML array of loader patch entries".
-  if (!body) return `${header ? `${header}\n` : ''}[]\n`
+  const hasEntry = blocks.some(block => block.lines.some(line => /^-\s|^-$/.test(line.trim())))
+  if (!body || !hasEntry) {
+    const combined = [header, body].filter(Boolean).join('\n')
+    return `${combined ? `${combined}\n` : ''}[]\n`
+  }
   return `${header ? `${header}\n\n` : ''}${body}\n`
 }
 

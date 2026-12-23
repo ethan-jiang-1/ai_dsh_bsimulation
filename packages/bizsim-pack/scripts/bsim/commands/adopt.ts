@@ -28,7 +28,7 @@ export const adopt = {
     const workspaceFlag = optionalText(flags, 'workspace', null)
     if (!workspaceFlag) throw new Error('missing --workspace <dir>')
     const rawWorkspace = path.resolve(workspaceFlag)
-    const rawHome = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim()
+    const rawHome = (process.env.BSIM_HOME ?? '').trim() || (process.env.DSH_HOME ?? '').trim()
     const workspace = assertWorkspace(rawWorkspace, {
       home: rawHome === '' ? undefined : path.resolve(rawHome),
       packRoot: packRoot(),

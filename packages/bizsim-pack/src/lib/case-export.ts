@@ -1,5 +1,6 @@
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { RUN_CLI_SCRIPT } from './init.ts'
 import { isSessionLogName } from './session-log.ts'
 import {
   collectCaseFiles,
@@ -242,8 +243,8 @@ export function importCase(archiveFile: string, targetDir: string): { readonly t
             const basename = path.posix.basename(file.path)
             if (isSessionLogName(basename) || /^session\.jsonl(?:\.zstd)?$/.test(basename)) continue
             const filePath = path.join(staging, file.path)
-            const mode = 0o644
             const data = file.path === 'state.json' ? importedStateData : (entries.get(file.path) ?? Buffer.alloc(0))
+            const mode = file.path === 'bin/bsim' && data.equals(Buffer.from(RUN_CLI_SCRIPT, 'utf8')) ? 0o755 : 0o644
             writeKernelFile(filePath, data, mode)
           }
         },

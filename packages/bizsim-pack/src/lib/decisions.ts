@@ -59,9 +59,9 @@ function pevAttempts(runDir: string, candidate: string): PevAttempt[] {
     if (iteration === null) continue
     // The retry cap counts rounds, not directories: a duplicate number is one round.
     if (seenIterations.has(iteration)) continue
-    seenIterations.add(iteration)
     const validate = path.join(lane, name, 'VALIDATE.md')
     if (!files.exists(validate)) continue
+    seenIterations.add(iteration)
     let verdict = 'unreadable'
     try {
       const raw = topHeaderValue(files.read(validate), 'validation_verdict')
@@ -131,7 +131,7 @@ function dispositionInForce(rows: readonly DecisionRow[], row: DecisionRow): boo
     if (entry.type === 'candidate_selection' && entry.option === 'select' && entry.candidate !== 'none') setIndex = index
   }
   if (route === 'stop') return false
-  if (route !== 'candidates') return true
+  if (route !== 'candidates') return row.phase !== 'validated'
   if (row.phase !== 'validated') return false
   const rowIndex = rows.indexOf(row)
   if (setIndex < 0 || rowIndex < setIndex) return false
@@ -287,7 +287,8 @@ export function decisionRejection(
   } else if (state.status === 'blocked') {
     return 'run is blocked; record block_disposition resume first'
   }
-  const allowed = DECISION_PHASES[type]
+  const allowed = Object.hasOwn(DECISION_PHASES, type) ? DECISION_PHASES[type] : undefined
+  if (!allowed && type !== 'block_disposition') return `unknown decision type: ${type}`
   if (allowed && (!state.phase || !allowed.includes(state.phase))) {
     return `${type} is recorded at ${allowed.join(' or ')} (current: ${String(state.phase)})`
   }

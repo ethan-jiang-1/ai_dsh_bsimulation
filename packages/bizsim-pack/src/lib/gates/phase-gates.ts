@@ -32,7 +32,8 @@ export const GATE_MIN_SCHEMA: Readonly<Record<string, number>> = {
  */
 export function gateApplies(gate: string, version: number | null | undefined): boolean {
   if (version === null || version === undefined) return true
-  return (GATE_MIN_SCHEMA[gate] ?? 0) <= version
+  const min = Object.hasOwn(GATE_MIN_SCHEMA, gate) ? (GATE_MIN_SCHEMA[gate] ?? 0) : 0
+  return min <= version
 }
 
 /**
@@ -57,7 +58,7 @@ const PHASE_GATES: Readonly<Record<string, { readonly all: readonly string[]; re
  * silently passed.
  */
 export function phaseGates(runType: string, target: string, version: number | null = RUN_SCHEMA_VERSION): string[] {
-  const row = PHASE_GATES[target]
+  const row = Object.hasOwn(PHASE_GATES, target) ? PHASE_GATES[target] : undefined
   if (!row) return []
   const gates = PANEL_RUN_TYPES.includes(runType) ? [...row.all, ...(row.long ?? [])] : [...row.all]
   return gates.filter(name => gateApplies(name, version))

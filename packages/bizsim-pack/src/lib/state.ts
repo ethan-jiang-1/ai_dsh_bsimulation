@@ -128,9 +128,12 @@ export function recordSchemaVersionOf(runDir: string): number | null {
   const file = path.join(runDir, 'RUN_RECORD.md')
   if (!files.exists(file)) return null
   const table = sectionTable(files.read(file), 'Identity')
-  const row = table?.data.find(cells => cells[0] === 'run_schema_version')
-  const version = Number(row?.[1])
-  return Number.isInteger(version) ? version : null
+  const matches = (table?.data ?? []).filter(cells => cells[0] === 'run_schema_version')
+  if (matches.length !== 1) return null
+  const raw = (matches[0]?.[1] ?? '').trim()
+  if (!/^[1-9]\d*$/.test(raw)) return null
+  const version = Number(raw)
+  return Number.isSafeInteger(version) ? version : null
 }
 
 /** Effective schema version from `state.json`, falling back to `RUN_RECORD.md`. */

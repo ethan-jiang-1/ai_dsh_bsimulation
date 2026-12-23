@@ -29,11 +29,20 @@ export function readRunState(runDir: string): ReadRunStateResult {
   }
 }
 
-/** Read state and short-circuit legacy runs lacking `run_schema_version` cleanly. */
+/** Read state and short-circuit legacy runs lacking both `run_schema_version` and record version cleanly. */
 export function readVersionedGateState(runDir: string): VersionedGateStateResult {
   const res = readRunState(runDir)
   if (res.error !== undefined) return { early: { ok: false, errors: [res.error] } }
   if (!Number.isInteger(res.state.run_schema_version)) {
+    const recordVersion = declaredRecordVersion(runDir)
+    if (recordVersion !== null) {
+      return {
+        early: {
+          ok: false,
+          errors: [`state.json is missing run_schema_version while RUN_RECORD.md declares v${recordVersion}`],
+        },
+      }
+    }
     return { early: { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' } }
   }
   return { state: res.state }

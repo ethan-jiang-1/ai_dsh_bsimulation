@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { isDirectoryPath } from './workspace.ts'
 import { appendCheckLog, checkAppend } from './ledger.ts'
 import { finalFile, readJsonObject } from './read.ts'
 import { RULE } from './document.ts'
@@ -53,11 +54,31 @@ function accept(runDir: string, source: string, expected: RunState | null = null
   })
 }
 
-/** A move this case records: adopt writes logs/migration.json. */
+/** A move this case records: adopt writes logs/migration.json, cross-checked against state.migrated_from. */
 function migrationSource(runDir: string): string | null {
   const res = readJsonObject(runDir, 'logs/migration.json')
-  if (!res.ok) return null
-  return typeof res.value.migrated_from === 'string' ? path.resolve(res.value.migrated_from) : null
+  if (!res.ok || typeof res.value.migrated_from !== 'string') return null
+  const raw = path.resolve(res.value.migrated_from)
+  // Never trust a filesystem root as a migration origin (would disable G17 containment).
+  if (raw === path.parse(raw).root) return null
+  const stateRes = readJsonObject(runDir, 'state.json')
+  if (!stateRes.ok) return null
+  const expectedRunId = isRecord(stateRes.value.migrated_from) && typeof stateRes.value.migrated_from.run_id === 'string'
+    ? stateRes.value.migrated_from.run_id
+    : (typeof stateRes.value.run_id === 'string' ? stateRes.value.run_id : null)
+  if (!expectedRunId || path.basename(raw) !== expectedRunId) return null
+  if (isDirectoryPath(raw)) {
+    const srcStateRes = readJsonObject(raw, 'state.json')
+    if (!srcStateRes.ok) return null
+    const srcSession = typeof srcStateRes.value.session_id === 'string' ? srcStateRes.value.session_id : null
+    const allowedSessions = new Set<string>()
+    if (typeof stateRes.value.session_id === 'string') allowedSessions.add(stateRes.value.session_id)
+    if (isRecord(stateRes.value.migrated_from) && typeof stateRes.value.migrated_from.session_id === 'string') {
+      allowedSessions.add(stateRes.value.migrated_from.session_id)
+    }
+    if (!srcSession || !allowedSessions.has(srcSession)) return null
+  }
+  return raw
 }
 
 function presentedFinal(event: SessionEventRecord, finalPath: string, runDir: string): boolean {

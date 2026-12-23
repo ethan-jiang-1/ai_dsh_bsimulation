@@ -300,6 +300,8 @@ test('projection reports legacy readiness, invalid FINAL, and superseded publish
   const legacyState = JSON.parse(fs.readFileSync(legacyFile, 'utf8')) as Record<string, unknown>
   delete legacyState.run_schema_version
   fs.writeFileSync(legacyFile, JSON.stringify(legacyState, null, 2))
+  const recordFile = path.join(legacy, 'RUN_RECORD.md')
+  fs.writeFileSync(recordFile, fs.readFileSync(recordFile, 'utf8').replace(/^\| run_schema_version \|.*\|\n/m, ''), 'utf8')
   assert.equal(checkBrief(legacy).legacy, true)
   assert.equal(readiness(legacy).state, 'legacy')
   assert.equal(buildProjection(legacy).legacy, true)

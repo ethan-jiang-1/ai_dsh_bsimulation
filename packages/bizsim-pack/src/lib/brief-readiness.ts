@@ -1,7 +1,6 @@
 import path from 'node:path'
-import { stateSchemaVersion } from './compat.ts'
 import { parseDocument, registerColumn, registerTable } from './document.ts'
-import { readState, type RunState } from './state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from './state.ts'
 import { caseFiles, isArtifactReadError } from './read.ts'
 import { errorMessageOf, isRecord } from './value.ts'
 import {
@@ -101,7 +100,7 @@ export function readiness(runDir: string, options: ReadinessOptions = {}): Readi
   if (runState === null) {
     try { runState = readState(runDir) } catch { runState = null }
   }
-  if (runState && stateSchemaVersion(runState) < BRIEF_SCHEMA_VERSION) {
+  if (runState && (effectiveStateSchemaVersion(runDir, runState) ?? 0) < BRIEF_SCHEMA_VERSION) {
     return { state: 'legacy', completeness: 'legacy', evidence: 'legacy', judgments: 'legacy', missing: [], errors: [] }
   }
   if (briefError) {

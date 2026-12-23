@@ -299,6 +299,8 @@ test('malformed source ledgers fail with named errors, not a gate crash', () => 
 
   writeBasis(runDir)
   mutateState(runDir, (state) => { delete state.run_schema_version })
+  const recordFile = path.join(runDir, 'RUN_RECORD.md')
+  fs.writeFileSync(recordFile, fs.readFileSync(recordFile, 'utf8').replace(/^\| run_schema_version \|.*\|\n/m, ''), 'utf8')
   const legacy = runGate(runDir, 'sources')
   assert.equal(legacy.ok, true)
   assert.equal(legacy.legacy, true)

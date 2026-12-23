@@ -285,10 +285,14 @@ function validateCriteria(criteria: Record<string, unknown>, runType: string, fa
 function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn): void {
   if (crux.length === 0) fail('crux', 'needs at least one item')
   const claims = new Set<string>()
+  const ids = new Set<string>()
   for (const [index, item] of crux.entries()) {
     const where = `crux[${index}]`
     if (!isRecord(item)) { fail(where, 'must be an object'); continue }
     for (const key of ['id', 'claim', 'why', 'status']) if (!text(item[key])) fail(`${where}.${key}`, 'is required')
+    const id = text(item.id)
+    if (id && ids.has(id)) fail(`${where}.id`, `repeats ${id}`)
+    if (id) ids.add(id)
     if (typeof item.status !== 'string' || !(CRUX_STATUSES as readonly string[]).includes(item.status)) {
       fail(`${where}.status`, `must be ${CRUX_STATUSES.join('|')}`)
     }
@@ -312,6 +316,9 @@ function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn): 
       }
     }
     const rawRefs = item.refs
+    if (rawRefs !== undefined && rawRefs !== null && !Array.isArray(rawRefs)) {
+      fail(`${where}.refs`, 'must be an array')
+    }
     const validRefs = Array.isArray(rawRefs)
       ? rawRefs.filter(r => typeof r === 'string' && r.trim() !== '')
       : []

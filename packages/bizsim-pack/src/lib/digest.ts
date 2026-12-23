@@ -60,7 +60,8 @@ function canonicalBasisText(text: string, version = 1): string {
     const line = lines[i]
     if (line === undefined) continue
     const cells = splitRow(line)
-    const id = sourceIdIndex >= 0 ? (cells[sourceIdIndex] ?? '') : ''
+    const rawId = sourceIdIndex >= 0 ? (cells[sourceIdIndex] ?? '').trim() : ''
+    const id = rawId.replaceAll('`', '').trim()
     if (version >= 2 && readinessIndex >= 0 && /^SRC-\d+$/.test(id)) {
       cells[readinessIndex] = '<readiness>'
       lines[i] = `| ${cells.join(' | ')} |`

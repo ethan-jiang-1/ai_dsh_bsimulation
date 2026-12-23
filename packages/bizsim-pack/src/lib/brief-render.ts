@@ -334,6 +334,10 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
       errors: [`run_schema_version ${state.run_schema_version ?? 'legacy'} is brief-legacy; --write requires v${BRIEF_SCHEMA_VERSION} and does not migrate`],
     }
   }
+  const rawRecorded = brief.provenance?.decisions_recorded
+  if (rawRecorded !== undefined && !Array.isArray(rawRecorded)) {
+    return { ok: false, errors: ['provenance.decisions_recorded: must be an array'] }
+  }
   let synced: DecisionBrief
   try {
     synced = syncRecordedDecisions(runDir, brief)

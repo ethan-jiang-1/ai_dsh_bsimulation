@@ -13,6 +13,7 @@ import {
   DEFAULT_PROFILE,
   currentPack,
   dshInvocation,
+  recordedDshOf,
   dshVersion,
   inside,
   installedPackDir,
@@ -126,13 +127,10 @@ function isFile(file: string): boolean {
   return Boolean(stat?.isFile())
 }
 
-function modeOf(file: string): string | null {
-  const stat = statOf(file)
-  return stat ? `0o${(stat.mode & 0o777).toString(8)}` : null
-}
-
 function dataRow(id: string, file: string, owner: string, deletion: string): DoctorDataRow {
-  return { id, path: file, exists: fs.existsSync(file), mode: modeOf(file), owner, delete: deletion }
+  const lstat = lstatOf(file)
+  const mode = lstat ? `0o${(lstat.mode & 0o777).toString(8)}` : null
+  return { id, path: file, exists: lstat !== null, mode, owner, delete: deletion }
 }
 
 function isWritableDir(dir: string): boolean {
@@ -337,7 +335,9 @@ function checkProfileSurface({
  */
 export function bundlePatchProblems(installed: string, manifest: PackageManifestJson): string[] {
   const raw = manifest.dsh?.bundle?.patch
-  const patches = Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === 'string') : []
+  const patches = typeof raw === 'string'
+    ? [raw]
+    : Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === 'string') : []
   if (patches.length === 0) {
     return ['installed pack declares no dsh.bundle.patch; its presets and host row will not compose']
   }
@@ -650,9 +650,7 @@ export const doctor = {
     // keeps a custom (non-PATH) host diagnosable. A node-run host is rebuilt from
     // its script (an `--dsh` naming `node` would probe Node itself).
     const givenDsh = typeof flags.dsh === 'string' && flags.dsh !== '' ? flags.dsh : undefined
-    const recordedArg = setup?.dshArgs?.find((entry): entry is string => typeof entry === 'string')
-    const recordedDsh = recordedArg ?? (typeof setup?.dsh === 'string' && setup.dsh !== '' ? setup.dsh : undefined)
-    const invocation = dshInvocation({ ...flags, dsh: givenDsh ?? recordedDsh })
+    const invocation = dshInvocation({ ...flags, dsh: givenDsh ?? recordedDshOf(setup) })
     const version = dshVersion(invocation)
     add('dsh', Boolean(version), version ?? `${invocation.file} --version failed; install DSH or pass --dsh`)
 

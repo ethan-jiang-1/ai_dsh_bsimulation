@@ -20,7 +20,7 @@ export const ingest = {
       throw new Error('missing <source> file or directory path')
     }
     const workspaceInput = requireText(flags, 'workspace', ingest.flags.workspace.missingMessage)
-    const home = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim()
+    const home = (process.env.BSIM_HOME ?? '').trim() || (process.env.DSH_HOME ?? '').trim()
     let result
     try {
       result = ingestToInbox({

@@ -1,8 +1,7 @@
 import path from 'node:path'
 import { caseFiles, finalFile, isArtifactReadError } from '../read.ts'
 import { sectionBody } from '../md.ts'
-import { stateSchemaVersion } from '../compat.ts'
-import { readState, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
 import {
   BRIEF_SCHEMA_VERSION,
   assessmentPath,
@@ -122,7 +121,7 @@ function checkBriefInner(runDir: string): GateCheckResult {
   } catch (error) {
     return { ok: false, errors: [`state: ${errorMessageOf(error)}`] }
   }
-  if (stateSchemaVersion(state) < BRIEF_SCHEMA_VERSION) {
+  if ((effectiveStateSchemaVersion(runDir, state) ?? 0) < BRIEF_SCHEMA_VERSION) {
     return {
       ok: true,
       errors: [],

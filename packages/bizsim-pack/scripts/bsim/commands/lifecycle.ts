@@ -46,7 +46,7 @@ export const init = {
     validateFlags(flags, init.flags)
     assertNoLegacyCasesEnv()
     const workspaceInput = requireText(flags, 'workspace', init.flags.workspace.missingMessage)
-    const home = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim()
+    const home = (process.env.BSIM_HOME ?? '').trim() || (process.env.DSH_HOME ?? '').trim()
     const workspace = assertWorkspace(path.resolve(workspaceInput), {
       packRoot: packRoot(),
       home: home === '' ? undefined : path.resolve(home),

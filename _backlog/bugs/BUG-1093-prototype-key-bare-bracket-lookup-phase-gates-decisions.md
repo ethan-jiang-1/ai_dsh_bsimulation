@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-23
 severity: P1
 source: contract
-fix: none
+fix: round7-gates-cli-and-unit-truth
 family: round7-prototype-key-lookup
 ---
 

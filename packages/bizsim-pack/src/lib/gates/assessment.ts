@@ -6,7 +6,7 @@ import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.t
 import { isPlaceholderBlock } from '../document.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { readState, type RunState } from '../state.ts'
-import { assertStructuralClean, parseDocument, type DocumentTable } from '../document.ts'
+import { assertStructuralClean, isPlaceholderText, parseDocument, type DocumentTable } from '../document.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 
@@ -56,6 +56,19 @@ function sourceLedger(runDir: string, errors: string[]): Map<string, Record<stri
     }
   }
   return map
+}
+
+function validateSettlementCells(
+  label: string,
+  namedValues: readonly [string, string][],
+  errors: string[],
+): void {
+  for (const [name, value] of namedValues) {
+    if (!value.trim()) errors.push(`${label} has no ${name}`)
+    else if (name !== 'status' && name !== 'reviewer' && isPlaceholderText(value)) {
+      errors.push(`${label} ${name} is a placeholder`)
+    }
+  }
 }
 
 function checkSettlement(runDir: string, table: DocumentTable | null, errors: string[]): void {
@@ -117,9 +130,7 @@ function checkSettlement(runDir: string, table: DocumentTable | null, errors: st
       ['confidence', confidence], ['impact', impact], ['status', status],
       ['reviewer', reviewer], ['plan_effect', planEffect],
     ]
-    for (const [name, value] of namedValues) {
-      if (!value.trim()) errors.push(`${label} has no ${name}`)
-    }
+    validateSettlementCells(label, namedValues, errors)
     if (!(STATUSES as readonly string[]).includes(status)) {
       errors.push(`${label} has unknown status "${status}"`)
       continue
@@ -128,8 +139,15 @@ function checkSettlement(runDir: string, table: DocumentTable | null, errors: st
     const reviewerText = reviewer.trim()
     if (!/^human:\s*\S+/.test(reviewerText) && !/^DEC-\d+$/.test(reviewerText)) {
       errors.push(`${label} is ${status} but its reviewer is not DEC-* or human:<name>`)
-    } else if (/^DEC-\d+$/.test(reviewerText) && !ledger.some(row => row.id === reviewerText)) {
-      errors.push(`${label} reviewer ${reviewerText} is not in decisions/DECISIONS.md`)
+    } else if (/^DEC-\d+$/.test(reviewerText)) {
+      const reviewerRow = ledger.find(row => row.id === reviewerText)
+      if (!reviewerRow) {
+        errors.push(`${label} reviewer ${reviewerText} is not in decisions/DECISIONS.md`)
+      } else if (reviewerRow.status !== 'confirmed') {
+        errors.push(`${label} reviewer ${reviewerText} is not confirmed (status: ${reviewerRow.status})`)
+      } else if (reviewerRow.option === 'stop') {
+        errors.push(`${label} reviewer ${reviewerText} cannot be a stop decision`)
+      }
     }
     const refs = [...evidence.matchAll(/(?<![A-Za-z0-9_])SRC-\d+/g)].map(match => match[0])
     if (refs.length === 0) {

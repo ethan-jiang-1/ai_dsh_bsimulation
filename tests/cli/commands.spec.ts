@@ -90,7 +90,7 @@ test('brief names a missing brief and supports --json', () => {
   assert.throws(() => brief.run({ positional: ['brief'], flags: {} }), /missing run directory/)
   const runDir = freshRun()
   assert.throws(() => brief.run({ positional: ['brief', runDir], flags: {} }), /DECISION\.json|missing/)
-  assert.equal(brief.run({ positional: ['brief', runDir], flags: { json: true } }), 0)
+  assert.equal(brief.run({ positional: ['brief', runDir], flags: { json: true } }), 2)
   assert.throws(() => brief.run({ positional: ['brief', runDir], flags: { write: true } }), /DECISION\.json|missing/)
   assert.throws(() => brief.run({ positional: ['brief', runDir], flags: { nope: true } }), /unknown flag/)
 })

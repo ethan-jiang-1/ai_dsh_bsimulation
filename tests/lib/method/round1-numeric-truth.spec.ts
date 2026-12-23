@@ -59,8 +59,9 @@ test('a unit naming two currencies or an unparsed scale token is rejected by the
     assert.match(result.errors.join('; '), /currency|scale/i, unit)
   }
 
-  // BUG-850 boundary: accepted spellings stay accepted.
-  for (const unit of ['EUR', 'EUR/month', 'kEUR', '$100K']) {
+  // BUG-850 boundary: accepted spellings stay accepted (EUR/month is a flow unit, not cash stock).
+  assert.equal(formulaUnitError('calc.runway.v1', { cash: 'EUR', monthly_burn: 'EUR/month' }), null)
+  for (const unit of ['EUR', 'kEUR', '$100K']) {
     assert.equal(
       formulaUnitError('calc.runway.v1', { cash: unit, monthly_burn: unit }),
       null,

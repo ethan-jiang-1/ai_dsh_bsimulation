@@ -297,10 +297,12 @@ function checkDecisionRefs(runDir: string, ids: ReadonlySet<string>, errors: str
   if (!files.exists(file)) return
   const table = registerTable(parseDocument(files.read(file)))
   if (!table) return
+  const idCol = registerColumn(table.headers, 'd-id')
+  const dIdCol = idCol >= 0 ? idCol : 0
   const evidenceCol = registerColumn(table.headers, 'evidence_refs')
   if (evidenceCol < 0) return
-  for (const cells of table.data.filter(row => /^D-\d+$/.test((row[0] ?? '').trim()))) {
-    const id = cells[0]?.trim() ?? ''
+  for (const cells of table.data.filter(row => /^D-\d+$/.test((row[dIdCol] ?? '').trim()))) {
+    const id = cells[dIdCol]?.trim() ?? ''
     const evidence = cells[evidenceCol] ?? ''
     for (const token of sourceTokens(evidence)) {
       if (!ids.has(token)) errors.push(`${id} evidence cites ${token}, which is not in basis/sources.json`)

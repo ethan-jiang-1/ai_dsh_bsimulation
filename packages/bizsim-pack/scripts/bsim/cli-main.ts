@@ -104,11 +104,17 @@ function isHelpRequest(raw: readonly string[]): boolean {
     const spec = schema[key]
     if (eqIdx >= 0) continue
     const next = raw[i + 1]
-    const knownNext = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2))
+    const nextRawKey = next !== undefined && next.startsWith('--') ? next.slice(2) : ''
+    const nextEq = nextRawKey.indexOf('=')
+    const nextKey = nextEq >= 0 ? nextRawKey.slice(0, nextEq) : nextRawKey
+    const knownNext = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, nextKey)
     const takesValue = next !== undefined && (!next.startsWith('--') || (spec?.allowFlagLike === true && !knownNext))
-    if (spec && spec.type !== 'boolean' && spec.type !== 'removed'
-      && takesValue) {
-      i += 1
+    if (spec && spec.type !== 'boolean' && spec.type !== 'removed') {
+      if (takesValue) {
+        i += 1
+      } else if (next !== undefined && next !== '--help') {
+        return false
+      }
     }
   }
   return false

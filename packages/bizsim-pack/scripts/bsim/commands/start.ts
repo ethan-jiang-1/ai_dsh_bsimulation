@@ -6,6 +6,7 @@ import {
   agentTeamOwnerConflict,
   currentPack,
   dshInvocation,
+  recordedDshOf,
   expandHome,
   profileBundles,
   readSetup,
@@ -95,9 +96,7 @@ export const start = {
       )
     }
     const givenDsh = typeof flags.dsh === 'string' && flags.dsh !== '' ? flags.dsh : undefined
-    const recordedArg = setup?.dshArgs?.find((entry): entry is string => typeof entry === 'string')
-    const recordedDsh = recordedArg ?? (typeof setup?.dsh === 'string' && setup.dsh !== '' ? setup.dsh : undefined)
-    const invocation = dshInvocation({ ...flags, dsh: givenDsh ?? recordedDsh })
+    const invocation = dshInvocation({ ...flags, dsh: givenDsh ?? recordedDshOf(setup) })
     const args = [...invocation.args, '--profile', profile, '--port', String(port), '--no-open']
     // The selected home must reach the child; otherwise dsh falls back to the
     // ambient/global home and boots a profile that the user did not select.

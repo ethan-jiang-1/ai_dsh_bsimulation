@@ -72,6 +72,8 @@ test('authorize names missing state, legacy schema, no row, refusal, and unavail
   const legacy = JSON.parse(fs.readFileSync(legacyFile, 'utf8')) as Record<string, unknown>
   delete legacy.run_schema_version
   fs.writeFileSync(legacyFile, JSON.stringify(legacy))
+  const legacyRec = path.join(legacyDir, 'RUN_RECORD.md')
+  fs.writeFileSync(legacyRec, fs.readFileSync(legacyRec, 'utf8').replace(/^\| run_schema_version \|.*\|\n/m, ''), 'utf8')
   const legacyResult = runGate(legacyDir, 'authorize')
   assert.equal(legacyResult.ok, true)
   assert.equal(legacyResult.legacy, true)
@@ -147,6 +149,8 @@ test('the review gate reports a missing state, a legacy schema, and an unknown r
   const legacy = JSON.parse(fs.readFileSync(legacyFile, 'utf8')) as Record<string, unknown>
   delete legacy.run_schema_version
   fs.writeFileSync(legacyFile, `${JSON.stringify(legacy, null, 2)}\n`, 'utf8')
+  const legacyRec = path.join(legacyDir, 'RUN_RECORD.md')
+  fs.writeFileSync(legacyRec, fs.readFileSync(legacyRec, 'utf8').replace(/^\| run_schema_version \|.*\|\n/m, ''), 'utf8')
   const legacyGate = runGate(legacyDir, 'review')
   assert.equal(legacyGate.ok, true)
   assert.equal(legacyGate.legacy, true)

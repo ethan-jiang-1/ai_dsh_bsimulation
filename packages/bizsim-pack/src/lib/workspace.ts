@@ -230,6 +230,9 @@ function refuseProtected(target: string, { packRoot, home }: WorkspaceBoundaryOp
     if (insidePath(homeRoot, target)) {
       throw new Error(`workspace ${target} is inside the DSH home (${homeRoot}); choose a project directory outside it`)
     }
+    if (insidePath(target, homeRoot)) {
+      throw new Error(`DSH home ${homeRoot} is inside the workspace (${target}); choose a project directory outside it`)
+    }
     for (const [label, guarded] of [
       ['profiles tree', path.join(homeRoot, 'profiles')],
       ['session state', path.join(homeRoot, 'sessions')],
