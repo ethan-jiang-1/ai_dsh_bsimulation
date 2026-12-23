@@ -447,7 +447,10 @@ export function flipSignificance(oldCase: EvalRunCaseLike, cand: EvalRunCaseLike
   const inRange = (value: number, n: number): boolean => Number.isInteger(value) && value >= 0 && value <= n
   const candPass = typeof cand.passedCount === 'number'
     ? cand.passedCount
-    : Math.round((cand.finalPassRate ?? 0) * candN)
+    : typeof cand.finalPassRate === 'number' && Number.isFinite(cand.finalPassRate)
+        && cand.finalPassRate >= 0 && cand.finalPassRate <= 1
+      ? Math.round(cand.finalPassRate * candN)
+      : Number.NaN
   const basePass = typeof oldCase.passedCount === 'number' ? oldCase.passedCount : baseN
   // A report is untrusted input: an out-of-range or fractional count must be a
   // clean inconclusive verdict, not a RangeError out of the Fisher helper.

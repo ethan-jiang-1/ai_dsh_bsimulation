@@ -130,6 +130,12 @@ test('a report recorded without trial counts cannot be judged: the flip is incon
   const malformed = compareEvalRuns(baseCounts, badCounts)
   assert.equal(malformed.blockingRegression, false)
   assert.equal(malformed.inconclusiveFlips[0]!.pValue, null)
+
+  // n but no pass count and no pass rate: 0 must not be fabricated as the pass count
+  const noPassData = { cases: [{ caseId: 'c1', severity: 'core', passedAll: false, n: 3, minefieldHits: 0 }] }
+  const unknown = compareEvalRuns(baseCounts, noPassData)
+  assert.equal(unknown.blockingRegression, false)
+  assert.equal(unknown.inconclusiveFlips[0]!.pValue, null)
 })
 
 test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph regressions, and warns on retry masking', () => {
