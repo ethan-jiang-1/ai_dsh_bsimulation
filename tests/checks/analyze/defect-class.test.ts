@@ -309,6 +309,7 @@ test('a class row may list several assets with + and a glob token must match', (
   assert.match(classAssetProblems(root, 'tests/a.spec.ts + tests/gone.spec.ts').join('; '), /tests\/gone\.spec\.ts" does not exist/)
   assert.deepEqual(classAssetProblems(root, 'tests/contracts/dsh-whole-client-*.vitest.ts'), [])
   assert.match(classAssetProblems(root, 'tests/contracts/nope-*.vitest.ts').join('; '), /matches no file/)
+  assert.match(classAssetProblems(root, '../../etc/host*').join('; '), /escapes the repo/)
   assert.match(classAssetProblems(root, '').join('; '), /is empty/)
 })
 

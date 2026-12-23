@@ -157,6 +157,10 @@ export function classAssetProblems(root: string, raw: string | null | undefined)
   const problems: string[] = []
   for (const token of tokens) {
     if (token.includes('*')) {
+      if (path.isAbsolute(token) || token.split(/[\\/]/).includes('..')) {
+        problems.push(`"${token}" escapes the repo`)
+        continue
+      }
       if (globFiles(path.join(root, token)).length === 0) problems.push(`"${token}" matches no file`)
       continue
     }
