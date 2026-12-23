@@ -1088,7 +1088,11 @@ export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined,
   const headerCwd = typeof header?.cwd === 'string' && header.cwd.trim() !== '' ? header.cwd : null
   if (typeof fromService === 'string' && fromService.length > 0 && isRunDir(fromService)) {
     const resolvedFrom = path.resolve(fromService)
-    const inWorkspace = headerCwd === null || isRunDir(headerCwd) || runInsideWorkspace(resolvedFrom, headerCwd)
+    const inWorkspace = headerCwd === null
+      ? true
+      : isRunDir(headerCwd)
+        ? canonicalOrNull(resolvedFrom) === canonicalOrNull(headerCwd)
+        : runInsideWorkspace(resolvedFrom, headerCwd)
     if (!lstatOrNull(resolvedFrom)?.isSymbolicLink() && inWorkspace) return fromService
   }
   const sessionId = presetField(header, 'id') ?? presetField(session, 'id')

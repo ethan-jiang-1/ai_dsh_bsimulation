@@ -107,6 +107,9 @@ test('rejects symlinked and cross-workspace workingDirectory bindings', () => {
     assert.equal(sessionDirectoryOf(ctxForeign, { session }), null)
     assert.equal(resolveRunForSession(session, { ctx: ctxLink, workingDirectory: wdLink, allowSingle: false }).run, undefined)
     assert.equal(sessionDirectoryOf(ctxLink, { session }), null)
+    const caseA = makeCase(wsA, 'a')
+    const legacySession = { id: 's-leg', header: { id: 's-leg', cwd: caseA } }
+    assert.equal(sessionDirectoryOf(ctxForeign, { session: legacySession }), null)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
