@@ -103,6 +103,8 @@ test('checkFrame keeps the explicit H0 confirm boundary for a legacy run', () =>
     const state = JSON.parse(fs.readFileSync(file, 'utf8')) as StateJson
     delete state.run_schema_version
     fs.writeFileSync(file, JSON.stringify(state, null, 2))
+    const recordFile = path.join(runDir, 'RUN_RECORD.md')
+    fs.writeFileSync(recordFile, fs.readFileSync(recordFile, 'utf8').replace(/^\| run_schema_version \|.*\|\n/m, ''), 'utf8')
   }
   dropSchema()
   const pending = checkFrame(runDir)
