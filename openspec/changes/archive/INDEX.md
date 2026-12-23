@@ -84,6 +84,7 @@
 | [2026-12-23-round6-parser-and-math-hardening](2026-12-23-round6-parser-and-math-hardening/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 6 found 18 live P0/P1 defects across untrusted document parsing (PDF, XLSX, CSV/TSV, ZIP), financial math / what-if unit parity, and session-lo… | — |
 | [2026-12-23-round6-shell-and-host-fences](2026-12-23-round6-shell-and-host-fences/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 6 found 16 live P0/P1 defects in shell parsing, host egress/role guards, session/workspace fencing, retry-breaker canonicalization, transaction… | — |
 | [2026-12-23-round7-harness-gates-and-runners](2026-12-23-round7-harness-gates-and-runners/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 7 found 14 repository-side verification and tooling defects (`BUG-1114..1127`: 2 P0, 12 P1) where quality gates, test runners, backlog ledgers,… | — |
+| [2026-12-23-round7-host-fences-and-session-lifecycle](2026-12-23-round7-host-fences-and-session-lifecycle/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 7 found 13 host runtime, fence, and session lifecycle defects (`BUG-1062..1074`: 4 P0, 9 P1): - `BUG-1062` (P0): `apply_patch` Unicode NEL (`\u… | — |
 
 ## Sealed epochs
 
