@@ -89,7 +89,15 @@ function checkCaseArtifactReadErrors(runDir: string): string | null {
   }
   const files = caseFiles(runDir)
   const verdictsDir = path.join(runDir, 'panel/verdicts')
-  if (files.kind(verdictsDir) === 'dir') {
+  let verdictsKind: string
+  try {
+    verdictsKind = files.kind(verdictsDir)
+  } catch (error) {
+    if (isArtifactReadError(error)) return `panel/verdicts: ${errorMessageOf(error)}`
+    throw error
+  }
+  if (verdictsKind === 'unreadable') return 'panel/verdicts: unreadable'
+  if (verdictsKind === 'dir') {
     let entries: string[]
     try {
       entries = files.list(verdictsDir)

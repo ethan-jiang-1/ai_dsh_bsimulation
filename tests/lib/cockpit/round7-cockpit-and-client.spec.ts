@@ -28,7 +28,7 @@ async function invokePost(
   url: string,
   payload: Record<string, unknown>,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
-  const req = Readable.from([JSON.stringify(payload)]) as unknown as IncomingMessage
+  const req = Readable.from([JSON.stringify(payload)]) as never as IncomingMessage
   req.method = 'POST'
   req.url = url
   req.headers = { 'content-type': 'application/json' }
@@ -37,8 +37,8 @@ async function invokePost(
   const res = {
     writeHead(code: number) { status = code; return res },
     setHeader() { return res },
-    end(chunk?: unknown) { if (chunk !== undefined) raw += String(chunk); return res },
-  } as unknown as ServerResponse
+    end(chunk?: string | Buffer) { if (chunk !== undefined) raw += chunk.toString(); return res },
+  } as never as ServerResponse
   await handler(req, res)
   return { status, body: raw ? (JSON.parse(raw) as Record<string, unknown>) : {} }
 }
@@ -53,8 +53,11 @@ function mountRoutes(home: string) {
           return () => {}
         },
       },
-    } as never,
-    { home },
+      get(name: string) {
+        return name === 'connection' ? { admit: () => ({ peer: {} }) } : undefined
+      },
+    },
+    { defaultWorkspace: { home } },
   )
   return map
 }
@@ -86,24 +89,28 @@ test('redacts raw EACCES errno and host paths on cockpit write routes', async ()
       runType: 'quick_review',
       language: 'en',
     })
-    assert.ok(r1.status >= 400)
-    assert.doesNotMatch(String(r1.body.error ?? ''), new RegExp(tmp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-    assert.doesNotMatch(String(r1.body.error ?? ''), /EACCES:/)
+    const errText = (body: Record<string, unknown>): string => (typeof body.error === 'string' ? body.error : '')
+    assert.equal(r1.status, 400)
+    assert.match(errText(r1.body), /permission denied|filesystem error/i)
+    assert.doesNotMatch(errText(r1.body), new RegExp(tmp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    assert.doesNotMatch(errText(r1.body), /EACCES:/)
 
     const r2 = await invokePost(runSettings, '/bizsim/run-settings', {
       workspace: ws,
       settings: { pace: 'auto' },
     })
-    assert.ok(r2.status >= 400)
-    assert.doesNotMatch(String(r2.body.error ?? ''), /EACCES:/)
+    assert.equal(r2.status, 400)
+    assert.match(errText(r2.body), /permission denied|filesystem error/i)
+    assert.doesNotMatch(errText(r2.body), /EACCES:/)
 
     fs.chmodSync(ws, 0o700)
     const r3 = await invokePost(intakeImport, '/bizsim/intake/import', {
       workspace: ws,
       sourcePath: secretFile,
     })
-    assert.ok(r3.status >= 400)
-    assert.doesNotMatch(String(r3.body.error ?? ''), /EACCES:/)
+    assert.equal(r3.status, 400)
+    assert.match(errText(r3.body), /permission denied|filesystem error/i)
+    assert.doesNotMatch(errText(r3.body), /EACCES:/)
   } finally {
     fs.chmodSync(ws, 0o700)
     fs.chmodSync(secretFile, 0o600)
@@ -122,10 +129,10 @@ test('clears stale data on run-set-as-workspace, invalid-run, and projection-unr
       resetStore()
       const rec = entry('session:s-term')
       rec.data = { code: 'ok' } as never
-      globalThis.fetch = (async () => new Response(JSON.stringify({ code, error: code }), {
+      globalThis.fetch = async () => new Response(JSON.stringify({ code, error: code }), {
         status,
         headers: { 'content-type': 'application/json' },
-      })) as typeof fetch
+      })
       load('session:s-term')
       await new Promise(resolve => setTimeout(resolve, 25))
       assert.equal(rec.data, null, `${code} must clear stale data`)
@@ -141,7 +148,7 @@ test('clears stale data on run-set-as-workspace, invalid-run, and projection-unr
 test('preserves unsaved user settings draft when syncSettingsLocale persists locale', async () => {
   const prevFetch = globalThis.fetch
   const posted: Array<Record<string, unknown>> = []
-  globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+  globalThis.fetch = async (_url: string | URL | Request, init?: RequestInit) => {
     if (init?.method === 'POST' && typeof init.body === 'string') {
       const parsed = JSON.parse(init.body) as { settings: Record<string, unknown> }
       posted.push(parsed.settings)
@@ -154,7 +161,7 @@ test('preserves unsaved user settings draft when syncSettingsLocale persists loc
       status: 200,
       headers: { 'content-type': 'application/json' },
     })
-  }) as typeof fetch
+  }
   try {
     resetSettings()
     const ws = '/test/r7-ws'
@@ -167,6 +174,7 @@ test('preserves unsaved user settings draft when syncSettingsLocale persists loc
     await new Promise(resolve => setTimeout(resolve, 30))
     assert.equal(rec.settings?.pace, 'slow')
     assert.equal(rec.settings?.locale, 'en')
+    assert.equal(rec.saved, false)
     assert.equal(posted.at(-1)?.locale, 'en')
     assert.equal(posted.at(-1)?.pace, 'auto')
   } finally {
@@ -193,10 +201,10 @@ test('normalizes trailing slashes before prefix matching in viewer-lock', async 
     uiWorkspace: { openSession: async () => {} },
   } as never
   const prevFetch = globalThis.fetch
-  globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true }), {
+  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true }), {
     status: 200,
     headers: { 'content-type': 'application/json' },
-  })) as typeof fetch
+  })
   try {
     const resolved = resolveTargetWorkspace(ctx)
     assert.equal(resolved.workspace?.id, 'ws-right')
@@ -269,6 +277,16 @@ test('surfaces corrupt basis.json and panel/verdicts/*.json errors on readCases'
   const rows = readCases([ws])
   assert.ok(rows[0]?.runs[0]?.error, 'expected non-null error for corrupt artifacts')
   assert.match(rows[0]?.runs[0]?.error ?? '', /basis\.json|verdicts/)
+
+  // Symlinked panel/verdicts must degrade this row instead of crashing readCases
+  const symRun = freshRun({ type: 'decision_review' })
+  const symWs = path.dirname(path.dirname(symRun))
+  const extDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-r7-ext-'))
+  fs.mkdirSync(path.join(symRun, 'panel'), { recursive: true })
+  fs.rmSync(path.join(symRun, 'panel/verdicts'), { recursive: true, force: true })
+  fs.symlinkSync(extDir, path.join(symRun, 'panel/verdicts'))
+  const symRows = readCases([symWs])
+  assert.match(symRows[0]?.runs[0]?.error ?? '', /verdicts/)
 })
 
 // BUG-1111

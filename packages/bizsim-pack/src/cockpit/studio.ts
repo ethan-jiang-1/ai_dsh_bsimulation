@@ -204,10 +204,10 @@ function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<
     const id = clip(raw.basis_id, 48)
     if (!id) continue
     const md: BasisMdMeta = meta.get(id) ?? {}
-    const effectiveVal = raw.value !== undefined && raw.value !== null && String(raw.value).trim() !== ''
+    const effectiveVal = raw.value !== undefined && raw.value !== null && asText(raw.value).trim() !== ''
       ? raw.value
       : (md.value ?? '')
-    const effectiveUnit = raw.unit !== undefined && raw.unit !== null && String(raw.unit).trim() !== ''
+    const effectiveUnit = raw.unit !== undefined && raw.unit !== null && asText(raw.unit).trim() !== ''
       ? raw.unit
       : (md.unit ?? '')
     const valStr = clip(effectiveVal, 64)

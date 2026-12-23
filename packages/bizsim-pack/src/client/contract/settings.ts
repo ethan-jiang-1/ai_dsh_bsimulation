@@ -233,6 +233,7 @@ export function saveSettings(
   workspace: string | null | undefined,
   next: RunSettings | null,
   patch?: Partial<RunSettings> | null,
+  options?: { readonly preserveDraft?: boolean | undefined },
 ): Promise<RunSettings | null> {
   const current = settingsEntry(workspace)
   if (!current) return Promise.resolve(null)
@@ -290,12 +291,16 @@ export function saveSettings(
           const resolved = data.settings ?? null
           if (resolved) current.persisted = resolved
           if (seq !== current.writeSeq) return current.settings
-          current.settings = patch && current.settings
-            ? settingsForSave({ ...current.settings, ...patch }, resolved ?? current.persisted)
-            : (resolved ?? current.settings)
+          if (options?.preserveDraft && patch && current.settings) {
+            const merged = settingsForSave({ ...current.settings, ...patch }, resolved ?? current.persisted)
+            current.settings = merged
+            current.saved = JSON.stringify(merged) === JSON.stringify(resolved)
+          } else {
+            current.settings = resolved ?? current.settings
+            current.saved = true
+          }
           current.saving = false
           current.loading = false
-          current.saved = true
           current.saveError = null
           current.failedDraft = null
           current.failedPatch = null
@@ -455,8 +460,7 @@ export function syncSettingsLocale(workspace: string | null | undefined, locale:
     clearLocaleRetry(current)
   }
   if (current.localeSyncing || current.saving || !current.persisted) return
-  const draft = current.settings ?? current.persisted
-  const next = settingsLocalePatch(settingsForSave(draft, current.persisted), locale)
+  const next = settingsLocalePatch(settingsForSave(current.persisted, current.persisted), locale)
   if (!next) {
     current.localeRetryCount = 0
     if (current.localeError) {
@@ -469,7 +473,8 @@ export function syncSettingsLocale(workspace: string | null | undefined, locale:
   current.localeSyncing = true
   const syncGeneration = settingsGeneration.value
   const localePatch: Partial<RunSettings> = { locale: next.locale }
-  void saveSettings(workspace, next, localePatch).then((saved) => {
+  const optimistic = settingsForSave({ ...(current.settings ?? current.persisted), locale: next.locale }, current.persisted)
+  void saveSettings(workspace, optimistic, localePatch, { preserveDraft: true }).then((saved) => {
     if (syncGeneration !== settingsGeneration.value) return
     current.localeSyncing = false
     if (current.listeners.length === 0 || !current.localeWanted) return
