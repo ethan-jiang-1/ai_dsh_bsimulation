@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-cockpit-and-client-truth
 family: none
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:437a3ca9-025b-4f4e-9e04-47a522547a94
+review_note: pnpm backlog:prove-red BUG-1105-settings-locale-sync-wipes-unsaved-draft -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 ---
 
 # BUG-1105: syncSettingsLocale rebuilds from current.persisted and wipes unsaved user settings draft
@@ -38,7 +42,7 @@ Load `{ pace: "auto", locale: "zh" }`, call `updateSettings` with `pace: "slow",
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "preserves unsaved user settings draft when syncSettingsLocale persists locale" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1105-settings-locale-sync-wipes-unsaved-draft`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1105-settings-locale-sync-wipes-unsaved-draft` -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/settings.ts a/packages/bizsim-pack/src/client/contract/settings.ts

@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-cockpit-and-client-truth
 family: none
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:437a3ca9-025b-4f4e-9e04-47a522547a94
+review_note: pnpm backlog:prove-red BUG-1104-store-terminal-failure-codes-omit-route-codes -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 ---
 
 # BUG-1104: Client store TERMINAL_FAILURE_CODES omits run-set-as-workspace, invalid-run, and projection-unreadable
@@ -40,7 +44,7 @@ Pre-seed `entry("session:s-term").data` and return each code:
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "clears stale data on run-set-as-workspace, invalid-run, and projection-unreadable codes" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1104-store-terminal-failure-codes-omit-route-codes`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1104-store-terminal-failure-codes-omit-route-codes` -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/store.ts a/packages/bizsim-pack/src/client/contract/store.ts

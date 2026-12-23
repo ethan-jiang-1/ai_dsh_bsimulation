@@ -7,8 +7,8 @@
 
 ## 2. Sighting
 
-- [ ] 2.1 Real entry: run `pnpm build:pack`, `pnpm typecheck`, `pnpm test:bilingual`, `pnpm test:client:whole`, `pnpm test:spec`, `pnpm test:e2e`, `pnpm verify:fast`
-- [ ] 2.2 Falsifier: embed fix-only reverse patches, run `pnpm backlog:prove-red --batch`, and complete independent subagent review
+- [x] 2.1 Real entry: run `pnpm build:pack`, `pnpm typecheck`, `pnpm test:bilingual`, `pnpm test:client:whole`, `pnpm test:spec`, `pnpm test:e2e`, `pnpm verify:fast`
+- [x] 2.2 Falsifier: embed fix-only reverse patches, run `pnpm backlog:prove-red --batch`, and complete independent subagent review
 
 ## Delivery Record
 

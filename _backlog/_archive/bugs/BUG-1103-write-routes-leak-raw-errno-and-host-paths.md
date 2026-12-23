@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-cockpit-and-client-truth
 family: none
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:437a3ca9-025b-4f4e-9e04-47a522547a94
+review_note: backlog:prove-red BUG-1103-write-routes-leak-raw-errno-and-host-paths RED -> GREEN (11/11 batch verified at 6df9fa3c); independent review APPROVED by 62745d89 + delta 437a3ca9
 ---
 
 # BUG-1103: Cockpit write routes leak raw EACCES errno and host absolute paths on unhandled fs errors

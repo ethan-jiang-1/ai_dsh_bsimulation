@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-cockpit-and-client-truth
 family: round7-cockpit-lossy-projection
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:437a3ca9-025b-4f4e-9e04-47a522547a94
+review_note: pnpm backlog:prove-red BUG-1111-projection-validation-reports-missing-on-unreadable-artifact -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 ---
 
 # BUG-1111: buildProjection reports reliability.validation as missing on oversized/unreadable VALIDATE.md
@@ -41,7 +45,7 @@ Write `pev/a/iter-1/VALIDATE.md` (>1MB) and corrupt `panel/verdicts/bad.json`:
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "reports reliability.validation as unreadable instead of missing on oversized VALIDATE.md" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1111-projection-validation-reports-missing-on-unreadable-artifact`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1111-projection-validation-reports-missing-on-unreadable-artifact` -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/projection.ts a/packages/bizsim-pack/src/cockpit/projection.ts

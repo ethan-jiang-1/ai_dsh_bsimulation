@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-cockpit-and-client-truth
 family: none
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:437a3ca9-025b-4f4e-9e04-47a522547a94
+review_note: pnpm backlog:prove-red BUG-1113-ui-edge-defects-ask-rec-zero-pev-null-tag-nan-elapsed -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 ---
 
 # BUG-1113: Client UI truth defects: askOptions drops numeric recommended 0, null verdict renders danger tag, NaNs elapsed, empty basis.json skips fallback
@@ -40,7 +44,7 @@ Four deterministic display-truth bugs: (1) `askOptions` returns `recommended: nu
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "fixes askOptions recommended 0 fallback, null verdict tag tone, NaN elapsed, and empty basis.json fallback" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1113-ui-edge-defects-ask-rec-zero-pev-null-tag-nan-elapsed`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1113-ui-edge-defects-ask-rec-zero-pev-null-tag-nan-elapsed` -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/format.ts a/packages/bizsim-pack/src/client/contract/format.ts

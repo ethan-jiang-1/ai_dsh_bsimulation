@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-cockpit-and-client-truth
 family: none
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:437a3ca9-025b-4f4e-9e04-47a522547a94
+review_note: pnpm backlog:prove-red BUG-1107-charts-tornado-zero-effect-renders-nan-svg-width -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 ---
 
 # BUG-1107: SensitivityTornado computes 0/0 = NaN and renders <rect width="NaN" /> on zero effect
@@ -39,7 +43,7 @@ When every row in a unit group has `effect: 0` or `"0%"`, `SensitivityTornado` e
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "renders finite SVG width instead of NaN for zero-effect SensitivityTornado rows" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1107-charts-tornado-zero-effect-renders-nan-svg-width`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1107-charts-tornado-zero-effect-renders-nan-svg-width` -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/decision/charts.tsx a/packages/bizsim-pack/src/client/decision/charts.tsx

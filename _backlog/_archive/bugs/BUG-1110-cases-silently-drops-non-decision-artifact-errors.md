@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-cockpit-and-client-truth
 family: round7-cockpit-lossy-projection
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:437a3ca9-025b-4f4e-9e04-47a522547a94
+review_note: pnpm backlog:prove-red BUG-1110-cases-silently-drops-non-decision-artifact-errors -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 ---
 
 # BUG-1110: readCase drops corrupt basis/basis.json and panel/verdicts/*.json errors, reporting error: null
@@ -41,7 +45,7 @@ Valid `basis`-phase run with corrupt `basis/basis.json` (`"{bad json"`) and `pan
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "surfaces corrupt basis.json and panel/verdicts/*.json errors on readCases" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1110-cases-silently-drops-non-decision-artifact-errors`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1110-cases-silently-drops-non-decision-artifact-errors` -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/cases.ts a/packages/bizsim-pack/src/cockpit/cases.ts

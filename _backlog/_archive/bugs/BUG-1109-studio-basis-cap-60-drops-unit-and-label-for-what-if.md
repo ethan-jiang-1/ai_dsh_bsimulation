@@ -1,46 +1,48 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-cockpit-and-client-truth
-family: round7-cockpit-lossy-projection
+family: none
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:437a3ca9-025b-4f4e-9e04-47a522547a94
+review_note: pnpm backlog:prove-red BUG-1109-studio-basis-cap-60-drops-unit-and-label-for-what-if -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 ---
 
-# BUG-1108: studio.ts silently renders non-array basis.items and sources.sources as empty with errors: []
+# BUG-1109: CAPS.basis = 60 truncates referenced Basis items, stripping unit/label and bypassing client unit checks
 
 ## 症状
 
-When `basis/basis.json` is `{ items: "CORRUPT_STRING" }` or `basis/sources.json` is `{ sources: { bad: true } }`, `buildStudioDetail` returns empty arrays and zero counts with `errors: []`.
+With >60 Basis items where a derived metric references `B-65`, `studio.ts` truncates `studio.basis.items` to 60 entries while keeping `model.numericBasis["B-65"]`. The client loses `B-65` label/unit and passes `inputUnits[param] = ""`, bypassing client-side unit validation.
 
 ## 根因
 
-`packages/bizsim-pack/src/cockpit/studio.ts` (`readBasis`, `readSources`) defaults non-array `items`/`sources` to `[]` without recording an error. Boundary: valid empty arrays `[]` stay healthy.
+`packages/bizsim-pack/src/cockpit/studio.ts` (`CAPS.basis = 60`, `readBasis`) drops referenced items beyond index 60 while `packages/bizsim-pack/src/client/contract/what-if-calc.ts` (`isValidWhatIfUnits`, `extractWhatIfDrivers`) looks up units/labels exclusively in `basis.items`. Boundary: total list display cap remains bounded while referenced IDs retain metadata.
 
 ## 复现
 
-Write `basis.json = {"items":"CORRUPT_STRING"}` and `sources.json = {"sources":{"bad":true}}`, call `buildStudioDetail(runDir)`:
-- `{ basisCounts: { total: 0, ... }, sourcesLen: 0, errors: [] }`
+Create 65 Basis items with `B-65` (`{ value: 1000, unit: "EUR", label: "Item 65" }`) referenced by `calc.runway.v1`:
+- `{ basisItemsCount: 60, truncated: true, b65Driver: { id: "B-65", param: "cash", label: "cash", unit: "", base: 1000 } }`.
 
 ## 本该红的检查
 
-Studio 投影真值测试缺少对象内非数组字段的畸形夹具。
+缺少 >60 Basis 条目时的服务端/客户端 what-if 投影一致性测试。
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: Cockpit backend projections (`studio.ts`, `cases.ts`, `projection.ts`) must surface malformed or unreadable artifact errors instead of silently folding them into empty/missing healthy states.
-- 同组: BUG-1108, BUG-1110, BUG-1111
+- 编组: solo
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/round7-cockpit-and-client.spec.ts` :: `records errors for non-array basis.items and sources.sources in buildStudioDetail`
+- 永久回归: `tests/lib/cockpit/round7-cockpit-and-client.spec.ts` :: `preserves referenced Basis unit and label beyond CAPS.basis = 60 in buildStudioDetail`
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "records errors for non-array basis.items and sources.sources in buildStudioDetail" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "preserves referenced Basis unit and label beyond CAPS.basis = 60 in buildStudioDetail" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1108-studio-non-array-basis-and-sources-silently-empty`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1109-studio-basis-cap-60-drops-unit-and-label-for-what-if` -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/studio.ts a/packages/bizsim-pack/src/cockpit/studio.ts
@@ -132,5 +134,6 @@ index c9127062..06ed93fe 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/cockpit/studio.ts` (`readBasis`, `readSources`)
-- 来源：Round 7 Hunter #4。
+- `packages/bizsim-pack/src/cockpit/studio.ts` (`CAPS.basis`, `readBasis`)
+- `packages/bizsim-pack/src/client/contract/what-if-calc.ts` (`isValidWhatIfUnits`, `extractWhatIfDrivers`)
+- 来源：Round 7 Hunter #4（RE-51 有损投影审计）。

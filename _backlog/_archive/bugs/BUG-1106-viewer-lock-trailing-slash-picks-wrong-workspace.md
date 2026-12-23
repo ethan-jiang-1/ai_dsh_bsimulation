@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-cockpit-and-client-truth
 family: none
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:437a3ca9-025b-4f4e-9e04-47a522547a94
+review_note: pnpm backlog:prove-red BUG-1106-viewer-lock-trailing-slash-picks-wrong-workspace -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 ---
 
 # BUG-1106: viewer-lock workspace prefix matching fails on trailing slash and picks wrong workspace
@@ -39,7 +43,7 @@ When a workspace entry path ends with `/` (e.g. `"/my/ws/"`), `resolveTargetWork
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "normalizes trailing slashes before prefix matching in viewer-lock" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1106-viewer-lock-trailing-slash-picks-wrong-workspace`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-1106-viewer-lock-trailing-slash-picks-wrong-workspace` -> RED (reverse patch) -> GREEN (clean HEAD at 6df9fa3c)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/viewer-lock.ts a/packages/bizsim-pack/src/client/contract/viewer-lock.ts
