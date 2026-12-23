@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-23
 type: Task
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:review-change-a
+review_note: Reviewed by subagent:review-change-a APPROVED after 3 review rounds (commits e05f2950 82079e59 ab476f7b eeaa9c33). AC1: tests/checks/analyze/defect-class.test.ts + tests/checks/backlog/backlog-move.test.ts (wave-scoped/unregistered family and a ledger-contradicting round refused); AC2: probes/analyze/defect-class.ts + probes/analyze/defect-families.json (50 classes, 331 bugs, 243 archived cards, 29 classes span 2+ dates; probe:defect-class --card BUG-910); AC3: tools/backlog/defect-class.ts classGateErrors wired into backlog:move and the openspec gate (round 3 local patch refused, escalation asset must exist); AC4: pnpm verify PASS 30 gates (1 pre-existing archive-capacity warning blocks --strict-warnings), pnpm test:spec 1830 pass, pnpm test:docs 150 pass, pnpm test:checks 945/947 (2 pre-existing failures), pnpm openspec:check, lint, typecheck PASS.
 ---
 
 # Issue: 缺陷类稳定键与复发熔断：让「同一类第 N 次漏网」可见并强制升格
 
-> 来源研究：[recurring-bug-prevention](../research/2026-12-23-recurring-bug-prevention/README.md)（根因 R1/R2；实测：[2026-12-23-ledger-evidence.md](../research/2026-12-23-recurring-bug-prevention/2026-12-23-ledger-evidence.md)）
+> 来源研究：[recurring-bug-prevention](../../research/2026-12-23-recurring-bug-prevention/README.md)（根因 R1/R2；实测：[2026-12-23-ledger-evidence.md](../../research/2026-12-23-recurring-bug-prevention/2026-12-23-ledger-evidence.md)）
 
 ## 问题与期望结果
 
@@ -119,4 +123,4 @@ type: Task
 
 ## 落地关联
 
-- change: `defect-class-recurrence-breaker` (proposed)
+- change: `defect-class-recurrence-breaker` (archived 2026-12-23)

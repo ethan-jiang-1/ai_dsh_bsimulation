@@ -70,7 +70,7 @@ type: Task
 ## 下一步
 
 1. 依赖：铁律「无强制器复发必须升维」的前置是能判定复发，即
-   [2026-12-23-defect-class-key-and-recurrence-breaker](2026-12-23-defect-class-key-and-recurrence-breaker.md)；
+   [2026-12-23-defect-class-key-and-recurrence-breaker](../_archive/issues/2026-12-23-defect-class-key-and-recurrence-breaker.md)；
    本卡的到期日 / 归属人 / 删除义务部分已经落地。
 
 ## 方案与取舍
