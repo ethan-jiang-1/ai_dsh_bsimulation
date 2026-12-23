@@ -16,7 +16,7 @@ import { ROOT } from '../../helpers/paths.ts'
 
 interface CoverageFileRule {
   maxUncovered: number
-  ignore?: { lines: number[]; reason?: string; remove?: string }
+  ignore?: { lines: number[]; reason?: string; remove?: string; owner?: string; expires?: string }
 }
 
 interface SampleBaselines {
@@ -28,7 +28,7 @@ interface SampleBaselines {
     clientLineAllowance: number
     files: Record<string, CoverageFileRule>
     client: { files: Record<string, CoverageFileRule> }
-    exempt: Record<string, { reason: string; remove: string }>
+    exempt: Record<string, { reason: string; remove: string; owner?: string; expires?: string }>
   }
   mutants: {
     format: number
@@ -175,6 +175,34 @@ test('baselineRelaxationProblems catches all three baseline relaxation classes',
   assert.match(compErrs, /max complexity raised 40 -> 45/)
   assert.match(compErrs, /validateState raised 46 -> 52/)
   assert.match(compErrs, /new complexity debt allowlist added/)
+})
+
+test('a coverage ignore/exempt expiry pushed out is a relaxation, like the complexity allowlist', () => {
+  const base = sampleBaselines()
+  const baseFile = base.coverage.files['packages/bizsim-pack/src/lib/a.ts']
+  assert.ok(baseFile)
+  baseFile.ignore = { lines: [5], reason: 'unreachable', remove: 'when refactored', owner: 'human:bowhead', expires: '2027-03-31' }
+  const pushed = structuredClone(base)
+  const pushedFile = pushed.coverage.files['packages/bizsim-pack/src/lib/a.ts']
+  assert.ok(pushedFile?.ignore)
+  pushedFile.ignore.expires = '2099-12-31'
+  assert.match(
+    baselineRelaxationProblems({ base, current: pushed }).join('\n'),
+    /ignore: expiry pushed out 2027-03-31 -> 2099-12-31/,
+  )
+
+  const baseExempt = sampleBaselines()
+  baseExempt.coverage.exempt['packages/bizsim-pack/src/lib/x.ts'] = {
+    reason: 'skip', remove: 'never', owner: 'human:bowhead', expires: '2027-03-31',
+  }
+  const pushedExempt = structuredClone(baseExempt)
+  const exemption = pushedExempt.coverage.exempt['packages/bizsim-pack/src/lib/x.ts']
+  assert.ok(exemption)
+  exemption.expires = '2099-12-31'
+  assert.match(
+    baselineRelaxationProblems({ base: baseExempt, current: pushedExempt }).join('\n'),
+    /exemption: expiry pushed out 2027-03-31 -> 2099-12-31/,
+  )
 })
 
 test('baselineRelaxationProblems allows tightening across all three baselines', () => {

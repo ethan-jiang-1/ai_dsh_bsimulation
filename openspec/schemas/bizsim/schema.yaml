@@ -222,7 +222,7 @@ artifacts:
 
       End `tasks.md` with `## Delivery Record` (外部行为, 影响面, 验收面,
       证据等级, 失败类, 选层理由, 台阶, 实际跑了什么, 证据坐标, 先红检查,
-      未执行的检查) and `## Deviation Register` (`none: <reason>` or each
+      未执行的检查, 删除项) and `## Deviation Register` (`none: <reason>` or each
       deviation with basis and landing place).
     requires:
       - specs

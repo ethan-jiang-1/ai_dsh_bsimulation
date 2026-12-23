@@ -23,7 +23,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** wrong types, wrong columns, and prose where a section is required must fail; a gate returns data, never a raw fs exception.
 - **Owner:** the gate and its requirement in `openspec/specs/`.
-- **Detector:** `checks/quality/gate-red-proofs.ts` (one red-capable test per registered gate, diffed both ways) + `tests/checks/verify/local-gates.test.ts`.
+- **Detector:** `tests/lib/gates/round2-gate-totality.spec.ts` (every gate returns data on wrong-kind artifacts) + `tests/lib/gates/hostile-artifact-matrix.spec.ts` (one bad artifact fed to brief, final, PEV and runGate without a throw).
 - **Anti-pattern:** `has(text, 'section')` for a heading, empty-array-only checks, `not_<column>` accepted as `<column>`, or a gate that has never caught a violation.
 - **Policy:** [evidence and claims](openspec/policies/evidence-and-claims.md).
 

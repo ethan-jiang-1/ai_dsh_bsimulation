@@ -549,6 +549,12 @@ Change cardinality. Change map.
   return root
 }
 
+test('process gate goes red when a charter invariant names only a prose detector', () => {
+  const root = processRoot()
+  write(root, 'CHARTER.md', '# CHARTER\n\n## 1. One rule\n\n- **Invariant:** x.\n- **Detector:** the maintainer reviews it.\n')
+  assert.match(checkProcess(root).errors.join('\n'), /no \*\*Detector:\*\* line names anything that resolves/)
+})
+
 test('process gate checks the capability table in both directions', () => {
   const root = processRoot()
   assert.deepEqual(checkProcess(root).errors, [])

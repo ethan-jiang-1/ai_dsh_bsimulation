@@ -105,6 +105,13 @@ function today(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+/** A YYYY-MM-DD string that is a real calendar date (2027-02-30 is not). */
+export function isCalendarDate(value: string): boolean {
+  if (!EXPIRY_DATE.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
 /**
  * The two locks an exemption must carry beyond its reason: a named human owner
  * and an expiry date. An undated exemption is a permanent hole; a renewal is a
@@ -122,6 +129,7 @@ export function exemptionLockErrors(
   const expires = (entry.expires ?? '').trim()
   if (!expires) errors.push(`${label}: needs an expiry date (YYYY-MM-DD)`)
   else if (!EXPIRY_DATE.test(expires)) errors.push(`${label}: expires "${expires}" must be YYYY-MM-DD`)
+  else if (!isCalendarDate(expires)) errors.push(`${label}: expires "${expires}" is not a real calendar date`)
   else if (expires < (clock.now ?? today())) {
     errors.push(`${label}: expired on ${expires}; renew it deliberately (owner + new date) or remove the exemption`)
   }

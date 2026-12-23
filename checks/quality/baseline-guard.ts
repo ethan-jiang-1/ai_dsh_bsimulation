@@ -25,7 +25,7 @@ export const NEW_FILE_MAX_UNCOVERED = {
   client: 12,
 } as const
 
-const RELAX_HINT = 'protected baseline relaxation: revert the loosening or obtain independent review and set BSIM_ALLOW_BASELINE_RELAX="<reason>"'
+const RELAX_HINT = 'protected baseline relaxation: revert the loosening or obtain independent review and set BSIM_ALLOW_BASELINE_RELAX="<baseline path>: <reason>"'
 
 function isPlainRecord(val: unknown): val is Record<string, unknown> {
   return Boolean(val && typeof val === 'object' && !Array.isArray(val))
@@ -229,6 +229,25 @@ function filesRecord(raw: unknown): Record<string, Record<string, unknown>> {
   return out
 }
 
+/**
+ * An expiry that moves later buys time the debt did not earn: compare it like
+ * any other relaxation. Shared by the coverage ignore/exempt entries and the
+ * complexity allowlist.
+ */
+function expiryPushoutProblems(
+  label: string,
+  baseEntry: Record<string, unknown> | undefined,
+  currEntry: Record<string, unknown> | undefined,
+  errors: string[],
+): void {
+  if (!baseEntry || !currEntry) return
+  const oldExpires = formatScalar(baseEntry.expires).trim()
+  const newExpires = formatScalar(currEntry.expires).trim()
+  if (oldExpires && newExpires && newExpires > oldExpires) {
+    errors.push(`${label}: expiry pushed out ${oldExpires} -> ${newExpires} (${RELAX_HINT})`)
+  }
+}
+
 function checkCoverageRelaxation(baseRaw: unknown, currRaw: unknown, errors: string[]): void {
   if (!isPlainRecord(baseRaw) || !isPlainRecord(currRaw)) return
   for (const floorField of ['branchFloor', 'clientBranchFloor'] as const) {
@@ -277,6 +296,12 @@ function checkCoverageRelaxation(baseRaw: unknown, currRaw: unknown, errors: str
           `${BASELINE_PATHS.coverage} (${scopeLabel} ${currKey}): ignore.lines expanded with [${addedIgnoreLines.join(', ')}] (${RELAX_HINT})`,
         )
       }
+      expiryPushoutProblems(
+        `${BASELINE_PATHS.coverage} (${scopeLabel} ${currKey}): ignore`,
+        isPlainRecord(baseEntry.ignore) ? baseEntry.ignore : undefined,
+        isPlainRecord(currEntry.ignore) ? currEntry.ignore : undefined,
+        errors,
+      )
     }
     for (const [file, baseEntry] of Object.entries(baseFiles)) {
       const currEntry = currFiles[file]
@@ -305,7 +330,14 @@ function checkCoverageRelaxation(baseRaw: unknown, currRaw: unknown, errors: str
   for (const file of Object.keys(currExempt)) {
     if (!baseExempt[file]) {
       errors.push(`${BASELINE_PATHS.coverage}: new exempt entry added for ${file} (${RELAX_HINT})`)
+      continue
     }
+    expiryPushoutProblems(
+      `${BASELINE_PATHS.coverage} (exempt ${file}): exemption`,
+      isPlainRecord(baseExempt[file]) ? baseExempt[file] : undefined,
+      isPlainRecord(currExempt[file]) ? currExempt[file] : undefined,
+      errors,
+    )
   }
 }
 
@@ -346,13 +378,12 @@ function checkComplexityRelaxation(baseRaw: unknown, currRaw: unknown, errors: s
       if (limit > oldLimit) {
         errors.push(`${BASELINE_PATHS.complexity}: allowlist for ${fn} raised ${oldLimit} -> ${limit} (${RELAX_HINT})`)
       }
-      // Kicking the can is a relaxation too: an expiry that moves later buys
-      // time the debt did not earn.
-      const oldExpires = isPlainRecord(baseAllow[fn]) ? formatScalar(baseAllow[fn].expires).trim() : ''
-      const newExpires = isPlainRecord(rawEntry) ? formatScalar(rawEntry.expires).trim() : ''
-      if (oldExpires && newExpires && newExpires > oldExpires) {
-        errors.push(`${BASELINE_PATHS.complexity}: allowlist for ${fn} expiry pushed out ${oldExpires} -> ${newExpires} (${RELAX_HINT})`)
-      }
+      expiryPushoutProblems(
+        `${BASELINE_PATHS.complexity}: allowlist for ${fn}`,
+        isPlainRecord(baseAllow[fn]) ? baseAllow[fn] : undefined,
+        isPlainRecord(rawEntry) ? rawEntry : undefined,
+        errors,
+      )
       continue
     }
     errors.push(`${BASELINE_PATHS.complexity}: new complexity debt allowlist added for ${fn}=${limit} (${RELAX_HINT})`)

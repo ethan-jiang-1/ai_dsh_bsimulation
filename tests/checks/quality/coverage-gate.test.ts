@@ -93,6 +93,13 @@ test('an ignored dead line is filtered from the count and needs a reason, remova
   assert.match(coverageProblems([record], expired, { productFiles: [FILE], now: '2026-12-23' }).join('\n'), /expired on 2020-01-01/)
 })
 
+test('an expiry must be a real calendar date', () => {
+  const bad = baseline({ [FILE]: { maxUncovered: 1, ignore: { lines: [7], reason: 'x', remove: 'y', owner: 'human:bowhead', expires: '2027-02-30' } } })
+  assert.match(coverageProblems([record], bad, { productFiles: [FILE], now: '2026-12-23' }).join('\n'), /not a real calendar date/)
+  const okDate = baseline({ [FILE]: { maxUncovered: 1, ignore: { lines: [7], reason: 'x', remove: 'y', owner: 'human:bowhead', expires: '2027-02-28' } } })
+  assert.deepEqual(coverageProblems([record], okDate, { productFiles: [FILE], now: '2026-12-23' }), [])
+})
+
 test('ignore lines must be unique positive integers', () => {
   const bad = baseline({ [FILE]: { maxUncovered: 1, ignore: { lines: [7, 7, 0], reason: 'x', remove: 'y' } } })
   const errors = coverageProblems([record], bad, { productFiles: [FILE] }).join('\n')
