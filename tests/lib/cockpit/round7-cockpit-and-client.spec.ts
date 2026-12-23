@@ -300,7 +300,6 @@ test('reports reliability.validation as unreadable instead of missing on oversiz
 // BUG-1112
 test('rejects empty-string coercion and handles subnormal MIN_VALUE without NaN bounds', () => {
   const emptyDrivers = extractWhatIfDrivers({
-    schema: 'bizsim-studio/1',
     method: 'what-if',
     basis: { counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 }, items: [
       { id: 'B-1', label: 'Cash', value: '', unit: 'EUR' },
@@ -319,7 +318,6 @@ test('rejects empty-string coercion and handles subnormal MIN_VALUE without NaN 
   assert.equal(emptyDrivers.length, 0)
 
   const subDrivers = extractWhatIfDrivers({
-    schema: 'bizsim-studio/1',
     method: 'what-if',
     basis: { counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 }, items: [
       { id: 'B-1', label: 'Tiny', value: String(Number.MIN_VALUE), unit: 'EUR' },
