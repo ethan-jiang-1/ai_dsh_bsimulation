@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-23
 severity: P1
 source: contract
 fix: round7-gates-cli-and-unit-truth
 family: none
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:3434cba0-db99-4c49-9e42-1dea8af9bf6e
+review_note: backlog:prove-red BUG-1102 RED -> GREEN (verified in task-1062 batch at 88186969); independent review APPROVED by f8aebb69 + 3434cba0
 ---
 
 # BUG-1102: bsim rerun renders CURRENT.md as H0 confirmed when archived frame_run row is revise/reject
