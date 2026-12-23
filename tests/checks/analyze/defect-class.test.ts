@@ -7,6 +7,7 @@ import {
   CLASS_LEDGER_REL,
   bugIdOf,
   canonicalBugId,
+  classAssetProblems,
   classGateErrors,
   classSlugProblem,
   isLocalEscalation,
@@ -289,12 +290,72 @@ r
 
 test('a registry mapping that is not a usable class key is an error, not a silent fallback', () => {
   const root = tempRoot()
-  write(root, CLASS_LEDGER_REL, JSON.stringify({
-    schema: 1,
-    families: { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } },
-    bugs: { 'BUG-900': 'Round3-Wave-Scoped' },
-  }))
-  assert.throws(() => loadClassLedger(root), /is not a usable class key/)
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } }, { 'BUG-900': 'Round3-Wave-Scoped' })
+  const loaded = loadClassLedger(root)
+  assert.match((loaded.errors ?? []).join('\n'), /is not a usable class key/)
+  assert.equal(loaded.bugs['BUG-900'], undefined)
+  // the gate reports it as a red line instead of crashing on a malformed mapping
+  const [message] = loaded.errors ?? []
+  assert.ok(message && message.includes('Wave-Scoped'))
+})
+
+test('a class row may list several assets with + and a glob token must match', () => {
+  const root = tempRoot()
+  write(root, 'tests/a.spec.ts', '// a\n')
+  write(root, 'tests/b.spec.ts', '// b\n')
+  write(root, 'tests/contracts/dsh-whole-client-x.vitest.ts', '// glob\n')
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts + tests/b.spec.ts', status: 'seeded' } })
+  assert.deepEqual(classAssetProblems(root, 'tests/a.spec.ts + tests/b.spec.ts'), [])
+  assert.match(classAssetProblems(root, 'tests/a.spec.ts + tests/gone.spec.ts').join('; '), /tests\/gone\.spec\.ts" does not exist/)
+  assert.deepEqual(classAssetProblems(root, 'tests/contracts/dsh-whole-client-*.vitest.ts'), [])
+  assert.match(classAssetProblems(root, 'tests/contracts/nope-*.vitest.ts').join('; '), /matches no file/)
+  assert.match(classAssetProblems(root, '').join('; '), /is empty/)
+})
+
+test('a live date coinciding with an archived date is one round, not two', () => {
+  const root = tempRoot()
+  ledger(root, { 'fam-a': { label: 'A', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' } })
+  for (const [id, opened] of [['BUG-900', '2026-12-21'], ['BUG-901', '2026-12-22']] as const) {
+    card(root, `_backlog/_archive/bugs/${id}.md`, `---
+status: 已修
+opened: ${opened}
+severity: P1
+fix: fix-${id}
+family: fam-a
+---
+
+# ${id}
+
+## 根因
+
+r
+`)
+  }
+  // a live card on an already-counted date is still round 2 (2 distinct dates)
+  card(root, '_backlog/bugs/BUG-902.md', READY_CARD('fam-a', '## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 2\n- 升格: none\n', '2026-12-22'))
+  const errors = classGateErrors(root, {
+    id: 'BUG-902',
+    text: READY_CARD('fam-a', '## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 2\n- 升格: none\n', '2026-12-22'),
+    fm: { family: 'fam-a', opened: '2026-12-22' },
+    status: '修就绪',
+  })
+  assert.doesNotMatch(errors.join('; '), /declares 第几轮/)
+})
+
+test('a duplicate class label is refused: one mechanism, one class', () => {
+  const root = tempRoot()
+  ledger(root, {
+    'fam-a': { label: 'the same words', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' },
+    'fam-aa': { label: 'the same words', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' },
+  })
+  card(root, '_backlog/bugs/BUG-902.md', READY_CARD('fam-aa', '## 修复编组\n- 编组: solo\n- 类别: fam-aa\n- 第几轮: 1\n- 升格: none\n'))
+  const errors = classGateErrors(root, {
+    id: 'BUG-902',
+    text: READY_CARD('fam-aa', '## 修复编组\n- 编组: solo\n- 类别: fam-aa\n- 第几轮: 1\n- 升格: none\n'),
+    fm: { family: 'fam-aa', opened: '2026-12-23' },
+    status: '修就绪',
+  })
+  assert.match(errors.join('; '), /label duplicates families\["fam-a"\]\.label/)
 })
 
 test('the committed registry maps every archived card to a wave-free class with real metadata', () => {

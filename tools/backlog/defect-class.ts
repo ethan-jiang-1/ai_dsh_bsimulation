@@ -17,6 +17,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { permanentRegression, section } from './card.ts'
+import { globFiles } from '../../checks/gates/lib.ts'
 import { parseFrontmatter } from './frontmatter.ts'
 
 export const CLASS_LEDGER_REL = 'probes/analyze/defect-families.json'
@@ -33,6 +34,8 @@ export interface ClassDef {
 export interface ClassLedger {
   families: Record<string, ClassDef>
   bugs: Record<string, string>
+  /** Registry-level problems (an unusable bugs mapping). The gate reports them; the probe reads on. */
+  errors?: string[]
 }
 
 /** `BUG-0910-ansi-c-nul` -> `BUG-0910` (digits as written); a stem without one reads as null. */
@@ -68,6 +71,7 @@ export function loadClassLedger(root: string): ClassLedger {
     ? record.families as Record<string, ClassDef>
     : {}
   const bugs: Record<string, string> = {}
+  const errors: string[] = []
   if (typeof record.bugs === 'object' && record.bugs !== null) {
     for (const [key, value] of Object.entries(record.bugs as Record<string, unknown>)) {
       const id = canonicalBugId(key)
@@ -75,17 +79,19 @@ export function loadClassLedger(root: string): ClassLedger {
       const slug = value.trim()
       // A mapping that is not a usable class key must not fall through to
       // frontmatter: that would silently resurrect the wave-scoped value the
-      // registry exists to replace.
+      // registry exists to replace. Reported as data, not a throw: the probe is
+      // a `show` surface and the gate must turn it into a red line, not a crash.
       if (classSlugProblem(slug) !== null) {
-        throw new Error(
+        errors.push(
           `${CLASS_LEDGER_REL}: bugs["${key}"] = "${slug}" is not a usable class key `
           + '(wave-scoped, dated, ticked, or not kebab-case); fix the mapping',
         )
+        continue
       }
       bugs[id] = slug
     }
   }
-  return { families, bugs }
+  return errors.length > 0 ? { families, bugs, errors } : { families, bugs }
 }
 
 export const CLASS_SLUG = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -129,6 +135,37 @@ export function resolveClass(cardId: string, fmFamily: string | null | undefined
 }
 
 /** A repo-relative path that resolves to a regular file inside the repo. */
+/**
+ * Split a class row's asset list (`a + b + c`) into its tokens. A class is
+ * often defended by several files; the row has always written them ` + `-joined.
+ */
+export function classAssetTokens(raw: string | null | undefined): string[] {
+  return (raw ?? '')
+    .split(/\s\+\s+|\s*[,;]\s*|\n+/)
+    .map(token => token.replaceAll('`', '').trim())
+    .filter(Boolean)
+}
+
+/**
+ * Every token in a class row's asset list must resolve to a repo-relative
+ * regular file (a token may be a glob when it matches at least one file), or the
+ * row is a name without a defense.
+ */
+export function classAssetProblems(root: string, raw: string | null | undefined): string[] {
+  const tokens = classAssetTokens(raw)
+  if (tokens.length === 0) return ['is empty']
+  const problems: string[] = []
+  for (const token of tokens) {
+    if (token.includes('*')) {
+      if (globFiles(path.join(root, token)).length === 0) problems.push(`"${token}" matches no file`)
+      continue
+    }
+    const problem = assetFileProblem(root, token)
+    if (problem) problems.push(problem)
+  }
+  return problems
+}
+
 export function assetFileProblem(root: string, raw: string | null | undefined): string | null {
   const value = (raw ?? '').replaceAll('`', '').trim()
   if (!value) return 'is empty'
@@ -257,11 +294,14 @@ export function roundOrdinal(summary: ClassSummary | undefined, card: ClassCard)
   if (card.archived) {
     return Math.max(1, summary.dates.filter(date => date <= card.opened).length)
   }
-  const archivedDates = new Set(summary.cards.filter(item => item.archived && item.opened).map(item => item.opened))
-  const liveDates = new Set(
-    summary.cards.filter(item => !item.archived && item.opened && item.opened <= card.opened).map(item => item.opened),
-  )
-  return Math.max(1, archivedDates.size + liveDates.size)
+  // one union of dates: a live card whose opened date coincides with an archived
+  // date must not be counted twice
+  const dates = new Set<string>()
+  for (const item of summary.cards) {
+    if (!item.opened) continue
+    if (item.archived || item.opened <= card.opened) dates.add(item.opened)
+  }
+  return Math.max(1, dates.size)
 }
 
 /** The `- …:` lines a card declares under `## 修复编组`. */
@@ -359,6 +399,7 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
   }
 
   const ledger = loadClassLedger(root)
+  for (const message of ledger.errors ?? []) errors.push(message)
   const declared = (card.fm.family ?? '').replaceAll('`', '').trim()
   const slug = resolveClass(card.id, card.fm.family, ledger)
   if (slug === 'unmapped' || slug === 'unclassified') {
@@ -389,10 +430,24 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
       )
     }
     // Minting a class must not be free: a row whose asset does not exist is a
-    // name, not a defense, and it would reset the round count to 1.
-    const assetProblem = assetFileProblem(root, def.asset)
-    if (assetProblem) {
-      errors.push(`${CLASS_LEDGER_REL} families["${slug}"].asset ${assetProblem}; a class row must point at a real file`)
+    // name, not a defense, and it would reset the round count to 1. A class row
+    // may list several assets with ` + `; every token must resolve.
+    for (const problem of classAssetProblems(root, def.asset)) {
+      errors.push(`${CLASS_LEDGER_REL} families["${slug}"].asset ${problem}; a class row must point at real files`)
+    }
+    // A duplicate label is the same mechanism under a second name, which is how
+    // the round count gets reset. One mechanism, one class.
+    const label = (def.label ?? '').trim().toLowerCase()
+    if (label) {
+      const twin = Object.entries(ledger.families).find(
+        ([otherSlug, other]) => otherSlug !== slug && (other.label ?? '').trim().toLowerCase() === label,
+      )
+      if (twin) {
+        errors.push(
+          `${CLASS_LEDGER_REL} families["${slug}"].label duplicates families["${twin[0]}"].label; `
+          + 'one mechanism, one class — use the existing class or merge them',
+        )
+      }
     }
   }
 

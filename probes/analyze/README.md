@@ -104,7 +104,10 @@ both the class rows (`label`/`owner`/`asset`/`status`) and the historical
 `bugs` mapping that keeps frozen archived cards unedited (R-050). Always exits 0
 unless CLI arguments are invalid. A class known only from card frontmatter shows
 up as a bare `status=live owner=-` row, which is exactly the state the class gate
-now refuses on a live card.
+now refuses on a live card. The frozen cold rollup `_backlog/_archive/escape-stats.json`
+(records pruned before the class ledger existed) still carries its old wave-scoped
+and bare family names — those are historical aggregates, not live cards, and are
+not re-keyed.
 
 ## Defect-class recurrence
 
