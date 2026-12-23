@@ -423,6 +423,13 @@ test('rejects unrelated ENOENT and passing named tests in matchesFailure', async
   assert.equal(
     matchesFailure({
       kind: 'vitest',
+      out: 'stdout | tests/other.spec.ts > suite > my-regression-title\nhello\nFAIL tests/other.spec.ts\n × other-test\n Tests  1 failed | 1 passed (2)\n',
+    }, 'my-regression-title'),
+    false,
+  )
+  assert.equal(
+    matchesFailure({
+      kind: 'vitest',
       out: 'FAIL tests/other.spec.ts\n ✓ my-regression-title\n Tests  1 passed (1)\n',
     }, 'my-regression-title'),
     false,

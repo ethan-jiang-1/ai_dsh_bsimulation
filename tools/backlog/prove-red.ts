@@ -171,7 +171,7 @@ export function matchesFailure(red: { kind: RunnerSpec['kind']; out: string }, t
   const counts = vitestCounts(clean)
   if (counts.failed <= 0) return false
   const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const failedLineRe = new RegExp(`(?:^[ \\t]*(?:×|FAIL\\b|AssertionError\\b).*${escaped}|>${escaped}(?:\\s|$)|>\\s+${escaped}(?:\\s|$))`)
+  const failedLineRe = new RegExp(`^[ \\t]*(?:×|✖|FAIL\\b).*${escaped}`)
   return lines.some(line => failedLineRe.test(line))
 }
 
