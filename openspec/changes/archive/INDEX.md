@@ -83,6 +83,7 @@
 | [2026-12-23-round6-harness-gates-and-runners](2026-12-23-round6-harness-gates-and-runners/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 6 found 12 repository-side verification defects (`BUG-1049..1060`: 5 P0, 7 P1) where static gates could be bypassed via ordinary JS/TS syntax (… | — |
 | [2026-12-23-round6-parser-and-math-hardening](2026-12-23-round6-parser-and-math-hardening/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 6 found 18 live P0/P1 defects across untrusted document parsing (PDF, XLSX, CSV/TSV, ZIP), financial math / what-if unit parity, and session-lo… | — |
 | [2026-12-23-round6-shell-and-host-fences](2026-12-23-round6-shell-and-host-fences/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 6 found 16 live P0/P1 defects in shell parsing, host egress/role guards, session/workspace fencing, retry-breaker canonicalization, transaction… | — |
+| [2026-12-23-round7-harness-gates-and-runners](2026-12-23-round7-harness-gates-and-runners/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 7 found 14 repository-side verification and tooling defects (`BUG-1114..1127`: 2 P0, 12 P1) where quality gates, test runners, backlog ledgers,… | — |
 
 ## Sealed epochs
 

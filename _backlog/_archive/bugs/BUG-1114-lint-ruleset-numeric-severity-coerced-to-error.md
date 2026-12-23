@@ -1,10 +1,14 @@
 ---
-status: 修就绪
+status: 已修
 opened: 2026-12-23
 severity: P0
 source: gate
 fix: round7-harness-gates-and-runners
 family: round7-fail-open-enum-coercion
+review: agent
+reviewed: 2026-12-23
+reviewer: subagent:1b481974-33d8-4bde-8521-c5dcdcda4b61
+review_note: backlog:prove-red BUG-1114-lint-ruleset-numeric-severity-coerced-to-error RED -> GREEN; APPROVED by subagent:1b481974-33d8-4bde-8521-c5dcdcda4b61; 13 suites 233/233 pass + verify:fast pass.
 ---
 
 # BUG-1114: lint-ruleset levelOf coerces numeric ESLint severities (0, 1, [1]) to error, hiding silent downgrades
@@ -38,9 +42,35 @@ Oxlint honors numeric ESLint severities (`0` = off, `1` = warn, `2` = error, inc
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "maps or rejects numeric ESLint rule severities instead of coercing to error" tests/checks/gates/lint-ruleset.test.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1114-lint-ruleset-numeric-severity-coerced-to-error`（反向补丁见下）
+
+```diff
+diff --git b/checks/quality/lint-ruleset.ts a/checks/quality/lint-ruleset.ts
+index b89af59a..d93a8b39 100644
+--- b/checks/quality/lint-ruleset.ts
++++ a/checks/quality/lint-ruleset.ts
+@@ -28,14 +28,7 @@ const RANK: Record<string, number> = { error: 2, warn: 1, off: 0 }
+ 
+ function levelOf(raw: unknown): string {
+   const value = Array.isArray(raw) ? (raw as unknown[])[0] : raw
+-  if (typeof value === 'number') {
+-    if (value === 0) return 'off'
+-    if (value === 1) return 'warn'
+-    if (value === 2) return 'error'
+-    return `invalid:${String(value)}`
+-  }
+-  if (typeof value === 'string') return value
+-  return `invalid:${String(value)}`
++  return typeof value === 'string' ? value : 'error'
+ }
+ 
+ function filesOf(raw: unknown): string {
+```
 
 ## 修复关联
 
+- fix change: `round7-harness-gates-and-runners`
 - `checks/quality/lint-ruleset.ts` (`levelOf`, `normalizeRuleset`, `readLiveRuleset`, `rulesetProblems`)
 - 来源：Round 7 Hunter #5（RE-51 Gate 05 元校验审计）。
