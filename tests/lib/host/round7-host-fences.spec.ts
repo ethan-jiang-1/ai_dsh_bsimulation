@@ -45,7 +45,7 @@ function makeCase(ws: string, slug: string): string {
 }
 
 function writeV4Session(home: string, sessionId: string, cwd: string, extraEvents: Record<string, unknown>[] = []): void {
-  const dir = path.join(home, 'sessions', sessionId)
+  const dir = path.join(home, 'sessions', '--group--', sessionId)
   fs.mkdirSync(dir, { recursive: true })
   writeSessionEvents(path.join(dir, 'session.v4.jsonl'), [
     sessionHeader({ id: sessionId, cwd }),
@@ -154,7 +154,9 @@ test('does not claim unowned case during enterSession reset', async () => {
     const ws = path.join(tmp, 'ws')
     process.env.DSH_HOME = home
     const run = makeCase(ws, 'reset')
-    writeV4Session(home, 'session-reset-race-1', ws)
+    writeV4Session(home, 'session-reset-race-1', ws, [
+      { type: 'working-directory/change', seq: 2, ts: '2026-12-23T00:00:00.000Z', data: { cwd: run } },
+    ])
     const listeners = new Map<string, Array<(...args: unknown[]) => void>>()
     const emit = (ev: string, ...args: unknown[]) => {
       for (const fn of listeners.get(ev) ?? []) fn(...args)
