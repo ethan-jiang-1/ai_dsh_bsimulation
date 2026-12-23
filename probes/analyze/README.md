@@ -2,7 +2,7 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
-Read-only reports over repository artifacts — `runs.ts`, `trajectory.ts`, `closeout.ts`, `backlog.ts`, `backlog-history.ts`, `openspec-history.ts`, `archive.ts`, `rejected.ts`, `escape-rate.ts`, `surface-audit.ts`, `dev-incident.ts`, plus the shared `cli-io.ts` EPIPE listener. None
+Read-only reports over repository artifacts — `runs.ts`, `trajectory.ts`, `closeout.ts`, `backlog.ts`, `backlog-history.ts`, `openspec-history.ts`, `archive.ts`, `rejected.ts`, `escape-rate.ts`, `defect-class.ts`, `surface-audit.ts`, `dev-incident.ts`, plus the shared `cli-io.ts` EPIPE listener. None
 is a registered gate and none is scheduled by `pnpm test`, but the `openspec`
 gate calls `auditArchive` from `archive.ts`, so an incomplete archive record
 can make `pnpm verify` red. The CLI forms still exit 0 unless their `--strict`
@@ -96,16 +96,34 @@ pnpm probe:escape-rate -- [--days 30] [--families] [--json]
 Read-only (`show` surface). Scans `_backlog/_archive/bugs/` and live
 `_backlog/bugs/` to report total denominator, severity share, `本该红的检查`
 coverage, escaped barriers, and `- 永久回归:` lane distribution across all
-history and the recent window. `--families` prints the defect-family ledger
-computed from live `family` frontmatter and the committed static mapping in
-`defect-families.json` (`BUG-337..BUG-424` membership, plus Round 1 family
-metadata, with barriers kept as a secondary axis). Always exits 0 unless CLI
-arguments are invalid. The `families` block supplies each family's `label`,
-`owner`, `asset`, and `status` (the `--json` report includes `label`; the text
-line shows status/owner/asset); a family known only from card frontmatter shows
-up as a bare `status=live owner=-` row. After a bug wave closes, register every
-new family slug in that block (membership still comes from card frontmatter;
-do not add a second `bugs` mapping).
+history and the recent window. `--families` prints the **defect classes**,
+resolved through the same reader the `openspec` gate and `backlog:move` use
+(`tools/backlog/defect-class.ts`): the committed `defect-families.json`
+registry first, then card frontmatter. The registry is the authority — it holds
+both the class rows (`label`/`owner`/`asset`/`status`) and the historical
+`bugs` mapping that keeps frozen archived cards unedited (R-050). Always exits 0
+unless CLI arguments are invalid. A class known only from card frontmatter shows
+up as a bare `status=live owner=-` row, which is exactly the state the class gate
+now refuses on a live card.
+
+## Defect-class recurrence
+
+```sh
+pnpm probe:defect-class -- [--card <card-id>] [--slug <slug>] [--json]
+```
+
+Read-only (`show` surface). Resolves every live and archived bug card to its
+**defect class** through `tools/backlog/defect-class.ts` — the committed
+`defect-families.json` registry first, then card frontmatter — and reports each
+class's cards, the distinct `opened` dates it recurred on (its **rounds**), and
+the assets defending it. `--card` is the form a bug card cites: it prints the
+round ordinal the card's `## 修复编组` must declare, so the declared number is
+read from the ledger instead of believed. The class key is wave-free and
+mechanism-named; the old `family` value was wave-scoped (42 of 44 distinct
+values carried a `round<N>-` prefix), which is why no named family ever spanned
+two dates. Frozen archived cards are never rewritten (R-050): their class
+comes from the registry's `bugs` mapping. Always exits 0 unless CLI arguments
+are invalid or the named card/slug is missing (exit 2).
 
 ## Model surface and KV-Cache hygiene
 

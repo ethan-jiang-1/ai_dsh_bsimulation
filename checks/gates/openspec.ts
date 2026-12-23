@@ -29,6 +29,7 @@ import {
   STATES,
   tokens,
 } from '../../tools/backlog/card.ts'
+import { classGateErrors } from '../../tools/backlog/defect-class.ts'
 import {
   BACKLOG_CAPACITY_WARN_BUGS,
   BACKLOG_CAPACITY_WARN_FILES,
@@ -1795,6 +1796,11 @@ export function checkCardShape(root: string, file: string): string[] {
     if (fm.severity && ['P0', 'P1'].includes(fm.severity) && status && ['修就绪', '已落修'].includes(status)) {
       if (!hasContent(text, '本该红的检查')) errors.push(`${status} needs ## 本该红的检查 (which check should have been red)`)
     }
+  }
+  // Frozen archived cards keep their wave-scoped `family` (R-050); only a live
+  // card must name a stable class and answer the recurrence questions.
+  if (!archived && pool === 'bugs') {
+    for (const error of classGateErrors(root, { id: card.id, text, fm, status: status ?? null })) errors.push(error)
   }
   if (!archived && status && ['已落修', '已修'].includes(status)) {
     if (!fix || fix === 'none') errors.push('已落修 needs a fix change; fix: direct is retired')

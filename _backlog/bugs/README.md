@@ -34,7 +34,10 @@ fix: none | <change-id>
 
 Sections: `## 症状`, `## 根因`, `## 复现`, `## 本该红的检查`, `## 修复编组`,
 `## 修好判据`, `## 红绿证据`, `## 修复关联`. The `fix` pointer is frontmatter;
-the section carries evidence, not a second pointer.
+the section carries evidence, not a second pointer. `## 修复编组` also carries the
+defect-class block (`类别` / `第几轮` / `升格` / `升格资产` / `局部补丁理由`) that
+[`tools/backlog/defect-class.ts`](../../tools/backlog/defect-class.ts) enforces
+from `修就绪` on.
 
 ## 来源
 

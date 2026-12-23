@@ -30,6 +30,7 @@
     "openspec:history": "tsx probes/analyze/openspec-history.ts",
     "backlog:status": "tsx probes/analyze/backlog.ts",
     "probe:escape-rate": "tsx probes/analyze/escape-rate.ts",
+    "probe:defect-class": "tsx probes/analyze/defect-class.ts",
     "probe:dev-incident": "tsx probes/analyze/dev-incident.ts",
     "probe:inspector": "tsx probes/e2e/inspector-dump.ts",
     "probe:eval": "tsx probes/eval/run.ts",

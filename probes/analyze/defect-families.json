@@ -1,7 +1,49 @@
 {
   "schema": 1,
-  "scope": "BUG-337..BUG-424 historical mapping (2026-12-02 exploratory wave + R1/R2 fix waves) + BUG-810..BUG-856 Round 1 family metadata + BUG-857/858 hostile-artifact-gate-totality + BUG-892..BUG-937 Round 3 family metadata (membership from card frontmatter)",
+  "scope": "Stable defect-class registry. `families` = mechanism-named, wave-free class keys with label/owner/asset/status; `bugs` = historical BUG-id -> class mapping (R-050 keeps frozen archived cards unedited, so their class lives here, not in card frontmatter). BUG-337..BUG-424 and Round 1 membership carried from the previous ledger; BUG-878..BUG-1129 backfilled 2026-12-23 from each card 根因. A live card must name a registered class itself: tools/backlog/defect-class.ts refuses a wave-scoped or unregistered slug, and the round it declares must match this ledger.",
   "families": {
+    "bounded-untrusted-parsing": {
+      "label": "R1: Bounded parsing for untrusted ingest and session logs",
+      "owner": "packages/bizsim-pack/src/lib/ingest.ts + src/lib/ingest-{ooxml,pdf}.ts + src/lib/session-log.ts + src/lib/trajectory-diagnose.ts",
+      "asset": "tests/lib/run/round1-untrusted-input-containment.e2e.ts",
+      "status": "covered"
+    },
+    "cockpit-projection-truth": {
+      "label": "R1: Cockpit projection derived-view truth",
+      "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/cockpit/projection-enrichment.ts",
+      "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
+      "status": "covered"
+    },
+    "ui-async-lifecycle": {
+      "label": "F7: Client Cordis dispose lifecycle, async guards & error masking",
+      "owner": "packages/bizsim-pack/src/client/*",
+      "asset": "tests/contracts/cockpit-client.spec.ts + tests/contracts/dsh-whole-client-*.vitest.ts",
+      "status": "covered"
+    },
+    "numeric-kernel-conformance": {
+      "label": "R1: Numeric kernel overflow and unit conformance",
+      "owner": "packages/bizsim-pack/src/shared/what-if.ts + src/shared/methods/multi-period-cashflow.ts + src/lib/calc.ts + src/client/contract/what-if-calc.ts",
+      "asset": "tests/lib/method/round1-numeric-truth.spec.ts",
+      "status": "covered"
+    },
+    "protocol-evidence-integrity": {
+      "label": "R1: Protocol evidence currency and gate re-derivation",
+      "owner": "packages/bizsim-pack/src/lib/publish.ts + src/lib/research.ts + src/lib/navigation.ts + src/lib/gates/{brief,final,pev,sources,structure,review}.ts",
+      "asset": "tests/lib/run/round1-protocol-evidence.spec.ts",
+      "status": "covered"
+    },
+    "artifact-grammar-gate-integrity": {
+      "label": "R1: Artifact grammar and gate roundtrip integrity",
+      "owner": "packages/bizsim-pack/src/lib/document.ts + src/lib/ledger.ts + src/lib/brief-render.ts + src/lib/gates/{brief,final,panel,structure}.ts",
+      "asset": "tests/lib/gates/round1-artifact-grammar-gates.spec.ts",
+      "status": "covered"
+    },
+    "hostile-artifact-gate-totality": {
+      "label": "R2: Gate errors stay contained data on hostile artifacts",
+      "owner": "packages/bizsim-pack/src/lib/state.ts + packages/bizsim-pack/src/lib/gates/brief.ts + packages/bizsim-pack/src/lib/gates/gate-data.ts",
+      "asset": "tests/lib/gates/hostile-artifact-matrix.spec.ts",
+      "status": "covered"
+    },
     "projection-writer-sync": {
       "label": "F1: Reader duplicates writer acceptance/state rules",
       "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/lib/navigation.ts",
@@ -44,12 +86,6 @@
       "asset": "tests/cli/concurrency.e2e.ts",
       "status": "covered"
     },
-    "ui-async-lifecycle": {
-      "label": "F7: Client Cordis dispose lifecycle, async guards & error masking",
-      "owner": "packages/bizsim-pack/src/client/*",
-      "asset": "tests/contracts/cockpit-client.spec.ts + tests/contracts/dsh-whole-client-*.vitest.ts",
-      "status": "covered"
-    },
     "upgrade-migration-smoke": {
       "label": "F8: Pack upgrade/migration & compat smoke integrity",
       "owner": "checks/release/upgrade-smoke.ts + packages/bizsim-pack/src/lib/case-ops.ts",
@@ -74,40 +110,10 @@
       "asset": "tests/lib/run/round1-untrusted-input-containment.e2e.ts",
       "status": "covered"
     },
-    "bounded-untrusted-parsing": {
-      "label": "R1: Bounded parsing for untrusted ingest and session logs",
-      "owner": "packages/bizsim-pack/src/lib/ingest.ts + src/lib/ingest-{ooxml,pdf}.ts + src/lib/session-log.ts + src/lib/trajectory-diagnose.ts",
-      "asset": "tests/lib/run/round1-untrusted-input-containment.e2e.ts",
-      "status": "covered"
-    },
     "cockpit-route-input-boundary": {
       "label": "R1: Cockpit route input boundary and refusal atomicity",
       "owner": "packages/bizsim-pack/src/cockpit/routes.ts + src/cockpit/cases.ts + src/cockpit/new-case.ts",
       "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
-      "status": "covered"
-    },
-    "cockpit-projection-truth": {
-      "label": "R1: Cockpit projection derived-view truth",
-      "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/cockpit/projection-enrichment.ts",
-      "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
-      "status": "covered"
-    },
-    "artifact-grammar-gate-integrity": {
-      "label": "R1: Artifact grammar and gate roundtrip integrity",
-      "owner": "packages/bizsim-pack/src/lib/document.ts + src/lib/ledger.ts + src/lib/brief-render.ts + src/lib/gates/{brief,final,panel,structure}.ts",
-      "asset": "tests/lib/gates/round1-artifact-grammar-gates.spec.ts",
-      "status": "covered"
-    },
-    "protocol-evidence-integrity": {
-      "label": "R1: Protocol evidence currency and gate re-derivation",
-      "owner": "packages/bizsim-pack/src/lib/publish.ts + src/lib/research.ts + src/lib/navigation.ts + src/lib/gates/{brief,final,pev,sources,structure,review}.ts",
-      "asset": "tests/lib/run/round1-protocol-evidence.spec.ts",
-      "status": "covered"
-    },
-    "numeric-kernel-conformance": {
-      "label": "R1: Numeric kernel overflow and unit conformance",
-      "owner": "packages/bizsim-pack/src/shared/what-if.ts + src/shared/methods/multi-period-cashflow.ts + src/lib/calc.ts + src/client/contract/what-if-calc.ts",
-      "asset": "tests/lib/method/round1-numeric-truth.spec.ts",
       "status": "covered"
     },
     "cli-deployment-trace-integrity": {
@@ -116,29 +122,185 @@
       "asset": "tests/lib/run/round1-cli-deployment-trace.e2e.ts",
       "status": "covered"
     },
-    "hostile-artifact-gate-totality": {
-      "label": "R2: Gate errors stay contained data on hostile artifacts",
-      "owner": "packages/bizsim-pack/src/lib/state.ts + packages/bizsim-pack/src/lib/gates/brief.ts + packages/bizsim-pack/src/lib/gates/gate-data.ts",
-      "asset": "tests/lib/gates/hostile-artifact-matrix.spec.ts",
-      "status": "covered"
+    "host-grammar-parsegap": {
+      "label": "Hand-written model of a host command grammar (bash, apply_patch) diverges from the real parser, so guards resolve a different write target and allow it",
+      "owner": "packages/bizsim-pack/src/lib/shell.ts + src/hitl/egress.ts + src/hitl/role-guard.ts + src/host/trace-log.ts",
+      "asset": "tests/hitl/bash-differential.e2e.ts + tests/hitl/egress-edge-paths.spec.ts + tests/lib/host/host-role-guards.spec.ts",
+      "status": "seeded"
     },
-    "round3-shell-guard-bash-semantics": {
-      "label": "R3: Fail-closed opaque shell metasyntax fence & Bash semantics parity",
-      "owner": "packages/bizsim-pack/src/lib/shell.ts + src/hitl/egress.ts + src/hitl/role-guard.ts",
-      "asset": "tests/hitl/bash-differential.e2e.ts + tests/hitl/egress.spec.ts + tests/hitl/guard-contract.spec.ts",
-      "status": "covered"
+    "hostile-format-heuristic-parse": {
+      "label": "Untrusted PDF/OOXML/ZIP/CSV recognition uses brittle literal, regex or fixed-window heuristics instead of the format rules, so hostile or unusual-but-valid input is mis-parsed",
+      "owner": "packages/bizsim-pack/src/lib/ingest-pdf.ts + src/lib/ingest-ooxml.ts + src/lib/ingest.ts + src/lib/ingest-zip.ts",
+      "asset": "tests/lib/run/ingest.spec.ts",
+      "status": "seeded"
     },
-    "round3-untrusted-parser-bounds": {
-      "label": "R3: Shared ParseBudget bounds & single bounded zstd frame iterator",
-      "owner": "packages/bizsim-pack/src/lib/parse-budget.ts + src/lib/session-log.ts + src/lib/ingest-pdf.ts",
-      "asset": "tests/lib/evidence/parse-budget.spec.ts + tests/lib/run/round2-parser-budgets.e2e.ts",
-      "status": "covered"
+    "silent-truncation-unreported": {
+      "label": "A bound on parsed untrusted input drops content without recording the truncation, so the reader receives a silently incomplete artifact",
+      "owner": "packages/bizsim-pack/src/lib/ingest.ts + src/lib/ingest-ooxml.ts + src/lib/trajectory-diagnose.ts",
+      "asset": "tests/lib/run/ingest.spec.ts + tests/lib/evidence/trajectory-diagnose.spec.ts",
+      "status": "seeded"
     },
-    "round3-case-truth-hardening": {
-      "label": "R3: Single-owner case truth, fail-closed watermarks, and real DSH service contracts",
-      "owner": "packages/bizsim-pack/src/lib/{state,trace,present-receipt,publish}.ts + src/shared/contracts.ts + src/client/contract/{store,situation,stage-spine}.ts + scripts/bsim/cli-main.ts",
-      "asset": "tests/contracts/dsh-client-contracts.spec.ts + tests/lib/run/state-sequence-invariants.spec.ts + tests/hitl/guard-contract.spec.ts + tests/lib/run/lock-internals.spec.ts",
-      "status": "covered"
+    "session-trace-read-fidelity": {
+      "label": "Session-log and trace readers decide presence, time, error and frame boundaries from a narrow shape check, so a valid or unusual log is mis-summarized",
+      "owner": "packages/bizsim-pack/src/lib/session-log.ts + src/lib/trajectory-diagnose.ts",
+      "asset": "tests/lib/evidence/session-log.spec.ts + tests/lib/evidence/trajectory-diagnose.spec.ts",
+      "status": "seeded"
+    },
+    "unreadable-collapsed-to-absent": {
+      "label": "An unreadable or corrupt artifact is collapsed into absent, empty or healthy instead of an error, so gates and views report a state the disk does not support",
+      "owner": "packages/bizsim-pack/src/cockpit/{projection-enrichment,cases,process,studio}.ts + src/lib/{read,trace,trajectory-diagnose}.ts",
+      "asset": "tests/lib/cockpit/round2-projection-truth.spec.ts + tests/lib/cockpit/round7-cockpit-and-client.spec.ts + tests/lib/gates/hostile-artifact-matrix.spec.ts",
+      "status": "seeded"
+    },
+    "client-derived-state-stale": {
+      "label": "Client-side derived state (stage, cached data, refresh key, action enablement) is computed from an incomplete predicate or enumeration, so a stale, terminal or superseded run shows as live or stays actionable",
+      "owner": "packages/bizsim-pack/src/client/contract/{store,stage-spine,situation,format}.ts + src/client/decision/dossier-sections.tsx",
+      "asset": "tests/contracts/stage-spine.spec.ts + tests/contracts/cockpit-client-store.spec.ts",
+      "status": "seeded"
+    },
+    "placeholder-predicate-gap": {
+      "label": "A gate accepts a field as filled because it tests only emptiness or label presence instead of the shared placeholder predicate, so placeholder text passes as real content",
+      "owner": "packages/bizsim-pack/src/lib/document.ts + src/lib/gates/{final,plan,frame,brief,assessment}.ts + src/lib/methods/what-if.ts",
+      "asset": "tests/lib/gates/round4-field-semantics.spec.ts + tests/lib/gates/bilingual-gates.spec.ts",
+      "status": "seeded"
+    },
+    "column-index-hardcoded": {
+      "label": "A table consumer reads a field by hardcoded positional index instead of the declared header name, so a reordered table silently reads the wrong column",
+      "owner": "packages/bizsim-pack/src/lib/gates/{sources,basis,assessment}.ts + src/lib/brief-readiness.ts",
+      "asset": "tests/lib/gates/round4-field-semantics.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts",
+      "status": "seeded"
+    },
+    "duplicated-rule-owner": {
+      "label": "The same rule is implemented by more than one owner (or by only some of the call sites that need it) and the copies drift or are missing, so equivalent inputs get different verdicts",
+      "owner": "packages/bizsim-pack/src/lib/{research,decisions,navigation,pack-id,digest,brief-readiness}.ts + scripts/bsim/commands/{init,setup,doctor,adopt}.ts + tools/backlog/archive-ledger.ts",
+      "asset": "tests/lib/run/round1-protocol-evidence.spec.ts + tests/lib/run/round2-writer-roundtrip.spec.ts + tests/cli/agent-pack-writers.e2e.ts",
+      "status": "seeded"
+    },
+    "gate-binding-omitted": {
+      "label": "A gate, pack or projection omits a binding or scope check the contract requires (a column, a section, a digest, a file kind, a decision scope), so a violating artifact passes",
+      "owner": "packages/bizsim-pack/src/lib/gates/{final,pev,structure,brief}.ts + src/lib/{pack,decisions,ledger}.ts",
+      "asset": "tests/lib/gates/round4-field-semantics.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/run/state-sequence-invariants.spec.ts",
+      "status": "seeded"
+    },
+    "state-precondition-omitted": {
+      "label": "A state-transition entry point validates only part of the case preconditions (phase, one row, one schema version) and omits status, approval, version or authority checks, so a case that should be refused is advanced",
+      "owner": "packages/bizsim-pack/src/lib/publish.ts + src/lib/gates/read-state.ts + src/lib/ledger.ts + scripts/bsim/commands/{research,rerun}.ts",
+      "asset": "tests/lib/run/round1-protocol-evidence.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/run/review-route.spec.ts",
+      "status": "seeded"
+    },
+    "loose-value-coercion": {
+      "label": "A value whose type or domain matters is accepted through a permissive coercion (truthiness, Number(), array() fallback, missing enum member, nullish default) instead of a strict check, so invalid or edge input becomes a valid-looking default",
+      "owner": "packages/bizsim-pack/src/lib/{state,brief-core,run-settings,brief-render}.ts + src/client/contract/format.ts + checks/quality/{lint-ruleset,coverage-gate}.ts + checks/test/run.ts",
+      "asset": "tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/cockpit/round7-cockpit-and-client.spec.ts + tests/checks/gates/lint-ruleset.test.ts",
+      "status": "seeded"
+    },
+    "unanchored-string-match": {
+      "label": "Membership or identity is decided by substring, prefix or unnormalized regex over raw text instead of an exact or parsed comparison, so a near-miss passes or a real match is rejected",
+      "owner": "packages/bizsim-pack/src/lib/gates/{sources,final,assessment}.ts + src/lib/run-question.ts + src/cockpit/{process,routes}.ts + checks/gates/{pack,vendor,surface,terms,hygiene}.ts",
+      "asset": "tests/checks/gates/repo-gates.test.ts + tests/lib/gates/round4-field-semantics.spec.ts + tests/lib/cockpit/cockpit-process.spec.ts",
+      "status": "seeded"
+    },
+    "static-gate-syntactic-proxy": {
+      "label": "A static gate inspects syntax (identifier text, regex, node kind) instead of resolved semantics (real binding, module graph, resolved base class), so a semantically equivalent form bypasses it",
+      "owner": "checks/gates/{host-boundary,document-only,ts-structural-guards,static-shapes}.ts",
+      "asset": "tests/checks/gates/repo-gates.test.ts + tests/checks/gates/document-only.test.ts + tests/checks/gates/ts-structural-guards.test.ts",
+      "status": "seeded"
+    },
+    "prose-lexicon-classification": {
+      "label": "Verdict and ask prose is classified by a hand-maintained word or regex lexicon, so paraphrase, inflection or negation outside the list is misread",
+      "owner": "packages/bizsim-pack/src/lib/gates/panel.ts + src/hitl/egress.ts",
+      "asset": "tests/lib/gates/artifact-gates.spec.ts",
+      "status": "seeded"
+    },
+    "path-identity-noncanonical": {
+      "label": "Path identity is decided with a following or unnormalized predicate (existsSync/statSync, Dirent.isDirectory, path.resolve, string prefix or equality) instead of lstat or canonical comparison, so a symlink alias or unnormalized path is treated as the real target",
+      "owner": "packages/bizsim-pack/src/lib/{paths,write,case-tar}.ts + src/host/{workspace,retry-breaker}.ts + src/cockpit/routes.ts + src/client/contract/viewer-lock.ts",
+      "asset": "tests/lib/host/round7-host-fences.spec.ts + tests/lib/cockpit/routes-adversarial.spec.ts + tests/lib/run/transaction-matrix.spec.ts",
+      "status": "seeded"
+    },
+    "workspace-boundary-missing": {
+      "label": "An entry point mutates or reads a path without applying the workspace, protected-root or ownership boundary check other entry points apply, so a target outside the caller scope is accepted",
+      "owner": "packages/bizsim-pack/src/lib/workspace.ts + src/cockpit/routes.ts + src/host/{workspace,receipts}.ts + src/index.ts + scripts/bsim/commands/{adopt,migrate}.ts",
+      "asset": "tests/lib/host/round7-host-fences.spec.ts + tests/cli/round7-cli-truth.e2e.ts + tests/lib/cockpit/routes-adversarial.spec.ts",
+      "status": "seeded"
+    },
+    "error-detail-leak": {
+      "label": "An error path forwards raw host error text (absolute paths, symlink targets, errno) to the caller instead of a stable code and a portable message",
+      "owner": "packages/bizsim-pack/src/cockpit/routes.ts",
+      "asset": "tests/lib/cockpit/routes-adversarial.spec.ts + tests/lib/cockpit/round7-cockpit-and-client.spec.ts",
+      "status": "seeded"
+    },
+    "partial-write-no-rollback": {
+      "label": "A multi-step mutation applies or records part of its effect before the whole operation can succeed and neither undoes nor accumulates it, so disk, audit or in-memory state is left inconsistent",
+      "owner": "packages/bizsim-pack/src/lib/{write,case-archive,case-create}.ts + src/host/workspace.ts + src/hitl/role-guard.ts + scripts/bsim/commands/{rerun,uninstall}.ts",
+      "asset": "tests/lib/run/transaction-matrix.spec.ts + tests/lib/run/round2-rerun-transaction.spec.ts + tests/lib/host/host-workspace.spec.ts",
+      "status": "seeded"
+    },
+    "prototype-key-lookup": {
+      "label": "A lookup on a plain object uses in or bare bracket indexing instead of an own-property check, so inherited Object.prototype keys resolve as if present",
+      "owner": "packages/bizsim-pack/src/lib/calc.ts + src/lib/methods/what-if.ts + src/lib/gates/phase-gates.ts + src/lib/decisions.ts + src/hitl/answers.ts",
+      "asset": "tests/lib/host/round7-host-fences.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/method/round1-numeric-truth.spec.ts",
+      "status": "seeded"
+    },
+    "host-session-state-scope": {
+      "label": "Host-side session marks and caches are keyed, cleared or defaulted too coarsely (process-global sets, never-cleared links, fail-open reads), so one session or home state persists or leaks into another",
+      "owner": "packages/bizsim-pack/src/host/{session-link,workspace}.ts",
+      "asset": "tests/lib/host/host-session-link.spec.ts + tests/lib/host/host-workspace.spec.ts + tests/lib/host/round7-host-fences.spec.ts",
+      "status": "seeded"
+    },
+    "handwritten-yaml-rewrite": {
+      "label": "A hand-written YAML row scanner or rewriter assumes a narrow syntactic shape (fixed indent, single-line flow array, top-level rows), so legal YAML is mis-parsed or silently dropped",
+      "owner": "packages/bizsim-pack/scripts/bsim/profile-patch.ts + src/host/credentials.ts",
+      "asset": "tests/cli/round7-cli-truth.e2e.ts + tests/lib/host/host-credentials.spec.ts",
+      "status": "seeded"
+    },
+    "host-contract-assumption": {
+      "label": "A consumer hardcodes an assumption about a host or vendor contract (service location, argument shape, accepted value form) instead of reading the real contract, so a legal variant is silently ignored or mis-resolved",
+      "owner": "packages/bizsim-pack/src/client/contract/viewer-lock.ts + scripts/bsim/commands/{doctor,start}.ts",
+      "asset": "tests/cli/round7-cli-truth.e2e.ts + tests/contracts/dsh-whole-client-decision.vitest.ts",
+      "status": "seeded"
+    },
+    "cli-flag-contract": {
+      "label": "CLI flag parsing or dispatch ignores, mis-orders or silently drops a requested mode (--json, --out, --help, duplicates, =value), so the command answers in a different mode or with the wrong exit code",
+      "owner": "packages/bizsim-pack/scripts/bsim/{args,cli-main}.ts + scripts/bsim/commands/{ledger,brief,pack}.ts + src/lib/case-ops.ts",
+      "asset": "tests/cli/commands.spec.ts + tests/cli/round7-cli-truth.e2e.ts",
+      "status": "seeded"
+    },
+    "archive-roundtrip-contract": {
+      "label": "The case archive/export roundtrip loses or normalizes a field on one side of the producer/consumer pair (manifest field, tar string, file mode, archive-supplied log), so an exported case does not re-import as the same case",
+      "owner": "packages/bizsim-pack/src/lib/case-{export,tar}.ts + src/lib/publish.ts",
+      "asset": "tests/lib/case/case-export.spec.ts + tests/lib/case/case-tar.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts",
+      "status": "seeded"
+    },
+    "runner-gate-selection-gap": {
+      "label": "A repo-side runner or gate selects what it inspects (files, lanes, entries, overrides, option combinations) with an incomplete or wrong predicate, so a real change or failure escapes the check",
+      "owner": "checks/test/run.ts + checks/quality/{mutants,coverage-gate}.ts + checks/gates/{baseline-guard,lint}.ts + tools/openspec/archive-change.ts",
+      "asset": "tests/checks/quality/mutants.test.ts + tests/checks/test/suite-discovery.test.ts + tests/checks/gates/baseline-guard.test.ts",
+      "status": "seeded"
+    },
+    "process-tree-termination-gap": {
+      "label": "A timeout or watchdog signals only the wrapper process, not its process group or children, so the real work keeps running after the timeout verdict",
+      "owner": "tools/dev/run-silent.sh",
+      "asset": "tests/checks/dev/run-silent.test.ts",
+      "status": "seeded"
+    },
+    "guard-rule-table-gap": {
+      "label": "A hand-maintained guard rule table (tool names, path or lane regexes, precedence order) omits or mis-orders a variant of a guarded action, so the action classifies as read or allow",
+      "owner": "packages/bizsim-pack/src/hitl/{role-guard,egress}.ts + src/host/retry-breaker.ts",
+      "asset": "tests/lib/host/host-role-guards.spec.ts + tests/lib/host/round7-host-fences.spec.ts + tests/lib/host/host-reanchor-and-breaker.spec.ts",
+      "status": "seeded"
+    },
+    "doc-runtime-parity-gap": {
+      "label": "Model-facing prompt, skill and scaffold text is maintained separately from the runtime tables it describes with no parity check, so documented enums, gates and lanes drift from live code",
+      "owner": "packages/bizsim-pack/{presets,skills,scaffold} vs src/lib/decisions.ts + src/lib/gates/{phase-gates,pev}.ts",
+      "asset": "tests/checks/gates/surface-source.test.ts",
+      "status": "seeded"
+    },
+    "unclassified": {
+      "label": "Card whose 根因 names a mechanism no stable class in this backfill covers",
+      "owner": "packages/bizsim-pack/src/lib/workspace.ts + scripts/bsim/commands/runs.ts",
+      "asset": "tests/lib/host/host-workspace.spec.ts",
+      "status": "seeded"
     }
   },
   "bugs": {
@@ -229,6 +391,249 @@
     "BUG-421": "bilingual-numeric-strictness",
     "BUG-422": "bilingual-numeric-strictness",
     "BUG-423": "bilingual-numeric-strictness",
-    "BUG-424": "bilingual-numeric-strictness"
+    "BUG-424": "bilingual-numeric-strictness",
+    "BUG-1000": "state-precondition-omitted",
+    "BUG-1001": "duplicated-rule-owner",
+    "BUG-1002": "archive-roundtrip-contract",
+    "BUG-1003": "archive-roundtrip-contract",
+    "BUG-1004": "duplicated-rule-owner",
+    "BUG-1005": "partial-write-no-rollback",
+    "BUG-1006": "loose-value-coercion",
+    "BUG-1007": "cli-flag-contract",
+    "BUG-1008": "unclassified",
+    "BUG-1009": "partial-write-no-rollback",
+    "BUG-1010": "duplicated-rule-owner",
+    "BUG-1011": "duplicated-rule-owner",
+    "BUG-1012": "workspace-boundary-missing",
+    "BUG-1013": "partial-write-no-rollback",
+    "BUG-1014": "cli-flag-contract",
+    "BUG-1015": "cli-flag-contract",
+    "BUG-1016": "bounded-untrusted-parsing",
+    "BUG-1017": "bounded-untrusted-parsing",
+    "BUG-1018": "hostile-format-heuristic-parse",
+    "BUG-1019": "hostile-format-heuristic-parse",
+    "BUG-1020": "bounded-untrusted-parsing",
+    "BUG-1021": "numeric-kernel-conformance",
+    "BUG-1022": "numeric-kernel-conformance",
+    "BUG-1023": "numeric-kernel-conformance",
+    "BUG-1024": "prototype-key-lookup",
+    "BUG-1025": "duplicated-rule-owner",
+    "BUG-1026": "hostile-format-heuristic-parse",
+    "BUG-1027": "hostile-format-heuristic-parse",
+    "BUG-1028": "hostile-format-heuristic-parse",
+    "BUG-1029": "hostile-format-heuristic-parse",
+    "BUG-1030": "session-trace-read-fidelity",
+    "BUG-1031": "session-trace-read-fidelity",
+    "BUG-1032": "unreadable-collapsed-to-absent",
+    "BUG-1033": "session-trace-read-fidelity",
+    "BUG-1034": "workspace-boundary-missing",
+    "BUG-1035": "error-detail-leak",
+    "BUG-1036": "error-detail-leak",
+    "BUG-1037": "unreadable-collapsed-to-absent",
+    "BUG-1038": "ui-async-lifecycle",
+    "BUG-1039": "client-derived-state-stale",
+    "BUG-1040": "ui-async-lifecycle",
+    "BUG-1041": "cockpit-projection-truth",
+    "BUG-1042": "unreadable-collapsed-to-absent",
+    "BUG-1043": "cockpit-projection-truth",
+    "BUG-1044": "unanchored-string-match",
+    "BUG-1045": "loose-value-coercion",
+    "BUG-1046": "unanchored-string-match",
+    "BUG-1047": "path-identity-noncanonical",
+    "BUG-1048": "unreadable-collapsed-to-absent",
+    "BUG-1049": "static-gate-syntactic-proxy",
+    "BUG-1050": "unanchored-string-match",
+    "BUG-1051": "static-gate-syntactic-proxy",
+    "BUG-1052": "static-gate-syntactic-proxy",
+    "BUG-1053": "static-gate-syntactic-proxy",
+    "BUG-1054": "unanchored-string-match",
+    "BUG-1055": "static-gate-syntactic-proxy",
+    "BUG-1056": "runner-gate-selection-gap",
+    "BUG-1057": "runner-gate-selection-gap",
+    "BUG-1058": "static-gate-syntactic-proxy",
+    "BUG-1059": "unanchored-string-match",
+    "BUG-1060": "process-tree-termination-gap",
+    "BUG-1061": "doc-runtime-parity-gap",
+    "BUG-1062": "host-grammar-parsegap",
+    "BUG-1063": "path-identity-noncanonical",
+    "BUG-1064": "path-identity-noncanonical",
+    "BUG-1065": "workspace-boundary-missing",
+    "BUG-1066": "partial-write-no-rollback",
+    "BUG-1067": "duplicated-rule-owner",
+    "BUG-1068": "prose-lexicon-classification",
+    "BUG-1069": "loose-value-coercion",
+    "BUG-1070": "workspace-boundary-missing",
+    "BUG-1071": "guard-rule-table-gap",
+    "BUG-1072": "host-session-state-scope",
+    "BUG-1073": "prototype-key-lookup",
+    "BUG-1074": "path-identity-noncanonical",
+    "BUG-1075": "handwritten-yaml-rewrite",
+    "BUG-1076": "handwritten-yaml-rewrite",
+    "BUG-1077": "handwritten-yaml-rewrite",
+    "BUG-1078": "workspace-boundary-missing",
+    "BUG-1079": "loose-value-coercion",
+    "BUG-1080": "host-contract-assumption",
+    "BUG-1081": "duplicated-rule-owner",
+    "BUG-1082": "workspace-boundary-missing",
+    "BUG-1083": "cli-flag-contract",
+    "BUG-1084": "cli-flag-contract",
+    "BUG-1085": "cli-flag-contract",
+    "BUG-1086": "loose-value-coercion",
+    "BUG-1087": "host-contract-assumption",
+    "BUG-1088": "path-identity-noncanonical",
+    "BUG-1089": "state-precondition-omitted",
+    "BUG-1090": "archive-roundtrip-contract",
+    "BUG-1091": "state-precondition-omitted",
+    "BUG-1092": "column-index-hardcoded",
+    "BUG-1093": "prototype-key-lookup",
+    "BUG-1094": "loose-value-coercion",
+    "BUG-1095": "gate-binding-omitted",
+    "BUG-1096": "gate-binding-omitted",
+    "BUG-1097": "placeholder-predicate-gap",
+    "BUG-1098": "duplicated-rule-owner",
+    "BUG-1099": "archive-roundtrip-contract",
+    "BUG-1100": "loose-value-coercion",
+    "BUG-1101": "loose-value-coercion",
+    "BUG-1102": "gate-binding-omitted",
+    "BUG-1103": "error-detail-leak",
+    "BUG-1104": "client-derived-state-stale",
+    "BUG-1105": "ui-async-lifecycle",
+    "BUG-1106": "path-identity-noncanonical",
+    "BUG-1107": "loose-value-coercion",
+    "BUG-1108": "unreadable-collapsed-to-absent",
+    "BUG-1109": "cockpit-projection-truth",
+    "BUG-1110": "unreadable-collapsed-to-absent",
+    "BUG-1111": "unreadable-collapsed-to-absent",
+    "BUG-1112": "numeric-kernel-conformance",
+    "BUG-1113": "loose-value-coercion",
+    "BUG-1114": "loose-value-coercion",
+    "BUG-1115": "duplicated-rule-owner",
+    "BUG-1116": "unanchored-string-match",
+    "BUG-1117": "path-identity-noncanonical",
+    "BUG-1118": "unanchored-string-match",
+    "BUG-1119": "runner-gate-selection-gap",
+    "BUG-1120": "loose-value-coercion",
+    "BUG-1121": "loose-value-coercion",
+    "BUG-1122": "unanchored-string-match",
+    "BUG-1123": "unanchored-string-match",
+    "BUG-1124": "unanchored-string-match",
+    "BUG-1125": "unanchored-string-match",
+    "BUG-1126": "runner-gate-selection-gap",
+    "BUG-1127": "loose-value-coercion",
+    "BUG-1128": "numeric-kernel-conformance",
+    "BUG-1129": "numeric-kernel-conformance",
+    "BUG-878": "partial-write-no-rollback",
+    "BUG-879": "gate-binding-omitted",
+    "BUG-880": "host-grammar-parsegap",
+    "BUG-881": "duplicated-rule-owner",
+    "BUG-882": "artifact-grammar-gate-integrity",
+    "BUG-883": "duplicated-rule-owner",
+    "BUG-884": "placeholder-predicate-gap",
+    "BUG-885": "gate-binding-omitted",
+    "BUG-886": "hostile-artifact-gate-totality",
+    "BUG-887": "hostile-artifact-gate-totality",
+    "BUG-888": "unreadable-collapsed-to-absent",
+    "BUG-889": "cli-flag-contract",
+    "BUG-890": "duplicated-rule-owner",
+    "BUG-891": "host-grammar-parsegap",
+    "BUG-892": "ui-async-lifecycle",
+    "BUG-893": "host-contract-assumption",
+    "BUG-894": "client-derived-state-stale",
+    "BUG-895": "client-derived-state-stale",
+    "BUG-896": "client-derived-state-stale",
+    "BUG-897": "host-session-state-scope",
+    "BUG-898": "duplicated-rule-owner",
+    "BUG-899": "guard-rule-table-gap",
+    "BUG-900": "loose-value-coercion",
+    "BUG-901": "handwritten-yaml-rewrite",
+    "BUG-902": "duplicated-rule-owner",
+    "BUG-903": "duplicated-rule-owner",
+    "BUG-904": "duplicated-rule-owner",
+    "BUG-905": "duplicated-rule-owner",
+    "BUG-906": "partial-write-no-rollback",
+    "BUG-907": "duplicated-rule-owner",
+    "BUG-908": "protocol-evidence-integrity",
+    "BUG-909": "state-precondition-omitted",
+    "BUG-910": "host-grammar-parsegap",
+    "BUG-911": "host-grammar-parsegap",
+    "BUG-912": "host-grammar-parsegap",
+    "BUG-913": "host-grammar-parsegap",
+    "BUG-914": "host-grammar-parsegap",
+    "BUG-915": "host-grammar-parsegap",
+    "BUG-916": "host-grammar-parsegap",
+    "BUG-917": "duplicated-rule-owner",
+    "BUG-918": "gate-binding-omitted",
+    "BUG-919": "placeholder-predicate-gap",
+    "BUG-920": "numeric-kernel-conformance",
+    "BUG-921": "gate-binding-omitted",
+    "BUG-922": "gate-binding-omitted",
+    "BUG-923": "runner-gate-selection-gap",
+    "BUG-924": "process-tree-termination-gap",
+    "BUG-925": "runner-gate-selection-gap",
+    "BUG-926": "runner-gate-selection-gap",
+    "BUG-927": "runner-gate-selection-gap",
+    "BUG-928": "bounded-untrusted-parsing",
+    "BUG-929": "bounded-untrusted-parsing",
+    "BUG-930": "bounded-untrusted-parsing",
+    "BUG-931": "bounded-untrusted-parsing",
+    "BUG-932": "session-trace-read-fidelity",
+    "BUG-933": "bounded-untrusted-parsing",
+    "BUG-934": "path-identity-noncanonical",
+    "BUG-935": "silent-truncation-unreported",
+    "BUG-936": "silent-truncation-unreported",
+    "BUG-937": "hostile-format-heuristic-parse",
+    "BUG-942": "error-detail-leak",
+    "BUG-945": "prose-lexicon-classification",
+    "BUG-949": "duplicated-rule-owner",
+    "BUG-950": "host-grammar-parsegap",
+    "BUG-951": "placeholder-predicate-gap",
+    "BUG-952": "placeholder-predicate-gap",
+    "BUG-953": "column-index-hardcoded",
+    "BUG-954": "silent-truncation-unreported",
+    "BUG-955": "duplicated-rule-owner",
+    "BUG-956": "placeholder-predicate-gap",
+    "BUG-957": "unanchored-string-match",
+    "BUG-958": "duplicated-rule-owner",
+    "BUG-959": "gate-binding-omitted",
+    "BUG-960": "gate-binding-omitted",
+    "BUG-961": "gate-binding-omitted",
+    "BUG-962": "placeholder-predicate-gap",
+    "BUG-963": "hostile-format-heuristic-parse",
+    "BUG-964": "unreadable-collapsed-to-absent",
+    "BUG-965": "gate-binding-omitted",
+    "BUG-966": "cli-flag-contract",
+    "BUG-967": "client-derived-state-stale",
+    "BUG-968": "host-grammar-parsegap",
+    "BUG-969": "prose-lexicon-classification",
+    "BUG-970": "prose-lexicon-classification",
+    "BUG-971": "column-index-hardcoded",
+    "BUG-972": "unanchored-string-match",
+    "BUG-973": "placeholder-predicate-gap",
+    "BUG-974": "placeholder-predicate-gap",
+    "BUG-975": "column-index-hardcoded",
+    "BUG-976": "unanchored-string-match",
+    "BUG-977": "loose-value-coercion",
+    "BUG-978": "artifact-grammar-gate-integrity",
+    "BUG-979": "placeholder-predicate-gap",
+    "BUG-980": "prose-lexicon-classification",
+    "BUG-981": "host-grammar-parsegap",
+    "BUG-982": "host-grammar-parsegap",
+    "BUG-983": "host-grammar-parsegap",
+    "BUG-984": "host-grammar-parsegap",
+    "BUG-985": "host-grammar-parsegap",
+    "BUG-986": "host-grammar-parsegap",
+    "BUG-987": "guard-rule-table-gap",
+    "BUG-988": "host-grammar-parsegap",
+    "BUG-989": "host-grammar-parsegap",
+    "BUG-990": "host-grammar-parsegap",
+    "BUG-991": "partial-write-no-rollback",
+    "BUG-992": "host-session-state-scope",
+    "BUG-993": "partial-write-no-rollback",
+    "BUG-994": "partial-write-no-rollback",
+    "BUG-995": "path-identity-noncanonical",
+    "BUG-996": "path-identity-noncanonical",
+    "BUG-997": "protocol-evidence-integrity",
+    "BUG-998": "protocol-evidence-integrity",
+    "BUG-999": "state-precondition-omitted"
   }
 }

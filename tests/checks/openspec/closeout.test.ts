@@ -205,6 +205,22 @@ test('seam: tooling/docs allow review: skipped on non-guarded paths, while CHART
 test('carriedCards enforces ownership and strict per-card prove-red mutation evidence (R-050)', () => {
   const root = makeRepoFixture({ carried: '`BUG-101`, `BUG-102`, `BUG-103`, `BUG-104`, `issue-main.md`' })
   try {
+    // Every carried card is a landed bug, so each must name a registered class
+    // and answer the recurrence questions (tools/backlog/defect-class.ts).
+    write(root, 'probes/analyze/defect-families.json', JSON.stringify({
+      schema: 1,
+      families: {
+        'shell-guard-parsegap': { label: 'shell guard parsegap', owner: 'src/lib/shell.ts', asset: 'tests/hitl/bash-differential.e2e.ts', status: 'seeded' },
+      },
+      bugs: {},
+    }))
+    const grouping = [
+      '## 修复编组',
+      '- 编组: solo',
+      '- 第几轮: 1',
+      '- 升格: none',
+      '',
+    ].join('\n')
     write(root, 'tests/checks/dev/sample.test.ts', "test('works', () => {})\n")
     write(root, '_backlog/bugs/BUG-101.md', [
       '---',
@@ -213,9 +229,10 @@ test('carriedCards enforces ownership and strict per-card prove-red mutation evi
       'severity: P1',
       'source: test',
       'fix: chg-one',
-      'family: none',
+      'family: shell-guard-parsegap',
       '---',
       '# BUG-101: with proof',
+      grouping,
       '## 修好判据',
       '- 永久回归: `tests/checks/dev/sample.test.ts` :: works',
       '## 红绿证据',
@@ -240,9 +257,10 @@ test('carriedCards enforces ownership and strict per-card prove-red mutation evi
       'severity: P1',
       'source: test',
       'fix: chg-one',
-      'family: none',
+      'family: shell-guard-parsegap',
       '---',
       '# BUG-102: pending mutation with RED/GREEN in other lines',
+      grouping,
       '## 红绿证据',
       '- 先红: RED',
       '- 后绿: GREEN',
@@ -258,9 +276,10 @@ test('carriedCards enforces ownership and strict per-card prove-red mutation evi
       'severity: P1',
       'source: test',
       'fix: other-change',
-      'family: none',
+      'family: shell-guard-parsegap',
       '---',
       '# BUG-103: owned by another change',
+      grouping,
       '## 红绿证据',
       '- 变异: `pnpm backlog:prove-red BUG-103` -> RED then GREEN',
       '',
@@ -272,9 +291,10 @@ test('carriedCards enforces ownership and strict per-card prove-red mutation evi
       'severity: P1',
       'source: test',
       'fix: chg-one',
-      'family: none',
+      'family: shell-guard-parsegap',
       '---',
       '# BUG-104: template placeholder in mutation line',
+      grouping,
       '## 红绿证据',
       '- 变异: `pnpm backlog:prove-red <card-id>` -> RED then GREEN',
       '',

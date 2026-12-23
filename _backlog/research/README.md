@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-23-recurring-bug-prevention/](2026-12-23-recurring-bug-prevention/README.md) | 历次防漏沉淀（文档、测试资产、流程、门禁、工具）为何收效有限？pstack 的五层杠杆与反顾忌闸门中，哪些真正对症、哪些本仓已有、哪些不适用？ | 用户委托（2026-12-23） | — |
 | [2026-12-23-batch-bug-fix-velocity/](2026-12-23-batch-bug-fix-velocity/README.md) | 为何 Round 6/7 批量修 bug 收尾耗时仍是实现耗时的 3-4 倍？如何根治反向补丁同步税、收据失效、伪批处理与工序错配，在不降门禁底线前提下实现 3x 提速？ | — | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。

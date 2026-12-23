@@ -24,6 +24,7 @@ import { flag, flagValues } from '../lib/cli-flags.ts'
 import { errorMessageOf } from '../lib/errors.ts'
 import type { Card, Pool } from './card.ts'
 import { setFrontmatter } from './frontmatter.ts'
+import { classGateErrors } from './defect-class.ts'
 import { auditBacklog } from '../../probes/analyze/backlog.ts'
 
 const POOLS: readonly Pool[] = ['issues', 'bugs', 'research']
@@ -278,6 +279,22 @@ function bugGroupingMode(text: string): string | null {
   return match ? (match[1] ?? '').toLowerCase() : null
 }
 
+/**
+ * The class + recurrence gate. `classGateErrors` is the single reader both this
+ * command and the `openspec` gate call, so a card cannot pass one and fail the
+ * other; the cluster-only `family` shape check below stays as the narrower
+ * legacy guard.
+ */
+function guardBugClass(root: string, text: string, card: Card, targetStatus: string): void {
+  const errors = classGateErrors(root, {
+    id: card.id,
+    text,
+    fm: card.fm ?? {},
+    status: targetStatus,
+  })
+  if (errors.length > 0) throw new Error(`${card.id}: ${errors.join('; ')}`)
+}
+
 function guardBugReady(text: string, card: Card): void {
   const label = card.id
   if (!hasText(text, '根因')) throw new Error(`${label}: 修就绪 needs ## 根因`)
@@ -422,9 +439,18 @@ export function moveCard(root: string, {
   assertChangeAllowed(root, card, changes, terminal)
 
   if (status === '待落地') guardReadyIssue(text, current)
-  if (status === '修就绪') guardBugReady(text, current)
-  if (status === '已落修') guardBugLanded(text, current, provided, root)
-  if (status === '已修') guardBugFixed(text, current, provided, root)
+  if (status === '修就绪') {
+    guardBugReady(text, current)
+    guardBugClass(root, text, current, status)
+  }
+  if (status === '已落修') {
+    guardBugLanded(text, current, provided, root)
+    guardBugClass(root, text, current, status)
+  }
+  if (status === '已修') {
+    guardBugFixed(text, current, provided, root)
+    guardBugClass(root, text, current, status)
+  }
   if (status === '不修') {
     if (!note && !(current.fm?.review_note ?? '').trim()) {
       throw new Error(`${card.id}: 不修 needs --note with the reason`)

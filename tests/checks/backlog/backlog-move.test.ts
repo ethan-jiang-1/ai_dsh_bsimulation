@@ -25,6 +25,44 @@ interface MoveCardResult {
 
 const runMoveCard = moveCard as (root: string, opts: MoveCardOptions) => MoveCardResult
 
+/**
+ * Register one defect class in a temp root's ledger, with every field the class
+ * gate demands (a placeholder label/owner/asset/status is a red).
+ */
+function registerClass(root: string, slug: string): void {
+  const file = path.join(root, 'probes/analyze/defect-families.json')
+  const current: { schema: number; families: Record<string, unknown>; bugs: Record<string, string> } = fs.existsSync(file)
+    ? JSON.parse(fs.readFileSync(file, 'utf8')) as { schema: number; families: Record<string, unknown>; bugs: Record<string, string> }
+    : { schema: 1, families: {}, bugs: {} }
+  write(root, 'probes/analyze/defect-families.json', JSON.stringify({
+    ...current,
+    families: {
+      ...current.families,
+      [slug]: { label: `class ${slug}`, owner: 'tools/x.ts', asset: 'tests/a.spec.ts', status: 'seeded' },
+    },
+  }))
+}
+
+/** The `## 修复编组` block a ready card needs once the class gate is live. */
+function groupingBlock({ grouping = 'solo', round = 1, escalation = 'none', asset = null, reason = null }: {
+  grouping?: string
+  round?: number
+  escalation?: string
+  asset?: string | null
+  reason?: string | null
+} = {}): string {
+  return [
+    '## 修复编组',
+    '',
+    `- 编组: ${grouping}`,
+    `- 第几轮: ${round}`,
+    `- 升格: ${escalation}`,
+    ...(asset ? [`- 升格资产: ${asset}`] : []),
+    ...(reason ? [`- 局部补丁理由: ${reason}`] : []),
+    '',
+  ].join('\n')
+}
+
 function issue(
   root: string,
   id: string,
@@ -81,18 +119,25 @@ ${map}
 function bug(
   root: string,
   id: string,
-  { status = '调查中', fix = 'none', review = null }: { status?: string; fix?: string; review?: string | null } = {},
+  {
+    status = '调查中',
+    fix = 'none',
+    review = null,
+    family = 'shell-guard-parsegap',
+  }: { status?: string; fix?: string; review?: string | null; family?: string } = {},
 ): string {
   const reviewFields = review
     ? `review: ${review}\nreviewed: 2026-10-22\nreviewer: agent\nreview_note: reviewed\n`
     : ''
   const title = `a ${id} regression`
   write(root, 'tests/fixture.spec.mjs', `import test from 'node:test';\ntest('${title}', () => {});\n`)
+  registerClass(root, family)
   return write(root, `_backlog/bugs/${id}.md`, `---
 status: ${status}
 opened: 2026-10-22
 severity: P1
 fix: ${fix}
+family: ${family}
 ${reviewFields}---
 
 # Bug: ${id}
@@ -108,6 +153,8 @@ r
 ## 复现
 
 p
+
+${groupingBlock()}
 
 ## 修好判据
 
@@ -210,6 +257,7 @@ status: 调查中
 opened: 2026-10-22
 severity: P1
 fix: none
+family: shell-guard-parsegap
 ---
 
 # Bug: empty
@@ -348,7 +396,8 @@ z
 
 test('修就绪 enforces non-none kebab-case family on cluster bugs while keeping solo bugs zero-overhead', () => {
   const root = tempRoot()
-  const makeClusterBug = (id: string, { family = 'none', grouping = 'cluster' } = {}): string => write(root, `_backlog/bugs/${id}.md`, `---
+  registerClass(root, 'dsh-client-contract')
+  const makeClusterBug = (id: string, { family = 'none', grouping = 'cluster', round = 1 }: { family?: string; grouping?: string; round?: number } = {}): string => write(root, `_backlog/bugs/${id}.md`, `---
 status: 调查中
 opened: 2026-12-05
 severity: P1
@@ -362,10 +411,7 @@ family: ${family}
 
 Shared contract defect.
 
-## 修复编组
-
-<!-- 单修写 solo；多修写 cluster。 -->
-- 编组: ${grouping}
+${groupingBlock({ grouping, round })}
 
 ## 修好判据
 
@@ -386,17 +432,31 @@ Shared contract defect.
     /编组: cluster requires frontmatter family/,
   )
 
-  // 3. cluster + valid lowercase kebab-case slug -> accepted
+  // 3. cluster + registered lowercase kebab-case slug -> accepted
   const clusterFile = makeClusterBug('bug-cluster-ok', { family: 'dsh-client-contract', grouping: 'cluster' })
   runMoveCard(root, { id: 'bug-cluster-ok', status: '修就绪' })
   assert.match(fs.readFileSync(clusterFile, 'utf8'), /^status: 修就绪$/m)
 
-  // 4. solo + family: none -> accepted with zero burden
-  const soloFile = makeClusterBug('bug-solo-none', { family: 'none', grouping: 'solo' })
-  runMoveCard(root, { id: 'bug-solo-none', status: '修就绪' })
+  // 4. solo no longer skips the class gate: `family: none` is refused at 修就绪
+  makeClusterBug('bug-solo-none', { family: 'none', grouping: 'solo' })
+  assert.throws(
+    () => runMoveCard(root, { id: 'bug-solo-none', status: '修就绪' }),
+    /family is `none`; a ready card must name its defect class/,
+  )
+
+  // 5. solo + registered slug -> accepted
+  const soloFile = makeClusterBug('bug-solo-ok', { family: 'dsh-client-contract', grouping: 'solo' })
+  runMoveCard(root, { id: 'bug-solo-ok', status: '修就绪' })
   assert.match(fs.readFileSync(soloFile, 'utf8'), /^status: 修就绪$/m)
 
-  // 5. full-width colon, backticked `cluster`, and `* ` bullet still enforce family; commented cluster inside solo is ignored
+  // 6. a wave-scoped slug is refused even when it is well-formed kebab-case
+  makeClusterBug('bug-wave-slug', { family: 'round6-shell-guard', grouping: 'solo' })
+  assert.throws(
+    () => runMoveCard(root, { id: 'bug-wave-slug', status: '修就绪' }),
+    /is wave-scoped; a class key names the mechanism/,
+  )
+
+  // 7. full-width colon, backticked `cluster`, and `* ` bullet still enforce family; commented cluster inside solo is ignored
   write(root, '_backlog/bugs/bug-cluster-fullwidth.md', `---
 status: 调查中
 opened: 2026-12-05
@@ -424,7 +484,7 @@ status: 调查中
 opened: 2026-12-05
 severity: P1
 fix: none
-family: none
+family: dsh-client-contract
 ---
 
 # Bug: bug-solo-commented-cluster
@@ -434,9 +494,133 @@ r
 ## 修复编组
 <!-- - 编组: cluster -->
 - 编组: solo
+- 第几轮: 1
+- 升格: none
 ## 修好判据
 - 永久回归: tests/fixture.spec.mjs :: r
 `)
   moveCard(root, { id: 'bug-solo-commented-cluster', status: '修就绪' })
   assert.match(fs.readFileSync(commentedSolo, 'utf8'), /^status: 修就绪$/m)
+})
+
+test('the recurrence gate reads the round from the ledger and refuses a third local patch', () => {
+  const root = tempRoot()
+  registerClass(root, 'shell-guard-parsegap')
+  registerClass(root, 'placeholder-field-semantics')
+  const archived = (id: string, opened: string): string => write(root, `_backlog/_archive/bugs/${id}.md`, `---
+status: 已修
+opened: ${opened}
+severity: P1
+fix: fix-${id}
+family: shell-guard-parsegap
+---
+
+# ${id}
+
+## 根因
+
+r
+`)
+  archived('BUG-900', '2026-12-21')
+  archived('BUG-901', '2026-12-22')
+
+  const live = (id: string, claim: string, family = 'shell-guard-parsegap', opened = '2026-12-23'): string => write(root, `_backlog/bugs/${id}.md`, `---
+status: 调查中
+opened: ${opened}
+severity: P1
+fix: none
+family: ${family}
+---
+
+# ${id}
+
+## 根因
+
+r
+
+${claim}
+
+## 修好判据
+
+- 永久回归: tests/fixture.spec.mjs :: r
+`)
+
+  // a class with no earlier card is round 1 and needs only the declared round
+  const first = live('BUG-902', groupingBlock({ round: 1 }), 'placeholder-field-semantics')
+  runMoveCard(root, { id: 'BUG-902', status: '修就绪' })
+  assert.match(fs.readFileSync(first, 'utf8'), /^status: 修就绪$/m)
+
+  // a declared round the ledger contradicts is a red, not a silent pass: this
+  // card is the third date in its class, so round 1 is a wrong belief
+  live('BUG-903', groupingBlock({ round: 1 }))
+  assert.throws(
+    () => runMoveCard(root, { id: 'BUG-903', status: '修就绪' }),
+    /declares 第几轮 1 but the ledger says 3/,
+  )
+
+  // round 3 with 升格: none is refused outright
+  live('BUG-904', groupingBlock({ round: 3, escalation: 'none', reason: 'the guard is already differential' }))
+  assert.throws(
+    () => runMoveCard(root, { id: 'BUG-904', status: '修就绪' }),
+    /a third local patch is refused/,
+  )
+
+  // round 3 with an escalation must name an asset that exists
+  live('BUG-905', groupingBlock({ round: 3, escalation: 'differential-oracle', asset: 'tests/hitl/missing.e2e.ts' }))
+  assert.throws(
+    () => runMoveCard(root, { id: 'BUG-905', status: '修就绪' }),
+    /升格资产 "tests\/hitl\/missing\.e2e\.ts" does not exist/,
+  )
+
+  write(root, 'tests/hitl/bash-differential.e2e.ts', '// asset\n')
+  const escalated = live('BUG-906', groupingBlock({ round: 3, escalation: 'differential-oracle', asset: 'tests/hitl/bash-differential.e2e.ts' }))
+  runMoveCard(root, { id: 'BUG-906', status: '修就绪' })
+  assert.match(fs.readFileSync(escalated, 'utf8'), /^status: 修就绪$/m)
+})
+
+test('a second-round local patch must justify itself', () => {
+  const root = tempRoot()
+  registerClass(root, 'untrusted-parse-bounds')
+  write(root, '_backlog/_archive/bugs/BUG-910.md', `---
+status: 已修
+opened: 2026-12-21
+severity: P1
+fix: fix-910
+family: untrusted-parse-bounds
+---
+
+# BUG-910
+
+## 根因
+
+r
+`)
+  const make = (id: string, claim: string): string => write(root, `_backlog/bugs/${id}.md`, `---
+status: 调查中
+opened: 2026-12-22
+severity: P1
+fix: none
+family: untrusted-parse-bounds
+---
+
+# ${id}
+
+## 根因
+
+r
+
+${claim}
+
+## 修好判据
+
+- 永久回归: tests/fixture.spec.mjs :: r
+`)
+  make('BUG-911', groupingBlock({ round: 2, escalation: 'none' }))
+  assert.throws(
+    () => runMoveCard(root, { id: 'BUG-911', status: '修就绪' }),
+    /局部补丁理由/,
+  )
+  const justified = make('BUG-912', groupingBlock({ round: 2, escalation: 'none', reason: 'the parser owner is vendor-side; a matrix cannot land here' }))
+  runMoveCard(root, { id: 'BUG-912', status: '修就绪' })
+  assert.match(fs.readFileSync(justified, 'utf8'), /^status: 修就绪$/m)
 })

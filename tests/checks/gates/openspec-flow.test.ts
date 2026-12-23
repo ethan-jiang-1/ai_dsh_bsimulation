@@ -1125,11 +1125,24 @@ test('a fixed P1 card names a permanent regression that exists', () => {
   const root = tempRoot()
   fs.mkdirSync(path.join(root, 'openspec/changes/fix-x'), { recursive: true })
   write(root, 'tests/demo.spec.mjs', "import test from 'node:test';\ntest('a demo regression', () => {});\n")
+  write(root, 'probes/analyze/defect-families.json', JSON.stringify({
+    schema: 1,
+    families: {
+      'placeholder-predicate-gap': {
+        label: 'gate tests emptiness instead of the shared placeholder predicate',
+        owner: 'packages/bizsim-pack/src/lib/document.ts',
+        asset: 'tests/demo.spec.mjs',
+        status: 'seeded',
+      },
+    },
+    bugs: {},
+  }))
   const card = (line: string, fix = 'fix-x'): string => `---
 status: 已落修
 opened: 2026-11-13
 severity: P1
 fix: ${fix}
+family: placeholder-predicate-gap
 ---
 
 # BUG: x
@@ -1145,6 +1158,12 @@ R.
 ## 复现
 
 R.
+
+## 修复编组
+
+- 编组: solo
+- 第几轮: 1
+- 升格: none
 
 ## 本该红的检查
 

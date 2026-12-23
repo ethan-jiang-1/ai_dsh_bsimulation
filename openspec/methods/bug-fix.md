@@ -7,14 +7,14 @@ A bug claims the system violates an existing contract. States live in
 [testing.md](../../docs/engineering/testing.md). This method owns diagnosis and
 repair discipline without duplicating those docs.
 
-**Ladder:** `症状 → 复现 → 定位 → 根因 → 编组 → 修好判据 → 红 → 绿 → 变异 → 评审`
+**Ladder:** `症状 → 复现 → 定位 → 根因 → 编组 + 类别/轮次 → 修好判据 → 红 → 绿 → 变异 → 评审`
 
 | Step | Written in | State |
 |---|---|---|
 | name the contract | `## 症状` | `调查中` |
 | reproduce | `## 复现` | `调查中` |
 | localize + explain | `## 根因` | `修就绪` |
-| form the cluster | `## 修复编组` | `修就绪` |
+| form the cluster, name the class and its round | `## 修复编组` | `修就绪` |
 | answer the omission | `## 本该红的检查` | `修就绪` (P0/P1) |
 | scope + lock | `## 修好判据` / `## 红绿证据` | `已落修` |
 | land + review | `fix: <change>` + `## 修复关联` + `review:` | `已修` |
@@ -61,6 +61,34 @@ Record `## 修复编组` on every card (`solo` or `cluster`, `共同契约`, `�
 `不并组`), mirror `carried_issues` in `proposal.md#Decomposition`, and add a
 member table (`| Card | Trigger | Symptom | Permanent regression |`) in
 `design.md`. Name the change after the contract, not bug IDs.
+
+### Step 4b — name the defect class and its round (`修就绪`)
+
+A cluster groups cards of one wave; a **defect class** groups every wave that
+hit the same mechanism. `family` is the class key: a wave-free, mechanism-named
+slug registered in `probes/analyze/defect-families.json` (`round6-shell-guard-parsegap`
+is refused — it names the wave, so "this mechanism was already patched" stays
+invisible). Read the round instead of guessing it:
+
+```sh
+pnpm probe:defect-class --card <card-id>
+```
+
+The ledger counts a **round** as a distinct `opened` date, so a wave that opens
+ten cards in one day is one round, not ten recurrences. `## 修复编组` declares
+the same lines the gate reads (`tools/backlog/defect-class.ts`):
+
+- `- 类别: <family slug>` — must equal frontmatter `family`
+- `- 第几轮: <n>` — must equal the ledger; a wrong belief is a red, not a pass
+- `- 升格: <none | input-space-matrix | fault-matrix | pbt | differential-oracle | mutant | single-owner>`
+- `- 升格资产: <path>` — required unless `升格` is `none`; the path must exist
+- `- 局部补丁理由: <why this round cannot delete the duplicated fact>` — required
+  when `升格` is `none` from round 2 on
+
+Round 2 demands an escalation or a written reason; **round 3 refuses a local
+patch outright**. `调查中` may keep `family: none`: the class is unknown before
+diagnosis. Frozen archived cards are never rewritten (R-050) — their class comes
+from the registry's `bugs` mapping.
 
 ## Step 5 — scope the repair (`修就绪`)
 

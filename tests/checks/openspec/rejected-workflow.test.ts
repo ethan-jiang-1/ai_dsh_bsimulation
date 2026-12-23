@@ -338,6 +338,13 @@ test('closeout refuses archiving revision-4 change with unfulfilled Promote: yes
 
 test('backlog:move emits non-blocking advisory when ready card has no rejected-route check and stays silent when noted', () => {
   const root = tempRoot()
+  write(root, 'probes/analyze/defect-families.json', JSON.stringify({
+    schema: 1,
+    families: {
+      'loose-value-coercion': { label: 'permissive coercion', owner: 'src/lib/state.ts', asset: 'tests/lib/run/run.spec.ts', status: 'seeded' },
+    },
+    bugs: {},
+  }))
   write(root, '_backlog/issues/2026-12-04-no-check.md', [
     '---',
     'status: 推敲中',
@@ -414,6 +421,7 @@ test('backlog:move emits non-blocking advisory when ready card has no rejected-r
     'opened: 2026-12-04',
     'severity: P2',
     'fix: none',
+    'family: loose-value-coercion',
     '---',
     '',
     '# BUG-999: No check',
@@ -427,6 +435,11 @@ test('backlog:move emits non-blocking advisory when ready card has no rejected-r
     '',
     '## 复现',
     'Run CLI.',
+    '',
+    '## 修复编组',
+    '- 编组: solo',
+    '- 第几轮: 1',
+    '- 升格: none',
     '',
     '## 修好判据',
     '- 永久回归: tests/a.spec.mjs :: case',

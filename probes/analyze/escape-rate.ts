@@ -24,10 +24,10 @@ import {
   type EscapeBucketCounts,
 } from '../../tools/backlog/archive-ledger.ts'
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
+import { loadClassLedger, resolveClass, type ClassLedger } from '../../tools/backlog/defect-class.ts'
 
 const DEFAULT_DAYS = 30
 const SEVERITY_ORDER = ['P0', 'P1', 'P2', 'P3', 'unknown']
-const FAMILY_LEDGER_REL = 'probes/analyze/defect-families.json'
 
 /** One family's hand-maintained ledger row. */
 export interface FamilyDef {
@@ -84,30 +84,18 @@ interface EscapeCliOptions {
   now: string
 }
 
-/** Load static defect-family mapping from `probes/analyze/defect-families.json`. */
+/**
+ * Load the defect-class registry. The reader lives in
+ * `tools/backlog/defect-class.ts` so `escape-rate`, the `openspec` gate, and
+ * `backlog:move` cannot drift on what a class is.
+ */
 export function loadFamilyLedger(root: string): FamilyLedger {
-  const file = path.join(root, FAMILY_LEDGER_REL)
-  if (!fs.existsSync(file)) return { families: {}, bugs: {} }
-  const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { families?: unknown; bugs?: unknown }
-  const families = typeof parsed.families === 'object' && parsed.families !== null
-    ? parsed.families as Record<string, FamilyDef>
-    : {}
-  const bugs = typeof parsed.bugs === 'object' && parsed.bugs !== null
-    ? parsed.bugs as Record<string, string>
-    : {}
-  return { families, bugs }
+  const ledger: ClassLedger = loadClassLedger(root)
+  return { families: ledger.families, bugs: ledger.bugs }
 }
 
 function resolveFamily(raw: unknown, bugId: string, ledger: FamilyLedger): string {
-  const value = formatScalar(raw).replaceAll('`', '').trim()
-  if (value && !/^<.*>$/.test(value) && !['none', 'unassigned', 'null'].includes(value.toLowerCase())) {
-    return value
-  }
-  const key = bugId.match(/^(BUG-\d+)/)?.[1]
-  if (key && typeof ledger.bugs[key] === 'string' && ledger.bugs[key].trim()) {
-    return ledger.bugs[key].trim()
-  }
-  return 'unmapped'
+  return resolveClass(bugId, formatScalar(raw), ledger)
 }
 
 function normalizeSeverity(raw: unknown): string {

@@ -158,10 +158,12 @@ Recommended sequence: **Checkpoint Commit → Review (`pnpm closeout -- --review
   card's acceptance;
 - tests/gates actually run (not "should pass") via `pnpm verify:closeout` or `pnpm closeout -- --apply` (telemetry appended to `runtime/reports/closeout/history.jsonl`);
 - `pnpm test:coverage` above its floor when you touched library code in CI/release (`--full`);
-- when a bug wave closes, register every new defect-family slug with
+- every bug card's `family` is a registered defect class: mint the row with
   `label`/`owner`/`asset`/`status` in `probes/analyze/defect-families.json`
-  (membership stays on card frontmatter) so `pnpm probe:escape-rate -- --families`
-  does not show bare `live` rows;
+  **before** the card reaches `修就绪` (the gate refuses an unregistered or
+  wave-scoped slug), and read its round with `pnpm probe:defect-class --card <id>`
+  instead of guessing; `pnpm probe:escape-rate -- --families` reports the same
+  classes;
 - review recorded on the card (`review: agent|user|skipped` + `reviewed` +
   `reviewer` + `review_note`); `skipped` never written as verified;
 - carried `已落修` bug cards close only with per-card `backlog:prove-red` RED/GREEN evidence (`R-050`), never inheriting the primary card's generic note;

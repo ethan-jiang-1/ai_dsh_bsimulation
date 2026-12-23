@@ -1,0 +1,389 @@
+/**
+ * The defect-class ledger: one stable key per recurring mechanism.
+ *
+ * `family` used to mean "which fix wave this card belonged to" — 42 of the 44
+ * distinct values carried a `round<N>-` prefix, so no named family ever spanned
+ * two dates and "this same mechanism was already patched" was invisible by
+ * construction. A class key is wave-free and mechanism-named; the registry in
+ * `probes/analyze/defect-families.json` owns the historical mapping (R-050
+ * forbids rewriting frozen archived cards, and names that file as the place to
+ * record historical defect families).
+ *
+ * Two readers share this module so the answer cannot drift: the `openspec` gate
+ * (`checks/gates/openspec.ts`) and `backlog:move` (`tools/backlog/move.ts`) both
+ * call `classGateErrors`, and `probes/analyze/escape-rate.ts` resolves families
+ * through `resolveClass` instead of its own copy.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { permanentRegression, section } from './card.ts'
+import { parseFrontmatter } from './frontmatter.ts'
+
+export const CLASS_LEDGER_REL = 'probes/analyze/defect-families.json'
+
+/** One class's registry row; every field is optional at the input boundary. */
+export interface ClassDef {
+  label?: string
+  owner?: string
+  asset?: string
+  status?: string
+}
+
+/** `families` (slug -> row) plus `bugs` (BUG id -> slug) from the registry. */
+export interface ClassLedger {
+  families: Record<string, ClassDef>
+  bugs: Record<string, string>
+}
+
+/** `BUG-0910-ansi-c-nul` -> `BUG-0910` (digits as written); a stem without one reads as null. */
+export function bugIdOf(cardId: string): string | null {
+  const match = cardId.match(/^(BUG-(\d+))/)
+  return match ? (match[1] ?? null) : null
+}
+
+/**
+ * The padding-insensitive key a ledger lookup uses: `BUG-074` and `BUG-74`
+ * both read as `BUG-74`, so a zero-padded card stem and a registry key written
+ * without padding still meet.
+ */
+export function canonicalBugId(value: string | null | undefined): string | null {
+  const match = (value ?? '').match(/^BUG-(\d+)/)
+  if (!match) return null
+  const digits = Number(match[1])
+  return Number.isFinite(digits) ? `BUG-${digits}` : null
+}
+
+/** Read the class registry; a missing or malformed file reads as an empty ledger. */
+export function loadClassLedger(root: string): ClassLedger {
+  const file = path.join(root, CLASS_LEDGER_REL)
+  if (!fs.existsSync(file)) return { families: {}, bugs: {} }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return { families: {}, bugs: {} }
+  }
+  const record = (parsed ?? {}) as { families?: unknown; bugs?: unknown }
+  const families = typeof record.families === 'object' && record.families !== null
+    ? record.families as Record<string, ClassDef>
+    : {}
+  const bugs: Record<string, string> = {}
+  if (typeof record.bugs === 'object' && record.bugs !== null) {
+    for (const [key, value] of Object.entries(record.bugs as Record<string, unknown>)) {
+      const id = canonicalBugId(key)
+      if (id && typeof value === 'string' && value.trim()) bugs[id] = value.trim()
+    }
+  }
+  return { families, bugs }
+}
+
+export const CLASS_SLUG = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+/** A wave token anywhere in the slug: `round3-…`, `…-wave2`, `…-r7`. */
+export const WAVE_TOKEN = /(?:^|-)(?:round|wave|sprint|batch|phase|r)\d+(?=-|$)/i
+const DATE_TOKEN = /\d{4}-\d{2}-\d{2}/
+const TICKET_TOKEN = /bug-\d+/i
+
+/**
+ * Why a `family` value is not a usable class key, or null when it is one.
+ * `none` is a legal value only where the caller allows an unclassified card.
+ */
+export function classSlugProblem(value: string | null | undefined, { allowNone = false } = {}): string | null {
+  const raw = (value ?? '').replaceAll('`', '').trim()
+  if (!raw) return 'missing (write a mechanism-named kebab-case slug, or `none` while 调查中)'
+  if (raw.toLowerCase() === 'none') return allowNone ? null : 'is `none`; a ready card must name its defect class'
+  if (!CLASS_SLUG.test(raw)) {
+    return `"${raw}" is not a lowercase kebab-case slug (letters/digits, single hyphens, leading letter)`
+  }
+  if (WAVE_TOKEN.test(raw)) {
+    return `"${raw}" is wave-scoped; a class key names the mechanism, never the wave (e.g. shell-guard-parsegap, not round6-shell-guard-parsegap)`
+  }
+  if (DATE_TOKEN.test(raw) || TICKET_TOKEN.test(raw)) {
+    return `"${raw}" carries a date or ticket id; a class key names the mechanism`
+  }
+  return null
+}
+
+/**
+ * The class a card belongs to. The registry wins over frontmatter so a frozen
+ * archived card with a wave-scoped `family` still resolves to its class; a live
+ * card must carry a stable slug itself (the gate enforces that).
+ */
+export function resolveClass(cardId: string, fmFamily: string | null | undefined, ledger: ClassLedger): string {
+  const bugId = canonicalBugId(bugIdOf(cardId) ?? cardId)
+  const mapped = bugId ? ledger.bugs[bugId] : undefined
+  if (typeof mapped === 'string' && mapped.trim() && classSlugProblem(mapped) === null) return mapped.trim()
+  const raw = (fmFamily ?? '').replaceAll('`', '').trim()
+  if (raw && raw.toLowerCase() !== 'none' && classSlugProblem(raw) === null) return raw
+  return 'unmapped'
+}
+
+/** One bug card reduced to what class attribution needs. */
+export interface ClassCard {
+  id: string
+  bugId: string | null
+  file: string
+  archived: boolean
+  opened: string
+  status: string
+  rawFamily: string
+  slug: string
+  regressionFile: string | null
+}
+
+function normalizeDate(raw: unknown): string {
+  const text = typeof raw === 'string' ? raw : ''
+  const match = text.match(/\b(\d{4}-\d{2}-\d{2})\b/)
+  return match?.[1] ?? ''
+}
+
+function readOneCard(file: string, archived: boolean, ledger: ClassLedger): ClassCard | null {
+  const text = fs.readFileSync(file, 'utf8')
+  const parsed = parseFrontmatter(text) as { data?: Record<string, string | undefined> } | null
+  if (!parsed?.data) return null
+  const id = path.basename(file, '.md')
+  const regression = permanentRegression(text)
+  return {
+    id,
+    bugId: bugIdOf(id),
+    file,
+    archived,
+    opened: normalizeDate(parsed.data.opened),
+    status: (parsed.data.status ?? '').trim(),
+    rawFamily: (parsed.data.family ?? '').replaceAll('`', '').trim(),
+    slug: resolveClass(id, parsed.data.family, ledger),
+    regressionFile: regression && !regression.direct ? regression.file : null,
+  }
+}
+
+/** Every live and archived bug card, ordered by `opened` then id. */
+export function readClassCards(root: string, ledger: ClassLedger = loadClassLedger(root)): ClassCard[] {
+  const cards: ClassCard[] = []
+  for (const [rel, archived] of [['_backlog/bugs', false], ['_backlog/_archive/bugs', true]] as const) {
+    const dir = path.join(root, rel)
+    if (!fs.existsSync(dir)) continue
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith('.md') || name === 'README.md') continue
+      const card = readOneCard(path.join(dir, name), archived, ledger)
+      if (card) cards.push(card)
+    }
+  }
+  return cards.sort((a, b) => a.opened.localeCompare(b.opened) || a.id.localeCompare(b.id))
+}
+
+/** One class: its cards, the dates it recurred on, and the assets defending it. */
+export interface ClassSummary {
+  slug: string
+  registered: boolean
+  cards: ClassCard[]
+  count: number
+  dates: string[]
+  rounds: number
+  regressionFiles: string[]
+}
+
+/** Group cards by class. `unmapped` is a real bucket, not a silent drop. */
+export function summarizeClasses(root: string, ledger: ClassLedger = loadClassLedger(root)): Map<string, ClassSummary> {
+  const map = new Map<string, ClassSummary>()
+  for (const card of readClassCards(root, ledger)) {
+    let summary = map.get(card.slug)
+    if (!summary) {
+      summary = {
+        slug: card.slug,
+        registered: card.slug !== 'unmapped' && Boolean(ledger.families[card.slug]),
+        cards: [],
+        count: 0,
+        dates: [],
+        rounds: 0,
+        regressionFiles: [],
+      }
+      map.set(card.slug, summary)
+    }
+    summary.cards.push(card)
+    summary.count += 1
+    if (card.opened && !summary.dates.includes(card.opened)) summary.dates.push(card.opened)
+    if (card.regressionFile && !summary.regressionFiles.includes(card.regressionFile)) {
+      summary.regressionFiles.push(card.regressionFile)
+    }
+  }
+  for (const summary of map.values()) {
+    summary.dates.sort()
+    summary.rounds = summary.dates.length
+  }
+  return map
+}
+
+/**
+ * Which round of its class a card is: the number of distinct dates in the class
+ * up to and including the card's own date. A wave that opens ten cards on one
+ * day is one round, not ten recurrences.
+ */
+export function roundOrdinal(summary: ClassSummary | undefined, card: ClassCard): number {
+  if (!summary || !card.opened) return 1
+  const upTo = summary.dates.filter(date => date <= card.opened)
+  return Math.max(1, upTo.length)
+}
+
+/** The `- …:` lines a card declares under `## 修复编组`. */
+export interface ClassClaim {
+  grouping: string | null
+  round: number | null
+  escalation: string | null
+  escalationAsset: string | null
+  localReason: string | null
+}
+
+/** The closed set of escalations; `none` is the only local-patch answer. */
+export const ESCALATIONS = [
+  'none',
+  'input-space-matrix',
+  'fault-matrix',
+  'pbt',
+  'differential-oracle',
+  'mutant',
+  'single-owner',
+] as const
+
+export type Escalation = typeof ESCALATIONS[number]
+
+const LOCAL_ONLY = new Set(['none', 'local', '局部', '无'])
+
+export function isLocalEscalation(value: string | null | undefined): boolean {
+  const raw = (value ?? '').replaceAll('`', '').trim().toLowerCase()
+  return !raw || LOCAL_ONLY.has(raw)
+}
+
+/** `field()` with the full-width colon the cards also use. */
+function classField(body: string, key: string): string | null {
+  const match = body.match(new RegExp(`^[-*][ \\t]*${key}[ \\t]*[:：][ \\t]*(.*)$`, 'm'))
+  if (!match) return null
+  const rest = body.slice(body.indexOf(match[0]) + match[0].length).split('\n').slice(1)
+  let value = (match[1] ?? '').trim()
+  for (const line of rest) {
+    if (/^\s{2,}\S/.test(line)) value += ` ${line.trim()}`
+    else break
+  }
+  return value.trim()
+}
+
+export function readClassClaim(text: string): ClassClaim {
+  const body = (section(text, '修复编组') ?? '').replace(/<!--[\s\S]*?-->/g, '')
+  const roundRaw = classField(body, '第几轮')
+  const round = roundRaw === null ? null : Number(roundRaw.replaceAll('`', '').trim())
+  return {
+    grouping: classField(body, '编组'),
+    round: Number.isInteger(round) && round !== null && round > 0 ? round : null,
+    escalation: classField(body, '升格'),
+    escalationAsset: classField(body, '升格资产'),
+    localReason: classField(body, '局部补丁理由'),
+  }
+}
+
+/** Statuses whose card must name a class and answer the recurrence questions. */
+export const CLASS_REQUIRED_STATES = ['修就绪', '已落修', '已修'] as const
+
+/** The card fields `classGateErrors` reads. */
+export interface ClassGateInput {
+  id: string
+  text: string
+  fm: Record<string, string | null | undefined>
+  status: string | null
+}
+
+/**
+ * The class + recurrence gate for one live bug card. Archived cards are frozen
+ * (R-050) and never reach this function.
+ *
+ * 1. `family` is a wave-free kebab-case slug, registered in the class ledger.
+ * 2. `## 修复编组` declares `第几轮`, and the declared round matches the ledger
+ *    (a wrong belief is a red, not a silent pass).
+ * 3. From the second round on, the card must name an escalation; from the third
+ *    round on, a local patch is refused, and any escalation must point at an
+ *    asset that exists on disk.
+ */
+export function classGateErrors(root: string, card: ClassGateInput): string[] {
+  const errors: string[] = []
+  const status = card.status ?? ''
+  const required = (CLASS_REQUIRED_STATES as readonly string[]).includes(status)
+  const problem = classSlugProblem(card.fm.family, { allowNone: !required })
+  if (problem) return [`family ${problem}`]
+  if (!required) return errors
+
+  const ledger = loadClassLedger(root)
+  const declared = (card.fm.family ?? '').replaceAll('`', '').trim()
+  const slug = resolveClass(card.id, card.fm.family, ledger)
+  if (slug === 'unmapped' || slug === 'unclassified') {
+    errors.push(
+      'a live card must name a real defect class; `unclassified` is a historical bucket — mint a class row in '
+      + `${CLASS_LEDGER_REL} \`families\` (label/owner/asset/status) and name it here`,
+    )
+    return errors
+  }
+  if (slug !== 'unmapped' && slug !== declared) {
+    errors.push(
+      `frontmatter family "${declared}" disagrees with ${CLASS_LEDGER_REL}, which maps this bug to "${slug}"; the registry is the authority — fix the card or the mapping`,
+    )
+  }
+  const def = ledger.families[slug]
+  if (!def) {
+    errors.push(
+      `family "${slug}" is not registered in ${CLASS_LEDGER_REL}; add a \`families["${slug}"]\` row with label/owner/asset/status before this card lands`,
+    )
+  } else {
+    const missing = (['label', 'owner', 'asset', 'status'] as const).filter((key) => {
+      const value = (def[key] ?? '').trim()
+      return !value || value === '-' || value === slug || value === 'live'
+    })
+    if (missing.length > 0) {
+      errors.push(
+        `${CLASS_LEDGER_REL} families["${slug}"] has placeholder ${missing.join('/')}; a class row needs a real label, owner, asset, and status (not \`-\`, the slug itself, or \`live\`)`,
+      )
+    }
+  }
+
+  const claim = readClassClaim(card.text)
+  if (!claim.grouping) errors.push('## 修复编组 needs `- 编组: <solo | cluster>`')
+  if (claim.round === null) {
+    errors.push('## 修复编组 needs `- 第几轮: <n>`; read it with `pnpm probe:defect-class --card <card-id>`')
+  }
+
+  const summaries = summarizeClasses(root, ledger)
+  const summary = summaries.get(slug)
+  const own = summary?.cards.find(item => item.id === card.id)
+  const actual = own ? roundOrdinal(summary, own) : 1
+  if (claim.round !== null && claim.round !== actual) {
+    const ids = (summary?.cards ?? []).map(item => item.id).join(', ')
+    errors.push(
+      `## 修复编组 declares 第几轮 ${claim.round} but the ledger says ${actual} for class "${slug}" (${summary?.count ?? 0} card(s): ${ids || 'none'}); re-read it with \`pnpm probe:defect-class --card ${card.id}\``,
+    )
+  }
+
+  if (actual >= 2) {
+    if (claim.escalation === null) {
+      errors.push(
+        `class "${slug}" is in round ${actual}; ## 修复编组 needs \`- 升格: <${ESCALATIONS.join(' | ')}>\``,
+      )
+    } else if (!(ESCALATIONS as readonly string[]).includes(claim.escalation.replaceAll('`', '').trim())) {
+      errors.push(
+        `## 修复编组 升格 "${claim.escalation}" is not one of ${ESCALATIONS.join(' | ')}`,
+      )
+    } else if (isLocalEscalation(claim.escalation)) {
+      if (actual >= 3) {
+        errors.push(
+          `class "${slug}" is in round ${actual}: a third local patch is refused; escalate to a class-level asset (${ESCALATIONS.filter(item => item !== 'none').join(' | ')}) or re-cut the boundary, then name it in \`- 升格:\``,
+        )
+      } else if (!claim.localReason?.trim()) {
+        errors.push(
+          `class "${slug}" is in round ${actual} and stays a local patch; ## 修复编组 needs \`- 局部补丁理由: <why this round cannot delete the duplicated fact>\``,
+        )
+      }
+    } else {
+      const asset = (claim.escalationAsset ?? '').replaceAll('`', '').trim()
+      if (!asset) {
+        errors.push(`## 修复编组 needs \`- 升格资产: <path>\` for 升格 "${claim.escalation}"`)
+      } else if (!fs.existsSync(path.join(root, asset))) {
+        errors.push(`## 修复编组 升格资产 "${asset}" does not exist; the escalation must point at a real asset`)
+      }
+    }
+  }
+  return errors
+}

@@ -39,6 +39,17 @@ family: none
 - 同组: <BUG-xxx, ...; cluster only>
 - 不并组: <BUG-yyy: different contract; optional>
 
+<!-- 缺陷类与复发判定（`tools/backlog/defect-class.ts` 校验，`修就绪` 起必填）。
+     `family` 是**与波次无关的机制 slug**（shell-guard-parsegap，不是 round6-shell-guard-parsegap），
+     且必须已登记在 `probes/analyze/defect-families.json` 的 `families` 里。
+     `第几轮` 不许自己猜：`pnpm probe:defect-class --card <card-id>` 读台账给出，声明与台账不符即红。
+     第 2 轮起必须写 `升格`（或 `局部补丁理由`）；第 3 轮起局部补丁直接拒绝。 -->
+- 类别: <family slug>
+- 第几轮: <n>
+- 升格: <none | input-space-matrix | fault-matrix | pbt | differential-oracle | mutant | single-owner>
+- 升格资产: <path; required unless 升格 is none>
+- 局部补丁理由: <why this round cannot delete the duplicated fact; required when 升格 is none>
+
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
