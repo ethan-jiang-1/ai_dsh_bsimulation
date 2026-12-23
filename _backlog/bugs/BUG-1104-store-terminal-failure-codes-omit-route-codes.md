@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -34,11 +34,30 @@ Pre-seed `entry("session:s-term").data` and return each code:
 
 ## 修好判据
 
-- 永久回归: tests/contracts/cockpit-store.spec.ts（待修时落测） :: `clears stale projection data for all terminal route error codes`
+- 永久回归: `tests/lib/cockpit/round7-cockpit-and-client.spec.ts` :: `clears stale data on run-set-as-workspace, invalid-run, and projection-unreadable codes`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "clears stale data on run-set-as-workspace, invalid-run, and projection-unreadable codes" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1104-store-terminal-failure-codes-omit-route-codes`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/store.ts a/packages/bizsim-pack/src/client/contract/store.ts
+index 6734fe9a..5fc0a49c 100644
+--- b/packages/bizsim-pack/src/client/contract/store.ts
++++ a/packages/bizsim-pack/src/client/contract/store.ts
+@@ -249,9 +249,6 @@ const TERMINAL_FAILURE_CODES = new Set([
+   'no-run',
+   'no-case',
+   'not-a-run',
+-  'run-set-as-workspace',
+-  'invalid-run',
+-  'projection-unreadable',
+   'state-unreadable',
+   'state-invalid',
+   'symlink-run',
+```
 
 ## 修复关联
 

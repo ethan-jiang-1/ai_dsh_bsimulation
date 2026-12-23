@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -33,11 +33,52 @@ When a workspace entry path ends with `/` (e.g. `"/my/ws/"`), `resolveTargetWork
 
 ## 修好判据
 
-- 永久回归: tests/contracts/cockpit-viewer-lock.spec.ts（待修时落测） :: `normalizes trailing slash when matching target workspace`
+- 永久回归: `tests/lib/cockpit/round7-cockpit-and-client.spec.ts` :: `normalizes trailing slashes before prefix matching in viewer-lock`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "normalizes trailing slashes before prefix matching in viewer-lock" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1106-viewer-lock-trailing-slash-picks-wrong-workspace`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/viewer-lock.ts a/packages/bizsim-pack/src/client/contract/viewer-lock.ts
+index 88457e73..9f3ff9a6 100644
+--- b/packages/bizsim-pack/src/client/contract/viewer-lock.ts
++++ a/packages/bizsim-pack/src/client/contract/viewer-lock.ts
+@@ -80,13 +80,6 @@ export function syncRetiredSessions(
+   })).then(() => undefined)
+ }
+ 
+-function matchesWorkspacePath(target: string | null | undefined, workspacePath: string | null | undefined): boolean {
+-  if (!target || !workspacePath) return false
+-  const norm = workspacePath.length > 1 ? workspacePath.replace(/\/+$/, '') : workspacePath
+-  if (norm === '/') return target.startsWith('/')
+-  return target === norm || target.startsWith(`${norm}/`)
+-}
+-
+ export function resolveTargetWorkspace(
+   ctx: ClientPluginContext | null | undefined,
+   workspaceId?: string | null,
+@@ -116,7 +109,7 @@ export function resolveTargetWorkspace(
+   }
+   if (activeSession?.cwd) {
+     const cwd = activeSession.cwd
+-    const byCwd = items.find(item => matchesWorkspacePath(cwd, item.path))
++    const byCwd = items.find(item => item.path && (cwd === item.path || cwd.startsWith(`${item.path}/`)))
+     if (byCwd) return { listed, workspace: byCwd }
+   }
+   return { listed, workspace: items[0] ?? null }
+@@ -353,7 +346,7 @@ export function resumePendingCaseInChat(
+     ? workspaces.list.getSnapshot()
+     : null
+   const items = asList(listed?.items)
+-  const wsMatch = items.find(item => typeof runPath === 'string' && matchesWorkspacePath(runPath, item.path))
++  const wsMatch = items.find(item => item.path && typeof runPath === 'string' && runPath.startsWith(`${item.path}/`))
+     ?? resolveTargetWorkspace(ctx).workspace
+   const wsId = wsMatch?.workspaceId ?? wsMatch?.id
+   if (!wsId) return Promise.reject(new Error(tr(translate, 'cases.noService')))
+```
 
 ## 修复关联
 

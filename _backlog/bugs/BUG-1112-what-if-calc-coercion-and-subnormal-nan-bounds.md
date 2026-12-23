@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -32,11 +32,84 @@ family: none
 
 ## 修好判据
 
-- 永久回归: tests/contracts/what-if-calc.spec.ts（待修时落测） :: `rejects coerced non-numbers and keeps finite bounds for subnormal floats`
+- 永久回归: `tests/lib/cockpit/round7-cockpit-and-client.spec.ts` :: `rejects empty-string coercion and handles subnormal MIN_VALUE without NaN bounds`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects empty-string coercion and handles subnormal MIN_VALUE without NaN bounds" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1112-what-if-calc-coercion-and-subnormal-nan-bounds`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/what-if-calc.ts a/packages/bizsim-pack/src/client/contract/what-if-calc.ts
+index 50e395d4..d8a759f4 100644
+--- b/packages/bizsim-pack/src/client/contract/what-if-calc.ts
++++ a/packages/bizsim-pack/src/client/contract/what-if-calc.ts
+@@ -116,10 +116,9 @@ function mergeDomainConstraint(existing: MutableDomainRule | undefined, rule: Dr
+ 
+ function niceStep(base: number): number {
+   const abs = Math.abs(base)
+-  if (abs === 0 || !Number.isFinite(abs)) return 1
++  if (abs === 0) return 1
+   if (abs < 0.05) {
+     const mag = Math.pow(10, Math.floor(Math.log10(abs)) - 1)
+-    if (!Number.isFinite(mag) || mag <= 0) return abs
+     return abs / mag >= 20 ? Number((mag * 5).toPrecision(1)) : Number(mag.toPrecision(1))
+   }
+   if (abs <= 0.2) return 0.01
+@@ -152,8 +151,7 @@ function driverBounds(base: number, domain?: MutableDomainRule): { min: number;
+   const abs = Math.abs(base)
+   const unitInterval = abs === 0 && domain?.min !== undefined && domain.max !== undefined && domain.max - domain.min <= 1
+   const span = abs > 0 ? abs * 0.5 : (unitInterval ? (domain.max ?? 1) - (domain.min ?? 0) : 10)
+-  const rawStep = unitInterval ? 0.05 : niceStep(abs)
+-  const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : (abs > 0 ? abs : 1)
++  const step = unitInterval ? 0.05 : niceStep(abs)
+   const domainMin = domain?.min !== undefined ? domain.min : 0
+   const lowLimit = base >= 0 ? domainMin : -Infinity
+   const highLimit = domain?.max !== undefined ? domain.max : Infinity
+@@ -164,15 +162,12 @@ function driverBounds(base: number, domain?: MutableDomainRule): { min: number;
+   const maxUpSteps = Number.isFinite(highLimit) ? Math.floor((highLimit - base) / step + 1e-9) : Infinity
+   const kDown = Math.min(Math.floor(span / step + 1e-9), Math.max(0, adjDownSteps))
+   const kUp = Math.min(Math.ceil(span / step), Math.max(0, maxUpSteps))
+-  let min = Number.isFinite(kDown) ? roundCoord(base - kDown * step, step, base) : base
+-  let max = Number.isFinite(kUp) ? roundCoord(base + kUp * step, step, base) : base
+-  if (!Number.isFinite(min)) min = base
+-  if (!Number.isFinite(max)) max = base
++  let min = roundCoord(base - kDown * step, step, base)
++  let max = roundCoord(base + kUp * step, step, base)
+   if (base > 0 && domain?.strictPositive && min <= 0) min = base
+   if (max <= min) {
+     const fallbackUp = Number.isFinite(highLimit) ? Math.floor((highLimit - min) / step + 1e-9) : 4
+-    const nextMax = roundCoord(min + step * Math.max(1, Math.min(4, fallbackUp)), step, base)
+-    max = Number.isFinite(nextMax) && nextMax > min ? nextMax : min + step
++    max = roundCoord(min + step * Math.max(1, Math.min(4, fallbackUp)), step, base)
+   }
+   return { min, max, step }
+ }
+@@ -202,10 +197,8 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
+     const args: Record<string, number> = {}
+     const allNumeric = formula.params.every((p) => {
+       const id = entry.inputs?.[p]
+-      if (!id) return false
+-      const parsed = parseStrictNumeric(numeric[id])
+-      if (parsed === null) return false
+-      args[p] = parsed
++      if (!id || !Number.isFinite(Number(numeric[id]))) return false
++      args[p] = Number(numeric[id])
+       return true
+     })
+     if (!allNumeric) continue
+@@ -226,8 +219,7 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
+       const id = entry.inputs[p]
+       if (!id || seen[id]) continue
+       seen[id] = true
+-      const base = parseStrictNumeric(numeric[id])
+-      if (base === null) continue
++      const base = Number(numeric[id])
+       const meta = byId[id]
+       const bounds = driverBounds(base, domainById[id])
+       drivers.push({
+```
 
 ## 修复关联
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -35,11 +35,89 @@ Valid `basis`-phase run with corrupt `basis/basis.json` (`"{bad json"`) and `pan
 
 ## 修好判据
 
-- 永久回归: tests/lib/cockpit/cases.spec.ts（待修时落测） :: `surfaces corrupt basis.json and panel verdict errors on case rows`
+- 永久回归: `tests/lib/cockpit/round7-cockpit-and-client.spec.ts` :: `surfaces corrupt basis.json and panel/verdicts/*.json errors on readCases`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "surfaces corrupt basis.json and panel/verdicts/*.json errors on readCases" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1110-cases-silently-drops-non-decision-artifact-errors`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/cases.ts a/packages/bizsim-pack/src/cockpit/cases.ts
+index 53fe40f4..c2ae4c33 100644
+--- b/packages/bizsim-pack/src/cockpit/cases.ts
++++ a/packages/bizsim-pack/src/cockpit/cases.ts
+@@ -2,7 +2,7 @@ import fs from 'node:fs'
+ import path from 'node:path'
+ import { briefStatus } from '../lib/brief.ts'
+ import { comparisonSet } from '../lib/decisions.ts'
+-import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
++import { isArtifactReadError } from '../lib/read.ts'
+ import { readQuestionSafe } from '../lib/navigation.ts'
+ import { readState, type RunState } from '../lib/state.ts'
+ import { errorCodeOf, errorMessageOf } from '../lib/value.ts'
+@@ -58,7 +58,7 @@ function briefMetaOf(runDir: string): {
+     const status = briefStatus(runDir)
+     const readyState = status.readiness.state
+     const canRecommend = readyState === 'ready' || readyState === 'ready_with_gaps'
+-    const unreadableBrief = status.readErrors?.[0]
++    const unreadableBrief = status.readErrors?.find(line => /^assessment\/DECISION\.json:/.test(line))
+       ?? (status.readiness.completeness === 'unreadable:brief'
+         ? 'assessment/DECISION.json: unreadable or invalid JSON'
+         : null)
+@@ -82,40 +82,6 @@ function briefMetaOf(runDir: string): {
+   }
+ }
+ 
+-function checkCaseArtifactReadErrors(runDir: string): string | null {
+-  const basisRes = readJsonObject(runDir, 'basis/basis.json')
+-  if (basisRes.status !== 'absent' && !basisRes.ok) {
+-    return `basis/basis.json: ${basisRes.error.message}`
+-  }
+-  const files = caseFiles(runDir)
+-  const verdictsDir = path.join(runDir, 'panel/verdicts')
+-  let verdictsKind: string
+-  try {
+-    verdictsKind = files.kind(verdictsDir)
+-  } catch (error) {
+-    if (isArtifactReadError(error)) return `panel/verdicts: ${errorMessageOf(error)}`
+-    throw error
+-  }
+-  if (verdictsKind === 'unreadable') return 'panel/verdicts: unreadable'
+-  if (verdictsKind === 'dir') {
+-    let entries: string[]
+-    try {
+-      entries = files.list(verdictsDir)
+-    } catch (error) {
+-      if (isArtifactReadError(error)) return `panel/verdicts: ${errorMessageOf(error)}`
+-      throw error
+-    }
+-    for (const name of entries) {
+-      if (!name.endsWith('.json')) continue
+-      const res = readJsonObject(runDir, `panel/verdicts/${name}`)
+-      if (res.status !== 'absent' && !res.ok) {
+-        return `panel/verdicts/${name}: ${res.error.message}`
+-      }
+-    }
+-  }
+-  return null
+-}
+-
+ /**
+  * Read one workspace run directory as a case row. `readWorkspace` pre-filters
+  * entries with `isRunDir` and handles workspace-level `isRunDir`; an unreadable
+@@ -149,8 +115,7 @@ function readCase(pathValue: string): CaseRunRow {
+     // The pending prompt swallows an unreadable ledger to stay renderable; the
+     // row still has to name what it could not read.
+     const unreadableLedger = ledgerErrors.find(line => /^decisions\/DECISIONS\.md:/.test(line))
+-    const artifactError = checkCaseArtifactReadErrors(runDir)
+-    error = error ?? unreadableLedger ?? artifactError ?? null
++    error = error ?? unreadableLedger ?? null
+   }
+   const briefMeta = briefMetaOf(runDir)
+   error = error ?? briefMeta.error ?? null
+```
 
 ## 修复关联
 

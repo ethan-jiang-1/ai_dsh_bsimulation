@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -35,11 +35,52 @@ Write `pev/a/iter-1/VALIDATE.md` (>1MB) and corrupt `panel/verdicts/bad.json`:
 
 ## 修好判据
 
-- 永久回归: tests/lib/cockpit/projection-truth.spec.ts（待修时落测） :: `reports unreadable state for oversized or unreadable VALIDATE.md`
+- 永久回归: `tests/lib/cockpit/round7-cockpit-and-client.spec.ts` :: `reports reliability.validation as unreadable instead of missing on oversized VALIDATE.md`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "reports reliability.validation as unreadable instead of missing on oversized VALIDATE.md" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1111-projection-validation-reports-missing-on-unreadable-artifact`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/projection.ts a/packages/bizsim-pack/src/cockpit/projection.ts
+index c859131c..fdd4e1b9 100644
+--- b/packages/bizsim-pack/src/cockpit/projection.ts
++++ a/packages/bizsim-pack/src/cockpit/projection.ts
+@@ -132,7 +132,7 @@ export interface RunProjection {
+       | { readonly seats: number; readonly distribution: PanelDistribution; readonly state: 'ok' }
+       | { readonly state: 'unreadable' | 'missing' }
+     readonly validation:
+-      | { readonly state: 'na' | 'missing' | 'unreadable' }
++      | { readonly state: 'na' | 'missing' }
+       | {
+         readonly verdict: string
+         readonly iteration: string
+@@ -431,12 +431,8 @@ export function selectLatestPevLane(
+  * protocol, gates, and scaffold write.
+  */
+ function latestValidation(runDir: string, state: RunState, errors: string[]) {
+-  const before = errors.length
+   const picked = selectLatestPevLane(runDir, state, errors)
+-  const readFailed = errors.length > before
+-  if (!picked || !picked.verdict) {
+-    return readFailed ? { unreadable: true as const } : null
+-  }
++  if (!picked || !picked.verdict) return null
+   return {
+     verdict: picked.verdict,
+     iteration: picked.iteration,
+@@ -461,7 +457,7 @@ function reliability(runDir: string, state: RunState, errors: string[], panel: P
+     validation: quick
+       ? { state: 'na' }
+       : validation
+-        ? ('unreadable' in validation ? { state: 'unreadable' } : { ...validation, state: validation.verdict })
++        ? { ...validation, state: validation.verdict }
+         : { state: 'missing' },
+   }
+ }
+```
 
 ## 修复关联
 

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -32,11 +32,57 @@ Load `{ pace: "auto", locale: "zh" }`, call `updateSettings` with `pace: "slow",
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-settings-client.spec.ts` :: `preserves unsaved draft fields when syncSettingsLocale runs`
+- 永久回归: `tests/lib/cockpit/round7-cockpit-and-client.spec.ts` :: `preserves unsaved user settings draft when syncSettingsLocale persists locale`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "preserves unsaved user settings draft when syncSettingsLocale persists locale" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1105-settings-locale-sync-wipes-unsaved-draft`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/contract/settings.ts a/packages/bizsim-pack/src/client/contract/settings.ts
+index 978fe9c0..ad22dcb6 100644
+--- b/packages/bizsim-pack/src/client/contract/settings.ts
++++ a/packages/bizsim-pack/src/client/contract/settings.ts
+@@ -233,7 +233,6 @@ export function saveSettings(
+   workspace: string | null | undefined,
+   next: RunSettings | null,
+   patch?: Partial<RunSettings> | null,
+-  options?: { readonly preserveDraft?: boolean | undefined },
+ ): Promise<RunSettings | null> {
+   const current = settingsEntry(workspace)
+   if (!current) return Promise.resolve(null)
+@@ -291,16 +290,10 @@ export function saveSettings(
+           const resolved = data.settings ?? null
+           if (resolved) current.persisted = resolved
+           if (seq !== current.writeSeq) return current.settings
+-          if (options?.preserveDraft && patch && current.settings) {
+-            const merged = settingsForSave({ ...current.settings, ...patch }, resolved ?? current.persisted)
+-            current.settings = merged
+-            current.saved = JSON.stringify(merged) === JSON.stringify(resolved)
+-          } else {
+-            current.settings = resolved ?? current.settings
+-            current.saved = true
+-          }
++          current.settings = resolved ?? current.settings
+           current.saving = false
+           current.loading = false
++          current.saved = true
+           current.saveError = null
+           current.failedDraft = null
+           current.failedPatch = null
+@@ -473,8 +466,7 @@ export function syncSettingsLocale(workspace: string | null | undefined, locale:
+   current.localeSyncing = true
+   const syncGeneration = settingsGeneration.value
+   const localePatch: Partial<RunSettings> = { locale: next.locale }
+-  const optimistic = settingsForSave({ ...(current.settings ?? current.persisted), locale: next.locale }, current.persisted)
+-  void saveSettings(workspace, optimistic, localePatch, { preserveDraft: true }).then((saved) => {
++  void saveSettings(workspace, next, localePatch).then((saved) => {
+     if (syncGeneration !== settingsGeneration.value) return
+     current.localeSyncing = false
+     if (current.listeners.length === 0 || !current.localeWanted) return
+```
 
 ## 修复关联
 

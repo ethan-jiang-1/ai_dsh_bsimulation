@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-23
 severity: P1
 source: contract
@@ -33,11 +33,29 @@ When every row in a unit group has `effect: 0` or `"0%"`, `SensitivityTornado` e
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-surface-parity.spec.ts` :: `renders finite SVG widths in SensitivityTornado when effect is zero`
+- 永久回归: `tests/lib/cockpit/round7-cockpit-and-client.spec.ts` :: `renders finite SVG width instead of NaN for zero-effect SensitivityTornado rows`
 
 ## 红绿证据
 
-- 待调查/修复后填写（`status: 调查中`；本轮按要求仅报 bug，暂不修代码）。
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "renders finite SVG width instead of NaN for zero-effect SensitivityTornado rows" tests/lib/cockpit/round7-cockpit-and-client.spec.ts` -> failed with reverse patch applied
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-1107-charts-tornado-zero-effect-renders-nan-svg-width`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/decision/charts.tsx a/packages/bizsim-pack/src/client/decision/charts.tsx
+index d713b650..f1065c3f 100644
+--- b/packages/bizsim-pack/src/client/decision/charts.tsx
++++ a/packages/bizsim-pack/src/client/decision/charts.tsx
+@@ -250,7 +250,7 @@ export function SensitivityTornado(props: {
+         const isUncomputed = Boolean(item.not_computed)
+         const val = !isUncomputed ? parseEffect(item.effect) : null
+         const neg = val !== null ? val < 0 : /^-\s*/.test(text(item.effect, ''))
+-        const groupMax = maxAbsByGroup[sensitivityUnitGroup(item.unit)] || 1
++        const groupMax = maxAbsByGroup[sensitivityUnitGroup(item.unit)] ?? 1
+         const ratio = val !== null ? Math.max(0.08, Math.min(1, Math.abs(val) / groupMax)) : 0
+         const barWidth = Math.round(ratio * 220)
+         const fillToken = neg ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)'
+```
 
 ## 修复关联
 
