@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P1
 source: audit
-fix: none
-family: none
+fix: round8-defect-class-truth
+family: duplicated-rule-owner
 ---
 
 # BUG-1138: Class-ledger backfill never covered pruned history: host-tool-guard-boundary reads round 0 though 7 archived bugs named it
@@ -55,7 +55,13 @@ assertion face：`tests/checks/analyze/defect-class.test.ts` 只断言在盘 60 
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: The defect-class recurrence ledger must count every historical round (seeded, archived and on-disk), keep asset containment path-real, fail as ledger data on malformed rows, and enforce the declared solo|cluster grouping.
+- 同组: BUG-1138, BUG-1139, BUG-1140, BUG-1141, BUG-1142, BUG-1143, BUG-1144
+- 类别: duplicated-rule-owner
+- 第几轮: 4
+- 升格: input-space-matrix
+- 升格资产: tests/checks/analyze/round8-defect-class-truth.test.ts
 
 ## 修好判据
 

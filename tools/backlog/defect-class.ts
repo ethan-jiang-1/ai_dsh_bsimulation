@@ -69,19 +69,34 @@ export function loadClassLedger(root: string): ClassLedger {
     return { families: {}, bugs: {} }
   }
   const record = (parsed ?? {}) as { families?: unknown; bugs?: unknown }
-  const families = typeof record.families === 'object' && record.families !== null
-    ? record.families as Record<string, ClassDef>
+  const rawFamilies = typeof record.families === 'object' && record.families !== null && !Array.isArray(record.families)
+    ? record.families as Record<string, unknown>
     : {}
+  const families: Record<string, ClassDef> = {}
   const bugs: Record<string, string> = {}
   const errors: string[] = []
-  for (const [slug, def] of Object.entries(families)) {
-    const rawDates = (def as { roundDates?: unknown }).roundDates
-    if (rawDates === undefined) continue
-    if (!Array.isArray(rawDates) || rawDates.some(item => typeof item !== 'string' || !ISO_DATE_RE.test(item))) {
-      errors.push(
-        `${CLASS_LEDGER_REL}: families["${slug}"].roundDates must be an array of YYYY-MM-DD dates`,
-      )
+  for (const [slug, rawDef] of Object.entries(rawFamilies)) {
+    if (typeof rawDef !== 'object' || rawDef === null || Array.isArray(rawDef)) {
+      errors.push(`${CLASS_LEDGER_REL}: families["${slug}"] must be an object`)
+      continue
     }
+    const def = rawDef as Record<string, unknown>
+    const badField = (['label', 'owner', 'asset', 'status'] as const)
+      .find(key => def[key] !== undefined && typeof def[key] !== 'string')
+    if (badField) {
+      errors.push(`${CLASS_LEDGER_REL}: families["${slug}"].${badField} must be a string`)
+      continue
+    }
+    const rawDates = def.roundDates
+    if (rawDates !== undefined) {
+      if (!Array.isArray(rawDates) || rawDates.some(item => typeof item !== 'string' || !ISO_DATE_RE.test(item))) {
+        errors.push(
+          `${CLASS_LEDGER_REL}: families["${slug}"].roundDates must be an array of YYYY-MM-DD dates`,
+        )
+        continue
+      }
+    }
+    families[slug] = def
   }
   if (typeof record.bugs === 'object' && record.bugs !== null) {
     for (const [key, value] of Object.entries(record.bugs as Record<string, unknown>)) {
@@ -173,7 +188,24 @@ export function classAssetProblems(root: string, raw: string | null | undefined)
         problems.push(`"${token}" escapes the repo`)
         continue
       }
-      if (globFiles(path.join(root, token)).length === 0) problems.push(`"${token}" matches no file`)
+      const matches = globFiles(path.join(root, token))
+      if (matches.length === 0) {
+        problems.push(`"${token}" matches no file`)
+        continue
+      }
+      // A glob can reach outside the repo through a character class such as
+      // `[.][.]` (Node's globSync expands it to `..`); check every match, not
+      // just the literal spelling of the token.
+      for (const match of matches) {
+        const relMatch = path.relative(root, match)
+        const matchProblem = relMatch === '' || relMatch.startsWith('..') || path.isAbsolute(relMatch)
+          ? `"${token}" matches a file outside the repo`
+          : assetFileProblem(root, relMatch)
+        if (matchProblem) {
+          problems.push(matchProblem)
+          break
+        }
+      }
       continue
     }
     const problem = assetFileProblem(root, token)
@@ -197,6 +229,17 @@ export function assetFileProblem(root: string, raw: string | null | undefined): 
     return `"${value}" does not exist`
   }
   if (!stat.isFile()) return `"${value}" is not a regular file`
+  // The string path can stay inside the repo while a symlink target leaves it;
+  // containment is a property of the resolved target, not of the spelling.
+  try {
+    const realRoot = fs.realpathSync(root)
+    const realRel = path.relative(realRoot, fs.realpathSync(full))
+    if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel)) {
+      return `"${value}" resolves outside the repo`
+    }
+  } catch {
+    return `"${value}" does not exist`
+  }
   return null
 }
 
@@ -291,10 +334,11 @@ export function summarizeClasses(root: string, ledger: ClassLedger = loadClassLe
   for (const card of readClassCards(root, ledger)) {
     let summary = map.get(card.slug)
     if (!summary) {
-      const sealed = card.slug !== 'unmapped' ? sealedDatesOf(ledger.families[card.slug]) : []
+      const registeredDef = Object.hasOwn(ledger.families, card.slug) ? ledger.families[card.slug] : undefined
+      const sealed = card.slug !== 'unmapped' ? sealedDatesOf(registeredDef) : []
       summary = {
         slug: card.slug,
-        registered: card.slug !== 'unmapped' && Boolean(ledger.families[card.slug]),
+        registered: card.slug !== 'unmapped' && registeredDef !== undefined,
         cards: [],
         count: 0,
         sealedDates: [...sealed],
@@ -336,7 +380,7 @@ export function recordSealedRoundDates(
   if (!raw || typeof raw !== 'object' || !raw.families || typeof raw.families !== 'object') return false
   let changed = false
   for (const [slug, dates] of additions.entries()) {
-    const def = raw.families[slug]
+    const def = Object.hasOwn(raw.families, slug) ? raw.families[slug] : undefined
     if (!def) continue
     const existing = sealedDatesOf(def)
     const merged = new Set(existing)
@@ -363,19 +407,22 @@ export function recordSealedRoundDates(
  * A **live** card always counts every sealed and archived date of its class,
  * whatever its own `opened` says: `opened` is author-written, so counting only
  * the dates up to it would let a third round be reset to a first one by editing
- * one frontmatter line. Live siblings still order among themselves by date.
+ * one frontmatter line. A live card counts every date of its class whatever
+ * its own `opened` says: restricting live siblings to dates <= own let a
+ * round-3 card backdate itself to round 2 (or round 1 when all prior rounds
+ * were still live).
  */
 export function roundOrdinal(summary: ClassSummary | undefined, card: ClassCard): number {
   if (!summary) return 1
   if (card.archived) {
     return Math.max(1, summary.dates.filter(date => date <= card.opened).length)
   }
-  // one union of dates: sealed GC dates + archived card dates + live dates <= own
+  // one union of dates: sealed GC dates + archived card dates + every live date
   const dates = new Set<string>(summary.sealedDates)
   if (card.opened) dates.add(card.opened)
   for (const item of summary.cards) {
     if (!item.opened) continue
-    if (item.archived || item.opened <= card.opened) dates.add(item.opened)
+    dates.add(item.opened)
   }
   return Math.max(1, dates.size)
 }
@@ -490,7 +537,7 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
       `frontmatter family "${declared}" disagrees with ${CLASS_LEDGER_REL}, which maps this bug to "${slug}"; the registry is the authority — fix the card or the mapping`,
     )
   }
-  const def = ledger.families[slug]
+  const def = Object.hasOwn(ledger.families, slug) ? ledger.families[slug] : undefined
   if (!def) {
     errors.push(
       `family "${slug}" is not registered in ${CLASS_LEDGER_REL}; add a \`families["${slug}"]\` row with label/owner/asset/status before this card lands`,
@@ -529,6 +576,9 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
 
   const claim = readClassClaim(card.text)
   if (!claim.grouping) errors.push('## 修复编组 needs `- 编组: <solo | cluster>`')
+  else if (!['solo', 'cluster'].includes(claim.grouping.replaceAll('`', '').trim().toLowerCase())) {
+    errors.push(`## 修复编组 编组 must be solo or cluster (got "${claim.grouping}")`)
+  }
   if (!claim.declaredClass) {
     errors.push('## 修复编组 needs `- 类别: <family slug>`; it must equal frontmatter `family`')
   } else if (claim.declaredClass.replaceAll('`', '').trim() !== declared) {

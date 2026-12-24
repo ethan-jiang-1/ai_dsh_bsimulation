@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P2
 source: gate
-fix: none
-family: none
+fix: round8-defect-class-truth
+family: prototype-key-lookup
 ---
 
 # BUG-1143: family constructor resolves to Object.prototype: probe says registered, escape-rate count becomes null
@@ -49,7 +49,13 @@ assertion face：新测试从不使用 prototype-key slug；BUG-1093 修过 phas
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: The defect-class recurrence ledger must count every historical round (seeded, archived and on-disk), keep asset containment path-real, fail as ledger data on malformed rows, and enforce the declared solo|cluster grouping.
+- 同组: BUG-1138, BUG-1139, BUG-1140, BUG-1141, BUG-1142, BUG-1143, BUG-1144
+- 类别: prototype-key-lookup
+- 第几轮: 2
+- 升格: input-space-matrix
+- 升格资产: tests/checks/analyze/round8-defect-class-truth.test.ts
 
 ## 修好判据
 

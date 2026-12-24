@@ -8,6 +8,7 @@
       "asset": "tests/lib/run/round1-untrusted-input-containment.e2e.ts",
       "status": "covered",
       "roundDates": [
+        "2026-12-20",
         "2026-12-21",
         "2026-12-23"
       ]
@@ -18,6 +19,8 @@
       "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
       "status": "covered",
       "roundDates": [
+        "2026-12-05",
+        "2026-12-20",
         "2026-12-23"
       ]
     },
@@ -38,6 +41,7 @@
       "asset": "tests/lib/method/round1-numeric-truth.spec.ts",
       "status": "covered",
       "roundDates": [
+        "2026-12-20",
         "2026-12-21",
         "2026-12-23"
       ]
@@ -48,6 +52,7 @@
       "asset": "tests/lib/run/round1-protocol-evidence.spec.ts",
       "status": "covered",
       "roundDates": [
+        "2026-12-20",
         "2026-12-21",
         "2026-12-23"
       ]
@@ -58,6 +63,7 @@
       "asset": "tests/lib/gates/round1-artifact-grammar-gates.spec.ts",
       "status": "covered",
       "roundDates": [
+        "2026-12-20",
         "2026-12-21",
         "2026-12-23"
       ]
@@ -154,31 +160,46 @@
       "label": "R1: Shell fence and host tool-guard boundary",
       "owner": "packages/bizsim-pack/src/lib/shell.ts + src/hitl/egress.ts + src/hitl/role-guard.ts + src/host/trace-log.ts",
       "asset": "tests/hitl/round1-host-guard-boundary.spec.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-20"
+      ]
     },
     "host-role-isolation-boundary": {
       "label": "R1: Host role isolation and panel verdict ownership",
       "owner": "packages/bizsim-pack/src/hitl/role-guard.ts",
       "asset": "tests/hitl/round1-host-guard-boundary.spec.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-20"
+      ]
     },
     "untrusted-case-containment": {
       "label": "R1: Untrusted case containment for restore, import and export",
       "owner": "packages/bizsim-pack/src/lib/paths.ts + src/lib/case-{archive,export,tar}.ts",
       "asset": "tests/lib/run/round1-untrusted-input-containment.e2e.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-20"
+      ]
     },
     "cockpit-route-input-boundary": {
       "label": "R1: Cockpit route input boundary and refusal atomicity",
       "owner": "packages/bizsim-pack/src/cockpit/routes.ts + src/cockpit/cases.ts + src/cockpit/new-case.ts",
       "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-20"
+      ]
     },
     "cli-deployment-trace-integrity": {
       "label": "R1: CLI flag, deployment and trace boundary integrity",
       "owner": "packages/bizsim-pack/scripts/bsim/args.ts + scripts/bsim/{cli-main,profile-patch,env}.ts + scripts/bsim/commands/{doctor,setup,adopt,migrate,start}.ts",
       "asset": "tests/lib/run/round1-cli-deployment-trace.e2e.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-20"
+      ]
     },
     "host-grammar-parsegap": {
       "label": "Hand-written model of a host command grammar (bash, apply_patch) diverges from the real parser, so guards resolve a different write target and allow it",
