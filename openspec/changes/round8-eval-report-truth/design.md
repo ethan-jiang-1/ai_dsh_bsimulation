@@ -17,7 +17,7 @@
 
 - Deterministic tooling plane: `probes/eval/stats.ts` (comparison/statistics) and `probes/eval/run.ts` (CLI + report/transcript writer).
 - `classifyTurnEnd` in `packages/bizsim-pack/src/lib/session-log.ts` is the single owner of the v4 `turn/end` classification; `summarizeTrialUsage` must not own a second copy.
-- Checked rejected: `pnpm openspec:rejected --domain eval` has no active route; eval comparison is tooling, not a protected seam.
+- Checked rejected: none: `pnpm openspec:rejected --domain eval` has no active route; eval comparison is tooling, not a protected seam.
 
 ## Goals / Non-Goals
 
@@ -48,7 +48,7 @@
 
 ## Alternatives
 
-- Promote to openspec/rejected/: no — local bug fixes conforming to the documented eval comparison contract.
+- Promote to openspec/rejected/: no (local bug fixes conforming to the documented eval comparison contract)
 
 ## Risks / Trade-offs
 

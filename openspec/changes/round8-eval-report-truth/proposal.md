@@ -25,7 +25,7 @@ Round 8 bug hunting (`BUG-1130..BUG-1137`) reproduced eight verified defects in 
 
 ### Modified Capabilities
 
-- none (eval comparison is repository tooling, not a shipped capability; `skip_specs: true`)
+- none
 
 ## Impact
 

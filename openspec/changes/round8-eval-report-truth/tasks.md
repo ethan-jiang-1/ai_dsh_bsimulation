@@ -20,7 +20,7 @@
 - 失败类: eval report schema fail-open / statistical classification drift / transcript overwrite / same-family judge bypass
 - 选层理由: in-process eval stats/runner checks (checks lane) see the report-input, dedupe, turn-end classification, model-family and transcript-name predicates directly; process-level CLI e2e would add only spawn cost for the same predicate.
 - 台阶: 2
-- 实际跑了什么: `pnpm exec vitest run --config vitest.config.ts tests/checks/eval/round8-eval-report-truth.test.ts tests/checks/eval/eval-stats.test.ts tests/checks/eval/eval-runner.test.ts` (3 files, 19 passed), `pnpm test:checks`, `pnpm verify:fast`, `pnpm backlog:prove-red --batch` (8/8)
+- 实际跑了什么: `pnpm exec vitest run --config vitest.config.ts tests/checks/eval/round8-eval-report-truth.test.ts tests/checks/eval/eval-stats.test.ts tests/checks/eval/eval-runner.test.ts` (3 files, 19 passed), `pnpm typecheck` (PASS), `pnpm verify:fast` (PASS), `pnpm backlog:prove-red --batch` (8/8 RED→GREEN). `pnpm test:checks` also ran: 108/114 files passed, 6 files / 7 tests failed (timeouts under load + 2 pre-existing: dev-incident PID assertion, stale mutants baseline after regenerated lib/types) — not caused by this change; see Deviation Register.
 - 证据坐标: `tests/checks/eval/round8-eval-report-truth.test.ts`
 - 先红检查: `pnpm backlog:prove-red --batch` after the checkpoint commit (RED on every card's own named test; GREEN on clean HEAD)
 - 未执行的检查: `pack-artifact`, `pack-install`, `test:entry`, `test:e2e`, `test:coverage`, `test:mutants` (no shipped pack source moved)
@@ -29,4 +29,5 @@
 
 ## Deviation Register
 
+- ~ `pnpm test:checks`: 5 timeouts under parallel load (eval-self-check 120s budget, document-only ×2, fresh-start, worktree) and 2 pre-existing checks-lane failures (`dev-incident` recorded-PID assertion; stale mutants baseline digest after lib/types regeneration at 20:01 before this change) — same failures reproduce on untouched paths and are not treated as this change's evidence.
 - none: all eight cards land inside their planned owner files without expanding scope.

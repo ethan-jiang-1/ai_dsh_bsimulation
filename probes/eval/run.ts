@@ -1049,7 +1049,7 @@ export function parseEvalRunInput(value: unknown): { ok: true; input: EvalRunInp
   if (value.cases.length === 0) return { ok: false, error: 'report.cases must not be empty' }
   const cases: EvalRunCaseLike[] = []
   for (let index = 0; index < value.cases.length; index += 1) {
-    const row = value.cases[index]
+    const row: unknown = value.cases[index]
     if (!isRecord(row) || typeof row.caseId !== 'string' || row.caseId.trim() === '') {
       return { ok: false, error: `report.cases[${index}].caseId must be a non-empty string` }
     }
