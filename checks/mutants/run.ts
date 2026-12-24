@@ -760,7 +760,8 @@ export const MUTANTS: MutantSpec[] = [
     name: 'state isTransitionAllowed accepts arbitrary phase skips',
     file: 'packages/bizsim-pack/src/lib/state.ts',
     from: `export function isTransitionAllowed(from: string, to: string): boolean {
-  return Boolean(TRANSITIONS[from]?.includes(to))
+  const allowed = (TRANSITIONS as Readonly<Record<string, readonly string[]>>)[from]
+  return Boolean(allowed?.includes(to))
 }`,
     to: `export function isTransitionAllowed(_from: string, _to: string): boolean {
   return true
