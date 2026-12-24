@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -429,7 +430,16 @@ function runVitest(files: string[], {
     `--outputFile.junit=${junitFile}`,
   ]
   if (testNamePattern) args.push('-t', testNamePattern)
-  if (coverage) args.push('--coverage')
+  if (coverage) {
+    args.push('--coverage')
+    // Coverage runs add V8 instrumentation in both Vitest forks and spawned child
+    // processes; uncapped fork pools starve multi-process E2E/PBT tests past 60s.
+    const envWorkers = Number(process.env.BSIM_TEST_WORKERS)
+    const maxWorkers = Number.isInteger(envWorkers) && envWorkers > 0
+      ? envWorkers
+      : Math.max(2, Math.min(4, Math.floor(os.availableParallelism() / 2)))
+    args.push(`--maxWorkers=${maxWorkers}`)
+  }
   args.push(...files)
   const started = Date.now()
   const childEnv: NodeJS.ProcessEnv = { ...process.env }
