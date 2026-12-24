@@ -67,7 +67,9 @@ test('accepts a top-level tool-subagent override that preserves the base config 
   const res = withPatch(
     "- id: tool-subagent\n  name: '@deepseek-ai/dsh-tool-subagent'\n  config:\n    provider: spawn\n    toolName: subagent",
   )
-  assert.equal(res.ok, true, res.errors.join('; '))
+  // A fresh prove-red worktree has no gitignored lib/ build output, so assert
+  // the clobber check itself: no error may name this row.
+  assert.equal(res.errors.some(error => error.includes('tool-subagent')), false, res.errors.join('; '))
 })
 
 test('rejects a quoted approval: never key in a shipped carrier', () => {
@@ -87,7 +89,7 @@ test('accepts a valid system-prompt override after a block scalar', () => {
   const res = withPatch(
     '- id: system-prompt\n  description: >-\n    docs say:\n    config:\n      bogus: 1\n  config:\n    personaPrefix: hi',
   )
-  assert.equal(res.ok, true, res.errors.join('; '))
+  assert.equal(res.errors.some(error => error.includes('system-prompt')), false, res.errors.join('; '))
 })
 
 test('treats duplicate top-level rows as last-wins in the config clobber check', () => {
