@@ -158,9 +158,6 @@ export function resolveRunForSession(
     readonly allowSingle?: boolean | undefined
   } = {},
 ): ResolveRunResult {
-  if (typeof bound === 'string' && bound !== '') {
-    return isRunDir(bound) ? { run: bound, source: 'binding' } : { error: `bound run ${bound} is gone`, runs: [] }
-  }
   const sessionRec = isRecord(session) ? session : null
   const header = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
   const workspace = header?.cwd
@@ -172,6 +169,14 @@ export function resolveRunForSession(
       error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
       runs: [],
     }
+  }
+  if (typeof bound === 'string' && bound !== '') {
+    if (!isRunDir(bound)) return { error: `bound run ${bound} is gone`, runs: [] }
+    const resolvedBound = path.resolve(bound)
+    if (lstatOrNull(resolvedBound)?.isSymbolicLink() || !runInsideWorkspace(resolvedBound, workspace)) {
+      return { error: `bound run ${bound} is outside the session workspace`, runs: [] }
+    }
+    return { run: bound, source: 'binding' }
   }
   const sessionId = header?.id ?? sessionRec?.id ?? null
   if (typeof sessionId === 'string' && sessionId !== '' && isHostResetSession(ctx, sessionId)) {

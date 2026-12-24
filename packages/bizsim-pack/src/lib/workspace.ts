@@ -200,7 +200,9 @@ export function resolveTarget({
     if (fs.existsSync(path.join(resolved, 'state.json'))) {
       return { kind: 'run', run: resolved, runSet: path.dirname(resolved), source }
     }
-    if (qualifiesAsRunSet(resolved)) return { kind: 'runSet', runSet: resolved, source }
+    if (qualifiesAsRunSet(resolved) && !qualifiesAsWorkspace(resolved)) {
+      return { kind: 'runSet', runSet: resolved, source }
+    }
     return { kind: 'workspace', workspace: resolved, runSet: runSetDir(resolved), source }
   }
 

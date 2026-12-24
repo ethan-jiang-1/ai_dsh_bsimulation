@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P2
 source: contract
-fix: none
-family: none
+fix: round8-shell-guard-truth
+family: workspace-boundary-missing
 ---
 
 # BUG-1160: resolveTarget classifies a both-run-set-and-workspace directory as runSet, contradicting its own rule
@@ -46,7 +46,13 @@ pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F8
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: The shell/host guard must read heredocs and command substitutions like bash, model awk/find/curl-wget write targets and tilde expansion, and keep session-bound run resolution inside its workspace.
+- 同组: BUG-1153, BUG-1154, BUG-1155, BUG-1156, BUG-1157, BUG-1158, BUG-1159, BUG-1160
+- 类别: workspace-boundary-missing
+- 第几轮: 2
+- 升格: input-space-matrix
+- 升格资产: tests/hitl/round8-shell-guard.spec.ts
 
 ## 修好判据
 

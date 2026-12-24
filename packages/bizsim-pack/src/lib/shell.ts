@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { canonicalPath } from './paths.ts'
 import { caseFiles } from './read.ts'
+import { expandHome } from './setup-record.ts'
 
 /** A brace boundary only splits a statement when it is its own word. */
 function isBlockBoundary(command: string, index: number, char: string, word: string): boolean {
@@ -14,6 +15,7 @@ function isBlockBoundary(command: string, index: number, char: string, word: str
 interface HeredocMarker {
   readonly delimiter: string
   readonly stripTabs: boolean
+  readonly quoted?: boolean
 }
 
 /**
@@ -53,7 +55,10 @@ function scanHeredocBody(
  * @param command - the raw command text
  * @returns one word list per statement
  */
-export function shellStatements(command: string): string[][] {
+export function shellStatements(
+  command: string,
+  onHeredoc?: (part: ShellHeredocPart) => void,
+): string[][] {
   const statements: string[][] = []
   let words: string[] = []
   let word = ''
@@ -71,7 +76,11 @@ export function shellStatements(command: string): string[][] {
   const endWord = (): void => {
     if (quoted || word !== '') {
       if (waitingHeredocDelimiter !== null) {
-        pendingHeredocs.push({ delimiter: word, stripTabs: waitingHeredocDelimiter })
+        pendingHeredocs.push({
+          delimiter: word,
+          stripTabs: waitingHeredocDelimiter,
+          quoted: wordQuoted.some(Boolean),
+        })
         waitingHeredocDelimiter = null
       } else {
         const heredoc = unquotedHeredocOf(word, wordQuoted)
@@ -95,7 +104,16 @@ export function shellStatements(command: string): string[][] {
   }
   const skipHeredocBodies = (from: number): number => {
     let cursor = from
-    for (const heredoc of pendingHeredocs) cursor = scanHeredocBody(command, cursor, heredoc)
+    for (const heredoc of pendingHeredocs) {
+      let body = ''
+      let first = true
+      cursor = scanHeredocBody(command, cursor, heredoc, (start, end) => {
+        if (!first) body += '\n'
+        body += command.slice(start, end)
+        first = false
+      })
+      onHeredoc?.({ body, quoted: heredoc.quoted === true })
+    }
     pendingHeredocs = []
     return cursor
   }
@@ -282,14 +300,14 @@ function scanShellBacktickEnd(command: string, openIndex: number): number {
 function unquotedHeredocOf(
   word: string,
   quoted: readonly boolean[],
-): { readonly delimiter: string; readonly stripTabs: boolean } | null {
+): { readonly delimiter: string; readonly stripTabs: boolean; readonly quoted: boolean } | null {
   for (let index = 0; index + 1 < word.length; index += 1) {
     if (word[index] !== '<' || word[index + 1] !== '<' || quoted[index] || quoted[index + 1]) continue
     if (word[index + 2] === '<') { index += 2; continue }
     let cursor = index + 2
     let stripTabs = false
     if (word[cursor] === '-') { stripTabs = true; cursor += 1 }
-    return { delimiter: word.slice(cursor), stripTabs }
+    return { delimiter: word.slice(cursor), stripTabs, quoted: quoted.slice(cursor).some(Boolean) }
   }
   return null
 }
@@ -970,6 +988,18 @@ function appendStatementTargets(
     if (out !== null) targets.push(resolve(out))
     return
   }
+  if (head === 'curl') {
+    appendOutputFlagTargets(args, ['-o', '--output'], resolve, targets)
+    return
+  }
+  if (head === 'wget' || head === 'wget2') {
+    appendOutputFlagTargets(args, ['-O', '--output-document'], resolve, targets)
+    return
+  }
+  if (head === 'find') {
+    appendFindDeleteTargets(args, resolve, targets, unresolved)
+    return
+  }
   if (head === 'tar' || head === 'bsdtar' || head === 'gtar') {
     const out = tarCreateFile(args)
     if (out !== null) targets.push(resolve(out))
@@ -993,8 +1023,75 @@ function appendStatementTargets(
     }
     return
   }
+  if (AWK_SCRIPT_HEADS.has(head)) {
+    appendAwkProgramTargets(command, resolve, targets)
+    return
+  }
   if (WRITER_HEADS.has(head)) {
     for (const operand of operands) targets.push(resolve(operand))
+  }
+}
+
+/** `curl -o FILE` / `wget -O FILE` style output flags. */
+function appendOutputFlagTargets(
+  args: readonly string[],
+  flags: readonly string[],
+  resolve: (raw: string) => string,
+  targets: string[],
+): void {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? ''
+    const exact = flags.find(flag => arg === flag)
+    if (exact !== undefined) {
+      const value = args[index + 1]
+      if (value !== undefined) targets.push(resolve(value))
+      index += 1
+      continue
+    }
+    for (const flag of flags) {
+      if (flag.startsWith('--') && arg.startsWith(`${flag}=`)) {
+        targets.push(resolve(arg.slice(flag.length + 1)))
+        break
+      }
+      if (!flag.startsWith('--') && arg.startsWith(flag) && arg.length > flag.length) {
+        targets.push(resolve(arg.slice(flag.length)))
+        break
+      }
+    }
+  }
+}
+
+/** `find ROOT -name NAME -delete` targets a literal file under ROOT. */
+function appendFindDeleteTargets(
+  args: readonly string[],
+  resolve: (raw: string) => string,
+  targets: string[],
+  unresolved: string[],
+): void {
+  if (!args.includes('-delete')) return
+  const roots: string[] = []
+  for (const arg of args) {
+    if (arg === '' || arg.startsWith('-') || arg === '!' || arg === '(' || arg === ')') break
+    roots.push(arg)
+  }
+  const nameIndex = args.findIndex(arg => arg === '-name' || arg === '-iname')
+  const name = nameIndex >= 0 ? args[nameIndex + 1] : undefined
+  if (name === undefined || name === '' || /[*?[]/.test(name)) {
+    unresolved.push('<find-delete>')
+    return
+  }
+  for (const root of roots) targets.push(resolve(path.posix.join(root, name)))
+}
+
+/** An inline awk program's `print > "file"` / `system(...)` targets. */
+function appendAwkProgramTargets(
+  command: string,
+  resolve: (raw: string) => string,
+  targets: string[],
+): void {
+  if (!/(?:print|printf)\b[^\n]*(?:>>?|\|)|\bsystem\s*\(|\|\s*getline/i.test(command)) return
+  for (const fragment of rawQuotedFragments(command)) {
+    for (const literal of quotedPathLiterals(fragment)) targets.push(resolve(literal))
   }
 }
 
@@ -1090,7 +1187,7 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
   const vars = new Map<string, string>()
   const expand = (text: string): string => expandShellWord(text, vars)
   const resolve = (raw: string): string => {
-    const target = expand(raw)
+    const target = expandHome(expand(raw))
     return path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
   }
   // Subshell `(...)` scopes directory changes; fail closed on any subshell
@@ -1100,6 +1197,13 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
   const hasSubshellCd = /\([\s\S]*\b(?:cd|pushd|popd)\b[\s\S]*\)/.test(codeOnly)
   if (hasSubshellCd) {
     unresolved.push('<subshell-cd>')
+  }
+  // A command substitution body is executable shell code: `echo $(echo x > f)`
+  // writes f even though the outer word is only an echo. Recurse into bodies.
+  for (const body of shellSubstitutionBodies(codeOnly)) {
+    const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
+    targets.push(...nested.targets)
+    unresolved.push(...nested.unresolved)
   }
   // A heredoc body is an inline program: `python3 - <<'PY' … Path("…").write_text(…)`
   // writes exactly like `python3 -c`, so its literals are targets (BUG-751).
@@ -1701,32 +1805,22 @@ export function sedWriteTarget(args: readonly string[], words: readonly string[]
   return sedWriteTargets(args, words)[0] ?? null
 }
 
-const HEREDOC_MARKER = /<<-?\s*(?:'([^'\n]*)'|"([^"\n]*)"|\\([A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*))/g
-
 export interface ShellHeredocPart {
   readonly body: string
   /** True when the delimiter was quoted or escaped: bash expands nothing in the body. */
   readonly quoted: boolean
 }
 
-/** Every heredoc body in one command, with whether bash expands it. */
+/**
+ * Every heredoc body in one command, with whether bash expands it.
+ *
+ * The bodies come from the same tokenizer `shellStatements` uses, so comments,
+ * quotes, ANSI-C delimiters (`$'EOF'`), `<<-` tab stripping and delimiter
+ * matching agree with the command the shell will actually run.
+ */
 export function shellHeredocParts(command: string): ShellHeredocPart[] {
   const parts: ShellHeredocPart[] = []
-  const lines = command.split('\n')
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index] ?? ''
-    HEREDOC_MARKER.lastIndex = 0
-    const marker = HEREDOC_MARKER.exec(line)
-    const delimiter = marker?.[1] ?? marker?.[2] ?? marker?.[3] ?? marker?.[4]
-    if (delimiter === undefined) continue
-    const quoted = marker?.[4] === undefined
-    const body: string[] = []
-    for (index += 1; index < lines.length; index += 1) {
-      if ((lines[index] ?? '').trim() === delimiter) break
-      body.push(lines[index] ?? '')
-    }
-    parts.push({ body: body.join('\n'), quoted })
-  }
+  shellStatements(command, part => parts.push(part))
   return parts
 }
 
@@ -1765,12 +1859,91 @@ export function shellHeredocSubstitutions(body: string): string[] {
   return out
 }
 
+/**
+ * Command-substitution bodies embedded in shell code (`$(...)`, backticks and
+ * process substitution). Quotes are honoured: a `$(` inside single quotes is
+ * literal, inside double quotes it runs.
+ */
+export function shellSubstitutionBodies(command: string): string[] {
+  const bodies: string[] = []
+  let quote = ''
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index] ?? ''
+    if (quote === "'") {
+      if (char === "'") quote = ''
+      continue
+    }
+    if (quote === '' && char === '$' && command[index + 1] === "'") {
+      const end = ansiCQuoteEnd(command, index)
+      if (end >= 0) {
+        index = end
+        continue
+      }
+    }
+    if (char === '\\' && index + 1 < command.length) {
+      index += 1
+      continue
+    }
+    if (char === '"' || (char === "'" && quote === '')) {
+      quote = quote === char ? '' : (quote === '' ? char : quote)
+      continue
+    }
+    if ((char === '$' || char === '<' || char === '>') && command[index + 1] === '(') {
+      const end = scanShellParenEnd(command, index + 1)
+      if (end >= 0) {
+        const body = command.slice(index + 2, end).trim()
+        if (body !== '') bodies.push(body)
+        index = end
+        continue
+      }
+    }
+    if (char === '`') {
+      const end = scanShellBacktickEnd(command, index)
+      if (end >= 0) {
+        const body = command.slice(index + 1, end).trim()
+        if (body !== '') bodies.push(body)
+        index = end
+      }
+    }
+  }
+  return bodies
+}
+
 /** Path-shaped string literals in one script body. */
 function quotedPathLiterals(text: string): string[] {
   const out: string[] = []
   for (const match of text.matchAll(/(['"])([^'"\n]+)\1/g)) {
     const value = match[2] ?? ''
     if (value !== '' && (value.includes('/') || /\.[A-Za-z0-9]+$/.test(value))) out.push(value)
+  }
+  return out
+}
+
+/** The contents of every single/double quoted fragment in raw shell text. */
+function rawQuotedFragments(text: string): string[] {
+  const out: string[] = []
+  let index = 0
+  while (index < text.length) {
+    const char = text[index] ?? ''
+    if (char !== "'" && char !== '"') {
+      index += 1
+      continue
+    }
+    let cursor = index + 1
+    let value = ''
+    while (cursor < text.length) {
+      const next = text[cursor] ?? ''
+      if (char === '"' && next === '\\' && cursor + 1 < text.length) {
+        value += text[cursor + 1] ?? ''
+        cursor += 2
+        continue
+      }
+      if (next === char) break
+      value += next
+      cursor += 1
+    }
+    out.push(value)
+    index = cursor + 1
   }
   return out
 }

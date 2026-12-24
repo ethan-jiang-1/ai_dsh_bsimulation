@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-25
+skip_specs: true
+x-conforms-to:
+  - "platform/host-boundary::The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()"
+  - "platform/host-boundary::The host half binds a session to its run bundle"
+  - "platform/deployment::One workspace resolver separates workspace roots from run sets"
+x-schema-rev: 4
