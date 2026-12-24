@@ -44,6 +44,7 @@ import { cleanWorktree, createWorktree } from '../dev/worktree.ts'
 import {
   carriedCards,
   closeout,
+  formatSkippedCarriedNotice,
   isolatedWorktreeName,
   runDocMapsGuardWithReceipt,
   type CloseoutOptions,
@@ -562,6 +563,8 @@ function main(): void {
         const telemetry = outcome.historyPath ? path.relative(root, outcome.historyPath) : 'none'
         process.stdout.write(`closeout applied: ${applyId}; card ${issue} closed; telemetry=${telemetry}\n`)
         if (outcome.result?.settlementNotice) process.stdout.write(`note: ${outcome.result.settlementNotice}\n`)
+        const skippedNotice = formatSkippedCarriedNotice(outcome.result?.skippedCarried)
+        if (skippedNotice) process.stdout.write(`${skippedNotice}\n`)
       }
       return
     } catch (error) {

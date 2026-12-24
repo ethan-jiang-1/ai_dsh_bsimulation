@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { extractChangeDirFacts, readCard, reviewErrors } from '../../../tools/backlog/card.ts'
-import { carriedCards, closeout } from '../../../tools/openspec/archive-change.ts'
+import { carriedCards, closeout, formatSkippedCarriedNotice } from '../../../tools/openspec/archive-change.ts'
 import {
   applyCloseout,
   closeoutHistoryPath,
@@ -336,6 +336,17 @@ test('carriedCards enforces ownership and strict per-card prove-red mutation evi
     assert.equal(fs.existsSync(path.join(root, '_backlog/bugs/BUG-102.md')), true, 'pending mutation line must never close even if RED/GREEN appear elsewhere')
     assert.equal(fs.existsSync(path.join(root, '_backlog/bugs/BUG-103.md')), true, 'bug owned by another change must never close')
     assert.equal(fs.existsSync(path.join(root, '_backlog/bugs/BUG-104.md')), true, 'placeholder mutation line must never close')
+    const skippedNotice = formatSkippedCarriedNotice(res.skippedCarried)
+    assert.ok(skippedNotice, 'non-empty skippedCarried must be named as not closed')
+    assert.match(skippedNotice, /skippedCarried/)
+    assert.match(skippedNotice, /not closed/)
+    assert.match(skippedNotice, /BUG-102/)
+    assert.match(skippedNotice, /BUG-104/)
+    assert.doesNotMatch(skippedNotice, /BUG-101/)
+    const skipped102 = fs.readFileSync(path.join(root, '_backlog/bugs/BUG-102.md'), 'utf8')
+    assert.doesNotMatch(skipped102, /AC1: tools\/dev\/sample\.ts verified/, 'skipped carried cards must not inherit the primary note')
+    assert.equal(formatSkippedCarriedNotice([]), null)
+    assert.equal(formatSkippedCarriedNotice(undefined), null)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

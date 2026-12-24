@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { reversePatchForCard } from '../../../tools/backlog/reverse-patch.ts'
+import { reversePatchForCard, writeReversePatchToCard } from '../../../tools/backlog/reverse-patch.ts'
+import { redGreenEvidence } from '../../../tools/backlog/card.ts'
 import { tempRoot, write } from '../../helpers/paths.ts'
 
 function git(cwd: string, args: readonly string[]): string {
@@ -156,4 +157,57 @@ test('reverse-patch finds the pre-archive path of a date-less archived change id
   assert.equal(result.change, 'fix-c')
   assert.match(result.patch, /-export const guard = false/)
   assert.match(result.patch, /\+export const guard = true/)
+})
+
+test('reverse-patch --write replaces the live card fence; prove-red still reads that static fence; archived cards stay frozen', () => {
+  const root = repo()
+  const stale = `---
+status: 已落修
+opened: 2026-12-21
+severity: P1
+source: contract
+fix: 2026-12-21-fix-a
+family: none
+---
+
+# BUG-001: guard
+
+## 修好判据
+
+- 永久回归: \`tests/lib/guard.spec.ts\` :: the guard stays on
+
+## 红绿证据
+
+- 先红: stale
+- 后绿: stale
+- 变异: \`pnpm backlog:prove-red BUG-001-guard\`
+
+\`\`\`diff
+--- a/tools/guard.ts
++++ b/tools/guard.ts
+@@ -1 +1 @@
+-export const guard = "stale"
++export const guard = true
+\`\`\`
+`
+  write(root, '_backlog/bugs/BUG-001-guard.md', stale)
+  git(root, ['add', '-A'])
+  git(root, ['commit', '-q', '-m', 'stale fence'])
+
+  const written = writeReversePatchToCard(root, 'BUG-001-guard')
+  const live = fs.readFileSync(path.join(root, '_backlog/bugs/BUG-001-guard.md'), 'utf8')
+  const evidence = redGreenEvidence(live)
+  assert.ok(evidence)
+  assert.equal(evidence.patch.replace(/\n+$/, ''), written.patch.replace(/\n+$/, ''))
+  assert.match(evidence.patch, /-export const guard = false/)
+  assert.doesNotMatch(evidence.patch, /stale/)
+
+  fs.mkdirSync(path.join(root, '_backlog/_archive/bugs'), { recursive: true })
+  fs.renameSync(
+    path.join(root, '_backlog/bugs/BUG-001-guard.md'),
+    path.join(root, '_backlog/_archive/bugs/BUG-001-guard.md'),
+  )
+  assert.throws(() => writeReversePatchToCard(root, 'BUG-001-guard'), /archiv/i)
+  const frozen = fs.readFileSync(path.join(root, '_backlog/_archive/bugs/BUG-001-guard.md'), 'utf8')
+  assert.equal(redGreenEvidence(frozen)?.patch.replace(/\n+$/, ''), written.patch.replace(/\n+$/, ''))
 })

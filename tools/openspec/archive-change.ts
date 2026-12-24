@@ -94,6 +94,12 @@ export interface CloseoutResult {
   skippedCarried?: string[]
 }
 
+/** Name skipped carried cards so a non-empty skip list cannot be read as all closed. */
+export function formatSkippedCarriedNotice(ids: readonly string[] | undefined): string | null {
+  if (!ids || ids.length === 0) return null
+  return `skippedCarried (not closed): ${ids.join(', ')}`
+}
+
 function defaultArchive(root: string, id: string, { skipSpecs = false }: { skipSpecs?: boolean } = {}): void {
   const args = ['archive', id, '--yes']
   if (skipSpecs) args.push('--skip-specs')
@@ -503,6 +509,8 @@ function main(): void {
     })
     process.stdout.write(`archived ${result.id}${result.issue ? `; card ${result.issue} ${result.closed ? 'closed' : 'linked'}` : ''}${result.already ? ' (already archived)' : ''}\n`)
     if (result.settlementNotice) process.stdout.write(`note: ${result.settlementNotice}\n`)
+    const skippedNotice = formatSkippedCarriedNotice(result.skippedCarried)
+    if (skippedNotice) process.stdout.write(`${skippedNotice}\n`)
   } catch (error) {
     process.stderr.write(`openspec:archive: ${errorMessageOf(error)}\n`)
     process.exitCode = 2

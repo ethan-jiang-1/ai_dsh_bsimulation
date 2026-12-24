@@ -29,9 +29,13 @@ function makeFixtureRepo(): string {
   git(tmp, ['init'])
   fs.mkdirSync(path.join(tmp, 'packages/bizsim-pack/src'), { recursive: true })
   fs.mkdirSync(path.join(tmp, 'docs'), { recursive: true })
+  fs.mkdirSync(path.join(tmp, 'openspec'), { recursive: true })
+  fs.mkdirSync(path.join(tmp, '_backlog/bugs'), { recursive: true })
   fs.mkdirSync(path.join(tmp, '_dist'), { recursive: true })
   fs.writeFileSync(path.join(tmp, 'packages/bizsim-pack/src/app.ts'), 'export const v = 1\n', 'utf8')
   fs.writeFileSync(path.join(tmp, 'docs/guide.md'), '# Guide v1\n', 'utf8')
+  fs.writeFileSync(path.join(tmp, 'openspec/triggers.md'), '# Triggers v1\n', 'utf8')
+  fs.writeFileSync(path.join(tmp, '_backlog/bugs/BUG-001.md'), '# Bug v1\n', 'utf8')
   fs.writeFileSync(path.join(tmp, '_dist/安装手册.md'), '# Manual v1\n', 'utf8')
   fs.writeFileSync(path.join(tmp, 'README.md'), '# Repo\n', 'utf8')
   fs.writeFileSync(path.join(tmp, '.gitignore'), 'runtime/\npackages/bizsim-pack/lib/\n_dist/*.tgz\n', 'utf8')
@@ -212,5 +216,61 @@ test('CI truthy and --no-cache always bypass receipts, and non-git / corrupt / s
     assert.equal(recordCommandReceipt(nonGit, 'test:docs', { env: cleanEnv }), false)
   } finally {
     fs.rmSync(nonGit, { recursive: true, force: true })
+  }
+})
+
+test('unread _backlog card-body edits keep test:spec/test:e2e receipts, while verify* still misses and docs/openspec edits still miss those lanes', () => {
+  const root = makeFixtureRepo()
+  try {
+    const cleanEnv = { ...process.env }
+    delete cleanEnv.CI
+
+    assert.equal(recordCommandReceipt(root, 'test:spec', { env: cleanEnv }), true)
+    assert.equal(recordCommandReceipt(root, 'test:e2e', { env: cleanEnv }), true)
+    assert.equal(recordCommandReceipt(root, 'test:docs', { env: cleanEnv }), true)
+    assert.equal(recordCommandReceipt(root, 'test:checks', { env: cleanEnv }), true)
+    assert.equal(recordCommandReceipt(root, 'verify --strict-warnings', { env: cleanEnv }), true)
+    assert.equal(hasCommandReceipt(root, 'test:spec', { env: cleanEnv }), true)
+    assert.equal(hasCommandReceipt(root, 'test:e2e', { env: cleanEnv }), true)
+    assert.equal(hasCommandReceipt(root, 'test:docs', { env: cleanEnv }), true)
+    assert.equal(hasCommandReceipt(root, 'verify --strict-warnings', { env: cleanEnv }), true)
+    assert.equal(hasCommandReceipt(root, DOC_MAPS_RECEIPT_KEY, { env: cleanEnv }), true)
+
+    fs.writeFileSync(path.join(root, '_backlog/bugs/BUG-001.md'), '# Bug v2 reverse patch\n', 'utf8')
+    assert.equal(hasCommandReceipt(root, 'test:spec', { env: cleanEnv }), true, 'unread _backlog card body must not punch test:spec')
+    assert.equal(hasCommandReceipt(root, 'test:e2e', { env: cleanEnv }), true, 'unread _backlog card body must not punch test:e2e')
+    assert.equal(hasCommandReceipt(root, 'test:docs', { env: cleanEnv }), true, 'DOC_SUITES do not read live _backlog cards')
+    assert.equal(hasCommandReceipt(root, DOC_MAPS_RECEIPT_KEY, { env: cleanEnv }), true, 'doc-maps reads docs/ + openspec/, not _backlog cards')
+    assert.equal(hasCommandReceipt(root, 'verify --strict-warnings', { env: cleanEnv }), false, 'verify* still keys _backlog')
+    assert.equal(hasCommandReceipt(root, 'verify', { env: cleanEnv }), false)
+    assert.equal(hasCommandReceipt(root, 'verify:fast', { env: cleanEnv }), false)
+    assert.equal(hasCommandReceipt(root, 'test:checks', { env: cleanEnv }), false, 'test:checks still keys _backlog')
+
+    assert.equal(recordCommandReceipt(root, 'verify --strict-warnings', { env: cleanEnv }), true)
+    fs.writeFileSync(path.join(root, 'docs/guide.md'), '# Guide v2\n', 'utf8')
+    assert.equal(hasCommandReceipt(root, 'test:spec', { env: cleanEnv }), false, 'test:spec still keys docs/')
+    assert.equal(hasCommandReceipt(root, 'test:e2e', { env: cleanEnv }), false, 'test:e2e still keys docs/')
+    assert.equal(hasCommandReceipt(root, 'test:docs', { env: cleanEnv }), false)
+    assert.equal(hasCommandReceipt(root, DOC_MAPS_RECEIPT_KEY, { env: cleanEnv }), false)
+    assert.equal(hasCommandReceipt(root, 'verify --strict-warnings', { env: cleanEnv }), false)
+
+    assert.equal(recordCommandReceipt(root, 'test:spec', { env: cleanEnv }), true)
+    assert.equal(recordCommandReceipt(root, 'test:e2e', { env: cleanEnv }), true)
+    fs.writeFileSync(path.join(root, 'openspec/triggers.md'), '# Triggers v2\n', 'utf8')
+    assert.equal(hasCommandReceipt(root, 'test:spec', { env: cleanEnv }), false, 'test:spec still keys openspec/')
+    assert.equal(hasCommandReceipt(root, 'test:e2e', { env: cleanEnv }), false, 'test:e2e still keys openspec/')
+
+    assert.equal(recordCommandReceipt(root, 'test:spec', { env: cleanEnv }), true)
+    assert.equal(recordCommandReceipt(root, 'test:e2e', { env: cleanEnv }), true)
+    fs.writeFileSync(path.join(root, 'packages/bizsim-pack/src/app.ts'), 'export const v = 2\n', 'utf8')
+    assert.equal(hasCommandReceipt(root, 'test:spec', { env: cleanEnv }), false, 'test:spec still keys code bytes')
+    assert.equal(hasCommandReceipt(root, 'test:e2e', { env: cleanEnv }), false, 'test:e2e still keys code bytes')
+
+    assert.equal(isCodeOnlyCommand('test:e2e'), false)
+    assert.equal(isCodeOnlyCommand('test:spec'), false)
+    assert.equal(hasCommandReceipt(root, 'test:spec', { env: { ...cleanEnv, CI: 'true' } }), false)
+    assert.equal(hasCommandReceipt(root, 'test:e2e', { noCache: true, env: cleanEnv }), false)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
   }
 })

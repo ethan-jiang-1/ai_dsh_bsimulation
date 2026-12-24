@@ -7,13 +7,17 @@
  * - `codeDigest` covers code, tests, checks, tools, probes, snapshots,
  *   workflows, root configs, gitignored `packages/bizsim-pack/lib/`, the pinned
  *   `vendor/dsh` gitlink stage entry, and `process.version`.
- * - `docsDigest` covers `docs/`, `openspec/`, `_backlog/`, and root `*.md`.
+ * - `docsDigest` covers `docs/`, `openspec/`, `_backlog/`, `_dist/`, and root `*.md`.
+ * - `proseDigest` covers `docs/`, `openspec/`, `_dist/`, and root `*.md`, excluding `_backlog/`.
  *
  * Commands whose outcome cannot be affected by prose (`test:client:whole`,
  * `test:page`, `test:evidence`, `test:entry`) are stored in `codePassed`.
- * Every other command (`verify*`, `test:docs`, `test:spec`, `test:e2e`,
- * `test:checks`, `test`, `test:coverage`, `doc-maps`) is stored in
- * `fullPassed` keyed by `${docsDigest}::${commandKey}`.
+ * `test:spec`, `test:e2e`, `test:docs`, and `doc-maps` are stored in
+ * `fullPassed` keyed by `${proseDigest}::${commandKey}` because those lanes
+ * read docs/openspec bytes, not live `_backlog` card bodies.
+ * `verify*`, `test`, `test:coverage`, and `test:checks` stay keyed by
+ * `${docsDigest}::${commandKey}` so `_backlog` and active `tasks.md` still
+ * invalidate them.
  *
  * `CI` truthy or `--no-cache` always bypasses receipts. Static `verify*` and
  * `test:docs` (which omits `spec-trace.spec.ts`) never stamp `doc-maps`; only
@@ -60,6 +64,7 @@ const CODE_FIXED_ROOTS = [
 ] as const
 
 const DOCS_FIXED_ROOTS = ['docs', 'openspec', '_backlog', '_dist'] as const
+const PROSE_FIXED_ROOTS = ['docs', 'openspec', '_dist'] as const
 
 const CODE_ONLY_COMMANDS = new Set([
   'test:client:whole',
@@ -74,6 +79,13 @@ const DOC_MAPS_PROVIDERS = new Set([
   'test:coverage',
 ])
 
+const PROSE_DIGEST_COMMANDS = new Set([
+  'test:spec',
+  'test:e2e',
+  'test:docs',
+  DOC_MAPS_RECEIPT_KEY,
+])
+
 const VERIFY_SUPERSET_IMPLIES: Readonly<Record<string, readonly string[]>> = {
   'verify --strict-warnings': ['verify', 'verify:fast'],
   verify: ['verify:fast'],
@@ -82,6 +94,7 @@ const VERIFY_SUPERSET_IMPLIES: Readonly<Record<string, readonly string[]>> = {
 export interface CloseoutDigests {
   readonly codeDigest: string
   readonly docsDigest: string
+  readonly proseDigest: string
 }
 
 export interface CloseoutReceiptFile {
@@ -197,9 +210,9 @@ function rootEntriesMatching(root: string, predicate: (name: string) => boolean)
 }
 
 /**
- * Compute deterministic SHA-256 `codeDigest` and `docsDigest` for `root`.
- * Returns `null` when git inspection or file reading fails so callers fail open
- * to running checks instead of fabricating a cache hit.
+ * Compute deterministic SHA-256 `codeDigest`, `docsDigest`, and `proseDigest`
+ * for `root`. Returns `null` when git inspection or file reading fails so
+ * callers fail open to running checks instead of fabricating a cache hit.
  */
 export function computeCloseoutDigests(root: string): CloseoutDigests | null {
   try {
@@ -234,7 +247,14 @@ export function computeCloseoutDigests(root: string): CloseoutDigests | null {
     ]
     const docsDigest = hashFileList(root, docsFiles, 'docs-schema:1\0')
 
-    return { codeDigest, docsDigest }
+    const proseFiles = [
+      ...listGitPaths(root, PROSE_FIXED_ROOTS),
+      ...rootMdOnDisk,
+      ...rootMdGit,
+    ]
+    const proseDigest = hashFileList(root, proseFiles, 'prose-schema:1\0')
+
+    return { codeDigest, docsDigest, proseDigest }
   } catch {
     return null
   }
@@ -243,6 +263,10 @@ export function computeCloseoutDigests(root: string): CloseoutDigests | null {
 function isStringRecord(value: unknown): value is Record<string, string> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   return Object.values(value).every(v => typeof v === 'string')
+}
+
+function fullPassedDigest(commandKey: string, digests: CloseoutDigests): string {
+  return PROSE_DIGEST_COMMANDS.has(commandKey) ? digests.proseDigest : digests.docsDigest
 }
 
 export function readReceipt(storeRoot: string, codeDigest: string): CloseoutReceiptFile | null {
@@ -299,7 +323,7 @@ export function hasCommandReceipt(
   if (isCodeOnlyCommand(commandKey)) {
     return Boolean(receipt.codePassed[commandKey])
   }
-  return Boolean(receipt.fullPassed[`${digests.docsDigest}::${commandKey}`])
+  return Boolean(receipt.fullPassed[`${fullPassedDigest(commandKey, digests)}::${commandKey}`])
 }
 
 export function recordCommandReceipt(
@@ -321,10 +345,10 @@ export function recordCommandReceipt(
   if (isCodeOnlyCommand(commandKey)) {
     existing.codePassed[commandKey] = stamp
   } else {
-    existing.fullPassed[`${digests.docsDigest}::${commandKey}`] = stamp
+    existing.fullPassed[`${fullPassedDigest(commandKey, digests)}::${commandKey}`] = stamp
   }
   if (DOC_MAPS_PROVIDERS.has(commandKey)) {
-    existing.fullPassed[`${digests.docsDigest}::${DOC_MAPS_RECEIPT_KEY}`] = stamp
+    existing.fullPassed[`${digests.proseDigest}::${DOC_MAPS_RECEIPT_KEY}`] = stamp
   }
   const impliedVerify = VERIFY_SUPERSET_IMPLIES[commandKey]
   if (impliedVerify) {

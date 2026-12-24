@@ -3,8 +3,8 @@
  * Reproduce a bug card's red→green proof.
  *
  *   node tools/backlog/prove-red.ts <card-id> [--json] [--keep]
- *   node tools/backlog/prove-red.ts --batch <card-id>... [--json] [--keep]
- *   node tools/backlog/prove-red.ts --cards-from <file> [--json] [--keep]
+ *   node tools/backlog/prove-red.ts --batch <card-id>... [--json] [--keep] [--write-cards]
+ *   node tools/backlog/prove-red.ts --cards-from <file> [--json] [--keep] [--write-cards]
  *
  * The card's `## 红绿证据` carries a reverse `diff` of the fix and its
  * `- 永久回归: <file> :: <title>` names the test. This command:
@@ -13,13 +13,15 @@
  *   3. applies the reverse patch and runs the named test — it MUST fail;
  *   4. removes the worktree and runs the same test on the clean tree — it MUST pass.
  *
- * It is the reviewer's check, not a writer: nothing in the main tree changes.
+ * Default is the reviewer's check: nothing in the main tree changes.
+ * `--write-cards` is the opt-in writer for live cards' mutation lines.
  *
  * `--batch` feeds every card through ONE worktree and ONE Vitest instance
  * (watch mode, driven programmatically): the clean tree is every card's GREEN,
- * then each card's own reverse patch is applied for its RED and reset before
- * the next card. Per-card proof is unchanged; the per-card process and
- * worktree cost is not paid.
+ * then identical reverse patches share one apply while each card still runs
+ * its own named test for RED. Different patches stay serial and reset between
+ * buckets. `--write-cards` writes a per-card mutation line with RED and GREEN.
+ * Per-card proof is unchanged; the per-card process and worktree cost is not paid.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -64,6 +66,8 @@ export interface ProveRedResult {
 export interface ProveRedBatchResult {
   ok: true
   cards: ProveRedResult[]
+  /** Card ids that shared one reverse-patch apply, in first-seen order. */
+  buckets: string[][]
   worktree?: string | undefined
 }
 
@@ -297,6 +301,41 @@ function writePatch(tmpRoot: string, name: string, patch: string): string {
   return file
 }
 
+/** Group cards whose reverse-patch text is identical; different patches stay separate. */
+export function bucketIdenticalPatches(targets: readonly { id: string; patch: string }[]): string[][] {
+  const buckets: string[][] = []
+  const indexByPatch = new Map<string, number>()
+  for (const target of targets) {
+    const existing = indexByPatch.get(target.patch)
+    if (existing === undefined) {
+      indexByPatch.set(target.patch, buckets.length)
+      buckets.push([target.id])
+    } else {
+      buckets[existing]?.push(target.id)
+    }
+  }
+  return buckets
+}
+
+function liveCardPath(root: string, id: string): string {
+  const card = readCard(root, id)
+  if (!card) throw new Error(`card not found: ${id}`)
+  if (card.file.includes(`${path.sep}_archive${path.sep}`)) {
+    throw new Error(`${id}: --write-cards refuses archived cards`)
+  }
+  return card.file
+}
+
+/** Write an extractBugProveRedNote-valid mutation line onto a live card. */
+export function writeProveRedMutation(root: string, id: string): void {
+  const file = liveCardPath(root, id)
+  const text = fs.readFileSync(file, 'utf8')
+  const mutation = `\`pnpm backlog:prove-red ${id}\` RED GREEN`
+  if (!/^- 变异:/m.test(text)) throw new Error(`${id}: ## 红绿证据 needs 变异`)
+  const next = text.replace(/^- 变异:.*$/m, `- 变异: ${mutation}`)
+  fs.writeFileSync(file, next, 'utf8')
+}
+
 export function proveRed(root: string, id: string, { keep = false }: { keep?: boolean } = {}): ProveRedResult {
   const target = proofTarget(root, id)
   const { worktree, tmpRoot } = addProofWorktree(root)
@@ -432,13 +471,15 @@ function sink(): Writable {
 
 /**
  * Prove many cards with ONE throwaway worktree and ONE Vitest instance.
- * The clean tree is the GREEN baseline; each card's own reverse patch is then
- * applied in turn for its RED, reset, and the clean state re-checked at the end.
+ * The clean tree is the GREEN baseline; identical reverse patches share one
+ * apply while each card still runs its own named test for RED. Different
+ * patches stay serial, reset between buckets, and the clean state is re-checked
+ * at the end.
  */
 export async function proveRedBatch(
   root: string,
   ids: readonly string[],
-  { keep = false }: { keep?: boolean } = {},
+  { keep = false, writeCards = false }: { keep?: boolean; writeCards?: boolean } = {},
 ): Promise<ProveRedBatchResult> {
   if (ids.length === 0) throw new Error('batch prove-red needs at least one card id')
   const targets = [...new Set(ids)].map(id => proofTarget(root, id))
@@ -450,7 +491,13 @@ export async function proveRedBatch(
 
   const { worktree, tmpRoot } = addProofWorktree(root)
   const patchDir = fs.mkdtempSync(path.join(tmpRoot, 'prove-red-batch-'))
-  const patchFiles = targets.map((target, index) => writePatch(patchDir, `${index}.patch`, target.patch))
+  const buckets = bucketIdenticalPatches(targets)
+  const byId = new Map(targets.map(target => [target.id, target]))
+  const patchFiles = buckets.map((bucket, index) => {
+    const target = byId.get(bucket[0] ?? '')
+    if (!target) throw new Error('batch prove-red bucket is empty')
+    return writePatch(patchDir, `${index}.patch`, target.patch)
+  })
   const failures: string[] = []
   const reds = new Map<string, CardTestState>()
   let vitest: Vitest | undefined
@@ -477,8 +524,11 @@ export async function proveRedBatch(
     for (const item of clean) failures.push(`${item.id}: ${item.problem}`)
     const blocked = new Set(clean.map(item => item.id))
 
-    for (const [index, target] of targets.entries()) {
-      if (blocked.has(target.id)) continue
+    for (const [index, bucket] of buckets.entries()) {
+      const runnable = bucket.filter(id => !blocked.has(id))
+      if (runnable.length === 0) continue
+      const members = runnable.map(id => byId.get(id)).filter((target): target is ProofTarget => Boolean(target))
+      const touched = [...new Set(members.flatMap(target => target.touched))]
       try {
         const checked = run('git', ['apply', '--check', patchFiles[index] ?? ''], worktree)
         if (checked.status !== 0) {
@@ -486,22 +536,28 @@ export async function proveRedBatch(
         }
         const applied = run('git', ['apply', patchFiles[index] ?? ''], worktree)
         if (applied.status !== 0) throw new Error(`git apply failed: ${applied.out}`)
-        invalidateTouched(vitest, worktree, target.touched)
-        vitest.setGlobalTestNamePattern(escapeRegex(target.title))
-        await vitest.runTestFiles([target.file], false)
-        const state = titleState(vitest, worktree, target)
-        if (state.failed.length === 0) {
-          throw new Error(state.passed > 0
-            ? 'the named test passed with the reverse patch applied; it does not bite'
-            : `vitest executed 0 tests for the permanent regression "${target.title}"`)
+        invalidateTouched(vitest, worktree, touched)
+        for (const target of members) {
+          try {
+            vitest.setGlobalTestNamePattern(escapeRegex(target.title))
+            await vitest.runTestFiles([target.file], false)
+            const state = titleState(vitest, worktree, target)
+            if (state.failed.length === 0) {
+              throw new Error(state.passed > 0
+                ? 'the named test passed with the reverse patch applied; it does not bite'
+                : `vitest executed 0 tests for the permanent regression "${target.title}"`)
+            }
+            reds.set(target.id, state.failed[0] as CardTestState)
+          } catch (error) {
+            failures.push(`${target.id}: ${errorMessageOf(error)}`)
+          }
         }
-        reds.set(target.id, state.failed[0] as CardTestState)
       } catch (error) {
-        failures.push(`${target.id}: ${errorMessageOf(error)}`)
+        for (const id of runnable) failures.push(`${id}: ${errorMessageOf(error)}`)
       } finally {
         // A reset (not `git apply -R`) leaves the worktree at HEAD after any failure.
-        resetTouched(worktree, target.touched)
-        invalidateTouched(vitest, worktree, target.touched)
+        resetTouched(worktree, touched)
+        invalidateTouched(vitest, worktree, touched)
       }
     }
 
@@ -524,7 +580,10 @@ export async function proveRedBatch(
       red: { status: 1, first: reds.get(target.id)?.first ?? 'named test failed' },
       green: { status: 0 },
     }))
-    return { ok: true, cards, worktree: keep ? worktree : undefined }
+    if (writeCards) {
+      for (const target of targets) writeProveRedMutation(root, target.id)
+    }
+    return { ok: true, cards, buckets, worktree: keep ? worktree : undefined }
   } finally {
     if (vitest) await vitest.close()
     process.chdir(previousCwd)
@@ -540,6 +599,7 @@ export interface ProveRedCliArgs {
   json: boolean
   keep: boolean
   batch: boolean
+  writeCards: boolean
 }
 
 /** Parse the single and batch forms; `--cards-from` reads one id per line (or whitespace-separated). */
@@ -548,11 +608,13 @@ export function parseProveRedArgs(argv: readonly string[]): ProveRedCliArgs {
   let json = false
   let keep = false
   let batch = false
+  let writeCards = false
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index] ?? ''
     if (arg === '--json') json = true
     else if (arg === '--keep') keep = true
     else if (arg === '--batch') batch = true
+    else if (arg === '--write-cards') writeCards = true
     else if (arg === '--cards-from') {
       const file = argv[index + 1]
       if (!file) throw new Error('--cards-from needs a file path')
@@ -566,13 +628,13 @@ export function parseProveRedArgs(argv: readonly string[]): ProveRedCliArgs {
     } else if (arg.startsWith('--')) throw new Error(`unknown option: ${arg}`)
     else ids.push(arg)
   }
-  return { ids, json, keep, batch }
+  return { ids, json, keep, batch, writeCards }
 }
 
 const USAGE = [
-  'usage: node tools/backlog/prove-red.ts <card-id> [--json] [--keep]',
-  '       node tools/backlog/prove-red.ts --batch <card-id>... [--json] [--keep]',
-  '       node tools/backlog/prove-red.ts --cards-from <file> [--json] [--keep]',
+  'usage: node tools/backlog/prove-red.ts <card-id> [--json] [--keep] [--write-cards]',
+  '       node tools/backlog/prove-red.ts --batch <card-id>... [--json] [--keep] [--write-cards]',
+  '       node tools/backlog/prove-red.ts --cards-from <file> [--json] [--keep] [--write-cards]',
 ].join('\n')
 
 function printCard(result: ProveRedResult): void {
@@ -592,7 +654,10 @@ if (isMain) {
         return
       }
       if (options.batch || options.ids.length > 1) {
-        const result = await proveRedBatch(repoRoot(), options.ids, { keep: options.keep })
+        const result = await proveRedBatch(repoRoot(), options.ids, {
+          keep: options.keep,
+          writeCards: options.writeCards,
+        })
         // Vitest's reporter sets process.exitCode=1 on each RED run and never
         // resets it when the later clean run passes; the batch outcome is ours.
         process.exitCode = 0
@@ -605,6 +670,7 @@ if (isMain) {
       } else {
         const id = options.ids[0] as string
         const result = proveRed(repoRoot(), id, { keep: options.keep })
+        if (options.writeCards) writeProveRedMutation(repoRoot(), id)
         if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
         else printCard(result)
       }

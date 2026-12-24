@@ -56,6 +56,9 @@ owners), never "bugs found together":
 4. Bound members and **non-members** explicitly; split if two rules are needed.
 5. One change per contract family (`--issue <primary> --carried <member>...`);
    card count is not the boundary, contract families are.
+   8–15 cards is a process heuristic, not a hard cap: do not split one
+   contract family to fit that range, and do not bucket two families into one
+   change to fill it.
 
 Record `## 修复编组` on every card (`solo` or `cluster`, `共同契约`, `同组`,
 `不并组`), mirror `carried_issues` in `proposal.md#Decomposition`, and add a
@@ -165,9 +168,17 @@ Graduate the class, not the symptom: answer `删掉了哪份事实副本或调�
 - **Targeted while implementing; one routed closeout at the end**: run
   `pnpm verify:closeout` / `pnpm closeout -- --apply` once after the last edit
   and review approval.
+- **Default closeout entry**: `pnpm closeout -- --apply`. `pnpm openspec:archive`
+  with `--close` remains legal. A successful change archive is not proof that
+  every carried card closed; `skippedCarried` names cards that stayed live.
+- **Pack lanes stay per change**: a change that touches pack `src`/`scripts`
+  still records `test:spec` + `test:e2e`. There is no wave-closeout shortcut.
 - **Scripted evidence**: `pnpm backlog:reverse-patch`, `pnpm closeout --
-  --sync-record`, and `pnpm backlog:prove-red --batch`. Titles starting with
-  `--` are supported.
+  --sync-record`, `pnpm backlog:reverse-patch --write`, and
+  `pnpm backlog:prove-red --batch --write-cards`. Identical reverse patches may
+  share one apply; each card still runs its own named test for RED then GREEN.
+  Different patches on the same file stay serial. Titles starting with `--`
+  are supported.
 
 ## Stop conditions
 

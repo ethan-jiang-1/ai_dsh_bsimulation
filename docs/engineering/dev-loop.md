@@ -126,7 +126,8 @@ pnpm openspec:archive <name> [--skip-specs] [--issue <card-id>] \
   [--close --review agent|user|skipped --reviewer <who> --note <why>]
 pnpm openspec:index          # regenerate archive/INDEX.md after archive
 pnpm backlog:new issue|bug|research --slug <slug>
-pnpm backlog:reverse-patch <card-id>   # card-scoped reverse patch, git-apply-checked
+pnpm backlog:reverse-patch <card-id> [--write]   # card-scoped reverse patch; --write refreshes the live fence
+pnpm backlog:prove-red --batch <card-id>... [--write-cards]  # per-card RED then GREEN; identical patches share one apply
 pnpm backlog:status          # live cards, next action, triggers, in-flight changes
 pnpm backlog:move <id> --status <state> [--change <id>]... [--review ...]
 pnpm bsim --help
@@ -151,6 +152,10 @@ compensates for a red one.
 
 Recommended sequence: **Checkpoint Commit → Review (`pnpm closeout -- --review-packet <change>`) → single scoped `pnpm closeout -- --apply` → atomic Archive** (so review blockers never trigger a second full closeout pass, and `tooling`/`docs` changes without guarded paths can skip independent review):
 
+`pnpm closeout -- --apply` is the default closeout entry. `pnpm openspec:archive <change> --issue <card> --close --review ...` remains legal. A successful change archive does not mean every carried card closed: carried `已落修` cards missing per-card RED/GREEN stay in `skippedCarried` and must be named as not closed. Do not inherit the primary card's note.
+
+A change whose `影响面` touches `packages/bizsim-pack/src/` or `packages/bizsim-pack/scripts/` still records `test:spec` + `test:e2e` on that change. There is no wave-closeout gate that lets one change skip those lanes because a sibling change already ran them.
+
 - docs updated to now;
 - `openspec/rejected/` reconciled (`Checked rejected:` / `Supersedes:` / `Promote to openspec/rejected/:`);
 - run `pnpm closeout -- --sync-record <change>` to derive `影响面`, `归属文件`, `实际跑了什么` (verified receipts only), and `未执行的检查` without overwriting judgment fields;
@@ -167,6 +172,7 @@ Recommended sequence: **Checkpoint Commit → Review (`pnpm closeout -- --review
 - review recorded on the card (`review: agent|user|skipped` + `reviewed` +
   `reviewer` + `review_note`); `skipped` never written as verified;
 - carried `已落修` bug cards close only with per-card `backlog:prove-red` RED/GREEN evidence (`R-050`), never inheriting the primary card's generic note;
+- `skippedCarried` on closeout/archive stdout names carried cards that stayed live; a non-empty skip list is not "all closed";
 - the card and its carrier archive in one closeout (`pnpm closeout -- --apply` or `pnpm openspec:archive <change> --issue <card> --close --review ...`), regenerating `INDEX.md` and checking `pnpm openspec:check`;
 - when the archived change is superseded/amended or load-bearing,
   update `openspec/changes/archive/STATUS.md`; the gate audits its names,

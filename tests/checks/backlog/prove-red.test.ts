@@ -281,13 +281,75 @@ test('prove-red --batch names the card whose reverse patch does not bite', async
   }
 })
 
+const OTHER_PATCH = [
+  '--- a/guard.mjs',
+  '+++ b/guard.mjs',
+  '@@ -1 +1 @@',
+  '-export const guard = true;',
+  '+export const guard = false; // other-card',
+].join('\n')
+
+test('prove-red --batch shares one apply for identical patches and keeps different patches serial', async () => {
+  const root = repo()
+  try {
+    write(root, '_backlog/bugs/bug-dash.md', card().replace('a guard bites', DASH_TITLE))
+    write(root, '_backlog/bugs/bug-other.md', card(OTHER_PATCH).replaceAll('bug-guard', 'bug-other'))
+    const result = await proveRedBatch(root, ['bug-guard', 'bug-dash', 'bug-other'])
+    assert.equal(result.ok, true)
+    assert.deepEqual(result.cards.map(item => item.card), ['bug-guard', 'bug-dash', 'bug-other'])
+    for (const item of result.cards) {
+      assert.match(item.red.first, /bites/)
+      assert.equal(item.green.status, 0)
+    }
+    assert.deepEqual(result.buckets, [
+      ['bug-guard', 'bug-dash'],
+      ['bug-other'],
+    ])
+    assert.equal(fs.readFileSync(path.join(root, 'guard.mjs'), 'utf8'), 'export const guard = true;\n')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('prove-red --write-cards writes a per-card RED/GREEN mutation line', async () => {
+  const root = repo()
+  try {
+    write(root, '_backlog/bugs/bug-dash.md', card().replace('a guard bites', DASH_TITLE).replaceAll('bug-guard', 'bug-dash'))
+    const beforeDash = fs.readFileSync(path.join(root, '_backlog/bugs/bug-dash.md'), 'utf8')
+    await proveRedBatch(root, ['bug-guard', 'bug-dash'], { writeCards: true })
+    const guardCard = fs.readFileSync(path.join(root, '_backlog/bugs/bug-guard.md'), 'utf8')
+    const dashCard = fs.readFileSync(path.join(root, '_backlog/bugs/bug-dash.md'), 'utf8')
+    const guardEvidence = redGreenEvidence(guardCard)
+    const dashEvidence = redGreenEvidence(dashCard)
+    assert.ok(guardEvidence?.mutation)
+    assert.ok(dashEvidence?.mutation)
+    assert.match(guardEvidence.mutation, /backlog:prove-red/)
+    assert.match(guardEvidence.mutation, /\bRED\b/)
+    assert.match(guardEvidence.mutation, /\bGREEN\b/)
+    assert.match(guardEvidence.mutation, /bug-guard/)
+    assert.doesNotMatch(guardEvidence.mutation, /bug-dash/)
+    assert.match(dashEvidence.mutation, /backlog:prove-red/)
+    assert.match(dashEvidence.mutation, /\bRED\b/)
+    assert.match(dashEvidence.mutation, /\bGREEN\b/)
+    assert.match(dashEvidence.mutation, /bug-dash/)
+    assert.doesNotMatch(dashEvidence.mutation, /bug-guard/)
+    assert.notEqual(dashCard, beforeDash)
+    assert.equal(guardEvidence.patch, PATCH)
+    assert.equal(dashEvidence.patch, PATCH)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('parseProveRedArgs accepts --batch ids and --cards-from lines', () => {
   assert.deepEqual(parseProveRedArgs(['--batch', 'bug-a', 'bug-b', '--json']), {
     ids: ['bug-a', 'bug-b'],
     json: true,
     keep: false,
     batch: true,
+    writeCards: false,
   })
+  assert.equal(parseProveRedArgs(['--batch', 'bug-a', '--write-cards']).writeCards, true)
   const dir = fs.mkdtempSync(path.join(realTmp(), 'bsim-prove-args-'))
   try {
     const list = path.join(dir, 'cards.txt')
