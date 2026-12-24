@@ -1,67 +1,71 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: gate
 fix: round8-pack-gate-truth
-family: unanchored-string-match
+family: handwritten-yaml-rewrite
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-pack-gate
+review_note: pnpm backlog:prove-red BUG-1174-pack-config-clobber-flow-style-invisible → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1176: zero-approval SCAN_PATTERNS require an unquoted key: "approval": never passes
+# BUG-1174: Flow-style YAML row/config is invisible to the new config-clobber check (session-query-sqlite openAt drop passes)
 
 ## 症状
 
-shipped preset patch 里合法的 YAML `"approval": never` / `'approval': never` / JSON
-`{"approval":"never"}` 都通过 `checkZeroApproval`（ok=true）；未加引号才被抓。host patch loader 把引号
-mapping key 当普通字符串 `approval`。一个真实 override（如 permission.presets.workspace-write +
-`approval: never`）没有 `danger-full-access` token，没有别的东西会抓它。
+`- id: session-query-sqlite\n  config: {path: ':memory:'}` 以及
+`- { id: session-query-sqlite, config: { path: ':memory:' } }` 丢掉 vendor 的 `openAt`，但
+`checkPack` 返回 `ok=true`。引号 `"config"` key 同样不可见。Host YAML 接受这些形状，`applyPatches`
+整块赋值 `config`。
 
 ```text
-plain                      ok=false …
-quoted key                 ok=true
-single-quoted key          ok=true
-json                       ok=true
+### flow — flow-style config map … observed: ok=true
+### flowrow — flow-style patch row … observed: ok=true
+### quotedconfig — quoted "config" key … observed: ok=true
 ```
 
 ## 根因
 
-`checks/gates/zero-approval.ts` 的 `/\bapproval\s*:\s*['"]?never['"]?\b/i` 只允许 value 两侧引号；
-`SCAN_TOKENS` 里没有 `never`。引号 key 的 `"approval": never` 不匹配。
+`checks/gates/pack.ts` 的 config 正则只匹配 block-style `/^config\s*:\s*(?:#.*)?$/`；flow row 既不匹配
+`ROW_ID_RE` 也不匹配 `TOP_LEVEL_ROW_ID_RE`；带引号的 `"config":` key 也不匹配。
 
-owner: `checks/gates/zero-approval.ts`（`SCAN_PATTERNS`）。
+owner: `checks/gates/pack.ts`（`collectRowConfigKeys` / `collectRowIds`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/gate-regressions/zero-approval-quoted.mts
-# actual: quoted key / single-quoted key / json 都 ok=true
+pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts flow
+pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts flowrow
+pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts quotedconfig
 ```
 
 ## 本该红的检查
 
-新 zero-approval 测试只写 unquoted `approval: never` + `bypassPermissions`。
+新测试只用 block style；flow 测试只覆盖 `name:` 扫描，不覆盖 config。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The pack patch gate reads YAML row configs structurally (block scalars, list-valued fields, flow style, quoted keys), uses last-row-wins and contains row ids to real entry-level rows; zero-approval scan accepts quoted YAML keys.
 - 同组: BUG-1173, BUG-1174, BUG-1175, BUG-1176, BUG-1196, BUG-1197, BUG-1198
-- 类别: unanchored-string-match
+- 类别: handwritten-yaml-rewrite
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/gates/round8-pack-gate-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/round8-pack-gate-truth.test.ts` :: `rejects a quoted approval: never key in a shipped carrier`
-- 保持绿色: 未加引号的既有样例仍被拒。
+- 永久回归: `tests/checks/gates/round8-pack-gate-truth.test.ts` :: `rejects flow-style config and flow-style rows that drop upstream config keys`
+- 保持绿色: block-style 检查不变。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects a quoted approval: never key in a shipped carrier" tests/checks/gates/round8-pack-gate-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects flow-style config and flow-style rows that drop upstream config keys" tests/checks/gates/round8-pack-gate-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1176-zero-approval-quoted-key-gap` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1174-pack-config-clobber-flow-style-invisible` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/checks/gates/pack.ts a/checks/gates/pack.ts
@@ -276,6 +280,6 @@ index 082cc327..9b8bd353 100644
 
 ## 修复关联
 
-- `checks/gates/zero-approval.ts`
+- `checks/gates/pack.ts`
 - 来源：Round 8 gate-regressions hunter。
 - 回归: `tests/checks/gates/round8-pack-gate-truth.test.ts`

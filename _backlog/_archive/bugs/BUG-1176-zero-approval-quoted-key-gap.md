@@ -1,59 +1,71 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P1
 source: gate
 fix: round8-pack-gate-truth
-family: handwritten-yaml-rewrite
+family: unanchored-string-match
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-pack-gate
+review_note: pnpm backlog:prove-red BUG-1176-zero-approval-quoted-key-gap → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1197: collectRowConfigKeys unions duplicate top-level rows, masking the last (clobbering) row
+# BUG-1176: zero-approval SCAN_PATTERNS require an unquoted key: "approval": never passes
 
 ## 症状
 
-两条 `session-query-sqlite` 行（第一条 path+openAt，第二条只 path）按顺序应用后 openAt 已丢，
-`checkPack` 却 `ok=true`；单行对照是 ok=false。host 按顺序应用 patch，最后一行生效。
+shipped preset patch 里合法的 YAML `"approval": never` / `'approval': never` / JSON
+`{"approval":"never"}` 都通过 `checkZeroApproval`（ok=true）；未加引号才被抓。host patch loader 把引号
+mapping key 当普通字符串 `approval`。一个真实 override（如 permission.presets.workspace-write +
+`approval: never`）没有 `danger-full-access` token，没有别的东西会抓它。
 
 ```text
-### dup — duplicate top-level rows: the union of keys masks the last (clobbering) row (false pass)
-expected: ok=false (final row dropped openAt) — but checkPack returns ok=true
-observed: ok=true
+plain                      ok=false …
+quoted key                 ok=true
+single-quoted key          ok=true
+json                       ok=true
 ```
 
 ## 根因
 
-`checks/gates/pack.ts` 的 `collectRowConfigKeys` 按 id 合并多次出现（union），而不是 last-wins。
+`checks/gates/zero-approval.ts` 的 `/\bapproval\s*:\s*['"]?never['"]?\b/i` 只允许 value 两侧引号；
+`SCAN_TOKENS` 里没有 `never`。引号 key 的 `"approval": never` 不匹配。
+
+owner: `checks/gates/zero-approval.ts`（`SCAN_PATTERNS`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts dup
+pnpm exec tsx runtime/bughunt/gate-regressions/zero-approval-quoted.mts
+# actual: quoted key / single-quoted key / json 都 ok=true
 ```
 
 ## 本该红的检查
 
-clobber 测试只有单行。
+新 zero-approval 测试只写 unquoted `approval: never` + `bypassPermissions`。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The pack patch gate reads YAML row configs structurally (block scalars, list-valued fields, flow style, quoted keys), uses last-row-wins and contains row ids to real entry-level rows; zero-approval scan accepts quoted YAML keys.
 - 同组: BUG-1173, BUG-1174, BUG-1175, BUG-1176, BUG-1196, BUG-1197, BUG-1198
-- 类别: handwritten-yaml-rewrite
+- 类别: unanchored-string-match
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/gates/round8-pack-gate-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/round8-pack-gate-truth.test.ts` :: `treats duplicate top-level rows as last-wins in the config clobber check`
+- 永久回归: `tests/checks/gates/round8-pack-gate-truth.test.ts` :: `rejects a quoted approval: never key in a shipped carrier`
+- 保持绿色: 未加引号的既有样例仍被拒。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "treats duplicate top-level rows as last-wins in the config clobber check" tests/checks/gates/round8-pack-gate-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects a quoted approval: never key in a shipped carrier" tests/checks/gates/round8-pack-gate-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1197-pack-config-duplicate-rows-union` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1176-zero-approval-quoted-key-gap` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/checks/gates/pack.ts a/checks/gates/pack.ts
@@ -268,6 +280,6 @@ index 082cc327..9b8bd353 100644
 
 ## 修复关联
 
-- `checks/gates/pack.ts`
+- `checks/gates/zero-approval.ts`
 - 来源：Round 8 gate-regressions hunter。
 - 回归: `tests/checks/gates/round8-pack-gate-truth.test.ts`

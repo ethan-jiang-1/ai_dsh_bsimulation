@@ -1,46 +1,51 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: gate
 fix: round8-pack-gate-truth
 family: handwritten-yaml-rewrite
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-pack-gate
+review_note: pnpm backlog:prove-red BUG-1175-pack-vendor-config-keys-union-preset-rows → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1174: Flow-style YAML row/config is invisible to the new config-clobber check (session-query-sqlite openAt drop passes)
+# BUG-1175: vendorWebRowConfigKeys unions preset-internal row ids into the top-level set, rejecting a valid tool-subagent override
 
 ## 症状
 
-`- id: session-query-sqlite\n  config: {path: ':memory:'}` 以及
-`- { id: session-query-sqlite, config: { path: ':memory:' } }` 丢掉 vendor 的 `openAt`，但
-`checkPack` 返回 `ok=true`。引号 `"config"` key 同样不可见。Host YAML 接受这些形状，`applyPatches`
-整块赋值 `config`。
+合法顶层 `- id: tool-subagent` 保留 base config `{provider: spawn, toolName: subagent}`，却被
+`checkPack` 报 dropping `modelDiscovery,modelSelection`。这些 key 只存在于 preset 内部的副本
+（`web-app/presets/standard.patch.yml` 的 `config.plugins` 里），base 全局行
+（`base/cordis.patch.yml`）只有 provider/toolName；`preset-standard` 不是 `group:true`，
+它的 config.plugins 是数据不是全局 entry。
 
 ```text
-### flow — flow-style config map … observed: ok=true
-### flowrow — flow-style patch row … observed: ok=true
-### quotedconfig — quoted "config" key … observed: ok=true
+### subagent — tool-subagent: vendor key union includes preset-internal copies (false fail on a valid pack)
+expected: ok=true (base row config preserved) — but checkPack returns ok=false
+observed: ok=false
+  … drops upstream key(s) modelDiscovery, modelSelection …
 ```
 
 ## 根因
 
-`checks/gates/pack.ts` 的 config 正则只匹配 block-style `/^config\s*:\s*(?:#.*)?$/`；flow row 既不匹配
-`ROW_ID_RE` 也不匹配 `TOP_LEVEL_ROW_ID_RE`；带引号的 `"config":` key 也不匹配。
+`checks/gates/pack.ts` 的 `vendorWebRowConfigKeys` 对 preset patch 文件跑
+`collectRowConfigKeys(..., false)`，`ROW_ID_RE` 不看缩进，按裸 id 合并——preset 内部行混进顶层 id 集合。
 
-owner: `checks/gates/pack.ts`（`collectRowConfigKeys` / `collectRowIds`）。
+owner: `checks/gates/pack.ts`（`vendorWebRowConfigKeys` / `ROW_ID_RE`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts flow
-pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts flowrow
-pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts quotedconfig
+pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts subagent
+# actual: observed: ok=false
 ```
 
 ## 本该红的检查
 
-新测试只用 block style；flow 测试只覆盖 `name:` 扫描，不覆盖 config。
+新测试只练 `ui-chat`（无 vendor config、无 preset 同名）；没有顶层 id 与 preset 内部 id 同名的用例。
 
 ## 修复编组
 
@@ -54,14 +59,14 @@ pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts quotedconfig
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/round8-pack-gate-truth.test.ts` :: `rejects flow-style config and flow-style rows that drop upstream config keys`
-- 保持绿色: block-style 检查不变。
+- 永久回归: `tests/checks/gates/round8-pack-gate-truth.test.ts` :: `accepts a top-level tool-subagent override that preserves the base config keys`
+- 保持绿色: 真正丢 base key 的 override 仍被报错。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects flow-style config and flow-style rows that drop upstream config keys" tests/checks/gates/round8-pack-gate-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "accepts a top-level tool-subagent override that preserves the base config keys" tests/checks/gates/round8-pack-gate-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1174-pack-config-clobber-flow-style-invisible` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1175-pack-vendor-config-keys-union-preset-rows` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/checks/gates/pack.ts a/checks/gates/pack.ts

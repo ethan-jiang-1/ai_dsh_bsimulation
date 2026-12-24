@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P2
 source: gate
 fix: round8-pack-gate-truth
 family: handwritten-yaml-rewrite
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-pack-gate
+review_note: pnpm backlog:prove-red BUG-1198-pack-config-quoted-key-invisible → RED → GREEN (batch, 2026-12-25)
 ---
 
 # BUG-1198: A quoted "config" key is invisible to the pack config-clobber check
