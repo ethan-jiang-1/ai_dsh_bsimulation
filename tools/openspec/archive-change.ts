@@ -129,7 +129,7 @@ function normalizeCardId(raw: string): string {
   return raw.replaceAll('`', '').trim().replace(/\.md$/i, '')
 }
 
-function isValidProveRedNote(text: string): boolean {
+export function isValidProveRedNote(text: string): boolean {
   const cleaned = text.replaceAll('`', '').trim()
   if (!cleaned || isGenericPlaceholder(cleaned) || TEMPLATE_PLACEHOLDER_RE.test(cleaned) || NEGATIVE_MUTATION_RE.test(cleaned)) {
     return false

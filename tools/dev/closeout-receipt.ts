@@ -167,6 +167,25 @@ function walkDiskFiles(baseDir: string, relPrefix: string, out: string[]): void 
   }
 }
 
+/** Gitignored nested build types read by test:spec; invisible to `vendor status`. */
+function listVendorTypeDeclarations(root: string): string[] {
+  const base = path.join(root, 'vendor/dsh/packages')
+  if (!fs.existsSync(base)) return []
+  const out: string[] = []
+  const walk = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (full.replaceAll('\\', '/').includes('/lib/types/') && entry.name.endsWith('.d.ts')) {
+        out.push(path.relative(root, full).replaceAll('\\', '/'))
+      }
+    }
+  }
+  walk(base)
+  return out
+}
+
 function hashFileList(root: string, relPaths: readonly string[], header: string): string {
   const hash = crypto.createHash('sha256')
   hash.update(header)
@@ -191,7 +210,7 @@ function hashFileList(root: string, relPaths: readonly string[], header: string)
     }
     if (st.isFile()) {
       const data = fs.readFileSync(full)
-      hash.update(`file:${rel}\0${data.length}\0`)
+      hash.update(`file:${rel}\0${st.mode & 0o7777}\0${data.length}\0`)
       hash.update(data)
       hash.update('\0')
       continue
@@ -236,7 +255,6 @@ export function computeCloseoutDigests(root: string): CloseoutDigests | null {
     }).trim()
 
     const codeHeader = `schema:1\0node:${process.version}\0vendor:${vendorStage}\0vendor-status:${vendorStatus}\0`
-    const codeDigest = hashFileList(root, codeFiles, codeHeader)
 
     const rootMdOnDisk = rootEntriesMatching(root, name => name.endsWith('.md'))
     const rootMdGit = listGitPaths(root, ['*.md']).filter(rel => !rel.includes('/'))
@@ -245,13 +263,20 @@ export function computeCloseoutDigests(root: string): CloseoutDigests | null {
       ...rootMdOnDisk,
       ...rootMdGit,
     ]
-    const docsDigest = hashFileList(root, docsFiles, 'docs-schema:1\0')
-
     const proseFiles = [
       ...listGitPaths(root, PROSE_FIXED_ROOTS),
       ...rootMdOnDisk,
       ...rootMdGit,
     ]
+    const trackedAll = listGitPaths(root, ['.'])
+    const classified = new Set([...codeFiles, ...docsFiles])
+    const unclassified = trackedAll.filter(rel => !classified.has(rel))
+    const vendorTypes = listVendorTypeDeclarations(root)
+    codeFiles.push(...unclassified, ...vendorTypes)
+    docsFiles.push(...unclassified, ...vendorTypes)
+    proseFiles.push(...unclassified, ...vendorTypes)
+    const codeDigest = hashFileList(root, codeFiles, codeHeader)
+    const docsDigest = hashFileList(root, docsFiles, 'docs-schema:1\0')
     const proseDigest = hashFileList(root, proseFiles, 'prose-schema:1\0')
 
     return { codeDigest, docsDigest, proseDigest }

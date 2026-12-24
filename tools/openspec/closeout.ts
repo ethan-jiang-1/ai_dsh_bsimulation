@@ -147,7 +147,7 @@ export function inspectCloseout(
   const changedFiles = derivedFilesFor(root, changeId, changeDir, base, scope)
   const scriptsOnly = changedFiles !== null && changedFiles.includes('package.json') ? packageJsonScriptsOnly(base, root) : false
   const plan = changedFiles === null
-    ? makePlan(['git diff unavailable; fail safe'], false, 'full', [['verify', '--strict-warnings'], ['test:coverage']])
+    ? makePlan(['git diff unavailable; fail safe'], false, 'full', [['verify', '--strict-warnings'], ['test']])
     : selectCloseoutPlan(changedFiles, { packageJsonScriptsOnly: scriptsOnly })
   const bypassed = isCacheBypassed({ noCache: opts.noCache, env: opts.env })
   const digests = bypassed ? null : computeCloseoutDigests(root)

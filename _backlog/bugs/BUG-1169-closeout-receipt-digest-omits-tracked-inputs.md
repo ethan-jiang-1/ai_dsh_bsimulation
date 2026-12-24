@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P1
 source: toolchain
-fix: none
-family: none
+fix: round8-closeout-proof-truth
+family: runner-gate-selection-gap
 ---
 
 # BUG-1169: Closeout receipt digests omit tracked files the covered suites read (.gitignore, .nvmrc, vendor/README.md) → stale HIT
@@ -51,7 +51,13 @@ receipt 测试只在已列根目录内做 fixture，从不走 root dotfile 或 `
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: Closeout receipts and prove-red tooling must digest every input the covered suites read and parse patch/card evidence structurally.
+- 同组: BUG-1169, BUG-1170, BUG-1171, BUG-1172, BUG-1193, BUG-1194, BUG-1195
+- 类别: runner-gate-selection-gap
+- 第几轮: 3
+- 升格: input-space-matrix
+- 升格资产: tests/checks/dev/round8-closeout-proof-truth.test.ts
 
 ## 修好判据
 

@@ -23,7 +23,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 |---|---|---|
 | `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `backlog-history`, `closeout-probe`, `defect-class`, `dev-incident`, `escape-rate`, `openspec-history`, `round8-defect-class-truth`, `run-audit`, `surface-audit` |
 | `backlog/` | `tools/backlog/` | `backlog-card`, `backlog-gc`, `backlog-move`, `backlog-new`, `prove-red`, `reverse-patch` |
-| `dev/` | `tools/dev/` | `bootstrap`, `closeout-receipt`, `dev-headless`, `docs-lane`, `dev-instance`, `e2e-sandbox`, `fresh-start`, `gui-permission-mode`, `node-version`, `pre-push`, `pre-push-route`, `run-silent`, `runtime-clean`, `worktree` |
+| `dev/` | `tools/dev/` | `bootstrap`, `closeout-receipt`, `dev-headless`, `docs-lane`, `dev-instance`, `e2e-sandbox`, `fresh-start`, `gui-permission-mode`, `node-version`, `pre-push`, `pre-push-route`, `run-silent`, `runtime-clean`, `worktree`, `round8-closeout-proof-truth` |
 | `e2e/` | `probes/e2e/` | `cdp-harness`, `dom-replay-geometry`, `e2e-preflight`, `inspector-dump`, `page-fixture`, `probe-report`, `probes-ia` |
 | `eval/` | `probes/eval/` | `eval-oracle`, `eval-runner`, `eval-self-check`, `eval-stats`, `oracle-ecg`, `round8-eval-report-truth` |
 | `gates/` | `checks/gates/` | `baseline-guard`, `charter-detectors`, `complexity`, `dependency-direction`, `doc-maps`, `document-only`, `framework`, `gate-red-proofs`, `language-discipline`, `lint`, `lint-and-dup`, `lint-ruleset`, `openspec-flow`, `readme-limitations`, `rejected`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `surface-source`, `terms`, `ts-structural-guards`, `verify-export-jsdoc`, `verify-node-next-types`, `zero-approval`, `round8-pack-gate-truth` |

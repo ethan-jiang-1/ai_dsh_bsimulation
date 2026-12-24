@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url'
 import { startVitest, type RunnerTask, type Vitest } from 'vitest/node'
 import { formatScalar, repoRoot } from '../../checks/gates/lib.ts'
 import { errorMessageOf } from '../lib/errors.ts'
-import { permanentRegression, readCard, redGreenEvidence } from './card.ts'
+import { field, permanentRegression, readCard, redGreenEvidence, section } from './card.ts'
 
 /** One child process: its exit status (-1 when it never started) and merged output. */
 export interface RunResult {
@@ -213,9 +213,15 @@ function linkWorktreeSupport(root: string, worktree: string, needsVendorSymlink:
   fs.symlinkSync(srcVendor, dstVendor, process.platform === 'win32' ? 'junction' : 'dir')
 }
 
-function patchPaths(patch: string): string[] {
+export function patchPaths(patch: string): string[] {
   const paths = new Set<string>()
+  // Only the file-header lines before a hunk are paths. Hunk content can itself
+  // start with `-- ` (`--- note` after a removal) and must not become a path.
+  let inHunk = false
   for (const line of patch.split('\n')) {
+    if (line.startsWith('diff --git ')) { inHunk = false; continue }
+    if (line.startsWith('@@')) { inHunk = true; continue }
+    if (inHunk) continue
     const match = line.match(/^(?:---|\+\+\+)\s+(?:[ab]\/)?(.+?)\s*$/)
     if (!match) continue
     const value = (match[1] ?? '').trim()
@@ -330,10 +336,30 @@ function liveCardPath(root: string, id: string): string {
 export function writeProveRedMutation(root: string, id: string): void {
   const file = liveCardPath(root, id)
   const text = fs.readFileSync(file, 'utf8')
-  const mutation = `\`pnpm backlog:prove-red ${id}\` RED GREEN`
-  if (!/^- 变异:/m.test(text)) throw new Error(`${id}: ## 红绿证据 needs 变异`)
-  const next = text.replace(/^- 变异:.*$/m, `- 变异: ${mutation}`)
-  fs.writeFileSync(file, next, 'utf8')
+  const body = section(text, '红绿证据')
+  if (body === null || field(body, '变异') === null) throw new Error(`${id}: ## 红绿证据 needs 变异`)
+  // The note validator rejects negative words; an id can contain one (e.g.
+  // `...-pending-...`). Use the short BUG-NNN form in that case.
+  const candidate = `\`pnpm backlog:prove-red ${id}\` RED GREEN`
+  const negative = /\b(pending|failed|todo|tbd|not run|not collected|unverified)\b|未采集|未跑/i
+  const mutation = negative.test(candidate)
+    ? `\`pnpm backlog:prove-red ${id.split('-').slice(0, 2).join('-')}\` RED GREEN`
+    : candidate
+  const lines = text.split('\n')
+  let inSection = false
+  let replaced = false
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? ''
+    if (/^##\s+红绿证据\s*$/i.test(line.trim())) { inSection = true; continue }
+    if (inSection && /^##\s+/.test(line)) break
+    if (inSection && /^[-*][ \t]*变异:/.test(line)) {
+      lines[index] = `- 变异: ${mutation}`
+      replaced = true
+      break
+    }
+  }
+  if (!replaced) throw new Error(`${id}: ## 红绿证据 needs 变异`)
+  fs.writeFileSync(file, lines.join('\n'), 'utf8')
 }
 
 export function proveRed(root: string, id: string, { keep = false }: { keep?: boolean } = {}): ProveRedResult {

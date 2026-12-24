@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P2
 source: toolchain
-fix: none
-family: none
+fix: round8-closeout-proof-truth
+family: unanchored-string-match
 ---
 
 # BUG-1193: writeProveRedMutation matches /^- 变异:/m on the whole card: rejects valid * / spaced bullets and rewrites another section
@@ -41,7 +41,13 @@ pnpm exec tsx runtime/bughunt/closeout-proof/exp-write-mutation.ts
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: Closeout receipts and prove-red tooling must digest every input the covered suites read and parse patch/card evidence structurally.
+- 同组: BUG-1169, BUG-1170, BUG-1171, BUG-1172, BUG-1193, BUG-1194, BUG-1195
+- 类别: unanchored-string-match
+- 第几轮: 3
+- 升格: input-space-matrix
+- 升格资产: tests/checks/dev/round8-closeout-proof-truth.test.ts
 
 ## 修好判据
 

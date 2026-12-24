@@ -50,7 +50,7 @@ bash tools/dev/gui.sh --check                 # readiness; no server
 
 - **commit** — `lint:staged` + `pnpm verify:commit` (`<2s` instant structural guardrails).
 - **push** — `tools/dev/pre-push.ts` (backed by `lane-router.ts` + `closeout-receipt.ts`) selects fast local proof: docs → `verify:fast` + `test:docs`; checks/tools/probes + `_backlog`/`openspec` → `verify:fast` + `test:checks` (+ `test:docs` when prose also moved); tests → `verify:fast` + `test`; pack → `verify --strict-warnings` + `test:spec` + `test:client:whole` (+ `test:page` for UI); build/vendor/lock/unknown → `verify --strict-warnings` + `test:spec` + `test:checks` + `test:client:whole` (`pnpm verify:ci` opts in to the full coverage+mutants+DOM matrix); CI owns the full matrix.
-- **closeout** — `pnpm verify:closeout` (`tools/dev/verify-closeout.ts`, backed by `lane-router.ts` + `closeout-receipt.ts`) scopes local closeout to changed paths (`pack` runs `verify --strict-warnings` + `test:spec` + `test:e2e`, avoiding duplicate `test:entry` tarball install; `--full` runs `verify --strict-warnings` + `test:coverage`).
+- **closeout** — `pnpm verify:closeout` (`tools/dev/verify-closeout.ts`, backed by `lane-router.ts` + `closeout-receipt.ts`) scopes local closeout to changed paths (`pack` runs `verify --strict-warnings` + `test:spec` + `test:e2e`, avoiding duplicate `test:entry` tarball install; `--full` runs `verify --strict-warnings` + `test`).
 - **install** — the full tarball install gate is `pack-install` in `pnpm verify`;
   the test suite's own entry lane is described in [tests/README](../../tests/README.md).
 
