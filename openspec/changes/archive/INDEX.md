@@ -90,6 +90,7 @@
 | [2026-12-23-round7-harness-gates-and-runners](2026-12-23-round7-harness-gates-and-runners/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 7 found 14 repository-side verification and tooling defects (`BUG-1114..1127`: 2 P0, 12 P1) where quality gates, test runners, backlog ledgers,… | — |
 | [2026-12-23-round7-host-fences-and-session-lifecycle](2026-12-23-round7-host-fences-and-session-lifecycle/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 7 found 13 host runtime, fence, and session lifecycle defects (`BUG-1062..1074`: 4 P0, 9 P1): - `BUG-1062` (P0): `apply_patch` Unicode NEL (`\u… | — |
 | [2026-12-23-rule-enforcer-column-and-subtraction](2026-12-23-rule-enforcer-column-and-subtraction/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | 1. **The rule ↔ enforcer column did not exist, so "this rule has no detector" was invisible.** `CHARTER.md` names an `Owner` and a `Detector` for eac… | — |
+| [2026-12-24-batch-bug-fix-closeout-contracts](2026-12-24-batch-bug-fix-closeout-contracts/proposal.md) | 2026-12-24 | — | 0 | 0 | 0 | Round 6/7 batch bug-fix closeout stayed longer than implementation. The 2026-12-24 research check recorded six contract conclusions on issue `2026-12… | — |
 
 ## Sealed epochs
 

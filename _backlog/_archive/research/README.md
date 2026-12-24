@@ -62,10 +62,11 @@
 | [2026-12-06-single-role-preset-surface/](2026-12-06-single-role-preset-surface/README.md) · 单角色零选择预设：默认直进 BizSim Lead 并隐藏预设下拉 | BizSim 只有唯一面向用户的入口角色（BizSim Lead），如何在不改 vendor/dsh 的前提下实现无需用户选择预设的「零选择（Zero-Choice）」体验？ | 1 份 | [single-role-zero-choice-preset](../issues/2026-12-06-single-role-zero-choice-preset.md)（已结） | 2026-12-06 |
 | [2026-11-12-simulation-preferences/](2026-11-12-simulation-preferences/README.md) · 推演偏好与做法 — 启动声明、默认与消费者 | 启动时哪些偏好/做法要声明；v1 最小集合、载体与消费者 | 5 份 | [run-settings](../issues/2026-11-12-run-settings.md)、[retire-new-case-form](../issues/2026-11-12-retire-new-case-form.md) | 2026-11-13 |
 
-## 流程纪律对照（6）
+## 流程纪律对照（7）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-23-batch-bug-fix-velocity/](2026-12-23-batch-bug-fix-velocity/README.md) · 批量修 Bug 效能复盘：为何 Round 6/7 批量修 bug 收尾耗时仍是实现耗时的 3-4 倍 | 为何 Round 6/7 批量修 bug 收尾耗时仍是实现耗时的 3-4 倍？如何根治反向补丁同步税、收据失效、伪批处理与工序错配，在不降门禁底线前提下实现 3x 提速？ | 4 份 | [2026-12-24-batch-bug-fix-closeout-contracts](../issues/2026-12-24-batch-bug-fix-closeout-contracts.md)（已结） | 2026-12-24 |
 | [2026-12-22-closeout-tail-anatomy/](2026-12-22-closeout-tail-anatomy/README.md) · 收尾尾部解剖：同一类收尾问题修了至少 6 次，为什么“做完之后”还要 1.5–2 小时 | 同一类收尾问题在 11-25 到 12-22 之间修了至少 6 次，为什么“做完之后”仍然要再花 1.5–2 小时？ | 2 份 | [Wave 1](../issues/2026-12-22-closeout-isolation-and-lock-fix.md)、[Wave 2](../issues/2026-12-22-closeout-tier-unification-and-receipts.md)、[Wave 3](../issues/2026-12-22-closeout-orchestrator-and-review-flow.md)、[Wave 4](../issues/2026-12-22-closeout-metabolism-and-budget-guard.md)（均已结） | 2026-12-22 |
 | [2026-12-21-round3-closeout-speed-retro/](2026-12-21-round3-closeout-speed-retro/README.md) · Round 3 收口为什么慢了 5.5 小时：时间账、根因与提速方案 | Round 3 的修复→证据→评审→归档花了 5h32m（46 bug）；时间花在哪里、如何压缩且不降质量？ | 1 份 | 用户委托（提速 playbook 已合流至 Round 3 工具与 Closeout Waves 1–4） | 2026-12-22 |
 | [2026-12-13-archive-lifecycle-and-metabolism/](2026-12-13-archive-lifecycle-and-metabolism/README.md) · 归档生命周期与自动化代谢：OpenSpec 与 backlog 归档分池分治、冷账本与 Git L2 按需直达 | OpenSpec 与 backlog 归档必然无限增长：如何设计有逻辑、不丢审计底线、且今后可自动执行的归档代谢机制，使其长期不干扰日常开发、门禁与 AI 上下文？ | 3 份 | [openspec-archive-metabolism](../issues/2026-12-13-openspec-archive-metabolism.md)、[backlog-archive-metabolism](../issues/2026-12-13-backlog-archive-metabolism.md)、[frozen-archive-rescan-cost](../issues/2026-12-13-frozen-archive-rescan-cost.md)（均已结） | 2026-12-13 |
