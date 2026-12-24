@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { isSupportedSchema, stateSchemaVersion } from '../lib/compat.ts'
+import { isSupportedSchema } from '../lib/compat.ts'
 import {
   comparisonSet,
   decisionNoteValue,
@@ -15,7 +15,7 @@ import { compareAgentPack } from '../lib/pack-id.ts'
 import { findPresentReceipt } from '../lib/present-receipt.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
 import { researchApprovalOf } from '../lib/research.ts'
-import type { RunState } from '../lib/state.ts'
+import { effectiveStateSchemaVersion, simulationMethodOf, type RunState } from '../lib/state.ts'
 import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
 import type {
   ProjectionBlocker,
@@ -55,8 +55,8 @@ function recordReadFailure(errors: string[], label: string, error: unknown): voi
   if (!errors.includes(line)) errors.push(line)
 }
 
-function collectPackCompat(state: RunState): ProjectionPackCompat {
-  const schemaVersion = stateSchemaVersion(state)
+function collectPackCompat(runDir: string, state: RunState): ProjectionPackCompat {
+  const schemaVersion = effectiveStateSchemaVersion(runDir, state)
   const recordedVersion = state.agent_pack?.version ?? null
   const acceptedVersion = state.pack_accept?.version ?? null
   const cmp = compareAgentPack(state.agent_pack, undefined, state.pack_accept)
@@ -173,12 +173,25 @@ function collectResearchState(runDir: string, errors: string[]): ProjectionResea
     }
     return { status: 'absent', urlCount: 0, approved: false }
   }
+  if (!Array.isArray(res.value.urls)) {
+    noteContentError(errors, 'research/plan.json: urls must be an array')
+  }
   const urls = Array.isArray(res.value.urls) ? res.value.urls : []
   return {
     status: typeof res.value.status === 'string' ? res.value.status : 'draft',
     urlCount: urls.length,
     approved: researchApprovalOf(runDir, res.value).approved,
   }
+}
+
+/** Record a content-shape complaint in the sink's gate sibling when it has one. */
+function noteContentError(errors: string[], line: string): void {
+  const gate = (errors as string[] & { gate?: string[] }).gate
+  if (gate) {
+    if (!gate.includes(line)) gate.push(line)
+    return
+  }
+  if (!errors.includes(line)) errors.push(line)
 }
 
 function collectPublishState(
@@ -340,18 +353,19 @@ export function collectProjectionEnrichment(
   finalInfo: { readonly exists: boolean },
   readErrors: string[],
 ): ProjectionEnrichment {
-  const packCompat = collectPackCompat(state)
+  const packCompat = collectPackCompat(runDir, state)
   const candidates = collectCandidatesState(runDir, state, readErrors)
   const research = collectResearchState(runDir, readErrors)
   const publish = collectPublishState(runDir, state, finalInfo, readErrors)
   const lineage = collectLineageState(runDir, state, readErrors)
   const decisions = collectDecisions(runDir, readErrors)
   const feedbackNotes = collectFeedbackNotes(runDir, readErrors)
+  const simulation = simulationMethodOf(state)
   return {
     observed_at: new Date().toISOString(),
     simulation: {
-      method: state.simulation?.method ?? null,
-      method_version: state.simulation?.method_version ?? null,
+      method: simulation.method,
+      method_version: simulation.method_version,
     },
     pack_compat: packCompat,
     blockers: collectBlockers(state, refusals, packCompat, readErrors),

@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P2
 source: contract
-fix: none
-family: none
+fix: round8-cockpit-truth
+family: numeric-kernel-conformance
 ---
 
 # BUG-1151: what-if-calc driverBounds returns max < base for tiny valid values (1e-21)
@@ -42,7 +42,13 @@ BUG-1112 的回归只测 `Number.MIN_VALUE`；没有对 roundCoord toFixed(20) �
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: Cockpit projection truth: read errors and malformed fields stay visible, legacy schema/method resolve via the domain owners, the process summary uses all verdicts, symlink errors stay portable, and tiny valid bounds stay inside their range.
+- 同组: BUG-1145, BUG-1146, BUG-1147, BUG-1148, BUG-1149, BUG-1150, BUG-1151, BUG-1152, BUG-1199
+- 类别: numeric-kernel-conformance
+- 第几轮: 4
+- 升格: input-space-matrix
+- 升格资产: tests/lib/cockpit/round8-cockpit-truth.spec.ts
 
 ## 修好判据
 

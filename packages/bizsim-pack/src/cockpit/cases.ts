@@ -7,7 +7,7 @@ import { readQuestionSafe } from '../lib/navigation.ts'
 import { readState, type RunState } from '../lib/state.ts'
 import { errorCodeOf, errorMessageOf } from '../lib/value.ts'
 import { hasRunSetMarker, qualifiesAsRunSet, qualifiesAsWorkspace, readRunSetEntries, runSetDir } from '../lib/workspace.ts'
-import { isRunDir, pendingHitl } from './projection.ts'
+import { isRunDir, pendingHitl, portableProjectionText } from './projection.ts'
 
 /** The client-side workspace bound the cases route accepts. */
 export const MAX_CASE_PATHS = 50
@@ -86,6 +86,10 @@ function checkCaseArtifactReadErrors(runDir: string): string | null {
   const basisRes = readJsonObject(runDir, 'basis/basis.json')
   if (basisRes.status !== 'absent' && !basisRes.ok) {
     return `basis/basis.json: ${basisRes.error.message}`
+  }
+  const researchRes = readJsonObject(runDir, 'research/plan.json')
+  if (researchRes.status !== 'absent' && !researchRes.ok) {
+    return `research/plan.json: ${researchRes.error.message}`
   }
   const files = caseFiles(runDir)
   const verdictsDir = path.join(runDir, 'panel/verdicts')
@@ -167,7 +171,7 @@ function readCase(pathValue: string): CaseRunRow {
     session: state?.session_id ? 'linked' : 'unlinked',
     sessionId: state?.session_id ?? null,
     pending: pending ? pending.type : (state?.status === 'human_review_needed' && state.phase !== 'closed' ? 'human_review' : null),
-    error,
+    error: error === null ? null : portableProjectionText(runDir, error),
   }
 }
 

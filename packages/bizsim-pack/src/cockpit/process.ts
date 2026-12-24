@@ -237,21 +237,26 @@ function artifactPresent(files: CaseFilesHandle, runDir: string, rel: string, er
   }
 }
 
-function readVerdicts(runDir: string, errors: string[]): { readonly verdicts: ProcessVerdictRow[]; readonly truncated: boolean } {
+function readVerdicts(runDir: string, errors: string[]): {
+  readonly verdicts: ProcessVerdictRow[]
+  readonly truncated: boolean
+  readonly distribution: PanelDistribution
+  readonly seats: number
+} {
   const dir = path.join(runDir, 'panel/verdicts')
   const files = caseFiles(runDir)
   let names: string[] = []
   try {
-    if (!files.exists(dir)) return { verdicts: [], truncated: false }
+    if (!files.exists(dir)) return { verdicts: [], truncated: false, distribution: verdictDistribution([]), seats: 0 }
     names = files.list(dir).filter(name => name.endsWith('.json')).sort()
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
     pushUniqueError(errors, `panel/verdicts: ${fsFailureClauseOf(error)}`)
-    return { verdicts: [], truncated: false }
+    return { verdicts: [], truncated: false, distribution: verdictDistribution([]), seats: 0 }
   }
   const truncated = names.length > MAX_VERDICTS
-  const verdicts: ProcessVerdictRow[] = []
-  for (const name of names.slice(0, MAX_VERDICTS)) {
+  const allVerdicts: ProcessVerdictRow[] = []
+  for (const name of names) {
     const text = readBounded(files, path.join(dir, name), `panel/verdicts/${name}`, errors)
     if (text === null) continue
     const parsed = parseJsonObject(text, `panel/verdicts/${name}`)
@@ -260,7 +265,7 @@ function readVerdicts(runDir: string, errors: string[]): { readonly verdicts: Pr
       continue
     }
     const data = parsed.value
-    verdicts.push({
+    allVerdicts.push({
       lens: asText(data.lens ?? name.replace(/\.json$/, '')),
       verdict: data.verdict ?? null,
       confidence: data.confidence ?? null,
@@ -268,7 +273,12 @@ function readVerdicts(runDir: string, errors: string[]): { readonly verdicts: Pr
       risks: Array.isArray(data.top_risks) ? data.top_risks.length : 0,
     })
   }
-  return { verdicts, truncated }
+  return {
+    verdicts: allVerdicts.slice(0, MAX_VERDICTS),
+    truncated,
+    distribution: verdictDistribution(allVerdicts),
+    seats: allVerdicts.length,
+  }
 }
 
 /** First matching column index across accepted names, or -1. */
@@ -478,6 +488,7 @@ function summaryOf(
   context: {
     readonly basis: BasisStatusCounts | null
     readonly verdicts: readonly ProcessVerdictRow[]
+    readonly verdictSeats: number
     readonly verdictsUnreadable: boolean
     readonly distribution: PanelDistribution
     readonly pev: ProcessPevSummary
@@ -501,7 +512,7 @@ function summaryOf(
       return phase.state === 'done' ? { key: 'simulatedDone' } : { key: 'simulatedPending' }
     case 'reviewed': {
       if (phase.state === 'n/a') return null
-      if (!context.verdicts.length) {
+      if (context.verdictSeats === 0) {
         if (context.verdictsUnreadable) return { key: 'reviewedUnreadable' }
         return context.quick ? { key: 'reviewedQuick' } : { key: 'reviewedNone' }
       }
@@ -509,7 +520,7 @@ function summaryOf(
       return {
         key: 'reviewedStats',
         params: {
-          seats: context.verdicts.length,
+          seats: context.verdictSeats,
           support: distribution.support,
           conditional: distribution.conditional,
           oppose: distribution.oppose,
@@ -602,11 +613,10 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
   const checksText = readBounded(files, path.join(runDir, 'logs/checks.md'), 'logs/checks.md', errors)
   const checks = checksText === null ? [] : parseChecks(checksText, errors)
   const { gates, unresolved } = aggregateGates(checks, state)
-  const { verdicts, truncated: verdictsTruncated } = readVerdicts(runDir, errors)
+  const { verdicts, truncated: verdictsTruncated, distribution, seats: verdictSeats } = readVerdicts(runDir, errors)
   const pev = readPev(runDir, state, errors)
   const artifacts = phaseArtifacts(runDir, state, verdicts, pev, errors)
   const basis = basisStats(runDir, errors)
-  const distribution = verdictDistribution(verdicts)
   const members = safeComparisonSet(runDir, errors)
   const exhausted = safeRetryExhausted(runDir, members, errors)
   const phases = phaseStates(state, hitl, exhausted).map((phase) => {
@@ -622,6 +632,7 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
       summary: summaryOf(withGates, {
         basis,
         verdicts,
+        verdictSeats,
         verdictsUnreadable: errors.some(line => /^panel\/verdicts(?:\/|:)/.test(line)),
         distribution,
         pev,

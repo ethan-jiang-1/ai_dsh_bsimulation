@@ -247,7 +247,7 @@ test('the process document reports empty checks and bounds the verdict list', ()
   }
   const data = buildProcessDetail(runDir, stateOf(runDir))
   assert.match(data.errors.join('; '), /no readable rows/)
-  assert.equal(data.verdicts.length, 11)
+  assert.equal(data.verdicts.length, 12)
   assert.equal(data.truncated, true)
   assert.ok(data.errors.some(error => /lens-0\.json/.test(error)))
 })

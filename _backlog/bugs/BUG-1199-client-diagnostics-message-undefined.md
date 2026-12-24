@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P2
 source: contract
-fix: none
-family: none
+fix: round8-cockpit-truth
+family: loose-value-coercion
 ---
 
 # BUG-1199: formatError returns undefined for a function/symbol, so ClientWarningRecord.message: string is violated
@@ -38,7 +38,13 @@ pnpm exec tsx runtime/bughunt/gate-regressions/diagnostics-undefined.mts
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: Cockpit projection truth: read errors and malformed fields stay visible, legacy schema/method resolve via the domain owners, the process summary uses all verdicts, symlink errors stay portable, and tiny valid bounds stay inside their range.
+- 同组: BUG-1145, BUG-1146, BUG-1147, BUG-1148, BUG-1149, BUG-1150, BUG-1151, BUG-1152, BUG-1199
+- 类别: loose-value-coercion
+- 第几轮: 3
+- 升格: input-space-matrix
+- 升格资产: tests/lib/cockpit/round8-cockpit-truth.spec.ts
 
 ## 修好判据
 

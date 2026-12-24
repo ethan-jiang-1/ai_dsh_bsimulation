@@ -270,10 +270,17 @@ function countTableRows(runDir: string, errors: string[], rel: string, matcher: 
   }
 }
 
-function sourceIds(runDir: string): string[] | null {
+function sourceIds(runDir: string, errors: string[]): string[] | null {
   const res = readJsonObject(runDir, 'basis/sources.json')
   if (res.status === 'absent') return []
-  if (!res.ok) return null
+  if (!res.ok) {
+    noteArtifact(errors, res.error, `basis/sources.json: ${fsFailureClauseOf(res.error)}`)
+    return null
+  }
+  if (!Array.isArray(res.value.sources)) {
+    noteContent(errors, 'basis/sources.json: sources must be an array')
+    return null
+  }
   const list = Array.isArray(res.value.sources) ? res.value.sources : []
   const ids: string[] = []
   for (const source of list) {
@@ -292,7 +299,12 @@ export function basisStats(runDir: string, errors: string[]): BasisStatusCounts 
     noteArtifact(errors, res.error, `basis/basis.json: ${fsFailureClauseOf(res.error)}`)
     return null
   }
-  return basisCounts(res.value.items)
+  const counts = basisCounts(res.value.items)
+  if (counts === null) {
+    noteContent(errors, 'basis/basis.json: items must be an array')
+    return null
+  }
+  return counts
 }
 
 function panelStats(runDir: string, errors: string[]): PanelStatsSummary | null {
@@ -714,8 +726,7 @@ export function buildProjection(runDir: string): RunProjection {
   // must be able to say "a file could not be read" only when that is true.
   const readErrors: ArtifactSink = [...statusReadErrors]
   readErrors.gate = gateErrors
-  const sources = sourceIds(runDir)
-  if (sources === null) noteContent(readErrors, 'basis/sources.json: unreadable or malformed')
+  const sources = sourceIds(runDir, readErrors)
   const record = safeLatestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'], readErrors)
   let hitl: PendingHitlPrompt | null = null
   try {

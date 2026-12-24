@@ -26,10 +26,12 @@ function formatError(error: unknown): string {
   if (typeof error === 'string') return error
   if (error === null || error === undefined) return String(error)
   try {
-    return JSON.stringify(error)
+    const serialized = JSON.stringify(error)
+    if (typeof serialized === 'string') return serialized
   } catch {
-    return Object.prototype.toString.call(error)
+    // fall through to the string forms
   }
+  return Object.prototype.toString.call(error)
 }
 
 /** Record one client degradation warning in the bounded ring buffer and console. */

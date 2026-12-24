@@ -144,7 +144,8 @@ function decimalPlaces(value: number): number {
 }
 
 function roundCoord(value: number, step: number, base: number): number {
-  const dp = Math.min(20, Math.max(2, decimalPlaces(step), decimalPlaces(base)))
+  // `toFixed(20)` rounded a valid 1e-21 base to 0 and produced max < base.
+  const dp = Math.min(100, Math.max(2, decimalPlaces(step), decimalPlaces(base)))
   return Number(value.toFixed(dp))
 }
 

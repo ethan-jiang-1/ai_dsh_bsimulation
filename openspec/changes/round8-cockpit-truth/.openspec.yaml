@@ -1,0 +1,10 @@
+schema: bizsim
+created: 2026-12-25
+skip_specs: true
+x-conforms-to:
+  - "cockpit/projection::Read-only projection exposes middle-state lifecycle, compatibility, blockers, decisions, and breaker metadata"
+  - "cockpit/projection::Projection separates unreadable artifacts from content-gate errors"
+  - "cockpit/projection::Read-route failures are coded, portable refusals"
+  - "cockpit/projection::Process projection narrates phases, gate state, and child subagents read-only"
+  - "cockpit/projection::Studio projection serves bounded read-only visuals with readable labels"
+x-schema-rev: 4
