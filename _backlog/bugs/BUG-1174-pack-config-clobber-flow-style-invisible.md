@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P1
 source: gate
-fix: none
-family: none
+fix: round8-pack-gate-truth
+family: handwritten-yaml-rewrite
 ---
 
 # BUG-1174: Flow-style YAML row/config is invisible to the new config-clobber check (session-query-sqlite openAt drop passes)
@@ -44,7 +44,13 @@ pnpm exec tsx runtime/bughunt/gate-regressions/fixture.mts quotedconfig
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: The pack patch gate reads YAML row configs structurally (block scalars, list-valued fields, flow style, quoted keys), uses last-row-wins and contains row ids to real entry-level rows; zero-approval scan accepts quoted YAML keys.
+- 同组: BUG-1173, BUG-1174, BUG-1175, BUG-1176, BUG-1196, BUG-1197, BUG-1198
+- 类别: handwritten-yaml-rewrite
+- 第几轮: 3
+- 升格: input-space-matrix
+- 升格资产: tests/checks/gates/round8-pack-gate-truth.test.ts
 
 ## 修好判据
 

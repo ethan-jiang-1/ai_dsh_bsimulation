@@ -19,7 +19,7 @@ const SCAN_TOKENS: readonly string[] = [
 ]
 
 const SCAN_PATTERNS: ReadonlyArray<{ readonly label: string; readonly re: RegExp }> = [
-  { label: 'approval: never', re: /\bapproval\s*:\s*['"]?never['"]?\b/i },
+  { label: 'approval: never', re: /\b['"]?approval\b['"]?\s*:\s*['"]?never['"]?\b/i },
   { label: 'permissionMode bypass', re: /\bpermissionMode\s*[:=]\s*['"]?(?:danger|bypass|full-access)/i },
 ]
 
