@@ -61,7 +61,7 @@ assertion face：`eval-stats.test.ts` 反而断言 `noiseCmp.ok === true`；runn
 
 ```diff
 diff --git b/probes/eval/run.ts a/probes/eval/run.ts
-index 863360c9..2d3922d6 100644
+index f5e0b767..2d3922d6 100644
 --- b/probes/eval/run.ts
 +++ a/probes/eval/run.ts
 @@ -10,7 +10,7 @@
@@ -116,7 +116,7 @@ index 863360c9..2d3922d6 100644
 +  if (!isRecord(value)) return {}
    const cases: EvalRunCaseLike[] = []
 -  for (let index = 0; index < value.cases.length; index += 1) {
--    const row = value.cases[index]
+-    const row: unknown = value.cases[index]
 -    if (!isRecord(row) || typeof row.caseId !== 'string' || row.caseId.trim() === '') {
 -      return { ok: false, error: `report.cases[${index}].caseId must be a non-empty string` }
 -    }
