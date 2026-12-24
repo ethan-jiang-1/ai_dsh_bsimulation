@@ -19,6 +19,7 @@ import {
 import { errorMessage } from '../gates/lib.ts'
 import { childCoverageDir, resetChildCoverageDir, safeChildCoverageLcov } from './child-coverage.ts'
 import { assertSupportedNode } from '../../tools/dev/require-node.ts'
+import { vitestWorkerBudget } from './worker-budget.ts'
 
 const THIS_FILE = fileURLToPath(import.meta.url)
 const RUNNER_REPO = path.resolve(path.dirname(THIS_FILE), '../..')
@@ -430,30 +431,40 @@ function runVitest(files: string[], {
     `--outputFile.junit=${junitFile}`,
   ]
   if (testNamePattern) args.push('-t', testNamePattern)
-  if (coverage) {
-    args.push('--coverage')
-    // Coverage runs add V8 instrumentation in both Vitest forks and spawned child
-    // processes; uncapped fork pools starve multi-process E2E/PBT tests past 60s.
-    const envWorkers = Number(process.env.BSIM_TEST_WORKERS)
-    const maxWorkers = Number.isInteger(envWorkers) && envWorkers > 0
-      ? envWorkers
-      : Math.max(2, Math.min(4, Math.floor(os.availableParallelism() / 2)))
-    args.push(`--maxWorkers=${maxWorkers}`)
-  }
+  const maxWorkers = vitestWorkerBudget()
+  // Always cap the fork pool: plain `pnpm test` (not only coverage) puts
+  // multiple child-spawning suites per fork and starved the whole box at
+  // Vitest's default `availableParallelism() - 1` workers.
+  args.push(`--maxWorkers=${maxWorkers}`)
+  if (coverage) args.push('--coverage')
   args.push(...files)
   const started = Date.now()
+  process.stdout.write(
+    `test: vitest maxWorkers=${maxWorkers} (availableParallelism=${os.availableParallelism()}; `
+    + 'BSIM_TEST_WORKERS overrides)\n',
+  )
   const childEnv: NodeJS.ProcessEnv = { ...process.env }
   delete childEnv.NODE_TEST_CONTEXT
   if (coverage) {
     childEnv.BSIM_COVERAGE_SCOPE = !clientOnly && projects.includes('node') ? 'all' : 'client'
     if (childV8Dir) childEnv.BSIM_CHILD_COVERAGE_DIR = childV8Dir
   }
-  const result = spawnSync(vitestBin, args, {
+  const options = {
     cwd: ROOT,
     stdio: 'inherit',
     env: childEnv,
     shell: process.platform === 'win32',
-  })
+  } as const
+  // On POSIX, run the whole fork tree at a lower scheduling priority so a test
+  // campaign yields to the dev host, editor, and browser instead of starving it.
+  // `nice` is a POSIX utility; Windows keeps the default priority.
+  let result
+  if (process.platform === 'win32') {
+    result = spawnSync(vitestBin, args, options)
+  } else {
+    result = spawnSync('nice', ['-n', '10', vitestBin, ...args], options)
+    if (result.error) result = spawnSync(vitestBin, args, options)
+  }
   return { status: result.status ?? 1, signal: result.signal ?? null, wall: (Date.now() - started) / 1000 }
 }
 

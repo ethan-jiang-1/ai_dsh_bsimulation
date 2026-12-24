@@ -50,6 +50,11 @@ a misdeclaration.
 
 Cost profile: `pnpm test:spec` is the fast unit lane (~15s), whereas the entry
 lane's tarball install plus the e2e CLI suites dominate `pnpm test` runtime.
+The runner always caps the Vitest fork pool at `max(1, min(4, floor(cores / 2)))`
+(`BSIM_TEST_WORKERS` overrides it) and runs it under POSIX `nice 10`: these
+suites spawn bsim CLI / git / host children, and Vitest's default
+`availableParallelism() - 1` forks starve the dev host and browser. The same
+budget is the `vitest.config.ts` default for direct `vitest` invocations.
 On a tree without a vendored Web build, set `DSH_BIN=/path/to/dsh` when exercising an external host binary. Use `pnpm test -- --list` for the live suite inventory and [evaluation](evaluation.md#clean-clone-baseline) for the clean-clone baseline.
 
 Context cost (the bytes a preset shows the model) lives solely in

@@ -1,11 +1,11 @@
 import fs from 'node:fs'
-import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
 import { discoverVitestSuitesByProjects } from './checks/test/lanes.ts'
 import { vendorSourcePlugin } from './checks/test/vendor-source.ts'
+import { vitestWorkerBudget } from './checks/test/worker-budget.ts'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
 const ROOT = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url)))
@@ -60,6 +60,7 @@ export default defineConfig({
   test: {
     execArgv: vitestExecArgv,
     pool: 'forks',
+    maxWorkers: vitestWorkerBudget(),
     coverage: {
       provider: 'v8',
       reporter: ['lcovonly'],
@@ -107,7 +108,6 @@ export default defineConfig({
           css: { include: /packages\/bizsim-pack\/src\/client\// },
           execArgv: vitestExecArgv,
           pool: 'forks',
-          maxWorkers: Math.min(3, availableParallelism()),
           testTimeout: 60000,
           include: [
             'tests/contracts/dsh-whole-client*.vitest.ts',

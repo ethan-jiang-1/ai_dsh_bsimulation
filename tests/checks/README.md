@@ -30,7 +30,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 | `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `closeout`, `map-guard`, `new-change`, `openspec-config`, `openspec-gc`, `rejected-workflow`, `status-audit` |
 | `quality/` | `checks/quality/` + `checks/mutants/` | `coverage-gate`, `mutants` |
 | `release/` | `checks/release/` + `tools/release/` | `artifact-clean`, `artifact-manifest`, `boot-page`, `boot-workspace`, `canary-job-prerequisites`, `clean-clone-docs`, `dist-cleanup`, `dist-refresh`, `export-dist`, `handoff`, `install-literals`, `manual-facts`, `market-index`, `page-evidence`, `pack-build-error`, `release-artifact`, `release-status`, `tag-archive`, `tag-artifact`, `tag-manifest`, `vendor-artifacts`, `windows-canary-spawn` |
-| `test/` | `checks/test/` | `child-coverage`, `coverage-scope`, `executed-guard`, `lane-ssot`, `mutant-lock`, `portable-paths`, `suite-discovery`, `test-home` |
+| `test/` | `checks/test/` | `child-coverage`, `coverage-scope`, `executed-guard`, `lane-ssot`, `mutant-lock`, `portable-paths`, `suite-discovery`, `test-home`, `worker-budget` |
 | `verify/` | `checks/verify/` | `local-gates`, `report-retention`, `verify-entry` |
 
 Run the lane with `pnpm test:checks`. `checks/test/run.ts` discovers live
