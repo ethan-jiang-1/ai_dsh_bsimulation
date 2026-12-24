@@ -1,75 +1,91 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: contract
 fix: round8-eval-report-truth
-family: loose-value-coercion
+family: duplicated-rule-owner
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-eval
+review_note: pnpm backlog:prove-red BUG-1132-eval-trial-usage-miscounts-v4-turn-end → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1130: eval --compare treats two unreadable reports as an empty run and exits 0 PASS
+# BUG-1132: summarizeTrialUsage counts v4 error/aborted turn/end as completed and never increments aborted
 
 ## 症状
 
-`probes/eval/run.ts --compare <base> <cand>` 对两份根本没有可读 `cases` 的输入输出
-`compare PASS: M_old=0, conditionalNfr=0, coreFlips=0, inconclusive=0, metamorphDiv=0` 并 exit 0：
+v4 事件流里 `turn/end` 的 `data.reason.kind` 是 `error` / `aborted` 时，`summarizeTrialUsage` 仍把它算成
+完成回合、且 `aborted` 永远为 0：
 
-```sh
-printf '%s' '{"schema":1}' > nocases.json
-printf '%s' '{"cases":"not-an-array"}' > cases-string.json
-pnpm exec tsx probes/eval/run.ts --compare nocases.json cases-string.json
-# compare PASS: M_old=0, conditionalNfr=0, coreFlips=0, inconclusive=0, metamorphDiv=0
-# exit=0
+```text
+events: turn/start, step/start, step/end,
+        turn/end reason={kind:"error", error:{code:"E",message:"boom"}},
+        turn/start, turn/end reason={kind:"aborted"}
+classifyTurnEnd: { outcome:'error', completed:false, aborted:true } ,
+                 { outcome:'aborted', completed:false, aborted:true }
+summarizeTrialUsage → {"turns":2,"steps":1,...,"aborted":0,...}
 ```
 
-期望：读不出 eval report 形状的输入是输入错误（非 0 退出 / 判 BLOCKED），不得输出 PASS 判决。
-`--compare` 契约是 0=pass、1=blocked、3=inconclusive。
+期望：非 `completed` 的 `turn/end` 不得计为 completed turn，`aborted` 应按
+`classifyTurnEnd` 的同一口径累加。该函数的注释自称用
+`@deepseek-ai/dsh-session-stats` / `trajectory-diagnose` 的计数器，实际与其分裂。
 
 ## 根因
 
-`asRunInput` 对非对象返回 `{}`；`listOf` 对非数组 `cases` 返回 `[]`；`asRunCase` 丢弃所有没有字符串 `caseId` 的行。
-两侧都可读为空时 `compareEvalRuns` 得到两个空 Map、`mOld=[]`、无 errors，于是 `ok:true, conditionalNfr:0` 并 PASS。
-边界：一份有效 baseline 对坏 candidate 会被 case-set mismatch 拦住；两侧都无可读 case 才 fail-open。
+`probes/eval/stats.ts` 的 `summarizeTrialUsage` 里
+`else if (type === 'turn/end') stats.turns += 1`，只有旧的合成事件 `turn/failed` / `turn/aborted`
+才加 `stats.aborted`。DSH v4 `TurnEndReasonMap`（`vendor/dsh/packages/core/session/src/types.ts`）
+含 completed | aborted | blocked | error | max-tokens | interrupted | forked，只有 completed 是完成回合；
+canonical 的 `classifyTurnEnd`（`packages/bizsim-pack/src/lib/session-log.ts`）已经存在但这里没用。
+边界：只有 `reason.kind === completed` 的旧事件仍按完成计；legacy `turn/failed` 计数不变。
 
-owner: `probes/eval/run.ts` (`asRunInput` / `listOf` / `asRunCase`) + `probes/eval/stats.ts` (`compareEvalRuns`)。
+owner: `probes/eval/stats.ts`（`summarizeTrialUsage`）↔ `packages/bizsim-pack/src/lib/session-log.ts`（`classifyTurnEnd`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-printf '%s' '{"schema":1}' > runtime/bughunt/eval-stats/fixtures/nocases.json
-printf '%s' '{"cases":"not-an-array"}' > runtime/bughunt/eval-stats/fixtures/cases-string.json
-pnpm exec tsx probes/eval/run.ts --compare \
-  runtime/bughunt/eval-stats/fixtures/nocases.json \
-  runtime/bughunt/eval-stats/fixtures/cases-string.json; echo exit=$?
-# actual: compare PASS ... ; exit=0
+pnpm exec tsx -e '
+import { summarizeTrialUsage } from "./probes/eval/stats.ts"
+const events = [
+  { type: "turn/start", data: { turn: 1 } },
+  { type: "step/start", data: { turn: 1, step: 1 } },
+  { type: "step/end", data: { turn: 1, step: 1 } },
+  { type: "turn/end", data: { turn: 1, reason: { kind: "error", error: { code: "E", message: "boom" } } } },
+  { type: "turn/start", data: { turn: 2 } },
+  { type: "turn/end", data: { turn: 2, reason: { kind: "aborted" } } },
+]
+console.log(JSON.stringify(summarizeTrialUsage(events)))
+'
+# actual: {"turns":2,"steps":1,...,"aborted":0,...}
 ```
 
 ## 本该红的检查
 
-assertion face：`tests/checks/eval/eval-runner.test.ts` 只喂合法 JSON report；`eval-stats.test.ts` 始终传带字符串 `caseId` 的数组。
-没有 malformed / 缺 `cases` 的负向测试，也没有对 report `schema` 或 `cases` 数组形状的校验。
+assertion face：`tests/checks/eval/eval-stats.test.ts` 只折了无 reason 的 `turn/end` 与一个 `llm/retry`；
+没有 error / aborted / interrupted 的 `turn/end` 用例，也没有与 `classifyTurnEnd` 的 owner-pair parity 见证。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Eval report comparison must fail closed on malformed or duplicate report input, count trials through the canonical turn classifier, keep transcripts scoped to their report, and judge model families from prefixed ids.
 - 同组: BUG-1130, BUG-1131, BUG-1132, BUG-1133, BUG-1134, BUG-1135, BUG-1137, BUG-1136
-- 类别: loose-value-coercion
-- 第几轮: 3
+- 类别: duplicated-rule-owner
+- 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/checks/eval/round8-eval-report-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `rejects unreadable eval report shapes instead of comparing them as an empty PASS`
-- 保持绿色: 合法 report 的 PASS/BLOCKED/INCONCLUSIVE 三态不变。
+- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `counts v4 error and aborted turn/end as aborted and not completed`
+- 保持绿色: completed 的 `turn/end` 仍计 turns。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects unreadable eval report shapes instead of comparing them as an empty PASS" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "counts v4 error and aborted turn/end as aborted and not completed" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1130-eval-compare-empty-reports-pass` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1132-eval-trial-usage-miscounts-v4-turn-end` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/eval/run.ts a/probes/eval/run.ts
@@ -336,8 +352,9 @@ index bb352082..67c1cb14 100644
 
 ## 修复关联
 
-- `probes/eval/run.ts`（`asRunInput` / `listOf` / `asRunCase`）
-- `probes/eval/stats.ts`（`compareEvalRuns`）
+- `probes/eval/stats.ts`（`summarizeTrialUsage`）
+- `packages/bizsim-pack/src/lib/session-log.ts`（`classifyTurnEnd`）
+- `vendor/dsh/packages/core/session/src/types.ts`（`TurnEndReasonMap`，只读）
 - 来源：Round 8 eval-stats hunter。
 - fix change: `round8-eval-report-truth`
 - 回归: `tests/checks/eval/round8-eval-report-truth.test.ts`

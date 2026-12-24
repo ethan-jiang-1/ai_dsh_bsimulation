@@ -1,69 +1,79 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P1
 source: contract
 fix: round8-eval-report-truth
-family: loose-value-coercion
+family: path-identity-noncanonical
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-eval
+review_note: pnpm backlog:prove-red BUG-1133-eval-transcripts-shared-dir-overwrite → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1136: validateEvalManifest rejects judge:{enabled:false} as an enabled uncalibrated judge
+# BUG-1133: eval reports in one directory share transcripts/, so a later run overwrites an earlier report's transcripts
 
 ## 症状
 
-显式禁用的 judge block（`judge: { enabled: false }`）被当成启用：报
-`judge.modelSnapshotId is required when judge is enabled` 与
-`uncalibrated LLM judge cannot gate an eval run`；完全省略 `judge` 则 `ok:true`。
+同一个目录里写两份报告（`--out .../base.json` 后 `--out .../cand.json`，或 `report-a.json` / `report-b.json`）
+时，两份报告用同一个 `transcripts/` 目录，且文件名只由 `<sanitized caseId>-trial-<n>.jsonl` 决定。
+第二次运行会覆盖第一次的文件：读完 report A 的 transcript 路径拿到的是 B 的事件。report 行里记录的
+相对路径在两次报告里完全相同。
 
 ```text
-no judge: { ok: true, errors: [] }
-judge disabled: { ok: false, errors: [ 'judge.modelSnapshotId is required when judge is enabled',
-                                       'uncalibrated LLM judge cannot gate an eval run (calibrated: true required)' ] }
+same transcripts dir: true …/transcript-collision/transcripts
+baseline report transcript path: transcripts/c1-trial-1.jsonl
+baseline transcript content now: {"type":"run","which":"candidate"}
 ```
+
+期望：每份报告（run）的 transcript 路径唯一；report A 的行永远指向 A 的失败样本事件。
 
 ## 根因
 
-`probes/eval/stats.ts` 的 `validateEvalManifest` 只判 `if (cfg.judge)`（对象真值），从不读
-`judge.enabled`；接口 `EvalJudgeManifest` 却声明了 `enabled?: unknown`。`enabled:false` 且无 model 是合法形状。
-边界：`enabled:true` 且带 model/calibrated 的 manifest 不受影响。
+`probes/eval/run.ts`：`transcriptsDir = path.join(path.dirname(outPath), 'transcripts')`，未按 run id / 报告名分目录；
+`writeTrialTranscript` 的文件名只有 `<safe>-trial-<trialIndex+1>.jsonl`。默认 out 是 per-run 目录，但 `--out`
+是文档化选项，baseline/candidate 同目录正是 compare 工作流。`run.ts` 写进两份报告的是同一个相对 `transcript` 路径。
+边界：默认 run 目录、或单份报告目录不受影响。
+
+owner: `probes/eval/run.ts`（`transcriptsDir` 与 `writeTrialTranscript` 的命名）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx -e '
-import { validateEvalManifest } from "./probes/eval/stats.ts"
-const valid:any = { modelSnapshotId:"deepseek-v4-flash-20260401", packDigest:"a".repeat(64),
-  evalSetSha:"b".repeat(64), cacheEnabled:false, repeat:3 }
-console.log(validateEvalManifest({...valid, judge:{enabled:false}}))
-'
-# actual: ok:false, 两条 judge 错误
+node --import tsx runtime/bughunt/eval-stats/repro-transcripts.mts
+# same transcripts dir: true …
+# baseline report transcript path: transcripts/c1-trial-1.jsonl
+# baseline transcript content now: {"type":"run","which":"candidate"}
 ```
+
+（复现脚本 import 真实 `writeTrialTranscript`，模拟同一目录两次 `--out` 写入。）
 
 ## 本该红的检查
 
-assertion face：manifest 测试只用 `enabled:true`；没有 `enabled:false` 的用例。
+assertion face：`eval-runner.test.ts` 只在一个全新 temp 目录写一份 transcript，没有两份报告同目录的测试，
+也没有 transcript 唯一性/归属校验。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Eval report comparison must fail closed on malformed or duplicate report input, count trials through the canonical turn classifier, keep transcripts scoped to their report, and judge model families from prefixed ids.
 - 同组: BUG-1130, BUG-1131, BUG-1132, BUG-1133, BUG-1134, BUG-1135, BUG-1137, BUG-1136
-- 类别: loose-value-coercion
+- 类别: path-identity-noncanonical
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/eval/round8-eval-report-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `accepts a judge block that is explicitly disabled without demanding a model`
-- 保持绿色: `enabled:true` 的 model/calibration 检查不变。
+- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `scopes eval transcripts by report so same-directory reports cannot overwrite each other`
+- 保持绿色: 默认 out 路径与相对 transcript 路径仍可读。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "accepts a judge block that is explicitly disabled without demanding a model" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "scopes eval transcripts by report so same-directory reports cannot overwrite each other" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1136-eval-judge-enabled-false-rejected` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1133-eval-transcripts-shared-dir-overwrite` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/eval/run.ts a/probes/eval/run.ts
@@ -330,7 +340,7 @@ index bb352082..67c1cb14 100644
 
 ## 修复关联
 
-- `probes/eval/stats.ts`（`validateEvalManifest` / `EvalJudgeManifest`）
+- `probes/eval/run.ts`（`transcriptsDir` / `writeTrialTranscript`）
 - 来源：Round 8 eval-stats hunter。
 - fix change: `round8-eval-report-truth`
 - 回归: `tests/checks/eval/round8-eval-report-truth.test.ts`

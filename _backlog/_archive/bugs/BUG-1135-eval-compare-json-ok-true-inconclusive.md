@@ -1,52 +1,46 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P2
 source: contract
 fix: round8-eval-report-truth
 family: loose-value-coercion
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-eval
+review_note: pnpm backlog:prove-red BUG-1135-eval-compare-json-ok-true-inconclusive → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1131: eval --compare collapses duplicate caseId rows in a Map, so a 5/5→0/5 core flip compares PASS
+# BUG-1135: eval --compare --json emits ok:true for an INCONCLUSIVE verdict (exit 3)
 
 ## 症状
 
-baseline 是 5/5 的 core strict pass；candidate 同一 `caseId` 出现两行——第一行是
-`passedAll:false, n:5, passedCount:0`（5/5→0/5，Fisher p≈0.004 的阻断级 core 回退），第二行是
-`passedAll:true, n:5, passedCount:5`。`--compare` 输出
-`compare PASS: M_old=1, conditionalNfr=0, coreFlips=0, inconclusive=0, metamorphDiv=0` 并 exit 0。
-阻断回归被重复行掩盖。
-
-```sh
-printf '%s' '{"cases":[{"caseId":"c1","severity":"core","passedAll":true,"finalPassRate":1,"firstAttemptRate":1,"minefieldHits":0,"n":5,"passedCount":5}]}' > base.json
-printf '%s' '{"cases":[{"caseId":"c1","severity":"core","passedAll":false,"finalPassRate":0,"firstAttemptRate":0,"minefieldHits":0,"n":5,"passedCount":0},{"caseId":"c1","severity":"core","passedAll":true,"finalPassRate":1,"firstAttemptRate":1,"minefieldHits":0,"n":5,"passedCount":5}]}' > dup-cand.json
-pnpm exec tsx probes/eval/run.ts --compare base.json dup-cand.json   # → compare PASS … exit=0
-```
+3/3→2/3 的 core 回退（p=0.5）在文本模式打印 `INCONCLUSIVE` 并 exit 3，但 `--json` 输出顶层
+`"ok": true`（`blockingRegression: false`），没有 `verdict` 字段。按 `ok` 判的程序化消费者会当成通过。
+设计（`openspec/changes/archive/2026-12-23-probabilistic-track-evidence/design.md` 决策 3）写明
+inconclusive 不是 pass。
 
 ## 根因
 
-`compareEvalRuns` 用 `new Map(baseCases.map(c => [c.caseId, c]))` 建 candidate Map；case-set 相等只比 Map 的 key，
-重复 `caseId` 不可见；逐 case 循环 `candMap.get(...)` 让**最后一行**生效。`--case` 可重复且
-`selected = requested.map(id => getEvalCase(id))` 不去重，所以重复行是可生成的。
-边界：唯一 `caseId` 的合法报告判定不受影响；只有重复行会翻转判决。
-
-owner: `probes/eval/stats.ts`（`compareEvalRuns` 的 `baseMap`/`candMap`）。
+`EvalComparison.ok = !blockingRegression`（`probes/eval/stats.ts`），inconclusive 另放数组；
+`main` 单独按 `inconclusiveFlips.length` 算 exit code 并原样打印 `cmp`（`probes/eval/run.ts`）。
+`ok` 语义是「未阻断」而非「判决通过」，JSON 没有第二个 verdict 字段。
+边界：文本模式、exit code 正确；只有 JSON 消费者读 `ok` 会误判。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-# 见上方 base.json / dup-cand.json（runtime/bughunt/eval-stats/fixtures/）
-pnpm exec tsx probes/eval/run.ts --compare \
-  runtime/bughunt/eval-stats/fixtures/base.json \
-  runtime/bughunt/eval-stats/fixtures/dup-cand.json; echo exit=$?
-# actual: compare PASS: M_old=1, conditionalNfr=0, coreFlips=0, inconclusive=0, metamorphDiv=0 ; exit=0
+printf '%s' '{"cases":[{"caseId":"c1","severity":"core","passedAll":true,"finalPassRate":1,"firstAttemptRate":1,"minefieldHits":0,"n":3,"passedCount":3}]}' > base3.json
+printf '%s' '{"cases":[{"caseId":"c1","severity":"core","passedAll":false,"finalPassRate":0.6667,"firstAttemptRate":0.6667,"minefieldHits":0,"n":3,"passedCount":2}]}' > noisy.json
+pnpm exec tsx probes/eval/run.ts --compare --json base3.json noisy.json | head -3
+# actual: exit=3; { "ok": true, "blockingRegression": false, ...
 ```
 
 ## 本该红的检查
 
-assertion face：`eval-stats.test.ts` 只用唯一 caseId；case-set mismatch 测试删整行，不测重复行。
-没有对 duplicate `caseId` 的拒绝或去重。
+assertion face：`eval-stats.test.ts` 反而断言 `noiseCmp.ok === true`；runner 测试只查 exit 3 与文本
+`INCONCLUSIVE`，从不解析 `--json` 的 verdict。
 
 ## 修复编组
 
@@ -60,14 +54,14 @@ assertion face：`eval-stats.test.ts` 只用唯一 caseId；case-set mismatch �
 
 ## 修好判据
 
-- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `rejects duplicate caseId rows before a last-row-wins compare can mask a regression`
-- 保持绿色: 唯一 `caseId` 的 PASS/BLOCKED/INCONCLUSIVE 三态不变。
+- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `reports an inconclusive eval compare verdict in JSON`
+- 保持绿色: 文本 INCONCLUSIVE 与 exit 3 不变。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects duplicate caseId rows before a last-row-wins compare can mask a regression" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "reports an inconclusive eval compare verdict in JSON" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1131-eval-compare-duplicate-caseid-masks-flip` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1135-eval-compare-json-ok-true-inconclusive` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/eval/run.ts a/probes/eval/run.ts
@@ -334,8 +328,8 @@ index bb352082..67c1cb14 100644
 
 ## 修复关联
 
-- `probes/eval/stats.ts`（`compareEvalRuns`）
-- `probes/eval/run.ts`（`--case` 可重复、未去重）
+- `probes/eval/stats.ts`（`EvalComparison.ok`）
+- `probes/eval/run.ts`（`--json` 输出）
 - 来源：Round 8 eval-stats hunter。
 - fix change: `round8-eval-report-truth`
 - 回归: `tests/checks/eval/round8-eval-report-truth.test.ts`

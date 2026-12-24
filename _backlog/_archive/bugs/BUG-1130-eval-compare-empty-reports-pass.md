@@ -1,60 +1,79 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P1
 source: contract
 fix: round8-eval-report-truth
-family: path-identity-noncanonical
+family: loose-value-coercion
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-eval
+review_note: backlog:prove-red BUG-1130-eval-compare-empty-reports-pass RED -> GREEN (batch 8/8 at 428d092a); targeted eval suites 19 passed; typecheck and verify:fast PASS.
 ---
 
-# BUG-1137: writeTrialTranscript sanitization collides distinct case ids (a b vs a_b) onto one file
+# BUG-1130: eval --compare treats two unreadable reports as an empty run and exits 0 PASS
 
 ## 症状
 
-`writeTrialTranscript(dir, 'a b', 0, …)` 与 `writeTrialTranscript(dir, 'a_b', 0, …)` 都返回
-`…/transcripts/a_b-trial-1.jsonl`，第二个静默覆盖第一个；第一份报告的行会指向第二案的事件。
-`loadEvalCases` 只要求 `id === directoryName`，没有字符集限制，两种 id 都是合法 case 目录。
+`probes/eval/run.ts --compare <base> <cand>` 对两份根本没有可读 `cases` 的输入输出
+`compare PASS: M_old=0, conditionalNfr=0, coreFlips=0, inconclusive=0, metamorphDiv=0` 并 exit 0：
+
+```sh
+printf '%s' '{"schema":1}' > nocases.json
+printf '%s' '{"cases":"not-an-array"}' > cases-string.json
+pnpm exec tsx probes/eval/run.ts --compare nocases.json cases-string.json
+# compare PASS: M_old=0, conditionalNfr=0, coreFlips=0, inconclusive=0, metamorphDiv=0
+# exit=0
+```
+
+期望：读不出 eval report 形状的输入是输入错误（非 0 退出 / 判 BLOCKED），不得输出 PASS 判决。
+`--compare` 契约是 0=pass、1=blocked、3=inconclusive。
 
 ## 根因
 
-`probes/eval/run.ts` 的 `writeTrialTranscript`：
-`const safe = caseId.replace(/[^a-zA-Z0-9._-]/g, '_')` 不是单射；文件名
-`<safe>-trial-<n>.jsonl` 无碰撞检查。路径穿越本身已被挡（`../weird case/id` → `.._weird_case_id`），
-这是碰撞不是逃逸。边界：不含被替换字符的 id 不受影响。
+`asRunInput` 对非对象返回 `{}`；`listOf` 对非数组 `cases` 返回 `[]`；`asRunCase` 丢弃所有没有字符串 `caseId` 的行。
+两侧都可读为空时 `compareEvalRuns` 得到两个空 Map、`mOld=[]`、无 errors，于是 `ok:true, conditionalNfr:0` 并 PASS。
+边界：一份有效 baseline 对坏 candidate 会被 case-set mismatch 拦住；两侧都无可读 case 才 fail-open。
+
+owner: `probes/eval/run.ts` (`asRunInput` / `listOf` / `asRunCase`) + `probes/eval/stats.ts` (`compareEvalRuns`)。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-node --import tsx runtime/bughunt/eval-stats/repro-transcript-collide.mts
-# same file: true …/a_b-trial-1.jsonl ; content: {"which":"case a_b"}
+printf '%s' '{"schema":1}' > runtime/bughunt/eval-stats/fixtures/nocases.json
+printf '%s' '{"cases":"not-an-array"}' > runtime/bughunt/eval-stats/fixtures/cases-string.json
+pnpm exec tsx probes/eval/run.ts --compare \
+  runtime/bughunt/eval-stats/fixtures/nocases.json \
+  runtime/bughunt/eval-stats/fixtures/cases-string.json; echo exit=$?
+# actual: compare PASS ... ; exit=0
 ```
 
 ## 本该红的检查
 
-assertion face：`eval-runner.test.ts` 只断言含分隔符的 id 留在目录内，没有两个 id 撞名的测试，
-`loadEvalCases` 也不约束 slug 字符集。
+assertion face：`tests/checks/eval/eval-runner.test.ts` 只喂合法 JSON report；`eval-stats.test.ts` 始终传带字符串 `caseId` 的数组。
+没有 malformed / 缺 `cases` 的负向测试，也没有对 report `schema` 或 `cases` 数组形状的校验。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Eval report comparison must fail closed on malformed or duplicate report input, count trials through the canonical turn classifier, keep transcripts scoped to their report, and judge model families from prefixed ids.
 - 同组: BUG-1130, BUG-1131, BUG-1132, BUG-1133, BUG-1134, BUG-1135, BUG-1137, BUG-1136
-- 类别: path-identity-noncanonical
+- 类别: loose-value-coercion
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/eval/round8-eval-report-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `names transcript files injectively so distinct case ids never collide`
-- 保持绿色: 含分隔符的 id 仍不逃出 transcripts 目录。
+- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `rejects unreadable eval report shapes instead of comparing them as an empty PASS`
+- 保持绿色: 合法 report 的 PASS/BLOCKED/INCONCLUSIVE 三态不变。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "names transcript files injectively so distinct case ids never collide" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects unreadable eval report shapes instead of comparing them as an empty PASS" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1137-eval-transcript-name-collision` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1130-eval-compare-empty-reports-pass` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/eval/run.ts a/probes/eval/run.ts
@@ -321,8 +340,8 @@ index bb352082..67c1cb14 100644
 
 ## 修复关联
 
-- `probes/eval/run.ts`（`writeTrialTranscript`）
-- `probes/eval/fixtures.ts`（`loadEvalCases` id 约束）
+- `probes/eval/run.ts`（`asRunInput` / `listOf` / `asRunCase`）
+- `probes/eval/stats.ts`（`compareEvalRuns`）
 - 来源：Round 8 eval-stats hunter。
 - fix change: `round8-eval-report-truth`
 - 回归: `tests/checks/eval/round8-eval-report-truth.test.ts`

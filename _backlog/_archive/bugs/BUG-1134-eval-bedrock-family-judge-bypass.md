@@ -1,75 +1,82 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: contract
 fix: round8-eval-report-truth
-family: path-identity-noncanonical
+family: unanchored-string-match
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-eval
+review_note: pnpm backlog:prove-red BUG-1134-eval-bedrock-family-judge-bypass → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1133: eval reports in one directory share transcripts/, so a later run overwrites an earlier report's transcripts
+# BUG-1134: Bedrock-style model ids bypass the same-family judge guard (anthropic.claude is not anthropic)
 
 ## 症状
 
-同一个目录里写两份报告（`--out .../base.json` 后 `--out .../cand.json`，或 `report-a.json` / `report-b.json`）
-时，两份报告用同一个 `transcripts/` 目录，且文件名只由 `<sanitized caseId>-trial-<n>.jsonl` 决定。
-第二次运行会覆盖第一次的文件：读完 report A 的 transcript 路径拿到的是 B 的事件。report 行里记录的
-相对路径在两次报告里完全相同。
+subject `anthropic/claude-sonnet-4-2026` 与 judge `bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0`
+是同一 Anthropic 家族，但 `normalizeModelFamily` 返回 `anthropic` vs `anthropic.claude`，
+`validateEvalManifest` 返回 `{ ok: true, errors: [] }`：
 
 ```text
-same transcripts dir: true …/transcript-collision/transcripts
-baseline report transcript path: transcripts/c1-trial-1.jsonl
-baseline transcript content now: {"type":"run","which":"candidate"}
+families: anthropic vs anthropic.claude
+{ ok: true, errors: [] }
 ```
 
-期望：每份报告（run）的 transcript 路径唯一；report A 的行永远指向 A 的失败样本事件。
+`openspec/policies/agent-eval-and-harness.md` 要求 judge「a pinned cross-family model
+(never same-family self-grading)」。同家族自评被放行。
 
 ## 根因
 
-`probes/eval/run.ts`：`transcriptsDir = path.join(path.dirname(outPath), 'transcripts')`，未按 run id / 报告名分目录；
-`writeTrialTranscript` 的文件名只有 `<safe>-trial-<trialIndex+1>.jsonl`。默认 out 是 per-run 目录，但 `--out`
-是文档化选项，baseline/candidate 同目录正是 compare 工作流。`run.ts` 写进两份报告的是同一个相对 `transcript` 路径。
-边界：默认 run 目录、或单份报告目录不受影响。
+`probes/eval/stats.ts` 的 `CLOUD_PREFIX_RE` 会剥掉 `bedrock/`，随后 family 检测只匹配以
+`claude` / `gpt-` 等**开头**的 id；Bedrock 形如 `anthropic.claude-...`，落到 `clean.split(/[-:]/)[0]`
+→ `anthropic.claude`。`meta.llama...` 等同样。前缀表里明明有 `bedrock`，形状却未处理。
+边界：`anthropic/claude-…` 与 `openrouter/anthropic/claude-…` 仍判同家族；不同家族不受影响。
 
-owner: `probes/eval/run.ts`（`transcriptsDir` 与 `writeTrialTranscript` 的命名）。
+owner: `probes/eval/stats.ts`（`normalizeModelFamily` / `validateEvalManifest`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-node --import tsx runtime/bughunt/eval-stats/repro-transcripts.mts
-# same transcripts dir: true …
-# baseline report transcript path: transcripts/c1-trial-1.jsonl
-# baseline transcript content now: {"type":"run","which":"candidate"}
+pnpm exec tsx -e '
+import { validateEvalManifest, normalizeModelFamily } from "./probes/eval/stats.ts"
+const subject = "anthropic/claude-sonnet-4-2026"
+const judge = "bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0"
+console.log(normalizeModelFamily(subject), normalizeModelFamily(judge))
+console.log(validateEvalManifest({ modelSnapshotId: subject, packDigest: "a".repeat(64),
+  evalSetSha: "b".repeat(64), cacheEnabled: false, repeat: 3,
+  judge: { enabled: true, modelSnapshotId: judge, calibrated: true } }))
+'
+# actual: anthropic anthropic.claude ; { ok: true, errors: [] }
 ```
-
-（复现脚本 import 真实 `writeTrialTranscript`，模拟同一目录两次 `--out` 写入。）
 
 ## 本该红的检查
 
-assertion face：`eval-runner.test.ts` 只在一个全新 temp 目录写一份 transcript，没有两份报告同目录的测试，
-也没有 transcript 唯一性/归属校验。
+assertion face：manifest 测试只用了 `anthropic/claude-…` 与 `openrouter/deepseek/…` 形 id，
+没有 Bedrock/AWS 形（`bedrock/anthropic.claude-…`）的用例。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Eval report comparison must fail closed on malformed or duplicate report input, count trials through the canonical turn classifier, keep transcripts scoped to their report, and judge model families from prefixed ids.
 - 同组: BUG-1130, BUG-1131, BUG-1132, BUG-1133, BUG-1134, BUG-1135, BUG-1137, BUG-1136
-- 类别: path-identity-noncanonical
+- 类别: unanchored-string-match
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/eval/round8-eval-report-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `scopes eval transcripts by report so same-directory reports cannot overwrite each other`
-- 保持绿色: 默认 out 路径与相对 transcript 路径仍可读。
+- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `rejects a Bedrock-style same-family judge id as same-family self-grading`
+- 保持绿色: 已识别的同家族拒绝与跨家族通过不变。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "scopes eval transcripts by report so same-directory reports cannot overwrite each other" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects a Bedrock-style same-family judge id as same-family self-grading" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1133-eval-transcripts-shared-dir-overwrite` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1134-eval-bedrock-family-judge-bypass` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/eval/run.ts a/probes/eval/run.ts
@@ -336,7 +343,8 @@ index bb352082..67c1cb14 100644
 
 ## 修复关联
 
-- `probes/eval/run.ts`（`transcriptsDir` / `writeTrialTranscript`）
+- `probes/eval/stats.ts`（`normalizeModelFamily` / `validateEvalManifest`）
+- `openspec/policies/agent-eval-and-harness.md`（never same-family self-grading）
 - 来源：Round 8 eval-stats hunter。
 - fix change: `round8-eval-report-truth`
 - 回归: `tests/checks/eval/round8-eval-report-truth.test.ts`

@@ -1,87 +1,64 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P2
 source: contract
 fix: round8-eval-report-truth
-family: duplicated-rule-owner
+family: path-identity-noncanonical
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-eval
+review_note: pnpm backlog:prove-red BUG-1137-eval-transcript-name-collision → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1132: summarizeTrialUsage counts v4 error/aborted turn/end as completed and never increments aborted
+# BUG-1137: writeTrialTranscript sanitization collides distinct case ids (a b vs a_b) onto one file
 
 ## 症状
 
-v4 事件流里 `turn/end` 的 `data.reason.kind` 是 `error` / `aborted` 时，`summarizeTrialUsage` 仍把它算成
-完成回合、且 `aborted` 永远为 0：
-
-```text
-events: turn/start, step/start, step/end,
-        turn/end reason={kind:"error", error:{code:"E",message:"boom"}},
-        turn/start, turn/end reason={kind:"aborted"}
-classifyTurnEnd: { outcome:'error', completed:false, aborted:true } ,
-                 { outcome:'aborted', completed:false, aborted:true }
-summarizeTrialUsage → {"turns":2,"steps":1,...,"aborted":0,...}
-```
-
-期望：非 `completed` 的 `turn/end` 不得计为 completed turn，`aborted` 应按
-`classifyTurnEnd` 的同一口径累加。该函数的注释自称用
-`@deepseek-ai/dsh-session-stats` / `trajectory-diagnose` 的计数器，实际与其分裂。
+`writeTrialTranscript(dir, 'a b', 0, …)` 与 `writeTrialTranscript(dir, 'a_b', 0, …)` 都返回
+`…/transcripts/a_b-trial-1.jsonl`，第二个静默覆盖第一个；第一份报告的行会指向第二案的事件。
+`loadEvalCases` 只要求 `id === directoryName`，没有字符集限制，两种 id 都是合法 case 目录。
 
 ## 根因
 
-`probes/eval/stats.ts` 的 `summarizeTrialUsage` 里
-`else if (type === 'turn/end') stats.turns += 1`，只有旧的合成事件 `turn/failed` / `turn/aborted`
-才加 `stats.aborted`。DSH v4 `TurnEndReasonMap`（`vendor/dsh/packages/core/session/src/types.ts`）
-含 completed | aborted | blocked | error | max-tokens | interrupted | forked，只有 completed 是完成回合；
-canonical 的 `classifyTurnEnd`（`packages/bizsim-pack/src/lib/session-log.ts`）已经存在但这里没用。
-边界：只有 `reason.kind === completed` 的旧事件仍按完成计；legacy `turn/failed` 计数不变。
-
-owner: `probes/eval/stats.ts`（`summarizeTrialUsage`）↔ `packages/bizsim-pack/src/lib/session-log.ts`（`classifyTurnEnd`）。
+`probes/eval/run.ts` 的 `writeTrialTranscript`：
+`const safe = caseId.replace(/[^a-zA-Z0-9._-]/g, '_')` 不是单射；文件名
+`<safe>-trial-<n>.jsonl` 无碰撞检查。路径穿越本身已被挡（`../weird case/id` → `.._weird_case_id`），
+这是碰撞不是逃逸。边界：不含被替换字符的 id 不受影响。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx -e '
-import { summarizeTrialUsage } from "./probes/eval/stats.ts"
-const events = [
-  { type: "turn/start", data: { turn: 1 } },
-  { type: "step/start", data: { turn: 1, step: 1 } },
-  { type: "step/end", data: { turn: 1, step: 1 } },
-  { type: "turn/end", data: { turn: 1, reason: { kind: "error", error: { code: "E", message: "boom" } } } },
-  { type: "turn/start", data: { turn: 2 } },
-  { type: "turn/end", data: { turn: 2, reason: { kind: "aborted" } } },
-]
-console.log(JSON.stringify(summarizeTrialUsage(events)))
-'
-# actual: {"turns":2,"steps":1,...,"aborted":0,...}
+node --import tsx runtime/bughunt/eval-stats/repro-transcript-collide.mts
+# same file: true …/a_b-trial-1.jsonl ; content: {"which":"case a_b"}
 ```
 
 ## 本该红的检查
 
-assertion face：`tests/checks/eval/eval-stats.test.ts` 只折了无 reason 的 `turn/end` 与一个 `llm/retry`；
-没有 error / aborted / interrupted 的 `turn/end` 用例，也没有与 `classifyTurnEnd` 的 owner-pair parity 见证。
+assertion face：`eval-runner.test.ts` 只断言含分隔符的 id 留在目录内，没有两个 id 撞名的测试，
+`loadEvalCases` 也不约束 slug 字符集。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Eval report comparison must fail closed on malformed or duplicate report input, count trials through the canonical turn classifier, keep transcripts scoped to their report, and judge model families from prefixed ids.
 - 同组: BUG-1130, BUG-1131, BUG-1132, BUG-1133, BUG-1134, BUG-1135, BUG-1137, BUG-1136
-- 类别: duplicated-rule-owner
-- 第几轮: 4
+- 类别: path-identity-noncanonical
+- 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/eval/round8-eval-report-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `counts v4 error and aborted turn/end as aborted and not completed`
-- 保持绿色: completed 的 `turn/end` 仍计 turns。
+- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `names transcript files injectively so distinct case ids never collide`
+- 保持绿色: 含分隔符的 id 仍不逃出 transcripts 目录。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "counts v4 error and aborted turn/end as aborted and not completed" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "names transcript files injectively so distinct case ids never collide" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1132-eval-trial-usage-miscounts-v4-turn-end` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1137-eval-transcript-name-collision` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/eval/run.ts a/probes/eval/run.ts
@@ -348,9 +325,8 @@ index bb352082..67c1cb14 100644
 
 ## 修复关联
 
-- `probes/eval/stats.ts`（`summarizeTrialUsage`）
-- `packages/bizsim-pack/src/lib/session-log.ts`（`classifyTurnEnd`）
-- `vendor/dsh/packages/core/session/src/types.ts`（`TurnEndReasonMap`，只读）
+- `probes/eval/run.ts`（`writeTrialTranscript`）
+- `probes/eval/fixtures.ts`（`loadEvalCases` id 约束）
 - 来源：Round 8 eval-stats hunter。
 - fix change: `round8-eval-report-truth`
 - 回归: `tests/checks/eval/round8-eval-report-truth.test.ts`

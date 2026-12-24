@@ -1,78 +1,73 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P2
 source: contract
 fix: round8-eval-report-truth
-family: unanchored-string-match
+family: loose-value-coercion
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-eval
+review_note: pnpm backlog:prove-red BUG-1136-eval-judge-enabled-false-rejected → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1134: Bedrock-style model ids bypass the same-family judge guard (anthropic.claude is not anthropic)
+# BUG-1136: validateEvalManifest rejects judge:{enabled:false} as an enabled uncalibrated judge
 
 ## 症状
 
-subject `anthropic/claude-sonnet-4-2026` 与 judge `bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0`
-是同一 Anthropic 家族，但 `normalizeModelFamily` 返回 `anthropic` vs `anthropic.claude`，
-`validateEvalManifest` 返回 `{ ok: true, errors: [] }`：
+显式禁用的 judge block（`judge: { enabled: false }`）被当成启用：报
+`judge.modelSnapshotId is required when judge is enabled` 与
+`uncalibrated LLM judge cannot gate an eval run`；完全省略 `judge` 则 `ok:true`。
 
 ```text
-families: anthropic vs anthropic.claude
-{ ok: true, errors: [] }
+no judge: { ok: true, errors: [] }
+judge disabled: { ok: false, errors: [ 'judge.modelSnapshotId is required when judge is enabled',
+                                       'uncalibrated LLM judge cannot gate an eval run (calibrated: true required)' ] }
 ```
-
-`openspec/policies/agent-eval-and-harness.md` 要求 judge「a pinned cross-family model
-(never same-family self-grading)」。同家族自评被放行。
 
 ## 根因
 
-`probes/eval/stats.ts` 的 `CLOUD_PREFIX_RE` 会剥掉 `bedrock/`，随后 family 检测只匹配以
-`claude` / `gpt-` 等**开头**的 id；Bedrock 形如 `anthropic.claude-...`，落到 `clean.split(/[-:]/)[0]`
-→ `anthropic.claude`。`meta.llama...` 等同样。前缀表里明明有 `bedrock`，形状却未处理。
-边界：`anthropic/claude-…` 与 `openrouter/anthropic/claude-…` 仍判同家族；不同家族不受影响。
-
-owner: `probes/eval/stats.ts`（`normalizeModelFamily` / `validateEvalManifest`）。
+`probes/eval/stats.ts` 的 `validateEvalManifest` 只判 `if (cfg.judge)`（对象真值），从不读
+`judge.enabled`；接口 `EvalJudgeManifest` 却声明了 `enabled?: unknown`。`enabled:false` 且无 model 是合法形状。
+边界：`enabled:true` 且带 model/calibrated 的 manifest 不受影响。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
 pnpm exec tsx -e '
-import { validateEvalManifest, normalizeModelFamily } from "./probes/eval/stats.ts"
-const subject = "anthropic/claude-sonnet-4-2026"
-const judge = "bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0"
-console.log(normalizeModelFamily(subject), normalizeModelFamily(judge))
-console.log(validateEvalManifest({ modelSnapshotId: subject, packDigest: "a".repeat(64),
-  evalSetSha: "b".repeat(64), cacheEnabled: false, repeat: 3,
-  judge: { enabled: true, modelSnapshotId: judge, calibrated: true } }))
+import { validateEvalManifest } from "./probes/eval/stats.ts"
+const valid:any = { modelSnapshotId:"deepseek-v4-flash-20260401", packDigest:"a".repeat(64),
+  evalSetSha:"b".repeat(64), cacheEnabled:false, repeat:3 }
+console.log(validateEvalManifest({...valid, judge:{enabled:false}}))
 '
-# actual: anthropic anthropic.claude ; { ok: true, errors: [] }
+# actual: ok:false, 两条 judge 错误
 ```
 
 ## 本该红的检查
 
-assertion face：manifest 测试只用了 `anthropic/claude-…` 与 `openrouter/deepseek/…` 形 id，
-没有 Bedrock/AWS 形（`bedrock/anthropic.claude-…`）的用例。
+assertion face：manifest 测试只用 `enabled:true`；没有 `enabled:false` 的用例。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Eval report comparison must fail closed on malformed or duplicate report input, count trials through the canonical turn classifier, keep transcripts scoped to their report, and judge model families from prefixed ids.
 - 同组: BUG-1130, BUG-1131, BUG-1132, BUG-1133, BUG-1134, BUG-1135, BUG-1137, BUG-1136
-- 类别: unanchored-string-match
+- 类别: loose-value-coercion
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/eval/round8-eval-report-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `rejects a Bedrock-style same-family judge id as same-family self-grading`
-- 保持绿色: 已识别的同家族拒绝与跨家族通过不变。
+- 永久回归: `tests/checks/eval/round8-eval-report-truth.test.ts` :: `accepts a judge block that is explicitly disabled without demanding a model`
+- 保持绿色: `enabled:true` 的 model/calibration 检查不变。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "rejects a Bedrock-style same-family judge id as same-family self-grading" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "accepts a judge block that is explicitly disabled without demanding a model" tests/checks/eval/round8-eval-report-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1134-eval-bedrock-family-judge-bypass` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1136-eval-judge-enabled-false-rejected` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/eval/run.ts a/probes/eval/run.ts
@@ -339,8 +334,7 @@ index bb352082..67c1cb14 100644
 
 ## 修复关联
 
-- `probes/eval/stats.ts`（`normalizeModelFamily` / `validateEvalManifest`）
-- `openspec/policies/agent-eval-and-harness.md`（never same-family self-grading）
+- `probes/eval/stats.ts`（`validateEvalManifest` / `EvalJudgeManifest`）
 - 来源：Round 8 eval-stats hunter。
 - fix change: `round8-eval-report-truth`
 - 回归: `tests/checks/eval/round8-eval-report-truth.test.ts`
