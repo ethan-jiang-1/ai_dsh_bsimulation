@@ -787,7 +787,11 @@ export function freezeTraceSummary(runDir: string): string | null {
 }
 
 function isFrozenTraceRecord(record: Record<string, unknown>): record is Record<string, unknown> & FrozenTraceRecord {
-  return record.schema === 1 && isRecord(record.summary)
+  if (record.schema !== 1 || !isRecord(record.summary)) return false
+  const summary = record.summary
+  if (typeof summary.eventCount !== 'number' || typeof summary.skippedLines !== 'number') return false
+  if (!isRecord(summary.counts)) return false
+  return typeof summary.counts.turns === 'number' && typeof summary.counts.steps === 'number'
 }
 
 /** The frozen summary of a closed run, or null when none was taken. */

@@ -293,15 +293,18 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
     }
     if (ch === '"' && (field === '' || (!isTsv && field.trim() === ''))) {
       if (isTsv) {
-        // Recover from an unclosed leading quote in TSV in O(field) without
-        // scanning to EOF or swallowing remaining rows (BUG-1028).
-        let hasCloseOnLine = false
+        // Recover from an unclosed leading quote in TSV without swallowing the
+        // remaining rows (BUG-1028), while allowing a legitimate quoted field
+        // to span a newline: its closing quote is followed by delim or EOL.
+        let closes = false
         for (let j = i + 1; j < clean.length; j += 1) {
-          const c = clean[j]
-          if (c === '\r' || c === '\n') break
-          if (c === '"') { hasCloseOnLine = true; break }
+          if (clean[j] !== '"') continue
+          if (clean[j + 1] === '"') { j += 1; continue }
+          const after = clean[j + 1]
+          closes = after === undefined || after === delim || after === '\n' || after === '\r'
+          break
         }
-        if (!hasCloseOnLine) {
+        if (!closes) {
           field += ch
           continue
         }
@@ -323,7 +326,13 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
 }
 
 function escapeGfmCell(value: string): string {
-  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
+  return value
+    .replaceAll('\\', '\\\\')
+    .replaceAll('|', '\\|')
+    .replaceAll('`', '\\`')
+    .replaceAll('<!--', '&lt;!--')
+    .replaceAll('-->', '--&gt;')
+    .replace(/[\r\n]+/g, ' ')
 }
 
 function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: string): ConversionResult {
@@ -440,15 +449,25 @@ function buildDirectoryBpMarkdown(convertedFiles: readonly ConvertedItem[], warn
     const header = `---\n\n## Source: ${file.relPath}\n\n`
     const remaining = maxChars - body.length - header.length
     if (remaining <= 200) {
-      body += `\n> [Truncated for summary budget; read full converted text at \`input/materials/${file.extractedRel}\`]\n`
+      const note = `\n> [Truncated for summary budget; read full converted text at \`input/materials/${file.extractedRel}\`]\n`
+      if (body.length + note.length <= maxChars) body += note
+      else if (note.length < maxChars) body = `${body.slice(0, maxChars - note.length).trimEnd()}${note}`
       break
     }
+    const truncatedNote = `\n\n> [Truncated; see full text in \`input/materials/${file.extractedRel}\`]\n`
     const content = file.markdown.length > remaining
-      ? `${file.markdown.slice(0, remaining)}\n\n> [Truncated; see full text in \`input/materials/${file.extractedRel}\`]\n`
+      ? `${file.markdown.slice(0, Math.max(0, remaining - truncatedNote.length))}${truncatedNote}`
       : file.markdown
-    body += `${header}${content.trim()}\n\n`
+    const piece = `${header}${content.trim()}\n\n`
+    if (body.length + piece.length > maxChars) {
+      const note = `\n> [Truncated for summary budget; read full converted text at \`input/materials/${file.extractedRel}\`]\n`
+      if (body.length + note.length <= maxChars) body += note
+      break
+    }
+    body += piece
   }
-  return `${body.trim()}\n`
+  const out = `${body.trim()}\n`
+  return out.length <= maxChars ? out : out.slice(0, maxChars)
 }
 
 interface ProcessOutcome {

@@ -581,7 +581,7 @@ function forEachSessionHeadEvent(logPath: string, visit: SessionEventVisitor): v
   forEachBoundedZstdFrame(
     raw,
     frames,
-    { maxFrameBytes: HEADER_HEAD_BYTES, maxTotalBytes: MAX_ZSTD_TOTAL_BYTES, throwOnOverflow: false },
+    { maxFrameBytes: MAX_HEAD_BYTES, maxTotalBytes: MAX_ZSTD_TOTAL_BYTES, throwOnOverflow: false },
     (part) => {
       const text = decoder.write(part)
       consumed += text.length
@@ -672,7 +672,7 @@ export function readSessionHeader(
   const completed = forEachBoundedZstdFrame(
     buf,
     frames,
-    { maxFrameBytes: HEADER_HEAD_BYTES, maxTotalBytes: MAX_ZSTD_TOTAL_BYTES, throwOnOverflow: false },
+    { maxFrameBytes: MAX_HEAD_BYTES, maxTotalBytes: MAX_ZSTD_TOTAL_BYTES, throwOnOverflow: false },
     (part) => {
       const chunk = carry + decoder.write(part)
       const lines = chunk.split('\n')
@@ -917,9 +917,14 @@ export function summarizeSessionLog(logPath: string): SessionSummary {
     if (type === 'team/member') counts.teamMembers += 1
     recordCatalogChild(type, data, catalogChildren)
     if (type === 'goal/change') {
-      if (isRecord(data.goal)) goalState.current = data.goal
-      if (typeof data.roundsStarted === 'number' && Number.isInteger(data.roundsStarted)) {
-        goalState.rounds = data.roundsStarted
+      if (data.operation === 'clear') {
+        goalState.current = null
+        goalState.rounds = 0
+      } else {
+        if (isRecord(data.goal)) goalState.current = data.goal
+        if (typeof data.roundsStarted === 'number' && Number.isInteger(data.roundsStarted)) {
+          goalState.rounds = data.roundsStarted
+        }
       }
     }
   })

@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P1
 source: contract
-fix: none
-family: none
+fix: round8-ingest-truth
+family: hostile-format-heuristic-parse
 ---
 
 # BUG-1164: OOXML/CSV GFM table writers escape only |+LF: backticks, <!--, \|, CR break their own tables
@@ -49,7 +49,13 @@ ingest 测试只用 plain text / `|`（BUG-431 只修了 pipe）；没有把特�
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: Ingest and session evidence readers must read their formats faithfully: goal clear tombstones, indirect PDF content arrays, multiline quoted TSV, escaped GFM cells, fat zstd headers, frozen summary shape, BP budget and CDATA text.
+- 同组: BUG-1161, BUG-1162, BUG-1163, BUG-1164, BUG-1165, BUG-1166, BUG-1167, BUG-1168
+- 类别: hostile-format-heuristic-parse
+- 第几轮: 4
+- 升格: input-space-matrix
+- 升格资产: tests/lib/run/round8-ingest-truth.spec.ts
 
 ## 修好判据
 

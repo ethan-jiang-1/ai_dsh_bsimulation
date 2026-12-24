@@ -883,9 +883,22 @@ function resolvePageFontCMaps(
   return { pageMap, hasFontResources }
 }
 
-function resolvePageContentIds(pageDict: string): number[] {
+function resolvePageContentIds(pageDict: string, objects: ReadonlyMap<number, PdfObject>): number[] {
   const single = /\/Contents\s+(\d+)\s+\d+\s+R/.exec(pageDict)
-  if (single?.[1]) return [Number.parseInt(single[1], 10)]
+  if (single?.[1]) {
+    const id = Number.parseInt(single[1], 10)
+    const obj = objects.get(id)
+    // A `/Contents 20 0 R` may point at an array object (`20 0 obj [22 0 R]`),
+    // not only at a stream; that is legal PDF and must keep page-local maps.
+    if (obj && obj.stream === null) {
+      const indirect = /^\s*\[([\s\S]*?)\]/.exec(obj.dict)
+      if (indirect?.[1]) {
+        const ids = [...indirect[1].matchAll(/(\d+)\s+\d+\s+R/g)].map(m => Number.parseInt(m[1] ?? '0', 10))
+        if (ids.length > 0) return ids
+      }
+    }
+    return [id]
+  }
   const arr = /\/Contents\s*\[([^\]]+)\]/.exec(pageDict)
   if (arr?.[1]) {
     return [...arr[1].matchAll(/(\d+)\s+\d+\s+R/g)].map(m => Number.parseInt(m[1] ?? '0', 10))
@@ -1372,7 +1385,7 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
   }
   const pageContentIds = new Set<number>()
   for (const page of pageObjs) {
-    for (const cid of resolvePageContentIds(page.dict)) pageContentIds.add(cid)
+    for (const cid of resolvePageContentIds(page.dict, objects)) pageContentIds.add(cid)
   }
 
   const pieces: string[] = []
@@ -1388,7 +1401,7 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
   }
 
   for (const page of pageObjs) {
-    const contentIds = resolvePageContentIds(page.dict)
+    const contentIds = resolvePageContentIds(page.dict, objects)
     if (contentIds.length === 0) continue
     const { pageMap, hasFontResources } = resolvePageFontCMaps(page.dict, objects, byObjId, cmapByStreamId)
     const effectiveCMaps = hasFontResources ? pageMap : byFontName

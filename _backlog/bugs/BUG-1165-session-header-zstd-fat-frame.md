@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P2
 source: contract
-fix: none
-family: none
+fix: round8-ingest-truth
+family: session-trace-read-fidelity
 ---
 
 # BUG-1165: A >1 MiB first zstd frame makes readSessionHeader return null and a catalogued child unavailable
@@ -46,7 +46,13 @@ fat-first-frame 测试只用 ~400 KiB（<1 MiB）；没有 `HEADER_HEAD_BYTES` �
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: Ingest and session evidence readers must read their formats faithfully: goal clear tombstones, indirect PDF content arrays, multiline quoted TSV, escaped GFM cells, fat zstd headers, frozen summary shape, BP budget and CDATA text.
+- 同组: BUG-1161, BUG-1162, BUG-1163, BUG-1164, BUG-1165, BUG-1166, BUG-1167, BUG-1168
+- 类别: session-trace-read-fidelity
+- 第几轮: 3
+- 升格: input-space-matrix
+- 升格资产: tests/lib/run/round8-ingest-truth.spec.ts
 
 ## 修好判据
 

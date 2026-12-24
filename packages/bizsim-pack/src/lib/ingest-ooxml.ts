@@ -62,6 +62,14 @@ function stripXmlComments(xml: string): string {
   let cursor = 0
   while (cursor < xml.length) {
     const start = xml.indexOf('<!--', cursor)
+    const cdata = xml.indexOf('<![CDATA[', cursor)
+    if (cdata >= 0 && (start < 0 || cdata < start)) {
+      const end = xml.indexOf(']]>', cdata + 9)
+      if (end < 0) { out += xml.slice(cursor); break }
+      out += xml.slice(cursor, end + 3)
+      cursor = end + 3
+      continue
+    }
     if (start < 0) { out += xml.slice(cursor); break }
     out += xml.slice(cursor, start)
     const end = xml.indexOf('-->', start + 4)
@@ -207,12 +215,22 @@ function headingLevelOf(paragraphXml: string): number {
   return 0
 }
 
+function escapeGfmCell(value: string): string {
+  return value
+    .replaceAll('\\', '\\\\')
+    .replaceAll('|', '\\|')
+    .replaceAll('`', '\\`')
+    .replaceAll('<!--', '&lt;!--')
+    .replaceAll('-->', '--&gt;')
+    .replace(/[\r\n]+/g, ' ')
+}
+
 function renderGfmTable(rows: readonly (readonly string[])[]): string {
   if (rows.length === 0) return ''
   const width = Math.max(...rows.map(r => r.length))
   if (width === 0) return ''
   const padRow = (row: readonly string[]): string[] =>
-    Array.from({ length: width }, (_, idx) => (row[idx] ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim())
+    Array.from({ length: width }, (_, idx) => escapeGfmCell(row[idx] ?? '').trim())
   const header = padRow(rows[0] ?? [])
   const sep = Array.from({ length: width }, () => '---')
   const body = rows.slice(1).map(padRow)
