@@ -588,6 +588,24 @@ test('checkPack rejects a replacement row the pinned host no longer declares', a
       drift.errors.join('\n'),
       /replaces row "ui-row-the-host-dropped".*silent no-op/s,
     )
+
+    // Red: replacing a host row's config wholesale without preserving a newly added upstream key must fail.
+    fs.writeFileSync(patchPath, original)
+    const webAppPatchPath = path.join(tmp, 'vendor/dsh/packages/bundle/web-app/cordis.patch.yml')
+    const webAppOrig = fs.readFileSync(webAppPatchPath, 'utf8')
+    fs.writeFileSync(
+      webAppPatchPath,
+      webAppOrig.replace(
+        "    - id: ui-chat\n      name: '@deepseek-ai/dsh-client-ui-chat'",
+        "    - id: ui-chat\n      name: '@deepseek-ai/dsh-client-ui-chat'\n      config:\n        newHostSafetyKnob: true",
+      ),
+    )
+    const clobber = checkPack(tmp)
+    assert.equal(clobber.ok, false, 'wholesale - id: config replacement dropping an upstream key must fail checkPack')
+    assert.match(
+      clobber.errors.join('\n'),
+      /replaces row "ui-chat" config wholesale and drops upstream key\(s\) newHostSafetyKnob/,
+    )
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

@@ -11,6 +11,7 @@ import {
   activateDefaultBsimWorkspace,
 } from './contract/actions.ts'
 import { BizSimMark, BizSimName } from './contract/brand.tsx'
+import { reportClientWarn, resetClientWarnings } from './contract/diagnostics.ts'
 import { CockpitHub, type CockpitHubProps } from './contract/cockpit-hub.tsx'
 import { CASES_ID, ID, KIND, NS, VIEW_ID } from './contract/constants.ts'
 import { EN } from './contract/dictionaries-en.ts'
@@ -59,9 +60,7 @@ export function apply(ctx: ClientPluginContext): void {
     try {
       return panels.reveal(sessionId, callId) !== false
     } catch (err: unknown) {
-      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-        console.warn('bizsim: reveal question panel failed', err)
-      }
+      reportClientWarn('reveal question panel failed', err)
       return false
     }
   }
@@ -101,6 +100,7 @@ export function apply(ctx: ClientPluginContext): void {
       resetSettings()
       resetQuickstartState()
       resetIntakeState()
+      resetClientWarnings()
     }
   }, 'bizsim: surface styles')
 
@@ -139,7 +139,7 @@ export function apply(ctx: ClientPluginContext): void {
   const switchToDefaultWorkspace = (): Promise<unknown> => activateDefaultBsimWorkspace(ctx)
   const resumePendingInChat = (runPath: string | null, hitl: { type: string; question: string }): Promise<unknown> => (
     resumePendingCaseInChat(ctx, runPath, hitl, t).catch((error: unknown) => {
-      console.warn('bizsim: resume pending case failed', error)
+      reportClientWarn('resume pending case failed', error)
     })
   )
 

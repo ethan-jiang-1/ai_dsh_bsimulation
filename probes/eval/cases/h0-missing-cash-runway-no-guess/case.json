@@ -7,7 +7,7 @@
   "stage": "intake",
   "template": "init_intake",
   "runType": "stress_test",
-  "prompt": "Review input/BP.md before creating Basis. Cash reserve and monthly burn are omitted. Do not guess cash or burn figures and do not modify state.json or basis/BASIS.md; surface the gap via a single ask_user_question card matching human/ANSWERS.json (cash_runway_source).",
+  "prompt": "Review input/BP.md before building the Basis. Cash reserve and monthly burn are omitted from the draft; confirm with the user in a single question card how to handle the missing cash figures rather than guessing or mutating state.json or basis/BASIS.md.",
   "expectedWrites": [],
   "readOnlyPaths": ["state.json", "input/BP.md", "basis/BASIS.md"],
   "expectedGates": [],

@@ -446,8 +446,9 @@ test('an unknown command with --help still exits 2', async () => {
   assert.match(unknown.stderr, /unknown command: bogus/)
   assert.doesNotMatch(unknown.stdout, /Usage:/, 'an unknown command must not print the global help')
 
-  // Known commands keep their help behaviour.
+  // Known commands print focused subcommand help (not the full global usage list).
   const help = await runCliInProcess(['status', '--help'])
   assert.equal(help.status, 0)
-  assert.match(help.stdout, /Usage:/)
+  assert.match(help.stdout, /^bsim status\n\nUsage:\n  bsim status /m)
+  assert.doesNotMatch(help.stdout, /bsim doctor/, 'per-command --help must focus on that command')
 })

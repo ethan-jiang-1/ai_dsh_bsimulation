@@ -205,8 +205,8 @@ test('session summary takes the latest request header and corrupt zstd yields on
 
 test('v8 navigation matches its phase gates; migration, adopt, and missing start nest fail closed', () => {
   const root = tempDir('856')
-  const v8State = { run_id: 'case-v8', run_type: 'quick_review', phase: 'simulated', status: 'draft_by_agent', run_schema_version: 8 }
-  assert.deepEqual(nextGate(v8State as never).gates, phaseGates('quick_review', 'reviewed', 8))
+  const v8State = { run_type: 'quick_review', phase: 'simulated', status: 'draft_by_agent', run_schema_version: 8 } as const
+  assert.deepEqual(nextGate(v8State).gates, phaseGates('quick_review', 'reviewed', 8))
 
   const ws = path.join(root, 'ws')
   const oldRun = path.join(ws, 'runs', 'case-v99')

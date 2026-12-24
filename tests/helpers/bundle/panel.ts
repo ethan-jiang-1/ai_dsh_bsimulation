@@ -63,7 +63,7 @@ export function writePanel(runDir: string, verdicts: number[] = [0, 1, 2]): void
  * @param {'pass' | 'fail'} verdict
  * @returns {void}
  */
-export function writePevLane(runDir: string, laneRel: string, iteration: number, verdict: string): void {
+export function writePevLane(runDir: string, laneRel: string, iteration: number | string, verdict: string): void {
   const lane = path.join(runDir, laneRel, `iter-${iteration}`)
   fs.mkdirSync(lane, { recursive: true })
   const state = readStateDoc(runDir)

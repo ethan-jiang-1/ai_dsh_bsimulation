@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { BizSimMark } from './brand.tsx'
 import { CASES_ID, KIND, NS } from './constants.ts'
+import { reportClientWarn } from './diagnostics.ts'
 import { openCockpitTab } from './format.ts'
 import { isDshDefaultWorkspacePath, setOptionalRemote, type RemoteAgentPresetsLike } from './intake-actions.tsx'
 import { saveSettingsDraft, settingsEntry, subscribeSettings, syncSettingsLocale, updateSettings } from './settings.ts'
@@ -53,9 +54,7 @@ function BizSimCommandIcon(props: { size?: number | undefined }): ReactElement {
 }
 
 function warnOptional(scope: string, err: unknown): void {
-  if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-    console.warn(`bizsim: optional ${scope} unavailable`, err)
-  }
+  reportClientWarn(`optional ${scope} unavailable`, err)
 }
 
 function readService(scope: ClientPluginContext | null | undefined, name: string): unknown {

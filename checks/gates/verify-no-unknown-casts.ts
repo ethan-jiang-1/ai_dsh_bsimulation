@@ -37,20 +37,26 @@ function syntaxFingerprint(node: ts.Node, source: ts.SourceFile): string {
   return createHash('sha256').update(JSON.stringify(tokens)).digest('hex')
 }
 
-function assertsUnknown(type: ts.TypeNode): boolean {
-  if (ts.isParenthesizedTypeNode(type)) return assertsUnknown(type.type)
+function assertsUnknown(type: ts.TypeNode, banNever: boolean): boolean {
+  if (ts.isParenthesizedTypeNode(type)) return assertsUnknown(type.type, banNever)
   return type.kind === ts.SyntaxKind.UnknownKeyword
-    || (ts.isUnionTypeNode(type) && type.types.some(assertsUnknown))
+    || (banNever && type.kind === ts.SyntaxKind.NeverKeyword)
+    || (ts.isUnionTypeNode(type) && type.types.some(t => assertsUnknown(t, banNever)))
 }
 
-/** Find all direct `as unknown` or `<unknown>` casts (including unions containing `unknown`) in one source file. */
+/**
+ * Find all direct `as unknown` / `<unknown>` casts everywhere, plus `as never` /
+ * `<never>` casts in all non-test source files (tests may pass invalid inputs to
+ * runtime validators via `as never`).
+ */
 export function findUnknownCasts(file: string, text: string): UnknownCastFinding[] {
   const normalized = file.replaceAll('\\', '/')
+  const banNever = !normalized.startsWith('tests/')
   const source = parseTsSourceFile(normalized, text)
   const casts: UnknownCastFinding[] = []
   const visit = (node: ts.Node): void => {
     if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
-      if (assertsUnknown(node.type)) {
+      if (assertsUnknown(node.type, banNever)) {
         casts.push({
           file: normalized,
           line: source.getLineAndCharacterOfPosition(node.type.getStart(source)).line + 1,
@@ -134,7 +140,10 @@ export function noUnknownCastProblems(
   const errors: string[] = []
   if (added.length > 0) {
     for (const cast of added) {
-      errors.push(`verify-no-unknown-casts: new assertion to unknown at ${cast.file}:${cast.line} (${cast.fingerprint})`)
+      errors.push(
+        `verify-no-unknown-casts: new assertion to unknown/never at ${cast.file}:${cast.line} (${cast.fingerprint}); `
+        + 'use a typed fixture or narrow runtime validator instead',
+      )
     }
   }
   const stale = Object.entries(remaining).flatMap(([file, counts]) =>

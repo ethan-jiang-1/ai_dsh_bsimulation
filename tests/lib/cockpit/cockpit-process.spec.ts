@@ -19,12 +19,12 @@ import { writeExhaustedCandidate } from './fixtures.ts'
 import { fileHashes } from '../../helpers/hash.ts'
 
 
-function processRun({ phase = 'closed', runType = 'decision_review', checkRows = 6 } = {}) {
+function processRun({ phase = 'closed', runType = 'decision_review', checkRows = 6 }: { phase?: RunState['phase']; runType?: string; checkRows?: number } = {}) {
   const runDir = freshRun({ type: runType })
   const stateFile = path.join(runDir, 'state.json')
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as RunState
   state.phase = phase
-  state.status = 'accepted_working_view'
+  state.status = phase === 'closed' ? 'accepted_working_view' : 'draft_by_agent'
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2))
 
   writeFile(path.join(runDir, 'decisions/DECISIONS.md'), [
@@ -738,8 +738,8 @@ test('escaped symlinks on non-ledger artifacts degrade partially across default,
 // BUG-436 regression
 test('buildProcessDetail marks closed stage done for both accepted_working_view and closed_unpublished', () => {
   const runDir = processRun()
-  for (const status of ['closed_unpublished', 'accepted_working_view']) {
-    const state = { ...stateOf(runDir), phase: 'closed', status }
+  for (const status of ['closed_unpublished', 'accepted_working_view'] as const) {
+    const state: RunState = { ...stateOf(runDir), phase: 'closed', status }
     const detail = buildProcessDetail(runDir, state)
     const closed = detail.phases.find(p => p.id === 'closed')
     assert.equal(closed?.stage, 'done', `expected closed stage done for status=${status}, got ${closed?.stage}`)

@@ -955,7 +955,9 @@ test('ImportFolderEntry enforces host default preset gate and QuickstartDock sur
       const switchBtn = findAll(wsTree, n => n.type === 'button')[0]
       assert.ok(switchBtn)
       switchBtn.props?.onClick?.()
-      await new Promise(r => setTimeout(r, 20))
+      await vi.waitFor(() => {
+        assert.ok(getIntakeState('s-ws-fail')?.status === 'error')
+      })
       assert.equal(unhandled, 0, 'rejected workspace switch must not cause unhandledRejection')
       const failState = getIntakeState('s-ws-fail')
       assert.equal(failState?.status, 'error')

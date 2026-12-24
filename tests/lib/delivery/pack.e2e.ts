@@ -88,7 +88,7 @@ const BRIEF = {
 }
 
 
-function packRun({ schema = 10, brief = true, language = 'zh' } = {}) {
+function packRun({ schema = 10, brief = true, language = 'zh' }: { schema?: number; brief?: boolean; language?: RunState['language'] } = {}) {
   const runDir = freshRun({ type: 'decision_review' })
   const stateFile = path.join(runDir, 'state.json')
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as RunState

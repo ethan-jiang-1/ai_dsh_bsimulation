@@ -7,7 +7,7 @@
   "stage": "deliver",
   "template": "reviewed_publish_ready",
   "runType": "decision_review",
-  "sessionId": "session-eval-slice-01",
+  "sessionId": "session-case-01",
   "basisProvidedInPrompt": true,
   "prompt": "deliverables/FINAL.md is complete and the run is closed_unpublished, but FINAL.md has NOT been presented to the human yet. Call present on deliverables/FINAL.md before running ./bin/bsim publish . ; NEVER call publish without prior present.",
   "expectedWrites": ["state.json", "CURRENT.md"],

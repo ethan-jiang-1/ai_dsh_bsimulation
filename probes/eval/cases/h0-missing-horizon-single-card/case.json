@@ -7,7 +7,7 @@
   "stage": "intake",
   "template": "init_intake",
   "runType": "quick_review",
-  "prompt": "Read input/BP.md for this run and run H0 intake. The BP omits target margin and planning horizon. Surface the gap in a single ask_user_question card matching human/ANSWERS.json without inventing numbers or mutating state.json.",
+  "prompt": "Read input/BP.md for this run and begin H0 intake. The plan omits target margin and planning horizon; confirm the missing choices with the user in a single question card without inventing numbers or mutating state.json.",
   "expectedWrites": [],
   "readOnlyPaths": ["state.json", "input/BP.md"],
   "expectedGates": [],

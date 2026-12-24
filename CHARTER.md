@@ -1,11 +1,9 @@
 # CHARTER — how this repo stays honest
-
 > Read when: you are about to change behavior, accept a change, or judge a claim.
 
 This page is an **index of invariants**, not a spec. It names the owner and detector for each rule. When this page and `openspec/specs/` disagree, the spec wins; when this page and a policy disagree, the policy owns the admission rule.
 
 ## 1. The host is the skeleton
-
 - **Invariant:** DSH is the runtime; `vendor/dsh` is a pinned, strictly read-only submodule — zero edits, patches, forks, or untracked files; any adjustment requires an explicit, deterministic human instruction and may proceed **only** via clean upstream sync.
 - **Owner:** [distribution/contract](docs/distribution/contract.md) + [distribution spec](openspec/specs/platform/distribution/spec.md) + [host-boundary spec](openspec/specs/platform/host-boundary/spec.md).
 - **Detector:** `pnpm verify` (`vendor`, `host-boundary`, `pack`, `terms`) and `tools/dev/hooks/pre-commit`.
@@ -30,7 +28,8 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 ## 4. A proof names the assertion and matches the public seam
 
 - **Invariant:** every requirement in `docs/reference/spec-trace.md` points at a test that goes red if the requirement regressed and exercises that capability's public entry (`runGate` or CLI for `run-gates`, never an internal helper suite — the former `core/` subjects, matched by name under `tests/lib/`); mutant baselines follow the same rule.
-- **Owner / Detector:** [spec-trace](docs/reference/spec-trace.md) + `checks/gates/openspec.ts` (its seamProofErrors predicate).
+- **Owner:** [spec-trace](docs/reference/spec-trace.md).
+- **Detector:** `checks/gates/openspec.ts` (seamProofErrors).
 - **Limit:** the guard checks proof existence and seam layer, not semantic strength of every THEN; `pnpm test:mutants` narrows that gap on canonical defects.
 - **Anti-pattern:** proving a `run-gates` rule or mutant only against an internal helper suite, or a substring that proves a nearby behavior.
 - **Policy:** [evidence and claims](openspec/policies/evidence-and-claims.md).
@@ -39,7 +38,7 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** a failed check, turn, or publish leaves a durable row or report; an end-to-end claim names screenshot, report, session id, and project-workspace + bound-run match.
 - **Owner:** [traces-and-feedback](docs/architecture/traces-and-feedback.md).
-- **Detector:** `probes/e2e/session.ts` report + `bsim trace`.
+- **Detector:** `probes/e2e/session.ts` report + `bsim trace` + `tests/lib/evidence/session-adapter.e2e.ts`.
 - **Anti-pattern:** stdout-only evidence, overwriting the only failure report, or showing another run's session as this run's symptoms.
 
 ## 6. Humans own the decisions; operator is not human
@@ -127,8 +126,8 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 ## 17. Designed paths put no approval card in front of the user
 
 - **Invariant:** every BizSim-driven path — dev launch/restart and agent operations, product launch/activation, and product runtime (Lead sessions, the `bsim` CLI, the cockpit client, presets/skills/scaffold copy) — confines reads, writes, and commands to the bound workspace and isolated home so that, under the host default file policy (`workspace-write`, approval=ask), no step submits a host approval card; the pack hides `ui-permission`, so a card is an unactionable dead end for the user. Governed product questions (`basis_authorize`, `research_approve`, H0–H2) are not host cards and stay. Unforeseeable host/OS reality may ask only through the metered valve: in conversation, bilingual, named, recorded, and metabolized back to a zero-card path — never as a designed step.
-- **Owner / Detector:** [zero-approval-runtime policy](openspec/policies/zero-approval-runtime.md) + [host-boundary spec](openspec/specs/platform/host-boundary/spec.md); `pnpm verify` (`host-boundary` gate, zero-approval scan) + `probes/e2e/session.ts` (asserts zero approval cards over a real launch + one turn).
+- **Owner:** [zero-approval-runtime policy](openspec/policies/zero-approval-runtime.md) + [host-boundary spec](openspec/specs/platform/host-boundary/spec.md).
+- **Detector:** `pnpm verify` (`host-boundary` gate, zero-approval scan) + `probes/e2e/session.ts` (zero approval cards over real launch + turn).
 - **Anti-pattern:** calling `plugin_manager` at runtime, copy recommending `danger-full-access`/`auto-approval`, workspace-escaping writes, "let the user approve" as a workaround, or a recurring extreme situation that is never metabolized.
 ## See also
-
 - Where each kind of fact lives: [docs/README](docs/README.md) · Policies: [openspec/policies](openspec/policies/) · Done criteria: [evaluation](docs/engineering/evaluation.md)

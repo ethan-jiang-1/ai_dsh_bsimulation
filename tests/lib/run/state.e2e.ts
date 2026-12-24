@@ -125,7 +125,8 @@ test('validateState rejects a status outside the declared enum', () => {
   const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'c'.repeat(64) })
   assert.equal(validateState(state), true)
   for (const status of STATUSES) {
-    assert.equal(validateState({ ...state, status }), true, status)
+    const phase = status === 'closed_unpublished' || status === 'accepted_working_view' ? 'closed' : state.phase
+    assert.equal(validateState({ ...state, phase, status }), true, status)
   }
   assert.throws(() => validateState({ ...state, status: 'agent_confident' }), /invalid status/)
 })
@@ -309,7 +310,7 @@ test('the compass Gate line names exactly the gates phaseGates returns', () => {
   assert.ok(expectedTarget, 'the intake run has a next gate target')
   const expectedNames = phaseGates(state.run_type, expectedTarget)
   for (const name of expectedNames) assert.match(line, new RegExp(`\\b${name}\\b`), `the Gate line names ${name}`)
-  for (const phase of ['basis', 'simulated', 'candidates', 'validated']) {
+  for (const phase of ['basis', 'simulated', 'candidates', 'validated'] as const) {
     const next = nextGate({ ...state, phase })
     if (!next.target) continue
     const expected = phaseGates(state.run_type, next.target)

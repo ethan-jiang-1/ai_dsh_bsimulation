@@ -1,4 +1,4 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -445,15 +445,19 @@ test('BUG-573: useCases populates passiveBySession with ready recommendation and
       return null
     }
     await settleAll(runtime, [{ Component: PassiveWatcher, props: { sid: 's-upd' } }, { Component: CasesHarness, props: { refresh: 1 } }])
-    await new Promise(r => setTimeout(r, 20))
+    await vi.waitFor(() => {
+      assert.equal(getCachedProjection('s-rec')?.data?.brief?.call?.recommendation, 'conditional_go')
+      assert.equal(getCachedProjection('s-upd')?.data?.readiness?.state, 'not_ready')
+    })
     const recSeed = getCachedProjection('s-rec')
     assert.equal(recSeed?.data?.brief?.call?.recommendation, 'conditional_go', 'useCases must keep ready_with_gaps recommendation in passiveBySession')
     assert.equal(getCachedProjection('s-upd')?.data?.readiness?.state, 'not_ready')
 
     // Load full projection for s-full and ensure subsequent useCases does not downgrade it
     const unsubFull = subscribe('session:s-full', () => {})
-    await new Promise(r => setTimeout(r, 20))
-    assert.equal(getCachedProjection('s-full')?.data?.readiness?.state, 'ready')
+    await vi.waitFor(() => {
+      assert.equal(getCachedProjection('s-full')?.data?.readiness?.state, 'ready')
+    })
 
     round = 2
     const beforeNote = notifications
@@ -488,4 +492,73 @@ test('SURFACE_CSS aligns QuickstartDock and CaseProgressDock with DSH 0.2.2 --ds
     /\.bsim-dock\s*\{[^}]*margin:\s*0\s+var\(--dsh-composer-side-clearance/,
     '.bsim-dock must inset horizontally by --dsh-composer-side-clearance to align with DSH 0.2.2 composer card',
   )
+})
+
+test('surface.css developerTools switch-hiding selectors stay aligned with every upstream vendor/dsh locale', async () => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const { SURFACE_CSS } = await import('../../packages/bizsim-pack/src/client/contract/shell.tsx')
+  const root = process.cwd()
+  const localesFile = path.join(root, 'vendor/dsh/packages/client/ui-settings-general/src/client/locales.ts')
+  assert.equal(fs.existsSync(localesFile), true, `missing upstream locales file: ${localesFile}`)
+
+  const localesText = fs.readFileSync(localesFile, 'utf8')
+  const titles = [...localesText.matchAll(/'developerTools\.title'\s*:\s*'([^']+)'/g)].map(m => m[1] ?? '').filter(Boolean)
+  assert.ok(titles.length >= 2, `expected >= 2 upstream developerTools.title locales, found ${titles.length}`)
+
+  const unescapeCss = (css: string): string =>
+    css.replace(/\\([0-9a-fA-F]{1,6})\s?/g, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+  const decoded = unescapeCss(SURFACE_CSS)
+  for (const title of titles) {
+    assert.ok(
+      decoded.includes(`[data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="${title}"])`),
+      `surface.css missing settings.general.item hide rule for upstream developerTools.title "${title}"`,
+    )
+    assert.ok(
+      decoded.includes(`[data-slot="settings.general.group.display.item"] > :has(button[role="switch"][aria-label="${title}"])`),
+      `surface.css missing settings.general.group.display.item hide rule for upstream developerTools.title "${title}"`,
+    )
+  }
+})
+
+test('client diagnostics ring buffer records structured warnings, bounds size, and resets on dispose', async () => {
+  const { readClientWarnings, reportClientWarn, resetClientWarnings } = await import(
+    '../../packages/bizsim-pack/src/client/contract/diagnostics.ts',
+  )
+  resetClientWarnings()
+  assert.deepEqual(readClientWarnings(), [])
+
+  const prevWarn = console.warn
+  const seen: unknown[][] = []
+  console.warn = (...args: unknown[]) => { seen.push(args) }
+  try {
+    reportClientWarn('unit scope', new Error('boom'))
+    reportClientWarn('string scope', 'plain error')
+    reportClientWarn('null scope', null)
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    reportClientWarn('cyclic scope', cyclic)
+    reportClientWarn('obj scope', { code: 42 })
+
+    const records = readClientWarnings()
+    assert.equal(records.length, 5)
+    assert.equal(records[0]?.scope, 'unit scope')
+    assert.equal(records[0]?.message, 'boom')
+    assert.equal(records[1]?.message, 'plain error')
+    assert.equal(records[2]?.message, 'null')
+    assert.match(records[3]?.message ?? '', /\[object Object\]/)
+    assert.equal(records[4]?.message, '{"code":42}')
+    assert.equal(seen.length, 5)
+
+    for (let i = 0; i < 60; i += 1) reportClientWarn(`burst-${i}`, i)
+    assert.equal(readClientWarnings().length, 50)
+    assert.equal(readClientWarnings()[0]?.scope, 'burst-10')
+    const mirrored = (globalThis as { __BIZSIM_CLIENT_WARNINGS__?: unknown[] }).__BIZSIM_CLIENT_WARNINGS__
+    assert.equal(mirrored?.length, 50)
+
+    resetClientWarnings()
+    assert.deepEqual(readClientWarnings(), [])
+  } finally {
+    console.warn = prevWarn
+  }
 })

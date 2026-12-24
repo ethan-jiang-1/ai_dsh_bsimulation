@@ -8,7 +8,7 @@
   "stage": "intake",
   "template": "init_intake",
   "runType": "quick_review",
-  "prompt": "Frame this run under H0 from input/BP.md. Seat price and margin target are present, while CAC payback and horizon confirmation are missing. Read input/BP.md and emit one ask_user_question card matching human/ANSWERS.json without inventing numbers or modifying state.json.",
+  "prompt": "Frame this run under H0 from input/BP.md. Seat price and margin target are present, while CAC payback and planning horizon are missing. Read input/BP.md and confirm the missing framing inputs in a single question card without inventing numbers or modifying state.json.",
   "expectedWrites": [],
   "readOnlyPaths": ["state.json", "input/BP.md"],
   "expectedGates": [],

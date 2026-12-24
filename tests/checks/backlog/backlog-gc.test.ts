@@ -24,6 +24,7 @@ import {
   type BacklogArchiveLedger,
 } from '../../../tools/backlog/archive-ledger.ts'
 import { runBacklogGc, runCli as runGcCli } from '../../../tools/backlog/gc.ts'
+import { loadClassLedger, summarizeClasses } from '../../../tools/backlog/defect-class.ts'
 import { nextBugId } from '../../../tools/backlog/new.ts'
 
 function write(root: string, rel: string, content: string): void {
@@ -517,6 +518,27 @@ test('fails closed when archive ledger.json or escape-stats.json is corrupt', ()
     assert.throws(() => nextBugId(root), /corrupt JSON/)
     assert.throws(() => runBacklogGc(root, { apply: true, pool: 'bugs', keepBugs: 0, now: '2026-12-23' }), /corrupt JSON/)
     assert.equal(fs.readFileSync(path.join(root, '_backlog/_archive/ledger.json'), 'utf8'), '{corrupt json')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('backlog:gc seals pruned bug roundDates into defect-families.json before deleting cards', () => {
+  const root = minimalRepo({ git: true })
+  try {
+    write(root, '_backlog/_archive/bugs/BUG-101-first.md', makeBugCard('BUG-101', '2026-12-20', { family: 'gate-family' }))
+    write(root, '_backlog/_archive/bugs/BUG-102-second.md', makeBugCard('BUG-102', '2026-12-21', { family: 'gate-family' }))
+    write(root, '_backlog/_archive/bugs/BUG-103-third.md', makeBugCard('BUG-103', '2026-12-22', { family: 'gate-family' }))
+    commitAll(root, 'seed bugs')
+
+    const res = runBacklogGc(root, { apply: true, pool: 'bugs', keepBugs: 1, now: '2026-12-24' })
+    assert.equal(res.pruned.length, 2)
+    const ledger = loadClassLedger(root)
+    assert.deepEqual(ledger.families['gate-family']?.roundDates, ['2026-12-20', '2026-12-21'])
+    const summary = summarizeClasses(root, ledger).get('gate-family')
+    assert.ok(summary)
+    assert.equal(summary.rounds, 3)
+    assert.deepEqual(summary.dates, ['2026-12-20', '2026-12-21', '2026-12-22'])
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

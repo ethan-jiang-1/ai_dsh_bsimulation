@@ -157,24 +157,24 @@ export function nextAction(state: RunState, facts: CompassFacts = {}): string {
       ? 'Published and accepted; done.'
       : 'Present FINAL and run `./bin/bsim publish`.'
   }
-  if (state.phase === 'reviewed') {
-    const route = facts.reviewRoute ?? null
-    if (!route) return 'Record review_route finalize|candidates|stop; load synthesize if the assessment is not written.'
-    if (route === 'stop') return 'Stopped at H1; no further action.'
-    const canDispose = acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0
-    if (route === 'finalize' || (facts.candidateDisposition && canDispose)) {
-      return 'H2: record candidate_disposition; write FINAL; then advance to closed.'
-    }
-    return 'Select/build the candidate and run PEV-C; then advance to validated.'
+  // Only `reviewed` remains in the closed `RunPhase` union.
+  const route = facts.reviewRoute ?? null
+  if (!route) return 'Record review_route finalize|candidates|stop; load synthesize if the assessment is not written.'
+  if (route === 'stop') return 'Stopped at H1; no further action.'
+  const canDispose = acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0
+  if (route === 'finalize' || (facts.candidateDisposition && canDispose)) {
+    return 'H2: record candidate_disposition; write FINAL; then advance to closed.'
   }
-  return 'No next action defined.'
+  return 'Select/build the candidate and run PEV-C; then advance to validated.'
 }
 
 /**
  * The gate set for the next meaningful transition. `target` is null when the
  * next step is a decision rather than an advance.
  */
-export function nextGate(state: RunState): CompassGateTarget {
+export function nextGate(
+  state: Pick<RunState, 'run_type' | 'phase' | 'status' | 'run_schema_version'>,
+): CompassGateTarget {
   if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] }
   if (state.phase === 'intake') return { target: 'framed', gates: ['frame'] }
   if (state.phase === 'framed') return { target: 'basis', gates: [] }

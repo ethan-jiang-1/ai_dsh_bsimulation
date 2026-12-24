@@ -82,7 +82,7 @@ function findNodes(node: unknown, predicate: (node: RenderNode) => boolean, out:
   return out
 }
 
-function seedCase({ schema = 11, status = 'draft_by_agent', phase = 'simulated' }: { schema?: number; status?: string; phase?: string } = {}) {
+function seedCase({ schema = 11, status = 'draft_by_agent', phase = 'simulated' }: { schema?: number; status?: RunState['status']; phase?: RunState['phase'] } = {}) {
   const dir = tempDir('bsim-reach-')
   const runDir = path.join(dir, 'project', 'runs', 'case-reach')
   initRun({ runDir, bpPath: BP, runType: 'quick_review' })
@@ -219,10 +219,11 @@ test('Process projection scopes, blocked exceptions, and truncation reach Proces
         status: 'draft_by_agent',
         expectLabel: (EN['process.scopeUnknown'] ?? ''),
       },
-    ]
+    ] as const
 
     for (const scenario of scopeCases) {
-      const { runDir, state } = seedCase({ status: scenario.status, phase: 'reviewed' })
+      const phase = scenario.status === 'accepted_working_view' ? 'closed' : 'reviewed'
+      const { runDir, state } = seedCase({ status: scenario.status, phase })
       const checkRows = ['| timestamp | gate | result | detail |', '|---|---|---|---|']
       for (let i = 0; i < 205; i += 1) {
         const hh = String(Math.floor(i / 60)).padStart(2, '0')

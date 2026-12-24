@@ -24,7 +24,7 @@ function navState(overrides: Partial<RunState>): RunState {
   }
 }
 
-function at(runDir: string, phase: string, status = 'draft_by_agent'): RunState {
+function at(runDir: string, phase: RunState['phase'], status: RunState['status'] = 'draft_by_agent'): RunState {
   mutateState(runDir, (state) => {
     state.phase = phase
     state.status = status
@@ -224,7 +224,7 @@ test('a blocked run never advises block_disposition block, and a candidates-rout
   assert.equal(phaseSkill(blocked), null)
 
   // Boundary: a closed+blocked run accepts no block_disposition options at all.
-  const closedBlocked = { ...blocked, phase: 'closed' }
+  const closedBlocked: RunState = { ...blocked, phase: 'closed' }
   assert.equal(nextAction(closedBlocked), 'Terminal; no further action.')
 
   const reviewedCandidates = navState({
@@ -270,7 +270,7 @@ test('a blocked run never advises block_disposition block, and a candidates-rout
   // Boundary: finalize at reviewed and validated on candidates route still advise H2/deliver.
   assert.match(nextAction(reviewedCandidates, { reviewRoute: 'finalize' }), /candidate_disposition/)
   assert.equal(phaseSkill(reviewedCandidates, { reviewRoute: 'finalize' }), 'deliver')
-  const validated = { ...reviewedCandidates, phase: 'validated', status: 'draft_by_agent' }
+  const validated: RunState = { ...reviewedCandidates, phase: 'validated', status: 'draft_by_agent' }
   assert.match(nextAction(validated, legacyFacts), /candidate_disposition/)
   assert.equal(phaseSkill(validated, legacyFacts), 'deliver')
 })

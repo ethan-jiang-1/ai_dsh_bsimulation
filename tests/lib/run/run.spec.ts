@@ -251,7 +251,7 @@ test('init refuses a run directory that is not empty', () => {
 test('pev gate validates a candidate PEV-C lane', () => {
   const runDir = freshRun()
   writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass')
-  mutateState(runDir, (state) => { state.active_candidate = 'C1' })
+  mutateState(runDir, (state) => { state.phase = 'candidates'; state.active_candidate = 'C1' })
   const result = runGate(runDir, 'pev')
   assert.equal(result.ok, true, result.errors.join('; '))
 })
@@ -264,7 +264,7 @@ test('pev gate rejects a newest validation_verdict: fail', () => {
     fs.writeFileSync(path.join(lane, name), `${name}\n`, 'utf8')
   }
   fs.writeFileSync(path.join(lane, 'VALIDATE.md'), '- source_set: PLAN.md\nvalidation_verdict: fail\n', 'utf8')
-  mutateState(runDir, (state) => { state.active_candidate = 'C1' })
+  mutateState(runDir, (state) => { state.phase = 'candidates'; state.active_candidate = 'C1' })
   const result = runGate(runDir, 'pev')
   assert.equal(result.ok, false)
   assert.match(result.errors.join('; '), /not pass/)
@@ -303,7 +303,7 @@ test('pev gate rejects a comment-only pass and fails closed on an unreadable sta
 
 test('pev gate rejects an iteration name without a number', () => {
   const runDir = freshRun()
-  writePevLane(runDir, 'pev/a', 'one' as never, 'pass')
+  writePevLane(runDir, 'pev/a', 'one', 'pass')
   const result = runGate(runDir, 'pev')
   assert.equal(result.ok, false)
   assert.match(result.errors.join('; '), /invalid iteration|iter-one/i)

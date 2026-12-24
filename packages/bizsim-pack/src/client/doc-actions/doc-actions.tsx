@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { unrefTimer } from '../contract/async-guard.ts'
+import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton, DshMenuSurface, dshIcon, dshWriteClipboard, usePopoverDismiss } from '../contract/dsh-primitives.tsx'
 import { openCockpitTab } from '../contract/format.ts'
 import { normalizePath, store } from '../contract/store.ts'
@@ -50,9 +51,7 @@ function parseFinalJson(raw: string): Record<string, unknown> | null {
     return val as Record<string, unknown>
   } catch (err: unknown) {
     if (err instanceof SyntaxError) return null
-    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-      console.warn('bizsim: final json parse', err)
-    }
+    reportClientWarn('final json parse', err)
     return null
   }
 }
@@ -81,9 +80,7 @@ function readFinalOnePager(runRoot: string): Promise<{ status: 'ok' | 'empty' | 
       return { status: 'ok' as const, text: raw }
     })
     .catch((err: unknown) => {
-      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-        console.warn('bizsim: final read failed', err)
-      }
+      reportClientWarn('final read failed', err)
       return { status: 'failed' as const, text: null }
     })
 }

@@ -15,6 +15,9 @@ import {
 import {
   RUN_PHASES,
   RUN_STATUSES,
+  type RunPhase,
+  type RunStatus,
+  type RunType,
 } from '../shared/contracts.ts'
 import {
   DEFAULT_SIMULATION_METHOD,
@@ -24,7 +27,7 @@ import {
 
 export const PHASES = RUN_PHASES
 
-export const TRANSITIONS: Readonly<Record<string, readonly string[]>> = {
+export const TRANSITIONS: Readonly<Record<RunPhase, readonly RunPhase[]>> = {
   intake: ['framed'],
   framed: ['basis'],
   basis: ['simulated'],
@@ -35,11 +38,12 @@ export const TRANSITIONS: Readonly<Record<string, readonly string[]>> = {
   closed: [],
 }
 
-export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'] as const
+export const RUN_TYPES: readonly RunType[] = ['quick_review', 'stress_test', 'decision_review'] as const
 export const LANGUAGES = ['zh', 'en'] as const
 export const DEFAULT_LANGUAGE = 'zh' as const
 
 export type RunLanguage = (typeof LANGUAGES)[number]
+export type { RunPhase, RunStatus, RunType }
 
 /** Oldest case contract version this pack still evaluates and writes. */
 export const SUPPORTED_SCHEMA_MIN = 7
@@ -80,8 +84,8 @@ export type SimulationState = SimulationMethodDeclaration
 
 export interface RunState {
   run_id: string
-  run_type: string
-  language?: string | undefined
+  run_type: RunType
+  language?: RunLanguage | undefined
   run_schema_version?: number | undefined
   simulation?: SimulationState | undefined
   basis_digest_version?: number | undefined
@@ -89,8 +93,8 @@ export interface RunState {
   agent_pack?: AgentPackState | PackIdentity | null | undefined
   pack_accept?: PackAcceptRecord | null | undefined
   migrated_from?: MigratedFromRecord | null | undefined
-  phase: string
-  status: string
+  phase: RunPhase
+  status: RunStatus
   iteration: number
   comparison_round?: number | undefined
   bp_sha256: string
@@ -253,7 +257,8 @@ export function sha256(text: string | Uint8Array): string {
 
 /** Return true when advancing from `from` directly to `to` is allowed. */
 export function isTransitionAllowed(from: string, to: string): boolean {
-  return Boolean(TRANSITIONS[from]?.includes(to))
+  const allowed = (TRANSITIONS as Readonly<Record<string, readonly string[]>>)[from]
+  return Boolean(allowed?.includes(to))
 }
 
 /** Build a fresh intake `RunState` record ready for atomic persistence. */
@@ -270,11 +275,12 @@ export function newState({
   if (!(RUN_TYPES as readonly string[]).includes(runType)) {
     throw new Error(`invalid run type: ${runType}`)
   }
+  const typedRunType = runType as RunType
   const deliveryLanguage = assertLanguage(language)
   const methodSpec = getSharedSimulationMethod(simulationMethod)
   return {
     run_id: runId,
-    run_type: runType,
+    run_type: typedRunType,
     language: deliveryLanguage,
     run_schema_version: RUN_SCHEMA_VERSION,
     simulation: { method: methodSpec.id, method_version: methodSpec.version },
@@ -376,6 +382,18 @@ function validatePackAndMigration(state: Record<string, unknown>): void {
   }
 }
 
+function validateCrossFieldInvariants(state: Record<string, unknown>): void {
+  if (
+    (state.status === 'closed_unpublished' || state.status === 'accepted_working_view')
+    && state.phase !== 'closed'
+  ) {
+    throw new Error(`invalid state combination: status "${asText(state.status)}" requires phase "closed" (got "${asText(state.phase)}")`)
+  }
+  if ((state.phase === 'intake' || state.phase === 'framed') && state.active_candidate !== null) {
+    throw new Error(`invalid state combination: phase "${asText(state.phase)}" cannot carry active_candidate "${asText(state.active_candidate)}"`)
+  }
+}
+
 /** Validate every required field and invariant on a parsed `state.json` object. */
 export function validateState(state: unknown): state is RunState {
   if (!isRecord(state)) throw new Error('state.json must be a JSON object')
@@ -451,6 +469,7 @@ export function validateState(state: unknown): state is RunState {
   if (typeof state.revision !== 'number' || !Number.isInteger(state.revision) || state.revision < 0) {
     throw new Error('revision must be a non-negative integer')
   }
+  validateCrossFieldInvariants(state)
   return true
 }
 

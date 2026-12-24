@@ -19,6 +19,7 @@ import { errorMessage, localDate, repoRoot } from '../../checks/gates/lib.ts'
 import { defaultCliIo, executeCli, type CliIo } from '../lib/cli-flags.ts'
 import { extractRedirectHits, readRedirectOlds } from '../../checks/gates/surface.ts'
 import { addBugRecordToBucket, loadFamilyLedger, parseBugRecord } from '../../probes/analyze/escape-rate.ts'
+import { loadClassLedger, recordSealedRoundDates, resolveClass } from './defect-class.ts'
 import {
   BACKLOG_ESCAPE_STATS_REL,
   ESCAPE_BUCKET_RETENTION_DAYS,
@@ -608,6 +609,7 @@ function applyGcToLedger(
 ): {
   updatedLedger: BacklogArchiveLedger
   updatedEscapeStats: BacklogEscapeStats
+  sealedRoundDates: Map<string, Set<string>>
   touchedBugs: boolean
   epoch: BacklogLedgerEpoch
   researchSummaries: PrunedResearchSummary[]
@@ -621,9 +623,19 @@ function applyGcToLedger(
     .sort((a, b) => a.rel.localeCompare(b.rel))
   const bugNumbers: number[] = []
   const legacyBugs: string[] = []
+  const classLedger = loadClassLedger(root)
+  const sealedRoundDates = new Map<string, Set<string>>()
 
   for (const cand of bugCandidates) {
     const record = parseBugRecord(cand.abs, true, familyLedger)
+    if (record.opened && isValidIsoDate(record.opened)) {
+      const slug = resolveClass(cand.id, record.family, classLedger)
+      if (slug !== 'unmapped' && classLedger.families[slug]) {
+        const set = sealedRoundDates.get(slug) ?? new Set<string>()
+        set.add(record.opened)
+        sealedRoundDates.set(slug, set)
+      }
+    }
     const diff = record.opened ? isoDayDiff(record.opened, now) : null
     if (!record.opened || (diff !== null && diff > ESCAPE_BUCKET_RETENTION_DAYS)) {
       addBugRecordToBucket(escapeStats.historicalRollup, record)
@@ -688,6 +700,7 @@ function applyGcToLedger(
   return {
     updatedLedger,
     updatedEscapeStats,
+    sealedRoundDates,
     touchedBugs: bugCandidates.length > 0,
     epoch,
     researchSummaries,
@@ -777,6 +790,7 @@ export function runBacklogGc(root: string = repoRoot(), opts: BacklogGcOptions =
   const {
     updatedLedger,
     updatedEscapeStats,
+    sealedRoundDates,
     touchedBugs,
     epoch,
     researchSummaries,
@@ -785,6 +799,9 @@ export function runBacklogGc(root: string = repoRoot(), opts: BacklogGcOptions =
   writeBacklogLedger(root, updatedLedger)
   if (touchedBugs || fs.existsSync(path.join(root, BACKLOG_ESCAPE_STATS_REL))) {
     writeBacklogEscapeStats(root, updatedEscapeStats)
+  }
+  if (sealedRoundDates.size > 0) {
+    recordSealedRoundDates(root, sealedRoundDates)
   }
   if (researchSummaries.length > 0) {
     updateArchiveResearchReadme(root, researchSummaries, new Set(updatedLedger.prunedIds.research), parentSha)

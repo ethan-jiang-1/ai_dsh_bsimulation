@@ -39,15 +39,17 @@ test('verify-no-unknown-casts enforces zero unknown casts and rejects retired ba
     'const a = (1 as unknown) as string',
     'const b = <unknown>2',
     'const c = 3 as string | unknown',
-    '// 4 as unknown in comment',
+    'const d = 4 as never',
+    '// 5 as unknown in comment',
   ].join('\n')
-  const found = findUnknownCasts('tests/sample.spec.ts', sample)
-  assert.equal(found.length, 3)
+  const found = findUnknownCasts('packages/bizsim-pack/src/sample.ts', sample)
+  assert.equal(found.length, 4)
 
   const baseline = countUnknownCasts(found.slice(0, 2))
   const added = noUnknownCastProblems(found, baseline)
-  assert.equal(added.added.length, 1)
-  assert.match(added.errors.join('\n'), /new assertion to unknown at tests\/sample\.spec\.ts:3/)
+  assert.equal(added.added.length, 2)
+  assert.match(added.errors.join('\n'), /new assertion to unknown\/never at packages\/bizsim-pack\/src\/sample\.ts:3/)
+  assert.match(added.errors.join('\n'), /new assertion to unknown\/never at packages\/bizsim-pack\/src\/sample\.ts:4/)
 
   const stale = noUnknownCastProblems(found.slice(0, 1), baseline)
   assert.equal(stale.stale.length, 1)
@@ -62,7 +64,7 @@ test('verify-no-unknown-casts enforces zero unknown casts and rejects retired ba
     fs.writeFileSync(path.join(tmp, 'tests/a.spec.ts'), 'export const x = (1 as unknown) as number\n')
     const castFail = checkNoUnknownCasts(tmp)
     assert.equal(castFail.ok, false)
-    assert.match(castFail.errors.join('\n'), /new assertion to unknown at tests\/a\.spec\.ts:1/)
+    assert.match(castFail.errors.join('\n'), /new assertion to unknown\/never at tests\/a\.spec\.ts:1/)
 
     fs.writeFileSync(path.join(tmp, 'tests/a.spec.ts'), 'export const x = 1\n')
     fs.mkdirSync(path.join(tmp, 'checks/quality'), { recursive: true })

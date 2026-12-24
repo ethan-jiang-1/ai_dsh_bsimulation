@@ -125,6 +125,7 @@ test('publish refuses a run that is not closed', () => {
   const runDir = freshClosedRun()
   mutateState(runDir, (state) => {
     state.phase = 'reviewed'
+    state.status = 'human_review_needed'
   })
   assert.throws(() => publishRun(runDir), /phase is reviewed, expected closed/)
   assert.match(checkLog(runDir), /\| publish \| FAIL \|/)

@@ -78,29 +78,41 @@ function ownCommand(table: Readonly<Record<string, CliCommand>>, key: string | u
   return table[key]
 }
 
-function isHelpRequest(raw: readonly string[]): boolean {
-  if (raw.length === 0 || raw[0] === 'help' || raw[0] === '--help') return true
+function commandHelpText(name: string, command: CliCommand): string {
+  const lines = [`bsim ${name}`, '', 'Usage:', `  ${command.usage}`]
+  if (command.subcommands) {
+    lines.push('', 'Subcommands:')
+    for (const sub of Object.values(command.subcommands)) {
+      lines.push(`  ${sub.usage}`)
+    }
+  }
+  return `${lines.join('\n')}\n`
+}
+
+function resolveHelpText(raw: readonly string[]): string | null {
+  if (raw.length === 0 || raw[0] === 'help' || raw[0] === '--help' || raw[0] === '-h') return HELP
   const command = ownCommand(COMMANDS, raw[0])
-  if (!command) return false
+  if (!command) return null
+  const name = raw[0] ?? ''
   let startIndex = 1
   let schema = command.flags
   if (command.subcommands) {
-    if (raw[1] === '--help' || raw[1] === 'help') return true
+    if (raw[1] === '--help' || raw[1] === '-h' || raw[1] === 'help') return commandHelpText(name, command)
     const subCommand = ownCommand(command.subcommands, raw[1])
-    if (!subCommand) return false
+    if (!subCommand) return null
     schema = subCommand.flags
     startIndex = 2
   }
   for (let i = startIndex; i < raw.length; i += 1) {
     const arg = raw[i]
     if (!arg) continue
-    if (arg === '--') return false
-    if (arg === '--help') return true
+    if (arg === '--') return null
+    if (arg === '--help' || arg === '-h') return commandHelpText(name, command)
     if (!arg.startsWith('--')) continue
     const rawFlag = arg.slice(2)
     const eqIdx = rawFlag.indexOf('=')
     const key = eqIdx >= 0 ? rawFlag.slice(0, eqIdx) : rawFlag
-    if (!schema || !Object.hasOwn(schema, key)) return false
+    if (!schema || !Object.hasOwn(schema, key)) return null
     const spec = schema[key]
     if (eqIdx >= 0) continue
     const next = raw[i + 1]
@@ -112,12 +124,12 @@ function isHelpRequest(raw: readonly string[]): boolean {
     if (spec && spec.type !== 'boolean' && spec.type !== 'removed') {
       if (takesValue) {
         i += 1
-      } else if (next !== undefined && next !== '--help') {
-        return false
+      } else if (next !== undefined && next !== '--help' && next !== '-h') {
+        return null
       }
     }
   }
-  return false
+  return null
 }
 
 async function invokeParsedCommand(
@@ -151,8 +163,9 @@ export async function main(raw: readonly string[] = process.argv.slice(2)): Prom
     process.stdout.write(`bsim ${asText(manifest.version, 'unknown')} (${asText(manifest.name, 'dsh-bizsim-pack')})\n`)
     return 0
   }
-  if (isHelpRequest(raw)) {
-    process.stdout.write(HELP)
+  const helpText = resolveHelpText(raw)
+  if (helpText !== null) {
+    process.stdout.write(helpText)
     return 0
   }
   const name = raw[0] ?? ''

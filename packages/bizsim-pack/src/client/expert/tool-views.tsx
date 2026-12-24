@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
+import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton, DshStateDot, DshTag, DshTextShimmer, dshIcon } from '../contract/dsh-primitives.tsx'
 import { subagentChatAddress } from '../contract/process-labels.ts'
 import { cwdKey, getCachedProjection, onStoreData, store } from '../contract/store.ts'
@@ -95,7 +96,7 @@ export function parseToolCallArgs(block: ToolCallBlockLike | null | undefined): 
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
   } catch (err: unknown) {
     if (err instanceof SyntaxError) return {}
-    if (typeof console !== 'undefined' && typeof console.warn === 'function') console.warn('bizsim: tool args parse', err)
+    reportClientWarn('tool args parse', err)
     return {}
   }
 }
@@ -453,7 +454,7 @@ function parseToolResultJson(block: ToolCallBlockLike): {
     return obj ? { data: obj, parseError: false, rawText } : { data: null, parseError: true, rawText }
   } catch (err: unknown) {
     if (err instanceof SyntaxError) return { data: null, parseError: true, rawText }
-    if (typeof console !== 'undefined' && typeof console.warn === 'function') console.warn('bizsim: typed tool parse', err)
+    reportClientWarn('typed tool parse', err)
     return { data: null, parseError: true, rawText }
   }
 }

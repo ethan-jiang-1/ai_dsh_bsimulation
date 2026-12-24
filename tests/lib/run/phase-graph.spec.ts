@@ -1,8 +1,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { PHASES, TRANSITIONS, deriveCurrent, isTransitionAllowed } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { PHASES, TRANSITIONS, deriveCurrent, isTransitionAllowed, type RunPhase, type RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 
-function state(overrides = {}) {
+function state(overrides: Partial<RunState> = {}): RunState {
   return {
     run_id: 'graph',
     run_type: 'stress_test',
@@ -37,8 +37,8 @@ test('every ordered phase pair matches the transition table', () => {
 })
 
 test('every phase is reachable from intake', () => {
-  const seen = new Set(['intake'])
-  const queue = ['intake']
+  const seen = new Set<RunPhase>(['intake'])
+  const queue: RunPhase[] = ['intake']
   while (queue.length > 0) {
     const from = queue.shift()
     if (from === undefined) break

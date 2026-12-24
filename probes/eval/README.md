@@ -24,10 +24,11 @@ prints `no verdict` and exits 1 instead of staying silent.
 
 ## Evidence kept, and the inconclusive band
 
-A failed live trial's raw events are written as JSONL under
+Every live trial's raw events (passing and failing) are written as JSONL under
 `<report dir>/transcripts/<caseId>-trial-<n>.jsonl`; the report row names the
 relative `transcript` path. The trial directory (and its session log) is removed
-by `mat.cleanup()`, so this is the only record left to re-audit.
+by `mat.cleanup()`, so retaining all transcripts keeps both failure audits and
+passing-trial leakage checks reproducible.
 
 `compareEvalRuns` no longer lets an n=3 point estimate block on its own: a core
 pass-rate drop whose one-sided Fisher exact p-value is above `SIGNAL_ALPHA`

@@ -756,6 +756,7 @@ const ERROR_REPORT_METHODS = new Set([
   'send',
   'logHost',
   'emitHostTrace',
+  'reportClientWarn',
   'noteArtifactError',
   'recordReadFailure',
   'pushUniqueError',

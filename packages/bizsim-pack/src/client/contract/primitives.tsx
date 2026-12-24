@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react'
 import { BizSimMark } from './brand.tsx'
+import { reportClientWarn } from './diagnostics.ts'
 import { DshButton, DshDisclosureRow, DshStateDot, DshTag } from './dsh-primitives.tsx'
 import { ASK_LIMIT, askOptions, localeOf, relativeTime } from './format.ts'
 import { SHELL } from './shell.tsx'
@@ -94,9 +95,7 @@ export function FinalLink(props: FinalLinkProps): ReactElement | null {
       try {
         opened = openDoc(sessionId, runPath, props.docPath ?? 'deliverables/FINAL.md')
       } catch (err: unknown) {
-        if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-          console.warn('bizsim: final open failed', err)
-        }
+        reportClientWarn('final open failed', err)
         opened = false
       }
       setFailed(!opened)
@@ -175,9 +174,7 @@ export function EvidenceFooter(props: EvidenceFooterProps): ReactElement | null 
                     try {
                       opened = openDoc(sessionId, runPath, doc.rel)
                     } catch (err: unknown) {
-                      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-                        console.warn('bizsim: evidence open failed', err)
-                      }
+                      reportClientWarn('evidence open failed', err)
                       opened = false
                     }
                     setFailedKey(opened ? null : doc.rel)

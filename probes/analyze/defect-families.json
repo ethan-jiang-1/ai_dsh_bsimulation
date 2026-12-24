@@ -6,91 +6,149 @@
       "label": "R1: Bounded parsing for untrusted ingest and session logs",
       "owner": "packages/bizsim-pack/src/lib/ingest.ts + src/lib/ingest-{ooxml,pdf}.ts + src/lib/session-log.ts + src/lib/trajectory-diagnose.ts",
       "asset": "tests/lib/run/round1-untrusted-input-containment.e2e.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "cockpit-projection-truth": {
       "label": "R1: Cockpit projection derived-view truth",
       "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/cockpit/projection-enrichment.ts",
       "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-23"
+      ]
     },
     "ui-async-lifecycle": {
       "label": "F7: Client Cordis dispose lifecycle, async guards & error masking",
       "owner": "packages/bizsim-pack/src/client/*",
       "asset": "tests/contracts/cockpit-client.spec.ts + tests/contracts/dsh-whole-client-*.vitest.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-03",
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "numeric-kernel-conformance": {
       "label": "R1: Numeric kernel overflow and unit conformance",
       "owner": "packages/bizsim-pack/src/shared/what-if.ts + src/shared/methods/multi-period-cashflow.ts + src/lib/calc.ts + src/client/contract/what-if-calc.ts",
       "asset": "tests/lib/method/round1-numeric-truth.spec.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "protocol-evidence-integrity": {
       "label": "R1: Protocol evidence currency and gate re-derivation",
       "owner": "packages/bizsim-pack/src/lib/publish.ts + src/lib/research.ts + src/lib/navigation.ts + src/lib/gates/{brief,final,pev,sources,structure,review}.ts",
       "asset": "tests/lib/run/round1-protocol-evidence.spec.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "artifact-grammar-gate-integrity": {
       "label": "R1: Artifact grammar and gate roundtrip integrity",
       "owner": "packages/bizsim-pack/src/lib/document.ts + src/lib/ledger.ts + src/lib/brief-render.ts + src/lib/gates/{brief,final,panel,structure}.ts",
       "asset": "tests/lib/gates/round1-artifact-grammar-gates.spec.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "hostile-artifact-gate-totality": {
       "label": "R2: Gate errors stay contained data on hostile artifacts",
       "owner": "packages/bizsim-pack/src/lib/state.ts + packages/bizsim-pack/src/lib/gates/brief.ts + packages/bizsim-pack/src/lib/gates/gate-data.ts",
       "asset": "tests/lib/gates/hostile-artifact-matrix.spec.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-21"
+      ]
     },
     "projection-writer-sync": {
       "label": "F1: Reader duplicates writer acceptance/state rules",
       "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/lib/navigation.ts",
       "asset": "tests/lib/cockpit/consistency-oracle.spec.ts + probes/e2e/consistency.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-02",
+        "2026-12-03"
+      ]
     },
     "launcher-host-truth": {
       "label": "F2a: Launcher/setup/doctor/start host fact drift",
       "owner": "tools/dev/gui.sh + packages/bizsim-pack/scripts/bsim/commands/{setup,doctor,start}.ts",
       "asset": "tests/checks/dev/gui-permission-mode.test.ts + tests/cli/setup-boundaries.e2e.ts + tests/cli/doctor-checks.e2e.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-02",
+        "2026-12-03"
+      ]
     },
     "route-auth-and-binding": {
       "label": "F2b: Cockpit route auth & write-boundary enforcement",
       "owner": "packages/bizsim-pack/src/cockpit/routes.ts",
       "asset": "tests/lib/cockpit/routes-adversarial.spec.ts + tests/lib/cockpit/cockpit.e2e.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-02",
+        "2026-12-03"
+      ]
     },
     "bounded-session-scan": {
       "label": "F3: Session discovery & bounded head-read tolerance",
       "owner": "packages/bizsim-pack/src/lib/session-log.ts + src/lib/trace.ts",
       "asset": "tests/lib/evidence/session-log-cost.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-02",
+        "2026-12-03"
+      ]
     },
     "bilingual-numeric-strictness": {
       "label": "F4: Bilingual gate vocabulary, placeholders & numeric/unit strictness",
       "owner": "packages/bizsim-pack/src/lib/gates/* + src/lib/calc.ts + src/client/i18n/*",
       "asset": "tests/lib/gates/bilingual-gates.spec.ts + tests/contracts/cockpit-client.spec.ts + tests/lib/gates/scenario.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-02",
+        "2026-12-03"
+      ]
     },
     "per-segment-degradation": {
       "label": "F5: Per-segment symlink containment & read-route isolation",
       "owner": "packages/bizsim-pack/src/cockpit/{process,routes}.ts",
       "asset": "tests/lib/cockpit/cockpit-process.spec.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-02",
+        "2026-12-03"
+      ]
     },
     "case-writer-lock": {
       "label": "F6: Case writer lock claim, coverage & TOCTOU safety",
       "owner": "packages/bizsim-pack/src/lib/state.ts + src/lib/case-ops.ts + scripts/bsim/commands/*",
       "asset": "tests/cli/concurrency.e2e.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-02",
+        "2026-12-03"
+      ]
     },
     "upgrade-migration-smoke": {
       "label": "F8: Pack upgrade/migration & compat smoke integrity",
       "owner": "checks/release/upgrade-smoke.ts + packages/bizsim-pack/src/lib/case-ops.ts",
       "asset": "checks/release/upgrade-smoke.ts + tests/cli/lifecycle.e2e.ts",
-      "status": "covered"
+      "status": "covered",
+      "roundDates": [
+        "2026-12-03"
+      ]
     },
     "host-tool-guard-boundary": {
       "label": "R1: Shell fence and host tool-guard boundary",
@@ -126,181 +184,303 @@
       "label": "Hand-written model of a host command grammar (bash, apply_patch) diverges from the real parser, so guards resolve a different write target and allow it",
       "owner": "packages/bizsim-pack/src/lib/shell.ts + src/hitl/egress.ts + src/hitl/role-guard.ts + src/host/trace-log.ts",
       "asset": "tests/hitl/bash-differential.e2e.ts + tests/hitl/egress-edge-paths.spec.ts + tests/lib/host/host-role-guards.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "hostile-format-heuristic-parse": {
       "label": "Untrusted PDF/OOXML/ZIP/CSV recognition uses brittle literal, regex or fixed-window heuristics instead of the format rules, so hostile or unusual-but-valid input is mis-parsed",
       "owner": "packages/bizsim-pack/src/lib/ingest-pdf.ts + src/lib/ingest-ooxml.ts + src/lib/ingest.ts + src/lib/ingest-zip.ts",
       "asset": "tests/lib/run/ingest.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "silent-truncation-unreported": {
       "label": "A bound on parsed untrusted input drops content without recording the truncation, so the reader receives a silently incomplete artifact",
       "owner": "packages/bizsim-pack/src/lib/ingest.ts + src/lib/ingest-ooxml.ts + src/lib/trajectory-diagnose.ts",
       "asset": "tests/lib/run/ingest.spec.ts + tests/lib/evidence/trajectory-diagnose.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-22"
+      ]
     },
     "session-trace-read-fidelity": {
       "label": "Session-log and trace readers decide presence, time, error and frame boundaries from a narrow shape check, so a valid or unusual log is mis-summarized",
       "owner": "packages/bizsim-pack/src/lib/session-log.ts + src/lib/trajectory-diagnose.ts",
       "asset": "tests/lib/evidence/session-log.spec.ts + tests/lib/evidence/trajectory-diagnose.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "unreadable-collapsed-to-absent": {
       "label": "An unreadable or corrupt artifact is collapsed into absent, empty or healthy instead of an error, so gates and views report a state the disk does not support",
       "owner": "packages/bizsim-pack/src/cockpit/{projection-enrichment,cases,process,studio}.ts + src/lib/{read,trace,trajectory-diagnose}.ts",
       "asset": "tests/lib/cockpit/round2-projection-truth.spec.ts + tests/lib/cockpit/round7-cockpit-and-client.spec.ts + tests/lib/gates/hostile-artifact-matrix.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "client-derived-state-stale": {
       "label": "Client-side derived state (stage, cached data, refresh key, action enablement) is computed from an incomplete predicate or enumeration, so a stale, terminal or superseded run shows as live or stays actionable",
       "owner": "packages/bizsim-pack/src/client/contract/{store,stage-spine,situation,format}.ts + src/client/decision/dossier-sections.tsx",
       "asset": "tests/contracts/stage-spine.spec.ts + tests/contracts/cockpit-client-store.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "placeholder-predicate-gap": {
       "label": "A gate accepts a field as filled because it tests only emptiness or label presence instead of the shared placeholder predicate, so placeholder text passes as real content",
       "owner": "packages/bizsim-pack/src/lib/document.ts + src/lib/gates/{final,plan,frame,brief,assessment}.ts + src/lib/methods/what-if.ts",
       "asset": "tests/lib/gates/round4-field-semantics.spec.ts + tests/lib/gates/bilingual-gates.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "column-index-hardcoded": {
       "label": "A table consumer reads a field by hardcoded positional index instead of the declared header name, so a reordered table silently reads the wrong column",
       "owner": "packages/bizsim-pack/src/lib/gates/{sources,basis,assessment}.ts + src/lib/brief-readiness.ts",
       "asset": "tests/lib/gates/round4-field-semantics.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "duplicated-rule-owner": {
       "label": "The same rule is implemented by more than one owner (or by only some of the call sites that need it) and the copies drift or are missing, so equivalent inputs get different verdicts",
       "owner": "packages/bizsim-pack/src/lib/{research,decisions,navigation,pack-id,digest,brief-readiness}.ts + scripts/bsim/commands/{init,setup,doctor,adopt}.ts + tools/backlog/archive-ledger.ts",
       "asset": "tests/lib/run/round1-protocol-evidence.spec.ts + tests/lib/run/round2-writer-roundtrip.spec.ts + tests/cli/agent-pack-writers.e2e.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "gate-binding-omitted": {
       "label": "A gate, pack or projection omits a binding or scope check the contract requires (a column, a section, a digest, a file kind, a decision scope), so a violating artifact passes",
       "owner": "packages/bizsim-pack/src/lib/gates/{final,pev,structure,brief}.ts + src/lib/{pack,decisions,ledger}.ts",
       "asset": "tests/lib/gates/round4-field-semantics.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/run/state-sequence-invariants.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "state-precondition-omitted": {
       "label": "A state-transition entry point validates only part of the case preconditions (phase, one row, one schema version) and omits status, approval, version or authority checks, so a case that should be refused is advanced",
       "owner": "packages/bizsim-pack/src/lib/publish.ts + src/lib/gates/read-state.ts + src/lib/ledger.ts + scripts/bsim/commands/{research,rerun}.ts",
       "asset": "tests/lib/run/round1-protocol-evidence.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/run/review-route.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "loose-value-coercion": {
       "label": "A value whose type or domain matters is accepted through a permissive coercion (truthiness, Number(), array() fallback, missing enum member, nullish default) instead of a strict check, so invalid or edge input becomes a valid-looking default",
       "owner": "packages/bizsim-pack/src/lib/{state,brief-core,run-settings,brief-render}.ts + src/client/contract/format.ts + checks/quality/{lint-ruleset,coverage-gate}.ts + checks/test/run.ts",
       "asset": "tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/cockpit/round7-cockpit-and-client.spec.ts + tests/checks/gates/lint-ruleset.test.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "unanchored-string-match": {
       "label": "Membership or identity is decided by substring, prefix or unnormalized regex over raw text instead of an exact or parsed comparison, so a near-miss passes or a real match is rejected",
       "owner": "packages/bizsim-pack/src/lib/gates/{sources,final,assessment}.ts + src/lib/run-question.ts + src/cockpit/{process,routes}.ts + checks/gates/{pack,vendor,surface,terms,hygiene}.ts",
       "asset": "tests/checks/gates/repo-gates.test.ts + tests/lib/gates/round4-field-semantics.spec.ts + tests/lib/cockpit/cockpit-process.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "static-gate-syntactic-proxy": {
       "label": "A static gate inspects syntax (identifier text, regex, node kind) instead of resolved semantics (real binding, module graph, resolved base class), so a semantically equivalent form bypasses it",
       "owner": "checks/gates/{host-boundary,document-only,ts-structural-guards,static-shapes}.ts",
       "asset": "tests/checks/gates/repo-gates.test.ts + tests/checks/gates/document-only.test.ts + tests/checks/gates/ts-structural-guards.test.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-23"
+      ]
     },
     "prose-lexicon-classification": {
       "label": "Verdict and ask prose is classified by a hand-maintained word or regex lexicon, so paraphrase, inflection or negation outside the list is misread",
       "owner": "packages/bizsim-pack/src/lib/gates/panel.ts + src/hitl/egress.ts",
       "asset": "tests/lib/gates/artifact-gates.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "path-identity-noncanonical": {
       "label": "Path identity is decided with a following or unnormalized predicate (existsSync/statSync, Dirent.isDirectory, path.resolve, string prefix or equality) instead of lstat or canonical comparison, so a symlink alias or unnormalized path is treated as the real target",
       "owner": "packages/bizsim-pack/src/lib/{paths,write,case-tar}.ts + src/host/{workspace,retry-breaker}.ts + src/cockpit/routes.ts + src/client/contract/viewer-lock.ts",
       "asset": "tests/lib/host/round7-host-fences.spec.ts + tests/lib/cockpit/routes-adversarial.spec.ts + tests/lib/run/transaction-matrix.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "workspace-boundary-missing": {
       "label": "An entry point mutates or reads a path without applying the workspace, protected-root or ownership boundary check other entry points apply, so a target outside the caller scope is accepted",
       "owner": "packages/bizsim-pack/src/lib/workspace.ts + src/cockpit/routes.ts + src/host/{workspace,receipts}.ts + src/index.ts + scripts/bsim/commands/{adopt,migrate}.ts",
       "asset": "tests/lib/host/round7-host-fences.spec.ts + tests/cli/round7-cli-truth.e2e.ts + tests/lib/cockpit/routes-adversarial.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-23"
+      ]
     },
     "error-detail-leak": {
       "label": "An error path forwards raw host error text (absolute paths, symlink targets, errno) to the caller instead of a stable code and a portable message",
       "owner": "packages/bizsim-pack/src/cockpit/routes.ts",
       "asset": "tests/lib/cockpit/routes-adversarial.spec.ts + tests/lib/cockpit/round7-cockpit-and-client.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "partial-write-no-rollback": {
       "label": "A multi-step mutation applies or records part of its effect before the whole operation can succeed and neither undoes nor accumulates it, so disk, audit or in-memory state is left inconsistent",
       "owner": "packages/bizsim-pack/src/lib/{write,case-archive,case-create}.ts + src/host/workspace.ts + src/hitl/role-guard.ts + scripts/bsim/commands/{rerun,uninstall}.ts",
       "asset": "tests/lib/run/transaction-matrix.spec.ts + tests/lib/run/round2-rerun-transaction.spec.ts + tests/lib/host/host-workspace.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "prototype-key-lookup": {
       "label": "A lookup on a plain object uses in or bare bracket indexing instead of an own-property check, so inherited Object.prototype keys resolve as if present",
       "owner": "packages/bizsim-pack/src/lib/calc.ts + src/lib/methods/what-if.ts + src/lib/gates/phase-gates.ts + src/lib/decisions.ts + src/hitl/answers.ts",
       "asset": "tests/lib/host/round7-host-fences.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/method/round1-numeric-truth.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-23"
+      ]
     },
     "host-session-state-scope": {
       "label": "Host-side session marks and caches are keyed, cleared or defaulted too coarsely (process-global sets, never-cleared links, fail-open reads), so one session or home state persists or leaks into another",
       "owner": "packages/bizsim-pack/src/host/{session-link,workspace}.ts",
       "asset": "tests/lib/host/host-session-link.spec.ts + tests/lib/host/host-workspace.spec.ts + tests/lib/host/round7-host-fences.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "handwritten-yaml-rewrite": {
       "label": "A hand-written YAML row scanner or rewriter assumes a narrow syntactic shape (fixed indent, single-line flow array, top-level rows), so legal YAML is mis-parsed or silently dropped",
       "owner": "packages/bizsim-pack/scripts/bsim/profile-patch.ts + src/host/credentials.ts",
       "asset": "tests/cli/round7-cli-truth.e2e.ts + tests/lib/host/host-credentials.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "host-contract-assumption": {
       "label": "A consumer hardcodes an assumption about a host or vendor contract (service location, argument shape, accepted value form) instead of reading the real contract, so a legal variant is silently ignored or mis-resolved",
       "owner": "packages/bizsim-pack/src/client/contract/viewer-lock.ts + scripts/bsim/commands/{doctor,start}.ts",
       "asset": "tests/cli/round7-cli-truth.e2e.ts + tests/contracts/dsh-whole-client-decision.vitest.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "cli-flag-contract": {
       "label": "CLI flag parsing or dispatch ignores, mis-orders or silently drops a requested mode (--json, --out, --help, duplicates, =value), so the command answers in a different mode or with the wrong exit code",
       "owner": "packages/bizsim-pack/scripts/bsim/{args,cli-main}.ts + scripts/bsim/commands/{ledger,brief,pack}.ts + src/lib/case-ops.ts",
       "asset": "tests/cli/commands.spec.ts + tests/cli/round7-cli-truth.e2e.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23"
+      ]
     },
     "archive-roundtrip-contract": {
       "label": "The case archive/export roundtrip loses or normalizes a field on one side of the producer/consumer pair (manifest field, tar string, file mode, archive-supplied log), so an exported case does not re-import as the same case",
       "owner": "packages/bizsim-pack/src/lib/case-{export,tar}.ts + src/lib/publish.ts",
       "asset": "tests/lib/case/case-export.spec.ts + tests/lib/case/case-tar.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-23"
+      ]
     },
     "runner-gate-selection-gap": {
       "label": "A repo-side runner or gate selects what it inspects (files, lanes, entries, overrides, option combinations) with an incomplete or wrong predicate, so a real change or failure escapes the check",
       "owner": "checks/test/run.ts + checks/quality/{mutants,coverage-gate}.ts + checks/gates/{baseline-guard,lint}.ts + tools/openspec/archive-change.ts",
       "asset": "tests/checks/quality/mutants.test.ts + tests/checks/test/suite-discovery.test.ts + tests/checks/gates/baseline-guard.test.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "process-tree-termination-gap": {
       "label": "A timeout or watchdog signals only the wrapper process, not its process group or children, so the real work keeps running after the timeout verdict",
       "owner": "tools/dev/run-silent.sh",
       "asset": "tests/checks/dev/run-silent.test.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "guard-rule-table-gap": {
       "label": "A hand-maintained guard rule table (tool names, path or lane regexes, precedence order) omits or mis-orders a variant of a guarded action, so the action classifies as read or allow",
       "owner": "packages/bizsim-pack/src/hitl/{role-guard,egress}.ts + src/host/retry-breaker.ts",
       "asset": "tests/lib/host/host-role-guards.spec.ts + tests/lib/host/round7-host-fences.spec.ts + tests/lib/host/host-reanchor-and-breaker.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-21",
+        "2026-12-23"
+      ]
     },
     "doc-runtime-parity-gap": {
       "label": "Model-facing prompt, skill and scaffold text is maintained separately from the runtime tables it describes with no parity check, so documented enums, gates and lanes drift from live code",
       "owner": "packages/bizsim-pack/{presets,skills,scaffold} vs src/lib/decisions.ts + src/lib/gates/{phase-gates,pev}.ts",
       "asset": "tests/checks/gates/surface-source.test.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-23"
+      ]
     },
     "unclassified": {
       "label": "Card whose 根因 names a mechanism no stable class in this backfill covers",
       "owner": "packages/bizsim-pack/src/lib/workspace.ts + scripts/bsim/commands/runs.ts",
       "asset": "tests/lib/host/host-workspace.spec.ts",
-      "status": "seeded"
+      "status": "seeded",
+      "roundDates": [
+        "2026-12-23"
+      ]
     }
   },
   "bugs": {

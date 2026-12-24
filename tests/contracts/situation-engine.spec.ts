@@ -1,4 +1,4 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { projectionState } from '../../packages/bizsim-pack/src/client/contract/format.ts'
@@ -180,7 +180,7 @@ test('store preserves stale projection with syncStale on fetch failure, evicts o
   try {
     const key = 'session:s-fresh'
     load(key)
-    await new Promise(r => setTimeout(r, 20))
+    await vi.waitFor(() => { assert.ok(entry(key).data) })
     const fp1 = projectionFingerprint(key)
     const e1 = entry(key)
     assert.ok(e1.data)
@@ -189,12 +189,12 @@ test('store preserves stale projection with syncStale on fetch failure, evicts o
 
     rev = 2
     load(key)
-    await new Promise(r => setTimeout(r, 20))
+    await vi.waitFor(() => { assert.notEqual(projectionFingerprint(key), fp1) })
     assert.notEqual(projectionFingerprint(key), fp1, 'revision change must invalidate projectionFingerprint')
 
     mode = 'fail'
     load(key)
-    await new Promise(r => setTimeout(r, 20))
+    await vi.waitFor(() => { assert.equal(entry(key).syncStale, true) })
     const e2 = entry(key)
     assert.ok(e2.data, 'transient fetch failure must retain last valid projection')
     assert.equal(e2.syncStale, true)
@@ -222,14 +222,14 @@ test('store preserves stale projection with syncStale on fetch failure, evicts o
 
     mode = 'no-run'
     load(key)
-    await new Promise(r => setTimeout(r, 20))
+    await vi.waitFor(() => { assert.equal(entry(key).data?.code, 'no-run') })
     const e3 = entry(key)
     assert.equal(e3.data?.code, 'no-run')
     assert.equal(e3.syncStale, false)
 
     mode = 'no-run-err'
     load(key)
-    await new Promise(r => setTimeout(r, 20))
+    await vi.waitFor(() => { assert.equal(entry(key).data, null) })
     assert.equal(entry(key).data, null)
     assert.equal(entry(key).syncStale, false)
   } finally {
@@ -279,7 +279,7 @@ test('a panel verdict write changes the fingerprint and refetches process detail
   }
   try {
     load(key)
-    await new Promise(r => setTimeout(r, 20))
+    await vi.waitFor(() => { assert.ok(entry(key).data) })
     assert.equal(detailCalls, 0)
 
     await settle(runtime, Component, {})
@@ -290,7 +290,7 @@ test('a panel verdict write changes the fingerprint and refetches process detail
     const fpBefore = projectionFingerprint(key)
     projectionPayload = after
     load(key)
-    await new Promise(r => setTimeout(r, 20))
+    await vi.waitFor(() => { assert.notEqual(projectionFingerprint(key), fpBefore) })
     assert.notEqual(projectionFingerprint(key), fpBefore, 'a panel verdict write must change the projection fingerprint')
     await settle(runtime, Component, {})
     await settle(runtime, Component, {})

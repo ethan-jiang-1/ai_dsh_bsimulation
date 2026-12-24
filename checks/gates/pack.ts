@@ -3,33 +3,10 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, rangeIncludesVersion, spawnCommandAsync, toRootPackageName } from './lib.ts'
+import { readPlatformModules } from '../../tools/build/client.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BUILD_CLIENT_SCRIPT = path.join(REPO_ROOT, 'tools/build/client.ts')
-const FALLBACK_PLATFORM_MODULES = [
-  'react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@deepseek-ai/cordis',
-  'zod', '@tanstack/react-virtual',
-  '@deepseek-ai/dsh-client-store',
-  '@deepseek-ai/dsh-client-ui-slots',
-  '@deepseek-ai/dsh-client-ui-primitives',
-  '@deepseek-ai/dsh-client-ui-dockkit',
-]
-
-function readPlatformModules(root: string): Set<string> {
-  const candidates = [
-    path.join(root, 'vendor/dsh/packages/client/web/src/platform.ts'),
-    path.join(REPO_ROOT, 'vendor/dsh/packages/client/web/src/platform.ts'),
-  ]
-  for (const file of candidates) {
-    if (!isRegularFile(file)) continue
-    const text = fs.readFileSync(file, 'utf8')
-    const block = /export const PLATFORM_MODULES\s*=\s*\[([\s\S]*?)\]/m.exec(text)?.[1]
-    if (!block) continue
-    const parsed = [...block.matchAll(/['"]([^'"]+)['"]/g)].map(m => m[1] ?? '').filter(Boolean)
-    if (parsed.length > 0) return new Set(parsed)
-  }
-  return new Set(FALLBACK_PLATFORM_MODULES)
-}
 
 function isPlainObject(val: unknown): val is Record<string, unknown> {
   return Boolean(val && typeof val === 'object' && !Array.isArray(val))
@@ -195,10 +172,76 @@ function vendorWebRowIds(root: string): Set<string> | null {
 }
 
 /**
+ * Extract top-level `config:` mapping keys per row `id` from a YAML patch.
+ * Used to detect `- id:` wholesale `config` replacement clobbering upstream keys.
+ */
+function collectRowConfigKeys(patchText: string, topLevelOnly: boolean): Map<string, Set<string>> {
+  const result = new Map<string, Set<string>>()
+  const lines = patchText.split(/\r?\n/)
+  const rowPattern = topLevelOnly ? TOP_LEVEL_ROW_ID_RE : ROW_ID_RE
+  for (let i = 0; i < lines.length; i += 1) {
+    const rawLine = lines[i] ?? ''
+    const match = rowPattern.exec(rawLine)
+    if (!match?.[1]) continue
+    const id = match[1]
+    const rowIndent = rawLine.length - rawLine.trimStart().length
+    let configIndent: number | null = null
+    let keyIndent: number | null = null
+    const keys = new Set<string>()
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const line = lines[j] ?? ''
+      const trimmed = line.trim()
+      if (trimmed === '' || trimmed.startsWith('#')) continue
+      const indent = line.length - line.trimStart().length
+      if (indent <= rowIndent) break
+      if (configIndent === null) {
+        if (/^config\s*:\s*(?:#.*)?$/.test(trimmed)) {
+          configIndent = indent
+        }
+        continue
+      }
+      if (indent <= configIndent) break
+      if (trimmed.startsWith('-')) {
+        // group entry list, not a mapping config
+        keys.clear()
+        break
+      }
+      if (keyIndent === null) keyIndent = indent
+      if (indent === keyIndent) {
+        const km = /^['"]?([A-Za-z0-9_.-]+)['"]?\s*:/.exec(trimmed)
+        if (km?.[1]) keys.add(km[1])
+      }
+    }
+    if (keys.size > 0) {
+      const existing = result.get(id) ?? new Set<string>()
+      for (const k of keys) existing.add(k)
+      result.set(id, existing)
+    }
+  }
+  return result
+}
+
+function vendorWebRowConfigKeys(root: string): Map<string, Set<string>> {
+  const merged = new Map<string, Set<string>>()
+  for (const bundle of VENDOR_WEB_BUNDLES) {
+    const files = vendorBundlePatchFiles(root, bundle)
+    if (files === null) continue
+    for (const file of files) {
+      const text = fs.readFileSync(file, 'utf8')
+      for (const [id, keys] of collectRowConfigKeys(text, false)) {
+        const set = merged.get(id) ?? new Set<string>()
+        for (const k of keys) set.add(k)
+        merged.set(id, set)
+      }
+    }
+  }
+  return merged
+}
+
+/**
  * Reject a `- id:` row a pack patch replaces when the pinned host no longer
- * declares it. A replacement row that misses is a silent no-op: the host starts
- * with that row's own defaults and nothing reports the miss, so an upgrade that
- * renames a row would quietly re-enable UI the pack meant to hide.
+ * declares it, or when a `- id:` `config:` block would wholesale-clobber an
+ * upstream `config:` key (`vendor/dsh` replaces `config` wholesale, never deep-merges).
  * @param packDir - the pack directory
  * @param bundlePatches - `dsh.bundle.patch` entries, relative to the pack
  * @param root - repository root
@@ -211,17 +254,35 @@ function checkPatchRowIds(
   errors: string[],
 ): void {
   const vendorRows = vendorWebRowIds(root)
-  if (!vendorRows) return
+  if (!vendorRows) {
+    if (isDirectory(path.join(root, 'vendor/dsh/packages/bundle'))) {
+      errors.push('vendor/dsh/packages/bundle exists but no web bundle patch files could be parsed (refusing fail-open skip)')
+    }
+    return
+  }
+  const vendorConfigs = vendorWebRowConfigKeys(root)
   for (const rel of bundlePatches) {
     const patchPath = path.join(packDir, rel)
     if (!isRegularFile(patchPath)) continue
-    for (const id of collectRowIds(fs.readFileSync(patchPath, 'utf8'), true)) {
+    const text = fs.readFileSync(patchPath, 'utf8')
+    for (const id of collectRowIds(text, true)) {
       if (vendorRows.has(id)) continue
       errors.push(
         `bundle patch ${rel} replaces row "${id}" that the pinned web profile `
         + `(${VENDOR_WEB_BUNDLES.join(' + ')}) does not declare; the row is a silent no-op `
         + '(drop it or re-target it to the row the host now ships)',
       )
+    }
+    for (const [id, packKeys] of collectRowConfigKeys(text, true)) {
+      const upstreamKeys = vendorConfigs.get(id)
+      if (!upstreamKeys) continue
+      const dropped = [...upstreamKeys].filter(k => !packKeys.has(k)).sort()
+      if (dropped.length > 0) {
+        errors.push(
+          `bundle patch ${rel} replaces row "${id}" config wholesale and drops upstream key(s) ${dropped.join(', ')} `
+          + '(Cordis `- id:` does not deep-merge config; preserve every upstream key explicitly)',
+        )
+      }
     }
   }
 }

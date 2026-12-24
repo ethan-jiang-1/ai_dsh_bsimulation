@@ -1,3 +1,4 @@
+import { reportClientWarn } from './diagnostics.ts'
 import { onStoreReset } from './store.ts'
 import { fill, tr } from './style.ts'
 import { asList, isArrayOf, type ClientPluginContext, type Translator, type WorkspaceItem, type WorkspacesSnapshot } from './types.ts'
@@ -71,10 +72,10 @@ export function syncRetiredSessions(
   return Promise.all(list.map((id) => {
     try {
       return Promise.resolve(archiveSession(id)).catch((error: unknown) => {
-        console.warn('bizsim: retired viewer archive sync failed', error)
+        reportClientWarn('retired viewer archive sync failed', error)
       })
     } catch (error: unknown) {
-      console.warn('bizsim: retired viewer archive sync failed', error)
+      reportClientWarn('retired viewer archive sync failed', error)
       return Promise.resolve()
     }
   })).then(() => undefined)
@@ -207,7 +208,7 @@ function wrapUiWorkspace(ctx: ClientPluginContext, uiWorkspace: GuardedUiWorkspa
     }
     return retireWorkspaceViewers(activeCtx, wsId, selfViewer)
       .catch((error: unknown) => {
-        console.warn('bizsim: viewer retire before new session failed', error)
+        reportClientWarn('viewer retire before new session failed', error)
       })
       .then(() => originalOpenWorkspace.call(uiWorkspace, wsId, wrappedBeforeOpen, options))
       .then(res => resetTask.then(() => res))

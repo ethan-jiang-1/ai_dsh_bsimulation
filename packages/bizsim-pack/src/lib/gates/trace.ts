@@ -18,9 +18,8 @@ import { gateData } from './gate-data.ts'
 function checkRunGoal(state: RunState, summary: SessionSummary, errors: string[]): void {
   const closed = state.phase === 'closed'
   // blocked/superseded are statuses, not phases: a blocked run keeps its
-  // simulated/reviewed phase, so the goal check used to be skipped entirely.
+  // simulated/reviewed phase, so the goal check checks status directly.
   const blocked = state.status === 'blocked' || state.status === 'superseded'
-    || state.phase === 'blocked' || state.phase === 'superseded'
   if (!closed && !blocked) return
   if (!summary.goal) {
     errors.push('no run goal recorded in the Lead log')

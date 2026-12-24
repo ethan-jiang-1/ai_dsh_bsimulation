@@ -25,7 +25,7 @@ export const CHARTER_FILE = 'CHARTER.md'
 /** One reference a detector line names, and whether it resolves. */
 export interface DetectorRef {
   raw: string
-  kind: 'gate' | 'script' | 'path' | 'test' | 'unknown'
+  kind: 'gate' | 'script' | 'path' | 'test' | 'doc' | 'unknown'
   resolved: boolean
 }
 
@@ -84,6 +84,8 @@ function testBasenames(root: string): Set<string> {
   return names
 }
 
+const DOC_EXT_RE = /\.(?:md|markdown)$/i
+
 function classifyRef(root: string, raw: string, gates: Set<string>, scripts: Set<string>, tests: Set<string>): DetectorRef {
   const value = raw.trim().replace(/^pnpm\s+(?:run\s+)?/, '').replace(/^pnpm\s+/, '')
   const base = value.split(/\s+/)[0] ?? ''
@@ -91,7 +93,10 @@ function classifyRef(root: string, raw: string, gates: Set<string>, scripts: Set
   if (scripts.has(base) && (value === base || value.startsWith(`${base} `))) return { raw, kind: 'script', resolved: true }
   if (tests.has(value)) return { raw, kind: 'test', resolved: true }
   const rel = value.replace(/^\.\//, '')
-  if (rel && !rel.includes(' ') && exists(path.join(root, rel))) return { raw, kind: 'path', resolved: true }
+  if (rel && !rel.includes(' ') && exists(path.join(root, rel))) {
+    if (DOC_EXT_RE.test(rel)) return { raw, kind: 'doc', resolved: false }
+    return { raw, kind: 'path', resolved: true }
+  }
   return { raw, kind: 'unknown', resolved: false }
 }
 
@@ -172,7 +177,14 @@ export function charterDetectorProblems(root: string): string[] {
       )
       continue
     }
-    const unresolved = row.refs.filter(ref => !ref.resolved)
+    const docRefs = row.refs.filter(ref => ref.kind === 'doc')
+    if (docRefs.length > 0) {
+      errors.push(
+        `${label}: detector reference(s) ${docRefs.map(ref => `\`${ref.raw}\``).join(', ')} point at Markdown docs, `
+        + 'not executable detectors; move doc pointers to **Owner:** and name a gate, test, or script (or declare `无（<reason>）`)',
+      )
+    }
+    const unresolved = row.refs.filter(ref => !ref.resolved && ref.kind !== 'doc')
     if (unresolved.length > 0) {
       errors.push(
         `${label}: detector reference(s) ${unresolved.map(ref => `\`${ref.raw}\``).join(', ')} resolve to nothing `

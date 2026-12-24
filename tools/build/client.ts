@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const ENTRY = path.join(ROOT, 'packages/bizsim-pack/src/client/index.ts')
 
-const PLATFORM_MODULES = new Set([
+const FALLBACK_PLATFORM_MODULES: readonly string[] = [
   'react',
   'react/jsx-runtime',
   'react-dom',
@@ -27,8 +27,34 @@ const PLATFORM_MODULES = new Set([
   '@tanstack/react-virtual',
   '@deepseek-ai/dsh-client-store',
   '@deepseek-ai/dsh-client-ui-slots',
+  '@deepseek-ai/dsh-client-ui-primitives',
   '@deepseek-ai/dsh-client-ui-dockkit',
-])
+]
+
+/**
+ * Single source of truth for DSH Web client platform modules: reads the pinned
+ * `vendor/dsh/packages/client/web/src/platform.ts` and falls back to the pinned
+ * baseline list only when the submodule source is unavailable (e.g. partial test root).
+ */
+export function readPlatformModules(root: string = ROOT): Set<string> {
+  const candidates = [
+    path.join(root, 'vendor/dsh/packages/client/web/src/platform.ts'),
+    path.join(ROOT, 'vendor/dsh/packages/client/web/src/platform.ts'),
+  ]
+  for (const file of candidates) {
+    try {
+      if (!fs.statSync(file).isFile()) continue
+    } catch {
+      continue
+    }
+    const text = fs.readFileSync(file, 'utf8')
+    const block = /export const PLATFORM_MODULES\s*=\s*\[([\s\S]*?)\]/m.exec(text)?.[1]
+    if (!block) continue
+    const parsed = [...block.matchAll(/['"]([^'"]+)['"]/g)].map(m => m[1] ?? '').filter(Boolean)
+    if (parsed.length > 0) return new Set(parsed)
+  }
+  return new Set(FALLBACK_PLATFORM_MODULES)
+}
 
 
 /**
@@ -112,12 +138,16 @@ function resolveBundlerDep<T>(
   throw lastErr instanceof Error ? lastErr : new Error(`unable to resolve ${pkgName}`)
 }
 
-function createClientBuildPlugins(entryDir: string, lightningcss: LightningCss): RolldownPlugin[] {
+function createClientBuildPlugins(
+  entryDir: string,
+  lightningcss: LightningCss,
+  platformModules: ReadonlySet<string>,
+): RolldownPlugin[] {
   return [
     {
       name: 'bizsim-client-externals-and-styles',
       resolveId(id, importer) {
-        if (PLATFORM_MODULES.has(id)) {
+        if (platformModules.has(id)) {
           return { id, external: true }
         }
         const [filePart, query] = id.split('?') as [string, string | undefined]
@@ -209,6 +239,7 @@ export async function buildClient({ entryFile = ENTRY }: { entryFile?: string } 
   const candidateRoot = path.resolve(resolvedEntryDir, '../../../..')
   const isPackLayout = path.relative(candidateRoot, resolvedEntryDir).split(path.sep).join('/') === 'packages/bizsim-pack/src/client'
   const cwd = isPackLayout ? fs.realpathSync(candidateRoot) : ROOT
+  const platformModules = readPlatformModules(cwd)
   try {
     const bundle = await rolldown({
       input: entryFile,
@@ -222,7 +253,7 @@ export async function buildClient({ entryFile = ENTRY }: { entryFile?: string } 
           importSource: 'react',
         },
       },
-      plugins: createClientBuildPlugins(resolvedEntryDir, lightningcss),
+      plugins: createClientBuildPlugins(resolvedEntryDir, lightningcss, platformModules),
     })
     try {
       const { output } = await bundle.generate({
@@ -258,6 +289,13 @@ export async function buildClient({ entryFile = ENTRY }: { entryFile?: string } 
       '        el.textContent = css;',
       '      }',
       '    }',
+      '    function __unmountStyle(key) {',
+      "      if (typeof document === 'undefined' || !document.head) return;",
+      "      const attr = 'dsh-bizsim-pack/' + key;",
+      '      const sel = \'style[data-plugin="dsh-bizsim-pack"][data-plugin-css="\' + attr + \'"]\';',
+      '      const el = document.head.querySelector(sel) || document.querySelector(sel);',
+      '      if (el && typeof el.remove === \'function\') el.remove();',
+      '    }',
       '    function __registerStyle(key, css) {',
       '      __cssEntries.push([key, css]);',
       '      __mountStyle(key, css);',
@@ -270,7 +308,16 @@ export async function buildClient({ entryFile = ENTRY }: { entryFile?: string } 
       '      const _origApply = _plugin.apply;',
       '      return Object.assign({}, _plugin, {',
       '        apply(ctx) {',
-      '          for (const [key, css] of __cssEntries) __mountStyle(key, css);',
+      '          if (ctx && typeof ctx.effect === \'function\') {',
+      '            ctx.effect(() => {',
+      '              for (const [key, css] of __cssEntries) __mountStyle(key, css);',
+      '              return () => {',
+      '                for (const [key] of __cssEntries) __unmountStyle(key);',
+      '              };',
+      "            }, 'bizsim: css modules');",
+      '          } else {',
+      '            for (const [key, css] of __cssEntries) __mountStyle(key, css);',
+      '          }',
       '          return _origApply.call(this, ctx);',
       '        },',
       '      });',

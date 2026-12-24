@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { BizSimMark } from '../contract/brand.tsx'
+import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton, dshIcon } from '../contract/dsh-primitives.tsx'
 import { useDefaultWorkspaceName } from '../contract/format.ts'
 import {
@@ -314,9 +315,7 @@ export function QuickstartDock(props: {
   const isPicking = intake?.status === 'picking'
   const importBusy = isPicking || intake?.status === 'importing'
   const warnSubmit = (err: unknown): void => {
-    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-      console.warn('bizsim: quickstart sample submit failed', err)
-    }
+    reportClientWarn('quickstart sample submit failed', err)
   }
   const runSampleDemo = (): void => {
     props.inputActions?.setDraft?.(tr(t, 'intake.draft.sample'))

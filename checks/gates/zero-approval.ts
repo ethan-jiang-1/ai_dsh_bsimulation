@@ -15,6 +15,12 @@ const SCAN_TOKENS: readonly string[] = [
   'danger-full-access',
   'auto-approval',
   '--permission-mode',
+  'bypassPermissions',
+]
+
+const SCAN_PATTERNS: ReadonlyArray<{ readonly label: string; readonly re: RegExp }> = [
+  { label: 'approval: never', re: /\bapproval\s*:\s*['"]?never['"]?\b/i },
+  { label: 'permissionMode bypass', re: /\bpermissionMode\s*[:=]\s*['"]?(?:danger|bypass|full-access)/i },
 ]
 
 const SKIP_DIRS = new Set(['lib', 'node_modules'])
@@ -52,6 +58,11 @@ export function checkZeroApproval(root: string): { ok: boolean; errors: string[]
     for (const token of SCAN_TOKENS) {
       if (text.includes(token)) {
         errors.push(`${path.relative(root, file)}: names "${token}" (zero-approval, CHARTER §17): approval-reliant guidance must not ship`)
+      }
+    }
+    for (const { label, re } of SCAN_PATTERNS) {
+      if (re.test(text)) {
+        errors.push(`${path.relative(root, file)}: matches "${label}" (zero-approval, CHARTER §17): keep paths within workspace-write instead of bypassing approval`)
       }
     }
   }

@@ -207,7 +207,7 @@ test('brief and plan gates accept concrete English prose containing pending or a
   // BUG-417 #2 & #3: plan gate concrete English prose + bilingual unknown owner/route
   const planRun = freshRun({ type: 'decision_review', language: 'en' } as { type?: string })
   writeCandidate(planRun, 'C1')
-  mutateState(planRun, (s) => { s.active_candidate = 'C1' })
+  mutateState(planRun, (s) => { s.phase = 'candidates'; s.active_candidate = 'C1' })
   const planFile = path.join(planRun, 'candidates/C1/PLAN.md')
   const basePlan = fs.readFileSync(planFile, 'utf8')
 

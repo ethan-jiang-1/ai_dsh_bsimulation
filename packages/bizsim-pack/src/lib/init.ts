@@ -199,7 +199,7 @@ export function validateRunMdQuestion(question: string, runType: string): void {
   const template = readKernelText(path.join(templateDir(), 'RUN.md'))
   renderValidatedRunMd(
     template,
-    { run_id: 'case-preview', run_type: runType, created_at: '1970-01-01T00:00:00Z', bp_sha256: '0'.repeat(64) },
+    { run_id: 'case-preview', run_type: runType as RunState['run_type'], created_at: '1970-01-01T00:00:00Z', bp_sha256: '0'.repeat(64) },
     question,
   )
 }

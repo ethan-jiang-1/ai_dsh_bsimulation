@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { bump, classifyPickerError, createGeneration, createLatestAction, resolvePickerTimeoutMs, type LatestActionController } from './async-guard.ts'
 import { DshButton, dshIcon } from './dsh-primitives.tsx'
+import { reportClientWarn } from './diagnostics.ts'
 import { pickDirectoryFromHost } from './format.ts'
 import { cwdKey, onStoreReset, useProjection } from './store.ts'
 import { tr } from './style.ts'
@@ -149,9 +150,7 @@ export function readHostDefaultPreset(remote?: RemoteAgentPresetsLike | null): s
       .catch((err: unknown) => {
         if (generation !== hostDefaultGeneration.value) return
         hostDefaultPending = null
-        if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-          console.warn('bizsim: agentPresets default fallback', err)
-        }
+        reportClientWarn('agentPresets default fallback', err)
         resolvedHostDefaultPreset = ''
         notify(hostDefaultListeners)
       })

@@ -30,4 +30,12 @@ test('zero-approval scan stays green on token-free carriers and refuses an empty
   assert.equal(clean.ok, true)
   assert.deepEqual(clean.errors, [])
   expectError(checkZeroApproval(tempRoot()), /no carrier files found/, 'empty scan')
+
+  const bypass = tempRoot()
+  write(bypass, 'packages/bizsim-pack/presets/lead/preset.patch.yml', 'approval: never\n')
+  expectError(checkZeroApproval(bypass), /approval: never/, 'approval: never yaml bypass')
+
+  const camel = tempRoot()
+  write(camel, 'packages/bizsim-pack/src/lib/paths.ts', 'export const mode = "bypassPermissions"\n')
+  expectError(checkZeroApproval(camel), /bypassPermissions/, 'bypassPermissions token')
 })

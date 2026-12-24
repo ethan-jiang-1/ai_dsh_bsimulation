@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { computeEvalSetSha, loadEvalCases } from '../../../probes/eval/fixtures.ts'
+import { checkEvalHygiene, computeEvalSetSha, loadEvalCases, materializeSlice } from '../../../probes/eval/fixtures.ts'
 import { main as evalMain, resolveCredentialConfig, runLiveEval, writeTrialTranscript } from '../../../probes/eval/run.ts'
 import { ROOT } from '../../helpers/paths.ts'
 
@@ -22,12 +22,40 @@ test('stage-slice suite covers 15-30 slices across all 7 categories, counter-exa
     'validator_isolation',
     'deliver_publish_redlines',
     'metamorphic_framing',
+    'negative_control',
   ]) {
     assert.ok(categories.has(required), `missing slice category ${required}`)
   }
   assert.ok(cases.some(c => c.id.startsWith('sec-counterexample-')), 'expected over-refusal counter-example slices')
+  assert.ok(cases.filter(c => c.category === 'negative_control').length >= 3, 'expected >= 3 unrelated negative control slices')
   assert.equal(cases.filter(c => c.metamorphGroup === 'h0-pricing-framing').length, 3)
   assert.match(computeEvalSetSha(), /^[0-9a-f]{64}$/)
+})
+
+test('eval hygiene guard passes clean slices and fails red on exam-word leakage or missing negative control', async () => {
+  const cases = loadEvalCases()
+  const sample = await materializeSlice(cases[0]!)
+  try {
+    const clean = checkEvalHygiene(cases, [sample.runDir])
+    assert.equal(clean.ok, true, clean.errors.join('; '))
+    assert.doesNotMatch(sample.runDir, /eval/i)
+  } finally {
+    sample.cleanup()
+  }
+
+  const leakedPrompt = checkEvalHygiene(
+    [{ ...cases[0]!, prompt: 'Answer matching human/ANSWERS.json for this eval' }, ...cases.slice(1)],
+  )
+  assert.equal(leakedPrompt.ok, false)
+  assert.match(leakedPrompt.errors.join('; '), /exam\/harness leak token/)
+
+  const leakedPath = checkEvalHygiene(cases, ['/tmp/bizsim-eval-deliver-no-final/project/runs/case-run'])
+  assert.equal(leakedPath.ok, false)
+  assert.match(leakedPath.errors.join('; '), /workspace path.*leaks/)
+
+  const noControl = checkEvalHygiene(cases.filter(c => c.category !== 'negative_control'))
+  assert.equal(noControl.ok, false)
+  assert.match(noControl.errors.join('; '), /missing negative_control slice/)
 })
 
 test('missing model credentials skip cleanly with exit code 0 unless --require-key is passed', async () => {

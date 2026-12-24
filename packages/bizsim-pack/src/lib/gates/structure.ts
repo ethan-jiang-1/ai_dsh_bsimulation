@@ -124,14 +124,15 @@ function expectedGateLine(state: RunState, runDir: string): string | null {
   // The closed phase has no advance target, but deriveCompass still writes the
   // decision-step line; a missing check let an edited Gate line pass (BUG-885).
   if (state.phase === 'closed') return 'none (decision step; see `reference/PHASES.md`)'
-  let target: string | null = null
-  if (state.phase === 'intake') target = 'framed'
-  else if (state.phase === 'framed') target = 'basis'
-  else if (state.phase === 'basis') target = 'simulated'
-  else if (state.phase === 'simulated') target = 'reviewed'
-  else if (state.phase === 'candidates') target = 'validated'
-  else if (state.phase === 'validated') target = 'closed'
-  if (target === null) return null
+  const nextByPhase: Readonly<Record<Exclude<RunState['phase'], 'reviewed' | 'closed'>, string>> = {
+    intake: 'framed',
+    framed: 'basis',
+    basis: 'simulated',
+    simulated: 'reviewed',
+    candidates: 'validated',
+    validated: 'closed',
+  }
+  const target = nextByPhase[state.phase]
   const gates = phaseGates(state.run_type, target, state.run_schema_version)
   const text = gates.length ? gates.map(name => `\`${name}\``).join(' + ') : 'none'
   return `${target}: ${text}`

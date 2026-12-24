@@ -1,3 +1,4 @@
+import { reportClientWarn } from './diagnostics.ts'
 import {
   useEffect,
   useRef,
@@ -578,9 +579,7 @@ export function openCaseDocument(
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
     const isUnmountedRace = Boolean(options?.quietUnmounted && message.includes('no session surface is mounted'))
-    if (!isUnmountedRace && typeof console !== 'undefined' && typeof console.warn === 'function') {
-      console.warn('bizsim: openResource fallback', err)
-    }
+    if (!isUnmountedRace) reportClientWarn('openResource fallback', err)
     return false
   }
 }
@@ -619,7 +618,7 @@ function execCopyFallback(raw: string): boolean {
   try {
     return doc.execCommand('copy')
   } catch (err: unknown) {
-    if (typeof console !== 'undefined' && typeof console.warn === 'function') console.warn('bizsim: clipboard fallback', err)
+    reportClientWarn('clipboard fallback', err)
     return false
   } finally {
     ta.remove()

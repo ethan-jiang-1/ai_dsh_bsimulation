@@ -964,12 +964,12 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
     mutateState(runDir, (draft) => {
       draft.agent_pack = packIdentity()
     }, { allowPackMismatch: true })
-    const terminalCases: Array<{ phase: string; status: string }> = [
+    const terminalCases = [
       { phase: 'closed', status: 'accepted_working_view' },
       { phase: 'closed', status: 'closed_unpublished' },
       { phase: 'reviewed', status: 'superseded' },
       { phase: 'simulated', status: 'blocked' },
-    ]
+    ] as const
     for (const entry of terminalCases) {
       mutateState(runDir, (draft) => {
         draft.phase = entry.phase

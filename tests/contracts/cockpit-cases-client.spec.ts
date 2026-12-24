@@ -1597,9 +1597,10 @@ test('BUG-548: CaseDetailPane evidence button opens case session and previews do
     const basisBtn = findDeep(detailTree, n => (n.type === 'button' || n.type === 'dsh-btn') && JSON.stringify(childrenOf(n)).includes('doc.basis'))
     assert.ok(basisBtn, 'CaseDetailPane renders doc.basis evidence button')
     callHandler(basisBtn.props.onClick)
-    await new Promise(r => setTimeout(r, 30))
-    assert.equal(openedSessions.length, 1, 'clicking evidence button while unmounted opens the case session')
-    assert.equal(openedResources.length, 1, 'evidence document opens once session surface mounts')
+    await vi.waitFor(() => {
+      assert.equal(openedSessions.length, 1, 'clicking evidence button while unmounted opens the case session')
+      assert.equal(openedResources.length, 1, 'evidence document opens once session surface mounts')
+    })
     assert.match(openedResources[0]?.address ?? '', /basis\/BASIS\.md$/)
   } finally {
     globalThis.fetch = prevFetch

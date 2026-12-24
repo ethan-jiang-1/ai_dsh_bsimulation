@@ -1240,7 +1240,7 @@ test('ExpertToolCard and helpers exercise PartialArguments value fallback, trave
     const workspaces = { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }] }), subscribe: () => () => {} } }
     const CasesTrigger = () => { useCases(workspaces, 1, 's-tv'); return null }
     await settle(runtime, CasesTrigger, {})
-    await new Promise(r => setTimeout(r, 20))
+    for (let i = 0; i < 6; i += 1) await Promise.resolve()
 
     const opened: Array<{ sid: string; rpath: string; rel: string }> = []
     const cardTree = renderFull(runtime.render(ExpertToolCard, {

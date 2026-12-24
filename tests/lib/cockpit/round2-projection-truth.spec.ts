@@ -89,7 +89,7 @@ test('publish.verified requires a FINAL.md receipt for the current session', () 
   assert.equal(otherArtifact.publish.closedUnpublished, true)
   // The client's publish label is derived from `verified`; the lifecycle stage
   // must not claim published either.
-  assert.notEqual(deriveCaseSituation({ projection: otherArtifact as never }).stage, 'published')
+  assert.notEqual(deriveCaseSituation({ projection: { run: otherArtifact.run, publish: otherArtifact.publish } }).stage, 'published')
   assert.throws(() => publishRun(runDir), /cannot publish/)
 
   // A FINAL.md receipt for another session is not this session's evidence either.
@@ -165,12 +165,12 @@ test('accepted_working_view and closed blocked runs are not reported as publishe
   mutateState(runDir, (state) => { state.phase = 'closed'; state.status = 'blocked' })
   const blocked = buildProjection(runDir)
   assert.equal(blocked.publish.published, false, 'status=blocked must not report published: true')
-  assert.notEqual(deriveCaseSituation({ projection: blocked as never }).stage, 'published')
+  assert.notEqual(deriveCaseSituation({ projection: { run: blocked.run, publish: blocked.publish } }).stage, 'published')
 
   mutateState(runDir, (state) => { state.phase = 'closed'; state.status = 'closed_unpublished' })
   const unpub = buildProjection(runDir)
   assert.equal(unpub.publish.published, false, 'status=closed_unpublished must not report published: true')
-  assert.notEqual(deriveCaseSituation({ projection: unpub as never }).stage, 'published')
+  assert.notEqual(deriveCaseSituation({ projection: { run: unpub.run, publish: unpub.publish } }).stage, 'published')
 })
 
 // BUG-1043 regression

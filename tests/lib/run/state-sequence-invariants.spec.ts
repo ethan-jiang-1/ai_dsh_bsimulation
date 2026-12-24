@@ -15,6 +15,10 @@ import {
   readState,
   withGuardedCaseLock,
   writeCurrent,
+  type RunPhase,
+  type RunState,
+  type RunStatus,
+  type RunType,
 } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { deriveCompass, nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.ts'
 import { phaseGates } from '../../../packages/bizsim-pack/src/lib/check.ts'
@@ -117,15 +121,15 @@ function seededRandom(seed: number): () => number {
 }
 
 /** All simple paths from intake to closed, enumerated from the real transition table. */
-function phasePaths(): string[][] {
-  const paths: string[][] = []
-  const walk = (trail: string[]): void => {
-    const last = trail[trail.length - 1] ?? ''
-    if (last === 'closed') {
-      paths.push(trail)
+function phasePaths(): RunPhase[][] {
+  const paths: RunPhase[][] = []
+  const walk = (trail: RunPhase[]): void => {
+    const last = trail[trail.length - 1]
+    if (!last || last === 'closed') {
+      if (last === 'closed') paths.push(trail)
       return
     }
-    for (const next of TRANSITIONS[last] ?? []) {
+    for (const next of TRANSITIONS[last]) {
       if (trail.includes(next)) continue
       walk([...trail, next])
     }
@@ -134,7 +138,7 @@ function phasePaths(): string[][] {
   return paths
 }
 
-function modelState(phase: string, runType: string, schemaVersion: number, status: string) {
+function modelState(phase: RunPhase, runType: RunType, schemaVersion: number, status: RunStatus): RunState {
   return {
     run_id: 'sequence-model',
     run_type: runType,
@@ -171,9 +175,9 @@ test('seeded phase-graph walks enumerate RUN_TYPES and keep gate derivations con
   for (const seed of seeds) {
     const random = seededRandom(seed)
     const path = paths[Math.floor(random() * paths.length)] ?? []
-    const runType = RUN_TYPES[Math.floor(random() * RUN_TYPES.length)] ?? RUN_TYPES[0]
+    const runType = RUN_TYPES[Math.floor(random() * RUN_TYPES.length)] ?? 'quick_review'
     const schemaVersion = random() < 0.25 ? 8 : 12
-    const terminal = random() < 0.25 ? 'blocked' : random() < 0.2 ? 'superseded' : 'draft_by_agent'
+    const terminal: RunStatus = random() < 0.25 ? 'blocked' : random() < 0.2 ? 'superseded' : 'draft_by_agent'
     coveredRunTypes.add(runType)
     coveredSchemaVersions.add(schemaVersion)
     coveredTerminals.add(terminal)
@@ -831,4 +835,24 @@ test('publishRun refuses a foreign-watermark receipt referencing a pre-rerun eve
     if (prevHome2 === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome2
   }
+})
+
+test('validateState rejects impossible cross-field phase/status and intake/candidate combinations', () => {
+  const root = tempDir('cross-field')
+  const runDir = path.join(root, 'ws', 'runs', 'case-cross')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Q?' })
+
+  // Non-closed phases cannot hold closed-only terminal statuses
+  setState(runDir, { phase: 'intake', status: 'closed_unpublished' })
+  assert.throws(() => readState(runDir), /status "closed_unpublished" requires phase "closed"/)
+
+  setState(runDir, { phase: 'simulated', status: 'accepted_working_view' })
+  assert.throws(() => readState(runDir), /status "accepted_working_view" requires phase "closed"/)
+
+  // Intake / framed phases cannot carry an active_candidate
+  setState(runDir, { phase: 'intake', status: 'draft_by_agent', active_candidate: 'cand-1' })
+  assert.throws(() => readState(runDir), /phase "intake" cannot carry active_candidate/)
+
+  setState(runDir, { phase: 'framed', status: 'draft_by_agent', active_candidate: 'cand-1' })
+  assert.throws(() => readState(runDir), /phase "framed" cannot carry active_candidate/)
 })

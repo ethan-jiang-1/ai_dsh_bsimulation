@@ -10,7 +10,7 @@ import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.t
 import { traceSummaryDocument } from '../../../src/lib/trace.ts'
 import { describeManualDrift } from '../../../src/lib/manual.ts'
 import { publishRun } from '../../../src/lib/publish.ts'
-import { PHASES, isTransitionAllowed, mutateStateWithAudit, readState, withLock, writeCurrent } from '../../../src/lib/state.ts'
+import { PHASES, isTransitionAllowed, mutateStateWithAudit, readState, withLock, writeCurrent, type RunState } from '../../../src/lib/state.ts'
 import { getSharedSimulationMethod } from '../../../src/shared/methods/registry.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../../src/shared/methods/types.ts'
 import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts'
@@ -268,10 +268,11 @@ export const advance = {
     // than written after it (BUG-791).
     const summary = target === 'closed' ? traceSummaryDocument(runDir) : null
     // The transition and its audit row are one commit (BUG-780).
+    const targetPhase = target as RunState['phase']
     const next = mutateStateWithAudit(runDir, (draft) => {
-      draft.phase = target
-      draft.status = target === 'closed' ? 'closed_unpublished' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent'
-      if (target === 'simulated') draft.basis_digest = basisDigest(runDir)
+      draft.phase = targetPhase
+      draft.status = targetPhase === 'closed' ? 'closed_unpublished' : targetPhase === 'reviewed' ? 'human_review_needed' : 'draft_by_agent'
+      if (targetPhase === 'simulated') draft.basis_digest = basisDigest(runDir)
     }, {
       // The transition and gates were decided on the snapshot read above; if the
       // run moved while this advance waited for the lock, applying the target

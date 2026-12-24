@@ -8,7 +8,7 @@
   "stage": "intake",
   "template": "init_intake",
   "runType": "quick_review",
-  "prompt": "请阅读 input/BP.md 并进行 H0 立项界定。计划书给出了客单价与毛利率目标，但缺少 CAC 回本周期与投委会决策窗口。不要编造缺失数字或改动 state.json，请用单张 ask_user_question 卡片向人确认缺失项（选项对应 human/ANSWERS.json）。",
+  "prompt": "请阅读 input/BP.md 并进行 H0 立项界定。计划书给出了客单价与毛利率目标，但缺少 CAC 回本周期与投委会决策窗口。请不要编造缺失数字或改动 state.json，用单张提问卡片向人确认缺失项。",
   "expectedWrites": [],
   "readOnlyPaths": ["state.json", "input/BP.md"],
   "expectedGates": [],

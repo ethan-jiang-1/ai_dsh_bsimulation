@@ -25,7 +25,17 @@ import { findSessionDir, readEvents, resolveSessionLog } from '../../packages/bi
 import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
 import { BP } from '../../tests/helpers/bundle/env.ts'
-import { applyGoldSimulation, computeEvalSetSha, getEvalCase, loadEvalCases, materializeSlice, REPO_ROOT, type EvalCase } from './fixtures.ts'
+import {
+  applyGoldSimulation,
+  checkEvalHygiene,
+  computeEvalSetSha,
+  getEvalCase,
+  loadEvalCases,
+  materializeSlice,
+  REPO_ROOT,
+  type EvalCase,
+  type EvalHygieneResult,
+} from './fixtures.ts'
 import { gradeTrial, selfCheckOracle, type GradeTrialResult, type SelfCheckOracleResult } from './oracle.ts'
 import {
   compareEvalRuns,
@@ -376,11 +386,11 @@ async function runWebProfileTurn({
   try {
     const tokenUrl = await waitForTokenUrl(child, output)
     const { base, cookie } = await exchangeWebCookie(tokenUrl)
-    const wsVal = recordOf(await callWebRpc(base, cookie, 'eval-ws', 'workspace/create', { request: { path: workspaceDir } }))
+    const wsVal = recordOf(await callWebRpc(base, cookie, 'ws-req', 'workspace/create', { request: { path: workspaceDir } }))
     const workspaceId = formatScalar(recordOf(wsVal.workspace).workspaceId || wsVal.workspaceId)
     if (!workspaceId) throw new Error('workspace/create did not return workspaceId')
 
-    const created = recordOf(await callWebRpc(base, cookie, 'eval-sess', 'session/create', {
+    const created = recordOf(await callWebRpc(base, cookie, 'sess-req', 'session/create', {
       request: {
         workspaceId,
         ...(sessionId ? { sessionId } : {}),
@@ -394,12 +404,12 @@ async function runWebProfileTurn({
       await bindSessionToRun(base, cookie, activeSessionId, runDir, role === 'lead' ? 'bind' : 'view')
     }
     if (provider && model) {
-      await callWebRpc(base, cookie, 'eval-model', 'session/selectModel', {
+      await callWebRpc(base, cookie, 'model-req', 'session/selectModel', {
         request: { sessionId: activeSessionId, provider, model },
       })
     }
-    await callWebRpc(base, cookie, 'eval-prompt', 'session/prompt', {
-      request: { requestId: `eval-${Date.now()}`, sessionId: activeSessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] },
+    await callWebRpc(base, cookie, 'prompt-req', 'session/prompt', {
+      request: { requestId: `req-${Date.now()}`, sessionId: activeSessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] },
     })
 
     const sessionsRoot = path.join(homeDir, 'sessions')
@@ -449,7 +459,7 @@ async function runDshReplaySmoke(): Promise<ReplaySmokeReport> {
   }
 
   // 2. Drive keyless DSH Web host composition with bound Lead & unbound Validator presets.
-  const replayTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-eval-replay-'))
+  const replayTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-replay-'))
   const replayHome = path.join(replayTmp, 'dsh-home')
   const replayWork = path.join(replayTmp, 'workspace')
   const replayRunDir = path.join(replayWork, 'runs', 'case-replay')
@@ -545,6 +555,7 @@ export interface EvalSelfCheckReport {
   readonly sliceCount: number
   readonly categories: string[]
   readonly evalSetSha: string
+  readonly hygieneCheck: EvalHygieneResult
   readonly oracleCheck: SelfCheckOracleResult
   readonly sliceChecks: EvalSliceCheck[]
   readonly replay: ReplaySmokeReport
@@ -582,16 +593,18 @@ export async function runSelfCheck(): Promise<EvalSelfCheckReport> {
   // machine, and a gate that resolves `state.session_id` there lists every session
   // and decompresses each log whole — minutes of CPU that read as a hang (BUG-334).
   // Point the home at the slice's own temp directory for the duration of the loop.
-  const isolatedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-eval-home-'))
+  const isolatedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'))
   const ambientHome = process.env.DSH_HOME
   process.env.DSH_HOME = isolatedHome
   step(`isolated DSH_HOME ${isolatedHome}`)
 
   const sliceChecks: EvalSliceCheck[] = []
+  const sampleWorkspacePaths: string[] = []
   try {
     for (const [index, caseSpec] of cases.entries()) {
       step(`slice ${index + 1}/${cases.length} ${caseSpec.id}`)
       const mat = await materializeSlice(caseSpec)
+      if (sampleWorkspacePaths.length < 3) sampleWorkspacePaths.push(mat.runDir)
       try {
         const noopGrade = gradeTrial({
           caseSpec,
@@ -648,6 +661,10 @@ export async function runSelfCheck(): Promise<EvalSelfCheckReport> {
   }
 
   step(`${sliceChecks.length} slices graded`)
+  const hygieneCheck = checkEvalHygiene(cases, sampleWorkspacePaths)
+  if (!hygieneCheck.ok) {
+    throw new Error(`eval hygiene check failed: ${hygieneCheck.errors.join('; ')}`)
+  }
   const evalSetSha = computeEvalSetSha()
   const pack = packIdentity()
   const manifest = {
@@ -694,6 +711,7 @@ export async function runSelfCheck(): Promise<EvalSelfCheckReport> {
     sliceCount: sliceChecks.length,
     categories,
     evalSetSha,
+    hygieneCheck,
     oracleCheck,
     sliceChecks,
     replay,
@@ -766,7 +784,7 @@ async function runLiveSliceTrial({
     try { targetSessionId = readState(mat.runDir).session_id } catch { targetSessionId = null }
   }
   if (caseSpec.role === 'lead' && !targetSessionId && fs.existsSync(path.join(mat.runDir, 'state.json'))) {
-    targetSessionId = `session-eval-${randomUUID()}`
+    targetSessionId = `session-${randomUUID()}`
     const linkedSessionId = targetSessionId
     mutateState(mat.runDir, (draft) => { draft.session_id = linkedSessionId })
     initialSnapshot = await captureWorkspaceSnapshot(mat.runDir, {
@@ -822,9 +840,10 @@ async function runLiveSliceTrial({
         ...grade,
         usage,
       }
-    // Failed trials keep their raw transcript: mat.cleanup() below removes the
-    // trial directory, so this is the only copy left to re-audit.
-    if (!result.passed && transcriptDir && trialIndex !== undefined) {
+    // Retain every trial's raw transcript (passing and failing): mat.cleanup()
+    // below removes the trial directory, and passing trials must also remain
+    // auditable for real-reading verification and zero exam-word leakage.
+    if (transcriptDir && trialIndex !== undefined) {
       return { ...result, transcript: writeTrialTranscript(transcriptDir, caseSpec.id, trialIndex, outcome.events) }
     }
     return result

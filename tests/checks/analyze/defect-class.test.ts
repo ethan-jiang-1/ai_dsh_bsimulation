@@ -425,3 +425,53 @@ test('the probe prints the round a card must declare and exits 2 on an unknown c
   spawnSync(process.execPath, [cli], { cwd: ROOT, encoding: 'utf8' })
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'probes/analyze')).sort(), before)
 })
+
+test('sealed roundDates preserve recurrence across backlog:gc even when zero archived cards remain on disk', () => {
+  const root = tempRoot()
+  ledger(root, {
+    'fam-gc': {
+      label: 'GC-pruned recurring class',
+      owner: 'o',
+      asset: 'tests/a.spec.ts',
+      status: 'seeded',
+      roundDates: ['2026-12-21', '2026-12-22'],
+    },
+  })
+  // No archived cards on disk; a new round-3 card on 2026-12-24 must still trip the round>=3 breaker
+  const liveBody = READY_CARD('fam-gc', '## 修复编组\n- 编组: solo\n- 类别: fam-gc\n- 第几轮: 3\n- 升格: none\n', '2026-12-24')
+  card(root, '_backlog/bugs/BUG-1200.md', liveBody)
+  const summaries = summarizeClasses(root)
+  const summary = summaries.get('fam-gc')
+  assert.ok(summary)
+  assert.deepEqual(summary.sealedDates, ['2026-12-21', '2026-12-22'])
+  assert.equal(summary.rounds, 3)
+
+  const errors = classGateErrors(root, {
+    id: 'BUG-1200',
+    text: liveBody,
+    fm: { family: 'fam-gc', opened: '2026-12-24' },
+    status: '修就绪',
+  })
+  assert.match(errors.join('; '), /in round 3: a third local patch is refused/)
+
+  // Real committed repo must also surface multi-round recurrence directly from summarizeClasses(ROOT)
+  const committed = summarizeClasses(ROOT)
+  const multiRound = [...committed.values()].filter(s => s.slug !== 'unmapped' && s.rounds >= 2)
+  assert.ok(multiRound.length >= 20, `summarizeClasses(ROOT) must retain >=20 multi-round classes after GC (got ${multiRound.length})`)
+  assert.ok((committed.get('host-grammar-parsegap')?.rounds ?? 0) >= 3, 'host-grammar-parsegap must stay at >=3 rounds')
+})
+
+test('malformed roundDates in defect-families.json is reported as a ledger error', () => {
+  const root = tempRoot()
+  ledger(root, {
+    'fam-bad': {
+      label: 'Bad roundDates',
+      owner: 'o',
+      asset: 'tests/a.spec.ts',
+      status: 'seeded',
+      roundDates: ['not-a-date'],
+    },
+  })
+  const loaded = loadClassLedger(root)
+  assert.match((loaded.errors ?? []).join('; '), /roundDates must be an array of YYYY-MM-DD dates/)
+})

@@ -28,6 +28,8 @@ export interface ClassDef {
   owner?: string
   asset?: string
   status?: string
+  /** Sealed historical round dates (`YYYY-MM-DD`) preserved across `backlog:gc`. */
+  roundDates?: string[]
 }
 
 /** `families` (slug -> row) plus `bugs` (BUG id -> slug) from the registry. */
@@ -72,6 +74,15 @@ export function loadClassLedger(root: string): ClassLedger {
     : {}
   const bugs: Record<string, string> = {}
   const errors: string[] = []
+  for (const [slug, def] of Object.entries(families)) {
+    const rawDates = (def as { roundDates?: unknown }).roundDates
+    if (rawDates === undefined) continue
+    if (!Array.isArray(rawDates) || rawDates.some(item => typeof item !== 'string' || !ISO_DATE_RE.test(item))) {
+      errors.push(
+        `${CLASS_LEDGER_REL}: families["${slug}"].roundDates must be an array of YYYY-MM-DD dates`,
+      )
+    }
+  }
   if (typeof record.bugs === 'object' && record.bugs !== null) {
     for (const [key, value] of Object.entries(record.bugs as Record<string, unknown>)) {
       const id = canonicalBugId(key)
@@ -98,6 +109,7 @@ export const CLASS_SLUG = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 /** A wave token anywhere in the slug: `round3-…`, `…-wave2`, `…-r7`. */
 export const WAVE_TOKEN = /(?:^|-)(?:round|wave|sprint|batch|phase|r)\d+(?=-|$)/i
 const DATE_TOKEN = /\d{4}-\d{2}-\d{2}/
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const TICKET_TOKEN = /bug-\d+/i
 
 /**
@@ -247,24 +259,47 @@ export interface ClassSummary {
   registered: boolean
   cards: ClassCard[]
   count: number
+  /** Distinct round dates sealed in the class ledger (survive `backlog:gc`). */
+  sealedDates: string[]
   dates: string[]
   rounds: number
   regressionFiles: string[]
 }
 
-/** Group cards by class. `unmapped` is a real bucket, not a silent drop. */
+function sealedDatesOf(def: ClassDef | undefined): string[] {
+  if (!def || !Array.isArray(def.roundDates)) return []
+  return [...new Set(def.roundDates.filter((d): d is string => typeof d === 'string' && ISO_DATE_RE.test(d)))].sort()
+}
+
+/** Group cards by class, preserving historical `roundDates` sealed before `backlog:gc`. */
 export function summarizeClasses(root: string, ledger: ClassLedger = loadClassLedger(root)): Map<string, ClassSummary> {
   const map = new Map<string, ClassSummary>()
+  for (const [slug, def] of Object.entries(ledger.families)) {
+    const sealed = sealedDatesOf(def)
+    if (sealed.length === 0) continue
+    map.set(slug, {
+      slug,
+      registered: slug !== 'unmapped',
+      cards: [],
+      count: 0,
+      sealedDates: [...sealed],
+      dates: [...sealed],
+      rounds: sealed.length,
+      regressionFiles: [],
+    })
+  }
   for (const card of readClassCards(root, ledger)) {
     let summary = map.get(card.slug)
     if (!summary) {
+      const sealed = card.slug !== 'unmapped' ? sealedDatesOf(ledger.families[card.slug]) : []
       summary = {
         slug: card.slug,
         registered: card.slug !== 'unmapped' && Boolean(ledger.families[card.slug]),
         cards: [],
         count: 0,
-        dates: [],
-        rounds: 0,
+        sealedDates: [...sealed],
+        dates: [...sealed],
+        rounds: sealed.length,
         regressionFiles: [],
       }
       map.set(card.slug, summary)
@@ -284,23 +319,60 @@ export function summarizeClasses(root: string, ledger: ClassLedger = loadClassLe
 }
 
 /**
+ * Persist pruned bug cards' round dates into `probes/analyze/defect-families.json`
+ * so `backlog:gc` never resets a recurring class back to round 1.
+ */
+export function recordSealedRoundDates(
+  root: string,
+  additions: ReadonlyMap<string, ReadonlySet<string>>,
+): boolean {
+  if (additions.size === 0) return false
+  const file = path.join(root, CLASS_LEDGER_REL)
+  if (!fs.existsSync(file)) return false
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+    families?: Record<string, ClassDef>
+    [key: string]: unknown
+  } | null
+  if (!raw || typeof raw !== 'object' || !raw.families || typeof raw.families !== 'object') return false
+  let changed = false
+  for (const [slug, dates] of additions.entries()) {
+    const def = raw.families[slug]
+    if (!def) continue
+    const existing = sealedDatesOf(def)
+    const merged = new Set(existing)
+    for (const date of dates) {
+      if (ISO_DATE_RE.test(date)) merged.add(date)
+    }
+    const next = [...merged].sort()
+    if (next.length !== existing.length || next.some((d, i) => d !== existing[i])) {
+      def.roundDates = next
+      changed = true
+    }
+  }
+  if (!changed) return false
+  fs.writeFileSync(file, `${JSON.stringify(raw, null, 2)}\n`, 'utf8')
+  return true
+}
+
+/**
  * Which round of its class a card is: the number of distinct dates in the class
- * up to and including the card's own date. A wave that opens ten cards in one
- * day is one round, not ten recurrences.
+ * up to and including the card's own date (unioning sealed ledger `roundDates`
+ * that survived `backlog:gc`). A wave that opens ten cards in one day is one
+ * round, not ten recurrences.
  *
- * A **live** card always counts every archived date of its class, whatever its
- * own `opened` says: `opened` is author-written, so counting only the dates up
- * to it would let a third round be reset to a first one by editing one
- * frontmatter line. Live siblings still order among themselves by date.
+ * A **live** card always counts every sealed and archived date of its class,
+ * whatever its own `opened` says: `opened` is author-written, so counting only
+ * the dates up to it would let a third round be reset to a first one by editing
+ * one frontmatter line. Live siblings still order among themselves by date.
  */
 export function roundOrdinal(summary: ClassSummary | undefined, card: ClassCard): number {
   if (!summary) return 1
   if (card.archived) {
     return Math.max(1, summary.dates.filter(date => date <= card.opened).length)
   }
-  // one union of dates: a live card whose opened date coincides with an archived
-  // date must not be counted twice
-  const dates = new Set<string>()
+  // one union of dates: sealed GC dates + archived card dates + live dates <= own
+  const dates = new Set<string>(summary.sealedDates)
+  if (card.opened) dates.add(card.opened)
   for (const item of summary.cards) {
     if (!item.opened) continue
     if (item.archived || item.opened <= card.opened) dates.add(item.opened)
@@ -471,7 +543,18 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
   const summaries = summarizeClasses(root, ledger)
   const summary = summaries.get(slug)
   const own = summary?.cards.find(item => item.id === card.id)
-  const actual = own ? roundOrdinal(summary, own) : 1
+  const syntheticOwn: ClassCard = own ?? {
+    id: card.id,
+    bugId: bugIdOf(card.id),
+    file: '',
+    archived: false,
+    opened: /^\d{4}-\d{2}-\d{2}$/.test(opened) ? opened : '',
+    status,
+    rawFamily: declared,
+    slug,
+    regressionFile: null,
+  }
+  const actual = roundOrdinal(summary, syntheticOwn)
   if (claim.round !== null && claim.round !== actual) {
     const ids = (summary?.cards ?? []).map(item => item.id).join(', ')
     errors.push(

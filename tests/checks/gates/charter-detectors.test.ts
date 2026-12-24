@@ -61,3 +61,12 @@ test('an unresolved reference, an empty 无 and a missing detector line are each
 
   assert.match(charterDetectorProblems(chartered('# CHARTER only\n')).join('\n'), /no numbered invariant found/)
 })
+
+test('a Markdown doc or policy link on a Detector line is rejected as non-executable', () => {
+  const root = chartered('# CHARTER\n\n## 1. One\n\n- **Invariant:** x.\n- **Detector:** [policy](openspec/policies/rule.md).\n')
+  write(root, 'openspec/policies/rule.md', '# Policy\n')
+  const rows = charterDetectorRows(root)
+  assert.equal(rows[0]?.enforced, false)
+  assert.equal(rows[0]?.refs[0]?.kind, 'doc')
+  assert.match(charterDetectorProblems(root).join('\n'), /point at Markdown docs, not executable detectors/)
+})

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { POLL_MS } from '../contract/constants.ts'
 import { unrefTimer } from '../contract/async-guard.ts'
+import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../contract/dsh-primitives.tsx'
 import { localeOf, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../contract/format.ts'
 import { briefNotReady, isUnreadableBrief, objectRows, renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
@@ -291,9 +292,7 @@ export function Brief(props: BriefProps): ReactElement {
         })
       })
       .catch((err: unknown) => {
-        if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-          console.warn('bizsim: case lookup for auto-bind failed', err)
-        }
+        reportClientWarn('case lookup for auto-bind failed', err)
       })
     return () => {
       alive = false

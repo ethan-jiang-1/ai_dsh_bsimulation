@@ -1,4 +1,4 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
@@ -1514,8 +1514,7 @@ test('a drifted case exposes an accept-pack action that records pack_accept and 
     )
     assert.ok(btn, 'drifted compat banner must render clickable accept-pack button')
     callHandler(btn.props.onClick)
-    await new Promise(resolve => setTimeout(resolve, 10))
-    assert.deepEqual(acceptBodies, [{ run: '/ws/runs/case-drift-795' }])
+    await vi.waitFor(() => { assert.deepEqual(acceptBodies, [{ run: '/ws/runs/case-drift-795' }]) })
 
     // Read-only viewer must not expose the mutating accept button.
     const readonlyBrief = await settle(runtime, Brief, {
@@ -1583,8 +1582,7 @@ test('a failed accept-pack request is shown by CompatAcceptControl without an un
     )
     assert.ok(clickable)
     callHandler(clickable.props.onClick)
-    await new Promise(resolve => setTimeout(resolve, 10))
-    assert.equal(acceptCalls, 1)
+    await vi.waitFor(() => { assert.equal(acceptCalls, 1) })
   } finally {
     globalThis.fetch = prevFetch
     runtime.dispose()

@@ -28,7 +28,7 @@ intent: 核对 2026-12-24 六项未决方案（收据键、反向补丁证据、
 
 ### Round 6/7 `receiptHits = 0`
 
-- [`runtime/reports/closeout/history.jsonl`](../../../../runtime/reports/closeout/history.jsonl) 仍是 6 行，全部 `receiptHits: 0`，最后一条 `2026-12-22T15:56:13.537Z`。只有 `applyCloseout` 写这个文件（[`tools/openspec/closeout.ts`](../../../../tools/openspec/closeout.ts) `:82-90`、`:479`）。
+- `runtime/reports/closeout/history.jsonl` 仍是 6 行，全部 `receiptHits: 0`，最后一条 `2026-12-22T15:56:13.537Z`。只有 `applyCloseout` 写这个文件（[`tools/openspec/closeout.ts`](../../../../tools/openspec/closeout.ts) `:82-90`、`:479`）。
 - Round 6/7 归档提交在 2026-12-23。各单 Delivery Record 的 `实际跑了什么` 都没有 `pnpm closeout -- --apply`。pack 单多数写了 `pnpm test:spec` / `pnpm test:e2e`；harness 单写了豁免。例：[Round 7 Change 3 tasks.md](../../../../openspec/changes/archive/2026-12-23-round7-gates-cli-and-unit-truth/tasks.md) `:23`。[Round 7 Change 2 tasks.md](../../../../openspec/changes/archive/2026-12-23-round7-host-fences-and-session-lifecycle/tasks.md) `:26` 只在 `未执行的检查` 里提到后来的 “Round 7 closeout sweep”，不是已经调用 closeout。
 - 当前缓存有 7 个 JSON：4 个 12-22 命令收据，3 个 12-23 晚间只有 `doc-maps` 戳。这与 `openspec:archive` 走 `runDocMapsGuardWithReceipt`（[`tools/openspec/archive-change.ts`](../../../../tools/openspec/archive-change.ts) `:446-459`）一致，不写 `history.jsonl`。
 - 结论：Round 6/7 的零命中，历史原因是 **没有调用** `pnpm closeout -- --apply`。`docsDigest` 把 `_backlog` 写入也键进 `test:spec` / `test:e2e`，是后来真正走 closeout 时的结构问题，不是 12-23 零命中的已发生原因。
