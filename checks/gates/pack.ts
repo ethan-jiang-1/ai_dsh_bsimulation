@@ -239,7 +239,8 @@ function flowMapKeys(body: string): string[] {
   return keys
 }
 
-const BLOCK_SCALAR_HEAD = /(?::|-)\s*[|>][+-]?\d*\s*(?:#.*)?$/
+const blockScalarHead = (line: string): boolean =>
+  BLOCK_SCALAR_HEADER_RE.test(line) || /^-\s*[|>](?:[+-]\d*|\d+[+-]?)?\s*(?:#.*)?$/.test(line)
 
 /**
  * A `- id:` entry is a row only when its list parent is a top-level `- insert:`
@@ -271,16 +272,20 @@ function collectRowConfigKeys(patchText: string, topLevelOnly: boolean): Map<str
       if (!topLevelOnly && !isRowLevelEntry(lines, i, flowIndent)) continue
       const inner = rawLine.trim().replace(/^-\s*\{/, '').replace(/\}\s*(?:#.*)?$/, '')
       let flowId = ''
+      let flowHasConfig = false
       const flowKeys = new Set<string>()
       for (const entry of splitFlowEntries(inner)) {
         const parsed = flowEntryKey(entry)
         if (!parsed) continue
         if (parsed.key === 'id') flowId = parsed.value.trim().replace(/^['"]|['"]$/g, '')
+        if (parsed.key === 'config') {
+          flowHasConfig = true
+        }
         if (parsed.key === 'config' && parsed.value.startsWith('{') && parsed.value.endsWith('}')) {
           for (const key of flowMapKeys(parsed.value.slice(1, -1))) flowKeys.add(key)
         }
       }
-      if (flowId && flowKeys.size > 0) result.set(flowId, flowKeys)
+      if (flowId && flowHasConfig) result.set(flowId, flowKeys)
       continue
     }
     const id = match[1]
@@ -289,6 +294,7 @@ function collectRowConfigKeys(patchText: string, topLevelOnly: boolean): Map<str
     let configIndent: number | null = null
     let keyIndent: number | null = null
     let scalarIndent: number | null = null
+    let sawConfig = false
     const keys = new Set<string>()
     for (let j = i + 1; j < lines.length; j += 1) {
       const line = lines[j] ?? ''
@@ -301,12 +307,13 @@ function collectRowConfigKeys(patchText: string, topLevelOnly: boolean): Map<str
         scalarIndent = null
       }
       if (configIndent === null) {
-        if (BLOCK_SCALAR_HEAD.test(trimmed)) {
+        if (blockScalarHead(trimmed)) {
           scalarIndent = indent
           continue
         }
         const cfg = /^(['"]?)config\1\s*:\s*(.*)$/.exec(trimmed)
         if (!cfg) continue
+        sawConfig = true
         const rest = (cfg[2] ?? '').replace(/\s+#.*$/, '').trim()
         if (rest === '') {
           configIndent = indent
@@ -321,12 +328,13 @@ function collectRowConfigKeys(patchText: string, topLevelOnly: boolean): Map<str
       }
       if (indent <= configIndent) break
       if (trimmed.startsWith('-')) {
-        if (keyIndent === null || indent <= keyIndent) {
+        if (keyIndent === null) {
           // the config value itself is a list, not a mapping
           keys.clear()
           break
         }
-        // a list-valued field inside a mapping config (e.g. preset-standard plugins)
+        // A list-valued field inside a mapping config (e.g. preset-standard
+        // plugins); its entries may be indented at key level (zero-indent list).
         continue
       }
       if (keyIndent === null) keyIndent = indent
@@ -334,12 +342,13 @@ function collectRowConfigKeys(patchText: string, topLevelOnly: boolean): Map<str
         const km = /^['"]?([A-Za-z0-9_.-]+)['"]?\s*:/.exec(trimmed)
         if (km?.[1]) keys.add(km[1])
       }
-      if (BLOCK_SCALAR_HEAD.test(trimmed)) scalarIndent = indent
+      if (blockScalarHead(trimmed)) scalarIndent = indent
     }
-    // Rows apply in order: the last top-level row for an id wins. An empty key
-    // set also clears an earlier row's keys (its config did not repeat them).
-    if (keys.size > 0) result.set(id, keys)
-    else result.delete(id)
+    // Rows apply in order: the last row that carries a `config` wins. A row
+    // without a `config` field leaves the previous row's config untouched (the
+    // host only replaces config when the patch actually carries it). A carried
+    // empty config still replaces, so an empty key set is a real clobber.
+    if (sawConfig) result.set(id, keys)
   }
   return result
 }

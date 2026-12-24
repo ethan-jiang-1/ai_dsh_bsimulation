@@ -76,8 +76,10 @@ test('rejects a quoted approval: never key in a shipped carrier', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-r8-approval-'))
   try {
     fs.mkdirSync(path.join(root, 'packages/bizsim-pack/presets'), { recursive: true })
-    fs.writeFileSync(path.join(root, 'packages/bizsim-pack/presets/x.yml'), '"approval": never\n')
-    assert.equal(checkZeroApproval(root).ok, false, 'a quoted approval: never key must be rejected')
+    for (const shape of ['"approval": never\n', "'approval': never\n", '{"approval":"never"}\n']) {
+      fs.writeFileSync(path.join(root, 'packages/bizsim-pack/presets/x.yml'), shape)
+      assert.equal(checkZeroApproval(root).ok, false, `${shape.trim()} must be rejected`)
+    }
     fs.writeFileSync(path.join(root, 'packages/bizsim-pack/presets/x.yml'), 'approval: never\n')
     assert.equal(checkZeroApproval(root).ok, false, 'the unquoted control must stay rejected')
   } finally {
@@ -105,4 +107,27 @@ test('rejects a quoted config key whose block drops upstream config keys', () =>
   const res = withPatch('- id: session-query-sqlite\n  "config":\n    path: \':memory:\'')
   assert.equal(res.ok, false)
   assert.match(res.errors.join('; '), /session-query-sqlite.*openAt/)
+})
+
+test('a duplicate row without a config field keeps the previous config key set', () => {
+  const res = withPatch(`- id: session-query-sqlite
+  config:
+    path: ':memory:'
+- id: session-query-sqlite
+  disabled: true`)
+  assert.equal(res.ok, false)
+  assert.match(res.errors.join('; '), /session-query-sqlite.*openAt/)
+})
+
+test('accepts an order-independent block scalar header (|2-) before config and a zero-indent list field', () => {
+  const scalar = withPatch(
+    '- id: system-prompt\n  description: |2-\n    docs say:\n    config:\n      bogus: 1\n'
+    + '  config:\n    personaPrefix: hi',
+  )
+  assert.equal(scalar.errors.some(error => error.includes('system-prompt')), false, scalar.errors.join('; '))
+  const zeroIndentList = withPatch(
+    '- id: preset-standard\n  config:\n    id: lead\n    plugins:\n    - id: persona',
+  )
+  assert.equal(zeroIndentList.ok, false)
+  assert.match(zeroIndentList.errors.join('; '), /preset-standard.*order/)
 })
