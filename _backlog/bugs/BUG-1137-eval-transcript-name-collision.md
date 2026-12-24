@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P2
 source: contract
-fix: none
-family: none
+fix: round8-eval-report-truth
+family: path-identity-noncanonical
 ---
 
 # BUG-1137: writeTrialTranscript sanitization collides distinct case ids (a b vs a_b) onto one file
@@ -37,7 +37,13 @@ assertion face：`eval-runner.test.ts` 只断言含分隔符的 id 留在目录�
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: Eval report comparison must fail closed on malformed or duplicate report input, count trials through the canonical turn classifier, keep transcripts scoped to their report, and judge model families from prefixed ids.
+- 同组: BUG-1130, BUG-1131, BUG-1132, BUG-1133, BUG-1134, BUG-1135, BUG-1137, BUG-1136
+- 类别: path-identity-noncanonical
+- 第几轮: 3
+- 升格: input-space-matrix
+- 升格资产: tests/checks/eval/round8-eval-report-truth.test.ts
 
 ## 修好判据
 

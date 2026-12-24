@@ -25,7 +25,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 | `backlog/` | `tools/backlog/` | `backlog-card`, `backlog-gc`, `backlog-move`, `backlog-new`, `prove-red`, `reverse-patch` |
 | `dev/` | `tools/dev/` | `bootstrap`, `closeout-receipt`, `dev-headless`, `docs-lane`, `dev-instance`, `e2e-sandbox`, `fresh-start`, `gui-permission-mode`, `node-version`, `pre-push`, `pre-push-route`, `run-silent`, `runtime-clean`, `worktree` |
 | `e2e/` | `probes/e2e/` | `cdp-harness`, `dom-replay-geometry`, `e2e-preflight`, `inspector-dump`, `page-fixture`, `probe-report`, `probes-ia` |
-| `eval/` | `probes/eval/` | `eval-oracle`, `eval-runner`, `eval-self-check`, `eval-stats`, `oracle-ecg` |
+| `eval/` | `probes/eval/` | `eval-oracle`, `eval-runner`, `eval-self-check`, `eval-stats`, `oracle-ecg`, `round8-eval-report-truth` |
 | `gates/` | `checks/gates/` | `baseline-guard`, `charter-detectors`, `complexity`, `dependency-direction`, `doc-maps`, `document-only`, `framework`, `gate-red-proofs`, `language-discipline`, `lint`, `lint-and-dup`, `lint-ruleset`, `openspec-flow`, `readme-limitations`, `rejected`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `surface-source`, `terms`, `ts-structural-guards`, `verify-export-jsdoc`, `verify-node-next-types`, `zero-approval` |
 | `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `closeout`, `map-guard`, `new-change`, `openspec-config`, `openspec-gc`, `rejected-workflow`, `status-audit` |
 | `quality/` | `checks/quality/` + `checks/mutants/` | `coverage-gate`, `mutants` |

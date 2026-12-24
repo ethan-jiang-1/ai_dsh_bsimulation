@@ -10,7 +10,7 @@
  *   [default]                 Run selected slices via DSH Web host composition (skips exit 0 if uncredentialed)
  */
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -750,9 +750,18 @@ export interface LiveTrialResult extends GradeTrialResult {
 export function writeTrialTranscript(dir: string, caseId: string, trialIndex: number, events: readonly unknown[]): string {
   fs.mkdirSync(dir, { recursive: true })
   const safe = caseId.replace(/[^a-zA-Z0-9._-]/g, '_')
-  const file = path.join(dir, `${safe}-trial-${trialIndex + 1}.jsonl`)
+  // The sanitized id is not injective (`a b` and `a_b` both become `a_b`);
+  // a short digest of the raw id keeps distinct cases in distinct files.
+  const digest = createHash('sha256').update(caseId).digest('hex').slice(0, 8)
+  const file = path.join(dir, `${safe}-${digest}-trial-${trialIndex + 1}.jsonl`)
   fs.writeFileSync(file, `${events.map(event => JSON.stringify(event)).join('\n')}\n`, 'utf8')
   return file
+}
+
+/** Per-report transcript directory: two reports in one folder must not overwrite each other. */
+export function transcriptsDirFor(outPath: string): string {
+  const stem = path.basename(outPath).replace(/\.[^.]+$/, '')
+  return path.join(path.dirname(outPath), `${stem}-transcripts`)
 }
 
 async function runLiveSliceTrial({
@@ -958,7 +967,7 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
   const baseUrl = formatScalar(env.DEEPSEEK_BASE_URL).trim() || undefined
   const runId = `${formatScalar(manifest.timestamp).replaceAll(':', '-').slice(0, 19)}-${provider}`
   const outPath = options.out ? path.resolve(options.out) : path.join(DEFAULT_OUT_ROOT, runId, 'report.json')
-  const transcriptsDir = path.join(path.dirname(outPath), 'transcripts')
+  const transcriptsDir = transcriptsDirFor(outPath)
   const caseReports: EvalReportCase[] = []
   for (const slice of selected) {
     const trials: LiveTrialResult[] = []
@@ -1034,14 +1043,21 @@ function asRunCase(row: Record<string, unknown>): EvalRunCaseLike | null {
 }
 
 /** Treat a parsed eval report JSON file as the comparison input it claims to be. */
-function asRunInput(value: unknown): EvalRunInput {
-  if (!isRecord(value)) return {}
+export function parseEvalRunInput(value: unknown): { ok: true; input: EvalRunInput } | { ok: false; error: string } {
+  if (!isRecord(value)) return { ok: false, error: 'report must be a JSON object' }
+  if (!Array.isArray(value.cases)) return { ok: false, error: 'report.cases must be an array' }
+  if (value.cases.length === 0) return { ok: false, error: 'report.cases must not be empty' }
   const cases: EvalRunCaseLike[] = []
-  for (const row of listOf(value.cases)) {
-    const parsed = asRunCase(recordOf(row))
-    if (parsed !== null) cases.push(parsed)
+  for (let index = 0; index < value.cases.length; index += 1) {
+    const row = value.cases[index]
+    if (!isRecord(row) || typeof row.caseId !== 'string' || row.caseId.trim() === '') {
+      return { ok: false, error: `report.cases[${index}].caseId must be a non-empty string` }
+    }
+    const parsed = asRunCase(row)
+    if (parsed === null) return { ok: false, error: `report.cases[${index}] is not a case row` }
+    cases.push(parsed)
   }
-  return { cases }
+  return { ok: true, input: { cases } }
 }
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
@@ -1115,13 +1131,30 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       process.stderr.write('eval compare requires <baseline.json> <candidate.json>\n')
       return 2
     }
-    const base = asRunInput(JSON.parse(fs.readFileSync(path.resolve(basePath), 'utf8')))
-    const cand = asRunInput(JSON.parse(fs.readFileSync(path.resolve(candPath), 'utf8')))
-    const cmp = compareEvalRuns(base, cand)
+    let baseValue: unknown
+    let candValue: unknown
+    try {
+      baseValue = JSON.parse(fs.readFileSync(path.resolve(basePath), 'utf8'))
+      candValue = JSON.parse(fs.readFileSync(path.resolve(candPath), 'utf8'))
+    } catch (error) {
+      process.stderr.write(`eval compare: unreadable report: ${error instanceof Error ? error.message : String(error)}\n`)
+      return 2
+    }
+    const base = parseEvalRunInput(baseValue)
+    if (!base.ok) {
+      process.stderr.write(`eval compare: ${basePath}: ${base.error}\n`)
+      return 2
+    }
+    const cand = parseEvalRunInput(candValue)
+    if (!cand.ok) {
+      process.stderr.write(`eval compare: ${candPath}: ${cand.error}\n`)
+      return 2
+    }
+    const cmp = compareEvalRuns(base.input, cand.input)
     if (values.json) {
       process.stdout.write(`${JSON.stringify(cmp, null, 2)}\n`)
     } else {
-      const verdict = !cmp.ok ? 'BLOCKED' : cmp.inconclusiveFlips.length > 0 ? 'INCONCLUSIVE' : 'PASS'
+      const verdict = cmp.verdict === 'blocked' ? 'BLOCKED' : cmp.verdict === 'inconclusive' ? 'INCONCLUSIVE' : 'PASS'
       process.stdout.write(`compare ${verdict}: M_old=${cmp.mOldCount}, conditionalNfr=${cmp.conditionalNfr}, coreFlips=${cmp.coreNegativeFlips.length}, inconclusive=${cmp.inconclusiveFlips.length}, metamorphDiv=${cmp.metamorphDivergence.length}\n`)
       for (const err of cmp.errors) process.stderr.write(`  ! ${err}\n`)
       for (const flip of cmp.inconclusiveFlips) {
@@ -1129,8 +1162,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       }
     }
     // 0 = pass, 1 = blocked, 3 = inconclusive (not a pass: the drop is inside the noise band)
-    if (!cmp.ok) return 1
-    return cmp.inconclusiveFlips.length > 0 ? 3 : 0
+    if (cmp.verdict === 'blocked') return 1
+    return cmp.verdict === 'inconclusive' ? 3 : 0
   }
 
   const repeat = Number.parseInt(values.repeat, 10)

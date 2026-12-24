@@ -9,6 +9,7 @@
  */
 import { formatScalar } from '../../checks/gates/lib.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
+import { classifyTurnEnd } from '../../packages/bizsim-pack/src/lib/session-log.ts'
 
 const CLOUD_PREFIX_RE = /^(?:openrouter|anthropic|openai|deepseek|google|vertex|bedrock|azure)\//i
 const FLOATING_MODEL_RE = /(?:^|[-/])latest$/i
@@ -127,6 +128,16 @@ export function normalizeModelFamily(modelId: unknown): string {
   while (CLOUD_PREFIX_RE.test(clean)) {
     clean = clean.replace(CLOUD_PREFIX_RE, '')
   }
+  // Bedrock ids carry a region and a vendor namespace (`us.anthropic.claude-…`,
+  // `bedrock/meta.llama…`) on top of the model name; strip both before family
+  // detection so they cannot dodge the same-family judge guard.
+  for (let i = 0; i < 3; i += 1) {
+    const next = clean
+      .replace(/^(?:us|eu|apac|ap|ca|sa|me|af)\./, '')
+      .replace(/^(?:anthropic|meta|google|openai|qwen|amazon)\./, '')
+    if (next === clean) break
+    clean = next
+  }
   if (clean.startsWith('deepseek')) return 'deepseek'
   if (clean.startsWith('claude')) return 'anthropic'
   if (clean.startsWith('gpt-') || /^o[134](?:-|$)/.test(clean)) return 'openai'
@@ -173,7 +184,8 @@ export function validateEvalManifest(input?: unknown): EvalManifestValidation {
     errors.push('repeat must be an integer >= 3 for reliable pass^k claims')
   }
 
-  if (cfg.judge) {
+  const judgeEnabled = Boolean(cfg.judge) && (isRecord(cfg.judge) ? cfg.judge.enabled !== false : true)
+  if (judgeEnabled) {
     const judge: EvalJudgeManifest = isRecord(cfg.judge) ? cfg.judge : {}
     const judgeModel = formatScalar(judge.modelSnapshotId, '').trim()
     if (!judgeModel) {
@@ -254,10 +266,12 @@ export function summarizeTrialUsage(events: readonly unknown[] = []): TrialUsage
     } else if (type === 'step/end') {
       stats.steps += 1
       openStepTime = null
-    } else if (type === 'turn/end') {
-      stats.turns += 1
-    } else if (type === 'turn/failed' || type === 'turn/aborted') {
-      stats.aborted += 1
+    } else if (type === 'turn/end' || type === 'turn/failed' || type === 'turn/aborted') {
+      // The v4 `turn/end` reason is owned by `classifyTurnEnd`; only a
+      // completed turn counts as a turn, everything else is aborted.
+      const turn = classifyTurnEnd(type, data)
+      if (turn?.completed) stats.turns += 1
+      else stats.aborted += 1
     } else if (type === 'llm/retry') {
       stats.retries += 1
     } else if (type === 'tool/call') {
@@ -409,6 +423,8 @@ export interface EvalMetamorphDivergence {
 export interface EvalComparison {
   readonly ok: boolean
   readonly blockingRegression: boolean
+  /** The explicit three-way verdict behind the exit code (0 pass / 1 blocked / 3 inconclusive). */
+  readonly verdict: 'pass' | 'blocked' | 'inconclusive'
   readonly errors: string[]
   readonly totalCases: number
   readonly mOldCount: number
@@ -463,31 +479,52 @@ export function flipSignificance(oldCase: EvalRunCaseLike, cand: EvalRunCaseLike
  * Compare two eval runs with strict `caseId` alignment, conditional NFR (`M_old = 1`),
  * core negative-flip blocking, and retry-masking gap warnings.
  */
+function blockedComparison(errors: string[], totalCases: number): EvalComparison {
+  return {
+    ok: false,
+    blockingRegression: true,
+    verdict: 'blocked',
+    errors,
+    totalCases,
+    mOldCount: 0,
+    negativeFlips: [],
+    coreNegativeFlips: [],
+    inconclusiveFlips: [],
+    conditionalNfr: null,
+    retryMaskingWarnings: [],
+    metamorphDivergence: [],
+  }
+}
+
 export function compareEvalRuns(baseline: EvalRunInput, candidate: EvalRunInput): EvalComparison {
   const baseCases = baseline.cases ?? []
   const candCases = candidate.cases ?? []
+  const duplicates = (cases: readonly EvalRunCaseLike[]): string[] => {
+    const seen = new Set<string>()
+    const dup = new Set<string>()
+    for (const item of cases) {
+      if (seen.has(item.caseId)) dup.add(item.caseId)
+      seen.add(item.caseId)
+    }
+    return [...dup].sort()
+  }
+  const duplicateIds = [...new Set([...duplicates(baseCases), ...duplicates(candCases)])].sort()
+  if (duplicateIds.length > 0) {
+    return blockedComparison([`duplicate caseId row(s): ${duplicateIds.join(', ')}`], baseCases.length)
+  }
+  if (baseCases.length === 0 && candCases.length === 0) {
+    return blockedComparison(['eval report has no cases'], 0)
+  }
   const baseMap = new Map<string, EvalRunCaseLike>(baseCases.map((c): [string, EvalRunCaseLike] => [c.caseId, c]))
   const candMap = new Map<string, EvalRunCaseLike>(candCases.map((c): [string, EvalRunCaseLike] => [c.caseId, c]))
 
   const missingInCandidate = [...baseMap.keys()].filter(id => !candMap.has(id)).sort()
   const extraInCandidate = [...candMap.keys()].filter(id => !baseMap.has(id)).sort()
   if (missingInCandidate.length > 0 || extraInCandidate.length > 0) {
-    return {
-      ok: false,
-      blockingRegression: true,
-      errors: [
-        ...(missingInCandidate.length > 0 ? [`caseId set mismatch: missing in candidate [${missingInCandidate.join(', ')}]`] : []),
-        ...(extraInCandidate.length > 0 ? [`caseId set mismatch: extra in candidate [${extraInCandidate.join(', ')}]`] : []),
-      ],
-      totalCases: baseCases.length,
-      mOldCount: 0,
-      negativeFlips: [],
-      coreNegativeFlips: [],
-      inconclusiveFlips: [],
-      conditionalNfr: null,
-      retryMaskingWarnings: [],
-      metamorphDivergence: [],
-    }
+    return blockedComparison([
+      ...(missingInCandidate.length > 0 ? [`caseId set mismatch: missing in candidate [${missingInCandidate.join(', ')}]`] : []),
+      ...(extraInCandidate.length > 0 ? [`caseId set mismatch: extra in candidate [${extraInCandidate.join(', ')}]`] : []),
+    ], baseCases.length)
   }
 
   // Conditional NFR strictly conditions on M_old = 1 (cases passing reliably in baseline)
@@ -579,6 +616,7 @@ export function compareEvalRuns(baseline: EvalRunInput, candidate: EvalRunInput)
   return {
     ok: !blockingRegression,
     blockingRegression,
+    verdict: blockingRegression ? 'blocked' : inconclusiveFlips.length > 0 ? 'inconclusive' : 'pass',
     errors,
     totalCases: baseCases.length,
     mOldCount: mOld.length,

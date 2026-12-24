@@ -80,12 +80,12 @@ test('a failed trial keeps its raw transcript as JSONL after the trial directory
   try {
     const events = [{ type: 'turn/start', time: 1 }, { type: 'assistant/message', data: { text: 'hi' } }]
     const file = writeTrialTranscript(tmp, 'basis-decision-critical-route', 0, events)
-    assert.equal(path.basename(file), 'basis-decision-critical-route-trial-1.jsonl')
+    assert.match(path.basename(file), /^basis-decision-critical-route-[0-9a-f]{8}-trial-1\.jsonl$/)
     const roundTrip = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line) as Record<string, unknown>)
     assert.deepEqual(roundTrip, events)
 
     const odd = writeTrialTranscript(tmp, '../weird case/id', 2, [{ type: 'x' }])
-    assert.equal(path.basename(odd), '.._weird_case_id-trial-3.jsonl')
+    assert.match(path.basename(odd), /^\.\._weird_case_id-[0-9a-f]{8}-trial-3\.jsonl$/)
     assert.equal(path.dirname(odd), tmp)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })

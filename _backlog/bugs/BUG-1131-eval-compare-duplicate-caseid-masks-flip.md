@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P1
 source: contract
-fix: none
-family: none
+fix: round8-eval-report-truth
+family: loose-value-coercion
 ---
 
 # BUG-1131: eval --compare collapses duplicate caseId rows in a Map, so a 5/5→0/5 core flip compares PASS
@@ -50,7 +50,13 @@ assertion face：`eval-stats.test.ts` 只用唯一 caseId；case-set mismatch �
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: Eval report comparison must fail closed on malformed or duplicate report input, count trials through the canonical turn classifier, keep transcripts scoped to their report, and judge model families from prefixed ids.
+- 同组: BUG-1130, BUG-1131, BUG-1132, BUG-1133, BUG-1134, BUG-1135, BUG-1137, BUG-1136
+- 类别: loose-value-coercion
+- 第几轮: 3
+- 升格: input-space-matrix
+- 升格资产: tests/checks/eval/round8-eval-report-truth.test.ts
 
 ## 修好判据
 
