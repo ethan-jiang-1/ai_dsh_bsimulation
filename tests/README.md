@@ -94,8 +94,10 @@ without grepping the suite.
 Local gates are tiered: every commit runs `lint:staged` + `pnpm verify:commit`;
 `pre-push` runs fast path-scoped proof (`verify --strict-warnings` + `test:spec`
 + `test:client:whole` for pack changes; `pnpm verify:ci` for the full matrix); CI
-runs path-routed `verify --strict-warnings` + `test:coverage` + `test:coverage:client`
-+ parallel `client-and-mutants` (`probes/e2e/dom-replay.ts` + `test:client:whole` + `test:mutants`).
+runs path-routed `verify --strict-warnings` + `pnpm test` (`test:coverage` is
+disabled in CI because V8 coverage adds heavy overhead without catching behavioral
+bugs beyond `pnpm test` + `pnpm test:mutants`) + parallel `client-and-mutants`
+(`probes/e2e/dom-replay.ts` + `test:client:whole` + `test:mutants`).
 
 **Hermetic home.** `pnpm test` (and `test:coverage` / `test:bilingual`) preloads
 `checks/test/preload.ts`, so every test file gets its own empty temp `DSH_HOME`

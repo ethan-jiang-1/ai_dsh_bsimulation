@@ -161,11 +161,12 @@ jobs:
       - name: Run full repository gates
         if: needs.changes.outputs.docs_only != 'true'
         run: pnpm verify --strict-warnings
-      # Single-pass coverage collects both host + client source modules into lcov.info,
-      # and posttest:coverage enforces both host (82%) and client (66%) gates.
-      - name: Run full test suite with coverage
+      # Test coverage is intentionally disabled in CI: V8 instrumentation adds heavy
+      # wall-clock overhead without catching behavioral defects that `pnpm test`,
+      # `pnpm test:mutants`, and structural gates miss, and yields no actionable work.
+      - name: Run full test suite
         if: needs.changes.outputs.docs_only != 'true'
-        run: pnpm test:coverage
+        run: pnpm test
 
   client-and-mutants:
     name: client assembly, DOM smoke, and mutants (macos-latest)

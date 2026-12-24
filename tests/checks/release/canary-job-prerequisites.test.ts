@@ -72,7 +72,7 @@ const withoutComments = (block: string): string =>
 
 const needsVendoredArtifacts: ReadonlyArray<{ job: string; command: RegExp }> = [
   { job: 'keyless', command: /pnpm verify --strict-warnings/ },
-  { job: 'keyless', command: /pnpm test:coverage/ },
+  { job: 'keyless', command: /pnpm test\b/ },
   { job: 'client-and-mutants', command: /dom-replay\.ts/ },
   { job: 'client-and-mutants', command: /pnpm test:client:whole/ },
   { job: 'client-and-mutants', command: /pnpm test:mutants/ },

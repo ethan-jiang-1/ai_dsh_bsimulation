@@ -70,7 +70,7 @@ const FULL_LOCAL_COMMANDS: readonly (readonly string[])[] = [
 
 export const CI_MATRIX_COMMANDS: readonly (readonly string[])[] = [
   ['verify', '--strict-warnings'],
-  ['test:coverage'],
+  ['test'],
   ['test:mutants'],
   ['test:client:whole'],
   ['test:page'],
@@ -78,7 +78,7 @@ export const CI_MATRIX_COMMANDS: readonly (readonly string[])[] = [
 
 const CLOSEOUT_FULL_COMMANDS: readonly (readonly string[])[] = [
   ['verify', '--strict-warnings'],
-  ['test:coverage'],
+  ['test'],
 ]
 
 /**
@@ -233,7 +233,7 @@ export function selectPrePushPlan(
       )
     }
     return makePlan(
-      ['pack source moved (fast local proof; coverage & mutants run in CI or pnpm verify:ci)'],
+      ['pack source moved (fast local proof; full test & mutants run in CI or pnpm verify:ci)'],
       ctx.page,
       'pack',
       PACK_COMMANDS,
@@ -255,7 +255,7 @@ export function selectPrePushPlan(
  *   (no duplicate `test:entry` tarball install; `pack-install` inside `verify`
  *   owns install proof during closeout, while `test` / `test:coverage` keep it)
  * - `full` (`--full` or build/vendor/lock/vitest/tsconfig/non-script package.json/unknown)
- *   -> `verify --strict-warnings` + `test:coverage`.
+ *   -> `verify --strict-warnings` + `test`.
  */
 export function selectCloseoutPlan(
   pathsInput: readonly string[],

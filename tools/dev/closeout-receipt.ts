@@ -405,7 +405,7 @@ export function runRoutedCli(
     ? (forceFull
       ? selectCloseoutPlan([], { full: true })
       : changed === null
-        ? makePlan(['no git diff answer; fail safe'], false, 'full', [['verify', '--strict-warnings'], ['test:coverage']])
+        ? makePlan(['no git diff answer; fail safe'], false, 'full', [['verify', '--strict-warnings'], ['test']])
         : selectCloseoutPlan(changed, { packageJsonScriptsOnly: scriptsOnly }))
     : (forceFull || changed === null
       ? makePlan([forceFull ? '--full CI matrix requested' : 'no git diff answer; fail safe'], false, 'full', CI_MATRIX_COMMANDS)

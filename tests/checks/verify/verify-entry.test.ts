@@ -143,7 +143,7 @@ test('dev-loop gate table aligns with the pre-push router, CI dsh-page checkout 
   assert.match(prePushEntry, /lane-router\.ts/, 'pre-push entry must consume lane-router.ts')
   assert.ok(devLoop.includes('pnpm verify --strict-warnings'), 'dev-loop must document the full verify command')
   assert.match(router, /'verify', '--strict-warnings'/, 'router must carry the full verify command')
-  for (const cmd of ['test:coverage', 'test:mutants', 'test:client:whole', 'test:page']) {
+  for (const cmd of ['test', 'test:mutants', 'test:client:whole', 'test:page']) {
     assert.ok(router.includes(`'${cmd}'`), `pre-push router should invoke ${cmd}`)
     assert.ok(devLoop.includes(cmd), `docs/engineering/dev-loop.md should document ${cmd}`)
   }
@@ -178,7 +178,7 @@ test('performance & hygiene anti-regression guards stay pinned (fast pre-commit,
   const closeoutSrc = fs.readFileSync(path.join(ROOT, 'tools/dev/verify-closeout.ts'), 'utf8')
   assert.match(closeoutSrc, /runRoutedCli/, 'verify-closeout must delegate through runRoutedCli')
   const laneRouterSrc = fs.readFileSync(path.join(ROOT, 'tools/dev/lane-router.ts'), 'utf8')
-  assert.match(laneRouterSrc, /CLOSEOUT_FULL_COMMANDS[\s\S]*?'test:coverage'/, 'verify:closeout --full must include test:coverage')
+  assert.match(laneRouterSrc, /CLOSEOUT_FULL_COMMANDS[\s\S]*?'test'/, 'verify:closeout --full must include test')
   const receiptSrc = fs.readFileSync(path.join(ROOT, 'tools/dev/closeout-receipt.ts'), 'utf8')
   const closeoutOrchSrc = fs.readFileSync(path.join(ROOT, 'tools/openspec/closeout.ts'), 'utf8')
   assert.match(receiptSrc, /lane-router\.ts/, 'closeout-receipt CLI helper must consume lane-router.ts')

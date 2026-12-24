@@ -158,7 +158,7 @@ test('a pack change stays under the fast local push lane unless fullMatrix is re
 
   const fullMatrix = selectPrePushPlan(['packages/bizsim-pack/src/lib/document.ts'], { fullMatrix: true })
   assert.equal(fullMatrix.profile, 'full')
-  assert.deepEqual(names(fullMatrix), ['verify --strict-warnings', 'test:coverage', 'test:mutants', 'test:client:whole', 'test:page'])
+  assert.deepEqual(names(fullMatrix), ['verify --strict-warnings', 'test', 'test:mutants', 'test:client:whole', 'test:page'])
   assert.equal(fullMatrix.page, false, 'test:page is an explicit matrix command so appending it again would double-run Chrome')
 })
 

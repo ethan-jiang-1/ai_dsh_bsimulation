@@ -71,8 +71,8 @@ test('selectCloseoutPlan routes each surface to the narrowest valid closeout tie
 
   const full = selectCloseoutPlan(['tools/dev/lane-router.ts'], { full: true })
   assert.equal(full.profile, 'full')
-  assert.deepEqual(cmdNames(full), ['verify --strict-warnings', 'test:coverage'])
-  assert.deepEqual(cmdNames(selectCloseoutPlan(['package.json'])), ['verify --strict-warnings', 'test:coverage'])
+  assert.deepEqual(cmdNames(full), ['verify --strict-warnings', 'test'])
+  assert.deepEqual(cmdNames(selectCloseoutPlan(['package.json'])), ['verify --strict-warnings', 'test'])
 })
 
 test('1-byte code edit invalidates all receipts, while docs-only edit keeps codeDigest and invalidates full/doc receipts', () => {

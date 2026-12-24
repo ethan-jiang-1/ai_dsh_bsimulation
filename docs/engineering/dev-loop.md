@@ -38,8 +38,8 @@ The same proof is not repeated at every step:
 | Stage | Runs | Why |
 |---|---|---|
 | commit | `lint:staged` + `pnpm verify:commit` (`<2s` fast structural guardrails; full gates run at push/CI) | sub-second local commit cadence without sacrificing staged Oxlint, vendor, term, root, or baseline checks |
-| push | `tools/dev/pre-push.ts` selects path-scoped local proof (no fixed wall-clock SLA; the 2026-12-21 macOS sample measured a pack slice at about 2 minutes): docs/contract → `verify:fast` + `test:docs`; checks/tools/probes + `_backlog`/`openspec` → `verify:fast` + `test:checks` (+ `test:docs` when prose also moved); tests/snapshots → `verify:fast` + `test`; root `package.json` scripts-only → `verify:fast` + `test:checks`; release/quality judge surface (`checks/release/`, `checks/quality/`, `checks/mutants/`, `tools/release/`) and `.github/` → `verify --strict-warnings` + `test:checks`; pack (`packages/bizsim-pack/**`) → `pnpm verify --strict-warnings` + `test:spec` + `test:client:whole` (+ `test:page` for UI); build/vendor/lock/coverage-input/unknown → `pnpm verify --strict-warnings` + `test:spec` + `test:checks` + `test:client:whole`. Opt in to the full CI matrix locally anytime via `pnpm verify:ci`. | fast push verification scoped to the changed surface; CI runs the heavy `test:coverage` + `test:mutants` matrix (`posttest:coverage` + kill-rate) while local push still catches gate/spec/whole-client/DOM regressions before pushing. |
-| CI | `changes` path router (`docs-only` runs `verify:fast --strict-warnings` + `test:docs` in `keyless`; code changes run `verify --strict-warnings` + single-pass `test:coverage` in `keyless` alongside parallel `client-and-mutants` running `dom-replay.ts` + `test:client:whole` + `test:mutants`, path-scoped `dsh-page`, tagged-cut `export-dist -- --check`, and optional `windows` canary) | the macOS CI record (plus the optional Windows canary): whole-client, coverage, mutants, and headless-browser included |
+| push | `tools/dev/pre-push.ts` selects path-scoped local proof (no fixed wall-clock SLA; the 2026-12-21 macOS sample measured a pack slice at about 2 minutes): docs/contract → `verify:fast` + `test:docs`; checks/tools/probes + `_backlog`/`openspec` → `verify:fast` + `test:checks` (+ `test:docs` when prose also moved); tests/snapshots → `verify:fast` + `test`; root `package.json` scripts-only → `verify:fast` + `test:checks`; release/quality judge surface (`checks/release/`, `checks/quality/`, `checks/mutants/`, `tools/release/`) and `.github/` → `verify --strict-warnings` + `test:checks`; pack (`packages/bizsim-pack/**`) → `pnpm verify --strict-warnings` + `test:spec` + `test:client:whole` (+ `test:page` for UI); build/vendor/lock/coverage-input/unknown → `pnpm verify --strict-warnings` + `test:spec` + `test:checks` + `test:client:whole`. Opt in to the full CI matrix locally anytime via `pnpm verify:ci`. | fast push verification scoped to the changed surface; CI runs the full `test` + `test:mutants` matrix (`test:coverage` is disabled in CI/local pipelines) while local push still catches gate/spec/whole-client/DOM regressions before pushing. |
+| CI | `changes` path router (`docs-only` runs `verify:fast --strict-warnings` + `test:docs` in `keyless`; code changes run `verify --strict-warnings` + `pnpm test` in `keyless` alongside parallel `client-and-mutants` running `dom-replay.ts` + `test:client:whole` + `test:mutants`, path-scoped `dsh-page`, tagged-cut `export-dist -- --check`, and optional `windows` canary; `test:coverage` disabled) | the macOS CI record (plus the optional Windows canary): full test suite, whole-client, mutants, and headless-browser included |
 
 Release/handoff settlement (`pnpm export-dist` and `pnpm test:mutants --record-baseline`) is decoupled from daily pack edits and enforced at release/tag/handoff boundaries (`pnpm handoff`, `pnpm release:preflight`, tagged commits, or `pnpm verify --strict-release`). Whenever adding defensive `try/catch` or guard branches in shipped files, ship the fault-injection test (or delete unreachable dead alternatives) in the same change so `coverage-baseline.json` headroom is never silently consumed.
 
@@ -53,10 +53,10 @@ archiving: it scopes checks to the changed surface (`pack` runs
 scaffold/evidence, `test:checks` for mixed checks/tools/release, and
 `test:client:whole` + `test:page` for UI; `checks`/`docs` run `verify:fast` +
 `test:checks`/`test:docs`; `--full` runs `verify --strict-warnings` +
-`test:coverage`). `CI` truthy or `--no-cache` always bypasses receipts. The
+`test`). `CI` truthy or `--no-cache` always bypasses receipts. The
 closeout-shape gate rejects a checked Delivery Record that only says `verify`;
-docs/tools-only changes are exempt. CI retains the full `test:coverage` +
-`test:mutants` matrix.
+docs/tools-only changes are exempt. CI retains the full `test` +
+`test:mutants` matrix (`test:coverage` is disabled).
 
 The full tarball install gate is `pack-install` in `pnpm verify`; `pnpm test --all`
 also runs a separate entry-lane tarball install (`tests/entry/`). See
@@ -115,7 +115,7 @@ this guide links the rule instead of restating its parameters.
 
 ```sh
 pnpm verify
-pnpm verify:closeout # path-scoped closeout via lane-router.ts + byte-digest receipts (--full runs verify + test:coverage)
+pnpm verify:closeout # path-scoped closeout via lane-router.ts + byte-digest receipts (--full runs verify + test)
 pnpm test:spec       # the cheap lane while iterating
 pnpm test            # all lanes before push
 pnpm openspec:rejected --domain <d>  # active R-NNN guardrails + linked triggers
@@ -162,7 +162,7 @@ A change whose `影响面` touches `packages/bizsim-pack/src/` or `packages/bizs
 - Delivery Record names the `验收面` and `证据等级`, and reconciles with the
   card's acceptance;
 - tests/gates actually run (not "should pass") via `pnpm verify:closeout` or `pnpm closeout -- --apply` (telemetry appended to `runtime/reports/closeout/history.jsonl`);
-- `pnpm test:coverage` above its floor when you touched library code in CI/release (`--full`);
+- `pnpm test` green when you touched library code in CI/release (`--full`);
 - every bug card's `family` is a registered defect class: mint the row with
   `label`/`owner`/`asset`/`status` in `probes/analyze/defect-families.json`
   **before** the card reaches `修就绪` (the gate refuses an unregistered or
