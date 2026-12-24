@@ -84,24 +84,50 @@ export function retryExhausted(runDir: string, candidates: readonly string[]): b
 
 /** Parse one decision ledger document into rows; the note is optional. */
 export function parseDecisionRows(text: string, label = 'decisions/DECISIONS.md'): DecisionRow[] {
+  const doc = parseDocument(text)
+  const tables = [...doc.documentTables, ...doc.sections.flatMap(section => section.tables)]
+  const table = tables.find(candidate => candidate.headers.some(header => header.trim().toLowerCase() === 'decision_id')) ?? null
+  const headers = (table?.headers ?? []).map(header => header.trim().toLowerCase())
+  const column = (names: readonly string[], fallback: number): number => {
+    for (const name of names) {
+      const at = headers.indexOf(name)
+      if (at >= 0) return at
+    }
+    return fallback
+  }
+  const columns = {
+    id: column(['decision_id'], 0),
+    type: column(['type'], 1),
+    phase: column(['node', 'phase'], 2),
+    option: column(['option'], 3),
+    candidate: column(['candidate_id', 'candidate'], 4),
+    owner: column(['owner'], 5),
+    status: column(['status'], 6),
+    note: column(['note'], 7),
+  }
+  const sourceRows = table !== null
+    ? table.data
+    : registerRows(doc, /^DEC-\d+$/).map(cells => cells.map(cell => cell.trim()))
   const rows: DecisionRow[] = []
   const seen = new Set<string>()
-  for (const cells of registerRows(parseDocument(text), /^DEC-\d+$/)) {
+  for (const raw of sourceRows) {
+    const cells = raw.map(cell => cell.trim())
     if (cells.length < 7) continue
-    const id = cells[0] ?? ''
+    const id = cells[columns.id] ?? ''
+    if (!/^DEC-\d+$/.test(id)) continue
     if (seen.has(id)) {
       throw new GrammarError(RULE.DUPLICATE, `${label} repeats ${id}`)
     }
     seen.add(id)
     rows.push({
       id,
-      type: cells[1] ?? '',
-      phase: cells[2] ?? '',
-      option: cells[3] ?? '',
-      candidate: cells[4] ?? '',
-      owner: cells[5] ?? '',
-      status: cells[6] ?? '',
-      note: cells[7] ?? '',
+      type: cells[columns.type] ?? '',
+      phase: cells[columns.phase] ?? '',
+      option: cells[columns.option] ?? '',
+      candidate: cells[columns.candidate] ?? '',
+      owner: cells[columns.owner] ?? '',
+      status: cells[columns.status] ?? '',
+      note: cells[columns.note] ?? '',
     })
   }
   return rows
@@ -142,7 +168,7 @@ function dispositionInForce(rows: readonly DecisionRow[], row: DecisionRow): boo
 /** Latest row of one type, optionally restricted to the row's phase. */
 export function latestDecision(runDir: string, type: string, phases: readonly string[] | null = null): DecisionRow | null {
   const rows = decisionRows(runDir)
-  const latest = rows.filter(row => row.type === type && (!phases || phases.includes(row.phase))).at(-1) ?? null
+  const latest = rows.filter(row => row.status === 'confirmed' && row.type === type && (!phases || phases.includes(row.phase))).at(-1) ?? null
   if (latest && type === 'candidate_disposition' && !dispositionInForce(rows, latest)) return null
   return latest
 }
@@ -177,7 +203,7 @@ export function decisionNoteValue(note: unknown, key: string): string | null {
 export function comparisonSet(runDir: string): string[] | null {
   const row = [...decisionRows(runDir)]
     .reverse()
-    .find(entry => entry.type === 'candidate_selection' && entry.option === 'select')
+    .find(entry => entry.status === 'confirmed' && entry.type === 'candidate_selection' && entry.option === 'select')
   if (!row || row.candidate === 'none') return null
   return row.candidate.split(',').map(id => id.trim()).filter(Boolean)
 }
@@ -185,7 +211,7 @@ export function comparisonSet(runDir: string): string[] | null {
 /** True when a row of `type` was recorded at one of `phases` (the row's node). */
 export function hasDecisionTypeAt(runDir: string, type: string, phases: readonly string[]): boolean {
   if (type === 'candidate_disposition') return latestDecision(runDir, type, phases) !== null
-  return decisionRows(runDir).some(row => row.type === type && phases.includes(row.phase))
+  return decisionRows(runDir).some(row => row.status === 'confirmed' && row.type === type && phases.includes(row.phase))
 }
 
 /**

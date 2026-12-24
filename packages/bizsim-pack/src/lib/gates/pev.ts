@@ -7,8 +7,7 @@ import { type DocumentTable } from '../document.ts'
 import { childSessionsForRun, type ChildSessionRecord } from '../trace.ts'
 import { describeSessionLookup, forEachSessionEvent, isSessionId, type SessionEventRecord } from '../session-log.ts'
 import { headerValue, sectionBody, sectionTable } from '../md.ts'
-import { stateSchemaVersion } from '../compat.ts'
-import { readState, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
 import { shellWriteTargets } from '../shell.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
@@ -542,7 +541,7 @@ export const checkPev = withGateData(function checkPev(runDir: string): GateChec
   } catch (error) {
     return { ok: false, errors: [`state: ${errorMessageOf(error)}`] }
   }
-  const version = stateSchemaVersion(state)
+  const version = effectiveStateSchemaVersion(runDir, state) ?? 0
   const v4 = version >= 4
   const v7 = version >= 7
   const active = state.active_candidate

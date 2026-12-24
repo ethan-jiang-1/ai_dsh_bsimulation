@@ -259,7 +259,14 @@ function checkPanelReport(text: string): string[] {
   return errors
 }
 
-function checkVerdict(file: string, verdict: Record<string, unknown>): string[] {
+/** The normative spec calls this `must_answer_questions`; accept the writer's legacy name too. */
+function normalizeVerdictFields(record: Record<string, unknown>): Record<string, unknown> {
+  if ('must_answer' in record || !('must_answer_questions' in record)) return record
+  return { ...record, must_answer: record.must_answer_questions }
+}
+
+function checkVerdict(file: string, record: Record<string, unknown>): string[] {
+  const verdict = normalizeVerdictFields(record)
   const errors: string[] = []
   for (const key of VERDICT_KEYS) {
     if (!(key in verdict)) errors.push(`${file} missing ${key}`)

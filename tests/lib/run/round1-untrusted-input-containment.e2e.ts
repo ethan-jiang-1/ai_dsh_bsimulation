@@ -181,7 +181,7 @@ test('readSessionTailText and header bound zstd decompression output', () => {
   const dir = tempDir('823')
   const rawLine = Buffer.concat([
     Buffer.from('{"type":"session","id":"s-bomb","cwd":"/tmp"}\n'),
-    Buffer.alloc(4 * 1024 * 1024, 0x20),
+    Buffer.alloc(9 * 1024 * 1024, 0x20),
     Buffer.from('\n'),
   ])
   const compressed = zlib.zstdCompressSync(rawLine)

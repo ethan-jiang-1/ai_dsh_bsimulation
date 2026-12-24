@@ -1,0 +1,12 @@
+schema: bizsim
+created: 2026-12-25
+skip_specs: true
+x-conforms-to:
+  - "run/protocol::state.json has one atomic writer with bounded lock wait"
+  - "run/protocol::Decisions carry provenance, unique ids, and machine-first ordering"
+  - "run/protocol::H0 writes a confirmed frame and verbatim question"
+  - "run/protocol::The review route is a human decision"
+  - "run/gates::PEV gate requires a passing verdict with hook coverage"
+  - "run/gates::Artifact grammar parses document structure fail-closed"
+  - "run/lifecycle::CLI commands report missing, unreadable, malformed, or non-object artifacts by name"
+x-schema-rev: 4

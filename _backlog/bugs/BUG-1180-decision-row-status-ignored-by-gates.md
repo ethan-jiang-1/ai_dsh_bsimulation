@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P1
 source: gate
-fix: none
-family: none
+fix: round8-state-gates-truth
+family: gate-binding-omitted
 ---
 
 # BUG-1180: Gates ignore the decision row status column: draft rows still satisfy frame/authorize/review/final
@@ -43,7 +43,13 @@ BUG-1097 的测试只练 assessment reviewer lookup。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: State, decision ledger and gate truth: append boundaries are line-safe, gates read the effective schema and header-named columns, only confirmed decisions count, the spec panel field name is accepted, --json failures stay structured, and optional state fields are validated.
+- 同组: BUG-1177, BUG-1178, BUG-1179, BUG-1180, BUG-1181, BUG-1182, BUG-1183, BUG-1184
+- 类别: gate-binding-omitted
+- 第几轮: 4
+- 升格: input-space-matrix
+- 升格资产: tests/lib/gates/round8-state-gates-truth.spec.ts
 
 ## 修好判据
 

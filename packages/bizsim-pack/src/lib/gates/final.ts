@@ -3,11 +3,10 @@ import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.ts'
 import { candidateDispositionProblem } from '../decisions.ts'
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject, type CaseFilesHandle } from '../read.ts'
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts'
-import { stateSchemaVersion } from '../compat.ts'
-import { readState, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
 import { briefDigest, readBrief, readRegion, regionDigest, renderBriefText, type DecisionBrief } from '../brief.ts'
 import { adoptionGuardsRejection } from '../brief-core.ts'
-import { GrammarError, isPlaceholderBlock, isPlaceholderText, parseDocument, registerColumn, registerRows, registerTable, unfencedText } from '../document.ts'
+import { GrammarError, isPlaceholderBlock, isPlaceholderText, parseDocument, registerColumn, registerTable, unfencedText } from '../document.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 
@@ -55,17 +54,41 @@ function didStatuses(runDir: string): Map<string, string> {
   // works for the canonical column order, so a legal reorder made a rejected
   // judgment read as settled (BUG-757).
   const table = registerTable(doc)
-  const named = registerColumn((table?.headers ?? []).map(header => header.trim().toLowerCase()), 'status')
+  const headers = (table?.headers ?? []).map(header => header.trim().toLowerCase())
+  const named = registerColumn(headers, 'status')
   // A table without a `status` header keeps the historical cell, so a legacy
   // register row set does not silently lose its settlement check.
   const statusIndex = named >= 0 ? named : 6
+  const idNamed = registerColumn(headers, 'd-id')
+  const idIndex = idNamed >= 0 ? idNamed : 0
   const statuses = new Map<string, string>()
-  for (const cells of registerRows(doc, /^D-\d+$/)) {
-    const id = cells[0]
+  for (const row of table?.data ?? []) {
+    const cells = row.map(cell => cell.trim())
+    const id = cells[idIndex]
     const status = cells[statusIndex]
-    if (id !== undefined && status !== undefined && status !== '') statuses.set(id, status)
+    if (id !== undefined && /^D-\d+$/.test(id) && status !== undefined && status !== '') statuses.set(id, status)
   }
   return statuses
+}
+
+/** Duplicate D-IDs in the v5 assessment register, resolved by its header column. */
+function duplicateDidErrors(runDir: string): string[] {
+  const files = caseFiles(runDir)
+  const file = path.join(runDir, 'assessment/DECISIONS.md')
+  if (!files.exists(file)) return []
+  const doc = parseDocument(files.read(file))
+  const table = registerTable(doc)
+  const headers = (table?.headers ?? []).map(header => header.trim().toLowerCase())
+  const idIndex = Math.max(0, registerColumn(headers, 'd-id'))
+  const ids = new Set<string>()
+  const errors: string[] = []
+  for (const row of table?.data ?? []) {
+    const id = (row[idIndex] ?? '').trim()
+    if (!id || !/^D-\d+$/.test(id)) continue
+    if (ids.has(id)) errors.push(`assessment/DECISIONS.md lists ${id} more than once`)
+    else ids.add(id)
+  }
+  return errors
 }
 
 function checkDids(refs: readonly string[], statuses: ReadonlyMap<string, string>, errors: string[], where: string): void {
@@ -250,7 +273,7 @@ function checkFinalInner(runDir: string): GateCheckResult {
   } catch (error) {
     errors.push(`state: ${errorMessageOf(error)}`)
   }
-  const version = stateSchemaVersion(state)
+  const version = state === null ? 0 : (effectiveStateSchemaVersion(runDir, state) ?? 0)
   const v9 = version >= 9
   if (state) {
     const guardRejection = adoptionGuardsRejection(runDir, state)
@@ -297,18 +320,7 @@ function checkFinalInner(runDir: string): GateCheckResult {
 
   const v5 = version >= 5
   const statuses = v5 ? didStatuses(runDir) : new Map<string, string>()
-  if (v5) {
-    const file = path.join(runDir, 'assessment/DECISIONS.md')
-    if (files.exists(file)) {
-      const ids = new Set<string>()
-      for (const cells of registerRows(parseDocument(files.read(file)), /^D-\d+$/)) {
-        const id = cells[0]
-        if (!id || !/^D-\d+$/.test(id)) continue
-        if (ids.has(id)) errors.push(`assessment/DECISIONS.md lists ${id} more than once`)
-        else ids.add(id)
-      }
-    }
-  }
+  if (v5) errors.push(...duplicateDidErrors(runDir))
   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])
   errors.push(...dispositionPresenceErrors(runDir))
 

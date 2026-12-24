@@ -15,7 +15,18 @@ export const brief = {
     const runDir = requireDir(positional[1])
     if (flags.write) {
       const result = withGuardedCaseLock(runDir, () => writeBrief(runDir))
-      if (!result.ok) throw new Error(result.errors.join('; '))
+      if (!result.ok) {
+        if (flags.json) {
+          const status = briefStatus(runDir)
+          process.stdout.write(`${JSON.stringify({
+            readiness: status.readiness,
+            digest: status.digest,
+            errors: result.errors.length > 0 ? result.errors : status.errors,
+          }, null, 2)}\n`)
+          return 2
+        }
+        throw new Error(result.errors.join('; '))
+      }
       if (flags.json) {
         process.stdout.write(`${JSON.stringify({ ok: true, digest: result.digest }, null, 2)}\n`)
       } else {

@@ -4,8 +4,7 @@ import { decisionRows } from '../ledger.ts'
 import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.ts'
 import { isPlaceholderBlock } from '../document.ts'
-import { stateSchemaVersion } from '../compat.ts'
-import { readState, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
 import { assertStructuralClean, isPlaceholderText, parseDocument, type DocumentTable } from '../document.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
@@ -198,7 +197,7 @@ function checkAssessmentInner(runDir: string): GateCheckResult {
   } catch (error) {
     errors.push(`state: ${errorMessageOf(error)}`)
   }
-  const version = stateSchemaVersion(state)
+  const version = state === null ? 0 : (effectiveStateSchemaVersion(runDir, state) ?? 0)
   if (state && version >= 4 && state.basis_digest) {
     const iteration = headerValue(text, 'source_iteration')
     const digest = headerValue(text, 'source_basis_digest')

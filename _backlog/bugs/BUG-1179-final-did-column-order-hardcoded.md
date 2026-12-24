@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P1
 source: gate
-fix: none
-family: none
+fix: round8-state-gates-truth
+family: column-index-hardcoded
 ---
 
 # BUG-1179: checkFinal resolves D-IDs by cells[0] instead of the header-named column (reorder breaks it)
@@ -43,7 +43,13 @@ reorder 测试没有跑 `checkFinal`。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: State, decision ledger and gate truth: append boundaries are line-safe, gates read the effective schema and header-named columns, only confirmed decisions count, the spec panel field name is accepted, --json failures stay structured, and optional state fields are validated.
+- 同组: BUG-1177, BUG-1178, BUG-1179, BUG-1180, BUG-1181, BUG-1182, BUG-1183, BUG-1184
+- 类别: column-index-hardcoded
+- 第几轮: 3
+- 升格: input-space-matrix
+- 升格资产: tests/lib/gates/round8-state-gates-truth.spec.ts
 
 ## 修好判据
 

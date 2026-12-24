@@ -62,7 +62,7 @@ export const rerun = {
           draft.active_candidate = null
           draft.active_decision = null
           // A new iteration starts a new comparison; the old round never carries over.
-          draft.comparison_round = 0
+          delete draft.comparison_round
         }, {
           // The carried H0 confirmation is what makes RUN.md's question readable;
           // the compass is rendered before the commit, so the pending fact must

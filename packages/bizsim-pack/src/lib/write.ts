@@ -155,7 +155,15 @@ export function writeTransaction(
     const original = existed ? fs.readFileSync(target, 'utf8') : null
     const prior = pendingAppend.get(target)
     const body = writerText(entry.text)
-    const text = entry.append === true ? `${prior ?? original ?? entry.header ?? ''}${body}` : body
+    let text: string
+    if (entry.append === true) {
+      const existing = prior ?? original
+      const prefix = existing === null || existing === '' ? (entry.header ?? '') : existing
+      const separator = prefix === '' || prefix.endsWith('\n') ? '' : '\n'
+      text = `${prefix}${separator}${body}`
+    } else {
+      text = body
+    }
     pendingAppend.set(target, text)
     plans.push({
       rel,

@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P2
 source: contract
-fix: none
-family: none
+fix: round8-state-gates-truth
+family: duplicated-rule-owner
 ---
 
 # BUG-1182: Panel gate requires must_answer while the spec names must_answer_questions
@@ -39,7 +39,13 @@ pnpm exec tsx runtime/bughunt/state-gates-cli/f6-panel-must-answer-field-name.ts
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: State, decision ledger and gate truth: append boundaries are line-safe, gates read the effective schema and header-named columns, only confirmed decisions count, the spec panel field name is accepted, --json failures stay structured, and optional state fields are validated.
+- 同组: BUG-1177, BUG-1178, BUG-1179, BUG-1180, BUG-1181, BUG-1182, BUG-1183, BUG-1184
+- 类别: duplicated-rule-owner
+- 第几轮: 4
+- 升格: input-space-matrix
+- 升格资产: tests/lib/gates/round8-state-gates-truth.spec.ts
 
 ## 修好判据
 
