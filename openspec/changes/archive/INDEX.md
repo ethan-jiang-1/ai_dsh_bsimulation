@@ -91,6 +91,7 @@
 | [2026-12-23-round7-host-fences-and-session-lifecycle](2026-12-23-round7-host-fences-and-session-lifecycle/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | Round 7 found 13 host runtime, fence, and session lifecycle defects (`BUG-1062..1074`: 4 P0, 9 P1): - `BUG-1062` (P0): `apply_patch` Unicode NEL (`\u… | — |
 | [2026-12-23-rule-enforcer-column-and-subtraction](2026-12-23-rule-enforcer-column-and-subtraction/proposal.md) | 2026-12-23 | — | 0 | 0 | 0 | 1. **The rule ↔ enforcer column did not exist, so "this rule has no detector" was invisible.** `CHARTER.md` names an `Owner` and a `Detector` for eac… | — |
 | [2026-12-24-batch-bug-fix-closeout-contracts](2026-12-24-batch-bug-fix-closeout-contracts/proposal.md) | 2026-12-24 | — | 0 | 0 | 0 | Round 6/7 batch bug-fix closeout stayed longer than implementation. The 2026-12-24 research check recorded six contract conclusions on issue `2026-12… | — |
+| [2026-12-25-round8-defect-class-truth](2026-12-25-round8-defect-class-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | Round 8 hunting (`BUG-1138..BUG-1144`) found seven verified defects in the defect-class recurrence ledger: the backfill omitted dates only retained i… | — |
 | [2026-12-25-round8-eval-report-truth](2026-12-25-round8-eval-report-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | Round 8 bug hunting (`BUG-1130..BUG-1137`) reproduced eight verified defects in the probabilistic eval track: the report comparator accepts unreadabl… | — |
 
 ## Sealed epochs

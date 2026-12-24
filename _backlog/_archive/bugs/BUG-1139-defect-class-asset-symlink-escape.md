@@ -1,78 +1,69 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
-source: audit
+source: gate
 fix: round8-defect-class-truth
-family: duplicated-rule-owner
+family: path-identity-noncanonical
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-defect-class
+review_note: pnpm backlog:prove-red BUG-1139-defect-class-asset-symlink-escape → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1138: Class-ledger backfill never covered pruned history: host-tool-guard-boundary reads round 0 though 7 archived bugs named it
+# BUG-1139: class asset containment is lexical: a repo symlink to /etc/hosts satisfies assetFileProblem
 
 ## 症状
 
-`host-tool-guard-boundary` 有 7 张 `opened: 2026-12-20` 的已归档 bug 卡（frontmatter `family:
-host-tool-guard-boundary`，如 git `8c40cc32:_backlog/_archive/bugs/BUG-810-shell-double-quote-escape-desync.md`），
-`probe:escape-rate --families` 仍报 `count=7`；但 `probe:defect-class --slug host-tool-guard-boundary`
-打印 `cards=0 rounds=0 dates=-`，`summarizeClasses()` 里根本没有这个 class。
-一张新卡于是被 `第几轮: 1` 接受且无需升格，实际已是第 2 轮。
+`tests/link.spec.ts -> /etc/hosts` 时，`assetFileProblem(root, 'tests/link.spec.ts')` 返回 `null`，
+`classGateErrors` 返回 `[]`。函数注释承诺「a repo-relative path that resolves to a regular file inside
+the repo」；`assetFileProblem` 只做字符串 `path.relative` 检查后 `fs.statSync`（跟随符号链接）。
+class 行的 `asset` 与第 3 轮 `升格资产` 都共用它。
 
 ```text
-$ pnpm exec tsx probes/analyze/defect-class.ts --slug host-tool-guard-boundary
-- host-tool-guard-boundary: cards=0 rounds=0 dates=- …
-$ pnpm exec tsx probes/analyze/escape-rate.ts --families | grep host-tool-guard-boundary
-  - host-tool-guard-boundary: count=7 …
-$ pnpm exec tsx runtime/bughunt/new-governance/probe-history-undercount.ts
-summary for class: { rounds: 1, dates: [ '2026-12-25' ], count: 1 }
+$ pnpm exec tsx runtime/bughunt/new-governance/probe-symlink-escape.ts
 gate errors: []
 ```
 
 ## 根因
 
-e05f2950 的 class 回填只覆盖当时仍在盘的 243 张卡；更早被 GC 剪掉的 BUG-810..856 从未写入 `bugs` 映射。
-919c0b38 的 `roundDates` 只从该映射种下，漏掉了 `_backlog/_archive/escape-stats.json` 仍记录的同一 class
-（2026-12-20，count 7）。`summarizeClasses` / `roundOrdinal` 只看 `roundDates` + 在盘卡，class 计数为 0。
-边界：旧卡仍在盘或已进 `bugs` 映射的 class 计数正确；损失只在回填前被剪掉的历史。
+containment 检查的是字符串路径，不是解析后的目标：`path.relative(root, full)` 对链接所在位置仍在 repo 内，
+而目标在 repo 外。边界：`..` 与绝对路径仍被拒（字符串检查），目录目标仍被 `isFile()` 拒。
 
-owner: `probes/analyze/defect-families.json`（`bugs`/`roundDates` 回填）+ `tools/backlog/defect-class.ts`
-（`summarizeClasses` / `roundOrdinal`）。
+owner: `tools/backlog/defect-class.ts`（`assetFileProblem` / `classAssetProblems`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx probes/analyze/defect-class.ts --slug host-tool-guard-boundary
-pnpm exec tsx probes/analyze/escape-rate.ts --families | grep host-tool-guard-boundary
-pnpm exec tsx runtime/bughunt/new-governance/probe-history-undercount.ts
-# actual: cards=0 rounds=0 dates=- ; count=7 ; gate errors: []
+pnpm exec tsx runtime/bughunt/new-governance/probe-symlink-escape.ts
+# actual: gate errors: []
 ```
 
 ## 本该红的检查
 
-assertion face：`tests/checks/analyze/defect-class.test.ts` 只断言在盘 60 张卡都能 resolve 且
-≥20 个 class 跨 ≥2 个日期；从不把 `roundDates` 与 `escape-stats` / GC ledger 对账。零卡的 class 对
-`summarizeClasses` 完全不可见。
+assertion face：class asset 测试覆盖 `..`、绝对路径、目录、缺失，但没有 symlink 逃逸用例。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The defect-class recurrence ledger must count every historical round (seeded, archived and on-disk), keep asset containment path-real, fail as ledger data on malformed rows, and enforce the declared solo|cluster grouping.
 - 同组: BUG-1138, BUG-1139, BUG-1140, BUG-1141, BUG-1142, BUG-1143, BUG-1144
-- 类别: duplicated-rule-owner
-- 第几轮: 4
+- 类别: path-identity-noncanonical
+- 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/analyze/round8-defect-class-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/analyze/round8-defect-class-truth.test.ts` :: `class roundDates cover the escape-stats dates lost when archived cards were pruned`
-- 保持绿色: 在盘 60 张卡的 class 解析与 ≥20 个跨日 class 不变。
+- 永久回归: `tests/checks/analyze/round8-defect-class-truth.test.ts` :: `class asset containment rejects a repo symlink whose target is outside the repo`
+- 保持绿色: 合法 repo 内普通文件/目录判定不变。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "class roundDates cover the escape-stats dates lost when archived cards were pruned" tests/checks/analyze/round8-defect-class-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "class asset containment rejects a repo symlink whose target is outside the repo" tests/checks/analyze/round8-defect-class-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1138-defect-class-history-round-undercount` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1139-defect-class-asset-symlink-escape` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/analyze/defect-families.json a/probes/analyze/defect-families.json
@@ -336,8 +327,6 @@ index c51cfe58..d37e8710 100644
 
 ## 修复关联
 
-- `probes/analyze/defect-families.json`
-- `tools/backlog/defect-class.ts`
-- `_backlog/_archive/escape-stats.json`
+- `tools/backlog/defect-class.ts`（`assetFileProblem` / `classAssetProblems`）
 - 来源：Round 8 new-governance hunter。
 - 回归: `tests/checks/analyze/round8-defect-class-truth.test.ts`

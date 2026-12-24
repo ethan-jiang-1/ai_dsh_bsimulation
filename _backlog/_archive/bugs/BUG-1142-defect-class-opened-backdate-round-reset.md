@@ -1,65 +1,77 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: gate
 fix: round8-defect-class-truth
-family: path-identity-noncanonical
+family: state-precondition-omitted
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-defect-class
+review_note: pnpm backlog:prove-red BUG-1142-defect-class-opened-backdate-round-reset → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1139: class asset containment is lexical: a repo symlink to /etc/hosts satisfies assetFileProblem
+# BUG-1142: Editing opened to an already-counted date lowers the round: round 3 becomes round 2 (or 1)
 
 ## 症状
 
-`tests/link.spec.ts -> /etc/hosts` 时，`assetFileProblem(root, 'tests/link.spec.ts')` 返回 `null`，
-`classGateErrors` 返回 `[]`。函数注释承诺「a repo-relative path that resolves to a regular file inside
-the repo」；`assetFileProblem` 只做字符串 `path.relative` 检查后 `fs.statSync`（跟随符号链接）。
-class 行的 `asset` 与第 3 轮 `升格资产` 都共用它。
+归档卡分别 `opened: 2026-12-21` 与 `2026-12-22` 时，一张 `opened: 2026-12-23` 并声明 `第几轮: 3`
+的 live 卡会被拒（a third local patch is refused）。把它的 `opened` 改成 2026-12-21 并声明 `第几轮: 2`
+（`升格: none` + `局部补丁理由`）→ `classGateErrors` 返回 `[]`。若前几轮都是 live 卡（无 archived/sealed
+日期），把 `opened` 回填到第 1 轮日期并声明 `第几轮: 1` 直接通过。
 
 ```text
-$ pnpm exec tsx runtime/bughunt/new-governance/probe-symlink-escape.ts
-gate errors: []
+$ pnpm exec tsx runtime/bughunt/new-governance/probe-backdate-archived.ts
+2026-12-23 round 3 => [ 'class "fam-a" is in round 3: a third local patch is refused; …' ]
+2026-12-21 round 2 => []
+$ pnpm exec tsx runtime/bughunt/new-governance/probe-rounds.ts
+round-3 card (opened 12-23) errors: [ … refused … ]
+backdated card (opened 12-21, declares 1) errors: []
 ```
 
 ## 根因
 
-containment 检查的是字符串路径，不是解析后的目标：`path.relative(root, full)` 对链接所在位置仍在 repo 内，
-而目标在 repo 外。边界：`..` 与绝对路径仍被拒（字符串检查），目录目标仍被 `isFile()` 拒。
+`roundOrdinal` 把 sealed 日期、全部 archived 日期、`<= opened` 的 live 日期做并集计数：把 `opened`
+挪到已存在的日期不增加日期数，2 个 archived 日期 + 本卡 = 2 而不是 3；没有 archived/sealed 日期时
+只剩 `<= opened` 的 live 日期，3 直接塌成 1。注释承诺「a live card always counts every archived/sealed
+date, whatever its own opened says」，但计数仍以自填日期为下限。
+边界：单 archived 日期的 class 已不能回填到 1（上一轮 review fix 仍成立），但第 3 轮拒绝仍可绕开。
 
-owner: `tools/backlog/defect-class.ts`（`assetFileProblem` / `classAssetProblems`）。
+owner: `tools/backlog/defect-class.ts`（`roundOrdinal`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/new-governance/probe-symlink-escape.ts
-# actual: gate errors: []
+pnpm exec tsx runtime/bughunt/new-governance/probe-backdate-archived.ts
+pnpm exec tsx runtime/bughunt/new-governance/probe-rounds.ts
 ```
 
 ## 本该红的检查
 
-assertion face：class asset 测试覆盖 `..`、绝对路径、目录、缺失，但没有 symlink 逃逸用例。
+assertion face：backdating 测试只用 2026-12-01（一个不存在的日期）且只断言「不是 1」；
+没有回填到已存在日期，也没有全 live class 的用例。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The defect-class recurrence ledger must count every historical round (seeded, archived and on-disk), keep asset containment path-real, fail as ledger data on malformed rows, and enforce the declared solo|cluster grouping.
 - 同组: BUG-1138, BUG-1139, BUG-1140, BUG-1141, BUG-1142, BUG-1143, BUG-1144
-- 类别: path-identity-noncanonical
+- 类别: state-precondition-omitted
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/analyze/round8-defect-class-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/analyze/round8-defect-class-truth.test.ts` :: `class asset containment rejects a repo symlink whose target is outside the repo`
-- 保持绿色: 合法 repo 内普通文件/目录判定不变。
+- 永久回归: `tests/checks/analyze/round8-defect-class-truth.test.ts` :: `backdating opened to an existing date cannot lower a live card round`
+- 保持绿色: 真正第 1 轮的新 class 仍能声明 1。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "class asset containment rejects a repo symlink whose target is outside the repo" tests/checks/analyze/round8-defect-class-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "backdating opened to an existing date cannot lower a live card round" tests/checks/analyze/round8-defect-class-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1139-defect-class-asset-symlink-escape` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1142-defect-class-opened-backdate-round-reset` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/analyze/defect-families.json a/probes/analyze/defect-families.json
@@ -323,6 +335,6 @@ index c51cfe58..d37e8710 100644
 
 ## 修复关联
 
-- `tools/backlog/defect-class.ts`（`assetFileProblem` / `classAssetProblems`）
+- `tools/backlog/defect-class.ts`（`roundOrdinal`）
 - 来源：Round 8 new-governance hunter。
 - 回归: `tests/checks/analyze/round8-defect-class-truth.test.ts`

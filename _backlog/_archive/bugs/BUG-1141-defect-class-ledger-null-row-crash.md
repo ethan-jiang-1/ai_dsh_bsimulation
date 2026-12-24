@@ -1,72 +1,71 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P1
 source: gate
 fix: round8-defect-class-truth
-family: prototype-key-lookup
+family: loose-value-coercion
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-defect-class
+review_note: pnpm backlog:prove-red BUG-1141-defect-class-ledger-null-row-crash → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1143: family constructor resolves to Object.prototype: probe says registered, escape-rate count becomes null
+# BUG-1141: loadClassLedger dereferences a null family row and crashes the openspec gate/probe
 
 ## 症状
 
-一张 `family: constructor`（能通过 `CLASS_SLUG`）且 registry 没有该行的 live 卡，让
-`summarizeClasses().get('constructor').registered === true`；`probe:defect-class --card` 打印
-`registered=true` / “round 1: first round of this class”。gate 随后报的是 placeholder
-label/owner/asset/status（继承自 `Object` 的函数没有这些字段），而不是 “not registered”。
-escape-rate 中 `bucket.byFamily['constructor']` 是继承的 `Object` 函数，`existing.count += 1` → NaN，
-报告 `"count": null`。
+`probes/analyze/defect-families.json` 为 `{"schema":1,"families":{"fam-a":null},"bugs":{}}` 时：
 
 ```text
-$ pnpm exec tsx runtime/bughunt/new-governance/probe-proto.ts
-summary.registered = true rounds = 1
-gate errors = [ '… families["constructor"] has placeholder …', '… asset is empty …' ]
-$ pnpm exec tsx runtime/bughunt/new-governance/probe-proto-escaperate.ts
-[{ "family": "constructor", "label": "constructor", "count": null, … }]
+loadClassLedger THREW: Cannot read properties of null (reading 'roundDates')
+checkCardShape THREW: Cannot read properties of null (reading 'roundDates')
 ```
+
+`checkCardShape`（openspec gate 的 per-card 检查，调用处无 try/catch）让整次 gate 运行抛异常终止，
+而不是作为 ledger error 报告。非字符串的 `label`/`owner`/`asset`/`status`（如数字）同样会在后面
+`.trim is not a function`。probe:defect-class 也走同一 reader。
 
 ## 根因
 
-裸中括号查 plain object：`defect-class.ts` 的 `Boolean(ledger.families[card.slug])`，
-`escape-rate.ts` 的 `bucket.byFamily[r.family]` / `familyDefs[family]`。`constructor` 是合法 class slug。
-边界：普通 slug 不受影响；gate 仍 fail closed（placeholder errors），所以这是 probe/gate 分歧 + NaN 聚合。
+`loadClassLedger` 只校验 JSON 可解析与 `roundDates` 的形状，却先 `(def as …).roundDates` 再判 `def` 非 null；
+其注释说「a missing or malformed file reads as an empty ledger」，设计 guard 表也说 malformed 是 ledger
+error 不是 throw。边界：文件缺失 / JSON 不可解析已 catch；结构不对的行没有。
 
-owner: `tools/backlog/defect-class.ts` + `probes/analyze/escape-rate.ts`。
+owner: `tools/backlog/defect-class.ts`（`loadClassLedger`）↔ `checks/gates/openspec.ts` 调用点。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/new-governance/probe-proto.ts
-pnpm exec tsx runtime/bughunt/new-governance/probe-proto-escaperate.ts
+pnpm exec tsx runtime/bughunt/new-governance/probe-null-row.ts
+# actual: loadClassLedger THREW … ; checkCardShape THREW …
 ```
 
 ## 本该红的检查
 
-assertion face：新测试从不使用 prototype-key slug；BUG-1093 修过 phase-gates/decisions 的同一模式，
-但新的 defect-class reader 与 escape-rate bucket 没有。
+assertion face：`loadClassLedger` 测试只覆盖不可解析 JSON 和坏 `bugs` 值，没有 null / 非字符串 family 行。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The defect-class recurrence ledger must count every historical round (seeded, archived and on-disk), keep asset containment path-real, fail as ledger data on malformed rows, and enforce the declared solo|cluster grouping.
 - 同组: BUG-1138, BUG-1139, BUG-1140, BUG-1141, BUG-1142, BUG-1143, BUG-1144
-- 类别: prototype-key-lookup
-- 第几轮: 2
+- 类别: loose-value-coercion
+- 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/analyze/round8-defect-class-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/analyze/round8-defect-class-truth.test.ts` :: `a prototype-key family slug is not reported as a registered class`
-- 保持绿色: 正常 family 的注册与聚合不变。
+- 永久回归: `tests/checks/analyze/round8-defect-class-truth.test.ts` :: `a null or non-string class ledger row becomes a ledger error instead of throwing`
+- 保持绿色: 合法 ledger 读取不变。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a prototype-key family slug is not reported as a registered class" tests/checks/analyze/round8-defect-class-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a null or non-string class ledger row becomes a ledger error instead of throwing" tests/checks/analyze/round8-defect-class-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1143-defect-class-proto-key-lookup` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1141-defect-class-ledger-null-row-crash` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/analyze/defect-families.json a/probes/analyze/defect-families.json
@@ -330,7 +329,7 @@ index c51cfe58..d37e8710 100644
 
 ## 修复关联
 
-- `tools/backlog/defect-class.ts`
-- `probes/analyze/escape-rate.ts`
+- `tools/backlog/defect-class.ts`（`loadClassLedger`）
+- `checks/gates/openspec.ts`（`checkCardShape` 调用链）
 - 来源：Round 8 new-governance hunter。
 - 回归: `tests/checks/analyze/round8-defect-class-truth.test.ts`

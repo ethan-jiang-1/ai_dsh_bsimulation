@@ -1,67 +1,69 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P2
 source: gate
 fix: round8-defect-class-truth
-family: path-identity-noncanonical
+family: placeholder-predicate-gap
+review: agent
+reviewed: 2026-12-25
+reviewer: agent:round8-defect-class
+review_note: pnpm backlog:prove-red BUG-1144-defect-class-grouping-value-unchecked → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1140: classAssetProblems lets a glob asset escape the repo via [.][.] character class
+# BUG-1144: classGateErrors accepts any non-empty 编组 value despite <solo | cluster>
 
 ## 症状
 
-fixture repo 的父目录有 `outside.spec.ts` 时，class 行 `asset: '[.][.]/outside*.ts'` 的
-`classAssetProblems(root, …)` 返回 `[]`、`classGateErrors` 返回 `[]`——glob 实际匹配到了 repo 外的文件。
-守卫只拒 `path.isAbsolute(token)` 或字面 `..` 段；Node 24 的 `fs.globSync` 会把 `[.][.]` 展开成 `..`。
+一张 family / 类别 / 第几轮 都合法但写 `- 编组: banana` 的 ready 卡，`classGateErrors` 返回 `[]`。
+`readClassClaim` 原样返回字符串，`classGateErrors` 只判 truthy；文档（`openspec/methods/bug-fix.md`）
+与 gate 自己的错误文案写的是 `- 编组: <solo | cluster>`。`move.ts` 的 `bugGroupingMode` 只特判字面
+`cluster`，其它值都被静默当成非 cluster。
 
 ```text
-$ pnpm exec tsx runtime/bughunt/new-governance/probe-glob-escape.ts
-classAssetProblems: []
-classGateErrors: []
+$ pnpm exec tsx runtime/bughunt/new-governance/probe-grouping.ts
+[]
 ```
 
 ## 根因
 
-与 BUG-1139 同源的 lexical containment 模型，外加 glob 元字符展开：`classAssetTokens` 会按逗号切开
-`{..,tests}/*.ts` 之类，但 `[.][.]` 不含分隔符、能通过。边界：不含 `*` 的 token 走 `assetFileProblem`，
-不受影响；只匹配 repo 内文件的 glob 正常。
+没有对 `['solo','cluster']` 做成员校验（也没有处理 `Cluster ` 这类大小写/空白变体）。
+边界：`cluster` 路径仍要求 family slug；这里只是 shape 检查缺口。
 
-owner: `tools/backlog/defect-class.ts`（`classAssetProblems` / `classAssetTokens`）。
+owner: `tools/backlog/defect-class.ts`（`classGateErrors` 的 `claim.grouping` 校验）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/new-governance/probe-glob-escape.ts
-# actual: classAssetProblems: [] ; classGateErrors: []
+pnpm exec tsx runtime/bughunt/new-governance/probe-grouping.ts
+# actual: []
 ```
 
 ## 本该红的检查
 
-assertion face：glob 测试只用了字面 `../../etc/host*`（含 `..`）、一个合法 glob、一个不匹配的 glob；
-没有 glob 语法层面的 containment 用例。
+assertion face：class 测试只断言「缺 编组 是红的」，从不测非法值。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The defect-class recurrence ledger must count every historical round (seeded, archived and on-disk), keep asset containment path-real, fail as ledger data on malformed rows, and enforce the declared solo|cluster grouping.
 - 同组: BUG-1138, BUG-1139, BUG-1140, BUG-1141, BUG-1142, BUG-1143, BUG-1144
-- 类别: path-identity-noncanonical
-- 第几轮: 3
+- 类别: placeholder-predicate-gap
+- 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/checks/analyze/round8-defect-class-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/analyze/round8-defect-class-truth.test.ts` :: `class asset glob containment rejects a character-class glob that matches outside the repo`
-- 保持绿色: 合法 glob（`tests/**/*.spec.ts`）仍通过。
+- 永久回归: `tests/checks/analyze/round8-defect-class-truth.test.ts` :: `classGateErrors rejects a 编组 value other than solo or cluster`
+- 保持绿色: `solo` / `cluster` 两个合法值不变。
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "class asset glob containment rejects a character-class glob that matches outside the repo" tests/checks/analyze/round8-defect-class-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "classGateErrors rejects a 编组 value other than solo or cluster" tests/checks/analyze/round8-defect-class-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1140-defect-class-asset-glob-escape` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1144-defect-class-grouping-value-unchecked` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/probes/analyze/defect-families.json a/probes/analyze/defect-families.json
@@ -325,6 +327,6 @@ index c51cfe58..d37e8710 100644
 
 ## 修复关联
 
-- `tools/backlog/defect-class.ts`（`classAssetProblems`）
+- `tools/backlog/defect-class.ts`
 - 来源：Round 8 new-governance hunter。
 - 回归: `tests/checks/analyze/round8-defect-class-truth.test.ts`
