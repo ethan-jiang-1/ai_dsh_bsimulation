@@ -204,6 +204,11 @@ export function complexityProblems(
       errors.push(`${row.key}: allowlist limit must be a positive integer`)
       continue
     }
+    const reason = (entry as { reason?: unknown }).reason
+    if (typeof reason !== 'string' || reason.trim() === '') {
+      errors.push(`${row.key}: allowlist needs a reason`)
+      continue
+    }
     if (row.complexity > allowed) {
       errors.push(`${row.key}: complexity ${row.complexity} exceeds allowlist ${allowed}`)
     }

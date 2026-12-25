@@ -348,7 +348,7 @@ index 25ade29c..240c8134 100644
    const v7 = version >= 7
    const active = state.active_candidate
 diff --git b/packages/bizsim-pack/src/lib/state.ts a/packages/bizsim-pack/src/lib/state.ts
-index 81cfc8cc..01885ad8 100644
+index 56d73e7d..01885ad8 100644
 --- b/packages/bizsim-pack/src/lib/state.ts
 +++ a/packages/bizsim-pack/src/lib/state.ts
 @@ -394,14 +394,6 @@ function validateCrossFieldInvariants(state: Record<string, unknown>): void {
@@ -358,8 +358,8 @@ index 81cfc8cc..01885ad8 100644
 -/** Validate the optional positive-integer comparison round. */
 -function validateComparisonRound(state: Record<string, unknown>): void {
 -  if (!('comparison_round' in state) || state.comparison_round === undefined) return
--  if (typeof state.comparison_round !== 'number' || !Number.isInteger(state.comparison_round) || state.comparison_round < 1) {
--    throw new Error('comparison_round must be a positive integer when set')
+-  if (typeof state.comparison_round !== 'number' || !Number.isInteger(state.comparison_round) || state.comparison_round < 0) {
+-    throw new Error('comparison_round must be a non-negative integer when set')
 -  }
 -}
 -
@@ -375,7 +375,7 @@ index 81cfc8cc..01885ad8 100644
    return true
  }
 diff --git b/packages/bizsim-pack/src/lib/write.ts a/packages/bizsim-pack/src/lib/write.ts
-index ff87aa31..501df3c5 100644
+index c116ad55..501df3c5 100644
 --- b/packages/bizsim-pack/src/lib/write.ts
 +++ a/packages/bizsim-pack/src/lib/write.ts
 @@ -155,15 +155,7 @@ export function writeTransaction(
@@ -395,6 +395,40 @@ index ff87aa31..501df3c5 100644
      pendingAppend.set(target, text)
      plans.push({
        rel,
+@@ -225,24 +217,6 @@ export function writeTransaction(
+   return plans.map(plan => plan.file)
+ }
+ 
+-/** A newline separator when the existing append target lacks one. */
+-function appendSeparator(target: string): string {
+-  try {
+-    const stat = fs.statSync(target)
+-    if (!stat.isFile() || stat.size === 0) return ''
+-    const fd = fs.openSync(target, 'r')
+-    try {
+-      const last = Buffer.alloc(1)
+-      fs.readSync(fd, last, 0, 1, stat.size - 1)
+-      return last[0] === 0x0a ? '' : '\n'
+-    } finally {
+-      fs.closeSync(fd)
+-    }
+-  } catch {
+-    return ''
+-  }
+-}
+-
+ /** G17/G18/G19: contained append inside `rootDir` (for append-only ledgers/logs). */
+ export function appendContained(rootDir: string, targetFile: string, content: unknown, options: WriteOptions = {}): ContainedPath {
+   assertExistingRootDir(rootDir)
+@@ -276,7 +250,7 @@ export function appendContained(rootDir: string, targetFile: string, content: un
+     if (!stat.isFile()) {
+       throw new GrammarError(RULE.ATOMIC, `cannot append ${rel}: it is not a regular file`)
+     }
+-    fs.writeSync(fd, `${appendSeparator(target)}${writerText(content)}`, undefined, 'utf8')
++    fs.writeSync(fd, writerText(content), undefined, 'utf8')
+   } catch (error) {
+     if (error instanceof GrammarError) throw error
+     throw new GrammarError(RULE.ATOMIC, writeFailureText(rel, error, 'append'))
 ```
 
 ## 修复关联

@@ -155,7 +155,7 @@ index 9034a6c6..9f264e4f 100644
      const { pageMap, hasFontResources } = resolvePageFontCMaps(page.dict, objects, byObjId, cmapByStreamId)
      const effectiveCMaps = hasFontResources ? pageMap : byFontName
 diff --git b/packages/bizsim-pack/src/lib/ingest.ts a/packages/bizsim-pack/src/lib/ingest.ts
-index d129de26..7498b38d 100644
+index 9ffba0f2..7498b38d 100644
 --- b/packages/bizsim-pack/src/lib/ingest.ts
 +++ a/packages/bizsim-pack/src/lib/ingest.ts
 @@ -293,18 +293,15 @@ function parseDelimitedTextRows(text: string, delim: string): { rows: string[][]
@@ -199,7 +199,7 @@ index d129de26..7498b38d 100644
  }
  
  function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: string): ConversionResult {
-@@ -449,25 +440,15 @@ function buildDirectoryBpMarkdown(convertedFiles: readonly ConvertedItem[], warn
+@@ -449,28 +440,15 @@ function buildDirectoryBpMarkdown(convertedFiles: readonly ConvertedItem[], warn
      const header = `---\n\n## Source: ${file.relPath}\n\n`
      const remaining = maxChars - body.length - header.length
      if (remaining <= 200) {
@@ -209,9 +209,13 @@ index d129de26..7498b38d 100644
 +      body += `\n> [Truncated for summary budget; read full converted text at \`input/materials/${file.extractedRel}\`]\n`
        break
      }
--    const truncatedNote = `\n\n> [Truncated; see full text in \`input/materials/${file.extractedRel}\`]\n`
-     const content = file.markdown.length > remaining
--      ? `${file.markdown.slice(0, Math.max(0, remaining - truncatedNote.length))}${truncatedNote}`
+-    const truncatedNote = `\n\n> [Truncated; see full text in \`input/materials/${file.extractedRel}\`]`
+-    // `content.trim()` drops the note's trailing blank and the piece appends two
+-    // newlines, so reserve that exact suffix before slicing (BUG-1167 review).
+-    const contentBudget = Math.max(0, remaining - 2)
+-    const content = file.markdown.length > contentBudget
+-      ? `${file.markdown.slice(0, Math.max(0, contentBudget - truncatedNote.length))}${truncatedNote}`
++    const content = file.markdown.length > remaining
 +      ? `${file.markdown.slice(0, remaining)}\n\n> [Truncated; see full text in \`input/materials/${file.extractedRel}\`]\n`
        : file.markdown
 -    const piece = `${header}${content.trim()}\n\n`

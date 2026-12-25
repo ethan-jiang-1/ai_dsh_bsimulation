@@ -81,19 +81,24 @@ index e37fbd69..a3bd2d4f 100644
  
  /** Record one client degradation warning in the bounded ring buffer and console. */
 diff --git b/packages/bizsim-pack/src/client/contract/what-if-calc.ts a/packages/bizsim-pack/src/client/contract/what-if-calc.ts
-index e2181caf..50e395d4 100644
+index 3ccb06ca..50e395d4 100644
 --- b/packages/bizsim-pack/src/client/contract/what-if-calc.ts
 +++ a/packages/bizsim-pack/src/client/contract/what-if-calc.ts
-@@ -144,8 +144,7 @@ function decimalPlaces(value: number): number {
+@@ -144,12 +144,8 @@ function decimalPlaces(value: number): number {
  }
  
  function roundCoord(value: number, step: number, base: number): number {
--  // `toFixed(20)` rounded a valid 1e-21 base to 0 and produced max < base.
+-  // `toFixed` rounds anything below its decimal cap to 0; a tiny boundary such
+-  // as 1e-101 must stay inside [min, max]. Fall back to significant digits.
 -  const dp = Math.min(100, Math.max(2, decimalPlaces(step), decimalPlaces(base)))
+-  const rounded = Number(value.toFixed(dp))
+-  if (rounded !== 0 || value === 0) return rounded
+-  return Number(value.toPrecision(15))
 +  const dp = Math.min(20, Math.max(2, decimalPlaces(step), decimalPlaces(base)))
-   return Number(value.toFixed(dp))
++  return Number(value.toFixed(dp))
  }
  
+ function driverBounds(base: number, domain?: MutableDomainRule): { min: number; max: number; step: number } {
 diff --git b/packages/bizsim-pack/src/cockpit/cases.ts a/packages/bizsim-pack/src/cockpit/cases.ts
 index aa43073b..53fe40f4 100644
 --- b/packages/bizsim-pack/src/cockpit/cases.ts

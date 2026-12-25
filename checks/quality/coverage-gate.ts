@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { localDate } from '../gates/lib.ts'
 
 export const LINE_ALLOWANCE = 2
 export const CLIENT_LINE_ALLOWANCE = 5
@@ -94,7 +95,7 @@ function lineLabel(lines: number[]): string {
 /** `YYYY-MM-DD`; an exemption or ignore must say when it stops being allowed. */
 export const EXPIRY_DATE = /^\d{4}-\d{2}-\d{2}$/
 /** The owner an exemption names: a human, not a team or a placeholder. */
-export const OWNER_ID = /^human:\s*\S+/
+export const OWNER_ID = /^human:\s*(?!(?:<[^>]*>|(?:pending|tbd|n\/a)\b|(?:team|agent|operator|assistant|model|ai|system|bot)\b))\S.*$/i
 
 export interface ExemptionClock {
   /** Today as `YYYY-MM-DD`; injected so a suite never depends on the wall clock. */
@@ -102,7 +103,7 @@ export interface ExemptionClock {
 }
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return localDate()
 }
 
 /** A YYYY-MM-DD string that is a real calendar date (2027-02-30 is not). */
@@ -119,15 +120,21 @@ export function isCalendarDate(value: string): boolean {
  */
 export function exemptionLockErrors(
   label: string,
-  entry: { owner?: string | undefined; expires?: string | undefined },
+  entry: { owner?: unknown; expires?: unknown },
   clock: ExemptionClock = {},
 ): string[] {
   const errors: string[] = []
-  const owner = (entry.owner ?? '').trim()
-  if (!owner) errors.push(`${label}: needs an owner (human:<name>)`)
+  const rawOwner = entry.owner
+  const owner = typeof rawOwner === 'string' ? rawOwner.trim() : ''
+  if (rawOwner !== undefined && rawOwner !== null && typeof rawOwner !== 'string') {
+    errors.push(`${label}: owner ${JSON.stringify(rawOwner)} must be human:<name>`)
+  } else if (!owner) errors.push(`${label}: needs an owner (human:<name>)`)
   else if (!OWNER_ID.test(owner)) errors.push(`${label}: owner "${owner}" must be human:<name>`)
-  const expires = (entry.expires ?? '').trim()
-  if (!expires) errors.push(`${label}: needs an expiry date (YYYY-MM-DD)`)
+  const rawExpires = entry.expires
+  const expires = typeof rawExpires === 'string' ? rawExpires.trim() : ''
+  if (rawExpires !== undefined && rawExpires !== null && typeof rawExpires !== 'string') {
+    errors.push(`${label}: expires ${JSON.stringify(rawExpires)} must be YYYY-MM-DD`)
+  } else if (!expires) errors.push(`${label}: needs an expiry date (YYYY-MM-DD)`)
   else if (!EXPIRY_DATE.test(expires)) errors.push(`${label}: expires "${expires}" must be YYYY-MM-DD`)
   else if (!isCalendarDate(expires)) errors.push(`${label}: expires "${expires}" is not a real calendar date`)
   else if (expires < (clock.now ?? today())) {

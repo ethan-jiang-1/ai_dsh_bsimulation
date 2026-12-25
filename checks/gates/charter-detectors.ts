@@ -131,7 +131,7 @@ export function charterDetectorRows(root: string): DetectorRow[] {
     current = null
   }
   for (const [index, line] of lines.entries()) {
-    const heading = line.match(/^##\s+(\d+)\.\s+(.*)$/)
+    const heading = line.match(/^#{2,6}\s+(\d+)\.\s+(.*)$/)
     if (heading) {
       close()
       current = {
@@ -145,16 +145,23 @@ export function charterDetectorRows(root: string): DetectorRow[] {
       }
       continue
     }
-    if (/^##\s+/.test(line)) {
+    if (/^#{1,6}\s+/.test(line)) {
       close()
       continue
     }
     if (!current) continue
     if (!/^\s*-\s+\*\*[^*]*Detector[^*]*:\*\*/.test(line)) continue
-    current.refs = extractRefs(line).map(raw => classifyRef(root, raw, gates, scripts, tests))
     const none = line.match(NONE_DECLARATION)
-    current.declaresNone = Boolean(none)
-    current.noneReason = none ? (none[1] ?? '').trim() : null
+    if (none) {
+      // An explicit `无` wins: the reason is prose, not a detector reference.
+      current.refs = []
+      current.declaresNone = true
+      current.noneReason = (none[1] ?? '').trim()
+      continue
+    }
+    const combinedOwner = /\*\*[^*]*Owner\s*\/\s*Detector[^*]*:\*\*/.test(line)
+    const refs = extractRefs(line).map(raw => classifyRef(root, raw, gates, scripts, tests))
+    current.refs.push(...(combinedOwner ? refs.filter(ref => ref.kind !== 'doc') : refs))
   }
   close()
   return rows.sort((a, b) => Number(a.number) - Number(b.number))

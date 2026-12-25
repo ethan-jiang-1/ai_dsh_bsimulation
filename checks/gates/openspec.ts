@@ -147,6 +147,23 @@ function isPlaceholderValue(value: string | null | undefined): boolean {
   return false
 }
 
+/** The Delivery Record 删除项 field only, ignoring fenced examples and sibling fields. */
+function subtractionDeliveryValue(delivery: string): string | null {
+  let fenced = false
+  for (const line of delivery.split('\n')) {
+    if (/^\s*(?:```|~~~)/.test(line)) { fenced = !fenced; continue }
+    if (fenced) continue
+    const match = /^\s*[-*]\s+删除项\s*[:：]\s*(.*)$/.exec(line)
+    if (match) return (match[1] ?? '').trim()
+  }
+  return null
+}
+
+function isSubtractionPlaceholder(value: string): boolean {
+  const text = value.replaceAll('`', '').trim()
+  return text === '' || isPlaceholderValue(value) || /^[—–-]+$/.test(text) || /^(?:todo|none)\b/i.test(text)
+}
+
 function subSection(text: string | null | undefined, name: string): string | null {
   const lines = (text ?? '').split('\n')
   const start = lines.findIndex(line => new RegExp(`^###\\s+${name}\\s*$`, 'i').test(line.trim()))
@@ -1511,13 +1528,13 @@ export function checkChangeShape(
         }
       }
       if (revision >= 4) {
-        const value = field(stripComments(delivery), SUBTRACTION_FIELD)
+        const value = subtractionDeliveryValue(stripComments(delivery))
         if (!value) {
           errors.push(
             `Delivery Record.${SUBTRACTION_FIELD} is empty — name the rule, doc sentence, gate, or lane this change made `
             + 'redundant and deleted, or say why nothing could be deleted yet',
           )
-        } else if (isPlaceholderValue(value)) {
+        } else if (isSubtractionPlaceholder(value)) {
           errors.push(`Delivery Record.${SUBTRACTION_FIELD} is a placeholder`)
         }
       }
