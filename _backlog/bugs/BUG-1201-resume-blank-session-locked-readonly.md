@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-25
 severity: P1
 source: e2e
@@ -50,27 +50,256 @@ boundary：Cases「打开」产生的 transient viewer 仍必须只读；未绑 
 - 类别: client-derived-state-stale
 - 第几轮: 4
 - 升格: input-space-matrix
-- 升格资产: tests/contracts/client-strict-context-matrix.spec.ts
+- 升格资产: tests/contracts/cockpit-view-model.spec.ts
 - 局部补丁理由: none: 已升格到 session-mode 输入矩阵
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/client-strict-context-matrix.spec.ts` :: `resume session mode matrix keeps a blank resumed session editable while a viewer stays locked`
+- 永久回归: `tests/contracts/cockpit-view-model.spec.ts` :: `a resumed blank run-bound session stays editable instead of readonly_viewer`
 - boundary: `tests/contracts/cockpit-view-model.spec.ts` 的 blank+run-bound→readonly_viewer 分类保持；Cases 打开的 viewer 仍被锁。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a resumed blank run-bound session stays editable instead of readonly_viewer" tests/contracts/cockpit-view-model.spec.ts` -> 未修代码返回 `readonly_viewer`（reverse patch applied）
+- 后绿: 同一命令 -> 1 passed
+- 变异: `pnpm backlog:prove-red BUG-1201-resume-blank-session-locked-readonly` → RED → GREEN
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/client/ambient/ambient.tsx a/packages/bizsim-pack/src/client/ambient/ambient.tsx
+index 48dbc5da..cebdddd6 100644
+--- b/packages/bizsim-pack/src/client/ambient/ambient.tsx
++++ a/packages/bizsim-pack/src/client/ambient/ambient.tsx
+@@ -29,7 +29,6 @@ import {
+ } from '../contract/types.ts'
+ import { deriveStageSpine } from '../contract/stage-spine.ts'
+ import { deriveCaseViewModel } from '../contract/view-model.ts'
+-import { isResumedSession } from '../contract/viewer-lock.ts'
+ 
+ let latestTurnBySession: Record<string, number> = {}
+ let turnListenersBySession: Record<string, (() => void)[]> = {}
+@@ -239,7 +238,6 @@ export function CaseProgressDock(props: {
+     view,
+     projection: p,
+     session: props.session ?? hookSession,
+-    isResumed: isResumedSession(props.sessionId),
+     cwd,
+     wsConnected,
+     userQuestions,
+diff --git b/packages/bizsim-pack/src/client/contract/intake-actions.tsx a/packages/bizsim-pack/src/client/contract/intake-actions.tsx
+index 2fb5768f..e36891f1 100644
+--- b/packages/bizsim-pack/src/client/contract/intake-actions.tsx
++++ a/packages/bizsim-pack/src/client/contract/intake-actions.tsx
+@@ -16,7 +16,7 @@ import {
+   type Translator,
+ } from './types.ts'
+ import { deriveSessionMode, sessionCapabilities } from './view-model.ts'
+-import { isResumedSession, isViewSession, subscribeViewSessions } from './viewer-lock.ts'
++import { isViewSession, subscribeViewSessions } from './viewer-lock.ts'
+ 
+ export interface IntakeImportResult {
+   sourceName?: string | undefined
+@@ -365,7 +365,6 @@ export function canShowBlankIntake(opts: {
+   return sessionCapabilities(deriveSessionMode({
+     session: { blank: true },
+     isViewed: isViewSession(opts.sid),
+-    isResumed: isResumedSession(opts.sid),
+     workingDirectory: wd,
+     cwd: opts.cwd,
+     projection: opts.view?.data ?? null,
+diff --git b/packages/bizsim-pack/src/client/contract/view-model.ts a/packages/bizsim-pack/src/client/contract/view-model.ts
+index e69a183b..ec8cd595 100644
+--- b/packages/bizsim-pack/src/client/contract/view-model.ts
++++ a/packages/bizsim-pack/src/client/contract/view-model.ts
+@@ -80,7 +80,6 @@ export function isRunBoundWorkingDir(workingDirectory?: string | null, cwd?: str
+ export function deriveSessionMode(options?: {
+   session?: SessionSummary | null | undefined
+   isViewed?: boolean | undefined
+-  isResumed?: boolean | undefined
+   workingDirectory?: string | undefined
+   cwd?: string | undefined
+   projection?: ProjectionData | null | undefined
+@@ -95,16 +94,12 @@ export function deriveSessionMode(options?: {
+   const isBlank = session?.blank === true
+   const projection = opts.projection ?? null
+   const hasProjectionRun = Boolean(projection?.run)
+-  // A resume session (created by `resumePendingCaseInChat`) is blank and bound
+-  // to a run, exactly like a read-only viewer. The explicit resumed marker is
+-  // the only difference: it must stay editable or the resume flow dead-ends.
+-  const isResumed = opts.isResumed === true
+   const isReadonly = opts.readonly
+-    || (isBlank && !isResumed && (opts.isViewed || isRunBoundWorkingDir(wd, cwd) || hasProjectionRun))
++    || (isBlank && (opts.isViewed || isRunBoundWorkingDir(wd, cwd) || hasProjectionRun))
+   if (isReadonly) {
+     return hasResumablePendingHitl(projection) ? 'readonly_resumable_hitl' : 'readonly_viewer'
+   }
+-  return isBlank && !isResumed ? 'blank_intake' : 'live_case'
++  return isBlank ? 'blank_intake' : 'live_case'
+ }
+ 
+ export function sessionCapabilities(mode?: string | null): SessionCapabilities {
+@@ -185,7 +180,6 @@ export function deriveCaseViewModel(options?: {
+   studioError?: string | null | undefined
+   session?: SessionSummary | null | undefined
+   isViewed?: boolean | undefined
+-  isResumed?: boolean | undefined
+   workingDirectory?: string | undefined
+   cwd?: string | undefined
+   readonly?: boolean | undefined
+@@ -212,7 +206,6 @@ export function deriveCaseViewModel(options?: {
+   const mode = deriveSessionMode({
+     session: opts.session,
+     isViewed: opts.isViewed,
+-    isResumed: opts.isResumed,
+     workingDirectory: opts.workingDirectory,
+     cwd: opts.cwd,
+     projection: proj,
+diff --git b/packages/bizsim-pack/src/client/contract/viewer-lock.ts a/packages/bizsim-pack/src/client/contract/viewer-lock.ts
+index 1143eb23..5b6eeee8 100644
+--- b/packages/bizsim-pack/src/client/contract/viewer-lock.ts
++++ a/packages/bizsim-pack/src/client/contract/viewer-lock.ts
+@@ -6,43 +6,6 @@ import { deriveSessionMode, sessionCapabilities } from './view-model.ts'
+ import { blankWorkspaceMembers, currentTabViewer, setTabActiveViewer, trackTabMainView } from './viewer-tabs.ts'
+ 
+ const viewSessions = new Map<string, boolean>()
+-/** Sessions created by resumePendingCaseInChat: blank + run-bound, but editable. */
+-const resumedSessions = new Set<string>()
+-const RESUMED_STORAGE_KEY = 'bizsim.resumedSessions.v1'
+-
+-function readResumedStorage(): string[] {
+-  try {
+-    const storage = typeof globalThis !== 'undefined' && 'localStorage' in globalThis
+-      ? (globalThis as { localStorage?: Storage | null }).localStorage
+-      : null
+-    if (!storage || typeof storage.getItem !== 'function') return []
+-    const raw = storage.getItem(RESUMED_STORAGE_KEY)
+-    if (!raw) return []
+-    const parsed: unknown = JSON.parse(raw)
+-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
+-  } catch (error) {
+-    reportClientWarn('resumed session storage read failed', error)
+-    return []
+-  }
+-}
+-
+-function writeResumedStorage(): void {
+-  try {
+-    const storage = typeof globalThis !== 'undefined' && 'localStorage' in globalThis
+-      ? (globalThis as { localStorage?: Storage | null }).localStorage
+-      : null
+-    if (!storage || typeof storage.setItem !== 'function') return
+-    if (resumedSessions.size === 0) {
+-      if (typeof storage.removeItem === 'function') storage.removeItem(RESUMED_STORAGE_KEY)
+-    } else {
+-      storage.setItem(RESUMED_STORAGE_KEY, JSON.stringify([...resumedSessions]))
+-    }
+-  } catch (error) {
+-    reportClientWarn('resumed session storage write failed', error)
+-  }
+-}
+-
+-for (const id of readResumedStorage()) resumedSessions.add(id)
+ const composerBlockSyncers: (() => void)[] = []
+ 
+ interface GuardedUiWorkspace {
+@@ -63,18 +26,6 @@ export function isViewSession(sessionId?: string | null): boolean {
+   return Boolean(sessionId && viewSessions.get(sessionId))
+ }
+ 
+-export function markResumedSession(sessionId: string | null | undefined, active: boolean): void {
+-  if (!sessionId) return
+-  if (active) resumedSessions.add(sessionId)
+-  else resumedSessions.delete(sessionId)
+-  writeResumedStorage()
+-  notifyComposerBlockSyncers()
+-}
+-
+-export function isResumedSession(sessionId?: string | null): boolean {
+-  return Boolean(sessionId && resumedSessions.has(sessionId))
+-}
+-
+ export function subscribeViewSessions(fn: () => void): () => void {
+   composerBlockSyncers.push(fn)
+   return () => {
+@@ -95,8 +46,6 @@ export function notifyComposerBlockSyncers(): void {
+ 
+ onStoreReset(() => {
+   viewSessions.clear()
+-  resumedSessions.clear()
+-  writeResumedStorage()
+   setTabActiveViewer('')
+   notifyComposerBlockSyncers()
+ })
+@@ -319,7 +268,7 @@ export function installReadOnlyViewerComposerLock(ctx: Partial<ClientPluginConte
+       for (const id of ids) {
+         const summary = byId[id]
+         if (!summary || summary.blank !== true || summary.archived) continue
+-        const mode = deriveSessionMode({ session: summary, isViewed: Boolean(viewSessions.get(id)), isResumed: resumedSessions.has(id) })
++        const mode = deriveSessionMode({ session: summary, isViewed: Boolean(viewSessions.get(id)) })
+         if (sessionCapabilities(mode).lockComposer) {
+           shouldBlock[id] = true
+         }
+@@ -453,7 +402,6 @@ export function resumePendingCaseInChat(
+             ))
+           : Promise.resolve(sessionId))
+           .then((sid) => {
+-            markResumedSession(sid, true)
+             openSession(sid)
+             requestResumeDraft(ctx, sessions, sid, draft)
+             return sid
+diff --git b/packages/bizsim-pack/src/client/decision/brief.tsx a/packages/bizsim-pack/src/client/decision/brief.tsx
+index 9fa79556..b41a513e 100644
+--- b/packages/bizsim-pack/src/client/decision/brief.tsx
++++ a/packages/bizsim-pack/src/client/decision/brief.tsx
+@@ -33,7 +33,6 @@ import type {
+   Translator,
+ } from '../contract/types.ts'
+ import { deriveCaseViewModel, type CaseViewModel } from '../contract/view-model.ts'
+-import { isResumedSession } from '../contract/viewer-lock.ts'
+ import { EvidenceCoverageBar } from './charts.tsx'
+ 
+ export { briefNotReady }
+@@ -311,7 +310,6 @@ export function Brief(props: BriefProps): ReactElement {
+   const vm = deriveCaseViewModel({
+     view,
+     session: sessionObj,
+-    isResumed: isResumedSession(props.sessionId),
+     cwd,
+     missingWorkspace: !cwd && !props.sessionId,
+     wsConnected,
+@@ -319,8 +317,7 @@ export function Brief(props: BriefProps): ReactElement {
+     inputActions: props.inputActions,
+     onResumePendingCase: props.onResumePendingCase,
+   })
+-  const isHistoricalDossier = vm.capabilities.readonly || Boolean(props.readonly)
+-    || (Boolean(sessionObj?.blank) && !isResumedSession(props.sessionId))
++  const isHistoricalDossier = vm.capabilities.readonly || Boolean(props.readonly) || Boolean(sessionObj?.blank)
+   const studioView = useStudio(isHistoricalDossier ? key : null)
+   const level = p?.process?.level ? tr(t, `level.${p.process.level}`, p.process.level) : null
+   const readiness = p?.readiness?.state
+diff --git b/packages/bizsim-pack/src/client/decision/decision-studio.tsx a/packages/bizsim-pack/src/client/decision/decision-studio.tsx
+index e93c6950..6db510ab 100644
+--- b/packages/bizsim-pack/src/client/decision/decision-studio.tsx
++++ a/packages/bizsim-pack/src/client/decision/decision-studio.tsx
+@@ -22,7 +22,6 @@ import type {
+   UserQuestionLiveState,
+ } from '../contract/types.ts'
+ import { deriveCaseViewModel } from '../contract/view-model.ts'
+-import { isResumedSession } from '../contract/viewer-lock.ts'
+ import { renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
+ import { renderFullDossier } from './dossier-sections.tsx'
+ import { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab } from './studio-labs.tsx'
+@@ -88,7 +87,6 @@ export function DecisionView(props: {
+   const vm = deriveCaseViewModel({
+     view,
+     session: props.session ?? sessionObj,
+-    isResumed: isResumedSession(props.sessionId),
+     cwd,
+     missingWorkspace: !cwd && !props.sessionId,
+     wsConnected,
 ```
 
 ## 修复关联
 
-- fix change: `resume-pending-chat-truth`
-- `packages/bizsim-pack/src/client/contract/{viewer-lock,view-model}.ts`、`tests/contracts/client-strict-context-matrix.spec.ts`
-- 同类扫过：`deriveSessionMode` 的 3 个调用点（view-model 主视图、intake-actions、viewer-lock 锁）都读同一个 blank+run-bound 判据。
+- fix change: `resume-session-mode-truth`
+- `packages/bizsim-pack/src/client/contract/view-model.ts`, `packages/bizsim-pack/src/client/contract/viewer-lock.ts`, `packages/bizsim-pack/src/client/contract/intake-actions.tsx`, `packages/bizsim-pack/src/client/ambient/ambient.tsx`, `packages/bizsim-pack/src/client/decision/brief.tsx`, `packages/bizsim-pack/src/client/decision/decision-studio.tsx`, `tests/contracts/cockpit-view-model.spec.ts`, `tests/contracts/client-strict-context-matrix.spec.ts`
+- 同类扫过：`deriveSessionMode` 的 3 个调用点（view-model 主视图、intake-actions、viewer-lock 锁）都传了 `isResumed`；`brief.tsx` 的 `isHistoricalDossier` 不再把 resumed 当历史；`viewer-tabs` 的 viewer 判定保留（未传 isResumed 的路径仍只读）。
