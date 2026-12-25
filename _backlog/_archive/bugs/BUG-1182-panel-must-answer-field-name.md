@@ -1,58 +1,64 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P2
 source: contract
 fix: round8-state-gates-truth
-family: cli-flag-contract
+family: duplicated-rule-owner
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1182-panel-must-answer-field-name → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1183: bsim brief --write --json exits 2 with empty stdout on error (BUG-1084 residual)
+# BUG-1182: Panel gate requires must_answer while the spec names must_answer_questions
 
 ## 症状
 
-`bsim brief <run> --write --json` 在没有 `assessment/DECISION.json` 时 exit 2、`stdout: ""`、
-stderr `bsim: assessment/DECISION.json is missing`。read-mode 的 `--json` 已由 BUG-1084 修过；
-共享契约要求 `--json` 失败也输出结构化 JSON。
+`openspec/specs/artifacts/expert-panel/spec.md` 要求 `must_answer_questions`；照 spec 写的 verdict 被判
+`cfo.json missing must_answer`（×3）。写 `must_answer` 而没有 `must_answer_questions` 的反而通过。
 
 ```text
-status: 2 stdout: "" stderr: "bsim: assessment/DECISION.json is missing\n"
+panel with writer key must_answer: true
+panel with spec key must_answer_questions: false [
+  'cfo.json missing must_answer', 'cmo.json missing must_answer', 'ops.json missing must_answer' ]
 ```
 
 ## 根因
 
-`scripts/bsim/commands/brief.ts` 在 `if (flags.json)` 写出之前 `if (!result.ok) throw`。
+`gates/panel.ts` 的 `VERDICT_KEYS` / `NON_EMPTY_ARRAYS` 与 template 用 `must_answer`；spec 的字段名在
+别处不出现。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
 export TMPDIR="$PWD/runtime/bughunt/state-gates-cli/tmp"
-pnpm exec tsx runtime/bughunt/state-gates-cli/f7-brief-write-json-empty-stdout.ts
+pnpm exec tsx runtime/bughunt/state-gates-cli/f6-panel-must-answer-field-name.ts
 ```
 
 ## 本该红的检查
 
-BUG-1084 的回归只覆盖 read mode。
+`tests/helpers/bundle/panel.ts` 写 `must_answer`；没有测试读 spec 的字段。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: State, decision ledger and gate truth: append boundaries are line-safe, gates read the effective schema and header-named columns, only confirmed decisions count, the spec panel field name is accepted, --json failures stay structured, and optional state fields are validated.
 - 同组: BUG-1177, BUG-1178, BUG-1179, BUG-1180, BUG-1181, BUG-1182, BUG-1183, BUG-1184
-- 类别: cli-flag-contract
+- 类别: duplicated-rule-owner
 - 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/lib/gates/round8-state-gates-truth.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/round8-state-gates-truth.spec.ts` :: `bsim brief --write --json emits structured JSON and exits 2 on failure`
+- 永久回归: `tests/lib/gates/round8-state-gates-truth.spec.ts` :: `the panel gate accepts the spec must_answer_questions field name`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "bsim brief --write --json emits structured JSON and exits 2 on failure" tests/lib/gates/round8-state-gates-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "the panel gate accepts the spec must_answer_questions field name" tests/lib/gates/round8-state-gates-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1183-brief-write-json-empty-stdout` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1182-panel-must-answer-field-name` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/brief.ts a/packages/bizsim-pack/scripts/bsim/commands/brief.ts
@@ -430,6 +436,7 @@ index c116ad55..501df3c5 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/scripts/bsim/commands/brief.ts`
-- 来源：Round 8 state-gates-cli hunter（BUG-1084 residual）。
+- `packages/bizsim-pack/src/lib/gates/panel.ts`
+- `openspec/specs/artifacts/expert-panel/spec.md`
+- 来源：Round 8 state-gates-cli hunter。
 - 回归: `tests/lib/gates/round8-state-gates-truth.spec.ts`

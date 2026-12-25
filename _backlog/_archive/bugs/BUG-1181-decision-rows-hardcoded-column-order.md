@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P2
 source: contract
 fix: round8-state-gates-truth
 family: column-index-hardcoded
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1181-decision-rows-hardcoded-column-order → RED → GREEN (batch, 2026-12-25)
 ---
 
 # BUG-1181: parseDecisionRows hard-codes DECISIONS.md column order and ignores the header

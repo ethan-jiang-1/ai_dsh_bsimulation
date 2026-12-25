@@ -1,64 +1,62 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
-source: gate
+severity: P2
+source: contract
 fix: round8-state-gates-truth
-family: gate-binding-omitted
+family: cli-flag-contract
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1183-brief-write-json-empty-stdout → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1180: Gates ignore the decision row status column: draft rows still satisfy frame/authorize/review/final
+# BUG-1183: bsim brief --write --json exits 2 with empty stdout on error (BUG-1084 residual)
 
 ## 症状
 
-把 DECISIONS.md 里所有 `confirmed` cell 改成 `draft`：`checkFrame`、`checkAuthorize`、`checkReview`、
-`checkFinal` 全都仍 `ok:true`，draft H2 仍能关闭 run。sibling consumer 已强制 status
-（`researchApprovalOf`、`brief.checkConfirmedDecisions`、`checkSettlement`/BUG-1097）。
+`bsim brief <run> --write --json` 在没有 `assessment/DECISION.json` 时 exit 2、`stdout: ""`、
+stderr `bsim: assessment/DECISION.json is missing`。read-mode 的 `--json` 已由 BUG-1084 修过；
+共享契约要求 `--json` 失败也输出结构化 JSON。
 
 ```text
-before: true true true true
-after marking every decision row draft: true true true true
-checkFinal errors: []
+status: 2 stdout: "" stderr: "bsim: assessment/DECISION.json is missing\n"
 ```
 
 ## 根因
 
-`decisions.ts` 的 `latestDecision` / `comparisonSet` / `hasDecisionTypeAt` 忽略 `row.status`；gate 用它们时
-未过滤（`authorize.ts`、`frame.ts`、`review.ts`、`final.ts`）。writer 总是写 `confirmed`（`ledger.ts`）。
-边界：status 为 confirmed 的正常行不受影响。
-
-owner: `packages/bizsim-pack/src/lib/decisions.ts`（`latestDecision` / `comparisonSet` / `hasDecisionTypeAt`）。
+`scripts/bsim/commands/brief.ts` 在 `if (flags.json)` 写出之前 `if (!result.ok) throw`。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
 export TMPDIR="$PWD/runtime/bughunt/state-gates-cli/tmp"
-pnpm exec tsx runtime/bughunt/state-gates-cli/f5-decision-row-status-ignored.ts
+pnpm exec tsx runtime/bughunt/state-gates-cli/f7-brief-write-json-empty-stdout.ts
 ```
 
 ## 本该红的检查
 
-BUG-1097 的测试只练 assessment reviewer lookup。
+BUG-1084 的回归只覆盖 read mode。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: State, decision ledger and gate truth: append boundaries are line-safe, gates read the effective schema and header-named columns, only confirmed decisions count, the spec panel field name is accepted, --json failures stay structured, and optional state fields are validated.
 - 同组: BUG-1177, BUG-1178, BUG-1179, BUG-1180, BUG-1181, BUG-1182, BUG-1183, BUG-1184
-- 类别: gate-binding-omitted
+- 类别: cli-flag-contract
 - 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/lib/gates/round8-state-gates-truth.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/round8-state-gates-truth.spec.ts` :: `draft decision rows no longer satisfy frame, authorize, review or final gates`
+- 永久回归: `tests/lib/gates/round8-state-gates-truth.spec.ts` :: `bsim brief --write --json emits structured JSON and exits 2 on failure`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "draft decision rows no longer satisfy frame, authorize, review or final gates" tests/lib/gates/round8-state-gates-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "bsim brief --write --json emits structured JSON and exits 2 on failure" tests/lib/gates/round8-state-gates-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1180-decision-row-status-ignored-by-gates` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1183-brief-write-json-empty-stdout` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/brief.ts a/packages/bizsim-pack/scripts/bsim/commands/brief.ts
@@ -436,7 +434,6 @@ index c116ad55..501df3c5 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/decisions.ts`
-- `packages/bizsim-pack/src/lib/gates/{frame,authorize,review,final}.ts`
-- 来源：Round 8 state-gates-cli hunter。
+- `packages/bizsim-pack/scripts/bsim/commands/brief.ts`
+- 来源：Round 8 state-gates-cli hunter（BUG-1084 residual）。
 - 回归: `tests/lib/gates/round8-state-gates-truth.spec.ts`

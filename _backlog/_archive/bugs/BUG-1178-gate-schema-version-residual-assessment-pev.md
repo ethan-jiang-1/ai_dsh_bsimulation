@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: gate
 fix: round8-state-gates-truth
 family: state-precondition-omitted
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1178-gate-schema-version-residual-assessment-pev → RED → GREEN (batch, 2026-12-25)
 ---
 
 # BUG-1178: BUG-1089 residual: checkAssessment / checkPev take their legacy branch when state.run_schema_version is deleted

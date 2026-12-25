@@ -1,64 +1,65 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
-source: gate
+severity: P2
+source: contract
 fix: round8-state-gates-truth
-family: column-index-hardcoded
+family: loose-value-coercion
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1184-comparison-round-unvalidated → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1179: checkFinal resolves D-IDs by cells[0] instead of the header-named column (reorder breaks it)
+# BUG-1184: validateState never validates comparison_round: string passes and +1 writes 31
 
 ## 症状
 
-把 `assessment/DECISIONS.md` 的列顺序换成 `status` 在首、`D-ID` 第二（`checkAssessment` /
-`judgmentState` 接受这个形状）：`checkAssessment` 仍 true，`checkFinal` 却报
-`FINAL source map summary cites D-001, which is not a settled D-ID in assessment/DECISIONS.md`。
+`docs/architecture/run-state.md` 说 `comparison_round` 是 integer >= 1。`comparison_round: "3"` 通过
+`readState`；`bsim decide --type candidate_selection --option select --candidates C1,C2` 成功并写出
+`"31"`。之后 `structure` / `pev` 把它当 absent，`plan` 的 `>= 1` 却把它当 true——caller 分歧。
 
 ```text
-checkFinal before reorder: true
-checkAssessment after reorder: true
-checkFinal after reorder: false [ 'FINAL source map summary cites D-001, …' ]
+readState accepts comparison_round: "3"
+decide status 0
+comparison_round after select: "31"
 ```
 
 ## 根因
 
-`gates/final.ts` 的 `didStatuses` 用 `registerRows(doc,/^D-\d+$/)` 再取 `cells[0]`；重复检测循环同。
-`registerRows` 的 filter 看 `cells[0]`，从不看 `table.headers`。其他 register 按 header 解析
-（`checkSettlement`、`judgmentState`、`checkSources`）。边界：默认列顺序正常。
-
-owner: `packages/bizsim-pack/src/lib/gates/final.ts`（`didStatuses` / 重复循环）。
+`state.ts` 的 `validateState` 校验了每个文档化字段，唯独漏 `comparison_round`；`ledger.ts` 做
+`(next.comparison_round ?? 0) + 1` 无检查。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
 export TMPDIR="$PWD/runtime/bughunt/state-gates-cli/tmp"
-pnpm exec tsx runtime/bughunt/state-gates-cli/f4-final-did-column-order.ts
+pnpm exec tsx runtime/bughunt/state-gates-cli/f8-comparison-round-validation.ts
 ```
 
 ## 本该红的检查
 
-reorder 测试没有跑 `checkFinal`。
+state-validation 测试只覆盖 phase/status/active_candidate 组合。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: State, decision ledger and gate truth: append boundaries are line-safe, gates read the effective schema and header-named columns, only confirmed decisions count, the spec panel field name is accepted, --json failures stay structured, and optional state fields are validated.
 - 同组: BUG-1177, BUG-1178, BUG-1179, BUG-1180, BUG-1181, BUG-1182, BUG-1183, BUG-1184
-- 类别: column-index-hardcoded
+- 类别: loose-value-coercion
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/lib/gates/round8-state-gates-truth.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/round8-state-gates-truth.spec.ts` :: `checkFinal resolves D-IDs by the header column after a register reorder`
+- 永久回归: `tests/lib/gates/round8-state-gates-truth.spec.ts` :: `validateState rejects a string comparison_round`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "checkFinal resolves D-IDs by the header column after a register reorder" tests/lib/gates/round8-state-gates-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "validateState rejects a string comparison_round" tests/lib/gates/round8-state-gates-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1179-final-did-column-order-hardcoded` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1184-comparison-round-unvalidated` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/brief.ts a/packages/bizsim-pack/scripts/bsim/commands/brief.ts
@@ -436,6 +437,6 @@ index c116ad55..501df3c5 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/gates/final.ts`
-- 来源：Round 8 state-gates-cli hunter（BUG-1092/757 的 sibling）。
+- `packages/bizsim-pack/src/lib/state.ts`
+- 来源：Round 8 state-gates-cli hunter。
 - 回归: `tests/lib/gates/round8-state-gates-truth.spec.ts`

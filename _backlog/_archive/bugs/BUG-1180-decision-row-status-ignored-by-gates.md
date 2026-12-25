@@ -1,66 +1,68 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
-source: contract
+source: gate
 fix: round8-state-gates-truth
-family: state-precondition-omitted
+family: gate-binding-omitted
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1180-decision-row-status-ignored-by-gates → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1177: Appending to a ledger without a trailing newline merges the new row and corrupts the ledger
+# BUG-1180: Gates ignore the decision row status column: draft rows still satisfy frame/authorize/review/final
 
 ## 症状
 
-`decisions/DECISIONS.md`（或 `human/FEEDBACK.md`）缺末尾换行时，`appendDecision` 返回 `DEC-001` 并设
-`state.active_decision`，但新行被拼在 delimiter 行后面；此后 `decisionRows()` / `pendingBlockRequest()`
-抛 `G12: table under document header has no delimiter row`。期望 append 从新行开始（G2 只规范化 EOL，
-不要求 trailing newline）。0 字节既有 ledger 也不会补 header（header 只在文件不存在时用）。
+把 DECISIONS.md 里所有 `confirmed` cell 改成 `draft`：`checkFrame`、`checkAuthorize`、`checkReview`、
+`checkFinal` 全都仍 `ok:true`，draft H2 仍能关闭 run。sibling consumer 已强制 status
+（`researchApprovalOf`、`brief.checkConfirmedDecisions`、`checkSettlement`/BUG-1097）。
 
 ```text
-tail before: "note |\n|---|---|---|---|---|---|---|---|"
-appendDecision returned DEC-001 | state.active_decision = DEC-001
-tail after: "|---|---|---|---|---|---|| DEC-001 | frame_run | intake | confirm | ... |\n"
-decisionRows threw: G12: table under document header has no delimiter row
+before: true true true true
+after marking every decision row draft: true true true true
+checkFinal errors: []
 ```
 
 ## 根因
 
-`packages/bizsim-pack/src/lib/write.ts` 的 append 分支直接
-`` `${prior ?? original ?? entry.header ?? ''}${body}` `` 拼接；`appendContained` 也直接 `fs.writeSync`。
-影响 decisions、FEEDBACK、checks、journal。边界：以换行结尾的 ledger append 正常。
+`decisions.ts` 的 `latestDecision` / `comparisonSet` / `hasDecisionTypeAt` 忽略 `row.status`；gate 用它们时
+未过滤（`authorize.ts`、`frame.ts`、`review.ts`、`final.ts`）。writer 总是写 `confirmed`（`ledger.ts`）。
+边界：status 为 confirmed 的正常行不受影响。
 
-owner: `packages/bizsim-pack/src/lib/write.ts`（append 分支）。
+owner: `packages/bizsim-pack/src/lib/decisions.ts`（`latestDecision` / `comparisonSet` / `hasDecisionTypeAt`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
 export TMPDIR="$PWD/runtime/bughunt/state-gates-cli/tmp"
-pnpm exec tsx runtime/bughunt/state-gates-cli/f1-append-missing-newline.ts
+pnpm exec tsx runtime/bughunt/state-gates-cli/f5-decision-row-status-ignored.ts
 ```
 
 ## 本该红的检查
 
-grammar corpus / append 测试都从模板（末尾 `\n`）或不存在文件开始。
+BUG-1097 的测试只练 assessment reviewer lookup。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: State, decision ledger and gate truth: append boundaries are line-safe, gates read the effective schema and header-named columns, only confirmed decisions count, the spec panel field name is accepted, --json failures stay structured, and optional state fields are validated.
 - 同组: BUG-1177, BUG-1178, BUG-1179, BUG-1180, BUG-1181, BUG-1182, BUG-1183, BUG-1184
-- 类别: state-precondition-omitted
-- 第几轮: 3
+- 类别: gate-binding-omitted
+- 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/lib/gates/round8-state-gates-truth.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/round8-state-gates-truth.spec.ts` :: `append writes a new line when the ledger lacks a trailing newline and seeds an empty ledger header`
+- 永久回归: `tests/lib/gates/round8-state-gates-truth.spec.ts` :: `draft decision rows no longer satisfy frame, authorize, review or final gates`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "append writes a new line when the ledger lacks a trailing newline and seeds an empty ledger header" tests/lib/gates/round8-state-gates-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "draft decision rows no longer satisfy frame, authorize, review or final gates" tests/lib/gates/round8-state-gates-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1177-decision-append-missing-newline-ledger-corrupt` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1180-decision-row-status-ignored-by-gates` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/brief.ts a/packages/bizsim-pack/scripts/bsim/commands/brief.ts
@@ -438,6 +440,7 @@ index c116ad55..501df3c5 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/write.ts`
+- `packages/bizsim-pack/src/lib/decisions.ts`
+- `packages/bizsim-pack/src/lib/gates/{frame,authorize,review,final}.ts`
 - 来源：Round 8 state-gates-cli hunter。
 - 回归: `tests/lib/gates/round8-state-gates-truth.spec.ts`
