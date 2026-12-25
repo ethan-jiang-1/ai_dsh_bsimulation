@@ -49,6 +49,12 @@ test('role guard scans command-substitution bodies for Lead-owned writes', () =>
   assert.ok(hostGuard(runDir, 'echo $(echo pwned > pev/a/iter-1/VALIDATE.md)'))
   assert.ok(hostGuard(runDir, 'cd pev/a/iter-1 && echo $(echo x > VALIDATE.md)'))
   assert.ok(hostGuard(runDir, 'cat <<EOF\n$(echo x > pev/a/iter-1/VALIDATE.md)\nEOF'))
+  assert.ok(hostGuard(runDir, 'echo "it\'s" $(echo x > pev/a/iter-1/VALIDATE.md)'))
+  assert.equal(hostGuard(runDir, 'echo \'$(echo x > pev/a/iter-1/VALIDATE.md)\''), undefined)
+  // The backslash-escaped form is a bash syntax error; the guard stays fail-closed on it.
+  assert.ok(hostGuard(runDir, 'echo \\$(echo x > pev/a/iter-1/VALIDATE.md)'))
+  assert.ok(hostGuard(runDir, 'cd $(echo x > pev/a/iter-1/VALIDATE.md)'))
+  assert.ok(hostGuard(runDir, 'cd pev/a/iter-1 && cat <<EOF\n$(echo x > VALIDATE.md)\nEOF'))
 })
 
 test('role guard models awk print redirection, find -delete and curl/wget output flags', () => {

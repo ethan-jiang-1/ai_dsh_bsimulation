@@ -1215,22 +1215,10 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
   if (hasSubshellCd) {
     unresolved.push('<subshell-cd>')
   }
-  // A heredoc body is an inline program: `python3 - <<'PY' … Path("…").write_text(…)`
-  // writes exactly like `python3 -c`, so its literals are targets (BUG-751).
-  const heredocBodies = shellHeredocBodies(command)
+  const heredocParts = shellHeredocParts(command)
+  const substitutionBodies = shellSubstitutionBodies(codeOnly)
   let heredocIdx = 0
-  for (const body of heredocBodies) {
-    if (!WRITE_PRIMITIVE.test(body)) continue
-    for (const literal of quotedPathLiterals(body)) targets.push(resolve(literal))
-  }
-  for (const part of shellHeredocParts(command)) {
-    if (part.quoted) continue
-    for (const body of shellHeredocSubstitutions(part.body)) {
-      const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
-      targets.push(...nested.targets)
-      unresolved.push(...nested.unresolved)
-    }
-  }
+  let substitutionIdx = 0
   // `ls <path> | xargs -I{} tee {}`: the path reaches the writer on stdin, so a
   // consumer stage adopts the paths named to its left (BUG-751).
   for (const stage of pipelineConsumers(command)) {
@@ -1238,9 +1226,37 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
   }
   for (const statement of shellStatements(command)) {
     recordShellAssignments(statement, vars, expand)
+    const statementText = statement.join(' ')
+    // Use the quote-aware top-level body list, but attribute each one to the
+    // statement (so `cd dir && echo $(…)` resolves in `dir`) — never rescan the
+    // de-quoted statement, which would lose quote state.
+    while (substitutionIdx < substitutionBodies.length
+      && statementText.includes(substitutionBodies[substitutionIdx] ?? '')) {
+      const body = substitutionBodies[substitutionIdx] ?? ''
+      substitutionIdx += 1
+      if (body === '') continue
+      const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
+      targets.push(...nested.targets)
+      unresolved.push(...nested.unresolved)
+    }
     const stmtHeredocs = statement.filter(word => word.startsWith('<<') && !word.startsWith('<<<')).length
-    const stmtBodies = stmtHeredocs > 0 ? heredocBodies.slice(heredocIdx, heredocIdx + stmtHeredocs) : []
+    const stmtParts = heredocParts.slice(heredocIdx, heredocIdx + stmtHeredocs)
+    const stmtBodies = stmtParts.map(part => part.body)
     heredocIdx += stmtHeredocs
+    for (const part of stmtParts) {
+      // A heredoc body is an inline program: `python3 - <<'PY' … Path("…").write_text(…)`
+      // writes exactly like `python3 -c`, so its literals are targets (BUG-751).
+      if (WRITE_PRIMITIVE.test(part.body)) {
+        for (const literal of quotedPathLiterals(part.body)) targets.push(resolve(literal))
+      }
+      if (!part.quoted) {
+        for (const body of shellHeredocSubstitutions(part.body)) {
+          const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
+          targets.push(...nested.targets)
+          unresolved.push(...nested.unresolved)
+        }
+      }
+    }
     // Every redirect target is a write (including on `cd . > out`); a `<` source is a read.
     for (const target of redirectTargets(statement)) targets.push(resolve(target))
     const { head, args } = unwrapStatementHead(statement)
@@ -1282,14 +1298,6 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
       unresolved.push('<popd>')
       continue
     }
-    // A command substitution body is executable shell code: `echo $(echo x > f)`
-    // writes f even though the outer word is only an echo. It runs in the cwd
-    // the preceding statements established (`cd dir && echo $(… > f)`).
-    for (const body of shellSubstitutionBodies(statement.join(' '))) {
-      const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
-      targets.push(...nested.targets)
-      unresolved.push(...nested.unresolved)
-    }
     appendStatementTargets(statement, command, cwd, resolve, targets, baseDir, depth, unresolved)
     for (const file of shellScriptFilesOfStatement(statement, command, cwd, baseDir, cwdStart)) {
       if (file.content === null) {
@@ -1303,6 +1311,13 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
       targets.push(...nested.targets)
       unresolved.push(...nested.unresolved)
     }
+  }
+  for (; substitutionIdx < substitutionBodies.length; substitutionIdx += 1) {
+    const body = substitutionBodies[substitutionIdx] ?? ''
+    if (body === '') continue
+    const nested = shellWriteTargetsFrom(body, cwdStart, baseDir, depth + 1)
+    targets.push(...nested.targets)
+    unresolved.push(...nested.unresolved)
   }
   return { targets, unresolved }
 }
