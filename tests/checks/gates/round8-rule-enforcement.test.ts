@@ -69,12 +69,14 @@ test('exemption owners reject placeholders, teams and roles but accept a named h
 test('complexityProblems requires a reason on allowlist entries', () => {
   const missingReason = complexityProblems(rows(), {
     max: 3,
-    allow: { 'a.ts::f': { limit: 5, owner: 'human:bowhead', expires: '2027-03-31' } },
+    allow: { 'a.ts::f': { limit: 5, owner: 'human:bowhead', approver: 'human:bowhead', expires: '2027-03-31' } },
   }, { now: '2026-12-23' })
   assert.ok(missingReason.some(error => /needs a reason/.test(error)), missingReason.join('; '))
   assert.deepEqual(complexityProblems(rows(), {
     max: 3,
-    allow: { 'a.ts::f': { limit: 5, reason: 'kept debt', owner: 'human:bowhead', expires: '2027-03-31' } },
+    allow: {
+      'a.ts::f': { limit: 5, reason: 'kept debt', owner: 'human:bowhead', approver: 'human:bowhead', expires: '2027-03-31' },
+    },
   }, { now: '2026-12-23' }), [])
 })
 

@@ -606,7 +606,7 @@ test('the pending HITL derives from the ledger decision phases and options', () 
 test('process and brief agree with the final route on a symlinked FINAL', () => {
   const runDir = reviewedRun()
   writeFinal(runDir)
-  mutateState(runDir, (next) => { next.phase = 'closed' })
+  mutateState(runDir, (next) => { next.phase = 'closed'; next.status = 'closed_unpublished' })
   const routes = new Map<string, RouteHandler>()
   registerCockpitRoutes({ connection: { admit: () => ({ peer: {} }) }, webServer: { register: (route: { kind?: 'exact' | 'prefix'; path: string; handler: RouteHandler }) => { routes.set(route.path, route.handler); return () => {} } } })
   const call = (handler: RouteHandler, url: string) => {
@@ -637,7 +637,7 @@ test('process and brief agree with the final route on a symlinked FINAL', () => 
 test('the FINAL consumers agree on an in-case symlink', () => {
   const runDir = reviewedRun()
   writeFinal(runDir)
-  mutateState(runDir, (next) => { next.phase = 'closed' })
+  mutateState(runDir, (next) => { next.phase = 'closed'; next.status = 'closed_unpublished' })
   const routes = new Map<string, RouteHandler>()
   registerCockpitRoutes({ connection: { admit: () => ({ peer: {} }) }, webServer: { register: (route: { kind?: 'exact' | 'prefix'; path: string; handler: RouteHandler }) => { routes.set(route.path, route.handler); return () => {} } } })
   const file = path.join(runDir, 'deliverables/FINAL.md')
@@ -755,6 +755,5 @@ test('UX v8 (3/3): buildProjection exposes read-only run.question and run.phase 
   assert.equal(withoutQuestion.run.question, null)
   assert.equal(withoutQuestion.run.phase, 'reviewed')
 })
-
 
 

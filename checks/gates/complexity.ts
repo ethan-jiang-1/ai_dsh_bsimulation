@@ -4,7 +4,7 @@ import ts from 'typescript'
 import { errorMessage } from './lib.ts'
 import { productFiles } from './product-files.ts'
 import { parseTsSourceFile } from './ts-ast.ts'
-import { exemptionLockErrors } from '../quality/coverage-gate.ts'
+import { OWNER_ID, exemptionLockErrors } from '../quality/coverage-gate.ts'
 
 const BUDGET_FILE = path.join('checks', 'quality', 'complexity-budget.json')
 
@@ -20,6 +20,7 @@ export interface ComplexityAllowEntry {
   limit: number
   reason: string
   owner: string
+  approver: string
   expires: string
 }
 
@@ -196,7 +197,7 @@ export function complexityProblems(
     const allowed = entryLimit(entry)
     if (allowed === null) {
       errors.push(
-        `${row.key}: allowlist entry must be { limit, reason, owner, expires } — a bare number is an undated, unowned debt`,
+        `${row.key}: allowlist entry must be { limit, reason, owner, approver, expires } — a bare number is an undated, unowned debt`,
       )
       continue
     }
@@ -217,6 +218,11 @@ export function complexityProblems(
       errors.push(`${row.key}: complexity ${row.complexity} is within max ${b.max}; remove the allowlist entry`)
     }
     errors.push(...exemptionLockErrors(`${row.key}: allowlist`, entry as { owner?: string; expires?: string }, { now }))
+    const approver = typeof (entry as { approver?: unknown }).approver === 'string'
+      ? (entry as { approver: string }).approver.trim()
+      : ''
+    if (!approver) errors.push(`${row.key}: allowlist needs an approver (human:<name>)`)
+    else if (!OWNER_ID.test(approver)) errors.push(`${row.key}: allowlist approver "${approver}" must be human:<name>`)
   }
   for (const key of Object.keys(allowObj)) {
     if (!byKey.has(key)) errors.push(`${key}: allowlist entry does not match a function`)

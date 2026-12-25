@@ -25,6 +25,7 @@ import {
   type ClassCard,
   type ClassSummary,
 } from '../../tools/backlog/defect-class.ts'
+import { readBacklogEscapeStats, type EscapeBucketCounts } from '../../tools/backlog/archive-ledger.ts'
 
 interface Args {
   json: boolean
@@ -60,13 +61,28 @@ interface ClassRow {
   status: string
   registered: boolean
   count: number
+  allTimeCount: number
   rounds: number
   dates: string[]
   regressionFiles: string[]
   cardIds: string[]
 }
 
-function toRow(summary: ClassSummary, root: string): ClassRow {
+function coldFamilyCounts(root: string): Map<string, number> {
+  const stats = readBacklogEscapeStats(root)
+  const counts = new Map<string, number>()
+  if (!stats) return counts
+  const add = (bucket: EscapeBucketCounts): void => {
+    for (const [slug, entry] of Object.entries(bucket.byFamily)) {
+      counts.set(slug, (counts.get(slug) ?? 0) + (Number.isFinite(entry.count) ? entry.count : 0))
+    }
+  }
+  add(stats.historicalRollup)
+  for (const bucket of Object.values(stats.recentDailyBuckets)) add(bucket)
+  return counts
+}
+
+function toRow(summary: ClassSummary, root: string, cold: ReadonlyMap<string, number>): ClassRow {
   const ledger = loadClassLedger(root)
   const def = ledger.families[summary.slug] ?? {}
   return {
@@ -77,6 +93,7 @@ function toRow(summary: ClassSummary, root: string): ClassRow {
     status: def.status ?? 'live',
     registered: summary.registered,
     count: summary.count,
+    allTimeCount: summary.count + (cold.get(summary.slug) ?? 0),
     rounds: summary.rounds,
     dates: summary.dates,
     regressionFiles: summary.regressionFiles,
@@ -134,7 +151,7 @@ function formatRows(rows: readonly ClassRow[]): string {
   for (const row of rows.filter(item => item.slug !== 'unmapped')) {
     lines.push(
       `- ${row.slug}: cards=${row.count} rounds=${row.rounds} dates=${row.dates.join('/') || '-'} `
-      + `status=${row.status} owner=${row.owner} asset=${row.asset}`,
+      + `allTime=${row.allTimeCount} status=${row.status} owner=${row.owner} asset=${row.asset}`,
     )
     lines.push(`  cards: ${cap(row.cardIds, 8)}`)
     if (row.regressionFiles.length > 0) lines.push(`  regression files: ${cap(row.regressionFiles, 5)}`)
@@ -176,6 +193,7 @@ function main(argv: readonly string[]): number {
     return 0
   }
   const root = repoRoot()
+  const cold = coldFamilyCounts(root)
   if (args.card) {
     const report = cardReport(root, args.card)
     process.stdout.write(args.json ? `${JSON.stringify(report, null, 2)}\n` : `${formatCard(report)}\n`)
@@ -183,7 +201,7 @@ function main(argv: readonly string[]): number {
   }
   const summaries = summarizeClasses(root)
   const ledger = loadClassLedger(root)
-  let rows = [...summaries.values()].map(summary => toRow(summary, root))
+  let rows = [...summaries.values()].map(summary => toRow(summary, root, cold))
   // a registered class with no card yet is still inspectable
   for (const [slug, def] of Object.entries(ledger.families)) {
     if (summaries.has(slug)) continue
@@ -195,6 +213,7 @@ function main(argv: readonly string[]): number {
       status: def.status ?? 'live',
       registered: true,
       count: 0,
+      allTimeCount: cold.get(slug) ?? 0,
       rounds: 0,
       dates: [],
       regressionFiles: [],

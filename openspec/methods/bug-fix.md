@@ -88,6 +88,8 @@ the same lines the gate reads (`tools/backlog/defect-class.ts`):
 
 - `- 类别: <family slug>` — must equal frontmatter `family`
 - `- 第几轮: <n>` — must equal the ledger; a wrong belief is a red, not a pass
+- `- 前提证伪: <observation>` — required from round 2: name what falsifies the
+  previous round's premise, not just the next syntax case
 - `- 升格: <none | input-space-matrix | fault-matrix | pbt | differential-oracle | mutant | single-owner>`
 - `- 升格资产: <path>` — required unless `升格` is `none`; the path must exist
 - `- 局部补丁理由: <why this round cannot delete the duplicated fact>` — required

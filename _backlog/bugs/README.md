@@ -37,7 +37,7 @@ Sections: `## 症状`, `## 根因`, `## 复现`, `## 本该红的检查`, `## �
 the section carries evidence, not a second pointer. `## 修复编组` also carries the
 defect-class block (`类别` / `第几轮` / `升格` / `升格资产` / `局部补丁理由`) that
 [`tools/backlog/defect-class.ts`](../../tools/backlog/defect-class.ts) enforces
-from `修就绪` on.
+from `修就绪` on; from round 2 it also requires `前提证伪`.
 
 ## 来源
 

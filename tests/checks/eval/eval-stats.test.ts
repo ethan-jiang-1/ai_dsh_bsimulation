@@ -57,7 +57,14 @@ test('validateEvalManifest pins triple, blocks cache/low-repeat, and catches sam
     evalSetSha: 'b'.repeat(64),
     cacheEnabled: false,
     repeat: 3,
-    judge: { enabled: true, modelSnapshotId: 'anthropic/claude-sonnet-4-2026', calibrated: true },
+    judge: {
+      enabled: true,
+      modelSnapshotId: 'anthropic/claude-sonnet-4-2026',
+      vendor: 'anthropic',
+      blind: true,
+      orderSwap: true,
+      calibrated: true,
+    },
   }
   assert.equal(validateEvalManifest(valid).ok, true)
 
@@ -70,22 +77,52 @@ test('validateEvalManifest pins triple, blocks cache/low-repeat, and catches sam
   assert.equal(normalizeModelFamily('openrouter/deepseek/deepseek-v4.1-flash'), 'deepseek')
   const sameFamily = validateEvalManifest({
     ...valid,
-    judge: { enabled: true, modelSnapshotId: 'openrouter/deepseek/deepseek-chat-2026', calibrated: true },
+    judge: {
+      enabled: true,
+      modelSnapshotId: 'openrouter/deepseek/deepseek-chat-2026',
+      vendor: 'deepseek',
+      blind: true,
+      orderSwap: true,
+      calibrated: true,
+    },
   })
   assert.equal(sameFamily.ok, false)
   assert.match(sameFamily.errors.join('; '), /same-family self-grading forbidden/)
 
   const uncalibrated = validateEvalManifest({
     ...valid,
-    judge: { enabled: true, modelSnapshotId: 'anthropic/claude-sonnet-4', calibrated: false },
+    judge: {
+      enabled: true,
+      modelSnapshotId: 'anthropic/claude-sonnet-4',
+      vendor: 'anthropic',
+      blind: true,
+      orderSwap: true,
+      calibrated: false,
+    },
   })
   assert.equal(uncalibrated.ok, false)
 
   const floatingJudge = validateEvalManifest({
     ...valid,
-    judge: { enabled: true, modelSnapshotId: 'anthropic/claude-latest', calibrated: true },
+    judge: {
+      enabled: true,
+      modelSnapshotId: 'anthropic/claude-latest',
+      vendor: 'anthropic',
+      blind: true,
+      orderSwap: true,
+      calibrated: true,
+    },
   })
   assert.equal(floatingJudge.ok, false)
+
+  for (const field of ['vendor', 'blind', 'orderSwap'] as const) {
+    const missing = validateEvalManifest({
+      ...valid,
+      judge: { ...valid.judge, [field]: undefined },
+    })
+    assert.equal(missing.ok, false, `judge.${field} must be required when judge is enabled`)
+    assert.match(missing.errors.join('; '), new RegExp(`judge\\.${field}`))
+  }
 })
 
 test('summarizeTrialUsage folds turns, steps, retries, latencies, and token usage', () => {

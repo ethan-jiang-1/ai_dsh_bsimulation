@@ -1086,6 +1086,7 @@ function scriptFilesTouched(
   cases: readonly string[],
   depth: number,
   startCwd: string,
+  matcher: ShellPathMatcher | null = null,
 ): { readonly touched: boolean; readonly entry: ProtectedFile | null } | null {
   const scriptBase = cases.find(c => curDir === c || curDir.startsWith(`${c}${path.sep}`)) ?? cases[0] ?? curDir
   for (const file of shellScriptFilesOfStatement(statement, rawCommand, curDir, scriptBase, startCwd)) {
@@ -1097,7 +1098,7 @@ function scriptFilesTouched(
       continue
     }
     if (SHELLS.has(file.head) || file.head === 'source' || file.head === '.') {
-      const nested = shellCommandTouchesProtected(file.content, depth + 1, curDir, cases)
+      const nested = shellCommandTouchesProtected(file.content, depth + 1, curDir, cases, matcher)
       if (nested.touched) return nested
       continue
     }
@@ -1134,6 +1135,7 @@ function statementTouchesProtected(
   rawCommand = '',
   depth = 0,
   startCwd = curDir,
+  matcher: ShellPathMatcher | null = null,
 ): { readonly touched: boolean; readonly entry: ProtectedFile | null } {
   const withoutSources = statement.filter((word, index) => {
     if (!/^<?$/.test(word) && !/^\d*<$/.test(word)) return true
@@ -1142,7 +1144,7 @@ function statementTouchesProtected(
   const directMatch = resolvedStatementMatch(statement, curDir, cases)
   if (directMatch !== null) return { touched: true, entry: directMatch }
   const { head, args } = statementHead(statement)
-  const scriptHit = scriptFilesTouched(statement, rawCommand, curDir, cases, depth, startCwd)
+  const scriptHit = scriptFilesTouched(statement, rawCommand, curDir, cases, depth, startCwd, matcher)
   if (scriptHit !== null) return scriptHit
   if (head === 'ln' && args.some(arg => /^-[a-zA-Z]*s/.test(arg)) && curDir !== '') {
     const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
@@ -1190,6 +1192,8 @@ function statementTouchesProtected(
   }
   const mentions = mentionsProtectedPath(statement.join(' '))
     || mentionsProtectedPath(withoutSources.join(' '))
+    || matcher?.(statement, curDir) === true
+    || matcher?.(withoutSources, curDir) === true
   if (!mentions) return { touched: false, entry: null }
   if (classifyStatement(statement, curDir, cases) === 'read') return { touched: false, entry: null }
   // Re-classify with `<` sources removed: `xxd -r -p < plan` reads stdin.
@@ -1202,11 +1206,15 @@ interface ShellMatchResult {
   readonly entry: ProtectedFile | null
 }
 
+/** An optional path matcher for a second fence (for example the role-owned paths). */
+export type ShellPathMatcher = (statement: readonly string[], curDir: string) => boolean
+
 function shellCommandTouchesProtected(
   command: string,
   depth = 0,
   initialCwd = '',
   cases: readonly string[] = [],
+  matcher: ShellPathMatcher | null = null,
 ): ShellMatchResult {
   if (depth > 3) return { touched: true, entry: null }
   if (hasOpaqueShellMetasyntax(command)) return { touched: true, entry: null }
@@ -1218,7 +1226,7 @@ function shellCommandTouchesProtected(
   // from desynchronising the substitution scanner (BUG-915).
   const { bodies, sanitized } = scanNestedSubstitutions(shellCodeOnly(normalized))
   for (const body of bodies) {
-    const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases)
+    const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases, matcher)
     if (nested.touched) return nested
   }
   const heredocParts = shellHeredocParts(normalized)
@@ -1229,14 +1237,14 @@ function shellCommandTouchesProtected(
     let evalStmt = statement
     if (script !== null) {
       if (shellScriptIsDynamic(script)) return { touched: true, entry: null }
-      const nested = shellCommandTouchesProtected(script, depth + 1, curDir, cases)
+      const nested = shellCommandTouchesProtected(script, depth + 1, curDir, cases, matcher)
       if (nested.touched) return nested
       evalStmt = statement.map(word => (word === script ? '__SCRIPT__' : word))
     }
     const evalScript = evalScriptOf(evalStmt)
     if (evalScript !== null) {
       if (shellScriptIsDynamic(evalScript)) return { touched: true, entry: null }
-      const nested = shellCommandTouchesProtected(evalScript, depth + 1, curDir, cases)
+      const nested = shellCommandTouchesProtected(evalScript, depth + 1, curDir, cases, matcher)
       if (nested.touched) return nested
       evalStmt = redirectOnlyWords(evalStmt)
     }
@@ -1253,12 +1261,12 @@ function shellCommandTouchesProtected(
         // substitutions run even though the body is not outer shell code.
         if (!part.quoted) {
           for (const body of shellHeredocSubstitutions(part.body)) {
-            const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases)
+            const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases, matcher)
             if (nested.touched) return nested
           }
         }
         if (SHELLS.has(heredocHead) && script === null) {
-          const nested = shellCommandTouchesProtected(part.body, depth + 1, curDir, cases)
+          const nested = shellCommandTouchesProtected(part.body, depth + 1, curDir, cases, matcher)
           if (nested.touched) return nested
         }
       }
@@ -1269,7 +1277,7 @@ function shellCommandTouchesProtected(
       if (target) curDir = canonicalPath(path.resolve(curDir, expandHome(target)))
       if (redirectTargets(evalStmt).length === 0) continue
     }
-    const hit = statementTouchesProtected(evalStmt, curDir, cases, normalized, depth, initialCwd)
+    const hit = statementTouchesProtected(evalStmt, curDir, cases, normalized, depth, initialCwd, matcher)
     if (hit.touched) return hit
   }
   // A pipeline hands the path to a consumer in another stage
@@ -1294,11 +1302,25 @@ function shellCommandTouchesProtected(
       if (index !== 1) return { touched: true, entry: null }
       const text = shellStageOutputText(stages[0] ?? '', curDir)
       if (text === null) return { touched: true, entry: null }
-      const nested = shellCommandTouchesProtected(text, depth + 1, curDir, cases)
+      const nested = shellCommandTouchesProtected(text, depth + 1, curDir, cases, matcher)
       if (nested.touched) return nested
     }
   }
   return { touched: false, entry: null }
+}
+
+/**
+ * Run the same shell traversal with an additional path predicate. The role
+ * guard uses this to fail closed on worker-owned paths without growing a
+ * second Bash grammar model (R-060).
+ */
+export function shellCommandMatchesPath(
+  command: string,
+  cwd: string,
+  cases: readonly string[],
+  matcher: ShellPathMatcher,
+): boolean {
+  return shellCommandTouchesProtected(command, 0, cwd, cases, matcher).touched
 }
 
 /** `DSH_HOME=<dir> bsim ...`: the product's own home, re-pointed by the caller. */

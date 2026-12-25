@@ -208,7 +208,7 @@ test('appendDecision names each invalid type, option, owner, digest, and phase',
   for (const [input, pattern] of cases) {
     assert.throws(() => appendDecision(runDir, input), pattern)
   }
-  mutateState(runDir, (state) => { state.phase = 'closed' })
+  mutateState(runDir, (state) => { state.phase = 'closed'; state.status = 'closed_unpublished' })
   assert.throws(() => appendDecision(runDir, { type: 'frame_run', option: 'confirm' }), /closed run/)
   mutateState(runDir, (state) => { state.phase = 'intake'; state.status = 'superseded' })
   assert.throws(() => appendDecision(runDir, { type: 'frame_run', option: 'confirm' }), /superseded/)

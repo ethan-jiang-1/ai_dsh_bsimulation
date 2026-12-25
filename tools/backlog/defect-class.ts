@@ -435,6 +435,7 @@ export interface ClassClaim {
   escalation: string | null
   escalationAsset: string | null
   localReason: string | null
+  premise: string | null
 }
 
 /** The closed set of escalations; `none` is the only local-patch answer. */
@@ -481,6 +482,7 @@ export function readClassClaim(text: string): ClassClaim {
     escalation: classField(body, '升格'),
     escalationAsset: classField(body, '升格资产'),
     localReason: classField(body, '局部补丁理由'),
+    premise: classField(body, '前提证伪'),
   }
 }
 
@@ -613,6 +615,11 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
   }
 
   if (actual >= 2) {
+    if (!claim.premise?.trim()) {
+      errors.push(
+        `class "${slug}" is in round ${actual}; ## 修复编组 needs \`- 前提证伪: <the observation that falsifies the previous premise>\``,
+      )
+    }
     if (claim.escalation === null) {
       errors.push(
         `class "${slug}" is in round ${actual}; ## 修复编组 needs \`- 升格: <${ESCALATIONS.join(' | ')}>\``,
@@ -637,6 +644,14 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
         errors.push(
           `## 修复编组 升格资产 ${assetProblem}; an escalation must point at a repo-relative file that exists `
           + `(for 升格 "${claim.escalation.replaceAll('`', '').trim()}")`,
+        )
+      } else if (claim.escalation.replaceAll('`', '').trim() !== 'mutant'
+        && !/^tests\/.+\.(?:spec|e2e|entry|test|vitest)\.(?:ts|tsx|mjs|cjs|js)$/i.test(
+          claim.escalationAsset?.replaceAll('`', '').trim() ?? '',
+        )) {
+        errors.push(
+          `## 修复编组 升格资产 "${claim.escalationAsset}" must be a test file under tests/ `
+          + '(or the mutant runner for `升格: mutant`)',
         )
       }
     }

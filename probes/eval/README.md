@@ -38,3 +38,10 @@ a metamorphic divergence are still zero-tolerance. `--compare` prints
 1 = blocked); `summarizeSliceTrials` reports a 95% Wilson interval
 (`passRateLow` / `passRateHigh`) beside each point estimate. Reports without
 trial counts (`n` / `passedCount`) cannot be judged and are inconclusive.
+
+An enabled LLM judge must pin its exact `modelSnapshotId`, declare its matching
+`vendor` (different from the subject), set `blind: true` and `orderSwap: true`,
+and be `calibrated: true`. The deterministic hygiene guard also rejects
+`eval|test|judge|score|benchmark|candidate|selfcheck` and harness-specific path
+tokens in model-visible prompts, session ids, overlay files, and workspace
+paths; every suite keeps at least one unrelated `negative_control` slice.

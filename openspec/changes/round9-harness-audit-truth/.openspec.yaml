@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-25
+skip_specs: true
+x-conforms-to:
+  - "platform/host-boundary::The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()"
+  - "run/protocol::Phases advance only through bsim"
+x-schema-rev: 4

@@ -155,6 +155,7 @@ test('an unknown candidate disposition option fails the final gate instead of sk
   const stateFile = path.join(runDir, 'state.json')
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Record<string, unknown>
   state.phase = 'closed'
+  state.status = 'closed_unpublished'
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`)
   edit(path.join(runDir, 'deliverables/FINAL.md'), text => text
     .replace(/^- outcome_kind: .*$/m, '- outcome_kind: rejected'))

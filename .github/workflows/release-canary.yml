@@ -80,6 +80,10 @@ jobs:
     needs: changes
     runs-on: macos-latest
     timeout-minutes: 30
+    env:
+      # A push has no GITHUB_BASE_REF. Use the exact pre-push commit for the
+      # baseline ratchet; workflow_dispatch/tag falls back to HEAD~1 in the guard.
+      BSIM_BASELINE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       # BUG-716: `surface` treats every retired path as tracked on a shallow repo,
       # and the change-impact resolution looks its baseline up with `git log`.

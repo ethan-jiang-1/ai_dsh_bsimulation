@@ -101,7 +101,7 @@ export function phaseSkill(state: RunState, facts: CompassFacts = {}): string | 
     }
     return 'synthesize'
   }
-  if (state.phase === 'closed') return state.status === 'accepted_working_view' ? null : 'deliver'
+  if (state.phase === 'closed') return state.status === 'closed_unpublished' ? 'deliver' : null
   return SKILL[state.phase] ?? null
 }
 

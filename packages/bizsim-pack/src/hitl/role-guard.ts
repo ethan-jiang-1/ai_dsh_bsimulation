@@ -35,6 +35,7 @@ import {
   askTimeoutDecision,
   checkpointAskDecision,
   shellEgressDecision,
+  shellCommandMatchesPath,
   webEgressDecision,
   type PolicyDenyDecision,
 } from './egress.ts'
@@ -58,6 +59,7 @@ const VALIDATOR_ENCLOSING_DIRS_RE = new RegExp(
 const PEV_VALIDATE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md$/i
 const PEV_EXECUTE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/EXECUTE\.md$/i
 const FINAL_DELIVERABLE_RE = /^deliverables\/FINAL[^/]*\.md$/i
+const WORKER_OWNED_PATH_RE = /^(?:panel\/verdicts(?:\/.*)?|(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md)$/i
 
 /** Host context accepted by `installHostToolGuards` and `evaluateHostToolGuard`. */
 export type HostRoleGuardContext = BizSimToolsHostContext & HostLoggerContext
@@ -174,6 +176,15 @@ function caseTargetHits(
     }
   }
   return hits
+}
+
+/** A statement names a worker-owned verdict or validator artifact after tokenization. */
+function statementMentionsWorkerOwnedPath(
+  statement: readonly string[],
+  cwd: string,
+  cases: readonly string[],
+): boolean {
+  return caseTargetHits(statement, cwd, cases).some(hit => WORKER_OWNED_PATH_RE.test(hit.rel))
 }
 
 function isFinalH2Unlocked(caseDir: string): boolean {
@@ -451,6 +462,15 @@ function evaluateLeadBoundary(
       return makeDeny(
         BIZSIM_ERROR_CODES.MINEFIELD_ROLE_WRITE,
         `role write denied: Lead cannot write an unresolved shell path ${unresolved[0]}`,
+      )
+    }
+    if (shellCommandMatchesPath(command, shellCwd, info.cases, (words, cwd) => (
+      statementMentionsWorkerOwnedPath(words, cwd, info.cases)
+    ))) {
+      return makeDeny(
+        BIZSIM_ERROR_CODES.MINEFIELD_ROLE_WRITE,
+        'role write denied: Lead cannot write a worker-owned panel/verdicts or PEV VALIDATE artifact '
+        + 'through an unmodelled shell writer; use the worker preset or the governed bsim CLI',
       )
     }
   }

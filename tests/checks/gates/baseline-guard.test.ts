@@ -38,7 +38,7 @@ interface SampleBaselines {
   }
   complexity: {
     max: number
-    allow: Record<string, { limit: number; reason: string; owner: string; expires: string }>
+    allow: Record<string, { limit: number; reason: string; owner: string; approver: string; expires: string }>
   }
   lintRuleset: {
     format: number
@@ -51,8 +51,14 @@ interface SampleBaselines {
 }
 
 /** A dated, owned allowlist entry: the only shape the guards accept. */
-function debt(limit: number, expires = '2027-03-31'): { limit: number; reason: string; owner: string; expires: string } {
-  return { limit, reason: 'decision table split needs a product change', owner: 'human:bowhead', expires }
+function debt(limit: number, expires = '2027-03-31'): { limit: number; reason: string; owner: string; approver: string; expires: string } {
+  return {
+    limit,
+    reason: 'decision table split needs a product change',
+    owner: 'human:bowhead',
+    approver: 'human:bowhead',
+    expires,
+  }
 }
 
 function sampleBaselines(): SampleBaselines {
@@ -470,6 +476,56 @@ test('a declared pull-request base that is missing warns instead of comparing HE
   } finally {
     if (savedPr === undefined) delete process.env.GITHUB_BASE_REF
     else process.env.GITHUB_BASE_REF = savedPr
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('a GitHub push without a PR base compares the committed baseline to the previous commit, not HEAD', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-push-'))
+  const saved = {
+    gh: process.env.GITHUB_ACTIONS,
+    base: process.env.BSIM_BASELINE_BASE,
+    pr: process.env.GITHUB_BASE_REF,
+  }
+  delete process.env.GITHUB_ACTIONS
+  delete process.env.BSIM_BASELINE_BASE
+  delete process.env.GITHUB_BASE_REF
+  try {
+    const git = (args: readonly string[]): string =>
+      execFileSync('git', args, { cwd: tmp, encoding: 'utf8', stdio: 'pipe' })
+    git(['init'])
+    git(['config', 'user.email', 'test@example.com'])
+    git(['config', 'user.name', 'Test'])
+    const base = sampleBaselines()
+    for (const [key, rel] of Object.entries(BASELINE_PATHS) as Array<[keyof SampleBaselines, string]>) {
+      const abs = path.join(tmp, rel)
+      fs.mkdirSync(path.dirname(abs), { recursive: true })
+      fs.writeFileSync(abs, `${JSON.stringify(base[key], null, 2)}\n`, 'utf8')
+    }
+    git(['add', '-A'])
+    git(['commit', '-m', 'base'])
+
+    const relaxed = structuredClone(base.coverage)
+    const relaxedFile = relaxed.files['packages/bizsim-pack/src/lib/a.ts']
+    assert.ok(relaxedFile)
+    relaxedFile.maxUncovered = 44
+    fs.writeFileSync(path.join(tmp, BASELINE_PATHS.coverage), `${JSON.stringify(relaxed, null, 2)}\n`, 'utf8')
+    git(['add', '-A'])
+    git(['commit', '-m', 'relax'])
+
+    process.env.GITHUB_ACTIONS = 'true'
+    const result = checkBaselineGuard(tmp)
+    assert.equal(result.base, 'HEAD~1')
+    assert.equal(result.baseSource, 'ci-previous')
+    assert.equal(result.ok, false, 'a committed push relaxation must not compare HEAD with itself')
+    assert.match(result.errors.join('\n'), /maxUncovered raised 4 -> 44/)
+  } finally {
+    if (saved.gh === undefined) delete process.env.GITHUB_ACTIONS
+    else process.env.GITHUB_ACTIONS = saved.gh
+    if (saved.base === undefined) delete process.env.BSIM_BASELINE_BASE
+    else process.env.BSIM_BASELINE_BASE = saved.base
+    if (saved.pr === undefined) delete process.env.GITHUB_BASE_REF
+    else process.env.GITHUB_BASE_REF = saved.pr
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })

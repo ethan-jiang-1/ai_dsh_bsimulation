@@ -68,6 +68,7 @@ function groupingBlock({
     `- 类别: ${slug}`,
     `- 第几轮: ${round}`,
     `- 升格: ${escalation}`,
+    ...(round >= 2 ? ['- 前提证伪: the previous premise was falsified by a counterexample'] : []),
     ...(asset ? [`- 升格资产: ${asset}`] : []),
     ...(reason ? [`- 局部补丁理由: ${reason}`] : []),
     '',

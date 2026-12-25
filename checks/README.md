@@ -67,6 +67,8 @@ tracked source and test files (with zero-tolerance, no debt JSON).
 separate) against `max` in `checks/quality/complexity-budget.json`. The
 allowlist there is the debt register: an entry may not grow, may not name a
 missing function, and must be removed once the function is under the budget.
+Every entry also carries a reason, a `human:<name>` owner and approver, and an
+expiry date; an expired or unapproved entry is red.
 
 `surface` keeps the maintenance-surface promise equal to the tree: each face root
 (`checks/` judge, `probes/` show, `tools/` operate) must state the same position in

@@ -152,6 +152,9 @@ test('rejects a Bedrock-style same-family judge id as same-family self-grading',
     judge: {
       enabled: true,
       modelSnapshotId: 'bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0',
+      vendor: 'anthropic',
+      blind: true,
+      orderSwap: true,
       calibrated: true,
     },
   })
@@ -161,7 +164,14 @@ test('rejects a Bedrock-style same-family judge id as same-family self-grading',
   const crossFamily = validateEvalManifest({
     ...VALID_MANIFEST,
     modelSnapshotId: 'anthropic/claude-sonnet-4-2026',
-    judge: { enabled: true, modelSnapshotId: 'openai/gpt-5-2026', calibrated: true },
+    judge: {
+      enabled: true,
+      modelSnapshotId: 'openai/gpt-5-2026',
+      vendor: 'openai',
+      blind: true,
+      orderSwap: true,
+      calibrated: true,
+    },
   })
   assert.equal(crossFamily.ok, true, crossFamily.errors.join('; '))
 })

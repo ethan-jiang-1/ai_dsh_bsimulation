@@ -29,7 +29,11 @@ function card(root: string, rel: string, body: string): string {
   return write(root, rel, body)
 }
 
-const READY_CARD = (family: string, grouping: string, opened = '2026-12-23'): string => `---
+const READY_CARD = (family: string, grouping: string, opened = '2026-12-23'): string => {
+  const premise = /第几轮:\s*(?:[2-9]|\d{2,})/.test(grouping) && !grouping.includes('前提证伪')
+    ? '\n- 前提证伪: the prior premise was falsified by a counterexample'
+    : ''
+  return `---
 status: 调查中
 opened: ${opened}
 severity: P1
@@ -43,12 +47,13 @@ family: ${family}
 
 r
 
-${grouping}
+${grouping}${premise}
 
 ## 修好判据
 
 - 永久回归: tests/a.spec.ts :: r
 `
+}
 
 test('a class key is mechanism-named: wave, date, ticket and shape tokens are refused', () => {
   assert.equal(classSlugProblem('shell-guard-parsegap'), null)
@@ -201,6 +206,17 @@ r
   assert.deepEqual(
     errorsFor('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: differential-oracle\n- 升格资产: tests/hitl/bash-differential.e2e.ts\n'),
     [],
+  )
+  const noPremise = READY_CARD('fam-a', '## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: differential-oracle\n- 升格资产: tests/hitl/bash-differential.e2e.ts\n')
+    .replace('\n- 前提证伪: the prior premise was falsified by a counterexample', '')
+  assert.match(
+    classGateErrors(root, { id: 'BUG-907', text: noPremise, fm: { family: 'fam-a', opened: '2026-12-23' }, status: '修就绪' }).join('; '),
+    /前提证伪/,
+  )
+  write(root, 'docs/readme.md', '# not a test\n')
+  assert.match(
+    errorsFor('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: differential-oracle\n- 升格资产: docs/readme.md\n').join('; '),
+    /must be a test file under tests\//,
   )
   assert.deepEqual(errorsFor('## 修复编组\n- 类别: fam-a\n- 第几轮: 3\n- 升格: differential-oracle\n- 升格资产: tests/hitl/bash-differential.e2e.ts\n'), [
     '## 修复编组 needs `- 编组: <solo | cluster>`',
@@ -415,10 +431,18 @@ test('the probe prints the round a card must declare and exits 2 on an unknown c
 
   const json = spawnSync(process.execPath, [cli, '--slug', 'workspace-boundary-missing', '--json'], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(json.status, 0, json.stderr)
-  const parsed = JSON.parse(json.stdout) as { classes: Array<{ slug: string; rounds: number; cardIds: string[] }> }
+  const parsed = JSON.parse(json.stdout) as {
+    classes: Array<{ slug: string; rounds: number; cardIds: string[]; count: number; allTimeCount: number }>
+  }
   assert.equal(parsed.classes.length, 1)
   assert.equal(parsed.classes[0]?.slug, 'workspace-boundary-missing')
   assert.ok((parsed.classes[0]?.cardIds.length ?? 0) >= 1)
+  assert.ok((parsed.classes[0]?.allTimeCount ?? 0) >= (parsed.classes[0]?.count ?? 0))
+
+  const shell = spawnSync(process.execPath, [cli, '--slug', 'host-grammar-parsegap', '--json'], { cwd: ROOT, encoding: 'utf8' })
+  assert.equal(shell.status, 0, shell.stderr)
+  const shellRows = JSON.parse(shell.stdout) as { classes: Array<{ count: number; allTimeCount: number }> }
+  assert.ok((shellRows.classes[0]?.allTimeCount ?? 0) > (shellRows.classes[0]?.count ?? 0), 'cold pruned cards must be visible as allTimeCount')
 
   // the analyzer writes nothing
   const before = fs.readdirSync(path.join(ROOT, 'probes/analyze')).sort()

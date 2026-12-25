@@ -46,6 +46,7 @@ family: none
      第 2 轮起必须写 `升格`（或 `局部补丁理由`）；第 3 轮起局部补丁直接拒绝。 -->
 - 类别: <family slug>
 - 第几轮: <n>
+- 前提证伪: <required from round 2: the observation that falsifies the previous premise>
 - 升格: <none | input-space-matrix | fault-matrix | pbt | differential-oracle | mutant | single-owner>
 - 升格资产: <path; required unless 升格 is none>
 - 局部补丁理由: <why this round cannot delete the duplicated fact; required when 升格 is none>

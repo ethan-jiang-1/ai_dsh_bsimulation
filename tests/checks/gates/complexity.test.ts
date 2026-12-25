@@ -12,6 +12,7 @@ function debt(limit: number, extra: Record<string, string> = {}): ComplexityAllo
     limit,
     reason: 'the decision table cannot be split without a product change',
     owner: 'human:bowhead',
+    approver: 'human:bowhead',
     expires: '2027-03-31',
     ...extra,
   }
@@ -102,7 +103,7 @@ test('a bare-number allowlist entry is refused: an undated, unowned debt', () =>
   // `complexityProblems` takes an unknown budget on purpose: this is the shape a
   // pre-object ledger still has on disk.
   const errors = complexityProblems(rows, { max: 3, allow: { 'busy.mjs::busy': 5 } })
-  assert.match(errors.join('\n'), /must be \{ limit, reason, owner, expires \}/)
+  assert.match(errors.join('\n'), /must be \{ limit, reason, owner, approver, expires \}/)
 })
 
 test('an allowlist entry needs an owner and an expiry, and an expired one is red', () => {
@@ -118,4 +119,10 @@ test('an allowlist entry needs an owner and an expiry, and an expired one is red
     { now: '2026-12-23' },
   )
   assert.match(expired.join('\n'), /expired on 2020-01-01/)
+
+  const noApprover = complexityProblems(
+    rows,
+    { max: 3, allow: { 'busy.mjs::busy': { ...debt(5), approver: '' } } },
+  )
+  assert.match(noApprover.join('\n'), /needs an approver \(human:<name>\)/)
 })

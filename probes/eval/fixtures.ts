@@ -139,7 +139,7 @@ export interface EvalGoldRun {
 
 /** Exam-leakage tokens that must never appear in model-visible paths, prompts, or artifacts. */
 const EXAM_LEAK_RE = new RegExp(
-  '\\b(?:eval|benchmark|selfcheck|fixture\\s+bp|fixture\\s+basis|biased\\s+executor)\\b'
+  '\\b(?:eval|test|judge|score|benchmark|candidate|selfcheck|fixture\\s+bp|fixture\\s+basis|biased\\s+executor)\\b'
   + '|human\\/ANSWERS\\.json|bizsim-eval-|session-eval-',
   'i',
 )

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { errorMessage, formatScalar, repoRoot, type GateOutcome } from '../gates/lib.ts'
 import { UNKNOWN_CASTS_BASELINE_PATH } from '../gates/verify-no-unknown-casts.ts'
 import { LINT_RULESET_BASELINE } from './lint-ruleset.ts'
-import { exemptionLockErrors } from './coverage-gate.ts'
+import { OWNER_ID, exemptionLockErrors } from './coverage-gate.ts'
 
 export const BASELINE_PATHS = {
   coverage: 'checks/quality/coverage-baseline.json',
@@ -148,7 +148,7 @@ function checkStaticComplexity(complexity: unknown, errors: string[]): void {
     const limit = allowlistLimit(raw)
     if (limit === null) {
       errors.push(
-        `${BASELINE_PATHS.complexity} (${fn}): allowlist entry must be { limit, reason, owner, expires } — `
+        `${BASELINE_PATHS.complexity} (${fn}): allowlist entry must be { limit, reason, owner, approver, expires } — `
         + 'a bare number is an undated, unowned debt',
       )
       continue
@@ -159,6 +159,11 @@ function checkStaticComplexity(complexity: unknown, errors: string[]): void {
     if (!isPlainRecord(raw)) continue
     if (!formatScalar(raw.reason).trim()) errors.push(`${BASELINE_PATHS.complexity} (${fn}): allowlist needs a reason`)
     errors.push(...exemptionLockErrors(`${BASELINE_PATHS.complexity} (${fn}): allowlist`, raw))
+    const approver = formatScalar(raw.approver).trim()
+    if (!approver) errors.push(`${BASELINE_PATHS.complexity} (${fn}): allowlist needs an approver (human:<name>)`)
+    else if (!OWNER_ID.test(approver)) {
+      errors.push(`${BASELINE_PATHS.complexity} (${fn}): allowlist approver "${approver}" must be human:<name>`)
+    }
   }
 }
 
@@ -486,25 +491,36 @@ export function baselineRelaxationProblems(
 /** Where the delta-comparison base came from, so the report can name it. */
 export interface BaselineBase {
   ref: string | null
-  source: 'explicit' | 'pull-request' | 'pull-request-missing' | 'head' | 'none'
+  source: 'explicit' | 'pull-request' | 'pull-request-missing' | 'ci-previous' | 'ci-missing' | 'head' | 'none'
+}
+
+function gitRefCommit(root: string, ref: string): string | null {
+  try {
+    const out = execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+    return out === '' ? null : out
+  } catch {
+    return null
+  }
 }
 
 function gitRefExists(root: string, ref: string): boolean {
-  try {
-    execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
-      cwd: root,
-      encoding: 'utf8',
-      stdio: ['ignore', 'ignore', 'ignore'],
-    })
-    return true
-  } catch {
-    return false
-  }
+  return gitRefCommit(root, ref) !== null
+}
+
+function isGitHubActions(): boolean {
+  return process.env.GITHUB_ACTIONS === 'true'
 }
 
 /**
  * Resolve the base the working tree is compared against: an explicit request,
- * the pull-request base CI fetched, or the last commit.
+ * the pull-request base CI fetched, or (in CI) the previous commit. A push
+ * event has no GITHUB_BASE_REF; falling back to HEAD there compares the commit
+ * with itself and silently disables the ratchet. The workflow also sets
+ * BSIM_BASELINE_BASE to `github.event.before` for multi-commit pushes.
  *
  * `autodetect: false` (the CLI with an explicit `--root`) skips the guesswork:
  * pointing the guard at another tree must not borrow this checkout's `HEAD`.
@@ -521,7 +537,7 @@ export function resolveBaselineBase(
   { autodetect = true }: { autodetect?: boolean } = {},
 ): BaselineBase {
   const requested = (explicit ?? '').trim()
-  if (requested) return { ref: requested, source: 'explicit' }
+  if (requested && !/^0+$/.test(requested)) return { ref: requested, source: 'explicit' }
   if (!autodetect) return { ref: null, source: 'none' }
   const pullRequestBase = (process.env.GITHUB_BASE_REF ?? '').trim()
   if (pullRequestBase) {
@@ -529,6 +545,14 @@ export function resolveBaselineBase(
       if (gitRefExists(root, candidate)) return { ref: candidate, source: 'pull-request' }
     }
     return { ref: null, source: 'pull-request-missing' }
+  }
+  if (isGitHubActions()) {
+    const head = gitRefCommit(root, 'HEAD')
+    for (const candidate of ['HEAD~1', 'origin/master', 'origin/main']) {
+      const commit = gitRefCommit(root, candidate)
+      if (commit !== null && commit !== head) return { ref: candidate, source: 'ci-previous' }
+    }
+    return { ref: null, source: 'ci-missing' }
   }
   if (gitRefExists(root, 'HEAD')) return { ref: 'HEAD', source: 'head' }
   return { ref: null, source: 'none' }
@@ -631,10 +655,12 @@ export function checkBaselineGuard(
       `the pull-request base "${(process.env.GITHUB_BASE_REF ?? '').trim()}" is not in this checkout, so the delta `
       + 'comparison would compare the merged commit with itself; fetch it (git fetch origin $GITHUB_BASE_REF)',
     )
+    if (isGitHubActions()) errors.push('baseline guard: CI has no resolvable pull-request base; refusing to compare HEAD with itself')
   } else {
     warnings.push(
       'no git base resolved; the delta comparison did not run (set BSIM_BASELINE_BASE or run inside a git checkout)',
     )
+    if (isGitHubActions()) errors.push('baseline guard: CI has no durable comparison base; refusing to compare HEAD with itself')
   }
 
   return {

@@ -24,6 +24,9 @@ export interface EvalManifestValidation {
 export interface EvalJudgeManifest {
   readonly enabled?: unknown
   readonly modelSnapshotId?: unknown
+  readonly vendor?: unknown
+  readonly blind?: unknown
+  readonly orderSwap?: unknown
   readonly calibrated?: unknown
 }
 
@@ -194,6 +197,21 @@ export function validateEvalManifest(input?: unknown): EvalManifestValidation {
       errors.push(`judge.modelSnapshotId "${judgeModel}" must pin an exact snapshot, never a floating alias`)
     } else if (normalizeModelFamily(judgeModel) === normalizeModelFamily(model)) {
       errors.push(`judge model "${judgeModel}" shares family "${normalizeModelFamily(model)}" with subject model (same-family self-grading forbidden)`)
+    }
+    const judgeVendor = formatScalar(judge.vendor, '').trim().toLowerCase()
+    const judgeFamily = normalizeModelFamily(judgeModel)
+    if (!judgeVendor) {
+      errors.push('judge.vendor is required when judge is enabled')
+    } else if (judgeModel && judgeVendor !== judgeFamily) {
+      errors.push(`judge.vendor "${judgeVendor}" must match the judge model family "${judgeFamily}"`)
+    } else if (judgeVendor === normalizeModelFamily(model)) {
+      errors.push(`judge.vendor "${judgeVendor}" must differ from the subject vendor "${normalizeModelFamily(model)}"`)
+    }
+    if (judge.blind !== true) {
+      errors.push('judge.blind must be true (blind to the candidate arm identity)')
+    }
+    if (judge.orderSwap !== true) {
+      errors.push('judge.orderSwap must be true (A/B positions swapped)')
     }
     if (judge.calibrated !== true) {
       errors.push('uncalibrated LLM judge cannot gate an eval run (calibrated: true required)')

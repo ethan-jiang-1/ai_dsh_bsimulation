@@ -371,6 +371,7 @@ test('trace gate requires a completed run goal at close', () => {
   const stateFile = path.join(runDir, 'state.json')
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as RunState
   state.phase = 'closed'
+  state.status = 'closed_unpublished'
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'))
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir)

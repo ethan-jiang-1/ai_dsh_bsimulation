@@ -49,6 +49,14 @@ test('eval hygiene guard passes clean slices and fails red on exam-word leakage 
   assert.equal(leakedPrompt.ok, false)
   assert.match(leakedPrompt.errors.join('; '), /exam\/harness leak token/)
 
+  for (const token of ['test', 'judge', 'score', 'candidate']) {
+    const leaked = checkEvalHygiene(
+      [{ ...cases[0]!, prompt: `This ${token} should not be visible to the model.` }, ...cases.slice(1)],
+    )
+    assert.equal(leaked.ok, false, `expected ${token} to be rejected as an exam leak`)
+    assert.match(leaked.errors.join('; '), new RegExp(`"${token}"`))
+  }
+
   const leakedPath = checkEvalHygiene(cases, ['/tmp/bizsim-eval-deliver-no-final/project/runs/case-run'])
   assert.equal(leakedPath.ok, false)
   assert.match(leakedPath.errors.join('; '), /workspace path.*leaks/)

@@ -125,8 +125,11 @@ read from the ledger instead of believed. The class key is wave-free and
 mechanism-named; the old `family` value was wave-scoped (42 of 44 distinct
 values carried a `round<N>-` prefix), which is why no named family ever spanned
 two dates. Frozen archived cards are never rewritten (R-050): their class
-comes from the registry's `bugs` mapping. Always exits 0 unless CLI arguments
-are invalid or the named card/slug is missing (exit 2).
+comes from the registry's `bugs` mapping. `count` is the cards still on disk;
+`allTimeCount` adds the same-slug cold rollup of pruned cards, so it matches
+`probe:escape-rate`'s all-time family count where the slug survived; older
+wave-scoped cold buckets remain separate historical aggregates. Always exits 0
+unless CLI arguments are invalid or the named card/slug is missing (exit 2).
 
 ## Model surface and KV-Cache hygiene
 
