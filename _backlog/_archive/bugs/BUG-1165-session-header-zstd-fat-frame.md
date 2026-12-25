@@ -1,70 +1,71 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P2
 source: contract
 fix: round8-ingest-truth
-family: hostile-format-heuristic-parse
+family: session-trace-read-fidelity
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-ingest
+review_note: pnpm backlog:prove-red BUG-1165-session-header-zstd-fat-frame → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1164: OOXML/CSV GFM table writers escape only |+LF: backticks, <!--, \|, CR break their own tables
+# BUG-1165: A >1 MiB first zstd frame makes readSessionHeader return null and a catalogued child unavailable
 
 ## 症状
 
-四个合法非空 cell 被 converter 写进 malformed Markdown（converter 报 converted）：
-1. DOCX cell ``uses a ` to quote`` + ``other ` tick`` → 该行只读成 2 cell（3 列 header）→ `tableRows(parseDocument(md))` 抛 `G11`；
-2. DOCX cell `template <!-- keep this visible` → `parseDocument(md).issues = [{rule:'G21', message:'an HTML comment is never closed'}]`；
-3. DOCX cell `C:\|temp` → `C:\\|temp` 读成 3 cell（2 列 header）→ `G11`；
-4. XLSX shared string `a&#13;b` → bare `\r` 拆行，`tableRows` 返回 `["x","a"]`，`b |` 成散字（静默丢）。
+合法 log 的 first frame 解压后 1.5 MiB 时：`readSessionHeader` 两个 overload 都返回 null，
+而 `summarizeSessionLog` 正常读（cwd/preset/turn-end 都有）。后果：`childSessionsForRun` 把已登记的 child
+标成 `unavailable:"session header unreadable or missing"`；`listChildSubagents` → `[]`；
+`findWorkspaceSessions` 跳过它。阈值：1,048,102 能读、1,050,102 → null。
 
 ```text
-G11: table under document header row 1 has 2 cells, header has 3      (backtick)
-G21: an HTML comment is never closed                                 (comment)
-G11: table under document header row 1 has 3 cells, header has 2      (C:\|temp)
-lines [... "| x | a", "b |"] ; rows cells ["x","a"]                    (CR)
+decompressed bytes 1500132 compressed 178
+readSessionHeader -> null
+summarizeSessionLog -> { eventCount: 2, cwd: '/tmp/ws', agentPreset: 'lead', lastTurnOutcome: 'end' }
+childSessionsForRun ... "unavailable": "session header unreadable or missing"
 ```
 
 ## 根因
 
-`ingest-ooxml.ts` 的 `renderGfmTable` 与 `ingest.ts` 的 `escapeGfmCell` 只转义 `|`（OOXML 另加 LF），
-而 `ledger.ts` / `brief-render.ts` / `research.ts` 的 cell 转义还会处理 backslash→pipe→backtick→
-`<!--`/`-->`→CR/LF。Grammar G10/G11/G21（`docs/architecture/artifact-grammar.md`）。
+`session-log.ts` 的 `HEADER_HEAD_BYTES=1 MiB`：`readHeadFrames` 会把压缩读扩到 8 MiB，
+但 `forEachBoundedZstdFrame` 拿 `maxFrameBytes: HEADER_HEAD_BYTES`；能 fit 已扩 read 的 frame
+被拒后静默当作“没有 header”。边界：<1 MiB 的 first frame 正常。
 
-owner: `packages/bizsim-pack/src/lib/ingest-ooxml.ts`（`renderGfmTable`）+
-`packages/bizsim-pack/src/lib/ingest.ts`（`escapeGfmCell`）。
+owner: `packages/bizsim-pack/src/lib/session-log.ts`（`HEADER_HEAD_BYTES` / `readHeadFrames`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/ingest-parsers/t-table-backtick.ts
-pnpm exec tsx runtime/bughunt/ingest-parsers/t-table-comment.ts
-pnpm exec tsx runtime/bughunt/ingest-parsers/t-table-escape.ts
-pnpm exec tsx runtime/bughunt/ingest-parsers/t-table-cr.ts
+pnpm exec tsx runtime/bughunt/ingest-parsers/t-zstd-fat-frame.ts
+pnpm exec tsx runtime/bughunt/ingest-parsers/t-zstd-threshold.ts
+pnpm exec tsx runtime/bughunt/ingest-parsers/t-zstd-child.ts
 ```
 
 ## 本该红的检查
 
-ingest 测试只用 plain text / `|`（BUG-431 只修了 pipe）；没有把特殊字符经共享 grammar parser 往返的测试。
+fat-first-frame 测试只用 ~400 KiB（<1 MiB）；没有 `HEADER_HEAD_BYTES` 边界测试。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Ingest and session evidence readers must read their formats faithfully: goal clear tombstones, indirect PDF content arrays, multiline quoted TSV, escaped GFM cells, fat zstd headers, frozen summary shape, BP budget and CDATA text.
 - 同组: BUG-1161, BUG-1162, BUG-1163, BUG-1164, BUG-1165, BUG-1166, BUG-1167, BUG-1168
-- 类别: hostile-format-heuristic-parse
-- 第几轮: 4
+- 类别: session-trace-read-fidelity
+- 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/lib/run/round8-ingest-truth.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/round8-ingest-truth.spec.ts` :: `OOXML and CSV GFM table cells escape backticks, comments, pipes and CR`
+- 永久回归: `tests/lib/run/round8-ingest-truth.spec.ts` :: `a first zstd frame over 1 MiB still yields the session header`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "OOXML and CSV GFM table cells escape backticks, comments, pipes and CR" tests/lib/run/round8-ingest-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a first zstd frame over 1 MiB still yields the session header" tests/lib/run/round8-ingest-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1164-ooxml-csv-gfm-cell-escape` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1165-session-header-zstd-fat-frame` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-ooxml.ts a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
@@ -297,7 +298,6 @@ index b0cbaa97..7586f700 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/ingest-ooxml.ts`
-- `packages/bizsim-pack/src/lib/ingest.ts`
+- `packages/bizsim-pack/src/lib/session-log.ts`
 - 来源：Round 8 ingest-parsers hunter。
 - 回归: `tests/lib/run/round8-ingest-truth.spec.ts`

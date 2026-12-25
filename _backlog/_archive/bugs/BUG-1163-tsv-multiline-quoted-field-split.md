@@ -1,41 +1,48 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P1
 source: contract
 fix: round8-ingest-truth
 family: hostile-format-heuristic-parse
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-ingest
+review_note: pnpm backlog:prove-red BUG-1163-tsv-multiline-quoted-field-split → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1168: stripXmlComments deletes <!-- --> inside CDATA before CDATA-aware entity decoding runs
+# BUG-1163: TSV quoted fields spanning a newline are split into separate rows again (BUG-1028 regression)
 
 ## 症状
 
-`<w:t><![CDATA[Revenue <!-- prior year --> 10]]></w:t>` 被抽成 `Revenue  10`（CDATA 里的字面文本丢失）。
-期望保留 `Revenue <!-- prior year --> 10`。对照 `<![CDATA[Next line &amp; untouched]]>` 正确保持字面。
-契约 lifecycle spec:101-103（“without XML comments”指真 XML 注释，不是 CDATA 文本）。
+TSV `Widget\t"line one\nline two"\t10` 被拆成两行：
+`| Widget | "line one |  |` 与 `| line two" | 10 |  |`；CSV 对照得到正确的单 cell。
+契约 lifecycle spec:112（`.tsv` conversion）。
 
 ```text
-"Revenue  10\n\nNext line &amp; untouched\n"
+--- csv ---   | Widget | line one line two | 10 |
+--- tsv ---   | Widget | "line one |  |
+              | line two" | 10 |  |
 ```
 
 ## 根因
 
-`ingest-ooxml.ts` 的 `stripXmlComments` 在 raw XML 上扫描、不认识 CDATA；CDATA 感知的 branch 只在后面的
-`decodeXmlEntities` 里。`preprocessDocxXml` 先调 `stripXmlComments`。
+`lib/ingest.ts` 的 `parseDelimitedTextRows` 中 BUG-1028 的 recovery 只在当前行找 closing quote；
+合法 multiline quoted TSV 的 closer 在后面的行，于是 quote 被当 literal，newline 结束行。
+边界：CSV multiline 与单行 quoted TSV 正确。
 
-owner: `packages/bizsim-pack/src/lib/ingest-ooxml.ts`（`stripXmlComments`）。
+owner: `packages/bizsim-pack/src/lib/ingest.ts`（`parseDelimitedTextRows` 的 `hasCloseOnLine` 分支）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/ingest-parsers/t-cdata-comment.ts
+pnpm exec tsx runtime/bughunt/ingest-parsers/t-tsv-multiline.ts
 ```
 
 ## 本该红的检查
 
-没有 DOCX fixture 用 CDATA。
+BUG-1028 的测试只覆盖未闭合的 leading TSV quote；没有 closer 在后续行的 multiline 用例。
 
 ## 修复编组
 
@@ -49,12 +56,12 @@ pnpm exec tsx runtime/bughunt/ingest-parsers/t-cdata-comment.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/round8-ingest-truth.spec.ts` :: `CDATA text keeps a literal comment marker after XML comment stripping`
+- 永久回归: `tests/lib/run/round8-ingest-truth.spec.ts` :: `multiline quoted TSV fields stay one cell`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "CDATA text keeps a literal comment marker after XML comment stripping" tests/lib/run/round8-ingest-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "multiline quoted TSV fields stay one cell" tests/lib/run/round8-ingest-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1168-ooxml-cdata-comment-strip` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1163-tsv-multiline-quoted-field-split` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-ooxml.ts a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
@@ -287,6 +294,6 @@ index b0cbaa97..7586f700 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/ingest-ooxml.ts`
-- 来源：Round 8 ingest-parsers hunter。
+- `packages/bizsim-pack/src/lib/ingest.ts`
+- 来源：Round 8 ingest-parsers hunter（BUG-1028 的 inverse regression）。
 - 回归: `tests/lib/run/round8-ingest-truth.spec.ts`

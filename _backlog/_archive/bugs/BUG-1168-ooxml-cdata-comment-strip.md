@@ -1,43 +1,45 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P2
 source: contract
 fix: round8-ingest-truth
 family: hostile-format-heuristic-parse
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-ingest
+review_note: pnpm backlog:prove-red BUG-1168-ooxml-cdata-comment-strip → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1162: An indirect /Contents array loses page-local font maps: every page decodes with the last /F1 CMap
+# BUG-1168: stripXmlComments deletes <!-- --> inside CDATA before CDATA-aware entity decoding runs
 
 ## 症状
 
-合法 2 页 PDF，每页 `/F1` 指向不同的 `/ToUnicode`，`/Contents 20 0 R` 且 `20 0 obj [22 0 R]`
-（indirect array 合法）：解码得到 `text:"BBBB…\n\nBBBB…"`；inline-array 对照是 `"AAAA…\n\nBBBB…"`。
-status 仍 `ok`、pageCount 2 —— 静默错文本。契约 lifecycle spec:101-103。
+`<w:t><![CDATA[Revenue <!-- prior year --> 10]]></w:t>` 被抽成 `Revenue  10`（CDATA 里的字面文本丢失）。
+期望保留 `Revenue <!-- prior year --> 10`。对照 `<![CDATA[Next line &amp; untouched]]>` 正确保持字面。
+契约 lifecycle spec:101-103（“without XML comments”指真 XML 注释，不是 CDATA 文本）。
 
 ```text
-inline /Contents array:   {"status":"ok","text":"AAAAAAAAAAAAAAAAAAAAAAAA\n\nBBBBBBBBBBBBBBBBBBBBBBBB","pageCount":2,...}
-indirect /Contents array: {"status":"ok","text":"BBBBBBBBBBBBBBBBBBBBBBBB\n\nBBBBBBBBBBBBBBBBBBBBBBBB","pageCount":2,...}
+"Revenue  10\n\nNext line &amp; untouched\n"
 ```
 
 ## 根因
 
-`lib/ingest-pdf.ts` 的 `resolvePageContentIds` 单引用分支把对象 20 当 stream id（其实是 array 对象）；
-page loop 没访问任何 stream，最后落到 “all remaining streams” fallback，用全局 `byFontName` 抽取，
-而 `/F1` 已被第二页字体覆盖。边界：inline `/Contents [..]` 与单个 indirect stream 解码正确。
+`ingest-ooxml.ts` 的 `stripXmlComments` 在 raw XML 上扫描、不认识 CDATA；CDATA 感知的 branch 只在后面的
+`decodeXmlEntities` 里。`preprocessDocxXml` 先调 `stripXmlComments`。
 
-owner: `packages/bizsim-pack/src/lib/ingest-pdf.ts`（`resolvePageContentIds`）。
+owner: `packages/bizsim-pack/src/lib/ingest-ooxml.ts`（`stripXmlComments`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/ingest-parsers/t-pdf-indirect-contents.ts
+pnpm exec tsx runtime/bughunt/ingest-parsers/t-cdata-comment.ts
 ```
 
 ## 本该红的检查
 
-现有 fixture 只有单 stream 或 inline array（`tests/lib/run/ingest.spec.ts`）；status/pageCount 仍绿。
+没有 DOCX fixture 用 CDATA。
 
 ## 修复编组
 
@@ -51,12 +53,12 @@ pnpm exec tsx runtime/bughunt/ingest-parsers/t-pdf-indirect-contents.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/round8-ingest-truth.spec.ts` :: `an indirect /Contents array keeps page-local font maps`
+- 永久回归: `tests/lib/run/round8-ingest-truth.spec.ts` :: `CDATA text keeps a literal comment marker after XML comment stripping`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "an indirect /Contents array keeps page-local font maps" tests/lib/run/round8-ingest-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "CDATA text keeps a literal comment marker after XML comment stripping" tests/lib/run/round8-ingest-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1162-pdf-indirect-contents-font-map` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1168-ooxml-cdata-comment-strip` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-ooxml.ts a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
@@ -289,6 +291,6 @@ index b0cbaa97..7586f700 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/ingest-pdf.ts`
+- `packages/bizsim-pack/src/lib/ingest-ooxml.ts`
 - 来源：Round 8 ingest-parsers hunter。
 - 回归: `tests/lib/run/round8-ingest-truth.spec.ts`

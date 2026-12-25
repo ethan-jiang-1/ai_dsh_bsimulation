@@ -1,61 +1,74 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P1
 source: contract
 fix: round8-ingest-truth
-family: silent-truncation-unreported
+family: hostile-format-heuristic-parse
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-ingest
+review_note: pnpm backlog:prove-red BUG-1164-ooxml-csv-gfm-cell-escape → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1167: Assembled BP.md overshoots maxAssembledChars by the truncation note (+170)
+# BUG-1164: OOXML/CSV GFM table writers escape only |+LF: backticks, <!--, \|, CR break their own tables
 
 ## 症状
 
-`limits.maxAssembledChars = 1000` 或 `5000` 时，写出的 `BP.md` 长度是 1170 / 5170 —— 超出预算 170。
-契约 lifecycle spec:112 要求 bounded `BP.md`。
+四个合法非空 cell 被 converter 写进 malformed Markdown（converter 报 converted）：
+1. DOCX cell ``uses a ` to quote`` + ``other ` tick`` → 该行只读成 2 cell（3 列 header）→ `tableRows(parseDocument(md))` 抛 `G11`；
+2. DOCX cell `template <!-- keep this visible` → `parseDocument(md).issues = [{rule:'G21', message:'an HTML comment is never closed'}]`；
+3. DOCX cell `C:\|temp` → `C:\\|temp` 读成 3 cell（2 列 header）→ `G11`；
+4. XLSX shared string `a&#13;b` → bare `\r` 拆行，`tableRows` 返回 `["x","a"]`，`b |` 成散字（静默丢）。
 
 ```text
-{ limit: 1000, bpLength: 1170, overBy: 170 }
-{ limit: 5000, bpLength: 5170, overBy: 170 }
+G11: table under document header row 1 has 2 cells, header has 3      (backtick)
+G21: an HTML comment is never closed                                 (comment)
+G11: table under document header row 1 has 3 cells, header has 2      (C:\|temp)
+lines [... "| x | a", "b |"] ; rows cells ["x","a"]                    (CR)
 ```
 
 ## 根因
 
-`ingest.ts` 的 `buildDirectoryBpMarkdown` 用 `body.length + header.length` 扣预算，却没扣切完后追加的
-`> [Truncated; …]` / `> [Truncated for summary budget; …]` 注记；下一轮 `remaining` 已为负还会再加一条。
-边界：不截断的短 BP 正常。
+`ingest-ooxml.ts` 的 `renderGfmTable` 与 `ingest.ts` 的 `escapeGfmCell` 只转义 `|`（OOXML 另加 LF），
+而 `ledger.ts` / `brief-render.ts` / `research.ts` 的 cell 转义还会处理 backslash→pipe→backtick→
+`<!--`/`-->`→CR/LF。Grammar G10/G11/G21（`docs/architecture/artifact-grammar.md`）。
 
-owner: `packages/bizsim-pack/src/lib/ingest.ts`（`buildDirectoryBpMarkdown`）。
+owner: `packages/bizsim-pack/src/lib/ingest-ooxml.ts`（`renderGfmTable`）+
+`packages/bizsim-pack/src/lib/ingest.ts`（`escapeGfmCell`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/ingest-parsers/t-bp-budget.ts
+pnpm exec tsx runtime/bughunt/ingest-parsers/t-table-backtick.ts
+pnpm exec tsx runtime/bughunt/ingest-parsers/t-table-comment.ts
+pnpm exec tsx runtime/bughunt/ingest-parsers/t-table-escape.ts
+pnpm exec tsx runtime/bughunt/ingest-parsers/t-table-cr.ts
 ```
 
 ## 本该红的检查
 
-现有测试只断言 limit 450 时含 `/Truncated/`（恰好 432）；从不断言 `BP.md.length <= maxAssembledChars`。
+ingest 测试只用 plain text / `|`（BUG-431 只修了 pipe）；没有把特殊字符经共享 grammar parser 往返的测试。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Ingest and session evidence readers must read their formats faithfully: goal clear tombstones, indirect PDF content arrays, multiline quoted TSV, escaped GFM cells, fat zstd headers, frozen summary shape, BP budget and CDATA text.
 - 同组: BUG-1161, BUG-1162, BUG-1163, BUG-1164, BUG-1165, BUG-1166, BUG-1167, BUG-1168
-- 类别: silent-truncation-unreported
-- 第几轮: 3
+- 类别: hostile-format-heuristic-parse
+- 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/lib/run/round8-ingest-truth.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/round8-ingest-truth.spec.ts` :: `assembled BP.md stays within maxAssembledChars`
+- 永久回归: `tests/lib/run/round8-ingest-truth.spec.ts` :: `OOXML and CSV GFM table cells escape backticks, comments, pipes and CR`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "assembled BP.md stays within maxAssembledChars" tests/lib/run/round8-ingest-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "OOXML and CSV GFM table cells escape backticks, comments, pipes and CR" tests/lib/run/round8-ingest-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1167-bp-max-assembled-chars-overshoot` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1164-ooxml-csv-gfm-cell-escape` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/ingest-ooxml.ts a/packages/bizsim-pack/src/lib/ingest-ooxml.ts
@@ -288,6 +301,7 @@ index b0cbaa97..7586f700 100644
 
 ## 修复关联
 
+- `packages/bizsim-pack/src/lib/ingest-ooxml.ts`
 - `packages/bizsim-pack/src/lib/ingest.ts`
 - 来源：Round 8 ingest-parsers hunter。
 - 回归: `tests/lib/run/round8-ingest-truth.spec.ts`

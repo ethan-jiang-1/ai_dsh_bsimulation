@@ -93,6 +93,7 @@
 | [2026-12-24-batch-bug-fix-closeout-contracts](2026-12-24-batch-bug-fix-closeout-contracts/proposal.md) | 2026-12-24 | — | 0 | 0 | 0 | Round 6/7 batch bug-fix closeout stayed longer than implementation. The 2026-12-24 research check recorded six contract conclusions on issue `2026-12… | — |
 | [2026-12-25-round8-defect-class-truth](2026-12-25-round8-defect-class-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | Round 8 hunting (`BUG-1138..BUG-1144`) found seven verified defects in the defect-class recurrence ledger: the backfill omitted dates only retained i… | — |
 | [2026-12-25-round8-eval-report-truth](2026-12-25-round8-eval-report-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | Round 8 bug hunting (`BUG-1130..BUG-1137`) reproduced eight verified defects in the probabilistic eval track: the report comparator accepts unreadabl… | — |
+| [2026-12-25-round8-ingest-truth](2026-12-25-round8-ingest-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | Round 8 hunting (`BUG-1161..1168`) found eight verified ingest/session-evidence reader defects: a `goal/change` clear tombstone leaves the stale goal… | — |
 | [2026-12-25-round8-pack-gate-truth](2026-12-25-round8-pack-gate-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | Round 8 hunting (`BUG-1173..1176`, `BUG-1196..1198`) found seven verified defects in the new pack YAML/config-clobber gate: a list-valued config fiel… | — |
 
 ## Sealed epochs
