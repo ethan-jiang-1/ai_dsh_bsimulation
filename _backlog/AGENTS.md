@@ -7,7 +7,7 @@ Non-authoritative intent; `openspec` owns the contract. Read the named card; `pn
 - **Research first when the answer is unknown.** Pre-research, investigation, and experiments start in a research thread; once the conclusion is settled, promote it to an explicit issue and link both ways. An already-clear implementation intent starts as an issue.
 - A `待落地` issue is OpenSpec-ready: it carries `## OpenSpec 落点` (capability, 入口, 看到, 反例, 证据面, 明确不做) and a decided `## Change map`. One active change at a time: finish and archive it before opening the next; N means landing count, not parallel permission.
 - Bug fixes share one change per contract family and include every ready sibling; each card still owns its RED→GREEN. Do not open a fix change per card.
-- **Finish means archive.** Closeout archives the change and its issue/bug, then every research thread whose last consumer left. "收口 / 告一段落" means sweep the live backlog now: archive those landed cards and unconsumed research, and report only what truly remains. Never ask for routine permission to archive; only a method stop condition, `需要人`, or a `protected` Approval pauses.
+- **Finish means archive.** Closeout archives the change and issue/bug; archive every research thread whose last consumer left in the same sweep by its README's `git mv` step. "收口 / 告一段落" means sweep the live backlog now: archive those landed cards and unconsumed research, and report only what truly remains. Never ask for routine permission to archive; only a method stop condition, `需要人`, or a `protected` Approval pauses.
 
 ## Five gates, three tracks
 

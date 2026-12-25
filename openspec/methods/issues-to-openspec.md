@@ -115,9 +115,10 @@ Recommended flow: **Checkpoint Commit → Review (`pnpm closeout -- --review-pac
   [`../rejected/README.md`](../rejected/README.md), updating
   `docs/reference/spec-trace.md` for changed requirements, and updating
   `openspec/changes/archive/STATUS.md` when superseding/load-bearing.
-- The same closeout archives its issue/bug and carried cards, then every
-  research thread whose last consumer is gone. "收口 / 告一段落" requests this
-  backlog sweep; do not wait for a separate user prompt to archive.
+- The same closeout archives its issue/bug and carried cards. Then archive
+  every research thread whose last consumer is gone with the research README's
+  `git mv` step. "收口 / 告一段落" requests this backlog sweep; do not wait
+  for a separate user prompt to archive.
 - Carried `已落修` bug cards close strictly with per-card `prove-red` RED/GREEN
   evidence (`R-050`).
 

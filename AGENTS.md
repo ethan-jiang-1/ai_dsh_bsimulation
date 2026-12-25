@@ -25,12 +25,12 @@ The tracked root is frozen ([registry](docs/engineering/repo-hygiene.md)); no `n
 研究 → 定性/ready (`待落地`) → 落地 (system change + evidence) → 审查/验收 → 归档
 ```
 
-Tracks: issue 推敲中→待落地→已结; bug 调查中→修就绪→已落修→已修; research 调研中→已定性. Ready card + decided `## Change map` → `openspec:new`; archive together via `openspec:archive --issue --close --review`. Landing is an outcome, not a gate. Upstream: [_backlog/AGENTS.md](_backlog/AGENTS.md); downstream: [openspec/AGENTS.md](openspec/AGENTS.md).
+Tracks: issue 推敲中→待落地→已结; bug 调查中→修就绪→已落修→已修; research 调研中→已定性. Ready card + `## Change map` → `openspec:new`; archive together via `openspec:archive --issue --close --review`. Landing is an outcome, not a gate. Upstream: [_backlog/AGENTS.md](_backlog/AGENTS.md); downstream: [openspec/AGENTS.md](openspec/AGENTS.md).
 
 ## Work defaults
 
 - **Backlog flow.** Unknown → research thread; settled → issue with `## OpenSpec 落点` + `## Change map`. One active change at a time. Bugs group by contract family into one change, each with its own RED→GREEN.
-- **Finish means archive.** Closeout archives the change, its issue/bug, carried cards, and orphaned research. "收口 / 告一段落" = sweep. Never ask to archive; only method stops, `需要人`, or `protected` Approval pause.
+- **Finish means archive.** Closeout archives the change, issue/bug, carried cards; orphaned research uses `git mv`. "收口 / 告一段落" = sweep. Never ask to archive; only method stops, `需要人`, or `protected` Approval pause.
 
 ## Commands
 ```sh

@@ -154,7 +154,7 @@ Recommended sequence: **Checkpoint Commit → Review (`pnpm closeout -- --review
 
 `pnpm closeout -- --apply` is the default closeout entry. `pnpm openspec:archive <change> --issue <card> --close --review ...` remains legal. A successful change archive does not mean every carried card closed: carried `已落修` cards missing per-card RED/GREEN stay in `skippedCarried` and must be named as not closed. Do not inherit the primary card's note.
 
-Closeout also covers backlog hygiene: the same operation archives the issue/bug with its change, and a research thread is archived once its last consumer is gone. "收口 / 告一段落" is the user asking for this sweep; the owner is `_backlog/AGENTS.md`. Process one active OpenSpec change at a time, in `landing_order`, rather than opening the next before the previous archive.
+Closeout also covers backlog hygiene: the same operation archives the issue/bug with its change; separately, a research thread is archived by `git mv` once its last consumer is gone. "收口 / 告一段落" is the user asking for this sweep; the owner is `_backlog/AGENTS.md`. Process one active OpenSpec change at a time, in `landing_order`, rather than opening the next before the previous archive.
 
 A change whose `影响面` touches `packages/bizsim-pack/src/` or `packages/bizsim-pack/scripts/` still records `test:spec` + `test:e2e` on that change. There is no wave-closeout gate that lets one change skip those lanes because a sibling change already ran them.
 

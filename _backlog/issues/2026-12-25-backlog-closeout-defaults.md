@@ -84,3 +84,8 @@ type: Task
 ## 落地关联
 
 - change: `backlog-closeout-defaults` (proposed)
+- AC1: `AGENTS.md` Work defaults; `_backlog/AGENTS.md` Defaults; `openspec/AGENTS.md`
+- AC2: `tools/backlog/card.ts` `openSpecSeedErrors`; `tests/checks/backlog/backlog-move.test.ts`; `tests/checks/gates/openspec-flow.test.ts`
+- AC3: `openspec/methods/issues-to-openspec.md` Step 1; `openspec/methods/bug-fix.md` clustering
+- AC4: `tests/checks/backlog/backlog-move.test.ts` (126 passed); `pnpm verify:fast` PASS; `pnpm openspec:check` PASS
+- AC5: `tools/openspec/new-change.ts`; `tests/checks/openspec/new-change.test.ts`

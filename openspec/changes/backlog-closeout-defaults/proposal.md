@@ -14,7 +14,7 @@ The backlog lifecycle is mostly written down, but its defaults are still scatter
 
 ## What Changes
 
-- Add a short always-loaded Work defaults block to root `AGENTS.md`: research before issue when the answer is unknown; a ready issue carries its OpenSpec seed; one change per contract family (bugs included); OpenSpec changes are processed one active change at a time; closeout archives the change, its card, and unconsumed research; "收口 / 告一段落" requests a backlog sweep; no routine approval stops.
+- Add a short always-loaded Work defaults block to root `AGENTS.md`: research before issue when the answer is unknown; a ready issue carries its OpenSpec seed; one change per contract family (bugs included); OpenSpec changes are processed one active change at a time; closeout archives the change and its card, and the same sweep archives unconsumed research via `git mv`; "收口 / 告一段落" requests a backlog sweep; no routine approval stops.
 - Put the same contract in the owner docs (`_backlog/AGENTS.md`, issue/research READMEs, `openspec/AGENTS.md`, `issues-to-openspec`, `bug-fix`, dev-loop) without creating a new ledger or directory.
 - Add `## OpenSpec 落点` to the issue template and require its `capability` / `入口` / `看到` / `反例` / `证据面` / `明确不做` fields at `待落地`; one shared reader drives both `backlog:move` and `checkCardShape`.
 - Make sequential change work the default in the owner docs (`Change map`'s N is landing cardinality, not parallel permission) and print a non-blocking warning from `openspec:new` when another active change exists.
