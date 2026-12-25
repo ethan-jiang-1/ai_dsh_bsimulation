@@ -26,13 +26,12 @@
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
 
-## 运行协议与证据（3）
+## 运行协议与证据（2）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
 | [2026-11-25-dsh-sandbox-escalation/](2026-11-25-dsh-sandbox-escalation/README.md) · 一次“纯读命令要 danger-full-access”的完整解剖 | 为什么一个纯读命令会被要求 danger-full-access，以及怎样把工作搬回可控工作区以避免这类审批 | 3 份 | 本机 BizSim H0 operator run（dev 开关落于 [63-dev-environment](../../../docs/guides/63-dev-environment.md)） | 2026-11-26 |
 | [2026-10-23-t016-publish-evidence/](2026-10-23-t016-publish-evidence/README.md) · T-016 — publish provenance from the run own Lead session | 正式发布能否由 run 自己的 Lead session 产生，并从 trace 取证？ | 1 份 | [T-016](../../triggers.md)、[brief-render 缺陷](../issues/2026-10-23-brief-render-field-contract.md) | 2026-10-25 |
-| [2026-11-13-test-asset-fence/](2026-11-13-test-asset-fence/README.md) · 测试资产围栏 — 成本分级、真入口与 e2e 政策 | 测试资产该更新/补充/淘汰什么，才能让缺陷主要在快的单元与集成层被抓住？ | 2 份 | [test-hermetic-home](../bugs/BUG-049-test-hermetic-home.md)、[test-cost-fence](../../issues/2026-11-13-test-cost-fence.md) | 2026-11-13 |
 
 ## Cockpit 与管理者面（7）
 
@@ -46,7 +45,7 @@
 | [2026-11-26-dsh-native-ux-ui/](2026-11-26-dsh-native-ux-ui/README.md) · DSH 原生能力深挖与 BizSim 体验/UI 跃升 | 如何不魔改 DSH、严格站在 DSH 原生扩展面上，把 BizSim 的体验与 UI 拉高到旗舰级商业决策工作台，并在 DSH 后续版本升级时自然继承宿主能力？ | 4 份 | [cockpit-native-ux-elevation](../issues/2026-11-26-cockpit-native-ux-elevation.md) | 2026-11-26 |
 | [2026-10-23-keyboard-decision/](2026-10-23-keyboard-decision/README.md) · Keyboard-only Decision view — 2026-10-23 | 不碰鼠标，只靠 Tab / Enter 能不能走到 Decision 视图？ | 1 份 + 本地资产 | `2026-10-23-cockpit-v2-live`（cockpit-v2-live） | 2026-10-23 |
 
-## 设计与演进（11）
+## 设计与演进（10）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
@@ -60,9 +59,8 @@
 | [2026-12-06-dsh-0-2-2-upgrade-assessment/](2026-12-06-dsh-0-2-2-upgrade-assessment/README.md) · DSH 0.2.2-rc.5 升级可行性与彻底迁移评估 | 是否应立刻升级全局 DSH 到 0.2.2，以及将 vendor/dsh 与 bizsim-pack 从 0.2.1-rc.5 升级到 0.2.2-rc.5 的风险、障碍与迁移路线是什么？ | 1 份 | [2026-12-06-dsh-0-2-2-migration](../issues/2026-12-06-dsh-0-2-2-migration.md)（已结） | 2026-12-07 |
 | [2026-12-15-dsh-0-3-0-upgrade-adaptation/](2026-12-15-dsh-0-3-0-upgrade-adaptation/README.md) · DSH 0.3.0 升级适配：vendor/dsh 0.2.2-rc.5 → 0.3.0-rc.2 及本仓适配 | 从 vendor/dsh dsh-v0.2.2-rc.5 升到 dsh-v0.3.0-rc.2，本仓（pack 清单/presets/host/客户端/测试/门禁/工具链/工作区）有哪些破坏性适配点，哪些无需改动？ | 1 份 | [2026-12-15-dsh-0-3-0-upgrade-adaptation](../issues/2026-12-15-dsh-0-3-0-upgrade-adaptation.md)（已结） | 2026-12-16 |
 | [2026-12-06-single-role-preset-surface/](2026-12-06-single-role-preset-surface/README.md) · 单角色零选择预设：默认直进 BizSim Lead 并隐藏预设下拉 | BizSim 只有唯一面向用户的入口角色（BizSim Lead），如何在不改 vendor/dsh 的前提下实现无需用户选择预设的「零选择（Zero-Choice）」体验？ | 1 份 | [single-role-zero-choice-preset](../issues/2026-12-06-single-role-zero-choice-preset.md)（已结） | 2026-12-06 |
-| [2026-11-12-simulation-preferences/](2026-11-12-simulation-preferences/README.md) · 推演偏好与做法 — 启动声明、默认与消费者 | 启动时哪些偏好/做法要声明；v1 最小集合、载体与消费者 | 5 份 | [run-settings](../issues/2026-11-12-run-settings.md)、[retire-new-case-form](../issues/2026-11-12-retire-new-case-form.md) | 2026-11-13 |
 
-## 流程纪律对照（7）
+## 流程纪律对照（6）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
@@ -72,9 +70,8 @@
 | [2026-12-13-archive-lifecycle-and-metabolism/](2026-12-13-archive-lifecycle-and-metabolism/README.md) · 归档生命周期与自动化代谢：OpenSpec 与 backlog 归档分池分治、冷账本与 Git L2 按需直达 | OpenSpec 与 backlog 归档必然无限增长：如何设计有逻辑、不丢审计底线、且今后可自动执行的归档代谢机制，使其长期不干扰日常开发、门禁与 AI 上下文？ | 3 份 | [openspec-archive-metabolism](../issues/2026-12-13-openspec-archive-metabolism.md)、[backlog-archive-metabolism](../issues/2026-12-13-backlog-archive-metabolism.md)、[frozen-archive-rescan-cost](../issues/2026-12-13-frozen-archive-rescan-cost.md)（均已结） | 2026-12-13 |
 | [2026-12-04-adr-thickness-and-guardrails/](2026-12-04-adr-thickness-and-guardrails/README.md) · ADR 厚实化与负向约束护栏：收归 `openspec/rejected/` 四格单权威、退役 `decisions.md`、事前防错 | 如何在不破坏单次阅读上限、也不制造双源维护的前提下，让架构负向约束与淘汰路线具备可读厚度，承接历史 153 条决策与归档 `design.md`，并让 `_backlog` 与 `openspec` 事前暴露并约束禁区？ | 4 份 | [openspec-rejected-and-retire-decisions](../issues/2026-12-04-openspec-rejected-and-retire-decisions.md)（已结） | 2026-12-04 |
 | [2026-11-30-openspec-specs-truth-and-governance/](2026-11-30-openspec-specs-truth-and-governance/README.md) · OpenSpec 规格真相、DSH 智能体双面同步与存量重基线 | 如何结合 DSH 插件双面架构与 OpenSpec 2.1.1 原生机制，先建防线管住今后增量（代码+提示词同步、去 bugfix 污染、防噪声），再对存量 327 条 openspec/specs 做受控重基线？ | 2 份 | [control-plane-and-catalog](../issues/2026-11-30-openspec-control-plane-and-catalog.md)、[anti-drift-and-conformance-gates](../issues/2026-11-30-openspec-anti-drift-and-conformance-gates.md)、[controlled-rebaseline](../issues/2026-11-30-openspec-specs-controlled-rebaseline.md)、[agent-surface-dual-track-sync](../issues/2026-11-30-agent-surface-spec-and-dual-track-sync.md)（均已结） | 2026-11-30 |
-| [2026-11-13-notes-discipline-borrow/](2026-11-13-notes-discipline-borrow/README.md) · Notes 纪律对照：借到骨架，缺三条维护纪律 | DSH 的 notes 纪律，我们借鉴到哪一层、还缺哪几段、哪些不该照搬？ | 1 份 | [research-thread-closed-depth](../issues/2026-11-14-research-thread-closed-depth.md) | 2026-11-14 |
 
-## 测试证据系统与完成标准（22）
+## 测试证据系统与完成标准（16）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
@@ -92,13 +89,6 @@
 | [2026-11-29-test-asset-rationality-and-dsh-native/](2026-11-29-test-asset-rationality-and-dsh-native/README.md) · 测试资产合理性实证审计与 DSH 原生测试基础设施接入 | 逐项质疑并实证试探本仓现有测试资产的合理性：哪些看似慢/重的测试其实不可替代、哪些真正该降级或重构，以及 vendor/dsh 全部 7 件原生测试工具箱中哪些值得直接复用、如何低成本接入？ | 3 份 | [test-coverage-single-pass-and-timer-hygiene](../issues/2026-11-29-test-coverage-single-pass-and-timer-hygiene.md)、[dsh-agent-loop-host-harness-and-mutant-blindspots](../issues/2026-11-29-dsh-agent-loop-host-harness-and-mutant-blindspots.md)、[dsh-whole-client-test-harness](../issues/2026-11-29-dsh-whole-client-test-harness.md)、[e2e-demotion-and-fixture-cloning](../issues/2026-11-29-e2e-demotion-and-fixture-cloning.md)（均已结） | 2026-11-29 |
 | [2026-11-21-e2e-quality/](2026-11-21-e2e-quality/README.md) · 端到端质量评估 — 四轮 E2E 观察：旅程、命令面与发现矩阵 | 预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？ | 8 份 | [preventive-single-owners](../issues/2026-11-21-preventive-single-owners.md)（已结）；产出 BUG-184..225（均已修归档） | 2026-11-25 |
 | [2026-11-23-preventive-coding-and-detection/](2026-11-23-preventive-coding-and-detection/README.md) · 后单一拥有者时代的源头预防编程与非 E2E 找 Bug 手段 | 单一拥有者落地后仍连续暴露 42 个缺陷（BUG-184..225）：代码实践还能怎样源头预防，E2E 之外还有哪些可自动化的找 Bug 手段？ | 5 份 | [domain-linter-and-chaos-matrix](../issues/2026-11-23-domain-linter-and-chaos-matrix.md)（已结）、[result-types-strict-null-and-reachability](../issues/2026-11-23-result-types-strict-null-and-reachability.md)（已结） | 2026-11-25 |
-| [2026-11-21-preventive-quality/](2026-11-21-preventive-quality/README.md) · 预防性质量：从无尽探索补洞转向源头约束与跨消费者契约 | 为什么已有治理棘轮与产物文法后仍连续出现百余个探索缺陷？应从 DSH FAQ 29/30 与两兄弟仓借鉴什么，并在本仓哪些生产源头、跨消费者接缝和验证资产上做有界试点？ | 3 份 | [preventive-single-owners](../issues/2026-11-21-preventive-single-owners.md)、[keyless-llm-replay](../issues/2026-11-21-keyless-llm-replay.md) | 2026-11-21 |
-| [2026-11-13-dsh-test-strategy/](2026-11-13-dsh-test-strategy/README.md) · DSH 测试策略对照：从"测试资产"到"证据系统" | 我们的测试资产为什么反复返工；DSH 那套"让绿有意义"的证据系统哪些该借、哪些不该抄、怎样分阶段落地？ | 2 份 | [test-evidence-shape](../issues/2026-11-13-test-evidence-shape.md)、[test-asset-naming](../issues/2026-11-13-test-asset-naming.md)、[bug-guard-loop](../issues/2026-11-13-bug-guard-loop.md) | 2026-11-13 |
-| [2026-11-13-why-bugs-escape/](2026-11-13-why-bugs-escape/README.md) · 为什么"验收通过"的波次会漏出 22 个 bug：完成标准的替代品化 | 我们怎样在流程里把"完成"从"检查表绿了"改回"有人在真入口看到它工作"？ | 2 份 | [observable-done](../issues/2026-11-13-observable-done.md)、[landing-means-change](../issues/2026-11-13-landing-means-change.md)、[bug-guard-loop](../issues/2026-11-13-bug-guard-loop.md) | 2026-11-13 |
-| [2026-11-14-artifact-grammar/](2026-11-14-artifact-grammar/README.md) · 测试资产缺的不是用例，是文法 | 为什么修复波之后仍能在文档/路径/身份边界上找到 bug？ | 3 份 | [artifact-grammar](../issues/2026-11-14-artifact-grammar.md) | 2026-11-14 |
-| [2026-11-14-governance-ratchet/](2026-11-14-governance-ratchet/README.md) · 治理棘轮与产物底座：为什么 16 个门禁全绿仍能归档半截子实现 | 为什么 artifact-grammar 在门禁全绿下仍缩水穿透，宪章、流程与 Gate 该怎样换成不贴膏药的真棘轮 | 2 份 | [governance-and-grammar-ratchet](../issues/2026-11-14-governance-and-grammar-ratchet.md) | 2026-11-16 |
-| [2026-11-15-subdir-vocabulary/](2026-11-15-subdir-vocabulary/README.md) · 源码树与测试树的分组词汇 | 源码树与测试树应各自拆出哪些子目录、按什么轴切，才能让同一个概念在两棵树里同名，并让「按名字找东西」这条路可被一条守卫检验？ | 2 份 | [lib-group-vocabulary](../issues/2026-11-15-lib-group-vocabulary.md)；下游 [test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（仅阶段 3，已被取代） | 2026-11-16 |
-| [2026-11-15-test-tree-carrier-mirror/](2026-11-15-test-tree-carrier-mirror/README.md) · 测试树与源码树如何对应 | 测试子目录应如何与源码 carrier 对应，才能在红灯、模块名或动词名处一次找到证明它的文件？ | 2 份 | [test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（仍活跃：阶段 0–2 待落地） | 2026-11-16 |
 | [2026-12-09-kickoff-roadmap-ux/](2026-12-09-kickoff-roadmap-ux/README.md) · 丢进 BP 后不知所措：先交底再动手 | 用户把 BP 丢进去后为什么不知所措？能否不大改现有 UI，只靠「先交底、再动手」的对话脚本加最小的路标/文案对齐，把推演全程变得可预期？ | 3 份 | [kickoff-briefing-and-stage-spine](../issues/2026-12-09-kickoff-briefing-and-stage-spine.md)（已结）、[BUG-710](../../bugs/BUG-710-lead-reads-cli-source-for-decision-json.md)（调查中） | 2026-12-09 |
 | [2026-12-15-decision-desk-middle-states-ux/](2026-12-15-decision-desk-middle-states-ux/README.md) · UX v9 决策台：全周期状态诚实、DSH 原生协同与可恢复架构 | 构建对齐 DSH 原生骨架的 UX v9 全周期状态诚实、可恢复决策台与底层边界守卫，并双向同步晋升至两张 Issue。 | 4 份 | [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)；[2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)（均已结） | 2026-12-15 |
 
@@ -108,6 +98,16 @@
 
 | 题名 | 归档 | 结论摘要 | 锚点 |
 |---|---|---|---|
+| `2026-11-21-preventive-quality` | 2026-11-21 | 后棘轮 100 张探索缺陷集中在 7 条事实副本与每入口手工义务复发链（CLI `args`、Cockpit 绕开 `document.mjs`/`paths.mjs`/`ledger.mjs`、客户端手写异步竞态、`shippedF... | `81fb103` |
+| `2026-11-14-governance-ratchet` | 2026-11-16 | artifact-grammar 的 6 处缩水穿透暴露了三层制度错位（字面正则替代模块权限边界、零件单测冒充公开入口证明、越权 skip_specs 加无对账自审结卡）；必须先锁死宪章/归档对账/入口证明棘轮，再收口默认 Fail-... | `81fb103` |
+| `2026-11-15-subdir-vocabulary` | 2026-11-16 | 源码侧不建目录，把已有的“只查提到过”的地图守卫收紧成“每个平铺模块恰好一行”；测试侧改用同一 6 个组名、把 17 个错放套件送回、解散 `core/`；给源码建目录留一个显式触发条件。 | `81fb103` |
+| `2026-11-15-test-tree-carrier-mirror` | 2026-11-16 | 测试树镜像 carrier——`checks` 按家族、五个 carrier 各自成目录、`tests/lib` 平铺成一模块一文件；源码侧分组不在本议题内，另开卡。 | `81fb103` |
+| `2026-11-13-notes-discipline-borrow` | 2026-11-14 | 骨架已经借到（两个轴、闭集、状态门禁、closeout、review、回写阶梯、链接代替叙述），且有处比 DSH 更硬；漏掉的是三条“语料变老之后才付费”的维护纪律——issue 没有便宜的“不”、research 第三层没有闭合、`... | `81fb103` |
+| `2026-11-14-artifact-grammar` | 2026-11-14 | 文法已写成 G1–G20 并由一个解析器执行；六个重复扫描器退役；语料 9 份；十个规范 mutant 10/10 被杀，起点 7/8。 | `81fb103` |
+| `2026-11-12-simulation-preferences` | 2026-11-13 | v1 落成三处——frame 的 `## Run posture`（schema 11）、H0 后建案 + `start` 技能、右栏「推演设置」页（档位 自动/快/中速/慢/自定义 + 证据/交付，zh + en，无语言选择）。不做... | `81fb103` |
+| `2026-11-13-dsh-test-strategy` | 2026-11-13 | 长期优先已定——车道先行、客户端改成模块图（不止抽逻辑）、模型可见面先快照后回放；规模不抄，只抄形状。 | `81fb103` |
+| `2026-11-13-test-asset-fence` | 2026-11-13 | 围栏的形状是对的；慢的主因是测试继承开发者的 DSH home（已修，122.9–157.3s → 30.1s），其次是 client harness 漂移（已合并）；端到端没有越位；产品侧关账扫描另卡，不应被测试修复掩盖。 | `81fb103` |
+| `2026-11-13-why-bugs-escape` | 2026-11-13 | "完成"被三个可控替代品（文件、夹具、诚实字段）接管，所以在门禁可被形式满足时一定假绿；修复必须把规则放进模板空格而不是文档，并用"先红检查"给修复面增加分辨力。 | `81fb103` |
 | `2026-11-03-fresh-agent-cleanup-r3` | 2026-11-11 | 七维复测 **D1 A−、D2 A−、D3 A−、D4 A−、D5 A−、D6 A−、D7 B+**（起点 D1–D3 A−、D4 B、D5 B+、D6 B、D7 B）。九轮落地 10 个 commit、6 条可失败的类规则、2 个 ... | `f3bc078` |
 | `2026-11-11-dsh-orchestration-native-fit` | 2026-11-11 | 当前 PEV gate 是形状 gate（空 hooks/空诊断/第 4 次 pass 都能过），goal 只能在首个 human turn 创建，固定 subagent 角色组合已用真实 header 证明；按 worker top... | `f3bc078` |
 | `2026-11-11-dsh-plugin-repo-evaluation` | 2026-11-11 | DSH 插件仓接手成本评估 — prompt v2 | `f3bc078` |
