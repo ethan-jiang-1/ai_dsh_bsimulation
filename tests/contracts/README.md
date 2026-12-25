@@ -26,6 +26,7 @@ policy suites stay under `tests/checks/`.
 | `client-harness.spec.ts` | every client contract suite imports the shared harness |
 | `client-modules.spec.ts` | `client.js` is the fresh build of the module graph |
 | `client-route-resolution.spec.ts` | all `src/client/**/*.{ts,tsx}` and built `client.js` use document-relative `bizsim/*` routes (TS AST guard + negative control + prefix-stripping reverse proxy test) |
+| `client-strict-context-matrix.spec.ts` | a strict Cordis context (un-injected service property reads throw) keeps `resumePendingCaseInChat` reading `conversation` through `ctx.get` and inserting the draft |
 | `code-view-default.spec.ts` | the bundle defaults `ui-settings.enabled` to `false` and disables `ui-permission` while keeping `ui-open-in-app` and overrides |
 | `cockpit-client.spec.ts` | the pack declares its client bundle, package edges, bilingual dictionaries, canonical enum completeness, AST hardcoded-English UI literal guard, ambient slots, and dispose cleanup |
 | `cockpit-client-store.spec.ts` | client projection store polling, session-binding, latest-wins race guards, and FINAL links |

@@ -331,10 +331,12 @@ function requestResumeDraft(
   draft: string,
 ): void {
   if (!sessions || typeof sessions.binding !== 'function') return
-  const conversation = ctx && (
-    ctx.conversation
-    ?? (typeof ctx.get === 'function' ? (ctx.get('conversation') as ClientPluginContext['conversation']) : undefined)
-  )
+  // `conversation` is not in the plugin's `inject` list: the strict Cordis
+  // context throws on a direct property read, so go through `ctx.get` first
+  // (same order as the composer lock above).
+  const conversation = ctx && (typeof ctx.get === 'function'
+    ? (ctx.get('conversation') as ClientPluginContext['conversation'])
+    : ctx.conversation)
   const input = conversation?.input
   if (!input || typeof input.requestDraftInitialization !== 'function') return
   const binding = sessions.binding(sessionId)
