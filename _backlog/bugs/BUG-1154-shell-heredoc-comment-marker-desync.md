@@ -96,7 +96,7 @@ index 89696714..783a10a3 100644
    if (typeof sessionId === 'string' && sessionId !== '' && isHostResetSession(ctx, sessionId)) {
      return { error: 'session was reset; no run bound to this session', runs: runsIn(workspace).cases }
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
-index 9c0b5939..cf641a1d 100644
+index 895eea2c..cf641a1d 100644
 --- b/packages/bizsim-pack/src/lib/shell.ts
 +++ a/packages/bizsim-pack/src/lib/shell.ts
 @@ -2,7 +2,6 @@ import fs from 'node:fs'
@@ -107,15 +107,17 @@ index 9c0b5939..cf641a1d 100644
  
  /** A brace boundary only splits a statement when it is its own word. */
  function isBlockBoundary(command: string, index: number, char: string, word: string): boolean {
-@@ -15,7 +14,6 @@ function isBlockBoundary(command: string, index: number, char: string, word: str
+@@ -15,9 +14,6 @@ function isBlockBoundary(command: string, index: number, char: string, word: str
  interface HeredocMarker {
    readonly delimiter: string
    readonly stripTabs: boolean
 -  readonly quoted?: boolean
+-  /** Statement that owned the operator when the tokenizer saw it. */
+-  readonly statementIndex?: number
  }
  
  /**
-@@ -55,11 +53,7 @@ function scanHeredocBody(
+@@ -57,11 +53,7 @@ function scanHeredocBody(
   * @param command - the raw command text
   * @returns one word list per statement
   */
@@ -128,7 +130,7 @@ index 9c0b5939..cf641a1d 100644
    const statements: string[][] = []
    let words: string[] = []
    let word = ''
-@@ -74,31 +68,10 @@ export function shellStatements(
+@@ -76,38 +68,16 @@ export function shellStatements(
      word += text
      for (let i = 0; i < text.length; i += 1) wordQuoted.push(isQuoted)
    }
@@ -156,12 +158,20 @@ index 9c0b5939..cf641a1d 100644
 -          delimiter: word,
 -          stripTabs: waitingHeredocDelimiter,
 -          quoted: wordQuoted.some(Boolean),
+-          statementIndex: statements.length,
 -        })
 +        pendingHeredocs.push({ delimiter: word, stripTabs: waitingHeredocDelimiter })
          waitingHeredocDelimiter = null
        } else {
          const heredoc = unquotedHeredocOf(word, wordQuoted)
-@@ -122,28 +95,19 @@ export function shellStatements(
+         if (heredoc !== null) {
+           if (heredoc.delimiter === '') waitingHeredocDelimiter = heredoc.stripTabs
+-          else pendingHeredocs.push({ ...heredoc, statementIndex: statements.length })
++          else pendingHeredocs.push(heredoc)
+         }
+       }
+       const expanded = expandBraces(word, wordQuoted)
+@@ -125,28 +95,19 @@ export function shellStatements(
    }
    const skipHeredocBodies = (from: number): number => {
      let cursor = from
@@ -173,7 +183,7 @@ index 9c0b5939..cf641a1d 100644
 -        body += command.slice(start, end)
 -        first = false
 -      })
--      onHeredoc?.({ body, quoted: heredoc.quoted === true }, statements.length - 1)
+-      onHeredoc?.({ body, quoted: heredoc.quoted === true }, heredoc.statementIndex ?? statements.length - 1)
 -    }
 +    for (const heredoc of pendingHeredocs) cursor = scanHeredocBody(command, cursor, heredoc)
      pendingHeredocs = []
@@ -197,7 +207,7 @@ index 9c0b5939..cf641a1d 100644
      }
      const escaped = doubleQuotedEscapeAt(command, start, quote, ch)
      if (escaped !== null) {
-@@ -185,16 +149,25 @@ export function shellStatements(
+@@ -188,16 +149,25 @@ export function shellStatements(
    const consumeSubstitution = (start: number): number | null => {
      const ch = command[start] ?? ''
      if (ch === '$' && command[start + 1] === '(') {
@@ -229,7 +239,7 @@ index 9c0b5939..cf641a1d 100644
      }
      return null
    }
-@@ -309,14 +282,14 @@ function scanShellBacktickEnd(command: string, openIndex: number): number {
+@@ -312,14 +282,14 @@ function scanShellBacktickEnd(command: string, openIndex: number): number {
  function unquotedHeredocOf(
    word: string,
    quoted: readonly boolean[],
@@ -246,7 +256,7 @@ index 9c0b5939..cf641a1d 100644
    }
    return null
  }
-@@ -997,18 +970,6 @@ function appendStatementTargets(
+@@ -1000,18 +970,6 @@ function appendStatementTargets(
      if (out !== null) targets.push(resolve(out))
      return
    }
@@ -265,7 +275,7 @@ index 9c0b5939..cf641a1d 100644
    if (head === 'tar' || head === 'bsdtar' || head === 'gtar') {
      const out = tarCreateFile(args)
      if (out !== null) targets.push(resolve(out))
-@@ -1032,95 +993,11 @@ function appendStatementTargets(
+@@ -1035,95 +993,11 @@ function appendStatementTargets(
      }
      return
    }
@@ -361,7 +371,7 @@ index 9c0b5939..cf641a1d 100644
  function sortOutputTargets(args: readonly string[]): string[] {
    const out: string[] = []
    for (let i = 0; i < args.length; i += 1) {
-@@ -1213,7 +1090,7 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
+@@ -1216,7 +1090,7 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
    const vars = new Map<string, string>()
    const expand = (text: string): string => expandShellWord(text, vars)
    const resolve = (raw: string): string => {
@@ -370,7 +380,7 @@ index 9c0b5939..cf641a1d 100644
      return path.posix.normalize(target.startsWith('/') ? target : `${cwd}/${target}`)
    }
    // Subshell `(...)` scopes directory changes; fail closed on any subshell
-@@ -1224,54 +1101,24 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
+@@ -1227,54 +1101,24 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
    if (hasSubshellCd) {
      unresolved.push('<subshell-cd>')
    }
@@ -435,7 +445,7 @@ index 9c0b5939..cf641a1d 100644
      // Every redirect target is a write (including on `cd . > out`); a `<` source is a read.
      for (const target of redirectTargets(statement)) targets.push(resolve(target))
      const { head, args } = unwrapStatementHead(statement)
-@@ -1854,22 +1701,32 @@ export function sedWriteTarget(args: readonly string[], words: readonly string[]
+@@ -1857,22 +1701,32 @@ export function sedWriteTarget(args: readonly string[], words: readonly string[]
    return sedWriteTargets(args, words)[0] ?? null
  }
  
@@ -476,7 +486,7 @@ index 9c0b5939..cf641a1d 100644
    return parts
  }
  
-@@ -1908,56 +1765,6 @@ export function shellHeredocSubstitutions(body: string): string[] {
+@@ -1911,56 +1765,6 @@ export function shellHeredocSubstitutions(body: string): string[] {
    return out
  }
  
@@ -533,7 +543,7 @@ index 9c0b5939..cf641a1d 100644
  /** Path-shaped string literals in one script body. */
  function quotedPathLiterals(text: string): string[] {
    const out: string[] = []
-@@ -1968,35 +1775,6 @@ function quotedPathLiterals(text: string): string[] {
+@@ -1971,35 +1775,6 @@ function quotedPathLiterals(text: string): string[] {
    return out
  }
  
