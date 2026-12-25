@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-25
 type: Task
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-backlog-defaults
+review_note: Independent review VERDICT: APPROVED (re-check of eafc6c50 resolved the research-archive wording blocker).
 ---
 
 # Issue: 把 backlog 的 research→issue→OpenSpec→归档默认流程内化（含 bug 族编组与收口 sweep）
@@ -83,7 +87,7 @@ type: Task
 
 ## 落地关联
 
-- change: `backlog-closeout-defaults` (proposed)
+- change: `backlog-closeout-defaults` (archived 2026-12-25)
 - AC1: `AGENTS.md` Work defaults; `_backlog/AGENTS.md` Defaults; `openspec/AGENTS.md`
 - AC2: `tools/backlog/card.ts` `openSpecSeedErrors`; `tests/checks/backlog/backlog-move.test.ts`; `tests/checks/gates/openspec-flow.test.ts`
 - AC3: `openspec/methods/issues-to-openspec.md` Step 1; `openspec/methods/bug-fix.md` clustering

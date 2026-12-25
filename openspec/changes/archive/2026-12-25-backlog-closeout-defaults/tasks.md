@@ -17,7 +17,7 @@
 
 - [x] 3.1 Run the targeted guard/new-change/doc tests and `pnpm openspec:check`.
 - [x] 3.2 Run `pnpm verify:fast` and any affected gate suite; record actual receipts.
-- [ ] 3.3 Fill the Delivery Record, run the independent review for the guarded `checks/gates/openspec.ts` change, then closeout archive this change and its issue.
+- [x] 3.3 Fill the Delivery Record, run the independent review for the guarded `checks/gates/openspec.ts` change, then closeout archive this change and its issue.
 
 ## Delivery Record
 
