@@ -16,7 +16,7 @@ import {
   type Translator,
 } from './types.ts'
 import { deriveSessionMode, sessionCapabilities } from './view-model.ts'
-import { isViewSession, subscribeViewSessions } from './viewer-lock.ts'
+import { isResumedSession, isViewSession, subscribeViewSessions } from './viewer-lock.ts'
 
 export interface IntakeImportResult {
   sourceName?: string | undefined
@@ -365,6 +365,7 @@ export function canShowBlankIntake(opts: {
   return sessionCapabilities(deriveSessionMode({
     session: { blank: true },
     isViewed: isViewSession(opts.sid),
+    isResumed: isResumedSession(opts.sid),
     workingDirectory: wd,
     cwd: opts.cwd,
     projection: opts.view?.data ?? null,

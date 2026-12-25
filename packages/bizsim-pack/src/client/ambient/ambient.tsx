@@ -29,6 +29,7 @@ import {
 } from '../contract/types.ts'
 import { deriveStageSpine } from '../contract/stage-spine.ts'
 import { deriveCaseViewModel } from '../contract/view-model.ts'
+import { isResumedSession } from '../contract/viewer-lock.ts'
 
 let latestTurnBySession: Record<string, number> = {}
 let turnListenersBySession: Record<string, (() => void)[]> = {}
@@ -238,6 +239,7 @@ export function CaseProgressDock(props: {
     view,
     projection: p,
     session: props.session ?? hookSession,
+    isResumed: isResumedSession(props.sessionId),
     cwd,
     wsConnected,
     userQuestions,

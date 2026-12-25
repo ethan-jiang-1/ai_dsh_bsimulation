@@ -6,6 +6,43 @@ import { deriveSessionMode, sessionCapabilities } from './view-model.ts'
 import { blankWorkspaceMembers, currentTabViewer, setTabActiveViewer, trackTabMainView } from './viewer-tabs.ts'
 
 const viewSessions = new Map<string, boolean>()
+/** Sessions created by resumePendingCaseInChat: blank + run-bound, but editable. */
+const resumedSessions = new Set<string>()
+const RESUMED_STORAGE_KEY = 'bizsim.resumedSessions.v1'
+
+function readResumedStorage(): string[] {
+  try {
+    const storage = typeof globalThis !== 'undefined' && 'localStorage' in globalThis
+      ? (globalThis as { localStorage?: Storage | null }).localStorage
+      : null
+    if (!storage || typeof storage.getItem !== 'function') return []
+    const raw = storage.getItem(RESUMED_STORAGE_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
+  } catch (error) {
+    reportClientWarn('resumed session storage read failed', error)
+    return []
+  }
+}
+
+function writeResumedStorage(): void {
+  try {
+    const storage = typeof globalThis !== 'undefined' && 'localStorage' in globalThis
+      ? (globalThis as { localStorage?: Storage | null }).localStorage
+      : null
+    if (!storage || typeof storage.setItem !== 'function') return
+    if (resumedSessions.size === 0) {
+      if (typeof storage.removeItem === 'function') storage.removeItem(RESUMED_STORAGE_KEY)
+    } else {
+      storage.setItem(RESUMED_STORAGE_KEY, JSON.stringify([...resumedSessions]))
+    }
+  } catch (error) {
+    reportClientWarn('resumed session storage write failed', error)
+  }
+}
+
+for (const id of readResumedStorage()) resumedSessions.add(id)
 const composerBlockSyncers: (() => void)[] = []
 
 interface GuardedUiWorkspace {
@@ -24,6 +61,18 @@ export function markViewSession(sessionId: string | null | undefined, active: bo
 
 export function isViewSession(sessionId?: string | null): boolean {
   return Boolean(sessionId && viewSessions.get(sessionId))
+}
+
+export function markResumedSession(sessionId: string | null | undefined, active: boolean): void {
+  if (!sessionId) return
+  if (active) resumedSessions.add(sessionId)
+  else resumedSessions.delete(sessionId)
+  writeResumedStorage()
+  notifyComposerBlockSyncers()
+}
+
+export function isResumedSession(sessionId?: string | null): boolean {
+  return Boolean(sessionId && resumedSessions.has(sessionId))
 }
 
 export function subscribeViewSessions(fn: () => void): () => void {
@@ -46,6 +95,8 @@ export function notifyComposerBlockSyncers(): void {
 
 onStoreReset(() => {
   viewSessions.clear()
+  resumedSessions.clear()
+  writeResumedStorage()
   setTabActiveViewer('')
   notifyComposerBlockSyncers()
 })
@@ -268,7 +319,7 @@ export function installReadOnlyViewerComposerLock(ctx: Partial<ClientPluginConte
       for (const id of ids) {
         const summary = byId[id]
         if (!summary || summary.blank !== true || summary.archived) continue
-        const mode = deriveSessionMode({ session: summary, isViewed: Boolean(viewSessions.get(id)) })
+        const mode = deriveSessionMode({ session: summary, isViewed: Boolean(viewSessions.get(id)), isResumed: resumedSessions.has(id) })
         if (sessionCapabilities(mode).lockComposer) {
           shouldBlock[id] = true
         }
@@ -402,6 +453,7 @@ export function resumePendingCaseInChat(
             ))
           : Promise.resolve(sessionId))
           .then((sid) => {
+            markResumedSession(sid, true)
             openSession(sid)
             requestResumeDraft(ctx, sessions, sid, draft)
             return sid

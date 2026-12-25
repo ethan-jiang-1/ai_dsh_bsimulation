@@ -121,6 +121,13 @@ test('deriveSessionMode classifies blank_intake, live_case, readonly_viewer, and
   )
 })
 
+test('a resumed blank run-bound session stays editable instead of readonly_viewer', () => {
+  const session = { blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws/runs/case-a' } }
+  assert.equal(deriveSessionMode({ session }), 'readonly_viewer')
+  assert.equal(deriveSessionMode({ session, isResumed: true }), 'live_case')
+  assert.equal(sessionCapabilities(deriveSessionMode({ session, isResumed: true })).lockComposer, false)
+})
+
 test('deriveCaseViewModel unifies status precedence, recommendation suppression, conditions, and error states', () => {
   assert.equal(deriveCaseViewModel({ missingWorkspace: true }).status, 'no-workspace')
   assert.equal(deriveCaseViewModel({ view: { loading: true, data: null, error: null } }).status, 'loading')

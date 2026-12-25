@@ -1,6 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { installReadOnlyViewerComposerLock, resumePendingCaseInChat } from '../../packages/bizsim-pack/src/client/contract/actions.ts'
+import { isResumedSession } from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts'
 import { inject } from '../../packages/bizsim-pack/src/client/index.ts'
 import type { ClientPluginContext } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 
@@ -83,6 +84,7 @@ test('resumePendingCaseInChat reads conversation through ctx.get on a strict Cor
     assert.deepEqual(opened, ['session-strict-0001'])
     assert.equal(drafts.length, 1)
     assert.match(drafts[0] ?? '', /case-a/)
+    assert.equal(isResumedSession('session-strict-0001'), true, 'the resumed session is marked editable')
   } finally {
     globalThis.fetch = prevFetch
   }

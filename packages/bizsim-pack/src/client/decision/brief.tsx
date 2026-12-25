@@ -33,6 +33,7 @@ import type {
   Translator,
 } from '../contract/types.ts'
 import { deriveCaseViewModel, type CaseViewModel } from '../contract/view-model.ts'
+import { isResumedSession } from '../contract/viewer-lock.ts'
 import { EvidenceCoverageBar } from './charts.tsx'
 
 export { briefNotReady }
@@ -310,6 +311,7 @@ export function Brief(props: BriefProps): ReactElement {
   const vm = deriveCaseViewModel({
     view,
     session: sessionObj,
+    isResumed: isResumedSession(props.sessionId),
     cwd,
     missingWorkspace: !cwd && !props.sessionId,
     wsConnected,
@@ -317,7 +319,8 @@ export function Brief(props: BriefProps): ReactElement {
     inputActions: props.inputActions,
     onResumePendingCase: props.onResumePendingCase,
   })
-  const isHistoricalDossier = vm.capabilities.readonly || Boolean(props.readonly) || Boolean(sessionObj?.blank)
+  const isHistoricalDossier = vm.capabilities.readonly || Boolean(props.readonly)
+    || (Boolean(sessionObj?.blank) && !isResumedSession(props.sessionId))
   const studioView = useStudio(isHistoricalDossier ? key : null)
   const level = p?.process?.level ? tr(t, `level.${p.process.level}`, p.process.level) : null
   const readiness = p?.readiness?.state

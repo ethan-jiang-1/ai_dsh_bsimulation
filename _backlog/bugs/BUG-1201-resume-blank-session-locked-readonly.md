@@ -3,7 +3,7 @@ status: 修就绪
 opened: 2026-12-25
 severity: P1
 source: e2e
-fix: none
+fix: resume-session-mode-truth
 family: client-derived-state-stale
 ---
 

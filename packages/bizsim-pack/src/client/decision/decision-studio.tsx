@@ -22,6 +22,7 @@ import type {
   UserQuestionLiveState,
 } from '../contract/types.ts'
 import { deriveCaseViewModel } from '../contract/view-model.ts'
+import { isResumedSession } from '../contract/viewer-lock.ts'
 import { renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
 import { renderFullDossier } from './dossier-sections.tsx'
 import { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab } from './studio-labs.tsx'
@@ -87,6 +88,7 @@ export function DecisionView(props: {
   const vm = deriveCaseViewModel({
     view,
     session: props.session ?? sessionObj,
+    isResumed: isResumedSession(props.sessionId),
     cwd,
     missingWorkspace: !cwd && !props.sessionId,
     wsConnected,

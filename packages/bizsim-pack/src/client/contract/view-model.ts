@@ -80,6 +80,7 @@ export function isRunBoundWorkingDir(workingDirectory?: string | null, cwd?: str
 export function deriveSessionMode(options?: {
   session?: SessionSummary | null | undefined
   isViewed?: boolean | undefined
+  isResumed?: boolean | undefined
   workingDirectory?: string | undefined
   cwd?: string | undefined
   projection?: ProjectionData | null | undefined
@@ -94,12 +95,16 @@ export function deriveSessionMode(options?: {
   const isBlank = session?.blank === true
   const projection = opts.projection ?? null
   const hasProjectionRun = Boolean(projection?.run)
+  // A resume session (created by `resumePendingCaseInChat`) is blank and bound
+  // to a run, exactly like a read-only viewer. The explicit resumed marker is
+  // the only difference: it must stay editable or the resume flow dead-ends.
+  const isResumed = opts.isResumed === true
   const isReadonly = opts.readonly
-    || (isBlank && (opts.isViewed || isRunBoundWorkingDir(wd, cwd) || hasProjectionRun))
+    || (isBlank && !isResumed && (opts.isViewed || isRunBoundWorkingDir(wd, cwd) || hasProjectionRun))
   if (isReadonly) {
     return hasResumablePendingHitl(projection) ? 'readonly_resumable_hitl' : 'readonly_viewer'
   }
-  return isBlank ? 'blank_intake' : 'live_case'
+  return isBlank && !isResumed ? 'blank_intake' : 'live_case'
 }
 
 export function sessionCapabilities(mode?: string | null): SessionCapabilities {
@@ -180,6 +185,7 @@ export function deriveCaseViewModel(options?: {
   studioError?: string | null | undefined
   session?: SessionSummary | null | undefined
   isViewed?: boolean | undefined
+  isResumed?: boolean | undefined
   workingDirectory?: string | undefined
   cwd?: string | undefined
   readonly?: boolean | undefined
@@ -206,6 +212,7 @@ export function deriveCaseViewModel(options?: {
   const mode = deriveSessionMode({
     session: opts.session,
     isViewed: opts.isViewed,
+    isResumed: opts.isResumed,
     workingDirectory: opts.workingDirectory,
     cwd: opts.cwd,
     projection: proj,
