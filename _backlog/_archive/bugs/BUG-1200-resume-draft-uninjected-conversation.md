@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: e2e
 fix: resume-pending-chat-truth
 family: host-contract-assumption
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-resume-ctx
+review_note: 独立复核 subagent:review-resume-ctx：BUG-1200 根因/修法/strict-context 测试成立；按复核修正 solo 分组并跑 test:client:whole 46 passed + test:page exit 0。pnpm backlog:prove-red BUG-1200 → RED → GREEN。BUG-1201 为另一契约族（不并组）。
 ---
 
 # BUG-1200: 「在新建对话中继续回答」未 inject 读取 ctx.conversation，resume draft 永远进不了 composer
