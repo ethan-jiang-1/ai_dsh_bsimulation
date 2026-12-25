@@ -18,6 +18,9 @@ opened: 2026-12-25
 | [story-charters.md](story-charters.md) | 5 条 Story Charter（前置状态/动作/可见预期/领域真态/对抗变体） | 2026-12-25 |
 | [2026-12-25-exploration-log.md](2026-12-25-exploration-log.md) | 环境、基线、走了什么、被证伪的猜想 | 2026-12-25 |
 | [2026-12-25-evidence.md](2026-12-25-evidence.md) | 数字、命令、截图/报告坐标 | 2026-12-25 |
+| [2026-12-25-round2-exploration.md](2026-12-25-round2-exploration.md) | 第二轮（J20–J26 未跑面）：archive/restore/export/import、adopt、rerun、publish 拒绝、doctor；**无新 bug** | 2026-12-25 |
+| [2026-12-25-e2e-slow-suite-audit.md](2026-12-25-e2e-slow-suite-audit.md) | e2e 最慢 5 个 suite 的下沉审计（仅 comparison-round 可下沉） | 2026-12-25 |
+| [2026-12-25-story-fixture-builder.md](2026-12-25-story-fixture-builder.md) | 6 个当前 pack fixture 的可重复生成方式 | 2026-12-25 |
 
 ## 结论与建议
 
@@ -27,7 +30,7 @@ opened: 2026-12-25
    其余 4 条是负结果，也是负证据（写进 log，避免重复走）。
 3. **下沉路径成立**：BUG-1200 的永久回归是 strict-context 矩阵 spec（`tests/contracts/client-strict-context-matrix.spec.ts`），
    不在浏览器里复跑。失败类是「未 inject 的 service 属性读取」，更低一层看不到 Cordis proxy 语义。
-4. **门禁建议（未落）**：
+4. **门禁建议（已落，见 issue 2026-12-25-e2e-exploration-measurement）**：
    - `probe:escape-rate` 加 by-source，用数据回答「e2e 探索值不值得继续投」；
    - 探索 fixture 记录 pack 版本，旧 fixture 在跑 journey 前直接报「需要重建」，别再给 13 条假红；
    - `resumePendingCaseInChat` 这类 client action 的 whole-client 用例要用 **strict Cordis proxy** 的 ctx，
