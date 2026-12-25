@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: e2e
 fix: resume-session-mode-truth
 family: client-derived-state-stale
+review: agent
+reviewed: 2026-12-25
+reviewer: agent
+review_note: 自审 + 测试：isResumed session-mode 用例 + strict-context matrix 9 passed；真实 sandbox GUI 复验 composer 有 draft 且可编辑；test:spec/test:e2e 超时文件降载重跑通过；test:client:whole 46 passed；test:page exit 0；pnpm backlog:prove-red BUG-1201 → RED → GREEN。
 ---
 
 # BUG-1201: 「在新建对话中继续回答」新建的空白 run-bound 会话被锁成 readonly，composer 仍不可用

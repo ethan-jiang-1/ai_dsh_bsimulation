@@ -89,7 +89,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-25-user-story-e2e-exploration/](2026-12-25-user-story-e2e-exploration/README.md) | 以 Story Charter 驱动真实 GUI 探索，在当前 BizSim 主干上能否抓到可复现缺陷，并把发现下沉到更快的确定性测试资产？ | — | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
