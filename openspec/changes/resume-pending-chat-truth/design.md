@@ -9,6 +9,7 @@
 ## Context
 
 - `packages/bizsim-pack/src/client/contract/viewer-lock.ts` 的 `requestResumeDraft` 是唯一直接读 `ctx.conversation` 的地方；插件 `inject` 是 `slots/sessions/sidebarRightTabs/sidebarRight/locale/workspaces`，不含 `conversation`。
+- Cluster boundary: BUG-1200 is solo (host-contract-assumption); BUG-1201 is the same user flow but a different contract family (client-derived-state-stale) and is not carried.
 - Checked rejected: none: `pnpm openspec:rejected --domain cockpit` 的 R-043..R-046 都不涉及该读法；修法不改 bundle 形式、不改 route、不把浏览器加进 `pnpm test`。
 - deterministic software plane.
 

@@ -21,7 +21,7 @@ family: host-contract-assumption
 
 ## 根因
 
-`packages/bizsim-pack/src/client/contract/viewer-lock.ts` 的 `requestResumeDraft` 先读 `ctx.conversation`，再回退 `ctx.get('conversation')`。客户端插件的 `export const inject`（`registration.tsx`）是 `slots/sessions/sidebarRightTabs/sidebarRight/locale/workspaces`，不含 `conversation`；真实 Cordis context 上读未注入属性会抛 `cannot get property "conversation" without inject`（`node_modules/@deepseek-ai/cordis/src/reflect.ts`）。异常被 `resumePendingCaseInChat` 的 `.catch` 吞成 `reportClientWarn`，所以 session 已创建并 bind，但 draft 永远写不进 composer。
+`packages/bizsim-pack/src/client/contract/viewer-lock.ts` 的 `requestResumeDraft` 先读 `ctx.conversation`，再回退 `ctx.get('conversation')`。客户端插件的 `export const inject`（`registration.tsx`）是 `slots/sessions/sidebarRightTabs/sidebarRight/locale/workspaces`，不含 `conversation`；真实 Cordis context 上读未注入属性会抛 `cannot get property "conversation" without inject`（`node_modules/@deepseek-ai/cordis/src/reflect.ts`）。异常被 `registration.tsx` 的 `resumePendingInChat` `.catch` 吞成 `reportClientWarn`，所以 session 已创建并 bind，但 draft 永远写不进 composer。
 
 boundary：`installReadOnlyViewerComposerLock` 的 conversation 读取已 `ctx.get` 优先，不能回归；所有 `uiWorkspace` 读取都已是 `ctx.get` 优先。可证伪：把 `requestResumeDraft` 改成 `ctx.get('conversation')` 优先后，同一真实点击不再出现该 warning，draft 进入 composer。
 
@@ -42,10 +42,8 @@ boundary：`installReadOnlyViewerComposerLock` 的 conversation 读取已 `ctx.g
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: cluster
-- 共同契约: 「在新建对话中继续回答」必须把一个带 draft 的可编辑会话交给用户
-- 同组: BUG-1201
-- 不并组: none: 本卡只声明自己的 family/round
+- 编组: solo
+- 不并组: BUG-1201 是同一用户流程里的另一个契约（session mode 分类 / composer 锁，family client-derived-state-stale）；按 bug-fix 方法不并组，另开 change
 
 <!-- 缺陷类与复发判定（`tools/backlog/defect-class.ts` 校验，`修就绪` 起必填）。
      `family` 是**与波次无关的机制 slug**（shell-guard-parsegap，不是 round6-shell-guard-parsegap），

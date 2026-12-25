@@ -39,7 +39,7 @@
 - this_change: none
 - carried_issues: none
 - why_this_many: one contract family — the resume flow must read an un-injected service through `ctx.get` on the strict Cordis context.
-- not_split_because: one owner function, one context contract.
+- not_split_because: one owner function, one context contract. BUG-1201 (blank run-bound session stays readonly-locked) shares the user flow but is a different contract family (client-derived-state-stale) and is not carried; it stays a separate ready card.
 - landing_order: 1 of 1
 
 ## Change Focus
