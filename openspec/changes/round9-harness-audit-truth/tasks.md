@@ -36,16 +36,16 @@
 ## Delivery Record
 
 - 外部行为: an unknown shell writer naming a worker-owned artifact is denied; a GitHub push baseline relaxation compares to its previous commit; a legacy closed repair state is no longer offered as deliver; eval and class gates reject the named negative cases.
-- 影响面: `checks/README.md`, `checks/gates/complexity.ts`, `checks/quality/baseline-guard.ts`, `checks/quality/complexity-budget.json`, `tools/backlog/defect-class.ts`, `tools/backlog/templates/bug.md`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/hitl/role-guard.ts`, `packages/bizsim-pack/src/lib/navigation.ts`, `probes/analyze/defect-class.ts`, `probes/analyze/README.md`, `probes/eval/fixtures.ts`, `probes/eval/stats.ts`, `probes/eval/README.md`, `.github/workflows/release-canary.yml`, `openspec/methods/bug-fix.md`, `tests/`
+- 影响面: `checks/README.md`, `checks/gates/complexity.ts`, `checks/quality/baseline-guard.ts`, `checks/quality/complexity-budget.json`, `checks/mutants/baseline.json`, `tools/backlog/defect-class.ts`, `tools/backlog/templates/bug.md`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/hitl/role-guard.ts`, `packages/bizsim-pack/src/lib/navigation.ts`, `probes/analyze/defect-class.ts`, `probes/analyze/README.md`, `probes/eval/fixtures.ts`, `probes/eval/stats.ts`, `probes/eval/README.md`, `.github/workflows/release-canary.yml`, `openspec/methods/bug-fix.md`, `tests/`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: shell fence bypass / baseline ratchet fail-open / illegal state / eval prompt leakage / class recurrence drift
 - 选层理由: the in-process guard/validator/predicate suites see the same shell classifier, state validator, eval hygiene and class reader the real entries use; a browser or model run adds no assertion face for these deterministic predicates.
 - 台阶: 2
-- 实际跑了什么: `pnpm typecheck` PASS; targeted new and existing suites pass (see 证据坐标); `pnpm test:spec` and `pnpm test:e2e` were executed (load-timeout details recorded in the closeout evidence); `pnpm verify --strict-warnings` after the final lint/docs fixes.
-- 证据坐标: `tests/hitl/round9-harness-audit.spec.ts`, `tests/checks/gates/baseline-guard.test.ts`, `tests/lib/run/state-sequence-invariants.spec.ts`, `tests/checks/eval/eval-runner.test.ts`, `tests/checks/eval/eval-stats.test.ts`, `tests/checks/analyze/defect-class.test.ts`, `tests/checks/analyze/round8-defect-class-truth.test.ts`, `tests/checks/backlog/backlog-move.test.ts`
+- 实际跑了什么: `pnpm typecheck` PASS; `pnpm test:checks` 119 files / 1021 tests PASS; `pnpm probe:eval -- --self-check` PASS (26 slices, 3 negative controls); `pnpm test:mutants --record-baseline` 80/80 killed; targeted regression suites pass. Full `pnpm test:spec` was executed twice (1868/1871 each; three load-timeout failures in different files) and full `pnpm test:e2e` once (652/664; eleven load-timeout failures plus one legacy-state regression that was reworked and rechecked). `pnpm verify --strict-warnings` passes all 32 gates; its only strict warning is the pre-existing `_backlog/_archive` capacity notice.
+- 证据坐标: `tests/hitl/round9-harness-audit.spec.ts`, `tests/checks/gates/baseline-guard.test.ts`, `tests/lib/run/navigation.e2e.ts`, `tests/checks/eval/eval-runner.test.ts`, `tests/checks/eval/eval-stats.test.ts`, `tests/checks/analyze/defect-class.test.ts`, `tests/checks/analyze/round8-defect-class-truth.test.ts`, `tests/checks/backlog/backlog-move.test.ts`, `checks/mutants/baseline.json`
 - 先红检查: pre-change audit observed the gzip guard allow, push base HEAD fallback, closed legacy `deliver` offer, and eval hygiene acceptance of the four missing tokens; each has a new assertion that fails on the old behavior.
-- 未执行的检查: none
+- 未执行的检查: `test:coverage`, `test:client:whole`, `test:page:dsh` (not required for this host-side/eval-gate change)
 - 删除项: the new shell matcher reuses the existing egress traversal instead of adding writer heads (R-060); no prose rule was deleted. The closed-state validator stays compatible with the documented legacy repair path.
 
 ## Deviation Register
