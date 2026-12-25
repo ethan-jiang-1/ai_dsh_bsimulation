@@ -52,6 +52,7 @@ export interface EscapeBucketCounts {
   withPermanentRegression: number
   withMutantOrProveRed: number
   byLane: Record<string, number>
+  bySource: Record<string, number>
   byBarrier: Record<string, number>
   byPrefix: Record<string, number>
   familyMapped: number
@@ -141,6 +142,7 @@ export function emptyEscapeBucket(): EscapeBucketCounts {
     withPermanentRegression: 0,
     withMutantOrProveRed: 0,
     byLane: {},
+    bySource: {},
     byBarrier: {},
     byPrefix: {},
     familyMapped: 0,
@@ -168,6 +170,7 @@ export function mergeEscapeBuckets(base: EscapeBucketCounts, source: EscapeBucke
     withPermanentRegression: base.withPermanentRegression + source.withPermanentRegression,
     withMutantOrProveRed: base.withMutantOrProveRed + source.withMutantOrProveRed,
     byLane: { ...base.byLane },
+    bySource: { ...base.bySource },
     byBarrier: { ...base.byBarrier },
     byPrefix: { ...base.byPrefix },
     familyMapped: base.familyMapped + source.familyMapped,
@@ -178,6 +181,7 @@ export function mergeEscapeBuckets(base: EscapeBucketCounts, source: EscapeBucke
   addNumberMap(out.bySeverity, source.bySeverity)
   addNumberMap(out.byStatus, source.byStatus)
   addNumberMap(out.byLane, source.byLane)
+  addNumberMap(out.bySource, source.bySource)
   addNumberMap(out.byBarrier, source.byBarrier)
   addNumberMap(out.byPrefix, source.byPrefix)
 
@@ -372,6 +376,7 @@ function readBucket(val: unknown): EscapeBucketCounts {
   out.bySeverity = readNumberRecord(val.bySeverity)
   out.byStatus = readNumberRecord(val.byStatus)
   out.byLane = readNumberRecord(val.byLane)
+  out.bySource = readNumberRecord(val.bySource)
   out.byBarrier = readNumberRecord(val.byBarrier)
   out.byPrefix = readNumberRecord(val.byPrefix)
   if (isPlainObject(val.byFamily)) {
@@ -616,6 +621,7 @@ function validateBucket(val: unknown, label: string, errors: string[]): void {
   validateNumberRecord(val.bySeverity, `${label}.bySeverity`, errors)
   validateNumberRecord(val.byStatus, `${label}.byStatus`, errors)
   validateNumberRecord(val.byLane, `${label}.byLane`, errors)
+  if (val.bySource !== undefined) validateNumberRecord(val.bySource, `${label}.bySource`, errors)
   validateNumberRecord(val.byBarrier, `${label}.byBarrier`, errors)
   validateNumberRecord(val.byPrefix, `${label}.byPrefix`, errors)
   if (!isPlainObject(val.byFamily)) {

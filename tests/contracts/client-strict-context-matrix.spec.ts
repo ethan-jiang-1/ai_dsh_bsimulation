@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { resumePendingCaseInChat } from '../../packages/bizsim-pack/src/client/contract/actions.ts'
+import { installReadOnlyViewerComposerLock, resumePendingCaseInChat } from '../../packages/bizsim-pack/src/client/contract/actions.ts'
 import { inject } from '../../packages/bizsim-pack/src/client/index.ts'
 import type { ClientPluginContext } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 
@@ -86,4 +86,28 @@ test('resumePendingCaseInChat reads conversation through ctx.get on a strict Cor
   } finally {
     globalThis.fetch = prevFetch
   }
+})
+
+test('installReadOnlyViewerComposerLock reads conversation through ctx.get on a strict Cordis context', () => {
+  const blocked: Array<{ id: string; value: unknown }> = []
+  const ctx = strictCordisContext({
+    sessions: {
+      list: {
+        getSnapshot: () => ({
+          byId: {
+            's-blank': { id: 's-blank', blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws/runs/case-a' } },
+          },
+        }),
+      },
+    },
+    workspaces: { list: { getSnapshot: () => ({ items: [] }) } },
+    uiWorkspace: {},
+    conversation: {
+      blocks: { set: (id: string, value: unknown) => { blocked.push({ id, value }) } },
+    },
+  })
+  const dispose = installReadOnlyViewerComposerLock(ctx, (k: string) => k)
+  assert.deepEqual(blocked.map(entry => entry.id), ['s-blank'])
+  dispose()
+  assert.equal(blocked.length, 2, 'dispose clears the block it set')
 })

@@ -52,6 +52,7 @@ export interface BugRecord {
   opened: string | null
   fix: string
   family: string
+  source: string
   hasShouldRed: boolean
   barrier: string
   hasPermanentRegression: boolean
@@ -185,6 +186,7 @@ export function parseBugRecord(filePath: string, archived: boolean, ledger: Fami
   const legacyDiscovered = legacy ? text.match(/发现:\s*([^|\n]+)/)?.[1] : null
   const opened = normalizeDate(parsed?.data.opened ?? legacy?.created ?? legacyDiscovered)
   const fix = (parsed?.data.fix ?? legacy?.fix ?? 'none').replaceAll('`', '').trim() || 'none'
+  const source = (parsed?.data.source ?? 'unknown').replaceAll('`', '').trim() || 'unknown'
   const shouldRed = section(text, '本该红的检查')
   const hasShouldRed = hasNonEmptySection(text, '本该红的检查')
   const regression = permanentRegression(text)
@@ -201,6 +203,7 @@ export function parseBugRecord(filePath: string, archived: boolean, ledger: Fami
     opened,
     fix,
     family,
+    source,
     hasShouldRed,
     barrier: classifyBarrier(shouldRed),
     hasPermanentRegression: Boolean(regression && !regression.direct && regression.file),
@@ -228,6 +231,7 @@ interface EscapeWindowSummary {
     mutantOrProveRedPct: number
   }
   lanes: Record<'spec' | 'e2e' | 'checks' | 'entry' | 'wholeClient' | 'mutant' | 'direct' | 'other' | 'untagged', number> & Record<string, number>
+  sources: Record<string, number>
   barriers: Record<string, number>
   families: { mapped: number; unmapped: number; byFamily: FamilySummary[] }
   topPrefixes: Array<{ prefix: string; count: number; sharePct: number }>
@@ -245,6 +249,7 @@ export function addBugRecordToBucket(bucket: EscapeBucketCounts, r: BugRecord): 
   if (r.hasPermanentRegression) bucket.withPermanentRegression += 1
   if (r.mentionsMutant) bucket.withMutantOrProveRed += 1
   bucket.byLane[r.lane] = (bucket.byLane[r.lane] ?? 0) + 1
+  bucket.bySource[r.source] = (bucket.bySource[r.source] ?? 0) + 1
   bucket.byBarrier[r.barrier] = (bucket.byBarrier[r.barrier] ?? 0) + 1
   if (r.regressionPrefix) {
     bucket.byPrefix[r.regressionPrefix] = (bucket.byPrefix[r.regressionPrefix] ?? 0) + 1
@@ -324,6 +329,7 @@ function summarizeBucket(bucket: EscapeBucketCounts, familyDefs: Record<string, 
       mutantOrProveRedPct: pct(bucket.withMutantOrProveRed, total),
     },
     lanes: byLane,
+    sources: { ...bucket.bySource },
     barriers: { ...bucket.byBarrier },
     families: {
       mapped: bucket.familyMapped,
@@ -398,6 +404,11 @@ function formatWindow(
     `- attribution: 本该红的检查=${summary.attribution.withShouldRed}/${summary.total} (${summary.attribution.shouldRedPct}%) | 永久回归=${summary.attribution.withPermanentRegression}/${summary.total} (${summary.attribution.permanentRegressionPct}%) | prove-red/mutant=${summary.attribution.withMutantOrProveRed}/${summary.total} (${summary.attribution.mutantOrProveRedPct}%)`,
     `- regression lanes: spec=${summary.lanes.spec} e2e=${summary.lanes.e2e} checks=${summary.lanes.checks} wholeClient=${summary.lanes.wholeClient} entry=${summary.lanes.entry} mutant=${summary.lanes.mutant} direct=${summary.lanes.direct} other=${summary.lanes.other} untagged=${summary.lanes.untagged}`,
   ]
+  const sources = Object.entries(summary.sources)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([k, v]) => `${k}=${v}`)
+    .join(', ')
+  if (sources) lines.push(`- sources: ${sources}`)
   const barriers = Object.entries(summary.barriers)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([k, v]) => `${k}=${v}`)

@@ -290,6 +290,14 @@ Any change touching `packages/bizsim-pack/src/client/**`, `packages/bizsim-pack/
 4. **Bilingual copy & key completeness (`pnpm test:bilingual`)**: every shipped UI string ships `zh` + `en` together with zero leaked keys or raw error strings; `tests/contracts/cockpit-client.spec.ts` enforces canonical state/decision enum dictionary completeness and AST hardcoded-English UI literal checks outside bilingual dictionaries.
 5. **Real-disk / host-state verification & multi-runner `prove-red`**: interactive settings/intake/session actions assert the authoritative host endpoint payload or disk file (`state.json`, `_run-settings.json`, inbox `manifest.json`), never only a UI toast; `pnpm backlog:prove-red` supports `.spec.ts`/`.e2e.ts`, `*.vitest.ts`, and `probes/e2e/dom-replay.ts --only <view>`. For a batch of cards, `pnpm backlog:prove-red --batch <card>...` (or `--cards-from <file>`) shares one worktree and one Vitest instance and still prints per-card RED→GREEN; single-card calls are unchanged.
 
+**Strict Cordis context matrix (BUG-1200).** A client action that reaches a service outside the
+plugin's `inject` list must read it through `ctx.get(name)`. A whole-client test that delegates
+`ctx.get` to the real context, or hands the action a permissive fake ctx, is accepted-contract
+consistency, not proof: the real Cordis Context throws `cannot get property "<name>" without
+inject` on a direct property read. `tests/contracts/client-strict-context-matrix.spec.ts` is the
+fast class-level witness — a Proxy that throws on any un-injected property — and should gain a row
+when a client action starts reading a new service.
+
 ## Commands
 
 ```sh

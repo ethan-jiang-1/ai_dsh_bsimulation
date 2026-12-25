@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url'
 import { formatScalar } from '../../checks/gates/lib.ts'
 import { e2eSandboxPaths, ensureE2eSandbox } from '../../tools/dev/lib/e2e-sandbox.ts'
 import { formatFailureTimeline } from './report.ts'
+import { fixtureFreshnessError } from './fixture-freshness.ts'
 import {
   connectPageAt,
   flag,
@@ -962,6 +963,12 @@ const journeys: Journey[] = [
     },
   },
 ]
+
+const freshnessError = fixtureFreshnessError(workspace)
+if (freshnessError) {
+  console.error(freshnessError)
+  process.exit(2)
+}
 
 const wanted = journeys.filter(journey => only.size === 0 || only.has(journey.id))
 if (wanted.length === 0) {

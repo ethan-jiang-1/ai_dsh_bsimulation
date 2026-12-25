@@ -9,7 +9,7 @@ opened: 2026-12-25
 > 消费者：`openspec/changes/archive/2026-12-25-resume-pending-chat-truth/`（BUG-1200，已归档）；BUG-1201（修就绪，待下一轮）
 > 产出的卡：BUG-1200、BUG-1201
 > 结论：**能**。5 条 Story Charter 的 1 轮真实 GUI 探索抓到 2 个可复现缺陷（同一 resume 流程），其中 1 个已修并下沉为 59 行的 spec-lane strict-context 矩阵（秒级，RED→GREEN）。其余 4 条故事无缺陷。旧 journey 的 13 条红是 0.5.6 fixture 腐坏，不是产品 bug。
-> 归档：—（BUG-1201 仍引用本thread）
+> 归档：—
 
 ## 材料
 
