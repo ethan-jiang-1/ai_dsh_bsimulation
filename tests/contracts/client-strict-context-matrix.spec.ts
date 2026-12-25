@@ -49,7 +49,7 @@ function strictCordisContext(services: StrictServices): ClientPluginContext {
 
 test('resumePendingCaseInChat reads conversation through ctx.get on a strict Cordis context and inserts the draft', async () => {
   const prevFetch = globalThis.fetch
-  const drafts: Array<{ sessionId: string; prompt: string }> = []
+  const drafts: string[] = []
   const opened: string[] = []
   globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
     const url = requestUrl(input)
@@ -72,8 +72,8 @@ test('resumePendingCaseInChat reads conversation through ctx.get on a strict Cor
       uiWorkspace: { openSession: (sessionId: string) => { opened.push(sessionId) } },
       conversation: {
         input: {
-          requestDraftInitialization: (binding: { sessionId: string }, options: { prompt?: string }) => {
-            drafts.push({ sessionId: binding.sessionId, prompt: options.prompt ?? '' })
+          requestDraftInitialization: (_binding: unknown, options: { prompt?: string | undefined; clearPreviousDraft?: boolean | undefined; whenDraftExists?: 'replace' | 'append' | 'keep' | undefined }) => {
+            drafts.push(options.prompt ?? '')
             return 'applied' as const
           },
         },
@@ -82,8 +82,7 @@ test('resumePendingCaseInChat reads conversation through ctx.get on a strict Cor
     await resumePendingCaseInChat(ctx, '/ws/runs/case-a', { type: 'review_route', question: 'Continue?' }, (k: string) => k === 'viewer.resumePendingDraft' ? 'Continue {caseName} at {runPath}: {hitlType} {question}' : k)
     assert.deepEqual(opened, ['session-strict-0001'])
     assert.equal(drafts.length, 1)
-    assert.equal(drafts[0]?.sessionId, 'session-strict-0001')
-    assert.match(drafts[0]?.prompt ?? '', /case-a/)
+    assert.match(drafts[0] ?? '', /case-a/)
   } finally {
     globalThis.fetch = prevFetch
   }

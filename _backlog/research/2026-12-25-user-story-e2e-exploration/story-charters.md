@@ -1,3 +1,8 @@
+---
+topic: e2e-quality
+intent: 五条 Story Charter 的基线：前置状态、跨步动作、可见预期、领域真态与对抗变体
+---
+
 # Story Charter 基线（2026-12-25）
 
 五条 Story Charter 是这轮真实 GUI 探索的输入。每条都从**当前 pack（0.7.3 / schema 12）**的
