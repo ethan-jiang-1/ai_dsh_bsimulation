@@ -420,7 +420,7 @@ test('the committed registry maps every archived card to a wave-free class with 
 
 test('the probe prints the round a card must declare and exits 2 on an unknown card', () => {
   const cli = path.join(ROOT, 'probes/analyze/defect-class.ts')
-  const known = spawnSync(process.execPath, [cli, '--card', 'BUG-1070'], { cwd: ROOT, encoding: 'utf8' })
+  const known = spawnSync(process.execPath, [cli, '--card', 'BUG-1160'], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(known.status, 0, known.stderr)
   assert.match(known.stdout, /class: workspace-boundary-missing/)
   assert.match(known.stdout, /round: \d+ of \d+ card\(s\)/)
