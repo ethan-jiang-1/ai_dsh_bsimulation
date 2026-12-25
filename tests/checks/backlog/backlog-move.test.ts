@@ -123,6 +123,15 @@ ${tradeoff}
 
 ${acceptance}
 
+## OpenSpec 落点
+
+- capability: \`openspec/specs/run/protocol\`
+- 入口: \`pnpm test\`
+- 看到: the guard passes
+- 反例: the named test goes red
+- 证据面: \`tests/fixture.spec.ts\`
+- 明确不做: unrelated behavior
+
 ${map}
 `)
 }
@@ -212,6 +221,25 @@ test('待落地 requires the ready sections and a decided map, then writes the s
   const thin = issue(root, 'card-b', { tradeoff: '' })
   assert.throws(() => runMoveCard(root, { id: 'card-b', status: '待落地' }), /方案与取舍/)
   assert.match(fs.readFileSync(thin, 'utf8'), /^status: 推敲中$/m)
+})
+
+test('待落地 requires a real OpenSpec seed and names the missing or placeholder field', () => {
+  const root = tempRoot()
+  const file = issue(root, 'card-a')
+  const seeded = fs.readFileSync(file, 'utf8')
+  fs.writeFileSync(file, seeded.replace(/## OpenSpec 落点[\s\S]*?(?=\n## )/, ''), 'utf8')
+  assert.throws(() => runMoveCard(root, { id: 'card-a', status: '待落地' }), /OpenSpec 落点/)
+  assert.match(fs.readFileSync(file, 'utf8'), /^status: 推敲中$/m)
+
+  fs.writeFileSync(file, seeded.replace('- 反例: the named test goes red\n', ''), 'utf8')
+  assert.throws(() => runMoveCard(root, { id: 'card-a', status: '待落地' }), /OpenSpec 落点\.反例 is empty/)
+
+  fs.writeFileSync(file, seeded.replace('- 入口: `pnpm test`', '- 入口: <entry>'), 'utf8')
+  assert.throws(() => runMoveCard(root, { id: 'card-a', status: '待落地' }), /OpenSpec 落点\.入口 is a placeholder/)
+
+  fs.writeFileSync(file, seeded, 'utf8')
+  runMoveCard(root, { id: 'card-a', status: '待落地' })
+  assert.match(fs.readFileSync(file, 'utf8'), /^status: 待落地$/m)
 })
 
 test('a pending map refuses 待落地', () => {
@@ -389,6 +417,15 @@ y
 ## 验收标准
 
 z
+
+## OpenSpec 落点
+
+- capability: none: wording only
+- 入口: \`pnpm test\`
+- 看到: wording matches
+- 反例: a mismatch fails
+- 证据面: \`tests/fixture.spec.ts\`
+- 明确不做: no behavior change
 
 ## Change map
 

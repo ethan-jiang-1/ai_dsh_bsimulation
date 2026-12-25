@@ -19,13 +19,18 @@ DSH-native BizSim plugin: a BP goes in; a governed what-if simulation, expert pa
 ## Layout & workflow
 
 `vendor/dsh/` pinned submodule · `packages/bizsim-pack/` only publish unit (presets/skills/scaffold/bsim/client) · `_dist/` tarball + tracked `安装手册.md` · `tools/` (operate) · `checks/` (judge) · `probes/` (show) · `tests/` · `snapshots/` · `docs/` · `_backlog/` (intent) · `openspec/` (contract) · `runtime/` (gitignored dev home; the repo root is not a workspace).
-The tracked root is frozen: a new top-level entry needs a human decision ([registry](docs/engineering/repo-hygiene.md)). No `notes/`, `_backlog/plans/`, or parallel `docs/` decision ledger. `openspec/` is the single four-quadrant authority (`specs/`, `rejected/`, `triggers.md`, `policies/`); single-change reasoning lives in `openspec/changes/<id>/design.md`, and surfaces are declared in [surfaces](docs/engineering/surfaces.md).
+The tracked root is frozen ([registry](docs/engineering/repo-hygiene.md)); no `notes/`, `_backlog/plans/`, or parallel `docs/` ledger. `openspec/` is the single four-quadrant authority; single-change reasoning lives in `design.md`; surfaces are in [surfaces](docs/engineering/surfaces.md).
 
 ```text
 研究 → 定性/ready (`待落地`) → 落地 (system change + evidence) → 审查/验收 → 归档
 ```
 
-Tracks: `issue` (`推敲中 → 待落地 → 已结`), `bug` (`调查中 → 修就绪 → 已落修 → 已修`), `research` (`调研中 → 已定性`). Ready card + decided `## Change map` → `openspec:new`; archive together (`openspec:archive <change> --issue <card> --close --review ...`). Landing is an outcome, not a gate. Upstream: [_backlog/AGENTS.md](_backlog/AGENTS.md); downstream: [openspec/AGENTS.md](openspec/AGENTS.md).
+Tracks: issue 推敲中→待落地→已结; bug 调查中→修就绪→已落修→已修; research 调研中→已定性. Ready card + decided `## Change map` → `openspec:new`; archive together via `openspec:archive --issue --close --review`. Landing is an outcome, not a gate. Upstream: [_backlog/AGENTS.md](_backlog/AGENTS.md); downstream: [openspec/AGENTS.md](openspec/AGENTS.md).
+
+## Work defaults
+
+- **Backlog flow.** Unknown → research thread; settled → issue with `## OpenSpec 落点` + `## Change map`. One active change at a time. Bugs group by contract family into one change, each with its own RED→GREEN.
+- **Finish means archive.** Closeout archives the change, its issue/bug, carried cards, and orphaned research. "收口 / 告一段落" = sweep. Never ask to archive; only method stops, `需要人`, or `protected` Approval pause.
 
 ## Commands
 ```sh
@@ -51,10 +56,10 @@ pnpm runtime:status / runtime:clean -- --apply   # inventory/prune runtime/ per 
 - **DSH-first & native launch order.** Use preset/bundle/session/tools/client slots (`vendor/dsh` owns the install/profile/launch order, wrapped by `tools/dev/gui.sh`); see [distribution/contract](docs/distribution/contract.md).
 - **Isolated dev home.** Run with `source tools/dev/env.sh` (`DSH_HOME=runtime/harness-home`). Never write `~/.dsh`, run global `dsh plugin` installs, or bind port `3080` without explicit user authorization ([dev-environment](docs/engineering/dev-environment.md)). E2E sandbox: `runtime/workspaces/e2e-sandbox/`.
 - **Zero approval cards.** Keep BizSim in the workspace/isolated home ([CHARTER §17](CHARTER.md) · [policy](openspec/policies/zero-approval-runtime.md)); launch: `bash tools/dev/gui.sh --json`, never `plugin_manager` ([dev-environment](docs/engineering/dev-environment.md#launch-protocol-agents)).
-- **Portable by default.** Track only fresh-clone build/test/review needs; keep `runtime/`, a workspace's `runs/`, `.dsh/`, `.agents/`, `.pi/`, logs, and evidence local; never hardcode one OS/shell/Chrome path ([repo-hygiene](docs/engineering/repo-hygiene.md)).
+- **Portable by default.** Track only fresh-clone build/test/review needs; keep runtime artifacts local; never hardcode one OS/shell/Chrome path ([repo-hygiene](docs/engineering/repo-hygiene.md)).
 - **One handoff, version, and tag.** Only `_dist/安装手册.md` tracked in `_dist/`. `packages/bizsim-pack/package.json` owns version (root mirrors it; release tag omits `v`; `--at-head` required at release). See [release](docs/distribution/release.md).
 - **One state writer.** `bsim` owns `<workspace>/runs/case-<slug>/state.json`; Lead runs on the project workspace bound to the run.
 - **One vocabulary & bilingual UI copy.** Coined/retired words live in [docs/glossary.md](docs/glossary.md) (`terms` gate). Client strings ship `zh` + `en` together ([cockpit-copy](docs/architecture/cockpit-copy.md)).
-- **No notes layer or second decision ledger.** Single-change reasoning lives in `openspec/changes/<id>/design.md`; durable rejected routes live in [openspec/rejected/](openspec/rejected/README.md) (`R-NNN`).
+- **No notes layer or second decision ledger.** Single-change reasoning lives in `design.md`; rejected routes are [R-NNN](openspec/rejected/README.md).
 - **Gates, tiers, and lanes.** `bsim check` is product-side; `pnpm verify` / `pnpm test` are repo-side (`lint:staged` + `verify:commit` per commit; path-scoped `tools/dev/pre-push.ts` per push; CI runs `verify --strict-warnings` + `test` + `test:mutants`, locally `pnpm verify:ci`; `pack-install` in `verify`; `test:coverage` disabled in CI/local pipelines). Suffixes: `.spec.ts` / `.e2e.ts` / `.entry.ts` / `tests/checks/**/*.test.ts` (CHARTER §11). Bug `已落修` requires `pnpm backlog:prove-red`. New defensive guards ship with fault-injection tests; `pnpm export-dist` and `pnpm test:mutants --record-baseline` settle at release (`--strict-release`).
 - **Report only checks actually run.** Never infer model behavior from static checks; status: [README](README.md#status).

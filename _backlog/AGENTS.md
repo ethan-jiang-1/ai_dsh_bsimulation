@@ -1,7 +1,13 @@
 # _backlog — intent ledger
 
-Non-authoritative intent; `openspec` owns the contract. Read the named card;
-`pnpm backlog:status` instead of scanning.
+Non-authoritative intent; `openspec` owns the contract. Read the named card; `pnpm backlog:status` instead of scanning.
+
+## Defaults
+
+- **Research first when the answer is unknown.** Pre-research, investigation, and experiments start in a research thread; once the conclusion is settled, promote it to an explicit issue and link both ways. An already-clear implementation intent starts as an issue.
+- A `待落地` issue is OpenSpec-ready: it carries `## OpenSpec 落点` (capability, 入口, 看到, 反例, 证据面, 明确不做) and a decided `## Change map`. One active change at a time: finish and archive it before opening the next; N means landing count, not parallel permission.
+- Bug fixes share one change per contract family and include every ready sibling; each card still owns its RED→GREEN. Do not open a fix change per card.
+- **Finish means archive.** Closeout archives the change and its issue/bug, then every research thread whose last consumer left. "收口 / 告一段落" means sweep the live backlog now: archive those landed cards and unconsumed research, and report only what truly remains. Never ask for routine permission to archive; only a method stop condition, `需要人`, or a `protected` Approval pauses.
 
 ## Five gates, three tracks
 
@@ -27,7 +33,7 @@ Archived cards keep the old header; the gate enforces live cards only.
 
 ## Guards
 
-- `待落地`: `问题与期望结果` + `验收标准` (`AC1..ACn` for owned changes) + `方案与取舍` (check `openspec/rejected/` + `openspec/triggers.md` first) + decided `## Change map`; 0-change `why_this_many` starts with `direct:` or `none:`.
+- `待落地`: `问题与期望结果` + `验收标准` (`AC1..ACn` for owned changes) + `方案与取舍` (check `openspec/rejected/` + `openspec/triggers.md` first) + `## OpenSpec 落点` (capability / 入口 / 看到 / 反例 / 证据面 / 明确不做) + decided `## Change map`; 0-change `why_this_many` starts with `direct:` or `none:`.
 - `修就绪`: `## 根因` + `## 修好判据`; `## 修复编组` records solo/cluster + `类别`/`第几轮`/`升格` (see [defect-class](../tools/backlog/defect-class.ts)); new P0/P1 answer `## 本该红的检查`.
 - `family`: a wave-free mechanism slug registered in `probes/analyze/defect-families.json`; `第几轮` must equal the ledger (`pnpm probe:defect-class --card <id>`); round 2 needs `升格` or `局部补丁理由`, round 3 refuses a local patch.
 - `已落修`: `## 红绿证据` (先红/后绿/变异 + reverse `diff`), `- 永久回归: <file> :: <title>`, system path in `## 修复关联`; `pnpm backlog:prove-red <id>` shows RED then GREEN.
@@ -37,10 +43,7 @@ Archived cards keep the old header; the gate enforces live cards only.
 
 ## Review is a guard
 
-Mechanical (`verify`, `test`, narrow check) never skips. Level from the change:
-`protected → user`, `contract → agent|user`, `skip_specs/0-change → skipped`
-with a note (`skipped` is never verified). Cards touching `seam: gate|protocol|state`,
-`CHARTER.md`, or `checks/gates/` require `review: user` or independent `reviewer: subagent:<id>` (never bare `agent`).
+Mechanical (`verify`, `test`, narrow check) never skips. Level from the change: `protected → user`, `contract → agent|user`, `skip_specs/0-change → skipped` with a note (`skipped` is never verified). Cards touching `seam: gate|protocol|state`, `CHARTER.md`, or `checks/gates/` require `review: user` or independent `reviewer: subagent:<id>` (never bare `agent`).
 
 ## Commands
 

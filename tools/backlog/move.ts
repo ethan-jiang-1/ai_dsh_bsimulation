@@ -18,7 +18,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { repoRoot, resolveChange } from '../../checks/gates/lib.ts'
 import {
-  STATES, TERMINAL, acceptanceIds, landingLines, namedChangesOf, parseChangeMap, readCard, redGreenErrors, reviewErrors, section,
+  STATES, TERMINAL, acceptanceIds, landingLines, namedChangesOf, openSpecSeedErrors,
+  parseChangeMap, readCard, redGreenErrors, reviewErrors, section,
 } from './card.ts'
 import { flag, flagValues } from '../lib/cli-flags.ts'
 import { errorMessageOf } from '../lib/errors.ts'
@@ -260,6 +261,8 @@ function guardReadyIssue(text: string, card: Card): void {
   if (!hasText(text, '问题与期望结果')) throw new Error(`${card.id}: 待落地 needs ## 问题与期望结果`)
   if (!hasText(text, '验收标准')) throw new Error(`${card.id}: 待落地 needs ## 验收标准`)
   if (!hasText(text, '方案与取舍')) throw new Error(`${card.id}: 待落地 needs ## 方案与取舍`)
+  const seedErrors = openSpecSeedErrors(text)
+  if (seedErrors.length > 0) throw new Error(`${card.id}: ${seedErrors.join('; ')}`)
   const opened = (card.fm?.opened ?? '').trim()
   if (opened >= '2026-11-14' && Number(map.count) >= 1 && acceptanceIds(text).length === 0) {
     throw new Error(`${card.id}: 待落地 requires numbered AC1..ACn items in ## 验收标准`)

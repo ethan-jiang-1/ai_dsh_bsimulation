@@ -8,6 +8,9 @@
 `openspec/rejected/`，单变更取舍住 `design.md`。状态机见 [_backlog/AGENTS.md](../AGENTS.md)；
 下游生命周期见 [openspec/AGENTS.md](../../openspec/AGENTS.md)。
 
+**研究先行**：需要预研、调研或实验的问题先开题；结论未定时不要立 issue 或 change。结论
+清楚后，把要做的事显式立成 issue 并双向链接；研究本身不授权实现。
+
 ## 一个研究题长什么样
 
 ```text
@@ -79,7 +82,8 @@ intent: <这份材料回答什么 / 为什么存在>
   [docs/README](../../docs/README.md)）。
 - **归档**：`git mv` 整个题名目录到 `_archive/research/<slug>/`，slug 不变；题名页补
   `> 归档：YYYY-MM-DD`，归档索引只加一行。正文不重写，只修搬迁所需的相对链接。归档后仍可被
-  活跃卡引用；引用不等于让研究「复活」。
+  活跃卡引用；引用不等于让研究「复活」。最后一个活跃消费者归档时，这个题在同一 closeout /
+  sweep 里迁走，不等用户提醒。
 
 ## 索引
 

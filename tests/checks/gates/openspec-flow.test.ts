@@ -267,6 +267,15 @@ One option lost: complexity.
 
 - Something observable.
 
+## OpenSpec 落点
+
+- capability: \`openspec/specs/run/protocol\`
+- 入口: \`pnpm test\`
+- 看到: the guard passes
+- 反例: the named test goes red
+- 证据面: \`tests/fixture.spec.ts\`
+- 明确不做: unrelated behavior
+
 ## Change map
 
 - change_count: ${changeCount}
@@ -350,6 +359,19 @@ y
 z
 `)
   assert.match(checkCardShape(root, file).join('; '), /Change map/)
+})
+
+test('a ready issue without a real OpenSpec seed is reported by the shape gate', () => {
+  const root = tempRoot()
+  const file = makeCard(root, 'seeded-card')
+  assert.deepEqual(checkCardShape(root, file), [])
+
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/## OpenSpec 落点[\s\S]*?(?=\n## )/, ''), 'utf8')
+  assert.match(checkCardShape(root, file).join('; '), /OpenSpec 落点/)
+
+  const seeded = makeCard(root, 'seeded-card')
+  fs.writeFileSync(file, fs.readFileSync(seeded, 'utf8').replace('- 看到: the guard passes', '- 看到: <result>'), 'utf8')
+  assert.match(checkCardShape(root, file).join('; '), /OpenSpec 落点\.看到 is a placeholder/)
 })
 
 test('a closed card must be archived, name an archived change, and carry a landing line', () => {
@@ -712,6 +734,15 @@ One option lost.
 ## 验收标准
 
 ${acceptance}
+
+## OpenSpec 落点
+
+- capability: \`openspec/specs/run/protocol\`
+- 入口: \`pnpm test\`
+- 看到: the guard passes
+- 反例: the named test goes red
+- 证据面: \`tests/fixture.spec.ts\`
+- 明确不做: unrelated behavior
 
 ## Change map
 

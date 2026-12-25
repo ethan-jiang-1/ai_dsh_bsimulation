@@ -182,6 +182,24 @@ export function isGenericPlaceholder(value: unknown): boolean {
   return /^(待定|未定|待盘点|待决)/.test(text)
 }
 
+export const OPENSPEC_SEED_FIELDS = ['capability', '入口', '看到', '反例', '证据面', '明确不做'] as const
+
+/**
+ * The ready-issue bridge into an OpenSpec proposal. One reader so the
+ * transition guard and checkCardShape cannot disagree about a missing seed.
+ */
+export function openSpecSeedErrors(text: string): string[] {
+  const body = section(text, 'OpenSpec 落点')
+  if (body === null) return ['待落地 needs ## OpenSpec 落点 with capability/入口/看到/反例/证据面/明确不做']
+  const errors: string[] = []
+  for (const key of OPENSPEC_SEED_FIELDS) {
+    const value = field(body, key)
+    if (!value) errors.push(`OpenSpec 落点.${key} is empty`)
+    else if (isGenericPlaceholder(value)) errors.push(`OpenSpec 落点.${key} is a placeholder`)
+  }
+  return errors
+}
+
 /** The card id a file names: the bug/issue stem, or the research directory name. */
 export function cardIdOf(file: string): string {
   const normalized = file.replaceAll('\\', '/')

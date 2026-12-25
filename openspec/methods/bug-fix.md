@@ -50,6 +50,11 @@ Environment/unsupported/user errors close `不修` with a reason.
 A cluster is **one contract family** (one rule across one owner or small set of
 owners), never "bugs found together":
 
+**Default to clustering.** Before opening a fix change, sweep the live bug pool
+for every `修就绪` card that shares the contract family and include all of them
+in that change (`--carried`). A solo bug is the justified exception
+(`不并组`), not the default. Never merge two families to fill a change.
+
 1. List candidates that have a contract quote and reproduction.
 2. Normalize each: `trigger → path → observed vs expected`.
 3. Hypothesize the shared rule and falsify it against the most divergent member.
@@ -156,6 +161,10 @@ RED/GREEN in `review_note`. `pnpm closeout -- --apply` (and
 `pnpm openspec:archive`) closes carried `已落修` bug cards **only** with each
 card's own verified `prove-red` mutation evidence — never inheriting the primary
 card's generic note (`R-050`).
+
+Closeout archives the primary and every carried card whose evidence passes;
+`skippedCarried` names any card still live, so it is not "done" yet. Finish those
+cards before replying; never leave a fixed card for the user to remind about.
 
 Graduate the class, not the symptom: answer `删掉了哪份事实副本或调用者义务`.
 

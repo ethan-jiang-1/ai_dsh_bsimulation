@@ -21,11 +21,12 @@ Authoritative for current behavior and pending changes (`_backlog` is intent; co
 
 - **proposed** — `pnpm openspec:new <id> --issue <card>` from a `待落地` issue or `修就绪|已落修` bug whose map names it; `## 可观察断言` names its entry. Do not edit `specs/`.
 - **applied** — tasks checked; `Delivery Record` filled; `证据坐标` + `先红检查` collected; `Delivery Record.影响面` reconciles with git diff. Issue stays `待落地`; bug moves to `已落修`.
-- **archived** — `pnpm closeout -- --apply <id> --issue <card> --review ...` (or `pnpm openspec:archive`) merges delta, archives change, and closes/archives the card (`已结`/`已修`, plus carried `已落修` bug cards with per-card `prove-red` evidence). Flow: `Checkpoint Commit → Review (--review-packet) → single scoped closeout → atomic Archive`.
+- **archived** — `pnpm closeout -- --apply <id> --issue <card> --review ...` (or `pnpm openspec:archive`) merges delta, archives change, and closes/archives the card (`已结`/`已修`, plus carried `已落修` bug cards with per-card `prove-red` evidence). The same closeout archives any research thread whose last consumer is gone. Flow: `Checkpoint Commit → Review (--review-packet) → single scoped closeout → atomic Archive`.
 
 ## Entry and closeout rules
 
 - **收件:** only the wrapper creates a change; a `推敲中`/`需要人` card is not ready.
+- **顺序:** one active change at a time — finish and archive it before opening the next; a Change map's N is landing count, not parallel permission. `openspec:new` prints a non-blocking warning when other active changes exist.
 - **归档前置:** `pnpm openspec:archive` runs the doc-structure + spec-trace map suites first; missing map rows fail before rename.
 - **写入时机:** ready selects the change set; only archive writes `specs/`.
 - **验证对账:** `Delivery Record` reports what ran, `验收面` (L0–L4/none), `证据等级`,
@@ -37,6 +38,7 @@ Authoritative for current behavior and pending changes (`_backlog` is intent; co
 - **证明层级:** `run-gates` rows in `docs/reference/spec-trace.md` and `checks/mutants/run.ts` suites must target
   public gate/CLI suites, never an internal helper suite (matched by basename anywhere under `tests/`; `tests/cli/*.e2e.ts` is the public CLI exception).
 - **卡关闭 ≠ 批准:** `待落地` is not authorization; `protected` needs human `Approval` before apply.
+- **收口就是做完:** a change's landing includes its closeout: archive the change and card, then any research whose last consumer left. Routine archive confirmation is not a gate; only a method stop condition, `需要人`, or a `protected` Approval pauses.
 - **review level:** `protected → user`, `contract with a delta → agent|user`,
   `skip_specs/0-change → skipped` with a note (`seam: tooling|docs` allowed when no guarded path moves). Guarded seams (`gate|protocol|state` or `CHARTER.md` / `checks/gates/`) require `review: user` or `reviewer: subagent:<id>`.
 - **no second tracker:** the card keeps its gate; no "card closed, change alive".

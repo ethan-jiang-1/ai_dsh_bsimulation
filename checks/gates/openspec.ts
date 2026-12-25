@@ -18,6 +18,7 @@ import {
   landingLines,
   namedChangesOf,
   normalizeRepoPath,
+  openSpecSeedErrors,
   parseChangeMap,
   poolOf,
   readCard,
@@ -1773,6 +1774,7 @@ export function checkCardShape(root: string, file: string): string[] {
           if (!hasContent(text, '问题与期望结果')) errors.push('待落地 needs ## 问题与期望结果')
           if (!hasContent(text, '验收标准')) errors.push('待落地 needs ## 验收标准')
           if (!hasContent(text, '方案与取舍')) errors.push('待落地 needs ## 方案与取舍')
+          for (const error of openSpecSeedErrors(text)) errors.push(error)
           const opened = (fm.opened ?? '').trim()
           if (opened >= '2026-11-14' && Number(map.count) >= 1 && (acceptanceIds(text)).length === 0) {
             errors.push('待落地 issue opened >= 2026-11-14 with owned changes requires numbered AC1..ACn items in ## 验收标准')

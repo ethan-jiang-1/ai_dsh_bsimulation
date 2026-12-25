@@ -12,6 +12,10 @@ boundaries. Every bug uses a fix change (`fix: direct` is retired); a bug
 cluster sharing one contract family uses one change (`--issue` + `--carried`,
 see [bug-fix](bug-fix.md)).
 
+**Research first:** an unresolved question belongs in `_backlog/research/`;
+once the answer is settled its explicit issue crosses this bridge. Do not open
+a change to find the answer.
+
 ## When to use it
 
 - Card is ready (`待落地` with decided `## Change map`, or bug `修就绪` with
@@ -24,9 +28,10 @@ see [bug-fix](bug-fix.md)).
 
 ## Step 1 — ready the card
 
-Issue `待落地` needs `## 问题与期望结果`, `## 验收标准`, `## 方案与取舍`, and
-decided `## Change map` (0-change `why_this_many` starts with `direct:` or
-`none:`). Bug `修就绪` needs root cause, `## 修好判据`, and `## 修复编组`.
+Issue `待落地` needs `## 问题与期望结果`, `## 验收标准`, `## 方案与取舍`, decided
+`## Change map`, and `## OpenSpec 落点` with real `capability`, `入口`, `看到`,
+`反例`, `证据面`, `明确不做` values (0-change `why_this_many` starts with `direct:`
+or `none:`). Bug `修就绪` needs root cause, `## 修好判据`, and `## 修复编组`.
 
 ## Step 2 — decide the capability
 
@@ -46,6 +51,10 @@ and all four positive signals hold.
 independent landing, or review/approval boundary (`contract` vs `protected`).
 Never split by file, module, layer, task, test, owner, or agent parallelism.
 Bugs split by contract family, not card count.
+
+**Sequence:** N is landing cardinality, not permission to work in parallel.
+Open one active change at a time; finish and archive it before opening the
+next. `openspec:new` warns when another active change exists.
 
 ### Change map
 
@@ -106,6 +115,9 @@ Recommended flow: **Checkpoint Commit → Review (`pnpm closeout -- --review-pac
   [`../rejected/README.md`](../rejected/README.md), updating
   `docs/reference/spec-trace.md` for changed requirements, and updating
   `openspec/changes/archive/STATUS.md` when superseding/load-bearing.
+- The same closeout archives its issue/bug and carried cards, then every
+  research thread whose last consumer is gone. "收口 / 告一段落" requests this
+  backlog sweep; do not wait for a separate user prompt to archive.
 - Carried `已落修` bug cards close strictly with per-card `prove-red` RED/GREEN
   evidence (`R-050`).
 

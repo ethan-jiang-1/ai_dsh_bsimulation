@@ -499,3 +499,19 @@ test('every documented calculator formula registry list matches FORMULAS', () =>
   }
 })
 
+test('backlog workflow defaults remain in the owner docs', () => {
+  const markers: Array<[string, string[]]> = [
+    ['AGENTS.md', ['## Work defaults', 'Backlog flow.', 'OpenSpec 落点', 'One active change at a time', 'contract family', '"收口 / 告一段落" = sweep']],
+    ['_backlog/AGENTS.md', ['Research first when the answer is unknown', 'OpenSpec 落点', 'One active change at a time', '收口 / 告一段落']],
+    ['_backlog/issues/README.md', ['## OpenSpec 落点', 'capability', '入口', '看到', '反例', '证据面', '明确不做']],
+    ['_backlog/research/README.md', ['研究先行', '最后一个活跃消费者归档时']],
+    ['openspec/AGENTS.md', ['one active change at a time', '收口就是做完']],
+    ['openspec/methods/issues-to-openspec.md', ['**Research first:**', '**Sequence:**', '## OpenSpec 落点']],
+    ['openspec/methods/bug-fix.md', ['**Default to clustering.**', 'skippedCarried']],
+    ['docs/engineering/dev-loop.md', ['收口 / 告一段落', 'one active OpenSpec change at a time']],
+  ]
+  for (const [rel, needles] of markers) {
+    const text = read(rel)
+    for (const needle of needles) assert.ok(text.includes(needle), `${rel} lost the workflow default: ${needle}`)
+  }
+})

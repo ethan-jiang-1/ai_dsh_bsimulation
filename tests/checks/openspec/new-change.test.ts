@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { repoRoot } from '../../../checks/gates/lib.ts'
 import { checkChangeShape } from '../../../checks/gates/openspec.ts'
 
@@ -188,6 +188,35 @@ p
     const proposal = fs.readFileSync(path.join(tmp, 'openspec/changes/probe/proposal.md'), 'utf8')
     assert.match(proposal, /- source_issue: `bug-a`/)
     assert.match(proposal, /- carried_issues: `bug-b`/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('the scaffolder warns, without blocking, when another active change exists', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-change-active-'))
+  try {
+    fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true })
+    fs.cpSync(path.join(root, 'tools'), path.join(tmp, 'tools'), { recursive: true })
+    fs.cpSync(path.join(root, 'probes/analyze'), path.join(tmp, 'probes/analyze'), { recursive: true })
+    fs.cpSync(path.join(root, 'openspec/schemas'), path.join(tmp, 'openspec/schemas'), { recursive: true })
+    fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'))
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir')
+
+    const first = spawnSync(process.execPath, ['tools/openspec/new-change.ts', 'first', '--no-issue', '--no-spec'], {
+      cwd: tmp,
+      encoding: 'utf8',
+    })
+    assert.equal(first.status, 0, first.stderr)
+    assert.doesNotMatch(first.stderr, /other active change/)
+
+    const second = spawnSync(process.execPath, ['tools/openspec/new-change.ts', 'second', '--no-issue', '--no-spec'], {
+      cwd: tmp,
+      encoding: 'utf8',
+    })
+    assert.equal(second.status, 0, second.stderr)
+    assert.match(second.stderr, /warning: 1 other active change\(s\) already exist \(first\)/)
+    assert.equal(fs.existsSync(path.join(tmp, 'openspec/changes/second')), true)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

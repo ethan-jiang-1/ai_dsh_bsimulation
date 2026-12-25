@@ -167,6 +167,17 @@ if (sealedCollision) {
   process.exit(2)
 }
 
+const changesDir = path.join(root, 'openspec/changes')
+const otherActive = fs.existsSync(changesDir)
+  ? fs.readdirSync(changesDir, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name !== 'archive' && entry.name !== changeId && !entry.name.startsWith('.'))
+    .map(entry => entry.name)
+    .sort()
+  : []
+if (otherActive.length > 0) {
+  console.error(`openspec:new: warning: ${otherActive.length} other active change(s) already exist (${otherActive.join(', ')}); OpenSpec changes are sequential by default — finish and archive one before opening the next (openspec/AGENTS.md)`)
+}
+
 const cli = path.join(root, 'node_modules/.bin/openspec')
 const schema = path.join(root, 'openspec/schemas/bizsim')
 const template = (name: string): string => fs.readFileSync(path.join(schema, 'templates', name), 'utf8')
