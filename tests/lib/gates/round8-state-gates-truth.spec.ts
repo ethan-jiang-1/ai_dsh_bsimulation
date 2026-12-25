@@ -4,8 +4,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { writeTransaction } from '../../../packages/bizsim-pack/src/lib/write.ts'
-import { decisionRows } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
-import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { parseDocument, tableRows } from '../../../packages/bizsim-pack/src/lib/document.ts'
+import { appendCheckLog, appendDecision, decisionRows } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { checkAssessment } from '../../../packages/bizsim-pack/src/lib/gates/assessment.ts'
 import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.ts'
@@ -44,6 +44,17 @@ test('append writes a new line when the ledger lacks a trailing newline and seed
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
+
+  // The real append paths share the same fix.
+  const runDir = freshRun()
+  fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), '')
+  appendDecision(runDir, { type: 'frame_run', option: 'confirm', note: 'x' })
+  assert.equal(decisionRows(runDir)[0]?.type, 'frame_run')
+  const checksFile = path.join(runDir, 'logs/checks.md')
+  fs.mkdirSync(path.dirname(checksFile), { recursive: true })
+  fs.writeFileSync(checksFile, '| when | gate | result | detail |\n|---|---|---|---|\n| t | g | PASS | ok |')
+  appendCheckLog(runDir, 'round8', true, 'ok')
+  assert.doesNotThrow(() => tableRows(parseDocument(fs.readFileSync(checksFile, 'utf8'))))
 })
 
 test('checkAssessment and checkPev use the RUN_RECORD schema fallback after state.run_schema_version is deleted', () => {
