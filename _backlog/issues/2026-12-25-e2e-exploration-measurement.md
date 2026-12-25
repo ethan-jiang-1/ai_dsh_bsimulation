@@ -64,10 +64,6 @@ type: Task
 
 ## 落地关联
 
-- change: `e2e-exploration-measurement` (proposed)
-
-## 落地关联
-
 - change: `e2e-exploration-measurement` (archived 2026-12-25)
 - AC1: `probes/analyze/escape-rate.ts` (`sources`), `tools/backlog/archive-ledger.ts` (`bySource`), `tests/checks/analyze/escape-rate.test.ts`
 - AC2: `probes/e2e/fixture-freshness.ts`, `probes/e2e/journey.ts`, `tests/checks/e2e/fixture-freshness.test.ts`
