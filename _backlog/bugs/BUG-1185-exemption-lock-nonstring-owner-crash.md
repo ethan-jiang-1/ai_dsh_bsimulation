@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-25
 severity: P1
 source: gate
-fix: none
-family: none
+fix: round8-rule-enforcement-truth
+family: loose-value-coercion
 ---
 
 # BUG-1185: exemptionLockErrors calls .trim() on an unvalidated owner/expires; a numeric lock crashes baseline-guard, complexity and coverage gates
@@ -46,7 +46,13 @@ pnpm exec tsx runtime/bughunt/rule-enforcement/f1-owner-crash.ts
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: Rule-to-enforcer truth: exemption locks validate types/owners/local dates, the complexity gate checks its own allowlist shape, and charter detectors keep per-invariant no/ref state structurally.
+- 同组: BUG-1185, BUG-1186, BUG-1187, BUG-1188, BUG-1189, BUG-1190, BUG-1191, BUG-1192
+- 类别: loose-value-coercion
+- 第几轮: 3
+- 升格: input-space-matrix
+- 升格资产: tests/checks/gates/round8-rule-enforcement.test.ts
 
 ## 修好判据
 
