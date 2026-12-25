@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-25
 type: Task
+review: agent
+reviewed: 2026-12-25
+reviewer: agent
+review_note: 自审 + 测试：escape-rate sources 显示 e2e:2；fixture-freshness mismatch 拒绝有 checks test；strict-context matrix 2 passed；pnpm verify:fast 30 gates PASS。AC1–AC4 见落地关联。
 ---
 
 # Issue: E2E 探索的计量与新鲜度：escape-rate by-source、journey fixture pack 守卫、strict-context 规则
