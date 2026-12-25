@@ -1,44 +1,49 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: contract
 fix: round8-cockpit-truth
 family: unreadable-collapsed-to-absent
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1147-cockpit-sources-readerror-class → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1150: readCase reports error null for corrupt research/plan.json that buildProjection reports in readErrors
+# BUG-1147: Corrupt basis/sources.json is a gate error not a readError, so situation says fault none canAct true
 
 ## 症状
 
-写入 `research/plan.json = '{bad'` 后，`readCases([ws])[0].runs[0].error` 是 `null`，而
-`buildProjection(runDir).readErrors` 含 `research/plan.json: Expected property name or '}' …`。
-cases 列表说 case 健康，打开才发现读失败——与 BUG-1110 同一 contract family。
+`basis/sources.json = '{bad'` 得到 `errors: ["basis/sources.json: unreadable or malformed"]` 但
+`readErrors: []`，`deriveCaseSituation` → `fault: 'none', canAct: true`。同样损坏的 `basis/basis.json`
+会进 `readErrors` 并给出 `fault: 'corrupt', canAct: false`。spec 说 `readErrors` 是 errors 中由
+读不了的 artifact 造成的子集，`deriveCaseSituation` 用 readErrors 当 corrupt 信号。
 
 ```text
-readCases row.error: null
-projection readErrors: ["research/plan.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)"]
+basis/sources.json | errors: ["basis/sources.json: unreadable or malformed"] | readErrors: [] | fault: none canAct: true
+basis/basis.json | errors: [...] | readErrors: [...] | fault: corrupt canAct: false
 ```
 
 ## 根因
 
-`packages/bizsim-pack/src/cockpit/cases.ts` 的 `checkCaseArtifactReadErrors` 只看
-`basis/basis.json` 与 `panel/verdicts/*.json`；`briefMetaOf` 只看 briefStatus 的 read errors。
-`research/plan.json` 只被 `projection-enrichment.collectResearchState` 读，cases route 看不到它。
-边界：basis.json 与 panel verdicts 已覆盖。
+`cockpit/projection.ts` 的 `sourceIds` 对任何 `!res.ok`（含 `{bad`）返回 null；调用点随后
+`noteContent(readErrors, 'basis/sources.json: unreadable or malformed')` 不带 error 对象。
+`noteContent` 在 sink 有 gate 兄弟时把行路由到 `readErrors.gate`，于是被归为 content/gate 而非读失败；
+应像 `basisStats` 那样 `noteArtifact` 带读错误。边界：sources.json 正常时分类不变。
 
-owner: `packages/bizsim-pack/src/cockpit/cases.ts`（`checkCaseArtifactReadErrors`）。
+owner: `packages/bizsim-pack/src/cockpit/projection.ts`（`sourceIds` 调用点的 `noteContent`/`noteArtifact`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/cockpit-client/06-readcase-research-error.ts
+pnpm exec tsx runtime/bughunt/cockpit-client/03-sources-readerror-class.ts
 ```
 
 ## 本该红的检查
 
-BUG-1110 的回归只覆盖它点名的两个 artifact；没有跨 owner 断言 readCase.error 与 projection 的 read set 对齐。
+readErrors 测试覆盖 FINAL.md / evidence docs 与 gate-only case；没有断言坏 `sources.json` 的类别。
 
 ## 修复编组
 
@@ -52,12 +57,12 @@ BUG-1110 的回归只覆盖它点名的两个 artifact；没有跨 owner 断言 
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/round8-cockpit-truth.spec.ts` :: `readCases reports a corrupt research plan alongside the projection readErrors`
+- 永久回归: `tests/lib/cockpit/round8-cockpit-truth.spec.ts` :: `corrupt basis/sources.json is a readError that derives a corrupt situation`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "readCases reports a corrupt research plan alongside the projection readErrors" tests/lib/cockpit/round8-cockpit-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "corrupt basis/sources.json is a readError that derives a corrupt situation" tests/lib/cockpit/round8-cockpit-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1150-cockpit-readcase-research-error` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1147-cockpit-sources-readerror-class` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/diagnostics.ts a/packages/bizsim-pack/src/client/contract/diagnostics.ts
@@ -370,6 +375,6 @@ index f4f1ffa0..c859131c 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/cockpit/cases.ts`
-- 来源：Round 8 cockpit-client hunter（BUG-1110 的 residual artifact）。
+- `packages/bizsim-pack/src/cockpit/projection.ts`
+- 来源：Round 8 cockpit-client hunter。
 - 回归: `tests/lib/cockpit/round8-cockpit-truth.spec.ts`

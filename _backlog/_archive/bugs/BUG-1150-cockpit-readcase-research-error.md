@@ -1,59 +1,67 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P1
 source: contract
 fix: round8-cockpit-truth
-family: loose-value-coercion
+family: unreadable-collapsed-to-absent
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1150-cockpit-readcase-research-error → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1199: formatError returns undefined for a function/symbol, so ClientWarningRecord.message: string is violated
+# BUG-1150: readCase reports error null for corrupt research/plan.json that buildProjection reports in readErrors
 
 ## 症状
 
-`reportClientWarn('fn', () => {})` 后 `readClientWarnings()[0].message === undefined`（mirror record 也没
-message），尽管 `ClientWarningRecord.message: string`。symbol 同样。
+写入 `research/plan.json = '{bad'` 后，`readCases([ws])[0].runs[0].error` 是 `null`，而
+`buildProjection(runDir).readErrors` 含 `research/plan.json: Expected property name or '}' …`。
+cases 列表说 case 健康，打开才发现读失败——与 BUG-1110 同一 contract family。
 
 ```text
-[{"at":"2026-12-24T20:26:16.659Z","scope":"fn"},{"at":"…","scope":"sym"}]
-typeof messages: [ 'undefined', 'undefined' ]
+readCases row.error: null
+projection readErrors: ["research/plan.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)"]
 ```
 
 ## 根因
 
-`packages/bizsim-pack/src/client/contract/diagnostics.ts` 的 `formatError` 返回
-`JSON.stringify(error)`；对 function/symbol 该值是 undefined，`reportClientWarn` 直接 push。
-边界：Error/string/null/number/object 正常。
+`packages/bizsim-pack/src/cockpit/cases.ts` 的 `checkCaseArtifactReadErrors` 只看
+`basis/basis.json` 与 `panel/verdicts/*.json`；`briefMetaOf` 只看 briefStatus 的 read errors。
+`research/plan.json` 只被 `projection-enrichment.collectResearchState` 读，cases route 看不到它。
+边界：basis.json 与 panel verdicts 已覆盖。
+
+owner: `packages/bizsim-pack/src/cockpit/cases.ts`（`checkCaseArtifactReadErrors`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/gate-regressions/diagnostics-undefined.mts
+pnpm exec tsx runtime/bughunt/cockpit-client/06-readcase-research-error.ts
 ```
 
 ## 本该红的检查
 
-新 diagnostics 测试没有 function/symbol case。
+BUG-1110 的回归只覆盖它点名的两个 artifact；没有跨 owner 断言 readCase.error 与 projection 的 read set 对齐。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Cockpit projection truth: read errors and malformed fields stay visible, legacy schema/method resolve via the domain owners, the process summary uses all verdicts, symlink errors stay portable, and tiny valid bounds stay inside their range.
 - 同组: BUG-1145, BUG-1146, BUG-1147, BUG-1148, BUG-1149, BUG-1150, BUG-1151, BUG-1152, BUG-1199
-- 类别: loose-value-coercion
-- 第几轮: 3
+- 类别: unreadable-collapsed-to-absent
+- 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/lib/cockpit/round8-cockpit-truth.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/round8-cockpit-truth.spec.ts` :: `client warning records always carry a string message for function or symbol errors`
+- 永久回归: `tests/lib/cockpit/round8-cockpit-truth.spec.ts` :: `readCases reports a corrupt research plan alongside the projection readErrors`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "client warning records always carry a string message for function or symbol errors" tests/lib/cockpit/round8-cockpit-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "readCases reports a corrupt research plan alongside the projection readErrors" tests/lib/cockpit/round8-cockpit-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1199-client-diagnostics-message-undefined` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1150-cockpit-readcase-research-error` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/diagnostics.ts a/packages/bizsim-pack/src/client/contract/diagnostics.ts
@@ -366,6 +374,6 @@ index f4f1ffa0..c859131c 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/client/contract/diagnostics.ts`
-- 来源：Round 8 gate-regressions hunter。
+- `packages/bizsim-pack/src/cockpit/cases.ts`
+- 来源：Round 8 cockpit-client hunter（BUG-1110 的 residual artifact）。
 - 回归: `tests/lib/cockpit/round8-cockpit-truth.spec.ts`

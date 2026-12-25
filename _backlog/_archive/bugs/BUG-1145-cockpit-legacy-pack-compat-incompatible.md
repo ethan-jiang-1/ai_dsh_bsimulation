@@ -1,64 +1,72 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: contract
 fix: round8-cockpit-truth
-family: unreadable-collapsed-to-absent
+family: state-precondition-omitted
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: backlog:prove-red BUG-1145-cockpit-legacy-pack-compat-incompatible RED -> GREEN (batch 9/9 at 1737928f); independent review APPROVED; cockpit suites 165 passed; verify:fast PASS.
 ---
 
-# BUG-1146: buildProjection silently folds non-array basis.items/sources.sources/research.urls into empty with errors []
+# BUG-1145: Legacy run without run_schema_version projects pack_compat incompatible and disables actions
 
 ## 症状
 
-`basis/basis.json = {"items":"CORRUPT_STRING"}`（或 `basis/sources.json = {"sources":"CORRUPT_STRING"}`、
-`research/plan.json = {"urls":"CORRUPT_STRING","status":"approved"}`）时，`buildProjection` 返回
-`errors: []`、`readErrors: []`、`reliability.evidence.state: 'unknown'`、`provenance.sources: []`、
-`research.urlCount: 0`——畸形 artifact 与健康空 artifact 不可区分。
+`validateState` 接受、gates 当作 legacy 的 run（`state.json` 与 `RUN_RECORD.md` 都没有 `run_schema_version`）
+投影出 `legacy: true` 但 `pack_compat.status: 'incompatible'`，多出一个 `pack_compat` blocker，
+`deriveCaseSituation` 返回 `fault: 'pack_drift', canAct: false`。期望：受支持的无版本 legacy run 不算
+“与当前 pack 不兼容”，不应有 incompatible blocker。
 
 ```text
-basis/basis.json errors: [] readErrors: [] evidence: unknown sources: [] research: {"status":"absent","urlCount":0}
-basis/sources.json errors: [] readErrors: [] evidence: unknown sources: [] research: {"status":"absent","urlCount":0}
-research/plan.json errors: [] readErrors: [] evidence: unknown sources: [] research: {"status":"approved","urlCount":0}
+legacy: true
+pack_compat: {"status":"incompatible","recordedVersion":"0.7.3","installedVersion":"0.7.3",...}
+blockers: [{"kind":"pack_compat","code":"incompatible",...}]
+situation: {"fault":"pack_drift","canAct":false}
 ```
 
 ## 根因
 
-- `cockpit/projection.ts` `sourceIds`：`Array.isArray(res.value.sources) ? res.value.sources : []` 无 error；
-- `projection.ts` `basisStats` 调 `basisCounts(res.value.items)`，非数组返回 null 且不 note；
-- `cockpit/projection-enrichment.ts` `collectResearchState`：`Array.isArray(res.value.urls) ? … : []`。
-边界：合法空数组仍健康；`{bad` 这类 JSON 解析失败已被正确 note。
+`packages/bizsim-pack/src/cockpit/projection-enrichment.ts` 的 `collectPackCompat` 用
+`stateSchemaVersion(state)`；缺版本时它返回 0，`isSupportedSchemaVersion(0)` 为 false，于是
+`incompatible` 分支先于 `unpinned -> legacy` 分支命中。gates 侧已由 BUG-1089 改用
+`effectiveStateSchemaVersion` / `readVersionedGateState`，projection 的这条路径没改。
+边界：显式不支持版本（如 1）与 v12 run 的映射不变；有 record 行但无 state 字段的 run 仍被 gates 拒。
+
+owner: `packages/bizsim-pack/src/cockpit/projection-enrichment.ts`（`collectPackCompat`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/cockpit-client/02-projection-malformed-shapes.ts
+pnpm exec tsx runtime/bughunt/cockpit-client/01-legacy-pack-compat.ts
+# actual: legacy: true ; pack_compat: {"status":"incompatible"...} ; situation fault pack_drift canAct false
 ```
 
 ## 本该红的检查
 
-Round 7 只断言 `buildStudioDetail` 的非数组 `basis.items`/`sources.sources` 与 `readCases` 的坏 JSON；
-没有 `buildProjection` 对 object-field shape 的断言。
+BUG-1089 只修 gates；cockpit 的 `collectPackCompat` 没被覆盖（round1 只断言 `buildProjection(legacy).legacy === true`）。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Cockpit projection truth: read errors and malformed fields stay visible, legacy schema/method resolve via the domain owners, the process summary uses all verdicts, symlink errors stay portable, and tiny valid bounds stay inside their range.
 - 同组: BUG-1145, BUG-1146, BUG-1147, BUG-1148, BUG-1149, BUG-1150, BUG-1151, BUG-1152, BUG-1199
-- 类别: unreadable-collapsed-to-absent
-- 第几轮: 4
+- 类别: state-precondition-omitted
+- 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/lib/cockpit/round8-cockpit-truth.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/round8-cockpit-truth.spec.ts` :: `buildProjection surfaces malformed non-array basis, sources and research fields`
+- 永久回归: `tests/lib/cockpit/round8-cockpit-truth.spec.ts` :: `legacy run without run_schema_version keeps a compatible pack projection and can act`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "buildProjection surfaces malformed non-array basis, sources and research fields" tests/lib/cockpit/round8-cockpit-truth.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "legacy run without run_schema_version keeps a compatible pack projection and can act" tests/lib/cockpit/round8-cockpit-truth.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1146-cockpit-projection-malformed-shape-empty` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1145-cockpit-legacy-pack-compat-incompatible` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/contract/diagnostics.ts a/packages/bizsim-pack/src/client/contract/diagnostics.ts
@@ -371,7 +379,6 @@ index f4f1ffa0..c859131c 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/cockpit/projection.ts`
-- `packages/bizsim-pack/src/cockpit/projection-enrichment.ts`
-- 来源：Round 8 cockpit-client hunter（BUG-1108/1110/1111 的 residual owner）。
+- `packages/bizsim-pack/src/cockpit/projection-enrichment.ts`（`collectPackCompat`）
+- 来源：Round 8 cockpit-client hunter（BUG-1089 的 residual owner）。
 - 回归: `tests/lib/cockpit/round8-cockpit-truth.spec.ts`

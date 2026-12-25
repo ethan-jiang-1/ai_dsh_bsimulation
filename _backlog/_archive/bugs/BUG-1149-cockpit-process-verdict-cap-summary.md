@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: contract
 fix: round8-cockpit-truth
 family: cockpit-projection-truth
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1149-cockpit-process-verdict-cap-summary → RED → GREEN (batch, 2026-12-25)
 ---
 
 # BUG-1149: Process reviewedStats seats/distribution are computed from the capped 12-verdict list and disagree with projection.panel
