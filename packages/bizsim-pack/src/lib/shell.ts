@@ -57,7 +57,8 @@ function scanHeredocBody(
  */
 export function shellStatements(
   command: string,
-  onHeredoc?: (part: ShellHeredocPart) => void,
+  onHeredoc?: (part: ShellHeredocPart, statementIndex: number) => void,
+  onSubstitution?: (body: string, statementIndex: number) => void,
 ): string[][] {
   const statements: string[][] = []
   let words: string[] = []
@@ -72,6 +73,23 @@ export function shellStatements(
     if (text === '') return
     word += text
     for (let i = 0; i < text.length; i += 1) wordQuoted.push(isQuoted)
+  }
+
+  const recordSubstitution = (start: number, end: number, bodyStart: number): void => {
+    append(command.slice(start, end + 1), true)
+    onSubstitution?.(command.slice(bodyStart, end).trim(), statements.length)
+  }
+  const parenSubstitution = (start: number): number | null => {
+    const end = scanShellParenEnd(command, start + 1)
+    if (end < 0) return null
+    recordSubstitution(start, end, start + 2)
+    return end
+  }
+  const backtickSubstitution = (start: number): number | null => {
+    const end = scanShellBacktickEnd(command, start)
+    if (end < 0) return null
+    recordSubstitution(start, end, start + 1)
+    return end
   }
   const endWord = (): void => {
     if (quoted || word !== '') {
@@ -112,7 +130,7 @@ export function shellStatements(
         body += command.slice(start, end)
         first = false
       })
-      onHeredoc?.({ body, quoted: heredoc.quoted === true })
+      onHeredoc?.({ body, quoted: heredoc.quoted === true }, statements.length - 1)
     }
     pendingHeredocs = []
     return cursor
@@ -120,12 +138,12 @@ export function shellStatements(
   const consumeQuoted = (start: number): number => {
     const ch = command[start] ?? ''
     if (quote === '"' && ch === '$' && command[start + 1] === '(') {
-      const end = scanShellParenEnd(command, start + 1)
-      if (end >= 0) {
-        append(command.slice(start, end + 1), true)
-        quoted = true
-        return end
-      }
+      const end = parenSubstitution(start)
+      if (end !== null) { quoted = true; return end }
+    }
+    if (quote === '"' && ch === '`') {
+      const end = backtickSubstitution(start)
+      if (end !== null) { quoted = true; return end }
     }
     const escaped = doubleQuotedEscapeAt(command, start, quote, ch)
     if (escaped !== null) {
@@ -167,25 +185,16 @@ export function shellStatements(
   const consumeSubstitution = (start: number): number | null => {
     const ch = command[start] ?? ''
     if (ch === '$' && command[start + 1] === '(') {
-      const end = scanShellParenEnd(command, start + 1)
-      if (end >= 0) {
-        append(command.slice(start, end + 1), true)
-        return end
-      }
+      const end = parenSubstitution(start)
+      if (end !== null) return end
     }
     if ((ch === '<' || ch === '>') && command[start + 1] === '(' && command[start - 1] !== ch) {
-      const end = scanShellParenEnd(command, start + 1)
-      if (end >= 0) {
-        append(command.slice(start, end + 1), true)
-        return end
-      }
+      const end = parenSubstitution(start)
+      if (end !== null) return end
     }
     if (ch === '`') {
-      const end = scanShellBacktickEnd(command, start)
-      if (end >= 0) {
-        append(command.slice(start, end + 1), true)
-        return end
-      }
+      const end = backtickSubstitution(start)
+      if (end !== null) return end
     }
     return null
   }
@@ -1216,30 +1225,36 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
     unresolved.push('<subshell-cd>')
   }
   const heredocParts = shellHeredocParts(command)
-  const substitutionBodies = shellSubstitutionBodies(codeOnly)
+  const heredocCounts = new Map<number, number>()
+  const substitutionsByStatement = new Map<number, string[]>()
+  const statements = shellStatements(
+    command,
+    (_part, statementIndex) => {
+      heredocCounts.set(statementIndex, (heredocCounts.get(statementIndex) ?? 0) + 1)
+    },
+    (body, statementIndex) => {
+      if (body === '') return
+      const list = substitutionsByStatement.get(statementIndex) ?? []
+      list.push(body)
+      substitutionsByStatement.set(statementIndex, list)
+    },
+  )
   let heredocIdx = 0
-  let substitutionIdx = 0
   // `ls <path> | xargs -I{} tee {}`: the path reaches the writer on stdin, so a
   // consumer stage adopts the paths named to its left (BUG-751).
   for (const stage of pipelineConsumers(command)) {
     for (const literal of stage.sources) targets.push(resolve(literal))
   }
-  for (const statement of shellStatements(command)) {
+  for (const [statementIndex, statement] of statements.entries()) {
     recordShellAssignments(statement, vars, expand)
-    const statementText = statement.join(' ')
-    // Use the quote-aware top-level body list, but attribute each one to the
-    // statement (so `cd dir && echo $(…)` resolves in `dir`) — never rescan the
-    // de-quoted statement, which would lose quote state.
-    while (substitutionIdx < substitutionBodies.length
-      && statementText.includes(substitutionBodies[substitutionIdx] ?? '')) {
-      const body = substitutionBodies[substitutionIdx] ?? ''
-      substitutionIdx += 1
-      if (body === '') continue
+    // The tokenizer reports the substitution bodies it actually saw, indexed by
+    // statement — quote state and `cd dir && echo $(…)` cwd both stay exact.
+    for (const body of substitutionsByStatement.get(statementIndex) ?? []) {
       const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
       targets.push(...nested.targets)
       unresolved.push(...nested.unresolved)
     }
-    const stmtHeredocs = statement.filter(word => word.startsWith('<<') && !word.startsWith('<<<')).length
+    const stmtHeredocs = heredocCounts.get(statementIndex) ?? 0
     const stmtParts = heredocParts.slice(heredocIdx, heredocIdx + stmtHeredocs)
     const stmtBodies = stmtParts.map(part => part.body)
     heredocIdx += stmtHeredocs
@@ -1311,13 +1326,6 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
       targets.push(...nested.targets)
       unresolved.push(...nested.unresolved)
     }
-  }
-  for (; substitutionIdx < substitutionBodies.length; substitutionIdx += 1) {
-    const body = substitutionBodies[substitutionIdx] ?? ''
-    if (body === '') continue
-    const nested = shellWriteTargetsFrom(body, cwdStart, baseDir, depth + 1)
-    targets.push(...nested.targets)
-    unresolved.push(...nested.unresolved)
   }
   return { targets, unresolved }
 }
