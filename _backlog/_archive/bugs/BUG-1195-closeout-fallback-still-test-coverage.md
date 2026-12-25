@@ -1,70 +1,67 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P2
 source: toolchain
 fix: round8-closeout-proof-truth
-family: unanchored-string-match
+family: runner-gate-selection-gap
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1195-closeout-fallback-still-test-coverage → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1171: prove-red --batch patchPaths reads diff content lines as paths, so resetTouched checkout aborts and the worktree stays patched
+# BUG-1195: After 7de32d2f, closeout's git-diff-unavailable fail-safe plan still runs test:coverage
 
 ## 症状
 
-reverse patch 删除一行以 `-- ` 开头的 Markdown/SQL 文本时，unified-diff 里出现 `--- note` 内容行；
-`patchPaths` 把 `note` 也当 touched 路径。RED 后 `resetTouched` 执行 `git checkout -- guard.md note`，
-git 因 unmatched pathspec 整条 abort（status 1），`guard.md` 仍是 patched（buggy）内容。最终
-clean-tree 复检报 `bug-guard: the named test is not green on the clean tree`——把错归给卡片；
-残留 patch 还会污染后续 bucket。
+`inspectCloseout` 在 `changedFiles === null` 时构造 `['verify','--strict-warnings'] + ['test:coverage']`。
+7de32d2f 把 sibling fallback（`runRoutedCli`）、`CLOSEOUT_FULL_COMMANDS`、CI 都换成 `test`，
+commit 说明 `test:coverage` 在本地 pipeline 已禁用，docs（`dev-loop.md`、lane-router 注释）也写 full closeout
+是 `verify --strict-warnings` + `test`。这个 fallback 还在跑 coverage + `posttest:coverage` gate
+（`tools/dev/README.md` 也还记着旧 `--full` = test:coverage）。
 
 ```text
-patchPaths would collect: [ 'guard.md', 'guard.md', 'note' ]
-batch failed with: Error: prove-red --batch: 1 of 2 cards failed:
-bug-guard: the named test is not green on the clean tree: × a guard bites — …
-guard.md still patched: "# Guard\n"
-git status: M guard.md
-checkout guard.md note status: 1 error: pathspec 'note' did not match any file(s) known to git
+changedFiles: null
+profile: full
+commands: [ 'verify --strict-warnings', 'test:coverage' ]
+uses test:coverage: true
+lane-router full fallback is: [ 'verify --strict-warnings', 'test' ]
 ```
 
 ## 根因
 
-`tools/backlog/prove-red.ts` 的 `patchPaths` 对 patch **每一行**匹配 `^(?:---|\+\+\+)\s+…`，包括 hunk
-内容行（被删的 `-- note` 变成 `--- note`）。`resetTouched` 把这些都传给 `git checkout -- …`
-（与 `git clean -fdq -- …`），任一 pathspec 不存在则整体失败（`run()` 不看 exit status）。
-`proofTarget` 只对每个 path `git status -- …`，对不存在 pathspec 也成功。单卡 `proveRed` 丢弃 worktree，
-所以只有共享 batch worktree 受影响。
-
-owner: `tools/backlog/prove-red.ts`（`patchPaths` / `resetTouched`）。
+7de32d2f 漏了 `inspectCloseout` 的 fail-safe plan。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/closeout-proof/exp-batch-touched.ts
+pnpm exec tsx runtime/bughunt/closeout-proof/exp-closeout-fallback.ts
 ```
 
 ## 本该红的检查
 
-`tests/checks/backlog/prove-red.test.ts` 的 patch 内容行从不以 `-- `/`++ ` 开头，`touched` 从未含假路径。
+没有测试钉住 no-diff closeout fallback plan；只覆盖 `runRoutedCli` 的 fallback。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Closeout receipts and prove-red tooling must digest every input the covered suites read and parse patch/card evidence structurally.
 - 同组: BUG-1169, BUG-1170, BUG-1171, BUG-1172, BUG-1193, BUG-1194, BUG-1195
-- 类别: unanchored-string-match
+- 类别: runner-gate-selection-gap
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/dev/round8-closeout-proof-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `patchPaths ignores hunk content lines that look like diff headers`
+- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `the no-git closeout fallback plan runs test instead of test:coverage`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "patchPaths ignores hunk content lines that look like diff headers" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "the no-git closeout fallback plan runs test instead of test:coverage" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1171-prove-red-batch-patchpaths-content-lines` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1195-closeout-fallback-still-test-coverage` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/tools/backlog/prove-red.ts a/tools/backlog/prove-red.ts
@@ -245,6 +242,6 @@ index a8794c4b..a85983a3 100644
 
 ## 修复关联
 
-- `tools/backlog/prove-red.ts`
+- `tools/openspec/closeout.ts`
 - 来源：Round 8 closeout-proof hunter。
 - 回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts`

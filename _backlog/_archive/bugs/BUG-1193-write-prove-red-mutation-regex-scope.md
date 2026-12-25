@@ -1,63 +1,66 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P2
 source: toolchain
 fix: round8-closeout-proof-truth
-family: runner-gate-selection-gap
+family: unanchored-string-match
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1193-write-prove-red-mutation-regex-scope → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1170: hashFileList ignores file mode: chmod -x tools/dev/run-silent.sh keeps the test:checks HIT
+# BUG-1193: writeProveRedMutation matches /^- 变异:/m on the whole card: rejects valid * / spaced bullets and rewrites another section
 
 ## 症状
 
-`tests/checks/dev/run-silent.test.ts` 断言 `fs.statSync(tools/dev/run-silent.sh).mode & 0o111 !== 0`。
-去掉 executable bit 后 digest 不变，`hasCommandReceipt(root, 'test:checks')` 仍 true——closeout 会跳过
-一个本应失败的 lane。
+`redGreenEvidence()` 的 `field()` 正则 `^[-*][ \t]*变异:` 接受 `* 变异:` 与 `-  变异:`，但
+`writeProveRedMutation` 用 `/^- 变异:.*$/m` 扫整张卡：
+- 合法 `* 变异:` / `-  变异:` 的卡在全部证明通过后 `--write-cards` 抛 `## 红绿证据 needs 变异`；
+- 若前面 section（如 `## 复现`）有一行 `- 变异: old`，被改写的是那一行，`## 红绿证据` 的 变异 行仍 stale。
+  gate 本身接受 asterisk 形式（`redGreenErrors` 返回 []），只有 writer 抛。
 
 ```text
-mode after chmod: 0 (0 = non-executable)
-digests unchanged after chmod: true
-test:checks stale HIT after chmod -x: true
-test:spec stale HIT after chmod -x: true
+asterisk-bullet: writeProveRedMutation threw: Error: BUG-1130-sample: ## 红绿证据 needs 变异
+spaced-bullet: writeProveRedMutation threw: Error: … needs 变异
+earlier-section line rewritten: true
+evidence mutation after write: "old evidence line"
 ```
 
 ## 根因
 
-`tools/dev/closeout-receipt.ts` 的 `hashFileList` 只 hash `file:<rel>\0<len>\0` + 内容 + `\0`；
-`st.mode` 只用于 `other:` 条目，也不看 git index mode（`git ls-files` 只取名字）。
-
-owner: `tools/dev/closeout-receipt.ts`（`hashFileList`）。
+writer 不用 `section(text, '红绿证据')` / `field()`；正则既锁死一个 hyphen+space，也不限定 evidence section。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/closeout-proof/exp-mode-digest.ts
+pnpm exec tsx runtime/bughunt/closeout-proof/exp-write-mutation.ts
 ```
 
 ## 本该红的检查
 
-没有 receipt 测试改动 mode bit；digest fixture 只写内容。
+新的 `--write-cards` 测试只用模板的 `- 变异:` 形状，也没有 earlier-section 行。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Closeout receipts and prove-red tooling must digest every input the covered suites read and parse patch/card evidence structurally.
 - 同组: BUG-1169, BUG-1170, BUG-1171, BUG-1172, BUG-1193, BUG-1194, BUG-1195
-- 类别: runner-gate-selection-gap
+- 类别: unanchored-string-match
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/dev/round8-closeout-proof-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `closeout digests include executable file mode bits`
+- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `writeProveRedMutation accepts alternative bullets and only rewrites the evidence section`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "closeout digests include executable file mode bits" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "writeProveRedMutation accepts alternative bullets and only rewrites the evidence section" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1170-closeout-receipt-digest-ignores-file-mode` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1193-write-prove-red-mutation-regex-scope` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/tools/backlog/prove-red.ts a/tools/backlog/prove-red.ts
@@ -238,6 +241,6 @@ index a8794c4b..a85983a3 100644
 
 ## 修复关联
 
-- `tools/dev/closeout-receipt.ts`
+- `tools/backlog/prove-red.ts`
 - 来源：Round 8 closeout-proof hunter。
 - 回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts`

@@ -1,43 +1,55 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P1
 source: toolchain
 fix: round8-closeout-proof-truth
 family: unanchored-string-match
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1171-prove-red-batch-patchpaths-content-lines → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1193: writeProveRedMutation matches /^- 变异:/m on the whole card: rejects valid * / spaced bullets and rewrites another section
+# BUG-1171: prove-red --batch patchPaths reads diff content lines as paths, so resetTouched checkout aborts and the worktree stays patched
 
 ## 症状
 
-`redGreenEvidence()` 的 `field()` 正则 `^[-*][ \t]*变异:` 接受 `* 变异:` 与 `-  变异:`，但
-`writeProveRedMutation` 用 `/^- 变异:.*$/m` 扫整张卡：
-- 合法 `* 变异:` / `-  变异:` 的卡在全部证明通过后 `--write-cards` 抛 `## 红绿证据 needs 变异`；
-- 若前面 section（如 `## 复现`）有一行 `- 变异: old`，被改写的是那一行，`## 红绿证据` 的 变异 行仍 stale。
-  gate 本身接受 asterisk 形式（`redGreenErrors` 返回 []），只有 writer 抛。
+reverse patch 删除一行以 `-- ` 开头的 Markdown/SQL 文本时，unified-diff 里出现 `--- note` 内容行；
+`patchPaths` 把 `note` 也当 touched 路径。RED 后 `resetTouched` 执行 `git checkout -- guard.md note`，
+git 因 unmatched pathspec 整条 abort（status 1），`guard.md` 仍是 patched（buggy）内容。最终
+clean-tree 复检报 `bug-guard: the named test is not green on the clean tree`——把错归给卡片；
+残留 patch 还会污染后续 bucket。
 
 ```text
-asterisk-bullet: writeProveRedMutation threw: Error: BUG-1130-sample: ## 红绿证据 needs 变异
-spaced-bullet: writeProveRedMutation threw: Error: … needs 变异
-earlier-section line rewritten: true
-evidence mutation after write: "old evidence line"
+patchPaths would collect: [ 'guard.md', 'guard.md', 'note' ]
+batch failed with: Error: prove-red --batch: 1 of 2 cards failed:
+bug-guard: the named test is not green on the clean tree: × a guard bites — …
+guard.md still patched: "# Guard\n"
+git status: M guard.md
+checkout guard.md note status: 1 error: pathspec 'note' did not match any file(s) known to git
 ```
 
 ## 根因
 
-writer 不用 `section(text, '红绿证据')` / `field()`；正则既锁死一个 hyphen+space，也不限定 evidence section。
+`tools/backlog/prove-red.ts` 的 `patchPaths` 对 patch **每一行**匹配 `^(?:---|\+\+\+)\s+…`，包括 hunk
+内容行（被删的 `-- note` 变成 `--- note`）。`resetTouched` 把这些都传给 `git checkout -- …`
+（与 `git clean -fdq -- …`），任一 pathspec 不存在则整体失败（`run()` 不看 exit status）。
+`proofTarget` 只对每个 path `git status -- …`，对不存在 pathspec 也成功。单卡 `proveRed` 丢弃 worktree，
+所以只有共享 batch worktree 受影响。
+
+owner: `tools/backlog/prove-red.ts`（`patchPaths` / `resetTouched`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/closeout-proof/exp-write-mutation.ts
+pnpm exec tsx runtime/bughunt/closeout-proof/exp-batch-touched.ts
 ```
 
 ## 本该红的检查
 
-新的 `--write-cards` 测试只用模板的 `- 变异:` 形状，也没有 earlier-section 行。
+`tests/checks/backlog/prove-red.test.ts` 的 patch 内容行从不以 `-- `/`++ ` 开头，`touched` 从未含假路径。
 
 ## 修复编组
 
@@ -51,12 +63,12 @@ pnpm exec tsx runtime/bughunt/closeout-proof/exp-write-mutation.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `writeProveRedMutation accepts alternative bullets and only rewrites the evidence section`
+- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `patchPaths ignores hunk content lines that look like diff headers`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "writeProveRedMutation accepts alternative bullets and only rewrites the evidence section" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "patchPaths ignores hunk content lines that look like diff headers" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1193-write-prove-red-mutation-regex-scope` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1171-prove-red-batch-patchpaths-content-lines` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/tools/backlog/prove-red.ts a/tools/backlog/prove-red.ts

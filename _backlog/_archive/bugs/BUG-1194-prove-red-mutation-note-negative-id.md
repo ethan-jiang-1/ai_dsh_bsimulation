@@ -1,72 +1,66 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P2
 source: toolchain
 fix: round8-closeout-proof-truth
-family: runner-gate-selection-gap
+family: unanchored-string-match
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1194-prove-red-mutation-note-negative-id → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1169: Closeout receipt digests omit tracked files the covered suites read (.gitignore, .nvmrc, vendor/README.md) → stale HIT
+# BUG-1194: writeProveRedMutation writes an extractBugProveRedNote-invalid line for card ids containing pending/failed/todo/tbd/unverified
 
 ## 症状
 
-修改被 digest 根目录漏掉的 tracked 文件后，`codeDigest` / `docsDigest` / `proseDigest` 全都不变，
-`hasCommandReceipt` 仍返回 true——但真实 suite 会读它并失败：
-- `tests/checks/dev/gui-permission-mode.test.ts` 读 `ROOT/.gitignore` 并断言 `^runtime/$` 存在；
-- `tests/contracts/doc-contract.spec.ts` 读 `vendor/README.md`（五个禁止改 vendor/dsh 的 carrier 之一）；
-- `tests/lib/cockpit/retired-entry-carrier.e2e.ts` 用 `git ls-files` 扫所有 tracked 文件（含
-  `.nvmrc` / `.editorconfig` / `.mailmap` / `.rgignore` / `.gitignore` / `vendor/README.md`）；
-- `checks/gates/hygiene.ts`（verify）读所有 tracked `.md`，所以 `vendor/README.md` 也是 verify 输入。
+`writeProveRedMutation` 写 `` `pnpm backlog:prove-red <id>` RED GREEN ``。`isValidProveRedNote`
+（`tools/openspec/archive-change.ts`）把 `NEGATIVE_MUTATION_RE = /\b(pending|failed|todo|tbd|not run|not collected|unverified)\b/i`
+套到整条 note，其中包含 card id。真实归档 id 就有这些词（如
+`BUG-1102-rerun-marks-frame-confirm-pending-on-revise-row`），于是 `extractBugProveRedNote` 返回 null，
+carried bug 在 closeout 被 skip（“missing valid per-card backlog:prove-red RED/GREEN evidence (R-050)”），
+尽管 writer 刚写了证据。`redGreenErrors` 通过该卡。
 
 ```text
-gui-permission-mode predicate would pass: false
-test:checks stale HIT after .gitignore edit: true
-digests unchanged after comment edit: true
-doc-contract carrier predicate passes now: false
-test:docs stale HIT after vendor/README.md edit: true
-test:spec stale HIT after vendor/README.md edit: true
+mutation written: "`pnpm backlog:prove-red BUG-1102-…-pending-…` RED GREEN"
+NEGATIVE_MUTATION_RE matches mutation: true
+isValidProveRedNote(mutation): false
 ```
 
 ## 根因
 
-`tools/dev/closeout-receipt.ts` 的 digest 文件集来自 `CODE_FIXED_ROOTS` / `DOCS_FIXED_ROOTS` /
-`PROSE_FIXED_ROOTS` 与 root `*.md`；tracked root 非 `.md` 文件与 `vendor/README.md` 不在任何集合里，
-`hashFileList` 从未 hash 这些字节。边界：列出的根目录内所有 tracked 文件与 root `*.md` 有覆盖，
-codeDigest 是 receipt 槽，代码改动仍会换文件。
-
-owner: `tools/dev/closeout-receipt.ts`（digest 文件集构建）。
+writer 声称与 extractor 兼容，但 validator 的 negative-word 检查没有限定到字段值（扫描了插值后的 id）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/closeout-proof/exp-gitignore-receipt.ts
-pnpm exec tsx runtime/bughunt/closeout-proof/exp-vendor-readme-receipt.ts
+pnpm exec tsx runtime/bughunt/closeout-proof/exp-write-cards-negative-id.ts
 ```
 
 ## 本该红的检查
 
-receipt 测试只在已列根目录内做 fixture，从不走 root dotfile 或 `vendor/README.md` 的 receipt。
+write-cards 测试用 `bug-guard` / `bug-dash`；没有带 negative word 的 id 走 writer+extractor。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Closeout receipts and prove-red tooling must digest every input the covered suites read and parse patch/card evidence structurally.
 - 同组: BUG-1169, BUG-1170, BUG-1171, BUG-1172, BUG-1193, BUG-1194, BUG-1195
-- 类别: runner-gate-selection-gap
+- 类别: unanchored-string-match
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/dev/round8-closeout-proof-truth.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `closeout digests include tracked root inputs the covered suites read`
+- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `writeProveRedMutation writes a valid note for card ids with negative words`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "closeout digests include tracked root inputs the covered suites read" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "writeProveRedMutation writes a valid note for card ids with negative words" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1169-closeout-receipt-digest-omits-tracked-inputs` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1194-prove-red-mutation-note-negative-id` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/tools/backlog/prove-red.ts a/tools/backlog/prove-red.ts
@@ -247,6 +241,7 @@ index a8794c4b..a85983a3 100644
 
 ## 修复关联
 
-- `tools/dev/closeout-receipt.ts`
+- `tools/backlog/prove-red.ts`
+- `tools/openspec/archive-change.ts`
 - 来源：Round 8 closeout-proof hunter。
 - 回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts`

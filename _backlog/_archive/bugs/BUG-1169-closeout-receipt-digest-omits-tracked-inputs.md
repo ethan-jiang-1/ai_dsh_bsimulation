@@ -1,44 +1,57 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P1
 source: toolchain
 fix: round8-closeout-proof-truth
 family: runner-gate-selection-gap
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: backlog:prove-red BUG-1169-closeout-receipt-digest-omits-tracked-inputs RED -> GREEN (batch 7/7 at 1737928f); independent review APPROVED; closeout/prove-red suites 44 passed; verify:fast PASS.
 ---
 
-# BUG-1195: After 7de32d2f, closeout's git-diff-unavailable fail-safe plan still runs test:coverage
+# BUG-1169: Closeout receipt digests omit tracked files the covered suites read (.gitignore, .nvmrc, vendor/README.md) → stale HIT
 
 ## 症状
 
-`inspectCloseout` 在 `changedFiles === null` 时构造 `['verify','--strict-warnings'] + ['test:coverage']`。
-7de32d2f 把 sibling fallback（`runRoutedCli`）、`CLOSEOUT_FULL_COMMANDS`、CI 都换成 `test`，
-commit 说明 `test:coverage` 在本地 pipeline 已禁用，docs（`dev-loop.md`、lane-router 注释）也写 full closeout
-是 `verify --strict-warnings` + `test`。这个 fallback 还在跑 coverage + `posttest:coverage` gate
-（`tools/dev/README.md` 也还记着旧 `--full` = test:coverage）。
+修改被 digest 根目录漏掉的 tracked 文件后，`codeDigest` / `docsDigest` / `proseDigest` 全都不变，
+`hasCommandReceipt` 仍返回 true——但真实 suite 会读它并失败：
+- `tests/checks/dev/gui-permission-mode.test.ts` 读 `ROOT/.gitignore` 并断言 `^runtime/$` 存在；
+- `tests/contracts/doc-contract.spec.ts` 读 `vendor/README.md`（五个禁止改 vendor/dsh 的 carrier 之一）；
+- `tests/lib/cockpit/retired-entry-carrier.e2e.ts` 用 `git ls-files` 扫所有 tracked 文件（含
+  `.nvmrc` / `.editorconfig` / `.mailmap` / `.rgignore` / `.gitignore` / `vendor/README.md`）；
+- `checks/gates/hygiene.ts`（verify）读所有 tracked `.md`，所以 `vendor/README.md` 也是 verify 输入。
 
 ```text
-changedFiles: null
-profile: full
-commands: [ 'verify --strict-warnings', 'test:coverage' ]
-uses test:coverage: true
-lane-router full fallback is: [ 'verify --strict-warnings', 'test' ]
+gui-permission-mode predicate would pass: false
+test:checks stale HIT after .gitignore edit: true
+digests unchanged after comment edit: true
+doc-contract carrier predicate passes now: false
+test:docs stale HIT after vendor/README.md edit: true
+test:spec stale HIT after vendor/README.md edit: true
 ```
 
 ## 根因
 
-7de32d2f 漏了 `inspectCloseout` 的 fail-safe plan。
+`tools/dev/closeout-receipt.ts` 的 digest 文件集来自 `CODE_FIXED_ROOTS` / `DOCS_FIXED_ROOTS` /
+`PROSE_FIXED_ROOTS` 与 root `*.md`；tracked root 非 `.md` 文件与 `vendor/README.md` 不在任何集合里，
+`hashFileList` 从未 hash 这些字节。边界：列出的根目录内所有 tracked 文件与 root `*.md` 有覆盖，
+codeDigest 是 receipt 槽，代码改动仍会换文件。
+
+owner: `tools/dev/closeout-receipt.ts`（digest 文件集构建）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/closeout-proof/exp-closeout-fallback.ts
+pnpm exec tsx runtime/bughunt/closeout-proof/exp-gitignore-receipt.ts
+pnpm exec tsx runtime/bughunt/closeout-proof/exp-vendor-readme-receipt.ts
 ```
 
 ## 本该红的检查
 
-没有测试钉住 no-diff closeout fallback plan；只覆盖 `runRoutedCli` 的 fallback。
+receipt 测试只在已列根目录内做 fixture，从不走 root dotfile 或 `vendor/README.md` 的 receipt。
 
 ## 修复编组
 
@@ -52,12 +65,12 @@ pnpm exec tsx runtime/bughunt/closeout-proof/exp-closeout-fallback.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `the no-git closeout fallback plan runs test instead of test:coverage`
+- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `closeout digests include tracked root inputs the covered suites read`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "the no-git closeout fallback plan runs test instead of test:coverage" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "closeout digests include tracked root inputs the covered suites read" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1195-closeout-fallback-still-test-coverage` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1169-closeout-receipt-digest-omits-tracked-inputs` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/tools/backlog/prove-red.ts a/tools/backlog/prove-red.ts
@@ -238,6 +251,6 @@ index a8794c4b..a85983a3 100644
 
 ## 修复关联
 
-- `tools/openspec/closeout.ts`
+- `tools/dev/closeout-receipt.ts`
 - 来源：Round 8 closeout-proof hunter。
 - 回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts`

@@ -1,48 +1,48 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: toolchain
 fix: round8-closeout-proof-truth
 family: runner-gate-selection-gap
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-tooling-state
+review_note: pnpm backlog:prove-red BUG-1170-closeout-receipt-digest-ignores-file-mode → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1172: Gitignored vendor/dsh lib/types d.ts read by test:spec are in no digest and invisible to vendor status
+# BUG-1170: hashFileList ignores file mode: chmod -x tools/dev/run-silent.sh keeps the test:checks HIT
 
 ## 症状
 
-`tests/contracts/dsh-client-contracts.spec.ts` 的 `collectDshSlotMap` 会遍历并读取
-`vendor/dsh/packages/**/lib/types/*.d.ts`；这些文件被子模块 `.gitignore` 忽略（`lib/`）。
-改其中一个后两个 digest 不变，`git status --porcelain -- vendor/dsh` 为空（ignored 不显示），
-`hasCommandReceipt(root,'test:spec')` 仍 true。
+`tests/checks/dev/run-silent.test.ts` 断言 `fs.statSync(tools/dev/run-silent.sh).mode & 0o111 !== 0`。
+去掉 executable bit 后 digest 不变，`hasCommandReceipt(root, 'test:checks')` 仍 true——closeout 会跳过
+一个本应失败的 lane。
 
 ```text
-vendor gitlink present: true
-codeDigest unchanged after vendor lib/types edit: true
-proseDigest unchanged after vendor lib/types edit: true
-superproject vendor status: ""
-submodule status: ""
-test:spec stale HIT after vendor lib/types edit: true
+mode after chmod: 0 (0 = non-executable)
+digests unchanged after chmod: true
+test:checks stale HIT after chmod -x: true
+test:spec stale HIT after chmod -x: true
 ```
 
 ## 根因
 
-`computeCloseoutDigests` 只 hash `vendor/MANIFEST.json` 与 gitlink stage/status；子模块里 ignored 的
-构建产物既没 hash 也不在 status probe 里。边界：vendor/dsh 内 tracked 改动会翻 vendorStatus
-（` M vendor/dsh`）并失效。
+`tools/dev/closeout-receipt.ts` 的 `hashFileList` 只 hash `file:<rel>\0<len>\0` + 内容 + `\0`；
+`st.mode` 只用于 `other:` 条目，也不看 git index mode（`git ls-files` 只取名字）。
 
-owner: `tools/dev/closeout-receipt.ts`（`computeCloseoutDigests` 的 vendor 输入）。
+owner: `tools/dev/closeout-receipt.ts`（`hashFileList`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/closeout-proof/exp-vendor-build-digest.ts
+pnpm exec tsx runtime/bughunt/closeout-proof/exp-mode-digest.ts
 ```
 
 ## 本该红的检查
 
-receipt 测试用没有 submodule 的普通 git fixture；`vendorStatus` 被假定覆盖 vendor 输入。
+没有 receipt 测试改动 mode bit；digest fixture 只写内容。
 
 ## 修复编组
 
@@ -56,12 +56,12 @@ receipt 测试用没有 submodule 的普通 git fixture；`vendorStatus` 被假�
 
 ## 修好判据
 
-- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `closeout digests include gitignored vendor lib/types declarations`
+- 永久回归: `tests/checks/dev/round8-closeout-proof-truth.test.ts` :: `closeout digests include executable file mode bits`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "closeout digests include gitignored vendor lib/types declarations" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "closeout digests include executable file mode bits" tests/checks/dev/round8-closeout-proof-truth.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1172-closeout-receipt-vendor-ignored-types-undigested` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1170-closeout-receipt-digest-ignores-file-mode` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/tools/backlog/prove-red.ts a/tools/backlog/prove-red.ts
