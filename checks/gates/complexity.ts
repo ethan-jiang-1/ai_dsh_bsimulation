@@ -204,6 +204,7 @@ export function complexityProblems(
       errors.push(`${row.key}: allowlist limit must be a positive integer`)
       continue
     }
+    // The complexity gate owns the same shape as baseline-guard: a reason is mandatory.
     const reason = (entry as { reason?: unknown }).reason
     if (typeof reason !== 'string' || reason.trim() === '') {
       errors.push(`${row.key}: allowlist needs a reason`)

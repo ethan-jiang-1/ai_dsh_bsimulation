@@ -95,6 +95,7 @@ function lineLabel(lines: number[]): string {
 /** `YYYY-MM-DD`; an exemption or ignore must say when it stops being allowed. */
 export const EXPIRY_DATE = /^\d{4}-\d{2}-\d{2}$/
 /** The owner an exemption names: a human, not a team or a placeholder. */
+// Placeholders, teams and roles are not the named human an exemption lock needs.
 export const OWNER_ID = /^human:\s*(?!(?:<[^>]*>|(?:pending|tbd|n\/a)\b|(?:team|agent|operator|assistant|model|ai|system|bot)\b))\S.*$/i
 
 export interface ExemptionClock {

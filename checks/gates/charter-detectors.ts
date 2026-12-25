@@ -131,6 +131,7 @@ export function charterDetectorRows(root: string): DetectorRow[] {
     current = null
   }
   for (const [index, line] of lines.entries()) {
+    // Numbered invariants may be written at any heading level; each one is its own row.
     const heading = line.match(/^#{2,6}\s+(\d+)\.\s+(.*)$/)
     if (heading) {
       close()

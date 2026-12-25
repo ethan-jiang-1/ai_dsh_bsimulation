@@ -148,6 +148,7 @@ function isPlaceholderValue(value: string | null | undefined): boolean {
 }
 
 /** The Delivery Record 删除项 field only, ignoring fenced examples and sibling fields. */
+// (See BUG-1187: the earlier field() reader borrowed the next indented line and saw fence text.)
 function subtractionDeliveryValue(delivery: string): string | null {
   let fenced = false
   for (const line of delivery.split('\n')) {
