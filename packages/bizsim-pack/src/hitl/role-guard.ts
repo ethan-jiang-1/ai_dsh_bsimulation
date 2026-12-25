@@ -59,7 +59,7 @@ const VALIDATOR_ENCLOSING_DIRS_RE = new RegExp(
 const PEV_VALIDATE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md$/i
 const PEV_EXECUTE_RE = /^(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/EXECUTE\.md$/i
 const FINAL_DELIVERABLE_RE = /^deliverables\/FINAL[^/]*\.md$/i
-const WORKER_OWNED_PATH_RE = /^(?:panel\/verdicts(?:\/.*)?|(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md)$/i
+const WORKER_OWNED_PATH_RE = /^(?:panel|panel\/verdicts(?:\/.*)?|(?:candidates\/[^/]+\/)?pev\/[^/]+\/iter-\d+\/VALIDATE\.md)$/i
 
 /** Host context accepted by `installHostToolGuards` and `evaluateHostToolGuard`. */
 export type HostRoleGuardContext = BizSimToolsHostContext & HostLoggerContext

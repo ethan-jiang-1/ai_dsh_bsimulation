@@ -153,9 +153,9 @@ export function nextAction(state: RunState, facts: CompassFacts = {}): string {
   }
   if (state.phase === 'validated') return 'H2: record candidate_disposition; write FINAL; then advance to closed.'
   if (state.phase === 'closed') {
-    return state.status === 'accepted_working_view'
-      ? 'Published and accepted; done.'
-      : 'Present FINAL and run `./bin/bsim publish`.'
+    if (state.status === 'accepted_working_view') return 'Published and accepted; done.'
+    if (state.status === 'closed_unpublished') return 'Present FINAL and run `./bin/bsim publish`.'
+    return 'Closed state is not normalized; run `./bin/bsim advance --to closed` to repair the derived status.'
   }
   // Only `reviewed` remains in the closed `RunPhase` union.
   const route = facts.reviewRoute ?? null

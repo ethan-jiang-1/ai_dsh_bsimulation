@@ -29,7 +29,7 @@ prompt budgets stay untouched).
 
 ## What Changes
 
-- `packages/bizsim-pack/src/hitl/egress.ts` + `role-guard.ts`: add an optional shell path matcher to the existing tokenizer/guard traversal; the Lead shell fence fails closed when a non-read-only statement names a worker-owned `panel/verdicts` or `pev/.../VALIDATE.md` path. No new per-command parser case.
+- `packages/bizsim-pack/src/hitl/egress.ts` + `role-guard.ts`: add an optional shell path matcher to the existing tokenizer/guard traversal; the Lead shell fence fails closed when a non-read-only statement names a worker-owned `panel/verdicts` or `pev/.../VALIDATE.md` path, including `--output=`/`-o` output flags on otherwise read-only heads and destructive moves of the `panel` ancestor directory. No new per-command parser case.
 - `checks/quality/baseline-guard.ts` + `.github/workflows/release-canary.yml`: CI without a PR base compares to the pre-push commit (or `HEAD~1`), and an unresolvable CI base is an error; the workflow supplies `github.event.before` / PR base SHA.
 - `packages/bizsim-pack/src/lib/navigation.ts`: `phaseSkill` returns `deliver` only for `closed_unpublished`; a legacy `closed`+`draft_by_agent` state stays accepted for the documented re-advance repair but is not actionable.
 - `probes/eval/fixtures.ts` + `probes/eval/stats.ts`: add `test/judge/score/candidate` to exam-word hygiene; enabled LLM judges must declare matching vendor, `blind: true`, `orderSwap: true`, calibration, and an exact snapshot.

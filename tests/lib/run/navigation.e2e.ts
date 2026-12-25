@@ -51,6 +51,7 @@ test('the resolver covers every reachable state and route', () => {
   assert.equal(phaseSkill(at(runDir, 'closed', 'closed_unpublished')), 'deliver')
   assert.equal(phaseSkill(at(runDir, 'closed', 'accepted_working_view')), null)
   assert.equal(phaseSkill(at(runDir, 'closed')), null, 'legacy closed+draft is repairable, not a deliverable skill')
+  assert.match(nextAction(at(runDir, 'closed')), /advance --to closed/)
   assert.equal(phaseSkill(at(runDir, 'simulated', 'blocked')), null)
   assert.equal(phaseSkill(at(runDir, 'simulated', 'superseded')), null)
 })

@@ -2,19 +2,20 @@
 
 ## 1. Shell role fence
 
-- [x] 1.1 Red test: `tests/hitl/round9-harness-audit.spec.ts` denies gzip/bzip2/zip/git-clean/git-restore/nested-shell writes and keeps cat/head/ls/grep allowed.
-- [x] 1.2 Implementation: the egress traversal accepts an optional path matcher; the Lead role guard fails closed on a worker-owned path mention without adding writer-table cases.
+- [x] 1.1 Red test: `tests/hitl/round9-harness-audit.spec.ts` denies gzip/bzip2/zip/git-clean/git-restore/nested-shell writes, output flags on read-only heads (`git diff --output[=]`, `tree -o`), and destructive `panel` ancestor moves; cat/head/ls/grep stay allowed.
+- [x] 1.2 Implementation: the egress traversal accepts an optional path matcher, checks matcher output targets on read-only heads, and the Lead role guard fails closed on a worker-owned path/ancestor mention without adding writer-table cases.
 - [x] 1.3 Existing shell/egress/host-role suites remain green.
 
 ## 2. Baseline ratchet
 
 - [x] 2.1 Red test: a committed baseline relaxation on a GitHub push compares to `HEAD~1`, not `HEAD`.
 - [x] 2.2 Implementation: CI base resolution uses an explicit pre-push/PR SHA, then `HEAD~1`; no CI base is an error; workflow supplies `github.event.before`.
+- [x] 2.3 CI env isolation: baseline-guard tests save/delete/restore `GITHUB_ACTIONS`, `BSIM_BASELINE_BASE`, and `GITHUB_BASE_REF`, so a GitHub Actions job running `pnpm test` stays green.
 
 ## 3. Lifecycle and allowlist
 
 - [x] 3.1 Red test: a legacy `closed`+`draft_by_agent` state stays accepted for `bsim advance --to closed` repair, but `phaseSkill` no longer returns `deliver`.
-- [x] 3.2 Implementation: `phaseSkill` returns `deliver` only for `closed_unpublished`; the documented repair path and blocked/superseded control states are preserved.
+- [x] 3.2 Implementation: `phaseSkill` returns `deliver` only for `closed_unpublished`, and `nextAction` now points at the re-advance repair instead of publishing a legacy state; the documented repair path and blocked/superseded control states are preserved.
 - [x] 3.3 Complexity allowlist entries now require a named `approver` in both the gate and baseline guard.
 
 ## 4. Eval hygiene and judge manifest

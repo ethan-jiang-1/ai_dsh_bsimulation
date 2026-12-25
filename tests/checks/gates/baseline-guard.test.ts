@@ -61,6 +61,28 @@ function debt(limit: number, expires = '2027-03-31'): { limit: number; reason: s
   }
 }
 
+/** Run a local-checkout assertion without inheriting the GitHub Actions base env. */
+function withoutCiEnv<T>(fn: () => T): T {
+  const saved = {
+    gh: process.env.GITHUB_ACTIONS,
+    base: process.env.BSIM_BASELINE_BASE,
+    pr: process.env.GITHUB_BASE_REF,
+  }
+  delete process.env.GITHUB_ACTIONS
+  delete process.env.BSIM_BASELINE_BASE
+  delete process.env.GITHUB_BASE_REF
+  try {
+    return fn()
+  } finally {
+    if (saved.gh === undefined) delete process.env.GITHUB_ACTIONS
+    else process.env.GITHUB_ACTIONS = saved.gh
+    if (saved.base === undefined) delete process.env.BSIM_BASELINE_BASE
+    else process.env.BSIM_BASELINE_BASE = saved.base
+    if (saved.pr === undefined) delete process.env.GITHUB_BASE_REF
+    else process.env.GITHUB_BASE_REF = saved.pr
+  }
+}
+
 function sampleBaselines(): SampleBaselines {
   return {
     coverage: {
@@ -101,7 +123,7 @@ function sampleBaselines(): SampleBaselines {
 }
 
 test('live repository baselines pass checkBaselineGuard', () => {
-  const res = checkBaselineGuard(ROOT)
+  const res = withoutCiEnv(() => checkBaselineGuard(ROOT))
   assert.equal(res.ok, true, res.errors.join('; '))
 })
 
@@ -359,10 +381,12 @@ test('baseline-guard CLI exits 0 on pass/--help, 1 on diff relaxation, and 2 on 
 test('the registered baseline-guard gate fails a relaxed baseline without an explicit --base', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-entry-'))
   const savedEnv = {
+    gh: process.env.GITHUB_ACTIONS,
     base: process.env.BSIM_BASELINE_BASE,
     pr: process.env.GITHUB_BASE_REF,
     relax: process.env.BSIM_ALLOW_BASELINE_RELAX,
   }
+  delete process.env.GITHUB_ACTIONS
   delete process.env.BSIM_BASELINE_BASE
   delete process.env.GITHUB_BASE_REF
   delete process.env.BSIM_ALLOW_BASELINE_RELAX
@@ -431,6 +455,8 @@ test('the registered baseline-guard gate fails a relaxed baseline without an exp
       fs.rmSync(noGit, { recursive: true, force: true })
     }
   } finally {
+    if (savedEnv.gh === undefined) delete process.env.GITHUB_ACTIONS
+    else process.env.GITHUB_ACTIONS = savedEnv.gh
     if (savedEnv.base === undefined) delete process.env.BSIM_BASELINE_BASE
     else process.env.BSIM_BASELINE_BASE = savedEnv.base
     if (savedEnv.pr === undefined) delete process.env.GITHUB_BASE_REF
@@ -443,7 +469,13 @@ test('the registered baseline-guard gate fails a relaxed baseline without an exp
 
 test('a declared pull-request base that is missing warns instead of comparing HEAD with itself', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-pr-'))
-  const savedPr = process.env.GITHUB_BASE_REF
+  const saved = {
+    gh: process.env.GITHUB_ACTIONS,
+    base: process.env.BSIM_BASELINE_BASE,
+    pr: process.env.GITHUB_BASE_REF,
+  }
+  delete process.env.GITHUB_ACTIONS
+  delete process.env.BSIM_BASELINE_BASE
   try {
     const base = sampleBaselines()
     for (const [key, rel] of Object.entries(BASELINE_PATHS) as Array<[keyof SampleBaselines, string]>) {
@@ -474,8 +506,12 @@ test('a declared pull-request base that is missing warns instead of comparing HE
     assert.equal(noDetect.base, null, 'an explicit --root must not borrow this checkout HEAD')
     assert.match((noDetect.warnings ?? []).join('\n'), /no git base resolved/)
   } finally {
-    if (savedPr === undefined) delete process.env.GITHUB_BASE_REF
-    else process.env.GITHUB_BASE_REF = savedPr
+    if (saved.gh === undefined) delete process.env.GITHUB_ACTIONS
+    else process.env.GITHUB_ACTIONS = saved.gh
+    if (saved.base === undefined) delete process.env.BSIM_BASELINE_BASE
+    else process.env.BSIM_BASELINE_BASE = saved.base
+    if (saved.pr === undefined) delete process.env.GITHUB_BASE_REF
+    else process.env.GITHUB_BASE_REF = saved.pr
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })

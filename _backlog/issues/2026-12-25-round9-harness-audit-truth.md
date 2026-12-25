@@ -12,11 +12,11 @@ type: Task
 
 1. **Lead shell role fence 不是 fail-closed**：`gzip`/`bzip2`/`zip` 不在 `shell.ts` 的 writer 枚举里，`evaluateHostToolGuard` 对 `gzip .../panel/verdicts/cfo.json` 返回允许；同类未知 writer 仍可删改 worker 独占产物。`host-grammar-parsegap` 已第 4 轮仍复发。
 2. **baseline ratchet 在 push CI 自比 HEAD**：无 `GITHUB_BASE_REF` 时 `resolveBaselineBase` 回退到 `HEAD`；push 事件没有 PR base，CI 的 `verify` 会拿工作树与同一 commit 比较，提交后的基线放松不会被 CI 抓到。
-3. **state 生命周期与 repair 契约**：`validateState` 接受 `phase:'closed'` + `status:'draft_by_agent'`；后续 `did-settlement.e2e` 证明这是 e2e 明确覆盖的 legacy repair state（re-advance closed repairs derived status），不能一刀切拒绝。真正的缺口是 `navigation` 对 closed 非 `accepted_working_view` 都给 `deliver`，让 legacy state 看起来可交付；另外 allowlist 缺独立 approver。
+3. **state 生命周期与 repair 契约**：`validateState` 接受 `phase:'closed'` + `status:'draft_by_agent'`；后续 `did-settlement.e2e` 证明这是 e2e 明确覆盖的 legacy repair state（re-advance closed repairs derived status），不能一刀切拒绝。真正的缺口是 `navigation` 对 closed 非 `accepted_working_view` 都给 `deliver`，让 legacy state 看起来可交付；另外 allowlist 缺显式 approver。
 4. **eval hygiene 禁词 predicate 有盲区**：`EXAM_LEAK_RE` 漏 `test`/`judge`/`score`/`candidate`；合成 prompt 实测 `checkEvalHygiene` 返回 `{ok:true}`。LLM judge 目前只禁同厂商，未要求跨厂商盲评或 A/B 顺序互换。
 5. **defect-class 统计口径与前提熔断不完整**：同一 `host-grammar-parsegap`，`escape-rate` 近 30 天报 26，`defect-class` 报 5；class gate 只验轮次/升格资产存在，不验“前提已证伪”。
 
-期望：以上缺口都落成可复跑的红→绿测试；未知 shell writer 在 worker-owned 路径上 fail closed；基线棘轮在 PR 与 push 都读 durable base；保留 closed legacy repair 路径但 `navigation` 不再把它当 deliver；allowlist 有独立 approver；eval hygiene 对禁词和 judge 约束可证伪；class 复发计数只有一个可审计出口，第二轮起要求前提证伪。最终跑通相关测试与 `pnpm verify`（32 gates PASS；仅 1 条 pre-existing archive warning，`--strict-warnings` 会退出 1）。
+期望：以上缺口都落成可复跑的红→绿测试；未知 shell writer 在 worker-owned 路径上 fail closed；基线棘轮在 PR 与 push 都读 durable base；保留 closed legacy repair 路径但 `navigation` 不再把它当 deliver；allowlist 有显式 approver；eval hygiene 对禁词和 judge 约束可证伪；class 复发计数只有一个可审计出口，第二轮起要求前提证伪。最终跑通相关测试与 `pnpm verify`（32 gates PASS；仅 1 条 pre-existing archive warning，`--strict-warnings` 会退出 1）。
 
 ## 当前情况
 
@@ -59,7 +59,7 @@ type: Task
 
 - AC1: `evaluateHostToolGuard` 对 `gzip`/`bzip2`/`zip` 写 `panel/verdicts/*.json` 以及 `git clean`/`git restore` 等未知 writer 的 worker-owned 路径全部 fail closed；`cat`/`head` 等只读命令仍允许；`host-grammar-parsegap` 的第 4 轮缺口有永久回归。
 - AC2: `resolveBaselineBase` 在无 PR base 的 CI/push 路径不再回退 `HEAD`；解析不到 durable base 时 error；基线放松的 push 复现 fixture 先红后绿。
-- AC3: 保留 `closed` + `draft_by_agent` 的 legacy repair 路径（`did-settlement.e2e` 仍绿），但 `phaseSkill` 不再对 closed 非 `closed_unpublished` 状态给出 `deliver`；allowlist 条目含并校验独立 `approver`。
+- AC3: 保留 `closed` + `draft_by_agent` 的 legacy repair 路径（`did-settlement.e2e` 仍绿），但 `phaseSkill` 不再对 closed 非 `closed_unpublished` 状态给出 `deliver`；allowlist 条目含并校验显式 `approver`（可与 owner 为同一人，审批独立性不是字段约束）。
 - AC4: `checkEvalHygiene` 拒绝含 `test`/`judge`/`score`/`candidate` 的模型可见 prompt；当前 26 case 仍绿、3 个 negative_control 保留；启用 LLM judge 时校验跨厂商盲评与 A/B 顺序互换。
 - AC5: `escape-rate` 与 `defect-class` 使用同一 class 计数口径（至少显式区分 `onDisk`/`sealed`/`allTime`）；class gate 从第 2 轮起要求前提证伪，不能只拿任意存在文件当升格资产。
 - AC6: `pnpm verify`（32 gates PASS，1 条 pre-existing archive warning）、相关 `pnpm test:*`、`pnpm probe:eval -- --self-check`、`pnpm probe:defect-class --slug host-grammar-parsegap` 通过；无 `vendor/dsh/` 改动；变更可独立复核后归档。

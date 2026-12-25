@@ -1146,6 +1146,10 @@ function statementTouchesProtected(
   const { head, args } = statementHead(statement)
   const scriptHit = scriptFilesTouched(statement, rawCommand, curDir, cases, depth, startCwd, matcher)
   if (scriptHit !== null) return scriptHit
+  if (matcher !== null) {
+    const outputTargets = outputTargetsOf(head, args, statement)
+    if (outputTargets.some(target => matcher([target], curDir))) return { touched: true, entry: null }
+  }
   if (head === 'ln' && args.some(arg => /^-[a-zA-Z]*s/.test(arg)) && curDir !== '') {
     const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
     const source = operands[0] ?? ''
