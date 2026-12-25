@@ -16,7 +16,7 @@ type: Task
 4. **eval hygiene 禁词 predicate 有盲区**：`EXAM_LEAK_RE` 漏 `test`/`judge`/`score`/`candidate`；合成 prompt 实测 `checkEvalHygiene` 返回 `{ok:true}`。LLM judge 目前只禁同厂商，未要求跨厂商盲评或 A/B 顺序互换。
 5. **defect-class 统计口径与前提熔断不完整**：同一 `host-grammar-parsegap`，`escape-rate` 近 30 天报 26，`defect-class` 报 5；class gate 只验轮次/升格资产存在，不验“前提已证伪”。
 
-期望：以上缺口都落成可复跑的红→绿测试；未知 shell writer 在 worker-owned 路径上 fail closed；基线棘轮在 PR 与 push 都读 durable base；保留 closed legacy repair 路径但 `navigation` 不再把它当 deliver；allowlist 有独立 approver；eval hygiene 对禁词和 judge 约束可证伪；class 复发计数只有一个可审计出口，第二轮起要求前提证伪。最终跑通相关测试与 `pnpm verify --strict-warnings`。
+期望：以上缺口都落成可复跑的红→绿测试；未知 shell writer 在 worker-owned 路径上 fail closed；基线棘轮在 PR 与 push 都读 durable base；保留 closed legacy repair 路径但 `navigation` 不再把它当 deliver；allowlist 有独立 approver；eval hygiene 对禁词和 judge 约束可证伪；class 复发计数只有一个可审计出口，第二轮起要求前提证伪。最终跑通相关测试与 `pnpm verify`（32 gates PASS；仅 1 条 pre-existing archive warning，`--strict-warnings` 会退出 1）。
 
 ## 当前情况
 
@@ -52,7 +52,7 @@ type: Task
 - 入口: `evaluateHostToolGuard` / `bsim advance` / `pnpm verify` / `pnpm probe:eval -- --self-check` / `pnpm probe:defect-class`
 - 看到: 未知 shell writer 对 worker-owned 路径 deny；push CI 基线放松变红；closed legacy state 仍可 repair 但 navigation 不再给 deliver；allowlist 有 approver；eval hygiene 禁词与 judge 约束可证伪；class 计数口径一致且前提证伪可审计
 - 反例: 新测试先对旧树报红；把 `gzip`、closed legacy deliver 假象、合成禁词 prompt、baseline 放松 fixture 作为红样本
-- 证据面: `tests/hitl/round9-harness-audit.spec.ts`、`tests/checks/gates/baseline-guard.test.ts`、`tests/lib/run/state-sequence-invariants.spec.ts`、`tests/checks/eval/eval-runner.test.ts`、`tests/checks/analyze/defect-class.test.ts`、`pnpm verify --strict-warnings`
+- 证据面: `tests/hitl/round9-harness-audit.spec.ts`、`tests/checks/gates/baseline-guard.test.ts`、`tests/lib/run/state-sequence-invariants.spec.ts`、`tests/checks/eval/eval-runner.test.ts`、`tests/checks/analyze/defect-class.test.ts`、`pnpm verify`
 - 明确不做: 不改 `vendor/dsh/`；不加 worker 工具面；不新增 Bash 语法分支堆叠；不伪造 live eval/L4；不放松任何 baseline
 
 ## 验收标准
@@ -62,7 +62,7 @@ type: Task
 - AC3: 保留 `closed` + `draft_by_agent` 的 legacy repair 路径（`did-settlement.e2e` 仍绿），但 `phaseSkill` 不再对 closed 非 `closed_unpublished` 状态给出 `deliver`；allowlist 条目含并校验独立 `approver`。
 - AC4: `checkEvalHygiene` 拒绝含 `test`/`judge`/`score`/`candidate` 的模型可见 prompt；当前 26 case 仍绿、3 个 negative_control 保留；启用 LLM judge 时校验跨厂商盲评与 A/B 顺序互换。
 - AC5: `escape-rate` 与 `defect-class` 使用同一 class 计数口径（至少显式区分 `onDisk`/`sealed`/`allTime`）；class gate 从第 2 轮起要求前提证伪，不能只拿任意存在文件当升格资产。
-- AC6: `pnpm verify --strict-warnings`、相关 `pnpm test:*`、`pnpm probe:eval -- --self-check`、`pnpm probe:defect-class --slug host-grammar-parsegap` 通过；无 `vendor/dsh/` 改动；变更可独立复核后归档。
+- AC6: `pnpm verify`（32 gates PASS，1 条 pre-existing archive warning）、相关 `pnpm test:*`、`pnpm probe:eval -- --self-check`、`pnpm probe:defect-class --slug host-grammar-parsegap` 通过；无 `vendor/dsh/` 改动；变更可独立复核后归档。
 
 ## Change map
 

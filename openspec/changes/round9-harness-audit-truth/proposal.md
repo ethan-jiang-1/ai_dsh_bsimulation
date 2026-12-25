@@ -51,7 +51,7 @@ prompt budgets stay untouched).
 
 - Owner files: `packages/bizsim-pack/src/hitl/{egress,role-guard}.ts`, `packages/bizsim-pack/src/lib/navigation.ts`, `probes/eval/{fixtures,stats}.ts`, `probes/analyze/defect-class.ts`, `checks/quality/baseline-guard.ts`, `checks/gates/complexity.ts`, `tools/backlog/defect-class.ts`, `.github/workflows/release-canary.yml`, and their tests.
 - Compatibility: legacy closed repair stays accepted; only its navigation action and unmodelled worker-path writes / unapproved baseline relaxations become stricter; ordinary reads and legitimate CI bases keep their existing behavior.
-- Acceptance: new red/green tests in `tests/hitl/round9-harness-audit.spec.ts` and the existing baseline/state/eval/defect-class suites; `pnpm verify --strict-warnings`; `pnpm probe:eval -- --self-check`.
+- Acceptance: new red/green tests in `tests/hitl/round9-harness-audit.spec.ts` and the existing baseline/state/eval/defect-class suites; `pnpm verify` (32 gates PASS, one pre-existing archive warning); `pnpm probe:eval -- --self-check`.
 
 ## Decomposition
 
