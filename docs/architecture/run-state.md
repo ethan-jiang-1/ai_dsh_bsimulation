@@ -147,7 +147,7 @@ the table.
   "basis_digest": "64-hex | null",
   "active_decision": "string | null",
   "active_candidate": "string | null",
-  "comparison_round": "integer >= 1 (optional; set on multi-candidate selection)",
+  "comparison_round": "integer >= 0 (optional; 0 or absent = no round yet; set on multi-candidate selection)",
   "session_id": "session-… | null",
   "created_at": "ISO-8601",
   "updated_at": "ISO-8601",

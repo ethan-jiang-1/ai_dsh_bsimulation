@@ -165,10 +165,11 @@ test('multiline quoted TSV fields stay one cell', () => {
 })
 
 test('OOXML and CSV GFM table cells escape backticks, comments, pipes and CR', () => {
-  const backtickXml = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Metric</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:tc></w:tr>'
-    + '<w:tr><w:tc><w:p><w:r><w:t>Code</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>uses a ` to quote</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+  const backtickXml = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Metric</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Value</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:tc></w:tr>'
+    + '<w:tr><w:tc><w:p><w:r><w:t>Code</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>uses a ` to quote</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>other ` tick</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
   const backtickDoc = parseDocument(extractDocxMarkdown(docxBuffer(['Plan'], [backtickXml])))
   assert.deepEqual(backtickDoc.issues, [])
+  assert.ok(tableRows(backtickDoc).some(row => row.cells.length === 3 && row.cells.join(' ').includes('to quote')))
 
   const commentXml = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Key</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Value</w:t></w:r></w:p></w:tc></w:tr>'
     + '<w:tr><w:tc><w:p><w:r><w:t>note</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>template &lt;!-- keep this visible</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
@@ -241,6 +242,9 @@ test('assembled BP.md stays within maxAssembledChars', () => {
       const out = ingestToInbox({ workspace: ws, sourcePath: src, limits: { ...INGEST_LIMITS, maxAssembledChars: limit } })
       const bp = fs.readFileSync(path.join(ws, out.bpRel), 'utf8')
       assert.ok(bp.length <= limit, `limit ${limit}: BP.md is ${bp.length} chars`)
+      if (limit >= 1000) {
+        assert.match(bp, /Detail sentence\./, 'truncation must keep source content, not drop the whole section')
+      }
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
     }

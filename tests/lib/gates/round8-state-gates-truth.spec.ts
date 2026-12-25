@@ -170,4 +170,7 @@ test('validateState rejects a string comparison_round', () => {
   state.comparison_round = 3
   fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`)
   assert.equal(readState(runDir).comparison_round, 3)
+  state.comparison_round = 0
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`)
+  assert.equal(readState(runDir).comparison_round, 0, '0.7.3 rerun states with 0 must still read')
 })

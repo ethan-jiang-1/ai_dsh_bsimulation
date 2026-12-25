@@ -47,6 +47,8 @@ test('shellHeredocParts does not trim a space-padded <<- delimiter line', () => 
 test('role guard scans command-substitution bodies for Lead-owned writes', () => {
   const runDir = freshRun({ type: 'quick_review' })
   assert.ok(hostGuard(runDir, 'echo $(echo pwned > pev/a/iter-1/VALIDATE.md)'))
+  assert.ok(hostGuard(runDir, 'cd pev/a/iter-1 && echo $(echo x > VALIDATE.md)'))
+  assert.ok(hostGuard(runDir, 'cat <<EOF\n$(echo x > pev/a/iter-1/VALIDATE.md)\nEOF'))
 })
 
 test('role guard models awk print redirection, find -delete and curl/wget output flags', () => {
@@ -55,6 +57,10 @@ test('role guard models awk print redirection, find -delete and curl/wget output
   assert.ok(hostGuard(runDir, "find panel/verdicts -name 'x.json' -delete"))
   assert.ok(hostGuard(runDir, 'curl -o panel/verdicts/z.json http://example.invalid/x'))
   assert.ok(hostGuard(runDir, 'wget -O panel/verdicts/z.json http://example.invalid/x'))
+  assert.ok(hostGuard(runDir, "find -L panel/verdicts -name 'x.json' -delete"))
+  assert.ok(hostGuard(runDir, 'curl -sSo panel/verdicts/z.json http://example.invalid/x'))
+  assert.ok(hostGuard(runDir, 'wget -qO panel/verdicts/z.json http://example.invalid/x'))
+  assert.equal(hostGuard(runDir, 'awk \'{print "panel/verdicts/y.json"}\' file | grep y'), undefined)
 })
 
 test('role guard sees a tilde-expanded Lead write inside the case', () => {

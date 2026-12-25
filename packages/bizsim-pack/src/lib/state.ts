@@ -397,8 +397,8 @@ function validateCrossFieldInvariants(state: Record<string, unknown>): void {
 /** Validate the optional positive-integer comparison round. */
 function validateComparisonRound(state: Record<string, unknown>): void {
   if (!('comparison_round' in state) || state.comparison_round === undefined) return
-  if (typeof state.comparison_round !== 'number' || !Number.isInteger(state.comparison_round) || state.comparison_round < 1) {
-    throw new Error('comparison_round must be a positive integer when set')
+  if (typeof state.comparison_round !== 'number' || !Number.isInteger(state.comparison_round) || state.comparison_round < 0) {
+    throw new Error('comparison_round must be a non-negative integer when set')
   }
 }
 

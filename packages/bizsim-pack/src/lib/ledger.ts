@@ -33,6 +33,8 @@ export {
   latestDecision,
 }
 
+const DECISION_HEADER = '# Decisions (append-only)\n\n| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n'
+
 export const DECISION_TYPES = [
   'frame_run',
   'basis_authorize',
@@ -509,8 +511,8 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
           disposition: 'accepted',
           route: 'human_decision',
           evidence: id,
-        }), { file: 'decisions/DECISIONS.md', text: row }]
-        : [{ file: 'decisions/DECISIONS.md', text: row }],
+        }), { file: 'decisions/DECISIONS.md', text: row, header: DECISION_HEADER }]
+        : [{ file: 'decisions/DECISIONS.md', text: row, header: DECISION_HEADER }],
       ...(input.documents ? { entries: input.documents(id) } : {}),
       pending,
     })

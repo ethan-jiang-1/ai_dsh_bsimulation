@@ -1024,7 +1024,7 @@ function appendStatementTargets(
     return
   }
   if (AWK_SCRIPT_HEADS.has(head)) {
-    appendAwkProgramTargets(command, resolve, targets)
+    appendAwkProgramTargets(args, command, resolve, targets)
     return
   }
   if (WRITER_HEADS.has(head)) {
@@ -1039,6 +1039,7 @@ function appendOutputFlagTargets(
   resolve: (raw: string) => string,
   targets: string[],
 ): void {
+  const short = flags.find(flag => flag.startsWith('-') && !flag.startsWith('--'))?.slice(1) ?? ''
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? ''
     const exact = flags.find(flag => arg === flag)
@@ -1048,14 +1049,20 @@ function appendOutputFlagTargets(
       index += 1
       continue
     }
-    for (const flag of flags) {
-      if (flag.startsWith('--') && arg.startsWith(`${flag}=`)) {
-        targets.push(resolve(arg.slice(flag.length + 1)))
-        break
-      }
-      if (!flag.startsWith('--') && arg.startsWith(flag) && arg.length > flag.length) {
-        targets.push(resolve(arg.slice(flag.length)))
-        break
+    const long = flags.find(flag => flag.startsWith('--') && arg.startsWith(`${flag}=`))
+    if (long !== undefined) {
+      targets.push(resolve(arg.slice(long.length + 1)))
+      continue
+    }
+    if (short !== '' && /^-[A-Za-z]+/.test(arg) && arg.includes(short)) {
+      // A bundled short flag (`curl -sSo FILE`, `wget -qO FILE`) still consumes
+      // the value after the option letter.
+      const at = arg.indexOf(short)
+      const inline = arg.slice(at + 1)
+      if (inline !== '') targets.push(resolve(inline))
+      else if (args[index + 1] !== undefined) {
+        targets.push(resolve(args[index + 1] ?? ''))
+        index += 1
       }
     }
   }
@@ -1069,8 +1076,17 @@ function appendFindDeleteTargets(
   unresolved: string[],
 ): void {
   if (!args.includes('-delete')) return
+  let cursor = 0
+  // Skip leading find options (`-L`, `-H`, `-P`) before the root operands.
+  while (cursor < args.length) {
+    const arg = args[cursor] ?? ''
+    if (arg === '' || arg === '!' || arg === '(' || arg === ')') break
+    if (!arg.startsWith('-')) break
+    cursor += 1
+  }
   const roots: string[] = []
-  for (const arg of args) {
+  for (; cursor < args.length; cursor += 1) {
+    const arg = args[cursor] ?? ''
     if (arg === '' || arg.startsWith('-') || arg === '!' || arg === '(' || arg === ')') break
     roots.push(arg)
   }
@@ -1085,11 +1101,12 @@ function appendFindDeleteTargets(
 
 /** An inline awk program's `print > "file"` / `system(...)` targets. */
 function appendAwkProgramTargets(
+  args: readonly string[],
   command: string,
   resolve: (raw: string) => string,
   targets: string[],
 ): void {
-  if (!/(?:print|printf)\b[^\n]*(?:>>?|\|)|\bsystem\s*\(|\|\s*getline/i.test(command)) return
+  if (!/(?:print|printf)\b[^\n]*(?:>>?|\|)|\bsystem\s*\(|\|\s*getline/i.test(args.join(' '))) return
   for (const fragment of rawQuotedFragments(command)) {
     for (const literal of quotedPathLiterals(fragment)) targets.push(resolve(literal))
   }
@@ -1198,13 +1215,6 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
   if (hasSubshellCd) {
     unresolved.push('<subshell-cd>')
   }
-  // A command substitution body is executable shell code: `echo $(echo x > f)`
-  // writes f even though the outer word is only an echo. Recurse into bodies.
-  for (const body of shellSubstitutionBodies(codeOnly)) {
-    const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
-    targets.push(...nested.targets)
-    unresolved.push(...nested.unresolved)
-  }
   // A heredoc body is an inline program: `python3 - <<'PY' … Path("…").write_text(…)`
   // writes exactly like `python3 -c`, so its literals are targets (BUG-751).
   const heredocBodies = shellHeredocBodies(command)
@@ -1212,6 +1222,14 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
   for (const body of heredocBodies) {
     if (!WRITE_PRIMITIVE.test(body)) continue
     for (const literal of quotedPathLiterals(body)) targets.push(resolve(literal))
+  }
+  for (const part of shellHeredocParts(command)) {
+    if (part.quoted) continue
+    for (const body of shellHeredocSubstitutions(part.body)) {
+      const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
+      targets.push(...nested.targets)
+      unresolved.push(...nested.unresolved)
+    }
   }
   // `ls <path> | xargs -I{} tee {}`: the path reaches the writer on stdin, so a
   // consumer stage adopts the paths named to its left (BUG-751).
@@ -1263,6 +1281,14 @@ function shellWriteTargetsFrom(command: string, cwdStart: string, baseDir: strin
     if (head === 'popd') {
       unresolved.push('<popd>')
       continue
+    }
+    // A command substitution body is executable shell code: `echo $(echo x > f)`
+    // writes f even though the outer word is only an echo. It runs in the cwd
+    // the preceding statements established (`cd dir && echo $(… > f)`).
+    for (const body of shellSubstitutionBodies(statement.join(' '))) {
+      const nested = shellWriteTargetsFrom(body, cwd, baseDir, depth + 1)
+      targets.push(...nested.targets)
+      unresolved.push(...nested.unresolved)
     }
     appendStatementTargets(statement, command, cwd, resolve, targets, baseDir, depth, unresolved)
     for (const file of shellScriptFilesOfStatement(statement, command, cwd, baseDir, cwdStart)) {

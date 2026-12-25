@@ -2,3 +2,5 @@ schema: bizsim
 created: 2026-12-25
 skip_specs: true
 x-schema-rev: 4
+x-conforms-to:
+  - "run/gates::bsim check evaluates one named gate and audits failures"

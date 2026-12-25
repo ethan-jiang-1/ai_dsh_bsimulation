@@ -115,10 +115,13 @@ test('driverBounds keeps a tiny valid basis value inside its [min, max]', () => 
       numericBasis: { 'B-1': 1e-21, 'B-2': 100 },
     },
   } as never
-  const driver = extractWhatIfDrivers(studio)[0]
-  assert.ok(driver)
-  assert.ok(driver.base >= driver.min && driver.base <= driver.max, JSON.stringify(driver))
-  assert.ok(driver.step > 0)
+  for (const base of [1e-21, 1e-101, 1e-200]) {
+    ;(studio as { model: { numericBasis: Record<string, number> } }).model.numericBasis['B-1'] = base
+    const driver = extractWhatIfDrivers(studio)[0]
+    assert.ok(driver)
+    assert.ok(driver.base >= driver.min && driver.base <= driver.max, JSON.stringify(driver))
+    assert.ok(driver.step > 0)
+  }
 })
 
 test('buildProjection reports the legacy what-if simulation method', () => {

@@ -144,9 +144,12 @@ function decimalPlaces(value: number): number {
 }
 
 function roundCoord(value: number, step: number, base: number): number {
-  // `toFixed(20)` rounded a valid 1e-21 base to 0 and produced max < base.
+  // `toFixed` rounds anything below its decimal cap to 0; a tiny boundary such
+  // as 1e-101 must stay inside [min, max]. Fall back to significant digits.
   const dp = Math.min(100, Math.max(2, decimalPlaces(step), decimalPlaces(base)))
-  return Number(value.toFixed(dp))
+  const rounded = Number(value.toFixed(dp))
+  if (rounded !== 0 || value === 0) return rounded
+  return Number(value.toPrecision(15))
 }
 
 function driverBounds(base: number, domain?: MutableDomainRule): { min: number; max: number; step: number } {

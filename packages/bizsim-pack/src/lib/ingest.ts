@@ -454,9 +454,12 @@ function buildDirectoryBpMarkdown(convertedFiles: readonly ConvertedItem[], warn
       else if (note.length < maxChars) body = `${body.slice(0, maxChars - note.length).trimEnd()}${note}`
       break
     }
-    const truncatedNote = `\n\n> [Truncated; see full text in \`input/materials/${file.extractedRel}\`]\n`
-    const content = file.markdown.length > remaining
-      ? `${file.markdown.slice(0, Math.max(0, remaining - truncatedNote.length))}${truncatedNote}`
+    const truncatedNote = `\n\n> [Truncated; see full text in \`input/materials/${file.extractedRel}\`]`
+    // `content.trim()` drops the note's trailing blank and the piece appends two
+    // newlines, so reserve that exact suffix before slicing (BUG-1167 review).
+    const contentBudget = Math.max(0, remaining - 2)
+    const content = file.markdown.length > contentBudget
+      ? `${file.markdown.slice(0, Math.max(0, contentBudget - truncatedNote.length))}${truncatedNote}`
       : file.markdown
     const piece = `${header}${content.trim()}\n\n`
     if (body.length + piece.length > maxChars) {

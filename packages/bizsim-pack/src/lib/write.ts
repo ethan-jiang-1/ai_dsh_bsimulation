@@ -225,6 +225,24 @@ export function writeTransaction(
   return plans.map(plan => plan.file)
 }
 
+/** A newline separator when the existing append target lacks one. */
+function appendSeparator(target: string): string {
+  try {
+    const stat = fs.statSync(target)
+    if (!stat.isFile() || stat.size === 0) return ''
+    const fd = fs.openSync(target, 'r')
+    try {
+      const last = Buffer.alloc(1)
+      fs.readSync(fd, last, 0, 1, stat.size - 1)
+      return last[0] === 0x0a ? '' : '\n'
+    } finally {
+      fs.closeSync(fd)
+    }
+  } catch {
+    return ''
+  }
+}
+
 /** G17/G18/G19: contained append inside `rootDir` (for append-only ledgers/logs). */
 export function appendContained(rootDir: string, targetFile: string, content: unknown, options: WriteOptions = {}): ContainedPath {
   assertExistingRootDir(rootDir)
@@ -258,7 +276,7 @@ export function appendContained(rootDir: string, targetFile: string, content: un
     if (!stat.isFile()) {
       throw new GrammarError(RULE.ATOMIC, `cannot append ${rel}: it is not a regular file`)
     }
-    fs.writeSync(fd, writerText(content), undefined, 'utf8')
+    fs.writeSync(fd, `${appendSeparator(target)}${writerText(content)}`, undefined, 'utf8')
   } catch (error) {
     if (error instanceof GrammarError) throw error
     throw new GrammarError(RULE.ATOMIC, writeFailureText(rel, error, 'append'))
