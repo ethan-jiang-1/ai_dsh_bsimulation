@@ -60,6 +60,7 @@ test('role guard scans command-substitution bodies for Lead-owned writes', () =>
   assert.ok(hostGuard(runDir, 'cd pev/a/iter-1 && cat<<EOF\n$(echo x > VALIDATE.md)\nEOF'))
   assert.ok(hostGuard(runDir, "echo 'echo x > VALIDATE.md'; cd pev/a/iter-1; echo $(echo x > VALIDATE.md)"))
   assert.ok(hostGuard(runDir, 'echo `echo x > VALIDATE.md`; cd pev/a/iter-1; echo `echo x > VALIDATE.md`'))
+  assert.ok(hostGuard(runDir, 'cat <<EOF; cd pev/a; echo b\n$(echo x > pev/a/iter-1/VALIDATE.md)\nEOF'))
 })
 
 test('role guard models awk print redirection, find -delete and curl/wget output flags', () => {

@@ -16,6 +16,8 @@ interface HeredocMarker {
   readonly delimiter: string
   readonly stripTabs: boolean
   readonly quoted?: boolean
+  /** Statement that owned the operator when the tokenizer saw it. */
+  readonly statementIndex?: number
 }
 
 /**
@@ -98,13 +100,14 @@ export function shellStatements(
           delimiter: word,
           stripTabs: waitingHeredocDelimiter,
           quoted: wordQuoted.some(Boolean),
+          statementIndex: statements.length,
         })
         waitingHeredocDelimiter = null
       } else {
         const heredoc = unquotedHeredocOf(word, wordQuoted)
         if (heredoc !== null) {
           if (heredoc.delimiter === '') waitingHeredocDelimiter = heredoc.stripTabs
-          else pendingHeredocs.push(heredoc)
+          else pendingHeredocs.push({ ...heredoc, statementIndex: statements.length })
         }
       }
       const expanded = expandBraces(word, wordQuoted)
@@ -130,7 +133,7 @@ export function shellStatements(
         body += command.slice(start, end)
         first = false
       })
-      onHeredoc?.({ body, quoted: heredoc.quoted === true }, statements.length - 1)
+      onHeredoc?.({ body, quoted: heredoc.quoted === true }, heredoc.statementIndex ?? statements.length - 1)
     }
     pendingHeredocs = []
     return cursor
