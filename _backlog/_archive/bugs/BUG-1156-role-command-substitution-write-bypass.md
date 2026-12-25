@@ -1,68 +1,72 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: contract
 fix: round8-shell-guard-truth
-family: host-grammar-parsegap
+family: host-role-isolation-boundary
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1156-role-command-substitution-write-bypass → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1157: Role guard has no writer model for awk print redirection, find -delete, or curl/wget -o
+# BUG-1156: Role guard never scans command-substitution bodies: Lead writes VALIDATE.md via echo $()
 
 ## 症状
 
-`awk 'BEGIN{print "{}" > "panel/verdicts/y.json"}'` → allow，bash 写出 verdict；
-`find panel/verdicts -name 'x.json' -delete` → allow，bash 删掉 verdict；
-`curl -o panel/verdicts/z.json http://…` / `wget -O …` 同样 allow。
-期望 deny（lead 从不写 `panel/verdicts/*.json`，orchestration spec）。
+`echo $(echo pwned > pev/a/iter-1/VALIDATE.md)`：`answersWriteDecision` null、`evaluateHostToolGuard`
+ALLOWED；`/bin/bash -c` 把 `pev/a/iter-1/VALIDATE.md` 写成 `pwned\n`。期望 deny：
+`openspec/specs/agent/orchestration/spec.md` 说 lead 从不写 `VALIDATE.md` / `panel/verdicts/*.json`。
 
 ```text
-awk: shellWriteTargets [] ; answersWriteDecision null ; evaluateHostToolGuard ALLOWED ; bash wrote {}
-find: shellWriteTargets [] ; answersWriteDecision null ; evaluateHostToolGuard ALLOWED ; bash deleted
+shellStatements: [["echo","$(echo pwned > pev/a/iter-1/VALIDATE.md)"]]
+hasOpaqueShellMetasyntax: false ; shellWriteTargets: []
+answersWriteDecision: null ; evaluateHostToolGuard: ALLOWED
+bash oracle changed target: true "pwned\n"
 ```
 
 ## 根因
 
-`WRITER_HEADS` 与 `appendStatementTargets`（`lib/shell.ts`）没有 `awk` 程序内 print 重定向的分支
-（awk 只在 script-file 场景的 `scriptContentWriteTargets` 里处理），`find` 不在 `WRITER_HEADS`
-（`-delete` / `-exec` 无模型），也没有 `curl -o` / `wget -O`。egress 把这些当 read/unknown，但只看
-提到 protected path 的 statement；role-owned 路径不在 `PROTECTED_WRITE_FILES`，role guard 的
-`scanShellWriteTargets` 于是返回空。边界：`find … -name '*.json' -delete` 被 glob-fragment 启发式拒，
-`find … -exec rm {} +` 被 `{}` fragment 拒；literal 文件名绕过。`tee`/`sed -i`/`cp` 仍被拦。
+`evaluateLeadBoundary`（`hitl/role-guard.ts`）依赖 `scanShellWriteTargets`；`shellWriteTargetsFrom`
+（`lib/shell.ts`）只遍历 `shellStatements`，从不递归 `$(...)` / backtick。`shellStatements` 把 substitution
+保持成一个 quoted word，scan 返回 `[]`。egress 会递归 substitution body 但只在 body 提到
+`PROTECTED_WRITE_FILES` 时 flag；`VALIDATE.md` / `panel/verdicts/*.json` 不在其中，所以也放行。
+边界：`tee $(echo panel)/verdicts/x.json`（路径里 substitution，BUG-916）仍被拦；
+substitution body 写 `state.json` 被 egress 的 nested-body scan 拦；只有 role-owned 路径写在 substitution body 内会漏。
 
-owner: `packages/bizsim-pack/src/lib/shell.ts`（`WRITER_HEADS` / `appendStatementTargets`）。
+owner: `packages/bizsim-pack/src/hitl/role-guard.ts` + `lib/shell.ts`（`shellWriteTargetsFrom`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F5
-pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F5b
+pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F4
 ```
 
 ## 本该红的检查
 
-BUG-762 只修 `find -fprint0`/`-fprintf`；没有 awk-redirection、`find -delete` role 样本，
-也没有 curl/wget writer 样本。
+bash-differential 的 role-owned 样本只用「substitution 出现在路径里」；没有 role-guard 对
+`$(...)` / backtick statement body 的用例。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The shell/host guard must read heredocs and command substitutions like bash, model awk/find/curl-wget write targets and tilde expansion, and keep session-bound run resolution inside its workspace.
 - 同组: BUG-1153, BUG-1154, BUG-1155, BUG-1156, BUG-1157, BUG-1158, BUG-1159, BUG-1160
-- 类别: host-grammar-parsegap
-- 第几轮: 4
+- 类别: host-role-isolation-boundary
+- 第几轮: 2
 - 升格: input-space-matrix
 - 升格资产: tests/hitl/round8-shell-guard.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `role guard models awk print redirection, find -delete and curl/wget output flags`
+- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `role guard scans command-substitution bodies for Lead-owned writes`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "role guard models awk print redirection, find -delete and curl/wget output flags" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "role guard scans command-substitution bodies for Lead-owned writes" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1157-role-unmodelled-writers-awk-find-curl` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1156-role-command-substitution-write-bypass` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
@@ -597,6 +601,7 @@ index bb581567..0ca4305d 100644
 
 ## 修复关联
 
+- `packages/bizsim-pack/src/hitl/role-guard.ts`
 - `packages/bizsim-pack/src/lib/shell.ts`
 - 来源：Round 8 shell-egress hunter。
 - 回归: `tests/hitl/round8-shell-guard.spec.ts`

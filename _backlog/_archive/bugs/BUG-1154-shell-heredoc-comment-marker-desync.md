@@ -1,69 +1,73 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
+severity: P0
 source: contract
 fix: round8-shell-guard-truth
-family: path-identity-noncanonical
+family: host-grammar-parsegap
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1154-shell-heredoc-comment-marker-desync → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1159: resolveRunForSession's persisted-bound branch still trusts cross-workspace/symlinked cwd (BUG-1064 residual)
+# BUG-1154: A heredoc marker inside a comment desyncs shellHeredocParts and skips the real heredoc's $(...) write
 
 ## 症状
 
-dormant session 的 `header.cwd = wsA`，persisted `workspace-root/change` cwd 是 `wsB/runs/case-b`
-（或 symlink `wsA/link-to-b`）时，`resolveSessionRun(ctx, id, {allowSingle:false})` 返回
-`{run: <wsB case / symlink>, source:'binding'}`；live-agent 的 `workingDirectory` 分支对这两个值都拒绝
-（round7 fix）。`cockpit/routes.ts` 的 `bindRoute` 与 `POST /bizsim/cases` 的 `currentRun` 消费该 resolver，
-dormant session 因此能读 foreign case 的 projection。
+`# <<'EOF'\ncat <<REAL\n$(echo pwned > state.json)\nREAL\n`：两个 guard 都 allow，`/bin/bash -c`
+写 `state.json`。期望 deny（同 BUG-1153 的 host-boundary 契约）。
 
 ```text
-[F7-foreign] resolveSessionRun -> {"run":"…/ws-b/runs/case-b","source":"binding"}
-[F7-symlink] resolveSessionRun -> {"run":"…/ws-a/link-to-b","source":"binding"}
-direct resolveRunForSession bound -> {"run":"…/ws-b/runs/case-b","source":"binding"}
+shellStatements: [["cat","<<REAL"]]
+shellHeredocParts: [{"body":"cat <<REAL\n$(echo pwned > state.json)\nREAL\n","quoted":true}]
+hasOpaqueShellMetasyntax: false ; shellWriteTargets: []
+answersWriteDecision: null ; evaluateHostToolGuard: ALLOWED
+bash oracle changed target: true "pwned\n"
 ```
 
 ## 根因
 
-`packages/bizsim-pack/src/host/workspace.ts`：`if (typeof bound === 'string' && bound !== '') return
-isRunDir(bound) ? {run: bound, source:'binding'} : …` 只查 `isRunDir`，不查
-`lstatOrNull(bound).isSymbolicLink()` 也不查 `runInsideWorkspace(resolved, header.cwd)`
-（这两条是 BUG-1064 加在 `workingDirectory` 分支上的）。`bound` 来自
-`findPersistedBinding(observed, header.cwd)`（`resolveSessionRun`），它返回任何非 workspace cwd。
-边界：live agent 的 `workingDirectory` 路径、`enterSession`、`activeLeadCaseDirOf` 仍被约束。
+`HEREDOC_MARKER` 逐 raw 行匹配、不看注释/引号。第一行是注释却产出一个 `quoted:true` heredoc part，
+吃掉后面整条命令。egress 按 index 把 heredoc part 与 statement 配对（`heredocIndex`），假 part 对上了
+真实的 `cat <<REAL` statement，于是真 body 的 command substitution 被跳过（`part.quoted` 为 true）。
+同一 desync 也能用 here-string 行 `cat <<<"hello"` 触发（marker 匹配到 `<<<` 里的 `<<`），
+`shellStatements` 随后跳过真 heredoc body，没有别的 reader 看见。边界：`shellStatements` 自己的
+heredoc skip 是对的；只有并行的 `shellHeredocParts` 扫描不看引号/注释。
 
-owner: `packages/bizsim-pack/src/host/workspace.ts`（`resolveRunForSession` 的 bound 分支）。
+owner: `packages/bizsim-pack/src/lib/shell.ts`（`shellHeredocParts` / `HEREDOC_MARKER`）+
+`hitl/egress.ts`（`heredocIndex` 配对）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F7
+pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F2
 ```
 
 ## 本该红的检查
 
-`tests/lib/host/round7-host-fences.spec.ts` 的 “rejects symlinked and cross-workspace workingDirectory
-bindings” 只传 `workingDirectory.get()`；没有 observed-events 里 foreign/symlinked persisted cwd 的样本。
+BUG-915 的注释/heredoc 用例只在注释里放 apostrophe，从没有放 heredoc marker；
+没有「注释/引号/`<<<` 里先出现一个 decoy `<<'EOF'` 再跟真 heredoc」的样本。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The shell/host guard must read heredocs and command substitutions like bash, model awk/find/curl-wget write targets and tilde expansion, and keep session-bound run resolution inside its workspace.
 - 同组: BUG-1153, BUG-1154, BUG-1155, BUG-1156, BUG-1157, BUG-1158, BUG-1159, BUG-1160
-- 类别: path-identity-noncanonical
-- 第几轮: 3
+- 类别: host-grammar-parsegap
+- 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/hitl/round8-shell-guard.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `resolveRunForSession rejects a persisted bound run outside the session workspace`
+- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `a heredoc marker inside a comment does not desynchronise shellHeredocParts`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "resolveRunForSession rejects a persisted bound run outside the session workspace" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a heredoc marker inside a comment does not desynchronise shellHeredocParts" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1159-host-persisted-bound-cross-workspace` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1154-shell-heredoc-comment-marker-desync` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
@@ -598,7 +602,7 @@ index bb581567..0ca4305d 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/host/workspace.ts`
-- `packages/bizsim-pack/src/cockpit/routes.ts`
-- 来源：Round 8 shell-egress hunter（BUG-1064 的 residual input channel）。
+- `packages/bizsim-pack/src/lib/shell.ts`
+- `packages/bizsim-pack/src/hitl/egress.ts`
+- 来源：Round 8 shell-egress hunter。
 - 回归: `tests/hitl/round8-shell-guard.spec.ts`

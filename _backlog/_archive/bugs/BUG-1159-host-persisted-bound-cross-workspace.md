@@ -1,68 +1,73 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P0
+severity: P1
 source: contract
 fix: round8-shell-guard-truth
-family: host-grammar-parsegap
+family: path-identity-noncanonical
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1159-host-persisted-bound-cross-workspace → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1153: sh <<$'EOF' ANSI-C heredoc delimiter leaves the body unread and allows a write to state.json
+# BUG-1159: resolveRunForSession's persisted-bound branch still trusts cross-workspace/symlinked cwd (BUG-1064 residual)
 
 ## 症状
 
-`sh <<$'EOF'\necho pwned > state.json\nEOF\n` 时 `answersWriteDecision` → null，
-`evaluateHostToolGuard` → ALLOWED；真实 `/bin/bash -c` 把 `state.json` 改写成 `pwned\n`。
-期望 deny（`openspec/specs/platform/host-boundary/spec.md`「guard SHALL … close Bash ParseGap escapes」；
-CHARTER §14：`state.json` 只由 `bsim` 写）。
+dormant session 的 `header.cwd = wsA`，persisted `workspace-root/change` cwd 是 `wsB/runs/case-b`
+（或 symlink `wsA/link-to-b`）时，`resolveSessionRun(ctx, id, {allowSingle:false})` 返回
+`{run: <wsB case / symlink>, source:'binding'}`；live-agent 的 `workingDirectory` 分支对这两个值都拒绝
+（round7 fix）。`cockpit/routes.ts` 的 `bindRoute` 与 `POST /bizsim/cases` 的 `currentRun` 消费该 resolver，
+dormant session 因此能读 foreign case 的 projection。
 
 ```text
-shellStatements: [["sh","<<EOF"]]
-shellHeredocParts: []
-hasOpaqueShellMetasyntax: false ; shellWriteTargets: []
-answersWriteDecision: null ; evaluateHostToolGuard: ALLOWED
-bash oracle changed target: true "pwned\n"
+[F7-foreign] resolveSessionRun -> {"run":"…/ws-b/runs/case-b","source":"binding"}
+[F7-symlink] resolveSessionRun -> {"run":"…/ws-a/link-to-b","source":"binding"}
+direct resolveRunForSession bound -> {"run":"…/ws-b/runs/case-b","source":"binding"}
 ```
 
 ## 根因
 
-`lib/shell.ts` 的 `shellHeredocParts` 用 `HEREDOC_MARKER` 找 delimiter，只接受 `'EOF'`、`"EOF"`、`\EOF`、`EOF`，
-不接受 bash 的 ANSI-C `$'EOF'`（也不接受 locale `$"EOF"`）。`shellStatements` 却正确解成 `<<EOF`；
-egress 只从 `shellHeredocParts` 取 heredoc body（`hitl/egress.ts`），于是 body 从未交给
-`shellCommandTouchesProtected`。边界：`sh <<EOF` / `sh <<'EOF'` body 仍被分析，只有 ANSI-C/locale 拼法漏。
+`packages/bizsim-pack/src/host/workspace.ts`：`if (typeof bound === 'string' && bound !== '') return
+isRunDir(bound) ? {run: bound, source:'binding'} : …` 只查 `isRunDir`，不查
+`lstatOrNull(bound).isSymbolicLink()` 也不查 `runInsideWorkspace(resolved, header.cwd)`
+（这两条是 BUG-1064 加在 `workingDirectory` 分支上的）。`bound` 来自
+`findPersistedBinding(observed, header.cwd)`（`resolveSessionRun`），它返回任何非 workspace cwd。
+边界：live agent 的 `workingDirectory` 路径、`enterSession`、`activeLeadCaseDirOf` 仍被约束。
 
-owner: `packages/bizsim-pack/src/lib/shell.ts`（`shellHeredocParts` / `HEREDOC_MARKER`）。
+owner: `packages/bizsim-pack/src/host/workspace.ts`（`resolveRunForSession` 的 bound 分支）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F1
+pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F7
 ```
 
 ## 本该红的检查
 
-`tests/hitl/bash-differential.e2e.ts` 的 heredoc 样本只有 plain / 单引号 delimiter，没有 `$'EOF'` / `$"EOF"`；
-也没有 `shellHeredocParts` 对 ANSI-C delimiter 的单元断言。space/exec guard face。
+`tests/lib/host/round7-host-fences.spec.ts` 的 “rejects symlinked and cross-workspace workingDirectory
+bindings” 只传 `workingDirectory.get()`；没有 observed-events 里 foreign/symlinked persisted cwd 的样本。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The shell/host guard must read heredocs and command substitutions like bash, model awk/find/curl-wget write targets and tilde expansion, and keep session-bound run resolution inside its workspace.
 - 同组: BUG-1153, BUG-1154, BUG-1155, BUG-1156, BUG-1157, BUG-1158, BUG-1159, BUG-1160
-- 类别: host-grammar-parsegap
-- 第几轮: 4
+- 类别: path-identity-noncanonical
+- 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/hitl/round8-shell-guard.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `ANSI-C heredoc delimiters do not hide the body from shellHeredocParts`
+- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `resolveRunForSession rejects a persisted bound run outside the session workspace`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "ANSI-C heredoc delimiters do not hide the body from shellHeredocParts" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "resolveRunForSession rejects a persisted bound run outside the session workspace" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1153-shell-heredoc-ansi-c-delimiter-bypass` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1159-host-persisted-bound-cross-workspace` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
@@ -597,7 +602,7 @@ index bb581567..0ca4305d 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/shell.ts`
-- `packages/bizsim-pack/src/hitl/egress.ts`
-- 来源：Round 8 shell-egress hunter。
+- `packages/bizsim-pack/src/host/workspace.ts`
+- `packages/bizsim-pack/src/cockpit/routes.ts`
+- 来源：Round 8 shell-egress hunter（BUG-1064 的 residual input channel）。
 - 回归: `tests/hitl/round8-shell-guard.spec.ts`

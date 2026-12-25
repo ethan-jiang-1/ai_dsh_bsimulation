@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: contract
 fix: round8-shell-guard-truth
 family: host-grammar-parsegap
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1158-role-tilde-expansion-write-bypass → RED → GREEN (batch, 2026-12-25)
 ---
 
 # BUG-1158: shellWriteTargets leaves ~ unexpanded, so the role guard misses a Lead write to a case under HOME

@@ -1,69 +1,71 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P0
+severity: P2
 source: contract
 fix: round8-shell-guard-truth
-family: host-grammar-parsegap
+family: workspace-boundary-missing
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1160-workspace-resolve-target-both-runset → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1154: A heredoc marker inside a comment desyncs shellHeredocParts and skips the real heredoc's $(...) write
+# BUG-1160: resolveTarget classifies a both-run-set-and-workspace directory as runSet, contradicting its own rule
 
 ## 症状
 
-`# <<'EOF'\ncat <<REAL\n$(echo pwned > state.json)\nREAL\n`：两个 guard 都 allow，`/bin/bash -c`
-写 `state.json`。期望 deny（同 BUG-1153 的 host-boundary 契约）。
+同时有 `runs/case-a/state.json` 与 root `.bizsim.json` 的 project：
+`qualifiesAsRunSet` 与 `qualifiesAsWorkspace` 都为 true；`workspaceOfInput(project)` 正确返回
+`{workspace: project, runSet: project/runs}`，但 `resolveTarget({explicit: project, …})` 返回
+`{kind:'runSet', runSet: project}`。`lib/workspace.ts` 的注释说 “A directory that qualifies as both
+stays a workspace”。若读路径用这个 classifier，会把 `project/` 当 run set 而忽略 `project/runs`。
+（当前 `resolveTarget` 只见于 tests，无 src caller，所以是 latent 导出 API 缺陷。）
 
 ```text
-shellStatements: [["cat","<<REAL"]]
-shellHeredocParts: [{"body":"cat <<REAL\n$(echo pwned > state.json)\nREAL\n","quoted":true}]
-hasOpaqueShellMetasyntax: false ; shellWriteTargets: []
-answersWriteDecision: null ; evaluateHostToolGuard: ALLOWED
-bash oracle changed target: true "pwned\n"
+qualifiesAsRunSet: true qualifiesAsWorkspace: true
+workspaceOfInput: {"workspace":"…/project","runSet":"…/project/runs",...}
+resolveTarget: {"kind":"runSet","runSet":"…/project",...}
 ```
 
 ## 根因
 
-`HEREDOC_MARKER` 逐 raw 行匹配、不看注释/引号。第一行是注释却产出一个 `quoted:true` heredoc part，
-吃掉后面整条命令。egress 按 index 把 heredoc part 与 statement 配对（`heredocIndex`），假 part 对上了
-真实的 `cat <<REAL` statement，于是真 body 的 command substitution 被跳过（`part.quoted` 为 true）。
-同一 desync 也能用 here-string 行 `cat <<<"hello"` 触发（marker 匹配到 `<<<` 里的 `<<`），
-`shellStatements` 随后跳过真 heredoc body，没有别的 reader 看见。边界：`shellStatements` 自己的
-heredoc skip 是对的；只有并行的 `shellHeredocParts` 扫描不看引号/注释。
+`lib/workspace.ts` 的 `resolveTarget` 先判 `qualifiesAsRunSet(resolved)` 就返回 `kind:'runSet'`；
+`workspaceOfInput`/`refuseRunSet` 用的正确谓词是 `qualifiesAsRunSet && !qualifiesAsWorkspace`。
+边界：只满足其一的目录分类不变。
 
-owner: `packages/bizsim-pack/src/lib/shell.ts`（`shellHeredocParts` / `HEREDOC_MARKER`）+
-`hitl/egress.ts`（`heredocIndex` 配对）。
+owner: `packages/bizsim-pack/src/lib/workspace.ts`（`resolveTarget`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F2
+pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F8
 ```
 
 ## 本该红的检查
 
-BUG-915 的注释/heredoc 用例只在注释里放 apostrophe，从没有放 heredoc marker；
-没有「注释/引号/`<<<` 里先出现一个 decoy `<<'EOF'` 再跟真 heredoc」的样本。
+`tests/cli/workspace-resolve.spec.ts` 的 “a directory that qualifies as both stays a workspace”
+只断言 `workspaceOfInput`，没断言 `resolveTarget`。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The shell/host guard must read heredocs and command substitutions like bash, model awk/find/curl-wget write targets and tilde expansion, and keep session-bound run resolution inside its workspace.
 - 同组: BUG-1153, BUG-1154, BUG-1155, BUG-1156, BUG-1157, BUG-1158, BUG-1159, BUG-1160
-- 类别: host-grammar-parsegap
-- 第几轮: 4
+- 类别: workspace-boundary-missing
+- 第几轮: 2
 - 升格: input-space-matrix
 - 升格资产: tests/hitl/round8-shell-guard.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `a heredoc marker inside a comment does not desynchronise shellHeredocParts`
+- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `resolveTarget keeps a directory that is both a run set and a workspace as workspace`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a heredoc marker inside a comment does not desynchronise shellHeredocParts" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "resolveTarget keeps a directory that is both a run set and a workspace as workspace" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1154-shell-heredoc-comment-marker-desync` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1160-workspace-resolve-target-both-runset` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
@@ -598,7 +600,6 @@ index bb581567..0ca4305d 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/shell.ts`
-- `packages/bizsim-pack/src/hitl/egress.ts`
+- `packages/bizsim-pack/src/lib/workspace.ts`
 - 来源：Round 8 shell-egress hunter。
 - 回归: `tests/hitl/round8-shell-guard.spec.ts`

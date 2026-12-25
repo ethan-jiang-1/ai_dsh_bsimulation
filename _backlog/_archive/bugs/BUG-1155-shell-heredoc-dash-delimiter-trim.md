@@ -1,67 +1,70 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
+severity: P0
 source: contract
 fix: round8-shell-guard-truth
-family: workspace-boundary-missing
+family: host-grammar-parsegap
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1155-shell-heredoc-dash-delimiter-trim → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1160: resolveTarget classifies a both-run-set-and-workspace directory as runSet, contradicting its own rule
+# BUG-1155: shellHeredocParts trims <<- delimiter lines, ending the body early and dropping its command substitution
 
 ## 症状
 
-同时有 `runs/case-a/state.json` 与 root `.bizsim.json` 的 project：
-`qualifiesAsRunSet` 与 `qualifiesAsWorkspace` 都为 true；`workspaceOfInput(project)` 正确返回
-`{workspace: project, runSet: project/runs}`，但 `resolveTarget({explicit: project, …})` 返回
-`{kind:'runSet', runSet: project}`。`lib/workspace.ts` 的注释说 “A directory that qualifies as both
-stays a workspace”。若读路径用这个 classifier，会把 `project/` 当 run set 而忽略 `project/runs`。
-（当前 `resolveTarget` 只见于 tests，无 src caller，所以是 latent 导出 API 缺陷。）
+`cat <<-EOF\n  EOF\n$(echo pwned > state.json)\nEOF\n`：两个 guard 都 allow，`/bin/bash -c` 写
+`state.json`。bash 的 `<<-` 只剥前导 tab，`  EOF` 不是 delimiter；guard 却把它当结束符，body 变空，
+永远看不到 `$(...)` 行。
 
 ```text
-qualifiesAsRunSet: true qualifiesAsWorkspace: true
-workspaceOfInput: {"workspace":"…/project","runSet":"…/project/runs",...}
-resolveTarget: {"kind":"runSet","runSet":"…/project",...}
+shellStatements: [["cat","<<-EOF"]]
+shellHeredocParts: [{"body":"","quoted":false}]
+hasOpaqueShellMetasyntax: false ; shellWriteTargets: []
+answersWriteDecision: null ; evaluateHostToolGuard: ALLOWED
+bash oracle changed target: true "pwned\n"
 ```
 
 ## 根因
 
-`lib/workspace.ts` 的 `resolveTarget` 先判 `qualifiesAsRunSet(resolved)` 就返回 `kind:'runSet'`；
-`workspaceOfInput`/`refuseRunSet` 用的正确谓词是 `qualifiesAsRunSet && !qualifiesAsWorkspace`。
-边界：只满足其一的目录分类不变。
+`lib/shell.ts` 的 `shellHeredocParts` 用 `(lines[index] ?? '').trim() === delimiter` 判 body 结束；
+`<<-` 只该 `replace(/^\t+/, '')`。`shellStatements` 的 `scanHeredocBody` 实现了正确规则，两个 reader
+对同一条命令结论不同。行尾空格 delimiter（`EOF `）同样早结束。边界：plain `<<EOF` 与 tab-indented
+`<<-` 仍正确。
 
-owner: `packages/bizsim-pack/src/lib/workspace.ts`（`resolveTarget`）。
+owner: `packages/bizsim-pack/src/lib/shell.ts`（`shellHeredocParts`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F8
+pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F3
 ```
 
 ## 本该红的检查
 
-`tests/cli/workspace-resolve.spec.ts` 的 “a directory that qualifies as both stays a workspace”
-只断言 `workspaceOfInput`，没断言 `resolveTarget`。
+bash-differential 完全没有 `<<-` body 样本，也没有 whitespace-padded delimiter 样本。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: The shell/host guard must read heredocs and command substitutions like bash, model awk/find/curl-wget write targets and tilde expansion, and keep session-bound run resolution inside its workspace.
 - 同组: BUG-1153, BUG-1154, BUG-1155, BUG-1156, BUG-1157, BUG-1158, BUG-1159, BUG-1160
-- 类别: workspace-boundary-missing
-- 第几轮: 2
+- 类别: host-grammar-parsegap
+- 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/hitl/round8-shell-guard.spec.ts
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `resolveTarget keeps a directory that is both a run set and a workspace as workspace`
+- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `shellHeredocParts does not trim a space-padded <<- delimiter line`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "resolveTarget keeps a directory that is both a run set and a workspace as workspace" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "shellHeredocParts does not trim a space-padded <<- delimiter line" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1160-workspace-resolve-target-both-runset` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1155-shell-heredoc-dash-delimiter-trim` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
@@ -596,6 +599,6 @@ index bb581567..0ca4305d 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/lib/workspace.ts`
+- `packages/bizsim-pack/src/lib/shell.ts`
 - 来源：Round 8 shell-egress hunter。
 - 回归: `tests/hitl/round8-shell-guard.spec.ts`

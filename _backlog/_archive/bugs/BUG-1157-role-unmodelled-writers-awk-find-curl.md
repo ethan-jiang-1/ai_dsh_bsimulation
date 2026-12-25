@@ -1,47 +1,53 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P0
+severity: P1
 source: contract
 fix: round8-shell-guard-truth
 family: host-grammar-parsegap
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-cockpit-shell
+review_note: pnpm backlog:prove-red BUG-1157-role-unmodelled-writers-awk-find-curl → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1155: shellHeredocParts trims <<- delimiter lines, ending the body early and dropping its command substitution
+# BUG-1157: Role guard has no writer model for awk print redirection, find -delete, or curl/wget -o
 
 ## 症状
 
-`cat <<-EOF\n  EOF\n$(echo pwned > state.json)\nEOF\n`：两个 guard 都 allow，`/bin/bash -c` 写
-`state.json`。bash 的 `<<-` 只剥前导 tab，`  EOF` 不是 delimiter；guard 却把它当结束符，body 变空，
-永远看不到 `$(...)` 行。
+`awk 'BEGIN{print "{}" > "panel/verdicts/y.json"}'` → allow，bash 写出 verdict；
+`find panel/verdicts -name 'x.json' -delete` → allow，bash 删掉 verdict；
+`curl -o panel/verdicts/z.json http://…` / `wget -O …` 同样 allow。
+期望 deny（lead 从不写 `panel/verdicts/*.json`，orchestration spec）。
 
 ```text
-shellStatements: [["cat","<<-EOF"]]
-shellHeredocParts: [{"body":"","quoted":false}]
-hasOpaqueShellMetasyntax: false ; shellWriteTargets: []
-answersWriteDecision: null ; evaluateHostToolGuard: ALLOWED
-bash oracle changed target: true "pwned\n"
+awk: shellWriteTargets [] ; answersWriteDecision null ; evaluateHostToolGuard ALLOWED ; bash wrote {}
+find: shellWriteTargets [] ; answersWriteDecision null ; evaluateHostToolGuard ALLOWED ; bash deleted
 ```
 
 ## 根因
 
-`lib/shell.ts` 的 `shellHeredocParts` 用 `(lines[index] ?? '').trim() === delimiter` 判 body 结束；
-`<<-` 只该 `replace(/^\t+/, '')`。`shellStatements` 的 `scanHeredocBody` 实现了正确规则，两个 reader
-对同一条命令结论不同。行尾空格 delimiter（`EOF `）同样早结束。边界：plain `<<EOF` 与 tab-indented
-`<<-` 仍正确。
+`WRITER_HEADS` 与 `appendStatementTargets`（`lib/shell.ts`）没有 `awk` 程序内 print 重定向的分支
+（awk 只在 script-file 场景的 `scriptContentWriteTargets` 里处理），`find` 不在 `WRITER_HEADS`
+（`-delete` / `-exec` 无模型），也没有 `curl -o` / `wget -O`。egress 把这些当 read/unknown，但只看
+提到 protected path 的 statement；role-owned 路径不在 `PROTECTED_WRITE_FILES`，role guard 的
+`scanShellWriteTargets` 于是返回空。边界：`find … -name '*.json' -delete` 被 glob-fragment 启发式拒，
+`find … -exec rm {} +` 被 `{}` fragment 拒；literal 文件名绕过。`tee`/`sed -i`/`cp` 仍被拦。
 
-owner: `packages/bizsim-pack/src/lib/shell.ts`（`shellHeredocParts`）。
+owner: `packages/bizsim-pack/src/lib/shell.ts`（`WRITER_HEADS` / `appendStatementTargets`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F3
+pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F5
+pnpm exec tsx runtime/bughunt/shell-egress/repro.ts F5b
 ```
 
 ## 本该红的检查
 
-bash-differential 完全没有 `<<-` body 样本，也没有 whitespace-padded delimiter 样本。
+BUG-762 只修 `find -fprint0`/`-fprintf`；没有 awk-redirection、`find -delete` role 样本，
+也没有 curl/wget writer 样本。
 
 ## 修复编组
 
@@ -55,12 +61,12 @@ bash-differential 完全没有 `<<-` body 样本，也没有 whitespace-padded d
 
 ## 修好判据
 
-- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `shellHeredocParts does not trim a space-padded <<- delimiter line`
+- 永久回归: `tests/hitl/round8-shell-guard.spec.ts` :: `role guard models awk print redirection, find -delete and curl/wget output flags`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "shellHeredocParts does not trim a space-padded <<- delimiter line" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "role guard models awk print redirection, find -delete and curl/wget output flags" tests/hitl/round8-shell-guard.spec.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1155-shell-heredoc-dash-delimiter-trim` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1157-role-unmodelled-writers-awk-find-curl` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/workspace.ts a/packages/bizsim-pack/src/host/workspace.ts
