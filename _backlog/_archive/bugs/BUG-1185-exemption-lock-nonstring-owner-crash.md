@@ -1,66 +1,71 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P1
 source: gate
 fix: round8-rule-enforcement-truth
-family: placeholder-predicate-gap
+family: loose-value-coercion
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-rule-enforcement
+review_note: backlog:prove-red BUG-1185-exemption-lock-nonstring-owner-crash RED -> GREEN (batch 8/8 at 1737928f); independent review APPROVED; rule-enforcement suites 109 passed; verify:fast PASS.
 ---
 
-# BUG-1187: Delivery Record.删除项 accepts placeholder / non-field text (—, TODO, bare none, fenced code block, indented next line)
+# BUG-1185: exemptionLockErrors calls .trim() on an unvalidated owner/expires; a numeric lock crashes baseline-guard, complexity and coverage gates
 
 ## 症状
 
-rev-4 fixture 的 `删除项` gate 对 `—`、`TODO`、裸 `none`、只写在 fenced code block 里、
-空字段借下一行缩进、都 PASS（0 errors）；control 缺字段是红的。
-gate 自己的 message 要求点名被删掉的 rule/gate/lane「或说明为什么还不能删」，
-`—`/`TODO`/`none` 什么都没说。
+tracked baseline 里 `"owner": 42` 让 `staticBaselineProblems`、`checkBaselineGuard`、
+`complexityProblems`、`checkComplexity`、`coverageProblems` 全部抛
+`TypeError: (entry.owner ?? "").trim is not a function`，而不是点名坏字段。
+CHARTER §3：gate 应返回数据，不是 raw exception。在 `runAllGates` 里变成
+`gate crashed: …`，可行动信息丢失。
 
 ```text
-missing (control, red): [ 'Delivery Record.删除项 is empty — …' ]
-em dash only: PASS (0 errors)
-TODO: PASS (0 errors)
-bare none: PASS (0 errors)
-only inside a fenced code block: PASS (0 errors)
-empty field + indented next line: PASS (0 errors)
+staticBaselineProblems THREW: TypeError: (entry.owner ?? "").trim is not a function
+checkBaselineGuard THREW: TypeError: (entry.owner ?? "").trim is not a function
+complexityProblems THREW: TypeError: (entry.owner ?? "").trim is not a function
+checkComplexity gate THREW: TypeError: (entry.owner ?? "").trim is not a function
+coverageProblems THREW: TypeError: (entry.owner ?? "").trim is not a function
 ```
 
 ## 根因
 
-`checks/gates/openspec.ts` 的 `isPlaceholderValue` 不把 `—`/`TODO`/裸 `none` 当 placeholder；
-`field()`（`tools/backlog/card.ts`）把任何缩进行当 continuation，也不跳过 code fence。
+`checks/quality/coverage-gate.ts` 的 `exemptionLockErrors` 对 `entry.owner` / `entry.expires` 调
+`.trim()`，类型声明只是 `string|undefined`，实际 caller 从 `JSON.parse` 传 `unknown`。
+number/array/object 到达 `.trim()`。边界：缺失或非空字符串 owner 仍走正常 message。
 
-owner: `checks/gates/openspec.ts`（`删除项` 校验）与 `tools/backlog/card.ts`（`field`）。
+owner: `checks/quality/coverage-gate.ts`（`exemptionLockErrors`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/rule-enforcement/f7-subtraction-placeholder.ts
+pnpm exec tsx runtime/bughunt/rule-enforcement/f1-owner-crash.ts
 ```
 
 ## 本该红的检查
 
-没有任何测试断言 rev-4 的 `删除项` requirement 能变红；46803f4b 只把它加进现有 rev-4 fixture。
+新测试只覆盖 missing / expired lock，没有 non-string owner/expires 的 JSON 用例。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Rule-to-enforcer truth: exemption locks validate types/owners/local dates, the complexity gate checks its own allowlist shape, and charter detectors keep per-invariant no/ref state structurally.
 - 同组: BUG-1185, BUG-1186, BUG-1187, BUG-1188, BUG-1189, BUG-1190, BUG-1191, BUG-1192
-- 类别: placeholder-predicate-gap
-- 第几轮: 4
+- 类别: loose-value-coercion
+- 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/gates/round8-rule-enforcement.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `the 删除项 gate rejects dashes, TODO, bare none, fenced examples and borrowed continuation lines`
+- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `exemptionLockErrors names non-string owner or expiry instead of throwing a TypeError`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "the 删除项 gate rejects dashes, TODO, bare none, fenced examples and borrowed continuation lines" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "exemptionLockErrors names non-string owner or expiry instead of throwing a TypeError" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1187-delivery-record-subtraction-placeholder` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1185-exemption-lock-nonstring-owner-crash` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/checks/gates/charter-detectors.ts a/checks/gates/charter-detectors.ts
@@ -227,7 +232,6 @@ index 16c3129b..ef732be3 100644
 
 ## 修复关联
 
-- `checks/gates/openspec.ts`
-- `tools/backlog/card.ts`
+- `checks/quality/coverage-gate.ts`
 - 来源：Round 8 rule-enforcement hunter。
 - 回归: `tests/checks/gates/round8-rule-enforcement.test.ts`

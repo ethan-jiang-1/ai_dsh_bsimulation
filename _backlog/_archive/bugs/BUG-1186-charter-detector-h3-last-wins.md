@@ -1,55 +1,67 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
-source: contract
+severity: P1
+source: gate
 fix: round8-rule-enforcement-truth
-family: loose-value-coercion
+family: static-gate-syntactic-proxy
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-rule-enforcement
+review_note: pnpm backlog:prove-red BUG-1186-charter-detector-h3-last-wins → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1192: Exemption expiry uses UTC toISOString while the repo calendar-day convention is localDate()
+# BUG-1186: charterDetectorRows: last Detector line wins and a ### N. invariant overwrites the previous detector (gate stays green)
 
 ## 症状
 
-`today()` 返回 UTC 日期：在 UTC+8 的本地 2026-12-25 04:19（UTC 2026-12-24）时，一个
-`expires: 2026-12-24` 的 exemption 仍被接受；传 `now = localDate` 时则报
-`expired on 2026-12-24 …`。设计说 “an expiry in the past is a red naming the date”。
-`checks/gates/lib.ts` 的 `localDate()` 明确写了为什么 UTC 不适合人类日历台账，仓库其余地方用它。
+§1 是 prose-only detector，接着一个 `### 2. Two`（三个 # 的编号 heading）带 `pnpm verify`：
+`rows: [{"n":"1","enforced":true,"refs":["pnpm verify"]}]`，gate errors `[]`——§1 的 prose-only
+detector 被擦掉，且只产生一行。另一个变体：同一 invariant 有两条 `**Detector:**` 时后一条覆盖前一条，
+只留最后一条 refs。
+
+```text
+rows: [{"n":"1","enforced":true,"refs":["pnpm verify"]}]
+gate errors: []
+```
 
 ## 根因
 
-`checks/quality/coverage-gate.ts` 的 `today()` 用 `new Date().toISOString().slice(0,10)`。
+`checks/gates/charter-detectors.ts` 的 `current.refs = extractRefs(line)…` 是赋值而非累积；
+heading 匹配只认 `^##\s+(\d+)\.\s+`，`### 2.` 既不匹配也不 close 前一个 invariant，于是当前 row 没关，
+新 Detector 行改写旧 row。
+
+owner: `checks/gates/charter-detectors.ts`（`charterDetectorRows`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/rule-enforcement/f8-utc-today.ts
-# 时区相关：在 local date 领先 UTC 的时段运行
+pnpm exec tsx runtime/bughunt/rule-enforcement/f4-h3-merge.ts
 ```
 
 ## 本该红的检查
 
-lock 测试都注入 `now`，没有测试默认时钟/日期边界。
+测试套件每个 invariant 只放一个 `## N.` + 一条 Detector 行。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Rule-to-enforcer truth: exemption locks validate types/owners/local dates, the complexity gate checks its own allowlist shape, and charter detectors keep per-invariant no/ref state structurally.
 - 同组: BUG-1185, BUG-1186, BUG-1187, BUG-1188, BUG-1189, BUG-1190, BUG-1191, BUG-1192
-- 类别: loose-value-coercion
-- 第几轮: 3
+- 类别: static-gate-syntactic-proxy
+- 第几轮: 2
 - 升格: input-space-matrix
 - 升格资产: tests/checks/gates/round8-rule-enforcement.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `the default expiry clock follows the local calendar day, not UTC`
+- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `a level-3 numbered invariant and accumulated detector lines keep their own rows`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "the default expiry clock follows the local calendar day, not UTC" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a level-3 numbered invariant and accumulated detector lines keep their own rows" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1192-expiry-utc-vs-local-date` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1186-charter-detector-h3-last-wins` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/checks/gates/charter-detectors.ts a/checks/gates/charter-detectors.ts
@@ -216,6 +228,6 @@ index 16c3129b..ef732be3 100644
 
 ## 修复关联
 
-- `checks/quality/coverage-gate.ts`
+- `checks/gates/charter-detectors.ts`
 - 来源：Round 8 rule-enforcement hunter。
 - 回归: `tests/checks/gates/round8-rule-enforcement.test.ts`

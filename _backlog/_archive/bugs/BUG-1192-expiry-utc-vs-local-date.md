@@ -1,54 +1,59 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
 severity: P2
 source: contract
 fix: round8-rule-enforcement-truth
-family: unanchored-string-match
+family: loose-value-coercion
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-rule-enforcement
+review_note: pnpm backlog:prove-red BUG-1192-expiry-utc-vs-local-date → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1191: OWNER_ID is unanchored: human: TBD / <name> / team:platform / agent pass the exemption lock
+# BUG-1192: Exemption expiry uses UTC toISOString while the repo calendar-day convention is localDate()
 
 ## 症状
 
-`human: TBD`、`human: <name>`、`human: team:platform`、`human: agent` 都让
-`exemptionLockErrors` 返回 `[]`。常量自己的注释说 “a human, not a team or a placeholder”，
-`openspec.ts` 的 `Approval.approver` 用 `NON_HUMAN`/`tbd`/`<…>` 检查；exemption lock 没有。
+`today()` 返回 UTC 日期：在 UTC+8 的本地 2026-12-25 04:19（UTC 2026-12-24）时，一个
+`expires: 2026-12-24` 的 exemption 仍被接受；传 `now = localDate` 时则报
+`expired on 2026-12-24 …`。设计说 “an expiry in the past is a red naming the date”。
+`checks/gates/lib.ts` 的 `localDate()` 明确写了为什么 UTC 不适合人类日历台账，仓库其余地方用它。
 
 ## 根因
 
-`checks/quality/coverage-gate.ts` 的 `OWNER_ID = /^human:\s*\S+/` 无 end anchor，也没有
-placeholder/role 拒绝，只 `.test(owner)`。
+`checks/quality/coverage-gate.ts` 的 `today()` 用 `new Date().toISOString().slice(0,10)`。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/rule-enforcement/f6-owner-regex.ts
+pnpm exec tsx runtime/bughunt/rule-enforcement/f8-utc-today.ts
+# 时区相关：在 local date 领先 UTC 的时段运行
 ```
 
 ## 本该红的检查
 
-lock 测试只覆盖 absent owner 与 `human:bowhead`。
+lock 测试都注入 `now`，没有测试默认时钟/日期边界。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Rule-to-enforcer truth: exemption locks validate types/owners/local dates, the complexity gate checks its own allowlist shape, and charter detectors keep per-invariant no/ref state structurally.
 - 同组: BUG-1185, BUG-1186, BUG-1187, BUG-1188, BUG-1189, BUG-1190, BUG-1191, BUG-1192
-- 类别: unanchored-string-match
+- 类别: loose-value-coercion
 - 第几轮: 3
 - 升格: input-space-matrix
 - 升格资产: tests/checks/gates/round8-rule-enforcement.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `exemption owners reject placeholders, teams and roles but accept a named human`
+- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `the default expiry clock follows the local calendar day, not UTC`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "exemption owners reject placeholders, teams and roles but accept a named human" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "the default expiry clock follows the local calendar day, not UTC" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1191-owner-regex-placeholder` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1192-expiry-utc-vs-local-date` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/checks/gates/charter-detectors.ts a/checks/gates/charter-detectors.ts

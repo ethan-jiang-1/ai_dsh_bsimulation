@@ -1,44 +1,40 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P1
-source: gate
+severity: P2
+source: contract
 fix: round8-rule-enforcement-truth
 family: static-gate-syntactic-proxy
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-rule-enforcement
+review_note: pnpm backlog:prove-red BUG-1190-combined-owner-detector-doc-link → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1186: charterDetectorRows: last Detector line wins and a ### N. invariant overwrites the previous detector (gate stays green)
+# BUG-1190: A combined Owner / Detector line is rejected because its Owner doc link is counted as a detector ref
 
 ## 症状
 
-§1 是 prose-only detector，接着一个 `### 2. Two`（三个 # 的编号 heading）带 `pnpm verify`：
-`rows: [{"n":"1","enforced":true,"refs":["pnpm verify"]}]`，gate errors `[]`——§1 的 prose-only
-detector 被擦掉，且只产生一行。另一个变体：同一 invariant 有两条 `**Detector:**` 时后一条覆盖前一条，
-只留最后一条 refs。
-
-```text
-rows: [{"n":"1","enforced":true,"refs":["pnpm verify"]}]
-gate errors: []
-```
+`- **Owner / Detector:** <doc link docs/reference/spec-trace.md> + \`checks/gates/demo.ts\`` →
+refs 含 `docs/reference/spec-trace.md|doc|false` → 报
+`… point at Markdown docs, not executable detectors…`。matcher 明确接受 `Owner / Detector`
+（919c0b38 前 §4/§17 的形状）。
 
 ## 根因
 
-`checks/gates/charter-detectors.ts` 的 `current.refs = extractRefs(line)…` 是赋值而非累积；
-heading 匹配只认 `^##\s+(\d+)\.\s+`，`### 2.` 既不匹配也不 close 前一个 invariant，于是当前 row 没关，
-新 Detector 行改写旧 row。
-
-owner: `checks/gates/charter-detectors.ts`（`charterDetectorRows`）。
+matcher 用 `[^*]*Detector[^*]*`，随后 `extractRefs(line)` 把 Owner 那半的 link 也当 detector ref
+（`charter-detectors.ts`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/rule-enforcement/f4-h3-merge.ts
+pnpm exec tsx runtime/bughunt/rule-enforcement/f5-combined-owner-detector.ts
 ```
 
 ## 本该红的检查
 
-测试套件每个 invariant 只放一个 `## N.` + 一条 Detector 行。
+doc-link 测试只测 Detector-only 行；没有 combined-line 用例。
 
 ## 修复编组
 
@@ -52,12 +48,12 @@ pnpm exec tsx runtime/bughunt/rule-enforcement/f4-h3-merge.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `a level-3 numbered invariant and accumulated detector lines keep their own rows`
+- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `a combined Owner / Detector line does not treat its Owner doc link as a detector`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a level-3 numbered invariant and accumulated detector lines keep their own rows" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a combined Owner / Detector line does not treat its Owner doc link as a detector" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1186-charter-detector-h3-last-wins` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1190-combined-owner-detector-doc-link` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/checks/gates/charter-detectors.ts a/checks/gates/charter-detectors.ts

@@ -1,55 +1,70 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-25
-severity: P2
-source: contract
+severity: P1
+source: gate
 fix: round8-rule-enforcement-truth
-family: static-gate-syntactic-proxy
+family: placeholder-predicate-gap
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:review-rule-enforcement
+review_note: pnpm backlog:prove-red BUG-1187-delivery-record-subtraction-placeholder → RED → GREEN (batch, 2026-12-25)
 ---
 
-# BUG-1190: A combined Owner / Detector line is rejected because its Owner doc link is counted as a detector ref
+# BUG-1187: Delivery Record.删除项 accepts placeholder / non-field text (—, TODO, bare none, fenced code block, indented next line)
 
 ## 症状
 
-`- **Owner / Detector:** <doc link docs/reference/spec-trace.md> + \`checks/gates/demo.ts\`` →
-refs 含 `docs/reference/spec-trace.md|doc|false` → 报
-`… point at Markdown docs, not executable detectors…`。matcher 明确接受 `Owner / Detector`
-（919c0b38 前 §4/§17 的形状）。
+rev-4 fixture 的 `删除项` gate 对 `—`、`TODO`、裸 `none`、只写在 fenced code block 里、
+空字段借下一行缩进、都 PASS（0 errors）；control 缺字段是红的。
+gate 自己的 message 要求点名被删掉的 rule/gate/lane「或说明为什么还不能删」，
+`—`/`TODO`/`none` 什么都没说。
+
+```text
+missing (control, red): [ 'Delivery Record.删除项 is empty — …' ]
+em dash only: PASS (0 errors)
+TODO: PASS (0 errors)
+bare none: PASS (0 errors)
+only inside a fenced code block: PASS (0 errors)
+empty field + indented next line: PASS (0 errors)
+```
 
 ## 根因
 
-matcher 用 `[^*]*Detector[^*]*`，随后 `extractRefs(line)` 把 Owner 那半的 link 也当 detector ref
-（`charter-detectors.ts`）。
+`checks/gates/openspec.ts` 的 `isPlaceholderValue` 不把 `—`/`TODO`/裸 `none` 当 placeholder；
+`field()`（`tools/backlog/card.ts`）把任何缩进行当 continuation，也不跳过 code fence。
+
+owner: `checks/gates/openspec.ts`（`删除项` 校验）与 `tools/backlog/card.ts`（`field`）。
 
 ## 复现
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx runtime/bughunt/rule-enforcement/f5-combined-owner-detector.ts
+pnpm exec tsx runtime/bughunt/rule-enforcement/f7-subtraction-placeholder.ts
 ```
 
 ## 本该红的检查
 
-doc-link 测试只测 Detector-only 行；没有 combined-line 用例。
+没有任何测试断言 rev-4 的 `删除项` requirement 能变红；46803f4b 只把它加进现有 rev-4 fixture。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: Rule-to-enforcer truth: exemption locks validate types/owners/local dates, the complexity gate checks its own allowlist shape, and charter detectors keep per-invariant no/ref state structurally.
 - 同组: BUG-1185, BUG-1186, BUG-1187, BUG-1188, BUG-1189, BUG-1190, BUG-1191, BUG-1192
-- 类别: static-gate-syntactic-proxy
-- 第几轮: 2
+- 类别: placeholder-predicate-gap
+- 第几轮: 4
 - 升格: input-space-matrix
 - 升格资产: tests/checks/gates/round8-rule-enforcement.test.ts
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `a combined Owner / Detector line does not treat its Owner doc link as a detector`
+- 永久回归: `tests/checks/gates/round8-rule-enforcement.test.ts` :: `the 删除项 gate rejects dashes, TODO, bare none, fenced examples and borrowed continuation lines`
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "a combined Owner / Detector line does not treat its Owner doc link as a detector" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "the 删除项 gate rejects dashes, TODO, bare none, fenced examples and borrowed continuation lines" tests/checks/gates/round8-rule-enforcement.test.ts` -> failed with reverse patch applied
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-1190-combined-owner-detector-doc-link` → RED → GREEN (batch, 2026-12-25)
+- 变异: `pnpm backlog:prove-red BUG-1187-delivery-record-subtraction-placeholder` → RED → GREEN (batch, 2026-12-25)
 
 ```diff
 diff --git b/checks/gates/charter-detectors.ts a/checks/gates/charter-detectors.ts
@@ -216,6 +231,7 @@ index 16c3129b..ef732be3 100644
 
 ## 修复关联
 
-- `checks/gates/charter-detectors.ts`
+- `checks/gates/openspec.ts`
+- `tools/backlog/card.ts`
 - 来源：Round 8 rule-enforcement hunter。
 - 回归: `tests/checks/gates/round8-rule-enforcement.test.ts`
