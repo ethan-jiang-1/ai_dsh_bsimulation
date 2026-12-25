@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-25
 type: Task
+review: agent
+reviewed: 2026-12-25
+reviewer: subagent:reviewer-r9
+review_note: 独立复核 APPROVED; AC1: tests/hitl/round9-harness-audit.spec.ts (gzip/output/panel); AC2: tests/checks/gates/baseline-guard.test.ts (CI push 15/15); AC3: tests/lib/run/navigation.e2e.ts + tests/lib/gates/did-settlement.e2e.ts + checks/quality/complexity-budget.json; AC4: tests/checks/eval/eval-runner.test.ts + eval-stats.test.ts; AC5: tests/checks/analyze/defect-class.test.ts + tests/checks/backlog/backlog-move.test.ts; AC6: verify 32 gates PASS, test:spec 1871/1871, test:e2e 664/664, test:checks 1021/1021, mutation 80/80.
 ---
 
 # Issue: Round 9 harness audit truth: fail-closed shell fence, durable baseline ratchet, legal lifecycle, eval hygiene
@@ -75,4 +79,4 @@ type: Task
 
 ## 落地关联
 
-- change: `round9-harness-audit-truth` (proposed)
+- change: `round9-harness-audit-truth` (archived 2026-12-25)
