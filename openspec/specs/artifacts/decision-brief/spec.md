@@ -44,16 +44,21 @@ Every material claim in `FINAL.md` SHALL cite a `B-*`, `D-*`, or named file. `FI
 
 ### Requirement: Current cases author DECISION.json as the sole brief source
 
-Current runs (`run_schema_version >= 9`) SHALL author `assessment/DECISION.json` as the sole brief source. Every `against.dissent[]` and `against.red_team[]` item SHALL be a JSON object. Absent, `null`, or empty `ask.recommended` SHALL be legal (with >=2 options); non-empty values SHALL name an existing option. `bsim brief --write` SHALL render only the marked `## Decision brief` region and refuse `run_schema_version < 9` or missing markers.
+Current runs (`run_schema_version >= 9`) SHALL author `assessment/DECISION.json` as the sole brief source, with optional v13 machine-link fields (`gaps[].basis_ref`, `change[].metric_id|scenario_id|strategy_id|formula_ref`). `against.dissent[]`/`red_team[]` items SHALL be objects; empty `ask.recommended` is legal (>=2 options). `bsim brief --sync-facts` syncs objective ledger facts preserving judgments; `--write` renders only the marked region.
 
 #### Scenario: Valid DECISION.json renders idempotently while malformed against rows or legacy runs fail
 
 - **WHEN** `bsim brief --write` runs on a valid brief (including empty `ask.recommended`) versus `against.dissent: [null]`, an invalid `ask.recommended`, a missing region marker, or a `v8` run
 - **THEN** valid briefs replace only the marked region idempotently, while invalid rows, missing markers, or legacy runs fail without modifying files
 
+#### Scenario: bsim brief --sync-facts syncs objective facts atomically while preserving human judgments
+
+- **WHEN** `bsim brief --sync-facts` runs on an open `v9+` run with missing critical Basis gaps, opposing panelists, computed scenario values, or deferred PEV findings versus a `v8`, `closed`, or symlinked `DECISION.json`
+- **THEN** open runs atomically populate objective fields without overwriting `call`/`criteria`/`ask`/`crux`, while disallowed runs fail closed
+
 ### Requirement: The brief carries the required depth by run type
 
-`DECISION.json` SHALL carry `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`, and `provenance` with depth by run type: `quick_review` MAY use `not_declared` where allowed; `stress_test` SHALL carry a falsifier or verification step; `decision_review` SHALL carry `refs`, a registered `verified` `formula_ref`, or `owner+route` per crux, dissent/red-team kill criteria, and a review date. Any `crux[].formula_ref` SHALL resolve in the shared formula registry.
+`DECISION.json` SHALL carry `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`, and `provenance` with depth by run type (`quick_review` MAY use `not_declared`; `stress_test` adds a falsifier/verification step; `decision_review` adds refs/verified `formula_ref`/owner+route, kill criteria, and review date). Any `crux[].formula_ref` or `change[].formula_ref` SHALL resolve in the shared formula registry; `gaps[].basis_ref`, if present, SHALL match `B-*`.
 
 #### Scenario: Run-type depth validates quick_review through decision_review
 
