@@ -38,6 +38,38 @@ function collectSubagents(d: ProcessDetail): SubagentEntry[] {
   return list.filter(item => Boolean(item.sessionId))
 }
 
+function autoFixedCountOf(d: ProcessDetail): number {
+  const byGate = new Map<string, { fails: number; last: string }>()
+  for (const phase of d.phases ?? []) {
+    for (const gate of phase.gates ?? []) {
+      byGate.set(gate.gate, { fails: gate.fails, last: gate.last })
+    }
+  }
+  const source: readonly { fails?: number | undefined; last?: string | null | undefined }[] = byGate.size > 0
+    ? [...byGate.values()]
+    : (d.gates ?? [])
+  let fixed = 0
+  for (const gate of source) {
+    if ((gate.fails ?? 0) > 0 && /^PASS\b/i.test(gate.last ?? '')) fixed += gate.fails ?? 0
+  }
+  return fixed
+}
+
+function breakerNoticeOf(t: Translator, breaker: ProjectionData['breaker']): string | null {
+  if (!breaker || (!breaker.active && !breaker.warning)) return null
+  const kindKey = breaker.kind === 'tool' ? 'process.breakerKind.tool' : 'process.breakerKind.gate'
+  const rawGate = typeof breaker.gate === 'string' ? breaker.gate.trim().toLowerCase() : ''
+  const gateKey = rawGate ? `process.breakerGate.${rawGate}` : 'process.breakerGate.default'
+  const gateLabel = tr(t, gateKey, tr(t, 'process.breakerGate.default'))
+  const msgKey = breaker.active ? 'process.selfHealBreakerActive' : 'process.selfHealBreakerWarn'
+  return trParams(t, msgKey, {
+    kind: tr(t, kindKey),
+    gate: gateLabel,
+    count: String(breaker.count),
+    threshold: String(breaker.threshold),
+  })
+}
+
 export function ProcessTab(props: HubSectionViewProps): ReactElement {
   const t = props.t
   const cwd = props.useSessions
@@ -132,6 +164,12 @@ export function processDocument(props: {
   const exceptions = (d.phases ?? []).filter(phase => Boolean(phase.exception))
   const attempts = (d.gates ?? []).reduce((sum, gate) => sum + (gate.attempts ?? 0), 0)
   const fails = (d.gates ?? []).reduce((sum, gate) => sum + (gate.fails ?? 0), 0)
+  const autoFixed = autoFixedCountOf(d)
+  const breakerNotice = breakerNoticeOf(t, p.breaker)
+  const selfHealParts = [
+    autoFixed > 0 ? trParams(t, 'process.selfHealFixed', { count: String(autoFixed) }) : '',
+    breakerNotice ?? '',
+  ].filter(Boolean)
   const techTitle = `${tr(t, 'process.techDetail')} · ${trParams(t, 'process.techSummary', { attempts, fails })}`
   const subagents = collectSubagents(d)
   const vm = deriveCaseViewModel({ projection: p, processDetail: d })
@@ -189,9 +227,20 @@ export function processDocument(props: {
           })}
         </div>
       </Section>
+      {selfHealParts.length > 0
+        ? <p className="bsim-self-heal-line">{selfHealParts.join(' · ')}</p>
+        : null}
       <details className="bsim-tech">
         <summary>{techTitle}</summary>
         <div style={{ marginTop: 6 }}>
+          {p.breaker && (p.breaker.active || p.breaker.warning)
+            ? (
+              <Row
+                label={tr(t, 'process.breakerDetailLabel')}
+                value={`${p.breaker.signature} (${p.breaker.count}/${p.breaker.threshold})`}
+              />
+            )
+            : null}
           {(d.phases ?? []).map(phase => (
             <div key={phase.id} className="bsim-tech-phase">
               <strong>{tr(t, `phase.${phase.id}`, phase.id)}</strong>

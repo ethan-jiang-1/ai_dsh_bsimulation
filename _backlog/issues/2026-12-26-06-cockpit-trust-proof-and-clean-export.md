@@ -73,3 +73,7 @@ type: Feature
 - why_this_many: 按观察面与 `R-049` 增量上限收紧为 2 个 `standard` 变更（100% 保留 AC1–AC4）：① 进行中投影计数、工具卡与自愈摘要（`cockpit/projection` + `cockpit/live-ui`）；② 决策台四项验真、视觉诚实与干净一页纸共享外发（`cockpit/decision-ui` + `artifacts/decision-brief`）。
 - not_split_because: 共同交付面向经营者的信服感表达与交付外发体验，共享双语词典与客户端 Layer-0 契约，各片 `<= 2` 个 capability。
 - landing_order: live-projection-and-tool-cards → decision-trust-proof-and-clean-export
+
+## 落地关联
+
+- change: `live-projection-and-tool-cards` (proposed)

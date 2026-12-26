@@ -1166,6 +1166,9 @@ test('Brief adapts between live pulse and blank historical six-section dossier w
     await waitForCondition(() => Boolean(mountEl.querySelector('[data-brief-mode="pulse"]')), 4000, 'live Brief renders pulse')
     const liveHtml = mountEl.innerHTML
     assert.match(liveHtml, /data-brief-mode="pulse"/)
+    assert.match(liveHtml, /data-pulse-stage="facts"/)
+    assert.match(liveHtml, /data-pulse-stage="check"/)
+    assert.match(liveHtml, /data-pulse-stage="next"/)
     assert.doesNotMatch(liveHtml, /data-dossier-section="against"/)
     assert.doesNotMatch(liveHtml, /Partner SLA < 48h/)
     assert.doesNotMatch(liveHtml, /ambient\.openStudio|在决策台继续/)

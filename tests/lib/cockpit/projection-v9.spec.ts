@@ -433,3 +433,108 @@ test('buildProjection and buildStudioDetail project manifest readability fail-cl
   assert.ok(extSymProj.readErrors.some(e => e.includes('input/materials/manifest.json')))
   assert.ok(extSymProj.readErrors.every(e => !e.includes(extTarget)))
 })
+
+test('buildProjection populates reliability.validation hooks and findings_by_severity read-only with safe degradation', () => {
+  const ws = tempDir('bsim-proj-val-')
+
+  // 1. PEV-A lane with Hook results and zero Findings rows -> exact counts and zeroed severity buckets.
+  const runClean = path.join(ws, 'runs/case-val-clean')
+  initRun({ runDir: runClean, bpPath: BP, runType: 'decision_review', question: 'Clean validation?' })
+  fs.mkdirSync(path.join(runClean, 'pev/a/iter-1'), { recursive: true })
+  fs.writeFileSync(
+    path.join(runClean, 'pev/a/iter-1/VALIDATE.md'),
+    [
+      '# VALIDATE',
+      '',
+      'validation_verdict: pass',
+      '',
+      '## Hook results',
+      '',
+      '| hook_id | result | evidence |',
+      '|---|---|---|',
+      '| H-001 | pass | checked 18.97 months payback against model.json |',
+      '| H-002 | pass | checked 272 units/day target threshold in SCENARIOS.md |',
+      '',
+      '## Findings',
+      '',
+      '| finding_id | severity | basis_refs | required_action |',
+      '|---|---|---|---|',
+      '',
+    ].join('\n'),
+    'utf8',
+  )
+  const cleanProj = buildProjection(runClean)
+  assert.equal(cleanProj.reliability.validation.state, 'pass')
+  if ('hooks_passed' in cleanProj.reliability.validation) {
+    assert.equal(cleanProj.reliability.validation.hooks_passed, 2)
+    assert.equal(cleanProj.reliability.validation.hooks_total, 2)
+    assert.deepEqual(cleanProj.reliability.validation.findings_by_severity, { critical: 0, major: 0, minor: 0 })
+  } else {
+    assert.fail(`expected hooks/findings on reliability.validation: ${JSON.stringify(cleanProj.reliability.validation)}`)
+  }
+
+  // 2. Failing candidate PEV-C lane overrides passing PEV-A and reports exact hook pass/total & severity counts.
+  const runFail = path.join(ws, 'runs/case-val-fail')
+  initRun({ runDir: runFail, bpPath: BP, runType: 'decision_review', question: 'Candidate fail?' })
+  fs.mkdirSync(path.join(runFail, 'pev/a/iter-1'), { recursive: true })
+  fs.writeFileSync(path.join(runFail, 'pev/a/iter-1/VALIDATE.md'), 'validation_verdict: pass\n', 'utf8')
+  fs.mkdirSync(path.join(runFail, 'candidates/C1/pev/c/iter-2'), { recursive: true })
+  fs.writeFileSync(
+    path.join(runFail, 'candidates/C1/pev/c/iter-2/VALIDATE.md'),
+    [
+      '# VALIDATE',
+      '',
+      'validation_verdict: fail',
+      '',
+      '## Hook Results',
+      '',
+      '| hook_id | result | evidence |',
+      '|---|---|---|',
+      '| H-001 | pass | verified unit cost against B-1 |',
+      '| H-002 | fail | payback exceeded 14m target in model.json |',
+      '| H-003 | pass | verified cash reserve in BASIS.md |',
+      '',
+      '## Findings',
+      '',
+      '| finding_id | severity | location | description |',
+      '|---|---|---|---|',
+      '| F-1 | CRITICAL | model.json | negative cash trough |',
+      '| F-2 | major | BASIS.md | stale quote |',
+      '| F-3 | minor | FINAL.md | wording |',
+      '| F-4 | MINOR | FINAL.md | typo |',
+      '',
+    ].join('\n'),
+    'utf8',
+  )
+  mutateState(runFail, (s) => { s.phase = 'candidates'; s.active_candidate = 'C1' })
+  const failProj = buildProjection(runFail)
+  assert.equal(failProj.reliability.validation.state, 'fail')
+  if ('hooks_passed' in failProj.reliability.validation) {
+    assert.equal(failProj.reliability.validation.hooks_passed, 2)
+    assert.equal(failProj.reliability.validation.hooks_total, 3)
+    assert.deepEqual(failProj.reliability.validation.findings_by_severity, { critical: 1, major: 1, minor: 2 })
+  } else {
+    assert.fail(`expected hooks/findings on candidate reliability.validation: ${JSON.stringify(failProj.reliability.validation)}`)
+  }
+
+  // 3. Minimal VALIDATE.md without tables safely degrades to null metrics (never crashes or fakes zeros).
+  const runMinimal = path.join(ws, 'runs/case-val-min')
+  initRun({ runDir: runMinimal, bpPath: BP, runType: 'decision_review', question: 'Minimal?' })
+  fs.mkdirSync(path.join(runMinimal, 'pev/a/iter-1'), { recursive: true })
+  fs.writeFileSync(path.join(runMinimal, 'pev/a/iter-1/VALIDATE.md'), 'validation_verdict: pass\n', 'utf8')
+  const minProj = buildProjection(runMinimal)
+  assert.equal(minProj.reliability.validation.state, 'pass')
+  if ('hooks_passed' in minProj.reliability.validation) {
+    assert.equal(minProj.reliability.validation.hooks_passed, null)
+    assert.equal(minProj.reliability.validation.hooks_total, null)
+    assert.equal(minProj.reliability.validation.findings_by_severity, null)
+  } else {
+    assert.fail(`expected null-degraded hooks/findings: ${JSON.stringify(minProj.reliability.validation)}`)
+  }
+
+  // 4. quick_review stays { state: 'na' }.
+  const runQuick = path.join(ws, 'runs/case-val-quick')
+  initRun({ runDir: runQuick, bpPath: BP, runType: 'quick_review', question: 'Quick?' })
+  const quickProj = buildProjection(runQuick)
+  assert.deepEqual(quickProj.reliability.validation, { state: 'na' })
+})

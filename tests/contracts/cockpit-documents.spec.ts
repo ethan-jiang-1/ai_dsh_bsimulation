@@ -490,6 +490,60 @@ test('the process document keeps gate detail out of the main list', () => {
   assert.match(detail, /技术明细/)
 })
 
+test('processDocument renders self-heal summary and breaker notice above details without raw gate codes (R-042)', () => {
+  const b = loadBundle()
+  const dict: Record<string, string> = {
+    ...executiveDict,
+    'process.selfHealFixed': '本轮门禁拦截并自动修正 {count} 次',
+    'process.selfHealBreakerActive': '保护暂停（{kind} · {gate}，{count}/{threshold}）',
+    'process.selfHealBreakerWarn': '重试提醒（{kind} · {gate}，{count}/{threshold}）',
+    'process.breakerKind.gate': '门槛核验',
+    'process.breakerKind.tool': '工具调用',
+    'process.breakerGate.brief': '决策简报',
+    'process.breakerGate.default': '当前核验',
+    'process.breakerDetailLabel': '熔断签名',
+  }
+  const tHeal: Translator = key => dict[key] ?? key
+  const d: ProcessDetail = {
+    ...process,
+    phases: [withRawProp({
+      id: 'basis',
+      state: 'done',
+      stage: 'done',
+      summary: { key: 'basisStats', params: { total: 4, usable: 4, conditional: 0, missing: 0, conflicting: 0 } },
+      exception: undefined,
+      gates: [
+        { gate: 'check:basis', last: 'PASS', attempts: 3, fails: 2 },
+        { gate: 'check:panel', last: 'FAIL', attempts: 1, fails: 1 },
+      ],
+    }, 'artifacts', [])],
+    gates: [
+      withRawProp({ attempts: 3, fails: 2, last: 'PASS' }, 'gate', 'check:basis'),
+      withRawProp({ attempts: 1, fails: 1, last: 'FAIL' }, 'gate', 'check:panel'),
+    ],
+  }
+  const pWithBreaker: ProjectionData = {
+    ...projection,
+    breaker: {
+      active: true,
+      kind: 'gate',
+      gate: 'brief',
+      signature: 'gate:brief:abc123',
+      count: 3,
+      threshold: 3,
+    },
+  }
+  const tree = expandDocTree(b.processDocument({ t: tHeal, p: pWithBreaker, d }))
+  const main = textWithoutDetails(tree)
+  assert.match(main, /本轮门禁拦截并自动修正 2 次/, 'counts only resolved auto-fixed failures')
+  assert.match(main, /保护暂停（门槛核验 · 决策简报，3\/3）/)
+  assert.doesNotMatch(main, /check:/)
+  assert.doesNotMatch(main, /gate:brief:abc123/)
+  assert.doesNotMatch(main, /PASS|FAIL/)
+  const detail = textOf(tree)
+  assert.match(detail, /gate:brief:abc123/, 'raw breaker signature stays inside details.bsim-tech')
+})
+
 test('the cases home groups by what the manager must do', () => {
   const b = loadBundle()
   const groups = b.groupCases([

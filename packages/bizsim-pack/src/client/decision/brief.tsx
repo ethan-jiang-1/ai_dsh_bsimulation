@@ -91,6 +91,17 @@ function BriefPulse(props: {
   const pendingType = vm.pendingHitl?.type ?? ''
   const pulseHeadKey = vm.pendingHitl || sit.fault === 'blocked' ? 'brief.notReady' : 'brief.inProgress'
   const heroTone = call.recommendation ? ` bsim-hero--${call.recommendation.replace(/[^a-z_]/gi, '')}` : ''
+  const ev = p.reliability?.evidence
+  const evText = ev && (ev.state === 'ok' || ev.state === 'gaps') && typeof ev.total === 'number'
+    ? trParams(t, 'brief.pulseFactsCount', { usable: (ev.usable ?? 0) + (ev.conditional ?? 0), total: ev.total })
+    : tr(t, 'brief.pulseFactsUnknown')
+  const panelSeats = p.reliability?.panel?.state === 'ok' && typeof p.reliability.panel.seats === 'number'
+    ? trParams(t, 'brief.pulseFactsPanel', { seats: p.reliability.panel.seats })
+    : null
+  const val = p.reliability?.validation
+  const hookTag = typeof val?.hooks_passed === 'number' && typeof val.hooks_total === 'number'
+    ? trParams(t, 'brief.pulseCheckHooks', { passed: val.hooks_passed, total: val.hooks_total })
+    : null
 
   return (
     <div className="bsim-doc" data-brief-mode="pulse">
@@ -103,110 +114,137 @@ function BriefPulse(props: {
         )
         : null}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-        <Tag tone={sit.owner === 'human' ? 'warn' : 'info'}>{tr(t, `situation.stage.${sit.stage}`, sit.stage)}</Tag>
-        <Tag tone={sit.owner === 'human' ? 'warn' : 'neutral'}>{tr(t, `situation.owner.${sit.owner}`, sit.owner)}</Tag>
-        {sit.fault !== 'none'
-          ? <Tag tone={sit.fault === 'corrupt' || sit.fault === 'blocked' ? 'danger' : 'warn'}>{tr(t, `situation.fault.${sit.fault}`, sit.fault)}</Tag>
-          : null}
-        {criticalCount > 0
-          ? <Tag tone="danger">{trParams(t, 'brief.pulseCriticalOpen', { count: String(criticalCount) })}</Tag>
-          : null}
-      </div>
-
-      {CompatBreakerBanners({
-        t,
-        syncStale: vm.syncStale,
-        compat: p.pack_compat,
-        breaker: p.breaker,
-        runPath: p.run?.path ?? null,
-        readonly: props.readonly,
-      })}
-
-      {vm.status === 'not_ready'
-        ? (
-          <div className="bsim-state">
-            <div className="bsim-notready-head">
-              <strong>{tr(t, pulseHeadKey)}</strong>
-              {pendingType
-                ? <Tag tone="warn">{pendingType === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, `hitl.${pendingType}`, pendingType)}</Tag>
-                : null}
-            </div>
-            <p className="bsim-notready-lead">{tr(t, vm.pendingHitl ? 'brief.notReadyWaiting' : 'brief.notReadyLead')}</p>
-            <ul className="bsim-notready-list">
-              {pulseMissingKeys(p).map(k => <li key={k}>{tr(t, k)}</li>)}
-            </ul>
-            {vm.pendingHitl && vm.ask.question
-              ? <p className="bsim-ask-question" style={{ marginTop: 6 }}>{vm.ask.question}</p>
-              : null}
-            {vm.pendingHitl && vm.pendingAsk?.options?.length
-              ? <AskOptions t={t} ask={vm.pendingAsk} />
-              : null}
-            {vm.canDraftInComposer && !vm.pendingHitl
-              ? (
-                <div className="bsim-notready-actions">
-                  <DshButton
-                    variant="primary"
-                    size="sm"
-                    disabled={!sit.canAct}
-                    onClick={() => {
-                      props.inputActions?.setDraft?.(tr(t, 'brief.notReadyDraft'))
-                      if (typeof props.openView === 'function') props.openView('chat', '')
-                      else draftAck.onFilled()
-                    }}
-                  >
-                    {tr(t, 'brief.askInChat')}
-                  </DshButton>
-                  {draftFilled
-                    ? <p className="bsim-note" role="status" style={{ margin: 0 }}>{tr(t, 'brief.draftReady')}</p>
-                    : null}
-                </div>
-              )
-              : null}
+      <div className="bsim-pulse-stages">
+        <div className="bsim-pulse-stage" data-pulse-stage="facts">
+          <div className="bsim-pulse-stage-head">
+            <span className="bsim-pulse-stage-label">{tr(t, 'brief.pulseStageFacts')}</span>
           </div>
-        )
-        : (
-          <section className={`bsim-hero${heroTone}`}>
-            <div className="bsim-hero-meta">
-              {rec ? <Tag tone={toneForRecommendation(call.recommendation)}>{rec}</Tag> : null}
-              {conf
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <Tag tone="neutral">{evText}</Tag>
+            {panelSeats ? <Tag tone="neutral">{panelSeats}</Tag> : null}
+          </div>
+        </div>
+
+        <div className="bsim-pulse-stage" data-pulse-stage="check">
+          <div className="bsim-pulse-stage-head">
+            <span className="bsim-pulse-stage-label">{tr(t, 'brief.pulseStageCheck')}</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <Tag tone={sit.owner === 'human' ? 'warn' : 'info'}>{tr(t, `situation.stage.${sit.stage}`, sit.stage)}</Tag>
+              <Tag tone={sit.owner === 'human' ? 'warn' : 'neutral'}>{tr(t, `situation.owner.${sit.owner}`, sit.owner)}</Tag>
+              {hookTag ? <Tag tone="info">{hookTag}</Tag> : null}
+              {sit.fault !== 'none'
                 ? (
-                  <span className="bsim-hero-confidence">
-                    {conf}
-                    <Meter level={call.confidence} label={conf} />
-                  </span>
+                  <Tag tone={sit.fault === 'corrupt' || sit.fault === 'blocked' ? 'danger' : 'warn'}>
+                    {tr(t, `situation.fault.${sit.fault}`, sit.fault)}
+                  </Tag>
                 )
                 : null}
+              {criticalCount > 0
+                ? <Tag tone="danger">{trParams(t, 'brief.pulseCriticalOpen', { count: String(criticalCount) })}</Tag>
+                : null}
             </div>
-            {hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
-              ? <DshMarkdown className="bsim-hero-reason" text={text(call.confidence_reason, '')} t={t} />
-              : <p className="bsim-hero-reason">{text(call.confidence_reason, '')}</p>}
-            {vm.pendingHitl
-              ? (
-                <div className="bsim-hitl-cue" style={{ marginTop: 8 }}>
-                  <Tag tone="warn">{pendingType === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, `hitl.${pendingType}`, pendingType)}</Tag>
-                  {vm.ask.question ? <span className="bsim-note" style={{ margin: 0 }}>{vm.ask.question}</span> : null}
-                </div>
-              )
-              : null}
-          </section>
-        )}
+          </div>
 
-      <p className="bsim-next">
-        <strong>{`${tr(t, 'brief.next')}: `}</strong>
-        {nextStepLabel(t, p)}
-      </p>
-      <p className="bsim-note bsim-note--muted">{tr(t, 'brief.pulseOpenDesk')}</p>
-      <EvidenceFooter
-        t={t}
-        cwd={props.cwd}
-        sessionId={props.sessionId}
-        runPath={vm.runPath}
-        finalExists={vm.finalExists}
-        openDocument={props.openDocument}
-        finalLabel={tr(t, 'brief.final')}
-        steps={p.process?.steps}
-      />
+          {CompatBreakerBanners({
+            t,
+            syncStale: vm.syncStale,
+            compat: p.pack_compat,
+            breaker: p.breaker,
+            runPath: p.run?.path ?? null,
+            readonly: props.readonly,
+          })}
+
+          {vm.status === 'not_ready'
+            ? (
+              <div className="bsim-state">
+                <div className="bsim-notready-head">
+                  <strong>{tr(t, pulseHeadKey)}</strong>
+                  {pendingType
+                    ? <Tag tone="warn">{pendingType === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, `hitl.${pendingType}`, pendingType)}</Tag>
+                    : null}
+                </div>
+                <p className="bsim-notready-lead">{tr(t, vm.pendingHitl ? 'brief.notReadyWaiting' : 'brief.notReadyLead')}</p>
+                <ul className="bsim-notready-list">
+                  {pulseMissingKeys(p).map(k => <li key={k}>{tr(t, k)}</li>)}
+                </ul>
+                {vm.pendingHitl && vm.ask.question
+                  ? <p className="bsim-ask-question" style={{ marginTop: 6 }}>{vm.ask.question}</p>
+                  : null}
+                {vm.pendingHitl && vm.pendingAsk?.options?.length
+                  ? <AskOptions t={t} ask={vm.pendingAsk} />
+                  : null}
+                {vm.canDraftInComposer && !vm.pendingHitl
+                  ? (
+                    <div className="bsim-notready-actions">
+                      <DshButton
+                        variant="primary"
+                        size="sm"
+                        disabled={!sit.canAct}
+                        onClick={() => {
+                          props.inputActions?.setDraft?.(tr(t, 'brief.notReadyDraft'))
+                          if (typeof props.openView === 'function') props.openView('chat', '')
+                          else draftAck.onFilled()
+                        }}
+                      >
+                        {tr(t, 'brief.askInChat')}
+                      </DshButton>
+                      {draftFilled
+                        ? <p className="bsim-note" role="status" style={{ margin: 0 }}>{tr(t, 'brief.draftReady')}</p>
+                        : null}
+                    </div>
+                  )
+                  : null}
+              </div>
+            )
+            : (
+              <section className={`bsim-hero${heroTone}`}>
+                <div className="bsim-hero-meta">
+                  {rec ? <Tag tone={toneForRecommendation(call.recommendation)}>{rec}</Tag> : null}
+                  {conf
+                    ? (
+                      <span className="bsim-hero-confidence">
+                        {conf}
+                        <Meter level={call.confidence} label={conf} />
+                      </span>
+                    )
+                    : null}
+                </div>
+                {hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
+                  ? <DshMarkdown className="bsim-hero-reason" text={text(call.confidence_reason, '')} t={t} />
+                  : <p className="bsim-hero-reason">{text(call.confidence_reason, '')}</p>}
+                {vm.pendingHitl
+                  ? (
+                    <div className="bsim-hitl-cue" style={{ marginTop: 8 }}>
+                      <Tag tone="warn">{pendingType === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, `hitl.${pendingType}`, pendingType)}</Tag>
+                      {vm.ask.question ? <span className="bsim-note" style={{ margin: 0 }}>{vm.ask.question}</span> : null}
+                    </div>
+                  )
+                  : null}
+              </section>
+            )}
+        </div>
+
+        <div className="bsim-pulse-stage" data-pulse-stage="next">
+          <div className="bsim-pulse-stage-head">
+            <span className="bsim-pulse-stage-label">{tr(t, 'brief.pulseStageNext')}</span>
+          </div>
+          <p className="bsim-next" style={{ marginTop: 0 }}>
+            <strong>{`${tr(t, 'brief.next')}: `}</strong>
+            {nextStepLabel(t, p)}
+          </p>
+          <p className="bsim-note bsim-note--muted" style={{ marginBottom: 4 }}>{tr(t, 'brief.pulseOpenDesk')}</p>
+          <EvidenceFooter
+            t={t}
+            cwd={props.cwd}
+            sessionId={props.sessionId}
+            runPath={vm.runPath}
+            finalExists={vm.finalExists}
+            openDocument={props.openDocument}
+            finalLabel={tr(t, 'brief.final')}
+            steps={p.process?.steps}
+          />
+        </div>
+      </div>
     </div>
   )
 }

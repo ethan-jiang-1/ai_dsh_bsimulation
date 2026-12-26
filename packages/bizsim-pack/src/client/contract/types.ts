@@ -322,7 +322,12 @@ export interface ProcessDetail {
     } | undefined
   } | undefined
   phases?: readonly ProcessPhaseEntry[] | undefined
-  gates?: readonly { attempts?: number | undefined; fails?: number | undefined }[] | undefined
+  gates?: readonly {
+    gate?: string | undefined
+    last?: string | null | undefined
+    attempts?: number | undefined
+    fails?: number | undefined
+  }[] | undefined
   checks?: {
     total?: number | undefined
     shown?: number | undefined

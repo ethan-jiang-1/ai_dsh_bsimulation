@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactElement } from 'react'
 import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton, DshStateDot, DshTag, DshTextShimmer, dshIcon } from '../contract/dsh-primitives.tsx'
 import { subagentChatAddress } from '../contract/process-labels.ts'
-import { cwdKey, getCachedProjection, onStoreData, store } from '../contract/store.ts'
+import { cwdKey, onStoreData, store, usePassiveProjection } from '../contract/store.ts'
 import { cachedStudioVerdicts, onStudioVerdicts } from '../contract/studio-store.ts'
 import { text, tr, trParams, verdictLabel } from '../contract/style.ts'
 import {
@@ -11,6 +11,7 @@ import {
   type ClientPluginContext,
   type OpenDocumentFn,
   type OpenResourceFn,
+  type ProjectionData,
   type SessionsSnapshot,
   type StudioVerdictRow,
   type SubagentCatalogItem,
@@ -184,18 +185,82 @@ export interface ExpertToolCardProps {
   openFile?: ((path: string) => void) | undefined
 }
 
-function cachedRunPathOf(props: ExpertToolCardProps): string {
-  if (typeof props.runPath === 'string' && props.runPath) return props.runPath.replace(/\/+$/, '')
-  const passive = props.sessionId ? getCachedProjection(props.sessionId) : null
-  if (typeof passive?.data?.run?.path === 'string' && passive.data.run.path) {
-    return passive.data.run.path.replace(/\/+$/, '')
-  }
+function cachedProjectionOf(props: ExpertToolCardProps, passiveData: ProjectionData | null): ProjectionData | null {
+  if (passiveData) return passiveData
   const key = cwdKey(props, props.cwd)
-  const entry = key ? store[key] : undefined
-  if (typeof entry?.data?.run?.path === 'string' && entry.data.run.path) {
-    return entry.data.run.path.replace(/\/+$/, '')
+  return key ? (store[key]?.data ?? null) : null
+}
+
+function cachedRunPathOf(props: ExpertToolCardProps, cachedProj: ProjectionData | null): string {
+  if (typeof props.runPath === 'string' && props.runPath) return props.runPath.replace(/\/+$/, '')
+  if (typeof cachedProj?.run?.path === 'string' && cachedProj.run.path) {
+    return cachedProj.run.path.replace(/\/+$/, '')
   }
   return ''
+}
+
+function truncateLine(raw: string, maxLen = 96): string {
+  const clean = raw.replace(/\s+/g, ' ').trim()
+  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean
+}
+
+function validatorSummaryOf(
+  t: Translator,
+  proj: ProjectionData | null,
+): { tag: { tone: TagTone; label: string } | null; line: string | null } {
+  const v = proj?.reliability?.validation
+  const verdict = typeof v?.verdict === 'string' ? v.verdict : ''
+  if (!verdict || verdict === 'missing' || verdict === 'na' || verdict === 'unreadable') {
+    return { tag: null, line: null }
+  }
+  const tone: TagTone = verdict === 'pass' ? 'success' : (verdict === 'fail' ? 'danger' : 'warn')
+  const parts: string[] = []
+  if (typeof v?.hooks_passed === 'number' && typeof v.hooks_total === 'number') {
+    parts.push(trParams(t, 'tool.validator.checks', { passed: v.hooks_passed, total: v.hooks_total }))
+  }
+  const f = v?.findings_by_severity
+  if (f && typeof f === 'object') {
+    const sum = f.critical + f.major + f.minor
+    parts.push(sum > 0
+      ? trParams(t, 'tool.validator.findings', { critical: f.critical, major: f.major, minor: f.minor })
+      : tr(t, 'tool.validator.noFindings'))
+  }
+  return {
+    tag: { tone, label: tr(t, `process.verdict.${verdict}`, verdict) },
+    line: parts.length > 0 ? parts.join(' · ') : null,
+  }
+}
+
+function criticSummaryOf(
+  t: Translator,
+  proj: ProjectionData | null,
+): { tag: { tone: TagTone; label: string } | null; line: string | null } {
+  const redTeam = asList(proj?.brief?.against?.red_team)
+  const dissent = asList(proj?.brief?.against?.dissent)
+  if (!redTeam.length && !dissent.length) return { tag: null, line: null }
+  const tagLabel = redTeam.length && dissent.length
+    ? trParams(t, 'tool.critic.tag', { red: redTeam.length, dissent: dissent.length })
+    : (redTeam.length
+      ? trParams(t, 'tool.critic.tagRed', { red: redTeam.length })
+      : trParams(t, 'tool.critic.tagDissent', { dissent: dissent.length }))
+  const lead = text(redTeam[0]?.failure_mode, text(dissent[0]?.claim, ''))
+  return {
+    tag: { tone: 'warn', label: tagLabel },
+    line: lead ? truncateLine(lead) : null,
+  }
+}
+
+function roleSummaryOf(
+  t: Translator,
+  toolName: string,
+  phase: string,
+  isError: boolean,
+  proj: ProjectionData | null,
+): { tag: { tone: TagTone; label: string } | null; line: string | null } {
+  if (phase !== 'result' || isError) return { tag: null, line: null }
+  if (toolName === 'validator') return validatorSummaryOf(t, proj)
+  if (toolName === 'critic') return criticSummaryOf(t, proj)
+  return { tag: null, line: null }
 }
 
 function openExpertArtifact(props: ExpertToolCardProps, artifactRel: string, runPath: string): void {
@@ -266,6 +331,7 @@ export function ExpertToolCard(props: ExpertToolCardProps): ReactElement {
     ? props.toolName
     : 'analyst'
   const cacheKey = cwdKey(props, props.cwd)
+  const passive = usePassiveProjection(props.sessionId)
   const [, setCacheTick] = useState(0)
   useEffect(() => {
     if (!cacheKey) return undefined
@@ -347,15 +413,21 @@ export function ExpertToolCard(props: ExpertToolCardProps): ReactElement {
   const statusLabel = tr(t, statusKey)
   const desc = text(args.description, '')
   const artifactRel = extractArtifactPath(args.prompt)
-  const runPath = cachedRunPathOf(props)
+  const cachedProj = cachedProjectionOf(props, passive?.data ?? null)
+  const runPath = cachedRunPathOf(props, cachedProj)
   const duration = elapsedLabel(t, block, phase)
   const panelVerdict = cachedPanelistVerdict(props, args)
+  const roleSummary = roleSummaryOf(t, toolName, phase, isError, cachedProj)
+  const badgeTag = panelVerdict?.verdict
+    ? { tone: verdictTone(panelVerdict.verdict), label: verdictLabel(t, panelVerdict.verdict) }
+    : roleSummary.tag
   const childMode = sessionInfo.catalogMode
     ?? block.meta?.mode
     ?? childSession?.subagent?.address?.mode
     ?? 'continuable'
   const canInspectChild = Boolean(childId && props.sessionId && typeof props.openResource === 'function')
   const canOpenArtifact = Boolean(artifactRel && (typeof props.openFile === 'function' || (typeof props.openDocument === 'function' && runPath && props.sessionId)))
+  const showSkeleton = !isError && (phase === 'preparing' || phase === 'start')
 
   return (
     <div className={`bsim-expert-card${isError ? ' bsim-expert-card--error' : ''}`} data-expert-role={toolName}>
@@ -369,8 +441,8 @@ export function ExpertToolCard(props: ExpertToolCardProps): ReactElement {
           <DshTextShimmer active={isRunning} className="bsim-expert-status">{statusLabel}</DshTextShimmer>
           {duration ? <span className="bsim-note" style={{ margin: 0 }}>{duration}</span> : null}
         </span>
-        {panelVerdict?.verdict
-          ? <DshTag tone={verdictTone(panelVerdict.verdict)}>{verdictLabel(t, panelVerdict.verdict)}</DshTag>
+        {badgeTag
+          ? <DshTag tone={badgeTag.tone}>{badgeTag.label}</DshTag>
           : null}
       </div>
       {desc
@@ -378,6 +450,9 @@ export function ExpertToolCard(props: ExpertToolCardProps): ReactElement {
         : (phase === 'preparing' || (phase === 'start' && !isError)
           ? <div className="bsim-note" style={{ margin: 0 }}>{tr(t, 'tool.preparing')}</div>
           : null)}
+      {showSkeleton
+        ? <div className="bsim-expert-summary"><div className="bsim-expert-skeleton" aria-hidden="true" /></div>
+        : (roleSummary.line ? <div className="bsim-expert-summary">{roleSummary.line}</div> : null)}
       {canInspectChild || canOpenArtifact
         ? (
           <div className="bsim-expert-actions">
@@ -459,12 +534,96 @@ function parseToolResultJson(block: ToolCallBlockLike): {
   }
 }
 
+function formatCompactValue(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)))
+  }
+  if (typeof value === 'string' && value.trim()) return value.trim()
+  return null
+}
+
+function calcTopValues(data: Record<string, unknown> | null): string[] {
+  if (!data) return []
+  const items: string[] = []
+  if (Array.isArray(data.outputs)) {
+    for (const raw of data.outputs) {
+      const row = asPlainRecord(raw)
+      const val = formatCompactValue(row?.value)
+      if (!row || !val) continue
+      const label = text(row.metric_id, text(row.formula_ref, text(row.key, '')))
+      const unit = text(row.unit, '')
+      const numPart = `${val}${unit ? ` ${unit}` : ''}`
+      items.push(label ? `${label}: ${numPart}` : numPart)
+      if (items.length >= 2) return items
+    }
+    if (items.length > 0) return items
+  }
+  if (Array.isArray(data.scenarios)) {
+    for (const raw of data.scenarios) {
+      const outputs = asPlainRecord(asPlainRecord(raw)?.outputs)
+      if (!outputs) continue
+      for (const [k, v] of Object.entries(outputs)) {
+        const val = formatCompactValue(v)
+        if (!val) continue
+        items.push(`${k}: ${val}`)
+        if (items.length >= 2) return items
+      }
+    }
+  }
+  return items
+}
+
+const HINT_FILE_CATEGORIES: readonly (readonly [string, string])[] = [
+  ['basis/sources.json', 'sources'],
+  ['basis/', 'basis'],
+  ['frame/', 'frame'],
+  ['panel/', 'panel'],
+  ['assessment/', 'assessment'],
+  ['scenarios/', 'scenarios'],
+  ['deliverables/', 'final'],
+  ['candidates/', 'candidates'],
+  ['decisions/', 'decisions'],
+  ['pev/', 'pev'],
+  ['CURRENT.md', 'structure'],
+  ['TRACE.md', 'trace'],
+  ['RUN_RECORD.md', 'record'],
+  ['state.json', 'state'],
+]
+
+function hintCategoryKey(file: string): string {
+  for (const [prefix, category] of HINT_FILE_CATEGORIES) {
+    if (file === prefix || file.startsWith(prefix)) return `tool.typed.hintCat.${category}`
+  }
+  return 'tool.typed.hintCat.other'
+}
+
+function hintCategoriesOf(
+  t: Translator,
+  rawHints: unknown,
+): { labels: string[]; files: string[] } {
+  if (!Array.isArray(rawHints)) return { labels: [], files: [] }
+  const seen = new Set<string>()
+  const labels: string[] = []
+  const files: string[] = []
+  for (const item of rawHints) {
+    const row = asPlainRecord(item)
+    const file = text(row?.file, '')
+    if (!file) continue
+    files.push(file)
+    const key = hintCategoryKey(file)
+    if (seen.has(key) || labels.length >= 3) continue
+    seen.add(key)
+    labels.push(tr(t, key))
+  }
+  return { labels, files }
+}
+
 function summarizeTypedTool(
   t: Translator,
   toolName: string,
   args: Record<string, unknown>,
   data: Record<string, unknown> | null,
-): { detail: string | null; tag: { tone: TagTone; label: string } | null } {
+): { detail: string | null; detailTitle?: string | undefined; tag: { tone: TagTone; label: string } | null } {
   if (toolName === 'bizsim_state') {
     const phaseRaw = text(data?.phase, '')
     const phaseLabel = phaseRaw ? tr(t, `phase.${phaseRaw}`, phaseRaw) : ''
@@ -479,24 +638,37 @@ function summarizeTypedTool(
     const gate = text(args.gate, text(data?.gate, ''))
     const ok = typeof data?.ok === 'boolean' ? data.ok : null
     const errCount = Array.isArray(data?.errors) ? data.errors.length : 0
-    const detail = [
-      gate ? trParams(t, 'tool.typed.gate', { gate }) : '',
-      errCount > 0 ? trParams(t, 'tool.typed.errorsCount', { count: String(errCount) }) : '',
-    ].filter(Boolean).join(' · ') || null
+    const hints = ok === false ? hintCategoriesOf(t, data?.hints) : { labels: [], files: [] }
+    const detail = hints.labels.length > 0
+      ? `${tr(t, 'tool.typed.hintPrefix')}${hints.labels.join(' · ')}`
+      : ([
+        gate ? trParams(t, 'tool.typed.gate', { gate }) : '',
+        errCount > 0 ? trParams(t, 'tool.typed.errorsCount', { count: String(errCount) }) : '',
+      ].filter(Boolean).join(' · ') || null)
     const tag = ok !== null
       ? { tone: (ok ? 'success' : 'danger') as TagTone, label: tr(t, ok ? 'tool.typed.pass' : 'tool.typed.fail') }
       : null
-    return { detail, tag }
+    return {
+      detail,
+      ...(hints.files.length > 0 ? { detailTitle: hints.files.join(', ') } : {}),
+      tag,
+    }
   }
   const formulaRef = text(args.formula_ref, text(data?.method, ''))
   const res = asPlainRecord(data?.formula_result)
   const unit = text(res?.unit, '')
-  const val = res?.value
-  const metric = (typeof val === 'number' || typeof val === 'string')
+  const val = formatCompactValue(res?.value)
+  const topValues = val ? [] : calcTopValues(data)
+  const metric = val
     ? `${val}${unit ? ` ${unit}` : ''}`
-    : (Array.isArray(data?.outputs) ? trParams(t, 'tool.typed.outputsCount', { count: String(data.outputs.length) }) : null)
+    : (Array.isArray(data?.outputs) && data.outputs.length > 0
+      ? trParams(t, 'tool.typed.outputsCount', { count: String(data.outputs.length) })
+      : null)
+  const detail = topValues.length > 0
+    ? topValues.join(' · ')
+    : (formulaRef ? trParams(t, 'tool.typed.formula', { id: formulaRef }) : null)
   return {
-    detail: formulaRef ? trParams(t, 'tool.typed.formula', { id: formulaRef }) : null,
+    detail,
     tag: metric ? { tone: 'info', label: metric } : null,
   }
 }
@@ -536,7 +708,7 @@ export function BizSimToolCard(props: ExpertToolCardProps): ReactElement {
         {summary.tag ? <DshTag tone={summary.tag.tone}>{summary.tag.label}</DshTag> : null}
       </div>
       {summary.detail
-        ? <div className="bsim-expert-desc">{summary.detail}</div>
+        ? <div className="bsim-expert-desc" title={summary.detailTitle}>{summary.detail}</div>
         : (phase === 'preparing' || (phase === 'start' && !isError)
           ? <div className="bsim-note" style={{ margin: 0 }}>{tr(t, 'tool.preparing')}</div>
           : null)}

@@ -145,6 +145,13 @@ export interface MissingFieldItem {
   next_action?: string | undefined
 }
 
+/** Finding counts grouped by normalized PEV severity. */
+export interface ValidationFindingsBySeverity {
+  readonly critical: number
+  readonly major: number
+  readonly minor: number
+}
+
 export interface ReliabilitySummary {
   evidence?: {
     state?: string | undefined
@@ -165,6 +172,9 @@ export interface ReliabilitySummary {
     iteration?: string | undefined
     lane?: string | undefined
     candidate?: string | undefined
+    hooks_passed?: number | null | undefined
+    hooks_total?: number | null | undefined
+    findings_by_severity?: ValidationFindingsBySeverity | null | undefined
   } | undefined
 }
 

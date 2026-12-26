@@ -19,7 +19,7 @@ import { phaseGates } from '../lib/check.ts'
 import { briefStatus, type ReadinessMissingItem, type ReadinessSummary } from '../lib/brief-readiness.ts'
 import { checkBrief } from '../lib/gates/brief.ts'
 import type { DecisionBrief } from '../lib/brief-core.ts'
-import { parseDocument, registerRows, tableRows } from '../lib/document.ts'
+import { findSection, parseDocument, registerRows, tableOf, tableRows } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
 import { canonicalPath } from '../lib/paths.ts'
 import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
@@ -35,6 +35,7 @@ import type {
   ProjectionPublishState,
   ProjectionResearchState,
   ProjectionStep,
+  ValidationFindingsBySeverity,
 } from '../shared/contracts.ts'
 
 /** Minimal run-state shape read by `pendingHitl` and PEV lane inspection. */
@@ -57,6 +58,9 @@ export interface PevLaneSelection {
   readonly iteration: string
   readonly iterationNum: number
   readonly verdict: string | null
+  readonly hooks_passed?: number | null | undefined
+  readonly hooks_total?: number | null | undefined
+  readonly findings_by_severity?: ValidationFindingsBySeverity | null | undefined
   readonly truncated: boolean
 }
 
@@ -140,6 +144,9 @@ export interface RunProjection {
         readonly lane: 'a' | 'c'
         readonly candidate?: string | undefined
         readonly state: string
+        readonly hooks_passed: number | null
+        readonly hooks_total: number | null
+        readonly findings_by_severity: ValidationFindingsBySeverity | null
       }
   }
   readonly audit: {
@@ -351,6 +358,106 @@ function candidateLaneIds(runDir: string, state: ProjectionRunState | null | und
   return state?.active_candidate ? [state.active_candidate] : []
 }
 
+interface ValidateMetrics {
+  readonly hooks_passed: number | null
+  readonly hooks_total: number | null
+  readonly findings_by_severity: ValidationFindingsBySeverity | null
+}
+
+const EMPTY_VALIDATE_METRICS: ValidateMetrics = {
+  hooks_passed: null,
+  hooks_total: null,
+  findings_by_severity: null,
+}
+
+function firstColIndex(headers: readonly string[], names: readonly string[]): number {
+  for (const name of names) {
+    const idx = headers.indexOf(name)
+    if (idx >= 0) return idx
+  }
+  return -1
+}
+
+function parseValidateMetrics(content: string): ValidateMetrics {
+  let doc
+  try {
+    doc = parseDocument(content)
+  } catch (error) {
+    if (isGrammarError(error)) return EMPTY_VALIDATE_METRICS
+    throw error
+  }
+  let hooksPassed: number | null = null
+  let hooksTotal: number | null = null
+  const hooksTable = tableOf(findSection(doc, 'Hook results'))
+  if (hooksTable) {
+    const idCol = firstColIndex(hooksTable.headers, ['hook_id'])
+    const resultCol = firstColIndex(hooksTable.headers, ['result'])
+    if (idCol >= 0 && resultCol >= 0) {
+      let total = 0
+      let passed = 0
+      for (const cells of hooksTable.data) {
+        const id = (cells[idCol] ?? '').trim()
+        const result = (cells[resultCol] ?? '').trim().toLowerCase()
+        if (!id || (result !== 'pass' && result !== 'fail')) continue
+        total += 1
+        if (result === 'pass') passed += 1
+      }
+      if (total > 0) {
+        hooksPassed = passed
+        hooksTotal = total
+      }
+    }
+  }
+  let findingsBySeverity: ValidationFindingsBySeverity | null = null
+  const findingsTable = tableOf(findSection(doc, 'Findings'))
+  if (findingsTable) {
+    const idCol = firstColIndex(findingsTable.headers, ['finding_id', 'id'])
+    const sevCol = firstColIndex(findingsTable.headers, ['severity'])
+    if (idCol >= 0 && sevCol >= 0) {
+      let critical = 0
+      let major = 0
+      let minor = 0
+      for (const cells of findingsTable.data) {
+        const id = (cells[idCol] ?? '').trim()
+        const sev = (cells[sevCol] ?? '').trim().toUpperCase()
+        if (!id) continue
+        if (sev === 'CRITICAL') critical += 1
+        else if (sev === 'MAJOR') major += 1
+        else if (sev === 'MINOR') minor += 1
+      }
+      findingsBySeverity = { critical, major, minor }
+    }
+  }
+  return { hooks_passed: hooksPassed, hooks_total: hooksTotal, findings_by_severity: findingsBySeverity }
+}
+
+function readValidateFile(
+  files: CaseFilesHandle,
+  file: string,
+  shown: string,
+  maxFileBytes: number,
+  errors: string[],
+): { readonly verdict: string | null; readonly metrics: ValidateMetrics } {
+  try {
+    const stat = files.stat(file)
+    if (stat === null) return { verdict: null, metrics: EMPTY_VALIDATE_METRICS }
+    if (!stat.isFile()) {
+      pushUniqueError(errors, `${shown}: not a regular file`)
+      return { verdict: null, metrics: EMPTY_VALIDATE_METRICS }
+    }
+    if (stat.size > maxFileBytes) {
+      pushUniqueError(errors, `${shown}: larger than ${maxFileBytes} bytes; ignored`)
+      return { verdict: null, metrics: EMPTY_VALIDATE_METRICS }
+    }
+    const content = files.read(file)
+    return { verdict: validationVerdict(content), metrics: parseValidateMetrics(content) }
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error
+    noteArtifact(errors, error, `${shown}: ${fsFailureClauseOf(error)}`)
+    return { verdict: null, metrics: EMPTY_VALIDATE_METRICS }
+  }
+}
+
 /**
  * Single-owner PEV lane selector shared by summary projection and process detail.
  * Evaluates each active lane's own newest iteration independently, prefers any
@@ -402,22 +509,7 @@ export function selectLatestPevLane(
     if (!newest) continue
     const file = path.join(dir, newest.name, 'VALIDATE.md')
     const shown = `${label}/${newest.name}/VALIDATE.md`
-    let verdict: string | null = null
-    try {
-      const stat = files.stat(file)
-      if (stat !== null) {
-        if (!stat.isFile()) {
-          pushUniqueError(errors, `${shown}: not a regular file`)
-        } else if (stat.size > maxFileBytes) {
-          pushUniqueError(errors, `${shown}: larger than ${maxFileBytes} bytes; ignored`)
-        } else {
-          verdict = validationVerdict(files.read(file))
-        }
-      }
-    } catch (error) {
-      if (!isArtifactReadError(error)) throw error
-      noteArtifact(errors, error, `${shown}: ${fsFailureClauseOf(error)}`)
-    }
+    const { verdict, metrics } = readValidateFile(files, file, shown, maxFileBytes, errors)
     inspected.push({
       dir,
       label,
@@ -426,6 +518,7 @@ export function selectLatestPevLane(
       iteration: newest.name,
       iterationNum: newest.num,
       verdict,
+      ...metrics,
       truncated: names.length > maxDirs,
     })
   }
@@ -459,6 +552,9 @@ function latestValidation(runDir: string, state: RunState, errors: string[]) {
     iteration: picked.iteration,
     lane: picked.lane,
     ...(picked.candidate ? { candidate: picked.candidate } : {}),
+    hooks_passed: picked.hooks_passed ?? null,
+    hooks_total: picked.hooks_total ?? null,
+    findings_by_severity: picked.findings_by_severity ?? null,
   }
 }
 

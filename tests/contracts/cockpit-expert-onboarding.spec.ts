@@ -1579,3 +1579,176 @@ test('registerTypedToolViews and BizSimToolCard render bizsim_calc, bizsim_state
   assert.match(textOf(checkErrTree), /结果格式异常/)
   runtime.dispose()
 })
+
+test('BizSimToolCard shows top 2 calc outputs and humanized hints[] for bizsim_check failures', async () => {
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts')
+  const { EN } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts')
+  const runtime = hooksRuntime()
+  createClient(runtime.React, {
+    Button: mockButton,
+    Tag: mockTag,
+    StateDot: mockStateDot,
+    TextShimmer: mockShimmer,
+  })
+  try {
+    const calcCaseTree = renderFull(runtime.render(BizSimToolCard, {
+      t: k => ZH[k] ?? k,
+      toolName: 'bizsim_calc',
+      phase: 'result',
+      block: {
+        kind: 'tool-result',
+        args: {},
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            mode: 'case',
+            method: 'what-if',
+            outputs: [
+              { metric_id: 'payback_months', formula_ref: 'calc.payback', value: 18.97, unit: 'months' },
+              { metric_id: 'breakeven_units', formula_ref: 'calc.breakeven', value: 151, unit: 'units/day' },
+              { metric_id: 'monthly_profit', formula_ref: 'calc.profit', value: 44808, unit: 'CNY' },
+            ],
+          }),
+        }],
+      },
+    }))
+    const calcTxt = textOf(calcCaseTree)
+    assert.match(calcTxt, /18\.97\s*months/)
+    assert.match(calcTxt, /151\s*units\/day/)
+    assert.doesNotMatch(calcTxt, /44808/, 'only top 2 recalculated values should appear')
+
+    const checkHintsZh = renderFull(runtime.render(BizSimToolCard, {
+      t: k => ZH[k] ?? k,
+      toolName: 'bizsim_check',
+      phase: 'result',
+      block: {
+        kind: 'tool-result',
+        args: { gate: 'all' },
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            gate: 'all',
+            ok: false,
+            errors: ['raw error 1', 'raw error 2', 'raw error 3'],
+            hints: [
+              { file: 'assessment/DECISION.json', section_or_key: 'call / crux', command: './bin/bsim brief <run>' },
+              { file: 'basis/basis.json', section_or_key: 'items[]', command: './bin/bsim basis <run>' },
+              { file: 'basis/BASIS.md', section_or_key: '## Basis Items', command: './bin/bsim basis <run>' },
+            ],
+          }),
+        }],
+      },
+    }))
+    const zhTxt = textOf(checkHintsZh)
+    assert.match(zhTxt, /评估结论/)
+    assert.match(zhTxt, /依据数据/)
+    assert.doesNotMatch(zhTxt, /3 项未满足/, 'humanized hints replace bare error count')
+    assert.doesNotMatch(zhTxt, /\.\/bin\/bsim/, 'raw CLI command must stay out of summary line')
+
+    const checkHintsEn = renderFull(runtime.render(BizSimToolCard, {
+      t: k => EN[k] ?? k,
+      toolName: 'bizsim_check',
+      phase: 'result',
+      block: {
+        kind: 'tool-result',
+        args: { gate: 'panel' },
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            gate: 'panel',
+            ok: false,
+            errors: ['verdict missing'],
+            hints: [{ file: 'panel/verdicts/<lens>.json', section_or_key: 'verdict' }],
+          }),
+        }],
+      },
+    }))
+    assert.match(textOf(checkHintsEn), /Expert panel/)
+  } finally {
+    runtime.dispose()
+  }
+})
+
+test('ExpertToolCard displays passive-cache critic and validator summaries and keeps stable streaming skeleton', async () => {
+  const { load: loadProjection } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts')
+  resetStore()
+  const runtime = hooksRuntime()
+  const origFetch = globalThis.fetch
+  createClient(runtime.React, {
+    TextShimmer: mockShimmer,
+    Button: mockButton,
+    Tag: mockTag,
+    StateDot: mockStateDot,
+  })
+  globalThis.fetch = async () => jsonRes({
+    run: { id: 'case-cv', path: '/ws/runs/case-cv' },
+    readiness: { state: 'ready' },
+    reliability: {
+      validation: {
+        state: 'pass',
+        verdict: 'pass',
+        iteration: 'iter-1',
+        lane: 'a',
+        hooks_passed: 3,
+        hooks_total: 4,
+        findings_by_severity: { critical: 0, major: 1, minor: 2 },
+      },
+    },
+    brief: {
+      against: {
+        red_team: [{ failure_mode: 'Repeat rate falls below 25% post-promo', kill_criterion: 'Pause rollout' }],
+        dissent: [{ lens: 'cfo', claim: 'Cash buffer too thin' }],
+      },
+    },
+  })
+  try {
+    // 1. Streaming phase reserves a stable skeleton summary line (zero flicker).
+    const streamingTree = renderFull(runtime.render(ExpertToolCard, {
+      t: k => ZH[k] ?? k,
+      toolName: 'validator',
+      phase: 'start',
+      sessionId: 'sess-cv',
+      cwd: '/ws',
+      block: { phase: 'start', args: { description: 'Run independent checks' } },
+    }))
+    const hasSkeleton = findAll(
+      streamingTree,
+      n => typeof n.props?.className === 'string' && n.props.className.includes('bsim-expert-skeleton'),
+    ).length === 1
+    assert.ok(hasSkeleton, 'streaming ExpertToolCard renders stable skeleton placeholder')
+
+    // 2. Hydrate passive store cache once; no extra fetch from cards.
+    loadProjection('session:sess-cv')
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    const validatorTree = renderFull(runtime.render(ExpertToolCard, {
+      t: k => ZH[k] ?? k,
+      toolName: 'validator',
+      phase: 'result',
+      sessionId: 'sess-cv',
+      cwd: '/ws',
+      block: { kind: 'tool-result', isError: false, call: { argsRaw: JSON.stringify({ description: 'Check evidence' }) }, content: [] },
+    }))
+    const valTxt = textOf(validatorTree)
+    assert.match(valTxt, /3\/4/)
+    assert.match(valTxt, /重要 1/)
+    assert.match(valTxt, /轻微 2/)
+
+    const criticTree = renderFull(runtime.render(ExpertToolCard, {
+      t: k => ZH[k] ?? k,
+      toolName: 'critic',
+      phase: 'result',
+      sessionId: 'sess-cv',
+      cwd: '/ws',
+      block: { kind: 'tool-result', isError: false, call: { argsRaw: JSON.stringify({ description: 'Red team review' }) }, content: [] },
+    }))
+    const critTxt = textOf(criticTree)
+    assert.match(critTxt, /Repeat rate falls below 25%/)
+    assert.match(critTxt, /1/)
+  } finally {
+    globalThis.fetch = origFetch
+    runtime.dispose()
+    resetStore()
+  }
+})
