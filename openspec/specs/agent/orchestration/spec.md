@@ -8,7 +8,7 @@ Define BizSim's shipped model-visible agent plane: the five role presets (`lead`
 
 ### Requirement: Shipped carriers stay aligned with phase and gate contracts
 
-Every non-terminal phase in `TRANSITIONS` SHALL be reachable from shipped Lead skills, templates SHALL match exact gate headings, and commands/options/tools/gates/rosters/methods printed by presets, skills, or `scaffold/` SHALL resolve to live registries. Worker skills SHALL stay shell-free and all shipped manuals/skills SHALL remain self-contained with zero repository-checkout leaks.
+Every non-terminal phase in `TRANSITIONS` SHALL be reachable from shipped Lead skills, templates SHALL match gate headings, and commands/options/tools/gates/rosters/methods in presets, skills, or `scaffold/` SHALL resolve to live registries. Lead `bsim` examples SHALL avoid shell chaining/substitution, worker skills stay shell-free, and shipped manuals/skills stay self-contained with zero repository leaks.
 
 #### Scenario: Every phase is reachable from a shipped Lead skill and templates match gate headings
 
@@ -25,8 +25,8 @@ Every non-terminal phase in `TRANSITIONS` SHALL be reachable from shipped Lead s
   gates require, and the phase is legal for that decision type
 
 #### Scenario: Shipped skills and scaffold manual reference only registered CLI commands and gates
-- **WHEN** every `bsim <command>` and `--gate <name>` reference across all 11 shipped skills and shipped scaffold manuals is checked against the live CLI command registry and gate list
-- **THEN** every referenced command and gate resolves to a real registered entry and all four worker skills contain zero `bsim` CLI invocations
+- **WHEN** every `bsim <command>` and `--gate <name>` reference across all 12 shipped skills and shipped scaffold manuals is checked against the live CLI command registry and gate list
+- **THEN** every referenced command and gate resolves to a real registered entry, Lead skill `bsim` examples avoid shell chaining/substitution (`$()`, `;`, `&&`, `|`, `$VAR`), and all four worker skills contain zero `bsim` CLI invocations
 
 #### Scenario: Shipped case manual and skills remain self-contained with zero repository leaks
 - **WHEN** shipped `scaffold/` manuals and `presets/*/skills/*/SKILL.md` are scanned for repository-checkout paths
