@@ -851,3 +851,338 @@ test('roundCashflow2 rounds half-cents symmetrically across signs and magnitudes
   assert.equal(Object.is(roundCashflow2(-0), 0), true)
   assert.throws(() => roundCashflow2(Number.POSITIVE_INFINITY))
 })
+
+test('multi-period-cashflow emits payback_kind across all three states and enforces v13+ requirement with v12 compat', () => {
+  const baseHeader = {
+    schema: 'bizsim-timeseries/1' as const,
+    currency: 'CNY',
+    period_unit: 'month' as const,
+    horizon_periods: 3,
+    opening_cash_basis_ref: 'B-001',
+  }
+
+  // 1. positive_from_start: active operations with no cumulative net outflow -> payback_period is null (never misleading 1).
+  const alwaysPositive = evaluateCashflowModel({
+    ...baseHeader,
+    strategies: [{
+      id: 'base',
+      periods: [1, 2, 3].map(t => ({ t, revenue: 50000, gross_margin: 0.6, fixed_opex: 20000 })),
+    }],
+  }, { opening_cash: 100000 })
+  assert.equal(alwaysPositive.strategies[0]?.summary.payback_kind, 'positive_from_start')
+  assert.equal(alwaysPositive.strategies[0]?.summary.payback_period, null)
+
+  // 2. recovered: dips below 0 in P1, recovers >= 0 in P2 and stays >= 0.
+  const recovered = evaluateCashflowModel({
+    ...baseHeader,
+    strategies: [{
+      id: 'base',
+      periods: [
+        { t: 1, revenue: 10000, gross_margin: 0.5, fixed_opex: 25000 },
+        { t: 2, revenue: 60000, gross_margin: 0.5, fixed_opex: 10000 },
+        { t: 3, revenue: 40000, gross_margin: 0.5, fixed_opex: 10000 },
+      ],
+    }],
+  }, { opening_cash: 100000 })
+  assert.equal(recovered.strategies[0]?.summary.payback_kind, 'recovered')
+  assert.equal(recovered.strategies[0]?.summary.payback_period, 2)
+
+  // 3. unrecovered: dips and never recovers, dips again after temporary recovery, or zero activity.
+  const unrecovered = evaluateCashflowModel({
+    ...baseHeader,
+    strategies: [{
+      id: 'base',
+      periods: [1, 2, 3].map(t => ({ t, revenue: 10000, gross_margin: 0.4, fixed_opex: 20000 })),
+    }],
+  }, { opening_cash: 100000 })
+  assert.equal(unrecovered.strategies[0]?.summary.payback_kind, 'unrecovered')
+  assert.equal(unrecovered.strategies[0]?.summary.payback_period, null)
+
+  const redipped = evaluateCashflowModel({
+    ...baseHeader,
+    strategies: [{
+      id: 'base',
+      periods: [
+        { t: 1, revenue: 10000, gross_margin: 0.5, fixed_opex: 15000 },
+        { t: 2, revenue: 40000, gross_margin: 0.5, fixed_opex: 5000 },
+        { t: 3, revenue: 10000, gross_margin: 0.5, fixed_opex: 30000 },
+      ],
+    }],
+  }, { opening_cash: 100000 })
+  assert.equal(redipped.strategies[0]?.summary.payback_kind, 'unrecovered')
+  assert.equal(redipped.strategies[0]?.summary.payback_period, null)
+
+  const zeroActivity = evaluateCashflowModel({
+    ...baseHeader,
+    strategies: [{
+      id: 'base',
+      periods: [1, 2, 3].map(t => ({ t, revenue: 0, gross_margin: 0.5, fixed_opex: 0 })),
+    }],
+  }, { opening_cash: 100000 })
+  assert.equal(zeroActivity.strategies[0]?.summary.payback_kind, 'unrecovered')
+  assert.equal(zeroActivity.strategies[0]?.summary.payback_period, null)
+
+  // 4. CLI calc omits cf.payback_period.v1 on positive_from_start; v13+ requires payback_kind while v12 allows omitting it.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cf-payback-kind-'))
+  try {
+    fs.mkdirSync(path.join(dir, 'scenarios'), { recursive: true })
+    fs.mkdirSync(path.join(dir, 'basis'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'basis/basis.json'), JSON.stringify({
+      items: [{ basis_id: 'B-001', value: 100000, unit: 'CNY', status: 'usable', use_mode: 'base' }],
+    }), 'utf8')
+    const doc: CashflowTimeseriesInput = {
+      ...baseHeader,
+      strategies: [{
+        id: 'base',
+        periods: [1, 2, 3].map(t => ({ t, revenue: 50000, gross_margin: 0.6, fixed_opex: 20000 })),
+      }],
+    }
+    fs.writeFileSync(path.join(dir, 'scenarios/timeseries.json'), `${JSON.stringify(doc, null, 2)}\n`, 'utf8')
+    fs.writeFileSync(path.join(dir, 'scenarios/SCENARIOS.md'), [
+      '# Scenarios',
+      '',
+      '## Scenario Matrix',
+      '',
+      '| scenario | outputs | delta | trigger | human_owner | no_alternative_reason |',
+      '|---|---|---|---|---|---|',
+      '| base | positive from start | 0 | margin < 40% | founder | single base trajectory test |',
+      '',
+    ].join('\n'), 'utf8')
+
+    const calcRes = runCashflowCalc(dir, { write: true })
+    assert.equal(
+      calcRes.outputs.some(o => o.formula_ref === 'cf.payback_period.v1'),
+      false,
+      'positive_from_start must not emit misleading cf.payback_period.v1 = 1',
+    )
+    const v13State = { run_schema_version: 13 } as never
+    const v12State = { run_schema_version: 12 } as never
+    assert.equal(checkCashflowScenario(dir, v13State).ok, true, checkCashflowScenario(dir, v13State).errors.join('; '))
+
+    const stored = JSON.parse(fs.readFileSync(path.join(dir, 'scenarios/timeseries.json'), 'utf8')) as {
+      strategies: Array<{ computed: { summary: Record<string, unknown> } }>
+    }
+    assert.equal(stored.strategies[0]?.computed.summary.payback_kind, 'positive_from_start')
+    assert.equal(stored.strategies[0]?.computed.summary.payback_period, null)
+
+    // Delete payback_kind: v12 compat passes, v13+ fails closed.
+    delete stored.strategies[0].computed.summary.payback_kind
+    fs.writeFileSync(path.join(dir, 'scenarios/timeseries.json'), `${JSON.stringify(stored, null, 2)}\n`, 'utf8')
+    assert.equal(checkCashflowScenario(dir, v12State).ok, true, 'v12 omitting payback_kind stays compatible')
+    const missingV13 = checkCashflowScenario(dir, v13State)
+    assert.equal(missingV13.ok, false, 'v13+ omitting payback_kind must fail closed')
+    assert.match(missingV13.errors.join('; '), /payback_kind/)
+
+    // Tampered payback_kind fails on both v12 and v13+.
+    stored.strategies[0].computed.summary.payback_kind = 'recovered'
+    fs.writeFileSync(path.join(dir, 'scenarios/timeseries.json'), `${JSON.stringify(stored, null, 2)}\n`, 'utf8')
+    assert.match(checkCashflowScenario(dir, v12State).errors.join('; '), /payback_kind/)
+    assert.match(checkCashflowScenario(dir, v13State).errors.join('; '), /payback_kind/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CashflowLevers.arDaysDelta applies only to periods with ar_days > 0 and clamps strictly to 0..365', () => {
+  const mixedAr: CashflowTimeseriesInput = {
+    schema: 'bizsim-timeseries/1',
+    currency: 'CNY',
+    period_unit: 'month',
+    horizon_periods: 3,
+    opening_cash_basis_ref: 'B-001',
+    strategies: [{
+      id: 'base',
+      periods: [
+        { t: 1, revenue: 90000, gross_margin: 0.6, fixed_opex: 20000, ar_days: 0 },
+        { t: 2, revenue: 90000, gross_margin: 0.6, fixed_opex: 20000 },
+        { t: 3, revenue: 90000, gross_margin: 0.6, fixed_opex: 20000, ar_days: 15 },
+      ],
+    }],
+  }
+
+  const baseEval = evaluateCashflowModel(mixedAr, { opening_cash: 200000 })
+  const plus15 = evaluateCashflowModel(mixedAr, { opening_cash: 200000 }, { arDaysDelta: 15 })
+  // P1 (ar_days: 0) and P2 (omitted ar_days) must be completely unaffected by arDaysDelta.
+  assert.deepEqual(plus15.strategies[0]?.series[0], baseEval.strategies[0]?.series[0])
+  assert.deepEqual(plus15.strategies[0]?.series[1], baseEval.strategies[0]?.series[1])
+  // P3 (ar_days: 15 -> 30) adds 45,000 working-capital delta compared to base.
+  const baseP3 = baseEval.strategies[0]!.series[2]!
+  const plusP3 = plus15.strategies[0]!.series[2]!
+  assert.equal(plusP3.working_capital_delta, roundCashflow2(baseP3.working_capital_delta + 45000))
+  assert.equal(plusP3.ending_cash, roundCashflow2(baseP3.ending_cash - 45000))
+
+  // Lower clamp: ar_days: 15 + (-100) clamps to 0 without throwing.
+  const clampedLow = evaluateCashflowModel(mixedAr, { opening_cash: 200000 }, { arDaysDelta: -100 })
+  const zeroAr = evaluateCashflowModel({
+    ...mixedAr,
+    strategies: [{
+      id: 'base',
+      periods: mixedAr.strategies[0]!.periods.map(p => ({ ...p, ar_days: 0 })),
+    }],
+  }, { opening_cash: 200000 })
+  assert.deepEqual(clampedLow.strategies[0]?.series, zeroAr.strategies[0]?.series)
+
+  // Upper clamp: ar_days: 350 + 100 clamps to 365 without throwing.
+  const highAr: CashflowTimeseriesInput = {
+    ...mixedAr,
+    strategies: [{
+      id: 'base',
+      periods: [1, 2, 3].map(t => ({ t, revenue: 90000, gross_margin: 0.6, fixed_opex: 20000, ar_days: 350 })),
+    }],
+  }
+  const clampedHigh = evaluateCashflowModel(highAr, { opening_cash: 200000 }, { arDaysDelta: 100 })
+  const maxAr = evaluateCashflowModel({
+    ...highAr,
+    strategies: [{
+      id: 'base',
+      periods: [1, 2, 3].map(t => ({ t, revenue: 90000, gross_margin: 0.6, fixed_opex: 20000, ar_days: 365 })),
+    }],
+  }, { opening_cash: 200000 })
+  assert.deepEqual(clampedHigh.strategies[0]?.series, maxAr.strategies[0]?.series)
+
+  // Non-finite arDaysDelta fails closed; out-of-range raw period ar_days still throws.
+  assert.throws(() => evaluateCashflowModel(mixedAr, { opening_cash: 200000 }, { arDaysDelta: Number.NaN }), /finite/)
+  assert.throws(() => evaluateCashflowModel({
+    ...mixedAr,
+    strategies: [{
+      id: 'base',
+      periods: mixedAr.strategies[0]!.periods.map((p, i) => (i === 0 ? { ...p, ar_days: 366 } : p)),
+    }],
+  }, { opening_cash: 200000 }), /0\.\.365/)
+})
+
+test('multi-period-cashflow rejects all 5 ineligible basis states across anchors/basis_refs, surfaces conditional_refs, and preserves optional assumptions_note', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cf-admit-note-'))
+  try {
+    fs.mkdirSync(path.join(dir, 'scenarios'), { recursive: true })
+    fs.mkdirSync(path.join(dir, 'basis'), { recursive: true })
+
+    const make60Periods = () => Array.from({ length: 60 }, (_, i) => ({
+      t: i + 1,
+      revenue: 50000 + i * 500,
+      gross_margin: 0.6,
+      fixed_opex: 25000,
+    }))
+    const ts: CashflowTimeseriesInput = {
+      schema: 'bizsim-timeseries/1',
+      currency: 'CNY',
+      period_unit: 'month',
+      horizon_periods: 60,
+      opening_cash_basis_ref: 'B-001',
+      safety_buffer_basis_ref: 'B-002',
+      assumptions_note: 'Linear 500 CNY/month ramp across 60 months; avoids 60 per-period B-* rows.',
+      strategies: [
+        {
+          id: 'base',
+          label: 'Base',
+          basis_refs: ['B-001'],
+          assumptions_note: 'Steady ramp without conditional marketing boost.',
+          periods: make60Periods(),
+        },
+        {
+          id: 'growth',
+          label: 'Growth',
+          basis_refs: ['B-003'],
+          assumptions_note: 'Depends on conditional B-003 monthly channel budget.',
+          periods: make60Periods(),
+        },
+      ],
+    }
+    fs.writeFileSync(path.join(dir, 'scenarios/timeseries.json'), `${JSON.stringify(ts, null, 2)}\n`, 'utf8')
+    fs.writeFileSync(path.join(dir, 'scenarios/SCENARIOS.md'), [
+      '# Scenarios',
+      '',
+      '## Scenario Matrix',
+      '',
+      '| scenario | outputs | delta | trigger | human_owner |',
+      '|---|---|---|---|---|',
+      '| base | steady 60-month ramp | 0 | margin < 50% | founder |',
+      '| growth | growth 60-month ramp | channel boost | CAC > 1.5x | cmo |',
+      '',
+    ].join('\n'), 'utf8')
+
+    // All 5 ineligible states rejected on opening_cash_basis_ref, safety_buffer_basis_ref, and strategy.basis_refs[].
+    const ineligibleCases: ReadonlyArray<readonly [string, string]> = [
+      ['missing', 'blocked'],
+      ['conflicting', 'blocked'],
+      ['stale', 'blocked'],
+      ['excluded', 'blocked'],
+      ['usable', 'blocked'],
+    ]
+    for (const [status, useMode] of ineligibleCases) {
+      for (const target of ['B-001', 'B-002', 'B-003'] as const) {
+        const items = [
+          { basis_id: 'B-001', value: 500000, unit: 'CNY', status: 'usable', use_mode: 'base' },
+          { basis_id: 'B-002', value: 100000, unit: 'CNY', status: 'usable', use_mode: 'base' },
+          { basis_id: 'B-003', value: 20000, unit: 'CNY/month', status: 'usable', use_mode: 'scenario' },
+        ].map(row => (row.basis_id === target ? { ...row, status, use_mode: useMode } : row))
+        fs.writeFileSync(path.join(dir, 'basis/basis.json'), JSON.stringify({ items }), 'utf8')
+        assert.throws(
+          () => runCashflowCalc(dir, { write: false }),
+          /ineligible/,
+          `${target} with status=${status}/use_mode=${useMode} must be rejected`,
+        )
+      }
+    }
+
+    // Conditional ref on strategy 'growth' (B-003) is surfaced cleanly without leaking onto 'base'.
+    fs.writeFileSync(path.join(dir, 'basis/basis.json'), JSON.stringify({
+      items: [
+        { basis_id: 'B-001', value: 500000, unit: 'CNY', status: 'usable', use_mode: 'base' },
+        { basis_id: 'B-002', value: 100000, unit: 'CNY', status: 'usable', use_mode: 'base' },
+        { basis_id: 'B-003', value: 20000, unit: 'CNY/month', status: 'conditional', use_mode: 'sensitivity' },
+      ],
+    }), 'utf8')
+    const calcRes = runCashflowCalc(dir, { write: true })
+    assert.deepEqual(calcRes.conditional_refs, ['B-003'])
+    assert.equal(calcRes.outputs.find(o => o.metric_id === 'base.min_cash')?.conditional_refs, undefined)
+    assert.deepEqual(calcRes.outputs.find(o => o.metric_id === 'growth.min_cash')?.conditional_refs, ['B-003'])
+
+    const v13State = { run_schema_version: 13 } as never
+    const v12State = { run_schema_version: 12 } as never
+    assert.equal(checkCashflowScenario(dir, v13State).ok, true, checkCashflowScenario(dir, v13State).errors.join('; '))
+
+    // Stored computed.conditional_refs enforced on v13+, optional on v12.
+    const stored = JSON.parse(fs.readFileSync(path.join(dir, 'scenarios/timeseries.json'), 'utf8')) as {
+      strategies: Array<{ id: string; computed: { conditional_refs?: string[] } }>
+    }
+    const growth = stored.strategies.find(s => s.id === 'growth')!
+    assert.deepEqual(growth.computed.conditional_refs, ['B-003'])
+    delete growth.computed.conditional_refs
+    fs.writeFileSync(path.join(dir, 'scenarios/timeseries.json'), `${JSON.stringify(stored, null, 2)}\n`, 'utf8')
+    assert.equal(checkCashflowScenario(dir, v12State).ok, true)
+    assert.match(checkCashflowScenario(dir, v13State).errors.join('; '), /conditional_refs/)
+
+    // Studio model preserves optional top-level & strategy-level assumptions_note cleanly.
+    const studioErrors: string[] = []
+    const studioModel = buildCashflowStudioModel(
+      dir,
+      { 'B-001': 500000, 'B-002': 100000, 'B-003': 20000 },
+      { 'B-001': 'CNY', 'B-002': 'CNY', 'B-003': 'CNY/month' },
+      studioErrors,
+    )
+    assert.deepEqual(studioErrors, [])
+    const cf = studioModel.extra?.cashflow as {
+      assumptions_note?: string
+      strategies: Array<{ id: string; assumptions_note?: string }>
+    }
+    assert.equal(cf.assumptions_note, 'Linear 500 CNY/month ramp across 60 months; avoids 60 per-period B-* rows.')
+    assert.equal(cf.strategies.find(s => s.id === 'growth')?.assumptions_note, 'Depends on conditional B-003 monthly channel budget.')
+
+    // Non-string assumptions_note fails closed.
+    fs.writeFileSync(path.join(dir, 'scenarios/timeseries.json'), `${JSON.stringify({ ...ts, assumptions_note: 42 }, null, 2)}\n`, 'utf8')
+    assert.throws(() => runCashflowCalc(dir, { write: false }), /assumptions_note must be a string/)
+
+    // H0 routing and architecture docs mention dual-sandbox selection criteria and multi-period-cashflow parity concepts.
+    const startSkill = fs.readFileSync(path.resolve('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8')
+    assert.ok(Buffer.byteLength(startSkill, 'utf8') <= 6270, `start/SKILL.md exceeds 6270 B ceiling (${Buffer.byteLength(startSkill, 'utf8')})`)
+    assert.match(startSkill, /--method multi-period-cashflow/)
+    assert.match(startSkill, /what-if/)
+    const archDoc = fs.readFileSync(path.resolve('docs/architecture/simulation-method.md'), 'utf8')
+    for (const token of ['multi-period-cashflow', 'payback_kind', 'arDaysDelta', 'assumptions_note', 'eligibleBasisForCalc']) {
+      assert.ok(archDoc.includes(token), `docs/architecture/simulation-method.md missing ${token}`)
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

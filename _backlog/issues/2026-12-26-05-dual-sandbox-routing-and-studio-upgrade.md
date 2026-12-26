@@ -71,3 +71,7 @@ type: Feature
 - why_this_many: 按 `R-049` 上限拆为算法/路由契约（`artifacts/scenarios` + `agent/orchestration`）与 Studio 投影/双沙盘交互（`cockpit/projection` + `cockpit/decision-ui`）两片 `standard` 变更。
 - not_split_because: 同属双沙盘闭环，先定共享引擎与 H0 路由，再升级 Studio 投影、双沙盘交互与示例包。
 - landing_order: cashflow-method-routing-and-parity → dual-sandbox-studio-upgrade
+
+## 落地关联
+
+- change: `cashflow-method-routing-and-parity` (proposed)

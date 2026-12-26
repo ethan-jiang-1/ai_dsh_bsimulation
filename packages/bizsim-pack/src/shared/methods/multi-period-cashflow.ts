@@ -47,6 +47,9 @@ export const CASHFLOW_METRIC_LABELS: Readonly<Record<string, string>> = {
 /** Supported uniform time granularity within one cashflow case (`R-033`: never mixed). */
 export type CashflowPeriodUnit = 'month' | 'quarter'
 
+/** Classification of a strategy's cumulative net cash recovery across the forecast horizon. */
+export type CashflowPaybackKind = 'recovered' | 'positive_from_start' | 'unrecovered'
+
 /** Input assumptions for one discrete operating period `t` (`1..horizon_periods`). */
 export interface CashflowPeriodInput {
   readonly t: number
@@ -67,6 +70,8 @@ export interface CashflowStrategyInput {
   readonly id: string
   readonly label?: string | undefined
   readonly basis_refs?: readonly string[] | undefined
+  /** Optional concise note summarizing trajectory assumptions aligned with `SCENARIOS.md`. */
+  readonly assumptions_note?: string | undefined
   readonly periods: readonly CashflowPeriodInput[]
 }
 
@@ -80,6 +85,8 @@ export interface CashflowTimeseriesInput {
   readonly safety_buffer_basis_ref?: string | undefined
   readonly opening_cash?: number | undefined
   readonly safety_buffer?: number | undefined
+  /** Optional concise note summarizing horizon-wide assumptions (avoids forcing per-period `B-*` rows). */
+  readonly assumptions_note?: string | undefined
   readonly strategies: readonly CashflowStrategyInput[]
 }
 
@@ -104,6 +111,8 @@ export interface CashflowStrategySummary {
   readonly cash_trough_period: number
   readonly peak_funding_need: number
   readonly payback_period: number | null
+  /** Recovery classification; `payback_period` is `null` unless `payback_kind === 'recovered'`. */
+  readonly payback_kind: CashflowPaybackKind
   readonly cumulative_net_cash: number
   readonly ending_cash: number
   readonly tco_total: number
@@ -114,18 +123,21 @@ export interface CashflowComputedStrategy {
   readonly id: string
   readonly label: string
   readonly basis_refs: readonly string[]
+  readonly assumptions_note?: string | undefined
   readonly series: readonly CashflowComputedPeriod[]
   readonly summary: CashflowStrategySummary
 }
 
 /**
- * Optional read-only sensitivity multipliers used by Cockpit `CashflowLab`.
- * Defaults to `1` for every lever; `revenueScale` also scales explicit `cogs` so contribution margin stays constant.
+ * Optional read-only sensitivity levers used by Cockpit `CashflowLab`.
+ * Scale levers default to `1`; `revenueScale` also scales explicit `cogs` so contribution margin stays constant.
+ * `arDaysDelta` defaults to `0`, applies only to periods with original `ar_days > 0`, and clamps to `0..365`.
  */
 export interface CashflowLevers {
   readonly revenueScale?: number | undefined
   readonly fixedCostScale?: number | undefined
   readonly capexScale?: number | undefined
+  readonly arDaysDelta?: number | undefined
 }
 
 /** Resolved numeric anchors bound from frozen `basis/basis.json`. */
@@ -149,6 +161,7 @@ export interface StudioCashflowStrategy {
   readonly id: string
   readonly label: string
   readonly basis_refs: readonly string[]
+  readonly assumptions_note?: string | undefined
   readonly periods: readonly CashflowPeriodInput[]
   readonly series: readonly CashflowComputedPeriod[]
   readonly summary: CashflowStrategySummary
@@ -164,6 +177,7 @@ export interface StudioCashflowData {
   readonly opening_cash_basis_ref: string
   readonly safety_buffer: number
   readonly safety_buffer_basis_ref?: string | undefined
+  readonly assumptions_note?: string | undefined
   readonly strategies: readonly StudioCashflowStrategy[]
 }
 
@@ -305,6 +319,16 @@ function resolvePeriodGrossProfit(
   return { grossProfit: roundCashflow2(scaledRevenue - cogs), cogs }
 }
 
+function resolvePayback(
+  dipped: boolean,
+  hadActivity: boolean,
+  paybackPeriod: number | null,
+): { readonly payback_period: number | null; readonly payback_kind: CashflowPaybackKind } {
+  if (dipped && paybackPeriod !== null) return { payback_period: paybackPeriod, payback_kind: 'recovered' }
+  if (!dipped && hadActivity) return { payback_period: null, payback_kind: 'positive_from_start' }
+  return { payback_period: null, payback_kind: 'unrecovered' }
+}
+
 function summarizeCashflowSeries(
   series: readonly CashflowComputedPeriod[],
   safetyBuffer: number,
@@ -335,18 +359,31 @@ function summarizeCashflowSeries(
     }
   }
 
-  if (!dipped && hadActivity) paybackPeriod = 1
+  const payback = resolvePayback(dipped, hadActivity, paybackPeriod)
   const safeMin = Number.isFinite(minCash) ? roundCashflow2(minCash) : 0
   const endingCash = series[series.length - 1]?.ending_cash ?? 0
   return {
     min_cash: safeMin,
     cash_trough_period: troughPeriod,
     peak_funding_need: roundCashflow2(Math.max(0, safetyBuffer - safeMin)),
-    payback_period: paybackPeriod,
+    payback_period: payback.payback_period,
+    payback_kind: payback.payback_kind,
     cumulative_net_cash: cumulativeNet,
     ending_cash: endingCash,
     tco_total: totalTco,
   }
+}
+
+function resolveOptionalNote(value: unknown, label: string): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') throw new Error(`${label} must be a string`)
+  const trimmed = value.trim()
+  return trimmed || undefined
+}
+
+function resolveAdjustedArDays(rawArDays: unknown, delta: number, where: string): number {
+  const baseDays = assertUnitDays(rawArDays, `${where}.ar_days`)
+  return baseDays > 0 ? Math.min(365, Math.max(0, baseDays + delta)) : baseDays
 }
 
 function computeCashflowStrategy(
@@ -359,6 +396,7 @@ function computeCashflowStrategy(
     readonly revenueScale: number
     readonly fixedCostScale: number
     readonly capexScale: number
+    readonly arDaysDelta: number
   },
 ): CashflowComputedStrategy {
   const rawId: unknown = strategy.id
@@ -373,6 +411,7 @@ function computeCashflowStrategy(
     }
     basisRefs.push(ref)
   }
+  const assumptionsNote = resolveOptionalNote(strategy.assumptions_note, `strategy ${id}.assumptions_note`)
   const rawPeriods: unknown = strategy.periods
   if (!Array.isArray(rawPeriods) || rawPeriods.length !== config.horizonPeriods) {
     const count = Array.isArray(rawPeriods) ? rawPeriods.length : 0
@@ -401,7 +440,7 @@ function computeCashflowStrategy(
     const fixedOpex = roundCashflow2(assertNonNegative(period.fixed_opex, `${where}.fixed_opex`) * config.fixedCostScale)
     const variableSpend = roundCashflow2(assertNonNegative(period.variable_spend ?? 0, `${where}.variable_spend`))
     const capex = roundCashflow2(assertNonNegative(period.capex ?? 0, `${where}.capex`) * config.capexScale)
-    const arDays = assertUnitDays(period.ar_days, `${where}.ar_days`)
+    const arDays = resolveAdjustedArDays(period.ar_days, config.arDaysDelta, where)
     const apDays = assertUnitDays(period.ap_days, `${where}.ap_days`)
 
     const ebitda = roundCashflow2(grossProfit - fixedOpex - variableSpend)
@@ -433,6 +472,7 @@ function computeCashflowStrategy(
     id,
     label: typeof strategy.label === 'string' && strategy.label.trim() ? strategy.label.trim() : id,
     basis_refs: basisRefs,
+    ...(assumptionsNote !== undefined ? { assumptions_note: assumptionsNote } : {}),
     series,
     summary: summarizeCashflowSeries(series, config.safetyBuffer),
   }
@@ -484,11 +524,15 @@ export function evaluateCashflowModel(
   levers: CashflowLevers = {},
 ): CashflowEvaluationResult {
   const { currency, periodUnit, horizonPeriods } = validateModelHeader(input)
+  resolveOptionalNote(input.assumptions_note, 'assumptions_note')
   const openingCash = roundCashflow2(assertFiniteNumber(anchors.opening_cash, 'opening_cash'))
   const safetyBuffer = roundCashflow2(assertNonNegative(anchors.safety_buffer ?? 0, 'safety_buffer'))
   const revenueScale = assertScaleFactor(levers.revenueScale, 'levers.revenueScale')
   const fixedCostScale = assertScaleFactor(levers.fixedCostScale, 'levers.fixedCostScale')
   const capexScale = assertScaleFactor(levers.capexScale, 'levers.capexScale')
+  const arDaysDelta = levers.arDaysDelta === undefined
+    ? 0
+    : assertFiniteNumber(levers.arDaysDelta, 'levers.arDaysDelta')
 
   const seen = new Set<string>()
   const strategies: CashflowComputedStrategy[] = []
@@ -501,6 +545,7 @@ export function evaluateCashflowModel(
       revenueScale,
       fixedCostScale,
       capexScale,
+      arDaysDelta,
     })
     if (seen.has(computed.id)) {
       throw new Error(`duplicate strategy id in scenarios/timeseries.json: ${computed.id}`)

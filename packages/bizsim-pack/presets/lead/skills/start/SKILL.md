@@ -26,6 +26,7 @@ Create nothing before human confirmation. Pre-case CLI (never probe `which bsim`
 3. **Extract & resolve settings**: question, horizon, SM/FC/DP, owner, non-goals, risk posture, top 3 unknowns. From `<workspace>/runs/_run-settings.json`:
    - `locale` (`zh`/`en`) sets delivery language (`--language > locale > zh`; warn at H0 on fallback).
    - `pace`: `fast`→`quick_review`, `medium`→`stress_test`, `slow`→`decision_review`, `auto`→derive + reason. Copy `evidence` (`bp_only`/`public_research`/`internal_data`/`named_human`) and `output` (`brief`/`one_pager`/`board_memo`) verbatim (`auto`→derive); `custom`: closest legal enum + `note`. Derive `family`; flag unresolvable values before the `frame` gate.
+   - Sandbox method: `multi-period-cashflow` for 3–60 month/quarter ramp-up, phased CapEx, cash trough, `ar_days`/`ap_days` lag, or strategy TCO; otherwise default `what-if` (single-period unit economics/runway/payback).
 
 4. **Kickoff briefing**, then **Ask one H0 card** (findings before card; <= 12 lines, delivery language):
    - `你要拍板的是` / `You decide`: one sentence. `我先看到的` / `What I see first`: 1-2 findings with number/source (or none), plus a one-line plain-language readability receipt (blind spots/unparsed/truncation + invite figures or continue; when clean: 「文本与原生图表均已完整读取」 / "Text and native charts read cleanly").
@@ -35,7 +36,7 @@ Create nothing before human confirmation. Pre-case CLI (never probe `which bsim`
    **Ask one H0 card**: question, boundaries, pace + reason, language, `header` 确认问题 / "Frame" (never `H0`), posture (`evidence`, `output`, `note`), research preview, BP summary + gaps, Confirm option (recommended first), and stop option last. Never pass `timeout` to `ask_user_question`. On stop: state gaps, create nothing, close goal (`update_goal complete`, `"H0 stopped; no case"`) in a goal round or direct human turn.
 
 5. **On confirm, create once** (no Basis work yet):
-   - Inbox: `--inbox <workspace>/runs/_inbox-<id>` freezes `input/BP.md` + `input/materials/` atomically. Run `<cli> init --workspace <workspace> --slug <slug> [--inbox ... | --bp <tempFile>] --type <resolved> --question "<question>"` (`--language zh|en` only on override; delete temp `--bp` after init).
+   - Inbox: `--inbox <workspace>/runs/_inbox-<id>` freezes `input/BP.md` + `input/materials/` atomically. Run `<cli> init --workspace <workspace> --slug <slug> [--inbox ... | --bp <tempFile>] --type <resolved> [--method multi-period-cashflow] --question "<question>"` (`--language zh|en` only on override; omit `--method` for `what-if`; delete temp `--bp` after init).
    - First set the session working directory to `<workspace>/runs/case-<slug>` via `bizsim_enter_case` (emits `workspace-root/change` for bind/trace), then `./bin/bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"`.
    - Write full `frame/GOAL.md` (`## Run posture`), run `./bin/bsim decide <run> --type frame_run --option confirm`, `./bin/bsim check <run> --gate frame`, `./bin/bsim advance <run> --to framed`.
    - First `todo_write`: the five stage names (plain words, no `B-*`/`PEV`/`publish`), updated per stage. Inform user and load `basis`.
