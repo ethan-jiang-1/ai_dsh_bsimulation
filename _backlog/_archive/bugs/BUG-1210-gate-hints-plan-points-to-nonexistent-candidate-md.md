@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-26
 severity: P1
 source: audit
 fix: gate-hints-plan-and-skill-contract-parity
 family: doc-runtime-parity-gap
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:2f74c108-5a3d-4968-b147-047c93fbc672
+review_note: per-card backlog:prove-red RED/GREEN verified for BUG-1210 and BUG-1211; surface:record, surface-audit, test:spec, test:e2e, test:evidence, test:checks, eval self-check PASS; subagent:2f74c108-5a3d-4968-b147-047c93fbc672 APPROVED
 ---
 
 # BUG-1210: gate-hints-plan-points-to-nonexistent-candidate-md

@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-26
 severity: P1
 source: audit
 fix: gate-hints-plan-and-skill-contract-parity
 family: doc-runtime-parity-gap
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:2f74c108-5a3d-4968-b147-047c93fbc672
+review_note: pnpm backlog:prove-red BUG-1211-skill-and-scaffold-order-method-journal-drift RED GREEN
 ---
 
 # BUG-1211: skill-and-scaffold-order-method-journal-drift
