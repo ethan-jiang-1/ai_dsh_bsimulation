@@ -67,7 +67,7 @@ test('the synthesize skill restricts the candidate route to decision_review', ()
 test('deriveGateHints plan default names candidates/C*/PLAN.md and every default hint matches a real case artifact', () => {
   const planHints = deriveGateHints('plan', ['generic plan error'])
   assert.equal(planHints[0]?.file, 'candidates/C*/PLAN.md')
-  const gates = ['frame', 'basis', 'sources', 'brief', 'scenario', 'final', 'plan', 'authorize', 'review', 'pev', 'assessment', 'record', 'pack'] as const
+  const gates = ['frame', 'basis', 'sources', 'brief', 'scenario', 'final', 'plan', 'authorize', 'review', 'pev', 'assessment', 'panel', 'structure', 'trace', 'record', 'pack'] as const
   for (const gate of gates) {
     const hints = deriveGateHints(gate, [`generic ${gate} error`])
     assert.ok(hints.length > 0, `expected default hint for gate ${gate}`)
@@ -84,8 +84,9 @@ test('shipped skills, method-library, simulate/PEV order, critic inputs, and jou
 
   const simulate = read('packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md')
   const synthesize = read('packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md')
-  assert.match(simulate, /draft `assessment\/ASSESSMENT\.md` and `assessment\/DECISIONS\.md` before/i, 'simulate must draft assessment before PEV-A validation')
+  assert.match(simulate, /draft `assessment\/ASSESSMENT\.md`(?:\s*\(from `assessment\/ASSESSMENT\.template\.md`\))? and `assessment\/DECISIONS\.md` before/i, 'simulate must draft assessment before PEV-A validation')
   assert.match(synthesize, /finalize.*drafted.*assessment|existing draft/i, 'synthesize must align with finalizing drafted assessment')
+  assert.doesNotMatch(synthesize, /Copy `assessment\/ASSESSMENT\.template\.md`/i, 'synthesize must not instruct copying the blank template over the drafted assessment')
 
   const criticPreset = read('packages/bizsim-pack/presets/critic/preset.patch.yml')
   const redTeam = read('packages/bizsim-pack/presets/critic/skills/red-team/SKILL.md')
@@ -94,11 +95,11 @@ test('shipped skills, method-library, simulate/PEV order, critic inputs, and jou
 
   const journal = read('packages/bizsim-pack/scaffold/templates/run/journal.md')
   const owners = read('packages/bizsim-pack/scaffold/templates/run/reference/OWNERS.md')
-  assert.doesNotMatch(journal, /newest on top|any role/i)
+  assert.doesNotMatch(journal, /newest on top|prepended|at the top|any role/i)
   assert.match(journal, /Lead.*bsim|bsim.*Lead/i)
-  assert.match(journal, /bottom|end/i)
+  assert.match(journal, /\bbottom\b/i)
   assert.doesNotMatch(owners, /\| `journal\.md` \| any role/i)
-  assert.match(owners, /\| `journal\.md` \|[^\n]*Lead[^\n]*bsim|bsim[^\n]*Lead/i)
+  assert.match(owners, /\| `journal\.md` \|[^\n]*(?:Lead[^\n]*bsim|bsim[^\n]*Lead)/i)
 
   const start = read('packages/bizsim-pack/presets/lead/skills/start/SKILL.md')
   const intake = read('packages/bizsim-pack/presets/lead/skills/intake/SKILL.md')

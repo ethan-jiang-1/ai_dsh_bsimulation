@@ -25,14 +25,14 @@ prepared before PEV-A validation; its header carries the current
 7. Panel consensus, dissent, conditions, unanswered questions.
 8. Human decisions needed.
 
-Write `assessment/DECISIONS.md` with the D-* register. Only accepted/revised
+Finalize the drafted `assessment/DECISIONS.md` D-* register. Only accepted/revised
 D-IDs support settled conclusions; draft D-IDs stay visibly draft. A `## Core
 conclusion` citation must be a settled D-ID.
 
 For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
 
 1. Write `assessment/DECISION.json` from `assessment/DECISION.template.json` (replace every `<...>`): `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`, `provenance`. Row keys: `against.dissent[]` (`lens`, `claim`, `what_would_resolve`), `against.red_team[]` (`failure_mode`, `kill_criterion`), `change[]` (`current`, `source` or `reason`; v13+ links: `metric_id`/`scenario_id`/`strategy_id`/`formula_ref`), `gaps[]` (omit duplicate `route_kind:` in `route`; v13+ `basis_ref`). Decisions go in `provenance.decisions_recorded`. Run `./bin/bsim brief <run> --sync-facts` to sync objective Basis/scenario/panel/PEV facts without overwriting judgments, keeping units, periods, and formulas honest.
-2. Copy `assessment/ASSESSMENT.template.md` (with the `## Decision brief` markers below), then run `./bin/bsim brief <run> --write` (re-run after H1/H2):
+2. Ensure the drafted `assessment/ASSESSMENT.md` carries the `## Decision brief` markers from `assessment/ASSESSMENT.template.md` below (preserve the draft; do not copy a blank template over it), then run `./bin/bsim brief <run> --write` (re-run after H1/H2):
 
    ```markdown
    <!-- bizsim:brief:start -->
