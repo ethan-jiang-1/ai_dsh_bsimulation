@@ -29,17 +29,22 @@ export function workspaceArgError(workspaceArg: string | null | undefined): stri
 }
 
 /**
- * @returns null when the chip matches or cannot be read; otherwise the refusal
- * text. A full path on the chip is compared by basename, matching the page.
+ * @returns null when no workspace is asserted or the chip cannot be read (`null`/
+ * `undefined`). Empty/whitespace-only chip text fails closed because the page
+ * rendered a blank chip rather than the requested workspace. Full paths on the
+ * chip are compared by basename, matching the page.
  */
 export function workspaceChipError(
   workspaceArg: string | null | undefined,
   chipText: string | null | undefined,
 ): string | null {
-  if (!workspaceArg || !chipText) return null
+  if (!workspaceArg || chipText === null || chipText === undefined) return null
   const expected = path.basename(path.resolve(workspaceArg))
   const actual = chipText.trim()
-  if (!actual || path.basename(actual) === expected) return null
+  if (actual === '') {
+    return `workspace chip is empty; expected ${expected}; select it in the page or omit --workspace`
+  }
+  if (path.basename(actual) === expected) return null
   return `workspace not selected: page shows ${JSON.stringify(actual)}, expected ${expected}; select it in the page or omit --workspace`
 }
 

@@ -38,11 +38,12 @@ import {
   launchChromeForCdp,
   launchDshServer,
   optionalFlag,
-  portFree,
   readNumber,
   readRecord,
   readStringArray,
   readTextOrNull,
+  resolveChromeBin,
+  resolveProbePorts,
   sleep,
   stopGroup,
   waitForCdpHttp,
@@ -53,8 +54,10 @@ import {
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
-const port = Number(flag('--port', '3167'))
-const cdpPort = Number(flag('--cdp-port', '9239'))
+const explicitPort = optionalFlag('--port')
+const explicitCdpPort = optionalFlag('--cdp-port')
+let port = explicitPort ? Number(explicitPort) : 0
+let cdpPort = explicitCdpPort ? Number(explicitCdpPort) : 0
 const workspace = optionalFlag('--workspace')
 const sessionTitle = optionalFlag('--session')
 const expect = flag('--expect', '完整决策简报|Full Decision Brief|FINAL')
@@ -80,9 +83,7 @@ if (replayReport) {
   const replay = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { cwd: ROOT, stdio: 'inherit' })
   process.exit(replay.status ?? 1)
 }
-const chromeBin = flag('--chrome', process.env.CHROME_PATH ?? process.env.CHROME_BIN ?? (process.platform === 'darwin'
-  ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  : process.platform === 'win32' ? 'chrome.exe' : 'google-chrome'))
+const chromeBin = resolveChromeBin(flag('--chrome', ''))
 
 /** A full-page screenshot: the clip rectangle and the base64 payload. */
 interface FullPageShot {
@@ -202,8 +203,8 @@ try {
   if (workspaceError) throw new Error(workspaceError)
   if (!explicitHome) ensureE2eHome({ root: ROOT, dshBin })
   fs.mkdirSync(path.dirname(out), { recursive: true })
-  if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`)
-  if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} is in use; pass --cdp-port <free port>`)
+  ;({ port, cdpPort } = await resolveProbePorts(explicitPort, explicitCdpPort))
+  report.ports = { port, cdpPort }
 
   server = launchDshServer({ root: ROOT, profile, port, overlays, dshHome, dshBin, workspace })
   const url = await waitForTokenUrl(server)

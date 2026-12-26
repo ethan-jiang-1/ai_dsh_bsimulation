@@ -10,8 +10,9 @@ DSH-native L3.5 BizSim multi-agent stage-slice evaluation harness over `@deepsee
 | `oracle.ts` | `diffWorkspaceSnapshots` (`Rc`/`Mb=0`), zero-tolerance Minefields, Retry-Masking, ECG, `gradeTrial`, `selfCheckOracle` |
 | `organic.ts` | Track switcher (`legacy` / `organic`) with independent `evalSetSha`, `explain-the-number` oracle, and `gradeTrialForTrack` |
 | `skill-read.ts` | Fail-closed live transcript verification for genuine `skill` / `SKILL.md` read events (ignores `skill-catalog`) |
-| `stats.ts` | Unbiased `passAtK`/`passPowK`, RE-04 triple manifest guard, ITT vs per-protocol metrics, spread (`median`/`iqr`/`stability`), `limiter` attribution, `summarizeTrialUsage`, `compareEvalRuns` |
-| `run.ts` | CLI runner: `--list`, `--self-check` (keyless), `--compare`, `--track`, `--pack-dir`, `--variant`, `--ablate`, `--pilot`, per-trial crash isolation, and credentialed DSH Web-host runner (graceful `SKIP` when key absent) |
+| `stats.ts` | Unbiased `passAtK`/`passPowK`, RE-04 triple manifest guard, ITT vs per-protocol metrics, spread (`median`/`iqr`/`stability`), `limiter` attribution, `summarizeTrialUsage`, `manifestParityErrors`, `compareEvalRuns` |
+| `blind-ab.ts` | Human pairwise blind A/B export bundle (`--export-blind-ab`), seeded deterministic randomization, `scanBlindBundleForLeaks`, external mode-`0600` answer key, and tamper-evident `recordBlindVerdict`/`verifyBlindVerdictLock` |
+| `run.ts` | CLI runner: `--list`, `--self-check` (keyless, graceful abort watchdog), `--compare`, `--export-blind-ab`, `--track`, `--pack-dir`, `--variant`, `--ablate`, `--pilot`, per-trial crash isolation, and credentialed DSH Web-host runner (graceful `SKIP` when key absent) |
 
 ```sh
 pnpm probe:eval -- --list
@@ -19,6 +20,8 @@ pnpm probe:eval -- --list --track organic
 pnpm probe:eval -- --self-check
 pnpm probe:eval -- --self-check --track organic
 pnpm probe:eval -- --self-check --self-check-timeout 120000   # budget in ms; default 240000
+pnpm probe:eval -- --compare <base.json> <cand.json>
+pnpm probe:eval -- --export-blind-ab <first.json> <second.json> --blind-out <dir> [--key-out <path>] [--seed <n>]
 pnpm probe:eval                         # skips exit 0 if uncredentialed
 ```
 

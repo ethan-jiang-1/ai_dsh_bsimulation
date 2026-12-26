@@ -8,10 +8,8 @@
  * geometry + disk state + inspector Cordis tree + console/boot diagnostics).
  */
 import fs from 'node:fs'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
 import WebSocket from 'ws'
 import { formatScalar, repoRoot } from '../../checks/gates/lib.ts'
 import { resolveInstalledDshBin } from '../../checks/release/smoke-run.ts'
@@ -19,7 +17,10 @@ import { assertIsolatedHome } from '../../tools/dev/lib/dev-instance.ts'
 import { redactIncidentText, redactIncidentValue } from '../analyze/dev-incident.ts'
 import { evaluateDockAlignment, evaluatePopoverBounds } from './dom-replay-geometry.ts'
 import { fetchInspectorSnapshot } from './inspector-dump.ts'
-import { connectPage, parseSetCookies, readNumber, readRecord, sleep, stopGroup, type CdpPage } from './shared.ts'
+import { allocateFreePort, killProcessGroup, resolveChromeBin, spawnDetached } from './runtime-hygiene.ts'
+import { connectPage, parseSetCookies, readNumber, readRecord, sleep, type CdpPage } from './shared.ts'
+
+export { allocateFreePort, resolveChromeBin }
 
 
 /** A rectangle as a browser reports it. */
@@ -159,35 +160,6 @@ export interface ExploratorySessionOptions {
   timeoutMs?: number
 }
 
-/** Locate Chrome executable across CLI flag, env, and OS defaults. */
-export function resolveChromeBin(explicit = ''): string {
-  const candidate = explicit
-    || process.env.CHROME_PATH
-    || process.env.CHROME_BIN
-    || (process.platform === 'darwin'
-      ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-      : process.platform === 'win32'
-        ? 'chrome.exe'
-        : 'google-chrome')
-  return candidate
-}
-
-/** Atomically probe an ephemeral loopback port. */
-export function allocateFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer()
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address()
-      const port = typeof addr === 'object' && addr ? addr.port : 0
-      server.close((err) => {
-        if (err) reject(err)
-        else resolve(port)
-      })
-    })
-  })
-}
-
 /**
  * Start an isolated DSH Web server (`--port 0 --no-open`) against an isolated
  * `DSH_HOME`, optionally mounting `experimental-inspector` via `--patch`.
@@ -221,28 +193,24 @@ export async function startIsolatedDsh({
   const cmdArgs = resolvedBin ? args : ['--import', 'tsx/esm', path.join(root, 'vendor/dsh/apps/cli/src/bin.ts'), ...args]
   const env = { ...process.env, ...extraEnv, DSH_HOME: resolvedHome }
 
-  const child = spawn(command, cmdArgs, {
+  const child = spawnDetached(command, cmdArgs, {
     cwd: root,
     env,
-    detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const stdout = child.stdout
   const stderr = child.stderr
-  stdout.setEncoding('utf8')
-  stderr.setEncoding('utf8')
+  if (!stdout || !stderr) throw new Error('DSH process has no stdio pipes')
   let output = ''
-  const spawnGuard: { error: Error | null } = { error: null }
-  child.on('error', (err) => { spawnGuard.error = err })
-  stdout.on('data', (chunk: string | Buffer) => { output += typeof chunk === 'string' ? chunk : chunk.toString('utf8') })
-  stderr.on('data', (chunk: string | Buffer) => { output += typeof chunk === 'string' ? chunk : chunk.toString('utf8') })
+  child.stdout?.on('data', (chunk: string | Buffer) => { output += typeof chunk === 'string' ? chunk : chunk.toString('utf8') })
+  child.stderr?.on('data', (chunk: string | Buffer) => { output += typeof chunk === 'string' ? chunk : chunk.toString('utf8') })
 
   const deadline = Date.now() + timeoutMs
   let tokenUrl: string | null = null
   let inspectorUrl: string | null = null
   try {
     while (Date.now() < deadline) {
-      if (spawnGuard.error) throw spawnGuard.error
+      if (child.spawnError) throw child.spawnError
       if (child.exitCode !== null) {
         throw new Error(`DSH exited early (${child.exitCode}): ${output.slice(-600)}`)
       }
@@ -266,10 +234,10 @@ export async function startIsolatedDsh({
       inspectorUrl,
       redactedUrl: redactIncidentText(tokenUrl),
       outputTail: () => redactIncidentText(output.slice(-1500)),
-      stop: () => stopGroup(child),
+      stop: () => killProcessGroup(child),
     }
   } catch (err) {
-    await stopGroup(child)
+    await killProcessGroup(child)
     throw err
   }
 }
@@ -346,7 +314,7 @@ export async function launchHeadlessChrome({
   const profileDir = userDataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-explore-chrome-'))
   fs.mkdirSync(profileDir, { recursive: true })
 
-  const child = spawn(chromeBin, [
+  const child = spawnDetached(chromeBin, [
     '--headless=new',
     '--disable-gpu',
     '--no-sandbox',
@@ -355,13 +323,11 @@ export async function launchHeadlessChrome({
     `--remote-debugging-port=${requestedPortArg}`,
     `--user-data-dir=${profileDir}`,
     'about:blank',
-  ], { detached: true, stdio: ['ignore', 'ignore', 'pipe'] })
+  ], { stdio: ['ignore', 'ignore', 'pipe'] })
   const stderr = child.stderr
-  stderr.setEncoding('utf8')
+  if (!stderr) throw new Error('Chrome process has no stderr pipe')
   let stderrTail = ''
-  const spawnGuard: { error: Error | null } = { error: null }
   let boundPort = explicitPort
-  child.on('error', (err) => { spawnGuard.error = err })
   stderr.on('data', (chunk: string | Buffer) => {
     stderrTail = `${stderrTail}${typeof chunk === 'string' ? chunk : chunk.toString('utf8')}`.slice(-2000)
     if (!boundPort) {
@@ -381,7 +347,7 @@ export async function launchHeadlessChrome({
     const deadline = Date.now() + timeoutMs
     let target = false
     while (Date.now() < deadline && !target) {
-      if (spawnGuard.error) throw spawnGuard.error
+      if (child.spawnError) throw child.spawnError
       if (child.exitCode !== null) {
         throw new Error(`Chrome exited early (${child.exitCode}): ${stderrTail}`)
       }
@@ -484,7 +450,7 @@ export async function launchHeadlessChrome({
           socket.close()
         }
       } catch { /* ignore */ }
-      await stopGroup(child)
+      await killProcessGroup(child)
       if (tempProfile) {
         fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 50 })
       }
@@ -517,7 +483,7 @@ export async function launchHeadlessChrome({
     }
   } catch (err) {
     try { page?.ws.close() } catch { /* ignore */ }
-    await stopGroup(child)
+    await killProcessGroup(child)
     if (tempProfile) fs.rmSync(profileDir, { recursive: true, force: true })
     throw err
   }

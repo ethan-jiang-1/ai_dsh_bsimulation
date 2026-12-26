@@ -6,21 +6,21 @@
  * independent scripts).
  */
 import fs from 'node:fs'
-import net from 'node:net'
 import path from 'node:path'
-import { spawn, type ChildProcess } from 'node:child_process'
+import { type ChildProcess } from 'node:child_process'
 import WebSocket from 'ws'
 import { formatScalar } from '../../checks/gates/lib.ts'
 import { redactIncidentText } from '../analyze/dev-incident.ts'
 import { isBootWarning } from './report.ts'
+import { allocateFreePort, allocateFreePorts, isLoopbackPortFree, killProcessGroup, resolveChromeBin, resolveProbePorts, spawnDetached, type DetachedChild } from './runtime-hygiene.ts'
+
+export { allocateFreePort, allocateFreePorts, killProcessGroup, resolveChromeBin, resolveProbePorts, spawnDetached }
 
 /** One parsed JSON object, read field by field. */
 export type JsonRecord = Record<string, unknown>
 
 /** A child process plus the asynchronous spawn error Node reports. */
-export interface ProbeChild extends ChildProcess {
-  spawnError: Error | null
-}
+export type ProbeChild = DetachedChild
 
 /** A WebSocket frame listener argument; every variant normalizes to text. */
 export type RawFrame = unknown
@@ -114,14 +114,7 @@ export function hasFlag(name: string, argv: readonly string[] = process.argv): b
 }
 
 /** Probe whether an ephemeral loopback port can be bound. */
-export function portFree(value: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const server = net.createServer()
-    server.once('error', () => { resolve(false) })
-    server.once('listening', () => server.close(() => { resolve(true) }))
-    server.listen(value, '127.0.0.1')
-  })
-}
+export const portFree = isLoopbackPortFree
 
 /** Spawn one detached process group whose stdout/stderr the probe accumulates. */
 export function spawnGroup(
@@ -129,51 +122,19 @@ export function spawnGroup(
   args: string[],
   options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ): ProbeChild {
-  const child = spawn(command, args, { ...options, detached: true, stdio: ['ignore', 'pipe', 'pipe'] }) as ProbeChild
+  const child = spawnDetached(command, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] })
   if (!child.stdout || !child.stderr) throw new Error(`${path.basename(command)} has no stdio pipes`)
-  const stdout = child.stdout
-  const stderr = child.stderr
-  stdout.setEncoding('utf8')
-  stderr.setEncoding('utf8')
-  child.spawnError = null
-  child.on('error', (error) => { child.spawnError = error })
   return child
 }
 
 /** Terminate a spawned process group and wait until it is gone. */
 export async function stopGroup(child: ChildProcess | null, graceMs = 3000): Promise<void> {
-  if (!child || child.exitCode !== null || child.signalCode !== null) return
-  const pid = child.pid
-  if (pid === undefined) return
-  const exited = new Promise(resolve => child.once('exit', resolve))
-  try {
-    process.kill(-pid, 'SIGTERM')
-  } catch {
-    try { child.kill('SIGTERM') } catch { /* already dead */ }
-  }
-  const timer = setTimeout(() => {
-    try {
-      process.kill(-pid, 'SIGKILL')
-    } catch {
-      try { child.kill('SIGKILL') } catch { /* already dead */ }
-    }
-  }, graceMs)
-  timer.unref()
-  await exited
-  clearTimeout(timer)
+  await killProcessGroup(child, graceMs)
 }
 
-/** Terminate Chrome directly (it is not spawned into a process group). */
+/** Terminate Chrome and its descendant process group cleanly. */
 export async function stopChrome(child: ChildProcess, graceMs = 2000): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return
-  const exited = new Promise(resolve => child.once('exit', resolve))
-  try { child.kill('SIGTERM') } catch { /* gone */ }
-  const timer = setTimeout(() => {
-    try { child.kill('SIGKILL') } catch { /* gone */ }
-  }, graceMs)
-  timer.unref()
-  await exited
-  clearTimeout(timer)
+  await killProcessGroup(child, graceMs)
 }
 
 /** Read the printed DSH token URL from a server's streamed output. */

@@ -14,14 +14,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import vm from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import WebSocket from 'ws'
 import { formatScalar } from '../../checks/gates/lib.ts'
 import { writeProbeReport } from './report.ts'
-import { flag, rawText, readRecord, sleep, stopChrome } from './shared.ts'
+import { flag, killProcessGroup, rawText, readRecord, resolveChromeBin, sleep, spawnDetached } from './shared.ts'
 import {
   AnchoredPanelsMetrics,
   CasesMobileMetrics,
@@ -202,9 +201,7 @@ if (!['zh', 'en'].includes(active)) throw new Error(`--locale must be zh or en, 
 // time, so every run claimed a duration of ~1ms and the number could never be
 // used to tell a slow run from a fast one.
 const startedAt = Date.now()
-const chromeBin = flag('--chrome', process.env.CHROME_PATH ?? process.env.CHROME_BIN ?? (process.platform === 'darwin'
-  ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  : process.platform === 'win32' ? 'chrome.exe' : 'google-chrome'))
+const chromeBin = resolveChromeBin(flag('--chrome', ''))
 
 function resolveReact(): { react: ReactModule; reactDom: string } {
   const rootReq = createRequire(path.join(ROOT, 'package.json'))
@@ -479,14 +476,14 @@ async function withChromeSession<T>(fn: (session: ChromeSession) => Promise<T>):
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-chrome-'))
   const stderrChunks: string[] = []
   let boundPort = 0
-  const child = spawn(chromeBin, [
+  const child = spawnDetached(chromeBin, [
     '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
     '--remote-debugging-port=0',
     `--user-data-dir=${profile}`,
     'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] })
   const stderr = child.stderr
-  stderr.setEncoding('utf8')
+  if (!stderr) throw new Error('Chrome process has no stderr pipe')
   stderr.on('data', (chunk: string | Buffer) => {
     stderrChunks.push(typeof chunk === 'string' ? chunk : chunk.toString('utf8'))
     if (!boundPort) {
@@ -494,15 +491,13 @@ async function withChromeSession<T>(fn: (session: ChromeSession) => Promise<T>):
       if (m) boundPort = Number(m[1])
     }
   })
-  const spawnGuard: { error: Error | null } = { error: null }
-  child.on('error', (err) => { spawnGuard.error = err })
 
   let ws: WebSocket | null = null
   try {
     const deadline = Date.now() + Math.min(timeoutMs, 30000)
     let page: { webSocketDebuggerUrl: string } | null = null
     while (Date.now() < deadline && !page) {
-      if (spawnGuard.error) throw spawnGuard.error
+      if (child.spawnError) throw child.spawnError
       if (child.exitCode !== null) {
         throw new Error(`Chrome exited early (${child.exitCode}): ${stderrChunks.join('').slice(-400)}`)
       }
@@ -630,7 +625,7 @@ async function withChromeSession<T>(fn: (session: ChromeSession) => Promise<T>):
         ws.close()
       }
     } catch { /* ignore */ }
-    await stopChrome(child)
+    await killProcessGroup(child)
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 50 })
   }
 }

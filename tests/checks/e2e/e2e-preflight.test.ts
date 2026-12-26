@@ -19,6 +19,13 @@ test('a named workspace must exist and be a directory', () => {
 test('a stale page workspace is refused before the turn', () => {
   assert.equal(workspaceChipError(null, 'case-a'), null)
   assert.equal(workspaceChipError('runs/case-a', null), null)
+  assert.equal(workspaceChipError('runs/case-a', undefined), null)
+  const emptyChip = workspaceChipError('runs/case-a', '')
+  assert.ok(emptyChip)
+  assert.match(emptyChip, /workspace chip is empty/i)
+  const whitespaceChip = workspaceChipError('runs/case-a', '   \t\n  ')
+  assert.ok(whitespaceChip)
+  assert.match(whitespaceChip, /workspace chip is empty/i)
   assert.equal(workspaceChipError('runs/case-a', 'case-a'), null)
   assert.equal(workspaceChipError('runs/case-a/', 'case-a'), null)
   assert.equal(workspaceChipError('/tmp/cases/case-a', '/tmp/cases/case-a'), null)

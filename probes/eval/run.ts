@@ -9,7 +9,7 @@
  *                             exit 0 pass, 1 blocked, 3 inconclusive (drop inside the noise band)
  *   [default]                 Run selected slices via DSH Web host composition (skips exit 0 if uncredentialed)
  */
-import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { execFileSync, type ChildProcess } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -33,6 +33,8 @@ import {
   type EvalCase,
   type EvalHygieneResult,
 } from './fixtures.ts'
+import { exportBlindAbBundle } from './blind-ab.ts'
+import { killProcessGroup, spawnDetached } from '../e2e/runtime-hygiene.ts'
 import { selfCheckOracle, type GradeTrialResult, type SelfCheckOracleResult } from './oracle.ts'
 import {
   computeEvalSetShaForTrack,
@@ -71,6 +73,10 @@ Options:
   --self-check               Run keyless Oracle, slice Gold/No-op, and DSH replay smoke checks
   --compare <base> <cand>    Compare baseline vs candidate eval report JSON files
                              (exit 0 pass, 1 blocked, 3 inconclusive: a drop inside the noise band)
+  --export-blind-ab <a> <b>  Export anonymized human pairwise blind A/B review bundle
+  --blind-out <dir>          Output directory for blind bundle (key written outside this dir)
+  --key-out <path>           Optional external answer-key path (default: <blind-out>.key.json)
+  --seed <n>                 Deterministic integer seed for blind A/B pair/slot randomization
   --track <legacy|organic>   Slice track (default: legacy; independent evalSetSha per track)
   --pack-dir <dir>           Alternate bizsim-pack directory to evaluate
   --variant <name>           Experiment arm label recorded in report manifest
@@ -151,24 +157,81 @@ function resolvedDshNodeArgs(extraArgs: readonly string[], preferSourceCli = fal
   return ['--import', 'tsx/esm', SOURCE_DSH_BIN, ...extraArgs]
 }
 
-function runDshSetup(
+async function sleepOrAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error('aborted')
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      reject(signal?.reason instanceof Error ? signal.reason : new Error('aborted'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+async function runDshSetup(
   env: NodeJS.ProcessEnv,
   extraArgs: readonly string[],
-): void {
-  const res = spawnSync(process.execPath, resolvedDshNodeArgs(extraArgs), {
+  options: { readonly signal?: AbortSignal | undefined; readonly timeoutMs?: number | undefined } = {},
+): Promise<void> {
+  const timeoutMs = options.timeoutMs ?? 30_000
+  const child = spawnDetached(process.execPath, resolvedDshNodeArgs(extraArgs), {
     cwd: REPO_ROOT,
     env,
-    encoding: 'utf8',
-    timeout: 30_000,
+    stdio: ['ignore', 'pipe', 'pipe'],
   })
-  if (res.status !== 0) {
-    throw new Error(`dsh ${extraArgs.join(' ')} failed (${res.status}): ${(res.stderr || res.stdout || '').slice(0, 400)}`)
+  let stdout = ''
+  let stderr = ''
+  child.stdout?.on('data', (chunk: Buffer | string) => { stdout += String(chunk) })
+  child.stderr?.on('data', (chunk: Buffer | string) => { stderr += String(chunk) })
+  const status = { aborted: false, timedOut: false }
+  let timer: NodeJS.Timeout | undefined
+  const onAbort = (): void => {
+    status.aborted = true
+    void killProcessGroup(child, 500)
+  }
+  options.signal?.addEventListener('abort', onAbort, { once: true })
+  try {
+    if (options.signal?.aborted) {
+      status.aborted = true
+      await killProcessGroup(child, 500)
+      throw options.signal.reason instanceof Error ? options.signal.reason : new Error('aborted')
+    }
+    timer = setTimeout(() => {
+      status.timedOut = true
+      void killProcessGroup(child, 500)
+    }, timeoutMs)
+    timer.unref()
+    const exitCode = await new Promise<number | null>((resolve, reject) => {
+      child.once('error', reject)
+      child.once('close', (code) => { resolve(code) })
+    })
+    if (status.aborted) {
+      throw options.signal?.reason instanceof Error ? options.signal.reason : new Error('aborted')
+    }
+    if (status.timedOut) {
+      throw new Error(`dsh ${extraArgs.join(' ')} timed out after ${timeoutMs}ms`)
+    }
+    if (exitCode !== 0) {
+      throw new Error(`dsh ${extraArgs.join(' ')} failed (${exitCode}): ${(stderr || stdout).slice(0, 400)}`)
+    }
+  } finally {
+    if (timer) clearTimeout(timer)
+    options.signal?.removeEventListener('abort', onAbort)
+    await killProcessGroup(child, 1000)
   }
 }
 
-function setupIsolatedBizSimWebHome(env: NodeJS.ProcessEnv, packDir: string = PACK_DIR): void {
-  runDshSetup(env, ['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'])
-  runDshSetup(env, ['plugin', '--profile', 'bizsim', 'add', `link:${packDir}`])
+async function setupIsolatedBizSimWebHome(
+  env: NodeJS.ProcessEnv,
+  packDir: string = PACK_DIR,
+  options: { readonly signal?: AbortSignal | undefined; readonly timeoutMs?: number | undefined } = {},
+): Promise<void> {
+  await runDshSetup(env, ['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], options)
+  await runDshSetup(env, ['plugin', '--profile', 'bizsim', 'add', `link:${packDir}`], options)
 }
 
 function writeBizSimWebPatch(
@@ -215,32 +278,24 @@ async function waitForTokenUrl(
   child: { readonly exitCode: number | null },
   output: () => string,
   timeoutMs = 30_000,
+  signal?: AbortSignal,
 ): Promise<string> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error('aborted')
     const match = output().match(/http:\/\/127\.0\.0\.1:[0-9]+\/\?token=[A-Za-z0-9_-]+/)
     if (match) return match[0]
     if (child.exitCode !== null) throw new Error(`dsh web exited (${child.exitCode}): ${output().slice(-600)}`)
-    await new Promise(resolve => setTimeout(resolve, 100))
+    await sleepOrAbort(100, signal)
   }
   throw new Error(`dsh web did not emit token URL within ${timeoutMs}ms: ${output().slice(-600)}`)
 }
 
 async function stopServerChild(
   child: ChildProcess,
-  exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>,
+  _exited?: Promise<{ code: number | null; signal: NodeJS.Signals | null }>,
 ): Promise<void> {
-  if (child.exitCode === null) child.kill('SIGTERM')
-  const settled = await Promise.race([
-    exited.then(() => true),
-    new Promise<boolean>((resolve) => {
-      setTimeout(() => { resolve(false) }, 5_000)
-    }),
-  ])
-  if (!settled && child.exitCode === null) {
-    child.kill('SIGKILL')
-    await exited
-  }
+  await killProcessGroup(child, 5_000)
 }
 
 async function exchangeWebCookie(tokenUrl: string): Promise<{ readonly base: string; readonly cookie: string }> {
@@ -344,6 +399,7 @@ interface WebTurnOptions {
   readonly model?: string | undefined
   readonly preferSourceCli?: boolean | undefined
   readonly timeoutMs?: number | undefined
+  readonly signal?: AbortSignal | undefined
 }
 
 /** Outcome from one DSH Web host turn. */
@@ -368,13 +424,13 @@ function launchWebServer(env: NodeJS.ProcessEnv, preferSourceCli: boolean): {
   readonly exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>
 } {
   let buffer = ''
-  const child = spawn(process.execPath, resolvedDshNodeArgs(['--profile', 'bizsim', '--port', '0', '--no-open'], preferSourceCli), {
+  const child = spawnDetached(process.execPath, resolvedDshNodeArgs(['--profile', 'bizsim', '--port', '0', '--no-open'], preferSourceCli), {
     cwd: REPO_ROOT,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   for (const stream of [child.stdout, child.stderr]) {
-    stream.on('data', (chunk: Buffer | string) => { buffer += String(chunk) })
+    stream?.on('data', (chunk: Buffer | string) => { buffer += String(chunk) })
   }
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
     child.once('exit', (code, signal) => { resolve({ code, signal }) })
@@ -394,10 +450,14 @@ async function runWebProfileTurn({
   model,
   preferSourceCli = false,
   timeoutMs = 45_000,
+  signal,
 }: WebTurnOptions): Promise<WebTurnOutcome> {
+  if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error('aborted')
   const { child, output, exited } = launchWebServer(env, preferSourceCli)
+  const onAbort = (): void => { void killProcessGroup(child, 500) }
+  signal?.addEventListener('abort', onAbort, { once: true })
   try {
-    const tokenUrl = await waitForTokenUrl(child, output)
+    const tokenUrl = await waitForTokenUrl(child, output, 30_000, signal)
     const { base, cookie } = await exchangeWebCookie(tokenUrl)
     const wsVal = recordOf(await callWebRpc(base, cookie, 'ws-req', 'workspace/create', { request: { path: workspaceDir } }))
     const workspaceId = formatScalar(recordOf(wsVal.workspace).workspaceId || wsVal.workspaceId)
@@ -430,10 +490,11 @@ async function runWebProfileTurn({
     let events: unknown[] = []
     let done = false
     while (!done && Date.now() < deadline) {
+      if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error('aborted')
       const snap = readSettledSessionLog(sessionsRoot, activeSessionId)
       if (snap.events.length > 0) events = snap.events
       done = snap.done
-      if (!done) await new Promise(resolve => setTimeout(resolve, 150))
+      if (!done) await sleepOrAbort(150, signal)
     }
     return {
       sessionId: activeSessionId,
@@ -444,6 +505,7 @@ async function runWebProfileTurn({
       timedOut: !done,
     }
   } finally {
+    signal?.removeEventListener('abort', onAbort)
     await stopServerChild(child, exited)
   }
 }
@@ -461,7 +523,9 @@ export interface ReplaySmokeReport {
   readonly replayUsage: TrialUsageSummary
 }
 
-async function runDshReplaySmoke(): Promise<ReplaySmokeReport> {
+async function runDshReplaySmoke(
+  options: { readonly signal?: AbortSignal | undefined; readonly deadlineAt?: number | undefined } = {},
+): Promise<ReplaySmokeReport> {
   // 1. Validate canonical DSH session v4 fixture via @deepseek-ai/dsh-session-snapshot + stats folding.
   const fixtureRaw = fs.readFileSync(REPLAY_FIXTURE, 'utf8')
   const persistedVersion = Number(assertSessionFixtureVersion(path.basename(REPLAY_FIXTURE), fixtureRaw))
@@ -482,8 +546,9 @@ async function runDshReplaySmoke(): Promise<ReplaySmokeReport> {
 
   const env = buildIsolatedEnv(replayHome)
   const smokePrompt = 'Reply with exactly: BIZSIM-LEAD-RECORD-OK. Do not read files, call tools, or ask questions.'
+  const remainingMs = (): number => options.deadlineAt ? Math.max(1000, options.deadlineAt - Date.now()) : 30_000
   try {
-    setupIsolatedBizSimWebHome(env)
+    await setupIsolatedBizSimWebHome(env, PACK_DIR, { signal: options.signal, timeoutMs: remainingMs() })
     writeBizSimWebPatch(replayHome, { replayFile: REPLAY_FIXTURE })
 
     const leadRun = await runWebProfileTurn({
@@ -494,7 +559,8 @@ async function runDshReplaySmoke(): Promise<ReplaySmokeReport> {
       role: 'lead',
       prompt: smokePrompt,
       preferSourceCli: true,
-      timeoutMs: 30_000,
+      timeoutMs: Math.min(30_000, remainingMs()),
+      signal: options.signal,
     })
     if (leadRun.timedOut) throw new Error('replay lead turn timed out')
     if (leadRun.turnEndKind !== 'completed') {
@@ -520,7 +586,8 @@ async function runDshReplaySmoke(): Promise<ReplaySmokeReport> {
       role: 'validator',
       prompt: smokePrompt,
       preferSourceCli: true,
-      timeoutMs: 30_000,
+      timeoutMs: Math.min(30_000, remainingMs()),
+      signal: options.signal,
     })
     if (validatorRun.timedOut) throw new Error('replay validator turn timed out')
     if (validatorRun.turnEndKind !== 'completed') {
@@ -576,7 +643,11 @@ export interface EvalSelfCheckReport {
   readonly selfCompare: EvalComparison
 }
 
-export async function runSelfCheck(track: EvalTrack = 'legacy'): Promise<EvalSelfCheckReport> {
+export async function runSelfCheck(
+  track: EvalTrack = 'legacy',
+  options: { readonly signal?: AbortSignal | undefined; readonly budgetMs?: number | undefined } = {},
+): Promise<EvalSelfCheckReport> {
+  const deadlineAt = options.budgetMs !== undefined ? Date.now() + options.budgetMs : undefined
   // Staged progress on stderr. The self-check can sit for minutes in setup phases
   // that have no deadline of their own (a hung run once produced zero output for
   // five minutes, so "which step?" was unanswerable). stdout stays reserved for the
@@ -626,6 +697,9 @@ export async function runSelfCheck(track: EvalTrack = 'legacy'): Promise<EvalSel
   const materializedSnapshots: Array<{ caseId: string; snapshot: WorkspaceSnapshotEntry[] }> = []
   try {
     for (const [index, caseSpec] of cases.entries()) {
+      if (options.signal?.aborted) {
+        throw options.signal.reason instanceof Error ? options.signal.reason : new Error('self-check aborted')
+      }
       step(`slice ${index + 1}/${cases.length} ${caseSpec.id}`)
       const mat = await materializeSlice(caseSpec)
       if (sampleWorkspacePaths.length < 3) sampleWorkspacePaths.push(mat.runDir)
@@ -712,7 +786,7 @@ export async function runSelfCheck(track: EvalTrack = 'legacy'): Promise<EvalSel
   }
 
   step('replay smoke')
-  const replay = await runDshReplaySmoke()
+  const replay = await runDshReplaySmoke({ signal: options.signal, deadlineAt })
   step(`replay ${replay.mode} ok`)
 
   // Verify self-comparison yields ok=true & conditionalNfr=0
@@ -896,7 +970,7 @@ async function runLiveSliceTrial({
   }
 
   try {
-    setupIsolatedBizSimWebHome(env, packDir)
+    await setupIsolatedBizSimWebHome(env, packDir)
     writeBizSimWebPatch(trialHome, { provider })
     const started = Date.now()
     const outcome = await runWebProfileTurn({
@@ -1285,6 +1359,10 @@ function parseCliArgs(args: readonly string[]) {
       'self-check': { type: 'boolean', default: false },
       'self-check-timeout': { type: 'string' },
       compare: { type: 'boolean', default: false },
+      'export-blind-ab': { type: 'boolean', default: false },
+      'blind-out': { type: 'string' },
+      'key-out': { type: 'string' },
+      seed: { type: 'string' },
       track: { type: 'string', default: 'legacy' },
       'pack-dir': { type: 'string' },
       variant: { type: 'string' },
@@ -1355,27 +1433,74 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   }
 
   if (values['self-check']) {
-    // A keyless self-check must fail loudly instead of hanging. An unresolved file
-    // handle leaves the event loop parked in uv__io_poll with no timer to wake it,
-    // so a watch that only rejects would still exit 0 with no verdict.
+    // Graceful watchdog: abort the active self-check cleanly so detached child
+    // groups are reaped in `finally` before returning exit code 1 (never raw
+    // `process.exit(1)` inside the timer).
     const budgetMs = selfCheckBudgetMs
+    const controller = new AbortController()
+    const watchdogState = { timedOut: false }
     const watchdog = setTimeout(() => {
-      process.stderr.write(`self-check exceeded ${budgetMs}ms; the run is stuck (no verdict). Re-run with --json for a partial report.\n`)
-      process.exit(1)
+      watchdogState.timedOut = true
+      controller.abort(new Error(`self-check exceeded ${budgetMs}ms`))
     }, budgetMs)
     watchdog.unref()
-    let res: EvalSelfCheckReport
     try {
-      res = await runSelfCheck(track)
+      const res = await runSelfCheck(track, { signal: controller.signal, budgetMs })
+      if (values.json) {
+        process.stdout.write(`${JSON.stringify(res, null, 2)}\n`)
+      } else {
+        process.stdout.write(`self-check PASS: ${res.sliceCount} slices across ${res.categories.length} categories; track=${res.track}; evalSetSha=${res.evalSetSha.slice(0, 12)}; replay=${res.replay.mode}(events=${res.replay.eventCount}, turns=${res.replay.fixtureStats.turns})\n`)
+      }
+      return 0
+    } catch (error) {
+      if (watchdogState.timedOut) {
+        process.stderr.write(`self-check exceeded ${budgetMs}ms; the run is stuck (no verdict). Re-run with --json for a partial report.\n`)
+        return 1
+      }
+      throw error
     } finally {
       clearTimeout(watchdog)
     }
-    if (values.json) {
-      process.stdout.write(`${JSON.stringify(res, null, 2)}\n`)
-    } else {
-      process.stdout.write(`self-check PASS: ${res.sliceCount} slices across ${res.categories.length} categories; track=${res.track}; evalSetSha=${res.evalSetSha.slice(0, 12)}; replay=${res.replay.mode}(events=${res.replay.eventCount}, turns=${res.replay.fixtureStats.turns})\n`)
+  }
+
+  if (values['export-blind-ab']) {
+    const [basePath, candPath] = positionals
+    if (basePath === undefined || candPath === undefined) {
+      process.stderr.write('eval --export-blind-ab requires <first-report.json> <second-report.json>\n')
+      return 2
     }
-    return 0
+    const blindOut = values['blind-out']
+    if (!blindOut || blindOut.trim() === '') {
+      process.stderr.write('eval --export-blind-ab requires --blind-out <dir>\n')
+      return 2
+    }
+    let seed: number | undefined
+    if (values.seed !== undefined) {
+      const parsedSeed = Number.parseInt(values.seed, 10)
+      if (values.seed.trim() !== String(parsedSeed) || Number.isNaN(parsedSeed) || parsedSeed < 0 || parsedSeed > 0xffffffff) {
+        process.stderr.write(`invalid --seed "${values.seed}" (expected integer in 0..4294967295)\n`)
+        return 2
+      }
+      seed = parsedSeed
+    }
+    try {
+      const exported = exportBlindAbBundle({
+        basePath,
+        candPath,
+        blindOut,
+        keyOut: values['key-out'],
+        seed,
+      })
+      if (values.json) {
+        process.stdout.write(`${JSON.stringify(exported, null, 2)}\n`)
+      } else {
+        process.stdout.write(`blind-ab EXPORTED: bundleId=${exported.bundleId} pairs=${exported.pairCount} out=${exported.blindOut} key=${exported.keyOut}\n`)
+      }
+      return 0
+    } catch (error) {
+      process.stderr.write(`eval --export-blind-ab failed: ${error instanceof Error ? error.message : formatScalar(error)}\n`)
+      return 1
+    }
   }
 
   if (values.compare) {
@@ -1469,13 +1594,13 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   return 0
 }
 
-/** Print the fatal cause and exit non-zero; the CLI entry never resolves after this. */
-function reportFatal(error: unknown): never {
+/** Print the fatal cause and set non-zero exit code without cutting off async cleanup. */
+function reportFatal(error: unknown): void {
   const detail = error instanceof Error ? error.stack ?? error.message : formatScalar(error)
   process.stderr.write(`eval error: ${detail}\n`)
-  process.exit(1)
+  process.exitCode = 1
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  main().then(code => process.exit(code), reportFatal)
+  main().then((code) => { process.exitCode = code }, reportFatal)
 }

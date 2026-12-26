@@ -41,9 +41,10 @@ import {
   launchChromeForCdp,
   launchDshServer,
   optionalFlag,
-  portFree,
   readRecord,
   readStringArray,
+  resolveChromeBin,
+  resolveProbePorts,
   sleep,
   stopGroup,
   waitForCdpHttp,
@@ -112,14 +113,6 @@ type SessionReport = {
   error: string | null
 }
 
-function defaultChrome(): string {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
-  if (process.env.CHROME_BIN) return process.env.CHROME_BIN
-  if (process.platform === 'darwin') return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  if (process.platform === 'win32') return 'chrome.exe'
-  return 'google-chrome'
-}
-
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
 /** The live CDP page connection plus its accumulated page diagnostics. */
@@ -133,8 +126,10 @@ type PageConnection = {
 
 const log = (message: string): void => { process.stderr.write(`e2e: ${message}\n`) }
 
-const port = Number(flag('--port', '3141'))
-const cdpPort = Number(flag('--cdp-port', '9223'))
+const explicitPort = optionalFlag('--port')
+const explicitCdpPort = optionalFlag('--cdp-port')
+let port = explicitPort ? Number(explicitPort) : 0
+let cdpPort = explicitCdpPort ? Number(explicitCdpPort) : 0
 const prompt = flag('--prompt', 'Reply with exactly BIZSIM-E2E-OK and stop. Do not read files or call tools.')
 const expect = flag('--expect', 'BIZSIM-E2E-OK')
 const presetId = flag('--preset-id', 'lead')
@@ -143,7 +138,7 @@ const workspaceArg = optionalFlag('--workspace')
 const sessionTitle = optionalFlag('--session')
 const timeoutMs = Number(flag('--timeout-ms', '180000'))
 const out = path.resolve(flag('--out', 'runtime/e2e/turn.png'))
-const chromeBin = flag('--chrome', defaultChrome())
+const chromeBin = resolveChromeBin(flag('--chrome', ''))
 const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/cache/chrome/session'))
 const profile = flag('--profile', 'bizsim')
 // An installed (e.g. npm) dsh lets the probe exercise the release build rather
@@ -268,8 +263,7 @@ try {
   const workspaceError = workspaceArgError(workspace)
   if (workspaceError) throw new Error(workspaceError)
   if (!explicitHome) ensureE2eHome({ root: ROOT, dshBin })
-  if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`)
-  if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} is in use; pass --cdp-port <free port>`)
+  ;({ port, cdpPort } = await resolveProbePorts(explicitPort, explicitCdpPort))
 
   log(`starting DSH GUI on ${port} (DSH_HOME=${dshHome}${dshBin ? `, dsh=${path.resolve(dshBin)}` : ', source launcher'})`)
   server = launchDshServer({ root: ROOT, profile, port, overlays, dshHome, dshBin, workspace })

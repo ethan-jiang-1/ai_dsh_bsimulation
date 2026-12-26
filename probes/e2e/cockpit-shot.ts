@@ -21,7 +21,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { errorMessage, formatScalar } from '../../checks/gates/lib.ts'
 import { e2eSandboxPaths, ensureE2eHome } from '../../tools/dev/lib/e2e-sandbox.ts'
-import { connectPageAt, flag, optionalFlag, portFree, readRecord, sleep, spawnGroup, type ProbeChild } from './shared.ts'
+import { connectPageAt, flag, killProcessGroup, optionalFlag, readRecord, resolveChromeBin, resolveProbePorts, sleep, spawnGroup, type ProbeChild } from './shared.ts'
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
@@ -54,26 +54,30 @@ const width = Number(flag('--width', '1280'))
 const height = Number(flag('--height', '820'))
 const dark = process.argv.includes('--dark')
 const reportOut = path.resolve(flag('--json-out', `${out.replace(/\.png$/i, '')}.json`))
-const port = Number(flag('--port', '3151'))
-const cdpPort = Number(flag('--cdp-port', '9233'))
+const explicitPort = optionalFlag('--port')
+const explicitCdpPort = optionalFlag('--cdp-port')
+let port = explicitPort ? Number(explicitPort) : 0
+let cdpPort = explicitCdpPort ? Number(explicitCdpPort) : 0
 const explicitHome = optionalFlag('--dsh-home')
 const dshHome = explicitHome ? path.resolve(explicitHome) : sandbox.home
 const isRunPath = path.basename(path.dirname(workspace)) === 'runs'
 const projectWorkspace = isRunPath ? path.dirname(path.dirname(workspace)) : workspace
 const wanted = path.basename(projectWorkspace)
 const wantedCase = path.basename(workspace)
-const chromeBin = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const chromeBin = resolveChromeBin(flag('--chrome', ''))
 
-// Hard budget: this probe is evidence-gathering, never a gate. Exit loudly
-// instead of hanging when the GUI or CDP never becomes reachable.
+// Hard budget: this probe is evidence-gathering, never a gate. Trigger a
+// graceful shutdown (no raw `process.exit` inside the timer) so child process
+// groups are reaped cleanly before the process exits.
 const BUDGET_MS = Number(flag('--budget-ms', '240000'))
+const budgetController = new AbortController()
+const budgetState = { exceeded: false }
 const budget = setTimeout(() => {
+  budgetState.exceeded = true
   console.error(`cockpit-shot: budget ${BUDGET_MS}ms exceeded; stopping`)
-  for (const child of children) {
-    if (child.pid === undefined) continue
-    try { process.kill(-child.pid, 'SIGTERM') } catch { /* already gone */ }
-  }
-  process.exit(2)
+  budgetController.abort(new Error(`cockpit-shot budget ${BUDGET_MS}ms exceeded`))
+  process.exitCode = 2
+  void stopAll()
 }, BUDGET_MS)
 budget.unref()
 
@@ -88,16 +92,14 @@ function launch(command: string, args: string[], env: NodeJS.ProcessEnv = {}): L
   return child
 }
 
-function stopAll(): void {
-  for (const child of children) {
-    if (child.pid === undefined) continue
-    try { process.kill(-child.pid, 'SIGTERM') } catch { /* already gone */ }
-  }
+async function stopAll(): Promise<void> {
+  await Promise.all(children.map(child => killProcessGroup(child)))
 }
 
 async function waitForUrl(child: LaunchedChild, timeoutMs = 120000): Promise<string> {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
+    if (budgetController.signal.aborted) throw new Error(`cockpit-shot budget ${BUDGET_MS}ms exceeded`)
     const match = child.output.match(/http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9._-]+/)
     if (match) return match[0]
     if ((Date.now() - started) % 15000 < 300) console.log(`  waiting url… captured ${child.output.length} chars`)
@@ -118,8 +120,7 @@ async function cdpTargets(port_: number): Promise<CdpTarget[]> {
 let profileDir = null
 try {
   console.log('step: ports')
-  if (!(await portFree(port))) throw new Error(`port ${port} busy`)
-  if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} busy`)
+  ;({ port, cdpPort } = await resolveProbePorts(explicitPort, explicitCdpPort))
   console.log('step: ports free')
   fs.mkdirSync(path.dirname(out), { recursive: true })
   if (!explicitHome) ensureE2eHome({ root: ROOT })
@@ -243,244 +244,244 @@ try {
     console.log('screenshot:', out)
     ws.close()
     clearTimeout(budget)
-    stopAll()
-    clearTimeout(budget)
-    process.exit(0)
-  }
+    await stopAll()
+    process.exitCode = 0
+  } else {
 
-  // The right sidebar starts collapsed; its toggle is the only way to the tabs.
-  const sidebar = await evaluateText(`(async () => {
-    if (document.querySelector('[data-sidebar-right-tab], [data-bizsim-shell="cockpit"], [aria-label="收起右侧边栏"], [aria-label="Collapse right sidebar"]')) return 'already-open';
-    const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
-    if (!toggle) return 'no-toggle';
-    toggle.click();
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    return 'opened';
-  })()`)
-  console.log('right sidebar:', sidebar)
-  if (sidebar === 'no-toggle') throw new Error('right sidebar toggle not found')
-
-  // Open left-sidebar Cases hub directly (sidebar.panellist); right-sidebar
-  // hosts the unified BizSim tab with Brief / Process / Settings SegmentedTabs.
-  if (view === 'cases' || view === 'process' || view === 'settings') {
-    const openedCases = await evaluateText(`(async () => {
-      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-      const entry = [...document.querySelectorAll('button, [role=button], a, [role=tab], [aria-label]')]
-        .filter((el) => /^(案件|Cases)$/i.test((el.getAttribute('aria-label') || el.textContent || '').trim()));
-      if (entry.length === 0) return 'no-cases-panellist';
-      entry[0].click();
-      await sleep(2500);
-      const body = document.body.innerText || '';
-      return document.querySelectorAll('.bsim-case').length > 0 ? 'cases-visible'
-        : body.includes('会话未挂接') || body.includes('Session not linked') ? 'unlinked-visible'
-        : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
-    })()`)
-    console.log('cases hub:', openedCases)
-    if (openedCases === 'no-cases-panellist') throw new Error('cases panellist entry not found')
-  }
-
-  // Right-pane unified BizSim tab (Brief / Process / Run settings SegmentedTabs).
-  if (view === 'brief') {
-    const picked = await evaluateText(`(async () => {
-      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-      const minLeft = window.innerWidth * 0.35;
-      const openBizsimRight = async () => {
-        if (document.querySelector('[data-bizsim-shell="cockpit"]')) return 'already-open';
-        const tab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-          .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
-        if (tab) { tab.click(); await sleep(1500); return 'opened:tab'; }
-        const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-          .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
-        if (startTab) { startTab.click(); await sleep(600); }
-        else {
-          const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
-          if (addBtn) { addBtn.click(); await sleep(600); }
-        }
-        const entry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
-          || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
-            .find((el) => {
-              const rect = el.getBoundingClientRect();
-              if (rect.width === 0 || rect.left <= minLeft) return false;
-              const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
-              return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
-            });
-        if (!entry) return 'no-bizsim-entry';
-        entry.click();
-        await sleep(1800);
-        return 'opened:guide';
-      };
-      return openBizsimRight();
-    })()`)
-    console.log('extra view:', picked)
-    if (picked === 'no-bizsim-entry') throw new Error('BizSim right-sidebar entry not found')
-  }
-
-  // Live failure path for the entry: submit an empty form and record what the
-  // page says. This is evidence of the preflight's wording, not of correctness.
-  if (view === 'new' && process.argv.includes('--try-submit')) {
-    const result = await evaluateText(`(async () => {
-      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-      const submit = [...document.querySelectorAll('button, [role=button]')]
-        .find((el) => /^(创建并开始|Create and start)$/.test((el.textContent || '').trim()));
-      if (!submit) return 'no-submit';
-      submit.click();
-      await sleep(1500);
-      const body = document.body.innerText || '';
-      return 'after-submit:' + body.replace(/\\s+/g, ' ').slice(-500);
-    })()`)
-    console.log('submit:', result)
-  }
-
-  // The Decision view is a *conversation* view (a main-area tab), not a right-pane
-  // tab. Reaching it is the only way to see what a session with no case shows.
-  if (view === 'decision') {
-    const opened = await evaluateText(`(async () => {
-      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-      const isDecision = (el) => /^(决策|Decision)$/.test((el.textContent || '').trim());
-      let tabs = [...document.querySelectorAll('[role=tab], button, [role=button], a, li')].filter(isDecision);
-      if (tabs.length === 0) {
-        // Some builds hide the view switcher behind an overflow or a + menu.
-        const adders = [...document.querySelectorAll('button, [role=button], [aria-label]')]
-          .filter((el) => /添加|新增|更多|\\+|more/i.test((el.getAttribute('aria-label') || '') + (el.textContent || '')));
-        if (adders.length > 0) {
-          adders[adders.length - 1].click();
-          await sleep(1200);
-          tabs = [...document.querySelectorAll('[role=menuitem], [role=option], button, [role=button], a, li')].filter(isDecision);
-        }
-      }
-      if (tabs.length === 0) {
-        const seen = [...document.querySelectorAll('[role=tab], button, [role=button], a')]
-          .map((el) => (el.textContent || '').trim()).filter(Boolean).slice(0, 30);
-        return 'no-decision-tab:' + seen.join('|');
-      }
-      tabs[tabs.length - 1].click();
-      await sleep(3000);
-      return 'decision-open';
-    })()`)
-    console.log('decision view:', opened)
-    if (opened.startsWith('no-decision-tab:')) throw new Error(`Decision tab not found: ${opened}`)
-  }
-
-  // Optional section switch inside unified BizSim right-sidebar SegmentedTabs.
-  if (view === 'process' || view === 'settings') {
-    // A lingering workspace popover would swallow the row click.
-    for (let i = 0; i < 2; i += 1) {
-      await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
-      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
-      await sleep(400)
-    }
-    const sectionPattern = view === 'settings' ? '设置|推演设置|Run settings|Settings' : '过程|Process'
-    const openedRow = await evaluateText(`(async () => {
-      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-      const wanted = ${JSON.stringify(wantedCase)};
-      const cards = [...document.querySelectorAll('.bsim-case')]
-        .filter((el) => (el.textContent || '').includes(wanted));
-      if (cards.length === 0) return 'no-case-row';
-      const openBtn = [...cards[0].querySelectorAll('button, [role=button]')]
-        .find((b) => /^(打开|Open)$/.test((b.textContent || '').trim()));
-      if (!openBtn) return 'no-open-button';
-      openBtn.click();
-      await sleep(2500);
-      return 'opened-case';
-    })()`)
-    let detail = openedRow
-    if (openedRow === 'opened-case') {
-      detail = await evaluateText(`(async () => {
-      const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+    // The right sidebar starts collapsed; its toggle is the only way to the tabs.
+    const sidebar = await evaluateText(`(async () => {
+      if (document.querySelector('[data-sidebar-right-tab], [data-bizsim-shell="cockpit"], [aria-label="收起右侧边栏"], [aria-label="Collapse right sidebar"]')) return 'already-open';
       const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
-      if (toggle) {
-        toggle.click();
-        await sleep(1000);
-      }
-      const minLeft = window.innerWidth * 0.35;
-      for (let attempt = 0; attempt < 4 && !document.querySelector('[data-bizsim-shell="cockpit"]'); attempt += 1) {
-        const bizsimTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-          .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
-        if (bizsimTab) {
-          bizsimTab.click();
-          await sleep(600);
-          continue;
+      if (!toggle) return 'no-toggle';
+      toggle.click();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return 'opened';
+    })()`)
+    console.log('right sidebar:', sidebar)
+    if (sidebar === 'no-toggle') throw new Error('right sidebar toggle not found')
+
+    // Open left-sidebar Cases hub directly (sidebar.panellist); right-sidebar
+    // hosts the unified BizSim tab with Brief / Process / Settings SegmentedTabs.
+    if (view === 'cases' || view === 'process' || view === 'settings') {
+      const openedCases = await evaluateText(`(async () => {
+        const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+        const entry = [...document.querySelectorAll('button, [role=button], a, [role=tab], [aria-label]')]
+          .filter((el) => /^(案件|Cases)$/i.test((el.getAttribute('aria-label') || el.textContent || '').trim()));
+        if (entry.length === 0) return 'no-cases-panellist';
+        entry[0].click();
+        await sleep(2500);
+        const body = document.body.innerText || '';
+        return document.querySelectorAll('.bsim-case').length > 0 ? 'cases-visible'
+          : body.includes('会话未挂接') || body.includes('Session not linked') ? 'unlinked-visible'
+          : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
+      })()`)
+      console.log('cases hub:', openedCases)
+      if (openedCases === 'no-cases-panellist') throw new Error('cases panellist entry not found')
+    }
+
+    // Right-pane unified BizSim tab (Brief / Process / Run settings SegmentedTabs).
+    if (view === 'brief') {
+      const picked = await evaluateText(`(async () => {
+        const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+        const minLeft = window.innerWidth * 0.35;
+        const openBizsimRight = async () => {
+          if (document.querySelector('[data-bizsim-shell="cockpit"]')) return 'already-open';
+          const tab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+            .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
+          if (tab) { tab.click(); await sleep(1500); return 'opened:tab'; }
+          const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+            .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
+          if (startTab) { startTab.click(); await sleep(600); }
+          else {
+            const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+            if (addBtn) { addBtn.click(); await sleep(600); }
+          }
+          const entry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
+            || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+              .find((el) => {
+                const rect = el.getBoundingClientRect();
+                if (rect.width === 0 || rect.left <= minLeft) return false;
+                const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+                return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
+              });
+          if (!entry) return 'no-bizsim-entry';
+          entry.click();
+          await sleep(1800);
+          return 'opened:guide';
+        };
+        return openBizsimRight();
+      })()`)
+      console.log('extra view:', picked)
+      if (picked === 'no-bizsim-entry') throw new Error('BizSim right-sidebar entry not found')
+    }
+
+    // Live failure path for the entry: submit an empty form and record what the
+    // page says. This is evidence of the preflight's wording, not of correctness.
+    if (view === 'new' && process.argv.includes('--try-submit')) {
+      const result = await evaluateText(`(async () => {
+        const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+        const submit = [...document.querySelectorAll('button, [role=button]')]
+          .find((el) => /^(创建并开始|Create and start)$/.test((el.textContent || '').trim()));
+        if (!submit) return 'no-submit';
+        submit.click();
+        await sleep(1500);
+        const body = document.body.innerText || '';
+        return 'after-submit:' + body.replace(/\\s+/g, ' ').slice(-500);
+      })()`)
+      console.log('submit:', result)
+    }
+
+    // The Decision view is a *conversation* view (a main-area tab), not a right-pane
+    // tab. Reaching it is the only way to see what a session with no case shows.
+    if (view === 'decision') {
+      const opened = await evaluateText(`(async () => {
+        const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+        const isDecision = (el) => /^(决策|Decision)$/.test((el.textContent || '').trim());
+        let tabs = [...document.querySelectorAll('[role=tab], button, [role=button], a, li')].filter(isDecision);
+        if (tabs.length === 0) {
+          // Some builds hide the view switcher behind an overflow or a + menu.
+          const adders = [...document.querySelectorAll('button, [role=button], [aria-label]')]
+            .filter((el) => /添加|新增|更多|\\+|more/i.test((el.getAttribute('aria-label') || '') + (el.textContent || '')));
+          if (adders.length > 0) {
+            adders[adders.length - 1].click();
+            await sleep(1200);
+            tabs = [...document.querySelectorAll('[role=menuitem], [role=option], button, [role=button], a, li')].filter(isDecision);
+          }
         }
-        const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-          .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
-        if (startTab) {
-          startTab.click();
-          await sleep(400);
-        } else {
-          const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
-          if (addBtn) {
-            addBtn.click();
+        if (tabs.length === 0) {
+          const seen = [...document.querySelectorAll('[role=tab], button, [role=button], a')]
+            .map((el) => (el.textContent || '').trim()).filter(Boolean).slice(0, 30);
+          return 'no-decision-tab:' + seen.join('|');
+        }
+        tabs[tabs.length - 1].click();
+        await sleep(3000);
+        return 'decision-open';
+      })()`)
+      console.log('decision view:', opened)
+      if (opened.startsWith('no-decision-tab:')) throw new Error(`Decision tab not found: ${opened}`)
+    }
+
+    // Optional section switch inside unified BizSim right-sidebar SegmentedTabs.
+    if (view === 'process' || view === 'settings') {
+      // A lingering workspace popover would swallow the row click.
+      for (let i = 0; i < 2; i += 1) {
+        await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
+        await sleep(400)
+      }
+      const sectionPattern = view === 'settings' ? '设置|推演设置|Run settings|Settings' : '过程|Process'
+      const openedRow = await evaluateText(`(async () => {
+        const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+        const wanted = ${JSON.stringify(wantedCase)};
+        const cards = [...document.querySelectorAll('.bsim-case')]
+          .filter((el) => (el.textContent || '').includes(wanted));
+        if (cards.length === 0) return 'no-case-row';
+        const openBtn = [...cards[0].querySelectorAll('button, [role=button]')]
+          .find((b) => /^(打开|Open)$/.test((b.textContent || '').trim()));
+        if (!openBtn) return 'no-open-button';
+        openBtn.click();
+        await sleep(2500);
+        return 'opened-case';
+      })()`)
+      let detail = openedRow
+      if (openedRow === 'opened-case') {
+        detail = await evaluateText(`(async () => {
+        const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+        const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
+        if (toggle) {
+          toggle.click();
+          await sleep(1000);
+        }
+        const minLeft = window.innerWidth * 0.35;
+        for (let attempt = 0; attempt < 4 && !document.querySelector('[data-bizsim-shell="cockpit"]'); attempt += 1) {
+          const bizsimTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+            .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
+          if (bizsimTab) {
+            bizsimTab.click();
+            await sleep(600);
+            continue;
+          }
+          const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+            .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
+          if (startTab) {
+            startTab.click();
+            await sleep(400);
+          } else {
+            const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+            if (addBtn) {
+              addBtn.click();
+              await sleep(400);
+            }
+          }
+          const guideEntry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
+            || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+              .find((el) => {
+                const rect = el.getBoundingClientRect();
+                if (rect.width === 0 || rect.left <= minLeft) return false;
+                const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+                return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
+              });
+          if (guideEntry) {
+            guideEntry.click();
+            await sleep(700);
+          } else {
             await sleep(400);
           }
         }
-        const guideEntry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
-          || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
-            .find((el) => {
-              const rect = el.getBoundingClientRect();
-              if (rect.width === 0 || rect.left <= minLeft) return false;
-              const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
-              return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
-            });
-        if (guideEntry) {
-          guideEntry.click();
-          await sleep(700);
-        } else {
-          await sleep(400);
+        const rx = new RegExp('^(' + ${JSON.stringify(sectionPattern)} + ')$');
+        let seg = null;
+        for (let attempt = 0; attempt < 4 && !seg; attempt += 1) {
+          seg = [...document.querySelectorAll('.bsim-segmented [role="tab"], .bsim-seg-tab')].find((el) => rx.test((el.textContent || '').trim()));
+          if (!seg) await sleep(400);
         }
+        if (!seg) return 'no-seg-tab:' + ${JSON.stringify(view)};
+        seg.click();
+        await sleep(1500);
+        return ${JSON.stringify(view)} + '-open';
+        })()`)
       }
-      const rx = new RegExp('^(' + ${JSON.stringify(sectionPattern)} + ')$');
-      let seg = null;
-      for (let attempt = 0; attempt < 4 && !seg; attempt += 1) {
-        seg = [...document.querySelectorAll('.bsim-segmented [role="tab"], .bsim-seg-tab')].find((el) => rx.test((el.textContent || '').trim()));
-        if (!seg) await sleep(400);
+      console.log('section view:', detail)
+      if (detail === 'no-case-row' || detail === 'no-open-button' || detail.startsWith('no-seg-tab:')) {
+        throw new Error(`section view ${view} failed: ${detail}`)
       }
-      if (!seg) return 'no-seg-tab:' + ${JSON.stringify(view)};
-      seg.click();
-      await sleep(1500);
-      return ${JSON.stringify(view)} + '-open';
-      })()`)
     }
-    console.log('section view:', detail)
-    if (detail === 'no-case-row' || detail === 'no-open-button' || detail.startsWith('no-seg-tab:')) {
-      throw new Error(`section view ${view} failed: ${detail}`)
+
+    // Record what a human actually sees: tokens are evidence of absence only.
+    const visible = await evaluateText(`(() => {
+      const text = document.body.innerText || '';
+      const tokens = text.match(/check:[a-z-]+|\\bPASS\\b|\\bFAIL\\b/g) || [];
+      return JSON.stringify({ tokens, text: text.replace(/\\s+/g, ' ').slice(0, 6000) });
+    })()`)
+    const seen = readRecord(JSON.parse(visible))
+    const tokens = Array.isArray(seen?.tokens) ? seen.tokens.filter((token): token is string => typeof token === 'string') : []
+    const report = {
+      workspace: wantedCase,
+      view,
+      width,
+      height,
+      dark,
+      tokens,
+      tokenKinds: [...new Set(tokens)].sort(),
+      text: typeof seen?.text === 'string' ? seen.text : '',
     }
-  }
+    fs.mkdirSync(path.dirname(reportOut), { recursive: true })
+    fs.writeFileSync(reportOut, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
+    console.log(`tokens: ${report.tokens.length}${report.tokens.length ? ` (${report.tokenKinds.join(', ')})` : ''}`)
+    console.log('report:', reportOut)
 
-  // Record what a human actually sees: tokens are evidence of absence only.
-  const visible = await evaluateText(`(() => {
-    const text = document.body.innerText || '';
-    const tokens = text.match(/check:[a-z-]+|\\bPASS\\b|\\bFAIL\\b/g) || [];
-    return JSON.stringify({ tokens, text: text.replace(/\\s+/g, ' ').slice(0, 6000) });
-  })()`)
-  const seen = readRecord(JSON.parse(visible))
-  const tokens = Array.isArray(seen?.tokens) ? seen.tokens.filter((token): token is string => typeof token === 'string') : []
-  const report = {
-    workspace: wantedCase,
-    view,
-    width,
-    height,
-    dark,
-    tokens,
-    tokenKinds: [...new Set(tokens)].sort(),
-    text: typeof seen?.text === 'string' ? seen.text : '',
+    const shot = readRecord(await send('Page.captureScreenshot', { format: 'png' }))
+    const shotData = shot?.data
+    if (typeof shotData !== 'string') throw new Error('Page.captureScreenshot returned no data')
+    fs.writeFileSync(out, Buffer.from(shotData, 'base64'))
+    console.log('screenshot:', out)
+    ws.close()
+    clearTimeout(budget)
   }
-  fs.mkdirSync(path.dirname(reportOut), { recursive: true })
-  fs.writeFileSync(reportOut, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
-  console.log(`tokens: ${report.tokens.length}${report.tokens.length ? ` (${report.tokenKinds.join(', ')})` : ''}`)
-  console.log('report:', reportOut)
-
-  const shot = readRecord(await send('Page.captureScreenshot', { format: 'png' }))
-  const shotData = shot?.data
-  if (typeof shotData !== 'string') throw new Error('Page.captureScreenshot returned no data')
-  fs.writeFileSync(out, Buffer.from(shotData, 'base64'))
-  console.log('screenshot:', out)
-  ws.close()
-  clearTimeout(budget)
 } catch (error) {
   console.error(`cockpit-shot failed: ${errorMessage(error)}`)
-  process.exitCode = 1
+  if (!budgetState.exceeded) process.exitCode = 1
 } finally {
-  stopAll()
+  await stopAll()
   clearTimeout(budget)
   if (profileDir) fs.rmSync(profileDir, { recursive: true, force: true })
 }

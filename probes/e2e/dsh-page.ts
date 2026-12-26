@@ -20,7 +20,7 @@ import { readSessionText } from '../../packages/bizsim-pack/src/lib/session-log.
 import { resolveInstalledDshBin } from '../../checks/release/smoke-run.ts'
 import { PAGE_EVIDENCE_PATH, PAGE_EVIDENCE_VERSION, computePageUiDigest } from '../../checks/release/page-evidence.ts'
 import { readJsonOrNull } from '../../tools/lib/json.ts'
-import { flag, optionalFlag } from './shared.ts'
+import { allocateFreePorts, flag, optionalFlag } from './shared.ts'
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
@@ -196,7 +196,7 @@ function writeSession(home: string, project: string, caseDir: string): void {
   fs.writeFileSync(path.join(home, 'storages/workspace.json'), `${JSON.stringify(workspace, null, 2)}\n`)
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const source = sourceState()
   // A crashed run must not leave the previous passing record behind. Discard it
   // only after the argument checks above have passed: a bad invocation should
@@ -244,8 +244,9 @@ function main(): void {
   fs.cpSync(runDir, caseDir, { recursive: true })
   if (!signedIn) writeSession(home, project, caseDir)
 
-  const port = String(3210 + Math.floor(Math.random() * 300))
-  const cdpPort = String(9270 + Math.floor(Math.random() * 300))
+  const [freePort, freeCdpPort] = await allocateFreePorts(2)
+  const port = String(freePort)
+  const cdpPort = String(freeCdpPort)
   // A stale report from an earlier run must never satisfy this run's checks.
   // Remove the latest file first; page-replay writes a dated copy as well, so
   // nothing durable is lost.
@@ -346,4 +347,4 @@ function main(): void {
   }
 }
 
-main()
+await main()

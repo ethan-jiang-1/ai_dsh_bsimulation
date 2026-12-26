@@ -786,7 +786,7 @@ function blockedComparison(errors: string[], totalCases: number): EvalComparison
   }
 }
 
-function manifestParityErrors(
+export function manifestParityErrors(
   baseManifest: Readonly<Record<string, unknown>> | undefined,
   candManifest: Readonly<Record<string, unknown>> | undefined,
 ): string[] {
