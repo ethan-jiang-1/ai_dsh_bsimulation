@@ -30,7 +30,7 @@ type: Task
 
 ## 下一步
 
-用户审阅确认且前述可靠性基座就绪后，执行 `pnpm backlog:move 2026-12-26-07-reconnect-resilience-and-trajectory-eval --status 待落地`，按顺序开启 `brief-binding-reconnect-state-machine` → `trajectory-smells-and-high-risk-eval`。
+用户审阅确认且前述可靠性基座就绪后，执行 `pnpm backlog:move 2026-12-26-07-reconnect-resilience-and-trajectory-eval --status 待落地`，开启 `reconnect-resilience-and-trajectory-eval`。
 
 ## 方案与取舍
 
@@ -64,8 +64,8 @@ type: Task
 
 ## Change map
 
-- change_count: 2
-- changes: brief-binding-reconnect-state-machine, trajectory-smells-and-high-risk-eval
-- why_this_many: 按独立能力域拆为 2 个 `standard` 变更：① 客户端重连绑定状态机（`cockpit/workspace-ui`）；② 轨迹嗅探器与 L3.5 高危切片（`run/evidence`），清晰隔离浏览器态与无头评测层。
-- not_split_because: 均服务 `#5` 长跑稳定性与持续体检闭环，各自仅涉 1 个 capability。
-- landing_order: brief-binding-reconnect-state-machine → trajectory-smells-and-high-risk-eval
+- change_count: 1
+- changes: reconnect-resilience-and-trajectory-eval
+- why_this_many: 严守 `R-049`（`<= 2` capabilities / `<= 4` requirements）收紧为 1 个 `standard` 变更，同时涵盖客户端重连绑定状态机（`cockpit/workspace-ui`）与无头轨迹嗅探器及 L3.5 高危切片（`run/evidence`）。
+- not_split_because: 均服务 `#5` 长跑稳定性与持续体检闭环，合计仅涉 2 个 capability 且保留 100% AC1–AC4。
+- landing_order: reconnect-resilience-and-trajectory-eval

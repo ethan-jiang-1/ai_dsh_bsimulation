@@ -32,7 +32,7 @@ type: Feature
 
 ## 下一步
 
-用户审阅确认且依赖投影字段就绪后，执行 `pnpm backlog:move 2026-12-26-06-cockpit-trust-proof-and-clean-export --status 待落地`，按顺序开启 `decision-trust-proof-and-visual-honesty` → `live-run-tool-cards-and-self-heal` → `executive-one-pager-clean-export`。
+用户审阅确认且依赖投影字段就绪后，执行 `pnpm backlog:move 2026-12-26-06-cockpit-trust-proof-and-clean-export --status 待落地`，按顺序开启 `live-projection-and-tool-cards` → `decision-trust-proof-and-clean-export`。
 
 ## 方案与取舍
 
@@ -68,8 +68,8 @@ type: Feature
 
 ## Change map
 
-- change_count: 3
-- changes: decision-trust-proof-and-visual-honesty, live-run-tool-cards-and-self-heal, executive-one-pager-clean-export
-- why_this_many: 按观察面与 `R-049` 增量上限拆为 3 个 `standard` 变更：① 静态决策台验真、视觉诚实与 `SRC-*` 读取徽标（`cockpit/projection` + `cockpit/decision-ui`，同步在 `projection` 透出 `validation` 计数与 breaker `kind`/`gate`）；② 进行中现场透明度与自愈摘要（`cockpit/live-ui`）；③ 干净一页纸共享外发（`artifacts/decision-brief` + `cockpit/decision-ui`）。
-- not_split_because: 共同交付面向经营者的信服感表达与交付外发体验，共享双语词典与客户端 Layer-0 契约。
-- landing_order: decision-trust-proof-and-visual-honesty → live-run-tool-cards-and-self-heal → executive-one-pager-clean-export
+- change_count: 2
+- changes: live-projection-and-tool-cards, decision-trust-proof-and-clean-export
+- why_this_many: 按观察面与 `R-049` 增量上限收紧为 2 个 `standard` 变更（100% 保留 AC1–AC4）：① 进行中投影计数、工具卡与自愈摘要（`cockpit/projection` + `cockpit/live-ui`）；② 决策台四项验真、视觉诚实与干净一页纸共享外发（`cockpit/decision-ui` + `artifacts/decision-brief`）。
+- not_split_because: 共同交付面向经营者的信服感表达与交付外发体验，共享双语词典与客户端 Layer-0 契约，各片 `<= 2` 个 capability。
+- landing_order: live-projection-and-tool-cards → decision-trust-proof-and-clean-export

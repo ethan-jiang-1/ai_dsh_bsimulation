@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 type: Feature
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:d5366881-b3cb-4959-a63a-cabaf80a010d
+review_note: AC1: packages/bizsim-pack/src/host/retry-breaker.ts + gate-hints.ts + case-anchor.ts + tests/lib/host/host-reanchor-and-breaker.spec.ts; AC2: packages/bizsim-pack/src/lib/posture.ts + hitl/egress.ts + gates/panel.ts + tests/lib/run/posture.spec.ts; AC3: packages/bizsim-pack/src/lib/write.ts + iteration-diff.ts + scripts/bsim/commands/diff.ts + tests/lib/run/failure-rerun.e2e.ts + tests/lib/gates/sources.spec.ts; AC4: pnpm verify --strict-warnings (32/32) + pnpm probe:eval -- --self-check + zero vendor/dsh or preset.patch.yml edits.
 ---
 
 # Issue: 实跑双轨熔断、门禁修复提示、推演设定兑现与重跑对比（#4/#13/#3）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 
@@ -33,7 +37,7 @@ type: Feature
 
 ## 下一步
 
-用户审阅确认且 `v14` 依赖（[03-human-receipts-and-review-audit-v14](../_archive/issues/2026-12-26-03-human-receipts-and-review-audit-v14.md)）就绪或同步规划后，执行 `pnpm backlog:move 2026-12-26-04-runtime-resilience-posture-and-rerun-diff --status 待落地`，按 `landing_order` 开启三片 `standard` 变更（注：v14 强校验仅在 `RUN_SCHEMA_VERSION >= 14` 启用）。
+用户审阅确认且 `v14` 依赖（[03-human-receipts-and-review-audit-v14](2026-12-26-03-human-receipts-and-review-audit-v14.md)）就绪或同步规划后，执行 `pnpm backlog:move 2026-12-26-04-runtime-resilience-posture-and-rerun-diff --status 待落地`，按 `landing_order` 开启三片 `standard` 变更（注：v14 强校验仅在 `RUN_SCHEMA_VERSION >= 14` 启用）。
 
 ## 方案与取舍
 
@@ -45,7 +49,7 @@ type: Feature
 - **`#13` + `#3` `bp_only` 三层硬拦截与 `checkPanel` 防伪**：
   - `webEgressDecision`（`egress.ts`）读 `readPosture(runDir)`（`GOAL.md` 损坏 Fail-Closed）拒绝 `web_fetch`；`bsim research plan|approve` 硬拒 `bp_only`；v14+ `gates/sources.ts` 拒绝 `kind: 'url'` 外网来源；
   - v14+ `checkPanel` 校验每份 verdict `basis_refs` 存在于 `basis.json`，并检查 `panel/brief.md` 不含结论标签（`recommendation:` / `recommended:` / `verdict:` / `结论:`）或推荐结论枚举泄露（保留中性决策问题）；
-  - `panel-review/SKILL.md` 与 `pev-validate/SKILL.md` 正文各补 1 句交付语言强化指令（严禁修改 `preset.patch.yml`）；本卡与 [03-human-receipts-and-review-audit-v14](../_archive/issues/2026-12-26-03-human-receipts-and-review-audit-v14.md) 同属 `v14` 发版车次（中间不切对外发行包），改动 `SKILL.md` 的变更按 `docs/engineering/evaluation.md` 在 Delivery Record 记录 `pnpm probe:eval -- --self-check` 结果。
+  - `panel-review/SKILL.md` 与 `pev-validate/SKILL.md` 正文各补 1 句交付语言强化指令（严禁修改 `preset.patch.yml`）；本卡与 [03-human-receipts-and-review-audit-v14](2026-12-26-03-human-receipts-and-review-audit-v14.md) 同属 `v14` 发版车次（中间不切对外发行包），改动 `SKILL.md` 的变更按 `docs/engineering/evaluation.md` 在 Delivery Record 记录 `pnpm probe:eval -- --self-check` 结果。
 - **`#13` `rerun` 原子快照与 `bsim diff`**：
   - `rerun.ts` 轮转时同步只读快照 `basis/{basis,sources}.json` 进 `history/iter-<n>/basis/`（纳入 `rotation.undo()` 原子回滚）；
   - 在 `packages/bizsim-pack/src/lib/` 下新增单一只读模块 `iteration-diff.ts`（优雅兼容缺少 `basis/` 的旧历史目录）并提供 `bsim diff <run> [--json]`（纳入 `carrier-consistency.spec.ts`）。
@@ -77,6 +81,6 @@ type: Feature
 
 ## 落地关联
 
-- change: `gate-streak-breaker-and-hints` (proposed)
-- change: `posture-bp-only-and-panel-guard` (proposed)
-- change: `rerun-basis-snapshot-and-diff` (proposed)
+- change: `gate-streak-breaker-and-hints` (archived 2026-12-26)
+- change: `posture-bp-only-and-panel-guard` (archived 2026-12-26)
+- change: `rerun-basis-snapshot-and-diff` (archived 2026-12-26)
