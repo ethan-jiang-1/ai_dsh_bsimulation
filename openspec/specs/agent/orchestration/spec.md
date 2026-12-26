@@ -99,7 +99,7 @@ A simulation run SHALL create one durable run goal once substantive business int
 
 ### Requirement: Start skill binds cwd and creates the case from the read BP at H0
 
-The Lead `start` skill SHALL ingest binary Word/PDF/PPT attachments via `bsim ingest`, read staged `_inbox-*` folders inside `<workspace>`, triage doc-only, idea-only, and doc+question paths via plain-language `ask_user_question` cards, disclose a plain-language readability receipt (blind spots or clean read) from `manifest.json` before the H0 card, create the case at H0 (`bsim init --inbox` or `--bp`), and switch cwd before binding.
+The Lead `start` skill SHALL ingest binary attachments via `bsim ingest`, read staged `_inbox-*` folders, triage intake paths via `ask_user_question`, disclose a readability receipt from `manifest.json` before H0, select `what-if` vs `--method multi-period-cashflow` using explicit dual-sandbox criteria, create the case at H0, and switch cwd before binding.
 
 #### Scenario: Start skill orders working-directory switch before case bind
 
@@ -115,6 +115,11 @@ The Lead `start` skill SHALL ingest binary Word/PDF/PPT attachments via `bsim in
 
 - **WHEN** single-file `bsim ingest` or folder `_inbox-*` intake produces `manifest.json` with readability signals (`rawOnly`, `signals`, `notices`, `warnings`, `bpTruncated`, `omittedFromBp`) or with zero blind spots
 - **THEN** `start` inspects those fields identically for both paths, reads omitted `extracted/*.md` files directly when truncated, forbids claiming a full read on blind-spot/`raw_only`/truncated files, and states a one-line plain-language readability receipt (blind spots or clean-read confirmation) in the kickoff briefing before the H0 card without breaking the 12-line cap or pre-case wording rules
+
+#### Scenario: Start skill routes multi-period or payment-term BPs to multi-period-cashflow
+
+- **WHEN** `presets/lead/skills/start/SKILL.md` is inspected for H0 method selection
+- **THEN** it names explicit criteria distinguishing `what-if` from `--method multi-period-cashflow` without exceeding resident byte ceilings or introducing shell chaining
 
 ### Requirement: Subagent collaboration enforces one-way messaging and role write boundaries
 

@@ -74,4 +74,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `cashflow-method-routing-and-parity` (proposed)
+- change: `cashflow-method-routing-and-parity` (archived 2026-12-26)
