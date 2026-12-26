@@ -1,7 +1,7 @@
 {
   "version": 1,
   "changeId": "write-path-atomicity",
-  "codeDigest": "39c32ab1fafce7d9276c9e94465b5d433a685449cbe159e51a4fc8e93b9190ce",
-  "committedCodeDigest": "39c32ab1fafce7d9276c9e94465b5d433a685449cbe159e51a4fc8e93b9190ce",
-  "recordedAt": "2026-12-26T21:08:02.278Z"
+  "codeDigest": "f6ce08e44126d31f7a70c638e24024f2d9f3c1f96e5e1157ce5e5cf2e8a0717d",
+  "committedCodeDigest": "f6ce08e44126d31f7a70c638e24024f2d9f3c1f96e5e1157ce5e5cf2e8a0717d",
+  "recordedAt": "2026-12-26T21:14:37.456Z"
 }
