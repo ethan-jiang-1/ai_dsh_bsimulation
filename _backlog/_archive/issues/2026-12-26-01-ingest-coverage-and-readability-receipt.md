@@ -10,7 +10,7 @@ review_note: AC1: b9e09a30 (ingest-coverage-contract, reviewer f390042b APPROVED
 
 # Issue: 材料入库可读性契约、原生图表提取与三触点读取回执（#10）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 

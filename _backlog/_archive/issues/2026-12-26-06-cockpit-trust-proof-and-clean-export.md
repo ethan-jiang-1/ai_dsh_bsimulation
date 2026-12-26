@@ -10,7 +10,7 @@ review_note: AC1: packages/bizsim-pack/src/client/contract/trust-proof.ts + src/
 
 # Issue: 决策台四项验真凭证、视觉诚实、进行中自愈透明与干净一页纸外发（#6/#7/#8/#14）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 

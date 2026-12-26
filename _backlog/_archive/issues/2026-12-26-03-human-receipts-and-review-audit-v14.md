@@ -10,7 +10,7 @@ review_note: AC1: tests/lib/host/ask-receipts.spec.ts + tests/lib/host/dsh-agent
 
 # Issue: 人类拍板双源真回执与独立复核防注水 v14（#2/#3）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 

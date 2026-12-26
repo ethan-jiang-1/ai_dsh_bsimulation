@@ -22,8 +22,8 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 
 ### 关联活跃触发器与硬约束
 
-- **活跃触发器**（见 [openspec/triggers.md](../../../openspec/triggers.md)）：`T-023`（L4 真人走查）、`T-027`（带真实工具调用的实录会话回放）、`T-032`（宿主托管不可写 HITL 存储迁移）、`T-034`（门禁字段契约一次读懂）、`T-035`（乱读案件外文件的轨迹嗅探）、`T-036`（中文案件工具描述漂移英文）。
-- **不可逾越护栏**（见 [CHARTER.md](../../../CHARTER.md) 与 [openspec/rejected/](../../../openspec/rejected/README.md)）：不改 `vendor/dsh/`；`bsim` 为唯一 `state.json` 写者（`R-019`）；保留人类决策主权（`R-023`）；不做静默单位/币种换算（`R-033`）；不让客户端写盘或扫盘（`R-037`）；不把专家席位做平均值（`R-035`）；不扩写无界静态 Bash 模拟（`R-060`）；不放弹窗审批卡（CHARTER §17）。
+- **活跃触发器**（见 [openspec/triggers.md](../../../../openspec/triggers.md)）：`T-023`（L4 真人走查）、`T-027`（带真实工具调用的实录会话回放）、`T-032`（宿主托管不可写 HITL 存储迁移）、`T-034`（门禁字段契约一次读懂）、`T-035`（乱读案件外文件的轨迹嗅探）、`T-036`（中文案件工具描述漂移英文）。
+- **不可逾越护栏**（见 [CHARTER.md](../../../../CHARTER.md) 与 [openspec/rejected/](../../../../openspec/rejected/README.md)）：不改 `vendor/dsh/`；`bsim` 为唯一 `state.json` 写者（`R-019`）；保留人类决策主权（`R-023`）；不做静默单位/币种换算（`R-033`）；不让客户端写盘或扫盘（`R-037`）；不把专家席位做平均值（`R-035`）；不扩写无界静态 Bash 模拟（`R-060`）；不放弹窗审批卡（CHARTER §17）。
 
 ---
 
@@ -60,9 +60,9 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #1 跨文档真相断链（`DECISION.json` ↔ 四份底层真源）
 
 - **现状源码坐标**
-  - [brief-core.ts](../../../packages/bizsim-pack/src/lib/brief-core.ts)
-  - [gates/brief.ts](../../../packages/bizsim-pack/src/lib/gates/brief.ts)
-  - [gates/final.ts](../../../packages/bizsim-pack/src/lib/gates/final.ts)（对照：仅 `checkFinal` 校验了部分 `B-*`/`SRC-*`/`DEC-*` 引用）
+  - [brief-core.ts](../../../../packages/bizsim-pack/src/lib/brief-core.ts)
+  - [gates/brief.ts](../../../../packages/bizsim-pack/src/lib/gates/brief.ts)
+  - [gates/final.ts](../../../../packages/bizsim-pack/src/lib/gates/final.ts)（对照：仅 `checkFinal` 校验了部分 `B-*`/`SRC-*`/`DEC-*` 引用）
 - **实际会犯什么错 / 为什么削弱信服**
   - `checkBrief` 主要核对 `DECISION.json` 自身必填字段、枚举合法性与渲染摘要一致，缺少对四份底层硬真源的机器对账：
     1. `crux[].refs` 与 `change[].source` 里的 `B-*` 未校验是否真实存在于 `basis/basis.json`；`change[].current` / `effect` 未核对 `scenarios/model.json`（或 `scenarios/timeseries.json`），Lead 可以手填一个未经 `bsim calc` 验算的数字照样过门禁；
@@ -91,10 +91,10 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #2 人类决策主权缺少宿主真回执（H0 / 依据授权 / H1 / H2）
 
 - **现状源码坐标**
-  - [CHARTER.md §6](../../../CHARTER.md)（明确注明 `H0/H1 recording is procedural, not fully gated`）
-  - [egress.ts](../../../packages/bizsim-pack/src/hitl/egress.ts)（`caseCliVerdict` 拦住了 Lead 自调 `research_approve` 与 `decide --type research_approve`，但放行其他 `bsim decide --owner human`）
-  - [commands/ledger.ts](../../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts)（`--call-id` 为可选字段且不做真伪校验）
-  - [receipts.ts](../../../packages/bizsim-pack/src/host/receipts.ts)（已为 `deliverables/presented` 落地宿主回执 `logs/present.jsonl`）
+  - [CHARTER.md §6](../../../../CHARTER.md)（明确注明 `H0/H1 recording is procedural, not fully gated`）
+  - [egress.ts](../../../../packages/bizsim-pack/src/hitl/egress.ts)（`caseCliVerdict` 拦住了 Lead 自调 `research_approve` 与 `decide --type research_approve`，但放行其他 `bsim decide --owner human`）
+  - [commands/ledger.ts](../../../../packages/bizsim-pack/scripts/bsim/commands/ledger.ts)（`--call-id` 为可选字段且不做真伪校验）
+  - [receipts.ts](../../../../packages/bizsim-pack/src/host/receipts.ts)（已为 `deliverables/presented` 落地宿主回执 `logs/present.jsonl`）
 - **实际会犯什么错 / 为什么削弱信服**
   - 如果 `ask_user_question` 超时返回 `pending`，或者用户在对话里只是追问而非拍板，Lead 仍可能误调 `bsim decide --owner human` 把流程硬推过 H0、依据授权、H1 或 H2。
 - **候选改善思路与约束边界**
@@ -118,10 +118,10 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #3 独立复核防注水（Panel / PEV / 非公式数字）
 
 - **现状源码坐标**
-  - [gates/panel.ts](../../../packages/bizsim-pack/src/lib/gates/panel.ts)（`verdict.basis_refs` 只验数组非空，不校验 `B-*` 存在性）
-  - [gates/trace.ts](../../../packages/bizsim-pack/src/lib/gates/trace.ts)（`completedPresets.has('panelist')` 只要求至少 1 个 `panelist` 子会话）
-  - [gates/pev.ts](../../../packages/bizsim-pack/src/lib/gates/pev.ts)（`Hook results.evidence` 只验非空字符串；`DSH_HOME` 未设或未绑 `session_id` 时 `checkValidatorEvidence` 只记 `note` 仍返回 `ok: true`）
-  - [what-if.ts](../../../packages/bizsim-pack/src/lib/methods/what-if.ts)（`derived_not_applicable_reason` 允许无机器公式输出）
+  - [gates/panel.ts](../../../../packages/bizsim-pack/src/lib/gates/panel.ts)（`verdict.basis_refs` 只验数组非空，不校验 `B-*` 存在性）
+  - [gates/trace.ts](../../../../packages/bizsim-pack/src/lib/gates/trace.ts)（`completedPresets.has('panelist')` 只要求至少 1 个 `panelist` 子会话）
+  - [gates/pev.ts](../../../../packages/bizsim-pack/src/lib/gates/pev.ts)（`Hook results.evidence` 只验非空字符串；`DSH_HOME` 未设或未绑 `session_id` 时 `checkValidatorEvidence` 只记 `note` 仍返回 `ok: true`）
+  - [what-if.ts](../../../../packages/bizsim-pack/src/lib/methods/what-if.ts)（`derived_not_applicable_reason` 允许无机器公式输出）
 - **实际会犯什么错 / 为什么削弱信服**
   - 专家席可能引用不存在的 `B-99`，或只启动 1 个 `panelist` 会话代写 3 份 JSON 蒙混过关；
   - `validator` 在 `Hook results.evidence` 里写一句“已检查通过”即可过关，缺乏具体可复核锚点；
@@ -148,11 +148,11 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #4 实跑防绕圈、契约学习税与受限命令冲突
 
 - **现状源码坐标**
-  - [retry-breaker.ts](../../../packages/bizsim-pack/src/host/retry-breaker.ts)（`classifyOutcome` 仅在 `result.isError === true` 或 Shell 非零退出时累计失败连击；`bizsim_check` 返回 `{ ok: false }` 时 `isError` 为 `false`，返回 `null` 并直接 `tracker.streaks.delete(sessionId)`）
-  - [basis/SKILL.md](../../../packages/bizsim-pack/presets/lead/skills/basis/SKILL.md)（指示执行 `DIGEST=$(./bin/bsim digest <run>); ./bin/bsim decide ... --digest "$DIGEST"`）
-  - [egress.ts](../../../packages/bizsim-pack/src/hitl/egress.ts)（`SHELL_CHAIN` 拦截 `;` / `$(...)`）与 [role-guard.ts](../../../packages/bizsim-pack/src/hitl/role-guard.ts)（拦截含 `$` 的未解析路径/参数）
-  - [case-anchor.ts](../../../packages/bizsim-pack/src/host/case-anchor.ts)（上限 250 B，当前仅含 `run` / `phase` / `status` / `iter` / `decision` / `candidate` / `read CURRENT.md`）
-  - [openspec/triggers.md](../../../openspec/triggers.md)（`T-034` 记录 `BUG-710` 单次 59 次越界读源码、9 次摸 `DECISION.json`；`T-036` 记录中文案件工具描述漂英文）
+  - [retry-breaker.ts](../../../../packages/bizsim-pack/src/host/retry-breaker.ts)（`classifyOutcome` 仅在 `result.isError === true` 或 Shell 非零退出时累计失败连击；`bizsim_check` 返回 `{ ok: false }` 时 `isError` 为 `false`，返回 `null` 并直接 `tracker.streaks.delete(sessionId)`）
+  - [basis/SKILL.md](../../../../packages/bizsim-pack/presets/lead/skills/basis/SKILL.md)（指示执行 `DIGEST=$(./bin/bsim digest <run>); ./bin/bsim decide ... --digest "$DIGEST"`）
+  - [egress.ts](../../../../packages/bizsim-pack/src/hitl/egress.ts)（`SHELL_CHAIN` 拦截 `;` / `$(...)`）与 [role-guard.ts](../../../../packages/bizsim-pack/src/hitl/role-guard.ts)（拦截含 `$` 的未解析路径/参数）
+  - [case-anchor.ts](../../../../packages/bizsim-pack/src/host/case-anchor.ts)（上限 250 B，当前仅含 `run` / `phase` / `status` / `iter` / `decision` / `candidate` / `read CURRENT.md`）
+  - [openspec/triggers.md](../../../../openspec/triggers.md)（`T-034` 记录 `BUG-710` 单次 59 次越界读源码、9 次摸 `DECISION.json`；`T-036` 记录中文案件工具描述漂英文）
 - **实际会犯什么错 / 为什么削弱信服**
   1. **熔断器自己清零**：Lead 陷入“改坏 → `bizsim_check` 返回 `ok: false` → 再改 → 再 `ok: false`”循环时，`bizsim_check` 返回 `ok: false` 反而清除了失败计数，单次成功的 `edit` 也会重置连击，熔断器根本不触发；
   2. **Skill 教的命令被自己围栏拦死**：在含 `restricted` 敏感材料的案件中，`basis/SKILL.md` 里的命令拼接写法直接撞上 `SHELL_CHAIN` 与未解析变量围栏，逼 Lead 原地试错；
@@ -181,9 +181,9 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #5 长跑断线恢复与真实模型轨迹体检闭环
 
 - **现状源码坐标**
-  - 历史缺陷：[BUG-1200](../../_archive/bugs/BUG-1200-resume-draft-uninjected-conversation.md)、[BUG-1201](../../_archive/bugs/BUG-1201-resume-blank-session-locked-readonly.md)
-  - [brief.tsx](../../../packages/bizsim-pack/src/client/decision/brief.tsx)（`noCase` 时 `bindAttemptsRef.current.count >= 3` 的隐式轮询自动绑定）
-  - [trajectory-diagnose.ts](../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts)（尚未内置 `T-035` 案件外乱读、`T-036` 工具描述语言漂移嗅探）
+  - 历史缺陷：[BUG-1200](../../bugs/BUG-1200-resume-draft-uninjected-conversation.md)、[BUG-1201](../../bugs/BUG-1201-resume-blank-session-locked-readonly.md)
+  - [brief.tsx](../../../../packages/bizsim-pack/src/client/decision/brief.tsx)（`noCase` 时 `bindAttemptsRef.current.count >= 3` 的隐式轮询自动绑定）
+  - [trajectory-diagnose.ts](../../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts)（尚未内置 `T-035` 案件外乱读、`T-036` 工具描述语言漂移嗅探）
 - **实际会犯什么错 / 为什么削弱信服**
   - 长推演最脆弱的不是理想直线流程，而是“中途关掉页面 → 隔天从案件列表恢复 → 恰好遇到 `restricted` 材料或 `blocked` 状态”；
   - 没有固定高危体检剧本时，很多问题只能在真人试用时才暴露。
@@ -213,8 +213,8 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #6 决策台「可核验凭证」与清理残留工程串
 
 - **现状源码坐标**
-  - [dossier-sections.tsx](../../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx)（首屏仅一行压缩可靠度文案；`DossierDecisionSection` 直接输出 `${row.id} · ${row.type} · ${row.option} · ${row.status}` + 原始 `call_id`）
-  - [charts.tsx](../../../packages/bizsim-pack/src/client/decision/charts.tsx)（`EvidenceCoverageBar` 只显示比例色条，不可展开对照具体已核实项与显式缺失项）
+  - [dossier-sections.tsx](../../../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx)（首屏仅一行压缩可靠度文案；`DossierDecisionSection` 直接输出 `${row.id} · ${row.type} · ${row.option} · ${row.status}` + 原始 `call_id`）
+  - [charts.tsx](../../../../packages/bizsim-pack/src/client/decision/charts.tsx)（`EvidenceCoverageBar` 只显示比例色条，不可展开对照具体已核实项与显式缺失项）
 - **实际会犯什么错 / 为什么削弱信服**
   - 后台明明做了 BP `sha256` 绑定、闭式公式重算、盲评与独立验证官核验，但经营者在决策台首屏只看到一行拥挤小字和一堆英文枚举（`frame_run · confirm · confirmed`），感受不到系统的严谨度；
   - 数字来源没有直观徽标，经营者分不清哪个是“程序重算”、哪个是“计划书自报”、哪个是“未验证假设”。
@@ -237,8 +237,8 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #7 修正削弱信任的视觉失真与反方 / 边界权重
 
 - **现状源码坐标**
-  - [charts.tsx](../../../packages/bizsim-pack/src/client/decision/charts.tsx)（`SensitivityTornado` 按单位分组归一化；`PanelSpectrumMatrix` 直接展示小写 `seat.lens`，未渲染 `top_strengths`、`B-*` 芯片与盲评子会话跳转）
-  - [dossier-sections.tsx](../../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx)（`instrument.not_done` 弱化放在中段；`criticalOpenBlocksAdopt` 放在 `against` 区块而不是紧贴拍板选项）
+  - [charts.tsx](../../../../packages/bizsim-pack/src/client/decision/charts.tsx)（`SensitivityTornado` 按单位分组归一化；`PanelSpectrumMatrix` 直接展示小写 `seat.lens`，未渲染 `top_strengths`、`B-*` 芯片与盲评子会话跳转）
+  - [dossier-sections.tsx](../../../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx)（`instrument.not_done` 弱化放在中段；`criticalOpenBlocksAdopt` 放在 `against` 区块而不是紧贴拍板选项）
 - **实际会犯什么错 / 为什么削弱信服**
   - 当不同指标单位不同且各只有 1 行时，`SensitivityTornado` 会把它们**全部画成 100% 满格绿条**——实测 `cafe-payback` 截图中，明明未达 14 个月目标的 `18.97 months` 也显示满格绿色，直接削弱图表的可信度；
   - 专家卡小写 `cfo`/`cmo`/`ops` 且看不到正面依据和引用了哪些 `B-*`，难以复核专家立场是否扎实；
@@ -263,9 +263,9 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #8 推演进行中的现场透明度与自愈可见度
 
 - **现状源码坐标**
-  - [tool-views.tsx](../../../packages/bizsim-pack/src/client/expert/tool-views.tsx)（`BizSimToolCard` 对 `bizsim_calc` 只显示 `4 outputs`、对 `bizsim_check` 只显示 `FAIL · 3 errors`；`ExpertToolCard` 对红队与验证官仅显示状态与耗时）
-  - [process.tsx](../../../packages/bizsim-pack/src/client/process/process.tsx)（门禁先 FAIL 后修通的自愈记录收在折叠 `<details className="bsim-tech">` 内）
-  - [brief.tsx](../../../packages/bizsim-pack/src/client/decision/brief.tsx)（`BriefPulse` 实时脉冲视图）
+  - [tool-views.tsx](../../../../packages/bizsim-pack/src/client/expert/tool-views.tsx)（`BizSimToolCard` 对 `bizsim_calc` 只显示 `4 outputs`、对 `bizsim_check` 只显示 `FAIL · 3 errors`；`ExpertToolCard` 对红队与验证官仅显示状态与耗时）
+  - [process.tsx](../../../../packages/bizsim-pack/src/client/process/process.tsx)（门禁先 FAIL 后修通的自愈记录收在折叠 `<details className="bsim-tech">` 内）
+  - [brief.tsx](../../../../packages/bizsim-pack/src/client/decision/brief.tsx)（`BriefPulse` 实时脉冲视图）
 - **实际会犯什么错 / 为什么削弱信服**
   - 推演跑几分钟时，用户看到的工具卡过于干瘪，不知道程序到底算出了什么关键数、门禁刚才拦下了什么错误、专家查出了几条停损条件；
   - 事实上系统“先拦下错误、再修正通过”的记录**恰恰是最能证明它不是黑箱敷衍的证据**，目前却全藏在折叠技术明细里。
@@ -291,18 +291,18 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 
 - **先确认事实：是的，除了 `what-if` 外，仓库里确实已经内置并注册了第二个确定性沙盘算法 `multi-period-cashflow` v1。**
   - **已落地的能力**
-    - 共享引擎 [multi-period-cashflow.ts](../../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts)（零 `node:*` 依赖）：支持 `3..60` 期按 `month` 或 `quarter` 递推的多策略现金流与 TCO 模型，包含 `revenue`、`gross_margin`/`cogs` 互斥、`fixed_opex`、`variable_spend`、`capex`、`ar_days`/`ap_days` 营运资金变动，以及 7 条 `cf.*.v1` 指标（`cf.min_cash.v1`、`cf.cash_trough_period.v1`、`cf.peak_funding_need.v1`、`cf.payback_period.v1`、`cf.cumulative_net_cash.v1`、`cf.ending_cash.v1`、`cf.tco_total.v1`）；
-    - 宿主与门禁 [lib/methods/multi-period-cashflow.ts](../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts)：读取 `scenarios/timeseries.json`（`bizsim-timeseries/1`），执行 `R-033` 单币种/同量纲/同周期校验、现金守恒校验、`SCENARIOS.md` 策略矩阵对齐，并向 Studio 投影最多 8 条策略（`STUDIO_STRATEGY_CAP = 8`）；
-    - 客户端沙盘 [cashflow-lab.tsx](../../../packages/bizsim-pack/src/client/decision/cashflow-lab.tsx)：通过 `STUDIO_LABS` 注册，渲染多策略 SVG 现金余额折线（含谷底圆点、0 线与安全垫虚线）、7 列 KPI 对比表、以及 3 个全局比例滑块（营收 / 固定成本 / 资本开支，`50%..150%` 步长 `5%`），并支持重置与带参数回对话追问。
+    - 共享引擎 [multi-period-cashflow.ts](../../../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts)（零 `node:*` 依赖）：支持 `3..60` 期按 `month` 或 `quarter` 递推的多策略现金流与 TCO 模型，包含 `revenue`、`gross_margin`/`cogs` 互斥、`fixed_opex`、`variable_spend`、`capex`、`ar_days`/`ap_days` 营运资金变动，以及 7 条 `cf.*.v1` 指标（`cf.min_cash.v1`、`cf.cash_trough_period.v1`、`cf.peak_funding_need.v1`、`cf.payback_period.v1`、`cf.cumulative_net_cash.v1`、`cf.ending_cash.v1`、`cf.tco_total.v1`）；
+    - 宿主与门禁 [lib/methods/multi-period-cashflow.ts](../../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts)：读取 `scenarios/timeseries.json`（`bizsim-timeseries/1`），执行 `R-033` 单币种/同量纲/同周期校验、现金守恒校验、`SCENARIOS.md` 策略矩阵对齐，并向 Studio 投影最多 8 条策略（`STUDIO_STRATEGY_CAP = 8`）；
+    - 客户端沙盘 [cashflow-lab.tsx](../../../../packages/bizsim-pack/src/client/decision/cashflow-lab.tsx)：通过 `STUDIO_LABS` 注册，渲染多策略 SVG 现金余额折线（含谷底圆点、0 线与安全垫虚线）、7 列 KPI 对比表、以及 3 个全局比例滑块（营收 / 固定成本 / 资本开支，`50%..150%` 步长 `5%`），并支持重置与带参数回对话追问。
 - **审视出的 4 个真实接缝**
-  1. **H0 路由断层（最容易导致第二个算法根本用不上）**：[start/SKILL.md](../../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md) 第 5 步给的 `init` 命令未提及 `--method multi-period-cashflow`，也未给出“什么 BP 该选 `what-if`、什么 BP 该选 `multi-period-cashflow`”的判据；真实推演默认全落进 `what-if`，到 `simulate` 阶段方法已锁定在 `state.json`，[multi-period-cashflow/SKILL.md](../../../packages/bizsim-pack/presets/lead/skills/multi-period-cashflow/SKILL.md) 几乎不会被触发；
+  1. **H0 路由断层（最容易导致第二个算法根本用不上）**：[start/SKILL.md](../../../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md) 第 5 步给的 `init` 命令未提及 `--method multi-period-cashflow`，也未给出“什么 BP 该选 `what-if`、什么 BP 该选 `multi-period-cashflow`”的判据；真实推演默认全落进 `what-if`，到 `simulate` 阶段方法已锁定在 `state.json`，[multi-period-cashflow/SKILL.md](../../../../packages/bizsim-pack/presets/lead/skills/multi-period-cashflow/SKILL.md) 几乎不会被触发；
   2. **逐期输入与 `B-*` 溯源偏粗**：`scenarios/timeseries.json` 仅强制把 `opening_cash_basis_ref` 和 `safety_buffer_basis_ref` 锚定到 `basis.json`；各策略 `periods[]` 内的 `revenue` / `fixed_opex` / `capex` / `ar_days` / `ap_days` 为自由数值，`strategy.basis_refs` 只验格式与单位一致，**未校验具体数值来源或与 `SCENARIOS.md` 的一致性**；
   3. **`CashflowLab` 信服感表达弱于 `WhatIfLab`**：
      - SVG 曲线只有首末期与最大最小值标签，**没有逐期数值提示/悬停读数**，也没有明显标注“跌破 0 / 跌破安全垫 / 需外部补血金额”的直观警示徽标；
      - `payback_period` 在全周期无净流出但有业务活动时返回 `1`（见共享引擎 `if (!dipped && hadActivity) paybackPeriod = 1`），UI 没解释该边界口径，容易让人误解为“1 个月回本”；
      - 3 个滑块是全局统一百分比缩放，没有展示各策略引用的 `basis_refs` 芯片，也缺少类似 `cafe-payback` 那样的只读多期示例供经营者核对理解；
      - `ar_days` / `ap_days` 账期变动对现金流的巨大影响目前不可试算，也没有在界面单独突出“账期占压导致账面盈利但现金流为负”这类高价值商业洞见；
-  4. **架构文档未同步**：[simulation-method.md](../../../docs/architecture/simulation-method.md) 目前只列出 `what-if` 的 9 条闭式公式，完全没有 `multi-period-cashflow` 章节。
+  4. **架构文档未同步**：[simulation-method.md](../../../../docs/architecture/simulation-method.md) 目前只列出 `what-if` 的 9 条闭式公式，完全没有 `multi-period-cashflow` 章节。
 - **候选改善思路与约束边界**
   - 在 `start/SKILL.md` 与 H0 卡中补齐简洁的沙盘方法选型判据（“涉及多期现金流爬坡、账期、融资缺口或方案 TCO → `multi-period-cashflow`；单点/稳态敏感性与单店回本 → `what-if`”），同时严守 `lead` patch 字节预算（`R-015`）；
   - 为 `timeseries.json` 明确“关键假设来源说明 / 阶段性 `basis_refs` 校验”，并在 `checkBrief`（联动 **#1**）校验 `DECISION.json` 引用 `cf.*.v1` 时与 `timeseries.json` `computed.summary` 一致；
@@ -325,8 +325,8 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #10 材料解析失真、图片表格漏抽与静默截断
 
 - **现状源码坐标**
-  - [ingest.ts](../../../packages/bizsim-pack/src/lib/ingest.ts)（`MAX_DELIMITED_ROWS = 200`、`INGEST_LIMITS.maxAssembledChars = 400_000`、`.xls`/`.xlsb` 走 `rawOnly: true` 仅输出占位说明、`processDirectory` 跳过或截断文件仅记录到 `warnings[]`）
-  - [ingest-ooxml.ts](../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts) 与 [ingest-pdf.ts](../../../packages/bizsim-pack/src/lib/ingest-pdf.ts)（`extractPptxMarkdown` / `extractPdfText` 仅抽取文本层，内嵌图表或表格图片不作提醒）
+  - [ingest.ts](../../../../packages/bizsim-pack/src/lib/ingest.ts)（`MAX_DELIMITED_ROWS = 200`、`INGEST_LIMITS.maxAssembledChars = 400_000`、`.xls`/`.xlsb` 走 `rawOnly: true` 仅输出占位说明、`processDirectory` 跳过或截断文件仅记录到 `warnings[]`）
+  - [ingest-ooxml.ts](../../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts) 与 [ingest-pdf.ts](../../../../packages/bizsim-pack/src/lib/ingest-pdf.ts)（`extractPptxMarkdown` / `extractPdfText` 仅抽取文本层，内嵌图表或表格图片不作提醒）
 - **实际会犯什么错 / 为什么削弱信服**
   - 含少量文字页的 PPTX/PDF 只要有可选中文字就会被标为 `converted`，而里面最关键的财务图表/截图表格会被**静默丢弃**，用户和 `basis/sources.json` 都看不到警示，后续模型容易以为“计划书没提供这组数据”；
   - CSV/TSV 超过 200 行、或文件夹汇总超过 400,000 字符时会发生截断，`.xls`/`.xlsb` 仅保留原始文件不抽数；若 Lead 只读组装后的 `BP.md` 而不查 `manifest.json` 警告与 `extracted/*.md`，会在残缺输入上做出自信结论。
@@ -352,9 +352,9 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #11 Basis 双视图数值漂移 & 未就绪项闯入 `base` 计算
 
 - **现状源码坐标**
-  - [gates/basis.ts](../../../packages/bizsim-pack/src/lib/gates/basis.ts)（`checkViewAgreement` 的 `DECLARED` 字段显式排除了 `value`、`unit`、`time_scope`）
-  - [calc.ts](../../../packages/bizsim-pack/src/lib/calc.ts)（`numericBasisValues` 仅按 `parseStrictNumeric(item.value)` 提取数字，未过滤 `item.status` 或 `item.use_mode`）
-  - [simulation-method.md](../../../docs/architecture/simulation-method.md)（契约声明“Only `usable` can enter base. `conditional` needs a scenario/sensitivity and a revisit route. `missing`/`conflicting` cannot support a settled conclusion.”）
+  - [gates/basis.ts](../../../../packages/bizsim-pack/src/lib/gates/basis.ts)（`checkViewAgreement` 的 `DECLARED` 字段显式排除了 `value`、`unit`、`time_scope`）
+  - [calc.ts](../../../../packages/bizsim-pack/src/lib/calc.ts)（`numericBasisValues` 仅按 `parseStrictNumeric(item.value)` 提取数字，未过滤 `item.status` 或 `item.use_mode`）
+  - [simulation-method.md](../../../../docs/architecture/simulation-method.md)（契约声明“Only `usable` can enter base. `conditional` needs a scenario/sensitivity and a revisit route. `missing`/`conflicting` cannot support a settled conclusion.”）
 - **实际会犯什么错 / 为什么削弱信服**
   - **双视图数字可以静默打架**：人读的 `BASIS.md` 写着月租金 `10 万元`，机读的 `basis.json` 写成 `10000` 或 `1200000`（差 10 倍/12 倍），`checkBasis` 照样判全绿，人和程序看的根本不是同一本账；
   - **毒数据直接进计算**：状态为 `conflicting`、`stale`、`excluded` 或 `use_mode: blocked` 的 `B-*` 只要 `value` 是合法数字，依然会被 `numericBasisValues` 喂给 `bsim calc` 算出“看似精确”的派生指标并过 `scenario` 门禁。
@@ -378,9 +378,9 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #12 `what-if` 情景矩阵（`upside`/`downside`）脱钩：只算 `base` 单点
 
 - **现状源码坐标**
-  - [what-if.ts](../../../packages/bizsim-pack/src/lib/methods/what-if.ts)（`checkDerivedV6` 仅基于 `basis.json` 计算单一 `base` 快照写入 `model.json.derived[]`）
-  - [studio-helpers.ts](../../../packages/bizsim-pack/src/lib/methods/studio-helpers.ts)（`checkScenarioMatrix` 仅校验 `scenario` / `trigger` / `human_owner` 列非空且含 `base` 行，不验证 `outputs` 或 `delta` 数值）
-  - 对照：[lib/methods/multi-period-cashflow.ts](../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts)（每条策略均由引擎重算并校验现金守恒）
+  - [what-if.ts](../../../../packages/bizsim-pack/src/lib/methods/what-if.ts)（`checkDerivedV6` 仅基于 `basis.json` 计算单一 `base` 快照写入 `model.json.derived[]`）
+  - [studio-helpers.ts](../../../../packages/bizsim-pack/src/lib/methods/studio-helpers.ts)（`checkScenarioMatrix` 仅校验 `scenario` / `trigger` / `human_owner` 列非空且含 `base` 行，不验证 `outputs` 或 `delta` 数值）
+  - 对照：[lib/methods/multi-period-cashflow.ts](../../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts)（每条策略均由引擎重算并校验现金守恒）
 - **实际会犯什么错 / 为什么削弱信服**
   - `base` 情景的派生数由 `bsim calc` 确定性重算很准，但 `SCENARIOS.md` 情景矩阵里最影响拍板的 **`upside` / `downside` 的 `outputs` 与 `delta` 完全靠 Lead 心算手填**，门禁根本不核验——极易出现“`base` 对得上、`downside` 算错 30%”的假确定性。
 - **候选改善思路与约束边界**
@@ -403,9 +403,9 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #13 推演设定（Posture）兑现、候选 / 重跑对比与盲评防带节奏
 
 - **现状源码坐标**
-  - [gates/frame.ts](../../../packages/bizsim-pack/src/lib/gates/frame.ts)（`parsePosture` 仅在 `frame` 门禁校验 `## Run posture` 表结构；下游 `checkSources` / `checkFinal` 未强制兑现 `evidence: bp_only` 或 `output: one_pager|board_memo`）
-  - [candidate/SKILL.md](../../../packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md) 与 [commands/rerun.ts](../../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts)（`comparison_round` 重确认步骤偏繁琐；`rerun` 将旧轮次整目录归档进 `history/iter-<n>`，没有面向经营者的“本轮改了什么、结论为什么变了”差异摘要）
-  - [panel-review/SKILL.md](../../../packages/bizsim-pack/presets/panelist/skills/panel-review/SKILL.md) 与 [pev-validate/SKILL.md](../../../packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md)（子代理 Skill 中缺少交付语言约定；`gates/panel.ts` 无中立性校验，无法防止 Lead 在 `panel/brief.md` 里提前泄露自己的倾向结论带节奏）
+  - [gates/frame.ts](../../../../packages/bizsim-pack/src/lib/gates/frame.ts)（`parsePosture` 仅在 `frame` 门禁校验 `## Run posture` 表结构；下游 `checkSources` / `checkFinal` 未强制兑现 `evidence: bp_only` 或 `output: one_pager|board_memo`）
+  - [candidate/SKILL.md](../../../../packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md) 与 [commands/rerun.ts](../../../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts)（`comparison_round` 重确认步骤偏繁琐；`rerun` 将旧轮次整目录归档进 `history/iter-<n>`，没有面向经营者的“本轮改了什么、结论为什么变了”差异摘要）
+  - [panel-review/SKILL.md](../../../../packages/bizsim-pack/presets/panelist/skills/panel-review/SKILL.md) 与 [pev-validate/SKILL.md](../../../../packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md)（子代理 Skill 中缺少交付语言约定；`gates/panel.ts` 无中立性校验，无法防止 Lead 在 `panel/brief.md` 里提前泄露自己的倾向结论带节奏）
 - **实际会犯什么错 / 为什么削弱信服**
   - 用户在推演设置里明明选了“仅依据计划书（`bp_only`）”或“一页纸摘要（`one_pager`）”，下游门禁却没拦住越界外网引用或冗长模板漂移；
   - 中文案件里，子代理因 Skill 全英文且无语言指令，产出的 `top_risks` / `VALIDATE.md` 容易漂成英文（与 `T-036` 同源）；
@@ -434,8 +434,8 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 ### #14 交付物外发体验落差（`FINAL.md` 与「复制一页纸」暴露机器语法）
 
 - **现状源码坐标**
-  - [brief-render.ts](../../../packages/bizsim-pack/src/lib/brief-render.ts)（按 `R-018` 保留英文结构头与键名，如 `<!-- bizsim:brief:start -->`、`brief_digest`、`recommendation: conditional_go`、`reversibility: two_way`、`(protocol: revise)`）
-  - [doc-actions.tsx](../../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx)（`readFinalOnePager` 原样拉取 `bizsim/final` 的原始 Markdown 复制进剪贴板）
+  - [brief-render.ts](../../../../packages/bizsim-pack/src/lib/brief-render.ts)（按 `R-018` 保留英文结构头与键名，如 `<!-- bizsim:brief:start -->`、`brief_digest`、`recommendation: conditional_go`、`reversibility: two_way`、`(protocol: revise)`）
+  - [doc-actions.tsx](../../../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx)（`readFinalOnePager` 原样拉取 `bizsim/final` 的原始 Markdown 复制进剪贴板）
 - **实际会犯什么错 / 为什么削弱信服**
   - 后台审计需要英文结构头和注释锚点（`R-018` 不可动），但经营者在界面点**「复制一页纸」**打算发给合伙人或董事会时，贴出去的却是一堆 HTML 注释、64 位哈希和 `conditional_go` / `(protocol: revise)` 机器标记——会让人觉得“这是工程师的调试产物，不是能发上桌的决策简报”。
 - **候选改善思路与约束边界**
@@ -475,23 +475,23 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 
 | Issue（变更数） | 变更 ID | 覆盖议题与核心交付 | Capabilities (`<=2`) | Class |
 |---|---|---|---|---|
-| **[01-ingest-coverage-and-readability-receipt](../../_archive/issues/2026-12-26-01-ingest-coverage-and-readability-receipt.md)** (`3`) | `ingest-coverage-contract` | `#10` 后端：XML 图表抽取、PDF `/Pages /Kids` + Form XObject 探测、`raw_only` 拆桶、`uncachedFormulaCount`、`gates/sources.ts` 确定性 `## Coverage` 留痕 | `run/lifecycle`, `artifacts/basis` | standard |
+| **[01-ingest-coverage-and-readability-receipt](../../issues/2026-12-26-01-ingest-coverage-and-readability-receipt.md)** (`3`) | `ingest-coverage-contract` | `#10` 后端：XML 图表抽取、PDF `/Pages /Kids` + Form XObject 探测、`raw_only` 拆桶、`uncachedFormulaCount`、`gates/sources.ts` 确定性 `## Coverage` 留痕 | `run/lifecycle`, `artifacts/basis` | standard |
 | | `ingest-receipt-cockpit` | `#10` 驾驶舱：`projection.ts` 透出 `manifest` 读取信号 + `quickstart.tsx` 回执明细 + 决策台 `SRC-*` 读取徽标 | `cockpit/projection`, `cockpit/ui` (MOD) | standard |
 | | `ingest-h0-skill-disclosure` | `#10` H0 交底：`start/SKILL.md` 对单文件与文件夹一视同仁在 H0 开场交底读取盲区或正向背书 | `agent/orchestration` | standard |
-| **[02-numeric-truth-spine-v13](../../_archive/issues/2026-12-26-02-numeric-truth-spine-v13.md)** (`3`, `v13`) | `basis-single-source-v13` | `#11` `bsim basis --write`（持锁 + 冻结前守卫 + AST 仅替 `## Basis Items`）、数值/量纲双视图对账、状态/`use_mode` 矩阵；升 `RUN_SCHEMA_VERSION = 13` | `artifacts/basis`, `run/gates` | **protected** |
+| **[02-numeric-truth-spine-v13](../../issues/2026-12-26-02-numeric-truth-spine-v13.md)** (`3`, `v13`) | `basis-single-source-v13` | `#11` `bsim basis --write`（持锁 + 冻结前守卫 + AST 仅替 `## Basis Items`）、数值/量纲双视图对账、状态/`use_mode` 矩阵；升 `RUN_SCHEMA_VERSION = 13` | `artifacts/basis`, `run/gates` | **protected** |
 | | `whatif-multi-scenario-calc` | `#11`+`#12` `eligibleBasisForCalc` 统一 5 态拒入 + `conditional_refs` + `model.json.scenarios[]` 多情景真算与对账 | `artifacts/scenarios`, `artifacts/basis` | standard |
 | | `brief-four-way-crosscheck` | `#1` v13 `DECISION.json` 链接字段 + 按 `effect_kind` 区分的 4 向 `briefCrossCheck` + `bsim brief --sync-facts` | `artifacts/decision-brief`, `run/gates` | **protected** |
-| **[03-human-receipts-and-review-audit-v14](../../_archive/issues/2026-12-26-03-human-receipts-and-review-audit-v14.md)** (`2`, `v14`) | `human-ask-receipts-v14` | `#2` `logs/asks.jsonl` 监听（`user/message` + `tools/result` + H0 绑定前缓冲 + 按轮失效不伤 `frame_run`）+ `bsim decide --owner human` 校验 + `CHARTER §6`；升 `RUN_SCHEMA_VERSION = 14` | `platform/host-boundary` (MOD), `run/protocol` | **protected** |
+| **[03-human-receipts-and-review-audit-v14](../../issues/2026-12-26-03-human-receipts-and-review-audit-v14.md)** (`2`, `v14`) | `human-ask-receipts-v14` | `#2` `logs/asks.jsonl` 监听（`user/message` + `tools/result` + H0 绑定前缓冲 + 按轮失效不伤 `frame_run`）+ `bsim decide --owner human` 校验 + `CHARTER §6`；升 `RUN_SCHEMA_VERSION = 14` | `platform/host-boundary` (MOD), `run/protocol` | **protected** |
 | | `independent-review-tamper-audit` | `#2`+`#3` 共享 `tamper-audit.ts`、`checkTrace` 拍板/逐席盲评/验证官核验、`checkPev` v14 锚点与 `validator_provenance`（保持 `publish` 离线回执可移植 `R-021`） | `run/gates`, `run/evidence` | **protected** |
-| **[04-runtime-resilience-posture-and-rerun-diff](../../_archive/issues/2026-12-26-04-runtime-resilience-posture-and-rerun-diff.md)** (`3`) | `gate-streak-breaker-and-hints` | `#4` 双轨 `gateStreak`（明晰阻断与退出语义）、`bizsim_check` 常量派生 `hints[]`、250 B `case-anchor`、`basis/SKILL.md` 零拼接 + `carrier-consistency` 检查 | `platform/host-boundary` (MOD), `agent/orchestration` | standard |
+| **[04-runtime-resilience-posture-and-rerun-diff](../../issues/2026-12-26-04-runtime-resilience-posture-and-rerun-diff.md)** (`3`) | `gate-streak-breaker-and-hints` | `#4` 双轨 `gateStreak`（明晰阻断与退出语义）、`bizsim_check` 常量派生 `hints[]`、250 B `case-anchor`、`basis/SKILL.md` 零拼接 + `carrier-consistency` 检查 | `platform/host-boundary` (MOD), `agent/orchestration` | standard |
 | | `posture-bp-only-and-panel-guard` | `#13`+`#3` `bp_only` `webEgressDecision`（Fail-Closed）+ `bsim research` 拒入 + `checkPanel` `basis_refs` 与反锚定 | `platform/host-boundary` (MOD), `artifacts/expert-panel` | standard |
 | | `rerun-basis-snapshot-and-diff` | `#13` `rerun.ts` 原子 `basis/` 快照（纳入 `rotation.undo()`）+ `bsim diff` + `gates/sources.ts` `bp_only` 拒 `url` + 子代理 `SKILL.md` 正文语言强化 | `run/lifecycle`, `artifacts/basis` | standard |
-| **[05-dual-sandbox-routing-and-studio-upgrade](../../_archive/issues/2026-12-26-05-dual-sandbox-routing-and-studio-upgrade.md)** (`2`) | `cashflow-method-routing-and-parity` | `#9` `multi-period-cashflow` 接 `eligibleBasisForCalc`、`payback_kind`（v12 兼容）、钳位 `arDaysDelta`、`assumptions_note`、`start/SKILL.md` H0 路由与架构文档 | `artifacts/scenarios`, `agent/orchestration` | standard |
+| **[05-dual-sandbox-routing-and-studio-upgrade](../../issues/2026-12-26-05-dual-sandbox-routing-and-studio-upgrade.md)** (`2`) | `cashflow-method-routing-and-parity` | `#9` `multi-period-cashflow` 接 `eligibleBasisForCalc`、`payback_kind`（v12 兼容）、钳位 `arDaysDelta`、`assumptions_note`、`start/SKILL.md` H0 路由与架构文档 | `artifacts/scenarios`, `agent/orchestration` | standard |
 | | `dual-sandbox-studio-upgrade` | `#9`+`#12`+`#13` Studio 投影（`scenarios[]`/`conditional_refs`/`subagent_session_id`/`iterationDiff`/`posture`）+ `WhatIfLab` 情景胶囊 + `CashflowLab` 升级 + `cafe-payback` 示例同步升级 | `cockpit/projection`, `cockpit/ui` | standard |
-| **[06-cockpit-trust-proof-and-clean-export](../../_archive/issues/2026-12-26-06-cockpit-trust-proof-and-clean-export.md)** (`3`) | `decision-trust-proof-and-visual-honesty` | `#6`+`#7` `deriveTrustProof`（含 `cafe-payback` 诚实示例态）+ 四项验真条 + 拍板全人话化 + `SensitivityTornado`（全 5 类 `effect_kind`）+ `PanelSpectrumMatrix` + 边界/红线贴拍板 | `cockpit/projection`, `cockpit/ui` | standard |
+| **[06-cockpit-trust-proof-and-clean-export](../../issues/2026-12-26-06-cockpit-trust-proof-and-clean-export.md)** (`3`) | `decision-trust-proof-and-visual-honesty` | `#6`+`#7` `deriveTrustProof`（含 `cafe-payback` 诚实示例态）+ 四项验真条 + 拍板全人话化 + `SensitivityTornado`（全 5 类 `effect_kind`）+ `PanelSpectrumMatrix` + 边界/红线贴拍板 | `cockpit/projection`, `cockpit/ui` | standard |
 | | `live-run-tool-cards-and-self-heal` | `#8`+`#4` 主投影补 `validation.hooks/findings` 与 breaker `kind/gate` + `BizSimToolCard`/`ExpertToolCard`/`BriefPulse` + `process.tsx` 自愈摘要 | `cockpit/projection`, `cockpit/ui` | standard |
 | | `executive-one-pager-clean-export` | `#14` 抽离 `src/lib/pack.ts` 纯核心至共享渲染器，统一 `bsim pack` + `/bizsim/final?format=clean` + Layer-0 复制辅助 + `doc-actions.tsx`（冷缓存/旧案兜底） | `artifacts/decision-brief`, `cockpit/ui` | standard |
-| **[07-reconnect-resilience-and-trajectory-eval](../../_archive/issues/2026-12-26-07-reconnect-resilience-and-trajectory-eval.md)** (`2`) | `brief-binding-reconnect-state-machine` | `#5` `brief.tsx` 显式绑定状态机（`idle`/`binding`/`bound`/`failed` + WS 重连复位）+ `tests/contracts/` 断线恢复回归 | `cockpit/ui` | standard |
+| **[07-reconnect-resilience-and-trajectory-eval](../../issues/2026-12-26-07-reconnect-resilience-and-trajectory-eval.md)** (`2`) | `brief-binding-reconnect-state-machine` | `#5` `brief.tsx` 显式绑定状态机（`idle`/`binding`/`bound`/`failed` + WS 重连复位）+ `tests/contracts/` 断线恢复回归 | `cockpit/ui` | standard |
 | | `trajectory-smells-and-high-risk-eval` | `#5` `trajectory-diagnose.ts` 白名单化 `T-035` + `T-036` 与已知坏夹具 + 3 组无头 L3.5 `probes/eval/cases/` 高危切片 | `run/evidence` | standard |
 
 > 全部方案严格不改 `vendor/dsh/`，严守 `R-015` / `R-018` / `R-019` / `R-021` / `R-023` / `R-028` / `R-032` / `R-033` / `R-034` / `R-035` / `R-037` / `R-042` / `R-049` / `R-060` 与 CHARTER §17 零审批卡约束。

@@ -10,7 +10,7 @@ review_note: AC1: packages/bizsim-pack/src/shared/methods/multi-period-cashflow.
 
 # Issue: 双沙盘扶正：multi-period-cashflow 路由闭环与双沙盘交互升级（#9/#12/#13）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 

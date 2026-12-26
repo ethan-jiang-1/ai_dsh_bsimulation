@@ -10,7 +10,7 @@ review_note: AC1: packages/bizsim-pack/src/host/retry-breaker.ts + gate-hints.ts
 
 # Issue: 实跑双轨熔断、门禁修复提示、推演设定兑现与重跑对比（#4/#13/#3）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 
