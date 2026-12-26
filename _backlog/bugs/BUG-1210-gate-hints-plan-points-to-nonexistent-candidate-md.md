@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-26
 severity: P1
 source: audit
@@ -48,10 +48,22 @@ pnpm exec vitest run --config vitest.config.ts -t "deriveGateHints plan default 
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts tests/contracts/preset-instruction-truth.spec.ts` -> AssertionError: `'candidates/C*/CANDIDATE.md' !== 'candidates/C*/PLAN.md'`
 - 后绿: 同一命令 -> pass (10/10)；`preset-instruction-truth` + `kickoff-briefing` + `presets` (38/38 PASS)；`pnpm probe:eval -- --self-check` -> PASS (29 slices)
-- 变异: pnpm backlog:prove-red BUG-1210-gate-hints-plan-points-to-nonexistent-candidate-md (待实跑覆盖)
+- 变异: `pnpm backlog:prove-red BUG-1210-gate-hints-plan-points-to-nonexistent-candidate-md` RED GREEN
 
 ```diff
-pending
+diff --git b/packages/bizsim-pack/src/lib/gate-hints.ts a/packages/bizsim-pack/src/lib/gate-hints.ts
+index e39fe175..22676e4c 100644
+--- b/packages/bizsim-pack/src/lib/gate-hints.ts
++++ a/packages/bizsim-pack/src/lib/gate-hints.ts
+@@ -240,7 +240,7 @@ const GATE_DEFAULTS: Readonly<Record<string, GateRepairHint>> = {
+     command: './bin/bsim check <run> --gate final',
+   },
+   plan: {
+-    file: 'candidates/C*/PLAN.md',
++    file: 'candidates/C*/CANDIDATE.md',
+     section_or_key: Object.keys(PLAN_TABLES).map(s => `## ${s}`).join(', '),
+     command: './bin/bsim check <run> --gate plan',
+   },
 ```
 
 ## 修复关联
