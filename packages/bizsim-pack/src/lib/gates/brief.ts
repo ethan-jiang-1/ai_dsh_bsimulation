@@ -6,6 +6,7 @@ import {
   BRIEF_SCHEMA_VERSION,
   assessmentPath,
   briefStatus,
+  crossCheckBrief,
   readRegion,
   regionDigest,
   renderBriefText,
@@ -148,6 +149,8 @@ function checkBriefInner(runDir: string): GateCheckResult {
 
   const digest = status.digest ?? ''
   errors.push(...briefBindingErrors(runDir, status.brief, digest))
+  const crossCheck = crossCheckBrief(runDir, status.brief, state)
+  errors.push(...crossCheck.errors)
   const final = finalFile(runDir)
   if (final.isFile) {
     const text = caseFiles(runDir).read(final.path)
@@ -169,6 +172,7 @@ function checkBriefInner(runDir: string): GateCheckResult {
     errors: [...new Set(errors)],
     readiness: status.readiness,
     digest: status.digest,
+    crossCheck,
   }
 }
 

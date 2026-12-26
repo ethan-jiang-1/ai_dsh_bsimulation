@@ -387,9 +387,9 @@ function createCanonicalWorkspace() {
     }))
     writeScenarios(dir)
     quietInProcess(() => advanceCmd.run({ positional: ['advance', dir], flags: { to: 'simulated' } }))
-    writeAssessment(dir)
     writePanel(dir)
     writePevLane(dir, 'pev/a', 1, 'pass')
+    writeAssessment(dir)
     quietInProcess(() => advanceCmd.run({ positional: ['advance', dir], flags: { to: 'reviewed' } }))
     return dir
   }

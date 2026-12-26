@@ -226,6 +226,16 @@ test('v13 checkScenario rejects missing scenarios[], Matrix mismatch, tampered J
   assert.equal(fabricRes.ok, false)
   assert.match(fabricRes.errors.join('; '), /delta/i)
   assert.match(fabricRes.errors.join('; '), /M-PAYBACK|unrecoverable/i)
+
+  // Comma before delta must not hide a fabricated delta behind the comma split.
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), cafeScenariosMd([
+    '| base | baseline | D1 | M-NET=44,808 CNY/month, M-PAYBACK=18.97 months | volume | 240 cups | founder | |',
+    '| upside | upside | D1 | M-NET=74,760 CNY/month, delta +99999; M-PAYBACK=11.37 months, delta -7.6 | volume | >= 300 cups | founder | |',
+    validMatrix[2]!,
+  ]), 'utf8')
+  const commaFabricRes = runGate(runDir, 'scenario')
+  assert.equal(commaFabricRes.ok, false)
+  assert.match(commaFabricRes.errors.join('; '), /M-NET.*delta.*99999/i)
 })
 
 test('v12 runs and bundled cafe-payback specimen stay exempt when scenarios[] is empty', () => {

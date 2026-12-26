@@ -3,7 +3,7 @@ import path from 'node:path'
 import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
 import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.ts'
-import { REGION_START, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
+import { REGION_START, syncBriefFacts, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 import { briefBlock, ensureBrief } from '../brief.ts'
 import { readStateDoc } from './state-doc.ts'
 
@@ -93,6 +93,10 @@ export function syncEvidenceHeaders(runDir: string): void {
       && fs.existsSync(path.join(runDir, 'assessment/DECISION.json'))
       && text.includes(REGION_START)
     ) {
+      if (state.phase !== 'closed' && state.status !== 'superseded') {
+        const synced = syncBriefFacts(runDir)
+        if (!synced.ok) throw new Error(`syncEvidenceHeaders syncBriefFacts: ${synced.errors.join('; ')}`)
+      }
       const res = writeBrief(runDir)
       if (!res.ok) throw new Error(`syncEvidenceHeaders writeBrief: ${res.errors.join('; ')}`)
     }

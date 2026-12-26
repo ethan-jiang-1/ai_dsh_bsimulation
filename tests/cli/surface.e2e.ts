@@ -140,8 +140,8 @@ test('advance blocks a blank Basis, then accepts a filled run', () => {
   assert.equal(needsAssessment.status, 2)
   assert.match(needsAssessment.stderr, /assessment/)
 
-  writeAssessment(runDir)
   writeScenarios(runDir)
+  writeAssessment(runDir)
   advance(runDir, ['reviewed'])
   assert.match(readState(runDir).basis_digest ?? '', /^[a-f0-9]{64}$/)
 })

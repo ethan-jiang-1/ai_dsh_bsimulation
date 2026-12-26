@@ -1307,8 +1307,9 @@ test('the brief gate fails a FINAL that is a directory', () => {
   // with no `else if (final.exists)`, so the same replaced deliverable passed and
   // the FINAL region digest/placeholder checks were skipped silently (BUG-760).
   const runDir = freshRun()
-  seedDisposition(runDir)
   writeBasis(runDir)
+  writeScenarios(runDir)
+  seedDisposition(runDir)
   writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
   assert.equal(runGate(runDir, 'brief').ok, true, 'the fixture must start green')
 
@@ -1326,8 +1327,9 @@ test('bsim pack degrades a brief whose state-bound provenance the brief gate rej
   // state-bound provenance checks (`source_iteration`, `source_basis_digest`)
   // never ran and the page rendered clean for a brief the gate rejects (BUG-759).
   const runDir = freshRun()
-  seedDisposition(runDir)
   writeBasis(runDir)
+  writeScenarios(runDir)
+  seedDisposition(runDir)
   writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] as never })
   assert.equal(runGate(runDir, 'brief').ok, true, 'the fixture must start green')
   assert.equal(renderDecisionPack(runDir).degraded, false, 'a valid brief renders clean')

@@ -12,7 +12,7 @@ the group that owns the behavior, then register it here and in
 | Dir | Suites | Owns |
 |---|---|---|
 | `run/` | `state`, `transaction-matrix`, `lock-internals`, `phase-graph`, `run`, `run-record`, `run-settings`, `decision-idempotency`, `posture`, `paths`, `permissions`, `isolation`, `bp-source`, `navigation`, `human-control`, `on-demand`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate`, `review-route`, `ingest`, `round1-untrusted-input-containment`, `round1-protocol-evidence`, `round1-cli-deployment-trace`, `state-sequence-invariants`, `round2-containment-residuals`, `round2-parser-budgets`, `round2-question-roundtrip`, `round2-read-containment`, `round2-rerun-transaction`, `round2-writer-roundtrip`, `round8-ingest-truth` | phases, state writer, route, run settings, decision idempotency, containment, HITL routing, rerun, intake ingest & conversion |
-| `gates/` | `gate-strength`, `gates`, `artifact-gates`, `adversarial-matrix`, `bilingual-gates`, `grammar-corpus`, `grammar-combinatorial`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `scenario`, `sources`, `basis-v13`, `round1-artifact-grammar-gates`, `hostile-artifact-matrix`, `round2-gate-totality`, `round2-brief-roundtrip`, `round4-field-semantics`, `structure-question-throw`, `round7-gates-and-unit`, `round8-state-gates-truth` | run gates and artifact contracts |
+| `gates/` | `gate-strength`, `gates`, `artifact-gates`, `adversarial-matrix`, `bilingual-gates`, `grammar-corpus`, `grammar-combinatorial`, `brief`, `brief-v13-crosscheck`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `scenario`, `sources`, `basis-v13`, `round1-artifact-grammar-gates`, `hostile-artifact-matrix`, `round2-gate-totality`, `round2-brief-roundtrip`, `round4-field-semantics`, `structure-question-throw`, `round7-gates-and-unit`, `round8-state-gates-truth` | run gates and artifact contracts |
 | `case/` | `pack-id`, `shipped-surface`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export`, `adopt`, `pack-accept-edge-paths` | identity, portability, archive/export, staged adopt |
 | `delivery/` | `pack`, `publish` | one-page pack and FINAL/publish readiness |
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-log-cost`, `session-adapter`, `replay`, `present-receipt`, `trajectory-diagnose`, `trajectory-interrupted`, `parse-budget` | trace, log adapter (including what a lookup pays to read), replay, portable receipt, multi-role trajectory diagnosis, shared parser byte/step budget & bounded zstd iterator |
@@ -55,7 +55,7 @@ the CLI without appearing here fails the suite.
   `run/round1-untrusted-input-containment`, `run/state`
 - `gates/did-settlement`, `gates/iteration-binding`, `gates/agent-pack`,
   `gates/candidate-plan`, `gates/brief`, `gates/comparison-round`,
-  `gates/pev-contract`, `gates/basis-v13`
+  `gates/pev-contract`, `gates/basis-v13`, `gates/brief-v13-crosscheck`
 - `method/research`, `method/basis-admission`, `method/whatif-scenarios`, `evidence/session-adapter`
 - `case/compat`, `case/portability`, `case/shipped-surface`
 - `cockpit/cockpit`, `cockpit/cockpit-cases`, `cockpit/new-case`, `cockpit/retired-entry-carrier` (spawns `git ls-files`, not `bsim`), `cockpit/routes-fifo`

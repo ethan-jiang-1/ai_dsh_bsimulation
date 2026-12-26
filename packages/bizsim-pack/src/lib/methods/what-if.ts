@@ -348,7 +348,7 @@ function checkMatrixCellForMetric(
     errors.push(`Scenario Matrix ${scenarioId} outputs cell does not include computed ${metricId}=${expectedOut}`)
   }
   if (!isBase && expectedDelta !== null) {
-    const segment = cell.split(/[;；\n]|,\s*(?=[A-Za-z])/).find(part => part.toLowerCase().includes(metricId.toLowerCase()))
+    const segment = cell.split(/[;；\n]|,\s*(?!delta\b)(?=[a-z])/i).find(part => part.toLowerCase().includes(metricId.toLowerCase()))
       ?? (singleMetric ? cell : '')
     const deltaMatch = /(?:delta|Δ|差额|变化)\s*[:=]?\s*([+-]?[\d,]+(?:\.\d+)?)/i.exec(segment)
     if (deltaMatch) {

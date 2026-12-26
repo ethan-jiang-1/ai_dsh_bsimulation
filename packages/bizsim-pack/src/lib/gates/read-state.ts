@@ -10,6 +10,7 @@ export interface GateCheckResult {
   readonly note?: string | undefined
   readonly readiness?: unknown
   readonly digest?: string | null | undefined
+  readonly crossCheck?: unknown
 }
 
 export type ReadRunStateResult =

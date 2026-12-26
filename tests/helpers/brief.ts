@@ -9,10 +9,103 @@ import {
   writeBrief,
 } from '../../packages/bizsim-pack/src/lib/brief.ts'
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { headerValue } from '../../packages/bizsim-pack/src/lib/md.ts'
+import { iterationNumber } from '../../packages/bizsim-pack/src/lib/decisions.ts'
+import { parseStrictNumeric } from '../../packages/bizsim-pack/src/shared/what-if.ts'
+
+function alignSampleBriefFromDisk(runDir: string): {
+  current: number
+  effect: number
+  unit: string
+  formulaRef: string
+  metricId?: string
+  strategyId?: string
+  assessmentVerdict: string
+} {
+  let current = 600000
+  let effect = 119264
+  let unit = 'EUR'
+  let formulaRef = 'calc.runway.v1'
+  let metricId: string | undefined
+  let strategyId: string | undefined
+  let assessmentVerdict = 'not run'
+
+  const basisFile = path.join(runDir, 'basis/basis.json')
+  if (fs.existsSync(basisFile)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(basisFile, 'utf8')) as { items?: Array<{ basis_id?: unknown; value?: unknown }> }
+      const b001 = parsed.items?.find(item => item.basis_id === 'B-001')
+      const num = parseStrictNumeric(b001?.value)
+      if (num !== null) current = num
+    } catch { /* fallback to default */ }
+  }
+
+  const tsFile = path.join(runDir, 'scenarios/timeseries.json')
+  const modelFile = path.join(runDir, 'scenarios/model.json')
+  if (fs.existsSync(tsFile)) {
+    try {
+      const ts = JSON.parse(fs.readFileSync(tsFile, 'utf8')) as {
+        currency?: string
+        strategies?: Array<{ id?: string; computed?: { summary?: { ending_cash?: unknown } } }>
+      }
+      const base = ts.strategies?.find(s => s.id === 'base')
+      const ending = parseStrictNumeric(base?.computed?.summary?.ending_cash)
+      if (ending !== null) {
+        effect = ending
+        unit = ts.currency || unit
+        formulaRef = 'cf.ending_cash.v1'
+        strategyId = 'base'
+      }
+    } catch { /* fallback to default */ }
+  } else if (fs.existsSync(modelFile)) {
+    try {
+      const model = JSON.parse(fs.readFileSync(modelFile, 'utf8')) as {
+        derived?: Array<{ metric_id?: string; formula_ref?: string; output?: unknown; unit?: string }>
+      }
+      const first = model.derived?.[0]
+      const out = parseStrictNumeric(first?.output)
+      if (first && out !== null) {
+        effect = out
+        unit = first.unit || unit
+        formulaRef = first.formula_ref || formulaRef
+        metricId = first.metric_id
+      }
+    } catch { /* fallback to default */ }
+  }
+
+  const pevDir = path.join(runDir, 'pev/a')
+  if (fs.existsSync(pevDir)) {
+    try {
+      const iters = fs.readdirSync(pevDir)
+        .filter(name => name.startsWith('iter-'))
+        .map(name => ({ name, num: iterationNumber(name) }))
+        .filter(entry => entry.num !== null)
+        .sort((a, b) => Number(a.num) - Number(b.num))
+      const newest = iters[iters.length - 1]
+      const validateFile = newest ? path.join(pevDir, newest.name, 'VALIDATE.md') : ''
+      if (validateFile && fs.existsSync(validateFile)) {
+        const raw = headerValue(fs.readFileSync(validateFile, 'utf8'), 'validation_verdict')
+        const firstWord = raw ? (raw.split(/\s+/)[0] ?? '').toLowerCase() : ''
+        if (firstWord) assessmentVerdict = firstWord
+      }
+    } catch { /* fallback to default */ }
+  }
+
+  return {
+    current,
+    effect,
+    unit,
+    formulaRef,
+    ...(metricId ? { metricId } : {}),
+    ...(strategyId ? { strategyId } : {}),
+    assessmentVerdict,
+  }
+}
 
 /** A complete v9 brief; every run type accepts this depth. */
 export function sampleBrief(runDir: string, overrides: Record<string, unknown> = {}) {
   const state = readState(runDir)
+  const aligned = alignSampleBriefFromDisk(runDir)
   const base = {
     schema: 'decision-brief/1',
     call: {
@@ -36,7 +129,7 @@ export function sampleBrief(runDir: string, overrides: Record<string, unknown> =
       why: '12-month net burn',
       status: 'verified',
       refs: ['B-001'],
-      formula_ref: 'calc.runway.v1',
+      formula_ref: aligned.formulaRef,
       inputs: ['B-001'],
       falsifier: 'external cash arrives',
       owner: 'lead',
@@ -44,12 +137,15 @@ export function sampleBrief(runDir: string, overrides: Record<string, unknown> =
     }],
     change: [{
       variable: 'starting cash',
-      current: 600000,
-      unit: 'EUR',
+      current: aligned.current,
+      unit: aligned.unit,
       period: 'month 0',
       threshold: '>= 500000',
-      effect: 119264,
+      effect: aligned.effect,
       effect_kind: 'ending_cash',
+      ...(aligned.metricId ? { metric_id: aligned.metricId } : {}),
+      ...(aligned.strategyId ? { strategy_id: aligned.strategyId } : {}),
+      formula_ref: aligned.formulaRef,
       rank: 1,
       source: 'B-001',
     }],
@@ -81,7 +177,7 @@ export function sampleBrief(runDir: string, overrides: Record<string, unknown> =
         scale: '1-5',
       },
       validation: {
-        assessment: 'not run',
+        assessment: aligned.assessmentVerdict,
         candidate: 'round 2 pass',
         conditions: [{ id: 'PEV-C-1', severity: 'major', status: 'open', text: 'cap period unexplained' }],
       },

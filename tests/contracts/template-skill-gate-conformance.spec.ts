@@ -463,6 +463,10 @@ function fillDecisionTemplate(
       case 'number': return 3
       case 'boolean': return false
       case 'optional: registered formula id': return 'calc.runway.v1'
+      case 'optional: B-*': return 'B-001'
+      case 'optional: metric_id': return 'M1'
+      case 'optional: scenario id': return 'base'
+      case 'optional: strategy id': return ''
       default: return 'sample'
     }
   }
@@ -565,8 +569,14 @@ test('the shipped DECISION template instantiates into a brief every run type acc
 
     // 4. Through the real gate: the instantiated template plus the ASSESSMENT template pass `brief`; the raw copy fails.
     writeDecisionsRegister(runDir, 'DEC-001')
+    const gateBrief = structuredClone(filled)
+    const firstChange = (gateBrief.change as Array<Record<string, unknown>>)[0]!
+    firstChange.effect_kind = 'duration'
+    firstChange.effect = 1
+    firstChange.source = 'B-001'
+    firstChange.current = 120
     fs.writeFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), instantiateAssessmentTemplate(digest), 'utf8')
-    fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), `${JSON.stringify(filled, null, 2)}\n`, 'utf8')
+    fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), `${JSON.stringify(gateBrief, null, 2)}\n`, 'utf8')
     const rendered = writeBrief(runDir)
     const renderProblem = rendered.ok ? '' : rendered.errors.join('; ')
     assert.equal(rendered.ok, true, `the instantiated DECISION template must render: ${renderProblem}`)

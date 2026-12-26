@@ -93,7 +93,7 @@ test('writeBrief renders change and gap cells that checkBrief accepts', () => {
   const decA = path.join(backticks, 'assessment/DECISION.json')
   const dA = JSON.parse(fs.readFileSync(decA, 'utf8')) as { change?: Array<Record<string, unknown>> }
   const change = dA.change?.[0] ?? {}
-  dA.change = [{ ...change, variable: 'margin `a', current: '10%', threshold: '5%', effect: 'high', unit: '%', period: 'Q1', source: 'calc `b' }]
+  dA.change = [{ ...change, variable: 'margin `a', current: '10%', threshold: '5%', effect: 'high', not_computed: true, reason: 'qualitative sensitivity note', unit: '%', period: 'Q1', source: 'calc `b' }]
   fs.writeFileSync(decA, JSON.stringify(dA, null, 2))
   const wA = writeBrief(backticks)
   assert.equal(wA.ok, true)

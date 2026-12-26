@@ -85,8 +85,8 @@ function cloneTemplate(templateRoot: string): string {
  */
 export function seedReviewed(runDir: string): void {
   writeBasis(runDir)
-  writeAssessment(runDir)
   writeScenarios(runDir)
+  writeAssessment(runDir)
 }
 
 /**

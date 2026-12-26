@@ -7,7 +7,7 @@ import * as gateModule from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { GATES, phaseGates, runGate, runGates } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
-import { withHome, workspaceOf, writePevLane } from '../../helpers/run.ts'
+import { withHome, workspaceOf, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.ts'
 import { at, BP } from '../../helpers/paths.ts'
 import { mutateState, readState, type RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { briefBlock, ensureBrief, REGION_END, REGION_START } from '../../helpers/brief.ts'
@@ -405,6 +405,8 @@ test('checkBrief rejects null provenance.source_basis_digest when state.basis_di
     state.phase = 'reviewed'
     state.basis_digest = 'a'.repeat(64)
   })
+  writeBasis(runDir)
+  writeScenarios(runDir)
   ensureBrief(runDir)
   const briefFile = path.join(runDir, 'assessment/DECISION.json')
   const brief = JSON.parse(fs.readFileSync(briefFile, 'utf8')) as {

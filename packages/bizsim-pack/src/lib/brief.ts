@@ -23,4 +23,11 @@ export {
 export { stableStringify } from './value.ts'
 export { briefStatus, judgmentState, readiness } from './brief-readiness.ts'
 export { readRegion, regionDigest, renderBriefText, writeBrief } from './brief-render.ts'
+export {
+  crossCheckBrief,
+  syncBriefFacts,
+  type BriefCrossCheckDimension,
+  type BriefCrossCheckReport,
+  type SyncBriefFactsResult,
+} from './brief-crosscheck.ts'
 export { decisionRows } from './decisions.ts'

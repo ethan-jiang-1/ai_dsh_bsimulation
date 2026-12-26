@@ -816,7 +816,14 @@ export function buildProjection(runDir: string): RunProjection {
     if (gateErrors.includes(line)) continue
     pushUniqueError(readFailures, line)
   }
-  for (const line of gateErrors) pushUniqueError(errors, line)
+  const knownArtifactErrors = [...gateErrors, ...readFailures]
+  for (const line of gateErrors) {
+    const crossCheckPrefix = /^crossCheck\.[a-z]+:\s+([^\s]+)\s+is\s+(?:escaped|unreadable|absent|malformed)\b/.exec(line)
+    if (crossCheckPrefix?.[1] && knownArtifactErrors.some(failure => failure.startsWith(`${crossCheckPrefix[1]}:`))) {
+      continue
+    }
+    pushUniqueError(errors, line)
+  }
   for (const line of readFailures) pushUniqueError(errors, line)
   const portableErrors = errors.map(line => portableProjectionText(runDir, line))
   const portableReadFailures = readFailures.map(line => portableProjectionText(runDir, line))

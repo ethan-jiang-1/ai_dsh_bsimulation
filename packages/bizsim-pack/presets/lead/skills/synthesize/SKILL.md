@@ -30,32 +30,15 @@ conclusion` citation must be a settled D-ID.
 
 For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
 
-1. Write `assessment/DECISION.json` with `call`, `criteria`, `crux`, `change`,
-   `against`, `gaps`, `instrument`, `ask`, and `provenance`. Start from
-   `assessment/DECISION.template.json`: replace every `<...>` (an enum
-   placeholder lists the allowed values); an unfilled copy fails the gate.
-   Name the row fields: `against.dissent[]` uses `lens` + `claim` + `what_would_resolve`
-   (or `resolved_by`); `against.red_team[]` uses `failure_mode` +
-   `kill_criterion`; `change[]` uses `current` + `source` (or `reason`);
-   `gaps[].route` omits repeating `route_kind:`. Decisions belong in
-   `provenance.decisions_recorded` (not `instrument`), and `--write` syncs
-   confirmed `DEC-*` ids from `DECISIONS.md`. Re-run `--write` after H1/H2. An
-   older shape (`dissent`, `criterion`, no `current`) renders with `(not
-   stated)`; `--write` refuses a template `undefined`. Every number
-   carries a unit and a period; every computed number a formula and inputs; an
-   evidence route is not the candidate decision. The `brief` gate names a
-   missing or placeholder field.
-2. Copy `assessment/ASSESSMENT.template.md` (or include the `## Decision brief`
-   region markers below), then run `./bin/bsim brief <run> --write`:
+1. Write `assessment/DECISION.json` from `assessment/DECISION.template.json` (replace every `<...>`): `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`, `provenance`. Row keys: `against.dissent[]` (`lens`, `claim`, `what_would_resolve`), `against.red_team[]` (`failure_mode`, `kill_criterion`), `change[]` (`current`, `source` or `reason`; v13+ links: `metric_id`/`scenario_id`/`strategy_id`/`formula_ref`), `gaps[]` (omit duplicate `route_kind:` in `route`; v13+ `basis_ref`). Decisions go in `provenance.decisions_recorded`. Run `./bin/bsim brief <run> --sync-facts` to sync objective Basis/scenario/panel/PEV facts without overwriting judgments, keeping units, periods, and formulas honest.
+2. Copy `assessment/ASSESSMENT.template.md` (with the `## Decision brief` markers below), then run `./bin/bsim brief <run> --write` (re-run after H1/H2):
 
    ```markdown
    <!-- bizsim:brief:start -->
    ## Decision brief
    <!-- bizsim:brief:end -->
    ```
-3. Verify via `bizsim_check` or `./bin/bsim check <run> --gate assessment` and `--gate brief`, then
-   `./bin/bsim advance <run> --to reviewed`; the v9+ structure gate requires the
-   brief too.
+3. Verify via `bizsim_check` or `./bin/bsim check <run> --gate assessment` and `--gate brief` (v13+ checks all 4 ledgers), then `./bin/bsim advance <run> --to reviewed`.
 
 A v8 or earlier case skips steps 1–3 and keeps its twelve-section FINAL.
 

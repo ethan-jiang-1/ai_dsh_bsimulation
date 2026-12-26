@@ -80,3 +80,4 @@ type: Feature
 
 - change: `basis-single-source-v13` (archived 2026-12-26)
 - change: `whatif-multi-scenario-calc` (archived 2026-12-26)
+- change: `brief-four-way-crosscheck` (proposed)

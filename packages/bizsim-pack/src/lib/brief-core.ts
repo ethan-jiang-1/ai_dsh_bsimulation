@@ -367,6 +367,15 @@ function validateChange(change: readonly unknown[], runType: string, fail: FailF
     if (runType !== 'quick_review' && !hasFiniteOrText(item.threshold) && !text(item.verification_step)) {
       fail(`${where}.threshold`, 'a stress_test/decision_review row needs a threshold or a verification step')
     }
+    for (const optKey of ['metric_id', 'scenario_id', 'strategy_id', 'formula_ref'] as const) {
+      const val = item[optKey]
+      if (val !== undefined && val !== null && typeof val !== 'string') {
+        fail(`${where}.${optKey}`, 'must be a string')
+      }
+    }
+    if (typeof item.formula_ref === 'string' && item.formula_ref.trim() !== '' && !isRegisteredFormulaId(item.formula_ref.trim())) {
+      fail(`${where}.formula_ref`, 'must be a registered closed formula ID')
+    }
   }
 }
 
@@ -406,6 +415,12 @@ function validateGaps(gaps: readonly unknown[], fail: FailFn): void {
     }
     if (item.route_kind === 'evidence' && /^candidate[:_]/i.test(text(item.route))) {
       fail(`${where}.route`, 'an evidence route cannot be the candidate decision')
+    }
+    if (item.basis_ref !== undefined && item.basis_ref !== null) {
+      if (typeof item.basis_ref !== 'string') fail(`${where}.basis_ref`, 'must be a B-* id string')
+      else if (item.basis_ref.trim() !== '' && !/^B-\d+$/.test(item.basis_ref.trim())) {
+        fail(`${where}.basis_ref`, 'must match B-*')
+      }
     }
   }
 }
