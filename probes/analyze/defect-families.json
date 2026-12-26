@@ -21,7 +21,8 @@
       "roundDates": [
         "2026-12-05",
         "2026-12-20",
-        "2026-12-23"
+        "2026-12-23",
+        "2026-12-25"
       ]
     },
     "ui-async-lifecycle": {
@@ -251,7 +252,8 @@
       "roundDates": [
         "2026-12-21",
         "2026-12-22",
-        "2026-12-23"
+        "2026-12-23",
+        "2026-12-25"
       ]
     },
     "client-derived-state-stale": {
@@ -273,7 +275,8 @@
       "roundDates": [
         "2026-12-21",
         "2026-12-22",
-        "2026-12-23"
+        "2026-12-23",
+        "2026-12-25"
       ]
     },
     "column-index-hardcoded": {
@@ -316,7 +319,8 @@
       "status": "seeded",
       "roundDates": [
         "2026-12-21",
-        "2026-12-23"
+        "2026-12-23",
+        "2026-12-25"
       ]
     },
     "loose-value-coercion": {
@@ -387,7 +391,8 @@
       "status": "seeded",
       "roundDates": [
         "2026-12-22",
-        "2026-12-23"
+        "2026-12-23",
+        "2026-12-25"
       ]
     },
     "partial-write-no-rollback": {
@@ -406,7 +411,8 @@
       "asset": "tests/lib/host/round7-host-fences.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/method/round1-numeric-truth.spec.ts",
       "status": "seeded",
       "roundDates": [
-        "2026-12-23"
+        "2026-12-23",
+        "2026-12-25"
       ]
     },
     "host-session-state-scope": {
