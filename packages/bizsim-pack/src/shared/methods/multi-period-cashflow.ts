@@ -161,6 +161,7 @@ export interface StudioCashflowStrategy {
   readonly id: string
   readonly label: string
   readonly basis_refs: readonly string[]
+  readonly conditional_refs?: readonly string[] | undefined
   readonly assumptions_note?: string | undefined
   readonly periods: readonly CashflowPeriodInput[]
   readonly series: readonly CashflowComputedPeriod[]

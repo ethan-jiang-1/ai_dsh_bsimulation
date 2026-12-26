@@ -1,8 +1,11 @@
 /**
  * Node host/CLI/gate/studio contract for one registered BizSim simulation method.
  */
+import type { StudioModelScenario } from '../../shared/contracts.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import type { RunState } from '../state.ts'
+
+export type { StudioModelScenario }
 
 /** One computed output row returned by `NodeSimulationMethod.runCalc`. */
 export interface MethodCalcMetricOutput {
@@ -52,6 +55,7 @@ export interface StudioDerivedMetric {
   readonly output: number | null
   readonly unit: string
   readonly time_scope: string
+  readonly conditional_refs?: readonly string[] | undefined
 }
 
 /** Validated interactive What-If driver bounds declared in `scenarios/model.json`. */
@@ -68,6 +72,7 @@ export interface MethodStudioModel {
   readonly derived: StudioDerivedMetric[]
   readonly numericBasis: Record<string, number>
   readonly drivers?: StudioDriverSpec[] | undefined
+  readonly scenarios?: StudioModelScenario[] | undefined
   readonly extra?: Readonly<Record<string, unknown>> | undefined
 }
 

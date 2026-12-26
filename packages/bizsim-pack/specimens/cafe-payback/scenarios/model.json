@@ -20,7 +20,54 @@
       "step": 5000
     }
   ],
-  "scenarios": [],
+  "scenarios": [
+    {
+      "id": "base",
+      "label": "基准（240 杯/天）",
+      "outputs": {
+        "M-NET": 44808,
+        "M-PAYBACK": 18.97,
+        "M-BREAKEVEN": 151,
+        "M-TARGET": 272
+      },
+      "deltas": {
+        "M-NET": 0,
+        "M-PAYBACK": 0,
+        "M-BREAKEVEN": 0,
+        "M-TARGET": 0
+      },
+      "conditional_refs": [
+        "B-02"
+      ]
+    },
+    {
+      "id": "pilot_3_stores",
+      "label": "试点达标（272 杯/天）",
+      "overrides": {
+        "B-02": 272
+      },
+      "outputs": {
+        "M-NET": 60782.4,
+        "M-PAYBACK": 13.98,
+        "M-BREAKEVEN": 151,
+        "M-TARGET": 272
+      },
+      "deltas": {
+        "M-NET": 15974.4,
+        "M-PAYBACK": -4.99,
+        "M-BREAKEVEN": 0,
+        "M-TARGET": 0
+      },
+      "conditional_refs": [
+        "B-02"
+      ]
+    },
+    {
+      "id": "expand_10_stores",
+      "label": "10 家同步开（缺报价）",
+      "uncomputed_reason": "未拿到书面批量报价与开业前 3 个月周转金（B-06）前不得将采购节省计入测算"
+    }
+  ],
   "derived": [
     {
       "metric_id": "M-NET",
@@ -34,7 +81,10 @@
       },
       "output": 44808,
       "unit": "CNY/month",
-      "time_scope": "monthly"
+      "time_scope": "monthly",
+      "conditional_refs": [
+        "B-02"
+      ]
     },
     {
       "metric_id": "M-PAYBACK",
@@ -49,7 +99,10 @@
       },
       "output": 18.97,
       "unit": "months",
-      "time_scope": "per store"
+      "time_scope": "per store",
+      "conditional_refs": [
+        "B-02"
+      ]
     },
     {
       "metric_id": "M-BREAKEVEN",

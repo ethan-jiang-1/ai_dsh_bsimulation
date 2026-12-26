@@ -1,11 +1,13 @@
 import type { ReactElement } from 'react'
-import { DshHoverCard } from '../contract/dsh-primitives.tsx'
+import { DshButton, DshHoverCard } from '../contract/dsh-primitives.tsx'
 import { confidenceDisplay } from '../contract/format.ts'
 import { Meter, Paragraph, Tag } from '../contract/primitives.tsx'
+import { subagentChatAddress } from '../contract/process-labels.ts'
 import { text, tr } from '../contract/style.ts'
 import {
   asList,
   type OpenDocumentFn,
+  type OpenResourceFn,
   type ReliabilitySummary,
   type SensitivityRow,
   type StudioBasisItem,
@@ -312,6 +314,8 @@ export function SensitivityTornado(props: {
 export function PanelSpectrumMatrix(props: {
   t: Translator
   verdicts?: readonly StudioVerdictRow[] | undefined
+  sessionId?: string | null | undefined
+  openResource?: OpenResourceFn | undefined
 }): ReactElement | null {
   const t = props.t
   const verdicts = asList(props.verdicts)
@@ -349,6 +353,8 @@ export function PanelSpectrumMatrix(props: {
         {verdicts.map((seat, idx) => {
           const label = seat.verdict ? tr(t, `panel.${seat.verdict}`, seat.verdict) : '—'
           const conf = confidenceDisplay(seat.confidence)
+          const subId = seat.subagent_session_id
+          const canOpenSubagent = Boolean(subId && props.sessionId && typeof props.openResource === 'function')
           return (
             <div key={`${seat.lens ?? 'seat'}-${idx}`} className="bsim-seat-card">
               <div className="bsim-seat-head">
@@ -372,6 +378,25 @@ export function PanelSpectrumMatrix(props: {
                 )
                 : null}
               {seat.dissent_note ? <div className="bsim-sens-sub">{seat.dissent_note}</div> : null}
+              {canOpenSubagent && subId && props.sessionId
+                ? (
+                  <div>
+                    <DshButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        props.openResource?.(
+                          subagentChatAddress(props.sessionId, subId, seat.subagent_mode),
+                          { preferNewPane: true },
+                        )
+                      }}
+                    >
+                      {tr(t, 'studio.panelOpenSubagent')}
+                    </DshButton>
+                  </div>
+                )
+                : null}
             </div>
           )
         })}

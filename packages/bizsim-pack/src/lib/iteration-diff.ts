@@ -4,70 +4,23 @@
  * call (`#13`). Consumes strictly contained `caseFiles` / `readJsonObject` reads.
  */
 import path from 'node:path'
+import type {
+  IterationBasisChange,
+  IterationCallChange,
+  IterationDiffReport,
+  IterationMetricChange,
+  IterationPanelChange,
+} from '../shared/contracts.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { readState } from './state.ts'
 import { isRecord } from './value.ts'
 
-/** One changed `B-*` row between two iterations. */
-export interface IterationBasisChange {
-  readonly id: string
-  readonly change: 'added' | 'removed' | 'modified'
-  readonly before?: {
-    readonly value: string | null
-    readonly unit: string | null
-    readonly status: string | null
-    readonly use_mode: string | null
-  } | undefined
-  readonly after?: {
-    readonly value: string | null
-    readonly unit: string | null
-    readonly status: string | null
-    readonly use_mode: string | null
-  } | undefined
-}
-
-/** One changed derived metric or strategy summary value between two iterations. */
-export interface IterationMetricChange {
-  readonly id: string
-  readonly source: 'model' | 'timeseries'
-  readonly unit: string | null
-  readonly before: number | null
-  readonly after: number | null
-  readonly delta: number | null
-}
-
-/** One changed panelist seat verdict/confidence between two iterations. */
-export interface IterationPanelChange {
-  readonly lens: string
-  readonly beforeVerdict: string | null
-  readonly afterVerdict: string | null
-  readonly beforeConfidence: number | null
-  readonly afterConfidence: number | null
-}
-
-/** Top-level `DECISION.json` call recommendation and confidence transition. */
-export interface IterationCallChange {
-  readonly beforeRecommendation: string | null
-  readonly afterRecommendation: string | null
-  readonly beforeConfidence: string | null
-  readonly afterConfidence: string | null
-  readonly changed: boolean
-}
-
-/** Complete read-only diff report comparing two iterations of one case. */
-export interface IterationDiffReport {
-  readonly available: boolean
-  readonly from: number | null
-  readonly to: number | null
-  readonly reason?: string | undefined
-  readonly basis: {
-    readonly available: boolean
-    readonly note?: string | undefined
-    readonly changes: readonly IterationBasisChange[]
-  }
-  readonly metrics: readonly IterationMetricChange[]
-  readonly panel: readonly IterationPanelChange[]
-  readonly decision: IterationCallChange
+export type {
+  IterationBasisChange,
+  IterationCallChange,
+  IterationDiffReport,
+  IterationMetricChange,
+  IterationPanelChange,
 }
 
 interface BasisSnap {

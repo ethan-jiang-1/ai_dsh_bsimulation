@@ -1367,3 +1367,470 @@ test('WhatIfLab honors declared model.drivers, renders unachievable payback, jud
     runtime.dispose()
   }
 })
+
+test('dual-sandbox-studio-upgrade: buildStudioDetail exposes scenarios, conditional_refs, subagent, diff, posture', () => {
+  const runDir = seedStudioCase()
+  try {
+    // Give frame/GOAL.md a valid posture table.
+    fs.writeFileSync(path.join(runDir, 'frame/GOAL.md'), [
+      '# GOAL',
+      '',
+      '## Run posture',
+      '',
+      '| field | value | source | note |',
+      '|---|---|---|---|',
+      '| family | underwriting | declared | test underwriting |',
+      '| evidence | bp_only | declared | bp only test |',
+      '| output | brief | declared | brief test |',
+      '',
+      '## Fixed constraints',
+      '',
+      '| id | constraint | source |',
+      '|---|---|---|',
+      '| FC-1 | Protect runway | input/BP.md |',
+    ].join('\n'), 'utf8')
+
+    // Populate model.json with scenarios[] (including non-slider override and uncomputed entry) and conditional_refs.
+    fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
+      drivers: [{ basis_id: 'B-003', min: 60, max: 200, step: 10 }],
+      scenarios: [
+        {
+          id: 'base',
+          label: 'Base',
+          outputs: { 'M-RUNWAY': 13.33, 'M-REV': 27840 },
+          deltas: { 'M-RUNWAY': 0, 'M-REV': 0 },
+          conditional_refs: ['B-003', 'B-004'],
+        },
+        {
+          id: 'upside',
+          label: 'Upside',
+          overrides: { 'B-003': 160, 'B-004': 250 },
+          outputs: { 'M-RUNWAY': 13.33, 'M-REV': 40000 },
+          deltas: { 'M-RUNWAY': 0, 'M-REV': 12160 },
+          conditional_refs: ['B-003', 'B-004'],
+        },
+        {
+          id: 'uncomputed',
+          label: 'Shock',
+          uncomputed_reason: 'missing churn baseline',
+        },
+      ],
+      derived: [
+        {
+          metric_id: 'M-RUNWAY',
+          formula_ref: 'calc.runway.v1',
+          inputs: { cash: 'B-001', monthly_burn: 'B-002' },
+          output: 13.33,
+          unit: 'months',
+          time_scope: 'month 0',
+        },
+        {
+          metric_id: 'M-REV',
+          formula_ref: 'calc.revenue.v1',
+          inputs: { customers: 'B-003', arpu: 'B-004' },
+          output: 27840,
+          unit: 'EUR',
+          time_scope: 'month 12',
+          conditional_refs: ['B-003', 'B-004'],
+        },
+      ],
+    }), 'utf8')
+
+    // Simulate iteration 2 with history/iter-1 snapshot for iterationDiff.
+    const iter1Dir = path.join(runDir, 'history', 'iter-1')
+    fs.mkdirSync(path.join(iter1Dir, 'basis'), { recursive: true })
+    fs.mkdirSync(path.join(iter1Dir, 'scenarios'), { recursive: true })
+    fs.mkdirSync(path.join(iter1Dir, 'panel/verdicts'), { recursive: true })
+    fs.mkdirSync(path.join(iter1Dir, 'assessment'), { recursive: true })
+    fs.writeFileSync(path.join(iter1Dir, 'basis/basis.json'), JSON.stringify({
+      items: [{ basis_id: 'B-001', value: '500000', unit: 'EUR', status: 'usable', use_mode: 'base' }],
+    }), 'utf8')
+    fs.writeFileSync(path.join(iter1Dir, 'scenarios/model.json'), JSON.stringify({
+      derived: [{ metric_id: 'M-RUNWAY', output: 11.11, unit: 'months' }],
+    }), 'utf8')
+    fs.writeFileSync(path.join(iter1Dir, 'panel/verdicts/cfo.json'), JSON.stringify({
+      lens: 'cfo',
+      verdict: 'conditional',
+      confidence: 3,
+    }), 'utf8')
+    fs.writeFileSync(path.join(iter1Dir, 'assessment/DECISION.json'), JSON.stringify({
+      call: { recommendation: 'conditional_go', confidence: 'low' },
+    }), 'utf8')
+    fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify({
+      call: { recommendation: 'go', confidence: 'medium' },
+    }), 'utf8')
+
+    const statePath = path.join(runDir, 'state.json')
+    const stateJson = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Record<string, unknown>
+    stateJson.iteration = 2
+    stateJson.session_id = 'session-root-1'
+    stateJson.subagents = [
+      { sessionId: 'sub-cfo-1', role: 'bizsim-panelist-cfo', mode: 'one-shot' },
+      { sessionId: 'sub-other-1', role: 'analyst', mode: 'one-shot' },
+    ]
+    fs.writeFileSync(statePath, `${JSON.stringify(stateJson, null, 2)}\n`, 'utf8')
+
+    const studio = buildStudioDetail(runDir, readState(runDir), {
+      preloadedSubagents: [
+        { sessionId: 'sub-cfo-1', role: 'bizsim-panelist-cfo', mode: 'one-shot' },
+        { sessionId: 'sub-cmo-1', role: 'cmo', mode: 'continuable' },
+      ],
+    })
+    assert.equal(studio.model.scenarios?.length, 3, 'model.scenarios must expose model.json scenarios[]')
+    assert.equal(studio.model.scenarios?.[1]?.id, 'upside')
+    assert.deepEqual(studio.model.scenarios?.[1]?.overrides, { 'B-003': 160, 'B-004': 250 })
+    assert.deepEqual(studio.conditional_refs, ['B-003', 'B-004'])
+    assert.deepEqual(studio.model.derived.find(d => d.metric_id === 'M-REV')?.conditional_refs, ['B-003', 'B-004'])
+
+    const cfo = studio.verdicts.find(v => v.lens === 'cfo')
+    const cmo = studio.verdicts.find(v => v.lens === 'cmo')
+    const ops = studio.verdicts.find(v => v.lens === 'ops')
+    assert.equal(cfo?.subagent_session_id, 'sub-cfo-1')
+    assert.equal(cmo?.subagent_session_id, 'sub-cmo-1')
+    assert.equal(cmo?.subagent_mode, 'continuable')
+    assert.equal(ops?.subagent_session_id, null)
+
+    assert.equal(studio.posture.present, true)
+    assert.equal(studio.posture.family, 'underwriting')
+    assert.equal(studio.posture.evidence, 'bp_only')
+    assert.equal(studio.posture.output, 'brief')
+    assert.equal(studio.posture.summary, 'family=underwriting, evidence=bp_only, output=brief')
+
+    assert.ok(studio.iterationDiff?.available, 'iterationDiff must be available when iteration >= 1')
+    assert.equal(studio.iterationDiff?.from, 1)
+    assert.equal(studio.iterationDiff?.to, 2)
+    assert.ok(studio.iterationDiff?.basis.changes.some(c => c.id === 'B-001'))
+    assert.ok(studio.iterationDiff?.metrics.some(m => m.id === 'M-RUNWAY'))
+    assert.ok(studio.iterationDiff?.panel.some(p => p.lens === 'cfo'))
+    assert.equal(studio.iterationDiff?.decision.changed, true)
+    assert.equal(studio.iterationDiff?.decision.afterRecommendation, 'go')
+
+    // Offline / null session_id always yields null subagent_session_id
+    stateJson.session_id = null
+    stateJson.subagents = undefined
+    fs.writeFileSync(statePath, `${JSON.stringify(stateJson, null, 2)}\n`, 'utf8')
+    const offlineStudio = buildStudioDetail(runDir, readState(runDir))
+    assert.ok(offlineStudio.verdicts.every(v => v.subagent_session_id === null))
+  } finally {
+    fs.rmSync(runDir, { recursive: true, force: true })
+  }
+})
+
+test('dual-sandbox-studio-upgrade: WhatIfLab renders scenario preset pills and non-slider override badges', async () => {
+  const tZh: Translator = key => ZH[key] ?? key
+  const tEn: Translator = key => EN[key] ?? key
+  const studio: StudioData = {
+    method: 'what-if',
+    basis: {
+      items: [
+        { id: 'B-003', label: 'Customers', unit: 'studios', status: 'conditional' },
+        { id: 'B-004', label: 'ARPU', unit: 'EUR', status: 'conditional' },
+      ],
+    },
+    model: {
+      numericBasis: { 'B-003': 100, 'B-004': 200 },
+      drivers: [{ basis_id: 'B-003', min: 50, max: 200, step: 10 }],
+      derived: [
+        { metric_id: 'M-REV', formula_ref: 'calc.revenue.v1', inputs: { customers: 'B-003', arpu: 'B-004' }, unit: 'EUR' },
+      ],
+      scenarios: [
+        { id: 'base', label: 'Base Case' },
+        { id: 'upside', label: 'Upside Case', overrides: { 'B-003': 150, 'B-004': 250 } },
+        { id: 'shock', label: 'Shock Case', uncomputed_reason: 'missing data' },
+      ],
+    },
+  }
+  const runtime = hooksRuntime()
+  try {
+    let tree = await settle(runtime, WhatIfLab, {
+      t: tEn,
+      studio,
+      runPath: '/ws/runs/case-presets',
+      basisMap: {
+        'B-003': { id: 'B-003', label: 'Customers', unit: 'studios' },
+        'B-004': { id: 'B-004', label: 'ARPU', unit: 'EUR' },
+      },
+      sourceMap: {},
+    })
+    const presetBtns = findAll(tree, n => n.type === 'button' && typeof n.props?.['data-scenario-preset'] === 'string')
+    assert.deepEqual(presetBtns.map(b => b.props?.['data-scenario-preset']), ['base', 'upside', 'shock'])
+    assert.equal(presetBtns[2]?.props?.disabled, true, 'uncomputed scenario pill must be disabled')
+
+    // Click upside -> moves slider B-003 to 150, applies non-slider override B-004=250 -> M-REV = 37500, shows badge for B-004.
+    presetBtns[1]?.props?.onClick?.()
+    tree = await settle(runtime, WhatIfLab, {
+      t: tEn,
+      studio,
+      runPath: '/ws/runs/case-presets',
+      basisMap: {
+        'B-003': { id: 'B-003', label: 'Customers', unit: 'studios' },
+        'B-004': { id: 'B-004', label: 'ARPU', unit: 'EUR' },
+      },
+      sourceMap: {},
+    })
+    const slider = findAll(tree, n => n.type === 'input' && n.props?.['data-driver'] === 'B-003')[0]
+    assert.equal(slider?.props?.value, '150')
+    const txt = sharedTextOf(tree)
+    assert.match(txt, /37500/)
+    assert.match(txt, /B-004/)
+    assert.match(txt, /250 EUR/)
+    assert.match(txt, /non-slider override/i)
+
+    // zh copy check
+    const zhTree = await settle(runtime, WhatIfLab, {
+      t: tZh,
+      studio,
+      runPath: '/ws/runs/case-presets',
+      basisMap: { 'B-004': { id: 'B-004', label: 'ARPU', unit: 'EUR' } },
+      sourceMap: {},
+    })
+    assert.match(sharedTextOf(zhTree), /非滑块覆盖/)
+  } finally {
+    runtime.dispose()
+  }
+})
+
+test('dual-sandbox-studio-upgrade: CashflowLab upgrades risk, readout, insight, refs, payback_kind, arDaysDelta', async () => {
+  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
+
+  const cashOutPeriods = [
+    { t: 1, revenue: 100, gross_margin: 0.8, fixed_opex: 40, capex: 200, ar_days: 30, ap_days: 0 },
+    { t: 2, revenue: 150, gross_margin: 0.8, fixed_opex: 40, capex: 0, ar_days: 30, ap_days: 0 },
+    { t: 3, revenue: 180, gross_margin: 0.8, fixed_opex: 40, capex: 0, ar_days: 30, ap_days: 0 },
+  ]
+  const bufferDipPeriods = [
+    { t: 1, revenue: 200, gross_margin: 0.8, fixed_opex: 50, capex: 130, ar_days: 0, ap_days: 0 },
+    { t: 2, revenue: 200, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
+    { t: 3, revenue: 200, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
+  ]
+  const safePositivePeriods = [
+    { t: 1, revenue: 300, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
+    { t: 2, revenue: 300, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
+    { t: 3, revenue: 300, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
+  ]
+  const evaluated = evaluateCashflowModel({
+    schema: 'bizsim-timeseries/1',
+    currency: 'EUR',
+    period_unit: 'month',
+    horizon_periods: 3,
+    opening_cash_basis_ref: 'B-001',
+    safety_buffer_basis_ref: 'B-002',
+    strategies: [
+      { id: 'base', label: 'Strained AR', basis_refs: ['B-001', 'B-003'], periods: cashOutPeriods },
+      { id: 'dip', label: 'Buffer Dip', basis_refs: ['B-001', 'B-002'], periods: bufferDipPeriods },
+      { id: 'safe', label: 'Positive Start', basis_refs: ['B-001'], periods: safePositivePeriods },
+    ],
+  }, { opening_cash: 50, safety_buffer: 60 })
+
+  const studio: StudioData = {
+    method: 'multi-period-cashflow',
+    conditional_refs: ['B-003'],
+    basis: {
+      counts: { total: 3, usable: 2, conditional: 1, missing: 0, conflicting: 0 },
+      items: [
+        { id: 'B-001', label: 'Opening cash', value: '50', unit: 'EUR', status: 'usable' },
+        { id: 'B-002', label: 'Safety buffer', value: '60', unit: 'EUR', status: 'usable' },
+        { id: 'B-003', label: 'AR terms', value: '30', unit: 'days', status: 'conditional' },
+      ],
+    },
+    model: {
+      derived: [],
+      numericBasis: { 'B-001': 50, 'B-002': 60 },
+      cashflow: {
+        schema: 'bizsim-timeseries/1',
+        currency: 'EUR',
+        period_unit: 'month',
+        horizon_periods: 3,
+        opening_cash: 50,
+        opening_cash_basis_ref: 'B-001',
+        safety_buffer: 60,
+        safety_buffer_basis_ref: 'B-002',
+        strategies: evaluated.strategies.map((s, idx) => ({
+          ...s,
+          periods: idx === 0 ? cashOutPeriods : (idx === 1 ? bufferDipPeriods : safePositivePeriods),
+          ...(idx === 0 ? { conditional_refs: ['B-003'] } : {}),
+        })),
+      },
+    },
+    scenarios: [],
+    verdicts: [],
+    criteria: [],
+    errors: [],
+  }
+
+  const runtime = hooksRuntime()
+  const tEn: Translator = key => EN[key] ?? key
+  const tZh: Translator = key => ZH[key] ?? key
+  try {
+    let tree = await settle(runtime, CashflowLab, {
+      t: tEn,
+      studio,
+      runPath: '/ws/runs/cf-upgrade',
+      basisMap: {
+        'B-001': { id: 'B-001', label: 'Opening cash', status: 'usable' },
+        'B-003': { id: 'B-003', label: 'AR terms', status: 'conditional' },
+      },
+      sourceMap: {},
+    })
+    const txtEn = sharedTextOf(tree)
+    assert.match(txtEn, /Below 0 · cash-out risk/)
+    assert.match(txtEn, /Below buffer · needs/)
+    assert.match(txtEn, /Above safety buffer/)
+    assert.match(txtEn, /Positive from start/)
+    assert.match(txtEn, /Profitable on paper, cash-strained/i)
+    assert.match(txtEn, /B-003/)
+    assert.match(txtEn, /Conditional.*B-003/i)
+
+    // Active strategy 'base' has ar_days > 0 -> 4 sliders including arDaysDelta.
+    const sliders4 = findAll(tree, n => n.type === 'input' && n.props?.type === 'range')
+    assert.equal(sliders4.length, 4, 'active strategy with ar_days > 0 must mount 4th AR-days slider')
+    const arSlider = sliders4.find(s => s.props?.['data-lever'] === 'arDaysDelta')
+    assert.ok(arSlider?.props?.onChange)
+    arSlider.props.onChange({ target: { value: '30' } })
+    tree = await settle(runtime, CashflowLab, { t: tEn, studio, runPath: '/ws/runs/cf-upgrade', basisMap: {}, sourceMap: {} })
+    const stressed = evaluateCashflowModel({
+      schema: 'bizsim-timeseries/1',
+      currency: 'EUR',
+      period_unit: 'month',
+      horizon_periods: 3,
+      opening_cash_basis_ref: 'B-001',
+      safety_buffer_basis_ref: 'B-002',
+      strategies: [{ id: 'base', label: 'Strained AR', periods: cashOutPeriods }],
+    }, { opening_cash: 50, safety_buffer: 60 }, { arDaysDelta: 30 })
+    const expectedMin = (stressed.strategies[0]?.summary.min_cash ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
+    assert.ok(sharedTextOf(tree).includes(expectedMin), 'AR-days slider must recalculate cashflow via shared engine')
+
+    // Interactive SVG per-period readout via keyboard ArrowRight
+    const region = findAll(tree, n => n.props?.className === 'bsim-cashflow-chart-frame')[0]
+    const onKeyDown = region?.props?.onKeyDown
+    assert.equal(typeof onKeyDown, 'function', 'SVG chart frame must accept keyboard arrow navigation')
+    if (typeof onKeyDown === 'function') {
+      ;(onKeyDown as (ev: { key: string; preventDefault: () => void }) => void)({
+        key: 'ArrowRight',
+        preventDefault: () => {},
+      })
+    }
+    tree = await settle(runtime, CashflowLab, { t: tEn, studio, runPath: '/ws/runs/cf-upgrade', basisMap: {}, sourceMap: {} })
+    assert.ok(findAll(tree, n => n.props?.className === 'bsim-cashflow-readout').length === 1, 'keyboard selection renders readout')
+
+    // Switching active strategy to 'safe' (ar_days=0, ap_days=0) hides 4th AR-days slider (back to 3).
+    const safePill = findAll(tree, n => n.type === 'button' && n.props?.['data-cashflow-strategy'] === 'safe')[0]
+    assert.ok(safePill?.props?.onClick, 'strategy selector button must exist')
+    safePill.props.onClick()
+    tree = await settle(runtime, CashflowLab, { t: tEn, studio, runPath: '/ws/runs/cf-upgrade', basisMap: {}, sourceMap: {} })
+    assert.equal(findAll(tree, n => n.type === 'input' && n.props?.type === 'range').length, 3)
+
+    // Verify zh localization for honest positive_from_start and insight banner.
+    const zhTree = await settle(runtime, CashflowLab, {
+      t: tZh,
+      studio,
+      runPath: '/ws/runs/cf-upgrade',
+      basisMap: {},
+      sourceMap: {},
+    })
+    const zhTxt = sharedTextOf(zhTree)
+    assert.match(zhTxt, /首期即正/)
+    assert.match(zhTxt, /跌破 0 · 断流风险/)
+    assert.match(zhTxt, /账面盈利但现金承压/)
+    // Positive-start strategy cell must NOT show 未回本 for its payback.
+    const safeRow = findAll(
+      zhTree,
+      n => n.type === 'tr' && sharedTextOf(n).includes('Positive Start'),
+    )[0]
+    assert.ok(safeRow)
+    assert.doesNotMatch(sharedTextOf(safeRow), /未回本/)
+  } finally {
+    runtime.dispose()
+  }
+})
+
+test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and panel links subagent', () => {
+  const tZh: Translator = key => ZH[key] ?? key
+  const tEn: Translator = key => EN[key] ?? key
+  const diff = {
+    available: true,
+    from: 1,
+    to: 2,
+    basis: {
+      available: true,
+      changes: [{
+        id: 'B-001',
+        change: 'modified' as const,
+        before: { value: '500000', unit: 'EUR', status: 'usable', use_mode: 'base' },
+        after: { value: '600000', unit: 'EUR', status: 'usable', use_mode: 'base' },
+      }],
+    },
+    metrics: [{ id: 'M-RUNWAY', source: 'model' as const, unit: 'months', before: 11.11, after: 13.33, delta: 2.22 }],
+    panel: [{ lens: 'cfo', beforeVerdict: 'conditional', afterVerdict: 'oppose', beforeConfidence: 3, afterConfidence: 4 }],
+    decision: {
+      beforeRecommendation: 'conditional_go',
+      afterRecommendation: 'no_go',
+      beforeConfidence: 'medium',
+      afterConfidence: 'high',
+      changed: true,
+    },
+  }
+  const opened: string[] = []
+  const studioWithDiff: StudioData = {
+    verdicts: [
+      { lens: 'cfo', verdict: 'oppose', bucket: 'oppose', confidence: 4, subagent_session_id: 'sub-cfo-99', subagent_mode: 'one-shot' },
+    ],
+    iterationDiff: diff,
+  }
+  const baseProj = {
+    run: { id: 'case-iter', question: 'Q?', as_of: '2026-12-26T00:00:00.000Z' },
+    brief: {
+      call: { recommendation: 'no_go', confidence: 'high', confidence_reason: 'risk' },
+      crux: [],
+      change: [],
+      against: {},
+      gaps: [],
+      ask: { question: 'Q', options: [] },
+    },
+    process: { steps: [] },
+    provenance: { sources: [] },
+    audit: { dids: 0, decisions: 0 },
+    final: { exists: false },
+  }
+
+  // iteration 1 -> diff card hidden
+  const iter1Doc = expand(decisionDocument({
+    t: tEn,
+    cwd: '/ws',
+    sessionId: 'session-parent-1',
+    studio: studioWithDiff,
+    p: { ...baseProj, run: { ...baseProj.run, iteration: 1 } },
+  }))
+  assert.doesNotMatch(sharedTextOf(iter1Doc), /Round comparison/)
+
+  // iteration 2 -> diff card rendered (EN + ZH) + subagent link opens subagentchat resource
+  const iter2En = expand(decisionDocument({
+    t: tEn,
+    cwd: '/ws',
+    sessionId: 'session-parent-1',
+    openResource: (addr) => { opened.push(addr); return true },
+    studio: studioWithDiff,
+    p: { ...baseProj, run: { ...baseProj.run, iteration: 2 } },
+  }))
+  const txtEn = sharedTextOf(iter2En)
+  assert.match(txtEn, /Round comparison \(Iter 1 → Iter 2\)/)
+  assert.match(txtEn, /B-001/)
+  assert.match(txtEn, /M-RUNWAY/)
+  assert.match(txtEn, /cfo/)
+  assert.match(txtEn, /No-go/)
+
+  const subBtn = findAll(iter2En, n => n.type === 'button' && sharedTextOf(n).includes('View reasoning'))[0]
+  assert.ok(subBtn?.props?.onClick, 'panel card with subagent_session_id renders View reasoning button')
+  subBtn.props.onClick()
+  assert.equal(opened.length, 1)
+  assert.match(opened[0] ?? '', /^dsh-resource:\/\/subagentchat\/session\/sub-cfo-99\?/)
+
+  const iter2Zh = expand(decisionDocument({
+    t: tZh,
+    cwd: '/ws',
+    sessionId: 'session-parent-1',
+    studio: studioWithDiff,
+    p: { ...baseProj, run: { ...baseProj.run, iteration: 2 } },
+  }))
+  assert.match(sharedTextOf(iter2Zh), /本轮对比/)
+})

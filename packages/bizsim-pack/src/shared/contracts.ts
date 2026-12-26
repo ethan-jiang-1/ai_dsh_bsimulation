@@ -450,6 +450,99 @@ export interface RunSettingsDto {
   readonly updatedAt?: string | null
 }
 
+/** One validated scenario preset entry projected from `scenarios/model.json.scenarios[]`. */
+export interface StudioModelScenario {
+  readonly id: string
+  readonly label?: string | undefined
+  readonly overrides?: Readonly<Record<string, number>> | undefined
+  readonly outputs?: Readonly<Record<string, number | null>> | undefined
+  readonly deltas?: Readonly<Record<string, number | null>> | undefined
+  readonly uncomputed_reason?: string | undefined
+  readonly conditional_refs?: readonly string[] | undefined
+}
+
+/** One row from `## Run posture` in `frame/GOAL.md`. */
+export interface StudioPostureRow {
+  readonly field: string
+  readonly value: string
+  readonly source: string
+  readonly note: string
+}
+
+/** Effective run posture read from `frame/GOAL.md` for read-only Studio display. */
+export interface StudioPosture {
+  readonly present: boolean
+  readonly family: string | null
+  readonly evidence: string | null
+  readonly output: string | null
+  readonly conventions: string | null
+  readonly summary: string
+  readonly rows: readonly StudioPostureRow[]
+  readonly errors: readonly string[]
+}
+
+/** One changed `B-*` row between two iterations. */
+export interface IterationBasisChange {
+  readonly id: string
+  readonly change: 'added' | 'removed' | 'modified'
+  readonly before?: {
+    readonly value: string | null
+    readonly unit: string | null
+    readonly status: string | null
+    readonly use_mode: string | null
+  } | undefined
+  readonly after?: {
+    readonly value: string | null
+    readonly unit: string | null
+    readonly status: string | null
+    readonly use_mode: string | null
+  } | undefined
+}
+
+/** One changed derived metric or strategy summary value between two iterations. */
+export interface IterationMetricChange {
+  readonly id: string
+  readonly source: 'model' | 'timeseries'
+  readonly unit: string | null
+  readonly before: number | null
+  readonly after: number | null
+  readonly delta: number | null
+}
+
+/** One changed panelist seat verdict/confidence between two iterations. */
+export interface IterationPanelChange {
+  readonly lens: string
+  readonly beforeVerdict: string | null
+  readonly afterVerdict: string | null
+  readonly beforeConfidence: number | null
+  readonly afterConfidence: number | null
+}
+
+/** Top-level `DECISION.json` call recommendation and confidence transition. */
+export interface IterationCallChange {
+  readonly beforeRecommendation: string | null
+  readonly afterRecommendation: string | null
+  readonly beforeConfidence: string | null
+  readonly afterConfidence: string | null
+  readonly changed: boolean
+}
+
+/** Complete read-only diff report comparing two iterations of one case. */
+export interface IterationDiffReport {
+  readonly available: boolean
+  readonly from: number | null
+  readonly to: number | null
+  readonly reason?: string | undefined
+  readonly basis: {
+    readonly available: boolean
+    readonly note?: string | undefined
+    readonly changes: readonly IterationBasisChange[]
+  }
+  readonly metrics: readonly IterationMetricChange[]
+  readonly panel: readonly IterationPanelChange[]
+  readonly decision: IterationCallChange
+}
+
 /** A deterministic JSON form: object keys sort recursively while array order is kept. */
 export function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`

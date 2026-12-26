@@ -570,13 +570,25 @@ export const buildCashflowStudioModel: NodeSimulationMethod['buildStudioModel'] 
       const val = numericBasis[ref]
       if (val !== undefined) referencedNumeric[ref] = val
     }
+    const rawStrategies = Array.isArray(doc.strategies) ? doc.strategies : []
+    const rawById = new Map<string, Record<string, unknown>>()
+    for (const rawStrat of rawStrategies) {
+      if (isRecord(rawStrat) && typeof rawStrat.id === 'string') {
+        rawById.set(rawStrat.id.trim().toLowerCase(), rawStrat)
+      }
+    }
     const strategies: StudioCashflowStrategy[] = selectBoundedStudioStrategies(evaluated.strategies, STUDIO_STRATEGY_CAP)
       .map((strategy) => {
         const note = strategy.assumptions_note ? clipStudioText(normalize(strategy.assumptions_note), 240) : ''
+        const rawComputed = rawById.get(strategy.id)?.computed
+        const rawCond = isRecord(rawComputed) && Array.isArray(rawComputed.conditional_refs)
+          ? [...new Set(rawComputed.conditional_refs.filter((r): r is string => typeof r === 'string' && r.trim() !== ''))].sort()
+          : []
         return {
           id: strategy.id,
           label: clipStudioText(normalize(strategy.label), 64) || strategy.id,
           basis_refs: strategy.basis_refs,
+          ...(rawCond.length > 0 ? { conditional_refs: rawCond } : {}),
           ...(note ? { assumptions_note: note } : {}),
           periods: inputPeriodsById.get(strategy.id) ?? [],
           series: strategy.series,

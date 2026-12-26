@@ -380,14 +380,15 @@ function projectionRoute(
     return
   }
   try {
-    if (detail === 'process') {
+    if (detail === 'process' || detail === 'studio') {
       const state = readState(run)
+      const buildDetail = detail === 'process' ? buildProcessDetail : buildStudioDetail
       const sessionId = typeof state.session_id === 'string' && state.session_id.trim() !== ''
         ? state.session_id
         : null
       const traceSession = sessionId ? traceSessionServiceOf(ctx) : null
       if (!sessionId || !traceSession) {
-        send(res, 200, buildProcessDetail(run, state))
+        send(res, 200, buildDetail(run, state))
         return
       }
       return resolveProcessSubagents(ctx, run, sessionId, traceSession).then((preloadedSubagents) => {
@@ -395,21 +396,17 @@ function projectionRoute(
           send(
             res,
             200,
-            buildProcessDetail(
+            buildDetail(
               run,
               state,
               preloadedSubagents !== undefined ? { preloadedSubagents } : {},
             ),
           )
         } catch (error) {
-          emitHostTrace(ctx, 'bizsim:cockpit', 'error', { kind: 'cockpit.projection', run, detail: 'process', message: errorMessageOf(error) })
+          emitHostTrace(ctx, 'bizsim:cockpit', 'error', { kind: 'cockpit.projection', run, detail, message: errorMessageOf(error) })
           send(res, 400, { error: 'the projection could not be built; repair the case and refresh', code: 'projection-unreadable' })
         }
       })
-    }
-    if (detail === 'studio') {
-      send(res, 200, buildStudioDetail(run, readState(run)))
-      return
     }
     const base = buildProjection(run)
     const state = readState(run)

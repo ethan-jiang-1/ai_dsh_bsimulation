@@ -46,11 +46,13 @@ import type {
   NodeSimulationMethod,
   StudioDerivedMetric,
   StudioDriverSpec,
+  StudioModelScenario,
 } from './types.ts'
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'] as const
 const V6_DERIVED_COLUMNS = ['metric_id', 'formula', 'formula_ref', 'input_basis_refs', 'output', 'unit', 'time_scope'] as const
 const STUDIO_DERIVED_CAP = 24
+const STUDIO_SCENARIO_CAP = 12
 
 interface BasisInputsData {
   readonly values: Map<string, number>
@@ -797,6 +799,62 @@ function validateDeclaredDrivers(
   return out
 }
 
+function sanitizeNumberRecord(raw: unknown): Readonly<Record<string, number>> | undefined {
+  if (!isRecord(raw)) return undefined
+  const out: Record<string, number> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    const key = clipStudioText(k, 48)
+    if (key && typeof v === 'number' && Number.isFinite(v)) out[key] = v
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+function sanitizeNullableNumberRecord(raw: unknown): Readonly<Record<string, number | null>> | undefined {
+  if (!isRecord(raw)) return undefined
+  const out: Record<string, number | null> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    const key = clipStudioText(k, 64)
+    if (!key) continue
+    if (v === null) out[key] = null
+    else if (typeof v === 'number' && Number.isFinite(v)) out[key] = v
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+function sortedCondRefs(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return [...new Set(raw.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map(s => s.trim()))].sort()
+}
+
+function projectModelScenarios(rawScenarios: unknown, normalize: (value: unknown) => string): StudioModelScenario[] {
+  if (!Array.isArray(rawScenarios)) return []
+  const out: StudioModelScenario[] = []
+  for (const item of rawScenarios) {
+    if (!isRecord(item) || typeof item.id !== 'string') continue
+    const id = clipStudioText(item.id, 48)
+    if (!id) continue
+    const label = typeof item.label === 'string' ? clipStudioText(normalize(item.label), 80) : ''
+    const overrides = sanitizeNumberRecord(item.overrides)
+    const outputs = sanitizeNullableNumberRecord(item.outputs)
+    const deltas = sanitizeNullableNumberRecord(item.deltas)
+    const uncomputedReason = typeof item.uncomputed_reason === 'string'
+      ? clipStudioText(normalize(item.uncomputed_reason), 240)
+      : ''
+    const condRefs = sortedCondRefs(item.conditional_refs)
+    out.push({
+      id,
+      ...(label ? { label } : {}),
+      ...(overrides ? { overrides } : {}),
+      ...(outputs ? { outputs } : {}),
+      ...(deltas ? { deltas } : {}),
+      ...(uncomputedReason ? { uncomputed_reason: uncomputedReason } : {}),
+      ...(condRefs.length > 0 ? { conditional_refs: condRefs } : {}),
+    })
+    if (out.length >= STUDIO_SCENARIO_CAP) break
+  }
+  return out
+}
+
 /** Project read-only `what-if` derived metrics and numeric Basis subset for Decision Studio. */
 export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = createStudioModelProjector(
   DEFAULT_SIMULATION_METHOD,
@@ -845,6 +903,7 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
         if (rule) domainById[refId] = mergeDriverDomain(domainById[refId], rule)
       }
       const outputNum = parseStrictNumeric(entry.output)
+      const condRefs = sortedCondRefs(entry.conditional_refs)
       derived.push({
         metric_id: metricId || formulaRef,
         label: deriveMetricLabel(entry, md, formulaRef, metricId, normalize),
@@ -853,15 +912,18 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
         output: outputNum !== null ? outputNum : null,
         unit: clipStudioText(entry.unit || md.unit || formula.unit, 32),
         time_scope: clipStudioText(entry.time_scope || md.time_scope || '', 64),
+        ...(condRefs.length > 0 ? { conditional_refs: condRefs } : {}),
       })
       if (derived.length >= STUDIO_DERIVED_CAP) break
     }
     const drivers = validateDeclaredDrivers(doc.drivers, referencedNumeric, domainById, errors)
+    const scenarios = projectModelScenarios(doc.scenarios, normalize)
     return {
       method: DEFAULT_SIMULATION_METHOD,
       derived,
       numericBasis: referencedNumeric,
       ...(drivers.length > 0 ? { drivers } : {}),
+      ...(scenarios.length > 0 ? { scenarios } : {}),
     }
   },
 )

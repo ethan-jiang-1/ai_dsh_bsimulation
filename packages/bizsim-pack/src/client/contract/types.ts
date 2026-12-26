@@ -6,6 +6,7 @@ import type {
   BriefGapItem,
   DissentRow,
   HitlSpec,
+  IterationDiffReport,
   MissingFieldItem,
   ProjectionBlocker,
   ProjectionBrief,
@@ -16,13 +17,21 @@ import type {
   RedTeamRow,
   ReliabilitySummary,
   SensitivityRow,
+  StudioModelScenario,
+  StudioPosture,
   ValidationCondition,
 } from '../../shared/contracts.ts'
 
 import type { IngestNoticeCode, MaterialReadabilityLevel } from '../../shared/ingest-contract.ts'
 import type { StudioCashflowData, StudioCashflowStrategy } from '../../shared/methods/multi-period-cashflow.ts'
 
-export type { StudioCashflowData, StudioCashflowStrategy }
+export type {
+  IterationDiffReport,
+  StudioCashflowData,
+  StudioCashflowStrategy,
+  StudioModelScenario,
+  StudioPosture,
+}
 
 export type Translator = (key: string, fallback?: string) => string
 
@@ -370,6 +379,7 @@ export interface StudioDerivedEntry {
   unit?: string | undefined
   time_scope?: string | undefined
   inputs?: Readonly<Record<string, string>> | undefined
+  conditional_refs?: readonly string[] | undefined
 }
 
 export interface StudioScenarioRow {
@@ -388,6 +398,8 @@ export interface StudioVerdictRow {
   top_risks?: readonly string[] | undefined
   kill_criteria?: readonly string[] | undefined
   dissent_note?: string | undefined
+  subagent_session_id?: string | null | undefined
+  subagent_mode?: 'one-shot' | 'continuable' | 'unknown' | undefined
 }
 
 export interface StudioDriverSpec {
@@ -399,6 +411,7 @@ export interface StudioDriverSpec {
 
 export interface StudioData {
   method?: string | undefined
+  conditional_refs?: readonly string[] | undefined
   basis?: {
     items?: readonly StudioBasisItem[] | undefined
     counts?: ReliabilitySummary['evidence'] | undefined
@@ -408,11 +421,14 @@ export interface StudioData {
     derived?: readonly StudioDerivedEntry[] | undefined
     numericBasis?: Readonly<Record<string, number>> | undefined
     drivers?: readonly StudioDriverSpec[] | undefined
+    scenarios?: readonly StudioModelScenario[] | undefined
     cashflow?: StudioCashflowData | undefined
   } | undefined
   verdicts?: readonly StudioVerdictRow[] | undefined
   scenarios?: readonly StudioScenarioRow[] | undefined
   criteria?: readonly { id?: string | undefined; label?: string | undefined }[] | undefined
+  iterationDiff?: IterationDiffReport | null | undefined
+  posture?: StudioPosture | undefined
   errors?: readonly string[] | undefined
 }
 
@@ -425,6 +441,7 @@ export interface StudioLabProps {
   sessionId?: string | null | undefined
   runPath?: string | null | undefined
   openDocument?: OpenDocumentFn | undefined
+  openResource?: OpenResourceFn | undefined
   inputActions?: InputActions | null | undefined
   openView?: ((view: string, arg: string) => void) | undefined
   draftAck?: DraftAck | undefined

@@ -1,14 +1,25 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import {
   evaluateCashflowModel,
+  roundCashflow2,
   type CashflowComputedStrategy,
   type CashflowEvaluationResult,
+  type CashflowStrategySummary,
   type StudioCashflowData,
+  type StudioCashflowStrategy,
 } from '../../shared/methods/multi-period-cashflow.ts'
 import { DshButton } from '../contract/dsh-primitives.tsx'
 import { Tag } from '../contract/primitives.tsx'
 import { tr, trParams } from '../contract/style.ts'
-import type { StudioData, StudioLabProps, Translator } from '../contract/types.ts'
+import type {
+  OpenDocumentFn,
+  StudioBasisItem,
+  StudioData,
+  StudioLabProps,
+  StudioSourceItem,
+  TagTone,
+  Translator,
+} from '../contract/types.ts'
 import { BasisRefChip } from './charts.tsx'
 import studioStyles from './decision-studio.module.css'
 
@@ -32,25 +43,99 @@ function formatPeriodToken(period: number | null, periodUnit: 'month' | 'quarter
   return trParams(t, key, { n: period })
 }
 
+function formatPaybackText(summary: CashflowStrategySummary, periodUnit: 'month' | 'quarter', t: Translator): string {
+  if (summary.payback_kind === 'positive_from_start') return tr(t, 'studio.cashflowPaybackPositiveFromStart')
+  if (summary.payback_kind === 'unrecovered' || summary.payback_period === null) return tr(t, 'studio.cashflowNoPayback')
+  return formatPeriodToken(summary.payback_period, periodUnit, t)
+}
+
 function formatMoney(amount: number, currency: string): string {
   return `${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}`
+}
+
+function riskBadgeForStrategy(
+  summary: CashflowStrategySummary,
+  safetyBuffer: number,
+  currency: string,
+  t: Translator,
+): { readonly tone: TagTone; readonly label: string } {
+  if (summary.min_cash < 0) {
+    return { tone: 'danger', label: tr(t, 'studio.cashflowRiskCashOut') }
+  }
+  if (safetyBuffer > 0 && summary.min_cash < safetyBuffer) {
+    const gap = roundCashflow2(safetyBuffer - summary.min_cash)
+    return {
+      tone: 'warn',
+      label: trParams(t, 'studio.cashflowRiskBelowBuffer', { amount: formatMoney(gap, currency) }),
+    }
+  }
+  return { tone: 'success', label: tr(t, 'studio.cashflowRiskSafe') }
+}
+
+function hasWorkingCapitalTerms(strategy: StudioCashflowStrategy | undefined): boolean {
+  return Boolean(strategy?.periods.some(p => (p.ar_days ?? 0) > 0 || (p.ap_days ?? 0) > 0))
+}
+
+function resolveStrategyConditionalRefs(
+  cashflow: StudioCashflowData,
+  strategy: StudioCashflowStrategy | undefined,
+  basisMap: Readonly<Record<string, StudioBasisItem>> | undefined,
+  studioCondRefs: readonly string[] | undefined,
+): string[] {
+  const out = new Set<string>(strategy?.conditional_refs ?? [])
+  const studioSet = new Set<string>(studioCondRefs ?? [])
+  const candidates = [
+    cashflow.opening_cash_basis_ref,
+    cashflow.safety_buffer_basis_ref,
+    ...(strategy?.basis_refs ?? []),
+  ]
+  for (const ref of candidates) {
+    if (!ref) continue
+    if (studioSet.has(ref) || basisMap?.[ref]?.status === 'conditional') out.add(ref)
+  }
+  return [...out].sort()
+}
+
+function findProfitCashStrained(evaluated: CashflowEvaluationResult): Array<{
+  readonly strategy: CashflowComputedStrategy
+  readonly totalEbitda: number
+}> {
+  const items: Array<{ readonly strategy: CashflowComputedStrategy; readonly totalEbitda: number }> = []
+  for (const strategy of evaluated.strategies) {
+    let totalEbitda = 0
+    for (const pt of strategy.series) totalEbitda = roundCashflow2(totalEbitda + pt.ebitda)
+    const strained = strategy.summary.min_cash < 0
+      || (evaluated.safety_buffer > 0 && strategy.summary.min_cash < evaluated.safety_buffer)
+    if (totalEbitda > 0 && strained) items.push({ strategy, totalEbitda })
+  }
+  return items
 }
 
 function buildCashflowDraft(
   t: Translator,
   currency: string,
   periodUnit: 'month' | 'quarter',
-  levers: { readonly revenuePct: number; readonly fixedCostPct: number; readonly capexPct: number },
+  levers: {
+    readonly revenuePct: number
+    readonly fixedCostPct: number
+    readonly capexPct: number
+    readonly arDaysDelta: number
+    readonly showArSlider: boolean
+  },
   evaluated: CashflowEvaluationResult,
 ): string {
-  const inputsSummary = [
+  const inputParts = [
     `${tr(t, 'studio.cashflowLeverRevenue')}=${levers.revenuePct}%`,
     `${tr(t, 'studio.cashflowLeverFixedCost')}=${levers.fixedCostPct}%`,
     `${tr(t, 'studio.cashflowLeverCapex')}=${levers.capexPct}%`,
-  ].join(', ')
+  ]
+  if (levers.showArSlider) {
+    const signed = levers.arDaysDelta > 0 ? `+${levers.arDaysDelta}` : String(levers.arDaysDelta)
+    inputParts.push(`${tr(t, 'studio.cashflowLeverArDays')}=${trParams(t, 'studio.cashflowLeverArDaysUnit', { n: signed })}`)
+  }
   const metricsSummary = evaluated.strategies
     .map((s) => {
-      const paybackText = formatPeriodToken(s.summary.payback_period, periodUnit, t)
+      const paybackText = formatPaybackText(s.summary, periodUnit, t)
       return trParams(t, 'studio.cashflowDraftStrategy', {
         label: s.label,
         minCash: formatMoney(s.summary.min_cash, currency),
@@ -60,7 +145,7 @@ function buildCashflowDraft(
     })
     .join('; ')
   return trParams(t, 'studio.cashflowDraft', {
-    inputs: inputsSummary,
+    inputs: inputParts.join(', '),
     metrics: metricsSummary,
   })
 }
@@ -70,6 +155,7 @@ function evaluateFromStudioCashflow(
   revenuePct: number,
   fixedCostPct: number,
   capexPct: number,
+  arDaysDelta: number,
 ): { readonly evaluated: CashflowEvaluationResult | null; readonly error: string | null } {
   try {
     return {
@@ -91,6 +177,7 @@ function evaluateFromStudioCashflow(
           revenueScale: revenuePct / 100,
           fixedCostScale: fixedCostPct / 100,
           capexScale: capexPct / 100,
+          ...(arDaysDelta !== 0 ? { arDaysDelta } : {}),
         },
       ),
       error: null,
@@ -103,11 +190,45 @@ function evaluateFromStudioCashflow(
   }
 }
 
-function CashflowChartSvg(props: {
-  t: Translator
-  evaluated: CashflowEvaluationResult
+function CashflowReadoutPanel(props: {
+  readonly t: Translator
+  readonly evaluated: CashflowEvaluationResult
+  readonly periodIdx: number
 }): ReactElement {
-  const { evaluated } = props
+  const { t, evaluated, periodIdx } = props
+  const periodLabel = formatPeriodToken(periodIdx + 1, evaluated.period_unit, t)
+  return (
+    <div className="bsim-cashflow-readout" role="status" aria-live="polite">
+      <strong>{periodLabel}</strong>
+      {evaluated.strategies.map((strategy, idx) => {
+        const pt = strategy.series[periodIdx]
+        if (!pt) return null
+        const color = STRATEGY_COLORS[idx % STRATEGY_COLORS.length] ?? 'var(--dsw-alias-state-business-primary)'
+        return (
+          <div key={strategy.id} className="bsim-cashflow-readout-row">
+            <span className="bsim-cashflow-legend-item">
+              <span className="bsim-cashflow-swatch" style={{ background: color }} />
+              <strong>{strategy.label}</strong>
+            </span>
+            <span>{`${tr(t, 'studio.cashflowReadoutRevenue')}: ${formatMoney(pt.revenue, evaluated.currency)}`}</span>
+            <span>{`${tr(t, 'studio.cashflowReadoutEbitda')}: ${formatMoney(pt.ebitda, evaluated.currency)}`}</span>
+            <span>{`${tr(t, 'studio.cashflowReadoutWc')}: ${formatMoney(pt.working_capital_delta, evaluated.currency)}`}</span>
+            <span>{`${tr(t, 'studio.cashflowReadoutNet')}: ${formatMoney(pt.net_cash_flow, evaluated.currency)}`}</span>
+            <span>{`${tr(t, 'studio.cashflowReadoutEnding')}: ${formatMoney(pt.ending_cash, evaluated.currency)}`}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function CashflowChartSvg(props: {
+  readonly t: Translator
+  readonly evaluated: CashflowEvaluationResult
+  readonly activeIdx: number | null
+  readonly onSelectIdx: (idx: number | null) => void
+}): ReactElement {
+  const { evaluated, activeIdx, onSelectIdx } = props
   const allValues: number[] = [0, evaluated.opening_cash]
   if (evaluated.safety_buffer > 0) allValues.push(evaluated.safety_buffer)
   for (const strategy of evaluated.strategies) {
@@ -129,102 +250,132 @@ function CashflowChartSvg(props: {
   const yFor = (val: number): number => PAD_TOP + (1 - (val - minVal) / span) * plotH
   const zeroY = yFor(0)
   const bufferY = evaluated.safety_buffer > 0 ? yFor(evaluated.safety_buffer) : null
+  const clampedIdx = activeIdx !== null ? Math.min(totalPeriods - 1, Math.max(0, activeIdx)) : null
+  const stepW = totalPeriods > 1 ? plotW / (totalPeriods - 1) : plotW
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      onSelectIdx(clampedIdx === null ? 0 : Math.min(totalPeriods - 1, clampedIdx + 1))
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      onSelectIdx(clampedIdx === null ? 0 : Math.max(0, clampedIdx - 1))
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      onSelectIdx(0)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      onSelectIdx(totalPeriods - 1)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      onSelectIdx(null)
+    }
+  }
 
   return (
     <div className="bsim-cashflow-chart">
-      <svg
-        viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
-        width="100%"
-        height="180"
-        role="img"
+      <div
+        className="bsim-cashflow-chart-frame"
+        role="region"
+        tabIndex={0}
         aria-label={tr(props.t, 'studio.cashflowChartLabel')}
+        onKeyDown={handleKeyDown}
+        onFocus={() => { if (clampedIdx === null) onSelectIdx(0) }}
+        onMouseLeave={() => { onSelectIdx(null) }}
       >
-        <line
-          x1={padLeft}
-          y1={zeroY}
-          x2={SVG_WIDTH - PAD_RIGHT}
-          y2={zeroY}
-          stroke="var(--dsw-alias-border-l2)"
-          strokeDasharray="4 3"
-          strokeWidth="1"
-        />
-        {bufferY !== null
-          ? (
-            <line
-              x1={padLeft}
-              y1={bufferY}
-              x2={SVG_WIDTH - PAD_RIGHT}
-              y2={bufferY}
-              stroke="var(--dsw-alias-state-warn-primary)"
-              strokeDasharray="2 3"
-              strokeWidth="1"
-            />
-          )
-          : null}
-        <text
-          x={padLeft - 6}
-          y={PAD_TOP + 10}
-          textAnchor="end"
-          fontSize="10"
-          fill="var(--dsw-alias-label-tertiary)"
+        <svg
+          viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+          width="100%"
+          height="180"
+          role="img"
+          aria-label={tr(props.t, 'studio.cashflowChartLabel')}
         >
-          {maxLabel}
-        </text>
-        <text
-          x={padLeft - 6}
-          y={SVG_HEIGHT - PAD_BOTTOM}
-          textAnchor="end"
-          fontSize="10"
-          fill="var(--dsw-alias-label-tertiary)"
-        >
-          {minLabel}
-        </text>
-        <text
-          x={padLeft}
-          y={SVG_HEIGHT - 6}
-          fontSize="10"
-          fill="var(--dsw-alias-label-tertiary)"
-        >
-          {formatPeriodToken(1, evaluated.period_unit, props.t)}
-        </text>
-        <text
-          x={SVG_WIDTH - PAD_RIGHT}
-          y={SVG_HEIGHT - 6}
-          textAnchor="end"
-          fontSize="10"
-          fill="var(--dsw-alias-label-tertiary)"
-        >
-          {formatPeriodToken(totalPeriods, evaluated.period_unit, props.t)}
-        </text>
-        {evaluated.strategies.map((strategy: CashflowComputedStrategy, idx: number) => {
-          const stroke = STRATEGY_COLORS[idx % STRATEGY_COLORS.length] ?? 'var(--dsw-alias-state-business-primary)'
-          const pts = strategy.series
-            .map((pt, ptIdx) => `${xFor(ptIdx).toFixed(1)},${yFor(pt.ending_cash).toFixed(1)}`)
-            .join(' ')
-          const troughIdx = Math.max(0, strategy.summary.cash_trough_period - 1)
-          const troughPt = strategy.series[troughIdx]
-          return (
-            <g key={strategy.id}>
-              <polyline
-                fill="none"
-                stroke={stroke}
-                strokeWidth="2"
-                points={pts}
+          <line
+            x1={padLeft}
+            y1={zeroY}
+            x2={SVG_WIDTH - PAD_RIGHT}
+            y2={zeroY}
+            stroke="var(--dsw-alias-border-l2)"
+            strokeDasharray="4 3"
+            strokeWidth="1"
+          />
+          {bufferY !== null
+            ? (
+              <line
+                x1={padLeft}
+                y1={bufferY}
+                x2={SVG_WIDTH - PAD_RIGHT}
+                y2={bufferY}
+                stroke="var(--dsw-alias-state-warn-primary)"
+                strokeDasharray="2 3"
+                strokeWidth="1"
               />
-              {troughPt
-                ? (
-                  <circle
-                    cx={xFor(troughIdx).toFixed(1)}
-                    cy={yFor(troughPt.ending_cash).toFixed(1)}
-                    r="3.5"
-                    fill={stroke}
-                  />
-                )
-                : null}
-            </g>
-          )
-        })}
-      </svg>
+            )
+            : null}
+          {clampedIdx !== null
+            ? (
+              <line
+                x1={xFor(clampedIdx).toFixed(1)}
+                y1={PAD_TOP}
+                x2={xFor(clampedIdx).toFixed(1)}
+                y2={SVG_HEIGHT - PAD_BOTTOM}
+                stroke="var(--dsw-alias-border-l4)"
+                strokeDasharray="2 2"
+                strokeWidth="1"
+              />
+            )
+            : null}
+          <text x={padLeft - 6} y={PAD_TOP + 10} textAnchor="end" fontSize="10" fill="var(--dsw-alias-label-tertiary)">
+            {maxLabel}
+          </text>
+          <text x={padLeft - 6} y={SVG_HEIGHT - PAD_BOTTOM} textAnchor="end" fontSize="10" fill="var(--dsw-alias-label-tertiary)">
+            {minLabel}
+          </text>
+          <text x={padLeft} y={SVG_HEIGHT - 6} fontSize="10" fill="var(--dsw-alias-label-tertiary)">
+            {formatPeriodToken(1, evaluated.period_unit, props.t)}
+          </text>
+          <text x={SVG_WIDTH - PAD_RIGHT} y={SVG_HEIGHT - 6} textAnchor="end" fontSize="10" fill="var(--dsw-alias-label-tertiary)">
+            {formatPeriodToken(totalPeriods, evaluated.period_unit, props.t)}
+          </text>
+          {evaluated.strategies.map((strategy: CashflowComputedStrategy, idx: number) => {
+            const stroke = STRATEGY_COLORS[idx % STRATEGY_COLORS.length] ?? 'var(--dsw-alias-state-business-primary)'
+            const pts = strategy.series
+              .map((pt, ptIdx) => `${xFor(ptIdx).toFixed(1)},${yFor(pt.ending_cash).toFixed(1)}`)
+              .join(' ')
+            const troughIdx = Math.max(0, strategy.summary.cash_trough_period - 1)
+            const troughPt = strategy.series[troughIdx]
+            const hoverPt = clampedIdx !== null ? strategy.series[clampedIdx] : undefined
+            return (
+              <g key={strategy.id}>
+                <polyline fill="none" stroke={stroke} strokeWidth="2" points={pts} />
+                {troughPt
+                  ? <circle cx={xFor(troughIdx).toFixed(1)} cy={yFor(troughPt.ending_cash).toFixed(1)} r="3.5" fill={stroke} />
+                  : null}
+                {hoverPt && clampedIdx !== null
+                  ? <circle cx={xFor(clampedIdx).toFixed(1)} cy={yFor(hoverPt.ending_cash).toFixed(1)} r="5" fill={stroke} />
+                  : null}
+              </g>
+            )
+          })}
+          {Array.from({ length: totalPeriods }, (_, idx) => {
+            const left = totalPeriods > 1 ? Math.max(padLeft, xFor(idx) - stepW / 2) : padLeft
+            const right = totalPeriods > 1 ? Math.min(SVG_WIDTH - PAD_RIGHT, xFor(idx) + stepW / 2) : SVG_WIDTH - PAD_RIGHT
+            return (
+              <rect
+                key={`hit-${idx}`}
+                data-period-idx={idx}
+                x={left.toFixed(1)}
+                y={PAD_TOP}
+                width={Math.max(4, right - left).toFixed(1)}
+                height={plotH}
+                fill="transparent"
+                onMouseEnter={() => { onSelectIdx(idx) }}
+                onClick={() => { onSelectIdx(idx) }}
+              />
+            )
+          })}
+        </svg>
+      </div>
       <div className="bsim-cashflow-legend">
         {evaluated.strategies.map((strategy: CashflowComputedStrategy, idx: number) => {
           const color = STRATEGY_COLORS[idx % STRATEGY_COLORS.length] ?? 'var(--dsw-alias-state-business-primary)'
@@ -236,7 +387,74 @@ function CashflowChartSvg(props: {
           )
         })}
       </div>
+      {clampedIdx !== null
+        ? CashflowReadoutPanel({ t: props.t, evaluated, periodIdx: clampedIdx })
+        : <div className="bsim-cashflow-hint">{tr(props.t, 'studio.cashflowHoverHint')}</div>}
     </div>
+  )
+}
+
+function CashflowStrategyRows(props: {
+  readonly t: Translator
+  readonly evaluated: CashflowEvaluationResult
+  readonly cashflow: StudioCashflowData
+  readonly basisMap?: Readonly<Record<string, StudioBasisItem>> | undefined
+  readonly sourceMap?: Readonly<Record<string, StudioSourceItem>> | undefined
+  readonly studioCondRefs?: readonly string[] | undefined
+  readonly sessionId?: string | null | undefined
+  readonly runPath?: string | null | undefined
+  readonly openDocument?: OpenDocumentFn | undefined
+}): ReactElement {
+  const { t, evaluated, cashflow } = props
+  const inputById = new Map(cashflow.strategies.map(s => [s.id, s]))
+  return (
+    <tbody>
+      {evaluated.strategies.map((s) => {
+        const inputStrat = inputById.get(s.id)
+        const risk = riskBadgeForStrategy(s.summary, evaluated.safety_buffer, evaluated.currency, t)
+        const condRefs = resolveStrategyConditionalRefs(cashflow, inputStrat, props.basisMap, props.studioCondRefs)
+        return (
+          <tr key={s.id}>
+            <td>
+              <strong>{s.label}</strong>
+              {s.basis_refs.length > 0 || condRefs.length > 0
+                ? (
+                  <div className="bsim-cashflow-refs">
+                    {s.basis_refs.map(refId => (
+                      <BasisRefChip
+                        key={`${s.id}-${refId}`}
+                        t={t}
+                        refId={refId}
+                        basisMap={props.basisMap}
+                        sourceMap={props.sourceMap}
+                        sessionId={props.sessionId}
+                        runPath={props.runPath}
+                        openDocument={props.openDocument}
+                      />
+                    ))}
+                    {condRefs.length > 0
+                      ? (
+                        <Tag tone="warn">
+                          {trParams(t, 'studio.conditionalRefsBadge', { refs: condRefs.join(', ') })}
+                        </Tag>
+                      )
+                      : null}
+                  </div>
+                )
+                : null}
+              {s.assumptions_note ? <div className="bsim-sens-sub">{s.assumptions_note}</div> : null}
+            </td>
+            <td><Tag tone={risk.tone}>{risk.label}</Tag></td>
+            <td>{formatMoney(s.summary.min_cash, evaluated.currency)}</td>
+            <td>{formatPeriodToken(s.summary.cash_trough_period, evaluated.period_unit, t)}</td>
+            <td>{formatMoney(s.summary.peak_funding_need, evaluated.currency)}</td>
+            <td>{formatPaybackText(s.summary, evaluated.period_unit, t)}</td>
+            <td>{formatMoney(s.summary.cumulative_net_cash, evaluated.currency)}</td>
+            <td>{formatMoney(s.summary.tco_total, evaluated.currency)}</td>
+          </tr>
+        )
+      })}
+    </tbody>
   )
 }
 
@@ -304,6 +522,9 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
   const [revenuePct, setRevenuePct] = useState(100)
   const [fixedCostPct, setFixedCostPct] = useState(100)
   const [capexPct, setCapexPct] = useState(100)
+  const [arDaysDelta, setArDaysDelta] = useState(0)
+  const [activeStrategyId, setActiveStrategyId] = useState<string | null>(null)
+  const [selectedPeriodIdx, setSelectedPeriodIdx] = useState<number | null>(null)
   const [localDraftSent, setLocalDraftSent] = useState(false)
   const runPathRef = useRef(props.runPath)
 
@@ -313,12 +534,19 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
       setRevenuePct(100)
       setFixedCostPct(100)
       setCapexPct(100)
+      setArDaysDelta(0)
+      setActiveStrategyId(null)
+      setSelectedPeriodIdx(null)
       setLocalDraftSent(false)
     }
   }, [props.runPath])
 
   if (!cashflow || cashflow.strategies.length === 0) return null
-  const result = evaluateFromStudioCashflow(cashflow, revenuePct, fixedCostPct, capexPct)
+  const defaultStrategy = cashflow.strategies.find(s => s.id === 'base') ?? cashflow.strategies[0]
+  const activeStrategy = (activeStrategyId ? cashflow.strategies.find(s => s.id === activeStrategyId) : undefined) ?? defaultStrategy
+  const showArSlider = hasWorkingCapitalTerms(activeStrategy)
+  const effectiveArDelta = showArSlider ? arDaysDelta : 0
+  const result = evaluateFromStudioCashflow(cashflow, revenuePct, fixedCostPct, capexPct, effectiveArDelta)
   if (!result.evaluated) {
     return result.error
       ? (
@@ -329,34 +557,61 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
       : null
   }
   const evaluated = result.evaluated
-
+  const strained = findProfitCashStrained(evaluated)
   const horizonLabel = trParams(t, 'studio.cashflowHorizon', {
     periods: evaluated.horizon_periods,
-    unit: evaluated.period_unit === 'quarter'
-      ? tr(t, 'studio.cashflowUnitQuarter')
-      : tr(t, 'studio.cashflowUnitMonth'),
+    unit: evaluated.period_unit === 'quarter' ? tr(t, 'studio.cashflowUnitQuarter') : tr(t, 'studio.cashflowUnitMonth'),
     currency: evaluated.currency,
   })
   const levers = [
     {
       id: 'bsim-cf-rev',
+      key: 'revenuePct',
       label: tr(t, 'studio.cashflowLeverRevenue'),
       value: revenuePct,
+      display: `${revenuePct}%`,
+      min: 50,
+      max: 150,
+      step: 5,
       onChange: setRevenuePct,
     },
     {
       id: 'bsim-cf-opex',
+      key: 'fixedCostPct',
       label: tr(t, 'studio.cashflowLeverFixedCost'),
       value: fixedCostPct,
+      display: `${fixedCostPct}%`,
+      min: 50,
+      max: 150,
+      step: 5,
       onChange: setFixedCostPct,
     },
     {
       id: 'bsim-cf-capex',
+      key: 'capexPct',
       label: tr(t, 'studio.cashflowLeverCapex'),
       value: capexPct,
+      display: `${capexPct}%`,
+      min: 50,
+      max: 150,
+      step: 5,
       onChange: setCapexPct,
     },
-  ] as const
+  ]
+  if (showArSlider) {
+    const signed = arDaysDelta > 0 ? `+${arDaysDelta}` : String(arDaysDelta)
+    levers.push({
+      id: 'bsim-cf-ar',
+      key: 'arDaysDelta',
+      label: tr(t, 'studio.cashflowLeverArDays'),
+      value: arDaysDelta,
+      display: trParams(t, 'studio.cashflowLeverArDaysUnit', { n: signed }),
+      min: -60,
+      max: 60,
+      step: 5,
+      onChange: setArDaysDelta,
+    })
+  }
 
   return (
     <section className={`bsim-card bsim-whatif-lab bsim-cashflow-lab ${studioStyles.studioSection}`}>
@@ -369,12 +624,13 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
           setRevenuePct(100)
           setFixedCostPct(100)
           setCapexPct(100)
+          setArDaysDelta(0)
         },
         buildDraft: () => buildCashflowDraft(
           t,
           evaluated.currency,
           evaluated.period_unit,
-          { revenuePct, fixedCostPct, capexPct },
+          { revenuePct, fixedCostPct, capexPct, arDaysDelta: effectiveArDelta, showArSlider },
           evaluated,
         ),
       })}
@@ -418,13 +674,61 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
           : null}
       </div>
 
-      <CashflowChartSvg t={t} evaluated={evaluated} />
+      {cashflow.strategies.length > 1
+        ? (
+          <div className="bsim-preset-row" role="group" aria-label={tr(t, 'studio.cashflowActiveStrategy')}>
+            <span className="bsim-preset-label">{tr(t, 'studio.cashflowActiveStrategy')}</span>
+            {cashflow.strategies.map((strat) => {
+              const isActive = strat.id === activeStrategy?.id
+              const cls = isActive ? 'bsim-preset-pill bsim-preset-pill--active' : 'bsim-preset-pill'
+              return (
+                <button
+                  key={strat.id}
+                  type="button"
+                  className={cls}
+                  data-cashflow-strategy={strat.id}
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    setActiveStrategyId(strat.id)
+                    if (!hasWorkingCapitalTerms(strat)) setArDaysDelta(0)
+                  }}
+                >
+                  {strat.label}
+                </button>
+              )
+            })}
+          </div>
+        )
+        : null}
+
+      {strained.length > 0
+        ? (
+          <div className="bsim-cashflow-insight" role="note">
+            {trParams(t, 'studio.cashflowProfitCashDivergence', {
+              detail: strained.map(item => trParams(t, 'studio.cashflowProfitCashItem', {
+                label: item.strategy.label,
+                ebitda: formatMoney(item.totalEbitda, evaluated.currency),
+                minCash: formatMoney(item.strategy.summary.min_cash, evaluated.currency),
+                period: formatPeriodToken(item.strategy.summary.cash_trough_period, evaluated.period_unit, t),
+              })).join(' · '),
+            })}
+          </div>
+        )
+        : null}
+
+      {CashflowChartSvg({
+        t,
+        evaluated,
+        activeIdx: selectedPeriodIdx,
+        onSelectIdx: setSelectedPeriodIdx,
+      })}
 
       <div className="bsim-table-wrap">
         <table className="bsim-table">
           <thead>
             <tr>
               <th>{tr(t, 'studio.cashflowStrategyCol')}</th>
+              <th>{tr(t, 'studio.cashflowRiskCol')}</th>
               <th title="cf.min_cash.v1">{tr(t, 'studio.cashflowMinCashCol')}</th>
               <th title="cf.cash_trough_period.v1">{tr(t, 'studio.cashflowTroughCol')}</th>
               <th title="cf.peak_funding_need.v1">{tr(t, 'studio.cashflowFundingCol')}</th>
@@ -433,19 +737,17 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
               <th title="cf.tco_total.v1">{tr(t, 'studio.cashflowTcoCol')}</th>
             </tr>
           </thead>
-          <tbody>
-            {evaluated.strategies.map(s => (
-              <tr key={s.id}>
-                <td><strong>{s.label}</strong></td>
-                <td>{formatMoney(s.summary.min_cash, evaluated.currency)}</td>
-                <td>{formatPeriodToken(s.summary.cash_trough_period, evaluated.period_unit, t)}</td>
-                <td>{formatMoney(s.summary.peak_funding_need, evaluated.currency)}</td>
-                <td>{formatPeriodToken(s.summary.payback_period, evaluated.period_unit, t)}</td>
-                <td>{formatMoney(s.summary.cumulative_net_cash, evaluated.currency)}</td>
-                <td>{formatMoney(s.summary.tco_total, evaluated.currency)}</td>
-              </tr>
-            ))}
-          </tbody>
+          {CashflowStrategyRows({
+            t,
+            evaluated,
+            cashflow,
+            basisMap: props.basisMap,
+            sourceMap: props.sourceMap,
+            studioCondRefs: props.studio?.conditional_refs,
+            sessionId: props.sessionId,
+            runPath: props.runPath,
+            openDocument: props.openDocument,
+          })}
         </table>
       </div>
 
@@ -454,15 +756,17 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
           <div key={lever.id} className="bsim-slider-item">
             <div className="bsim-slider-head">
               <label htmlFor={lever.id}>{lever.label}</label>
-              <strong>{`${lever.value}%`}</strong>
+              <strong>{lever.display}</strong>
             </div>
             <input
               id={lever.id}
+              data-lever={lever.key}
               aria-label={lever.label}
+              aria-valuetext={lever.display}
               type="range"
-              min="50"
-              max="150"
-              step="5"
+              min={String(lever.min)}
+              max={String(lever.max)}
+              step={String(lever.step)}
               value={String(lever.value)}
               onChange={(event) => {
                 const nextVal = Number(event.target.value)

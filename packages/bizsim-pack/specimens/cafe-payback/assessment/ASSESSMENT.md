@@ -7,7 +7,7 @@
 
 ## Decision brief
 
-- brief_digest: 8d98547840edba28b391a8a881e833c70b16d97970a535a67f9f7ef47b24422c
+- brief_digest: 7a61dbea161cd2377a8fc94f2e294276d25adb13720769d39648c04237c0f48a
 - as_of: 2026-12-26T00:00:00.000Z
 - schema: decision-brief/1
 

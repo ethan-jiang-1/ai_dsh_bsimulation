@@ -33,6 +33,7 @@ import {
   type InputActions,
   type MissingFieldItem,
   type OpenDocumentFn,
+  type OpenResourceFn,
   type ProjectionBlocker,
   type ProjectionData,
   type RedTeamRow,
@@ -46,6 +47,7 @@ import {
 } from '../contract/types.ts'
 import { deriveCaseViewModel, type CaseViewModel } from '../contract/view-model.ts'
 import { BasisRefChip, EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado } from './charts.tsx'
+import { IterationDiffCard } from './iteration-diff-card.tsx'
 import { resolveStudioLab } from './studio-labs.tsx'
 import studioStyles from './decision-studio.module.css'
 
@@ -107,8 +109,18 @@ function publishSummaryText(t: Translator, p: ProjectionData): { tone: TagTone; 
   return { tone: 'neutral', label: tr(t, 'dossier.publishStatus.draft') }
 }
 
+/** Shared callback hooks for rendering dossier links and composer actions. */
+export interface DossierActionCallbacks {
+  openDocument?: OpenDocumentFn | undefined
+  openResource?: OpenResourceFn | undefined
+  inputActions?: InputActions | null | undefined
+  openView?: ((view: string, arg: string) => void) | undefined
+  onResumePendingCase?: ResumePendingCaseFn | undefined
+  onRevealQuestion?: ((sessionId: string, callId?: string) => boolean) | undefined
+}
+
 /** Shared props for rendering the full-lifecycle six-section dossier. */
-export interface DossierRenderProps {
+export interface DossierRenderProps extends DossierActionCallbacks {
   t: Translator
   p: ProjectionData
   syncStale?: boolean | undefined
@@ -125,11 +137,6 @@ export interface DossierRenderProps {
   wsConnected?: boolean | undefined
   userQuestions?: UserQuestionLiveState | null | undefined
   draftAck?: { filled: boolean; onFilled: () => void } | undefined
-  openDocument?: OpenDocumentFn | undefined
-  inputActions?: InputActions | null | undefined
-  openView?: ((view: string, arg: string) => void) | undefined
-  onResumePendingCase?: ResumePendingCaseFn | undefined
-  onRevealQuestion?: ((sessionId: string, callId?: string) => boolean) | undefined
 }
 
 export function ScenariosTableCard(props: {
@@ -590,6 +597,7 @@ function DossierConclusionSection(props: DossierRenderProps & { vm: CaseViewMode
                   sessionId={props.sessionId}
                   runPath={runPath}
                   openDocument={props.openDocument}
+                  openResource={props.openResource}
                   inputActions={props.readonly || !vm.situation.canAct ? null : props.inputActions}
                   openView={props.stayInDesk ? undefined : props.openView}
                   draftAck={props.draftAck}
@@ -646,7 +654,12 @@ function DossierEvidenceSection(props: DossierRenderProps & { vm: CaseViewModel 
           )
           : null}
       </section>
-      <PanelSpectrumMatrix t={t} verdicts={studio?.verdicts} />
+      <PanelSpectrumMatrix
+        t={t}
+        verdicts={studio?.verdicts}
+        sessionId={props.sessionId}
+        openResource={props.openResource}
+      />
       <ScenariosTableCard
         t={t}
         scenarios={studio?.scenarios}
@@ -931,6 +944,11 @@ export function FullLifecycleDossier(props: DossierRenderProps): ReactElement {
       </div>
 
       {DossierNowSection(secProps)}
+      {IterationDiffCard({
+        t,
+        iteration: typeof p.run?.iteration === 'number' ? p.run.iteration : (studio?.iterationDiff?.to ?? 0),
+        diff: studio?.iterationDiff,
+      })}
       {DossierConclusionSection(secProps)}
       {DossierEvidenceSection(secProps)}
       {DossierAgainstGapsSection(secProps)}

@@ -1,7 +1,16 @@
 import path from 'node:path'
 import { panelVerdictClass } from '../lib/gates/panel.ts'
+import { computeIterationDiff } from '../lib/iteration-diff.ts'
 import { getNodeSimulationMethod } from '../lib/methods/registry.ts'
 import { clipStudioText as clip, readSectionTableSafe } from '../lib/methods/studio-helpers.ts'
+import { POSTURE_FIELDS, POSTURE_VALUES, readPosture } from '../lib/posture.ts'
+import { type ChildSubagentSummary } from '../lib/session-log.ts'
+import type {
+  IterationDiffReport,
+  StudioModelScenario,
+  StudioPosture,
+  StudioPostureRow,
+} from '../shared/contracts.ts'
 import {
   coverageItemMatchesFile,
   type IngestNoticeCode,
@@ -15,14 +24,29 @@ import type { StudioDriverSpec, StudioDerivedMetric } from '../lib/methods/types
 import { columnIndex } from '../lib/md.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
 import { INELIGIBLE_BASIS_STATUSES, parseStrictNumeric } from '../lib/calc.ts'
-
-const INELIGIBLE_STATUS_SET = new Set<string>(INELIGIBLE_BASIS_STATUSES)
 import { readState, simulationMethodOf, type RunState } from '../lib/state.ts'
 import { asText, errorMessageOf, isRecord } from '../lib/value.ts'
 import { basisCounts, type BasisStatusCounts } from './basis-counts.ts'
 import { portableProjectionText, pushUniqueError } from './projection.ts'
+import { readSubagents } from './process.ts'
 
-export type { StudioCashflowData, StudioDerivedMetric, StudioDriverSpec }
+const INELIGIBLE_STATUS_SET = new Set<string>(INELIGIBLE_BASIS_STATUSES)
+
+export type {
+  IterationDiffReport,
+  StudioCashflowData,
+  StudioDerivedMetric,
+  StudioDriverSpec,
+  StudioModelScenario,
+  StudioPosture,
+  StudioPostureRow,
+}
+
+/** Optional overrides accepted by `buildStudioDetail`. */
+export interface BuildStudioDetailOptions {
+  readonly sessionsDir?: string | null | undefined
+  readonly preloadedSubagents?: readonly ChildSubagentSummary[] | undefined
+}
 
 const CAPS = {
   basis: 60,
@@ -88,6 +112,8 @@ export interface StudioVerdictItem {
   readonly kill_criteria: string[]
   readonly basis_refs: string[]
   readonly dissent_note: string
+  readonly subagent_session_id: string | null
+  readonly subagent_mode?: 'one-shot' | 'continuable' | 'unknown' | undefined
 }
 
 /** Studio representation of one goal constraint or preference row. */
@@ -101,6 +127,7 @@ export interface StudioCriterionItem {
 export interface StudioDetail {
   readonly schema: 'bizsim-studio/1'
   readonly method?: string | undefined
+  readonly conditional_refs: string[]
   readonly basis: {
     readonly counts: BasisStatusCounts
     readonly items: StudioBasisItem[]
@@ -111,11 +138,14 @@ export interface StudioDetail {
     readonly derived: StudioDerivedMetric[]
     readonly numericBasis: Record<string, number>
     readonly drivers?: StudioDriverSpec[] | undefined
+    readonly scenarios?: StudioModelScenario[] | undefined
     readonly cashflow?: StudioCashflowData | undefined
   }
   readonly scenarios: StudioScenarioRow[]
   readonly verdicts: StudioVerdictItem[]
   readonly criteria: StudioCriterionItem[]
+  readonly iterationDiff: IterationDiffReport | null
+  readonly posture: StudioPosture
   readonly errors: string[]
 }
 
@@ -180,11 +210,21 @@ function basisTableMeta(runDir: string, errors: string[]): Map<string, BasisMdMe
 function referencedBasisIdsOf(runDir: string): Set<string> {
   const refs = new Set<string>()
   const modelRes = readJsonObject(runDir, 'scenarios/model.json')
-  if (!modelRes.ok || !Array.isArray(modelRes.value.derived)) return refs
-  for (const entry of modelRes.value.derived) {
-    if (!isRecord(entry) || !isRecord(entry.inputs)) continue
-    for (const val of Object.values(entry.inputs)) {
-      if (typeof val === 'string' && val.trim()) refs.add(val.trim())
+  if (!modelRes.ok) return refs
+  if (Array.isArray(modelRes.value.derived)) {
+    for (const entry of modelRes.value.derived) {
+      if (!isRecord(entry) || !isRecord(entry.inputs)) continue
+      for (const val of Object.values(entry.inputs)) {
+        if (typeof val === 'string' && val.trim()) refs.add(val.trim())
+      }
+    }
+  }
+  if (Array.isArray(modelRes.value.scenarios)) {
+    for (const scen of modelRes.value.scenarios) {
+      if (!isRecord(scen) || !isRecord(scen.overrides)) continue
+      for (const key of Object.keys(scen.overrides)) {
+        if (key.trim()) refs.add(key.trim())
+      }
     }
   }
   return refs
@@ -196,15 +236,33 @@ function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<
     items: [],
     truncated: false,
   }
+  const conditionalIds = new Set<string>()
   const res = readJsonObject(runDir, 'basis/basis.json')
-  if (res.status === 'absent') return { basis: empty, numericBasis: {} as Record<string, number>, unitMap: {} as Record<string, string> }
+  if (res.status === 'absent') {
+    return {
+      basis: empty,
+      numericBasis: {} as Record<string, number>,
+      unitMap: {} as Record<string, string>,
+      conditionalIds,
+    }
+  }
   if (!res.ok) {
     errors.push(`basis/basis.json: ${res.error.message}`)
-    return { basis: empty, numericBasis: {} as Record<string, number>, unitMap: {} as Record<string, string> }
+    return {
+      basis: empty,
+      numericBasis: {} as Record<string, number>,
+      unitMap: {} as Record<string, string>,
+      conditionalIds,
+    }
   }
   if (!Array.isArray(res.value.items)) {
     errors.push('basis/basis.json: items must be an array')
-    return { basis: empty, numericBasis: {} as Record<string, number>, unitMap: {} as Record<string, string> }
+    return {
+      basis: empty,
+      numericBasis: {} as Record<string, number>,
+      unitMap: {} as Record<string, string>,
+      conditionalIds,
+    }
   }
   const rawItems = res.value.items
   const meta = basisTableMeta(runDir, errors)
@@ -230,9 +288,11 @@ function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<
     const rawStatus = asText(raw.status).trim()
     const rawUseMode = asText(raw.use_mode).trim()
     const isIneligible = INELIGIBLE_STATUS_SET.has(rawStatus) || rawUseMode === 'blocked'
+    if (rawStatus === 'conditional' && !isIneligible) conditionalIds.add(id)
     if (seenBasisIds.has(id) || isIneligible) {
       rejectedBasisIds.add(id)
       numericBasisMap.delete(id)
+      conditionalIds.delete(id)
     } else if (num !== null && !rejectedBasisIds.has(id)) {
       numericBasisMap.set(id, num)
     }
@@ -258,6 +318,7 @@ function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<
     basis: { counts, items, truncated: rawItems.length > CAPS.basis },
     numericBasis: Object.fromEntries(numericBasisMap),
     unitMap,
+    conditionalIds,
   }
 }
 
@@ -353,7 +414,46 @@ function readScenarios(runDir: string, errors: string[]): StudioScenarioRow[] {
   return out
 }
 
-function readVerdicts(runDir: string, errors: string[]): StudioVerdictItem[] {
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function collectKnownSubagents(
+  state: RunState | null,
+  options: BuildStudioDetailOptions,
+): ChildSubagentSummary[] {
+  if (!state || typeof state.session_id !== 'string' || state.session_id.trim() === '') return []
+  return readSubagents(state, options)
+}
+
+function matchSubagentForLens(
+  lens: string,
+  subagents: readonly ChildSubagentSummary[],
+  usedIds: Set<string>,
+): ChildSubagentSummary | null {
+  const norm = lens.trim().toLowerCase()
+  if (!norm || subagents.length === 0) return null
+  const available = subagents.filter(s => !usedIds.has(s.sessionId))
+  const exactRoles = new Set([norm, `panelist-${norm}`, `bizsim-panelist-${norm}`, `panelist:${norm}`, `panelist/${norm}`])
+  const exact = available.filter(s => exactRoles.has(s.role.trim().toLowerCase()))
+  if (exact.length === 1 && exact[0]) {
+    usedIds.add(exact[0].sessionId)
+    return exact[0]
+  }
+  const tokenRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(norm)}(?:$|[^a-z0-9])`, 'i')
+  const matched = available.filter(s => tokenRe.test(s.role))
+  if (matched.length === 1 && matched[0]) {
+    usedIds.add(matched[0].sessionId)
+    return matched[0]
+  }
+  return null
+}
+
+function readVerdicts(
+  runDir: string,
+  errors: string[],
+  subagents: readonly ChildSubagentSummary[] = [],
+): StudioVerdictItem[] {
   const files = caseFiles(runDir)
   const dir = path.join(runDir, 'panel/verdicts')
   let names: string[] = []
@@ -366,6 +466,7 @@ function readVerdicts(runDir: string, errors: string[]): StudioVerdictItem[] {
     return []
   }
   const out: StudioVerdictItem[] = []
+  const usedIds = new Set<string>()
   for (const name of names) {
     const res = readJsonObject(runDir, path.join('panel/verdicts', name))
     if (!res.ok) {
@@ -373,10 +474,12 @@ function readVerdicts(runDir: string, errors: string[]): StudioVerdictItem[] {
       continue
     }
     const v = res.value
+    const lens = clip(v.lens ?? path.basename(name, '.json'), 64)
     const verdict = clip(v.verdict ?? '', 48)
     const conf = typeof v.confidence === 'number' && Number.isFinite(v.confidence) ? v.confidence : null
+    const sub = matchSubagentForLens(lens, subagents, usedIds)
     out.push({
-      lens: clip(v.lens ?? path.basename(name, '.json'), 64),
+      lens,
       verdict,
       bucket: panelVerdictClass(verdict),
       confidence: conf,
@@ -386,10 +489,145 @@ function readVerdicts(runDir: string, errors: string[]): StudioVerdictItem[] {
       kill_criteria: clipList(v.kill_criteria),
       basis_refs: clipList(v.basis_refs, 10),
       dissent_note: clip(v.dissent_note ?? ''),
+      subagent_session_id: sub ? sub.sessionId : null,
+      ...(sub ? { subagent_mode: sub.mode } : {}),
     })
     if (out.length >= CAPS.verdicts) break
   }
   return out
+}
+
+function readStudioPosture(runDir: string, errors: string[]): StudioPosture {
+  const empty: StudioPosture = {
+    present: false,
+    family: null,
+    evidence: null,
+    output: null,
+    conventions: null,
+    summary: 'none',
+    rows: [],
+    errors: [],
+  }
+  try {
+    const parsed = readPosture(runDir)
+    if (!parsed.present) return empty
+    const byField = new Map<string, string>()
+    const rows: StudioPostureRow[] = parsed.rows.map((r) => {
+      const val = r.value.trim()
+      const isPlaceholder = /^<[^>]+>$/.test(val)
+      const allowed = POSTURE_VALUES[r.field]
+      if (val && !isPlaceholder && (!allowed || allowed.includes(val))) {
+        byField.set(r.field, clip(val, 64))
+      }
+      return {
+        field: clip(r.field, 32),
+        value: clip(r.value, 64),
+        source: clip(r.source, 32),
+        note: clip(r.note, 180),
+      }
+    })
+    const summary = parsed.errors.length === 0
+      ? POSTURE_FIELDS.map(field => `${field}=${byField.get(field) ?? ''}`).join(', ')
+      : 'none'
+    return {
+      present: true,
+      family: byField.get('family') ?? null,
+      evidence: byField.get('evidence') ?? null,
+      output: byField.get('output') ?? null,
+      conventions: byField.get('conventions') ?? null,
+      summary,
+      rows,
+      errors: parsed.errors.slice(0, 10),
+    }
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error
+    pushUniqueError(errors, `frame/GOAL.md posture: ${errorMessageOf(error)}`)
+    return { ...empty, errors: [errorMessageOf(error)] }
+  }
+}
+
+function readStudioIterationDiff(
+  runDir: string,
+  state: RunState | null,
+  errors: string[],
+): IterationDiffReport | null {
+  if (!state) return null
+  try {
+    const report = computeIterationDiff(runDir)
+    return {
+      ...report,
+      basis: {
+        ...report.basis,
+        changes: report.basis.changes.slice(0, CAPS.basis),
+      },
+      metrics: report.metrics.slice(0, CAPS.derived),
+      panel: report.panel.slice(0, CAPS.verdicts),
+    }
+  } catch (error) {
+    pushUniqueError(errors, `iterationDiff: ${errorMessageOf(error)}`)
+    return null
+  }
+}
+
+function collectStudioConditionalRefs(
+  conditionalIds: ReadonlySet<string>,
+  derived: readonly StudioDerivedMetric[],
+  modelScenarios: readonly StudioModelScenario[] | undefined,
+  cashflow: StudioCashflowData | undefined,
+): string[] {
+  const out = new Set<string>()
+  const mark = (ref: string): void => {
+    const trimmed = ref.trim()
+    if (trimmed && conditionalIds.has(trimmed)) out.add(trimmed)
+  }
+  for (const metric of derived) {
+    for (const ref of metric.conditional_refs ?? []) mark(ref)
+    for (const ref of Object.values(metric.inputs)) mark(ref)
+  }
+  for (const scen of modelScenarios ?? []) {
+    for (const ref of scen.conditional_refs ?? []) mark(ref)
+    for (const key of Object.keys(scen.overrides ?? {})) mark(key)
+  }
+  if (cashflow) {
+    mark(cashflow.opening_cash_basis_ref)
+    if (cashflow.safety_buffer_basis_ref) mark(cashflow.safety_buffer_basis_ref)
+    for (const strat of cashflow.strategies) {
+      for (const ref of strat.conditional_refs ?? []) mark(ref)
+      for (const ref of strat.basis_refs) mark(ref)
+    }
+  }
+  return [...out].sort()
+}
+
+function enrichDerivedConditionalRefs(
+  derived: readonly StudioDerivedMetric[],
+  conditionalIds: ReadonlySet<string>,
+): StudioDerivedMetric[] {
+  return derived.map((metric) => {
+    const refs = new Set<string>(metric.conditional_refs ?? [])
+    for (const ref of Object.values(metric.inputs)) {
+      if (conditionalIds.has(ref)) refs.add(ref)
+    }
+    const sorted = [...refs].sort()
+    return sorted.length > 0 ? { ...metric, conditional_refs: sorted } : metric
+  })
+}
+
+function enrichCashflowConditionalRefs(
+  cashflow: StudioCashflowData,
+  conditionalIds: ReadonlySet<string>,
+): StudioCashflowData {
+  return {
+    ...cashflow,
+    strategies: cashflow.strategies.map((strat) => {
+      const refs = new Set<string>(strat.conditional_refs ?? [])
+      for (const ref of [cashflow.opening_cash_basis_ref, cashflow.safety_buffer_basis_ref, ...strat.basis_refs]) {
+        if (ref && conditionalIds.has(ref)) refs.add(ref)
+      }
+      const sorted = [...refs].sort()
+      return sorted.length > 0 ? { ...strat, conditional_refs: sorted } : strat
+    }),
+  }
 }
 
 function readCriteria(runDir: string, errors: string[]): StudioCriterionItem[] {
@@ -423,7 +661,11 @@ function isStudioCashflowData(value: unknown): value is StudioCashflowData {
 /**
  * Read-only bounded studio projection (`bizsim-studio/1`); never writes state.
  */
-export function buildStudioDetail(runDir: string, state: RunState | null = null): StudioDetail {
+export function buildStudioDetail(
+  runDir: string,
+  state: RunState | null = null,
+  options: BuildStudioDetailOptions = {},
+): StudioDetail {
   const errors: string[] = []
   let resolvedState = state
   if (resolvedState === null) {
@@ -435,7 +677,7 @@ export function buildStudioDetail(runDir: string, state: RunState | null = null)
   }
   const { method } = simulationMethodOf(resolvedState)
   const referencedIds = referencedBasisIdsOf(runDir)
-  const { basis, numericBasis, unitMap } = readBasis(runDir, errors, referencedIds)
+  const { basis, numericBasis, unitMap, conditionalIds } = readBasis(runDir, errors, referencedIds)
   const materials = readStudioMaterials(runDir, errors)
   const sources = readSources(runDir, errors, materials)
   const modelResult = getNodeSimulationMethod(method).buildStudioModel(
@@ -445,25 +687,39 @@ export function buildStudioDetail(runDir: string, state: RunState | null = null)
     errors,
     { normalizeText: stripInlineMarkdown },
   )
+  const derived = enrichDerivedConditionalRefs(modelResult.derived, conditionalIds)
   const cashflowExtra = modelResult.extra?.cashflow
-  const cashflow = isStudioCashflowData(cashflowExtra) ? cashflowExtra : undefined
+  const cashflow = isStudioCashflowData(cashflowExtra)
+    ? enrichCashflowConditionalRefs(cashflowExtra, conditionalIds)
+    : undefined
+  const modelScenarios = modelResult.scenarios && modelResult.scenarios.length > 0
+    ? modelResult.scenarios
+    : undefined
+  const conditionalRefs = collectStudioConditionalRefs(conditionalIds, derived, modelScenarios, cashflow)
   const scenarios = readScenarios(runDir, errors)
-  const verdicts = readVerdicts(runDir, errors)
+  const subagents = collectKnownSubagents(resolvedState, options)
+  const verdicts = readVerdicts(runDir, errors, subagents)
   const criteria = readCriteria(runDir, errors)
+  const posture = readStudioPosture(runDir, errors)
+  const iterationDiff = readStudioIterationDiff(runDir, resolvedState, errors)
   return {
     schema: 'bizsim-studio/1',
     method,
+    conditional_refs: conditionalRefs,
     basis,
     sources,
     model: {
-      derived: modelResult.derived,
+      derived,
       numericBasis: modelResult.numericBasis,
       ...(modelResult.drivers && modelResult.drivers.length > 0 ? { drivers: modelResult.drivers } : {}),
+      ...(modelScenarios ? { scenarios: modelScenarios } : {}),
       ...(cashflow ? { cashflow } : {}),
     },
     scenarios,
     verdicts,
     criteria,
+    iterationDiff,
+    posture,
     errors: errors.map(line => portableProjectionText(runDir, line)),
   }
 }

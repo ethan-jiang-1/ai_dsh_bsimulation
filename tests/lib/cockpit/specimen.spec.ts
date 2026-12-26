@@ -8,8 +8,11 @@ import {
   type CockpitRouteResponse,
 } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { runGates } from '../../../packages/bizsim-pack/src/lib/check.ts'
+import { crossCheckBrief } from '../../../packages/bizsim-pack/src/lib/brief-crosscheck.ts'
+import { readBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 import { runWhatIfCalc } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
 import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts'
+import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { isRecord } from '../../../packages/bizsim-pack/src/lib/value.ts'
 import { ROOT, tempDir } from '../../helpers/paths.ts'
 
@@ -105,18 +108,49 @@ test('existing projection and final routes serve cafe-payback read-only with red
   assert.ok(studio.json)
   assert.equal(studio.json.schema, 'bizsim-studio/1')
   assert.deepEqual(studio.json.errors, [])
-  const model = studio.json.model as { derived: unknown[]; drivers: Array<{ basis_id: string; min: number; max: number; step: number }> }
+  const model = studio.json.model as {
+    derived: unknown[]
+    drivers: Array<{ basis_id: string; min: number; max: number; step: number }>
+    scenarios?: Array<{ id: string; overrides?: Record<string, number>; uncomputed_reason?: string }>
+  }
   assert.equal(model.derived.length, 4)
   assert.deepEqual(model.drivers, [
     { basis_id: 'B-02', min: 120, max: 480, step: 1 },
     { basis_id: 'B-03', min: 18, max: 36, step: 1 },
     { basis_id: 'B-08', min: 55000, max: 105000, step: 5000 },
   ])
-  const verdicts = studio.json.verdicts as Array<{ lens: string; verdict: string }>
+  assert.deepEqual(
+    (model.scenarios ?? []).map(s => s.id),
+    ['base', 'pilot_3_stores', 'expand_10_stores'],
+    'cafe-payback must expose scenarios[] presets',
+  )
+  assert.deepEqual(studio.json.conditional_refs, ['B-02'])
+  const verdicts = studio.json.verdicts as Array<{ lens: string; verdict: string; subagent_session_id?: string | null }>
   assert.deepEqual(
     verdicts.map(v => `${v.lens}:${v.verdict}`).sort(),
     ['cfo:oppose', 'cmo:support', 'ops:conditional'],
   )
+  assert.ok(verdicts.every(v => v.subagent_session_id === null), 'offline specimen verdicts must keep subagent_session_id: null')
+  const posture = studio.json.posture as { present: boolean; family: string; evidence: string; output: string }
+  assert.equal(posture.present, true)
+  assert.equal(posture.family, 'underwriting')
+  assert.equal(posture.evidence, 'bp_only')
+  assert.equal(posture.output, 'brief')
+
+  // Verify v13 cross-check link parity on cafe-payback brief (gaps[].basis_ref, change[].metric_id).
+  const loadedBrief = readBrief(SPECIMEN_DIR)
+  assert.ok(loadedBrief.brief)
+  assert.deepEqual(
+    (loadedBrief.brief.gaps ?? []).map(g => g.basis_ref),
+    ['B-05', 'B-06'],
+  )
+  assert.deepEqual(
+    (loadedBrief.brief.change ?? []).map(c => c.metric_id),
+    ['M-NET', 'M-PAYBACK'],
+  )
+  const v13SimState = { ...readState(SPECIMEN_DIR), run_schema_version: 13 }
+  const crossCheck = crossCheckBrief(SPECIMEN_DIR, loadedBrief.brief, v13SimState)
+  assert.equal(crossCheck.ok, true, `cafe-payback must pass v13 crossCheckBrief: ${crossCheck.errors.join('; ')}`)
 
   const proc = await call('/bizsim/projection', '/bizsim/projection?specimen=cafe-payback&detail=process')
   assert.equal(proc.status, 200, proc.body)

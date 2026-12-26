@@ -71,6 +71,7 @@
   "gaps": [
     {
       "gap": "缺少开业 60 天会员复购率（B-05）",
+      "basis_ref": "B-05",
       "impact": "无法确认 240 杯/天是否为可持续常态销量。",
       "why": "计划书未提供复购记录，按规则标为缺失不静默补齐。",
       "route": "试点店上线会员码跟踪 60 天复购",
@@ -81,6 +82,7 @@
     },
     {
       "gap": "缺少开业前 3 个月周转金与批量采购正式报价（B-06）",
+      "basis_ref": "B-06",
       "impact": "静态回本不包含爬坡资金占用与融资成本。",
       "why": "无报价单不能把采购节省计入模型。",
       "route": "向供应商索取书面阶梯报价并核算资金垫",
@@ -93,6 +95,8 @@
   "change": [
     {
       "variable": "日均杯数（B-02）",
+      "metric_id": "M-NET",
+      "formula_ref": "calc.unit_contribution_after_fixed.v1",
       "current": "240",
       "threshold": "<= 150 亏损 / >= 272 达标",
       "effect": "44808",
@@ -103,6 +107,8 @@
     },
     {
       "variable": "每杯售价（B-03）",
+      "metric_id": "M-PAYBACK",
+      "formula_ref": "calc.static_payback_months.v1",
       "current": "26",
       "threshold": "定价下探压缩单杯毛利",
       "effect": "18.97",
@@ -153,6 +159,6 @@
     ],
     "source_iteration": 1,
     "source_basis_digest": "ec1f282e7cbad16cbe87fb6e4aa4b3aecf7b2741f663e1cff43837bb648d6003",
-    "brief_digest": "8d98547840edba28b391a8a881e833c70b16d97970a535a67f9f7ef47b24422c"
+    "brief_digest": "7a61dbea161cd2377a8fc94f2e294276d25adb13720769d39648c04237c0f48a"
   }
 }

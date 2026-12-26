@@ -571,7 +571,7 @@ function exceptionOf(
   return null
 }
 
-function readSubagents(state: RunState, options: BuildProcessDetailOptions) {
+export function readSubagents(state: RunState, options: BuildProcessDetailOptions) {
   const opts = options.sessionsDir !== undefined ? { sessionsDir: options.sessionsDir } : {}
   const fromLogs = options.preloadedSubagents !== undefined
     ? options.preloadedSubagents

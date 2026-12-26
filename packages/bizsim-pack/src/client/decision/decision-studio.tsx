@@ -9,12 +9,8 @@ import {
 } from '../contract/store.ts'
 import { useStudio } from '../contract/studio-store.ts'
 import type {
-  InputActions,
   LocaleGetter,
-  OpenDocumentFn,
-  OpenResourceFn,
   ProjectionData,
-  ResumePendingCaseFn,
   SessionSummary,
   SessionsSnapshot,
   StudioData,
@@ -24,12 +20,12 @@ import type {
 import { deriveCaseViewModel } from '../contract/view-model.ts'
 import { isResumedSession } from '../contract/viewer-lock.ts'
 import { renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
-import { renderFullDossier } from './dossier-sections.tsx'
+import { renderFullDossier, type DossierActionCallbacks } from './dossier-sections.tsx'
 import { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab } from './studio-labs.tsx'
 
 export { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab }
 
-export interface DecisionDocumentProps {
+export interface DecisionDocumentProps extends DossierActionCallbacks {
   t: Translator
   p?: ProjectionData | null | undefined
   syncStale?: boolean | undefined
@@ -42,20 +38,14 @@ export interface DecisionDocumentProps {
   userQuestions?: UserQuestionLiveState | null | undefined
   stayInDesk?: boolean | undefined
   draftAck?: { readonly filled: boolean; readonly onFilled: () => void } | undefined
-  openDocument?: OpenDocumentFn | undefined
-  openResource?: OpenResourceFn | undefined
-  inputActions?: InputActions | null | undefined
-  openView?: ((view: string, arg: string) => void) | undefined
   readonly?: boolean | undefined
-  onResumePendingCase?: ResumePendingCaseFn | undefined
-  onRevealQuestion?: ((sessionId: string, callId?: string) => boolean) | undefined
 }
 
 export function decisionDocument(props: DecisionDocumentProps): ReactElement {
   return renderFullDossier({ ...props, mode: 'desk' })
 }
 
-export function DecisionView(props: {
+export function DecisionView(props: DossierActionCallbacks & {
   t?: Translator | undefined
   cwd?: string | undefined
   sessionId?: string | undefined
@@ -63,12 +53,6 @@ export function DecisionView(props: {
   embedded?: boolean | undefined
   locale?: LocaleGetter | undefined
   useSessions?: (<R>(selector: (state: SessionsSnapshot) => R) => R) | undefined
-  openDocument?: OpenDocumentFn | undefined
-  openResource?: OpenResourceFn | undefined
-  inputActions?: InputActions | null | undefined
-  openView?: ((view: string, arg: string) => void) | undefined
-  onResumePendingCase?: ResumePendingCaseFn | undefined
-  onRevealQuestion?: ((sessionId: string, callId?: string) => boolean) | undefined
 }): ReactElement {
   const t: Translator = props.t ?? (key => key)
   const cwd = props.cwd
