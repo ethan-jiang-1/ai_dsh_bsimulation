@@ -1,14 +1,19 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-26
 type: Feature
+review: skipped
+reviewed: 2026-12-26
+review_note: 2026-12-27 合并关闭：整张内容进 2026-12-27-shape-evidence-harness，未实施、无独立 change。 AC1: merged — see _backlog/issues/2026-12-27-shape-evidence-harness.md; AC2: merged — see _backlog/issues/2026-12-27-shape-evidence-harness.md; AC3: merged — see _backlog/issues/2026-12-27-shape-evidence-harness.md;
 ---
 
 # Issue: Wave 2: L3.5 Eval 并行自然提问轨、explain-the-number、人类成对盲审导出与 E2E 进程/端口收口
+> 2026-12-27 合并进 [`2026-12-27-shape-evidence-harness`](../../issues/2026-12-27-shape-evidence-harness.md)；本卡保留原文，仅作重定向。
+
 
 ## 问题与期望结果
 
-源自已归档调研 [shape-data-and-evals-borrowing.md](../_archive/research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track C，Owner Q3/Q4 拍板决议）：
+源自已归档调研 [shape-data-and-evals-borrowing.md](../research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track C，Owner Q3/Q4 拍板决议）：
 
 1. 现有 29 条 Eval 切片存在喂题与天花板效应，尚无真实经营者自然表达的 `organic` 轨道与不剧透负向控制。
 2. `probes/eval/run.ts` 缺少 `--pack-dir` / `--variant` / `--ablate` / `--pilot`、单 trial 崩溃隔离（ITT vs per-protocol 双口径）、跨 trial spread（中位数/IQR/稳定性分桶/`limiter` 归因）及 live transcript 技能读取核真。
@@ -48,14 +53,18 @@ type: Feature
 
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 待设计 `organic` 题集目录、盲审导出格式及无密钥故障注入方案后再确定变更数量
-- not_split_because: 待定界
-- landing_order: 待定界
+- why_this_many: direct: 已被 2026-12-27-shape-evidence-harness 整张吸收（合并），不单独落 change
+- not_split_because: none: 内容已整张被 2026-12-27-shape-evidence-harness 吸收，本卡只作旧重定向
+- landing_order: none: 不单独落地——见 2026-12-27-shape-evidence-harness
 
 ## 验收标准
 
 - AC1（草案）: 并行 `organic` 轨道落地且旧 29 条 `evalSetSha` 保持独立可比。
 - AC2（草案）: `--pack-dir`/`--ablate`/`--pilot`、ITT/per-protocol 与 spread/limiter 汇总均有确定性单测覆盖。
 - AC3（草案）: 人类成对盲审 A/B 导出包隐藏变体身份、附独立答案键，且子进程超时可回收整个进程组。
+
+## 落地关联
+
+- change: none (direct: 已被 2026-12-27-shape-evidence-harness 整张吸收（合并），不单独落 change)

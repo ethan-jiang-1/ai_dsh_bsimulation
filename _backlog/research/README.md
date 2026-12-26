@@ -89,7 +89,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-26-shape-issue-consolidation-audit/](2026-12-26-shape-issue-consolidation-audit/README.md) | 7 张推敲中 issue 如何压成尽量少、且不违背 capability / review 边界的 issue 结构？哪些「死代码/死分支」说法经复查不成立、哪些改动会破坏 v7..v14 兼容？ | 用户委托（2026-12-26） | 2 份 |
+| [2026-12-26-shape-issue-consolidation-audit/](2026-12-26-shape-issue-consolidation-audit/README.md) | 7 张推敲中 issue 如何压成尽量少、且不违背 capability / review 边界的 issue 结构？哪些「死代码/死分支」说法经复查不成立、哪些改动会破坏 v7..v14 兼容？ | 用户委托（2026-12-26） | 5 份 |
 | [2026-12-26-deep-modules-and-layout-borrowing/](2026-12-26-deep-modules-and-layout-borrowing/README.md) | 对照 02-deep-modules-and-layout（深模块词表与深化 × 目录/导入机械边界 × 文档导航与规则落位 × 热点只读巡检 × Design It Twice），本仓哪些已落地、哪些触碰禁区、哪些经实验成立的缺口值得立卡，应如何借？ | 用户委托（2026-12-26） | 4 份 |
 | [2026-12-26-case-format-version-and-example-upgrade/](2026-12-26-case-format-version-and-example-upgrade/README.md) | 如何治理存量运行例子与随包样本的版本脱节，并制定今后输出格式、版本演进与防漂移计划？ | — | [现状与议题](2026-12-26-case-format-version-and-example-upgrade/case-format-version-and-example-upgrade.md) |
 

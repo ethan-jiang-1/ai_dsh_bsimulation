@@ -1,12 +1,17 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-26
 type: Task
+review: skipped
+reviewed: 2026-12-26
+review_note: 2026-12-27 合并关闭：整张内容进 2026-12-27-shape-runtime-contracts，未实施、无独立 change。 AC1: merged — see _backlog/issues/2026-12-27-shape-runtime-contracts.md; AC2: merged — see _backlog/issues/2026-12-27-shape-runtime-contracts.md; AC3: merged — see _backlog/issues/2026-12-27-shape-runtime-contracts.md;
 ---
 
 # Issue: Deepen the shell touch seam: one interface for 'does this command touch these paths?'
 
-> 来源研究：[2026-12-26-deep-modules-and-layout-borrowing](../research/2026-12-26-deep-modules-and-layout-borrowing/README.md) → [hotspot walk 候选 1（Strong）](../research/2026-12-26-deep-modules-and-layout-borrowing/2026-12-26-hotspot-walk.md)。状态 `推敲中`：候选已定性，公开 interface 尚未由人拍板。
+
+> 2026-12-27 合并进 [`2026-12-27-shape-runtime-contracts`](../../issues/2026-12-27-shape-runtime-contracts.md)；本卡保留原文，仅作重定向。
+> 来源研究：[2026-12-26-deep-modules-and-layout-borrowing](../../research/2026-12-26-deep-modules-and-layout-borrowing/README.md) → [hotspot walk 候选 1（Strong）](../../research/2026-12-26-deep-modules-and-layout-borrowing/2026-12-26-hotspot-walk.md)。状态 `推敲中`：候选已定性，公开 interface 尚未由人拍板。
 
 ## 问题与期望结果
 
@@ -54,8 +59,20 @@ type: Task
 - 证据面: `tests/hitl/shell-parser-edge-cases.spec.ts`、`tests/hitl/round8-shell-guard.spec.ts`、`tests/hitl/egress.spec.ts`、`tests/hitl/bash-differential.e2e.ts` 迁移后的公开决策断言
 - 明确不做: 不新增 Bash 语法/不扩模拟；不改 `vendor/dsh`；不做全仓 no-circular 或顶层 layering 门禁
 
+## Change map
+
+- change_count: 0
+- changes: none
+- why_this_many: direct: 已被 2026-12-27-shape-runtime-contracts 整张吸收（合并），不单独落 change
+- not_split_because: none: 内容已整张被 2026-12-27-shape-runtime-contracts 吸收，本卡只作旧重定向
+- landing_order: none: 不单独落地——见 2026-12-27-shape-runtime-contracts
+
 ## 验收标准
 
 - AC1: shell module 的公开 export 集合（由 `module-surface` 式的 pin 或 gate 固定）只包含「按路径谓词查询」「公开决策」与必要常量；egress 的 18 个 import 不再越过这条 interface（等 interface 拍板后给出具体名单）。
 - AC2: 现有 shell guard 的 allow/deny 行为逐条不变；`tests/hitl/*shell*`、`egress.spec`、`bash-differential` 全绿。
 - AC3: 至少一个「新增受保护路径」类行为只改 shell module 一处即可通过（locality 证据）。
+
+## 落地关联
+
+- change: none (direct: 已被 2026-12-27-shape-runtime-contracts 整张吸收（合并），不单独落 change)

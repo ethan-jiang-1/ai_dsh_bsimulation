@@ -1,14 +1,19 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-26
 type: Feature
+review: skipped
+reviewed: 2026-12-26
+review_note: 2026-12-27 合并关闭：整张内容进 2026-12-27-shape-agent-delivery，未实施、无独立 change。 AC1: merged — see _backlog/issues/2026-12-27-shape-agent-delivery.md; AC2: merged — see _backlog/issues/2026-12-27-shape-agent-delivery.md; AC3: merged — see _backlog/issues/2026-12-27-shape-agent-delivery.md;
 ---
 
 # Issue: Wave 3A: bsim 投影脚本杠杆、CLI hints 对称、surface 红线合门禁与长文档拆分
+> 2026-12-27 合并进 [`2026-12-27-shape-agent-delivery`](../../issues/2026-12-27-shape-agent-delivery.md)；本卡保留原文，仅作重定向。
+
 
 ## 问题与期望结果
 
-源自已归档调研 [shape-data-and-evals-borrowing.md](../_archive/research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track B 非受保护部分，Owner Q2 拍板）：
+源自已归档调研 [shape-data-and-evals-borrowing.md](../research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track B 非受保护部分，Owner Q2 拍板）：
 
 1. 仍有 5 项确定性抄写由模型手工完成：`SRC-1`/盲点播种、`## Derived Metrics` & `## Scenario Matrix` 投影、`assessment/pev/candidate/final` digest 与轮次预填、`panel brief` / `panel tally --write`、`bsim init` 直读 `_run-settings.json` 及 `FINAL.md` 机械段同步。
 2. `./bin/bsim check` 缺少 `--json` 与 `deriveGateHints()` 对称输出（落后于 `bizsim_check`），核心 CLI/工具错误缺少稳定错误码与候选修复坐标。
@@ -48,14 +53,18 @@ type: Feature
 
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 待确认 5 项 `bsim` 投影脚本、`surface-source` 红线合入及文档拆分范围后再确定变更数量
-- not_split_because: 待定界
-- landing_order: 待定界
+- why_this_many: direct: 已被 2026-12-27-shape-agent-delivery 整张吸收（合并），不单独落 change
+- not_split_because: none: 内容已整张被 2026-12-27-shape-agent-delivery 吸收，本卡只作旧重定向
+- landing_order: none: 不单独落地——见 2026-12-27-shape-agent-delivery
 
 ## 验收标准
 
 - AC1（草案）: `./bin/bsim check --json` 复用 `deriveGateHints()`，与 `bizsim_check` 契约一致。
 - AC2（草案）: 5 项 `bsim` 投影/scaffold 命令具备端到端单测，且 `surface-audit` 红线并入 `surface-source` 零新增 gate。
 - AC3（草案）: `COMMUNICATION.md`/`OPERATIONS.md` 拆分与 `panelist` 去定额后全量契约测试、`surface-audit` 与 `probe:eval --self-check` 保持全绿。
+
+## 落地关联
+
+- change: none (direct: 已被 2026-12-27-shape-agent-delivery 整张吸收（合并），不单独落 change)

@@ -1,14 +1,19 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-26
 type: Task
+review: skipped
+reviewed: 2026-12-26
+review_note: 2026-12-27 合并关闭：整张内容进 2026-12-27-shape-runtime-contracts，未实施、无独立 change。 AC1: merged — see _backlog/issues/2026-12-27-shape-runtime-contracts.md; AC2: merged — see _backlog/issues/2026-12-27-shape-runtime-contracts.md; AC3: merged — see _backlog/issues/2026-12-27-shape-runtime-contracts.md;
 ---
 
 # Issue: Wave 1B: 构造式类型收口、清理零调用死 API 与 <v7 不可达分支及并发尾项
+> 2026-12-27 合并进 [`2026-12-27-shape-runtime-contracts`](../../issues/2026-12-27-shape-runtime-contracts.md)；本卡保留原文，仅作重定向。
+
 
 ## 问题与期望结果
 
-源自已归档调研 [shape-data-and-evals-borrowing.md](../_archive/research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track A，[证据台账](../_archive/research/2026-12-26-shape-data-and-evals-borrowing/2026-12-26-repo-evidence-ledger.md)）：
+源自已归档调研 [shape-data-and-evals-borrowing.md](../research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track A，[证据台账](../research/2026-12-26-shape-data-and-evals-borrowing/2026-12-26-repo-evidence-ledger.md)）：
 
 1. 隐藏 side-channel 与布尔/可选大杂烩：`ArtifactSink`（`string[]` 挂 `.gate` expando）、`WorkspaceCasesRow`、`ProjectionPublishState`、`CashflowPeriodInput`、`CashflowStrategySummary`、`ResolveRunResult`、`EnterSessionResult`、`CliCommand`、`RunGateResult.legacy`（`boolean | string[]`）及 `ask-receipt.ts` `Number.MAX_SAFE_INTEGER` 哨兵。
 2. 重复 `assertNever` 与散落硬编码错误码：`egress.ts` 14 个 `BIZSIM_WEB_*` 硬编码字符串未收入 `BIZSIM_ERROR_CODES`；`value.ts`/`process.ts`/`stage-spine.ts` 缺穷尽检查；`host/workspace.ts` 与 `cockpit/routes.ts` 约 40 处 `as` 断言缺类型化 `getHostService()`。
@@ -46,14 +51,18 @@ type: Task
 
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 待核清零调用死 API 与 `v1..v6` 分支的引用并按 `state`/`protocol`/`host` 拆分后再确定变更数量
-- not_split_because: 待定界
-- landing_order: 待定界
+- why_this_many: direct: 已被 2026-12-27-shape-runtime-contracts 整张吸收（合并），不单独落 change
+- not_split_because: none: 内容已整张被 2026-12-27-shape-runtime-contracts 吸收，本卡只作旧重定向
+- landing_order: none: 不单独落地——见 2026-12-27-shape-runtime-contracts
 
 ## 验收标准
 
 - AC1（草案）: `ArtifactSink`、`Number.MAX_SAFE_INTEGER` 哨兵及上述零调用内部死 API 移除且全量测试与变异体全绿。
 - AC2（草案）: `isSupportedSchemaVersion` 对非整数/非法值返回 `false`，`< v7` 不可达死分支折叠且 `v7..v14` 样本兼容不受影响。
 - AC3（草案）: `assertContainedInbox`、`setup.json`、`_inbox-*` 及 `retry-breaker` 具备对应故障注入与并发回归测试。
+
+## 落地关联
+
+- change: none (direct: 已被 2026-12-27-shape-runtime-contracts 整张吸收（合并），不单独落 change)

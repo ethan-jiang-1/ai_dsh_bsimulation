@@ -1,14 +1,19 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-26
 type: Task
+review: skipped
+reviewed: 2026-12-26
+review_note: 2026-12-27 合并关闭：整张内容进 2026-12-27-shape-runtime-contracts，未实施、无独立 change。 AC1: merged — see _backlog/issues/2026-12-27-shape-runtime-contracts.md; AC2: merged — see _backlog/issues/2026-12-27-shape-runtime-contracts.md; AC3: merged — see _backlog/issues/2026-12-27-shape-runtime-contracts.md;
 ---
 
 # Issue: Wave 1A: 统一 Host↔Client HTTP DTO、_run-settings 单源加锁与 DECISION.json 边界解析
+> 2026-12-27 合并进 [`2026-12-27-shape-runtime-contracts`](../../issues/2026-12-27-shape-runtime-contracts.md)；本卡保留原文，仅作重定向。
+
 
 ## 问题与期望结果
 
-源自已归档调研 [shape-data-and-evals-borrowing.md](../_archive/research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track A，[证据台账](../_archive/research/2026-12-26-shape-data-and-evals-borrowing/2026-12-26-repo-evidence-ledger.md) D7/D8）：
+源自已归档调研 [shape-data-and-evals-borrowing.md](../research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track A，[证据台账](../research/2026-12-26-shape-data-and-evals-borrowing/2026-12-26-repo-evidence-ledger.md) D7/D8）：
 
 1. Host (`src/cockpit/{process,studio,cases}.ts`) 与 Client (`src/client/contract/types.ts`) 存在平行 HTTP DTO 漂移（`ProcessGateEntry.last`、`conditions`、`StudioBasisItem.route`、`confidence` 空值类型等），且客户端 14 处 `response.json() as T` 零运行期窄化。
 2. `_run-settings.json` 存在 3 套漂移类型（含零调用 `RunSettingsDto`），且 `writeRunSettings()` 读改写无锁，并发自动 `locale` 同步与手动保存可能丢更新。
@@ -50,14 +55,18 @@ type: Task
 
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 待补齐 Host↔Client DTO diff 清单与 `ValidatedBrief` 对 `v7..v14` 兼容测试矩阵后再确定变更数量
-- not_split_because: 待定界
-- landing_order: 待定界
+- why_this_many: direct: 已被 2026-12-27-shape-runtime-contracts 整张吸收（合并），不单独落 change
+- not_split_because: none: 内容已整张被 2026-12-27-shape-runtime-contracts 吸收，本卡只作旧重定向
+- landing_order: none: 不单独落地——见 2026-12-27-shape-runtime-contracts
 
 ## 验收标准
 
 - AC1（草案）: `src/shared/contracts.ts` 单源定义 `ProjectionData`、`ProcessDetail`、`StudioData`、`CaseRunRow`、`RunSettings`，且客户端全部 14 处 `response.json()` 经运行期窄化校验。
 - AC2（草案）: `_run-settings.json` 删除零调用平行 DTO 并通过并发写测试不丢更新。
 - AC3（草案）: `DECISION.json` 由单一 `ValidatedBrief` 解析器输出强类型对象，`v7..v14` 既有样本与契约测试保持全绿。
+
+## 落地关联
+
+- change: none (direct: 已被 2026-12-27-shape-runtime-contracts 整张吸收（合并），不单独落 change)

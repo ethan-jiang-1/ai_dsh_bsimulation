@@ -1,14 +1,19 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-26
 type: Feature
+review: skipped
+reviewed: 2026-12-26
+review_note: 2026-12-27 合并关闭：整张内容进 2026-12-27-shape-agent-delivery，未实施、无独立 change。 AC1: merged — see _backlog/issues/2026-12-27-shape-agent-delivery.md; AC2: merged — see _backlog/issues/2026-12-27-shape-agent-delivery.md; AC3: merged — see _backlog/issues/2026-12-27-shape-agent-delivery.md;
 ---
 
 # Issue: Wave 3B: 子代理结构化回执与 work 门禁、bsim journal 写保护及 H1 冻结/EXECUTE.md 兼容性评估
+> 2026-12-27 合并进 [`2026-12-27-shape-agent-delivery`](../../issues/2026-12-27-shape-agent-delivery.md)；本卡保留原文，仅作重定向。
+
 
 ## 问题与期望结果
 
-源自已归档调研 [shape-data-and-evals-borrowing.md](../_archive/research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track B 受保护协议部分，Owner Q2 拍板）：
+源自已归档调研 [shape-data-and-evals-borrowing.md](../research/2026-12-26-shape-data-and-evals-borrowing/shape-data-and-evals-borrowing.md)（Track B 受保护协议部分，Owner Q2 拍板）：
 
 1. 子代理派活与回执缺乏紧凑结构化 Schema（`artifact_path`/`status`/`basis_refs`/`gaps`/`dropped`/`stop_reason`），且 `work/<lens>.md` 与 `work/red-team.md` 当前 **0 门禁**，存在空写或只回聊天文本却假绿过关风险；`panel/brief.md` 防锚定未延伸到派活 `prompt`。
 2. 已有 `appendJournal()` 尚未暴露为 `bsim journal`，`journal.md` 尚未纳入 `PROTECTED_WRITE_FILES`。
@@ -45,14 +50,18 @@ type: Feature
 
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 待完成 `v7..v14` 兼容与迁移影响 spike 并获 `class: protected` 批准后再确定变更数量
-- not_split_because: 待定界
-- landing_order: 待定界
+- why_this_many: direct: 已被 2026-12-27-shape-agent-delivery 整张吸收（合并），不单独落 change
+- not_split_because: none: 内容已整张被 2026-12-27-shape-agent-delivery 吸收，本卡只作旧重定向
+- landing_order: none: 不单独落地——见 2026-12-27-shape-agent-delivery
 
 ## 验收标准
 
 - AC1（草案）: `v7..v14` 兼容与迁移影响清单已验证，明确旧案可读/可校验策略。
 - AC2（草案）: `bsim journal` 与 `PROTECTED_WRITE_FILES` 上收落地，且子代理回执与 `work/` 最小门禁有正反用例。
 - AC3（草案）: 所有 `class: protected` 变更具备 Owner 批准与独立 `subagent:<id>` / `user` 审查记录。
+
+## 落地关联
+
+- change: none (direct: 已被 2026-12-27-shape-agent-delivery 整张吸收（合并），不单独落 change)
