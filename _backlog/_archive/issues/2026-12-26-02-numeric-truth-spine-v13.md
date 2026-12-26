@@ -10,7 +10,7 @@ review_note: AC1: tests/lib/gates/basis-v13.e2e.ts (bsim basis --write, checkVie
 
 # Issue: 数字真源脊柱 v13：依据单源投影、what-if 多情景重算与简报四向对账（#11/#12/#1）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 

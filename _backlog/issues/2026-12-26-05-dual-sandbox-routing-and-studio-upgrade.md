@@ -33,7 +33,7 @@ type: Feature
 
 ## 下一步
 
-用户审阅确认且 [02-numeric-truth-spine-v13](2026-12-26-02-numeric-truth-spine-v13.md)（提供 `eligibleBasisForCalc` 与 `model.json.scenarios[]`）及 [04-runtime-resilience-posture-and-rerun-diff](2026-12-26-04-runtime-resilience-posture-and-rerun-diff.md)（提供 `iteration-diff`）落地后，执行 `pnpm backlog:move 2026-12-26-05-dual-sandbox-routing-and-studio-upgrade --status 待落地`，按顺序开启 `cashflow-method-routing-and-parity` → `dual-sandbox-studio-upgrade`。
+用户审阅确认且 [02-numeric-truth-spine-v13](../_archive/issues/2026-12-26-02-numeric-truth-spine-v13.md)（提供 `eligibleBasisForCalc` 与 `model.json.scenarios[]`）及 [04-runtime-resilience-posture-and-rerun-diff](2026-12-26-04-runtime-resilience-posture-and-rerun-diff.md)（提供 `iteration-diff`）落地后，执行 `pnpm backlog:move 2026-12-26-05-dual-sandbox-routing-and-studio-upgrade --status 待落地`，按顺序开启 `cashflow-method-routing-and-parity` → `dual-sandbox-studio-upgrade`。
 
 ## 方案与取舍
 
