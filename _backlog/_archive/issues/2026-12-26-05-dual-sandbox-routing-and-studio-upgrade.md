@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 type: Feature
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:6bbac182-3871-4196-98b7-14a9fdd61f50
+review_note: AC1: packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts + src/lib/methods/multi-period-cashflow.ts + presets/lead/skills/start/SKILL.md + docs/architecture/simulation-method.md + tests/lib/method/multi-period-cashflow.spec.ts; AC2: packages/bizsim-pack/src/cockpit/studio.ts + src/cockpit/routes.ts + src/shared/contracts.ts + src/lib/iteration-diff.ts; AC3: packages/bizsim-pack/src/client/decision/studio-labs.tsx + cashflow-lab.tsx + iteration-diff-card.tsx + tests/contracts/cockpit-studio.spec.ts; AC4: packages/bizsim-pack/specimens/cafe-payback/ + tests/lib/cockpit/specimen.spec.ts + pnpm test:client:whole + pnpm test:page + pnpm verify --strict-warnings (32/32).
 ---
 
 # Issue: 双沙盘扶正：multi-period-cashflow 路由闭环与双沙盘交互升级（#9/#12/#13）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 
@@ -33,7 +37,7 @@ type: Feature
 
 ## 下一步
 
-用户审阅确认且 [02-numeric-truth-spine-v13](../_archive/issues/2026-12-26-02-numeric-truth-spine-v13.md)（提供 `eligibleBasisForCalc` 与 `model.json.scenarios[]`）及 [04-runtime-resilience-posture-and-rerun-diff](../_archive/issues/2026-12-26-04-runtime-resilience-posture-and-rerun-diff.md)（提供 `iteration-diff`）落地后，执行 `pnpm backlog:move 2026-12-26-05-dual-sandbox-routing-and-studio-upgrade --status 待落地`，按顺序开启 `cashflow-method-routing-and-parity` → `dual-sandbox-studio-upgrade`。
+用户审阅确认且 [02-numeric-truth-spine-v13](2026-12-26-02-numeric-truth-spine-v13.md)（提供 `eligibleBasisForCalc` 与 `model.json.scenarios[]`）及 [04-runtime-resilience-posture-and-rerun-diff](2026-12-26-04-runtime-resilience-posture-and-rerun-diff.md)（提供 `iteration-diff`）落地后，执行 `pnpm backlog:move 2026-12-26-05-dual-sandbox-routing-and-studio-upgrade --status 待落地`，按顺序开启 `cashflow-method-routing-and-parity` → `dual-sandbox-studio-upgrade`。
 
 ## 方案与取舍
 
@@ -75,4 +79,4 @@ type: Feature
 ## 落地关联
 
 - change: `cashflow-method-routing-and-parity` (archived 2026-12-26)
-- change: `dual-sandbox-studio-upgrade` (proposed)
+- change: `dual-sandbox-studio-upgrade` (archived 2026-12-26)

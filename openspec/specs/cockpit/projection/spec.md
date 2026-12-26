@@ -78,7 +78,7 @@ The configured default BizSim workspace (`default-bsim-workspace` or profile-con
 
 ### Requirement: Studio projection serves bounded read-only visuals with readable labels
 
-`/bizsim/projection` SHALL stay bounded and read-only while exposing `run.question` and `run.phase`, and `detail=studio` SHALL return bounded decision visuals with readable labels on Basis items, `model.derived` metrics, optional validated `model.drivers` lever bounds, Markdown-stripped scenario names, and `sources[].readiness` preserved for the client.
+`/bizsim/projection` SHALL stay bounded and read-only exposing `run.question` and `run.phase`; `detail=studio` SHALL return readable Basis/`model.derived` labels, validated `model.drivers`, `sources[].readiness`, `conditional_refs`, bounded `model.scenarios[]`, unique `verdicts[].subagent_session_id` (`null` offline/specimen/ambiguous), `iterationDiff`, and effective `posture`.
 
 #### Scenario: Studio projection bounds payload and cleans basis/scenario labels
 
@@ -99,6 +99,11 @@ The configured default BizSim workspace (`default-bsim-workspace` or profile-con
 
 - **WHEN** `scenarios/model.json` supplies valid or invalid `drivers` entries
 - **THEN** valid `drivers` aligned to `numericBasis`, step grid, and domain rules populate `model.drivers`, and invalid driver entries fail closed without crashing
+
+#### Scenario: Studio projection surfaces scenarios, conditional refs, panelist session id, iteration diff, and posture
+
+- **WHEN** `detail=studio` inspects a case with `model.scenarios[]`, conditional Basis refs, a matched panelist child session, `iteration >= 2` history, and `frame/GOAL.md` posture versus bundled `cafe-payback`
+- **THEN** all five read-only fields populate cleanly without mutating disk, while `cafe-payback` returns `session_id: null` and `subagent_session_id: null`
 
 ### Requirement: The pending decision a projection reports is one the writer accepts
 
