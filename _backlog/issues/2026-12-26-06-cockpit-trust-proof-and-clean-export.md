@@ -76,4 +76,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `live-projection-and-tool-cards` (proposed)
+- change: `live-projection-and-tool-cards` (archived 2026-12-26)
