@@ -225,9 +225,9 @@ export function ensureBrief(runDir: string, overrides: Record<string, unknown> =
 }
 
 export function briefBlock(runDir: string): string {
-  const { brief } = readBrief(runDir)
-  if (!brief) throw new Error('briefBlock: no assessment/DECISION.json')
-  return renderBriefText(brief, briefDigest(runDir, brief))
+  const { brief, raw } = readBrief(runDir)
+  if (!brief || !raw) throw new Error('briefBlock: no assessment/DECISION.json')
+  return renderBriefText(brief, briefDigest(runDir, raw))
 }
 
 export { briefDigest, REGION_END, REGION_START }

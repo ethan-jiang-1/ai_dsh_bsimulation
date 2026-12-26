@@ -64,9 +64,11 @@ test('legacy v7..v12 brief aliases normalize in memory only and never change the
   const textBefore = fs.readFileSync(file, 'utf8')
   const read = readBrief(runDir)
   assert.ok(read.brief)
+  assert.ok(read.raw)
   assert.equal(fs.readFileSync(file, 'utf8'), textBefore)
-  assert.equal('claim' in (read.brief.against?.dissent?.[0] ?? {}), false)
-  assert.equal(parseValidatedBrief(read.brief)?.value.against?.dissent?.[0]?.claim, 'the cash buffer is too thin')
+  assert.equal('claim' in (read.brief.against?.dissent?.[0] ?? {}), true, 'the returned brief is the normalized view')
+  assert.equal('claim' in (read.raw.against?.dissent?.[0] ?? {}), false, 'the raw object keeps the authored spelling')
+  assert.equal(parseValidatedBrief(read.raw)?.value.against?.dissent?.[0]?.claim, 'the cash buffer is too thin')
 })
 
 test('v13+ malformed rows still fail naming the field through the same parser', () => {
@@ -78,4 +80,21 @@ test('v13+ malformed rows still fail naming the field through the same parser', 
   assert.equal(parsed.ok, false)
   assert.ok(parsed.errors.some(line => line.startsWith('against.dissent[0]')))
   assert.deepEqual(parsed.errors, validateBrief(bad, { runType: 'decision_review' }).errors)
+})
+
+test('readBrief checks nesting depth before scalar validation (coded, not RangeError)', () => {
+  const runDir = freshRun()
+  const file = path.join(runDir, 'assessment/DECISION.json')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const depth = 6000
+  fs.writeFileSync(file, `${'{"a":'.repeat(depth)}1${'}'.repeat(depth)}`)
+  let thrown: unknown
+  try {
+    readBrief(runDir)
+  } catch (error) {
+    thrown = error
+  }
+  assert.ok(thrown instanceof Error, 'a deep brief must throw the coded refusal')
+  assert.match(thrown.message, /nesting depth exceeds 64/)
+  assert.equal((thrown as Error & { code?: string }).code, 'EINVAL')
 })

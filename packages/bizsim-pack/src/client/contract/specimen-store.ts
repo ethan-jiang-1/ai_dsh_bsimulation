@@ -4,6 +4,7 @@ import { reportClientWarn } from './diagnostics.ts'
 import { onStoreReset } from './store.ts'
 import { isArrayOf, type ProjectionData, type StudioData } from './types.ts'
 import { extractWhatIfDrivers } from './what-if-calc.ts'
+import { decodeProjection, decodeStudioData } from './wire.ts'
 
 export const DEFAULT_SPECIMEN_ID = 'cafe-payback'
 
@@ -67,8 +68,17 @@ export function useSpecimen(id: string = DEFAULT_SPECIMEN_ID, enabled: boolean =
     ])
       .then(async ([projRes, studioRes]) => {
         if (!projRes.ok || !studioRes.ok) return null
-        const readJson = async (res: Response): Promise<unknown> => await res.json()
-        const [projJson, studioJson] = await Promise.all([readJson(projRes), readJson(studioRes)])
+        let projJson: ProjectionData
+        let studioJson: StudioData
+        try {
+          ;[projJson, studioJson] = await Promise.all([
+            projRes.json().then(body => decodeProjection(body)),
+            studioRes.json().then(body => decodeStudioData(body)),
+          ])
+        } catch (error) {
+          reportClientWarn('specimen load failed', error)
+          return null
+        }
         if (!isValidSpecimenProjection(projJson, id) || !isValidSpecimenStudio(studioJson)) return null
         return { projection: projJson, studio: studioJson }
       })

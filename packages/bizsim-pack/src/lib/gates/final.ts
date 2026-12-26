@@ -4,7 +4,7 @@ import { candidateDispositionProblem } from '../decisions.ts'
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject, type CaseFilesHandle } from '../read.ts'
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts'
 import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
-import { briefDigest, readBrief, readRegion, regionDigest, renderBriefText, type DecisionBrief } from '../brief.ts'
+import { briefDigest, readBrief, readRegion, regionDigest, renderBriefText, type DecisionBrief, type ParsedBriefRecord } from '../brief.ts'
 import { adoptionGuardsRejection } from '../brief-core.ts'
 import { GrammarError, isPlaceholderBlock, isPlaceholderText, parseDocument, registerColumn, registerTable, unfencedText } from '../document.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
@@ -300,11 +300,12 @@ function checkFinalInner(runDir: string): GateCheckResult {
     }
     if (region) {
       let brief: DecisionBrief | null = null
-      try { ({ brief } = readBrief(runDir)) } catch { brief = null }
-      if (!brief) {
+      let raw: ParsedBriefRecord | null = null
+      try { ({ brief, raw } = readBrief(runDir)) } catch { brief = null; raw = null }
+      if (!brief || !raw) {
         errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid')
       } else if (!threw) {
-        const expectedDigest = briefDigest(runDir, brief)
+        const expectedDigest = briefDigest(runDir, raw)
         if (actual !== expectedDigest) {
           errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)')
         }

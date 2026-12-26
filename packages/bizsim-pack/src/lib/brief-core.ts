@@ -29,11 +29,13 @@ export interface DecisionBriefGuard {
 }
 
 /**
- * The parsed brief. It is structurally the shared wire `ProjectionBrief` (now
- * with typed leaves) plus an open tail for fields the shared reader does not
- * claim; the parser in this module is the only producer of a trusted value.
+ * The validated, read-only brief view. It is the shared `ProjectionBrief`
+ * contract; the parser in this module is the only producer of a trusted value.
  */
-export interface DecisionBrief extends ProjectionBrief {
+export type DecisionBrief = ProjectionBrief
+
+/** The authored object exactly as parsed; write paths and digests use this. */
+export interface ParsedBriefRecord extends ProjectionBrief {
   readonly [key: string]: unknown
 }
 
@@ -179,20 +181,26 @@ function exceedsJsonDepth(value: unknown, max = 64): boolean {
   return false
 }
 
-export function readBrief(runDir: string): { brief: DecisionBrief | null; text: string | null } {
+export function readBrief(runDir: string): {
+  readonly brief: DecisionBrief | null
+  readonly raw: ParsedBriefRecord | null
+  readonly text: string | null
+} {
   const file = briefPath(runDir)
   const files = caseFiles(runDir)
-  if (!files.exists(file)) return { brief: null, text: null }
+  if (!files.exists(file)) return { brief: null, raw: null, text: null }
   const rawText = files.read(file)
   const brief: unknown = JSON.parse(rawText)
   // A parsed non-object (null, array, scalar) is not a brief; it is an invalid
   // shape, not an absent file. The caller's unreadable branch names it.
-  const parsed = parseValidatedBrief(brief)
-  if (parsed === null) throw new Error('assessment/DECISION.json must contain a JSON object')
+  // Bound the depth before any recursive validation: a deeply nested object is
+  // a coded refusal, never a RangeError from the scalar walk.
   if (exceedsJsonDepth(brief)) {
     throw Object.assign(new Error('assessment/DECISION.json nesting depth exceeds 64'), { code: 'EINVAL', syscall: 'read' })
   }
-  return { brief: parsed.raw, text: rawText }
+  const parsed = parseValidatedBrief(brief)
+  if (parsed === null) throw new Error('assessment/DECISION.json must contain a JSON object')
+  return { brief: parsed.value, raw: parsed.raw, text: rawText }
 }
 
 /** Extract trimmed string value or `''` for non-string inputs. */
@@ -548,7 +556,7 @@ function validateBriefShape(brief: Record<string, unknown>, options: ValidateBri
 /** A brief parsed through the one validated-brief path. */
 export interface ValidatedBrief {
   /** The authored object exactly as parsed; digest and round-trip source. */
-  readonly raw: DecisionBrief
+  readonly raw: ParsedBriefRecord
   /** Strongly typed in-memory view: legacy aliases folded, nothing written back. */
   readonly value: ProjectionBrief
   readonly errors: string[]
@@ -599,6 +607,7 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
   const ask = recordOfBrief(raw.ask)
   const provenance = recordOfBrief(raw.provenance)
   const askOptions = recordsOfBrief(ask?.options)?.map(option => ({
+    ...option,
     label: stringOfBrief(option.label),
     labelKey: stringOfBrief(option.labelKey),
     protocol_option: stringOfBrief(option.protocol_option),
@@ -609,14 +618,17 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
   let recommended: string | null = null
   if (typeof rawRecommended === 'string') recommended = rawRecommended
   else if (typeof rawRecommended === 'number' && Number.isInteger(rawRecommended)) {
-    recommended = askOptions?.[rawRecommended]?.label ?? String(rawRecommended)
+    recommended = askOptions?.[rawRecommended]?.label ?? null
   }
   const hitl = recordOfBrief(ask?.hitl)
   const recorded = recordOfBrief(ask?.recorded)
   return {
+    ...raw,
     schema: stringOfBrief(raw.schema),
+    brief_digest: raw.brief_digest === undefined ? undefined : nullableStringOfBrief(raw.brief_digest),
     call: call
       ? {
+        ...call,
         recommendation: stringOfBrief(call.recommendation),
         confidence: stringOfBrief(call.confidence),
         confidence_reason: stringOfBrief(call.confidence_reason),
@@ -629,12 +641,14 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
       : undefined,
     criteria: criteria
       ? {
+        ...criteria,
         opposite_branch: stringOfBrief(criteria.opposite_branch),
         used: stringListOfBrief(criteria.used),
         risk_posture: stringOfBrief(criteria.risk_posture),
       }
       : undefined,
     crux: recordsOfBrief(raw.crux)?.map(item => ({
+      ...item,
       id: stringOfBrief(item.id),
       claim: stringOfBrief(item.claim),
       why: stringOfBrief(item.why),
@@ -647,7 +661,9 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
     })),
     against: against
       ? {
+        ...against,
         dissent: recordsOfBrief(against.dissent)?.map(item => ({
+          ...item,
           lens: stringOfBrief(item.lens),
           claim: stringOfBrief(item.claim) ?? stringOfBrief(item.dissent),
           dissent: stringOfBrief(item.dissent),
@@ -655,6 +671,7 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
           resolved_by: stringOfBrief(item.resolved_by),
         })),
         red_team: recordsOfBrief(against.red_team)?.map(item => ({
+          ...item,
           failure_mode: stringOfBrief(item.failure_mode) ?? stringOfBrief(item.criterion),
           kill_criterion: stringOfBrief(item.kill_criterion) ?? stringOfBrief(item.criterion),
           criterion: stringOfBrief(item.criterion),
@@ -662,6 +679,7 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
       }
       : undefined,
     gaps: recordsOfBrief(raw.gaps)?.map(item => ({
+      ...item,
       gap: stringOfBrief(item.gap),
       impact: stringOfBrief(item.impact),
       why: stringOfBrief(item.why),
@@ -673,6 +691,7 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
       basis_ref: stringOfBrief(item.basis_ref),
     })),
     change: recordsOfBrief(raw.change)?.map(item => ({
+      ...item,
       variable: stringOfBrief(item.variable),
       metric_id: stringOfBrief(item.metric_id),
       scenario_id: stringOfBrief(item.scenario_id),
@@ -691,11 +710,13 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
     })),
     instrument: instrument
       ? {
+        ...instrument,
         inputs: stringOfBrief(instrument.inputs),
         analysis: stringOfBrief(instrument.analysis),
         not_done: stringOfBrief(instrument.not_done),
         panel: panel
           ? {
+            ...panel,
             nature: stringOfBrief(panel.nature),
             confidence: typeof panel.confidence === 'number' ? panel.confidence : undefined,
             scale: stringOfBrief(panel.scale),
@@ -703,9 +724,11 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
           : undefined,
         validation: validation
           ? {
+            ...validation,
             assessment: stringOfBrief(validation.assessment),
             candidate: stringOfBrief(validation.candidate),
             conditions: recordsOfBrief(validation.conditions)?.map(condition => ({
+              ...condition,
               id: stringOfBrief(condition.id),
               severity: stringOfBrief(condition.severity),
               status: stringOfBrief(condition.status),
@@ -717,11 +740,13 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
       : undefined,
     ask: ask
       ? {
+        ...ask,
         question: nullableStringOfBrief(ask.question),
         options: askOptions,
         recommended,
         hitl: hitl
           ? {
+            ...hitl,
             type: stringOfBrief(hitl.type),
             phase: stringOfBrief(hitl.phase),
             options: stringOfBrief(hitl.options),
@@ -731,6 +756,7 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
           : undefined,
         recorded: recorded
           ? {
+            ...recorded,
             option: stringOfBrief(recorded.option),
             owner: stringOfBrief(recorded.owner),
             note: stringOfBrief(recorded.note),
@@ -740,6 +766,7 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
       : undefined,
     provenance: provenance
       ? {
+        ...provenance,
         as_of: stringOfBrief(provenance.as_of),
         decisions_recorded: stringListOfBrief(provenance.decisions_recorded),
         source_iteration: typeof provenance.source_iteration === 'number' ? provenance.source_iteration : undefined,

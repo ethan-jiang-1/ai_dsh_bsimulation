@@ -4,7 +4,7 @@
 
 ### Requirement: Single host projection store stays read-only and race-safe
 
-The `/bizsim/*` read routes SHALL be read-only (`405` on non-served verbs), accept only local absolute run bundles or workspaces on `run`, degrade unreadable `runs` batches per row, and keep unbound sessions empty without polling. `/bizsim/projection` SHALL accept only `detail=process`, `detail=studio`, or no `detail`; any other value SHALL answer `400 {code: 'invalid-detail'}`. Bundled `?specimen=<id>` runs SHALL serve validated, redacted read-only projections and never list in `Cases`.
+The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept only absolute local run bundles or workspaces on `run`, degrade unreadable `runs` batches per row, and keep unbound sessions empty without polling after unsubscribe. `/bizsim/projection` and `/bizsim/final` SHALL also serve validated, redacted bundled `?specimen=<id>` runs without listing them in `Cases`. `detail` SHALL be `process`, `studio`, or absent; any other value SHALL answer `400 {code: 'invalid-detail'}`.
 
 #### Scenario: Empty session, unrelated single run, unsubscribe, and file-change invalidation
 

@@ -16,7 +16,7 @@ import {
   syncRetiredSessions,
 } from './viewer-lock.ts'
 import { blankWorkspaceMembers, currentTabViewer, setTabActiveViewer } from './viewer-tabs.ts'
-import { decodeAcceptPack, decodeCreatedCase, decodeWorkspaceActivation } from './wire.ts'
+import { decodeAcceptPack, decodeCreatedCase, decodeErrorEnvelope, decodeSessionEnterResponse, decodeWorkspaceActivation } from './wire.ts'
 
 export {
   installReadOnlyViewerComposerLock,
@@ -44,10 +44,15 @@ onStoreReset(() => {
 
 function readHttpError(response: Response): Promise<never> {
   return response.json().catch(() => null).then((body: unknown) => {
-    const errMsg = body && typeof body === 'object' && 'error' in body && typeof (body as { error?: unknown }).error === 'string'
-      ? (body as { error: string }).error
-      : `HTTP ${response.status}`
-    throw new Error(errMsg)
+    let message: string | undefined
+    if (body !== null) {
+      try {
+        message = decodeErrorEnvelope(body).error
+      } catch {
+        message = undefined
+      }
+    }
+    throw new Error(message || `HTTP ${response.status}`)
   })
 }
 
@@ -223,12 +228,17 @@ export function openCase(
           markViewSession(sessionId, true)
           notifyComposerBlockSyncers()
         }
-        return response.json().then((parsed: unknown) => {
-          const retired = parsed && typeof parsed === 'object' && 'retired' in parsed
-            ? (parsed as { retired?: readonly string[] }).retired
-            : undefined
+        return response.json().catch(() => null).then((parsed: unknown) => {
+          let retired: readonly string[] | undefined
+          if (parsed !== null) {
+            try {
+              retired = decodeSessionEnterResponse(parsed).retired
+            } catch {
+              retired = undefined
+            }
+          }
           return syncRetiredSessions(workspaces, retired).then(() => sessionId)
-        }, () => sessionId)
+        })
       }, (error: unknown) => archiveAbandonedSession(sessionId).then(() => { throw error }))
     })
     .then((sessionId) => {

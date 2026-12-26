@@ -6,7 +6,7 @@ import { readState } from './state.ts'
 import { writeTransaction, type RenameSyncFn } from './write.ts'
 import { caseFiles, finalFile } from './read.ts'
 import { decisionRows } from './decisions.ts'
-import { asText, errorMessageOf, isRecord } from './value.ts'
+import { asText, errorMessageOf } from './value.ts'
 import {
   BRIEF_SCHEMA,
   BRIEF_SCHEMA_VERSION,
@@ -20,7 +20,9 @@ import {
   readBrief,
   text,
   validateBrief,
+  parseValidatedBrief,
   type DecisionBrief,
+  type ParsedBriefRecord,
 } from './brief-core.ts'
 
 export interface RegionSlice {
@@ -122,8 +124,8 @@ function renderCall(brief: DecisionBrief): string {
 }
 
 function renderCrux(brief: DecisionBrief): string {
-  return array(brief.crux).filter(isRecord).map((item) => {
-    const refs = array(item.refs).map(r => asText(r)).filter(Boolean).join(', ')
+  return (brief.crux ?? []).map((item) => {
+    const refs = (item.refs ?? []).map(r => asText(r)).filter(Boolean).join(', ')
       || asText(item.formula_ref)
       || 'no ref'
     const hasOwnerRoute = Boolean(item.owner || item.route)
@@ -146,13 +148,13 @@ function cell(value: unknown): string {
 }
 
 function renderChange(brief: DecisionBrief): string {
-  const rows = array(brief.change).filter(isRecord).map((item) => {
+  const rows = (brief.change ?? []).map((item) => {
     const current = item.current ?? item.baseline ?? 'not stated'
     const threshold = typeof item.threshold === 'number' && Number.isFinite(item.threshold)
       ? String(item.threshold)
       : (text(item.threshold) || 'not computed')
     const source = text(item.source)
-      || array(item.refs).map(r => asText(r)).filter(Boolean).join(', ')
+      || (item.refs ?? []).map(r => asText(r)).filter(Boolean).join(', ')
       || text(item.reason)
       || 'not stated'
     return (
@@ -164,12 +166,12 @@ function renderChange(brief: DecisionBrief): string {
 }
 
 function renderAgainst(brief: DecisionBrief): string {
-  const dissent = array(brief.against?.dissent).filter(isRecord).map((item) => {
+  const dissent = (brief.against?.dissent ?? []).map((item) => {
     const claim = text(item.claim) || text(item.dissent) || '(not provided)'
     const resolve = text(item.what_would_resolve) || text(item.resolved_by) || '(not stated)'
     return `- dissent ${text(item.lens) || '(unnamed lens)'}: ${claim} — resolve: ${resolve}`
   })
-  const red = array(brief.against?.red_team).filter(isRecord).map((item) => {
+  const red = (brief.against?.red_team ?? []).map((item) => {
     const failure = text(item.failure_mode) || text(item.criterion) || '(not named)'
     const kill = text(item.kill_criterion) || text(item.criterion) || '(not stated)'
     return `- red team: ${failure} — kill: ${kill}`
@@ -178,7 +180,7 @@ function renderAgainst(brief: DecisionBrief): string {
 }
 
 function renderGaps(brief: DecisionBrief): string {
-  return array(brief.gaps).filter(isRecord).map((item) => {
+  return (brief.gaps ?? []).map((item) => {
     const kind = asText(item.route_kind)
     const rawRoute = asText(item.route)
     const prefix = `${kind}:`
@@ -193,10 +195,9 @@ function renderGaps(brief: DecisionBrief): string {
 
 function renderInstrument(brief: DecisionBrief): string {
   const instrument = brief.instrument ?? {}
-  const panel = isRecord(instrument.panel) ? instrument.panel : {}
-  const validation = isRecord(instrument.validation) ? instrument.validation : {}
-  const conditions = array(validation.conditions)
-    .filter(isRecord)
+  const panel = instrument.panel ?? {}
+  const validation = instrument.validation ?? {}
+  const conditions = (validation.conditions ?? [])
     .map(item => `${asText(item.id)} ${asText(item.severity)} ${asText(item.status)}: ${asText(item.text)}`)
     .join('; ') || 'none'
   return [
@@ -210,16 +211,10 @@ function renderInstrument(brief: DecisionBrief): string {
 
 function renderAsk(brief: DecisionBrief): string {
   const ask = brief.ask ?? {}
-  const rawOptions = array(ask.options)
-  const options = rawOptions
-    .filter(isRecord)
+  const options = (ask.options ?? [])
     .map(item => `- ${asText(item.label)} — ${asText(item.consequence)} (protocol: ${asText(item.protocol_option)})`)
     .join('\n')
-  const rawRecommended = ask.recommended
-  const selected = typeof rawRecommended === 'number' && Number.isInteger(rawRecommended) && rawRecommended >= 0 && rawRecommended < rawOptions.length
-    ? rawOptions[rawRecommended]
-    : undefined
-  const recommended = isRecord(selected) ? asText(selected.label, 'not stated') : asText(rawRecommended, 'not stated')
+  const recommended = asText(ask.recommended, 'not stated')
   return [`Question: ${asText(ask.question, 'missing')}`, '', options, '', `Recommended: ${recommended}`].join('\n')
 }
 
@@ -302,7 +297,7 @@ function targetProblem(runDir: string, file: string): string | null {
   return null
 }
 
-function syncRecordedDecisions(runDir: string, brief: DecisionBrief): DecisionBrief {
+function syncRecordedDecisions(runDir: string, brief: ParsedBriefRecord): ParsedBriefRecord {
   const confirmed = decisionRows(runDir)
     .filter(row => row.status.toLowerCase() === 'confirmed')
     .map(row => row.id)
@@ -321,12 +316,13 @@ function syncRecordedDecisions(runDir: string, brief: DecisionBrief): DecisionBr
 export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncFn | undefined } = {}): WriteBriefResult {
   const rename = deps.rename ?? fs.renameSync
   let brief: DecisionBrief | null
+  let raw: ParsedBriefRecord | null
   try {
-    ({ brief } = readBrief(runDir))
+    ({ brief, raw } = readBrief(runDir))
   } catch (error) {
     return { ok: false, errors: [errorMessageOf(error)] }
   }
-  if (!brief) return { ok: false, errors: ['assessment/DECISION.json is missing'] }
+  if (!brief || !raw) return { ok: false, errors: ['assessment/DECISION.json is missing'] }
   const state = readState(runDir)
   if (typeof state.run_schema_version !== 'number' || !Number.isInteger(state.run_schema_version) || state.run_schema_version < BRIEF_SCHEMA_VERSION) {
     return {
@@ -334,13 +330,13 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
       errors: [`run_schema_version ${state.run_schema_version ?? 'legacy'} is brief-legacy; --write requires v${BRIEF_SCHEMA_VERSION} and does not migrate`],
     }
   }
-  const rawRecorded = brief.provenance?.decisions_recorded
+  const rawRecorded = raw.provenance?.decisions_recorded
   if (rawRecorded !== undefined && !Array.isArray(rawRecorded)) {
     return { ok: false, errors: ['provenance.decisions_recorded: must be an array'] }
   }
-  let synced: DecisionBrief
+  let synced: ParsedBriefRecord
   try {
-    synced = syncRecordedDecisions(runDir, brief)
+    synced = syncRecordedDecisions(runDir, raw)
   } catch (error) {
     return { ok: false, errors: [errorMessageOf(error)] }
   }
@@ -349,7 +345,7 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
   const guardRejection = adoptionGuardsRejection(runDir, state)
   if (guardRejection) return { ok: false, errors: [guardRejection] }
   const digest = briefDigest(runDir, synced)
-  const block = renderBriefText(synced, digest)
+  const block = renderBriefText(parseValidatedBrief(synced)?.value ?? brief, digest)
   if (/(?::|\|)\s*undefined(?:\s*[—|]|\s*$)/m.test(block) || block.includes('[object Object]')) {
     return {
       ok: false,
@@ -389,7 +385,7 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
     if (replaced === null) return { ok: false, errors: [`${rel} has no marked ${REGION_START} region`] }
     writes.push({ file, text: replaced })
   }
-  const next: DecisionBrief = { ...synced, provenance: { ...(synced.provenance ?? {}), brief_digest: digest } }
+  const next: ParsedBriefRecord = { ...synced, provenance: { ...(synced.provenance ?? {}), brief_digest: digest } }
   try {
     writeTransaction(
       runDir,

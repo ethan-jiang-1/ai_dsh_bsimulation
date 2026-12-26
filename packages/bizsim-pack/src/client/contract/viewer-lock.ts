@@ -1,5 +1,6 @@
 import { reportClientWarn } from './diagnostics.ts'
 import { onStoreReset } from './store.ts'
+import { decodeErrorEnvelope, decodeSessionEnterResponse } from './wire.ts'
 import { fill, tr } from './style.ts'
 import { asList, isArrayOf, type ClientPluginContext, type Translator, type WorkspaceItem, type WorkspacesSnapshot } from './types.ts'
 import { deriveSessionMode, sessionCapabilities } from './view-model.ts'
@@ -212,12 +213,17 @@ export function retireWorkspaceViewers(
   if (selection.activeSessions.length > 0) payload.activeSessions = selection.activeSessions
   return postSessionEnter(payload).then((response) => {
     if (!response.ok) return undefined
-    return response.json().then((body: unknown) => {
-      const retired = body && typeof body === 'object' && 'retired' in body
-        ? (body as { retired?: readonly string[] }).retired
-        : undefined
+    return response.json().catch(() => null).then((body: unknown) => {
+      let retired: readonly string[] | undefined
+      if (body !== null) {
+        try {
+          retired = decodeSessionEnterResponse(body).retired
+        } catch {
+          retired = undefined
+        }
+      }
       return syncRetiredSessions(workspaces, retired)
-    }, () => undefined)
+    })
   }, () => undefined)
 }
 
@@ -439,10 +445,15 @@ export function resumePendingCaseInChat(
               if (!res.ok) {
                 return res.json()
                   .catch(() => null)
-                  .then((errBody) => {
-                    const msg = errBody && typeof (errBody as { error?: unknown }).error === 'string'
-                      ? (errBody as { error: string }).error
-                      : `HTTP ${res.status}`
+                  .then((errBody: unknown) => {
+                    let msg = `HTTP ${res.status}`
+                    if (errBody !== null) {
+                      try {
+                        msg = decodeErrorEnvelope(errBody).error || msg
+                      } catch {
+                        msg = `HTTP ${res.status}`
+                      }
+                    }
                     throw new Error(msg)
                   })
               }

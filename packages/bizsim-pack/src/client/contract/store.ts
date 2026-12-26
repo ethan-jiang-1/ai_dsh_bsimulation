@@ -15,7 +15,7 @@ import type {
   WorkspacesSnapshot,
 } from './types.ts'
 import { isDecisionViewActive, resetDecisionViews, retainDecisionView, subscribeDecisionView } from './viewer-tabs.ts'
-import { decodeErrorEnvelope, decodeProcessDetail, decodeProjection } from './wire.ts'
+import { decodeCasesResponse, decodeErrorEnvelope, decodeProcessDetail, decodeProjection } from './wire.ts'
 
 export { retainDecisionView }
 
@@ -515,21 +515,14 @@ export function useCases(
       body: JSON.stringify(sessionId ? { paths: reqPaths, session: sessionId } : { paths: reqPaths }),
       cache: 'no-store',
     })
-      .then(async (response): Promise<unknown> => {
+      .then(async (response) => {
         if (!response.ok) throw new Error(`cases HTTP ${response.status}`)
-        return await response.json()
+        return decodeCasesResponse(await response.json())
       })
       .then((data) => {
         if (!alive || !isCurrent(seq, storeGeneration, token)) return
-        const obj = data && typeof data === 'object' && !Array.isArray(data)
-          ? (data as { cases?: unknown; currentRun?: unknown })
-          : null
-        const rows = Array.isArray(data)
-          ? (data as CaseWorkspaceGroupRow[])
-          : (obj && Array.isArray(obj.cases) ? (obj.cases as CaseWorkspaceGroupRow[]) : [])
-        const currentRun = obj && 'currentRun' in obj
-          ? (typeof obj.currentRun === 'string' ? obj.currentRun : null)
-          : undefined
+        const rows = data.cases ?? []
+        const currentRun = data.currentRun
         for (const ws of rows) {
           for (const run of ws.runs ?? []) {
             if (!run.isRun || !run.sessionId) continue

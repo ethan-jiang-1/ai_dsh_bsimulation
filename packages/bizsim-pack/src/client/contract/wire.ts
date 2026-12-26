@@ -290,3 +290,19 @@ export function decodeProcessDetail(value: unknown): ProcessDetail {
 export function decodeStudioData(value: unknown): StudioData {
   return decodeWire(value, 'studio detail', isStudioDataShape)
 }
+
+export interface SessionEnterResponse {
+  retired?: readonly string[]
+}
+
+function isSessionEnterResponse(
+  record: Record<string, unknown>,
+): record is Record<string, unknown> & SessionEnterResponse {
+  if (!('retired' in record) || record.retired === undefined) return true
+  return Array.isArray(record.retired) && record.retired.every(item => typeof item === 'string')
+}
+
+/** `POST /bizsim/session/enter` answer: the sessions it retired (optional). */
+export function decodeSessionEnterResponse(value: unknown): SessionEnterResponse {
+  return decodeWire(value, 'session enter', isSessionEnterResponse)
+}

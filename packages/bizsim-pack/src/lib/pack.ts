@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { briefDigest, readBrief, validateBrief, type DecisionBrief } from './brief.ts'
+import { briefDigest, parseValidatedBrief, readBrief, validateBrief, type DecisionBrief, type ParsedBriefRecord } from './brief.ts'
 import { readiness } from './brief-readiness.ts'
 import { briefBindingErrors, checkBrief } from './gates/brief.ts'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './read.ts'
@@ -250,14 +250,15 @@ function renderReadyBrief(params: {
   readonly runDir: string
   readonly state: RunState
   readonly brief: DecisionBrief
+  readonly raw: ParsedBriefRecord
   readonly schemaVersion: number
   readonly mode: ExecutiveBriefExportMode
   readonly includeAuditProvenance: boolean
 }): { readonly rendered: ReturnType<typeof renderExecutiveBriefExport>; readonly degraded: boolean; readonly errors: string[] } {
-  const { runDir, state, brief, schemaVersion, mode, includeAuditProvenance } = params
+  const { runDir, state, brief, raw, schemaVersion, mode, includeAuditProvenance } = params
   const language = languageOf(state)
   const runId = typeof state.run_id === 'string' && state.run_id.trim() ? state.run_id : path.basename(runDir)
-  const diagnostics = collectBriefGateDiagnostics(runDir, state, brief)
+  const diagnostics = collectBriefGateDiagnostics(runDir, state, brief, raw)
   const rendered = renderExecutiveBriefExport({
     language,
     mode,
@@ -275,14 +276,14 @@ function renderReadyBrief(params: {
   return { rendered, degraded: diagnostics.degraded, errors: diagnostics.errors }
 }
 
-function collectBriefGateDiagnostics(runDir: string, state: RunState, brief: DecisionBrief): {
+function collectBriefGateDiagnostics(runDir: string, state: RunState, brief: DecisionBrief, raw: ParsedBriefRecord): {
   readonly degraded: boolean
   readonly errors: string[]
 } {
-  const invalid = validateBrief(brief, { runType: state.run_type, state })
+  const invalid = validateBrief(raw, { runType: state.run_type, state })
   let bindingErrors: string[] = []
   try {
-    bindingErrors = briefBindingErrors(runDir, brief, briefDigest(runDir, brief), { optional: true })
+    bindingErrors = briefBindingErrors(runDir, brief, briefDigest(runDir, raw), { optional: true })
   } catch (error) {
     bindingErrors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
   }
@@ -328,14 +329,15 @@ export function renderDecisionPack(runDir: string, options: RenderDecisionPackOp
   }
 
   let brief: DecisionBrief | null = null
+  let raw: ParsedBriefRecord | null = null
   let readErrors: string[] = []
   try {
-    brief = readBrief(runDir).brief
+    ;({ brief, raw } = readBrief(runDir))
   } catch (error) {
     if (isContainmentError(error)) throw error
     readErrors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
   }
-  if (!brief) {
+  if (!brief || !raw) {
     const rendered = renderExecutiveBriefExport({
       language,
       mode,
@@ -349,7 +351,7 @@ export function renderDecisionPack(runDir: string, options: RenderDecisionPackOp
   }
 
   const { rendered, degraded, errors } = renderReadyBrief({
-    runDir, state, brief, schemaVersion, mode, includeAuditProvenance,
+    runDir, state, brief, raw, schemaVersion, mode, includeAuditProvenance,
   })
   return {
     markdown: rendered.markdown,
@@ -388,8 +390,11 @@ export function renderCleanBriefExport(
   if (!basisRes.ok || !Array.isArray(basisRes.value.items)) {
     return { ok: false, reason: 'missing-basis', errors: ['basis/basis.json missing or invalid'] }
   }
-  const brief: DecisionBrief = decisionRes.value
-  const invalid = validateBrief(brief, { runType: state.run_type, state })
+  const parsed = parseValidatedBrief(decisionRes.value)
+  if (!parsed) return { ok: false, reason: 'missing-decision', errors: ['assessment/DECISION.json must contain a JSON object'] }
+  const brief = parsed.value
+  const raw = parsed.raw
+  const invalid = validateBrief(raw, { runType: state.run_type, state })
   const derivedReadiness = readiness(runDir, { state, brief, validation: invalid })
   if (derivedReadiness.state === 'not_ready') {
     return { ok: false, reason: 'not-ready', errors: derivedReadiness.errors ?? invalid.errors }
@@ -397,7 +402,7 @@ export function renderCleanBriefExport(
 
   const mode = options.mode ?? resolveExportMode(loadPostureOutput(runDir))
   const { rendered, degraded, errors } = renderReadyBrief({
-    runDir, state, brief, schemaVersion, mode, includeAuditProvenance: false,
+    runDir, state, brief, raw, schemaVersion, mode, includeAuditProvenance: false,
   })
   return {
     ok: true,

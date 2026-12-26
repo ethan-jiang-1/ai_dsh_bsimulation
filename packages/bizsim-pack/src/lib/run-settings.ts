@@ -313,7 +313,10 @@ export function writeRunSettings(workspace: string, input: unknown): RunSettings
   return withFileLock(runSettingsLockPath(workspace), () => {
     assertSettingsLeaf(file)
     const recordedResult = readRunSettingsResult(workspace)
-    const recordedSettings = recordedResult.ok ? recordedResult.settings : defaultRunSettings()
+    if (!recordedResult.ok) {
+      throw new RunSettingsError(recordedResult.error, { code: recordedResult.code })
+    }
+    const recordedSettings = recordedResult.settings
     const recorded = recordedSettings.locale
     const inputRecord = isRecord(input) ? input : {}
     const merged = { ...recordedSettings, ...inputRecord }

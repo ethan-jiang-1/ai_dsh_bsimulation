@@ -195,6 +195,8 @@ export interface SensitivityRow {
   strategy_id?: string | undefined
   formula_ref?: string | undefined
   current?: string | number | undefined
+  baseline?: string | number | undefined
+  refs?: readonly string[] | undefined
   threshold?: string | number | undefined
   effect?: string | number | undefined
   effect_kind?: string | undefined
@@ -259,6 +261,7 @@ export interface ProjectionCall {
 
 export interface ProjectionBrief {
   schema?: string | undefined
+  brief_digest?: string | null | undefined
   call?: ProjectionCall | undefined
   criteria?: {
     opposite_branch?: string | undefined
@@ -280,6 +283,7 @@ export interface ProjectionBrief {
       nature?: string | undefined
       confidence?: number | undefined
       scale?: string | undefined
+      verdicts?: number | undefined
     } | undefined
     validation?: {
       assessment?: string | undefined

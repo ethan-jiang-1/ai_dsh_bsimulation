@@ -542,14 +542,15 @@ test('POST /bizsim/run-settings refuses symlink, directory, and unreadable _run-
     }
   }
 
-  // 4. Boundary (2026-11-22-read-failure-attribution): explicit POST still repairs a corrupt regular JSON file.
+  // 4. A corrupt regular JSON file is an unreadable settings value: explicit POST fails closed.
   fs.writeFileSync(settingsFile, '{not-valid-json', 'utf8')
   const repairPost = await callRoute(routes, '/bizsim/run-settings', {
     method: 'POST',
     body: { workspace: project, settings: { pace: 'fast' } },
   })
-  assert.equal(repairPost.status, 200, `explicit save must still repair corrupt regular JSON: ${repairPost.raw}`)
-  assert.equal((JSON.parse(fs.readFileSync(settingsFile, 'utf8')) as { pace?: string }).pace, 'fast')
+  assert.equal(repairPost.status, 500, `corrupt JSON must fail closed: ${repairPost.raw}`)
+  assert.equal(repairPost.json?.code, 'settings-unreadable')
+  assert.equal(fs.readFileSync(settingsFile, 'utf8'), '{not-valid-json', 'a refused save must leave disk unchanged')
 })
 
 test('/bizsim/projection, /bizsim/final, and GET /bizsim/run-settings return structured JSON errors on ELOOP, ENAMETOOLONG, and EACCES', async () => {

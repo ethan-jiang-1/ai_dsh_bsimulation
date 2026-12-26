@@ -4,7 +4,16 @@
  * Serves `bsim pack`, `GET /bizsim/final?format=clean`, and browser copy helpers.
  */
 
-import type { LocaleId } from './contracts.ts'
+import type {
+  AskSpec,
+  BriefCruxItem,
+  BriefGapItem,
+  DissentRow,
+  LocaleId,
+  ProjectionBrief,
+  RedTeamRow,
+  SensitivityRow,
+} from './contracts.ts'
 
 /** Supported output layout modes for executive brief exports. */
 export type ExecutiveBriefExportMode = 'one_pager' | 'board_memo' | 'full_pack'
@@ -61,7 +70,7 @@ export interface ExecutiveBriefExportInput {
   readonly asOf?: string | null | undefined
   readonly question?: string | null | undefined
   readonly finalPath?: string | null | undefined
-  readonly brief?: Readonly<Record<string, unknown>> | null | undefined
+  readonly brief?: ProjectionBrief | null | undefined
   readonly appendix?: ExportAppendixData | null | undefined
   readonly hasDeterministicCalc?: boolean | null | undefined
   readonly notReadyMissing?: string | undefined
@@ -503,24 +512,12 @@ function foldValue(value: unknown, language: ExportLanguage, cleanMode: boolean)
   return value
 }
 
-function foldRecord(
-  record: Readonly<Record<string, unknown>>,
-  language: ExportLanguage,
-  cleanMode: boolean,
-): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(record).map(([key, item]) => [key, foldValue(item, language, cleanMode)]))
+function foldRecord<T extends object>(record: T, language: ExportLanguage, cleanMode: boolean): T {
+  return Object.fromEntries(Object.entries(record).map(([key, item]) => [key, foldValue(item, language, cleanMode)])) as T
 }
 
 function textOr(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback
-}
-
-function recField(obj: unknown): Record<string, unknown> {
-  return isPlainRecord(obj) ? obj : {}
-}
-
-function recArray(obj: unknown): Record<string, unknown>[] {
-  return Array.isArray(obj) ? obj.filter(isPlainRecord) : []
 }
 
 function enumText(value: unknown, language: ExportLanguage, fallback: string, cleanMode: boolean): string {
@@ -541,20 +538,20 @@ function panelVerdictBucket(verdict: string): 'oppose' | 'other' {
 }
 
 function countPanelAndDissent(
-  brief: Record<string, unknown>,
+  brief: ProjectionBrief,
   appendix: ExportAppendixData | null | undefined,
 ): { readonly seats: number | null; readonly dissent: number } {
   const validVerdicts = appendix?.panelVerdicts
     ? appendix.panelVerdicts.filter(item => !item.invalid)
     : null
-  const panelMeta = recField(recField(brief.instrument).panel)
-  const metaSeats = typeof panelMeta.verdicts === 'number' && Number.isFinite(panelMeta.verdicts)
+  const panelMeta = brief.instrument?.panel
+  const metaSeats = typeof panelMeta?.verdicts === 'number' && Number.isFinite(panelMeta.verdicts)
     ? panelMeta.verdicts
     : null
   const seats = typeof appendix?.panelSeats === 'number' && Number.isFinite(appendix.panelSeats)
     ? appendix.panelSeats
     : (validVerdicts !== null ? validVerdicts.length : metaSeats)
-  const dissentRows = recArray(recField(brief.against).dissent).length
+  const dissentRows = (brief.against?.dissent ?? []).length
   const verdictOpposition = validVerdicts
     ? validVerdicts.filter(item => (
       panelVerdictBucket(item.verdict) === 'oppose'
@@ -569,7 +566,7 @@ function countPanelAndDissent(
 
 function verificationFooter(
   input: ExecutiveBriefExportInput,
-  brief: Record<string, unknown>,
+  brief: ProjectionBrief,
   c: ExportCopy,
   language: ExportLanguage,
   cleanMode: boolean,
@@ -582,11 +579,11 @@ function verificationFooter(
     ? c.panelCount(seats, dissent)
     : (input.runType === 'quick_review' ? c.panelQuickReview : c.panelNone(dissent))
   const basis = input.appendix?.basis
-  const gapCount = recArray(brief.gaps).length
+  const gapCount = (brief.gaps ?? []).length
   const missingLine = basis
     ? c.missingEvidenceCount(basis.missing, basis.total, basis.conflicting)
     : c.missingEvidenceUnknown(gapCount)
-  const rawNotDone = recField(brief.instrument).not_done
+  const rawNotDone = brief.instrument?.not_done
   const notDone = cleanScalar(rawNotDone, language, cleanMode) || c.notProvided
   return [
     `## ${c.verificationTitle}`,
@@ -598,18 +595,16 @@ function verificationFooter(
   ]
 }
 
-function recommendedLabel(ask: Record<string, unknown>, c: ExportCopy): string {
-  const rec = ask.recommended
-  const rawOptions = ask.options
-  const options: readonly unknown[] | null = Array.isArray(rawOptions) ? rawOptions : null
-  if (typeof rec === 'number' && Number.isInteger(rec) && rec >= 0 && options && rec < options.length) {
-    const picked = options[rec]
-    return textOr(isPlainRecord(picked) ? picked.label : undefined, String(rec))
+function recommendedLabel(ask: AskSpec | undefined, c: ExportCopy): string {
+  const rec: unknown = ask?.recommended
+  const options = ask?.options ?? []
+  if (typeof rec === 'number' && Number.isInteger(rec) && rec >= 0 && rec < options.length) {
+    return textOr(options[rec]?.label, String(rec))
   }
   return textOr(rec, c.notProvided)
 }
 
-function formatCruxItem(item: Record<string, unknown>, index: number, c: ExportCopy, language: ExportLanguage): string {
+function formatCruxItem(item: BriefCruxItem, index: number, c: ExportCopy, language: ExportLanguage): string {
   const statusKey = typeof item.status === 'string' ? item.status.trim() : ''
   const badge = statusKey
     ? c.paren(`${enumText(statusKey, language, statusKey, true)}${c.listSeparator}${c.falsifier}${c.separator}${textOr(item.falsifier, c.notProvided)}`)
@@ -617,39 +612,37 @@ function formatCruxItem(item: Record<string, unknown>, index: number, c: ExportC
   return `${index + 1}. ${textOr(item.claim, c.notProvided)} — ${textOr(item.why, c.notProvided)}${badge}`
 }
 
-function formatDissentRow(row: Record<string, unknown>, c: ExportCopy, language: ExportLanguage, cleanMode: boolean): string {
+function formatDissentRow(row: DissentRow, c: ExportCopy, language: ExportLanguage, cleanMode: boolean): string {
   const lens = cleanMode ? enumText(row.lens, language, c.notProvided, true) : textOr(row.lens, c.notProvided)
-  const claim = textOr(row.claim, textOr(row.failure_mode, c.notProvided))
+  const claim = textOr(row.claim, c.notProvided)
   const resolve = row.what_would_resolve ? ` — ${c.resolve}${c.separator}${safeText(row.what_would_resolve)}` : ''
-  const kill = row.kill_criterion ? ` — ${c.kill}${c.separator}${safeText(row.kill_criterion)}` : ''
-  return `- ${lens}${c.separator}${claim}${resolve}${kill}`
+  return `- ${lens}${c.separator}${claim}${resolve}`
 }
 
-function formatRedTeamRow(row: Record<string, unknown>, c: ExportCopy): string {
+function formatRedTeamRow(row: RedTeamRow, c: ExportCopy): string {
   const failure = textOr(row.failure_mode, c.notProvided)
   const kill = row.kill_criterion ? ` — ${c.kill}${c.separator}${safeText(row.kill_criterion)}` : ''
   return `- ${c.redTeam}${c.separator}${failure}${kill}`
 }
 
-function formatGapRow(item: Record<string, unknown>, c: ExportCopy): string {
+function formatGapRow(item: BriefGapItem, c: ExportCopy): string {
   const tag = item.critical ? c.paren(c.critical) : ''
   return `- ${textOr(item.gap, c.notProvided)} — ${c.owner}${c.separator}${textOr(item.owner, c.notProvided)} `
     + `/ ${c.clock}${c.separator}${textOr(item.due, c.notProvided)}${tag}`
 }
 
-function formatTopRisk(against: Record<string, unknown>, c: ExportCopy, language: ExportLanguage, cleanMode: boolean): string {
-  const firstDissent = recArray(against.dissent)[0]
+function formatTopRisk(against: ProjectionBrief['against'], c: ExportCopy, language: ExportLanguage, cleanMode: boolean): string {
+  const firstDissent = against?.dissent?.[0]
   if (firstDissent) return formatDissentRow(firstDissent, c, language, cleanMode)
-  const firstRed = recArray(against.red_team)[0]
+  const firstRed = against?.red_team?.[0]
   if (firstRed) {
-    const resolve = firstRed.what_would_resolve ? ` — ${c.resolve}${c.separator}${safeText(firstRed.what_would_resolve)}` : ''
     const kill = firstRed.kill_criterion ? ` — ${c.kill}${c.separator}${safeText(firstRed.kill_criterion)}` : ''
-    return `- ${textOr(firstRed.failure_mode, c.notProvided)}${resolve}${kill}`
+    return `- ${textOr(firstRed.failure_mode, c.notProvided)}${kill}`
   }
   return `- ${c.noAgainst}`
 }
 
-function formatSensitivity(changeRows: readonly Record<string, unknown>[], c: ExportCopy): string[] {
+function formatSensitivity(changeRows: readonly SensitivityRow[], c: ExportCopy): string[] {
   if (changeRows.length === 0) return []
   const rows = changeRows.map((item) => {
     const variable = textOr(item.variable, c.notProvided)
@@ -740,17 +733,17 @@ function formatScenarioLines(
 
 function renderHeaderBlock(
   input: ExecutiveBriefExportInput,
-  safe: Record<string, unknown>,
+  safe: ProjectionBrief,
   c: ExportCopy,
   language: ExportLanguage,
   cleanMode: boolean,
 ): string[] {
-  const call = recField(safe.call)
-  const ask = recField(safe.ask)
+  const call = safe.call ?? {}
+  const ask = safe.ask
   const rawQuestion = typeof input.question === 'string' && input.question.trim()
     ? (cleanMode && input.question.trim() === '(H0 pending)' ? '' : input.question.trim())
     : ''
-  const question = rawQuestion ? cleanScalar(rawQuestion, language, cleanMode) : textOr(ask.question, c.notProvided)
+  const question = rawQuestion ? cleanScalar(rawQuestion, language, cleanMode) : textOr(ask?.question, c.notProvided)
   const recommendation = enumText(call.recommendation, language, c.notProvided, cleanMode)
   const confidence = enumText(call.confidence, language, c.notProvided, cleanMode)
   const reversibility = cleanMode
@@ -767,15 +760,14 @@ function renderHeaderBlock(
   ]
 }
 
-function renderCriteriaBlock(safe: Record<string, unknown>, c: ExportCopy): string[] {
-  const criteria = recField(safe.criteria)
-  const opposite = textOr(criteria.opposite_branch, '')
+function renderCriteriaBlock(safe: ProjectionBrief, c: ExportCopy): string[] {
+  const opposite = textOr(safe.criteria?.opposite_branch, '')
   if (!opposite) return []
   return [`## ${c.criteria}`, '', line(c.oppositeBranch, opposite, c), '']
 }
 
 function renderAgainstBlock(
-  against: Record<string, unknown>,
+  against: ProjectionBrief['against'],
   c: ExportCopy,
   language: ExportLanguage,
   cleanMode: boolean,
@@ -784,13 +776,13 @@ function renderAgainstBlock(
   if (!full) {
     return [`## ${c.topRisk}`, '', formatTopRisk(against, c, language, cleanMode), '']
   }
-  const dissents = recArray(against.dissent).map(row => formatDissentRow(row, c, language, cleanMode))
-  const reds = recArray(against.red_team).map(row => formatRedTeamRow(row, c))
+  const dissents = (against?.dissent ?? []).map(row => formatDissentRow(row, c, language, cleanMode))
+  const reds = (against?.red_team ?? []).map(row => formatRedTeamRow(row, c))
   const lines = [...dissents, ...reds]
   return [`## ${c.caseAgainst}`, '', ...(lines.length ? lines : [`- ${c.noAgainst}`]), '']
 }
 
-function sortGapsCriticalFirst(gaps: readonly Record<string, unknown>[]): Record<string, unknown>[] {
+function sortGapsCriticalFirst(gaps: readonly BriefGapItem[]): BriefGapItem[] {
   return [...gaps].sort((left, right) => Number(Boolean(right.critical)) - Number(Boolean(left.critical)))
 }
 
@@ -821,14 +813,14 @@ function renderFallbackPage(
 
 function renderProvenanceFooter(
   input: ExecutiveBriefExportInput,
-  safe: Record<string, unknown>,
+  safe: ProjectionBrief,
   c: ExportCopy,
   includeAuditProvenance: boolean,
 ): string[] {
-  const provenance = recField(safe.provenance)
+  const provenance = safe.provenance
   const digest = textOr(
     input.digest,
-    textOr(provenance.brief_digest, textOr(safe.brief_digest, textOr(provenance.source_basis_digest, c.notProvided))),
+    textOr(provenance?.brief_digest, textOr(safe.brief_digest, textOr(provenance?.source_basis_digest, c.notProvided))),
   )
   const lines = [
     line('FINAL', textOr(input.finalPath, c.notProvided), c),
@@ -880,19 +872,21 @@ export function renderExecutiveBriefExport(input: ExecutiveBriefExportInput): Ex
   if (typeof input.schemaVersion === 'number' && input.schemaVersion < 9) {
     return { markdown: renderFallbackPage(input, mode, c, language, 'legacy'), mode, language }
   }
-  if (!input.brief || !isPlainRecord(input.brief)) {
+  if (!input.brief) {
     return { markdown: renderFallbackPage(input, mode, c, language, 'not_ready'), mode, language }
   }
   const includeAuditProvenance = input.includeAuditProvenance === true
   const cleanMode = !includeAuditProvenance
   const safe = foldRecord(input.brief, language, cleanMode)
-  const call = recField(safe.call)
-  const ask = recField(safe.ask)
-  const against = recField(safe.against)
+  const call = safe.call ?? {}
+  const ask = safe.ask
+  const against = safe.against
   const expanded = mode === 'board_memo' || (mode === 'full_pack' && cleanMode)
-  const cruxItems = expanded ? recArray(safe.crux) : recArray(safe.crux).slice(0, 3)
-  const gapItems = expanded ? sortGapsCriticalFirst(recArray(safe.gaps)) : recArray(safe.gaps).slice(0, 3)
-  const askQuestion = textOr(ask.question, textOr(input.question, c.notProvided))
+  const crux = safe.crux ?? []
+  const gaps = safe.gaps ?? []
+  const cruxItems = expanded ? crux : crux.slice(0, 3)
+  const gapItems = expanded ? sortGapsCriticalFirst(gaps) : gaps.slice(0, 3)
+  const askQuestion = textOr(ask?.question, textOr(input.question, c.notProvided))
   const lines = [
     `# ${c.titles[mode]}`,
     '',
@@ -903,7 +897,7 @@ export function renderExecutiveBriefExport(input: ExecutiveBriefExportInput): Ex
     '',
     ...(cruxItems.length ? cruxItems.map((item, idx) => formatCruxItem(item, idx, c, language)) : [`- ${c.notProvided}`]),
     '',
-    ...(expanded ? formatSensitivity(recArray(safe.change), c) : []),
+    ...(expanded ? formatSensitivity(safe.change ?? [], c) : []),
     ...renderAgainstBlock(against, c, language, cleanMode, expanded),
     `## ${c.unknown}`,
     '',
@@ -913,7 +907,7 @@ export function renderExecutiveBriefExport(input: ExecutiveBriefExportInput): Ex
     '',
     `${c.question}${c.separator}${askQuestion}`,
     '',
-    ...recArray(ask.options).map((option, idx) => (
+    ...(ask?.options ?? []).map((option, idx) => (
       `${idx + 1}. ${textOr(option.label, c.notProvided)}${option.consequence ? ` — ${safeText(option.consequence)}` : ''}`
     )),
     '',

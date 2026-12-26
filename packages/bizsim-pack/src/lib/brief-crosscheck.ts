@@ -11,7 +11,8 @@
 import path from 'node:path'
 import { CASHFLOW_FORMULA_IDS, roundCashflow2 } from '../shared/methods/multi-period-cashflow.ts'
 import { parseStrictNumeric } from '../shared/what-if.ts'
-import { array, briefPath, readBrief, text, type DecisionBrief } from './brief-core.ts'
+import type { SensitivityRow } from '../shared/contracts.ts'
+import { array, briefPath, readBrief, text, type DecisionBrief, type ParsedBriefRecord } from './brief-core.ts'
 import { comparisonSet, decisionRows, iterationNumber } from './decisions.ts'
 import { GrammarError } from './document.ts'
 import { headerValue, sectionTable } from './md.ts'
@@ -91,17 +92,15 @@ function crossCheckBasis(runDir: string, brief: DecisionBrief): string[] {
   const errors: string[] = []
   const { items, byId } = loaded
 
-  for (const [idx, row] of array(brief.crux).entries()) {
-    if (!isRecord(row)) continue
-    for (const ref of array(row.refs)) {
+  for (const [idx, row] of (brief.crux ?? []).entries()) {
+    for (const ref of row.refs ?? []) {
       for (const token of extractBasisTokens(ref)) {
         if (!byId.has(token)) errors.push(`crossCheck.basis: crux[${idx}] cites unknown ${token}`)
       }
     }
   }
 
-  for (const [idx, row] of array(brief.change).entries()) {
-    if (!isRecord(row)) continue
+  for (const [idx, row] of (brief.change ?? []).entries()) {
     for (const token of extractBasisTokens(row.source)) {
       if (!byId.has(token)) errors.push(`crossCheck.basis: change[${idx}].source cites unknown ${token}`)
     }
@@ -116,8 +115,7 @@ function crossCheckBasis(runDir: string, brief: DecisionBrief): string[] {
   }
 
   const coveredGapBasis = new Set<string>()
-  for (const [idx, row] of array(brief.gaps).entries()) {
-    if (!isRecord(row)) continue
+  for (const [idx, row] of (brief.gaps ?? []).entries()) {
     const basisRef = text(row.basis_ref)
     if (!basisRef) continue
     if (!byId.has(basisRef)) errors.push(`crossCheck.basis: gaps[${idx}].basis_ref cites unknown ${basisRef}`)
@@ -236,7 +234,7 @@ function loadScenarioLedger(
 }
 
 function resolveWhatIfExpected(
-  row: Record<string, unknown>,
+  row: SensitivityRow,
   ledger: WhatIfLedger,
 ): { ok: true; value: number; unit: string } | { ok: false; error: string } {
   if (ledger.derivedCount === 0) {
@@ -276,7 +274,7 @@ function resolveWhatIfExpected(
 }
 
 function resolveCashflowExpected(
-  row: Record<string, unknown>,
+  row: SensitivityRow,
   ledger: CashflowLedger,
 ): { ok: true; value: number; unit: string } | { ok: false; error: string } {
   const kind = text(row.effect_kind)
@@ -308,16 +306,15 @@ function crossCheckScenarios(runDir: string, brief: DecisionBrief, state: RunSta
   const { ledger } = loaded
   const errors: string[] = []
 
-  for (const [idx, row] of array(brief.crux).entries()) {
-    if (!isRecord(row)) continue
+  for (const [idx, row] of (brief.crux ?? []).entries()) {
     const ref = text(row.formula_ref)
     if (ref && !ledger.computedFormulas.has(ref)) {
       errors.push(`crossCheck.scenarios: crux[${idx}].formula_ref "${ref}" was not computed in this run`)
     }
   }
 
-  for (const [idx, row] of array(brief.change).entries()) {
-    if (!isRecord(row) || row.not_computed === true) continue
+  for (const [idx, row] of (brief.change ?? []).entries()) {
+    if (row.not_computed === true) continue
     const effect = parseStrictNumeric(row.effect)
     if (effect === null) {
       errors.push(`crossCheck.scenarios: change[${idx}].effect must be numeric unless not_computed is true`)
@@ -378,8 +375,7 @@ function crossCheckPanel(runDir: string, brief: DecisionBrief, state: RunState):
   const loaded = readOpposingVerdicts(runDir)
   if (!loaded.ok) return { status: 'fail', errors: [`crossCheck.panel: ${loaded.error}`] }
   const dissentLenses = new Set(
-    array(brief.against?.dissent)
-      .filter(isRecord)
+    (brief.against?.dissent ?? [])
       .map(row => text(row.lens).toLowerCase())
       .filter(Boolean),
   )
@@ -531,7 +527,7 @@ function crossCheckValidation(
     errors.push(`crossCheck.validation: instrument.validation.candidate "${text(validation?.candidate)}" contradicts latest pev/c verdict "${candidateVerdict}"`)
   }
 
-  const conditions = array(validation?.conditions).filter(isRecord)
+  const conditions = validation?.conditions ?? []
   for (const finding of deferred) {
     const matches = conditions.filter(c => text(c.id).toLowerCase() === finding.id.toLowerCase())
     if (matches.length === 0) {
@@ -729,15 +725,15 @@ export function syncBriefFacts(runDir: string): SyncBriefFactsResult {
   }
   const regular = caseFiles(runDir).requireFile(decisionFile)
   if (regular !== null) return { ok: false, errors: [regular], updated: [] }
-  let brief: DecisionBrief | null
+  let raw: ParsedBriefRecord | null
   try {
-    ({ brief } = readBrief(runDir))
+    ({ raw } = readBrief(runDir))
   } catch (error) {
     return { ok: false, errors: [errorMessageOf(error)], updated: [] }
   }
-  if (!brief) return { ok: false, errors: ['assessment/DECISION.json is missing'], updated: [] }
+  if (!raw) return { ok: false, errors: ['assessment/DECISION.json is missing'], updated: [] }
 
-  const next: Record<string, unknown> = structuredClone(brief)
+  const next: Record<string, unknown> = structuredClone(raw)
   const updated: string[] = []
   try {
     syncProvenance(runDir, next, state, updated)

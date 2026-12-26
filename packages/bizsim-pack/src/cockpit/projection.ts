@@ -186,8 +186,6 @@ export interface RunProjection extends ProjectionData {
   readonly breaker?: ProjectionBreakerSnapshot | null | undefined
 }
 
-/** Compile-time proof that the producer payload is the shared wire DTO. */
-export type RunProjectionAssignableToProjectionData = RunProjection extends ProjectionData ? true : never
 
 
 /**

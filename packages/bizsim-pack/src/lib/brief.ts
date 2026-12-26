@@ -20,6 +20,7 @@ export {
   readBrief,
   validateBrief,
   type DecisionBrief,
+  type ParsedBriefRecord,
   type ValidatedBrief,
 } from './brief-core.ts'
 export { stableStringify } from './value.ts'

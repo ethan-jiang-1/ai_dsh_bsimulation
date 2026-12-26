@@ -9,6 +9,7 @@ import {
   decodeIntakeImport,
   decodeProcessDetail,
   decodeProjection,
+  decodeSessionEnterResponse,
   decodeSettingsResponse,
   decodeSettingsWriteResponse,
   decodeStudioData,
@@ -47,6 +48,8 @@ test('client wire guards accept their documented JSON shapes and fail closed on 
   assert.equal(decodeIntakeImport({ code: 'ingest-failed', error: 'no' }).code, 'ingest-failed')
   assert.equal(decodeErrorEnvelope({ error: 'bad', code: 'invalid-detail' }).code, 'invalid-detail')
   assert.equal(decodeErrorEnvelope({}).code, undefined)
+  assert.deepEqual(decodeSessionEnterResponse({ retired: ['s1', 's2'] }).retired, ['s1', 's2'])
+  assert.equal(decodeSessionEnterResponse({}).retired, undefined)
 
   // Malformed shapes: null / array / wrong discriminant / wrong field type.
   const malformed: Array<[string, () => unknown]> = [
@@ -67,6 +70,8 @@ test('client wire guards accept their documented JSON shapes and fail closed on 
     ['created case without casePath', () => decodeCreatedCase({})],
     ['error envelope array', () => decodeErrorEnvelope([])],
     ['error envelope numeric error', () => decodeErrorEnvelope({ error: 7 })],
+    ['session enter non-string retired row', () => decodeSessionEnterResponse({ retired: [1] })],
+    ['cases array body (array tolerance dropped)', () => decodeCasesResponse([])],
     ['intake non-object', () => decodeIntakeImport(null)],
   ]
   for (const [label, call] of malformed) {

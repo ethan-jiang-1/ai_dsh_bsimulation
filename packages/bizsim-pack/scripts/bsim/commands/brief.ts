@@ -1,6 +1,6 @@
 import { requireDir, validateFlags, type CliCommand } from '../args.ts'
 import { withGuardedCaseLock } from '../../../src/lib/state.ts'
-import { briefDigest, briefStatus, renderBriefText, syncBriefFacts, writeBrief } from '../../../src/lib/brief.ts'
+import { briefDigest, briefStatus, readBrief, renderBriefText, syncBriefFacts, writeBrief } from '../../../src/lib/brief.ts'
 
 /** CLI command for `bsim brief <runDir> [--sync-facts] [--write] [--json]`. */
 export const brief = {
@@ -63,7 +63,8 @@ export const brief = {
       return status.brief && status.errors.length === 0 ? 0 : 2
     }
     if (!status.brief) throw new Error(status.errors.join('; ') || 'assessment/DECISION.json is missing')
-    process.stdout.write(`${renderBriefText(status.brief, status.digest ?? briefDigest(runDir, status.brief))}\n`)
+    const digest = status.digest ?? briefDigest(runDir, readBrief(runDir).raw ?? {})
+    process.stdout.write(`${renderBriefText(status.brief, digest)}\n`)
     return 0
   },
 } satisfies CliCommand

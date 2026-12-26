@@ -231,19 +231,19 @@ test('an unreadable settings file is not replaced by defaults', () => {
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'a failed read must not rewrite the file')
 })
 
-test('an explicit save replaces a corrupt file', () => {
+test('an explicit save refuses a corrupt or non-object file and leaves disk unchanged', () => {
   const { workspace } = tempWorkspace()
   fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true })
   const file = path.join(workspace, 'runs', '_run-settings.json')
-  fs.writeFileSync(file, '{"v":1,"pace":"slow",', 'utf8')
-
-  const saved = writeRunSettings(workspace, { pace: 'fast' })
-  assert.equal(saved.pace, 'fast')
-  assert.equal(
-    (JSON.parse(fs.readFileSync(file, 'utf8')) as { pace?: unknown }).pace,
-    'fast',
-    'an explicit save is a user write and may replace a corrupt file',
-  )
+  for (const corrupt of ['{"v":1,"pace":"slow",', 'null', '[]']) {
+    fs.writeFileSync(file, corrupt, 'utf8')
+    assert.throws(
+      () => writeRunSettings(workspace, { pace: 'fast' }),
+      /unreadable|not valid JSON|settings/i,
+      `a corrupt/non-object settings file must fail closed: ${corrupt}`,
+    )
+    assert.equal(fs.readFileSync(file, 'utf8'), corrupt, 'a refused save must leave disk unchanged')
+  }
 })
 
 test('a POST carrying an unknown enum value is refused and leaves the file unchanged', () => {

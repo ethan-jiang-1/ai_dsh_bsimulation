@@ -148,6 +148,22 @@ describe.concurrent('bsim concurrency', () => {
     }
   }, 20_000)
 
+  test('the workspace settings lock is independent of a held run lock', async () => {
+    const runDir = initViaCli()
+    const workspace = path.dirname(path.dirname(runDir))
+    const holder = holdManual(runDir)
+    await holder.held
+    try {
+      const saved = writeRunSettings(workspace, { pace: 'fast' })
+      assert.equal(saved.pace, 'fast', 'a held run lock must not block the workspace settings lock')
+    } finally {
+      await holder.release()
+    }
+    const final = readRunSettingsResult(workspace)
+    assert.equal(final.ok, true)
+    if (final.ok) assert.equal(final.settings.pace, 'fast')
+  })
+
   test('concurrent bind writers leave exactly one owner', async () => {
     const runDir = initViaCli()
     // Both writers read the unbound state while the lock is held; the second

@@ -1453,7 +1453,7 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
     })
     globalThis.fetch = async (url) => {
       if (urlText(url).includes('bizsim/cases')) {
-        return jsonRes({ cases: [{ path: '/ws/v7', isWorkspace: true, runs: [{ isRun: true, slug: 'case-1' }] }] })
+        return jsonRes({ cases: [{ path: '/ws/v7', isWorkspace: true, runs: [{ path: '/ws/v7/runs/case-1', isRun: true, slug: 'case-1' }] }] })
       }
       return jsonRes({ settings: { pace: 'fast' } })
     }

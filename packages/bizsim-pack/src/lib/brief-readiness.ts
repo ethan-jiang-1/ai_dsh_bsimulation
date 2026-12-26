@@ -2,16 +2,16 @@ import path from 'node:path'
 import { parseDocument, registerColumn, registerTable } from './document.ts'
 import { effectiveStateSchemaVersion, readState, type RunState } from './state.ts'
 import { caseFiles, isArtifactReadError } from './read.ts'
-import { errorMessageOf, isRecord } from './value.ts'
+import { errorMessageOf } from './value.ts'
 import {
   BRIEF_SCHEMA_VERSION,
-  array,
   briefDigest,
   readBrief,
   text,
   validateBrief,
   type BriefValidationResult,
   type DecisionBrief,
+  type ParsedBriefRecord,
 } from './brief-core.ts'
 
 export interface ReadinessMissingItem {
@@ -151,7 +151,7 @@ export function readiness(runDir: string, options: ReadinessOptions = {}): Readi
     }
   }
 
-  const gaps = array(brief.gaps).filter(isRecord)
+  const gaps = brief.gaps ?? []
   const unownedCritical = gaps.filter(gap => gap.critical === true && !(text(gap.owner) && text(gap.route)))
   if (unownedCritical.length > 0) {
     return {
@@ -169,9 +169,9 @@ export function readiness(runDir: string, options: ReadinessOptions = {}): Readi
     }
   }
 
-  const notVerified = array(brief.crux).filter(isRecord).filter(item => item.status === 'not_verified')
+  const notVerified = (brief.crux ?? []).filter(item => item.status === 'not_verified')
   const ownedGaps = gaps.filter(gap => gap.critical === true)
-  const dissent = array(brief.against?.dissent).filter(isRecord)
+  const dissent = brief.against?.dissent ?? []
   const hasGapPressure = notVerified.length > 0 || ownedGaps.length > 0 || dissent.some(item => !text(item.resolved_by))
   const process = processState(runDir, runState?.run_type ?? 'quick_review')
   const judgments = judgmentState(runDir)
@@ -197,7 +197,8 @@ export function briefStatus(runDir: string): BriefStatusResult {
     }
   }
   let brief: DecisionBrief | null = null
-  try { ({ brief } = readBrief(runDir)) } catch (error) {
+  let raw: ParsedBriefRecord | null = null
+  try { ({ brief, raw } = readBrief(runDir)) } catch (error) {
     const message = errorMessageOf(error)
     const line = `assessment/DECISION.json: ${message}`
     // A parse failure is a content error; only an fs failure is a read failure.
@@ -211,14 +212,14 @@ export function briefStatus(runDir: string): BriefStatusResult {
       digest: null,
     }
   }
-  const validation = brief
-    ? validateBrief(brief, { runType: state.run_type, state })
+  const validation = raw
+    ? validateBrief(raw, { runType: state.run_type, state })
     : { errors: ['brief: missing assessment/DECISION.json'], missing: ['brief'] }
   const stateResult = readiness(runDir, { state, brief, validation })
   let digest: string | null = null
-  if (brief) {
+  if (raw) {
     try {
-      digest = briefDigest(runDir, brief)
+      digest = briefDigest(runDir, raw)
     } catch (error) {
       if (!isArtifactReadError(error)) throw error
     }
