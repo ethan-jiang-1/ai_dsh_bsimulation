@@ -17,7 +17,7 @@ Every run at or past the `basis` phase SHALL contain `basis/BASIS.md` and `basis
 
 ### Requirement: Basis rows declare role, use, and readiness
 
-Every `B-*` row SHALL appear in `basis/BASIS.md` and `basis/basis.json` with unique IDs and field agreement (`role`, `source_ref`, `value_kind`, `materiality`, `use_mode`, `status`, `route_or_revisit`, `frame_ref`; plus normalized `value`, `unit`, `time_scope` on v13+). Closed enums, `decision_critical` routing, duplicate rejection, pre-freeze locked `bsim basis --write`, and v13+ `use_mode`/5-state calc admission (`conditional` emits `conditional_refs`) SHALL apply.
+Every `B-*` row SHALL appear in `basis/BASIS.md` and `basis/basis.json` with unique IDs and field agreement (`role`, `source_ref`, `value_kind`, `materiality`, `use_mode`, `status`, `route_or_revisit`, `frame_ref`; plus normalized `value`, `unit`, `time_scope` on v13+). Closed enums, `decision_critical` routing, duplicate rejection, pre-freeze locked `bsim basis --write`, and v13+ `use_mode`/5-state calc admission (including scenario `overrides`, emitting `conditional_refs`) SHALL apply.
 
 #### Scenario: Consistent closed-enum Basis rows pass while blanks, duplicates, enum typos, or view drift fail
 
@@ -31,8 +31,8 @@ Every `B-*` row SHALL appear in `basis/BASIS.md` and `basis/basis.json` with uni
 
 #### Scenario: v13 Basis view agreement, contradiction rules, and 5-state calculator admission with conditional_refs
 
-- **WHEN** a `v13` run has drifted `value`/`unit`/`time_scope`, `conditional` with `use_mode: base`, `missing`/`conflicting`/`stale`/`excluded` without `use_mode: blocked`, or a calculation referencing any of those 5 ineligible states versus a `conditional` `scenario`/`sensitivity` input (and compared with a `v12` legacy run)
-- **THEN** `v13` fails `basis` on drift or contradiction while `v12` stays exempt; deterministic calculations reject all 5 ineligible states and Studio omits them from `numericBasis`, while `conditional` inputs compute and emit sorted `conditional_refs` verified on `v13` and cleared once upgraded to `usable`
+- **WHEN** a `v13` run has drifted `value`/`unit`/`time_scope`, `conditional` with `use_mode: base`, `missing`/`conflicting`/`stale`/`excluded` without `use_mode: blocked`, or a calculation (or scenario `override`) referencing any of those 5 ineligible states versus a `conditional` `scenario`/`sensitivity` input
+- **THEN** `v13` fails `basis` on drift or contradiction while `v12` stays exempt; calculations reject all 5 ineligible states and Studio omits them from `numericBasis`, while `conditional` inputs or overrides compute and emit sorted `conditional_refs` verified on `v13` and cleared once upgraded to `usable`
 
 ### Requirement: Every Basis source has an id and a ledger
 
