@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-26
 severity: P1
 source: toolchain
 fix: prove-red-dom-replay-client-rebuild
 family: runner-gate-selection-gap
+review: agent
+reviewed: 2026-12-26
+reviewer: agent
+review_note: backlog:prove-red RED/GREEN verified for BUG-1207; prove-red.test.ts (17/17) and test:checks PASS
 ---
 
 # BUG-1207: prove-red-dom-replay-stale-client-bundle
