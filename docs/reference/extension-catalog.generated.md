@@ -18,18 +18,22 @@
 
 | Formula ID | Parameters | Unit | Decimals | Default label |
 |---|---|---|---|---|
+| `calc.breakeven_daily_units.v1` | `monthly_fixed_cost`, `unit_price`, `operating_days`, `gross_margin` | `units/day` | 0 | Break-even daily units |
 | `calc.cac.v1` | `spend`, `customers` | `EUR` | 2 | Customer acquisition cost |
 | `calc.human_efficiency.v1` | `revenue`, `headcount` | `CNY/person` | 0 | Revenue per employee |
 | `calc.ltv.v1` | `arpu`, `margin`, `lifetime_months` | `EUR` | 2 | Customer lifetime value |
 | `calc.revenue.v1` | `customers`, `arpu` | `EUR` | 2 | Revenue |
 | `calc.runway.v1` | `cash`, `monthly_burn` | `months` | 2 | Cash runway |
+| `calc.static_payback_months.v1` | `capex`, `daily_units`, `unit_price`, `operating_days`, `gross_margin`, `monthly_fixed_cost` | `months` | 2 | Static unit payback |
+| `calc.target_payback_daily_units.v1` | `capex`, `monthly_fixed_cost`, `target_payback_months`, `unit_price`, `operating_days`, `gross_margin` | `units/day` | 0 | Target payback daily units |
+| `calc.unit_contribution_after_fixed.v1` | `daily_units`, `unit_price`, `operating_days`, `gross_margin`, `monthly_fixed_cost` | `CNY/month` | 2 | Monthly gross profit less fixed costs |
 
 ## Simulation Methods
 
 | Method ID | Version | Status | Shared engine | Host / CLI engine | Formulas |
 |---|---|---|---|---|---|
 | `multi-period-cashflow` | v1 | active | `packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts` | `packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts` | `cf.min_cash.v1`, `cf.cash_trough_period.v1`, `cf.peak_funding_need.v1`, `cf.payback_period.v1`, `cf.cumulative_net_cash.v1`, `cf.ending_cash.v1`, `cf.tco_total.v1` |
-| `what-if` | v1 | active (default) | `packages/bizsim-pack/src/shared/methods/what-if.ts` | `packages/bizsim-pack/src/lib/methods/what-if.ts` | `calc.cac.v1`, `calc.human_efficiency.v1`, `calc.ltv.v1`, `calc.revenue.v1`, `calc.runway.v1` |
+| `what-if` | v1 | active (default) | `packages/bizsim-pack/src/shared/methods/what-if.ts` | `packages/bizsim-pack/src/lib/methods/what-if.ts` | `calc.breakeven_daily_units.v1`, `calc.cac.v1`, `calc.human_efficiency.v1`, `calc.ltv.v1`, `calc.revenue.v1`, `calc.runway.v1`, `calc.static_payback_months.v1`, `calc.target_payback_daily_units.v1`, `calc.unit_contribution_after_fixed.v1` |
 
 ## Product Run Gates (`bsim check`)
 

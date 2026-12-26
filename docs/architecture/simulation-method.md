@@ -64,7 +64,9 @@ Each node: id, formula/relation, input B-* refs, output, unit, time scope,
 sensitivity. Driver-tree relations state their formula, while every v6+
 `## Derived Metrics` row must name a closed `formula_ref` from the
 deterministic registry (`calc.revenue.v1`, `calc.cac.v1`, `calc.ltv.v1`,
-`calc.runway.v1`, `calc.human_efficiency.v1`); the model does not do mental math. Computed outputs are recorded in a
+`calc.runway.v1`, `calc.human_efficiency.v1`,
+`calc.unit_contribution_after_fixed.v1`, `calc.static_payback_months.v1`,
+`calc.breakeven_daily_units.v1`, `calc.target_payback_daily_units.v1`); the model does not do mental math. Computed outputs are recorded in a
 `## Derived Metrics` table with `metric_id`, `formula`, `formula_ref`,
 `input_basis_refs`, `output`, `unit`, `time_scope`, and mirrored in
 `scenarios/model.json` with each parameter mapped to a `B-*`. `bsim calc`

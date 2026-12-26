@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { computeMetric, FORMULAS, numericBasisValues } from '../../../packages/bizsim-pack/src/lib/calc.ts'
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
+import { runWhatIfCalc } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
 import { freshRun, writeBasis, writeScenarios } from '../../helpers/run.ts'
 
 test('the registered formulas compute their declared values', () => {
@@ -271,4 +272,327 @@ test('computeMetric rejects scaled count inputs and non-monthly ltv arpu units',
     computeMetric('calc.cac.v1', { spend: 1000, customers: 20 }, { inputUnits: { spend: 'EUR', customers: 'users' } }).value,
     50,
   )
+})
+
+test('unit-payback formulas compute café baseline, integer-ceil boundaries, and fail closed on non-positive payback', () => {
+  const base = {
+    capex: 850000,
+    daily_units: 240,
+    unit_price: 26,
+    operating_days: 30,
+    gross_margin: 0.64,
+    monthly_fixed_cost: 75000,
+    target_payback_months: 14,
+  }
+  const net = computeMetric('calc.unit_contribution_after_fixed.v1', {
+    daily_units: base.daily_units,
+    unit_price: base.unit_price,
+    operating_days: base.operating_days,
+    gross_margin: base.gross_margin,
+    monthly_fixed_cost: base.monthly_fixed_cost,
+  })
+  assert.equal(net.value, 44808)
+  assert.equal(net.unit, 'CNY/month')
+
+  assert.equal(computeMetric('calc.unit_contribution_after_fixed.v1', {
+    daily_units: 150,
+    unit_price: base.unit_price,
+    operating_days: base.operating_days,
+    gross_margin: base.gross_margin,
+    monthly_fixed_cost: base.monthly_fixed_cost,
+  }).value, -120)
+  assert.equal(computeMetric('calc.unit_contribution_after_fixed.v1', {
+    daily_units: 151,
+    unit_price: base.unit_price,
+    operating_days: base.operating_days,
+    gross_margin: base.gross_margin,
+    monthly_fixed_cost: base.monthly_fixed_cost,
+  }).value, 379.2)
+
+  const paybackBase = computeMetric('calc.static_payback_months.v1', {
+    capex: base.capex,
+    daily_units: 240,
+    unit_price: base.unit_price,
+    operating_days: base.operating_days,
+    gross_margin: base.gross_margin,
+    monthly_fixed_cost: base.monthly_fixed_cost,
+  })
+  assert.equal(paybackBase.value, 18.97)
+  assert.equal(paybackBase.unit, 'months')
+  assert.equal(computeMetric('calc.static_payback_months.v1', {
+    capex: base.capex,
+    daily_units: 151,
+    unit_price: base.unit_price,
+    operating_days: base.operating_days,
+    gross_margin: base.gross_margin,
+    monthly_fixed_cost: base.monthly_fixed_cost,
+  }).value, 2241.56)
+  const payback271 = computeMetric('calc.static_payback_months.v1', {
+    capex: base.capex,
+    daily_units: 271,
+    unit_price: base.unit_price,
+    operating_days: base.operating_days,
+    gross_margin: base.gross_margin,
+    monthly_fixed_cost: base.monthly_fixed_cost,
+  })
+  assert.equal(payback271.value, 14.1)
+  assert.ok(payback271.raw > 14)
+  const payback272 = computeMetric('calc.static_payback_months.v1', {
+    capex: base.capex,
+    daily_units: 272,
+    unit_price: base.unit_price,
+    operating_days: base.operating_days,
+    gross_margin: base.gross_margin,
+    monthly_fixed_cost: base.monthly_fixed_cost,
+  })
+  assert.equal(payback272.value, 13.98)
+  assert.ok(payback272.raw <= 14)
+
+  // Non-positive monthly contribution fails closed instead of returning negative or Infinity.
+  assert.throws(
+    () => computeMetric('calc.static_payback_months.v1', {
+      capex: base.capex,
+      daily_units: 150,
+      unit_price: base.unit_price,
+      operating_days: base.operating_days,
+      gross_margin: base.gross_margin,
+      monthly_fixed_cost: base.monthly_fixed_cost,
+    }),
+    /finite value/,
+  )
+
+  const breakeven = computeMetric('calc.breakeven_daily_units.v1', {
+    monthly_fixed_cost: base.monthly_fixed_cost,
+    unit_price: base.unit_price,
+    operating_days: base.operating_days,
+    gross_margin: base.gross_margin,
+  })
+  assert.equal(breakeven.value, 151)
+  assert.equal(breakeven.unit, 'units/day')
+  // Exact-integer multiple must not IEEE-754 jitter upward by +1.
+  assert.equal(computeMetric('calc.breakeven_daily_units.v1', {
+    monthly_fixed_cost: 49920,
+    unit_price: 26,
+    operating_days: 30,
+    gross_margin: 0.64,
+  }).value, 100)
+
+  const target = computeMetric('calc.target_payback_daily_units.v1', {
+    capex: base.capex,
+    monthly_fixed_cost: base.monthly_fixed_cost,
+    target_payback_months: base.target_payback_months,
+    unit_price: base.unit_price,
+    operating_days: base.operating_days,
+    gross_margin: base.gross_margin,
+  })
+  assert.equal(target.value, 272)
+  assert.equal(target.unit, 'units/day')
+})
+
+test('unit-payback formulas enforce R-033 unit, currency, period, and physical sign domains', () => {
+  const contribArgs = { daily_units: 240, unit_price: 26, operating_days: 30, gross_margin: 0.64, monthly_fixed_cost: 75000 }
+  assert.equal(
+    computeMetric('calc.unit_contribution_after_fixed.v1', contribArgs, {
+      inputUnits: { daily_units: 'cups/day', unit_price: 'CNY', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'CNY/month' },
+    }).value,
+    44808,
+  )
+  assert.throws(
+    () => computeMetric('calc.unit_contribution_after_fixed.v1', contribArgs, {
+      inputUnits: { daily_units: 'cups/day', unit_price: 'USD', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'CNY/month' },
+    }),
+    /base CNY|mismatched/i,
+  )
+  assert.throws(
+    () => computeMetric('calc.unit_contribution_after_fixed.v1', contribArgs, {
+      inputUnits: { daily_units: 'cups/day', unit_price: 'CNY', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: '万元' },
+    }),
+    /base CNY|base units|scal/i,
+  )
+  assert.throws(
+    () => computeMetric('calc.unit_contribution_after_fixed.v1', contribArgs, {
+      inputUnits: { daily_units: 'cups/day', unit_price: 'CNY', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'CNY/year' },
+    }),
+    /monthly/i,
+  )
+  assert.throws(
+    () => computeMetric('calc.static_payback_months.v1', { capex: 850000, ...contribArgs }, {
+      inputUnits: { capex: 'USD', daily_units: 'cups/day', unit_price: 'CNY', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'CNY/month' },
+    }),
+    /mismatched.*currenc/i,
+  )
+  assert.throws(
+    () => computeMetric('calc.static_payback_months.v1', { capex: 850, ...contribArgs }, {
+      inputUnits: { capex: 'kCNY', daily_units: 'cups/day', unit_price: 'CNY', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'CNY/month' },
+    }),
+    /base|scale/i,
+  )
+  assert.throws(
+    () => computeMetric('calc.target_payback_daily_units.v1', {
+      capex: 850000,
+      monthly_fixed_cost: 75000,
+      target_payback_months: 14,
+      unit_price: 26,
+      operating_days: 30,
+      gross_margin: 0.64,
+    }, {
+      inputUnits: {
+        capex: 'CNY',
+        monthly_fixed_cost: 'CNY/month',
+        target_payback_months: 'years',
+        unit_price: 'CNY',
+        operating_days: 'days',
+        gross_margin: 'ratio',
+      },
+    }),
+    /month/i,
+  )
+  assert.throws(
+    () => computeMetric('calc.breakeven_daily_units.v1', { monthly_fixed_cost: 75000, unit_price: 26, operating_days: 30, gross_margin: 0 }),
+    /gross_margin must be within \(0, 1\]/,
+  )
+  assert.throws(
+    () => computeMetric('calc.breakeven_daily_units.v1', { monthly_fixed_cost: 75000, unit_price: 0, operating_days: 30, gross_margin: 0.64 }),
+    /unit_price must be > 0/,
+  )
+  assert.throws(
+    () => computeMetric('calc.target_payback_daily_units.v1', { capex: 850000, monthly_fixed_cost: 75000, target_payback_months: 0, unit_price: 26, operating_days: 30, gross_margin: 0.64 }),
+    /target_payback_months must be > 0/,
+  )
+  assert.throws(
+    () => computeMetric('calc.unit_contribution_after_fixed.v1', { ...contribArgs, operating_days: 32 }),
+    /operating_days/,
+  )
+  assert.throws(
+    () => computeMetric('calc.unit_contribution_after_fixed.v1', { ...contribArgs, gross_margin: 1.2 }),
+    /gross_margin/,
+  )
+  // Fail-closed R-033 gaps: currency-less money units, missing periods, wrong periods, non-ratio margins.
+  for (const [formulaRef, args, inputUnits, pattern] of [
+    ['calc.static_payback_months.v1', { capex: 850000, ...contribArgs }, { capex: 'money', daily_units: 'cups/day', unit_price: 'money', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'money/month' }, /currency/i],
+    ['calc.static_payback_months.v1', { capex: 850000, ...contribArgs }, { capex: 'EUR', daily_units: 'cups/day', unit_price: 'foo', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'EUR/month' }, /currency/i],
+    ['calc.breakeven_daily_units.v1', { monthly_fixed_cost: 75000, unit_price: 26, operating_days: 30, gross_margin: 0.64 }, { monthly_fixed_cost: 'CNY', unit_price: 'CNY', operating_days: 'days', gross_margin: 'ratio' }, /monthly/i],
+    ['calc.unit_contribution_after_fixed.v1', contribArgs, { daily_units: 'cups', unit_price: 'CNY', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'CNY/month' }, /daily/i],
+    ['calc.unit_contribution_after_fixed.v1', contribArgs, { daily_units: 'cups/day', unit_price: 'CNY', operating_days: 'units', gross_margin: 'ratio', monthly_fixed_cost: 'CNY/month' }, /daily/i],
+    ['calc.unit_contribution_after_fixed.v1', contribArgs, { daily_units: 'cups/day', unit_price: 'CNY/month', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'CNY/month' }, /period/i],
+    ['calc.static_payback_months.v1', { capex: 850000, ...contribArgs }, { capex: 'CNY/year', daily_units: 'cups/day', unit_price: 'CNY', operating_days: 'days', gross_margin: 'ratio', monthly_fixed_cost: 'CNY/month' }, /period/i],
+    ['calc.unit_contribution_after_fixed.v1', contribArgs, { daily_units: 'cups/day', unit_price: 'CNY', operating_days: 'days', gross_margin: 'CNY', monthly_fixed_cost: 'CNY/month' }, /ratio|percent/i],
+    ['calc.unit_contribution_after_fixed.v1', contribArgs, { daily_units: 'cups/day', unit_price: 'CNY', operating_days: 'days', gross_margin: 'cups', monthly_fixed_cost: 'CNY/month' }, /ratio|percent/i],
+  ] as const) {
+    assert.throws(() => computeMetric(formulaRef, args, { inputUnits }), pattern, `${formulaRef} ${JSON.stringify(inputUnits)}`)
+  }
+  // Natural café & Chinese unit labels succeed while ambiguous ¥ stays rejected.
+  assert.equal(
+    computeMetric('calc.target_payback_daily_units.v1', {
+      capex: 850000,
+      monthly_fixed_cost: 75000,
+      target_payback_months: 14,
+      unit_price: 26,
+      operating_days: 30,
+      gross_margin: 0.64,
+    }, {
+      inputUnits: {
+        capex: '元',
+        monthly_fixed_cost: '元/月',
+        target_payback_months: '个月',
+        unit_price: '元/杯',
+        operating_days: '天',
+        gross_margin: '比例',
+      },
+    }).value,
+    272,
+  )
+  assert.throws(
+    () => computeMetric('calc.unit_contribution_after_fixed.v1', contribArgs, {
+      inputUnits: { daily_units: '杯/天', unit_price: '¥', operating_days: '天', gross_margin: '比例', monthly_fixed_cost: '元/月' },
+    }),
+    /ambiguous/i,
+  )
+  // Negative/zero domains, NaN direct domain checks, exact net === 0, capex === 0, tiny positive cost.
+  for (const [ref, args, pattern] of [
+    ['calc.unit_contribution_after_fixed.v1', { ...contribArgs, operating_days: 0 }, /operating_days/],
+    ['calc.unit_contribution_after_fixed.v1', { ...contribArgs, operating_days: -1 }, /operating_days/],
+    ['calc.unit_contribution_after_fixed.v1', { ...contribArgs, gross_margin: -0.1 }, /gross_margin/],
+    ['calc.unit_contribution_after_fixed.v1', { ...contribArgs, daily_units: -1 }, /daily_units/],
+    ['calc.unit_contribution_after_fixed.v1', { ...contribArgs, monthly_fixed_cost: -1 }, /monthly_fixed_cost/],
+    ['calc.static_payback_months.v1', { capex: -1, ...contribArgs }, /capex/],
+    ['calc.static_payback_months.v1', { capex: 850000, daily_units: 100, unit_price: 26, operating_days: 30, gross_margin: 0.64, monthly_fixed_cost: 49920 }, /finite value/],
+    ['calc.target_payback_daily_units.v1', { capex: 850000, monthly_fixed_cost: 75000, target_payback_months: -1, unit_price: 26, operating_days: 30, gross_margin: 0.64 }, /target_payback_months/],
+  ] as const) {
+    assert.throws(() => computeMetric(ref, args), pattern, `${ref} ${JSON.stringify(args)}`)
+  }
+  assert.equal(computeMetric('calc.static_payback_months.v1', { capex: 0, ...contribArgs }).value, 0)
+  assert.equal(computeMetric('calc.breakeven_daily_units.v1', { monthly_fixed_cost: 1e-10, unit_price: 26, operating_days: 30, gross_margin: 0.64 }).value, 1)
+  assert.equal(computeMetric('calc.target_payback_daily_units.v1', { capex: 140000, monthly_fixed_cost: 39920, target_payback_months: 14, unit_price: 26, operating_days: 30, gross_margin: 0.64 }).value, 100)
+})
+
+test('runWhatIfCalc and scenario gate validate unit-payback formulas end-to-end', () => {
+  const runDir = freshRun()
+  writeBasis(runDir, [
+    ['B-01', 'bp_number', 'SRC-1', 'number', '850000', 'CNY', 'opening', 'decision_critical', 'base', 'usable', 'medium', 'none', ''],
+    ['B-02', 'assumption', 'SRC-1', 'number', '240', 'cups/day', 'month 1-12', 'decision_critical', 'sensitivity', 'conditional', 'low', 'none', ''],
+    ['B-03', 'bp_number', 'SRC-1', 'number', '26', 'CNY/unit', 'steady state', 'decision_critical', 'base', 'usable', 'medium', 'none', ''],
+    ['B-04', 'bp_number', 'SRC-1', 'number', '0.64', 'ratio', 'steady state', 'decision_critical', 'base', 'usable', 'medium', 'none', ''],
+    ['B-07', 'operating_rule', 'SRC-1', 'number', '30', 'days', 'monthly average', 'supporting', 'base', 'usable', 'high', 'none', ''],
+    ['B-08', 'bp_number', 'SRC-1', 'number', '75000', 'CNY/month', 'steady state', 'decision_critical', 'base', 'usable', 'medium', 'none', ''],
+    ['B-09', 'constraint', 'SRC-1', 'number', '14', 'months', 'per store', 'decision_critical', 'base', 'usable', 'high', 'none', ''],
+  ])
+  writeScenarios(runDir)
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), [
+    '# Scenarios',
+    '',
+    '## Driver Tree',
+    '',
+    '| driver_id | formula / relation | input_basis_refs | output | unit | time_scope | sensitivity |',
+    '|---|---|---|---|---|---|---|',
+    '| D1 | unit payback | B-01,B-02,B-03,B-04,B-07,B-08,B-09 | 18.97 | months | per store | high |',
+    '',
+    '## Derived Metrics',
+    '',
+    '| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |',
+    '|---|---|---|---|---|---|---|',
+    '| M-NET | gross profit - fixed | calc.unit_contribution_after_fixed.v1 | B-02,B-03,B-07,B-04,B-08 | 44808 | CNY/month | monthly |',
+    '| M-PAYBACK | capex / net | calc.static_payback_months.v1 | B-01,B-02,B-03,B-07,B-04,B-08 | 18.97 | months | per store |',
+    '| M-BE | ceil(fixed / daily gp) | calc.breakeven_daily_units.v1 | B-08,B-03,B-07,B-04 | 151 | units/day | daily |',
+    '| M-TGT | ceil((fixed + capex/t) / daily gp) | calc.target_payback_daily_units.v1 | B-01,B-08,B-09,B-03,B-07,B-04 | 272 | units/day | daily |',
+    '',
+    '## Scenario Matrix',
+    '',
+    '| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner | no_alternative_reason |',
+    '|---|---|---|---|---|---|---|---|',
+    '| base | single store baseline | D1 | 18.97 months | volume | < 151 cups | founder | |',
+    '| pilot | 3-store pilot | D1 | 13.98 months | volume | >= 272 cups | founder | |',
+    '',
+  ].join('\n'), 'utf8')
+  const modelPath = path.join(runDir, 'scenarios/model.json')
+  fs.writeFileSync(modelPath, `${JSON.stringify({
+    schema_version: 1,
+    drivers: [],
+    scenarios: [],
+    derived: [
+      { metric_id: 'M-NET', formula_ref: 'calc.unit_contribution_after_fixed.v1', inputs: { daily_units: 'B-02', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04', monthly_fixed_cost: 'B-08' }, output: 44808, unit: 'CNY/month', time_scope: 'monthly' },
+      { metric_id: 'M-PAYBACK', formula_ref: 'calc.static_payback_months.v1', inputs: { capex: 'B-01', daily_units: 'B-02', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04', monthly_fixed_cost: 'B-08' }, output: 18.97, unit: 'months', time_scope: 'per store' },
+      { metric_id: 'M-BE', formula_ref: 'calc.breakeven_daily_units.v1', inputs: { monthly_fixed_cost: 'B-08', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04' }, output: 151, unit: 'units/day', time_scope: 'daily' },
+      { metric_id: 'M-TGT', formula_ref: 'calc.target_payback_daily_units.v1', inputs: { capex: 'B-01', monthly_fixed_cost: 'B-08', target_payback_months: 'B-09', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04' }, output: 272, unit: 'units/day', time_scope: 'daily' },
+    ],
+  }, null, 2)}\n`, 'utf8')
+  const calcRes = runWhatIfCalc(runDir, { write: true })
+  assert.deepEqual(calcRes.outputs.map(row => row.value), [44808, 18.97, 151, 272])
+  assert.equal(runGate(runDir, 'scenario').ok, true, 'scenario gate must pass valid unit-payback model')
+
+  // Tamper M-PAYBACK output -> scenario gate fails closed.
+  const model = JSON.parse(fs.readFileSync(modelPath, 'utf8')) as { derived: Array<{ output: number }> }
+  model.derived[1]!.output = 14
+  fs.writeFileSync(modelPath, `${JSON.stringify(model, null, 2)}\n`, 'utf8')
+  const badRes = runGate(runDir, 'scenario')
+  assert.equal(badRes.ok, false)
+  assert.match(badRes.errors.join('; '), /M-PAYBACK|14/)
+
+  // Unit mismatch in basis (missing /month on B-08) -> runWhatIfCalc fails closed.
+  const basisPath = path.join(runDir, 'basis/basis.json')
+  const basis = JSON.parse(fs.readFileSync(basisPath, 'utf8')) as { items: Array<{ basis_id: string; unit: string }> }
+  const b08 = basis.items.find(item => item.basis_id === 'B-08')
+  if (b08) b08.unit = 'CNY'
+  fs.writeFileSync(basisPath, `${JSON.stringify(basis, null, 2)}\n`, 'utf8')
+  assert.throws(() => runWhatIfCalc(runDir, { write: false }), /monthly/i)
 })

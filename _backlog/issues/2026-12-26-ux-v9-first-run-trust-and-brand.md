@@ -24,7 +24,7 @@ type: Feature
 
 ## OpenSpec 落点
 
-- capability: `openspec/specs/cockpit/ui/spec.md`, `openspec/specs/cockpit/projection/spec.md`
+- capability: `openspec/specs/cockpit/ui/spec.md`, `openspec/specs/cockpit/projection/spec.md`, `openspec/specs/artifacts/scenarios/spec.md`
 - 入口: `sidebar.brand.name`、`sidebar.footer.action`、空白 Lead 会话可用的原生提示槽、注册的 `main` 面板和只读样本投影。
 - 看到: 原工作台三卡与输入区保持原位；独立页四步切换、三栏拆解；示例决策台可核对回本条件；返回保留原会话和草稿。
 - 反例: 收起侧栏后入口消失；预览触发提交、建案或写盘；把目标当作事实、把月毛利扣固定费用当作净现金流；示例不可用时展示编造结果。
@@ -42,17 +42,19 @@ type: Feature
 
 ## Change map
 
-- change_count: 2
-- changes: brand-bilingual-and-anti-magic-hero, native-readonly-specimen-case
-- why_this_many: 首片完成品牌、主台、入口和可独立阅读的示意推导；第二片验证随包样本、受控只读投影和原生交互能力。
-- not_split_because: 入口与说明须同时可用；样本、投影和原生视图要作为同一条只读路径验收，避免出现死链。
-- landing_order: brand-bilingual-and-anti-magic-hero → native-readonly-specimen-case
+- change_count: 3
+- changes: brand-bilingual-and-anti-magic-hero, unit-payback-closed-formulas, native-readonly-specimen-case
+- why_this_many: 首片完成品牌、主台、入口和可独立阅读的示意推导；第二片补齐 AC5 所需的四条闭式单店回本公式契约；第三片验证随包样本、受控只读投影和原生交互视图。
+- not_split_because: 入口与说明须同时可用；闭式公式契约独立归属 `artifacts/scenarios` 以满足增量上限；样本、投影和原生视图作为同一条只读路径验收，避免出现死链。
+- landing_order: brand-bilingual-and-anti-magic-hero → unit-payback-closed-formulas → native-readonly-specimen-case
 
 ## 交付与证据边界
 
 - 第一片：AC1–AC3、AC6 的工作台与原理页路径。用定稿对照 1280×800 和 390×820 的产品截图；记录往返前后会话、文字、附件及零提交证据。此片归档后本卡仍待落地。
-- 第二片：AC4–AC5、AC6 的完整回归。示例决策台三项联动（日均杯数、每杯售价、月固定成本），重置回 240 杯、26 元、7.5 万元。核对 150/151 杯、271/272 杯两组边界，样本无效时只展示静态推导。完成两片并逐条给出证据后方可关闭。
+- 第二片：AC5 的原生闭式单店回本公式契约（`unit-payback-closed-formulas`），核对 `44808 / 18.97 / 151 / 272` 及单位/域校验。此片归档后本卡仍待落地。
+- 第三片：AC4–AC5、AC6 的完整回归（`native-readonly-specimen-case`）。示例决策台三项联动（日均杯数、每杯售价、月固定成本），重置回 240 杯、26 元、7.5 万元。核对 150/151 杯、271/272 杯两组边界，样本无效时只展示静态推导。完成三片并逐条给出证据后方可关闭。
 
 ## 落地关联
 
 - change: `brand-bilingual-and-anti-magic-hero` (archived 2026-12-26)
+- change: `unit-payback-closed-formulas` (proposed)

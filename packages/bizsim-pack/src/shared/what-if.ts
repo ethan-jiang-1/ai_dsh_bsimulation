@@ -50,6 +50,23 @@ function n(args: Readonly<Record<string, number>>, key: string): number {
   return args[key] ?? Number.NaN
 }
 
+function ceilExact(value: number): number {
+  if (!Number.isFinite(value)) return Number.NaN
+  if (value <= 0) return 0
+  const nearest = Math.round(value)
+  const tol = 1e-12 * Math.max(1, Math.abs(value))
+  if (nearest > 0 && Math.abs(value - nearest) < tol) return nearest
+  return Math.ceil(value)
+}
+
+function monthlyContributionAfterFixed(a: Readonly<Record<string, number>>): number {
+  return n(a, 'daily_units') * n(a, 'unit_price') * n(a, 'operating_days') * n(a, 'gross_margin') - n(a, 'monthly_fixed_cost')
+}
+
+function dailyUnitContribution(a: Readonly<Record<string, number>>): number {
+  return n(a, 'unit_price') * n(a, 'operating_days') * n(a, 'gross_margin')
+}
+
 export const SHARED_FORMULAS: Readonly<Record<string, FormulaDefinition>> = {
   'calc.revenue.v1': {
     params: ['customers', 'arpu'],
@@ -81,6 +98,33 @@ export const SHARED_FORMULAS: Readonly<Record<string, FormulaDefinition>> = {
     decimals: 0,
     compute: a => n(a, 'revenue') / n(a, 'headcount'),
   },
+  'calc.unit_contribution_after_fixed.v1': {
+    params: ['daily_units', 'unit_price', 'operating_days', 'gross_margin', 'monthly_fixed_cost'],
+    unit: 'CNY/month',
+    decimals: 2,
+    compute: monthlyContributionAfterFixed,
+  },
+  'calc.static_payback_months.v1': {
+    params: ['capex', 'daily_units', 'unit_price', 'operating_days', 'gross_margin', 'monthly_fixed_cost'],
+    unit: 'months',
+    decimals: 2,
+    compute: (a) => {
+      const net = monthlyContributionAfterFixed(a)
+      return net > 0 ? n(a, 'capex') / net : Number.NaN
+    },
+  },
+  'calc.breakeven_daily_units.v1': {
+    params: ['monthly_fixed_cost', 'unit_price', 'operating_days', 'gross_margin'],
+    unit: 'units/day',
+    decimals: 0,
+    compute: a => ceilExact(n(a, 'monthly_fixed_cost') / dailyUnitContribution(a)),
+  },
+  'calc.target_payback_daily_units.v1': {
+    params: ['capex', 'monthly_fixed_cost', 'target_payback_months', 'unit_price', 'operating_days', 'gross_margin'],
+    unit: 'units/day',
+    decimals: 0,
+    compute: a => ceilExact((n(a, 'monthly_fixed_cost') + n(a, 'capex') / n(a, 'target_payback_months')) / dailyUnitContribution(a)),
+  },
 }
 
 /** Default human-readable English labels for registered closed formulas. */
@@ -90,6 +134,32 @@ export const SHARED_METRIC_LABELS: Readonly<Record<string, string>> = {
   'calc.ltv.v1': 'Customer lifetime value',
   'calc.runway.v1': 'Cash runway',
   'calc.human_efficiency.v1': 'Revenue per employee',
+  'calc.unit_contribution_after_fixed.v1': 'Monthly gross profit less fixed costs',
+  'calc.static_payback_months.v1': 'Static unit payback',
+  'calc.breakeven_daily_units.v1': 'Break-even daily units',
+  'calc.target_payback_daily_units.v1': 'Target payback daily units',
+}
+
+function checkUnitPaybackCommon(args: Readonly<Record<string, number>>, strictDenom: boolean): string | null {
+  for (const [param, value] of Object.entries(args)) {
+    if (!Number.isFinite(value)) return `parameter ${param} must be finite`
+  }
+  if ('daily_units' in args && n(args, 'daily_units') < 0) return 'parameter daily_units must be >= 0'
+  if (strictDenom ? n(args, 'unit_price') <= 0 : n(args, 'unit_price') < 0) {
+    return strictDenom ? 'parameter unit_price must be > 0' : 'parameter unit_price must be >= 0'
+  }
+  const days = n(args, 'operating_days')
+  if (days <= 0 || days > 31) return 'parameter operating_days must be within (0, 31]'
+  const margin = n(args, 'gross_margin')
+  if (strictDenom ? (margin <= 0 || margin > 1) : (margin < 0 || margin > 1)) {
+    return strictDenom ? 'parameter gross_margin must be within (0, 1]' : 'parameter gross_margin must be within 0..1'
+  }
+  if (n(args, 'monthly_fixed_cost') < 0) return 'parameter monthly_fixed_cost must be >= 0'
+  if ('capex' in args && n(args, 'capex') < 0) return 'parameter capex must be >= 0'
+  if ('target_payback_months' in args && n(args, 'target_payback_months') <= 0) {
+    return 'parameter target_payback_months must be > 0'
+  }
+  return null
 }
 
 export const SHARED_DOMAIN_CHECKS: Readonly<Record<string, (args: Readonly<Record<string, number>>) => string | null>> = {
@@ -119,6 +189,10 @@ export const SHARED_DOMAIN_CHECKS: Readonly<Record<string, (args: Readonly<Recor
     if (n(args, 'headcount') <= 0) return 'parameter headcount must be > 0'
     return null
   },
+  'calc.unit_contribution_after_fixed.v1': args => checkUnitPaybackCommon(args, false),
+  'calc.static_payback_months.v1': args => checkUnitPaybackCommon(args, false),
+  'calc.breakeven_daily_units.v1': args => checkUnitPaybackCommon(args, true),
+  'calc.target_payback_daily_units.v1': args => checkUnitPaybackCommon(args, true),
 }
 
 export const DRIVER_DOMAIN_RULES: Readonly<Record<string, DriverDomainRule>> = {
@@ -133,6 +207,27 @@ export const DRIVER_DOMAIN_RULES: Readonly<Record<string, DriverDomainRule>> = {
   'calc.runway.v1:monthly_burn': { min: 0, strictPositive: true },
   'calc.human_efficiency.v1:revenue': { min: 0 },
   'calc.human_efficiency.v1:headcount': { min: 0, strictPositive: true },
+  'calc.unit_contribution_after_fixed.v1:daily_units': { min: 0 },
+  'calc.unit_contribution_after_fixed.v1:unit_price': { min: 0 },
+  'calc.unit_contribution_after_fixed.v1:operating_days': { min: 0, max: 31, strictPositive: true },
+  'calc.unit_contribution_after_fixed.v1:gross_margin': { min: 0, max: 1 },
+  'calc.unit_contribution_after_fixed.v1:monthly_fixed_cost': { min: 0 },
+  'calc.static_payback_months.v1:capex': { min: 0 },
+  'calc.static_payback_months.v1:daily_units': { min: 0 },
+  'calc.static_payback_months.v1:unit_price': { min: 0 },
+  'calc.static_payback_months.v1:operating_days': { min: 0, max: 31, strictPositive: true },
+  'calc.static_payback_months.v1:gross_margin': { min: 0, max: 1 },
+  'calc.static_payback_months.v1:monthly_fixed_cost': { min: 0 },
+  'calc.breakeven_daily_units.v1:monthly_fixed_cost': { min: 0 },
+  'calc.breakeven_daily_units.v1:unit_price': { min: 0, strictPositive: true },
+  'calc.breakeven_daily_units.v1:operating_days': { min: 0, max: 31, strictPositive: true },
+  'calc.breakeven_daily_units.v1:gross_margin': { min: 0, max: 1, strictPositive: true },
+  'calc.target_payback_daily_units.v1:capex': { min: 0 },
+  'calc.target_payback_daily_units.v1:monthly_fixed_cost': { min: 0 },
+  'calc.target_payback_daily_units.v1:target_payback_months': { min: 0, strictPositive: true },
+  'calc.target_payback_daily_units.v1:unit_price': { min: 0, strictPositive: true },
+  'calc.target_payback_daily_units.v1:operating_days': { min: 0, max: 31, strictPositive: true },
+  'calc.target_payback_daily_units.v1:gross_margin': { min: 0, max: 1, strictPositive: true },
 }
 
 const COMPACT_CURRENCY_PREFIX = '(?:(?<![A-Za-z])|(?<=(?:^|[\\s0-9$€£¥])[kKmMB]))'
@@ -246,7 +341,7 @@ export function unitVocabularyError(raw: unknown): string | null {
     const validPeriod = /^(?:years?|yr|yrs|yearly|annual|annually|quarters?|qtr|qtrs|quarterly|weeks?|wk|wks|weekly)$/i.test(denomLower)
       || /^(?:days?|d|daily|months?|mo|mos|monthly|年|季|周|日|天|月)$/i.test(denomLower)
     const validCount = /^(?:person|persons|people|head|heads|fte|customer|customers|user|users|seat|seats)$/i.test(denomLower)
-      || /^(?:account|accounts|unit|units|order|orders|tx|txn|transactions?|人|户|单|件|个|名|位)$/i.test(denomLower)
+      || /^(?:account|accounts|unit|units|cup|cups|order|orders|tx|txn|transactions?|人|户|单|件|个|杯|名|位)$/i.test(denomLower)
     if (!validPeriod && !validCount) {
       return `unit "${text}" has invalid denominator "${denom}"`
     }
@@ -255,8 +350,8 @@ export function unitVocabularyError(raw: unknown): string | null {
   if (/\/\s*(?:years?|yrs?)\b|\b(?:years?|yr|yrs|yearly|annual|annually)\b|(?:\/|每|按)\s*年|年度/i.test(text)) periodKinds.push('year')
   if (/\/\s*(?:quarters?|qtrs?)\b|\b(?:quarters?|qtr|qtrs|quarterly)\b|(?:\/|每|按)\s*季|季度/i.test(text)) periodKinds.push('quarter')
   if (/\/\s*(?:weeks?|wks?)\b|\b(?:weeks?|wk|wks|weekly)\b|(?:\/|每|按)\s*周|周度/i.test(text)) periodKinds.push('week')
-  if (/\/\s*(?:days?|d)\b|\b(?:days?|daily)\b|(?:\/|每|按)\s*[日天]/i.test(text)) periodKinds.push('day')
-  if (/\/\s*(?:months?|mos?)\b|\b(?:months?|mo|mos|monthly)\b|(?:\/|每|按)\s*月|月度/i.test(text)) periodKinds.push('month')
+  if (DAY_PERIOD_RE.test(text)) periodKinds.push('day')
+  if (MONTH_PERIOD_RE.test(text)) periodKinds.push('month')
   if (periodKinds.length > 1) return `unit "${text}" names conflicting periods (${periodKinds.join(', ')})`
   return null
 }
@@ -271,9 +366,101 @@ export function parseUnitSpec(raw: unknown): UnitSpec {
   if (/\/\s*(?:years?|yrs?)\b|\b(?:years?|yr|yrs|yearly|annual|annually)\b|(?:\/|每|按)\s*年|年度/i.test(text)) period = 'year'
   else if (/\/\s*(?:quarters?|qtrs?)\b|\b(?:quarters?|qtr|qtrs|quarterly)\b|(?:\/|每|按)\s*季|季度/i.test(text)) period = 'quarter'
   else if (/\/\s*(?:weeks?|wks?)\b|\b(?:weeks?|wk|wks|weekly)\b|(?:\/|每|按)\s*周|周度/i.test(text)) period = 'week'
-  else if (/\/\s*(?:days?|d)\b|\b(?:days?|daily)\b|(?:\/|每|按)\s*[日天]/i.test(text)) period = 'day'
-  else if (/\/\s*(?:months?|mos?)\b|\b(?:months?|mo|mos|monthly)\b|(?:\/|每|按)\s*月|月度/i.test(text)) period = 'month'
+  else if (DAY_PERIOD_RE.test(text)) period = 'day'
+  else if (MONTH_PERIOD_RE.test(text)) period = 'month'
   return { raw: text, currency, scale, period }
+}
+
+const DAY_PERIOD_RE = /\/\s*(?:days?|d)\b|\b(?:days?|daily)\b|(?:\/|每|按)\s*[日天]|^(?:天|日)$/i
+const MONTH_PERIOD_RE = /\/\s*(?:months?|mos?)\b|\b(?:months?|mo|mos|monthly)\b|(?:\/|每|按)\s*月|月度|^(?:个)?月$/i
+const RATIO_UNIT_RE = /^(?:ratio|percent|pct|%|比例|比率|百分比)$/i
+
+const UNIT_PAYBACK_FORMULAS = new Set([
+  'calc.unit_contribution_after_fixed.v1',
+  'calc.static_payback_months.v1',
+  'calc.breakeven_daily_units.v1',
+  'calc.target_payback_daily_units.v1',
+])
+
+function unitPaybackMoneyError(
+  formulaRef: string,
+  inputUnits: Readonly<Record<string, unknown>>,
+  pinnedCny: boolean,
+): string | null {
+  const moneyParams = ['capex', 'unit_price', 'monthly_fixed_cost'].filter(param => param in inputUnits)
+  let sharedCurrency: string | null = pinnedCny ? 'CNY' : null
+  for (const param of moneyParams) {
+    const spec = parseUnitSpec(inputUnits[param])
+    if (!spec.raw) continue
+    if (!spec.currency) return `${formulaRef} ${param} unit "${spec.raw}" does not name a currency`
+    if (spec.scale !== 'base') {
+      return `${formulaRef} requires ${param} in base units without magnitude scaling (got "${spec.raw}")`
+    }
+    if (pinnedCny && spec.currency !== 'CNY') {
+      return `${formulaRef} requires ${param} in base CNY (got "${spec.raw}")`
+    }
+    if (!pinnedCny) {
+      if (sharedCurrency && sharedCurrency !== spec.currency) {
+        return `${formulaRef} mismatched input currencies: ${sharedCurrency} vs ${param} (${spec.currency})`
+      }
+      sharedCurrency = spec.currency
+    }
+    if (param === 'monthly_fixed_cost' && spec.period !== 'month') {
+      return `${formulaRef} monthly_fixed_cost unit "${spec.raw}" must be monthly`
+    }
+    if ((param === 'capex' || param === 'unit_price') && spec.period !== null) {
+      return `${formulaRef} ${param} unit "${spec.raw}" must not carry a time period`
+    }
+  }
+  return null
+}
+
+function unitPaybackUnitError(formulaRef: string, inputUnits: Readonly<Record<string, unknown>>): string | null {
+  const moneyErr = unitPaybackMoneyError(
+    formulaRef,
+    inputUnits,
+    formulaRef === 'calc.unit_contribution_after_fixed.v1',
+  )
+  if (moneyErr) return moneyErr
+  const margin = parseUnitSpec(inputUnits.gross_margin)
+  if (margin.raw && !RATIO_UNIT_RE.test(margin.raw)) {
+    return `${formulaRef} gross_margin unit "${margin.raw}" must be a dimensionless ratio or percent`
+  }
+  for (const param of ['daily_units', 'operating_days'] as const) {
+    const spec = parseUnitSpec(inputUnits[param])
+    if (!spec.raw) continue
+    if (spec.currency !== null || spec.scale !== 'base') {
+      return `${formulaRef} requires ${param} as a base non-currency count (got "${spec.raw}")`
+    }
+    if (spec.period !== 'day') {
+      return `${formulaRef} ${param} unit "${spec.raw}" must be daily`
+    }
+  }
+  const targetMonths = parseUnitSpec(inputUnits.target_payback_months)
+  if (targetMonths.raw && (targetMonths.currency !== null || targetMonths.scale !== 'base' || targetMonths.period !== 'month')) {
+    return `${formulaRef} target_payback_months unit "${targetMonths.raw}" must be months`
+  }
+  return null
+}
+
+function runwayUnitError(formulaRef: string, inputUnits: Readonly<Record<string, unknown>>): string | null {
+  const cash = parseUnitSpec(inputUnits.cash)
+  const burn = parseUnitSpec(inputUnits.monthly_burn)
+  if (cash.raw && !cash.currency) return `${formulaRef} cash unit "${cash.raw}" does not name a currency`
+  if (burn.raw && !burn.currency) return `${formulaRef} monthly_burn unit "${burn.raw}" does not name a currency`
+  if (cash.currency && burn.currency && cash.currency !== burn.currency) {
+    return `${formulaRef} mismatched input currencies: cash (${cash.currency}) vs monthly_burn (${burn.currency})`
+  }
+  if ((cash.raw || burn.raw) && cash.scale !== burn.scale) {
+    return `${formulaRef} mismatched input unit scales: cash (${cash.scale}) vs monthly_burn (${burn.scale})`
+  }
+  if (burn.period && burn.period !== 'month') {
+    return `${formulaRef} monthly_burn unit "${burn.raw}" is not monthly`
+  }
+  if (cash.period !== null) {
+    return `${formulaRef} cash unit "${cash.raw}" must be a stock amount without a period`
+  }
+  return null
 }
 
 /** Return the unit mismatch reason for a formula invocation, or `null` when consistent. */
@@ -283,25 +470,8 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
     const problem = unitVocabularyError(unit)
     if (problem) return `${formulaRef} input ${param} ${problem}`
   }
-  if (formulaRef === 'calc.runway.v1') {
-    const cash = parseUnitSpec(inputUnits.cash)
-    const burn = parseUnitSpec(inputUnits.monthly_burn)
-    if (cash.raw && !cash.currency) return `${formulaRef} cash unit "${cash.raw}" does not name a currency`
-    if (burn.raw && !burn.currency) return `${formulaRef} monthly_burn unit "${burn.raw}" does not name a currency`
-    if (cash.currency && burn.currency && cash.currency !== burn.currency) {
-      return `${formulaRef} mismatched input currencies: cash (${cash.currency}) vs monthly_burn (${burn.currency})`
-    }
-    if ((cash.raw || burn.raw) && cash.scale !== burn.scale) {
-      return `${formulaRef} mismatched input unit scales: cash (${cash.scale}) vs monthly_burn (${burn.scale})`
-    }
-    if (burn.period && burn.period !== 'month') {
-      return `${formulaRef} monthly_burn unit "${burn.raw}" is not monthly`
-    }
-    if (cash.period !== null) {
-      return `${formulaRef} cash unit "${cash.raw}" must be a stock amount without a period`
-    }
-    return null
-  }
+  if (UNIT_PAYBACK_FORMULAS.has(formulaRef)) return unitPaybackUnitError(formulaRef, inputUnits)
+  if (formulaRef === 'calc.runway.v1') return runwayUnitError(formulaRef, inputUnits)
   const pinned = UNIT_MONEY_PIN[formulaRef]
   if (pinned) {
     const [param, expectedCurrency] = pinned

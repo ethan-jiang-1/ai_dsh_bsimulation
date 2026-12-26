@@ -111,6 +111,10 @@ test('WHAT_IF_FORMULAS stays isomorphic with src/lib/calc.mjs and safely refuses
     'calc.ltv.v1': { arpu: 232, margin: 0.65, lifetime_months: 18 },
     'calc.runway.v1': { cash: 600000, monthly_burn: 45000 },
     'calc.human_efficiency.v1': { revenue: 1250000, headcount: 14 },
+    'calc.unit_contribution_after_fixed.v1': { daily_units: 240, unit_price: 26, operating_days: 30, gross_margin: 0.64, monthly_fixed_cost: 75000 },
+    'calc.static_payback_months.v1': { capex: 850000, daily_units: 240, unit_price: 26, operating_days: 30, gross_margin: 0.64, monthly_fixed_cost: 75000 },
+    'calc.breakeven_daily_units.v1': { monthly_fixed_cost: 75000, unit_price: 26, operating_days: 30, gross_margin: 0.64 },
+    'calc.target_payback_daily_units.v1': { capex: 850000, monthly_fixed_cost: 75000, target_payback_months: 14, unit_price: 26, operating_days: 30, gross_margin: 0.64 },
   }
   for (const [ref, args] of Object.entries(samples)) {
     const clientFormula = WHAT_IF_FORMULAS[ref]
@@ -470,6 +474,10 @@ test('shared contracts and what-if helpers match lib/calc, decisions, and run-se
     'calc.ltv.v1': { arpu: 50, margin: 0.8, lifetime_months: 12 },
     'calc.runway.v1': { cash: 10000, monthly_burn: 2000 },
     'calc.human_efficiency.v1': { revenue: 100000, headcount: 10 },
+    'calc.unit_contribution_after_fixed.v1': { daily_units: 240, unit_price: 26, operating_days: 30, gross_margin: 0.64, monthly_fixed_cost: 75000 },
+    'calc.static_payback_months.v1': { capex: 850000, daily_units: 240, unit_price: 26, operating_days: 30, gross_margin: 0.64, monthly_fixed_cost: 75000 },
+    'calc.breakeven_daily_units.v1': { monthly_fixed_cost: 75000, unit_price: 26, operating_days: 30, gross_margin: 0.64 },
+    'calc.target_payback_daily_units.v1': { capex: 850000, monthly_fixed_cost: 75000, target_payback_months: 14, unit_price: 26, operating_days: 30, gross_margin: 0.64 },
   }
   for (const [id, spec] of Object.entries(SHARED_FORMULAS)) {
     const libFormula = FORMULAS[id]

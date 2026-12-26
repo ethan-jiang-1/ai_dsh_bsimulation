@@ -80,7 +80,9 @@ written from `reviewed` once H2 exists.
 
 Derived metrics: a `## Derived Metrics` row names a closed `formula_ref`
 (`calc.revenue.v1`, `calc.cac.v1`, `calc.ltv.v1`, `calc.runway.v1`,
-`calc.human_efficiency.v1`) and a
+`calc.human_efficiency.v1`, `calc.unit_contribution_after_fixed.v1`,
+`calc.static_payback_months.v1`, `calc.breakeven_daily_units.v1`,
+`calc.target_payback_daily_units.v1`) and a
 matching `scenarios/model.json` entry whose `inputs` map each parameter to a
 `B-*`. Run `bsim calc <run>`; the scenario gate recomputes and compares the
 JSON/Markdown output and unit. Do not hand-write a derived number.
