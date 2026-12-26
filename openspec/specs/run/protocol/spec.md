@@ -63,7 +63,7 @@ In headless mode, automated HITL answers SHALL be read strictly from the active 
 
 ### Requirement: H0 frame confirmation and Basis authorization gate entry into framed and simulated phases
 
-`bsim init` SHALL validate single-line `RUN.md ## Decision question` before creating a case; advancing to `framed` SHALL require latest `frame_run confirm` at `intake` with a non-placeholder question and complete frame. Advancing from `basis` to `simulated` SHALL require `basis_authorize approve` with `basis_digest` matching current `basisDigest` from an explicit `ask_user_question`.
+`bsim init` SHALL validate single-line `RUN.md ## Decision question` before creating a case; advancing to `framed` SHALL require latest `frame_run confirm` at `intake` (candidate-draft authorization defaults false) with a non-placeholder question and complete frame. Advancing from `basis` to `simulated` SHALL require `basis_authorize approve` matching current `basisDigest` from an explicit `ask_user_question`; missing, skipped, or timed-out answers SHALL append no row.
 
 #### Scenario: Structural question is validated, confirmed at H0, and read back verbatim
 

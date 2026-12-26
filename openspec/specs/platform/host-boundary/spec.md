@@ -129,7 +129,7 @@ The BizSim bundle SHALL set `locale.preference: zh`, `ui-chat` `transcriptView: 
 
 ### Requirement: The bundle purifies host developer chrome, code view, Office skills, Team UI, brand canvas, and Computer Use as overridable bases
 
-`cordis.patch.yml` SHALL disable the 23 non-BizSim host UI/developer chrome rows, `skill-office`, `ui-agent-team`, and `ui-brand-official`, and set `ui-settings` and `ui-cua` `config.enabled: false` as overridable bases while keeping business surfaces, runtime engines, `ui-open-in-app`, and DSH `0.3.0` default-off `fs-observation-policy` intact.
+`cordis.patch.yml` SHALL disable the 23 non-BizSim host UI/developer chrome rows, `skill-office`, `ui-agent-team`, and `ui-brand-official`, and set `ui-settings` and `ui-cua` `config.enabled: false` as overridable bases while keeping business surfaces, runtime engines, `ui-open-in-app`, and DSH `0.3.0` default-off `fs-observation-policy` intact. It SHALL NOT disable the `ui-cua` row or alter the platform provider configuration.
 
 #### Scenario: Composed profile sets ui-settings enabled false while user override and open-in-app stay active
 

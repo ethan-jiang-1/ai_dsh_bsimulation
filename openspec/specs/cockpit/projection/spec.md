@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the host-side read-only HTTP projection surface for BizSim Cockpit: unified projection store (`/bizsim/projection`), bounded process detail (`detail=process`), bounded Studio visuals (`detail=studio`), workspace run-settings read/write persistence (`_run-settings.json`), contained `FINAL.md` delivery route, and default BizSim workspace settings handling. Excludes browser UI rendering and client state management (`cockpit/ui`).
+Define the host-side read-only HTTP projection surface for BizSim Cockpit: unified projection store (`/bizsim/projection`), bounded process detail (`detail=process`), bounded Studio visuals (`detail=studio`), workspace run-settings read/write persistence (`_run-settings.json`), contained `FINAL.md` delivery route, and default BizSim workspace settings handling. Excludes browser UI rendering and client state management (`cockpit/workspace-ui`, `cockpit/live-ui`, `cockpit/decision-ui`).
 
 ## Requirements
 
