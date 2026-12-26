@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 type: Feature
+review: user
+reviewed: 2026-12-26
+reviewer: human:bowhead
+review_note: AC1: tests/lib/gates/basis-v13.e2e.ts (bsim basis --write, checkViewAgreement, v12 compat, 7f091153); AC2: tests/lib/method/basis-admission.e2e.ts + tests/lib/method/whatif-scenarios.e2e.ts (5-state admission, conditional_refs, multi-scenario calc/reconcile, ea52b5ba); AC3: tests/lib/gates/brief-v13-crosscheck.e2e.ts (4-way briefCrossCheck + --sync-facts, 943eca35); AC4: pnpm verify --strict-warnings 32/32 PASS + subagent audits 94717d86 & 44976157 APPROVED + human acceptance on 2026-12-26
 ---
 
 # Issue: 数字真源脊柱 v13：依据单源投影、what-if 多情景重算与简报四向对账（#11/#12/#1）
