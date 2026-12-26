@@ -49,6 +49,7 @@ import {
 } from '../dev/closeout-receipt.ts'
 import { findCard, linkCard, moveCard } from '../backlog/move.ts'
 import { field, isGenericPlaceholder, namedChangesOf, readCard, redGreenEvidence, reviewErrors, section } from '../backlog/card.ts'
+import { reviewBindingErrors } from './review-binding.ts'
 
 /** What a gate (or a test stub) reports back. */
 export interface GateOutcome {
@@ -82,6 +83,7 @@ export interface CloseoutOptions {
   reviewFn?: typeof reviewErrors | undefined
   changedFiles?: string[] | undefined
   carriedNotes?: Readonly<Record<string, string>> | undefined
+  isolated?: boolean | undefined
 }
 
 export interface CloseoutResult {
@@ -238,6 +240,7 @@ export function closeout(root: string, {
   reviewFn = reviewErrors,
   changedFiles,
   carriedNotes,
+  isolated = false,
 }: CloseoutOptions): CloseoutResult {
   if (!id) throw new Error('missing change id')
   if (close && !issue) throw new Error('--close needs --issue <card-id>')
@@ -293,6 +296,10 @@ export function closeout(root: string, {
   // immediately after `archiveFn`. Skipping only the pre-archive staleness
   // check avoids a Catch-22 when the author just updated `openspec/rejected/`
   // (e.g. moving an entry to `## Superseded` before archiving).
+  if (activeChange) {
+    const bindingErrors = reviewBindingErrors(root, id, { isolated })
+    if (bindingErrors.length > 0) throw new Error(`cannot archive ${id}: ${bindingErrors.join('; ')}`)
+  }
   const gate = activeChange && gateFn === checkOpenSpec
     ? checkOpenSpec(root, { skipArchiveIndex: true })
     : gateFn(root)
@@ -505,6 +512,7 @@ function main(): void {
       reviewed: flag(rest, '--reviewed'),
       reviewer: flag(rest, '--reviewer'),
       note: flag(rest, '--note'),
+      isolated,
       ...(changedFiles !== undefined ? { changedFiles } : {}),
     })
     process.stdout.write(`archived ${result.id}${result.issue ? `; card ${result.issue} ${result.closed ? 'closed' : 'linked'}` : ''}${result.already ? ' (already archived)' : ''}\n`)

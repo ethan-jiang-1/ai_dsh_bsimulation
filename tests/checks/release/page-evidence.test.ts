@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { ROOT } from '../../helpers/run.ts'
 import {
   computePageUiDigest,
+  pageUiDigestFiles,
   pageEvidenceProblems,
   PAGE_EVIDENCE_VERSION,
 } from '../../../checks/release/page-evidence.ts'
@@ -185,22 +186,33 @@ test('the page UI digest covers only client-visible artifacts, so a docs commit 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-ui-digest-'))
   try {
     const client = path.join(root, 'packages/bizsim-pack/src/client/screen.tsx')
+    const shared = path.join(root, 'packages/bizsim-pack/src/shared/contracts.ts')
     const docs = path.join(root, 'docs/guide.md')
     const locale = path.join(root, 'packages/bizsim-pack/locale/en.json')
-    for (const file of [client, docs, locale]) {
+    const tsconfig = path.join(root, 'packages/bizsim-pack/tsconfig.client.json')
+    for (const file of [client, shared, docs, locale, tsconfig]) {
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, 'v1\n')
     }
+    fs.writeFileSync(tsconfig, JSON.stringify({ include: ['src/client/**/*.tsx', 'src/shared/**/*.ts'] }))
     const before = computePageUiDigest(root)
     assert.match(before ?? '', /^[0-9a-f]{64}$/)
+    assert.ok(
+      pageUiDigestFiles(root).includes('packages/bizsim-pack/src/shared/contracts.ts'),
+      'the tsconfig.client include graph (client-imported shared TS) is part of the digest',
+    )
     fs.writeFileSync(docs, 'v2\n')
     fs.mkdirSync(path.join(root, 'openspec'), { recursive: true })
     fs.writeFileSync(path.join(root, 'openspec/change.md'), 'archive\n')
     assert.equal(computePageUiDigest(root), before)
+    fs.writeFileSync(shared, 'v2\n')
+    const sharedChanged = computePageUiDigest(root)
+    assert.notEqual(sharedChanged, before, 'editing client-imported shared TS must change the UI digest')
     fs.writeFileSync(client, 'v2\n')
-    assert.notEqual(computePageUiDigest(root), before)
+    const clientChanged = computePageUiDigest(root)
+    assert.notEqual(clientChanged, sharedChanged)
     fs.writeFileSync(locale, 'v2\n')
-    assert.notEqual(computePageUiDigest(root), before)
+    assert.notEqual(computePageUiDigest(root), clientChanged)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

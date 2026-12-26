@@ -893,3 +893,35 @@ test('isolatedWorktreeName stays within 64 chars for long change IDs and archive
   assert.match(src, /assertDocMapsGreen\(\{ root: guardRoot \}\)/, 'map-guard must run against the isolated guardRoot')
   assert.match(src, /cleanWorktree\(root, isolatedName\)/, 'isolated archive must clean up the worktree in finally')
 })
+
+test('closeout() enforces the review binding on the shared openspec:archive path for new changes', () => {
+  const root = tempRoot()
+  try {
+    write(root, 'openspec/changes/new-change/.openspec.yaml', 'schema: bizsim\ncreated: 2026-12-27\n')
+    write(root, 'openspec/changes/new-change/tasks.md', '# Tasks\n\n- [x] 1.1 x\n')
+    let archived = false
+    assert.throws(
+      () => runCloseout(root, {
+        id: 'new-change',
+        gateFn: gateOk,
+        indexFn: noIndex,
+        archiveFn: () => { archived = true },
+      }),
+      /missing review binding/,
+    )
+    assert.equal(archived, false)
+
+    write(root, 'openspec/changes/old-change/.openspec.yaml', 'schema: bizsim\ncreated: 2026-12-26\n')
+    write(root, 'openspec/changes/old-change/tasks.md', '# Tasks\n\n- [x] 1.1 x\n')
+    const oldResult = runCloseout(root, {
+      id: 'old-change',
+      gateFn: gateOk,
+      indexFn: noIndex,
+      archiveFn: () => { archived = true },
+    })
+    assert.equal(oldResult.id, 'old-change')
+    assert.equal(archived, true, 'a pre-cutoff change without a binding stays grandfathered')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

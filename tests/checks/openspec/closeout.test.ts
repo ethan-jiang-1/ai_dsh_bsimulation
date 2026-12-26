@@ -463,40 +463,40 @@ test('closeout CLI helpers support --status, --sync-record preservation, --revie
   }
 })
 
-test('review binding expires when code changes after the packet; legacy/isolated/bypass paths stay valid', () => {
+test('review binding expires when code changes after the packet; legacy and isolated paths stay valid', () => {
   const root = makeRepoFixture()
   const cleanEnv = { ...process.env }
   delete cleanEnv.CI
   try {
-    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }), [], 'no record is grandfathered')
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one'), [], 'no record on an old change is grandfathered')
     assert.equal(writeReviewBinding(root, 'chg-one'), reviewBindingPath(root, 'chg-one'))
-    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }), [])
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one'), [])
 
     write(root, 'tools/dev/sample.ts', 'export const ok = 3\n')
-    const expired = reviewBindingErrors(root, 'chg-one', { env: cleanEnv }).join('; ')
+    const expired = reviewBindingErrors(root, 'chg-one').join('; ')
     assert.match(expired, /review expired/)
     assert.match(expired, /review-packet chg-one/)
-    assert.throws(
-      () => applyCloseout(root, {
-        changeId: 'chg-one',
-        issue: 'issue-main',
-        review: 'skipped',
-        note: 'AC1: tools/dev/sample.ts',
-        skipSpecs: true,
-        base: null,
-        env: cleanEnv,
-        dryRun: true,
-      }),
-      /review expired/,
-    )
-    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: { ...cleanEnv, CI: 'true' } }), [])
-    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv, noCache: true }), [])
+    const applyOnce = (extra: Record<string, unknown> = {}) => applyCloseout(root, {
+      changeId: 'chg-one',
+      issue: 'issue-main',
+      review: 'skipped',
+      note: 'AC1: tools/dev/sample.ts',
+      skipSpecs: true,
+      base: null,
+      env: cleanEnv,
+      dryRun: true,
+      ...extra,
+    })
+    assert.throws(() => applyOnce(), /review expired/)
+    // Review binding is not a verification cache: --no-cache and CI do not bypass it.
+    assert.throws(() => applyOnce({ noCache: true }), /review expired/)
+    assert.throws(() => applyOnce({ env: { ...cleanEnv, CI: 'true' } }), /review expired/)
 
     // Re-running the review packet refreshes the binding to the new code.
     writeReviewBinding(root, 'chg-one')
-    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }), [])
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one'), [])
 
-    // A grandfathered record without a digest is accepted even after code moves.
+    // A grandfathered (old-change) record without a digest is accepted even after code moves.
     fs.writeFileSync(reviewBindingPath(root, 'chg-one'), JSON.stringify({
       version: 1,
       changeId: 'chg-one',
@@ -505,15 +505,65 @@ test('review binding expires when code changes after the packet; legacy/isolated
       recordedAt: '',
     }))
     write(root, 'tools/dev/sample.ts', 'export const ok = 4\n')
-    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }), [])
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one'), [])
 
     // --isolated compares the committed-scope digest, so a foreign untracked file does not expire it.
     writeReviewBinding(root, 'chg-one')
     write(root, 'packages/bizsim-pack/src/foreign.ts', 'export const foreign = true\n')
-    assert.ok(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }).length > 0)
-    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv, isolated: true }), [])
+    assert.ok(reviewBindingErrors(root, 'chg-one').length > 0)
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { isolated: true }), [])
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a change created on/after the cutoff must have a review binding; an uncomputable digest fails closed', () => {
+  const root = makeRepoFixture()
+  try {
+    const metaFile = path.join(root, 'openspec/changes/chg-one/.openspec.yaml')
+    fs.writeFileSync(metaFile, fs.readFileSync(metaFile, 'utf8').replace('created: 2026-12-22', 'created: 2026-12-27'))
+    assert.match(reviewBindingErrors(root, 'chg-one').join('; '), /missing review binding/)
+    assert.match(reviewBindingErrors(root, 'chg-one').join('; '), /review-packet chg-one/)
+    assert.throws(() => applyCloseout(root, {
+      changeId: 'chg-one',
+      issue: 'issue-main',
+      review: 'skipped',
+      note: 'AC1: tools/dev/sample.ts',
+      skipSpecs: true,
+      base: null,
+      dryRun: true,
+    }), /missing review binding/)
+
+    writeReviewBinding(root, 'chg-one')
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one'), [])
+
+    // A new change's binding without a digest is not grandfathered.
+    fs.writeFileSync(reviewBindingPath(root, 'chg-one'), JSON.stringify({
+      version: 1,
+      changeId: 'chg-one',
+      codeDigest: null,
+      committedCodeDigest: null,
+      recordedAt: '',
+    }))
+    assert.match(reviewBindingErrors(root, 'chg-one').join('; '), /records no codeDigest/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+
+  // A record that exists but cannot be compared (no git -> no current digest) must fail closed.
+  const noGit = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-review-binding-nogit-'))
+  try {
+    write(noGit, 'openspec/changes/chg-one/.openspec.yaml', 'schema: bizsim\ncreated: 2026-12-27\n')
+    write(noGit, 'openspec/changes/chg-one/review-binding.json', JSON.stringify({
+      version: 1,
+      changeId: 'chg-one',
+      codeDigest: 'a'.repeat(64),
+      committedCodeDigest: 'a'.repeat(64),
+      recordedAt: '',
+    }))
+    assert.match(reviewBindingErrors(noGit, 'chg-one').join('; '), /cannot be verified/)
+  } finally {
+    fs.rmSync(noGit, { recursive: true, force: true })
   }
 })
 

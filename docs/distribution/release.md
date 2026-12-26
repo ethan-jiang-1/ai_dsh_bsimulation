@@ -33,7 +33,7 @@ hash when the file is present, `engines.dsh`, and the page evidence. The evidenc
 lives at `runtime/reports/e2e/page-evidence.json` (gitignored, written by
 `pnpm test:page:dsh`): schema version, pinned host baseline, the observed `dsh --version`,
 the source commit and clean pack-tree state, the UI content digest of the client
-sources/locale/icon, every probe check, and timestamps. Current records are bound
+sources plus client-imported shared TS, locale, and icon, every probe check, and timestamps. Current records are bound
 to that UI digest, so a docs/archive commit that moves HEAD does not expire them
 while a changed client UI does; older v2 records without the digest are still read
 and keep their source-commit binding. `pnpm release:page-evidence` validates it

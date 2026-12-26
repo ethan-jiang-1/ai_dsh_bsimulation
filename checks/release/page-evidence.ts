@@ -41,6 +41,9 @@ export const PAGE_EVIDENCE_UI_PATHS = [
   'packages/bizsim-pack/locale',
   'packages/bizsim-pack/icon.svg',
 ] as const
+/** The real client build-input list: its include globs also cover client-imported shared TS. */
+export const PAGE_EVIDENCE_UI_TSCONFIG = 'packages/bizsim-pack/tsconfig.client.json'
+const PAGE_EVIDENCE_UI_SHARED = 'packages/bizsim-pack/src/shared/**/*.ts'
 
 export interface PageEvidenceOptions {
   /** Pinned host tag (`vendor/MANIFEST.json`); when set, the record must match it. */
@@ -77,17 +80,45 @@ function walkFiles(root: string, relDir: string, out: string[]): void {
 }
 
 /**
- * SHA-256 of the bytes that make up the client UI (client TS/TSX/CSS, locale
- * strings, icon). Only these paths participate, so changing docs, archives, or
- * server-side code leaves the digest untouched and page evidence stays valid.
+ * Files that make up the client UI: the client source tree (TS/TSX/CSS plus the
+ * asset directories) and the `tsconfig.client.json` include graph, which adds
+ * the client-imported shared TS runtime modules. Only these
+ * client-visible inputs participate, so docs, archives, and server-side code do
+ * not move the digest.
+ */
+export function pageUiDigestFiles(root: string): string[] {
+  const files: string[] = []
+  for (const rel of PAGE_EVIDENCE_UI_PATHS) walkFiles(root, rel, files)
+  const tsconfigFile = path.join(root, PAGE_EVIDENCE_UI_TSCONFIG)
+  if (fs.existsSync(tsconfigFile)) {
+    const parsed = JSON.parse(fs.readFileSync(tsconfigFile, 'utf8')) as { include?: unknown }
+    const include = Array.isArray(parsed.include)
+      ? parsed.include.filter((item): item is string => typeof item === 'string')
+      : []
+    const base = path.posix.dirname(PAGE_EVIDENCE_UI_TSCONFIG)
+    for (const pattern of include) {
+      for (const found of fs.globSync(path.posix.join(base, pattern), { cwd: root })) {
+        files.push(found.replaceAll('\\', '/'))
+      }
+    }
+  }
+  for (const found of fs.globSync(PAGE_EVIDENCE_UI_SHARED, { cwd: root })) {
+    files.push(found.replaceAll('\\', '/'))
+  }
+  return [...new Set(files)]
+    .filter(rel => !rel.endsWith('.md'))
+    .sort((a, b) => a.localeCompare(b))
+}
+
+/**
+ * SHA-256 of the bytes that make up the client UI (client TS/TSX/CSS, shared
+ * client modules, locale strings, icon). Only client-visible build inputs
+ * participate, so changing docs, archives, or server-side code leaves the
+ * digest untouched and page evidence stays valid.
  */
 export function computePageUiDigest(root: string): string | null {
   try {
-    const files: string[] = []
-    for (const rel of PAGE_EVIDENCE_UI_PATHS) walkFiles(root, rel, files)
-    const sorted = [...new Set(files)]
-      .filter(rel => !rel.endsWith('.md'))
-      .sort((a, b) => a.localeCompare(b))
+    const sorted = pageUiDigestFiles(root)
     const hash = crypto.createHash('sha256')
     hash.update('page-ui:1\0')
     for (const rel of sorted) {

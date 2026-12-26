@@ -22,6 +22,12 @@ const INDEX = 'README.md'
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const NEW_SECTION = '新归档'
 
+function isCalendarDate(value: string): boolean {
+  if (!DATE_RE.test(value)) return false
+  const stamp = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(stamp.getTime()) && stamp.toISOString().slice(0, 10) === value
+}
+
 export interface ArchiveResearchOptions {
   /** `YYYY-MM-DD`; defaults to today's local date. */
   date?: string | null | undefined
@@ -252,7 +258,7 @@ export function archiveResearch(
   if (!liveExists && !archiveExists) throw new Error(`research thread not found: ${slug}`)
 
   const date = options.date ?? localDate()
-  if (!DATE_RE.test(date)) throw new Error(`--date must be YYYY-MM-DD, got ${JSON.stringify(date)}`)
+  if (!isCalendarDate(date)) throw new Error(`--date must be a real YYYY-MM-DD date, got ${JSON.stringify(date)}`)
   const dryRun = options.dryRun === true
   const liveIndexFile = path.join(root, LIVE_SHELF, INDEX)
   const archiveIndexFile = path.join(root, ARCHIVE_SHELF, INDEX)
@@ -317,21 +323,31 @@ export function archiveResearch(
     writes.push({ file: archiveIndexFile, text: withArchiveRow(archiveIndex, slug, row).text })
   }
 
-  for (const entry of writes) changed.push(relativePath(root, entry.file))
-  changed.push(`${fromRel} -> ${toRel}`)
-  if (!dryRun) {
-    for (const entry of writes) fs.writeFileSync(entry.file, entry.text, 'utf8')
-    try {
-      execFileSync('git', ['mv', '--', fromRel, toRel], {
-        cwd: root,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-    } catch (error) {
-      throw new Error(`git mv ${fromRel} -> ${toRel} failed: ${errorMessageOf(error).trim()}`)
-    }
+  if (dryRun) {
+    for (const entry of writes) changed.push(relativePath(root, entry.file))
+    changed.push(`${fromRel} -> ${toRel}`)
+    return { slug, from: fromRel, to: toRel, moved: false, alreadyArchived: false, dryRun, changed }
   }
-  return { slug, from: fromRel, to: toRel, moved: !dryRun, alreadyArchived: false, dryRun, changed }
+  // Move first: if git mv refuses (untracked files, dirty index), no file has
+  // been edited yet and the live thread stays exactly as it was.
+  try {
+    execFileSync('git', ['mv', '--', fromRel, toRel], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  } catch (error) {
+    throw new Error(`git mv ${fromRel} -> ${toRel} failed: ${errorMessageOf(error).trim()}`)
+  }
+  for (const entry of writes) {
+    const target = entry.file.startsWith(`${liveDir}${path.sep}`)
+      ? path.join(archiveDir, path.relative(liveDir, entry.file))
+      : entry.file
+    fs.writeFileSync(target, entry.text, 'utf8')
+    changed.push(relativePath(root, target))
+  }
+  changed.push(`${fromRel} -> ${toRel}`)
+  return { slug, from: fromRel, to: toRel, moved: true, alreadyArchived: false, dryRun, changed }
 }
 
 function archivedRow(

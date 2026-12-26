@@ -98,6 +98,7 @@ test('research:archive moves the thread, fills the banner, updates both indexes 
   try {
     const slug = '2026-01-01-sample'
     const before = fs.readFileSync(path.join(root, '_backlog/research/README.md'), 'utf8')
+    assert.throws(() => archiveResearch(root, slug, { date: '2026-13-40' }), /real YYYY-MM-DD/)
 
     const dry = archiveResearch(root, 'sample', { date: '2026-01-03', dryRun: true })
     assert.equal(dry.dryRun, true)
@@ -160,6 +161,23 @@ test('research:archive rejects an unknown or ambiguous slug without touching fil
     assert.throws(() => archiveResearch(root, 'does-not-exist'), /not found/)
     assert.equal(fs.readFileSync(path.join(root, '_backlog/research/README.md'), 'utf8'), before)
     assert.equal(fs.existsSync(path.join(root, '_backlog/research/2026-01-01-sample')), true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('research:archive leaves the live thread untouched when git mv fails', () => {
+  const root = makeRepoFixture()
+  try {
+    fs.rmSync(path.join(root, '.git'), { recursive: true, force: true })
+    const title = path.join(root, '_backlog/research/2026-01-01-sample/README.md')
+    const index = path.join(root, '_backlog/research/README.md')
+    const beforeTitle = fs.readFileSync(title, 'utf8')
+    const beforeIndex = fs.readFileSync(index, 'utf8')
+    assert.throws(() => archiveResearch(root, '2026-01-01-sample', { date: '2026-01-03' }), /git mv/)
+    assert.equal(fs.readFileSync(title, 'utf8'), beforeTitle, 'no archive banner/link edit before the move succeeds')
+    assert.equal(fs.readFileSync(index, 'utf8'), beforeIndex)
+    assert.equal(fs.existsSync(path.join(root, '_backlog/_archive/research/2026-01-01-sample')), false)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
