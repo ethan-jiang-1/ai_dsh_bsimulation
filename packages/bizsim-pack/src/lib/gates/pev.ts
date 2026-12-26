@@ -1,16 +1,22 @@
 import path from 'node:path'
-import { SHELL_TOOLS as HOST_SHELL_TOOLS, WRITE_TOOLS as HOST_WRITE_TOOLS } from '../../host/trace-log.ts'
 import { planDigest } from '../digest.ts'
 import { comparisonSet, iterationNumber } from '../decisions.ts'
 import { caseFiles, type CaseFilesHandle } from '../read.ts'
 import { type DocumentTable } from '../document.ts'
 import { childSessionsForRun, type ChildSessionRecord } from '../trace.ts'
-import { describeSessionLookup, forEachSessionEvent, isSessionId, type SessionEventRecord } from '../session-log.ts'
+import { isSessionId } from '../session-log.ts'
 import { headerValue, sectionBody, sectionTable } from '../md.ts'
 import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
-import { shellWriteTargets } from '../shell.ts'
-import { asText, errorMessageOf, isRecord } from '../value.ts'
-import type { GateCheckResult } from './read-state.ts'
+import {
+  VALIDATE_PAYLOAD_HINT,
+  VALIDATE_REDIRECT_RE,
+  auditSessionMutatingCalls,
+  isValidateTarget,
+  matchedWriteTargets,
+  type MutatingTargetCall,
+} from '../tamper-audit.ts'
+import { asText, errorMessageOf } from '../value.ts'
+import type { GateCheckResult, ValidatorProvenance } from './read-state.ts'
 import { withGateData } from './gate-data.ts'
 
 const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'] as const
@@ -18,19 +24,29 @@ const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'] as
 /** The one candidate-lane path the run manual must document. */
 export const CANDIDATE_PEV_PATH = 'candidates/C*/pev/c/iter-<n>'
 
-interface MutatingValidateCall {
-  readonly tool: string
-  readonly payload: string
-  /** Absolute-ish paths a shell call writes, resolved against its workdir and `cd`s. */
-  readonly targets?: readonly string[]
-}
+const PEV_FLUFF_RE = new RegExp(
+  '^(?:ok|pass(?:ed)?|good|lgtm|done|verified(?:\\s+ok)?|looks\\s+good|all\\s+passed|n\\/a|tbd'
+  + '|已检查通过|检查通过|验证通过|通过|无问题|没问题|已核验|正常)[.。!！]*$',
+  'i',
+)
+const PEV_ANCHOR_RE = new RegExp([
+  '\\b(?:B|M|SRC|DEC|D|FC|SM|DP|CRUX)-\\d+\\b|\\bC\\d+\\b',
+  '|[a-z0-9_./-]+\\.(?:md|json|csv|tsv|xlsx|pdf|pptx|docx)\\b',
+  '|\\bbsim\\b|check\\s+--gate|formula_ref|gate\\s+[a-z]+',
+  '|\\d+(?:\\.\\d+)?\\s*(?:%|元|万|亿|月|年|天|倍|次)',
+  '|\\d+(?:\\.\\d+)?\\s*(?:x|k|m|b|usd|cny|rmb|months?|days?|years?|rows?|items?|hooks?)\\b',
+  '|[=≈<>±]\\s*-?\\d+(?:\\.\\d+)?',
+].join(''), 'i')
 
 interface LeadPevEvidenceCache {
   loaded: boolean
+  logPresent: boolean
   children: ChildSessionRecord[]
-  mutatingCalls: MutatingValidateCall[]
+  mutatingCalls: MutatingTargetCall[]
   logError: string | null
   logErrorReported: boolean
+  validatorFailed: boolean
+  tamperFailed: boolean
 }
 
 type PevLane =
@@ -134,6 +150,7 @@ function checkValidateEvidence(
   hookIds: ReadonlySet<string>,
   rel: string,
   errors: string[],
+  v14: boolean,
 ): { verdict: string | null; findingIds: Set<string> } {
   const verdict = readVerdict(validate)
   if (verdict && !['pass', 'fail', 'human_review_required'].includes(verdict)) {
@@ -159,7 +176,18 @@ function checkValidateEvidence(
       const result = cellText(cells, resultCol).toLowerCase()
       if (result !== 'pass' && result !== 'fail') errors.push(`${rel}: VALIDATE.md hook ${id || 'missing'} result ${result || 'missing'} is not pass|fail`)
       if (result === 'fail') failingHook = true
-      if (!cellText(cells, evidenceCol)) errors.push(`${rel}: VALIDATE.md hook ${id || 'missing'} has no evidence`)
+      const evidence = cellText(cells, evidenceCol)
+      if (!evidence) {
+        errors.push(`${rel}: VALIDATE.md hook ${id || 'missing'} has no evidence`)
+      } else if (v14) {
+        if (evidence.replace(/\s+/g, '').length < 8) {
+          errors.push(`${rel}: VALIDATE.md hook ${id || 'missing'} evidence is too short (min 8 non-space chars on v14+)`)
+        } else if (PEV_FLUFF_RE.test(evidence.trim())) {
+          errors.push(`${rel}: VALIDATE.md hook ${id || 'missing'} evidence "${evidence}" is generic fluff; cite a verifiable anchor`)
+        } else if (!PEV_ANCHOR_RE.test(evidence)) {
+          errors.push(`${rel}: VALIDATE.md hook ${id || 'missing'} evidence "${evidence}" lacks a verifiable anchor (ID, file, gate, or value)`)
+        }
+      }
     }
     for (const id of hookIds) {
       if (!resultIds.has(id)) errors.push(`${rel}: VALIDATE.md is missing a result for ${id}`)
@@ -254,161 +282,25 @@ function checkDispositions(
   }
 }
 
-const WRITE_TOOLS = new Set([
-  ...HOST_WRITE_TOOLS,
-  'multi_replace_file_content',
-  'patch',
-])
-const SHELL_TOOLS = new Set([...HOST_SHELL_TOOLS, 'shell', 'run_command', 'terminal'])
-const SHELL_REDIRECT_VALIDATE = /(?:^|[\s;|&(])(?:\d+|&)?>>?\s*(?!\/dev\/null\b)(?!&\d)["']?[^\s;|&"'`<>()]*?validate\.md\b/i
-const SHELL_MUTATE = new RegExp([
-  '(?:tee\\b|sed\\s+-i|perl\\b|python|ruby\\b',
-  '|\\bnode\\b[^\\n]*(?:\\s(?:-e|--eval|-p|--print)\\b|--input-type)',
-  '|\\bmv\\b|\\bcp\\b|\\brm\\b|\\bln\\b|\\binstall\\b|\\bdd\\b|\\btouch\\b|\\bchmod\\b',
-  '|\\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\\b)',
-].join(''), 'i')
-
-/** Bounded `for var in ...; do ... <write> "$var"; done` writes to VALIDATE.md. */
-function shellLoopValidateTargets(command: string): string[] {
-  const out: string[] = []
-  const writeVerb = /\b(?:cp|mv|tee|install|dd|touch|rm|ln|truncate|chmod|sed\s+-i|perl|python3?|ruby|node)\b/i
-  for (const match of command.matchAll(/\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+([^;]+);?\s*do\b([\s\S]*?)\bdone\b/g)) {
-    const name = match[1] ?? ''
-    const values = (match[2] ?? '').trim().split(/\s+/).map(value => value.replace(/^['"]|['"]$/g, ''))
-    const validateValues = values.filter(value => /(?:^|\/)validate\.md$/i.test(value))
-    if (validateValues.length === 0) continue
-    const body = match[3] ?? ''
-    const varRef = new RegExp(`["']?\\$(?:\\{${name}\\}|${name}(?![A-Za-z0-9_]))["']?`)
-    const redirectsVar = new RegExp(`(?:^|[\\s;|&(])(?:\\d+|&)?>>?\\s*["']?\\$\\{?${name}\\}?["']?`, 'i').test(body)
-    if (redirectsVar || (writeVerb.test(body) && varRef.test(body))) {
-      out.push(...validateValues)
-    }
-  }
-  return out
-}
-
-function toolInputText(input: unknown): string {
-  if (typeof input === 'string') return input
-  if (!isRecord(input)) return ''
-  return JSON.stringify(input)
-}
-
-function toolArguments(input: unknown): Record<string, unknown> | null {
-  if (isRecord(input)) return input
-  if (typeof input !== 'string' || !input.trim().startsWith('{')) return null
-  try {
-    const parsed: unknown = JSON.parse(input)
-    return isRecord(parsed) ? parsed : null
-  } catch (error) {
-    if (error instanceof SyntaxError) return null
-    throw error
-  }
-}
-
-function shellCommandText(rawInput: unknown, fallbackPayload: string): string {
-  const parsed = toolArguments(rawInput)
-  const obj: unknown = parsed ?? rawInput
-  if (typeof obj === 'string') return obj.replaceAll('\\', '/')
-  if (isRecord(obj)) {
-    const cmd = obj.command ?? obj.CommandLine
-    if (typeof cmd === 'string') return cmd.replaceAll('\\', '/')
-  }
-  return fallbackPayload
-}
-
-/** Normalize one target path to a case-relative `a/b` form. */
-function normalizeTargetPath(value: string): string {
-  const normalized = path.posix.normalize(value.replaceAll('\\', '/'))
-  return normalized.replace(/\/{2,}/g, '/')
-}
-
-/**
- * The paths a structured write tool names, normalized.
- *
- * The serialized payload is not a path: it is JSON, so a target written as
- * `pev/a/iter-1/./VALIDATE.md` never equals the literal lane path, and an
- * unrelated write whose *body* mentions the path is not a write to it (BUG-750).
- */
-function writeToolTargets(input: unknown): string[] {
-  const out: string[] = []
-  const record = toolArguments(input) ?? {}
-  // Tool schemas spell the target `file_path`, `path`, or `Path`; compare keys
-  // case-insensitively so a schema rename cannot silently un-target the audit.
-  const targetKeys = new Set(['file_path', 'filepath', 'path', 'file', 'target'])
-  for (const [key, value] of Object.entries(record)) {
-    if (!targetKeys.has(key.toLowerCase())) continue
-    if (typeof value === 'string' && value.trim() !== '') out.push(normalizeTargetPath(value.trim()))
-  }
-  const patchText = record.input ?? record.patch ?? record.diff
-  if (typeof patchText === 'string') {
-    for (const line of patchText.split('\n')) {
-      const match = /^\*\*\* (?:Add|Update|Delete) File:\s*(.+)$/.exec(line.trim())
-        ?? /^\*\*\* Move to:\s*(.+)$/.exec(line.trim())
-      if (match?.[1] !== undefined) out.push(normalizeTargetPath(match[1].trim()))
-    }
-  }
-  return out
-}
-
-function mutatingValidateToolCall(event: SessionEventRecord): MutatingValidateCall | null {
-  if (event.type !== 'tool/call') return null
-  const data = isRecord(event.data) ? event.data : {}
-  const msg = isRecord(data.message) ? data.message : {}
-  const name = asText(msg.name ?? data.name ?? data.tool).trim()
-  const lower = name.toLowerCase()
-  const rawInput = msg.input ?? msg.arguments ?? data.arguments ?? data.input ?? data.args
-  const payload = toolInputText(rawInput).replaceAll('\\', '/')
-  if (!/validate\.md/i.test(payload)) return null
-  const argRecord = toolArguments(rawInput)
-  const strReplaceCommand = argRecord?.command
-  if ((lower === 'str_replace_editor' && strReplaceCommand !== 'view')
-    || WRITE_TOOLS.has(lower)
-    || /^(write|edit|patch|replace)/.test(lower)) {
-    return { tool: name || 'write', payload, targets: writeToolTargets(argRecord ?? rawInput) }
-  }
-  if (SHELL_TOOLS.has(lower)) {
-    const cmdText = shellCommandText(rawInput, payload)
-    // A `workdir` or `cd` splits the path in the serialized payload; resolve the
-    // statement's real write targets so the attribution cannot be evaded (BUG-741).
-    const workdir = typeof argRecord?.workdir === 'string' && argRecord.workdir.trim() !== ''
-      ? argRecord.workdir.trim()
-      : ''
-    const targets = shellWriteTargets(cmdText, workdir)
-    // Only a call that writes *a* VALIDATE.md counts; a redirect elsewhere
-    // (`2>/dev/null`) must not turn a read into tampering.
-    const writesValidate = targets.some((target) => {
-      const normalized = target.replaceAll('\\', '/').replace(/\/{2,}/g, '/').toLowerCase()
-      return normalized.endsWith('/validate.md')
-    })
-    const loopTargets = shellLoopValidateTargets(cmdText)
-    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText) || writesValidate || loopTargets.length > 0) {
-      const resolvedLoopTargets = loopTargets.map(target => path.posix.resolve(workdir || '/', target))
-      return { tool: name || 'bash', payload, targets: [...targets, ...resolvedLoopTargets] }
-    }
-  }
-  return null
-}
-
 /** Load child sessions and Lead VALIDATE.md tampering calls once per checkPev run. */
 function loadLeadPevEvidence(runDir: string, sessionId: string, cache: LeadPevEvidenceCache): LeadPevEvidenceCache {
   if (cache.loaded) return cache
   cache.loaded = true
   cache.children = childSessionsForRun(runDir, sessionId)
-  const lookup = describeSessionLookup(sessionId)
-  if (!lookup.log) return cache
-  try {
-    forEachSessionEvent(lookup.log, (event) => {
-      const match = mutatingValidateToolCall(event)
-      if (match) cache.mutatingCalls.push(match)
-    })
-  } catch (error) {
-    cache.logError = errorMessageOf(error)
-  }
+  const audit = auditSessionMutatingCalls(sessionId, {
+    payloadHintRe: VALIDATE_PAYLOAD_HINT,
+    isCandidateTarget: isValidateTarget,
+    redirectRe: VALIDATE_REDIRECT_RE,
+  })
+  cache.logPresent = audit.logPresent
+  cache.logError = audit.logError
+  cache.mutatingCalls = audit.calls
   return cache
 }
 
 function checkLeadValidateTampering(cache: LeadPevEvidenceCache, rel: string, errors: string[]): void {
   if (cache.logError) {
+    cache.tamperFailed = true
     if (!cache.logErrorReported) {
       cache.logErrorReported = true
       errors.push(`lead session log unreadable: ${cache.logError}`)
@@ -417,20 +309,15 @@ function checkLeadValidateTampering(cache: LeadPevEvidenceCache, rel: string, er
   }
   const validateLower = `${rel}/VALIDATE.md`.replaceAll('\\', '/').toLowerCase()
   const laneLower = rel.replaceAll('\\', '/').toLowerCase()
-  let matchedTool: string | null = null
-  for (const call of cache.mutatingCalls) {
-    // Every mutation is attributed by its resolved write targets, never by the
-    // serialized payload: the payload names a *source* in `cp VALIDATE.md /tmp/x`
-    // (a read the BUG-586 matrix requires to pass) and names the file in the
-    // body of an unrelated write (BUG-741, BUG-750).
-    for (const target of call.targets ?? []) {
-      const normalized = path.posix.normalize(target.replaceAll('\\', '/')).toLowerCase()
-      if (normalized === validateLower || (normalized.endsWith('/validate.md') && normalized.includes(laneLower))) {
-        matchedTool = call.tool
-      }
-    }
+  const matched = matchedWriteTargets(
+    cache.mutatingCalls,
+    normalized => normalized === validateLower || (isValidateTarget(normalized) && normalized.includes(laneLower)),
+  )
+  const lastTarget = matched.targets[matched.targets.length - 1]
+  if (lastTarget) {
+    cache.tamperFailed = true
+    errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matched.toolByTarget.get(lastTarget) ?? 'write'})`)
   }
-  if (matchedTool) errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`)
 }
 
 function isValidatorOrigin(id: string): boolean {
@@ -457,8 +344,10 @@ function checkValidatorEvidence(
 ): void {
   const validatedBy = headerValue(validate, 'validated_by')
   if (!validatedBy) {
+    leadCache.validatorFailed = true
     errors.push(`${rel}: VALIDATE.md missing validated_by`)
   } else if (!isValidatorOrigin(validatedBy)) {
+    leadCache.validatorFailed = true
     errors.push(`${rel}: VALIDATE.md validated_by ${validatedBy} must be validator or a validator child session id`)
   }
   const configuredHome = (process.env.DSH_HOME || '').trim() || (process.env.BSIM_HOME || '').trim()
@@ -469,9 +358,15 @@ function checkValidatorEvidence(
   } else {
     const evidence = loadLeadPevEvidence(runDir, state.session_id, leadCache)
     const validators = evidence.children.filter(child => child.agentPreset === 'validator')
-    if (validators.some(child => child.unavailable)) errors.push(`${rel}: validator child session unavailable`)
-    if (validators.length === 0) errors.push(`${rel}: no validator child session for this run`)
-    else if (validatedBy && isSessionId(validatedBy) && !validators.some(child => child.id === validatedBy)) {
+    if (validators.some(child => child.unavailable)) {
+      leadCache.validatorFailed = true
+      errors.push(`${rel}: validator child session unavailable`)
+    }
+    if (validators.length === 0) {
+      leadCache.validatorFailed = true
+      errors.push(`${rel}: no validator child session for this run`)
+    } else if (validatedBy && isSessionId(validatedBy) && !validators.some(child => child.id === validatedBy)) {
+      leadCache.validatorFailed = true
       errors.push(`${rel}: validated_by ${validatedBy} is not a validator child`)
     }
     checkLeadValidateTampering(evidence, rel, errors)
@@ -483,6 +378,7 @@ function checkPevEvidence({
   iterDir,
   runDir,
   state,
+  v14,
   errors,
   notes,
   leadCache,
@@ -491,6 +387,7 @@ function checkPevEvidence({
   readonly iterDir: string
   readonly runDir: string
   readonly state: RunState
+  readonly v14: boolean
   readonly errors: string[]
   readonly notes: string[]
   readonly leadCache: LeadPevEvidenceCache
@@ -502,7 +399,7 @@ function checkPevEvidence({
   if (!files.exists(planFile) || !files.exists(validateFile) || !files.exists(dispositionFile)) return
   const hookIds = checkPlanHooks(files.read(planFile), rel, errors)
   const validate = files.read(validateFile)
-  const { verdict, findingIds } = checkValidateEvidence(validate, hookIds, rel, errors)
+  const { verdict, findingIds } = checkValidateEvidence(validate, hookIds, rel, errors, v14)
   checkDispositions(files.read(dispositionFile), findingIds, verdict, rel, errors)
   checkValidatorEvidence(validate, { state, runDir, rel, errors, notes, leadCache })
 }
@@ -530,6 +427,23 @@ function candidateLaneRequirementErrors(
   return []
 }
 
+function resolveValidatorProvenance(
+  inspected: number,
+  state: RunState,
+  leadCache: LeadPevEvidenceCache,
+): ValidatorProvenance | undefined {
+  if (inspected === 0) return undefined
+  const configuredHome = (process.env.DSH_HOME || '').trim() || (process.env.BSIM_HOME || '').trim()
+  if (!configuredHome) return 'unverified_no_home'
+  const verified = Boolean(state.session_id)
+    && leadCache.loaded
+    && leadCache.logPresent
+    && !leadCache.logError
+    && !leadCache.validatorFailed
+    && !leadCache.tamperFailed
+  return verified ? 'session_verified' : 'unverified_no_session'
+}
+
 /** Validate assessment and candidate PEV-A / PEV-C lanes, hooks, verdicts, and validator independence. */
 export const checkPev = withGateData(function checkPev(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
@@ -544,6 +458,7 @@ export const checkPev = withGateData(function checkPev(runDir: string): GateChec
   const version = effectiveStateSchemaVersion(runDir, state) ?? 0
   const v4 = version >= 4
   const v7 = version >= 7
+  const v14 = version >= 14
   const active = state.active_candidate
 
   const lanes: PevLane[] = [{ rel: 'pev/a', dir: path.join(runDir, 'pev/a'), kind: 'assessment' }]
@@ -574,7 +489,16 @@ export const checkPev = withGateData(function checkPev(runDir: string): GateChec
   let inspected = 0
   let candidateLanes = 0
   const inspectedMembers = new Set<string>()
-  const leadCache: LeadPevEvidenceCache = { loaded: false, children: [], mutatingCalls: [], logError: null, logErrorReported: false }
+  const leadCache: LeadPevEvidenceCache = {
+    loaded: false,
+    logPresent: false,
+    children: [],
+    mutatingCalls: [],
+    logError: null,
+    logErrorReported: false,
+    validatorFailed: false,
+    tamperFailed: false,
+  }
   for (const lane of lanes) {
     if (!files.exists(lane.dir)) continue
     const iters = files.list(lane.dir).filter(entry => entry.startsWith('iter-'))
@@ -599,7 +523,7 @@ export const checkPev = withGateData(function checkPev(runDir: string): GateChec
     for (const file of LANE_FILES) {
       if (!files.exists(path.join(iterDir, file))) errors.push(`missing ${lane.rel}/${newest}/${file}`)
     }
-    checkPevEvidence({ rel: `${lane.rel}/${newest}`, iterDir, runDir, state, errors, notes, leadCache })
+    checkPevEvidence({ rel: `${lane.rel}/${newest}`, iterDir, runDir, state, v14, errors, notes, leadCache })
     // The tamper rule is about the Lead's log, not about which iteration is
     // current: rewriting an earlier VALIDATE.md hides as much as rewriting the
     // newest one, and the contract has no "latest round only" clause (BUG-756).
@@ -668,11 +592,13 @@ export const checkPev = withGateData(function checkPev(runDir: string): GateChec
     errors.push('no PEV lane with iter-* (expected PEV-A or PEV-C)')
   }
   errors.push(...candidateLaneRequirementErrors(state, setMembers, active, candidateLanes))
+  const validatorProvenance = resolveValidatorProvenance(inspected, state, leadCache)
   const allNotes = [...new Set(notes)]
   if (superseded.length > 0) allNotes.push(`superseded candidate lanes ignored: ${superseded.join(', ')}`)
   return {
     ok: errors.length === 0,
     errors,
     ...(allNotes.length > 0 ? { note: allNotes.join('; ') } : {}),
+    ...(validatorProvenance !== undefined ? { validator_provenance: validatorProvenance } : {}),
   }
 })

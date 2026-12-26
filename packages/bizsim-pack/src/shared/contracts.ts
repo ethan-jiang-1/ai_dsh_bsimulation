@@ -363,6 +363,7 @@ export interface ProjectionData {
   legacy?: boolean | undefined
   session?: string | undefined
   observed_at?: string | undefined
+  has_deterministic_calc?: boolean | undefined
   simulation?: {
     method?: string | null | undefined
     method_version?: number | null | undefined

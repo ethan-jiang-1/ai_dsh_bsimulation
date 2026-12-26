@@ -435,7 +435,7 @@ test('PEV-C VALIDATE template pev-validate skill and validator preset include PL
     fs.writeFileSync(path.join(runDir, 'pev/a/iter-1/EXECUTE.md'), '# Exec\n\n- ok\n', 'utf8')
     fs.writeFileSync(
       path.join(runDir, 'pev/a/iter-1/VALIDATE.md'),
-      `# VALIDATE\n\n- source_iteration: ${st.iteration}\n- source_basis_digest: ${st.basis_digest}\n- validated_by: validator\n\nvalidation_verdict: pass\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | pass | ok |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`,
+      `# VALIDATE\n\n- source_iteration: ${st.iteration}\n- source_basis_digest: ${st.basis_digest}\n- validated_by: validator\n\nvalidation_verdict: pass\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | pass | basis/basis.json B-001 = 100 EUR |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`,
       'utf8',
     )
     fs.writeFileSync(path.join(runDir, 'pev/a/iter-1/DISPOSITION.md'), '# Disp\n\n## Next\n\ndone\n', 'utf8')
@@ -457,7 +457,7 @@ test('PEV-C VALIDATE template pev-validate skill and validator preset include PL
       .replaceAll('<n>', String(st.iteration))
       .replace('<64-hex>', planSha)
       .replace('pass | fail', 'pass')
-      .replace('| H-001 |  |  |', '| H-001 | pass | ok |')
+      .replace('| H-001 |  |  |', '| H-001 | pass | candidates/C1/PLAN.md verified via bsim |')
     fs.writeFileSync(path.join(runDir, 'candidates/C1/pev/c/iter-1/VALIDATE.md'), filled, 'utf8')
     fs.writeFileSync(path.join(runDir, 'candidates/C1/pev/c/iter-1/DISPOSITION.md'), '# Disp\n\n## Next\n\ndone\n', 'utf8')
     const res = checkPev(runDir)

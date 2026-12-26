@@ -160,6 +160,7 @@ export interface RunProjection {
   readonly decisions: ProjectionDecisionRow[]
   readonly feedback_notes: ProjectionFeedbackNotes
   readonly materials: ProjectionMaterialsReadability | null
+  readonly has_deterministic_calc: boolean
   readonly errors: string[]
   /**
    * The subset of `errors` caused by an artifact that could not be read
@@ -707,6 +708,37 @@ function refusal(runDir: string, errors: string[], state: { readonly status?: st
 /** The one renderable-run predicate (re-exported from `host/workspace.ts`). */
 export { isRunDir }
 
+function computeHasDeterministicCalc(runDir: string, brief: unknown): boolean {
+  const changes = isRecord(brief) && Array.isArray(brief.change) ? brief.change.filter(isRecord) : []
+  if (changes.length > 0 && changes.every(row => (
+    row.not_computed === true || (typeof row.not_computed === 'string' && row.not_computed.trim() !== '')
+  ))) {
+    return false
+  }
+  const modelRes = readJsonObject(runDir, 'scenarios/model.json')
+  if (modelRes.ok) {
+    const model = modelRes.value
+    if (typeof model.derived_not_applicable_reason === 'string' && model.derived_not_applicable_reason.trim() !== '') {
+      return false
+    }
+    const hasDerivedOutput = Array.isArray(model.derived) && model.derived.some(
+      row => isRecord(row) && typeof row.output === 'number' && Number.isFinite(row.output),
+    )
+    const hasScenarioOutput = Array.isArray(model.scenarios) && model.scenarios.some(
+      row => isRecord(row) && isRecord(row.outputs) && Object.values(row.outputs).some(v => typeof v === 'number' && Number.isFinite(v)),
+    )
+    if (hasDerivedOutput || hasScenarioOutput) return true
+  }
+  const tsRes = readJsonObject(runDir, 'scenarios/timeseries.json')
+  if (tsRes.ok) {
+    const strategies = Array.isArray(tsRes.value.strategies) ? tsRes.value.strategies : []
+    if (strategies.some(s => isRecord(s) && isRecord(s.computed) && Array.isArray(s.computed.series) && s.computed.series.length > 0)) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * Read-only v2 projection: the brief plus the evidence around it. It reads only
  * known bundle files, writes nothing, and never scans a runs root.
@@ -807,6 +839,7 @@ export function buildProjection(runDir: string): RunProjection {
     decisions: enriched.decisions,
     feedback_notes: enriched.feedback_notes,
     materials: enriched.materials,
+    has_deterministic_calc: computeHasDeterministicCalc(runDir, brief),
     errors,
     readErrors: readFailures,
   }

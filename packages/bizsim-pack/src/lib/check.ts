@@ -9,7 +9,7 @@ import { checkPanel } from './gates/panel.ts'
 import { checkPev } from './gates/pev.ts'
 import { checkPlan } from './gates/plan.ts'
 import { GATE_MIN_SCHEMA, gateApplies } from './gates/phase-gates.ts'
-import { runSchemaVersion, type GateCheckResult } from './gates/read-state.ts'
+import { runSchemaVersion, type GateCheckResult, type ValidatorProvenance } from './gates/read-state.ts'
 import { checkRecord } from './gates/record.ts'
 import { checkReview } from './gates/review.ts'
 import { checkScenario } from './gates/scenario.ts'
@@ -72,6 +72,7 @@ export interface RunGateResult {
   readonly note?: string | undefined
   readonly readiness?: unknown
   readonly digest?: string | null | undefined
+  readonly validator_provenance?: ValidatorProvenance | undefined
   readonly parts?: NamedGateResult[] | undefined
   readonly name?: string | undefined
 }

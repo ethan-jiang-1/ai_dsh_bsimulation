@@ -456,7 +456,7 @@ function writeCandidateLane(runDir: string, candidate: string): void {
     '- source_set: PLAN.md',
   ].join('\n')
   const plan = `# PLAN\n\n${headers}\n\n## Hooks\n\n| hook_id | check | required evidence | pass condition |\n|---|---|---|---|\n| H-001 | artifact exists | the artifact | non-empty |\n`
-  const validate = `# VALIDATE\n\n${headers}\n\nvalidation_verdict: pass\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | pass | the artifact was read |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`
+  const validate = `# VALIDATE\n\n${headers}\n\nvalidation_verdict: pass\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | pass | basis/basis.json B-001 verified via bsim check |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`
   const disposition = '# DISPOSITION\n\n## Disposition\n\n| finding_id | disposition | reason | landing |\n|---|---|---|---|\n\n## Next\n\n- advance\n'
   fs.writeFileSync(path.join(lane, 'PLAN.md'), plan, 'utf8')
   fs.writeFileSync(path.join(lane, 'EXECUTE.md'), '# EXECUTE\n', 'utf8')

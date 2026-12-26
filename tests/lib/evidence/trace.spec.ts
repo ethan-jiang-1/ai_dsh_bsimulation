@@ -341,10 +341,16 @@ test('trace gate requires a validator child in a stress_test run', () => {
   const workspace = root
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'))
   writeSessionLog(home, 'session-missing-0001', workspace, runDir, {
-    catalogs: ['session-analyst-0001', 'session-critic-0001', 'session-panelist-0001'],
+    catalogs: ['session-analyst-0001', 'session-critic-0001', 'session-panelist-0001', 'session-panelist-0002', 'session-panelist-0003'],
   })
-  for (const preset of ['analyst', 'critic', 'panelist']) {
-    writeSessionLog(home, `session-${preset}-0001`, workspace, runDir, {
+  for (const [id, preset] of [
+    ['session-analyst-0001', 'analyst'],
+    ['session-critic-0001', 'critic'],
+    ['session-panelist-0001', 'panelist'],
+    ['session-panelist-0002', 'panelist'],
+    ['session-panelist-0003', 'panelist'],
+  ] as const) {
+    writeSessionLog(home, id, workspace, runDir, {
       parentSession: 'session-missing-0001',
       origin: 'subagent',
       delegationDepth: 1,
@@ -741,6 +747,13 @@ test('trace gate rejects crashed, stalled, and zero-output child subagents inste
     for (const preset of ['critic', 'panelist', 'validator']) {
       writeRawChild(stalled.home, `session-${preset}-0001`, preset, stalled.root, stalled.runDir, [
         { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: `${preset} done` }] } } },
+        { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      ])
+    }
+    for (const extra of ['session-panelist-0002', 'session-panelist-0003']) {
+      appendCatalogEntry(stalled.home, 'session-missing-0001', extra)
+      writeRawChild(stalled.home, extra, 'panelist', stalled.root, stalled.runDir, [
+        { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'panelist done' }] } } },
         { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
       ])
     }

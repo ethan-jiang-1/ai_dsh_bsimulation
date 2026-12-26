@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { verifyRecordedHumanDecisions } from '../ask-receipt.ts'
 import { canonicalPath } from '../paths.ts'
 import { caseFiles } from '../read.ts'
 import {
@@ -8,9 +9,18 @@ import {
   summarizeSessionLog,
   type SessionSummary,
 } from '../session-log.ts'
-import { readState, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
+import {
+  VERDICT_PAYLOAD_HINT,
+  VERDICT_REDIRECT_RE,
+  auditSessionMutatingCalls,
+  isVerdictTarget,
+  matchedWriteTargets,
+  targetBasename,
+} from '../tamper-audit.ts'
 import { childSessionsForRun, type ChildSessionRecord } from '../trace.ts'
 import { asText, errorMessageOf } from '../value.ts'
+import { checkPev } from './pev.ts'
 import type { GateCheckResult } from './read-state.ts'
 import { gateData } from './gate-data.ts'
 
@@ -58,6 +68,78 @@ function completedChildPresets(childSessions: readonly ChildSessionRecord[], err
     if (child.agentPreset) completed.add(child.agentPreset)
   }
   return completed
+}
+
+function hasAnyPevLane(runDir: string, files: ReturnType<typeof caseFiles>): boolean {
+  const pevA = path.join(runDir, 'pev/a')
+  if (files.exists(pevA) && files.list(pevA).some(name => name.startsWith('iter-'))) return true
+  const cands = path.join(runDir, 'candidates')
+  if (files.exists(cands)) {
+    for (const id of files.list(cands)) {
+      const pevC = path.join(cands, id, 'pev/c')
+      if (files.exists(pevC) && files.list(pevC).some(name => name.startsWith('iter-'))) return true
+    }
+  }
+  return false
+}
+
+function checkV14TraceIntegrity(
+  runDir: string,
+  state: RunState,
+  files: ReturnType<typeof caseFiles>,
+  childSessions: readonly ChildSessionRecord[],
+  errors: string[],
+): void {
+  errors.push(...verifyRecordedHumanDecisions(runDir, state))
+  const fullReview = state.run_type === 'decision_review' || state.run_type === 'stress_test'
+  if (!fullReview) return
+
+  const verdictsDir = path.join(runDir, 'panel/verdicts')
+  const verdictFiles = files.exists(verdictsDir)
+    ? files.list(verdictsDir).filter(name => name.toLowerCase().endsWith('.json'))
+    : []
+  const completedPanelists = childSessions.filter(
+    child => !child.unavailable && child.agentPreset === 'panelist' && child.lastTurnOutcome === 'end' && child.hasAssistantText,
+  )
+  const requiredPanelists = Math.max(3, verdictFiles.length)
+  if (completedPanelists.length < requiredPanelists) {
+    errors.push(
+      `v14 panel independence requires at least ${requiredPanelists} completed panelist child session(s) `
+      + `(found ${completedPanelists.length} for ${verdictFiles.length} verdict file(s))`,
+    )
+  }
+  const auditOpts = { payloadHintRe: VERDICT_PAYLOAD_HINT, isCandidateTarget: isVerdictTarget, redirectRe: VERDICT_REDIRECT_RE }
+  if (state.session_id) {
+    const leadAudit = auditSessionMutatingCalls(state.session_id, auditOpts)
+    if (leadAudit.logError) {
+      errors.push(`lead session log unreadable during verdict tamper audit: ${leadAudit.logError}`)
+    } else {
+      const leadWrites = matchedWriteTargets(leadAudit.calls, isVerdictTarget)
+      for (const target of leadWrites.targets) {
+        errors.push(`Lead session directly modified panel verdict ${targetBasename(target)} (${leadWrites.toolByTarget.get(target) ?? 'write'})`)
+      }
+    }
+  }
+  for (const panelist of completedPanelists) {
+    const seatAudit = auditSessionMutatingCalls(panelist.id, auditOpts)
+    if (seatAudit.logError) {
+      errors.push(`panelist child ${panelist.id} log unreadable during verdict tamper audit: ${seatAudit.logError}`)
+      continue
+    }
+    const writes = matchedWriteTargets(seatAudit.calls, isVerdictTarget)
+    const distinctVerdicts = new Set(writes.targets.map(targetBasename))
+    if (distinctVerdicts.size > 1) {
+      errors.push(`panelist child ${panelist.id} wrote multiple verdict files (${[...distinctVerdicts].sort().join(', ')})`)
+    }
+  }
+  const pevApplies = hasAnyPevLane(runDir, files) || ['reviewed', 'candidates', 'validated', 'closed'].includes(state.phase)
+  if (pevApplies) {
+    const pevRes = checkPev(runDir)
+    if (!pevRes.ok || pevRes.validator_provenance !== 'session_verified') {
+      const prov = pevRes.validator_provenance ?? 'missing'
+      errors.push(`v14 trace requires passing PEV with validator_provenance=session_verified (ok=${pevRes.ok}, prov=${prov})`)
+    }
+  }
 }
 
 /** Verify the run's DSH session link, Lead log, goal, and required subagent traces. */
@@ -142,6 +224,9 @@ function checkTraceInner(runDir: string): GateCheckResult {
     : ['analyst', 'critic']
   for (const preset of required) {
     if (!completedPresets.has(preset)) errors.push(`full run missing ${preset} child`)
+  }
+  if ((effectiveStateSchemaVersion(runDir, state) ?? 0) >= 14) {
+    checkV14TraceIntegrity(runDir, state, files, childSessions, errors)
   }
   const notes: string[] = []
   if (childSessions.length > 0) notes.push(`child sessions: ${childSessions.length}`)

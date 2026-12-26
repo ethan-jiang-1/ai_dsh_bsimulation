@@ -14,7 +14,8 @@ import {
   type PresentWatermark,
 } from './present-receipt.ts'
 import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
-import { mutateStateWithAudit, readState, type RunState } from './state.ts'
+import { checkPev } from './gates/pev.ts'
+import { effectiveStateSchemaVersion, mutateStateWithAudit, readState, type RunState } from './state.ts'
 import { traceSummaryDocument } from './trace.ts'
 import { assertNever } from '../shared/contracts.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
@@ -184,6 +185,14 @@ function assertReceiptAfterInvalidation(
   }
 }
 
+function assertReadableLogPevProvenance(runDir: string, state: RunState): void {
+  if ((effectiveStateSchemaVersion(runDir, state) ?? 0) < 14 || state.run_type === 'quick_review') return
+  const pev = checkPev(runDir)
+  if (!pev.ok || pev.validator_provenance !== 'session_verified') {
+    fail(runDir, 'cannot publish: passing PEV with validator provenance session_verified is required against the readable session log')
+  }
+}
+
 function publishFromSessionLog(
   runDir: string,
   state: RunState,
@@ -219,6 +228,7 @@ function publishFromSessionLog(
           + 'the receipt seq must name a deliverables/presented event for this session, and a shared call id must match',
       )
     }
+    assertReadableLogPevProvenance(runDir, state)
     return accept(runDir, 'session log', state)
   }
   const found = scan(
@@ -255,6 +265,7 @@ function publishFromSessionLog(
         + `for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
     )
   }
+  assertReadableLogPevProvenance(runDir, state)
   return accept(runDir, 'session log', state)
 }
 

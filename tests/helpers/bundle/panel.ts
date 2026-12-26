@@ -73,7 +73,7 @@ export function writePevLane(runDir: string, laneRel: string, iteration: number 
     : `- source_iteration: ${state.iteration}\n- source_basis_digest: ${state.basis_digest ?? 'TBD'}\n- validated_by: validator`
   const plan = `# PLAN\n\n${headers}\n\n## Hooks\n\n| hook_id | check | required evidence | pass condition |\n|---|---|---|---|\n| H-001 | artifact exists | the validated artifact | non-empty |\n`
   const hookResult = verdict === 'pass' ? 'pass' : 'fail'
-  const validate = `# VALIDATE\n\n${headers}\n\nvalidation_verdict: ${verdict}\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | ${hookResult} | the artifact was read |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`
+  const validate = `# VALIDATE\n\n${headers}\n\nvalidation_verdict: ${verdict}\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | ${hookResult} | basis/basis.json B-001 verified via bsim check |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`
   const disposition = `# DISPOSITION\n\n## Disposition\n\n| finding_id | disposition | reason | landing |\n|---|---|---|---|\n\n## Next\n\n- ${verdict === 'pass' ? 'advance' : 'repair or escalate; block on exhaustion'}\n`
   fs.writeFileSync(path.join(lane, 'PLAN.md'), plan, 'utf8')
   fs.writeFileSync(path.join(lane, 'EXECUTE.md'), '# EXECUTE\n', 'utf8')

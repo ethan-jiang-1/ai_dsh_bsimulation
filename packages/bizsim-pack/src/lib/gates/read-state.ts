@@ -3,6 +3,8 @@ import { readState, type RunState } from '../state.ts'
 import { errorMessageOf } from '../value.ts'
 import { declaredRecordVersion } from './record.ts'
 
+export type ValidatorProvenance = 'session_verified' | 'unverified_no_home' | 'unverified_no_session'
+
 export interface GateCheckResult {
   readonly ok: boolean
   readonly errors: string[]
@@ -11,6 +13,7 @@ export interface GateCheckResult {
   readonly readiness?: unknown
   readonly digest?: string | null | undefined
   readonly crossCheck?: unknown
+  readonly validator_provenance?: ValidatorProvenance | undefined
 }
 
 export type ReadRunStateResult =
