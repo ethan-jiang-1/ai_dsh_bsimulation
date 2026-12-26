@@ -16,9 +16,19 @@ import { canonicalPath, dshHomeRoots, insidePath, packRoot } from './paths.ts'
 import { assertWorkspace, runSetDir } from './workspace.ts'
 import { ensureRunsDir } from './case-create.ts'
 import { parseJsonObject } from './read.ts'
-import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from './ingest-ooxml.ts'
+import {
+  compactIngestSignals,
+  deriveIngestFileNotices,
+  type IngestFileRecord,
+  type IngestFileSignals,
+  type IngestResult,
+  type IngestSummary,
+} from '../shared/ingest-contract.ts'
+import { extractDocxResult, extractPptxMarkdown, extractXlsxMarkdown } from './ingest-ooxml.ts'
 import { extractPdfText } from './ingest-pdf.ts'
 import { errorCodeOf } from './value.ts'
+
+export type { IngestFileRecord, IngestFileSignals, IngestResult, IngestSummary }
 
 export const STANDALONE_EXTENSIONS = new Set(['.md', '.markdown', '.txt', '.docx', '.pptx', '.pdf'])
 const EXCEL_EXTENSIONS = new Set(['.xlsx', '.xls', '.xlsm', '.xlsb', '.csv', '.tsv'])
@@ -39,42 +49,6 @@ export const INGEST_LIMITS: IngestLimits = {
   maxFileBytes: 20 * 1024 * 1024,
   maxTotalBytes: 50 * 1024 * 1024,
   maxAssembledChars: 400_000,
-}
-
-export interface IngestFileRecord {
-  readonly relPath: string
-  readonly format?: string | undefined
-  readonly status: string
-  readonly reason?: string | undefined
-  readonly bytes?: number | undefined
-  readonly sha256?: string | undefined
-  readonly rawRel?: string | undefined
-  readonly extractedRel?: string | undefined
-  readonly pageCount?: number | undefined
-  readonly charCount?: number | undefined
-  readonly slideCount?: number | undefined
-  readonly sheetCount?: number | undefined
-  readonly truncated?: boolean | undefined
-  readonly rawOnly?: boolean | undefined
-}
-
-export interface IngestSummary {
-  readonly total: number
-  readonly converted: number
-  readonly scannedPdf: number
-  readonly skipped: number
-}
-
-export interface IngestResult {
-  readonly inboxId: string
-  readonly inboxRel: string
-  readonly manifestRel: string
-  readonly bpRel: string
-  readonly mode: 'file' | 'directory'
-  readonly sourceName: string
-  readonly summary: IngestSummary
-  readonly warnings: string[]
-  readonly files: IngestFileRecord[]
 }
 
 export interface IngestError extends Error {
@@ -222,10 +196,11 @@ interface ConversionMeta {
   readonly sheetCount?: number
   readonly truncated?: boolean
   readonly rawOnly?: boolean
+  readonly signals?: IngestFileSignals | undefined
 }
 
 interface ConversionResult {
-  readonly status: 'converted' | 'empty_document' | 'scanned_pdf' | 'encrypted_pdf'
+  readonly status: 'converted' | 'raw_only' | 'empty_document' | 'scanned_pdf' | 'encrypted_pdf'
   readonly format: string
   readonly markdown: string
   readonly meta: ConversionMeta
@@ -237,16 +212,17 @@ function convertSupportedBuffer(buf: Buffer, ext: string, relPath: string): Conv
     return { status: 'converted', format: ext.slice(1), markdown: `${text.trim()}\n`, meta: {} }
   }
   if (ext === '.docx') {
-    const markdown = extractDocxMarkdown(buf)
+    const { markdown, signals } = extractDocxResult(buf)
     return markdown.trim().length === 0
-      ? { status: 'empty_document', format: 'docx', markdown: '', meta: {} }
-      : { status: 'converted', format: 'docx', markdown, meta: {} }
+      ? { status: 'empty_document', format: 'docx', markdown: '', meta: { ...(signals ? { signals } : {}) } }
+      : { status: 'converted', format: 'docx', markdown, meta: { ...(signals ? { signals } : {}) } }
   }
   if (ext === '.pptx') {
-    const { markdown, slideCount } = extractPptxMarkdown(buf)
+    const { markdown, slideCount, signals } = extractPptxMarkdown(buf)
+    const meta: ConversionMeta = { slideCount, ...(signals ? { signals } : {}) }
     return markdown.trim().length === 0
-      ? { status: 'empty_document', format: 'pptx', markdown: '', meta: { slideCount } }
-      : { status: 'converted', format: 'pptx', markdown, meta: { slideCount } }
+      ? { status: 'empty_document', format: 'pptx', markdown: '', meta }
+      : { status: 'converted', format: 'pptx', markdown, meta }
   }
   if (ext === '.pdf') {
     const pdf = extractPdfText(buf)
@@ -254,7 +230,12 @@ function convertSupportedBuffer(buf: Buffer, ext: string, relPath: string): Conv
       return { status: 'scanned_pdf', format: 'pdf', markdown: '', meta: { pageCount: pdf.pageCount, charCount: pdf.charCount } }
     }
     if (pdf.status === 'encrypted_pdf') return { status: 'encrypted_pdf', format: 'pdf', markdown: '', meta: {} }
-    return { status: 'converted', format: 'pdf', markdown: pdf.text, meta: { pageCount: pdf.pageCount, charCount: pdf.charCount } }
+    return {
+      status: 'converted',
+      format: 'pdf',
+      markdown: pdf.text,
+      meta: { pageCount: pdf.pageCount, charCount: pdf.charCount, ...(pdf.signals ? { signals: pdf.signals } : {}) },
+    }
   }
   throw ingestError('unsupported_format', `unsupported file extension: ${ext}`)
 }
@@ -337,8 +318,12 @@ function escapeGfmCell(value: string): string {
 
 function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: string): ConversionResult {
   if (ext === '.xlsx' || ext === '.xlsm') {
-    const { markdown, sheetCount, truncated } = extractXlsxMarkdown(buf)
-    const meta = truncated ? { sheetCount, truncated: true } : { sheetCount }
+    const { markdown, sheetCount, truncated, signals } = extractXlsxMarkdown(buf)
+    const meta: ConversionMeta = {
+      sheetCount,
+      ...(truncated ? { truncated: true } : {}),
+      ...(signals ? { signals } : {}),
+    }
     return markdown.trim().length === 0
       ? { status: 'empty_document', format: ext.slice(1), markdown: '', meta }
       : { status: 'converted', format: ext.slice(1), markdown, meta }
@@ -355,7 +340,7 @@ function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: strin
       `| ${Array.from({ length: width }, () => '---').join(' | ')} |`,
       ...rows.slice(1).map(r => `| ${pad(r).join(' | ')} |`),
     ]
-    if (truncated) lines.push('', `> Truncated to first ${MAX_DELIMITED_ROWS} rows; full workbook preserved in raw/.`)
+    if (truncated) lines.push('', `> Truncated to first ${MAX_DELIMITED_ROWS} rows; supply remaining rows from the original file if needed.`)
     return {
       status: 'converted',
       format: ext.slice(1),
@@ -363,9 +348,9 @@ function convertFolderSpreadsheetBuffer(buf: Buffer, ext: string, relPath: strin
       meta: truncated ? { truncated: true } : {},
     }
   }
-  // Binary spreadsheets (.xls, .xlsb) inside folders: preserve raw copy in inbox & emit reference note
-  const note = `# Supporting Spreadsheet: ${relPath}\n\nBinary spreadsheet preserved raw inside inbox \`raw/\`; consult source file for tabular figures.\n`
-  return { status: 'converted', format: ext.slice(1), markdown: note, meta: { rawOnly: true } }
+  // Binary spreadsheets (.xls, .xlsb) inside folders: keep raw copy in staging inbox & record raw_only (not converted).
+  const note = `# Unparsed Binary Spreadsheet: ${relPath}\n\nLegacy binary spreadsheet (${ext}) could not be parsed automatically. Re-save as \`.xlsx\` or supply key figures in chat.\n`
+  return { status: 'raw_only', format: ext.slice(1), markdown: note, meta: { rawOnly: true } }
 }
 
 interface DiscoveredEntry {
@@ -426,7 +411,11 @@ interface ConvertedItem extends IngestFileRecord {
   readonly markdown: string
 }
 
-function buildDirectoryBpMarkdown(convertedFiles: readonly ConvertedItem[], warnings: readonly string[], maxChars: number): string {
+function buildDirectoryBpMarkdown(
+  includedFiles: readonly ConvertedItem[],
+  warnings: readonly string[],
+  maxChars: number,
+): { markdown: string; bpTruncated: boolean; omittedFromBp: string[] } {
   const lines = [
     '# Business Plan & Project Materials (Ingested)',
     '',
@@ -434,9 +423,9 @@ function buildDirectoryBpMarkdown(convertedFiles: readonly ConvertedItem[], warn
     '',
     '## Imported Files',
     '',
-    '| # | Source File | Format | Extracted Copy |',
-    '|---|---|---|---|',
-    ...convertedFiles.map((f, idx) => `| ${idx + 1} | ${escapeGfmCell(f.relPath)} | ${f.format} | \`input/materials/${f.extractedRel}\` |`),
+    '| # | Source File | Format | Status | Extracted Copy |',
+    '|---|---|---|---|---|',
+    ...includedFiles.map((f, idx) => `| ${idx + 1} | ${escapeGfmCell(f.relPath)} | ${f.format} | ${f.status} | \`input/materials/${f.extractedRel}\` |`),
     '',
   ]
   if (warnings.length > 0) {
@@ -445,11 +434,17 @@ function buildDirectoryBpMarkdown(convertedFiles: readonly ConvertedItem[], warn
     lines.push('')
   }
   let body = `${lines.join('\n')}\n`
-  for (const file of convertedFiles) {
+  let bpTruncated = false
+  const omittedFromBp: string[] = []
+  for (let i = 0; i < includedFiles.length; i += 1) {
+    const file = includedFiles[i]
+    if (!file) continue
     const header = `---\n\n## Source: ${file.relPath}\n\n`
     const remaining = maxChars - body.length - header.length
     if (remaining <= 200) {
-      const note = `\n> [Truncated for summary budget; read full converted text at \`input/materials/${file.extractedRel}\`]\n`
+      bpTruncated = true
+      for (const omitted of includedFiles.slice(i)) omittedFromBp.push(omitted.relPath)
+      const note = '\n> [Truncated for summary budget; read remaining converted text under `input/materials/extracted/`]\n'
       if (body.length + note.length <= maxChars) body += note
       else if (note.length < maxChars) body = `${body.slice(0, maxChars - note.length).trimEnd()}${note}`
       break
@@ -461,16 +456,23 @@ function buildDirectoryBpMarkdown(convertedFiles: readonly ConvertedItem[], warn
     const content = file.markdown.length > contentBudget
       ? `${file.markdown.slice(0, Math.max(0, contentBudget - truncatedNote.length))}${truncatedNote}`
       : file.markdown
+    if (file.markdown.length > contentBudget) bpTruncated = true
     const piece = `${header}${content.trim()}\n\n`
     if (body.length + piece.length > maxChars) {
-      const note = `\n> [Truncated for summary budget; read full converted text at \`input/materials/${file.extractedRel}\`]\n`
+      bpTruncated = true
+      for (const omitted of includedFiles.slice(i)) omittedFromBp.push(omitted.relPath)
+      const note = '\n> [Truncated for summary budget; read remaining converted text under `input/materials/extracted/`]\n'
       if (body.length + note.length <= maxChars) body += note
       break
     }
     body += piece
   }
   const out = `${body.trim()}\n`
-  return out.length <= maxChars ? out : out.slice(0, maxChars)
+  return {
+    markdown: out.length <= maxChars ? out : out.slice(0, maxChars),
+    bpTruncated,
+    omittedFromBp,
+  }
 }
 
 interface ProcessOutcome {
@@ -479,6 +481,62 @@ interface ProcessOutcome {
   readonly files: IngestFileRecord[]
   readonly warnings: string[]
   readonly summary: IngestSummary
+  readonly bpTruncated?: boolean | undefined
+  readonly omittedFromBp?: string[] | undefined
+}
+
+function formatFileNoticeWarnings(relPath: string, file: IngestFileRecord): string[] {
+  const out: string[] = []
+  for (const code of file.notices ?? []) {
+    if (code === 'pdf_image_pages') {
+      out.push(`Image-only PDF pages without text layer in ${relPath}: ${(file.signals?.imageOnlyPages ?? []).join(', ')}`)
+    } else if (code === 'pdf_page_order_approx') {
+      out.push(`Approximate PDF page order used for ${relPath}`)
+    } else if (code === 'pptx_embedded_images') {
+      out.push(`Embedded images not OCR-read in ${relPath} (slides: ${(file.signals?.imageSlides ?? []).join(', ')})`)
+    } else if (code === 'pptx_hidden_slides') {
+      out.push(`Hidden slides skipped in ${relPath}: ${file.signals?.hiddenSlideCount ?? 0}`)
+    } else if (code === 'docx_embedded_images') {
+      out.push(`Embedded images not OCR-read in ${relPath}: ${file.signals?.imageCount ?? 0}`)
+    } else if (code === 'xlsx_uncached_formulas') {
+      out.push(`Uncached formula cells in ${relPath}: ${file.signals?.uncachedFormulaCount ?? 0}`)
+    } else if (code === 'xlsx_hidden_sheets') {
+      out.push(`Hidden worksheets skipped in ${relPath}: ${file.signals?.hiddenSheetCount ?? 0}`)
+    } else if (code === 'spreadsheet_truncated') {
+      out.push(`Spreadsheet truncated in ${relPath}`)
+    } else if (code === 'raw_only_spreadsheet') {
+      out.push(`Binary spreadsheet not parsed (${relPath}); re-save as .xlsx`)
+    }
+  }
+  return out
+}
+
+function buildPublicFileRecord(
+  relPath: string,
+  buf: Buffer,
+  rawName: string,
+  extName: string,
+  converted: ConversionResult,
+): IngestFileRecord {
+  const signals = compactIngestSignals(converted.meta.signals)
+  const base: IngestFileRecord = {
+    relPath,
+    format: converted.format,
+    status: converted.status,
+    bytes: buf.length,
+    sha256: sha256Buffer(buf),
+    rawRel: `raw/${rawName}`,
+    extractedRel: `extracted/${extName}`,
+    ...(converted.meta.pageCount !== undefined ? { pageCount: converted.meta.pageCount } : {}),
+    ...(converted.meta.charCount !== undefined ? { charCount: converted.meta.charCount } : {}),
+    ...(converted.meta.slideCount !== undefined ? { slideCount: converted.meta.slideCount } : {}),
+    ...(converted.meta.sheetCount !== undefined ? { sheetCount: converted.meta.sheetCount } : {}),
+    ...(converted.meta.truncated === true ? { truncated: true } : {}),
+    ...(converted.meta.rawOnly === true ? { rawOnly: true } : {}),
+    ...(signals ? { signals } : {}),
+  }
+  const notices = deriveIngestFileNotices(base)
+  return notices.length > 0 ? { ...base, notices } : base
 }
 
 function processSingleFile(source: SafeSourceRoot, inboxDir: string, limits: IngestLimits): ProcessOutcome {
@@ -523,26 +581,26 @@ function processSingleFile(source: SafeSourceRoot, inboxDir: string, limits: Ing
   writeKernelFile(path.join(inboxDir, 'extracted', extName), converted.markdown, 0o644)
   writeKernelFile(path.join(inboxDir, 'BP.md'), converted.markdown, 0o644)
 
-  const fileRecord: IngestFileRecord = {
-    relPath,
-    format: converted.format,
-    status: 'converted',
-    bytes: buf.length,
-    sha256: sha256Buffer(buf),
-    rawRel: `raw/${rawName}`,
-    extractedRel: `extracted/${extName}`,
-    ...converted.meta,
+  const fileRecord = buildPublicFileRecord(relPath, buf, rawName, extName, converted)
+  const warnings = formatFileNoticeWarnings(relPath, fileRecord)
+  return {
+    mode: 'file',
+    sourceName: relPath,
+    files: [fileRecord],
+    warnings,
+    summary: { total: 1, converted: 1, rawOnly: 0, scannedPdf: 0, skipped: 0 },
   }
-  return { mode: 'file', sourceName: relPath, files: [fileRecord], warnings: [], summary: { total: 1, converted: 1, scannedPdf: 0, skipped: 0 } }
 }
 
 function processDirectory(source: SafeSourceRoot, inboxDir: string, limits: IngestLimits): ProcessOutcome {
   const { discovered, skipped } = scanDirectoryEntries(source.canonical, limits)
   const files: IngestFileRecord[] = [...skipped]
-  const convertedItems: ConvertedItem[] = []
+  const includedItems: ConvertedItem[] = []
   const warnings: string[] = []
   let totalBytes = 0
   let scannedCount = 0
+  let convertedCount = 0
+  let rawOnlyCount = 0
   let narrativeCount = 0
   let skippedCount = skipped.length
   let seq = 0
@@ -580,25 +638,32 @@ function processDirectory(source: SafeSourceRoot, inboxDir: string, limits: Inge
     }
     if (converted.status === 'scanned_pdf') {
       scannedCount += 1
-      files.push({
+      const scannedRecord: IngestFileRecord = {
         relPath: item.rel,
         format: 'pdf',
         status: 'scanned_pdf',
         reason: 'scanned_pdf',
         bytes: buf.length,
         sha256: sha256Buffer(buf),
-        ...converted.meta,
-      })
+        ...(converted.meta.pageCount !== undefined ? { pageCount: converted.meta.pageCount } : {}),
+        ...(converted.meta.charCount !== undefined ? { charCount: converted.meta.charCount } : {}),
+        notices: ['scanned_pdf'],
+      }
+      files.push(scannedRecord)
       warnings.push(`Scanned PDF without text layer: ${item.rel}`)
       continue
     }
-    if (converted.status !== 'converted') {
+    if (converted.status !== 'converted' && converted.status !== 'raw_only') {
       skippedCount += 1
       files.push({ relPath: item.rel, format: converted.format, status: 'skipped', reason: converted.status })
       warnings.push(`Skipped ${item.rel} (${converted.status})`)
       continue
     }
-    if (cls.kind === 'supported') narrativeCount += 1
+    if (converted.status === 'raw_only') rawOnlyCount += 1
+    else {
+      convertedCount += 1
+      if (cls.kind === 'supported') narrativeCount += 1
+    }
     seq += 1
     const prefix = String(seq).padStart(2, '0')
     const stem = sanitizeStem(item.rel)
@@ -606,22 +671,15 @@ function processDirectory(source: SafeSourceRoot, inboxDir: string, limits: Inge
     const extName = `${prefix}-${stem}.md`
     writeKernelFile(path.join(inboxDir, 'raw', rawName), buf, 0o644)
     writeKernelFile(path.join(inboxDir, 'extracted', extName), converted.markdown, 0o644)
-    const record: ConvertedItem = {
-      relPath: item.rel,
-      format: converted.format,
-      status: 'converted',
-      bytes: buf.length,
-      sha256: sha256Buffer(buf),
-      rawRel: `raw/${rawName}`,
-      extractedRel: `extracted/${extName}`,
-      ...converted.meta,
-      markdown: converted.markdown,
-    }
-    // The public record carries metadata; the converted body stays in memory
-    // for the BP digest and on disk at `extracted/*.md`, never in the manifest.
-    const { markdown: _markdown, ...publicRecord } = record
+    const publicRecord = buildPublicFileRecord(item.rel, buf, rawName, extName, converted)
+    warnings.push(...formatFileNoticeWarnings(item.rel, publicRecord))
     files.push(publicRecord)
-    convertedItems.push(record)
+    includedItems.push({
+      ...publicRecord,
+      format: converted.format,
+      extractedRel: `extracted/${extName}`,
+      markdown: converted.markdown,
+    })
   }
 
   if (narrativeCount === 0) {
@@ -639,15 +697,26 @@ function processDirectory(source: SafeSourceRoot, inboxDir: string, limits: Inge
     )
   }
 
-  const assembledBp = buildDirectoryBpMarkdown(convertedItems, warnings, limits.maxAssembledChars)
-  writeKernelFile(path.join(inboxDir, 'BP.md'), assembledBp, 0o644)
+  const assembled = buildDirectoryBpMarkdown(includedItems, warnings, limits.maxAssembledChars)
+  if (assembled.bpTruncated && assembled.omittedFromBp.length > 0) {
+    warnings.push(`BP.md summary budget reached; omitted files: ${assembled.omittedFromBp.join(', ')}`)
+  }
+  writeKernelFile(path.join(inboxDir, 'BP.md'), assembled.markdown, 0o644)
 
   return {
     mode: 'directory',
     sourceName: path.basename(source.resolved),
     files,
     warnings,
-    summary: { total: files.length, converted: convertedItems.length, scannedPdf: scannedCount, skipped: skippedCount },
+    summary: {
+      total: files.length,
+      converted: convertedCount,
+      rawOnly: rawOnlyCount,
+      scannedPdf: scannedCount,
+      skipped: skippedCount,
+    },
+    ...(assembled.bpTruncated ? { bpTruncated: true } : {}),
+    ...(assembled.omittedFromBp.length > 0 ? { omittedFromBp: assembled.omittedFromBp } : {}),
   }
 }
 
@@ -692,16 +761,16 @@ export function ingestToInbox({
 
     ensureRunsDir(validWorkspace)
 
-    const manifest = {
-      schema: 1,
-      inboxId,
+    const commonMeta = {
       mode: outcome.mode,
       sourceName: outcome.sourceName,
-      createdAt: new Date().toISOString(),
       summary: outcome.summary,
       warnings: outcome.warnings,
       files: outcome.files,
+      ...(outcome.bpTruncated ? { bpTruncated: true } : {}),
+      ...(outcome.omittedFromBp && outcome.omittedFromBp.length > 0 ? { omittedFromBp: outcome.omittedFromBp } : {}),
     }
+    const manifest = { schema: 1, inboxId, createdAt: new Date().toISOString(), ...commonMeta }
     writeKernelFile(path.join(inboxDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 0o644)
 
     return {
@@ -709,11 +778,7 @@ export function ingestToInbox({
       inboxRel: `runs/${inboxId}`,
       manifestRel: `runs/${inboxId}/manifest.json`,
       bpRel: `runs/${inboxId}/BP.md`,
-      mode: outcome.mode,
-      sourceName: outcome.sourceName,
-      summary: outcome.summary,
-      warnings: outcome.warnings,
-      files: outcome.files,
+      ...commonMeta,
     }
   } catch (error) {
     removePathForce(inboxDir, { recursive: true })

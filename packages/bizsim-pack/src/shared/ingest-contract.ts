@@ -1,0 +1,299 @@
+/**
+ * Zero-`node:*` shared ingest readability contract consumed by `bsim ingest`,
+ * `bsim check --gate sources`, host projections, and cockpit UI receipts.
+ */
+
+export type IngestFileStatus = 'converted' | 'raw_only' | 'scanned_pdf' | 'skipped'
+
+export type IngestNoticeCode =
+  | 'pdf_image_pages'
+  | 'pdf_page_order_approx'
+  | 'pptx_embedded_images'
+  | 'pptx_hidden_slides'
+  | 'docx_embedded_images'
+  | 'xlsx_uncached_formulas'
+  | 'xlsx_hidden_sheets'
+  | 'spreadsheet_truncated'
+  | 'raw_only_spreadsheet'
+  | 'scanned_pdf'
+  | 'bp_assembled_truncated'
+
+/**
+ * Notice codes that require honest `partial` or `missing` disclosure in
+ * `BASIS.md ## Coverage` when `input/materials/manifest.json` is present.
+ */
+export const GATING_INGEST_NOTICES: readonly IngestNoticeCode[] = [
+  'pdf_image_pages',
+  'pptx_embedded_images',
+  'docx_embedded_images',
+  'xlsx_uncached_formulas',
+  'spreadsheet_truncated',
+  'raw_only_spreadsheet',
+  'scanned_pdf',
+]
+
+const GATING_NOTICE_SET = new Set<string>(GATING_INGEST_NOTICES)
+
+/** Structured extraction readability signals attached to one ingested file. */
+export interface IngestFileSignals {
+  readonly chartCount?: number | undefined
+  readonly imageCount?: number | undefined
+  readonly imageSlides?: readonly number[] | undefined
+  readonly hiddenSlideCount?: number | undefined
+  readonly imageOnlyPages?: readonly number[] | undefined
+  readonly pageOrderApprox?: boolean | undefined
+  readonly uncachedFormulaCount?: number | undefined
+  readonly hiddenSheetCount?: number | undefined
+}
+
+/** Uniform extractor output shared across pure-Node document format extractors. */
+export interface FormatExtractorOutput {
+  readonly markdown: string
+  readonly signals?: IngestFileSignals | undefined
+}
+
+/** Public per-file metadata persisted in `manifest.json` (never embeds extracted body). */
+export interface IngestFileRecord {
+  readonly relPath: string
+  readonly format?: string | undefined
+  readonly status: string
+  readonly reason?: string | undefined
+  readonly bytes?: number | undefined
+  readonly sha256?: string | undefined
+  readonly rawRel?: string | undefined
+  readonly extractedRel?: string | undefined
+  readonly pageCount?: number | undefined
+  readonly charCount?: number | undefined
+  readonly slideCount?: number | undefined
+  readonly sheetCount?: number | undefined
+  readonly truncated?: boolean | undefined
+  readonly rawOnly?: boolean | undefined
+  readonly signals?: IngestFileSignals | undefined
+  readonly notices?: readonly IngestNoticeCode[] | undefined
+}
+
+/** Top-level counts summarizing one `bsim ingest` staging result. */
+export interface IngestSummary {
+  readonly total: number
+  readonly converted: number
+  readonly rawOnly: number
+  readonly scannedPdf: number
+  readonly skipped: number
+}
+
+/** Manifest shape written to `<inbox>/manifest.json` and frozen under `input/materials/`. */
+export interface IngestManifest {
+  readonly schema: 1
+  readonly inboxId: string
+  readonly mode: 'file' | 'directory'
+  readonly sourceName: string
+  readonly createdAt: string
+  readonly summary: IngestSummary
+  readonly warnings: readonly string[]
+  readonly files: readonly IngestFileRecord[]
+  readonly bpTruncated?: boolean | undefined
+  readonly omittedFromBp?: readonly string[] | undefined
+}
+
+/** Return payload of `ingestToInbox` and `/bizsim/intake/import`. */
+export interface IngestResult {
+  readonly inboxId: string
+  readonly inboxRel: string
+  readonly manifestRel: string
+  readonly bpRel: string
+  readonly mode: 'file' | 'directory'
+  readonly sourceName: string
+  readonly summary: IngestSummary
+  readonly warnings: string[]
+  readonly files: IngestFileRecord[]
+  readonly bpTruncated?: boolean | undefined
+  readonly omittedFromBp?: readonly string[] | undefined
+}
+
+/** One blind-spot or BP-omitted file that requires `BASIS.md ## Coverage` disclosure. */
+export interface IngestCoverageGap {
+  readonly relPath: string
+  readonly notices: readonly IngestNoticeCode[]
+}
+
+/**
+ * Strip empty/zero fields from a readability signals bag so clean documents stay compact.
+ * @param signals - Raw signals collected by a format extractor.
+ * @returns Compact signals object, or `undefined` when nothing notable was detected.
+ */
+export function compactIngestSignals(signals: IngestFileSignals | undefined): IngestFileSignals | undefined {
+  if (!signals) return undefined
+  const out: {
+    chartCount?: number
+    imageCount?: number
+    imageSlides?: number[]
+    hiddenSlideCount?: number
+    imageOnlyPages?: number[]
+    pageOrderApprox?: boolean
+    uncachedFormulaCount?: number
+    hiddenSheetCount?: number
+  } = {}
+  if (typeof signals.chartCount === 'number' && signals.chartCount > 0) out.chartCount = signals.chartCount
+  if (typeof signals.imageCount === 'number' && signals.imageCount > 0) out.imageCount = signals.imageCount
+  if (signals.imageSlides && signals.imageSlides.length > 0) out.imageSlides = [...signals.imageSlides]
+  if (typeof signals.hiddenSlideCount === 'number' && signals.hiddenSlideCount > 0) out.hiddenSlideCount = signals.hiddenSlideCount
+  if (signals.imageOnlyPages && signals.imageOnlyPages.length > 0) out.imageOnlyPages = [...signals.imageOnlyPages]
+  if (signals.pageOrderApprox === true) out.pageOrderApprox = true
+  if (typeof signals.uncachedFormulaCount === 'number' && signals.uncachedFormulaCount > 0) {
+    out.uncachedFormulaCount = signals.uncachedFormulaCount
+  }
+  if (typeof signals.hiddenSheetCount === 'number' && signals.hiddenSheetCount > 0) {
+    out.hiddenSheetCount = signals.hiddenSheetCount
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+/**
+ * Derive stable machine-readable notice codes from one ingested file record.
+ * @param file - File metadata produced by `bsim ingest` or loaded from `manifest.json`.
+ * @returns Deduplicated ordered list of notice codes.
+ */
+export function deriveIngestFileNotices(file: IngestFileRecord): IngestNoticeCode[] {
+  const notices: IngestNoticeCode[] = []
+  const push = (code: IngestNoticeCode): void => {
+    if (!notices.includes(code)) notices.push(code)
+  }
+  const fmt = (file.format ?? '').toLowerCase()
+  const sig = file.signals
+  if (file.status === 'scanned_pdf') push('scanned_pdf')
+  if (file.status === 'raw_only' || file.rawOnly === true) push('raw_only_spreadsheet')
+  if (file.truncated === true) push('spreadsheet_truncated')
+  if (sig?.imageOnlyPages && sig.imageOnlyPages.length > 0) push('pdf_image_pages')
+  if (sig?.pageOrderApprox === true) push('pdf_page_order_approx')
+  if (sig?.imageCount && sig.imageCount > 0) {
+    if (fmt === 'pptx') push('pptx_embedded_images')
+    else if (fmt === 'docx') push('docx_embedded_images')
+  }
+  if (sig?.hiddenSlideCount && sig.hiddenSlideCount > 0) push('pptx_hidden_slides')
+  if (sig?.uncachedFormulaCount && sig.uncachedFormulaCount > 0) push('xlsx_uncached_formulas')
+  if (sig?.hiddenSheetCount && sig.hiddenSheetCount > 0) push('xlsx_hidden_sheets')
+  return notices
+}
+
+/**
+ * Test whether one notice code forces `BASIS.md ## Coverage` disclosure.
+ * @param code - Notice code to test.
+ * @returns True when the code represents a readability blind spot or truncation.
+ */
+export function isGatingIngestNotice(code: string): boolean {
+  return GATING_NOTICE_SET.has(code)
+}
+
+/**
+ * Test whether an ingested file carries any blind spot requiring `## Coverage` disclosure.
+ * @param file - File metadata row from `manifest.json`.
+ * @returns True when at least one gating notice applies.
+ */
+export function ingestFileRequiresCoverageDisclosure(file: IngestFileRecord): boolean {
+  const declared: readonly string[] = file.notices ?? []
+  const derived: readonly string[] = deriveIngestFileNotices(file)
+  return [...declared, ...derived].some(code => isGatingIngestNotice(code))
+}
+
+function asSignalRecord(raw: unknown): IngestFileSignals | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const obj = raw as Record<string, unknown>
+  const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+  const numList = (v: unknown): number[] | undefined => (
+    Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0) : undefined
+  )
+  return compactIngestSignals({
+    chartCount: num(obj.chartCount),
+    imageCount: num(obj.imageCount),
+    imageSlides: numList(obj.imageSlides),
+    hiddenSlideCount: num(obj.hiddenSlideCount),
+    imageOnlyPages: numList(obj.imageOnlyPages),
+    pageOrderApprox: obj.pageOrderApprox === true ? true : undefined,
+    uncachedFormulaCount: num(obj.uncachedFormulaCount),
+    hiddenSheetCount: num(obj.hiddenSheetCount),
+  })
+}
+
+function asStringList(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string' && v.trim() !== '') : []
+}
+
+/**
+ * Collect every file in a parsed `manifest.json` object that requires honest
+ * `BASIS.md ## Coverage` disclosure (`partial` or `missing`).
+ * @param manifest - Parsed JSON object from `input/materials/manifest.json`.
+ * @returns Ordered list of files and the gating notice codes attached to each.
+ */
+export function summarizeManifestCoverageGaps(manifest: Readonly<Record<string, unknown>>): IngestCoverageGap[] {
+  const byFile = new Map<string, Set<IngestNoticeCode>>()
+  const add = (relPath: string, code: IngestNoticeCode): void => {
+    const clean = relPath.trim()
+    if (!clean) return
+    let set = byFile.get(clean)
+    if (!set) {
+      set = new Set<IngestNoticeCode>()
+      byFile.set(clean, set)
+    }
+    set.add(code)
+  }
+
+  const files = Array.isArray(manifest.files) ? manifest.files : []
+  for (const entry of files) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const obj = entry as Record<string, unknown>
+    const relPath = typeof obj.relPath === 'string' ? obj.relPath : ''
+    if (!relPath) continue
+    const record: IngestFileRecord = {
+      relPath,
+      format: typeof obj.format === 'string' ? obj.format : undefined,
+      status: typeof obj.status === 'string' ? obj.status : '',
+      truncated: obj.truncated === true ? true : undefined,
+      rawOnly: obj.rawOnly === true ? true : undefined,
+      signals: asSignalRecord(obj.signals),
+      notices: asStringList(obj.notices) as IngestNoticeCode[],
+    }
+    for (const code of [...(record.notices ?? []), ...deriveIngestFileNotices(record)]) {
+      if (isGatingIngestNotice(code)) add(relPath, code)
+    }
+  }
+
+  for (const omitted of asStringList(manifest.omittedFromBp)) {
+    add(omitted, 'bp_assembled_truncated')
+  }
+
+  return [...byFile.entries()].map(([relPath, notices]) => ({
+    relPath,
+    notices: [...notices],
+  }))
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function posixBasename(relPath: string): string {
+  const idx = relPath.lastIndexOf('/')
+  return idx >= 0 ? relPath.slice(idx + 1) : relPath
+}
+
+/**
+ * Check whether one `BASIS.md ## Coverage` `item` cell names an ingested file
+ * by its exact normalized `relPath` or exact basename on a token boundary
+ * (so `a.pdf` never falsely matches `extra.pdf`).
+ * @param coverageItem - Raw `item` cell text from `BASIS.md ## Coverage`.
+ * @param relPath - File `relPath` recorded in `manifest.json`.
+ * @returns True when the cell unambiguously references the file.
+ */
+export function coverageItemMatchesFile(coverageItem: string, relPath: string): boolean {
+  const hay = coverageItem.replaceAll('`', '').replaceAll('\\', '/').trim().toLowerCase()
+  const normRel = relPath.replaceAll('\\', '/').trim().toLowerCase()
+  if (!hay || !normRel) return false
+  const base = posixBasename(normRel)
+  const candidates = base && base !== normRel ? [normRel, base] : [normRel]
+  // Disallow word/path-segment characters directly adjacent to a matched token.
+  for (const needle of candidates) {
+    const pattern = new RegExp(`(^|[\\s(\\[\\]{}<>:,;"'，、；：（）【】])${escapeRegExp(needle)}($|[\\s(\\[\\]{}<>:,;"'，、；：（）【】])`)
+    if (pattern.test(hay)) return true
+  }
+  return false
+}

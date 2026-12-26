@@ -37,7 +37,7 @@ Do not add a module for a helper that one file uses twice.
 
 | Dir | Role |
 |---|---|
-| `shared/` | `contracts.ts` (enums, error codes, DTOs), `what-if.ts` (isomorphic calculator formulas & unit validators), `shared/methods/` (`types.ts`, `what-if.ts`, `multi-period-cashflow.ts`, `registry.ts`: isomorphic simulation method engines, metadata & declaration validators); zero `node:*` imports |
+| `shared/` | `contracts.ts` (enums, error codes, DTOs), `ingest-contract.ts` (ingest readability signals, notices, and Coverage matching), `what-if.ts` (isomorphic calculator formulas & unit validators), `shared/methods/` (`types.ts`, `what-if.ts`, `multi-period-cashflow.ts`, `registry.ts`: isomorphic simulation method engines, metadata & declaration validators); zero `node:*` imports |
 | `lib/methods/` | `types.ts`, `studio-helpers.ts`, `run-calc.ts`, `what-if.ts`, `multi-period-cashflow.ts`, `registry.ts` (Node-side simulation method execution, locked write-back calculation runner shared by `bsim calc` & `ctx.bizsim`, `scenario`/`structure` gate dispatch, Studio model projection, and `explain` registry) |
 | `cockpit/` | `projection.ts` (read model), `projection-enrichment.ts` (v9 middle-state collectors), `routes.ts` (ten routes: four read-only + five write + settings), `cases.ts`, `process.ts`, `studio.ts`, `specimen.ts` (fail-closed read-only bundled specimen resolver & projection), `basis-counts.ts` |
 | `hitl/` | `answers.ts` (run-scoped H0 answers), `egress.ts` (restricted/secret source & shell ParseGap guard), `role-guard.ts` (monotonic `ctx.tools.guard()` host executor enforcing ask-timeout, egress, and 5-role read/write boundaries) |

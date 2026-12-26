@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { coverageItemMatchesFile, summarizeManifestCoverageGaps } from '../../shared/ingest-contract.ts'
 import { gateData } from './gate-data.ts'
 import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSectionContent, sectionTable } from '../md.ts'
@@ -214,17 +215,22 @@ function checkSourceTable(
   for (const id of markdownIds) if (!ids.has(id)) errors.push(`${id} is missing from basis/sources.json`)
 }
 
-function checkCoverage(runDir: string, errors: string[]): void {
+interface CoverageRowEntry {
+  readonly item: string
+  readonly state: string
+}
+
+function checkCoverage(runDir: string, errors: string[]): CoverageRowEntry[] {
   const files = caseFiles(runDir)
   const file = path.join(runDir, 'basis/BASIS.md')
   // `checkSourceTable` already names a missing BASIS; do not crash the gate
   // with a raw ENOENT on the follow-up read.
-  if (!files.exists(file)) return
+  if (!files.exists(file)) return []
   const text = files.read(file)
   const table = sectionTable(text, 'Coverage')
   if (!table) {
     errors.push('missing ## Coverage table')
-    return
+    return []
   }
   const columns: Record<string, number> = {}
   for (const name of COVERAGE_COLUMNS) {
@@ -234,6 +240,7 @@ function checkCoverage(runDir: string, errors: string[]): void {
   }
   if (!hasSectionContent(text, 'Coverage')) errors.push('## Coverage has no data rows')
   const seenItems = new Set<string>()
+  const entries: CoverageRowEntry[] = []
   const colOf = (row: readonly string[], name: string): string => {
     const idx = columns[name] ?? -1
     return idx >= 0 ? (row[idx] ?? '') : ''
@@ -245,10 +252,46 @@ function checkCoverage(runDir: string, errors: string[]): void {
     const requirement = colOf(row, 'requirement')
     const coverageState = colOf(row, 'state')
     const route = colOf(row, 'route').trim()
+    entries.push({ item, state: coverageState.trim() })
     if (!['required', 'useful'].includes(requirement)) errors.push(`coverage ${item} has unknown requirement "${requirement}"`)
     if (!['available', 'partial', 'missing'].includes(coverageState)) errors.push(`coverage ${item} has unknown state "${coverageState}"`)
     if (requirement === 'required' && coverageState === 'missing' && !COVERAGE_ROUTES.test(route)) {
       errors.push(`coverage ${item} is required+missing but its route is not human_now, hard_stop, research_batch, or revisit:`)
+    }
+  }
+  return entries
+}
+
+/**
+ * When a case was created via `bsim init --inbox`, verify that every file in
+ * `input/materials/manifest.json` carrying a gating readability blind spot or
+ * omitted from `BP.md` is disclosed in `BASIS.md ## Coverage` as `partial` or
+ * `missing`. Malformed, unreadable, or symlinked manifests fail closed.
+ */
+function checkIngestManifestCoverage(
+  runDir: string,
+  coverageRows: readonly CoverageRowEntry[],
+  errors: string[],
+): void {
+  const rel = 'input/materials/manifest.json'
+  const res = readJsonObject(runDir, rel)
+  if (!res.ok) {
+    if (res.status === 'absent') return
+    let detail: string = res.error.message || res.status
+    if (detail.startsWith(rel)) detail = detail.slice(rel.length).replace(/^\s*[:：]?\s*/, '')
+    errors.push(`${rel}: ${detail === '' ? res.status : detail}`)
+    return
+  }
+  const gaps = summarizeManifestCoverageGaps(res.value)
+  for (const gap of gaps) {
+    const disclosed = coverageRows.some(
+      row => (row.state === 'partial' || row.state === 'missing') && coverageItemMatchesFile(row.item, gap.relPath),
+    )
+    if (!disclosed) {
+      errors.push(
+        `input/materials/manifest.json: ${gap.relPath} (${gap.notices.join(', ')}) `
+          + 'must be disclosed in BASIS.md ## Coverage with state partial or missing',
+      )
     }
   }
 }
@@ -326,7 +369,8 @@ function checkSourcesInner(runDir: string): GateCheckResult {
   const errors: string[] = []
   const ledger = checkLedger(runDir, errors, state)
   checkSourceTable(runDir, ledger.ids, ledger.byId, errors, state)
-  checkCoverage(runDir, errors)
+  const coverageRows = checkCoverage(runDir, errors)
+  checkIngestManifestCoverage(runDir, coverageRows, errors)
   checkBasisRefs(runDir, ledger.ids, errors)
   checkDecisionRefs(runDir, ledger.ids, errors)
   return { ok: errors.length === 0, errors }

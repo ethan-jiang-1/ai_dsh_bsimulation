@@ -1,4 +1,5 @@
 import zlib from 'node:zlib'
+import { compactIngestSignals, type IngestFileSignals } from '../shared/ingest-contract.ts'
 import { createParseBudget, type ParseBudget } from './parse-budget.ts'
 import { errorCodeOf } from './value.ts'
 
@@ -79,6 +80,7 @@ export interface PdfExtractionResult {
   readonly text: string
   readonly pageCount: number
   readonly charCount: number
+  readonly signals?: IngestFileSignals | undefined
 }
 
 function decodeAsciiHex(data: Buffer): Buffer {
@@ -784,7 +786,11 @@ function readBalancedDict(src: string, startIdx: number): { text: string; end: n
   return { text: src.slice(startIdx), end: src.length }
 }
 
-function extractResourcesFontDict(nodeDict: string, objects: ReadonlyMap<number, PdfObject>): string | null {
+function extractResourcesSubDict(
+  nodeDict: string,
+  subKey: 'Font' | 'XObject',
+  objects: ReadonlyMap<number, PdfObject>,
+): string | null {
   let resText: string | null = null
   const resRef = /\/Resources\s+(\d+)\s+\d+\s+R/.exec(nodeDict)
   if (resRef?.[1]) {
@@ -796,11 +802,118 @@ function extractResourcesFontDict(nodeDict: string, objects: ReadonlyMap<number,
     }
   }
   if (!resText) return null
-  const fontRef = /\/Font\s+(\d+)\s+\d+\s+R/.exec(resText)
-  if (fontRef?.[1]) return objects.get(Number.parseInt(fontRef[1], 10))?.dict ?? null
-  const inlineFont = /\/Font\s*<</.exec(resText)
-  if (inlineFont) return readBalancedDict(resText, inlineFont.index + inlineFont[0].length - 2).text
+  const subRef = new RegExp(`\\/${subKey}\\s+(\\d+)\\s+\\d+\\s+R`).exec(resText)
+  if (subRef?.[1]) return objects.get(Number.parseInt(subRef[1], 10))?.dict ?? null
+  const inlineSub = new RegExp(`\\/${subKey}\\s*<<`).exec(resText)
+  if (inlineSub) return readBalancedDict(resText, inlineSub.index + inlineSub[0].length - 2).text
   return null
+}
+
+function extractResourcesFontDict(nodeDict: string, objects: ReadonlyMap<number, PdfObject>): string | null {
+  return extractResourcesSubDict(nodeDict, 'Font', objects)
+}
+
+function parseXObjectDictIntoMap(xobjText: string, map: Map<string, number>): void {
+  const start = xobjText.indexOf('<<')
+  const body = start >= 0 ? xobjText.slice(start + 2) : xobjText
+  let i = 0
+  while (i < body.length) {
+    if (body[i] === '>' && body[i + 1] === '>') break
+    if (body[i] !== '/') { i += 1; continue }
+    const nameMatch = /^\/([A-Za-z0-9_+.-]+)\s*(\d+)\s+\d+\s+R\b/.exec(body.slice(i))
+    if (nameMatch?.[1] && nameMatch[2]) {
+      map.set(nameMatch[1], Number.parseInt(nameMatch[2], 10))
+      i += nameMatch[0].length
+      continue
+    }
+    i += 1
+  }
+}
+
+function ancestorDictChain(startDict: string, objects: ReadonlyMap<number, PdfObject>): string[] {
+  const chain: string[] = [startDict]
+  const seen = new Set<number>()
+  let cur = startDict
+  for (let depth = 0; depth < 32; depth += 1) {
+    const parentRef = /\/Parent\s+(\d+)\s+\d+\s+R/.exec(cur)
+    if (!parentRef?.[1]) break
+    const pid = Number.parseInt(parentRef[1], 10)
+    if (seen.has(pid)) break
+    seen.add(pid)
+    const parentObj = objects.get(pid)
+    if (!parentObj) break
+    chain.push(parentObj.dict)
+    cur = parentObj.dict
+  }
+  return chain
+}
+
+function resolvePageXObjects(pageDict: string, objects: ReadonlyMap<number, PdfObject>): Map<string, number> {
+  const chain = ancestorDictChain(pageDict, objects)
+  const xobjMap = new Map<string, number>()
+  for (let idx = chain.length - 1; idx >= 0; idx -= 1) {
+    const xobjText = extractResourcesSubDict(chain[idx] ?? '', 'XObject', objects)
+    if (xobjText) parseXObjectDictIntoMap(xobjText, xobjMap)
+  }
+  return xobjMap
+}
+
+function resolveOrderedPdfPages(
+  latin: string,
+  objects: ReadonlyMap<number, PdfObject>,
+  fallbackPages: readonly PdfObject[],
+): { pages: PdfObject[]; pageOrderApprox: boolean } {
+  let rootObjId: number | null = null
+  const rootMatch = /\/Root\s+(\d+)\s+\d+\s+R/.exec(latin)
+  if (rootMatch?.[1]) rootObjId = Number.parseInt(rootMatch[1], 10)
+  else {
+    for (const obj of objects.values()) {
+      if (/\/Type\s*\/Catalog\b/.test(obj.dict)) { rootObjId = obj.id; break }
+    }
+  }
+  const pagesRef = rootObjId !== null ? /\/Pages\s+(\d+)\s+\d+\s+R/.exec(objects.get(rootObjId)?.dict ?? '') : null
+  const rootPagesId = pagesRef?.[1] ? Number.parseInt(pagesRef[1], 10) : null
+  if (rootPagesId === null || !objects.has(rootPagesId)) {
+    return { pages: [...fallbackPages], pageOrderApprox: fallbackPages.length > 1 }
+  }
+  const ordered: PdfObject[] = []
+  const visitedNodes = new Set<number>()
+  const walkNode = (id: number, depth: number): boolean => {
+    if (depth > 64 || visitedNodes.has(id)) return true
+    const obj = objects.get(id)
+    if (!obj) return true
+    visitedNodes.add(id)
+    if (/\/Type\s*\/Page\b(?!s)/.test(obj.dict)) {
+      ordered.push(obj)
+      return false
+    }
+    const kidsInline = /\/Kids\s*\[([^\]]+)\]/.exec(obj.dict)?.[1]
+    const kidsRef = /\/Kids\s+(\d+)\s+\d+\s+R/.exec(obj.dict)?.[1]
+    const kidsBody = kidsInline ?? (kidsRef ? /^\s*\[([^\]]+)\]/.exec(objects.get(Number.parseInt(kidsRef, 10))?.dict ?? '')?.[1] : undefined)
+    if (!kidsBody) return true
+    let nodeBroken = false
+    for (const ref of kidsBody.matchAll(/(\d+)\s+\d+\s+R/g)) {
+      if (walkNode(Number.parseInt(ref[1] ?? '0', 10), depth + 1)) nodeBroken = true
+    }
+    return nodeBroken
+  }
+  const broken = walkNode(rootPagesId, 0)
+  if (ordered.length === 0 || (broken && ordered.length < fallbackPages.length)) {
+    return { pages: [...fallbackPages], pageOrderApprox: fallbackPages.length > 1 }
+  }
+  return { pages: ordered, pageOrderApprox: broken && fallbackPages.length > 1 }
+}
+
+function hasInlineImageOperator(content: string): boolean {
+  return /(?:^|\s)BI(?:\s|\/)/.test(content) && /(?:^|\s)EI(?:\s|$)/.test(content)
+}
+
+function invokedXObjectNames(content: string): string[] {
+  const names: string[] = []
+  for (const match of content.matchAll(/\/([A-Za-z0-9_+.-]+)\s+Do\b/g)) {
+    if (match[1]) names.push(match[1])
+  }
+  return names
 }
 
 function parseFontDictIntoMap(
@@ -856,20 +969,7 @@ function resolvePageFontCMaps(
   byObjId: ReadonlyMap<number, FontCMap>,
   cmapByStreamId: ReadonlyMap<number, FontCMap>,
 ): { pageMap: Map<string, FontCMap>; hasFontResources: boolean } {
-  const chain: string[] = [pageDict]
-  const seen = new Set<number>()
-  let cur = pageDict
-  for (let depth = 0; depth < 32; depth += 1) {
-    const parentRef = /\/Parent\s+(\d+)\s+\d+\s+R/.exec(cur)
-    if (!parentRef?.[1]) break
-    const pid = Number.parseInt(parentRef[1], 10)
-    if (seen.has(pid)) break
-    seen.add(pid)
-    const parentObj = objects.get(pid)
-    if (!parentObj) break
-    chain.push(parentObj.dict)
-    cur = parentObj.dict
-  }
+  const chain = ancestorDictChain(pageDict, objects)
   const pageMap = new Map<string, FontCMap>()
   let hasFontResources = false
   // Apply ancestors root-down so child page /Resources /Font overrides inherited keys.
@@ -1360,8 +1460,70 @@ function cleanExtractedText(text: string): string {
     .trim()
 }
 
+function extractStreamWithForms(
+  raw: string,
+  cmaps: ReadonlyMap<string, FontCMap>,
+  xobjects: ReadonlyMap<string, number>,
+  objects: ReadonlyMap<number, PdfObject>,
+  cmapIndex: {
+    byObjId: ReadonlyMap<number, FontCMap>
+    cmapByStreamId: ReadonlyMap<number, FontCMap>
+    byFontName: ReadonlyMap<string, FontCMap>
+  },
+  budget: ParseBudget,
+  seenFormIds: Set<number>,
+  activeForms: Set<number>,
+  depth = 0,
+): { texts: string[]; sawImage: boolean } {
+  const texts: string[] = []
+  let sawImage = hasInlineImageOperator(raw)
+  if (/\bBT\b/.test(raw)) {
+    const extracted = extractTextFromContentStream(raw, cmaps, budget)
+    if (extracted) texts.push(extracted)
+  }
+  if (depth >= 8) return { texts, sawImage }
+  for (const name of invokedXObjectNames(raw)) {
+    const targetId = xobjects.get(name)
+    if (targetId === undefined) continue
+    const target = objects.get(targetId)
+    if (!target) continue
+    if (/\/Subtype\s*\/Image\b/.test(target.dict)) {
+      sawImage = true
+      continue
+    }
+    if (!/\/Subtype\s*\/Form\b/.test(target.dict) || !target.stream || activeForms.has(targetId)) continue
+    seenFormIds.add(targetId)
+    activeForms.add(targetId)
+    try {
+      const formFonts = new Map(cmaps)
+      const formFontDict = extractResourcesFontDict(target.dict, objects)
+      if (formFontDict) parseFontDictIntoMap(formFontDict, formFonts, cmapIndex.byObjId, cmapIndex.cmapByStreamId)
+      const formXObjects = new Map(xobjects)
+      const formXObjDict = extractResourcesSubDict(target.dict, 'XObject', objects)
+      if (formXObjDict) parseXObjectDictIntoMap(formXObjDict, formXObjects)
+      const nested = extractStreamWithForms(
+        target.stream.toString('latin1'),
+        formFonts.size > 0 ? formFonts : cmapIndex.byFontName,
+        formXObjects,
+        objects,
+        cmapIndex,
+        budget,
+        seenFormIds,
+        activeForms,
+        depth + 1,
+      )
+      texts.push(...nested.texts)
+      if (nested.sawImage) sawImage = true
+    } finally {
+      activeForms.delete(targetId)
+    }
+  }
+  return { texts, sawImage }
+}
+
 /**
- * Pure-Node PDF text-layer extractor with encrypted-PDF and scanned-PDF detection.
+ * Pure-Node PDF text-layer extractor with `/Pages /Kids` ordering, `/Subtype /Form`
+ * XObject expansion, encrypted/scanned detection, and `imageOnlyPages` signals.
  * @param buf - Raw PDF file bytes.
  * @returns Structured extraction result distinguishing readable, scanned, and encrypted PDFs.
  */
@@ -1375,9 +1537,11 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
   if (hasEncryptedTrailerOrDict(latin, objects, streamRanges, budget)) {
     return { status: 'encrypted_pdf', text: '', pageCount: 0, charCount: 0 }
   }
-  const pageObjs = [...objects.values()].filter(obj => /\/Type\s*\/Page\b(?!s)/.test(obj.dict))
-  const pageCount = Math.max(1, pageObjs.length, (latin.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length)
-  const { byObjId, cmapByStreamId, byFontName } = buildFontCMapIndex(objects, budget)
+  const fallbackPageObjs = [...objects.values()].filter(obj => /\/Type\s*\/Page\b(?!s)/.test(obj.dict))
+  const { pages: pageObjs, pageOrderApprox } = resolveOrderedPdfPages(latin, objects, fallbackPageObjs)
+  const pageCount = Math.max(1, pageObjs.length, fallbackPageObjs.length, (latin.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length)
+  const cmapIndex = buildFontCMapIndex(objects, budget)
+  const { byObjId, cmapByStreamId, byFontName } = cmapIndex
   const toUnicodeStreamIds = new Set<number>(cmapByStreamId.keys())
   for (const obj of objects.values()) {
     const toUni = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(obj.dict)
@@ -1390,35 +1554,62 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
 
   const pieces: string[] = []
   const visitedStreams = new Set<number>()
-  const extractStreamObj = (obj: PdfObject | undefined, cmaps: ReadonlyMap<string, FontCMap>): void => {
+  const seenFormIds = new Set<number>()
+  const imageOnlyPages: number[] = []
+
+  const extractOrphanStream = (obj: PdfObject | undefined): void => {
     if (!obj?.stream) return
     if (toUnicodeStreamIds.has(obj.id) && !pageContentIds.has(obj.id)) return
     const raw = obj.stream.toString('latin1')
     if (!pageContentIds.has(obj.id) && /\b(?:begincmap|beginbfchar|beginbfrange)\b/.test(raw) && !/\bBT\b/.test(raw)) return
     if (!/\bBT\b/.test(raw)) return
-    const extracted = extractTextFromContentStream(raw, cmaps, budget)
+    const extracted = extractTextFromContentStream(raw, byFontName, budget)
     if (extracted) pieces.push(extracted)
   }
 
-  for (const page of pageObjs) {
+  for (const [pageIdx, page] of pageObjs.entries()) {
     const contentIds = resolvePageContentIds(page.dict, objects)
-    if (contentIds.length === 0) continue
     const { pageMap, hasFontResources } = resolvePageFontCMaps(page.dict, objects, byObjId, cmapByStreamId)
     const effectiveCMaps = hasFontResources ? pageMap : byFontName
+    const xobjects = resolvePageXObjects(page.dict, objects)
+    const pageTexts: string[] = []
+    let pageSawImage = false
     for (const cid of contentIds) {
       if (visitedStreams.has(cid)) continue
       visitedStreams.add(cid)
-      extractStreamObj(objects.get(cid), effectiveCMaps)
+      const obj = objects.get(cid)
+      if (!obj?.stream) continue
+      const streamRes = extractStreamWithForms(
+        obj.stream.toString('latin1'),
+        effectiveCMaps,
+        xobjects,
+        objects,
+        cmapIndex,
+        budget,
+        seenFormIds,
+        new Set<number>(),
+      )
+      pageTexts.push(...streamRes.texts)
+      if (streamRes.sawImage) pageSawImage = true
+    }
+    if (pageTexts.length > 0) {
+      pieces.push(...pageTexts)
+    } else if (pageSawImage) {
+      imageOnlyPages.push(pageIdx + 1)
     }
   }
   for (const obj of objects.values()) {
-    if (visitedStreams.has(obj.id)) continue
-    extractStreamObj(obj, byFontName)
+    if (visitedStreams.has(obj.id) || seenFormIds.has(obj.id)) continue
+    extractOrphanStream(obj)
   }
   const text = cleanExtractedText(pieces.join('\n\n'))
   const nonWs = text.replace(/\s+/g, '').length
   if (nonWs === 0) {
     return { status: 'scanned_pdf', text, pageCount, charCount: nonWs }
   }
-  return { status: 'ok', text, pageCount, charCount: nonWs }
+  const signals = compactIngestSignals({
+    imageOnlyPages,
+    pageOrderApprox: pageOrderApprox || undefined,
+  })
+  return { status: 'ok', text, pageCount, charCount: nonWs, ...(signals ? { signals } : {}) }
 }

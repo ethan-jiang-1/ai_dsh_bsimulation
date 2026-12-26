@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { compactIngestSignals, type FormatExtractorOutput, type IngestFileSignals } from '../shared/ingest-contract.ts'
 import { readZipEntries } from './ingest-zip.ts'
 import { asText } from './value.ts'
 
@@ -11,15 +12,22 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   nbsp: ' ',
 }
 
-export interface PptxExtractionResult {
+export interface DocxExtractionResult extends FormatExtractorOutput {
   readonly markdown: string
-  readonly slideCount: number
+  readonly signals?: IngestFileSignals | undefined
 }
 
-export interface XlsxExtractionResult {
+export interface PptxExtractionResult extends FormatExtractorOutput {
+  readonly markdown: string
+  readonly slideCount: number
+  readonly signals?: IngestFileSignals | undefined
+}
+
+export interface XlsxExtractionResult extends FormatExtractorOutput {
   readonly markdown: string
   readonly sheetCount: number
   readonly truncated: boolean
+  readonly signals?: IngestFileSignals | undefined
 }
 
 export function decodeXmlEntities(text: unknown): string {
@@ -337,12 +345,131 @@ function extractDocxNotesSection(
   return items.length > 0 ? `## ${heading}\n\n${items.join('\n')}` : ''
 }
 
+function extractChartPoints(containerXml: string): Map<number, string> {
+  const clean = stripXmlTagPrefixes(containerXml)
+  const points = new Map<number, string>()
+  for (const ptXml of extractBalancedTags(clean, 'pt')) {
+    const gt = ptXml.indexOf('>')
+    const attrs = gt >= 0 ? ptXml.slice(0, gt) : ''
+    const idxRaw = /\bidx=["'](\d+)["']/.exec(attrs)?.[1]
+    const vRange = collectBalancedTagRanges(ptXml, 'v').ranges[0]
+    if (!idxRaw || !vRange) continue
+    const idx = Number.parseInt(idxRaw, 10)
+    if (!Number.isInteger(idx) || idx < 0) continue
+    const val = decodeXmlEntities(unwrapOuterTag(ptXml.slice(vRange[0], vRange[1]))).trim()
+    if (val !== '') points.set(idx, val)
+  }
+  return points
+}
+
+function extractChartSeriesName(serXml: string, index: number): string {
+  const txRange = collectBalancedTagRanges(serXml, 'tx').ranges[0]
+  if (!txRange) return `Series ${index + 1}`
+  const txXml = serXml.slice(txRange[0], txRange[1])
+  const ptValues = [...extractChartPoints(txXml).values()]
+  if (ptValues.length > 0) return ptValues.join(' ')
+  const vRange = collectBalancedTagRanges(txXml, 'v').ranges[0]
+  if (vRange) {
+    const direct = decodeXmlEntities(unwrapOuterTag(txXml.slice(vRange[0], vRange[1]))).trim()
+    if (direct) return direct
+  }
+  return `Series ${index + 1}`
+}
+
+function extractChartTitle(chartXml: string): string {
+  const titleRange = collectBalancedTagRanges(chartXml, 'title').ranges[0]
+  if (!titleRange) return ''
+  const titleXml = chartXml.slice(titleRange[0], titleRange[1])
+  const textParts: string[] = []
+  for (const [start, end] of collectBalancedTagRanges(titleXml, 't').ranges) {
+    const text = decodeXmlEntities(unwrapOuterTag(titleXml.slice(start, end))).trim()
+    if (text) textParts.push(text)
+  }
+  if (textParts.length > 0) return textParts.join(' ')
+  const vRange = collectBalancedTagRanges(titleXml, 'v').ranges[0]
+  return vRange ? decodeXmlEntities(unwrapOuterTag(titleXml.slice(vRange[0], vRange[1]))).trim() : ''
+}
+
+function extractChartMarkdown(rawChartXml: string): string {
+  const clean = stripXmlTagPrefixes(stripXmlComments(rawChartXml))
+  const seriesBlocks = extractBalancedTags(clean, 'ser')
+  if (seriesBlocks.length === 0) return ''
+  const categories: string[] = []
+  const seenCatIdx = new Set<number>()
+  const seriesRows: { name: string; values: Map<number, string> }[] = []
+  for (const [index, serXml] of seriesBlocks.entries()) {
+    const name = extractChartSeriesName(serXml, index)
+    const catRange = collectBalancedTagRanges(serXml, 'cat').ranges[0]
+      ?? collectBalancedTagRanges(serXml, 'xVal').ranges[0]
+    const valRange = collectBalancedTagRanges(serXml, 'val').ranges[0]
+      ?? collectBalancedTagRanges(serXml, 'yVal').ranges[0]
+    const catPts = catRange ? extractChartPoints(serXml.slice(catRange[0], catRange[1])) : new Map<number, string>()
+    const valPts = valRange ? extractChartPoints(serXml.slice(valRange[0], valRange[1])) : new Map<number, string>()
+    for (const [idx, label] of [...catPts.entries()].sort(([a], [b]) => a - b)) {
+      if (seenCatIdx.has(idx)) continue
+      seenCatIdx.add(idx)
+      categories.push(label)
+    }
+    seriesRows.push({ name, values: valPts })
+  }
+  const indices = [...seenCatIdx].sort((a, b) => a - b)
+  if (indices.length === 0) {
+    for (const s of seriesRows) {
+      for (const idx of s.values.keys()) {
+        if (seenCatIdx.has(idx)) continue
+        seenCatIdx.add(idx)
+        indices.push(idx)
+      }
+    }
+    indices.sort((a, b) => a - b)
+    for (const idx of indices) categories.push(String(idx + 1))
+  }
+  if (indices.length === 0 || seriesRows.every(s => s.values.size === 0)) return ''
+  const header = ['Category', ...seriesRows.map(s => s.name)]
+  const rows: string[][] = [header]
+  for (let i = 0; i < indices.length; i += 1) {
+    const idx = indices[i] ?? i
+    rows.push([categories[i] ?? String(idx + 1), ...seriesRows.map(s => s.values.get(idx) ?? '')])
+  }
+  const title = extractChartTitle(clean)
+  const table = renderGfmTable(rows)
+  return title ? `### Chart: ${title}\n\n${table}` : `### Chart\n\n${table}`
+}
+
+function countBlipImages(xml: string): number {
+  return (xml.match(/<(?:\w+:)?blip\b/g) ?? []).length
+}
+
+function extractInlineCharts(
+  fragmentXml: string,
+  rels: ReadonlyMap<string, { target: string; type: string }>,
+  entries: ReadonlyMap<string, Buffer>,
+  baseDir: string,
+): string[] {
+  const tables: string[] = []
+  const seenTargets = new Set<string>()
+  for (const match of fragmentXml.matchAll(/<(?:\w+:)?chart\b[^>]*\br:id=["']([^"']+)["']/g)) {
+    const rid = match[1] ?? ''
+    const rel = rels.get(rid)
+    if (!rel) continue
+    const target = resolveZipRelPath(baseDir, rel.target)
+    if (seenTargets.has(target)) continue
+    const chartBuf = entries.get(target)
+    if (!chartBuf) continue
+    seenTargets.add(target)
+    const rendered = extractChartMarkdown(chartBuf.toString('utf8'))
+    if (rendered) tables.push(rendered)
+  }
+  return tables
+}
+
 /**
- * Extract Markdown (headings, paragraphs, footnotes/endnotes, and GFM tables) from a `.docx` buffer.
+ * Extract Markdown and readability signals (native XML charts and embedded bitmaps)
+ * from a `.docx` buffer.
  * @param buf - Raw `.docx` ZIP buffer.
- * @returns Normalized Markdown content ending with a newline.
+ * @returns Rendered Markdown plus compact readability signals.
  */
-export function extractDocxMarkdown(buf: Buffer): string {
+export function extractDocxResult(buf: Buffer): DocxExtractionResult {
   const entries = readZipEntries(buf)
   const docBuf = entries.get('word/document.xml')
   if (!docBuf) {
@@ -354,24 +481,47 @@ export function extractDocxMarkdown(buf: Buffer): string {
   const body = bodyOpen && bodyClose >= 0
     ? xml.slice(bodyOpen.index + bodyOpen[0].length, bodyClose)
     : xml
+  const relsBuf = entries.get('word/_rels/document.xml.rels')
+  const rels = relsBuf ? parseRelsMap(stripXmlComments(relsBuf.toString('utf8'))) : new Map<string, { target: string; type: string }>()
 
   const blocks: string[] = []
+  let chartCount = 0
+  let imageCount = 0
   for (const item of extractTopLevelDocxBlocks(body)) {
     if (item.kind === 'tbl') {
       const rendered = parseDocxTable(item.xml)
       if (rendered) blocks.push(rendered)
+      imageCount += countBlipImages(item.xml)
       continue
     }
+    const charts = extractInlineCharts(item.xml, rels, entries, 'word')
+    chartCount += charts.length
+    imageCount += countBlipImages(item.xml)
     const text = extractInlineText(item.xml, 'w:t', 'w:br')
-    if (!text) continue
-    const level = headingLevelOf(item.xml)
-    blocks.push(level > 0 ? `${'#'.repeat(level)} ${text.replace(/\s*\n\s*/g, ' ')}` : text)
+    if (text) {
+      const level = headingLevelOf(item.xml)
+      blocks.push(level > 0 ? `${'#'.repeat(level)} ${text.replace(/\s*\n\s*/g, ' ')}` : text)
+    }
+    blocks.push(...charts)
   }
   const footnotes = extractDocxNotesSection(entries, 'word/footnotes.xml', 'w:footnote', 'Footnotes')
   if (footnotes) blocks.push(footnotes)
   const endnotes = extractDocxNotesSection(entries, 'word/endnotes.xml', 'w:endnote', 'Endnotes')
   if (endnotes) blocks.push(endnotes)
-  return `${blocks.join('\n\n').trim()}\n`
+  const signals = compactIngestSignals({ chartCount, imageCount })
+  return {
+    markdown: `${blocks.join('\n\n').trim()}\n`,
+    ...(signals ? { signals } : {}),
+  }
+}
+
+/**
+ * Extract Markdown (headings, paragraphs, charts, footnotes/endnotes, and GFM tables) from a `.docx` buffer.
+ * @param buf - Raw `.docx` ZIP buffer.
+ * @returns Normalized Markdown content ending with a newline.
+ */
+export function extractDocxMarkdown(buf: Buffer): string {
+  return extractDocxResult(buf).markdown
 }
 
 function parseRelsMap(xml: string): Map<string, { target: string; type: string }> {
@@ -465,11 +615,17 @@ function extractSlideContent(slideXml: string): string {
   return parts.join('\n\n').trim()
 }
 
-function extractSlideNotes(entries: ReadonlyMap<string, Buffer>, slidePath: string): string {
+function loadSlideRels(entries: ReadonlyMap<string, Buffer>, slidePath: string): Map<string, { target: string; type: string }> {
   const relPath = `ppt/slides/_rels/${path.posix.basename(slidePath)}.rels`
   const relBuf = entries.get(relPath)
-  if (!relBuf) return ''
-  const rels = parseRelsMap(stripXmlComments(relBuf.toString('utf8')))
+  if (!relBuf) return new Map()
+  return parseRelsMap(stripXmlComments(relBuf.toString('utf8')))
+}
+
+function extractSlideNotes(
+  entries: ReadonlyMap<string, Buffer>,
+  rels: ReadonlyMap<string, { target: string; type: string }>,
+): string {
   for (const rel of rels.values()) {
     if (!rel.type.includes('notesSlide')) continue
     const notesPath = resolveZipRelPath('ppt/slides', rel.target)
@@ -484,9 +640,10 @@ function extractSlideNotes(entries: ReadonlyMap<string, Buffer>, slidePath: stri
 }
 
 /**
- * Extract Markdown from a `.pptx` buffer in true visible presentation slide order, with speaker notes.
+ * Extract Markdown from a `.pptx` buffer in true visible presentation slide order,
+ * including speaker notes, native XML charts, and image/hidden-slide signals.
  * @param buf - Raw `.pptx` ZIP buffer.
- * @returns Rendered slide Markdown and visible slide count.
+ * @returns Rendered slide Markdown, visible slide count, and readability signals.
  */
 export function extractPptxMarkdown(buf: Buffer): PptxExtractionResult {
   const entries = readZipEntries(buf)
@@ -495,18 +652,33 @@ export function extractPptxMarkdown(buf: Buffer): PptxExtractionResult {
     throw Object.assign(new Error('PPTX archive contains no readable slides'), { code: 'corrupt_archive' })
   }
   const sections: string[] = []
+  let chartCount = 0
+  let imageCount = 0
+  const imageSlides: number[] = []
   for (const [index, slide] of slides.entries()) {
     const xml = preprocessPptxXml(slide.buf.toString('utf8'))
+    const rels = loadSlideRels(entries, slide.path)
     const body = extractSlideContent(xml)
-    const notes = extractSlideNotes(entries, slide.path)
+    const charts = extractInlineCharts(xml, rels, entries, 'ppt/slides')
+    const slideImages = countBlipImages(xml)
+    chartCount += charts.length
+    if (slideImages > 0) {
+      imageCount += slideImages
+      imageSlides.push(index + 1)
+    }
+    const notes = extractSlideNotes(entries, rels)
     const parts = [`## Slide ${index + 1}`]
     if (body) parts.push(body)
+    parts.push(...charts)
     if (notes) parts.push(`> Speaker Notes: ${notes}`)
     sections.push(parts.join('\n\n'))
   }
+  const hiddenSlideCount = Math.max(0, rawCount - slides.length)
+  const signals = compactIngestSignals({ chartCount, imageCount, imageSlides, hiddenSlideCount })
   return {
     markdown: sections.length > 0 ? `${sections.join('\n\n').trim()}\n` : '',
     slideCount: slides.length,
+    ...(signals ? { signals } : {}),
   }
 }
 
@@ -539,7 +711,11 @@ function colIndexFromCellRef(ref: string | undefined): number {
   return col - 1
 }
 
-function parseXlsxCellValue(attrs: string, body: string, sharedStrings: readonly string[]): string {
+function parseXlsxCellValue(
+  attrs: string,
+  body: string,
+  sharedStrings: readonly string[],
+): { value: string; uncachedFormula: boolean } {
   const type = /\bt=["']([^"']+)["']/.exec(attrs)?.[1] ?? ''
   if (type === 'inlineStr') {
     const withoutPhonetic = removeBalancedTagRanges(body, 'rPh')
@@ -547,28 +723,36 @@ function parseXlsxCellValue(attrs: string, body: string, sharedStrings: readonly
     for (const [start, end] of collectBalancedTagRanges(withoutPhonetic, 't').ranges) {
       parts.push(decodeXmlEntities(unwrapOuterTag(withoutPhonetic.slice(start, end))))
     }
-    return parts.join('')
+    return { value: parts.join(''), uncachedFormula: false }
   }
   const vRange = collectBalancedTagRanges(body, 'v').ranges[0]
   const v = vRange ? unwrapOuterTag(body.slice(vRange[0], vRange[1])) : undefined
   if (v === undefined || v === '') {
     const fRange = collectBalancedTagRanges(body, 'f').ranges[0]
     const f = fRange ? unwrapOuterTag(body.slice(fRange[0], fRange[1])) : undefined
-    return f ? `=${decodeXmlEntities(f)}` : ''
+    return f ? { value: `=${decodeXmlEntities(f)}`, uncachedFormula: true } : { value: '', uncachedFormula: false }
   }
   const decoded = decodeXmlEntities(v)
   if (type === 's') {
     const idx = Number.parseInt(decoded, 10)
-    return Number.isInteger(idx) && idx >= 0 && idx < sharedStrings.length ? (sharedStrings[idx] ?? decoded) : decoded
+    return {
+      value: Number.isInteger(idx) && idx >= 0 && idx < sharedStrings.length ? (sharedStrings[idx] ?? decoded) : decoded,
+      uncachedFormula: false,
+    }
   }
-  if (type === 'b') return decoded === '1' ? 'TRUE' : 'FALSE'
-  return decoded
+  if (type === 'b') return { value: decoded === '1' ? 'TRUE' : 'FALSE', uncachedFormula: false }
+  return { value: decoded, uncachedFormula: false }
 }
 
-function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { rows: string[][]; truncated: boolean } {
+function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): {
+  rows: string[][]
+  truncated: boolean
+  uncachedFormulaCount: number
+} {
   const clean = stripXmlComments(stripXmlTagPrefixes(xml))
   const rows: string[][] = []
   let truncated = false
+  let uncachedFormulaCount = 0
   for (const rowXml of extractBalancedTags(clean, 'row')) {
     if (rows.length >= XLSX_MAX_ROWS) {
       truncated = true
@@ -615,7 +799,11 @@ function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { ro
             truncated = true
           } else {
             while (row.length <= col) row.push('')
-            if (body) row[col] = parseXlsxCellValue(openAttrs, body, sharedStrings)
+            if (body) {
+              const parsed = parseXlsxCellValue(openAttrs, body, sharedStrings)
+              row[col] = parsed.value
+              if (parsed.uncachedFormula) uncachedFormulaCount += 1
+            }
           }
           cursor = col + 1
           openStart = -1
@@ -624,31 +812,39 @@ function parseXlsxSheetRows(xml: string, sharedStrings: readonly string[]): { ro
     }
     if (row.some(cell => cell.trim() !== '')) rows.push(row)
   }
-  return { rows, truncated }
+  return { rows, truncated, uncachedFormulaCount }
 }
 
-function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string; buf: Buffer }[] {
+function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): {
+  sheets: { name: string; buf: Buffer }[]
+  hiddenSheetCount: number
+} {
   const wbBuf = entries.get('xl/workbook.xml')
   const relsBuf = entries.get('xl/_rels/workbook.xml.rels')
   const sheets: { name: string; buf: Buffer }[] = []
+  let hiddenSheetCount = 0
   const seenSheets = new Set<string>()
   if (wbBuf && relsBuf) {
     const rels = parseRelsMap(stripXmlComments(stripXmlTagPrefixes(relsBuf.toString('utf8'))))
     for (const m of stripXmlComments(stripXmlTagPrefixes(wbBuf.toString('utf8'))).matchAll(/<sheet\b([^>]+)\/?>/g)) {
       const attrs = m[1] ?? ''
-      const name = decodeXmlEntities(/\bname=["']([^"']+)["']/.exec(attrs)?.[1] ?? `Sheet ${sheets.length + 1}`)
+      const state = /\bstate=["']([^"']+)["']/.exec(attrs)?.[1]?.toLowerCase() ?? 'visible'
       const rid = /\br:id=["']([^"']+)["']/.exec(attrs)?.[1]
       const rel = rid ? rels.get(rid) : null
       if (!rel) continue
       const target = resolveZipRelPath('xl', rel.target)
       const buf = entries.get(target)
-      if (buf && !seenSheets.has(target)) {
-        seenSheets.add(target)
-        sheets.push({ name, buf })
+      if (!buf || seenSheets.has(target)) continue
+      seenSheets.add(target)
+      if (state === 'hidden' || state === 'veryhidden') {
+        hiddenSheetCount += 1
+        continue
       }
+      const name = decodeXmlEntities(/\bname=["']([^"']+)["']/.exec(attrs)?.[1] ?? `Sheet ${sheets.length + 1}`)
+      sheets.push({ name, buf })
     }
   }
-  if (sheets.length === 0) {
+  if (sheets.length === 0 && hiddenSheetCount === 0) {
     for (const [entryName, buf] of [...entries.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       if (/^xl\/worksheets\/sheet\d+\.xml$/.test(entryName)) {
         if (seenSheets.has(entryName)) continue
@@ -657,18 +853,19 @@ function orderedXlsxSheets(entries: ReadonlyMap<string, Buffer>): { name: string
       }
     }
   }
-  return sheets
+  return { sheets, hiddenSheetCount }
 }
 
 /**
- * Extract Markdown tables from a `.xlsx` / `.xlsm` workbook buffer.
+ * Extract Markdown tables from a `.xlsx` / `.xlsm` workbook buffer, skipping hidden sheets
+ * and reporting uncached formula and hidden-sheet readability signals.
  * @param buf - Raw `.xlsx` or `.xlsm` ZIP buffer.
- * @returns Rendered Markdown tables and worksheet count.
+ * @returns Rendered Markdown tables, visible worksheet count, truncation flag, and signals.
  */
 export function extractXlsxMarkdown(buf: Buffer): XlsxExtractionResult {
   const entries = readZipEntries(buf)
-  const sheets = orderedXlsxSheets(entries)
-  if (sheets.length === 0) {
+  const { sheets, hiddenSheetCount } = orderedXlsxSheets(entries)
+  if (sheets.length === 0 && hiddenSheetCount === 0) {
     throw Object.assign(new Error('XLSX archive contains no readable worksheets'), { code: 'corrupt_archive' })
   }
   let sstBuf = entries.get('xl/sharedStrings.xml')
@@ -683,20 +880,24 @@ export function extractXlsxMarkdown(buf: Buffer): XlsxExtractionResult {
   const sharedStrings = sstBuf ? parseSharedStringsXml(sstBuf.toString('utf8')) : []
   const sections: string[] = []
   let truncatedAny = false
+  let uncachedFormulaCount = 0
   for (const sheet of sheets) {
-    const { rows, truncated } = parseXlsxSheetRows(sheet.buf.toString('utf8'), sharedStrings)
+    const { rows, truncated, uncachedFormulaCount: sheetUncached } = parseXlsxSheetRows(sheet.buf.toString('utf8'), sharedStrings)
+    uncachedFormulaCount += sheetUncached
     const table = renderGfmTable(rows)
     if (!table) continue
     const part = [`## Sheet: ${sheet.name}`, '', table]
     if (truncated) {
       truncatedAny = true
-      part.push('', `> Truncated to first ${XLSX_MAX_ROWS} rows; full workbook preserved in raw/.`)
+      part.push('', `> Truncated to first ${XLSX_MAX_ROWS} rows and ${XLSX_MAX_COLS} columns; supply remaining rows from the original workbook if needed.`)
     }
     sections.push(part.join('\n'))
   }
+  const signals = compactIngestSignals({ uncachedFormulaCount, hiddenSheetCount })
   return {
     markdown: sections.length > 0 ? `${sections.join('\n\n').trim()}\n` : '',
     sheetCount: sheets.length,
     truncated: truncatedAny,
+    ...(signals ? { signals } : {}),
   }
 }

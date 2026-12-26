@@ -74,3 +74,7 @@ type: Feature
 - why_this_many: 按 `R-049`（单变更 `<= 2` capability）拆为 3 片 `standard` 变更：① 后端提取与来源门禁（`run/lifecycle`, `artifacts/basis`）；② 驾驶舱读取回执（`cockpit/projection`, `cockpit/ui`，`cockpit/ui` 仅 `MODIFIED` 保 `<= 25`）；③ `start/SKILL.md` H0 交底（`agent/orchestration`）。
 - not_split_because: 同属 `#10` 单一入库可读性契约垂直闭环，后端提取与门禁共用同一份 `IngestFileSignals` 契约，前端回执与 H0 交底同卡收口确保一次做透。
 - landing_order: ingest-coverage-contract → ingest-receipt-cockpit → ingest-h0-skill-disclosure
+
+## 落地关联
+
+- change: `ingest-coverage-contract` (proposed)

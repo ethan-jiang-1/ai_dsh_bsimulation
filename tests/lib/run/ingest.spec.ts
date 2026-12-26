@@ -6,7 +6,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { assertContainedInbox, ingestToInbox, assertSafeTextBpBuffer, INGEST_LIMITS } from '../../../packages/bizsim-pack/src/lib/ingest.ts'
 import { readZipEntries } from '../../../packages/bizsim-pack/src/lib/ingest-zip.ts'
-import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts'
+import { extractDocxMarkdown, extractDocxResult, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts'
 import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.ts'
 import { ROOT } from '../../helpers/paths.ts'
 import { errorMessage } from '../../../checks/gates/lib.ts'
@@ -16,6 +16,18 @@ interface ManifestFile {
   status?: string
   reason?: string
   truncated?: boolean
+  rawOnly?: boolean
+  signals?: {
+    chartCount?: number
+    imageCount?: number
+    imageSlides?: number[]
+    hiddenSlideCount?: number
+    imageOnlyPages?: number[]
+    pageOrderApprox?: boolean
+    uncachedFormulaCount?: number
+    hiddenSheetCount?: number
+  }
+  notices?: string[]
   relPath: string
   rawRel: string
   extractedRel: string
@@ -24,6 +36,15 @@ interface ManifestFile {
 interface IngestManifest {
   schema?: number
   mode?: string
+  bpTruncated?: boolean
+  omittedFromBp?: string[]
+  summary?: {
+    total?: number
+    converted?: number
+    rawOnly?: number
+    scannedPdf?: number
+    skipped?: number
+  }
   files: ManifestFile[]
 }
 
@@ -1307,7 +1328,8 @@ test('ingestToInbox and assertContainedInbox cover empty formats, quoted CSV, bi
   fs.writeFileSync(path.join(folder, 'quoted.csv'), '\uFEFF"Col ""1""",Col2\r\n"A,B",42\r\n')
 
   const res = ingestToInbox({ workspace: ws, sourcePath: folder })
-  assert.equal(res.summary.converted, 3)
+  assert.equal(res.summary.converted, 2)
+  assert.equal(res.summary.rawOnly, 1)
   const bp = fs.readFileSync(path.join(ws, res.bpRel), 'utf8')
   assert.ok(bp.includes('legacy.xls') && bp.includes('quoted.csv'), bp)
 
@@ -1844,4 +1866,232 @@ test('readZipEntries rejects encrypted entries, CRC/size mismatch, and duplicate
   assert.throws(() => readZipEntries(buildSingle(0, 0xdeadbeef, data.length)), /CRC32/)
   assert.throws(() => readZipEntries(buildSingle(0, validCrc, 1)), /size mismatch/)
   assert.throws(() => readZipEntries(buildSingle(0, validCrc, data.length, true)), /duplicate/)
+})
+
+test('extractPptxMarkdown extracts native XML charts, embedded image slides, and hidden slide count', () => {
+  const chartXml = `<?xml version="1.0" encoding="UTF-8"?>
+    <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">
+      <c:chart>
+        <c:title><c:tx><c:rich><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:r><a:t>FY26 Revenue</a:t></a:r></a:p></c:rich></c:tx></c:title>
+        <c:plotArea>
+          <c:barChart>
+            <c:ser>
+              <c:tx><c:strRef><c:strCache><c:pt idx="0"><c:v>Base</c:v></c:pt></c:strCache></c:strRef></c:tx>
+              <c:cat><c:strRef><c:strCache>
+                <c:pt idx="0"><c:v>Q1</c:v></c:pt>
+                <c:pt idx="1"><c:v>Q2</c:v></c:pt>
+              </c:strCache></c:strRef></c:cat>
+              <c:val><c:numRef><c:numCache>
+                <c:pt idx="0"><c:v>120</c:v></c:pt>
+                <c:pt idx="1"><c:v>185</c:v></c:pt>
+              </c:numCache></c:numRef></c:val>
+            </c:ser>
+          </c:barChart>
+        </c:plotArea>
+      </c:chart>
+    </c:chartSpace>`
+  const pptx = buildZip([
+    {
+      name: 'ppt/presentation.xml',
+      content: '<p:presentation><p:sldIdLst><p:sldId id="256" r:id="rId1"/><p:sldId id="257" r:id="rId2"/><p:sldId id="258" r:id="rId3"/></p:sldIdLst></p:presentation>',
+    },
+    {
+      name: 'ppt/_rels/presentation.xml.rels',
+      content: '<Relationships>'
+        + '<Relationship Id="rId1" Target="slides/slide1.xml"/>'
+        + '<Relationship Id="rId2" Target="slides/slide2.xml"/>'
+        + '<Relationship Id="rId3" Target="slides/slide3.xml"/>'
+        + '</Relationships>',
+    },
+    {
+      name: 'ppt/slides/slide1.xml',
+      content: '<p:sld><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Overview</a:t></a:r></a:p></p:txBody></p:sp><p:graphicFrame><a:graphic><a:graphicData><c:chart r:id="rChart1"/></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld></p:sld>',
+    },
+    {
+      name: 'ppt/slides/_rels/slide1.xml.rels',
+      content: '<Relationships><Relationship Id="rChart1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>',
+    },
+    {
+      name: 'ppt/charts/chart1.xml',
+      content: chartXml,
+    },
+    {
+      name: 'ppt/slides/slide2.xml',
+      content: '<p:sld><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Financial Table Screenshot</a:t></a:r></a:p></p:txBody></p:sp><p:pic><p:blipFill><a:blip r:embed="rImg1"/></p:blipFill></p:pic></p:spTree></p:cSld></p:sld>',
+    },
+    {
+      name: 'ppt/slides/slide3.xml',
+      content: '<p:sld show="0"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Hidden Appendix</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>',
+    },
+  ])
+  const res = extractPptxMarkdown(pptx)
+  assert.equal(res.slideCount, 2)
+  assert.ok(res.markdown.includes('FY26 Revenue'), res.markdown)
+  assert.ok(res.markdown.includes('| Q1 | 120 |'), res.markdown)
+  assert.ok(res.markdown.includes('| Q2 | 185 |'), res.markdown)
+  assert.equal(res.markdown.includes('Hidden Appendix'), false)
+  assert.deepEqual(res.signals, { chartCount: 1, imageCount: 1, imageSlides: [2], hiddenSlideCount: 1 })
+})
+
+test('extractDocxResult extracts native XML charts and counts embedded bitmaps', () => {
+  const docx = buildZip([
+    {
+      name: 'word/document.xml',
+      content: '<w:document><w:body>'
+        + '<w:p><w:r><w:t>Unit Economics</w:t></w:r></w:p>'
+        + '<w:p><w:drawing><c:chart r:id="rChart1"/></w:drawing></w:p>'
+        + '<w:p><w:drawing><a:blip r:embed="rImg1"/></w:drawing></w:p>'
+        + '</w:body></w:document>',
+    },
+    {
+      name: 'word/_rels/document.xml.rels',
+      content: '<Relationships><Relationship Id="rChart1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/></Relationships>',
+    },
+    {
+      name: 'word/charts/chart1.xml',
+      content: '<c:chartSpace><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>Margin Trend</a:t></a:r></a:p></c:rich></c:tx></c:title>'
+        + '<c:plotArea><c:lineChart><c:ser>'
+        + '<c:tx><c:v>Gross Margin</c:v></c:tx>'
+        + '<c:cat><c:numRef><c:numCache><c:pt idx="0"><c:v>2025</c:v></c:pt><c:pt idx="1"><c:v>2026</c:v></c:pt></c:numCache></c:numRef></c:cat>'
+        + '<c:val><c:numRef><c:numCache><c:pt idx="0"><c:v>0.62</c:v></c:pt><c:pt idx="1"><c:v>0.68</c:v></c:pt></c:numCache></c:numRef></c:val>'
+        + '</c:ser></c:lineChart></c:plotArea></c:chart></c:chartSpace>',
+    },
+  ])
+  const res = extractDocxResult(docx)
+  assert.ok(res.markdown.includes('Margin Trend'), res.markdown)
+  assert.ok(res.markdown.includes('| 2025 | 0.62 |'), res.markdown)
+  assert.ok(res.markdown.includes('| 2026 | 0.68 |'), res.markdown)
+  assert.deepEqual(res.signals, { chartCount: 1, imageCount: 1 })
+})
+
+function buildRawPdf(objects: readonly { id: number; body: string; stream?: Buffer }[], trailerExtra = ''): Buffer {
+  const parts: Buffer[] = [Buffer.from('%PDF-1.4\n', 'latin1')]
+  for (const obj of objects) {
+    if (obj.stream) {
+      const dict = obj.body.replace(/\/Length\s+\d+/, `/Length ${obj.stream.length}`)
+      parts.push(Buffer.from(`${obj.id} 0 obj\n${dict}\nstream\n`, 'latin1'))
+      parts.push(obj.stream)
+      parts.push(Buffer.from('\nendstream\nendobj\n', 'latin1'))
+    } else {
+      parts.push(Buffer.from(`${obj.id} 0 obj\n${obj.body}\nendobj\n`, 'latin1'))
+    }
+  }
+  parts.push(Buffer.from(`trailer\n<< /Size ${objects.length + 1} ${trailerExtra}>>\n%%EOF\n`, 'latin1'))
+  return Buffer.concat(parts)
+}
+
+test('extractPdfText follows /Pages /Kids order, expands /Subtype /Form XObjects, and detects true imageOnlyPages', () => {
+  // Objects deliberately out of reading order: /Kids orders [page1=4, imgPage2=6, formPage3=5].
+  const pdf = buildRawPdf([
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [4 0 R 6 0 R 5 0 R] /Count 3 >>' },
+    { id: 4, body: '<< /Type /Page /Parent 2 0 R /Contents 7 0 R >>' },
+    { id: 5, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Fm1 10 0 R >> >> /Contents 8 0 R >>' },
+    { id: 6, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im1 11 0 R >> >> /Contents 9 0 R >>' },
+    { id: 7, body: '<< /Length 28 >>', stream: Buffer.from('BT /F1 12 Tf (Page One) Tj ET', 'latin1') },
+    { id: 8, body: '<< /Length 14 >>', stream: Buffer.from('q /Fm1 Do Q', 'latin1') },
+    { id: 9, body: '<< /Length 14 >>', stream: Buffer.from('q /Im1 Do Q', 'latin1') },
+    { id: 10, body: '<< /Type /XObject /Subtype /Form /Length 34 >>', stream: Buffer.from('BT /F1 12 Tf (Form Text Three) Tj ET', 'latin1') },
+    { id: 11, body: '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /Length 3 >>', stream: Buffer.from([0, 0, 0]) },
+  ], '/Root 1 0 R ')
+
+  const res = extractPdfText(pdf)
+  assert.equal(res.status, 'ok')
+  assert.equal(res.pageCount, 3)
+  assert.ok(res.text.includes('Page One'), res.text)
+  assert.ok(res.text.includes('Form Text Three'), res.text)
+  assert.ok(res.text.indexOf('Page One') < res.text.indexOf('Form Text Three'), res.text)
+  assert.deepEqual(res.signals?.imageOnlyPages, [2])
+  assert.equal(res.signals?.pageOrderApprox, undefined)
+
+  // Multi-page PDF without /Root catalog falls back with pageOrderApprox: true.
+  const brokenTree = buildRawPdf([
+    { id: 1, body: '<< /Type /Page /Contents 3 0 R >>' },
+    { id: 2, body: '<< /Type /Page /Resources << /XObject << /Im1 5 0 R >> >> /Contents 4 0 R >>' },
+    { id: 3, body: '<< /Length 24 >>', stream: Buffer.from('BT (Alpha) Tj ET', 'latin1') },
+    { id: 4, body: '<< /Length 12 >>', stream: Buffer.from('q /Im1 Do Q', 'latin1') },
+    { id: 5, body: '<< /Type /XObject /Subtype /Image /Length 1 >>', stream: Buffer.from([0]) },
+  ])
+  const approxRes = extractPdfText(brokenTree)
+  assert.equal(approxRes.status, 'ok')
+  assert.equal(approxRes.signals?.pageOrderApprox, true)
+  assert.deepEqual(approxRes.signals?.imageOnlyPages, [2])
+
+  // A shared /Subtype /Form XObject drawn on two pages must extract text on BOTH
+  // pages without misclassifying the second page as image-only.
+  const sharedFormPdf = buildRawPdf([
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>' },
+    { id: 3, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Fm1 7 0 R >> >> /Contents 5 0 R >>' },
+    { id: 4, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Fm1 7 0 R /Im1 8 0 R >> >> /Contents 6 0 R >>' },
+    { id: 5, body: '<< /Length 12 >>', stream: Buffer.from('q /Fm1 Do Q', 'latin1') },
+    { id: 6, body: '<< /Length 22 >>', stream: Buffer.from('q /Fm1 Do /Im1 Do Q', 'latin1') },
+    { id: 7, body: '<< /Type /XObject /Subtype /Form /Length 30 >>', stream: Buffer.from('BT (Shared Header) Tj ET', 'latin1') },
+    { id: 8, body: '<< /Type /XObject /Subtype /Image /Length 1 >>', stream: Buffer.from([0]) },
+  ], '/Root 1 0 R ')
+  const sharedRes = extractPdfText(sharedFormPdf)
+  assert.equal(sharedRes.status, 'ok')
+  assert.equal(sharedRes.text.split('Shared Header').length - 1, 2, sharedRes.text)
+  assert.equal(sharedRes.signals?.imageOnlyPages, undefined)
+})
+
+test('extractXlsxMarkdown skips hidden sheets, counts uncached formulas, and uses honest truncation copy', () => {
+  const rows = Array.from({ length: 205 }, (_, i) => {
+    const r = i + 1
+    if (r === 1) return '<row r="1"><c r="A1" t="inlineStr"><is><t>Item</t></is></c><c r="B1" t="inlineStr"><is><t>Amount</t></is></c></row>'
+    if (r === 2) return '<row r="2"><c r="A2" t="inlineStr"><is><t>Total</t></is></c><c r="B2"><f>SUM(B3:B5)</f></c></row>'
+    return `<row r="${r}"><c r="A${r}" t="inlineStr"><is><t>R${r}</t></is></c><c r="B${r}"><v>${r}</v></c></row>`
+  }).join('')
+  const xlsx = buildZip([
+    {
+      name: 'xl/workbook.xml',
+      content: '<workbook><sheets>'
+        + '<sheet name="Data" sheetId="1" r:id="rId1"/>'
+        + '<sheet name="SecretTab" sheetId="2" state="hidden" r:id="rId2"/>'
+        + '</sheets></workbook>',
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      content: '<Relationships>'
+        + '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/>'
+        + '<Relationship Id="rId2" Target="worksheets/sheet2.xml"/>'
+        + '</Relationships>',
+    },
+    { name: 'xl/worksheets/sheet1.xml', content: `<worksheet><sheetData>${rows}</sheetData></worksheet>` },
+    { name: 'xl/worksheets/sheet2.xml', content: '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>HIDDEN_CELL</t></is></c></row></sheetData></worksheet>' },
+  ])
+  const res = extractXlsxMarkdown(xlsx)
+  assert.equal(res.sheetCount, 1)
+  assert.equal(res.truncated, true)
+  assert.equal(res.markdown.includes('HIDDEN_CELL'), false)
+  assert.equal(res.markdown.includes('preserved in raw/'), false)
+  assert.deepEqual(res.signals, { hiddenSheetCount: 1, uncachedFormulaCount: 1 })
+})
+
+test('ingestToInbox separates raw_only spreadsheets, records notices, and flags BP truncation with omittedFromBp', () => {
+  const root = tempDir('bsim-ingest-signals-')
+  const ws = path.join(root, 'ws')
+  const folder = path.join(root, 'deck')
+  fs.mkdirSync(ws, { recursive: true })
+  fs.mkdirSync(folder, { recursive: true })
+
+  fs.writeFileSync(path.join(folder, '01-intro.md'), `# Intro\n${'A'.repeat(1200)}\n`)
+  fs.writeFileSync(path.join(folder, '02-legacy.xls'), 'OLE2BINARY')
+  fs.writeFileSync(path.join(folder, '03-appendix.md'), `# Appendix\n${'B'.repeat(1200)}\n`)
+
+  const res = ingestToInbox({ workspace: ws, sourcePath: folder, limits: { maxAssembledChars: 900 } })
+  const manifest = readManifest(path.join(ws, res.manifestRel))
+  assert.equal(res.summary.rawOnly, 1)
+  assert.equal(res.summary.converted, 2)
+  assert.equal(res.summary.skipped, 0)
+  assert.equal(manifest.summary?.rawOnly, 1)
+  const xlsRec = manifest.files.find(f => f.relPath === '02-legacy.xls')
+  assert.equal(xlsRec?.status, 'raw_only')
+  assert.equal(xlsRec?.rawOnly, true)
+  assert.ok(xlsRec?.notices?.includes('raw_only_spreadsheet'))
+  assert.ok(xlsRec?.rawRel && fs.existsSync(path.join(ws, res.inboxRel, xlsRec.rawRel)))
+  assert.equal(manifest.bpTruncated, true)
+  assert.ok(manifest.omittedFromBp?.includes('03-appendix.md'), JSON.stringify(manifest.omittedFromBp))
+  const bp = fs.readFileSync(path.join(ws, res.bpRel), 'utf8')
+  assert.ok(bp.includes('02-legacy.xls'), bp)
 })

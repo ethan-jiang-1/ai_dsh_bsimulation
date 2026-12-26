@@ -436,3 +436,94 @@ test('checkBasis rejects non-numeric B-1a suffixes consistently and catches JSON
   assert.match(result.errors.join('; '), /B-1a.*no B-\* basis_id/)
   assert.match(result.errors.join('; '), /B-002/)
 })
+
+function appendCoverageRow(runDir: string, row: string): void {
+  const mdFile = path.join(runDir, 'basis/BASIS.md')
+  const original = read(runDir, 'basis/BASIS.md')
+  const next = original.replace(/(## Coverage[\s\S]*?)(\n+## |\s*$)/, (_m, head: string, tail: string) => `${head.trimEnd()}\n${row}\n${tail.startsWith('\n') ? tail : '\n'}`)
+  assert.notEqual(next, original, 'must insert row into ## Coverage')
+  fs.writeFileSync(mdFile, next, 'utf8')
+}
+
+test('checkSources enforces BASIS.md ## Coverage disclosure for manifest readability blind spots and fails closed on corrupt/symlinked manifests', () => {
+  // Missing disclosure fails naming relPath and notice code.
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  write(runDir, 'input/materials/manifest.json', `${JSON.stringify({
+    schema: 1,
+    bpTruncated: true,
+    omittedFromBp: ['appendix.md'],
+    files: [
+      { relPath: 'deck/a.pdf', status: 'converted', notices: ['pdf_image_pages'], signals: { imageOnlyPages: [2] } },
+      { relPath: 'fin/legacy.xls', status: 'raw_only', rawOnly: true, notices: ['raw_only_spreadsheet'] },
+      { relPath: 'fin/model.xlsx', status: 'converted', notices: ['xlsx_uncached_formulas'], signals: { uncachedFormulaCount: 3 } },
+      { relPath: 'appendix.md', status: 'converted', notices: [] },
+    ],
+  }, null, 2)}\n`)
+  const missing = runGate(runDir, 'sources')
+  assert.equal(missing.ok, false)
+  const msg = missing.errors.join('; ')
+  assert.match(msg, /deck\/a\.pdf/)
+  assert.match(msg, /pdf_image_pages/)
+  assert.match(msg, /fin\/legacy\.xls/)
+  assert.match(msg, /fin\/model\.xlsx/)
+  assert.match(msg, /appendix\.md/)
+
+  // `available` state, partial-filename collision (`extra.pdf`), and cross-directory
+  // basename collision (`other/a.pdf`) must NOT satisfy disclosure for `deck/a.pdf`.
+  appendCoverageRow(runDir, '| extra.pdf | required | partial | human_now |')
+  appendCoverageRow(runDir, '| other/a.pdf | required | partial | human_now |')
+  appendCoverageRow(runDir, '| fin/legacy.xls | useful | available | none |')
+  const badRows = runGate(runDir, 'sources')
+  assert.equal(badRows.ok, false)
+  assert.match(badRows.errors.join('; '), /deck\/a\.pdf/)
+  assert.match(badRows.errors.join('; '), /fin\/legacy\.xls/)
+
+  // Matching exact relPath or basename-boundary rows with `partial`/`missing` pass.
+  const okRun = freshRun({ type: 'quick_review' })
+  writeBasis(okRun)
+  write(okRun, 'input/materials/manifest.json', `${JSON.stringify({
+    schema: 1,
+    bpTruncated: true,
+    omittedFromBp: ['appendix.md'],
+    files: [
+      { relPath: 'deck/a.pdf', status: 'converted', notices: ['pdf_image_pages'], signals: { imageOnlyPages: [2] } },
+      { relPath: 'fin/legacy.xls', status: 'raw_only', rawOnly: true, notices: ['raw_only_spreadsheet'] },
+      { relPath: 'appendix.md', status: 'converted', notices: [] },
+    ],
+  }, null, 2)}\n`)
+  appendCoverageRow(okRun, '| deck/a.pdf (page 2 image) | required | partial | human_now |')
+  appendCoverageRow(okRun, '| legacy.xls | useful | missing | human_now |')
+  appendCoverageRow(okRun, '| appendix.md | useful | partial | revisit: 2027-01-15 |')
+  const disclosed = runGate(okRun, 'sources')
+  assert.equal(disclosed.ok, true, disclosed.errors.join('; '))
+
+  // Legacy manifest without signals/notices/raw_only passes cleanly.
+  const legacyRun = freshRun({ type: 'quick_review' })
+  writeBasis(legacyRun)
+  write(legacyRun, 'input/materials/manifest.json', `${JSON.stringify({
+    schema: 1,
+    files: [{ relPath: 'bp.md', status: 'converted' }],
+  }, null, 2)}\n`)
+  assert.equal(runGate(legacyRun, 'sources').ok, true)
+
+  // Malformed JSON and symlinked manifest fail closed.
+  const badJsonRun = freshRun({ type: 'quick_review' })
+  writeBasis(badJsonRun)
+  write(badJsonRun, 'input/materials/manifest.json', '{broken')
+  const badJson = runGate(badJsonRun, 'sources')
+  assert.equal(badJson.ok, false)
+  assert.match(badJson.errors.join('; '), /input\/materials\/manifest\.json/)
+
+  const symRun = freshRun({ type: 'quick_review' })
+  writeBasis(symRun)
+  const outside = path.join(os.tmpdir(), `bsim-sym-manifest-${process.pid}-${Date.now()}.json`)
+  fs.writeFileSync(outside, '{"schema":1,"files":[]}\n', 'utf8')
+  const matDir = path.join(symRun, 'input/materials')
+  fs.mkdirSync(matDir, { recursive: true })
+  fs.symlinkSync(outside, path.join(matDir, 'manifest.json'))
+  const symRes = runGate(symRun, 'sources')
+  assert.equal(symRes.ok, false)
+  assert.match(symRes.errors.join('; '), /manifest\.json|symlink/i)
+  fs.rmSync(outside, { force: true })
+})
