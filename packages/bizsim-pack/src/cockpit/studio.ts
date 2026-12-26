@@ -2,6 +2,14 @@ import path from 'node:path'
 import { panelVerdictClass } from '../lib/gates/panel.ts'
 import { getNodeSimulationMethod } from '../lib/methods/registry.ts'
 import { clipStudioText as clip, readSectionTableSafe } from '../lib/methods/studio-helpers.ts'
+import {
+  coverageItemMatchesFile,
+  type IngestNoticeCode,
+  type MaterialReadabilityLevel,
+  type ProjectionMaterialFileReceipt,
+  type ProjectionMaterialsReadability,
+} from '../shared/ingest-contract.ts'
+import { readMaterialsManifest } from './projection-enrichment.ts'
 import type { StudioCashflowData } from '../shared/methods/multi-period-cashflow.ts'
 import type { StudioDriverSpec, StudioDerivedMetric } from '../lib/methods/types.ts'
 import { columnIndex } from '../lib/md.ts'
@@ -53,6 +61,8 @@ export interface StudioSourceItem {
   readonly locator: string
   readonly readiness: string
   readonly sensitivity: string
+  readonly readability?: MaterialReadabilityLevel | undefined
+  readonly notices?: readonly IngestNoticeCode[] | undefined
 }
 
 /** Studio representation of one scenario matrix row. */
@@ -238,7 +248,35 @@ function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<
   }
 }
 
-function readSources(runDir: string, errors: string[]): StudioSourceItem[] {
+function readStudioMaterials(runDir: string, errors: string[]): ProjectionMaterialsReadability | null {
+  return readMaterialsManifest(
+    runDir,
+    (line) => { errors.push(line) },
+    (line) => { errors.push(line) },
+  )
+}
+
+function matchSourceMaterial(
+  locator: string,
+  materials: ProjectionMaterialsReadability | null,
+): ProjectionMaterialFileReceipt | null {
+  if (!materials || !locator.trim()) return null
+  const normLocator = locator.replaceAll('`', '').replaceAll('\\', '/').trim().toLowerCase()
+  for (const file of materials.files) {
+    if (file.extractedRel) {
+      const normExt = file.extractedRel.replaceAll('\\', '/').trim().toLowerCase()
+      if (normLocator === normExt || normLocator === `input/materials/${normExt}`) return file
+    }
+    if (coverageItemMatchesFile(locator, file.relPath)) return file
+  }
+  return null
+}
+
+function readSources(
+  runDir: string,
+  errors: string[],
+  materials: ProjectionMaterialsReadability | null,
+): StudioSourceItem[] {
   const res = readJsonObject(runDir, 'basis/sources.json')
   if (res.status === 'absent') return []
   if (!res.ok) {
@@ -253,12 +291,16 @@ function readSources(runDir: string, errors: string[]): StudioSourceItem[] {
   const out: StudioSourceItem[] = []
   for (const s of list) {
     if (!isRecord(s) || typeof s.source_id !== 'string') continue
+    const locator = clip(s.locator ?? '', 180)
+    const matched = matchSourceMaterial(locator, materials)
     out.push({
       id: clip(s.source_id, 48),
       kind: clip(s.kind ?? '', 48),
-      locator: clip(s.locator ?? '', 180),
+      locator,
       readiness: clip(s.readiness ?? '', 48),
       sensitivity: clip(s.sensitivity ?? '', 48),
+      ...(matched ? { readability: matched.readability } : {}),
+      ...(matched && matched.notices.length > 0 ? { notices: matched.notices } : {}),
     })
     if (out.length >= CAPS.sources) break
   }
@@ -381,7 +423,8 @@ export function buildStudioDetail(runDir: string, state: RunState | null = null)
   const { method } = simulationMethodOf(resolvedState)
   const referencedIds = referencedBasisIdsOf(runDir)
   const { basis, numericBasis, unitMap } = readBasis(runDir, errors, referencedIds)
-  const sources = readSources(runDir, errors)
+  const materials = readStudioMaterials(runDir, errors)
+  const sources = readSources(runDir, errors, materials)
   const modelResult = getNodeSimulationMethod(method).buildStudioModel(
     runDir,
     numericBasis,

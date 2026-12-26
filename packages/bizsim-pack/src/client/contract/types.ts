@@ -19,6 +19,7 @@ import type {
   ValidationCondition,
 } from '../../shared/contracts.ts'
 
+import type { IngestNoticeCode, MaterialReadabilityLevel } from '../../shared/ingest-contract.ts'
 import type { StudioCashflowData, StudioCashflowStrategy } from '../../shared/methods/multi-period-cashflow.ts'
 
 export type { StudioCashflowData, StudioCashflowStrategy }
@@ -358,6 +359,8 @@ export interface StudioSourceItem {
   locator?: string | undefined
   readiness?: string | undefined
   sensitivity?: string | undefined
+  readability?: MaterialReadabilityLevel | undefined
+  notices?: readonly IngestNoticeCode[] | undefined
 }
 
 export interface StudioDerivedEntry {

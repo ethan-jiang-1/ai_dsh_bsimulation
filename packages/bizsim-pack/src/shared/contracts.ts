@@ -108,6 +108,10 @@ export interface RecordedDecision {
   note?: string | undefined
 }
 
+import type { ProjectionMaterialsReadability } from './ingest-contract.ts'
+
+export type { ProjectionMaterialsReadability }
+
 export interface AskOptionItem {
   label?: string | undefined
   labelKey?: string | undefined
@@ -421,6 +425,7 @@ export interface ProjectionData {
   decisions?: readonly ProjectionDecisionRow[] | undefined
   feedback_notes?: ProjectionFeedbackNotes | undefined
   breaker?: ProjectionBreakerSnapshot | null | undefined
+  materials?: ProjectionMaterialsReadability | null | undefined
   errors?: readonly string[] | undefined
   /** The subset of `errors` that came from an unreadable artifact, not a gate. */
   readErrors?: readonly string[] | undefined

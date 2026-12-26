@@ -4,7 +4,7 @@ import type { SessionInputShell } from '../../vendor/dsh/packages/client/ui-conv
 import type { TestClient } from '../../vendor/dsh/packages/test-support/client-runtime/lib/types/assembly/index.js'
 import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
 import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts'
-import { ImportFolderEntry, resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
+import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
 import { resetSettings, updateSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts'
 import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import type { ComposerBlockState, SessionSummary, SessionsSnapshot } from '../../packages/bizsim-pack/src/client/contract/types.ts'
@@ -495,6 +495,119 @@ describe('Whole-Client DSH Web + BizSim intake, QuickstartDock, HeroOptionsEntry
       await client?.dispose()
       globalThis.fetch = prevFetch
       resetStore()
+    }
+  })
+
+  it('QuickstartDock differentiates clean all-clear folder receipts from blind-spot warn receipts without raw/ links in zh and en', async () => {
+    const prevFetch = globalThis.fetch
+    const prevPicker = (globalThis as { __DSH_DIRECTORY_PICKER__?: unknown }).__DSH_DIRECTORY_PICKER__
+    const { mountEl, root, cleanup } = mountDomContainer()
+    try {
+      ;(globalThis as { __DSH_DIRECTORY_PICKER__?: unknown }).__DSH_DIRECTORY_PICKER__ = {
+        pick: () => Promise.resolve('/external/bp-pack'),
+      }
+
+      for (const [label, dict] of [['zh', ZH], ['en', EN]] as const) {
+        resetQuickstartState()
+        resetIntakeState()
+        const t = (key: string) => dict[key] ?? key
+
+        // 1. Clean folder import -> calm ready cue + all-clear text, no warning details drawer.
+        globalThis.fetch = () => Promise.resolve(new Response(JSON.stringify({
+          sourceName: 'clean-pack',
+          manifestRel: 'runs/_inbox-clean/manifest.json',
+          summary: { total: 2, converted: 2, rawOnly: 0, scannedPdf: 0, skipped: 0 },
+          files: [
+            { relPath: 'plan.docx', format: 'docx', status: 'converted' },
+            { relPath: 'deck.pptx', format: 'pptx', status: 'converted' },
+          ],
+        }), { status: 201, headers: { 'content-type': 'application/json' } }))
+
+        root.render(React.createElement(QuickstartDock, {
+          t,
+          sessionId: `sess-clean-${label}`,
+          session: { id: `sess-clean-${label}`, cwd: '/ws/project-a', blank: true, projectionValues: { agentPreset: 'lead' } },
+          hostDefaultPreset: 'lead',
+          inputActions: { setDraft: () => {} },
+        }))
+        const cleanImport = await importFolderForSession({
+          sessionId: `sess-clean-${label}`,
+          workspace: '/ws/project-a',
+          inputActions: { setDraft: () => {} },
+          t,
+        })
+        expect(cleanImport.ok).toBe(true)
+        await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-intake-cue--ready')), 2000, `${label} clean cue`)
+        expect(mountEl.querySelector('.bsim-intake-cue--warn')).toBeNull()
+        expect(mountEl.querySelector('details.bsim-intake-receipt-details')).toBeNull()
+        expect(mountEl.textContent ?? '').toContain(t('intake.importAllClear'))
+
+        // 2. Folder import with raw_only, image-only PDF pages, and bpTruncated -> warn cue + expandable <details>, zero raw/ links.
+        globalThis.fetch = () => Promise.resolve(new Response(JSON.stringify({
+          sourceName: 'gap-pack',
+          manifestRel: 'runs/_inbox-gap/manifest.json',
+          summary: { total: 3, converted: 2, rawOnly: 1, scannedPdf: 0, skipped: 0 },
+          bpTruncated: true,
+          omittedFromBp: ['notes/extra.md'],
+          files: [
+            {
+              relPath: 'deck.pdf',
+              format: 'pdf',
+              status: 'converted',
+              rawRel: 'raw/01-deck.pdf',
+              signals: { imageOnlyPages: [2, 5] },
+              notices: ['pdf_image_pages'],
+            },
+            {
+              relPath: 'legacy.xls',
+              format: 'xls',
+              status: 'raw_only',
+              rawOnly: true,
+              rawRel: 'raw/02-legacy.xls',
+              notices: ['raw_only_spreadsheet'],
+            },
+            {
+              relPath: 'notes/extra.md',
+              format: 'md',
+              status: 'converted',
+            },
+          ],
+        }), { status: 201, headers: { 'content-type': 'application/json' } }))
+
+        root.render(React.createElement(QuickstartDock, {
+          t,
+          sessionId: `sess-gap-${label}`,
+          session: { id: `sess-gap-${label}`, cwd: '/ws/project-a', blank: true, projectionValues: { agentPreset: 'lead' } },
+          hostDefaultPreset: 'lead',
+          inputActions: { setDraft: () => {} },
+        }))
+        const gapImport = await importFolderForSession({
+          sessionId: `sess-gap-${label}`,
+          workspace: '/ws/project-a',
+          inputActions: { setDraft: () => {} },
+          t,
+        })
+        expect(gapImport.ok).toBe(true)
+        await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-intake-cue--warn')), 2000, `${label} warn cue`)
+        expect(mountEl.querySelector('.bsim-intake-cue--ready')).toBeNull()
+        const details = mountEl.querySelector('details.bsim-intake-receipt-details')
+        expect(details).toBeTruthy()
+        const detailsText = details?.textContent ?? ''
+        expect(detailsText).toContain('deck.pdf')
+        expect(detailsText).toContain('legacy.xls')
+        expect(detailsText).toContain('notes/extra.md')
+        expect(detailsText).toContain(t('intake.notice.pdf_image_pages'))
+        expect(detailsText).toContain(t('intake.notice.raw_only_spreadsheet'))
+        expect(detailsText).toContain(t('intake.notice.bp_assembled_truncated'))
+        expect(mountEl.innerHTML).not.toContain('input/materials/raw/')
+        expect(details?.querySelector('a')).toBeNull()
+      }
+    } finally {
+      cleanup()
+      globalThis.fetch = prevFetch
+      ;(globalThis as { __DSH_DIRECTORY_PICKER__?: unknown }).__DSH_DIRECTORY_PICKER__ = prevPicker
+      resetQuickstartState()
+      resetIntakeState()
     }
   })
 })

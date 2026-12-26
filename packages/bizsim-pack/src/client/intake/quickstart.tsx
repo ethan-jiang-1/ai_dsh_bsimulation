@@ -4,10 +4,13 @@ import { DshButton, dshIcon } from '../contract/dsh-primitives.tsx'
 import { useDefaultWorkspaceName } from '../contract/format.ts'
 import {
   canShowBlankIntake,
+  classifyIngestFileReadability,
   clearHeroLeadActive,
   clearIntakeState,
+  deriveIngestFileNotices,
   intakeErrorKey,
   isDshDefaultWorkspacePath,
+  isGatingIngestNotice,
   resetIntakeState,
   resolveLeadAgentPreset,
   setHeroLeadActive,
@@ -18,6 +21,8 @@ import {
   usePresetViewSubscriptions,
   useSessionBlankMeta,
   type ImportFolderOptions,
+  type IngestNoticeCode,
+  type IntakeImportResult,
   type IntakeState,
   type RemoteAgentPresetsLike,
 } from '../contract/intake-actions.tsx'
@@ -105,6 +110,103 @@ function switchWorkspaceLabel(t: Translator, defaultWsName: string): string {
   return fill(tr(t, 'intake.switchWorkspaceNamed'), { name: defaultWsName })
 }
 
+function collectReceiptIssueRows(res: IntakeImportResult): {
+  readonly rows: readonly { readonly relPath: string; readonly notices: readonly IngestNoticeCode[] }[]
+  readonly partialCount: number
+  readonly rawOnlyCount: number
+  readonly scannedCount: number
+  readonly skippedCount: number
+} {
+  const sum = res.summary ?? {}
+  const omitted = (res.omittedFromBp ?? []).map(p => p.trim()).filter(Boolean)
+  const omittedSet = new Set(omitted)
+  const rows: { relPath: string; notices: IngestNoticeCode[] }[] = []
+  const seen = new Set<string>()
+  let partialCount = 0
+  let rawOnlyFromFiles = 0
+  let scannedFromFiles = 0
+  let skippedFromFiles = 0
+
+  for (const file of res.files ?? []) {
+    const notices: IngestNoticeCode[] = []
+    for (const code of [...(file.notices ?? []), ...deriveIngestFileNotices(file)]) {
+      if (isGatingIngestNotice(code) && !notices.includes(code)) notices.push(code)
+    }
+    if (omittedSet.has(file.relPath) && !notices.includes('bp_assembled_truncated')) {
+      notices.push('bp_assembled_truncated')
+    }
+    seen.add(file.relPath)
+    const level = classifyIngestFileReadability({ ...file, notices })
+    if (level === 'partial') partialCount += 1
+    if (file.status === 'raw_only' || file.rawOnly === true) rawOnlyFromFiles += 1
+    else if (file.status === 'scanned_pdf') scannedFromFiles += 1
+    else if (file.status === 'skipped') skippedFromFiles += 1
+    if (level !== 'full' && notices.length > 0) rows.push({ relPath: file.relPath, notices })
+  }
+  for (const relPath of omitted) {
+    if (seen.has(relPath)) continue
+    partialCount += 1
+    rows.push({ relPath, notices: ['bp_assembled_truncated'] })
+    seen.add(relPath)
+  }
+  if (res.bpTruncated === true && !rows.some(r => r.notices.includes('bp_assembled_truncated'))) {
+    partialCount += 1
+    rows.push({ relPath: 'BP.md', notices: ['bp_assembled_truncated'] })
+  }
+  return {
+    rows,
+    partialCount,
+    rawOnlyCount: Math.max(sum.rawOnly ?? 0, rawOnlyFromFiles),
+    scannedCount: Math.max(sum.scannedPdf ?? 0, scannedFromFiles),
+    skippedCount: Math.max(sum.skipped ?? 0, skippedFromFiles),
+  }
+}
+
+function renderImportReadyCue(t: Translator, sid: string, res: IntakeImportResult): ReactElement {
+  const sum = res.summary ?? {}
+  const receipt = collectReceiptIssueRows(res)
+  const bpTruncated = res.bpTruncated === true
+  const hasIssues = receipt.rawOnlyCount > 0
+    || receipt.scannedCount > 0
+    || receipt.skippedCount > 0
+    || receipt.partialCount > 0
+    || bpTruncated
+  const parts = [fill(tr(t, 'intake.importReady'), { name: res.sourceName ?? '', converted: sum.converted ?? 0 })]
+  if (receipt.rawOnlyCount > 0) parts.push(fill(tr(t, 'intake.importRawOnly'), { count: receipt.rawOnlyCount }))
+  if (receipt.partialCount > 0) parts.push(fill(tr(t, 'intake.importPartial'), { count: receipt.partialCount }))
+  if (receipt.scannedCount > 0) parts.push(fill(tr(t, 'intake.importScanned'), { count: receipt.scannedCount }))
+  if (receipt.skippedCount > 0) parts.push(fill(tr(t, 'intake.importSkipped'), { count: receipt.skippedCount }))
+  if (bpTruncated) parts.push(tr(t, 'intake.importTruncated'))
+  if (!hasIssues) parts.push(tr(t, 'intake.importAllClear'))
+  return (
+    <div className={hasIssues ? 'bsim-intake-cue bsim-intake-cue--warn' : 'bsim-intake-cue bsim-intake-cue--ready'}>
+      <div className="bsim-intake-receipt-head">
+        <span>{parts.join(' · ')}</span>
+        <DshButton variant="ghost" size="sm" onClick={() => { clearIntakeState(sid) }}>
+          {tr(t, 'intake.importClear')}
+        </DshButton>
+      </div>
+      {hasIssues && receipt.rows.length > 0
+        ? (
+          <details className="bsim-intake-receipt-details">
+            <summary>{tr(t, 'intake.importDetailsToggle')}</summary>
+            <ul className="bsim-intake-receipt-list">
+              {receipt.rows.map(row => (
+                <li key={row.relPath}>
+                  <strong>{row.relPath}</strong>
+                  {' — '}
+                  {row.notices.map(code => tr(t, `intake.notice.${code}`)).join(' · ')}
+                </li>
+              ))}
+            </ul>
+            <p className="bsim-intake-receipt-tip">{tr(t, 'intake.importTip')}</p>
+          </details>
+        )
+        : null}
+    </div>
+  )
+}
+
 function renderCueBanner(props: {
   t: Translator
   intake: IntakeState | null
@@ -169,19 +271,7 @@ function renderCueBanner(props: {
     )
   }
   if (intake?.status === 'ready') {
-    const res = intake.result
-    const sum = res.summary ?? {}
-    const parts = [fill(tr(t, 'intake.importReady'), { name: res.sourceName ?? '', converted: sum.converted ?? 0 })]
-    if ((sum.scannedPdf ?? 0) > 0) parts.push(fill(tr(t, 'intake.importScanned'), { count: sum.scannedPdf ?? 0 }))
-    if ((sum.skipped ?? 0) > 0) parts.push(fill(tr(t, 'intake.importSkipped'), { count: sum.skipped ?? 0 }))
-    return (
-      <div className="bsim-intake-cue bsim-intake-cue--ready">
-        <span>{parts.join(' · ')}</span>
-        <DshButton variant="ghost" size="sm" onClick={() => { clearIntakeState(sid) }}>
-          {tr(t, 'intake.importClear')}
-        </DshButton>
-      </div>
-    )
+    return renderImportReadyCue(t, sid, intake.result)
   }
   if (props.dismissed) return null
   if (props.excelWarn) {

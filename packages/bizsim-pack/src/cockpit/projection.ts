@@ -24,6 +24,7 @@ import { validationVerdict } from '../lib/md.ts'
 import { canonicalPath } from '../lib/paths.ts'
 import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
 import { collectProjectionEnrichment } from './projection-enrichment.ts'
+import type { ProjectionMaterialsReadability } from '../shared/ingest-contract.ts'
 import type {
   ProjectionBlocker,
   ProjectionCandidatesState,
@@ -158,6 +159,7 @@ export interface RunProjection {
   readonly lineage: ProjectionLineage
   readonly decisions: ProjectionDecisionRow[]
   readonly feedback_notes: ProjectionFeedbackNotes
+  readonly materials: ProjectionMaterialsReadability | null
   readonly errors: string[]
   /**
    * The subset of `errors` caused by an artifact that could not be read
@@ -217,7 +219,9 @@ export function portableProjectionText(runDir: string, text: string): string {
     shown = shown.split(`${root}${path.sep}`).join('').split(root).join('.')
   }
   // Redact external symlink targets (including paths with spaces) in G18 diagnostics.
-  return shown.replace(/(symlink\s+.+?\s*->\s*).+?(\s+leaves the case root)/g, '$1<external>$2')
+  return shown
+    .replace(/(symlink\s+.+?\s*->\s*).+?(\s+leaves the case root)/g, '$1<external>$2')
+    .replace(/(is a symlink\s*->\s*).+?(;\s*refusing to write through it)/g, '$1<external>$2')
 }
 
 /** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
@@ -802,6 +806,7 @@ export function buildProjection(runDir: string): RunProjection {
     lineage: enriched.lineage,
     decisions: enriched.decisions,
     feedback_notes: enriched.feedback_notes,
+    materials: enriched.materials,
     errors,
     readErrors: readFailures,
   }

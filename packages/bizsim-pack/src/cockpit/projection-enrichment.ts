@@ -17,6 +17,11 @@ import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
 import { researchApprovalOf } from '../lib/research.ts'
 import { effectiveStateSchemaVersion, simulationMethodOf, type RunState } from '../lib/state.ts'
 import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
+import {
+  buildMaterialsReadability,
+  validateIngestManifestShape,
+  type ProjectionMaterialsReadability,
+} from '../shared/ingest-contract.ts'
 import type {
   ProjectionBlocker,
   ProjectionCandidateSummary,
@@ -42,6 +47,7 @@ export interface ProjectionEnrichment {
   readonly lineage: ProjectionLineage
   readonly decisions: ProjectionDecisionRow[]
   readonly feedback_notes: ProjectionFeedbackNotes
+  readonly materials: ProjectionMaterialsReadability | null
 }
 
 function recordReadFailure(errors: string[], label: string, error: unknown): void {
@@ -315,6 +321,48 @@ function collectFeedbackNotes(runDir: string, errors: string[]): ProjectionFeedb
   return { count: entries.length, pendingBlock, entries }
 }
 
+/**
+ * Read and validate `input/materials/manifest.json` fail-closed (rejecting
+ * symlinks) for both `buildProjection` and `buildStudioDetail`.
+ * @param runDir - Run bundle root directory.
+ * @param onReadError - Callback receiving portable read/symlink/corrupt-JSON errors.
+ * @param onShapeError - Callback receiving schema subfield validation errors.
+ * @returns Bounded `ProjectionMaterialsReadability` receipt, or `null` when absent/invalid.
+ */
+export function readMaterialsManifest(
+  runDir: string,
+  onReadError: (line: string) => void,
+  onShapeError: (line: string) => void,
+): ProjectionMaterialsReadability | null {
+  const rel = 'input/materials/manifest.json'
+  const res = readJsonObject(runDir, rel, { rejectSymlinks: true })
+  if (!res.ok) {
+    if (res.status !== 'absent') {
+      let detail: string = res.error.message || res.status
+      if (detail.startsWith(rel)) detail = detail.slice(rel.length).replace(/^\s*[:：]?\s*/, '')
+      onReadError(`${rel}: ${detail === '' ? res.status : detail}`)
+    }
+    return null
+  }
+  const shapeErrors = validateIngestManifestShape(res.value)
+  if (shapeErrors.length > 0) {
+    for (const err of shapeErrors) onShapeError(`${rel}: ${err}`)
+    return null
+  }
+  return buildMaterialsReadability(res.value)
+}
+
+function collectMaterialsReadability(
+  runDir: string,
+  errors: string[],
+): ProjectionMaterialsReadability | null {
+  return readMaterialsManifest(
+    runDir,
+    (line) => { if (!errors.includes(line)) errors.push(line) },
+    (line) => { noteContentError(errors, line) },
+  )
+}
+
 function collectBlockers(
   state: RunState,
   refusals: readonly string[],
@@ -360,6 +408,7 @@ export function collectProjectionEnrichment(
   const lineage = collectLineageState(runDir, state, readErrors)
   const decisions = collectDecisions(runDir, readErrors)
   const feedbackNotes = collectFeedbackNotes(runDir, readErrors)
+  const materials = collectMaterialsReadability(runDir, readErrors)
   const simulation = simulationMethodOf(state)
   return {
     observed_at: new Date().toISOString(),
@@ -375,5 +424,6 @@ export function collectProjectionEnrichment(
     lineage,
     decisions,
     feedback_notes: feedbackNotes,
+    materials,
   }
 }

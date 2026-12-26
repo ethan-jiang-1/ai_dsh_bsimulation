@@ -257,3 +257,174 @@ test('projectionRoute attaches read-only session retry breaker state when active
   assert.ok(faultProj.errors.some(e => e.includes('decisions/DECISIONS.md')))
   assert.ok(faultProj.errors.some(e => e.includes('logs/present.jsonl')))
 })
+
+test('buildProjection and buildStudioDetail project manifest readability fail-closed without rawRel links', () => {
+  const ws = tempDir('bsim-proj-mat-')
+
+  // 1. Absent manifest -> materials === null, clean errors & readErrors, no readability keys on sources.
+  const cleanRun = path.join(ws, 'runs/case-no-manifest')
+  initRun({ runDir: cleanRun, bpPath: BP, runType: 'quick_review', question: 'No manifest?' })
+  fs.mkdirSync(path.join(cleanRun, 'basis'), { recursive: true })
+  fs.writeFileSync(
+    path.join(cleanRun, 'basis/sources.json'),
+    JSON.stringify({
+      schema: 1,
+      sources: [{ source_id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', readiness: 'verified', sensitivity: 'public' }],
+    }),
+    'utf8',
+  )
+  const cleanProj = buildProjection(cleanRun)
+  assert.equal(cleanProj.materials, null)
+  assert.deepEqual(cleanProj.readErrors, [])
+  const cleanStudio = buildStudioDetail(cleanRun, readState(cleanRun))
+  assert.equal(cleanStudio.sources[0]?.readability, undefined)
+  assert.equal(cleanStudio.sources[0]?.notices, undefined)
+
+  // 2. Valid manifest with raw_only, image-only PDF pages, clean docx, and bpTruncated.
+  const matRun = path.join(ws, 'runs/case-with-manifest')
+  initRun({ runDir: matRun, bpPath: BP, runType: 'quick_review', question: 'With manifest?' })
+  fs.mkdirSync(path.join(matRun, 'input/materials'), { recursive: true })
+  fs.writeFileSync(
+    path.join(matRun, 'input/materials/manifest.json'),
+    JSON.stringify({
+      schema: 1,
+      inboxId: 'inbox-01',
+      mode: 'directory',
+      sourceName: 'bp-pack',
+      createdAt: '2026-12-26T00:00:00.000Z',
+      summary: { total: 3, converted: 2, rawOnly: 1, scannedPdf: 0, skipped: 0 },
+      warnings: [],
+      bpTruncated: true,
+      omittedFromBp: ['docs/appendix.docx'],
+      files: [
+        {
+          relPath: 'deck.pdf',
+          format: 'pdf',
+          status: 'converted',
+          rawRel: 'raw/01-deck.pdf',
+          extractedRel: 'extracted/01-deck.md',
+          signals: { imageOnlyPages: [2, 5] },
+          notices: ['pdf_image_pages'],
+        },
+        {
+          relPath: 'legacy.xls',
+          format: 'xls',
+          status: 'raw_only',
+          rawOnly: true,
+          rawRel: 'raw/02-legacy.xls',
+          notices: ['raw_only_spreadsheet'],
+        },
+        {
+          relPath: 'docs/appendix.docx',
+          format: 'docx',
+          status: 'converted',
+          rawRel: 'raw/03-appendix.docx',
+          extractedRel: 'extracted/03-appendix.md',
+        },
+      ],
+    }),
+    'utf8',
+  )
+  fs.mkdirSync(path.join(matRun, 'basis'), { recursive: true })
+  fs.writeFileSync(
+    path.join(matRun, 'basis/sources.json'),
+    JSON.stringify({
+      schema: 1,
+      sources: [
+        { source_id: 'SRC-1', kind: 'pdf', locator: 'deck.pdf p.2', readiness: 'partial', sensitivity: 'public' },
+        { source_id: 'SRC-2', kind: 'xls', locator: 'legacy.xls', readiness: 'missing', sensitivity: 'public' },
+        { source_id: 'SRC-3', kind: 'docx', locator: 'input/materials/extracted/03-appendix.md', readiness: 'partial', sensitivity: 'public' },
+      ],
+    }),
+    'utf8',
+  )
+  const matProj = buildProjection(matRun)
+  assert.ok(matProj.materials, 'valid manifest must populate projection.materials')
+  assert.equal(matProj.materials.total, 3)
+  assert.equal(matProj.materials.full, 0)
+  assert.equal(matProj.materials.partial, 2)
+  assert.equal(matProj.materials.rawOnly, 1)
+  assert.equal(matProj.materials.bpTruncated, true)
+  assert.deepEqual(matProj.materials.omittedFromBp, ['docs/appendix.docx'])
+  assert.ok(matProj.materials.files.every(f => !('rawRel' in f)), 'materials receipts must never leak rawRel')
+  const appendixRow = matProj.materials.files.find(f => f.relPath === 'docs/appendix.docx')
+  assert.equal(appendixRow?.readability, 'partial')
+  assert.ok(appendixRow?.notices.includes('bp_assembled_truncated'))
+  assert.deepEqual(matProj.readErrors, [])
+
+  const matStudio = buildStudioDetail(matRun, readState(matRun))
+  assert.equal(matStudio.sources[0]?.readability, 'partial')
+  assert.deepEqual(matStudio.sources[0]?.notices, ['pdf_image_pages'])
+  assert.equal(matStudio.sources[1]?.readability, 'unreadable')
+  assert.deepEqual(matStudio.sources[1]?.notices, ['raw_only_spreadsheet'])
+  assert.equal(matStudio.sources[2]?.readability, 'partial')
+  assert.deepEqual(matStudio.sources[2]?.notices, ['bp_assembled_truncated'])
+
+  // 3. Bare bpTruncated: true with no omittedFromBp emits synthetic BP.md partial notice.
+  const bareTruncRun = path.join(ws, 'runs/case-bare-trunc')
+  initRun({ runDir: bareTruncRun, bpPath: BP, runType: 'quick_review', question: 'Bare trunc?' })
+  fs.mkdirSync(path.join(bareTruncRun, 'input/materials'), { recursive: true })
+  fs.writeFileSync(
+    path.join(bareTruncRun, 'input/materials/manifest.json'),
+    JSON.stringify({
+      schema: 1,
+      inboxId: 'inbox-02',
+      mode: 'directory',
+      sourceName: 'big-pack',
+      createdAt: '2026-12-26T00:00:00.000Z',
+      summary: { total: 1, converted: 1, rawOnly: 0, scannedPdf: 0, skipped: 0 },
+      warnings: [],
+      bpTruncated: true,
+      files: [{ relPath: 'plan.md', format: 'md', status: 'converted', extractedRel: 'extracted/01-plan.md' }],
+    }),
+    'utf8',
+  )
+  const bareProj = buildProjection(bareTruncRun)
+  assert.ok(bareProj.materials?.files.some(f => f.relPath === 'BP.md' && f.readability === 'partial' && f.notices.includes('bp_assembled_truncated')))
+
+  // 4. Malformed subfields fail closed into errors (gate), NOT readErrors.
+  const shapeRun = path.join(ws, 'runs/case-bad-shape')
+  initRun({ runDir: shapeRun, bpPath: BP, runType: 'quick_review', question: 'Bad shape?' })
+  fs.mkdirSync(path.join(shapeRun, 'input/materials'), { recursive: true })
+  fs.writeFileSync(
+    path.join(shapeRun, 'input/materials/manifest.json'),
+    JSON.stringify({ schema: 1, files: [{ relPath: 'a.pdf', signals: { imageOnlyPages: [-1] } }] }),
+    'utf8',
+  )
+  const shapeProj = buildProjection(shapeRun)
+  assert.equal(shapeProj.materials, null)
+  assert.ok(shapeProj.errors.some(e => e.includes('input/materials/manifest.json') && e.includes('imageOnlyPages')))
+  assert.ok(!shapeProj.readErrors.some(e => e.includes('input/materials/manifest.json')))
+  const shapeStudio = buildStudioDetail(shapeRun, readState(shapeRun))
+  assert.ok(shapeStudio.errors.some(e => e.includes('input/materials/manifest.json')))
+
+  // 5. Corrupt JSON fails closed into readErrors.
+  const corruptRun = path.join(ws, 'runs/case-corrupt-manifest')
+  initRun({ runDir: corruptRun, bpPath: BP, runType: 'quick_review', question: 'Corrupt?' })
+  fs.mkdirSync(path.join(corruptRun, 'input/materials'), { recursive: true })
+  fs.writeFileSync(path.join(corruptRun, 'input/materials/manifest.json'), '{not-json', 'utf8')
+  const corruptProj = buildProjection(corruptRun)
+  assert.equal(corruptProj.materials, null)
+  assert.ok(corruptProj.readErrors.some(e => e.includes('input/materials/manifest.json')))
+
+  // 6. Internal and external symlinks fail closed into readErrors (never leak host target).
+  const internalSymRun = path.join(ws, 'runs/case-int-sym')
+  initRun({ runDir: internalSymRun, bpPath: BP, runType: 'quick_review', question: 'Int sym?' })
+  fs.mkdirSync(path.join(internalSymRun, 'input/materials'), { recursive: true })
+  fs.writeFileSync(path.join(internalSymRun, 'input/materials/real.json'), JSON.stringify({ schema: 1, files: [] }), 'utf8')
+  fs.symlinkSync(path.join(internalSymRun, 'input/materials/real.json'), path.join(internalSymRun, 'input/materials/manifest.json'))
+  const intSymProj = buildProjection(internalSymRun)
+  assert.equal(intSymProj.materials, null)
+  assert.ok(intSymProj.readErrors.some(e => e.includes('input/materials/manifest.json')))
+
+  const extTarget = path.join(ws, 'outside-secret.json')
+  fs.writeFileSync(extTarget, JSON.stringify({ schema: 1, files: [] }), 'utf8')
+  const extSymRun = path.join(ws, 'runs/case-ext-sym')
+  initRun({ runDir: extSymRun, bpPath: BP, runType: 'quick_review', question: 'Ext sym?' })
+  fs.mkdirSync(path.join(extSymRun, 'input/materials'), { recursive: true })
+  fs.symlinkSync(extTarget, path.join(extSymRun, 'input/materials/manifest.json'))
+  const extSymProj = buildProjection(extSymRun)
+  assert.equal(extSymProj.materials, null)
+  assert.ok(extSymProj.readErrors.some(e => e.includes('input/materials/manifest.json')))
+  assert.ok(extSymProj.readErrors.every(e => !e.includes(extTarget)))
+})

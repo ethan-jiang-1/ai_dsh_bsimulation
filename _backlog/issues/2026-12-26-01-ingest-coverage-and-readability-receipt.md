@@ -64,7 +64,7 @@ type: Feature
 
 - **AC1**：PPTX/DOCX 原生 XML 图表确定性输出为 Markdown 表格；PDF 按 `/Root -> /Pages -> /Kids` 真页序并展开 `/Subtype /Form` 输出精确 `imageOnlyPages[]`（树损坏时标 `pageOrderApprox: true`）；`.xls`/`.xlsb` 拆为独立 `raw_only` 且复制进 `raw/`、独立计入 `summary.rawOnly`；XLSX 输出 `uncachedFormulaCount` 与 `hiddenSheetCount`；PPTX 输出 `imageCount`、`imageSlides[]` 与 `hiddenSlideCount`；多文件组装截断时 `manifest.json` 显式写入 `bpTruncated` 与 `omittedFromBp[]` 并修正误导性 `preserved in raw/` 文案。
 - **AC2**：存在 `input/materials/manifest.json` 时，`bsim check --gate sources` 校验每个带盲区/截断/未缓存公式/`raw_only`/`scanned_pdf` 的文件必须在 `BASIS.md ## Coverage` 有对应 `relPath` 或 basename 行且 `state ∈ { partial, missing }`，缺漏即变红。
-- **AC3**：驾驶舱首屏导入回执条支持摘要与展开明细；`start/SKILL.md` 要求单文件与文件夹一视同仁在 H0 开场交底读取盲区或正面背书；决策台投影只读透出 `manifest.json` 并在 `SRC-*` 上双语展示「完整文本读取 / 部分读取」徽标。
+- **AC3**：驾驶舱首屏导入回执条支持摘要与展开明细（不渲染失效的 `input/materials/raw/` 链接）；`start/SKILL.md` 要求单文件与文件夹一视同仁在 H0 开场交底读取盲区或正面背书；`projection.ts`/`studio.ts` 只读透出 `materials` 与 `StudioSourceItem.readability`/`notices`（决策台 `SRC-*` 徽标 UI 与卡 `06` 1/3 `cockpit/decision-ui` 协同落地）。
 - **AC4**：在 `packages/bizsim-pack/src/shared/` 沉淀零 `node:*` 的单一入库可读性契约与统一提取器签名，在 `tests/lib/` 固化合成金样本回归集，`pnpm verify` 与 `pnpm test:client:whole` 全绿。
 
 ## Change map
@@ -78,3 +78,4 @@ type: Feature
 ## 落地关联
 
 - change: `ingest-coverage-contract` (archived 2026-12-26)
+- change: `ingest-receipt-cockpit` (proposed)

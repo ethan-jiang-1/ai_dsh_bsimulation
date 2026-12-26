@@ -1,4 +1,12 @@
 import { useEffect, useState, type ReactElement } from 'react'
+import {
+  classifyIngestFileReadability,
+  deriveIngestFileNotices,
+  isGatingIngestNotice,
+  type IngestFileRecord,
+  type IngestNoticeCode,
+  type IngestSummary,
+} from '../../shared/ingest-contract.ts'
 import { bump, classifyPickerError, createGeneration, createLatestAction, resolvePickerTimeoutMs, type LatestActionController } from './async-guard.ts'
 import { DshButton, dshIcon } from './dsh-primitives.tsx'
 import { reportClientWarn } from './diagnostics.ts'
@@ -18,16 +26,24 @@ import {
 import { deriveSessionMode, sessionCapabilities } from './view-model.ts'
 import { isResumedSession, isViewSession, subscribeViewSessions } from './viewer-lock.ts'
 
+export {
+  classifyIngestFileReadability,
+  deriveIngestFileNotices,
+  isGatingIngestNotice,
+  type IngestFileRecord,
+  type IngestNoticeCode,
+  type IngestSummary,
+}
+
 export interface IntakeImportResult {
   sourceName?: string | undefined
   manifestRel?: string | undefined
   code?: string | undefined
   error?: string | undefined
-  summary?: {
-    converted?: number | undefined
-    scannedPdf?: number | undefined
-    skipped?: number | undefined
-  } | undefined
+  summary?: Partial<IngestSummary> | undefined
+  files?: readonly IngestFileRecord[] | undefined
+  bpTruncated?: boolean | undefined
+  omittedFromBp?: readonly string[] | undefined
 }
 
 export type IntakeState =

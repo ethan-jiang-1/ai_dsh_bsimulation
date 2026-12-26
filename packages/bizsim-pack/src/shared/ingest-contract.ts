@@ -117,6 +117,37 @@ export interface IngestCoverageGap {
   readonly notices: readonly IngestNoticeCode[]
 }
 
+/** Normalized readability bucket surfaced across projections, studio sources, and intake UI. */
+export type MaterialReadabilityLevel = 'full' | 'partial' | 'unreadable'
+
+/**
+ * Bounded read-only material receipt exposed by `RunProjection.materials`.
+ * Deliberately omits `rawRel` because `bsim init --inbox` does not copy `raw/` into the case.
+ */
+export interface ProjectionMaterialFileReceipt {
+  readonly relPath: string
+  readonly extractedRel?: string | undefined
+  readonly format?: string | undefined
+  readonly status: string
+  readonly readability: MaterialReadabilityLevel
+  readonly notices: readonly IngestNoticeCode[]
+  readonly signals?: IngestFileSignals | undefined
+}
+
+/** Summary of `input/materials/manifest.json` attached to `RunProjection`. */
+export interface ProjectionMaterialsReadability {
+  readonly total: number
+  readonly full: number
+  readonly partial: number
+  readonly rawOnly: number
+  readonly scannedPdf: number
+  readonly skipped: number
+  readonly bpTruncated: boolean
+  readonly omittedFromBp: readonly string[]
+  readonly truncated: boolean
+  readonly files: readonly ProjectionMaterialFileReceipt[]
+}
+
 /**
  * Strip empty/zero fields from a readability signals bag so clean documents stay compact.
  * @param signals - Raw signals collected by a format extractor.
@@ -299,6 +330,18 @@ export function validateIngestManifestShape(manifest: Readonly<Record<string, un
   return errors
 }
 
+function toIngestFileRecord(entry: Record<string, unknown>, relPath: string): IngestFileRecord {
+  return {
+    relPath,
+    format: typeof entry.format === 'string' ? entry.format : undefined,
+    status: typeof entry.status === 'string' ? entry.status : '',
+    truncated: entry.truncated === true ? true : undefined,
+    rawOnly: entry.rawOnly === true ? true : undefined,
+    signals: asSignalRecord(entry.signals),
+    notices: asStringList(entry.notices) as IngestNoticeCode[],
+  }
+}
+
 /**
  * Collect every file in a parsed `manifest.json` object that requires honest
  * `BASIS.md ## Coverage` disclosure (`partial` or `missing`).
@@ -323,15 +366,7 @@ export function summarizeManifestCoverageGaps(manifest: Readonly<Record<string, 
     if (!isPlainRecord(entry)) continue
     const relPath = typeof entry.relPath === 'string' ? entry.relPath : ''
     if (!relPath) continue
-    const record: IngestFileRecord = {
-      relPath,
-      format: typeof entry.format === 'string' ? entry.format : undefined,
-      status: typeof entry.status === 'string' ? entry.status : '',
-      truncated: entry.truncated === true ? true : undefined,
-      rawOnly: entry.rawOnly === true ? true : undefined,
-      signals: asSignalRecord(entry.signals),
-      notices: asStringList(entry.notices) as IngestNoticeCode[],
-    }
+    const record = toIngestFileRecord(entry, relPath)
     for (const code of [...(record.notices ?? []), ...deriveIngestFileNotices(record)]) {
       if (isGatingIngestNotice(code)) add(relPath, code)
     }
@@ -381,4 +416,124 @@ export function coverageItemMatchesFile(coverageItem: string, relPath: string): 
     if (pattern.test(hay)) return true
   }
   return false
+}
+
+function collectNormalizedNotices(file: IngestFileRecord): IngestNoticeCode[] {
+  const notices: IngestNoticeCode[] = []
+  const push = (code: IngestNoticeCode): void => {
+    if (!notices.includes(code)) notices.push(code)
+  }
+  for (const code of file.notices ?? []) push(code)
+  for (const code of deriveIngestFileNotices(file)) push(code)
+  return notices
+}
+
+/**
+ * Classify one ingested file record into the unified readability bucket shown
+ * across `RunProjection.materials`, `StudioSourceItem`, and Quickstart receipts.
+ * @param file - File metadata produced by `bsim ingest` or parsed from `manifest.json`.
+ * @returns `'unreadable'`, `'partial'`, or `'full'`.
+ */
+export function classifyIngestFileReadability(file: IngestFileRecord): MaterialReadabilityLevel {
+  if (
+    file.status === 'scanned_pdf'
+    || file.status === 'raw_only'
+    || file.rawOnly === true
+    || file.status === 'skipped'
+  ) {
+    return 'unreadable'
+  }
+  return collectNormalizedNotices(file).some(code => isGatingIngestNotice(code)) ? 'partial' : 'full'
+}
+
+function toProjectionFileReceipt(
+  entry: Record<string, unknown>,
+  omittedSet: ReadonlySet<string>,
+): ProjectionMaterialFileReceipt | null {
+  const relPath = typeof entry.relPath === 'string' ? entry.relPath.trim() : ''
+  if (!relPath) return null
+  const record = toIngestFileRecord(entry, relPath)
+  const notices = collectNormalizedNotices(record)
+  if (omittedSet.has(relPath) && !notices.includes('bp_assembled_truncated')) {
+    notices.push('bp_assembled_truncated')
+  }
+  const readability = classifyIngestFileReadability({ ...record, notices })
+  return {
+    relPath,
+    ...(typeof entry.extractedRel === 'string' && entry.extractedRel.trim() ? { extractedRel: entry.extractedRel.trim() } : {}),
+    ...(record.format ? { format: record.format } : {}),
+    status: record.status,
+    readability,
+    notices,
+    ...(record.signals ? { signals: record.signals } : {}),
+  }
+}
+
+/**
+ * Project a validated `input/materials/manifest.json` object into a bounded
+ * read-only receipt without exposing `rawRel` (which is not copied into cases).
+ * @param manifest - Parsed JSON object that passed `validateIngestManifestShape`.
+ * @param maxFiles - Maximum number of file receipt rows retained in the projection.
+ * @returns Bounded `ProjectionMaterialsReadability` summary.
+ */
+export function buildMaterialsReadability(
+  manifest: Readonly<Record<string, unknown>>,
+  maxFiles = 40,
+): ProjectionMaterialsReadability {
+  const omittedFromBp = asStringList(manifest.omittedFromBp).map(s => s.trim())
+  const omittedSet = new Set(omittedFromBp)
+  const rawFiles = Array.isArray(manifest.files) ? manifest.files : []
+  const rows: ProjectionMaterialFileReceipt[] = []
+  const seen = new Set<string>()
+  for (const entry of rawFiles) {
+    if (!isPlainRecord(entry)) continue
+    const receipt = toProjectionFileReceipt(entry, omittedSet)
+    if (!receipt) continue
+    rows.push(receipt)
+    seen.add(receipt.relPath)
+  }
+  const total = rows.length
+  for (const omitted of omittedFromBp) {
+    if (seen.has(omitted)) continue
+    rows.push({
+      relPath: omitted,
+      status: 'converted',
+      readability: 'partial',
+      notices: ['bp_assembled_truncated'],
+    })
+    seen.add(omitted)
+  }
+  const bpTruncated = manifest.bpTruncated === true
+  if (bpTruncated && !rows.some(r => r.notices.includes('bp_assembled_truncated'))) {
+    rows.push({
+      relPath: 'BP.md',
+      status: 'converted',
+      readability: 'partial',
+      notices: ['bp_assembled_truncated'],
+    })
+  }
+  let full = 0
+  let partial = 0
+  let rawOnly = 0
+  let scannedPdf = 0
+  let skipped = 0
+  for (const row of rows) {
+    if (row.readability === 'full') full += 1
+    else if (row.readability === 'partial') partial += 1
+    if (row.status === 'raw_only' || row.notices.includes('raw_only_spreadsheet')) rawOnly += 1
+    else if (row.status === 'scanned_pdf' || row.notices.includes('scanned_pdf')) scannedPdf += 1
+    else if (row.status === 'skipped') skipped += 1
+  }
+  return {
+    total,
+    full,
+    partial,
+    rawOnly,
+    scannedPdf,
+    skipped,
+    bpTruncated,
+    omittedFromBp,
+    truncated: rows.length > maxFiles,
+    files: rows.slice(0, maxFiles),
+  }
 }
