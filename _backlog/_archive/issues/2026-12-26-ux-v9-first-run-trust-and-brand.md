@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 type: Feature
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:3ee74dae-84ab-455a-8ac7-f48d7009cfca
+review_note: Independent re-review PASS_WITH_NOTES (0 Critical/High/Medium after post-review hardening). AC1: tests/contracts/cockpit-client.spec.ts, runtime/e2e/ia1-sighting/report.json; AC2: tests/contracts/dsh-whole-client-assembly.vitest.ts, runtime/e2e/ia1-specimen-sighting/report.json; AC3: tests/contracts/dsh-whole-client-assembly.vitest.ts, runtime/e2e/ia1-specimen-sighting/report.json; AC4: tests/lib/cockpit/specimen.spec.ts, runtime/logs/specimen-falsifier-red.log, runtime/logs/specimen-falsifier-green.log; AC5: tests/lib/method/calc.spec.ts, tests/contracts/owner-pair-parity.spec.ts, tests/contracts/cockpit-studio.spec.ts, runtime/e2e/ia1-specimen-sighting/report.json; AC6: runtime/reports/verify/2026-12-26T04-35-00-221Z.json, runtime/reports/e2e/page-evidence.json, runtime/e2e/ia1-specimen-sighting/report.json.
 ---
 
 # Issue: UX v9 · IA-1：极净主台 + 左下角「推演原理与示例」→ 独立页
@@ -58,7 +62,7 @@ type: Feature
 
 - change: `brand-bilingual-and-anti-magic-hero` (archived 2026-12-26)
 - change: `unit-payback-closed-formulas` (archived 2026-12-26)
-- change: `native-readonly-specimen-case` (proposed)
+- change: `native-readonly-specimen-case` (archived 2026-12-26)
 
 ## AC1–AC6 验收对账
 

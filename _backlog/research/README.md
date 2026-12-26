@@ -89,7 +89,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-26-first-run-trust-and-brand-ux/](2026-12-26-first-run-trust-and-brand-ux/README.md) | 怎样让经营者一眼认出商业推演，并在提交材料前自行核对一笔账？ | [2026-12-26-ux-v9-first-run-trust-and-brand](../issues/2026-12-26-ux-v9-first-run-trust-and-brand.md) | 1 份活文档 + `ux/` 交互原型 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

@@ -8,12 +8,7 @@ Define the host-side read-only HTTP projection surface for BizSim Cockpit: unifi
 
 ### Requirement: Single host projection store stays read-only and race-safe
 
-The `/bizsim/*` read routes SHALL be read-only: a non-served verb answers
-`405 method-not-allowed`, and `run` accepts only a local absolute run bundle or
-workspace (a relative or non-bundle value is `not-a-run`). A workspace-shaped
-`run` resolves its single run, including one bound to another session; the
-`cases` route names a run set and degrades an unreadable `runs` directory into
-its own row. Unbound sessions read empty and stop polling on unsubscribe.
+The `/bizsim/*` read routes SHALL be read-only (`405` on non-served verbs), accept only local absolute run bundles or workspaces on `run`, degrade unreadable `runs` batches per row, and keep unbound sessions empty without polling after unsubscribe. Existing `/bizsim/projection` and `/bizsim/final` routes SHALL also serve validated, redacted bundled `?specimen=<id>` runs read-only without listing them in `Cases`.
 
 #### Scenario: Empty session, unrelated single run, unsubscribe, and file-change invalidation
 
@@ -27,17 +22,18 @@ its own row. Unbound sessions read empty and stop polling on unsubscribe.
 
 #### Scenario: Relative and workspace-shaped run values
 
-- **WHEN** `run` is relative (including a `..`-shaped value that resolves to a
-  real run), or absolute and points at a workspace with one linked run
-- **THEN** the relative value answers `404 {code: 'not-a-run'}`, and the
-  workspace-shaped value answers the single run's projection
+- **WHEN** `run` is relative (including a `..`-shaped value that resolves to a real run), or absolute and points at a workspace with one linked run
+- **THEN** the relative value answers `404 {code: 'not-a-run'}`, and the workspace-shaped value answers the single run's projection
 
 #### Scenario: One unreadable workspace in a cases batch
 
 - **WHEN** one of several posted workspaces has an unreadable `runs` directory
-- **THEN** the route answers `200` with every readable workspace's rows plus one
-  row whose `error` is `runs directory is unreadable`, and no errno is used as a
-  `code`
+- **THEN** the route answers `200` with every readable workspace's rows plus one row whose `error` is `runs directory is unreadable`, and no errno is used as a `code`
+
+#### Scenario: Bundled specimen serves validated read-only projections and refuses escapes
+
+- **WHEN** `/bizsim/projection?specimen=cafe-payback` (including `detail=studio`/`process`) or `/bizsim/final?specimen=cafe-payback` is requested versus traversal, symlink, tampered, non-null `session_id`, missing, or combined `specimen` + `run`/`session` queries
+- **THEN** valid specimens return `200` with `run.path` redacted to `specimen:cafe-payback`, `specimen: { id: 'cafe-payback', readonly: true }`, and `pack_compat.status === 'matched'`; invalid/combined/symlinked/tampered specimens return `400` (`invalid-specimen` / `symlink-specimen`), missing slugs return `404` (`specimen-not-found`), non-GET verbs return `405`, and `/bizsim/cases` never lists bundled specimens
 
 ### Requirement: Process projection narrates phases, gate state, and child subagents read-only
 
@@ -82,7 +78,7 @@ The configured default BizSim workspace (`default-bsim-workspace` or profile-con
 
 ### Requirement: Studio projection serves bounded read-only visuals with readable labels
 
-`/bizsim/projection` SHALL stay bounded and read-only while exposing `run.question` and `run.phase`, and `detail=studio` SHALL return bounded decision visuals with readable labels on Basis items, `model.derived` metrics, Markdown-stripped scenario names, and `sources[].readiness` preserved for the client.
+`/bizsim/projection` SHALL stay bounded and read-only while exposing `run.question` and `run.phase`, and `detail=studio` SHALL return bounded decision visuals with readable labels on Basis items, `model.derived` metrics, optional validated `model.drivers` lever bounds, Markdown-stripped scenario names, and `sources[].readiness` preserved for the client.
 
 #### Scenario: Studio projection bounds payload and cleans basis/scenario labels
 
@@ -98,6 +94,11 @@ The configured default BizSim workspace (`default-bsim-workspace` or profile-con
 
 - **WHEN** `basis/sources.json` declares `readiness` on case sources and the client consumes `StudioSourceItem`
 - **THEN** both host `StudioDetail` and client `StudioSourceItem` retain `readiness` without stripping it
+
+#### Scenario: Studio projection validates optional declared drivers
+
+- **WHEN** `scenarios/model.json` supplies valid or invalid `drivers` entries
+- **THEN** valid `drivers` aligned to `numericBasis`, step grid, and domain rules populate `model.drivers`, and invalid driver entries fail closed without crashing
 
 ### Requirement: The pending decision a projection reports is one the writer accepts
 

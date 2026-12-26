@@ -13,7 +13,7 @@ review_note:
 > 消费者：[2026-12-26-ux-v9-first-run-trust-and-brand](../../issues/2026-12-26-ux-v9-first-run-trust-and-brand.md)
 > 产出的卡：[2026-12-26-ux-v9-first-run-trust-and-brand](../../issues/2026-12-26-ux-v9-first-run-trust-and-brand.md)
 > 结论：选定 IA-1「极净主台 + 左下角入口 → 独立页」。保留商业推演工作台、工作区与节奏栏、三张接待卡及输入框。原理说明放在独立页，返回时保留草稿。
-> 归档：—
+> 归档：2026-12-26
 
 ## 材料
 

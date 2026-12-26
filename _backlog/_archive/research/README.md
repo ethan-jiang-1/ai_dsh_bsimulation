@@ -33,10 +33,11 @@
 | [2026-11-25-dsh-sandbox-escalation/](2026-11-25-dsh-sandbox-escalation/README.md) · 一次“纯读命令要 danger-full-access”的完整解剖 | 为什么一个纯读命令会被要求 danger-full-access，以及怎样把工作搬回可控工作区以避免这类审批 | 3 份 | 本机 BizSim H0 operator run（dev 开关落于 [63-dev-environment](../../../docs/guides/63-dev-environment.md)） | 2026-11-26 |
 | [2026-10-23-t016-publish-evidence/](2026-10-23-t016-publish-evidence/README.md) · T-016 — publish provenance from the run own Lead session | 正式发布能否由 run 自己的 Lead session 产生，并从 trace 取证？ | 1 份 | [T-016](../../triggers.md)、[brief-render 缺陷](../issues/2026-10-23-brief-render-field-contract.md) | 2026-10-25 |
 
-## Cockpit 与管理者面（7）
+## Cockpit 与管理者面（8）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-26-first-run-trust-and-brand-ux/](2026-12-26-first-run-trust-and-brand-ux/README.md) · 怎样让经营者一眼认出商业推演，并在提交材料前自行核对一笔账？ | 怎样让经营者一眼认出商业推演，并在提交材料前自行核对一笔账？ | 1 份 + `ux/`（IA-1 交互原型） | [2026-12-26-ux-v9-first-run-trust-and-brand](../issues/2026-12-26-ux-v9-first-run-trust-and-brand.md)（已结） | 2026-12-26 |
 | [2026-12-10-evidence-doc-link-empty/](2026-12-10-evidence-doc-link-empty/README.md) · 证据文档链接的空面板 | 决策评审面板底部的 5 个链接点开为空：是内容被删还是状态假象？ | 1 份（复现矩阵 + 历史卡族 + 代码级机制） | [BUG-711](../bugs/BUG-711-evidence-doc-open-silent-failure.md)（已修） | 2026-12-10 |
 | [2026-12-06-zero-confusion-decision-desk-ux-v8/](2026-12-06-zero-confusion-decision-desk-ux-v8/README.md) · UX v8 全旅程零困惑原生商业决策台 | 在 UX v7 完成零阻力首屏入口之后，BizSim 在推演全生命周期与全桌面如何实现 UX v8 零困惑原生商业决策台？ | 1 份 + `ux/`（`index.html`, `ux-v8.css`） | [ux-v8-zero-confusion-decision-desk](../issues/2026-12-06-ux-v8-zero-confusion-decision-desk.md)（已结） | 2026-12-06 |
 | [2026-12-06-entry-ux-and-zero-workspace-friction/](2026-12-06-entry-ux-and-zero-workspace-friction/README.md) · 面向没有工作区/预设/权限概念商业用户的极致入口 UX（UX v7 方案 A）与去工作区摩擦 | 面向没有「工作区 / 预设 / 权限 / 斜杠指令」概念的普通商业用户，BizSim 当前入口体验存在哪些结构性摩擦，如何将首屏打磨至 UX v7 方案 A？ | 1 份 + `ux/`（`index.html`, `dsh-shell.css`） | [entry-ux-and-zero-workspace-friction](../issues/2026-12-06-entry-ux-and-zero-workspace-friction.md)（已结） | 2026-12-06 |

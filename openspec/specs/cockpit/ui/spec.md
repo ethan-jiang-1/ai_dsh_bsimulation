@@ -154,12 +154,12 @@ The client plugin bundle SHALL export only `apply` and `inject`, activate cleanl
 
 ### Requirement: Decision Studio renders evidence visuals, provenance hover, and read-only What-If
 
-Decision Studio SHALL render token-native evidence visuals (SVG tornado, panel matrix), inline/grouped provenance hover cards, and an isomorphic draft-only What-If lab (matching the closed five-formula model) that never writes case files.
+Decision Studio SHALL render token-native evidence visuals (SVG tornado, panel matrix), inline/grouped provenance hover cards, and an isomorphic draft-only What-If lab (matching the closed registered formula model and optional validated `model.drivers` bounds) that never writes case files, shows localized unachievable payback instead of negative or infinite months, and evaluates target payback against unrounded values.
 
 #### Scenario: Decision Studio renders visuals, provenance hover, and draft-only What-If
 
-- **WHEN** Decision Studio mounts for a case with Studio projection data
-- **THEN** SVG tornado, panel matrix, provenance hover cards, and draft-only What-If controls render without mutating any case file
+- **WHEN** Decision Studio mounts for a case with Studio projection data (including optional declared `model.drivers` and unit-payback formulas)
+- **THEN** SVG tornado, panel matrix, provenance hover cards, and draft-only What-If controls render without mutating any case file, respect validated driver bounds, flag unachievable payback in localized copy when net contribution is non-positive, and judge payback target attainment from unrounded values
 
 ### Requirement: Live Expert Room renders role-specific subagent tool views
 
@@ -198,9 +198,9 @@ Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcu
 
 #### Scenario: Read-only result and safe return
 
-- **WHEN** the third card opens the result directly or the user navigates from the guide and returns, including with attachments or a blocked composer
-- **THEN** a labelled worked result remains readable without a sample case or simulated controls, and preview never fills or submits input, invokes a model, creates a session or case, writes workspace data or adds history
-- **AND** the original session, draft and attachments remain intact; unavailable navigation gives a localized notice without changing the conversation
+- **WHEN** the third card opens the example result directly or the user navigates from the guide and returns, including with attachments or a blocked composer
+- **THEN** the view fetches the bundled `cafe-payback` specimen projection and studio model to mount the native read-only Decision Desk dossier (with `bizsim/final?specimen=cafe-payback` link) and three-slider `WhatIfLab` (daily cups, unit price, monthly fixed cost; Reset restores `240` / `26` / `75000`; `150`/`151` and `271`/`272` boundaries accurate) without writing drafts, invoking a model, creating a session or case, or listing the specimen in `Cases`
+- **AND** if the specimen is missing, invalid, or lacks valid drivers, the view falls back honestly to the static worked walkthrough with zero `<input>` sliders, and the original session, draft, and attachments remain intact
 
 ### Requirement: The progress strip speaks one five-stage vocabulary and always says whether the human is needed
 
