@@ -54,7 +54,7 @@ export type ErrorSwallowKind =
 
 /** Downward-only live ceilings for error-swallowing patterns in `packages/bizsim-pack/{src,scripts}`. */
 export const ERROR_SWALLOW_CEILINGS: Readonly<Record<ErrorSwallowKind, number>> = {
-  emptyCatch: 62,
+  emptyCatch: 59,
   catchContinue: 6,
   catchStringSentinel: 7,
   dotCatchSwallow: 10,

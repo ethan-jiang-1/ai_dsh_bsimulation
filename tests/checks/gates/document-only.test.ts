@@ -356,7 +356,7 @@ test('no-silent-error-collapse ignores single-letter substring hits and catches 
 
 test('checkDocumentOnly enforces downward-only error-swallow ratchet ceilings across all 5 categories', () => {
   assert.deepEqual(ERROR_SWALLOW_CEILINGS, {
-    emptyCatch: 62,
+    emptyCatch: 59,
     catchContinue: 6,
     catchStringSentinel: 7,
     dotCatchSwallow: 10,
@@ -366,7 +366,7 @@ test('checkDocumentOnly enforces downward-only error-swallow ratchet ceilings ac
 
   const tight = checkDocumentOnly(ROOT, {
     errorSwallowCeilings: {
-      emptyCatch: 61,
+      emptyCatch: 58,
       catchContinue: 5,
       catchStringSentinel: 6,
       dotCatchSwallow: 9,
@@ -375,7 +375,7 @@ test('checkDocumentOnly enforces downward-only error-swallow ratchet ceilings ac
   })
   assert.equal(tight.ok, false)
   const tightMsg = tight.errors.join('\n')
-  assert.match(tightMsg, /\[error-swallow-ratchet:emptyCatch\] count \(62\) exceeds ceiling 61/)
+  assert.match(tightMsg, /\[error-swallow-ratchet:emptyCatch\] count \(59\) exceeds ceiling 58/)
   assert.match(tightMsg, /\[error-swallow-ratchet:catchContinue\] count \(6\) exceeds ceiling 5/)
   assert.match(tightMsg, /\[error-swallow-ratchet:catchStringSentinel\] count \(7\) exceeds ceiling 6/)
   assert.match(tightMsg, /\[error-swallow-ratchet:dotCatchSwallow\] count \(10\) exceeds ceiling 9/)
