@@ -105,6 +105,7 @@
 | [2026-12-25-round8-shell-guard-truth](2026-12-25-round8-shell-guard-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | Round 8 hunting (`BUG-1153..1160`) found eight verified host-fence defects: ANSI-C heredoc delimiters (`sh <<$'EOF'`) hide a body, a heredoc marker i… | — |
 | [2026-12-25-round8-state-gates-truth](2026-12-25-round8-state-gates-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | Round 8 hunting (`BUG-1177..1184`) found eight verified state/gate/CLI defects: appending to a ledger without a trailing newline merges the row; `che… | — |
 | [2026-12-25-round9-harness-audit-truth](2026-12-25-round9-harness-audit-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | The round-9 read-only audit found four gate-truth holes that let a short-sighted Agent either bypass a fence or misread a green result: an unmodelled… | — |
+| [2026-12-26-brand-bilingual-and-anti-magic-hero](2026-12-26-brand-bilingual-and-anti-magic-hero/proposal.md) | 2026-12-26 | cockpit/ui | 0 | 3 | 0 | The [approved IA-1 card](../../../_backlog/issues/2026-12-26-ux-v9-first-run-trust-and-brand.md) keeps the familiar desk. Today an owner trying to in… | — |
 
 ## Sealed epochs
 

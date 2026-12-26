@@ -60,7 +60,13 @@ The client SHALL brand the sidebar and blank-session hero bilingually without ed
 #### Scenario: Blank-session hero renders BizSim bilingual headline and hides host preview copy
 
 - **WHEN** the client mounts in DSH's blank-session hero state in `zh` or `en` and later disposes
-- **THEN** the `conversation.hero.brand.mark` slot renders the BizSim mark and localized `hero.headline` + `hero.badge` copy (`商业推演工作台` / `Business Simulation` and `BizSim`), hides the host's adjacent default `.titleGroup` via `[data-slot="conversation.hero.brand.mark"]` CSS without touching `vendor/dsh`, and cleanly removes its stylesheet and slot entry upon `dispose()`
+- **THEN** the native hero brand shows the mark, 商业推演工作台 / Business Simulation and BizSim badge without duplicate host copy; disposal restores host content and styles
+
+#### Scenario: Brand and guide remain discoverable
+
+- **WHEN** the sidebar expands, collapses or becomes inaccessible on a narrow startup screen without a session
+- **THEN** the expanded brand reads 商业推演 · BizSim in Chinese and BizSim in English on one line, the collapsed brand shows only its mark, and the guide above Settings has an accessible icon when collapsed and a visible text entry when the sidebar is hidden
+- **AND** only a first visit with confirmed zero cases gets a quiet dot; viewing the guide or example or having cases removes emphasis, not access
 
 ### Requirement: Every cockpit string is bilingual and key-complete
 
@@ -166,7 +172,7 @@ Live Expert Room SHALL render role-specific subagent tool cards safely across `p
 
 ### Requirement: Blank Lead Quickstart dock and case document actions stay scoped and draft-only
 
-Blank Lead sessions SHALL preserve DSH's native composer, synchronize `locale` headlessly into `_run-settings.json`, converge bottom toolbar clutter (`SettingsEntry` hidden on blank; `ImportFolderEntry` hidden while the guide is open), show `conversation.hero.options` shortcuts plus calm `default-workspace` cues, and render 3 responsive UX v7 concierge cards on `conversation.input.dock`.
+Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcuts, headless locale sync and three responsive intake cards. The guide and example SHALL be read-only and preserve the originating conversation.
 
 #### Scenario: Quickstart dock enforces 4-guard isolation and only populates draft
 
@@ -180,12 +186,25 @@ Blank Lead sessions SHALL preserve DSH's native composer, synchronize `locale` h
 
 #### Scenario: UX v7 micro-cards, 1-click demo, Hero options, mutual exclusion, and headless locale sync behave cleanly
 
-- **WHEN** a blank Lead session mounts in `zh` or `en` across `390×820` or `1280×800` viewports, with 0 or `>=1` existing cases, with or without `composerBlock`, or on generic `default-workspace`
-- **THEN** `installHeadlessLocaleSync` persists locale changes into `_run-settings.json` without `SettingsEntry` mounted, `SettingsEntry` hides on `blank === true`, `ImportFolderEntry` hides while the Quickstart guide is open, `QuickstartDock` shows 3 v7 cards (uploading/folder, idea-only draft, 1-min live demo calling `setDraft + submit()` with safe degradation under `composerBlock`) with zero 0-case `sampleBrief` dead link and calm non-jargon `default-workspace` switch copy, and `HeroOptionsEntry` shows `Cases (N)` when cases exist or quiet pace trigger when empty
+- **WHEN** a blank Lead opens in either language at 390×820 or 1280×800 with zero or more cases
+- **THEN** folder, idea and example cards remain beside the native intake guidance; workspace, guide link, pace and any existing case count remain reachable without adding a method panel to the desk
+- **AND** locale changes still sync to `_run-settings.json` with blank-session settings hidden, redundant folder action hidden during intake and calm default workspace guidance
+
+#### Scenario: Inspect assumptions without starting a run
+
+- **WHEN** the user opens the guide from the footer or text link
+- **THEN** a separate page opens on calculation, with keyboard access to evidence, calculation, dissent and owner decision; input, reasoning and output appear in three desktop columns and stack in reading order on narrow screens
+- **AND** the illustrative café example distinguishes missing repeat sales and startup reserves from assumptions, showing 240 cups per day at 26 yuan for 30 days at 64% margin less 75,000 yuan yields 44,808 yuan before other costs, not net cash flow; 850,000 yuan takes about 19 months, not 14, which needs at least 272 cups per day
+
+#### Scenario: Read-only result and safe return
+
+- **WHEN** the third card opens the result directly or the user navigates from the guide and returns, including with attachments or a blocked composer
+- **THEN** a labelled worked result remains readable without a sample case or simulated controls, and preview never fills or submits input, invokes a model, creates a session or case, writes workspace data or adds history
+- **AND** the original session, draft and attachments remain intact; unavailable navigation gives a localized notice without changing the conversation
 
 ### Requirement: The progress strip speaks one five-stage vocabulary and always says whether the human is needed
 
-The conversation progress strip and the not-ready brief SHALL show the five stages the Lead speaks (确认问题 · 整理依据 · 推演测算 · 专家会审 · 定案交付 / Frame · Basis · Simulate · Review · Decide), derived purely from fields the projection already carries. The dock SHALL show a waiting tag naming the pending decision, or a tag saying nothing is needed from the human. The Basis SHALL be called 推演依据 in the Chinese copy, and the first screen SHALL carry one line previewing the route.
+The conversation progress strip and the not-ready brief SHALL show the five stages the Lead speaks (确认问题 · 整理依据 · 推演测算 · 专家会审 · 定案交付 / Frame · Basis · Simulate · Review · Decide), derived purely from fields the projection already carries. The dock SHALL show a waiting tag naming the pending decision, or a tag saying nothing is needed from the human. The Basis SHALL be called 推演依据 in the Chinese copy, and the first screen SHALL carry one subtitle previewing the route.
 
 #### Scenario: Phase, run type, and review progress map onto the five stages
 
@@ -205,7 +224,7 @@ The conversation progress strip and the not-ready brief SHALL show the five stag
 #### Scenario: One word for the Basis and a route preview on the first screen
 
 - **WHEN** the Chinese dictionary entries for the Basis phase, step, and authorization are read, and the first-screen mark renders
-- **THEN** they say 推演依据 / 依据授权, never 基准 or 基座, both languages carry the five stage names, and the first screen shows the route-preview line under the subtitle
+- **THEN** they say 推演依据 / 依据授权, never 基准 or 基座, both languages carry the five stage names, and the first screen shows the route preview in the subtitle itself, without a second roadmap row
 
 ### Requirement: Evidence and deliverable links surface a refusal and the brief names the error class
 

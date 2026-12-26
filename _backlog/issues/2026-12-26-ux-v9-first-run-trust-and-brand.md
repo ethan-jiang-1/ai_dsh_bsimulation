@@ -55,4 +55,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `brand-bilingual-and-anti-magic-hero` (proposed)
+- change: `brand-bilingual-and-anti-magic-hero` (archived 2026-12-26)
