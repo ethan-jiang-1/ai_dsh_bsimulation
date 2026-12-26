@@ -436,7 +436,9 @@ test('the human checkpoint card contract agrees across carriers', () => {
     'packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md',
     'packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md',
     'packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md',
+    'packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS-HITL.md',
     'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md',
+    'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-ZH.md',
     'packages/bizsim-pack/presets/lead/preset.patch.yml',
   ]
   for (const rel of carriers) {

@@ -131,3 +131,36 @@ test('validator preset/skill name validated_by, decide usage matches DECISION_TY
     }
   }
 })
+
+test('surface-source enforces byte ceilings and KV-Cache prefix redlines (Pass -> Fail -> Pass)', () => {
+  const root = tempRoot()
+  writePack(root)
+  record(root)
+  assert.deepEqual(surfaceSourceProblems(root), [])
+
+  // Fail: unbudgeted surface file over 4096B threshold
+  const extraRel = `${PACK}/scaffold/templates/run/reference/EXTRA.md`
+  write(root, extraRel, `${'a'.repeat(4200)}\n`)
+  const overBudget = surfaceSourceProblems(root)
+  assert.match(overBudget.join('\n'), /surface budget:.*EXTRA\.md/)
+
+  // Fail: volatile runtime expression + literal ISO timestamp + template var + AGENTS.md > 100 lines
+  write(root, extraRel, 'Use Date.now() and 2026-12-26T20:04:26Z and {{timestamp}}.\n')
+  write(root, 'AGENTS.md', `${Array.from({ length: 105 }, (_, i) => `line ${i}`).join('\n')}\n`)
+  const kvRisks = surfaceSourceProblems(root).join('\n')
+  assert.match(kvRisks, /volatile-runtime-expression/)
+  assert.match(kvRisks, /static-iso-timestamp/)
+  assert.match(kvRisks, /volatile-prefix-variable/)
+  assert.match(kvRisks, /root-agents-line-budget/)
+
+  // Fail: split COMMUNICATION/OPERATIONS files no longer carry inflated hotspot ceilings
+  const commRel = `${PACK}/scaffold/templates/run/reference/COMMUNICATION.md`
+  write(root, commRel, `${'c'.repeat(4200)}\n`)
+  assert.match(surfaceSourceProblems(root).join('\n'), /surface budget:.*COMMUNICATION\.md/)
+
+  // Pass again once fixed
+  fs.rmSync(path.join(root, extraRel))
+  fs.rmSync(path.join(root, commRel))
+  write(root, 'AGENTS.md', '# Agents\n\nShort.\n')
+  assert.deepEqual(surfaceSourceProblems(root), [])
+})

@@ -8,6 +8,9 @@ import { at } from '../helpers/paths.ts'
 // follows them — that needs live trajectories (`probe:trajectory`, n>=3), which this suite does not claim.
 const START = at('packages/bizsim-pack/presets/lead/skills/start/SKILL.md')
 const COMM = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md')
+const COMM_ZH = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-ZH.md')
+const COMM_EN = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-EN.md')
+const COMM_RULES = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-RULES.md')
 const LEAD = at('packages/bizsim-pack/presets/lead/preset.patch.yml')
 
 const STAGES_ZH = ['确认问题', '整理依据', '推演测算', '专家会审', '定案交付']
@@ -64,8 +67,9 @@ test('the start skill puts findings before the card and bans internal words befo
 
 test('the communication reference carries the kickoff briefing in both languages within 12 lines', () => {
   const comm = read(COMM)
+  const commEn = read(COMM_EN)
   const zh = fencedBlockAfter(comm, '## 0. 开场交底')
-  const en = fencedBlockAfter(comm, '### 8.0 Kickoff briefing')
+  const en = fencedBlockAfter(commEn, '### 8.0 Kickoff briefing')
   assert.ok(zh.split('\n').length <= 12, `Chinese kickoff briefing exceeds 12 lines (${zh.split('\n').length})`)
   assert.ok(en.split('\n').length <= 12, `English kickoff briefing exceeds 12 lines (${en.split('\n').length})`)
   for (const name of STAGES_ZH) assert.ok(zh.includes(name), `Chinese briefing misses stage ${name}`)
@@ -76,10 +80,10 @@ test('the communication reference carries the kickoff briefing in both languages
 })
 
 test('the phase brief header counts the five stages, in both languages', () => {
-  const comm = read(COMM)
-  assert.match(comm, /【第 \d\/5 步 · [^】]+完成】/u, 'Chinese phase brief header is not n/5')
-  assert.match(comm, /\[Step \d\/5 · [^\]]+ complete\]/u, 'English phase brief header is not n/5')
-  assert.doesNotMatch(comm, /\d\/6/u, 'a six-step count survived in the communication reference')
+  const commAll = [read(COMM), read(COMM_ZH), read(COMM_EN), read(COMM_RULES)].join('\n')
+  assert.match(read(COMM_ZH), /【第 \d\/5 步 · [^】]+完成】/u, 'Chinese phase brief header is not n/5')
+  assert.match(read(COMM_EN), /\[Step \d\/5 · [^\]]+ complete\]/u, 'English phase brief header is not n/5')
+  assert.doesNotMatch(commAll, /\d\/6/u, 'a six-step count survived in the communication reference')
 })
 
 test('the Lead persona points at the kickoff briefing without breaking the resident budget', () => {
@@ -90,12 +94,13 @@ test('the Lead persona points at the kickoff briefing without breaking the resid
 test('stress_test route step wording uses finalize-or-stop / 继续定案/停 instead of adopt-or-stop / 采纳/停', () => {
   const start = read(START)
   const comm = read(COMM)
+  const commEn = read(COMM_EN)
   assert.ok(start.includes('finalize-or-stop'), 'start/SKILL.md must say finalize-or-stop for stress_test')
   assert.ok(!start.includes('adopt-or-stop'), 'start/SKILL.md must not conflate stress_test finalize route with adopt-or-stop')
   assert.ok(comm.includes('继续定案/停'), 'COMMUNICATION.md must say 继续定案/停 for stress_test Chinese briefing')
   assert.ok(!comm.includes('只有"采纳/停"'), 'COMMUNICATION.md must not say 只有"采纳/停"')
-  assert.ok(comm.includes('finalize-or-stop'), 'COMMUNICATION.md must say finalize-or-stop for stress_test English briefing')
-  assert.ok(!comm.includes('adopt-or-stop'), 'COMMUNICATION.md must not say adopt-or-stop')
+  assert.ok(commEn.includes('finalize-or-stop'), 'COMMUNICATION-EN.md must say finalize-or-stop for stress_test English briefing')
+  assert.ok(!commEn.includes('adopt-or-stop'), 'COMMUNICATION-EN.md must not say adopt-or-stop')
 })
 
 test('the start skill inspects manifest readability signals uniformly and discloses them in Step 4 before the H0 card', () => {

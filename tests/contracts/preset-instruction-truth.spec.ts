@@ -35,7 +35,7 @@ test('the intake skill documents an approvable research plan', () => {
 })
 
 test('the stress_test roster carries the validator child its gates require', () => {
-  const operations = read('packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md')
+  const operations = read('packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS-HITL.md')
   const row = /^\| `stress_test` \| (.+) \|$/m.exec(operations)?.[1] ?? ''
   assert.match(row, /validator/)
 })
@@ -54,7 +54,7 @@ test('the PEV-C lane uses the fixed validator tool', () => {
 })
 
 test('candidate_selection is legal at reviewed and candidates', () => {
-  const operations = read('packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md')
+  const operations = read('packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS-STATE.md')
   assert.match(operations, /`candidate_selection` is `select\|build_alternatives\|revise` at `reviewed` and at\n  `candidates`/)
 })
 

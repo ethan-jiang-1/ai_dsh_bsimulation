@@ -212,10 +212,10 @@ test('all five presets enforce worker tool isolation, one-way messaging, and val
   }
 
   const simulateSkill = readShipped('packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md')
-  const ops = readShipped('packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md')
+  const ops = readShipped('packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS-HITL.md')
   const opsTargets: readonly (readonly [string, string])[] = [
     ['simulate/SKILL.md', simulateSkill],
-    ['OPERATIONS.md', ops],
+    ['OPERATIONS-HITL.md', ops],
   ]
   for (const [label, text] of opsTargets) {
     assert.match(text, /send_message.*one-way|one-way.*send_message|Lead-only.*send_message/i, `${label} must declare one-way send_message`)
@@ -260,7 +260,8 @@ test('all twelve skills and shipped scaffold manuals align with registered CLI c
 
 test('lead carriers and pinned replay schemas enforce five-line phase briefs and single-card human checkpoints', () => {
   const lead = readShipped('packages/bizsim-pack/presets/lead/preset.patch.yml')
-  const comm = readShipped('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md')
+  const commIndex = readShipped('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md')
+  const comm = readShipped('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-ZH.md')
   const pinnedPrompt = readShipped('snapshots/session/lead-short/system-prompt.expected.md')
   const pinnedSchemas = (JSON.parse(readShipped('snapshots/session/lead-short/tool-schemas.expected.json')) as {
     initial: Array<{ name: string }>
@@ -268,9 +269,10 @@ test('lead carriers and pinned replay schemas enforce five-line phase briefs and
 
   assert.match(lead, /每个检查点一张决策卡/)
   assert.match(lead, /reference\/COMMUNICATION\.md/)
+  assert.match(commIndex, /COMMUNICATION-ZH\.md/)
   assert.match(comm, /固定 5 行/)
   assert.match(comm, /三个检查点各一张 `ask_user_question` 卡/)
-  for (const cp of ['### H0', '### H1', '### H2']) assert.ok(comm.includes(cp), `COMMUNICATION.md missing ${cp}`)
+  for (const cp of ['### H0', '### H1', '### H2']) assert.ok(comm.includes(cp), `COMMUNICATION-ZH.md missing ${cp}`)
   assert.ok(pinnedSchemas.includes('ask_user_question'), 'pinned lead-short L2 tool schemas must expose ask_user_question')
   assert.match(pinnedPrompt, /每个检查点一张决策卡/, 'pinned lead-short L2 system prompt must carry single-card checkpoint rule')
 })

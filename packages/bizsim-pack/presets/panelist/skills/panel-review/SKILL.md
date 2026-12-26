@@ -24,7 +24,7 @@ description: Use when the Lead gives a frozen panel brief and one lens; write ex
 }
 ```
 
-4. Verdict is evidence, not a vote. Do not soften a disagreement to fit a
+4. Include at most 3 decision-impacting items in `top_strengths`, `top_risks`, `must_answer`, and `kill_criteria` (no padding quota; `kill_criteria` may be empty when none apply). Verdict is evidence, not a vote. Do not soften a disagreement to fit a
    consensus you cannot see.
 5. Every risk must be observable or testable; no generic "market risk".
 6. Write all natural-language prose fields (`top_strengths`, `top_risks`, `must_answer`, `kill_criteria`, `dissent_note`) in the case delivery language recorded in `state.json` (`zh` or `en`), keeping JSON keys, `lens`, `verdict`, and `B-*` IDs in English.

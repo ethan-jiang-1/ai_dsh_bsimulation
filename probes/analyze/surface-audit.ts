@@ -12,35 +12,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { errorMessageOf } from '../../tools/lib/errors.ts'
 import { formatScalar } from '../../checks/gates/lib.ts'
+import {
+  DEFAULT_SURFACE_THRESHOLD_BYTES,
+  SURFACE_HOTSPOT_CEILINGS,
+  inspectSurfaceBudgetAndPrefix,
+  type BudgetViolation,
+  type KvCacheRisk,
+  type SurfaceFile,
+  type SurfaceHotspot,
+} from '../../checks/gates/surface-source.ts'
 
-/** A model-visible text file the audit measured. */
-export interface SurfaceFile {
-  relPath: string
-  absPath: string
-  bytes: number
-  lines: number
-  text: string
-}
-
-export interface SurfaceHotspot {
-  relPath: string
-  bytes: number
-  lines: number
-  ceilingBytes: number | null
-}
-
-export interface BudgetViolation {
-  relPath: string
-  bytes: number
-  ceilingBytes: number
-  reason: string
-}
-
-export interface KvCacheRisk {
-  relPath: string
-  kind: string
-  hint: string
-}
+export { SURFACE_HOTSPOT_CEILINGS, type BudgetViolation, type KvCacheRisk, type SurfaceFile, type SurfaceHotspot }
 
 export interface SurfaceAuditReport {
   schema: 1
@@ -77,24 +59,7 @@ export interface DshPrimitives {
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = path.resolve(HERE, '../..')
 
-const DEFAULT_THRESHOLD_BYTES = 4096
-
-/**
- * Audited byte ceilings for non-skill surface carriers that legitimately hold
- * multi-section reference tables or pinned DSH replay prompts above 4KB.
- * The ceiling carries 10% headroom over the recorded size so one release's
- * operational detail does not turn every edit into a budget failure; it is a
- * ceiling, not a target, and a file that grows past it still fails.
- */
-export const SURFACE_HOTSPOT_CEILINGS: Record<string, number> = {
-  'AGENTS.md': 7900,
-  'packages/bizsim-pack/presets/lead/preset.patch.yml': 6800,
-  'packages/bizsim-pack/presets/lead/skills/basis/SKILL.md': 4730,
-  'packages/bizsim-pack/presets/lead/skills/start/SKILL.md': 6270,
-  'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md': 11440,
-  'packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md': 12320,
-  'packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md': 5720,
-}
+const DEFAULT_THRESHOLD_BYTES = DEFAULT_SURFACE_THRESHOLD_BYTES
 
 const USAGE = `Usage: pnpm probe:surface-audit -- [options]
 
@@ -104,43 +69,6 @@ Options:
   --json                   Emit structured JSON instead of text summary
   --help                   Show this help
 `
-
-const PREFIX_RISK_RULES = [
-  {
-    kind: 'volatile-runtime-expression',
-    pattern: /\b(?:Date\.now\s*\(|new\s+Date\s*\(|Math\.random\s*\(|randomUUID\s*\()/,
-    hint: 'Move runtime timestamps/randomness out of static prefix into dynamic turn/runtime context.',
-  },
-  {
-    kind: 'static-iso-timestamp',
-    pattern: /\b20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\b/,
-    hint: 'Avoid baking literal timestamps inside static instructions so KV-Cache prefix hashes stay stable.',
-  },
-  {
-    kind: 'volatile-prefix-variable',
-    pattern: /\{\{(?:now|timestamp|random|uuid|session_id|turn_id)\}\}/i,
-    hint: 'Dynamic per-turn variables inside system prefix bust prefix caches across turns.',
-  },
-]
-
-function walkFiles(dir: string, rootDir: string, acc: SurfaceFile[] = []): SurfaceFile[] {
-  if (!fs.existsSync(dir)) return acc
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const abs = path.join(dir, entry.name)
-    if (entry.isDirectory()) walkFiles(abs, rootDir, acc)
-    else if (entry.isFile() && /\.(?:md|yml|yaml|json)$/i.test(entry.name)) {
-      const text = fs.readFileSync(abs, 'utf8')
-      acc.push({
-        relPath: path.relative(rootDir, abs).replaceAll('\\', '/'),
-        absPath: abs,
-        bytes: Buffer.byteLength(text, 'utf8'),
-        lines: text.split('\n').length,
-        text,
-      })
-    }
-  }
-  return acc
-}
 
 async function readDshCompactionPrimitives(rootDir: string): Promise<DshPrimitives> {
   const basePatch = path.join(rootDir, 'vendor/dsh/packages/bundle/base/cordis.patch.yml')
@@ -206,74 +134,13 @@ export async function auditModelSurface(
     assembled = JSON.parse(fs.readFileSync(assembledPath, 'utf8')) as AssembledSnapshotDoc
   }
 
-  const rootAgentsPath = path.join(resolvedRoot, 'AGENTS.md')
-  const rootAgents = fs.existsSync(rootAgentsPath)
-    ? (() => {
-      const text = fs.readFileSync(rootAgentsPath, 'utf8')
-      return {
-        relPath: 'AGENTS.md',
-        bytes: Buffer.byteLength(text, 'utf8'),
-        lines: text.split('\n').length,
-        nonEmptyLines: text.split('\n').filter(l => l.trim() !== '').length,
-        text,
-      }
-    })()
-    : null
-
-  const surfaceFiles = [
-    ...(rootAgents ? [rootAgents] : []),
-    ...walkFiles(path.join(resolvedRoot, 'packages/bizsim-pack/presets'), resolvedRoot),
-    ...walkFiles(path.join(resolvedRoot, 'packages/bizsim-pack/scaffold'), resolvedRoot),
-  ]
-
-  const hotspots = surfaceFiles
-    .filter(f => f.bytes > thresholdBytes)
-    .map(({ relPath, bytes, lines }) => ({
-      relPath,
-      bytes,
-      lines,
-      ceilingBytes: SURFACE_HOTSPOT_CEILINGS[relPath] ?? null,
-    }))
-    .sort((a, b) => b.bytes - a.bytes || a.relPath.localeCompare(b.relPath))
-
-  const budgetViolations: BudgetViolation[] = []
-  for (const spot of hotspots) {
-    if (spot.ceilingBytes === null) {
-      budgetViolations.push({
-        relPath: spot.relPath,
-        bytes: spot.bytes,
-        ceilingBytes: thresholdBytes,
-        reason: 'unbudgeted surface file exceeds thresholdBytes',
-      })
-    } else if (spot.bytes > spot.ceilingBytes) {
-      budgetViolations.push({
-        relPath: spot.relPath,
-        bytes: spot.bytes,
-        ceilingBytes: spot.ceilingBytes,
-        reason: 'surface file exceeds audited ceilingBytes',
-      })
-    }
-  }
-
-  const kvCacheRisks: KvCacheRisk[] = []
-  for (const file of surfaceFiles) {
-    for (const rule of PREFIX_RISK_RULES) {
-      if (rule.pattern.test(file.text)) {
-        kvCacheRisks.push({
-          relPath: file.relPath,
-          kind: rule.kind,
-          hint: rule.hint,
-        })
-      }
-    }
-  }
-  if (rootAgents && rootAgents.lines > 100) {
-    kvCacheRisks.push({
-      relPath: 'AGENTS.md',
-      kind: 'root-agents-line-budget',
-      hint: `Root AGENTS.md has ${rootAgents.lines} lines (>100); slim to <=100 lines and offload detail to docs/.`,
-    })
-  }
+  const {
+    rootAgents,
+    surfaceFiles,
+    hotspots,
+    budgetViolations,
+    kvCacheRisks,
+  } = inspectSurfaceBudgetAndPrefix(resolvedRoot, thresholdBytes)
 
   const presetsSummary: Array<{ id: string; patchBytes: number; skillCount: number }> = []
   if (assembled?.presets && typeof assembled.presets === 'object') {
@@ -302,9 +169,7 @@ export async function auditModelSurface(
         presets: presetsSummary,
       }
       : { present: false, bytes: 0, hostVersion: null, packVersion: null, presets: [] },
-    rootAgents: rootAgents
-      ? { bytes: rootAgents.bytes, lines: rootAgents.lines, nonEmptyLines: rootAgents.nonEmptyLines }
-      : null,
+    rootAgents,
     fileCount: surfaceFiles.length,
     totalLiveSurfaceBytes,
     hotspots,

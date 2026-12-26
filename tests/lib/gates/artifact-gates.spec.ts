@@ -247,6 +247,52 @@ test('panel gate rejects content-free verdicts', () => {
   assert.equal(noKill.ok, true, 'an empty kill_criteria is honest, not hollow')
 })
 
+test('panel gate accepts both legacy (>=3 items) and relaxed (1-3 items) verdict arrays while still rejecting empty required arrays', () => {
+  const runDir = freshRun()
+  writeFilledBrief(runDir)
+
+  // Legacy inflated shape (4 strengths/risks/questions + 2 kill_criteria) stays valid
+  writePanel(runDir, [
+    writtenVerdict({
+      top_strengths: ['s1', 's2', 's3', 's4'],
+      top_risks: ['r1', 'r2', 'r3', 'r4'],
+      must_answer: ['q1', 'q2', 'q3', 'q4'],
+      kill_criteria: ['k1', 'k2'],
+    }),
+    writtenVerdict(),
+    writtenVerdict(),
+  ])
+  assert.equal(runGate(runDir, 'panel').ok, true, 'legacy >=3-item verdict must keep passing')
+
+  // New core-only shape (1 item each, empty kill_criteria) passes
+  writePanel(runDir, [
+    writtenVerdict({
+      top_strengths: ['unit margin'],
+      top_risks: ['churn spike'],
+      must_answer: ['Q1 retention?'],
+      kill_criteria: [],
+    }),
+    writtenVerdict({
+      top_strengths: ['channel fit', 'fast payback'],
+      top_risks: ['CAC drift'],
+      must_answer: ['CAC ceiling?'],
+      kill_criteria: ['CAC > 2x LTV'],
+    }),
+    writtenVerdict(),
+  ])
+  assert.equal(runGate(runDir, 'panel').ok, true, 'relaxed 1-3-item verdict with empty kill_criteria must pass')
+
+  // Negative: empty required array still fails
+  writePanel(runDir, [
+    writtenVerdict({ top_risks: [] }),
+    writtenVerdict(),
+    writtenVerdict(),
+  ])
+  const emptyRisk = runGate(runDir, 'panel')
+  assert.equal(emptyRisk.ok, false)
+  assert.match(emptyRisk.errors.join('; '), /top_risks has no content/)
+})
+
 test('panel gate accepts ordinary unanimous approval and rejection wording', () => {
   for (const wording of ['The panel does not approve the plan.', 'All three seats do not recommend proceeding.', 'The panel cannot approve the plan.', "The panel can't approve the plan.", "The panel doesn't approve the plan.", 'No seat approves the plan.', 'No panelist endorses the plan.', 'Nobody approves the plan.', 'None of the panelists approve the plan.']) {
     const runDir = freshRun()

@@ -275,10 +275,10 @@ test('lead skills clarify one-way send_message, forbid bash sleep polling, and a
     'utf8',
   )
   const ops = fs.readFileSync(
-    path.join(root, 'packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md'),
+    path.join(root, 'packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS-HITL.md'),
     'utf8',
   )
-  const targets: readonly (readonly [string, string])[] = [['simulate/SKILL.md', simulateSkill], ['OPERATIONS.md', ops]]
+  const targets: readonly (readonly [string, string])[] = [['simulate/SKILL.md', simulateSkill], ['OPERATIONS-HITL.md', ops]]
   for (const [label, text] of targets) {
     assert.match(text, /send_message.*one-way|one-way.*send_message|Lead-only.*send_message|children lack.*send_message/i, `${label} must clarify send_message is Lead-only/one-way`)
     assert.match(text, /sleep/i, `${label} must forbid bash sleep polling`)
@@ -318,6 +318,30 @@ test('PEV-C templates pev-validate skill and candidate skill align comparison_ro
   assert.match(pevcPlan, /^-\s*comparison_round:\s*</m, 'PEV-C PLAN.template.md must declare comparison_round header')
   assert.match(pevcValidate, /^-\s*comparison_round:\s*</m, 'PEV-C VALIDATE.template.md must declare comparison_round header')
   assert.match(pevValidateSkill, /comparison_round/, 'pev-validate SKILL.md must carry comparison_round forward into VALIDATE.md')
+})
+
+test('every worker preset declares instructionFileCandidates with AGENTS.md and CURRENT.md and panelist drops padding quotas', () => {
+  for (const role of ['analyst', 'critic', 'panelist', 'validator']) {
+    const raw = preset(role)
+    assert.match(
+      raw,
+      /instructionFileCandidates:\s*\[AGENTS\.md,\s*CURRENT\.md\]/,
+      `${role} preset must declare instructionFileCandidates: [AGENTS.md, CURRENT.md]`,
+    )
+  }
+  const panelistPreset = preset('panelist')
+  const panelistSkill = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/panelist/skills/panel-review/SKILL.md'), 'utf8')
+  assert.doesNotMatch(panelistPreset, /top_strengths（3）|top_risks（3）|must_answer（3）|kill_criteria（2）/)
+  assert.match(panelistPreset, /各最多 3 条/)
+  assert.match(panelistSkill, /at most 3 decision-impacting items/i)
+  assert.match(panelistSkill, /no padding quota/i)
+})
+
+test('the start skill allows Stop / 补充材料 Recommended on unusable material and states the slug naming rule', () => {
+  const start = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8')
+  assert.match(start, /Confirm option \(recommended first\)/i)
+  assert.match(start, /Stop \/ 补充材料 `\(Recommended\)`/)
+  assert.match(start, /slug names the decision object/i)
 })
 
 test('deliver skill requires explicit candidate flag for multi-member comparison sets and drops missing step 2b ref', () => {

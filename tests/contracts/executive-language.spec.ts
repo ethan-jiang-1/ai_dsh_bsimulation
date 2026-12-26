@@ -7,6 +7,9 @@ import { at } from '../helpers/paths.ts'
 const PRESETS = ['lead', 'analyst', 'critic', 'panelist', 'validator']
 const PRESET_DIR = at('packages/bizsim-pack/presets')
 const REFERENCE = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md')
+const REFERENCE_ZH = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-ZH.md')
+const REFERENCE_EN = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-EN.md')
+const REFERENCE_RULES = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-RULES.md')
 const WORKSPACE_MANUAL = at('packages/bizsim-pack/scaffold/AGENTS.md')
 
 function read(file: string): string {
@@ -38,20 +41,27 @@ test('the five presets carry the case-language output rule', () => {
 })
 
 test('the communication reference carries both template sets', () => {
-  const text = read(REFERENCE)
+  const indexText = read(REFERENCE)
+  const zhText = read(REFERENCE_ZH)
+  const enText = read(REFERENCE_EN)
+  const rulesText = read(REFERENCE_RULES)
+  for (const child of ['COMMUNICATION-RULES.md', 'COMMUNICATION-ZH.md', 'COMMUNICATION-EN.md']) {
+    assert.ok(indexText.includes(child), `COMMUNICATION.md 1-hop index is missing ${child}`)
+  }
   for (const label of ['进度', '结论', '依据', '待定', '可靠性']) {
-    assert.ok(text.includes(label), `communication reference is missing the Chinese "${label}" line`)
+    assert.ok(zhText.includes(label), `COMMUNICATION-ZH.md is missing the Chinese "${label}" line`)
   }
   for (const label of ['Progress', 'Conclusion', 'Basis', 'Open', 'Reliability']) {
-    assert.ok(text.includes(label), `communication reference is missing the English "${label}" line`)
+    assert.ok(enText.includes(label), `COMMUNICATION-EN.md is missing the English "${label}" line`)
   }
   for (const checkpoint of ['H0', 'H1', 'H2']) {
-    assert.ok(text.includes(checkpoint), `communication reference is missing ${checkpoint}`)
+    assert.ok(zhText.includes(checkpoint), `COMMUNICATION-ZH.md is missing ${checkpoint}`)
+    assert.ok(enText.includes(checkpoint), `COMMUNICATION-EN.md is missing ${checkpoint}`)
   }
-  assert.match(text, /ask_user_question/u, 'communication reference does not name the checkpoint tool')
-  assert.match(text, /Confirm \(Recommended\)/u, 'communication reference does not carry the English H0 card')
-  assert.match(text, /\(Recommended\)/u, 'communication reference does not keep the recommended marker')
-  assert.match(text, /禁用/u, 'communication reference does not carry the banned-word list')
+  assert.match(indexText, /ask_user_question/u, 'communication reference index does not name the checkpoint tool')
+  assert.match(enText, /Confirm \(Recommended\)/u, 'COMMUNICATION-EN.md does not carry the English H0 card')
+  assert.match(zhText, /\(Recommended\)/u, 'COMMUNICATION-ZH.md does not keep the recommended marker')
+  assert.match(rulesText, /禁用/u, 'COMMUNICATION-RULES.md does not carry the banned-word list')
 })
 
 test('the Lead names the communication reference', () => {
@@ -81,25 +91,26 @@ test('model-produced surfaces follow the case delivery language in every persona
     /建案前读 `runs\/_run-settings\.json` 的 locale/u,
     'the Lead must resolve the pre-case delivery language from the workspace locale',
   )
-  const reference = read(REFERENCE)
+  const rules = read(REFERENCE_RULES)
   assert.match(
-    reference,
+    rules,
     /工具调用 description/u,
     'the shipped communication reference must carry the tool-description shape rule',
   )
 })
 
 test('the H2 card template in zh and en omits Recommended', () => {
-  const text = read(REFERENCE)
-  const zhStart = text.indexOf('### H2 —')
-  const zhBlockMatch = text.slice(zhStart).match(/```text\n([\s\S]*?)\n```/)
+  const zhText = read(REFERENCE_ZH)
+  const zhStart = zhText.indexOf('### H2 —')
+  const zhBlockMatch = zhText.slice(zhStart).match(/```text\n([\s\S]*?)\n```/)
   const zhBlock = zhBlockMatch?.[1]
-  assert.ok(zhStart >= 0 && zhBlock !== undefined, 'expected Chinese ### H2 code template in COMMUNICATION.md')
+  assert.ok(zhStart >= 0 && zhBlock !== undefined, 'expected Chinese ### H2 code template in COMMUNICATION-ZH.md')
   assert.doesNotMatch(zhBlock, /（Recommended）|\(Recommended\)/u, 'Chinese H2 adoption card template must not mark (Recommended)')
 
-  const enStart = text.indexOf('### 8.4 H2 card')
-  const enBlockMatch = text.slice(enStart).match(/```text\n([\s\S]*?)\n```/)
+  const enText = read(REFERENCE_EN)
+  const enStart = enText.indexOf('### 8.4 H2 card')
+  const enBlockMatch = enText.slice(enStart).match(/```text\n([\s\S]*?)\n```/)
   const enBlock = enBlockMatch?.[1]
-  assert.ok(enStart >= 0 && enBlock !== undefined, 'expected English ### 8.4 H2 code template in COMMUNICATION.md')
+  assert.ok(enStart >= 0 && enBlock !== undefined, 'expected English ### 8.4 H2 code template in COMMUNICATION-EN.md')
   assert.doesNotMatch(enBlock, /（Recommended）|\(Recommended\)/u, 'English H2 adoption card template must not mark (Recommended)')
 })

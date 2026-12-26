@@ -94,9 +94,12 @@ so the gate cannot pass by scanning nothing. Negative tests:
 `snapshots/surface/assembled.json` pack half (presets, skill catalog, client
 inject list, prompt byte ledger) must match the working tree, and the comparison
 is `surfaceDiff` from `tools/evidence/surface.ts` — the same function the release
-smoke and `tests/contracts/surface.spec.ts` use. A preset edit without a
-re-record fails `pnpm verify:fast` in seconds; the composition half stays with
-`pack-install`. Negative test: `tests/checks/gates/surface-source.test.ts`.
+smoke and `tests/contracts/surface.spec.ts` use. It also runs the pure surface
+byte-ceiling and KV-Cache prefix checks (`surfaceBudgetAndPrefixProblems`) reused
+by `probes/analyze/surface-audit.ts`, avoiding a separate gate. A preset edit
+without a re-record or an unbudgeted/cache-busting surface file fails
+`pnpm verify:fast` in seconds; the composition half stays with `pack-install`.
+Negative test: `tests/checks/gates/surface-source.test.ts`.
 
 `doc-maps` keeps the hand-written directory maps equal to the tree: every direct
 child of a mapped directory must be named in its README (a backticked token or a
