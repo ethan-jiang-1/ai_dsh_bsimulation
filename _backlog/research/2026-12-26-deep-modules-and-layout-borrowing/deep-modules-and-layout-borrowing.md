@@ -97,7 +97,7 @@ intent: 对照 pstack 02-deep-modules-and-layout 六份正文，回答本仓能�
 
 1. **研究定性**：本页结论 + `已定性`。没有要立即做的机械改动。
 2. **不新加第 33 道门禁**：全仓 no-circular / 顶层分层的行为在证明「有净收益、有 before 方案」之前不启；已用 E1 给出 red 的规模。
-3. **唯一候选行动**：候选 1 已先立为 2026-12-26-deepen-shell-touch-seam，2026-12-27 并入 [2026-12-27-shape-runtime-contracts](../../issues/2026-12-27-shape-runtime-contracts.md)。design 见 [shape-runtime-contracts design](../2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-runtime-contracts-design.md)；它已定（包括 shell seam 的 interface 建议），等 owner 点头后 `待落地` → `openspec:new`。
+3. **唯一候选行动**：候选 1 已先立为 2026-12-26-deepen-shell-touch-seam，2026-12-27 并入 [2026-12-27-shape-runtime-contracts](../../_archive/issues/2026-12-27-shape-runtime-contracts.md)。design 见 [shape-runtime-contracts design](../2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-runtime-contracts-design.md)；它已定（包括 shell seam 的 interface 建议），等 owner 点头后 `待落地` → `openspec:new`。
 4. **顺带可立的小卡**：把 `brief.ts` 的「public surface」要么变成被机械检验的唯一入口、要么删掉这个说法；以及修正 `lib → host/cockpit` 4 条层反向边（这两个都还没到待落地）。
 
 ## 7. 要人拍板

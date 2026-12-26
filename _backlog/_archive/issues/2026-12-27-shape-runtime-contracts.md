@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Task
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:38740d9f-9a8d-42e6-812d-c3701bbd6ff4
+review_note: AC1: packages/bizsim-pack/src/shared/contracts.ts + src/client/contract/wire.ts + tests/contracts/cockpit-wire-narrowing.spec.ts + tests/contracts/cockpit-surface-parity.spec.ts (cockpit-contract-truth); AC2: packages/bizsim-pack/src/lib/run-settings.ts + src/lib/state.ts#withFileLock + tests/lib/run/run-settings.spec.ts (cockpit-contract-truth); AC3: packages/bizsim-pack/src/lib/brief-core.ts#parseValidatedBrief + tests/lib/gates/brief-parser.spec.ts (cockpit-contract-truth); AC4: packages/bizsim-pack/src/host/host-services.ts + tests/contracts/state-truthful-types.spec.ts (state-truthful-types) + packages/bizsim-pack/src/lib/setup-record.ts + src/lib/ingest.ts + tests/lib/run/write-path-atomicity.e2e.ts (write-path-atomicity); AC5: packages/bizsim-pack/src/lib/shell.ts#shellTouchesPath + src/hitl/egress.ts + tests/hitl/shell-parser-edge-cases.spec.ts + tests/hitl/round8-shell-guard.spec.ts (shell-touch-seam)
 ---
 
 # Issue: 运行态契约真源：Host↔Client DTO、settings、DECISION.json、构造式类型与 shell seam
 
 > 2026-12-27 合并自 3 张 `推敲中` 旧卡（已归档，见 `## 吸收`）：
-> [w1a](../_archive/issues/2026-12-26-shape-w1a-http-dto-settings-and-brief-parser.md)、[w1b](../_archive/issues/2026-12-26-shape-w1b-constructive-types-dead-api-and-locks.md)、[shell seam](../_archive/issues/2026-12-26-deepen-shell-touch-seam.md)。
-> 研究：[2026-12-26-shape-issue-consolidation-audit](../research/2026-12-26-shape-issue-consolidation-audit/README.md) · Design：[runtime-contracts design](../research/2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-runtime-contracts-design.md)。
+> [w1a](./2026-12-26-shape-w1a-http-dto-settings-and-brief-parser.md)、[w1b](./2026-12-26-shape-w1b-constructive-types-dead-api-and-locks.md)、[shell seam](./2026-12-26-deepen-shell-touch-seam.md)。
+> 研究：[2026-12-26-shape-issue-consolidation-audit](../../research/2026-12-26-shape-issue-consolidation-audit/README.md) · Design：[runtime-contracts design](../../research/2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-runtime-contracts-design.md)。
 
 ## 问题与期望结果
 
@@ -36,7 +40,7 @@ type: Task
 
 ## 下一步
 
-按 `## Change map` 的 `landing_order` 一次一个 active change：`cockpit-contract-truth` → `state-truthful-types` → `write-path-atomicity` → `shell-touch-seam`。每个 change 的 design 已写在 [runtime-contracts design](../research/2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-runtime-contracts-design.md)，`openspec:new` 时照填。
+按 `## Change map` 的 `landing_order` 一次一个 active change：`cockpit-contract-truth` → `state-truthful-types` → `write-path-atomicity` → `shell-touch-seam`。每个 change 的 design 已写在 [runtime-contracts design](../../research/2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-runtime-contracts-design.md)，`openspec:new` 时照填。
 
 ## 方案与取舍
 
@@ -44,7 +48,7 @@ type: Task
 - 不改 `v7..v14` 读兼容（R-028）；不迁旧案、不静默改写。
 - 静态 TS 不替代磁盘/HTTP 运行期校验（R-030）。
 - 不加第 33 道门禁；**不删 `<v7` 旧行为**（移出范围，要动先单独立 `run/legacy` 决策）。
-- 不做全仓 no-circular / top-level layering（02 研究另案，见 [02 research](../research/2026-12-26-deep-modules-and-layout-borrowing/README.md)）。
+- 不做全仓 no-circular / top-level layering（02 研究另案，见 [02 research](../../research/2026-12-26-deep-modules-and-layout-borrowing/README.md)）。
 
 ## OpenSpec 落点
 
@@ -73,9 +77,9 @@ type: Task
 
 ## 吸收
 
-- [2026-12-26-shape-w1a-http-dto-settings-and-brief-parser](../_archive/issues/2026-12-26-shape-w1a-http-dto-settings-and-brief-parser.md) — Host↔Client DTO、`_run-settings`、`DECISION.json`
-- [2026-12-26-shape-w1b-constructive-types-dead-api-and-locks](../_archive/issues/2026-12-26-shape-w1b-constructive-types-dead-api-and-locks.md) — 构造式类型、死 API、并发尾项
-- [2026-12-26-deepen-shell-touch-seam](../_archive/issues/2026-12-26-deepen-shell-touch-seam.md) — shell 触碰判定 seam
+- [2026-12-26-shape-w1a-http-dto-settings-and-brief-parser](./2026-12-26-shape-w1a-http-dto-settings-and-brief-parser.md) — Host↔Client DTO、`_run-settings`、`DECISION.json`
+- [2026-12-26-shape-w1b-constructive-types-dead-api-and-locks](./2026-12-26-shape-w1b-constructive-types-dead-api-and-locks.md) — 构造式类型、死 API、并发尾项
+- [2026-12-26-deepen-shell-touch-seam](./2026-12-26-deepen-shell-touch-seam.md) — shell 触碰判定 seam
 （旧卡原文保留在 archive；本卡覆盖范围与它们相同，但不含两条已撤断言 "<v7 死分支删除" 与 "isSupportedSchemaVersion 漏洞"。）
 
 ## 落地关联
@@ -83,4 +87,4 @@ type: Task
 - change: `cockpit-contract-truth` (archived 2026-12-27)
 - change: `state-truthful-types` (archived 2026-12-27)
 - change: `write-path-atomicity` (archived 2026-12-27)
-- change: `shell-touch-seam` (proposed)
+- change: `shell-touch-seam` (archived 2026-12-27)
