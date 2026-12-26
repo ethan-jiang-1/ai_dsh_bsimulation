@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { withFileLock } from './state.ts'
+import { withFileLock } from './write.ts'
 
 /** The default deployment profile name; a pack constant, not a user setting. */
 export const DEFAULT_PROFILE = 'bizsim'

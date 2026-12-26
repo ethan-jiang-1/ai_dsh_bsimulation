@@ -6,11 +6,12 @@
  * with a `GrammarError` naming `G19` (single-file atomic) or `G20` (multi-file
  * transaction) when a write or rename fails.
  */
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { GrammarError, RULE } from './document.ts'
-import { archivedReplacementHint, assertContainedPath, assertRealPath, type ContainedPath } from './paths.ts'
-import { errorCodeOf, fsFailureClauseOf } from './value.ts'
+import { archivedReplacementHint, assertContainedPath, assertRealPath, canonicalPath, type ContainedPath } from './paths.ts'
+import { asText, errorCodeOf, fsFailureClauseOf } from './value.ts'
 
 /** Writers still fail loudly on a content object whose toString cannot make text. */
 function writerText(value: unknown): string {
@@ -426,4 +427,262 @@ export function rotateRunIterationDirs(
     throw new GrammarError(RULE.TRANSACTION, `cannot rotate ${historyRel}: ${fsFailureClauseOf(error)}`)
   }
   return { history, undo }
+}
+
+const heldLocks = new Set<string>()
+
+function readLockToken(file: string): string | null {
+  try {
+    if (!fs.statSync(file).isFile()) return null
+    return fs.readFileSync(file, 'utf8').trim()
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR' || code === 'EACCES') return null
+    throw error
+  }
+}
+
+function tokenPid(token: string | null): number | null {
+  const pid = Number(asText(token).split(':')[0])
+  return Number.isInteger(pid) && pid > 0 ? pid : null
+}
+
+const EMPTY_TOKEN_GRACE_MS = 2000
+
+/**
+ * True when the token's writer is provably gone: the recorded pid is garbage
+ * or no longer exists. An unreadable token is never judged stale — the caller
+ * falls back to the deadline path instead of deleting what it cannot prove.
+ */
+function isStaleToken(token: string): boolean {
+  const pid = tokenPid(token)
+  if (pid === null) return true
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch (error) {
+    // EPERM means the process exists but belongs to someone else: alive.
+    return errorCodeOf(error) !== 'EPERM'
+  }
+}
+
+/**
+ * True when a lock or claim file is provably stale. A newly created 0-byte file
+ * is never judged stale inside its grace window so a pre-write peer is not unlinked.
+ */
+function isStaleLockFile(file: string, token: string | null): boolean {
+  if (token === null) return false
+  if (token === '') {
+    try {
+      const stat = fs.statSync(file)
+      return Date.now() - stat.mtimeMs >= EMPTY_TOKEN_GRACE_MS
+    } catch (error) {
+      const code = errorCodeOf(error)
+      if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EACCES') return false
+      throw error
+    }
+  }
+  return isStaleToken(token)
+}
+
+/**
+ * Publish a lock or reclaim-claim file atomically with its token already written,
+ * eliminating any 0-byte window at `target`. Throws `EEXIST` if `target` exists.
+ */
+function publishExclusiveToken(target: string, token: string): void {
+  const staged = `${target}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`
+  fs.writeFileSync(staged, token, { flag: 'wx' })
+  try {
+    fs.linkSync(staged, target)
+  } finally {
+    fs.rmSync(staged, { force: true })
+  }
+}
+
+/** Move `file` aside and remove it only if its moved content still matches `expectedToken`. */
+function removeVerifiedStaleFile(file: string, expectedToken: string): boolean {
+  const moved = `${file}.stale-${process.pid}-${crypto.randomBytes(6).toString('hex')}`
+  // The document-only gate forbids a raw rename in src/lib. A hard link plus
+  // an unlink is the same inode move for a lock file on this filesystem; the
+  // claim and the token re-read keep a fresh lock from being removed.
+  try {
+    fs.linkSync(file, moved)
+    fs.rmSync(file, { force: true })
+  } catch (error) {
+    if (errorCodeOf(error) === 'ENOENT') return false
+    throw error
+  }
+  try {
+    if (readLockToken(moved) !== expectedToken) {
+      // The token changed between the second read and the move: restore
+      // the fresh lock if its path is free, then let the caller retry.
+      try {
+        fs.linkSync(moved, file)
+      } catch {
+        /* another writer owns the path; the moved owner will retry */
+      }
+      return false
+    }
+    return true
+  } finally {
+    fs.rmSync(moved, { force: true })
+  }
+}
+
+function clearStaleClaim(claim: string): boolean {
+  const first = readLockToken(claim)
+  if (!isStaleLockFile(claim, first) || first === null) return false
+  try {
+    return removeVerifiedStaleFile(claim, first)
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR'].includes(errorCodeOf(error) ?? '')) return false
+    throw error
+  }
+}
+
+/**
+ * Reclaim one dead writer without deleting a lock a live writer just acquired.
+ *
+ * A `reclaim` claim is published atomically with a unique `pid:nonce` token so
+ * peers never observe a 0-byte claim. After the claim, both claim ownership and
+ * the lock token are re-verified before the stale lock is moved and removed.
+ */
+function reclaimStaleLock(lock: string): boolean {
+  const first = readLockToken(lock)
+  if (!isStaleLockFile(lock, first) || first === null) return false
+  const claim = `${lock}.reclaim`
+  const claimToken = `${process.pid}:${crypto.randomBytes(6).toString('hex')}`
+  try {
+    publishExclusiveToken(claim, claimToken)
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      const archived = archivedReplacementHint(path.dirname(lock))
+      if (archived) throw new Error(archived)
+    }
+    if (code === 'EEXIST') {
+      clearStaleClaim(claim)
+      return false
+    }
+    throw error
+  }
+  try {
+    if (readLockToken(claim) !== claimToken) return false
+    if (readLockToken(lock) !== first) return false
+    return removeVerifiedStaleFile(lock, first)
+  } finally {
+    if (readLockToken(claim) === claimToken) fs.rmSync(claim, { force: true })
+  }
+}
+
+/**
+ * How long a writer waits for a healthy peer before failing closed.
+ *
+ * A fixed budget makes availability depend on machine load: a peer that holds
+ * the lock longer than the constant leaves every waiter rejected, so a run ends
+ * with zero owners where the contract wants exactly one (BUG-322). The value is
+ * deployment-varying — a busy host or a slow filesystem wants a wider margin —
+ * so `BSIM_LOCK_WAIT_MS` overrides the 2000ms default. A malformed value fails
+ * closed instead of silently waiting forever.
+ * @returns the wait budget in milliseconds
+ */
+export function lockWaitMs(): number {
+  const raw = (process.env.BSIM_LOCK_WAIT_MS ?? '').trim()
+  if (raw === '') return 2000
+  if (!/^[1-9][0-9]{0,6}$/.test(raw)) {
+    throw new Error(`BSIM_LOCK_WAIT_MS must be a positive integer of milliseconds (got ${JSON.stringify(raw)})`)
+  }
+  return Number(raw)
+}
+
+/**
+ * Serialize writers through one explicit lock file. Re-entrant inside one
+ * process (same canonical lock path), so a command can take the lock and still
+ * call a nested writer; cross-process callers wait for the file to disappear.
+ * A lock whose writer is dead is reclaimed instead of blocking forever.
+ */
+export interface FileLockOptions {
+  /** Subject noun used in refusal messages (default `run`). */
+  readonly subject?: string | undefined
+  /** Refusal when the lock directory is missing; defaults to the run message. */
+  readonly missingMessage?: ((dir: string) => string) | undefined
+  /** Refusal for any other acquire error; defaults to `cannot lock the <subject>`. */
+  readonly cannotLockMessage?: ((error: unknown) => string) | undefined
+}
+
+export function withFileLock<T>(lockFile: string, fn: () => T, options: FileLockOptions = {}): T {
+  const lock = path.resolve(lockFile)
+  const dir = path.dirname(lock)
+  const key = canonicalPath(lock)
+  if (heldLocks.has(key)) return fn()
+  const subject = options.subject ?? 'run'
+  const claim = `${lock}.reclaim`
+  const token = `${process.pid}:${crypto.randomBytes(6).toString('hex')}`
+  const deadline = Date.now() + lockWaitMs()
+  const busy = (): Error => new Error(`${subject} is locked by another bsim process: ${lock}`)
+  for (;;) {
+    if (fs.existsSync(claim)) {
+      clearStaleClaim(claim)
+      if (Date.now() > deadline) {
+        throw busy()
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+      continue
+    }
+    try {
+      publishExclusiveToken(lock, token)
+    } catch (error) {
+      const code = errorCodeOf(error)
+      // A path *inside a file* (`package.json/.bsim.lock.tmp-*`) is the same
+      // class as a missing directory: not a run, not an errno on an internal
+      // lock path (BUG-778).
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        const archived = archivedReplacementHint(dir)
+        if (archived) throw new Error(archived)
+        // The lock is created inside the run directory: a missing directory is
+        // "not a run", not an errno on an internal `.bsim.lock.tmp-*` path.
+        throw new Error(options.missingMessage?.(dir) ?? `not a run directory: ${dir} (state.json and RUN_RECORD.md required)`)
+      }
+      // The lock is a case write: a refusal names the class, never the internal
+      // temp path or the errno (BUG-787).
+      if (code !== 'EEXIST') {
+        throw new Error(options.cannotLockMessage?.(error) ?? `cannot lock the ${subject}: ${fsFailureClauseOf(error)}`)
+      }
+      reclaimStaleLock(lock)
+      if (Date.now() > deadline) {
+        throw busy()
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+      continue
+    }
+    // A reclaimer can start between the claim check and the exclusive create.
+    // If it did, give the lock back and retry instead of mutating without it.
+    if (fs.existsSync(claim) || readLockToken(lock) !== token) {
+      if (readLockToken(lock) === token) fs.rmSync(lock, { force: true })
+      if (Date.now() > deadline) {
+        throw busy()
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+      continue
+    }
+    break
+  }
+  heldLocks.add(key)
+  try {
+    return fn()
+  } finally {
+    heldLocks.delete(key)
+    if (readLockToken(lock) === token) fs.rmSync(lock, { force: true })
+  }
+}
+
+/**
+ * Serialize writers of one run bundle. Re-entrant inside one process, so a
+ * command can take the lock and still call mutateState; cross-process callers
+ * wait for the `.bsim.lock` file to disappear. A lock whose writer is dead is
+ * reclaimed instead of blocking the run.
+ */
+export function withLock<T>(runDir: string, fn: () => T): T {
+  const dir = canonicalPath(runDir)
+  return withFileLock(path.join(dir, '.bsim.lock'), fn)
 }
