@@ -10,7 +10,7 @@
 ## 2. Independent Audit & Human Review
 
 - [x] 2.1 Run independent read-only `research` subagent lossless-mapping audit (`VERDICT: APPROVED`).
-- [ ] 2.2 Stop before archive and await explicit human `review: user` sign-off (`class: protected`).
+- [x] 2.2 Stop before archive and await explicit human `review: user` sign-off (`class: protected`).
 
 ## Delivery Record
 
@@ -26,7 +26,7 @@
 - 先红检查: `T-028` live baseline audit before rebaseline (`platform/host-boundary` 22/25 + 15 commits, `cockpit/ui` 18/25 / 28.4 KB + 16 commits, `openspec/changes/archive` 101 dirs warning cleared by GC commit `f6d0d229`).
 - 未执行的检查: `pnpm test:client:whole`, `pnpm test:page:dsh` (zero runtime/UI code edits).
 - 删除项: removed `openspec/specs/cockpit/ui/` (split into `cockpit/{workspace-ui,live-ui,decision-ui}`) and folded fragmented micro-requirements across `platform/host-boundary`, `cockpit/projection`, `run/protocol`, and `agent/orchestration`.
-- 独立审计: `auditor: subagent:1f547601-d7fe-4c50-be1c-14fec0491806` (`VERDICT: APPROVED` on `c9c60b74`; 20 specs, 164 reqs `<= 13/25`, 274/274 scenarios verbatim intact, 0 `cockpit/ui` refs in live specs, 0 blockers; awaiting human `review: user` for archive).
+- 独立审计: `auditor: subagent:1f547601-d7fe-4c50-be1c-14fec0491806` (`VERDICT: APPROVED` on `c9c60b74`; 20 specs, 164 reqs `<= 13/25`, 274/274 scenarios verbatim intact, 0 `cockpit/ui` refs in live specs, 0 blockers; human `review: user` approved by `bowhead` on 2026-12-26).
 
 ## Deviation Register
 
