@@ -83,3 +83,4 @@ type: Task
 - change: `cockpit-contract-truth` (archived 2026-12-27)
 - change: `state-truthful-types` (archived 2026-12-27)
 - change: `write-path-atomicity` (archived 2026-12-27)
+- change: `shell-touch-seam` (proposed)

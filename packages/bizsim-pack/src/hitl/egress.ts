@@ -6,24 +6,12 @@ import { pendingBlockRequest } from '../lib/ledger.ts'
 import { readEvidencePosture } from '../lib/posture.ts'
 import { researchApprovalOf } from '../lib/research.ts'
 import {
-  RECURSIVE_COPY_FLAG,
-  ansiCQuoteEnd,
   hasOpaqueShellMetasyntax,
-  plainOperands,
-  pythonModuleWriteInfo,
-  redirectTargets,
-  sedUsesScriptFile,
-  sedWriteTargets,
-  shellCodeOnly,
-  shellHeredocParts,
-  shellHeredocSubstitutions,
-  shellPipelines,
-  shellScriptFilesOfStatement,
-  shellStageOutputText,
   shellStatements,
+  shellTouchesPath,
   shellWriteTargets,
-  targetDirectoriesOf,
-  unwrapStatementHead,
+  type ShellStatementFacts,
+  type ShellStatementView,
 } from '../lib/shell.ts'
 import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.ts'
 import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.ts'
@@ -360,146 +348,6 @@ const ROOT_PROTECTED_FILES: readonly ProtectedFile[] = PROTECTED_WRITE_FILES.fil
 /** The case CLI is the governed writer: running it is allowed even though its path is protected. */
 const CASE_CLI_BASENAMES = new Set(['bsim', 'bsim.mjs', 'bsim.cmd'])
 
-function scanParenSpan(command: string, openIndex: number): number {
-  let depth = 1
-  let quote = ''
-  for (let i = openIndex; i < command.length; i += 1) {
-    const ch = command[i] ?? ''
-    if (quote !== '') {
-      if (ch === '\\' && quote === '"') { i += 1; continue }
-      if (ch === quote) quote = ''
-      continue
-    }
-    if (ch === '$' && command[i + 1] === "'") {
-      const end = ansiCQuoteEnd(command, i)
-      if (end >= 0) { i = end; continue }
-    }
-    if (ch === "'" || ch === '"') { quote = ch; continue }
-    if (ch === '\\') { i += 1; continue }
-    if (ch === '(') depth += 1
-    else if (ch === ')') {
-      depth -= 1
-      if (depth === 0) return i
-    }
-  }
-  return -1
-}
-
-/** Extract executable `$(…)`, `<(…)`, `>(…)`, and `` `…` `` bodies and replace them with `$__SUB__`. */
-function scanNestedSubstitutions(command: string): { readonly bodies: string[]; readonly sanitized: string } {
-  const bodies: string[] = []
-  let sanitized = ''
-  let quote = ''
-  for (let i = 0; i < command.length; i += 1) {
-    const ch = command[i] ?? ''
-    if (quote === "'") {
-      sanitized += ch
-      if (ch === "'") quote = ''
-      continue
-    }
-    if (quote === '' && ch === '$' && command[i + 1] === "'") {
-      const end = ansiCQuoteEnd(command, i)
-      if (end >= 0) {
-        sanitized += command.slice(i, end + 1)
-        i = end
-        continue
-      }
-    }
-    if (ch === '\\' && i + 1 < command.length) {
-      sanitized += ch + (command[i + 1] ?? '')
-      i += 1
-      continue
-    }
-    if (ch === '"' || (ch === "'" && quote === '')) {
-      quote = quote === ch ? '' : (quote === '' ? ch : quote)
-      sanitized += ch
-      continue
-    }
-    if ((ch === '$' || ch === '<' || ch === '>') && command[i + 1] === '(') {
-      const end = scanParenSpan(command, i + 2)
-      if (end > i + 1) {
-        const body = command.slice(i + 2, end).trim()
-        if (body !== '') bodies.push(body)
-        sanitized += '$__SUB__'
-        i = end
-        continue
-      }
-    }
-    if (ch === '`') {
-      let end = i + 1
-      while (end < command.length) {
-        if (command[end] === '\\') { end += 2; continue }
-        if (command[end] === '`') break
-        end += 1
-      }
-      if (end < command.length) {
-        const body = command.slice(i + 1, end).trim()
-        if (body !== '') bodies.push(body)
-        sanitized += '$__SUB__'
-        i = end
-        continue
-      }
-    }
-    sanitized += ch
-  }
-  return { bodies, sanitized }
-}
-
-/** Remove `$(…)` and `` `…` `` bodies from a statement and return them as separate commands. */
-function nestedShellBodies(command: string): string[] {
-  return scanNestedSubstitutions(command).bodies
-}
-
-/** A shell wrapper's script argument (`sh -c '<script>'`, `bash -ce '<script>'`, and its flag variants). */
-function wrappedShellScript(words: readonly string[]): string | null {
-  const { head, args } = unwrapStatementHead(words)
-  if (!SHELLS.has(head)) return null
-  for (let index = 0; index < args.length - 1; index += 1) {
-    if (/^-(?=[a-z]*c)[a-z]+$/i.test(args[index] ?? '') || /^-command$/i.test(args[index] ?? '')) {
-      return args[index + 1] === '--' ? (args[index + 2] ?? null) : (args[index + 1] ?? null)
-    }
-  }
-  const hereString = args.indexOf('<<<')
-  if (hereString >= 0) return args[hereString + 1] ?? null
-  return null
-}
-
-/**
- * A script word whose value only exists at runtime (a command substitution
- * placeholder, a backtick, or a variable expansion anywhere in the script)
- * cannot be read statically, so the re-parsing channel fails closed instead of
- * trusting a read-only producer (`R-060`).
- */
-function shellScriptIsDynamic(script: string): boolean {
-  const trimmed = script.trim()
-  if (trimmed === '') return false
-  if (trimmed.includes('$__SUB__') || trimmed.includes('`')) return true
-  return /\$(?:\{[^}]*\}|[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-])/.test(trimmed)
-}
-
-/** `eval` (including behind `command`/`builtin`) joins its arguments into the script bash parses next. */
-function evalScriptOf(words: readonly string[]): string | null {
-  const { head, args } = unwrapStatementHead(words)
-  if (head !== 'eval' || args.length === 0) return null
-  return args.join(' ')
-}
-
-/** Keep only redirect tokens (and their targets) after the script has been analysed. */
-function redirectOnlyWords(words: readonly string[]): string[] {
-  const out: string[] = []
-  for (let index = 0; index < words.length; index += 1) {
-    const word = words[index] ?? ''
-    const match = /^\d*(>>?|<>|<)(.*)$/.exec(word)
-    if (match === null) continue
-    out.push(word)
-    if ((match[2] ?? '').trim() === '' && words[index + 1] !== undefined) {
-      out.push(words[index + 1] ?? '')
-      index += 1
-    }
-  }
-  return out
-}
-
 function awkScriptWrites(content: string): boolean {
   return /\bsystem\s*\(/i.test(content)
     || /\|\s*getline\b/i.test(content)
@@ -613,18 +461,13 @@ function xxdOutputTargets(args: readonly string[]): string[] {
 }
 
 /** All output targets a read-only head writes (handles repeated flags and `--`). */
-function outputTargetsOf(head: string, args: readonly string[], words: readonly string[]): string[] {
-  if (head === 'sed') return sedWriteTargets(args, words)
-  if (head === 'sort') return sortOutputTargets(args)
-  if (head === 'tree') return treeOutputTargets(args)
-  if (head === 'git') return gitOutputTargets(args)
-  if (head === 'xxd') return xxdOutputTargets(args)
+function outputTargetsOf(view: ShellStatementView): string[] {
+  if (view.head === 'sed') return [...view.sedWriteTargets]
+  if (view.head === 'sort') return sortOutputTargets(view.args)
+  if (view.head === 'tree') return treeOutputTargets(view.args)
+  if (view.head === 'git') return gitOutputTargets(view.args)
+  if (view.head === 'xxd') return xxdOutputTargets(view.args)
   return []
-}
-
-/** Drop env assignments and command wrappers so the real head is visible. */
-function statementHead(words: readonly string[]): { head: string; args: readonly string[] } {
-  return unwrapStatementHead(words)
 }
 
 function mentionsProtectedPath(statement: string): boolean {
@@ -664,10 +507,9 @@ const SCRIPT_WRITE_PRIMITIVE = new RegExp(
 /** Where a statement's mention of a protected path lands. */
 type MutationVerdict = 'read' | 'write' | 'unknown'
 
-/** True when a redirect target (not its source) names a protected path. */
 /** True when one statement's redirect target names a protected path. */
-function redirectWritesProtected(words: readonly string[], curDir = '', cases: readonly string[] = []): boolean {
-  return redirectTargets(words).some(target => targetNamesOrResolvesProtected(target, curDir, cases))
+function redirectWritesProtected(view: ShellStatementView, curDir = '', cases: readonly string[] = []): boolean {
+  return view.redirectTargets.some(target => targetNamesOrResolvesProtected(target, curDir, cases))
 }
 
 const SOURCE_ONLY_HEADS = new Set(['cp', 'dd'])
@@ -697,20 +539,18 @@ function caseCliVerdict(args: readonly string[]): MutationVerdict {
 
 /** `sed`/`perl`/`ruby`: an in-place flag writes the file operand; an inline script is judged by its primitives. */
 function editorVerdict(
-  head: string,
-  args: readonly string[],
+  view: ShellStatementView,
   text: string,
-  words: readonly string[],
   curDir: string,
   cases: readonly string[],
 ): MutationVerdict {
-  if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) return 'write'
-  if (head === 'sed' && sedUsesScriptFile(args)) return 'unknown'
+  if (view.args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) return 'write'
+  if (view.head === 'sed' && view.sedUsesScriptFile) return 'unknown'
   // A `sed` script can write a file without `-i`: `s///w out`, `1w out`, `1wout`.
-  if (outputTargetsOf(head, args, words).some(output => targetNamesOrResolvesProtected(output, curDir, cases))) return 'write'
-  if (head !== 'sed' && args.some(arg => /^-[a-zA-Z]*[eE]/.test(arg) && !arg.startsWith('--'))) {
+  if (outputTargetsOf(view).some(output => targetNamesOrResolvesProtected(output, curDir, cases))) return 'write'
+  if (view.head !== 'sed' && view.args.some(arg => /^-[a-zA-Z]*[eE]/.test(arg) && !arg.startsWith('--'))) {
     if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
-    return plainOperands(args).some(operand => targetNamesOrResolvesProtected(operand, curDir, cases)) ? 'write' : 'read'
+    return view.operands.some(operand => targetNamesOrResolvesProtected(operand, curDir, cases)) ? 'write' : 'read'
   }
   return 'read'
 }
@@ -719,15 +559,15 @@ function editorVerdict(
  * Inspect `cp`/`dd` copy destination (including `cd`/relative path resolution, `-t`,
  * and recursive/root-basename copies onto a case root directory).
  */
-function copyWriteEntry(args: readonly string[], curDir: string, cases: readonly string[]): ProtectedFile | 'dir-write' | null {
-  const operands = plainOperands(args)
+function copyWriteEntry(view: ShellStatementView, curDir: string, cases: readonly string[]): ProtectedFile | 'dir-write' | null {
+  const operands = view.operands
   const ofTarget = operands.find(arg => arg.startsWith('of='))?.slice(3) ?? ''
   if (ofTarget !== '') {
     const resolved = resolvedProtectedEntry(ofTarget, curDir, cases)
     if (resolved) return resolved
     if (destinationNamesProtected(ofTarget, curDir, cases)) return 'dir-write'
   }
-  const recursive = args.some(arg => RECURSIVE_COPY_FLAG.test(arg))
+  const recursive = view.recursiveCopy
   const checkCaseRootDest = (dest: string, sources: readonly string[]): ProtectedFile | 'dir-write' | null => {
     if (curDir === '' || cases.length === 0) return null
     const destAbs = canonicalPath(path.resolve(curDir, expandHome(dest))).toLowerCase()
@@ -740,7 +580,7 @@ function copyWriteEntry(args: readonly string[], curDir: string, cases: readonly
     if (recursive) return ROOT_PROTECTED_FILES[0] ?? 'dir-write'
     return null
   }
-  const explicitDirs = targetDirectoriesOf(args)
+  const explicitDirs = view.targetDirectories
   if (explicitDirs.length > 0) {
     for (const explicitDir of explicitDirs) {
       if (explicitDir === '') continue
@@ -765,13 +605,12 @@ function copyWriteEntry(args: readonly string[], curDir: string, cases: readonly
 }
 
 /** `cp`/`dd`: a protected source is a read, a protected or unresolvable destination/target directory is a write. */
-function copyVerdict(args: readonly string[], curDir: string, cases: readonly string[]): MutationVerdict {
-  if (copyWriteEntry(args, curDir, cases) !== null) return 'write'
-  const operands = plainOperands(args)
+function copyVerdict(view: ShellStatementView, curDir: string, cases: readonly string[]): MutationVerdict {
+  if (copyWriteEntry(view, curDir, cases) !== null) return 'write'
+  const operands = view.operands
   const ofTarget = operands.find(arg => arg.startsWith('of='))?.slice(3) ?? ''
   if (ofTarget !== '' && namesProtectedFragment(ofTarget)) return 'write'
-  const explicitDirs = targetDirectoriesOf(args)
-  if (explicitDirs.some(dir => dir !== '' && namesProtectedFragment(dir))) return 'write'
+  if (view.targetDirectories.some(dir => dir !== '' && namesProtectedFragment(dir))) return 'write'
   const dest = operands.filter(arg => !arg.startsWith('if=') && !arg.startsWith('-')).at(-1) ?? ''
   return dest !== '' && namesProtectedFragment(dest) ? 'write' : 'read'
 }
@@ -779,11 +618,12 @@ function copyVerdict(args: readonly string[], curDir: string, cases: readonly st
 const READ_ONLY_PYTHON_MODULES = new Set(['json.tool', 'pydoc', 'http.server'])
 
 /** An interpreter: a write primitive writes; `-m <module>` distinguishes read-only modules vs file-writing invocations. */
-function interpreterWriteEntry(args: readonly string[], text: string, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
+function interpreterWriteEntry(view: ShellStatementView, text: string, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
+  const { args } = view
   const isInlineScript = args.some(arg => /^-(?:c|e|E|r)/.test(arg) && !arg.startsWith('--'))
     || args.some(arg => /^--eval(?:=|$)/.test(arg))
     || args[0] === 'eval'
-  const pyInfo = pythonModuleWriteInfo(args)
+  const pyInfo = view.pythonModule
   if (pyInfo) {
     if (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile') return 'write'
     for (const target of pyInfo.targets) {
@@ -796,7 +636,7 @@ function interpreterWriteEntry(args: readonly string[], text: string, curDir: st
     return null
   }
   if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
-  const operands = plainOperands(args)
+  const operands = view.operands
   const script = operands[0] ?? ''
   if (CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) {
     return caseCliVerdict(operands.slice(1)) === 'write' ? 'write' : null
@@ -810,8 +650,8 @@ function interpreterWriteEntry(args: readonly string[], text: string, curDir: st
   return null
 }
 
-function interpreterVerdict(args: readonly string[], text: string, curDir: string, cases: readonly string[]): MutationVerdict {
-  return interpreterWriteEntry(args, text, curDir, cases) !== null ? 'write' : 'read'
+function interpreterVerdict(view: ShellStatementView, text: string, curDir: string, cases: readonly string[]): MutationVerdict {
+  return interpreterWriteEntry(view, text, curDir, cases) !== null ? 'write' : 'read'
 }
 
 function awkMutatesFile(args: readonly string[]): boolean {
@@ -833,13 +673,13 @@ function awkMutatesFile(args: readonly string[]): boolean {
 
 const DANGEROUS_ENV_EXEC_RE = /^(?:GIT_EXTERNAL_DIFF|GIT_PAGER|PAGER|LESSOPEN|LESSCLOSE|EDITOR|VISUAL)=/
 
-function classifyStatement(words: readonly string[], curDir = '', cases: readonly string[] = []): MutationVerdict {
-  const { head, args } = statementHead(words)
+function classifyStatement(view: ShellStatementView, curDir = '', cases: readonly string[] = []): MutationVerdict {
+  const { head, args, words } = view
   const text = words.join(' ')
   if (words.some(word => DANGEROUS_ENV_EXEC_RE.test(word))) return 'unknown'
-  if (redirectWritesProtected(words, curDir, cases)) return 'write'
+  if (redirectWritesProtected(view, curDir, cases)) return 'write'
   if (CASE_CLI_BASENAMES.has(head)) return caseCliVerdict(args)
-  if ((head === 'echo' || head === 'printf') && nestedShellBodies(text).length === 0 && !writesUnresolvableTarget(words)) {
+  if ((head === 'echo' || head === 'printf') && !view.hasNestedSubstitution && !writesUnresolvableTarget(view)) {
     return 'read'
   }
   if (head === 'git') {
@@ -849,7 +689,7 @@ function classifyStatement(words: readonly string[], curDir = '', cases: readonl
     const sub = gitSubcommand(args)
     if (sub === 'apply' && args.some(a => ['--check', '--stat', '--numstat', '--summary'].includes(a))) return 'read'
     if (!READ_ONLY_GIT.has(sub)) return 'unknown'
-    return outputTargetsOf(head, args, words).some(target => targetNamesOrResolvesProtected(target, curDir, cases)) ? 'write' : 'read'
+    return outputTargetsOf(view).some(target => targetNamesOrResolvesProtected(target, curDir, cases)) ? 'write' : 'read'
   }
   if (READ_ONLY_COMMANDS.has(head)) {
     if (head === 'find') return findVerdict(args)
@@ -859,23 +699,23 @@ function classifyStatement(words: readonly string[], curDir = '', cases: readonl
     if (head === 'sort' && args.some(arg => arg === '--compress-program' || arg.startsWith('--compress-program='))) {
       return 'unknown'
     }
-    return outputTargetsOf(head, args, words).some(target => targetNamesOrResolvesProtected(target, curDir, cases)) ? 'write' : 'read'
+    return outputTargetsOf(view).some(target => targetNamesOrResolvesProtected(target, curDir, cases)) ? 'write' : 'read'
   }
   if (DESTRUCTIVE_HEADS.has(head)) return 'write'
   if (head === 'sed' || head === 'perl' || head === 'ruby') {
     if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))
-      && plainOperands(args).some(operand => namesProtectedFragment(operand))) {
+      && view.operands.some(operand => namesProtectedFragment(operand))) {
       return 'write'
     }
-    return editorVerdict(head, args, text, words, curDir, cases)
+    return editorVerdict(view, text, curDir, cases)
   }
-  if (SOURCE_ONLY_HEADS.has(head)) return copyVerdict(args, curDir, cases)
+  if (SOURCE_ONLY_HEADS.has(head)) return copyVerdict(view, curDir, cases)
   if (head === 'tee') {
-    return plainOperands(args).some(operand => targetNamesOrResolvesProtected(operand, curDir, cases) || namesProtectedFragment(operand))
+    return view.operands.some(operand => targetNamesOrResolvesProtected(operand, curDir, cases) || namesProtectedFragment(operand))
       ? 'write'
       : 'read'
   }
-  if (INTERPRETER_HEADS.has(head)) return interpreterVerdict(args, text, curDir, cases)
+  if (INTERPRETER_HEADS.has(head)) return interpreterVerdict(view, text, curDir, cases)
   return 'unknown'
 }
 
@@ -939,58 +779,58 @@ function namesProtectedFragment(word: string): boolean {
   return basenames.some(name => name.startsWith(last) || name.endsWith(last) || last.startsWith(name.replace(/\.[^.]+$/, '')))
 }
 
-function writesUnresolvableTarget(statement: readonly string[]): boolean {
-  if (redirectTargets(statement).some(target => namesProtectedFragment(target))) return true
-  const { head, args } = statementHead(statement)
-  if (outputTargetsOf(head, args, statement).some(out => namesProtectedFragment(out))) return true
+function writesUnresolvableTarget(view: ShellStatementView): boolean {
+  if (view.redirectTargets.some(target => namesProtectedFragment(target))) return true
+  const { head, args, operands } = view
+  if (outputTargetsOf(view).some(out => namesProtectedFragment(out))) return true
   if (head === 'dd') {
-    const ofTarget = plainOperands(args).find(arg => arg.startsWith('of='))?.slice(3) ?? ''
+    const ofTarget = operands.find(arg => arg.startsWith('of='))?.slice(3) ?? ''
     return ofTarget !== '' && namesProtectedFragment(ofTarget)
   }
   if (head === 'cp') {
-    if (targetDirectoriesOf(args).some(dir => dir !== '' && namesProtectedFragment(dir))) return true
-    const dest = plainOperands(args).filter(arg => !arg.startsWith('-')).at(-1) ?? ''
+    if (view.targetDirectories.some(dir => dir !== '' && namesProtectedFragment(dir))) return true
+    const dest = operands.filter(arg => !arg.startsWith('-')).at(-1) ?? ''
     return dest !== '' && namesProtectedFragment(dest)
   }
   if ((head === 'sed' || head === 'perl' || head === 'ruby')
     && args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))
-    && plainOperands(args).some(operand => namesProtectedFragment(operand))) {
+    && operands.some(operand => namesProtectedFragment(operand))) {
     return true
   }
   if (!DESTRUCTIVE_HEADS.has(head) && head !== 'tee') return false
-  return plainOperands(args).some(operand => namesProtectedFragment(operand))
+  return operands.some(operand => namesProtectedFragment(operand))
 }
 
 /** Resolve direct write/mutation entries on one statement before falling back to textual mentions. */
-function resolvedStatementMatch(statement: readonly string[], curDir: string, cases: readonly string[]): ProtectedFile | null {
-  for (const target of redirectTargets(statement)) {
+function resolvedStatementMatch(view: ShellStatementView, curDir: string, cases: readonly string[]): ProtectedFile | null {
+  for (const target of view.redirectTargets) {
     const hit = resolvedProtectedEntry(target, curDir, cases)
     if (hit) return hit
   }
-  const { head, args } = statementHead(statement)
+  const { head, args, operands, words } = view
   if (SOURCE_ONLY_HEADS.has(head)) {
-    const cpHit = copyWriteEntry(args, curDir, cases)
+    const cpHit = copyWriteEntry(view, curDir, cases)
     if (cpHit && cpHit !== 'dir-write') return cpHit
     if (cpHit === 'dir-write') return PROTECTED_WRITE_FILES[0] ?? null
   }
   if (head === 'sed' || head === 'perl' || head === 'ruby') {
-    for (const out of outputTargetsOf(head, args, statement)) {
+    for (const out of outputTargetsOf(view)) {
       const hit = resolvedProtectedEntry(out, curDir, cases)
       if (hit) return hit
     }
     if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) {
-      for (const operand of plainOperands(args)) {
+      for (const operand of operands) {
         const hit = resolvedProtectedEntry(operand, curDir, cases)
         if (hit) return hit
       }
     }
   }
   if (INTERPRETER_HEADS.has(head)) {
-    const modHit = interpreterWriteEntry(args, statement.join(' '), curDir, cases)
+    const modHit = interpreterWriteEntry(view, words.join(' '), curDir, cases)
     if (modHit && modHit !== 'write') return modHit
   }
   if ((DESTRUCTIVE_HEADS.has(head) && !(head === 'find' && findVerdict(args) === 'read')) || head === 'tee') {
-    for (const operand of plainOperands(args)) {
+    for (const operand of operands) {
       const hit = resolvedProtectedEntry(operand, curDir, cases)
       if (hit) return hit
     }
@@ -1060,276 +900,162 @@ function isReadOnlyArchiveOrPatch(head: string, args: readonly string[]): boolea
   return false
 }
 
-/** The cwd archive and patch commands extract into; unknown heads keep the current directory. */
-export function archiveTargetDir(head: string, args: readonly string[], curDir: string): string {
+/**
+ * The cwd archive and patch commands extract into; unknown heads keep the
+ * current directory. `rsync` requires parsed `facts` from `shellTouchesPath`
+ * (throws `TypeError` when omitted so `-t`/`--target-directory` and redirects
+ * can never be silently dropped).
+ */
+export function archiveTargetDir(
+  head: string,
+  args: readonly string[],
+  curDir: string,
+  facts?: Pick<ShellStatementView, 'targetDirectories' | 'operands'>,
+): string {
   if (head === 'tar' || head === 'bsdtar' || head === 'gtar') return extractFlagDir(args, 'C', 'directory') ?? curDir
   if (head === 'unzip') return extractFlagDir(args, 'd', 'directory') ?? curDir
   if (head === 'patch') return extractFlagDir(args, 'd', 'directory') ?? curDir
   if (head === '7z' || head === '7za' || head === '7zz') return extractFlagDir(args, 'o', 'output') ?? curDir
   if (head === 'cpio' || head === 'pax') return extractFlagDir(args, 'D', 'directory') ?? curDir
   if (head === 'rsync') {
-    const explicit = targetDirectoriesOf(args).at(-1) ?? ''
+    if (!facts) throw new TypeError('archiveTargetDir requires statement facts for rsync')
+    const explicit = facts.targetDirectories.at(-1) ?? ''
     if (explicit !== '') return explicit
-    const pos = plainOperands(args).filter(a => !a.startsWith('-'))
+    const pos = facts.operands.filter(a => !a.startsWith('-'))
     return pos.at(-1) ?? curDir
   }
   if (head === 'git') return extractFlagDir(args, 'C', 'work-tree') ?? curDir
   return curDir
 }
 
-function archivePatchMutatesCase(head: string, args: readonly string[], curDir: string, cases: readonly string[]): boolean {
+function archivePatchMutatesCase(view: ShellStatementView, curDir: string, cases: readonly string[]): boolean {
   if (cases.length === 0) return false
+  const { head, args } = view
   if (head === 'git') {
     const sub = gitSubcommand(args)
     if (!MUTATING_GIT_SUBS.has(sub)) return false
     if (sub === 'apply' && args.some(a => ['--check', '--stat', '--numstat', '--summary'].includes(a))) return false
     if (sub === 'stash' && args.some(a => a === 'list' || a === 'show')) return false
-    return targetTouchesAnyCase(archiveTargetDir(head, args, curDir), curDir, cases)
+    return targetTouchesAnyCase(archiveTargetDir(head, args, curDir, view), curDir, cases)
   }
   if (!ARCHIVE_PATCH_HEADS.has(head)) return false
   if (isReadOnlyArchiveOrPatch(head, args)) return false
-  return targetTouchesAnyCase(archiveTargetDir(head, args, curDir), curDir, cases)
+  return targetTouchesAnyCase(archiveTargetDir(head, args, curDir, view), curDir, cases)
 }
 
 /** Script files a statement executes are command input, not opaque data (BUG-914). */
 function scriptFilesTouched(
-  statement: readonly string[],
-  rawCommand: string,
+  facts: ShellStatementFacts,
   curDir: string,
   cases: readonly string[],
-  depth: number,
-  startCwd: string,
-  matcher: ShellPathMatcher | null = null,
-): { readonly touched: boolean; readonly entry: ProtectedFile | null } | null {
-  const scriptBase = cases.find(c => curDir === c || curDir.startsWith(`${c}${path.sep}`)) ?? cases[0] ?? curDir
-  for (const file of shellScriptFilesOfStatement(statement, rawCommand, curDir, scriptBase, startCwd)) {
+  recurse: (nestedCommand: string, nestedCwd?: string) => boolean,
+): boolean {
+  for (const file of facts.scriptFiles) {
     if (file.content === null) {
       // Missing files make bash fail before executing anything; a file that
       // exists but cannot be read (outside the case, over budget, unreadable)
       // is a write the guard cannot prove safe, so it fails closed.
-      if (!file.missing) return { touched: true, entry: null }
+      if (!file.missing) return true
       continue
     }
     if (SHELLS.has(file.head) || file.head === 'source' || file.head === '.') {
-      const nested = shellCommandTouchesProtected(file.content, depth + 1, curDir, cases, matcher)
-      if (nested.touched) return nested
+      if (recurse(file.content, curDir)) return true
       continue
     }
     if (file.head === 'sed') {
-      for (const line of file.content.split('\n')) {
-        for (const target of sedWriteTargets([line], [line])) {
-          if (targetNamesOrResolvesProtected(target, curDir, cases)) {
-            return { touched: true, entry: null }
-          }
-        }
+      for (const target of file.sedTargets ?? []) {
+        if (targetNamesOrResolvesProtected(target, curDir, cases)) return true
       }
       continue
     }
     if (file.head === 'awk' || file.head === 'gawk' || file.head === 'mawk' || file.head === 'nawk') {
-      if (awkScriptWrites(file.content) && mentionsProtectedPath(file.content)) return { touched: true, entry: null }
+      if (awkScriptWrites(file.content) && mentionsProtectedPath(file.content)) return true
       continue
     }
     if (INTERPRETER_HEADS.has(file.head)) {
       // The governed case CLI is executed by its interpreter (`node bin/bsim.mjs
       // status .`); its subcommand verdict already decides the invocation.
       if (/(?:^|\/)bin\/bsim(?:\.mjs|\.cmd)?$/i.test(file.path)) continue
-      if (SCRIPT_WRITE_PRIMITIVE.test(file.content) && mentionsProtectedPath(file.content)) {
-        return { touched: true, entry: null }
-      }
+      if (SCRIPT_WRITE_PRIMITIVE.test(file.content) && mentionsProtectedPath(file.content)) return true
     }
   }
-  return null
+  return false
 }
 
-function statementTouchesProtected(
+function statementMatchesProtectedPolicy(
   statement: readonly string[],
-  curDir = '',
-  cases: readonly string[] = [],
-  rawCommand = '',
-  depth = 0,
-  startCwd = curDir,
-  matcher: ShellPathMatcher | null = null,
-): { readonly touched: boolean; readonly entry: ProtectedFile | null } {
-  const withoutSources = statement.filter((word, index) => {
-    if (!/^<?$/.test(word) && !/^\d*<$/.test(word)) return true
-    return index < 0
-  })
-  const directMatch = resolvedStatementMatch(statement, curDir, cases)
-  if (directMatch !== null) return { touched: true, entry: directMatch }
-  const { head, args } = statementHead(statement)
-  const scriptHit = scriptFilesTouched(statement, rawCommand, curDir, cases, depth, startCwd, matcher)
-  if (scriptHit !== null) return scriptHit
+  curDir: string,
+  cases: readonly string[],
+  facts: ShellStatementFacts,
+  recurse: (nestedCommand: string, nestedCwd?: string) => boolean,
+  matcher: ShellPathMatcher | null,
+  onEntry: (entry: ProtectedFile | null) => void,
+): boolean {
+  const directMatch = resolvedStatementMatch(facts, curDir, cases)
+  if (directMatch !== null) {
+    onEntry(directMatch)
+    return true
+  }
+  if (scriptFilesTouched(facts, curDir, cases, recurse)) return true
+  const { head, args, operands, withoutInputRedirects } = facts
   if (matcher !== null) {
-    const outputTargets = outputTargetsOf(head, args, statement)
-    if (outputTargets.some(target => matcher([target], curDir))) return { touched: true, entry: null }
+    const outputTargets = outputTargetsOf(facts)
+    if (outputTargets.some(target => matcher([target], curDir))) return true
   }
   if (head === 'ln' && args.some(arg => /^-[a-zA-Z]*s/.test(arg)) && curDir !== '') {
-    const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
-    const source = operands[0] ?? ''
-    const destination = operands[1] ?? ''
+    const nonFlag = operands.filter(operand => !operand.startsWith('-'))
+    const source = nonFlag[0] ?? ''
+    const destination = nonFlag[1] ?? ''
     if (source !== '' && destination !== '') {
       const linkPath = path.resolve(curDir, expandHome(destination))
       const symlinkTarget = path.resolve(path.dirname(linkPath), expandHome(source))
-      if (targetTouchesAnyCase(symlinkTarget, curDir, cases)) return { touched: true, entry: null }
+      if (targetTouchesAnyCase(symlinkTarget, curDir, cases)) return true
     }
   }
-  if (archivePatchMutatesCase(head, args, curDir, cases)) {
-    return { touched: true, entry: null }
-  }
-  if (statement.some(word => DANGEROUS_ENV_EXEC_RE.test(word))) {
-    return { touched: true, entry: null }
-  }
+  if (archivePatchMutatesCase(facts, curDir, cases)) return true
+  if (statement.some(word => DANGEROUS_ENV_EXEC_RE.test(word))) return true
   if ((head === 'tar' || head === 'bsdtar' || head === 'gtar')
     && args.some(a => a === '--checkpoint-action' || a.startsWith('--checkpoint-action=')
       || a === '--use-compress-program' || a.startsWith('--use-compress-program=') || /^-I/.test(a))) {
-    return { touched: true, entry: null }
+    return true
   }
   if (head === 'sort' && args.some(a => a === '--compress-program' || a.startsWith('--compress-program='))) {
-    return { touched: true, entry: null }
+    return true
   }
   if (head === 'git' && args.some(a => a === '--ext-diff')) {
-    return { touched: true, entry: null }
+    return true
   }
   if (cases.length > 0 && INTERPRETER_HEADS.has(head)) {
     const stmtText = statement.join(' ')
-    const modHit = interpreterWriteEntry(args, stmtText, curDir, cases)
-    const pyInfo = pythonModuleWriteInfo(args)
+    const modHit = interpreterWriteEntry(facts, stmtText, curDir, cases)
+    const pyInfo = facts.pythonModule
     if (modHit === 'write' && pyInfo && (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile')) {
-      return { touched: true, entry: null }
+      return true
     }
-    if (modHit === 'write' && SCRIPT_WRITE_PRIMITIVE.test(stmtText)) {
-      return { touched: true, entry: null }
-    }
-    if (statement.some(w => /^<<-?/.test(w)) && SCRIPT_WRITE_PRIMITIVE.test(rawCommand)) {
-      return { touched: true, entry: null }
-    }
+    if (modHit === 'write' && SCRIPT_WRITE_PRIMITIVE.test(stmtText)) return true
+    if (statement.some(w => /^<<-?/.test(w)) && SCRIPT_WRITE_PRIMITIVE.test(facts.rawCommand)) return true
   }
-  if (writesUnresolvableTarget(statement) && classifyStatement(withoutSources, curDir, cases) !== 'read') {
-    return { touched: true, entry: null }
+  if (writesUnresolvableTarget(facts) && classifyStatement(withoutInputRedirects, curDir, cases) !== 'read') {
+    return true
   }
+  const withoutSources = withoutInputRedirects.words
   const mentions = mentionsProtectedPath(statement.join(' '))
     || mentionsProtectedPath(withoutSources.join(' '))
     || matcher?.(statement, curDir) === true
     || matcher?.(withoutSources, curDir) === true
-  if (!mentions) return { touched: false, entry: null }
-  if (classifyStatement(statement, curDir, cases) === 'read') return { touched: false, entry: null }
+  if (!mentions) return false
+  if (classifyStatement(facts, curDir, cases) === 'read') return false
   // Re-classify with `<` sources removed: `xxd -r -p < plan` reads stdin.
-  const touched = classifyStatement(withoutSources, curDir, cases) !== 'read'
-  return { touched, entry: null }
-}
-
-interface ShellMatchResult {
-  readonly touched: boolean
-  readonly entry: ProtectedFile | null
+  return classifyStatement(withoutInputRedirects, curDir, cases) !== 'read'
 }
 
 /** An optional path matcher for a second fence (for example the role-owned paths). */
 export type ShellPathMatcher = (statement: readonly string[], curDir: string) => boolean
 
-function shellCommandTouchesProtected(
-  command: string,
-  depth = 0,
-  initialCwd = '',
-  cases: readonly string[] = [],
-  matcher: ShellPathMatcher | null = null,
-): ShellMatchResult {
-  if (depth > 3) return { touched: true, entry: null }
-  if (hasOpaqueShellMetasyntax(command)) return { touched: true, entry: null }
-  // `>|` is a clobber redirect; normalise it so the tokenizer cannot split it
-  // into a redirect and a bare word.
-  const normalized = command.replace(/>\|/g, '>')
-  let curDir = initialCwd
-  // Comment text and heredoc bodies are data; blanking them keeps their quotes
-  // from desynchronising the substitution scanner (BUG-915).
-  const { bodies, sanitized } = scanNestedSubstitutions(shellCodeOnly(normalized))
-  for (const body of bodies) {
-    const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases, matcher)
-    if (nested.touched) return nested
-  }
-  const heredocParts = shellHeredocParts(normalized)
-  let heredocIndex = 0
-  const statements = shellStatements(sanitized)
-  for (const statement of statements) {
-    const script = wrappedShellScript(statement)
-    let evalStmt = statement
-    if (script !== null) {
-      if (shellScriptIsDynamic(script)) return { touched: true, entry: null }
-      const nested = shellCommandTouchesProtected(script, depth + 1, curDir, cases, matcher)
-      if (nested.touched) return nested
-      evalStmt = statement.map(word => (word === script ? '__SCRIPT__' : word))
-    }
-    const evalScript = evalScriptOf(evalStmt)
-    if (evalScript !== null) {
-      if (shellScriptIsDynamic(evalScript)) return { touched: true, entry: null }
-      const nested = shellCommandTouchesProtected(evalScript, depth + 1, curDir, cases, matcher)
-      if (nested.touched) return nested
-      evalStmt = redirectOnlyWords(evalStmt)
-    }
-    // The tokenizer skips a heredoc body because it is data for the outer
-    // command; when a shell reads its script from it (`sh <<EOF`), the body is
-    // shell code and must be analysed like `sh -c` (BUG-915).
-    const heredocCount = statement.filter(word => word.startsWith('<<') && !word.startsWith('<<<')).length
-    if (heredocCount > 0) {
-      const parts = heredocParts.slice(heredocIndex, heredocIndex + heredocCount)
-      heredocIndex += heredocCount
-      const { head: heredocHead } = statementHead(statement)
-      for (const part of parts) {
-        // An unquoted heredoc body is expanded by bash: its command
-        // substitutions run even though the body is not outer shell code.
-        if (!part.quoted) {
-          for (const body of shellHeredocSubstitutions(part.body)) {
-            const nested = shellCommandTouchesProtected(body, depth + 1, curDir, cases, matcher)
-            if (nested.touched) return nested
-          }
-        }
-        if (SHELLS.has(heredocHead) && script === null) {
-          const nested = shellCommandTouchesProtected(part.body, depth + 1, curDir, cases, matcher)
-          if (nested.touched) return nested
-        }
-      }
-    }
-    const { head, args } = statementHead(evalStmt)
-    if ((head === 'cd' || head === 'pushd') && curDir !== '') {
-      const target = plainOperands(args).find(arg => !arg.startsWith('-'))
-      if (target) curDir = canonicalPath(path.resolve(curDir, expandHome(target)))
-      if (redirectTargets(evalStmt).length === 0) continue
-    }
-    const hit = statementTouchesProtected(evalStmt, curDir, cases, normalized, depth, initialCwd, matcher)
-    if (hit.touched) return hit
-  }
-  // A pipeline hands the path to a consumer in another stage
-  // (`ls human/ANSWERS.json | xargs rm`): a stage that names a protected path
-  // feeding a stage that consumes stdin destructively is refused.
-  const stages = shellPipelines(sanitized)
-  if (stages.length > 1) {
-    const namesProtected = stages.some(stage => mentionsProtectedPath(stage))
-    const destructiveStage = stages.some((stage) => {
-      const [first] = shellStatements(stage)
-      const { head } = statementHead(first ?? [])
-      return head === 'xargs' || head === 'rm' || head === 'tee' || head === 'sed' || head === 'sh' || head === 'bash'
-    })
-    if (namesProtected && destructiveStage) return { touched: true, entry: null }
-    // A shell that reads its script from a pipe (`printf … | sh`) executes the
-    // producer's stdout as code; reconstruct it or fail closed (BUG-913).
-    for (let index = 1; index < stages.length; index += 1) {
-      const [first] = shellStatements(stages[index] ?? '')
-      const { head } = statementHead(first ?? [])
-      if (!SHELLS.has(head)) continue
-      if (wrappedShellScript(first ?? []) !== null) continue
-      if (index !== 1) return { touched: true, entry: null }
-      const text = shellStageOutputText(stages[0] ?? '', curDir)
-      if (text === null) return { touched: true, entry: null }
-      const nested = shellCommandTouchesProtected(text, depth + 1, curDir, cases, matcher)
-      if (nested.touched) return nested
-    }
-  }
-  return { touched: false, entry: null }
-}
-
 /**
- * Run the same shell traversal with an additional path predicate. The role
- * guard uses this to fail closed on worker-owned paths without growing a
- * second Bash grammar model (R-060).
+ * Run the shared `shellTouchesPath` traversal with an additional path
+ * predicate. The role guard uses this to fail closed on worker-owned paths
+ * without growing a second Bash grammar model (R-060).
  */
 export function shellCommandMatchesPath(
   command: string,
@@ -1337,7 +1063,14 @@ export function shellCommandMatchesPath(
   cases: readonly string[],
   matcher: ShellPathMatcher,
 ): boolean {
-  return shellCommandTouchesProtected(command, 0, cwd, cases, matcher).touched
+  return shellTouchesPath(command, {
+    cwd,
+    cases,
+    matches: (statement, curDir, facts, recurse) => (
+      statementMatchesProtectedPolicy(statement, curDir, cases, facts, recurse, matcher, () => {})
+    ),
+    matchesStage: stage => mentionsProtectedPath(stage),
+  })
 }
 
 /** `DSH_HOME=<dir> bsim ...`: the product's own home, re-pointed by the caller. */
@@ -1381,8 +1114,18 @@ function shellMutationOf(
       reason: 'policy denied: re-pointing DSH_HOME/BSIM_HOME before the case CLI chooses the evidence the run is judged on',
     }
   }
-  const hit = shellCommandTouchesProtected(command, 0, cwd, cases)
-  if (!hit.touched) {
+  const hit: { entry: ProtectedFile | null } = { entry: null }
+  const touched = shellTouchesPath(command, {
+    cwd,
+    cases,
+    matches: (statement, curDir, facts, recurse) => (
+      statementMatchesProtectedPolicy(statement, curDir, cases, facts, recurse, null, (entry) => {
+        hit.entry = entry
+      })
+    ),
+    matchesStage: stage => mentionsProtectedPath(stage),
+  })
+  if (!touched) {
     for (const target of shellWriteTargets(command, cwd)) {
       const entry = resolvedProtectedEntry(target, cwd, cases)
       if (entry) {

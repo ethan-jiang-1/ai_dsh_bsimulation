@@ -3,9 +3,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { shellHeredocParts } from '../../packages/bizsim-pack/src/lib/shell.ts'
+import { answersWriteDecision } from '../../packages/bizsim-pack/src/hitl/egress.ts'
 import { evaluateHostToolGuard } from '../../packages/bizsim-pack/src/hitl/role-guard.ts'
 import { resolveRunForSession, resolveSessionRun } from '../../packages/bizsim-pack/src/host/workspace.ts'
+import { shellTouchesPath } from '../../packages/bizsim-pack/src/lib/shell.ts'
 import { qualifiesAsRunSet, qualifiesAsWorkspace, resolveTarget } from '../../packages/bizsim-pack/src/lib/workspace.ts'
 import { freshRun, workspaceOf } from '../helpers/run.ts'
 
@@ -21,27 +22,41 @@ function hostGuard(runDir: string, command: string) {
   })
 }
 
-test('ANSI-C heredoc delimiters do not hide the body from shellHeredocParts', () => {
-  const command = "sh <<$'EOF'\necho pwned > state.json\nEOF\n"
-  const parts = shellHeredocParts(command)
-  assert.equal(parts.length, 1)
-  assert.match(parts[0]?.body ?? '', /state\.json/)
-  assert.equal(parts[0]?.quoted, true)
+test('ANSI-C heredoc delimiters keep the body visible and treat the delimiter as quoted', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const shellCmd = "sh <<$'EOF'\necho pwned > state.json\nEOF\n"
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: shellCmd }, { cwd: runDir })?.kind, 'deny')
+  assert.equal(
+    shellTouchesPath(shellCmd, { cwd: runDir, cases: [runDir], matches: stmt => stmt.includes('state.json') }),
+    true,
+  )
+  // Quoted ANSI-C delimiter suppresses command substitution expansion inside cat's data body.
+  const dataCmd = "cat <<$'EOF'\n$(echo pwned > state.json)\nEOF\n"
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: dataCmd }, { cwd: runDir }), null)
+  assert.equal(
+    shellTouchesPath(dataCmd, { cwd: runDir, cases: [runDir], matches: stmt => stmt.includes('state.json') }),
+    false,
+  )
 })
 
-test('a heredoc marker inside a comment does not desynchronise shellHeredocParts', () => {
+test('a heredoc marker inside a comment does not desynchronise heredoc scanning', () => {
+  const runDir = freshRun({ type: 'quick_review' })
   const command = "# <<'EOF'\ncat <<REAL\n$(echo pwned > state.json)\nREAL\n"
-  const parts = shellHeredocParts(command)
-  assert.equal(parts.length, 1)
-  assert.match(parts[0]?.body ?? '', /state\.json/)
-  assert.equal(parts[0]?.quoted, false)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny')
+  assert.equal(
+    shellTouchesPath(command, { cwd: runDir, cases: [runDir], matches: stmt => stmt.includes('state.json') }),
+    true,
+  )
 })
 
-test('shellHeredocParts does not trim a space-padded <<- delimiter line', () => {
+test('heredoc scanning does not trim a space-padded <<- delimiter line', () => {
+  const runDir = freshRun({ type: 'quick_review' })
   const command = 'cat <<-EOF\n  EOF\n$(echo pwned > state.json)\nEOF\n'
-  const parts = shellHeredocParts(command)
-  assert.equal(parts.length, 1)
-  assert.match(parts[0]?.body ?? '', /state\.json/)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny')
+  assert.equal(
+    shellTouchesPath(command, { cwd: runDir, cases: [runDir], matches: stmt => stmt.includes('state.json') }),
+    true,
+  )
 })
 
 test('role guard scans command-substitution bodies for Lead-owned writes', () => {

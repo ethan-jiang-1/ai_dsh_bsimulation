@@ -668,10 +668,10 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M65',
     name: 'egress writesUnresolvableTarget ignores glob and variable redirect targets',
     file: 'packages/bizsim-pack/src/hitl/egress.ts',
-    from: `function writesUnresolvableTarget(statement: readonly string[]): boolean {
-  if (redirectTargets(statement).some(target => namesProtectedFragment(target))) return true`,
-    to: `function writesUnresolvableTarget(statement: readonly string[]): boolean {
-  if (false && redirectTargets(statement).some(target => namesProtectedFragment(target))) return true`,
+    from: `function writesUnresolvableTarget(view: ShellStatementView): boolean {
+  if (view.redirectTargets.some(target => namesProtectedFragment(target))) return true`,
+    to: `function writesUnresolvableTarget(view: ShellStatementView): boolean {
+  if (false && view.redirectTargets.some(target => namesProtectedFragment(target))) return true`,
     suite: 'tests/hitl/write-fence-matrix.spec.ts',
   },
   {

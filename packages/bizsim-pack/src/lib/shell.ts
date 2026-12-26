@@ -346,7 +346,7 @@ interface BraceAlternative {
 const BRACE_SEQUENCE_LIMIT = 256
 const BRACE_EXPANSION_LIMIT = 512
 /** A word bash would expand beyond the guard's budget; a write naming it fails closed. */
-export const SHELL_EXPANSION_OVERFLOW_WORD = '$__BSIM_SHELL_EXPANSION_OVERFLOW__'
+const SHELL_EXPANSION_OVERFLOW_WORD = '$__BSIM_SHELL_EXPANSION_OVERFLOW__'
 
 function braceSequence(body: string): BraceAlternative[] | 'overflow' | null {
   const numeric = /^(-?\d+)\.\.(-?\d+)(?:\.\.(-?\d+))?$/.exec(body)
@@ -494,7 +494,7 @@ function heredocDelimiterAt(
  * (`shellPipelines`, nested-substitution scanning) see only shell code.
  * The closing delimiter line is kept: `shellStatements` still needs it.
  */
-export function shellCodeOnly(command: string): string {
+function shellCodeOnly(command: string): string {
   const out = command.split('')
   let quote = ''
   let wordStart = true
@@ -688,7 +688,7 @@ function ansiCQuotedAt(
  * `command`, or -1 when it is unterminated. Other shell scanners use this to
  * skip the word, so an escaped quote inside it does not end a quote span.
  */
-export function ansiCQuoteEnd(command: string, dollarIndex: number): number {
+function ansiCQuoteEnd(command: string, dollarIndex: number): number {
   const word = ansiCQuotedAt(command, dollarIndex + 2)
   return word === null ? -1 : word.index
 }
@@ -763,9 +763,9 @@ export function unwrapStatementHead(words: readonly string[]): { head: string; a
 }
 
 /** Matches short bundled recursive copy flags (`-a`, `-r`, `-R`, `-af`, `-rf`, `-rL`) and long equivalents. */
-export const RECURSIVE_COPY_FLAG = /^-(?:[a-zA-Z]*[arR][a-zA-Z]*|-(?:archive|recursive))$/
+const RECURSIVE_COPY_FLAG = /^-(?:[a-zA-Z]*[arR][a-zA-Z]*|-(?:archive|recursive))$/
 
-export function targetDirectoriesOf(args: readonly string[]): string[] {
+function targetDirectoriesOf(args: readonly string[]): string[] {
   const dirs: string[] = []
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? ''
@@ -792,7 +792,7 @@ export function targetDirectoriesOf(args: readonly string[]): string[] {
 }
 
 /** Extract explicit target directory from `-t dir`, `-tdir`, or `--target-directory=dir`. */
-export function targetDirectoryOf(args: readonly string[]): string {
+function targetDirectoryOf(args: readonly string[]): string {
   return targetDirectoriesOf(args).at(-1) ?? ''
 }
 
@@ -820,7 +820,7 @@ function modulePositionalOperands(afterModuleArgs: readonly string[]): string[] 
 }
 
 /** Inspect `python`/`python3` `-m <module>` (including attached `-mmod`) write targets. */
-export function pythonModuleWriteInfo(args: readonly string[]): PythonModuleWriteInfo | null {
+function pythonModuleWriteInfo(args: readonly string[]): PythonModuleWriteInfo | null {
   const isInlineScript = args.some(arg => arg === '-c' || arg === '--eval')
   if (isInlineScript) return null
   let moduleName = ''
@@ -852,7 +852,7 @@ export function pythonModuleWriteInfo(args: readonly string[]): PythonModuleWrit
 }
 
 /** True when a `sed` invocation reads commands from an external script file (`-f`/`--file`). */
-export function sedUsesScriptFile(args: readonly string[]): boolean {
+function sedUsesScriptFile(args: readonly string[]): boolean {
   return args.some(arg => arg === '-f' || /^-[a-zA-Z]*f$/.test(arg) || (arg.startsWith('-f') && !arg.startsWith('--')) || arg === '--file' || arg.startsWith('--file='))
 }
 
@@ -864,7 +864,7 @@ const REDIRECT_TOKEN = /^(\d*)(>>?|<>|<)(.*)$/
  * @param words - one tokenized statement
  * @returns the operands a command would act on
  */
-export function plainOperands(words: readonly string[]): string[] {
+function plainOperands(words: readonly string[]): string[] {
   const out: string[] = []
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index] ?? ''
@@ -899,7 +899,7 @@ const WRITE_PRIMITIVE = new RegExp([
 ].join(''))
 
 /** Every redirect target in one statement: a `<` source is a read, `>&N` a descriptor. */
-export function redirectTargets(statement: readonly string[]): string[] {
+function redirectTargets(statement: readonly string[]): string[] {
   const out: string[] = []
   for (let index = 0; index < statement.length; index += 1) {
     const match = REDIRECT_TOKEN.exec(statement[index] ?? '')
@@ -1516,7 +1516,7 @@ function shellCommandSubstitutionText(body: string, vars: ReadonlyMap<string, st
 }
 
 /** Literal files the command creates through a `printf`/`echo` redirect. */
-export function shellLiteralFileWrites(command: string, baseDir: string): Map<string, string> {
+function shellLiteralFileWrites(command: string, baseDir: string): Map<string, string> {
   const out = new Map<string, string>()
   let cwd = baseDir.replaceAll('\\', '/').replace(/\/+$/, '')
   const vars = new Map<string, string>()
@@ -1697,6 +1697,8 @@ export interface ShellScriptFile {
   readonly content: string | null
   readonly missing: boolean
   readonly head: string
+  /** Extracted `sed` `w`/`W`/`s///w` destination targets per line when `head === 'sed'`. */
+  readonly sedTargets?: readonly string[]
 }
 
 /**
@@ -1704,7 +1706,7 @@ export interface ShellScriptFile {
  * same command (`printf '…' > work/s.sh; bash work/s.sh`) is recovered from the
  * command text because the file does not exist yet when the guard runs.
  */
-export function shellScriptFilesOfStatement(
+function shellScriptFilesOfStatement(
   statement: readonly string[],
   command: string,
   cwd: string,
@@ -1783,7 +1785,7 @@ function scriptContentWriteTargets(
 }
 
 /** The text a pipeline stage writes to stdout for a simple `printf`/`echo`/`cat`. */
-export function shellStageOutputText(stage: string, cwd: string): string | null {
+function shellStageOutputText(stage: string, cwd: string): string | null {
   const statements = shellStatements(stage)
   if (statements.length !== 1) return null
   const { head, args } = unwrapStatementHead(statements[0] ?? [])
@@ -1805,7 +1807,7 @@ export function shellStageOutputText(stage: string, cwd: string): string | null 
 }
 
 /** Extract every destination file of `sed` `w`/`W` or `s///w` commands. */
-export function sedWriteTargets(args: readonly string[], words: readonly string[]): string[] {
+function sedWriteTargets(args: readonly string[], words: readonly string[]): string[] {
   const candidates: string[] = []
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? ''
@@ -1852,12 +1854,7 @@ export function sedWriteTargets(args: readonly string[], words: readonly string[
   return found
 }
 
-/** Extract the destination file of a `sed` `w`/`W` or `s///w` command, if any. */
-export function sedWriteTarget(args: readonly string[], words: readonly string[]): string | null {
-  return sedWriteTargets(args, words)[0] ?? null
-}
-
-export interface ShellHeredocPart {
+interface ShellHeredocPart {
   readonly body: string
   /** True when the delimiter was quoted or escaped: bash expands nothing in the body. */
   readonly quoted: boolean
@@ -1870,14 +1867,14 @@ export interface ShellHeredocPart {
  * quotes, ANSI-C delimiters (`$'EOF'`), `<<-` tab stripping and delimiter
  * matching agree with the command the shell will actually run.
  */
-export function shellHeredocParts(command: string): ShellHeredocPart[] {
+function shellHeredocParts(command: string): ShellHeredocPart[] {
   const parts: ShellHeredocPart[] = []
   shellStatements(command, part => parts.push(part))
   return parts
 }
 
 /** The bodies of every heredoc in one command, in order. */
-export function shellHeredocBodies(command: string): string[] {
+function shellHeredocBodies(command: string): string[] {
   return shellHeredocParts(command).map(part => part.body)
 }
 
@@ -1885,7 +1882,7 @@ export function shellHeredocBodies(command: string): string[] {
  * Command substitutions inside an unquoted heredoc body. Quotes are literal
  * text in a heredoc body, so only backslash escapes suppress expansion.
  */
-export function shellHeredocSubstitutions(body: string): string[] {
+function shellHeredocSubstitutions(body: string): string[] {
   const out: string[] = []
   for (let index = 0; index < body.length; index += 1) {
     const char = body[index] ?? ''
@@ -1909,56 +1906,6 @@ export function shellHeredocSubstitutions(body: string): string[] {
     }
   }
   return out
-}
-
-/**
- * Command-substitution bodies embedded in shell code (`$(...)`, backticks and
- * process substitution). Quotes are honoured: a `$(` inside single quotes is
- * literal, inside double quotes it runs.
- */
-export function shellSubstitutionBodies(command: string): string[] {
-  const bodies: string[] = []
-  let quote = ''
-  for (let index = 0; index < command.length; index += 1) {
-    const char = command[index] ?? ''
-    if (quote === "'") {
-      if (char === "'") quote = ''
-      continue
-    }
-    if (quote === '' && char === '$' && command[index + 1] === "'") {
-      const end = ansiCQuoteEnd(command, index)
-      if (end >= 0) {
-        index = end
-        continue
-      }
-    }
-    if (char === '\\' && index + 1 < command.length) {
-      index += 1
-      continue
-    }
-    if (char === '"' || (char === "'" && quote === '')) {
-      quote = quote === char ? '' : (quote === '' ? char : quote)
-      continue
-    }
-    if ((char === '$' || char === '<' || char === '>') && command[index + 1] === '(') {
-      const end = scanShellParenEnd(command, index + 1)
-      if (end >= 0) {
-        const body = command.slice(index + 2, end).trim()
-        if (body !== '') bodies.push(body)
-        index = end
-        continue
-      }
-    }
-    if (char === '`') {
-      const end = scanShellBacktickEnd(command, index)
-      if (end >= 0) {
-        const body = command.slice(index + 1, end).trim()
-        if (body !== '') bodies.push(body)
-        index = end
-      }
-    }
-  }
-  return bodies
 }
 
 /** Path-shaped string literals in one script body. */
@@ -2037,7 +1984,7 @@ function pipelineConsumers(command: string): Array<{ readonly sources: string[] 
  * @param command - the raw command text
  * @returns one string per pipeline stage (a plain command is one stage)
  */
-export function shellPipelines(command: string): string[] {
+function shellPipelines(command: string): string[] {
   // Comment tails and heredoc bodies are data, not code: blank them before
   // splitting so an apostrophe there cannot swallow the pipe (BUG-915).
   const code = shellCodeOnly(command)
@@ -2412,4 +2359,306 @@ export function hasOpaqueShellMetasyntax(command: string): boolean {
   const scanned = scanOpaqueStatements(code)
   if (scanned.hit) return true
   return scanned.statements.some(isOpaqueStatement)
+}
+
+/** Extract executable `$(…)`, `<(…)`, `>(…)`, and `` `…` `` bodies and replace them with `$__SUB__`. */
+function scanNestedSubstitutions(command: string): { readonly bodies: string[]; readonly sanitized: string } {
+  const bodies: string[] = []
+  let sanitized = ''
+  let quote = ''
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i] ?? ''
+    if (quote === "'") {
+      sanitized += ch
+      if (ch === "'") quote = ''
+      continue
+    }
+    if (quote === '' && ch === '$' && command[i + 1] === "'") {
+      const end = ansiCQuoteEnd(command, i)
+      if (end >= 0) {
+        sanitized += command.slice(i, end + 1)
+        i = end
+        continue
+      }
+    }
+    if (ch === '\\' && i + 1 < command.length) {
+      sanitized += ch + (command[i + 1] ?? '')
+      i += 1
+      continue
+    }
+    if (ch === '"' || (ch === "'" && quote === '')) {
+      quote = quote === ch ? '' : (quote === '' ? ch : quote)
+      sanitized += ch
+      continue
+    }
+    if ((ch === '$' || ch === '<' || ch === '>') && command[i + 1] === '(') {
+      const end = scanShellParenEnd(command, i + 1)
+      if (end > i + 1) {
+        const body = command.slice(i + 2, end).trim()
+        if (body !== '') bodies.push(body)
+        sanitized += '$__SUB__'
+        i = end
+        continue
+      }
+    }
+    if (ch === '`') {
+      const end = scanShellBacktickEnd(command, i)
+      if (end >= 0) {
+        const body = command.slice(i + 1, end).trim()
+        if (body !== '') bodies.push(body)
+        sanitized += '$__SUB__'
+        i = end
+        continue
+      }
+    }
+    sanitized += ch
+  }
+  return { bodies, sanitized }
+}
+
+/** A shell wrapper's script argument (`sh -c '<script>'`, `bash -ce '<script>'`, its flag variants, or `<<<`). */
+function wrappedShellScript(words: readonly string[]): string | null {
+  const { head, args } = unwrapStatementHead(words)
+  if (!SCRIPT_SHELL_HEADS.has(head)) return null
+  for (let index = 0; index < args.length - 1; index += 1) {
+    if (/^-(?=[a-z]*c)[a-z]+$/i.test(args[index] ?? '') || /^-command$/i.test(args[index] ?? '')) {
+      return args[index + 1] === '--' ? (args[index + 2] ?? null) : (args[index + 1] ?? null)
+    }
+  }
+  const hereString = args.indexOf('<<<')
+  if (hereString >= 0) return args[hereString + 1] ?? null
+  return null
+}
+
+/**
+ * A script word whose value only exists at runtime (a command substitution
+ * placeholder, a backtick, or a variable expansion anywhere in the script)
+ * cannot be read statically, so the re-parsing channel fails closed instead of
+ * trusting a read-only producer (`R-060`).
+ */
+function shellScriptIsDynamic(script: string): boolean {
+  const trimmed = script.trim()
+  if (trimmed === '') return false
+  if (trimmed.includes('$__SUB__') || trimmed.includes('`')) return true
+  return /\$(?:\{[^}]*\}|[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-])/.test(trimmed)
+}
+
+/** `eval` (including behind `command`/`builtin`) joins its arguments into the script bash parses next. */
+function evalScriptOf(words: readonly string[]): string | null {
+  const { head, args } = unwrapStatementHead(words)
+  if (head !== 'eval' || args.length === 0) return null
+  return args.join(' ')
+}
+
+/** Keep only redirect tokens (and their targets) after the script has been analysed. */
+function redirectOnlyWords(words: readonly string[]): string[] {
+  const out: string[] = []
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index] ?? ''
+    const match = /^\d*(>>?|<>|<)(.*)$/.exec(word)
+    if (match === null) continue
+    out.push(word)
+    if ((match[2] ?? '').trim() === '' && words[index + 1] !== undefined) {
+      out.push(words[index + 1] ?? '')
+      index += 1
+    }
+  }
+  return out
+}
+
+/** Parsed syntax view over one tokenized statement (no policy rules). */
+export interface ShellStatementView {
+  readonly words: readonly string[]
+  readonly head: string
+  readonly args: readonly string[]
+  readonly operands: readonly string[]
+  readonly redirectTargets: readonly string[]
+  readonly targetDirectories: readonly string[]
+  readonly recursiveCopy: boolean
+  readonly pythonModule: PythonModuleWriteInfo | null
+  readonly sedUsesScriptFile: boolean
+  readonly sedWriteTargets: readonly string[]
+  readonly hasNestedSubstitution: boolean
+}
+
+/** Full syntax facts passed to `shellTouchesPath` predicates for one statement. */
+export interface ShellStatementFacts extends ShellStatementView {
+  readonly rawCommand: string
+  readonly scriptFiles: readonly ShellScriptFile[]
+  readonly withoutInputRedirects: ShellStatementView
+}
+
+/** Options controlling `shellTouchesPath` traversal and path matching. */
+export interface ShellTouchesPathOptions {
+  readonly cwd?: string
+  readonly cases?: readonly string[]
+  readonly matches: (
+    statement: readonly string[],
+    cwd: string,
+    facts: ShellStatementFacts,
+    recurse: (nestedCommand: string, nestedCwd?: string) => boolean,
+  ) => boolean
+  readonly matchesStage?: (stage: string, cwd: string) => boolean
+}
+
+function buildStatementView(words: readonly string[]): ShellStatementView {
+  const { head, args } = unwrapStatementHead(words)
+  return {
+    words,
+    head,
+    args,
+    operands: plainOperands(args),
+    redirectTargets: redirectTargets(words),
+    targetDirectories: targetDirectoriesOf(args),
+    recursiveCopy: args.some(arg => RECURSIVE_COPY_FLAG.test(arg)),
+    pythonModule: pythonModuleWriteInfo(args),
+    sedUsesScriptFile: sedUsesScriptFile(args),
+    sedWriteTargets: head === 'sed' ? sedWriteTargets(args, words) : [],
+    hasNestedSubstitution: scanNestedSubstitutions(words.join(' ')).bodies.length > 0,
+  }
+}
+
+function buildStatementFacts(
+  statement: readonly string[],
+  rawCommand: string,
+  curDir: string,
+  cases: readonly string[],
+  startCwd: string,
+): ShellStatementFacts {
+  const view = buildStatementView(statement)
+  const withoutSources = statement.filter(word => !/^<?$/.test(word) && !/^\d*<$/.test(word))
+  const scriptBase = cases.find(c => curDir === c || curDir.startsWith(`${c}${path.sep}`)) ?? cases[0] ?? curDir
+  const scriptFiles = shellScriptFilesOfStatement(statement, rawCommand, curDir, scriptBase, startCwd).map(file => (
+    file.head === 'sed' && file.content !== null
+      ? { ...file, sedTargets: file.content.split('\n').flatMap(line => sedWriteTargets([line], [line])) }
+      : file
+  ))
+  return {
+    ...view,
+    rawCommand,
+    scriptFiles,
+    withoutInputRedirects: buildStatementView(withoutSources),
+  }
+}
+
+function pipelinesTouchPath(
+  sanitized: string,
+  normalized: string,
+  curDir: string,
+  cases: readonly string[],
+  initialCwd: string,
+  options: ShellTouchesPathOptions,
+  recurse: (nestedCommand: string, nestedCwd?: string) => boolean,
+): boolean {
+  const stages = shellPipelines(sanitized)
+  if (stages.length <= 1) return false
+  const matchStage = options.matchesStage
+  const namesMatched = matchStage
+    ? stages.some(stage => matchStage(stage, curDir))
+    : stages.some(stage => shellStatements(stage).some(stmt => (
+      options.matches(stmt, curDir, buildStatementFacts(stmt, normalized, curDir, cases, initialCwd), recurse)
+    )))
+  const destructiveStage = stages.some((stage) => {
+    const [first] = shellStatements(stage)
+    const { head } = unwrapStatementHead(first ?? [])
+    return head === 'xargs' || head === 'rm' || head === 'tee' || head === 'sed' || head === 'sh' || head === 'bash'
+  })
+  if (namesMatched && destructiveStage) return true
+  // A shell that reads its script from a pipe (`printf … | sh`) executes the
+  // producer's stdout as code; reconstruct it or fail closed (BUG-913).
+  for (let index = 1; index < stages.length; index += 1) {
+    const [first] = shellStatements(stages[index] ?? '')
+    const { head } = unwrapStatementHead(first ?? [])
+    if (!SCRIPT_SHELL_HEADS.has(head)) continue
+    if (wrappedShellScript(first ?? []) !== null) continue
+    if (index !== 1) return true
+    const text = shellStageOutputText(stages[0] ?? '', curDir)
+    if (text === null) return true
+    if (recurse(text, curDir)) return true
+  }
+  return false
+}
+
+function shellTouchesPathFrom(
+  command: string,
+  options: ShellTouchesPathOptions,
+  depth: number,
+  initialCwd: string,
+): boolean {
+  if (depth > 3) return true
+  if (hasOpaqueShellMetasyntax(command)) return true
+  const cases = options.cases ?? []
+  // `>|` is a clobber redirect; normalise it so the tokenizer cannot split it
+  // into a redirect and a bare word.
+  const normalized = command.replace(/>\|/g, '>')
+  let curDir = initialCwd
+  const recurse = (nested: string, nestedCwd = curDir): boolean => (
+    shellTouchesPathFrom(nested, options, depth + 1, nestedCwd)
+  )
+  // Comment text and heredoc bodies are data; blanking them keeps their quotes
+  // from desynchronising the substitution scanner (BUG-915).
+  const { bodies, sanitized } = scanNestedSubstitutions(shellCodeOnly(normalized))
+  for (const body of bodies) {
+    if (recurse(body, curDir)) return true
+  }
+  const heredocParts = shellHeredocParts(normalized)
+  let heredocIndex = 0
+  const statements = shellStatements(sanitized)
+  for (const statement of statements) {
+    const script = wrappedShellScript(statement)
+    let evalStmt = statement
+    if (script !== null) {
+      if (shellScriptIsDynamic(script)) return true
+      if (recurse(script, curDir)) return true
+      evalStmt = statement.map(word => (word === script ? '__SCRIPT__' : word))
+    }
+    const evalScript = evalScriptOf(evalStmt)
+    if (evalScript !== null) {
+      if (shellScriptIsDynamic(evalScript)) return true
+      if (recurse(evalScript, curDir)) return true
+      evalStmt = redirectOnlyWords(evalStmt)
+    }
+    // The tokenizer skips a heredoc body because it is data for the outer
+    // command; when a shell reads its script from it (`sh <<EOF`), the body is
+    // shell code and must be analysed like `sh -c` (BUG-915).
+    const heredocCount = statement.filter(word => word.startsWith('<<') && !word.startsWith('<<<')).length
+    if (heredocCount > 0) {
+      const parts = heredocParts.slice(heredocIndex, heredocIndex + heredocCount)
+      heredocIndex += heredocCount
+      const { head: heredocHead } = unwrapStatementHead(statement)
+      for (const part of parts) {
+        // An unquoted heredoc body is expanded by bash: its command
+        // substitutions run even though the body is not outer shell code.
+        if (!part.quoted) {
+          for (const body of shellHeredocSubstitutions(part.body)) {
+            if (recurse(body, curDir)) return true
+          }
+        }
+        if (SCRIPT_SHELL_HEADS.has(heredocHead) && script === null) {
+          if (recurse(part.body, curDir)) return true
+        }
+      }
+    }
+    const { head, args } = unwrapStatementHead(evalStmt)
+    if ((head === 'cd' || head === 'pushd') && curDir !== '') {
+      const target = plainOperands(args).find(arg => !arg.startsWith('-'))
+      if (target) curDir = canonicalPath(path.resolve(curDir, expandHome(target)))
+      if (redirectTargets(evalStmt).length === 0) continue
+    }
+    const facts = buildStatementFacts(evalStmt, normalized, curDir, cases, initialCwd)
+    if (options.matches(evalStmt, curDir, facts, recurse)) return true
+  }
+  // A pipeline hands the path to a consumer in another stage
+  // (`ls human/ANSWERS.json | xargs rm`): a stage that names a matched path
+  // feeding a stage that consumes stdin destructively is refused.
+  return pipelinesTouchPath(sanitized, normalized, curDir, cases, initialCwd, options, recurse)
+}
+
+/**
+ * Traverse a shell command (nested substitutions, heredocs, `sh -c`, `eval`,
+ * `cd`/`pushd`, pipelines, and script files) and fail closed on opaque syntax
+ * or depth overflow, delegating path policy to `options.matches` (`R-060`).
+ */
+export function shellTouchesPath(command: string, options: ShellTouchesPathOptions): boolean {
+  return shellTouchesPathFrom(command, options, 0, options.cwd ?? '')
 }

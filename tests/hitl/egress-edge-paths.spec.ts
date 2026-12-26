@@ -62,6 +62,10 @@ test('a shell reads an ordinary heredoc as a nested script without touching a pr
 
 test('an archive head outside the recognized set keeps the current directory as its target', () => {
   assert.equal(archiveTargetDir('unknown-archive-head', [], '/work/case'), '/work/case')
+  assert.throws(
+    () => archiveTargetDir('rsync', ['-t', '/tmp/out', 'src'], '/work/case'),
+    TypeError,
+  )
 })
 
 test('a throwing state getter during the H2 adopt guard becomes an explicit refusal', () => {
