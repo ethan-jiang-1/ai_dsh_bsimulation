@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.ts'
-import { candidateDispositionProblem } from '../decisions.ts'
+import { FINAL_OUTCOME_BY_DISPOSITION, candidateDispositionProblem } from '../decisions.ts'
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject, type CaseFilesHandle } from '../read.ts'
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts'
 import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
@@ -29,12 +29,7 @@ export const FINAL_SECTIONS = [
 /** v9 replaces the one-minute summary with the rendered decision brief. */
 export const V9_FINAL_SECTIONS = FINAL_SECTIONS.map(section => (section === 'One-minute summary' ? 'Decision brief' : section))
 
-const OUTCOME: Readonly<Record<string, string>> = {
-  adopt: 'adopted',
-  revise: 'revised',
-  alternative: 'alternative',
-  reject: 'rejected',
-}
+const OUTCOME = FINAL_OUTCOME_BY_DISPOSITION
 
 const SETTLED = ['accepted', 'revised']
 

@@ -26,9 +26,11 @@ description: Use when the human has decided to close or adopt and the Lead must 
    cards: after the H1 `finalize` answer, ask one independent H2 card offering
    `adopt|revise|alternative|reject`, then record that row with candidate
    `none`. A pending or timed-out H2 answer writes no row.
-3. Write `deliverables/FINAL.md` from the v9 template (the `## Decision brief`
-   region is already marked) and run `./bin/bsim brief <run> --write` so the
-   region reflects the H2 row. For a v8 or earlier case, write the twelve
+3. Prefill `deliverables/FINAL.md` from the v9 template after H2 via
+   `./bin/bsim scaffold final <run> --write`, then run
+   `./bin/bsim brief <run> --write --sync-final` so the brief region,
+   `outcome_kind`, `## Scenario table`, and `## Human decision record` stay
+   in sync. For a v8 or earlier case, write the twelve
    sections with one-minute summary and skip the brief render.
    Add `- outcome_kind: adopted|revised|alternative|rejected` matching the H2
    option. The evidence map is a `claim | basis | judgment | decision | evidence`

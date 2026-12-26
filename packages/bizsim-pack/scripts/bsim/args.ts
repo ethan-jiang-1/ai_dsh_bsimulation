@@ -213,6 +213,18 @@ export function optionalText(flags: Readonly<Record<string, unknown>>, name: str
   return value
 }
 
+/**
+ * Emit a coded CLI failure as JSON (exit code 2) when `--json` is enabled,
+ * or throw the joined error message for default human stderr formatting.
+ */
+export function emitCliJsonFailure(code: string, errors: readonly string[], asJson: boolean): 2 {
+  if (asJson) {
+    process.stdout.write(`${JSON.stringify({ ok: false, code, errors }, null, 2)}\n`)
+    return 2
+  }
+  throw new Error(errors.join('; '))
+}
+
 /** Project one `RunState` into the stable public CLI status JSON payload. */
 export function statusOf(state: RunState): CliStatusSummary {
   return {

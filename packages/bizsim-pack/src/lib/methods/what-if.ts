@@ -50,7 +50,7 @@ import type {
 } from './types.ts'
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'] as const
-const V6_DERIVED_COLUMNS = ['metric_id', 'formula', 'formula_ref', 'input_basis_refs', 'output', 'unit', 'time_scope'] as const
+export const V6_DERIVED_COLUMNS = ['metric_id', 'formula', 'formula_ref', 'input_basis_refs', 'output', 'unit', 'time_scope'] as const
 const STUDIO_DERIVED_CAP = 24
 const STUDIO_SCENARIO_CAP = 12
 

@@ -7,6 +7,14 @@ import { asText } from './value.ts'
 
 export { DECISION_OPTIONS, DECISION_PHASES }
 
+/** Single owner mapping from H2 `candidate_disposition` option to FINAL `outcome_kind`. */
+export const FINAL_OUTCOME_BY_DISPOSITION: Readonly<Record<string, string>> = {
+  adopt: 'adopted',
+  revise: 'revised',
+  alternative: 'alternative',
+  reject: 'rejected',
+}
+
 export interface PevAttempt {
   readonly iteration: number
   readonly verdict: string

@@ -26,8 +26,10 @@ always named after the verb**. This table is that mapping.
 | `ingest.ts` | ingest |
 | `migrate.ts` | migrate-case |
 | `pack.ts` | pack |
+| `panel.ts` | panel |
 | `rerun.ts` | rerun |
 | `research.ts` | research |
+| `scaffold.ts` | scaffold |
 | `setup.ts` | setup |
 | `start.ts` | start |
 | `uninstall.ts` | uninstall |

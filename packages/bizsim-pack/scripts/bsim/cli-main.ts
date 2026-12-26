@@ -25,7 +25,9 @@ import { migrateCase } from './commands/migrate.ts'
 import { adopt } from './commands/adopt.ts'
 import { start } from './commands/start.ts'
 import { pack } from './commands/pack.ts'
+import { panel } from './commands/panel.ts'
 import { ingest } from './commands/ingest.ts'
+import { scaffold } from './commands/scaffold.ts'
 
 export type { CliCommand, CliFlagSpec }
 
@@ -46,6 +48,8 @@ export const COMMANDS: Readonly<Record<string, CliCommand>> = {
   diff,
   brief,
   pack,
+  panel,
+  scaffold,
   advance,
   decide,
   block,

@@ -25,7 +25,7 @@ export {
 } from './brief-core.ts'
 export { stableStringify } from './value.ts'
 export { briefStatus, judgmentState, readiness } from './brief-readiness.ts'
-export { readRegion, regionDigest, renderBriefText, writeBrief } from './brief-render.ts'
+export { readRegion, regionDigest, renderBriefText, syncFinalSections, writeBrief, type SyncFinalSectionsResult } from './brief-render.ts'
 export {
   crossCheckBrief,
   syncBriefFacts,

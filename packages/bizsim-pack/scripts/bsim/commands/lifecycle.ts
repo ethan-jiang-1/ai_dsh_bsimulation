@@ -13,7 +13,7 @@ import { publishRun } from '../../../src/lib/publish.ts'
 import { PHASES, isTransitionAllowed, mutateStateWithAudit, readState, withLock, writeCurrent, type RunState } from '../../../src/lib/state.ts'
 import { getSharedSimulationMethod } from '../../../src/shared/methods/registry.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../../src/shared/methods/types.ts'
-import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts'
+import { postureFromSettings, readRunSettingsResult, resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts'
 import { phaseGates, runGates } from '../../../src/lib/check.ts'
 import { runSchemaVersion } from '../../../src/lib/gates/read-state.ts'
 import { packRoot } from '../../../src/lib/paths.ts'
@@ -30,7 +30,7 @@ import { assertContainedInbox, assertSafeTextBpBuffer } from '../../../src/lib/i
 
 /** CLI command for `bsim init ...`. */
 export const init = {
-  usage: 'bsim init --workspace <dir> [--slug <s>] [--bp <path>] [--inbox <dir>] --type <quick_review|stress_test|decision_review> [--method <id>] [--language <zh|en>] [--question <text>]',
+  usage: 'bsim init --workspace <dir> [--slug <s>] [--bp <path>] [--inbox <dir>] [--type <quick_review|stress_test|decision_review>] [--method <id>] [--language <zh|en>] [--question <text>]',
   positionalMax: 0,
   flags: {
     workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <project dir>' },
@@ -79,7 +79,25 @@ export const init = {
       }
       assertSafeTextBpBuffer(bpBytes, path.basename(bpPath))
     }
-    const runType = assertRunType(requireText(flags, 'type'))
+    const explicitType = optionalText(flags, 'type', null)
+    let runType: string
+    if (explicitType !== null) {
+      runType = assertRunType(explicitType)
+    } else {
+      const settingsRes = readRunSettingsResult(workspace)
+      if (!settingsRes.ok) throw new Error(settingsRes.error)
+      const derived = postureFromSettings(settingsRes.settings)
+      if (!derived.run_type) {
+        throw new Error(
+          `missing --type <quick_review|stress_test|decision_review>; workspace ${runSettingsPath(workspace)} `
+          + `pace is "${settingsRes.settings.pace}" and does not select a run type`,
+        )
+      }
+      runType = assertRunType(derived.run_type)
+      process.stderr.write(
+        `bsim: resolved --type ${runType} from ${runSettingsPath(workspace)} (pace=${settingsRes.settings.pace})\n`,
+      )
+    }
     const simulationMethod = getSharedSimulationMethod(optionalText(flags, 'method', DEFAULT_SIMULATION_METHOD)).id
     // The explicit flag, then the interface locale the cockpit recorded in the
     // workspace settings, then zh. The source is recorded in the run's check log.

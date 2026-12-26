@@ -10,7 +10,7 @@ H1 route step; do not advance to `reviewed` again.
 
 Finalize the drafted `assessment/ASSESSMENT.md` (and `assessment/DECISIONS.md`)
 prepared before PEV-A validation; its header carries the current
-`source_iteration` and `source_basis_digest` (from `bizsim_state`, `state.json`, or `bsim digest`).
+`source_iteration` and `source_basis_digest` (prefill via `./bin/bsim scaffold assessment <run> --write`).
 
 1. Core conclusion (one paragraph; what is supported and what is not).
 2. Decision question and boundary.

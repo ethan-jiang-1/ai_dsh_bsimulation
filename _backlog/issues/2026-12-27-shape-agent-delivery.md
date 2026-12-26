@@ -71,3 +71,7 @@ agent-facing 的「杠杆」和「护栏」没有一套硬契约：
 
 - [2026-12-26-shape-w3a-bsim-levers-cli-hints-and-surface-split](../_archive/issues/2026-12-26-shape-w3a-bsim-levers-cli-hints-and-surface-split.md) — bsim 杠杆、CLI hints、surface 门禁、文档拆分
 - [2026-12-26-shape-w3b-subagent-receipts-journal-and-h1-freeze](../_archive/issues/2026-12-26-shape-w3b-subagent-receipts-journal-and-h1-freeze.md) — 子代理回执/work 门禁、journal 写保护、H1 冻结/EXECUTE 退役
+
+## 落地关联
+
+- change: `agent-projection-levers` (proposed)

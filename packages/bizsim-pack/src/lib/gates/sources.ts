@@ -19,6 +19,16 @@ export const SOURCE_SENSITIVITY = ['public', 'internal', 'restricted', 'secret']
 const KINDS: readonly string[] = SOURCE_KINDS
 const READINESS: readonly string[] = SOURCE_READINESS
 const SENSITIVITY: readonly string[] = SOURCE_SENSITIVITY
+/** Escape a source ledger cell so `unescapeMdCell` round-trips it cleanly through GFM tables. */
+export function escapeSourceMdCell(raw: unknown): string {
+  return asText(raw)
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/`/g, '\\`')
+    .replace(/[\r\n]+/g, ' ')
+    .trim()
+}
+
 /** Reverse the research table-cell escapes (backslash, pipe, backtick, comment, CR/LF). */
 function unescapeMdCell(text: string): string {
   let out = ''

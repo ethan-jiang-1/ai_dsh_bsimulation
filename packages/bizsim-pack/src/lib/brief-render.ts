@@ -1,11 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { GrammarError, RULE, keyLines, normalizeLines, parseDocument, scanStructure } from './document.ts'
+import { GrammarError, RULE, findSection, isPlaceholderBlock, keyLines, normalizeLines, parseDocument, scanStructure } from './document.ts'
 import { assertContainedPath } from './paths.ts'
 import { readState } from './state.ts'
-import { writeTransaction, type RenameSyncFn } from './write.ts'
+import { writeAtomic, writeTransaction, type RenameSyncFn } from './write.ts'
 import { caseFiles, finalFile } from './read.ts'
-import { decisionRows } from './decisions.ts'
+import { FINAL_OUTCOME_BY_DISPOSITION, decisionRows, latestDecision } from './decisions.ts'
+import { replaceSectionTable } from './basis-render.ts'
+import { renderScenarioSummaryTable } from './scenario-render.ts'
+import { upsertDocumentHeader } from './scaffold.ts'
 import { asText, errorMessageOf } from './value.ts'
 import {
   BRIEF_SCHEMA,
@@ -396,4 +399,120 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
     return { ok: false, errors: [errorMessageOf(error)] }
   }
   return { ok: true, digest, files: targets.map(file => path.relative(runDir, file)) }
+}
+
+/** Result returned by `syncFinalSections`. */
+export type SyncFinalSectionsResult =
+  | {
+    readonly ok: true
+    readonly changed: boolean
+    readonly updated: readonly string[]
+    readonly file: 'deliverables/FINAL.md'
+  }
+  | { readonly ok: false; readonly errors: readonly string[] }
+
+function syncHumanDecisionRecordSection(docText: string, runDir: string): { text: string; changed: boolean } {
+  const confirmed = decisionRows(runDir).filter(row => row.status.toLowerCase() === 'confirmed')
+  if (confirmed.length === 0) return { text: docText, changed: false }
+  const doc = parseDocument(docText)
+  const section = findSection(doc, 'Human decision record')
+  if (!section) return { text: docText, changed: false }
+  const lines = normalizeLines(docText)
+  const bodyLines = lines.slice(section.bodyStart, section.bodyEnd)
+  const bodyText = bodyLines.join('\n')
+  const missingRows = confirmed.filter(row => !new RegExp(`(?<![A-Za-z0-9_])${row.id}(?![A-Za-z0-9_])`).test(bodyText))
+  if (missingRows.length === 0) return { text: docText, changed: false }
+  const rendered = missingRows.map(
+    row => `- ${row.id}: ${row.type}=${row.option} (owner: ${row.owner}, phase: ${row.phase}, candidate: ${row.candidate})`,
+  )
+  const isEmptyOrPlaceholder = bodyText.trim() === '' || isPlaceholderBlock(bodyText, { allowTable: true })
+  let nextLines: string[]
+  if (isEmptyOrPlaceholder) {
+    nextLines = [
+      ...lines.slice(0, section.bodyStart),
+      '',
+      ...rendered,
+      '',
+      ...lines.slice(section.bodyEnd),
+    ]
+  } else {
+    let endTrim = section.bodyEnd
+    while (endTrim > section.bodyStart && (lines[endTrim - 1] ?? '').trim() === '') endTrim -= 1
+    nextLines = [
+      ...lines.slice(0, endTrim),
+      ...rendered,
+      ...lines.slice(endTrim),
+    ]
+  }
+  const joined = nextLines.join('\n')
+  return { text: joined.endsWith('\n') ? joined : `${joined}\n`, changed: true }
+}
+
+/**
+ * Atomically sync mechanical sections of `deliverables/FINAL.md` (`- outcome_kind:`,
+ * `## Scenario table`, and missing confirmed `DEC-*` rows in `## Human decision record`)
+ * while preserving all authored prose and the marked `## Decision brief` region.
+ * Caller must hold `withGuardedCaseLock`.
+ */
+export function syncFinalSections(runDir: string): SyncFinalSectionsResult {
+  let state
+  try {
+    state = readState(runDir)
+  } catch (error) {
+    return { ok: false, errors: [`state: ${errorMessageOf(error)}`] }
+  }
+  if (state.phase === 'closed' || state.status === 'blocked' || state.status === 'superseded' || state.status === 'accepted_working_view' || state.status === 'closed_unpublished') {
+    return { ok: false, errors: [`cannot sync deliverables/FINAL.md on ${state.phase} (${state.status}) run`] }
+  }
+  const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])
+  if (!disposition) {
+    return { ok: false, errors: ['cannot sync deliverables/FINAL.md: no H2 candidate_disposition recorded at reviewed or validated'] }
+  }
+  const expectedOutcome = FINAL_OUTCOME_BY_DISPOSITION[disposition.option]
+  if (!expectedOutcome) {
+    return { ok: false, errors: [`cannot derive outcome_kind from H2 option "${disposition.option}"`] }
+  }
+  const final = finalFile(runDir)
+  if (!final.exists) return { ok: false, errors: ['missing deliverables/FINAL.md'] }
+  if (!final.isFile) return { ok: false, errors: ['deliverables/FINAL.md is not a regular file inside the case'] }
+  const problem = targetProblem(runDir, final.path)
+  if (problem !== null) return { ok: false, errors: [problem] }
+
+  const original = caseFiles(runDir).read(final.path)
+  let nextText = original
+  const updated: string[] = []
+  try {
+    // Parse once upfront so GrammarError fails closed before any rewrite.
+    parseDocument(original)
+    const withOutcome = upsertDocumentHeader(nextText, 'outcome_kind', expectedOutcome)
+    if (withOutcome !== nextText) {
+      nextText = withOutcome
+      updated.push('outcome_kind')
+    }
+    const scenarioTable = renderScenarioSummaryTable(runDir)
+    if (scenarioTable !== null && findSection(parseDocument(nextText), 'Scenario table')) {
+      const withScenario = replaceSectionTable(nextText, 'Scenario table', scenarioTable.split('\n'), 'deliverables/FINAL.md')
+      if (withScenario !== nextText) {
+        nextText = withScenario
+        updated.push('Scenario table')
+      }
+    }
+    const syncedDecisions = syncHumanDecisionRecordSection(nextText, runDir)
+    if (syncedDecisions.changed && syncedDecisions.text !== nextText) {
+      nextText = syncedDecisions.text
+      updated.push('Human decision record')
+    }
+  } catch (error) {
+    return { ok: false, errors: [errorMessageOf(error)] }
+  }
+
+  const changed = nextText !== original
+  if (changed) {
+    try {
+      writeAtomic(runDir, 'deliverables/FINAL.md', nextText, { rejectSymlinks: true })
+    } catch (error) {
+      return { ok: false, errors: [`deliverables/FINAL.md: ${errorMessageOf(error)}`] }
+    }
+  }
+  return { ok: true, changed, updated, file: 'deliverables/FINAL.md' }
 }

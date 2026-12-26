@@ -51,6 +51,8 @@ test('auto-enumerated CLI COMMANDS reject hostile targets without touching outsi
     check: [['check', corruptRun, '--gate', 'all']],
     brief: [['brief', corruptRun, '--read']],
     pack: [['pack', world.runDir, '--out', path.join(world.linkParent, 'pack.md')]],
+    panel: [['panel', 'brief', corruptRun, '--write'], ['panel', 'tally', corruptRun, '--write']],
+    scaffold: [['scaffold', 'assessment', corruptRun, '--write'], ['scaffold', 'final', corruptRun, '--write']],
     advance: [['advance', corruptRun, '--to', 'framed']],
     decide: [['decide', corruptRun, '--type', 'frame_run', '--option', 'confirm']],
     block: [['block', corruptRun, '--reason', 'hostile']],

@@ -66,6 +66,15 @@ function checkBriefAntiAnchoring(doc: ReturnType<typeof parseDocument>, rows: Re
   return errors
 }
 
+/**
+ * Validate rendered `panel/brief.md` text against blind-review anti-anchoring rules
+ * using the single gate owner so generators and gates can never drift.
+ */
+export function findBriefAnchoringErrors(text: string): string[] {
+  const doc = parseDocument(text)
+  return checkBriefAntiAnchoring(doc, labeledLines(doc))
+}
+
 function loadValidBasisIds(runDir: string): { ids: Set<string> | null; error: string | null } {
   const res = readJsonObject(runDir, 'basis/basis.json')
   if (!res.ok) {
